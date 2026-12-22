@@ -114,7 +114,7 @@ const BRIDGE_JS = `
     container: document.getElementById('ziel'),
     src: '/plugins/voll/1.0.0/bruecke.html',
     title: 'Beispiel',
-    plugin: { id: 'voll', version: '1.0.0', identity: 'required', scopes: [] },
+    plugin: { id: new URLSearchParams(location.search).get('id') ?? 'voll', version: '1.0.0', identity: 'required', scopes: [] },
     context: { plugin: { id: 'voll', version: '1.0.0' }, locale: 'de', theme: { dark: false, colors: farben }, page: 'start' },
     handlers: { 'ui.toast': async (p) => (window.aufrufe.push(p.text), {}) },
     onClose: (r) => { window.zu = r; },

@@ -82,6 +82,33 @@ test('bekannte Lücke: preconnect in WebKit umgeht die CSP', async ({ page, brow
   expect((await run(page, MODES.beide, 'vorverbinden')).log.map((e) => e.where)).toContain('verbindung');
 });
 
+test('bekannte Lücke: fetch mit keepalive umgeht connect-src in Firefox 141', async ({ page, browserName }) => {
+  // Schlägt dieser Test mit einem neueren Firefox fehl, ist die Lücke dort zu (155.0.1 sperrt): dann ADR 0004 anpassen
+  const both = ['/leck-keepalive', '/leck-keepalive-post'];
+  expect(leaks((await run(page, MODES.offen, 'keepalive')).log)).toEqual(both); // Gegenprobe
+  expect(leaks((await run(page, MODES.beide, 'keepalive')).log)).toEqual(browserName === 'firefox' ? both : []);
+});
+
+test('ein Klick auf einen Link in ein neues Fenster ruft nichts ab', async ({ page }) => {
+  const click = async (query: string) => {
+    await run(page, query, 'neuesFenster');
+    await page.frameLocator('#rahmen').locator('#fremd').click();
+    await page.waitForTimeout(1500);
+    return (await (await page.request.get(`${APP}/__log`)).json()) as Entry[];
+  };
+  expect(leaks(await click(MODES.beide))).toEqual([]);
+  expect(leaks(await click(MODES.offen))).toEqual(['/leck-link']); // Gegenprobe
+});
+
+test('die Seite eines anderen Plugins nimmt die Brücke nicht an', async ({ page }) => {
+  await page.goto(`${APP}/bruecke?id=anderes`);
+  await page.waitForTimeout(3000);
+  expect(await page.evaluate(() => (window as unknown as { aufrufe: string[] }).aufrufe)).toEqual([]);
+  // Gegenprobe
+  await page.goto(`${APP}/bruecke`);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { aufrufe: string[] }).aufrufe)).toEqual(['Hallo de']);
+});
+
 test('kodierte Pfade bestehen die CSP; der Server muss sie abweisen', async ({ page }) => {
   const { log } = await run(page, MODES.beide, 'kodiert');
   const hits = log.filter((e) => e.url.includes('leck-kodiert'));
