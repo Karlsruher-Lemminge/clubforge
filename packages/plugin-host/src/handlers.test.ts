@@ -33,6 +33,7 @@ function setup(answer: string[] | null | HostUi['consent'] = [], identity: 'requ
     resize: vi.fn<HostUi['resize']>(),
     navigate: vi.fn<HostUi['navigate']>(),
     openExternal: vi.fn<HostUi['openExternal']>(async () => true),
+    ownHosts: ['verein.example.org'],
   };
   const ui: HandlerUi = { dialog: vi.fn() };
   return { api, calls, host, ui, missing, h: pluginHandlers('auslagen', identity, api, host) };
@@ -327,5 +328,17 @@ describe('Ein Nein gilt bis zum Neuladen', () => {
     expect(await open(pluginHandlers('auslagen', 'required', api, host))).toBe('cancelled');
     expect(host.openExternal).toHaveBeenCalledTimes(2);
     expect(await code(h['identity.token']!({}, ui))).toBe('ok'); // die Zustimmung ist davon unberührt
+  });
+});
+
+describe('Links auf die eigene Adresse', () => {
+  it.each(['https://verein.example.org/profil', 'https://VEREIN.example.org/x', 'https://verein.example.org./x', 'https://verein.example.org:8443/x', 'https://verein.example.org', 'https://xn--/kaputt'])('%s: abgelehnt ohne Dialog', async (url) => {
+    const { h, ui, host } = setup();
+    expect(await code(h['ui.openExternal']!({ url }, ui))).toBe('invalid_params');
+    expect(host.openExternal).not.toHaveBeenCalled();
+  });
+  it('fremde gehen, auch mit der eigenen im Pfad', async () => {
+    const { h, ui } = setup();
+    expect(await code(h['ui.openExternal']!({ url: 'https://example.org/verein.example.org' }, ui))).toBe('ok');
   });
 });

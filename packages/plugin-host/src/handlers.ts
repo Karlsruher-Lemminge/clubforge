@@ -32,6 +32,8 @@ export interface HostUi {
   navigate(path: string): void;
   /** Zeigt das vollständige Ziel und öffnet es erst nach Bestätigung */
   openExternal(url: string): Promise<boolean>;
+  /** Hosts des Vereins: Ein Link dorthin trüge im Dialog die vertraute Adresse */
+  ownHosts: readonly string[];
 }
 
 /**
@@ -130,6 +132,7 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       return {};
     },
     'ui.openExternal': async (p) => {
+      if (!URL.canParse(p.url) || host.ownHosts.includes(new URL(p.url).hostname.replace(/\.$/, ''))) throw new BridgeError('invalid_params');
       if (wasRefused(slug, 'link')) throw new BridgeError('cancelled');
       if (!(await host.openExternal(p.url))) {
         refuse(slug, 'link');

@@ -66,6 +66,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
       toast: (text, kind) => setToast({ text, kind }),
       resize: () => {}, // die Seite füllt den Platz und scrollt selbst
       navigate: (path) => router.push(path as never),
+      ownHosts: [window.location.hostname],
     };
     const h = openPlugin({
       container: box.current as unknown as HTMLElement,
