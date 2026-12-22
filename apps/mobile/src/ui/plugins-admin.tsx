@@ -187,7 +187,7 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
     if (r?.token || r?.webhook_secret) onSecrets({ slug: p.slug, token: r.token, webhook_secret: r.webhook_secret });
     return r;
   };
-  const patch = (body: unknown) => send<{ token?: string; webhook_secret?: string }>('PATCH', `/${p.slug}`, body, tr('admin.plugins.saved')).then(keep);
+  const patch = (body: unknown) => send('PATCH', `/${p.slug}`, body, tr('admin.plugins.saved'));
   const [disabling, setDisabling] = useState(false);
   return (
     <View testID={`plugin-${p.slug}`} style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>

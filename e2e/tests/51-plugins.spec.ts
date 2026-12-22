@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test';
 import { expectLayout, openApp } from './helpers';
 
 /** Manifest wie `server/tests/plugin_manifests/wettkampfkalender.json`; das Verzeichnis liegt nicht im E2E-Image. */
-function manifest(slug: string, version: string, scopes: string[]) {
+function manifest(slug: string, version: string, scopes: string[], identity: 'none' | 'required' = 'none') {
   return {
     manifest: 1, id: slug, version, min_clubforge: '0.1.0', name: { de: `Kalender ${slug}`, en: `Calendar ${slug}` },
-    description: { de: 'Legt Wettkämpfe der Region als Termine an' }, publisher: { name: 'Beispielverein' }, identity: 'none',
+    description: { de: 'Legt Wettkämpfe der Region als Termine an' }, publisher: { name: 'Beispielverein' }, identity,
     scopes, optional_scopes: ['notify:send'], roles: [{ id: 'leitung', label: { de: 'Leitung' } }],
     settings: [
       { key: 'region', type: 'select', required: true, label: { de: 'Region' }, options: [{ value: 'nord', label: { de: 'Nord' } }, { value: 'sued', label: { de: 'Süd' } }] },
@@ -83,6 +83,16 @@ test('Plugins: Ada installiert, gibt frei, stellt ein, aktualisiert und entfernt
   await card.getByTestId(`plugin-approve-${slug}`).click();
   await expect(card.getByTestId(`plugin-pending-${slug}`)).toHaveCount(0);
   await expect(card).toContainText('Fassung 2.0.0');
+
+  // Mit Identität gelten die Hinweise nicht mehr, und „Öffentlich“ gibt es nicht
+  await expect(card.getByTestId(`plugin-anonymous-${slug}`)).toBeVisible();
+  await upload(manifest(slug, '3.0.0', ['events:read', 'groups:read'], 'required'));
+  await expect(card.getByTestId(`plugin-widened-${slug}`)).toContainText('erkennt jetzt, wer es benutzt');
+  await card.getByTestId(`plugin-approve-${slug}`).click();
+  await expect(card).toContainText('Fassung 3.0.0');
+  await card.getByTestId(`plugin-toggle-${slug}`).click(); // wieder einschalten
+  await expect(card.getByTestId(`plugin-anonymous-${slug}`)).toHaveCount(0);
+  await expect(card.getByTestId(`plugin-public-${slug}`)).toHaveCount(0);
 
   // Das Dienstkonto steht bei den Integrationen, verwaltet wird es hier
   await page.goto('/admin/integrationen');

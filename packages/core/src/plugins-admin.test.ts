@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { translate } from './i18n';
 import { type AdminPlugin, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
@@ -72,6 +73,13 @@ describe('Plugins verwalten', () => {
     expect(pluginSettingInput(s('number', 5), 'viel')).toBe('viel');
     expect(pluginSettingInput(s('boolean', null), false)).toBe(false);
     expect(pluginSettingInput(s('boolean', true), undefined)).toBeUndefined();
+  });
+
+  it('warnt an allen drei Stellen, wie lange ein ausgegebener Zugang noch gilt', () => {
+    for (const key of ['anonymous', 'publicLate', 'disableLate']) {
+      expect(translate('de', `admin.plugins.${key}`)).toMatch(/bis zu zwei Stunden, auch nach einer App-Sperre, und lässt sich so lange weitergeben/);
+      expect(translate('en', `admin.plugins.${key}`)).toMatch(/up to two hours, even after an app block, and can be passed on/);
+    }
   });
 
   it('nimmt Englisch nur, wenn es da ist', () => {

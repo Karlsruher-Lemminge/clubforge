@@ -437,6 +437,27 @@ def test_token_wechseln(client, owner, slug):
     ok(api(client, last, "GET", "/plugin"))
 
 
+def test_abgelaufenes_token_ersetzt_nur_wer_das_neue_zeigt(client, owner, slug):
+    """Sonst entstünde beim Ändern ein Token, das niemand kennt, und die Warnung verschwände."""
+    install(client, calendar(slug))
+    ok(upload(client, calendar(slug, "1.1.0")), 201)
+    with owner.begin() as c:
+        c.execute(text("""UPDATE service_token t SET expires_at = now() - interval '1 day' FROM plugin p
+                          WHERE p.slug = :s AND t.account_id = p.account_id"""), {"s": slug})
+
+    def tokens() -> int:
+        return one(owner, """SELECT count(*) FROM service_token t JOIN plugin p ON p.account_id = t.account_id
+                             WHERE p.slug = :s""", s=slug)[0]
+
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": []}))
+    ok(call(client, "POST", f"/{slug}/rollback"))
+    ok(upload(client, calendar(slug, "1.2.0")), 201)
+    assert tokens() == 1 and entry(client, slug)["token"]["expires_soon"] is True
+    ok(upload(client, calendar(slug, "2.0.0", webhooks=["EventUpdated", "EventDeleted", "EventCreated"])), 201)
+    r = ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "events:write", "groups:read"]}))
+    assert r["token"].startswith("cfi_") and entry(client, slug)["token"]["expires_soon"] is False
+
+
 def test_ablauf_steht_in_der_verwaltung_und_in_der_glocke(client, owner, slug):
     token = install(client, calendar(slug))["token"]
     assert entry(client, slug)["token"]["expires_soon"] is False
@@ -697,6 +718,24 @@ def test_entfernen_und_neu_installieren(client, owner, slug, receiver):
     done = one(owner, "SELECT after FROM audit_log WHERE action = 'plugin.removed' AND target_id = :p", p=pid)
     assert done[0] == {"service_informed": True}
     assert entry(client, slug)["version"] == "1.0.0"  # die neue Installation ist unberührt
+
+
+@pytest.mark.parametrize("service", [False, True])
+def test_entfernen_endet_auch_ohne_erfolg(client, owner, slug, service):
+    """Ohne Dienst gleich, mit Dienst nach der letzten gescheiterten Zustellung"""
+    install(client, calendar(slug) if service else example("trikotgroesse", slug))
+    pid, aid = one(owner, "SELECT id, account_id FROM plugin WHERE slug = :s", s=slug)
+    ok(call(client, "DELETE", f"/{slug}"))
+    wait_dispatched(owner, pid)
+    with owner.begin() as c:
+        n = c.execute(text("""UPDATE webhook_delivery SET status = 'failed', reason = 'max_attempts'
+                              WHERE account_id = :a"""), {"a": aid}).rowcount
+        jobs.purge_removed(c, datetime.now(UTC))
+    assert n == int(service)
+    assert one(owner, "SELECT count(*) FROM service_account WHERE id = :a", a=aid)[0] == 0
+    assert str(pid) not in [r["id"] for r in ok(call(client, "GET"))["removing"]]
+    done = one(owner, "SELECT after FROM audit_log WHERE action = 'plugin.removed' AND target_id = :p", p=pid)
+    assert done[0]["service_informed"] is (False if service else None)
 
 
 # ---------------------------------------------------------------- Sicht der App

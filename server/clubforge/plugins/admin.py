@@ -230,13 +230,13 @@ def _propose(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest) -> tupl
     return "active", []
 
 
-def _activate(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest) -> dict:
+def _activate(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest, *, issue: bool = False) -> dict:
     conn.execute(text("""UPDATE plugin SET previous_version = coalesce(active_version, previous_version),
                            active_version = :v, pending_version = nullif(pending_version, :v), updated_at = now()
                          WHERE id = :p AND active_version IS DISTINCT FROM :v"""), {"v": vid, "p": row.id})
     _drop_settings(conn, row.id, m)
     _prune(conn, row.id)
-    created = _sync(conn, actor, row.slug, m)
+    created = _sync(conn, actor, row.slug, m, issue=issue)
     audit.write(conn, actor, "plugin.activate", "plugin", row.id, note=row.slug,
                 after={"slug": row.slug, "version": m.version})
     return created
@@ -266,8 +266,9 @@ def _webhook_url(base: str) -> str:
     return f"{base}/webhook"
 
 
-def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest) -> dict:
-    """Dienstkonto, Token und Abo an die aktive Fassung angleichen. Rückgabe: neu entstandene Geheimnisse (einmalig)."""
+def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest, *, issue: bool = False) -> dict:
+    """Dienstkonto und Abo an die aktive Fassung angleichen. Rückgabe: neu entstandene Geheimnisse (einmalig). Ein Token
+    stellt nur die Freigabe aus (`issue`), weil nur sie es anzeigt; ein neuer Dienst braucht immer eine Freigabe."""
     row = _row(conn, slug)
     if m.identity != "none" and row.public:
         conn.execute(text("UPDATE plugin SET public = false WHERE id = :p"), {"p": row.id})
@@ -292,7 +293,7 @@ def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest) -> dict:
                              VALUES (:i, :a, :u, :s, :e, :by)"""),
                      {"i": uuid7(), "a": row.account_id, "u": _webhook_url(row.service_url), "e": events, "by": actor,
                       "s": webhooks.encrypt(secret)})
-    if not conn.execute(text("""SELECT 1 FROM service_token WHERE account_id = :a AND revoked_at IS NULL
+    if issue and not conn.execute(text("""SELECT 1 FROM service_token WHERE account_id = :a AND revoked_at IS NULL
                                 AND expires_at > now()"""), {"a": row.account_id}).first():
         out |= _issue(conn, actor, row.account_id)
     return out
@@ -478,7 +479,7 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
             _set_groups(conn, row.id, body.group_ids)
         audit.write(conn, p.member_id, "plugin.approve", "plugin", row.id, note=slug, before=before,
                     after={**_snapshot(conn, row.id), "version": m.version})
-        created = _activate(conn, p.member_id, row, row.pending_version, m)
+        created = _activate(conn, p.member_id, row, row.pending_version, m, issue=True)
     return {"slug": slug, "version": m.version, "state": "active", **created}
 
 
