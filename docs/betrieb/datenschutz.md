@@ -81,11 +81,11 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Daten | Frist | Umgesetzt in |
 |---|---|---|
 | Zugang nach Austritt (Sitzungen, Push, Kalender-Abo) | sofort | Abgleich der Mitgliederquelle (`member_sync.deactivate_access`) |
-| Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen, angenommene Verhaltensregeln und das Protokoll ihrer Commands; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
+| Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen, angenommene Verhaltensregeln und das Protokoll ihrer Commands; Kommentare an früheren Zusagen, Namen und Notizen ihrer Gäste, Treffpunkt und Notiz ihrer Fahrten, Notiz der Löschanfrage; der Name in Glocke, Zustellaufträgen und Zusammenfassungen anderer wird zu „Ehemaliges Mitglied“; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
 | Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
 | Selbst gelöschte App-Konten (Person bleibt im Verein) | Sitzungen und Push sofort, Kalender-Abo sofort gesperrt, künftige Zusagen und Fahrten binnen Sekunden; 30 Tage wiederherstellbar, dann anonymisiert wie ehemalige Mitglieder, Nachrichten-Inhalte je nach Wahl (vorausgewählt: löschen) | `app_account.py`, `lifecycle.cancel_deleted`, `lifecycle.anonymize_due` |
-| Sperreintrag eines gelöschten App-Kontos (`app_account_block`: HMAC der externen ID, ohne externe ID der Adressen; Datum; bestehende App- und Schreibsperren mit Grund) | bis die Person in der Quelle fehlt oder ausgetreten ist oder ein Vereins-Admin sie zurückholt; ohne Mitgliederquelle unbefristet | `member_sync.apply` |
-| Adresse für die Mail über den Abschluss (`goodbye_mail`) | bis zum Versand, höchstens 7 Tage | `lifecycle.send_goodbyes` |
+| Sperreintrag eines gelöschten App-Kontos (`app_account_block`: HMAC der externen ID, ohne externe ID der Adressen; bestehende App- und Schreibsperren verschlüsselt; seit wann die Person in der Quelle fehlt). Pseudonym, nicht anonym: Mit `CF_SECRET_KEY` und der externen ID lässt sich der Eintrag einer Person zuordnen | bis die Person 30 Tage in der Quelle fehlt oder ausgetreten ist oder ein Vereins-Admin sie zurückholt; ohne Mitgliederquelle unbefristet | `member_sync.apply` |
+| Adressen für die Mails zu Beginn und Abschluss der Löschung (`goodbye_mail`) | bis zum Versand, höchstens 7 Tage | `lifecycle.send_goodbyes` |
 | Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
 | Mail-Zusammenfassung (Inhalt im Zustellauftrag) | Inhalt geleert, sobald verschickt oder verworfen; Auftrag nach 30 Tagen gelöscht | `digest.housekeeping` (in `digest_once`, Worker jede Minute) |
 | Erweiterungsdaten von Integrationen | weich gelöscht: sofort weg von den Geräten, endgültig 30 Tage danach | `integrations.housekeeping` (Worker, stündlich) |
@@ -230,7 +230,17 @@ die Admins. Es wirkt sofort; 30 Tage lang führt eine Anmeldung nur zu der Frage
 Vereins-Admin-Person muss das Amt vorher übergeben. Danach wird anonymisiert, und ein Sperreintrag ohne Klartext hält den
 Abgleich davon ab, die Person neu anzulegen. Möchte sie zurück, gibt ein Vereins-Admin unter Verwaltung › Löschanfragen
 ihre externe ID oder Adresse ein; der nächste Abgleich legt sie neu an, eine App- oder Schreibsperre gilt weiter.
-Details: [Mitgliederquelle](mitgliederquelle.md#selbst-gelöschte-app-konten).
+Details: [Mitgliederquelle](mitgliederquelle.md#selbst-gelöschte-app-konten). Zu Beginn geht eine Mail an alle hinterlegten
+Adressen, mit Zeitpunkt, letztem Tag und Weg zurück, falls jemand anders am Gerät war. Auch wer gesperrt ist, kann sich
+dafür anmelden: Diese Sitzung zeigt nur den Hinweis und „App-Konto löschen“, und die Sperre bleibt.
+
+**Was nach der Anonymisierung bleibt** (steht so in der App und auf `/konto-loeschen`; `test_app_account.py` durchsucht
+die Datenbank danach): Neuigkeiten und Termine samt Text und Bildern ohne Namen, auch bei „Inhalte löschen“; Nachrichten
+ohne Namen, wenn die Person sie behalten wollte; Zusagen vergangener Termine an der namenlosen Person (24 Monate, danach
+nur Zahlen); Texte anderer, auch wenn der Name darin steht; Meldungen mit Beleg bis zu ihrer Frist; Audit-Log (2 Jahre) mit
+der Kennung der Person und der Antwort der Admins auf eine Löschanfrage; die externe ID in den Ereignissen der Outbox
+(13 Monate). Namen, die jemand früher trug, ersetzt die Anonymisierung nur, wenn die Person sie in den letzten 30 Tagen
+selbst geändert hat; ältere können in der Glocke anderer stehen, bis diese nach 90 Tagen verfällt.
 
 Ablauf für die Admins (Verwaltung › Löschanfragen):
 

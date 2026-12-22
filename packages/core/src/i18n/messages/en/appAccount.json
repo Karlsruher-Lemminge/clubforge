@@ -1,9 +1,10 @@
 {
   "title": "Delete app account",
   "body": "You stay a member of the club but stop using the app. This works at once and without the admins.",
-  "now": "At once: you are signed out on all devices, others no longer see you, and your future responses and rides are cancelled.",
+  "now": "At once: you are signed out on all devices, others no longer see you or your profile picture, and your future responses and rides are cancelled. You get an email with the last day to restore the account if the club sends emails.",
   "grace": "For 30 days you can sign in again and restore the account. The cancellations stay.",
-  "after": "After that your name, profile, addresses and settings are removed for good. You can then only come back to the app through the admins.",
+  "after": "After that your name, profile, addresses, settings and groups are removed for good, including your name in other people's notifications. You can then only come back to the app through the admins.",
+  "remains": "What stays, without your name: your news and events with their text and pictures, even if you delete your messages, and your past responses as “Ehemaliges Mitglied” (former member). What others wrote about you stays unchanged, as do reports with their evidence until they expire.",
   "start": "Delete app account …",
   "eraseHelp": "“Message deleted” then stands in their place. If unticked, they stay without your name.",
   "confirm": "Delete app account now",
@@ -18,9 +19,17 @@
     "confirm": "Restore account",
     "leave": "Leave it deleted and sign out"
   },
+  "blocked": {
+    "title": "Access blocked",
+    "body": "The club has blocked your access to the app. Please contact the club.",
+    "stays": "The block stays in place, even if you return to the app later.",
+    "eraseOn": "Delete the content of my messages: yes",
+    "eraseOff": "Delete the content of my messages: no",
+    "logout": "Sign out"
+  },
   "admin": {
     "title": "Self-deleted app accounts",
-    "body": "Anyone who deletes their own app account stays in the club. After 30 days the sync does not add them again. Who these people are is not stored.",
+    "body": "Anyone who deletes their own app account stays in the club. After 30 days the sync does not add them again. For this only a keyed hash of their external ID or address is kept, no name.",
     "count": {
       "one": "{count} person blocked from the sync",
       "other": "{count} people blocked from the sync"
@@ -40,6 +49,10 @@
     "suppressed": {
       "one": "{count} person with a deleted app account not added.",
       "other": "{count} people with a deleted app account not added."
+    },
+    "expired": {
+      "one": "{count} block entry expired because the person has been missing from the source for 30 days.",
+      "other": "{count} block entries expired because the people have been missing from the source for 30 days."
     }
   }
 }

@@ -196,6 +196,7 @@ function OwnAccount() {
           <Text style={line}>{tr('appAccount.now')}</Text>
           <Text style={line}>{tr('appAccount.grace')}</Text>
           <Text style={line}>{tr('appAccount.after')}</Text>
+          <Text testID="app-account-remains" style={line}>{tr('appAccount.remains')}</Text>
           <EraseBox testID="app-account-erase" value={erase} onChange={setErase} help={tr('appAccount.eraseHelp')} />
           <Button testID="app-account-confirm" color={t.signal} style={{ minHeight: 52 }} label={tr('appAccount.confirm')} disabled={busy} onPress={() => void confirm()} />
           <Button testID="app-account-cancel" kind="ghost" label={tr('appAccount.cancel')} disabled={busy} onPress={() => setAsking(false)} />

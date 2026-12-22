@@ -1,9 +1,10 @@
 {
   "title": "App-Konto löschen",
   "body": "Du bleibst Mitglied im Verein, nutzt aber die App nicht mehr. Das geht sofort und ohne die Admins.",
-  "now": "Sofort: Du wirst auf allen Geräten abgemeldet, andere sehen dich nicht mehr, und deine künftigen Zusagen und Mitfahrten werden abgesagt.",
+  "now": "Sofort: Du wirst auf allen Geräten abgemeldet, andere sehen dich und dein Profilbild nicht mehr, und deine künftigen Zusagen und Mitfahrten werden abgesagt. Du bekommst eine Mail mit dem letzten Tag zum Zurückholen, sofern der Verein Mails verschickt.",
   "grace": "30 Tage lang kannst du dich wieder anmelden und das Konto wiederherstellen. Die Absagen bleiben.",
-  "after": "Danach werden Name, Profil, Adressen und Einstellungen endgültig entfernt. Zurück in die App kommst du dann nur noch über die Admins.",
+  "after": "Danach werden Name, Profil, Adressen, Einstellungen und Gruppen endgültig entfernt, auch dein Name in Benachrichtigungen anderer. Zurück in die App kommst du dann nur noch über die Admins.",
+  "remains": "Was bleibt, ohne deinen Namen: deine Neuigkeiten und Termine samt Text und Bildern, auch wenn du die Nachrichten löschst, und deine früheren Zusagen als „Ehemaliges Mitglied“. Was andere über dich geschrieben haben, bleibt unverändert, ebenso Meldungen mit ihrem Beleg bis zu ihrer Frist.",
   "start": "App-Konto löschen …",
   "eraseHelp": "An ihrer Stelle steht dann „Nachricht gelöscht“. Ohne Haken bleiben sie ohne deinen Namen stehen.",
   "confirm": "App-Konto jetzt löschen",
@@ -18,9 +19,17 @@
     "confirm": "Konto wiederherstellen",
     "leave": "Gelöscht lassen und abmelden"
   },
+  "blocked": {
+    "title": "Zugang gesperrt",
+    "body": "Der Verein hat deinen Zugang zur App gesperrt. Bitte wende dich an den Verein.",
+    "stays": "Die Sperre bleibt bestehen, auch wenn du später in die App zurückkommst.",
+    "eraseOn": "Inhalte meiner Nachrichten löschen: ja",
+    "eraseOff": "Inhalte meiner Nachrichten löschen: nein",
+    "logout": "Abmelden"
+  },
   "admin": {
     "title": "Selbst gelöschte App-Konten",
-    "body": "Wer sein App-Konto selbst löscht, bleibt im Verein. Nach 30 Tagen legt der Abgleich die Person nicht neu an. Welche Personen das sind, ist nicht gespeichert.",
+    "body": "Wer sein App-Konto selbst löscht, bleibt im Verein. Nach 30 Tagen legt der Abgleich die Person nicht neu an. Dafür bleibt nur ein Prüfwert ihrer externen ID oder Adresse, kein Name.",
     "count": {
       "one": "{count} Person gesperrt für den Abgleich",
       "other": "{count} Personen gesperrt für den Abgleich"
@@ -40,6 +49,10 @@
     "suppressed": {
       "one": "{count} Person mit gelöschtem App-Konto nicht angelegt.",
       "other": "{count} Personen mit gelöschtem App-Konto nicht angelegt."
+    },
+    "expired": {
+      "one": "{count} Sperreintrag verfallen, weil die Person 30 Tage in der Quelle fehlt.",
+      "other": "{count} Sperreinträge verfallen, weil die Personen 30 Tage in der Quelle fehlen."
     }
   }
 }

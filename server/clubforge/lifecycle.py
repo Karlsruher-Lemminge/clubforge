@@ -154,6 +154,48 @@ def cancel_deleted(now: datetime | None = None, only: list[UUID] | None = None) 
     return done
 
 
+def forget_name(conn: Connection, member_id: UUID, names: set[str]) -> int:
+    """Name aus Glocke und Zustellaufträgen anderer („<Name> hat dich erwähnt“, auch auf deren Geräten). Längere Namen
+    anderer Mitglieder, die ihn enthalten („Mia“ in „Mia Muster“), bleiben; bei Namensgleichheit gewinnt das Löschen."""
+    names = {n.strip() for n in names if n and n.strip()}
+    if not names:
+        return 0
+    others = {n for r in conn.execute(text("SELECT display_name, first_name, last_name FROM member WHERE id <> :m"),
+                                      {"m": member_id}) for n in (r.display_name, f"{r.first_name} {r.last_name}")
+              if n and n not in names and any(x in n for x in names)}
+    pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(n) for n in sorted(names | others, key=len, reverse=True))
+                         + r")(?!\w)")
+
+    def clean(v):
+        if isinstance(v, str):
+            return pattern.sub(lambda x: ANON_NAME if x[0] in names else x[0], v)
+        if isinstance(v, dict):
+            return {k: clean(x) for k, x in v.items()}
+        return [clean(x) for x in v] if isinstance(v, list) else v
+
+    n = 0
+    for table, cols in (("notification", ("title", "body")),
+                        ("notification_delivery", ("title", "body", "bundle_title"))):
+        digest = "rule_key = 'digest'" if table == "notification_delivery" else "false"
+        # die Zusammenfassung ist JSON, dort können Umlaute maskiert sein: immer ansehen
+        rows = conn.execute(text(f"""SELECT id, {", ".join(cols)}, {digest} AS digest FROM {table}
+                                     WHERE member_id <> :m AND ({digest} AND body IS NOT NULL OR EXISTS (
+                                       SELECT 1 FROM unnest(CAST(:n AS text[])) x
+                                       WHERE position(x IN concat_ws(' ', {", ".join(cols)})) > 0))"""),
+                            {"m": member_id, "n": list(names)}).all()
+        for r in rows:
+            old = {c: getattr(r, c) for c in cols}
+            new = {c: clean(v) for c, v in old.items()}
+            if r.digest:
+                data = json.loads(r.body)
+                new["body"] = json.dumps(clean(data)) if clean(data) != data else r.body
+            if new != old:
+                conn.execute(text(f"UPDATE {table} SET {', '.join(f'{c} = :{c}' for c in cols)}, updated_at = now() "
+                                  "WHERE id = :id"), {**new, "id": r.id})
+                n += 1
+    return n
+
+
 def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = None) -> dict | None:
     """Eine Person anonymisieren; die Zitadel-Konten merkt sie als offene Konflikte vor (gelöscht werden sie danach,
     `delete_zitadel_accounts`). None, wenn nichts zu tun ist."""
@@ -161,7 +203,7 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     # wie der Abgleich (member_sync.execute): nie gleichzeitig mit einem Wiedereintritt über die Quelle (M1)
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
     m = conn.execute(text("""SELECT id, status, deactivated_at, anonymized_at, external_id, email, app_deletion_at,
-                               app_deletion_erase FROM member
+                               app_deletion_erase, display_name, first_name, last_name FROM member
                              WHERE id = :m FOR UPDATE"""), {"m": member_id}).one_or_none()
     # unter der Sperre erneut: inzwischen wieder eingetreten, Konto wiederhergestellt oder die Frist noch nicht um
     cut = now - ANONYMIZE_AFTER
@@ -194,6 +236,15 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
         conn.execute(text(f"""DELETE FROM {table} x WHERE x.member_id = :m AND EXISTS (
                                 SELECT 1 FROM occurrence o WHERE o.event_id = x.event_id AND o.start_at > :now)"""),
                      {"m": member_id, "now": now})
+
+    # Vergangene Zusagen bleiben als „Ehemaliges Mitglied“, ohne freien Text; Gäste zählen weiter mit, ohne Namen (wie
+    # nach drei Monaten, worker.refresh_windows). Fahrten sind jetzt alle vorbei oder abgesagt: ihre Texte weg
+    conn.execute(text("UPDATE commitment SET comment = NULL, updated_at = now() "
+                      "WHERE member_id = :m AND comment IS NOT NULL"), {"m": member_id})
+    conn.execute(text("""UPDATE commitment_guest SET name = 'Gast', note = NULL, updated_at = now()
+                         WHERE host_member_id = :m AND (name <> 'Gast' OR note IS NOT NULL)"""), {"m": member_id})
+    conn.execute(text("""UPDATE ride SET meeting_point = '–', note = NULL, cancel_reason = NULL, updated_at = now()
+                         WHERE driver_id = :m"""), {"m": member_id})
 
     for rid in conn.execute(text("DELETE FROM rudel_membership WHERE member_id = :m RETURNING rudel_id"),
                             {"m": member_id}).scalars().all():
@@ -230,6 +281,10 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
         # verlieren den Text, die Stimmen der anderen darauf bleiben
         conn.execute(text("UPDATE poll_option SET label = '' WHERE added_by = :m AND label <> ''"), {"m": member_id})
 
+    # früher selbst gewählte Namen kennt noch das Protokoll der Commands (30 Tage)
+    old = conn.execute(text("""SELECT result ->> 'display_name' FROM command_log WHERE member_id = :m
+                               AND name = 'profile.set_display_name'"""), {"m": member_id}).scalars().all()
+    forget_name(conn, member_id, {m.display_name, f"{m.first_name} {m.last_name}", *old})
     subs = conn.execute(text("""SELECT zitadel_sub FROM member WHERE id = :m AND zitadel_sub IS NOT NULL
                                 UNION SELECT subject FROM member_identity
                                 WHERE member_id = :m AND provider = 'zitadel'"""),
@@ -261,6 +316,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
           is_club_admin = false, status = 'inactive', app_deletion_at = NULL, app_blocked_at = NULL,
           app_blocked_reason = NULL, anonymized_at = :now, updated_at = now()
         WHERE id = :m"""), {"n": ANON_NAME, "f": ANON_FIRST, "l": ANON_LAST, "now": now, "m": member_id})
+    conn.execute(text("UPDATE deletion_request SET note = NULL WHERE member_id = :m AND note IS NOT NULL"),
+                 {"m": member_id})
     conn.execute(text("""UPDATE deletion_request SET status = 'done', done_at = :now, updated_at = now(),
                            admin_note = coalesce(admin_note, 'anonymisiert')
                          WHERE member_id = :m AND status = 'open'"""), {"m": member_id, "now": now})

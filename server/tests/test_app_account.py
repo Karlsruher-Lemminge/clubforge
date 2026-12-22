@@ -10,6 +10,7 @@ import dataclasses
 import json
 import subprocess
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
@@ -326,6 +327,202 @@ def test_anonymize_leaves_only_a_block_entry(owner, client, monkeypatch, erase):
         with owner.begin() as c:
             c.execute(text("DELETE FROM app_account_block WHERE id = ANY(:i)"), {"i": [r.id for r in rows]})
             c.execute(text("DELETE FROM goodbye_mail WHERE email = :e"), {"e": address})
+
+
+def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
+    """Eindeutige Marker überall, wo die Person schreibt oder genannt wird, danach die ganze Datenbank durchsucht.
+    Was bleibt, steht in der App, auf /konto-loeschen und in docs/betrieb/datenschutz.md; wer hier etwas ergänzt,
+    dort auch."""
+    tag = str(uuid7())[-10:]
+    name, words = f"Jürgen Marke{tag}", f"inhalt{tag}"
+    mid = make_member(owner, "marke")
+    past = make_occurrence(owner, -50)
+    commit(owner, past, mid, "going")
+    msg, ride, news, report = (uuid7() for _ in range(4))
+    longer = make_member(owner, "laenger")
+    with owner.begin() as c:
+        for m, n in ((mid, name), (longer, f"{name} junior")):
+            c.execute(text("UPDATE member SET display_name = :n, last_name = :n WHERE id = :m"), {"n": n, "m": m})
+        c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:i, :c, :m, :b)"),
+                  {"i": msg, "c": stable("channel", SCHWIMMEN), "m": mid, "b": words})
+        c.execute(text("UPDATE commitment SET comment = :w WHERE occurrence_id = :o"), {"w": words, "o": past})
+        c.execute(text("""INSERT INTO commitment_guest (id, commitment_id, occurrence_id, host_member_id, pos, name,
+                                                        note)
+                          SELECT gen_random_uuid(), id, occurrence_id, member_id, 0, :w, :w FROM commitment
+                          WHERE occurrence_id = :o"""), {"w": words, "o": past})
+        c.execute(text("""INSERT INTO ride (id, occurrence_id, driver_id, depart_at, meeting_point, seats, note)
+                          VALUES (:r, :o, :m, now() - interval '2 days', :w, 3, :w)"""),
+                  {"r": ride, "o": past, "m": mid, "w": words})
+        # bleibt, solange der Auftraggeber nichts anderes entscheidet
+        c.execute(text("""INSERT INTO news_post (id, author_id, title, body, audience, published)
+                          VALUES (:i, :m, :w, :w, 'club', false)"""), {"i": news, "m": mid, "w": f"news-{words}"})
+        c.execute(text("""INSERT INTO report (id, target_type, target_id, target_author_id, reporter_id, reason, scope,
+                                              snapshot)
+                          VALUES (:i, 'message', :t, :m, :r, 'insult', 'club', CAST(:s AS jsonb))"""),
+                  {"i": report, "t": msg, "m": mid, "r": TOM, "s": json.dumps({"body": f"beleg-{words}"})})
+        bells = [(f"{name} hat dich erwähnt", None), ("Neuigkeit", f"{name}: Termin"), (f"Von {name} junior", None)]
+        for title, body in bells:
+            c.execute(text("""INSERT INTO notification (id, member_id, type, title, body)
+                              VALUES (gen_random_uuid(), :t, 'pytest', :a, :b)"""), {"t": TOM, "a": title, "b": body})
+        for rule, body in (("pytest", name), ("digest", json.dumps({"items": [{"text": f"{name}: Hallo"}]}))):
+            c.execute(text("""INSERT INTO notification_delivery (id, member_id, rule_key, channel, title, body, status,
+                                                                 bundle_title)
+                              VALUES (gen_random_uuid(), :t, :r, 'mail', :n, :b, 'sent', :n)"""),
+                      {"t": TOM, "r": rule, "n": f"Neue Nachricht von {name}", "b": body})
+    r = client.post("/api/v1/me/deletion-request", json={"erase_messages": True, "note": words},
+                    headers=bearer(token_for(mid)))
+    assert r.status_code == 200
+    eventually(lambda: q(owner, """SELECT 1 FROM notification WHERE member_id = :a
+                                   AND title || coalesce(body, '') LIKE :n""", a=ADA, n=f"%{name}%"))
+    delete_account(client, mid)
+    with owner.begin() as c:
+        overdue(c, mid)
+        assert lifecycle.anonymize_member(c, mid) is not None
+
+    found: dict[str, set[str]] = {}
+    with owner.connect() as c:
+        for table in c.execute(text("""SELECT table_name FROM information_schema.tables
+                                       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'""")).scalars().all():
+            for row in c.execute(text(f"""SELECT to_jsonb(x)::text FROM "{table}" x WHERE to_jsonb(x)::text LIKE :t
+                                          OR replace(to_jsonb(x)::text, '\\', '') LIKE :u"""),
+                                 {"t": f"%{tag}%", "u": f"%Marke{tag}%"}).scalars():
+                if f"{name} junior" not in row:
+                    found.setdefault(table, set()).add(row)
+    try:
+        assert set(found) == {"news_post", "report"}, found
+        assert all(name not in row and f"Marke{tag}" not in row for rows in found.values() for row in rows)
+        mine = q(owner, "SELECT title, body FROM notification WHERE type = 'pytest' AND member_id = :t", t=TOM)
+        assert set(mine) == {("Ehemaliges Mitglied hat dich erwähnt", None),
+                             ("Neuigkeit", "Ehemaliges Mitglied: Termin"), (f"Von {name} junior", None)}
+        # die Zusage und die Zahl der Gäste bleiben, ohne Text
+        assert q(owner, "SELECT member_id, status, comment FROM commitment WHERE occurrence_id = :o", o=past) == [
+            (mid, "going", None)]
+        assert q(owner, "SELECT name, note FROM commitment_guest WHERE occurrence_id = :o", o=past) == [("Gast", None)]
+        digest = q(owner, """SELECT body FROM notification_delivery WHERE rule_key = 'digest' AND member_id = :t
+                             AND title = 'Neue Nachricht von Ehemaliges Mitglied'""", t=TOM)[0][0]
+        assert json.loads(digest) == {"items": [{"text": "Ehemaliges Mitglied: Hallo"}]}
+    finally:
+        with owner.begin() as c:
+            for sql in ("DELETE FROM notification WHERE type = 'pytest'",
+                        "DELETE FROM notification_delivery WHERE rule_key = 'pytest'",
+                        """DELETE FROM notification_delivery WHERE rule_key = 'digest'
+                           AND title = 'Neue Nachricht von Ehemaliges Mitglied'""",
+                        "DELETE FROM app_account_block WHERE ext_hash = :x",
+                        "DELETE FROM goodbye_mail WHERE email LIKE 'pytest.marke.%'"):
+                c.execute(text(sql), {"x": ext_hash(f"PY-{mid}")} if ":x" in sql else {})
+            c.execute(text("DELETE FROM report WHERE id = :r"), {"r": report})
+            c.execute(text("DELETE FROM news_post WHERE id = :n"), {"n": news})
+
+
+def test_mail_at_the_start_goes_to_every_address(owner, client):
+    """Falls jemand anders am entsperrten Gerät war: Die Person erfährt es sofort und weiß, bis wann es zurückgeht."""
+    mid = make_member(owner, "mail")
+    first = q(owner, "SELECT email FROM member WHERE id = :m", m=mid)[0][0]
+    second = f"zweite.{first}"
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                          VALUES (gen_random_uuid(), :m, :e, 'other', 2)"""), {"m": mid, "e": second})
+    at = delete_account(client, mid)
+    for address in (first, second):
+        mail_ = mail_to(address, 30)
+        assert at.astimezone(TZ).strftime("%d.%m.%Y") in mail_["Subject"] + mail_["Text"]
+        assert "Konto wiederherstellen" in " ".join(mail_["Text"].split()) and "Paula" not in mail_["Text"]
+    eventually(lambda: not q(owner, "SELECT 1 FROM goodbye_mail WHERE email = ANY(:e)", e=[first, second]))
+    # noch nicht verschickt und schon wiederhergestellt: dann keine Mail mehr; fremde Zeilen bleiben
+    other = f"fremd.{first}"
+    with owner.begin() as c:
+        for e in (first, other):
+            c.execute(text("""INSERT INTO goodbye_mail (id, kind, email, locale, started_at, next_at)
+                              VALUES (gen_random_uuid(), 'started', :e, 'de', now(), now() + interval '1 hour')"""),
+                      {"e": e})
+    client.post("/api/v1/me/app-deletion/restore", headers=bearer(token_for(mid)))
+    assert q(owner, "SELECT email FROM goodbye_mail WHERE email = ANY(:e)", e=[first, other]) == [(other,)]
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM goodbye_mail WHERE email = :e"), {"e": other})
+
+
+def test_one_failing_person_does_not_stop_the_others(owner, monkeypatch, caplog):
+    bad, good = make_member(owner, "kaputt"), make_member(owner, "heil")
+    real_cancel, real_anon, calls = lifecycle.cancel_future, lifecycle.anonymize_member, []
+
+    def cancel(conn, mid, *a):
+        calls.append(mid)
+        if mid == bad:
+            conn.execute(text("SELECT 1 / 0"))
+        return real_cancel(conn, mid, *a)
+
+    occ = make_occurrence(owner, 90)
+    monkeypatch.setattr(lifecycle, "cancel_future", cancel)
+    commit(owner, occ, bad, "going")
+    commit(owner, occ, good, "going")
+    monkeypatch.setattr(lifecycle, "_retry_at", {})
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            c.execute(text("UPDATE member SET app_deletion_at = now() WHERE id = ANY(:m)"), {"m": [bad, good]})
+            monkeypatch.setattr(lifecycle, "engine", _Nested(c))
+            assert lifecycle.cancel_deleted(only=[bad, good]) == 1 and sorted(calls) == sorted([bad, good])
+            assert lifecycle.cancel_deleted(only=[bad, good]) == 0 and len(calls) == 2  # erst in 10 Minuten wieder
+            assert c.execute(text("SELECT member_id FROM commitment WHERE occurrence_id = :o"),
+                             {"o": occ}).scalars().all() == [bad]
+
+            def anonymize(conn, mid, now=None):
+                if mid == bad:
+                    raise RuntimeError("kaputt")
+                return real_anon(conn, mid, now)
+
+            overdue(c, bad)
+            overdue(c, good)
+            monkeypatch.setattr(lifecycle, "anonymize_member", anonymize)
+            monkeypatch.setattr(lifecycle, "delete_zitadel_accounts", lambda _z: 0)
+            assert lifecycle.anonymize_due(only=[bad, good]) == 1
+            assert "1 von 2 fälligen Personen nicht anonymisiert" in caplog.text
+            assert c.execute(text("SELECT id FROM member WHERE id = ANY(:m) AND anonymized_at IS NULL"),
+                             {"m": [bad, good]}).scalars().all() == [bad]
+        finally:
+            t.rollback()
+
+
+class _Nested:
+    """Engine-Ersatz: Jede „Transaktion“ ist ein Savepoint in der des Tests, der laufende Worker sieht nichts davon."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def begin(self):
+        @contextmanager
+        def cm():
+            with self.conn.begin_nested():
+                yield self.conn
+        return cm()
+
+    def connect(self):
+        return self.begin()
+
+
+def test_avatar_is_hidden_during_the_grace_period(owner, client):
+    mid = make_member(owner, "bild")
+    with owner.begin() as c:
+        _, aid = privacy.attach(c, mid, "member", mid, purpose="avatar")
+
+    def visible() -> tuple:
+        with owner.connect() as c:
+            v = Visibility(Dataset.load(c))
+        rls = client.get(f"/api/v1/files/{aid}/url", headers=bearer(token_for(TOM))).status_code
+        return (q(owner, "SELECT aud_club FROM attachment WHERE id = :a", a=aid)[0][0], v.attachment(TOM, aid),
+                aid in v.synced(TOM)["attachment"], rls != 404)
+
+    def synced() -> bool:
+        return str(aid) in initial_sync(POWERSYNC, token_for(TOM))[0].get("attachment", {})
+
+    assert visible() == (True,) * 4
+    eventually(synced)
+    delete_account(client, mid)
+    assert visible() == (False,) * 4
+    eventually(lambda: not synced())
+    client.post("/api/v1/me/app-deletion/restore", headers=bearer(token_for(mid)))
+    assert visible() == (True,) * 4
+    eventually(synced)
 
 
 # ---------------------------------------------------------------- Abgleich, rein über plan()
