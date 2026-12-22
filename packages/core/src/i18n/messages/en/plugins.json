@@ -13,7 +13,7 @@
   "revoke": "Revoke",
   "revokeConfirm": "Really revoke?",
   "revokeAll": "Revoke everything",
-  "revokeAllHelp": "Ends every permission. The plugin's service is told to delete your data.",
+  "revokeAllHelp": "Ends every permission. The plugin's service is told to delete your data. It can take up to 5 minutes to take effect there.",
   "offer": "You can also allow",
   "allow": "Allow",
   "background": "Also applies when you do not have the plugin open, for one year at most.",

@@ -13,7 +13,7 @@
   "revoke": "Widerrufen",
   "revokeConfirm": "Wirklich widerrufen?",
   "revokeAll": "Alles widerrufen",
-  "revokeAllHelp": "Beendet jede Freigabe. Der Dienst des Plugins bekommt die Nachricht, deine Daten zu löschen.",
+  "revokeAllHelp": "Beendet jede Freigabe. Der Dienst des Plugins bekommt die Nachricht, deine Daten zu löschen. Bis der Widerruf dort wirkt, können 5 Minuten vergehen.",
   "offer": "Du kannst zusätzlich freigeben",
   "allow": "Freigeben",
   "background": "Gilt auch, wenn du das Plugin nicht geöffnet hast, höchstens ein Jahr.",
