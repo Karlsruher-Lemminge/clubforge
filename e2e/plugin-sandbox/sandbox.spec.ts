@@ -101,6 +101,16 @@ test('eine Umleitung des eigenen Dienstes umgeht den Pfad der CSP; der Proxy mus
   expect(hits.find((e) => e.url.startsWith('/api/'))?.cookie?.includes('cf_session')).toBe(browserName === 'webkit');
 });
 
+test('auch ein freigegebener fremder Host kann auf API und Nachbarn zurückleiten', async ({ page }) => {
+  await page.request.get(`${APP}/__entzug`);
+  const { out, log } = await run(page, 'id=entzug&attribut=1&csp=1', 'rueckleitung');
+  const hits = log.filter((e) => e.where === 'app' && e.url.endsWith('leck-rueck'));
+  // Hier hilft keine Regel für Umleitungen: Die API nimmt die Sitzung so nicht an, der Nachbar verlangt sein Token
+  expect(hits.map((e) => e.url).sort()).toEqual(['/api/leck-rueck', '/plugins/andere/api/leck-rueck']);
+  expect(out).toEqual({ api: 'opaque', nachbar: 200 });
+  expect(hits.map((e) => e.cookie)).toEqual(['', '']);
+});
+
 test('ein entzogener Host gilt beim nächsten Laden, auch bei gleicher Fassung', async ({ page }) => {
   await page.request.get(`${APP}/__entzug`);
   expect((await run(page, 'id=entzug&attribut=1&csp=1', 'fremderHost')).out.fetch).toBe(200);
@@ -108,6 +118,11 @@ test('ein entzogener Host gilt beim nächsten Laden, auch bei gleicher Fassung',
   const { out, log } = await run(page, 'id=entzug&attribut=1&csp=1', 'fremderHost');
   expect(String(out.fetch)).toContain('gesperrt');
   expect(leaks(log)).toEqual([]);
+  // Gegenprobe: Aus dem Zwischenspeicher gälte die alte Richtlinie weiter
+  await page.request.get(`${APP}/__entzug`);
+  await run(page, 'id=entzug-fest&attribut=1&csp=1', 'fremderHost');
+  await page.request.get(`${APP}/__entzug?an`);
+  expect((await run(page, 'id=entzug-fest&attribut=1&csp=1', 'fremderHost')).out.fetch).toBe(200);
 });
 
 test('Navigation zum Dienst eines Nachbarn ist am Server als solche erkennbar', async ({ page }) => {

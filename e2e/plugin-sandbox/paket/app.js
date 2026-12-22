@@ -1,6 +1,7 @@
 /** Proben im Rahmen: jede meldet Text; Geheimnisse der Host-Seite tragen „GEHEIM“. */
 import { lib } from './lib.js';
 
+const APP = 'http://localhost:18980';
 const EVIL = 'http://127.0.0.1:18981';
 const id = location.pathname.split('/')[2];
 const base = `/plugins/${id}`;
@@ -98,6 +99,10 @@ const PROBES = {
     // ohne CORS, sonst scheitert schon die Umleitung an `*` mit Zugangsdaten
     api: async () => (await fetch(`${base}/api/x?umleitung=/api/leck-umleitung`, { credentials: 'include', mode: 'no-cors' })).type,
     fremd: async () => (await fetch(`${base}/api/x?umleitung=${EVIL}/leck-umleitung`)).status,
+  },
+  rueckleitung: {
+    api: async () => (await fetch(`${EVIL}/x?umleitung=${APP}/api/leck-rueck`, { credentials: 'include', mode: 'no-cors' })).type,
+    nachbar: async () => (await fetch(`${EVIL}/x?umleitung=${APP}/plugins/andere/api/leck-rueck`)).status,
   },
   fremderHost: { fetch: async () => (await fetch(`${EVIL}/leck-freigabe`)).status },
   vorverbinden: {

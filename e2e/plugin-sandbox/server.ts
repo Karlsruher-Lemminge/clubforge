@@ -26,13 +26,16 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 /** Paket-Kennung → wie die Kopfzeilen von der Vorlage abweichen */
 type Headers = Record<string, string>;
 let revoked = false;
+const REVOCABLE = (h: Headers): Headers => ({ ...h, 'Content-Security-Policy': h['Content-Security-Policy'].replace('connect-src ', `connect-src ${revoked ? '' : `${EVIL} `}`) });
 const VARIANTS: Record<string, (h: Headers) => Headers> = {
   voll: (h) => h,
   // Quelle 'self' statt des Paketpfads
   selbst: (h) => ({ ...h, 'Content-Security-Policy': h['Content-Security-Policy'].replaceAll(`${APP}/plugins/selbst/1.0.0/`, "'self'") }),
   'ohne-cors': ({ 'Access-Control-Allow-Origin': _, ...h }) => h,
   // Zustimmung zu einem fremden Host, die der Admin später entzieht (`/__entzug`)
-  entzug: (h) => ({ ...h, 'Content-Security-Policy': h['Content-Security-Policy'].replace('connect-src ', `connect-src ${revoked ? '' : `${EVIL} `}`) }),
+  entzug: REVOCABLE,
+  // Gegenprobe dazu: so, wie es ohne `no-cache` wäre
+  'entzug-fest': (h) => ({ ...REVOCABLE(h), 'Cache-Control': 'public, max-age=31536000, immutable' }),
   // Gegenprobe: gar keine Sperren
   offen: () => ({ 'Access-Control-Allow-Origin': '*' }),
 };
@@ -49,13 +52,14 @@ export interface Entry {
   url: string;
   method?: string;
   cookie?: string;
+  site?: string;
   mode?: string;
   origin?: string | null;
   referer?: string | null;
   status?: number;
 }
 let log: Entry[] = [];
-const note = (req: IncomingMessage, where: Entry['where']) => log.push({ where, url: req.url ?? '', method: req.method, cookie: req.headers.cookie ?? '', mode: String(req.headers['sec-fetch-mode'] ?? ''), origin: req.headers.origin ?? null, referer: req.headers.referer ?? null });
+const note = (req: IncomingMessage, where: Entry['where']) => log.push({ where, url: req.url ?? '', method: req.method, cookie: req.headers.cookie ?? '', site: String(req.headers['sec-fetch-site'] ?? ''), mode: String(req.headers['sec-fetch-mode'] ?? ''), origin: req.headers.origin ?? null, referer: req.headers.referer ?? null });
 
 function hostPage(url: URL): string {
   const id = url.searchParams.get('id');
@@ -202,6 +206,8 @@ function app(req: IncomingMessage, res: ServerResponse) {
 
 function evil(req: IncomingMessage, res: ServerResponse) {
   note(req, 'fremd');
+  const target = new URL(req.url ?? '/', EVIL).searchParams.get('umleitung');
+  if (target) return void res.writeHead(302, { 'Access-Control-Allow-Origin': '*', Location: target }).end();
   res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/html' }).end('<!doctype html><p id="fremd">fremd');
 }
 
