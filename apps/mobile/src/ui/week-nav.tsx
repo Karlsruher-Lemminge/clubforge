@@ -422,6 +422,8 @@ export function useWeekKeys(target: { current: unknown }, step: (dir: -1 | 1) =>
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (e.ctrlKey || e.metaKey || e.altKey || el?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? '')) return;
+      // Über dem Kalender liegt ein Dialog (Schnellsuche, Sprungblatt): die Woche dahinter bleibt stehen
+      if (el?.closest?.('[aria-modal="true"]')) return;
       if (e.key === 'ArrowLeft') latest.current.step(-1);
       else if (e.key === 'ArrowRight') latest.current.step(1);
       else if (e.key === 't' || e.key === 'T') latest.current.today();

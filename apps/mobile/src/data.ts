@@ -840,10 +840,15 @@ export function useLocalSearch(words: string[], f: SearchFilters) {
   const { since, until } = rangeIso(f);
   const w = JSON.stringify(words.length ? words : ['\u0000']);
   const params = [w, since, until, f.author ?? null, f.rudel ?? null, nowIso];
-  const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params).data;
-  const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params).data;
-  const news = useQuery<LocalNewsHit>(Q_LOCAL_SEARCH_NEWS, [...params, me]).data;
-  return useMemo(() => ({ occurrences, messages, news }), [occurrences, messages, news]);
+  const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params);
+  const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params);
+  const news = useQuery<LocalNewsHit>(Q_LOCAL_SEARCH_NEWS, [...params, me]);
+  // Bis zur Antwort auf den neuen Begriff stehen noch die Zeilen des vorigen da
+  const fetching = occurrences.isFetching || messages.isFetching || news.isFetching;
+  return useMemo(
+    () => ({ occurrences: occurrences.data, messages: messages.data, news: news.data, fetching }),
+    [occurrences.data, messages.data, news.data, fetching],
+  );
 }
 
 /**

@@ -25,6 +25,7 @@ import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
 import { ImageViewerHost } from '../src/ui/attachments';
 import { CalendarScreen } from '../src/ui/calendar/screen';
+import { QuickSearchProvider } from '../src/ui/quick-search';
 import { Shell } from '../src/ui/shell';
 import { SplitFrame } from '../src/ui/split';
 import { ChatsList } from './chats/index';
@@ -51,6 +52,7 @@ function Gate() {
     <DisplayChoiceGate>
     <AttachmentsProvider>
       <ImageViewerHost>
+        <QuickSearchProvider>
         <Shell>
           <DesktopSession />
           <PushNavigation />
@@ -58,6 +60,7 @@ function Gate() {
             <Slot />
           </SplitFrame>
         </Shell>
+        </QuickSearchProvider>
       </ImageViewerHost>
     </AttachmentsProvider>
     </DisplayChoiceGate>
