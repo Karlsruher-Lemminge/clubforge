@@ -301,6 +301,7 @@ def test_push_is_encrypted_and_signed(owner, member, receiver):
     r = row(owner, did)
     assert (r.status, r.attempts, r.reason) == ("sent", 1, None) and r.sent_at == LATER
     (headers, data), = dev.received()
+    assert data.pop("badge") >= 0  # Zahl am App-Symbol: test_badge.py
     assert data == {"title": "Mia in Soffi-Kanal", "body": "Hallo zusammen", "url": r.target_url, "priority": "high",
                     "tag": r.tag, "count": 1}
     assert headers["content-encoding"] == "aes128gcm" and headers["urgency"] == "high"

@@ -33,7 +33,7 @@ from uuid import UUID
 from py_vapid import Vapid02
 from sqlalchemy import Connection, text
 
-from . import club_config, mail, push
+from . import badge, club_config, mail, push
 from .config import settings
 from .db import engine
 from .i18n import member_locale
@@ -193,6 +193,7 @@ def _prepare_push(conn: Connection, d, now: datetime) -> _Push | Outcome:
     if d.tag:
         payload["tag"] = d.tag
         payload["count"] = count
+    payload["badge"] = badge.unread(conn, d.member_id, now)
     return _Push(subs, payload)
 
 
