@@ -5,6 +5,7 @@ Transaktion des Tests, der laufende Worker sieht sie nicht. Der Abgleich läuft 
 Wegwerf-Datenbank von test_member_source.
 """
 
+import base64
 import dataclasses
 import json
 import subprocess
@@ -292,10 +293,15 @@ def test_anonymize_leaves_only_a_block_entry(owner, client, monkeypatch, erase):
     try:
         assert len(rows) == 1
         b = rows[0]
-        assert (b.ext_hash, b.mail_hashes, b.app_blocked_reason) == (ext_hash(ext), [], "Ton")
-        assert sorted(s["kind"] for s in b.sanctions) == ["block", "mute"]  # nur, was noch gilt; keine Verwarnung
+        assert (b.ext_hash, b.mail_hashes, b.missing_since, b.released) == (ext_hash(ext), [], None, False)
+        held = account_block.unseal(b.sealed)
+        assert held["app_blocked_reason"] == "Ton" and held["app_blocked_at"]
+        assert sorted(s["kind"] for s in held["sanctions"]) == ["block", "mute"]  # nur, was noch gilt
+        # nichts, was sich mit Audit-Log oder Person abgleichen ließe: keine Zeit, kein Grund, auch nicht im Chiffrat
+        assert set(b._mapping) == {"id", "key_id", "ext_hash", "mail_hashes", "sealed", "missing_since", "released"}
+        assert int.from_bytes(base64.urlsafe_b64decode(b.sealed)[1:9]) == 0
         blob = json.dumps(dict(b._mapping), default=str)
-        assert not any(x in blob for x in (str(mid), ext, address, "Paula")), "Klartext im Sperreintrag"
+        assert not any(x in blob for x in (str(mid), ext, address, "Paula", str(ADA))), "Klartext im Sperreintrag"
         # Gerät, das bis jetzt offline war: Sitzung weg, der Command wirkt nicht
         r = client.post("/api/v1/commands/profile.set_display_name", json={"display_name": "Paula"},
                         headers=bearer(old) | {"Idempotency-Key": str(uuid7())})
@@ -464,7 +470,7 @@ def test_delete_and_sync_end_to_end(ms_db, ms):
 
     # zurückgeholt: neu angelegt, die Sperren gelten weiter
     with ms.begin() as c:
-        c.execute(text("UPDATE app_account_block SET released_at = now()"))
+        c.execute(text("UPDATE app_account_block SET released = true"))
     assert sync(moved)["new"] == 1
     back = people()[0]
     assert back.id != paula and back.app_deletion_at is None and back.app_blocked_reason == "Ton"

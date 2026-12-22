@@ -4,9 +4,15 @@
   App-Sperre (`me_ok`, API, Zustellung) und nimmt die Person aus `listed`; anmelden kann sie sich weiter, aber nur, um
   das Konto wiederherzustellen (`auth.current_any`). `app_deletion_erase`: Inhalte eigener Nachrichten mitlöschen.
 - `app_account_block`: bleibt nach der Anonymisierung, damit der Abgleich die Person nicht neu anlegt. Nur HMACs der
-  externen ID bzw. der Adressen (Schlüssel aus CF_SECRET_KEY, `key_id` erkennt einen Wechsel), dazu bestehende Sperren.
-  Kein Verweis auf die anonymisierte Zeile und nur das Datum: Der genaue Zeitpunkt würde beide verbinden.
-- `goodbye_mail`: Adresse für die Mail über den Abschluss, bis sie verschickt ist (höchstens 7 Tage). Nur der Worker.
+  externen ID bzw. der Adressen (Schlüssel aus CF_SECRET_KEY, `key_id` erkennt einen Wechsel). Pseudonym, nicht anonym:
+  Wer den Schlüssel und die externe ID hat, findet den Eintrag. Ohne Schlüssel führt nichts zur anonymisierten Zeile:
+  kein Verweis und kein Zeitpunkt; bestehende Sperren (`sealed`) sind verschlüsselt, weil ihre Zeiten und Gründe über
+  das Audit-Log zur Person führten. `missing_since`: seit wann die Person in der Quelle fehlt.
+- `goodbye_mail`: Adressen für die Mails zum Beginn (`started`) und zum Abschluss (`done`), bis sie verschickt sind
+  (höchstens 7 Tage). Verschickt der Worker; die API legt nur Zeilen an eigene Adressen an.
+- Profilbild: in der Bedenkzeit ausgeblendet wie bei Ausgetretenen (`cf_attachment_scope`).
+- `cf_email_login_member`: auch wer gesperrt ist, bekommt den Anmelde-Link. Die Sitzung taugt nur dazu, das App-Konto zu
+  löschen (`auth.current`); die Sperre geht auf den Sperreintrag über.
 
 Revision ID: 0050
 """
@@ -27,11 +33,9 @@ CREATE TABLE app_account_block (
   key_id text NOT NULL,
   ext_hash text,
   mail_hashes text[] NOT NULL DEFAULT '{}',
-  app_blocked_at timestamptz,
-  app_blocked_reason text,
-  sanctions jsonb NOT NULL DEFAULT '[]',
-  created_on date NOT NULL DEFAULT current_date,
-  released_at timestamptz,
+  sealed text,
+  missing_since date,
+  released boolean NOT NULL DEFAULT false,
   CHECK (ext_hash IS NOT NULL OR cardinality(mail_hashes) > 0)
 );
 CREATE TABLE goodbye_mail (

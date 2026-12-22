@@ -112,8 +112,8 @@ def release_app_account(body: ReleaseIn, p: CurrentPrincipal) -> dict:
     mail = normalize_email(value)
     with tx(p.member_id) as conn:
         _admin(conn, p)
-        ids = conn.execute(text("""UPDATE app_account_block SET released_at = now()
-                                   WHERE released_at IS NULL AND (ext_hash = :x OR :m = ANY(mail_hashes))
+        ids = conn.execute(text("""UPDATE app_account_block SET released = true
+                                   WHERE NOT released AND (ext_hash = :x OR :m = ANY(mail_hashes))
                                    RETURNING id"""),
                            {"x": account_block.ext_hash(value), "m": account_block.mail_hash(mail) if mail else ""}
                            ).scalars().all()
