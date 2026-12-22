@@ -327,6 +327,20 @@ werden `rejected` mit `details.problem`.
   - Schickt ein Plugin beim Ändern das `null` eines Personenfelds zurück, bleibt die Person stehen; leer wird das Feld, wenn es in `data` fehlt.
 - **`collections[].write`** ist `cf_plugin_may(plugin, sammlung, 'write', besitzerart, NULL, cf_member())`: ob die Person irgendwo schreiben dürfte, ohne die Freigabe. Gemeinsame Fälle:
   `server/tests/plugin_records/rights.json`.
+- **Löschen in der App** (Rechte wie `cf_plugin_may 'delete'`: Eigenes immer, außer an privaten Gruppen und Terminen; sonst nach den Schreibrechten der Sammlung):
+  - `sync: true`: Command **`ext.delete {plugin, collection, id}`**, auch offline, ohne Fassung. Ergebnis `{id, deleted}`. `deleted: false` heißt: schon gelöscht, unbekannt oder von
+    jemand anderem und nicht sichtbar, ohne Unterschied; für die App ist es kein Fehler. `403 forbidden` nur bei Datensätzen, die die Person sieht, aber nicht löschen darf; `422 online_only`
+    bei `sync: false`; `404 collection_not_found|plugin_not_found`; Modul `integrations` aus: `module_disabled`.
+  - Kommt `ext.delete` vor dem `ext.submit` derselben `id` an, merkt sich der Server die `id` für diese Person 30 Tage. Ein späteres `ext.submit` legt dann nichts an und antwortet
+    `{id, version: 0, deleted: true}`, ebenso nach einem gewöhnlichen Löschen. Danach schützt nur noch der Schlüssel des Commands (180 Tage).
+  - `sync: false`: `DELETE /{slug}/records/{collection}/{id}` wie bisher, ohne `ids` und ohne `version`. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
+  - **`ExtensionDeleted`** nach jedem Löschen durch eine Person (Command, App, Brücke), genau einmal je Datensatz. Der Webhook trägt `record_id` und `collection`, nie den Inhalt; `person` ist, wer
+    gelöscht hat, nach den Regeln von `ExtensionSubmitted`. Er steht in `ALWAYS_SENT`: Der Dienst soll seine Kopie auch löschen, wenn er ihn nicht abonniert hat. Löscht der Dienst selbst oder fällt der
+    Besitzer weg, kommt keiner.
+  - **Eigene Einträge** erkennt die App bei REST an `mine`, im Sync an der Tabelle **`extension_record_own`** (nur Spalte `id`, gleich `extension_record.id`) aus dem Stream `me`: nur nicht gelöschte Datensätze,
+    die die Person selbst verfasst hat. Triggergepflegt, RLS `member_id = cf_member()`. Eine Zeile dort ohne `extension_record` ist möglich (Gruppe verlassen, außerhalb des Fensters).
+    „Eigen“ genügt für den Knopf.
+- **Nicht genannter Besitzer beim Ändern:** `owner: {type: "member", id: null}` im `PUT` heißt „unverändert“, für App, Brücke und Dienst. Beim Anlegen durch eine Person heißt es „ich selbst“.
 - **Schreibsperre und Verhaltensregeln** gelten, wenn Mitglieder allgemein oder Gruppen den Datensatz sehen (`viewers`, außer an einer Person). Sehen ihn nur Rollen, darf
   auch eine gesperrte Person einreichen. App-Gesperrte nie.
 - **Ohne Leserecht** kann man anlegen und Eigenes löschen; ersetzen nur bei `sync: true` und nur Eigenes.
@@ -385,7 +399,7 @@ werden `rejected` mit `details.problem`.
 
 - **Plugin-Token** (EdDSA, vorhandenes JWKS): `iss`, `aud = "plugin:<slug>"`, `sub` = Kennung, `exp` 5 Minuten, `ver` = Fassung, dazu nur mit Recht `name`, `roles`,
   `groups`, `member_id`, `external_id`. API und PowerSync müssen es ablehnen; Test dafür in 1d.
-- **Neue Outbox-Ereignisse** (Emit in derselben Transaktion): `ExtensionSubmitted {plugin_id, collection, record_id, author, from_form}` (1c), `PluginSettingsChanged`,
+- **Neue Outbox-Ereignisse** (Emit in derselben Transaktion): `ExtensionSubmitted {plugin_id, collection, record_id, author, from_form}` und `ExtensionDeleted` mit denselben Feldern (1c), `PluginSettingsChanged`,
   `PluginUninstalled` (1a), `BotMentioned` (3d), `MemberDeactivated`, `MemberAnonymized` (1a, emittiert von Mitgliederabgleich und `lifecycle`), `ConsentRevoked {plugin_id, member_id, kind, scope}` (1d,
   Auslöser ist der Widerruf unter **Profil › Plugins**; der Webhook trägt `person`, `kind` und `scope`).
 - **Nutzdaten der Webhooks** eines Plugins nennen Personen als `person` (Kennung), nie als `member_id`; Dienstkonten ohne Manifest behalten `member_id`.
@@ -413,7 +427,7 @@ werden `rejected` mit `details.problem`.
 |---|---|---|
 | 1a Registrierung (beide Kennungen), baut auf 1d Schritt 1 | `plugins/registry.py`, `plugins/admin.py`, `apps/mobile/app/admin/plugins.tsx` | `integrations.py`, `webhooks.py`, `lifecycle.py`, `member_sync.py` |
 | 1b Layout und Stellen | wartet auf den Entwurf zur Navigation; Blöcke `ui.form`, `ui.table` als Komponenten gehen vorher | `packages/core/src/extensions.ts` |
-| 1c Sammlungen | `plugins/records.py`, Command `ext.submit` | `integrations.py` (Schreibweg), `authz.py`, `commands.py`, `lifecycle.py` |
+| 1c Sammlungen | `plugins/records.py`, Commands `ext.submit`, `ext.delete` | `integrations.py` (Schreibweg), `authz.py`, `commands.py`, `lifecycle.py` |
 | 1d Paket und Brücke | `plugins/package.py`, `serve.py`, `session.py`, `tokens.py`, `anonymous.py`, `consent.py` (samt `ConsentRevoked`), `apps/mobile/src/plugins/*`, `apps/mobile/app/erweiterung/[slug]/[seite].tsx` | beide Caddyfiles, `sw.js`, `auth.py` |
 | 2a Bot, Zusagen lesen | `plugins/bot.py`, `plugins/commitments.py` | `integrations.py`, `webhooks.py` (`_commitment`), `events.py`, `news.py`, `authz.py`, Streams, `test_contract.py` |
 | 2b Im Namen von | `plugins/act.py`, Bestätigungsdialog | `commands.py` (`run_for_plugin`), `outbox.py` (`via_plugin_id`) |
