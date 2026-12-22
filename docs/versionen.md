@@ -54,8 +54,8 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
   0.7 kennt es nicht. Wer die Web-App unter 0.8 benutzt hat, muss sich dort neu anmelden, und **noch nicht gesendete
   Änderungen in diesem Browser gehen verloren**. Die nativen Apps und die Desktop-App betrifft das nicht. `update.sh` warnt
   davor.
-  0.7 löscht das neue Cookie auch nicht. Kommt später wieder 0.8 und gehören die beiden Cookies eines Browsers
-  verschiedenen Personen, meldet 0.8 niemanden an, sondern verlangt eine neue Anmeldung. **Nicht erkennbar** ist der Fall, dass
+  0.7 löscht das neue Cookie auch nicht. Kommt später wieder 0.8 und hat sich in dem Browser unter 0.7 eine andere Person
+  angemeldet, meldet 0.8 niemanden an, sondern verlangt eine neue Anmeldung; nicht gesendete Änderungen gehen auch dabei verloren. **Nicht erkennbar** ist der Fall, dass
   sich unter 0.7 alle abgemeldet haben: Dann liegt nur noch das Cookie von davor im Browser, und dessen Person ist nach dem
   zweiten Update wieder angemeldet, solange ihre Sitzung gilt (30 Tage ohne Nutzung). Auf geteilten Geräten danach einmal
   abmelden oder die Website-Daten löschen.

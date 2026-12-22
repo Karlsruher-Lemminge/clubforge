@@ -7,11 +7,10 @@ Für die Person, die die Mehrvereins-App bei Apple einreicht. Vereine, die nur i
 `apps/mobile/scripts/testflight.sh` baut, signiert und lädt hoch (`--no-upload`: nur Archiv und `.ipa`). Die Zugänge und die
 Adressen des Herausgebers stehen außerhalb des Repos, siehe Kopf des Skripts.
 
-**Ein Store-Build braucht `CF_STORE_BUILD=1`.** Nur `testflight.sh` setzt es selbst. Wer das Archiv in Xcode oder über EAS baut,
-setzt die Variable zusammen mit `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_URL` und `EXPO_PUBLIC_TERMS_URL` von Hand, und
-zwar für `expo prebuild` **und** für den Build: Der Bündel-Schritt liest die Konfiguration ein zweites Mal. In Xcode gehören sie
-dafür nach `ios/.xcode.env.local` (`expo prebuild --clean` löscht die Datei), bei EAS in ein eigenes Profil (`eas.json` hat
-bisher keins für den Store).
+**Ein Store-Build braucht `CF_STORE_BUILD=1`.** Nur `testflight.sh` setzt es selbst, und nur dieser Weg ist erprobt. Wer das
+Archiv in Xcode oder über EAS baut, setzt die Variable zusammen mit `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_URL` und
+`EXPO_PUBLIC_TERMS_URL` selbst, und zwar für `expo prebuild` **und** für den Build: Der Bündel-Schritt liest die Konfiguration
+ein zweites Mal. Für EAS fehlt in `eas.json` noch ein Profil für den Store.
 
 Ohne die Variable läuft der Build ohne Fehler durch, aber:
 
