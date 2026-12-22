@@ -4,7 +4,7 @@ import { BridgeError, METHODS, schemaProblem, type Result } from '@clubforge/plu
 
 import fixtures from '../../plugin-sdk/fixtures/bridge.v1.json';
 import { packageUrl, pageContext, type PageContext } from './context.ts';
-import { pluginHandlers, toBridgeError, type HostUi, type PluginApi } from './handlers.ts';
+import { forgetRefusals, pluginHandlers, toBridgeError, type HostUi, type PluginApi } from './handlers.ts';
 import { CONSENT_TIMEOUT_MS, visibleContext, type HandlerUi } from './host.ts';
 
 const problem = (status: number, code?: string) => Object.assign(new Error('geheimer Text'), { status, code });
@@ -37,7 +37,10 @@ function setup(answer: string[] | null | HostUi['consent'] = [], identity: 'requ
   const ui: HandlerUi = { dialog: vi.fn() };
   return { api, calls, host, ui, missing, h: pluginHandlers('auslagen', identity, api, host) };
 }
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  forgetRefusals(); // wie ein Neuladen der Seite
+});
 
 describe('Token', () => {
   it('fragt vor der ersten Weitergabe, danach nicht mehr', async () => {
@@ -279,5 +282,50 @@ describe('Kontext der Seite', () => {
     expect(packageUrl('auslagen', '1.0.0', 'pruefen/index.html')).toBe('/plugins/auslagen/1.0.0/pruefen/index.html');
     for (const [s, v, p] of [['a/../b', '1.0.0', 'x.html'], ['a', '1.0.0/..', 'x.html'], ['a', '1.0.0', '../x.html'], ['a', '1.0.0', 'x//y.html'], ['a', '1.0.0', '/x.html'], ['a', '1.0.0', 'x.html?a'], ['a', '1.0.0', '.x/y.html'], ['a', '1.0.0', 'x/']])
       expect(() => packageUrl(s, v, p), `${s} ${v} ${p}`).toThrow();
+  });
+});
+
+describe('Ein Nein gilt bis zum Neuladen', () => {
+  it('danach fragt die App nicht mehr, auch nicht für eine andere Seite desselben Plugins', async () => {
+    const first = setup(null);
+    expect(await code(first.h['identity.token']!({}, first.ui))).toBe('consent_denied');
+    const next = setup([]); // neue Seite, neue Handler
+    expect(await code(next.h['identity.token']!({}, next.ui))).toBe('consent_denied');
+    expect(next.host.consent).not.toHaveBeenCalled();
+    expect(next.ui.dialog).not.toHaveBeenCalled();
+    // Gegenprobe: ein anderes Plugin und ein Neuladen fragen
+    await pluginHandlers('anderes', 'required', next.api, next.host)['identity.token']!({}, next.ui);
+    expect(next.host.consent).toHaveBeenCalledTimes(1);
+    next.missing.add('identity');
+    forgetRefusals();
+    expect(await code(next.h['identity.token']!({}, next.ui))).toBe('ok');
+  });
+
+  it('wer woanders zugestimmt hat, bekommt trotzdem ein Token', async () => {
+    const { h, ui, missing } = setup(null);
+    expect(await code(h['identity.token']!({}, ui))).toBe('consent_denied');
+    missing.clear();
+    expect(await h['identity.token']!({}, ui)).toEqual(TOKEN);
+  });
+
+  it('eine verstrichene Frist ist kein Nein', async () => {
+    vi.useFakeTimers();
+    const { h, ui, host } = setup((_, s) => new Promise((r) => s.addEventListener('abort', () => r(null))));
+    const late = code(h['identity.token']!({}, ui));
+    await vi.advanceTimersByTimeAsync(CONSENT_TIMEOUT_MS);
+    expect(await late).toBe('timeout');
+    host.consent.mockResolvedValueOnce([]);
+    expect(await code(h['identity.token']!({}, ui))).toBe('ok');
+  });
+
+  it('auch für Links nach außen', async () => {
+    const { h, ui, host, api } = setup();
+    const open = (x = h) => code(x['ui.openExternal']!({ url: 'https://example.org/a' }, ui));
+    expect(await open()).toBe('ok');
+    host.openExternal.mockResolvedValueOnce(false);
+    expect(await open()).toBe('cancelled');
+    expect(await open(pluginHandlers('auslagen', 'required', api, host))).toBe('cancelled');
+    expect(host.openExternal).toHaveBeenCalledTimes(2);
+    expect(await code(h['identity.token']!({}, ui))).toBe('ok'); // die Zustimmung ist davon unberührt
   });
 });

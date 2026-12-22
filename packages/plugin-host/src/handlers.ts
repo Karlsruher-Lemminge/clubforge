@@ -34,6 +34,17 @@ export interface HostUi {
   openExternal(url: string): Promise<boolean>;
 }
 
+/**
+ * Neinsagen gilt bis zum Neuladen der Seite, je Plugin und Art der Frage. Am Modul statt in den Handlern: Die entstehen
+ * mit jeder Seite neu, und dorthin wechselt ein Plugin selbst (`ui.navigate`). Sonst fragte es, bis jemand nachgibt.
+ */
+const refused = new Set<string>();
+export type Question = 'consent' | 'link';
+export const wasRefused = (slug: string, q: Question) => refused.has(`${q} ${slug}`);
+export const refuse = (slug: string, q: Question) => void refused.add(`${q} ${slug}`);
+/** Nur für Tests */
+export const forgetRefusals = () => refused.clear();
+
 const CODES: Record<string, ErrorCode> = {
   missing_scope: 'missing_scope',
   identity_none: 'identity_none',
@@ -91,11 +102,14 @@ function uuid7(): string {
 
 export function pluginHandlers(slug: string, identity: 'required' | 'none', api: PluginApi, host: HostUi): Handlers {
   const base = `/api/v1/plugins/${encodeURIComponent(slug)}`;
+  const failed = (e: unknown) => {
+    return toBridgeError(e);
+  };
   const call = async <T>(p: Promise<unknown>): Promise<T> => {
     try {
       return (await p) as T;
     } catch (e) {
-      throw toBridgeError(e);
+      throw failed(e);
     }
   };
   const get = <T>(path: string) => call<T>(api.get(base + path));
@@ -116,7 +130,11 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       return {};
     },
     'ui.openExternal': async (p) => {
-      if (!(await host.openExternal(p.url))) throw new BridgeError('cancelled');
+      if (wasRefused(slug, 'link')) throw new BridgeError('cancelled');
+      if (!(await host.openExternal(p.url))) {
+        refuse(slug, 'link');
+        throw new BridgeError('cancelled');
+      }
       return {};
     },
   };
@@ -129,7 +147,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       try {
         return (await api.send('POST', `${base}/token`)) as { token: string; expires_at: string };
       } catch (e) {
-        if (!needsConsent(e)) throw toBridgeError(e);
+        if (!needsConsent(e)) throw failed(e);
+        if (wasRefused(slug, 'consent')) throw new BridgeError('consent_denied');
       }
       const { missing, possible, grants } = await get<{ missing: string[]; possible: string[]; grants: { scope: string }[] }>('/consent');
       if (missing.length) {
@@ -145,7 +164,10 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
           clearTimeout(timer);
         }
         if (ctl.signal.aborted) throw new BridgeError('timeout');
-        if (extra === null) throw new BridgeError('consent_denied');
+        if (extra === null) {
+          refuse(slug, 'consent');
+          throw new BridgeError('consent_denied');
+        }
         const agreed = [...missing, ...optional.filter((x) => extra.includes(x))];
         await call(api.send('PUT', `${base}/consent`, { grants: agreed.map((scope) => ({ scope })) }));
       }

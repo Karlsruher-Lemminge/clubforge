@@ -40,7 +40,7 @@
     "title": "{name} would like to know who you are",
     "intro": "The plugin learns:",
     "optional": "Optional",
-    "revocable": "You can revoke this at any time under Profile › Plugins.",
+    "revocable": "You can revoke this at any time under Profile › Plugins. If you decline, the plugin will only ask again after a reload.",
     "allow": "Agree",
     "deny": "Do not agree"
   },
