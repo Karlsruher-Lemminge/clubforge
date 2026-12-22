@@ -417,6 +417,15 @@ def test_viele_fehler_bleiben_begrenzt():
     assert len(validate(schema, {"a": ["x"] * 500})) == record_schema.MAX_ISSUES
 
 
+@pytest.mark.parametrize("bad", [{"type": "string", "maxLength": None, "enum": [""]},
+                                 {"type": "string", "minLength": "1", "enum": ["a"]},
+                                 {"type": "string", "format": [], "enum": ["a"]},
+                                 {"type": "integer", "minimum": None, "enum": [1]}])
+def test_auswahl_mit_kaputter_grenze_ist_ein_schemafehler(bad):
+    with pytest.raises(SchemaError):
+        check_schema(obj(a=bad))
+
+
 @settings(max_examples=300, deadline=None)
 @given(st.recursive(st.none() | st.booleans() | st.integers() | st.floats() | st.text(max_size=8)
                     | st.sampled_from(["object", "array", "string", "integer", "null", "date"]),
