@@ -8,6 +8,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 - **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
+- **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Standardmäßig aus,
+  einschalten unter Verwaltung › Module. Die Seite ruft der Vereinsserver ab, nicht das Gerät; das gilt auch für Links in
+  Direktnachrichten ([Datenschutz](docs/betrieb/datenschutz.md#linkvorschau-im-chat)). Wer die Nachricht geschrieben hat,
+  kann die Vorschau entfernen. Seiten, die eine Anmeldung verlangen, bekommen keine.
 
 ### Behoben
 - **Links:** Adressen mit Klammern (z. B. `…/Lauf_(Sport)`) werden in Neuigkeiten und Terminen nicht mehr abgeschnitten.

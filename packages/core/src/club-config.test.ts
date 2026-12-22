@@ -77,7 +77,7 @@ describe('Begriffe', () => {
 describe('Module', () => {
   it('ältere Server ohne Modulliste: alles an außer DEFAULT_OFF (Anhänge nur mit S3)', () => {
     const all = modulesOf(manifest({}, ['events', 'chat'], true));
-    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal']);
+    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal', 'link_previews']);
     expect(modulesOf(null).rides).toBe(true);
   });
 

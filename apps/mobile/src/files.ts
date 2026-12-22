@@ -21,13 +21,21 @@ const inflight = new Map<string, Promise<string>>();
 
 /** Abruf-URL eines Anhangs; `download` liefert eine URL mit Dateiname zum Herunterladen (wird nicht zwischengespeichert). */
 export function fileUrl(auth: AuthClient, attachmentId: string, variant: FileVariant, download = false): Promise<string> {
-  const key = `${attachmentId}/${variant}/${download ? 1 : 0}`;
+  return signedUrl(auth, `${attachmentId}/${variant}`, `/api/v1/files/${attachmentId}/url?variant=${variant}&download=${download ? 1 : 0}`, download);
+}
+
+/** Abruf-URL des Bildes einer Linkvorschau; das Recht hängt an der Nachricht. */
+export const linkImageUrl = (auth: AuthClient, messageId: string, image: string): Promise<string> =>
+  signedUrl(auth, `${messageId}/link/${image}`, `/api/v1/messages/${messageId}/link-preview/url`);
+
+function signedUrl(auth: AuthClient, what: string, path: string, download = false): Promise<string> {
+  const key = `${what}/${download ? 1 : 0}`;
   const hit = cache.get(key);
   if (hit && hit.expiresAt - SAFETY_MS > Date.now()) return Promise.resolve(hit.url);
   const running = inflight.get(key);
   if (running) return running;
   const p = auth
-    .apiGet<{ url: string; expires_at: string }>(`/api/v1/files/${attachmentId}/url?variant=${variant}&download=${download ? 1 : 0}`)
+    .apiGet<{ url: string; expires_at: string }>(path)
     .then((r) => {
       if (!download) cache.set(key, { url: r.url, expiresAt: Date.parse(r.expires_at) || Date.now() + 5 * 60_000 });
       return r.url;

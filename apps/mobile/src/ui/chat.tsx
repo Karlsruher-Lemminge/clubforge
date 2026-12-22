@@ -21,6 +21,8 @@ import {
   MESSAGE_MAX,
   MESSAGE_WARN,
   messageLength,
+  parseLinkPreview,
+  removeLinkPreview,
   saveDraft,
   sendMessage,
   setReaction,
@@ -31,7 +33,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Linking, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, View } from 'react-native';
+import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
@@ -46,6 +48,7 @@ import { FAMILY, FS } from './fonts';
 import { ListChecks, Paperclip, SendHorizontal, X } from './icons';
 import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
+import { LinkCard, linkProps } from './link-card';
 import { PollCard } from './poll';
 import { ReportDialog, type ReportTarget } from './report';
 import { accentText, focusRing, RADIUS, type Theme, useTheme } from './theme';
@@ -71,6 +74,7 @@ interface HistoryMessage {
   expires_at: string | null;
   system_type: string | null;
   mention_ids: string[];
+  link_preview: object | null;
   moderation_state: string;
   display_name: string | null;
   avatar_color: string | null;
@@ -455,6 +459,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     ...m,
     reactions: JSON.stringify(m.reactions),
     mention_ids: JSON.stringify(m.mention_ids),
+    link_preview: m.link_preview ? JSON.stringify(m.link_preview) : null,
     reply_body: null,
     reply_deleted_at: null,
     reply_gone: 0,
@@ -588,6 +593,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
           setPicker(null);
           void deleteMessage(db, me, m.id);
         }),
+      removePreview: (m, url) => {
+        setPicker(null);
+        setOlder((cur) => cur.map((x) => (x.id === m.id ? { ...x, link_preview: null } : x))); // nachgeladene liegen nicht in der Datenbank
+        void removeLinkPreview(db, m.id, url);
+      },
       report: (m) => {
         setPicker(null);
         setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) });
@@ -852,15 +862,6 @@ function fitHeight(input: RNTextInput | null) {
   el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
 }
 
-/**
- * Link in einer Nachricht. Web: echtes <a> (Mittelklick, Adresse kopieren, Tastatur); das leere `onPress` hält den Klick
- * von der Blase fern, die sonst die Aktionen aufklappt. `href` kennt nur react-native-web.
- */
-const linkProps = (href: string): { onPress: () => void } =>
-  Platform.OS === 'web'
-    ? ({ href, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' }, onPress: () => undefined } as { onPress: () => void })
-    : { onPress: () => void Linking.openURL(href).catch(() => undefined) };
-
 interface ItemActions {
   toggle: (id: string) => void;
   reveal: (id: string) => void;
@@ -868,6 +869,7 @@ interface ItemActions {
   reply: (m: Msg) => void;
   edit: (m: Msg) => void;
   remove: (m: Msg) => void;
+  removePreview: (m: Msg, url: string) => void;
   block: (m: Msg, alreadyBlocked: boolean) => void;
   report: (m: Msg) => void;
 }
@@ -907,7 +909,7 @@ interface ItemProps {
 const WATCHED: (keyof Msg)[] = [
   'id', 'body', 'edited_at', 'deleted_at', 'deleted_by', 'pending', 'blocked', 'reactions', 'reply_to_id', 'reply_body',
   'reply_deleted_at', 'reply_gone', 'reply_author', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
-  'poll_kind',
+  'poll_kind', 'link_preview',
 ];
 
 /**
@@ -970,6 +972,7 @@ const MessageItem = memo(
     if (m.reply_deleted_at) quote = tr('chat.preview.deleted');
     else if (m.reply_gone) quote = tr('chat.message.gone');
     else if (m.reply_body === '') quote = tr('chat.attachment');
+    const card = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : parseLinkPreview(m.link_preview, m.body);
     let body;
     if (m.deleted_at) {
       body = (
@@ -1086,6 +1089,7 @@ const MessageItem = memo(
                     </View>
                   ) : null}
                   {body}
+                  {card ? <LinkCard messageId={m.id} preview={card} /> : null}
                   {atts?.length && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
                     <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route' }} />
                   ) : null}
@@ -1122,6 +1126,7 @@ const MessageItem = memo(
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                 {ctx.canReply ? <Button testID="msg-reply" kind="secondary" label={tr('chat.message.reply')} onPress={() => a.reply(m)} /> : null}
                 {mine && m.pending === 0 && !poll ? <Button testID="msg-edit" kind="secondary" label={tr('common.edit')} onPress={() => a.edit(m)} /> : null}
+                {mine && m.pending === 0 && card && !poll ? <Button testID="msg-remove-preview" kind="secondary" label={tr('chat.message.removePreview')} onPress={() => a.removePreview(m, card.url)} /> : null}
                 {(mine || ctx.canModerate) && m.pending === 0 ? (
                   <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? tr('chat.message.confirmDelete') : tr('common.delete')} onPress={() => a.remove(m)} />
                 ) : null}

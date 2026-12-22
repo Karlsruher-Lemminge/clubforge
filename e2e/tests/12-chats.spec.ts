@@ -336,6 +336,83 @@ test('Links: anklickbar in neuem Tab, ein Tipp daneben klappt die Aktionen auf',
   await ctx.close();
 });
 
+test('Linkvorschau: Karte erscheint bei allen, folgt dem Bearbeiten und lässt sich entfernen', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia', { width: 320, height: 640 });
+  const ole = await openApp(browser, 'ole');
+  for (const s of [mia, ole]) await openChannel(s.page, 'Schwimmen Frühgruppe');
+  const n = stamp();
+  // Testseite ist die Datenschutzseite der API (CF_LINK_PREVIEW_EXTRA_HOSTS am Worker, .github/ci/compose.ci.yaml)
+  const url = `http://api:8000/datenschutz?n=${n}`;
+  await say(mia.page, `Lest das: ${url}`);
+  const mine = original(mia.page, n);
+  const theirs = original(ole.page, n);
+  for (const m of [mine, theirs]) {
+    await expect(m.getByTestId('link-card')).toContainText('Datenschutz', { timeout: 30_000 });
+    await expect(m.getByTestId('link-card-domain')).toHaveText('api');
+    await expect(m.getByTestId('link-card')).toHaveAttribute('href', url);
+  }
+  const box = (await mine.getByTestId('link-card').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+
+  // Entfernen darf nur, wer geschrieben hat
+  await theirs.click({ position: { x: 14, y: 14 } });
+  await expect(ole.page.getByTestId('msg-reply')).toBeVisible();
+  await expect(ole.page.getByTestId('msg-remove-preview')).toHaveCount(0);
+
+  // Anderer Link: neue Karte
+  const edit = async (text: string) => {
+    await mine.click({ position: { x: 14, y: 14 } });
+    await mia.page.getByTestId('msg-edit').click();
+    await mia.page.getByTestId('composer').fill(text);
+    await mia.page.getByTestId('send').click();
+    await expect(mine).toContainText(text);
+    await expect(mine).not.toContainText('wird gesendet', { timeout: 30_000 });
+  };
+  const second = `http://api:8000/konto-loeschen?n=${n}`;
+  await edit(`Besser das: ${second}`);
+  await expect(mine.getByTestId('link-card')).toHaveAttribute('href', second, { timeout: 30_000 });
+  await expect(theirs.getByTestId('link-card')).toHaveAttribute('href', second, { timeout: 30_000 });
+
+  await mine.click({ position: { x: 14, y: 14 } });
+  await mia.page.getByTestId('msg-remove-preview').click();
+  await expect(mine.getByTestId('link-card')).toHaveCount(0);
+  await expect(theirs.getByTestId('link-card')).toHaveCount(0, { timeout: 30_000 });
+  await expect(theirs).toContainText(second); // der Link selbst bleibt
+  await edit(`Tippfehler behoben: ${second}`);
+  await mia.page.waitForTimeout(4000); // so lange braucht der Worker sonst höchstens
+  await expect(mine.getByTestId('link-card')).toHaveCount(0);
+  expect((await ownerSql('SELECT link_preview FROM message WHERE body LIKE $1', [`Tippfehler%${n}`]))[0].link_preview).toEqual({ url: second, off: true });
+  for (const s of [mia, ole]) await s.ctx.close();
+});
+
+test('Linkvorschau mit Bild: kommt vom Vereinsserver, nie von der fremden Seite', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  const foreign: string[] = [];
+  page.on('request', (r) => void (new URL(r.url()).hostname.endsWith('example.org') && foreign.push(r.url())));
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await page.route('**/api/v1/messages/*/link-preview/url', (r) =>
+    r.fulfill({ json: { url: `${process.env.CF_BASE_URL}/testbild.png`, expires_at: new Date(Date.now() + 300_000).toISOString() } }),
+  );
+  await page.route('**/testbild.png', (r) => r.fulfill({ contentType: 'image/png', body: png }));
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const n = stamp();
+  const url = `https://lauf.example.org/${n}`;
+  await say(page, url);
+  const msg = original(page, n);
+  await expect(msg).not.toContainText('wird gesendet', { timeout: 30_000 });
+  const card = { url, title: 'Herbstlauf 2026', description: 'Am Sonntag um 9 Uhr. '.repeat(10), domain: 'lauf.example.org', site: 'Laufseite', image: '00000000-0000-4000-8000-000000000001', w: 512, h: 269 };
+  // Die Seite gibt es nicht: Ein Abruf des Workers endet ohne Karte und überschreibt diese nicht
+  await expect.poll(async () => (await ownerSql('UPDATE message SET link_preview = $1, updated_at = now() WHERE body = $2 AND NOT EXISTS (SELECT 1 FROM link_preview_job j WHERE j.message_id = message.id) RETURNING id', [JSON.stringify(card), url])).length, { timeout: 30_000 }).toBe(1);
+  await expect(msg.getByTestId('link-card-image')).toBeVisible({ timeout: 30_000 });
+  await expect(msg.getByTestId('link-card-domain')).toHaveText('lauf.example.org · Laufseite');
+  const img = (await msg.getByTestId('link-card-image').boundingBox())!;
+  expect(img.width / img.height).toBeCloseTo(512 / 269, 1);
+  expect(foreign).toEqual([]);
+  await page.screenshot({ path: 'reports/linkvorschau.png' });
+  await ctx.close();
+});
+
 test('Reaktionen: höchstens eine pro Person, eine andere ersetzt sie, dieselbe nimmt sie zurück', async ({ browser }) => {
   const mia = await openApp(browser, 'mia');
   const ole = await openApp(browser, 'ole');
