@@ -1154,7 +1154,7 @@
     "people": "Person für „{role}“ suchen",
     "noClubRoles": "Der Verein hat noch keine Rollen angelegt.",
     "groupsHelp": {
-      "scopes": "Zusagen lesen, {events} und Neuigkeiten anlegen und im Chat schreiben darf das Plugin nur in den ausgewählten {groups}, soweit es das Recht dazu hat. Ohne Auswahl in keiner.",
+      "scopes": "Zusagen lesen, {events} und Neuigkeiten anlegen und im Chat schreiben darf das Plugin nur für die ausgewählten {groups}, soweit es das Recht dazu hat. Ohne Auswahl gar nicht.",
       "records": "Datensätze des Plugins lassen sich mit einer Auswahl nur noch für diese {groups} und ihre {events} anlegen und ändern, zur eigenen Person nur als Mitglied einer davon oder mit einer Rolle des Plugins. {events} für den ganzen Verein bleiben möglich. Vorhandene Datensätze lassen sich weiter lesen und löschen.",
       "recordsAll": "Ohne Auswahl gilt für Datensätze keine Einschränkung.",
       "recordsNone": "Ohne Auswahl lassen sich Datensätze nur noch für {events} des ganzen Vereins anlegen und ändern.",

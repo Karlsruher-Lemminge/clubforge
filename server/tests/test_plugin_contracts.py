@@ -42,6 +42,30 @@ def test_gueltige_manifeste(name):
     assert m.has_package == (name in ("auslagen", "trainingsstatistik", "kummerkasten"))
 
 
+@pytest.mark.parametrize("path", ["name/de", "name/en", "publisher/name"])
+@pytest.mark.parametrize("value", [
+    "clubforge Sicherheitsprüfung", "Club-Forge", "C L U B F O R G E", "ＣlubForge", "сlubforgе", "cIubforge",
+    "c1ubf0rge", "clübförge", "𝐜𝐥𝐮𝐛𝐟𝐨𝐫𝐠𝐞"])
+def test_niemand_nennt_sich_clubforge(path, value):
+    """Name und Herausgeber stehen im Dialog der Zustimmung."""
+    data = example("auslagen")
+    _set(path, value)(data)
+    assert issues(data) == {f"/{path}": "Der Name darf nicht „clubforge“ enthalten"}
+
+
+@pytest.mark.parametrize("value", ["Clubkasse", "Vereinsforum", "Forge", "Trikotgröße", "Club für Orgel"])
+def test_gewoehnliche_namen_bleiben_erlaubt(value):
+    data = example("auslagen")
+    _set("name/de", value)(data)
+    assert parse_manifest(json.dumps(data).encode()).name.de == value
+
+
+def test_installierte_manifeste_bleiben_lesbar():
+    data = example("auslagen")
+    data["name"]["de"] = "clubforge Auslagen"
+    assert manifest.Manifest.model_validate(data).name.de == "clubforge Auslagen"
+
+
 def test_vorgaben():
     m = parse_manifest(EXAMPLES["wettkampfkalender"])
     assert m.identity == "required" and m.name.en == "Race calendar" and m.pages == []
@@ -165,21 +189,6 @@ def test_ungueltige_manifeste(name, path, value, where):
     _set(path, value)(data)
     found = issues(data)
     assert where in found, found
-
-
-@pytest.mark.parametrize("name", [
-    "clubforge Sicherheitsprüfung", "ClubForge", "Club Forge", "club-forge.", "сlubforgе", "cIubforge", "c1ubf0rge",
-    "ｃｌｕｂｆｏｒｇｅ", "clübförge", "𝐜𝐥𝐮𝐛𝐟𝐨𝐫𝐠𝐞"])
-def test_name_gibt_sich_nicht_als_app_aus(name):
-    with pytest.raises(ValueError):
-        manifest.Name(de=name)
-    with pytest.raises(ValueError):
-        manifest.Name(de="Beispiel", en=name)
-
-
-@pytest.mark.parametrize("name", ["Clubkasse", "Vereinsforum", "Forge", "Trikotgröße", "Club für Orgel"])
-def test_gewoehnliche_namen_bleiben_erlaubt(name):
-    assert manifest.Name(de=name).de == name
 
 
 @pytest.mark.parametrize("other", ["commitments:read", "act:commitment.set"])

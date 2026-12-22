@@ -243,7 +243,7 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 - **`sync` einer Sammlung geht nie von `true` auf `false`**: `409 sync_fixed` beim Hochladen, Freigeben und Zurückdrehen. Was schon verteilt ist, bliebe sonst auf den Geräten,
   obwohl das Manifest Vertraulichkeit verspricht. Dafür eine neue Sammlung anlegen. Verglichen wird mit der aktiven und der vorherigen Fassung und mit den vorhandenen Datensätzen
   (`cf_plugin_synced`). Entfernen leert alle Datensätze; danach ist jede Fassung wieder möglich.
-- Der Name eines Plugins darf nicht „clubforge“ enthalten, auch nicht mit Leerzeichen oder ähnlichen Zeichen (`422 invalid_manifest`, `/name/de`): Dialoge nennen ihn neben der App.
+- Name und Herausgeber dürfen nicht „clubforge“ enthalten, auch nicht mit Leerzeichen oder ähnlichen Zeichen (`422 invalid_manifest`): Dialoge der App nennen beide.
 - Name schon an ein Dienstkonto vergeben oder noch mit Daten belegt: `409 namespace_taken`. `min_clubforge` neuer als der Server: `422 clubforge_too_old`.
 
 Fehler im Manifest: `422 invalid_manifest` mit `issues: [{path, message}]`. Audit-Schlüssel `plugin.*` mit Beschriftung im Katalog.

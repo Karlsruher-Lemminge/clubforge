@@ -436,7 +436,7 @@
     },
     "Name": {
       "additionalProperties": false,
-      "description": "Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt.\n„clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen: Das Plugin spräche sonst im Namen der App.",
+      "description": "Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt.",
       "properties": {
         "de": {
           "maxLength": 60,

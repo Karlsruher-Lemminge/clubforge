@@ -115,27 +115,11 @@ class Text(_Strict):
     en: _line(80) | None = None
 
 
-# Zeichen, die im Namen wie ein Buchstabe von „clubforge“ aussehen (nach NFKD und casefold); i, l und 1 sind eins
-_LOOKALIKE = str.maketrans({
-    "i": "l", "1": "l", "|": "l", "!": "l", "ı": "l", "і": "l", "ӏ": "l", "ι": "l", "ł": "l", "0": "o", "о": "o",
-    "ο": "o", "σ": "o", "ø": "o", "օ": "o", "с": "c", "ϲ": "c", "ᴄ": "c", "υ": "u", "ս": "u", "ʋ": "u", "ь": "b",
-    "в": "b", "ƅ": "b", "8": "b", "6": "b", "β": "b", "ƒ": "f", "ғ": "f", "г": "r", "ɡ": "g", "ց": "g", "9": "g",
-    "е": "e", "ε": "e", "3": "e", "є": "e", "€": "e"})
-
-
-def _not_ours(v: str) -> str:
-    plain = unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", v).casefold()).translate(_LOOKALIKE)
-    if "clubforge" in "".join(c for c in plain if c.isalnum()):
-        raise ValueError("Der Name darf nicht „clubforge“ enthalten")
-    return v
-
-
 class Name(_Strict):
-    """Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt.
-    „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen: Das Plugin spräche sonst im Namen der App."""
+    """Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt."""
 
-    de: Annotated[_line(60), AfterValidator(_not_ours)]
-    en: Annotated[_line(60), AfterValidator(_not_ours)] | None = None
+    de: _line(60)
+    en: _line(60) | None = None
 
 
 class LongText(_Strict):
@@ -573,6 +557,26 @@ def _no_constant(name: str) -> None:
     raise ValueError(name)  # NaN, Infinity
 
 
+# Zeichen, die im Namen wie ein Buchstabe von „clubforge“ aussehen (nach NFKD und casefold); i, l und 1 sind eins
+_LOOKALIKE = str.maketrans({
+    "i": "l", "1": "l", "|": "l", "!": "l", "ı": "l", "і": "l", "ӏ": "l", "ι": "l", "ł": "l", "0": "o", "о": "o",
+    "ο": "o", "σ": "o", "ø": "o", "օ": "o", "с": "c", "ϲ": "c", "ᴄ": "c", "υ": "u", "ս": "u", "ʋ": "u", "ь": "b",
+    "в": "b", "ƅ": "b", "8": "b", "6": "b", "β": "b", "ƒ": "f", "ғ": "f", "г": "r", "ɡ": "g", "ց": "g", "9": "g",
+    "е": "e", "ε": "e", "3": "e", "є": "e", "€": "e"})
+
+
+def _names(m: Manifest) -> list[Issue]:
+    """Name und Herausgeber stehen in den Dialogen der App; dort soll sich niemand als clubforge ausgeben. Nicht im
+    Modell: Ein schon installiertes Manifest muss lesbar bleiben."""
+    def plain(v: str) -> str:
+        v = unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", v).casefold()).translate(_LOOKALIKE)
+        return "".join(c for c in v if c.isalnum())
+
+    found = {"/name/de": m.name.de, "/name/en": m.name.en or "", "/publisher/name": m.publisher.name}
+    return [Issue(path, "Der Name darf nicht „clubforge“ enthalten") for path, v in found.items()
+            if "clubforge" in plain(v)]
+
+
 def parse_manifest(raw: bytes) -> Manifest:
     """Rohdatei lesen und vollständig prüfen; wirft `ManifestError`."""
     if len(raw) > MAX_BYTES:
@@ -582,7 +586,7 @@ def parse_manifest(raw: bytes) -> Manifest:
     except (ValueError, RecursionError):
         raise ManifestError([Issue("", "Das Manifest ist kein gültiges JSON in UTF-8")]) from None
     try:
-        return Manifest.model_validate(data)
+        m = Manifest.model_validate(data)
     except ValidationError as e:
         issues: list[Issue] = []
         for err in e.errors(include_url=False, include_input=False):
@@ -593,6 +597,9 @@ def parse_manifest(raw: bytes) -> Manifest:
                        else _PYDANTIC.get(err["type"], _FALLBACK))
             issues.append(Issue("".join(f"/{str(p)[:60]}" for p in err["loc"]), message))
         raise ManifestError(issues[:50]) from None
+    if issues := _names(m):
+        raise ManifestError(issues)
+    return m
 
 
 def json_schema() -> dict:

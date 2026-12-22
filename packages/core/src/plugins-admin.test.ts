@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { type AdminPlugin, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
+import { type AdminPlugin, PLUGIN_GROUP_HINTS, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
   id: 'beispiel', version: '1.0.0', name: { de: 'Beispiel', en: 'Example' }, description: { de: 'Text' }, publisher: { name: 'Beispielverein' },
@@ -67,6 +67,10 @@ describe('Plugins verwalten', () => {
     expect(about(['event'], [], ['commitments:read']).hints).toEqual(['scopes', 'records', 'recordsNone']);
     expect(about(['club'], [])).toEqual({ hints: ['recordsAll', 'clubWarn'], club: ['club'] });
     expect(about(['club', 'member'], ['g']).hints).toEqual(['records', 'clubOff']);
+    for (const locale of ['de', 'en'] as const) {
+      const lines = PLUGIN_GROUP_HINTS.map((h) => translate(locale, `admin.plugins.groupsHelp.${h}`, { groups: 'Teams', events: 'Treffen', names: 'aushang' }));
+      expect(lines.join()).not.toMatch(/admin\.plugins|\{/);
+    }
     // ein Recht mit Freigabe beschränkt auch ohne Auswahl
     expect(about(['club'], [], ['commitments:read']).hints).toEqual(['scopes', 'clubOff']);
   });

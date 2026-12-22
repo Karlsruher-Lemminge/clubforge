@@ -1154,7 +1154,7 @@
     "people": "Find a person for “{role}”",
     "noClubRoles": "The club has not created any roles yet.",
     "groupsHelp": {
-      "scopes": "The plugin may read responses, create {events} and news and write in chats only in the selected {groups}, as far as it has the permission. Without a selection in none.",
+      "scopes": "The plugin may read responses, create {events} and news and write in chats only for the selected {groups}, as far as it has the permission. Without a selection not at all.",
       "records": "With a selection, the plugin's records can only be created and changed for these {groups} and their {events}, and about oneself only as a member of one of them or with a role of the plugin. {events} for the whole club remain possible. Existing records can still be read and deleted.",
       "recordsAll": "Without a selection there is no restriction for records.",
       "recordsNone": "Without a selection, records can only be created and changed for {events} of the whole club.",

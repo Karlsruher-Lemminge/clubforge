@@ -303,7 +303,7 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
   bleiben. Eine Sammlung am ganzen Verein nimmt dann nichts mehr an. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung.
 - **`sync` einer Sammlung** geht nie von `true` auf `false` (`409 sync_fixed`), auch nicht beim Zurückdrehen: Die Daten liegen schon
   auf den Geräten. Dafür eine neue Sammlung anlegen.
-- **Name:** „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen.
+- **Name und Herausgeber:** „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen.
 - **Dienstkonto:** Das Konto eines Plugins steht unter Integrationen, lässt sich aber nur beim Plugin ändern (`409 plugin_account`).
 - **Entfernen** löscht die Daten des Plugins sofort. Das Konto verschwindet, sobald der Dienst `PluginUninstalled` bekommen hat
   oder die Versuche erschöpft sind.
