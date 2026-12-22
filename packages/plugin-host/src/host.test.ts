@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACT_COMMANDS, BridgeError, METHODS, connect, type Bridge, type Context, type MethodName, type Params, type Response, type Result } from '@clubforge/plugin-sdk';
 import fixtures from '../../plugin-sdk/fixtures/bridge.v1.json';
+import { pluginHandlers } from './handlers.ts';
 import { FRAME_ATTRIBUTES, MAX_CALLS, MAX_IN_FLIGHT, openPlugin, type Handlers, type HostOptions } from './host.ts';
 
 type Listener = (e: unknown) => void;
@@ -315,5 +316,37 @@ describe('Prüfung', () => {
     await vi.waitFor(() => expect(answersSeen).toHaveLength(3));
     expect(answersSeen.map((r) => (r.ok ? 'ok' : r.error.code))).toEqual(['invalid_message', 'invalid_message', 'ok']);
     raw!.close();
+  });
+});
+
+describe('Token mit den Handlern der App', () => {
+  it('drei Aufrufe zugleich: ein Dialog, drei gleiche Tokens; solange er offen ist, kein zweiter', async () => {
+    let agreed = false;
+    let answer!: (extra: string[] | null) => void;
+    let issued = 0;
+    const consent = vi.fn(() => new Promise<string[] | null>((r) => (answer = r)));
+    const openExternal = vi.fn(async () => true);
+    const api = {
+      get: async () => ({ missing: ['identity'], possible: ['identity'], grants: [] }),
+      send: async (method: string, path: string) => {
+        if (method === 'PUT') agreed = true;
+        else if (path.endsWith('/token')) {
+          if (!agreed) throw Object.assign(new Error(), { status: 403, code: 'consent_required' });
+          return { token: `a.b.${++issued}`, expires_at: '2026-12-22T10:00:00Z' };
+        }
+        return {};
+      },
+    };
+    const handlers = pluginHandlers('beispiel', 'required', api, { consent, openExternal, toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() });
+    const b = await setup({ handlers }).connect();
+    const three = Promise.all([1, 2, 3].map(() => b.call('identity.token', {})));
+    await vi.waitFor(() => expect(consent).toHaveBeenCalled());
+    expect(await code(b.call('ui.openExternal', { url: 'https://example.org/' }))).toBe('busy');
+    expect(openExternal).not.toHaveBeenCalled();
+    answer([]);
+    const tokens = await three;
+    expect(new Set(tokens.map((t) => t.token))).toEqual(new Set(['a.b.1']));
+    expect(consent).toHaveBeenCalledTimes(1);
+    expect(await code(b.call('ui.openExternal', { url: 'https://example.org/' }))).toBe('ok');
   });
 });
