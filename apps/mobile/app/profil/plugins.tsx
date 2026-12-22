@@ -3,7 +3,7 @@
  * einzeln oder ganz, auch bei abgeschalteten Plugins. Zu- und Absagen lassen sich hier freigeben, auch wenn das Plugin
  * keine eigene Seite hat. Nur online.
  */
-import { consentText, dateLocale, fmtDay, manifestText, type MyPlugin, offerable, type PluginGrant } from '@clubforge/core';
+import { consentText, dateLocale, fmtDayLong, manifestText, type MyPlugin, offerable, PLUGIN_CONSENT_SCOPES, type PluginGrant } from '@clubforge/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -15,6 +15,9 @@ import { Plug } from '../../src/ui/icons';
 import { Button, ConfirmButton, DetailScreen, EmptyState, Loading, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
+
+/** Wie im Dialog: erst die Kennung, dann was dazukommt */
+const sorted = (grants: PluginGrant[]) => [...grants].sort((a, b) => PLUGIN_CONSENT_SCOPES.indexOf(a.scope) - PLUGIN_CONSENT_SCOPES.indexOf(b.scope));
 
 export default function MyPlugins() {
   const t = useTheme();
@@ -45,7 +48,7 @@ export default function MyPlugins() {
 
   const muted = { fontSize: FS.md - 1, color: t.muted, lineHeight: 21 };
   const strong = { fontSize: FS.md, color: t.text, lineHeight: 22 };
-  const day = (iso: string) => fmtDay(iso, dateLocale(locale));
+  const day = (iso: string) => fmtDayLong(iso, dateLocale(locale), 'other');
   const when = (g: PluginGrant) =>
     [tr('plugins.since', { day: day(g.granted_at) }), ...(g.background && g.expires_at ? [tr('plugins.until', { day: day(g.expires_at) })] : [])].join(', ');
 
@@ -76,7 +79,7 @@ export default function MyPlugins() {
               ) : (
                 <>
                   <Text style={muted}>{tr(p.grants.length ? 'plugins.granted' : p.enabled ? 'plugins.noGrants' : 'plugins.noGrantsOff')}</Text>
-                  {p.grants.map((g) => (
+                  {sorted(p.grants).map((g) => (
                     <View key={g.scope} testID={`${id}-${g.scope}`} style={{ gap: 4 }}>
                       <Text style={strong}>{consentText(g.scope, locale, terms)}</Text>
                       <Text style={muted}>{when(g)}</Text>
