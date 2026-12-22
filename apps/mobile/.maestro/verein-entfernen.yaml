@@ -12,5 +12,5 @@ appId: org.clubforge.app
 - tapOn: "Entfernen"
 - extendedWaitUntil:
     visible:
-      id: nav-kalender
+      id: nav-heute
     timeout: 15000

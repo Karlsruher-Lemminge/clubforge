@@ -14,7 +14,7 @@ test('Mitgliederquelle: Ada macht einen CSV-Probelauf mit Vorschau, Mia sieht di
   );
   const ada = await openApp(browser, 'ada', { width: 1280, height: 900 });
   try {
-    await ada.page.goto('/profil');
+    await ada.page.goto('/verein');
     await ada.page.getByTestId('profile-admin-member-source').click();
     await expect(ada.page.getByTestId('member-source-admin')).toBeVisible();
     await ada.page.getByTestId('ms-kind-csv').click();

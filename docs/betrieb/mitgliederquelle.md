@@ -2,7 +2,7 @@
 
 Wer in clubforge Mitglied ist, bestimmt die **Mitgliederquelle** des Vereins (SPEC.md § 8.2): easyVerein, eine CSV-Datei
 oder keine (dann legen Admins Personen einzeln mit `deploy/admin.sh` an). Eingerichtet wird sie in der Web-App unter
-**Profil › Mitgliederquelle** (nur Vereins-Admins, nur online).
+**Verein › Mitgliederquelle** (nur Vereins-Admins, nur online).
 
 Die Quelle liefert Name, Eintrittsjahr, Status (aktiv oder ausgetreten), E-Mail-Adressen und Abteilungen. Diese Felder
 lassen sich in der App nicht ändern. Anzeigename, Bild und Profilfelder gehören weiter der App. Unabhängig vom Status

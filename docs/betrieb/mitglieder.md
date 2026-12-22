@@ -4,7 +4,7 @@
 
 - **Anmelden** kann nur, wer in der Datenbank als aktives Mitglied steht und ein Zitadel-Konto mit einer seiner E-Mail-Adressen
   hat (alle Adressen aus der Quelle zählen, nicht nur die erste).
-- **Mitgliederquelle**: easyVerein (stündlicher Abgleich) oder CSV, eingerichtet in der Web-App unter Profil ›
+- **Mitgliederquelle**: easyVerein (stündlicher Abgleich) oder CSV, eingerichtet in der Web-App unter Verein ›
   Mitgliederquelle. Der Abgleich legt Mitglieder an, gleicht sie an, deaktiviert Ausgetretene (mit Probelauf und
   Löschschutz) und auf Wunsch die Konten in Zitadel. Siehe [Mitgliederquelle](mitgliederquelle.md).
 - **Ohne Quelle** legt `deploy/admin.sh` eine Person pro Aufruf an, mit Einmalpasswort (siehe [Erster Login](erster-login.md)).

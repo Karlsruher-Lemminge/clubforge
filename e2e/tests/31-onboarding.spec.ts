@@ -57,14 +57,14 @@ test('Onboarding: beim ersten Login einmal, jeder Schritt überspringbar, im Pro
     await expect(page.getByTestId('onboarding-mail')).toBeVisible();
     await page.getByTestId('digest-daily').click();
     await page.getByTestId('onboarding-next').click();
-    await expect(page.getByTestId('calendar')).toBeVisible();
+    await expect(page.getByTestId('home')).toBeVisible();
     await expect.poll(async () => (await setting())?.digest, { timeout: 30_000 }).toBe('daily');
     // eigener Command nach der Wahl; kommt ggf. etwas später an als `notification_digest.set`
     await expect.poll(async () => (await setting())?.onboarded_at ?? null, { timeout: 30_000 }).not.toBeNull();
 
     // Einmalig: neu laden führt nicht wieder hin
     await page.reload();
-    await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });
     await expect(page.getByTestId('onboarding')).toHaveCount(0);
 
@@ -73,7 +73,7 @@ test('Onboarding: beim ersten Login einmal, jeder Schritt überspringbar, im Pro
     await page.getByTestId('profile-onboarding-open').click();
     await expect(page.getByTestId('onboarding-hello')).toBeVisible();
     await page.getByTestId('onboarding-skip-all').click();
-    await expect(page.getByTestId('calendar')).toBeVisible();
+    await expect(page.getByTestId('home')).toBeVisible();
   } finally {
     // auch bei einem Fehler: Ole wieder als eingeführt, sonst landen spätere Tests mit Ole in der Begrüßung; ohne Bild
     await ownerSql(

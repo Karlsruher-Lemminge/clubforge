@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, ownerSql } from './helpers';
+import { gotoHome, openApp, ownerSql } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -24,6 +24,7 @@ test('Neuigkeiten: Tom schreibt an sein Rudel, Mia sieht sie auf der Startseite 
 
   // Mia (Mitglied) sieht sie auf der Startseite, öffnet sie und reagiert
   const mia = await openApp(browser, 'mia');
+  await gotoHome(mia.page);
   const card = mia.page.getByTestId('news-home').locator('[data-testid^="news-"]').filter({ hasText: title });
   await expect(card).toBeVisible({ timeout: 60_000 });
   await card.click();

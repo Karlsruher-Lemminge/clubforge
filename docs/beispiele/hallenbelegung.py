@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Beispiel: Hallenbelegung als Karte auf der Startseite (docs/integrationen.md). Fiktive Daten, nur Standardbibliothek.
 
-Vorbereitung unter Profil › Integrationen: Dienstkonto „Hallenbelegung“ mit dem Recht `ext:write:halle` anlegen, Token
+Vorbereitung unter Verein › Integrationen: Dienstkonto „Hallenbelegung“ mit dem Recht `ext:write:halle` anlegen, Token
 erzeugen. Für den Knopf zusätzlich ein Webhook-Abo auf „Knopf in einem eigenen Anzeige-Baustein gedrückt“ an die
 öffentliche https-Adresse, unter der `empfang` läuft (z. B. hinter einem Reverse-Proxy).
 

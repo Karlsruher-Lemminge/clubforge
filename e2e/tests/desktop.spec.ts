@@ -15,7 +15,7 @@ test('Desktop: Wochenansicht und Seitenleiste', async ({ browser }) => {
 
 /**
  * Monat am Desktop (SPEC-darstellung § 1.2): links die Kalenderwochen, im Tag die ersten Titel. Ein Klick in den Tag
- * öffnet die Woche mit diesem Tag, die KW ihre Woche; Umfragen stehen unter dem Monat, eine Tagesliste gibt es hier nicht.
+ * öffnet die Woche mit diesem Tag, die KW ihre Woche; eine Tagesliste gibt es hier nicht.
  */
 test('Desktop: Monat führt in die Woche', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
@@ -24,8 +24,8 @@ test('Desktop: Monat führt in die Woche', async ({ browser }) => {
   await expect(month).toBeVisible();
   await expect(month.getByText(/Schwimmtraining/).first()).toBeVisible();
   await expect(page.getByTestId('month-day-list')).toHaveCount(0);
-  const polls = page.getByTestId('open-polls');
-  if (await polls.count()) expect((await polls.boundingBox())!.y).toBeGreaterThan((await month.boundingBox())!.y);
+  // Umfragen stehen auf „Heute“
+  await expect(page.locator('[data-testid="open-polls"]:visible')).toHaveCount(0);
 
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
   const key = `${today.slice(0, 8)}15`;
@@ -61,7 +61,7 @@ test('Desktop: Kalender in „Minimalistisch“', async ({ browser }) => {
   await ctx.addInitScript(() => localStorage.setItem('cf-display', JSON.stringify({ scheme: 'club', readable: false, view: 'calm' })));
   const page = await ctx.newPage();
   try {
-    await page.goto('/');
+    await page.goto('/kalender');
     await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
     await synced(page);
     await expect(page.getByTestId('mode-list')).toHaveAttribute('aria-selected', 'true');

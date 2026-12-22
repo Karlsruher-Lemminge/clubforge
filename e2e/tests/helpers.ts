@@ -24,7 +24,7 @@ export async function login(page: Page, persona: Persona) {
   await page.getByTestId('login-zitadel').click();
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
-    if (await page.getByTestId('calendar').isVisible().catch(() => false)) return;
+    if (await page.getByTestId('home').isVisible().catch(() => false)) return;
     // Darstellung beim ersten Start (F-DAR-04): „Standard“ bestätigen; die gespeicherte Sitzung enthält die Wahl
     if (await keepStandardDisplay(page)) continue;
     const name = page.getByRole('textbox', { name: 'Loginname' });
@@ -114,7 +114,7 @@ export interface DeviceOptions {
   rootFontPx?: number;
 }
 
-/** Neuer Browserkontext mit gespeicherter Sitzung (leere lokale Datenbank). Wartet auf den Kalender. */
+/** Neuer Browserkontext mit gespeicherter Sitzung (leere lokale Datenbank). Wartet auf „Heute“ und wechselt in den Kalender. */
 export async function openApp(
   browser: Browser,
   persona: Persona,
@@ -148,10 +148,11 @@ export async function openApp(
   const page = await ctx.newPage();
   await page.goto('/');
   // Sitzungen aus älteren Läufen enthalten noch keine Wahl der Darstellung
-  await expect(page.getByTestId('calendar').or(page.getByTestId('display-choice'))).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('home').or(page.getByTestId('display-choice'))).toBeVisible({ timeout: 60_000 });
   await keepStandardDisplay(page);
-  await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
   await synced(page);
+  await gotoCalendar(page);
   if (proxy) ctx.on('close', proxy.close);
   return { ctx, page, setOffline: proxy?.setOffline };
 }
@@ -235,6 +236,21 @@ export async function gotoCalendar(page: Page) {
   await expect(page.getByTestId('calendar')).toBeVisible();
 }
 
+export async function gotoHome(page: Page) {
+  await page.getByTestId('nav-heute').click();
+  await expect(page.getByTestId('home')).toBeVisible();
+}
+
+/** Gruppen, Mitglieder und Verwaltung: am Desktop in der Seitenleiste, am Handy und Tablet unter „Verein“. */
+export async function viaClub(page: Page, testId: string) {
+  const entry = page.locator(`[data-testid="${testId}"]:visible`);
+  if (!(await entry.count())) {
+    await page.getByTestId('nav-verein').click();
+    await expect(page.getByTestId('club-page')).toBeVisible();
+  }
+  await entry.click();
+}
+
 export async function openOccurrence(page: Page, id: string) {
   if (!(await page.getByTestId('calendar').isVisible().catch(() => false))) await gotoCalendar(page);
   await page.getByTestId(`occ-${id}`).click();
@@ -242,7 +258,7 @@ export async function openOccurrence(page: Page, id: string) {
 }
 
 export async function openChannel(page: Page, rudelName: string) {
-  await page.getByTestId('nav-rudel').click();
+  await viaClub(page, 'nav-rudel');
   await page.getByTestId('rudel-list').getByText(rudelName, { exact: true }).click();
   await expect(page.getByTestId('channel')).toBeVisible();
 }

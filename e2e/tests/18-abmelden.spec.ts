@@ -17,7 +17,7 @@ test('Abmelden beendet die Zitadel-Sitzung, danach Anmelden als andere Person', 
   // Nicht wieder still als Mia drin: Zitadel fragt erneut nach Loginname bzw. Kontowahl
   await page.getByTestId('login-zitadel').click();
   await expect(page.getByRole('textbox', { name: 'Loginname' }).or(page.getByText(/Konto|Account/i).first())).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('calendar')).toBeHidden();
+  await expect(page.getByTestId('home')).toBeHidden();
 
   // ... und die Anmeldung als Tom klappt
   await login(page, 'tom');

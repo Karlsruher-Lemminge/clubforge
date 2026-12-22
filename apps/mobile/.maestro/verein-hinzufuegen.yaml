@@ -59,7 +59,7 @@ env:
 # Zurück in der App: Erst-Sync, dann der Kalender des neuen Vereins
 - extendedWaitUntil:
     visible:
-      id: nav-kalender
+      id: nav-heute
     timeout: 60000
 - tapOn:
     id: club-switcher

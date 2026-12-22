@@ -238,9 +238,7 @@ function ClubBlock() {
 }
 
 export default function Profile() {
-  const calm = useCalm();
   const { t: tr } = useI18n();
-  const terms = useAllTerms();
   const ical = useModule('ical');
   const integrations = useModule('integrations');
   const { active } = useClubs();

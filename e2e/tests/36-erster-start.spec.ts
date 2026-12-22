@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { authFile, ownerSql, PERSONAS, synced } from './helpers';
+import { authFile, gotoCalendar, ownerSql, PERSONAS, synced } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -43,13 +43,15 @@ test('Erster Start: Ladezustand bis zum ersten Sync, ohne Gruppen „aktuell“,
         await expect(page.getByTestId('calendar-groups-hint')).toHaveCount(0);
         release();
       }
-      await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
       await synced(page);
       await expect(page.getByTestId('first-sync')).toHaveCount(0);
+      expect(new URL(page.url()).pathname).toBe('/');
+      await gotoCalendar(page);
       // ohne Gruppen: die Erklärung im Kalender statt der Begrüßung
       await expect(page.getByTestId('calendar-groups-hint')).toBeVisible();
       await page.waitForTimeout(3000);
-      expect(new URL(page.url()).pathname, `Durchlauf ${run + 1}`).toBe('/');
+      expect(new URL(page.url()).pathname, `Durchlauf ${run + 1}`).toBe('/kalender');
       await expect(page.getByTestId('onboarding')).toHaveCount(0);
       await ctx.close();
     }
