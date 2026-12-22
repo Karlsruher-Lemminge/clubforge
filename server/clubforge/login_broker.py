@@ -201,14 +201,17 @@ def methods() -> list[dict]:
 
 
 SOCIAL_TEMPLATES = frozenset({"google", "microsoft"})
-SOCIAL_HOSTS = frozenset({"accounts.google.com", "login.microsoftonline.com"})  # auch über die Vorlage „generic“
+# auch über die Vorlage „generic“
+SOCIAL_HOSTS = frozenset({"accounts.google.com", "login.microsoftonline.com", "login.microsoftonline.us",
+                          "sts.windows.net", "login.live.com", "www.facebook.com", "facebook.com"})
 
 
 def mail_required(providers: list[ProviderCfg]) -> bool:
     """Wer Google oder Microsoft anbietet, muss auch den Link per Mail anbieten: Apple verlangt neben sozialen Konten
     einen gleichwertigen Weg (App Store 4.8), und nicht jedes Mitglied hat eins."""
     return any(p.enabled and p.available and p.type == "oidc"
-               and (p.template in SOCIAL_TEMPLATES or urlsplit(p.issuer or "").hostname in SOCIAL_HOSTS)
+               and (p.template in SOCIAL_TEMPLATES
+                    or (urlsplit(p.issuer or "").hostname or "").rstrip(".") in SOCIAL_HOSTS)
                for p in providers)
 
 

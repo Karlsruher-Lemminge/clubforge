@@ -158,11 +158,51 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None) -> tuple[P
     return principal, new_raw
 
 
+def _legacy_cookies(request: Request) -> list[str]:
+    """Alle verschiedenen Werte unter dem alten Namen. `request.cookies` kennt nur den letzten; ein zweiter kommt etwa
+    von einem Geschwister-Host, der das Cookie für die ganze Domain setzt."""
+    out: list[str] = []
+    for line in request.headers.getlist("cookie"):
+        for part in line.split(";"):
+            name, _, value = part.strip().partition("=")
+            value = value.strip().strip('"')
+            if name == LEGACY_SESSION_COOKIE and value not in out:
+                out.append(value)
+    return out
+
+
+def _live_session(raw: str) -> Principal | None:
+    """Noch gültige Sitzung hinter einem Cookie, ohne sie zu verlängern."""
+    sid_s, _, secret = raw.partition(".")
+    try:
+        sid = UUID(sid_s)
+    except ValueError:
+        return None
+    with tx() as conn:
+        member = conn.execute(
+            text("""SELECT member_id FROM session WHERE id = :id AND token_hash = :h AND revoked_at IS NULL
+                      AND expires_at > now() AND max_expires_at > now()"""), {"id": sid, "h": _hash(secret)}).scalar()
+    return Principal(member, sid) if member else None
+
+
 def session_cookie(request: Request) -> str | None:
     """Sitzung aus dem Cookie. Das alte zählt nur, wenn es das neue nicht gibt: auch neben einem ungültigen neuen nicht,
-    sonst ließe sich über den alten Namen weiter eine Sitzung unterschieben."""
+    sonst ließe sich über den alten Namen weiter eine Sitzung unterschieben.
+
+    Hat sich unter dem alten Namen später eine andere Person angemeldet, zählt keines: 0.7 kennt das neue nicht und
+    lässt es liegen. Nach einer Rückkehr und erneut 0.8 wäre sonst die Person von davor angemeldet, nicht die letzte.
+    Nur später (UUIDv7 der Sitzung): Ein altes Cookie, das ein Geschwister-Host für die Domain setzt, können wir nicht
+    löschen; nach der nächsten Anmeldung ist das neue jünger und gilt wieder."""
     raw = request.cookies.get(SESSION_COOKIE)
-    return raw if raw is not None else request.cookies.get(LEGACY_SESSION_COOKIE)
+    if raw is None:
+        return request.cookies.get(LEGACY_SESSION_COOKIE)
+    others = [x for x in _legacy_cookies(request) if x != raw]
+    if others and (mine := _live_session(raw)):
+        for x in others:
+            other = _live_session(x)
+            if other and other.member_id != mine.member_id and other.session_id > mine.session_id:
+                return None
+    return raw
 
 
 def set_session_cookie(resp: Response, raw: str) -> None:
@@ -261,15 +301,17 @@ def token(request: Request, response: Response, authorization: Annotated[str | N
     """Access-Token für die Web-App, nur über das Sitzungs-Cookie. Mit einem Bearer-Token ließe sich sonst aus einem
     abgegriffenen Access-Token eine endlose Kette neuer machen (die App erneuert über /refresh). Die Web-App nennt dabei
     ihre Version, wie die Apps beim Refresh. Weil das Web hier bei jedem Start vorbeikommt, bekommt ein Browser mit dem
-    alten Cookie an dieser Stelle das neue."""
+    alten Cookie an dieser Stelle das neue; bei zwei verschiedenen alten nicht, sonst würde ein untergeschobenes
+    dauerhaft. Welche Sitzung gilt, entscheidet wie in `current` allein `session_cookie`."""
     if authorization and authorization.lower().startswith("bearer "):
         raise Problem(403, "cookie_required", "Neue Zugangstoken gibt es nur mit der Sitzung im Browser")
     raw = session_cookie(request)
     if not raw:
         raise Problem(401, "unauthenticated")
     p, _ = _load_session(raw, rotate=False, client=client_info(x_cf_app_version, "web"))
-    if SESSION_COOKIE not in request.cookies:
-        set_session_cookie(response, raw)
+    response.headers["Cache-Control"] = "no-store"
+    if SESSION_COOKIE not in request.cookies and len(old := _legacy_cookies(request)) == 1:
+        set_session_cookie(response, old[0])
     t, exp = issue_access_token(p)
     return TokenOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url)
 

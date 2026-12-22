@@ -14,7 +14,7 @@ from clubforge.auth import LEGACY_SESSION_COOKIE, SESSION_COOKIE, create_session
 
 from .conftest import PERSONAS
 
-MIA = PERSONAS["mia"]
+MIA, OLE = PERSONAS["mia"], PERSONAS["ole"]
 SESSIONS: list[UUID] = []
 
 
@@ -25,8 +25,8 @@ def _cleanup(owner):
         c.execute(text("DELETE FROM session WHERE id = ANY(:s)"), {"s": SESSIONS})
 
 
-def web_session() -> tuple[UUID, str]:
-    sid, raw = create_session(MIA, "web")
+def web_session(who: UUID = MIA) -> tuple[UUID, str]:
+    sid, raw = create_session(who, "web")
     SESSIONS.append(sid)
     return sid, raw
 
@@ -55,6 +55,30 @@ def test_both_cookies_keep_the_session_and_store_the_version(client, owner, name
         assert cookies[SESSION_COOKIE].startswith(f"{SESSION_COOKIE}={raw};") and "Secure" in cookies[SESSION_COOKIE]
         assert "Max-Age=0" in cookies[LEGACY_SESSION_COOKIE]
     assert call(client, "/api/v1/me", (name, raw))[0].status_code == 200
+
+
+def test_two_old_cookies_store_the_version_but_are_not_rewritten(client, owner):
+    """Ein Geschwister-Host kann ein zweites `cf_session` setzen: Es gilt dieselbe Sitzung wie in `/me`."""
+    (a, mia), (b, ole) = web_session(), web_session(OLE)
+    old = ((LEGACY_SESSION_COOKIE, mia), (LEGACY_SESSION_COOKIE, ole))
+    r, cookies = call(client, "/api/v1/auth/token", *old)
+    assert r.status_code == 200 and cookies == {}
+    who = r.json()["member_id"]
+    assert call(client, "/api/v1/me", *old)[0].json()["id"] == who
+    used, other = (a, b) if who == str(MIA) else (b, a)
+    assert version(owner, used) == ("0.8.7", "web") and version(owner, other)[0] is None
+
+
+def test_a_later_foreign_session_signs_in_nobody_and_stores_nothing(client, owner):
+    """0.8 → 0.7 → 0.8 auf einem geteilten Gerät: `/auth/token` prüft das wie `current`."""
+    (a, mia), (b, ole) = web_session(), web_session(OLE)
+    r, cookies = call(client, "/api/v1/auth/token", (SESSION_COOKIE, mia), (LEGACY_SESSION_COOKIE, ole))
+    assert r.status_code == 401 and r.json()["code"] == "unauthenticated" and cookies == {}
+    assert version(owner, a)[0] is None and version(owner, b)[0] is None
+    # umgekehrt hat sich die Person mit dem neuen Cookie zuletzt angemeldet
+    r, cookies = call(client, "/api/v1/auth/token", (SESSION_COOKIE, ole), (LEGACY_SESSION_COOKIE, mia))
+    assert r.status_code == 200 and r.json()["member_id"] == str(OLE) and cookies == {}
+    assert version(owner, b) == ("0.8.7", "web") and version(owner, a)[0] is None
 
 
 def test_a_broken_new_cookie_never_falls_back_to_the_old(client, owner):

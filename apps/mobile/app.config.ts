@@ -57,6 +57,29 @@ const infoPlistStrings = (texts: Record<string, string>) =>
   Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, v.replace(/[\\"]/g, '\\$&')]));
 
 /**
+ * Daten, die das Gerät verlassen und auf dem Server des Vereins (Gerätekennung für Mitteilungen: beim Push-Gateway) bleiben.
+ * Alle gehören zum Konto, dienen nur der App und keinem Tracking. Was hinter jeder Art steckt und dieselbe Liste für
+ * „App Privacy“ in App Store Connect: docs/app-store.md; app-config.test.ts vergleicht beide.
+ */
+const COLLECTED_DATA = [
+  'Name',
+  'EmailAddress',
+  'PhoneNumber',
+  'OtherUserContactInfo',
+  'EmailsOrTextMessages',
+  'PhotosorVideos', // so schreibt Apple es
+  'OtherUserContent',
+  'CustomerSupport',
+  'SearchHistory',
+  'UserID',
+  'DeviceID',
+  'ProductInteraction',
+  'CrashData',
+  'OtherDiagnosticData',
+  'OtherDataTypes',
+];
+
+/**
  * Begründungspflichtige APIs (Privacy Manifest). Die Bibliotheken bringen eigene Manifeste mit, die vorgebauten
  * Expo-Module aber nicht bis ins Paket; statisch gelinkter Code zählt zur App. Gründe nach Apples Liste: Dateien der App
  * (C617.1) und ausgewählte Dateien (3B52.1), freier Platz vor dem Schreiben (E174.1), eigene Einstellungen (CA92.1),
@@ -65,6 +88,12 @@ const infoPlistStrings = (texts: Record<string, string>) =>
  */
 const PRIVACY_MANIFEST = {
   NSPrivacyTracking: false,
+  NSPrivacyCollectedDataTypes: COLLECTED_DATA.map((t) => ({
+    NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${t}`,
+    NSPrivacyCollectedDataTypeLinked: true,
+    NSPrivacyCollectedDataTypeTracking: false,
+    NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+  })),
   NSPrivacyAccessedAPITypes: [
     { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1', '3B52.1'] },
     { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1'] },
