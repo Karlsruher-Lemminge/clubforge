@@ -19,6 +19,7 @@ export class ClubError extends Error {
   /** `detail` bei `app_too_old`: die verlangte Mindestversion der App. */
   constructor(readonly code: ClubErrorCode, readonly detail?: string) {
     super(code);
+    this.name = 'ClubError'; // feste Klasse fürs Protokoll, minifiziert hieße sie sonst Error
   }
 }
 

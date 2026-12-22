@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+
+import { translate } from './i18n';
+import { browserName, buildReport, finishReport, githubText, osMajor, type ProblemReport, reportLabelKey, reportRef, reportRows, type ReportSource, reportText } from './problem-report';
+
+const NOW = Date.parse('2026-12-22T10:00:00.000Z');
+const source = (over: Partial<ReportSource> = {}): ReportSource => ({
+  id: '019b4d6e-0000-7000-8000-0000a1b2c3d4',
+  app: { version: '0.8.0', build: 'abc1234', platform: 'ios', os: 'iOS 27', locale: 'de' },
+  server: { version: '0.8.0', modules: ['rides', 'news'] },
+  sync: {
+    connected: false,
+    first_sync_done: true,
+    last_synced_at: new Date(NOW - 3600_000),
+    download_error: 'TypeError',
+    upload_error: 'Error',
+    pending: [{ name: 'commitment.set', created_at: new Date(NOW - 90 * 60_000).toISOString() }, { name: 'message.send', created_at: new Date(NOW).toISOString() }],
+    failed: [{ name: 'ride.join', code: 'ride_full', created_at: '2026-12-22T09:00:00.000Z' }],
+  },
+  crash: { at: '2026-12-22T09:30:00.000Z', kind: 'render', type: 'TypeError', code: 'other', stack: ['renderRow entry-0a1b2c3d.js:1:2', '? a.js:3:4'] },
+  log: ['2026-12-22T09:59:00.000Z sync.disconnected', '2026-12-22T09:59:30.000Z command.retry command=commitment.set status=503'],
+  now: NOW,
+  ...over,
+});
+
+/** Setzt aus den angezeigten Zeilen wieder ein Objekt zusammen. */
+function rebuild(rows: { path: string; value: unknown }[]): unknown {
+  const root: Record<string, unknown> = {};
+  for (const { path, value } of rows) {
+    const keys = path.split('.');
+    let at: Record<string, unknown> = root;
+    keys.forEach((k, i) => {
+      if (i === keys.length - 1) at[k] = value;
+      else at = (at[k] ??= /^\d+$/.test(keys[i + 1]!) ? [] : {}) as Record<string, unknown>;
+    });
+  }
+  return root;
+}
+
+describe('Anzeige gleich Nutzlast', () => {
+  const variants: [string, ProblemReport][] = [
+    ['voll', finishReport(buildReport(source()), 'Der Kalender bleibt leer', true)],
+    ['ohne Protokoll', finishReport(buildReport(source()), '', false)],
+    ['vor dem Verbinden', finishReport(buildReport(source({ server: null, sync: null, crash: null, log: [] })), 'x', true)],
+    ['nichts wartet', finishReport(buildReport(source({ sync: { connected: true, first_sync_done: false, pending: [], failed: [] } })), 'x', true)],
+  ];
+  it.each(variants)('%s: die Zeilen ergeben genau das, was gesendet wird', (_name, report) => {
+    const sent = JSON.parse(JSON.stringify(report)) as unknown;
+    expect(rebuild(reportRows(report))).toEqual(sent);
+    for (const r of reportRows(report)) expect(reportText(report)).toContain(`${r.path}: ${r.value}`);
+  });
+
+  it('zeigt auch ein Feld, das erst später dazukommt', () => {
+    const report = { ...buildReport(source()), neu: { feld: 1 } } as ProblemReport;
+    expect(reportRows(report)).toContainEqual({ path: 'neu.feld', value: 1 });
+  });
+
+  it('hat für jede Zeile eine Beschriftung in beiden Sprachen', () => {
+    for (const r of reportRows(variants[0]![1])) {
+      for (const locale of ['de', 'en'] as const) expect(translate(locale, reportLabelKey(r.path)), `${locale} ${r.path}`).not.toBe(reportLabelKey(r.path));
+    }
+  });
+});
+
+describe('Inhalt', () => {
+  it('zählt Wartendes und nennt nur bekannte Codes', () => {
+    const r = buildReport(source());
+    expect(r.sync).toMatchObject({ pending: 2, oldest_pending: 'commitment.set', oldest_pending_min: 90, failed: [{ command: 'ride.join', code: 'ride_full' }] });
+    expect(r.server?.modules).toEqual(['news', 'rides']);
+  });
+
+  it('lässt aus der lokalen Datenbank keinen Text durch', () => {
+    const r = buildReport(source({
+      app: { version: '0.8.0', platform: 'web', os: 'mia@example.org/https://verein.example.org', locale: 'de' },
+      server: { version: 'https://verein.example.org', modules: ['Mia Beispiel'] },
+      sync: { connected: true, first_sync_done: true, pending: [{ name: 'Mia Beispiel', created_at: 'gestern' }], failed: [{ name: 'mia@example.org', code: 'Kein Platz für Mia', created_at: 'x' }, { name: 'ride.join', code: '418', created_at: '2026-12-22T09:00:00Z' }] },
+    }));
+    const text = JSON.stringify(r);
+    for (const s of ['@', '//', 'Mia']) expect(text).not.toContain(s);
+    expect(r.sync?.failed.map((f) => f.code)).toEqual(['other', '418']);
+  });
+
+  it('ohne Protokoll fehlt auch der Absturz', () => {
+    const r = finishReport(buildReport(source()), ' ', false);
+    expect(Object.keys(r).sort()).toEqual(['app', 'id', 'server', 'sync']);
+  });
+});
+
+describe('für GitHub', () => {
+  it('enthält weder Person noch Freitext noch Adresse', () => {
+    const { id, note: _note, ...data } = finishReport(buildReport(source()), 'Mia Beispiel sieht verein.example.org nicht', true);
+    // so, wie die Verwaltung die Zeile kennt: Person und Freitext liegen daneben und dürfen auch versehentlich nicht mit
+    const text = githubText(id, { ...data, note: 'Mia Beispiel', name: 'Mia Beispiel', member_id: 'm-1' } as never);
+    for (const s of ['Mia', 'verein.example.org', 'm-1', id]) expect(text).not.toContain(s);
+    expect(text).toContain('A1B2-C3D4');
+    expect(text).toContain('command.retry command=commitment.set status=503');
+    expect(text).toContain('renderRow entry-0a1b2c3d.js:1:2');
+  });
+
+  it('kommt mit einem Bericht ohne Protokoll zurecht', () => {
+    expect(githubText(source().id, { app: { version: '0.8.0', platform: 'web', locale: 'de' } })).not.toContain('Log');
+  });
+});
+
+describe('Kennung und Versionen', () => {
+  it('nimmt die letzten acht Stellen', () => expect(reportRef('019b4d6e-0000-7000-8000-0000a1b2c3d4')).toBe('A1B2-C3D4'));
+  it('liest die Hauptversion', () => {
+    expect([osMajor('27.2'), osMajor(16), osMajor('16'), osMajor(''), osMajor(null), osMajor('x')]).toEqual([27, 16, 16, null, null, null]);
+  });
+  it('kürzt den User-Agent auf den Browser', () => {
+    expect(browserName('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36')).toBe('Chrome 140');
+    expect(browserName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1')).toBe('Safari 27');
+    expect(browserName('curl/8')).toBeNull();
+  });
+});

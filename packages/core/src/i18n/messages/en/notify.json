@@ -120,5 +120,6 @@
   "news_not_published": "Scheduled news post was not published (permission missing)",
   "sync_conflict": "Sync conflict or error (club admins)",
   "deletion_request": "Deletion request of {member.a.gen} (club admins)",
+  "problem_report": "Problem report by {member.a.gen} (club admins)",
   "data_export_ready": "Data export ready"
 }
