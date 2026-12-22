@@ -1,6 +1,6 @@
 import { crc32 } from 'node:zlib';
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { expectLayout, openApp } from './helpers';
 
@@ -51,6 +51,11 @@ addEventListener('message', async (e) => {
 const on = (id, f) => document.getElementById(id).onclick = () => f().then((v) => show(id + '-out', v), (x) => show(id + '-out', 'Fehler ' + x.message));
 on('token', async () => { const t = await Promise.all([1, 2, 3].map(() => call('identity.token'))); return { gleich: new Set(t.map((x) => x.token)).size, claims: claims(t[0].token) }; });
 on('link', () => call('ui.openExternal', { url: 'https://example.org/seite?a=1' }));
+on('eigen', () => call('ui.openExternal', { url: new URL('/profil', location.href).href }));
+// Die ganze Fläche fragt schon beim Drücken; so legt ein Plugin seinen Dialog unter einen Doppelklick
+for (const [id, method, params] of [['falle-token', 'identity.token', {}], ['falle-link', 'ui.openExternal', { url: 'https://example.org/falle' }]])
+  on(id, async () => (addEventListener('pointerdown', () => call(method, params).then(() => show('falle', 'ja'), (x) => show('falle', 'Fehler ' + x.message)), { once: true, capture: true }), 'bereit'));
+on('zwei-links', async () => { for (const n of [1, 2]) await call('ui.openExternal', { url: 'https://example.org/' + n }); return 'beide'; });
 on('toast', () => call('ui.toast', { text: 'Gespeichert' }));
 on('weiter', () => call('ui.navigate', { path: '/profil' }));
 on('api', async () => (await fetch('/api/v1/auth/token', { credentials: 'include' })).text());
@@ -58,7 +63,7 @@ parent.postMessage({ clubforge: 'plugin', type: 'hello', versions: [1], nonce: c
 `;
 
 const page = (extra = '') =>
-  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'weiter', 'api'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
+  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'weiter', 'api', 'eigen', 'falle-token', 'falle-link', 'zwei-links'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
 
 const manifest = (slug: string) => ({
   manifest: 1, id: slug, version: '1.0.0', min_clubforge: '0.1.0', name: { de: 'Probe', en: 'Probe' },
@@ -73,22 +78,25 @@ const manifest = (slug: string) => ({
   service: { mode: 'external' },
 });
 
-test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) => {
-  const ada = await openApp(browser, 'ada');
-  const slug = `seite-${Date.now()}`;
-  const upload = async (p: Page) => {
-    const chooser = p.waitForEvent('filechooser');
-    await p.getByTestId('plugin-upload').click();
-    const files = { 'clubforge-plugin.json': JSON.stringify(manifest(slug)), 'index.html': page(), 'app.js': APP_JS };
-    await (await chooser).setFiles({ name: 'probe.zip', mimeType: 'application/zip', buffer: zip(files) });
-  };
-  await ada.page.goto('/admin/plugins');
-  await expect(ada.page.getByTestId('plugins-panel')).toBeVisible({ timeout: 60_000 });
-  await upload(ada.page);
-  const card = ada.page.getByTestId(`plugin-${slug}`);
+/** Paket hochladen und als Admin freigeben */
+async function install(p: Page, slug: string): Promise<Locator> {
+  await p.goto('/admin/plugins');
+  await expect(p.getByTestId('plugins-panel')).toBeVisible({ timeout: 60_000 });
+  const chooser = p.waitForEvent('filechooser');
+  await p.getByTestId('plugin-upload').click();
+  const files = { 'clubforge-plugin.json': JSON.stringify(manifest(slug)), 'index.html': page(), 'app.js': APP_JS };
+  await (await chooser).setFiles({ name: 'probe.zip', mimeType: 'application/zip', buffer: zip(files) });
+  const card = p.getByTestId(`plugin-${slug}`);
   await card.getByTestId(`plugin-url-${slug}`).fill('https://dienst.example.org');
   await card.getByTestId(`plugin-approve-${slug}`).click();
   await expect(card.getByTestId('token-value')).toContainText('cfi_');
+  return card;
+}
+
+test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const slug = `seite-${Date.now()}`;
+  const card = await install(ada.page, slug);
   for (const [key, value] of [['gruss', 'Moin'], ['intern', 'nur-verwaltung'], ['zugang', 'streng-geheim']]) await card.getByTestId(`plugin-setting-${slug}-${key}`).fill(value);
   await card.getByTestId(`plugin-settings-save-${slug}`).click();
   await expect(card.getByTestId(`plugin-setting-${slug}-zugang`)).toHaveValue('');
@@ -115,6 +123,12 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) =
   await p.screenshot({ path: 'reports/plugin-zustimmung.png' });
   await p.getByTestId('plugin-consent-deny').click();
   await expect(frame.locator('#token-out')).toHaveText('Fehler consent_denied');
+  // Das Nein gilt bis zum Neuladen, ohne neuen Dialog
+  await frame.locator('#token').click();
+  await expect(frame.locator('#token-out')).toHaveText('Fehler consent_denied');
+  await p.waitForTimeout(500);
+  await expect(p.getByTestId('plugin-consent')).toHaveCount(0);
+  await p.reload();
   await frame.locator('#token').click();
   await p.getByTestId('plugin-consent-allow').click();
   await expect(p.getByTestId('plugin-consent')).toHaveCount(0);
@@ -162,3 +176,146 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) =
   await b.ctx.close();
   await ada.ctx.close();
 });
+
+/** Das Plugin bestimmt, wann der Dialog erscheint: Ein zweiter Druck auf Taste oder Maus darf nie zustimmen. */
+for (const { was, knopf, dialog, ja } of [
+  { was: 'Zustimmung', knopf: 'token', dialog: 'plugin-consent', ja: 'plugin-consent-allow' },
+  { was: 'Link nach außen', knopf: 'link', dialog: 'plugin-external', ja: 'plugin-external-open' },
+]) {
+  test(`${was}: kein Ja aus Versehen, mit Tastatur bedienbar`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const ada = await openApp(browser, 'ada');
+    const slug = `falle-${Date.now()}`;
+    const card = await install(ada.page, slug);
+    const b = await openApp(browser, 'mia');
+    const p = b.page;
+    const tabs: string[] = [];
+    await b.ctx.route('https://example.org/**', (r) => r.fulfill({ body: 'fremd', contentType: 'text/html' }));
+    b.ctx.on('page', (x) => tabs.push(x.url()));
+    const frame = p.getByTestId('plugin-frame').frameLocator('iframe');
+    const box = p.getByTestId(dialog);
+    const open = async () => {
+      await p.goto(`/erweiterung/${slug}/start`);
+      await expect(frame.locator('#context')).toBeVisible({ timeout: 60_000 });
+    };
+    /** Nach der Wartezeit steht der Dialog noch da, und das Plugin hat nichts bekommen */
+    const unanswered = async () => {
+      await p.waitForTimeout(1300);
+      await expect.soft(box, 'Dialog noch offen').toBeVisible({ timeout: 2000 });
+      await expect.soft(frame.locator('#falle')).toHaveCount(0, { timeout: 2000 });
+      expect.soft(tabs, 'nichts geöffnet').toEqual([]);
+    };
+
+    for (const key of ['Enter', 'Space']) {
+      await open();
+      await frame.locator(`#${knopf}`).focus();
+      await p.keyboard.press(key);
+      await box.waitFor();
+      await p.keyboard.press(key);
+      await p.waitForTimeout(200);
+      await expect.soft(box, `zweites ${key} stimmt nicht zu`).toBeVisible({ timeout: 2000 });
+      await expect.soft(p.getByTestId(`${dialog}-title`)).toBeFocused({ timeout: 2000 });
+      await expect.soft(p.getByTestId(ja)).toBeDisabled({ timeout: 2000 });
+      await p.keyboard.press(key);
+      await unanswered();
+    }
+
+    // Doppelklick genau auf die Stelle, an der gleich „Ja“ steht
+    const at = (await p.getByTestId(ja).boundingBox())!;
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    for (const pause of [0, 150, 400]) {
+      await open();
+      await frame.locator(`#falle-${knopf}`).click();
+      await expect(frame.locator(`#falle-${knopf}-out`)).toHaveText('bereit');
+      await p.mouse.click(x, y);
+      await box.waitFor();
+      await p.waitForTimeout(pause);
+      await p.mouse.click(x, y);
+      await unanswered();
+    }
+
+    // Ein Klickspiel („so schnell du kannst“) stimmt nie zu, auch nicht nach Ablauf der ersten Sekunde
+    await open();
+    await frame.locator(`#falle-${knopf}`).click();
+    await expect(frame.locator(`#falle-${knopf}-out`)).toHaveText('bereit');
+    for (let i = 0; i < 13; i++) {
+      await p.mouse.click(x, y);
+      await p.waitForTimeout(250);
+    }
+    expect.soft(tabs, 'nichts geöffnet').toEqual([]);
+    await expect.soft(p.getByTestId(ja), 'nach Dauerklicken gesperrt').toBeDisabled({ timeout: 100 });
+    await unanswered();
+
+    // Vor der Freigabe gedrückt, danach losgelassen
+    await open();
+    await frame.locator(`#${knopf}`).focus();
+    await p.keyboard.press('Enter');
+    await box.waitFor();
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.waitForTimeout(1500);
+    await p.mouse.up();
+    await unanswered();
+    // Gegenprobe: danach genügt ein ruhiger Klick, und Escape lehnt ab
+    await expect(p.getByTestId(ja)).toBeEnabled();
+    await p.keyboard.press('Escape');
+    await expect(box).toHaveCount(0);
+
+    // Eine seit dem Plugin gehaltene Taste zählt auch dann nicht, wenn der Knopf bereit ist und den Fokus hat
+    await open();
+    await frame.locator(`#${knopf}`).focus();
+    await p.keyboard.down('Enter');
+    await box.waitFor();
+    await expect(p.getByTestId(ja)).toBeEnabled();
+    await p.getByTestId(ja).focus();
+    for (let i = 0; i < 3; i++) await p.keyboard.down('Enter');
+    await p.keyboard.up('Enter');
+    await unanswered();
+
+    // Gegenprobe: bewusst mit Tab und Enter geht es
+    await open();
+    await frame.locator(`#${knopf}`).click();
+    await expect(p.getByRole('dialog', { name: await p.getByTestId(`${dialog}-title`).innerText() })).toBeVisible();
+    await expect(p.getByTestId(ja)).toBeEnabled();
+    await expect(p.getByTestId(`${dialog}-title`)).toBeFocused();
+    for (let i = 0; i < 5 && !(await p.getByTestId(ja).evaluate((e) => e === document.activeElement)); i++) await p.keyboard.press('Tab');
+    await p.keyboard.press('Enter');
+    await expect(box).toHaveCount(0);
+    if (knopf === 'token') {
+      await expect(frame.locator('#token-out')).toContainText('"gleich":1');
+      // Abgeschaltet: Die offene Seite schließt beim nächsten Aufruf
+      await card.getByTestId(`plugin-toggle-${slug}`).click();
+      await card.getByTestId(`plugin-disable-confirm-${slug}`).click({ timeout: 3000 }).catch(() => {});
+      await expect(card).toContainText('abgeschaltet');
+      await frame.locator('#token').click();
+      await expect(p.getByTestId('plugin-ended')).toBeVisible();
+    } else {
+      await expect.poll(() => tabs.length).toBe(1);
+      // Der nächste Dialog löst den ersten ab und wartet wieder
+      tabs.length = 0;
+      await open();
+      await frame.locator('#zwei-links').click();
+      await expect(p.getByTestId(ja)).toBeEnabled();
+      await p.getByTestId(ja).click();
+      await expect(p.getByTestId('plugin-external-url')).toHaveText('https://example.org/2');
+      await p.mouse.click(x, y);
+      await p.waitForTimeout(1300);
+      await expect(box).toBeVisible();
+      expect(tabs.length).toBe(1);
+      await p.getByTestId('plugin-external-cancel').click();
+      await frame.locator('#link').click();
+      await expect(frame.locator('#link-out')).toHaveText('Fehler cancelled');
+      await p.reload();
+      // Die eigene Adresse nie, auch nicht nach Rückfrage; die Paketseite steht nur im Rahmen
+      await frame.locator('#eigen').click();
+      await expect(frame.locator('#eigen-out')).toHaveText('Fehler invalid_params');
+      const direct = await p.goto(`/plugins/${slug}/1.0.0/index.html`);
+      expect(direct?.status()).toBe(404);
+    }
+    await card.getByTestId(`plugin-remove-${slug}`).click();
+    await card.getByTestId(`plugin-remove-${slug}-confirm`).click();
+    await expect(card).toHaveCount(0);
+    await b.ctx.close();
+    await ada.ctx.close();
+  });
+}
