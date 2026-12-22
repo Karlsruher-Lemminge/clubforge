@@ -230,7 +230,7 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 | `POST /{slug}/token` | neues Token, einmalig in der Antwort; bisherige gelten noch 24 Stunden, mit `{revoke: true}` sofort nicht mehr |
 | `POST /{slug}/webhook-secret` | neues Geheimnis, einmalig in der Antwort, gilt sofort |
 | `POST /{slug}/webhook/enable` | nach Fehlern abgeschaltetes Abo wieder einschalten, Zähler auf 0 |
-| `GET, PUT /{slug}/settings` | Geheimnisse nur schreibend |
+| `GET, PUT /{slug}/settings` | Geheimnisse nur schreibend. `PUT {"values": {"<key>": Wert oder null}}` ändert nur die genannten, `null` löscht; Antwort beider `{"settings": [Eintrag des Manifests + set, value]}` |
 | `POST /{slug}/rollback` | vorherige Fassung |
 | `DELETE /{slug}` | Entfernen samt Daten, zuletzt `PluginUninstalled` |
 
@@ -295,7 +295,7 @@ werden `rejected` mit `details.problem`.
 | Endpunkt | Recht | Strang |
 |---|---|---|
 | `GET /groups` | `groups:read` | 1a |
-| `GET /plugin` (Rollen mit Kennungen, Einstellungen samt Geheimnissen, freigegebene Gruppen als `[{id, name}]`, `token_expires_at`) | eigenes Konto; bei `identity: none` Rollen ohne Kennungen | 1a |
+| `GET /plugin` (Rollen mit Kennungen, Einstellungen samt Geheimnissen, freigegebene Gruppen als `[{id, name}]`, `token_expires_at`): `{slug, version, identity, scopes, roles: [{role, persons?}], settings: {key: Wert}, groups, token_expires_at}` | eigenes Konto; bei `identity: none` Rollen ohne Kennungen | 1a |
 | `GET /events` + `cancel_reason`, `responsibles` (nur mit `members:read`) | `events:read` | 2a |
 | `PUT, DELETE /plugin/events/{external_key}`, `/plugin/news/{external_key}` → `{id, skipped_fields}` | `events:write`, `news:write` | 2a |
 | `GET, PUT, DELETE /plugin/records/{collection}…` | `plugin` in den Rechten der Sammlung | 1c |
