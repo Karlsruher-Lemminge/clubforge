@@ -56,3 +56,7 @@ docs/scaling/
 # Schriften einzelner Vereine (Lizenz nur für diesen Verein, SPEC-darstellung F-DAR-01 AK5): nur auf dem Server
 deploy/branding/fonts/
 webfontkit-*/
+
+# Swift-Tests des Moduls push-crypto (`swift test`)
+apps/mobile/modules/*/.build/
+apps/mobile/modules/*/android/build/

@@ -1,0 +1,310 @@
+{
+  "decrypt": [
+    {
+      "name": "RFC 8291 § 5",
+      "private_key": "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+      "public_key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+      "body": "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
+      "plain": "When I grow up, I want to be a watermelon"
+    },
+    {
+      "name": "http_ece, mehrere Sätze",
+      "private_key": "Y6xS0RNCybGNEx5DX6X4ZLlPNSRrGuvQXubIuRdLXHg",
+      "public_key": "BNK0z37vWvj8lyA1CIyQhrnIRxOtyF5V0uJYSVYytkwgInlEXXwjAqyCq_DjkWBkGWwwI3NQaX_-My7TXrfzshM",
+      "auth": "aidKz5xv--wyT5G3ZgCYCg",
+      "body": "jvGqnDnR7AgdlklKBaHHawAAAChBBP5G8Td3EwapBpBszLaAHwVtq1-fHyID2nhJhWniIY_1xo_gnpZP5jx8kWFFrHjbe5tYPnjYvlfBMyvacdCbDGkEOwpEZgQ4jzJWpO6FrLsd9_sirxXmSsghADlZV_ig-W2GqMCLLF2O-UJQvoePC_G_IfB71iv0Te672EsSWOvOw1kKXw-yEejXCjFSbBszSXs9ZrSy8gCW1e_NNUbDHVnuj3eiqZBWS6S0X_oGQTYvLf7erhyCNGSxejAWKkMinTnIltXnEQcAmseE5LI0ulysbcF9jHerj40nOUW5OgRdaKbUBM523XmMk5TvGWiz9t__nT93a7Wk1vsVJA",
+      "plain": "{\"title\": \"Neue Nachricht\", \"body\": \"Training f\\u00e4llt aus \\u2013 Halle gesperrt\", \"url\": \"/chats/1\"}"
+    },
+    {
+      "name": "http_ece, 2,5 kB mit Umlauten",
+      "private_key": "8lt8AzCCNzvlK0xE4EMy1gHWZ-NeSxvZiwksUaC5ws4",
+      "public_key": "BMHN4eL-c0C6wJ0G1tiTFYdsr0R9GkeNPnPMzphVKOgR4eVxjjpfO8ZiWf_AQQrCnO9v2rrtK1vKZTYjHoGvcCk",
+      "auth": "1Xh8zjNFBDcMKQdArZlVnA",
+      "body": "GaB4X0jml9GZr1h53w-m6QAAEABBBArn2jL08Yn_TMA8ytU8a2KCHrk_KtyEzwjK72zxrbnJh2wHtfcS4IktHKItEJ11uP-WlYSuErdRM7toWuhMM95YkUWBdVbMF2uffEIW1odMEuY2Jb-wdZkTVKiubSsJEoyQ2wYinTAV96rGN-P7Xof0Q60yK3GLXLAetlmFMYpMGGs66lEkuJKYrzs3eFOPffzJeDsvnPavT75VxAq-UuXqjZiyoa2Z87LXinxSc4bGYwLr4l9tth3idF9pW7H8FhX9ugBbIY_4CoH92HOlOCMWOWsFEYpuNJXII1vl5jw4gee4y8neXRA4zjVLHm6P-zepOBOwKsfVDjpJkSijghB8G5ppOn9-lTcs3A0bgHQX6Fhvl4NZEtdQjYt-dqZxRbi-_fcGWTCp5WG0FnnnRi2ayjEzYZNooYIb7IVdj1n01uo6OTeIGIfIKKbJBkCeTJndghScumpWtM2V-jaFx8QHJcGh-xzunxfAPo5sNMtmeF9NvjhjUEnN7FcVsGvAaXhyxRuNuWZbvwdr9N344rSGQ51u_cBSHFpPM_Z_Yl_Y5vteA7vwk5yZidnPclepNSNJNncfstccWjH61zfur_XVMzIf79U-5c_Wt1OgMWaM4NdRLVkq6Rpnb13s_1gD1uiFaBsnnUGwQuoB3p1RZr7K_Wop-lIOcu51fAOdrDFE_yk4TXfFp3nKvsDAQtZ7WSLcdlb9bDTKhfEZQb3_EqWFjwUTDw6SRRLvXUSpgdue_y1KLBCsvI0YJAMPmbGRV3PppU-U8qMlcpwo76q-FKHpkpFbX0Ub8FRMwMmPBmm3j_7CcTnygWhw7NKt_PT7sRwrrl0Dv6oHUxFxHWakVZdJoAfzVZIW5EZJAoZycFVOWUHzbDnJ-NpW86cAh9btjLelta6aiuaNvzM3jY-7pK8lsEDUEdECNP82uOv4myHCJodrzFZaUzhHgn0pgDA4EYhTamlzMUPBHHeoPGcYKp1nEV9EC3wqmb-EMSdxK42Dcxa6eAR4b32fo883l71O9LfYAuW6d_0CEjQf6uNzOakuAFrsf_4b_j8flXsmugZ4EqDfoGHjGkJXC23m8buBuMvvllPSQDPG9Mv8KbR4q7ApLGV35TgOV51PcWhGGdwSY8Ef7_ZnYctqBgCOXUK6GGH45AjHrBt06qudhEIkLHpR-mvpHB84h9d-6Jo8dOMGPP_2mUpxxnpIdFjMHaMaEjIxQLVQcCWr-AXH7vIOI1F9Esp56Sauut8gLGNl3rNxK9aPrau9XyzXvzymrYLCkMQF-heYgL8gBQHAcQ7cbxhXwoBPEwX9XNP8xNt1C8VpWpcG55hlMWc4jFRf6AbGaiJ-eqmIQnV5QuhpQbuVROLnmN5l-OheZD-oCATpKqLZ6ExRfU0WozdkalwobQsTtbEa22xAmj1hxII_Zp-apuPCFQ6sXvJwwCArkyzZ6VbLexNM1cNhG20M1fvy9Aopd13UfKXW8U82AJV7ePO-yFSNw8jnqFRZ6F0P-HeYNBgdoP3dRzpVRXLDooQI5v0NKQscfVM0XEjq4_Uyi6aYjMHx5QpojcPcWi4lAEkEMipCUfKTFajtHGvrn2hjPqfWWuZQv3tVQ0Ew6jFgU-YImxN8wDqTCEWNxeXFhqG_JM0CuFW4qyNGHzpmhAifaant5z3F2CXtlxjF5P1MAM9E6h7bUnNIRXW6sZ8KcXlGSfVfC7JLO7wbC2bJEJQbLCumj7qzQwDgO53Bn7KOZYq7lBFS2rVFJ95-eEEqIUJTmZYsLM3JR__hUHFBTOjZsMGGKFGbAZihe3iMouJBP6zIMJqO_AdX2nU-S_fpTZOOivkTK34F0XD_7ETgSmClGcXXieMsX0R76u06ZvGziS30fzmzQa6sMMk5y7GoJAbpDILA0b3Qd_fNFBo57xFaj-mmuWhXAVbAhXC_CA-PcYBxlDsWwlV941CD1_KMMLH1HNMC24mzJG_Wx9CZcipz3Fn5WwpIILDmVMRa2urQs3DBdWKHwdjUnoGxN_fEmrXdSu3jrq9F4VwuF1q1xe8Pct3lataEpvp9Pyh0-vPHTBn1CQDxgqk66yILPo9_D8DgFuDSEJsQ5wv7wmhe-UPs83xhq6iCm7EB7erti8tkeqyBhKgIOrG8cPFCHsDt51Fq1_heWkRoaYeaeAfJ_s_nkVmYkdTDWJjDieox6BhjQ0PwENar5JVTGBaie5Mui2Hd3k6XFfxdAXAajOZaqkhVkL9SFEJfCSKpUfyTlo4lk-3RoPtVuO0pJ9-ua5murtf8MNKtFfg1fwBJWLjbo_xor5GtkRpM8UnNkQOqTy3kV-TcyRIQyvJJyyDIapeZ-0KDjrBYE0AFpG8d_yaYkZvKVTJzUpyccggnCxCqJ_ypTyZHo8u3HfKggH76um6HL-Vi3clmihuxBpSx9hFyx6xU0coP92hhLOeWX9wG3sKHey3-5JanH0pMH3FHx35lTuqL5eU1-jEoaqpU6IRPuRjoabBFinL13YN-F2a7wF7MlJFvd-XXGiteE86HRrKUNKYYZafcrsWtH5ZAr-tC7dA1P5MIyoE0FErOsyVC_OKG6TL53hmPcl2-gwAvIk4wGLHp8JD1K3NFHIO41k3y1VEkic0CMcSLBVVAGwO3_gkUxb70Io2O_vXCiu07uPx-DZUQyFfz1o8pkHCYWWt1U6gmIoZgP7YMrmHRiZA_KaXtrZAwLFA1cI4QTSpZHsMCfeHXwDXV8uwGQjRBmRnxzKWauBUn7G5SxsP11o8ywpcXcHFH3LUiOlu5yTLSg5DleBvq41w_mYTSwPKZzKsIC1gw7_lh5p0REzU15HgkhlU_GfdlNjNNH1Rko-uqAvUHzvrFLSMIcJmJnfDMDMFCGv_xNpfHivjhoZNVbByrMERyY8aqJKHm00uxMUY47QWd_7SGH2JZiUtOzLXVOa1M9KVcCZ89Xlae-NIlnvWLJF1edoNjgrVmBljJf_1Nk1AIlURnbbSIugEjWKk-3f98YBxvWvGhWYRn7_DYkZhWN73S1Nj0ZPVQtQEUQKhM56d2GhHlkPc_fsgID4HSPUbOU3iRlaVeBvb-Z9uu3I38pZqD-0SSPQNPzcxqUHw-hx6VXw8lWUJ6RpUe2qMlr20sgsrKvwAO_oIRQFXeyzOzMVMxHKBqbMYjidfy85wjj94SM2aMq7-OfhVCN7qruGbMP5h0vNggP4MqelQoVRgXPJzGCVNIDrBaRmT29oLh3UwS6-Yv9xM_8ED1wbwX0224MlZhQVQexCsKQCqghh83NRCbkz0LOqZesW6av-M04QuQU0OgPBIGJoJwzpsdzWedVdlbEHqipDo0SiiL_E89utTBRIlno7R4eWntgRh-LjLHhM8oQ6__aVaxoIGd4N5XmNYjM4Al-n9jbNu7k42WQNHoYuc87z7KUmgXpDwcAO6Wm_7RaMl4wGMmvgW5Ds6U",
+      "plain": "{\"title\": \"Übung\", \"body\": \"ääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääää\", \"url\": \"/\", \"pad\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+    },
+    {
+      "name": "Auffüllung mit Nullen",
+      "private_key": "8lt8AzCCNzvlK0xE4EMy1gHWZ-NeSxvZiwksUaC5ws4",
+      "public_key": "BMHN4eL-c0C6wJ0G1tiTFYdsr0R9GkeNPnPMzphVKOgR4eVxjjpfO8ZiWf_AQQrCnO9v2rrtK1vKZTYjHoGvcCk",
+      "auth": "1Xh8zjNFBDcMKQdArZlVnA",
+      "body": "wlu3isq1Hz6aW9mgjYhuHwAAEABBBMqtCV_b50vU_pNt94HGn33pmRqEQagLzMKReWlqclB0hwsMq9qEEwMEwPIXoe6C8DOhgG4iLkohMBNrM6HUQ9bJoVjuLuLcOCq4cvCt3bST1Lyz7MNb43OycUFlUO62CPr8ZkD_gJVZ3_8BbD3r05vdx_ANwS_tIgdLDrqu",
+      "plain": "kurz"
+    },
+    {
+      "name": "falsches Auth-Secret",
+      "private_key": "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+      "public_key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BDBZMqHH6r4Tts7J_aSIgg",
+      "body": "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
+      "error": true
+    },
+    {
+      "name": "Kopf zu kurz",
+      "private_key": "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+      "public_key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+      "body": "DGv6ra1nlYgDCS1FRnbzlwAAEAA",
+      "error": true
+    },
+    {
+      "name": "am Ende abgeschnitten",
+      "private_key": "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+      "public_key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+      "body": "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-c",
+      "error": true
+    },
+    {
+      "name": "Satzgröße 16",
+      "private_key": "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+      "public_key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+      "body": "DGv6ra1nlYgDCS1FRnbzlwAAABBBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
+      "error": true
+    },
+    {
+      "name": "Schlüssel der Gegenseite nicht auf der Kurve",
+      "private_key": "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+      "public_key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+      "body": "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A7yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
+      "error": true
+    },
+    {
+      "name": "ohne Inhalt",
+      "private_key": "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+      "public_key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+      "body": "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+      "error": true
+    },
+    {
+      "name": "Schlüssellänge über das Ende hinaus",
+      "private_key": "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+      "public_key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+      "body": "DGv6ra1nlYgDCS1FRnbzlwAAEADIBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqg",
+      "error": true
+    },
+    {
+      "name": "letzter Satz mit Trennbyte 1",
+      "private_key": "8lt8AzCCNzvlK0xE4EMy1gHWZ-NeSxvZiwksUaC5ws4",
+      "public_key": "BMHN4eL-c0C6wJ0G1tiTFYdsr0R9GkeNPnPMzphVKOgR4eVxjjpfO8ZiWf_AQQrCnO9v2rrtK1vKZTYjHoGvcCk",
+      "auth": "1Xh8zjNFBDcMKQdArZlVnA",
+      "body": "PTlGCGdWsA_66rHxzyfIqQAAEABBBJz_GgJRH-AYLMJTtlJ0w-Sf78J9QpOWKZfo1rchfmp4fLBcNBINCjkBiDY4MdZTxBiM4mODoX0ydFefG7SnqLLkCywTQlLDKwvaUCZUu2i3WH7v3Jo",
+      "error": true
+    },
+    {
+      "name": "nur Nullen",
+      "private_key": "8lt8AzCCNzvlK0xE4EMy1gHWZ-NeSxvZiwksUaC5ws4",
+      "public_key": "BMHN4eL-c0C6wJ0G1tiTFYdsr0R9GkeNPnPMzphVKOgR4eVxjjpfO8ZiWf_AQQrCnO9v2rrtK1vKZTYjHoGvcCk",
+      "auth": "1Xh8zjNFBDcMKQdArZlVnA",
+      "body": "KtMfxauRETZq3vvwmuCEUgAAEABBBKLwUbnX6bT24s7phLgOALSxnjqbWSbD2EjuBUUDKxT8IFkELMjYQblqv9dL1yxMm9N7QU3mURiMjySem1RCUCDYU6KvqxLRJNxR649DIsci06EJ7Z6106k",
+      "error": true
+    }
+  ],
+  "messages": [
+    {
+      "name": "ein Verein",
+      "plain": "{\"title\": \"Training fällt aus\", \"body\": \"Halle gesperrt\", \"url\": \"/termin/1?m=2\", \"priority\": \"high\", \"tag\": \"t1\", \"count\": 2, \"badge\": 3}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "Training fällt aus",
+        "body": "Halle gesperrt",
+        "url": "/termin/1?m=2",
+        "tag": "t1",
+        "badge": 3
+      }
+    },
+    {
+      "name": "mehrere Vereine",
+      "plain": "{\"title\": \"Training fällt aus\", \"body\": \"Halle gesperrt\", \"url\": \"/termin/1?m=2\", \"priority\": \"high\", \"tag\": \"t1\", \"count\": 2, \"badge\": 3}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": true,
+      "expect": {
+        "title": "Verein Nord: Training fällt aus",
+        "body": "Halle gesperrt",
+        "url": "/termin/1?m=2",
+        "tag": "t1",
+        "badge": 3
+      }
+    },
+    {
+      "name": "ohne Titel",
+      "plain": "{\"body\": \"x\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": true,
+      "expect": {
+        "title": "Verein Nord",
+        "body": "x",
+        "url": "/"
+      }
+    },
+    {
+      "name": "ohne Vereinsname",
+      "plain": "{\"title\": \"Hallo\"}",
+      "club": "",
+      "host": "nord.example.org",
+      "multi": true,
+      "expect": {
+        "title": "nord.example.org: Hallo",
+        "url": "/"
+      }
+    },
+    {
+      "name": "leerer Text",
+      "plain": "{\"title\": \"Hallo\", \"body\": \"\", \"tag\": \"\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "Hallo",
+        "url": "/"
+      }
+    },
+    {
+      "name": "protokollrelativ",
+      "plain": "{\"title\": \"a\", \"url\": \"//evil.example/x\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/"
+      }
+    },
+    {
+      "name": "umgekehrter Schrägstrich",
+      "plain": "{\"title\": \"a\", \"url\": \"/\\\\evil.example\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/"
+      }
+    },
+    {
+      "name": "fremde Adresse",
+      "plain": "{\"title\": \"a\", \"url\": \"https://evil.example/x\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/"
+      }
+    },
+    {
+      "name": "fremder Host als Anfang",
+      "plain": "{\"title\": \"a\", \"url\": \"https://nord.example.org.evil.example/x\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/"
+      }
+    },
+    {
+      "name": "eigene Adresse",
+      "plain": "{\"title\": \"a\", \"url\": \"https://nord.example.org/chats/1?m=2#x\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/chats/1?m=2#x"
+      }
+    },
+    {
+      "name": "eigene Adresse ohne Pfad",
+      "plain": "{\"title\": \"a\", \"url\": \"https://nord.example.org\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/"
+      }
+    },
+    {
+      "name": "Zähler null",
+      "plain": "{\"title\": \"a\", \"badge\": 0}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/",
+        "badge": 0
+      }
+    },
+    {
+      "name": "Zähler negativ",
+      "plain": "{\"title\": \"a\", \"badge\": -1}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/"
+      }
+    },
+    {
+      "name": "Zähler als Text",
+      "plain": "{\"title\": \"a\", \"badge\": \"3\"}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/"
+      }
+    },
+    {
+      "name": "Zähler als Wahrheitswert",
+      "plain": "{\"title\": \"a\", \"badge\": true}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "a",
+        "url": "/"
+      }
+    },
+    {
+      "name": "Titel ist keine Zeichenkette",
+      "plain": "{\"title\": 5, \"url\": 7}",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "expect": {
+        "title": "Verein Nord",
+        "url": "/"
+      }
+    },
+    {
+      "name": "kein JSON",
+      "plain": "kein JSON",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "error": true
+    },
+    {
+      "name": "Liste statt Objekt",
+      "plain": "[1]",
+      "club": "Verein Nord",
+      "host": "nord.example.org",
+      "multi": false,
+      "error": true
+    }
+  ]
+}
