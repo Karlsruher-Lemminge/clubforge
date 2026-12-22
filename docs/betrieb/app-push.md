@@ -60,7 +60,8 @@ Gateway und zeigt keine Mitteilungen an.
 (cd apps/desktop/src-tauri && cargo test ece)
 ```
 
-Im Simulator zeigt `xcrun simctl push` nur den Platzhalter: Die Extension lief dort im Versuch (iOS 26.5) nicht an. Ihr Code ist deshalb nur innerhalb
-der App geprüft.
+Im Simulator zeigt `xcrun simctl push` nur den Platzhalter. Das ist eine von Apple dokumentierte Grenze: Solche Mitteilungen starten keine
+Extension, nur echte Nachrichten über APNs tun es. In einem Prüfaufbau, der die Extension direkt startet, hat sie in ihrem eigenen Prozess
+richtig entschlüsselt.
 
-Erst mit Konten zu prüfen: Entschlüsselung im Prozess der Extension, Antippen auf dem iPhone, Zustellung an gesperrte Geräte, nach einem Neustart, im Doze-Modus, Token-Wechsel und Umgebung von TestFlight.
+Erst mit Konten zu prüfen: Start der Extension durch iOS, Antippen auf dem iPhone, Zustellung an gesperrte Geräte, nach einem Neustart, im Doze-Modus, Token-Wechsel und Umgebung von TestFlight.
