@@ -82,8 +82,10 @@ _TABLE = (
                         "when.")),
     Scope("members:read", "read",
           Label("Mitglieder lesen", "Read members"),
-          Label("Namen und Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; dazu die Mitglieds-ID.",
-                "Names and fields shared with all members, without people blocked from the app; also the member ID.")),
+          Label("Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle "
+                "Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen.",
+                "The plugin can read the names in the member directory, plus fields shared with all members and the "
+                "member ID, without people blocked from the app.")),
     Scope("members:external_id", "read",
           Label("Kennung aus der Mitgliederverwaltung lesen", "Read the ID from the member administration"),
           Label("Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen.",

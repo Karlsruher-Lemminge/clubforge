@@ -356,6 +356,47 @@ def test_rechte_die_sich_ueber_fassungen_ausschliessen(client, slug):
 # ---------------------------------------------------------------- Ändern
 
 
+def shirts(slug: str, version: str, sync: bool | None) -> dict:
+    """Eine Sammlung ohne Seiten und Blöcke; None: Die Fassung kennt sie nicht"""
+    doc = {**example("trikotgroesse", slug, version=version), "blocks": [], "slots": [], "pages": [], "collections": {}}
+    if sync is not None:
+        doc["collections"] = {"liste": {"schema": {"type": "object", "properties": {"x": {"type": "string"}}},
+                                        "owner": "club", "read": ["viewers"], "write": ["author"], "sync": sync}}
+    return doc
+
+
+def approve_all(client, doc: dict) -> None:
+    ok(call(client, "POST", f"/{doc['id']}/approve", json={"scopes": doc.get("scopes", [])}))
+
+
+def test_offline_verteiltes_wird_nicht_vertraulich(client, owner, slug):
+    install(client, shirts(slug, "1.0.0", False))
+    ok(upload(client, shirts(slug, "1.1.0", True)), 201)
+    approve_all(client, shirts(slug, "1.1.0", True))
+    r = upload(client, shirts(slug, "1.2.0", False))
+    assert problem(r) == (409, "sync_fixed") and "liste" in r.json()["detail"]
+    r = call(client, "POST", f"/{slug}/rollback", headers={"Accept-Language": "en"})  # 1.0.0 war noch nicht verteilt
+    assert problem(r) == (409, "sync_fixed") and "new collection" in r.json()["detail"]
+    e = entry(client, slug)
+    assert (e["version"], e["pending"]) == ("1.1.0", None)
+    # Umweg: weglassen und später anders wieder aufnehmen, solange es noch Datensätze gibt
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, data)
+                          VALUES (:i, :n, 'liste', 'x', 'club', '{}')"""), {"i": uuid7(), "n": slug})
+    for v in ("1.3.0", "1.4.0"):
+        assert ok(upload(client, shirts(slug, v, None)), 201)["state"] == "active"
+    assert problem(upload(client, shirts(slug, "1.5.0", False))) == (409, "sync_fixed")
+    # Entfernen leert die Datensätze, danach beginnt der Name neu
+    ok(call(client, "DELETE", f"/{slug}"))
+    install(client, shirts(slug, "1.6.0", False))
+
+
+def test_name_klingt_nicht_nach_der_app(client, slug):
+    r = upload(client, {**calendar(slug), "name": {"de": "Kalender", "en": "Club-Forge Security"}})
+    assert problem(r) == (422, "invalid_manifest")
+    assert r.json()["issues"] == [{"path": "/name/en", "message": "Der Name darf nicht „clubforge“ enthalten"}]
+
+
 def test_aendern_wirkt_sofort(client, owner, slug):
     install(client, calendar(slug))
     ok(call(client, "PATCH", f"/{slug}", json={

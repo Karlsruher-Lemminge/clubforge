@@ -214,10 +214,24 @@ def _account_name(conn: Connection, m: Manifest, account: UUID) -> str:
     return name
 
 
+def _check_sync(conn: Connection, row, m: Manifest) -> None:
+    """Was einmal verteilt ist, holt `sync: false` nicht zurück: Die alten Datensätze blieben auf den Geräten, während
+    das Manifest Vertraulichkeit verspricht."""
+    shared = {name for v in (row.active_version, row.previous_version) if v
+              for name, c in _manifest(conn, v).collections.items() if c.sync}
+    # auch eine Sammlung, die inzwischen keine der beiden Fassungen mehr nennt: Ihre Datensätze gibt es noch
+    shared |= set(conn.execute(text("SELECT cf_plugin_synced(:p)"), {"p": row.id}).scalar() or [])
+    if fixed := sorted(name for name, c in m.collections.items() if name in shared and not c.sync):
+        raise Problem(409, "sync_fixed", say(
+            "detail.plugin_sync_fixed", "Diese Sammlungen sind schon auf den Geräten der Mitglieder und lassen sich "
+            "nicht auf sync: false umstellen: {names}. Bitte dafür eine neue Sammlung anlegen", names=", ".join(fixed)))
+
+
 def _propose(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest) -> tuple[str, list[str]]:
     """Fassung aktivieren, wenn der Admin nichts Neues entscheiden muss, sonst vormerken."""
     if row.active_version == vid:
         return "active", []
+    _check_sync(conn, row, m)
     wider = widened(_manifest(conn, row.active_version), m) if row.active_version else []
     open_ = set(m.scopes) - set(row.scopes)
     clash = conflicts(row.scopes_ever, effective_scopes(row.scopes, m))
@@ -468,6 +482,7 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
         m = _manifest(conn, row.pending_version)
         if body.version is not None and body.version != m.version:
             raise Problem(409, "version_changed", "Inzwischen wartet eine andere Fassung. Bitte neu ansehen")
+        _check_sync(conn, row, m)
         _check_scopes(row, m, set(body.scopes))
         _check_hosts(m, set(body.connect_hosts))
         url = _service_url(row, m, body.service_url)

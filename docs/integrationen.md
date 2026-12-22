@@ -301,6 +301,13 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
 - **Dienst:** Die Freigabe zeigt Token (`cfi_…`, 365 Tage) und Webhook-Geheimnis einmal an. Der Dienst nimmt Webhooks unter
   `‹Adresse›/webhook` an. Ein neues Token lässt das alte noch 24 Stunden gelten, außer es wird sofort gesperrt. 30 Tage vor
   dem Ablauf erinnert die Glocke die Vereins-Admins.
+- **Weitergabe:** Was ein Plugin lesen darf, kann es auch weitergeben, über seinen Dienst oder aus dem Browser (WebRTC). Die Liste
+  der erlaubten Server ist kein Beweis für das Gegenteil.
+- **Gruppen:** Eine Auswahl begrenzt die Rechte an einzelnen Gruppen und das Anlegen und Ändern von Datensätzen; Lesen und Löschen
+  bleiben. Eine Sammlung am ganzen Verein nimmt dann nichts mehr an. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung.
+- **`sync` einer Sammlung** geht nie von `true` auf `false` (`409 sync_fixed`), auch nicht beim Zurückdrehen: Die Daten liegen schon
+  auf den Geräten. Dafür eine neue Sammlung anlegen.
+- **Name und Herausgeber:** „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen.
 - **Dienstkonto:** Das Konto eines Plugins steht unter Integrationen, lässt sich aber nur beim Plugin ändern (`409 plugin_account`).
 - **Entfernen** löscht die Daten des Plugins sofort. Das Konto verschwindet, sobald der Dienst `PluginUninstalled` bekommen hat
   oder die Versuche erschöpft sind.

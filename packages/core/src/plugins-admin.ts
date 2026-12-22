@@ -169,7 +169,8 @@ export function pluginChoice(p: AdminPlugin, m: PluginManifest): PluginChoice {
 /** Hängt ein gewähltes Recht an der Freigabe einzelner Gruppen? Dann heißt eine leere Auswahl „keine“. */
 const byGroup = (c: PluginChoice, infos: PluginScopeInfo[]): boolean => infos.some((i) => i.groups && c.scopes.includes(i.scope));
 
-export type PluginGroupHint = 'scopes' | 'records' | 'recordsAll' | 'recordsNone' | 'clubWarn' | 'clubOff';
+export const PLUGIN_GROUP_HINTS = ['scopes', 'records', 'recordsAll', 'recordsNone', 'clubWarn', 'clubOff'] as const;
+export type PluginGroupHint = (typeof PLUGIN_GROUP_HINTS)[number];
 
 /**
  * Was die Auswahl der Gruppen bewirkt (Regel: `cf_plugin_groups` und `cf_plugin_may`), Schlüssel unter `admin.plugins.groupsHelp`.
