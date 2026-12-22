@@ -30,6 +30,10 @@ Verbindung, bis die App wieder mit Verbindung gestartet wird. Kommt es dauerhaft
 
 ## Für Herausgeber einer App
 
+Mitteilungen gibt es nur in **Mehrvereins-Builds** (`EXPO_PUBLIC_MULTI_CLUB=1`). Ein Build mit fester Adresse nur für einen Verein lädt das
+Manifest nicht, weil sonst Farben, Logo und Begriffe nach dem ersten Start vom Build zum Manifest wechseln; er erfährt deshalb auch nichts vom
+Gateway und zeigt keine Mitteilungen an.
+
 | Variable beim Build | Bedeutung |
 |---|---|
 | `CF_NATIVE_PUSH=0` | baut ohne Mitteilungen. Nötig mit kostenlosem Apple-Team, das `aps-environment` nicht signieren darf |
