@@ -31,6 +31,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
 | [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg, Hinweise zu 0.2.0 |
 | [Am Computer installieren](desktop-app.md) | Web-App als Programm in Chrome, Edge und Safari; Desktop-App (Vorschau); Offline-Start und Updates |
+| [Mitteilungen in der App](app-push.md) | Push auf iPhone und Android über das Push-Gateway, Build-Variablen für Herausgeber |
 | [Wartung und Hinweise](wartung.md) | Wartungsfenster ankündigen, Systemhinweise für alle |
 | [Überwachung](ueberwachung.md) | Gesundheitsprüfung, Alarm bei Ausfall |
 | [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung, Löschanfragen und Fristen |

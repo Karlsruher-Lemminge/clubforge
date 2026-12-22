@@ -251,7 +251,7 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
 ### 5.3 Mehrere Vereine
 
 - Personen können **mehrere Vereine** verbinden (z. B. Lauf- und Skiverein). Gewechselt wird oben auf der Startseite bzw. per langem Druck auf das Vereinslogo.
-- **Pro Verein** gibt es eine eigene lokale Datenbank, eigene Tokens und eigene Push-Registrierung. Die Daten mischen sich nicht. Umgesetzt zuerst in der Desktop-App: ein Endpunkt und ein Schlüsselpaar je Verein ([SPEC-desktop](SPEC-desktop.md) § 2.2, § 3).
+- **Pro Verein** gibt es eine eigene lokale Datenbank, eigene Tokens und eigene Push-Registrierung. Die Daten mischen sich nicht. Umgesetzt zuerst in der Desktop-App: ein Endpunkt und ein Schlüsselpaar je Verein ([SPEC-desktop](SPEC-desktop.md) § 2.2, § 3), seit 0.8 ebenso auf iOS und Android ([Mitteilungen in der App](../../betrieb/app-push.md)).
 - Push-Nachrichten tragen den Vereinsnamen als Präfix und öffnen beim Tippen den richtigen Verein.
 - Optional (später): eine Ansicht „Alle Termine“ über alle Vereine hinweg, rein lokal zusammengeführt.
 

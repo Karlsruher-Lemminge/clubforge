@@ -165,6 +165,18 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Das Gateway kennt keine Inhalte (RFC 8291), Fehler nur als Code. Tests starten es im Testprozess (`test_pushgw.py`).
 - API: CORS nur für `CF_DESKTOP_ORIGINS`, nie mit `allow_credentials` (Cookie-Sitzung und `X-CF-CSRF` bleiben dem Web).
 
+### Mitteilungen in der App (iOS, Android)
+
+- Modul `apps/mobile/modules/push-crypto`: `ios/Shared` übersetzen App **und** Notification Service Extension (`ios/Extension`), Android zeigt im
+  eigenen `PushMessagingService`. Entschlüsselung und Nutzlast prüfen Swift, Kotlin und Rust gegen `vectors.json`; Änderungen am Format zuerst dort.
+  Android zeigt **immer** eine Mitteilung (sonst stuft FCM herab), im Fehlerfall den Platzhalter. Nie Inhalte ins Log.
+- Schlüssel je Verein liegen in der Keychain-Gruppe `<App>.pushkeys` bzw. in einer mit dem Keystore verschlüsselten Datei, nie Anmelde-Tokens.
+  Die eigene App-ID bleibt der **erste** Eintrag in `keychain-access-groups`: Dort landet alles ohne genannte Gruppe, auch das Refresh-Token.
+- Ziele, Rechte und Dienst trägt `apps/mobile/plugins/with-native-push.js` beim Prebuild ein (`CF_NATIVE_PUSH=0` baut ohne), nie von Hand in `ios/`.
+- Ablauf in `packages/core/src/native-push.ts` (ein Gerät je Gateway, ein Endpunkt je Verein, Tests gegen ein nachgebautes Gateway), Bindung in
+  `push.native.ts` und `desktop-shell.native.tsx`. Ohne Transport im Manifest ist `pushSupport()` `unsupported`, die Oberfläche zeigt dann nichts.
+- Zahl am App-Symbol: `Q_APP_BADGE` (core) und `server/clubforge/badge.py` rechnen dasselbe, Fälle in `server/tests/badge_cases.json`. Immer beide ändern.
+
 ### Neuigkeiten (Migration `0016`)
 
 - `news_post` trägt `aud_club`/`aud_rudel` (Trigger `cf_refresh_news_row`) nur, solange veröffentlicht; Entwürfe gehen über

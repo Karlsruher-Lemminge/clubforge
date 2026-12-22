@@ -1,0 +1,46 @@
+# Mitteilungen in der App (iPhone und Android)
+
+Die App bekommt Mitteilungen über ein **Push-Gateway**. Es kennt nur Empfänger-Adressen der Geräte, nie Inhalte: Die Instanz
+verschlüsselt jede Nachricht für genau ein Gerät, erst das Gerät entschlüsselt sie.
+
+**Stand:** gebaut, aber ohne Apple- und Firebase-Konto nicht auf echten Geräten abgenommen. Solange die Instanz im Manifest unter
+`push_gateway_transports` weder `apns` (iPhone) noch `fcm` (Android) meldet, zeigt die App weder Schalter noch Einführungsschritt.
+
+## Für Vereine
+
+- `CF_PUSH_GATEWAY` nennt das Gateway; mehr ist an der Instanz nicht einzustellen. Es muss die Kennung der App kennen, die eure
+  Mitglieder nutzen.
+- Mitglieder schalten Mitteilungen in der Einführung oder unter **Profil › Geräte** ein. Wer die App schon vor dieser Version nutzte, tut
+  es einmal dort. Was gemeldet wird, steht unter **Profil › Benachrichtigungen**.
+- Mit mehreren Vereinen steht der Vereinsname vor dem Titel; Antippen öffnet den richtigen Verein.
+- Die Zahl am App-Symbol (iPhone) zählt ungelesene Nachrichten in nicht stummen Unterhaltungen und ungelesene Einträge der Glocke, über
+  alle Vereine zusammen. Android zeigt am Symbol nur einen Punkt.
+
+### „Neue Mitteilung“ ohne Inhalt
+
+Dann konnte das Gerät nicht entschlüsseln, zum Beispiel nach einem Neustart vor dem ersten Entsperren oder kurz nach dem Abmelden ohne
+Verbindung. Kommt es dauerhaft: App öffnen (sie meldet sich neu an), sonst Push unter **Profil › Geräte** aus- und wieder einschalten.
+
+## Für Herausgeber einer App
+
+| Variable beim Build | Bedeutung |
+|---|---|
+| `CF_NATIVE_PUSH=0` | baut ohne Mitteilungen. Nötig mit kostenlosem Apple-Team, das `aps-environment` nicht signieren darf |
+| `GOOGLE_SERVICES_JSON` | Pfad der Datei aus dem Firebase-Projekt (ohne Analytics). Ohne sie bietet die Android-App keine Mitteilungen an |
+| `CF_ANDROID_SIGNING` | Datei mit `storeFile`, `storePassword`, `keyAlias`, `keyPassword` des Release-Schlüssels; ohne sie Debug-Signatur |
+
+- **Apple:** Der Build hat zwei Bundle-IDs, `<App>` und `<App>.push` (Notification Service Extension). Beide brauchen ein Profil; `<App>` die
+  Fähigkeit „Push Notifications“, beide „Keychain Sharing“. Mit automatischer Signatur legt Xcode das an.
+- Entwicklungs-Builds melden sich mit der Umgebung `sandbox` an, TestFlight und Store mit `production`.
+- Datei und Schlüssel gehören nicht ins Repository.
+
+## Prüfen ohne Konten
+
+```bash
+# Entschlüsselung und Nutzlast, gemeinsame Vektoren (Swift, Kotlin nach `expo prebuild`, Rust)
+(cd apps/mobile/modules/push-crypto && swift test)
+(cd apps/mobile/android && ./gradlew :push-crypto:testDebugUnitTest)
+(cd apps/desktop/src-tauri && cargo test ece)
+```
+
+Erst mit Konten zu prüfen: Zustellung an gesperrte Geräte, nach einem Neustart, im Doze-Modus, Token-Wechsel und Umgebung von TestFlight.
