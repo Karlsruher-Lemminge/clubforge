@@ -113,12 +113,15 @@ function Blocks({ today }: { today: string }) {
   );
 }
 
-/** Der nächste Start groß, weitere Zusagen desselben Tages als Zeilen darunter. */
+/**
+ * Der nächste Start groß, weitere Zusagen desselben Tages als Zeilen darunter. Die leere Aktion hält die Überschrift so
+ * hoch wie die der Nachbarspalte.
+ */
 function Next({ o, sameDay, nowIso }: { o: UpcomingRow; sameDay: UpcomingRow[]; nowIso: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   return (
-    <Section testID="home-next" title={tr('home.next.title')}>
+    <Section testID="home-next" title={tr('home.next.title')} action={<View style={{ height: 44 }} />}>
       <Group>
         <NextStart o={o} nowIso={nowIso} />
         {sameDay.map((x) => (

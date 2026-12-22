@@ -73,7 +73,7 @@ export function NextStart({ o, nowIso }: { o: UpcomingRow; nowIso: string }) {
 }
 
 const styles = StyleSheet.create({
-  calm: { paddingHorizontal: 0, paddingTop: 0 },
   next: { padding: 16, paddingTop: 14, borderRadius: RADIUS, gap: 6, maxWidth: 720 },
+  calm: { paddingHorizontal: 0, paddingTop: 12 },
   mark: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, borderRadius: RADIUS },
 });
