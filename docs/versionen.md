@@ -50,6 +50,15 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
   zurechtkommen (Manifest-Felder haben Standardwerte in `parseManifest`).
 - Migrationen laufen beim Start des Servers vorwärts; ein Zurück auf ältere Versionen ist nur über die Downgrade-Skripte
   der Migrationen möglich und gehört in die Release-Notes, wenn es nötig ist.
+- **Von 0.8 zurück auf 0.7** (`update.sh --rollback`): Das Sitzungs-Cookie der Web-App heißt seit 0.8 `__Host-cf_session`,
+  0.7 kennt es nicht. Wer die Web-App unter 0.8 benutzt hat, muss sich dort neu anmelden, und **noch nicht gesendete
+  Änderungen in diesem Browser gehen verloren**. Die nativen Apps und die Desktop-App betrifft das nicht. `update.sh` warnt
+  davor.
+  0.7 löscht das neue Cookie auch nicht. Kommt später wieder 0.8 und gehören die beiden Cookies eines Browsers
+  verschiedenen Personen, meldet 0.8 niemanden an, sondern verlangt eine neue Anmeldung. **Nicht erkennbar** ist der Fall, dass
+  sich unter 0.7 alle abgemeldet haben: Dann liegt nur noch das Cookie von davor im Browser, und dessen Person ist nach dem
+  zweiten Update wieder angemeldet, solange ihre Sitzung gilt (30 Tage ohne Nutzung). Auf geteilten Geräten danach einmal
+  abmelden oder die Website-Daten löschen.
 
 ## Mindestversionen der Geräte
 
@@ -80,7 +89,7 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
    Vorabversionen), prüft das veröffentlichte Image, aktualisiert die Beschreibung bei Docker Hub aus `deploy/DOCKERHUB.md` und legt das
    GitHub-Release mit dem CHANGELOG-Abschnitt und `install.sh` samt Prüfsumme an.
 8. Webseite aktualisieren: `site/publish.sh` (legt auch `install.sh` und `install.sh.sha256` auf der Seite ab). Native Apps:
-   `eas build` (Profil siehe `apps/mobile/eas.json`) und Store-Einreichung.
+   `eas build` (Profil siehe `apps/mobile/eas.json`) und Store-Einreichung ([App Store](app-store.md)).
 9. Vereine aktualisieren ihren Server mit `deploy/update.sh` (siehe Betriebshandbuch, [Updates](betrieb/updates.md)).
 
 ### Testinstanz zwischen zwei Releases

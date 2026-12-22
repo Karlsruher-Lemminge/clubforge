@@ -67,6 +67,21 @@ db_hint() { # db_hint <alembic vorher> <alembic jetzt> <Backup>
 	fi
 }
 
+older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
+
+warn_web_sessions() { # warn_web_sessions <jetzt> <zurück auf>: Bis 0.7 heißt das Sitzungs-Cookie anders und das neue zählt nicht
+	local from="${1%%-*}" to="${2%%-*}"
+	[ -n "$from" ] && [ -n "$to" ] || return 0
+	older "$from" 0.8.0 && return 0
+	older "$to" 0.8.0 || return 0
+	warn "Zurück von $1 auf $2: Im Browser müssen sich alle neu anmelden."
+	warn "Was dort noch nicht gesendet ist (offline geschrieben), geht dabei verloren. Die Apps auf dem Handy betrifft das nicht."
+	if [ -t 0 ]; then
+		warn "Weiter in 10 Sekunden, Abbruch mit Strg+C …"
+		sleep 10
+	fi
+}
+
 # Wartung ankündigen (--announce): Fenster ab jetzt + Dauer, so lang wie --announce-window; die Apps zeigen es auch ohne
 # Verbindung. Am Ende wird es beendet, wenn das Update geklappt hat (Exit-Code 0), sonst um 30 Minuten verlängert: Die
 # Installation ist dann vermutlich noch nicht wieder benutzbar. Ohne die Kommandozeile im laufenden Image (ältere
@@ -142,6 +157,7 @@ if image_mode; then
 		[ -n "$prev" ] || die "Im gespeicherten Stand fehlt die vorige Version"
 		now_alembic="$(alembic_now || true)"
 		log "Rollback auf $prev (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
+		warn_web_sessions "$cur" "$prev"
 		pimg="$(image_for "$img" "$prev")"
 		docker image inspect "$pimg:$prev" >/dev/null 2>&1 || docker pull -q "$pimg:$prev" >/dev/null || die "Image $pimg:$prev nicht verfügbar"
 		image_verify "$pimg:$prev" "$prev"
@@ -220,6 +236,7 @@ if [ "$rollback" = 1 ]; then
 	prev_backup="$(sed -n 's/^backup=//p' "$state")"
 	now_alembic="$(alembic_now || true)"
 	log "Rollback auf $(git_ describe --tags --always "$prev_ref") (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
+	warn_web_sessions "$(cat "$REPO_DIR/VERSION" 2>/dev/null || true)" "$(git_ show "$prev_ref:VERSION" 2>/dev/null || true)"
 	git_ checkout --detach -q "$prev_ref"
 	if docker image inspect "clubforge:rollback" >/dev/null 2>&1; then docker tag "clubforge:rollback" "$gitimg"; fi
 	db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
