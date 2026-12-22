@@ -4,7 +4,8 @@
   Nicht an der Zusage: Zusagen liegen auf den Geräten aller, die den Termin sehen, und es kommen auch Personen ohne
   Zusage. `marked_at` ist der Zeitpunkt der Erfassung auf dem Gerät (vom Server begrenzt), `received_at` der Eingang
   beim Server; `received_at` bleibt auf dem Server.
-- Lesen: die Person selbst, Verantwortliche des Termins (Event oder abweichend am Einzeltermin) und Vereins-Admins.
+- Lesen: die Person selbst, Verantwortliche des Termins (Event oder abweichend am Einzeltermin) und Vereins-Admins,
+  diese nur zu Terminen, die sie selbst sehen (SPEC.md § 4.1: Admins sind keine stillen Mitleser).
   Die RLS rechnet das selbst aus (`cf_my_attendance_occurrence_ids`), der Sync liest `aud_members`: Verantwortliche und
   aktive Vereins-Admins, ein Bucket je Person. Trigger ziehen die Spalte nach, wenn sich Verantwortliche, Admin-Recht,
   Event oder Sync-Fenster ändern. Bewusst eigene Trigger statt einer Änderung an `cf_refresh_occurrence_audience`.
@@ -77,7 +78,8 @@ $$
       OR EXISTS (SELECT 1 FROM attendance_total WHERE id = o)
 $$;
 
--- Wer die Einträge anderer bekommt: Verantwortliche (nicht bei gelöschtem Event) und aktive Vereins-Admins
+-- Wer die Einträge anderer bekommt: Verantwortliche (nicht bei gelöschtem Event) und aktive Vereins-Admins, die den
+-- Termin sehen (wie cf_visible_occurrence_ids, hier über die Zielgruppe des Termins)
 CREATE FUNCTION cf_attendance_audience(o uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
@@ -86,7 +88,11 @@ $$
           JOIN event_responsible r ON r.event_id = e.id WHERE x.id = o AND e.deleted_at IS NULL)
     || ARRAY(SELECT r.member_id::text FROM occurrence x JOIN event e ON e.id = x.event_id
              JOIN occurrence_responsible r ON r.occurrence_id = x.id WHERE x.id = o AND e.deleted_at IS NULL)
-    || ARRAY(SELECT id::text FROM member WHERE is_club_admin AND status = 'active'))
+    || ARRAY(SELECT m.id::text FROM member m JOIN occurrence x ON x.id = o
+             WHERE m.is_club_admin AND m.status = 'active'
+               AND (x.aud_club OR x.aud_members ? m.id::text OR x.aud_always ? m.id::text
+                    OR EXISTS (SELECT 1 FROM rudel_membership rm
+                               WHERE rm.member_id = m.id AND x.aud_rudel ? rm.rudel_id::text))))
 $$;
 
 -- schreibt nur geänderte Zeilen (sonst unnötige Replikation)
@@ -163,18 +169,42 @@ BEGIN
 END
 $$;
 
+-- Ein Vereins-Admin tritt einer Gruppe bei oder aus: sieht deren Termine jetzt oder nicht mehr
+CREATE FUNCTION cf_trg_attendance_membership() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE
+  m uuid := coalesce(NEW.member_id, OLD.member_id);
+  r uuid := coalesce(NEW.rudel_id, OLD.rudel_id);
+  admin boolean;
+BEGIN
+  -- FOR SHARE wartet auf ein gleichzeitig vergebenes Admin-Recht, dessen Trigger diese Mitgliedschaft nicht sieht
+  SELECT is_club_admin INTO admin FROM member WHERE id = m FOR SHARE;
+  IF admin THEN
+    PERFORM pg_advisory_xact_lock(hashtext('cf_attendance_admin'));
+    PERFORM cf_refresh_attendance(o.id) FROM (
+      SELECT x.id FROM event_rudel er JOIN occurrence x ON x.event_id = er.event_id
+      WHERE er.rudel_id = r AND x.in_window AND EXISTS (SELECT 1 FROM attendance a WHERE a.occurrence_id = x.id)
+      ORDER BY x.id) o;
+  END IF;
+  RETURN NULL;
+END
+$$;
+
 REVOKE ALL ON FUNCTION cf_my_attendance_occurrence_ids(), cf_occurrence_has_attendance(uuid),
   cf_attendance_audience(uuid), cf_refresh_attendance(uuid), cf_trg_attendance_insert(), cf_trg_attendance_occurrence(),
   cf_trg_attendance_event(), cf_trg_attendance_event_responsible(), cf_trg_attendance_occurrence_responsible(),
-  cf_trg_attendance_admin() FROM PUBLIC, cf_api, cf_worker;
+  cf_trg_attendance_admin(), cf_trg_attendance_membership() FROM PUBLIC, cf_api, cf_worker;
 GRANT EXECUTE ON FUNCTION cf_my_attendance_occurrence_ids() TO cf_api;
 -- auch der Worker: Er gleicht Serien ab (events.existing)
 GRANT EXECUTE ON FUNCTION cf_occurrence_has_attendance(uuid) TO cf_api, cf_worker;
 
 CREATE TRIGGER attendance_audience BEFORE INSERT ON attendance
   FOR EACH ROW EXECUTE FUNCTION cf_trg_attendance_insert();
-CREATE TRIGGER occurrence_attendance AFTER UPDATE OF event_id, in_window ON occurrence
-  FOR EACH ROW WHEN ((OLD.event_id, OLD.in_window) IS DISTINCT FROM (NEW.event_id, NEW.in_window))
+CREATE TRIGGER occurrence_attendance
+  AFTER UPDATE OF event_id, in_window, aud_club, aud_rudel, aud_members, aud_always ON occurrence
+  FOR EACH ROW WHEN ((OLD.event_id, OLD.in_window, OLD.aud_club, OLD.aud_rudel, OLD.aud_members, OLD.aud_always)
+    IS DISTINCT FROM (NEW.event_id, NEW.in_window, NEW.aud_club, NEW.aud_rudel, NEW.aud_members, NEW.aud_always))
   EXECUTE FUNCTION cf_trg_attendance_occurrence();
 CREATE TRIGGER event_attendance AFTER UPDATE OF deleted_at ON event
   FOR EACH ROW WHEN ((OLD.deleted_at IS NULL) <> (NEW.deleted_at IS NULL)) EXECUTE FUNCTION cf_trg_attendance_event();
@@ -186,12 +216,15 @@ CREATE TRIGGER member_attendance_admin AFTER UPDATE OF is_club_admin, status ON 
   FOR EACH ROW WHEN ((OLD.is_club_admin AND OLD.status = 'active')
                      IS DISTINCT FROM (NEW.is_club_admin AND NEW.status = 'active'))
   EXECUTE FUNCTION cf_trg_attendance_admin();
+CREATE TRIGGER membership_attendance AFTER INSERT OR DELETE ON rudel_membership
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_attendance_membership();
 CREATE TRIGGER member_attendance_new_admin AFTER INSERT ON member
   FOR EACH ROW WHEN (NEW.is_club_admin AND NEW.status = 'active') EXECUTE FUNCTION cf_trg_attendance_admin();
 """
 
 MINE = "occurrence_id = ANY (ARRAY(SELECT cf_my_attendance_occurrence_ids()))"
-MANAGE = f"(SELECT cf_is_club_admin()) OR {MINE}"
+SEEN = "occurrence_id = ANY (ARRAY(SELECT cf_visible_occurrence_ids()))"
+MANAGE = f"((SELECT cf_is_club_admin()) AND {SEEN}) OR {MINE}"
 
 RLS = f"""
 ALTER TABLE attendance ENABLE ROW LEVEL SECURITY;
@@ -216,6 +249,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("""
+DROP TRIGGER membership_attendance ON rudel_membership;
 DROP TRIGGER member_attendance_new_admin ON member;
 DROP TRIGGER member_attendance_admin ON member;
 DROP TRIGGER occurrence_responsible_attendance ON occurrence_responsible;
@@ -223,7 +257,7 @@ DROP TRIGGER event_responsible_attendance ON event_responsible;
 DROP TRIGGER event_attendance ON event;
 DROP TRIGGER occurrence_attendance ON occurrence;
 DROP TABLE attendance_total, attendance_withdrawn, attendance;
-DROP FUNCTION cf_trg_attendance_admin(), cf_trg_attendance_occurrence_responsible(),
+DROP FUNCTION cf_trg_attendance_membership(), cf_trg_attendance_admin(), cf_trg_attendance_occurrence_responsible(),
   cf_trg_attendance_event_responsible(), cf_trg_attendance_event(), cf_trg_attendance_occurrence(),
   cf_trg_attendance_insert(), cf_refresh_attendance(uuid), cf_attendance_audience(uuid),
   cf_occurrence_has_attendance(uuid), cf_my_attendance_occurrence_ids();
