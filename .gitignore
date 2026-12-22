@@ -1,6 +1,8 @@
 # Secrets und lokale Umgebung
 .env
 deploy/.env
+# Schlüssel des Push-Gateways für Apple und Google (docs/betrieb/push-gateway.md)
+deploy/pushgw-secrets/
 *.pem
 *.key
 

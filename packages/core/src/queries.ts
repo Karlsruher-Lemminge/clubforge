@@ -258,7 +258,7 @@ const LIVE = (alias: string, now: string) => `(${alias}.expires_at IS NULL OR ${
 /** ?4 = jetzt (ISO); ändert sich im Takt, damit Nachrichten beim Ablauf ohne Sync verschwinden. */
 export const Q_MESSAGES = `
   SELECT x.id, x.author_id, x.body, x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.moderation_state, x.reply_to_id,
-         x.mention_ids, x.expires_at, x.system_type, m.display_name, m.avatar_color,
+         x.mention_ids, x.expires_at, x.system_type, x.link_preview, m.display_name, m.avatar_color,
          CASE WHEN rp.expires_at <= ?4 THEN NULL ELSE rp.body END AS reply_body, rp.deleted_at AS reply_deleted_at,
          rpm.display_name AS reply_author,
          -- Ziel abgelaufen oder gelöscht: lokal abgelaufen, oder in einer Unterhaltung mit Frist nicht (mehr) vorhanden

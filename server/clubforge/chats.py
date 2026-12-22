@@ -25,6 +25,7 @@ from .config import settings
 from .db import tx
 from .errors import Problem, say, say_group
 from .ids import stable, uuid7
+from .markdown import bare_urls
 from .outbox import emit
 
 router = APIRouter(prefix="/api/v1")
@@ -410,8 +411,8 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
 
 
 def _message(conn: Connection, mid: UUID):
-    m = conn.execute(text("SELECT id, conversation_id, author_id, deleted_at FROM message WHERE id = :m"),
-                     {"m": mid}).one_or_none()
+    m = conn.execute(text("""SELECT id, conversation_id, author_id, deleted_at, link_preview FROM message
+                             WHERE id = :m"""), {"m": mid}).one_or_none()
     if m is None:
         raise Problem(404, "not_found", "Nachricht nicht gefunden")  # RLS: nur sichtbare
     return m
@@ -438,6 +439,8 @@ def message_edit(conn: Connection, actor: UUID, cmd: MessageEdit) -> dict:
         mentions = _mentions(conn, actor, conv, cmd.mention_ids or [], bool(cmd.mention_all))
         sets += ", mention_ids = CAST(:mn AS jsonb)"
         params["mn"] = json.dumps(mentions)
+    if m.link_preview and m.link_preview["url"] not in bare_urls(cmd.body):
+        sets += ", link_preview = NULL"  # Link weg: Karte gleich weg; eine neue holt der Worker (link_preview.consume)
     conn.execute(text(f"UPDATE message SET {sets} WHERE id = :m"), params)
     emit(conn, "MessageEdited", "conversation", conv.id, actor, {"message_id": cmd.id})
     return {"id": str(cmd.id)}
@@ -454,6 +457,20 @@ def message_delete(conn: Connection, actor: UUID, cmd: MessageRef) -> dict:
     conn.execute(text("""UPDATE message SET deleted_at = now(), deleted_by = :a, deleted_body = body, body = '',
                            mention_ids = '[]', updated_at = now() WHERE id = :m"""), {"a": actor, "m": cmd.id})
     emit(conn, "MessageDeleted", "conversation", conv.id, actor, {"message_id": cmd.id, "author_id": m.author_id})
+    return {"id": str(cmd.id)}
+
+
+def message_remove_preview(conn: Connection, actor: UUID, cmd: MessageRef) -> dict:
+    """Linkvorschau entfernen: nur die Autor:in, auch bei ausgeschaltetem Modul. Der Link bleibt vermerkt, damit die
+    Karte beim Bearbeiten nicht wiederkommt."""
+    m = _message(conn, cmd.id)
+    if m.author_id != actor:
+        raise Problem(403, "forbidden", "Dafür fehlt dir die Berechtigung")
+    if not m.link_preview or m.link_preview.get("off"):
+        return {"id": str(cmd.id), "duplicate": True}
+    conn.execute(text("""UPDATE message SET updated_at = now(),
+                           link_preview = jsonb_build_object('url', link_preview->'url', 'off', true)
+                         WHERE id = :m"""), {"m": cmd.id})
     return {"id": str(cmd.id)}
 
 
@@ -707,6 +724,7 @@ HANDLERS: dict = {
     "message.send": (MessageSend, message_send),
     "message.edit": (MessageEdit, message_edit),
     "message.delete": (MessageRef, message_delete),
+    "message.remove_preview": (MessageRef, message_remove_preview),
     "conversation.create_topic": (TopicCreate, topic_create),
     "conversation.update": (ConversationUpdate, conversation_update),
     "conversation.set_message_ttl": (SetMessageTtl, set_message_ttl),
@@ -733,7 +751,7 @@ def _iso(v: datetime | None) -> str | None:
 UNTIL_MAX = 500
 _HISTORY = """SELECT x.id, x.author_id, CASE WHEN x.deleted_at IS NULL THEN x.body ELSE '' END AS body,
                      x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.reply_to_id, x.mention_ids,
-                     x.moderation_state, x.expires_at, x.system_type, m.display_name, m.avatar_color,
+                     x.moderation_state, x.expires_at, x.system_type, x.link_preview, m.display_name, m.avatar_color,
                      coalesce((SELECT jsonb_agg(jsonb_build_object('emoji', r.emoji, 'member_id', r.member_id))
                                FROM message_reaction r WHERE r.message_id = x.id), '[]') AS reactions
               FROM message x JOIN member m ON m.id = x.author_id

@@ -9,14 +9,20 @@ Gilt für alle Stränge. Entwürfe: [Push, Diagnose, Store](../specs/2026-12-22-
 |---|---|---|---|---|
 | P1 Gateway | `feat/gateway` | Push § 2.2 | SQLite im Gateway | `gateway` |
 | P2 Push in der App | `feat/pushapp` | Push § 2.3 | – | – |
-| D Diagnose | `feat/diagnose` | Push § 3 | `0048_diagnose` | `diagnose` |
+| D Diagnose | `feat/diagnose` | Push § 3 | `0060_diagnose` (0048 gehört der Linkvorschau aus #20) | `diagnose` |
 | S1 Store-Paket | `feat/store` | Push § 4.1, 4.2, 4.5, Cookie aus Plugin § 7.1 | – | `store` |
 | S2 Nutzerinhalte | `feat/inhalte` | Push § 4.3 | `0049_inhalte` | `inhalte` |
 | S3 App-Konto | `feat/konto` | Push § 4.4 | `0050_app_konto` | `konto` |
 | A Anwesenheit | `feat/anwesenheit` | Push § 5 | `0051_attendance` | `anwesenheit` |
+| P1 Nachtrag: Push an mehrere Geräte | `feat/gateway` | Push § 2 | `0058` (0052–0057 gehören den Plugins) | `gateway` |
+| P2 Nachtrag: Abos beim Beenden der Sitzungen löschen | `feat/pushapp` | Push § 2.3 | `0059` | – |
 | F Startseite und Navigation | `feat/startseite` | Startseite, Schritte 1 bis 3 und 5 | – | `startseite` |
 | F4 Termin neben der Liste, Schnellsuche | `feat/schnellsuche`, ab F Schritt 1 | Startseite, Schritt 4 | – | – |
 | W0 Plugin-Verträge | `feat/plugin0` | Plugin § 12 Welle 0 | – | – |
+| 1a Registrierung | `feat/plugin1a` | [Schnittstellen](2026-12-22-plugin-schnittstellen.md) | `0052_plugins` | `plugin1a` |
+| 1d Paket und Brücke | `feat/plugin1d`, ab 1a Schritt 1 | Schnittstellen | `0053_plugin_web`, nach `0052` | `plugin1d` |
+| 1c Sammlungen | `feat/plugin1c`, ab 1d Schritt 1 | Schnittstellen | `0054_plugin_records`, nach `0053` | `plugin1c` |
+| 1b Blöcke | `feat/plugin1b`, ab 1a Schritt 1 und Strang F | Schnittstellen, vorerst nur `ui.form`, `ui.table` | – | – |
 
 Basis ist `feat/0.8`. Dorthin führt nur die Koordination zusammen. Plugin-Welle 1 bis 4 werden nach der Prüfung von W0 geplant, „Layout und
 Stellen“ setzt Strang F voraus. Trainings-Plugin (OpenAthlete, intervals.icu) ist zurückgestellt.
@@ -26,7 +32,9 @@ Stellen“ setzt Strang F voraus. Trainings-Plugin (OpenAthlete, intervals.icu) 
 1. Nur im eigenen Worktree arbeiten. Nie auf `main` oder `feat/0.8` committen, nie pushen, kein Release, keine fremden Worktrees oder Stacks ändern.
 2. **Migration:** Dateiname und `revision` tragen die Nummer aus der Tabelle, `down_revision` ist in jedem Strang die von `0047_first_login.py`.
    Die Koordination hängt die Kette beim Zusammenführen um. Nicht „nächste freie Nummer“ nehmen.
-3. **Geteilte Dateien** (`sync-config.yaml`, `commands.py`, `authz.py`, `club_config.py`, i18n-Kataloge, `schema.ts`, `test_contract.py`): nur eigene
+   **Ausnahme Plugin-Welle 1:** `0052` → `0053` → `0054` sind schon in den Strängen verkettet, siehe Schnittstellen § 2.
+3. **Geteilte Dateien** (`sync-config.yaml`, `commands.py`, `authz.py`, `club_config.py`, i18n-Kataloge, `schema.ts`, `test_contract.py`, `integrations.py`, `lifecycle.py`,
+   `webhooks.py`, `outbox.py`): nur eigene
    Zeilen ergänzen, nichts umsortieren oder umformatieren. Schlüssel in Katalogen tragen einen eigenen Präfix.
 4. **Nicht anfassen:** `VERSION`, `CHANGELOG.md` (Text im Abschlussbericht liefern), `apps/mobile/app/index.tsx` und die Navigation in
    `ui/shell.tsx` (gehören Strang F).

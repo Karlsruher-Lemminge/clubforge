@@ -122,6 +122,16 @@ def test_push_gateway_only_when_set(cfg):
     assert m["endpoints"]["push_gateway"] == "https://push.example.org"
 
 
+def test_push_gateway_transports(cfg, http, monkeypatch):
+    """Nahtstelle Gateway und App: Liste auf oberster Ebene, ohne Gateway fehlt sie."""
+    assert "push_gateway_transports" not in manifest.build_manifest(cfg, OIDC, {}, ["apns"])
+    on = dataclasses.replace(cfg, push_gateway="https://push.example.org")
+    assert manifest.build_manifest(on, OIDC)["push_gateway_transports"] == []  # noch nicht abgefragt
+    monkeypatch.setattr(manifest, "settings", on)
+    monkeypatch.setattr(manifest.push_gateway.poller, "transports", lambda: ["fcm"])
+    assert http.get("/.well-known/clubforge.json").json()["push_gateway_transports"] == ["fcm"]
+
+
 def test_cors_only_for_desktop_origins(http):
     """Desktop-App (tauri://localhost, http://tauri.localhost): CORS ohne Cookies; fremde Seiten bekommen keins."""
     pre = {"Access-Control-Request-Method": "POST",

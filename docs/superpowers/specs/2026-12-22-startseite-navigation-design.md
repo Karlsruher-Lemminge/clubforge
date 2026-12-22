@@ -1,6 +1,6 @@
 # Neue Startseite und Navigation – Entwurf
 
-Stand 2026-12-22, Basis `main` 854e313 (0.7.0). Status: **freigegeben am 2026-12-22**.
+Stand 2026-12-22, Basis `main` 854e313 (0.7.0). Status: **freigegeben am 2026-12-22 nach Ansicht der Vorschau** (`~/.clubforge-local/prototyp/oberflaeche.html`).
 Prototyp: `~/.clubforge-local/prototyp/index.html` (Abschnitt „Die Startseite sollte zuerst fragen“).
 Schwesterdokumente: [Push, Diagnose, Store](2026-12-22-push-diagnose-store-design.md), [Plugin-System](2026-12-22-plugin-system-design.md).
 

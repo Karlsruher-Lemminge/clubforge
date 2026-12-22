@@ -1,0 +1,17 @@
+{
+  "manifest": 1,
+  "id": "kummerkasten",
+  "version": "1.0.0",
+  "min_clubforge": "0.9.0",
+  "name": {"de": "Kummerkasten", "en": "Confidential contact"},
+  "description": {"de": "Anonyme Nachricht an das Vertrauensteam", "en": "Anonymous message to the trusted contacts"},
+  "publisher": {"name": "Beispielverein"},
+  "identity": "none",
+  "scopes": ["notify:roles"],
+  "settings": [{"key": "empfaenger", "type": "secret", "required": true, "label": {"de": "Empfängeradresse", "en": "Recipient address"}}],
+  "roles": [{"id": "vertrauen", "label": {"de": "Vertrauensteam", "en": "Trusted contacts"}}],
+  "pages": [{"id": "start", "title": {"de": "Kummerkasten", "en": "Confidential contact"}, "kind": "app", "path": "index.html"}],
+  "slots": [{"slot": "nav.more", "page": "start", "icon": "mail"}],
+  "connect_hosts": ["captcha.example.org"],
+  "service": {"mode": "proxied"}
+}
