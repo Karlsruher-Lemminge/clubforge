@@ -114,6 +114,10 @@ Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000
 Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` steht nur dabei, wenn
 der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat.
 
+Kennungen, die der Dienst schickt (Filter, Besitzer, Personenfelder), gelten nur, solange er die Person so kennt: weil sie
+zugestimmt, selbst ein Formular in eine Sammlung geschickt hat, die er liest, oder einen Knopf in einem seiner Bausteine
+gedrückt hat. Sonst, auch nach einem Widerruf, antwortet clubforge wie bei einer erfundenen Kennung mit `422`.
+
 Löscht eine Person einen Datensatz, kommt `ExtensionDeleted` mit `record_id` und `collection`, `person` nach denselben Regeln.
 Jeder Dienst eines Plugins bekommt ihn, auch ohne ihn zu abonnieren: Er löscht dann seine Kopie.
 

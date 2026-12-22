@@ -395,9 +395,14 @@ def _check_type(plugin: registry.Plugin | None, namespace: str, type_: str) -> N
 
 
 def _record_out(conn: Connection, plugin: registry.Plugin | None, rows: list[dict]) -> list[RecordOut]:
-    """Ein Plugin kennt Personen nur als Kennung und mit deren Zustimmung, auch die, an der etwas hängt"""
+    """Ein Plugin kennt Personen nur als Kennung und mit deren Zustimmung. Woran der Dienst selbst etwas gehängt hat,
+    weiß er, solange er die Person kennt."""
     if plugin is not None:
-        rows = records.hide_members(conn, plugin.id, rows)
+        known = set(conn.execute(text("SELECT m FROM unnest(CAST(:i AS uuid[])) m WHERE cf_plugin_knows(:p, m, true)"),
+                                 {"p": plugin.id, "i": [r["owner_id"] for r in rows if r["owner_type"] == "member"]}
+                                 ).scalars())
+        rows = records.hide_members(conn, plugin.id, rows,
+                                    [r["owner_id"] if r["owner_id"] in known else None for r in rows])
     return [RecordOut.model_validate(r) for r in rows]
 
 
@@ -428,7 +433,7 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
         plugin = _plugin(conn, i)
         _check_type(plugin, namespace, type_)
         if plugin is not None and body.owner_type == "member":
-            body.owner_id = registry.member_of(conn, plugin.id, body.owner_id)
+            body.owner_id = registry.known_member(conn, plugin.id, body.owner_id)
         if not conn.execute(text("SELECT cf_integration_owner_ok(:t, :o)"),
                             {"t": body.owner_type, "o": body.owner_id}).scalar_one():
             raise Problem(422, "invalid_owner", "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt")

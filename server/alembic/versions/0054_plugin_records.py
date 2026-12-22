@@ -21,6 +21,11 @@
   `author_id` in einer Abfrage auf `extension_record` steht. Ein Trigger pflegt sie.
 - `cf_ext_forget` merkt sich eine gelöschte ID, die der Server noch nicht kennt: Ein `ext.submit`, das danach ankommt,
   darf den Datensatz nicht anlegen (`cf_ext_gone`).
+- `extension_record.names_sender`: Die Zeile stammt von einem Plugin mit Identität; wer dort einen Knopf drückt, nennt
+  ihm seine Kennung. Nur Trigger setzen es, die App zeigt danach den Hinweis.
+- `cf_plugin_known_member`: Eine Kennung aus der Hand des Plugins gilt nur, solange es sie nach unseren Regeln kennt
+  (Zustimmung; beim Dienst auch ein eigenes Formular oder ein Knopf, `plugin_subject.acted_at`). Sonst ließe sich ein
+  `null` durch Probieren einer Person zuordnen, auch nach einem Widerruf.
 - Fällt der Besitzer weg, gehen seine Datensätze mit.
 
 Revision ID: 0054
@@ -55,7 +60,9 @@ CREATE INDEX ON plugin_record (author_id);
 ALTER TABLE extension_record
   ADD COLUMN author_id uuid REFERENCES member(id),
   ADD COLUMN version integer NOT NULL DEFAULT 1,
-  ADD COLUMN from_form boolean NOT NULL DEFAULT false;
+  ADD COLUMN from_form boolean NOT NULL DEFAULT false,
+  ADD COLUMN names_sender boolean NOT NULL DEFAULT false;
+ALTER TABLE plugin_subject ADD COLUMN acted_at timestamptz;
 CREATE INDEX ON extension_record (author_id) WHERE author_id IS NOT NULL;
 
 CREATE TABLE extension_record_own (
@@ -70,8 +77,8 @@ GROUP_SCOPES = ("commitments:read", "events:write", "news:write", "chat:write", 
 
 FUNCTIONS = """
 -- Gruppen, auf die ein Plugin beschränkt ist; NULL = nicht beschränkt. Beschränkt ist es, sobald ein Vereins-Admin
--- Gruppen ausgewählt hat (auch wenn sie inzwischen privat sind), und immer mit einem Recht, das eine Freigabe verlangt:
--- Dort heißt eine leere Auswahl „keine“.
+-- Gruppen ausgewählt hat (auch wenn sie inzwischen privat oder archiviert sind), und immer mit einem Recht,
+-- das eine Freigabe verlangt: Dort heißt eine leere Auswahl „keine“.
 CREATE FUNCTION cf_plugin_groups(p_plugin uuid) RETURNS uuid[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
@@ -83,7 +90,8 @@ BEGIN
     RETURN NULL;
   END IF;
   RETURN ARRAY(SELECT g.rudel_id FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
-               WHERE g.plugin_id = p_plugin AND r.visibility <> 'private' ORDER BY g.rudel_id);
+               WHERE g.plugin_id = p_plugin AND r.visibility <> 'private' AND r.archived_at IS NULL
+               ORDER BY g.rudel_id);
 END
 $$;
 
@@ -363,6 +371,74 @@ $$
   WHERE m.id = ANY (p_ids)
 $$;
 
+-- Kennt das Plugin diese Person? Seine Seite nur mit Zustimmung; der Dienst auch, wenn sie einen Knopf gedrückt oder
+-- selbst ein Formular in eine Sammlung geschickt hat, die er liest.
+CREATE FUNCTION cf_plugin_knows(p_plugin uuid, p_member uuid, p_service boolean) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT cf_plugin_consent(p_plugin, p_member, 'identity', false) OR (p_service AND (
+    EXISTS (SELECT 1 FROM plugin_subject WHERE plugin_id = p_plugin AND member_id = p_member AND acted_at IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM plugin_record r JOIN plugin p ON p.id = r.plugin_id
+               JOIN plugin_version v ON v.id = p.active_version
+               WHERE r.plugin_id = p_plugin AND r.author_id = p_member AND r.from_form
+                 AND v.manifest->'collections'->r.collection->'read' ? 'plugin')))
+$$;
+
+CREATE FUNCTION cf_plugin_known_member(p_plugin uuid, p_subject uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT m FROM cf_plugin_member(p_plugin, p_subject) m
+  WHERE m IS NOT NULL AND cf_plugin_knows(p_plugin, m, cf_integration() IS NOT NULL)
+$$;
+
+-- Wer die Kennung entzieht, ist auch nach einem früheren Knopfdruck unbekannt
+CREATE FUNCTION cf_trg_plugin_consent_gone() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  UPDATE plugin_subject SET acted_at = NULL WHERE plugin_id = OLD.plugin_id AND member_id = OLD.member_id;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER plugin_consent_gone AFTER DELETE ON plugin_consent
+  FOR EACH ROW WHEN (OLD.scope = 'identity') EXECUTE FUNCTION cf_trg_plugin_consent_gone();
+
+CREATE FUNCTION cf_trg_extension_names_sender() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  NEW.names_sender := EXISTS (SELECT 1 FROM plugin p JOIN plugin_version v ON v.id = p.active_version
+                              WHERE p.slug = NEW.namespace AND coalesce(v.manifest->>'identity', 'required') <> 'none');
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER extension_names_sender BEFORE INSERT OR UPDATE OF namespace, names_sender ON extension_record
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_extension_names_sender();
+
+-- Eine neue Fassung kann die Identität ändern
+CREATE FUNCTION cf_trg_plugin_names_sender() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  UPDATE extension_record x SET names_sender = v.manifest->>'identity' IS DISTINCT FROM 'none', updated_at = now()
+  FROM plugin_version v
+  WHERE v.id = NEW.active_version AND x.namespace = NEW.slug
+    AND x.names_sender <> (v.manifest->>'identity' IS DISTINCT FROM 'none');
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER plugin_names_sender AFTER UPDATE OF active_version ON plugin
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_plugin_names_sender();
+
+-- Sammlungen, die noch Datensätze auf den Geräten haben, nur für Vereins-Admins: Wechselt eine zu `sync: false`,
+-- blieben sie dort liegen
+CREATE FUNCTION cf_plugin_synced(p_plugin uuid) RETURNS text[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT coalesce(array_agg(DISTINCT x.type ORDER BY x.type), '{}') FROM extension_record x
+  JOIN plugin p ON p.slug = x.namespace WHERE p.id = p_plugin AND x.deleted_at IS NULL AND cf_is_club_admin()
+$$;
+
 -- Personen, die andere auswählen dürfen (`member.listed`); der Dienst sieht `member` selbst nicht
 CREATE FUNCTION cf_plugin_listed(p_ids uuid[]) RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
@@ -398,9 +474,11 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_usage(uuid, boolean, text, uuid)",
        "cf_plugin_subjects(uuid, uuid[], uuid[])", "cf_plugin_listed(uuid[])",
        "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)",
-       "cf_ext_gone(uuid, text, uuid)", "cf_ext_forget(uuid, text, uuid)"]
+       "cf_ext_gone(uuid, text, uuid)", "cf_ext_forget(uuid, text, uuid)",
+       "cf_plugin_knows(uuid, uuid, boolean)", "cf_plugin_known_member(uuid, uuid)", "cf_plugin_synced(uuid)"]
 # nur für andere DEFINER-Funktionen und Trigger
-INTERNAL = ["cf_trg_plugin_record_owner()", "cf_trg_extension_record_own()"]
+INTERNAL = ["cf_trg_plugin_record_owner()", "cf_trg_extension_record_own()", "cf_trg_plugin_consent_gone()",
+            "cf_trg_extension_names_sender()", "cf_trg_plugin_names_sender()"]
 
 # Ist ein Plugin gesetzt (`session.plugin_tx`), gilt nur dieses
 OWN = "(cf_plugin() IS NULL OR plugin_id = cf_plugin())"
@@ -436,9 +514,13 @@ CREATE POLICY plugin_record_update ON plugin_record FOR UPDATE TO cf_api
 
 
 def downgrade() -> None:
-    op.execute("DROP TRIGGER extension_record_own ON extension_record")
+    op.execute("""DROP TRIGGER extension_record_own ON extension_record;
+                  DROP TRIGGER extension_names_sender ON extension_record; DROP TRIGGER plugin_names_sender ON plugin;
+                  DROP TRIGGER plugin_consent_gone ON plugin_consent""")
+    op.execute("ALTER TABLE plugin_subject DROP COLUMN acted_at")
     op.execute("DROP TABLE plugin_record, extension_record_own")
     op.execute("""DROP TRIGGER event_plugin_records ON event; DROP TRIGGER event_plugin_records_gone ON event;
                   DROP TRIGGER occurrence_plugin_records ON occurrence; DROP TRIGGER rudel_plugin_records ON rudel""")
     op.execute(f"DROP FUNCTION {', '.join([*API, *INTERNAL])}")
-    op.execute("ALTER TABLE extension_record DROP COLUMN author_id, DROP COLUMN version, DROP COLUMN from_form")
+    op.execute("""ALTER TABLE extension_record DROP COLUMN author_id, DROP COLUMN version, DROP COLUMN from_form,
+                  DROP COLUMN names_sender""")

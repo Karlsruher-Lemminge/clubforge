@@ -476,7 +476,7 @@ def incoming_owner(conn: Connection, who: Who, owner: OwnerIn, ids: Ids) -> Owne
         if who.member_id is None:
             raise _invalid_owner()
         return Owner("member", who.member_id)
-    m = owner.id if ids == "member" else registry.member_of(conn, who.plugin.id, owner.id)
+    m = owner.id if ids == "member" else registry.known_member(conn, who.plugin.id, owner.id)
     if m is None:
         raise _invalid_owner()
     return Owner("member", m)
@@ -501,7 +501,7 @@ def incoming(conn: Connection, who: Who, collection: str, data: dict, ids: Ids, 
             person = UUID(v)
         except ValueError:
             continue
-        m = person if ids == "member" else registry.member_of(conn, who.plugin.id, person)
+        m = person if ids == "member" else registry.known_member(conn, who.plugin.id, person)
         if m is None:
             if issues := validate(c.schema_, data, ONLINE_BYTES):
                 raise _invalid(issues)
@@ -549,10 +549,11 @@ class RecordChange(BaseModel):
 
 def _new_owner(conn: Connection, who: Who, body: RecordChange, ids: Ids) -> Owner | None:
     """`id: null` an einer Person ist die, die wir nicht genannt haben: unverändert."""
-    o = body.owner
-    if o is None or (o.type == "member" and o.id is None and "id" in o.model_fields_set):
-        return None
-    return incoming_owner(conn, who, o, ids)
+    return None if body.owner is None or _unnamed(body.owner) else incoming_owner(conn, who, body.owner, ids)
+
+
+def _unnamed(o: OwnerIn) -> bool:
+    return o.type == "member" and o.id is None and "id" in o.model_fields_set
 
 
 def _names(u: PluginUser, ids: str | None) -> Ids:
@@ -594,6 +595,8 @@ def list_endpoint(collection: CollectionId, u: CurrentPluginUser, ids: IdsQuery 
 def create_endpoint(collection: CollectionId, body: RecordNew, u: CurrentPluginUser, response: Response,
                     ids: IdsQuery = None) -> dict:
     names = _names(u, ids)
+    if _unnamed(body.owner):
+        raise _invalid_owner()  # „ich selbst“ ist `{type: "member"}` ohne `id`
     with plugin_tx(u) as conn:
         r, new = create(conn, u, collection, incoming_owner(conn, u, body.owner, names),
                         incoming(conn, u, collection, body.data, names), id=body.id, from_form=names == "member")

@@ -109,8 +109,14 @@ def stats_subject(conn: Connection, plugin: UUID, member: UUID) -> UUID:
 
 
 def member_of(conn: Connection, plugin: UUID, subject: UUID) -> UUID | None:
-    """Person zu einer Kennung. Ob sie noch aktiv ist, prüft der Aufrufer."""
+    """Person zu einer Kennung. Ob sie noch aktiv ist, prüft der Aufrufer. Für Angaben des Plugins: `known_member`."""
     return conn.execute(text("SELECT cf_plugin_member(:p, :s)"), {"p": plugin, "s": subject}).scalar()
+
+
+def known_member(conn: Connection, plugin: UUID, subject: UUID) -> UUID | None:
+    """Person zu einer Kennung, die das Plugin schickt, im Kontext der Person oder des Dienstes. Eine ohne gültige
+    Zustimmung gilt als unbekannt (Migration 0054)."""
+    return conn.execute(text("SELECT cf_plugin_known_member(:p, :s)"), {"p": plugin, "s": subject}).scalar()
 
 
 def roles(conn: Connection, plugin: UUID, member: UUID) -> frozenset[str]:
