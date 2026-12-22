@@ -389,6 +389,8 @@ def test_plugin_records_stay_on_the_server(owner):
     ext = [q for q in queries if "extension_record" in q]
     assert len(ext) >= 4
     assert not [q for q in ext if "author_id" in q or "*" in q]
+    # das Merkmal für den Hinweis am Knopf überall, wo die Zeile selbst ausgeliefert wird
+    assert all("names_sender" in q for q in ext if "extension_record_own" not in q)
     assert not [q for q in queries if "plugin_record" in q]
     with owner.connect() as c:
         published = {r[0] for r in c.execute(text("SELECT tablename FROM pg_publication_tables "

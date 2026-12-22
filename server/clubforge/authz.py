@@ -375,8 +375,8 @@ class Visibility:
         return self.ds.rows["plugin_version"][p["active_version"]]["manifest"]
 
     def plugin_groups(self, pid: UUID) -> set[UUID] | None:
-        """Freigegebene, nicht private Gruppen; None = nicht beschränkt. Beschränkt ist ein Plugin mit ausgewählten
-        Gruppen und immer mit einem Recht, das eine Freigabe verlangt."""
+        """Freigegebene Gruppen, die weder privat noch archiviert sind; None = nicht beschränkt. Beschränkt
+        ist ein Plugin mit ausgewählten Gruppen und immer mit einem Recht, das eine Freigabe verlangt."""
         from .plugins.scopes import SCOPES  # nur für das Referenzmodell
 
         m = self._manifest(pid)
@@ -385,7 +385,8 @@ class Visibility:
         if not chosen and not any(SCOPES[s].groups for s in self.ds.rows["plugin"][pid]["scopes"]
                                   if s in named and s in SCOPES):
             return None
-        return {g for g in chosen if self.ds.rows["rudel"][g]["visibility"] != "private"}
+        return {g for g in chosen if self.ds.rows["rudel"][g]["visibility"] != "private"
+                and self.ds.rows["rudel"][g]["archived_at"] is None}
 
     def plugin_may(self, m: UUID, pid: UUID, collection: str, right: str, owner_type: str, owner_id: UUID | None,
                    author: UUID | None) -> bool:

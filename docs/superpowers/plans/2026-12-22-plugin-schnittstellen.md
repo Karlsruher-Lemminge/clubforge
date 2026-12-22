@@ -326,8 +326,8 @@ werden `rejected` mit `details.problem`.
   (sonst `422`); Plugin-Sitzung und Dienst bekommen `403`, ein Token eines Plugins gilt an diesen Endpunkten nicht. Die Brücke setzt ihn nie. Sammlung, `id` und
   `cursor` prüft der Server gegen feste Muster.
 - **Freigegebene Gruppen:** `cf_plugin_groups(plugin)` liefert `NULL` (nicht beschränkt), wenn kein Vereins-Admin Gruppen ausgewählt hat (`plugin_group`) und kein
-  erteiltes Recht eine Freigabe verlangt (`groups=True` in `scopes.py`), sonst die freigegebenen, nicht privaten; `[]` heißt keine, auch wenn alle ausgewählten
-  inzwischen privat sind. `GET /plugins` nennt dasselbe als `group_ids` (1a). Bei einem beschränkten Plugin:
+  erteiltes Recht eine Freigabe verlangt (`groups=True` in `scopes.py`), sonst die freigegebenen, die weder privat noch archiviert sind; `[]` heißt keine, auch wenn alle
+  ausgewählten inzwischen privat oder archiviert sind. `GET /plugins` nennt dasselbe als `group_ids` (1a). Bei einem beschränkten Plugin:
   - Die Freigabe begrenzt nur **Anlegen und Ändern**. Lesen und Löschen richten sich nach den Rechten der Sammlung, Eigenes lässt sich immer löschen, auch ohne Leserecht.
   - Gruppe: nur eine freigegebene. Termin: an den ganzen Verein oder mindestens eine freigegebene Gruppe. Verein: nie.
   - „Ich selbst“: nur, wer jetzt in einer freigegebenen Gruppe ist oder über eine Plugin-Rolle schreibt. Schreibt der Dienst, zählt die Person, an der der Datensatz hängt.
@@ -341,7 +341,14 @@ werden `rejected` mit `details.problem`.
   - Die Brücke bekommt auch dann keine Kennung ohne Zustimmung. `mine` stimmt immer. **Sie benutzt nie `ids=member` und nie `ext.submit`**, auch nicht offline: Beides
     gilt als Formular der App.
   - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke fehlt sie, auch wenn der Datensatz aus einem Formular stammt.
-  - `/integration/ext/…` nennt eine Person als Besitzer (`owner_id`) ebenfalls nur mit Zustimmung; annehmen und speichern geht mit jeder bekannten Kennung.
+  - **Kennungen, die ein Plugin schickt** (Filter, Besitzer, Personenfelder), gelten nur, solange es die Person nach diesen Regeln kennt, sonst wie eine erfundene: `422 invalid_owner` bzw.
+    `unknown_person`, vor jeder Prüfung der Fassung. Seite und Brücke kennen, wer zugestimmt hat (auch die eigene Kennung nur dann; „ich selbst“ geht ohne `id`). Der Dienst kennt dazu, wer selbst
+    ein Formular in eine Sammlung geschickt hat, die er liest (solange der Datensatz da ist), und wer einen Knopf gedrückt hat. Ein Widerruf von `identity` nimmt Zustimmung und Knopf zurück.
+    Neue Endpunkte benutzen `registry.known_member`, nicht `member_of`.
+  - `/integration/ext/…` nennt eine Person als Besitzer (`owner_id`), solange der Dienst sie so kennt. Dienstkonten ohne Plugin behalten Mitglieds-IDs.
+- **Knöpfe (`ExtensionAction`):** Drücken ist eine bewusste Handlung wie Absenden: Ein Plugin erfährt die Kennung, nie die Mitglieds-ID. Die App sagt das am Knopf, wenn **`extension_record.names_sender`**
+  wahr ist (im Sync `1`): Die Zeile stammt von einem Plugin mit `identity: required`. Nur Trigger setzen es, Angaben von Diensten wirken nicht; bei Dienstkonten ohne Plugin und bei
+  `identity: none` falsch. Fehlt die Spalte (älterer Server): kein Hinweis.
   - `author: null` heißt also: der Dienst oder eine nicht genannte Person.
   - Schickt ein Plugin beim Ändern das `null` eines Personenfelds zurück, bleibt die Person stehen; leer wird das Feld, wenn es in `data` fehlt.
 - **`collections[].write`** ist `cf_plugin_may(plugin, sammlung, 'write', besitzerart, NULL, cf_member())`: ob die Person irgendwo schreiben dürfte, ohne die Freigabe. Gemeinsame Fälle:
@@ -359,7 +366,8 @@ werden `rejected` mit `details.problem`.
   - **Eigene Einträge** erkennt die App bei REST an `mine`, im Sync an der Tabelle **`extension_record_own`** (nur Spalte `id`, gleich `extension_record.id`) aus dem Stream `me`: nur nicht gelöschte Datensätze,
     die die Person selbst verfasst hat. Triggergepflegt, RLS `member_id = cf_member()`. Eine Zeile dort ohne `extension_record` ist möglich (Gruppe verlassen, außerhalb des Fensters).
     „Eigen“ genügt für den Knopf.
-- **Nicht genannter Besitzer beim Ändern:** `owner: {type: "member", id: null}` im `PUT` heißt „unverändert“, für App, Brücke und Dienst. Beim Anlegen durch eine Person heißt es „ich selbst“.
+- **Nicht genannter Besitzer beim Ändern:** `owner: {type: "member", id: null}` im `PUT` heißt „unverändert“, für App, Brücke und Dienst. Im `POST` ist es `422 invalid_owner`; „ich selbst“ ist dort
+  `{type: "member"}` ohne `id`. Bei `ext.submit` bleibt `owner_id: null` „ich selbst“.
 - **Schreibsperre und Verhaltensregeln** gelten, wenn Mitglieder allgemein oder Gruppen den Datensatz sehen (`viewers`, außer an einer Person). Sehen ihn nur Rollen, darf
   auch eine gesperrte Person einreichen. App-Gesperrte nie.
 - **Ohne Leserecht** kann man anlegen und Eigenes löschen; ersetzen nur bei `sync: true` und nur Eigenes.
