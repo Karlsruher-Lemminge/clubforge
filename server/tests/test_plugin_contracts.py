@@ -167,6 +167,21 @@ def test_ungueltige_manifeste(name, path, value, where):
     assert where in found, found
 
 
+@pytest.mark.parametrize("name", [
+    "clubforge Sicherheitsprüfung", "ClubForge", "Club Forge", "club-forge.", "сlubforgе", "cIubforge", "c1ubf0rge",
+    "ｃｌｕｂｆｏｒｇｅ", "clübförge", "𝐜𝐥𝐮𝐛𝐟𝐨𝐫𝐠𝐞"])
+def test_name_gibt_sich_nicht_als_app_aus(name):
+    with pytest.raises(ValueError):
+        manifest.Name(de=name)
+    with pytest.raises(ValueError):
+        manifest.Name(de="Beispiel", en=name)
+
+
+@pytest.mark.parametrize("name", ["Clubkasse", "Vereinsforum", "Forge", "Trikotgröße", "Club für Orgel"])
+def test_gewoehnliche_namen_bleiben_erlaubt(name):
+    assert manifest.Name(de=name).de == name
+
+
 @pytest.mark.parametrize("other", ["commitments:read", "act:commitment.set"])
 @pytest.mark.parametrize("split", [False, True])
 def test_statistik_je_person_schliesst_zuordnung_aus(other, split):

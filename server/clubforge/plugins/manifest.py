@@ -11,6 +11,7 @@ Richtungszeichen tragen, Adressen nur https sein. Innerhalb von `manifest: 1` ko
 import ipaddress
 import json
 import re
+import unicodedata
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
@@ -114,11 +115,27 @@ class Text(_Strict):
     en: _line(80) | None = None
 
 
-class Name(_Strict):
-    """Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt."""
+# Zeichen, die im Namen wie ein Buchstabe von „clubforge“ aussehen (nach NFKD und casefold); i, l und 1 sind eins
+_LOOKALIKE = str.maketrans({
+    "i": "l", "1": "l", "|": "l", "!": "l", "ı": "l", "і": "l", "ӏ": "l", "ι": "l", "ł": "l", "0": "o", "о": "o",
+    "ο": "o", "σ": "o", "ø": "o", "օ": "o", "с": "c", "ϲ": "c", "ᴄ": "c", "υ": "u", "ս": "u", "ʋ": "u", "ь": "b",
+    "в": "b", "ƅ": "b", "8": "b", "6": "b", "β": "b", "ƒ": "f", "ғ": "f", "г": "r", "ɡ": "g", "ց": "g", "9": "g",
+    "е": "e", "ε": "e", "3": "e", "є": "e", "€": "e"})
 
-    de: _line(60)
-    en: _line(60) | None = None
+
+def _not_ours(v: str) -> str:
+    plain = unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", v).casefold()).translate(_LOOKALIKE)
+    if "clubforge" in "".join(c for c in plain if c.isalnum()):
+        raise ValueError("Der Name darf nicht „clubforge“ enthalten")
+    return v
+
+
+class Name(_Strict):
+    """Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt.
+    „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen: Das Plugin spräche sonst im Namen der App."""
+
+    de: Annotated[_line(60), AfterValidator(_not_ours)]
+    en: Annotated[_line(60), AfterValidator(_not_ours)] | None = None
 
 
 class LongText(_Strict):
@@ -173,7 +190,9 @@ class Collection(_Strict):
     owner: Owner
     read: Annotated[list[Right], AfterValidator(_unique)] = Field(min_length=1, max_length=20)
     write: Annotated[list[Right], AfterValidator(_unique)] = Field(min_length=1, max_length=20)
-    sync: bool = Field(default=False, description="offline verfügbar; nur mit `read: [\"viewers\"]`")
+    sync: bool = Field(default=False, description=(
+        "offline verfügbar; nur mit `read: [\"viewers\"]`. Von true auf false geht es nicht mehr, dafür eine neue "
+        "Sammlung anlegen"))
 
 
 # ---------------------------------------------------------------- Blöcke und Seiten

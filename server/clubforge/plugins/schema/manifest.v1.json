@@ -205,7 +205,7 @@
         },
         "sync": {
           "default": false,
-          "description": "offline verfügbar; nur mit `read: [\"viewers\"]`",
+          "description": "offline verfügbar; nur mit `read: [\"viewers\"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen",
           "title": "Sync",
           "type": "boolean"
         }
@@ -436,7 +436,7 @@
     },
     "Name": {
       "additionalProperties": false,
-      "description": "Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt.",
+      "description": "Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt.\n„clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen: Das Plugin spräche sonst im Namen der App.",
       "properties": {
         "de": {
           "maxLength": 60,

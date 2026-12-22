@@ -453,5 +453,6 @@
   "Eine Plugin-Seite sieht Personen nur als Kennung": "A plugin page only sees people as IDs",
   "Ein Dienst sieht Personen nur als Kennung": "A service only sees people as IDs",
   "Diese Sammlung nimmt nur online etwas an": "This collection only accepts entries online",
-  "Für eine Sammlung gibt es /plugin/records": "Use /plugin/records for a collection"
+  "Für eine Sammlung gibt es /plugin/records": "Use /plugin/records for a collection",
+  "Der Name darf nicht „clubforge“ enthalten": "The name must not contain “clubforge”"
 }
