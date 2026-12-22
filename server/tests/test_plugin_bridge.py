@@ -247,6 +247,41 @@ def test_widerruf_beendet_plugin_sitzungen(owner, client, api, slug):  # noqa: F
     assert client.post(f"/api/v1/plugins/{slug}/token", headers=h).status_code == 401
 
 
+@pytest.mark.parametrize("end", ["disable", "logout"])
+def test_abschalten_und_abmelden_beenden_plugin_sitzungen(owner, client, api, slug, end):  # noqa: F811
+    from clubforge.db import tx
+    from clubforge.plugins import registry, session
+
+    pid, _ = insert(owner, example("auslagen", slug), [])
+    raws = {}
+    for m in (MIA, OLE):
+        agree(api, "identity", member=m)
+        with tx(m) as c:
+            raws[m] = session.create_session(c, registry.require(c, slug), m, "start")[0]
+        assert api("POST", "/open", m, json={"page": "start"}).status_code == 200
+
+    def works(m) -> bool:
+        r = client.post(f"/api/v1/plugins/{slug}/token", headers={"Authorization": f"Bearer {raws[m]}"})
+        assert r.status_code in (200, 401), r.text
+        return r.status_code == 200
+
+    def codes(m) -> int:
+        return one(owner, "SELECT count(*) FROM login_ticket WHERE plugin_id = :p AND member_id = :m", p=pid, m=m)[0]
+
+    assert works(MIA) and works(OLE) and codes(MIA) == codes(OLE) == 1
+    if end == "disable":
+        for status in ("disabled", "enabled"):
+            with owner.begin() as c:
+                c.execute(text("UPDATE plugin SET status = :s WHERE id = :p"), {"s": status, "p": pid})
+        assert not works(MIA) and not works(OLE) and codes(MIA) == codes(OLE) == 0
+    else:
+        raw = auth.create_session(MIA, "web")[1]
+        r = client.post("/api/v1/auth/logout", headers={"Cookie": f"{auth.SESSION_COOKIE}={raw}", "X-CF-CSRF": "1"})
+        assert r.status_code in (200, 204)
+        assert not works(MIA) and codes(MIA) == 0
+        assert works(OLE) and codes(OLE) == 1  # nur die eigene Person
+
+
 def test_export_und_fristen(owner, api, slug):  # noqa: F811
     pid, _ = insert(owner, example("auslagen", slug), NAMES)
     agree(api, "identity", "identity:name")

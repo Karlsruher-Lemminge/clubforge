@@ -118,6 +118,27 @@ $$
          OR EXISTS (SELECT 1 FROM plugin_subject s WHERE s.plugin_id = p.id AND s.member_id = cf_member()))
   ORDER BY p.slug
 $$;
+
+-- Abschalten eines Plugins und jedes Ende einer App-Sitzung (Abmelden, Verwaltung, Austritt) beenden die
+-- Plugin-Sitzungen und offenen Einmal-Codes. Als Trigger, weil beides unter RLS nur die Person selbst sähe. Welche
+-- App-Sitzung den Browser geöffnet hat, steht nirgends; im Zweifel enden alle der Person.
+CREATE FUNCTION cf_trg_end_plugin_sessions() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE v_plugin uuid; v_member uuid;
+BEGIN
+  IF TG_TABLE_NAME = 'plugin' THEN v_plugin := NEW.id; ELSE v_member := NEW.member_id; END IF;
+  UPDATE plugin_session SET revoked_at = now()
+  WHERE revoked_at IS NULL AND (plugin_id = v_plugin OR member_id = v_member);
+  DELETE FROM login_ticket WHERE kind = 'plugin' AND (plugin_id = v_plugin OR member_id = v_member);
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER plugin_end_sessions AFTER UPDATE OF status ON plugin
+  FOR EACH ROW WHEN (OLD.status = 'enabled' AND NEW.status <> 'enabled') EXECUTE FUNCTION cf_trg_end_plugin_sessions();
+CREATE TRIGGER session_end_plugin_sessions AFTER UPDATE OF revoked_at ON session
+  FOR EACH ROW WHEN (OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL)
+  EXECUTE FUNCTION cf_trg_end_plugin_sessions();
 """
 
 # Funktion → wer sie außer dem Eigentümer ausführt
@@ -136,6 +157,7 @@ def upgrade() -> None:
     for fn, roles in EXECUTE.items():
         op.execute(f"REVOKE ALL ON FUNCTION {fn} FROM PUBLIC, cf_api, cf_worker")
         op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO {roles}")
+    op.execute("REVOKE ALL ON FUNCTION cf_trg_end_plugin_sessions() FROM PUBLIC, cf_api, cf_worker")
     for t in ("plugin_file", *OWN):
         op.execute(f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY")
         op.execute(f"REVOKE ALL ON {t} FROM cf_powersync")
@@ -147,6 +169,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("DROP FUNCTION cf_trg_end_plugin_sessions() CASCADE")
     op.execute(f"DROP FUNCTION {', '.join(EXECUTE)}, cf_plugin()")
     op.execute("ALTER TABLE domain_event DROP COLUMN via_plugin_id")
     op.execute("DELETE FROM login_ticket WHERE kind = 'plugin'")
