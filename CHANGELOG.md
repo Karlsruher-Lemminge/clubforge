@@ -6,7 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
+
 ### Behoben
+- **Links:** Adressen mit Klammern (z. B. `…/Lauf_(Sport)`) werden in Neuigkeiten und Terminen nicht mehr abgeschnitten.
 - **Chat:** Zeilenumbrüche bleiben beim Einfügen und Schreiben erhalten. Das Eingabefeld wächst mit dem Text. Am Computer
   sendet Enter, Umschalt+Enter macht einen Umbruch; auf Handy und Tablet macht Enter einen Umbruch.
 - **Chat:** Zu lange Nachrichten gehen nicht mehr beim Senden verloren. Ab 3.600 Zeichen zeigt das Eingabefeld, wie viel

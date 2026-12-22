@@ -24,13 +24,14 @@ import {
   saveDraft,
   sendMessage,
   setReaction,
+  splitLinks,
   systemMessageText,
   unblockMember,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, View } from 'react-native';
+import { FlatList, Linking, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
@@ -851,6 +852,15 @@ function fitHeight(input: RNTextInput | null) {
   el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
 }
 
+/**
+ * Link in einer Nachricht. Web: echtes <a> (Mittelklick, Adresse kopieren, Tastatur); das leere `onPress` hält den Klick
+ * von der Blase fern, die sonst die Aktionen aufklappt. `href` kennt nur react-native-web.
+ */
+const linkProps = (href: string): { onPress: () => void } =>
+  Platform.OS === 'web'
+    ? ({ href, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' }, onPress: () => undefined } as { onPress: () => void })
+    : { onPress: () => void Linking.openURL(href).catch(() => undefined) };
+
 interface ItemActions {
   toggle: (id: string) => void;
   reveal: (id: string) => void;
@@ -973,16 +983,25 @@ const MessageItem = memo(
       body = null; // nur Anhänge
     } else {
       const mentioned = parseIds(m.mention_ids).length > 0;
-      const parts = mentioned ? m.body.split(MENTION_TOKEN) : [m.body];
-      const tokens = mentioned ? (m.body.match(MENTION_TOKEN) ?? []) : [];
+      const accent = onMine ? t.onPrimary : accentText(t);
+      // Links zuerst: Ein „@“ in einer Adresse (Kartendienste, Profile) ist keine Erwähnung
       body = (
         <Text style={{ color, fontSize: FS.md, lineHeight: 21 }}>
-          {parts.map((p, i) => (
-            <Text key={i}>
-              {p}
-              {tokens[i] ? <Text style={{ fontWeight: '700', color: onMine ? t.onPrimary : accentText(t), textDecorationLine: onMine ? 'underline' : 'none' }}>{tokens[i]}</Text> : null}
-            </Text>
-          ))}
+          {splitLinks(m.body).map((x, i) => {
+            if (x.href)
+              return (
+                <Text key={i} testID="msg-link" accessibilityRole="link" {...linkProps(x.href)} style={{ color: accent, textDecorationLine: 'underline' }}>
+                  {x.text}
+                </Text>
+              );
+            const tokens = mentioned ? (x.text.match(MENTION_TOKEN) ?? []) : [];
+            return (mentioned ? x.text.split(MENTION_TOKEN) : [x.text]).map((p, j) => (
+              <Text key={`${i}-${j}`}>
+                {p}
+                {tokens[j] ? <Text style={{ fontWeight: '700', color: accent, textDecorationLine: onMine ? 'underline' : 'none' }}>{tokens[j]}</Text> : null}
+              </Text>
+            ));
+          })}
         </Text>
       );
     }

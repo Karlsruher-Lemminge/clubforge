@@ -308,6 +308,34 @@ test('Sehr viel Text: das Feld nimmt ihn nicht an und bleibt, wie es war', async
   await ctx.close();
 });
 
+test('Links: anklickbar in neuem Tab, ein Tipp daneben klappt die Aktionen auf', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  // Die Zielseite kommt aus dem Test, nicht aus dem Internet
+  await ctx.route('https://docs.example.org/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>Ziel</title>' }));
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const n = stamp();
+  const doc = `https://docs.example.org/document/d/1aB_c-D${n}/edit?tab=t.0`;
+  await say(page, `Schöner formatiert hier: ${doc} (und https://example.org/wiki/Lauf_(Sport)). 2*3*4`);
+  const msg = original(page, n);
+  const links = msg.getByTestId('msg-link');
+  await expect(links).toHaveText([doc, 'https://example.org/wiki/Lauf_(Sport)']);
+  await expect(links.first()).toHaveAttribute('href', doc);
+  await expect(links.first()).toHaveAttribute('rel', /noopener/);
+  await expect(msg).toContainText('2*3*4');
+
+  const [tab] = await Promise.all([ctx.waitForEvent('page'), links.first().click()]);
+  await expect(tab).toHaveURL(doc);
+  await tab.close();
+  await expect(page.getByTestId('msg-reply')).toHaveCount(0); // der Link klappt nichts auf
+  await links.first().focus();
+  const [byKey] = await Promise.all([ctx.waitForEvent('page'), page.keyboard.press('Enter')]);
+  await byKey.close();
+  await expect(page.getByTestId('msg-reply')).toHaveCount(0);
+  await msg.click({ position: { x: 14, y: 14 } }); // „Schöner …“ in der ersten Zeile
+  await expect(page.getByTestId('msg-reply')).toBeVisible();
+  await ctx.close();
+});
+
 test('Reaktionen: höchstens eine pro Person, eine andere ersetzt sie, dieselbe nimmt sie zurück', async ({ browser }) => {
   const mia = await openApp(browser, 'mia');
   const ole = await openApp(browser, 'ole');
