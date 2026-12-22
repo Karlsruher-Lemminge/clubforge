@@ -136,5 +136,7 @@
   "preview_photo": "📷 Photo",
   "preview_photos": "📷 {count} photos",
   "preview_file": "📎 File",
-  "preview_files": "📎 {count} attachments"
+  "preview_files": "📎 {count} attachments",
+  "plugin_token": "Access for the plugin {name} is about to expire",
+  "plugin_token_body": "Please create a new token in admin by {when}."
 }

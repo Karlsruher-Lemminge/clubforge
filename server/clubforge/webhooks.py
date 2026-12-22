@@ -47,6 +47,7 @@ from sqlalchemy import Connection, text
 from .config import settings, webhook_extra_hosts
 from .db import engine
 from .ids import stable
+from .plugins.scopes import ALWAYS_SENT
 
 log = logging.getLogger("clubforge.webhooks")
 
@@ -54,6 +55,9 @@ LEASE = timedelta(minutes=5)
 BACKOFF = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=30), timedelta(hours=2), timedelta(hours=6),
            timedelta(hours=12))
 MAX_ATTEMPTS = 7
+# Ohne diese beiden bliebe beim Dienst stehen, was er löschen muss: rund sieben Tage lang versuchen (danach täglich)
+DELETIONS = ("MemberAnonymized", "ConsentRevoked")
+LONG_BACKOFF = (*BACKOFF, *[timedelta(days=1)] * 6)
 DISABLE_AFTER = 20  # Fehlversuche in Folge, dann wird das Abo abgeschaltet
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 TOTAL = 15.0  # Sekunden je Zustellung über alles (Verbinden, TLS, Senden, Lesen)
@@ -142,6 +146,11 @@ def url_problem(url: str, extra: frozenset[str] | None = None) -> str | None:
     if not literal and (host == "localhost" or host.endswith((".localhost", ".local", ".internal")) or "." not in host):
         return "Kein öffentlicher Hostname"
     return None
+
+
+def proxied_url(slug: str) -> str:
+    """Basisadresse eines Plugin-Containers neben clubforge (Schnittstellen § 1). Zustellen darf sie erst 2d frei."""
+    return f"http://plugin-{slug}:8080"
 
 
 class Blocked(Exception):
@@ -237,6 +246,7 @@ class Account:
     id: UUID
     scopes: list[str]
     rudel_id: UUID | None
+    plugin_id: UUID | None = None  # Konto eines Plugins: Personen nur als Kennung
 
 
 @dataclass(frozen=True)
@@ -268,6 +278,16 @@ def _occurrence_event(conn: Connection, ev) -> str | None:
     return conn.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": ev.aggregate_id}).scalar()
 
 
+def _who(conn: Connection, acc: Account, member_id) -> dict:
+    """Person in der Nutzlast: für ein Dienstkonto die Mitglieds-ID, für ein Plugin seine Kennung (entsteht hier, wenn
+    es die Person noch nicht kennt, damit später auch die Löschung gemeldet wird), ohne Identität nichts."""
+    if acc.plugin_id is None:
+        return {"member_id": member_id}
+    person = conn.execute(text("SELECT cf_plugin_subject(:p, :m, false)"),
+                          {"p": acc.plugin_id, "m": member_id}).scalar()
+    return {"person": person} if person else {}
+
+
 def _event(conn: Connection, ev, acc: Account) -> dict | None:
     return {"event_id": ev.aggregate_id} if _event_allowed(conn, ev.aggregate_id, acc) else None
 
@@ -285,7 +305,10 @@ def _commitment(conn: Connection, ev, acc: Account) -> dict | None:
         return None
     restricted = conn.execute(text("SELECT participants_visibility = 'responsible' FROM event WHERE id = :e"),
                               {"e": base["event_id"]}).scalar()
-    if restricted:  # Teilnehmerliste nur für Verantwortliche: keine Person, nur die Zählung
+    if acc.plugin_id is not None and restricted:
+        return None  # auch Zahlen verrieten mit dem Zeitpunkt, wer es war (Schnittstellen § 8.1)
+    if restricted or acc.plugin_id is not None:  # Personen für Plugins erst mit `commitments:read` (2a)
+        # Teilnehmerliste nur für Verantwortliche: keine Person, nur die Zählung
         s = conn.execute(text("SELECT going, maybe, waitlist, guests FROM occurrence_stats WHERE id = :o"),
                          {"o": ev.aggregate_id}).one_or_none()
         return {**base, "counts": {k: getattr(s, k, 0) if s else 0 for k in ("going", "maybe", "waitlist", "guests")}}
@@ -309,7 +332,7 @@ def _rudel_member(conn: Connection, ev, acc: Account) -> dict | None:
     r = conn.execute(text("SELECT visibility FROM rudel WHERE id = :r"), {"r": ev.aggregate_id}).one_or_none()
     if r is None or r.visibility == "private" or (acc.rudel_id is not None and acc.rudel_id != ev.aggregate_id):
         return None  # private Rudel sieht kein Dienstkonto, auch keine Beitritte
-    return {"rudel_id": ev.aggregate_id, "member_id": ev.payload.get("member_id")}
+    return {"rudel_id": ev.aggregate_id, **_who(conn, acc, ev.payload.get("member_id"))}
 
 
 def _action(conn: Connection, ev, acc: Account) -> dict | None:
@@ -318,7 +341,7 @@ def _action(conn: Connection, ev, acc: Account) -> dict | None:
         return None
     return {"record_id": ev.aggregate_id, "namespace": p["namespace"], "type": p["type"], "key": p["key"],
             "owner_type": p["owner_type"], "owner_id": p.get("owner_id"), "action": p["action"],
-            "member_id": p["member_id"]}
+            **_who(conn, acc, p["member_id"])}
 
 
 CATALOG: dict[str, Entry] = {
@@ -339,18 +362,56 @@ CATALOG: dict[str, Entry] = {
 }
 
 
+def _known_person(conn: Connection, acc: Account, member_id) -> dict | None:
+    """Kennung nur, wenn es sie schon gibt: Wen der Dienst nicht kennt, muss er auch nicht löschen."""
+    s = conn.execute(text("SELECT subject FROM plugin_subject WHERE plugin_id = :p AND member_id = :m"),
+                     {"p": acc.plugin_id, "m": member_id}).scalar()
+    return None if s is None else {"person": s}
+
+
+def _member_gone(conn: Connection, ev, acc: Account) -> dict | None:
+    return _known_person(conn, acc, ev.aggregate_id)
+
+
+def _consent(conn: Connection, ev, acc: Account) -> dict | None:
+    p = ev.payload
+    if str(p.get("plugin_id")) != str(acc.plugin_id):
+        return None
+    who = _known_person(conn, acc, p["member_id"])
+    return None if who is None else {**who, "kind": p.get("kind"), "scope": p.get("scope")}
+
+
+def _own_plugin(conn: Connection, ev, acc: Account) -> dict | None:
+    if str(ev.payload.get("account_id")) != str(acc.id):
+        return None
+    return {k: ev.payload[k] for k in ("slug",) if k in ev.payload}
+
+
+# Nur für Plugins mit Manifest und immer abonniert (`ALWAYS_SENT`), deshalb nicht in der Auswahl der Dienstkonten
+PLUGIN_CATALOG: dict[str, Entry] = {
+    "MemberDeactivated": Entry(None, "Mitglied ausgetreten", _member_gone),
+    "MemberAnonymized": Entry(None, "Mitglied anonymisiert, Daten löschen", _member_gone),
+    "ConsentRevoked": Entry(None, "Zustimmung entzogen", _consent),
+    "PluginSettingsChanged": Entry(None, "Einstellungen geändert", _own_plugin),
+    "PluginUninstalled": Entry(None, "Plugin entfernt, alle Daten löschen", _own_plugin),
+}
+
+
 def consume(conn: Connection, ev) -> None:
-    """Consumer `webhooks`: Aufträge für passende Abos anlegen (im Transaktionsrahmen des Verteilers)."""
-    entry = CATALOG.get(ev.type)
-    if entry is None or not integrations_on(conn):
+    """Consumer `webhooks`: Aufträge für passende Abos anlegen (im Transaktionsrahmen des Verteilers). `ALWAYS_SENT`
+    erreicht den Dienst eines Plugins auch, wenn es, sein Abo oder das Modul abgeschaltet ist: Er behält sonst Daten von
+    Ausgetretenen."""
+    entry, always = CATALOG.get(ev.type) or PLUGIN_CATALOG.get(ev.type), ev.type in ALWAYS_SENT
+    if entry is None or not (always or integrations_on(conn)):
         return
     subs = conn.execute(
-        text("""SELECT s.id, s.account_id, a.scopes, a.rudel_id FROM webhook_subscription s
-                JOIN service_account a ON a.id = s.account_id
-                WHERE s.disabled_at IS NULL AND a.disabled_at IS NULL AND :t = ANY (s.event_types)
-                ORDER BY s.id"""), {"t": ev.type}).all()
+        text("""SELECT s.id, s.account_id, a.scopes, a.rudel_id, p.id AS plugin_id FROM webhook_subscription s
+                JOIN service_account a ON a.id = s.account_id LEFT JOIN plugin p ON p.account_id = a.id
+                WHERE :t = ANY (s.event_types) AND CASE WHEN :always THEN p.id IS NOT NULL
+                                                   ELSE s.disabled_at IS NULL AND a.disabled_at IS NULL END
+                ORDER BY s.id"""), {"t": ev.type, "always": always}).all()
     for s in subs:
-        acc = Account(s.account_id, list(s.scopes), s.rudel_id)
+        acc = Account(s.account_id, list(s.scopes), s.rudel_id, s.plugin_id)
         if entry.scope is not None and entry.scope not in acc.scopes:
             continue
         data = entry.build(conn, ev, acc)
@@ -368,19 +429,22 @@ def consume(conn: Connection, ev) -> None:
 
 
 def deliver_due(now: datetime | None = None, *, only: list[UUID] | None = None, limit: int = 20,
-                extra_hosts: frozenset[str] | None = None) -> int:
-    """Fällige Aufträge senden; Rückgabe: Zahl bearbeiteter Aufträge. `now`, `only`, `extra_hosts`: Tests."""
+                extra_hosts: frozenset[str] | None = None, always_only: bool = False) -> int:
+    """Fällige Aufträge senden; Rückgabe: Zahl bearbeiteter Aufträge. `always_only`: Modul aus, dann nur `ALWAYS_SENT`.
+    `now`, `only`, `extra_hosts`: Tests."""
     now = now or datetime.now(UTC)
     with engine.begin() as conn:
         rows = conn.execute(
             text("""WITH due AS (
                       SELECT id FROM webhook_delivery
                       WHERE status = 'pending' AND not_before <= :now AND (:all OR id = ANY(:only))
+                        AND (NOT :always_only OR event_type = ANY(:always))
                       ORDER BY not_before, id LIMIT :n FOR UPDATE SKIP LOCKED)
                     UPDATE webhook_delivery d SET attempts = d.attempts + 1, not_before = :lease, updated_at = now()
                     FROM due WHERE d.id = due.id
                     RETURNING d.*"""),
-            {"now": now, "lease": now + LEASE, "n": limit, "all": only is None, "only": only or []}).all()
+            {"now": now, "lease": now + LEASE, "n": limit, "all": only is None, "only": only or [],
+             "always_only": always_only, "always": sorted(ALWAYS_SENT)}).all()
     if not rows:
         return 0
     extra = webhook_extra_hosts() if extra_hosts is None else extra_hosts
@@ -406,15 +470,17 @@ def _process_safe(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -
 def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> None:
     with engine.begin() as conn:
         sub = conn.execute(text("""SELECT s.url, s.secret_enc, s.disabled_at, s.event_types, a.scopes,
-                                          a.disabled_at AS account_disabled
+                                          a.disabled_at AS account_disabled, p.id AS plugin_id
                                    FROM webhook_subscription s JOIN service_account a ON a.id = s.account_id
+                                   LEFT JOIN plugin p ON p.account_id = a.id
                                    WHERE s.id = :s"""), {"s": d.subscription_id}).one_or_none()
     # vor jeder Zustellung erneut: Abo und Konto da, Ereignisart noch abonniert, Recht noch vorhanden
-    if sub is None or sub.disabled_at is not None or sub.account_disabled is not None:
+    always = sub is not None and sub.plugin_id is not None and d.event_type in ALWAYS_SENT
+    if sub is None or (not always and (sub.disabled_at is not None or sub.account_disabled is not None)):
         return _finish(d, "cancelled", now, reason="disabled")
-    if d.event_type not in sub.event_types:
+    if not always and d.event_type not in sub.event_types:
         return _finish(d, "cancelled", now, reason="unsubscribed")
-    entry = CATALOG.get(d.event_type)
+    entry = PLUGIN_CATALOG.get(d.event_type) if always else CATALOG.get(d.event_type)
     if entry is None or (entry.scope is not None and entry.scope not in sub.scopes):
         return _finish(d, "cancelled", now, reason="missing_scope")
     reason = url_problem(sub.url, extra)
@@ -451,11 +517,13 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
 def _finish(d, status: str, now: datetime, *, reason: str | None = None, error: str | None = None,
             status_code: int | None = None) -> None:
     not_before = d.not_before
+    long = d.event_type in DELETIONS
     if status == "retry":
-        if d.attempts >= MAX_ATTEMPTS:
+        plan, most = (LONG_BACKOFF, len(LONG_BACKOFF) + 1) if long else (BACKOFF, MAX_ATTEMPTS)
+        if d.attempts >= most:
             status, reason = "failed", "max_attempts"
         else:
-            status, not_before = "pending", now + BACKOFF[min(d.attempts - 1, len(BACKOFF) - 1)]
+            status, not_before = "pending", now + plan[min(d.attempts - 1, len(plan) - 1)]
     with engine.begin() as conn:
         conn.execute(text("""UPDATE webhook_delivery SET status = :s, reason = :r, last_error = :e, last_status = :c,
                                not_before = :nb, sent_at = CASE WHEN :s = 'sent' THEN :now END, updated_at = now()
@@ -464,7 +532,7 @@ def _finish(d, status: str, now: datetime, *, reason: str | None = None, error: 
         if status == "sent":
             conn.execute(text("UPDATE webhook_subscription SET failures = 0 WHERE id = :s AND failures > 0"),
                          {"s": d.subscription_id})
-        elif status not in ("suppressed", "cancelled"):
+        elif status not in ("suppressed", "cancelled") and not long:  # viele Löschungen auf einmal schalten nichts ab
             n = conn.execute(text("""UPDATE webhook_subscription SET failures = failures + 1, updated_at = now()
                                      WHERE id = :s RETURNING failures"""), {"s": d.subscription_id}).scalar()
             if n is not None and n >= DISABLE_AFTER:
@@ -476,9 +544,8 @@ def _finish(d, status: str, now: datetime, *, reason: str | None = None, error: 
 
 def deliver_once() -> int:
     with engine.connect() as conn:
-        if not integrations_on(conn):
-            return 0
-    n = deliver_due()
+        on = integrations_on(conn)
+    n = deliver_due(always_only=not on)
     if n:
         log.info("%d Webhook-Aufträge bearbeitet", n)
     return n

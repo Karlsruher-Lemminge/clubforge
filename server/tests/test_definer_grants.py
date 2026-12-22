@@ -103,7 +103,7 @@ API_MAY_EXECUTE = {
     # Plugins (0052)
     "cf_integration_groups()", "cf_integration_namespace(text,boolean)", "cf_plugin_member(uuid,uuid)",
     "cf_plugin_member_roles(uuid,uuid)", "cf_plugin_page_settings(uuid)", "cf_plugin_remove(uuid)",
-    "cf_plugin_service()", "cf_plugin_subject(uuid,uuid,boolean)", "cf_plugins(text,uuid)",
+    "cf_plugin_service(uuid)", "cf_plugin_subject(uuid,uuid,boolean)", "cf_plugins(text,uuid)",
 }
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)
 WORKER_NEEDS = {"cf_conversation_readers(uuid)", "cf_occurrence_counts(uuid)", "cf_club_settings()",

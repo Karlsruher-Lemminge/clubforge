@@ -44,7 +44,7 @@ class Plugin:
 
 
 @lru_cache(maxsize=256)
-def _manifest(version_id: UUID, dump: str) -> Manifest:
+def read_manifest(version_id: UUID, dump: str) -> Manifest:
     """Eine Fassung ändert sich nie; geprüft wurde sie beim Hochladen."""
     return Manifest.model_validate_json(dump)
 
@@ -58,7 +58,7 @@ def _select(conn: Connection, slug: str | None = None, account_id: UUID | None =
                         {"s": slug, "a": account_id}).all()
     out = []
     for r in rows:
-        m = _manifest(r.version_id, r.manifest)
+        m = read_manifest(r.version_id, r.manifest)
         out.append(Plugin(
             id=r.id, slug=r.slug, version=r.version, name=m.name, status=r.status, account_id=r.account_id,
             scopes=effective_scopes(r.scopes, m), connect_hosts=effective_hosts(r.connect_hosts, m),
