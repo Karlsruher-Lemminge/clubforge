@@ -27,6 +27,7 @@ export * from './rides';
 export * from './schema';
 export * from './search';
 export * from './search-filters';
+export * from './store';
 export * from './terms';
 export * from './theme';
 export * from './wallclock';
