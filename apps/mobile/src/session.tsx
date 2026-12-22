@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type Msg, msg, pruneCommandResults } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, diag, errorType, type Msg, msg, pruneCommandResults } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -14,6 +14,7 @@ import type { AuthClient } from './auth/types';
 import { useClubs } from './clubs/context';
 import { SAME_ORIGIN } from './config';
 import { openDatabase } from './db/powersync';
+import { watchSync } from './diagnostics';
 import { leavePush } from './push';
 
 type State =
@@ -55,6 +56,12 @@ export function useMe(): string {
  */
 const closing = new Map<string, Promise<void>>();
 
+/** Bewusst abgemeldet: Das nächste Mitglied auf diesem Gerät soll weder Protokoll noch Absturz erben. */
+function forgetDiagnostics() {
+  diag.reset();
+  diag.log('auth.logout');
+}
+
 export function SessionProvider({ club, children }: { club: ClubEntry; children: ReactNode }) {
   const clubs = useClubs();
   const [state, setState] = useState<State>({ status: 'loading' });
@@ -86,6 +93,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
 
   const wipe = useCallback(
     async (reason?: Msg) => {
+      if (reason) diag.log('auth.ended');
       await release(true);
       clubsRef.current.rememberMember(clubRef.current.host, null);
       setState({ status: 'anonymous', reason });
@@ -111,10 +119,13 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         dbRef.current = openDatabase(file);
       }
       const db = dbRef.current;
+      const began = Date.now();
       await db.init();
+      diag.log('db.opened', { ms: Date.now() - began });
       if (dbRef.current !== db) return; // währenddessen abgemeldet oder gewechselt
       await pruneCommandResults(db).catch(() => undefined);
       // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
+      watchSync(db);
       db.connect(new ClubforgeConnector(auth), { crudUploadThrottleMs: 0 });
       // Messhaken für die E2E-Latenzmessung (e2e/tests/13-latenz-kette.spec.ts); nur mit gesetztem Flag
       if (typeof window !== 'undefined' && (window as unknown as { __CF_DEBUG?: boolean }).__CF_DEBUG) (window as unknown as { __cfdb?: unknown }).__cfdb = db;
@@ -143,7 +154,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         await release(false);
         await start(token.member_id);
       }
-    })().catch(() => {
+    })().catch((e: unknown) => {
+      diag.log('db.failed', { error: errorType(e) });
       if (!cancelled) setState({ status: 'anonymous', reason: msg('auth.login.serverDown') });
     });
     return () => {
@@ -165,11 +177,13 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     async logout() {
       await leavePush(auth).catch(() => undefined);
       await auth.logout().catch(() => undefined);
+      forgetDiagnostics();
       await wipe();
     },
     async removeClub() {
       await leavePush(auth).catch(() => undefined);
       await auth.logout().catch(() => undefined);
+      forgetDiagnostics();
       await release(true);
       await clubs.remove(club.host);
     },

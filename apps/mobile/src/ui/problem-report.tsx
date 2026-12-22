@@ -1,0 +1,201 @@
+/**
+ * „Fehler melden“ (Entwurf Diagnose § 3.3). Der Bericht entsteht beim Öffnen einmal; Anzeige, Versand, Teilen und
+ * Kopieren nehmen dasselbe Objekt (`final`), damit nur gesendet wird, was hier steht. Ohne Sitzung bleibt nur Teilen.
+ */
+import { diag, finishReport, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText } from '@clubforge/core';
+import type { AbstractPowerSyncDatabase } from '@powersync/common';
+import { useEffect, useMemo, useState } from 'react';
+import { Platform, Share, StyleSheet, View } from 'react-native';
+
+import { ApiError, type AuthClient } from '../auth/types';
+import { collectReport } from '../diagnostics';
+import { useErrorText, useI18n } from '../i18n';
+import type { ClubEntry } from '@clubforge/core';
+import { FAMILY, FS } from './fonts';
+import { Button, Loading, SwitchRow, Text, TextField } from './kit';
+import { accentText, RADIUS, useTheme } from './theme';
+
+const MONO = Platform.select({ web: 'ui-monospace, Menlo, monospace', ios: 'Menlo', default: 'monospace' });
+
+export interface ReportSession {
+  auth: AuthClient;
+  db: AbstractPowerSyncDatabase;
+  me: string;
+  club: ClubEntry;
+}
+
+/** Kopieren im Web, Teilen in der App (wie in der Verwaltung › Integrationen). */
+export async function copyText(text: string): Promise<void> {
+  if (Platform.OS === 'web') await navigator.clipboard.writeText(text);
+  else await Share.share({ message: text });
+}
+
+const canShare = () => Platform.OS !== 'web' || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+
+export function ProblemReportForm({ session }: { session?: ReportSession }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const errorText = useErrorText();
+  const [base, setBase] = useState<ProblemReport | null>(null);
+  const [name, setName] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [withLog, setWithLog] = useState(true);
+  const [state, setState] = useState<'edit' | 'sending' | 'sent'>('edit');
+  const [error, setError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const db = session?.db;
+  const me = session?.me;
+  const club = session?.club;
+
+  // Nur beim Öffnen: Ein später eintreffendes Ereignis darf nicht ungesehen in den Bericht rutschen
+  useEffect(() => {
+    let cancelled = false;
+    void collectReport(db && club ? { db, manifest: club.manifest } : null).then((r) => !cancelled && setBase(r));
+    if (db && me)
+      void db
+        .getOptional<{ display_name: string }>('SELECT display_name FROM member WHERE id = ?', [me])
+        .then((r) => !cancelled && setName(r?.display_name ?? null), () => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const final = useMemo(() => (base ? finishReport(base, note, withLog) : null), [base, note, withLog]);
+  if (!final) return <Loading label={tr('common.loading')} />;
+  const clubName = club ? (club.manifest?.club.name ?? club.host) : '';
+
+  const send = async () => {
+    if (!session) return;
+    setState('sending');
+    setError(null);
+    setOffline(false);
+    try {
+      await session.auth.apiSend('POST', '/api/v1/problem-reports', final);
+      if (final.crash) diag.clearCrash();
+      diag.log('report.sent');
+      setState('sent');
+    } catch (e) {
+      diag.log('report.failed', { status: e instanceof ApiError ? e.status : 0 });
+      if (e instanceof ApiError && e.status > 0) setError(errorText(e));
+      else setOffline(true);
+      setState('edit');
+    }
+  };
+  const share = () => {
+    const text = reportText(final);
+    // Abbrechen des Teilen-Dialogs ist kein Fehler
+    if (Platform.OS === 'web') void navigator.share({ text }).catch(() => undefined);
+    else void Share.share({ message: text }).catch(() => undefined);
+  };
+  const copy = () =>
+    void copyText(reportText(final)).then(
+      () => setCopied(true),
+      () => setError(tr('diag.copy_failed')),
+    );
+
+  if (state === 'sent')
+    return (
+      <View testID="report-sent" accessibilityRole="alert" style={{ gap: 10 }}>
+        <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{tr('diag.sent_title')}</Text>
+        <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('diag.sent_ref')}</Text>
+        <Text testID="report-ref" selectable style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, color: accentText(t) }}>
+          {reportRef(final.id)}
+        </Text>
+        <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 22 }}>{tr('diag.sent_hint')}</Text>
+      </View>
+    );
+
+  // Offline und ohne Sitzung führen Teilen und Kopieren weiter, sonst das Senden
+  const handOver = !session || offline;
+  return (
+    <View testID="problem-report" style={{ gap: 18, alignSelf: 'stretch' }}>
+      <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{session ? tr('diag.intro', { club: clubName }) : tr('diag.intro_share')}</Text>
+      <TextField
+        testID="report-note"
+        label={tr('diag.note')}
+        help={tr('diag.note_hint')}
+        placeholder={tr('diag.note_placeholder')}
+        multiline
+        value={note}
+        onChangeText={setNote}
+        maxLength={REPORT_NOTE_MAX}
+        editable={state === 'edit'}
+      />
+      <SwitchRow testID="report-with-log" label={tr('diag.with_log')} help={tr('diag.with_log_hint')} value={withLog} onChange={setWithLog} />
+      <View testID="report-contents" style={{ gap: 6 }}>
+        <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+          {session ? tr('diag.contents') : tr('diag.contents_share')}
+        </Text>
+        <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('diag.contents_hint')}</Text>
+        {session ? (
+          <>
+            <Line testID="report-from" label={tr('diag.from')} value={name ?? '–'} />
+            <Line testID="report-to" label={tr('diag.to')} value={tr('diag.to_admins', { club: clubName })} />
+          </>
+        ) : null}
+        <ReportRows rows={reportRows(final)} />
+      </View>
+      {error ? (
+        <Text testID="report-error" accessibilityRole="alert" style={{ fontSize: FS.md, color: t.danger }}>
+          {error}
+        </Text>
+      ) : null}
+      {offline ? (
+        <Text testID="report-offline" accessibilityRole="alert" style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
+          {tr('diag.offline')}
+        </Text>
+      ) : null}
+      <View style={{ gap: 10 }}>
+        {session ? (
+          <Button testID="report-send" label={state === 'sending' ? tr('diag.sending') : tr('diag.send')} disabled={state !== 'edit'} style={{ minHeight: 52 }} onPress={() => void send()} />
+        ) : null}
+        {handOver && canShare() ? <Button testID="report-share" kind="secondary" label={tr('diag.share')} onPress={share} /> : null}
+        {handOver && Platform.OS === 'web' ? <Button testID="report-copy" kind="secondary" label={copied ? tr('diag.copied') : tr('diag.copy')} onPress={copy} /> : null}
+      </View>
+    </View>
+  );
+}
+
+function Line({ label, value, testID }: { label: string; value: string; testID?: string }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.line, { borderBottomColor: t.divider }]}>
+      <Text style={{ flexBasis: 200, flexGrow: 1, fontSize: FS.sm + 1, color: t.muted }}>{label}</Text>
+      <Text testID={testID} selectable style={{ flexBasis: 200, flexGrow: 2, flexShrink: 1, fontSize: FS.sm + 1, color: t.text }}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+/** Alle Werte des Berichts; Protokoll und Stacktrace als Text in fester Breite. Auch die Verwaltung zeigt ihn so. */
+export function ReportRows({ rows }: { rows: ReportRow[] }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const mono = (path: string) => /^(log|crash\.stack)\.\d+$/.test(path);
+  return (
+    <>
+      {rows.map((r, i) => {
+        const value = typeof r.value === 'boolean' ? tr(r.value ? 'diag.yes' : 'diag.no') : String(r.value);
+        const label = tr(reportLabelKey(r.path), undefined, r.path);
+        if (!mono(r.path)) return <Line key={r.path} testID={`report-row-${r.path}`} label={label} value={value} />;
+        return (
+          <View key={r.path} style={{ gap: 6 }}>
+            {i && mono(rows[i - 1]!.path) && reportLabelKey(rows[i - 1]!.path) === reportLabelKey(r.path) ? null : (
+              <Text style={{ fontSize: FS.sm + 1, color: t.muted, marginTop: 6 }}>{label}</Text>
+            )}
+            <Text testID={`report-row-${r.path}`} selectable style={{ fontFamily: MONO, fontSize: FS.sm - 1, lineHeight: 18, color: t.text, borderRadius: RADIUS }}>
+              {value}
+            </Text>
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  line: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2, paddingVertical: 8, borderBottomWidth: 1 },
+});
