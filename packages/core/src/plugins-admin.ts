@@ -166,6 +166,26 @@ export function pluginChoice(p: AdminPlugin, m: PluginManifest): PluginChoice {
   };
 }
 
+/** Hängt ein gewähltes Recht an der Freigabe einzelner Gruppen? Dann heißt eine leere Auswahl „keine“. */
+const byGroup = (c: PluginChoice, infos: PluginScopeInfo[]): boolean => infos.some((i) => i.groups && c.scopes.includes(i.scope));
+
+export type PluginGroupHint = 'scopes' | 'records' | 'recordsAll' | 'recordsNone' | 'clubWarn' | 'clubOff';
+
+/**
+ * Was die Auswahl der Gruppen bewirkt (Regel: `cf_plugin_groups` und `cf_plugin_may`), Schlüssel unter `admin.plugins.groupsHelp`.
+ * Leer: Das Plugin hat nichts, das sich auf Gruppen beschränken lässt. `club` nennt die Sammlungen am ganzen Verein.
+ */
+export function pluginGroupHints(m: PluginManifest, c: PluginChoice, infos: PluginScopeInfo[]): { hints: PluginGroupHint[]; club: string[] } {
+  const bound = byGroup(c, infos);
+  const all = Object.entries(m.collections);
+  const club = all.filter(([, x]) => x.owner === 'club').map(([name]) => name);
+  const hints: PluginGroupHint[] = bound ? ['scopes'] : [];
+  if (all.length > club.length) hints.push('records');
+  if (all.length && !c.group_ids.length && !(bound && all.length === club.length)) hints.push(bound ? 'recordsNone' : 'recordsAll');
+  if (club.length) hints.push(bound || c.group_ids.length ? 'clubOff' : 'clubWarn');
+  return { hints, club };
+}
+
 /** Ein freiwilliges Recht umschalten; wer es braucht, geht mit aus, und was es selbst braucht, geht mit an. */
 export function toggleScope(chosen: string[], scope: string, m: PluginManifest, infos: PluginScopeInfo[]): string[] {
   const needs = (s: string) => infos.find((i) => i.scope === s)?.requires ?? [];

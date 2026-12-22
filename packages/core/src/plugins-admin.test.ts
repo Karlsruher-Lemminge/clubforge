@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { type AdminPlugin, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
+import { type AdminPlugin, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
   id: 'beispiel', version: '1.0.0', name: { de: 'Beispiel', en: 'Example' }, description: { de: 'Text' }, publisher: { name: 'Beispielverein' },
@@ -53,6 +53,22 @@ describe('Plugins verwalten', () => {
     });
     expect(pluginChoice(plugin, { ...manifest, service: { mode: 'external' } }).service_url).toBe('https://alt.example.org');
     expect(pluginChoice(plugin, { ...manifest, service: { mode: 'external', url: 'https://neu.example.org' } }).service_url).toBe('https://neu.example.org');
+  });
+
+  it('sagt, was die Auswahl der Gruppen bewirkt', () => {
+    const bound = [{ ...info('commitments:read'), groups: true }];
+    const about = (owners: string[], group_ids: string[], picked: string[] = []) => pluginGroupHints(
+      { ...manifest, collections: Object.fromEntries(owners.map((owner) => [owner, { owner, read: ['viewers'], write: ['author'] }])) } as PluginManifest,
+      { ...pluginChoice(plugin, manifest), scopes: picked, group_ids }, bound);
+    expect(about([], [])).toEqual({ hints: [], club: [] });
+    expect(about([], [], ['commitments:read']).hints).toEqual(['scopes']);
+    expect(about(['member'], []).hints).toEqual(['records', 'recordsAll']);
+    expect(about(['rudel'], ['g']).hints).toEqual(['records']);
+    expect(about(['event'], [], ['commitments:read']).hints).toEqual(['scopes', 'records', 'recordsNone']);
+    expect(about(['club'], [])).toEqual({ hints: ['recordsAll', 'clubWarn'], club: ['club'] });
+    expect(about(['club', 'member'], ['g']).hints).toEqual(['records', 'clubOff']);
+    // ein Recht mit Freigabe beschränkt auch ohne Auswahl
+    expect(about(['club'], [], ['commitments:read']).hints).toEqual(['scopes', 'clubOff']);
   });
 
   it('schaltet abhängige Rechte mit, Pflichtrechte nie', () => {

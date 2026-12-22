@@ -38,6 +38,8 @@ test('Plugins: Ada installiert, gibt frei, stellt ein, aktualisiert und entfernt
   await expect(page.getByTestId('plugin-issues')).toHaveCount(0);
   await expect(card.getByTestId(`plugin-facts-${slug}`)).toContainText('Erfährt nie, wer es benutzt.');
   await expect(card.getByTestId(`plugin-approve-${slug}`)).toBeDisabled(); // ohne Adresse des Dienstes
+  await expect(card.getByTestId(`plugin-forward-${slug}`)).toContainText('kann es auch weitergeben');
+  await expect(card.locator(`[data-testid^="plugin-group-${slug}-"]`)).toHaveCount(0); // nichts, das an Gruppen hängt
   await card.getByTestId(`plugin-url-${slug}`).fill('https://dienst.example.org');
   await card.locator(`[data-testid^="plugin-role-${slug}-leitung-"]`).first().click();
   await expectLayout(page, 'Plugin freigeben');
@@ -87,8 +89,17 @@ test('Plugins: Ada installiert, gibt frei, stellt ein, aktualisiert und entfernt
 
   // Mit Identität gelten die Hinweise nicht mehr, und „Öffentlich“ gibt es nicht
   await expect(card.getByTestId(`plugin-anonymous-${slug}`)).toBeVisible();
-  await upload(manifest(slug, '3.0.0', ['events:read', 'groups:read'], 'required'));
+  const list = (owner: string) => ({ schema: { type: 'object', properties: { x: { type: 'string' } } }, owner, read: ['viewers'], write: ['author'] });
+  await upload({ ...manifest(slug, '3.0.0', ['events:read', 'groups:read'], 'required'), collections: { trikot: list('rudel'), aushang: list('club') } });
   await expect(card.getByTestId(`plugin-widened-${slug}`)).toContainText('erkennt jetzt, wer es benutzt');
+  // Sammlungen lassen sich auf Gruppen beschränken; am ganzen Verein geht dann nichts mehr
+  await expect(card.getByTestId(`plugin-groups-recordsAll-${slug}`)).toBeVisible();
+  await expect(card.getByTestId(`plugin-groups-clubWarn-${slug}`)).toContainText('aushang');
+  await card.locator(`[data-testid^="plugin-group-${slug}-"]`).first().click();
+  await expect(card.getByTestId(`plugin-groups-recordsAll-${slug}`)).toHaveCount(0);
+  await expect(card.getByTestId(`plugin-groups-clubOff-${slug}`)).toContainText('aushang');
+  await expectLayout(page, 'Plugin mit Gruppen');
+  await page.screenshot({ path: 'reports/plugins-gruppen.png', fullPage: true });
   await card.getByTestId(`plugin-approve-${slug}`).click();
   await expect(card).toContainText('Fassung 3.0.0');
   await card.getByTestId(`plugin-toggle-${slug}`).click(); // wieder einschalten

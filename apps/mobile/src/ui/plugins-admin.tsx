@@ -11,6 +11,7 @@ import {
   pluginChoice,
   type PluginChoice,
   pluginFacts,
+  pluginGroupHints,
   type PluginManifest,
   type PluginOverview,
   type PluginScopeInfo,
@@ -24,13 +25,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ApiError, fetchJson } from '../auth/types';
+import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
 import { type AdminAction, Hint } from './admin';
 import { MemberPicker } from './event-form';
 import { FS } from './fonts';
-import { ChevronDown, Plus } from './icons';
+import { ChevronDown, Plus, TriangleAlert } from './icons';
 import { SecretBox, whenText } from './integrations-admin';
 import { Button, Chip, ConfirmButton, EmptyState, Section, SwitchRow, Tag, Text, TextField } from './kit';
 import { RADIUS, useTheme } from './theme';
@@ -374,14 +376,20 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const { data: clubRoles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY name');
-  const { data: groups } = useQuery<{ id: string; name: string }>(Q_PLUGIN_GROUPS);
+  const { data: groups, isLoading } = useQuery<{ id: string; name: string }>(Q_PLUGIN_GROUPS);
   const infos = [...m.scopes, ...m.optional_scopes].map((s) => data.scopes.find((i) => i.scope === s)).filter((i): i is PluginScopeInfo => !!i);
-  const byGroup = infos.some((i) => i.groups && choice.scopes.includes(i.scope));
+  const { hints, club } = pluginGroupHints(m, choice, data.scopes);
+  const hidden = isLoading ? [] : choice.group_ids.filter((id) => !groups.some((r) => r.id === id));
+  const events = useAllTerms().event.other;
   const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   return (
     <>
       <View style={{ gap: 10 }}>
         <SubHead>{tr('admin.plugins.rights')}</SubHead>
+        <View testID={`plugin-forward-${slug}`} style={[styles.forward, { borderColor: t.signal, backgroundColor: t.surface }]}>
+          <TriangleAlert size={18} color={t.signal} strokeWidth={1.8} />
+          <Text style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.plugins.forward')}</Text>
+        </View>
         {infos.length === 0 ? <Hint>{tr('admin.plugins.rightsNone')}</Hint> : null}
         {infos.map((i) => {
           const fixed = m.scopes.includes(i.scope);
@@ -407,15 +415,25 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
         })}
       </View>
 
-      {byGroup ? (
+      {hints.length ? (
         <View style={{ gap: 8 }}>
           <SubHead>{g.other}</SubHead>
-          <Hint>{tr('admin.plugins.groupsHelp', { groups: g.other })}</Hint>
+          {hints.map((h) => (
+            <Hint key={h} testID={`plugin-groups-${h}-${slug}`}>
+              {tr(`admin.plugins.groupsHelp.${h}`, { groups: g.other, events, names: club.join(', ') })}
+            </Hint>
+          ))}
           <View style={styles.row}>
             {groups.map((r) => (
               <Chip key={r.id} testID={`plugin-group-${slug}-${r.id}`} label={r.name} selected={choice.group_ids.includes(r.id)} onPress={() => onChange({ ...choice, group_ids: flip(choice.group_ids, r.id) })} />
             ))}
           </View>
+          {hidden.length ? (
+            <View testID={`plugin-groups-hidden-${slug}`} style={{ gap: 8, alignItems: 'flex-start' }}>
+              <Hint>{tr('admin.plugins.groupsHidden', { count: hidden.length })}</Hint>
+              <Button kind="secondary" label={tr('admin.plugins.groupsHiddenRemove')} onPress={() => onChange({ ...choice, group_ids: choice.group_ids.filter((id) => !hidden.includes(id)) })} />
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -616,6 +634,7 @@ function PublicSwitch({ p, busy, onChange }: { p: AdminPlugin; busy: boolean; on
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  forward: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1 },
   card: { borderRadius: RADIUS, overflow: 'hidden' },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
   body: { borderTopWidth: 1, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16, gap: 18 },
