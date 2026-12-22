@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { type AdminPlugin, PLUGIN_GROUP_HINTS, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
+import { type AdminPlugin, PLUGIN_GROUP_HINTS, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginEventInfo, pluginServiceChoice, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
   id: 'beispiel', version: '1.0.0', name: { de: 'Beispiel', en: 'Example' }, description: { de: 'Text' }, publisher: { name: 'Beispielverein' },
@@ -14,8 +14,10 @@ const manifest: PluginManifest = {
 };
 const info = (scope: string, requires: string[] = []): PluginScopeInfo => ({ scope, label: `Text ${scope}`, allows: '', warning: null, requires, groups: false });
 const scopes = [info('events:read'), info('commitments:read', ['events:read', 'notify:send']), info('notify:send')];
+const events: PluginEventInfo[] = [{ type: 'EventUpdated', label: 'Termin geändert', always: false }, { type: 'MemberAnonymized', label: 'Mitglied gelöscht', always: true }];
+const texts = { scopes, events };
 const plugin = {
-  scopes: ['events:read', 'notify:send'], connect_hosts: ['api.example.org'], service_url: 'https://alt.example.org', group_ids: ['g'],
+  scopes: ['events:read', 'notify:send'], connect_hosts: ['api.example.org'], service_url: 'https://alt.example.org', group_ids: ['g'], groups_bound: true, manifest: { ...manifest, service: { mode: 'external' } },
   roles: { kasse: { club_roles: ['r'], member_ids: [] }, weg: { club_roles: ['x'], member_ids: [] } },
 } as unknown as AdminPlugin;
 
@@ -23,56 +25,77 @@ describe('Plugins verwalten', () => {
   it('jede Stelle einer Ausweitung ist ein Satz, deutsch und englisch', () => {
     // alle Formen aus server/clubforge/plugins/changes.py
     const codes = [
-      'identity', 'package', 'service', 'scopes/events:read', 'webhooks/EventUpdated', 'egress_hosts/ziel.example.org', 'connect_hosts/api.example.org',
+      'identity', 'name', 'publisher', 'package', 'service', 'service/removed', 'scopes/events:read', 'webhooks/EventUpdated', 'egress_hosts/ziel.example.org', 'connect_hosts/api.example.org',
       'pages/karte', 'stats/club_admin', 'settings/region', 'collections/beleg', 'collections/beleg/owner', 'collections/beleg/sync',
       'collections/beleg/read/role:kasse', 'collections/beleg/write/plugin',
     ];
     for (const locale of ['de', 'en'] as const) {
-      const lines = codes.map((c) => pluginWidened(c, manifest, scopes, locale));
+      const lines = codes.map((c) => pluginWidened(c, manifest, texts, locale));
       expect(lines.filter((l, i) => l === codes[i] || l.includes('admin.plugins') || l.includes('{'))).toEqual([]);
       expect(new Set(lines).size).toBe(codes.length);
     }
-    expect(pluginWidened('collections/beleg/read/role:kasse', manifest, scopes, 'de')).toContain('Kasse');
-    expect(pluginWidened('pages/karte', manifest, scopes, 'de')).toContain('karte.example.org');
-    expect(pluginWidened('scopes/events:read', manifest, scopes, 'de')).toContain('Text events:read');
-    expect(pluginWidened('neu/etwas', manifest, scopes, 'de')).toBe('neu/etwas');
+    expect(pluginWidened('collections/beleg/read/role:kasse', manifest, texts, 'de')).toContain('Kasse');
+    expect(pluginWidened('pages/karte', manifest, texts, 'de')).toContain('karte.example.org');
+    expect(pluginWidened('scopes/events:read', manifest, texts, 'de')).toContain('Text events:read');
+    expect(pluginWidened('neu/etwas', manifest, texts, 'de')).toBe('neu/etwas');
+    expect(pluginWidened('webhooks/EventUpdated', manifest, texts, 'de')).toContain('Termin geändert');
   });
 
   it('nennt Daten, Dienst und fremde Seiten', () => {
     for (const locale of ['de', 'en'] as const) {
-      const facts = pluginFacts(manifest, locale);
-      expect(facts).toHaveLength(8);
+      const facts = pluginFacts(manifest, events, locale);
+      expect(facts).toHaveLength(9);
+      expect(facts.join()).toMatch(/Termin geändert.*Mitglied gelöscht/);
+      expect(facts.join()).not.toMatch(/EventUpdated|MemberAnonymized/);
       expect(facts.join()).not.toMatch(/admin\.plugins|\{/);
     }
-    expect(pluginFacts({ ...manifest, identity: 'none' }, 'de')[0]).not.toBe(pluginFacts(manifest, 'de')[0]);
+    const first = (m: Partial<PluginManifest>) => pluginFacts({ ...manifest, ...m }, events, 'de')[0];
+    expect(first({ identity: 'none' })).not.toBe(first({}));
+    // „nicht am Namen“ stimmt nicht, wenn ein Recht Namen nennt, auch ein freiwilliges
+    expect(first({})).toContain('nicht am Namen');
+    for (const m of [{ scopes: ['members:read'] }, { optional_scopes: ['identity:name'] }]) expect(first(m)).toContain('auch ihre Namen');
   });
 
   it('belegt nur vor, was schon erteilt war und noch passt', () => {
     expect(pluginChoice(plugin, manifest)).toEqual({
-      scopes: ['events:read', 'notify:send'], connect_hosts: ['api.example.org'], roles: { kasse: { club_roles: ['r'], member_ids: [] } }, group_ids: ['g'], service_url: '',
+      scopes: ['events:read', 'notify:send'], connect_hosts: ['api.example.org'], roles: { kasse: { club_roles: ['r'], member_ids: [] } }, group_ids: ['g'], groups_bound: true, service_url: '',
     });
     expect(pluginChoice(plugin, { ...manifest, service: { mode: 'external' } }).service_url).toBe('https://alt.example.org');
-    expect(pluginChoice(plugin, { ...manifest, service: { mode: 'external', url: 'https://neu.example.org' } }).service_url).toBe('https://neu.example.org');
+    expect(pluginChoice({ ...plugin, manifest: null, service_url: null }, { ...manifest, service: { mode: 'external', url: 'https://neu.example.org' } }).service_url).toBe('https://neu.example.org');
+  });
+
+  it('behält die Adresse des Dienstes und fragt nur, wenn das Manifest eine neue nennt', () => {
+    const at = (url?: string) => ({ ...manifest, service: { mode: 'external' as const, url } });
+    const own = { ...plugin, manifest: at('https://a.example.org/') };
+    expect([pluginServiceChoice(own, at('https://a.example.org')), pluginChoice(own, at('https://a.example.org')).service_url]).toEqual([null, 'https://alt.example.org']);
+    expect(pluginServiceChoice(own, at('https://neu.example.org/'))).toEqual({ current: 'https://alt.example.org', suggested: 'https://neu.example.org' });
+    expect(pluginChoice(own, at('https://neu.example.org')).service_url).toBe('');
+    expect(pluginServiceChoice(own, at('https://alt.example.org'))).toBeNull();
+    // die Adresse eines Containers taugt nicht für einen äußeren Dienst
+    const inside = { ...plugin, manifest, service_url: 'http://plugin-beispiel:8080' };
+    expect(pluginChoice(inside, at('https://neu.example.org')).service_url).toBe('https://neu.example.org');
   });
 
   it('sagt, was die Auswahl der Gruppen bewirkt', () => {
     const bound = [{ ...info('commitments:read'), groups: true }];
-    const about = (owners: string[], group_ids: string[], picked: string[] = []) => pluginGroupHints(
+    const about = (owners: string[], group_ids: string[], groups_bound: boolean, picked: string[] = []) => pluginGroupHints(
       { ...manifest, collections: Object.fromEntries(owners.map((owner) => [owner, { owner, read: ['viewers'], write: ['author'] }])) } as PluginManifest,
-      { ...pluginChoice(plugin, manifest), scopes: picked, group_ids }, bound);
-    expect(about([], [])).toEqual({ hints: [], club: [] });
-    expect(about([], [], ['commitments:read']).hints).toEqual(['scopes']);
-    expect(about(['member'], []).hints).toEqual(['records', 'recordsAll']);
-    expect(about(['rudel'], ['g']).hints).toEqual(['records']);
-    expect(about(['event'], [], ['commitments:read']).hints).toEqual(['scopes', 'records', 'recordsNone']);
-    expect(about(['club'], [])).toEqual({ hints: ['recordsAll', 'clubWarn'], club: ['club'] });
-    expect(about(['club', 'member'], ['g']).hints).toEqual(['records', 'clubOff']);
+      { ...pluginChoice(plugin, manifest), scopes: picked, group_ids, groups_bound }, bound);
+    expect(about([], [], true)).toEqual({ hints: [], club: [], fixed: false, bound: true });
+    expect(about([], [], false, ['commitments:read'])).toEqual({ hints: ['scopes'], club: [], fixed: true, bound: true });
+    expect(about(['member'], [], false).hints).toEqual(['recordsAll']);
+    expect(about(['member'], [], true).hints).toEqual(['records', 'recordsNone']);
+    expect(about(['rudel'], ['g'], true).hints).toEqual(['records']);
+    expect(about(['event'], [], false, ['commitments:read']).hints).toEqual(['scopes', 'records', 'recordsNone']);
+    expect(about(['club'], [], false)).toMatchObject({ hints: ['recordsAll', 'clubWarn'], club: ['club'] });
+    expect(about(['club', 'member'], ['g'], true).hints).toEqual(['records', 'clubOff']);
+    expect(about(['club'], [], true).hints).toEqual(['clubOff']);
+    // eine Auswahl begrenzt das Lesen nicht, das soll niemand annehmen
+    expect(about(['rudel'], ['g'], true, ['events:read']).hints).toEqual(['records', 'readAll']);
     for (const locale of ['de', 'en'] as const) {
       const lines = PLUGIN_GROUP_HINTS.map((h) => translate(locale, `admin.plugins.groupsHelp.${h}`, { groups: 'Teams', events: 'Treffen', names: 'aushang' }));
       expect(lines.join()).not.toMatch(/admin\.plugins|\{/);
     }
-    // ein Recht mit Freigabe beschränkt auch ohne Auswahl
-    expect(about(['club'], [], ['commitments:read']).hints).toEqual(['scopes', 'clubOff']);
   });
 
   it('schaltet abhängige Rechte mit, Pflichtrechte nie', () => {

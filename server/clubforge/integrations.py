@@ -684,6 +684,8 @@ def ext_action(conn: Connection, actor: UUID, cmd: ExtAction) -> dict:
         raise Problem(404, "not_found", "Baustein nicht gefunden")
     if rec.type not in ("ui.card", "ui.section") or (rec.data.get("button") or {}).get("action") != cmd.action:
         raise Problem(422, "invalid_command", "Dieser Baustein hat keine solche Aktion")
+    if conn.execute(text("SELECT :n = ANY(cf_plugins_off())"), {"n": rec.namespace}).scalar():
+        raise Problem(409, "plugin_disabled", "Dieses Plugin ist abgeschaltet")  # der Dienst erführe nie davon
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('ext_action'), hashtext(:k))"), {"k": f"{actor}/{rec.id}"})
     recent = conn.execute(text("""SELECT count(*) FROM domain_event WHERE type = 'ExtensionAction'
                                    AND aggregate_id = :r AND actor_id = :m

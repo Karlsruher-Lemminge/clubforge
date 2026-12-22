@@ -456,5 +456,10 @@
   "Ein Dienst sieht Personen nur als Kennung": "A service only sees people as IDs",
   "Diese Sammlung nimmt nur online etwas an": "This collection only accepts entries online",
   "Für eine Sammlung gibt es /plugin/records": "Use /plugin/records for a collection",
-  "Der Name darf nicht „clubforge“ enthalten": "The name must not contain “clubforge”"
+  "Der Name darf nicht „clubforge“ enthalten": "The name must not contain “clubforge”",
+  "Das Plugin wurde inzwischen geändert. Bitte neu ansehen": "The plugin has been changed in the meantime. Please review it again",
+  "Das Plugin nennt eine neue Adresse für den Dienst. Bitte die bisherige oder die neue wählen": "The plugin names a new address for its service. Please choose the current or the new one",
+  "Dieses Plugin ist abgeschaltet": "This plugin is switched off",
+  "Mit den erteilten Rechten geht es nicht ohne Beschränkung": "The granted permissions require the restriction",
+  "Eine Auswahl gibt es nur mit Beschränkung": "A selection only works with the restriction"
 }

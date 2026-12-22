@@ -85,7 +85,19 @@ test('Plugins: Ada installiert, gibt frei, stellt ein, aktualisiert und entfernt
   await upload(manifest(slug, '2.0.0', ['events:read', 'groups:read']));
   await expect(card.getByTestId(`plugin-widened-${slug}`)).toContainText('Recht:');
   await expect(card).toContainText('Fassung 1.0.0');
+  // Ablehnen geht auch, und die Angaben der aktiven Fassung bleiben solange bedienbar
+  await expect(card.getByTestId(`plugin-configure-${slug}`)).toBeVisible();
+  await card.getByTestId(`plugin-configure-${slug}`).click();
+  await card.getByTestId(`plugin-scope-active-${slug}-notify:send`).click();
+  await card.getByTestId(`plugin-save-${slug}`).click();
+  await expect(page.getByTestId('admin-done')).toContainText('Gespeichert');
+  await card.getByTestId(`plugin-reject-${slug}`).click();
+  await card.getByTestId(`plugin-reject-${slug}-confirm`).click();
+  await expect(card.getByTestId(`plugin-pending-${slug}`)).toHaveCount(0);
+  await expect(card).toContainText('Fassung 1.0.0');
+  await upload(manifest(slug, '2.0.0', ['events:read', 'groups:read']));
   await card.getByTestId(`plugin-approve-${slug}`).click();
+  await expect(page.getByTestId('admin-done')).toContainText('bleibt aber abgeschaltet');
   await expect(card.getByTestId(`plugin-pending-${slug}`)).toHaveCount(0);
   await expect(card).toContainText('Fassung 2.0.0');
 
@@ -94,7 +106,9 @@ test('Plugins: Ada installiert, gibt frei, stellt ein, aktualisiert und entfernt
   const list = (owner: string) => ({ schema: { type: 'object', properties: { x: { type: 'string' } } }, owner, read: ['viewers'], write: ['author'] });
   await upload({ ...manifest(slug, '3.0.0', ['events:read', 'groups:read'], 'required'), collections: { trikot: list('rudel'), aushang: list('club') } });
   await expect(card.getByTestId(`plugin-widened-${slug}`)).toContainText('erkennt jetzt, wer es benutzt');
-  // Sammlungen lassen sich auf Gruppen beschränken; am ganzen Verein geht dann nichts mehr
+  // Neu ist ein Plugin auf Gruppen beschränkt, ohne Auswahl heißt das nirgends; aufheben muss es der Admin
+  await expect(card.getByTestId(`plugin-groups-recordsNone-${slug}`)).toBeVisible();
+  await card.getByTestId(`plugin-unbound-${slug}`).click();
   await expect(card.getByTestId(`plugin-groups-recordsAll-${slug}`)).toBeVisible();
   await expect(card.getByTestId(`plugin-groups-clubWarn-${slug}`)).toContainText('aushang');
   await card.locator(`[data-testid^="plugin-group-${slug}-"]`).first().click();

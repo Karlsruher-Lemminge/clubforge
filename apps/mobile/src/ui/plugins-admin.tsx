@@ -12,6 +12,7 @@ import {
   type PluginChoice,
   pluginFacts,
   pluginGroupHints,
+  pluginServiceChoice,
   type PluginManifest,
   type PluginOverview,
   type PluginScopeInfo,
@@ -44,6 +45,7 @@ interface Uploaded {
   slug: string;
   version: string;
   state: 'active' | 'review';
+  status: 'enabled' | 'disabled';
   manifest: PluginManifest;
 }
 /** Einmal sichtbar: Token und Webhook-Geheimnis eines Plugins */
@@ -84,7 +86,11 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
   const send: Send = async <T,>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, ok?: string | ((r: T) => string)) => {
     setIssues([]);
     const done = await wrap(async () => {
-      const r = await auth.apiSend<T>(method, `${BASE}${path}`, body);
+      const r = await auth.apiSend<T>(method, `${BASE}${path}`, body).catch(async (e: unknown) => {
+        // jemand anders war schneller: den neuen Stand zeigen, sonst scheitert jeder weitere Versuch genauso
+        if (e instanceof ApiError && e.status === 409) await load().catch(() => undefined);
+        throw e;
+      });
       await load().catch(() => undefined); // die Änderung ist durch: Ein Geheimnis in `r` darf daran nicht verloren gehen
       return r;
     }, typeof ok === 'string' ? ok : undefined);
@@ -106,7 +112,7 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
           headers: { ...(await auth.headers()), 'Content-Type': zip ? 'application/zip' : 'application/json' },
           body: file,
         });
-        done = tr(r.state === 'review' ? 'admin.plugins.uploadedReview' : 'admin.plugins.uploadedActive', { name: manifestText(r.manifest.name, locale), version: r.version });
+        done = tr(r.state === 'review' ? 'admin.plugins.uploadedReview' : r.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.uploadedActive', { name: manifestText(r.manifest.name, locale), version: r.version });
       } catch (e) {
         if (e instanceof ApiError && Array.isArray(e.problem?.issues)) setIssues(e.problem.issues as Issue[]);
         throw e;
@@ -235,12 +241,13 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
 
           {p.pending ? (
             <Review
-              key={p.pending.version}
+              key={`${p.pending.version}-${p.updated_at}`}
               p={p}
               pending={p.pending}
               data={data}
               busy={busy}
-              onApprove={(c) => void send<{ token?: string; webhook_secret?: string }>('POST', `/${p.slug}/approve`, { version: p.pending!.version, ...choiceBody(c, p.pending!.manifest) }, tr('admin.plugins.approved', { name })).then(keep)}
+              onApprove={(c) => void send<{ token?: string; webhook_secret?: string }>('POST', `/${p.slug}/approve`, { version: p.pending!.version, ...choiceBody(p, c, p.pending!.manifest) }, tr(p.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.approved', { name, version: p.pending!.version })).then(keep)}
+              onReject={p.version ? () => void send('DELETE', `/${p.slug}/pending?version=${encodeURIComponent(p.pending!.version)}`, undefined, tr('admin.plugins.rejected', { version: p.pending!.version })) : undefined}
             />
           ) : null}
 
@@ -253,9 +260,9 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
                 </View>
               ) : null}
               <SettingsForm p={p} busy={busy} send={send} />
-              {p.token ? <ServiceBox p={p} busy={busy} send={send} keep={keep} /> : null}
+              {p.token ? <ServiceBox p={p} busy={busy} send={send} keep={keep} /> : <Deletions p={p} />}
               {p.manifest.identity === 'none' ? <PublicSwitch p={p} busy={busy} onChange={(v) => void patch({ public: v })} /> : null}
-              {p.pending ? null : <Configure key={`${p.version}-${p.scopes.join()}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(c, p.manifest!))} />}
+              <Configure key={`active-${p.updated_at}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!))} />
             </>
           ) : null}
 
@@ -285,7 +292,7 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
                   label={tr('admin.plugins.rollback', { version: p.previous_version })}
                   confirm={tr('admin.plugins.rollbackConfirm')}
                   disabled={busy}
-                  onPress={() => void send<Uploaded>('POST', `/${p.slug}/rollback`, {}, (r) => tr(r.state === 'review' ? 'admin.plugins.rollbackReview' : 'admin.plugins.rolledBack', { version: r.version }))}
+                  onPress={() => void send<Uploaded>('POST', `/${p.slug}/rollback`, {}, (r) => tr(r.state === 'review' ? 'admin.plugins.rollbackReview' : r.status === 'disabled' ? 'admin.plugins.activeOff' : 'admin.plugins.rolledBack', { name, version: r.version }))}
                 />
               ) : null}
               <ConfirmButton
@@ -304,16 +311,18 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
 }
 
 /** Nur schicken, was die Fassung kennt: Der Server lehnt eine Adresse ohne äußeren Dienst ab. */
-function choiceBody(c: PluginChoice, m: PluginManifest) {
-  const { service_url, ...rest } = c;
+function choiceBody(p: AdminPlugin, c: PluginChoice, m: PluginManifest) {
+  const { service_url, ...picked } = c;
+  const rest = { ...picked, updated_at: p.updated_at };
   return m.service?.mode === 'external' ? { ...rest, service_url } : rest;
 }
 
-function Review({ p, pending, data, busy, onApprove }: { p: AdminPlugin; pending: NonNullable<AdminPlugin['pending']>; data: PluginOverview; busy: boolean; onApprove: (c: PluginChoice) => void }) {
+function Review({ p, pending, data, busy, onApprove, onReject }: { p: AdminPlugin; pending: NonNullable<AdminPlugin['pending']>; data: PluginOverview; busy: boolean; onApprove: (c: PluginChoice) => void; onReject?: () => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const [choice, setChoice] = useState(() => pluginChoice(p, pending.manifest));
   const m = pending.manifest;
+  const urls = pluginServiceChoice(p, m);
   return (
     <View testID={`plugin-pending-${p.slug}`} style={[styles.box, { borderColor: t.signal }]}>
       <SubHead>{p.version ? tr('admin.plugins.reviewUpdate', { version: pending.version }) : tr('admin.plugins.reviewNew')}</SubHead>
@@ -321,23 +330,33 @@ function Review({ p, pending, data, busy, onApprove }: { p: AdminPlugin; pending
         pending.widened.length ? (
           <>
             <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.plugins.reviewUpdateHelp', { version: p.version })}</Text>
-            <Lines testID={`plugin-widened-${p.slug}`} lines={pending.widened.map((w) => pluginWidened(w, m, data.scopes, locale))} />
+            <Lines testID={`plugin-widened-${p.slug}`} lines={pending.widened.map((w) => pluginWidened(w, m, data, locale))} />
           </>
         ) : (
           <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.plugins.reviewOther')}</Text>
         )
       ) : null}
       <SubHead>{tr('admin.plugins.about')}</SubHead>
-      <Lines testID={`plugin-facts-${p.slug}`} lines={pluginFacts(m, locale)} />
+      <Lines testID={`plugin-facts-${p.slug}`} lines={pluginFacts(m, data.events, locale)} />
       {m.identity === 'none' ? <Hint>{tr('admin.plugins.anonymous')}</Hint> : null}
       <ChoiceForm m={m} data={data} choice={choice} onChange={setChoice} slug={p.slug} />
-      <View style={{ alignSelf: 'flex-start' }}>
+      {urls ? (
+        <View testID={`plugin-url-choice-${p.slug}`} style={{ gap: 8 }}>
+          <Hint>{tr('admin.plugins.serviceUrlChoice')}</Hint>
+          <View style={styles.row}>
+            <Chip testID={`plugin-url-current-${p.slug}`} label={tr('admin.plugins.serviceUrlCurrent', { url: urls.current })} selected={choice.service_url === urls.current} onPress={() => setChoice({ ...choice, service_url: urls.current })} />
+            <Chip testID={`plugin-url-suggested-${p.slug}`} label={tr('admin.plugins.serviceUrlSuggested', { url: urls.suggested })} selected={choice.service_url === urls.suggested} onPress={() => setChoice({ ...choice, service_url: urls.suggested })} />
+          </View>
+        </View>
+      ) : null}
+      <View style={styles.row}>
         <Button
           testID={`plugin-approve-${p.slug}`}
           label={tr('admin.plugins.approve')}
           disabled={busy || (m.service?.mode === 'external' && !choice.service_url.trim().startsWith('https://'))}
           onPress={() => onApprove(choice)}
         />
+        {onReject ? <ConfirmButton testID={`plugin-reject-${p.slug}`} label={tr('admin.plugins.reject')} confirm={tr('admin.plugins.rejectConfirm')} disabled={busy} onPress={onReject} /> : null}
       </View>
     </View>
   );
@@ -359,8 +378,9 @@ function Configure({ p, m, data, busy, onSave }: { p: AdminPlugin; m: PluginMani
       </Pressable>
       {open ? (
         <>
-          <Lines lines={pluginFacts(m, locale)} />
-          <ChoiceForm m={m} data={data} choice={choice} onChange={setChoice} slug={p.slug} />
+          <Lines lines={pluginFacts(m, data.events, locale)} />
+          {/* neben einer wartenden Fassung stehen dieselben Felder zweimal da */}
+          <ChoiceForm m={m} data={data} choice={choice} onChange={setChoice} slug={p.pending ? `active-${p.slug}` : p.slug} />
           <View style={{ alignSelf: 'flex-start' }}>
             <Button testID={`plugin-save-${p.slug}`} label={tr('admin.plugins.saveRights')} disabled={busy} onPress={() => onSave(choice)} />
           </View>
@@ -378,7 +398,7 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
   const { data: clubRoles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY name');
   const { data: groups, isLoading } = useQuery<{ id: string; name: string }>(Q_PLUGIN_GROUPS);
   const infos = [...m.scopes, ...m.optional_scopes].map((s) => data.scopes.find((i) => i.scope === s)).filter((i): i is PluginScopeInfo => !!i);
-  const { hints, club } = pluginGroupHints(m, choice, data.scopes);
+  const { hints, club, fixed, bound } = pluginGroupHints(m, choice, data.scopes);
   const hidden = isLoading ? [] : choice.group_ids.filter((id) => !groups.some((r) => r.id === id));
   const events = useAllTerms().event.other;
   const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -418,6 +438,12 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
       {hints.length ? (
         <View style={{ gap: 8 }}>
           <SubHead>{g.other}</SubHead>
+          {fixed ? null : (
+            <View style={styles.row}>
+              <Chip testID={`plugin-bound-${slug}`} label={tr('admin.plugins.groupsBound', { groups: g.other })} selected={bound} onPress={() => onChange({ ...choice, groups_bound: true })} />
+              <Chip testID={`plugin-unbound-${slug}`} label={tr('admin.plugins.groupsUnbound')} selected={!bound} onPress={() => onChange({ ...choice, groups_bound: false, group_ids: [] })} />
+            </View>
+          )}
           {hints.map((h) => (
             <Hint key={h} testID={`plugin-groups-${h}-${slug}`}>
               {tr(`admin.plugins.groupsHelp.${h}`, { groups: g.other, events, names: club.join(', ') })}
@@ -425,7 +451,7 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
           ))}
           <View style={styles.row}>
             {groups.map((r) => (
-              <Chip key={r.id} testID={`plugin-group-${slug}-${r.id}`} label={r.name} selected={choice.group_ids.includes(r.id)} onPress={() => onChange({ ...choice, group_ids: flip(choice.group_ids, r.id) })} />
+              <Chip key={r.id} testID={`plugin-group-${slug}-${r.id}`} label={r.name} selected={choice.group_ids.includes(r.id)} onPress={() => onChange({ ...choice, groups_bound: true, group_ids: flip(choice.group_ids, r.id) })} />
             ))}
           </View>
           {hidden.length ? (
@@ -578,6 +604,18 @@ function SettingsForm({ p, busy, send }: { p: AdminPlugin; busy: boolean; send: 
   );
 }
 
+/** Auch ohne Dienst in der aktiven Fassung: Der bisherige bekommt offene Löschhinweise noch */
+function Deletions({ p }: { p: AdminPlugin }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <>
+      {p.deletions.open ? <Hint testID={`plugin-deletions-open-${p.slug}`}>{tr('admin.plugins.deletionsOpen', { count: p.deletions.open })}</Hint> : null}
+      {p.deletions.failed ? <Text testID={`plugin-deletions-${p.slug}`} style={{ fontSize: FS.sm + 1, color: t.signal }}>{tr('admin.plugins.deletionsFailed', { count: p.deletions.failed })}</Text> : null}
+    </>
+  );
+}
+
 function ServiceBox({ p, busy, send, keep }: { p: AdminPlugin; busy: boolean; send: Send; keep: (r: { token?: string; webhook_secret?: string } | null) => unknown }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -598,8 +636,7 @@ function ServiceBox({ p, busy, send, keep }: { p: AdminPlugin; busy: boolean; se
           <Button testID={`plugin-webhook-on-${p.slug}`} kind="secondary" label={tr('admin.plugins.webhookOn')} disabled={busy} onPress={() => void send('POST', `/${p.slug}/webhook/enable`, {}, tr('admin.plugins.saved'))} />
         </View>
       ) : null}
-      {p.deletions.open ? <Hint>{tr('admin.plugins.deletionsOpen', { count: p.deletions.open })}</Hint> : null}
-      {p.deletions.failed ? <Text testID={`plugin-deletions-${p.slug}`} style={signal}>{tr('admin.plugins.deletionsFailed', { count: p.deletions.failed })}</Text> : null}
+      <Deletions p={p} />
       <Hint>{tr('admin.plugins.tokenNewHelp')}</Hint>
       <View style={styles.row}>
         <Button testID={`plugin-token-${p.slug}`} kind="secondary" label={tr('admin.plugins.tokenNew')} disabled={busy} onPress={() => void send<{ token: string }>('POST', `/${p.slug}/token`, {}).then(keep)} />

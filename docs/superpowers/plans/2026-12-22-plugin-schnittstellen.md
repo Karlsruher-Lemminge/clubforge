@@ -14,7 +14,7 @@ der Server für die Stellen liefert (`GET /api/v1/plugins`), nicht, wo die App e
 |---|---|---|
 | Manifest | `clubforge/plugins/manifest.py` | `parse_manifest(raw: bytes) -> Manifest`, wirft `ManifestError(issues)`; `Manifest.has_package`, `SLOTS`, `RESERVED_IDS`, `FILENAME` |
 | Ausweitung, wirksame Rechte | `clubforge/plugins/changes.py` | `widened(old, new) -> list[str]`, `conflicts(ever_granted, wanted) -> list[str]`, `effective_scopes(granted, active)`, `effective_hosts(confirmed, active)` |
-| Rechte, Webhook-Rechte | `clubforge/plugins/scopes.py` | `SCOPES`, `get(key)`, `ACT_COMMANDS`, `WEBHOOKS`, `ALWAYS_SENT` |
+| Rechte, Webhook-Rechte | `clubforge/plugins/scopes.py` | `SCOPES`, `get(key)`, `ACT_COMMANDS`, `WEBHOOKS`, `EVENTS` (in Worten), `ALWAYS_SENT`, `LAST_SENT` |
 | Schema der Sammlungen | `clubforge/plugins/record_schema.py` | `check_schema(schema)`, `validate(schema, value, max_bytes) -> list[Issue]`, `SYNC_BYTES`, `ONLINE_BYTES` |
 | Kopfzeilen der Pakete | `clubforge/plugins/headers.py`, `headers.v1.json` | `package_headers(app_origin, sync_origin, plugin_id, version, own_service=, connect_hosts=) -> dict`, `etag(content, headers)`, `own_hosts(*origins)` |
 | Brücke | `packages/plugin-sdk` | `connect()`, `METHODS`, `ERROR_CODES`, `Params<M>`, `Result<M>` |
@@ -84,7 +84,7 @@ plugin_subject     plugin_id, member_id → member, subject uuid UNIQUE (zufäll
   ins Audit-Log (`integration.namespace.bound`). `cf_integration_may_write(ns)` verlangt danach **zusätzlich** die Bindung. Ein Dienstkonto ohne Manifest
   darf mehrere Namespaces besitzen, wenn seine Rechte sie nennen; deshalb ist `account_id` nicht `UNIQUE`. Ein freier Namespace gehört dem Ersten, der darin schreibt, außer ein Plugin trägt ihn schon.
 - **Lesen nur über Funktionen:** Die Tabellen sieht per RLS nur ein Vereins-Admin, `plugin_subject` niemand. Mitglied, Dienst und Aufrufe ohne Kontext lesen über `registry.py`
-  (`cf_plugins`, `cf_plugin_subject`, `cf_plugin_member`, `cf_plugin_member_roles`, `cf_plugin_page_settings`); ein direktes `SELECT` liefert dort still nichts.
+  (`cf_plugins`, `cf_plugins_off`, `cf_plugin_subject`, `cf_plugin_member`, `cf_plugin_member_roles`, `cf_plugin_page_settings`); ein direktes `SELECT` liefert dort still nichts.
   `status = 'enabled'` ohne `active_version` heißt: installiert, aber noch nie freigegeben. `registry` kennt es dann nicht.
 - **`previous_version`** ist das Ziel des Zurückrollens. Gespeichert bleiben höchstens drei Fassungen: aktive, vorherige, wartende.
 - **Entfernen** (`cf_plugin_remove`) löscht jede Zeile, die mit `ON DELETE CASCADE` direkt an `plugin` hängt, auch in Tabellen späterer Migrationen; `SET NULL` heißt: bleibt stehen, solange
@@ -228,8 +228,9 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 |---|---|
 | `GET ""` | Liste mit Status, Fassung, Rechten, offenen Löschungen, Ablauf des Tokens und Zustand des Webhooks |
 | `POST ""` | Upload (`application/json` oder `application/zip`, Rohdaten) → `201 {id, slug, version, state, manifest, widened}`; `widened` aus `changes.widened`, `state` ist `review` oder `active` |
-| `POST /{slug}/approve` | `{scopes, connect_hosts, roles, group_ids, service_url?}` → Token und Webhook-Geheimnis einmalig, wenn ein Dienst da ist. `connect_hosts` mit einem Host aus `own_hosts` → 422 |
-| `PATCH /{slug}` | `{status?, roles?, group_ids?, scopes?, connect_hosts?, service_url?, public?}`; Rechte und Hosts nur, soweit das aktive Manifest sie nennt |
+| `POST /{slug}/approve` | `{scopes, connect_hosts, roles, group_ids, groups_bound?, service_url?, version?, updated_at?}` → Token und Webhook-Geheimnis einmalig, wenn ein Dienst da ist. `connect_hosts` mit einem Host aus `own_hosts` → 422 |
+| `DELETE /{slug}/pending?version=` | wartende Fassung nicht übernehmen, Audit `plugin.reject`; die aktive läuft weiter. Vor der ersten Freigabe `409 not_approved` (dann entfernen) |
+| `PATCH /{slug}` | `{status?, roles?, group_ids?, groups_bound?, scopes?, connect_hosts?, service_url?, public?, updated_at?}`; Rechte und Hosts nur, soweit das aktive Manifest sie nennt |
 | `POST /{slug}/token` | neues Token, einmalig in der Antwort; bisherige gelten noch 24 Stunden, mit `{revoke: true}` sofort nicht mehr |
 | `POST /{slug}/webhook-secret` | neues Geheimnis, einmalig in der Antwort, gilt sofort |
 | `POST /{slug}/webhook/enable` | nach Fehlern abgeschaltetes Abo wieder einschalten, Zähler auf 0 |
@@ -239,12 +240,20 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 
 - `approve` nimmt zusätzlich `version` (die angesehene Fassung; wartet inzwischen eine andere: `409 version_changed`). `roles` hat die Form
   `{"<rolle>": {"club_roles": [uuid], "member_ids": [uuid]}}`. Fehlen `roles` oder `group_ids`, bleibt der bisherige Stand.
+- **Beschränkung auf Gruppen** (`plugin.groups_bound`): Nur `groups_bound: false` hebt sie auf, nie eine leere Auswahl. Mit einem wirksamen Recht mit `Scope.groups`: `422
+  restriction_required`; zusammen mit `group_ids`: `422 invalid_restriction`.
+- **Veralteter Stand:** `updated_at` aus `GET ""` mitschicken; hat sich das Plugin seither geändert, `409 stale`.
+- **Adresse des Dienstes:** Ohne `service_url` bleibt beim Freigeben die gespeicherte. Nennt das neue Manifest eine andere als das aktive und als die gespeicherte: `422
+  service_url_choice` mit `current` und `suggested`.
+- **Fassung ohne Dienst** (`service/removed` in `widened`) wartet auf die Freigabe. Das Token gilt danach nicht mehr. Das Abo bekommt nur noch `LAST_SENT` und endet, wenn nichts mehr
+  aussteht (`jobs.end_hooks`).
+- `widened` nennt auch `name` und `publisher`. `status` in den Antworten von Upload, Freigabe und Zurückdrehen sagt, ob das Plugin eingeschaltet ist.
 - Ein Token stellen nur `approve` und `/token` aus, weil nur sie es zeigen. `PATCH`, Zurückdrehen und Update ersetzen ein abgelaufenes nicht.
 - `POST /{slug}/token` und `/webhook-secret` antworten `409 no_service`, wenn das Plugin keinen Dienst hat; vor der ersten Freigabe antwortet alles außer `approve` und `DELETE` mit `409 not_approved`.
 - **`sync` einer Sammlung geht nie von `true` auf `false`**: `409 sync_fixed` beim Hochladen, Freigeben und Zurückdrehen. Was schon verteilt ist, bliebe sonst auf den Geräten,
   obwohl das Manifest Vertraulichkeit verspricht. Dafür eine neue Sammlung anlegen. Verglichen wird mit der aktiven und der vorherigen Fassung und mit den vorhandenen Datensätzen
   (`cf_plugin_synced`). Entfernen leert alle Datensätze; danach ist jede Fassung wieder möglich.
-- Name und Herausgeber dürfen nicht „clubforge“ enthalten, auch nicht mit Leerzeichen oder ähnlichen Zeichen (`422 invalid_manifest`): Dialoge der App nennen beide.
+- Name, Herausgeber und `id` dürfen nicht „clubforge“ enthalten, auch nicht mit Leerzeichen oder ähnlichen Zeichen (`422 invalid_manifest`): Dialoge der App nennen beide.
 - Name schon an ein Dienstkonto vergeben oder noch mit Daten belegt: `409 namespace_taken`. `min_clubforge` neuer als der Server: `422 clubforge_too_old`.
 
 Fehler im Manifest: `422 invalid_manifest` mit `issues: [{path, message}]`. Audit-Schlüssel `plugin.*` mit Beschriftung im Katalog.
@@ -256,6 +265,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 | Endpunkt | Brücke | Strang |
 |---|---|---|
 | `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, collections, group_ids, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert; `collections` als `{<name>: {schema, owner, sync, write, write_by_role, write_needs_edit}}` und `group_ids`, siehe unten |
+| `GET /off` | – | 1a: `{slugs: [...]}` der abgeschalteten Plugins. Die App blendet deren Karten (`namespace`) aus; dass ein Name in `GET ""` fehlt, reicht nicht, denn auch Integrationen ohne Plugin fehlen dort. `ext.action` antwortet für sie `409 plugin_disabled`, die Endpunkte für Datensätze `404 plugin_not_found` |
 | `POST /{slug}/token` | `identity.token` | 1d; ohne Zustimmung `403 consent_required` |
 | `GET, PUT, DELETE /{slug}/consent` | – | 1d |
 | `POST /{slug}/open` | – | 1d legt den Einmal-Code an, 2c benutzt ihn: `{page, target?}` → `{url}` mit `#<code>`. Bei `identity: none` `409 identity_none`, ohne eine Zeile zu schreiben |

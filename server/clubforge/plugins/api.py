@@ -62,3 +62,11 @@ def installed(p: CurrentPrincipal) -> list[dict]:
                 "consent": [],  # füllt 1d
                 "settings": registry.page_settings(conn, x.id)})
     return out
+
+
+@router.get("/off")
+def switched_off(p: CurrentPrincipal) -> dict:
+    """Kurznamen abgeschalteter Plugins, damit die App deren Karten ausblendet: Sie bleiben im Sync, und in der Liste
+    oben fehlt auch jede Integration ohne Plugin."""
+    with tx(p.member_id) as conn:
+        return {"slugs": conn.execute(text("SELECT cf_plugins_off()")).scalar()}

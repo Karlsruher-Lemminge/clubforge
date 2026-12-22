@@ -300,18 +300,21 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
 
 - **Hochladen:** ein ZIP mit `clubforge-plugin.json` in der obersten Ebene oder, ohne eigene Seiten, nur das Manifest. Es läuft
   erst nach der Freigabe. Eine neue Fassung wird sofort aktiv, wenn sie nichts zusätzlich darf; sonst läuft die alte weiter,
-  bis ein Admin zustimmt. ZIPs aus dem Finder enthalten `__MACOSX` und werden abgelehnt; `zip -r -X paket.zip .` geht.
+  bis ein Admin zustimmt oder ablehnt. Auch ein anderer Name oder Herausgeber wartet. ZIPs aus dem Finder enthalten `__MACOSX` und werden abgelehnt; `zip -r -X paket.zip .` geht.
 - **Dienst:** Die Freigabe zeigt Token (`cfi_…`, 365 Tage) und Webhook-Geheimnis einmal an. Der Dienst nimmt Webhooks unter
   `‹Adresse›/webhook` an. Ein neues Token lässt das alte noch 24 Stunden gelten, außer es wird sofort gesperrt. 30 Tage vor
   dem Ablauf erinnert die Glocke die Vereins-Admins.
+  Eine vom Admin geänderte Adresse bleibt beim Update; nennt das Manifest eine neue, fragt die Freigabe. Hat eine Fassung
+  keinen Dienst mehr, bekommt der bisherige noch offene Löschhinweise, dann endet das Abo. Seine Daten behält er.
 - **Weitergabe:** Was ein Plugin lesen darf, kann es auch weitergeben, über seinen Dienst oder aus dem Browser (WebRTC). Die Liste
   der erlaubten Server ist kein Beweis für das Gegenteil.
-- **Gruppen:** Eine Auswahl begrenzt die Rechte an einzelnen Gruppen und das Anlegen und Ändern von Datensätzen; Lesen und Löschen
-  bleiben. Eine Sammlung am ganzen Verein nimmt dann nichts mehr an. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung.
+- **Gruppen:** Ein neues Plugin ist beschränkt, ohne ausgewählte Gruppe heißt das nirgends. Das begrenzt die Rechte an einzelnen
+  Gruppen und das Anlegen und Ändern von Datensätzen; Lesen und Löschen bleiben. Nur ein Vereins-Admin hebt die Beschränkung auf. Eine Sammlung am ganzen Verein nimmt dann nichts mehr an. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung.
 - **`sync` einer Sammlung** geht nie von `true` auf `false` (`409 sync_fixed`), auch nicht beim Zurückdrehen: Die Daten liegen schon
   auf den Geräten. Dafür eine neue Sammlung anlegen.
-- **Name und Herausgeber:** „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen.
+- **Name, Herausgeber und Kurzname:** „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen.
 - **Dienstkonto:** Das Konto eines Plugins steht unter Integrationen, lässt sich aber nur beim Plugin ändern (`409 plugin_account`).
+- **Abschalten:** Knöpfe in Karten antworten `409 plugin_disabled`, die App blendet die Karten aus (`GET /api/v1/plugins/off`).
 - **Entfernen** löscht die Daten des Plugins sofort. Das Konto verschwindet, sobald der Dienst `PluginUninstalled` bekommen hat
   oder die Versuche erschöpft sind.
 - **Ohne Identität** (`identity: none`): Ein ausgegebener Zugang gilt beim Dienst bis zu zwei Stunden weiter, auch nach einer

@@ -24,7 +24,7 @@ from clubforge.plugins.admin import _body
 from clubforge.plugins.api import allowed, write_by
 from clubforge.plugins.headers import own_hosts
 from clubforge.plugins.package import MAX_ZIP
-from clubforge.plugins.scopes import ALWAYS_SENT
+from clubforge.plugins.scopes import ALWAYS_SENT, WEBHOOKS
 
 from .conftest import PERSONAS, token_for
 from .test_chats import wait_dispatched
@@ -154,7 +154,8 @@ def test_nur_vereins_admins_und_nur_mit_modul(client, owner, slug):
     for method, path in (("GET", ""), ("POST", ""), ("POST", f"/{slug}/approve"), ("PATCH", f"/{slug}"),
                          ("POST", f"/{slug}/token"), ("POST", f"/{slug}/webhook-secret"),
                          ("POST", f"/{slug}/webhook/enable"), ("GET", f"/{slug}/settings"),
-                         ("PUT", f"/{slug}/settings"), ("POST", f"/{slug}/rollback"), ("DELETE", f"/{slug}")):
+                         ("PUT", f"/{slug}/settings"), ("POST", f"/{slug}/rollback"), ("DELETE", f"/{slug}/pending"),
+                         ("DELETE", f"/{slug}")):
         body = json.dumps(calendar(f"{slug}-b")) if path == "" else json.dumps(
             {"scopes": []} if path.endswith("approve") else {"values": {}} if path.endswith("settings") else {})
         assert problem(call(client, method, path, who=TOM, content=body, headers=JSON)) == (403, "forbidden"), path
@@ -953,7 +954,7 @@ def test_app_kennt_nur_erreichbare_sammlungen(client, slug):
 
 
 def test_app_kennt_freigegebene_gruppen(client, owner, slug):
-    """`null` nur ohne Recht mit Freigabe und ohne Auswahl; Datensätze sind schon mit einer Auswahl beschränkt."""
+    """`null` nur, wenn der Admin die Beschränkung ausdrücklich aufgehoben hat; leer heißt nirgends."""
     service = dict(optional_scopes=[], webhooks=[])
     install(client, calendar(slug, scopes=["events:read"], **service))
 
@@ -966,6 +967,8 @@ def test_app_kennt_freigegebene_gruppen(client, owner, slug):
             c.execute(text("INSERT INTO plugin_group (plugin_id, rudel_id) SELECT id, :r FROM plugin WHERE slug = :s"),
                       {"r": KASSE, "s": slug})
 
+    assert groups() == []  # neu heißt beschränkt, bis der Admin es aufhebt
+    ok(call(client, "PATCH", f"/{slug}", json={"groups_bound": False}))
     assert groups() is None
     ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(SCHWIMMEN)]}))
     assert groups() == [str(SCHWIMMEN)]
@@ -977,11 +980,275 @@ def test_app_kennt_freigegebene_gruppen(client, owner, slug):
     ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(KASSE)]}))  # übrig bleibt nur die private
     assert groups() == [] == groups(insider)
     ok(call(client, "PATCH", f"/{slug}", json={"group_ids": []}))
+    assert groups() == []  # leer heißt keine, die Beschränkung endet nur ausdrücklich
+    ok(call(client, "PATCH", f"/{slug}", json={"groups_bound": False}))
     assert groups() is None
     assert problem(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(KASSE)]})) == (422, "invalid_rudel")
     ok(upload(client, calendar(slug, "2.0.0", scopes=["events:read", "commitments:read"], **service)), 201)
     ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "commitments:read"], "group_ids": []}))
     assert groups() == []  # das Recht verlangt eine Freigabe, und es gibt keine
+
+
+# ---------------------------------------------------------------- Beschränkung auf Gruppen
+
+
+PLAIN = dict(optional_scopes=[], webhooks=[])
+
+
+def allowed_groups(owner, slug: str) -> list | None:
+    return one(owner, "SELECT cf_plugin_groups(id) FROM plugin WHERE slug = :s", s=slug)[0]
+
+
+def test_beschraenkung_endet_nie_von_selbst(client, owner, slug):
+    """Fällt das Recht weg, das eine Freigabe verlangt, dürfte das Plugin sonst plötzlich überall schreiben."""
+    install(client, calendar(slug, scopes=["events:read", "events:write"], **PLAIN), group_ids=[])
+    assert allowed_groups(owner, slug) == [] and entry(client, slug)["groups_bound"] is True
+    r = call(client, "PATCH", f"/{slug}", json={"groups_bound": False})  # mit dem Recht geht es nicht ohne
+    assert problem(r) == (422, "restriction_required")
+    assert ok(upload(client, calendar(slug, "1.1.0", scopes=["events:read"], **PLAIN)), 201)["state"] == "active"
+    assert allowed_groups(owner, slug) == []
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(SCHWIMMEN)]}))
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": []}))
+    for status in ("disabled", "enabled"):
+        ok(call(client, "PATCH", f"/{slug}", json={"status": status}))
+    assert allowed_groups(owner, slug) == []
+    assert problem(call(client, "PATCH", f"/{slug}", json={"groups_bound": False, "group_ids": [str(SCHWIMMEN)]})) \
+        == (422, "invalid_restriction")
+    ok(call(client, "PATCH", f"/{slug}", json={"groups_bound": False}))
+    assert allowed_groups(owner, slug) is None
+    last = logged(owner, slug)[-1]
+    assert (last.action, last.before["groups_bound"], last.after["groups_bound"]) == ("plugin.update", True, False)
+
+
+def test_beschraenkung_bleibt_beim_zurueckdrehen(client, owner, slug):
+    install(client, calendar(slug, scopes=["events:read"], **PLAIN), groups_bound=False)
+    assert allowed_groups(owner, slug) is None
+    ok(upload(client, calendar(slug, "2.0.0", scopes=["events:read", "events:write"], **PLAIN)), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "events:write"]}))
+    assert ok(call(client, "POST", f"/{slug}/rollback"))["state"] == "active"
+    assert allowed_groups(owner, slug) == []
+
+
+def test_beschraenkung_bleibt_ohne_freiwilliges_recht(client, owner, slug):
+    install(client, calendar(slug, scopes=["events:read"], optional_scopes=["events:write"], webhooks=[]),
+            groups_bound=False)
+    for scopes in (["events:read", "events:write"], ["events:read"]):
+        ok(call(client, "PATCH", f"/{slug}", json={"scopes": scopes}))
+        assert allowed_groups(owner, slug) == []
+
+
+def test_geloeschte_gruppe_hebt_die_beschraenkung_nicht_auf(client, owner, slug):
+    install(client, calendar(slug, scopes=["events:read"], **PLAIN), group_ids=[str(SCHWIMMEN)])
+    with owner.begin() as c:  # wie ON DELETE CASCADE
+        c.execute(text("DELETE FROM plugin_group g USING plugin p WHERE p.id = g.plugin_id AND p.slug = :s"),
+                  {"s": slug})
+    assert allowed_groups(owner, slug) == []
+
+
+def test_neu_installiert_ist_wieder_beschraenkt(client, owner, slug):
+    doc = calendar(slug, scopes=["events:read"], **PLAIN)
+    install(client, doc, groups_bound=False)
+    assert allowed_groups(owner, slug) is None
+    ok(call(client, "DELETE", f"/{slug}"))
+    install(client, doc)
+    assert allowed_groups(owner, slug) == []
+
+
+def test_archivierte_gruppe_gilt_nirgends_als_freigegeben(client, owner, slug):
+    token = install(client, calendar(slug), group_ids=[str(SCHWIMMEN)])["token"]
+    with owner.connect() as c:  # wird zurückgerollt
+        c.execute(text("UPDATE rudel SET archived_at = now() WHERE id = :r"), {"r": SCHWIMMEN})
+        assert registry.load(c, slug).group_ids == frozenset()
+        c.execute(text("SELECT set_config('app.integration_id', account_id::text, true) FROM plugin WHERE slug = :s"),
+                  {"s": slug})
+        assert c.execute(text("SELECT cf_plugin_service(NULL)->'groups'")).scalar() == []
+        c.rollback()
+    assert [g["id"] for g in ok(api(client, token, "GET", "/plugin"))["groups"]] == [str(SCHWIMMEN)]
+
+
+# ---------------------------------------------------------------- Wartende Fassung, Dienst, Abschalten
+
+
+def test_wartende_fassung_ablehnen(client, owner, slug):
+    ok(upload(client, calendar(slug)), 201)
+    assert problem(call(client, "DELETE", f"/{slug}/pending")) == (409, "not_approved")  # dafür gibt es Entfernen
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": calendar(slug)["scopes"], "service_url": URL}))
+    assert problem(call(client, "DELETE", f"/{slug}/pending")) == (409, "nothing_to_approve")
+    more = calendar(slug, "2.0.0", scopes=[*calendar(slug)["scopes"], "news:read"])
+    ok(upload(client, more), 201)
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(SCHWIMMEN)]}))  # die aktive bleibt bedienbar
+    assert problem(call(client, "DELETE", f"/{slug}/pending?version=1.9.0")) == (409, "version_changed")
+    ok(call(client, "DELETE", f"/{slug}/pending?version=2.0.0"))
+    e = entry(client, slug)
+    assert (e["version"], e["pending"], e["group_ids"]) == ("1.0.0", None, [str(SCHWIMMEN)])
+    last = logged(owner, slug)[-1]
+    assert (last.action, last.after) == ("plugin.reject", {"version": "2.0.0"})
+    assert ok(upload(client, more), 201)["state"] == "review"  # später doch: wieder mit Rückfrage
+
+
+def reader(slug: str, version: str, service: bool = True) -> dict:
+    """Liest nur Termine, das geht auch ohne Dienst"""
+    doc = calendar(slug, version, scopes=["events:read"], optional_scopes=[],
+                   webhooks=["EventUpdated"] if service else [])
+    if not service:
+        del doc["service"]
+    return doc
+
+
+def test_ohne_dienst_kommen_offene_loeschhinweise_noch_an(client, owner, slug, receiver):
+    token = install(client, reader(slug, "1.0.0"))["token"]
+    r = ok(upload(client, reader(slug, "2.0.0", False)), 201)
+    assert (r["state"], r["widened"]) == ("review", ["service/removed"])
+    known(owner, slug, MIA)
+    sid, aid = point_to(owner, slug, receiver, 200)
+    event = one(owner, "SELECT id FROM event WHERE visibility = 'club' AND deleted_at IS NULL LIMIT 1")[0]
+    enqueue(owner, fake_event("EventUpdated", event, {}))
+    enqueue(owner, fake_event("MemberAnonymized", MIA, {}))
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"]}))
+    assert api(client, token, "GET", "/plugin").status_code == 401
+
+    def left() -> int:
+        with owner.begin() as c:
+            jobs.end_hooks(c)
+            return c.execute(text("SELECT count(*) FROM webhook_subscription WHERE id = :s"), {"s": sid}).scalar()
+
+    e = entry(client, slug)
+    assert left() == 1 and (e["token"], e["webhook"], e["deletions"]["open"]) == (None, None, 1)
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": []}))  # jede Änderung gleicht das Abo ab
+    enqueue(owner, fake_event("EventUpdated", event, {}))  # Neues bekommt der Dienst nicht mehr
+    rows = deliveries(owner, sid)
+    assert [d.event_type for d in rows] == ["EventUpdated", "MemberAnonymized"]
+    assert go(receiver, *[d.id for d in rows]) == 2
+    assert [json.loads(b)["type"] for path, _, b in receiver.got if path.endswith(slug)] == ["MemberAnonymized"]
+    wait_dispatched(owner, one(owner, "SELECT id FROM plugin WHERE slug = :s", s=slug)[0])
+    assert left() == 0
+
+
+def test_abo_endet_erst_wenn_der_verteiler_so_weit_ist(client, owner, slug):
+    install(client, reader(slug, "1.0.0"))
+    ok(upload(client, reader(slug, "2.0.0", False)), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"]}))
+    left = text("""SELECT count(*) FROM webhook_subscription s JOIN plugin p ON p.account_id = s.account_id
+                   WHERE p.slug = :s""")
+    with owner.connect() as c:  # wird zurückgerollt
+        c.execute(text("""INSERT INTO domain_event (id, type, aggregate_type, aggregate_id, payload)
+                          VALUES (:i, 'MemberAnonymized', 'member', :m, '{}')"""), {"i": uuid7(), "m": MIA})
+        jobs.end_hooks(c)
+        assert c.execute(left, {"s": slug}).scalar() == 1
+        c.execute(text("""UPDATE event_consumer_offset SET last_txid = pg_current_xact_id(), last_seq = 9e15
+                          WHERE consumer = 'webhooks'"""))
+        jobs.end_hooks(c)
+        assert c.execute(left, {"s": slug}).scalar() == 0
+        c.rollback()
+
+
+def test_entfernt_waehrend_das_abo_auslaeuft(client, owner, slug):
+    """Der frühere Dienst soll dann alles löschen, nicht nur die offenen Hinweise bekommen"""
+    install(client, reader(slug, "1.0.0"))
+    ok(upload(client, reader(slug, "2.0.0", False)), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"]}))
+    pid, sid = one(owner, """SELECT p.id, s.id FROM plugin p JOIN webhook_subscription s ON s.account_id = p.account_id
+                             WHERE p.slug = :s""", s=slug)
+    ok(call(client, "DELETE", f"/{slug}"))
+    wait_dispatched(owner, pid)
+    assert [d.event_type for d in deliveries(owner, sid)] == ["PluginUninstalled"]
+
+
+def test_neuer_dienst_nach_dem_alten_bekommt_ein_eigenes_geheimnis(client, owner, slug):
+    first = install(client, reader(slug, "1.0.0"))["webhook_secret"]
+    ok(upload(client, reader(slug, "2.0.0", False)), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"]}))
+    ok(upload(client, reader(slug, "3.0.0")), 201)
+    again = ok(call(client, "POST", f"/{slug}/approve",
+                    json={"scopes": ["events:read"], "service_url": URL}))
+    assert again["webhook_secret"] != first and again["token"]
+
+
+def test_geaenderte_dienstadresse_bleibt_beim_update(client, slug):
+    mine = "https://eigen.example.org"
+
+    def doc(version: str, url: str, **more) -> dict:
+        return calendar(slug, version, service={"mode": "external", "url": url}, **more)
+
+    scopes = calendar(slug)["scopes"]
+    install(client, doc("1.0.0", "https://a.example.org"), service_url=None)
+    assert entry(client, slug)["service_url"] == "https://a.example.org"
+    ok(call(client, "PATCH", f"/{slug}", json={"service_url": mine}))
+    ok(upload(client, doc("1.1.0", "https://a.example.org", webhooks=["EventUpdated", "EventCreated"])), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": scopes}))
+    e = entry(client, slug)
+    assert (e["service_url"], e["webhook"]["url"]) == (mine, f"{mine}/webhook")
+    # Das Manifest nennt eine neue: Der Admin entscheidet, geraten wird nicht
+    r = ok(upload(client, doc("1.2.0", "https://c.example.org", webhooks=["EventUpdated"])), 201)
+    assert r["widened"] == ["service"]
+    r = call(client, "POST", f"/{slug}/approve", json={"scopes": scopes})
+    assert problem(r) == (422, "service_url_choice")
+    assert (r.json()["current"], r.json()["suggested"]) == (mine, "https://c.example.org")
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": scopes, "service_url": mine}))
+    assert entry(client, slug)["service_url"] == mine
+
+
+def test_abgeschaltetes_plugin_nimmt_keinen_knopf_und_kein_formular(client, owner, slug):
+    doc = {**shirts(slug, "1.0.0", True), "service": {"mode": "external"}}
+    token = install(client, doc)["token"]
+    card = {"v": 1, "title": "Hallo", "button": {"label": "Los", "action": "los"}}
+    rid = ok(api(client, token, "PUT", f"/ext/{slug}/ui.card/x", json={"owner_type": "club", "data": card}))["id"]
+    mia = {"Authorization": f"Bearer {token_for(MIA)}"}
+
+    def press():
+        return client.post("/api/v1/commands/ext.action", json={"record_id": rid, "action": "los"},
+                           headers={**mia, "Idempotency-Key": str(uuid7())})
+
+    def off() -> list[str]:
+        return ok(client.get("/api/v1/plugins/off", headers=mia))["slugs"]
+
+    ok(press(), 202)
+    assert slug not in off()
+    ok(call(client, "PATCH", f"/{slug}", json={"status": "disabled"}))
+    assert problem(press()) == (409, "plugin_disabled") and slug in off()
+    r = client.post(f"/api/v1/plugins/{slug}/records/liste", headers=mia,
+                    json={"id": str(uuid7()), "owner": {"type": "club"}, "data": {"x": "a"}})
+    assert problem(r) == (404, "plugin_not_found") and "abgeschaltet" in r.json()["detail"]
+    ok(call(client, "PATCH", f"/{slug}", json={"status": "enabled"}))
+    ok(press(), 202)
+    assert slug not in off()
+
+
+def test_name_und_herausgeber_wechseln_nur_mit_freigabe(client, slug):
+    install(client, calendar(slug))
+    r = ok(upload(client, {**calendar(slug, "1.1.0"), "name": {"de": "Vereinskasse"},
+                           "publisher": {"name": "Jemand anders"}}), 201)
+    assert (r["state"], r["widened"]) == ("review", ["name", "publisher"])
+
+
+def test_veralteter_stand_ueberschreibt_nichts(client, slug):
+    install(client, calendar(slug, scopes=["events:read"], **PLAIN))
+    seen = entry(client, slug)["updated_at"]
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(SCHWIMMEN)], "updated_at": seen}))
+    stale = {"groups_bound": False, "group_ids": [], "updated_at": seen}
+    assert problem(call(client, "PATCH", f"/{slug}", json=stale)) == (409, "stale")
+    assert entry(client, slug)["group_ids"] == [str(SCHWIMMEN)]
+    ok(upload(client, calendar(slug, "2.0.0", scopes=["events:read", "news:read"], **PLAIN)), 201)
+    r = call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "news:read"], "updated_at": seen})
+    assert problem(r) == (409, "stale")
+
+
+def test_freigabe_sagt_ob_das_plugin_laeuft(client, slug):
+    install(client, calendar(slug))
+    ok(call(client, "PATCH", f"/{slug}", json={"status": "disabled"}))
+    assert ok(upload(client, calendar(slug, "1.0.1")), 201)["status"] == "disabled"
+    ok(upload(client, calendar(slug, "2.0.0", scopes=[*calendar(slug)["scopes"], "news:read"])), 201)
+    r = ok(call(client, "POST", f"/{slug}/approve", json={"scopes": [*calendar(slug)["scopes"], "news:read"]}))
+    assert (r["state"], r["status"]) == ("active", "disabled")
+
+
+def test_ereignisse_stehen_in_worten_da(client, slug):
+    """Der Vorstand liest die Freigabe: Schlüssel wie `RudelMemberJoined` sagen ihm nichts."""
+    de = {e["type"]: e["label"] for e in ok(call(client, "GET"))["events"]}
+    en = {e["type"]: e["label"] for e in ok(call(client, "GET", headers={"Accept-Language": "en"}))["events"]}
+    assert set(de) == set(en) == set(WEBHOOKS)
+    assert not any("{" in v or v == k for x in (de, en) for k, v in x.items())
+    assert all(de[k] != en[k] for k in de)
 
 
 def test_zu_grosses_paket_bricht_die_api_selbst_ab(client):
