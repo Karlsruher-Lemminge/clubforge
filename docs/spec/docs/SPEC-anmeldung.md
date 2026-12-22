@@ -47,7 +47,8 @@ Eine Zeile je Weg; was sich je Verein unterscheidet, ist Konfiguration, nie Code
   (Profil `zitadel` aus), ist der Weg nicht verfügbar (Grund `zitadel_missing`) und erscheint nicht auf der
   Anmeldeseite. Die Kontoanlage in Zitadel (`zitadel.provision`) bleibt an `provision_zitadel` der Mitgliederquelle.
 - Migration `0046` legt außerdem `email` an (aktiv, alle Quellen). `email` lässt sich nicht löschen (`409 builtin`),
-  der letzte aktive Weg nicht abschalten (`409 last_method`), damit eine Instanz nie ohne Anmeldung ist.
+  der letzte aktive Weg nicht abschalten (`409 last_method`), damit eine Instanz nie ohne Anmeldung ist. Ist Google oder
+  Microsoft aktiv, muss auch `email` aktiv sein (`409 email_required`, `login_broker.mail_required`).
 - Nicht verfügbare Wege (`no_smtp`, `zitadel_missing`, `incomplete`) fehlen in Manifest und `/api/v1/auth/config`;
   die Verwaltung zeigt sie mit Grund.
 - Verwalten: REST `/api/v1/admin/auth-providers` (nur Vereins-Admins, Audit `auth_provider.create|update|delete`),
@@ -92,7 +93,7 @@ als Kurzform gültig.
 
 Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
 
-- **Web:** Sitzung `web` (Cookie wie bisher), Weiterleitung auf `next` (nur lokale Pfade).
+- **Web:** Sitzung `web` (Cookie `__Host-cf_session`, `auth.set_session_cookie`), Weiterleitung auf `next` (nur lokale Pfade).
 - **App und Desktop:** Einmal-Code (`login_ticket kind = grant`, 2 min, an die PKCE-Herausforderung der App gebunden),
   Weiterleitung auf `redirect_uri?code=…&state=…` (nur `org.clubforge.app:/oauth/<host>` dieser Instanz oder
   `CF_NATIVE_REDIRECT_URI`, `login_broker.native_redirects`). Die App löst

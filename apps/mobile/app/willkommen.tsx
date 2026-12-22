@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useAttachmentsEnabled } from '../src/attachment-context';
 import { useAllTerms } from '../src/club-config';
 import { useTerms } from '../src/clubs/branding';
+import { SAME_ORIGIN } from '../src/config';
 import { useRules } from '../src/data';
 import { canPickFiles } from '../src/files';
 import { useErrorText, useI18n } from '../src/i18n';
@@ -67,7 +68,9 @@ export default function Welcome() {
   const { needsAcceptance } = useRules();
   // Profilbild (AK2) nur, wo es Anhänge gibt und das Gerät Bilder wählen kann (wie ProfilePhoto selbst)
   const photo = useAttachmentsEnabled() && canPickFiles;
-  const steps: Step[] = ['hello', ...(photo ? (['photo'] as Step[]) : []), 'rudel', 'push', ...(needsAcceptance ? (['rules'] as Step[]) : []), 'mail'];
+  // Eine App ohne Push bekommt keinen Schritt, der nur das Fehlen erklärt; im Browser hilft der Hinweis weiter
+  const push = SAME_ORIGIN || pushSupport() !== 'unsupported';
+  const steps: Step[] = ['hello', ...(photo ? (['photo'] as Step[]) : []), 'rudel', ...(push ? (['push'] as Step[]) : []), ...(needsAcceptance ? (['rules'] as Step[]) : []), 'mail'];
   const [i, setI] = useState(0);
   const step = steps[Math.min(i, steps.length - 1)];
   const last = i >= steps.length - 1;
