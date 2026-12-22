@@ -218,6 +218,13 @@ def test_device_input(gw):
     assert post(body("android", target_kind="fid", target="cAbCdEfGhIjKlMnOpQrStU")).status_code == 201
 
 
+@pytest.mark.parametrize(("host", "want"), [
+    ("192.0.2.1", "192.0.2.1"), ("::ffff:192.0.2.1", "192.0.2.1"),  # Proxy mit gemeinsamem IPv4/IPv6-Socket
+    ("2001:db8:1:2:3::4", "2001:db8:1:2::/64"), ("testclient", "testclient")])
+def test_client_key(host, want):
+    assert gwapp.client_key(SimpleNamespace(client=SimpleNamespace(host=host))) == want
+
+
 def test_transport_not_set_up(tmp_path, google):
     fcm = Fcm("p", "a@example.org", FCM_KEY, url=google.url, token_url=f"{google.url}/token")
     g = Gateway(tmp_path, fcm=fcm)

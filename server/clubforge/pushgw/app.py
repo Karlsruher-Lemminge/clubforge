@@ -98,7 +98,11 @@ def client_key(request: Request) -> str:
         ip = ipaddress.ip_address(host)
     except ValueError:
         return host
-    return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else host
+    if ip.version == 4:
+        return host
+    if ip.ipv4_mapped:  # ::ffff:192.0.2.1; das /64 davon wäre für alle IPv4-Adressen dasselbe
+        return str(ip.ipv4_mapped)
+    return str(ipaddress.ip_network((ip, 64), strict=False))
 
 
 class Hub:
