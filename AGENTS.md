@@ -346,6 +346,19 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Caddyfiles an die API.
 - Tests anonymisieren nur eigens angelegte Personen (`test_privacy.make_member`), nie die Testpersonen.
 
+### Diagnose und „Fehler melden“ (Migration `0048`)
+
+- Protokoll der App (`packages/core/src/diag-log.ts`): nur `diag.log(<code>, {…})` mit Codes und Feldern aus
+  `diag-events.ts`. Jedes Feld hat eine Positivliste oder ist eine begrenzte Zahl; Unbekanntes wird `other`. Nie
+  `error.message`, Hosts, IDs oder freie Texte, auch nicht über neue Feldarten. Neue Route, neuer Command oder neuer
+  `Problem`-Code: Eintrag in `ROUTES`, `COMMANDS`, `ERROR_CODES` (Test bzw. `satisfies` meldet Fehlendes). `console` im
+  Client ist nur für die Entwicklung, die Desktop-Hülle bekommt nichts mehr davon.
+- Bericht (`problem-report.ts`): Anzeige (`reportRows`) und Nutzlast sind dasselbe Objekt. Ein neues Feld braucht eine
+  Beschriftung (`diag.field.…`) und einen Platz im Modell `ReportData` (`server/clubforge/diagnose.py`); unbekannte Felder
+  einer neueren App lässt der Server fallen. Senden über REST, nie als Command: Die Warteschlange kann der Fehler sein.
+- `session.app_version`/`platform`/`os_major` prüft `auth.client_info`; Unpassendes zählt als nicht angegeben und darf eine
+  Anmeldung nie scheitern lassen. `GET /api/v1/admin/system` liefert nur Zahlen.
+
 ### Rechte stehen an drei Stellen
 
 Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:
