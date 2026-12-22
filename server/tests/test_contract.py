@@ -36,7 +36,7 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "member_sanction", "club_rules", "rules_acceptance", "audit_log", "attachment", "route",
               "club_setting", "member_email", "deletion_request", "export_job",
               "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
-              "plugin", "plugin_version",
+              "plugin", "plugin_version", "plugin_record",
               "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview",
               "event_rudel", "event_invitee", "event_responsible"]
 
@@ -378,3 +378,20 @@ def test_streams_select_star_only_without_aud(owner):
         aud = {r[0] for r in c.execute(text("""SELECT DISTINCT table_name FROM information_schema.columns
                                                  WHERE table_schema = 'public' AND column_name LIKE 'aud\\_%'"""))}
     assert not star & aud, f"SELECT * auf Tabellen mit aud_*: {sorted(star & aud)}"
+
+
+def test_plugin_records_stay_on_the_server(owner):
+    """Sammlungen ohne `sync` (Migration 0054) gehen nie in den Sync, und wer einen synchronisierten Datensatz verfasst
+    hat, erreicht kein Gerät: `author_id` steht in keiner Abfrage auf `extension_record`."""
+    with open("/app/sync-config.yaml") as f:
+        cfg = yaml.safe_load(f)
+    queries = [" ".join(q.split()) for st in cfg["streams"].values() for q in st.get("queries", [st.get("query")])]
+    ext = [q for q in queries if "extension_record" in q]
+    assert len(ext) >= 4
+    assert not [q for q in ext if "author_id" in q or "*" in q]
+    assert not [q for q in queries if "plugin_" in q]
+    with owner.connect() as c:
+        published = {r[0] for r in c.execute(text("SELECT tablename FROM pg_publication_tables "
+                                                  "WHERE pubname = 'powersync'"))}
+        assert "extension_record" in published and not {t for t in published if t.startswith("plugin")}
+        assert not c.execute(text("SELECT has_table_privilege('cf_powersync', 'plugin_record', 'SELECT')")).scalar()
