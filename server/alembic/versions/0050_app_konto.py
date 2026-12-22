@@ -40,14 +40,22 @@ CREATE TABLE app_account_block (
 );
 CREATE TABLE goodbye_mail (
   id uuid PRIMARY KEY,
+  kind text NOT NULL CHECK (kind IN ('started', 'done')),
   email text NOT NULL,
   locale text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  started_at timestamptz,
+  next_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((kind = 'started') = (started_at IS NOT NULL))
 );
 REVOKE ALL ON app_account_block, goodbye_mail FROM cf_api, cf_worker, cf_powersync;
 GRANT SELECT, UPDATE, DELETE ON app_account_block TO cf_api;
 GRANT SELECT, INSERT, UPDATE, DELETE ON app_account_block, goodbye_mail TO cf_worker;
+GRANT SELECT, INSERT, DELETE ON goodbye_mail TO cf_api;
 ALTER TABLE goodbye_mail ENABLE ROW LEVEL SECURITY;
+CREATE POLICY goodbye_mail_own ON goodbye_mail TO cf_api
+  USING (kind = 'started' AND email IN (SELECT email_normalized FROM member_email WHERE member_id = cf_member()))
+  WITH CHECK (kind = 'started' AND email IN (SELECT email_normalized FROM member_email WHERE member_id = cf_member()));
 ALTER TABLE app_account_block ENABLE ROW LEVEL SECURITY;
 CREATE POLICY app_account_block_select ON app_account_block FOR SELECT TO cf_api USING (cf_is_club_admin());
 CREATE POLICY app_account_block_update ON app_account_block FOR UPDATE TO cf_api

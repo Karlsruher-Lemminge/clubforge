@@ -1,6 +1,7 @@
 """App-Konto selbst löschen, getrennt vom Vereinsaustritt (Migration 0050, Entwurf Store-Reife § 4.4).
 
-`member.app_deletion_at` beginnt 30 Tage Bedenkzeit: Sitzungen enden sofort, die Person ist für andere unsichtbar, ihre
+`member.app_deletion_at` beginnt 30 Tage Bedenkzeit: Sitzungen enden sofort, die Person ist für andere unsichtbar, eine
+Mail an alle hinterlegten Adressen sagt, bis wann es zurückgeht (falls jemand anders am Gerät war), ihre
 Zusagen und Fahrten sagt der Worker ab (`lifecycle.cancel_deleted`), danach anonymisiert er sie wie beim Austritt. Wer
 sich in der Bedenkzeit anmeldet, kann nur wiederherstellen (`auth.current_any`). Online über REST, nie als Command: Eine
 Löschung darf nicht in einer Offline-Warteschlange liegen.
@@ -18,8 +19,10 @@ from sqlalchemy import Connection, text
 from . import account_block, audit, authz
 from .auth import SESSION_COOKIE, AnyPrincipal, CurrentPrincipal, Principal, account_delete_at
 from .club_admin import check_not_last_admin
+from .config import settings
 from .db import tx
 from .errors import Problem
+from .i18n import member_locale
 from .member_source import normalize_email
 
 router = APIRouter(prefix="/api/v1")
@@ -61,6 +64,11 @@ def delete_app_account(body: AppDeletionIn, p: CurrentPrincipal, response: Respo
         conn.execute(text("""UPDATE session SET revoked_at = now(), revoked_reason = 'app_deletion'
                              WHERE member_id = :m AND revoked_at IS NULL"""), {"m": p.member_id})
         conn.execute(text("DELETE FROM push_subscription WHERE member_id = :m"), {"m": p.member_id})
+        if settings.smtp_host:
+            conn.execute(text("""INSERT INTO goodbye_mail (id, kind, email, locale, started_at)
+                                 SELECT gen_random_uuid(), 'started', email_normalized, :l, :at
+                                 FROM member_email WHERE member_id = :m"""),
+                         {"l": member_locale(conn, p.member_id), "at": at, "m": p.member_id})
         audit.write(conn, p.member_id, "app_account.delete", "member", p.member_id,
                     after={"erase_messages": body.erase_messages})
     response.delete_cookie(SESSION_COOKIE, path="/")
@@ -79,6 +87,8 @@ def restore_app_account(p: AnyPrincipal) -> dict:
         if m.app_deletion_at is not None:
             conn.execute(text("""UPDATE member SET app_deletion_at = NULL, app_deletion_erase = true, updated_at = now()
                                  WHERE id = :m"""), {"m": p.member_id})
+            # noch nicht verschickte Mails zum Löschen stimmen nicht mehr (RLS: nur an eigene Adressen)
+            conn.execute(text("DELETE FROM goodbye_mail WHERE kind = 'started'"))
             audit.write(conn, p.member_id, "app_account.restore", "member", p.member_id)
     return {"restored": True}
 

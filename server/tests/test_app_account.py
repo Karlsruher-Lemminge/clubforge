@@ -27,12 +27,14 @@ from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.main import app
 from clubforge.member_sync import plan
+from clubforge.notify_model import TZ
 
 from . import test_first_login as first_login
 from . import test_member_source as msrc
 from . import test_privacy as privacy
 from .conftest import PERSONAS, POWERSYNC, token_for
 from .syncclient import initial_sync
+from .test_login_email import mail_to
 from .test_member_source import cur, mail, needs_db, rec
 from .test_privacy import SCHWIMMEN, commit, make_member, make_occurrence, q
 
@@ -281,9 +283,12 @@ def test_anonymize_leaves_only_a_block_entry(owner, client, monkeypatch, erase):
                   {"m": mid})
     with owner.connect() as c:
         have = set(c.execute(text("SELECT id FROM app_account_block")).scalars())
+    soon = datetime.now(UTC) + timedelta(hours=1)
     with owner.begin() as c:
         overdue(c, mid, erase)
         assert lifecycle.anonymize_member(c, mid)["messages_erased"] == int(erase)
+        # der Worker des Stacks soll die Mail nicht vor dem Test verschicken
+        c.execute(text("UPDATE goodbye_mail SET next_at = :t WHERE email = :e"), {"t": soon, "e": address})
     m = q(owner, "SELECT * FROM member WHERE id = :m", m=mid)[0]
     assert (m.status, m.display_name, m.email, m.external_id, m.app_deletion_at, m.app_blocked_reason) == (
         "inactive", "Ehemaliges Mitglied", None, None, None, None)
@@ -308,11 +313,13 @@ def test_anonymize_leaves_only_a_block_entry(owner, client, monkeypatch, erase):
         assert r.status_code == 401
         # Abschlussmail: übersteht einen Ausfall, danach ist die Adresse weg
         monkeypatch.setattr(lifecycle, "send_mail", lambda _m: (_ for _ in ()).throw(OSError("aus")))
-        assert lifecycle.send_goodbyes([address]) == 0
-        assert q(owner, "SELECT count(*) FROM goodbye_mail WHERE email = :e", e=address)[0][0] == 1
+        assert lifecycle.send_goodbyes([address], soon) == 0
+        assert q(owner, "SELECT next_at FROM goodbye_mail WHERE email = :e", e=address) == [
+            (soon + timedelta(minutes=10),)]
         sent = []
         monkeypatch.setattr(lifecycle, "send_mail", sent.append)
-        assert lifecycle.send_goodbyes([address]) == 1
+        assert lifecycle.send_goodbyes([address], soon) == 0  # erst in 10 Minuten wieder
+        assert lifecycle.send_goodbyes([address], soon + timedelta(minutes=10)) == 1
         assert sent[0]["To"] == address and "Mitgliedschaft im Verein" in sent[0].get_body(("plain",)).get_content()
         assert q(owner, "SELECT count(*) FROM goodbye_mail WHERE email = :e", e=address)[0][0] == 0
     finally:

@@ -37,6 +37,7 @@ from .i18n import member_locale, t
 from .ids import uuid7
 from .mail import MailPermanentError, build_notice_mail, send_mail
 from .member_sync import deactivate_access, forget
+from .notify_model import TZ, fmt_when
 from .outbox import emit
 from .rides import RideCancel, RideRef, ride_cancel, ride_leave
 from .zitadel import Zitadel, ZitadelError, ZitadelMissing
@@ -176,7 +177,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
         if not left:
             account_block.create(conn, member_id, m.external_id)
         if m.email and settings.smtp_host:
-            conn.execute(text("INSERT INTO goodbye_mail (id, email, locale) VALUES (gen_random_uuid(), :e, :l)"),
+            conn.execute(text("INSERT INTO goodbye_mail (id, kind, email, locale) "
+                              "VALUES (gen_random_uuid(), 'done', :e, :l)"),
                          {"e": m.email, "l": member_locale(conn, member_id)})
     asked = conn.execute(text("""SELECT 1 FROM deletion_request WHERE member_id = :m AND erase_messages
                                  AND status IN ('open', 'done')"""), {"m": member_id}).first()
@@ -292,26 +294,47 @@ def anonymize_due(now: datetime | None = None, only: list[UUID] | None = None, z
     return done
 
 
-def send_goodbyes(only: list[str] | None = None) -> int:
-    """Mail über den Abschluss an gelöschte App-Konten (Migration 0050), außerhalb der Transaktion. Scheitert der
-    Versand, bleibt die Adresse für den nächsten Lauf, höchstens 7 Tage (`GOODBYE_TTL`). `only`: Adressen in Tests."""
+def _account_mail(r):
+    """`started`: Löschung begonnen, falls jemand anders am Gerät war; `done`: abgeschlossen."""
+    if r.kind == "done":
+        return build_notice_mail(
+            to=r.email, title=t(r.locale, "mail.goodbye_title", "Dein App-Konto ist gelöscht"),
+            body=t(r.locale, "mail.goodbye_body",
+                   "Dein Konto in der App ist jetzt gelöscht. Name, Profil und Adressen sind entfernt. Deine "
+                   "Mitgliedschaft im Verein ist davon nicht berührt. Willst du die App wieder nutzen, wende dich "
+                   "an den Verein."), locale=r.locale)
+    day = (r.started_at + ANONYMIZE_AFTER).astimezone(TZ).strftime("%d.%m.%Y")
+    return build_notice_mail(
+        to=r.email, title=t(r.locale, "mail.deletion_started_title",
+                            "App-Konto gelöscht, bis {day} wiederherstellbar", day=day),
+        body=t(r.locale, "mail.deletion_started_body",
+               "Dein App-Konto wurde gelöscht ({when}). Du bist auf allen Geräten abgemeldet. Bis {day} kannst du es "
+               "zurückholen: Melde dich in der App oder unter {url} an und wähle „Konto wiederherstellen“. Danach wird "
+               "es endgültig gelöscht. Warst du das nicht? Dann stell das Konto wieder her und sag dem Verein "
+               "Bescheid.",
+               when=fmt_when(r.started_at, r.locale), day=day, url=settings.public_url), locale=r.locale)
+
+
+def send_goodbyes(only: list[str] | None = None, now: datetime | None = None) -> int:
+    """Mails an gelöschte App-Konten (Migration 0050) zu Beginn und Abschluss, außerhalb der Transaktion. Scheitert der
+    Versand, bleibt die Adresse für den nächsten Versuch in 10 Minuten, höchstens 7 Tage. `only`: Adressen in Tests."""
+    now = now or datetime.now(UTC)
     with engine.begin() as conn:
-        conn.execute(text("DELETE FROM goodbye_mail WHERE created_at < :t"), {"t": datetime.now(UTC) - GOODBYE_TTL})
-        rows = conn.execute(text("SELECT id, email, locale FROM goodbye_mail WHERE :all OR email = ANY(:o)"),
-                            {"all": only is None, "o": only or []}).all()
+        conn.execute(text("DELETE FROM goodbye_mail WHERE created_at < :t"), {"t": now - GOODBYE_TTL})
+        rows = conn.execute(text("""SELECT id, kind, email, locale, started_at FROM goodbye_mail
+                                    WHERE next_at <= :now AND (:all OR email = ANY(:o))"""),
+                            {"now": now, "all": only is None, "o": only or []}).all()
     sent = 0
     for r in rows:
         try:
-            send_mail(build_notice_mail(
-                to=r.email, title=t(r.locale, "mail.goodbye_title", "Dein App-Konto ist gelöscht"),
-                body=t(r.locale, "mail.goodbye_body",
-                       "Dein Konto in der App ist jetzt gelöscht. Name, Profil und Adressen sind entfernt. Deine "
-                       "Mitgliedschaft im Verein ist davon nicht berührt. Willst du die App wieder nutzen, wende dich "
-                       "an den Verein."), locale=r.locale))
+            send_mail(_account_mail(r))
         except MailPermanentError:
             log.warning("Mail über ein gelöschtes App-Konto endgültig abgelehnt")
         except Exception as e:
             log.warning("Mail über ein gelöschtes App-Konto nicht versendet (%s)", type(e).__name__)
+            with engine.begin() as conn:
+                conn.execute(text("UPDATE goodbye_mail SET next_at = :t WHERE id = :id"),
+                             {"id": r.id, "t": now + timedelta(seconds=RETRY_AFTER_S)})
             continue
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM goodbye_mail WHERE id = :id"), {"id": r.id})
