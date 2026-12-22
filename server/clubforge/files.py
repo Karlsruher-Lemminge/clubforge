@@ -440,7 +440,7 @@ def _url_sig(fid: UUID, variant: str, download: bool, exp: int, name: str, held:
 
 def _visible_attachment(p, attachment_id: UUID):
     with tx(p.member_id) as conn:
-        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview, review_state
+        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview, created_by
                                  FROM attachment WHERE id = :a"""), {"a": attachment_id}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Anhang nicht gefunden")
@@ -449,7 +449,8 @@ def _visible_attachment(p, attachment_id: UUID):
 
 def file_url(a, variant: str, download: bool, held: bool = False) -> tuple[str, datetime]:
     """`held`: Der Link gilt auch, solange das Bild ausgeblendet ist (Migration 0049). Nur für Personen, deren Recht
-    darauf schon geprüft ist: hochgeladen (RLS) oder Prüfansicht (`cf_reported_attachments`, `cf_pending_images`)."""
+    darauf schon geprüft ist: hochgeladen (immer, damit der eigene Link keine Meldung verrät) oder Prüfansicht
+    (`cf_reported_attachments`, `cf_pending_images`)."""
     if variant not in _variants(a):
         raise Problem(422, "invalid_variant", "Diese Variante gibt es für den Anhang nicht")
     exp = int(time.time()) + URL_TTL
@@ -470,7 +471,7 @@ def get_url(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", dow
     """Kurzlebige URL ohne Header (Bild-Tag, natives Bild, Download) nach der Rechteprüfung (RLS)."""
     _need_s3()
     a = _visible_attachment(p, attachment_id)
-    url, exp = file_url(a, variant, download, a.review_state != "ok")
+    url, exp = file_url(a, variant, download, a.created_by == p.member_id)
     return {"url": url, "expires_at": exp.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
 
 
@@ -478,7 +479,7 @@ def get_url(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", dow
 def redirect(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", download: bool = False):
     _need_s3()
     a = _visible_attachment(p, attachment_id)
-    url, _ = file_url(a, variant, download, a.review_state != "ok")
+    url, _ = file_url(a, variant, download, a.created_by == p.member_id)
     return RedirectResponse(url, status_code=302)
 
 

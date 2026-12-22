@@ -35,7 +35,12 @@ test('Gemeldetes Bild: für alle anderen sofort ein Platzhalter, nach „kein Ve
 
   await expect(row(tom.page, text).getByTestId('att-image-held')).toBeVisible({ timeout: 60_000 });
   await expect(row(tom.page, text).getByTestId('msg-image')).toHaveCount(0);
-  await expect(row(ole.page, text).getByTestId('att-image-held-mine')).toBeVisible({ timeout: 60_000 });
+  // Ole erfährt nichts von der Meldung: Der Stand ist auf dem Gerät, sein Bild sieht aus wie vorher
+  await expect(row(ole.page, text).getByTestId('msg-image').locator('img')).toBeVisible({ timeout: 60_000 });
+  await ole.page.reload();
+  await expect(row(ole.page, text).getByTestId('msg-image').locator('img')).toBeVisible({ timeout: 60_000 });
+  await expect(row(ole.page, text).getByTestId('att-image-held-mine')).toHaveCount(0);
+  await expect(row(ole.page, text)).not.toContainText('geprüft');
 
   const [{ id }] = await ownerSql<{ id: string }>(
     `SELECT r.id FROM report r JOIN attachment a ON a.id = r.target_id JOIN message m ON m.id = a.owner_id WHERE m.body = $1`, [text]);
@@ -59,6 +64,7 @@ test('Bilder erst nach Freigabe: Text sofort, Bild nach „Freigeben“', async 
     for (const s of [ole, mia]) await openChannel(s.page, CHANNEL);
     await sendImage(ole.page, text.replace(/ /g, '-'), text);
     await expect(row(mia.page, text).getByTestId('att-image-held')).toBeVisible({ timeout: 60_000 });
+    await expect(row(ole.page, text).getByTestId('att-image-held-mine')).toContainText('Wartet auf Freigabe', { timeout: 60_000 });
     const [{ id }] = await ownerSql<{ id: string }>('SELECT a.id FROM attachment a JOIN message m ON m.id = a.owner_id WHERE m.body = $1', [text]);
     await ada.page.reload();
     await ada.page.getByTestId(`approval-${id}`).getByTestId('approval-approve').click();
@@ -107,6 +113,7 @@ test('Blockieren im Profil mit Meldung; Neuigkeiten der Person sind zugeklappt',
     await resetReportLimit('mia');
     await mia.page.goto(`/verzeichnis/${tom}`);
     await mia.page.getByTestId('profile-block').click();
+    await mia.page.getByTestId('block-report').click(); // Melden ist eine eigene Wahl, nicht voreingestellt
     await mia.page.getByTestId('block-submit').click();
     await mia.page.getByTestId('report-reason-other').click();
     await mia.page.getByTestId('report-submit').click();
@@ -122,6 +129,27 @@ test('Blockieren im Profil mit Meldung; Neuigkeiten der Person sind zugeklappt',
     await ownerSql(`DELETE FROM member_block WHERE blocked_member_id = $1 AND member_id = (SELECT id FROM member WHERE email = $2)`, [tom, PERSONAS.mia]);
     await ownerSql(`DELETE FROM report WHERE target_type = 'member_profile' AND target_id = $1`, [tom]);
     await ownerSql('DELETE FROM news_post WHERE id = $1', [news]);
+    await mia.ctx.close();
+  }
+});
+
+test('Meldung gegen die einzige Vereins-Admin: ehrliche Auskunft mit Kontakt, auch unter „Meine Meldungen“', async ({ browser }) => {
+  const [{ ada }] = await ownerSql<{ ada: string }>('SELECT id AS ada FROM member WHERE email = $1', [PERSONAS.ada]);
+  const [{ contact }] = await ownerSql<{ contact: string | null }>('SELECT contact FROM club_rules');
+  const mia = await openApp(browser, 'mia');
+  try {
+    await resetReportLimit('mia');
+    await mia.page.goto(`/verzeichnis/${ada}`);
+    await mia.page.getByTestId('profile-report').click();
+    await mia.page.getByTestId('report-reason-other').click();
+    await mia.page.getByTestId('report-submit').click();
+    await expect(mia.page.getByTestId('report-no-reviewer')).toContainText('niemand außer der gemeldeten Person', { timeout: 30_000 });
+    await expect(mia.page.getByTestId('report-contact')).toContainText(contact ?? 'keinen Kontakt hinterlegt');
+    await mia.page.getByTestId('report-done').click();
+    await mia.page.goto('/profil/meldungen');
+    await expect(mia.page.getByTestId(`my-report-${ada}`)).toContainText('Noch niemand zuständig', { timeout: 60_000 });
+  } finally {
+    await ownerSql(`DELETE FROM report WHERE target_type = 'member_profile' AND target_id = $1`, [ada]);
     await mia.ctx.close();
   }
 });

@@ -717,10 +717,11 @@ export const Q_MEMBER_PHOTOS = `
   SELECT owner_id AS member_id, id FROM attachment
   WHERE owner_type = 'member' AND kind = 'image' AND (coalesce(review_state, 'ok') = 'ok' OR created_by = ?1) ORDER BY created_at`;
 
-/** Erstes Bild je Neuigkeit für das Vorschaubild auf Karten. */
+/** Erstes Bild je Neuigkeit für das Vorschaubild auf Karten; ?1 = ich. Eigene ausgeblendete bleiben (deren Zeile kommt ohne `has_preview`), sonst verriete die Lücke die Meldung. */
 export const Q_NEWS_THUMBS = `
   SELECT owner_id AS news_post_id, id FROM attachment
-  WHERE owner_type = 'news_post' AND kind = 'image' AND has_preview = 1 AND coalesce(review_state, 'ok') = 'ok' ORDER BY sort, created_at`;
+  WHERE owner_type = 'news_post' AND kind = 'image'
+    AND ((has_preview = 1 AND coalesce(review_state, 'ok') = 'ok') OR (created_by = ?1 AND review_state <> 'ok')) ORDER BY sort, created_at`;
 
 // ------------------------------------------------------------------------------------------------- Suche
 

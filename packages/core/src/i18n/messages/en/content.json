@@ -1,6 +1,6 @@
 {
   "held": "Image under review",
-  "heldMine": "Under review, currently not visible to others",
+  "heldMine": "Waiting for approval, not visible to others yet",
   "news": {
     "blocked": "News from a person you blocked",
     "show": "Show"
@@ -8,7 +8,7 @@
   "block": {
     "person": "Block person",
     "title": "Block {name}?",
-    "help": "No more direct messages, and this person’s messages and news are collapsed for you. They are not told. You can unblock them at any time.",
+    "help": "No more direct messages, and this person’s messages and news are collapsed for you. They are not notified, but they can no longer message you directly. You can unblock them at any time.",
     "report": "Also report to the moderators",
     "reportHelp": "You choose the reason in the next step.",
     "submit": "Block",

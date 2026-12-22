@@ -1,6 +1,6 @@
 {
   "held": "Bild wird geprüft",
-  "heldMine": "Wird geprüft, für andere gerade nicht sichtbar",
+  "heldMine": "Wartet auf Freigabe, für andere noch nicht sichtbar",
   "news": {
     "blocked": "Neuigkeit einer blockierten Person",
     "show": "Anzeigen"
@@ -8,7 +8,7 @@
   "block": {
     "person": "Person blockieren",
     "title": "{name} blockieren?",
-    "help": "Keine Direktnachrichten mehr, Nachrichten und Neuigkeiten der Person werden für dich zugeklappt. Sie erfährt davon nichts. Du kannst die Blockade jederzeit aufheben.",
+    "help": "Keine Direktnachrichten mehr, Nachrichten und Neuigkeiten der Person werden für dich zugeklappt. Sie bekommt keine Mitteilung darüber, kann dir aber nicht mehr direkt schreiben. Du kannst die Blockade jederzeit aufheben.",
     "report": "Auch der Moderation melden",
     "reportHelp": "Im nächsten Schritt wählst du den Grund.",
     "submit": "Blockieren",

@@ -20,7 +20,7 @@ import { Image, Modal, Platform, Pressable, View, type ViewStyle } from 'react-n
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-context';
-import { type AttachmentRow, isHeld, type Staged, type Uploads } from '../attachments';
+import { type AttachmentRow, isHeld, isWaiting, type Staged, type Uploads } from '../attachments';
 import { useReportedTargets } from '../data';
 import { canPickFiles, openUrl } from '../files';
 import { useErrorText, useI18n } from '../i18n';
@@ -53,6 +53,8 @@ const GALLERY_GAP = 8;
 /** Bild eines Anhangs in einer Variante; solange die URL fehlt, ein ruhiger Platzhalter. */
 export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick<AttachmentRow, 'id' | 'name'>; variant: 'preview' | 'full' | '128' | '512'; style: ViewStyle; resizeMode?: 'cover' | 'contain' }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
+  const name = att.name ?? tr('moderation.image'); // Platzhalter-Zeile ohne Namen (gemeldet, eigenes Bild)
   const { url, failed } = useFileUrl(att.id, variant);
   if (!url)
     return (
@@ -60,7 +62,7 @@ export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick
         {failed ? <ImageIcon size={24} color={t.muted} strokeWidth={1.6} /> : null}
       </View>
     );
-  return <Image source={{ uri: url }} style={style as never} resizeMode={resizeMode} alt={att.name} accessibilityLabel={att.name} />;
+  return <Image source={{ uri: url }} style={style as never} resizeMode={resizeMode} alt={name} accessibilityLabel={name} />;
 }
 
 export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () => void }) {
@@ -75,7 +77,7 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
       <View testID="image-viewer" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: FS.md }}>
-            {att.name}
+            {att.name ?? tr('moderation.image')}
           </Text>
           <Pressable
             testID="image-viewer-download"
@@ -174,7 +176,7 @@ export function ImageGallery({ images: all, testID, size = 120 }: { images: Atta
             style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
           >
             <Photo att={a} variant="preview" style={{ width: size, height: size }} />
-            {isHeld(a) ? (
+            {isWaiting(a) ? (
               <Text testID="att-image-held-mine" style={{ width: size, padding: 6, fontSize: FS.xs, color: t.text, backgroundColor: t.surface2 }}>
                 {tr('content.heldMine')}
               </Text>
@@ -440,6 +442,7 @@ export interface BlockTestIDs {
 /** Alle Anhänge eines Besitzers: Bilder als Galerie, Strecken, übrige Dateien. */
 export function AttachmentBlock({ rows, testIDs, canEdit, compact, imageSize }: { rows: AttachmentRow[]; testIDs?: BlockTestIDs; canEdit?: boolean; compact?: boolean; imageSize?: number }) {
   const { t: tr } = useI18n();
+  const me = useMe();
   const images = rows.filter((r) => r.kind === 'image');
   const routes = rows.filter((r) => r.kind === 'gpx');
   const files = rows.filter((r) => r.kind !== 'image' && r.kind !== 'gpx');
@@ -455,7 +458,7 @@ export function AttachmentBlock({ rows, testIDs, canEdit, compact, imageSize }: 
         ? images.map((i) => (
             <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm }}>
-                {i.name ?? tr('content.held')}
+                {i.name ?? (i.created_by === me ? tr('moderation.image') : tr('content.held'))}
               </Text>
               <RemoveButton att={i} onError={() => undefined} testID="attachment-remove-image" />
             </View>

@@ -1,6 +1,6 @@
 /**
  * Blockieren mit angebotener Meldung (Entwurf 2026-12-22 § 4.3): Die Blockade bleibt privat und gilt sofort. „Auch der
- * Moderation melden“ ist vorausgewählt und abwählbar; dann folgt das normale Melde-Formular, weil eine Meldung einen
+ * Moderation melden“ ist eine bewusste Wahl (Standard aus); dann folgt das normale Melde-Formular, weil eine Meldung einen
  * Grund braucht. Wer es dort abbricht, hat die Person trotzdem blockiert.
  */
 import { blockMember } from '@clubforge/core';
@@ -30,7 +30,7 @@ export function BlockDialog({ request, onClose }: { request: BlockRequest; onClo
   const db = usePowerSync();
   const me = useMe();
   const insets = useSafeAreaInsets();
-  const [report, setReport] = useState(true);
+  const [report, setReport] = useState(false);
   const [reporting, setReporting] = useState(false);
   const name = request.name ?? tr('moderation.thePerson');
 

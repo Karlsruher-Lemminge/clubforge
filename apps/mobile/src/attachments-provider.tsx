@@ -11,7 +11,7 @@ import { useMe, useSession } from './session';
 export function AttachmentsProvider({ children }: { children: ReactNode }) {
   const { auth } = useSession();
   const photos = useQuery<{ member_id: string; id: string }>(Q_MEMBER_PHOTOS, [useMe()]);
-  const thumbs = useQuery<{ news_post_id: string; id: string }>(Q_NEWS_THUMBS);
+  const thumbs = useQuery<{ news_post_id: string; id: string }>(Q_NEWS_THUMBS, [useMe()]);
   const getUrl = useCallback<AttachmentsCtx['getUrl']>((id, variant, download) => fileUrl(auth, id, variant, download), [auth]);
   // Server kann Anhänge (S3) und das Modul ist im Verein eingeschaltet (Verwaltung › Module)
   const enabled = useModule('attachments');

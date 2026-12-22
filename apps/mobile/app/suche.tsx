@@ -41,7 +41,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, type TextStyle, useWindowDimensions, View } from 'react-native';
 
-import type { AttachmentRow } from '../src/attachments';
+import { type AttachmentRow, isHeld } from '../src/attachments';
 import { useAllTerms } from '../src/club-config';
 import {
   type DirectoryRow,
@@ -443,7 +443,7 @@ function NewsHit({ h, author, words }: { h: Hit; author?: { display_name: string
 function FileThumb({ h, a }: { h: Hit; a?: AttachmentRow }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  if (a?.kind === 'image' && a.has_preview) return <Photo att={a} variant="preview" style={{ ...styles.thumb, backgroundColor: t.surface }} />;
+  if (a?.kind === 'image' && (a.has_preview || isHeld(a))) return <Photo att={a} variant="preview" style={{ ...styles.thumb, backgroundColor: t.surface }} />;
   if (a?.kind === 'gpx' && a.line)
     return (
       <View style={[styles.thumb, { backgroundColor: t.surface, padding: 4 }]}>

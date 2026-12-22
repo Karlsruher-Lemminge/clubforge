@@ -299,6 +299,7 @@ def test_hidden_file_is_locked(client, owner, rudel, reporter):
     path = before.replace(settings.public_url, "")
     if raw:
         assert client.get(path).status_code == 200
+    own_flag = "&h=1" in get(client, OLE, f"/files/{aid}/url").json()["url"]
     ok(report(client, reporter, aid))
     for variant in ("full", "preview"):
         assert get(client, MIA, f"/files/{aid}/url", variant=variant).status_code == 404
@@ -307,6 +308,7 @@ def test_hidden_file_is_locked(client, owner, rudel, reporter):
         assert client.get(path).status_code == 404
         assert client.get(path + "&h=1").status_code == 403
         own = get(client, OLE, f"/files/{aid}/url").json()["url"].replace(settings.public_url, "")
+        assert ("&h=1" in own) == own_flag  # der eigene Link sieht vor und nach der Meldung gleich aus
         assert client.get(own).status_code == 200
         rid = report_id("attachment", aid, reporter)
         shown = get(client, TOM, f"/reports/{rid}").json()["current"]["url"].replace(settings.public_url, "")
