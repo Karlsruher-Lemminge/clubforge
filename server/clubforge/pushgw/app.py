@@ -1,35 +1,47 @@
 """HTTP- und WebSocket-Schnittstelle des Push-Gateways (SPEC-desktop § 3.2).
 
 Instanzen POSTen Standard-Web-Push (RFC 8030, VAPID nach RFC 8292, Inhalt `aes128gcm` nach RFC 8291) an
-`/v1/push/<opaque>`; das ist derselbe Code wie für Browser-Push (`push.send_push`). Geräte holen die Nachrichten über
-`/v1/stream` ab und bestätigen sie. Start: `uvicorn clubforge.pushgw.app:app` mit `PUSHGW_PUBLIC_URL`.
+`/v1/push/<opaque>`; das ist derselbe Code wie für Browser-Push (`push.send_push`). Die Desktop-App holt die Nachrichten
+über `/v1/stream` ab und bestätigt sie; an Handys gehen sie sofort über Apple oder Google (`relay.py`). Start:
+`uvicorn clubforge.pushgw.app:app` mit `PUSHGW_PUBLIC_URL`.
+
+Der Kontakt im VAPID-Token (`sub`, oft die Adresse einer Person) wird weder gespeichert noch protokolliert.
 """
 
 import asyncio
 import base64
 import binascii
 import contextlib
+import ipaddress
 import logging
 import os
 import re
 import time
+import uuid
 from collections import defaultdict, deque
 from collections.abc import Callable
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import ec
-from fastapi import FastAPI, Header, Request, WebSocket, WebSocketDisconnect
+from fastapi import BackgroundTasks, FastAPI, Header, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-from .store import MAX_TTL, Endpoint, Store
+from .apns import load_apns
+from .fcm import load_fcm
+from .provider import Provider, Push
+from .relay import TIMEOUT, Relay
+from .store import MAX_TTL, Device, Endpoint, Store, Target
 
 log = logging.getLogger("clubforge.pushgw")
 
 MAX_PAYLOAD = 4096
+# Apple und Google nehmen 4096 Byte JSON an, base64 macht den Inhalt um ein Drittel größer. Reicht für 2,8 kB Klartext
+MAX_MOBILE_PAYLOAD = 2900
+DEFAULT_APP_IDS = "org.clubforge.app"
 MAX_JWT_LIFETIME = 24 * 3600
 URGENCIES = ("very-low", "low", "normal", "high")
 TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
@@ -73,10 +85,20 @@ class RateLimit:
         if len(q) >= self.limit:
             return False
         q.append(now)
-        if len(self.hits) > 50_000:  # Speicher begrenzen: leere Fenster wegwerfen
-            for k in [k for k, v in self.hits.items() if not v]:
+        if len(self.hits) > 50_000:  # Speicher begrenzen: abgelaufene Fenster wegwerfen
+            for k in [k for k, v in self.hits.items() if not v or v[-1] <= now - self.window]:
                 del self.hits[k]
         return True
+
+
+def client_key(request: Request) -> str:
+    """Adresse für Grenzen je Anschluss; bei IPv6 das /64, das ein Anschluss frei durchwechseln kann."""
+    host = request.client.host if request.client else "-"
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else host
 
 
 class Hub:
@@ -104,8 +126,46 @@ class Hub:
         return device_id in self.conns
 
 
-class DeviceIn(BaseModel):
-    platform: str = Field(pattern=r"^(macos|windows|linux)$")
+class TargetIn(BaseModel):
+    """Ziel eines Handys (Koordination, „Nahtstelle Gateway und App“)."""
+
+    transport: Literal["apns", "fcm"]
+    target: str = Field(max_length=4096)
+    target_kind: Literal["token", "fid"] = "token"
+    environment: Literal["production", "sandbox"] = "production"
+    app_id: str = Field(max_length=200)
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        # Das Token von Apple steht später in der Adresse des Aufrufs
+        if self.transport == "apns":
+            ok = self.target_kind == "token" and re.fullmatch(r"(?:[0-9A-Fa-f]{2}){16,128}", self.target)
+            self.target = self.target.lower()
+        else:
+            ok = re.fullmatch(r"[A-Za-z0-9_:-]{10,4096}", self.target)
+        if not ok:
+            raise ValueError("invalid target")
+        return self
+
+    def value(self) -> Target:
+        return Target(self.transport, self.target, self.target_kind, self.environment, self.app_id)
+
+
+class DesktopIn(BaseModel):
+    platform: Literal["macos", "windows", "linux"]
+
+
+class PhoneIn(TargetIn):
+    platform: Literal["ios", "android"]
+
+    @model_validator(mode="after")
+    def check_platform(self) -> Self:
+        if (self.platform == "ios") != (self.transport == "apns"):
+            raise ValueError("transport does not fit platform")
+        return self
+
+
+DeviceIn = Annotated[DesktopIn | PhoneIn, Field(discriminator="platform")]
 
 
 class EndpointIn(BaseModel):
@@ -113,7 +173,8 @@ class EndpointIn(BaseModel):
 
 
 def create_app(public_url: str | None = None, db_path: str | None = None, blocked_keys: frozenset[str] | None = None,
-               clock: Callable[[], float] = time.time) -> FastAPI:
+               clock: Callable[[], float] = time.time, *, apns: Provider | None = None, fcm: Provider | None = None,
+               app_ids: frozenset[str] | None = None, relay_timeout: float = TIMEOUT) -> FastAPI:
     public_url = (public_url or os.environ.get("PUSHGW_PUBLIC_URL", "")).rstrip("/")
     if not public_url:
         raise RuntimeError("PUSHGW_PUBLIC_URL fehlt")
@@ -123,10 +184,18 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
     store = Store(db_path or os.environ.get("PUSHGW_DB", "/data/pushgw.sqlite"), clock=clock)
     blocked = blocked_keys if blocked_keys is not None else frozenset(
         k.strip() for k in os.environ.get("PUSHGW_BLOCKED_KEYS", "").split(",") if k.strip())
+    apps = app_ids if app_ids is not None else frozenset(
+        a.strip() for a in (os.environ.get("PUSHGW_APP_IDS") or DEFAULT_APP_IDS).split(",") if a.strip())
+    relay = Relay(store, apns or load_apns(os.environ), fcm or load_fcm(os.environ), relay_timeout)
     hub = Hub()
     per_key = RateLimit(1200, 60)  # je Instanz (VAPID-Schlüssel) und Minute
     per_endpoint = RateLimit(60, 60)  # je Endpunkt und Minute
     per_ip = RateLimit(30, 3600)  # neue Geräte je Adresse und Stunde
+    # Handys teilen sich im Mobilfunk eine Adresse; erfundene Ziele räumt die Test-Mitteilung ab
+    per_ip_phone = RateLimit(120, 3600)
+    per_phone = RateLimit(120, 60)  # über alle Vereine; Google drosselt ab 240 je Minute und Gerät
+    per_phone_new = RateLimit(10, 3600)  # solange Apple oder Google das Ziel noch nie angenommen hat
+    per_phone_put = RateLimit(30, 3600)  # Token-Meldungen, jede neue löst eine Test-Mitteilung aus
 
     async def housekeeping() -> None:
         while True:
@@ -143,10 +212,11 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
         task = asyncio.create_task(housekeeping())
         yield
         task.cancel()
+        await relay.aclose()
         store.close()
 
     app = FastAPI(title="clubforge push gateway", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-    app.state.store, app.state.hub = store, hub
+    app.state.store, app.state.hub, app.state.relay = store, hub, relay
 
     def device_of(authorization: str | None) -> str | None:
         if not authorization or not authorization.lower().startswith("bearer "):
@@ -157,12 +227,52 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
     def healthz() -> dict:
         return {"ok": True}
 
+    @app.get("/v1/info")
+    def info() -> dict:
+        """Betriebsbereite Transporte; Instanzen melden sie der App weiter (`push_gateway.py`)."""
+        return {"transports": relay.transports()}
+
+    async def test_target(device_id: str) -> None:
+        device = store.device(device_id)
+        if device is not None and device.target is not None and not device.confirmed and relay.ready(device.target):
+            await relay.send(device, None)
+
     @app.post("/v1/devices", status_code=201)
-    def create_device(body: DeviceIn, request: Request):
-        if not per_ip.allow(request.client.host if request.client else "-"):
+    def create_device(body: DeviceIn, request: Request, background: BackgroundTasks):
+        phone = isinstance(body, PhoneIn)
+        if not (per_ip_phone if phone else per_ip).allow(client_key(request)):
             return problem(429, "rate_limited", {"Retry-After": "3600"})
-        device_id, token = store.create_device(body.platform)
+        target = None
+        if phone:
+            target = body.value()
+            if target.app_id not in apps:
+                return problem(422, "unknown_app")
+            if not relay.ready(target):
+                return problem(503, "transport_unavailable", {"Retry-After": "3600"})
+        device_id, token = store.create_device(body.platform, target)
+        if phone:
+            background.add_task(test_target, device_id)
         return {"device_id": device_id, "token": token}
+
+    @app.put("/v1/devices/me/target", status_code=204, response_class=Response)
+    def put_target(body: TargetIn, background: BackgroundTasks,
+                   authorization: Annotated[str | None, Header()] = None):
+        """Bei jedem Start der App: Lebenszeichen und, falls es gewechselt hat, das neue Token. `401` heißt für die App,
+        dass Gerät und Endpunkte weg sind und neu angelegt werden müssen."""
+        device_id = device_of(authorization)
+        device = store.device(device_id) if device_id else None
+        if device is None:
+            return problem(401, "unauthorized")
+        if device.transport == "ws":
+            return problem(409, "not_mobile")
+        if body.transport != device.transport:
+            return problem(422, "wrong_transport")
+        if body.app_id not in apps:
+            return problem(422, "unknown_app")
+        if not per_phone_put.allow(device.id):
+            return problem(429, "rate_limited", {"Retry-After": "3600"})
+        store.set_target(device.id, body.value())  # auch ohne Schlüssel im Gateway: das Gerät lebt
+        background.add_task(test_target, device.id)
 
     @app.delete("/v1/devices/me")
     def delete_device(authorization: Annotated[str | None, Header()] = None):
@@ -223,6 +333,22 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
             return problem(401, "vapid_invalid")
         return None
 
+    async def forward(device: Device, push: Push) -> Response:
+        """An Apple oder Google. Die Instanz löscht ihr Abo bei `410` sofort und bei jedem anderen `4xx` nach einigen
+        Versuchen; was nicht am Gerät liegt, ist deshalb immer `503` oder `429`."""
+        limit, wait = (per_phone, 60) if device.confirmed else (per_phone_new, 600)
+        if not limit.allow(device.id):
+            return problem(429, "rate_limited", {"Retry-After": str(wait)})
+        res = await relay.send(device, push)
+        if res.status == "ok":
+            return Response(status_code=201, headers={"Location": f"{public_url}/v1/messages/{uuid.uuid4().hex}",
+                                                      "TTL": str(push.ttl)})
+        if res.status == "gone":
+            return problem(410, "gone")
+        if res.status == "throttled":
+            return problem(429, "provider_throttled", {"Retry-After": str(res.retry_after)})
+        return problem(503, "provider_unavailable", {"Retry-After": str(res.retry_after)})
+
     @app.post("/v1/push/{opaque}", status_code=201)
     async def accept_push(opaque: str, request: Request,
                           authorization: Annotated[str | None, Header()] = None,
@@ -235,6 +361,9 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
             return problem(404, "not_found")  # Instanzen löschen ihr Abo daraufhin (push.send_push: gone)
         if (err := check_vapid(ep, authorization)) is not None:
             return err
+        device = store.device(ep.device_id)
+        if device is None:
+            return problem(404, "not_found")
         if not per_key.allow(b64e(ep.vapid_key)) or not per_endpoint.allow(ep.id):
             return problem(429, "rate_limited", {"Retry-After": "60"})
         if (content_encoding or "").lower() != "aes128gcm":
@@ -247,11 +376,13 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
         if urgency not in URGENCIES:
             return problem(400, "invalid_urgency")
         body = await request.body()
-        if len(body) > MAX_PAYLOAD:
+        if len(body) > (MAX_PAYLOAD if device.transport == "ws" else MAX_MOBILE_PAYLOAD):
             return problem(413, "payload_too_large")
         if not body:
             return problem(400, "empty_payload")
         ttl_s = min(int(ttl), MAX_TTL)
+        if device.transport != "ws":
+            return await forward(device, Push(ep.id, body, ttl_s, urgency, topic))
         if ttl_s == 0 and not hub.connected(ep.device_id):
             return Response(status_code=201)  # RFC 8030 § 5.2: TTL 0 nur bei sofortiger Zustellung
         msg_id = store.put(ep, body, max(ttl_s, 30), topic, urgency)
@@ -261,7 +392,8 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
     @app.websocket("/v1/stream")
     async def stream(ws: WebSocket):
         device_id = device_of(ws.headers.get("authorization"))
-        if not device_id:
+        device = store.device(device_id) if device_id else None
+        if device is None or device.transport != "ws":
             await ws.close(code=1008)  # vor dem accept: Handshake wird mit 403 abgelehnt
             return
         await ws.accept()

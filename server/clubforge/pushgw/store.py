@@ -1,7 +1,8 @@
 """Speicher des Push-Gateways (SQLite): Geräte, Endpunkte, offene Nachrichten.
 
 Inhalte bleiben verschlüsselt (RFC 8291); das Gateway kennt nur Gerät, Endpunkt, VAPID-Schlüssel der Instanz, Zeitpunkt
-und Größe (SPEC-plattform § 7.1 „Was das Gateway sieht“). Geräte-Token stehen nur als SHA-256 in der Datei.
+und Größe (SPEC-plattform § 7.1 „Was das Gateway sieht“). Geräte-Token stehen nur als SHA-256 in der Datei. Handys
+haben zusätzlich ein Ziel (Token bei Apple oder Google); ihre Nachrichten werden nie abgelegt.
 """
 
 import hashlib
@@ -17,6 +18,9 @@ MAX_QUEUE_PER_DEVICE = 200
 MAX_ENDPOINTS_PER_DEVICE = 50
 MAX_TTL = 7 * 24 * 3600
 DEVICE_IDLE = 90 * 24 * 3600
+# Handys halten keine Verbindung, ihr Lebenszeichen ist die Token-Meldung beim Start der App. Wer Mitteilungen liest,
+# ohne die App zu öffnen, soll sie behalten; ungültige Ziele melden Apple und Google selbst.
+MOBILE_IDLE = 270 * 24 * 3600
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS device (
@@ -50,9 +54,40 @@ CREATE INDEX IF NOT EXISTS message_device ON message(device_id, seq);
 CREATE INDEX IF NOT EXISTS message_topic ON message(endpoint_id, topic);
 """
 
+# Änderungen am Schema der Reihe nach; `PRAGMA user_version` zählt, wie viele schon gelaufen sind. SCHEMA bleibt der
+# Stand von 0.7.0, damit neue und bestehende Dateien denselben Weg gehen. Die Desktop-App braucht keine der Spalten.
+MIGRATIONS = (
+    ("ALTER TABLE device ADD COLUMN target TEXT",
+     "ALTER TABLE device ADD COLUMN target_kind TEXT",
+     "ALTER TABLE device ADD COLUMN environment TEXT",
+     "ALTER TABLE device ADD COLUMN app_id TEXT",
+     "ALTER TABLE device ADD COLUMN target_at REAL",
+     "ALTER TABLE device ADD COLUMN confirmed_at REAL"),
+)
+
 
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Target:
+    """Wohin Apple (`apns`) oder Google (`fcm`) zustellt."""
+
+    transport: str
+    target: str
+    target_kind: str
+    environment: str
+    app_id: str
+
+
+@dataclass(frozen=True)
+class Device:
+    id: str
+    transport: str
+    target: Target | None  # nur Handys
+    target_at: float  # letzte Meldung des Ziels durch die App
+    confirmed: bool  # der Anbieter hat dieses Ziel schon einmal angenommen
 
 
 @dataclass(frozen=True)
@@ -81,6 +116,7 @@ class Store:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.executescript(SCHEMA)
+        self._migrate()
         self._lock = threading.Lock()
         self._clock = clock
         self._seq = (self._db.execute("SELECT max(seq) FROM message").fetchone()[0] or 0)
@@ -88,23 +124,75 @@ class Store:
     def close(self) -> None:
         self._db.close()
 
+    def _migrate(self) -> None:
+        done = self._db.execute("PRAGMA user_version").fetchone()[0]
+        for version, statements in enumerate(MIGRATIONS[done:], start=done + 1):
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                for sql in statements:
+                    self._db.execute(sql)
+                self._db.execute(f"PRAGMA user_version = {version}")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            self._db.execute("COMMIT")
+
     def _tx(self):
         return _Tx(self._db, self._lock)
 
     # ------------------------------------------------------------ Geräte
 
-    def create_device(self, platform: str) -> tuple[str, str]:
+    def create_device(self, platform: str, target: Target | None = None) -> tuple[str, str]:
         device_id, token = uuid.uuid4().hex, secrets.token_urlsafe(32)
         now = self._clock()
         with self._tx() as db:
-            db.execute("INSERT INTO device (id, token_hash, platform, created_at, last_seen) VALUES (?, ?, ?, ?, ?)",
-                       (device_id, token_hash(token), platform, now, now))
+            db.execute("""INSERT INTO device (id, token_hash, platform, transport, created_at, last_seen, target,
+                          target_kind, environment, app_id, target_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                       (device_id, token_hash(token), platform, target.transport if target else "ws", now, now,
+                        *((target.target, target.target_kind, target.environment, target.app_id, now) if target
+                          else (None,) * 5)))
         return device_id, token
 
     def device_for(self, token: str) -> str | None:
         with self._tx() as db:
             row = db.execute("SELECT id FROM device WHERE token_hash = ?", (token_hash(token),)).fetchone()
         return row[0] if row else None
+
+    def device(self, device_id: str) -> Device | None:
+        with self._tx() as db:
+            row = db.execute("""SELECT transport, target, target_kind, environment, app_id, target_at, confirmed_at
+                                FROM device WHERE id = ?""", (device_id,)).fetchone()
+        if row is None:
+            return None
+        target = Target(*row[:5]) if row[1] is not None else None
+        return Device(device_id, row[0], target, row[5] or 0.0, row[6] is not None)
+
+    def set_target(self, device_id: str, target: Target) -> None:
+        """Meldung der App bei jedem Start. Ein anderes Ziel muss sich neu bestätigen."""
+        now = self._clock()
+        with self._tx() as db:
+            # Bei einem bestätigten Ziel zählt die Umgebung nicht als Änderung: Meldet die App sie falsch, hat das
+            # Gateway sie schon berichtigt (relay.py)
+            if db.execute("""UPDATE device SET target_at = ?, last_seen = ?
+                             WHERE id = ? AND target = ? AND app_id = ? AND confirmed_at IS NOT NULL""",
+                          (now, now, device_id, target.target, target.app_id)).rowcount:
+                return
+            db.execute("""UPDATE device SET transport = ?, target = ?, target_kind = ?, environment = ?, app_id = ?,
+                          target_at = ?, last_seen = ?, confirmed_at = NULL WHERE id = ?""",
+                       (target.transport, target.target, target.target_kind, target.environment, target.app_id, now,
+                        now, device_id))
+
+    def confirm(self, device_id: str, target: str, environment: str) -> None:
+        """Der Anbieter hat das Ziel in dieser Umgebung angenommen."""
+        with self._tx() as db:
+            db.execute("UPDATE device SET confirmed_at = ?, environment = ? WHERE id = ? AND target = ?",
+                       (self._clock(), environment, device_id, target))
+
+    def drop_target(self, device_id: str, target: str) -> bool:
+        """Erloschenes Ziel: Gerät samt Endpunkten löschen, damit auch die anderen Vereine `404` bekommen. Hat die App
+        inzwischen ein neues Ziel gemeldet, bleibt es."""
+        with self._tx() as db:
+            return db.execute("DELETE FROM device WHERE id = ? AND target = ?", (device_id, target)).rowcount > 0
 
     def touch(self, device_id: str) -> None:
         with self._tx() as db:
@@ -173,11 +261,13 @@ class Store:
             return db.execute("SELECT count(*) FROM message WHERE device_id = ?", (device_id,)).fetchone()[0]
 
     def housekeeping(self) -> tuple[int, int]:
-        """Abgelaufene Nachrichten und lange nicht verbundene Geräte (samt Endpunkten) löschen."""
+        """Abgelaufene Nachrichten und lange nicht gesehene Geräte (samt Endpunkten) löschen."""
         now = self._clock()
         with self._tx() as db:
             msgs = db.execute("DELETE FROM message WHERE expires_at <= ?", (now,)).rowcount
-            devices = db.execute("DELETE FROM device WHERE last_seen < ?", (now - DEVICE_IDLE,)).rowcount
+            devices = db.execute("""DELETE FROM device
+                                    WHERE last_seen < CASE transport WHEN 'ws' THEN ? ELSE ? END""",
+                                 (now - DEVICE_IDLE, now - MOBILE_IDLE)).rowcount
         return msgs, devices
 
 
