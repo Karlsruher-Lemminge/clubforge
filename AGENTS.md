@@ -129,7 +129,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Der Zustell-Job `server/clubforge/delivery.py` läuft im eigenen Faden des Workers (`delivery_loop`) und arbeitet fällige
   `notification_delivery` ab (`FOR UPDATE SKIP LOCKED`, Lease, Backoff, höchstens 5 Versuche). Er prüft vor dem Senden
   erneut (Person aktiv, Nachricht noch da und für die Person lesbar, nicht in Prüfung, Autor:in nicht blockiert, „nur
-  wenn ungelesen“) und verwirft sonst mit einem `reason`.
+  wenn ungelesen“) und verwirft sonst mit einem `reason`. Fehlt ein Gerät noch, bleibt der Auftrag `pending`; `done_subs`
+  nennt die erledigten Abos, `sent_at` steht ab dem ersten Gerät, das die Nachricht bekam (Migration `0058`).
 - Web Push (`push.py`): VAPID-Schlüssel liegt im Schlüsselverzeichnis (`keys.vapid_key`), Abos in `push_subscription`
   (nur über `cf_push_subscribe` anlegbar, nicht im Sync). **Endpunkte sind Eingaben von Clients:** nur bekannte
   Push-Dienste per https, keine Weiterleitungen (`push.endpoint_allowed`); eigene Ziele nur in Tests über

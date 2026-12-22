@@ -126,6 +126,17 @@ class Device:
                               VALUES (:i, :m, :e, :k, :a, 'Test')"""),
                       {"i": uuid7(), "m": member, "e": self.endpoint, "k": b64(pub), "a": b64(self.auth)})
 
+    def answer(self, owner, status: int) -> None:
+        """Der Push-Dienst dieses Geräts antwortet ab jetzt anders; Abo und Schlüssel bleiben."""
+        old, self.path = self.path, f"/s/{status}/{self.path.split('/')[3]}"
+        with owner.begin() as c:
+            c.execute(text("UPDATE push_subscription SET endpoint = replace(endpoint, :o, :n) WHERE endpoint LIKE :l"),
+                      {"o": old, "n": self.path, "l": f"%{old}"})
+
+    def calls(self) -> int:
+        """Alle Versuche, auch abgelehnte."""
+        return sum(path.split("/")[3] == self.path.split("/")[3] for path, _, _ in self.receiver.got)
+
     def received(self) -> list[tuple[dict, dict]]:
         """(Kopfzeilen, entschlüsselter Inhalt) aller Push an dieses Gerät."""
         out = []
@@ -409,6 +420,73 @@ def test_transient_errors_retry_with_backoff_then_fail(owner, member, receiver):
     assert waits == [delivery.BACKOFF[0], delivery.BACKOFF[1], delivery.BACKOFF[2], delivery.BACKOFF[3]]
     assert (r.status, r.reason) == ("failed", "max_attempts")
     assert go(did, now=now + timedelta(days=1)) == 0  # fertig: wird nicht mehr angefasst
+
+
+def test_retry_reaches_only_the_missing_device(owner, member, receiver):
+    """Browser hat die Nachricht, das Handy gerade nicht: Der Auftrag bleibt für das Handy offen, der Browser
+    bekommt sie nicht noch einmal."""
+    browser, phone = Device(owner, member, receiver), Device(owner, member, receiver, status=503)
+    broken = Device(owner, member, receiver, status=403)
+    did = make_delivery(owner, member)
+    go(did)
+    r = row(owner, did)
+    assert (r.status, r.attempts, r.last_error, r.sent_at) == ("pending", 1, "HTTP 503", LATER)
+    assert r.not_before == LATER + delivery.BACKOFF[0]
+    phone.answer(owner, 201)
+    go(did, now=r.not_before)
+    r = row(owner, did)
+    assert (r.status, r.attempts, r.reason, r.last_error) == ("sent", 2, None, None) and r.sent_at == LATER
+    assert (browser.calls(), phone.calls(), broken.calls()) == (1, 2, 1)
+    assert len(phone.received()) == 1
+
+
+@pytest.mark.parametrize("end", ["max_attempts", "gone", "rejected", "read"])
+def test_delivered_once_counts_as_sent(owner, member, receiver, end):
+    """Ein Gerät hat sie: Am Ende gilt der Auftrag als zugestellt, gleich, woran die übrigen scheitern."""
+    browser, phone = Device(owner, member, receiver), Device(owner, member, receiver, status=503)
+    nid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO notification (id, member_id, type, title, target_url)
+                          VALUES (:i, :m, 'pytest', 'x', :u)"""), {"i": nid, "m": member, "u": f"{MARK}/{nid}"})
+    did = make_delivery(owner, member, notification_id=nid, only_if_unread=True)
+    go(did)
+    if end in ("gone", "rejected"):
+        phone.answer(owner, 410 if end == "gone" else 403)
+    elif end == "read":
+        with owner.begin() as c:
+            c.execute(text("UPDATE notification SET read_at = now() WHERE id = :i"), {"i": nid})
+    calls = phone.calls()
+    for _ in range(delivery.MAX_ATTEMPTS):
+        go(did, now=row(owner, did).not_before)
+    r = row(owner, did)
+    assert (r.status, r.sent_at) == ("sent", LATER) and browser.calls() == 1
+    assert r.attempts == (delivery.MAX_ATTEMPTS if end == "max_attempts" else 2)
+    assert phone.calls() - calls == {"max_attempts": delivery.MAX_ATTEMPTS - 1, "read": 0}.get(end, 1)
+    assert end not in ("max_attempts", "read", "rejected") or r.reason == end
+
+
+def test_device_removed_while_waiting(owner, member, receiver):
+    Device(owner, member, receiver)
+    phone = Device(owner, member, receiver, status=503)
+    did = make_delivery(owner, member)
+    go(did)
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM push_subscription WHERE endpoint = :e"), {"e": phone.endpoint})
+    go(did, now=row(owner, did).not_before)
+    assert row(owner, did).status == "sent"
+
+
+def test_bundle_counts_half_delivered(owner, member, receiver):
+    """Was der Browser schon hat, zählt beim Bündeln mit, auch wenn das Handy noch fehlt."""
+    browser, phone = Device(owner, member, receiver), Device(owner, member, receiver, status=503)
+    tag, bt = str(uuid4()), "{n} neue Nachrichten"
+    first, second = (make_delivery(owner, member, tag=tag, bundle_title=bt) for _ in range(2))
+    go(first)
+    go(second, now=LATER + timedelta(seconds=10))
+    assert [d["count"] for _, d in browser.received()] == [1, 2]
+    phone.answer(owner, 201)
+    go(first, second, now=LATER + timedelta(seconds=60))
+    assert [d["count"] for _, d in phone.received()] == [2, 2] and len(browser.received()) == 2
 
 
 def test_rejected_subscription_is_dropped_after_repeated_failures(owner, member, receiver):
