@@ -21,7 +21,7 @@ from clubforge.ids import stable, uuid7
 from clubforge.integrations import token_hash
 from clubforge.plugins import jobs, registry
 from clubforge.plugins.admin import _body
-from clubforge.plugins.api import allowed
+from clubforge.plugins.api import allowed, write_by
 from clubforge.plugins.headers import own_hosts
 from clubforge.plugins.package import MAX_ZIP
 from clubforge.plugins.scopes import ALWAYS_SENT
@@ -405,7 +405,7 @@ def test_ausgetretene_und_private_gruppen_blockieren_das_speichern_nicht(client,
     assert str(gone) in e["roles"]["team"]["member_ids"] and str(KASSE) in e["group_ids"]
     ok(call(client, "PATCH", f"/{slug}", json={"roles": e["roles"], "group_ids": e["group_ids"]}))
     e = entry(client, slug)
-    assert (e["roles"]["team"]["member_ids"], e["group_ids"]) == ([str(MIA)], [str(SCHWIMMEN)])
+    assert (e["roles"]["team"]["member_ids"], e["group_ids"]) == ([str(MIA)], sorted([str(SCHWIMMEN), str(KASSE)]))
     r = call(client, "PATCH", f"/{slug}", json={"roles": {"team": {"member_ids": [str(gone)]}}})
     assert problem(r) == (422, "invalid_role")  # neu zuordnen geht nicht
 
@@ -776,6 +776,33 @@ def test_schreibrecht_ohne_besitzer(case):
         assert allowed(case["write"], roles) is case[who], who
 
 
+OWNERS = json.loads((Path(__file__).parent / "plugin_records" / "owners.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize(("rights", "roles", "by_role", "needs_edit"), [
+    (["author"], set(), False, False),
+    (["viewers", "editors"], set(), False, False),
+    (["author", "role:kasse"], {"kasse"}, True, False),
+    (["author", "role:kasse"], {"club_admin"}, False, False),
+    (["role:club_admin"], {"club_admin"}, True, False),
+    (["editors", "plugin"], set(), False, True),
+    (["editors", "role:kasse"], {"wart"}, False, True),
+    (["editors", "role:kasse"], {"kasse"}, True, False),
+    (["plugin"], {"kasse"}, False, False),
+])
+def test_wodurch_die_person_schreibt(rights, roles, by_role, needs_edit):
+    got = write_by(rights, roles)
+    assert (got["write_by_role"], got["write_needs_edit"]) == (by_role, needs_edit)
+
+
+def test_wodurch_die_person_schreibt_passt_zu_den_faellen():
+    """Die Fälle nennen die Angaben als Eingabe. Mit einer Rolle entscheidet `write_needs_edit` dort nichts."""
+    seen = {(c["write_by_role"], c["write_needs_edit"]) for c in OWNERS}
+    for by_role, needs_edit in seen:
+        got = write_by(["editors" if needs_edit else "author", "role:kasse"], {"kasse"} if by_role else set())
+        assert got == {"write": True, "write_by_role": by_role, "write_needs_edit": needs_edit and not by_role}
+
+
 def test_app_kennt_nur_erreichbare_sammlungen(client, slug):
     schema = {"type": "object", "properties": {"x": {"type": "string"}}}
 
@@ -795,29 +822,41 @@ def test_app_kennt_nur_erreichbare_sammlungen(client, slug):
 
     assert {n: c["write"] for n, c in seen(MIA).items()} == {"offen": False, "briefkasten": True}
     assert {n: c["write"] for n, c in seen(TOM).items()} == {"offen": True, "briefkasten": True, "wart": True}
-    assert seen(MIA)["offen"] == {"schema": schema, "owner": "club", "sync": False, "write": False}
+    assert seen(MIA)["offen"] == {"schema": schema, "owner": "club", "sync": False, "write": False,
+                                    "write_by_role": False, "write_needs_edit": False}
+    assert seen(TOM)["offen"]["write_by_role"] is True
 
 
 def test_app_kennt_freigegebene_gruppen(client, owner, slug):
+    """`null` nur ohne Recht mit Freigabe und ohne Auswahl; Datensätze sind schon mit einer Auswahl beschränkt."""
     service = dict(optional_scopes=[], webhooks=[])
-    install(client, calendar(slug, scopes=["events:read"], **service), group_ids=[str(SCHWIMMEN)])
+    install(client, calendar(slug, scopes=["events:read"], **service))
 
     def groups(who: UUID = MIA) -> list | None:
         r = client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(who)}"})
         return next(p for p in ok(r) if p["slug"] == slug)["group_ids"]
 
-    assert groups() is None  # kein Recht, das an einer Freigabe hängt
+    def private() -> None:  # ausgewählt und inzwischen privat
+        with owner.begin() as c:
+            c.execute(text("INSERT INTO plugin_group (plugin_id, rudel_id) SELECT id, :r FROM plugin WHERE slug = :s"),
+                      {"r": KASSE, "s": slug})
+
+    assert groups() is None
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(SCHWIMMEN)]}))
+    assert groups() == [str(SCHWIMMEN)]
+    private()
+    insider = one(owner, """SELECT m.id FROM rudel_membership r JOIN member m ON m.id = r.member_id
+                            WHERE r.rudel_id = :r AND m.status = 'active' AND m.app_blocked_at IS NULL LIMIT 1""",
+                  r=KASSE)[0]
+    assert groups() == [str(SCHWIMMEN)] == groups(insider)  # auch wer die private sieht, erfährt nichts von ihr
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(KASSE)]}))  # übrig bleibt nur die private
+    assert groups() == [] == groups(insider)
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": []}))
+    assert groups() is None
+    assert problem(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(KASSE)]})) == (422, "invalid_rudel")
     ok(upload(client, calendar(slug, "2.0.0", scopes=["events:read", "commitments:read"], **service)), 201)
     ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "commitments:read"], "group_ids": []}))
-    assert groups() == []  # beschränkt, aber nichts freigegeben
-    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(SCHWIMMEN)]}))
-    with owner.begin() as c:  # inzwischen privat
-        c.execute(text("""INSERT INTO plugin_group (plugin_id, rudel_id) SELECT id, :r FROM plugin WHERE slug = :s"""),
-                  {"r": KASSE, "s": slug})
-        insider = c.execute(text("""SELECT m.id FROM rudel_membership r JOIN member m ON m.id = r.member_id
-                                    WHERE r.rudel_id = :r AND m.status = 'active' AND m.app_blocked_at IS NULL
-                                    LIMIT 1"""), {"r": KASSE}).scalar()
-    assert groups() == [str(SCHWIMMEN)] == groups(insider)  # auch wer die private sieht, erfährt nichts von ihr
+    assert groups() == []  # das Recht verlangt eine Freigabe, und es gibt keine
 
 
 def test_zu_grosses_paket_bricht_die_api_selbst_ab(client):

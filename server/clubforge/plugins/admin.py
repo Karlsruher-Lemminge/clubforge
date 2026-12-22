@@ -420,17 +420,19 @@ def _set_roles(conn: Connection, plugin: UUID, m: Manifest, roles: dict[str, Rol
 
 
 def _set_groups(conn: Connection, plugin: UUID, ids: list[UUID]) -> None:
-    # bisher freigegeben und inzwischen privat oder archiviert: fällt still heraus, wie bei den Rollen
+    # Bisher ausgewählt und inzwischen privat oder archiviert: bleibt stehen, bis der Admin es abwählt. Fiele die letzte
+    # Zeile still weg, wäre das Plugin plötzlich gar nicht mehr beschränkt (`cf_plugin_groups`).
     before = set(conn.execute(text("SELECT rudel_id FROM plugin_group WHERE plugin_id = :p"), {"p": plugin}).scalars())
     open_ = set(conn.execute(text("""SELECT id FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
                              AND archived_at IS NULL"""), {"i": ids}).scalars())
-    if set(ids) - open_ - before:
+    keep = open_ | (set(ids) & before)
+    if set(ids) - keep:
         raise Problem(422, "invalid_rudel", say_group("detail.plugin_group_not_allowed",
                                                       "Private und archivierte {other} lassen sich nicht freigeben"))
     conn.execute(text("DELETE FROM plugin_group WHERE plugin_id = :p"), {"p": plugin})
-    if open_:
+    if keep:
         conn.execute(text("INSERT INTO plugin_group (plugin_id, rudel_id) VALUES (:p, :r)"),
-                     [{"p": plugin, "r": r} for r in open_])
+                     [{"p": plugin, "r": r} for r in keep])
 
 
 def _snapshot(conn: Connection, plugin: UUID) -> dict:

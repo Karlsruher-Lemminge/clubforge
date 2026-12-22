@@ -9,7 +9,6 @@ from ..auth import CurrentPrincipal
 from ..db import tx
 from . import registry
 from .manifest import Manifest
-from .scopes import SCOPES
 
 router = APIRouter(prefix="/api/v1/plugins")
 
@@ -21,19 +20,26 @@ def allowed(rights: Items[str], roles: Items[str]) -> bool:
                for r in rights if r != "plugin")
 
 
+def write_by(rights: Items[str], roles: Items[str]) -> dict[str, bool]:
+    """Wodurch die Person schreibt; mit `group_ids` leitet die App daraus ab, wo sie ein Formular zeigt (Fälle:
+    tests/plugin_records/owners.json). Eine Rolle ersetzt die Mitgliedschaft in einer Gruppe, nie die Freigabe."""
+    by_role = any(f"role:{r}" in rights for r in roles)
+    return {"write": allowed(rights, roles), "write_by_role": by_role,
+            "write_needs_edit": "editors" in rights and not by_role and not {"author", "viewers"} & set(rights)}
+
+
 def _collections(m: Manifest, roles: Items[str]) -> dict[str, dict]:
     """Nur was die Person lesen oder schreiben darf; wer sonst was darf, verrät die Antwort nicht."""
-    return {name: {"schema": c.schema_, "owner": c.owner, "sync": c.sync, "write": allowed(c.write, roles)}
+    return {name: {"schema": c.schema_, "owner": c.owner, "sync": c.sync, **write_by(c.write, roles)}
             for name, c in m.collections.items() if allowed(c.read, roles) or allowed(c.write, roles)}
 
 
 def _group_ids(conn: Connection, x: registry.Plugin) -> list[str] | None:
-    """Freigegebene Gruppen, die die Person selbst sieht (RLS), private nie. None: Kein wirksames Recht hängt an einer
-    Freigabe; eine leere Liste heißt dagegen: keine."""
-    if not any(SCOPES[s].groups for s in x.scopes):
-        return None
-    return [str(i) for i in conn.execute(text("""SELECT id FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
-                                                 ORDER BY id"""), {"i": list(x.group_ids)}).scalars()]
+    """Freigegebene Gruppen, die die Person selbst sieht (RLS), private nie. None: nicht beschränkt; eine leere Liste
+    heißt dagegen keine, auch wenn alle ausgewählten inzwischen privat sind."""
+    ids = conn.execute(text("SELECT cf_plugin_groups(:p)"), {"p": x.id}).scalar()
+    return None if ids is None else [str(i) for i in conn.execute(
+        text("SELECT id FROM rudel WHERE id = ANY(:i) ORDER BY id"), {"i": ids}).scalars()]
 
 
 @router.get("")
