@@ -67,7 +67,7 @@ service_namespace  namespace text PK, account_id uuid NULL → service_account O
 plugin             id uuid PK, slug text UNIQUE → service_namespace, account_id uuid UNIQUE → service_account,
                    status text ('enabled','disabled','removing'), active_version uuid NULL → plugin_version,
                    pending_version uuid NULL → plugin_version, scopes text[] (erteilt), scopes_ever text[] (je erteilt, wächst nur), connect_hosts text[] (bestätigt),
-                   service_url text NULL, installed_by uuid NULL → member, created_at, updated_at
+                   service_url text NULL, public boolean DEFAULT false (nur bei `identity: none`), installed_by uuid NULL → member, created_at, updated_at
 plugin_version     id uuid PK, plugin_id → plugin ON DELETE CASCADE, version text, manifest jsonb, sha256 text,
                    uploaded_by uuid NULL → member, created_at, UNIQUE (plugin_id, version)
 plugin_role        plugin_id, role text, club_role text NULL, member_id uuid NULL → member; genau eins von beiden gesetzt
@@ -214,7 +214,7 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 | `GET ""` | Liste mit Status, Fassung, Rechten, offenen Löschungen, Ablauf des Tokens und Zustand des Webhooks |
 | `POST ""` | Upload (`application/json` oder `application/zip`, Rohdaten) → `201 {id, slug, version, state, manifest, widened}`; `widened` aus `changes.widened`, `state` ist `review` oder `active` |
 | `POST /{slug}/approve` | `{scopes, connect_hosts, roles, group_ids, service_url?}` → Token und Webhook-Geheimnis einmalig, wenn ein Dienst da ist. `connect_hosts` mit einem Host aus `own_hosts` → 422 |
-| `PATCH /{slug}` | `{status?, roles?, group_ids?, scopes?, connect_hosts?, service_url?}`; Rechte und Hosts nur, soweit das aktive Manifest sie nennt |
+| `PATCH /{slug}` | `{status?, roles?, group_ids?, scopes?, connect_hosts?, service_url?, public?}`; Rechte und Hosts nur, soweit das aktive Manifest sie nennt |
 | `POST /{slug}/token` | neues Token, einmalig in der Antwort; bisherige gelten noch 24 Stunden, mit `{revoke: true}` sofort nicht mehr |
 | `POST /{slug}/webhook-secret` | neues Geheimnis, einmalig in der Antwort, gilt sofort |
 | `POST /{slug}/webhook/enable` | nach Fehlern abgeschaltetes Abo wieder einschalten, Zähler auf 0 |
@@ -234,7 +234,8 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 | `POST /{slug}/token` | `identity.token` | 1d; ohne Zustimmung `403 consent_required` |
 | `GET, PUT, DELETE /{slug}/consent` | – | 1d |
 | `POST /{slug}/open` | – | 1d legt den Einmal-Code an, 2c benutzt ihn: `{page, target?}` → `{url}` mit `#<code>`. Bei `identity: none` `409 identity_none`, ohne eine Zeile zu schreiben |
-| `GET /{slug}/public?page=` | – | 1d, **ohne Anmeldung und nur bei `identity: none`**, sonst 404: `slug, version, name, page {title, path}, settings`; setzt kein Cookie |
+| `GET /{slug}/access` | `access.token` | 1d, angemeldet, nur bei `identity: none`, sonst `409 identity_required`: `{token, expires_at}` ohne Personenbezug |
+| `GET /{slug}/public?page=` | – | 1d, nur bei `identity: none`, sonst 404. Verlangt den Zugang aus `/access`, sonst `401 access_required`; ohne ihn nur, wenn der Admin das Plugin öffentlich geschaltet hat. `slug, version, name, page {title, path}, settings, access?`; liest und setzt kein Cookie |
 | `POST /{slug}/session` | – | 2c: `{code}` → `{token, expires_at, display_name}` |
 | `GET /{slug}/records/{collection}` | `records.list` | 1c |
 | `GET, PUT, DELETE /{slug}/records/{collection}/{id}`, `POST /{slug}/records/{collection}` | `records.get/put/delete` | 1c |
@@ -243,8 +244,25 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 | `GET /{slug}/stats/series`, `/stats/commitments` | `stats.*` | 3c, nur für `Manifest.stats.visible_to` |
 
 **Ohne Identität (`identity: none`)** entsteht nirgends eine Zeile mit `member_id`: kein Einmal-Code, keine Plugin-Sitzung, keine Zustimmung, kein `plugin_subject`.
-Die App baut `/plugins/open#anonym/<slug>/<seite>` selbst, ohne die API zu fragen. Die Host-Seite holt `GET /{slug}/public`, zeigt „Du benutzt ‹Plugin› ohne Namen“
-statt „Weiter als ‹Name›“ und kennt keine Sitzung. Wer den Link hat, kann die Seite öffnen, auch ohne Mitglied zu sein; die Installation sagt das.
+
+**Zugang ohne Person** (`plugins/anonymous.py`, 1d), damit nur Mitglieder ein anonymes Plugin benutzen:
+
+- JWT mit dem Schlüssel des vorhandenen JWKS (EdDSA), Inhalt **nur** `aud = "plugin-anonym:<slug>"` und `exp`. Kein `sub`, `iat`, `jti` und keine Fassung.
+- **Festes Zeitraster:** `exp = (jetzt // 3600) * 3600 + 7200`, gilt also ein bis zwei Stunden. Ed25519 signiert gleiche Daten gleich, alle im selben Fenster bekommen Byte für Byte denselben Wert.
+  Kürzer wäre schlechter: Weniger Personen teilten ihn, und eine lange Nachricht überlebte ihn nicht.
+- `GET /{slug}/access` prüft Anmeldung und App-Sperre und gibt ihn aus. Keine Zeile, kein Audit-Eintrag, keine eigene Protokollzeile; `Cache-Control: no-store`.
+- **Handy:** Die App öffnet `/plugins/open#anonym/<slug>/<seite>/<zugang>`. Das Fragment erreicht keinen Server. Die Host-Seite entfernt es aus der Adresse und holt
+  `GET /{slug}/public` mit `Authorization: Bearer <zugang>` und `credentials: 'omit'`. Erneuern kann sie ihn nicht: nach Ablauf antwortet `access.token` mit
+  `unavailable`, der eingegebene Text bleibt stehen und die Seite bittet, das Plugin aus der App neu zu öffnen. Im Web erneuert ihn die App.
+- Die Host-Seite zeigt „Du benutzt ‹Plugin› ohne Namen“ statt „Weiter als ‹Name›“ und kennt keine Sitzung.
+- **Dienst:** Das Paket holt den Zugang mit `access.token` und schickt ihn als `Authorization: Bearer`. Der Dienst prüft Signatur, `aud` und `exp`. Er weiß dann, dass jemand aus dem
+  Verein schreibt, nicht wer. Der Zugang ist kein Einmal-Wert, Grenzen für die Menge setzt der Dienst also für alle zusammen.
+- Jeder andere Endpunkt, der Sync und ein Dienst mit `aud = "plugin:<slug>"` lehnen ihn ab.
+- **Öffentlich schalten:** `plugin.public` (Standard aus), nur bei `identity: none`, sonst 422; Audit `plugin.public`. Dann antwortet `GET /{slug}/public` auch ohne Zugang und legt einen
+  frischen bei; der Dienst prüft unverändert. Die Verwaltung warnt: „Jede Person mit dem Link kann schreiben“. Wechselt das Plugin zu `identity: required`, geht der Schalter aus.
+
+**Grenze, so auch in der Oberfläche und in `docs/plugins/`:** Die Anfrage an `GET /{slug}/access` ist angemeldet. Zugriffsprotokolle des Webservers können zeigen, wann welche IP-Adresse
+sie gestellt hat, und die Betriebsperson könnte das mit der Zeit einer Einsendung vergleichen. clubforge speichert dazu nichts, verspricht aber keine Anonymität gegenüber dem Betrieb.
 
 Felder der Antworten sind die der Brücke (`Result<M>`), Namen in snake_case. Der Host reicht sie unverändert durch; `openPlugin` prüft sie gegen das Schema.
 Statt der Mitglieds-ID steht überall die Kennung des Plugins (`subject`, in der Statistik `stats_subject`); einzige Ausnahme ist `member_id` im Plugin-Token mit dem Recht `members:read`. Codes der API übersetzt der Handler in `ERROR_CODES`; unbekannte
@@ -315,12 +333,12 @@ werden `rejected` mit `details.problem`.
 | 1a Registrierung (beide Kennungen), baut auf 1d Schritt 1 | `plugins/registry.py`, `plugins/admin.py`, `apps/mobile/app/admin/plugins.tsx` | `integrations.py`, `webhooks.py`, `lifecycle.py`, `member_sync.py` |
 | 1b Layout und Stellen | wartet auf den Entwurf zur Navigation; Blöcke `ui.form`, `ui.table` als Komponenten gehen vorher | `packages/core/src/extensions.ts` |
 | 1c Sammlungen | `plugins/records.py`, Command `ext.submit` | `integrations.py` (Schreibweg), `authz.py`, `commands.py`, `lifecycle.py` |
-| 1d Paket und Brücke | `plugins/package.py`, `serve.py`, `session.py`, `tokens.py`, `consent.py` (samt `ConsentRevoked`), `apps/mobile/src/plugins/*`, `apps/mobile/app/erweiterung/[slug]/[seite].tsx` | beide Caddyfiles, `sw.js`, `auth.py` |
+| 1d Paket und Brücke | `plugins/package.py`, `serve.py`, `session.py`, `tokens.py`, `anonymous.py`, `consent.py` (samt `ConsentRevoked`), `apps/mobile/src/plugins/*`, `apps/mobile/app/erweiterung/[slug]/[seite].tsx` | beide Caddyfiles, `sw.js`, `auth.py` |
 | 2a Bot, Zusagen lesen | `plugins/bot.py`, `plugins/commitments.py` | `integrations.py`, `webhooks.py` (`_commitment`), `events.py`, `news.py`, `authz.py`, Streams, `test_contract.py` |
 | 2b Im Namen von | `plugins/act.py`, Bestätigungsdialog | `commands.py` (`run_for_plugin`), `outbox.py` (`via_plugin_id`) |
 | 2c Handy-Übergabe | `/plugins/open` (eigener kleiner Build aus `plugin-host`) | `src/plugins/*` (native Fassung) |
 | 2d Container und Ausgang | `deploy/plugin.sh`, `plugins/egress.py`. **Zuerst** Gateway und DNS messen (§ 8.3) | Caddyfiles, `webhooks.py` (`CF_PLUGIN_INTERNAL_HOSTS`), Backup |
-| 2e Doku und Vorlagen | `docs/plugins/`, `plugins/vorlagen/`, `scripts/plugin.py` | CI |
+| 2e Doku und Vorlagen. Die Dienst-Vorlage prüft je nach `identity` das Plugin-Token oder den Zugang ohne Person (§ 4) | `docs/plugins/`, `plugins/vorlagen/`, `scripts/plugin.py` | CI |
 | 3a, 3b, 3c Referenz-Plugins | `plugins/beispiele/<id>/`; 3c dazu `plugins/stats.py` | keine Zeile im Kern, die nur sie brauchen |
 | 3d Bot im Chat | `plugins/chat.py` | `chats.py`, `delivery.py`, `moderation.py`, Streams |
 
@@ -339,7 +357,7 @@ Policies von `extension_record` bleiben. Vertrauliches (`sync: false`) nie als C
 5. Abschalten während einer offenen Seite: nächster Aufruf scheitert mit `unavailable`.
 6. Eingeschränkte Teilnehmerliste: keine Person über `GET /commitments`, `CommitmentChanged` oder `stats:pseudonymous`, auch nach nachträglicher Einschränkung und bei schon wartenden Webhooks.
 7. `subject` und `stats_subject` derselben Person lassen sich über keine Antwort verbinden.
-8. Plugin mit `identity: none`: kein Endpunkt unter `/{slug}/` außer `public` antwortet mit Daten; nach Öffnen und Benutzen steht in keiner Tabelle eine neue Zeile mit
+8. Plugin mit `identity: none`: kein Endpunkt unter `/{slug}/` außer `access` und `public` antwortet mit Daten; nach Öffnen und Benutzen steht in keiner Tabelle eine neue Zeile mit
    `member_id`; Server-Protokolle nennen keine Person.
 9. Zurückrollen auf eine Fassung mit weniger Rechten: Die übrigen erteilten wirken sofort nicht mehr, auch nicht für das Dienstkonto.
 
@@ -489,6 +507,8 @@ Jede Zeile braucht den genannten Test; ohne ihn ist der Strang nicht fertig.
 | 1d | Zustimmung zu `commitments:read` unter **Profil › Plugins**, auch ohne Seite | Plugin nur mit Dienst: Person stimmt zu, danach liefert `consent.granted` wahr |
 | 1d | Handler von `identity.token` ruft `ui.dialog()` erst vor der Zustimmung | drei Aufrufe zugleich → ein Dialog, drei gleiche Tokens |
 | 1d | ohne Identität keine Zeile mit `member_id` | Zeilen aller Tabellen mit `member_id` vor und nach Öffnen vergleichen |
+| 1d | Zugang ohne Person | zwei Personen im selben Fenster bekommen dieselben Bytes, Inhalt genau `aud` und `exp`; App-gesperrt → abgelehnt; kein Audit-Eintrag; andere API-Endpunkte und PowerSync lehnen ihn ab |
+| 1d | `GET /{slug}/public` nur mit Zugang | ohne, abgelaufen, für ein anderes Plugin → 401; nach dem Öffentlichschalten ohne Zugang → 200 |
 | 1d | `context.target` aus `?ziel=`, `context.settings` nur mit `page: true` | Geheimnis und nicht freigegebene Einstellung kommen nie an |
 
 ### 9.2 Welle 2
@@ -501,7 +521,8 @@ Jede Zeile braucht den genannten Test; ohne ihn ist der Strang nicht fertig.
 | 2a | `WaitlistPromoted` als `waitlist` → `going` | Absage lässt jemanden nachrücken → zwei Meldungen |
 | 2a | `notify:roles` ohne Identität; `url` nach `APP_PATH` | Kummerkasten erreicht seine Rolle, Antwort und Fehler nennen keine Person und keine Anzahl; `/.//example.org` → 422 |
 | 2b | `run_for_plugin`, Übersetzung je Command | UUIDv4 und zu alter Schlüssel abgelehnt; `/commands` lehnt den abgeleiteten Schlüssel weiter ab; Antwort und Wiederholung von `occurrence.set_responsibles` ohne Mitglieds-IDs |
-| 2c | Sitzung für alle Seiten des Plugins; anonyme Übergabe | Wechsel der Seite ohne neuen Code; ohne Identität kein `POST` |
+| 2c | Sitzung für alle Seiten des Plugins; anonyme Übergabe mit Zugang | Wechsel der Seite ohne neuen Code; ohne Identität kein `POST` und kein Cookie in Anfragen der Host-Seite; Zugang fehlt danach in der Adresszeile; nach Ablauf bleibt der Text stehen |
+| 2e | Dienst-Vorlage für anonyme Plugins | ohne Zugang, abgelaufen, mit falschem `aud` und mit einem Plugin-Token → 401; Anleitung nennt die Grenze zu Zugriffsprotokollen |
 | 2d | 3xx des Dienstes sperren, Cookie und `X-Forwarded-For` entfernen | Testdienst antwortet 302 auf `/api/…` und auf den Nachbarn → 502, dort kommt nichts an |
 | 2d | nur Port 443, kein SMTP | Verbindung zu `<host>:587` abgelehnt; Rezept nennt die Grenze |
 
@@ -509,9 +530,11 @@ Jede Zeile braucht den genannten Test; ohne ihn ist der Strang nicht fertig.
 
 Die Form steht in `protocol.ts` (`stats.series`). Regeln für den Server:
 
-- **Nur ganze, abgeschlossene Zeiträume** in der Zeitzone des Vereins, `from` und `to` in der Form von `period` (`2026-10`, `2026-Q4`, `2026`). Passt die Form nicht oder läuft der
+- **Nur ganze, abgeschlossene Zeiträume** in der Zeitzone des Vereins, `from` und `to` in der Form von `period` (`2026-W42` nach ISO, `2026-10`, `2026-Q4`, `2026`). Passt die Form nicht oder läuft der
   Zeitraum noch: 422. Tägliches Abfragen eines laufenden Monats zeigte sonst einzelne Personen als Differenz.
-- **Fünf-Personen-Grenze je Serie, Monat und Wert.** Was dort fehlt, fehlt auch in Quartal, Jahr und `totals`; jede größere Zahl ist also aus veröffentlichten Teilen
+  Die Seite der Trainingsstatistik sagt, dass der laufende Zeitraum fehlt und bis wann die Zahlen reichen.
+- **Fünf-Personen-Grenze je Serie, Wert und Baustein.** Baustein ist die Kalenderwoche, an der Monatsgrenze geteilt, weil Wochen und Monate nicht ineinander aufgehen. Was dort fehlt, fehlt auch in
+  Woche, Monat, Quartal, Jahr und `totals`; jede größere Zahl ist also aus veröffentlichten Teilen
   berechnet. Sonst ergäbe Quartal minus zwei Monate den verdeckten dritten. Quoten in Zehnerstufen; `null`, wenn Zähler oder Rest unter fünf Personen liegt.
 - `people` zählt verschiedene Personen und lässt sich nicht addieren; dafür gibt es `totals`. Aus Überschneidungen bleiben kleine Anzahlen ohne Personenbezug ablesbar. Das ist hingenommen.
 - `members`: heutige Zahl der gelisteten Mitglieder im Verein oder in `rudel_id`. `occupancy` nur über Termine mit Platzgrenze. `lead_*`: Median in ganzen Tagen.
@@ -520,5 +543,5 @@ Die Form steht in `protocol.ts` (`stats.series`). Regeln für den Server:
 - **Namen (offen):** Kommt ein Recht dafür, verlangt es zusätzlich `stats:pseudonymous` und füllt nur das schon vorgesehene Feld `name` in `stats.commitments`; `person` bleibt `stats_subject`. Weder
   Tabelle noch Brücke ändern sich. Bis zur Entscheidung fehlt das Feld immer.
 
-Tests: Quartal minus Monate ergibt den verdeckten Monat nicht; `totals` minus Zeilen ergibt die verdeckte Serie nicht; ein laufender Monat → 422; Nachgerückte zählen; Anonymisierte erzeugen
+Tests: Quartal minus Monate ergibt den verdeckten Monat nicht, Monat minus Wochen die verdeckte Woche nicht; `totals` minus Zeilen ergibt die verdeckte Serie nicht; ein laufender Monat → 422; Nachgerückte zählen; Anonymisierte erzeugen
 keine Zeile in `plugin_subject`; der Vorstand sieht alle Auswertungen des Referenz-Plugins nur mit `stats:read`.

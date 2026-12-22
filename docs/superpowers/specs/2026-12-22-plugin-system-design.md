@@ -239,7 +239,7 @@ Zustimmung der Person und Recht der Person; RLS, Schreibsperre und Verhaltensreg
 `"identity": "none"` gilt **für das ganze Plugin**, nicht je Seite. Sonst könnte eine angemeldete Seite die Kennung an die anonyme weiterreichen.
 Die Brücke liefert nur Sprache und Farben, kein Token, keine Kennung, keinen Referrer. Sammlungen, `ext.submit`, `act` und die Knöpfe in Karten sind
 nicht nutzbar, der Versand geht direkt an den Dienst. Die App zeigt an, dass das Plugin nicht erfährt, wer schreibt. Ehrlich dokumentiert wird:
-Webserver-Protokolle können IP-Adressen enthalten.
+Webserver-Protokolle können IP-Adressen enthalten. Zugang nur für Mitglieder: § 14.
 
 ## 7. Eigene Apps in der Web-UI
 
@@ -405,6 +405,8 @@ Am 2026-12-22 von der Koordination entschieden, vom Auftraggeber nicht einzeln b
 - **Updates:** Jede Ausweitung braucht eine neue Bestätigung, nicht nur neue Rechte.
 - **Statistik:** `stats:read` reicht für den Vorstand: Gesamtzeile, Mitgliederzahl, Quoten in Stufen, Vorlauf; kleine Werte fehlen, nur ganze Zeiträume. **Offen beim Auftraggeber:** ob der
   Vorstand Namen sehen darf. Bis dahin ohne.
+- **Zugang zu Plugins ohne Identität:** nur aus der angemeldeten App, mit einem signierten Nachweis, der nur Plugin und Ablauf nennt und für alle im selben Zeitfenster gleich ist. Der
+  Dienst prüft ihn. Der Admin kann ein solches Plugin ausdrücklich öffentlich schalten (Standard aus).
 - **Rollen benachrichtigen** (`notify:roles`) geht auch ohne Identität. **Kein Mail-Ausgang** für Dienste in v1.
 - **`ConsentRevoked`:** Der Widerruf unter **Profil › Plugins** geht immer an den Dienst und nennt, was entzogen wurde (`kind`, `scope`).
 - **Ausgang ins Internet:** Netz `internal`; Ziele nennt das Manifest (`service.egress_hosts`), freigeben kann sie nur die Betriebsperson über `plugin.sh`,

@@ -80,6 +80,7 @@ Der Desktop bleibt deshalb in Version 1 beim System-Browser.
 | § 8 „kleine Werte zusammengefasst“ | Werte aus weniger als fünf Personen **fehlen**, auch in größeren Summen; nur ganze, abgeschlossene Zeiträume, Quoten in Zehnerstufen | aus Summen und Differenzen ließen sie sich sonst ausrechnen |
 | § 8 Verlauf je Person vollständig | ohne Termine mit eingeschränkter Teilnehmerliste; ihre Anzahl wird genannt | sonst umginge die Statistik die Einschränkung |
 | § 6.2 und § 8 frei kombinierbar | `stats:pseudonymous` nie zusammen mit `commitments:read` oder `act:commitment.set` | Zeitpunkt und Muster der Zusagen verbinden die beiden Kennungen. Gilt auch gegen früher erteilte Rechte |
+| § 6.4 „kein Token“ ohne Identität | `access.token`: Nachweis ohne Person, nur Plugin und Ablauf, im selben Zeitfenster für alle gleich | sonst könnte jede Person mit dem Link schreiben, auch von außerhalb des Vereins |
 | § 3.2 Zustimmung bei neuen Rechten | bei jeder Ausweitung | auch Lesekreise, Hosts und Identität geben mehr preis |
 | § 6.1 Personen und Rollen benachrichtigen als ein Recht | `notify:roles` getrennt, auch ohne Identität | ein anonymer Kummerkasten erreichte sonst niemanden |
 | § 7.2 ohne Statistik-Methode | `stats.series`, `stats.commitments` | die Trainingsstatistik hat keinen Dienst und käme sonst nicht an ihre Daten |
