@@ -135,7 +135,7 @@ test('Sitzungs-Cookie: neuer Name, altes wird umgeschrieben, Abmelden löscht be
   const code = /\b(\d{6})\b/.exec(await loginMail(PERSONAS.ole, since))![1];
   await page.getByTestId('login-code-input').fill(code);
   await page.getByTestId('login-code-submit').click();
-  await expectCalendar(page);
+  await expectHome(page);
   const [first, ...rest] = await session();
   expect(first.name).toBe('__Host-cf_session');
   expect(rest).toEqual([]);
@@ -144,7 +144,7 @@ test('Sitzungs-Cookie: neuer Name, altes wird umgeschrieben, Abmelden löscht be
   await ctx.clearCookies({ name: '__Host-cf_session' });
   await ctx.addCookies([{ name: 'cf_session', value: first.value, url: process.env.CF_BASE_URL!, httpOnly: true, secure: true, sameSite: 'Lax' }]);
   await page.reload();
-  await expectCalendar(page);
+  await expectHome(page);
   await expect.poll(session).toEqual([first]);
 
   await page.getByTestId('nav-profil').click();
