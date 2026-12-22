@@ -377,6 +377,7 @@
   "Unbekanntes Format": "Unknown format",
   "Der Text enthält unzulässige Zeichen": "The text contains invalid characters",
   "Dieses Recht geht nicht zusammen mit einem anderen verlangten": "This permission cannot be combined with another one requested",
+  "Ein Geheimnis geht nie an das Web-Paket": "A secret is never passed to the web package",
   "Ausgehende Ziele gibt es nur für einen Container neben clubforge": "Outgoing targets exist only for a container next to clubforge",
   "Hier fehlt eine Zahl": "A number is missing here",
   "Der Wert passt nicht zum Typ": "The value does not match the type",

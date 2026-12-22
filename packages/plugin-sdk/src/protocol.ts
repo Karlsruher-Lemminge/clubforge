@@ -90,31 +90,54 @@ const occurrence = s.object({
   maybe: s.integer(0, 1_000_000),
   waitlist: s.integer(0, 1_000_000),
 });
-/** Zählung je Serie und Zeitraum; Werte aus weniger als fünf Personen sind `null` */
+/**
+ * Statistik ohne Personen. Ein Wert aus weniger als fünf Personen ist `null` und fehlt auch in jeder größeren Zahl
+ * (Quartal, Jahr, `totals`), sonst ließe er sich als Differenz ausrechnen. Quoten in Zehnerstufen; `null`, wenn Zähler
+ * oder Rest aus weniger als fünf Personen bestehen.
+ */
 const count = s.nullable(s.integer(0, 100_000_000));
-const seriesRow = s.object({
-  event_id: uuid,
-  title: s.string(200),
-  rudel_ids: s.array(uuid, 100),
-  period: s.string(10, { min: 4, pattern: '^\\d{4}(-\\d\\d(-\\d\\d)?)?$' }),
+const rate = s.nullable(s.integer(0, 100));
+const days = s.nullable(s.integer(0, 3650));
+const period = s.string(7, { min: 4, pattern: '^\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$' });
+const measures = {
+  period,
   occurrences: s.integer(0, 1_000_000),
   cancelled: s.integer(0, 1_000_000),
-  capacity: s.nullable(s.integer(0, 100_000_000)),
   going: count,
   people: count,
   declined_late: count,
   attended: count,
-});
-const commitmentRow = s.object({
-  person: uuid,
-  occurrence_id: uuid,
+  /** Zusagen im Verhältnis zu den Plätzen, nur über Termine mit Platzgrenze */
+  occupancy: rate,
+  decline_rate: rate,
+  attendance_rate: rate,
+  /** Median der ganzen Tage zwischen Zu- bzw. Absage und Beginn */
+  lead_going: days,
+  lead_declined: days,
+};
+const seriesRow = s.object({
   event_id: uuid,
-  status: s.oneOf(['going', 'maybe', 'declined', 'waitlist', 'removed']),
-  previous: s.nullable(s.string(20)),
-  at: iso,
+  title: s.string(200),
+  rudel_ids: s.array(uuid, 100),
+  ...measures,
 });
+/** Alle Serien eines Zeitraums; `omitted` zählt Termine, deren Zahlen wegen der Fünf-Personen-Grenze fehlen */
+const totalRow = s.object({ ...measures, omitted: s.integer(0, 1_000_000) });
+const commitmentRow = s.object(
+  {
+    /** Eigene Kennung nur für die Statistik, nie die aus dem Token */
+    person: uuid,
+    occurrence_id: uuid,
+    event_id: uuid,
+    status: s.oneOf(['going', 'maybe', 'declined', 'waitlist', 'removed']),
+    previous: s.nullable(s.string(20)),
+    at: iso,
+  },
+  // Vorgesehen für ein eigenes Recht, das es noch nicht gibt; bis dahin fehlt das Feld immer
+  { name: s.string(200) },
+);
 
-/** Ohne Identität liefert der Host nur `plugin`, `locale` und `theme`. */
+/** Ohne Identität liefert der Host nur `plugin`, `locale`, `theme` und `settings`; die sind für alle gleich. */
 const context = s.object(
   {
     plugin: s.object({ id: slug, version: s.string(40) }),
@@ -130,6 +153,11 @@ const context = s.object(
     viewport: s.object({ width: s.integer(0, 100_000), height: s.integer(0, 100_000) }),
     /** Objekt, an dem die Stelle hängt (Termin, Gruppe) */
     subject: owner,
+    /** Was die Seite zeigen soll, aus `?ziel=` ihrer Adresse in der App (etwa der Beleg hinter einer Benachrichtigung).
+     * Kommt aus einem Link, also prüfen wie jede Eingabe. */
+    target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }),
+    /** Einstellungen, die das Manifest mit `page: true` für das Web-Paket freigibt */
+    settings: s.data(),
   },
 );
 
@@ -168,9 +196,14 @@ const method = <P, R>(params: Schema<P>, result: Schema<R>, opts: Partial<Pick<M
 
 const none = s.object({});
 
+/** Pfad in der App: kein leerer Teil (`//host`), keiner mit Punkt am Anfang (`/.//host`), nichts unter `/plugins` und
+ * `/api`, auch nicht groß geschrieben. Dieselbe Regel gilt für `url` bei `POST /notify`. */
+export const APP_PATH =
+  '^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$';
+
 export const METHODS = {
   'context.get': method(none, context, { anonymous: true }),
-  // Vor der ersten Weitergabe fragt die App die Person, daher interaktiv
+  // Vor der ersten Weitergabe fragt die App die Person, daher interaktiv. Gleichzeitige Abrufe teilt der Host
   'identity.token': method(none, s.object({ token: s.string(4000), expires_at: iso }), { interactive: true }),
   'records.list': method(
     s.object({ collection: slug }, { owner, mine: s.boolean(), cursor, limit: s.integer(1, 200) }),
@@ -191,11 +224,18 @@ export const METHODS = {
   'groups.list': method(none, s.object({ groups: s.array(s.object({ id: uuid, name: s.string(200) }), 1000) }), { scope: 'groups:read' }),
   // Fehlt im Entwurf § 7.2, ohne sie kommt ein Plugin ohne Dienst nicht an die Statistik (ADR 0004)
   'stats.series': method(
-    s.object({ from: iso, to: iso, period: s.oneOf(['month', 'quarter', 'year']) }, { rudel_id: uuid }),
-    s.object({ rows: s.array(seriesRow, 5000), attendance: s.boolean() }),
+    // Ganze, abgeschlossene Zeiträume von `from` bis einschließlich `to` (2026-10, 2026-Q4, 2026): Aus frei gewählten
+    // Tagen ließen sich einzelne Personen als Differenz ablesen
+    s.object({ period: s.oneOf(['month', 'quarter', 'year']), from: period, to: period }, { rudel_id: uuid }),
+    s.object({ members: count, attendance: s.boolean(), rows: s.array(seriesRow, 5000), totals: s.array(totalRow, 500) }),
     { scope: 'stats:read' },
   ),
-  'stats.commitments': method(s.object({ from: iso, to: iso }, { cursor }), s.object({ rows: s.array(commitmentRow, 5000), next_cursor: s.nullable(cursor) }), {
+  'stats.commitments': method(s.object({ from: iso, to: iso }, { cursor }), s.object({
+    rows: s.array(commitmentRow, 5000),
+    next_cursor: s.nullable(cursor),
+    /** Termine im Zeitraum, die fehlen, weil nur Verantwortliche ihre Teilnehmerliste sehen */
+    restricted: s.integer(0, 1_000_000),
+  }), {
     scope: 'stats:pseudonymous',
   }),
   // `key` (UUIDv7) macht eine Wiederholung nach `offline` oder `timeout` folgenlos
@@ -205,8 +245,7 @@ export const METHODS = {
   }),
   'ui.toast': method(s.object({ text: s.string(200, { min: 1 }) }, { kind: s.oneOf(['info', 'success', 'error']) }), none, { anonymous: true }),
   'ui.resize': method(s.object({ height: s.integer(0, 20_000) }), none, { anonymous: true }),
-  // Pfad in der App, nie `//host` (wie `url` bei POST /notify)
-  'ui.navigate': method(s.object({ path: s.string(200, { min: 1, pattern: '^/(?:[A-Za-z0-9_?=&.-][A-Za-z0-9/_?=&.-]*)?$' }) }), none, { anonymous: true }),
+  'ui.navigate': method(s.object({ path: s.string(200, { min: 1, pattern: APP_PATH }) }), none, { anonymous: true }),
   // Die App zeigt das vollständige Ziel und fragt nach: die Adresse könnte Daten tragen
   'ui.openExternal': method(s.object({ url: s.string(500, { min: 10, pattern: '^https://[A-Za-z0-9.-]+(:\\d+)?([/?#][^\\s]*)?$' }) }), none, {
     anonymous: true,

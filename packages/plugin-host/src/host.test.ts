@@ -127,7 +127,7 @@ describe('Prüfung', () => {
   it('ohne Identität gibt es weder Kennung noch Daten noch Kontext zum Objekt', async () => {
     const { connect: open } = setup({ plugin: { identity: 'none' }, handlers: answers });
     const b = await open();
-    expect(Object.keys(await b.call('context.get', {})).sort()).toEqual(['locale', 'plugin', 'theme']);
+    expect(Object.keys(await b.call('context.get', {})).sort()).toEqual(['locale', 'plugin', 'settings', 'theme']);
     const free = ['context.get', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.toast'];
     for (const c of fixtures.calls) expect(await code(call(b, c.method, c.params)), c.method).toBe(free.includes(c.method) ? 'ok' : 'identity_none');
   });
@@ -136,7 +136,7 @@ describe('Prüfung', () => {
     const b = await open();
     const seen = new Promise<Context>((r) => b.on('context.changed', r));
     host.setContext(fixtures.calls[0].result as unknown as Context);
-    expect(Object.keys(await seen).sort()).toEqual(['locale', 'plugin', 'theme']);
+    expect(Object.keys(await seen).sort()).toEqual(['locale', 'plugin', 'settings', 'theme']);
   });
   it('verlangt das Recht der Methode, bei act je Command', async () => {
     const b = await setup({ plugin: { scopes: ['act:commitment.set'] }, handlers: answers }).connect();
@@ -166,15 +166,78 @@ describe('Prüfung', () => {
     expect(await code(b.call('events.list', fixtures.calls[6].params as Params<'events.list'>))).toBe('unavailable');
     expect(onError).toHaveBeenCalledTimes(2);
   });
+  it('gleichzeitige Tokenabrufe teilen sich einen', async () => {
+    // so langsam wie ein Abruf vom Server; sonst ist der erste fertig, bevor der zweite ankommt
+    const token = vi.fn<NonNullable<Handlers['identity.token']>>(async (p, ui) => {
+      await new Promise((r) => setTimeout(r, 20));
+      return answers['identity.token']!(p, ui);
+    });
+    const b = await setup({ handlers: { ...answers, 'identity.token': token } }).connect();
+    const results = await Promise.all([1, 2, 3].map(() => b.call('identity.token', {})));
+    expect(new Set(results.map((r) => r.token)).size).toBe(1);
+    expect(token).toHaveBeenCalledTimes(1);
+    // danach wieder frisch, auch nach einem Fehler
+    token.mockImplementationOnce(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      throw new BridgeError('rejected');
+    });
+    expect(await Promise.all([1, 2].map(() => code(b.call('identity.token', {}))))).toEqual(['rejected', 'rejected']);
+    expect(await code(b.call('identity.token', {}))).toBe('ok');
+    expect(token).toHaveBeenCalledTimes(3);
+  });
+  it('ein Token ohne Rückfrage geht neben einem Dialog, mit Rückfrage nicht', async () => {
+    let finish = () => {};
+    let ask = false;
+    const b = await setup({
+      handlers: {
+        ...answers,
+        'ui.openExternal': () => new Promise((r) => (finish = () => r({}))),
+        'identity.token': (p, ui) => {
+          if (ask) ui.dialog();
+          return answers['identity.token']!(p, ui);
+        },
+      },
+    }).connect();
+    const url = 'https://example.org/';
+    const first = b.call('ui.openExternal', { url });
+    expect(await code(b.call('identity.token', {}))).toBe('ok');
+    ask = true;
+    expect(await code(b.call('identity.token', {}))).toBe('busy');
+    finish();
+    await first;
+    expect(await code(b.call('identity.token', {}))).toBe('ok');
+  });
+  it('die Zustimmung sperrt andere Dialoge', async () => {
+    let finish = () => {};
+    const b = await setup({
+      handlers: {
+        ...answers,
+        'identity.token': async (p, ui) => {
+          ui.dialog();
+          await new Promise<void>((r) => (finish = r));
+          return answers['identity.token']!(p, ui);
+        },
+      },
+    }).connect();
+    const url = 'https://example.org/';
+    const token = b.call('identity.token', {});
+    expect(await code(b.call('ui.openExternal', { url }))).toBe('busy');
+    finish();
+    await token;
+    expect(await code(b.call('ui.openExternal', { url }))).toBe('ok');
+  });
   it('nur ein Dialog zugleich, danach wieder frei', async () => {
     let finish = () => {};
     const b = await setup({ handlers: { ...answers, 'ui.openExternal': () => new Promise((r) => (finish = () => r({}))) } }).connect();
     const url = 'https://example.org/';
     const first = b.call('ui.openExternal', { url });
-    expect(await code(b.call('identity.token', {}))).toBe('busy');
+    expect(await code(b.call('ui.openExternal', { url }))).toBe('busy');
     finish();
     await first;
-    expect(await code(b.call('identity.token', {}))).toBe('ok');
+    const again = b.call('ui.openExternal', { url });
+    await new Promise((r) => setTimeout(r));
+    finish();
+    expect(await code(again)).toBe('ok');
   });
   it('begrenzt gleichzeitige Aufrufe und Aufrufe je Zeit', async () => {
     let t = 0;

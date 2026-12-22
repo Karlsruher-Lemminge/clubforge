@@ -637,6 +637,12 @@
           "default": null,
           "description": "nur bei `select`",
           "title": "Options"
+        },
+        "page": {
+          "default": false,
+          "description": "auch das Web-Paket bekommt den Wert, also jeder, der es öffnet",
+          "title": "Page",
+          "type": "boolean"
         }
       },
       "required": [

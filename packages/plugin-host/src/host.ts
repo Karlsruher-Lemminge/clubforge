@@ -43,7 +43,14 @@ export interface PluginInfo {
   scopes: readonly string[];
 }
 
-export type Handlers = { [M in Exclude<MethodName, 'context.get'>]?: (params: Params<M>) => Promise<Result<M>> };
+export interface HandlerUi {
+  /** Vor jedem Dialog aufrufen, den die Methode nur manchmal öffnet (Zustimmung bei `identity.token`). Wirft `busy`,
+   * wenn schon einer offen ist; frei wird die Sperre mit dem Ende des Handlers. Die übrigen Methoden mit Dialog sperrt
+   * der Host selbst. */
+  dialog(): void;
+}
+
+export type Handlers = { [M in Exclude<MethodName, 'context.get'>]?: (params: Params<M>, ui: HandlerUi) => Promise<Result<M>> };
 
 export type CloseReason = 'closed' | 'second_document' | 'version_unsupported';
 
@@ -69,9 +76,11 @@ export interface PluginHost {
   close(): void;
 }
 
-/** Ohne Identität bleiben nur Sprache und Farben (§ 6.4): Schon die ID eines Termins grenzt ein, wer da schreibt. */
+/** Ohne Identität bleibt nur, was für alle gleich ist (§ 6.4): Schon die ID eines Termins grenzt ein, wer da schreibt. */
 export function visibleContext(plugin: PluginInfo, c: Context): Context {
-  return plugin.identity === 'none' ? { plugin: c.plugin, locale: c.locale, theme: c.theme } : c;
+  if (plugin.identity !== 'none') return c;
+  const same = { plugin: c.plugin, locale: c.locale, theme: c.theme };
+  return c.settings ? { ...same, settings: c.settings } : same;
 }
 
 export function openPlugin(o: HostOptions): PluginHost {
@@ -86,6 +95,8 @@ export function openPlugin(o: HostOptions): PluginHost {
   let closed = false;
   let inFlight = 0;
   let dialog = false;
+  /** Laufender Tokenabruf: Eine Seite, die mehrere Aufrufe an ihren Dienst startet, bekäme sonst `busy` */
+  let token: Promise<unknown> | null = null;
   let recent: number[] = [];
 
   const close = (reason: CloseReason) => {
@@ -133,12 +144,33 @@ export function openPlugin(o: HostOptions): PluginHost {
     if (!closed) port?.postMessage(r);
   };
 
+  const run = async (name: MethodName, m: Method<unknown, unknown>, params: unknown): Promise<unknown> => {
+    const handler = o.handlers[name as keyof Handlers] as ((p: unknown, ui: HandlerUi) => Promise<unknown>) | undefined;
+    if (!handler) throw new BridgeError('unavailable');
+    let mine = false;
+    const ui: HandlerUi = {
+      dialog: () => {
+        if (mine) return;
+        if (dialog) throw new BridgeError('busy');
+        dialog = mine = true;
+      },
+    };
+    try {
+      if (m.interactive && name !== 'identity.token') ui.dialog();
+      const result = await handler(params, ui);
+      const drift = schemaProblem(m.result.json, result, false);
+      if (drift) throw new Error(`Antwort passt nicht zum Protokoll: ${drift}`);
+      return result;
+    } finally {
+      if (mine) dialog = false;
+    }
+  };
+
   const onRequest = async (raw: unknown) => {
     if (closed) return;
     // Ohne brauchbare ID lässt sich nicht antworten
     if (!isPlainObject(raw) || raw.v !== 1 || typeof raw.id !== 'number' || !Number.isSafeInteger(raw.id)) return;
     const id = raw.id;
-    let interactive = false;
     let counted = false;
     try {
       const t = now();
@@ -158,15 +190,8 @@ export function openPlugin(o: HostOptions): PluginHost {
       const scope = typeof m.scope === 'function' ? m.scope(raw.params) : m.scope;
       if (scope !== null && !o.plugin.scopes.includes(scope)) throw new BridgeError('missing_scope', undefined, { scope });
       if (name === 'context.get') return reply({ v: 1, id, ok: true, result: context });
-      const handler = o.handlers[name] as ((p: unknown) => Promise<unknown>) | undefined;
-      if (!handler) throw new BridgeError('unavailable');
-      if (m.interactive) {
-        if (dialog) throw new BridgeError('busy');
-        dialog = interactive = true;
-      }
-      const result = await handler(raw.params);
-      const drift = schemaProblem(m.result.json, result, false);
-      if (drift) throw new Error(`Antwort passt nicht zum Protokoll: ${drift}`);
+      if (name === 'identity.token') token ??= run(name, m, raw.params).finally(() => (token = null));
+      const result = await (name === 'identity.token' ? token : run(name, m, raw.params));
       reply({ v: 1, id, ok: true, result });
     } catch (e) {
       if (!(e instanceof BridgeError)) o.onError?.(String(raw.method).slice(0, 60), e);
@@ -176,7 +201,6 @@ export function openPlugin(o: HostOptions): PluginHost {
       reply({ v: 1, id, ok: false, error });
     } finally {
       if (counted) inFlight--;
-      if (interactive) dialog = false;
     }
   };
 

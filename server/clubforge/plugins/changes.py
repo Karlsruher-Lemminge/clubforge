@@ -41,6 +41,8 @@ def widened(old: Manifest, new: Manifest) -> list[str]:
     out += [f"connect_hosts/{h}" for h in sorted(set(new.connect_hosts) - set(old.connect_hosts))]
     seen = set(old.stats.visible_to) if old.stats else set()
     out += [f"stats/{r}" for r in sorted(set(new.stats.visible_to if new.stats else []) - seen)]
+    shown = {s.key for s in old.settings if s.page}
+    out += [f"settings/{s.key}" for s in new.settings if s.page and s.key not in shown]
     for name, c in new.collections.items():
         out += _collection(name, old.collections.get(name), c)
     return out

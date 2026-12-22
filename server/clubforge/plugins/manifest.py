@@ -150,6 +150,7 @@ class Setting(_Strict):
     help: LongText | None = None
     required: bool = False
     options: list[Option] | None = Field(default=None, min_length=1, max_length=50, description="nur bei `select`")
+    page: bool = Field(default=False, description="auch das Web-Paket bekommt den Wert, also jeder, der es öffnet")
 
 
 class Role(_Strict):
@@ -369,6 +370,8 @@ def _cross(m: Manifest) -> list[Issue]:
             bad(f"/settings/{i}/options", "options gehört genau zu select")
         if s.type == "secret" and m.service is None:
             bad(f"/settings/{i}", "Ein Geheimnis braucht einen Dienst, der es verwendet")
+        if s.type == "secret" and s.page:
+            bad(f"/settings/{i}/page", "Ein Geheimnis geht nie an das Web-Paket")
 
     roles = {r.id for r in m.roles}
     if clash := roles & RESERVED_ROLES:

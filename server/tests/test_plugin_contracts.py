@@ -132,6 +132,7 @@ BAD = [
     ("kummerkasten", "scopes", ["notify:member"], "/scopes/0"),
     ("kummerkasten", "webhooks", ["ExtensionAction"], "/webhooks/0"),
     ("kummerkasten", "service", None, "/scopes/0"),
+    ("kummerkasten", "settings/0/page", True, "/settings/0/page"),
     ("trikotgroesse", "identity", "none", "/collections"),
     ("trainingsstatistik", "identity", "none", "/stats"),
     # Sammlungen und Blöcke
@@ -197,6 +198,8 @@ UPDATES = [
     ("auslagen", "service", {"mode": "external", "url": "https://example.org/"}, "service"),
     ("kummerkasten", "connect_hosts/1", "neu.example.org", "connect_hosts/neu.example.org"),
     ("trainingsstatistik", "stats/visible_to", ["vorstand", "club_admin", "neu"], "stats/neu"),
+    ("trainingsstatistik", "settings", [{"key": "saison", "type": "number", "label": {"de": "Saison"}, "page": True}],
+     "settings/saison"),
     ("trikotgroesse", "collections/groesse/read", ["author", "role:club_admin", "viewers"],
      "collections/groesse/read/viewers"),
     ("trikotgroesse", "collections/groesse/write", ["author", "viewers"], "collections/groesse/write/viewers"),
