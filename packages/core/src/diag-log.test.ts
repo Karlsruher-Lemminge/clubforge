@@ -72,6 +72,28 @@ describe('was hineinkommt', () => {
     expect(log.lines().map((l) => l.slice(25))).toEqual(['api.failed method=GET area=me status=599', 'api.failed']);
   });
 
+  it('die Muster dahinter lassen jede gültige Zeile unverändert', () => {
+    log.setVerbose(true);
+    for (const code of Object.keys(EVENTS) as EventCode[]) {
+      const fields = Object.fromEntries(Object.entries(FIELD_KINDS).map(([k, a]) => [k, typeof a === 'number' ? 0 : [...a].sort((x, y) => y.length - x.length)[0]]));
+      log.log(code, fields as never);
+    }
+    const lines = log.lines();
+    expect(lines).toHaveLength(Object.keys(EVENTS).length + 1);
+    for (const l of lines) expect(l).not.toMatch(/\[(mail|tel|token)\]/);
+  });
+
+  it('greifen auch, wenn eine Positivliste einmal etwas Falsches enthielte', () => {
+    const codes = FIELD_KINDS.code as Set<string>;
+    codes.add('mia@example.org');
+    try {
+      log.log('auth.login_failed', { code: 'mia@example.org' });
+      expect(log.lines()[0]).toBe('2026-12-22T10:00:00.000Z auth.login_failed [mail]');
+    } finally {
+      codes.delete('mia@example.org');
+    }
+  });
+
   it('jede Positivliste besteht selbst nur aus unverfänglichen Werten', () => {
     for (const allowed of Object.values(FIELD_KINDS)) {
       if (typeof allowed === 'number') continue;

@@ -116,7 +116,7 @@ function entry(t: unknown, code: unknown, fields: unknown): Entry | null {
   return { t, c, f };
 }
 
-const lineOf = (e: Entry): string => [new Date(e.t).toISOString(), e.c, ...Object.entries(e.f).map(([k, v]) => `${k}=${v}`)].join(' ');
+const lineOf = (e: Entry): string => `${new Date(e.t).toISOString()} ${scrub([e.c, ...Object.entries(e.f).map(([k, v]) => `${k}=${v}`)].join(' '))}`;
 
 const parse = (raw: string | null): Record<string, unknown> | null => {
   try {
@@ -230,7 +230,7 @@ export class DiagLog {
       kind: v.kind as CrashKind,
       type: value('error', v.type) as string,
       ...(typeof v.code === 'string' ? { code: value('code', v.code) as string } : {}),
-      stack: stack.filter((s) => /^[\w$.<>?[\]]{1,60} [\w.[\]-]{1,60}:\d+:\d+$/.test(s)).slice(0, STACK_MAX),
+      stack: stack.filter((s) => /^[\w$.<>?[\]]{1,60} [\w.[\]-]{1,60}:\d+:\d+$/.test(s)).slice(0, STACK_MAX).map(scrub),
     };
   }
 
