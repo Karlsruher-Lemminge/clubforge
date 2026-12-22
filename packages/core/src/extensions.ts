@@ -4,6 +4,8 @@
  * wie auf dem Server (`clubforge/integrations.py`); es gibt keine Ausdrücke oder Skripte. Unbekannte Typen oder
  * Versionen blendet die App aus, ungültige Teile lässt sie weg.
  */
+import type { AbstractPowerSyncDatabase } from '@powersync/common';
+
 import { stableId } from './ids';
 
 export const EXT_UI_TYPES = ['ui.card', 'ui.section', 'ui.menu'] as const;
@@ -42,6 +44,23 @@ export interface ExtMenu {
   title: string;
   url: string;
   order: number;
+}
+
+/** Kurznamen abgeschalteter Plugins; zugleich Schlüssel der gemerkten Antwort in `server_answer`. */
+export const PLUGINS_OFF = '/api/v1/plugins/off';
+
+/** Antwort von `GET /plugins/off` merken, auch für offline; Unverständliches lässt den letzten Stand stehen. */
+export async function storePluginsOff(db: AbstractPowerSyncDatabase, answer: unknown): Promise<void> {
+  const slugs = isObj(answer) ? answer.slugs : null;
+  if (!Array.isArray(slugs) || !slugs.every((s) => typeof s === 'string')) return;
+  const body = JSON.stringify([...slugs].sort());
+  await db.writeTransaction(async (tx) => {
+    const old = await tx.getOptional<{ body: string }>('SELECT body FROM server_answer WHERE id = ?', [PLUGINS_OFF]);
+    if (old?.body === body) return;
+    const at = new Date().toISOString();
+    if (old) await tx.execute('UPDATE server_answer SET body = ?, updated_at = ? WHERE id = ?', [body, at, PLUGINS_OFF]);
+    else await tx.execute('INSERT INTO server_answer (id, body, updated_at) VALUES (?, ?, ?)', [PLUGINS_OFF, body, at]);
+  });
 }
 
 /** Zeile wie aus der lokalen Datenbank (`data` als JSON-Text) */
