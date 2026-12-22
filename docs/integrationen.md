@@ -114,7 +114,9 @@ eine Kennung an. Mit `version` ändert der Dienst nur die Fassung, die er kennt 
 Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000 Datensätze, 2 MB und 50 an derselben Stelle
 (von Mitgliedern gelöschte zählen 30 Tage lang zu den 5000). Eine Person hat höchstens 500 Einträge je Plugin, solche
 gelöschten mitgezählt. Was sie in einer Sammlung über eine Rolle des Plugins oder als Admin (`editors`) anlegt, zählt dazu
-nicht; dafür gelten nur die Grenzen je Plugin. Fällt die Rolle weg, bleibt Vorhandenes und zählt ab dann mit.
+nie, auch nicht, wenn sie die Rolle später abgibt; dafür gelten nur die Grenzen je Plugin. Eine einzige Person mit Rolle
+kann ein Plugin mit `sync: true` deshalb füllen, danach legt dort niemand mehr etwas an. Große Bestände (Buchungen,
+Messwerte, Archive) gehören in eine Sammlung mit `sync: false`.
 Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` ist nur gesetzt, wenn
 der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat, sonst `null`.
 

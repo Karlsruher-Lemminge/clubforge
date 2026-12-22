@@ -7,7 +7,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from clubforge import db, integrations
+from clubforge import db, integrations, lifecycle
 from clubforge.authz import Dataset, Visibility
 from clubforge.errors import Problem
 from clubforge.ids import uuid7
@@ -420,7 +420,7 @@ def test_entzogenes_recht_macht_nicht_unbeschraenkt(client, owner, slug):  # noq
 
 
 def test_grenze_je_person_gilt_nicht_fuer_rollen_und_admins(owner, slug, monkeypatch, as_api, request):  # noqa: F811
-    """Wer in einer Sammlung über eine Rolle oder als Admin anlegt, zählt dort nicht. Ohne die Rolle gilt sie sofort."""
+    """Wer in einer Sammlung über eine Rolle oder als Admin anlegt, zählt dort nicht."""
     monkeypatch.setattr(records, "MAX_PER_PERSON", 2)
     editor, group = one(owner, """SELECT m.id, g.id FROM member m JOIN rudel_membership r ON r.member_id = m.id
                                   JOIN rudel g ON g.id = r.rudel_id AND g.visibility <> 'private'
@@ -428,7 +428,7 @@ def test_grenze_je_person_gilt_nicht_fuer_rollen_und_admins(owner, slug, monkeyp
                                     AND g.archived_at IS NULL AND m.id <> ALL (:not) ORDER BY 1, 2 LIMIT 1""",
                         **{"not": [TOM, MIA, OLE]})
     of_group, of_club = uuid7(), uuid7()  # Termine, beide von Ole angelegt
-    pid, _ = insert(owner, manifest(slug, {
+    insert(owner, manifest(slug, {
         "kasse": coll("club", ["viewers"], ["author", "role:kasse"]),
         "geraet": coll("club", ["viewers"], ["author", "role:kasse"], True),
         "vorstand": coll("club", ["viewers"], ["author", "role:club_admin"]),
@@ -447,12 +447,9 @@ def test_grenze_je_person_gilt_nicht_fuer_rollen_und_admins(owner, slug, monkeyp
             return records.create(c, u, name, places.get(name, records.Owner("club")), {"text": "a"})[0].id
 
     def full(who: UUID, name: str) -> None:
-        with pytest.raises(Problem, match="schon 2 Einträge.*Vereins-Admin") as e:
+        with pytest.raises(Problem, match="schon 2 Einträge") as e:
             new(who, name)
         assert e.value.code == "quota_exceeded"
-
-    def rows(who: UUID) -> int:
-        return one(owner, "SELECT count(*) FROM plugin_record WHERE plugin_id = :p AND author_id = :m", p=pid, m=who)[0]
 
     with owner.begin() as c:
         for e, visibility in ((of_group, "rudel"), (of_club, "club")):
@@ -483,20 +480,127 @@ def test_grenze_je_person_gilt_nicht_fuer_rollen_und_admins(owner, slug, monkeyp
     for _ in range(2):  # einen Termin nur angelegt zu haben, ist kein Amt
         new(OLE, "termin")
     full(OLE, "termin")
-    # Rolle weg: Vorhandenes bleibt, zählt ab jetzt aber mit
-    before = rows(TOM)
-    execute(owner, "DELETE FROM plugin_role WHERE plugin_id = :p", p=pid)
-    for name in ("kasse", "geraet", "wunsch"):
-        full(TOM, name)
-    assert rows(TOM) == before
     # die Grenze je Plugin gilt für alle
-    execute(owner, "INSERT INTO plugin_role VALUES (:p, 'kasse', NULL, :m)", p=pid, m=TOM)
     monkeypatch.setattr(records, "MAX_ROWS", 1)
     with pytest.raises(Problem, match="Höchstens 1 Datensätze"):
         new(TOM, "kasse")
-    # auch gemerkte IDs nie abgeschickter Formulare häufen sich nicht über sie hinaus an
-    monkeypatch.setattr(integrations, "NS_MAX_ROWS", 7)
+
+
+def test_eintraege_aus_dem_amt_zaehlen_nie(owner, slug, monkeypatch, as_api):  # noqa: F811
+    """Wer eine Rolle abgibt, kann danach anlegen wie alle, auch mit Tausenden Einträgen aus dem Amt. Umgekehrt macht
+    eine neue Rolle Früheres nicht zum Amt."""
+    monkeypatch.setattr(records, "MAX_PER_PERSON", 2)
+    write = ["author", "role:kasse"]
+    pid, _ = insert(owner, manifest(slug, {
+        "kasse": coll("club", ["viewers"], write), "geraet": coll("club", ["viewers"], write, True),
+    }), [], roles=(("kasse", None, TOM),))
+    with owner.connect() as c:
+        p = registry.require(c, slug)
+
+    def new(who: UUID, name: str) -> UUID:
+        u = PluginUser(p, who, "app")
+        with records.app_tx(u) as c:
+            return records.create(c, u, name, records.Owner("club"), {"text": "a"})[0].id
+
+    def marks(who: UUID) -> list[bool]:
+        with owner.connect() as c:
+            return sorted(c.execute(text("""
+                SELECT official FROM plugin_record WHERE plugin_id = :p AND author_id = :m
+                UNION ALL SELECT official FROM extension_record WHERE namespace = :s AND author_id = :m"""),
+                                    {"p": pid, "s": slug, "m": who}).scalars())
+
+    def forget(who: UUID) -> None:
+        with db.tx(who) as c:
+            records.ext_delete(c, who, records.ExtDelete(plugin=slug, collection="geraet", id=uuid7()))
+
+    ids = {n: [new(TOM, n) for _ in range(4)] for n in ("kasse", "geraet")}
+    assert marks(TOM) == [True] * 8
+    execute(owner, "DELETE FROM plugin_role WHERE plugin_id = :p", p=pid)
+    u = PluginUser(p, TOM, "app")
+    for name, (first, second, *_) in ids.items():  # Ändern und Löschen machen daraus nichts Eigenes
+        with records.app_tx(u) as c:
+            records.update(c, u, name, first, {"text": "b"})
+            records.delete(c, u, name, second)
+    assert marks(TOM) == [True] * 7  # ohne `sync` ist die gelöschte Zeile weg
+    new(TOM, "kasse")
+    new(TOM, "geraet")
+    assert marks(TOM) == [False] * 2 + [True] * 7
+    for name in ids:
+        with pytest.raises(Problem, match="schon 2 Einträge"):
+            new(TOM, name)
+    # neue Rolle: Früheres zählt weiter, nachträglich setzt den Merker auch niemand
+    for table, key in (("plugin_record", "plugin_id = :p"), ("extension_record", "namespace = :s")):
+        execute(owner, f"UPDATE {table} SET official = NOT official WHERE {key}", **({"p": pid} if ":p" in key else
+                                                                                     {"s": slug}))
+    assert marks(TOM) == [False] * 2 + [True] * 7
+    # gemerkte IDs nie abgeschickter Formulare: für alle dieselbe Grenze, auch mit Rolle, und nie aus dem Amt
+    execute(owner, "INSERT INTO plugin_role VALUES (:p, 'kasse', NULL, :m)", p=pid, m=MIA)
     for _ in range(4):
-        with db.tx(TOM) as c:
-            records.ext_delete(c, TOM, records.ExtDelete(plugin=slug, collection="geraet", id=uuid7()))
-    assert one(owner, "SELECT count(*) FROM extension_record WHERE namespace = :s", s=slug)[0] == 7
+        forget(MIA)
+    assert marks(MIA) == [False] * 2
+    new(MIA, "geraet")
+    assert marks(MIA) == [False] * 2 + [True]
+
+
+def test_meldung_raet_nur_zu_einer_rolle_die_es_gibt(client, owner, slug, monkeypatch, as_api):  # noqa: F811
+    monkeypatch.setattr(records, "MAX_PER_PERSON", 0)
+    writes = {"rolle": ["author", "role:kasse"], "ohne": ["author"], "admin": ["author", "role:club_admin"]}
+    insert(owner, manifest(slug, {n: coll("club", ["viewers"], w) for n, w in writes.items()}), [])
+    with owner.connect() as c:
+        u = PluginUser(registry.require(c, slug), MIA, "app")
+    for name in writes:
+        with pytest.raises(Problem, match="Lösche Einträge") as e, records.app_tx(u) as c:
+            records.create(c, u, name, records.Owner("club"), {"text": "a"})
+        assert ("um eine Rolle" in str(e.value)) == (name == "rolle"), name
+
+
+def test_merker_aus_dem_amt_verlaesst_den_server_nicht(client, owner, slug, receiver):  # noqa: F811
+    """Er verriete, wer eine Rolle hat: nicht in App, Seite, Dienst, Webhook, Command, Fehler oder Export."""
+    write = ["author", "role:kasse", "plugin"]
+    doc = manifest(slug, {"kasse": coll("club", ["viewers", "plugin"], write),
+                          "geraet": coll("club", ["viewers"], write, True)})
+    pid, aid = insert(owner, doc, [], roles=(("kasse", None, TOM),))
+    raw, seen, rows = token(owner, aid), {}, {}
+    for m in (TOM, MIA):
+        consent(owner, pid, m)
+        for name in ("kasse", "geraet"):
+            seen[f"neu {m} {name}"] = r = add(client, slug, name, m)
+            rows[m, name] = r["id"]
+        sent = command(client, m, {"plugin": slug, "collection": "geraet", "id": str(uuid7()), "owner_type": "club",
+                                   "owner_id": None, "data": {}})
+        seen[f"command {m}"] = ok(sent, 202)
+    marks = {}
+    with owner.connect() as c:
+        for table in ("plugin_record", "extension_record"):
+            marks |= dict(c.execute(text(f"SELECT id, official FROM {table} WHERE id = ANY (:i)"),
+                                    {"i": [UUID(i) for i in rows.values()]}).tuples().all())
+    assert {k: marks[UUID(i)] for k, i in rows.items()} == {k: k[0] == TOM for k in rows}
+    for (m, name), i in rows.items():
+        for who in (TOM, MIA, handoff(slug)):
+            seen[f"{who} {name}"] = ok(call(client, who, "GET", slug, name))
+            seen[f"{who} {i}"] = ok(call(client, who, "GET", slug, f"{name}/{i}"))
+        seen[f"ändern {i}"] = ok(call(client, m, "PUT", slug, f"{name}/{i}", json={"data": {}}))
+        if name == "kasse":
+            seen[f"dienst {name}"] = ok(api(client, raw, "GET", f"/plugin/records/{name}"))
+            seen[f"dienst {i}"] = ok(api(client, raw, "GET", f"/plugin/records/{name}/{i}"))
+    seen["erweiterungen"] = api(client, raw, "GET", f"/ext/{slug}").text
+    sid = uuid7()
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, :u, :s, '{ExtensionSubmitted,ExtensionDeleted}')""", i=sid, a=aid,
+            u=f"http://127.0.0.1:{receiver.port}/s/200/x", s=integrations.webhooks.encrypt("x"))
+    for (m, name), i in rows.items():
+        for kind in ("ExtensionSubmitted", "ExtensionDeleted"):
+            enqueue(owner, stored_event(owner, kind, UUID(i), {
+                "plugin_id": str(pid), "collection": name, "record_id": i, "author": str(m)}))
+    hooks = [d.payload for d in deliveries(owner, sid)]
+    assert len(hooks) >= 8
+    seen["webhooks"] = hooks
+    with owner.connect() as c:
+        for m in (TOM, MIA):
+            out = lifecycle.build_export(c, m)
+            seen[f"export {m}"] = [out["plugin_daten.json"], out["erweiterungen.json"]]
+            assert all(len([x for x in part if x.get("plugin", x.get("namespace")) == slug]) for part in
+                       seen[f"export {m}"])
+        seen["ereignisse"] = c.execute(text("SELECT payload FROM domain_event WHERE payload->>'plugin_id' = :p"),
+                                       {"p": str(pid)}).scalars().all()
+    assert [k for k, v in seen.items() if "official" in json.dumps(v, default=str)] == []
