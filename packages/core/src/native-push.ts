@@ -58,6 +58,8 @@ export interface NativePush {
   /** Beim Start der App, ohne Sitzung und ohne Erlaubnis: holt nach, was beim Abmelden offline liegen blieb. */
   cleanup(): Promise<void>;
   endpoint(host: string): Promise<string | null>;
+  /** Vereine, von denen nichts mehr ankommt, bis die Person sie öffnet: Das Gateway hat ihr Gerät vergessen. */
+  stale(hosts: readonly string[]): Promise<string[]>;
   /** Meldung des Systems über das Token. iOS schickt sie nach jeder Abfrage, auch unverändert: nur bei `true` neu anmelden. */
   tokenChanged(token: string): boolean;
 }
@@ -307,6 +309,14 @@ export function createNativePush(deps: NativePushDeps): NativePush {
     },
     leave,
     cleanup: () => serial(sweep),
+    async stale(hosts) {
+      const dead: string[] = [];
+      for (const host of hosts) {
+        const ep = await read<Endpoint>(clubKey(host));
+        if (ep && (await read<Device>(deviceKey(ep.gateway)))?.id !== ep.device) dead.push(host);
+      }
+      return dead;
+    },
     tokenChanged(token) {
       if (token === seen) return false;
       seen = token;

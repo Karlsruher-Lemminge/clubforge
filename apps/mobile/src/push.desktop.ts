@@ -94,6 +94,9 @@ export async function ensurePush(auth: AuthClient): Promise<void> {
   await register(auth);
 }
 
+/** Vereine, die man einmal öffnen muss, damit wieder Mitteilungen kommen; die Desktop-App erkennt das noch nicht. */
+export const stalePush = async (_hosts: readonly string[]): Promise<string[]> => [];
+
 export const listDevices = (auth: AuthClient): Promise<PushDevice[]> => auth.apiGet<PushDevice[]>('/api/v1/me/push-subscriptions');
 
 export async function removeDevice(auth: AuthClient, id: string): Promise<void> {

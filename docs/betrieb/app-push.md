@@ -28,6 +28,12 @@ nächsten Start wieder an. Läuft eine Sitzung nur ab, enden die Mitteilungen er
 Dann konnte das Gerät nicht entschlüsseln, zum Beispiel nach einem Neustart vor dem ersten Entsperren oder nach dem Abmelden ohne
 Verbindung, bis die App wieder mit Verbindung gestartet wird. Kommt es dauerhaft: App öffnen (sie meldet sich neu an), sonst Push unter **Profil › Geräte** aus- und wieder einschalten.
 
+### Ein Verein bleibt stumm
+
+Hat das Gateway das Gerät vergessen, richtet die App den Verein neu ein, der gerade offen ist. Bei den übrigen steht in der Vereinsliste
+„Öffnen, damit wieder Mitteilungen kommen“; einmal öffnen genügt. Nutzen Vereine verschiedene Gateways, erfährt das zweite ein neues
+Geräte-Token ebenfalls erst beim Öffnen, dafür gibt es keinen Hinweis.
+
 ## Für Herausgeber einer App
 
 Mitteilungen gibt es nur in **Mehrvereins-Builds** (`EXPO_PUBLIC_MULTI_CLUB=1`). Ein Build mit fester Adresse nur für einen Verein lädt das

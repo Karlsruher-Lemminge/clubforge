@@ -132,6 +132,9 @@ export async function ensurePush(auth: AuthClient): Promise<void> {
   await push.ensure(club, instance(auth));
 }
 
+/** Vereine, die man einmal öffnen muss, damit wieder Mitteilungen kommen. */
+export const stalePush = (hosts: readonly string[]): Promise<string[]> => push.stale(hosts);
+
 export const listDevices = (auth: AuthClient): Promise<PushDevice[]> => auth.apiGet<PushDevice[]>('/api/v1/me/push-subscriptions');
 
 export async function removeDevice(auth: AuthClient, id: string): Promise<void> {

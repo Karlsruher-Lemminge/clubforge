@@ -269,6 +269,20 @@ describe('erneuern', () => {
     }
   });
 
+  it('nennt die Vereine, deren Endpunkt mit dem vergessenen Gerät verschwand, bis sie geöffnet werden', async () => {
+    await push.ensure(A, a);
+    await push.ensure(B, b);
+    const hosts = [A.host, B.host, 'c.example.org'];
+    expect(await push.stale(hosts)).toEqual([]);
+    gw.devices.clear();
+    gw.endpoints.clear();
+    push = make();
+    await push.ensure(A, a);
+    expect(await push.stale(hosts)).toEqual([B.host]);
+    await push.ensure(B, b);
+    expect(await push.stale(hosts)).toEqual([]);
+  });
+
   it('trägt ein beim Verein gelöschtes Abo mit denselben Schlüsseln neu ein', async () => {
     await push.ensure(A, a);
     const before = a.subs[0];

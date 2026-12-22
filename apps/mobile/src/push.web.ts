@@ -92,6 +92,9 @@ export async function leavePush(auth: AuthClient, _host: string): Promise<void> 
   await sub.unsubscribe();
 }
 
+/** Vereine, die man einmal öffnen muss, damit wieder Mitteilungen kommen; im Browser gibt es nur einen Verein. */
+export const stalePush = async (_hosts: readonly string[]): Promise<string[]> => [];
+
 export const listDevices = (auth: AuthClient): Promise<PushDevice[]> => auth.apiGet<PushDevice[]>('/api/v1/me/push-subscriptions');
 
 export async function removeDevice(auth: AuthClient, id: string): Promise<void> {
