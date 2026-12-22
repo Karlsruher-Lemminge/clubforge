@@ -16,7 +16,16 @@ from clubforge.plugins import records, registry
 
 from .conftest import POWERSYNC, token_for
 from .syncclient import sync_until
-from .test_integrations import api, deliveries, enqueue, fake_event, go, one, receiver  # noqa: F401
+from .test_integrations import (  # noqa: F401
+    api,
+    deliveries,
+    enqueue,
+    fake_event,
+    go,
+    one,
+    receiver,
+    wait_webhooks_consumed,
+)
 from .test_plugin_records_db import coll, consent, manifest
 from .test_plugin_web import as_api, execute, handoff  # noqa: F401
 from .test_plugins_registry import ADA, KASSE, MIA, OLE, PIA, SCHWIMMEN, TOM, _clean, ctx, insert, slug  # noqa: F401
@@ -433,7 +442,7 @@ def test_knopf_nennt_die_person_dem_dienst(client, owner, slug, plugin):  # noqa
     body = {"owner_type": "member", "owner_id": mia, "data": {"n": 1}}
     path, sid = f"/ext/{slug}/karte/k", uuid7()
     assert problem(api(client, token, "PUT", path, json=body)) == (422, "invalid_owner")
-    press(client, token, slug, MIA)
+    wait_webhooks_consumed(owner, press(client, token, slug, MIA))  # Abo erst danach: nichts geht an example.org
     execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
                       VALUES (:i, :a, 'https://example.org/x', 'x', '{ExtensionAction}')""", i=sid, a=aid)
     # auch an der Karte einer anderen Person: Die hat nichts gedrückt und bleibt ungenannt
@@ -454,12 +463,13 @@ def test_knopf_nennt_die_person_dem_dienst(client, owner, slug, plugin):  # noqa
     assert {r["owner_id"] for r in ok(api(client, token, "GET", f"/ext/{slug}"))["records"]} == {None}
 
 
-def press(client, token: str, slug: str, who: UUID) -> None:  # noqa: F811
+def press(client, token: str, slug: str, who: UUID) -> UUID:  # noqa: F811
     r = ok(api(client, token, "PUT", f"/ext/{slug}/ui.card/knopf", json={
         "owner_type": "club", "data": {"v": 1, "title": "Karte", "button": {"label": "Los", "action": "los"}}}))
     done = client.post("/api/v1/commands/ext.action", json={"record_id": r["id"], "action": "los"},
                        headers={"Authorization": f"Bearer {token_for(who)}", "Idempotency-Key": str(uuid7())})
     assert done.status_code == 202, done.text
+    return UUID(r["id"])
 
 
 def test_bezug_aus_formular_und_knopf_beenden(client, owner, slug, plugin, as_api):  # noqa: F811
@@ -491,13 +501,6 @@ def test_bezug_aus_formular_und_knopf_beenden(client, owner, slug, plugin, as_ap
     with owner.connect() as c:
         got = c.execute(text(events), {"p": str(pid)}).scalars().all()
     assert got == [{"plugin_id": str(pid), "member_id": str(MIA), "kind": "actions", "scope": None}] * 2
-    sid = uuid7()
-    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
-                      VALUES (:i, :a, 'https://example.org/x', 'x', '{ConsentRevoked}')""", i=sid, a=aid)
-    e = fake_event("ConsentRevoked", MIA, got[0])
-    enqueue(owner, e)
-    (d,) = [d for d in deliveries(owner, sid) if d.event_id == e.id]
-    assert d.payload["data"] == {"person": mia, "kind": "actions", "scope": None}
     # eine Zustimmung bleibt davon unberührt; eine Plugin-Seite kann es nicht auslösen
     forms()
     consent(owner, pid, MIA)
@@ -505,6 +508,40 @@ def test_bezug_aus_formular_und_knopf_beenden(client, owner, slug, plugin, as_ap
         c.execute(text("SELECT set_config('app.plugin_id', :p, true)"), {"p": str(pid)})
         assert c.execute(text("SELECT cf_plugin_forget_me(:p)"), {"p": pid}).scalar() is False
     assert forget(MIA) is True and known(mia)
+    wait_webhooks_consumed(owner, MIA)  # Abo erst danach: nichts geht an example.org
+    sid = uuid7()
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, 'https://example.org/x', 'x', '{ConsentRevoked}')""", i=sid, a=aid)
+    enqueue(owner, fake_event("ConsentRevoked", MIA, got[0]))
+    (d,) = deliveries(owner, sid)
+    assert d.payload["data"] == {"person": mia, "kind": "actions", "scope": None}
+
+
+@pytest.mark.parametrize("kind", ["ExtensionSubmitted", "ExtensionDeleted", "ExtensionAction"])
+def test_webhook_nennt_bis_zum_widerruf(owner, slug, plugin, kind):  # noqa: F811
+    """Über die Brücke geschrieben oder nur Besitzer der Karte: genannt nur, solange die Zustimmung gilt."""
+    pid, aid, _ = plugin
+    sid = uuid7()
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, 'https://example.org/x', 'x', :t)""", i=sid, a=aid, t=[kind])
+    action = kind == "ExtensionAction"
+    payload = {"account_id": str(aid), "namespace": slug, "type": "ui.card", "key": "k", "owner_type": "member",
+               "owner_id": str(MIA), "action": "los", "member_id": str(OLE)} if action else \
+        {"plugin_id": str(pid), "collection": "beleg", "record_id": str(uuid7()), "author": str(MIA),
+         "from_form": False}
+
+    def named() -> str | None:
+        e = fake_event(kind, uuid7(), payload)
+        enqueue(owner, e)
+        d = next(d for d in deliveries(owner, sid) if d.event_id == e.id).payload
+        assert str(MIA) not in json.dumps(d) and str(OLE) not in json.dumps(d)
+        return d["data"]["owner_id" if action else "person"]
+
+    assert named() is None
+    consent(owner, pid, MIA)
+    assert named() == person(owner, pid, MIA)
+    revoke(owner, pid, MIA)
+    assert named() is None
 
 
 def test_geloeschte_zaehlen_mit(client, owner, slug, plugin, as_api, monkeypatch):  # noqa: F811

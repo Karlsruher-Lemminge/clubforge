@@ -507,10 +507,11 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_subjects(uuid, uuid[], uuid[])", "cf_plugin_listed(uuid[])",
        "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)",
        "cf_ext_gone(uuid, text, uuid)", "cf_ext_forget(uuid, text, uuid)",
-       "cf_plugin_knows(uuid, uuid, boolean)", "cf_plugin_known_member(uuid, uuid)", "cf_plugin_synced(uuid)",
+       "cf_plugin_known_member(uuid, uuid)", "cf_plugin_synced(uuid)",
        "cf_plugin_acted(uuid)", "cf_plugin_forget_me(uuid)"]
 # nur für andere DEFINER-Funktionen und Trigger
-INTERNAL = ["cf_trg_plugin_record_owner()", "cf_trg_extension_record_own()", "cf_trg_plugin_consent_gone()",
+INTERNAL = ["cf_plugin_knows(uuid, uuid, boolean)", "cf_trg_plugin_record_owner()",
+            "cf_trg_extension_record_own()", "cf_trg_plugin_consent_gone()",
             "cf_trg_extension_names_sender()", "cf_trg_plugin_names_sender()"]
 
 # Ist ein Plugin gesetzt (`session.plugin_tx`), gilt nur dieses

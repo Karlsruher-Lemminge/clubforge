@@ -519,7 +519,8 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
     payload = d.payload
     if sub.plugin_id is not None and d.event_type.startswith("RudelMember"):
         # wartete seit einem Widerruf: nur die Zustimmung nannte die Person
-        payload = {**payload, "data": {**payload["data"], "person": _still(sub.plugin_id, payload["data"]["person"])}}
+        data = payload["data"]
+        payload = {**payload, "data": {**data, "person": _still(sub.plugin_id, data.get("person"))}}
     body = dumps({**payload, "delivery_id": str(d.id), "created_at": d.created_at.astimezone(UTC).isoformat()})
     raw = body.encode()
     headers = {"Content-Type": "application/json", "X-Clubforge-Event": d.event_type,
