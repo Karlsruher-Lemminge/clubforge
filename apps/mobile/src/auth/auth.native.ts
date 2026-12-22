@@ -117,7 +117,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
     await SecureStore.setItemAsync(REFRESH_KEY, s.refresh_token, {
       keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
     });
-    current = { token: s.token, expires_at: s.expires_at, member_id: s.member_id, endpoint: s.endpoint, account_delete_at: s.account_delete_at };
+    current = { token: s.token, expires_at: s.expires_at, member_id: s.member_id, endpoint: s.endpoint, account_delete_at: s.account_delete_at, account_blocked: s.account_blocked };
     return current;
   };
 

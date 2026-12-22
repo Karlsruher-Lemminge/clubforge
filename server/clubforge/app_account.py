@@ -51,7 +51,10 @@ def app_deletion(p: AnyPrincipal) -> AppDeletionOut:
 
 
 @router.post("/me/app-deletion")
-def delete_app_account(body: AppDeletionIn, p: CurrentPrincipal, response: Response) -> AppDeletionOut:
+def delete_app_account(body: AppDeletionIn, p: AnyPrincipal, response: Response) -> AppDeletionOut:
+    """Auch mit App-Sperre möglich; sie bleibt an der Person und geht später auf den Sperreintrag über."""
+    if p.app_deletion_at is not None:
+        raise Problem(403, "app_deletion_pending", "Dein App-Konto ist schon gelöscht")
     with tx(p.member_id) as conn:
         check_not_last_admin(conn, p.member_id)
         # zweite Anfrage gleichzeitig (anderes Gerät): die Frist läuft ab der ersten
@@ -90,7 +93,7 @@ def restore_app_account(p: AnyPrincipal) -> dict:
             # noch nicht verschickte Mails zum Löschen stimmen nicht mehr (RLS: nur an eigene Adressen)
             conn.execute(text("DELETE FROM goodbye_mail WHERE kind = 'started'"))
             audit.write(conn, p.member_id, "app_account.restore", "member", p.member_id)
-    return {"restored": True}
+    return {"restored": True, "blocked": p.app_blocked}
 
 
 # ---------------------------------------------------------------- Vereins-Admins

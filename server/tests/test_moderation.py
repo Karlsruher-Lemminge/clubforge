@@ -154,6 +154,7 @@ def world(client, owner):
                     "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:ids)",
                     "DELETE FROM sync_member_public WHERE id = ANY(:ids)",
                     "DELETE FROM session WHERE member_id = ANY(:ids)",
+                    "DELETE FROM member_identity WHERE member_id = ANY(:ids)",
                     "DELETE FROM member_email WHERE member_id = ANY(:ids)",
                     "DELETE FROM command_log WHERE member_id = ANY(:ids)",
                     "DELETE FROM domain_event WHERE actor_id = ANY(:ids) OR aggregate_id = ANY(:r) "
@@ -698,14 +699,15 @@ def test_block_only_by_club_admins(client, owner, world):
     assert APP_BLOCKED_TAG in mails
     # Token aus der Zeit vor der Sperre, Erneuern, neue Anmeldung
     assert client.get("/api/v1/reports", headers={"Authorization": f"Bearer {old_token}"}).status_code == 401
-    for session in (raw, create_session(y, "native", device="pytest", platform="test")[1]):  # widerrufen bzw. neu
-        with pytest.raises(Problem) as e:
-            _load_session(session, rotate=True)
-        assert (e.value.status, e.value.detail) == (401, "app_blocked")
-    email = one(owner, "SELECT email FROM member WHERE id = :y", y=y).email
     with pytest.raises(Problem) as e:
-        resolve_member(ZITADEL, {"sub": f"pytest-{y}", "email": email, "email_verified": True})
-    assert (e.value.status, e.value.code) == (403, "app_blocked")
+        _load_session(raw, rotate=True)
+    assert (e.value.status, e.value.detail) == (401, "app_blocked")
+    # Neu anmelden geht nur noch, um das App-Konto zu löschen (Migration 0050): alles andere lehnt die API ab
+    email = one(owner, "SELECT email FROM member WHERE id = :y", y=y).email
+    assert resolve_member(ZITADEL, {"sub": f"pytest-{y}", "email": email, "email_verified": True}) == y
+    assert _load_session(create_session(y, "native", device="pytest", platform="test")[1], rotate=True)[0].app_blocked
+    r = client.get("/api/v1/reports", headers={"Authorization": f"Bearer {token_for(y)}"})
+    assert (r.status_code, r.json()["code"]) == (403, "app_blocked")
     # Sync: auch eine Sitzung, die an der Anmeldung vorbei entsteht, bekommt nichts (me_ok in der sync-config)
     rows, _ = sync_until(POWERSYNC, token_for(y), lambda r, _: not any(r.values()))
     assert not any(rows.values())

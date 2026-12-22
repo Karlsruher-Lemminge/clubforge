@@ -83,7 +83,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
 
   const store = async (s: NativeSession) => {
     await secrets.set(REFRESH_KEY, s.refresh_token);
-    current = { token: s.token, expires_at: s.expires_at, member_id: s.member_id, endpoint: s.endpoint, account_delete_at: s.account_delete_at };
+    current = { token: s.token, expires_at: s.expires_at, member_id: s.member_id, endpoint: s.endpoint, account_delete_at: s.account_delete_at, account_blocked: s.account_blocked };
     return current;
   };
 

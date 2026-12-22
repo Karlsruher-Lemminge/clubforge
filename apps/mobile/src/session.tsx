@@ -21,6 +21,8 @@ type State =
   | { status: 'anonymous'; reason?: Msg }
   /** App-Konto gelöscht, Bedenkzeit läuft: angemeldet, aber nur „Konto wiederherstellen?“, keine Datenbank offen. */
   | { status: 'deleting'; me: string; deleteAt: string }
+  /** App-Sperre: nur der Hinweis und „App-Konto löschen“. */
+  | { status: 'blocked'; me: string }
   | { status: 'ready'; me: string; db: AbstractPowerSyncDatabase };
 
 interface Session {
@@ -102,12 +104,17 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     [release],
   );
 
-  /** App-Konto gelöscht: lokale Daten weg, nur die Rückfrage zeigen. */
+  /** App-Konto gelöscht oder gesperrt: lokale Daten weg, nur Rückfrage bzw. Hinweis zeigen. False: normale Sitzung. */
   const hold = useCallback(
-    async (me: string, deleteAt: string) => {
+    async (token: AccessToken): Promise<boolean> => {
+      if (!token.account_delete_at && !token.account_blocked) return false;
       await release(true);
       clubsRef.current.rememberMember(clubRef.current.host, null);
-      if (alive.current) setState({ status: 'deleting', me, deleteAt });
+      if (alive.current) {
+        const me = token.member_id;
+        setState(token.account_delete_at ? { status: 'deleting', me, deleteAt: token.account_delete_at } : { status: 'blocked', me });
+      }
+      return true;
     },
     [release],
   );
@@ -158,8 +165,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         await release(!!known);
         if (known) clubsRef.current.rememberMember(clubRef.current.host, null);
         setState((s) => (s.status === 'anonymous' ? s : { status: 'anonymous' }));
-      } else if (token.account_delete_at) {
-        await hold(token.member_id, token.account_delete_at);
+      } else if (await hold(token)) {
+        return;
       } else if (token.member_id !== known) {
         await release(false);
         await start(token.member_id);
@@ -181,7 +188,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     async signedIn(t) {
       if (state.status === 'ready' && state.me === t.member_id) return;
       deletedRef.current = null;
-      if (t.account_delete_at) return hold(t.member_id, t.account_delete_at);
+      if (await hold(t)) return;
       await release(false);
       await start(t.member_id);
     },
@@ -195,8 +202,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     },
     async restoreAccount() {
       if (state.status !== 'deleting') return;
-      await auth.apiSend('POST', '/api/v1/me/app-deletion/restore');
-      await start(state.me);
+      const r = await auth.apiSend<{ blocked?: boolean }>('POST', '/api/v1/me/app-deletion/restore');
+      if (r.blocked) setState({ status: 'blocked', me: state.me });
+      else await start(state.me);
     },
     async logout() {
       await leavePush(auth).catch(() => undefined);

@@ -191,7 +191,7 @@ def test_login_during_grace_only_restores(owner, client):
         (first - timedelta(days=30), False)]
 
     for _ in range(2):  # idempotent
-        assert client.post("/api/v1/me/app-deletion/restore", headers=h).json() == {"restored": True}
+        assert client.post("/api/v1/me/app-deletion/restore", headers=h).json() == {"restored": True, "blocked": False}
     m = q(owner, "SELECT listed, app_deletion_at, app_deletion_erase FROM member WHERE id = :m", m=mid)[0]
     assert (m.listed, m.app_deletion_at, m.app_deletion_erase) == (True, None, True)
     assert client.get("/api/v1/me/deletion-request", headers=h).status_code == 200  # dieselbe Sitzung gilt wieder voll

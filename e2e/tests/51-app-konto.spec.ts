@@ -96,6 +96,26 @@ test('App-Konto löschen, nur die Rückfrage sehen, wiederherstellen', async ({ 
   await page.context().close();
 });
 
+test('Mit App-Sperre nur der Hinweis, das App-Konto lässt sich trotzdem löschen', async ({ browser }) => {
+  await ownerSql(`UPDATE member SET app_blocked_at = now(), app_blocked_reason = 'Test' WHERE id = '${ID}'`);
+  const page = await freshPage(browser);
+  await signIn(page);
+  await expect(page.getByTestId('blocked-account')).toBeVisible();
+  await page.goto('/chats');
+  await expect(page.getByTestId('blocked-account')).toBeVisible();
+  expect((await page.request.get('/api/v1/me/deletion-request')).status()).toBe(403);
+
+  await page.getByTestId('blocked-delete').click();
+  await page.getByTestId('blocked-confirm').click();
+  await expect(page.getByTestId('login-email')).toBeVisible();
+  await signIn(page);
+  await page.getByTestId('restore-confirm').click(); // die Sperre gilt danach weiter
+  await expect(page.getByTestId('blocked-account')).toBeVisible();
+  await page.getByTestId('blocked-logout').click();
+  await expect(page.getByTestId('login-email')).toBeVisible();
+  await page.context().close();
+});
+
 test('Verwaltung zeigt die Zahl gelöschter App-Konten', async ({ browser }) => {
   const ada = await openApp(browser, 'ada', { width: 1280, height: 900 });
   await ada.page.goto('/admin/loeschanfragen');

@@ -81,6 +81,8 @@ class Principal:
     session_id: UUID
     # App-Konto gelöscht, 30 Tage Bedenkzeit (Migration 0050): Die Sitzung taugt nur zum Wiederherstellen (`current`)
     app_deletion_at: datetime | None = None
+    # App-Sperre: Die Sitzung taugt nur dazu, das App-Konto zu löschen (`current`)
+    app_blocked: bool = False
 
 
 def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
@@ -115,7 +117,8 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
             fail = Problem(401, "session_expired")
         elif s.member_status != "active":
             revoke_reason = "member_inactive"
-        elif s.app_blocked_at is not None:
+        elif s.app_blocked_at is not None and s.created_at <= s.app_blocked_at:
+            # nur Sitzungen von vor der Sperre; wer sich danach anmeldet, kann noch das App-Konto löschen
             revoke_reason = "app_blocked"
         if revoke_reason:
             # Widerruf wird festgeschrieben, bevor der Fehler die Anfrage beendet
@@ -134,7 +137,7 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
             else:
                 conn.execute(text("UPDATE session SET last_used_at = now(), expires_at = :exp WHERE id = :id"),
                              params)
-            principal = Principal(s.member_id, sid, s.app_deletion_at)
+            principal = Principal(s.member_id, sid, s.app_deletion_at, s.app_blocked_at is not None)
     if fail is not None:
         raise fail
     return principal, new_raw
@@ -144,12 +147,14 @@ def session_principal(sid: UUID) -> Principal | None:
     """Zu wem eine gültige Sitzung gehört, sonst None."""
     with tx() as conn:
         r = conn.execute(
-            text("""SELECT s.member_id, m.app_deletion_at FROM session s JOIN member m ON m.id = s.member_id
+            text("""SELECT s.member_id, m.app_deletion_at, m.app_blocked_at IS NOT NULL AS blocked
+                    FROM session s JOIN member m ON m.id = s.member_id
                     WHERE s.id = :id AND s.revoked_at IS NULL AND m.status = 'active'
-                      AND m.app_blocked_at IS NULL AND s.expires_at > now() AND s.max_expires_at > now()"""),
+                      AND (m.app_blocked_at IS NULL OR s.created_at > m.app_blocked_at)
+                      AND s.expires_at > now() AND s.max_expires_at > now()"""),
             {"id": sid}
         ).first()
-    return Principal(r.member_id, sid, r.app_deletion_at) if r else None
+    return Principal(r.member_id, sid, r.app_deletion_at, r.blocked) if r else None
 
 
 # ---------------------------------------------------------------- Access-Tokens
@@ -185,9 +190,9 @@ def verify_access_token(token: str) -> Principal:
 def current_any(request: Request, authorization: Annotated[str | None, Header()] = None,
             x_cf_csrf: Annotated[str | None, Header()] = None) -> Principal:
     """Bearer-Token (App) oder Sitzungs-Cookie (Web). Schreibende Cookie-Anfragen brauchen den
-    Header X-CF-CSRF, den ein fremder Ursprung ohne CORS nicht setzen kann. Nimmt auch Sitzungen gelöschter App-Konten
-    an: nur für Token, Abmelden und Wiederherstellen (Positivliste in test_app_account.py), alles andere
-    nimmt `current`."""
+    Header X-CF-CSRF, den ein fremder Ursprung ohne CORS nicht setzen kann. Nimmt auch Sitzungen gelöschter und
+    gesperrter App-Konten an: nur für Token, Abmelden, Löschen und Wiederherstellen (Positivliste in
+    test_app_account.py), alles andere nimmt `current`."""
     if authorization and authorization.lower().startswith("bearer "):
         return verify_access_token(authorization[7:])
     raw = request.cookies.get(SESSION_COOKIE)
@@ -205,6 +210,8 @@ AnyPrincipal = Annotated[Principal, Depends(current_any)]
 def current(p: AnyPrincipal) -> Principal:
     if p.app_deletion_at is not None:
         raise Problem(403, "app_deletion_pending", "Dein App-Konto ist gelöscht. Du kannst es noch wiederherstellen.")
+    if p.app_blocked:
+        raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
     return p
 
 
@@ -231,6 +238,12 @@ class TokenOut(BaseModel):
     endpoint: str
     # App-Konto gelöscht: Tag der endgültigen Löschung; die App zeigt dann nur „Konto wiederherstellen?“
     account_delete_at: datetime | None = None
+    # App-Sperre: Die App zeigt nur den Hinweis und „App-Konto löschen“
+    account_blocked: bool = False
+
+
+def account_state(p: Principal) -> dict:
+    return {"account_delete_at": account_delete_at(p), "account_blocked": p.app_blocked}
 
 
 def account_delete_at(p: Principal) -> datetime | None:
@@ -246,7 +259,7 @@ def token(request: Request, authorization: Annotated[str | None, Header()] = Non
     p = current_any(request, authorization=None, x_cf_csrf=None)
     t, exp = issue_access_token(p)
     return TokenOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url,
-                    account_delete_at=account_delete_at(p))
+                    **account_state(p))
 
 
 class NativeSessionOut(TokenOut):
@@ -263,7 +276,7 @@ def refresh(body: RefreshIn) -> NativeSessionOut:
     assert new_raw is not None
     t, exp = issue_access_token(p)
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url,
-                            refresh_token=new_raw, account_delete_at=account_delete_at(p))
+                            refresh_token=new_raw, **account_state(p))
 
 
 @router.post("/logout")
