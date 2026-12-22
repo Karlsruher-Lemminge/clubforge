@@ -62,6 +62,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('poll_reminder', 'polls', 'PG'),
   row('report_new', 'moderation', 'PMG', true),
   row('report_escalated', 'moderation', 'PMG', true),
+  row('image_pending', 'moderation', 'PG', true),
   row('report_result', 'moderation', 'G'),
   row('moderation_action', 'moderation', 'PMG'),
   row('news_new', 'news', 'PG'),

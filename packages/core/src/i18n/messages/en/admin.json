@@ -501,6 +501,9 @@
       "member_identity": "Linked accounts"
     },
     "action": {
+      "image_approve": "Image approved",
+      "image_reject": "Image rejected",
+      "word_filter_update": "Word filter changed",
       "config_set": "Setting saved",
       "config_unset": "Setting reset",
       "member_set_roles": "Roles changed",

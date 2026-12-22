@@ -7,6 +7,7 @@ import deAttachments from './messages/de/attachments.json';
 import deAuth from './messages/de/auth.json';
 import deCalendar from './messages/de/calendar.json';
 import deChat from './messages/de/chat.json';
+import deContent from './messages/de/content.json';
 import deCommon from './messages/de/common.json';
 import deDirectory from './messages/de/directory.json';
 import deErrors from './messages/de/errors.json';
@@ -29,6 +30,7 @@ import enAttachments from './messages/en/attachments.json';
 import enAuth from './messages/en/auth.json';
 import enCalendar from './messages/en/calendar.json';
 import enChat from './messages/en/chat.json';
+import enContent from './messages/en/content.json';
 import enCommon from './messages/en/common.json';
 import enDirectory from './messages/en/directory.json';
 import enErrors from './messages/en/errors.json';
@@ -57,6 +59,7 @@ const de = {
   auth: deAuth,
   calendar: deCalendar,
   chat: deChat,
+  content: deContent,
   rudel: deRudel,
   directory: deDirectory,
   news: deNews,
@@ -82,6 +85,7 @@ const en = {
   auth: enAuth,
   calendar: enCalendar,
   chat: enChat,
+  content: enContent,
   rudel: enRudel,
   directory: enDirectory,
   news: enNews,

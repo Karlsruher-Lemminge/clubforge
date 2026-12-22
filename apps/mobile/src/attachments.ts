@@ -38,6 +38,8 @@ export interface AttachmentRow {
   sort: number;
   created_by: string;
   created_at: string;
+  /** nicht `ok`: ausgeblendet; für andere ohne `name`, `mime` und Datei. NULL: lokal angelegt, noch nicht synchron */
+  review_state: 'ok' | 'reported' | 'pending' | null;
   route_id: string | null;
   route_name: string | null;
   route_status: 'ok' | 'failed' | null;
@@ -62,6 +64,9 @@ export interface AttachmentRow {
   pending: number;
 }
 
+/** Ausgeblendet: gemeldet oder noch nicht freigegeben (Migration 0049). */
+export const isHeld = (a: Pick<AttachmentRow, 'review_state'>): boolean => !!a.review_state && a.review_state !== 'ok';
+
 export const useOwnerAttachments = (ownerType: AttachmentOwner, ownerId: string) => useQuery<AttachmentRow>(Q_ATTACHMENTS_OF_OWNER, [ownerType, ownerId]);
 
 /** Anhänge von Termin und Event; eigene Strecken des Termins ersetzen die des Events (F-EVT-10). */
@@ -72,7 +77,7 @@ export function useOccurrenceAttachments(occurrenceId: string, eventId: string) 
 }
 
 const signature = (rows: AttachmentRow[]) =>
-  rows.map((r) => [r.id, r.name, r.pending, r.route_id, r.route_status, r.route_name, r.line?.length ?? 0].join(':')).join('|');
+  rows.map((r) => [r.id, r.name, r.pending, r.review_state, r.route_id, r.route_status, r.route_name, r.line?.length ?? 0].join(':')).join('|');
 
 /**
  * Anhänge je Nachricht einer Unterhaltung. Die Listen bleiben identisch, solange sich ihr Inhalt nicht ändert, damit

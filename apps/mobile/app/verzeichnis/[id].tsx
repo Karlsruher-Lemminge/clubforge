@@ -2,7 +2,7 @@
  * Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Gruppen und „Nachricht“.
  * Aufbau nach dem Entwurf „Startblock“ (A-Person): Kopf mit großem Avatar und Namen, darunter Chat, Gruppen, Angaben.
  */
-import { type DisciplineOption, disciplinesOf, formatBirthday, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect } from '@clubforge/core';
+import { type DisciplineOption, disciplinesOf, formatBirthday, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -10,13 +10,14 @@ import { Linking, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { useMyRudel, useProfile, useReportedTargets } from '../../src/data';
+import { useMyBlocks, useMyRudel, useProfile, useReportedTargets } from '../../src/data';
 import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Flag, MessageCircle } from '../../src/ui/icons';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Tag, Text } from '../../src/ui/kit';
+import { BlockDialog } from '../../src/ui/block';
 import { ReportDialog } from '../../src/ui/report';
 import { accentText, FONT, useTheme } from '../../src/ui/theme';
 
@@ -74,6 +75,8 @@ export default function MemberProfile() {
   const mine = useMyRudel();
   const own = id === me;
   const [reporting, setReporting] = useState(false);
+  const [blocking, setBlocking] = useState(false);
+  const blocked = useMyBlocks().data.some((b) => b.member_id === id);
   const reported = useReportedTargets('member_profile').has(id);
 
   // Das eigene Profil bearbeitet man unter „Profil“
@@ -196,7 +199,14 @@ export default function MemberProfile() {
           </View>
 
           {/* F-CHAT-08 AK1: Profile lassen sich melden (Foto und freie Texte) */}
-          <View style={{ alignSelf: 'flex-start' }}>
+          <View style={{ alignItems: 'flex-start', gap: 4 }}>
+            <Button
+              testID="profile-block"
+              kind="ghost"
+              color={blocked ? t.muted : t.danger}
+              label={blocked ? tr('chat.menu.unblock') : tr('content.block.person')}
+              onPress={() => (blocked ? void unblockMember(db, me, id) : setBlocking(true))}
+            />
             <Button
               testID="profile-report"
               kind="ghost"
@@ -209,6 +219,12 @@ export default function MemberProfile() {
           </View>
         </View>
       </Screen>
+      {blocking ? (
+        <BlockDialog
+          request={{ memberId: id, name: row.display_name, target: { type: 'member_profile', id, label: tr('directory.reportLabel', { name: row.display_name }) } }}
+          onClose={() => setBlocking(false)}
+        />
+      ) : null}
       {reporting ? (
         <ReportDialog
           target={{ type: 'member_profile', id, authorId: id, authorName: row.display_name, label: tr('directory.reportLabel', { name: row.display_name }) }}

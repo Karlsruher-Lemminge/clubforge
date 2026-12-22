@@ -51,6 +51,13 @@ export function shouldRetry(status: number, code: string | null | undefined, fai
 }
 const MAX_PAUSE_MS = 60_000;
 
+/** Vom Wortfilter abgelehnte Nachricht: Text und Unterhaltung, damit er offline nicht verloren geht; sonst null. */
+export function rejectedDraft(name: string, code: string | null, payload: string): { conversation_id: string; body: string } | null {
+  if (name !== 'message.send' || code !== 'blocked_word') return null;
+  const p = JSON.parse(payload) as { conversation_id?: string; body?: string };
+  return p.conversation_id && p.body ? { conversation_id: p.conversation_id, body: p.body } : null;
+}
+
 export class ClubforgeConnector implements PowerSyncBackendConnector {
   /** Fehlversuche in Folge, solange der Server nicht antwortet (502/503/504) */
   private down = 0;
@@ -101,13 +108,17 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         this.failures.delete(op.id);
         const ok = res.status === 202;
         const code = ok ? null : res.status >= 500 ? SERVER_ERROR : (body?.code ?? String(res.status));
+        // Zurück ins Eingabefeld (Entwurf); eine offene Unterhaltung holt ihn sich aus dem Ergebnis (chat.tsx)
+        const draft = ok ? null : rejectedDraft(name, code, String(op.opData.payload));
         await db.writeTransaction(async (w) => {
+          if (draft && !(await w.getOptional('SELECT id FROM draft WHERE id = ?', [draft.conversation_id])))
+            await w.execute('INSERT INTO draft (id, body, updated_at) VALUES (?, ?, ?)', [draft.conversation_id, draft.body, new Date().toISOString()]);
           const pending = await w.getOptional<{ target_id: string }>('SELECT target_id FROM pending_command WHERE id = ?', [op.id]);
           await w.execute('DELETE FROM pending_command WHERE id = ?', [op.id]);
           await w.execute(
             'INSERT INTO command_result (id, name, target_id, ok, code, detail, result, created_at, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
             [op.id, name, pending?.target_id ?? null, ok ? 1 : 0, code, ok ? null : body?.detail ?? null,
-              JSON.stringify(ok ? body?.result ?? null : null), new Date().toISOString()],
+              JSON.stringify(ok ? body?.result ?? null : draft), new Date().toISOString()],
           );
         });
       }

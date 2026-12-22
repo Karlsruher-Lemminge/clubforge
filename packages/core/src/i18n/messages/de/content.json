@@ -1,0 +1,45 @@
+{
+  "held": "Bild wird geprüft",
+  "heldMine": "Wird geprüft, noch nicht für andere sichtbar",
+  "news": {
+    "blocked": "Neuigkeit einer blockierten Person",
+    "show": "Anzeigen"
+  },
+  "block": {
+    "person": "Person blockieren",
+    "title": "{name} blockieren?",
+    "help": "Keine Direktnachrichten mehr, Nachrichten und Neuigkeiten der Person werden für dich zugeklappt. Sie erfährt davon nichts. Du kannst die Blockade jederzeit aufheben.",
+    "report": "Auch der Moderation melden",
+    "reportHelp": "Im nächsten Schritt wählst du den Grund.",
+    "submit": "Blockieren",
+    "submitReport": "Blockieren und weiter"
+  },
+  "approval": {
+    "title": "Bilder zur Freigabe",
+    "approve": "Freigeben",
+    "reject": "Ablehnen",
+    "rejectConfirm": "Ablehnen und entfernen",
+    "owner": {
+      "message": "Nachricht",
+      "news_post": "Neuigkeit",
+      "event": "{event}",
+      "occurrence": "{event}",
+      "member": "Profilbild"
+    },
+    "setting": "Bilder erst nach Freigabe zeigen",
+    "settingHelp": "Gilt für Kanäle, Themen, Neuigkeiten, {events} und Profilbilder. Der Text erscheint sofort, das Bild erst nach der Freigabe. Direktnachrichten und Fahrt-Chats sind ausgenommen.",
+    "on": "Neue Bilder warten jetzt auf Freigabe.",
+    "off": "Neue Bilder erscheinen jetzt sofort. Schon wartende Bilder bleiben in der Liste."
+  },
+  "filter": {
+    "title": "Wortfilter",
+    "enabled": "Nachrichten mit gesperrten Wörtern ablehnen",
+    "help": "Gilt auch für Neuigkeiten, Umfragen und Profiltexte. Verglichen werden nur ganze Wörter.",
+    "extra": "Eigene Wörter",
+    "extraHelp": "Ein Eintrag je Zeile.",
+    "baseShow": "Grundliste anzeigen ({count})",
+    "baseHide": "Grundliste ausblenden",
+    "baseHelp": "Diese Wörter sind gesperrt. Abgewählte sind in deinem Verein erlaubt, sobald du speicherst."
+  },
+  "rulesProposal": "Dein Verein hat noch keine Verhaltensregeln. Das ist ein Vorschlag: Er gilt erst, wenn du ihn speicherst. Danach bestätigen alle die Regeln, bevor sie wieder schreiben können."
+}

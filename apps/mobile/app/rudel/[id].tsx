@@ -72,6 +72,7 @@ import {
   TextField,
 } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
+import { ImageApprovals } from '../../src/ui/image-approvals';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
@@ -391,6 +392,7 @@ function MembersTab({ rudel, member, canManage }: { rudel: RudelRow; member: boo
       {canManage ? (
         <View testID="rudel-reports" style={{ gap: 8 }}>
           <Heading>{tr('rudel.members.reports')}</Heading>
+          <ImageApprovals rudelId={rudel.id} />
           <ReportQueue rudelId={rudel.id} />
         </View>
       ) : null}

@@ -15,7 +15,7 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronRight, Flag, MessageCircle, Pencil } from '../../src/ui/icons';
 import { Avatar, Button, DetailScreen, EmptyState, Loading, NavyHeader, Screen, StatusPill, Tag, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
-import { NewsReactions } from '../../src/ui/news';
+import { BlockedNews, NewsReactions } from '../../src/ui/news';
 import { ReportDialog } from '../../src/ui/report';
 import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -39,6 +39,7 @@ export default function NewsDetail() {
   const attachments = useOwnerAttachments('news_post', id).data;
   const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
   const [reporting, setReporting] = useState(false);
   const reported = useReportedTargets('news_post').has(id);
   const loc = dateLocale(locale);
@@ -47,6 +48,13 @@ export default function NewsDetail() {
     return (
       <DetailScreen testID="news-detail" title={tr('news.item')} back="/neuigkeiten">
         {isLoading ? <Loading /> : <EmptyState>{tr('news.notFound')}</EmptyState>}
+      </DetailScreen>
+    );
+
+  if (post.blocked && !revealed)
+    return (
+      <DetailScreen testID="news-detail" title={tr('news.item')} back="/neuigkeiten">
+        <BlockedNews onShow={() => setRevealed(true)} />
       </DetailScreen>
     );
 

@@ -407,12 +407,10 @@ export default function ReviewPage() {
             />
             {mode === 'measures' ? (
               <View style={{ gap: 8 }}>
-                {isMessage ? (
-                  <Measure on={remove}>
+                <Measure on={remove}>
                     <SwitchRow testID="review-remove" label={isNews ? tr('moderation.withdrawNews') : tr('moderation.removeContent')} value={remove} onChange={setRemove} />
                     {remove ? <TextField testID="review-remove-reason" label={tr('moderation.reasonRequired')} value={removeReason} onChangeText={setRemoveReason} maxLength={REASON_MAX} /> : null}
-                  </Measure>
-                ) : null}
+                </Measure>
                 <Measure on={warn}>
                   <SwitchRow testID="review-warn" label={tr('moderation.warn')} value={warn} onChange={setWarn} />
                   {warn ? <TextField testID="review-warn-reason" label={tr('moderation.reasonRequired')} value={warnReason} onChangeText={setWarnReason} maxLength={REASON_MAX} /> : null}

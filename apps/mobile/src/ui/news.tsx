@@ -10,7 +10,7 @@ import { dateLocale, dismissBanner, fmtDay, fmtTerms, fmtTime, type Locale, mark
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
-import { createContext, type ReactNode, useContext, useMemo } from 'react';
+import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useNewsThumb } from '../attachment-context';
@@ -104,6 +104,18 @@ function Mark({ label, tone, icon: Icon, square, testID }: { label: string; tone
   );
 }
 
+/** Neuigkeit einer blockierten Person: zugeklappt wie ihre Nachrichten im Chat, auf Tippen sichtbar. */
+export function BlockedNews({ onShow, testID }: { onShow: () => void; testID?: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View testID={testID} style={[styles.draft, { borderColor: t.border }]}>
+      <Text style={{ flex: 1, fontSize: FS.md, color: t.muted }}>{tr('content.news.blocked')}</Text>
+      <Button testID="news-blocked-show" kind="ghost" label={tr('content.news.show')} onPress={onShow} />
+    </View>
+  );
+}
+
 export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
   const t = useTheme();
   const calm = useCalm();
@@ -113,6 +125,8 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
   const whereColor = useWhereColor(n);
   const where = newsWhere(n, locale);
   const important = !!n.important;
+  const [revealed, setRevealed] = useState(false);
+  if (n.blocked && !revealed) return <BlockedNews testID={testID ?? `news-${n.id}`} onShow={() => setRevealed(true)} />;
   const counts = (
     <>
       {n.reaction_count ? (
@@ -289,7 +303,7 @@ export function ChannelNews({ rudelId }: { rudelId: string }) {
   const { data } = useNewsFeed(rudelId);
   const dismissed = useDismissed();
   const since = Date.now() - CHANNEL_CARD_DAYS * 86_400_000;
-  const recent = data.filter((n) => n.pinned || Date.parse(n.published_at ?? '') >= since);
+  const recent = data.filter((n) => !n.blocked).filter((n) => n.pinned || Date.parse(n.published_at ?? '') >= since);
   const n = recent.find((x) => !dismissed.has(`news:${x.id}`));
   const low = useWindowDimensions().height < CHANNEL_CARD_MIN_HEIGHT;
   // Bei wenig Höhe hat der Kanal Vorrang; die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe

@@ -20,7 +20,7 @@ import { Image, Modal, Platform, Pressable, View, type ViewStyle } from 'react-n
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-context';
-import type { AttachmentRow, Staged, Uploads } from '../attachments';
+import { type AttachmentRow, isHeld, type Staged, type Uploads } from '../attachments';
 import { useReportedTargets } from '../data';
 import { canPickFiles, openUrl } from '../files';
 import { useErrorText, useI18n } from '../i18n';
@@ -114,7 +114,7 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
       </View>
       {reporting ? (
         <ReportDialog
-          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: tr('attachments.reportImageNamed', { name: att.name }) }}
+          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: tr('attachments.reportImageNamed', { name: att.name ?? tr('moderation.image') }) }}
           onClose={() => {
             setReporting(false);
             onClose();
@@ -146,6 +146,7 @@ export function ImageViewerHost({ children }: { children: ReactNode }) {
 export function ImageGallery({ images: all, testID, size = 120 }: { images: AttachmentRow[]; testID?: string; size?: number }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  const me = useMe();
   const host = useContext(ImageViewerContext);
   const [local, setLocal] = useState<AttachmentRow | null>(null); // ohne ImageViewerHost (z. B. außerhalb des Layouts)
   const reported = useReportedTargets('attachment');
@@ -155,19 +156,32 @@ export function ImageGallery({ images: all, testID, size = 120 }: { images: Atta
   return (
     <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP }}>
-        {images.map((a) => (
+        {images.map((a) =>
+          isHeld(a) && a.created_by !== me ? (
+            // Ausgeblendet: Der Server gibt die Datei nicht heraus, deshalb gar nicht erst anfragen
+            <View key={a.id} testID="att-image-held" style={{ width: size, height: size, borderRadius: 10, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 8 }}>
+              <ImageIcon size={24} color={t.muted} strokeWidth={1.6} />
+              <Text style={{ fontSize: FS.sm, color: t.muted, textAlign: 'center' }}>{tr('content.held')}</Text>
+            </View>
+          ) : (
           <Pressable
             key={a.id}
             testID={testID ?? 'att-image'}
             accessibilityRole="imagebutton"
-            accessibilityLabel={a.name}
+            accessibilityLabel={a.name ?? tr('moderation.image')}
             accessibilityHint={tr('attachments.openFull')}
             onPress={() => setOpen(a)}
             style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
           >
             <Photo att={a} variant="preview" style={{ width: size, height: size }} />
+            {isHeld(a) ? (
+              <Text testID="att-image-held-mine" style={{ width: size, padding: 6, fontSize: FS.xs, color: t.text, backgroundColor: t.surface2 }}>
+                {tr('content.heldMine')}
+              </Text>
+            ) : null}
           </Pressable>
-        ))}
+          ),
+        )}
       </View>
       {local ? <ImageViewer att={local} onClose={() => setLocal(null)} /> : null}
     </>
@@ -425,6 +439,7 @@ export interface BlockTestIDs {
 
 /** Alle Anhänge eines Besitzers: Bilder als Galerie, Strecken, übrige Dateien. */
 export function AttachmentBlock({ rows, testIDs, canEdit, compact, imageSize }: { rows: AttachmentRow[]; testIDs?: BlockTestIDs; canEdit?: boolean; compact?: boolean; imageSize?: number }) {
+  const { t: tr } = useI18n();
   const images = rows.filter((r) => r.kind === 'image');
   const routes = rows.filter((r) => r.kind === 'gpx');
   const files = rows.filter((r) => r.kind !== 'image' && r.kind !== 'gpx');
@@ -440,7 +455,7 @@ export function AttachmentBlock({ rows, testIDs, canEdit, compact, imageSize }: 
         ? images.map((i) => (
             <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm }}>
-                {i.name}
+                {i.name ?? tr('content.held')}
               </Text>
               <RemoveButton att={i} onError={() => undefined} testID="attachment-remove-image" />
             </View>
