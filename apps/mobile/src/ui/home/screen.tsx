@@ -7,7 +7,7 @@ import { commitAnswers, dateLocale, fmtDayLong, fmtTime, HOME_BLOCKS, type HomeB
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { useModules } from '../../club-config';
 import { useTerms } from '../../clubs/branding';
@@ -33,6 +33,8 @@ import { NextStart } from './next-start';
 const APP_CARDS = 3;
 /** Absagen zugesagter Termine stehen so lange vorher oben. */
 const CANCELLED_MS = 2 * DAY;
+/** Zwei Spalten ab dieser Fensterbreite: Schmaler bleibt neben der Seitenleiste kein Platz für Titel und Knöpfe einer Zeile. */
+const COLUMNS_MIN = 1200;
 /** Linke Spalte am Rechner. */
 const MINE: HomeBlock[] = ['next', 'answers'];
 
@@ -56,7 +58,7 @@ function Blocks({ today }: { today: string }) {
   const me = useMe();
   const modules = useModules();
   const { t: tr } = useI18n();
-  const desktop = useWidthClass() === 'desktop';
+  const columns = useWindowDimensions().width >= COLUMNS_MIN;
   const now = useNowIso(60_000);
   // Fenster je Kalendertag: Bleibt die App über Nacht offen, gilt am Morgen der neue Tag
   const range = useMemo(() => {
@@ -100,7 +102,7 @@ function Blocks({ today }: { today: string }) {
   };
   const show = (ids: HomeBlock[]) => ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>);
   const order = layoutBlocks(HOME_BLOCKS);
-  if (!desktop) return <View style={{ gap: 20, maxWidth: 720, width: '100%' }}>{show(order)}</View>;
+  if (!columns) return <View style={{ gap: 20, maxWidth: 720, width: '100%' }}>{show(order)}</View>;
   // Am Rechner zwei Spalten unter den Hinweisen: links, was mich betrifft, rechts Neues und Apps
   return (
     <View style={{ gap: 20 }}>
@@ -113,12 +115,15 @@ function Blocks({ today }: { today: string }) {
   );
 }
 
-/** Der nächste Start groß, weitere Zusagen desselben Tages als Zeilen darunter. */
+/**
+ * Der nächste Start groß, weitere Zusagen desselben Tages als Zeilen darunter. Die leere Aktion hält die Überschrift so
+ * hoch wie die der Nachbarspalte.
+ */
 function Next({ o, sameDay, nowIso }: { o: UpcomingRow; sameDay: UpcomingRow[]; nowIso: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   return (
-    <Section testID="home-next" title={tr('home.next.title')}>
+    <Section testID="home-next" title={tr('home.next.title')} action={<View style={{ height: 44 }} />}>
       <Group>
         <NextStart o={o} nowIso={nowIso} />
         {sameDay.map((x) => (

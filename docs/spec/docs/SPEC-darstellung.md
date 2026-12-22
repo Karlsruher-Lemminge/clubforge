@@ -78,7 +78,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   über den Tagen.
 - **Kalender ohne fremde Blöcke:** Nächster Start, Neuigkeiten, offene Umfragen und Integrationen stehen auf „Heute“
   (SPEC.md F-HOME); im Kalender bleibt unter den Tagen der Hinweis zu den Gruppen. „Heute“ und „Verein“ sind
-  einspaltig, höchstens 720 px breit; am Desktop hat „Heute“ zwei Spalten.
+  einspaltig, höchstens 720 px breit; ab 1200 px Fensterbreite hat „Heute“ zwei Spalten.
 - **Formulare** (Termin, Neuigkeit) ab 720 px Innenbreite in zwei Spalten: links Titel, Wann, Wo und Für wen bzw. Text
   und Anhänge, rechts das Optionale (§ 1.3) bzw. Zielgruppe und Optionen; beim Termin Zusammenfassung und Knöpfe im
   festen Fuß, bei der Neuigkeit darunter über die ganze Breite.
