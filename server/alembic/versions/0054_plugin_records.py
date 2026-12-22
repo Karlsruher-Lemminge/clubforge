@@ -398,10 +398,31 @@ $$
   SELECT o.owner_id FROM o WHERE cf_plugin_may(p_plugin, p_collection, 'read', o.owner_type, o.owner_id, NULL)
 $$;
 
+-- Legt die handelnde Person hier dienstlich an: über eine Rolle der Sammlung oder, bei `editors`, als Admin des Vereins
+-- oder der Gruppe? Die Grenze je Person soll einzelne Mitglieder bremsen, nicht die Kasse. Wer einen Termin nur
+-- angelegt hat oder für ihn verantwortlich ist, zählt wie alle. Ohne Besitzer: nur, was für die ganze Sammlung gilt.
+CREATE FUNCTION cf_plugin_official(p_plugin uuid, p_collection text, p_owner_type text, p_owner_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT EXISTS (
+    SELECT 1 FROM plugin p JOIN plugin_version v ON v.id = p.active_version,
+      LATERAL (SELECT v.manifest->'collections'->p_collection->'write' AS w, cf_plugin_roles(p_plugin) AS roles) c
+    WHERE p.id = p_plugin AND (
+      EXISTS (SELECT 1 FROM unnest(c.roles) r WHERE c.w ? ('role:' || r))
+      OR (c.w ? 'editors' AND ('club_admin' = ANY (c.roles) OR EXISTS (
+        SELECT 1 FROM rudel_membership m WHERE m.member_id = cf_member() AND m.role = 'admin' AND CASE p_owner_type
+          WHEN 'rudel' THEN m.rudel_id = p_owner_id
+          WHEN 'event' THEN m.rudel_id IN (SELECT rudel_id FROM event_rudel WHERE event_id = p_owner_id)
+          WHEN 'occurrence' THEN m.rudel_id IN (SELECT e.rudel_id FROM event_rudel e
+                                                JOIN occurrence o ON o.event_id = e.event_id WHERE o.id = p_owner_id)
+          ELSE false END)))))
+$$;
+
 -- Verbrauch eines Plugins für die Grenzen, je Tabelle; `at_owner` nur bei `sync: true`. `by_person`: was die handelnde
--- Person in beiden Tabellen verfasst hat, gelöschte synchronisierte 30 Tage lang mit
-CREATE FUNCTION cf_plugin_usage(p_plugin uuid, p_sync boolean, p_owner_type text, p_owner_id uuid, OUT records bigint,
-                                OUT bytes bigint, OUT at_owner bigint, OUT by_person bigint)
+-- Person in beiden Tabellen verfasst hat, gelöschte synchronisierte 30 Tage lang mit, ohne das, was sie dienstlich
+-- anlegt; 0, wenn sie es hier dienstlich täte
+CREATE FUNCTION cf_plugin_usage(p_plugin uuid, p_sync boolean, p_collection text, p_owner_type text, p_owner_id uuid,
+                                OUT records bigint, OUT bytes bigint, OUT at_owner bigint, OUT by_person bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
@@ -416,10 +437,28 @@ BEGIN
     SELECT count(*), coalesce(sum(r.bytes), 0), 0 INTO records, bytes, at_owner
     FROM plugin_record r WHERE r.plugin_id = p_plugin;
   END IF;
-  by_person := (SELECT count(*) FROM plugin_record WHERE plugin_id = p_plugin AND author_id = cf_member())
-    + (SELECT count(*) FROM extension_record x JOIN plugin p ON p.slug = x.namespace
-       WHERE p.id = p_plugin AND x.author_id = cf_member()
-         AND (x.deleted_at IS NULL OR x.deleted_at > now() - interval '30 days'));
+  IF cf_plugin_official(p_plugin, p_collection, p_owner_type, p_owner_id) THEN
+    by_person := 0;
+    RETURN;
+  END IF;
+  WITH mine AS (
+    SELECT r.collection, r.owner_type, r.owner_id FROM plugin_record r
+    WHERE r.plugin_id = p_plugin AND r.author_id = cf_member()
+    UNION ALL
+    SELECT x.type, x.owner_type, x.owner_id FROM extension_record x JOIN plugin p ON p.slug = x.namespace
+    WHERE p.id = p_plugin AND x.author_id = cf_member()
+      AND (x.deleted_at IS NULL OR x.deleted_at > now() - interval '30 days')
+  ), places AS MATERIALIZED (
+    SELECT m.collection, m.owner_type, m.owner_id, count(*) AS n FROM mine m GROUP BY 1, 2, 3
+  ), roles AS MATERIALIZED (  -- je Sammlung einmal: Die Kasse kann an Tausenden Personen etwas angelegt haben
+    SELECT c.collection, cf_plugin_official(p_plugin, c.collection, NULL, NULL) AS ok
+    FROM (SELECT DISTINCT collection FROM places) c
+  )
+  SELECT coalesce(sum(o.n), 0)::bigint INTO by_person FROM places o JOIN roles r USING (collection)
+  WHERE NOT CASE WHEN r.ok THEN true
+                 WHEN o.owner_type IN ('rudel', 'event', 'occurrence')
+                   THEN cf_plugin_official(p_plugin, o.collection, o.owner_type, o.owner_id)
+                 ELSE false END;
 END
 $$;
 
@@ -568,7 +607,7 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_roles(uuid)", "cf_plugin_may(uuid, text, text, text, uuid, uuid)",
        "cf_ext_submit(uuid, text, uuid, text, uuid, jsonb, integer, boolean)",
        "cf_plugin_own_record(uuid, uuid)", "cf_plugin_record_delete(uuid, uuid)",
-       "cf_plugin_usage(uuid, boolean, text, uuid)",
+       "cf_plugin_usage(uuid, boolean, text, text, uuid)",
        "cf_plugin_subjects(uuid, uuid[], uuid[])", "cf_plugin_listed(uuid[])",
        "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)",
        "cf_plugin_service_owner(uuid, text, uuid)", "cf_plugin_unnamed(uuid)",
@@ -576,7 +615,8 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_known_member(uuid, uuid)", "cf_plugin_synced(uuid)",
        "cf_plugin_acted(uuid)", "cf_plugin_forget_me(uuid)"]
 # nur für andere DEFINER-Funktionen und Trigger
-INTERNAL = ["cf_plugin_knows(uuid, uuid, boolean)", "cf_trg_plugin_record_owner()",
+INTERNAL = ["cf_plugin_knows(uuid, uuid, boolean)", "cf_plugin_official(uuid, text, text, uuid)",
+            "cf_trg_plugin_record_owner()",
             "cf_trg_extension_record_own()", "cf_trg_plugin_consent_gone()",
             "cf_trg_extension_names_sender()", "cf_trg_plugin_names_sender()",
             "cf_trg_plugin_groups_bound()", "cf_trg_plugin_group_chosen()"]

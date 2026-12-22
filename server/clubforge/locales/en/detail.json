@@ -61,7 +61,7 @@
   "plugin_restriction_choice": "Please choose: the plugin may create and change things in the whole club or only for selected {other}",
   "plugin_quota": "At most {rows} records and {mb} MB per plugin",
   "plugin_sync_quota": "At most {rows} records and {mb} MB per plugin; records deleted by members count for 30 days",
-  "plugin_person_quota": "At most {max} entries per person in this plugin; deleted ones may count for 30 days",
+  "plugin_person_quota": "You already have {max} entries in this plugin, which is the limit per person. Delete entries you no longer need (some still count for 30 days afterwards) or ask a club admin for a role in the plugin.",
   "plugin_owner_quota": "At most {max} records in the same place",
   "plugin_sync_fixed": "These collections are already on members' devices and cannot be switched to sync: false: {names}. Please add a new collection instead"
 }

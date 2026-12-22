@@ -390,8 +390,11 @@ werden `rejected` mit `details.problem`.
     bei `sync: false`; `404 collection_not_found|plugin_not_found`; Modul `integrations` aus: `module_disabled`.
   - Kommt `ext.delete` vor dem `ext.submit` derselben `id` an, merkt sich der Server die `id` für diese Person 30 Tage. Ein späteres `ext.submit` legt dann nichts an und antwortet
     `{id, version: 0, deleted: true}`, ebenso nach einem gewöhnlichen Löschen. Danach schützt nur noch der Schlüssel des Commands (180 Tage).
-  - Von Personen verfasste, gelöschte Zeilen zählen 30 Tage lang in der Grenze je Plugin mit (`sync: true`). Je Person und Plugin sind es höchstens 500 Einträge über alle Sammlungen, vorhandene und so mitzählende zusammen (`records.MAX_PER_PERSON`), damit niemand allein ein Plugin für alle sperrt; danach nichts Neues
+  - Von Personen verfasste, gelöschte Zeilen zählen 30 Tage lang in der Grenze je Plugin mit (`sync: true`). Je Person und Plugin sind es höchstens 500 Einträge über alle Sammlungen, vorhandene und so mitzählende zusammen (`records.MAX_PER_PERSON`), damit kein Mitglied allein ein Plugin für alle sperrt; danach legt sie nichts Neues an
     (`422 quota_exceeded`); Löschen und Ändern gehen immer.
+  - **Nicht gezählt** wird, was eine Person dienstlich anlegt (`cf_plugin_official`): in Sammlungen, in die sie über eine Rolle schreibt (auch `role:club_admin`), und bei `editors` als Vereins-Admin oder als Admin
+    der Gruppe, an der der Datensatz oder sein Termin hängt. Wer einen Termin nur angelegt hat oder für ihn verantwortlich ist, zählt wie alle. Es gilt der Stand beim Anlegen: Ohne die Rolle zählt sofort alles mit,
+    Vorhandenes bleibt. Für alle gelten weiter die Grenzen je Plugin: `sync: true` 5000 Zeilen, 2 MB und 50 je Besitzer, sonst 50 000 Zeilen und 100 MB.
   - `sync: false`: `DELETE /{slug}/records/{collection}/{id}?ids=member`, ohne `version`. `ids=member` ist Pflicht für die App: Ohne ihn gilt der Aufruf als Plugin-Seite, und Eigenes sieht ohne Zustimmung aus wie Fremdes. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
   - **`ExtensionDeleted`** nach jedem Löschen durch eine Person (Command, App, Brücke), genau einmal je Datensatz. Der Webhook trägt `record_id` und `collection`, nie den Inhalt; `person` ist, wer
     gelöscht hat, nach den Regeln von `ExtensionSubmitted`. Er steht in `ALWAYS_SENT`: Der Dienst soll seine Kopie auch löschen, wenn er ihn nicht abonniert hat, aber nur der Dienst des Plugins, dem die Sammlung gehört. Löscht der Dienst selbst oder fällt der

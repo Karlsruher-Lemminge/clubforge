@@ -612,7 +612,7 @@ def test_geloeschte_zaehlen_mit(client, owner, slug, plugin, as_api, monkeypatch
     for _ in range(3):
         assert cmd("ext.delete")["deleted"] is False
     assert one(owner, count, s=slug)[0] == 2
-    with pytest.raises(Problem, match="Höchstens 3 Einträge je Person") as e:
+    with pytest.raises(Problem, match="schon 3 Einträge") as e:
         cmd("ext.submit")
     assert e.value.code == "quota_exceeded"
     cmd("ext.submit", OLE)  # nur diese Person
@@ -625,7 +625,8 @@ def test_geloeschte_zaehlen_mit(client, owner, slug, plugin, as_api, monkeypatch
                    "AND deleted_at IS NOT NULL", s=slug)
     cmd("ext.submit")
     with db.tx(MIA) as c:
-        n = c.execute(text("SELECT by_person FROM cf_plugin_usage(:p, true, 'club', NULL)"), {"p": pid}).scalar()
+        q = text("SELECT by_person FROM cf_plugin_usage(:p, true, 'notiz', 'club', NULL)")
+        n = c.execute(q, {"p": pid}).scalar()
         assert n == 1
 
 

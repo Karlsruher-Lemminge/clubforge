@@ -262,7 +262,7 @@ def test_eine_person_sperrt_kein_plugin(client, owner, slug, plugin, monkeypatch
             return records.create(c, PluginUser(p, who, "app"), name, own, {"text": "a"})[0].id
 
     def full(name: str) -> None:
-        with pytest.raises(Problem, match="Höchstens 3 Einträge je Person") as e:
+        with pytest.raises(Problem, match="schon 3 Einträge") as e:
             new(name)
         assert e.value.code == "quota_exceeded"
 
@@ -414,3 +414,89 @@ def test_entzogenes_recht_macht_nicht_unbeschraenkt(client, owner, slug):  # noq
             assert registry.require(c, s).scopes == {"events:read"}
         assert one(owner, "SELECT cf_plugin_groups(:p)", p=pid)[0] == []
         refused(token(owner, aid))  # eine neue Fassung kann den alten sperren
+
+
+# ---------------------------------------------------------------- Grenze je Person: nicht für die Vereinsarbeit
+
+
+def test_grenze_je_person_gilt_nicht_fuer_rollen_und_admins(owner, slug, monkeypatch, as_api, request):  # noqa: F811
+    """Wer in einer Sammlung über eine Rolle oder als Admin anlegt, zählt dort nicht. Ohne die Rolle gilt sie sofort."""
+    monkeypatch.setattr(records, "MAX_PER_PERSON", 2)
+    editor, group = one(owner, """SELECT m.id, g.id FROM member m JOIN rudel_membership r ON r.member_id = m.id
+                                  JOIN rudel g ON g.id = r.rudel_id AND g.visibility <> 'private'
+                                  WHERE r.role = 'admin' AND m.status = 'active' AND NOT m.is_club_admin
+                                    AND g.archived_at IS NULL AND m.id <> ALL (:not) ORDER BY 1, 2 LIMIT 1""",
+                        **{"not": [TOM, MIA, OLE]})
+    of_group, of_club = uuid7(), uuid7()  # Termine, beide von Ole angelegt
+    pid, _ = insert(owner, manifest(slug, {
+        "kasse": coll("club", ["viewers"], ["author", "role:kasse"]),
+        "geraet": coll("club", ["viewers"], ["author", "role:kasse"], True),
+        "vorstand": coll("club", ["viewers"], ["author", "role:club_admin"]),
+        "gruppe": coll("rudel", ["viewers"], ["author", "editors"]),
+        "termin": coll("event", ["viewers"], ["editors"]),
+        "wunsch": coll("club", ["viewers"], ["author"]),
+    }), [], roles=(("kasse", None, TOM),))
+    with owner.connect() as c:
+        p = registry.require(c, slug)
+
+    def new(who: UUID, name: str) -> UUID:
+        u, places = PluginUser(p, who, "app"), {
+            "gruppe": records.Owner("rudel", group),
+            "termin": records.Owner("event", of_club if who == OLE else of_group)}
+        with records.app_tx(u) as c:
+            return records.create(c, u, name, places.get(name, records.Owner("club")), {"text": "a"})[0].id
+
+    def full(who: UUID, name: str) -> None:
+        with pytest.raises(Problem, match="schon 2 Einträge.*Vereins-Admin") as e:
+            new(who, name)
+        assert e.value.code == "quota_exceeded"
+
+    def rows(who: UUID) -> int:
+        return one(owner, "SELECT count(*) FROM plugin_record WHERE plugin_id = :p AND author_id = :m", p=pid, m=who)[0]
+
+    with owner.begin() as c:
+        for e, visibility in ((of_group, "rudel"), (of_club, "club")):
+            c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+                              VALUES (:i, 'Pytest', '2030-01-01 18:00', 60, :v, :m)"""),
+                      {"i": e, "v": visibility, "m": OLE})
+        c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :g)"),
+                  {"i": uuid7(), "e": of_group, "g": group})
+
+    def clean() -> None:
+        for sql in ("DELETE FROM event_rudel WHERE event_id = ANY (:e)", "DELETE FROM event WHERE id = ANY (:e)"):
+            execute(owner, sql, e=[of_group, of_club])
+
+    request.addfinalizer(clean)
+    for who, names in ((TOM, ("kasse", "geraet")), (ADA, ("vorstand", "gruppe")), (editor, ("gruppe", "termin"))):
+        for name in names:
+            for _ in range(4):
+                new(who, name)
+        # und nur dort: anderswo zählen sie wie alle, das Obige aber nicht mit
+        new(who, "wunsch")
+        new(who, "wunsch")
+        full(who, "wunsch")
+        new(who, names[0])
+    for _ in range(2):
+        new(MIA, "kasse")
+    for name in ("kasse", "geraet", "wunsch"):
+        full(MIA, name)
+    for _ in range(2):  # einen Termin nur angelegt zu haben, ist kein Amt
+        new(OLE, "termin")
+    full(OLE, "termin")
+    # Rolle weg: Vorhandenes bleibt, zählt ab jetzt aber mit
+    before = rows(TOM)
+    execute(owner, "DELETE FROM plugin_role WHERE plugin_id = :p", p=pid)
+    for name in ("kasse", "geraet", "wunsch"):
+        full(TOM, name)
+    assert rows(TOM) == before
+    # die Grenze je Plugin gilt für alle
+    execute(owner, "INSERT INTO plugin_role VALUES (:p, 'kasse', NULL, :m)", p=pid, m=TOM)
+    monkeypatch.setattr(records, "MAX_ROWS", 1)
+    with pytest.raises(Problem, match="Höchstens 1 Datensätze"):
+        new(TOM, "kasse")
+    # auch gemerkte IDs nie abgeschickter Formulare häufen sich nicht über sie hinaus an
+    monkeypatch.setattr(integrations, "NS_MAX_ROWS", 7)
+    for _ in range(4):
+        with db.tx(TOM) as c:
+            records.ext_delete(c, TOM, records.ExtDelete(plugin=slug, collection="geraet", id=uuid7()))
+    assert one(owner, "SELECT count(*) FROM extension_record WHERE namespace = :s", s=slug)[0] == 7

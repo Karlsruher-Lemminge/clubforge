@@ -37,7 +37,9 @@ from .session import CurrentPluginUser, PluginUser, plugin_tx
 
 MAX_ROWS = 50_000  # je Plugin in plugin_record
 MAX_BYTES = 100_000_000
-MAX_PER_PERSON = 500  # je Plugin, vorhandene und in 30 Tagen gelöschte: Niemand allein sperrt es für alle
+# je Plugin, vorhandene und in 30 Tagen gelöschte: Kein Mitglied sperrt es allein für alle. Was jemand über eine Rolle
+# oder als Admin anlegt, zählt nicht (`cf_plugin_official`)
+MAX_PER_PERSON = 500
 OwnerType = Literal["club", "rudel", "event", "occurrence", "member"]
 Ids = Literal["member", "subject"]
 
@@ -275,11 +277,12 @@ def _unknown_person() -> Problem:
     return Problem(422, "unknown_person", "Eine genannte Person gibt es nicht")
 
 
-def _quota(conn: Connection, who: Who, c: Collection, owner: Owner, bytes_: int, old: Record | None) -> None:
+def _quota(conn: Connection, who: Who, collection: str, owner: Owner, bytes_: int, old: Record | None) -> None:
     """Grenzen je Plugin und Person, unter dem Lock aus `create` und `update`."""
     from ..integrations import MAX_PER_OWNER, NS_MAX_BYTES, NS_MAX_ROWS  # importiert dieses Modul
 
-    u = _usage(conn, who, c.sync, owner)
+    c = _collection(who, collection)
+    u = _usage(conn, who, c.sync, collection, owner)
     rows, size = (NS_MAX_ROWS, NS_MAX_BYTES) if c.sync else (MAX_ROWS, MAX_BYTES)
     before = len(_dump(old.data).encode()) if old else 0
     if (old is None and u.records >= rows) or (bytes_ > before and u.bytes + bytes_ - before > size):
@@ -296,14 +299,15 @@ def _quota(conn: Connection, who: Who, c: Collection, owner: Owner, bytes_: int,
                           max=MAX_PER_OWNER))
     if old is None and u.by_person >= MAX_PER_PERSON:
         raise Problem(422, "quota_exceeded",
-                      say("detail.plugin_person_quota", "Höchstens {max} Einträge je Person in diesem Plugin; "
-                          "gelöschte können 30 Tage lang mitzählen", max=MAX_PER_PERSON))
+                      say("detail.plugin_person_quota", "Du hast in diesem Plugin schon {max} Einträge, mehr gehen je "
+                          "Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch "
+                          "30 Tage mit), oder bitte einen Vereins-Admin um eine Rolle im Plugin.", max=MAX_PER_PERSON))
 
 
-def _usage(conn: Connection, who: Who, sync: bool, owner: Owner):
-    """Zeilen und Bytes des Plugins, Zeilen am Besitzer, Zeilen der handelnden Person."""
-    return conn.execute(text("SELECT records, bytes, at_owner, by_person FROM cf_plugin_usage(:p, :s, :t, :o)"),
-                        {"p": who.plugin.id, "s": sync, "t": owner.type, "o": owner.id}).one()
+def _usage(conn: Connection, who: Who, sync: bool, collection: str, owner: Owner):
+    """Zeilen und Bytes des Plugins, Zeilen am Besitzer, Zeilen der handelnden Person, die zählen."""
+    return conn.execute(text("SELECT records, bytes, at_owner, by_person FROM cf_plugin_usage(:p, :s, :c, :t, :o)"),
+                        {"p": who.plugin.id, "s": sync, "c": collection, "t": owner.type, "o": owner.id}).one()
 
 
 def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> None:
@@ -368,7 +372,7 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
         raise _refused(conn, who, collection, owner)
     _check_conduct(conn, who, c, owner)
     size = _check(conn, who, collection, c, data, None)
-    _quota(conn, who, c, owner, size, None)
+    _quota(conn, who, collection, owner, size, None)
     body = _dump(data)
     if c.sync:
         out = _ext_submit(conn, who, collection, id, owner, body, None, from_form)
@@ -410,7 +414,7 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
         raise _stale()
     _check_conduct(conn, who, c, old.owner)
     size = _check(conn, who, collection, c, data, old)
-    _quota(conn, who, c, old.owner, size, old)
+    _quota(conn, who, collection, old.owner, size, old)
     body = _dump(data)
     form = from_form and who.member_id == old.author  # nur die verfassende Person nennt sich selbst
     if c.sync:
@@ -793,6 +797,8 @@ def ext_submit(conn: Connection, actor: UUID, cmd: ExtSubmit) -> dict:
 def ext_delete(conn: Connection, actor: UUID, cmd: ExtDelete) -> dict:
     """Rechte wie Löschen über REST. Unbekannt, schon gelöscht und fremd sehen gleich aus; eine unbekannte ID merkt sich
     der Server, falls ihr `ext.submit` erst noch kommt."""
+    from ..integrations import NS_MAX_ROWS  # importiert dieses Modul
+
     who = _commander(conn, actor, cmd.plugin, cmd.collection)
     try:
         delete(conn, who, cmd.collection, cmd.id)
@@ -801,7 +807,8 @@ def ext_delete(conn: Connection, actor: UUID, cmd: ExtDelete) -> dict:
             raise
         _lock(conn, who)
         # über der Grenze legt auch das späte `ext.submit` nichts an, die Zeile ist dann unnötig
-        if cmd.id.version == 7 and _usage(conn, who, True, Owner("club")).by_person < MAX_PER_PERSON:
+        u = _usage(conn, who, True, cmd.collection, Owner("club"))
+        if cmd.id.version == 7 and u.by_person < MAX_PER_PERSON and u.records < NS_MAX_ROWS:
             conn.execute(text("SELECT cf_ext_forget(:p, :c, :i)"),
                          {"p": who.plugin.id, "c": cmd.collection, "i": cmd.id})
         return {"id": str(cmd.id), "deleted": False}
