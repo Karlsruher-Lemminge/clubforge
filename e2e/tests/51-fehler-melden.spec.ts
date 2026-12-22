@@ -103,8 +103,12 @@ test('Fehlerseite: ein Absturz beim Zeichnen lässt sich melden, die Seite neu l
     await expect(mia.page.getByTestId('report-row-crash.stack.0')).toHaveText(/^\S+ \S+:\d+:\d+$/);
     await mia.page.getByTestId('report-send').click();
     await expect(mia.page.getByTestId('report-ref')).toBeVisible();
+    // Neu laden führt zum Start, nicht in dieselbe Ansicht; danach geht auch sie wieder
     await mia.page.unroute('**/api/v1/version');
     await mia.page.getByTestId('crash-reload').click();
+    await expect(mia.page.getByTestId('calendar')).toBeVisible();
+    await expect(mia.page.getByTestId('crash-screen')).toHaveCount(0);
+    await mia.page.goto('/profil/ueber');
     await expect(mia.page.getByTestId('about-page')).toBeVisible();
   } finally {
     await mia.ctx.close();

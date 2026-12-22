@@ -36,8 +36,9 @@ function SessionCrash() {
   return <CrashScreen session={state.status === 'ready' ? { auth, club, db: state.db, me: state.me } : undefined} />;
 }
 
+/** Neu laden führt immer zum Start, wie nativ: Dieselbe Ansicht bräche womöglich gleich wieder. */
 function reload() {
-  if (Platform.OS === 'web') window.location.reload();
+  if (Platform.OS === 'web') window.location.replace('/');
   else void reloadAppAsync('crash');
 }
 
