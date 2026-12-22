@@ -55,6 +55,8 @@ export interface NativePush {
   enable(club: PushClub, instance: PushInstance): Promise<void>;
   disable(club: PushClub, instance: PushInstance): Promise<void>;
   leave(club: Pick<PushClub, 'host'>, instance: PushInstance): Promise<void>;
+  /** Beim Start der App, ohne Sitzung und ohne Erlaubnis: holt nach, was beim Abmelden offline liegen blieb. */
+  cleanup(): Promise<void>;
   endpoint(host: string): Promise<string | null>;
   /** Meldung des Systems über das Token. iOS schickt sie nach jeder Abfrage, auch unverändert: nur bei `true` neu anmelden. */
   tokenChanged(token: string): boolean;
@@ -155,6 +157,11 @@ export function createNativePush(deps: NativePushDeps): NativePush {
     else await store.remove(LEFTOVERS);
   }
 
+  async function sweep(): Promise<void> {
+    const open = await read<Leftover[]>(LEFTOVERS);
+    if (open?.length) await discard(open);
+  }
+
   /** Gerät beim Gateway mit aktuellem Ziel; `401` heißt, das Gateway hat es samt Endpunkten vergessen. */
   async function device(gateway: string, target: string): Promise<Device> {
     const body = { transport, target, target_kind: 'token', environment: deps.environment(), app_id: deps.appId };
@@ -236,8 +243,7 @@ export function createNativePush(deps: NativePushDeps): NativePush {
     const [vapid, target] = await Promise.all([instance.vapidKey(), askToken()]);
     await serial(async () => {
       if ((left.get(club.host) ?? 0) !== turn) return;
-      const open = await read<Leftover[]>(LEFTOVERS);
-      if (open?.length) await discard(open);
+      await sweep();
       let ep: Endpoint;
       try {
         ep = await endpointFor(club, gateway, vapid, target);
@@ -300,6 +306,7 @@ export function createNativePush(deps: NativePushDeps): NativePush {
       await leave(club, instance);
     },
     leave,
+    cleanup: () => serial(sweep),
     tokenChanged(token) {
       if (token === seen) return false;
       seen = token;

@@ -349,6 +349,21 @@ describe('abschalten und abmelden', () => {
     expect(gw.endpoints.size).toBe(1);
   });
 
+  it('räumt beim Start auf, auch wenn sich niemand mehr anmeldet', async () => {
+    await push.ensure(A, a);
+    gw.offline = a.offline = true;
+    await push.leave(A, a);
+    push = make();
+    await push.cleanup(); // noch offline: bleibt gemerkt
+    expect(gw.devices.size).toBe(1);
+    gw.offline = false;
+    await make({ available: () => false, token: () => Promise.reject(new Error('keine Erlaubnis')) }).cleanup();
+    expect([gw.devices.size, gw.endpoints.size]).toEqual([0, 0]);
+    const calls = gw.log.length;
+    await push.cleanup();
+    expect(gw.log).toHaveLength(calls);
+  });
+
   it('richtet nichts mehr ein, wenn während der Anmeldung abgemeldet wurde', async () => {
     let give: (t: string) => void = () => {};
     push = make({ token: () => new Promise((r) => (give = r)) });

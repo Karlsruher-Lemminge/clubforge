@@ -122,6 +122,9 @@ export async function leavePush(auth: AuthClient, host: string): Promise<void> {
   await push.leave({ host }, instance(auth));
 }
 
+/** Holt beim Start nach, was beim Abmelden ohne Verbindung beim Gateway liegen blieb; braucht keine Sitzung. */
+export const cleanupPush = (): Promise<void> => push.cleanup();
+
 /** Nach der Anmeldung, bei jedem Start und bei neuem Token. Fragt nie nach der Erlaubnis, das tut nur `enablePush`. */
 export async function ensurePush(auth: AuthClient): Promise<void> {
   const club = active;

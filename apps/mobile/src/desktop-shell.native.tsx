@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react';
 
 import { useClubs } from './clubs/context';
 import { useNowIso } from './data';
-import { bindPushClub, ensurePush, handleOpen, onNotificationOpen, onTokenChange, pushSupport, setClubBadge } from './push.native';
+import { bindPushClub, cleanupPush, ensurePush, handleOpen, onNotificationOpen, onTokenChange, pushSupport, setClubBadge } from './push.native';
 import { useMe, useSession } from './session';
 
 export function DesktopLinks(): null {
@@ -20,6 +20,7 @@ export function DesktopLinks(): null {
   const now = useRef({ list, switchTo });
   now.current = { list, switchTo };
   useEffect(() => onNotificationOpen((req) => handleOpen(req, now.current.list.clubs.map((c) => c.host), now.current.switchTo)), []);
+  useEffect(() => void cleanupPush().catch(() => undefined), []); // hier, weil es auch ohne Sitzung und Verein läuft
   return null;
 }
 

@@ -25,8 +25,8 @@ nächsten Start wieder an. Läuft eine Sitzung nur ab, enden die Mitteilungen er
 
 ### „Neue Mitteilung“ ohne Inhalt
 
-Dann konnte das Gerät nicht entschlüsseln, zum Beispiel nach einem Neustart vor dem ersten Entsperren oder kurz nach dem Abmelden ohne
-Verbindung. Kommt es dauerhaft: App öffnen (sie meldet sich neu an), sonst Push unter **Profil › Geräte** aus- und wieder einschalten.
+Dann konnte das Gerät nicht entschlüsseln, zum Beispiel nach einem Neustart vor dem ersten Entsperren oder nach dem Abmelden ohne
+Verbindung, bis die App wieder mit Verbindung gestartet wird. Kommt es dauerhaft: App öffnen (sie meldet sich neu an), sonst Push unter **Profil › Geräte** aus- und wieder einschalten.
 
 ## Für Herausgeber einer App
 
