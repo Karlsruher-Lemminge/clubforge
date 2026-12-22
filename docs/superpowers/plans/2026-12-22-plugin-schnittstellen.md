@@ -269,7 +269,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 - **Anlegen:** `POST` mit `{id, owner, data}`, `id` ist eine UUIDv7 vom Gerät. Dieselbe `id` von derselben Person mit gleichem Inhalt liefert den vorhandenen Datensatz (200 statt 201). Anderer
   Inhalt oder eine fremde `id`: `409 record_id_taken`, ohne Hinweis, wem sie gehört. Browser wiederholen einen POST nach einem Verbindungsabriss auch von selbst.
 - **Private Gruppen und Termine** lehnt der Server als Besitzer mit `422 invalid_owner` ab; die App zeigt Formular und Tabelle dort nicht.
-- **Freigegebene Gruppen:** An Gruppen außerhalb von `group_ids` und an Terminen nur für solche zeigt die App ebenfalls nichts; Termine an den ganzen Verein bleiben.
+- **Freigegebene Gruppen:** Sie begrenzen Anlegen und Ändern, nicht das Lesen. Regel und gemeinsame Fälle: `server/tests/plugin_records/owners.json` (`Q_PLUGIN_OWNER` in core, `cf_plugin_may`).
 
 **Ohne Identität (`identity: none`)** entsteht nirgends eine Zeile mit `member_id`: kein Einmal-Code, keine Plugin-Sitzung, keine Zustimmung, kein `plugin_subject`.
 

@@ -20,9 +20,10 @@ import {
   pluginRows,
   pluginText,
   type PluginTableBlock,
+  type PluginText,
   Q_MEMBER_NAMES,
   Q_PLUGIN_MEMBERS,
-  Q_PLUGIN_OWNER_OK,
+  Q_PLUGIN_OWNER,
   Q_PLUGIN_RECORDS,
   savePluginDraft,
   stableId,
@@ -99,24 +100,33 @@ export interface PluginBlockProps {
   groupIds: string[] | null;
 }
 
-/** Passt der Besitzer zur Sammlung, und darf er Datensätze tragen? Bis die lokale Abfrage antwortet: nein. */
-function useOwnerOk(collection: PluginCollection, owner: PluginOwner | undefined, groupIds: string[] | null): boolean {
-  const { data } = useQuery<{ ok: number }>(Q_PLUGIN_OWNER_OK, [owner?.type ?? 'club', owner?.id ?? null, groupIds && JSON.stringify(groupIds)]);
-  return !owner || (owner.type === collection.owner && data.length > 0);
+/** Was darf ich an diesem Besitzer? `null`, bis die lokale Abfrage antwortet, bei Privatem und bei falscher Art. */
+function useOwnerRights(collection: PluginCollection, owner: PluginOwner, groupIds: string[] | null) {
+  const me = useMe();
+  const { data } = useQuery<{ approved: number; can_create: number }>(Q_PLUGIN_OWNER, [
+    owner.type,
+    owner.type === 'member' ? (owner.id ?? me) : owner.id,
+    groupIds && JSON.stringify(groupIds),
+    me,
+    collection.write_by_role ? 1 : 0,
+    collection.write_needs_edit ? 1 : 0,
+  ]);
+  return owner.type === collection.owner && data[0] ? { approved: !!data[0].approved, create: !!data[0].can_create } : null;
 }
 
-/** Erscheint nur, wo die Person etwas anlegen darf (`write`). */
-export function PluginForm(props: PluginBlockProps & { block: PluginFormBlock }) {
+/** Erscheint nur, wo die Person etwas anlegen darf. */
+export function PluginForm(props: PluginBlockProps & { block: PluginFormBlock; name: PluginText }) {
   const me = useMe();
   const { plugin, block, owner } = props;
-  if (!useOwnerOk(props.collection, owner, props.groupIds) || !props.collection.write) return null;
+  const rights = useOwnerRights(props.collection, owner, props.groupIds);
+  if (!rights?.create || !props.collection.write) return null;
   const id = stableId('plugin-draft', me, plugin, block.id, owner.type, owner.id ?? '');
   return <ConnectedForm key={id} {...props} draftId={id} />;
 }
 
 const SAVE_AFTER_MS = 400;
 
-function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBlockProps & { block: PluginFormBlock; draftId: string }) {
+function ConnectedForm({ plugin, name, block, collection, owner, draftId }: PluginBlockProps & { block: PluginFormBlock; name: PluginText; draftId: string }) {
   const db = usePowerSync() as AbstractPowerSyncDatabase;
   const { auth } = useSession();
   const { t: tr } = useI18n();
@@ -169,6 +179,7 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
   return (
     <PluginFormView
       key={round}
+      pluginName={name}
       block={block}
       collection={collection}
       initial={draft?.values}
@@ -204,13 +215,18 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
 
 // ---------------------------------------------------------------- Tabelle
 
-/** Ohne `owner` alle Einträge, die die Person sehen darf (Seite des Plugins, Verwaltung). */
+/**
+ * Ohne `owner` alle Einträge, die die Person sehen darf (Seite des Plugins, Verwaltung). Wo die Freigabe keine neuen
+ * Einträge zulässt, bleiben vorhandene lesbar; gibt es keine, verschwindet der Baustein statt leer dazustehen.
+ */
 export function PluginTable({ plugin, block, collection, blocks, owner, groupIds }: Omit<PluginBlockProps, 'owner'> & { block: PluginTableBlock; blocks: PluginBlock[]; owner?: PluginOwner }) {
-  if (!useOwnerOk(collection, owner, groupIds)) return null;
+  const rights = useOwnerRights(collection, owner ?? { type: 'club', id: null }, groupIds);
+  if (owner && !rights) return null;
+  const hideEmpty = !!rights && !rights.approved;
   const Table = collection.sync ? SyncedTable : OnlineTable;
-  return <Table plugin={plugin} block={block} collection={collection} blocks={blocks} owner={owner} />;
+  return <Table plugin={plugin} block={block} collection={collection} blocks={blocks} owner={owner} hideEmpty={hideEmpty} />;
 }
-type TableProps = Omit<Parameters<typeof PluginTable>[0], 'groupIds'>;
+type TableProps = Omit<Parameters<typeof PluginTable>[0], 'groupIds'> & { hideEmpty: boolean };
 
 function SyncedTable(p: TableProps) {
   const { data } = useQuery<{ id: string; data: string }>(Q_PLUGIN_RECORDS, [p.plugin, p.block.collection, p.owner?.type ?? null, p.owner?.id ?? null]);
@@ -260,6 +276,7 @@ function OnlineTable(p: TableProps) {
   }, [auth, p.plugin, p.block.collection, ownerType, ownerId, online, round, errorText]);
 
   if (state) return <Rows {...p} raw={state.raw} partial={state.partial} />;
+  if (p.hideEmpty) return null;
   const message = !online ? tr('pluginBlocks.table.offline') : failed ? tr('pluginBlocks.loadFailed', { reason: failed }) : tr('common.loading');
   return (
     <PluginFrame testID={`plugin-table-${p.block.id}`} title={pluginText(p.block.title, locale)}>
@@ -269,7 +286,7 @@ function OnlineTable(p: TableProps) {
   );
 }
 
-function Rows({ block, collection, blocks, raw, partial }: TableProps & { raw: { id: string; data: unknown }[]; partial?: boolean }) {
+function Rows({ block, collection, blocks, raw, partial, hideEmpty }: TableProps & { raw: { id: string; data: unknown }[]; partial?: boolean }) {
   const lookup = useMemberLookup();
   const rows = useMemo(() => pluginRows(raw), [raw]);
   const columns = useMemo(() => pluginColumns(block, collection, blocks), [block, collection, blocks]);
@@ -283,5 +300,6 @@ function Rows({ block, collection, blocks, raw, partial }: TableProps & { raw: {
       stale = true;
     };
   }, [columns, rows, lookup]);
+  if (hideEmpty && !rows.length) return null;
   return <PluginTableView block={block} columns={columns} rows={rows} names={names} partial={partial} />;
 }

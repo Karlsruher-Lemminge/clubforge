@@ -3,7 +3,7 @@
     "Was darf die Person mit Datensätzen eines Plugins an diesem Besitzer? Gemeinsame Fälle für App (core) und Server (cf_plugin_may).",
     "approved = group_ids: null = nicht beschränkt, [] = keine Gruppe freigegeben. member_of = Gruppen der Person (ich). Sie ist nirgends Vereins-Admin und sieht jeden Termin, der hier steht.",
     "write ist in allen Fällen true. write_by_role: Schreibrecht über eine Plugin-Rolle; das ersetzt die Mitgliedschaft, nie die Freigabe. write_needs_edit: ohne Rolle schreibt nur, wer den Besitzer bearbeiten darf (Recht editors); can_edit = die Person darf das.",
-    "create (Formular): anlegen; Ändern verlangt dieselbe Freigabe. Eigenes lässt sich löschen, wo read true ist. read (Tabelle): Ein eigener, früher angelegter Datensatz ist lesbar, bei Leserecht author; fremde nach den Leserechten der Sammlung.",
+    "create (Formular): anlegen und ändern. read (Tabelle): Ein eigener, früher angelegter Datensatz ist lesbar, bei Leserecht author; fremde nach den Leserechten der Sammlung.",
     "Ein Recht „alle Vereinsmitglieder“ gibt es für Gruppen nicht: author und viewers verlangen beim Anlegen die Mitgliedschaft in der Gruppe."
   ],
   "groups": {"offen": "open", "anfrage": "request", "geheim": "private"},

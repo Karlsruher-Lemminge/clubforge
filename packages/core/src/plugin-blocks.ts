@@ -62,6 +62,10 @@ export interface PluginCollection {
   sync?: boolean;
   /** Darf ich hier etwas anlegen? Vom Server für die angemeldete Person entschieden. */
   write?: boolean;
+  /** Das Schreibrecht kommt aus einer Plugin-Rolle: Es ersetzt die Mitgliedschaft in der Gruppe, nie die Freigabe. */
+  write_by_role?: boolean;
+  /** Ohne Rolle schreibt nur, wer den Besitzer (Gruppe, Termin) bearbeiten darf. */
+  write_needs_edit?: boolean;
 }
 
 export const pluginText = (t: PluginText, locale: Locale): string => (locale === 'en' && t.en) || t.de;
