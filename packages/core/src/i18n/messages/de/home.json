@@ -8,12 +8,13 @@
     "undo": "Rückgängig",
     "goingA11y": "Dabei: {title}, {when}",
     "declinedA11y": "Nicht dabei: {title}, {when}",
-    "waitlistA11y": "Warteliste: {title}, {when}, öffnet die Seite",
+    "waitlistA11y": "Warteliste: {title}, {when}",
     "undoA11y": "Antwort zurücknehmen: {title}, {when}",
     "saidGoing": "Du bist dabei",
     "saidDeclined": "Du bist nicht dabei",
     "until": "Anmeldung bis {day}, {time}",
-    "full": "Alle Plätze belegt"
+    "full": "Alle Plätze belegt",
+    "saidWaitlist": "Du kommst auf die Warteliste"
   },
   "cancelled": {
     "label": "Abgesagt",
@@ -33,7 +34,6 @@
     "text": "Für dich steht gerade nichts an.",
     "calendar": "Zum Kalender"
   },
-  "sameDay": "Am selben Tag",
   "intro": {
     "title": "So findest du dich zurecht",
     "phone": "Hier steht, was als Nächstes ansteht und wo deine Antwort fehlt. Der Kalender hat einen eigenen Reiter, {groups} und {members} stehen unter „Verein“.",
@@ -43,12 +43,15 @@
     "dismiss": "Verstanden"
   },
   "club": {
-    "mine": "Meine {groups}",
+    "mine": "Deine {groups}",
     "none": "Du bist noch in {noneDat}.",
     "allGroups": "Alle {groups}",
-    "allGroupsHint": "Übersicht, entdecken und beitreten",
     "members": "Alle {members} mit Suche",
     "news": "Neuigkeiten",
     "newsHint": "Lesen und schreiben"
-  }
+  },
+  "next": {
+    "title": "Als Nächstes"
+  },
+  "hello": "Hallo {name}"
 }

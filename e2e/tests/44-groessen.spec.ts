@@ -170,7 +170,7 @@ test('Verwaltung', async ({ browser }) => {
   // Am Desktop in der Seitenleiste, sonst unter „Verein“
   if (width >= 900) await page.getByTestId('nav-admin').click();
   else {
-    await viaClub(page, 'profile-admin-open');
+    await viaClub(page, 'club-admin');
   }
   await expect(page.getByTestId('admin-home')).toBeVisible();
   await check('Verwaltung');

@@ -79,7 +79,7 @@ ein (und `CF_LOGIN_SITE=zitadel` für die Anmeldeseite in Caddy).
 **Zitadel abschalten**, wenn es nicht mehr gebraucht wird:
 
 1. Einen anderen Weg einrichten (Mailversand für „Link per Mail“ oder Google & Co.) und die Anmeldung damit prüfen.
-2. Unter Verein › Mitgliederquelle „Konten in Zitadel anlegen“ ausschalten.
+2. Unter Verwaltung › Mitgliederquelle „Konten in Zitadel anlegen“ ausschalten.
 3. In `deploy/.env` `zitadel` aus `COMPOSE_PROFILES` nehmen (leer lassen, wenn sonst nichts darin steht) und die Zeile
    `CF_LOGIN_SITE` löschen. Dann:
 

@@ -11,7 +11,8 @@ test('Integrationen: Ada legt ein Dienstkonto an, das Konto schreibt per API ein
   const title = `Hallenbelegung ${stamp}`;
 
   // Ada: Verein › Integrationen; Konto mit Schreibrecht für den Namespace anlegen, Token einmal anzeigen lassen
-  await viaClub(a.page, 'profile-admin-integrations');
+  await viaClub(a.page, 'club-admin');
+  await a.page.getByTestId('admin-integrations').click();
   await expect(a.page.getByTestId('integrations-panel')).toBeVisible();
   await a.page.getByTestId('integration-name').fill(name);
   await a.page.getByTestId('integration-scope-ns').fill(ns);

@@ -11,7 +11,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useHeldAnswers } from '../../answers';
 import { eventGroups, type UpcomingRow } from '../../data';
 import { useI18n } from '../../i18n';
-import { DAY, pressed } from '../calendar/parts';
+import { attendanceLabel, DAY, pressed } from '../calendar/parts';
 import { FS } from '../fonts';
 import { Check, X } from '../icons';
 import { Button, Group, GroupChips, Section, Text } from '../kit';
@@ -27,6 +27,12 @@ export function HomeAnswers({ rows, nowIso }: { rows: UpcomingRow[]; nowIso: str
     if (held.size) setAnswered((prev) => ([...held.keys()].every((id) => prev.has(id)) ? prev : new Set([...prev, ...held.keys()])));
   }, [held]);
   const release = (id: string) => setAnswered((prev) => new Set([...prev].filter((x) => x !== id)));
+  // Ist der Termin aus den offenen verschwunden, ist die Abfrage nachgekommen. Lehnt der Server die Zusage später ab,
+  // steht er wieder da
+  useEffect(() => {
+    const ids = new Set(rows.map((o) => o.id));
+    setAnswered((prev) => ([...prev].every((id) => ids.has(id) || held.has(id)) ? prev : new Set([...prev].filter((id) => ids.has(id) || held.has(id)))));
+  }, [rows, held]);
   const open = rows.filter((o) => held.has(o.id) || !answered.has(o.id));
   if (!open.length) return null;
   return (
@@ -76,7 +82,7 @@ function AnswerItem({ o, held, nowIso, onUndo }: { o: UpcomingRow; held: Commitm
         <Icon size={18} color={t.muted} strokeWidth={2.4} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text testID={`answer-${o.id}-said`} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
-            {held === 'going' ? tr('home.answers.saidGoing') : tr('home.answers.saidDeclined')}
+            {held !== 'going' ? tr('home.answers.saidDeclined') : isFull(o) ? tr('home.answers.saidWaitlist') : tr('home.answers.saidGoing')}
           </Text>
           <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
             {`${o.title}, ${when}`}
@@ -96,14 +102,14 @@ function AnswerItem({ o, held, nowIso, onUndo }: { o: UpcomingRow; held: Commitm
     <View ref={box} tabIndex={-1} testID={`answer-${o.id}`} style={[styles.row, wide ? styles.wide : styles.narrow]}>
       <Pressable testID={`answer-${o.id}-open`} accessibilityRole="button" onPress={() => router.push(`/termin/${o.id}`)} style={(s) => [styles.text, wide && { flex: 1 }, ...pressed(t)(s as never)]}>
         <Text style={{ fontSize: FS.lg, fontWeight: '700', lineHeight: 22, color: t.text }}>{o.title}</Text>
-        <Text style={{ fontSize: FS.md - 1, color: t.text }}>{[when, o.location].filter(Boolean).join(', ')}</Text>
+        <Text style={{ fontSize: FS.md - 1, color: t.text }}>{`${when}, ${attendanceLabel(tr, o)}`}</Text>
         <GroupChips testID={`answer-groups-${o.id}`} groups={groups} />
         {note ? <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.signal }}>{note}</Text> : null}
       </Pressable>
       <View style={styles.buttons}>
         {full ? (
-          // Voll: die Warteliste erklärt die Terminseite
-          <Button testID={`answer-${o.id}-waitlist`} kind="secondary" label={tr('home.answers.waitlist')} a11yLabel={tr('home.answers.waitlistA11y', a11y)} onPress={() => router.push(`/termin/${o.id}`)} style={grow} />
+          // Voll: Der Server setzt aus „Dabei“ die Warteliste, wie auf der Terminseite
+          <Button testID={`answer-${o.id}-waitlist`} kind="secondary" label={tr('home.answers.waitlist')} a11yLabel={tr('home.answers.waitlistA11y', a11y)} onPress={() => answer('going')} style={grow} />
         ) : (
           <Button testID={`answer-${o.id}-going`} kind="secondary" icon={Check} label={tr('home.answers.going')} a11yLabel={tr('home.answers.goingA11y', a11y)} onPress={() => answer('going')} style={grow} />
         )}

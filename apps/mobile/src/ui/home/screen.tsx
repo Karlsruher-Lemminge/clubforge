@@ -3,8 +3,8 @@
  * Reihenfolge kommt aus dem Register in core (`HOME_BLOCKS`), leere Abschnitte erscheinen nicht. Alles stammt aus der lokalen
  * Datenbank und steht ohne Netz sofort.
  */
-import { commitAnswers, dateLocale, fmtDayLong, HOME_BLOCKS, type HomeBlock, layoutBlocks, localDate, openAnswers, SERIES_WEEKS } from '@clubforge/core';
-import { usePowerSync } from '@powersync/react';
+import { commitAnswers, dateLocale, fmtDayLong, fmtTime, HOME_BLOCKS, type HomeBlock, layoutBlocks, localDate, openAnswers, SERIES_WEEKS } from '@clubforge/core';
+import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -12,16 +12,14 @@ import { View } from 'react-native';
 import { useModules } from '../../club-config';
 import { useTerms } from '../../clubs/branding';
 import { type UpcomingRow, useAcceptedSeries, useDismissed, useMyRudel, useNowIso, useOpenPolls, useUpcoming } from '../../data';
-import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
 import { useMe } from '../../session';
-import { CalmOccurrence } from '../calendar/calm-list';
-import { OccurrenceRow } from '../calendar/list';
-import { DAY } from '../calendar/parts';
+import { attendanceLabel, DAY } from '../calendar/parts';
 import { JoinGroupsSheet, useGroupCounts } from '../calendar-groups';
 import { ExtCards } from '../extensions';
 import { FS } from '../fonts';
-import { Button, Screen, ScreenHeader, Text } from '../kit';
+import { Button, Group, ListRow, Screen, ScreenHeader, Section, Text } from '../kit';
+import { useWidthClass } from '../layout';
 import { OnboardingGate } from '../onboarding';
 import { OpenPolls } from '../poll';
 import { useTheme } from '../theme';
@@ -35,13 +33,17 @@ import { NextStart } from './next-start';
 const APP_CARDS = 3;
 /** Absagen zugesagter Termine stehen so lange vorher oben. */
 const CANCELLED_MS = 2 * DAY;
+/** Linke Spalte am Rechner. */
+const MINE: HomeBlock[] = ['next', 'answers'];
 
 export function HomeScreen() {
   const { t: tr, locale } = useI18n();
   const today = localDate(useNowIso(60_000));
+  const desktop = useWidthClass() === 'desktop';
+  const name = useQuery<{ display_name: string }>('SELECT display_name FROM member WHERE id = ?', [useMe()]).data[0]?.display_name;
   return (
     <Screen testID="home" remember="home">
-      <ScreenHeader title={tr('nav.today')} subtitle={fmtDayLong(`${today}T12:00:00.000Z`, dateLocale(locale), 'other')} />
+      <ScreenHeader title={desktop && name ? tr('home.hello', { name }) : tr('nav.today')} subtitle={fmtDayLong(`${today}T12:00:00.000Z`, dateLocale(locale), 'other')} />
       <OnboardingGate>
         <Blocks today={today} />
       </OnboardingGate>
@@ -54,6 +56,7 @@ function Blocks({ today }: { today: string }) {
   const me = useMe();
   const modules = useModules();
   const { t: tr } = useI18n();
+  const desktop = useWidthClass() === 'desktop';
   const now = useNowIso(60_000);
   // Fenster je Kalendertag: Bleibt die App über Nacht offen, gilt am Morgen der neue Tag
   const range = useMemo(() => {
@@ -95,31 +98,41 @@ function Blocks({ today }: { today: string }) {
     news: modules.news ? <HomeNews rows={news.rows} /> : null,
     apps: modules.integrations ? <ExtCards limit={APP_CARDS} title={tr('home.apps.title')} /> : null,
   };
+  const show = (ids: HomeBlock[]) => ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>);
+  const order = layoutBlocks(HOME_BLOCKS);
+  if (!desktop) return <View style={{ gap: 20, maxWidth: 720, width: '100%' }}>{show(order)}</View>;
+  // Am Rechner zwei Spalten unter den Hinweisen: links, was mich betrifft, rechts Neues und Apps
   return (
-    <View style={{ gap: 20, maxWidth: 720, width: '100%' }}>
-      {layoutBlocks(HOME_BLOCKS).map((id) => (
-        <Fragment key={id}>{blocks[id]}</Fragment>
-      ))}
+    <View style={{ gap: 20 }}>
+      {show(order.filter((id) => id === 'hints'))}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 28 }}>
+        <View style={{ flex: 3, minWidth: 0, gap: 20 }}>{show(order.filter((id) => MINE.includes(id)))}</View>
+        <View style={{ flex: 2, minWidth: 0, gap: 20 }}>{show(order.filter((id) => id !== 'hints' && !MINE.includes(id)))}</View>
+      </View>
     </View>
   );
 }
 
+/** Der nächste Start groß, weitere Zusagen desselben Tages als Zeilen darunter. */
 function Next({ o, sameDay, nowIso }: { o: UpcomingRow; sameDay: UpcomingRow[]; nowIso: string }) {
   const t = useTheme();
-  const calm = useCalm();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   return (
-    <View testID="home-next" style={{ gap: 6 }}>
-      <NextStart o={o} nowIso={nowIso} />
-      {sameDay.length ? (
-        <View style={{ gap: calm ? 6 : 0 }}>
-          <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted, marginTop: 6 }}>
-            {tr('home.sameDay')}
-          </Text>
-          {sameDay.map((x) => (calm ? <CalmOccurrence key={x.id} o={x} nowIso={nowIso} prefix="home-occ" /> : <OccurrenceRow key={x.id} o={x} prefix="home-occ" />))}
-        </View>
-      ) : null}
-    </View>
+    <Section testID="home-next" title={tr('home.next.title')}>
+      <Group>
+        <NextStart o={o} nowIso={nowIso} />
+        {sameDay.map((x) => (
+          <ListRow
+            key={x.id}
+            testID={`home-occ-${x.id}`}
+            leading={<Text style={{ minWidth: 48, fontSize: FS.lg, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>{fmtTime(x.start_at, dateLocale(locale))}</Text>}
+            title={x.title}
+            subtitle={[x.location, attendanceLabel(tr, x)].filter(Boolean).join(', ')}
+            onPress={() => router.push(`/termin/${x.id}`)}
+          />
+        ))}
+      </Group>
+    </Section>
   );
 }
 
