@@ -319,7 +319,10 @@ werden `rejected` mit `details.problem`.
 - **Kennungen nur mit Zustimmung** (`plugin_consent`, `identity`); sonst steht `null` da, in `author`, `owner.id` und `data`, und `person` fehlt im Webhook.
   - Ausnahme: Wer selbst ein Formular der App abschickt (`ids=member` oder `ext.submit`, gespeichert als `from_form`), nennt damit **sich** dem Dienst und dem Webhook dieses
     Plugins, niemanden sonst. Die App sagt am Formular, an welches Plugin die Angaben gehen (1b).
-  - Die Brücke bekommt auch dann keine Kennung ohne Zustimmung. `mine` stimmt immer.
+  - Die Brücke bekommt auch dann keine Kennung ohne Zustimmung. `mine` stimmt immer. **Sie benutzt nie `ids=member` und nie `ext.submit`**, auch nicht offline: Beides
+    gilt als Formular der App.
+  - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke fehlt sie, auch wenn der Datensatz aus einem Formular stammt.
+  - `/integration/ext/…` nennt eine Person als Besitzer (`owner_id`) ebenfalls nur mit Zustimmung; annehmen und speichern geht mit jeder bekannten Kennung.
   - `author: null` heißt also: der Dienst oder eine nicht genannte Person.
   - Schickt ein Plugin beim Ändern das `null` eines Personenfelds zurück, bleibt die Person stehen; leer wird das Feld, wenn es in `data` fehlt.
 - **`collections[].write`** ist `cf_plugin_may(plugin, sammlung, 'write', besitzerart, NULL, cf_member())`: ob die Person irgendwo schreiben dürfte, ohne die Freigabe. Gemeinsame Fälle:

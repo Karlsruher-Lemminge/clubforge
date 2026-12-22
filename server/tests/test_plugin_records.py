@@ -349,6 +349,17 @@ def test_nicht_genannte_person_bleibt_beim_zurueckschreiben(client, owner, slug,
     assert one(owner, stored, i=r["id"])[0] is None
 
 
+def test_karte_an_einer_person_nennt_sie_nur_mit_zustimmung(client, owner, slug, plugin):  # noqa: F811
+    pid, _, token = plugin
+    ole = person(owner, pid, OLE)
+    path, body = f"/ext/{slug}/karte/k", {"owner_type": "member", "owner_id": ole, "data": {"n": 1}}
+    assert ok(api(client, token, "PUT", path, json=body))["owner_id"] is None
+    assert ok(api(client, token, "GET", f"/ext/{slug}"))["records"][0]["owner_id"] is None
+    assert one(owner, "SELECT owner_id FROM extension_record WHERE namespace = :s", s=slug)[0] == OLE
+    consent(owner, pid, OLE)
+    assert ok(api(client, token, "GET", f"/ext/{slug}"))["records"][0]["owner_id"] == ole
+
+
 # ---------------------------------------------------------------- Freigegebene Gruppen
 
 
