@@ -212,7 +212,9 @@ export function openPlugin(o: HostOptions): PluginHost {
       if (name === 'context.get') return reply({ v: 1, id, ok: true, result: context });
       if (name === 'identity.token') token ??= run(name, m, raw.params).finally(() => (token = null));
       const result = await (name === 'identity.token' ? token : run(name, m, raw.params));
-      reply({ v: 1, id, ok: true, result });
+      // Ohne Identität darf auch ein überzähliges Feld der API nicht durchrutschen
+      const { token: pass, expires_at } = result as Result<'access.token'>;
+      reply({ v: 1, id, ok: true, result: name === 'access.token' ? { token: pass, expires_at } : result });
     } catch (e) {
       if (!(e instanceof BridgeError)) o.onError?.(String(raw.method).slice(0, 60), e);
       const known = e instanceof BridgeError ? e : new BridgeError('internal');

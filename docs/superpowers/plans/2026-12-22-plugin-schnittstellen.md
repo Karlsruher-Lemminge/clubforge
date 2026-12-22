@@ -269,7 +269,7 @@ sie gestellt hat, und die Betriebsperson könnte das mit der Zeit einer Einsendu
 **Nachwirkung, so auch in der Verwaltung:** Ein ausgegebener Zugang gilt beim Dienst **bis zu zwei Stunden** weiter, auch nach Abschalten, App-Sperre oder Zurücknehmen von „öffentlich“, und wer
 ihn weitergibt, öffnet ihn so lange auch anderen. `GET /{slug}/public` prüft dagegen bei jeder Anfrage, ob das Plugin noch eingeschaltet ist.
 
-Felder der Antworten sind die der Brücke (`Result<M>`), Namen in snake_case. Der Host reicht sie unverändert durch; `openPlugin` prüft sie gegen das Schema.
+Felder der Antworten sind die der Brücke (`Result<M>`), Namen in snake_case. Der Host reicht sie unverändert durch, bei `access.token` nur `token` und `expires_at`; `openPlugin` prüft sie gegen das Schema.
 Statt der Mitglieds-ID steht überall die Kennung des Plugins (`subject`, in der Statistik `stats_subject`); einzige Ausnahme ist `member_id` im Plugin-Token mit dem Recht `members:read`. Codes der API übersetzt der Handler in `ERROR_CODES`; unbekannte
 werden `rejected` mit `details.problem`.
 
@@ -527,6 +527,7 @@ Jede Zeile braucht den genannten Test; ohne ihn ist der Strang nicht fertig.
 | 1a | erstes Web-Paket ist eine Ausweitung (`widened` → `package`) | Update von Blöcken auf eine App-Seite bleibt `review` |
 | 1a | Einstellung wechselt von `secret` zu einem anderen Typ: gespeicherten Wert verwerfen | nach dem Update zeigt die Verwaltung sie leer, nicht im Klartext |
 | 1a | Zustellplan über 7 Tage für `MemberAnonymized` und `ConsentRevoked`, Entfernen über `removing` | Dienst antwortet 500: Versuche bis Tag 7, das Abo bleibt an; Konto verschwindet erst nach der letzten Zustellung von `PluginUninstalled` |
+| 1a | Verwaltung anonymer Plugins: Hinweis beim Abschalten, beim Schalter „öffentlich“ und auf der Seite des Plugins, dass ein ausgegebener Zugang beim Dienst **bis zu zwei Stunden** weiter gilt, auch nach einer App-Sperre, und sich so lange weitergeben lässt (§ 4) | Hinweis steht an allen drei Stellen, deutsch und englisch, nur bei `identity: none` |
 | 1a | Kontoname vergeben | zwei Plugins gleichen Namens lassen sich installieren |
 | 1a, 1d | Neuinstallation derselben Version | die neue Datei kommt, nicht die alte |
 | 1b | `AdminPage` prüft auf Vereins-Admin (`ui/admin.tsx`). Seiten an `admin.page` laufen unter `/erweiterung/…` und zeigen sich nach `visible_to`; ihr Eintrag braucht einen Ort, den Vorstand und Kasse erreichen | eine Person mit Rolle, aber ohne Vereins-Admin, öffnet die Seite |
@@ -537,8 +538,8 @@ Jede Zeile braucht den genannten Test; ohne ihn ist der Strang nicht fertig.
 | 1d | Sitzungs-Cookie aus fremdem Zusammenhang ablehnen (`auth.py`) | GET mit gültigem Cookie und `Origin: null` bzw. `Sec-Fetch-Site: cross-site` → 401, auch mit `navigate` und `Sec-Fetch-Dest: iframe`; mit `document` → 200; Bearer mit `cross-site` → 200; Rückleitung der Anmeldung geht weiter |
 | 1d | Zustimmung zu `commitments:read` unter **Profil › Plugins**, auch ohne Seite | Plugin nur mit Dienst: Person stimmt zu, danach liefert `consent.granted` wahr |
 | 1d | Handler von `identity.token` ruft `ui.dialog()` erst vor der Zustimmung | drei Aufrufe zugleich → ein Dialog, drei gleiche Tokens. Der Host bricht nach 15 s ab, mit offenem Dialog nach 10 min (`timeout`); die App schließt den Dialog dann |
-| 1d | ohne Identität keine Zeile mit `member_id` | Zeilen aller Tabellen mit `member_id` vor und nach Öffnen vergleichen |
-| 1d | Zugang ohne Person | zwei Personen im selben Fenster bekommen dieselben Bytes, Inhalt genau `aud` und `exp`; App-gesperrt → abgelehnt; kein Audit-Eintrag; `session.last_used_at` und `expires_at` unverändert; andere API-Endpunkte und PowerSync lehnen ihn ab |
+| 1d | ohne Identität nichts zur Person speichern | alle Tabellen mit `member_id` samt `session` vor und nach `/access`, Öffnen und Benutzen **mit ganzem Inhalt** vergleichen: keine neue und keine geänderte Zeile |
+| 1d | Zugang ohne Person | zwei Personen im selben Fenster bekommen dieselben Bytes, Inhalt genau `aud` und `exp`; die Antwort von `/access` hat genau die Felder `token` und `expires_at`; App-gesperrt → abgelehnt; kein Audit-Eintrag; `session.last_used_at` und `expires_at` unverändert; andere API-Endpunkte und PowerSync lehnen ihn ab |
 | 1d | `GET /{slug}/public` nur mit Zugang | ohne, abgelaufen, für ein anderes Plugin → 401; nach dem Öffentlichschalten ohne Zugang → 200 |
 | 1d | `context.target` aus `?ziel=`, `context.settings` nur mit `page: true` | Geheimnis und nicht freigegebene Einstellung kommen nie an |
 | 1c | knapp gültiger Datensatz mit `sync: true` | `422 invalid_record` statt 500 |
