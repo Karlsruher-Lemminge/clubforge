@@ -42,6 +42,7 @@ from .outbox import emit
 
 log = logging.getLogger("clubforge.member_sync")
 MAX_DEACTIVATE = 0.05
+BLOCK_EXPIRES_AFTER_DAYS = 30  # so lange muss eine Person in der Quelle fehlen, bis ihr Sperreintrag verfällt
 REPORT_LIMIT = 1000
 # Konfliktarten, die ein Lauf selbst feststellt und auch wieder als behoben markiert
 RUN_CONFLICTS = ("duplicate_email", "no_email", "ambiguous_match", "admin_missing", "apply_error", "account_block")
@@ -87,6 +88,9 @@ class Plan:
     held_back: int = 0
     learned: dict[UUID, str] = field(default_factory=dict)
     returning: dict[UUID, UUID] = field(default_factory=dict)
+    # Einträge, deren Person fehlt bzw. da ist; `expired` fehlt schon BLOCK_EXPIRES_AFTER_DAYS
+    missing: list[UUID] = field(default_factory=list)
+    present: list[UUID] = field(default_factory=list)
     expired: list[UUID] = field(default_factory=list)
 
     def count(self, op: str) -> int:
@@ -108,7 +112,8 @@ class Plan:
         return {"new": self.count("new"), "updated": self.count("update"), "deactivated": self.deactivations,
                 "reactivated": self.count("reactivate"), "unchanged": self.unchanged, "conflicts": len(self.conflicts),
                 "skipped_inactive": self.skipped_inactive, "active_before": self.active_before,
-                "suppressed": self.suppressed, "held_back": self.held_back, "deactivate_limit": self.limit,
+                "suppressed": self.suppressed, "held_back": self.held_back, "blocks_expired": len(self.expired),
+                "deactivate_limit": self.limit,
                 "would_abort": self.blocked()}
 
 
@@ -286,9 +291,12 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
     active_before = sum(1 for c in current.values() if c.status == "active")
     # Verfall nur, wenn die Quelle überhaupt jemanden liefert; ein Eintrag mit fremdem Schlüssel verfällt nie von selbst
     present = {b.id for found in hits.values() for b in found}
-    expired = [b.id for b in blocks if b.readable and b.id not in present] if any(r.active for r in records) else []
+    gone = [b for b in blocks if b.readable and b.id not in present] if any(r.active for r in records) else []
+    # Ein einzelner Lauf ohne die Person (Fehler in der Quelle) darf ihre Sperren nicht löschen
+    expired = [b.id for b in gone if b.missing_days is not None and b.missing_days >= BLOCK_EXPIRES_AFTER_DAYS]
+    missing = [b.id for b in gone if b.id not in expired]
     return Plan(changes, conflicts, sorted(unmapped), skipped_inactive, active_before, unchanged, suppressed, held_back,
-                learned, returning, expired)
+                learned, returning, missing, sorted(present), expired)
 
 
 # ---------------------------------------------------------------- Ausführen
@@ -407,6 +415,7 @@ def apply(conn: Connection, p: Plan, run_id: UUID) -> dict:
                            "detail": f"{c.name}: nicht übernommen ({type(e).__name__}), bitte prüfen"})
     for block, ext in p.learned.items():
         account_block.learn(conn, block, ext)
+    account_block.note_missing(conn, p.missing, p.present)
     conn.execute(text("DELETE FROM app_account_block WHERE id = ANY(:i)"), {"i": p.expired})
     added, removed = sync_department_rudel(conn)
     new_conflicts = record_conflicts(conn, p.conflicts + errors)

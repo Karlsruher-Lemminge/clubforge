@@ -170,8 +170,10 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     if not left and (m.app_deletion_at is None or m.app_deletion_at > cut):
         return None
     if m.app_deletion_at is not None:
-        # Noch im Verein: Eintrag, damit der Abgleich die Person nicht neu anlegt (nimmt Sperren mit, vor dem Löschen)
-        if m.status == "active":
+        # Noch im Verein: Eintrag, damit der Abgleich die Person nicht neu anlegt (nimmt Sperren mit, vor dem Löschen).
+        # Auch wenn sie gerade erst aus der Quelle verschwunden ist: Ein einzelner fehlerhafter Lauf darf Sperren nicht
+        # abwaschen; war es der Austritt, verfällt der Eintrag im Abgleich von selbst
+        if not left:
             account_block.create(conn, member_id, m.external_id)
         if m.email and settings.smtp_host:
             conn.execute(text("INSERT INTO goodbye_mail (id, email, locale) VALUES (gen_random_uuid(), :e, :l)"),

@@ -457,6 +457,7 @@ function RunReport({ run }: { run: SyncRun }) {
         </View>
       ) : null}
       {s.suppressed ? <Text testID="ms-report-suppressed" style={{ fontSize: FS.sm, color: t.muted }}>{tr('appAccount.admin.suppressed', { count: s.suppressed })}</Text> : null}
+      {s.blocks_expired ? <Text testID="ms-report-blocks-expired" style={{ fontSize: FS.sm, color: t.muted }}>{tr('appAccount.admin.expired', { count: s.blocks_expired })}</Text> : null}
       {run.error ? <Text testID="ms-report-error" style={{ fontSize: FS.sm, color: t.danger }}>{run.error}</Text> : null}
       {s.would_abort && run.dry_run ? (
         <Text testID="ms-report-guard" style={{ fontSize: FS.sm, color: t.danger }}>

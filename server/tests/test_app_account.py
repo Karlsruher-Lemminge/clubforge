@@ -255,8 +255,8 @@ def test_due_and_restore_wins_under_the_lock(owner):
             assert mid in lifecycle.due(c, datetime.now(UTC))
             before = c.execute(text("SELECT count(*) FROM app_account_block")).scalar()
             assert lifecycle.anonymize_member(c, mid) is not None
-            # wer nicht mehr in der Quelle steht, braucht keinen Sperreintrag
-            assert c.execute(text("SELECT count(*) FROM app_account_block")).scalar() == before
+            # Eintrag trotzdem: Vielleicht war es nur ein fehlerhafter Lauf. War es der Austritt, verfällt er
+            assert c.execute(text("SELECT count(*) FROM app_account_block")).scalar() == before + 1
         finally:
             t.rollback()
 
@@ -365,11 +365,17 @@ def test_plan_never_guesses_with_shared_addresses():
 
 
 def test_plan_block_expires_when_the_person_is_gone():
-    b = by_ext("x1")
-    assert plan({}, [rec("x2")], {}, [b]).expired == [b.id]
-    assert plan({}, [rec("x1", active=False), rec("x2")], {}, [b]).expired == [b.id]  # ausgetreten
-    assert plan({}, [], {}, [b]).expired == []  # leere Quelle sagt nichts
-    assert plan({}, [rec("x1", active=False)], {}, [b]).expired == []
+    """Erst nach 30 Tagen ohne die Person: Ein einzelner Lauf ohne sie löscht weder Eintrag noch Sperren."""
+    def after(records, days):
+        p = plan({}, records, {}, [b := by_ext("x1", missing_days=days)])
+        return [name for name in ("missing", "present", "expired") if getattr(p, name) == [b.id]]
+
+    left = [rec("x1", active=False), rec("x2")]
+    for records in ([rec("x2")], left):
+        assert [after(records, d) for d in (None, 0, 29, 30)] == [["missing"]] * 3 + [["expired"]]
+    assert after([rec("x1"), rec("x2")], 45) == ["present"]  # wieder da: Die Frist beginnt von vorn
+    for records in ([], [rec("x1", active=False)]):  # leere Quelle sagt nichts
+        assert after(records, 45) == []
 
 
 def test_plan_changed_address_without_external_id_is_not_recognised():
@@ -377,7 +383,7 @@ def test_plan_changed_address_without_external_id_is_not_recognised():
     ändert, gilt als neue Person."""
     m = by_mail("alt@example.org")
     p = plan({}, [rec("x1", emails=("neu@example.org",))], {}, [m])
-    assert ops(p) == {"x1": "new"} and p.expired == [m.id]
+    assert ops(p) == {"x1": "new"} and p.missing == [m.id]
 
 
 def test_plan_released_person_comes_back():
@@ -482,7 +488,15 @@ def test_delete_and_sync_end_to_end(ms_db, ms):
         c.execute(text("UPDATE member SET app_deletion_at = now() - interval '31 days' WHERE id = :m"), {"m": back.id})
     assert run_py(ms_db, ANONYMIZE) == "1"
     assert q(ms, "SELECT count(*) FROM app_account_block")[0][0] == 1
+    assert sync(None)["blocks_expired"] == 0
+    assert q(ms, "SELECT missing_since IS NOT NULL FROM app_account_block") == [(True,)]
+    # ein Lauf ohne sie war ein Fehler in der Quelle: weiter nicht angelegt, die Frist beginnt von vorn
+    assert sync(moved)["suppressed"] == 1
+    assert q(ms, "SELECT missing_since FROM app_account_block") == [(None,)]
     sync(None)
+    with ms.begin() as c:
+        c.execute(text("UPDATE app_account_block SET missing_since = current_date - 30"))
+    assert sync(None)["blocks_expired"] == 1
     assert q(ms, "SELECT count(*) FROM app_account_block")[0][0] == 0
 
 

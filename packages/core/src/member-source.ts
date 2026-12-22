@@ -66,6 +66,8 @@ export interface SyncStats {
   skipped_inactive?: number;
   /** Personen mit selbst gelöschtem App-Konto, die der Lauf nicht anlegt */
   suppressed?: number;
+  /** Verfallene Sperreinträge: Person fehlt seit 30 Tagen in der Quelle */
+  blocks_expired?: number;
   active_before?: number;
   deactivate_limit?: number;
   would_abort?: boolean;

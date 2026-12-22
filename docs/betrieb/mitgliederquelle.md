@@ -168,12 +168,13 @@ wieder anmeldet. Bestehende Verantwortliche und Eingeladene bleiben eingetragen.
 ## Selbst gelöschte App-Konten
 
 Mitglieder können ihr App-Konto löschen und im Verein bleiben. In den 30 Tagen Bedenkzeit aktualisiert der Abgleich die
-Person weiter, stellt das Konto aber nicht wieder her. Danach ist sie anonymisiert, und ein Sperreintrag (`HMAC`, kein
-Klartext) verhindert, dass der nächste Lauf sie neu anlegt. Der Bericht nennt nur die Zahl.
+Person weiter, stellt das Konto aber nicht wieder her. Danach ist sie anonymisiert, und ein Sperreintrag (`HMAC`, pseudonym,
+nicht anonym) verhindert, dass der nächste Lauf sie neu anlegt. Der Bericht nennt nur die Zahl.
 
 - **Zurückholen:** Verwaltung › Löschanfragen, externe ID eingeben (ohne externe ID bei der Löschung: die Adresse). Der
   nächste Abgleich legt die Person neu an; App- und Schreibsperren gelten weiter.
-- **Verfall:** Fehlt die Person in der Quelle oder ist sie dort ausgetreten, entfällt der Eintrag mit dem nächsten Lauf.
+- **Verfall:** Fehlt die Person 30 Tage in der Quelle oder ist sie dort so lange ausgetreten, entfällt der Eintrag; der
+  Bericht nennt die Zahl. Ein einzelner Lauf ohne sie ändert nichts, taucht sie wieder auf, beginnt die Frist von vorn.
   Wer später wieder eintritt, ist ein neues Mitglied.
 - **Ohne externe ID** (nie mit der Quelle verknüpft) erkennt der Abgleich die Person nur an einer Adresse. Mit dem ersten
   Treffer merkt er sich die externe ID. Ändern sich vorher alle Adressen, wird sie neu angelegt; teilt ein neues Mitglied
