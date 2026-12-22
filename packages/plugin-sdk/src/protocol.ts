@@ -98,7 +98,7 @@ const occurrence = s.object({
 const count = s.nullable(s.integer(0, 100_000_000));
 const rate = s.nullable(s.integer(0, 100));
 const days = s.nullable(s.integer(0, 3650));
-const period = s.string(7, { min: 4, pattern: '^\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$' });
+const period = s.string(8, { min: 4, pattern: '^\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4]|-W(0[1-9]|[1-4]\\d|5[0-3]))?$' });
 const measures = {
   period,
   occurrences: s.integer(0, 1_000_000),
@@ -205,6 +205,9 @@ export const METHODS = {
   'context.get': method(none, context, { anonymous: true }),
   // Vor der ersten Weitergabe fragt die App die Person, daher interaktiv. Gleichzeitige Abrufe teilt der Host
   'identity.token': method(none, s.object({ token: s.string(4000), expires_at: iso }), { interactive: true }),
+  // Nur für Plugins ohne Identität: Nachweis für den eigenen Dienst, dass die Einsendung aus dem Verein kommt. Er nennt nur
+  // Plugin und Ablauf und ist für alle im selben Zeitfenster gleich. `unavailable`, wenn er sich hier nicht erneuern lässt
+  'access.token': method(none, s.object({ token: s.string(4000), expires_at: iso }), { anonymous: true }),
   'records.list': method(
     s.object({ collection: slug }, { owner, mine: s.boolean(), cursor, limit: s.integer(1, 200) }),
     s.object({ records: s.array(record, 200), next_cursor: s.nullable(cursor) }),
@@ -224,9 +227,9 @@ export const METHODS = {
   'groups.list': method(none, s.object({ groups: s.array(s.object({ id: uuid, name: s.string(200) }), 1000) }), { scope: 'groups:read' }),
   // Fehlt im Entwurf § 7.2, ohne sie kommt ein Plugin ohne Dienst nicht an die Statistik (ADR 0004)
   'stats.series': method(
-    // Ganze, abgeschlossene Zeiträume von `from` bis einschließlich `to` (2026-10, 2026-Q4, 2026): Aus frei gewählten
+    // Ganze, abgeschlossene Zeiträume von `from` bis einschließlich `to` (2026-W42, 2026-10, 2026-Q4, 2026): Aus frei gewählten
     // Tagen ließen sich einzelne Personen als Differenz ablesen
-    s.object({ period: s.oneOf(['month', 'quarter', 'year']), from: period, to: period }, { rudel_id: uuid }),
+    s.object({ period: s.oneOf(['week', 'month', 'quarter', 'year']), from: period, to: period }, { rudel_id: uuid }),
     s.object({ members: count, attendance: s.boolean(), rows: s.array(seriesRow, 5000), totals: s.array(totalRow, 500) }),
     { scope: 'stats:read' },
   ),

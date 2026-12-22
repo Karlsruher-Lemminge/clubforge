@@ -62,6 +62,11 @@ describe('Protokoll', () => {
       expect(schemaProblem(m.result.json, c.result, false), c.method).toBeNull();
     }
   });
+  it('Statistik kennt Woche, Monat, Quartal und Jahr', () => {
+    for (const [period, key] of [['week', '2026-W01'], ['week', '2026-W53'], ['month', '2026-12'], ['quarter', '2026-Q4'], ['year', '2026']]) {
+      expect(schemaProblem(METHODS['stats.series'].params.json, { period, from: key, to: key }, true), key).toBeNull();
+    }
+  });
   it('abgelehnte Beispiele nennen bekannte Codes', () => {
     for (const r of fixtures.rejected) expect(Object.keys(ERROR_CODES)).toContain(r.code);
   });

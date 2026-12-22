@@ -318,6 +318,14 @@
     "url": "https://example.org/formular?x=1"
    },
    "result": {}
+  },
+  {
+   "method": "access.token",
+   "params": {},
+   "result": {
+    "token": "e30.e30.x",
+    "expires_at": "2026-12-22T18:00:00.000Z"
+   }
   }
  ],
  "rejected": [
@@ -529,6 +537,33 @@
     "period": "month",
     "from": "2026-Q5",
     "to": "2026-Q5"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "stats.series",
+   "params": {
+    "period": "week",
+    "from": "2026-W00",
+    "to": "2026-W00"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "stats.series",
+   "params": {
+    "period": "week",
+    "from": "2026-W54",
+    "to": "2026-W54"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "stats.series",
+   "params": {
+    "period": "week",
+    "from": "2026-W1",
+    "to": "2026-W1"
    }
   }
  ]

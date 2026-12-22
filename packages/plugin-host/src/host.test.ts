@@ -128,8 +128,16 @@ describe('Prüfung', () => {
     const { connect: open } = setup({ plugin: { identity: 'none' }, handlers: answers });
     const b = await open();
     expect(Object.keys(await b.call('context.get', {})).sort()).toEqual(['locale', 'plugin', 'settings', 'theme']);
-    const free = ['context.get', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.toast'];
+    const free = ['access.token', 'context.get', 'ui.navigate', 'ui.openExternal', 'ui.resize', 'ui.toast'];
     for (const c of fixtures.calls) expect(await code(call(b, c.method, c.params)), c.method).toBe(free.includes(c.method) ? 'ok' : 'identity_none');
+  });
+  it('ohne Identität gibt es einen Zugang ohne Person, sonst unverändert vom Handler', async () => {
+    const pass = { token: 'a.b.c', expires_at: '2026-12-22T19:00:00.000Z' };
+    const b = await setup({ plugin: { identity: 'none', scopes: [] }, handlers: { 'access.token': async () => pass } }).connect();
+    expect(await b.call('access.token', {})).toEqual(pass);
+    expect(await code(b.call('identity.token', {}))).toBe('identity_none');
+    // Plugins mit Identität: Der Host reicht dafür keinen Handler
+    expect(await code((await setup().connect()).call('access.token', {}))).toBe('unavailable');
   });
   it('auch ein Kontextwechsel verrät ohne Identität nichts', async () => {
     const { connect: open, host } = setup({ plugin: { identity: 'none' } });
