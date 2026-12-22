@@ -220,6 +220,8 @@ function EraseBox({ value, onChange, help, testID = 'delete-erase' }: { value: b
       onPress={() => onChange(!value)}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: value }}
+      // react-native-web gibt accessibilityState nicht als aria-checked aus
+      aria-checked={value}
       style={(s) => {
         const st = s as { pressed: boolean; focused?: boolean };
         return [{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }, st.focused ? focusRing(t) : null, { opacity: st.pressed ? 0.8 : 1 }];

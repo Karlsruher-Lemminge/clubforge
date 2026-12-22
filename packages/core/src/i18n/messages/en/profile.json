@@ -217,7 +217,6 @@
     "withdrawn": "withdrawn"
   },
   "delete": {
-    "how": "How it works",
     "body1": "Your account belongs to your membership in the club. It is deleted when the club removes you: access ends immediately, and after 30 days your name, profile, addresses, settings, groups, future RSVPs and rides, and the sign-in account are removed. Messages stay, without your name.",
     "body2": "The request below tells the club admins. You can download your data first.",
     "more": "More about this",
