@@ -17,7 +17,7 @@ import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
 import { accentText, focusRing, useTheme } from './theme';
 
-type Shown = ExtBlock & { id: string; namespace: string; source: string };
+type Shown = ExtBlock & { id: string; namespace: string; source: string; namesSender: boolean };
 
 function Block({ b, testID }: { b: Shown; testID: string }) {
   const t = useTheme();
@@ -57,6 +57,11 @@ function BlockBody({ b, testID }: { b: Shown; testID: string }) {
             </View>
           ))}
         </View>
+      ) : null}
+      {b.button && b.namesSender ? (
+        <Text testID={`${testID}-names-sender`} style={{ fontSize: FS.xs, color: t.muted }}>
+          {tr('pluginBlocks.button', { name: b.source })}
+        </Text>
       ) : null}
       {b.link || b.button ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

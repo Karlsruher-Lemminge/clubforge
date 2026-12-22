@@ -77,5 +77,6 @@
   "clear": "Leeren",
   "pick": "Bitte wählen",
   "loadFailed": "Die Einträge ließen sich nicht laden. {reason}",
-  "recipient": "Deine Angaben gehen an das Plugin „{name}“. Es kann erkennen, welche Einträge von derselben Person stammen."
+  "recipient": "Deine Angaben gehen an das Plugin „{name}“. Es kann erkennen, welche Einträge von derselben Person stammen.",
+  "button": "Drückst du den Knopf, erfährt es das Plugin „{name}“. Es kann erkennen, was von derselben Person kommt."
 }

@@ -662,13 +662,13 @@ export const Q_CAN_EXPORT_PARTICIPANTS = `
 
 /** Karten der Startseite: am Verein, an meinen Rudeln oder an mir (was ankommt, entscheidet der Sync). */
 export const Q_EXT_HOME_CARDS = `
-  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
+  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender FROM extension_record
   WHERE type = 'ui.card' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
                              OR (owner_type = 'member' AND owner_id = ?1))`;
 
 /** Abschnitte eines Termins: am Vorkommen selbst oder an seiner Serie. */
 export const Q_EXT_SECTIONS = `
-  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
+  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender FROM extension_record
   WHERE type = 'ui.section' AND ((owner_type = 'occurrence' AND owner_id = ?1)
                                  OR (owner_type = 'event' AND owner_id = (SELECT event_id FROM occurrence WHERE id = ?1)))`;
 
