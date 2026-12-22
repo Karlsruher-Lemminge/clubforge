@@ -28,6 +28,8 @@ export function ClubPage() {
   const modules = useModules();
   const admin = useIsClubAdmin();
   const apps = useHasApps();
+  // Erst mit den Gruppen zeigen: Sie stehen vorn und schöben die Zeilen darunter sonst unter dem Finger weg
+  const loading = useMyRudel().isLoading;
   // Am Desktop trägt die Seitenleiste die Kennungen `nav-*`
   const side = useWidthClass() === 'desktop';
   const nav = (id: string) => (side ? undefined : id);
@@ -62,7 +64,7 @@ export function ClubPage() {
     <Screen testID="club-page" remember="verein">
       <ScreenHeader title={tr('nav.club')} />
       <View style={{ gap: 20, maxWidth: 720, width: '100%' }}>
-        {sections.map((ids) => (
+        {loading ? null : sections.map((ids) => (
           <Fragment key={ids[0]}>
             {ROWS.includes(ids[0]) ? <Group>{ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}</Group> : blocks[ids[0]]}
           </Fragment>
