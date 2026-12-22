@@ -1,6 +1,6 @@
 {
   "held": "Bild wird geprüft",
-  "heldMine": "Wird geprüft, noch nicht für andere sichtbar",
+  "heldMine": "Wird geprüft, für andere gerade nicht sichtbar",
   "news": {
     "blocked": "Neuigkeit einer blockierten Person",
     "show": "Anzeigen"
