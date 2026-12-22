@@ -1,0 +1,80 @@
+{
+  "beschreibung": "Darf ein Plugin an diesem Besitzer Datensätze haben? Gemeinsame Fälle für App und Server; `approved` = group_ids (null = alle), `ich` = die handelnde Person, sie sieht alle Besitzer. Ein Einzeltermin folgt seinem Event.",
+  "groups": {
+    "offen": "open",
+    "anfrage": "request",
+    "geheim": "private"
+  },
+  "events": {
+    "verein": {
+      "visibility": "club",
+      "groups": []
+    },
+    "gruppe": {
+      "visibility": "rudel",
+      "groups": [
+        "offen"
+      ]
+    },
+    "gemischt": {
+      "visibility": "rudel",
+      "groups": [
+        "anfrage",
+        "geheim"
+      ]
+    },
+    "nur-geheim": {
+      "visibility": "rudel",
+      "groups": [
+        "geheim"
+      ]
+    },
+    "eingeladen": {
+      "visibility": "private",
+      "groups": []
+    }
+  },
+  "cases": [
+    {"type": "club", "owner": null, "approved": null, "ok": true},
+    {"type": "member", "owner": "ich", "approved": null, "ok": true},
+    {"type": "club", "owner": null, "approved": ["offen"], "ok": true},
+    {"type": "member", "owner": "ich", "approved": ["offen"], "ok": true},
+    {"type": "club", "owner": null, "approved": [], "ok": true},
+    {"type": "member", "owner": "ich", "approved": [], "ok": true},
+    {"type": "rudel", "owner": "offen", "approved": null, "ok": true},
+    {"type": "rudel", "owner": "anfrage", "approved": null, "ok": true},
+    {"type": "rudel", "owner": "geheim", "approved": null, "ok": false},
+    {"type": "rudel", "owner": "offen", "approved": ["offen"], "ok": true},
+    {"type": "rudel", "owner": "anfrage", "approved": ["offen"], "ok": false},
+    {"type": "rudel", "owner": "geheim", "approved": ["geheim"], "ok": false},
+    {"type": "rudel", "owner": "offen", "approved": [], "ok": false},
+    {"type": "event", "owner": "verein", "approved": null, "ok": true},
+    {"type": "event", "owner": "verein", "approved": ["offen"], "ok": true},
+    {"type": "event", "owner": "verein", "approved": [], "ok": true},
+    {"type": "event", "owner": "gruppe", "approved": null, "ok": true},
+    {"type": "event", "owner": "gruppe", "approved": ["offen"], "ok": true},
+    {"type": "event", "owner": "gruppe", "approved": ["anfrage"], "ok": false},
+    {"type": "event", "owner": "gruppe", "approved": [], "ok": false},
+    {"type": "event", "owner": "gemischt", "approved": null, "ok": true},
+    {"type": "event", "owner": "gemischt", "approved": ["anfrage"], "ok": true},
+    {"type": "event", "owner": "gemischt", "approved": ["geheim"], "ok": false},
+    {"type": "event", "owner": "nur-geheim", "approved": null, "ok": false},
+    {"type": "event", "owner": "nur-geheim", "approved": ["geheim"], "ok": false},
+    {"type": "event", "owner": "eingeladen", "approved": null, "ok": false},
+    {"type": "event", "owner": "eingeladen", "approved": ["offen"], "ok": false},
+    {"type": "occurrence", "owner": "verein", "approved": null, "ok": true},
+    {"type": "occurrence", "owner": "verein", "approved": ["offen"], "ok": true},
+    {"type": "occurrence", "owner": "verein", "approved": [], "ok": true},
+    {"type": "occurrence", "owner": "gruppe", "approved": null, "ok": true},
+    {"type": "occurrence", "owner": "gruppe", "approved": ["offen"], "ok": true},
+    {"type": "occurrence", "owner": "gruppe", "approved": ["anfrage"], "ok": false},
+    {"type": "occurrence", "owner": "gruppe", "approved": [], "ok": false},
+    {"type": "occurrence", "owner": "gemischt", "approved": null, "ok": true},
+    {"type": "occurrence", "owner": "gemischt", "approved": ["anfrage"], "ok": true},
+    {"type": "occurrence", "owner": "gemischt", "approved": ["geheim"], "ok": false},
+    {"type": "occurrence", "owner": "nur-geheim", "approved": null, "ok": false},
+    {"type": "occurrence", "owner": "nur-geheim", "approved": ["geheim"], "ok": false},
+    {"type": "occurrence", "owner": "eingeladen", "approved": null, "ok": false},
+    {"type": "occurrence", "owner": "eingeladen", "approved": ["offen"], "ok": false}
+  ]
+}

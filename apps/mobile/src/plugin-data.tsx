@@ -95,11 +95,13 @@ export interface PluginBlockProps {
   collection: PluginCollection;
   /** Woran die Stelle hängt; passt es nicht zur Sammlung, erscheint nichts */
   owner: PluginOwner;
+  /** `group_ids` aus `GET /plugins`: freigegebene Gruppen, `null` = alle, leer = keine */
+  groupIds: string[] | null;
 }
 
 /** Passt der Besitzer zur Sammlung, und darf er Datensätze tragen? Bis die lokale Abfrage antwortet: nein. */
-function useOwnerOk(collection: PluginCollection, owner: PluginOwner | undefined): boolean {
-  const { data } = useQuery<{ ok: number }>(Q_PLUGIN_OWNER_OK, [owner?.type ?? 'club', owner?.id ?? null]);
+function useOwnerOk(collection: PluginCollection, owner: PluginOwner | undefined, groupIds: string[] | null): boolean {
+  const { data } = useQuery<{ ok: number }>(Q_PLUGIN_OWNER_OK, [owner?.type ?? 'club', owner?.id ?? null, groupIds && JSON.stringify(groupIds)]);
   return !owner || (owner.type === collection.owner && data.length > 0);
 }
 
@@ -107,7 +109,7 @@ function useOwnerOk(collection: PluginCollection, owner: PluginOwner | undefined
 export function PluginForm(props: PluginBlockProps & { block: PluginFormBlock }) {
   const me = useMe();
   const { plugin, block, owner } = props;
-  if (!useOwnerOk(props.collection, owner) || !props.collection.write) return null;
+  if (!useOwnerOk(props.collection, owner, props.groupIds) || !props.collection.write) return null;
   const id = stableId('plugin-draft', me, plugin, block.id, owner.type, owner.id ?? '');
   return <ConnectedForm key={id} {...props} draftId={id} />;
 }
@@ -203,12 +205,12 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
 // ---------------------------------------------------------------- Tabelle
 
 /** Ohne `owner` alle Einträge, die die Person sehen darf (Seite des Plugins, Verwaltung). */
-export function PluginTable({ plugin, block, collection, blocks, owner }: Omit<PluginBlockProps, 'owner'> & { block: PluginTableBlock; blocks: PluginBlock[]; owner?: PluginOwner }) {
-  if (!useOwnerOk(collection, owner)) return null;
+export function PluginTable({ plugin, block, collection, blocks, owner, groupIds }: Omit<PluginBlockProps, 'owner'> & { block: PluginTableBlock; blocks: PluginBlock[]; owner?: PluginOwner }) {
+  if (!useOwnerOk(collection, owner, groupIds)) return null;
   const Table = collection.sync ? SyncedTable : OnlineTable;
   return <Table plugin={plugin} block={block} collection={collection} blocks={blocks} owner={owner} />;
 }
-type TableProps = Parameters<typeof PluginTable>[0];
+type TableProps = Omit<Parameters<typeof PluginTable>[0], 'groupIds'>;
 
 function SyncedTable(p: TableProps) {
   const { data } = useQuery<{ id: string; data: string }>(Q_PLUGIN_RECORDS, [p.plugin, p.block.collection, p.owner?.type ?? null, p.owner?.id ?? null]);

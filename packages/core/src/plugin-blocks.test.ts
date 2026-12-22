@@ -24,6 +24,11 @@ const manifest = (name: string) =>
     blocks: Record<string, unknown>[];
     collections: Record<string, PluginCollection>;
   };
+const owners = JSON.parse(readFileSync(new URL('../../../server/tests/plugin_records/owners.json', import.meta.url), 'utf8')) as {
+  groups: Record<string, string>;
+  events: Record<string, { visibility: string; groups: string[] }>;
+  cases: { type: string; owner: string; approved: string[] | null; ok: boolean }[];
+};
 const helper = manifest('helferbogen');
 const bogen = helper.collections.bogen;
 const form = parsePluginBlock(helper.blocks[0], helper.collections) as PluginFormBlock;
@@ -260,19 +265,21 @@ describe('Absenden und Entwurf', () => {
 });
 
 describe('Besitzer und Adressen', () => {
-  it('private Gruppen und Termine tragen keine Datensätze', () => {
+  it('gemeinsame Fälle mit dem Server: private und nicht freigegebene Besitzer', () => {
     const { all, insert } = testDb();
-    insert('rudel', { id: 'offen', visibility: 'open' });
-    insert('rudel', { id: 'geheim', visibility: 'private' });
-    insert('event', { id: 'verein', visibility: 'club', rudel_ids: '[]' });
-    insert('event', { id: 'gruppe', visibility: 'rudel', rudel_ids: '["offen"]' });
-    insert('event', { id: 'nur-geheim', visibility: 'rudel', rudel_ids: '[]' });
-    insert('event', { id: 'eingeladen', visibility: 'private', rudel_ids: '[]' });
-    insert('occurrence', { id: 'o1', event_id: 'gruppe' });
-    insert('occurrence', { id: 'o2', event_id: 'nur-geheim' });
-    const ok = (type: string, id: string | null) => all(Q_PLUGIN_OWNER_OK, [type, id]).length === 1;
-    expect([ok('club', null), ok('member', PERSON), ok('rudel', 'offen'), ok('event', 'verein'), ok('event', 'gruppe'), ok('occurrence', 'o1')]).toEqual(Array(6).fill(true));
-    expect([ok('rudel', 'geheim'), ok('rudel', 'fehlt'), ok('event', 'nur-geheim'), ok('event', 'eingeladen'), ok('occurrence', 'o2'), ok('occurrence', 'fehlt')]).toEqual(Array(6).fill(false));
+    for (const [id, visibility] of Object.entries(owners.groups)) insert('rudel', { id, visibility });
+    for (const [id, e] of Object.entries(owners.events)) {
+      // Wie im Sync: private Ziele stehen nur in `event_rudel`
+      insert('event', { id, visibility: e.visibility, rudel_ids: JSON.stringify(e.groups.filter((g) => owners.groups[g] !== 'private')) });
+      insert('occurrence', { id: `o-${id}`, event_id: id });
+      for (const g of e.groups) insert('event_rudel', { id: `${id}/${g}`, event_id: id, rudel_id: g });
+    }
+    for (const c of owners.cases) {
+      const id = c.type === 'occurrence' ? `o-${c.owner}` : c.owner;
+      expect(all(Q_PLUGIN_OWNER_OK, [c.type, id, c.approved && JSON.stringify(c.approved)]).length === 1, JSON.stringify(c)).toBe(c.ok);
+    }
+    expect(all(Q_PLUGIN_OWNER_OK, ['rudel', 'fehlt', null])).toEqual([]);
+    expect(all(Q_PLUGIN_OWNER_OK, ['occurrence', 'fehlt', null])).toEqual([]);
   });
 
   it('fragt immer mit Mitglieds-IDs', () => {
