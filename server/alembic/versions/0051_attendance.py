@@ -139,13 +139,14 @@ BEGIN
 END
 $$;
 
--- Vereins-Admin geworden, abgegeben oder ausgetreten: alle Einträge (selten, höchstens die Termine von 24 Monaten)
+-- Vereins-Admin geworden, abgegeben oder ausgetreten. Nur im Sync-Fenster: Außerhalb liest kein Stream `aud_members`,
+-- und kommt ein Termin zurück, frischt `occurrence_attendance` auf (alle Einträge aus 24 Monaten dauerten ~20 s)
 CREATE FUNCTION cf_trg_attendance_admin() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('cf_attendance_admin'));  -- Gegenstück in cf_trg_attendance_insert
-  PERFORM cf_refresh_attendance(o) FROM (SELECT DISTINCT occurrence_id AS o FROM attendance ORDER BY 1) x;
+  PERFORM cf_refresh_attendance(o) FROM (SELECT DISTINCT occurrence_id AS o FROM attendance WHERE in_window ORDER BY 1) x;
   RETURN NULL;
 END
 $$;

@@ -236,6 +236,22 @@ def test_no_deadlock_with_responsible_change(owner):
     assert row.present is False and str(EVA) in row.aud_members and str(TOM) not in row.aud_members
 
 
+def test_admin_change_skips_entries_outside_the_window(owner):
+    """Ein neuer Admin schreibt nur Einträge im Sync-Fenster neu (sonst alle aus 24 Monaten); kommt ein Termin zurück
+    ins Fenster, stimmt die Zielgruppe wieder."""
+    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    aud = "SELECT aud_members ? CAST(:m AS text) FROM attendance WHERE occurrence_id = :o"
+    p = {"o": oid, "m": str(PIA)}
+    with owner.connect() as c, c.begin() as t:
+        insert(c, oid, MIA)
+        c.execute(text("UPDATE occurrence SET in_window = false WHERE id = :o"), {"o": oid})
+        c.execute(text("UPDATE member SET is_club_admin = true WHERE id = :m"), {"m": PIA})
+        assert c.execute(text(aud), p).scalar() is False
+        c.execute(text("UPDATE occurrence SET in_window = true WHERE id = :o"), {"o": oid})
+        assert c.execute(text(aud), p).scalar() is True
+        t.rollback()
+
+
 def test_sync_delivers_only_to_those_who_may(owner, client):
     """Auf dem Gerät: Tom alle Einträge, Mia nur den eigenen, Ole nichts; nie die Zielgruppe oder der Eingang."""
     oid = make(owner, now() - 2 * HOUR)
