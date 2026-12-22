@@ -677,6 +677,33 @@ export const Q_EXT_MENU = `
   SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
   WHERE type = 'ui.menu' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
                              OR (owner_type = 'member' AND owner_id = ?1))`;
+
+/** Datensätze einer Plugin-Sammlung mit `sync: true`, neueste zuerst; ?3 NULL = an allen Besitzern, die ich sehe. */
+export const Q_PLUGIN_RECORDS = `
+  SELECT id, data FROM extension_record
+  WHERE namespace = ?1 AND type = ?2 AND (?3 IS NULL OR (owner_type = ?3 AND owner_id IS ?4))
+  ORDER BY created_at DESC, id DESC`;
+
+/**
+ * Eine Zeile, wenn ein Plugin an diesem Besitzer erscheinen darf (?1 Art, ?2 ID, ?3 freigegebene Gruppen als JSON, NULL =
+ * alle): nie an privaten Gruppen und Terminen, die lehnt der Server ab. Termine an den ganzen Verein gehen auch bei
+ * beschränkten Gruppen, wie `cf_integration_audience_ok`. `event.rudel_ids` enthält nur nicht private Ziele.
+ */
+export const Q_PLUGIN_OWNER_OK = `
+  SELECT 1 AS ok WHERE ?1 IN ('club', 'member')
+    OR (?1 = 'rudel' AND EXISTS (SELECT 1 FROM rudel WHERE id = ?2 AND visibility <> 'private')
+        AND (?3 IS NULL OR ?2 IN (SELECT value FROM json_each(?3))))
+    OR (?1 IN ('event', 'occurrence') AND EXISTS (
+      SELECT 1 FROM event e WHERE e.id = CASE ?1 WHEN 'event' THEN ?2 ELSE (SELECT event_id FROM occurrence WHERE id = ?2) END
+        AND (e.visibility = 'club' OR (e.visibility = 'rudel' AND EXISTS (
+          SELECT 1 FROM json_each(coalesce(e.rudel_ids, '[]')) j WHERE ?3 IS NULL OR j.value IN (SELECT value FROM json_each(?3)))))))`;
+
+/** Personenfeld eines Plugin-Formulars, auch ich selbst; in ?1 steht ein Backslash vor `%`, `_` und Backslash. */
+export const Q_PLUGIN_MEMBERS = `
+  SELECT id, display_name FROM member
+  WHERE status = 'active' AND display_name LIKE '%' || ?1 || '%' ESCAPE '\\'
+  ORDER BY display_name LIMIT 8`;
+
 // ------------------------------------------------------------------------------------------------- Anhänge
 
 /** Spalten eines Anhangs samt Strecke (GPX); `pending` > 0, solange `attachment.add` noch nicht beim Server ist. */

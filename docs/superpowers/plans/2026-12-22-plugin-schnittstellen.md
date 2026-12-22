@@ -247,7 +247,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 
 | Endpunkt | Brücke | Strang |
 |---|---|---|
-| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert |
+| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, collections, group_ids, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert; `collections` als `{<name>: {schema, owner, sync, write}}`, `write` ist das Ergebnis für die handelnde Person (boolesch), keine Rollenliste; `group_ids` als `uuid[]` oder `null` (`null` = alle Gruppen, leer = keine) |
 | `POST /{slug}/token` | `identity.token` | 1d; ohne Zustimmung `403 consent_required` |
 | `GET, PUT, DELETE /{slug}/consent` | – | 1d |
 | `POST /{slug}/open` | – | 1d legt den Einmal-Code an, 2c benutzt ihn: `{page, target?}` → `{url}` mit `#<code>`. Bei `identity: none` `409 identity_none`, ohne eine Zeile zu schreiben |
@@ -259,6 +259,17 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 | `GET /{slug}/events`, `/members`, `/groups` | `events.list`, `members.search`, `groups.list` | 1d: Schnittmenge aus Plugin **und** Person |
 | `POST /{slug}/act` | `act.run` | 2b |
 | `GET /{slug}/stats/series`, `/stats/commitments` | `stats.*` | 3c, nur für `Manifest.stats.visible_to` |
+
+**Datensätze für Bausteine der App** (`ui.form`, `ui.table`; 1c auf dem Server, 1b in der App):
+
+- **IDs:** In App und Sync gelten Mitglieds-IDs, das Plugin sieht nur Kennungen. Übersetzt wird ausschließlich auf dem Server, auch in Feldern mit `kind: member`. Die Bausteine rufen
+  `/{slug}/records/…` mit `?ids=member` auf; ohne den Parameter gelten Kennungen (Brücke).
+- **Besitzer:** `{type: "member"}` ohne `id` heißt „ich selbst“, ebenso `owner_type=member` ohne `owner_id` in der Liste. Bei `club` fehlt die `id`.
+- **Liste:** `limit` (1 bis 200), `cursor`, `owner_type`, `owner_id`, `mine`; neueste zuerst, Antwort `{records, next_cursor}`.
+- **Anlegen:** `POST` mit `{id, owner, data}`, `id` ist eine UUIDv7 vom Gerät. Dieselbe `id` von derselben Person mit gleichem Inhalt liefert den vorhandenen Datensatz (200 statt 201). Anderer
+  Inhalt oder eine fremde `id`: `409 record_id_taken`, ohne Hinweis, wem sie gehört. Browser wiederholen einen POST nach einem Verbindungsabriss auch von selbst.
+- **Private Gruppen und Termine** lehnt der Server als Besitzer mit `422 invalid_owner` ab; die App zeigt Formular und Tabelle dort nicht.
+- **Freigegebene Gruppen:** An Gruppen außerhalb von `group_ids` und an Terminen nur für solche zeigt die App ebenfalls nichts; Termine an den ganzen Verein bleiben.
 
 **Ohne Identität (`identity: none`)** entsteht nirgends eine Zeile mit `member_id`: kein Einmal-Code, keine Plugin-Sitzung, keine Zustimmung, kein `plugin_subject`.
 
@@ -406,7 +417,8 @@ Ohne Warten möglich: 1d mit Caddy, `auth.py`, `sw.js` und den Handlern im Web, 
 `admin.page` warten auf den Entwurf zur Navigation.
 
 `ext.submit` (1c): `{plugin, collection, id, owner_type, owner_id, data}`, nur Sammlungen mit `sync: true`; Schreiben über `cf_ext_submit` (DEFINER), die
-Policies von `extension_record` bleiben. Vertrauliches (`sync: false`) nie als Command, sonst steht es in `command_log`.
+Policies von `extension_record` bleiben. In der Zeile ist `namespace` = Slug, `type` = Sammlung, `key` = `id`; die `id` ist eine UUIDv7 vom Gerät. `owner_id` und Felder mit `kind: member`
+tragen Mitglieds-IDs, `owner_id: null` bei `member` heißt „ich selbst“; für Plugins übersetzt der Server (§ 4). Vertrauliches (`sync: false`) nie als Command, sonst steht es in `command_log`.
 
 ## 7. Prüfungen, die kein Strang allein sieht
 

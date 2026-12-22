@@ -9,6 +9,7 @@ import { stableId, uuid7 } from './ids';
 import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, type PollResultsVisibility } from './polls';
 import { reportId, type ReportReason, type ReportTargetType, rulesAcceptanceId } from './moderation';
 import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
+import { type FormValues, type PluginOwnerType, readPluginDraft, writePluginDraft } from './plugin-blocks';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
 export type MessageTtlDays = 1 | 7 | 30 | 90 | 365;
@@ -174,12 +175,24 @@ export interface CommandPayloads {
   'news.set_reaction': { news_post_id: string; emoji: string; on: boolean };
   /** Knopf eines Anzeige-Bausteins (SPEC-plattform § 4.4), offline; der Server leitet ihn als Webhook weiter */
   'ext.action': { record_id: string; action: string };
+  /** Formular eines Plugins (`ui.form`), offline; nur Sammlungen mit `sync: true`, Vertrauliches geht nie über die Queue */
+  'ext.submit': ExtSubmit;
   /** Anhänge (F-CHAT-03 AK7, F-EVT-10): die Datei ist schon hochgeladen (`file_id`), das Anhängen geht auch offline */
   'attachment.add': { id: string; file_id: string; owner_type: AttachmentOwner; owner_id: string };
   /** Online-only */
   'attachment.remove': { attachment_id: string };
   /** Online-only: Name ändern; `trim_ends` blendet die ersten und letzten 300 m endgültig aus (F-EVT-11) */
   'route.update': { route_id: string; name?: string; trim_ends?: true };
+}
+
+export interface ExtSubmit {
+  plugin: string;
+  collection: string;
+  /** vom Gerät vergeben, zugleich Schlüssel des Datensatzes */
+  id: string;
+  owner_type: PluginOwnerType;
+  owner_id: string | null;
+  data: Record<string, unknown>;
 }
 
 export type NewsPublishMode = 'draft' | 'now' | 'scheduled';
@@ -1220,6 +1233,31 @@ export async function extAction(db: AbstractPowerSyncDatabase, recordId: string,
     id = await enqueue(tx, 'ext.action', { record_id: recordId, action }, recordId);
   });
   return id;
+}
+
+/** Entwurf eines Plugin-Formulars merken, nur lokal; ohne Eingaben löschen. Unbeantwortete Einsendungen bleiben liegen. */
+export async function savePluginDraft(db: AbstractPowerSyncDatabase, id: string, values: FormValues) {
+  await db.writeTransaction(async (tx) => {
+    const { sent } = await readPluginDraft(tx, id);
+    await writePluginDraft(tx, id, { values: Object.values(values).some((v) => v.trim()) ? values : {}, sent });
+  });
+}
+
+/**
+ * Formular eines Plugins absenden, auch offline. Mit `draft` bleiben die Eingaben bis zur Antwort des Servers liegen, damit
+ * sie nach einer Ablehnung nicht verloren sind.
+ */
+export async function extSubmit(db: AbstractPowerSyncDatabase, input: ExtSubmit, draft?: { id: string; values: FormValues }): Promise<string> {
+  return db.writeTransaction(async (tx) => {
+    const at = nowIso();
+    await tx.execute(
+      'INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [input.id, input.plugin, input.collection, input.id, input.owner_type, input.owner_id, JSON.stringify(input.data), at, at],
+    );
+    const command = await enqueue(tx, 'ext.submit', input, input.id);
+    if (draft) await writePluginDraft(tx, draft.id, { values: {}, sent: [...(await readPluginDraft(tx, draft.id)).sent, { command, values: draft.values }] });
+    return command;
+  });
 }
 
 /**
