@@ -415,7 +415,8 @@ werden `rejected` mit `details.problem`.
 - **Wartende Webhooks** werden vor jedem Senden neu geprüft, auch bei Wiederholungen: Die Nutzdaten entstehen beim Anlegen, danach kann die Liste eingeschränkt, eine Gruppe
   privat oder die Zustimmung entzogen sein. Trägt die Zustellung `person`, baut `_process` die Nutzdaten neu und verwirft sie (`cancelled`, `no_longer_allowed`), wenn nichts
   mehr herauskommt.
-- `ALWAYS_SENT` geht auch an abgeschaltete Plugins, aber nur für Personen mit Zeile in `plugin_subject`. `MemberAnonymized` und `ConsentRevoked` haben einen
+- `ALWAYS_SENT` geht auch an abgeschaltete Plugins, aber nur für Personen mit Zeile in `plugin_subject`; `ExtensionDeleted` nennt den Datensatz und kommt immer (`author` ist dort,
+  wer gelöscht hat). `MemberAnonymized` und `ConsentRevoked` haben einen
   eigenen Zeitplan über 7 Tage und zählen nicht zum Abschalten des Abos.
 - **`ConsentRevoked`** emittiert 1d mit Nutzdaten `{plugin_id, member_id, kind, scope}`; `webhooks.PLUGIN_CATALOG` macht daraus `person`, `kind`, `scope` und lässt es weg, wenn das
   Plugin die Person nicht kennt. `ALWAYS_SENT` steht in `PLUGIN_CATALOG`, nicht in `CATALOG`, und kommt auch bei abgeschaltetem Modul an.
