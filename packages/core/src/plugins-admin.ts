@@ -207,7 +207,7 @@ export function pluginChoice(p: AdminPlugin, m: PluginManifest): PluginChoice {
   };
 }
 
-export const PLUGIN_GROUP_HINTS = ['choose', 'scopes', 'records', 'recordsAll', 'recordsNone', 'clubWarn', 'clubOff', 'readAll'] as const;
+export const PLUGIN_GROUP_HINTS = ['choose', 'scopes', 'records', 'recordsAll', 'recordsNone', 'cards', 'cardsAll', 'clubWarn', 'clubOff', 'readAll'] as const;
 export type PluginGroupHint = (typeof PLUGIN_GROUP_HINTS)[number];
 
 /** Diese Rechte lesen im ganzen Verein, egal welche Gruppen ausgewählt sind. */
@@ -224,11 +224,13 @@ export function pluginGroupHints(m: PluginManifest, c: PluginChoice, infos: Plug
   const bound = fixed || c.group_ids.length > 0 || c.groups_bound;
   const all = Object.entries(m.collections);
   const club = all.filter(([, x]) => x.owner === 'club').map(([name]) => name);
-  const open = bound === null && all.length > 0;
+  const open = bound === null && (all.length > 0 || !!m.service);
   const hints: PluginGroupHint[] = open ? ['choose'] : fixed ? ['scopes'] : [];
   if (bound && all.length > club.length) hints.push('records');
   if (all.length && bound === false) hints.push('recordsAll');
   if (all.length > club.length && bound && !c.group_ids.length) hints.push('recordsNone');
+  // Der Dienst darf immer Karten schreiben (`ext:write:<ns>`), für sie gilt dieselbe Freigabe
+  if (m.service && bound !== null) hints.push(bound ? 'cards' : 'cardsAll');
   if (club.length) hints.push(bound ? 'clubOff' : 'clubWarn');
   if (hints.length && c.scopes.some((s) => CLUB_WIDE.includes(s))) hints.push('readAll');
   return { hints, club, fixed, bound, open };

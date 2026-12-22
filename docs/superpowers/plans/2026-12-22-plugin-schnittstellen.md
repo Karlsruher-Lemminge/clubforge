@@ -242,7 +242,7 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
   `{"<rolle>": {"club_roles": [uuid], "member_ids": [uuid]}}`. Fehlen `roles` oder `group_ids`, bleibt der bisherige Stand.
 - **Beschränkung auf Gruppen** (`plugin.groups_bound`): Nur `groups_bound: false` hebt sie auf, nie eine leere Auswahl. Mit einem wirksamen Recht mit `Scope.groups`: `422
   restriction_required`; zusammen mit `group_ids`: `422 invalid_restriction`. Die erste Freigabe einer Installation verlangt die Angabe (`true` oder `false`), sobald ein erteiltes
-  Recht mit `Scope.groups` oder eine Sammlung dabei ist, sonst `422 restriction_choice`; eine Auswahl allein genügt nicht.
+  Recht mit `Scope.groups` oder eine Sammlung dabei ist oder das Plugin einen Dienst hat (Karten, `ext:write:<ns>`), sonst `422 restriction_choice`; eine Auswahl allein genügt nicht.
 - **Veralteter Stand:** `updated_at` aus `GET ""` mitschicken; hat sich das Plugin seither geändert, `409 stale`.
 - **Adresse des Dienstes:** Ohne `service_url` bleibt beim Freigeben die gespeicherte. Nennt das neue Manifest eine andere als das aktive und als die gespeicherte: `422
   service_url_choice` mit `current` und `suggested`.

@@ -313,7 +313,9 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
   anlegt oder ändert, wessen Zusagen es liest und welche Chats. Alles andere, für das du ihm das Lesen erlaubst, etwa Termine und
   Mitglieder, sieht es im ganzen Verein. Private Gruppen und Termine nur für sie sieht es nie; wer nur in einer privaten Gruppe
   ist, steht mit `members:read` trotzdem in der Mitgliederliste, ohne die Gruppe. Vorhandene Datensätze bleiben lesbar und
-  löschbar. Die erste Freigabe fragt nach der Wahl (`422 restriction_choice`), sobald sie etwas ausmacht. Nur ein Vereins-Admin hebt die Beschränkung auf. Eine Sammlung am ganzen Verein nimmt dann nichts mehr an. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung.
+  löschbar. Die erste Freigabe fragt nach der Wahl (`422 restriction_choice`), sobald sie etwas ausmacht: bei
+  Rechten für einzelne Gruppen, bei Sammlungen und bei jedem Plugin mit Dienst, auch wenn er nur Karten schreibt. Für Karten über
+  `/ext/…` gilt dieselbe Beschränkung wie für Datensätze. Nur ein Vereins-Admin hebt die Beschränkung auf. Eine Sammlung am ganzen Verein nimmt dann nichts mehr an. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung.
 - **`sync` einer Sammlung** geht nie von `true` auf `false` (`409 sync_fixed`), auch nicht beim Zurückdrehen: Die Daten liegen schon
   auf den Geräten. Dafür eine neue Sammlung anlegen.
 - **Name, Herausgeber und Kurzname:** „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen.

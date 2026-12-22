@@ -41,8 +41,10 @@ test('Plugins: Ada installiert, gibt frei, stellt ein, aktualisiert und entfernt
   await expect(card.getByTestId(`plugin-facts-${slug}`)).toContainText('Erfährt nie, wer es benutzt.');
   await expect(card.getByTestId(`plugin-approve-${slug}`)).toBeDisabled(); // ohne Adresse des Dienstes
   await expect(card.getByTestId(`plugin-forward-${slug}`)).toContainText('kann es auch weitergeben');
-  await expect(card.locator(`[data-testid^="plugin-group-${slug}-"]`)).toHaveCount(0); // nichts, das an Gruppen hängt
   await card.getByTestId(`plugin-url-${slug}`).fill('https://dienst.example.org');
+  await expect(card.getByTestId(`plugin-approve-${slug}`)).toBeDisabled(); // der Dienst darf Karten schreiben: wo, wählt der Admin
+  await card.getByTestId(`plugin-bound-${slug}`).click();
+  await expect(card.getByTestId(`plugin-groups-cards-${slug}`)).toBeVisible();
   await card.locator(`[data-testid^="plugin-role-${slug}-leitung-"]`).first().click();
   await expectLayout(page, 'Plugin freigeben');
   await page.screenshot({ path: 'reports/plugins-freigabe.png', fullPage: true });

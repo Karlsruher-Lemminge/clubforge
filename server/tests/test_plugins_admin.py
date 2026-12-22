@@ -1054,13 +1054,17 @@ TRIKOTS = {"trikots": {"schema": {"type": "object", "properties": {"x": {"type":
 @pytest.mark.parametrize(("changes", "granted"), [
     ({"scopes": ["events:read", "events:write"]}, []),
     ({"scopes": ["events:read"], "optional_scopes": ["events:write"]}, ["events:write"]),
+    ({"scopes": ["events:read"], "collections": TRIKOTS, "service": None}, []),
+    ({"scopes": ["events:read"]}, []),  # nur Karten: Der Dienst hat `ext:write:<ns>` immer
     ({"scopes": ["events:read"], "collections": TRIKOTS}, []),
 ])
 def test_erste_freigabe_verlangt_die_wahl(client, owner, slug, changes, granted):
     """Ganzer Verein oder nur diese Gruppen: Ohne Angabe gilt keins von beiden, auch nicht mit einer Auswahl."""
     doc = calendar(slug, **{**PLAIN, "blocks": [], "slots": [], "pages": [], "collections": {}, **changes})
-    ok(upload(client, doc), 201)
     body = {"scopes": [*doc["scopes"], *granted], "service_url": URL}
+    if doc["service"] is None:
+        del doc["service"], body["service_url"]
+    ok(upload(client, doc), 201)
     for extra in ({}, {"group_ids": []}, {"group_ids": [str(SCHWIMMEN)]}, {"groups_bound": None}):
         assert problem(call(client, "POST", f"/{slug}/approve", json={**body, **extra})) == (422, "restriction_choice")
         assert entry(client, slug)["version"] is None
@@ -1069,11 +1073,12 @@ def test_erste_freigabe_verlangt_die_wahl(client, owner, slug, changes, granted)
 
 
 def test_ohne_gruppenbezug_keine_wahl(client, owner, slug):
-    doc = calendar(slug, scopes=["events:read"], optional_scopes=["events:write"], webhooks=[], collections={},
+    doc = calendar(slug, scopes=["events:read"], optional_scopes=[], webhooks=[], collections={},
                    blocks=[], slots=[], pages=[])
+    del doc["service"]
     ok(upload(client, doc), 201)
-    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"], "service_url": URL}))
-    assert allowed_groups(owner, slug) == []  # ein Update mit Sammlung oder Recht fängt so bei nirgends an
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"]}))
+    assert allowed_groups(owner, slug) == []  # ein Update mit Sammlung, Dienst oder Recht fängt so bei nirgends an
 
 
 def test_neu_installiert_verlangt_die_wahl_erneut(client, owner, slug):
