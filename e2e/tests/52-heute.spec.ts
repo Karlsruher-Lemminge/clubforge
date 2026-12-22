@@ -188,6 +188,29 @@ test('„Alle offenen“ filtert auch, wenn der Kalender zweispaltig ist', async
   }
 });
 
+test('„Ohne Antwort“ über die Adresse, zweispaltig in der Ansicht „Minimalistisch“', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  try {
+    // „Minimalistisch“ beginnt mit der Liste: Der Kalender steht dann von Anfang an neben der Route
+    await page.evaluate(() => localStorage.setItem('cf-display', JSON.stringify({ scheme: 'club', readable: false, view: 'calm' })));
+    await page.goto('/kalender?filter=offen');
+    await expect(page.getByTestId('calendar-split')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => new URL(page.url()).search).toBe('');
+    // Einmalig: „Alle“ gilt auch noch nach Termin und Zurück
+    await page.getByTestId('filter-all').click();
+    await page.getByTestId(`occ-${f.occ}`).click();
+    await expect(page.getByTestId('split-detail').getByTestId('occurrence')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/kalender$/);
+    await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'false');
+  } finally {
+    await ctx.close();
+    await drop(f);
+  }
+});
+
 test('Verein: Gruppen, Mitglieder und Neuigkeiten für alle, Verwaltung nur für Vereins-Admins', async ({ browser }) => {
   for (const who of ['mia', 'ada'] as const) {
     const { ctx, page } = await openApp(browser, who);
