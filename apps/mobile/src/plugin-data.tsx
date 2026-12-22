@@ -20,6 +20,7 @@ import {
   pluginRows,
   pluginText,
   type PluginTableBlock,
+  type PluginText,
   Q_MEMBER_NAMES,
   Q_PLUGIN_MEMBERS,
   Q_PLUGIN_OWNER_OK,
@@ -106,7 +107,7 @@ function useOwnerOk(collection: PluginCollection, owner: PluginOwner | undefined
 }
 
 /** Erscheint nur, wo die Person etwas anlegen darf (`write`). */
-export function PluginForm(props: PluginBlockProps & { block: PluginFormBlock }) {
+export function PluginForm(props: PluginBlockProps & { block: PluginFormBlock; name: PluginText }) {
   const me = useMe();
   const { plugin, block, owner } = props;
   if (!useOwnerOk(props.collection, owner, props.groupIds) || !props.collection.write) return null;
@@ -116,7 +117,7 @@ export function PluginForm(props: PluginBlockProps & { block: PluginFormBlock })
 
 const SAVE_AFTER_MS = 400;
 
-function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBlockProps & { block: PluginFormBlock; draftId: string }) {
+function ConnectedForm({ plugin, name, block, collection, owner, draftId }: PluginBlockProps & { block: PluginFormBlock; name: PluginText; draftId: string }) {
   const db = usePowerSync() as AbstractPowerSyncDatabase;
   const { auth } = useSession();
   const { t: tr } = useI18n();
@@ -169,6 +170,7 @@ function ConnectedForm({ plugin, block, collection, owner, draftId }: PluginBloc
   return (
     <PluginFormView
       key={round}
+      pluginName={name}
       block={block}
       collection={collection}
       initial={draft?.values}

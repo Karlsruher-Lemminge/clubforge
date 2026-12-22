@@ -69,5 +69,6 @@
   },
   "clear": "Clear",
   "pick": "Please choose",
-  "loadFailed": "The entries could not be loaded. {reason}"
+  "loadFailed": "The entries could not be loaded. {reason}",
+  "recipient": "Your answers go to the plugin “{name}”. It can tell which entries come from the same person."
 }

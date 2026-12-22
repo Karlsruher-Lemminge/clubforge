@@ -2,7 +2,7 @@
  * Formular eines Plugins (`ui.form`), ohne Datenbank und Server: Eingaben, Prüfung und Rückmeldung. Die Anbindung steht in
  * `../plugin-data.tsx`. Geprüft wird erst beim Absenden, danach verschwindet jeder Fehler, sobald er behoben ist.
  */
-import { fieldInteger, fieldRequired, fieldSigned, formRecord, type FormValues, type PluginCollection, type PluginFormBlock, pluginText, translateMsg } from '@clubforge/core';
+import { fieldInteger, fieldRequired, fieldSigned, formRecord, type FormValues, type PluginCollection, type PluginFormBlock, pluginText, type PluginText, translateMsg } from '@clubforge/core';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
@@ -16,6 +16,8 @@ import { RADIUS, useTheme } from './theme';
 export type SubmitOutcome = 'sent' | 'saved' | 'queued';
 
 export interface PluginFormViewProps {
+  /** Name des Plugins: Vor dem Absenden steht da, wer die Angaben bekommt. */
+  pluginName: PluginText;
   block: PluginFormBlock;
   collection: PluginCollection;
   initial?: FormValues;
@@ -31,7 +33,7 @@ export interface PluginFormViewProps {
   errorText: (e: unknown) => string;
 }
 
-export function PluginFormView({ block, collection, initial, notice, online, members, onChange, onEmpty, onSubmit, errorText }: PluginFormViewProps) {
+export function PluginFormView({ pluginName, block, collection, initial, notice, online, members, onChange, onEmpty, onSubmit, errorText }: PluginFormViewProps) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const scroll = useContext(ScreenScroll);
@@ -147,6 +149,9 @@ export function PluginFormView({ block, collection, initial, notice, online, mem
             </Text>
           ) : null}
         </View>
+        <Text testID={`${id}-recipient`} style={{ fontSize: FS.sm, color: t.muted }}>
+          {tr('pluginBlocks.recipient', { name: pluginText(pluginName, locale) })}
+        </Text>
         {blocked ? (
           <Text testID={`${id}-offline`} style={{ fontSize: FS.sm, color: t.muted }}>
             {tr('pluginBlocks.onlineOnly')}

@@ -69,5 +69,6 @@
   },
   "clear": "Leeren",
   "pick": "Bitte wählen",
-  "loadFailed": "Die Einträge ließen sich nicht laden. {reason}"
+  "loadFailed": "Die Einträge ließen sich nicht laden. {reason}",
+  "recipient": "Deine Angaben gehen an das Plugin „{name}“. Es kann erkennen, welche Einträge von derselben Person stammen."
 }
