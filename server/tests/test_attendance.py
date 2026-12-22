@@ -3,6 +3,9 @@ offline erfassten Einträgen, die Zielgruppe bei wechselnden Verantwortlichen, F
 Die Gleichheit von RLS, Sync und Referenzmodell am Testverein prüft test_contract.py (`seed attendance`)."""
 
 import json
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -166,6 +169,71 @@ def test_audience_follows_responsibles(owner, api_engine):
     assert run("UPDATE occurrence SET event_id = :n WHERE id = :o", n=new) == admins | {MIA}
     assert run("UPDATE event SET deleted_at = now() WHERE id = :n", n=new) == admins
     assert run("UPDATE event SET deleted_at = NULL WHERE id = :n", n=new) == admins | {MIA}
+
+
+def race(owner, first: Callable, second: Callable, then: Callable = lambda c: None) -> None:
+    """`second` läuft in einer eigenen Transaktion, während `first` noch offen ist; `then` danach in der ersten."""
+    def other() -> None:
+        with owner.begin() as c:
+            second(c)
+
+    with ThreadPoolExecutor(1) as pool, owner.connect() as c:
+        with c.begin():
+            first(c)
+            running = pool.submit(other)
+            time.sleep(0.7)
+            then(c)
+        running.result(timeout=30)
+
+
+def lock(c, oid: UUID) -> None:
+    c.execute(text("SELECT 1 FROM occurrence WHERE id = :o FOR UPDATE"), {"o": oid})  # wie attendance.set
+
+
+@pytest.mark.parametrize(("change", "expected"), [
+    ("DELETE FROM event_responsible WHERE event_id = :e", {ADA, PIA}),
+    ("UPDATE event_responsible SET member_id = :eva WHERE event_id = :e", {ADA, PIA, EVA}),
+    ("UPDATE member SET is_club_admin = false WHERE id = :pia", {ADA, TOM}),
+    ("UPDATE member SET is_club_admin = true WHERE id = :ole", {ADA, TOM, PIA, OLE}),
+])
+def test_rights_change_while_marking(owner, api_engine, change, expected):
+    """Verantwortung oder Admin-Recht wechselt, während die Transaktion des Abhakens noch offen ist: Der Wechsel sieht
+    die Zeile nicht, muss also warten, sonst bliebe `aud_members` dauerhaft falsch."""
+    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    with owner.begin() as c:
+        eid = c.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": oid}).scalar_one()
+        c.execute(text("UPDATE member SET is_club_admin = true WHERE id = :m"), {"m": PIA})
+    try:
+        race(owner, lambda c: (lock(c, oid), insert(c, oid, MIA)),
+             lambda c: c.execute(text(change), {k: v for k, v in {"e": eid, "eva": EVA, "pia": PIA, "ole": OLE}.items()
+                                                if f":{k}" in change}))
+        assert readers(owner, api_engine, oid) == expected
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET is_club_admin = false WHERE id = ANY(:m)"), {"m": [PIA, OLE]})
+
+
+def test_event_deleted_while_marking(owner):
+    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    race(owner, lambda c: (lock(c, oid), insert(c, oid, MIA)),
+         lambda c: c.execute(text("""UPDATE event SET deleted_at = now()
+                                     WHERE id = (SELECT event_id FROM occurrence WHERE id = :o)"""), {"o": oid}))
+    aud = one(owner, "SELECT aud_members FROM attendance WHERE occurrence_id = :o", o=oid).aud_members
+    assert str(TOM) not in aud
+
+
+def test_no_deadlock_with_responsible_change(owner):
+    """Beide sperren zuerst den Termin, dann die Einträge."""
+    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    with owner.begin() as c:
+        insert(c, oid, MIA)
+    race(owner, lambda c: lock(c, oid),
+         lambda c: c.execute(text("""UPDATE event_responsible SET member_id = :m
+                                     WHERE event_id = (SELECT event_id FROM occurrence WHERE id = :o)"""),
+                             {"o": oid, "m": EVA}),
+         lambda c: c.execute(text("UPDATE attendance SET present = false WHERE occurrence_id = :o"), {"o": oid}))
+    row = one(owner, "SELECT present, aud_members FROM attendance WHERE occurrence_id = :o", o=oid)
+    assert row.present is False and str(EVA) in row.aud_members and str(TOM) not in row.aud_members
 
 
 def test_sync_delivers_only_to_those_who_may(owner, client):

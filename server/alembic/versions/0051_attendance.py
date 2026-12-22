@@ -91,6 +91,8 @@ CREATE FUNCTION cf_trg_attendance_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
+  -- Admin-Wechsel (cf_trg_attendance_admin) sieht diese Zeile vor dem Commit nicht: einer wartet auf den anderen
+  PERFORM pg_advisory_xact_lock_shared(hashtext('cf_attendance_admin'));
   NEW.aud_members := cf_attendance_audience(NEW.occurrence_id);
   NEW.in_window := (SELECT in_window FROM occurrence WHERE id = NEW.occurrence_id);
   RETURN NEW;
@@ -105,6 +107,7 @@ CREATE FUNCTION cf_trg_attendance_event() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
+  PERFORM 1 FROM occurrence WHERE event_id = NEW.id ORDER BY id FOR NO KEY UPDATE;  -- wie bei den Verantwortlichen
   PERFORM cf_refresh_attendance(o.id) FROM occurrence o
   WHERE o.event_id = NEW.id AND EXISTS (SELECT 1 FROM attendance a WHERE a.occurrence_id = o.id);
   RETURN NULL;
@@ -117,6 +120,9 @@ $$
 DECLARE events uuid[];
 BEGIN
   events := ARRAY[CASE WHEN TG_OP <> 'INSERT' THEN OLD.event_id END, CASE WHEN TG_OP <> 'DELETE' THEN NEW.event_id END];
+  -- erst der Termin, dann die Einträge, wie `attendance.set`: So wartet der Wechsel auf ein Abhaken, dessen Zeile er
+  -- noch nicht sieht, und die beiden verklemmen sich nicht
+  PERFORM 1 FROM occurrence WHERE event_id = ANY (events) ORDER BY id FOR NO KEY UPDATE;
   PERFORM cf_refresh_attendance(o.id) FROM occurrence o
   WHERE o.event_id = ANY (events) AND EXISTS (SELECT 1 FROM attendance a WHERE a.occurrence_id = o.id);
   RETURN NULL;
@@ -138,7 +144,8 @@ CREATE FUNCTION cf_trg_attendance_admin() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
-  PERFORM cf_refresh_attendance(o) FROM (SELECT DISTINCT occurrence_id AS o FROM attendance) x;
+  PERFORM pg_advisory_xact_lock(hashtext('cf_attendance_admin'));  -- Gegenstück in cf_trg_attendance_insert
+  PERFORM cf_refresh_attendance(o) FROM (SELECT DISTINCT occurrence_id AS o FROM attendance ORDER BY 1) x;
   RETURN NULL;
 END
 $$;
