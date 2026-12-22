@@ -366,7 +366,8 @@ class Visibility:
                 return self.message(m, o)
             case "news_post":
                 return self.news(m, o)
-        return True  # member: Profilbild wie das Verzeichnis
+        x = self.ds.rows["member"][o]  # Profilbild: wie das Verzeichnis, nicht nach Austritt oder in der Bedenkzeit
+        return o == m or (x["status"] == "active" and x["app_deletion_at"] is None)
 
     def attachment_synced(self, aid: UUID, vis: dict, occs: set, msgs: set) -> bool:
         """Im Sync wie der Besitzer: Events ohne Fenster, Termine im Fenster oder mit eigener Zusage, Nachrichten im

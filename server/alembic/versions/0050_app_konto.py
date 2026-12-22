@@ -112,6 +112,62 @@ END
 $$;
 """
 
+# Stand 0022 (search_path 0043); Profilbild in der Bedenkzeit wie nach dem Austritt
+ATTACHMENT_SCOPE = """
+CREATE OR REPLACE FUNCTION cf_attachment_scope(t text, o uuid, OUT s_conversation_id uuid, OUT s_rudel_id uuid,
+  OUT s_participant_ids jsonb, OUT s_aud_club boolean, OUT s_aud_rudel jsonb, OUT s_aud_members jsonb,
+  OUT s_aud_always jsonb, OUT s_in_window boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  s_participant_ids := '[]'; s_aud_club := false; s_aud_rudel := '[]'; s_aud_members := '[]'; s_aud_always := '[]';
+  s_in_window := true;
+  CASE t
+    WHEN 'event' THEN
+      SELECT e.aud_club, e.aud_rudel, e.aud_members, e.aud_always
+        INTO s_aud_club, s_aud_rudel, s_aud_members, s_aud_always FROM event e WHERE e.id = o;
+    WHEN 'occurrence' THEN
+      SELECT x.aud_club, x.aud_rudel, x.aud_members, x.aud_always, x.in_window
+        INTO s_aud_club, s_aud_rudel, s_aud_members, s_aud_always, s_in_window FROM occurrence x WHERE x.id = o;
+    WHEN 'message' THEN
+      SELECT m.conversation_id, m.rudel_id, m.participant_ids, m.aud_club, m.aud_rudel, m.aud_members, m.aud_always,
+             m.in_window
+        INTO s_conversation_id, s_rudel_id, s_participant_ids, s_aud_club, s_aud_rudel, s_aud_members, s_aud_always,
+             s_in_window
+        FROM message m WHERE m.id = o;
+    WHEN 'news_post' THEN  -- veröffentlicht an die Zielgruppe, die verfassende Person immer (auch Entwürfe)
+      SELECT n.aud_club, n.aud_rudel, jsonb_build_array(n.author_id::text)
+        INTO s_aud_club, s_aud_rudel, s_aud_members FROM news_post n WHERE n.id = o;
+    WHEN 'member' THEN  -- Profilbild: alle Mitglieder (wie das Verzeichnis), nur von aktiven Personen
+      s_aud_club := EXISTS (SELECT 1 FROM member m WHERE m.id = o AND m.status = 'active'__EXTRA__);
+  END CASE;
+END
+$$;
+"""
+
+
+def _attachment_scope(extra: str, columns: str) -> str:
+    return ATTACHMENT_SCOPE.replace("__EXTRA__", extra) + f"""
+DROP TRIGGER member_attachments ON member;
+CREATE TRIGGER member_attachments AFTER UPDATE OF {columns} ON member
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_attachment_owner('member');
+"""
+
+
+# Stand 0046, `blocked`: Gesperrte bekommen keinen Link
+def _login_member(blocked: str) -> str:
+    return f"""
+CREATE OR REPLACE FUNCTION cf_email_login_member(p_email text, p_sources text[]) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT CASE WHEN count(*) = 1{blocked} THEN (array_agg(x.id))[1] END
+  FROM (SELECT DISTINCT m.id, m.app_blocked_at IS NOT NULL AS blocked
+        FROM member_email e JOIN member m ON m.id = e.member_id
+        WHERE e.email_normalized = p_email AND m.status = 'active'
+          AND (p_sources IS NULL OR e.source = ANY(p_sources))) x
+$$;
+"""
+
 
 def _triggers(extra: str) -> str:
     return f"""
@@ -139,6 +195,8 @@ def upgrade() -> None:
     op.execute(LISTED)
     op.execute(_triggers(", app_deletion_at"))
     _kinds([*KINDS, "account_block"])
+    op.execute(_attachment_scope(" AND m.app_deletion_at IS NULL", "status, app_deletion_at"))
+    op.execute(_login_member(""))
 
 
 def downgrade() -> None:
@@ -146,6 +204,8 @@ def downgrade() -> None:
     _kinds(KINDS)
     # wer in der Bedenkzeit ist, wird wieder ein normales Mitglied
     op.execute("UPDATE member SET app_deletion_at = NULL WHERE app_deletion_at IS NOT NULL")
+    op.execute(_attachment_scope("", "status"))
+    op.execute(_login_member(" AND NOT bool_or(x.blocked)"))
     op.execute(_triggers(""))
     op.execute(LISTED_OLD)
     op.execute("DROP TABLE goodbye_mail, app_account_block")
