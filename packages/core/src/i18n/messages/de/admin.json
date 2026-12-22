@@ -1177,7 +1177,7 @@
     "tokenNone": "Es gibt kein gültiges Token.",
     "tokenSoon": "Das Token läuft bald ab oder ist abgelaufen. Erzeuge ein neues und trage es beim Dienst ein.",
     "tokenNew": "Neues Token",
-    "tokenNewHelp": "Das bisherige gilt noch 24 Stunden.",
+    "tokenNewHelp": "Nach dem Wechsel gilt das bisherige Token noch 24 Stunden.",
     "tokenRevoke": "Neues Token, altes sofort sperren",
     "tokenRevokeConfirm": "Altes jetzt sperren",
     "webhookNew": "Neues Webhook-Geheimnis",
