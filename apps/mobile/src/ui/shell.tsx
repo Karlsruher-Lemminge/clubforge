@@ -277,6 +277,7 @@ function SideItem({ item, active, t, count, calm }: { item: NavItem | typeof SEA
       testID={item.testID}
       accessibilityRole="link"
       accessibilityState={{ selected: active }}
+      {...{ 'aria-current': active ? 'page' : undefined }}
       onPress={() => router.navigate(item.href)}
       style={({ pressed, ...s }) => [
         styles.sideItem,
@@ -306,7 +307,8 @@ function TabItem({ item, active, t, count, calm }: { item: NavItem; active: bool
       testID={item.testID}
       accessibilityRole="tab"
       accessibilityLabel={count ? tr('nav.unread', { label: item.label, count }) : item.label}
-      accessibilityState={{ selected: active }}
+      // react-native-web gibt accessibilityState nicht als aria-selected aus
+      aria-selected={active}
       onPress={() => router.navigate(item.href)}
       style={({ pressed, ...s }) => [styles.tabItem, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
     >

@@ -135,9 +135,7 @@ export function CalendarScreen() {
     setOpen(true);
     setMode('list');
     setOffset(0);
-    // Einen Takt später: beim direkten Aufruf der Adresse ist der Navigator noch nicht bereit, und der Filter bliebe in ihr stehen
-    const id = setTimeout(() => router.setParams({ filter: undefined }), 0);
-    return () => clearTimeout(id);
+    router.replace('/kalender');
   }, [wanted, setOpen, setMode, setOffset]);
   const create = () => router.push('/termin/neu');
   const createLabel = tr('calendar.createOne', { one: E.one });

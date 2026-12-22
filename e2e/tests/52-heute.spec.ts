@@ -15,6 +15,8 @@ interface Fixture {
   title: string;
 }
 
+const made: Fixture[] = [];
+
 /** Eigene Gruppe mit Mia als Mitglied und einem Termin in wenigen Stunden: steht damit vorn in „Antworten“. */
 async function makeEvent(minutes = 90): Promise<Fixture> {
   const stamp = `${Date.now()}`;
@@ -42,7 +44,9 @@ async function makeEvent(minutes = 90): Promise<Fixture> {
     [event, local.slice(0, 10), start.toISOString(), new Date(start.getTime() + 3_600_000).toISOString()],
   );
   await ownerSql('INSERT INTO occurrence_stats (id) VALUES ($1)', [occ]);
-  return { rudel, event, occ, title };
+  const f = { rudel, event, occ, title };
+  made.push(f);
+  return f;
 }
 
 async function drop(f: Fixture) {
@@ -58,6 +62,11 @@ async function drop(f: Fixture) {
   ] as const)
     await ownerSql(sql, [p]).catch(() => undefined);
 }
+
+// Auch wenn schon das Öffnen der App scheitert
+test.afterEach(async () => {
+  for (const f of made.splice(0)) await drop(f);
+});
 
 const status = async (f: Fixture) => (await ownerSql<{ status: string }>('SELECT status FROM commitment WHERE occurrence_id = $1', [f.occ])).map((r) => r.status);
 /** So lange hält die App eine Antwort zurück (`ANSWER_UNDO_MS`), plus Weg zum Server. */
@@ -91,7 +100,6 @@ test('Heute: zusagen in der Zeile, „Rückgängig“ hinterlässt nichts auf de
     await expect(page.getByTestId('home-next')).toContainText(f.title);
   } finally {
     await ctx.close();
-    await drop(f);
   }
 });
 
@@ -113,7 +121,6 @@ test('Heute ohne Netz: Rückgängig und Antwort gelten, der Server bekommt nur d
   } finally {
     setOffline!(false);
     await ctx.close();
-    await drop(f);
   }
 });
 
@@ -136,7 +143,6 @@ test('Heute: neu geladen, bevor die Antwort übernommen ist; sie geht nicht verl
     await expect.poll(() => status(f), { timeout: 5_000 }).toEqual(['declined']);
   } finally {
     await ctx.close();
-    await drop(f);
   }
 });
 
@@ -158,7 +164,6 @@ test('Kalender: „Ohne Antwort“ zeigt nur offene Termine; die alte Adresse ö
     await expect(page.getByTestId('nav-heute')).toHaveAttribute('aria-selected', 'true');
   } finally {
     await ctx.close();
-    await drop(f);
   }
 });
 
