@@ -246,6 +246,7 @@ def token(request: Request, response: Response, authorization: Annotated[str | N
     if authorization and authorization.lower().startswith("bearer "):
         raise Problem(403, "cookie_required", "Neue Zugangstoken gibt es nur mit der Sitzung im Browser")
     p = current(request, authorization=None, x_cf_csrf=None)
+    response.headers["Cache-Control"] = "no-store"
     if SESSION_COOKIE not in request.cookies:
         set_session_cookie(response, request.cookies[LEGACY_SESSION_COOKIE])
     t, exp = issue_access_token(p)

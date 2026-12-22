@@ -61,6 +61,12 @@ def test_new_cookie_wins_even_if_invalid(client):
     assert r.status_code == 401 and "set-cookie" not in r.headers
 
 
+def test_token_is_never_cached(client):
+    _, raw = create_session(MIA, "web")
+    for name in (SESSION_COOKIE, LEGACY_SESSION_COOKIE):
+        assert client.get(TOKEN, cookies={name: raw}).headers["cache-control"] == "no-store"
+
+
 def test_invalid_old_cookie_is_not_rewritten(client):
     r = client.get(TOKEN, cookies={LEGACY_SESSION_COOKIE: "kaputt"})
     assert r.status_code == 401 and "set-cookie" not in r.headers
