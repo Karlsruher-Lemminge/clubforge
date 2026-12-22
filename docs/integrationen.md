@@ -92,6 +92,24 @@ sich in der App mit. Weitere Angaben des Kontos (Rechte, Gruppe, Tokens) kommen 
 
 Eigene Typen (alles ohne `ui.`) speichert clubforge nur, die App zeigt sie nicht an.
 
+### Datensätze eines Plugins
+
+Nennt das Manifest Sammlungen, liest und schreibt der Dienst sie hier, soweit `plugin` in `read` oder `write` der Sammlung steht.
+`/ext/…` nimmt Namen von Sammlungen nicht an (`422 use_records`).
+
+| Methode und Pfad | Zweck |
+|---|---|
+| `GET /plugin/records/{collection}?limit=&cursor=&owner_type=&owner_id=` | Liste, neueste zuerst: `{records, next_cursor}` |
+| `GET /plugin/records/{collection}/{id}` | ein Datensatz |
+| `PUT /plugin/records/{collection}/{id}` | ersetzen (`{data, version?}`) oder unter einer neuen UUIDv7 anlegen (`{owner, data}`) |
+| `DELETE /plugin/records/{collection}/{id}?version=` | löschen |
+
+Personen stehen überall als Kennung da, auch in `data`; Felder, die ein Formular des Plugins als `member` führt, nehmen
+eine Kennung an. Mit `version` ändert der Dienst nur die Fassung, die er kennt (sonst `409 version_conflict`). Grenzen: 64 KB je
+Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000 Datensätze, 2 MB und 50 an derselben Stelle.
+Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` steht nur dabei, wenn
+der Dienst die Sammlung lesen darf.
+
 ### Anzeige-Bausteine (Version 1)
 
 Typen mit `ui.` haben ein festes Schema; unbekannte Felder, Typen und Versionen lehnt der Server ab. Es gibt keine
