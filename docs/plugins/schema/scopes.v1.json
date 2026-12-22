@@ -13,6 +13,7 @@
         "en": "Events for the club and for non-private {other} with response counts and cancellation reason, plus webhooks about events and responses. Responsible people only together with “Read members”."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": false,
       "module": null,
@@ -28,12 +29,13 @@
         "en": "Read who responded to events"
       },
       "allows": {
-        "de": "Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener {other}. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
-        "en": "Current response per person and event with an ID per plugin instead of the name, only for members of the {other} you allow. Without private events and events whose participant list only the responsible people can see."
+        "de": "Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener {other}, die dem Plugin eine dauerhafte Nutzung erlaubt haben. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
+        "en": "Current response per person and event with an ID per plugin instead of the name, only for members of the {other} you allow who agreed to ongoing use by the plugin. Without private events and events whose participant list only the responsible people can see."
       },
       "requires": [
         "events:read"
       ],
+      "excludes": [],
       "identity": true,
       "service": true,
       "module": null,
@@ -56,6 +58,7 @@
         "en": "Names and fields shared with all members, without people blocked from the app; also the member ID."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": false,
       "module": null,
@@ -75,6 +78,7 @@
         "en": "The person's ID in the member source, to match them there."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": null,
@@ -94,6 +98,7 @@
         "en": "Names and IDs of the non-private {other}, without their members."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": false,
       "module": null,
@@ -113,6 +118,7 @@
         "en": "A notice that a news post was published, without its text."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": true,
       "module": "news",
@@ -132,6 +138,7 @@
         "en": "In-app notice and push under the plugin's name; at most 6 per hour, 2 per day to the whole club."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": true,
       "module": null,
@@ -147,11 +154,32 @@
         "en": "Notify individual people"
       },
       "allows": {
-        "de": "Glocke und Push an Personen, die das Plugin nutzen, oder an Rollen des Plugins; eigenes Kontingent, je Person abschaltbar.",
-        "en": "In-app notice and push to people using the plugin or to the plugin's roles; separate quota, can be turned off per person."
+        "de": "Glocke und Push an Personen, die das Plugin nutzen; eigenes Kontingent, je Person abschaltbar.",
+        "en": "In-app notice and push to people using the plugin; separate quota, can be turned off per person."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
+      "service": true,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "notify:roles",
+      "kind": "write",
+      "label": {
+        "de": "Rollen des Plugins benachrichtigen",
+        "en": "Notify the plugin's roles"
+      },
+      "allows": {
+        "de": "Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar.",
+        "en": "In-app notice and push to everyone with a role the admin assigned. The plugin does not learn who they are; separate quota, can be turned off per person."
+      },
+      "requires": [],
+      "excludes": [],
+      "identity": false,
       "service": true,
       "module": null,
       "groups": false,
@@ -170,6 +198,7 @@
         "en": "Under the plugin's name, only in the {other} you allow and only events it created itself."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": true,
       "module": null,
@@ -189,6 +218,7 @@
         "en": "Under the plugin's name, only in the {other} you allow."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": true,
       "module": "news",
@@ -208,6 +238,7 @@
         "en": "Under the plugin's name, only in channels of the {other} you allow, never in direct messages."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": true,
       "module": null,
@@ -229,6 +260,7 @@
       "requires": [
         "chat:write"
       ],
+      "excludes": [],
       "identity": false,
       "service": true,
       "module": null,
@@ -248,6 +280,7 @@
         "en": "The display name of the person who opens the plugin."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": null,
@@ -267,6 +300,7 @@
         "en": "Roles the admin assigned in the plugin, and the person's non-private {other}."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": null,
@@ -286,6 +320,7 @@
         "en": "Counts per event series and period; values from fewer than five people are left out. No names."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": false,
       "module": null,
@@ -301,17 +336,21 @@
         "en": "Read individual responses without names"
       },
       "allows": {
-        "de": "Zeitpunkt und Art jeder Zu- und Absage mit einer Kennung je Plugin statt des Namens.",
-        "en": "Time and kind of every response with an ID per plugin instead of the name."
+        "de": "Zeitpunkt und Art jeder Zu- und Absage mit einer eigenen Kennung nur für die Statistik statt des Namens. Ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
+        "en": "Time and kind of every response with a separate ID used only for statistics instead of the name. Without events whose participant list only the responsible people can see."
       },
       "requires": [],
+      "excludes": [
+        "commitments:read",
+        "act:commitment.set"
+      ],
       "identity": false,
       "service": false,
       "module": null,
       "groups": false,
       "warning": {
-        "de": "Personen in kleinen {other} bleiben an ihrem Verhalten erkennbar.",
-        "en": "People in small {other} can still be recognised by their pattern."
+        "de": "Personen in kleinen {other} bleiben an ihrem Verhalten erkennbar. Bekommt ein zweites Plugin desselben Herausgebers Zu- und Absagen je Person, kann er beides zusammenführen und die Personen wiedererkennen.",
+        "en": "People in small {other} can still be recognised by their pattern. If a second plugin from the same publisher gets responses per person, the publisher can combine both and recognise the people."
       },
       "in_manifest": true
     },
@@ -327,6 +366,7 @@
         "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": null,
@@ -346,6 +386,7 @@
         "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": null,
@@ -365,6 +406,7 @@
         "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": null,
@@ -384,6 +426,7 @@
         "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": null,
@@ -403,6 +446,7 @@
         "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": null,
@@ -422,6 +466,7 @@
         "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": null,
@@ -441,6 +486,7 @@
         "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": "news",
@@ -460,6 +506,7 @@
         "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
       },
       "requires": [],
+      "excludes": [],
       "identity": true,
       "service": false,
       "module": "news",
@@ -479,6 +526,7 @@
         "en": "Write, read and delete extension data in its own namespace."
       },
       "requires": [],
+      "excludes": [],
       "identity": false,
       "service": false,
       "module": null,
@@ -585,6 +633,11 @@
     },
     {
       "type": "MemberAnonymized",
+      "scope": null,
+      "always_sent": true
+    },
+    {
+      "type": "ConsentRevoked",
       "scope": null,
       "always_sent": true
     },

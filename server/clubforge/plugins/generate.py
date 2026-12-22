@@ -19,7 +19,8 @@ def _scopes() -> dict:
     return {
         "$comment": "Erzeugt aus server/clubforge/plugins/scopes.py, nicht von Hand ändern",
         "scopes": [{"key": s.key, "kind": s.kind, "label": text(s.label), "allows": text(s.allows),
-                    "requires": list(s.requires), "identity": s.identity, "service": s.service, "module": s.module,
+                    "requires": list(s.requires), "excludes": list(s.excludes),
+                    "identity": s.identity, "service": s.service, "module": s.module,
                     "groups": s.groups, "warning": text(s.warning), "in_manifest": s.in_manifest}
                    for s in (*scopes.SCOPES.values(), scopes.EXT_WRITE)],
         "act_commands": list(scopes.ACT_COMMANDS),

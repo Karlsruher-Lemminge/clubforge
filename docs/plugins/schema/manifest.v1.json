@@ -408,7 +408,7 @@
         "de": {
           "maxLength": 1000,
           "minLength": 1,
-          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF]*$",
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
           "title": "De",
           "type": "string"
         },
@@ -417,7 +417,7 @@
             {
               "maxLength": 1000,
               "minLength": 1,
-              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF]*$",
+              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
               "type": "string"
             },
             {
@@ -434,13 +434,46 @@
       "title": "LongText",
       "type": "object"
     },
+    "Name": {
+      "additionalProperties": false,
+      "description": "Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt.",
+      "properties": {
+        "de": {
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+          "title": "De",
+          "type": "string"
+        },
+        "en": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "En"
+        }
+      },
+      "required": [
+        "de"
+      ],
+      "title": "Name",
+      "type": "object"
+    },
     "Option": {
       "additionalProperties": false,
       "properties": {
         "value": {
           "maxLength": 60,
           "minLength": 1,
-          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF]*$",
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
           "title": "Value",
           "type": "string"
         },
@@ -461,7 +494,7 @@
         "name": {
           "maxLength": 80,
           "minLength": 1,
-          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF]*$",
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
           "title": "Name",
           "type": "string"
         },
@@ -529,6 +562,17 @@
           ],
           "default": null,
           "title": "Url"
+        },
+        "egress_hosts": {
+          "description": "nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei",
+          "items": {
+            "maxLength": 253,
+            "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9-]+$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Egress Hosts",
+          "type": "array"
         }
       },
       "required": [
@@ -758,7 +802,7 @@
         "de": {
           "maxLength": 80,
           "minLength": 1,
-          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF]*$",
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
           "title": "De",
           "type": "string"
         },
@@ -767,7 +811,7 @@
             {
               "maxLength": 80,
               "minLength": 1,
-              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u202E\\u2066-\\u2069\\uFEFF]*$",
+              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB]*$",
               "type": "string"
             },
             {
@@ -825,7 +869,7 @@
       "type": "string"
     },
     "name": {
-      "$ref": "#/$defs/Text"
+      "$ref": "#/$defs/Name"
     },
     "description": {
       "$ref": "#/$defs/LongText"

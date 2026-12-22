@@ -108,6 +108,8 @@ def _check(schema: object, path: str, depth: int, props: list[int]) -> None:
     for k in ("title", "description"):
         if not isinstance(schema.get(k, ""), str):
             raise SchemaError(Issue(f"{path}/{k}", "Hier fehlt ein Text"))
+        if not _clean(schema.get(k, "")):  # das Manifest liegt in jsonb
+            raise SchemaError(Issue(f"{path}/{k}", "Der Text enthält unzulässige Zeichen"))
     if "enum" in schema:
         values = schema["enum"]
         if kind not in ("string", "number", "integer"):
@@ -148,6 +150,8 @@ def _check(schema: object, path: str, depth: int, props: list[int]) -> None:
         required = schema.get("required", [])
         if not isinstance(required, list) or any(not isinstance(r, str) or r not in fields for r in required):
             raise SchemaError(Issue(f"{path}/required", "Ein Pflichtfeld steht nicht in properties"))
+        if len(set(required)) != len(required):  # Tausende gleiche Einträge kosteten sonst bei jedem Datensatz Zeit
+            raise SchemaError(Issue(f"{path}/required", "Ein Eintrag steht doppelt"))
         for name, sub in fields.items():
             if not 1 <= len(name) <= 60 or not _clean(name) or "/" in name or name == "__proto__":
                 raise SchemaError(Issue(f"{path}/properties", "Unzulässiger Feldname"))

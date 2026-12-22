@@ -10,6 +10,7 @@ Richtungszeichen tragen, Adressen nur https sein. Innerhalb von `manifest: 1` ko
 
 import ipaddress
 import json
+import re
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
@@ -34,7 +35,18 @@ RESERVED_IDS = frozenset({"open", "return", "api", "admin", "clubforge", "ui"})
 RESERVED_ROLES = frozenset({"club_admin", "author", "viewers", "editors", "plugin"})
 CLUB_ADMIN = "club_admin"  # einzige vorgegebene Rolle
 
-_TEXT = r"^[^\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2066-\u2069\uFEFF]*$"
+# Steuer- und Richtungszeichen und alles, was sich nicht sehen lässt: Zwei Plugins sähen sonst gleich aus
+_HIDDEN = (r"\u0000-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F"
+           r"\u2028-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\uFFF9-\uFFFB")
+_TEXT = rf"^[^{_HIDDEN}]*$"
+# Tag-Zeichen liegen über \uFFFF, das schreiben JSON-Schema und pydantic verschieden
+_NOT_CLEAN = re.compile(rf"[{_HIDDEN}\U000E0000-\U000E0FFF]")
+
+
+def _clean(v: str) -> str:
+    if _NOT_CLEAN.search(v):
+        raise ValueError("Der Text enthält unzulässige Zeichen")
+    return v
 
 
 def _https(v: str) -> str:
@@ -74,7 +86,7 @@ def _unique(v: list) -> list:
 
 Id = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,39}$")]
 Field_ = Annotated[str, StringConstraints(min_length=1, max_length=60)]
-Url = Annotated[str, StringConstraints(max_length=500), AfterValidator(_https)]
+Url = Annotated[str, StringConstraints(max_length=500), AfterValidator(_clean), AfterValidator(_https)]
 Host = Annotated[str, StringConstraints(max_length=253, pattern=r"^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]+$"),
                  AfterValidator(_host)]
 FilePath = Annotated[str, StringConstraints(max_length=200, pattern=r"^[A-Za-z0-9._/-]+\.html$"), AfterValidator(_path)]
@@ -91,7 +103,8 @@ class _Strict(BaseModel):
 
 
 def _line(n: int) -> Any:
-    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=n, pattern=_TEXT)]
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=n, pattern=_TEXT),
+                     AfterValidator(_clean)]
 
 
 class Text(_Strict):
@@ -99,6 +112,13 @@ class Text(_Strict):
 
     de: _line(80)
     en: _line(80) | None = None
+
+
+class Name(_Strict):
+    """Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt."""
+
+    de: _line(60)
+    en: _line(60) | None = None
 
 
 class LongText(_Strict):
@@ -279,6 +299,9 @@ class Service(_Strict):
 
     mode: Literal["external", "proxied"]
     url: Url | None = None
+    egress_hosts: Annotated[list[Host], AfterValidator(_unique)] = Field(
+        default_factory=list, max_length=10,
+        description="nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei")
 
 
 # ---------------------------------------------------------------- Manifest
@@ -287,14 +310,14 @@ class Service(_Strict):
 class Manifest(_Strict):
     model_config = ConfigDict(title="clubforge-Plugin-Manifest, Version 1")
 
-    schema_ref: Annotated[str, StringConstraints(max_length=300)] | None = Field(
+    schema_ref: Annotated[str, StringConstraints(max_length=300), AfterValidator(_clean)] | None = Field(
         default=None, alias="$schema", description="nur für Editoren, ohne Wirkung")
     manifest: Literal[1]
     id: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{1,39}$")] = Field(
         description="zugleich der Namespace; ändert sich nie")
     version: SemVer
     min_clubforge: SemVer
-    name: Text
+    name: Name
     description: LongText
     publisher: Publisher
     identity: Literal["required", "none"] = Field(
@@ -368,6 +391,8 @@ def _cross(m: Manifest) -> list[Issue]:
                     bad(path, "Dieses Recht kann nur ein Dienst nutzen")
                 if not set(scope.requires) <= wanted:
                     bad(path, "Dieses Recht wirkt nur zusammen mit einem weiteren")
+                if wanted & set(scope.excludes):
+                    bad(path, "Dieses Recht geht nicht zusammen mit einem anderen verlangten")
     for i, key in enumerate(m.optional_scopes):
         if key in m.scopes:
             bad(f"/optional_scopes/{i}", "Das Recht steht schon unter scopes")
@@ -382,6 +407,8 @@ def _cross(m: Manifest) -> list[Issue]:
     # Dienst und Ereignisse
     if m.service is not None and m.service.mode == "proxied" and m.service.url is not None:
         bad("/service/url", "Ein Container neben clubforge hat keine eigene Adresse")
+    if m.service is not None and m.service.mode != "proxied" and m.service.egress_hosts:
+        bad("/service/egress_hosts", "Ausgehende Ziele gibt es nur für einen Container neben clubforge")
     if m.webhooks and m.service is None:
         bad("/webhooks", "Webhooks brauchen einen Dienst")
     for i, name in enumerate(m.webhooks):

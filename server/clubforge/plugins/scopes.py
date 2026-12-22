@@ -6,7 +6,8 @@ private Termine. Texte tragen Platzhalter für den Gruppenbegriff des Vereins (`
 
 `requires` nennt andere Rechte, ohne die dieses wirkungslos ist; `identity` heißt: nur mit `"identity": "required"`;
 `service`: nur ein Dienst kann es nutzen, die Brücke bietet nichts dazu; `module`: Modul, das an sein muss; `groups`:
-Der Admin gibt bei der Installation Gruppen frei, ohne Freigabe geht nichts."""
+Der Admin gibt bei der Installation Gruppen frei, ohne Freigabe geht nichts; `excludes`: Rechte, die kein Plugin
+zusammen mit diesem bekommt, auch nicht über `optional_scopes`."""
 
 import re
 from dataclasses import dataclass
@@ -28,6 +29,7 @@ class Scope:
     label: Label  # Klartext bei der Installation
     allows: Label  # was es genau öffnet und was nicht
     requires: tuple[str, ...] = ()
+    excludes: tuple[str, ...] = ()
     identity: bool = False
     service: bool = False
     module: str | None = None
@@ -68,11 +70,11 @@ _TABLE = (
     Scope("commitments:read", "read",
           Label("Lesen, wer zu- oder abgesagt hat", "Read who responded to events"),
           Label("Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder "
-                "freigegebener {other}. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur "
-                "Verantwortliche sehen.",
+                "freigegebener {other}, die dem Plugin eine dauerhafte Nutzung erlaubt haben. Ohne private "
+                "Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
                 "Current response per person and event with an ID per plugin instead of the name, only for members of "
-                "the {other} you allow. Without private events and events whose participant list only the responsible "
-                "people can see."),
+                "the {other} you allow who agreed to ongoing use by the plugin. Without private events "
+                "and events whose participant list only the responsible people can see."),
           requires=("events:read",), identity=True, service=True, groups=True,
           warning=Label("Zusammen mit „Mitglieder lesen“ oder „Den Namen der Person erfahren“ weiß das Plugin, wer "
                         "wann wo ist.",
@@ -103,11 +105,18 @@ _TABLE = (
           service=True),
     Scope("notify:member", "write",
           Label("Einzelne Personen benachrichtigen", "Notify individual people"),
-          Label("Glocke und Push an Personen, die das Plugin nutzen, oder an Rollen des Plugins; eigenes Kontingent, "
-                "je Person abschaltbar.",
-                "In-app notice and push to people using the plugin or to the plugin's roles; separate quota, can be "
-                "turned off per person."),
+          Label("Glocke und Push an Personen, die das Plugin nutzen; eigenes Kontingent, je Person abschaltbar.",
+                "In-app notice and push to people using the plugin; separate quota, can be turned off per person."),
           identity=True, service=True),
+    # Eigenes Recht statt eines Teils von notify:member: Auch ein Plugin ohne Identität darf es, weil es nur die Rolle
+    # nennt und nie erfährt, wer dahintersteht
+    Scope("notify:roles", "write",
+          Label("Rollen des Plugins benachrichtigen", "Notify the plugin's roles"),
+          Label("Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer "
+                "das ist; eigenes Kontingent, je Person abschaltbar.",
+                "In-app notice and push to everyone with a role the admin assigned. The plugin does not learn who they "
+                "are; separate quota, can be turned off per person."),
+          service=True),
     Scope("events:write", "write",
           Label("Eigene Termine anlegen und ändern", "Create and change its own events"),
           Label("Unter dem Namen des Plugins, nur in freigegebenen {other} und nur selbst angelegte Termine.",
@@ -142,10 +151,18 @@ _TABLE = (
                 "Counts per event series and period; values from fewer than five people are left out. No names.")),
     Scope("stats:pseudonymous", "stats",
           Label("Einzelne Zu- und Absagen ohne Namen lesen", "Read individual responses without names"),
-          Label("Zeitpunkt und Art jeder Zu- und Absage mit einer Kennung je Plugin statt des Namens.",
-                "Time and kind of every response with an ID per plugin instead of the name."),
-          warning=Label("Personen in kleinen {other} bleiben an ihrem Verhalten erkennbar.",
-                        "People in small {other} can still be recognised by their pattern.")),
+          Label("Zeitpunkt und Art jeder Zu- und Absage mit einer eigenen Kennung nur für die Statistik statt des "
+                "Namens. Ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen.",
+                "Time and kind of every response with a separate ID used only for statistics instead of the name. "
+                "Without events whose participant list only the responsible people can see."),
+          # Beide nennen Termin, Status und Zeitpunkt derselben Zusage: Darüber ließe sich jede Kennung zuordnen
+          excludes=("commitments:read", "act:commitment.set"),
+          warning=Label("Personen in kleinen {other} bleiben an ihrem Verhalten erkennbar. Bekommt ein zweites Plugin "
+                        "desselben Herausgebers Zu- und Absagen je Person, kann er beides zusammenführen und die "
+                        "Personen wiedererkennen.",
+                        "People in small {other} can still be recognised by their pattern. If a second plugin from the "
+                        "same publisher gets responses per person, the publisher can combine both and recognise the "
+                        "people.")),
     *(Scope(f"act:{command}", "act", label, _ACT_ALLOWS, identity=True, module=module)
       for command, (label, module) in _ACT.items()),
 )
@@ -187,8 +204,10 @@ WEBHOOKS: dict[str, str | None] = {
     "BotMentioned": "chat:mentions",
     "MemberDeactivated": None,
     "MemberAnonymized": None,
+    "ConsentRevoked": None,
     "PluginSettingsChanged": None,
     "PluginUninstalled": None,
 }
 # Bekommt jeder Dienst eines Plugins, auch ohne sie zu nennen: Ohne sie bliebe Gelöschtes beim Plugin stehen
-ALWAYS_SENT = frozenset({"MemberDeactivated", "MemberAnonymized", "PluginSettingsChanged", "PluginUninstalled"})
+ALWAYS_SENT = frozenset({"MemberDeactivated", "MemberAnonymized", "ConsentRevoked", "PluginSettingsChanged",
+                         "PluginUninstalled"})

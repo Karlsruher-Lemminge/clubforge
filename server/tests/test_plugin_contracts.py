@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 from clubforge import integrations, plugins, webhooks
 from clubforge.commands import HANDLERS
 from clubforge.errors import _PHRASES
-from clubforge.plugins import generate, headers, manifest, record_schema, scopes
+from clubforge.plugins import changes, generate, headers, manifest, record_schema, scopes
 from clubforge.plugins.manifest import ManifestError, parse_manifest
 from clubforge.plugins.record_schema import SchemaError, check_schema, validate
 from clubforge.terms import Group, fmt
@@ -77,6 +77,13 @@ BAD = [
     ("auslagen", "secret", "x", "/secret"),
     ("auslagen", "publisher/url", "javascript:alert(1)", "/publisher/url"),
     ("auslagen", "publisher/url", "https://a@example.org/", "/publisher/url"),
+    ("auslagen", "name/de", "\u2060\u3164", "/name/de"),
+    ("auslagen", "name/de", "Aus\u061clagen", "/name/de"),
+    ("auslagen", "name/de", "x" * 61, "/name/de"),
+    ("auslagen", "$schema", "https://example.org/\x00", "/$schema"),
+    ("auslagen", "publisher/url", "https://example.org/\x00", "/publisher/url"),
+    ("auslagen", "publisher/url", "https://example.org/\u202egnp.exe", "/publisher/url"),
+    ("trikotgroesse", "collections/groesse/schema/description", "a\x00", "/collections/groesse/schema/description"),
     # Rechte
     ("auslagen", "scopes/4", "db:read", "/scopes/4"),
     ("auslagen", "scopes/4", "act:config.set", "/scopes/4"),
@@ -88,6 +95,11 @@ BAD = [
     ("auslagen", "service", None, "/settings/1"),
     ("auslagen", "service", None, "/webhooks"),
     ("auslagen", "service/url", "https://example.org", "/service/url"),
+    ("auslagen", "service/egress_hosts", ["10.0.0.1"], "/service/egress_hosts/0"),
+    ("auslagen", "service/egress_hosts", ["*.example.org"], "/service/egress_hosts/0"),
+    ("auslagen", "service/egress_hosts", ["example.org:25"], "/service/egress_hosts/0"),
+    ("auslagen", "service/egress_hosts", [f"h{i}.example.org" for i in range(11)], "/service/egress_hosts"),
+    ("wettkampfkalender", "service/egress_hosts", ["example.org"], "/service/egress_hosts"),
     ("auslagen", "webhooks/0", "MessageSent", "/webhooks/0"),
     ("auslagen", "webhooks/3", "RudelMemberLeft", "/webhooks/3"),
     # Verweise und Pfade
@@ -119,6 +131,7 @@ BAD = [
     ("kummerkasten", "scopes", ["act:commitment.set"], "/scopes/0"),
     ("kummerkasten", "scopes", ["notify:member"], "/scopes/0"),
     ("kummerkasten", "webhooks", ["ExtensionAction"], "/webhooks/0"),
+    ("kummerkasten", "service", None, "/scopes/0"),
     ("trikotgroesse", "identity", "none", "/collections"),
     ("trainingsstatistik", "identity", "none", "/stats"),
     # Sammlungen und Blöcke
@@ -151,6 +164,77 @@ def test_ungueltige_manifeste(name, path, value, where):
     _set(path, value)(data)
     found = issues(data)
     assert where in found, found
+
+
+@pytest.mark.parametrize("other", ["commitments:read", "act:commitment.set"])
+@pytest.mark.parametrize("split", [False, True])
+def test_statistik_je_person_schliesst_zuordnung_aus(other, split):
+    """Beide Wege nennen Termin, Status und Zeitpunkt derselben Zusage: Darüber ließen sich die Kennungen verbinden."""
+    data = example("auslagen")
+    data["stats"] = {"visible_to": ["kasse"]}
+    data["scopes"] += ["stats:pseudonymous"] if split else ["stats:pseudonymous", other]
+    data["optional_scopes"] = [other] if split else []
+    assert "Dieses Recht geht nicht zusammen mit einem anderen verlangten" in issues(data).values()
+    data["optional_scopes"], data["scopes"] = [], [*data["scopes"][:4], other]
+    parse_manifest(json.dumps(data).encode())
+
+
+def test_ausgang_nur_fuer_container():
+    data = example("auslagen")
+    data["service"]["egress_hosts"] = ["buchhaltung.example.org"]
+    assert parse_manifest(json.dumps(data).encode()).service.egress_hosts == ["buchhaltung.example.org"]
+
+
+# ---------------------------------------------------------------- Update
+
+
+UPDATES = [
+    ("kummerkasten", "identity", "required", "identity"),
+    ("auslagen", "scopes/4", "members:read", "scopes/members:read"),
+    ("auslagen", "optional_scopes/1", "members:read", "scopes/members:read"),
+    ("auslagen", "webhooks/3", "EventCreated", "webhooks/EventCreated"),
+    ("auslagen", "service/egress_hosts", ["example.org"], "egress_hosts/example.org"),
+    ("auslagen", "service", {"mode": "external", "url": "https://example.org/"}, "service"),
+    ("kummerkasten", "connect_hosts/1", "neu.example.org", "connect_hosts/neu.example.org"),
+    ("trainingsstatistik", "stats/visible_to", ["vorstand", "club_admin", "neu"], "stats/neu"),
+    ("trikotgroesse", "collections/groesse/read", ["author", "role:club_admin", "viewers"],
+     "collections/groesse/read/viewers"),
+    ("trikotgroesse", "collections/groesse/write", ["author", "viewers"], "collections/groesse/write/viewers"),
+    ("trikotgroesse", "collections/treffpunkt/owner", "rudel", "collections/treffpunkt/owner"),
+    ("trikotgroesse", "collections/neu", {"schema": {"type": "object", "properties": {"a": {"type": "string"}}},
+                                          "owner": "club", "read": ["viewers"], "write": ["author"]},
+     "collections/neu"),
+]
+
+
+@pytest.mark.parametrize(("name", "path", "value", "what"), UPDATES, ids=lambda v: str(v)[:40])
+def test_update_mit_ausweitung_braucht_zustimmung(name, path, value, what):
+    old, data = parse_manifest(EXAMPLES[name]), example(name)
+    if name == "trainingsstatistik":
+        data["roles"].append({"id": "neu", "label": {"de": "Neu"}})
+    if what == "collections/treffpunkt/owner":  # ein Block am Termin passte dann nicht mehr
+        data["slots"] = []
+    _set(path, value)(data)
+    new = parse_manifest(json.dumps(data).encode())
+    assert changes.widened(old, new) == [what]
+    assert changes.widened(old, old) == []
+    # Zurück ist nie eine Ausweitung, außer der Dienst oder der Besitzer wechselt
+    assert changes.widened(new, old) == ([what] if what in ("service", "collections/treffpunkt/owner") else [])
+
+
+def test_sync_ist_eine_ausweitung():
+    data = example("trikotgroesse")
+    data["collections"]["treffpunkt"]["sync"] = False
+    before = parse_manifest(json.dumps(data).encode())
+    assert changes.widened(before, parse_manifest(EXAMPLES["trikotgroesse"])) == ["collections/treffpunkt/sync"]
+
+
+def test_wirksam_ist_nur_erteilt_und_im_aktiven_manifest():
+    m = parse_manifest(EXAMPLES["auslagen"])
+    granted = {"events:read", "identity:name", "members:read"}  # members:read stammt aus einer anderen Fassung
+    assert changes.effective_scopes(granted, m) == {"events:read", "identity:name"}
+    k = parse_manifest(EXAMPLES["kummerkasten"])
+    assert changes.effective_hosts({"captcha.example.org", "alt.example.org"}, k) == {"captcha.example.org"}
 
 
 def test_rohdaten():
@@ -203,12 +287,13 @@ def test_webhook_rechte_gleichen_dem_katalog():
     assert {k: v.scope for k, v in webhooks.CATALOG.items()}.items() <= scopes.WEBHOOKS.items()
     assert {v for v in scopes.WEBHOOKS.values() if v} <= set(scopes.SCOPES)
     assert set(scopes.WEBHOOKS) >= scopes.ALWAYS_SENT
+    assert "ConsentRevoked" in scopes.ALWAYS_SENT
 
 
 def test_rechte_haben_texte_in_beiden_sprachen():
     de, en = Group(), Group("group", "groups", "n", "", "en")
     for s in (*scopes.SCOPES.values(), scopes.EXT_WRITE):
-        assert set(s.requires) <= set(scopes.SCOPES), s.key
+        assert {*s.requires, *s.excludes} <= set(scopes.SCOPES), s.key
         for label in (s.label, s.allows, *([s.warning] if s.warning else [])):
             for text, group in ((label.de, de), (label.en, en)):
                 assert text and "{" not in fmt(text, group), s.key
@@ -250,7 +335,9 @@ def nested(n: int) -> dict:
     obj(a={"enum": []}), obj(a={"enum": ["x", "x"]}), obj(a={"enum": [["x"]]}), obj(a={"type": "array"}),
     obj(a={"type": "array", "items": {"type": "string"}, "maxItems": 10**6}),
     {**obj(a={"type": "string"}), "additionalProperties": True}, {**obj(a={"type": "string"}), "required": ["b"]},
-    {**obj(a={"type": "string"}), "required": [["a"]]}, obj(**{"__proto__": {"type": "string"}}),
+    {**obj(a={"type": "string"}), "required": [["a"]]}, {**obj(a={"type": "string"}), "required": ["a", "a"]},
+    obj(a={"type": "string", "description": "a\x00"}), obj(a={"type": "string", "title": "\ud800"}),
+    obj(**{"__proto__": {"type": "string"}}),
     obj(**{"a/b": {"type": "string"}}), obj(**{"a\x00": {"type": "string"}}),
     obj(**{f"f{i}": {"type": "boolean"} for i in range(101)}), nested(6), nested(5000),
     obj(a={"type": "string", "description": "x" * 20_000}),
@@ -329,8 +416,11 @@ def test_beliebige_schemas_und_werte_stuerzen_nie_ab(junk):
 # ---------------------------------------------------------------- Kopfzeilen
 
 
+APP, SYNC = "https://app.example.org", "https://sync.example.org:8444"
+
+
 def test_kopfzeilen_eines_pakets():
-    h = headers.package_headers("https://app.example.org", "auslagen", "1.0.0", own_service=True,
+    h = headers.package_headers(APP, SYNC, "auslagen", "1.0.0", own_service=True,
                                 connect_hosts=["captcha.example.org"])
     csp = dict(d.split(" ", 1) for d in h["Content-Security-Policy"].split("; "))
     package = "https://app.example.org/plugins/auslagen/1.0.0/"
@@ -342,7 +432,7 @@ def test_kopfzeilen_eines_pakets():
     assert csp["frame-ancestors"] == "https://app.example.org"
     assert "'self'" not in h["Content-Security-Policy"]
     assert h["X-Content-Type-Options"] == "nosniff" and h["Access-Control-Allow-Origin"] == "*"
-    alone = headers.package_headers("https://app.example.org", "auslagen", "1.0.0")["Content-Security-Policy"]
+    alone = headers.package_headers(APP, SYNC, "auslagen", "1.0.0")["Content-Security-Policy"]
     assert f"connect-src {package};" in alone
 
 
@@ -353,9 +443,26 @@ def test_kopfzeilen_eines_pakets():
 ])
 def test_kopfzeilen_lassen_sich_nicht_umschreiben(args):
     with pytest.raises(ValueError):
-        headers.package_headers(*args)
+        headers.package_headers(args[0], SYNC, *args[1:])
     with pytest.raises(ValueError):
-        headers.package_headers("https://app.example.org", "a1", "1.0.0", connect_hosts=["x; script-src *"])
+        headers.package_headers(APP, SYNC, "a1", "1.0.0", connect_hosts=["x; script-src *"])
+
+
+@pytest.mark.parametrize("host", ["app.example.org", "sync.example.org"])
+def test_der_eigene_host_ist_kein_ziel(host):
+    """Als `connect_hosts` öffnete er dem Paket die ganze API und die Dienste der Nachbarn."""
+    with pytest.raises(ValueError):
+        headers.package_headers(APP, SYNC, "a1", "1.0.0", connect_hosts=[host])
+
+
+def test_entzogener_host_aendert_das_etag():
+    """Die Richtlinie steht in den Kopfzeilen: Bei gleichem ETag behielte der Browser mit 304 die alte."""
+    before = headers.package_headers(APP, SYNC, "a1", "1.0.0", connect_hosts=["x.example.org"])
+    after = headers.package_headers(APP, SYNC, "a1", "1.0.0")
+    assert before["Cache-Control"] == "no-cache"
+    assert headers.etag(b"x", before) == headers.etag(b"x", dict(reversed(before.items())))
+    assert len({headers.etag(b"x", before), headers.etag(b"x", after), headers.etag(b"y", before)}) == 3
+    assert headers.etag(b"x", before).startswith('"') and headers.etag(b"x", before).endswith('"')
 
 
 # ---------------------------------------------------------------- Erzeugte Dateien und Texte
