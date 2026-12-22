@@ -162,6 +162,11 @@
         "label": "Google-Kalender",
         "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“",
         "off": "Was schon übertragen ist, bleibt in Google stehen."
+      },
+      "attendance": {
+        "label": "Anwesenheit",
+        "help": "Verantwortliche haken ab, wer beim Termin war. Sehen können das nur sie, Vereins-Admins und die Person selbst",
+        "off": "Eingetragene Anwesenheit bleibt bis zum Ende der Frist gespeichert."
       }
     }
   },

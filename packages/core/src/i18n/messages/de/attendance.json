@@ -1,0 +1,24 @@
+{
+  "title": "Anwesenheit",
+  "intro": "Wer war da? Das sehen nur Verantwortliche, Vereins-Admins und die Person selbst.",
+  "summary": "{present} da, {absent} nicht da, {open} offen",
+  "until": "Änderbar bis {day}.",
+  "closed": "Die Frist zum Abhaken ist vorbei.",
+  "present": "Da",
+  "absent": "Nicht da",
+  "markPresent": "{name}: da",
+  "markAbsent": "{name}: nicht da",
+  "added": "ohne Zusage",
+  "guests": {
+    "one": "1 Gast angemeldet",
+    "other": "{count} Gäste angemeldet"
+  },
+  "add": "Person ergänzen",
+  "addPlaceholder": "Name suchen",
+  "addName": "{name} ergänzen",
+  "noHit": "Niemand gefunden.",
+  "empty": "Noch niemand in der Liste.",
+  "minePresent": "Eingetragen: Du warst da.",
+  "mineAbsent": "Eingetragen: Du warst nicht da.",
+  "archived": "Anwesenheit: {present} da, {absent} nicht da"
+}

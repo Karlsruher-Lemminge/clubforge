@@ -135,6 +135,38 @@ export const Q_PARTICIPANTS = `
   ORDER BY CASE c.status WHEN 'going' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END, c.waitlist_pos, m.display_name`;
 
 /**
+ * Liste zum Abhaken (F-RSVP-06): wer zugesagt hat (dabei, vielleicht, Warteliste), dahinter Ergänzte. `present` ist NULL,
+ * solange niemand etwas eingetragen hat. Die Reihenfolge hängt nicht vom Eintrag ab, damit beim Abhaken nichts springt.
+ */
+export const Q_ATTENDANCE = `
+  SELECT x.member_id, x.status, a.present, m.display_name, m.avatar_color
+  FROM (SELECT member_id, status FROM commitment WHERE occurrence_id = ?1 AND status IN ('going', 'maybe', 'waitlist')
+        UNION ALL
+        SELECT a.member_id, NULL FROM attendance a WHERE a.occurrence_id = ?1
+          AND NOT EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = ?1 AND c.member_id = a.member_id
+                          AND c.status IN ('going', 'maybe', 'waitlist'))) x
+  LEFT JOIN attendance a ON a.occurrence_id = ?1 AND a.member_id = x.member_id
+  LEFT JOIN member m ON m.id = x.member_id
+  ORDER BY CASE x.status WHEN 'going' THEN 0 WHEN 'maybe' THEN 1 WHEN 'waitlist' THEN 2 ELSE 3 END, m.display_name, x.member_id`;
+
+/**
+ * Wer sich ergänzen lässt (?2 = Suchtext, ?3 = ich): noch nicht in der Liste und, soweit das Gerät es weiß, in der
+ * Zielgruppe. Mitglieder einer Gruppe kennt es nur, wenn ich selbst darin bin; sonst entscheidet der Server.
+ */
+export const Q_ATTENDANCE_CANDIDATES = `
+  SELECT m.id, m.display_name FROM member m JOIN occurrence o ON o.id = ?1 JOIN event e ON e.id = o.event_id
+  WHERE ?2 <> '' AND m.status = 'active' AND m.display_name LIKE '%' || ?2 || '%'
+    AND NOT EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = ?1 AND c.member_id = m.id
+                    AND c.status IN ('going', 'maybe', 'waitlist'))
+    AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.occurrence_id = ?1 AND a.member_id = m.id)
+    AND (e.visibility <> 'rudel'
+         OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = m.id AND rm.rudel_id IN ${eventTargets('e')})
+         OR NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = ?3 AND rm.rudel_id IN ${eventTargets('e')}))
+  ORDER BY m.display_name LIMIT 8`;
+
+export const Q_MY_ATTENDANCE = `SELECT present FROM attendance WHERE occurrence_id = ?1 AND member_id = ?2`;
+
+/**
  * Mitfahrten eines Termins (F-RIDE-02 AK1): aktive zuerst nach Abfahrt, dann abgesagte. `passengers` ist JSON
  * `[{id, name, color}]` in der Reihenfolge des Einstiegs; ?2 = ich.
  */

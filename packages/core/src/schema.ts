@@ -493,6 +493,15 @@ const commitment_guest = new Table(
   { indexes: { occ: ['occurrence_id'], commitment: ['commitment_id'] } },
 );
 
+/**
+ * Anwesenheit (F-RSVP-06): ID stableId('attendance', occurrence, member). Aufs Gerät kommen der eigene Eintrag und, für
+ * Verantwortliche und Vereins-Admins, die der anderen.
+ */
+const attendance = new Table(
+  { occurrence_id: column.text, member_id: column.text, present: column.integer, set_by: column.text, marked_at: column.text },
+  { indexes: { occ: ['occurrence_id'] } },
+);
+
 /** Wartungsfenster und Systemhinweise (F-ADM-10): an alle, auch abgesagte; was gilt, entscheidet maintenanceState. */
 const maintenance_window = new Table({ starts_at: column.text, ends_at: column.text, message: column.text, cancelled_at: column.text, created_at: column.text });
 const system_notice = new Table({ message: column.text, level: column.text, expires_at: column.text, cancelled_at: column.text, created_at: column.text });
@@ -570,6 +579,7 @@ export const AppSchema = new Schema({
   pending_command,
   command_result,
   commitment_guest,
+  attendance,
   maintenance_window,
   system_notice,
   extension_record,

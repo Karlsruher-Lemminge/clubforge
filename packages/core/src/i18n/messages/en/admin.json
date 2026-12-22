@@ -162,6 +162,11 @@
         "label": "Google Calendar",
         "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first",
         "off": "Whatever was already transferred stays in Google."
+      },
+      "attendance": {
+        "label": "Attendance",
+        "help": "The people responsible mark who was at an event. Only they, club admins and the person concerned can see it",
+        "off": "Attendance already marked is kept until the retention period ends."
       }
     }
   },
