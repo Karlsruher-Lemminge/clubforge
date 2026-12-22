@@ -123,17 +123,18 @@ test('ein fremder Ursprung darf das Paket nicht einbetten', async ({ page }) => 
   expect(await page.frameLocator('#rahmen').locator('#ergebnis').count()).toBe(0);
 });
 
-test('der Service Worker der App lässt /plugins/ durch', async ({ page, browserName }) => {
-  test.skip(browserName === 'firefox', 'Unter Playwright übernimmt der Service Worker in Firefox keine Seite (controller bleibt leer)');
+test('der Service Worker der App lässt /plugins/ durch', async ({ page }) => {
   await page.goto(`${APP}/host?id=voll`);
   await page.evaluate(async () => {
+    const claimed = new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }));
     await navigator.serviceWorker.register('/sw.js');
-    await navigator.serviceWorker.ready;
+    await claimed;
   });
-  const { out } = await run(page, MODES.beide, 'laden');
-  // Sonst hätte der Test den Worker gar nicht berührt
-  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
-  expect(out).toMatchObject({ modul: 'lib', bild: 'geladen' });
+  // Rahmen in der schon übernommenen Seite: Nach einer Navigation bleibt sie in Firefox unter Playwright ohne Worker.
+  // Ohne das Attribut `sandbox`, denn sonst fragt der Browser den Worker für den Rahmen gar nicht erst.
+  await page.evaluate(() => document.body.append(Object.assign(document.createElement('iframe'), { id: 'zweiter', src: '/plugins/voll/1.0.0/index.html?proben=laden' })));
+  const text = await page.frameLocator('#zweiter').locator('#ergebnis[data-fertig]').textContent({ timeout: 20_000 });
+  expect(JSON.parse(text ?? '{}')).toMatchObject({ modul: 'lib', bild: 'geladen' });
 });
 
 test('SDK und Host verbinden sich; ein zweites Dokument beendet die Brücke', async ({ page }) => {

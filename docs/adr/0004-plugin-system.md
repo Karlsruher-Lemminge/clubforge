@@ -49,7 +49,7 @@ Prüfung hat eine Gegenprobe ohne Schutz.
 | Abfluss über Bilder, Formulare, `fetch` | gesperrt |
 | **Abfluss über WebRTC (STUN)** | **möglich in allen drei**, auch mit `webrtc 'block'` |
 | Download eines im Paket erzeugten PDF | klappt; `window.print()` ist in der Sandbox gesperrt |
-| Service Worker der App | lässt `/plugins/` durch, sobald der Pfad in `NETWORK` steht (in Firefox unter Playwright nicht prüfbar) |
+| Service Worker der App | lässt `/plugins/` durch, sobald der Pfad in `NETWORK` steht (alle drei; Gegenprobe ohne Eintrag scheitert) |
 
 **Restrisiko WebRTC:** Ein bösartiges Paket kann die Daten, die es über die Brücke bekommen darf, an einen fremden Server schicken. Es
 kommt dadurch an nichts heran, was ihm nicht freigegeben ist. Die Installation muss deshalb sagen: „Was dieses Plugin lesen darf, kann es
