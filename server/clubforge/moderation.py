@@ -293,7 +293,8 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     if info.own:
         return {"id": str(rid), "duplicate": True}
     if cmd.target_type == "attachment" and conn.execute(
-            text("SELECT cf_image_held(:a) AND NOT EXISTS (SELECT 1 FROM attachment WHERE id = :a)"),
+            text("""SELECT EXISTS (SELECT 1 FROM cf_held_image(:a))
+                      AND NOT EXISTS (SELECT 1 FROM attachment WHERE id = :a)"""),
             {"a": cmd.target_id}).scalar_one():
         # Jemand war schneller (offline gemeldet): Das Bild ist schon ausgeblendet und wird geprüft (Migration 0049)
         return {"id": str(rid), "already_hidden": True}

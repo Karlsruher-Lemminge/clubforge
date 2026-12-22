@@ -218,10 +218,17 @@ CREATE FUNCTION cf_file_open(f uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$ SELECT EXISTS (SELECT 1 FROM attachment WHERE file_id = f AND review_state = 'ok') $$;
 
--- Schon ausgeblendet? Für die zweite Meldung desselben Bildes, das die meldende Person nicht mehr sieht
-CREATE FUNCTION cf_image_held(a uuid) RETURNS boolean
+-- Angaben zu einem ausgeblendeten Bild, das die handelnde Person per RLS nicht sieht: für das Entfernen und eine zweite
+-- Meldung. Ob sie die Nachricht, Neuigkeit … dazu sieht, prüft die API unter RLS (files.held_image)
+CREATE FUNCTION cf_held_image(a uuid)
+RETURNS TABLE (id uuid, owner_type text, owner_id uuid, kind text, mime text, name text, created_by uuid,
+               created_at timestamptz, aud_club boolean, aud_rudel jsonb, conversation_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
-$$ SELECT EXISTS (SELECT 1 FROM attachment WHERE id = a AND review_state <> 'ok') $$;
+$$
+  SELECT x.id, x.owner_type, x.owner_id, x.kind, x.mime, x.name, x.created_by, x.created_at, x.aud_club, x.aud_rudel,
+         x.conversation_id
+  FROM attachment x WHERE x.id = a AND x.review_state <> 'ok'
+$$;
 
 -- Bilder, die auf Freigabe warten, für die, die sie prüfen (wie Meldungen: cf_reviews, nie eigene)
 CREATE FUNCTION cf_pending_images()
@@ -274,7 +281,7 @@ $$;
 """
 
 GRANTS = {
-    "cf_api": ["cf_word_filter()", "cf_file_open(uuid)", "cf_image_held(uuid)", "cf_pending_images()",
+    "cf_api": ["cf_word_filter()", "cf_file_open(uuid)", "cf_held_image(uuid)", "cf_pending_images()",
                "cf_decide_image(uuid, boolean)"],
     "cf_worker": ["cf_image_scope(uuid)"],
     "cf_api, cf_worker": ["cf_report_decidable(text, uuid, uuid)"],

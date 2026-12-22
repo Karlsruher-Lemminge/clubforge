@@ -634,9 +634,26 @@ def _insert_route(conn: Connection, rid: UUID, aid: UUID, owner_type: str, owner
                   "ts": bool(r.get("had_timestamps")), **{c: r.get(c) for c in ROUTE_COLS}})
 
 
+OWNER_TABLES = {"message": "message", "news_post": "news_post", "event": "event", "occurrence": "occurrence",
+                "member": "member"}
+
+
+def held_image(conn: Connection, attachment_id: UUID):
+    """Ausgeblendetes Bild (Migration 0049), dessen Besitzer die Person sieht, es selbst aber nicht (RLS)."""
+    a = conn.execute(text("SELECT * FROM cf_held_image(:a)"), {"a": attachment_id}).one_or_none()
+    if a is None or conn.execute(text(f"SELECT 1 FROM {OWNER_TABLES[a.owner_type]} WHERE id = :o"),
+                                 {"o": a.owner_id}).first() is None:
+        return None
+    return a
+
+
 def attachment_remove(conn: Connection, actor: UUID, cmd: AttachmentRef) -> dict:
     a = conn.execute(text("SELECT id, owner_type, owner_id, created_by FROM attachment WHERE id = :a"),
                      {"a": cmd.attachment_id}).one_or_none()
+    if a is None and (held := held_image(conn, cmd.attachment_id)) is not None:
+        _owner_check(conn, actor, held.owner_type, held.owner_id, adding=False)
+        raise Problem(409, "image_in_review", "Das Bild ist ausgeblendet und wird geprüft. Entfernen lässt es sich nur "
+                                              "in der Prüfansicht unter „Meldungen“.")
     if a is None:
         return {"attachment_id": str(cmd.attachment_id), "duplicate": True}  # schon entfernt (oder nie sichtbar)
     if a.created_by != actor:

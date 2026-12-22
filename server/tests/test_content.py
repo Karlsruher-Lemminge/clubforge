@@ -284,6 +284,30 @@ def test_dismissed_news_keeps_its_images(client, owner, rudel, crowd):
     assert state(owner, aid) == "ok"
 
 
+# ---------------------------------------------------------------- Entfernen eines ausgeblendeten Bildes (V4)
+
+
+@needs_s3
+def test_remove_hidden_image_points_to_review(client, owner, rudel, crowd):
+    """Wer das Bild sonst entfernen dürfte, bekommt den Hinweis auf die Prüfansicht statt eines falschen Erfolgs; wer es
+    nie dürfte, wie immer 403. Die hochladende Person entfernt es weiter selbst."""
+    aid = image(client, owner, OLE, "message", message(client, OLE, channel_of(owner, rudel), "x"))
+    ok(report(client, crowd[3], aid))
+    remove = {"attachment_id": str(aid)}
+    for who in (TOM, ADA):
+        r = cmd(client, who, "attachment.remove", remove)
+        assert (r.status_code, code(r)) == (409, "image_in_review") and "Meldungen" in r.json()["detail"]
+    r = client.post("/api/v1/commands/attachment.remove", json=remove,
+                    headers={"Authorization": f"Bearer {token_for(TOM)}", "Idempotency-Key": str(uuid7()),
+                             "Accept-Language": "en"})
+    assert "Reports" in r.json()["detail"]
+    assert cmd(client, crowd[4], "attachment.remove", remove).status_code == 403
+    assert attachment(owner, aid) is not None
+    ok(cmd(client, OLE, "attachment.remove", remove))
+    assert attachment(owner, aid) is None
+    assert ok(cmd(client, TOM, "attachment.remove", remove))["duplicate"] is True
+
+
 # ---------------------------------------------------------------- Datei-Zugriff
 
 
