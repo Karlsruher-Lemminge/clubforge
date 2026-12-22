@@ -11,8 +11,8 @@ können Vereins-Admins an Mitglieder weitergeben.
 1. Die Web-App öffnen und anmelden.
 2. In der Adressleiste auf das Symbol **Installieren** klicken (Bildschirm mit Pfeil) oder im Menü **⋮ › Streamen,
    speichern und teilen › Seite als App installieren** (Chrome) bzw. **… › Apps › Diese Website als App installieren**
-   (Edge) wählen. In der App geht es auch unter **Profil › Geräte › Installieren**.
-3. Die App startet in einem eigenen Fenster. Unter **Profil › Geräte** Push für diesen Browser einschalten.
+   (Edge) wählen. In der App geht es auch unter **Ich › Geräte › Installieren**.
+3. Die App startet in einem eigenen Fenster. Unter **Ich › Geräte** Push für diesen Browser einschalten.
 
 Entfernen: in der App oben rechts im Fenstermenü **Deinstallieren** wählen.
 
@@ -20,7 +20,7 @@ Entfernen: in der App oben rechts im Fenstermenü **Deinstallieren** wählen.
 
 1. Die Web-App in Safari öffnen und anmelden.
 2. Im Menü **Ablage › Zum Dock hinzufügen …** wählen und bestätigen.
-3. Die App aus dem Dock starten und unter **Profil › Geräte** Push einschalten. Safari übernimmt die Anmeldung beim
+3. Die App aus dem Dock starten und unter **Ich › Geräte** Push einschalten. Safari übernimmt die Anmeldung beim
    Hinzufügen; danach hat die App eigene Website-Daten, getrennt vom Safari-Fenster.
 
 Entfernen: das Symbol aus dem Programme-Ordner im Benutzerordner (`~/Programme`) in den Papierkorb legen.
@@ -51,7 +51,7 @@ auf iPhone und iPad Push-Benachrichtigungen (ab iOS/iPadOS 16.4).
 Eine eigene App für macOS und Windows, wie die Handy-App für alle Vereine: Verein über die Adresse verbinden, Anmeldung
 im Browser, Mitteilungen des Systems mit Zahl am Symbol. Schließt man das Fenster, läuft sie im Hintergrund weiter
 (Menüleiste bzw. Infobereich der Taskleiste), damit Mitteilungen ankommen; beim ersten Start meldet sie sich für den
-Autostart an (abschaltbar unter **Profil › Geräte**). Die Vorschau ist noch **nicht signiert**:
+Autostart an (abschaltbar unter **Ich › Geräte**). Die Vorschau ist noch **nicht signiert**:
 
 - **macOS**: Die App nach **Programme** ziehen, beim ersten Start mit Rechtsklick › **Öffnen** bestätigen. Nach jedem
   Update fragt macOS einmal, ob die App auf den Schlüsselbund zugreifen darf (dort liegt die Anmeldung): **Immer erlauben**.

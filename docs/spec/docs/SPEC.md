@@ -162,7 +162,7 @@ Als Verein will ich, dass nur Personen mit aktivem easyVerein-Datensatz die App 
 **F-AUTH-03: Lange gültige Sitzung**
 - AK1: Im Web läuft die Sitzung über ein HttpOnly-Cookie (Backend-for-Frontend, § 8.1). Sie gilt 30 Tage, verlängert sich bei Nutzung und gilt höchstens 180 Tage, danach muss man sich neu anmelden.
 - AK2: Abmelden beendet die App-Sitzung und die Zitadel-Sitzung (RP-initiated Logout).
-- AK3: Unter „Profil › Sicherheit“ sehe ich meine aktiven Sitzungen mit Gerät, Ort (grob) und letzter Nutzung und kann sie einzeln beenden.
+- AK3: Unter „Ich › Sicherheit“ sehe ich meine aktiven Sitzungen mit Gerät, Ort (grob) und letzter Nutzung und kann sie einzeln beenden.
 
 **F-AUTH-04: Onboarding beim ersten Login**
 Als neues Mitglied will ich in unter zwei Minuten startklar sein.
@@ -526,7 +526,7 @@ Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden
 - AK7: **Rückmeldung**: Die meldende Person erfährt das Ergebnis („Inhalt entfernt“ bzw. „kein Verstoß festgestellt“), aber keine Details zu Maßnahmen gegen andere.
 - AK8: **Vorläufig zuklappen**: Melden **3 verschiedene** Personen denselben Inhalt, wird er bis zur Entscheidung für alle zugeklappt („Wird geprüft“). Die Schwelle ist in der Konfiguration änderbar, 0 schaltet das ab.
 - AK9: **Missbrauchsschutz**: Dieselbe Person kann denselben Inhalt nur einmal melden. Pro Person sind höchstens 10 Meldungen am Tag möglich. Gehäufte unbegründete Meldungen sehen die Vereins-Admins in der Prüfansicht.
-- AK10: **Verhaltensregeln**: Beim ersten Login und nach jeder Änderung der Regeln bestätigt jede Person die Verhaltensregeln des Vereins, eine kurze Seite, die der Vorstand festlegt. Ohne Bestätigung ist nur Lesen möglich. Verhaltensregeln und ein Kontakt für Meldungen sind in der App jederzeit erreichbar (Profil → „Hilfe & Regeln“).
+- AK10: **Verhaltensregeln**: Beim ersten Login und nach jeder Änderung der Regeln bestätigt jede Person die Verhaltensregeln des Vereins, eine kurze Seite, die der Vorstand festlegt. Ohne Bestätigung ist nur Lesen möglich. Verhaltensregeln und ein Kontakt für Meldungen sind in der App jederzeit erreichbar (Ich → „Hilfe & Regeln“).
 - AK11: **Nachvollziehbarkeit**: Jede Entscheidung landet im Audit-Log (F-ADM-09). Aufbewahrung siehe § 10.4.
 
 **F-CHAT-09: Selbstlöschende Nachrichten**
@@ -604,7 +604,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 
 **F-NOT-01: Kanäle**
 - **Glocke in der App**: Liste aller Benachrichtigungen mit Gelesen-Status und Ungelesen-Badge. „Alle als gelesen markieren“ ist möglich. Einträge verfallen nach 90 Tagen.
-- **Web-Push**: VAPID-basiert; auf iOS ab 16.4 nur bei installierter PWA. Ein Tipp öffnet die Ziel-Seite. Pro Gerät ein Abo, verwaltbar unter Profil › Geräte.
+- **Web-Push**: VAPID-basiert; auf iOS ab 16.4 nur bei installierter PWA. Ein Tipp öffnet die Ziel-Seite. Pro Gerät ein Abo, verwaltbar unter Ich › Geräte.
 - **Mail sofort**: für Ereignisse mit hoher Priorität (§ 5).
 - **Mail-Digest**: täglich (07:00) oder wöchentlich (Montag 07:00) oder aus. Enthält:
   - meine Termine der nächsten 7 Tage mit Zusage-Status und offenen Zusagen;
@@ -635,7 +635,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 ### 3.12 Kalender-Anbindung (`F-CAL`)
 
 **F-CAL-01: Persönliches iCal-Abo**
-- AK1: Unter Profil › Kalender gibt es eine persönliche, geheime URL `webcal://app.karlsruher-lemminge.de/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
+- AK1: Unter Ich › Kalender gibt es eine persönliche, geheime URL `webcal://app.karlsruher-lemminge.de/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
 - AK2: Inhalt wählbar:
   - „nur meine Zusagen“ (Standard);
   - „alle Termine meiner Rudel“;

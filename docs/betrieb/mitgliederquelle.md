@@ -57,7 +57,7 @@ Erledigte Konflikte verschwinden 30 Tage nach der Erledigung, abgelehnte Anmeldu
 ([Datenschutz](datenschutz.md#5-speicherdauer-und-löschen-verzeichnis-der-fristen)).
 
 Neue Konflikte und abgebrochene oder fehlgeschlagene Läufe melden sich bei den Vereins-Admins (Benachrichtigung
-„Abgleich-Konflikt oder -Fehler“, abschaltbar unter Profil › Benachrichtigungen).
+„Abgleich-Konflikt oder -Fehler“, abschaltbar unter Ich › Benachrichtigungen).
 
 ### E-Mail-Adressen
 
@@ -73,7 +73,7 @@ erste Anmeldung über einen Anbieter (Google, Zitadel …) wird dauerhaft diesem
 gleich wer sie vornimmt; ein zweites Konto desselben Anbieters mit derselben Adresse wird danach abgelehnt. Sind mehrere
 Mitglieder mit der Adresse aktiv, gibt es keine Anmeldung über die Adresse (auch keinen Link per Mail), sondern einen
 Konflikt. Darum jedem Mitglied eine eigene Adresse in der Quelle geben. Verknüpfte Anbieter sieht die Person unter
-Profil › Anmeldewege und kann selbst verknüpfte dort lösen.
+Ich › Anmeldewege und kann selbst verknüpfte dort lösen.
 
 ## easyVerein
 

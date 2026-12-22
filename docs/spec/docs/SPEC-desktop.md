@@ -50,8 +50,8 @@ server/clubforge/pushgw/      Push-Gateway (eigener Dienst im selben Image, eige
   Web hinter Caddy) entscheidet, ob API, Manifest und Teilen-Links relativ zum eigenen Ursprung laufen; am Desktop
   kommen sie wie nativ aus dem Manifest bzw. dem Host.
 - Mitteilungen sind Pflicht: Nach der Anmeldung schaltet `ensurePush` (push.desktop.ts) sie für den Verein ein,
-  solange die Person sie unter Profil › Geräte nicht für diesen Verein ausgeschaltet hat. Beim ersten Start schaltet
-  die App den Autostart ein (abschaltbar unter Profil › Geräte).
+  solange die Person sie unter Ich › Geräte nicht für diesen Verein ausgeschaltet hat. Beim ersten Start schaltet
+  die App den Autostart ein (abschaltbar unter Ich › Geräte).
 - Kein Service Worker (`sw.js`), keine Installationsangebote; Badge über Tauri.
 - **PowerSync unter `tauri://`** (Befunde des Spikes, macOS WKWebView):
   1. Ein Worker kann unter `tauri://localhost` keine weiteren Skripte (`import()`) und keine Dateien (`fetch`) vom

@@ -46,7 +46,7 @@ Ihr braucht ein Google-Konto mit Zugriff auf die Kalender des Vereins und etwa 1
    „Kalender integrieren“ steht die **Kalender-ID** (oft `…@group.calendar.google.com`); die braucht ihr gleich.
    Tipp: In die Beschreibung des Kalenders den obigen Hinweis schreiben, damit niemand dort Termine pflegt.
 4. **In der App hinterlegen.** Das Modul ist standardmäßig aus: Als Vereins-Admin zuerst unter Verwaltung › **Module**
-   „Google-Kalender“ einschalten, dann Verwaltung (oder Profil) › **Google-Kalender** öffnen.
+   „Google-Kalender“ einschalten, dann Verwaltung › **Google-Kalender** öffnen.
    - Den Inhalt der JSON-Datei in das Feld „Schlüssel des Service Accounts“ einfügen und speichern. Danach erscheint die
      Adresse des Dienstkontos; den Schlüssel selbst zeigt die App nie wieder an.
    - Die Kalender-ID des **gemeinsamen Kalenders** eintragen (leer lassen, wenn Vereinstermine nicht übertragen werden

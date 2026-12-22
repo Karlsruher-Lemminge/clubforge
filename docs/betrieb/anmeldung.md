@@ -15,7 +15,7 @@ Sind Google oder Microsoft aktiv, lässt sich der **Link per Mail** nicht abscha
 Konten braucht es einen gleichwertigen Weg). Mit Authentik, Keycloak oder Zitadel allein geht das weiter.
 
 Die App zeigt je aktivem Weg einen Knopf. Eine Person kann mehrere Wege nutzen; verknüpfte Konten sieht sie unter
-**Profil › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
+**Ich › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
 
 ## Wie clubforge die Person erkennt
 

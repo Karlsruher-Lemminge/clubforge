@@ -65,7 +65,7 @@
     "modules": "Module",
     "modulesSub": "Funktionen ein- und ausschalten, z. B. Mitfahrten oder Umfragen",
     "content": "Info-Seiten und Links",
-    "contentSub": "Seiten und Links im Profil und in der Seitenleiste",
+    "contentSub": "Seiten und Links unter „Ich“ und in der Seitenleiste",
     "legal": "Datenschutz und Impressum",
     "legalSub": "Anschrift, Kontakt und Ergänzungen der Datenschutzseite",
     "defaults": "Standardwerte",
@@ -198,7 +198,7 @@
     "open": "Seite ansehen"
   },
   "content": {
-    "subtitle": "Im Profil und in der Seitenleiste für alle {members}",
+    "subtitle": "Unter „Ich“ und in der Seitenleiste für alle {members}",
     "pages": "Info-Seiten",
     "markdown": "Text in Markdown: **fett**, *kursiv*, [Link](https://…), Listen mit „- “, Überschriften mit „## “.",
     "removePage": "Seite entfernen",
@@ -334,7 +334,7 @@
       "dark": "Dunkel",
       "light": "Hell"
     },
-    "schemeStartHint": "Wer unter Profil › Darstellung selbst wählt, behält seine Wahl. App-Versionen vor dieser Einstellung folgen dem Gerät.",
+    "schemeStartHint": "Wer unter Ich › Darstellung selbst wählt, behält seine Wahl. App-Versionen vor dieser Einstellung folgen dem Gerät.",
     "brandSave": "Marke speichern",
     "auditNote": "Jede Änderung steht im Protokoll, mit Stand vorher und nachher.",
     "fileChoose": "Datei wählen",

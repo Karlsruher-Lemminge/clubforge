@@ -148,7 +148,7 @@ Lemminge (AF ModuleClassicOT) hat der Verein für jede Verwendung lizenziert (Ap
 Dateien liegen trotzdem nur auf deren Server, nicht im Repo oder im gemeinsamen Image, und gelten über AK5: Titel und
 Hervorhebungen im fetten Schnitt, Text im normalen, die Mono- und Thin-Schnitte nicht.
 
-## 3. Personenseite (Profil › Darstellung)
+## 3. Personenseite (Ich › Darstellung)
 
 **F-DAR-03: Darstellung wählen**
 

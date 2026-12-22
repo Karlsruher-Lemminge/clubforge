@@ -92,7 +92,7 @@ Noch nicht da:
 ## Versionen
 
 Aktuelle Version: **0.7.0** (Datei [`VERSION`](VERSION), Änderungen im [CHANGELOG](CHANGELOG.md)). Die App zeigt ihre
-und die Server-Version unter Profil › Über die App; der Server nennt sie unter `/api/v1/version`. Versionsregeln,
+und die Server-Version unter Ich › Über die App; der Server nennt sie unter `/api/v1/version`. Versionsregeln,
 Kompatibilität von App und Server sowie der Release-Ablauf: [docs/versionen.md](docs/versionen.md).
 
 ## Architektur

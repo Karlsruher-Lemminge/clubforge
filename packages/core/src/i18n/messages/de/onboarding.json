@@ -8,13 +8,13 @@
     "title": "Willkommen, {name}!",
     "body": "Hier findest du {event.other}, Nachrichten und Neuigkeiten des Vereins. In zwei Minuten ist alles eingerichtet; jeden Schritt kannst du überspringen.",
     "nameLabel": "So sehen dich die anderen",
-    "nameHelp": "Dein Anzeigename, z. B. ein Spitzname. Weitere Angaben und wer sie sieht: Profil › Profil bearbeiten."
+    "nameHelp": "Dein Anzeigename, z. B. ein Spitzname. Weitere Angaben und wer sie sieht: Ich › Profil bearbeiten."
   },
   "saveName": "Namen speichern",
   "photo": {
     "step": "Profilbild",
     "title": "Zeig dich",
-    "body": "Ein Bild hilft den anderen, dich beim Training zu erkennen. Es ist freiwillig; ohne Bild stehen dort deine Initialen. Ändern oder entfernen kannst du es jederzeit im Profil."
+    "body": "Ein Bild hilft den anderen, dich beim Training zu erkennen. Es ist freiwillig; ohne Bild stehen dort deine Initialen. Ändern oder entfernen kannst du es jederzeit unter Ich › Profil bearbeiten."
   },
   "rudel": {
     "title": "{other} entdecken",
@@ -29,9 +29,9 @@
     "request": "Anfragen"
   },
   "push": {
-    "body": "Damit du Absagen, Nachrücken von der Warteliste und Nachrichten mitbekommst. Was genau kommt, stellst du später unter Profil › Benachrichtigungen ein.",
+    "body": "Damit du Absagen, Nachrücken von der Warteliste und Nachrichten mitbekommst. Was genau kommt, stellst du später unter Ich › Benachrichtigungen ein.",
     "installTitle": "Zum Home-Bildschirm hinzufügen",
-    "installBody": "Auf dem iPhone und iPad gibt es Benachrichtigungen nur für Apps auf dem Home-Bildschirm: In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Danach die App von dort öffnen und Benachrichtigungen unter Profil › Geräte einschalten.",
+    "installBody": "Auf dem iPhone und iPad gibt es Benachrichtigungen nur für Apps auf dem Home-Bildschirm: In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Danach die App von dort öffnen und Benachrichtigungen unter Ich › Geräte einschalten.",
     "unsupported": "Auf diesem Gerät gibt es hier keine Push-Benachrichtigungen. Glocke und Mail funktionieren trotzdem.",
     "on": "Benachrichtigungen sind an",
     "allow": "Benachrichtigungen erlauben"
@@ -42,7 +42,7 @@
   "mail": {
     "title": "Mail und Kalender",
     "digestTitle": "Zusammenfassung per Mail",
-    "calendar": "Deine Termine im eigenen Kalender (Apple, Google, Outlook): unter Profil › Kalender-Abo bekommst du einen persönlichen Link."
+    "calendar": "Deine Termine im eigenen Kalender (Apple, Google, Outlook): unter Ich › Kalender-Abo bekommst du einen persönlichen Link."
   },
   "sync": {
     "loading": "Deine Daten werden geladen …{percent}",

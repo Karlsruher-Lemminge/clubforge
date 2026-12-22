@@ -44,7 +44,7 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
   Servern 1.x und 2.x. Server räumen alte Commands und Spalten erst eine Hauptversion nach ihrer Einführung ab.
 - Der Server nennt im Manifest (`/.well-known/clubforge.json`) und unter `/api/v1/version` die **`min_app_version`**
   (`CF_MIN_APP_VERSION`, Standard 0.1.0). Ist die App älter, lehnt „Verein verbinden“ ab, und ein bereits verbundener Verein zeigt dauerhaft
-  „Bitte App aktualisieren“ (Banner, Vereinswechsel, Profil › Über die App).
+  „Bitte App aktualisieren“ (Banner, Vereinswechsel, Ich › Über die App).
 - `min_app_version` erhöht man nur, wenn der Server wirklich nicht mehr mit älteren Apps arbeiten kann, nicht bei jedem Release.
 - Eine neue App, die einen älteren Server der unterstützten Hauptversion trifft, muss mit fehlenden optionalen Feldern
   zurechtkommen (Manifest-Felder haben Standardwerte in `parseManifest`).
