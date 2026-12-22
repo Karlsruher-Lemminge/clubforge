@@ -40,6 +40,8 @@ export interface ArchivedOccurrence extends ApiRow {
   going: number;
   maybe: number;
   guests: number;
+  /** Anwesenheit als Zahl (F-RSVP-06), nur für Verantwortliche und Vereins-Admins, wenn etwas eingetragen ist */
+  attendance?: { present: number; absent: number } | null;
   participants_hidden?: boolean;
   participants?: {
     member_id: string;

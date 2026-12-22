@@ -78,6 +78,11 @@ export function ArchivedOccurrenceView({ id }: { id: string }) {
           {o.my_status ? <Tag testID={`archived-status-${o.my_status}`} tone={o.my_status === 'going' ? 'chip' : 'outline'} label={statusLabel(o.my_status, locale)} /> : null}
           {count && !o.cancelled_at ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.goingCount', { count })}</Text> : null}
         </View>
+        {o.attendance ? (
+          <Text testID="archived-attendance" style={{ fontSize: FS.sm, color: t.muted }}>
+            {tr('attendance.archived', o.attendance)}
+          </Text>
+        ) : null}
         {o.cancelled_at ? null : <ArchivedParticipants o={o} />}
       </View>
     </Screen>
