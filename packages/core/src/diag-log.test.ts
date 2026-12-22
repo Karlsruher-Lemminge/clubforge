@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ERROR_CODES, type EventCode, EVENTS, FIELD_KINDS, ROUTES } from './diag-events';
-import { apiArea, CRASH_MS, DiagLog, type DiagStore, errorType, LOG_MAX, routeTemplate, scrub, shortStack, VERBOSE_MAX, VERBOSE_MS } from './diag-log';
+import { apiArea, CRASH_MS, DiagLog, type DiagStore, errorType, isLogLine, LOG_MAX, routeTemplate, scrub, shortStack, VERBOSE_MAX, VERBOSE_MS } from './diag-log';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 /** Was nie im Protokoll stehen darf: Name, Adresse, Telefon, Token, Suchbegriff, Nachricht, Host, ID. */
@@ -80,7 +80,10 @@ describe('was hineinkommt', () => {
     }
     const lines = log.lines();
     expect(lines).toHaveLength(Object.keys(EVENTS).length + 1);
-    for (const l of lines) expect(l).not.toMatch(/\[(mail|tel|token)\]/);
+    for (const l of lines) {
+      expect(l).not.toMatch(/\[(mail|tel|token)\]/);
+      expect(isLogLine(l), l).toBe(true);
+    }
   });
 
   it('greifen auch, wenn eine Positivliste einmal etwas Falsches enthielte', () => {
@@ -274,6 +277,13 @@ describe('Besitzer: ein Gerät, mehrere Personen und Vereine', () => {
     expect(store.data.size).toBe(2);
     later.setOwner(next);
     empty(later);
+  });
+
+  it('löscht Abgelaufenes schon beim Start, auch wenn noch niemand feststeht', () => {
+    used(MIA);
+    now += VERBOSE_MS + 1;
+    restart();
+    expect(store.data.size).toBe(0);
   });
 
   it('dieselbe Person nach einem Neustart behält alles', () => {

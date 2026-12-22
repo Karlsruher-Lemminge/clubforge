@@ -37,6 +37,10 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
   const token = useRef(0); // verwirft Antworten, wenn inzwischen eine neue Adresse geprüft wird
   const error = problem == null ? null : 'code' in problem ? clubErrorText(problem.code) : problem.text;
 
+  // Hier ist niemand angemeldet, auch wenn ein anderer Verein verbunden bleibt: Dessen Protokoll gehört nicht in einen
+  // Bericht von dieser Seite, und was hier scheitert, geht auf die Person über, die sich danach anmeldet
+  useEffect(() => diag.setOwner(null), []);
+
   const check = async (value: string) => {
     const mine = ++token.current;
     setProblem(null);

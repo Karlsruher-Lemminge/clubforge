@@ -156,7 +156,7 @@ export class DiagLog {
   attach(store: DiagStore): void {
     this.store = store;
     this.resume();
-    this.lastCrash();
+    if (this.read('crash') !== null && !this.freshCrash(parse(this.read('crash')))) this.clearCrash();
   }
 
   /**
@@ -247,15 +247,13 @@ export class DiagLog {
     const raw = (this.foreign('crash') ? null : this.read('crash')) ?? this.crashEntry;
     if (!raw) return null;
     const v = parse(raw);
-    const at = typeof v?.at === 'string' ? Date.parse(v.at) : NaN;
-    const age = this.now() - at;
-    if (!v || !(age >= -60_000 && age < CRASH_MS) || typeof v.kind !== 'string' || !CRASH_KINDS.has(v.kind)) {
+    if (!v || !this.freshCrash(v) || typeof v.kind !== 'string' || !CRASH_KINDS.has(v.kind)) {
       this.clearCrash();
       return null;
     }
     const stack = Array.isArray(v.stack) ? v.stack.filter((s): s is string => typeof s === 'string') : [];
     return {
-      at: new Date(at).toISOString(),
+      at: new Date(v.at as string).toISOString(),
       kind: v.kind as CrashKind,
       type: value('error', v.type) as string,
       ...(typeof v.code === 'string' ? { code: value('code', v.code) as string } : {}),
@@ -301,6 +299,11 @@ export class DiagLog {
   private foreign(key: 'verbose' | 'crash', owner = this.owner): boolean {
     const by = parse(this.read(key))?.owner ?? null;
     return by !== null && by !== owner;
+  }
+
+  private freshCrash(v: Record<string, unknown> | null): boolean {
+    const age = this.now() - (typeof v?.at === 'string' ? Date.parse(v.at) : NaN);
+    return age >= -60_000 && age < CRASH_MS;
   }
 
   private stored(): { until: number; entries: Entry[] } | null {

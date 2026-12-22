@@ -88,8 +88,10 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const wipe = useCallback(
     async (reason?: Msg) => {
       // Das nächste Mitglied auf diesem Gerät soll weder Protokoll noch Absturz erben
-      diag.setOwner(null);
-      diag.log(reason ? 'auth.ended' : 'auth.logout');
+      if (alive.current) {
+        diag.setOwner(null);
+        diag.log(reason ? 'auth.ended' : 'auth.logout');
+      } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
       await release(true);
       clubsRef.current.rememberMember(clubRef.current.host, null);
       setState({ status: 'anonymous', reason });
