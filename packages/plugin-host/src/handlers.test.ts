@@ -117,10 +117,79 @@ describe('Lesewege und Datensätze', () => {
       `GET ${base}/events?from=2026-12-22T00%3A00%3A00%2B01%3A00&to=2027-01-01T00%3A00%3A00Z`,
       `GET ${base}/members?query=a%26limit%3D50%23&limit=3`,
       `GET ${base}/records/belege?owner_type=event&owner_id=${id}&mine=true`,
-      `POST ${base}/records/belege {"owner":{"type":"club"},"data":{"a":1}}`,
+      expect.stringMatching(new RegExp(`^POST ${base}/records/belege {"id":"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}","owner":{"type":"club"},"data":{"a":1}}$`)),
       `PUT ${base}/records/belege/${id} {"owner":{"type":"club"},"data":{"a":1},"version":2}`,
       `DELETE ${base}/records/belege/${id}?version=2`,
     ]);
+  });
+});
+
+describe('Anlegen bei schlechter Verbindung', () => {
+  const put = async (...answers: (() => unknown)[]) => {
+    const { api, host, ui } = setup();
+    const ids: string[] = [];
+    api.send = async (_m, _p, body) => {
+      ids.push((body as { id: string }).id);
+      return answers[ids.length - 1]();
+    };
+    const got = await pluginHandlers('auslagen', 'required', api, host)['records.put']!({ collection: 'belege', owner: { type: 'club' }, data: {} }, ui).catch((e: unknown) => e);
+    return { ids, got };
+  };
+  const fail = (status: number, name?: string) => () => {
+    throw problem(status, name);
+  };
+
+  it('wiederholt nach einem Netzfehler einmal, mit derselben ID, und gibt den Datensatz zurück', async () => {
+    const { ids, got } = await put(fail(0), () => ({ id: 'x' }));
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(1);
+    expect(got).toEqual({ id: 'x' });
+  });
+  it('höchstens einmal, und nicht nach einer Antwort des Servers', async () => {
+    const twice = await put(fail(0), fail(0), () => ({}));
+    expect(twice.ids).toHaveLength(2);
+    expect((twice.got as BridgeError).code).toBe('offline');
+    for (const status of [422, 503]) expect((await put(fail(status))).ids).toHaveLength(1);
+  });
+  it('jeder Datensatz bekommt eine eigene ID', async () => {
+    expect((await put(() => ({}))).ids[0]).not.toBe((await put(() => ({}))).ids[0]);
+  });
+});
+
+describe('Ein Plugin kann an den Adressen der Datensätze nichts ändern', () => {
+  const id = '0190f8a0-0000-7000-8000-000000000001';
+  const evil = ['?ids=member', 'belege?ids=member', 'a&ids=member', 'a%3fids=member', 'a/b', '..', '../members', 'a#b', 'A', ''];
+
+  it.each(evil)('Sammlung oder ID %j: keine Anfrage', async (bad) => {
+    const { h, ui, calls } = setup();
+    for (const p of [
+      () => h['records.list']!({ collection: bad }, ui),
+      () => h['records.get']!({ collection: bad, id }, ui),
+      () => h['records.get']!({ collection: 'belege', id: bad }, ui),
+      () => h['records.put']!({ collection: bad, owner: { type: 'club' }, data: {} }, ui),
+      () => h['records.delete']!({ collection: 'belege', id: bad }, ui),
+    ])
+      expect(await code(p())).toBe('invalid_params');
+    if (bad) expect(await code(h['records.put']!({ collection: 'belege', id: bad, owner: { type: 'club' }, data: {} }, ui))).toBe('invalid_params');
+    expect(calls).toEqual([]);
+  });
+
+  it.each(evil.filter(Boolean))('Cursor und Besitzer %j bleiben ein Wert', async (bad) => {
+    const { h, ui, calls } = setup();
+    const extra = { collection: 'belege', cursor: bad, owner: { type: 'event', id: bad }, ids: 'member' };
+    await h['records.list']!(extra as never, ui);
+    const url = new URL(calls[0].slice(4), 'https://example.org');
+    expect(url.pathname).toBe('/api/v1/plugins/auslagen/records/belege');
+    expect([...url.searchParams.keys()].sort()).toEqual(['cursor', 'owner_id', 'owner_type']);
+    expect(url.searchParams.get('cursor')).toBe(bad);
+  });
+
+  it('zusätzliche Felder kommen auch beim Schreiben nicht durch', async () => {
+    const { h, ui, calls } = setup();
+    await h['records.put']!({ collection: 'belege', id, owner: { type: 'club' }, data: {}, ids: 'member' } as never, ui);
+    await h['records.delete']!({ collection: 'belege', id, version: '1&ids=member' } as never, ui);
+    expect(calls[0]).not.toContain('ids');
+    expect([...new URL(calls[1].slice(7), 'https://example.org').searchParams.keys()]).toEqual(['version']);
   });
 });
 
@@ -148,6 +217,11 @@ describe('Fehler der API', () => {
     [429, undefined, 'rate_limited'],
     [503, 'maintenance', 'offline'],
     [422, 'constructor', 'rejected'],
+    [422, 'quota_exceeded', 'quota_exceeded'],
+    [404, 'collection_not_found', 'not_found'],
+    [409, 'record_id_taken', 'rejected'],
+    [403, 'muted', 'rejected'],
+    [403, 'rules_not_accepted', 'rejected'],
   ])('%i %s → %s', (status, name, want) => {
     const e = toBridgeError(problem(status, name)) as BridgeError;
     expect(e.code).toBe(want);

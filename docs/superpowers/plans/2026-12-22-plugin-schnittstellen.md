@@ -255,7 +255,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 | `GET /{slug}/access` | `access.token` | 1d, angemeldet, nur bei `identity: none`, sonst `409 identity_required`: `{token, expires_at}` ohne Personenbezug |
 | `GET /{slug}/public?page=` | – | 1d, nur bei `identity: none`, sonst 404. Verlangt den Zugang aus `/access`, sonst `401 access_required`; ohne ihn nur, wenn der Admin das Plugin öffentlich geschaltet hat. `slug, version, name, page {title, path}, settings, access?`; liest und setzt kein Cookie |
 | `POST /{slug}/session` | – | 2c: `{code}` → `{token, expires_at, display_name}` |
-| `GET /{slug}/records/{collection}` | `records.list` | 1c. Die Handler (`packages/plugin-host/src/handlers.ts`) schicken `?owner_type=&owner_id=&mine=&cursor=&limit=`, beim Löschen `?version=` |
+| `GET /{slug}/records/{collection}` | `records.list` | 1c. Die Handler (`packages/plugin-host/src/handlers.ts`) schicken `?owner_type=&owner_id=&mine=&cursor=&limit=`, beim Löschen `?version=`, nie `ids`. Anlegen: `POST {id, owner, data}` mit einer UUIDv7, die der Handler erzeugt; nach einem Netzfehler höchstens eine Wiederholung mit derselben `id`. Nennt das Plugin eine `id`, ist es `PUT {owner, data, version?}` |
 | `GET, PUT, DELETE /{slug}/records/{collection}/{id}`, `POST /{slug}/records/{collection}` | `records.get/put/delete` | 1c |
 | `GET /{slug}/events`, `/members`, `/groups` | `events.list`, `members.search`, `groups.list` | 1d: Schnittmenge aus Plugin **und** Person |
 | `POST /{slug}/act` | `act.run` | 2b |

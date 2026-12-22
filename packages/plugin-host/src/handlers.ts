@@ -2,7 +2,7 @@
  * Handler der Brücke über die Endpunkte der API (Schnittstellen § 4), ohne React: Die Web-App und die Seite
  * `/plugins/open` verwenden dieselben. Was die Oberfläche betrifft (Zustimmung, Hinweis, Link nach außen), kommt von außen.
  */
-import { BridgeError, type ErrorCode, type Params } from '@clubforge/plugin-sdk';
+import { BridgeError, type ErrorCode } from '@clubforge/plugin-sdk';
 
 import { CONSENT_TIMEOUT_MS, type Handlers } from './host.ts';
 
@@ -44,6 +44,8 @@ const CODES: Record<string, ErrorCode> = {
   quota_exceeded: 'quota_exceeded',
   conflict: 'conflict',
 };
+/** Gründe, die das Plugin kennen soll, obwohl ihr Status sonst etwas Allgemeineres hieße (409, 403) */
+const REJECTED = new Set(['record_id_taken', 'muted', 'rules_not_accepted']);
 const STATUS: Record<number, ErrorCode> = { 0: 'offline', 401: 'forbidden', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 429: 'rate_limited', 502: 'offline', 503: 'offline', 504: 'offline' };
 
 /** Fehler der API → Fehler der Brücke. Vom Text der API sieht das Plugin nichts, nur bei `rejected` deren Code. */
@@ -52,6 +54,7 @@ export function toBridgeError(e: unknown): unknown {
   const { status, code } = (e ?? {}) as { status?: unknown; code?: unknown };
   if (typeof status !== 'number') return e;
   const problem = typeof code === 'string' ? code : undefined;
+  if (problem !== undefined && REJECTED.has(problem)) return new BridgeError('rejected', undefined, { problem });
   const known = (problem !== undefined && Object.hasOwn(CODES, problem) ? CODES[problem] : undefined) ?? STATUS[status];
   if (known) return new BridgeError(known);
   return status >= 400 && status < 500 ? new BridgeError('rejected', undefined, problem ? { problem } : undefined) : e;
@@ -66,6 +69,26 @@ function query(params: Record<string, string | number | boolean | undefined>): s
   return s ? `?${s}` : '';
 }
 
+/** Teile eines Pfades. Der Host prüft sie schon gegen das Protokoll; hier noch einmal, denn `encodeURIComponent` lässt `..`
+ * stehen, und aus dem Pfad würde ein anderer Endpunkt. */
+const COLLECTION = /^[a-z][a-z0-9_-]{0,39}$/;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+function part(value: string, pattern: RegExp): string {
+  if (typeof value !== 'string' || !pattern.test(value)) throw new BridgeError('invalid_params');
+  return value;
+}
+
+/** UUIDv7 wie auf dem Server; ohne Paket, damit die schlanke Seite klein bleibt */
+function uuid7(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  const t = Date.now();
+  for (let i = 0; i < 6; i++) b[i] = Math.floor(t / 2 ** (8 * (5 - i))) % 256;
+  b[6] = (b[6] & 0x0f) | 0x70;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export function pluginHandlers(slug: string, identity: 'required' | 'none', api: PluginApi, host: HostUi): Handlers {
   const base = `/api/v1/plugins/${encodeURIComponent(slug)}`;
   const call = async <T>(p: Promise<unknown>): Promise<T> => {
@@ -76,7 +99,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     }
   };
   const get = <T>(path: string) => call<T>(api.get(base + path));
-  const record = (p: { collection: string; id: string }) => `/records/${encodeURIComponent(p.collection)}/${encodeURIComponent(p.id)}`;
+  const records = (collection: string) => `/records/${part(collection, COLLECTION)}`;
+  const record = (p: { collection: string; id: string }) => `${records(p.collection)}/${part(p.id, UUID)}`;
 
   const common: Handlers = {
     'ui.toast': async (p) => {
@@ -130,11 +154,22 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     'events.list': (p) => get(`/events${query(p)}`),
     'members.search': (p) => get(`/members${query(p)}`),
     'groups.list': () => get('/groups'),
-    'records.list': ({ collection, owner, ...p }: Params<'records.list'>) =>
-      get(`/records/${encodeURIComponent(collection)}${query({ owner_type: owner?.type, owner_id: owner?.id, ...p })}`),
-    'records.get': (p) => get(record(p)),
-    'records.put': ({ collection, id, ...body }: Params<'records.put'>) =>
-      call(id ? api.send('PUT', base + record({ collection, id }), body) : api.send('POST', `${base}/records/${encodeURIComponent(collection)}`, body)),
+    // Jede Angabe einzeln, nie `...p`: `ids=member` gäbe dem Plugin Mitglieds-IDs statt Kennungen (nur für die App)
+    'records.list': async (p) =>
+      get(records(p.collection) + query({ owner_type: p.owner?.type, owner_id: p.owner?.id, mine: p.mine, cursor: p.cursor, limit: p.limit })),
+    'records.get': async (p) => get(record(p)),
+    'records.put': async ({ collection, id, owner, data, version }) => {
+      if (id) return call(api.send('PUT', base + record({ collection, id }), { owner, data, version }));
+      // Eigene ID: Ging nur die Antwort verloren, findet die Wiederholung den Datensatz, statt einen zweiten anzulegen
+      const body = { id: uuid7(), owner, data };
+      const create = () => api.send('POST', base + records(collection), body);
+      return call(
+        create().catch((e: unknown) => {
+          if ((e as { status?: unknown } | null)?.status === 0) return create();
+          throw e;
+        }),
+      );
+    },
     'records.delete': async (p) => {
       await call(api.send('DELETE', `${base}${record(p)}${query({ version: p.version })}`));
       return {};
