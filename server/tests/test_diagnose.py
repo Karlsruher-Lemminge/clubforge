@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from clubforge import lifecycle
 from clubforge.auth import SESSION_COOKIE, client_info, create_session
-from clubforge.diagnose import report_ref
+from clubforge.diagnose import _systems, report_ref
 from clubforge.ids import uuid7
 
 from .conftest import PERSONAS, token_for
@@ -101,8 +101,8 @@ def test_web_reports_its_version_with_the_token(client, owner):
 
 
 def test_web_token_reads_every_cookie_name_and_keeps_the_version(client, owner):
-    """Vertrag für `/auth/token`, auch über die Umbenennung des Cookies hinweg (feat/store): Angemeldete behalten mit dem
-    alten Namen ihre Sitzung und bekommen den neuen; beide Namen führen die Version nach."""
+    """Vertrag für `/auth/token`, auch über die Umbenennung des Cookies hinweg (feat/store): Angemeldete behalten mit
+    dem alten Namen ihre Sitzung und bekommen den neuen; beide Namen führen die Version nach."""
     for i, name in enumerate(dict.fromkeys(("cf_session", SESSION_COOKIE))):
         sid, raw = session(MIA, "web")
         client.cookies.clear()
@@ -119,10 +119,10 @@ def test_system_counts_sessions_without_names(client, owner):
     h = auth(ADA)
     before = client.get("/api/v1/admin/system", headers=h).json()
 
-    def count(body: dict, version: str | None, platform: str) -> int:
-        return sum(v["count"] for v in body["versions"] if (v["version"], v["platform"]) == (version, platform))
+    def count(body: dict, version: str | None) -> list:
+        return [v["count"] for v in body["versions"] if (v["version"], v["platform"]) == (version, "android")]
 
-    session(MIA, platform="android", app_version="99.1.0", os_major=16)
+    session(MIA, platform="android", app_version="99.1.0", os_major=99)
     session(EVA, platform="android", app_version="0.1.0")
     session(EVA, platform="android")
     session(EVA, platform="android", app_version="kaputt")
@@ -133,15 +133,28 @@ def test_system_counts_sessions_without_names(client, owner):
         c.execute(text("UPDATE session SET revoked_at = now() WHERE id = :s"), {"s": revoked})
     r = client.get("/api/v1/admin/system", headers=h)
     body = r.json()
-    assert count(body, "99.1.0", "android") == count(before, "99.1.0", "android") + 1
+    # Einzelne Sitzungen verraten eine Person: keine Zahl und keine Hauptversion, die Summen bleiben genau
+    assert body["few"] == 5 and count(body, "99.1.0") == [None] and count(body, "0.1.0") == [None]
+    assert 99 not in {x["os_major"] for x in body["systems"]}
+    assert not [x for x in body["versions"] + body["systems"] if x["count"] is not None and x["count"] < 5]
     assert body["active"] == before["active"] + 4
     assert body["supported"] == before["supported"] + 1
     assert body["unknown"] == before["unknown"] + 2  # ohne Angabe und unlesbar: nie „aktuell“
-    assert {"platform": "android", "os_major": 16, "count": 1} in body["systems"]
     assert not next(v for v in body["versions"] if v["version"] == "0.1.0")["supported"]
     assert body["versions"][0]["version"] == "99.1.0"
+    for _ in range(4):
+        session(MIA, platform="android", app_version="99.1.0", os_major=99)
+    again = client.get("/api/v1/admin/system", headers=h).json()
+    assert count(again, "99.1.0") == [5]
+    assert {"platform": "android", "os_major": 99, "count": 5} in again["systems"]
     # nur Zahlen: weder Person noch Gerät
     assert not {"Mia", "Eva", str(MIA), str(EVA), "member", "device"} & set(r.text.replace('"', " ").split())
+
+
+def test_small_systems_are_merged_per_platform():
+    assert _systems([("android", 16, 7), ("android", 15, 3), ("android", 14, 2), ("ios", 27, 1), ("ios", 26, 3)]) == [
+        {"platform": "android", "os_major": 16, "count": 7}, {"platform": "android", "os_major": None, "count": 5},
+        {"platform": "ios", "os_major": None, "count": None}]
 
 
 # ---------------------------------------------------------------- Fehlerberichte

@@ -91,6 +91,8 @@
     "platform": "Platform",
     "count": "Sessions",
     "os": "Major version",
+    "few": "under {count}",
+    "other_os": "others",
     "no_version": "not reported",
     "too_old": "too old",
     "none": "Nothing reported yet.",

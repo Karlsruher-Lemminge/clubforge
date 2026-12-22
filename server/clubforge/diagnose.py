@@ -1,9 +1,10 @@
 """Diagnose (Entwurf docs/superpowers/specs/2026-12-22-push-diagnose-store-design.md § 3): Versionen im Einsatz und
 Fehlerberichte.
 
-- Verwaltung › System zählt die aktiven Sitzungen je Version und Plattform, ohne Namen. Aktiv heißt wie in SPEC-v2
-  § 9.5: in den letzten 14 Tagen benutzt. Sitzungen ohne Angabe (Apps vor 0.8.0) zählen als unbekannt und nie als
-  aktuell, sonst sähe der Anteil vor dem Anheben von `min_app_version` zu gut aus.
+- Verwaltung › System zählt die aktiven Sitzungen je Version und Plattform, ohne Namen und unter 5 ohne Zahl.
+  Aktiv heißt wie in SPEC-v2 § 9.5: in den letzten 14 Tagen benutzt. Sitzungen ohne Angabe (Apps vor
+  0.8.0) zählen als unbekannt und nie als aktuell, sonst sähe der Anteil vor dem Anheben von
+  `min_app_version` zu gut aus.
 - „Fehler melden“ kommt über REST statt als Command: Eine festhängende Warteschlange ist ein typischer Grund für den
   Bericht. Die ID erzeugt das Gerät, die Kennung folgt daraus; ein erneutes Senden legt deshalb nichts doppelt an.
 - Die App schickt nur feste Codes und Zahlen (packages/core/src/diag-log.ts). Der Server prüft die Form noch einmal,
@@ -33,6 +34,8 @@ router = APIRouter(prefix="/api/v1")
 
 ACTIVE_DAYS = 14
 REPORTS_PER_DAY = 5
+# Weniger Sitzungen als diese zeigt System nur als „unter 5“: In einem kleinen Verein verriete die Zahl eine Person
+FEW = 5
 
 
 def _admin(conn: Connection, actor: UUID) -> None:
@@ -41,6 +44,21 @@ def _admin(conn: Connection, actor: UUID) -> None:
 
 
 # ---------------------------------------------------------------- Versionen im Einsatz
+
+
+def _count(n: int) -> int | None:
+    return n if n >= FEW else None
+
+
+def _systems(rows: list[tuple[str | None, int, int]]) -> list[dict]:
+    """Kleine Gruppen je Plattform zu einer Zeile ohne Hauptversion zusammengefasst."""
+    out = [{"platform": p, "os_major": v, "count": n} for p, v, n in rows if n >= FEW]
+    rest: dict[str | None, int] = {}
+    for p, _, n in rows:
+        if n < FEW:
+            rest[p] = rest.get(p, 0) + n
+    out += [{"platform": p, "os_major": None, "count": _count(n)} for p, n in rest.items()]
+    return sorted(out, key=lambda x: (x["platform"] or "", -(x["os_major"] or 0)))
 
 
 def _key(version: str) -> tuple[int, ...]:
@@ -71,10 +89,11 @@ def admin_system(p: CurrentPrincipal) -> dict:
     versions.sort(key=lambda v: (v[0], v[1]["count"]), reverse=True)
     out = [v for _, v in versions]
     return {"server_version": SERVER_VERSION, "server_build": SERVER_BUILD, "min_app_version": minimum,
-            "days": ACTIVE_DAYS, "active": sum(v["count"] for v in out),
+            "days": ACTIVE_DAYS, "few": FEW, "active": sum(v["count"] for v in out),
             "supported": sum(v["count"] for v in out if v["supported"]),
-            "unknown": sum(v["count"] for v in out if v["version"] is None), "versions": out,
-            "systems": [{"platform": r.platform, "os_major": r.os_major, "count": r.n} for r in systems]}
+            "unknown": sum(v["count"] for v in out if v["version"] is None),
+            "versions": [{**v, "count": _count(v["count"])} for v in out],
+            "systems": _systems([(r.platform, r.os_major, r.n) for r in systems])}
 
 
 # ---------------------------------------------------------------- Fehlerberichte

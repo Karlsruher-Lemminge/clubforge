@@ -22,8 +22,10 @@ interface SystemInfo {
   active: number;
   supported: number;
   unknown: number;
-  versions: { version: string | null; platform: string | null; count: number; supported: boolean }[];
-  systems: { platform: string | null; os_major: number; count: number }[];
+  /** Kleinere Zahlen kommen als `null` */
+  few: number;
+  versions: { version: string | null; platform: string | null; count: number | null; supported: boolean }[];
+  systems: { platform: string | null; os_major: number | null; count: number | null }[];
 }
 
 export default function AdminSystem() {
@@ -48,6 +50,7 @@ export default function AdminSystem() {
   }, [admin, auth, errorText]);
 
   const platform = (p: string | null) => tr(`diag.platform.${p ?? 'unknown'}`, undefined, p ?? '');
+  const count = (n: number | null) => n ?? tr('diag.system.few', { count: info?.few ?? 0 });
   const cell = { fontSize: FS.md, color: t.text } as const;
   const row = { flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.divider, alignItems: 'center' } as const;
   return (
@@ -84,7 +87,7 @@ export default function AdminSystem() {
                   {v.version && !v.supported ? <Tag tone="signal" label={tr('diag.system.too_old')} /> : null}
                 </View>
                 <Text style={{ ...cell, flex: 2 }}>{platform(v.platform)}</Text>
-                <Text style={{ ...cell, flex: 1 }}>{v.count}</Text>
+                <Text style={{ ...cell, flex: 1 }}>{count(v.count)}</Text>
               </View>
             ))}
           </MenuSection>
@@ -94,8 +97,8 @@ export default function AdminSystem() {
               {info.systems.map((s) => (
                 <View key={`${s.platform}-${s.os_major}`} style={row}>
                   <Text style={{ ...cell, flex: 2 }}>{platform(s.platform)}</Text>
-                  <Text style={{ ...cell, flex: 2 }}>{s.os_major}</Text>
-                  <Text style={{ ...cell, flex: 1 }}>{s.count}</Text>
+                  <Text style={{ ...cell, flex: 2 }}>{s.os_major ?? tr('diag.system.other_os')}</Text>
+                  <Text style={{ ...cell, flex: 1 }}>{count(s.count)}</Text>
                 </View>
               ))}
             </MenuSection>

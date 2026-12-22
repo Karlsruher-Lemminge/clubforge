@@ -91,6 +91,8 @@
     "platform": "Plattform",
     "count": "Sitzungen",
     "os": "Hauptversion",
+    "few": "unter {count}",
+    "other_os": "weitere",
     "no_version": "ohne Angabe",
     "too_old": "zu alt",
     "none": "Noch keine Angaben.",
