@@ -33,7 +33,6 @@ from . import keys
 from .auth import (
     IDT_COOKIE,
     OIDC_COOKIE,
-    SESSION_COOKIE,
     NativeSessionOut,
     Principal,
     _hash,
@@ -41,6 +40,7 @@ from .auth import (
     create_session,
     issue_access_token,
     oidc,
+    set_session_cookie,
 )
 from .config import settings
 from .db import tx
@@ -375,16 +375,11 @@ def web_session_response(member_id: UUID, request: Request, target: str, *, stat
                          idt: str | None = None) -> Response:
     _, raw = create_session(member_id, "web", device=request.headers.get("user-agent", "")[:200], platform="web")
     resp = RedirectResponse(target if _local_path(target) else "/", status_code=status)
-    set_session_cookie(resp, raw, idt)
-    return resp
-
-
-def set_session_cookie(resp: Response, raw: str, idt: str | None = None) -> None:
-    resp.set_cookie(SESSION_COOKIE, raw, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
-                    samesite="lax", path="/")
+    set_session_cookie(resp, raw)
     if idt:
         resp.set_cookie(IDT_COOKIE, idt, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
                         samesite="lax", path="/api/v1/auth")
+    return resp
 
 
 def issue_grant(member_id: UUID, client: Client, method: str) -> str:
