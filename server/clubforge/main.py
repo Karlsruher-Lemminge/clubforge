@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from . import (
+    app_account,
     archive,
     auth,
     auth_providers,
@@ -144,6 +145,7 @@ app.include_router(club_font.router)
 # Mitgliederquelle (F-ADM-04): easyVerein/CSV, Probelauf, Konflikte
 app.include_router(members_admin.router)
 app.include_router(privacy.router)
+app.include_router(app_account.router)
 
 
 @app.get("/api/v1/healthz")

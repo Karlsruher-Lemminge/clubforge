@@ -38,6 +38,7 @@ from .auth import (
     Principal,
     _hash,
     _local_path,
+    account_delete_at,
     create_session,
     issue_access_token,
     oidc,
@@ -594,9 +595,12 @@ class RedeemIn(BaseModel):
 def native_session_out(member_id: UUID, body: "RedeemIn | object") -> NativeSessionOut:
     sid, raw = create_session(member_id, "native", getattr(body, "device_name", None),
                               getattr(body, "platform", None), getattr(body, "app_version", None))
-    t, exp = issue_access_token(Principal(member_id, sid))
+    with tx() as conn:
+        gone = conn.execute(text("SELECT app_deletion_at FROM member WHERE id = :m"), {"m": member_id}).scalar()
+    p = Principal(member_id, sid, gone)
+    t, exp = issue_access_token(p)
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(member_id), endpoint=settings.sync_url,
-                            refresh_token=raw)
+                            refresh_token=raw, account_delete_at=account_delete_at(p))
 
 
 def check_member_may_login(conn: Connection, member_id: UUID) -> None:

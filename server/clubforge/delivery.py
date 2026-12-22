@@ -114,10 +114,12 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
     """Grund, den Auftrag zu verwerfen, oder None."""
     if now - d.created_at.astimezone(UTC) > STALE[d.channel]:
         return "stale"
-    m = conn.execute(text("SELECT status, app_blocked_at, first_login_at FROM member WHERE id = :m"),
+    m = conn.execute(text("SELECT status, app_blocked_at, app_deletion_at, first_login_at FROM member WHERE id = :m"),
                      {"m": d.member_id}).one_or_none()
     if m is None or m.status != "active":
         return "member_inactive"
+    if m.app_deletion_at is not None:
+        return "app_deletion"  # App-Konto gelöscht (Migration 0050)
     # Einstellung kann sich zwischen Anlegen und Senden ändern (Migration 0047)
     if m.first_login_at is None and club_config.no_mail_until_login(conn):
         return "never_logged_in"

@@ -353,7 +353,8 @@ def get_news(news_post_id: UUID, p: CurrentPrincipal) -> dict:
 
 def _still_allowed(conn: Connection, post) -> bool:
     """Darf die verfassende Person beim Veröffentlichen noch, was sie beim Planen durfte?"""
-    active = conn.execute(text("SELECT status = 'active' FROM member WHERE id = :m"), {"m": post.author_id}).scalar()
+    active = conn.execute(text("SELECT status = 'active' AND app_deletion_at IS NULL FROM member WHERE id = :m"),
+                          {"m": post.author_id}).scalar()
     return bool(active) and can_post(conn, post.author_id, post.audience, _rudel_ids(conn, post.id)) and (
         not post.important or may_send_important(conn, post.author_id))
 

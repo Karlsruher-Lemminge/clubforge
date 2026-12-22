@@ -355,7 +355,8 @@ def poll_create_event(conn: Connection, actor: UUID, cmd: PollCreateEvent) -> di
         _check_option_time(option, event.local_start)
         voters = conn.execute(
             text("""SELECT v.member_id FROM poll_vote v JOIN member m ON m.id = v.member_id
-                    WHERE v.option_id = :o AND v.answer = 'yes' AND m.status = 'active' ORDER BY v.created_at"""),
+                    WHERE v.option_id = :o AND v.answer = 'yes' AND m.status = 'active'
+                      AND m.app_deletion_at IS NULL ORDER BY v.created_at"""),
             {"o": cmd.option_id}).scalars().all()
         if actor not in event.responsible_ids:
             event = event.model_copy(update={"responsible_ids": [*event.responsible_ids, actor]})
