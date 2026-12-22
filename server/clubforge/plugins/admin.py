@@ -37,7 +37,7 @@ from .headers import own_hosts
 from .manifest import MAX_BYTES, Manifest, ManifestError, Setting, parse_manifest
 from .package import MAX_ZIP, check_pages, read_zip, store
 from .registry import read_manifest
-from .scopes import ALWAYS_SENT, SCOPES
+from .scopes import ALWAYS_SENT, EVENTS, LAST_SENT, SCOPES, Label
 
 router = APIRouter(prefix="/api/v1/admin/plugins", dependencies=[club_config.module_gate("integrations")])
 
@@ -181,8 +181,8 @@ def _upload(p, raw: bytes, zipped: bool) -> dict:
             audit.write(conn, p.member_id, "plugin.upload", "plugin", row.id, note=m.id,
                         after={"slug": m.id, "version": m.version, "sha256": digest})
         state, wider = _propose(conn, p.member_id, row, vid, m)
-    return {"id": str(row.id), "slug": m.id, "version": m.version, "state": state, "manifest": _public(m),
-            "widened": wider}
+    return {"id": str(row.id), "slug": m.id, "version": m.version, "state": state, "status": row.status,
+            "manifest": _public(m), "widened": wider}
 
 
 def _install(conn: Connection, actor: UUID, m: Manifest) -> None:
@@ -214,10 +214,24 @@ def _account_name(conn: Connection, m: Manifest, account: UUID) -> str:
     return name
 
 
+def _check_sync(conn: Connection, row, m: Manifest) -> None:
+    """Was einmal verteilt ist, holt `sync: false` nicht zurück: Die alten Datensätze blieben auf den Geräten, während
+    das Manifest Vertraulichkeit verspricht."""
+    shared = {name for v in (row.active_version, row.previous_version) if v
+              for name, c in _manifest(conn, v).collections.items() if c.sync}
+    # auch eine Sammlung, die inzwischen keine der beiden Fassungen mehr nennt: Ihre Datensätze gibt es noch
+    shared |= set(conn.execute(text("SELECT cf_plugin_synced(:p)"), {"p": row.id}).scalar() or [])
+    if fixed := sorted(name for name, c in m.collections.items() if name in shared and not c.sync):
+        raise Problem(409, "sync_fixed", say(
+            "detail.plugin_sync_fixed", "Diese Sammlungen sind schon auf den Geräten der Mitglieder und lassen sich "
+            "nicht auf sync: false umstellen: {names}. Bitte dafür eine neue Sammlung anlegen", names=", ".join(fixed)))
+
+
 def _propose(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest) -> tuple[str, list[str]]:
     """Fassung aktivieren, wenn der Admin nichts Neues entscheiden muss, sonst vormerken."""
     if row.active_version == vid:
         return "active", []
+    _check_sync(conn, row, m)
     wider = widened(_manifest(conn, row.active_version), m) if row.active_version else []
     open_ = set(m.scopes) - set(row.scopes)
     clash = conflicts(row.scopes_ever, effective_scopes(row.scopes, m))
@@ -278,12 +292,17 @@ def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest, *, issue: bool 
                  {"n": _account_name(conn, m, row.account_id), "a": row.account_id, "on": row.status == "enabled",
                   "s": [*sorted(effective_scopes(row.scopes, m)), f"ext:write:{slug}"]})
     if m.service is None or row.service_url is None:
-        conn.execute(text("DELETE FROM webhook_subscription WHERE account_id = :a"), {"a": row.account_id})
+        # Das Abo beendet der Worker (`jobs.end_hooks`), wenn die letzten Löschhinweise zugestellt sind
+        conn.execute(text("""UPDATE webhook_subscription SET event_types = :e, updated_at = now()
+                             WHERE account_id = :a"""), {"e": sorted(LAST_SENT), "a": row.account_id})
         conn.execute(text("UPDATE service_token SET revoked_at = now() WHERE account_id = :a AND revoked_at IS NULL"),
                      {"a": row.account_id})
         return {}
     out: dict = {}
     events = sorted({*m.webhooks, *ALWAYS_SENT})
+    if issue:  # neuer Dienst, während das Abo des alten noch ausläuft: Dessen Geheimnis kennt er nicht
+        conn.execute(text("""DELETE FROM webhook_subscription WHERE account_id = :a
+                               AND NOT 'PluginSettingsChanged' = ANY(event_types)"""), {"a": row.account_id})
     changed = conn.execute(text("""UPDATE webhook_subscription SET url = :u, event_types = :e, updated_at = now()
                                    WHERE account_id = :a"""),
                            {"u": _webhook_url(row.service_url), "e": events, "a": row.account_id}).rowcount
@@ -327,22 +346,32 @@ class ApproveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     # die Fassung, die der Admin gesehen hat: Lädt währenddessen jemand eine andere hoch, gilt die Zustimmung ihr nicht
     version: str | None = None
+    updated_at: str | None = None  # Stand, den der Admin gesehen hat (`GET`); inzwischen geändert: 409
     scopes: list[Key] = Field(max_length=80)
     connect_hosts: list[str] = Field(default_factory=list, max_length=10)
     roles: dict[str, RoleIn] | None = None
     group_ids: list[UUID] | None = Field(default=None, max_length=500)
+    groups_bound: bool | None = None  # nur `false` hebt die Beschränkung auf Gruppen auf, nie eine leere Auswahl
     service_url: str | None = None
 
 
 class PatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    updated_at: str | None = None
     status: Literal["enabled", "disabled"] | None = None
     scopes: list[Key] | None = Field(default=None, max_length=80)
     connect_hosts: list[str] | None = Field(default=None, max_length=10)
     roles: dict[str, RoleIn] | None = None
     group_ids: list[UUID] | None = Field(default=None, max_length=500)
+    groups_bound: bool | None = None  # nur `false` hebt die Beschränkung auf Gruppen auf, nie eine leere Auswahl
     service_url: str | None = None
     public: bool | None = None
+
+
+def _check_seen(row, seen: str | None) -> None:
+    """Die Seite schickt immer alle Angaben: Ein alter Stand nähme zurück, was ein anderer Admin gerade einstellt."""
+    if seen is not None and seen != _iso(row.updated_at):
+        raise Problem(409, "stale", "Das Plugin wurde inzwischen geändert. Bitte neu ansehen")
 
 
 def _check_scopes(row, m: Manifest, wanted: set[str]) -> None:
@@ -374,8 +403,9 @@ def _check_hosts(m: Manifest, hosts: set[str]) -> None:
         raise Problem(422, "own_host", "Die eigene Adresse von clubforge ist als Ziel nicht erlaubt")
 
 
-def _service_url(row, m: Manifest, given: str | None) -> str | None:
-    """Basisadresse des Dienstes ohne „/“ am Ende; ein Container neben clubforge hat eine feste."""
+def _service_url(row, m: Manifest, given: str | None, old: Manifest | None = None) -> str | None:
+    """Basisadresse des Dienstes ohne „/“ am Ende; ein Container neben clubforge hat eine feste. Ohne Angabe gilt beim
+    Freigeben die gespeicherte, denn der Admin kann sie geändert haben. Nennt das Manifest eine neue, muss er wählen."""
     if m.service is None:
         if given:
             raise Problem(422, "no_service", "Dieses Plugin hat keinen Dienst")
@@ -385,7 +415,12 @@ def _service_url(row, m: Manifest, given: str | None) -> str | None:
             raise Problem(422, "invalid_url", "Ein Container neben clubforge hat keine eigene Adresse")
         return webhooks.proxied_url(row.slug)
     kept = row.service_url if row.service_url != webhooks.proxied_url(row.slug) else None
-    url = (given or m.service.url or kept or "").strip().rstrip("/")
+    named = (m.service.url or "").rstrip("/")
+    before = ((old.service.url if old and old.service else None) or "").rstrip("/")
+    if not given and kept and named not in ("", before, kept):
+        raise Problem(422, "service_url_choice", "Das Plugin nennt eine neue Adresse für den Dienst. Bitte die "
+                      "bisherige oder die neue wählen", current=kept, suggested=named)
+    url = (given or kept or named).strip().rstrip("/")
     if not url:
         raise Problem(422, "service_url_required", "Bitte die Adresse des Dienstes angeben")
     if reason := webhooks.url_problem(_webhook_url(url)):
@@ -420,22 +455,37 @@ def _set_roles(conn: Connection, plugin: UUID, m: Manifest, roles: dict[str, Rol
 
 
 def _set_groups(conn: Connection, plugin: UUID, ids: list[UUID]) -> None:
-    # bisher freigegeben und inzwischen privat oder archiviert: fällt still heraus, wie bei den Rollen
+    # Bisher ausgewählt und inzwischen privat oder archiviert: bleibt stehen, bis der Admin es abwählt. Fiele die letzte
+    # Zeile still weg, wäre das Plugin plötzlich gar nicht mehr beschränkt (`cf_plugin_groups`).
     before = set(conn.execute(text("SELECT rudel_id FROM plugin_group WHERE plugin_id = :p"), {"p": plugin}).scalars())
     open_ = set(conn.execute(text("""SELECT id FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
                              AND archived_at IS NULL"""), {"i": ids}).scalars())
-    if set(ids) - open_ - before:
+    keep = open_ | (set(ids) & before)
+    if set(ids) - keep:
         raise Problem(422, "invalid_rudel", say_group("detail.plugin_group_not_allowed",
                                                       "Private und archivierte {other} lassen sich nicht freigeben"))
     conn.execute(text("DELETE FROM plugin_group WHERE plugin_id = :p"), {"p": plugin})
-    if open_:
+    if keep:
         conn.execute(text("INSERT INTO plugin_group (plugin_id, rudel_id) VALUES (:p, :r)"),
-                     [{"p": plugin, "r": r} for r in open_])
+                     [{"p": plugin, "r": r} for r in keep])
+
+
+def _set_bound(conn: Connection, plugin: UUID, body: ApproveIn | PatchIn, scopes: frozenset[str]) -> None:
+    """Beschränkung auf Gruppen setzen oder ausdrücklich aufheben; ohne Angabe bleibt sie. Dass sie nie von selbst
+    endet, sichern Trigger (0054): Sie ließen ein unerlaubtes Aufheben still liegen, deshalb hier der Fehler."""
+    if body.groups_bound is False:
+        if body.group_ids:
+            raise Problem(422, "invalid_restriction", "Eine Auswahl gibt es nur mit Beschränkung")
+        if any(SCOPES[s].groups for s in scopes):
+            raise Problem(422, "restriction_required", "Mit den erteilten Rechten geht es nicht ohne Beschränkung")
+        conn.execute(text("DELETE FROM plugin_group WHERE plugin_id = :p"), {"p": plugin})
+    if body.groups_bound is not None:
+        conn.execute(text("UPDATE plugin SET groups_bound = :b WHERE id = :p"), {"b": body.groups_bound, "p": plugin})
 
 
 def _snapshot(conn: Connection, plugin: UUID) -> dict:
     """Stand fürs Audit-Log: alles, was der Admin entscheidet, keine Geheimnisse"""
-    r = conn.execute(text("""SELECT p.status, p.scopes, p.connect_hosts, p.service_url, p.public,
+    r = conn.execute(text("""SELECT p.status, p.scopes, p.connect_hosts, p.service_url, p.public, p.groups_bound,
                                ARRAY(SELECT rudel_id FROM plugin_group g WHERE g.plugin_id = p.id ORDER BY 1)
                                  AS group_ids
                              FROM plugin p WHERE p.id = :p"""), {"p": plugin}).mappings().one()
@@ -463,12 +513,15 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
     with _open(p, slug) as (conn, row):
         if row.pending_version is None:
             raise Problem(409, "nothing_to_approve", "Es wartet keine Fassung auf eine Freigabe")
+        _check_seen(row, body.updated_at)
         m = _manifest(conn, row.pending_version)
         if body.version is not None and body.version != m.version:
             raise Problem(409, "version_changed", "Inzwischen wartet eine andere Fassung. Bitte neu ansehen")
+        _check_sync(conn, row, m)
         _check_scopes(row, m, set(body.scopes))
         _check_hosts(m, set(body.connect_hosts))
-        url = _service_url(row, m, body.service_url)
+        old = _manifest(conn, row.active_version) if row.active_version else None
+        url = _service_url(row, m, body.service_url, old)
         before = _snapshot(conn, row.id)
         _grant(conn, row.id, set(body.scopes))
         conn.execute(text("UPDATE plugin SET connect_hosts = :h, service_url = :u WHERE id = :p"),
@@ -477,16 +530,35 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
             _set_roles(conn, row.id, m, body.roles)
         if body.group_ids is not None:
             _set_groups(conn, row.id, body.group_ids)
+        _set_bound(conn, row.id, body, effective_scopes(body.scopes, m))
         audit.write(conn, p.member_id, "plugin.approve", "plugin", row.id, note=slug, before=before,
                     after={**_snapshot(conn, row.id), "version": m.version})
         created = _activate(conn, p.member_id, row, row.pending_version, m, issue=True)
-    return {"slug": slug, "version": m.version, "state": "active", **created}
+    return {"slug": slug, "version": m.version, "state": "active", "status": row.status, **created}
+
+
+@router.delete("/{slug}/pending")
+def reject(slug: str, p: CurrentPrincipal, version: str | None = None) -> dict:
+    """Die wartende Fassung nicht übernehmen; die aktive läuft weiter. Eine nie freigegebene Installation hat keine
+    andere Fassung und lässt sich nur entfernen."""
+    with _open(p, slug) as (conn, row):
+        _active(conn, row)
+        if row.pending_version is None:
+            raise Problem(409, "nothing_to_approve", "Es wartet keine Fassung auf eine Freigabe")
+        m = _manifest(conn, row.pending_version)
+        if version is not None and version != m.version:
+            raise Problem(409, "version_changed", "Inzwischen wartet eine andere Fassung. Bitte neu ansehen")
+        conn.execute(text("UPDATE plugin SET pending_version = NULL, updated_at = now() WHERE id = :p"), {"p": row.id})
+        _prune(conn, row.id)
+        audit.write(conn, p.member_id, "plugin.reject", "plugin", row.id, note=slug, after={"version": m.version})
+    return {"slug": slug, "rejected": m.version}
 
 
 @router.patch("/{slug}")
 def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
     with _open(p, slug) as (conn, row):
         m = _active(conn, row)
+        _check_seen(row, body.updated_at)
         before = _snapshot(conn, row.id)
         if body.scopes is not None:
             _check_scopes(row, m, set(body.scopes))
@@ -502,6 +574,7 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
             _set_roles(conn, row.id, m, body.roles)
         if body.group_ids is not None:
             _set_groups(conn, row.id, body.group_ids)
+        _set_bound(conn, row.id, body, effective_scopes(row.scopes if body.scopes is None else body.scopes, m))
         if body.public is not None and body.public != row.public:
             if body.public and m.identity != "none":
                 raise Problem(422, "identity_required", "Öffentlich geht nur ein Plugin, das niemanden erkennt")
@@ -530,8 +603,8 @@ def rollback(slug: str, p: CurrentPrincipal) -> dict:
         m = _manifest(conn, row.previous_version)
         audit.write(conn, p.member_id, "plugin.rollback", "plugin", row.id, note=slug, after={"version": m.version})
         state, wider = _propose(conn, p.member_id, row, row.previous_version, m)
-    return {"id": str(row.id), "slug": slug, "version": m.version, "state": state, "manifest": _public(m),
-            "widened": wider}
+    return {"id": str(row.id), "slug": slug, "version": m.version, "state": state, "status": row.status,
+            "manifest": _public(m), "widened": wider}
 
 
 @router.delete("/{slug}")
@@ -687,7 +760,8 @@ def overview(p: CurrentPrincipal) -> dict:
     return {"plugins": plugins,
             "removing": [{"id": str(r.id), "name": r.account_name, "since": _iso(r.updated_at)}
                          for r in rows if r.status == "removing"],
-            "scopes": _scope_texts(), "own_hosts": sorted(own_hosts(settings.public_url, settings.sync_url))}
+            "scopes": _scope_texts(), "events": _event_texts(),
+            "own_hosts": sorted(own_hosts(settings.public_url, settings.sync_url))}
 
 
 def _out(conn: Connection, r, roles: dict) -> dict:
@@ -705,6 +779,7 @@ def _out(conn: Connection, r, roles: dict) -> dict:
         "scopes": r.scopes, "effective_scopes": sorted(effective_scopes(r.scopes, active)) if active else [],
         "connect_hosts": sorted(effective_hosts(r.connect_hosts, active)) if active else [],
         "service_url": r.service_url, "public": r.public, "roles": roles, "group_ids": [str(g) for g in r.group_ids],
+        "groups_bound": r.groups_bound,
         "settings_missing": [s["key"] for s in _settings(conn, r.id, active) if s.get("required") and not s["set"]]
         if active else [],
         "token": {"expires_at": _iso(r.token_expires_at), "last_used_at": _iso(r.token_used_at),
@@ -716,14 +791,20 @@ def _out(conn: Connection, r, roles: dict) -> dict:
         "created_at": _iso(r.created_at), "updated_at": _iso(r.updated_at)}
 
 
-def _scope_texts() -> list[dict]:
-    """Rechte in Klartext in der Sprache der Anfrage"""
+def _say(label: Label | None) -> str | None:
+    """Text in der Sprache der Anfrage mit dem Gruppenbegriff des Vereins"""
     en = current_locale() == "en"
     group = club_config.term("group", club_config.cached(), locale="en" if en else "de")
+    return None if label is None else fmt(label.en if en else label.de, group)
 
-    def say_(label) -> str | None:
-        return None if label is None else fmt(label.en if en else label.de, group)
 
-    return [{"scope": s.key, "kind": s.kind, "label": say_(s.label), "allows": say_(s.allows),
-             "warning": say_(s.warning), "requires": list(s.requires), "groups": s.groups}
+def _event_texts() -> list[dict]:
+    """Ereignisse in Worten; `always` bekommt jeder Dienst, auch wenn das Manifest sie nicht nennt"""
+    return [{"type": k, "label": _say(v), "always": k in ALWAYS_SENT} for k, v in EVENTS.items()]
+
+
+def _scope_texts() -> list[dict]:
+    """Rechte in Klartext"""
+    return [{"scope": s.key, "kind": s.kind, "label": _say(s.label), "allows": _say(s.allows),
+             "warning": _say(s.warning), "requires": list(s.requires), "groups": s.groups}
             for s in SCOPES.values()]

@@ -29,7 +29,8 @@ class Plugin:
     account_id: UUID
     scopes: frozenset[str]  # erteilt und im aktiven Manifest
     connect_hosts: frozenset[str]  # ebenso
-    group_ids: frozenset[UUID]  # freigegeben, ohne inzwischen private Gruppen
+    # freigegeben, ohne inzwischen private und archivierte; None = nicht beschränkt, leer = nirgends
+    group_ids: frozenset[UUID] | None
     manifest: Manifest  # der aktiven Fassung
     version_id: UUID  # plugin_version.id, für die Dateien des Pakets
     service_url: str | None  # Basisadresse des Dienstes ohne „/“ am Ende
@@ -53,7 +54,8 @@ def _select(conn: Connection, slug: str | None = None, account_id: UUID | None =
     if not club_config.modules(club_config.load(conn))["integrations"]:
         return []
     rows = conn.execute(text("""SELECT id, slug, status, account_id, scopes, connect_hosts, service_url, public,
-                                       version_id, version, manifest::text AS manifest, group_ids
+                                       version_id, version, manifest::text AS manifest,
+                                       cf_plugin_groups(id) AS group_ids
                                 FROM cf_plugins(CAST(:s AS text), CAST(:a AS uuid))"""),
                         {"s": slug, "a": account_id}).all()
     out = []
@@ -62,7 +64,8 @@ def _select(conn: Connection, slug: str | None = None, account_id: UUID | None =
         out.append(Plugin(
             id=r.id, slug=r.slug, version=r.version, name=m.name, status=r.status, account_id=r.account_id,
             scopes=effective_scopes(r.scopes, m), connect_hosts=effective_hosts(r.connect_hosts, m),
-            group_ids=frozenset(r.group_ids), manifest=m, version_id=r.version_id, service_url=r.service_url,
+            group_ids=None if r.group_ids is None else frozenset(r.group_ids),
+            manifest=m, version_id=r.version_id, service_url=r.service_url,
             public=r.public and m.identity == "none"))
     return out
 
@@ -109,8 +112,14 @@ def stats_subject(conn: Connection, plugin: UUID, member: UUID) -> UUID:
 
 
 def member_of(conn: Connection, plugin: UUID, subject: UUID) -> UUID | None:
-    """Person zu einer Kennung. Ob sie noch aktiv ist, prüft der Aufrufer."""
+    """Person zu einer Kennung. Ob sie noch aktiv ist, prüft der Aufrufer. Für Angaben des Plugins: `known_member`."""
     return conn.execute(text("SELECT cf_plugin_member(:p, :s)"), {"p": plugin, "s": subject}).scalar()
+
+
+def known_member(conn: Connection, plugin: UUID, subject: UUID) -> UUID | None:
+    """Person zu einer Kennung, die das Plugin schickt, im Kontext der Person oder des Dienstes. Eine ohne gültige
+    Zustimmung gilt als unbekannt (Migration 0054)."""
+    return conn.execute(text("SELECT cf_plugin_known_member(:p, :s)"), {"p": plugin, "s": subject}).scalar()
 
 
 def roles(conn: Connection, plugin: UUID, member: UUID) -> frozenset[str]:

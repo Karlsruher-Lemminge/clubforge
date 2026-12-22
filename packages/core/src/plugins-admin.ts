@@ -56,6 +56,10 @@ export interface AdminPlugin {
   public: boolean;
   roles: PluginRoles;
   group_ids: string[];
+  /** Auf Gruppen beschränkt; ohne ausgewählte Gruppe heißt das nirgends. Endet nur, wenn ein Admin es aufhebt. */
+  groups_bound: boolean;
+  /** Stand der Angaben; geht beim Speichern mit zurück, damit niemand einen neueren überschreibt */
+  updated_at: string | null;
   settings_missing: string[];
   token: { expires_at: string | null; last_used_at: string | null; expires_soon: boolean } | null;
   webhook: { url: string; failures: number; disabled_at: string | null } | null;
@@ -69,10 +73,17 @@ export interface PluginScopeInfo {
   requires: string[];
   groups: boolean;
 }
+/** Ereignis an den Dienst in Worten; `always` bekommt jeder Dienst */
+export interface PluginEventInfo {
+  type: string;
+  label: string;
+  always: boolean;
+}
 export interface PluginOverview {
   plugins: AdminPlugin[];
   removing: { id: string; name: string; since: string | null }[];
   scopes: PluginScopeInfo[];
+  events: PluginEventInfo[];
   own_hosts: string[];
 }
 
@@ -82,11 +93,12 @@ export interface PluginChoice {
   connect_hosts: string[];
   roles: PluginRoles;
   group_ids: string[];
+  groups_bound: boolean;
   service_url: string;
 }
 
 export const PLUGIN_AUDIT_ACTIONS = [
-  'upload', 'approve', 'activate', 'update', 'public', 'enable', 'disable', 'rollback', 'remove', 'removed', 'token', 'webhook_secret',
+  'upload', 'approve', 'reject', 'activate', 'update', 'public', 'enable', 'disable', 'rollback', 'remove', 'removed', 'token', 'webhook_secret',
   'webhook_enable', 'settings',
 ] as const;
 
@@ -107,19 +119,24 @@ function roleName(role: string, m: PluginManifest, locale: Locale): string {
 }
 
 /** Eine Stelle aus `widened` (Server `plugins/changes.py`) als Satz; Unbekanntes bleibt sichtbar statt zu verschwinden. */
-export function pluginWidened(code: string, m: PluginManifest, scopes: PluginScopeInfo[], locale: Locale): string {
+export function pluginWidened(code: string, m: PluginManifest, { scopes, events }: Pick<PluginOverview, 'scopes' | 'events'>, locale: Locale): string {
   const [area, name = '', part, ...rest] = code.split('/');
   const ref = rest.join('/');
   const say = (key: string, vars?: Record<string, string>) => translate(locale, `admin.plugins.widened.${key}`, vars);
   switch (area) {
     case 'identity':
     case 'package':
-    case 'service':
       return say(area);
+    case 'service':
+      return say(name === 'removed' ? 'serviceRemoved' : 'service');
+    case 'name':
+      return say('name', { name: manifestText(m.name, locale) });
+    case 'publisher':
+      return say('publisher', { name: m.publisher.name });
     case 'scopes':
       return say('scope', { name: scopes.find((s) => s.scope === name)?.label ?? name });
     case 'webhooks':
-      return say('webhook', { name });
+      return say('webhook', { name: eventName(name, events) });
     case 'egress_hosts':
       return say('egress', { name });
     case 'connect_hosts':
@@ -138,19 +155,38 @@ export function pluginWidened(code: string, m: PluginManifest, scopes: PluginSco
   return code;
 }
 
+const eventName = (type: string, events: PluginEventInfo[]): string => events.find((e) => e.type === type)?.label ?? type;
+
+/** Rechte, mit denen ein Plugin Namen erfährt */
+const NAMING = ['members:read', 'identity:name'];
+
 /** Was ein Plugin außer seinen Rechten tut: Daten, Dienst, fremde Seiten, Ereignisse */
-export function pluginFacts(m: PluginManifest, locale: Locale): string[] {
+export function pluginFacts(m: PluginManifest, events: PluginEventInfo[], locale: Locale): string[] {
   const say = (key: string, vars?: Record<string, string>) => translate(locale, `admin.plugins.fact.${key}`, vars);
   const list = (refs: string[]) => refs.map((r) => who(r, m, locale)).join(', ');
-  const out = [say(m.identity === 'none' ? 'anonymous' : 'identity')];
+  const out = [say(m.identity === 'none' ? 'anonymous' : [...m.scopes, ...m.optional_scopes].some((s) => NAMING.includes(s)) ? 'identityNamed' : 'identity')];
   if (m.pages.some((p) => p.kind === 'app')) out.push(say('package'));
   for (const p of m.pages) if (p.kind === 'external_app') out.push(say('embedded', { host: host(p.url) }));
   if (m.service) out.push(say(m.service.mode));
   if (m.service?.egress_hosts?.length) out.push(say('egress', { hosts: m.service.egress_hosts.join(', ') }));
-  if (m.webhooks.length) out.push(say('webhooks', { events: m.webhooks.join(', ') }));
+  const always = events.filter((e) => e.always);
+  const named = m.webhooks.filter((w) => !always.some((e) => e.type === w));
+  if (named.length) out.push(say('webhooks', { events: named.map((w) => eventName(w, events)).join(', ') }));
+  if (m.service && always.length) out.push(say('always', { events: always.map((e) => e.label).join(', ') }));
   for (const [name, c] of Object.entries(m.collections)) out.push(say('collection', { name, read: list(c.read), write: list(c.write) }));
   if (m.stats) out.push(say('stats', { who: list(m.stats.visible_to) }));
   return out;
+}
+
+/**
+ * Nennt die Fassung eine andere Adresse für den Dienst als bisher und gilt schon eine, entscheidet der Admin (Server: `422
+ * service_url_choice`). Sonst `null`: Dann bleibt die gespeicherte, auch wenn er sie selbst geändert hat.
+ */
+export function pluginServiceChoice(p: AdminPlugin, m: PluginManifest): { current: string; suggested: string } | null {
+  const bare = (url: string | null | undefined) => (url ?? '').replace(/\/+$/, '');
+  if (m.service?.mode !== 'external' || p.manifest?.service?.mode !== 'external') return null;
+  const [current, suggested] = [bare(p.service_url), bare(m.service.url)];
+  return current && suggested && suggested !== current && suggested !== bare(p.manifest.service.url) ? { current, suggested } : null;
 }
 
 /** Vorbelegung: Pflichtrechte an, freiwillige nur, wenn schon erteilt; alles andere wie bisher, soweit es noch passt. */
@@ -162,8 +198,34 @@ export function pluginChoice(p: AdminPlugin, m: PluginManifest): PluginChoice {
     connect_hosts: m.connect_hosts.filter((h) => p.connect_hosts.includes(h)),
     roles,
     group_ids: p.group_ids,
-    service_url: m.service?.mode === 'external' ? (m.service.url ?? p.service_url ?? '') : '',
+    groups_bound: p.groups_bound,
+    service_url: m.service?.mode !== 'external' || pluginServiceChoice(p, m) ? '' : ((p.manifest?.service?.mode === 'external' ? p.service_url : null) ?? m.service.url ?? ''),
   };
+}
+
+export const PLUGIN_GROUP_HINTS = ['scopes', 'records', 'recordsAll', 'recordsNone', 'clubWarn', 'clubOff', 'readAll'] as const;
+export type PluginGroupHint = (typeof PLUGIN_GROUP_HINTS)[number];
+
+/** Diese Rechte lesen im ganzen Verein, egal welche Gruppen ausgewählt sind. */
+const CLUB_WIDE = ['events:read', 'members:read', 'news:read'];
+
+/**
+ * Was die Beschränkung auf Gruppen bewirkt (Regel: `cf_plugin_groups` und `cf_plugin_may`), Schlüssel unter
+ * `admin.plugins.groupsHelp`. Leer: Das Plugin hat nichts, das sich auf Gruppen beschränken lässt. `club` nennt die Sammlungen
+ * am ganzen Verein. `fixed`: Ein gewähltes Recht verlangt die Beschränkung, sie lässt sich nicht aufheben.
+ */
+export function pluginGroupHints(m: PluginManifest, c: PluginChoice, infos: PluginScopeInfo[]): { hints: PluginGroupHint[]; club: string[]; fixed: boolean; bound: boolean } {
+  const fixed = infos.some((i) => i.groups && c.scopes.includes(i.scope));
+  const bound = fixed || c.groups_bound || c.group_ids.length > 0;
+  const all = Object.entries(m.collections);
+  const club = all.filter(([, x]) => x.owner === 'club').map(([name]) => name);
+  const hints: PluginGroupHint[] = fixed ? ['scopes'] : [];
+  if (bound && all.length > club.length) hints.push('records');
+  if (all.length && !bound) hints.push('recordsAll');
+  if (all.length > club.length && bound && !c.group_ids.length) hints.push('recordsNone');
+  if (club.length) hints.push(bound ? 'clubOff' : 'clubWarn');
+  if (hints.length && c.scopes.some((s) => CLUB_WIDE.includes(s))) hints.push('readAll');
+  return { hints, club, fixed, bound };
 }
 
 /** Ein freiwilliges Recht umschalten; wer es braucht, geht mit aus, und was es selbst braucht, geht mit an. */

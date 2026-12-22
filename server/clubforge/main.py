@@ -1,5 +1,6 @@
 import logging
 import re
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -33,6 +34,7 @@ from . import (
     privacy,
     profile,
     push,
+    push_gateway,
     search,
     version,
     webapp,
@@ -45,6 +47,7 @@ from .i18n import request_locale
 from .plugins import admin as plugin_admin
 from .plugins import api as plugin_api
 from .plugins import bridge as plugin_bridge
+from .plugins import records as plugin_records
 from .plugins import serve as plugin_serve
 
 
@@ -77,7 +80,10 @@ async def lifespan(_: FastAPI):
     files.ensure_bucket()  # Anhänge: Bucket anlegen, falls er fehlt (VaultS3); ohne S3 nichts
     if settings.maps.problem:  # Karten nur vom eigenen Server; sonst ohne Karte (Manifest `maps: false`)
         logging.getLogger("clubforge.maps").warning("Karte abgeschaltet: %s", settings.maps.problem)
+    stop = threading.Event()
+    push_gateway.start(stop)
     yield
+    stop.set()
 
 
 app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
@@ -137,6 +143,7 @@ app.include_router(moderation.router)
 app.include_router(integrations.router)
 app.include_router(plugin_admin.router)
 app.include_router(plugin_api.router)
+app.include_router(plugin_records.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
 app.mount("/api/v1/integration", integrations.api)
 app.include_router(participants.router)

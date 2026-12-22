@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import webhooks
+from clubforge import netguard, webhooks
 from clubforge.ids import stable, uuid7
 from clubforge.integrations import MAX_PER_OWNER, new_token, record_id, token_hash
 
@@ -205,7 +205,8 @@ def test_rate_limit_per_token(client, owner):
 def test_records_follow_their_owner(client, owner, api_engine):
     _, token = account(client, [f"ext:write:{NS}"])
     assert put(client, token, "verein").status_code == 200
-    assert put(client, token, "mia", "member", MIA, card("Nur Mia")).status_code == 200
+    r = put(client, token, "mia", "member", MIA, card("Nur Mia"))
+    assert r.status_code == 200 and r.json()["owner_id"] == str(MIA)  # ohne Plugin Mitglieds-IDs, keine Kennung
     rid = record_id(NS, "ui.card", "verein")
     assert as_member(api_engine, PIA, "SELECT id FROM extension_record WHERE id = :i", i=rid)
     mia_card = record_id(NS, "ui.card", "mia")
@@ -385,13 +386,13 @@ def test_url_rules():
     assert webhooks.url_problem("https://hooks.example.org/clubforge", frozenset()) is None
     for ip in ("127.0.0.1", "10.0.0.1", "192.168.1.1", "172.16.0.1", "::1", "fe80::1", "::ffff:127.0.0.1",
                "100.64.0.1", "224.0.0.1", "0.0.0.0"):
-        assert not webhooks.ip_allowed(ip), ip
-    assert webhooks.ip_allowed("93.184.216.34")
+        assert not netguard.ip_allowed(ip), ip
+    assert netguard.ip_allowed("93.184.216.34")
 
 
 def test_guarded_backend_blocks_private_resolution():
     """Auch ein öffentlich aussehender Name, der auf eine private Adresse zeigt, kommt nicht durch (DNS-Rebinding)."""
-    backend = webhooks.GuardedBackend(frozenset())
+    backend = netguard.GuardedBackend(frozenset())
     with pytest.raises(webhooks.Blocked):
         backend.connect_tcp("localhost", 443, timeout=2)
 
@@ -436,6 +437,17 @@ def subscription(owner, client, receiver, status: int, types: list[str], scopes:
 def fake_event(type_: str, aggregate_id: UUID, payload: dict) -> SimpleNamespace:
     return SimpleNamespace(id=uuid7(), type=type_, aggregate_type="x", aggregate_id=aggregate_id, actor_id=None,
                            payload=payload)
+
+
+def stored_event(owner, type_: str, aggregate_id: UUID, payload: dict) -> SimpleNamespace:
+    """Wie `fake_event`, aber in der Tabelle, weil Zustellungen an Plugins vor dem Senden neu gebaut werden. `txid` 0:
+    Der laufende Worker hält es für längst verarbeitet."""
+    ev = fake_event(type_, aggregate_id, payload)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO domain_event (id, txid, type, aggregate_type, aggregate_id, payload)
+                          VALUES (:i, '0'::xid8, :t, 'x', :a, CAST(:p AS jsonb))"""),
+                  {"i": ev.id, "t": type_, "a": aggregate_id, "p": json.dumps(payload)})
+    return ev
 
 
 def enqueue(owner, ev) -> None:
@@ -587,6 +599,7 @@ def test_ext_action_reaches_only_the_owning_account(client, owner, receiver):
     enqueue(owner, ev)
     d = deliveries(owner, sid)
     assert len(d) == 1 and d[0].payload["data"]["action"] == "join"
+    assert d[0].payload["data"]["member_id"] == str(MIA) and "person" not in d[0].payload["data"]
     assert not deliveries(owner, other_sid)
     go(receiver, d[0].id)
     assert deliveries(owner, sid)[0].status == "sent", deliveries(owner, sid)[0].last_error
@@ -736,9 +749,9 @@ def test_notify_url_only_inside_the_app(client):
 def test_ip_allowed_blocks_translation_prefixes():
     for ip in ("64:ff9b::7f00:1", "64:ff9b::a00:1", "64:ff9b:1::5db8:d822", "2002:c0a8:101::1", "2002:5db8:d822::1",
                "2001:0:4136:e378:8000:63bf:3fff:fdd2"):
-        assert not webhooks.ip_allowed(ip), ip
-    assert webhooks.ip_allowed("64:ff9b::5db8:d822")  # NAT64 einer öffentlichen IPv4
-    assert webhooks.ip_allowed("2606:4700:4700::1111")
+        assert not netguard.ip_allowed(ip), ip
+    assert netguard.ip_allowed("64:ff9b::5db8:d822")  # NAT64 einer öffentlichen IPv4
+    assert netguard.ip_allowed("2606:4700:4700::1111")
 
 
 def test_webhooks_ignore_push_test_hosts(monkeypatch):
@@ -862,21 +875,21 @@ def test_deadline_stream_covers_tls(tmp_path):
     threading.Thread(target=serve, daemon=True).start()
     client_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     client_ctx.check_hostname, client_ctx.verify_mode = False, ssl.CERT_NONE
-    backend = webhooks.GuardedBackend(frozenset({f"127.0.0.1:{port}"}))
+    backend = netguard.GuardedBackend(frozenset({f"127.0.0.1:{port}"}))
     try:
         stream = backend.connect_tcp("127.0.0.1", port, timeout=5)
         tls = stream.start_tls(client_ctx, "localhost", timeout=5)
-        assert isinstance(tls, webhooks.DeadlineStream)
+        assert isinstance(tls, netguard.DeadlineStream)
         tls.write(b"ping", timeout=5)
         assert tls.read(64, timeout=5) == b"ping"
         tls.close()
         stream = backend.connect_tcp("127.0.0.1", port, timeout=5)
-        webhooks._deadline.at = time.monotonic() - 1  # noqa: SLF001
+        netguard.deadline.at = time.monotonic() - 1
         with pytest.raises(httpcore.ReadTimeout):
             stream.start_tls(client_ctx, "localhost", timeout=5)
         stream.close()
     finally:
-        webhooks._deadline.at = None  # noqa: SLF001
+        netguard.deadline.at = None
         listener.close()
 
 

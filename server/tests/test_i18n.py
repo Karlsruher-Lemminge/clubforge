@@ -6,7 +6,7 @@ import textwrap
 from pathlib import Path
 
 import clubforge
-from clubforge import club_config, i18n, svg, webhooks
+from clubforge import club_config, i18n, netguard, svg
 from clubforge.club_config import MODULE_LABEL
 from clubforge.errors import _PHRASES, push_locale, reset_locale, say_group
 from clubforge.i18n import pick, t
@@ -106,7 +106,7 @@ def test_feste_problemtexte_gibt_es_auf_englisch():
                 elif name == "ValueError" and node.args:
                     texts = _german_literals(node.args[0])
             missing += [f"{path.name}:{node.lineno}: {x}" for x in texts if x and x not in _PHRASES]
-    for fn in (svg.check, webhooks.url_problem):
+    for fn in (svg.check, netguard.url_problem):
         for node in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(fn)))):
             if isinstance(node, ast.Return) and node.value is not None:
                 missing += [f"{fn.__qualname__}: {x}" for x in _german_literals(node.value) if x not in _PHRASES]

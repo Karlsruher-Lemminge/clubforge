@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { extBlocks, extHttpsUrl, extMenus, extRecordId, parseExtBlock, parseExtMenu, type ExtRecordRow } from './extensions';
+import { Q_EXT_HOME_CARDS } from './queries';
+import { testDb } from './test-db';
 
 const row = (type: string, data: unknown, id = type + JSON.stringify(data)): ExtRecordRow => ({
   id,
@@ -98,6 +100,15 @@ describe('Anzeige-Bausteine', () => {
     expect(extBlocks([named, row('ui.card', { v: 1, title: 'Alt' })], 'ui.card').map((b) => b.source)).toEqual(['halle', 'Hallenbelegung (fiktiv)']);
     expect(extMenus([menu])[0].source).toBe('Hallenplan');
     expect(extMenus([{ ...menu, source_name: null }])[0].source).toBe('halle');
+  });
+
+  it('sagt nur bei Plugins mit Identität, dass ein Knopf die Person nennt', () => {
+    const { all, insert } = testDb();
+    const data = JSON.stringify({ v: 1, title: 'Karte', button: { label: 'Los', action: 'los' } });
+    for (const [id, names_sender] of [['plugin', 1], ['dienst', 0], ['alt', null]] as const)
+      insert('extension_record', { id, namespace: id, type: 'ui.card', key: id, owner_type: 'club', data, names_sender });
+    const cards = extBlocks(all<ExtRecordRow>(Q_EXT_HOME_CARDS, ['ich']), 'ui.card');
+    expect(Object.fromEntries(cards.map((b) => [b.id, b.namesSender]))).toEqual({ plugin: true, dienst: false, alt: false });
   });
 
   it('rechnet die Zeilen-ID wie der Server', () => {

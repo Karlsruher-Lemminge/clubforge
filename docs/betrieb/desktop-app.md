@@ -72,4 +72,4 @@ Für die Desktop-App braucht der Server zwei Dinge: die aktuellen Caddyfiles (Ka
 `CF_PUSH_GATEWAY=https://push.clubforge.org` in `deploy/.env`, sobald das Gateway des Projekts dort läuft; ohne den Eintrag
 läuft die Desktop-App, bekommt aber keine Mitteilungen. Den Zugriff der App auf die Schnittstelle (CORS für
 `tauri://localhost` und `http://tauri.localhost`) erlaubt die API von selbst (`CF_DESKTOP_ORIGINS`). Das Gateway selbst
-betreibt das Projekt, nicht der Verein (Compose-Dienst `push-gateway`, [SPEC-desktop § 3](../spec/docs/SPEC-desktop.md)).
+betreibt das Projekt, nicht der Verein (Compose-Dienst `push-gateway`, [Push-Gateway](push-gateway.md), [SPEC-desktop § 3](../spec/docs/SPEC-desktop.md)).

@@ -5,6 +5,7 @@ Die Plugins entstehen hier direkt in der Datenbank; den Weg über die Verwaltung
 
 import json
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -71,6 +72,8 @@ def insert(owner, doc: dict, scopes: list[str], *, status: str = "enabled", host
                       {"p": pid, "r": role, "c": club_role, "m": member})
         for g in groups:
             c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": g})
+        # wie der Admin, der ausdrücklich nicht beschränkt; mit Gruppe oder passendem Recht wirkt es nicht (0054)
+        c.execute(text("UPDATE plugin SET groups_bound = false WHERE id = :p"), {"p": pid})
     return pid, aid
 
 
@@ -343,7 +346,7 @@ def old_db():
                            env={**os.environ, "CF_DB_NAME": name}, capture_output=True, text=True, timeout=300)
         assert r.returncode == 0, r.stdout + r.stderr
 
-    alembic("upgrade", "0051" if _known("0051") else "0047")
+    alembic("upgrade", _before("0052"))
     e = create_engine(settings.db_url.replace(f"/{settings.db_name}", f"/{name}"))
     yield e, alembic
     e.dispose()
@@ -351,9 +354,10 @@ def old_db():
         c.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
-def _known(rev: str) -> bool:
-    """Die Koordination hängt 0052 beim Zusammenführen hinter 0051."""
-    return bool(list((Path(__file__).parents[1] / "alembic" / "versions").glob(f"{rev}_*.py")))
+def _before(rev: str) -> str:
+    """Die Koordination hängt 0052 beim Zusammenführen um; die Vorgängerin steht nur in der Datei."""
+    f = next((Path(__file__).parents[1] / "alembic" / "versions").glob(f"{rev}_*.py"))
+    return re.search(r'^down_revision = "(\w+)"', f.read_text(), re.M)[1]
 
 
 def test_vorhandene_namespaces_bekommt_wer_zuletzt_schrieb(old_db):

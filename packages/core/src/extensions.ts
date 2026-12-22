@@ -55,6 +55,8 @@ export interface ExtRecordRow {
   data: string | null;
   /** Name des Dienstkontos (Migration 0033); fehlt bei Zeilen von älteren Servern */
   source_name?: string | null;
+  /** 1: Ein Knopf nennt dem Plugin meine Kennung; NULL oder fehlend (ältere Server, Dienste ohne Plugin): nichts dazu sagen */
+  names_sender?: number | null;
 }
 
 /** ID einer Zeile wie `integrations.record_id`: Namespace, Typ und Schlüssel bestimmen sie. */
@@ -140,14 +142,14 @@ export function parseExtMenu(data: string | Record<string, unknown> | null): Ext
 const sourceOf = (r: ExtRecordRow): string => r.source_name || r.namespace;
 
 /** Zeilen eines Typs auslesen und sortieren (Reihenfolge, dann Titel); Ungültiges fällt weg. */
-export function extBlocks(rows: ExtRecordRow[], type: 'ui.card' | 'ui.section'): (ExtBlock & { id: string; namespace: string; source: string })[] {
+export function extBlocks(rows: ExtRecordRow[], type: 'ui.card' | 'ui.section'): (ExtBlock & { id: string; namespace: string; source: string; namesSender: boolean })[] {
   return rows
     .filter((r) => r.type === type)
     .map((r) => {
       const b = parseExtBlock(r.data);
-      return b ? { ...b, id: r.id, namespace: r.namespace, source: sourceOf(r) } : null;
+      return b ? { ...b, id: r.id, namespace: r.namespace, source: sourceOf(r), namesSender: r.names_sender === 1 } : null;
     })
-    .filter((b): b is ExtBlock & { id: string; namespace: string; source: string } => !!b)
+    .filter((b): b is ExtBlock & { id: string; namespace: string; source: string; namesSender: boolean } => !!b)
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'de'));
 }
 

@@ -12,10 +12,12 @@ import { Alert, Linking, Platform, Share, View } from 'react-native';
 import { useAllTerms, useClubConfig, useModule } from '../src/club-config';
 import { useBranding, useTerms } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
+import { SAME_ORIGIN } from '../src/config';
 import { useIsClubAdmin, useProfile } from '../src/data';
 import { lookOf, useCalm, useDisplay } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMyPlugins } from '../src/plugins/data';
+import { pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
 import { openLink } from '../src/ui/club-links';
@@ -267,6 +269,12 @@ export default function Profile() {
           : tr(`profile.display.scheme.${prefs.scheme}`),
   });
 
+  const devicesHint = SAME_ORIGIN
+    ? tr('profile.devicesOpenHint')
+    : pushSupport() === 'unsupported'
+      ? tr('profile.devices.app.listHint')
+      : tr('profile.devices.app.openHint');
+
   return (
     <Screen testID="profile">
       <ScreenHeader title={tr('nav.profile')} />
@@ -286,7 +294,7 @@ export default function Profile() {
               testID="profile-devices-open"
               icon={Smartphone}
               title={tr('profile.devicesOpen')}
-              hint={tr('profile.devicesOpenHint')}
+              hint={devicesHint}
               onPress={() => router.push('/profil/geraete')}
             />
           </View>

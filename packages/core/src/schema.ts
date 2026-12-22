@@ -263,6 +263,8 @@ const message = new Table(
     expires_at: column.text,
     /** Systemnachricht, z. B. `ttl_changed` (body = Tage, `0` = aus) */
     system_type: column.text,
+    /** JSON: Karte zum ersten Link (`parseLinkPreview`), vom Server geholt */
+    link_preview: column.text,
   },
   { indexes: { conv: ['conversation_id', 'created_at'] } },
 );
@@ -507,11 +509,19 @@ const extension_record = new Table(
     owner_id: column.text,
     data: column.text,
     source_name: column.text,
+    /** 1: von einem Plugin mit Identität, ein Knopf nennt ihm meine Kennung; fehlt bei älteren Servern */
+    names_sender: column.integer,
     created_at: column.text,
     updated_at: column.text,
   },
   { indexes: { owner: ['owner_type', 'owner_id'], type: ['type'] } },
 );
+
+/**
+ * Datensätze von Plugins, die ich selbst verfasst habe (`id` = `extension_record.id`). `extension_record` nennt die
+ * verfassende Person absichtlich nicht. Der Sync liefert nur `id`; `created_at` steht hier, weil eine Tabelle eine Spalte braucht.
+ */
+const extension_record_own = new Table({ created_at: column.text });
 
 /** Lokal: weggeklickte Hinweise (ID des Fensters bzw. Hinweises). */
 const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: true });
@@ -573,6 +583,7 @@ export const AppSchema = new Schema({
   maintenance_window,
   system_notice,
   extension_record,
+  extension_record_own,
   dismissed_banner,
   club_setting,
 });

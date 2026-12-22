@@ -23,7 +23,7 @@ Revision ID: 0052
 from alembic import op
 
 revision = "0052"
-down_revision = "0047"
+down_revision = "0058"
 
 SCHEMA = """
 CREATE TABLE service_namespace (
@@ -178,10 +178,18 @@ $$
   SELECT p.id, p.slug, p.status, p.account_id, p.scopes, p.connect_hosts, p.service_url, p.public, v.id, v.version,
          v.manifest,
          ARRAY(SELECT g.rudel_id FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
-               WHERE g.plugin_id = p.id AND r.visibility <> 'private' ORDER BY g.rudel_id)
+               WHERE g.plugin_id = p.id AND r.visibility <> 'private' AND r.archived_at IS NULL ORDER BY g.rudel_id)
   FROM plugin p JOIN plugin_version v ON v.id = p.active_version
   WHERE p.status = 'enabled' AND (p_slug IS NULL OR p.slug = p_slug) AND (p_account IS NULL OR p.account_id = p_account)
   ORDER BY p.slug
+$$;
+
+-- Kurznamen abgeschalteter Plugins: Ihre Karten liegen noch auf den Geräten, die App blendet sie damit aus. Ein
+-- gewöhnliches Dienstkonto steht nie darin.
+CREATE FUNCTION cf_plugins_off() RETURNS text[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT ARRAY(SELECT slug FROM plugin WHERE status = 'disabled' ORDER BY slug)
 $$;
 
 -- Kennung einer Person für ein Plugin, beim ersten Mal angelegt. Immer nur eine der beiden je Aufruf. NULL, wenn das
@@ -267,7 +275,7 @@ $$
                                 WHERE mr.club_role_id = r.club_role AND mr.member_id = m.id))))),
     'groups', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name) ORDER BY r.name, r.id), '[]')
                FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
-               WHERE g.plugin_id = p.id AND r.visibility <> 'private'),
+               WHERE g.plugin_id = p.id AND r.visibility <> 'private' AND r.archived_at IS NULL),
     'token_expires_at', (SELECT t.expires_at FROM service_token t WHERE t.id = p_token AND t.account_id = p.account_id))
   FROM plugin p WHERE p.account_id = cf_integration() AND p.status = 'enabled'
 $$;
@@ -319,6 +327,7 @@ $$;
 EXECUTE = {
     "cf_integration_namespace(text, boolean)": "cf_api",
     "cf_plugins(text, uuid)": "cf_api, cf_worker",
+    "cf_plugins_off()": "cf_api",
     "cf_plugin_subject(uuid, uuid, boolean)": "cf_api, cf_worker",
     "cf_plugin_member(uuid, uuid)": "cf_api, cf_worker",
     "cf_plugin_member_roles(uuid, uuid)": "cf_api, cf_worker",

@@ -82,8 +82,10 @@ _TABLE = (
                         "when.")),
     Scope("members:read", "read",
           Label("Mitglieder lesen", "Read members"),
-          Label("Namen und Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; dazu die Mitglieds-ID.",
-                "Names and fields shared with all members, without people blocked from the app; also the member ID.")),
+          Label("Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle "
+                "Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen.",
+                "The plugin can read the names in the member directory, plus fields shared with all members and the "
+                "member ID, without people blocked from the app.")),
     Scope("members:external_id", "read",
           Label("Kennung aus der Mitgliederverwaltung lesen", "Read the ID from the member administration"),
           Label("Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen.",
@@ -201,6 +203,7 @@ WEBHOOKS: dict[str, str | None] = {
     "ExtensionAction": None,
     # neu mit dem Plugin-System (§ 8)
     "ExtensionSubmitted": None,
+    "ExtensionDeleted": None,
     "BotMentioned": "chat:mentions",
     "MemberDeactivated": None,
     "MemberAnonymized": None,
@@ -208,6 +211,33 @@ WEBHOOKS: dict[str, str | None] = {
     "PluginSettingsChanged": None,
     "PluginUninstalled": None,
 }
+# Dieselben Ereignisse in Worten für die Freigabe: „Der Dienst erfährt, wenn …“ (Schlüssel wie in `WEBHOOKS`)
+EVENTS: dict[str, Label] = {
+    "EventCreated": Label("Termin angelegt", "event created"),
+    "EventUpdated": Label("Termin geändert", "event changed"),
+    "EventDeleted": Label("Termin gelöscht", "event deleted"),
+    "OccurrenceChanged": Label("einzelner Termin einer Serie geändert", "single date changed"),
+    "OccurrenceRescheduled": Label("einzelner Termin verschoben", "single date moved"),
+    "OccurrenceCancelled": Label("einzelner Termin abgesagt", "single date cancelled"),
+    "OccurrenceUncancelled": Label("Absage zurückgenommen", "cancellation withdrawn"),
+    "OccurrenceDeleted": Label("einzelner Termin gelöscht", "single date deleted"),
+    "CommitmentChanged": Label("Zusage oder Absage zu einem Termin", "response to an event"),
+    "NewsPublished": Label("Neuigkeit veröffentlicht", "news post published"),
+    "RudelMemberJoined": Label("Mitglied {a.dat} beigetreten", "member joined {a.acc}"),
+    "RudelMemberAdded": Label("Mitglied zu {a.dat} hinzugefügt", "member added to {a.acc}"),
+    "RudelMemberLeft": Label("Mitglied hat {a.acc} verlassen", "member left {a.acc}"),
+    "ExtensionAction": Label("Knopf in einer Karte des Plugins gedrückt", "button in a card of the plugin pressed"),
+    "ExtensionSubmitted": Label("Eintrag im Plugin angelegt oder geändert", "entry in the plugin added or changed"),
+    "ExtensionDeleted": Label("Eintrag im Plugin gelöscht", "entry in the plugin deleted"),
+    "BotMentioned": Label("Plugin im Chat erwähnt", "plugin mentioned in a chat"),
+    "MemberDeactivated": Label("Mitglied ausgetreten", "member left the club"),
+    "MemberAnonymized": Label("Mitglied gelöscht", "member deleted"),
+    "ConsentRevoked": Label("Zustimmung zum Plugin entzogen", "consent to the plugin withdrawn"),
+    "PluginSettingsChanged": Label("Einstellungen des Plugins geändert", "plugin settings changed"),
+    "PluginUninstalled": Label("Plugin entfernt", "plugin removed"),
+}
 # Bekommt jeder Dienst eines Plugins, auch ohne sie zu nennen: Ohne sie bliebe Gelöschtes beim Plugin stehen
 ALWAYS_SENT = frozenset({"MemberDeactivated", "MemberAnonymized", "ConsentRevoked", "PluginSettingsChanged",
-                         "PluginUninstalled"})
+                         "PluginUninstalled", "ExtensionDeleted"})
+# Was ein Dienst noch bekommt, den die aktive Fassung nicht mehr hat, bis nichts mehr aussteht (`jobs.end_hooks`)
+LAST_SENT = ALWAYS_SENT - {"PluginSettingsChanged"}

@@ -162,6 +162,11 @@
         "label": "Google-Kalender",
         "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“",
         "off": "Was schon übertragen ist, bleibt in Google stehen."
+      },
+      "link_previews": {
+        "label": "Linkvorschau",
+        "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer (standardmäßig aus)",
+        "off": "Für neue Links entstehen keine Vorschauen. Vorhandene bleiben."
       }
     }
   },
@@ -564,6 +569,7 @@
       "member_identity_unlink": "Konto-Verknüpfung entfernt",
       "plugin_upload": "Plugin hochgeladen",
       "plugin_approve": "Plugin freigegeben",
+      "plugin_reject": "Plugin-Fassung nicht übernommen",
       "plugin_activate": "Plugin-Fassung aktiviert",
       "plugin_update": "Plugin geändert",
       "plugin_public": "Plugin öffentlich oder nicht öffentlich geschaltet",
@@ -1072,7 +1078,8 @@
       "title": "Link per Mail",
       "noSmtp": "Ohne Mailversand (SMTP) bekommt niemand einen Link. Die Technik richtet ihn in der Umgebung des Servers ein.",
       "sources": "Diese Adressen bekommen einen Link",
-      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link."
+      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link.",
+      "required": "Google oder Microsoft ist aktiv. Dann muss es auch den Link per Mail geben, für alle ohne ein solches Konto."
     },
     "source": {
       "primary": "Hauptadresse",
@@ -1140,20 +1147,31 @@
     "reviewNew": "Vor der Installation prüfen",
     "reviewUpdate": "Fassung {version} wartet auf deine Freigabe",
     "reviewUpdateHelp": "Bis dahin läuft {version} weiter. Neu ist:",
-    "reviewOther": "Die neue Fassung braucht ein Recht, das bisher nicht erteilt ist.",
+    "reviewOther": "Die neue Fassung braucht deine Entscheidung, zum Beispiel über ein Recht, das bisher nicht erteilt ist.",
     "about": "Was das Plugin tut",
     "rights": "Rechte",
     "rightsNone": "Das Plugin verlangt keine Rechte.",
     "required": "Pflicht",
     "optional": "Freiwillig",
     "connect": "Verbindungen der Plugin-Seiten",
-    "connectHelp": "Diese Server darf das Plugin im Browser der Mitglieder ansprechen. Nur Ausgewähltes ist erlaubt.",
+    "connectHelp": "Diese Server nennt das Plugin als Ziel seiner Seiten. Der Browser sperrt andere, aber nicht lückenlos: Was das Plugin lesen darf, kann trotzdem nach außen gelangen.",
     "ownHost": "eigene Adresse, nicht erlaubt",
     "roles": "Rollen",
     "rolesHelp": "Ordne den Rollen des Plugins Vereinsrollen oder einzelne Personen zu. Vereins-Admins haben immer die Rolle „Vereins-Admins“.",
     "people": "Person für „{role}“ suchen",
     "noClubRoles": "Der Verein hat noch keine Rollen angelegt.",
-    "groupsHelp": "Für diese {groups} darf das Plugin Daten je Person lesen. Ohne Auswahl bekommt es keine.",
+    "groupsHelp": {
+      "scopes": "Zusagen lesen, {events} und Neuigkeiten anlegen und im Chat schreiben darf das Plugin nur für die ausgewählten {groups}, soweit es das Recht dazu hat. Ohne Auswahl gar nicht.",
+      "records": "Datensätze des Plugins lassen sich nur für die ausgewählten {groups} und ihre {events} anlegen und ändern, zur eigenen Person nur als Mitglied einer davon oder mit einer Rolle des Plugins. Gibt es eine Auswahl, gehen auch {events} für den ganzen Verein. Vorhandene Datensätze lassen sich weiter lesen und löschen.",
+      "recordsAll": "Datensätze darf das Plugin im ganzen Verein anlegen und ändern.",
+      "recordsNone": "Ohne Auswahl lassen sich nirgends Datensätze anlegen oder ändern.",
+      "clubWarn": "Mit Beschränkung kann niemand mehr etwas für den ganzen Verein eintragen: {names}.",
+      "clubOff": "Für den ganzen Verein kann so niemand etwas eintragen: {names}.",
+      "readAll": "Die Auswahl gilt nicht fürs Lesen: Was das Plugin nach seinen Rechten lesen darf, liest es im ganzen Verein, außer aus privaten Bereichen."
+    },
+    "groupsHidden": "Weitere ausgewählte sind inzwischen privat oder archiviert: {count}. Sie zählen nicht mehr als Freigabe, die Einschränkung bleibt aber bestehen.",
+    "groupsHiddenRemove": "Aus der Auswahl nehmen",
+    "forward": "Was dieses Plugin lesen darf, kann es auch weitergeben.",
     "serviceUrl": "Adresse des Dienstes",
     "serviceUrlHelp": "Nur https, öffentlich erreichbar. Die Adresse nennt der Herausgeber.",
     "approve": "Freigeben und aktivieren",
@@ -1220,7 +1238,7 @@
       "package": "Das Plugin bringt erstmals eigene Seiten mit eigenem Programmcode mit.",
       "service": "Der Dienst des Plugins ist neu oder läuft woanders.",
       "scope": "Recht: {name}",
-      "webhook": "Der Dienst erfährt vom Ereignis {name}.",
+      "webhook": "Der Dienst erfährt jetzt auch: {name}.",
       "egress": "Der Dienst möchte {name} erreichen.",
       "connect": "Die Plugin-Seiten möchten {name} ansprechen.",
       "page": "Eine Seite bettet {name} ein.",
@@ -1230,7 +1248,10 @@
       "owner": "„{name}“ hängt jetzt an etwas anderem, lesen können es dadurch andere Personen.",
       "sync": "„{name}“ liegt jetzt auch offline auf den Geräten.",
       "read": "„{name}“ lesen dürfen auch: {who}.",
-      "write": "„{name}“ schreiben dürfen auch: {who}."
+      "write": "„{name}“ schreiben dürfen auch: {who}.",
+      "name": "Das Plugin heißt jetzt „{name}“.",
+      "publisher": "Der Herausgeber ist jetzt {name}.",
+      "serviceRemoved": "Das Plugin hat keinen Dienst mehr. Der bisherige behält die Daten, die er schon hat. Offene Löschhinweise bekommt er noch, spätere nicht. Bitte den Betreiber selbst, die Daten zu löschen."
     },
     "who": {
       "author": "wer es eingetragen hat",
@@ -1247,9 +1268,20 @@
       "external": "Schickt Daten an einen Dienst außerhalb von clubforge.",
       "proxied": "Nutzt einen eigenen Dienst auf diesem Server.",
       "egress": "Der Dienst möchte erreichen: {hosts}. Das gibt der Betrieb des Servers frei.",
-      "webhooks": "Der Dienst erfährt von: {events}.",
+      "webhooks": "Der Dienst erfährt: {events}.",
       "collection": "Speichert „{name}“. Lesen: {read}. Schreiben: {write}.",
-      "stats": "Statistik sehen: {who}."
-    }
+      "stats": "Statistik sehen: {who}.",
+      "identityNamed": "Erkennt Mitglieder an einer Kennung, die nur dieses Plugin hat. Mit seinen Rechten kann es auch ihre Namen erfahren.",
+      "always": "Damit der Dienst Daten rechtzeitig löscht, erfährt er immer: {events}."
+    },
+    "activeOff": "{name} {version} ist übernommen, das Plugin bleibt aber abgeschaltet.",
+    "reject": "Nicht übernehmen",
+    "rejectConfirm": "Wartende Fassung verwerfen",
+    "rejected": "Fassung {version} wird nicht übernommen.",
+    "serviceUrlChoice": "Das Plugin nennt eine neue Adresse für seinen Dienst. Welche soll gelten? An sie gehen Ereignisse zu Mitgliedern.",
+    "serviceUrlCurrent": "Bisherige: {url}",
+    "serviceUrlSuggested": "Neue: {url}",
+    "groupsBound": "Nur ausgewählte {groups}",
+    "groupsUnbound": "Keine Beschränkung"
   }
 }

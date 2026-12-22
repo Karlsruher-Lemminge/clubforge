@@ -57,5 +57,10 @@
   "plugin_scope_required": "The plugin does not work without these permissions: {scopes}",
   "plugin_scope_alone": "These permissions only work together with another one: {scopes}",
   "plugin_scope_conflict": "These permissions rule out ones granted earlier: {scopes}",
-  "plugin_group_not_allowed": "Private and archived {other} cannot be allowed"
+  "plugin_group_not_allowed": "Private and archived {other} cannot be allowed",
+  "plugin_quota": "At most {rows} records and {mb} MB per plugin",
+  "plugin_sync_quota": "At most {rows} records and {mb} MB per plugin; records deleted by members count for 30 days",
+  "plugin_removed_quota": "You have already deleted {max} entries here in the last 30 days. You can add new ones once the oldest of them are 30 days old.",
+  "plugin_owner_quota": "At most {max} records in the same place",
+  "plugin_sync_fixed": "These collections are already on members' devices and cannot be switched to sync: false: {names}. Please add a new collection instead"
 }

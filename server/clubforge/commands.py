@@ -35,6 +35,7 @@ from .db import engine, tx
 from .errors import Problem, readable, say
 from .ids import stable, uuid7
 from .outbox import emit
+from .plugins import records as record_cmds
 
 router = APIRouter(prefix="/api/v1/commands")
 log = logging.getLogger("clubforge.commands")
@@ -326,6 +327,7 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **news_cmds.HANDLERS,  # type: ignore[dict-item]
     # Knopf in einem Anzeige-Baustein einer Integration (SPEC-plattform § 4.4)
     **integration_cmds.HANDLERS,  # type: ignore[dict-item]
+    **record_cmds.HANDLERS,  # type: ignore[dict-item]
     # Anhänge, Bilder und Strecken (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04)
     **file_cmds.HANDLERS,  # type: ignore[dict-item]
 }
