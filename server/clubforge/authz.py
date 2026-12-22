@@ -383,16 +383,17 @@ class Visibility:
                 and self.ds.rows["rudel"][g]["archived_at"] is None}
 
     def plugin_may(self, m: UUID, pid: UUID, collection: str, right: str, owner_type: str, owner_id: UUID | None,
-                   author: UUID | None) -> bool:
+                   author: UUID | None, *, named: bool = True) -> bool:
         """Darf m einen Datensatz lesen (`read`), ändern (`write`), anlegen (`create`) oder löschen (`delete`)? Private
         Gruppen und Termine gibt es für ein Plugin nicht, auch nicht über eine Person, die sie sieht. Die Freigabe
-        begrenzt nur Anlegen und Ändern; eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe."""
+        begrenzt nur Anlegen und Ändern; eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe.
+        `named=False`: über eine Plugin-Seite ohne Zustimmung, dann zählt Eigenes nur beim Anlegen."""
         r = self.ds.rows
         me, c = r["member"].get(m), self._manifest(pid).get("collections", {}).get(collection)
         if c is None or c["owner"] != owner_type or not me or me["status"] != "active" or me["app_blocked_at"]:
             return False
         create, club = right == "create", self.is_club_admin(m)
-        rights = set(c["read" if right == "read" else "write"])
+        rights, named = set(c["read" if right == "read" else "write"]), named or create
         by_role = bool(rights & {f"role:{x}" for x in self.plugin_roles(m, pid)})
         allowed = self.plugin_groups(pid) if right in ("write", "create") else None
 
@@ -412,7 +413,7 @@ class Visibility:
                     return False
                 if allowed is not None and not (by_role and allowed) and not allowed & set(self.memberships[m]):
                     return False
-                viewer = owner_id == m
+                viewer = owner_id == m and named
             case "rudel":
                 x = r["rudel"].get(owner_id)
                 if not group_ok(owner_id) or (create and x["archived_at"]):
@@ -432,9 +433,9 @@ class Visibility:
                 editor = viewer and (club or ev["created_by"] == m or m in self.responsibles[eid]
                                      or bool(targets & self.admin_of[m])
                                      or (single and owner_id in self.occ_responsible[m]))
-        if right == "delete" and author == m:
+        if right == "delete" and author == m and named:
             return True
-        own = author == m and (right == "read" or owner_type != "member" or viewer) and (not create or viewer)
+        own = author == m and named and (right == "read" or owner_type != "member" or viewer) and (not create or viewer)
         return ((viewer and "viewers" in rights) or (editor and "editors" in rights) or (own and "author" in rights)
                 or by_role)
 

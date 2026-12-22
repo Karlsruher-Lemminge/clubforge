@@ -429,8 +429,10 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
         _check_type(plugin, namespace, type_)
         if plugin is not None and body.owner_type == "member":
             body.owner_id = registry.known_member(conn, plugin.id, body.owner_id)
-        if not conn.execute(text("SELECT cf_integration_owner_ok(:t, :o)"),
-                            {"t": body.owner_type, "o": body.owner_id}).scalar_one():
+        # für ein Plugin dazu die Freigabe des Vereins-Admins, wie bei Datensätzen
+        if not conn.execute(text("""SELECT cf_integration_owner_ok(:t, :o)
+                                      AND (CAST(:p AS uuid) IS NULL OR cf_plugin_service_owner(:p, :t, :o))"""),
+                            {"t": body.owner_type, "o": body.owner_id, "p": plugin and plugin.id}).scalar_one():
             raise Problem(422, "invalid_owner", "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt")
         _own_namespace(conn, namespace, claim=True)
         # Zählen und Einfügen unter einem Lock je Namespace, damit gleichzeitige Anfragen die Grenzen nicht überholen

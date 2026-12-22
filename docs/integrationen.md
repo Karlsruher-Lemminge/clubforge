@@ -112,7 +112,8 @@ Formular der App abschickt, nennt damit sich, nicht andere. Schickt der Dienst d
 Person stehen; leer wird das Feld, wenn es in `data` fehlt. Felder, die ein Formular des Plugins als `member` führt, nehmen
 eine Kennung an. Mit `version` ändert der Dienst nur die Fassung, die er kennt (sonst `409 version_conflict`). Grenzen: 64 KB je
 Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000 Datensätze, 2 MB und 50 an derselben Stelle
-(von Mitgliedern gelöschte zählen 30 Tage lang zu den 5000; nach 500 gelöschten legt eine Person dort nichts Neues an).
+(von Mitgliedern gelöschte zählen 30 Tage lang zu den 5000). Eine Person hat höchstens 500 Einträge je Plugin, solche
+gelöschten mitgezählt.
 Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` ist nur gesetzt, wenn
 der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat, sonst `null`.
 
@@ -126,7 +127,14 @@ Der Dienst dieses Plugins bekommt ihn, auch ohne ihn zu abonnieren, und löscht 
 Ein neues Plugin ist auf Gruppen beschränkt, bis ein Vereins-Admin das ausdrücklich aufhebt; ohne freigegebene Gruppe legt
 es nirgends etwas an. Mit freigegebenen Gruppen legt es nur an diesen Gruppen, an deren Terminen, an Terminen des
 ganzen Vereins und an ihren Mitgliedern etwas an oder ändert es, nicht am Verein. Was schon da ist, bleibt lesbar und
-löschbar. Private Gruppen sind immer ausgeschlossen.
+löschbar. Private Gruppen sind immer ausgeschlossen. Dasselbe gilt für Karten und andere Erweiterungsdaten, die der Dienst
+eines Plugins über `/ext/…` anlegt oder ändert. **Lesen** begrenzt die Freigabe nicht: Termine, Mitglieder und Webhooks bekommt
+der Dienst im Rahmen seiner Rechte aus dem ganzen Verein. `GET /plugin` nennt die Gruppen in `groups`: `null` heißt
+unbeschränkt, `[]` nirgends.
+
+Eine Plugin-Seite erfährt ohne Zustimmung der Person nicht, welche Datensätze von ihr sind: `mine` ist `null`, Eigenes verhält
+sich wie Fremdes, und wo nur Eigenes zu lesen wäre, kommt `403 consent_required`. Wiederholt sie ein Anlegen mit derselben
+`id`, heißt `409 record_id_taken`: Der erste Versuch ist angekommen.
 
 ### Anzeige-Bausteine (Version 1)
 
