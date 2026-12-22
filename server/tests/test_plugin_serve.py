@@ -56,6 +56,24 @@ def test_unbekanntes_mit_denselben_kopfzeilen(owner, client, slug, path):  # noq
     assert "*" not in r.headers["content-security-policy"]
 
 
+def test_nur_im_rahmen(owner, client, slug):  # noqa: F811
+    """Als eigene Seite trüge das Paket die Adresse des Vereins, etwa für eine nachgebaute Anmeldung. Auch eine
+    Kopie im Zwischenspeicher des Browsers hilft nicht: Sie wird nachgefragt."""
+    install(owner, slug)
+    url = f"/plugins/{slug}/1.0.0/index.html"
+    r = client.get(url, headers={"Sec-Fetch-Dest": "iframe"})
+    assert r.status_code == 200 and "Sec-Fetch-Dest" in r.headers["vary"]
+    for extra in ({}, {"If-None-Match": r.headers["etag"]}):
+        top = client.get(url, headers={"Sec-Fetch-Dest": "document", **extra})
+        assert (top.status_code, top.text) == (404, "Nicht gefunden") and "Sec-Fetch-Dest" in top.headers["vary"]
+        only_package_headers(top, package_headers(APP, SYNC, slug, "1.0.0"))
+    # Ältere Browser schicken die Kopfzeile nicht: Dann hält nur die Sandbox der Antwort selbst
+    old = client.get(url)
+    assert old.status_code == 200
+    sandbox = csp(old)["sandbox"].split()
+    assert sandbox == ["allow-scripts", "allow-forms", "allow-downloads"]
+
+
 def test_abgeschaltet_gibt_es_nichts(owner, client, slug):  # noqa: F811
     pid, _ = install(owner, slug)
     url = f"/plugins/{slug}/1.0.0/index.html"
