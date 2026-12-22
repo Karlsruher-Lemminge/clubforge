@@ -189,7 +189,6 @@ test('„Alle offenen“ filtert auch, wenn der Kalender zweispaltig ist', async
     await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'false');
   } finally {
     await ctx.close();
-    for (const f of all) await drop(f);
   }
 });
 
@@ -212,7 +211,6 @@ test('„Ohne Antwort“ über die Adresse, zweispaltig in der Ansicht „Minima
     await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'false');
   } finally {
     await ctx.close();
-    await drop(f);
   }
 });
 
