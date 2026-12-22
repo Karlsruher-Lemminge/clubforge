@@ -15,6 +15,7 @@ Gilt für alle Stränge. Entwürfe: [Push, Diagnose, Store](../specs/2026-12-22-
 | S3 App-Konto | `feat/konto` | Push § 4.4 | `0050_app_konto` | `konto` |
 | A Anwesenheit | `feat/anwesenheit` | Push § 5 | `0051_attendance` | `anwesenheit` |
 | P1 Nachtrag: Push an mehrere Geräte | `feat/gateway` | Push § 2 | `0058` (0052–0057 gehören den Plugins) | `gateway` |
+| P2 Nachtrag: Abos beim Beenden der Sitzungen löschen | `feat/pushapp` | Push § 2.3 | `0059` | – |
 | F Startseite und Navigation | `feat/startseite` | Startseite, Schritte 1 bis 3 und 5 | – | `startseite` |
 | F4 Termin neben der Liste, Schnellsuche | `feat/schnellsuche`, ab F Schritt 1 | Startseite, Schritt 4 | – | – |
 | W0 Plugin-Verträge | `feat/plugin0` | Plugin § 12 Welle 0 | – | – |
