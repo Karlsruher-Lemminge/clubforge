@@ -68,7 +68,7 @@ def test_neuinstallation_derselben_fassung_liefert_die_neue_datei(client, slug):
     def put(code: str) -> None:
         ok(upload_zip(client, doc, {**pages(doc), "app.js": code}), 201)
         service = {"service_url": URL} if doc["service"]["mode"] == "external" else {}
-        ok(call(client, "POST", f"/{slug}/approve", json={"scopes": doc["scopes"], **service}))
+        ok(call(client, "POST", f"/{slug}/approve", json={"scopes": doc["scopes"], "groups_bound": True, **service}))
 
     put("alt")
     old = client.get(url)

@@ -56,6 +56,8 @@ on('eigen', () => call('ui.openExternal', { url: new URL('/profil', location.hre
 for (const [id, method, params] of [['falle-token', 'identity.token', {}], ['falle-link', 'ui.openExternal', { url: 'https://example.org/falle' }]])
   on(id, async () => (addEventListener('pointerdown', () => call(method, params).then(() => show('falle', 'ja'), (x) => show('falle', 'Fehler ' + x.message)), { once: true, capture: true }), 'bereit'));
 on('zwei-links', async () => { for (const n of [1, 2]) await call('ui.openExternal', { url: 'https://example.org/' + n }); return 'beide'; });
+on('anlegen', async () => { const r = await call('records.put', { collection: 'groesse', owner: { type: 'member' }, data: { wert: 'M' } }); return [r.mine, r.author === null, r.owner.id === null]; });
+on('eigene', async () => (await call('records.list', { collection: 'groesse', mine: true })).records.map((r) => [r.mine, r.data.wert]));
 on('toast', () => call('ui.toast', { text: 'Gespeichert' }));
 on('weiter', () => call('ui.navigate', { path: '/profil' }));
 on('api', async () => (await fetch('/api/v1/auth/token', { credentials: 'include' })).text());
@@ -63,7 +65,7 @@ parent.postMessage({ clubforge: 'plugin', type: 'hello', versions: [1], nonce: c
 `;
 
 const page = (extra = '') =>
-  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'weiter', 'api', 'eigen', 'falle-token', 'falle-link', 'zwei-links'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
+  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'weiter', 'api', 'eigen', 'falle-token', 'falle-link', 'zwei-links', 'anlegen', 'eigene'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
 
 const manifest = (slug: string) => ({
   manifest: 1, id: slug, version: '1.0.0', min_clubforge: '0.1.0', name: { de: 'Probe', en: 'Probe' },
@@ -75,6 +77,7 @@ const manifest = (slug: string) => ({
     { key: 'zugang', type: 'secret', label: { de: 'Zugang' } },
   ],
   pages: [{ id: 'start', title: { de: 'Startseite' }, kind: 'app', path: 'index.html' }],
+  collections: { groesse: { schema: { type: 'object', properties: { wert: { type: 'string', maxLength: 5 } } }, owner: 'member', read: ['author'], write: ['author'] } },
   service: { mode: 'external' },
 });
 
@@ -88,6 +91,10 @@ async function install(p: Page, slug: string): Promise<Locator> {
   await (await chooser).setFiles({ name: 'probe.zip', mimeType: 'application/zip', buffer: zip(files) });
   const card = p.getByTestId(`plugin-${slug}`);
   await card.getByTestId(`plugin-url-${slug}`).fill('https://dienst.example.org');
+  // `commitments:read` verlangt die Beschränkung; ohne Gruppe legte niemand etwas an
+  const groups = card.locator(`[data-testid^="plugin-group-${slug}-"]`);
+  await expect(groups.first()).toBeVisible({ timeout: 60_000 });
+  for (const g of await groups.all()) await g.click();
   await card.getByTestId(`plugin-approve-${slug}`).click();
   await expect(card.getByTestId('token-value')).toContainText('cfi_');
   return card;
@@ -116,6 +123,13 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) =
   await frame.locator('#api').click();
   await expect(frame.locator('#api-out')).toContainText('Fehler');
 
+  // Ohne Zustimmung erkennt die Seite nichts Eigenes, erfährt aber, dass Fragen lohnt; die Brücke fragt nicht selbst
+  await frame.locator('#anlegen').click();
+  await expect(frame.locator('#anlegen-out')).toHaveText('[null,true,true]');
+  await frame.locator('#eigene').click();
+  await expect(frame.locator('#eigene-out')).toHaveText('Fehler consent_required');
+  await expect(p.getByTestId('plugin-consent')).toHaveCount(0);
+
   // Nein gibt kein Token, Ja genau eines für drei Aufrufe
   await frame.locator('#token').click();
   await expect(p.getByTestId('plugin-consent')).toContainText('Deinen Namen');
@@ -128,6 +142,8 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) =
   await expect(frame.locator('#token-out')).toHaveText('Fehler consent_denied');
   await p.waitForTimeout(500);
   await expect(p.getByTestId('plugin-consent')).toHaveCount(0);
+  await frame.locator('#eigene').click();
+  await expect(frame.locator('#eigene-out')).toHaveText('Fehler consent_denied');
   await p.reload();
   await frame.locator('#token').click();
   await p.getByTestId('plugin-consent-allow').click();
@@ -135,6 +151,9 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) =
   await expect(frame.locator('#token-out')).toContainText('"gleich":1');
   await expect(frame.locator('#token-out')).toContainText(`"aud":"plugin:${slug}"`);
   await expect(frame.locator('#token-out')).not.toContainText('member_id');
+
+  await frame.locator('#eigene').click();
+  await expect(frame.locator('#eigene-out')).toHaveText('[[true,"M"]]');
 
   await frame.locator('#link').click();
   await expect(p.getByTestId('plugin-external-url')).toHaveText('https://example.org/seite?a=1');
