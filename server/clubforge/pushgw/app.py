@@ -195,6 +195,8 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
     per_ip_phone = RateLimit(120, 3600)
     per_phone = RateLimit(120, 60)  # über alle Vereine; Google drosselt ab 240 je Minute und Gerät
     per_phone_new = RateLimit(10, 3600)  # solange Apple oder Google das Ziel noch nie angenommen hat
+    # Anmeldungen je Ziel: Löschen und neu anlegen soll die Grenze je Gerät nicht zurücksetzen
+    per_target = RateLimit(10, 3600)
     per_phone_put = RateLimit(30, 3600)  # Token-Meldungen, jede neue löst eine Test-Mitteilung aus
 
     async def housekeeping() -> None:
@@ -249,7 +251,12 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
                 return problem(422, "unknown_app")
             if not relay.ready(target):
                 return problem(503, "transport_unavailable", {"Retry-After": "3600"})
-        device_id, token = store.create_device(body.platform, target)
+            if not per_target.allow(target.target):
+                return problem(429, "rate_limited", {"Retry-After": "3600"})
+        created = store.create_device(body.platform, target)
+        if created is None:
+            return problem(409, "too_many_devices")
+        device_id, token = created
         if phone:
             background.add_task(test_target, device_id)
         return {"device_id": device_id, "token": token}
@@ -269,9 +276,12 @@ def create_app(public_url: str | None = None, db_path: str | None = None, blocke
             return problem(422, "wrong_transport")
         if body.app_id not in apps:
             return problem(422, "unknown_app")
-        if not per_phone_put.allow(device.id):
+        target = body.value()
+        changed = device.target is None or device.target.target != target.target
+        if not per_phone_put.allow(device.id) or (changed and not per_target.allow(target.target)):
             return problem(429, "rate_limited", {"Retry-After": "3600"})
-        store.set_target(device.id, body.value())  # auch ohne Schlüssel im Gateway: das Gerät lebt
+        if not store.set_target(device.id, target):  # auch ohne Schlüssel im Gateway: das Gerät lebt
+            return problem(409, "too_many_devices")
         background.add_task(test_target, device.id)
 
     @app.delete("/v1/devices/me")

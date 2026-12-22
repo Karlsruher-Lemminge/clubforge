@@ -180,6 +180,8 @@ den Instanzen bleibt gleich, mit diesen Unterschieden:
   auch bei anderen `4xx` nach einigen Versuchen.
 - **Test-Mitteilung:** Neue und gewechselte Ziele prüft das Gateway unsichtbar (APNs `background`, FCM `validate_only`). Nimmt der
   Anbieter das Ziel an, gilt es als bestätigt; bis dahin 10 Nachrichten je Stunde, danach 120 je Minute und Gerät.
+- **Dasselbe Ziel** in höchstens 3 Geräten (`409 too_many_devices`) und 10 Anmeldungen je Stunde (`429`). Platz machen nur Geräte
+  ohne Endpunkt, die älter als eine Stunde sind.
 - **Instanz:** `push_gateway.py` fragt `/v1/info` stündlich ab; das Manifest meldet `push_gateway_transports` (`apns`, `fcm`).
 
 ## 4. Tests

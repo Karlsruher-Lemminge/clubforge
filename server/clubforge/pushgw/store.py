@@ -21,6 +21,10 @@ DEVICE_IDLE = 90 * 24 * 3600
 # Handys halten keine Verbindung, ihr Lebenszeichen ist die Token-Meldung beim Start der App. Wer Mitteilungen liest,
 # ohne die App zu öffnen, soll sie behalten; ungültige Ziele melden Apple und Google selbst.
 MOBILE_IDLE = 270 * 24 * 3600
+# Dasselbe Ziel in mehreren Geräten: kommt vor, wenn die App ihr Geräte-Token verliert, würde aber unbegrenzt die Grenze
+# je Gerät aushebeln. Benutzte Geräte weichen nie, sonst könnte ein fremdes Token das echte Gerät verdrängen.
+MAX_DEVICES_PER_TARGET = 3
+UNUSED_AFTER = 3600
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS device (
@@ -62,7 +66,8 @@ MIGRATIONS = (
      "ALTER TABLE device ADD COLUMN environment TEXT",
      "ALTER TABLE device ADD COLUMN app_id TEXT",
      "ALTER TABLE device ADD COLUMN target_at REAL",
-     "ALTER TABLE device ADD COLUMN confirmed_at REAL"),
+     "ALTER TABLE device ADD COLUMN confirmed_at REAL",
+     "CREATE INDEX device_target ON device(target)"),
 )
 
 
@@ -142,10 +147,13 @@ class Store:
 
     # ------------------------------------------------------------ Geräte
 
-    def create_device(self, platform: str, target: Target | None = None) -> tuple[str, str]:
+    def create_device(self, platform: str, target: Target | None = None) -> tuple[str, str] | None:
+        """ID und Token; `None`, wenn das Ziel schon zu viele Geräte hat (nur Handys)."""
         device_id, token = uuid.uuid4().hex, secrets.token_urlsafe(32)
         now = self._clock()
         with self._tx() as db:
+            if target and not self._room(db, target, device_id):
+                return None
             db.execute("""INSERT INTO device (id, token_hash, platform, transport, created_at, last_seen, target,
                           target_kind, environment, app_id, target_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                        (device_id, token_hash(token), platform, target.transport if target else "ws", now, now,
@@ -167,8 +175,22 @@ class Store:
         target = Target(*row[:5]) if row[1] is not None else None
         return Device(device_id, row[0], target, row[5] or 0.0, row[6] is not None)
 
-    def set_target(self, device_id: str, target: Target) -> None:
-        """Meldung der App bei jedem Start. Ein anderes Ziel muss sich neu bestätigen."""
+    def _room(self, db: sqlite3.Connection, target: Target, device_id: str) -> bool:
+        """Platz für ein weiteres Gerät mit diesem Ziel; dafür weichen nur ältere ohne Endpunkt."""
+        def count() -> int:
+            return db.execute("SELECT count(*) FROM device WHERE target = ? AND id <> ?",
+                              (target.target, device_id)).fetchone()[0]
+
+        if count() < MAX_DEVICES_PER_TARGET:
+            return True
+        db.execute("""DELETE FROM device WHERE target = ? AND id <> ? AND created_at < ?
+                      AND NOT EXISTS (SELECT 1 FROM endpoint e WHERE e.device_id = device.id)""",
+                   (target.target, device_id, self._clock() - UNUSED_AFTER))
+        return count() < MAX_DEVICES_PER_TARGET
+
+    def set_target(self, device_id: str, target: Target) -> bool:
+        """Meldung der App bei jedem Start. Ein anderes Ziel muss sich neu bestätigen. `False`, wenn das Ziel schon zu
+        viele andere Geräte hat; dann bleibt das alte."""
         now = self._clock()
         with self._tx() as db:
             # Bei einem bestätigten Ziel zählt die Umgebung nicht als Änderung: Meldet die App sie falsch, hat das
@@ -176,11 +198,14 @@ class Store:
             if db.execute("""UPDATE device SET target_at = ?, last_seen = ?
                              WHERE id = ? AND target = ? AND app_id = ? AND confirmed_at IS NOT NULL""",
                           (now, now, device_id, target.target, target.app_id)).rowcount:
-                return
+                return True
+            if not self._room(db, target, device_id):
+                return False
             db.execute("""UPDATE device SET transport = ?, target = ?, target_kind = ?, environment = ?, app_id = ?,
                           target_at = ?, last_seen = ?, confirmed_at = NULL WHERE id = ?""",
                        (target.transport, target.target, target.target_kind, target.environment, target.app_id, now,
                         now, device_id))
+        return True
 
     def confirm(self, device_id: str, target: str, environment: str) -> None:
         """Der Anbieter hat das Ziel in dieser Umgebung angenommen."""

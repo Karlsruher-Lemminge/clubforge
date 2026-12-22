@@ -268,6 +268,50 @@ def test_phone_has_no_stream(gw):
         connect(gw.base.replace("http", "ws") + "/v1/stream", additional_headers=Phone(gw).h, open_timeout=5)
 
 
+def test_devices_per_target_are_limited(gw):
+    """Dasselbe Token mit vielen Geräten würde die Grenze je Gerät aushebeln. Wer ein fremdes Token kennt, darf das
+    echte Gerät dabei nicht verdrängen."""
+    real = Phone(gw)
+    same = {"target": real.body["target"]}
+    others = [Phone(gw, **same) for _ in range(2)]
+    r = gw.http.post("/v1/devices", json=body(**same))
+    assert (r.status_code, r.json()["code"]) == (409, "too_many_devices")
+    foreign = Phone(gw)
+    r = foreign.put(**same)  # auch nicht über einen Token-Wechsel
+    assert (r.status_code, r.json()["code"]) == (409, "too_many_devices")
+    assert foreign.device.target.target == foreign.body["target"]
+    assert real.send() == ("ok", "") and real.put().status_code == 204
+    assert gw.http.delete("/v1/devices/me", headers=others[0].h).status_code == 200
+    assert Phone(gw, **same).send() == ("ok", "")
+
+
+def test_registrations_per_target_are_limited(gw):
+    """Löschen und neu anlegen setzt die Grenze je Gerät nicht beliebig oft zurück."""
+    b = body()
+    for _ in range(10):
+        r = gw.http.post("/v1/devices", json=b)
+        assert r.status_code == 201
+        gw.http.delete("/v1/devices/me", headers={"Authorization": f"Bearer {r.json()['token']}"})
+    assert gw.http.post("/v1/devices", json=b).status_code == 429
+    assert gw.http.post("/v1/devices", json=body()).status_code == 201
+
+
+def test_unused_device_makes_room(tmp_path):
+    """Geräte ohne Endpunkt (abgebrochene Anmeldung) weichen nach einer Stunde, benutzte nie."""
+    now = [1000.0]
+    s = Store(str(tmp_path / "s.sqlite"), clock=lambda: now[0])
+    used, a, b = (s.create_device("ios", IOS)[0] for _ in range(3))
+    s.create_endpoint(used, b"k")
+    assert s.create_device("ios", IOS) is None
+    now[0] += 3601
+    s.create_endpoint(b, b"k")
+    new, _ = s.create_device("ios", IOS)
+    assert s.device(a) is None and s.device(used) and s.device(b)
+    s.create_endpoint(new, b"k")
+    now[0] += 200 * 24 * 3600
+    assert s.create_device("ios", IOS) is None and s.device(used)
+
+
 # ---------------------------------------------------------------- Nachrichten
 
 

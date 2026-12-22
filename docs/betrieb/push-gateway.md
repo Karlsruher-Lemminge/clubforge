@@ -50,11 +50,17 @@ Firebase-Projekt ohne Analytics anlegen; das Dienstkonto braucht nur das Recht, 
 - Protokollzeilen mit **„lehnt das Gateway ab (Einrichtung prüfen)“** sind ein Alarm: Schlüssel, App-Kennung oder Projekt
   stimmen nicht, und niemand auf diesem Weg bekommt Mitteilungen. Geräte gehen dabei nicht verloren.
 
+**Nur gegen nachgebaute Server geprüft**, noch nicht mit echten Konten: die gesamte Zustellung, insbesondere ob Google mit
+`validate_only` abgemeldete Ziele erkennt und ob Apple die unsichtbare Test-Mitteilung (Background-Push) wie erwartet
+beantwortet. Das gehört zur Abnahme, sobald die Schlüssel da sind.
+
 ## Verhalten
 
 - Ein Gerät wird gelöscht, wenn Apple oder Google sein Token ausdrücklich für ungültig erklären oder wenn sich die App lange nicht
   meldet: 90 Tage bei der Desktop-App, 270 Tage bei Handys.
 - Neue Geräte prüft eine unsichtbare Test-Mitteilung. Bis Apple oder Google das Token annimmt, sind 10 Nachrichten je Stunde
   erlaubt, danach 120 je Minute und Gerät.
+- Dasselbe Token darf höchstens drei Geräte belegen, mit höchstens 10 Anmeldungen je Stunde. Ein benutztes Gerät wird dafür nie
+  verdrängt, auch nicht von jemandem, der das Token kennt.
 - Ein Prozess, eine SQLite-Datei (Volume `pushgw-data`). Beim ersten Start nach dem Update ergänzt das Gateway fehlende Spalten
   selbst; die vorige Version kann die Datei weiter lesen.
