@@ -263,3 +263,9 @@ def webhook_extra_hosts() -> frozenset[str]:
     """Zusätzlich erlaubte Webhook-Ziele (`host:port`, auch per http) aus `CF_WEBHOOK_EXTRA_HOSTS`. Nur für Tests mit
     einem eigenen Empfänger, nie in Produktion setzen: es hebelt den Schutz vor internen Zielen aus."""
     return frozenset(h.strip().lower() for h in os.environ.get("CF_WEBHOOK_EXTRA_HOSTS", "").split(",") if h.strip())
+
+
+def link_preview_extra_hosts() -> frozenset[str]:
+    """Wie `webhook_extra_hosts` für die Linkvorschau: `host:port`, auch per http. Nur für Tests, nie in Produktion."""
+    return frozenset(h.strip().lower() for h in os.environ.get("CF_LINK_PREVIEW_EXTRA_HOSTS", "").split(",")
+                     if h.strip())

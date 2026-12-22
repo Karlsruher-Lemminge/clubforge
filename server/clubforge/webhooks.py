@@ -16,7 +16,8 @@
 - **SSRF**: Ziele sind beliebige Adressen des Vereins, eine Liste erlaubter Hosts wie bei Push geht also nicht. Erlaubt
   ist nur `https` auf Port 443 ohne Zugangsdaten in der URL; jede aufgelöste Adresse muss öffentlich sein (keine
   privaten, Loopback-, Link-Local-, CGNAT-, Multicast- oder reservierten Netze). Die Verbindung geht an genau die
-  geprüfte Adresse (`GuardedBackend`), damit ein zweites DNS-Ergebnis (DNS-Rebinding) nicht ins interne Netz führt.
+  geprüfte Adresse (`netguard.GuardedBackend`), damit ein zweites DNS-Ergebnis (DNS-Rebinding) nicht ins interne Netz
+  führt.
   Weiterleitungen werden nicht verfolgt, sie gelten als Fehler. Übersetzungs- und Tunnel-Präfixe (NAT64, 6to4,
   Teredo) zählen nicht als öffentlich, bei NAT64 zählt die eingebettete IPv4. Tests dürfen über
   `CF_WEBHOOK_EXTRA_HOSTS` einen eigenen Empfänger erlauben (nie in Produktion setzen).
@@ -26,27 +27,24 @@
 
 import hashlib
 import hmac
-import ipaddress
 import json
 import logging
-import socket
-import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from urllib.parse import urlsplit
 from uuid import UUID
 
-import httpcore
 import httpx
 from cryptography.fernet import Fernet
 from sqlalchemy import Connection, text
 
+from . import netguard
 from .config import settings, webhook_extra_hosts
 from .db import engine
 from .ids import stable
+from .netguard import Blocked
 from .plugins.scopes import ALWAYS_SENT
 
 log = logging.getLogger("clubforge.webhooks")
@@ -98,54 +96,12 @@ def verify(secret: str, header: str, body: bytes, tolerance: int = 300, now: int
     return hmac.compare_digest(sign(secret, t, body), f"t={t},v1={parts.get('v1', '')}")
 
 
-# ---------------------------------------------------------------- SSRF
-
-
-NAT64 = ipaddress.ip_network("64:ff9b::/96")
-BLOCKED_V6 = (ipaddress.ip_network("64:ff9b:1::/48"),  # NAT64 für lokale Netze
-              ipaddress.ip_network("2002::/16"),  # 6to4
-              ipaddress.ip_network("2001::/32"),  # Teredo
-              ipaddress.ip_network("::/96"))  # IPv4-kompatibel (veraltet; Python führt sie als global)
-DNS_TIMEOUT = 5.0
-_dns = ThreadPoolExecutor(max_workers=4, thread_name_prefix="webhook-dns")  # begrenzt hängende Auflösungen
-
-
-def ip_allowed(ip: str) -> bool:
-    a = ipaddress.ip_address(ip)
-    if isinstance(a, ipaddress.IPv6Address):
-        if a.ipv4_mapped:
-            a = a.ipv4_mapped
-        elif a in NAT64:  # öffentliches NAT64: es zählt die eingebettete IPv4
-            a = ipaddress.IPv4Address(int(a) & 0xFFFFFFFF)
-        elif any(a in n for n in BLOCKED_V6):
-            return False
-    return a.is_global and not a.is_multicast
+# ---------------------------------------------------------------- SSRF (netguard.py)
 
 
 def url_problem(url: str, extra: frozenset[str] | None = None) -> str | None:
-    """Grund, warum das Ziel nicht erlaubt ist, oder None (nur die Form; die Adressen prüft `GuardedBackend`)."""
-    try:
-        u = urlsplit(url)
-        host, port = (u.hostname or "").lower(), u.port
-    except ValueError:
-        return "Ungültige Adresse"
-    if len(url) > 1000 or not host or u.username or u.password or u.fragment:
-        return "Ungültige Adresse"
-    extra = webhook_extra_hosts() if extra is None else extra
-    if f"{host}:{port}" in extra:  # nur Tests
-        return None if u.scheme in ("http", "https") else "Nur http(s)"
-    if u.scheme != "https" or port not in (None, 443):
-        return "Nur https auf Port 443"
-    try:
-        ipaddress.ip_address(host)
-        literal = True
-    except ValueError:
-        literal = False
-    if literal and not ip_allowed(host):
-        return "Private oder reservierte Adresse"
-    if not literal and (host == "localhost" or host.endswith((".localhost", ".local", ".internal")) or "." not in host):
-        return "Kein öffentlicher Hostname"
-    return None
+    """Grund, warum das Ziel nicht erlaubt ist, oder None (`netguard.url_problem` mit den Testzielen der Webhooks)."""
+    return netguard.url_problem(url, webhook_extra_hosts() if extra is None else extra)
 
 
 def proxied_url(slug: str) -> str:
@@ -153,82 +109,9 @@ def proxied_url(slug: str) -> str:
     return f"http://plugin-{slug}:8080"
 
 
-class Blocked(Exception):
-    pass
-
-
-_deadline = threading.local()  # Gesamtfrist der Zustellung, die dieser Thread gerade sendet
-
-
-def _remaining(timeout: float | None) -> float | None:
-    end = getattr(_deadline, "at", None)
-    if end is None:
-        return timeout
-    left = end - time.monotonic()
-    if left <= 0:
-        raise httpcore.ReadTimeout("Gesamtfrist überschritten")
-    return left if timeout is None else min(timeout, left)
-
-
-class DeadlineStream(httpcore.NetworkStream):
-    """Jede Lese-, Schreib- und TLS-Operation bekommt höchstens die Restzeit der Gesamtfrist (gegen Empfänger, die
-    Byte für Byte tröpfeln und so jede einzelne Frist einhalten)."""
-
-    def __init__(self, inner: httpcore.NetworkStream) -> None:
-        self.inner = inner
-
-    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
-        return self.inner.read(max_bytes, _remaining(timeout))
-
-    def write(self, buffer: bytes, timeout: float | None = None) -> None:
-        self.inner.write(buffer, _remaining(timeout))
-
-    def close(self) -> None:
-        self.inner.close()
-
-    def start_tls(self, ssl_context, server_hostname: str | None = None,
-                  timeout: float | None = None) -> httpcore.NetworkStream:
-        return DeadlineStream(self.inner.start_tls(ssl_context, server_hostname, _remaining(timeout)))
-
-    def get_extra_info(self, info: str):
-        return self.inner.get_extra_info(info)
-
-
-def _resolve(host: str, port: int, timeout: float | None) -> list:
-    """getaddrinfo mit Frist: der Resolver selbst kennt keine, und die Gesamtfrist der Zustellung soll gelten."""
-    wait = DNS_TIMEOUT if timeout is None else min(timeout, DNS_TIMEOUT)
-    future = _dns.submit(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM)
-    try:
-        return future.result(timeout=wait)
-    except TimeoutError:
-        future.cancel()
-        raise httpcore.ConnectTimeout(f"{host}: Namensauflösung zu langsam") from None
-    except OSError as e:
-        raise httpcore.ConnectError(f"{host}: {e}") from None
-
-
-class GuardedBackend(httpcore.SyncBackend):
-    """Löst den Namen selbst auf, prüft jede Adresse und verbindet zu einer geprüften (gegen DNS-Rebinding)."""
-
-    def __init__(self, extra: frozenset[str]) -> None:
-        self.extra = extra
-
-    def connect_tcp(self, host: str, port: int, timeout: float | None = None, local_address: str | None = None,
-                    socket_options=None) -> httpcore.NetworkStream:
-        if f"{host.lower()}:{port}" in self.extra:
-            return DeadlineStream(super().connect_tcp(host, port, _remaining(timeout), local_address, socket_options))
-        infos = _resolve(host, port, _remaining(timeout))
-        ips = list(dict.fromkeys(i[4][0] for i in infos))
-        if not ips or not all(ip_allowed(ip) for ip in ips):
-            raise Blocked(f"{host} löst auf eine nicht öffentliche Adresse auf")
-        return DeadlineStream(super().connect_tcp(ips[0], port, _remaining(timeout), local_address, socket_options))
-
-
 def client(extra: frozenset[str] | None = None) -> httpx.Client:
-    transport = httpx.HTTPTransport(retries=0, limits=httpx.Limits(max_connections=POOL * 2))
-    transport._pool._network_backend = GuardedBackend(webhook_extra_hosts() if extra is None else extra)  # noqa: SLF001
-    return httpx.Client(transport=transport, timeout=TIMEOUT, follow_redirects=False, trust_env=False,
-                        headers={"User-Agent": "clubforge-webhooks/1", "Accept-Encoding": "identity"})
+    return netguard.client("clubforge-webhooks/1", TIMEOUT, webhook_extra_hosts() if extra is None else extra,
+                           max_connections=POOL * 2)
 
 
 def integrations_on(conn: Connection | None = None) -> bool:
@@ -278,14 +161,19 @@ def _occurrence_event(conn: Connection, ev) -> str | None:
     return conn.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": ev.aggregate_id}).scalar()
 
 
-def _who(conn: Connection, acc: Account, member_id) -> dict:
-    """Person in der Nutzlast: für ein Dienstkonto die Mitglieds-ID, für ein Plugin seine Kennung (entsteht hier, wenn
-    es die Person noch nicht kennt, damit später auch die Löschung gemeldet wird), ohne Identität nichts."""
+def _who(conn: Connection, acc: Account, member_id, *, acted: object = None) -> dict:
+    """Person in der Nutzlast: für ein Dienstkonto die Mitglieds-ID, für ein Plugin seine Kennung, aber nur
+    mit Zustimmung oder wenn sie das Ereignis `acted` selbst an das Plugin geschickt hat (Formular, Knopf) und das
+    Kennen seither nicht beendet hat (`records.forget_me`), sonst `null`."""
     if acc.plugin_id is None:
         return {"member_id": member_id}
-    person = conn.execute(text("SELECT cf_plugin_subject(:p, :m, false)"),
-                          {"p": acc.plugin_id, "m": member_id}).scalar()
-    return {"person": person} if person else {}
+    return {"person": conn.execute(
+        text("""SELECT CASE WHEN cf_plugin_consent(:p, :m, 'identity', false) OR (:acted AND NOT EXISTS (
+                         SELECT 1 FROM domain_event r WHERE r.type = 'ConsentRevoked' AND r.aggregate_id = :m
+                           AND r.payload->>'plugin_id' = CAST(:p AS text) AND r.payload->>'kind' = 'actions'
+                           AND r.seq > (SELECT seq FROM domain_event WHERE id = :e)))
+                       THEN cf_plugin_subject(:p, :m, false) END"""),
+        {"p": acc.plugin_id, "m": member_id, "acted": acted is not None, "e": acted and acted.id}).scalar()}
 
 
 def _event(conn: Connection, ev, acc: Account) -> dict | None:
@@ -341,14 +229,10 @@ def _action(conn: Connection, ev, acc: Account) -> dict | None:
         return None
     owner = p.get("owner_id")
     if owner and p["owner_type"] == "member" and acc.plugin_id is not None:
-        owner = _who(conn, acc, owner).get("person")
-    pressed = _who(conn, acc, p["member_id"])
-    if "person" in pressed:  # der Knopf nennt sie: Diese Kennung darf der Dienst ab jetzt benutzen
-        conn.execute(text("""UPDATE plugin_subject SET acted_at = now() WHERE plugin_id = :p AND member_id = :m
-                             AND acted_at IS NULL"""), {"p": acc.plugin_id, "m": p["member_id"]})
+        owner = _who(conn, acc, owner, acted=ev if str(owner) == str(p["member_id"]) else None)["person"]
     return {"record_id": ev.aggregate_id, "namespace": p["namespace"], "type": p["type"], "key": p["key"],
             "owner_type": p["owner_type"], "owner_id": owner, "action": p["action"],
-            **pressed}
+            **_who(conn, acc, p["member_id"], acted=ev)}
 
 
 CATALOG: dict[str, Entry] = {
@@ -367,6 +251,11 @@ CATALOG: dict[str, Entry] = {
     "RudelMemberLeft": Entry("members:read", "Mitglied hat {a.acc} verlassen", _rudel_member),
     "ExtensionAction": Entry(None, "Knopf in einem eigenen Anzeige-Baustein gedrückt", _action),
 }
+
+
+# Sagen dem Dienst, wen er löschen oder nicht mehr benutzen soll: Sie nennen eine schon vergebene Kennung auch ohne
+# Zustimmung, vergeben aber nie eine
+FAREWELLS = frozenset({"MemberDeactivated", "MemberAnonymized", "ConsentRevoked"})
 
 
 def _known_person(conn: Connection, acc: Account, member_id) -> dict | None:
@@ -403,10 +292,8 @@ def _submitted(conn: Connection, ev, acc: Account) -> dict | None:
     reads = conn.execute(text("""SELECT v.manifest->'collections'->:c->'read' ? 'plugin'
                                  FROM plugin p JOIN plugin_version v ON v.id = p.active_version WHERE p.id = :p"""),
                          {"c": p["collection"], "p": acc.plugin_id}).scalar()
-    named = reads and (p.get("from_form") or conn.execute(
-        text("SELECT cf_plugin_consent(:p, :m, 'identity', false)"), {"p": acc.plugin_id, "m": p["author"]}).scalar())
     return {"record_id": p["record_id"], "collection": p["collection"],
-            **(_who(conn, acc, p["author"]) if named else {})}
+            **(_who(conn, acc, p["author"], acted=ev if p.get("from_form") else None) if reads else {"person": None})}
 
 
 # Nur für Plugins mit Manifest, deshalb nicht in der Auswahl der Dienstkonten; `ALWAYS_SENT` ist immer abonniert
@@ -478,7 +365,7 @@ def deliver_due(now: datetime | None = None, *, only: list[UUID] | None = None, 
 
 
 def _process_safe(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> None:
-    _deadline.at = time.monotonic() + TOTAL
+    netguard.deadline.at = time.monotonic() + TOTAL
     try:
         _process(http, d, now, extra)
     except Exception as e:  # ein Fehler bei einem Auftrag hält die anderen nicht auf
@@ -488,13 +375,29 @@ def _process_safe(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -
         except Exception:
             log.exception("Webhook-Auftrag %s: Fehler nicht gespeichert", d.id)
     finally:
-        _deadline.at = None
+        netguard.deadline.at = None
+
+
+def _rebuild(d, entry: Entry, acc: Account) -> dict | None:
+    """Nutzdaten vor jedem Versuch neu: Seit dem Anlegen kann die Zustimmung entzogen oder die Gruppe privat sein.
+    `None`: Dieses Konto darf das Ereignis nicht mehr sehen, oder es ist schon gelöscht."""
+    with engine.begin() as conn:
+        ev = conn.execute(text("""SELECT id, type, aggregate_type, aggregate_id, actor_id, payload FROM domain_event
+                                  WHERE id = :e"""), {"e": d.event_id}).one_or_none()
+        data = entry.build(conn, ev, acc) if ev else None
+        if data is None:
+            return None
+        payload = json.loads(dumps({**d.payload, "data": data}))
+        if payload != d.payload:  # das Zustell-Log zeigt, was hinausging
+            conn.execute(text("UPDATE webhook_delivery SET payload = CAST(:p AS jsonb) WHERE id = :i"),
+                         {"p": dumps(payload), "i": d.id})
+    return payload
 
 
 def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> None:
     with engine.begin() as conn:
-        sub = conn.execute(text("""SELECT s.url, s.secret_enc, s.disabled_at, s.event_types, a.scopes,
-                                          a.disabled_at AS account_disabled, p.id AS plugin_id
+        sub = conn.execute(text("""SELECT s.url, s.secret_enc, s.disabled_at, s.event_types, a.id AS account_id,
+                                          a.scopes, a.rudel_id, a.disabled_at AS account_disabled, p.id AS plugin_id
                                    FROM webhook_subscription s JOIN service_account a ON a.id = s.account_id
                                    LEFT JOIN plugin p ON p.account_id = a.id
                                    WHERE s.id = :s"""), {"s": d.subscription_id}).one_or_none()
@@ -512,7 +415,12 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
     reason = url_problem(sub.url, extra)
     if reason:
         return _finish(d, "failed", now, reason="url_blocked", error=reason)
-    body = dumps({**d.payload, "delivery_id": str(d.id), "created_at": d.created_at.astimezone(UTC).isoformat()})
+    payload = d.payload
+    if sub.plugin_id is not None and "person" in payload["data"] and d.event_type not in FAREWELLS:
+        payload = _rebuild(d, entry, Account(sub.account_id, list(sub.scopes), sub.rudel_id, sub.plugin_id))
+        if payload is None:
+            return _finish(d, "cancelled", now, reason="no_longer_allowed")
+    body = dumps({**payload, "delivery_id": str(d.id), "created_at": d.created_at.astimezone(UTC).isoformat()})
     raw = body.encode()
     headers = {"Content-Type": "application/json", "X-Clubforge-Event": d.event_type,
                "X-Clubforge-Delivery": str(d.id), "X-Clubforge-Signature": sign(decrypt(sub.secret_enc),
@@ -524,13 +432,13 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
                 got += part
                 if len(got) >= MAX_RESPONSE:
                     break
-                if time.monotonic() >= (_deadline.at or float("inf")):  # Gesamtfrist auch zwischen den Teilen
+                if time.monotonic() >= (netguard.deadline.at or float("inf")):  # Gesamtfrist auch zwischen den Teilen
                     raise httpx.ReadTimeout("Gesamtfrist überschritten")
             code, text_ = r.status_code, got[:200].decode(errors="replace").strip()
     except Blocked as e:
         return _finish(d, "failed", now, reason="url_blocked", error=str(e)[:200])
     except httpx.HTTPError as e:
-        if _deadline.at is not None and time.monotonic() >= _deadline.at - 0.1:  # Lese-Frist = Restzeit
+        if netguard.deadline.at is not None and time.monotonic() >= netguard.deadline.at - 0.1:  # Lese-Frist = Restzeit
             return _finish(d, "retry", now, error=f"Gesamtfrist von {TOTAL:g} s überschritten")
         return _finish(d, "retry", now, error=f"{type(e).__name__}: {e}"[:200])
     if 200 <= code < 300:

@@ -85,6 +85,51 @@ def test_email_cannot_be_deleted_and_last_method_stays(client, owner, cleanup):
     assert r.status_code == 409 and r.json()["code"] == "last_method"
 
 
+def add_provider(owner, pid: str, template: str, enabled: bool, issuer: str = "https://accounts.google.com") -> None:
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO auth_provider (id, type, template, label, issuer, client_id, enabled)
+                          VALUES (:id, 'oidc', :t, 'Test', :i, 'cid', :e)"""),
+                  {"id": pid, "t": template, "i": issuer, "e": enabled})
+
+
+@pytest.mark.parametrize(("template", "issuer", "required"), [
+    ("google", "https://accounts.google.com", True),
+    ("microsoft", "https://login.microsoftonline.com/t/v2.0", True),
+    ("generic", "https://accounts.google.com", True),
+    ("keycloak", "https://kc.example.org/realms/x", False),
+])
+def test_email_stays_on_with_social_provider(client, owner, cleanup, template, issuer, required):
+    add_provider(owner, "pytest-s", template, True, issuer)
+    assert client.get(BASE, headers=auth(ADA)).json()["email_required"] is required
+    r = client.patch(f"{BASE}/email", json={"enabled": False}, headers=auth(ADA))
+    if required:
+        assert r.status_code == 409 and r.json()["code"] == "email_required"
+        with owner.connect() as c:
+            assert c.execute(text("SELECT enabled FROM auth_provider WHERE id = 'email'")).scalar()
+    else:
+        assert r.status_code == 200, r.text
+
+
+def test_social_provider_needs_email_first(client, owner, cleanup):
+    add_provider(owner, "pytest-s", "google", False)
+    add_provider(owner, "pytest-k", "keycloak", True, "https://kc.example.org/realms/x")
+    assert client.patch(f"{BASE}/email", json={"enabled": False}, headers=auth(ADA)).status_code == 200
+    r = client.patch(f"{BASE}/pytest-s", json={"enabled": True}, headers={**auth(ADA), "Accept-Language": "en"})
+    assert r.status_code == 409 and r.json()["code"] == "email_required"
+    assert r.json()["detail"] == "With Google or Microsoft, the email link must be active too"
+    # auch nicht gleich beim Anlegen
+    r = client.post(BASE, json={"id": "pytest-n", "template": "google", "client_id": "cid", "enabled": True},
+                    headers=auth(ADA))
+    assert r.status_code == 409 and r.json()["code"] == "email_required", r.text
+    with owner.connect() as c:
+        assert c.execute(text("SELECT 1 FROM auth_provider WHERE id = 'pytest-n'")).first() is None
+    # Bestand von vor 0.8: schon ohne Mail, andere Änderungen gehen weiter
+    with owner.begin() as c:
+        c.execute(text("UPDATE auth_provider SET enabled = true WHERE id = 'pytest-s'"))
+    assert client.patch(f"{BASE}/pytest-s", json={"label": "Neu"}, headers=auth(ADA)).status_code == 200
+    assert client.patch(f"{BASE}/email", json={"enabled": True}, headers=auth(ADA)).status_code == 200
+
+
 def test_email_sources(client, cleanup):
     r = client.patch(f"{BASE}/email", json={"sources": ["primary", "workspace"]}, headers=auth(ADA))
     assert r.status_code == 200 and r.json()["settings"]["sources"] == ["primary", "workspace"]

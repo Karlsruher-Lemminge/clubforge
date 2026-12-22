@@ -73,4 +73,4 @@ aktiv und ersetzt einen von Hand aktivierten.
 
 Web-Push-Benachrichtigungen (Browser) brauchen keinen Zusatzdienst. Der Schlüssel (VAPID) wird beim ersten Start erzeugt und liegt
 im Volume `api-keys`; er ist Teil jedes Backups (geht er verloren, müssen alle Browser Push neu erlauben). Push für die
-mobilen Apps läuft später über das Push-Gateway aus der Plattform-Spezifikation und ist nicht Teil der Server-Installation.
+Apps läuft über das [Push-Gateway](push-gateway.md) des Projekts und ist nicht Teil der Server-Installation.

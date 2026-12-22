@@ -8,6 +8,7 @@ from sqlalchemy import Connection, text
 from .. import audit, club_config
 from ..outbox import emit
 from .admin import TOKEN_WARN
+from .scopes import ALWAYS_SENT, LAST_SENT
 
 log = logging.getLogger("clubforge.plugins")
 GIVE_UP = timedelta(days=8)  # nur falls der Verteiler `PluginUninstalled` nie verarbeitet
@@ -36,6 +37,18 @@ def purge_removed(conn: Connection, now: datetime) -> int:
     return len(rows)
 
 
+def end_hooks(conn: Connection) -> int:
+    """Hat die aktive Fassung keinen Dienst mehr (`admin._sync`), das Abo löschen, sobald seine letzten Hinweise
+    zugestellt oder gescheitert sind und der Verteiler alle bisherigen Ereignisse gesehen hat."""
+    return conn.execute(text("""
+        DELETE FROM webhook_subscription s USING plugin p
+        WHERE p.account_id = s.account_id AND p.status <> 'removing' AND s.event_types <@ CAST(:last AS text[])
+          AND NOT EXISTS (SELECT 1 FROM webhook_delivery d WHERE d.subscription_id = s.id AND d.status = 'pending')
+          AND NOT EXISTS (SELECT 1 FROM domain_event e JOIN event_consumer_offset o ON o.consumer = 'webhooks'
+                          WHERE e.type = ANY(:always) AND (e.txid, e.seq) > (o.last_txid, o.last_seq))"""),
+                        {"last": sorted(LAST_SENT), "always": sorted(ALWAYS_SENT)}).rowcount
+
+
 def token_notices(conn: Connection, now: datetime) -> int:
     """Einmal je Token melden, dass es in den nächsten 30 Tagen abläuft. Es zählt das am längsten gültige: Nach einem
     Wechsel läuft das alte absichtlich aus."""
@@ -61,4 +74,5 @@ def token_notices(conn: Connection, now: datetime) -> int:
 def housekeeping(conn: Connection, now: datetime) -> None:
     if n := purge_removed(conn, now):
         log.info("%d entfernte Plugins gelöscht", n)
+    end_hooks(conn)
     token_notices(conn, now)

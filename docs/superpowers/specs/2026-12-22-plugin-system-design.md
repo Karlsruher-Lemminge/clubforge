@@ -382,7 +382,7 @@ docs/plugins/
 | 3 | Auslagen · Wettkampfkalender · Trainingsstatistik samt Statistik-Rechten · Bot im Chat · Doku-Rezepte | fünf Agenten |
 | 4 | Sicherheitsprüfung, Doku-Abnahme, Korrekturen | zwei Agenten |
 
-Migrationen `0052` bis `0057` sind für das Plugin-System reserviert, `0048` bis `0051` für das Schwesterdokument. Ziel ist Version 0.9.0.
+Migrationen `0052` bis `0057` sind für das Plugin-System reserviert, `0049` bis `0051` sowie `0058` bis `0060` für das Schwesterdokument. Ziel ist Version 0.9.0.
 
 ## 13. Dem Bau überlassen
 

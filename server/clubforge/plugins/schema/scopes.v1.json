@@ -54,8 +54,8 @@
         "en": "Read members"
       },
       "allows": {
-        "de": "Namen und Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; dazu die Mitglieds-ID.",
-        "en": "Names and fields shared with all members, without people blocked from the app; also the member ID."
+        "de": "Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen.",
+        "en": "The plugin can read the names in the member directory, plus fields shared with all members and the member ID, without people blocked from the app."
       },
       "requires": [],
       "excludes": [],

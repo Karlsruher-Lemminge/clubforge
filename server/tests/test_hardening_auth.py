@@ -7,7 +7,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import text
 
 from clubforge import ical, keys, mail
-from clubforge.auth import Principal, create_session, issue_access_token
+from clubforge.auth import SESSION_COOKIE, Principal, create_session, issue_access_token
 from clubforge.errors import Problem
 from clubforge.ids import uuid7
 
@@ -27,7 +27,7 @@ def test_token_endpoint_needs_cookie_not_bearer(client):
     t, _ = issue_access_token(Principal(PERSONAS["mia"], sid))
     r = client.get("/api/v1/auth/token", headers=bearer(t))
     assert r.status_code == 403 and r.json()["code"] == "cookie_required", r.text
-    r = client.get("/api/v1/auth/token", cookies={"cf_session": raw})
+    r = client.get("/api/v1/auth/token", cookies={SESSION_COOKIE: raw})
     assert r.status_code == 200 and r.json()["member_id"] == str(PERSONAS["mia"])
 
 

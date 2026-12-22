@@ -59,7 +59,7 @@ Fehler kommen als Problem-JSON (`{"code": "...", "detail": "..."}`).
 | `GET /ext/{namespace}?type=…` | `ext:write:<ns>` | Eigene Einträge auflisten |
 | `POST /notify` | `notify:send` | Benachrichtigung an den Verein oder an Gruppen |
 | `GET /groups` | `groups:read` | Namen und IDs der nicht privaten, nicht archivierten Gruppen |
-| `GET /plugin` | – (nur das Konto eines Plugins) | Eigene Fassung, Rechte, Rollen, Einstellungen, freigegebene Gruppen, Ablauf des Tokens |
+| `GET /plugin` | – (nur das Konto eines Plugins) | Eigene Fassung, Rechte, Rollen, Einstellungen, freigegebene Gruppen, Ablauf des Tokens. `persons` je Rolle nennt nur, wer zugestimmt hat; `unnamed` sagt, wie viele fehlen (`null`: 1 bis 4) |
 
 Fehlercodes: `401` (`unauthenticated`, `invalid_token`, `token_expired`, `token_revoked`), `403` (`missing_scope`,
 `forbidden`), `422` (`invalid_record`, `invalid_owner`, `too_many_records`, `invalid_query`), `429` (`rate_limited`).
@@ -110,19 +110,21 @@ Personen stehen als Kennung da, auch in `data`, aber nur, wenn sie zugestimmt ha
 Formular der App abschickt, nennt damit sich, nicht andere. Schickt der Dienst dieses `null` beim Ändern zurück, bleibt die
 Person stehen; leer wird das Feld, wenn es in `data` fehlt. Felder, die ein Formular des Plugins als `member` führt, nehmen
 eine Kennung an. Mit `version` ändert der Dienst nur die Fassung, die er kennt (sonst `409 version_conflict`). Grenzen: 64 KB je
-Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000 Datensätze, 2 MB und 50 an derselben Stelle.
-Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` steht nur dabei, wenn
-der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat.
+Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000 Datensätze, 2 MB und 50 an derselben Stelle
+(von Mitgliedern gelöschte zählen 30 Tage lang zu den 5000; nach 500 gelöschten legt eine Person dort nichts Neues an).
+Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` ist nur gesetzt, wenn
+der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat, sonst `null`.
 
 Kennungen, die der Dienst schickt (Filter, Besitzer, Personenfelder), gelten nur, solange er die Person so kennt: weil sie
 zugestimmt, selbst ein Formular in eine Sammlung geschickt hat, die er liest, oder einen Knopf in einem seiner Bausteine
 gedrückt hat. Sonst, auch nach einem Widerruf, antwortet clubforge wie bei einer erfundenen Kennung mit `422`.
 
 Löscht eine Person einen Datensatz, kommt `ExtensionDeleted` mit `record_id` und `collection`, `person` nach denselben Regeln.
-Jeder Dienst eines Plugins bekommt ihn, auch ohne ihn zu abonnieren: Er löscht dann seine Kopie.
+Der Dienst dieses Plugins bekommt ihn, auch ohne ihn zu abonnieren, und löscht dann seine Kopie; andere Dienste nie.
 
-Hat ein Vereins-Admin dem Plugin Gruppen freigegeben, legt es nur noch an diesen Gruppen, an deren Terminen, an Terminen des
-ganzen Vereins und an ihren Mitgliedern etwas an oder ändert es, nicht mehr am Verein. Was schon da ist, bleibt lesbar und
+Ein neues Plugin ist auf Gruppen beschränkt, bis ein Vereins-Admin das ausdrücklich aufhebt; ohne freigegebene Gruppe legt
+es nirgends etwas an. Mit freigegebenen Gruppen legt es nur an diesen Gruppen, an deren Terminen, an Terminen des
+ganzen Vereins und an ihren Mitgliedern etwas an oder ändert es, nicht am Verein. Was schon da ist, bleibt lesbar und
 löschbar. Private Gruppen sind immer ausgeschlossen.
 
 ### Anzeige-Bausteine (Version 1)
@@ -207,13 +209,14 @@ keine Person, nur die Zählung. Ein Konto mit Beschränkung auf eine Gruppe beko
 Termine).
 
 **Dienste von Plugins** bekommen statt der Mitglieds-ID eine Kennung `person`, die nur für dieses Plugin gilt
-(`RudelMember…`), und zu Zusagen nur die Zählung. Diese Ereignisse kommen bei ihnen dazu, immer und ohne eigenes Recht:
+(`RudelMember…`, `ExtensionAction`), und nur mit Zustimmung der Person oder wenn sie das Ereignis selbst an das Plugin
+geschickt hat (Formular, Knopf); sonst `null`. Das prüft clubforge vor jedem Versuch neu. Zu Zusagen bekommen sie nur die Zählung. Diese Ereignisse kommen bei ihnen dazu, immer und ohne eigenes Recht:
 
 | Typ | `data` | Pflicht des Dienstes |
 |---|---|---|
 | `MemberDeactivated` | `person` | nichts mehr im Namen der Person tun |
 | `MemberAnonymized` | `person` | alles zu dieser Kennung löschen |
-| `ConsentRevoked` | `person`, `kind`, `scope` | die Zustimmung nicht mehr nutzen |
+| `ConsentRevoked` | `person`, `kind`, `scope` | die Zustimmung nicht mehr nutzen; `kind = actions`: die Kennung aus Formularen und Knöpfen nicht mehr benutzen |
 | `PluginUninstalled` | `slug` | alle Daten löschen |
 | `PluginSettingsChanged` | – | Einstellungen mit `GET /plugin` neu holen |
 
@@ -297,11 +300,21 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
 
 - **Hochladen:** ein ZIP mit `clubforge-plugin.json` in der obersten Ebene oder, ohne eigene Seiten, nur das Manifest. Es läuft
   erst nach der Freigabe. Eine neue Fassung wird sofort aktiv, wenn sie nichts zusätzlich darf; sonst läuft die alte weiter,
-  bis ein Admin zustimmt. ZIPs aus dem Finder enthalten `__MACOSX` und werden abgelehnt; `zip -r -X paket.zip .` geht.
+  bis ein Admin zustimmt oder ablehnt. Auch ein anderer Name oder Herausgeber wartet. ZIPs aus dem Finder enthalten `__MACOSX` und werden abgelehnt; `zip -r -X paket.zip .` geht.
 - **Dienst:** Die Freigabe zeigt Token (`cfi_…`, 365 Tage) und Webhook-Geheimnis einmal an. Der Dienst nimmt Webhooks unter
   `‹Adresse›/webhook` an. Ein neues Token lässt das alte noch 24 Stunden gelten, außer es wird sofort gesperrt. 30 Tage vor
   dem Ablauf erinnert die Glocke die Vereins-Admins.
+  Eine vom Admin geänderte Adresse bleibt beim Update; nennt das Manifest eine neue, fragt die Freigabe. Hat eine Fassung
+  keinen Dienst mehr, bekommt der bisherige noch offene Löschhinweise, dann endet das Abo. Seine Daten behält er.
+- **Weitergabe:** Was ein Plugin lesen darf, kann es auch weitergeben, über seinen Dienst oder aus dem Browser (WebRTC). Die Liste
+  der erlaubten Server ist kein Beweis für das Gegenteil.
+- **Gruppen:** Ein neues Plugin ist beschränkt, ohne ausgewählte Gruppe heißt das nirgends. Das begrenzt die Rechte an einzelnen
+  Gruppen und das Anlegen und Ändern von Datensätzen; Lesen und Löschen bleiben. Nur ein Vereins-Admin hebt die Beschränkung auf. Eine Sammlung am ganzen Verein nimmt dann nichts mehr an. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung.
+- **`sync` einer Sammlung** geht nie von `true` auf `false` (`409 sync_fixed`), auch nicht beim Zurückdrehen: Die Daten liegen schon
+  auf den Geräten. Dafür eine neue Sammlung anlegen.
+- **Name, Herausgeber und Kurzname:** „clubforge“ darf nicht vorkommen, auch nicht mit ähnlichen Zeichen.
 - **Dienstkonto:** Das Konto eines Plugins steht unter Integrationen, lässt sich aber nur beim Plugin ändern (`409 plugin_account`).
+- **Abschalten:** Knöpfe in Karten antworten `409 plugin_disabled`, die App blendet die Karten aus (`GET /api/v1/plugins/off`).
 - **Entfernen** löscht die Daten des Plugins sofort. Das Konto verschwindet, sobald der Dienst `PluginUninstalled` bekommen hat
   oder die Versuche erschöpft sind.
 - **Ohne Identität** (`identity: none`): Ein ausgegebener Zugang gilt beim Dienst bis zu zwei Stunden weiter, auch nach einer

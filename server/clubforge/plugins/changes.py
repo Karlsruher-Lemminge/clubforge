@@ -34,8 +34,11 @@ def _collection(name: str, old: Collection | None, new: Collection) -> list[str]
 
 
 def widened(old: Manifest, new: Manifest) -> list[str]:
-    """Stellen, an denen `new` mehr darf oder mehr Leuten zeigt als `old`; leer heißt: ohne Rückfrage aktivierbar."""
+    """Stellen, an denen `new` mehr darf, mehr Leuten zeigt oder sonst eine Entscheidung braucht; leer heißt: ohne
+    Rückfrage aktivierbar."""
     out = ["identity"] if (old.identity, new.identity) == ("none", "required") else []
+    # beide stehen in den Dialogen, denen Mitglieder zustimmen
+    out += [k for k in ("name", "publisher") if getattr(new, k) != getattr(old, k)]
     if new.has_package and not old.has_package:  # erstmals ausführbarer Code, und WebRTC umgeht die CSP
         out.append("package")
     # Bisher freiwillig, jetzt Pflicht: Der Admin kann es abgelehnt haben
@@ -45,6 +48,8 @@ def widened(old: Manifest, new: Manifest) -> list[str]:
     if new.service and (old.service is None or (new.service.mode, new.service.url)
                         != (old.service.mode, old.service.url)):
         out.append("service")
+    if old.service and new.service is None:  # keine Ausweitung, aber er behält, was er hat, und erfährt nichts mehr
+        out.append("service/removed")
     out += [f"egress_hosts/{h}" for h in sorted(_egress(new) - _egress(old))]
     out += [f"connect_hosts/{h}" for h in sorted(set(new.connect_hosts) - set(old.connect_hosts))]
     hosts = set(_embedded(old).values())

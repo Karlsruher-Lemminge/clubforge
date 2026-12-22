@@ -162,6 +162,11 @@
         "label": "Google Calendar",
         "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first",
         "off": "Whatever was already transferred stays in Google."
+      },
+      "link_previews": {
+        "label": "Link previews",
+        "help": "Title and image for links in chats. The club server fetches the linked page for this, including links in direct messages; the page learns that someone in the club shared it, but not who (off by default)",
+        "off": "New links get no preview. Existing previews stay."
       }
     }
   },
@@ -564,6 +569,7 @@
       "member_identity_unlink": "Account link removed",
       "plugin_upload": "Plugin uploaded",
       "plugin_approve": "Plugin approved",
+      "plugin_reject": "Plugin version declined",
       "plugin_activate": "Plugin version activated",
       "plugin_update": "Plugin changed",
       "plugin_public": "Plugin made public or not public",
@@ -1072,7 +1078,8 @@
       "title": "Link by email",
       "noSmtp": "Without email delivery (SMTP) nobody receives a link. Your technical team sets it up in the server environment.",
       "sources": "These addresses receive a link",
-      "sourcesHelp": "Addresses from the member source. An address that belongs to several members never receives a link."
+      "sourcesHelp": "Addresses from the member source. An address that belongs to several members never receives a link.",
+      "required": "Google or Microsoft is active. The email link must then be available too, for everyone without such an account."
     },
     "source": {
       "primary": "Main address",
@@ -1140,7 +1147,7 @@
     "reviewNew": "Review before installing",
     "reviewUpdate": "Version {version} is waiting for your approval",
     "reviewUpdateHelp": "Until then {version} keeps running. New in this version:",
-    "reviewOther": "The new version needs a permission that has not been granted yet.",
+    "reviewOther": "The new version needs your decision, for example about a permission that has not been granted yet.",
     "about": "What the plugin does",
     "rights": "Permissions",
     "rightsNone": "The plugin asks for no permissions.",
@@ -1154,14 +1161,15 @@
     "people": "Find a person for “{role}”",
     "noClubRoles": "The club has not created any roles yet.",
     "groupsHelp": {
-      "scopes": "The plugin may read responses, create {events} and news and write in chats only in the selected {groups}, as far as it has the permission. Without a selection in none.",
-      "records": "With a selection, the plugin's records can only be created and changed for these {groups} and their {events}, and about oneself only as a member of one of them or with a role of the plugin. {events} for the whole club remain possible. Existing records can still be read and deleted.",
-      "recordsAll": "Without a selection there is no restriction for records.",
-      "recordsNone": "Without a selection, records can only be created and changed for {events} of the whole club.",
-      "clubWarn": "With a selection, nobody can enter anything for the whole club any more: {names}.",
-      "clubOff": "This way nobody can enter anything for the whole club: {names}."
+      "scopes": "The plugin may read responses, create {events} and news and write in chats only for the selected {groups}, as far as it has the permission. Without a selection not at all.",
+      "records": "The plugin's records can only be created and changed for the selected {groups} and their {events}, and about oneself only as a member of one of them or with a role of the plugin. With a selection, {events} for the whole club work too. Existing records can still be read and deleted.",
+      "recordsAll": "The plugin may add and change records in the whole club.",
+      "recordsNone": "Without a selection, records cannot be added or changed anywhere.",
+      "clubWarn": "With the restriction, nobody can add anything for the whole club any more: {names}.",
+      "clubOff": "This way nobody can enter anything for the whole club: {names}.",
+      "readAll": "The selection does not apply to reading: whatever the plugin may read with its permissions, it reads across the whole club, except from private areas."
     },
-    "groupsHidden": "Other selected ones have become private or archived: {count}. Private ones no longer count as allowed, but the restriction stays.",
+    "groupsHidden": "Other selected ones have become private or archived: {count}. They no longer count as allowed, but the restriction stays.",
     "groupsHiddenRemove": "Remove from selection",
     "forward": "Whatever this plugin may read, it can also pass on.",
     "serviceUrl": "Address of the service",
@@ -1230,7 +1238,7 @@
       "package": "The plugin brings its own pages with its own program code for the first time.",
       "service": "The plugin's service is new or runs somewhere else.",
       "scope": "Permission: {name}",
-      "webhook": "The service learns about the event {name}.",
+      "webhook": "The service is now also told about: {name}.",
       "egress": "The service wants to reach {name}.",
       "connect": "The plugin pages want to contact {name}.",
       "page": "A page embeds {name}.",
@@ -1240,7 +1248,10 @@
       "owner": "“{name}” now belongs to something else, so different people can read it.",
       "sync": "“{name}” is now also stored offline on devices.",
       "read": "“{name}” can also be read by: {who}.",
-      "write": "“{name}” can also be written by: {who}."
+      "write": "“{name}” can also be written by: {who}.",
+      "name": "The plugin is now called “{name}”.",
+      "publisher": "The publisher is now {name}.",
+      "serviceRemoved": "The plugin no longer has a service. The previous one keeps the data it already has. It still receives pending deletion notices, but no later ones. Please ask its operator yourself to delete the data."
     },
     "who": {
       "author": "whoever entered it",
@@ -1257,9 +1268,20 @@
       "external": "Sends data to a service outside clubforge.",
       "proxied": "Uses its own service on this server.",
       "egress": "The service wants to reach: {hosts}. The people running the server decide on this.",
-      "webhooks": "The service learns about: {events}.",
+      "webhooks": "The service is told about: {events}.",
       "collection": "Stores “{name}”. Read: {read}. Write: {write}.",
-      "stats": "Statistics are visible to: {who}."
-    }
+      "stats": "Statistics are visible to: {who}.",
+      "identityNamed": "Recognises members by an ID that only this plugin has. With its permissions it can also learn their names.",
+      "always": "So that the service deletes data in time, it is always told about: {events}."
+    },
+    "activeOff": "{name} {version} has been applied, but the plugin stays switched off.",
+    "reject": "Decline",
+    "rejectConfirm": "Discard waiting version",
+    "rejected": "Version {version} will not be applied.",
+    "serviceUrlChoice": "The plugin names a new address for its service. Which one should apply? Events about members are sent there.",
+    "serviceUrlCurrent": "Current: {url}",
+    "serviceUrlSuggested": "New: {url}",
+    "groupsBound": "Only selected {groups}",
+    "groupsUnbound": "No restriction"
   }
 }

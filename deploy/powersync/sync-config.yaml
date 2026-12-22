@@ -162,7 +162,7 @@ streams:
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
       # Event-Chat des Termins (F-CHAT-05): Zielgruppe wie der Termin, Nachrichten im eigenen Fenster (in_window)
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_club = true AND auth.user_id() IN me_ok
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, link_preview, updated_at FROM message WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
       # Umfragen der Unterhaltung (F-POLL, Migration 0015): Stimmen anderer nur nicht anonym und freigegeben, Zahlen nur freigegeben
       - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND aud_club = true AND auth.user_id() IN me_ok
@@ -190,7 +190,7 @@ streams:
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND auth.user_id() IN me_ok
       # Event-Chat (siehe events_club)
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, link_preview, updated_at FROM message WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
       - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
@@ -218,7 +218,7 @@ streams:
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE auth.user_id() IN aud_members AND in_window = true AND auth.user_id() IN me_ok
       # Event-Chat (siehe events_club)
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, link_preview, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
       - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok
@@ -246,7 +246,7 @@ streams:
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE auth.user_id() IN aud_always AND auth.user_id() IN me_ok
       # Event-Chat (siehe events_club)
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'event' AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, link_preview, updated_at FROM message WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
       - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE in_window = true AND auth.user_id() IN aud_always AND auth.user_id() IN me_ok
@@ -268,7 +268,7 @@ streams:
     priority: 2
     queries:
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE rudel_id IN my_rudel AND auth.user_id() IN me_ok
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, link_preview, updated_at FROM message WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
       - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE rudel_id IN my_rudel AND in_window = true AND auth.user_id() IN me_ok
@@ -286,7 +286,7 @@ streams:
       - SELECT id, kind, rudel_id, occurrence_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'dm' AND auth.user_id() IN participant_ids AND auth.user_id() IN me_ok
       # Fahrt-Chat (F-RIDE-04): alle, die je dabei waren; die Nachrichten tragen die Beteiligten beim Schreiben (Migration 0014)
       - SELECT id, kind, rudel_id, occurrence_id, ride_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'ride' AND auth.user_id() IN participant_ids AND auth.user_id() IN me_ok
-      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, updated_at FROM message WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
+      - SELECT id, conversation_id, author_id, body, reply_to_id, mention_ids, moderation_state, created_at, edited_at, deleted_at, deleted_by, expires_at, system_type, link_preview, updated_at FROM message WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
       - SELECT id, message_id, member_id, emoji, conversation_id FROM message_reaction WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok
       # Umfragen (siehe events_club)
       - SELECT id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at, updated_at FROM poll WHERE auth.user_id() IN participant_ids AND in_window = true AND auth.user_id() IN me_ok

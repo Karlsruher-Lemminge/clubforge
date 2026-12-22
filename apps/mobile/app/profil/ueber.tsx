@@ -11,6 +11,7 @@ import { ClubforgeMark, LogoImage } from '../../src/ui/brand';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Button, DetailScreen, Text } from '../../src/ui/kit';
 import { MenuRow } from '../../src/ui/profile-kit';
+import { hasPublisherLinks, PublisherLinks } from '../../src/ui/publisher';
 import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface ServerVersion {
@@ -83,6 +84,16 @@ export default function About() {
           <MenuRow testID="about-server-version" title={serverTitle} hint={serverHint} trailing={<Text selectable style={versionText}>{serverText}</Text>} />
         </View>
 
+        {hasPublisherLinks ? (
+          <View testID="about-legal">
+            <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+              {tr('profile.about.legalTitle')}
+            </Text>
+            <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 22 }}>{tr('profile.about.legalBody')}</Text>
+            <PublisherLinks />
+          </View>
+        ) : null}
+
         <View testID="about-license" style={{ gap: 10 }}>
           <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
             {tr('profile.about.licenseTitle')}
@@ -90,11 +101,7 @@ export default function About() {
           <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 22 }}>{tr('profile.about.license', { license: LICENSE_NAME })}</Text>
           {SOURCE_URL ? (
             <Button testID="about-source" kind="secondary" style={{ minHeight: 48 }} label={tr('profile.about.source')} onPress={() => void Linking.openURL(SOURCE_URL)} />
-          ) : (
-            <Text testID="about-source-soon" style={{ fontSize: FS.md - 1, color: t.text }}>
-              {tr('profile.about.sourceSoon')}
-            </Text>
-          )}
+          ) : null}
           <Button testID="about-site" kind="secondary" style={{ minHeight: 48 }} label={tr('profile.about.site')} onPress={() => void Linking.openURL(PROJECT_URL)} />
         </View>
       </View>

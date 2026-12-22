@@ -35,6 +35,7 @@ from .session import CurrentPluginUser, PluginUser, plugin_tx
 
 MAX_ROWS = 50_000  # je Plugin in plugin_record
 MAX_BYTES = 100_000_000
+MAX_REMOVED = 500  # gelöschte synchronisierte Datensätze je Person und Plugin in 30 Tagen
 OwnerType = Literal["club", "rudel", "event", "occurrence", "member"]
 Ids = Literal["member", "subject"]
 
@@ -252,11 +253,14 @@ def _quota(conn: Connection, who: Who, c: Collection, owner: Owner, bytes_: int,
     """Grenzen je Plugin, unter dem Lock aus `put`."""
     from ..integrations import MAX_PER_OWNER, NS_MAX_BYTES, NS_MAX_ROWS  # importiert dieses Modul
 
-    u = conn.execute(text("SELECT records, bytes, at_owner FROM cf_plugin_usage(:p, :s, :t, :o)"),
-                     {"p": who.plugin.id, "s": c.sync, "t": owner.type, "o": owner.id}).one()
+    u = _usage(conn, who, c.sync, owner)
     rows, size = (NS_MAX_ROWS, NS_MAX_BYTES) if c.sync else (MAX_ROWS, MAX_BYTES)
     before = len(_dump(old.data).encode()) if old else 0
     if (old is None and u.records >= rows) or (bytes_ > before and u.bytes + bytes_ - before > size):
+        if c.sync:
+            raise Problem(422, "quota_exceeded",
+                          say("detail.plugin_sync_quota", "Höchstens {rows} Datensätze und {mb} MB je Plugin; von "
+                              "Mitgliedern gelöschte zählen 30 Tage lang mit", rows=rows, mb=size // 1_000_000))
         raise Problem(422, "quota_exceeded",
                       say("detail.plugin_quota", "Höchstens {rows} Datensätze und {mb} MB je Plugin", rows=rows,
                           mb=size // 1_000_000))
@@ -264,6 +268,17 @@ def _quota(conn: Connection, who: Who, c: Collection, owner: Owner, bytes_: int,
         raise Problem(422, "quota_exceeded",
                       say("detail.plugin_owner_quota", "Höchstens {max} Datensätze an derselben Stelle",
                           max=MAX_PER_OWNER))
+    if old is None and u.removed >= MAX_REMOVED:
+        raise Problem(422, "quota_exceeded",
+                      say("detail.plugin_removed_quota", "Du hast hier in den letzten 30 Tagen schon {max} Einträge "
+                          "gelöscht. Neue gehen erst wieder, wenn die ältesten davon 30 Tage zurückliegen.",
+                          max=MAX_REMOVED))
+
+
+def _usage(conn: Connection, who: Who, sync: bool, owner: Owner):
+    """Zeilen und Bytes des Plugins, Zeilen am Besitzer, von der Person verfasste und schon gelöschte."""
+    return conn.execute(text("SELECT records, bytes, at_owner, removed FROM cf_plugin_usage(:p, :s, :t, :o)"),
+                        {"p": who.plugin.id, "s": sync, "t": owner.type, "o": owner.id}).one()
 
 
 def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> None:
@@ -707,11 +722,25 @@ def ext_delete(conn: Connection, actor: UUID, cmd: ExtDelete) -> dict:
     except Problem as e:
         if e.code != "not_found":
             raise
-        if cmd.id.version == 7:
+        _lock(conn, who)
+        # über der Grenze legt auch das späte `ext.submit` nichts an, die Zeile ist dann unnötig
+        if cmd.id.version == 7 and _usage(conn, who, True, Owner("club")).removed < MAX_REMOVED:
             conn.execute(text("SELECT cf_ext_forget(:p, :c, :i)"),
                          {"p": who.plugin.id, "c": cmd.collection, "i": cmd.id})
         return {"id": str(cmd.id), "deleted": False}
     return {"id": str(cmd.id), "deleted": True}
+
+
+def forget_me(conn: Connection, plugin: UUID) -> bool:
+    """Die handelnde Person beendet, dass der Dienst sie aus Formularen und Knöpfen kennt, auch ohne je zugestimmt zu
+    haben; er erfährt es als `ConsentRevoked` mit `kind = actions`. Eine Zustimmung bleibt (`consent.revoke`), die
+    Datensätze auch. `False`: Es gab nichts zu beenden."""
+    if not conn.execute(text("SELECT cf_plugin_forget_me(:p)"), {"p": plugin}).scalar_one():
+        return False
+    member = conn.execute(text("SELECT cf_member()")).scalar_one()
+    emit(conn, "ConsentRevoked", "member", member, member,
+         {"plugin_id": plugin, "member_id": member, "kind": "actions", "scope": None})
+    return True
 
 
 HANDLERS = {"ext.submit": (ExtSubmit, ext_submit), "ext.delete": (ExtDelete, ext_delete)}

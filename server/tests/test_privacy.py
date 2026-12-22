@@ -862,8 +862,24 @@ def test_markdown_light_is_escaped_html():
     assert 'href="mailto:info@example.org"' in html
     assert "javascript:" not in html and "data:" not in html and "<b>" not in html
     # bleibt linear bei ungünstigem Text (wie plain_text und core)
-    for unit in ("[", "*a", "_a", "[a](", "**"):
+    for unit in ("[", "*a", "_a", "[a](", "**", "http://a)", "http://a(", "http://("):
         markdown.to_html(unit * 10000)
+
+
+def test_bare_urls_like_the_app():
+    """Dieselben Fälle wie `splitLinks` in packages/core/src/markdown.test.ts: Server und App finden denselben Link."""
+    def links(s: str) -> list[str]:
+        return list(markdown.bare_urls(s))
+
+    assert links("Siehe https://example.org/a, https://example.org/b. Und https://example.org/c?") == [
+        "https://example.org/a", "https://example.org/b", "https://example.org/c"]
+    assert links("(siehe https://example.org/a)") == ["https://example.org/a"]
+    assert links("(https://example.org/wiki/Lauf_(Sport)).") == ["https://example.org/wiki/Lauf_(Sport)"]
+    assert links("„https://example.org/a“ <https://example.org/b> https://example.org/c(") == [
+        "https://example.org/a", "https://example.org/b", "https://example.org/c"]
+    assert links("https://maps.example.org/@49.0,8.4,15z Https://example.org") == [
+        "https://maps.example.org/@49.0,8.4,15z", "Https://example.org"]
+    assert links("javascript:alert(1) www.example.org xhttps://example.org https:// https://)") == []
 
 
 def test_legal_start_values_come_from_the_environment(monkeypatch):

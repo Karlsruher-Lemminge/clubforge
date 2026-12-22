@@ -263,6 +263,8 @@ const message = new Table(
     expires_at: column.text,
     /** Systemnachricht, z. B. `ttl_changed` (body = Tage, `0` = aus) */
     system_type: column.text,
+    /** JSON: Karte zum ersten Link (`parseLinkPreview`), vom Server geholt */
+    link_preview: column.text,
   },
   { indexes: { conv: ['conversation_id', 'created_at'] } },
 );

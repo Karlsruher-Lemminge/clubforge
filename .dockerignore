@@ -21,6 +21,7 @@ server/tests
 # Geheimnisse und Zustand des Servers gehören nie ins Image
 .env
 deploy/.env
+deploy/pushgw-secrets
 deploy/.update-state
 deploy/.last-compact
 # Logos der Pilotvereine: bleiben im Repo, gehören nicht in das öffentliche Image
