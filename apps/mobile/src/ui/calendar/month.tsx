@@ -1,0 +1,283 @@
+/** Monatsansicht (SPEC-darstellung § 1.2 und § 9). */
+import { addDays, addMonths, dateLocale, fmtMonth, fmtTime, isMyOccurrence, isoWeek, localDate, monthGrid, monthsBetween } from '@clubforge/core';
+import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { useCalendarRange, useEarliestDay } from '../../archive';
+import { useAllTerms } from '../../club-config';
+import { dayColors, occurrenceColors, type UpcomingRow } from '../../data';
+import { useCalm, useDisplay } from '../../display';
+import { useI18n } from '../../i18n';
+import { calmFill, occurrenceColor } from '../calm';
+import { dayParts } from '../dates';
+import { type PreviewRow, usePreviews } from '../event-preview';
+import { FAMILY, FS } from '../fonts';
+import { ScreenScroll, Text } from '../kit';
+import { useRemembered } from '../remember';
+import { accentText, RADIUS, useTheme } from '../theme';
+import { calendarStart, StepNav, weekMonday } from '../week-nav';
+import { CalmDays } from './calm-list';
+import { DaySection } from './list';
+import { ArchiveNote, DAY, pressed } from './parts';
+
+/**
+ * Monatsraster (Mo–So). Nach vorn bis +12 Monate (Sync-Fenster, SPEC-v2 § 2.3), zurück online bis zum frühesten Termin
+ * (archive.ts). „Meine Termine“ und die Vorschau anderer Gruppen gelten wie in der Woche.
+ * Am Handy („Kalender“, SPEC-darstellung § 1.2): kompakte Tage mit Punkten, darunter die Woche des gewählten Tages wie in
+ * der Liste. Ein Tipp auf einen Tag klappt den Monat auf dessen Woche zu, die Pfeile blättern dann Wochen; der Griff klappt
+ * wieder auf. Ab Tablet: links die Kalenderwochen, im Tag die ersten Titel; Tag und KW öffnen die Woche mit diesem Tag.
+ */
+export function MonthView({
+  previews,
+  mine,
+  wide,
+  onWeek,
+  filter,
+}: {
+  previews: boolean;
+  mine: boolean;
+  wide: boolean;
+  onWeek: (key: string) => void;
+  /** ab Tablet „Alle | Meine“ in der Titelzeile */
+  filter: ReactNode;
+}) {
+  const t = useTheme();
+  const calm = useCalm();
+  const readable = useDisplay().prefs.readable;
+  const { t: tr, locale } = useI18n();
+  const fmtLocale = dateLocale(locale);
+  const terms = useAllTerms();
+  const E = terms.event;
+  const scrollTo = useContext(ScreenScroll);
+  const todayKey = localDate(new Date().toISOString());
+  const thisMonth = todayKey.slice(0, 7);
+  const first = calendarStart(todayKey, useEarliestDay()).slice(0, 7);
+  const last = localDate(new Date(Date.now() + 365 * DAY).toISOString()).slice(0, 7);
+  const [ym, setYm] = useRemembered('calendar.month.ym', thisMonth);
+  const [selected, setSelected] = useRemembered<string | null>('calendar.month.day', todayKey);
+  const [folded, setFolded] = useRemembered('calendar.month.folded', false);
+  const fold = !wide && folded;
+  const days = useMemo(() => monthGrid(ym), [ym]);
+  // Grenzen in Gerätezeit wie die Wochenansicht; ein Tag Rand, damit nichts an der Zeitzone hängen bleibt
+  const from = useMemo(() => new Date(new Date(`${days[0]}T00:00:00`).getTime() - DAY).toISOString(), [days]);
+  const to = useMemo(() => new Date(new Date(`${days[days.length - 1]}T00:00:00`).getTime() + 2 * DAY).toISOString(), [days]);
+  const range = useCalendarRange(from, to);
+  const data = useMemo(() => (mine ? range.data.filter(isMyOccurrence) : range.data), [mine, range.data]);
+  const preview = usePreviews(from, to);
+  const others = previews ? preview.data : [];
+  const byDay = useMemo(() => {
+    const map = new Map<string, { items: UpcomingRow[]; previews: PreviewRow[] }>();
+    const at = (iso: string) => {
+      const k = localDate(iso);
+      if (!map.has(k)) map.set(k, { items: [], previews: [] });
+      return map.get(k)!;
+    };
+    for (const o of data) at(o.start_at).items.push(o);
+    for (const p of others) at(p.start_at).previews.push(p);
+    return map;
+  }, [data, others]);
+  // Ohne Wahl (anderer Monat als der laufende) der erste Tag mit Terminen, sonst der Erste: unter dem Raster steht immer eine Woche
+  const sel = selected ?? days.find((k) => k.startsWith(ym) && byDay.get(k)?.items.length) ?? `${ym}-01`;
+  const monday = weekMonday(sel, 0);
+  const go = (n: number) => {
+    const next = addMonths(ym, n);
+    setYm(next);
+    setSelected(next === thisMonth ? todayKey : null);
+  };
+  const inRange = (key: string) => monthsBetween(first, key.slice(0, 7)) >= 0 && monthsBetween(key.slice(0, 7), last) >= 0;
+  const stepWeek = (dir: -1 | 0 | 1) => {
+    const k = dir === 0 ? todayKey : addDays(sel, dir * 7);
+    setSelected(k);
+    setYm(k.slice(0, 7));
+  };
+  // Nach dem Zuklappen den Kopf des Monats nach oben holen, wenn er schon aus dem Bild gescrollt war
+  const top = useRef<View>(null);
+  const [jumped, setJumped] = useState(0);
+  useEffect(() => {
+    if (!jumped || !top.current) return;
+    const el = top.current as unknown as { getBoundingClientRect?: () => { top: number } };
+    if (el.getBoundingClientRect && el.getBoundingClientRect().top >= 0) return;
+    scrollTo(top.current);
+  }, [jumped, scrollTo]);
+  const pick = (key: string) => {
+    setSelected(key);
+    setYm(key.slice(0, 7));
+    setFolded(true);
+    setJumped((n) => n + 1);
+  };
+  const weekdays = days.slice(0, 7).map((k) => dayParts(`${k}T12:00:00.000Z`, fmtLocale).weekdayShort);
+  const rows = Array.from({ length: days.length / 7 }, (_, w) => days.slice(w * 7, w * 7 + 7)).filter((r) => !fold || r[0] === monday);
+  const week = isoWeek(monday).week;
+
+  const cell = (key: string) => {
+    const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
+    const inMonth = fold || key.slice(0, 7) === ym;
+    const today = key === todayKey;
+    const active = !wide && sel === key;
+    const day = byDay.get(key);
+    const items = (day?.items ?? []).filter((o) => !o.cancelled_at);
+    const count = items.length + (day?.previews.length ?? 0);
+    let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
+    if (today) label = tr('calendar.home.dayA11yToday', { label });
+    if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
+    const fg = today ? (calm ? t.primary : t.onPrimary) : inMonth ? t.text : t.faint;
+    return (
+      <Pressable
+        key={key}
+        testID={`month-day-${key}`}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={wide ? tr('calendar.opensWeek') : undefined}
+        accessibilityState={{ selected: active }}
+        onPress={() => (wide ? onWeek(key) : pick(key))}
+        style={(s) => [
+          styles.monthDay,
+          wide ? { minHeight: 96 } : styles.monthDayPhone,
+          // „Minimalistisch“: keine Kästen, nur eine Linie über dem Tag; der gewählte Tag leise hinterlegt
+          calm
+            ? [styles.monthDayCalm, wide && { alignItems: 'flex-start' }, { borderTopColor: t.divider, backgroundColor: active ? t.surface2 : 'transparent' }]
+            : { borderColor: active ? accentText(t) : t.divider, backgroundColor: active ? t.surface2 : inMonth ? t.surface : 'transparent' },
+          ...pressed(t)(s as never),
+        ]}
+      >
+        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && !calm && { backgroundColor: t.primary }]}>
+          <Text style={{ fontSize: FS.sm, fontWeight: today && calm ? '900' : '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+        </View>
+        {wide ? (
+          <View style={{ alignSelf: 'stretch' }}>
+            {/* Die Titel sind kein eigenes Ziel (als 44 px hohe Knöpfe wäre der Monat höher als das Fenster): ein Klick in den
+                Tag öffnet die Woche, dort steht jeder Termin als Knopf */}
+            {items.slice(0, 3).map((o) => {
+              const mark = calm ? calmFill(t, occurrenceColor(o), readable).fill : (occurrenceColors(o)[0] ?? accentText(t));
+              return (
+                <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.text : t.muted }}>
+                  <Text style={{ fontWeight: '700', color: mark }}>{calm ? '▎' : '■'} </Text>
+                  {`${fmtTime(o.start_at, fmtLocale)} ${o.title}`}
+                </Text>
+              );
+            })}
+            {count > 3 ? <Text style={{ fontSize: FS.xs, color: t.muted, paddingHorizontal: 3 }}>{tr('calendar.moreCount', { count: count - Math.min(3, items.length) })}</Text> : null}
+          </View>
+        ) : calm ? (
+          <View style={styles.bars}>
+            {dayColors(items, t.primary, 4).map((c) => (
+              <View key={c} style={[styles.bar, { backgroundColor: c }]} />
+            ))}
+          </View>
+        ) : (
+          <View style={styles.dots}>
+            {dayColors(items, t.primary, 4).map((c) => (
+              <View key={c} style={[styles.dot, { backgroundColor: c }]} />
+            ))}
+          </View>
+        )}
+      </Pressable>
+    );
+  };
+
+  return (
+    <View testID="month-view" style={{ gap: wide ? 10 : 6, maxWidth: wide ? undefined : 720 }}>
+      <View ref={top} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }}>
+        <View style={{ flex: 1, minWidth: 160 }}>
+          <Text testID="month-title" accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
+            {fmtMonth(ym, fmtLocale)}
+          </Text>
+          {fold ? (
+            <Text testID="month-kw" style={{ fontSize: FS.sm, color: t.muted }}>
+              {tr('calendar.weekNav.kw', { week })}
+            </Text>
+          ) : null}
+        </View>
+        {filter}
+        {fold ? (
+          <StepNav
+            id="month-week"
+            atToday={monday === weekMonday(todayKey, 0)}
+            onToday={() => stepWeek(0)}
+            prev={{ label: tr('calendar.previousWeek'), disabled: !inRange(addDays(sel, -7)), onPress: () => stepWeek(-1) }}
+            next={{ label: tr('calendar.nextWeek'), disabled: !inRange(addDays(sel, 7)), onPress: () => stepWeek(1) }}
+          />
+        ) : (
+          <StepNav
+            id="month"
+            atToday={ym === thisMonth}
+            onToday={() => go(monthsBetween(ym, thisMonth))}
+            prev={{ label: tr('calendar.previousMonth'), disabled: monthsBetween(first, ym) <= 0, onPress: () => go(-1) }}
+            next={{ label: tr('calendar.nextMonth'), disabled: monthsBetween(ym, last) <= 0, onPress: () => go(1) }}
+          />
+        )}
+      </View>
+      <ArchiveNote state={range.archive} />
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.monthRow}>
+        {wide ? (
+          <Text style={[styles.kw, { fontSize: FS.xs, fontWeight: '700', color: t.muted, textAlign: 'center' }]}>{tr('calendar.kwShort')}</Text>
+        ) : null}
+        {weekdays.map((w) => (
+          <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: FS.xs, fontWeight: '700', color: t.muted }}>
+            {w}
+          </Text>
+        ))}
+      </View>
+      {rows.map((r) => (
+        <View key={r[0]} style={styles.monthRow}>
+          {wide ? (
+            <Pressable
+              testID={`month-kw-${r[0]}`}
+              accessibilityRole="button"
+              accessibilityLabel={tr('calendar.openWeek', { week: isoWeek(r[0]).week })}
+              onPress={() => onWeek(r[0])}
+              style={(s) => [styles.kw, styles.kwCell, (s as { hovered?: boolean }).hovered && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
+            >
+              <Text style={{ fontSize: FS.xs, color: calm ? t.faint : t.muted, fontVariant: ['tabular-nums'] }}>{isoWeek(r[0]).week}</Text>
+            </Pressable>
+          ) : null}
+          {r.map(cell)}
+        </View>
+      ))}
+      {wide ? null : (
+        <>
+          <Pressable
+            testID="month-fold"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !fold }}
+            aria-expanded={!fold}
+            accessibilityLabel={fold ? tr('calendar.showMonth') : tr('calendar.showWeek')}
+            onPress={() => setFolded(!fold)}
+            style={(s) => [styles.grab, ...pressed(t)(s as never)]}
+          >
+            <View style={[styles.grabBar, { backgroundColor: calm ? t.divider : t.border }]} />
+            <Text style={{ fontSize: FS.xs, fontWeight: '700', color: t.muted }}>{fold ? tr('calendar.month') : tr('calendar.week')}</Text>
+          </Pressable>
+          <View testID="month-day-list" style={{ maxWidth: 720, width: '100%' }}>
+            {calm ? (
+              <CalmDays days={Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => [k, byDay.get(k) ?? { items: [], previews: [] }])} />
+            ) : (
+              Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => (
+                <DaySection key={k} dayKey={k} items={byDay.get(k)?.items ?? []} previews={byDay.get(k)?.previews ?? []} selected={k === sel} />
+              ))
+            )}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  dots: { flexDirection: 'row', gap: 3, height: 6 },
+  dot: { width: 6, height: 6, borderRadius: 1 },
+  // Abstand 3: bei 360 px Breite bleibt jeder Tag mindestens 44 px breit
+  monthRow: { flexDirection: 'row', gap: 3 },
+  monthDay: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: RADIUS, padding: 4, gap: 4, alignItems: 'center' },
+  monthDayCalm: { borderWidth: 0, borderTopWidth: 1, borderRadius: 0, paddingTop: 6 },
+  bars: { gap: 2, alignItems: 'center' },
+  bar: { width: 14, height: 3, borderRadius: 1.5 },
+  monthNum: { minWidth: 26, height: 26, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
+  // Handy: 44 hoch statt fast quadratisch, damit unter fünf Wochen noch Termine stehen
+  monthDayPhone: { minHeight: 44, paddingVertical: 3, gap: 3, justifyContent: 'center' },
+  monthNumPhone: { height: 24 },
+  kw: { width: 44, flexShrink: 0 },
+  kwCell: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS },
+  grab: { minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  grabBar: { width: 36, height: 4, borderRadius: 2 },
+});
