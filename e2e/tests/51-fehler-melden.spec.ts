@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
+import fs from 'node:fs';
 
-import { openApp, ownerSql, PERSONAS, synced } from './helpers';
+import { authFile, openApp, ownerSql, PERSONAS, synced } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
@@ -86,6 +87,46 @@ test('Fehler melden: Anzeige gleich Nutzlast, offline teilen, Ada erledigt den B
     await ada.ctx.close();
   } finally {
     await cleanup();
+  }
+});
+
+// Entwurf § 3.2: Auf einem gemeinsamen Gerät erbt niemand Protokoll oder Absturz der vorigen Person.
+test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 900 });
+  const stored = () => page.evaluate(() => ['verbose', 'crash'].map((k) => localStorage.getItem(`cf-diag-${k}`)));
+  const leaveTraces = async () => {
+    await page.goto('/profil/ueber');
+    await page.getByTestId('about-verbose').click();
+    await expect(page.getByTestId('about-diagnosis')).toContainText('Läuft bis');
+    await page.evaluate(() => void setTimeout(() => { throw new RangeError('E2E 51'); }));
+    await expect.poll(async () => (await stored()).every(Boolean)).toBe(true);
+  };
+  try {
+    await leaveTraces();
+    // Dieselbe Person nach dem Neuladen: alles noch da
+    await page.goto('/profil/fehler-melden');
+    await expect(page.getByTestId('report-row-crash.type')).toHaveText('RangeError');
+    await expect(page.getByTestId('report-contents')).toContainText('verbose.on');
+
+    // Tom meldet sich im selben Browser an
+    await ctx.clearCookies();
+    await ctx.addCookies((JSON.parse(fs.readFileSync(authFile('tom'), 'utf8')) as { cookies: Parameters<typeof ctx.addCookies>[0] }).cookies);
+    await page.goto('/');
+    await expect.poll(stored).toEqual([null, null]);
+    await synced(page);
+    await page.goto('/profil/fehler-melden');
+    await expect(page.getByTestId('report-from')).toContainText('Tom');
+    await expect(page.getByTestId('report-contents')).not.toContainText('verbose.on');
+    await expect(page.getByTestId('report-contents')).not.toContainText('RangeError');
+
+    // Sitzung weg: Auch ohne „Abmelden“ bleibt nichts liegen
+    await leaveTraces();
+    await ctx.clearCookies();
+    await page.goto('/');
+    await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 60_000 });
+    expect(await stored()).toEqual([null, null]);
+  } finally {
+    await ctx.close();
   }
 });
 
