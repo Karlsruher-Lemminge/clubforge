@@ -339,9 +339,17 @@ def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
     past = make_occurrence(owner, -50)
     commit(owner, past, mid, "going")
     msg, ride, news, report = (uuid7() for _ in range(4))
-    longer = make_member(owner, "laenger")
+    longer, same = make_member(owner, "laenger"), make_member(owner, "gleich")
+    old, same_msg = f"Früher Marke{tag}", uuid7()
     with owner.begin() as c:
-        for m, n in ((mid, name), (longer, f"{name} junior")):
+        c.execute(text("""INSERT INTO rules_acceptance (id, member_id, rules_version)
+                          SELECT gen_random_uuid(), :m, max(version) FROM club_rules
+                          HAVING count(*) > 0"""), {"m": mid})
+    r = client.post("/api/v1/commands/profile.set_display_name", json={"display_name": old},
+                    headers=bearer(token_for(mid)) | {"Idempotency-Key": str(uuid7())})
+    assert r.status_code == 202, r.text
+    with owner.begin() as c:
+        for m, n in ((mid, name), (longer, f"{name} junior"), (same, name)):
             c.execute(text("UPDATE member SET display_name = :n, last_name = :n WHERE id = :m"), {"n": n, "m": m})
         c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:i, :c, :m, :b)"),
                   {"i": msg, "c": stable("channel", SCHWIMMEN), "m": mid, "b": words})
@@ -360,7 +368,14 @@ def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
                                               snapshot)
                           VALUES (:i, 'message', :t, :m, :r, 'insult', 'club', CAST(:s AS jsonb))"""),
                   {"i": report, "t": msg, "m": mid, "r": TOM, "s": json.dumps({"body": f"beleg-{words}"})})
-        bells = [(f"{name} hat dich erwähnt", None), ("Neuigkeit", f"{name}: Termin"), (f"Von {name} junior", None)]
+        # Nachricht einer anderen Person gleichen Namens: Ihre Meldung bleibt
+        c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:i, :c, :m, 'Hallo')"),
+                  {"i": same_msg, "c": stable("channel", SCHWIMMEN), "m": same})
+        c.execute(text("""INSERT INTO notification (id, member_id, type, title, message_id)
+                          VALUES (gen_random_uuid(), :t, 'pytest', :a, :i)"""),
+                  {"t": TOM, "a": f"{name} schreibt", "i": same_msg})
+        bells = [(f"{old} hat reagiert", None), (f"{name} hat dich erwähnt", None),
+                 ("Neuigkeit", f"{name}: Termin"), (f"Von {name} junior", None)]
         for title, body in bells:
             c.execute(text("""INSERT INTO notification (id, member_id, type, title, body)
                               VALUES (gen_random_uuid(), :t, 'pytest', :a, :b)"""), {"t": TOM, "a": title, "b": body})
@@ -386,13 +401,14 @@ def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
             for row in c.execute(text(f"""SELECT to_jsonb(x)::text FROM "{table}" x WHERE to_jsonb(x)::text LIKE :t
                                           OR replace(to_jsonb(x)::text, '\\', '') LIKE :u"""),
                                  {"t": f"%{tag}%", "u": f"%Marke{tag}%"}).scalars():
-                if f"{name} junior" not in row:
+                if not any(x in row for x in (f"{name} junior", str(same), str(same_msg))):
                     found.setdefault(table, set()).add(row)
     try:
         assert set(found) == {"news_post", "report"}, found
         assert all(name not in row and f"Marke{tag}" not in row for rows in found.values() for row in rows)
         mine = q(owner, "SELECT title, body FROM notification WHERE type = 'pytest' AND member_id = :t", t=TOM)
-        assert set(mine) == {("Ehemaliges Mitglied hat dich erwähnt", None),
+        assert set(mine) == {(f"{name} schreibt", None), ("Ehemaliges Mitglied hat reagiert", None),
+                             ("Ehemaliges Mitglied hat dich erwähnt", None),
                              ("Neuigkeit", "Ehemaliges Mitglied: Termin"), (f"Von {name} junior", None)}
         # die Zusage und die Zahl der Gäste bleiben, ohne Text
         assert q(owner, "SELECT member_id, status, comment FROM commitment WHERE occurrence_id = :o", o=past) == [

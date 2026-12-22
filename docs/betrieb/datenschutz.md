@@ -238,9 +238,10 @@ dafür anmelden: Diese Sitzung zeigt nur den Hinweis und „App-Konto löschen�
 die Datenbank danach): Neuigkeiten und Termine samt Text und Bildern ohne Namen, auch bei „Inhalte löschen“; Nachrichten
 ohne Namen, wenn die Person sie behalten wollte; Zusagen vergangener Termine an der namenlosen Person (24 Monate, danach
 nur Zahlen); Texte anderer, auch wenn der Name darin steht; Meldungen mit Beleg bis zu ihrer Frist; Audit-Log (2 Jahre) mit
-der Kennung der Person und der Antwort der Admins auf eine Löschanfrage; die externe ID in den Ereignissen der Outbox
+der Kennung der Person, Gründen und Notizen der Admins und bei von Hand zugeordneten Anmeldewegen deren Kennung; die externe ID in den Ereignissen der Outbox
 (13 Monate). Namen, die jemand früher trug, ersetzt die Anonymisierung nur, wenn die Person sie in den letzten 30 Tagen
-selbst geändert hat; ältere können in der Glocke anderer stehen, bis diese nach 90 Tagen verfällt.
+selbst geändert hat; ältere können in der Glocke anderer stehen, bis diese nach 90 Tagen verfällt. Tragen
+zwei Mitglieder denselben Namen, kann dabei auch der Name der anderen Person ersetzt werden.
 
 Ablauf für die Admins (Verwaltung › Löschanfragen):
 

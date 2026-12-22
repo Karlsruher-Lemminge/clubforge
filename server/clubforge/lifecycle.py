@@ -156,7 +156,8 @@ def cancel_deleted(now: datetime | None = None, only: list[UUID] | None = None) 
 
 def forget_name(conn: Connection, member_id: UUID, names: set[str]) -> int:
     """Name aus Glocke und Zustellaufträgen anderer („<Name> hat dich erwähnt“, auch auf deren Geräten). Längere Namen
-    anderer Mitglieder, die ihn enthalten („Mia“ in „Mia Muster“), bleiben; bei Namensgleichheit gewinnt das Löschen."""
+    anderer Mitglieder, die ihn enthalten („Mia“ in „Mia Muster“), bleiben, ebenso Meldungen über Nachrichten einer
+    anderen Person gleichen Namens. Sonst gewinnt bei Namensgleichheit das Löschen: Die Zeilen nennen keine Person."""
     names = {n.strip() for n in names if n and n.strip()}
     if not names:
         return 0
@@ -181,7 +182,11 @@ def forget_name(conn: Connection, member_id: UUID, names: set[str]) -> int:
         rows = conn.execute(text(f"""SELECT id, {", ".join(cols)}, {digest} AS digest FROM {table}
                                      WHERE member_id <> :m AND ({digest} AND body IS NOT NULL OR EXISTS (
                                        SELECT 1 FROM unnest(CAST(:n AS text[])) x
-                                       WHERE position(x IN concat_ws(' ', {", ".join(cols)})) > 0))"""),
+                                       WHERE position(x IN concat_ws(' ', {", ".join(cols)})) > 0))
+                                     AND NOT EXISTS (
+                                       SELECT 1 FROM message s JOIN member o ON o.id = s.author_id
+                                       WHERE s.id = {table}.message_id AND o.id <> :m
+                                         AND o.display_name = ANY(CAST(:n AS text[])))"""),
                             {"m": member_id, "n": list(names)}).all()
         for r in rows:
             old = {c: getattr(r, c) for c in cols}

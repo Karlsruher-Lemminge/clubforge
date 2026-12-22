@@ -63,7 +63,7 @@ def login_link(email: str) -> str:
 
     url = emergency_link(email)
     if url is None:
-        raise SystemExit(f"Kein aktives, nicht gesperrtes Mitglied mit der Adresse {email}")
+        raise SystemExit(f"Kein aktives Mitglied mit der Adresse {email}")
     return url
 
 
