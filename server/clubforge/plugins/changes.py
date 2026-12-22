@@ -5,8 +5,10 @@ bei neuen Rechten: Auch ein größerer Lesekreis oder ein Wechsel von `identity:
 immer mit der aktiven Fassung, auch beim Zurückrollen."""
 
 from collections.abc import Collection as Items
+from urllib.parse import urlsplit
 
 from .manifest import Collection, Manifest
+from .scopes import SCOPES
 
 
 def _wanted(m: Manifest) -> set[str]:
@@ -15,6 +17,10 @@ def _wanted(m: Manifest) -> set[str]:
 
 def _egress(m: Manifest) -> set[str]:
     return set(m.service.egress_hosts) if m.service else set()
+
+
+def _embedded(m: Manifest) -> dict[str, str | None]:
+    return {p.id: urlsplit(p.url).hostname for p in m.pages if p.kind == "external_app"}
 
 
 def _collection(name: str, old: Collection | None, new: Collection) -> list[str]:
@@ -39,6 +45,8 @@ def widened(old: Manifest, new: Manifest) -> list[str]:
         out.append("service")
     out += [f"egress_hosts/{h}" for h in sorted(_egress(new) - _egress(old))]
     out += [f"connect_hosts/{h}" for h in sorted(set(new.connect_hosts) - set(old.connect_hosts))]
+    hosts = set(_embedded(old).values())
+    out += [f"pages/{page}" for page, host in _embedded(new).items() if host not in hosts]
     seen = set(old.stats.visible_to) if old.stats else set()
     out += [f"stats/{r}" for r in sorted(set(new.stats.visible_to if new.stats else []) - seen)]
     shown = {s.key for s in old.settings if s.page}
@@ -46,6 +54,15 @@ def widened(old: Manifest, new: Manifest) -> list[str]:
     for name, c in new.collections.items():
         out += _collection(name, old.collections.get(name), c)
     return out
+
+
+def conflicts(ever_granted: Items[str], wanted: Items[str]) -> list[str]:
+    """Verlangte Rechte, die sich mit einem jemals erteilten ausschließen (`Scope.excludes`, in beide Richtungen). Das
+    Manifest prüft nur sich selbst; ein Dienst behält aber, was er mit einer früheren Fassung gelesen hat."""
+    def excludes(a: str, b: str) -> bool:
+        return a in SCOPES and b in SCOPES[a].excludes
+
+    return sorted(w for w in set(wanted) if any(excludes(w, g) or excludes(g, w) for g in ever_granted))
 
 
 def effective_scopes(granted: Items[str], active: Manifest) -> frozenset[str]:

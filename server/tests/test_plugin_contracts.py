@@ -85,11 +85,11 @@ BAD = [
     ("auslagen", "publisher/url", "https://example.org/\u202egnp.exe", "/publisher/url"),
     ("trikotgroesse", "collections/groesse/schema/description", "a\x00", "/collections/groesse/schema/description"),
     # Rechte
-    ("auslagen", "scopes/4", "db:read", "/scopes/4"),
-    ("auslagen", "scopes/4", "act:config.set", "/scopes/4"),
-    ("auslagen", "scopes/4", "ext:write:halle", "/scopes/4"),
-    ("auslagen", "scopes/4", "events:read", "/scopes"),
-    ("auslagen", "scopes/4", "chat:mentions", "/scopes/4"),
+    ("auslagen", "scopes/5", "db:read", "/scopes/5"),
+    ("auslagen", "scopes/5", "act:config.set", "/scopes/5"),
+    ("auslagen", "scopes/5", "ext:write:halle", "/scopes/5"),
+    ("auslagen", "scopes/5", "events:read", "/scopes"),
+    ("auslagen", "scopes/5", "chat:mentions", "/scopes/5"),
     ("auslagen", "optional_scopes/1", "events:read", "/optional_scopes/1"),
     ("auslagen", "service", None, "/scopes/2"),
     ("auslagen", "service", None, "/settings/1"),
@@ -191,7 +191,7 @@ def test_ausgang_nur_fuer_container():
 
 UPDATES = [
     ("kummerkasten", "identity", "required", "identity"),
-    ("auslagen", "scopes/4", "members:read", "scopes/members:read"),
+    ("auslagen", "scopes/5", "members:read", "scopes/members:read"),
     ("auslagen", "optional_scopes/1", "members:read", "scopes/members:read"),
     ("auslagen", "webhooks/3", "EventCreated", "webhooks/EventCreated"),
     ("auslagen", "service/egress_hosts", ["example.org"], "egress_hosts/example.org"),
@@ -230,6 +230,24 @@ def test_sync_ist_eine_ausweitung():
     data["collections"]["treffpunkt"]["sync"] = False
     before = parse_manifest(json.dumps(data).encode())
     assert changes.widened(before, parse_manifest(EXAMPLES["trikotgroesse"])) == ["collections/treffpunkt/sync"]
+
+
+def test_neuer_host_einer_eingebetteten_anwendung():
+    data = example("auslagen")
+    data["pages"].append({"id": "extern", "title": {"de": "Extern"}, "kind": "external_app",
+                          "url": "https://a.example.org/x"})
+    old = parse_manifest(json.dumps(data).encode())
+    data["pages"][-1]["url"] = "https://a.example.org/y"
+    assert changes.widened(old, parse_manifest(json.dumps(data).encode())) == []
+    data["pages"][-1]["url"] = "https://b.example.org/y"
+    assert changes.widened(old, parse_manifest(json.dumps(data).encode())) == ["pages/extern"]
+
+
+def test_ausschluss_gilt_auch_ueber_fassungen():
+    """Erst Zusagen je Person sammeln, dann per Update den Verlauf holen: Der Abgleich ginge genauso."""
+    assert changes.conflicts({"commitments:read", "events:read"}, {"stats:pseudonymous"}) == ["stats:pseudonymous"]
+    assert changes.conflicts({"stats:pseudonymous"}, {"act:commitment.set", "events:read"}) == ["act:commitment.set"]
+    assert changes.conflicts({"commitments:read"}, {"stats:read", "commitments:read"}) == []
 
 
 def test_wirksam_ist_nur_erteilt_und_im_aktiven_manifest():

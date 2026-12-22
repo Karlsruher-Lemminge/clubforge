@@ -7,7 +7,7 @@
   "description": {"de": "Belege einreichen und in zwei Stufen freigeben", "en": "Submit receipts and approve them in two steps"},
   "publisher": {"name": "Beispielverein", "url": "https://example.org"},
   "identity": "required",
-  "scopes": ["identity:name", "identity:roles", "notify:member", "events:read"],
+  "scopes": ["identity:name", "identity:roles", "notify:member", "events:read", "notify:roles"],
   "optional_scopes": ["members:external_id"],
   "settings": [
     {"key": "limit", "type": "number", "label": {"de": "Höchstbetrag", "en": "Limit"}},
