@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import DataError, IntegrityError
 
+from . import attendance as attendance_cmds
 from . import authz, club_config, conduct, notify_cmds
 from . import chats as chat_cmds
 from . import club_admin as club_admin_cmds
@@ -309,6 +310,8 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **event_cmds.HANDLERS,  # type: ignore[dict-item]
     # Mitfahrten (F-RIDE)
     **ride_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Anwesenheit (F-RSVP-06)
+    **attendance_cmds.HANDLERS,  # type: ignore[dict-item]
     # Profil (F-MEM)
     **profile_cmds.HANDLERS,  # type: ignore[dict-item]
     # Benachrichtigungen (F-NOT)

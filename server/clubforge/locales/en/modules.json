@@ -8,5 +8,6 @@
   "directory": "Directory",
   "ical": "Calendar feed",
   "integrations": "Integrations",
-  "gcal": "Google Calendar"
+  "gcal": "Google Calendar",
+  "attendance": "Attendance"
 }

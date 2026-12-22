@@ -1,0 +1,448 @@
+"""Anwesenheit (F-RSVP-06, Migration 0051, Modul `attendance`): wer abhaken und wer lesen darf, das Zeitfenster mit
+offline erfassten Einträgen, die Zielgruppe bei wechselnden Verantwortlichen, Frist, Anonymisierung, Export und Archiv.
+Die Gleichheit von RLS, Sync und Referenzmodell am Testverein prüft test_contract.py (`seed attendance`)."""
+
+import json
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import pytest
+from sqlalchemy import text
+
+from clubforge import lifecycle
+from clubforge.ids import stable, uuid7
+
+from .conftest import PERSONAS, POWERSYNC, token_for
+from .replication import wait_replicated
+from .syncclient import initial_sync
+from .test_chats import auth, cmd, code, ok, one
+
+ADA, TOM, MIA, OLE, EVA, PIA = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole", "eva", "pia"))
+SCHWIMMEN = stable("rudel", "schwimmen")
+MODULES = stable("club_setting", "modules")
+EVENTS: list[UUID] = []
+MEMBERS: list[UUID] = []
+HOUR = timedelta(hours=1)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _module_on(owner):
+    """Modul einschalten, die übrigen Schalter bleiben; danach der Stand von vorher."""
+    with owner.begin() as c:
+        before = c.execute(text("SELECT value FROM club_setting WHERE key = 'modules'")).scalar()
+        set_module(c, True)
+    yield
+    with owner.begin() as c:
+        if before is None:
+            c.execute(text("DELETE FROM club_setting WHERE key = 'modules'"))
+        else:
+            c.execute(text("UPDATE club_setting SET value = CAST(:v AS jsonb) WHERE key = 'modules'"),
+                      {"v": json.dumps(before)})
+    with owner.begin() as c:
+        occs = [r[0] for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), {"e": EVENTS})]
+        p = {"e": EVENTS, "o": occs, "m": MEMBERS}
+        for sql in ("DELETE FROM attendance WHERE occurrence_id = ANY(:o)",
+                    "DELETE FROM attendance_total WHERE id = ANY(:o)",
+                    "DELETE FROM commitment WHERE occurrence_id = ANY(:o)",
+                    "DELETE FROM occurrence_responsible WHERE occurrence_id = ANY(:o)",
+                    "DELETE FROM occurrence_stats WHERE id = ANY(:o)",
+                    "DELETE FROM occurrence WHERE id = ANY(:o)",
+                    "DELETE FROM event_invitee WHERE event_id = ANY(:e)",
+                    "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
+                    "DELETE FROM event_responsible WHERE event_id = ANY(:e)",
+                    "DELETE FROM event WHERE id = ANY(:e)",
+                    "DELETE FROM rudel_membership WHERE member_id = ANY(:m)",
+                    "DELETE FROM member WHERE id = ANY(:m)"):
+            c.execute(text(sql), p)
+
+
+def set_module(c, on: bool) -> None:
+    c.execute(text("""INSERT INTO club_setting (id, key, value) VALUES (:i, 'modules', CAST(:v AS jsonb))
+                      ON CONFLICT (key) DO UPDATE SET value = club_setting.value || excluded.value,
+                                                      updated_at = now()"""),
+              {"i": MODULES, "v": json.dumps({"attendance": on})})
+
+
+def make(owner, start: datetime, *, hours: float = 1, visibility: str = "rudel", responsible: UUID | None = TOM,
+         created_by: UUID = TOM, invitees: tuple[UUID, ...] = ()) -> UUID:
+    eid, oid = uuid7(), uuid7()
+    EVENTS.append(eid)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+                          VALUES (:e, 'Pytest-Anwesenheit', :s, 60, :v, :by)"""),
+                  {"e": eid, "s": start.replace(tzinfo=None), "v": visibility, "by": created_by})
+        if visibility == "rudel":
+            c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
+                      {"i": uuid7(), "e": eid, "r": SCHWIMMEN})
+        for m in invitees:
+            c.execute(text("INSERT INTO event_invitee (id, event_id, member_id) VALUES (:i, :e, :m)"),
+                      {"i": uuid7(), "e": eid, "m": m})
+        if responsible:
+            c.execute(text("INSERT INTO event_responsible (id, event_id, member_id) VALUES (:i, :e, :m)"),
+                      {"i": uuid7(), "e": eid, "m": responsible})
+        c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
+                          VALUES (:o, :e, :d, :s, :end)"""),
+                  {"o": oid, "e": eid, "d": start.date(), "s": start, "end": start + timedelta(hours=hours)})
+    return oid
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def mark(client, who: UUID, oid: UUID, member: UUID, present: bool | None = True, at: datetime | None = None,
+         key: UUID | None = None):
+    payload = {"occurrence_id": str(oid), "member_id": str(member), "present": present}
+    if at is not None:
+        payload["marked_at"] = at.isoformat()
+    return cmd(client, who, "attendance.set", payload, key)
+
+
+def entries(owner, oid: UUID) -> dict[UUID, bool]:
+    with owner.connect() as c:
+        return {r.member_id: r.present for r in c.execute(
+            text("SELECT member_id, present FROM attendance WHERE occurrence_id = :o"), {"o": oid})}
+
+
+def readers(owner, api_engine, oid: UUID, people=(ADA, TOM, MIA, OLE, EVA, PIA)) -> set[UUID]:
+    """Wer die Einträge anderer liest: RLS und aud_members (Sync) müssen dasselbe sagen."""
+    rls = set()
+    for m in people:
+        with api_engine.begin() as c:
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(m)})
+            if c.execute(text("SELECT count(*) FROM attendance WHERE occurrence_id = :o AND member_id <> :m"),
+                         {"o": oid, "m": m}).scalar():
+                rls.add(m)
+    with owner.connect() as c:
+        aud = {UUID(x) for r in c.execute(text("SELECT aud_members FROM attendance WHERE occurrence_id = :o"),
+                                          {"o": oid}) for x in r.aud_members}
+    assert rls == aud & set(people), (rls, aud)
+    return rls
+
+
+def insert(c, oid: UUID, member: UUID, present: bool = True) -> None:
+    c.execute(text("""INSERT INTO attendance (id, occurrence_id, member_id, present, set_by, marked_at)
+                      VALUES (:i, :o, :m, :p, :t, now())"""),
+              {"i": stable("attendance", oid, member), "o": oid, "m": member, "p": present, "t": TOM})
+
+
+def add_member(c, mid: UUID, name: str, status: str = "active") -> None:
+    c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, status)
+                      VALUES (:i, :n, 'Pytest', 'Anwesenheit', :s)"""), {"i": mid, "n": name, "s": status})
+
+
+# ---------------------------------------------------------------- Zielgruppe
+
+
+def test_audience_follows_responsibles(owner, api_engine):
+    """Verantwortliche am Event und am Einzeltermin, Admin-Recht und gelöschtes Event: Lesen und Sync folgen sofort."""
+    oid = make(owner, now() - 2 * HOUR)
+    other = uuid7()
+    MEMBERS.append(other)
+    with owner.begin() as c:
+        add_member(c, other, "Pytest Anwesend", "active")
+        insert(c, oid, other)
+        eid = c.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": oid}).scalar_one()
+    admins = {ADA}
+    assert readers(owner, api_engine, oid) == admins | {TOM}
+
+    def run(sql: str, **p) -> set[UUID]:
+        with owner.begin() as c:
+            c.execute(text(sql), {"o": oid, "e": eid, **p})
+        return readers(owner, api_engine, oid)
+
+    ins = "INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (:i, :o, :m)"
+    assert run(ins, i=uuid7(), m=EVA) == admins | {TOM, EVA}
+    assert run("UPDATE event_responsible SET member_id = :m WHERE event_id = :e", m=OLE) == admins | {OLE, EVA}
+    assert run("DELETE FROM occurrence_responsible WHERE occurrence_id = :o") == admins | {OLE}
+    try:
+        assert run("UPDATE member SET is_club_admin = true WHERE id = :m", m=PIA) == admins | {OLE, PIA}
+    finally:
+        assert run("UPDATE member SET is_club_admin = false WHERE id = :m", m=PIA) == admins | {OLE}
+    # Einzeltermin wandert in ein anderes Event (Serie geteilt): dessen Verantwortliche übernehmen
+    target = make(owner, now() - 50 * HOUR, responsible=MIA)
+    with owner.connect() as c:
+        new = c.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": target}).scalar_one()
+    assert run("UPDATE occurrence SET event_id = :n WHERE id = :o", n=new) == admins | {MIA}
+    assert run("UPDATE event SET deleted_at = now() WHERE id = :n", n=new) == admins
+    assert run("UPDATE event SET deleted_at = NULL WHERE id = :n", n=new) == admins | {MIA}
+
+
+def test_sync_delivers_only_to_those_who_may(owner, client):
+    """Auf dem Gerät: Tom alle Einträge, Mia nur den eigenen, Ole nichts; nie die Zielgruppe oder der Eingang."""
+    oid = make(owner, now() - 2 * HOUR)
+    ok(mark(client, TOM, oid, MIA))
+    ok(mark(client, TOM, oid, TOM, False))
+    wait_replicated(owner, 60)
+    mine = str(stable("attendance", oid, MIA))
+    toms = str(stable("attendance", oid, TOM))
+    for who, expected in ((TOM, {mine, toms}), (ADA, {mine, toms}), (MIA, {mine}), (OLE, set())):
+        data: dict = {}
+        rows, _ = initial_sync(POWERSYNC, token_for(who), data=data)
+        assert rows.get("attendance", set()) & {mine, toms} == expected, who
+        for i in expected:
+            assert not {"aud_members", "in_window", "received_at"} & set(data["attendance"][i])
+        assert "attendance_total" not in rows
+
+
+# ---------------------------------------------------------------- Rechte und Modul
+
+
+def test_who_may_mark(owner, client):
+    """Verantwortliche (auch abweichende) und Vereins-Admins; Mitglieder nicht, auch nicht für sich selbst."""
+    oid = make(owner, now() - 2 * HOUR, visibility="club")  # Ada ist nicht in der Gruppe
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (:i, :o, :m)"),
+                  {"i": uuid7(), "o": oid, "m": EVA})
+    assert code(mark(client, MIA, oid, MIA)) == "forbidden"
+    assert entries(owner, oid) == {}
+    for who, present in ((TOM, True), (EVA, False), (ADA, True)):
+        assert ok(mark(client, who, oid, MIA, present)) == {
+            "id": str(stable("attendance", oid, MIA)), "present": present, "stale": False}
+        row = one(owner, "SELECT present, set_by FROM attendance WHERE occurrence_id = :o", o=oid)
+        assert (row.present, row.set_by) == (present, who)
+
+
+def test_rudel_admin_without_responsibility_may_not(owner, client):
+    with owner.connect() as c:
+        rudel_admin = c.execute(text("""SELECT m.id FROM rudel_membership rm JOIN member m ON m.id = rm.member_id
+                                        WHERE rm.rudel_id = :r AND rm.role = 'admin' AND NOT m.is_club_admin
+                                          AND m.status = 'active' ORDER BY 1 LIMIT 1"""), {"r": SCHWIMMEN}).scalar_one()
+    oid = make(owner, now() - 2 * HOUR, responsible=OLE, created_by=OLE)
+    assert code(mark(client, rudel_admin, oid, MIA)) == "forbidden"
+
+
+def test_admin_cannot_mark_what_they_cannot_see(owner, client):
+    """Private Termine und solche fremder Gruppen sehen auch Vereins-Admins nicht (F-EVT-07)."""
+    assert code(mark(client, ADA, make(owner, now() - 2 * HOUR), MIA)) == "not_found"
+    oid = make(owner, now() - 2 * HOUR, visibility="private", invitees=(MIA,))
+    assert code(mark(client, ADA, oid, MIA)) == "not_found"
+    ok(mark(client, TOM, oid, MIA))
+
+
+def test_module_off_keeps_entries(owner, client):
+    oid = make(owner, now() - 2 * HOUR)
+    ok(mark(client, TOM, oid, MIA))
+    with owner.begin() as c:
+        set_module(c, False)
+    try:
+        assert code(mark(client, TOM, oid, OLE)) == "module_disabled"
+        assert archived(client, TOM, oid)["attendance"] is None
+        assert entries(owner, oid) == {MIA: True}
+    finally:
+        with owner.begin() as c:
+            set_module(c, True)
+
+
+# ---------------------------------------------------------------- Wer lässt sich eintragen
+
+
+def test_people_without_commitment(owner, client):
+    """Ergänzen geht für alle, die den Termin sehen dürfen; andere, Unbekannte und Ausgetretene nicht."""
+    oid = make(owner, now() - 2 * HOUR)
+    assert code(mark(client, TOM, oid, EVA)) == "not_in_audience"  # nicht in der Gruppe
+    assert code(mark(client, TOM, oid, uuid7())) == "not_in_audience"
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO commitment (id, occurrence_id, member_id, status, set_by)
+                          VALUES (:i, :o, :m, 'declined', :m)"""),
+                  {"i": stable("commitment", oid, EVA), "o": oid, "m": EVA})
+    ok(mark(client, TOM, oid, EVA))  # hat abgesagt und kam doch
+    ok(mark(client, TOM, oid, MIA))  # ohne Zusage, aber in der Gruppe
+    private = make(owner, now() - 2 * HOUR, visibility="private", invitees=(PIA,))
+    ok(mark(client, TOM, private, PIA))
+    assert code(mark(client, TOM, private, MIA)) == "not_in_audience"
+    club = make(owner, now() - 2 * HOUR, visibility="club")
+    ok(mark(client, TOM, club, EVA))
+    gone = uuid7()
+    MEMBERS.append(gone)
+    with owner.begin() as c:
+        add_member(c, gone, "Pytest Weg", "inactive")
+    assert code(mark(client, TOM, club, gone)) == "not_in_audience"
+
+
+def test_take_back(owner, client):
+    """`present: null` nimmt den Eintrag zurück, auch wenn es keinen gibt und die Person nicht mehr dazugehört."""
+    oid = make(owner, now() - 2 * HOUR)
+    ok(mark(client, TOM, oid, MIA))
+    assert ok(mark(client, TOM, oid, MIA, None))["present"] is None
+    assert entries(owner, oid) == {}
+    ok(mark(client, TOM, oid, MIA, None))
+    ok(mark(client, TOM, oid, EVA, None))
+
+
+def test_cancelled_occurrence(owner, client):
+    oid = make(owner, now() - 2 * HOUR)
+    with owner.begin() as c:
+        c.execute(text("UPDATE occurrence SET cancelled_at = now() WHERE id = :o"), {"o": oid})
+    assert code(mark(client, TOM, oid, MIA)) == "occurrence_cancelled"
+
+
+# ---------------------------------------------------------------- Zeitfenster
+
+
+def test_window(owner, client):
+    """Ab 60 Minuten vor Beginn bis 14 Tage nach dem Ende."""
+    soon = timedelta(minutes=2)
+    assert code(mark(client, TOM, make(owner, now() + HOUR + soon), MIA)) == "attendance_too_early"
+    ok(mark(client, TOM, make(owner, now() + HOUR - soon), MIA))
+    # mehrtägig: Es zählt das Ende
+    ok(mark(client, TOM, make(owner, now() - timedelta(days=16), hours=49), MIA))
+    ok(mark(client, TOM, make(owner, now() - timedelta(days=14) - HOUR + soon), MIA))
+    assert code(mark(client, TOM, make(owner, now() - timedelta(days=14) - HOUR - soon), MIA)) == "attendance_closed"
+
+
+def test_offline_marks_count_from_capture(owner, client):
+    """Offline erfasst: Der Zeitpunkt der Erfassung zählt, Eingang und Erfassung stehen beide in der Zeile."""
+    oid = make(owner, now() - timedelta(days=17))
+    at = now() - timedelta(days=5)
+    ok(mark(client, TOM, oid, MIA, at=at))
+    row = one(owner, "SELECT marked_at, received_at FROM attendance WHERE occurrence_id = :o", o=oid)
+    assert abs(row.marked_at - at) < timedelta(seconds=1)
+    assert now() - row.received_at < timedelta(minutes=1)
+    # ebenso spät eingetroffen, aber erst nach Ablauf erfasst
+    assert code(mark(client, TOM, oid, OLE, at=now() - timedelta(days=1))) == "attendance_closed"
+
+
+def test_window_cannot_be_bypassed(owner, client):
+    """Eine verstellte Uhr hilft höchstens sieben Tage: danach nimmt der Server nichts mehr an. In die Zukunft oder vor
+    die Öffnung datieren geht nicht."""
+    old = make(owner, now() - timedelta(days=22, hours=2))
+    assert code(mark(client, TOM, old, MIA, at=now() - timedelta(days=20))) == "attendance_closed"
+    assert code(mark(client, TOM, old, MIA, None, at=now() - timedelta(days=20))) == "attendance_closed"
+    future = make(owner, now() + timedelta(days=3))
+    assert code(mark(client, TOM, future, MIA, at=now() + timedelta(days=3))) == "attendance_too_early"
+    running = make(owner, now() - HOUR, hours=2)
+    assert code(mark(client, TOM, running, MIA, at=now() - 3 * HOUR)) == "attendance_too_early"
+    ok(mark(client, TOM, running, MIA, at=now() + 3 * HOUR))  # Uhr geht vor: gekappt, nicht verloren
+    assert one(owner, "SELECT marked_at FROM attendance WHERE occurrence_id = :o", o=running).marked_at <= now()
+    r = cmd(client, TOM, "attendance.set", {"occurrence_id": str(running), "member_id": str(MIA), "present": True,
+                                            "marked_at": "2026-01-01T10:00:00"})
+    assert code(r) == "invalid_command"  # ohne Zeitzone
+
+
+def test_later_capture_wins(owner, client):
+    """Zwei Verantwortliche: Es gilt die spätere Erfassung, nicht der spätere Eingang."""
+    oid = make(owner, now() - 3 * HOUR, visibility="club")
+    ok(mark(client, TOM, oid, MIA, True, at=now() - timedelta(minutes=10)))
+    assert ok(mark(client, ADA, oid, MIA, False, at=now() - timedelta(minutes=30))) == {
+        "id": str(stable("attendance", oid, MIA)), "present": True, "stale": True}
+    assert ok(mark(client, ADA, oid, MIA, None, at=now() - timedelta(minutes=30)))["stale"] is True
+    assert entries(owner, oid) == {MIA: True}
+    ok(mark(client, ADA, oid, MIA, False, at=now() - timedelta(minutes=5)))
+    assert entries(owner, oid) == {MIA: False}
+
+
+def test_idempotent_and_same_id_as_app(owner, client):
+    oid = make(owner, now() - 2 * HOUR)
+    key = uuid7()
+    first = ok(mark(client, TOM, oid, MIA, key=key))
+    ok(mark(client, TOM, oid, MIA, False))
+    assert ok(mark(client, TOM, oid, MIA, key=key)) == first
+    assert entries(owner, oid) == {MIA: False}
+    # denselben Wert prüft packages/core/src/ids.test.ts
+    a, b = UUID("0a000000-0000-4000-8000-000000000001"), UUID("0b000000-0000-4000-8000-000000000002")
+    assert str(stable("attendance", a, b)) == "69e33baf-df65-51dd-9afb-5bef3c5a5366"
+
+
+def test_occurrence_with_attendance_is_not_deleted(owner, client):
+    """Auch wenn niemand zugesagt hat: Löschen verlöre die Einträge, Absagen geht."""
+    oid = make(owner, now() - 2 * HOUR)
+    ok(mark(client, TOM, oid, MIA))
+    assert code(cmd(client, TOM, "occurrence.delete", {"occurrence_id": str(oid)})) == "has_dependencies"
+
+
+# ---------------------------------------------------------------- Frist, Anonymisierung, Export, Archiv
+
+
+def total(c, oid: UUID) -> tuple | None:
+    r = c.execute(text("SELECT present, absent FROM attendance_total WHERE id = :o"), {"o": oid}).one_or_none()
+    return tuple(r) if r else None
+
+
+def test_retention_keeps_only_the_number(owner):
+    """24 Monate nach dem Termin bleibt die Zahl; ein zweiter Lauf ändert nichts. Alles zurückgerollt."""
+    old, recent = make(owner, now() - timedelta(days=731)), make(owner, now() - timedelta(days=729))
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            for oid in (old, recent):
+                insert(c, oid, MIA)
+                insert(c, oid, OLE)
+                insert(c, oid, EVA, False)
+            assert lifecycle.retention(c)["attendance"] >= 3
+            assert total(c, old) == (2, 1) and total(c, recent) is None
+            count = text("SELECT count(*) FROM attendance WHERE occurrence_id = :o")
+            assert c.execute(count, {"o": old}).scalar() == 0
+            assert c.execute(count, {"o": recent}).scalar() == 3
+            lifecycle.retention(c)
+            assert total(c, old) == (2, 1)
+        finally:
+            t.rollback()
+
+
+def test_anonymize_keeps_the_number_once(owner):
+    """Austritt: Die Einträge der Person gehen, die Zahl bleibt und wächst nach der Frist nicht doppelt."""
+    mid, oid = uuid7(), make(owner, now() - timedelta(days=100))
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            add_member(c, mid, "Pytest Austritt", "active")
+            insert(c, oid, mid)
+            insert(c, oid, MIA, False)
+            c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :i"), {"i": mid})
+            c.execute(text("UPDATE member SET deactivated_at = now() - interval '31 days' WHERE id = :i"), {"i": mid})
+            assert lifecycle.anonymize_member(c, mid) is not None
+            assert c.execute(text("SELECT count(*) FROM attendance WHERE member_id = :i"), {"i": mid}).scalar() == 0
+            assert total(c, oid) == (1, 0)
+            lifecycle.retention(c, now() + timedelta(days=700))
+            assert total(c, oid) == (1, 1)
+        finally:
+            t.rollback()
+
+
+def test_export_contains_own_entries_only(owner, client):
+    oid = make(owner, now() - 2 * HOUR)
+    ok(mark(client, TOM, oid, MIA))
+    ok(mark(client, TOM, oid, OLE, False))
+    with owner.connect() as c:
+        rows = [r for r in lifecycle.build_export(c, MIA)["anwesenheit.json"] if r["termin"] == "Pytest-Anwesenheit"]
+        want = c.execute(text("SELECT count(*) FROM attendance a JOIN occurrence o ON o.id = a.occurrence_id "
+                              "WHERE a.member_id = :m AND o.event_id = ANY(:e)"), {"m": MIA, "e": EVENTS}).scalar()
+    assert len(rows) == want >= 1
+    assert set(rows[0]) == {"termin", "start_at", "anwesend", "erfasst_am", "eingegangen_am"}
+    assert "anwesenheit.json" in lifecycle.README
+
+
+def archived(client, who: UUID, oid: UUID) -> dict:
+    r = client.get(f"/api/v1/calendar/occurrences/{oid}", headers=auth(who))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_archive_shows_the_number_to_those_who_may(owner, client):
+    """Zahl aus Einträgen und den schon gelöschten; andere sehen auch keine Null."""
+    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    assert archived(client, TOM, oid)["attendance"] is None  # nichts eingetragen
+    ok(mark(client, TOM, oid, MIA))
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO attendance_total (id, present, absent) VALUES (:o, 4, 1)"), {"o": oid})
+    for who in (TOM, ADA):
+        assert archived(client, who, oid)["attendance"] == {"present": 5, "absent": 1}
+    for who in (MIA, OLE):
+        assert archived(client, who, oid)["attendance"] is None
+
+
+def test_table_rights(owner):
+    """Frist und Anonymisierung laufen als cf_worker; die Zahl liest die API nur, der Sync gar nicht."""
+    with owner.connect() as c:
+        def may(role: str, table: str, right: str) -> bool:
+            return c.execute(text("SELECT has_table_privilege(:r, :t, :p)"),
+                             {"r": role, "t": table, "p": right}).scalar()
+
+        assert all(may("cf_worker", t, r) for t, r in (("attendance", "SELECT"), ("attendance", "DELETE"),
+                                                       ("attendance_total", "INSERT"), ("attendance_total", "UPDATE")))
+        assert may("cf_api", "attendance_total", "SELECT")
+        assert not any(may("cf_api", "attendance_total", r) for r in ("INSERT", "UPDATE", "DELETE"))
+        assert not may("cf_powersync", "attendance_total", "SELECT")
+        published = c.execute(text("SELECT tablename FROM pg_publication_tables WHERE pubname = 'powersync'")).scalars()
+        assert {"attendance"} == {t for t in published if t.startswith("attendance")}

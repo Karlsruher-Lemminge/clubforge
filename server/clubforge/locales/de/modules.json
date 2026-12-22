@@ -8,5 +8,6 @@
   "directory": "Verzeichnis",
   "ical": "Kalender-Abo",
   "integrations": "Integrationen",
-  "gcal": "Google-Kalender"
+  "gcal": "Google-Kalender",
+  "attendance": "Anwesenheit"
 }
