@@ -1,0 +1,578 @@
+{
+  "$comment": "Erzeugt aus server/clubforge/plugins/scopes.py, nicht von Hand ändern",
+  "scopes": [
+    {
+      "key": "events:read",
+      "kind": "read",
+      "label": {
+        "de": "Termine lesen",
+        "en": "Read events"
+      },
+      "allows": {
+        "de": "Termine an den Verein und an nicht private {other} mit Zusagezahlen und Absagegrund, dazu Ereignisse zu Terminen und Zusagen. Verantwortliche nur zusammen mit „Mitglieder lesen“.",
+        "en": "Events for the club and for non-private {other} with response counts and cancellation reason, plus webhooks about events and responses. Responsible people only together with “Read members”."
+      },
+      "requires": [],
+      "identity": false,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "members:read",
+      "kind": "read",
+      "label": {
+        "de": "Mitglieder lesen",
+        "en": "Read members"
+      },
+      "allows": {
+        "de": "Namen und Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; dazu die Mitglieds-ID.",
+        "en": "Names and fields shared with all members, without people blocked from the app; also the member ID."
+      },
+      "requires": [],
+      "identity": false,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "members:external_id",
+      "kind": "read",
+      "label": {
+        "de": "Kennung aus der Mitgliederverwaltung lesen",
+        "en": "Read the ID from the member administration"
+      },
+      "allows": {
+        "de": "Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen.",
+        "en": "The person's ID in the member source, to match them there."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "groups:read",
+      "kind": "read",
+      "label": {
+        "de": "{other} lesen",
+        "en": "Read {other}"
+      },
+      "allows": {
+        "de": "Namen und IDs der nicht privaten {other}, ohne deren Mitglieder.",
+        "en": "Names and IDs of the non-private {other}, without their members."
+      },
+      "requires": [],
+      "identity": false,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "news:read",
+      "kind": "read",
+      "label": {
+        "de": "Ereignisse zu Neuigkeiten empfangen",
+        "en": "Receive news events"
+      },
+      "allows": {
+        "de": "Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text.",
+        "en": "A notice that a news post was published, without its text."
+      },
+      "requires": [],
+      "identity": false,
+      "service": true,
+      "module": "news",
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "notify:send",
+      "kind": "write",
+      "label": {
+        "de": "Benachrichtigungen an den Verein oder an {other} senden",
+        "en": "Notify the club or {other}"
+      },
+      "allows": {
+        "de": "Glocke und Push mit dem Namen des Plugins; höchstens 6 je Stunde, an den ganzen Verein 2 je Tag.",
+        "en": "In-app notice and push under the plugin's name; at most 6 per hour, 2 per day to the whole club."
+      },
+      "requires": [],
+      "identity": false,
+      "service": true,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "notify:member",
+      "kind": "write",
+      "label": {
+        "de": "Einzelne Personen benachrichtigen",
+        "en": "Notify individual people"
+      },
+      "allows": {
+        "de": "Glocke und Push an Personen, die das Plugin nutzen, oder an Rollen des Plugins; eigenes Kontingent, je Person abschaltbar.",
+        "en": "In-app notice and push to people using the plugin or to the plugin's roles; separate quota, can be turned off per person."
+      },
+      "requires": [],
+      "identity": true,
+      "service": true,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "events:write",
+      "kind": "write",
+      "label": {
+        "de": "Eigene Termine anlegen und ändern",
+        "en": "Create and change its own events"
+      },
+      "allows": {
+        "de": "Unter dem Namen des Plugins, nur in freigegebenen {other} und nur selbst angelegte Termine.",
+        "en": "Under the plugin's name, only in the {other} you allow and only events it created itself."
+      },
+      "requires": [],
+      "identity": false,
+      "service": true,
+      "module": null,
+      "groups": true,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "news:write",
+      "kind": "write",
+      "label": {
+        "de": "Eigene Neuigkeiten veröffentlichen",
+        "en": "Publish its own news posts"
+      },
+      "allows": {
+        "de": "Unter dem Namen des Plugins, nur in freigegebenen {other}.",
+        "en": "Under the plugin's name, only in the {other} you allow."
+      },
+      "requires": [],
+      "identity": false,
+      "service": true,
+      "module": "news",
+      "groups": true,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "chat:write",
+      "kind": "write",
+      "label": {
+        "de": "In Kanälen schreiben",
+        "en": "Write in channels"
+      },
+      "allows": {
+        "de": "Unter dem Namen des Plugins, nur in Kanälen freigegebener {other}, nie in Direktnachrichten.",
+        "en": "Under the plugin's name, only in channels of the {other} you allow, never in direct messages."
+      },
+      "requires": [],
+      "identity": false,
+      "service": true,
+      "module": null,
+      "groups": true,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "chat:mentions",
+      "kind": "read",
+      "label": {
+        "de": "Nachrichten lesen, die das Plugin ansprechen",
+        "en": "Read messages that mention the plugin"
+      },
+      "allows": {
+        "de": "Nur Nachrichten mit @Name oder Antworten auf das Plugin, nicht den übrigen Verlauf.",
+        "en": "Only messages with @name or replies to the plugin, not the rest of the conversation."
+      },
+      "requires": [
+        "chat:write"
+      ],
+      "identity": false,
+      "service": true,
+      "module": null,
+      "groups": true,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "identity:name",
+      "kind": "identity",
+      "label": {
+        "de": "Den Namen der Person erfahren",
+        "en": "Know the person's name"
+      },
+      "allows": {
+        "de": "Der Anzeigename der Person, die das Plugin öffnet.",
+        "en": "The display name of the person who opens the plugin."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "identity:roles",
+      "kind": "identity",
+      "label": {
+        "de": "Rollen und {other} der Person erfahren",
+        "en": "Know the person's roles and {other}"
+      },
+      "allows": {
+        "de": "Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten {other} der Person.",
+        "en": "Roles the admin assigned in the plugin, and the person's non-private {other}."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "stats:read",
+      "kind": "stats",
+      "label": {
+        "de": "Zusammengefasste Statistik lesen",
+        "en": "Read aggregated statistics"
+      },
+      "allows": {
+        "de": "Zählungen je Terminserie und Zeitraum; Werte aus weniger als fünf Personen fehlen. Keine Namen.",
+        "en": "Counts per event series and period; values from fewer than five people are left out. No names."
+      },
+      "requires": [],
+      "identity": false,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "stats:pseudonymous",
+      "kind": "stats",
+      "label": {
+        "de": "Einzelne Zu- und Absagen ohne Namen lesen",
+        "en": "Read individual responses without names"
+      },
+      "allows": {
+        "de": "Zeitpunkt und Art jeder Zu- und Absage mit einer Kennung je Plugin statt des Namens.",
+        "en": "Time and kind of every response with an ID per plugin instead of the name."
+      },
+      "requires": [],
+      "identity": false,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": {
+        "de": "Personen in kleinen {other} bleiben an ihrem Verhalten erkennbar.",
+        "en": "People in small {other} can still be recognised by their pattern."
+      },
+      "in_manifest": true
+    },
+    {
+      "key": "act:commitment.set",
+      "kind": "act",
+      "label": {
+        "de": "Im Namen der Person zu- oder absagen",
+        "en": "Respond to events on a person's behalf"
+      },
+      "allows": {
+        "de": "Nur mit Zustimmung der Person und nur, was sie selbst darf. Im Vordergrund bestätigt sie jeden Vorgang.",
+        "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "act:event.create",
+      "kind": "act",
+      "label": {
+        "de": "Im Namen der Person Termine anlegen",
+        "en": "Create events on a person's behalf"
+      },
+      "allows": {
+        "de": "Nur mit Zustimmung der Person und nur, was sie selbst darf. Im Vordergrund bestätigt sie jeden Vorgang.",
+        "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "act:event.update",
+      "kind": "act",
+      "label": {
+        "de": "Im Namen der Person Termine ändern",
+        "en": "Change events on a person's behalf"
+      },
+      "allows": {
+        "de": "Nur mit Zustimmung der Person und nur, was sie selbst darf. Im Vordergrund bestätigt sie jeden Vorgang.",
+        "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "act:occurrence.update",
+      "kind": "act",
+      "label": {
+        "de": "Im Namen der Person Einzeltermine ändern",
+        "en": "Change single dates on a person's behalf"
+      },
+      "allows": {
+        "de": "Nur mit Zustimmung der Person und nur, was sie selbst darf. Im Vordergrund bestätigt sie jeden Vorgang.",
+        "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "act:occurrence.cancel",
+      "kind": "act",
+      "label": {
+        "de": "Im Namen der Person Einzeltermine absagen",
+        "en": "Cancel single dates on a person's behalf"
+      },
+      "allows": {
+        "de": "Nur mit Zustimmung der Person und nur, was sie selbst darf. Im Vordergrund bestätigt sie jeden Vorgang.",
+        "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "act:occurrence.set_responsibles",
+      "kind": "act",
+      "label": {
+        "de": "Im Namen der Person Verantwortliche festlegen",
+        "en": "Set responsible people on a person's behalf"
+      },
+      "allows": {
+        "de": "Nur mit Zustimmung der Person und nur, was sie selbst darf. Im Vordergrund bestätigt sie jeden Vorgang.",
+        "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "act:news.create",
+      "kind": "act",
+      "label": {
+        "de": "Im Namen der Person Neuigkeiten anlegen",
+        "en": "Create news posts on a person's behalf"
+      },
+      "allows": {
+        "de": "Nur mit Zustimmung der Person und nur, was sie selbst darf. Im Vordergrund bestätigt sie jeden Vorgang.",
+        "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": "news",
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "act:news.publish",
+      "kind": "act",
+      "label": {
+        "de": "Im Namen der Person Neuigkeiten veröffentlichen",
+        "en": "Publish news posts on a person's behalf"
+      },
+      "allows": {
+        "de": "Nur mit Zustimmung der Person und nur, was sie selbst darf. Im Vordergrund bestätigt sie jeden Vorgang.",
+        "en": "Only with the person's consent and only what they may do themselves. In the foreground they confirm every action."
+      },
+      "requires": [],
+      "identity": true,
+      "service": false,
+      "module": "news",
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "ext:write:<namespace>",
+      "kind": "write",
+      "label": {
+        "de": "Eigene Daten und Karten in der App speichern",
+        "en": "Store its own data and cards in the app"
+      },
+      "allows": {
+        "de": "Erweiterungsdaten im eigenen Namespace schreiben, lesen und löschen.",
+        "en": "Write, read and delete extension data in its own namespace."
+      },
+      "requires": [],
+      "identity": false,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": false
+    }
+  ],
+  "act_commands": [
+    "commitment.set",
+    "event.create",
+    "event.update",
+    "occurrence.update",
+    "occurrence.cancel",
+    "occurrence.set_responsibles",
+    "news.create",
+    "news.publish"
+  ],
+  "webhooks": [
+    {
+      "type": "EventCreated",
+      "scope": "events:read",
+      "always_sent": false
+    },
+    {
+      "type": "EventUpdated",
+      "scope": "events:read",
+      "always_sent": false
+    },
+    {
+      "type": "EventDeleted",
+      "scope": "events:read",
+      "always_sent": false
+    },
+    {
+      "type": "OccurrenceChanged",
+      "scope": "events:read",
+      "always_sent": false
+    },
+    {
+      "type": "OccurrenceRescheduled",
+      "scope": "events:read",
+      "always_sent": false
+    },
+    {
+      "type": "OccurrenceCancelled",
+      "scope": "events:read",
+      "always_sent": false
+    },
+    {
+      "type": "OccurrenceUncancelled",
+      "scope": "events:read",
+      "always_sent": false
+    },
+    {
+      "type": "OccurrenceDeleted",
+      "scope": "events:read",
+      "always_sent": false
+    },
+    {
+      "type": "CommitmentChanged",
+      "scope": "events:read",
+      "always_sent": false
+    },
+    {
+      "type": "NewsPublished",
+      "scope": "news:read",
+      "always_sent": false
+    },
+    {
+      "type": "RudelMemberJoined",
+      "scope": "members:read",
+      "always_sent": false
+    },
+    {
+      "type": "RudelMemberAdded",
+      "scope": "members:read",
+      "always_sent": false
+    },
+    {
+      "type": "RudelMemberLeft",
+      "scope": "members:read",
+      "always_sent": false
+    },
+    {
+      "type": "ExtensionAction",
+      "scope": null,
+      "always_sent": false
+    },
+    {
+      "type": "ExtensionSubmitted",
+      "scope": null,
+      "always_sent": false
+    },
+    {
+      "type": "BotMentioned",
+      "scope": "chat:mentions",
+      "always_sent": false
+    },
+    {
+      "type": "MemberDeactivated",
+      "scope": null,
+      "always_sent": true
+    },
+    {
+      "type": "MemberAnonymized",
+      "scope": null,
+      "always_sent": true
+    },
+    {
+      "type": "PluginSettingsChanged",
+      "scope": null,
+      "always_sent": true
+    },
+    {
+      "type": "PluginUninstalled",
+      "scope": null,
+      "always_sent": true
+    }
+  ]
+}

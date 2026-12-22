@@ -1,0 +1,30 @@
+{
+  "manifest": 1,
+  "id": "auslagen",
+  "version": "1.0.0",
+  "min_clubforge": "0.9.0",
+  "name": {"de": "Auslagen", "en": "Expenses"},
+  "description": {"de": "Belege einreichen und in zwei Stufen freigeben", "en": "Submit receipts and approve them in two steps"},
+  "publisher": {"name": "Beispielverein", "url": "https://example.org"},
+  "identity": "required",
+  "scopes": ["identity:name", "identity:roles", "notify:member", "events:read"],
+  "optional_scopes": ["members:external_id"],
+  "settings": [
+    {"key": "limit", "type": "number", "label": {"de": "Höchstbetrag", "en": "Limit"}},
+    {"key": "buchhaltung_token", "type": "secret", "label": {"de": "Zugang zur Buchhaltung", "en": "Accounting access"}}
+  ],
+  "roles": [
+    {"id": "projekt", "label": {"de": "Projektverantwortung", "en": "Project lead"}},
+    {"id": "kasse", "label": {"de": "Kasse", "en": "Treasurer"}}
+  ],
+  "pages": [
+    {"id": "start", "title": {"de": "Auslagen", "en": "Expenses"}, "kind": "app", "path": "index.html"},
+    {"id": "pruefen", "title": {"de": "Belege prüfen", "en": "Review receipts"}, "kind": "app", "path": "pruefen/index.html"}
+  ],
+  "slots": [
+    {"slot": "nav.more", "page": "start", "icon": "receipt"},
+    {"slot": "admin.page", "page": "pruefen", "icon": "receipt", "visible_to": ["projekt", "kasse"]}
+  ],
+  "service": {"mode": "proxied"},
+  "webhooks": ["MemberDeactivated", "MemberAnonymized", "OccurrenceCancelled"]
+}
