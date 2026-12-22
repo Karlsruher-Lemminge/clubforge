@@ -111,11 +111,11 @@ test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', a
     // Tom meldet sich im selben Browser an
     await ctx.clearCookies();
     await ctx.addCookies((JSON.parse(fs.readFileSync(authFile('tom'), 'utf8')) as { cookies: Parameters<typeof ctx.addCookies>[0] }).cookies);
-    await page.goto('/');
-    await expect.poll(stored).toEqual([null, null]);
-    await synced(page);
+    // Mias lokale Daten öffnen zuerst, dann stellt sich Tom heraus: Auch ein schon offener Bericht beginnt neu
     await page.goto('/profil/fehler-melden');
-    await expect(page.getByTestId('report-from')).toContainText('Tom');
+    await expect.poll(stored).toEqual([null, null]);
+    await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
+    await expect(page.getByTestId('report-row-sync.db_error')).toHaveCount(0);
     await expect(page.getByTestId('report-contents')).not.toContainText('verbose.on');
     await expect(page.getByTestId('report-contents')).not.toContainText('RangeError');
 
