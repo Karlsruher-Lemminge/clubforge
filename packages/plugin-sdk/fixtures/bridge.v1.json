@@ -224,7 +224,7 @@
       "occurrences": 4,
       "cancelled": 1,
       "going": 31,
-      "people": 12,
+      "people": 10,
       "declined_late": null,
       "attended": null,
       "occupancy": 80,
@@ -240,7 +240,7 @@
       "occurrences": 4,
       "cancelled": 1,
       "going": 31,
-      "people": 12,
+      "people": 10,
       "declined_late": null,
       "attended": null,
       "occupancy": 80,
@@ -544,26 +544,17 @@
    "method": "stats.series",
    "params": {
     "period": "week",
-    "from": "2026-W00",
-    "to": "2026-W00"
+    "from": "2026-10",
+    "to": "2026-10"
    }
   },
   {
    "code": "invalid_params",
    "method": "stats.series",
    "params": {
-    "period": "week",
-    "from": "2026-W54",
-    "to": "2026-W54"
-   }
-  },
-  {
-   "code": "invalid_params",
-   "method": "stats.series",
-   "params": {
-    "period": "week",
-    "from": "2026-W1",
-    "to": "2026-W1"
+    "period": "month",
+    "from": "2026-W42",
+    "to": "2026-W42"
    }
   }
  ]

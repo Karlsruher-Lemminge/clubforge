@@ -98,12 +98,13 @@ const occurrence = s.object({
 const count = s.nullable(s.integer(0, 100_000_000));
 const rate = s.nullable(s.integer(0, 100));
 const days = s.nullable(s.integer(0, 3650));
-const period = s.string(8, { min: 4, pattern: '^\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4]|-W(0[1-9]|[1-4]\\d|5[0-3]))?$' });
+const period = s.string(7, { min: 4, pattern: '^\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$' });
 const measures = {
   period,
   occurrences: s.integer(0, 1_000_000),
   cancelled: s.integer(0, 1_000_000),
   going: count,
+  /** Verschiedene Personen, auf Fünfer abgerundet: Sie lassen sich nicht addieren, genaue Werte verrieten Einzelne als Differenz */
   people: count,
   declined_late: count,
   attended: count,
@@ -227,9 +228,9 @@ export const METHODS = {
   'groups.list': method(none, s.object({ groups: s.array(s.object({ id: uuid, name: s.string(200) }), 1000) }), { scope: 'groups:read' }),
   // Fehlt im Entwurf § 7.2, ohne sie kommt ein Plugin ohne Dienst nicht an die Statistik (ADR 0004)
   'stats.series': method(
-    // Ganze, abgeschlossene Zeiträume von `from` bis einschließlich `to` (2026-W42, 2026-10, 2026-Q4, 2026): Aus frei gewählten
+    // Ganze, abgeschlossene Zeiträume von `from` bis einschließlich `to` (2026-10, 2026-Q4, 2026): Aus frei gewählten
     // Tagen ließen sich einzelne Personen als Differenz ablesen
-    s.object({ period: s.oneOf(['week', 'month', 'quarter', 'year']), from: period, to: period }, { rudel_id: uuid }),
+    s.object({ period: s.oneOf(['month', 'quarter', 'year']), from: period, to: period }, { rudel_id: uuid }),
     s.object({ members: count, attendance: s.boolean(), rows: s.array(seriesRow, 5000), totals: s.array(totalRow, 500) }),
     { scope: 'stats:read' },
   ),

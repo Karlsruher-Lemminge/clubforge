@@ -530,18 +530,19 @@ Jede Zeile braucht den genannten Test; ohne ihn ist der Strang nicht fertig.
 
 Die Form steht in `protocol.ts` (`stats.series`). Regeln für den Server:
 
-- **Nur ganze, abgeschlossene Zeiträume** in der Zeitzone des Vereins, `from` und `to` in der Form von `period` (`2026-W42` nach ISO, `2026-10`, `2026-Q4`, `2026`). Passt die Form nicht oder läuft der
+- **Nur ganze, abgeschlossene Zeiträume** in der Zeitzone des Vereins, `from` und `to` in der Form von `period` (`2026-10`, `2026-Q4`, `2026`). Passt die Form nicht oder läuft der
   Zeitraum noch: 422. Tägliches Abfragen eines laufenden Monats zeigte sonst einzelne Personen als Differenz.
   Die Seite der Trainingsstatistik sagt, dass der laufende Zeitraum fehlt und bis wann die Zahlen reichen.
-- **Fünf-Personen-Grenze je Serie, Wert und Baustein.** Baustein ist die Kalenderwoche, an der Monatsgrenze geteilt, weil Wochen und Monate nicht ineinander aufgehen. Was dort fehlt, fehlt auch in
-  Woche, Monat, Quartal, Jahr und `totals`; jede größere Zahl ist also aus veröffentlichten Teilen
-  berechnet. Sonst ergäbe Quartal minus zwei Monate den verdeckten dritten. Quoten in Zehnerstufen; `null`, wenn Zähler oder Rest unter fünf Personen liegt.
-- `people` zählt verschiedene Personen und lässt sich nicht addieren; dafür gibt es `totals`. Aus Überschneidungen bleiben kleine Anzahlen ohne Personenbezug ablesbar. Das ist hingenommen.
+- **Fünf-Personen-Grenze je Serie, Kalendermonat und Wert.** Quartal, Jahr und `totals` sind Summen der veröffentlichten Monatswerte je Serie: Was dort fehlt, fehlt auch hier. Sonst ergäbe
+  Quartal minus zwei Monate den verdeckten dritten. Wochen gibt es nicht, sie gehen in Monaten nicht auf. Quoten in Zehnerstufen; `null`, wenn Zähler oder Rest unter fünf Personen liegt.
+  Quoten und Mediane größerer Zeiträume rechnet der Server nur über die Monate, deren Werte er veröffentlicht.
+- `people` zählt verschiedene Personen und lässt sich nicht addieren; dafür gibt es `totals`. Gezählt wird nur über veröffentlichte Monate, und **jeder** Wert ist auf Fünfer abgerundet. Genau
+  angegeben zeigte Quartal minus Monat, dass eine einzelne Person nur einmal da war.
 - `members`: heutige Zahl der gelisteten Mitglieder im Verein oder in `rudel_id`. `occupancy` nur über Termine mit Platzgrenze. `lead_*`: Median in ganzen Tagen.
 - `omitted` zählt Termine, deren Zahlen wegen der Grenze fehlen, `restricted` die mit eingeschränkter Teilnehmerliste. Private Termine kommen in keiner Zahl vor, auch nicht als ausgelassen.
 - `WaitlistPromoted` zählt als Zusage. **Anonymisierte** auslassen: `domain_event` behält ihre `member_id`, `stats_subject()` darf für sie keine neue Kennung anlegen.
 - **Namen (offen):** Kommt ein Recht dafür, verlangt es zusätzlich `stats:pseudonymous` und füllt nur das schon vorgesehene Feld `name` in `stats.commitments`; `person` bleibt `stats_subject`. Weder
   Tabelle noch Brücke ändern sich. Bis zur Entscheidung fehlt das Feld immer.
 
-Tests: Quartal minus Monate ergibt den verdeckten Monat nicht, Monat minus Wochen die verdeckte Woche nicht; `totals` minus Zeilen ergibt die verdeckte Serie nicht; ein laufender Monat → 422; Nachgerückte zählen; Anonymisierte erzeugen
+Tests: Quartal minus Monate ergibt den verdeckten Monat nicht, Jahr minus Quartale ebenso wenig; eine Person, die nur in einem Monat kam, ändert `people` im Quartal nicht erkennbar (11 und 12 ergeben beide 10); `totals` minus Zeilen ergibt die verdeckte Serie nicht; ein laufender Monat → 422; Nachgerückte zählen; Anonymisierte erzeugen
 keine Zeile in `plugin_subject`; der Vorstand sieht alle Auswertungen des Referenz-Plugins nur mit `stats:read`.
