@@ -5,6 +5,8 @@
  */
 import {
   type AdminPlugin,
+  dateLocale,
+  fmtDayLong,
   manifestText,
   pluginChoice,
   type PluginChoice,
@@ -568,7 +570,7 @@ function ServiceBox({ p, busy, send, keep }: { p: AdminPlugin; busy: boolean; se
       <SubHead>{tr('admin.plugins.service')}</SubHead>
       {p.service_url ? <Text selectable style={{ fontSize: FS.sm + 1, color: t.text }}>{p.service_url}</Text> : null}
       <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>
-        {tok.expires_at ? tr('admin.plugins.tokenUntil', { until: whenText(tok.expires_at, tr, locale), used: whenText(tok.last_used_at, tr, locale) }) : tr('admin.plugins.tokenNone')}
+        {tok.expires_at ? tr('admin.plugins.tokenUntil', { until: fmtDayLong(tok.expires_at, dateLocale(locale), 'always'), used: whenText(tok.last_used_at, tr, locale) }) : tr('admin.plugins.tokenNone')}
       </Text>
       {tok.expires_soon ? <Text testID={`plugin-token-soon-${p.slug}`} style={signal}>{tr('admin.plugins.tokenSoon')}</Text> : null}
       {p.webhook?.failures ? <Text style={signal}>{tr('admin.plugins.webhookFailures', { count: p.webhook.failures })}</Text> : null}

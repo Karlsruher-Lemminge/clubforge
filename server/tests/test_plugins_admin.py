@@ -3,10 +3,12 @@ Token und Geheimnisse, Einstellungen, Ereignisse an den Dienst, Entfernen, Sicht
 
 Zugestellt wird im Testprozess an einen eigenen Empfänger (wie test_integrations.py); der Worker erreicht ihn nicht."""
 
+import asyncio
 import io
 import json
 import zipfile
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -14,10 +16,14 @@ from sqlalchemy import text
 
 from clubforge import lifecycle, webhooks
 from clubforge.config import settings
+from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.integrations import token_hash
 from clubforge.plugins import jobs, registry
+from clubforge.plugins.admin import _body
+from clubforge.plugins.api import allowed
 from clubforge.plugins.headers import own_hosts
+from clubforge.plugins.package import MAX_ZIP
 from clubforge.plugins.scopes import ALWAYS_SENT
 
 from .conftest import PERSONAS, token_for
@@ -758,6 +764,78 @@ def test_app_sieht_nur_ihre_stellen(client, owner, slug):
     assert "wart" not in json.dumps(seen(MIA)["slots"]) and seen(MIA)["consent"] == []
     set_modules(owner, {"integrations": False})
     assert ok(client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(MIA)}"})) == []
+
+
+RIGHTS = json.loads((Path(__file__).parent / "plugin_records" / "rights.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", RIGHTS, ids=lambda c: "+".join(c["write"]))
+def test_schreibrecht_ohne_besitzer(case):
+    """Dieselben Fälle prüft `cf_plugin_may` (0054)."""
+    for who, roles in (("member", set()), ("kasse", {"kasse"}), ("club_admin", {"club_admin"})):
+        assert allowed(case["write"], roles) is case[who], who
+
+
+def test_app_kennt_nur_erreichbare_sammlungen(client, slug):
+    schema = {"type": "object", "properties": {"x": {"type": "string"}}}
+
+    def collection(read: list[str], write: list[str]) -> dict:
+        return {"schema": schema, "owner": "club", "read": read, "write": write}
+
+    doc = example("trikotgroesse", slug)
+    names = {"offen": (["viewers"], ["role:wart"]), "briefkasten": (["role:wart"], ["author"]),
+             "wart": (["role:wart"], ["role:wart"]), "dienst": (["plugin"], ["plugin"])}
+    doc = {**doc, "roles": [{"id": "wart", "label": {"de": "Zeugwart"}}], "blocks": [], "slots": [], "pages": [],
+           "service": {"mode": "external"}, "collections": {n: collection(*r) for n, r in names.items()}}
+    install(client, doc, roles={"wart": {"member_ids": [str(TOM)]}})
+
+    def seen(who: UUID) -> dict:
+        r = client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(who)}"})
+        return next(p for p in ok(r) if p["slug"] == slug)["collections"]
+
+    assert {n: c["write"] for n, c in seen(MIA).items()} == {"offen": False, "briefkasten": True}
+    assert {n: c["write"] for n, c in seen(TOM).items()} == {"offen": True, "briefkasten": True, "wart": True}
+    assert seen(MIA)["offen"] == {"schema": schema, "owner": "club", "sync": False, "write": False}
+
+
+def test_app_kennt_freigegebene_gruppen(client, owner, slug):
+    service = dict(optional_scopes=[], webhooks=[])
+    install(client, calendar(slug, scopes=["events:read"], **service), group_ids=[str(SCHWIMMEN)])
+
+    def groups(who: UUID = MIA) -> list | None:
+        r = client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(who)}"})
+        return next(p for p in ok(r) if p["slug"] == slug)["group_ids"]
+
+    assert groups() is None  # kein Recht, das an einer Freigabe hängt
+    ok(upload(client, calendar(slug, "2.0.0", scopes=["events:read", "commitments:read"], **service)), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "commitments:read"], "group_ids": []}))
+    assert groups() == []  # beschränkt, aber nichts freigegeben
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(SCHWIMMEN)]}))
+    with owner.begin() as c:  # inzwischen privat
+        c.execute(text("""INSERT INTO plugin_group (plugin_id, rudel_id) SELECT id, :r FROM plugin WHERE slug = :s"""),
+                  {"r": KASSE, "s": slug})
+        insider = c.execute(text("""SELECT m.id FROM rudel_membership r JOIN member m ON m.id = r.member_id
+                                    WHERE r.rudel_id = :r AND m.status = 'active' AND m.app_blocked_at IS NULL
+                                    LIMIT 1"""), {"r": KASSE}).scalar()
+    assert groups() == [str(SCHWIMMEN)] == groups(insider)  # auch wer die private sieht, erfährt nichts von ihr
+
+
+def test_zu_grosses_paket_bricht_die_api_selbst_ab(client):
+    """Ohne Caddy davor, und ohne `Content-Length` zu glauben"""
+    read = 0
+
+    class Stream:
+        async def stream(self):
+            nonlocal read
+            while True:
+                read += 1_000_000
+                yield b"x" * 1_000_000
+
+    with pytest.raises(Problem) as e:
+        asyncio.run(_body(Stream(), MAX_ZIP))
+    assert e.value.status == 413 and read == MAX_ZIP + 1_000_000
+    r = call(client, "POST", content=b"x" * (MAX_ZIP + 1), headers={"Content-Type": "application/zip"})
+    assert problem(r) == (413, "too_large")
 
 
 def test_export_nennt_plugins_ohne_kennung(client, owner, slug):

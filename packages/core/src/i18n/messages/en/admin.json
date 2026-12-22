@@ -1177,7 +1177,7 @@
     "tokenNone": "There is no valid token.",
     "tokenSoon": "The token expires soon or has expired. Create a new one and enter it in the service.",
     "tokenNew": "New token",
-    "tokenNewHelp": "The current one stays valid for 24 hours.",
+    "tokenNewHelp": "After the change, the previous token stays valid for another 24 hours.",
     "tokenRevoke": "New token, revoke the old one now",
     "tokenRevokeConfirm": "Revoke the old one now",
     "webhookNew": "New webhook secret",

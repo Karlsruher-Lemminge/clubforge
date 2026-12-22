@@ -247,7 +247,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 
 | Endpunkt | Brücke | Strang |
 |---|---|---|
-| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert |
+| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, collections, group_ids, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert; `collections` als `{<name>: {schema, owner, sync, write}}`, `write` ist das Ergebnis für die handelnde Person (boolesch), keine Rollenliste; nur Sammlungen, die sie an irgendeinem Besitzer lesen oder schreiben darf (Fälle: `server/tests/plugin_records/rights.json`). `group_ids: uuid[] \| null`: freigegebene Gruppen, die die Person sieht, private nie; `null`, wenn kein wirksames Recht an einer Freigabe hängt (`Scope.groups`), `[]` heißt keine |
 | `POST /{slug}/token` | `identity.token` | 1d; ohne Zustimmung `403 consent_required` |
 | `GET, PUT, DELETE /{slug}/consent` | – | 1d. `GET`/`PUT` → `{possible, missing, grants: [{kind, scope, background, granted_at, expires_at}]}`; `PUT {grants: [{scope, background?}]}` ergänzt, `422 invalid_scope`. `DELETE ?scope=` → `{}`; ohne `scope` oder mit `identity` alles. Geht auch bei abgeschaltetem Plugin |
 | `GET /api/v1/me/plugins` | – | 1d, Profil › Plugins: `[{slug, name, enabled, identity, possible, grants}]`, auch abgeschaltete, solange noch etwas über die Person da ist |
@@ -348,7 +348,7 @@ werden `rejected` mit `details.problem`.
      `Access-Control-Allow-Headers: authorization, content-type`. `Cookie` entfernen, Antwort-Kopfzeilen nur nach Positivliste, `sandbox`-CSP erzwingen.
      Eine 3xx-Antwort des Dienstes wird 502 ohne `Location`. `X-Forwarded-For` und ähnliche Angaben zur Person gehen nicht an den Dienst.
   2. `/plugins/*` (1d): zur API, ohne `X-Frame-Options` (der Block `(sicherheit)` setzt `DENY`, hier ausdrücklich entfernen).
-  3. `/api/v1/admin/plugins`: eigene Größengrenze 12 MB statt 5 MB.
+  3. `/api/v1/admin/plugins` (1d, beide Caddyfiles): eigene Größengrenze 12 MB statt 5 MB. Die API bricht zusätzlich selbst beim Lesen ab (`413 too_large`).
 - `/plugins/` in `NETWORK` von `apps/mobile/public/sw.js`.
 - `app_origin` für die Kopfzeilen kommt aus der Konfiguration (`CF_PUBLIC_URL`), nie aus `Host` der Anfrage.
 
