@@ -56,7 +56,7 @@ test.beforeAll(async () => {
   await ownerSql(`INSERT INTO member (id, display_name, first_name, last_name, email, status, first_login_at)
                   VALUES ('${ID}', 'Paula Konto', 'Paula', 'Konto', '${MAIL}', 'active', now())`);
   await ownerSql(`INSERT INTO member_email (id, member_id, email_normalized, source, priority)
-                  VALUES (gen_random_uuid(), '${ID}', '${MAIL}', 'manual', 1)`);
+                  VALUES (gen_random_uuid(), '${ID}', '${MAIL}', 'primary', 1)`);
   await ownerSql(`INSERT INTO member_setting (id, member_id, onboarded_at) VALUES ('${ID}', '${ID}', now())
                   ON CONFLICT DO NOTHING`);
 });
@@ -90,6 +90,7 @@ test('App-Konto löschen, nur die Rückfrage sehen, wiederherstellen', async ({ 
   await expect(page.getByTestId('login-email')).toBeVisible();
   await signIn(page);
   await page.getByTestId('restore-confirm').click();
+  await expect(page.getByTestId('restore-account')).toHaveCount(0); // erst dann ist der Aufruf durch
   await page.goto('/');
   await expectCalendar(page);
   await page.context().close();

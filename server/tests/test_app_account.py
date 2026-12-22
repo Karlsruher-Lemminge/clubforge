@@ -43,9 +43,12 @@ ms_db, ms = msrc.ms_db, msrc.ms
 @pytest.fixture(scope="module", autouse=True)
 def _own_audit(owner, _cleanup):
     """Läuft vor `_cleanup`: Wer sich selbst löscht, steht als handelnde Person im Protokoll."""
+    started = datetime.now(UTC)
     yield
     with owner.begin() as c:
-        c.execute(text("DELETE FROM audit_log WHERE actor_id = ANY(:m)"), {"m": privacy.MEMBERS})
+        c.execute(text("""DELETE FROM audit_log WHERE actor_id = ANY(:m)
+                          OR (action LIKE 'app_account.%' AND (target_id = ANY(:m) OR at >= :s))"""),
+                  {"m": privacy.MEMBERS, "s": started})
 
 
 def bearer(token: str) -> dict:
