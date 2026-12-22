@@ -27,6 +27,7 @@ der API übersetzt `errors.phrase`.
 
 Kette `0051 → 0052 → … → 0057`. Jede Nummer hat genau einen Strang. **`0052` zuerst:** Der Strang Registrierung committet sie als Erstes, die anderen
 Stränge der Welle 1 holen diesen Commit mit `git merge`, bevor sie ihre Migration schreiben.
+Das weicht bewusst von Regel 2 der Koordination ab (`down_revision` ist sonst in jedem Strang dieselbe): `0053` und `0054` verweisen auf `plugin`.
 
 | Nummer | Strang | Inhalt |
 |---|---|---|
@@ -190,7 +191,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 | `GET /{slug}/stats/series`, `/stats/commitments` | `stats.*` | 3c, nur für `Manifest.stats.visible_to` |
 
 Felder der Antworten sind die der Brücke (`Result<M>`), Namen in snake_case. Der Host reicht sie unverändert durch; `openPlugin` prüft sie gegen das Schema.
-Mitglieds-IDs verlassen diese Endpunkte nie, überall steht die Kennung des Plugins. Codes der API übersetzt der Handler in `ERROR_CODES`; unbekannte
+Statt der Mitglieds-ID steht überall die Kennung des Plugins; einzige Ausnahme ist `member_id` im Plugin-Token mit dem Recht `members:read`. Codes der API übersetzt der Handler in `ERROR_CODES`; unbekannte
 werden `rejected` mit `details.problem`.
 
 ### Dienste, `/api/v1/integration`
