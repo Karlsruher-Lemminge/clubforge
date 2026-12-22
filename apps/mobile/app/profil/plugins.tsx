@@ -28,10 +28,12 @@ export default function MyPlugins() {
   const { data, error: loadError, reload } = useMyPlugins();
   const [failed, setFailed] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState<{ slug: string; ended: boolean } | null>(null);
   const error = failed ?? loadError;
 
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
+    setForgot(null);
     try {
       await fn();
       setFailed(null);
@@ -45,6 +47,12 @@ export default function MyPlugins() {
   const url = (p: MyPlugin) => `/api/v1/plugins/${encodeURIComponent(p.slug)}/consent`;
   const allow = (p: MyPlugin, scope: string) => act(() => auth.apiSend('PUT', url(p), { grants: [{ scope }] }));
   const revoke = (p: MyPlugin, scope?: string) => act(() => auth.apiSend('DELETE', url(p) + (scope ? `?scope=${encodeURIComponent(scope)}` : '')));
+
+  const forget = (p: MyPlugin) =>
+    act(async () => {
+      const { ended } = (await auth.apiSend('DELETE', `/api/v1/plugins/${encodeURIComponent(p.slug)}/actions`)) as { ended: boolean };
+      setForgot({ slug: p.slug, ended });
+    });
 
   const muted = { fontSize: FS.md - 1, color: t.muted, lineHeight: 21 };
   const strong = { fontSize: FS.md, color: t.text, lineHeight: 22 };
@@ -107,6 +115,15 @@ export default function MyPlugins() {
                   </View>
                 </>
               )}
+              <View style={{ gap: 4, alignItems: 'flex-start' }}>
+                <Text style={muted}>{tr('plugins.forgetHelp')}</Text>
+                <ConfirmButton testID={`${id}-forget`} label={tr('plugins.forget')} confirm={tr('plugins.forgetConfirm')} disabled={busy} onPress={() => void forget(p)} />
+                {forgot?.slug === p.slug ? (
+                  <Text testID={`${id}-forgotten`} accessibilityLiveRegion="polite" style={strong}>
+                    {tr(forgot.ended ? 'plugins.forgotten' : 'plugins.nothingToForget')}
+                  </Text>
+                ) : null}
+              </View>
             </Panel>
           );
         })}

@@ -218,7 +218,7 @@ def test_widerruf_nennt_was_entfaellt(owner, api, slug):  # noqa: F811
 
 def test_widerruf_bei_abgeschaltetem_plugin(owner, client, web, api, slug):  # noqa: F811
     pid, _ = insert(owner, example("auslagen", slug), [])
-    agree(api, "identity")
+    agree(api, "identity", *NAMES)
     with owner.begin() as c:
         c.execute(text("UPDATE plugin SET status = 'disabled' WHERE id = :p"), {"p": pid})
     assert code(api("POST", "/token")) == (404, "plugin_not_found")
@@ -231,6 +231,42 @@ def test_widerruf_bei_abgeschaltetem_plugin(owner, client, web, api, slug):  # n
     assert api("DELETE", "/consent").status_code == 200
     assert revoked(owner, pid) == [(None, None)] and slug not in mine()
     assert code(api("DELETE", "/consent", OLE)) == (404, "plugin_not_found")  # kannte das Plugin nie
+
+
+def acted(owner, pid, member=MIA) -> bool:
+    return one(owner, "SELECT acted_at IS NOT NULL FROM plugin_subject WHERE plugin_id = :p AND member_id = :m",
+               p=pid, m=member)[0]
+
+
+def press(owner, pid, member=MIA) -> None:
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO plugin_subject (plugin_id, member_id, acted_at) VALUES (:p, :m, now())
+                          ON CONFLICT (plugin_id, member_id) DO UPDATE SET acted_at = now()"""),
+                  {"p": pid, "m": member})
+
+
+def test_formulare_und_knoepfe_beenden(owner, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug), NAMES)
+    assert api("DELETE", "/actions").json() == {"ended": False}
+    assert revoked(owner, pid) == []
+    press(owner, pid)
+    press(owner, pid, TOM)
+    agree(api, "identity", *NAMES)
+    with owner.begin() as c:
+        c.execute(text("UPDATE plugin SET status = 'disabled' WHERE id = :p"), {"p": pid})
+    assert api("DELETE", "/actions").json() == {"ended": True}
+    assert revoked(owner, pid) == [("actions", None)]
+    assert (acted(owner, pid), acted(owner, pid, TOM)) == (False, True)  # nur die eigene
+    assert one(owner, "SELECT count(*) FROM plugin_consent WHERE plugin_id = :p", p=pid)[0] == 3
+    assert code(api("DELETE", "/actions", name="gibt-es-nicht")) == (404, "plugin_not_found")
+
+
+def test_alles_widerrufen_beendet_auch_formulare(owner, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug), NAMES)
+    press(owner, pid)  # ohne je zugestimmt zu haben
+    assert api("DELETE", "/consent").status_code == 200
+    assert not acted(owner, pid)
+    assert sorted(revoked(owner, pid), key=str) == [("actions", None), (None, None)]
 
 
 def test_widerruf_beendet_plugin_sitzungen(owner, client, api, slug):  # noqa: F811

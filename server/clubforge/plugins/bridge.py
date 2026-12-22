@@ -22,7 +22,7 @@ from ..config import settings
 from ..db import tx
 from ..errors import Problem
 from ..ids import uuid7
-from . import anonymous, consent, registry, tokens
+from . import anonymous, consent, records, registry, tokens
 from .manifest import AppPage, Manifest, Name
 from .registry import Plugin
 from .session import CurrentPluginUser, identity_none, plugin_tx, token_hash
@@ -121,9 +121,20 @@ def delete_consent(slug: str, p: CurrentPrincipal, scope: Annotated[str | None, 
         plugin = r.id
         if scope in (None, consent.IDENTITY):  # ohne Kennung kennt das Plugin niemanden, für den es handeln könnte
             consent.revoke(conn, plugin, p.member_id, None, None)
+            records.forget_me(conn, plugin)
         else:
             consent.revoke(conn, plugin, p.member_id, consent.kind_of(scope), scope)
     return {}
+
+
+@router.delete("/actions", summary="Der Dienst soll mich aus Formularen und Knöpfen nicht mehr kennen")
+def forget_actions(slug: str, p: CurrentPrincipal) -> dict[str, bool]:
+    """Geht wie der Widerruf auch bei einem abgeschalteten Plugin. `ended: false`: Es gab nichts zu beenden."""
+    with tx(p.member_id) as conn:
+        plugin = conn.execute(text("SELECT id FROM cf_my_plugins() WHERE slug = :s"), {"s": slug}).scalar()
+        if plugin is None:
+            raise Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+        return {"ended": records.forget_me(conn, plugin)}
 
 
 class MyPlugin(BaseModel):

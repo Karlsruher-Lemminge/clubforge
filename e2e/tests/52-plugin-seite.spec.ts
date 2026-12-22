@@ -164,6 +164,9 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) =
   await expect(card).toContainText('abgeschaltet');
   await p.reload();
   await expect(mine).toContainText('abgeschaltet', { timeout: 60_000 });
+  await mine.getByTestId(`my-plugin-${slug}-forget`).click();
+  await mine.getByTestId(`my-plugin-${slug}-forget-confirm`).click();
+  await expect(mine.getByTestId(`my-plugin-${slug}-forgotten`)).toHaveText('Es gab nichts zu beenden.');
   await mine.getByTestId(`my-plugin-${slug}-revoke-all`).click();
   await mine.getByTestId(`my-plugin-${slug}-revoke-all-confirm`).click();
   await expect(mine).toContainText('Du hast nichts freigegeben.');
