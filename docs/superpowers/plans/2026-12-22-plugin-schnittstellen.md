@@ -205,7 +205,8 @@ werden `rejected` mit `details.problem`.
 | `GET, PUT, DELETE /plugin/records/{collection}…` | `plugin` in den Rechten der Sammlung | 1c |
 | `POST /notify` + `to: {persons: [...]}` oder `{role}` | `notify:member` | 2a |
 | `POST /act` `{person, command, payload, key}` | `act:<command>` und Zustimmung mit `background` | 2b |
-| `GET /stats/…` | `stats:*` | 3c |
+| `GET /stats/…` | `stats:*`; `stats:pseudonymous` ohne Termine mit eingeschränkter Teilnehmerliste | 3c |
+| `GET /commitments` (Vorschlag, § 8.1) | `commitments:read` | 2a |
 | `POST /plugin/messages` | `chat:write` | 3d |
 
 `cancel_reason` und `responsibles` sind neue Spalten von `cf_integration_occurrences`; der Rückgabetyp ändert sich, also `DROP` und neu anlegen samt Rechten.
@@ -263,3 +264,103 @@ Policies von `extension_record` bleiben. Vertrauliches (`sync: false`) nie als C
 4. App-gesperrte Person: kein Token, keine Übergabe, laufende Plugin-Sitzung endet.
 5. Abschalten während einer offenen Seite: nächster Aufruf scheitert mit `unavailable`.
 6. Plugin mit `identity: none`: kein Endpunkt unter `/{slug}/` außer den statischen Dateien antwortet mit Daten; Server-Protokolle nennen keine Person.
+
+## 8. Vorschläge für Plugins mit Fremddienst
+
+Stand: **Vorschlag, nicht freigegeben.** Anlass ist ein Plugin, das Zusagende mit einem Konto bei einem fremden Dienst verbindet; ein solches Plugin ist
+hier nicht beauftragt. Im Code stehen nur das Recht `commitments:read` und die reservierte ID `return`, beide ohne Endpunkt. Die Zuordnung zu Strängen gilt
+erst nach der Freigabe.
+
+### 8.1 Zusagen je Person lesen (Strang 2a)
+
+Webhooks melden nur Änderungen. Wer später installiert oder eine Zustellung verpasst, kennt den Stand nicht.
+
+`GET /api/v1/integration/commitments?from=&to=&occurrence_id=&cursor=`, Recht `commitments:read`, höchstens 62 Tage je Anfrage:
+`{rows: [{occurrence_id, event_id, person, status, updated_at}], restricted: [occurrence_id], next_cursor}`. Dahinter eine eigene DEFINER-Funktion
+`cf_integration_commitments`, die alles selbst prüft (nur Funktionen, passt in `0055`).
+
+| Regel | Umsetzung |
+|---|---|
+| Kennung | `person` aus `plugin_subject`, nie Name, Mitglieds-ID, Notiz oder Gäste. Nur für Plugins mit Manifest |
+| Private Termine und Gruppen | `cf_integration_audience_ok` wie bei `events:read` |
+| Gruppen | nur Personen, die **jetzt** in einer freigegebenen, nicht privaten Gruppe sind, auch bei Terminen an den Verein. Ohne Freigabe leer |
+| Eingeschränkte Teilnehmerliste | `participants_visibility = 'responsible'`: keine Zeile, der Termin steht nur in `restricted`. Zahlen gibt es weiter über `events:read` |
+| Personen | nur `listed` und nicht App-gesperrt |
+| Protokoll | Audit-Eintrag je Abruf (`integration.commitments.read`), höchstens einer je Stunde und Konto |
+
+**Die Einschränkung gilt auf allen Wegen, sonst ist sie wirkungslos:**
+
+- `CommitmentChanged` nennt heute schon mit `events:read` Person und Status, bei eingeschränkter Liste nur Zahlen. Für Plugins mit Manifest soll `person` nur mit
+  `commitments:read` und nach denselben Gruppenregeln darin stehen, sonst nur Zahlen. Dienstkonten ohne Manifest behalten das heutige Verhalten.
+- `stats:pseudonymous` muss Termine mit eingeschränkter Liste ebenfalls auslassen; bisher stand das nirgends.
+- Wird eine Liste nachträglich eingeschränkt, kennt das Plugin den alten Stand. `OccurrenceChanged` muss dann auch dafür kommen, damit es löschen kann.
+  Prüfen kann clubforge das nicht.
+
+**Trennung von `stats:pseudonymous`:** Das eine Recht liefert den aktuellen Stand zum Handeln und nur an Dienste, das andere den Verlauf zum Auswerten. Mit
+derselben Kennung ließe sich der Verlauf aber über `members:read` benennen. Vorschlag: Statistik benutzt eine **eigene zufällige Kennung**
+(`plugin_subject.stats_subject`, in `0052`). Das weicht von Entwurf § 6.3 („dieselbe Kennung“) ab.
+
+**Zu entscheiden:** Darf eine Person einem Plugin ihre **eigenen** Zusagen freigeben, auch bei eingeschränkter Liste? Es sind ihre Daten, und nur so
+funktioniert ein solches Plugin dort. Vorschlag: ja, als eigene Zustimmung mit Hintergrund-Stufe, nicht in der ersten Fassung. Bis dahin bleiben diese Termine aus.
+
+### 8.2 Fremdes Konto verknüpfen (Strang 2c, Zustimmung aus 1d)
+
+clubforge vermittelt nur die Rückleitung. Tokens, `state` und PKCE-Prüfwert liegen beim Dienst des Plugins, verschlüsselt; sie stehen nie in clubforge,
+auch nicht in Sammlungen oder Einstellungen. Ohne Dienst gibt es keine Verknüpfung.
+
+Hürden: Der Rahmen darf nicht navigieren, eine Rückleitung auf `/plugins/<id>/api/…` lehnt Caddy als Navigation ab (§ 4), und im System-Browser des Handys gibt
+es keine Sitzung, nur die Plugin-Sitzung im Speicher des offenen Tabs. Deshalb eine **feste Rückleitungsseite der App**: `https://<app>/plugins/return/<slug>`.
+
+1. Die Plugin-Seite ruft ihren Dienst mit dem Plugin-Token. Er merkt sich `state` (zufällig, einmalig, 10 Minuten) **zur Kennung `sub`** und den
+   PKCE-Prüfwert und antwortet mit der Adresse des Anbieters.
+2. `ui.openExternal` öffnet sie in einem neuen Tab. Der bisherige Tab bleibt offen.
+3. Der Anbieter leitet auf `/plugins/return/<slug>?code=…&state=…`. Die Seite ist statisch, löst nichts ein, entfernt die Angaben sofort aus der Adresszeile und
+   gibt sie per `BroadcastChannel` an offene Host-Seiten **desselben Browsers und desselben Plugins**.
+4. Die Host-Seite reicht sie als neues Brücken-Ereignis `external.returned {params: {code?, state, error?}}` in den Rahmen (Ergänzung zu v1). Vorher zeigt sie
+   „Konto mit ‹Plugin› für ‹Name› verknüpfen?“.
+5. Das Plugin schickt sie mit einem **frischen Token** an seinen Dienst. Der verlangt, dass `sub` im Token gleich dem `sub` hinter `state` ist, und tauscht
+   erst dann den Code.
+
+| Angriff | Warum er scheitert |
+|---|---|
+| Angreifer schickt seinem Opfer die Anbieter-Adresse, um dessen Konto bei sich zu verknüpfen | Der Code kommt nur im Browser des Opfers an; dort passt `sub` nicht zu `state` |
+| Angreifer schiebt dem Opfer seinen eigenen Code unter | `state` gehört zur Kennung des Angreifers, das Token zum Opfer |
+| Code aus Verlauf oder Protokoll | PKCE, einmalig; Caddy schreibt die Query von `/plugins/return/` nicht ins Protokoll, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` |
+| Anderes Plugin hört mit | Der Rahmen hat keinen Ursprung und kommt nicht an den `BroadcastChannel` |
+
+Der Schutz in Schritt 5 liegt beim Plugin. Die Dienst-Vorlage (2e) bringt ihn fertig mit, der Test dazu prüft beide Angriffe.
+
+**Widerruf:**
+- im Plugin: Der Dienst meldet sich beim Anbieter ab und löscht die Tokens.
+- unter **Profil › Plugins**: neues Ereignis `ConsentRevoked {person}`, wie `MemberAnonymized` immer zugestellt. Es fehlt im Entwurf; ohne es erfährt der Dienst
+  nie vom Widerruf. Dasselbe muss er bei `MemberDeactivated`, `MemberAnonymized` und `PluginUninstalled` tun.
+
+**Grenzen:** Ist der alte Tab geschlossen oder öffnet sich ein anderer Browser, beginnt die Person neu; die Rückleitungsseite sagt das. Anbieter, die nur `form_post`
+können, gehen nicht. **Ungeprüft** und in 2c zuerst zu versuchen: Übergabe zwischen Tabs in Safari auf iOS, auch wenn der Anbieter zwischendurch seine App öffnet.
+
+### 8.3 Ausgehendes Internet für Container (Strang 2d)
+
+„Im Netz hängt nur Caddy“ (Entwurf § 8) trennt Container voneinander, **sperrt aber nicht das Internet**: Ein normales Bridge-Netz hat einen Weg nach draußen und
+damit auch in das lokale Netz des Servers.
+
+**Vorschlag:** Das Plugin-Netz ist `internal: true`. Ohne Freigabe kommt der Container nirgends hin, auch nicht zu DNS-Zielen außerhalb.
+
+- **Ziele nennen:** neues Manifestfeld `service.egress_hosts` (genaue Hostnamen, Regeln wie `connect_hosts`, höchstens 10, nur bei `proxied`). Es ist nur eine Bitte und
+  erscheint bei der Installation.
+- **Ziele freigeben:** nur die Betriebsperson, mit `deploy/plugin.sh add|update <id> --allow-host <host>`, abgelegt neben `CF_PLUGIN_INTERNAL_HOSTS`. Nie aus der
+  Web-Verwaltung. Ein Update mit neuen Zielen läuft weiter, die neuen bleiben bis zur Freigabe zu.
+- **Ausgang:** ein kleiner Proxy `plugin-egress` je Plugin, der als Einziger zusätzlich in einem Netz mit Ausgang hängt. Der Container bekommt `HTTPS_PROXY`. Der
+  Proxy nimmt nur `CONNECT <host>:443`, löst selbst auf, lehnt private und lokale Adressen ab und verbindet zur geprüften IP. Diese Regeln gibt es schon in
+  `webhooks.py` (`ip_allowed`, `GuardedBackend`); er läuft wie `pdfrender` aus demselben Image, ohne Geheimnisse. Er protokolliert Ziel und Menge, keine Inhalte.
+- **Nicht über Caddy:** Das Standard-Image ist kein Ausgangs-Proxy, und Caddy trägt die Anmeldung aller Mitglieder.
+
+**Grenzen:** Der Proxy prüft Namen, nicht Inhalte. An ein freigegebenes Ziel kann das Plugin alles schicken, was es lesen darf. Software ohne Proxy-Unterstützung läuft
+nicht. **Ungeprüft** und in 2d zu messen, je mit Gegenprobe: ob der Container über die Gateway-Adresse Dienste des Hosts erreicht und ob Dockers DNS im internen Netz
+Namen nach außen auflöst (möglicher Abfluss).
+
+### 8.4 Was die Freigabe entscheiden muss
+
+1. `commitments:read` mit den Regeln aus 8.1, dazu `person` im Webhook nur noch mit diesem Recht.
+2. Eigene Kennung für die Statistik.
+3. Rückleitungsseite, Ereignisse `external.returned` und `ConsentRevoked`.
+4. Plugin-Netz `internal`, Ausgang nur über den Proxy mit Freigabe durch die Betriebsperson.
