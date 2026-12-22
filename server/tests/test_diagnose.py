@@ -175,6 +175,20 @@ def test_report_reaches_the_admins(client, owner, api_engine):
                        headers=auth(ADA)).status_code == 404
 
 
+def test_same_id_with_other_content_is_refused(client, owner):
+    h, body = auth(EVA), report()
+    url = "/api/v1/problem-reports"
+    assert client.post(url, json=body, headers=h).status_code == 200
+    for change in ({"note": "Jetzt anders"}, {"note": None}, {"log": None}, {"sync": {**body["sync"], "pending": 3}}):
+        r = client.post(url, json={**body, **change}, headers=h)
+        assert r.status_code == 409 and r.json()["code"] == "id_taken", change
+    # gleicher Inhalt, auch in anderer Reihenfolge und mit Leerraum um den Freitext
+    same = {**dict(reversed(body.items())), "note": f" {body['note']} "}
+    assert client.post(url, json=same, headers=h).status_code == 200
+    kept = q(owner, "SELECT note, data FROM problem_report WHERE id = :i", i=body["id"])
+    assert [(r.note, r.data["sync"]["pending"]) for r in kept] == [(body["note"], 2)]
+
+
 def test_report_limit_and_foreign_id(client):
     h = auth(TOM)
     first = report(note=None, log=None)

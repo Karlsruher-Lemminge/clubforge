@@ -19,7 +19,7 @@
   "copy": "Kopieren",
   "copied": "Kopiert.",
   "copy_failed": "Kopieren hat nicht geklappt. Du kannst den Text oben markieren.",
-  "offline": "Keine Verbindung. Der Bericht ist noch nicht gesendet: Du kannst ihn teilen oder kopieren.",
+  "offline": "Keine Verbindung. Der Bericht ist vielleicht nicht angekommen: Sende ihn später noch einmal, oder teile oder kopiere ihn.",
   "sent_title": "Danke, der Bericht ist angekommen.",
   "sent_ref": "Kennung",
   "sent_hint": "Nenne diese Kennung, wenn du nachfragst.",

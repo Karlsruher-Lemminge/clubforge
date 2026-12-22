@@ -112,6 +112,15 @@ export function finishReport(r: ProblemReport, note: string, withLog: boolean): 
   return { ...rest, ...(text ? { note: text } : {}), ...(withLog && crash ? { crash } : {}), ...(withLog && log ? { log } : {}) };
 }
 
+/**
+ * Kennung für den nächsten Versuch: Ein Bericht, dessen Antwort verloren ging, behält sie und legt nichts doppelt an. Hat
+ * die Person ihn seitdem geändert, ist es ein neuer; mit der alten Kennung bliebe beim Verein die alte Fassung stehen.
+ */
+export function identify(draft: ProblemReport, tried: readonly ProblemReport[], fresh: string): ProblemReport {
+  const content = (r: ProblemReport) => JSON.stringify({ ...r, id: '' });
+  return { ...draft, id: tried.find((r) => content(r) === content(draft))?.id ?? fresh };
+}
+
 export interface ReportRow {
   /** Pfad im Bericht, z. B. `sync.failed.0.code` */
   path: string;

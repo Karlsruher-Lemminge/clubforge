@@ -19,7 +19,7 @@
   "copy": "Copy",
   "copied": "Copied.",
   "copy_failed": "Copying did not work. You can select the text above.",
-  "offline": "No connection. The report has not been sent yet: you can share or copy it.",
+  "offline": "No connection. The report may not have arrived: send it again later, or share or copy it.",
   "sent_title": "Thank you, the report has arrived.",
   "sent_ref": "Reference",
   "sent_hint": "Mention this reference if you ask about it.",

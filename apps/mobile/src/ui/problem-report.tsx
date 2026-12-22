@@ -2,7 +2,7 @@
  * „Fehler melden“ (Entwurf Diagnose § 3.3). Der Bericht entsteht beim Öffnen einmal; Anzeige, Versand, Teilen und
  * Kopieren nehmen dasselbe Objekt (`final`), damit nur gesendet wird, was hier steht. Ohne Sitzung bleibt nur Teilen.
  */
-import { diag, finishReport, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText } from '@clubforge/core';
+import { diag, finishReport, identify, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText, uuid7 } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
@@ -40,7 +40,10 @@ export function ProblemReportForm({ session }: { session?: ReportSession }) {
   const [name, setName] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [withLog, setWithLog] = useState(true);
-  const [state, setState] = useState<'edit' | 'sending' | 'sent'>('edit');
+  const [state, setState] = useState<'edit' | 'sending'>('edit');
+  const [sent, setSent] = useState<ProblemReport | null>(null);
+  /** Versuchte Fassungen und die Kennung für die nächste geänderte */
+  const [tried, setTried] = useState<{ reports: ProblemReport[]; fresh: string }>(() => ({ reports: [], fresh: uuid7() }));
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -62,7 +65,7 @@ export function ProblemReportForm({ session }: { session?: ReportSession }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const final = useMemo(() => (base ? finishReport(base, note, withLog) : null), [base, note, withLog]);
+  const final = useMemo(() => (base ? identify(finishReport(base, note, withLog), tried.reports, tried.fresh) : null), [base, note, withLog, tried]);
   if (!final) return <Loading label={tr('common.loading')} />;
   const clubName = club ? (club.manifest?.club.name ?? club.host) : '';
 
@@ -71,11 +74,12 @@ export function ProblemReportForm({ session }: { session?: ReportSession }) {
     setState('sending');
     setError(null);
     setOffline(false);
+    setTried((x) => ({ reports: [...x.reports.filter((r) => r.id !== final.id), final], fresh: uuid7() }));
     try {
       await session.auth.apiSend('POST', '/api/v1/problem-reports', final);
       if (final.crash) diag.clearCrash();
       diag.log('report.sent');
-      setState('sent');
+      setSent(final);
     } catch (e) {
       diag.log('report.failed', { status: e instanceof ApiError ? e.status : 0 });
       if (e instanceof ApiError && e.status > 0) setError(errorText(e));
@@ -95,13 +99,13 @@ export function ProblemReportForm({ session }: { session?: ReportSession }) {
       () => setError(tr('diag.copy_failed')),
     );
 
-  if (state === 'sent')
+  if (sent)
     return (
       <View testID="report-sent" accessibilityRole="alert" style={{ gap: 10 }}>
         <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{tr('diag.sent_title')}</Text>
         <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('diag.sent_ref')}</Text>
         <Text testID="report-ref" selectable style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, color: accentText(t) }}>
-          {reportRef(final.id)}
+          {reportRef(sent.id)}
         </Text>
         <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 22 }}>{tr('diag.sent_hint')}</Text>
       </View>

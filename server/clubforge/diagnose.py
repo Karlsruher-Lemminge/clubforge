@@ -156,13 +156,17 @@ def report_ref(report_id: UUID) -> str:
 def create_report(body: ReportIn, p: CurrentPrincipal) -> dict:
     out = {"id": str(body.id), "ref": report_ref(body.id)}
     data = body.model_dump(mode="json", exclude={"id", "note"}, exclude_unset=True)
+    note = (body.note or "").strip() or None
     with tx(p.member_id) as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_problem_report'), hashtext(:m))"),
                      {"m": str(p.member_id)})
         mine = {"m": p.member_id}
-        if conn.execute(text("SELECT 1 FROM problem_report WHERE id = :id AND member_id = :m"),
-                        {**mine, "id": body.id}).first():
+        old = conn.execute(text("SELECT note, data FROM problem_report WHERE id = :id AND member_id = :m"),
+                           {**mine, "id": body.id}).one_or_none()
+        if old and (old.note, old.data) == (note, data):
             return out  # Antwort ging verloren, die App hat noch einmal gesendet
+        if old:  # geändert: nicht still die alte Fassung behalten, die App vergibt dafür eine neue Kennung
+            raise Problem(409, "id_taken", "Diese Kennung gibt es schon")
         recent = conn.execute(text("""SELECT count(*) FROM problem_report
                                       WHERE member_id = :m AND created_at > now() - interval '1 day'"""), mine).scalar()
         if recent >= REPORTS_PER_DAY:
@@ -173,7 +177,7 @@ def create_report(body: ReportIn, p: CurrentPrincipal) -> dict:
             with conn.begin_nested():
                 conn.execute(text("""INSERT INTO problem_report (id, member_id, note, data)
                                      VALUES (:id, :m, :n, CAST(:d AS jsonb))"""),
-                             {**mine, "id": body.id, "n": (body.note or "").strip() or None, "d": json.dumps(data)})
+                             {**mine, "id": body.id, "n": note, "d": json.dumps(data)})
         except IntegrityError:
             raise Problem(409, "id_taken", "Diese Kennung gibt es schon") from None
         emit(conn, "ProblemReported", "problem_report", body.id, p.member_id, {"ref": out["ref"]})

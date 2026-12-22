@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { browserName, buildReport, finishReport, githubText, osMajor, type ProblemReport, reportLabelKey, reportRef, reportRows, type ReportSource, reportText } from './problem-report';
+import { browserName, buildReport, finishReport, githubText, identify, osMajor, type ProblemReport, reportLabelKey, reportRef, reportRows, type ReportSource, reportText } from './problem-report';
 
 const NOW = Date.parse('2026-12-22T10:00:00.000Z');
 const source = (over: Partial<ReportSource> = {}): ReportSource => ({
@@ -83,6 +83,25 @@ describe('Inhalt', () => {
   it('ohne Protokoll fehlt auch der Absturz', () => {
     const r = finishReport(buildReport(source()), ' ', false);
     expect(Object.keys(r).sort()).toEqual(['app', 'id', 'server', 'sync']);
+  });
+});
+
+describe('erneut senden', () => {
+  const draft = (note: string, withLog = true) => finishReport(buildReport(source()), note, withLog);
+
+  it('behält die Kennung, solange der Inhalt gleich bleibt', () => {
+    const first = identify(draft('leer'), [], 'id-1');
+    expect(first.id).toBe('id-1');
+    expect(identify(draft(' leer '), [first], 'id-2')).toEqual(first);
+  });
+
+  it('vergibt eine neue, sobald sich nach einem Versuch etwas ändert', () => {
+    const first = identify(draft('leer'), [], 'id-1');
+    const second = identify(draft('leer, jeden Tag'), [first], 'id-2');
+    expect(second.id).toBe('id-2');
+    expect(identify(draft('leer', false), [first, second], 'id-3').id).toBe('id-3');
+    // zurück zum ersten Text: Der ist vielleicht schon angekommen
+    expect(identify(draft('leer'), [first, second], 'id-3').id).toBe('id-1');
   });
 });
 
