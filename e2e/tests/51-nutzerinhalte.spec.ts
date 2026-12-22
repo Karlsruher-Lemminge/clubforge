@@ -87,6 +87,7 @@ test('Wortfilter: offline geschrieben, danach Hinweis und Text zurück im Eingab
     await expect(ole.page.getByTestId('toast')).toContainText('„Quaxel“ ist hier nicht erlaubt', { timeout: 90_000 });
     await expect(ole.page.getByTestId('composer')).toHaveValue(text);
     await expect(row(ole.page, text)).toHaveCount(0, { timeout: 60_000 });
+    await ole.page.getByTestId('toast').click(); // liegt über dem Senden-Knopf
     await ole.page.getByTestId('composer').fill('');
     await say(ole.page, `Quaxelhausen ${Date.now()}`); // Teilwort: kein Treffer
   } finally {
