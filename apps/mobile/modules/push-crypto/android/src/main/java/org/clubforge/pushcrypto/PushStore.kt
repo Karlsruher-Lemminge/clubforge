@@ -32,8 +32,9 @@ class PushRecord(
 class PushStore(private val context: Context) {
   private val file get() = AtomicFile(File(context.noBackupFilesDir, "cf-push.bin"))
 
+  /** Je Verein gilt genau ein Endpunkt; ein neuer löst den alten ab. */
   fun save(record: PushRecord) = synchronized(LOCK) {
-    write(read().filter { it.endpointId != record.endpointId } + record)
+    write(read().filter { it.host != record.host } + record)
   }
 
   fun find(endpointId: String): PushRecord? = records().firstOrNull { it.endpointId == endpointId }

@@ -26,8 +26,12 @@ struct PushStore {
     return PushStore(group: group)
   }
 
+  /// Je Verein gilt genau ein Endpunkt; ein neuer löst den alten ab.
   func save(_ record: PushRecord) throws {
     try write(Self.recordService, record.endpointId, JSONEncoder().encode(record))
+    for r in records() where r.host == record.host && r.endpointId != record.endpointId {
+      delete(Self.recordService, r.endpointId)
+    }
   }
 
   func find(_ endpointId: String) -> PushRecord? {
