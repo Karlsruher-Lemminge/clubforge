@@ -70,4 +70,5 @@ beantwortet. Das gehört zur Abnahme, sobald die Schlüssel da sind.
 - Dasselbe Token darf höchstens drei Geräte belegen, mit höchstens 10 Anmeldungen je Stunde. Ein benutztes Gerät wird dafür nie
   verdrängt, auch nicht von jemandem, der das Token kennt.
 - Ein Prozess, eine SQLite-Datei (Volume `pushgw-data`). Beim ersten Start nach dem Update ergänzt das Gateway fehlende Spalten
-  selbst; die vorige Version kann die Datei weiter lesen.
+  selbst. Zurück auf eine Version vor 0.8.0 geht nur mit Einschränkung: Sie öffnet die Datei und bedient die Desktop-App weiter,
+  nimmt aber Nachrichten an Handys an, ohne sie je zuzustellen, und löscht Handys nach 90 Tagen.
