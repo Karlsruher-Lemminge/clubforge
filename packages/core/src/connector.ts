@@ -51,6 +51,12 @@ export function shouldRetry(status: number, code: string | null | undefined, fai
 }
 const MAX_PAUSE_MS = 60_000;
 
+/** Höchstens so viele Zeichen gehen mit `keepalive` (der Browser erlaubt 64 KB, ein Zeichen braucht bis zu 3 Byte). */
+const KEEPALIVE_MAX = 20_000;
+/** Web: Wird die Seite verborgen, folgt oft das Schließen; mit `keepalive` kommt der Command trotzdem an. */
+const outlivesPage = (payload: string) =>
+  (globalThis as { document?: { visibilityState?: string } }).document?.visibilityState === 'hidden' && payload.length <= KEEPALIVE_MAX;
+
 export class ClubforgeConnector implements PowerSyncBackendConnector {
   /** Fehlversuche in Folge, solange der Server nicht antwortet (502/503/504) */
   private down = 0;
@@ -80,11 +86,13 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
       for (const op of tx.crud) {
         if (op.table !== 'command_queue' || !op.opData) continue;
         const name = String(op.opData.name);
+        const payload = String(op.opData.payload);
         const res = await fetch(`${this.auth.apiBase}/api/v1/commands/${name}`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': op.id, ...(await this.auth.headers()) },
-          body: String(op.opData.payload),
+          body: payload,
+          ...(outlivesPage(payload) ? { keepalive: true } : {}),
         });
         const body = await res.json().catch(() => ({}));
         if (res.status === 401 && body?.code === 'session_revoked') {

@@ -31,6 +31,7 @@ import { Bell, Building, CalendarDays, ChevronDown, Contact, House, type IconTyp
 import { SidebarApps } from './extensions';
 import { FAMILY, FS } from './fonts';
 import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, IconButton, Text } from './kit';
+import { LogoutGuard } from './logout-guard';
 import { useClaimedResults } from './report';
 import { QuickSearchButton } from './quick-search';
 import { useSplitSection } from './split';
@@ -150,6 +151,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <HeaderSearch.Provider value={SEARCH.match(path) ? null : <QuickSearchButton />}>{children}</HeaderSearch.Provider>
           <ResultToasts />
           <AnswerKeeper />
+          <LogoutGuard />
         </View>
       </View>
     );
@@ -178,6 +180,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <View style={styles.fill}>{children}</View>
         <ResultToasts />
         <AnswerKeeper />
+        <LogoutGuard />
       </View>
       <View
         style={[styles.tabbar, { backgroundColor: navBg(n), borderTopColor: t.dark || calm ? n.divider : navBg(n), paddingBottom: Math.max(insets.bottom, 6) }]}

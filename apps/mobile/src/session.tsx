@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type Msg, msg, pruneCommandResults } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, type Msg, msg, pruneCommandResults, queueSent } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -28,8 +28,15 @@ interface Session {
   club: ClubEntry;
   /** Nach einer Anmeldung über `auth` (Login-Bildschirm): Sitzung mit diesem Mitglied öffnen. */
   signedIn(token: AccessToken): Promise<void>;
-  /** Meldet nur diesen Verein ab; der Eintrag bleibt in der Liste. */
-  logout(): Promise<void>;
+  /**
+   * Meldet nur diesen Verein ab; der Eintrag bleibt in der Liste. Abmelden löscht die lokalen Daten: Was noch nicht
+   * gesendet ist, geht vorher raus. Klappt das nicht, bleibt die Sitzung und `unsent` fragt nach (`LogoutGuard`).
+   */
+  logout(discard?: boolean): Promise<void>;
+  /** Abmelden wartet auf eine Entscheidung, weil Änderungen noch auf dem Gerät liegen. */
+  unsent: boolean;
+  /** Doch angemeldet bleiben. */
+  stay(): void;
   /** Abmelden, lokale Daten löschen und den Verein aus der Liste nehmen. */
   removeClub(): Promise<void>;
 }
@@ -55,11 +62,17 @@ export function useMe(): string {
  */
 const closing = new Map<string, Promise<void>>();
 
+/** So lange warten Abmelden und Vereinswechsel höchstens auf das Senden. */
+const SEND_WAIT_MS = 3000;
+
 export function SessionProvider({ club, children }: { club: ClubEntry; children: ReactNode }) {
   const clubs = useClubs();
   const [state, setState] = useState<State>({ status: 'loading' });
   const dbRef = useRef<AbstractPowerSyncDatabase | null>(null);
   const fileRef = useRef<string | null>(null);
+  const meRef = useRef<string | null>(null);
+  const [unsent, setUnsent] = useState(false);
+  const leaving = useRef(false);
   const alive = useRef(true);
   // Stabil halten: Manifest-Updates sollen die Sitzung nicht neu starten
   const clubRef = useRef(club);
@@ -71,11 +84,14 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const release = useCallback((clear: boolean): Promise<void> => {
     const db = dbRef.current;
     const file = fileRef.current;
+    const me = meRef.current;
     dbRef.current = null;
     if (!db || !file) return Promise.resolve();
     // Synchron eintragen: ein sofort folgendes Öffnen derselben Datei sieht den Eintrag
     const done = (async () => {
       if (clear) await db.disconnectAndClear().catch(() => undefined);
+      // Eine Antwort mit offenem „Rückgängig“ noch übernehmen und senden; ohne Netz geht sie beim nächsten Öffnen raus
+      else if (me && (await commitAnswers(db, me).catch(() => 0))) await queueSent(db, SEND_WAIT_MS).catch(() => false);
       await db.close().catch(() => undefined);
     })().finally(() => {
       if (closing.get(file) === done) closing.delete(file);
@@ -108,6 +124,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       if (!alive.current) return; // währenddessen gewechselt
       if (dbRef.current === null) {
         fileRef.current = file;
+        meRef.current = me;
         dbRef.current = openDatabase(file);
       }
       const db = dbRef.current;
@@ -153,6 +170,14 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     };
   }, [auth, start, release]);
 
+  /** Offene Antworten übernehmen und alles senden, solange die Sitzung noch gilt. */
+  const sendAll = async () => {
+    const db = dbRef.current;
+    if (!db || !meRef.current) return true;
+    await commitAnswers(db, meRef.current);
+    return queueSent(db, SEND_WAIT_MS);
+  };
+
   const value: Session = {
     state,
     auth,
@@ -162,12 +187,23 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       await release(false);
       await start(t.member_id);
     },
-    async logout() {
-      await leavePush(auth).catch(() => undefined);
-      await auth.logout().catch(() => undefined);
-      await wipe();
+    unsent,
+    stay: () => setUnsent(false),
+    async logout(discard = false) {
+      if (leaving.current) return;
+      leaving.current = true;
+      try {
+        if (!discard && !(await sendAll().catch(() => false))) return setUnsent(true);
+        setUnsent(false);
+        await leavePush(auth).catch(() => undefined);
+        await auth.logout().catch(() => undefined);
+        await wipe();
+      } finally {
+        leaving.current = false;
+      }
     },
     async removeClub() {
+      await sendAll().catch(() => false); // dass Ungesendetes verloren geht, sagt die Rückfrage vorher
       await leavePush(auth).catch(() => undefined);
       await auth.logout().catch(() => undefined);
       await release(true);

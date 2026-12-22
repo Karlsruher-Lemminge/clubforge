@@ -1,12 +1,13 @@
 /**
  * Antworten auf „Heute“ mit „Rückgängig“: Sie stehen erst als Zeile auf dem Gerät (`holdAnswer` in core) und werden nach
  * kurzer Zeit zur Zusage. `AnswerKeeper` sitzt im Rahmen und übernimmt sie auf jeder Seite, auch die eines früheren
- * Starts; im Hintergrund sofort, weil dort keine Uhr mehr läuft.
+ * Starts. Geht die App in den Hintergrund oder wird die Seite verborgen, gilt die Antwort sofort („Rückgängig“ entfällt):
+ * Wer danach schließt, soll nicht erst beim nächsten Öffnen antworten.
  */
 import { ANSWER_UNDO_MS, commitAnswers, type CommitmentStatus, Q_PENDING_ANSWERS } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { useEffect, useMemo } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { useMe } from './session';
 
@@ -33,12 +34,18 @@ export function AnswerKeeper() {
     const timer = setTimeout(() => void commitAnswers(db, me, new Date(Date.now() - ANSWER_UNDO_MS).toISOString()), Math.max(0, due) + 50);
     return () => clearTimeout(timer);
   }, [db, me, oldest]);
+  // Immer angemeldet, nicht erst mit der ersten Zeile: Sonst entginge ein Verbergen direkt nach dem Antippen
   useEffect(() => {
-    if (!oldest) return;
+    const take = () => void commitAnswers(db, me).catch(() => undefined);
+    // iOS meldet erst „inactive“ (App-Umschalter), im Web entspricht „background“ der verborgenen Seite
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'background') void commitAnswers(db, me);
+      if (s === 'background' || s === 'inactive') take();
     });
-    return () => sub.remove();
-  }, [db, me, oldest]);
+    if (Platform.OS === 'web') window.addEventListener('pagehide', take);
+    return () => {
+      sub.remove();
+      if (Platform.OS === 'web') window.removeEventListener('pagehide', take);
+    };
+  }, [db, me]);
   return null;
 }

@@ -280,9 +280,12 @@ export async function holdAnswer(db: AbstractPowerSyncDatabase, occurrenceId: st
 
 export const undoAnswer = (db: AbstractPowerSyncDatabase, occurrenceId: string) => db.execute('DELETE FROM pending_answer WHERE id = ?', [occurrenceId]);
 
-/** Gehaltene Antworten übernehmen, mit `before` nur ältere. Eine spätere eigene Antwort auf der Terminseite gewinnt. */
-export async function commitAnswers(db: AbstractPowerSyncDatabase, me: string, before?: string) {
-  await db.writeTransaction(async (tx) => {
+/**
+ * Gehaltene Antworten übernehmen, mit `before` nur ältere; liefert ihre Zahl. Eine spätere eigene Antwort auf der
+ * Terminseite gewinnt.
+ */
+export async function commitAnswers(db: AbstractPowerSyncDatabase, me: string, before?: string): Promise<number> {
+  return db.writeTransaction(async (tx) => {
     const held = await tx.getAll<{ id: string; status: CommitmentStatus; created_at: string }>(
       'SELECT id, status, created_at FROM pending_answer WHERE created_at <= ? ORDER BY created_at',
       [before ?? '9999'],
@@ -292,7 +295,18 @@ export async function commitAnswers(db: AbstractPowerSyncDatabase, me: string, b
       if (!later) await writeCommitment(tx, me, h.id, h.status);
       await tx.execute('DELETE FROM pending_answer WHERE id = ?', [h.id]);
     }
+    return held.length;
   });
+}
+
+/** Wartet, bis alle Commands beim Server sind (true), höchstens `timeoutMs` (false: Es liegt noch etwas auf dem Gerät). */
+export async function queueSent(db: AbstractPowerSyncDatabase, timeoutMs: number): Promise<boolean> {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    if ((await db.getUploadQueueStats()).count <= 0) return true;
+    if (Date.now() >= end) return false;
+    await new Promise((r) => setTimeout(r, 50));
+  }
 }
 
 /** Event-Chat eines Termins: deterministische ID, Gerät und Server erzeugen dieselbe (server/clubforge/chats.py). */

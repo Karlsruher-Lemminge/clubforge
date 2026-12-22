@@ -10,6 +10,12 @@
   "notifications": "Notifications",
   "admin": "Admin",
   "logout": "Sign out",
+  "unsent": {
+    "title": "Not everything has been sent",
+    "body": "This device still holds changes, such as an RSVP or a message, that the server has not received. Signing out discards them.",
+    "discard": "Sign out anyway",
+    "stay": "Stay signed in"
+  },
   "offline": "offline",
   "syncing": "syncing …",
   "sending": "sending {count}",

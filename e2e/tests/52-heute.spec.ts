@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { gotoHome, openApp, ownerSql, PERSONAS, synced } from './helpers';
+import { gotoHome, login, openApp, ownerSql, PERSONAS, synced } from './helpers';
 
 /**
  * Startseite „Heute“ und Reiter „Verein“: antworten in der Zeile, „Rückgängig“ ohne Spur auf dem Server, dasselbe ohne Netz
@@ -158,6 +158,74 @@ test('Heute: neu geladen, bevor die Antwort übernommen ist; sie geht nicht verl
     await page.getByTestId('nav-kalender').click();
     await expect.poll(() => status(f), { timeout: 5_000 }).toEqual(['declined']);
   } finally {
+    await ctx.close();
+  }
+});
+
+test('Heute: Seite verborgen oder geschlossen, die Antwort ist gleich beim Server', async ({ browser }) => {
+  const hidden = await makeEvent();
+  const closed = await makeEvent(95);
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await gotoHome(page);
+    // Verborgen: Playwright kennt keinen verdeckten Tab, die Seite bekommt Zustand und Ereignis wie vom Browser
+    const visibility = (state: 'hidden' | 'visible') =>
+      page.evaluate((v) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, state);
+    await page.getByTestId(`answer-${hidden.occ}-going`).click({ timeout: 60_000 });
+    await expect(page.getByTestId(`answer-${hidden.occ}-undo`)).toBeVisible();
+    await visibility('hidden');
+    await expect.poll(() => status(hidden), { timeout: 5_000 }).toEqual(['going']);
+    await visibility('visible');
+    await expect(page.getByTestId(`answer-${hidden.occ}-undo`)).toHaveCount(0);
+
+    // Geschlossen: echtes Verlassen der Seite (`pagehide`), sie wird nicht wieder geöffnet
+    await page.getByTestId(`answer-${closed.occ}-declined`).click({ timeout: 60_000 });
+    await expect(page.getByTestId(`answer-${closed.occ}-undo`)).toBeVisible();
+    await page.goto('about:blank');
+    await expect.poll(() => status(closed), { timeout: 5_000 }).toEqual(['declined']);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Heute: abmelden mit offenem „Rückgängig“ sendet die Antwort vorher', async ({ browser }) => {
+  const f = await makeEvent();
+  // Eigene Anmeldung: Abmelden beendet sonst die gespeicherte Sitzung der anderen Tests
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1280, height: 800 }, baseURL: process.env.CF_BASE_URL });
+  const page = await ctx.newPage();
+  try {
+    await login(page, 'mia');
+    await gotoHome(page);
+    await page.getByTestId(`answer-${f.occ}-going`).click({ timeout: 60_000 });
+    await expect(page.getByTestId(`answer-${f.occ}-undo`)).toBeVisible();
+    await page.getByTestId('logout').click();
+    await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 30_000 });
+    expect(await status(f)).toEqual(['going']);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Heute: abmelden ohne Netz fragt nach, statt die Antwort zu verwerfen', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page, setOffline } = await openApp(browser, 'mia', { width: 1280, height: 800 }, true);
+  try {
+    await gotoHome(page);
+    await expect(page.getByTestId(`answer-${f.occ}`)).toBeVisible({ timeout: 60_000 });
+    setOffline!(true);
+    await page.getByTestId(`answer-${f.occ}-going`).click();
+    await page.getByTestId('logout').click();
+    await expect(page.getByTestId('logout-unsent')).toBeVisible({ timeout: 15_000 });
+    await page.getByTestId('logout-stay').click();
+    await expect(page.getByTestId('logout-unsent')).toHaveCount(0);
+    await expect(page.getByTestId('home')).toBeVisible();
+    setOffline!(false);
+    await expect.poll(() => status(f), { timeout: 60_000 }).toEqual(['going']);
+  } finally {
+    setOffline!(false);
     await ctx.close();
   }
 });

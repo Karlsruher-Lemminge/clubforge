@@ -663,7 +663,9 @@ lokalen Datenbank.
 - AK3: **Antworten**: höchstens drei Termine der nächsten 14 Tage ohne meine Antwort, bei denen ich vermutlich gemeint bin:
   Einzeltermine meiner Gruppen, Serien mit einer Zusage in den letzten acht Wochen, private Einladungen und Termine, für die ich
   verantwortlich bin. Bald endende Anmeldungen stehen oben. Zusagen und Absagen geht in der Zeile, „Rückgängig“ acht
-  Sekunden lang, auch ohne Netz. Ist der Termin voll und hat eine Warteliste, heißt der Knopf „Warteliste“. „Alle offenen“ öffnet den Kalender mit dem Filter „Ohne Antwort“.
+  Sekunden lang, auch ohne Netz. Geht die App vorher in den Hintergrund, wird die Seite verborgen oder gewechselt, gilt die
+  Antwort sofort, ebenso beim Vereinswechsel und beim Abmelden. Abmelden sendet zuerst; geht das nicht, fragt die App nach,
+  bevor sie Ungesendetes verwirft. Ist der Termin voll und hat eine Warteliste, heißt der Knopf „Warteliste“. „Alle offenen“ öffnet den Kalender mit dem Filter „Ohne Antwort“.
 - AK4: **Neu im Verein**: höchstens drei Neuigkeiten als Zeilen, angeheftete zuerst, sonst aus den letzten 30 Tagen.
 - AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten.
 - AK6: **Apps**: höchstens drei Karten aus Integrationen, die übrigen unter „Verein“ › Apps.

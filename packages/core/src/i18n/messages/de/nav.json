@@ -10,6 +10,12 @@
   "notifications": "Benachrichtigungen",
   "admin": "Verwaltung",
   "logout": "Abmelden",
+  "unsent": {
+    "title": "Noch nicht alles gesendet",
+    "body": "Auf diesem Gerät liegen Änderungen, etwa eine Zusage oder Nachricht, die der Server noch nicht hat. Beim Abmelden gehen sie verloren.",
+    "discard": "Trotzdem abmelden",
+    "stay": "Angemeldet bleiben"
+  },
   "offline": "offline",
   "syncing": "synchronisiert …",
   "sending": "sendet {count}",

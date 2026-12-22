@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { commitAnswers, holdAnswer, setCommitment, undoAnswer } from './commands';
+import { commitAnswers, holdAnswer, queueSent, setCommitment, undoAnswer } from './commands';
 import { testDb } from './test-db';
 
 const ME = '0a000000-0000-4000-8000-000000000001';
@@ -47,5 +47,25 @@ describe('Antwort mit „Rückgängig“', () => {
     await commitAnswers(t.db, ME);
     expect(queue().map((q) => JSON.parse(q.payload).status)).toEqual(['declined']);
     expect(held()).toEqual([]);
+  });
+
+  it('verborgen direkt nach dem Antippen: die Übernahme wartet auf die Zeile und nimmt sie mit', async () => {
+    const hold = holdAnswer(t.db, OCC, 'going'); // noch nicht geschrieben, wenn die Seite verborgen wird
+    const taken = commitAnswers(t.db, ME);
+    await hold;
+    expect(await taken).toBe(1);
+    expect(queue()).toHaveLength(1);
+    expect(held()).toEqual([]);
+    await undoAnswer(t.db, OCC); // zu spät: der Command bleibt
+    expect(queue()).toHaveLength(1);
+    expect(await commitAnswers(t.db, ME)).toBe(0);
+  });
+
+  it('wartet beim Abmelden, bis die Warteschlange leer ist, höchstens bis zur Frist', async () => {
+    let left = 2;
+    const sending = { getUploadQueueStats: async () => ({ count: left-- }) } as never;
+    expect(await queueSent(sending, 5000)).toBe(true);
+    const offline = { getUploadQueueStats: async () => ({ count: 1 }) } as never;
+    expect(await queueSent(offline, 150)).toBe(false);
   });
 });
