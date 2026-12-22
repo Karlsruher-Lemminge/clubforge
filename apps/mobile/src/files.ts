@@ -12,8 +12,10 @@ import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 
 import type { AuthClient } from './auth/types';
 import { ApiError } from './auth/types';
-import { convertHeic } from './heic';
+import { prepareImage } from './image-prepare';
 import { activeLocale } from './locale-active';
+
+export { IMAGE_SOURCE_BYTES } from './image-prepare';
 
 const SAFETY_MS = 20_000;
 const cache = new Map<string, { url: string; expiresAt: number }>();
@@ -62,13 +64,13 @@ export interface PickedFile {
 export class PickNotice extends MsgError {}
 
 /**
- * Vor dem Hochladen: HEIC/HEIF wird JPEG (der Server kennt kein HEIC), sonst bleibt die Datei, wie sie ist. Wirft
- * `MsgError`, wenn sich das Bild nicht umwandeln lässt (im Web z. B. ein Browser ohne HEIC).
+ * Vor dem Hochladen: HEIC/HEIF wird umgewandelt (der Server kennt kein HEIC), im Web werden große Bilder verkleinert;
+ * sonst bleibt die Datei, wie sie ist. Wirft `MsgError`, wenn es nicht geht (im Web z. B. ein Browser ohne HEIC).
  */
-export const prepareUpload = (file: PickedFile): Promise<PickedFile> => convertHeic(file);
+export const prepareUpload = (file: PickedFile): Promise<PickedFile> => prepareImage(file);
 
 /** Lädt eine Datei hoch (roher Body, kein multipart). Wirft `ApiError` (Status 0 = keine Verbindung). */
-export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'attachment' | 'avatar'): Promise<UploadResult> {
+export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'attachment' | 'avatar', signal?: AbortSignal): Promise<UploadResult> {
   let res: Response;
   try {
     // nativ: die lokale Datei als Blob lesen (fetch auf file://), dann wie im Web als Body senden
@@ -78,6 +80,7 @@ export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'a
       credentials: 'include',
       headers: { 'Content-Type': file.type || 'application/octet-stream', ...(await auth.headers()) },
       body,
+      signal,
     });
   } catch {
     throw new ApiError(0);

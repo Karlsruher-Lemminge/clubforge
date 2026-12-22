@@ -5,6 +5,7 @@ import {
   attachmentPreview,
   boundsOf,
   checkUploadSize,
+  checkUploadType,
   fmtAscent,
   fmtBytes,
   fmtDistance,
@@ -12,9 +13,14 @@ import {
   haversine,
   isHeic,
   isHeifHeader,
+  imageSize,
   jpegName,
+  limiter,
   lineCumulative,
   looksLikeImage,
+  needsShrink,
+  pastedName,
+  pasteAsFiles,
   mergeOccurrenceAttachments,
   parseLine,
   parseProfile,
@@ -257,5 +263,91 @@ describe('Anhänge: Karte', () => {
     expect(routePlanUrl('web', 49.01, 8.4, 'x', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).toMatch(/^https:\/\/maps\.apple\.com\//);
     expect(routePlanUrl('web', 49.01, 8.4, 'x', 'Mozilla/5.0 (Linux; Android 15)')).toMatch(/^geo:/);
     expect(routePlanUrl('web', 49.01, 8.4, 'x', 'Mozilla/5.0 (X11; Linux x86_64)')).toBe('https://www.openstreetmap.org/directions?route=%3B49.010000%2C8.400000');
+  });
+});
+
+describe('Anhänge: Verkleinern und Einfügen', () => {
+  const bytes = (...parts: (string | number[])[]) => new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
+
+  it('liest Breite und Höhe aus dem Dateikopf', () => {
+    expect(imageSize(bytes([0x89], 'PNG\r\n\x1a\n', [0, 0, 0, 13], 'IHDR', [0, 0, 0x0f, 0xc0], [0, 0, 0x0b, 0xd0]))).toEqual({ width: 4032, height: 3024 });
+    expect(imageSize(bytes('GIF89a', [0x40, 0x01, 0xf0, 0x00]))).toEqual({ width: 320, height: 240 });
+    const webp = (kind: string, rest: number[]) => bytes('RIFF', [0, 0, 0, 0], 'WEBP', kind, [0, 0, 0, 0], rest, new Array(16).fill(0));
+    expect(imageSize(webp('VP8X', [0, 0, 0, 0, 0xff, 0x0f, 0, 0xff, 0x07, 0]))).toEqual({ width: 4096, height: 2048 });
+    expect(imageSize(webp('VP8 ', [0, 0, 0, 0x9d, 0x01, 0x2a, 0x00, 0x08, 0x00, 0x06]))).toEqual({ width: 2048, height: 1536 });
+    // VP8L: 14 Bit Breite - 1, 14 Bit Höhe - 1 → 640 × 480
+    const bits = 639 | (479 << 14);
+    expect(imageSize(webp('VP8L', [0x2f, bits & 255, (bits >> 8) & 255, (bits >> 16) & 255, (bits >> 24) & 255]))).toEqual({ width: 640, height: 480 });
+  });
+
+  it('findet das Maß eines JPEG hinter EXIF und Farbprofil, nicht im eingebetteten Vorschaubild', () => {
+    const exif = [0xff, 0xe1, 0x01, 0x00, ...new Array(200).fill(0), 0xff, 0xc0, 0, 17, 8, 0, 120, 0, 160, ...new Array(45).fill(0)];
+    const table = [0xff, 0xc4, 0, 4, 1, 2];
+    const sof = [0xff, 0xc2, 0, 17, 8, 0x0b, 0xd0, 0x0f, 0xc0, 3, 1, 0x22];
+    expect(imageSize(bytes([0xff, 0xd8], exif, table, [0xff], sof))).toEqual({ width: 4032, height: 3024 });
+    expect(imageSize(bytes([0xff, 0xd8], exif))).toBeNull(); // Kopf zu kurz gelesen
+    expect(imageSize(bytes([0xff, 0xd8, 0xff, 0xe0, 0, 0], new Array(20).fill(0)))).toBeNull(); // kaputte Länge: kein Hängen
+    expect(imageSize(bytes('%PDF-1.7'))).toBeNull();
+    expect(imageSize(new Uint8Array())).toBeNull();
+  });
+
+  it('verkleinert große Bilder und lässt kleine, wie sie sind', () => {
+    expect(needsShrink(300_000, { width: 1200, height: 800 })).toBe(false);
+    expect(needsShrink(300_000, { width: 2560, height: 1440 })).toBe(true);
+    expect(needsShrink(3_000_000, { width: 1200, height: 800 })).toBe(true);
+    expect(needsShrink(300_000, null)).toBe(false);
+  });
+
+  it('lehnt Videos, Audio und Text schon vor dem Hochladen ab', () => {
+    expect(checkUploadType('IMG_1.MOV', '')?.key).toBe('attachments.err.video');
+    expect(checkUploadType('clip', 'video/mp4')?.key).toBe('attachments.err.video');
+    expect(checkUploadType('a.mp3', 'audio/mpeg')?.key).toBe('attachments.err.type');
+    expect(checkUploadType('a.csv', 'text/csv')?.key).toBe('attachments.err.type');
+    expect(checkUploadType('a.svg', 'image/svg+xml')?.key).toBe('attachments.err.type');
+    for (const [n, m] of [['a.pdf', 'application/pdf'], ['a.gpx', 'text/xml'], ['a.gpx', ''], ['a.heic', ''], ['a.png', 'image/png'], ['ohne', ''], ['a.docx', 'application/octet-stream']])
+      expect(checkUploadType(n, m), n).toBeNull();
+  });
+
+  it('nennt die Grenze, die gerade gilt', () => {
+    expect(translateMsg('de', checkUploadSize('a.png', 11 * 1024 * 1024)!)).toContain('10 MB');
+    expect(checkUploadSize('a.png', 24 * 1024 * 1024, 'image/png', 100 * 1024 * 1024)).toBeNull();
+    expect(checkUploadSize('a.pdf', 24 * 1024 * 1024, 'application/pdf', 100 * 1024 * 1024)?.key).toBe('attachments.err.fileTooBig');
+  });
+
+  it('entscheidet beim Einfügen zwischen Datei und Text', () => {
+    const shot = [{ name: 'image.png' }];
+    expect(pasteAsFiles([], 'Hallo')).toBe(false);
+    expect(pasteAsFiles(shot, '')).toBe(true); // Bildschirmfoto
+    expect(pasteAsFiles(shot, 'Name\tZeit\nMia\t12:30')).toBe(false); // Excel, Word
+    expect(pasteAsFiles(shot, 'https://example.org/bild.png')).toBe(true); // „Bild kopieren“
+    expect(pasteAsFiles([{ name: 'plan.pdf' }], 'plan.pdf')).toBe(true); // Finder
+    expect(pasteAsFiles([{ name: 'image.png' }], 'image.png')).toBe(true);
+    expect(pasteAsFiles([{ name: 'plan.pdf' }, { name: 'foto.jpg' }], '/home/x/plan.pdf\n/home/x/foto.jpg')).toBe(true);
+  });
+
+  it('benennt namenlose Bilder nach der Zeit', () => {
+    const now = new Date(2026, 11, 22, 9, 5, 3);
+    expect(pastedName('image.png', 'Bild', now)).toBe('Bild-2026-12-22-090503.png');
+    expect(pastedName('', 'Bild', now)).toBe('Bild-2026-12-22-090503');
+    expect(pastedName('plan.pdf', 'Bild', now)).toBe('plan.pdf');
+  });
+
+  it('lässt höchstens zwei Aufgaben gleichzeitig laufen, auch nach Fehlern', async () => {
+    const run = limiter(2);
+    let now = 0;
+    let most = 0;
+    const order: number[] = [];
+    const job = (i: number) => async () => {
+      most = Math.max(most, ++now);
+      order.push(i);
+      await new Promise((r) => setTimeout(r, 5));
+      now--;
+      if (i === 1) throw new Error('kaputt');
+      return i;
+    };
+    const all = await Promise.allSettled([0, 1, 2, 3, 4].map((i) => run(job(i))));
+    expect(most).toBe(2);
+    expect(order).toEqual([0, 1, 2, 3, 4]);
+    expect(all.map((r) => r.status)).toEqual(['fulfilled', 'rejected', 'fulfilled', 'fulfilled', 'fulfilled']);
   });
 });

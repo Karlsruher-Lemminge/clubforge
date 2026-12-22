@@ -471,7 +471,7 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK6: **Löschen**:
   - Eigene Nachrichten kann man löschen; Rudel-Admins können Nachrichten in ihrem Rudel löschen. Gelöscht wird nur weich: Es bleibt „Nachricht gelöscht“ stehen, Inhalt und Anhänge werden nach 30 Tagen endgültig entfernt.
   - Löschen moderierende Personen, sehen das die Autor:innen.
-- AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB.
+- AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB. Auswählen, im Web auch einfügen und hineinziehen; Bilder verkleinert die Web-App schon vor dem Hochladen.
   - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit (der Originalbild-Download bleibt optional). Mehrere Bilder erscheinen als Galerie.
   - Dateien (PDF, Office, GPX, ZIP) bekommen ein Symbol mit Name und Größe. PDFs haben eine Vorschau der ersten Seite, GPX-Dateien eine Strecken-Karte (F-EVT-11 AK8).
 - AK8: **Anpinnen**: Rudel-Admins können bis zu 5 Nachrichten pro Unterhaltung anpinnen; sie stehen unter „Infos“ und als Leiste oben.

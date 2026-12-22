@@ -21,7 +21,9 @@ import {
   MESSAGE_MAX,
   MESSAGE_WARN,
   messageLength,
+  msg,
   parseLinkPreview,
+  pasteAsFiles,
   removeLinkPreview,
   saveDraft,
   sendMessage,
@@ -48,6 +50,7 @@ import { FAMILY, FS } from './fonts';
 import { ListChecks, Paperclip, SendHorizontal, X } from './icons';
 import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
+import { useFileDrop } from './file-drop';
 import { LinkCard, linkProps } from './link-card';
 import { PollCard } from './poll';
 import { ReportDialog, type ReportTarget } from './report';
@@ -439,7 +442,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     if (Platform.OS !== 'web' || !composer.current) return;
     const el = composer.current as unknown as HTMLTextAreaElement;
     const onPaste = (e: ClipboardEvent) => {
-      const pasted = e.clipboardData?.getData('text/plain').length ?? 0;
+      const text = e.clipboardData?.getData('text/plain') ?? '';
+      if (pasteAsFiles(Array.from(e.clipboardData?.files ?? []), text)) return; // Dateien nimmt useFileDrop
+      const pasted = text.length;
       if (el.value.length - (el.selectionEnd - el.selectionStart) + pasted <= MESSAGE_INPUT_MAX) return;
       e.preventDefault();
       setRefused(pasted);
@@ -448,6 +453,18 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     return () => el.removeEventListener('paste', onPaste);
   });
   useEffect(() => setRefused(0), [draft, conversationId, uploads.items.length]);
+
+  const { add: addFiles, setNotice } = uploads;
+  const dragging = useFileDrop({
+    field: () => composer.current as unknown as HTMLElement | null,
+    onFiles: (files) => {
+      if (editing) setNotice(msg('attachments.err.editing'));
+      else if (!attachOn) setNotice(msg('attachments.err.off'));
+      else void addFiles(files, { slots: ATTACH_LIMITS.message - uploads.items.length });
+    },
+    onNotice: setNotice,
+  });
+  useEffect(() => setNotice(null), [editing, setNotice]);
 
   const pickMention = (o: { id: string; display_name: string }) => {
     const next = draft.replace(MENTION_AT_END, (m) => `${m.startsWith(' ') || m.startsWith('\n') ? m[0] : ''}@${o.display_name} `);
@@ -747,9 +764,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
               </Pressable>
             </View>
           ) : null}
-          {!editing && (uploads.items.length > 0 || uploads.notice) ? (
+          {uploads.notice || (!editing && uploads.items.length > 0) ? (
             <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
-              <StagedList uploads={uploads} testID="chat-staged" />
+              <StagedList uploads={editing ? { ...uploads, items: [] } : uploads} testID="chat-staged" />
             </View>
           ) : null}
           {options.length > 0 && mentionQuery !== null ? (
@@ -846,6 +863,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
           </Text>
         </View>
       )}
+      {dragging ? (
+        <View testID="drop-hint" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.drop, { backgroundColor: t.bg, borderColor: accentText(t) }]}>
+          <Paperclip size={28} color={accentText(t)} strokeWidth={2} />
+          <Text style={{ color: t.text, fontSize: FS.md, fontWeight: '700' }}>{tr('attachments.pick.drop')}</Text>
+        </View>
+      ) : null}
     </KeyboardSafe>
   );
 }
@@ -1152,6 +1175,7 @@ const MessageItem = memo(
 );
 
 const styles = StyleSheet.create({
+  drop: { alignItems: 'center', justifyContent: 'center', gap: 8, margin: 8, borderWidth: 2, borderStyle: 'dashed', borderRadius: RADIUS, opacity: 0.94 },
   list: { paddingHorizontal: 12, paddingVertical: 8 },
   msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   bubble: { borderRadius: RADIUS, paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
