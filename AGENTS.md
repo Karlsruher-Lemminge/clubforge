@@ -221,6 +221,9 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   eine 5 Minuten gültige URL (vorsigniert bei S3 oder `/raw` mit HMAC, je nach `CF_S3_PRESIGN`). Inline nur WebP, alles
   andere als Download: `/raw` mit `nosniff` und `files.CSP`, vorsigniert mit `response-content-disposition`/`-type`.
   Wer daran etwas ändert, prüft beide Modi (`test_raw_headers_block_scripts`, `test_presigned_urls_force_download_…`).
+- Vor dem Hochladen bereitet `image-prepare` Bilder vor: im Web auf 2048 px verkleinern (`SHRINK` in core, passend zu
+  `FULL_PX` auf dem Server) und HEIC umwandeln, nativ nur HEIC. Die Prüfungen des Servers bleiben maßgeblich. Dateien, die
+  schon da sind (eingefügt, hineingezogen), gehen über `useUploads().add`, im Chat angebunden in `ui/file-drop.ts` (nur Web).
 - Bucket-Schlüssel wie `message_reaction`: `attachment` und `route` übernehmen `conversation_id`, `rudel_id`,
   `participant_ids`, `aud_*` und `in_window` ihres Besitzers per Trigger (`cf_attachment_scope`); Änderungen am
   Besitzer ziehen nach. `in_window_committed` trennt im Stream der Zusagen Termine (immer) von Nachrichten (nur im
@@ -460,12 +463,20 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   (Verein, Rudel, Termin, Einzeltermin, Person) und liegt in den Termin-Streams; Mitglieder schreiben nie (RLS), nur
   Dienstkonten mit `ext:write:<ns>`. Anzeige-Bausteine `ui.*` haben ein festes Schema (Pydantic auf dem Server,
   `packages/core/src/extensions.ts` in der App). Webhooks: Consumer `webhooks` legt nur Aufträge an, der Thread
-  `webhook_loop` im Worker stellt zu; SSRF-Schutz löst selbst auf und verbindet zur geprüften IP (`GuardedBackend`),
+  `webhook_loop` im Worker stellt zu; SSRF-Schutz löst selbst auf und verbindet zur geprüften IP (`netguard.py`),
   keine Weiterleitungen. Neuer Katalog-Eintrag: Builder in `webhooks.CATALOG`, der nur IDs und Zustände liefert und
   Sichtbarkeit sowie Rudel-Beschränkung prüft. Tests stellen Webhooks im Testprozess zu (`extra_hosts`), nie über den Worker.
   Modul `integrations` ist standardmäßig aus (`club_config.DEFAULT_OFF`, in core `DEFAULT_OFF`): `module_on` sperrt API
   und Verwaltung (404), Consumer und Webhook-Faden; `ext.action` steht in `MODULE_COMMANDS`. Tests schalten es in
   `test_integrations.py` selbst ein, die Seeds `integrations` und `e2e` ebenso.
+- Linkvorschau (`link_preview.py`, Migration `0048`, Modul `link_previews`, standardmäßig aus): Der Consumer legt nur
+  `link_preview_job` an, eigene Fäden im Worker holen die Seite (nie in einer Transaktion) und schreiben
+  `message.link_preview`. Alles, was der Server an fremde Adressen schickt oder dort holt, geht über `netguard.py`; wer
+  Weiterleitungen folgt, prüft jedes Ziel erneut. Das Bild ist eine Zeile in `file` (`purpose = 'link_preview'`) ohne
+  `attachment`; Abruf über die Nachricht (`/messages/{id}/link-preview/url`), Aufräumen per Trigger. Die Karte zeigt die
+  Domain des Links, nie die nach Weiterleitungen. Links erkennen App und Server gleich: `splitLinks` in core und
+  `bare_urls` in `markdown.py` gemeinsam ändern. Testziele nur über `CF_LINK_PREVIEW_EXTRA_HOSTS` (nie in Produktion):
+  `test_link_preview.py` holt im Testprozess, E2E 12 braucht `api:8000` am Worker (`.github/ci/compose.ci.yaml`).
 - Erste Anmeldung (Migration `0047`): `member.first_login_at` setzt nur `cf_note_login` in `auth.create_session`.
   `member.listed` (aktiv und angemeldet oder `members.hidden_until_login` aus) pflegen Trigger, auch beim Ändern der
   Einstellung; `rudel_membership.member_listed` ist die Kopie für Streams, Policy und `member_count`. Wer andere

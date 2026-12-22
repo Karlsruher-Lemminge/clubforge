@@ -26,7 +26,10 @@ export interface MarkdownOptions {
 // Wie plain_text auf dem Server: Linktext und Ziel ohne `[`, damit `[[[…` und `[a](…` nicht quadratisch werden
 const LINK = /\[([^[\]\n]+)\]\(([^)\s[]+)\)/y;
 const MARK = /[*_\n]/g;
-const BARE_URL = /https?:\/\/[^\s<>()]+/y;
+const URL_START = /https?:\/\/[\p{L}\p{N}[]/iuy;
+const URL_END = /[\s<>]/;
+/** Satzzeichen, offene Klammern und schließende Anführungszeichen am Ende gehören zum Satz, nicht zur Adresse. */
+const AFTER_URL = '(.,;:!?…"\'“”„‘’«»';
 const HEADING = /^(#{1,3})\s+(.*)$/;
 const BULLET = /^\s*[-*]\s+(.*)$/;
 const ORDERED = /^\s*\d{1,3}[.)]\s+(.*)$/;
@@ -35,6 +38,44 @@ export const safeHref = (href: string, opts: MarkdownOptions = {}): string | nul
   (opts.httpsOnly ? SAFE_HTTPS : SAFE_HREF).test(href) ? href : null;
 
 const isWord = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
+
+/** Webadresse ab `i` im Fließtext oder null. Klammern zählen nur paarweise dazu: `(siehe https://…/a)` endet vor der
+ * Klammer, `https://…/Lauf_(Sport)` nicht. Linear: Jede Suche verbraucht, was sie
+ * gelesen hat. Gegenstück auf dem Server: `bare_url` in markdown.py. */
+function bareUrl(s: string, i: number): string | null {
+  URL_START.lastIndex = i;
+  if (!URL_START.test(s)) return null;
+  let end = URL_START.lastIndex;
+  for (let open = 0; end < s.length && !URL_END.test(s[end]); end++) {
+    if (s[end] === '(') open++;
+    else if (s[end] === ')' && --open < 0) break;
+  }
+  while (AFTER_URL.includes(s[end - 1])) end--;
+  return s.slice(i, end);
+}
+
+export interface LinkPart {
+  text: string;
+  /** gesetzt, wenn `text` eine Webadresse ist */
+  href?: string;
+}
+
+/** Zerlegt reinen Text (Chat) in Text und Webadressen, ohne Markdown: `2*3*4` und „3. Januar“ bleiben, wie sie sind. */
+export function splitLinks(s: string): LinkPart[] {
+  const out: LinkPart[] = [];
+  let from = 0;
+  for (const m of s.matchAll(/https?:\/\//gi)) {
+    const at = m.index;
+    if (at < from || isWord(s[at - 1])) continue;
+    const url = bareUrl(s, at);
+    if (!url) continue;
+    if (at > from) out.push({ text: s.slice(from, at) });
+    out.push({ text: url, href: url });
+    from = at + url.length;
+  }
+  if (from < s.length) out.push({ text: s.slice(from) });
+  return out;
+}
 
 export function parseInline(s: string, opts: MarkdownOptions = {}): Inline[] {
   const out: Inline[] = [];
@@ -81,10 +122,8 @@ export function parseInline(s: string, opts: MarkdownOptions = {}): Inline[] {
       }
     }
     if ((c === 'h' || c === 'H') && !isWord(s[i - 1])) {
-      BARE_URL.lastIndex = i;
-      const m = BARE_URL.exec(s);
-      if (m && safeHref(m[0], opts)) {
-        const url = m[0].replace(/[.,;:!?]+$/, '');
+      const url = bareUrl(s, i);
+      if (url && safeHref(url, opts)) {
         flush();
         out.push({ type: 'link', href: url, children: [{ type: 'text', text: url }] });
         i += url.length;

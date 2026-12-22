@@ -9,7 +9,7 @@ Gilt für alle Stränge. Entwürfe: [Push, Diagnose, Store](../specs/2026-12-22-
 |---|---|---|---|---|
 | P1 Gateway | `feat/gateway` | Push § 2.2 | SQLite im Gateway | `gateway` |
 | P2 Push in der App | `feat/pushapp` | Push § 2.3 | – | – |
-| D Diagnose | `feat/diagnose` | Push § 3 | `0048_diagnose` | `diagnose` |
+| D Diagnose | `feat/diagnose` | Push § 3 | `0060_diagnose` (0048 gehört der Linkvorschau aus #20) | `diagnose` |
 | S1 Store-Paket | `feat/store` | Push § 4.1, 4.2, 4.5, Cookie aus Plugin § 7.1 | – | `store` |
 | S2 Nutzerinhalte | `feat/inhalte` | Push § 4.3 | `0049_inhalte` | `inhalte` |
 | S3 App-Konto | `feat/konto` | Push § 4.4 | `0050_app_konto` | `konto` |

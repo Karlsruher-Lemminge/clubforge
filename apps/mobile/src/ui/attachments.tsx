@@ -488,6 +488,8 @@ function stagedMeta(tr: Tr, item: Staged, locale: Locale): string {
   return [fmtBytes(item.size, locale), summary].filter(Boolean).join(' · ');
 }
 
+const THUMB = 40;
+
 function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => void; testID: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -496,7 +498,11 @@ function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => v
   return (
     <View testID={testID} style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <FileText size={16} color={item.status === 'error' ? t.danger : t.muted} strokeWidth={1.8} />
+        {item.preview ? (
+          <Image testID="staged-preview" source={{ uri: item.preview }} accessibilityIgnoresInvertColors style={{ width: THUMB, height: THUMB, borderRadius: 4, backgroundColor: t.surface2 }} />
+        ) : (
+          <FileText size={16} color={item.status === 'error' ? t.danger : t.muted} strokeWidth={1.8} />
+        )}
         <Text numberOfLines={1} style={{ flex: 1, color: t.text, fontSize: FS.sm, fontWeight: '700' }}>
           {item.name}
         </Text>
@@ -504,7 +510,7 @@ function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => v
           <X size={16} color={t.muted} strokeWidth={1.8} />
         </Pressable>
       </View>
-      <Text style={{ color: item.status === 'error' ? t.danger : t.muted, fontSize: FS.xs, marginLeft: 24 }}>{meta}</Text>
+      <Text style={{ color: item.status === 'error' ? t.danger : t.muted, fontSize: FS.xs, marginLeft: item.preview ? THUMB + 8 : 24 }}>{meta}</Text>
       {r?.had_timestamps ? (
         <Text testID="staged-timestamps" style={{ color: t.muted, fontSize: FS.xs, marginLeft: 24 }}>
           {tr('attachments.timestamps')}
@@ -525,7 +531,7 @@ export function StagedList({ uploads, testID = 'staged-list' }: { uploads: Uploa
         <StagedRow key={i.key} item={i} testID="staged-file" onRemove={() => uploads.remove(i.key)} />
       ))}
       {uploads.notice ? (
-        <Text testID="upload-notice" style={{ color: t.danger, fontSize: FS.sm }}>
+        <Text testID="upload-notice" accessibilityLiveRegion="polite" style={{ color: t.danger, fontSize: FS.sm }}>
           {tr(uploads.notice.key, uploads.notice.vars)}
         </Text>
       ) : null}

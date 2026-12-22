@@ -110,6 +110,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Konflikte der Mitgliederquelle | erledigte 30 Tage nach der Erledigung; abgelehnte Anmeldungen schließen nach 30 Tagen, also höchstens 60 Tage. Bei der Anonymisierung verlieren Konflikte Text und Adresse, Berichte die Einträge der Person | `member_sync.cleanup`, `member_sync.forget` |
 | Dateien gelöschter Anhänge (Object Storage) | Anhang sofort weg von den Geräten; die Datei bei gelöschten Nachrichten und von der Moderation entfernten Neuigkeiten 30 Tage danach, sonst (Besitzer gelöscht, Anhang entfernt, Anonymisierung) sofort | Trigger bzw. `cf_drop_attachments` setzen `file.purge_after`, `files.purge_files` (Worker, jede Minute) |
 | Nie angehängte Uploads | 7 Tage | `files.purge_files` |
+| Linkvorschau (`message.link_preview`, Bild im Object Storage) | mit der Nachricht: gelöscht, abgelaufen, von der Moderation entfernt, Link entfernt oder Vorschau entfernt, jeweils sofort; das Bild innerhalb einer Minute | Trigger (Migration 0048), `files.purge_files` |
 | Server-Logs | 14 Tage (Container-Logs rotieren nach 10 MB × 5 Dateien) | Docker |
 | Backups | 30 Tage rollierend | [Backups](backups.md) |
 
@@ -145,6 +146,27 @@ welchen Ort ansieht. Erst „Route planen“ übergibt die Koordinaten des Ziels
 Ohne Object Storage gibt es keine Anhänge, dann entfällt dieser Abschnitt. Die Speicherdauer richtet sich nach dem Beitrag, an dem
 ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am Bucket bis zum Ablauf der Lebenszyklus-Regel erhalten
 (in die Datenschutzerklärung aufnehmen).
+
+## Linkvorschau im Chat
+
+Mit dem Modul **Linkvorschau** (Verwaltung › Module, standardmäßig aus) zeigt der Chat zum ersten Link einer Nachricht Titel,
+Beschreibung und Bild der Seite. Dafür ruft der **Vereinsserver** die verlinkte Seite einmal ab.
+
+| Was | Stand |
+|---|---|
+| Welche Nachrichten | neue und bearbeitete in allen Unterhaltungen, **auch Direktnachrichten**; ältere nicht |
+| Was die fremde Seite erfährt | die abgerufene Adresse, die IP-Adresse des Servers und die Kennung `clubforge-link-preview`. **Nicht:** wer den Link geteilt oder angesehen hat, den Text der Nachricht, Cookies |
+| Geräte der Mitglieder | laden Text und Bild nur vom Vereinsserver; erst ein Tipp auf den Link öffnet die fremde Seite |
+| Was gespeichert wird | Link, Titel, Beschreibung, Name der Seite an der Nachricht; das Bild neu kodiert (höchstens 512 Pixel) im Object Storage, ohne Object Storage kein Bild |
+| Wer das sieht | wer die Nachricht lesen darf |
+| Nicht abgerufen | Adressen, die nach Einmal- oder Zugangslink aussehen (z. B. `?token=…`, `/invite/…`, `/unsubscribe/…`), der eigene Server, Ziele im internen Netz, alles außer `https`. Die Erkennung arbeitet mit Namen und kann einen ungewöhnlichen Einmal-Link übersehen: Der Abruf könnte ihn verbrauchen |
+| Entfernen | die Person, die geschrieben hat, über „Vorschau entfernen“; sie kommt beim Bearbeiten nicht wieder |
+| Abschalten | Modul aus: keine neuen Abrufe, vorhandene Vorschauen bleiben bis zum Löschen der Nachricht |
+
+Wer das Modul einschaltet, ergänzt die Datenschutzerklärung (Verwaltung › Rechtliches), zum Beispiel: „Teilst du im Chat einen
+Link, ruft unser Server die Seite ab, um Titel und Bild anzuzeigen. Der Anbieter der Seite erfährt dabei nicht, wer den
+Link geteilt hat.“ Titel und Bilder stammen von fremden Seiten; Urheberrecht und Verantwortung für geteilte Links bleiben
+wie beim Link selbst.
 
 ## Semantische Suche
 

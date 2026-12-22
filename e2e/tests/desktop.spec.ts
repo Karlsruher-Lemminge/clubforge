@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { authFile, expectLayout, openApp, synced } from './helpers';
+import { authFile, expectLayout, openApp, openChannel, synced } from './helpers';
 
 test('Desktop: Wochenansicht und Seitenleiste', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
@@ -82,4 +82,20 @@ test('Desktop: Kalender in „Minimalistisch“', async ({ browser }) => {
   } finally {
     await ctx.close();
   }
+});
+
+test('Desktop: im Chat sendet Enter, Umschalt+Enter macht einen Umbruch', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const composer = page.getByTestId('composer');
+  const first = `Erste Zeile ${Date.now()}`;
+  await composer.pressSequentially(first);
+  await composer.press('Shift+Enter');
+  await composer.pressSequentially('Zweite Zeile');
+  await expect(composer).toHaveValue(`${first}\nZweite Zeile`);
+  await composer.press('Enter');
+  await expect(composer).toHaveValue('');
+  await expect(composer).toBeFocused();
+  await expect.poll(() => page.getByTestId('message').filter({ hasText: first }).innerText()).toContain(`${first}\nZweite Zeile`);
+  await ctx.close();
 });
