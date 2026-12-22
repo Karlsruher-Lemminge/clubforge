@@ -169,9 +169,10 @@ zurückgewinnen, wohl aber ungefähr sein Thema; sie sind deshalb so zu behandel
 - **Verzeichnis von Verarbeitungstätigkeiten** (Art. 30): Zweck, Datenarten (Name, E-Mail, Termine, Nachrichten, Profilangaben),
   Empfänger (Hoster, Mailanbieter), Fristen, technisch-organisatorische Maßnahmen (dieses Dokument liefert Bausteine).
 - **Datenschutzerklärung** für Mitglieder und Hinweis zu Push-Diensten der Plattformen (Apple/Google), sobald mobile Push-Nachrichten
-  genutzt werden. Inhalte sehen Apple, Google und das Push-Gateway nicht (Ende-zu-Ende-verschlüsselt), wohl aber, wann ein Gerät eine
-  Mitteilung bekommt ([Mitteilungen in der App](app-push.md)). Beim Abmelden und
-  wenn ihre Sitzung beendet wurde, löscht die App ihre Schlüssel und das Gerät beim Gateway.
+  genutzt werden. Empfänger sind dann das Push-Gateway des Projekts, Apple und Google; der Inhalt ist für alle drei verschlüsselt.
+  Sie sehen Metadaten: Gerätetoken, Zeitpunkt und Größe, das Gateway auch IP-Adresse und Vereinsserver
+  ([vollständige Liste](push-gateway.md#was-es-sieht)). Freiwillig und in der App abschaltbar. ([Mitteilungen in der App](app-push.md)).
+  Beim Abmelden und wenn ihre Sitzung beendet wurde, löscht die App ihre Schlüssel und das Gerät beim Gateway.
 - **Auftragsverarbeitungsverträge** (siehe oben) und die Liste der Zugriffsberechtigten.
 - **Restore-Protokoll** ([Backups](backups.md#restore-test-vierteljährlich)) als Nachweis, dass die Wiederherstellung funktioniert.
 - **Meldeweg bei Datenpannen** (72 Stunden, Art. 33): wer informiert wen.

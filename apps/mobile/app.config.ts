@@ -60,8 +60,8 @@ const infoPlistStrings = (texts: Record<string, string>) =>
  * Begründungspflichtige APIs (Privacy Manifest). Die Bibliotheken bringen eigene Manifeste mit, die vorgebauten
  * Expo-Module aber nicht bis ins Paket; statisch gelinkter Code zählt zur App. Gründe nach Apples Liste: Dateien der App
  * (C617.1) und ausgewählte Dateien (3B52.1), freier Platz vor dem Schreiben (E174.1), eigene Einstellungen (CA92.1),
- * Zeitmessung (35F9.1). `0A2A.1` aus expo-file-system dürfen nur Bibliotheken angeben, `85F4.1` (Speicherplatz
- * anzeigen) trifft auf die App nicht zu.
+ * Zeitmessung (35F9.1). Beim Store-Build führt CocoaPods die Gründe der Bibliotheken dazu (`0A2A.1`, `85F4.1` aus
+ * expo-file-system); im fertigen Paket stehen sie deshalb neben diesen.
  */
 const PRIVACY_MANIFEST = {
   NSPrivacyTracking: false,
@@ -104,7 +104,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   plugins.push(['./plugins/with-native-push', { icon: './assets/brand/icon-notification.png', color: '#d9540c' }]);
   plugins.push('./plugins/with-android-signing');
   // Exportkontrolle (ITSAppUsesNonExemptEncryption): nur HTTPS und die Kryptografie des Systems (expo-crypto), damit
-  // ausgenommen; ohne den Eintrag fragt App Store Connect bei jedem Build nach und TestFlight hält ihn zurück.
+  // ausgenommen. Auch Mitteilungen entschlüsselt die App mit der Kryptografie des Systems (CryptoKit, push-crypto).
+  // Ohne den Eintrag fragt App Store Connect bei jedem Build nach und TestFlight hält ihn zurück.
   let ios = {
     ...config.ios,
     deploymentTarget: IOS_MIN,

@@ -129,7 +129,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Der Zustell-Job `server/clubforge/delivery.py` läuft im eigenen Faden des Workers (`delivery_loop`) und arbeitet fällige
   `notification_delivery` ab (`FOR UPDATE SKIP LOCKED`, Lease, Backoff, höchstens 5 Versuche). Er prüft vor dem Senden
   erneut (Person aktiv, Nachricht noch da und für die Person lesbar, nicht in Prüfung, Autor:in nicht blockiert, „nur
-  wenn ungelesen“) und verwirft sonst mit einem `reason`.
+  wenn ungelesen“) und verwirft sonst mit einem `reason`. Fehlt ein Gerät noch, bleibt der Auftrag `pending`; `done_subs`
+  nennt die erledigten Abos, `sent_at` steht ab dem ersten Gerät, das die Nachricht bekam (Migration `0058`).
 - Web Push (`push.py`): VAPID-Schlüssel liegt im Schlüsselverzeichnis (`keys.vapid_key`), Abos in `push_subscription`
   (nur über `cf_push_subscribe` anlegbar, nicht im Sync). **Endpunkte sind Eingaben von Clients:** nur bekannte
   Push-Dienste per https, keine Weiterleitungen (`push.endpoint_allowed`); eigene Ziele nur in Tests über
@@ -163,6 +164,10 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Push-Gateway `clubforge.pushgw` (Compose-Dienst `push-gateway`, Profil gleichen Namens): Instanzen schicken
   unverändert Web Push, `CF_PUSH_GATEWAY` meldet es im Manifest und erlaubt seinen Host in `push.endpoint_allowed`.
   Das Gateway kennt keine Inhalte (RFC 8291), Fehler nur als Code. Tests starten es im Testprozess (`test_pushgw.py`).
+  Handys (`apns.py`, `fcm.py`, `relay.py`): sofort weiterreichen, nie ablegen. `410` nur bei Gründen, die das Ziel ausdrücklich
+  für ungültig erklären (löscht Gerät und Abos), eigene Fehler immer `503`. Neue Spalten in der SQLite-Datei über
+  `store.MIGRATIONS`. Tests sprechen nur mit `push_fakes.py`, nie mit Apple oder Google. `push_gateway.py` fragt die Transporte
+  im Speicher der API ab; das Manifest wartet nie darauf.
 - API: CORS nur für `CF_DESKTOP_ORIGINS`, nie mit `allow_credentials` (Cookie-Sitzung und `X-CF-CSRF` bleiben dem Web).
 
 ### Mitteilungen in der App (iOS, Android)

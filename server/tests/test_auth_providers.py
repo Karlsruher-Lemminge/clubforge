@@ -117,6 +117,12 @@ def test_social_provider_needs_email_first(client, owner, cleanup):
     r = client.patch(f"{BASE}/pytest-s", json={"enabled": True}, headers={**auth(ADA), "Accept-Language": "en"})
     assert r.status_code == 409 and r.json()["code"] == "email_required"
     assert r.json()["detail"] == "With Google or Microsoft, the email link must be active too"
+    # auch nicht gleich beim Anlegen
+    r = client.post(BASE, json={"id": "pytest-n", "template": "google", "client_id": "cid", "enabled": True},
+                    headers=auth(ADA))
+    assert r.status_code == 409 and r.json()["code"] == "email_required", r.text
+    with owner.connect() as c:
+        assert c.execute(text("SELECT 1 FROM auth_provider WHERE id = 'pytest-n'")).first() is None
     # Bestand von vor 0.8: schon ohne Mail, andere Änderungen gehen weiter
     with owner.begin() as c:
         c.execute(text("UPDATE auth_provider SET enabled = true WHERE id = 'pytest-s'"))

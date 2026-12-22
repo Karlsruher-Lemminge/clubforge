@@ -9,7 +9,7 @@ Revision ID: 0059
 from alembic import op
 
 revision = "0059"
-down_revision = "0047"
+down_revision = "0058"
 
 FUNCTION = """
 CREATE FUNCTION cf_end_push(p_member uuid) RETURNS integer

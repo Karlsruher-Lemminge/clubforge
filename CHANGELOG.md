@@ -6,6 +6,25 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Push-Gateway für iPhone und Android** ([Push-Gateway](docs/betrieb/push-gateway.md)): Das Gateway stellt Mitteilungen
+  jetzt auch über Apple (APNs) und Google (FCM) zu. Die Inhalte bleiben verschlüsselt, das Gateway kann sie nicht lesen.
+  Apple-Schlüssel und Firebase-Projekt braucht nur, wer das Gateway betreibt; Vereine tragen nur seine Adresse ein.
+- **App für den App Store vorbereitet:** Links zu Datenschutz, Hilfe und Nutzungsbedingungen, „Demo ansehen“ und die
+  Zustimmung zu den Nutzungsbedingungen vor der ersten Anmeldung (je nach Build).
+
+### Geändert
+- **Mitteilungen werden je Gerät wiederholt:** Scheitert die Zustellung an ein Gerät, bekommen die anderen sie nicht
+  doppelt. Eine Wiederholung entfällt, wenn die Nachricht inzwischen gelesen ist oder eine neuere sie ersetzt hat.
+- **Sitzung im Browser:** Das Cookie heißt jetzt `__Host-cf_session`. Bestehende Anmeldungen bleiben. Wer von 0.8 auf 0.7
+  zurückgeht, muss sich im Browser neu anmelden und verliert dort noch nicht gesendete Änderungen.
+- **Anmeldung:** Der Link per Mail lässt sich nicht abschalten, solange Google oder Microsoft aktiv ist.
+- **Datenschutz bei Push:** Push-Dienste erkennen nicht mehr, welche Geräte zur selben Unterhaltung gehören.
+
+### Behoben
+- **Anmeldewege löschen:** Beim Lösen einer Verknüpfung im Profil und beim Löschen eines Anmeldewegs in der Verwaltung
+  zeigt die App keinen Fehler mehr, obwohl es geklappt hat.
+
 ## [0.7.0] - 2026-12-18
 
 ### Neu

@@ -182,10 +182,13 @@ def _http() -> requests.Session:
     return _session
 
 
-def topic_for(tag: str) -> str:
-    """Topic-Header (RFC 8030 § 5.4): höchstens 32 Zeichen aus dem base64url-Alphabet; gleiche Unterhaltung = gleicher
-    Wert, damit der Push-Dienst eine noch nicht ausgelieferte ältere Nachricht ersetzt."""
-    return base64.urlsafe_b64encode(hashlib.sha256(tag.encode()).digest()).decode().rstrip("=")[:32]
+def topic_for(auth: str, tag: str) -> str:
+    """Topic-Header (RFC 8030 § 5.4): höchstens 32 Zeichen aus dem base64url-Alphabet; gleiche Unterhaltung auf
+    demselben Gerät = gleicher Wert, damit der Push-Dienst eine noch nicht ausgelieferte ältere Nachricht ersetzt.
+
+    Das Auth-Geheimnis des Abos (`auth`) kennt nur das Gerät. Ohne es wäre der Wert bei allen Mitgliedern gleich, und
+    Push-Dienst oder Gateway könnten daran Gruppen erkennen."""
+    return base64.urlsafe_b64encode(hashlib.sha256(f"{auth}/{tag}".encode()).digest()).decode().rstrip("=")[:32]
 
 
 def vapid_signer(key=None) -> Vapid02:

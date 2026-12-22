@@ -10,11 +10,14 @@ Die Aufträge legt der Consumer `notifications` an (Teil A); hier wird versendet
    lesbar (Austritt, Fahrt verlassen, Meldung in Prüfung, Autor:in inzwischen blockiert), Mail „nur wenn ungelesen“
    (Erwähnung nach 24 h) nicht mehr nötig, Ergebnis eines Commands nicht schon auf dem Gerät gesehen (`command_id`),
    Auftrag nicht veraltet. Sonst `suppressed` mit Grund.
-3. Senden. Push an alle Geräte der Person; 404/410 löscht das Abo. Mail über SMTP. Gesendet wird außerhalb einer
-   Datenbank-Transaktion: Vorprüfung und Vorbereitung committen vorher, Ergebnisse an den Abos danach in eigener
-   Transaktion. Der Worker ruft den Job in einem eigenen Faden auf (`worker.delivery_loop`).
+3. Senden. Push an alle Geräte der Person; 404/410 löscht das Abo. Nimmt es ein Gerät an und ein anderes gerade nicht,
+   bleibt der Auftrag offen; `done_subs` merkt sich, wer fertig ist, die Wiederholung trifft nur die übrigen.
+   Mail über SMTP. Gesendet wird außerhalb einer Datenbank-Transaktion: Vorprüfung und Vorbereitung committen vorher,
+   Ergebnisse an den Abos danach in eigener Transaktion. Der Worker ruft den Job in
+   einem eigenen Faden auf (`worker.delivery_loop`).
 4. Ergebnis: `sent`, `suppressed` oder `failed`; bei vorübergehenden Fehlern bleibt der Auftrag `pending` mit Wartezeit
-   (Backoff), nach `MAX_ATTEMPTS` Versuchen ist er `failed`.
+   (Backoff), nach `MAX_ATTEMPTS` Versuchen ist er `failed`. Hatte ihn schon ein Gerät (`sent_at`), endet er immer als
+   `sent`; `reason` und `last_error` sagen dann, warum die übrigen leer ausgingen.
 
 Bündelung (F-NOT-01): Push derselben Unterhaltung, die weniger als `BUNDLE_WINDOW` nach einem gesendeten folgen, werden
 zusammengefasst („3 neue Nachrichten in …“): gleicher `tag` und `Topic`, damit der Push-Dienst und der Browser die
@@ -72,7 +75,7 @@ def deliver_due(now: datetime | None = None, *, only: list[UUID] | None = None, 
                       updated_at = now()
                     FROM due WHERE d.id = due.id RETURNING d.*"""),
             {"now": now, "lease": now + LEASE, "n": limit, "all": only is None, "only": only or []}).all()
-    for d in rows:
+    for d in sorted(rows, key=lambda r: r.created_at):  # RETURNING sichert keine Reihenfolge zu
         try:
             out = _process(d, now, signer, extra_hosts)
         except Exception as e:  # ein kaputter Auftrag darf die übrigen nicht aufhalten
@@ -91,8 +94,9 @@ def _finish(d, out: Outcome, now: datetime) -> None:
             status, not_before = "pending", now + BACKOFF[min(d.attempts - 1, len(BACKOFF) - 1)]
     with engine.begin() as conn:
         conn.execute(
-            text("""UPDATE notification_delivery SET status = :s, reason = :r, last_error = :e, not_before = :nb,
-                      sent_at = CASE WHEN :s = 'sent' THEN :now END, updated_at = now()
+            text("""UPDATE notification_delivery SET reason = :r, last_error = :e, not_before = :nb,
+                      status = CASE WHEN :s <> 'pending' AND sent_at IS NOT NULL THEN 'sent' ELSE :s END,
+                      sent_at = CASE WHEN :s = 'sent' THEN coalesce(sent_at, :now) ELSE sent_at END, updated_at = now()
                     WHERE id = :id"""),
             {"s": status, "r": out.reason, "e": out.error, "nb": not_before, "now": now, "id": d.id})
 
@@ -133,6 +137,8 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
         nid = d.target_url.removeprefix("/neuigkeiten/")
         if not conn.execute(text("SELECT published FROM news_post WHERE id::text = :n"), {"n": nid}).scalar():
             return "news_deleted"
+    # Push fragt sonst nicht nach dem Lesestand; hat ein Gerät sie schon, kann sie dort gelesen sein
+    check_read = d.only_if_unread or d.sent_at is not None
     if d.message_id is not None:
         msg = conn.execute(text("""SELECT created_at, deleted_at, moderation_state, author_id, conversation_id
                                    FROM message WHERE id = :m"""), {"m": d.message_id}).one_or_none()
@@ -151,14 +157,14 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
         if conn.execute(text("SELECT 1 FROM member_block WHERE member_id = :m AND blocked_member_id = :a"),
                         {"m": d.member_id, "a": msg.author_id}).first():
             return "blocked"
-        if d.only_if_unread and d.conversation_id is not None:
+        if check_read and d.conversation_id is not None:
             read = conn.execute(
                 text("""SELECT coalesce(last_read_at >= :t, false) FROM conversation_participant
                         WHERE conversation_id = :c AND member_id = :m"""),
                 {"t": msg.created_at, "c": d.conversation_id, "m": d.member_id}).scalar()
             if read:
                 return "read"
-    if d.only_if_unread and d.notification_id is not None:
+    if check_read and d.notification_id is not None:
         if conn.execute(text("SELECT read_at IS NOT NULL FROM notification WHERE id = :n"),
                         {"n": d.notification_id}).scalar():
             return "read"
@@ -175,15 +181,22 @@ class _Push:
 
 
 def _prepare_push(conn: Connection, d, now: datetime) -> _Push | Outcome:
-    subs = conn.execute(text("""SELECT id, endpoint, p256dh, auth FROM push_subscription WHERE member_id = :m
-                                ORDER BY created_at, id"""), {"m": d.member_id}).all()
+    # Eine Wiederholung darf auf dem Gerät keine neuere Mitteilung mit gleichem `tag` ersetzen. Bei gleicher
+    # `created_at` (ein Stapel des Verteilers) ist offen, welche neuer ist: Dann geht sie hinaus, damit keine fehlt.
+    subs = conn.execute(
+        text("""SELECT s.id, s.endpoint, s.p256dh, s.auth FROM push_subscription s
+                WHERE s.member_id = :m AND s.id <> ALL(:done) AND (:first OR NOT EXISTS (
+                  SELECT 1 FROM notification_delivery n WHERE n.member_id = :m AND n.channel = 'push' AND n.tag = :t
+                    AND n.created_at > :c AND s.id = ANY(n.done_subs)))
+                ORDER BY s.created_at, s.id"""),
+        {"m": d.member_id, "done": d.done_subs, "first": d.attempts <= 1, "t": d.tag, "c": d.created_at}).all()
     if not subs:
         return Outcome("suppressed", "no_device")
     title, count = d.title, 1
     if d.tag:
         count += conn.execute(
             text("""SELECT count(*) FROM notification_delivery WHERE member_id = :m AND channel = 'push' AND tag = :t
-                      AND status = 'sent' AND sent_at > :since AND id <> :id"""),
+                      AND sent_at > :since AND id <> :id"""),
             {"m": d.member_id, "t": d.tag, "since": now - BUNDLE_WINDOW, "id": d.id}).scalar_one()
         if count > 1 and d.bundle_title:
             title = d.bundle_title.replace("{n}", str(count))
@@ -202,10 +215,10 @@ def _prepare_push(conn: Connection, d, now: datetime) -> _Push | Outcome:
 def _send_push(p: _Push, d, now: datetime, signer: Vapid02 | None, extra_hosts: frozenset[str] | None) -> Outcome:
     signer = signer or push.vapid_signer()
     ok = retry = gone = 0
-    last_error = ""
+    last_error = retry_error = ""
     results: list[tuple[UUID, str]] = []
     for s in p.subs:
-        res, err = push.send_push(s, p.payload, topic=push.topic_for(d.tag or str(d.id)), urgency=d.priority,
+        res, err = push.send_push(s, p.payload, topic=push.topic_for(s.auth, d.tag or str(d.id)), urgency=d.priority,
                                   ttl=PUSH_TTL[d.priority], signer=signer, extra_hosts=extra_hosts)
         results.append((s.id, res))
         if res == "ok":
@@ -216,6 +229,7 @@ def _send_push(p: _Push, d, now: datetime, signer: Vapid02 | None, extra_hosts: 
             gone += 1
         elif res != "rejected":
             retry += 1
+            retry_error = err
     with engine.begin() as conn:  # Abos nach dem Senden in eigener Transaktion pflegen
         for sid, res in results:
             if res == "ok":
@@ -227,10 +241,14 @@ def _send_push(p: _Push, d, now: datetime, signer: Vapid02 | None, extra_hosts: 
                 conn.execute(text("""DELETE FROM push_subscription WHERE id = :i AND failures + 1 >= :max"""),
                              {"i": sid, "max": SUB_MAX_FAILURES})
                 conn.execute(text("UPDATE push_subscription SET failures = failures + 1 WHERE id = :i"), {"i": sid})
+        conn.execute(text("""UPDATE notification_delivery SET done_subs = done_subs || CAST(:done AS uuid[]),
+                               sent_at = CASE WHEN :ok THEN coalesce(sent_at, :n) ELSE sent_at END WHERE id = :i"""),
+                     {"done": [sid for sid, res in results if res in ("ok", "rejected")], "ok": ok > 0, "n": now,
+                      "i": d.id})
+    if retry:
+        return Outcome("retry", error=retry_error)
     if ok:
         return Outcome("sent")
-    if retry:
-        return Outcome("retry", error=last_error)
     if gone == len(p.subs):
         return Outcome("suppressed", "no_device", last_error)  # alle Abos waren erloschen und sind gelöscht
     return Outcome("failed", "rejected", last_error)
