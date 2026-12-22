@@ -3,7 +3,9 @@ Token und Geheimnisse, Einstellungen, Ereignisse an den Dienst, Entfernen, Sicht
 
 Zugestellt wird im Testprozess an einen eigenen Empfänger (wie test_integrations.py); der Worker erreicht ihn nicht."""
 
+import io
 import json
+import zipfile
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -63,6 +65,23 @@ def problem(r) -> tuple[int, str]:
 
 def upload(client, doc: dict, **kw):
     return call(client, "POST", content=json.dumps(doc), headers=JSON, **kw)
+
+
+def package(doc: dict, files: dict[str, str]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("clubforge-plugin.json", json.dumps(doc))
+        for name, content in files.items():
+            z.writestr(name, content)
+    return buf.getvalue()
+
+
+def upload_zip(client, doc: dict, files: dict[str, str], **kw):
+    return call(client, "POST", content=package(doc, files), headers={"Content-Type": "application/zip"}, **kw)
+
+
+def pages(doc: dict) -> dict[str, str]:
+    return {p["path"]: "<!doctype html>" for p in doc["pages"] if p["kind"] == "app"}
 
 
 def calendar(slug: str, version: str = "1.0.0", **changes) -> dict:
@@ -171,26 +190,24 @@ def test_freigabe_prueft_jede_angabe(client, slug, body, want):
     assert entry(client, slug)["version"] is None  # nichts davon halb übernommen
 
 
-def test_eigene_hosts_sind_nie_ein_ziel(client, owner, slug):
-    """`connect_hosts` und Dienst mit dem Host von App oder Sync. Ein Web-Paket braucht ein ZIP, deshalb steht die
-    Fassung hier direkt in der Datenbank."""
-    from .test_plugins_registry import insert
-
+def test_eigene_hosts_sind_nie_ein_ziel(client, slug):
+    """`connect_hosts` und Dienst mit dem Host von App oder Sync"""
     own = sorted(own_hosts(settings.public_url, settings.sync_url))
+    listed = ok(call(client, "GET"))["own_hosts"]
+    assert listed == own and own
+    if not any("." in h for h in own):
+        pytest.skip("Der Stack läuft ohne Domain, ein Manifest kann den Host nicht nennen")
+    host = next(h for h in own if "." in h)
     ok(upload(client, calendar(slug)), 201)
-    if "." in own[0] and "localhost" not in own[0]:
-        r = call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "events:write", "groups:read"],
-                                                           "service_url": f"https://{own[0]}"})
-        assert problem(r) == (422, "own_host")
-        doc = example("trainingsstatistik", f"{slug}-b", connect_hosts=[own[0], "api.example.org"])
-        pid, _ = insert(owner, doc, [])
-        with owner.begin() as c:
-            c.execute(text("UPDATE plugin SET pending_version = active_version, active_version = NULL WHERE id = :p"),
-                      {"p": pid})
-        body = {"scopes": doc["scopes"], "connect_hosts": [own[0]]}
-        assert problem(call(client, "POST", f"/{slug}-b/approve", json=body)) == (422, "own_host")
-        ok(call(client, "POST", f"/{slug}-b/approve", json={**body, "connect_hosts": ["api.example.org"]}))
-        assert problem(call(client, "PATCH", f"/{slug}-b", json={"connect_hosts": [own[0]]})) == (422, "own_host")
+    r = call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "events:write", "groups:read"],
+                                                       "service_url": f"https://{host}"})
+    assert problem(r) == (422, "own_host")
+    doc = example("trainingsstatistik", f"{slug}-b", connect_hosts=[host, "api.example.org"])
+    ok(upload_zip(client, doc, pages(doc)), 201)
+    body = {"scopes": doc["scopes"], "connect_hosts": [host]}
+    assert problem(call(client, "POST", f"/{slug}-b/approve", json=body)) == (422, "own_host")
+    ok(call(client, "POST", f"/{slug}-b/approve", json={**body, "connect_hosts": ["api.example.org"]}))
+    assert problem(call(client, "PATCH", f"/{slug}-b", json={"connect_hosts": [host]})) == (422, "own_host")
 
 
 def test_gleicher_name_zweimal(client, owner, slug):
@@ -212,6 +229,30 @@ def test_namespace_eines_dienstkontos_bleibt_seins(client, owner, slug):
     assert problem(upload(client, calendar(slug))) == (409, "namespace_taken")  # die Daten liegen noch da
     ok(admin(client, "DELETE", f"/namespaces/{slug}"))
     ok(upload(client, calendar(slug)), 201)
+
+
+def test_paket_als_zip(client, owner, slug):
+    doc = example("trainingsstatistik", slug, version="1.0.0")
+    files = {**pages(doc), "app.js": "1"}
+    as_zip = {"Content-Type": "application/zip"}
+    assert problem(call(client, "POST", content=b"PK", headers=as_zip)) == (422, "invalid_manifest")
+    r = upload_zip(client, doc, {"app.js": "1"})
+    assert problem(r) == (422, "invalid_manifest") and r.json()["issues"][0]["path"].startswith("/pages/")
+    assert problem(upload_zip(client, doc, files, who=TOM)) == (403, "forbidden")
+    assert ok(upload_zip(client, doc, files), 201)["state"] == "review"
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": doc["scopes"]}))
+
+    def script() -> bytes | None:
+        r = one(owner, """SELECT f.content FROM plugin_file f JOIN plugin p ON p.active_version = f.version_id
+                          WHERE p.slug = :s AND f.path = 'app.js'""", s=slug)
+        return bytes(r[0]) if r else None
+
+    assert script() == b"1"
+    assert problem(upload_zip(client, doc, {**files, "app.js": "2"})) == (409, "version_exists")
+    ok(call(client, "DELETE", f"/{slug}"))  # neu installiert liefert dieselbe Fassung die neue Datei
+    ok(upload_zip(client, doc, {**files, "app.js": "2"}), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": doc["scopes"]}))
+    assert script() == b"2"
 
 
 # ---------------------------------------------------------------- Aktualisieren und Zurückdrehen
@@ -260,24 +301,14 @@ def test_bisher_abgelehntes_wahlrecht_wird_pflicht(client, slug):
     assert ok(upload(client, doc), 201)["state"] == "review"
 
 
-def test_erstes_web_paket_ist_eine_ausweitung(client, owner, slug):
-    """Bis `read_zip` da ist, liegt die neue Fassung direkt in der Datenbank; geprüft wird der gemeinsame Weg."""
-    from clubforge.plugins import admin as plugin_admin
-    from clubforge.plugins.manifest import parse_manifest
-
+def test_erstes_web_paket_ist_eine_ausweitung(client, slug):
     page = {"id": "start", "title": {"de": "Start"}, "kind": "blocks", "blocks": ["karte"]}
     block = {"id": "karte", "type": "ui.card", "title": {"de": "Hallo"}}
     install(client, calendar(slug, blocks=[block], pages=[page]))
-    new = parse_manifest(json.dumps(calendar(slug, "1.1.0", blocks=[block], pages=[
-        {"id": "start", "title": {"de": "Start"}, "kind": "app", "path": "index.html"}])).encode())
-    with owner.connect() as c:
-        row = c.execute(text("SELECT * FROM plugin WHERE slug = :s"), {"s": slug}).one()
-        vid = uuid7()
-        c.execute(text("""INSERT INTO plugin_version (id, plugin_id, version, manifest, sha256)
-                          VALUES (:v, :p, '1.1.0', CAST(:m AS jsonb), 'x')"""),
-                  {"v": vid, "p": row.id, "m": new.model_dump_json(by_alias=True, exclude_none=True)})
-        assert plugin_admin._propose(c, ADA, row, vid, new) == ("review", ["package"])
-        c.rollback()
+    new = calendar(slug, "1.1.0", blocks=[block], pages=[
+        {"id": "start", "title": {"de": "Start"}, "kind": "app", "path": "index.html"}])
+    r = ok(upload_zip(client, new, pages(new)), 201)
+    assert (r["state"], r["widened"]) == ("review", ["package"])
 
 
 def test_zurueck_nimmt_rechte_weg_und_fragt_bei_mehr(client, slug):

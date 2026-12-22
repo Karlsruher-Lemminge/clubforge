@@ -35,6 +35,7 @@ from ..terms import fmt
 from .changes import conflicts, effective_hosts, effective_scopes, widened
 from .headers import own_hosts
 from .manifest import MAX_BYTES, Manifest, ManifestError, Setting, parse_manifest
+from .package import MAX_ZIP, check_pages, read_zip, store
 from .registry import read_manifest
 from .scopes import ALWAYS_SENT, SCOPES
 
@@ -44,6 +45,7 @@ TOKEN_DAYS = 365
 TOKEN_GRACE = timedelta(hours=24)  # so lange gelten bisherige Tokens nach einem Wechsel weiter
 TOKEN_WARN = timedelta(days=30)
 MAX_TEXT = 4000
+LIMITS = {"application/json": MAX_BYTES, "application/zip": MAX_ZIP}
 
 Key = Annotated[str, StringConstraints(max_length=80)]
 
@@ -107,11 +109,8 @@ async def _body(request: Request, limit: int) -> bytes:
 
 
 def _parse(raw: bytes) -> Manifest:
-    try:
+    with _issues():
         m = parse_manifest(raw)
-    except ManifestError as e:
-        raise Problem(422, "invalid_manifest", "Das Manifest ist ungültig",
-                      issues=[{"path": i.path, "message": phrase(i.message)} for i in e.issues]) from None
     if _semver(m.min_clubforge) > _semver(SERVER_VERSION):
         raise Problem(422, "clubforge_too_old",
                       say("detail.plugin_needs_version", "Dieses Plugin braucht clubforge {version} oder neuer",
@@ -128,15 +127,36 @@ def _semver(v: str) -> tuple[int, ...]:
 async def upload(request: Request, p: CurrentPrincipal) -> dict:
     """Neues Plugin oder neue Fassung. `active` nur, wenn nichts dazukommt und alle Pflichtrechte erteilt sind."""
     kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
-    if kind != "application/json":
-        raise Problem(415, "unsupported_type", "Bitte das Manifest als JSON-Datei hochladen")
-    raw = await _body(request, MAX_BYTES)
-    return await run_in_threadpool(_upload, p, raw)
+    if kind not in LIMITS:
+        raise Problem(415, "unsupported_type", "Bitte das Manifest als JSON-Datei oder das Paket als ZIP hochladen")
+    await run_in_threadpool(_check_admin, p)  # vor dem Lesen: Wer nicht darf, lässt hier keine 12 MB entpacken
+    raw = await _body(request, LIMITS[kind])
+    return await run_in_threadpool(_upload, p, raw, kind == "application/zip")
 
 
-def _upload(p, raw: bytes) -> dict:
-    m = _parse(raw)
-    if m.has_package:
+def _check_admin(p) -> None:
+    with admin_tx(p):
+        pass
+
+
+@contextmanager
+def _issues() -> Iterator[None]:
+    try:
+        yield
+    except ManifestError as e:  # auch PackageError
+        raise Problem(422, "invalid_manifest", "Das Manifest ist ungültig",
+                      issues=[{"path": i.path, "message": phrase(i.message)} for i in e.issues]) from None
+
+
+def _upload(p, raw: bytes, zipped: bool) -> dict:
+    files: dict[str, bytes] = {}
+    with _issues():
+        source, files = read_zip(raw) if zipped else (raw, files)
+    m = _parse(source)
+    if zipped:
+        with _issues():
+            check_pages(m, files)
+    elif m.has_package:
         raise Problem(422, "package_required",
                       "Dieses Plugin hat eigene Seiten und muss als ZIP-Datei hochgeladen werden")
     digest = hashlib.sha256(raw).hexdigest()
@@ -157,6 +177,7 @@ def _upload(p, raw: bytes) -> dict:
             conn.execute(text("""INSERT INTO plugin_version (id, plugin_id, version, manifest, sha256, uploaded_by)
                                  VALUES (:i, :p, :v, CAST(:m AS jsonb), :h, :by)"""),
                          {"i": vid, "p": row.id, "v": m.version, "m": _dump(m), "h": digest, "by": p.member_id})
+            store(conn, vid, files)
             audit.write(conn, p.member_id, "plugin.upload", "plugin", row.id, note=m.id,
                         after={"slug": m.id, "version": m.version, "sha256": digest})
         state, wider = _propose(conn, p.member_id, row, vid, m)
