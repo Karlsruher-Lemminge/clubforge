@@ -14,6 +14,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Geändert
 - **Mitteilungen werden je Gerät wiederholt:** Scheitert die Zustellung an ein Gerät, bekommen die anderen sie nicht
   doppelt. Eine Wiederholung entfällt, wenn die Nachricht inzwischen gelesen ist oder eine neuere sie ersetzt hat.
+- **Datenschutz bei Push:** Push-Dienste erkennen nicht mehr, welche Geräte zur selben Unterhaltung gehören.
 
 ## [0.7.0] - 2026-12-18
 
