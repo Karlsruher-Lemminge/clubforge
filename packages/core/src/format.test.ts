@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dateLocale, fmtDayLong, statusLabel, systemMessageText, ttlDays, ttlLabel } from './format';
+import { dateLocale, fmtDayLong, MESSAGE_MAX, messageLength, statusLabel, systemMessageText, ttlDays, ttlLabel } from './format';
 
 describe('selbstlöschende Nachrichten (F-CHAT-09)', () => {
   it('liest die Frist aus dem Postgres-Interval', () => {
@@ -44,5 +44,15 @@ describe('Tag mit Jahr', () => {
     expect(fmtDayLong('2026-08-09T07:00:00.000Z', 'de-DE', 'other', now)).toBe('Sonntag, 9. August');
     expect(fmtDayLong('2025-10-08T17:30:00.000Z', 'de-DE', 'other', now)).toBe('Mittwoch, 8. Oktober 2025');
     expect(fmtDayLong('2025-10-08T17:30:00.000Z', 'de-DE')).toBe('Mittwoch, 8. Oktober');
+  });
+});
+
+describe('messageLength', () => {
+  it('zählt wie der Server: Codepoints, ohne Leerraum am Rand', () => {
+    expect(messageLength('  Hallo\n')).toBe(5);
+    expect(messageLength('a\nb')).toBe(3);
+    expect(messageLength('👍')).toBe(1);
+    expect(messageLength('👍'.repeat(MESSAGE_MAX))).toBe(MESSAGE_MAX);
+    expect(messageLength('   ')).toBe(0);
   });
 });

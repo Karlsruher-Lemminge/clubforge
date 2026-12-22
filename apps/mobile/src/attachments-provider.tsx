@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useMemo } from 'react';
 
 import { type AttachmentsCtx, AttachmentsContext } from './attachment-context';
 import { useModule } from './club-config';
-import { fileUrl } from './files';
+import { fileUrl, linkImageUrl } from './files';
 import { useSession } from './session';
 
 /** Innerhalb einer angemeldeten Sitzung (braucht die lokale Datenbank). */
@@ -13,6 +13,7 @@ export function AttachmentsProvider({ children }: { children: ReactNode }) {
   const photos = useQuery<{ member_id: string; id: string }>(Q_MEMBER_PHOTOS);
   const thumbs = useQuery<{ news_post_id: string; id: string }>(Q_NEWS_THUMBS);
   const getUrl = useCallback<AttachmentsCtx['getUrl']>((id, variant, download) => fileUrl(auth, id, variant, download), [auth]);
+  const getLinkImage = useCallback<AttachmentsCtx['getLinkImage']>((id, image) => linkImageUrl(auth, id, image), [auth]);
   // Server kann Anhänge (S3) und das Modul ist im Verein eingeschaltet (Verwaltung › Module)
   const enabled = useModule('attachments');
   const avatars = useMemo(() => {
@@ -26,6 +27,6 @@ export function AttachmentsProvider({ children }: { children: ReactNode }) {
     for (const r of thumbs.data) if (!m.has(r.news_post_id)) m.set(r.news_post_id, r.id);
     return m;
   }, [thumbs.data]);
-  const value = useMemo<AttachmentsCtx>(() => ({ enabled, avatars, thumbs: thumbMap, getUrl }), [enabled, avatars, thumbMap, getUrl]);
+  const value = useMemo<AttachmentsCtx>(() => ({ enabled, avatars, thumbs: thumbMap, getUrl, getLinkImage }), [enabled, avatars, thumbMap, getUrl, getLinkImage]);
   return <AttachmentsContext.Provider value={value}>{children}</AttachmentsContext.Provider>;
 }

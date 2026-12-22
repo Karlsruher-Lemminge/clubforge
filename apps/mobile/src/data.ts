@@ -299,6 +299,8 @@ export interface MessageRow {
   reply_gone: number;
   expires_at: string | null;
   system_type: string | null;
+  /** JSON, siehe `parseLinkPreview` */
+  link_preview: string | null;
   reply_author: string | null;
   pending: number;
   blocked: number;

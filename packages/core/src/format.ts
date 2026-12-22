@@ -52,3 +52,15 @@ export function systemMessageText(type: string | null, body: string, author: str
   const key = `chat.system.${days > 0 ? 'ttlSet' : 'ttlOff'}${you ? 'You' : ''}`;
   return translate(locale, key, { who, label: days > 0 ? ttlLabel(days, locale) : '' });
 }
+
+/** Längste Nachricht (F-CHAT-03 AK1), wie `max_length` von `body` in server/clubforge/chats.py. */
+export const MESSAGE_MAX = 4000;
+/** Ab hier zeigt das Eingabefeld, wie viel noch passt. */
+export const MESSAGE_WARN = 3600;
+/** Mehr nimmt das Eingabefeld nicht an (in JS-Einheiten): bis hier lässt sich kürzen, Megabytes legen den Chat lahm. */
+export const MESSAGE_INPUT_MAX = 20_000;
+
+/** Zeichen, die von der Nachricht zählen: wie Python nach Codepoints (ein Emoji ist in JS zwei Einheiten), ohne Rand. */
+export function messageLength(text: string): number {
+  return Array.from(text.trim()).length;
+}

@@ -183,6 +183,7 @@
   "Vereins-Admins lassen sich nicht sperren; erst das Recht entziehen": "Club admins cannot be blocked; remove the right first",
   "Vereinsrolle nicht gefunden": "Club role not found",
   "Vor dem Einschalten ist ein erfolgreicher Probelauf mit dieser Konfiguration nötig": "A successful dry run with this configuration is required before switching on",
+  "Vorschau nicht gefunden": "Preview not found",
   "Wartungsfenster nicht gefunden": "Maintenance window not found",
   "Webhook nicht gefunden": "Webhook not found",
   "Wert darf nicht leer sein": "Value cannot be empty",

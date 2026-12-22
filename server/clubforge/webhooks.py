@@ -16,7 +16,8 @@
 - **SSRF**: Ziele sind beliebige Adressen des Vereins, eine Liste erlaubter Hosts wie bei Push geht also nicht. Erlaubt
   ist nur `https` auf Port 443 ohne Zugangsdaten in der URL; jede aufgelöste Adresse muss öffentlich sein (keine
   privaten, Loopback-, Link-Local-, CGNAT-, Multicast- oder reservierten Netze). Die Verbindung geht an genau die
-  geprüfte Adresse (`GuardedBackend`), damit ein zweites DNS-Ergebnis (DNS-Rebinding) nicht ins interne Netz führt.
+  geprüfte Adresse (`netguard.GuardedBackend`), damit ein zweites DNS-Ergebnis (DNS-Rebinding) nicht ins interne Netz
+  führt.
   Weiterleitungen werden nicht verfolgt, sie gelten als Fehler. Übersetzungs- und Tunnel-Präfixe (NAT64, 6to4,
   Teredo) zählen nicht als öffentlich, bei NAT64 zählt die eingebettete IPv4. Tests dürfen über
   `CF_WEBHOOK_EXTRA_HOSTS` einen eigenen Empfänger erlauben (nie in Produktion setzen).
@@ -26,27 +27,24 @@
 
 import hashlib
 import hmac
-import ipaddress
 import json
 import logging
-import socket
-import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from urllib.parse import urlsplit
 from uuid import UUID
 
-import httpcore
 import httpx
 from cryptography.fernet import Fernet
 from sqlalchemy import Connection, text
 
+from . import netguard
 from .config import settings, webhook_extra_hosts
 from .db import engine
 from .ids import stable
+from .netguard import Blocked
 
 log = logging.getLogger("clubforge.webhooks")
 
@@ -94,132 +92,17 @@ def verify(secret: str, header: str, body: bytes, tolerance: int = 300, now: int
     return hmac.compare_digest(sign(secret, t, body), f"t={t},v1={parts.get('v1', '')}")
 
 
-# ---------------------------------------------------------------- SSRF
-
-
-NAT64 = ipaddress.ip_network("64:ff9b::/96")
-BLOCKED_V6 = (ipaddress.ip_network("64:ff9b:1::/48"),  # NAT64 für lokale Netze
-              ipaddress.ip_network("2002::/16"),  # 6to4
-              ipaddress.ip_network("2001::/32"),  # Teredo
-              ipaddress.ip_network("::/96"))  # IPv4-kompatibel (veraltet; Python führt sie als global)
-DNS_TIMEOUT = 5.0
-_dns = ThreadPoolExecutor(max_workers=4, thread_name_prefix="webhook-dns")  # begrenzt hängende Auflösungen
-
-
-def ip_allowed(ip: str) -> bool:
-    a = ipaddress.ip_address(ip)
-    if isinstance(a, ipaddress.IPv6Address):
-        if a.ipv4_mapped:
-            a = a.ipv4_mapped
-        elif a in NAT64:  # öffentliches NAT64: es zählt die eingebettete IPv4
-            a = ipaddress.IPv4Address(int(a) & 0xFFFFFFFF)
-        elif any(a in n for n in BLOCKED_V6):
-            return False
-    return a.is_global and not a.is_multicast
+# ---------------------------------------------------------------- SSRF (netguard.py)
 
 
 def url_problem(url: str, extra: frozenset[str] | None = None) -> str | None:
-    """Grund, warum das Ziel nicht erlaubt ist, oder None (nur die Form; die Adressen prüft `GuardedBackend`)."""
-    try:
-        u = urlsplit(url)
-        host, port = (u.hostname or "").lower(), u.port
-    except ValueError:
-        return "Ungültige Adresse"
-    if len(url) > 1000 or not host or u.username or u.password or u.fragment:
-        return "Ungültige Adresse"
-    extra = webhook_extra_hosts() if extra is None else extra
-    if f"{host}:{port}" in extra:  # nur Tests
-        return None if u.scheme in ("http", "https") else "Nur http(s)"
-    if u.scheme != "https" or port not in (None, 443):
-        return "Nur https auf Port 443"
-    try:
-        ipaddress.ip_address(host)
-        literal = True
-    except ValueError:
-        literal = False
-    if literal and not ip_allowed(host):
-        return "Private oder reservierte Adresse"
-    if not literal and (host == "localhost" or host.endswith((".localhost", ".local", ".internal")) or "." not in host):
-        return "Kein öffentlicher Hostname"
-    return None
-
-
-class Blocked(Exception):
-    pass
-
-
-_deadline = threading.local()  # Gesamtfrist der Zustellung, die dieser Thread gerade sendet
-
-
-def _remaining(timeout: float | None) -> float | None:
-    end = getattr(_deadline, "at", None)
-    if end is None:
-        return timeout
-    left = end - time.monotonic()
-    if left <= 0:
-        raise httpcore.ReadTimeout("Gesamtfrist überschritten")
-    return left if timeout is None else min(timeout, left)
-
-
-class DeadlineStream(httpcore.NetworkStream):
-    """Jede Lese-, Schreib- und TLS-Operation bekommt höchstens die Restzeit der Gesamtfrist (gegen Empfänger, die
-    Byte für Byte tröpfeln und so jede einzelne Frist einhalten)."""
-
-    def __init__(self, inner: httpcore.NetworkStream) -> None:
-        self.inner = inner
-
-    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
-        return self.inner.read(max_bytes, _remaining(timeout))
-
-    def write(self, buffer: bytes, timeout: float | None = None) -> None:
-        self.inner.write(buffer, _remaining(timeout))
-
-    def close(self) -> None:
-        self.inner.close()
-
-    def start_tls(self, ssl_context, server_hostname: str | None = None,
-                  timeout: float | None = None) -> httpcore.NetworkStream:
-        return DeadlineStream(self.inner.start_tls(ssl_context, server_hostname, _remaining(timeout)))
-
-    def get_extra_info(self, info: str):
-        return self.inner.get_extra_info(info)
-
-
-def _resolve(host: str, port: int, timeout: float | None) -> list:
-    """getaddrinfo mit Frist: der Resolver selbst kennt keine, und die Gesamtfrist der Zustellung soll gelten."""
-    wait = DNS_TIMEOUT if timeout is None else min(timeout, DNS_TIMEOUT)
-    future = _dns.submit(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM)
-    try:
-        return future.result(timeout=wait)
-    except TimeoutError:
-        future.cancel()
-        raise httpcore.ConnectTimeout(f"{host}: Namensauflösung zu langsam") from None
-    except OSError as e:
-        raise httpcore.ConnectError(f"{host}: {e}") from None
-
-
-class GuardedBackend(httpcore.SyncBackend):
-    """Löst den Namen selbst auf, prüft jede Adresse und verbindet zu einer geprüften (gegen DNS-Rebinding)."""
-
-    def __init__(self, extra: frozenset[str]) -> None:
-        self.extra = extra
-
-    def connect_tcp(self, host: str, port: int, timeout: float | None = None, local_address: str | None = None,
-                    socket_options=None) -> httpcore.NetworkStream:
-        if f"{host.lower()}:{port}" in self.extra:
-            return DeadlineStream(super().connect_tcp(host, port, _remaining(timeout), local_address, socket_options))
-        infos = _resolve(host, port, _remaining(timeout))
-        ips = list(dict.fromkeys(i[4][0] for i in infos))
-        if not ips or not all(ip_allowed(ip) for ip in ips):
-            raise Blocked(f"{host} löst auf eine nicht öffentliche Adresse auf")
-        return DeadlineStream(super().connect_tcp(ips[0], port, _remaining(timeout), local_address, socket_options))
+    """Grund, warum das Ziel nicht erlaubt ist, oder None (`netguard.url_problem` mit den Testzielen der Webhooks)."""
+    return netguard.url_problem(url, webhook_extra_hosts() if extra is None else extra)
 
 
 def client(extra: frozenset[str] | None = None) -> httpx.Client:
-    transport = httpx.HTTPTransport(retries=0, limits=httpx.Limits(max_connections=POOL * 2))
-    transport._pool._network_backend = GuardedBackend(webhook_extra_hosts() if extra is None else extra)  # noqa: SLF001
-    return httpx.Client(transport=transport, timeout=TIMEOUT, follow_redirects=False, trust_env=False,
-                        headers={"User-Agent": "clubforge-webhooks/1", "Accept-Encoding": "identity"})
+    return netguard.client("clubforge-webhooks/1", TIMEOUT, webhook_extra_hosts() if extra is None else extra,
+                           max_connections=POOL * 2)
 
 
 def integrations_on(conn: Connection | None = None) -> bool:
@@ -390,7 +273,7 @@ def deliver_due(now: datetime | None = None, *, only: list[UUID] | None = None, 
 
 
 def _process_safe(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> None:
-    _deadline.at = time.monotonic() + TOTAL
+    netguard.deadline.at = time.monotonic() + TOTAL
     try:
         _process(http, d, now, extra)
     except Exception as e:  # ein Fehler bei einem Auftrag hält die anderen nicht auf
@@ -400,7 +283,7 @@ def _process_safe(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -
         except Exception:
             log.exception("Webhook-Auftrag %s: Fehler nicht gespeichert", d.id)
     finally:
-        _deadline.at = None
+        netguard.deadline.at = None
 
 
 def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> None:
@@ -432,13 +315,13 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
                 got += part
                 if len(got) >= MAX_RESPONSE:
                     break
-                if time.monotonic() >= (_deadline.at or float("inf")):  # Gesamtfrist auch zwischen den Teilen
+                if time.monotonic() >= (netguard.deadline.at or float("inf")):  # Gesamtfrist auch zwischen den Teilen
                     raise httpx.ReadTimeout("Gesamtfrist überschritten")
             code, text_ = r.status_code, got[:200].decode(errors="replace").strip()
     except Blocked as e:
         return _finish(d, "failed", now, reason="url_blocked", error=str(e)[:200])
     except httpx.HTTPError as e:
-        if _deadline.at is not None and time.monotonic() >= _deadline.at - 0.1:  # Lese-Frist = Restzeit
+        if netguard.deadline.at is not None and time.monotonic() >= netguard.deadline.at - 0.1:  # Lese-Frist = Restzeit
             return _finish(d, "retry", now, error=f"Gesamtfrist von {TOTAL:g} s überschritten")
         return _finish(d, "retry", now, error=f"{type(e).__name__}: {e}"[:200])
     if 200 <= code < 300:
