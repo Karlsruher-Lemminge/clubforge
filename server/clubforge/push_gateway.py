@@ -25,6 +25,10 @@ KEEP = 24 * 3600.0  # so lange gilt der letzte Stand, wenn das Gateway nicht ant
 MAX_BYTES = 10_000
 
 
+class BadAnswer(Exception):
+    """Unbrauchbare Antwort; steht nur im Protokoll."""
+
+
 class Poller:
     def __init__(self, url: str, clock: Callable[[], float] = time.monotonic) -> None:
         self.url, self._clock = url.rstrip("/"), clock
@@ -40,22 +44,22 @@ class Poller:
             if r.status_code == 404:
                 return []  # Gateway vor 0.8.0: nur Desktop
             if r.status_code != 200:
-                raise ValueError(f"HTTP {r.status_code}")
+                raise BadAnswer(f"HTTP {r.status_code}")
             body = b""
             for chunk in r.iter_bytes():
                 body += chunk
                 if len(body) > MAX_BYTES:
-                    raise ValueError("Antwort zu groß")
+                    raise BadAnswer("Antwort zu groß")
         data = json.loads(body)
         found = data.get("transports") if isinstance(data, dict) else None
         if not isinstance(found, list):
-            raise ValueError("Antwort ohne transports")
+            raise BadAnswer("Antwort ohne transports")
         return [t for t in KNOWN if t in found]
 
     def refresh(self) -> bool:
         try:
             found = self._fetch()
-        except (httpx.HTTPError, ValueError) as e:
+        except (httpx.HTTPError, BadAnswer, ValueError) as e:
             if not self._failing:  # eine Störung einmal melden, nicht alle fünf Minuten
                 log.warning("Push-Gateway nicht abgefragt: %s: %s", type(e).__name__, str(e)[:100])
             self._failing = True
