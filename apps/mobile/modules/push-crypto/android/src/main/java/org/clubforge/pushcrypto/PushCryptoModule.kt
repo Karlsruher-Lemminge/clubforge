@@ -1,7 +1,6 @@
 package org.clubforge.pushcrypto
 
 import android.content.Context
-import android.content.Intent
 import com.google.firebase.FirebaseApp
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -39,22 +38,11 @@ class PushCryptoModule : Module() {
     // Android kennt keine Zahl am App-Symbol; die Launcher zeigen offene Mitteilungen selbst als Punkt
     AsyncFunction("setBadge") { _: String, _: Int -> }
 
-    OnNewIntent { intent -> openOf(intent)?.let { sendEvent("onOpen", it) } }
+    OnStartObserving("onOpen") { PushOpen.listen { sendEvent("onOpen", it) } }
+    OnStopObserving("onOpen") { PushOpen.listen(null) }
 
-    /** Kaltstart über eine Mitteilung: Ziel einmal herausgeben, damit ein Neuaufbau der Oberfläche nicht wieder springt. */
-    Function("takeOpen") {
-      val intent = appContext.currentActivity?.intent
-      val fromHistory = intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-      openOf(intent)?.takeIf { !fromHistory }.also {
-        intent?.removeExtra(PushNotifier.EXTRA_HOST)
-        intent?.removeExtra(PushNotifier.EXTRA_URL)
-      }
-    }
-  }
-
-  private fun openOf(intent: Intent?): Map<String, String>? {
-    val host = intent?.getStringExtra(PushNotifier.EXTRA_HOST) ?: return null
-    return mapOf("host" to host, "url" to (intent.getStringExtra(PushNotifier.EXTRA_URL) ?: "/"))
+    // Angetippt, bevor jemand lauschte
+    Function("takeOpen") { PushOpen.take() }
   }
 
   companion object {

@@ -53,6 +53,7 @@ class PushNotifier(private val context: Context) {
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
       .putExtra(EXTRA_HOST, host)
       .putExtra(EXTRA_URL, url)
+      .putExtra(EXTRA_ID, UUID.randomUUID().toString())
     // Extras unterscheiden PendingIntents nicht, deshalb eine eigene Nummer je Mitteilung
     val tap = PendingIntent.getActivity(
       context, key.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -93,5 +94,6 @@ class PushNotifier(private val context: Context) {
     const val ACTION_OPEN = "org.clubforge.push.OPEN"
     const val EXTRA_HOST = "cf_host"
     const val EXTRA_URL = "cf_url"
+    const val EXTRA_ID = "cf_id"
   }
 }
