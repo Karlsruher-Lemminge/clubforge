@@ -72,8 +72,8 @@ def end_web_sessions(since: int) -> int:
     """Beendet die Web-Sitzungen, die seit `since` (Unix-Zeit) benutzt wurden, und gibt ihre Zahl zurück.
 
     Ihre Browser haben nur noch das Cookie von 0.8 (`auth.SESSION_COOKIE`). 0.7 liest es nicht und löscht es beim
-    Abmelden nicht: Nach dem nächsten Update wäre die Person wieder angemeldet, obwohl sie sich abgemeldet hat. Sitzungen der
-    Apps (`native`) und Browser, die seither nicht da waren, bleiben."""
+    Abmelden nicht: Nach dem nächsten Update wäre die Person wieder angemeldet, obwohl sie sich abgemeldet hat.
+    Sitzungen der Apps (`native`) und Browser, die seither nicht da waren, bleiben."""
     with psycopg.connect(host=settings.db_host, dbname=settings.db_name, user=settings.db_user,
                          password=settings.db_password) as conn:
         return conn.execute("""UPDATE session SET revoked_at = now(), revoked_reason = 'rollback'

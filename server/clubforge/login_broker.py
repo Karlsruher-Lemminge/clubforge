@@ -208,8 +208,8 @@ SOCIAL_HOSTS = frozenset({"accounts.google.com", "login.microsoftonline.com", "l
 
 def mail_required(providers: list[ProviderCfg]) -> bool:
     """Wer Google, Microsoft oder über „generic“ ein anderes soziales Konto (`SOCIAL_HOSTS`) anbietet, muss auch den
-    Link per Mail anbieten: Apple verlangt daneben einen gleichwertigen Weg (App Store 4.8), und nicht jedes Mitglied hat
-    ein solches Konto."""
+    Link per Mail anbieten: Apple verlangt daneben einen gleichwertigen Weg (App Store 4.8), und nicht jedes
+    Mitglied hat ein solches Konto."""
     return any(p.enabled and p.available and p.type == "oidc"
                and (p.template in SOCIAL_TEMPLATES
                     or (urlsplit(p.issuer or "").hostname or "").rstrip(".") in SOCIAL_HOSTS)
