@@ -1055,7 +1055,8 @@
       "title": "Link by email",
       "noSmtp": "Without email delivery (SMTP) nobody receives a link. Your technical team sets it up in the server environment.",
       "sources": "These addresses receive a link",
-      "sourcesHelp": "Addresses from the member source. An address that belongs to several members never receives a link."
+      "sourcesHelp": "Addresses from the member source. An address that belongs to several members never receives a link.",
+      "required": "Google or Microsoft is active. The email link must then be available too, for everyone without such an account."
     },
     "source": {
       "primary": "Main address",

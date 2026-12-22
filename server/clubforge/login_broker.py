@@ -199,6 +199,18 @@ def methods() -> list[dict]:
             for p in load_providers() if p.enabled and p.available]
 
 
+SOCIAL_TEMPLATES = frozenset({"google", "microsoft"})
+SOCIAL_HOSTS = frozenset({"accounts.google.com", "login.microsoftonline.com"})  # auch über die Vorlage „generic“
+
+
+def mail_required(providers: list[ProviderCfg]) -> bool:
+    """Wer Google oder Microsoft anbietet, muss auch den Link per Mail anbieten: Apple verlangt neben sozialen Konten
+    einen gleichwertigen Weg (App Store 4.8), und nicht jedes Mitglied hat eins."""
+    return any(p.enabled and p.available and p.type == "oidc"
+               and (p.template in SOCIAL_TEMPLATES or urlsplit(p.issuer or "").hostname in SOCIAL_HOSTS)
+               for p in providers)
+
+
 def redirect_uri(p: ProviderCfg) -> str:
     # Zitadel kennt seit jeher /api/v1/auth/callback (deploy/zitadel/bootstrap.py), alle anderen je Weg eine eigene
     if p.template == "zitadel":
