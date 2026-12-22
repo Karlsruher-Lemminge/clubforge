@@ -49,7 +49,10 @@ Ein Endpunkt im Gateway gehört zu genau einem Verein auf einem Gerät. Der `aes
 - `e` ist die `endpoint_id` aus der Antwort von `POST /v1/endpoints`; damit findet das Gerät Schlüssel und Verein.
 - Gerät anlegen: `POST /v1/devices` mit `platform`, `transport`, `target`, `target_kind`, `environment` (`production`, `sandbox`), `app_id`. Token
   melden: `PUT /v1/devices/me/target` mit denselben Feldern ohne `platform`, Antwort `204`.
-- Manifest: `push_gateway_transports: string[]`, fehlt das Feld, gilt es als leer.
+- Manifest: `push_gateway_transports: string[]` auf oberster Ebene, fehlt das Feld, gilt es als leer.
+- Test-Mitteilung: Bestätigt ist ein Gerät, sobald Apple bzw. Google das Ziel annimmt (iOS als unsichtbarer Background-Push, Android mit
+  `validate_only`). Ohne Rückmeldung der App; ein fremdes, gültiges Token fiele nicht auf. Dagegen wirken nur die Grenzen je Gerät. Ob
+  `validate_only` abgemeldete Ziele erkennt, ist erst mit Firebase-Konto prüfbar.
 
 ## Fertig heißt
 
