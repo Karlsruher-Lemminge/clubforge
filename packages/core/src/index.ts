@@ -19,6 +19,7 @@ export * from './member-source';
 export * from './month';
 export * from './notification-matrix';
 export * from './plugin-blocks';
+export * from './plugins-admin';
 export * from './polls';
 export * from './privacy';
 export * from './profile';

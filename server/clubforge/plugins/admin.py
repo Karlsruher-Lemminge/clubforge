@@ -230,13 +230,13 @@ def _propose(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest) -> tupl
     return "active", []
 
 
-def _activate(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest) -> dict:
+def _activate(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest, *, issue: bool = False) -> dict:
     conn.execute(text("""UPDATE plugin SET previous_version = coalesce(active_version, previous_version),
                            active_version = :v, pending_version = nullif(pending_version, :v), updated_at = now()
                          WHERE id = :p AND active_version IS DISTINCT FROM :v"""), {"v": vid, "p": row.id})
     _drop_settings(conn, row.id, m)
     _prune(conn, row.id)
-    created = _sync(conn, actor, row.slug, m)
+    created = _sync(conn, actor, row.slug, m, issue=issue)
     audit.write(conn, actor, "plugin.activate", "plugin", row.id, note=row.slug,
                 after={"slug": row.slug, "version": m.version})
     return created
@@ -266,8 +266,9 @@ def _webhook_url(base: str) -> str:
     return f"{base}/webhook"
 
 
-def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest) -> dict:
-    """Dienstkonto, Token und Abo an die aktive Fassung angleichen. Rückgabe: neu entstandene Geheimnisse (einmalig)."""
+def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest, *, issue: bool = False) -> dict:
+    """Dienstkonto und Abo an die aktive Fassung angleichen. Rückgabe: neu entstandene Geheimnisse (einmalig). Ein Token
+    stellt nur die Freigabe aus (`issue`), weil nur sie es anzeigt; ein neuer Dienst braucht immer eine Freigabe."""
     row = _row(conn, slug)
     if m.identity != "none" and row.public:
         conn.execute(text("UPDATE plugin SET public = false WHERE id = :p"), {"p": row.id})
@@ -292,7 +293,7 @@ def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest) -> dict:
                              VALUES (:i, :a, :u, :s, :e, :by)"""),
                      {"i": uuid7(), "a": row.account_id, "u": _webhook_url(row.service_url), "e": events, "by": actor,
                       "s": webhooks.encrypt(secret)})
-    if not conn.execute(text("""SELECT 1 FROM service_token WHERE account_id = :a AND revoked_at IS NULL
+    if issue and not conn.execute(text("""SELECT 1 FROM service_token WHERE account_id = :a AND revoked_at IS NULL
                                 AND expires_at > now()"""), {"a": row.account_id}).first():
         out |= _issue(conn, actor, row.account_id)
     return out
@@ -401,7 +402,10 @@ def _set_roles(conn: Connection, plugin: UUID, m: Manifest, roles: dict[str, Rol
     if set(roles) - {r.id for r in m.roles}:
         raise Problem(422, "invalid_role", "Diese Rolle gibt es im Plugin nicht")
     club = {x for r in roles.values() for x in r.club_roles}
-    people = {x for r in roles.values() for x in r.member_ids}
+    # Wer zugeordnet war und ausgetreten ist, fällt still heraus: Die Verwaltung kann diese Person nicht mehr zeigen
+    gone = set(conn.execute(text("""SELECT r.member_id FROM plugin_role r JOIN member m ON m.id = r.member_id
+                                    WHERE r.plugin_id = :p AND NOT m.listed"""), {"p": plugin}).scalars())
+    people = {x for r in roles.values() for x in r.member_ids} - gone
     found = conn.execute(text("""SELECT (SELECT count(*) FROM club_role WHERE id = ANY(:c)) AS club,
                                         (SELECT count(*) FROM member WHERE id = ANY(:m) AND listed) AS people"""),
                          {"c": list(club), "m": list(people)}).one()
@@ -409,22 +413,26 @@ def _set_roles(conn: Connection, plugin: UUID, m: Manifest, roles: dict[str, Rol
         raise Problem(422, "invalid_role", "Eine Vereinsrolle oder Person gibt es nicht mehr")
     conn.execute(text("DELETE FROM plugin_role WHERE plugin_id = :p"), {"p": plugin})
     rows = [{"p": plugin, "r": role, "c": c, "m": None} for role, x in roles.items() for c in set(x.club_roles)]
-    rows += [{"p": plugin, "r": role, "c": None, "m": i} for role, x in roles.items() for i in set(x.member_ids)]
+    rows += [{"p": plugin, "r": role, "c": None, "m": i} for role, x in roles.items() for i in set(x.member_ids) - gone]
     if rows:
         conn.execute(text("INSERT INTO plugin_role (plugin_id, role, club_role, member_id) VALUES (:p, :r, :c, :m)"),
                      rows)
 
 
 def _set_groups(conn: Connection, plugin: UUID, ids: list[UUID]) -> None:
-    n = conn.execute(text("""SELECT count(*) FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
-                             AND archived_at IS NULL"""), {"i": ids}).scalar()
-    if n != len(set(ids)):
+    # Bisher ausgewählt und inzwischen privat oder archiviert: bleibt stehen, bis der Admin es abwählt. Fiele die letzte
+    # Zeile still weg, wäre das Plugin plötzlich gar nicht mehr beschränkt (`cf_plugin_groups`).
+    before = set(conn.execute(text("SELECT rudel_id FROM plugin_group WHERE plugin_id = :p"), {"p": plugin}).scalars())
+    open_ = set(conn.execute(text("""SELECT id FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
+                             AND archived_at IS NULL"""), {"i": ids}).scalars())
+    keep = open_ | (set(ids) & before)
+    if set(ids) - keep:
         raise Problem(422, "invalid_rudel", say_group("detail.plugin_group_not_allowed",
                                                       "Private und archivierte {other} lassen sich nicht freigeben"))
     conn.execute(text("DELETE FROM plugin_group WHERE plugin_id = :p"), {"p": plugin})
-    if ids:
+    if keep:
         conn.execute(text("INSERT INTO plugin_group (plugin_id, rudel_id) VALUES (:p, :r)"),
-                     [{"p": plugin, "r": r} for r in set(ids)])
+                     [{"p": plugin, "r": r} for r in keep])
 
 
 def _snapshot(conn: Connection, plugin: UUID) -> dict:
@@ -473,7 +481,7 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
             _set_groups(conn, row.id, body.group_ids)
         audit.write(conn, p.member_id, "plugin.approve", "plugin", row.id, note=slug, before=before,
                     after={**_snapshot(conn, row.id), "version": m.version})
-        created = _activate(conn, p.member_id, row, row.pending_version, m)
+        created = _activate(conn, p.member_id, row, row.pending_version, m, issue=True)
     return {"slug": slug, "version": m.version, "state": "active", **created}
 
 

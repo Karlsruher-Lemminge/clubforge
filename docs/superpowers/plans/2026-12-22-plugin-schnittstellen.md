@@ -72,6 +72,8 @@ plugin_version     id uuid PK, plugin_id → plugin ON DELETE CASCADE, version t
                    uploaded_by uuid NULL → member, created_at, UNIQUE (plugin_id, version)
 plugin_role        plugin_id, role text, club_role uuid NULL → club_role ON DELETE CASCADE, member_id uuid NULL → member; genau eins von beiden gesetzt
 plugin_group       plugin_id, rudel_id → rudel ON DELETE CASCADE, PK (plugin_id, rudel_id)
+                   begrenzt Rechte mit `Scope.groups` und das Anlegen und Ändern von Datensätzen; ohne Zeile sind Datensätze nicht beschränkt.
+                   Wird eine ausgewählte Gruppe privat, bleibt ihre Zeile: Sie zählt nicht mehr als Freigabe, aber die Beschränkung bleibt
 plugin_setting     plugin_id, key text, value jsonb NULL, secret_enc text NULL, updated_at, PK (plugin_id, key)
 plugin_subject     plugin_id, member_id → member, subject uuid UNIQUE (zufällig), stats_subject uuid UNIQUE (zufällig, nur für
                    stats:pseudonymous), created_at, PK (plugin_id, member_id)
@@ -230,13 +232,18 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 | `POST /{slug}/token` | neues Token, einmalig in der Antwort; bisherige gelten noch 24 Stunden, mit `{revoke: true}` sofort nicht mehr |
 | `POST /{slug}/webhook-secret` | neues Geheimnis, einmalig in der Antwort, gilt sofort |
 | `POST /{slug}/webhook/enable` | nach Fehlern abgeschaltetes Abo wieder einschalten, Zähler auf 0 |
-| `GET, PUT /{slug}/settings` | Geheimnisse nur schreibend |
+| `GET, PUT /{slug}/settings` | Geheimnisse nur schreibend. `PUT {"values": {"<key>": Wert oder null}}` ändert nur die genannten, `null` löscht; Antwort beider `{"settings": [Eintrag des Manifests + set, value]}` |
 | `POST /{slug}/rollback` | vorherige Fassung |
 | `DELETE /{slug}` | Entfernen samt Daten, zuletzt `PluginUninstalled` |
 
 - `approve` nimmt zusätzlich `version` (die angesehene Fassung; wartet inzwischen eine andere: `409 version_changed`). `roles` hat die Form
   `{"<rolle>": {"club_roles": [uuid], "member_ids": [uuid]}}`. Fehlen `roles` oder `group_ids`, bleibt der bisherige Stand.
+- Ein Token stellen nur `approve` und `/token` aus, weil nur sie es zeigen. `PATCH`, Zurückdrehen und Update ersetzen ein abgelaufenes nicht.
 - `POST /{slug}/token` und `/webhook-secret` antworten `409 no_service`, wenn das Plugin keinen Dienst hat; vor der ersten Freigabe antwortet alles außer `approve` und `DELETE` mit `409 not_approved`.
+- **`sync` einer Sammlung geht nie von `true` auf `false`**: `409 sync_fixed` beim Hochladen, Freigeben und Zurückdrehen. Was schon verteilt ist, bliebe sonst auf den Geräten,
+  obwohl das Manifest Vertraulichkeit verspricht. Dafür eine neue Sammlung anlegen. Verglichen wird mit der aktiven und der vorherigen Fassung und mit den vorhandenen Datensätzen
+  (`cf_plugin_synced`). Entfernen leert alle Datensätze; danach ist jede Fassung wieder möglich.
+- Der Name eines Plugins darf nicht „clubforge“ enthalten, auch nicht mit Leerzeichen oder ähnlichen Zeichen (`422 invalid_manifest`, `/name/de`): Dialoge nennen ihn neben der App.
 - Name schon an ein Dienstkonto vergeben oder noch mit Daten belegt: `409 namespace_taken`. `min_clubforge` neuer als der Server: `422 clubforge_too_old`.
 
 Fehler im Manifest: `422 invalid_manifest` mit `issues: [{path, message}]`. Audit-Schlüssel `plugin.*` mit Beschriftung im Katalog.
@@ -247,7 +254,7 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 
 | Endpunkt | Brücke | Strang |
 |---|---|---|
-| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, collections, group_ids, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert; `collections` als `{<name>: {schema, owner, sync, write}}`, `write` ist das Ergebnis für die handelnde Person (boolesch), keine Rollenliste; `group_ids` als `uuid[]` oder `null` (`null` = alle Gruppen, leer = keine) |
+| `GET ""` | – | 1a: je Plugin `slug, version, name, identity, scopes, pages, blocks, slots, collections, group_ids, consent, settings` (nur die mit `page: true`); `slots` schon nach `visible_to` gefiltert; `collections` als `{<name>: {schema, owner, sync, write, write_by_role, write_needs_edit}}` und `group_ids`, siehe unten |
 | `POST /{slug}/token` | `identity.token` | 1d; ohne Zustimmung `403 consent_required` |
 | `GET, PUT, DELETE /{slug}/consent` | – | 1d |
 | `POST /{slug}/open` | – | 1d legt den Einmal-Code an, 2c benutzt ihn: `{page, target?}` → `{url}` mit `#<code>`. Bei `identity: none` `409 identity_none`, ohne eine Zeile zu schreiben |
@@ -259,6 +266,18 @@ Verweise, Pfade ohne `..`. 1a ruft sie; bis sie da ist, nimmt 1a nur JSON an.
 | `GET /{slug}/events`, `/members`, `/groups` | `events.list`, `members.search`, `groups.list` | 1d: Schnittmenge aus Plugin **und** Person |
 | `POST /{slug}/act` | `act.run` | 2b |
 | `GET /{slug}/stats/series`, `/stats/commitments` | `stats.*` | 3c, nur für `Manifest.stats.visible_to` |
+
+**`collections` und `group_ids` in `GET /plugins`** (1a) sagen der App, was sie anbietet; entschieden wird beim Datensatz (`cf_plugin_may`):
+
+- Nur Sammlungen, die die Person an irgendeinem Besitzer lesen oder schreiben darf (`rights.json`). Alle Angaben zu `write` gelten für sie und sind boolesch; Rollenlisten
+  und fremde Rechte nennt die Antwort nicht.
+- `write`: Sie darf irgendwo schreiben, ohne die Freigabe.
+- `write_by_role`: Sie schreibt über eine Rolle des Plugins, als Vereins-Admin nur, wenn die Sammlung `role:club_admin` nennt. Das ersetzt die Mitgliedschaft in einer
+  freigegebenen Gruppe, nie die Freigabe selbst: `group_ids` gilt auch dann.
+- `write_needs_edit`: Sie schreibt nur, wo sie den Besitzer bearbeiten darf (`editors`, weder `author` noch `viewers` noch eine ihrer Rollen).
+- `group_ids: uuid[] | null`, aus `cf_plugin_groups`: `null` heißt nicht beschränkt (kein wirksames Recht mit `Scope.groups` und keine Zeile in `plugin_group`). Sonst die
+  freigegebenen Gruppen, die die Person selbst sieht, private nie. `[]` heißt keine, auch wenn alle ausgewählten inzwischen privat sind.
+- Gemeinsame Fälle je Besitzer: `server/tests/plugin_records/owners.json`.
 
 **Datensätze für Bausteine der App** (`ui.form`, `ui.table`; 1c auf dem Server, 1b in der App):
 
@@ -353,7 +372,7 @@ werden `rejected` mit `details.problem`.
 | Endpunkt | Recht | Strang |
 |---|---|---|
 | `GET /groups` | `groups:read` | 1a |
-| `GET /plugin` (Rollen mit Kennungen, Einstellungen samt Geheimnissen, freigegebene Gruppen als `[{id, name}]`, `token_expires_at`) | eigenes Konto; bei `identity: none` Rollen ohne Kennungen | 1a |
+| `GET /plugin` (Rollen mit Kennungen, Einstellungen samt Geheimnissen, freigegebene Gruppen als `[{id, name}]`, `token_expires_at`): `{slug, version, identity, scopes, roles: [{role, persons?}], settings: {key: Wert}, groups, token_expires_at}` | eigenes Konto; bei `identity: none` Rollen ohne Kennungen | 1a |
 | `GET /events` + `cancel_reason`, `responsibles` (nur mit `members:read`) | `events:read` | 2a |
 | `PUT, DELETE /plugin/events/{external_key}`, `/plugin/news/{external_key}` → `{id, skipped_fields}` | `events:write`, `news:write` | 2a |
 | `GET, PUT, DELETE /plugin/records/{collection}…` | `plugin` in den Rechten der Sammlung | 1c |
@@ -391,7 +410,7 @@ werden `rejected` mit `details.problem`.
      `Access-Control-Allow-Headers: authorization, content-type`. `Cookie` entfernen, Antwort-Kopfzeilen nur nach Positivliste, `sandbox`-CSP erzwingen.
      Eine 3xx-Antwort des Dienstes wird 502 ohne `Location`. `X-Forwarded-For` und ähnliche Angaben zur Person gehen nicht an den Dienst.
   2. `/plugins/*` (1d): zur API, ohne `X-Frame-Options` (der Block `(sicherheit)` setzt `DENY`, hier ausdrücklich entfernen).
-  3. `/api/v1/admin/plugins`: eigene Größengrenze 12 MB statt 5 MB.
+  3. `/api/v1/admin/plugins` (1d, beide Caddyfiles): eigene Größengrenze 12 MB statt 5 MB. Die API bricht zusätzlich selbst beim Lesen ab (`413 too_large`).
 - `/plugins/` in `NETWORK` von `apps/mobile/public/sw.js`.
 - `app_origin` für die Kopfzeilen kommt aus der Konfiguration (`CF_PUBLIC_URL`), nie aus `Host` der Anfrage.
 

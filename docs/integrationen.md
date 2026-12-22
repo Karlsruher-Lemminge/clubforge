@@ -58,6 +58,8 @@ Fehler kommen als Problem-JSON (`{"code": "...", "detail": "..."}`).
 | `DELETE /ext/{namespace}/{type}/{key}` | `ext:write:<ns>` | Eintrag löschen |
 | `GET /ext/{namespace}?type=…` | `ext:write:<ns>` | Eigene Einträge auflisten |
 | `POST /notify` | `notify:send` | Benachrichtigung an den Verein oder an Gruppen |
+| `GET /groups` | `groups:read` | Namen und IDs der nicht privaten, nicht archivierten Gruppen |
+| `GET /plugin` | – (nur das Konto eines Plugins) | Eigene Fassung, Rechte, Rollen, Einstellungen, freigegebene Gruppen, Ablauf des Tokens |
 
 Fehlercodes: `401` (`unauthenticated`, `invalid_token`, `token_expired`, `token_revoked`), `403` (`missing_scope`,
 `forbidden`), `422` (`invalid_record`, `invalid_owner`, `too_many_records`, `invalid_query`), `429` (`rate_limited`).
@@ -200,6 +202,20 @@ Gruppen gehen nie hinaus. Sieht die Teilnehmerliste eines Termins nur die Verant
 keine Person, nur die Zählung. Ein Konto mit Beschränkung auf eine Gruppe bekommt nur Ereignisse dieser Gruppe (und vereinsweite
 Termine).
 
+**Dienste von Plugins** bekommen statt der Mitglieds-ID eine Kennung `person`, die nur für dieses Plugin gilt
+(`RudelMember…`), und zu Zusagen nur die Zählung. Diese Ereignisse kommen bei ihnen dazu, immer und ohne eigenes Recht:
+
+| Typ | `data` | Pflicht des Dienstes |
+|---|---|---|
+| `MemberDeactivated` | `person` | nichts mehr im Namen der Person tun |
+| `MemberAnonymized` | `person` | alles zu dieser Kennung löschen |
+| `ConsentRevoked` | `person`, `kind`, `scope` | die Zustimmung nicht mehr nutzen |
+| `PluginUninstalled` | `slug` | alle Daten löschen |
+| `PluginSettingsChanged` | – | Einstellungen mit `GET /plugin` neu holen |
+
+Sie gehen auch hinaus, wenn das Plugin, sein Abo oder das Modul abgeschaltet ist, und zu Personen nur, wenn das Plugin
+sie kennt. Ein Plugin mit `identity: none` bekommt nie eine Kennung.
+
 ### Kopfzeilen und Signatur
 
 | Kopfzeile | Inhalt |
@@ -251,6 +267,8 @@ curl -sS https://hooks.example.org/clubforge -H 'Content-Type: application/json'
 - Vor jeder Zustellung prüft clubforge erneut, ob Abo und Konto noch bestehen, die Ereignisart noch abonniert ist und
   das Konto das nötige Recht noch hat; sonst wird die Zustellung **abgebrochen** (`cancelled`) statt gesendet.
 - Wiederholung nach 1 min, 5 min, 30 min, 2 h, 6 h und 12 h; nach 7 Versuchen gilt die Zustellung als fehlgeschlagen.
+- `MemberAnonymized` und `ConsentRevoked` an Plugins versucht clubforge **sieben Tage** lang. Diese Versuche schalten das
+  Abo nicht ab; kommt der Hinweis nie an, zeigt es die Verwaltung beim Plugin.
 - Nach 20 Fehlversuchen in Folge schaltet clubforge das Abo ab; die Admin-Seite zeigt den Grund und schaltet es
   wieder ein. Ein Erfolg setzt den Zähler zurück.
 - Das **Zustell-Log** unter Integrationen zeigt die letzten Zustellungen mit Versuchen, HTTP-Status und Fehler.
@@ -267,6 +285,23 @@ sich mit einer geprüften (kein Umweg über DNS-Rebinding). Proxy-Variablen der 
 `CF_WEBHOOK_EXTRA_HOSTS` (`host:port`, durch Komma getrennt) erlaubt zusätzliche Ziele auch per http. Das ist **nur für
 Tests** mit einem eigenen Empfänger gedacht und darf **nie in Produktion** gesetzt werden: es hebelt den Schutz vor
 internen Zielen aus. `CF_PUSH_EXTRA_HOSTS` gilt nur für Push, nicht für Webhooks.
+
+## Plugins
+
+Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wunsch eigene Seiten, Daten und einen Dienst
+([ADR 0004](adr/0004-plugin-system.md)). Vereins-Admins verwalten es unter **Verwaltung › Plugins**.
+
+- **Hochladen:** ein ZIP mit `clubforge-plugin.json` in der obersten Ebene oder, ohne eigene Seiten, nur das Manifest. Es läuft
+  erst nach der Freigabe. Eine neue Fassung wird sofort aktiv, wenn sie nichts zusätzlich darf; sonst läuft die alte weiter,
+  bis ein Admin zustimmt. ZIPs aus dem Finder enthalten `__MACOSX` und werden abgelehnt; `zip -r -X paket.zip .` geht.
+- **Dienst:** Die Freigabe zeigt Token (`cfi_…`, 365 Tage) und Webhook-Geheimnis einmal an. Der Dienst nimmt Webhooks unter
+  `‹Adresse›/webhook` an. Ein neues Token lässt das alte noch 24 Stunden gelten, außer es wird sofort gesperrt. 30 Tage vor
+  dem Ablauf erinnert die Glocke die Vereins-Admins.
+- **Dienstkonto:** Das Konto eines Plugins steht unter Integrationen, lässt sich aber nur beim Plugin ändern (`409 plugin_account`).
+- **Entfernen** löscht die Daten des Plugins sofort. Das Konto verschwindet, sobald der Dienst `PluginUninstalled` bekommen hat
+  oder die Versuche erschöpft sind.
+- **Ohne Identität** (`identity: none`): Ein ausgegebener Zugang gilt beim Dienst bis zu zwei Stunden weiter, auch nach einer
+  App-Sperre, und lässt sich so lange weitergeben. Öffentlich geschaltet kann jede Person mit dem Link schreiben.
 
 ## Beispiel
 

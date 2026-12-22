@@ -407,7 +407,7 @@ function Stepper({ label, help, value, onChange, testID, placeholder, minusLabel
   );
 }
 
-function MemberPicker({ label, selected, onChange, testID }: { label: string; selected: string[]; onChange: (ids: string[]) => void; testID: string }) {
+export function MemberPicker({ label, selected, onChange, testID }: { label: string; selected: string[]; onChange: (ids: string[]) => void; testID: string }) {
   const { t: tr } = useI18n();
   const [q, setQ] = useState('');
   const { data: hits } = useQuery<{ id: string; display_name: string }>(

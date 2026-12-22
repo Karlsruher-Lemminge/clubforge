@@ -3,10 +3,12 @@ Token und Geheimnisse, Einstellungen, Ereignisse an den Dienst, Entfernen, Sicht
 
 Zugestellt wird im Testprozess an einen eigenen Empfänger (wie test_integrations.py); der Worker erreicht ihn nicht."""
 
+import asyncio
 import io
 import json
 import zipfile
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -14,10 +16,14 @@ from sqlalchemy import text
 
 from clubforge import lifecycle, webhooks
 from clubforge.config import settings
+from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.integrations import token_hash
 from clubforge.plugins import jobs, registry
+from clubforge.plugins.admin import _body
+from clubforge.plugins.api import allowed, write_by
 from clubforge.plugins.headers import own_hosts
+from clubforge.plugins.package import MAX_ZIP
 from clubforge.plugins.scopes import ALWAYS_SENT
 
 from .conftest import PERSONAS, token_for
@@ -25,6 +31,7 @@ from .test_chats import wait_dispatched
 from .test_delivery import Receiver
 from .test_integrations import LATER, admin, api, deliveries, enqueue, fake_event, go, one, set_modules
 from .test_plugins_registry import example, remove_all
+from .test_privacy import make_member
 
 ADA, TOM, MIA, OLE = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole"))
 SCHWIMMEN, KASSE = stable("rudel", "schwimmen"), stable("rudel", "kasse")  # offen, privat
@@ -384,6 +391,25 @@ def test_rollen_ueber_vereinsrolle_und_person(client, owner, slug):
     assert not {str(MIA), str(ADA)} & set(json.dumps(own).replace('"', " ").split())  # nie die Mitglieds-ID
 
 
+def test_ausgetretene_und_private_gruppen_blockieren_das_speichern_nicht(client, owner, slug):
+    """Die Verwaltung schickt den ganzen Stand zurück und kann beide nicht mehr anzeigen."""
+    gone = make_member(owner, "plugin-rolle", inactive_days=1)
+    install(client, calendar(slug, roles=[{"id": "team", "label": {"de": "Team"}}]), group_ids=[str(SCHWIMMEN)],
+            roles={"team": {"member_ids": [str(MIA)]}})
+    with owner.begin() as c:
+        pid = c.execute(text("SELECT id FROM plugin WHERE slug = :s"), {"s": slug}).scalar()
+        c.execute(text("INSERT INTO plugin_role (plugin_id, role, member_id) VALUES (:p, 'team', :m)"),
+                  {"p": pid, "m": gone})
+        c.execute(text("INSERT INTO plugin_group (plugin_id, rudel_id) VALUES (:p, :r)"), {"p": pid, "r": KASSE})
+    e = entry(client, slug)
+    assert str(gone) in e["roles"]["team"]["member_ids"] and str(KASSE) in e["group_ids"]
+    ok(call(client, "PATCH", f"/{slug}", json={"roles": e["roles"], "group_ids": e["group_ids"]}))
+    e = entry(client, slug)
+    assert (e["roles"]["team"]["member_ids"], e["group_ids"]) == ([str(MIA)], sorted([str(SCHWIMMEN), str(KASSE)]))
+    r = call(client, "PATCH", f"/{slug}", json={"roles": {"team": {"member_ids": [str(gone)]}}})
+    assert problem(r) == (422, "invalid_role")  # neu zuordnen geht nicht
+
+
 def test_abschalten_sperrt_dienst_und_app(client, owner, slug):
     token = install(client, calendar(slug))["token"]
     ok(api(client, token, "GET", "/plugin"))
@@ -415,6 +441,27 @@ def test_token_wechseln(client, owner, slug):
     last = ok(call(client, "POST", f"/{slug}/token", json={"revoke": True}), 201)["token"]
     assert api(client, new, "GET", "/plugin").json()["code"] == "token_revoked"
     ok(api(client, last, "GET", "/plugin"))
+
+
+def test_abgelaufenes_token_ersetzt_nur_wer_das_neue_zeigt(client, owner, slug):
+    """Sonst entstünde beim Ändern ein Token, das niemand kennt, und die Warnung verschwände."""
+    install(client, calendar(slug))
+    ok(upload(client, calendar(slug, "1.1.0")), 201)
+    with owner.begin() as c:
+        c.execute(text("""UPDATE service_token t SET expires_at = now() - interval '1 day' FROM plugin p
+                          WHERE p.slug = :s AND t.account_id = p.account_id"""), {"s": slug})
+
+    def tokens() -> int:
+        return one(owner, """SELECT count(*) FROM service_token t JOIN plugin p ON p.account_id = t.account_id
+                             WHERE p.slug = :s""", s=slug)[0]
+
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": []}))
+    ok(call(client, "POST", f"/{slug}/rollback"))
+    ok(upload(client, calendar(slug, "1.2.0")), 201)
+    assert tokens() == 1 and entry(client, slug)["token"]["expires_soon"] is True
+    ok(upload(client, calendar(slug, "2.0.0", webhooks=["EventUpdated", "EventDeleted", "EventCreated"])), 201)
+    r = ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "events:write", "groups:read"]}))
+    assert r["token"].startswith("cfi_") and entry(client, slug)["token"]["expires_soon"] is False
 
 
 def test_ablauf_steht_in_der_verwaltung_und_in_der_glocke(client, owner, slug):
@@ -679,6 +726,24 @@ def test_entfernen_und_neu_installieren(client, owner, slug, receiver):
     assert entry(client, slug)["version"] == "1.0.0"  # die neue Installation ist unberührt
 
 
+@pytest.mark.parametrize("service", [False, True])
+def test_entfernen_endet_auch_ohne_erfolg(client, owner, slug, service):
+    """Ohne Dienst gleich, mit Dienst nach der letzten gescheiterten Zustellung"""
+    install(client, calendar(slug) if service else example("trikotgroesse", slug))
+    pid, aid = one(owner, "SELECT id, account_id FROM plugin WHERE slug = :s", s=slug)
+    ok(call(client, "DELETE", f"/{slug}"))
+    wait_dispatched(owner, pid)
+    with owner.begin() as c:
+        n = c.execute(text("""UPDATE webhook_delivery SET status = 'failed', reason = 'max_attempts'
+                              WHERE account_id = :a"""), {"a": aid}).rowcount
+        jobs.purge_removed(c, datetime.now(UTC))
+    assert n == int(service)
+    assert one(owner, "SELECT count(*) FROM service_account WHERE id = :a", a=aid)[0] == 0
+    assert str(pid) not in [r["id"] for r in ok(call(client, "GET"))["removing"]]
+    done = one(owner, "SELECT after FROM audit_log WHERE action = 'plugin.removed' AND target_id = :p", p=pid)
+    assert done[0]["service_informed"] is (False if service else None)
+
+
 # ---------------------------------------------------------------- Sicht der App
 
 
@@ -699,6 +764,117 @@ def test_app_sieht_nur_ihre_stellen(client, owner, slug):
     assert "wart" not in json.dumps(seen(MIA)["slots"]) and seen(MIA)["consent"] == []
     set_modules(owner, {"integrations": False})
     assert ok(client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(MIA)}"})) == []
+
+
+RIGHTS = json.loads((Path(__file__).parent / "plugin_records" / "rights.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", RIGHTS, ids=lambda c: "+".join(c["write"]))
+def test_schreibrecht_ohne_besitzer(case):
+    """Dieselben Fälle prüft `cf_plugin_may` (0054)."""
+    for who, roles in (("member", set()), ("kasse", {"kasse"}), ("club_admin", {"club_admin"})):
+        assert allowed(case["write"], roles) is case[who], who
+
+
+OWNERS = json.loads((Path(__file__).parent / "plugin_records" / "owners.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize(("rights", "roles", "by_role", "needs_edit"), [
+    (["author"], set(), False, False),
+    (["viewers", "editors"], set(), False, False),
+    (["author", "role:kasse"], {"kasse"}, True, False),
+    (["author", "role:kasse"], {"club_admin"}, False, False),
+    (["role:club_admin"], {"club_admin"}, True, False),
+    (["editors", "plugin"], set(), False, True),
+    (["editors", "role:kasse"], {"wart"}, False, True),
+    (["editors", "role:kasse"], {"kasse"}, True, False),
+    (["plugin"], {"kasse"}, False, False),
+])
+def test_wodurch_die_person_schreibt(rights, roles, by_role, needs_edit):
+    got = write_by(rights, roles)
+    assert (got["write_by_role"], got["write_needs_edit"]) == (by_role, needs_edit)
+
+
+def test_wodurch_die_person_schreibt_passt_zu_den_faellen():
+    """Die Fälle nennen die Angaben als Eingabe. Mit einer Rolle entscheidet `write_needs_edit` dort nichts."""
+    seen = {(c["write_by_role"], c["write_needs_edit"]) for c in OWNERS}
+    for by_role, needs_edit in seen:
+        got = write_by(["editors" if needs_edit else "author", "role:kasse"], {"kasse"} if by_role else set())
+        assert got == {"write": True, "write_by_role": by_role, "write_needs_edit": needs_edit and not by_role}
+
+
+def test_app_kennt_nur_erreichbare_sammlungen(client, slug):
+    schema = {"type": "object", "properties": {"x": {"type": "string"}}}
+
+    def collection(read: list[str], write: list[str]) -> dict:
+        return {"schema": schema, "owner": "club", "read": read, "write": write}
+
+    doc = example("trikotgroesse", slug)
+    names = {"offen": (["viewers"], ["role:wart"]), "briefkasten": (["role:wart"], ["author"]),
+             "wart": (["role:wart"], ["role:wart"]), "dienst": (["plugin"], ["plugin"])}
+    doc = {**doc, "roles": [{"id": "wart", "label": {"de": "Zeugwart"}}], "blocks": [], "slots": [], "pages": [],
+           "service": {"mode": "external"}, "collections": {n: collection(*r) for n, r in names.items()}}
+    install(client, doc, roles={"wart": {"member_ids": [str(TOM)]}})
+
+    def seen(who: UUID) -> dict:
+        r = client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(who)}"})
+        return next(p for p in ok(r) if p["slug"] == slug)["collections"]
+
+    assert {n: c["write"] for n, c in seen(MIA).items()} == {"offen": False, "briefkasten": True}
+    assert {n: c["write"] for n, c in seen(TOM).items()} == {"offen": True, "briefkasten": True, "wart": True}
+    assert seen(MIA)["offen"] == {"schema": schema, "owner": "club", "sync": False, "write": False,
+                                    "write_by_role": False, "write_needs_edit": False}
+    assert seen(TOM)["offen"]["write_by_role"] is True
+
+
+def test_app_kennt_freigegebene_gruppen(client, owner, slug):
+    """`null` nur ohne Recht mit Freigabe und ohne Auswahl; Datensätze sind schon mit einer Auswahl beschränkt."""
+    service = dict(optional_scopes=[], webhooks=[])
+    install(client, calendar(slug, scopes=["events:read"], **service))
+
+    def groups(who: UUID = MIA) -> list | None:
+        r = client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(who)}"})
+        return next(p for p in ok(r) if p["slug"] == slug)["group_ids"]
+
+    def private() -> None:  # ausgewählt und inzwischen privat
+        with owner.begin() as c:
+            c.execute(text("INSERT INTO plugin_group (plugin_id, rudel_id) SELECT id, :r FROM plugin WHERE slug = :s"),
+                      {"r": KASSE, "s": slug})
+
+    assert groups() is None
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(SCHWIMMEN)]}))
+    assert groups() == [str(SCHWIMMEN)]
+    private()
+    insider = one(owner, """SELECT m.id FROM rudel_membership r JOIN member m ON m.id = r.member_id
+                            WHERE r.rudel_id = :r AND m.status = 'active' AND m.app_blocked_at IS NULL LIMIT 1""",
+                  r=KASSE)[0]
+    assert groups() == [str(SCHWIMMEN)] == groups(insider)  # auch wer die private sieht, erfährt nichts von ihr
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(KASSE)]}))  # übrig bleibt nur die private
+    assert groups() == [] == groups(insider)
+    ok(call(client, "PATCH", f"/{slug}", json={"group_ids": []}))
+    assert groups() is None
+    assert problem(call(client, "PATCH", f"/{slug}", json={"group_ids": [str(KASSE)]})) == (422, "invalid_rudel")
+    ok(upload(client, calendar(slug, "2.0.0", scopes=["events:read", "commitments:read"], **service)), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read", "commitments:read"], "group_ids": []}))
+    assert groups() == []  # das Recht verlangt eine Freigabe, und es gibt keine
+
+
+def test_zu_grosses_paket_bricht_die_api_selbst_ab(client):
+    """Ohne Caddy davor, und ohne `Content-Length` zu glauben"""
+    read = 0
+
+    class Stream:
+        async def stream(self):
+            nonlocal read
+            while True:
+                read += 1_000_000
+                yield b"x" * 1_000_000
+
+    with pytest.raises(Problem) as e:
+        asyncio.run(_body(Stream(), MAX_ZIP))
+    assert e.value.status == 413 and read == MAX_ZIP + 1_000_000
+    r = call(client, "POST", content=b"x" * (MAX_ZIP + 1), headers={"Content-Type": "application/zip"})
+    assert problem(r) == (413, "too_large")
 
 
 def test_export_nennt_plugins_ohne_kennung(client, owner, slug):
