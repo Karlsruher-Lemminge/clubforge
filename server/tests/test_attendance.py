@@ -154,7 +154,7 @@ def test_audience_follows_responsibles(owner, api_engine):
         with owner.begin() as c:
             c.execute(text(sql), {"o": oid, "e": eid, **p})
             if not c.execute(text("SELECT 1 FROM attendance WHERE occurrence_id = :o"), {"o": oid}).first():
-                insert(c, oid, MIA)  # mit dem Event gelöscht; die Zielgruppe stimmt auch für eine neue Zeile
+                insert(c, oid, other)  # mit dem Event gelöscht; die Zielgruppe stimmt auch für eine neue Zeile
         return readers(owner, api_engine, oid)
 
     ins = "INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (:i, :o, :m)"
