@@ -307,6 +307,23 @@ export function SaveBar({ children, note }: { children: ReactNode; note?: string
   );
 }
 
+/** Warnung, wenn nur eine aktive, nicht gesperrte Person den Verein verwaltet (`active_admins` vom Server). */
+export function SingleAdminWarning({ activeAdmins }: { activeAdmins: number | null | undefined }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  if (!hasSingleAdmin(activeAdmins)) return null;
+  return (
+    <View
+      testID="single-admin-warning"
+      accessibilityRole="alert"
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal, backgroundColor: t.surface }}
+    >
+      <TriangleAlert size={18} color={t.signal} strokeWidth={1.8} />
+      <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{tr('admin.singleAdmin')}</Text>
+    </View>
+  );
+}
+
 /** Umrandete Warnung mit Zeichen: etwas ist eingerichtet, funktioniert aber nicht für alle. */
 export function Warning({ children, testID }: { children: ReactNode; testID?: string }) {
   const t = useTheme();
@@ -320,10 +337,4 @@ export function Warning({ children, testID }: { children: ReactNode; testID?: st
       <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{children}</Text>
     </View>
   );
-}
-
-/** Warnung, wenn nur eine aktive, nicht gesperrte Person den Verein verwaltet (`active_admins` vom Server). */
-export function SingleAdminWarning({ activeAdmins }: { activeAdmins: number | null | undefined }) {
-  const { t: tr } = useI18n();
-  return hasSingleAdmin(activeAdmins) ? <Warning testID="single-admin-warning">{tr('admin.singleAdmin')}</Warning> : null;
 }
