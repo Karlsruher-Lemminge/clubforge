@@ -821,7 +821,8 @@ def test_kennung_bleibt_bis_der_dienst_bescheid_weiss(client, owner, slug, recei
 
 def test_entfernen_und_neu_installieren(client, owner, slug, receiver):
     token = install(client, calendar(slug), group_ids=[str(SCHWIMMEN)])["token"]
-    ok(api(client, token, "PUT", f"/ext/{slug}/notiz/x", json={"owner_type": "club", "data": {"a": 1}}))
+    ok(api(client, token, "PUT", f"/ext/{slug}/notiz/x",
+           json={"owner_type": "rudel", "owner_id": str(SCHWIMMEN), "data": {"a": 1}}))
     person = known(owner, slug, MIA)
     sid, aid = point_to(owner, slug, receiver, 200)
     pid = one(owner, "SELECT id FROM plugin WHERE slug = :s", s=slug)[0]
@@ -1190,7 +1191,7 @@ def test_geaenderte_dienstadresse_bleibt_beim_update(client, slug):
 
 def test_abgeschaltetes_plugin_nimmt_keinen_knopf_und_kein_formular(client, owner, slug):
     doc = {**shirts(slug, "1.0.0", True), "service": {"mode": "external"}}
-    token = install(client, doc)["token"]
+    token = install(client, doc, groups_bound=False)["token"]
     card = {"v": 1, "title": "Hallo", "button": {"label": "Los", "action": "los"}}
     rid = ok(api(client, token, "PUT", f"/ext/{slug}/ui.card/x", json={"owner_type": "club", "data": card}))["id"]
     mia = {"Authorization": f"Bearer {token_for(MIA)}"}

@@ -1,0 +1,416 @@
+"""Was eine Plugin-Seite ohne Zustimmung über „meine“ Datensätze erfährt (nichts), dazu Grenzen, gleichzeitige Zugriffe
+und Karten an nicht freigegebenen Gruppen (Schnittstellen § 4)."""
+
+import json
+from uuid import UUID
+
+import pytest
+from sqlalchemy import text
+
+from clubforge import db, integrations
+from clubforge.authz import Dataset, Visibility
+from clubforge.errors import Problem
+from clubforge.ids import uuid7
+from clubforge.plugins import records, registry
+from clubforge.plugins.session import PluginUser
+
+from .conftest import token_for
+from .test_integrations import api, deliveries, enqueue, go, one, receiver, stored_event  # noqa: F401
+from .test_plugin_records import CLUB, FORM, ME, call, command, ok, person, plugin, problem, revoke  # noqa: F401
+from .test_plugin_records_db import OWNERS, as_member, coll, consent, every, manifest, some_owners  # noqa: F401
+from .test_plugin_web import as_api, execute, handoff  # noqa: F401
+from .test_plugins_registry import ADA, MIA, OLE, SCHWIMMEN, TOM, _clean, ctx, insert, slug  # noqa: F401
+
+APP = {"ids": "member"}
+
+
+def token(owner, aid: UUID) -> str:
+    raw, digest, prefix = integrations.new_token()
+    execute(owner, """INSERT INTO service_token (id, account_id, token_hash, prefix, expires_at)
+                      VALUES (:i, :a, :h, :p, now() + interval '1 day')""", i=uuid7(), a=aid, h=digest, p=prefix)
+    return raw
+
+
+@pytest.fixture
+def pages(owner, slug):  # noqa: F811
+    """Alle Wege, auf denen eine Person Eigenes erkennen könnte"""
+    doc = manifest(slug, {
+        "nur": coll("club", ["author", "role:kasse"], ["author", "role:kasse"]),
+        "offen": coll("club", ["viewers"], ["author"]),
+        "geraet": coll("club", ["viewers"], ["author"], True),
+        "gruppe": coll("rudel", ["author", "editors"], ["author"]),
+        "person": coll("member", ["viewers", "role:kasse"], ["plugin", "author", "role:kasse"]),
+        "still": coll("club", ["role:kasse"], ["author"]),
+    }, blocks=[{**FORM, "id": f"f-{c}", "collection": c} for c in ("nur", "person")])
+    pid, aid = insert(owner, doc, [], roles=(("kasse", None, TOM),))
+    return pid, aid
+
+
+OWNER = {"gruppe": {"type": "rudel", "id": str(SCHWIMMEN)}, "person": ME}
+MISSING = (403, "consent_required")
+
+
+def add(client, slug, name: str, who=MIA, **kw) -> dict:  # noqa: F811
+    return ok(call(client, who, "POST", slug, name, json={"owner": OWNER.get(name, CLUB), "data": {}}, **kw), 201)
+
+
+# ---------------------------------------------------------------- Seite ohne Zustimmung
+
+
+@pytest.mark.parametrize("via", ["bruecke", "browser"])
+def test_seite_ohne_zustimmung_erkennt_nichts_eigenes(client, owner, slug, pages, via):  # noqa: F811
+    """Eigene und fremde Datensätze antworten Byte für Byte gleich, auch nach Widerruf."""
+    mine = {n: add(client, slug, n, params=APP)["id"] for n in ("nur", "offen", "geraet", "gruppe", "person", "still")}
+    other = {n: add(client, slug, n, OLE, params=APP)["id"] for n in ("nur", "offen", "geraet", "person", "still")}
+    member = one(owner, """SELECT member_id FROM rudel_membership JOIN member m ON m.id = member_id
+                           WHERE rudel_id = :r AND m.status = 'active' AND member_id <> :m
+                           ORDER BY 1 LIMIT 1""", r=SCHWIMMEN, m=MIA)[0]
+    other["gruppe"] = add(client, slug, "gruppe", member, params=APP)["id"]
+    page = MIA if via == "bruecke" else handoff(slug)
+
+    def answers(name: str, id_: str) -> list[tuple[int, str]]:
+        path = f"{name}/{id_}"
+        got = [call(client, page, "GET", slug, path),
+               call(client, page, "PUT", slug, path, json={"data": {"text": "z"}}),
+               call(client, page, "PUT", slug, path, json={"data": {}, "version": 99}),
+               call(client, page, "PUT", slug, path, json={"owner": ME, "data": {}}),
+               call(client, page, "DELETE", slug, path, params={"version": 99}),
+               call(client, page, "DELETE", slug, path)]
+        return [(r.status_code, r.text.replace(id_, "<id>")) for r in got]
+
+    def strip(a: list[tuple[int, str]]) -> list:
+        """Zeitpunkte unterscheiden sich zwischen zwei Datensätzen immer"""
+        out = []
+        for code, body in a:
+            doc = json.loads(body)
+            out.append((code, {k: v for k, v in doc.items() if k not in ("created_at", "updated_at")}))
+        return out
+
+    def closed() -> None:
+        for n in mine:
+            a = strip(answers(n, mine[n]))
+            assert a == strip(answers(n, other[n])), n
+            assert {c for c, _ in a[1:]} <= {403, 404}, (n, a)
+        for n in ("nur", "person"):  # nur über die Person selbst lesbar
+            assert problem(call(client, page, "GET", slug, n)) == MISSING
+            for i in (mine[n], other[n], str(uuid7())):
+                assert problem(call(client, page, "GET", slug, f"{n}/{i}")) == MISSING
+        for n in ("offen", "geraet"):  # für alle lesbar, ohne „meins“
+            rows = ok(call(client, page, "GET", slug, n))["records"]
+            assert {(r["id"], r["mine"], r["author"]) for r in rows} == {(mine[n], None, None), (other[n], None, None)}
+            assert ok(call(client, page, "GET", slug, f"{n}/{mine[n]}"))["mine"] is None
+        assert ok(call(client, page, "GET", slug, "gruppe")) == {"records": [], "next_cursor": None}
+        for n in mine:
+            assert problem(call(client, page, "GET", slug, n, params={"mine": True})) == MISSING, n
+        r = call(client, page, "GET", slug, "person", params={"owner_type": "member"})
+        assert problem(r) == MISSING and r.json()["missing"] == ["identity"]
+
+    closed()
+    consent(owner, pages[0], MIA)
+    for n in ("nur", "offen", "geraet", "gruppe", "person"):
+        assert ok(call(client, page, "GET", slug, f"{n}/{mine[n]}"))["mine"] is True, n
+        assert mine[n] in [r["id"] for r in ok(call(client, page, "GET", slug, n, params={"mine": True}))["records"]], n
+    assert ok(call(client, page, "GET", slug, f"offen/{other['offen']}"))["mine"] is False
+    revoke(owner, pages[0], MIA)
+    closed()
+    # auch nach `forget_me`
+    with db.tx(MIA) as c:
+        records.forget_me(c, pages[0])
+    closed()
+    # die Bausteine der App brauchen keine Zustimmung
+    for n in ("nur", "offen", "geraet", "gruppe", "person"):
+        assert ok(call(client, MIA, "GET", slug, f"{n}/{mine[n]}", params=APP))["mine"] is True, n
+        assert [r["id"] for r in ok(call(client, MIA, "GET", slug, n, params={**APP, "mine": True}))["records"]] == \
+            [mine[n]]
+    for n, i in mine.items():
+        assert ok(call(client, MIA, "DELETE", slug, f"{n}/{i}", params=APP)) == {}, n
+
+
+def test_seite_ohne_zustimmung_mit_rolle(client, slug, pages):  # noqa: F811
+    """Die Kasse liest alles über ihre Rolle, erfährt aber nicht, welche Zeilen ihre sind oder an ihr hängen."""
+    for n in ("nur", "person"):
+        own, foreign = add(client, slug, n, TOM), add(client, slug, n)
+        assert own["mine"] is None  # auch die Antwort auf das Anlegen
+        rows = ok(call(client, TOM, "GET", slug, n))["records"]
+        assert {(r["id"], r["mine"], r["author"]) for r in rows} == {(i["id"], None, None) for i in (own, foreign)}
+        # „ich selbst“ als Besitzer beim Ändern verriete, an wem er hängt
+        if n == "person":
+            got = [call(client, TOM, "PUT", slug, f"{n}/{r['id']}", json={"owner": ME, "data": {}}) for r in rows]
+            assert {problem(g) for g in got} == {MISSING}
+        for r in rows:  # über die Rolle schreibt sie weiter
+            r = ok(call(client, TOM, "PUT", slug, f"{n}/{r['id']}", json={"data": {"text": "ok"}}))
+            assert r["mine"] is None and ok(call(client, TOM, "DELETE", slug, f"{n}/{r['id']}")) == {}
+
+
+def test_dienst_kann_die_person_nicht_ueber_ihre_seite_finden(client, owner, slug, pages):  # noqa: F811
+    """Was der Dienst an eine Person hängt, deren Kennung er aus einem Formular hat, sieht ihre Seite nicht."""
+    pid, aid = pages
+    consent(owner, pid, MIA)
+    rid = uuid7()
+    ok(api(client, token(owner, aid), "PUT", f"/plugin/records/person/{rid}",
+           json={"owner": {"type": "member", "id": person(owner, pid, MIA)}, "data": {"text": "K"}}))
+    assert ok(call(client, MIA, "GET", slug, f"person/{rid}"))["data"] == {"text": "K"}
+    revoke(owner, pid, MIA)
+    for who in (MIA, OLE):
+        assert problem(call(client, who, "GET", slug, f"person/{rid}")) == MISSING
+        assert problem(call(client, who, "GET", slug, "person")) == MISSING
+    assert ok(call(client, MIA, "GET", slug, "person", params=APP))["records"][0]["id"] == str(rid)
+
+
+@pytest.mark.parametrize("name", ["nur", "offen", "geraet"])
+def test_wiederholtes_anlegen_verraet_nichts(client, owner, slug, pages, name):  # noqa: F811
+    body = {"id": str(uuid7()), "owner": CLUB, "data": {"text": "x"}}
+    ok(call(client, MIA, "POST", slug, name, json=body), 201)
+    got = [call(client, who, "POST", slug, name, json={**body, "data": d})
+           for who in (MIA, handoff(slug), OLE) for d in (body["data"], {"text": "anders"})]
+    assert {(r.status_code, r.text) for r in got} == {(409, got[0].text)}
+    assert problem(got[0]) == (409, "record_id_taken")
+    consent(owner, pages[0], MIA)
+    assert ok(call(client, MIA, "POST", slug, name, json=body), 200)["mine"] is True
+
+
+def test_weiterblaettern_verraet_keine_ausgelassenen(client, slug, pages):  # noqa: F811
+    """Ausgelassene Zeilen verkürzen keine Seite und hinterlassen keine Fortsetzung."""
+    group = {"owner": OWNER["gruppe"], "data": {}}
+    for _ in range(3):
+        ok(call(client, MIA, "POST", slug, "gruppe", json=group), 201)
+    for who in (MIA, OLE):
+        assert ok(call(client, who, "GET", slug, "gruppe", params={"limit": 1})) == {"records": [], "next_cursor": None}
+    got = ok(call(client, ADA, "GET", slug, "gruppe", params={"limit": 2}))
+    assert len(got["records"]) == 2 and got["next_cursor"]
+
+
+def test_seite_in_der_datenbank_wie_im_referenzmodell(owner, ctx, every, sample_members):  # noqa: F811
+    """Gesetztes `app.plugin_id` heißt Seite, solange nichts anderes dasteht."""
+    pid, _, kinds, owners = every
+    consent(owner, pid, TOM)
+    with owner.connect() as c:
+        vis = Visibility(Dataset.load(c))
+    may, differs = text("SELECT cf_plugin_may(:p, :c, :r, :t, :o, :a)"), 0
+    for m in dict.fromkeys([MIA, TOM, OLE, ADA, *sample_members[:4]]):
+        page = ctx(as_member(m, **{"app.plugin_id": str(pid)}))
+        named = m == TOM
+        for right in ("read", "write", "create", "delete"):
+            for k, (t, _) in kinds.items():
+                for o in owners[t][:10]:
+                    for a in (m, ADA if m != ADA else OLE):
+                        got = page.execute(may, {"p": pid, "c": k, "r": right, "t": t, "o": o, "a": a}).scalar()
+                        assert got is vis.plugin_may(m, pid, k, right, t, o, a, named=named), (m, right, k, o, a)
+                        differs += got is not vis.plugin_may(m, pid, k, right, t, o, a)
+        # die RLS rechnet ebenso
+        got = set(page.execute(text("SELECT id FROM plugin_record WHERE plugin_id = :p"), {"p": pid}).scalars())
+        assert got == {i for i, x in vis.ds.rows["plugin_record"].items() if x["plugin_id"] == pid and vis.plugin_may(
+            m, pid, x["collection"], "read", x["owner_type"], x["owner_id"], x["author_id"], named=named)}, m
+    assert differs > 20
+
+
+# ---------------------------------------------------------------- Wartende Zustellung
+
+
+REVOKED = {"alles": (None, None, True), "identitaet": ("identity", None, True), "forget_me": ("actions", None, True),
+           "handeln": ("act", None, False), "ein_recht": ("identity", "members:read", False)}
+
+
+@pytest.mark.parametrize("how", REVOKED)
+@pytest.mark.parametrize("kind", ["ExtensionSubmitted", "ExtensionDeleted", "ExtensionAction"])
+def test_wartende_zustellung_nach_jedem_widerruf(owner, slug, plugin, receiver, kind, how):  # noqa: F811
+    """Formular und Knopf nennen die Person nur, bis sie irgendetwas davon zurücknimmt, bei jedem weiteren Versuch."""
+    pid, aid, _ = plugin
+    mia, sid = person(owner, pid, MIA), uuid7()
+    payload = {"account_id": str(aid), "namespace": slug, "type": "ui.card", "key": "k", "owner_type": "member",
+               "owner_id": str(MIA), "action": "los", "member_id": str(MIA)} if kind == "ExtensionAction" else \
+        {"plugin_id": str(pid), "collection": "beleg", "record_id": str(uuid7()), "author": str(MIA),
+         "from_form": True}
+
+    def revoked(plugin_id: UUID, what: str | None, scope: str | None) -> None:
+        stored_event(owner, "ConsentRevoked", MIA, {"plugin_id": str(plugin_id), "member_id": str(MIA), "kind": what,
+                                                    "scope": scope})
+
+    revoked(pid, None, None)  # früher widerrufen, danach wieder gehandelt
+    e = stored_event(owner, kind, uuid7(), payload)
+    revoked(uuid7(), None, None)  # ein anderes Plugin
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, :u, :s, :t)""", i=sid, a=aid, s=integrations.webhooks.encrypt("x"), t=[kind],
+            u=f"http://127.0.0.1:{receiver.port}/s/500/{sid}")
+    enqueue(owner, e)
+    (d,) = deliveries(owner, sid)
+    assert go(receiver, d.id) == 1
+    what, scope, counts = REVOKED[how]
+    revoked(pid, what, scope)
+    for _ in range(2):
+        (d,) = deliveries(owner, sid)
+        assert go(receiver, d.id, now=d.not_before) == 1
+    sent = [json.loads(b)["data"]["person"] for path, _, b in receiver.got if path.endswith(str(sid))]
+    assert sent == [mia, *([None if counts else mia] * 2)]
+
+
+# ---------------------------------------------------------------- Grenze je Person
+
+
+def test_eine_person_sperrt_kein_plugin(client, owner, slug, plugin, monkeypatch, as_api):  # noqa: F811
+    """Vorhandene und gelöschte zählen zusammen, über alle Sammlungen."""
+    monkeypatch.setattr(records, "MAX_PER_PERSON", 3)
+    with owner.connect() as c:
+        p = registry.require(c, slug)
+
+    def tx(who: UUID):
+        return records.app_tx(PluginUser(p, who, "app"))
+
+    def new(name: str, who: UUID = MIA) -> UUID:
+        with tx(who) as c:
+            own = records.Owner("member", who) if name == "beleg" else records.Owner("club")
+            return records.create(c, PluginUser(p, who, "app"), name, own, {"text": "a"})[0].id
+
+    def full(name: str) -> None:
+        with pytest.raises(Problem, match="Höchstens 3 Einträge je Person") as e:
+            new(name)
+        assert e.value.code == "quota_exceeded"
+
+    def gone(name: str, id_: UUID) -> None:
+        with tx(MIA) as c:
+            records.delete(c, PluginUser(p, MIA, "app"), name, id_)
+
+    a, b, r = new("notiz"), new("notiz"), new("beleg")
+    full("notiz")
+    full("beleg")
+    new("notiz", OLE)  # andere betrifft es nicht
+    with tx(MIA) as c:  # Ändern geht weiter
+        records.update(c, PluginUser(p, MIA, "app"), "beleg", r, {"text": "b"})
+    gone("notiz", a)
+    gone("notiz", b)  # Löschen geht immer, macht synchronisierte aber erst nach 30 Tagen frei
+    full("notiz")
+    gone("beleg", r)
+    new("beleg")
+    full("beleg")
+    execute(owner, "UPDATE extension_record SET deleted_at = now() - interval '31 days' WHERE namespace = :s "
+                   "AND deleted_at IS NOT NULL", s=slug)
+    new("notiz")
+
+
+# ---------------------------------------------------------------- Gleichzeitig
+
+
+def between(monkeypatch, action) -> None:
+    """`action` läuft einmal zwischen Prüfen und Schreiben, wie eine zweite Anfrage"""
+    real, todo = records._quota, [action]
+
+    def quota(*a):
+        real(*a)
+        if todo:
+            todo.pop()()
+
+    monkeypatch.setattr(records, "_quota", quota)
+
+
+def test_forget_me_geht_beim_aendern_nicht_verloren(client, owner, slug, monkeypatch, as_api):  # noqa: F811
+    rights = ["author", "role:kasse", "plugin"]
+    pid, aid = insert(owner, manifest(slug, {"beleg": coll("member", rights, rights)}), [],
+                      roles=(("kasse", None, TOM),))
+    rid = UUID(ok(call(client, MIA, "POST", slug, "beleg", params=APP, json={"owner": ME, "data": {}}), 201)["id"])
+    with owner.connect() as c:
+        p = registry.require(c, slug)
+
+    def forget() -> None:
+        with db.tx(MIA) as c:
+            c.execute(text("SET LOCAL lock_timeout = '2s'"))
+            assert records.forget_me(c, pid) is True
+
+    between(monkeypatch, forget)
+    u = PluginUser(p, TOM, "app")
+    with records.app_tx(u) as c:
+        r = records.update(c, u, "beleg", rid, {"text": "geprüft"})
+    assert r.from_form is False and r.version == 2
+    assert one(owner, "SELECT from_form FROM plugin_record WHERE id = :i", i=rid)[0] is False
+    got = ok(api(client, token(owner, aid), "GET", f"/plugin/records/beleg/{rid}"))
+    assert (got["author"], got["data"]) == (None, {"text": "geprüft"})
+
+
+@pytest.mark.parametrize("sync", [False, True])
+def test_termin_faellt_waehrend_des_anlegens_weg(owner, slug, monkeypatch, as_api, sync):  # noqa: F811
+    read = ["viewers"] if sync else ["author"]
+    insert(owner, manifest(slug, {"liste": coll("event", read, ["author"], sync)}), [])
+    eid = uuid7()
+    execute(owner, """INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+                      VALUES (:i, 'Pytest', '2030-01-01 18:00', 60, 'club', :m)""", i=eid, m=OLE)
+    try:
+        with owner.connect() as c:
+            u = PluginUser(registry.require(c, slug), MIA, "app")
+        between(monkeypatch, lambda: execute(owner, "UPDATE event SET deleted_at = now() WHERE id = :e", e=eid))
+        with pytest.raises(Problem) as e, records.app_tx(u) as c:
+            records.create(c, u, "liste", records.Owner("event", eid), {"text": "a"})
+        assert (e.value.status, e.value.code) == (422, "invalid_owner")
+    finally:
+        execute(owner, "DELETE FROM event WHERE id = :e", e=eid)
+
+
+# ---------------------------------------------------------------- Freigabe
+
+
+def test_karten_nur_an_freigegebenen_gruppen(client, owner, slug):  # noqa: F811
+    """`/ext/…` folgt derselben Freigabe wie Datensätze, beim Anlegen wie beim Ändern."""
+    pid, aid = insert(owner, manifest(slug, {}), [])
+    raw = token(owner, aid)
+    inside = one(owner, """SELECT member_id FROM rudel_membership JOIN member m ON m.id = member_id
+                           WHERE rudel_id = :r AND m.status = 'active' ORDER BY 1 LIMIT 1""", r=SCHWIMMEN)[0]
+    outside = one(owner, """SELECT id FROM member m WHERE status = 'active' AND NOT EXISTS
+                            (SELECT 1 FROM rudel_membership WHERE member_id = m.id AND rudel_id = :r)
+                            ORDER BY 1 LIMIT 1""", r=SCHWIMMEN)[0]
+    for m in (inside, outside):
+        consent(owner, pid, m)
+    other = one(owner, """SELECT id FROM rudel WHERE id <> :r AND visibility <> 'private' AND archived_at IS NULL
+                          ORDER BY id LIMIT 1""", r=SCHWIMMEN)[0]
+    event = one(owner, "SELECT id FROM event WHERE visibility = 'club' AND deleted_at IS NULL LIMIT 1")[0]
+    places = {"club": ("club", None), "gruppe": ("rudel", str(SCHWIMMEN)), "fremd": ("rudel", str(other)),
+              "termin": ("event", str(event)), "drin": ("member", person(owner, pid, inside)),
+              "draussen": ("member", person(owner, pid, outside))}
+
+    def put(name: str):
+        t, o = places[name]
+        return api(client, raw, "PUT", f"/ext/{slug}/karte/{name}", json={"owner_type": t, "owner_id": o, "data": {}})
+
+    def allowed() -> set[str]:
+        got = {n: put(n) for n in places}
+        assert {problem(r) for r in got.values() if r.status_code != 200} <= {(422, "invalid_owner")}
+        return {n for n, r in got.items() if r.status_code == 200}
+
+    def groups() -> list[str] | None:
+        got = ok(api(client, raw, "GET", "/plugin"))["groups"]
+        return got and [g["id"] for g in got]
+
+    assert groups() is None and allowed() == set(places)
+    execute(owner, "UPDATE plugin SET groups_bound = true WHERE id = :p", p=pid)
+    assert groups() == [] and allowed() == set()  # nirgends ist nicht dasselbe wie unbeschränkt
+    execute(owner, "INSERT INTO plugin_group VALUES (:p, :g)", p=pid, g=SCHWIMMEN)
+    assert groups() == [str(SCHWIMMEN)] and allowed() == {"gruppe", "termin", "drin"}
+    # Vorhandenes bleibt lesbar und löschbar
+    assert len(ok(api(client, raw, "GET", f"/ext/{slug}"))["records"]) == len(places)
+    ok(api(client, raw, "DELETE", f"/ext/{slug}/karte/club"))
+
+
+def test_entzogenes_recht_macht_nicht_unbeschraenkt(client, owner, slug):  # noqa: F811
+    """Über die echte Verwaltung, beide Wege: Recht per `PATCH` entziehen und eine Fassung ohne das Recht."""
+    kinds = {t: coll(t, ["plugin"], ["plugin"]) for t in ("club", "rudel")}
+    for way, s in (("patch", slug), ("fassung", f"{slug}-b")):
+        doc = manifest(s, kinds, scopes=["events:read"], optional_scopes=["events:write"])
+        pid, aid = insert(owner, doc, ["events:read", "events:write"])
+        raw = token(owner, aid)
+        put = {"owner": {"type": "rudel", "id": str(SCHWIMMEN)}, "data": {}}
+
+        def refused(raw: str, s=s, put=put) -> None:
+            assert problem(api(client, raw, "PUT", f"/plugin/records/rudel/{uuid7()}", json=put)) == \
+                (422, "invalid_owner")
+            card = {"owner_type": "rudel", "owner_id": str(SCHWIMMEN), "data": {}}
+            assert problem(api(client, raw, "PUT", f"/ext/{s}/karte/k", json=card)) == (422, "invalid_owner")
+
+        refused(raw)
+        admin = {"headers": {"Authorization": f"Bearer {token_for(ADA)}"}}
+        if way == "patch":
+            r = client.patch(f"/api/v1/admin/plugins/{s}", json={"scopes": ["events:read"]}, **admin)
+        else:
+            doc = {**doc, "version": "1.1.0", "optional_scopes": []}
+            r = client.post("/api/v1/admin/plugins", json=doc, **admin)
+        assert r.status_code in (200, 201), r.text
+        with owner.connect() as c:
+            assert registry.require(c, s).scopes == {"events:read"}
+        assert one(owner, "SELECT cf_plugin_groups(:p)", p=pid)[0] == []
+        refused(token(owner, aid))  # eine neue Fassung kann den alten sperren
