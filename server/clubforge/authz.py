@@ -82,6 +82,8 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "plugin", "plugin_version",
           # Datensätze der Plugins (Migration 0054): nur online, nie im Sync
           "plugin_record",
+          # welche synchronisierten Datensätze die Person selbst verfasst hat (0054)
+          "extension_record_own",
           # Anhänge und Strecken (Migration 0022); `file` nur auf dem Server, nicht im Vergleich
           "attachment", "route",
           # Vereinskonfiguration (Migration 0023)
@@ -644,6 +646,8 @@ class Visibility:
             "plugin_record": {i for i, x in r["plugin_record"].items()
                               if self.plugin_may(m, x["plugin_id"], x["collection"], "read", x["owner_type"],
                                                  x["owner_id"], x["author_id"])},
+            "extension_record_own": {i for i, x in r["extension_record"].items()
+                                     if x["author_id"] == m and x["deleted_at"] is None},
             "attachment": {i for i in r["attachment"] if self.attachment(m, i)},
             "route": {i for i, x in r["route"].items() if self.attachment(m, x["attachment_id"])},
         }
@@ -733,6 +737,7 @@ class Visibility:
             "extension_record": {i for i in vis["extension_record"]
                                  if r["extension_record"][i]["owner_type"] != "occurrence"
                                  or r["extension_record"][i]["owner_id"] in occs},
+            "extension_record_own": vis["extension_record_own"],
             "attachment": (atts := {i for i in vis["attachment"] if self.attachment_synced(i, vis, occs, msgs)}),
             "route": {i for i in vis["route"] if r["route"][i]["attachment_id"] in atts},
         }

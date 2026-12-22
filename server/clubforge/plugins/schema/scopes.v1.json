@@ -622,6 +622,11 @@
       "always_sent": false
     },
     {
+      "type": "ExtensionDeleted",
+      "scope": null,
+      "always_sent": true
+    },
+    {
       "type": "BotMentioned",
       "scope": "chat:mentions",
       "always_sent": false

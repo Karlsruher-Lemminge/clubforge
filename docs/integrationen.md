@@ -112,6 +112,9 @@ Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000
 Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` steht nur dabei, wenn
 der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat.
 
+Löscht eine Person einen Datensatz, kommt `ExtensionDeleted` mit `record_id` und `collection`, `person` nach denselben Regeln.
+Jeder Dienst eines Plugins bekommt ihn, auch ohne ihn zu abonnieren: Er löscht dann seine Kopie.
+
 Hat ein Vereins-Admin dem Plugin Gruppen freigegeben, legt es nur noch an diesen Gruppen, an deren Terminen, an Terminen des
 ganzen Vereins und an ihren Mitgliedern etwas an oder ändert es, nicht mehr am Verein. Was schon da ist, bleibt lesbar und
 löschbar. Private Gruppen sind immer ausgeschlossen.

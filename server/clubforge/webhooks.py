@@ -391,8 +391,8 @@ def _own_plugin(conn: Connection, ev, acc: Account) -> dict | None:
 
 
 def _submitted(conn: Connection, ev, acc: Account) -> dict | None:
-    """Datensatz einer Sammlung (0054): Wer ihn geschrieben hat, erfährt der Dienst nur, wenn er die Sammlung liest und
-    die Person ein Formular der App abgeschickt oder der Kennung zugestimmt hat."""
+    """Datensatz einer Sammlung (0054): Wer ihn geschrieben oder gelöscht hat, erfährt der Dienst nur, wenn er die
+    Sammlung liest und die Person ein Formular der App abgeschickt oder der Kennung zugestimmt hat."""
     p = ev.payload
     if str(p["plugin_id"]) != str(acc.plugin_id):
         return None
@@ -411,6 +411,7 @@ PLUGIN_CATALOG: dict[str, Entry] = {
     "MemberAnonymized": Entry(None, "Mitglied anonymisiert, Daten löschen", _member_gone),
     "ConsentRevoked": Entry(None, "Zustimmung entzogen", _consent),
     "ExtensionSubmitted": Entry(None, "Datensatz angelegt oder geändert", _submitted),
+    "ExtensionDeleted": Entry(None, "Datensatz gelöscht, eigene Kopie löschen", _submitted),
     "PluginSettingsChanged": Entry(None, "Einstellungen geändert", _own_plugin),
     "PluginUninstalled": Entry(None, "Plugin entfernt, alle Daten löschen", _own_plugin),
 }

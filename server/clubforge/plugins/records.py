@@ -339,7 +339,7 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
                               "a": who.member_id, "d": body, "b": size, "f": from_form})
         except IntegrityError:
             raise _taken() from None
-    _submitted(conn, who, c, collection, id, from_form)
+    _emit(conn, who, "ExtensionSubmitted", c, collection, id, from_form)
     now = conn.execute(text("SELECT now()")).scalar_one()
     return Record(id, collection, owner, who.member_id, data, 1, now, now, from_form), True
 
@@ -368,7 +368,7 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
                                     from_form = :f, updated_at = now() WHERE id = :i AND version = :v"""),
                           {"d": body, "b": size, "f": named, "i": id_, "v": old.version}).rowcount:
         raise _stale()
-    _submitted(conn, who, c, collection, id_, from_form)
+    _emit(conn, who, "ExtensionSubmitted", c, collection, id_, from_form)
     return replace(old, data=data, version=old.version + 1, from_form=named,
                    updated_at=conn.execute(text("SELECT now()")).scalar_one())
 
@@ -388,6 +388,8 @@ def delete(conn: Connection, who: Who, collection: str, id_: UUID, *, version: i
         _submit(conn, who, collection, id_, old.owner, None, old.version)
     elif not conn.execute(text("SELECT cf_plugin_record_delete(:p, :i)"), {"p": who.plugin.id, "i": id_}).scalar_one():
         raise _forbidden()
+    named = old.from_form and old.author == who.member_id
+    _emit(conn, who, "ExtensionDeleted", c, collection, id_, named)
 
 
 def _submit(conn: Connection, who: Who, collection: str, id_: UUID, owner: Owner, body: str | None,
@@ -404,9 +406,9 @@ def _submit(conn: Connection, who: Who, collection: str, id_: UUID, owner: Owner
     return out
 
 
-def _submitted(conn: Connection, who: Who, c: Collection, collection: str, id_: UUID, from_form: bool) -> None:
+def _emit(conn: Connection, who: Who, event: str, c: Collection, collection: str, id_: UUID, from_form: bool) -> None:
     if who.member_id is not None:  # der Dienst weiß selbst, was er schreibt
-        emit(conn, "ExtensionSubmitted", "extension_record" if c.sync else "plugin_record", id_, who.member_id,
+        emit(conn, event, "extension_record" if c.sync else "plugin_record", id_, who.member_id,
              {"plugin_id": who.plugin.id, "collection": collection, "record_id": id_, "author": who.member_id,
               "from_form": from_form})
 
@@ -545,6 +547,14 @@ class RecordChange(BaseModel):
     version: Annotated[int, Field(ge=1, le=2**31 - 1)] | None = None
 
 
+def _new_owner(conn: Connection, who: Who, body: RecordChange, ids: Ids) -> Owner | None:
+    """`id: null` an einer Person ist die, die wir nicht genannt haben: unverändert."""
+    o = body.owner
+    if o is None or (o.type == "member" and o.id is None and "id" in o.model_fields_set):
+        return None
+    return incoming_owner(conn, who, o, ids)
+
+
 def _names(u: PluginUser, ids: str | None) -> Ids:
     if ids is None:
         return "subject"
@@ -604,7 +614,7 @@ def put_endpoint(collection: CollectionId, id_: RecordId, body: RecordChange, u:
                  ids: IdsQuery = None) -> dict:
     names = _names(u, ids)
     with plugin_tx(u) as conn:
-        owner = incoming_owner(conn, u, body.owner, names) if body.owner else None
+        owner = _new_owner(conn, u, body, names)
         r = update(conn, u, collection, id_, incoming(conn, u, collection, body.data, names, id_), owner=owner,
                    version=body.version, from_form=names == "member")
         return outgoing(conn, u, [r], names)[0]
@@ -623,7 +633,7 @@ def delete_endpoint(collection: CollectionId, id_: RecordId, u: CurrentPluginUse
 def service_put(conn: Connection, who: Service, collection: str, id_: UUID, body: RecordChange, label: str) -> dict:
     """Ersetzen oder unter dieser `id` anlegen; dann gehört `owner` dazu."""
     data = incoming(conn, who, collection, body.data, "subject", id_)
-    owner = incoming_owner(conn, who, body.owner, "subject") if body.owner else None
+    owner = _new_owner(conn, who, body, "subject")
     if owner is None:
         r = update(conn, who, collection, id_, data, owner=owner, version=body.version)
     else:
@@ -655,19 +665,50 @@ class ExtSubmit(BaseModel):
     data: dict
 
 
+class ExtDelete(BaseModel):
+    plugin: Annotated[str, Field(max_length=40)]
+    collection: Annotated[str, Field(max_length=40)]
+    id: UUID
+
+
+def _commander(conn: Connection, actor: UUID, plugin: str, collection: str) -> PluginUser:
+    who = PluginUser(registry.require(conn, plugin), actor, "app")
+    if who.plugin.manifest.identity == "none":
+        raise Problem(409, "identity_none", "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt")
+    if not _collection(who, collection).sync:
+        raise Problem(422, "online_only", "Diese Sammlung nimmt nur online etwas an")
+    conn.execute(text("SELECT set_config('app.plugin_id', :p, true)"), {"p": str(who.plugin.id)})
+    return who
+
+
 def ext_submit(conn: Connection, actor: UUID, cmd: ExtSubmit) -> dict:
     """Formular an einer Sammlung mit `sync: true`, auch aus der Offline-Warteschlange. Vertrauliches nie: Die
     Warteschlange auf dem Gerät und `command_log` sind dafür nicht gemacht. Personen stehen als Mitglieds-ID da."""
-    who = PluginUser(registry.require(conn, cmd.plugin), actor, "app")
-    if who.plugin.manifest.identity == "none":
-        raise Problem(409, "identity_none", "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt")
-    if not _collection(who, cmd.collection).sync:
-        raise Problem(422, "online_only", "Diese Sammlung nimmt nur online etwas an")
-    conn.execute(text("SELECT set_config('app.plugin_id', :p, true)"), {"p": str(who.plugin.id)})
+    who = _commander(conn, actor, cmd.plugin, cmd.collection)
+    _lock(conn, who)
+    if conn.execute(text("SELECT cf_ext_gone(:p, :c, :i)"),
+                    {"p": who.plugin.id, "c": cmd.collection, "i": cmd.id}).scalar_one():
+        return {"id": str(cmd.id), "version": 0, "deleted": True}
     owner = incoming_owner(conn, who, OwnerIn(type=cmd.owner_type, id=cmd.owner_id), "member")
     data = incoming(conn, who, cmd.collection, cmd.data, "member")
     r, _ = create(conn, who, cmd.collection, owner, data, id=cmd.id, from_form=True)
     return {"id": str(r.id), "version": r.version}
 
 
-HANDLERS = {"ext.submit": (ExtSubmit, ext_submit)}
+def ext_delete(conn: Connection, actor: UUID, cmd: ExtDelete) -> dict:
+    """Rechte wie Löschen über REST. Unbekannt, schon gelöscht und fremd sehen gleich aus; eine unbekannte ID merkt sich
+    der Server, falls ihr `ext.submit` erst noch kommt."""
+    who = _commander(conn, actor, cmd.plugin, cmd.collection)
+    try:
+        delete(conn, who, cmd.collection, cmd.id)
+    except Problem as e:
+        if e.code != "not_found":
+            raise
+        if cmd.id.version == 7:
+            conn.execute(text("SELECT cf_ext_forget(:p, :c, :i)"),
+                         {"p": who.plugin.id, "c": cmd.collection, "i": cmd.id})
+        return {"id": str(cmd.id), "deleted": False}
+    return {"id": str(cmd.id), "deleted": True}
+
+
+HANDLERS = {"ext.submit": (ExtSubmit, ext_submit), "ext.delete": (ExtDelete, ext_delete)}
