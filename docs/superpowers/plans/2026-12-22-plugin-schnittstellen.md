@@ -314,8 +314,20 @@ werden `rejected` mit `details.problem`.
 - `plugin_consent.scope = 'identity'` steht für die Weitergabe der Kennung selbst. Ein Token braucht sie und je eine Zeile für `identity:name`, `identity:roles`,
   `members:read`, `members:external_id`, soweit erteilt. `commitments:read` gilt immer im Hintergrund, 365 Tage. `background` sonst nur für `act:*`.
 - `groups` im Token sind nur IDs, ohne private und ohne „Alle Mitglieder“.
-- **Personen ohne Zustimmung** stehen in `records.*` als `null` da: `owner.id`, `author` und Personenfelder in `data`; `mine` stimmt trotzdem. Beim Ändern darf das
+- **Kennungen:** Eine Kennung bekommt ein Plugin nur von Personen mit gültiger Zustimmung `identity`; für alle anderen steht `null` da, auch nach einem Widerruf, und es entsteht keine Zeile in `plugin_subject`.
+  `/members` und `responsibles` gibt es nur, wenn die fragende Person selbst zugestimmt hat (`403 consent_required`, in der Brücke `consent_denied`). `/events` und `/groups` gehen ohne
+  Zustimmung und enthalten dann keine Personen. Namen in der Suche stehen immer da: Das Recht `members:read` erteilt der Admin.
+- In `records.*` betrifft das `owner.id`, `author` und Personenfelder in `data`; `mine` stimmt trotzdem. Beim Ändern darf das
   Plugin `owner` mit `id: null` zurückschicken: Der Handler lässt ihn dann weg, der Besitzer bleibt. Beim Anlegen und als Filter ist `id: null` `invalid_params`.
+- **Nein:** Lehnt die Person ab, antwortet der Handler bis zum Neuladen der Seite ohne Dialog `consent_denied` bzw. bei Links `cancelled` (`wasRefused`, `refuse` in `handlers.ts`, je Plugin). Eine
+  verstrichene Frist ist kein Nein.
+- **Dialoge:** nur über `AskDialog` (`apps/mobile/src/plugins/ask-dialog.tsx`), auch für `act.run` (2b): `title`, `plugin {name, publisher}`, `confirm`, `cancel`, Angaben als `children`, je Frage ein
+  eigener `key`. Der Baustein setzt Fokus, Wartezeit und Tastensperre selbst.
+- `ui.openExternal` lehnt die Adresse des Vereins ohne Dialog ab (`HostUi.ownHosts`, `invalid_params`). Texte und Adressen ohne Steuer-, Richtungs- und unsichtbare Zeichen (`HIDDEN` in `protocol.ts`).
+- `plugin_not_found` schließt die Brücke (`HostUi.gone`). `Welcome.plugin` nennt `{id, version}`; `connect()` vergleicht sie mit der eigenen Adresse.
+- `GET /plugins` liefert `publisher`. Name und Herausgeber dürfen „clubforge“ nicht enthalten (nur beim Hochladen geprüft).
+- Plugin-Sitzungen und offene Einmal-Codes enden beim Abschalten des Plugins und mit jeder beendeten App-Sitzung der Person (Trigger `cf_trg_end_plugin_sessions`, in `0053` ergänzt: **Datenbanken
+  der Stränge mit altem `0053` neu anlegen**).
 - Einmal-Code: `/plugins/open#<slug>.<seite>.<geheim>[.<ziel>]`, 2 Minuten; der Hash des Ganzen steht in `login_ticket`. Eine Übergabe-Sitzung bekommt bei `/open`
   `403 app_required`. 2c meldet seine Route **vor** `plugin_serve.router` an, der unter `/plugins/` sonst alles mit 404 beantwortet.
 - `packages/plugin-host`: `pluginHandlers(slug, identity, api, ui)`, `pageContext`, `packageUrl`, ohne React, für Web-App und 2c. Es fehlen `act.run` (2b) und
@@ -328,6 +340,7 @@ werden `rejected` mit `details.problem`.
 - `GET /plugins/{id}/{version}/{path}`: Datei aus `plugin_file` der aktiven oder vorherigen Fassung, Kopfzeilen **nur** aus `package_headers`. Unbekannt oder
   abgeschaltet: 404 mit denselben Kopfzeilen. `Cache-Control: no-cache` mit `headers.etag(content, headers)`, `If-None-Match` → 304. **Nicht `immutable`:** Die CSP
   hängt an `connect_hosts` und dem Dienst, ein entzogener Host gälte sonst weiter. Beim Abschalten sperren Token und API, die Dateien selbst sind öffentlich.
+- Nur für den Rahmen: `Sec-Fetch-Dest: document` → 404, vor dem 304; dazu `Vary: Sec-Fetch-Dest`. `/plugins/open` ist eine eigene Route und nicht betroffen.
 - `GET /plugins/open`: Host-Seite (2c), eigene CSP mit `frame-src 'self'`, `frame-ancestors 'none'`.
 - **Beide Caddyfiles**, Reihenfolge vor dem App-Handler:
   0. Kodierte Pfade (1d) → 400, vor jeder Zuordnung, als **erster** `handle`-Block. Solche Pfade bestehen die CSP in allen drei Browsern, auch `/%70lugins/…`:
