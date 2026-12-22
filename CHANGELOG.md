@@ -8,9 +8,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 - **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
-- **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Standardmäßig aus,
-  einschalten unter Verwaltung › Module. Die Seite ruft der Vereinsserver ab, nicht das Gerät; das gilt auch für Links in
-  Direktnachrichten ([Datenschutz](docs/betrieb/datenschutz.md#linkvorschau-im-chat)). Wer die Nachricht geschrieben hat,
+- **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Die Seite ruft der
+  Vereinsserver ab, nicht das Gerät; das gilt auch für Links in Direktnachrichten. **Nach dem Update ist das an:** Bitte
+  die Datenschutzerklärung ergänzen ([Textvorschlag](docs/betrieb/datenschutz.md#linkvorschau-im-chat)) oder die
+  Vorschau unter Verwaltung › Module abschalten. Wer die Nachricht geschrieben hat,
   kann die Vorschau entfernen. Seiten, die eine Anmeldung verlangen, bekommen keine.
 - **Chat: Bilder und Dateien einfügen** (Strg+V bzw. ⌘V) oder in den Chat ziehen, im Browser. Vor dem Senden zeigt ein
   kleines Vorschaubild, was angehängt ist. Steht zugleich Text in der Zwischenablage (Word, Excel), zählt der Text.

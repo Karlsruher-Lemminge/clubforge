@@ -98,8 +98,8 @@ MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten
                 "ical": "Kalender-Abo", "integrations": "Integrationen", "gcal": "Google-Kalender",
                 "link_previews": "Linkvorschau"}
 # Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Integrationen öffnen den Verein nach
-# außen, der Google-Kalender-Abgleich gibt Termine an Google, die Linkvorschau ruft Seiten aus Nachrichten ab
-DEFAULT_OFF = ("integrations", "gcal", "link_previews")
+# außen, der Google-Kalender-Abgleich gibt Termine an Google
+DEFAULT_OFF = ("integrations", "gcal")
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
                    "direct_messages": ("conversation.create_dm", "conversation.add_participants", "conversation.leave"),

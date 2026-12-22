@@ -266,7 +266,7 @@ CLUB_GROUP_COMPOUND=${CLUB_GROUP_COMPOUND:-}
 # Kleinste App-Version, die dieser Server unterstützt (Manifest: min_app_version), und Startwert der Module (ohne
 # Angabe alle an; danach schalten Vereins-Admins sie im Admin-Bereich)
 # CF_MIN_APP_VERSION=0.1.0
-# CF_MODULES=rides,polls,news,attachments,guests,direct_messages,directory,ical
+# CF_MODULES=rides,polls,news,attachments,guests,direct_messages,directory,ical,link_previews
 # Rückleitung der nativen App nach dem Login; Standard org.clubforge.app:/oauth/<PUBLIC_HOST ohne Port>
 # NATIVE_REDIRECT_URI=
 # Datenschutz (docs/betrieb/datenschutz.md): Kontakt und Anschrift füllen den Standardtext unter /datenschutz;

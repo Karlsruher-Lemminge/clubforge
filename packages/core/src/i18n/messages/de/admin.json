@@ -165,7 +165,7 @@
       },
       "link_previews": {
         "label": "Linkvorschau",
-        "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer (standardmäßig aus)",
+        "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer",
         "off": "Für neue Links entstehen keine Vorschauen. Vorhandene bleiben."
       }
     }

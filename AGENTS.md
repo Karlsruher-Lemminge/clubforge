@@ -447,7 +447,7 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   Modul `integrations` ist standardmäßig aus (`club_config.DEFAULT_OFF`, in core `DEFAULT_OFF`): `module_on` sperrt API
   und Verwaltung (404), Consumer und Webhook-Faden; `ext.action` steht in `MODULE_COMMANDS`. Tests schalten es in
   `test_integrations.py` selbst ein, die Seeds `integrations` und `e2e` ebenso.
-- Linkvorschau (`link_preview.py`, Migration `0048`, Modul `link_previews`, standardmäßig aus): Der Consumer legt nur
+- Linkvorschau (`link_preview.py`, Migration `0048`, Modul `link_previews`, standardmäßig an): Der Consumer legt nur
   `link_preview_job` an, eigene Fäden im Worker holen die Seite (nie in einer Transaktion) und schreiben
   `message.link_preview`. Alles, was der Server an fremde Adressen schickt oder dort holt, geht über `netguard.py`; wer
   Weiterleitungen folgt, prüft jedes Ziel erneut. Das Bild ist eine Zeile in `file` (`purpose = 'link_preview'`) ohne
