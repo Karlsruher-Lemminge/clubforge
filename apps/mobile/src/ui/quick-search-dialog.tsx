@@ -31,7 +31,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../club-config';
-import { useDirectory, useDiscoverRudel, useIsClubAdmin, useLocalSearch, useMemberNames, useMyRudel } from '../data';
+import { type DirectoryRow, useDirectory, useDiscoverRudel, useIsClubAdmin, useLocalSearch, useMemberNames, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { deviceHits, type Hit, hitTarget, useServerSearch } from '../search';
 import { useMe } from '../session';
@@ -67,6 +67,12 @@ const ICONS: Record<QuickKind, IconType> = {
 
 const optionId = (key: string) => `quick-option-${key}`;
 const hostOf = (url: string) => url.replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
+
+/** Voller Name dazu, wenn der Anzeigename (oft nur der Vorname) Personen nicht unterscheidet. */
+const personSub = (p: DirectoryRow) => {
+  const full = [p.first_name, p.last_name].filter(Boolean).join(' ');
+  return [full === p.display_name ? '' : full, p.departments].filter(Boolean).join(', ') || undefined;
+};
 
 function useSettled(value: string): string {
   const [settled, setSettled] = useState(value);
@@ -151,7 +157,7 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
   const rows: QuickRow[] = [
     ...fixed,
     ...matchEntries(typed, groups, QUICK_LIMIT.group),
-    ...(deep && ask ? [...people.data.map((p): QuickRow => ({ key: `person-${p.id}`, kind: 'person', title: p.display_name, sub: p.departments ?? undefined, href: `/verzeichnis/${p.id}` })), ...rowsOf(device.shown)] : []),
+    ...(deep && ask ? [...people.data.map((p): QuickRow => ({ key: `person-${p.id}`, kind: 'person', title: p.display_name, sub: personSub(p), href: `/verzeichnis/${p.id}` })), ...rowsOf(device.shown)] : []),
   ];
   return {
     sections: quickSections(rows, rowsOf(extra)),
