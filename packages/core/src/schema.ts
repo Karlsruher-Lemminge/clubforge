@@ -521,8 +521,8 @@ const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: t
 /** Vereinskonfiguration (SPEC-plattform § 4.2): ein Schlüssel je Zeile, Wert als JSON (club-config.ts). */
 const club_setting = new Table({ key: column.text, value: column.text, updated_at: column.text }, { indexes: { key: ['key'] } });
 
-/** Lokal: Antwort von „Heute“, die sich noch zurücknehmen lässt; die ID ist die des Termins (`holdAnswer`). */
-const pending_answer = new Table({ status: column.text, created_at: column.text }, { localOnly: true });
+/** Lokal: Antwort von „Heute“, die sich noch zurücknehmen lässt; die ID ist die des Termins, `command_id` die des späteren Commands (`holdAnswer`). */
+const pending_answer = new Table({ status: column.text, created_at: column.text, command_id: column.text }, { localOnly: true });
 
 export const AppSchema = new Schema({
   member,

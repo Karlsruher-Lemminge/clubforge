@@ -4,30 +4,29 @@
  * Starts. Geht die App in den Hintergrund oder wird die Seite verborgen, gilt die Antwort sofort („Rückgängig“ entfällt):
  * Wer danach schließt, soll nicht erst beim nächsten Öffnen antworten.
  */
-import { ANSWER_UNDO_MS, commitAnswers, type CommitmentStatus, Q_PENDING_ANSWERS } from '@clubforge/core';
+import { ANSWER_UNDO_MS, commitAnswers, type CommitmentStatus, type HeldAnswer, Q_PENDING_ANSWERS, sendHeld } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { useMe } from './session';
-
-interface HeldRow {
-  id: string;
-  status: CommitmentStatus;
-  created_at: string;
-}
+import { useMe, useSession } from './session';
 
 /** Termin → gehaltene Antwort. */
 export function useHeldAnswers(): ReadonlyMap<string, CommitmentStatus> {
-  const { data } = useQuery<HeldRow>(Q_PENDING_ANSWERS);
+  const { data } = useQuery<HeldAnswer>(Q_PENDING_ANSWERS);
   return useMemo(() => new Map(data.map((h) => [h.id, h.status])), [data]);
 }
 
 export function AnswerKeeper() {
   const db = usePowerSync();
   const me = useMe();
-  const { data } = useQuery<HeldRow>(Q_PENDING_ANSWERS);
+  const { auth } = useSession();
+  const { data } = useQuery<HeldAnswer>(Q_PENDING_ANSWERS);
+  const held = useRef(data);
+  held.current = data;
   const oldest = data[0]?.created_at;
+  // Aus einem früheren Start: beim Schließen vielleicht schon gesendet, „Rückgängig“ wäre dann ein leeres Versprechen
+  useEffect(() => void commitAnswers(db, me).catch(() => undefined), [db, me]);
   useEffect(() => {
     if (!oldest) return;
     const due = Date.parse(oldest) + ANSWER_UNDO_MS - Date.now();
@@ -41,11 +40,15 @@ export function AnswerKeeper() {
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background' || s === 'inactive') take();
     });
-    if (Platform.OS === 'web') window.addEventListener('pagehide', take);
+    const leave = () => {
+      void sendHeld(auth, held.current).catch(() => undefined);
+      take();
+    };
+    if (Platform.OS === 'web') window.addEventListener('pagehide', leave);
     return () => {
       sub.remove();
-      if (Platform.OS === 'web') window.removeEventListener('pagehide', take);
+      if (Platform.OS === 'web') window.removeEventListener('pagehide', leave);
     };
-  }, [db, me]);
+  }, [auth, db, me]);
   return null;
 }

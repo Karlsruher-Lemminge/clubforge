@@ -216,8 +216,8 @@ async function enqueue<N extends CommandName>(
   name: N,
   payload: CommandPayloads[N],
   targetId: string,
+  id = uuid7(), // zugleich Idempotency-Key
 ): Promise<string> {
-  const id = uuid7(); // zugleich Idempotency-Key
   await tx.execute('INSERT INTO command_queue (id, name, payload, created_at) VALUES (?, ?, ?, ?)', [
     id,
     name,
@@ -243,7 +243,7 @@ export async function setCommitment(
   return db.writeTransaction((tx) => writeCommitment(tx, me, occurrenceId, status, forMember));
 }
 
-async function writeCommitment(tx: Transaction, me: string, occurrenceId: string, status: CommitmentStatus, forMember?: string): Promise<string> {
+async function writeCommitment(tx: Transaction, me: string, occurrenceId: string, status: CommitmentStatus, forMember?: string, commandId?: string | null): Promise<string> {
   const target = forMember ?? me;
   // Optimistisch: „Dabei“ bleibt „Dabei“, bis der Server ggf. „Warteliste“ daraus macht
   const id = stableId('commitment', occurrenceId, target);
@@ -260,7 +260,15 @@ async function writeCommitment(tx: Transaction, me: string, occurrenceId: string
       nowIso(),
     ]);
   }
-  return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status, ...(forMember ? { member_id: forMember } : {}) }, occurrenceId);
+  return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status, ...(forMember ? { member_id: forMember } : {}) }, occurrenceId, commandId ?? undefined);
+}
+
+/** Gehaltene Antwort (`pending_answer`); `id` ist der Termin, `command_id` fehlt in Zeilen älterer Versionen. */
+export interface HeldAnswer {
+  id: string;
+  status: CommitmentStatus;
+  created_at: string;
+  command_id: string | null;
 }
 
 /** So lange lässt sich eine Antwort auf „Heute“ zurücknehmen. */
@@ -269,12 +277,13 @@ export const ANSWER_UNDO_MS = 8000;
 /**
  * Antwort auf „Heute“, erst nur auf dem Gerät: Der Server kennt kein Zurück auf „keine Antwort“, ein Command in der
  * Warteschlange lässt sich nicht mehr zurückholen. `commitAnswers` macht daraus die Zusage. Als Zeile statt im Speicher
- * übersteht sie auch Neuladen und einen Neustart.
+ * übersteht sie auch Neuladen und einen Neustart. Der Schlüssel des Commands steht schon fest: Beim Schließen der Seite
+ * geht sie direkt an den Server (`sendHeld`), und die Warteschlange wiederholt sie danach ohne Wirkung.
  */
 export async function holdAnswer(db: AbstractPowerSyncDatabase, occurrenceId: string, status: CommitmentStatus) {
   await db.writeTransaction(async (tx) => {
     await tx.execute('DELETE FROM pending_answer WHERE id = ?', [occurrenceId]);
-    await tx.execute('INSERT INTO pending_answer (id, status, created_at) VALUES (?, ?, ?)', [occurrenceId, status, nowIso()]);
+    await tx.execute('INSERT INTO pending_answer (id, status, created_at, command_id) VALUES (?, ?, ?, ?)', [occurrenceId, status, nowIso(), uuid7()]);
   });
 }
 
@@ -286,13 +295,13 @@ export const undoAnswer = (db: AbstractPowerSyncDatabase, occurrenceId: string) 
  */
 export async function commitAnswers(db: AbstractPowerSyncDatabase, me: string, before?: string): Promise<number> {
   return db.writeTransaction(async (tx) => {
-    const held = await tx.getAll<{ id: string; status: CommitmentStatus; created_at: string }>(
-      'SELECT id, status, created_at FROM pending_answer WHERE created_at <= ? ORDER BY created_at',
+    const held = await tx.getAll<HeldAnswer>(
+      'SELECT id, status, created_at, command_id FROM pending_answer WHERE created_at <= ? ORDER BY created_at',
       [before ?? '9999'],
     );
     for (const h of held) {
       const later = await tx.getOptional('SELECT id FROM commitment WHERE id = ? AND set_by = ? AND updated_at > ?', [stableId('commitment', h.id, me), me, h.created_at]);
-      if (!later) await writeCommitment(tx, me, h.id, h.status);
+      if (!later) await writeCommitment(tx, me, h.id, h.status, undefined, h.command_id);
       await tx.execute('DELETE FROM pending_answer WHERE id = ?', [h.id]);
     }
     return held.length;

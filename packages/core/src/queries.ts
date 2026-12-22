@@ -74,7 +74,7 @@ export const Q_ACCEPTED_SERIES = `
   GROUP BY o.event_id`;
 
 /** Gehaltene Antworten (`holdAnswer`), solange „Rückgängig“ möglich ist. */
-export const Q_PENDING_ANSWERS = 'SELECT id, status, created_at FROM pending_answer ORDER BY created_at';
+export const Q_PENDING_ANSWERS = 'SELECT id, status, created_at, command_id FROM pending_answer ORDER BY created_at';
 
 /**
  * Terminvorschau (Migration 0032) für den Kalender: Termine anderer Gruppen mit Vorschau, je Einzeltermin eine Zeile

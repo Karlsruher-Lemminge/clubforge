@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { commitAnswers, holdAnswer, queueSent, setCommitment, undoAnswer } from './commands';
+import { commitAnswers, type HeldAnswer, holdAnswer, queueSent, setCommitment, undoAnswer } from './commands';
+import { sendHeld } from './connector';
+import { Q_PENDING_ANSWERS } from './queries';
 import { testDb } from './test-db';
 
 const ME = '0a000000-0000-4000-8000-000000000001';
@@ -13,6 +15,7 @@ describe('Antwort mit „Rückgängig“', () => {
   beforeEach(() => {
     t = testDb();
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('steht erst nur auf dem Gerät und wird dann genau ein Command, auch bei zwei offenen Tabs', async () => {
     await holdAnswer(t.db, OCC, 'going');
@@ -59,6 +62,23 @@ describe('Antwort mit „Rückgängig“', () => {
     await undoAnswer(t.db, OCC); // zu spät: der Command bleibt
     expect(queue()).toHaveLength(1);
     expect(await commitAnswers(t.db, ME)).toBe(0);
+  });
+
+  it('Seite geschlossen: direkt gesendet und später aus der Warteschlange mit demselben Schlüssel, also einmal ausgeführt', async () => {
+    const calls: [string, RequestInit][] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => (calls.push([url, init]), new Response('{}', { status: 202 })));
+    await holdAnswer(t.db, OCC, 'declined');
+    const auth = { getToken: async () => null, headers: async () => ({ 'X-CF-CSRF': '1' }), apiBase: '', onSessionRevoked: () => undefined };
+    await sendHeld(auth, t.all<HeldAnswer>(Q_PENDING_ANSWERS));
+    expect(calls).toHaveLength(1);
+    const [url, init] = calls[0];
+    expect(url).toBe('/api/v1/commands/commitment.set');
+    expect(init).toMatchObject({ method: 'POST', keepalive: true, headers: { 'X-CF-CSRF': '1' } });
+    expect(held()).toHaveLength(1); // die Zeile bleibt, falls die Anfrage nicht ankam
+    await commitAnswers(t.db, ME); // beim nächsten Start
+    const [q] = t.all<{ id: string; payload: string }>('SELECT id, payload FROM command_queue');
+    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe(q.id);
+    expect(init.body).toBe(q.payload);
   });
 
   it('wartet beim Abmelden, bis die Warteschlange leer ist, höchstens bis zur Frist', async () => {

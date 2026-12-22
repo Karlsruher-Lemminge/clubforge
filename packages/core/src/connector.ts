@@ -8,6 +8,8 @@ import type {
   PowerSyncCredentials,
 } from '@powersync/common';
 
+import type { HeldAnswer } from './commands';
+
 export interface AccessToken {
   token: string;
   expires_at: number;
@@ -56,6 +58,28 @@ const KEEPALIVE_MAX = 20_000;
 /** Web: Wird die Seite verborgen, folgt oft das Schließen; mit `keepalive` kommt der Command trotzdem an. */
 const outlivesPage = (payload: string) =>
   (globalThis as { document?: { visibilityState?: string } }).document?.visibilityState === 'hidden' && payload.length <= KEEPALIVE_MAX;
+
+/**
+ * Web, Seite wird geschlossen: gehaltene Antworten sofort senden. Der Browser beendet die Datenbank, bevor daraus ein
+ * Command in der Warteschlange würde; nur eine Anfrage mit `keepalive` überlebt. Die Zeilen bleiben stehen und gehen beim
+ * nächsten Start mit demselben Schlüssel noch einmal raus, der Server führt sie nur einmal aus.
+ */
+export async function sendHeld(auth: AuthProvider, held: readonly HeldAnswer[]): Promise<void> {
+  const send = held.filter((h) => h.command_id);
+  if (!send.length) return;
+  const headers = await auth.headers();
+  await Promise.allSettled(
+    send.map((h) =>
+      fetch(`${auth.apiBase}/api/v1/commands/commitment.set`, {
+        method: 'POST',
+        credentials: 'include',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': h.command_id!, ...headers },
+        body: JSON.stringify({ occurrence_id: h.id, status: h.status }),
+      }),
+    ),
+  );
+}
 
 export class ClubforgeConnector implements PowerSyncBackendConnector {
   /** Fehlversuche in Folge, solange der Server nicht antwortet (502/503/504) */
