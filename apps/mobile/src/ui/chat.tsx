@@ -1012,7 +1012,8 @@ const MessageItem = memo(
     if (m.reply_deleted_at) quote = tr('chat.preview.deleted');
     else if (m.reply_gone) quote = tr('chat.message.gone');
     else if (m.reply_body === '') quote = tr('chat.attachment');
-    const card = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : parseLinkPreview(m.link_preview, m.body);
+    const preview = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : parseLinkPreview(m.link_preview, m.body);
+    const card = preview?.held && !mine ? null : preview; // gemeldet: wie die Bilder der Nachricht
     let body;
     if (m.deleted_at) {
       body = (

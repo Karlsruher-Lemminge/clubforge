@@ -53,6 +53,30 @@ test('Gemeldetes Bild: für alle anderen sofort ein Platzhalter, nach „kein Ve
   for (const s of [ole, mia, tom]) await s.ctx.close();
 });
 
+test('Linkvorschau einer gemeldeten Nachricht: für andere weg, für die Autorin unverändert', async ({ browser }) => {
+  const [ole, mia, tom] = [await openApp(browser, 'ole'), await openApp(browser, 'mia'), await openApp(browser, 'tom')];
+  for (const s of [ole, mia, tom]) await openChannel(s.page, CHANNEL);
+  const url = `https://lauf.example.org/${Date.now()}`;
+  await say(ole.page, `Vorschau ${url}`);
+  await expect(row(tom.page, url)).toBeVisible({ timeout: 60_000 });
+  // Die Seite gibt es nicht: Ein Abruf des Workers endet ohne Karte und überschreibt diese nicht
+  const card = { url, title: 'Herbstlauf', domain: 'lauf.example.org' };
+  await expect.poll(async () => (await ownerSql('UPDATE message SET link_preview = $1, updated_at = now() WHERE body = $2 AND NOT EXISTS (SELECT 1 FROM link_preview_job j WHERE j.message_id = message.id) RETURNING id', [JSON.stringify(card), `Vorschau ${url}`])).length, { timeout: 30_000 }).toBe(1);
+  for (const s of [ole, mia, tom]) await expect(row(s.page, url).getByTestId('link-card')).toBeVisible({ timeout: 60_000 });
+
+  await resetReportLimit('mia');
+  await row(mia.page, url).click({ position: { x: 12, y: 12 } });
+  await mia.page.getByTestId('msg-report').click();
+  await mia.page.getByTestId('report-reason-spam').click();
+  await mia.page.getByTestId('report-submit').click();
+  await expect(mia.page.getByTestId('report-thanks')).toBeVisible({ timeout: 30_000 });
+  await expect(row(tom.page, url).getByTestId('link-card')).toHaveCount(0, { timeout: 60_000 });
+  await expect(row(tom.page, url)).toBeVisible();
+  await ole.page.reload();
+  await expect(row(ole.page, url).getByTestId('link-card')).toBeVisible({ timeout: 60_000 });
+  for (const s of [ole, mia, tom]) await s.ctx.close();
+});
+
 test('Bilder erst nach Freigabe: Text sofort, Bild nach „Freigeben“', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
   const [ole, mia] = [await openApp(browser, 'ole'), await openApp(browser, 'mia')];

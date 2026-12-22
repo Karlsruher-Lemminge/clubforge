@@ -480,17 +480,20 @@ def get_url(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", dow
 
 @router.get("/messages/{message_id}/link-preview/url")
 def link_preview_url(message_id: UUID, p: CurrentPrincipal) -> dict:
-    """Kurzlebige URL des Bildes einer Linkvorschau, für alle, die die Nachricht lesen dürfen (RLS)."""
+    """Kurzlebige URL des Bildes einer Linkvorschau, für alle, die die Nachricht lesen dürfen (RLS). Ist die Nachricht
+    gemeldet oder in Prüfung, nur noch für die Autor:in, die davon nichts erfährt (Migration 0049)."""
     _need_s3()
     with tx(p.member_id) as conn:
         a = conn.execute(text("""SELECT id, CAST(link_preview->>'image' AS uuid) AS file_id,
                                         'link_preview' AS owner_type, 'image' AS kind, 'image/webp' AS mime,
-                                        'vorschau.webp' AS name
-                                 FROM message WHERE id = :m AND link_preview->>'image' IS NOT NULL"""),
-                         {"m": message_id}).one_or_none()
+                                        'vorschau.webp' AS name, author_id
+                                 FROM message WHERE id = :m AND link_preview->>'image' IS NOT NULL
+                                   AND (author_id = :me OR (link_preview->>'held' IS NULL
+                                                            AND moderation_state = 'none'))"""),
+                         {"m": message_id, "me": p.member_id}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Vorschau nicht gefunden")
-    url, exp = file_url(a, "preview", False)
+    url, exp = file_url(a, "preview", False, a.author_id == p.member_id)
     return {"url": url, "expires_at": exp.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
 
 
@@ -513,7 +516,7 @@ def raw(attachment_id: UUID, f: UUID, v: str, d: int, exp: int, n: str, sig: str
         raise Problem(403, "forbidden", "Der Link ist abgelaufen")
     if not h:
         with tx(None) as conn:
-            if not conn.execute(text("SELECT cf_file_open(:f)"), {"f": f}).scalar_one():
+            if not conn.execute(text("SELECT cf_file_open(:f, :o)"), {"f": f, "o": attachment_id}).scalar_one():
                 raise Problem(404, "not_found", "Datei nicht gefunden")
     try:
         chunks, headers = Client().stream(object_key(f, v))

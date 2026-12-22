@@ -428,6 +428,79 @@ def test_image_rights_and_cleanup(client, owner, site):
     assert preview_of(owner, mid) is None and due(fid)
 
 
+@needs_s3
+def test_reported_message_hides_card_and_image(client, owner, site, rudel):
+    """Ab der ersten Meldung der Nachricht (wie bei ihren Bildern, Migration 0049): Die Karte trägt `held`, das Bild
+    gibt es nur noch für die Autor:in, auch ein schon ausgestellter Link endet. Die Autor:in erfährt nichts davon. Nach
+    „kein Verstoß“ ist alles wieder da, nach dem Entfernen ist es weg."""
+    conv = channel_of(owner, rudel)
+    site.routes["/bild.png"] = (200, {}, png())
+    for path in ("/a", "/b"):
+        site.routes[path] = (200, {}, page(f"<title>{path}</title><meta property=og:image content=/bild.png>"))
+
+    def url_for(who: UUID, mid: UUID):
+        return client.get(f"/api/v1/messages/{mid}/link-preview/url",
+                          headers={"Authorization": f"Bearer {token_for(who)}"})
+
+    def raw(url: str) -> int | None:
+        return client.get("/api/" + url.split("/api/", 1)[1]).status_code if "/raw?" in url else None
+
+    def report(mid: UUID) -> str:
+        return ok(cmd(client, MIA, "report.create", {"target_type": "message", "target_id": str(mid),
+                                                     "reason": "spam"}))["id"]
+
+    mid = posted(client, owner, OLE, conv, f"{site.url}/a")
+    before, own = url_for(TOM, mid).json()["url"], url_for(OLE, mid).json()["url"]
+    assert raw(before) in (200, None) and raw(own) in (200, None)
+    try:
+        rid = report(mid)
+        assert preview_of(owner, mid)["held"] is True
+        for who in (MIA, TOM):
+            assert url_for(who, mid).status_code == 404
+        assert raw(before) in (404, None)
+        again = url_for(OLE, mid)
+        assert again.status_code == 200 and raw(own) in (200, None) and raw(again.json()["url"]) in (200, None)
+        with owner.begin() as c:  # auch der Datenexport verrät es nicht
+            rows = lifecycle.build_export(c, OLE)["nachrichten.json"]
+        assert "held" not in next(r for r in rows if str(r["id"]) == str(mid))["linkvorschau"]
+        # ein anderer Link in der gemeldeten Nachricht kommt nicht an der Prüfung vorbei
+        ok(cmd(client, OLE, "message.edit", {"id": str(mid), "body": f"{site.url}/b"}))
+        event(owner, mid, "MessageEdited")
+        assert link_preview.run_once(only=[mid])
+        assert (preview_of(owner, mid)["title"], preview_of(owner, mid)["held"]) == ("/b", True)
+        ok(cmd(client, TOM, "report.decide", {"report_id": rid, "dismiss": True}))
+        assert "held" not in preview_of(owner, mid) and url_for(TOM, mid).status_code == 200
+        # „Wird geprüft“ und entfernt
+        with owner.begin() as c:
+            c.execute(text("UPDATE message SET moderation_state = 'under_review' WHERE id = :m"), {"m": mid})
+        assert url_for(TOM, mid).status_code == 404 and url_for(OLE, mid).status_code == 200
+        gone = posted(client, owner, OLE, conv, f"{site.url}/a")
+        link = url_for(TOM, gone).json()["url"]
+        ok(cmd(client, TOM, "report.decide", {"report_id": report(gone), "remove": {"reason": "Pytest"}}))
+        assert preview_of(owner, gone) is None and raw(link) in (404, None)
+        assert url_for(TOM, gone).status_code == url_for(OLE, gone).status_code == 404
+    finally:
+        with owner.begin() as c:
+            ids = list(c.execute(text("""DELETE FROM report WHERE target_type = 'message' AND reporter_id = :m
+                                           AND target_id IN (SELECT id FROM message WHERE conversation_id = :c)
+                                         RETURNING id"""), {"m": MIA, "c": conv}).scalars())
+            c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:i)"), {"i": ids})
+
+
+def test_word_filter_drops_the_card(client, owner, site, rudel):
+    """Gesperrte Wörter auf der fremden Seite: keine Karte, die Nachricht mit dem Link bleibt."""
+    conv = channel_of(owner, rudel)
+    site.routes["/a"] = (200, {}, page("<title>Seite</title><meta name=description content='So ein Quaxel'>"))
+    ok(cmd(client, PERSONAS["ada"], "word_filter.set", {"extra": ["Quaxel"]}))
+    try:
+        assert preview_of(owner, posted(client, owner, TOM, conv, f"{site.url}/a")) is None
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM word_filter"))
+            c.execute(text("DELETE FROM audit_log WHERE action = 'word_filter.update'"))
+    assert preview_of(owner, posted(client, owner, TOM, conv, f"{site.url}/a"))["title"] == "Seite"
+
+
 def test_storage_down_means_text_only(client, owner, site, rudel, monkeypatch):
     if not settings.s3.enabled:
         pytest.skip("ohne S3 gibt es ohnehin nur Text")

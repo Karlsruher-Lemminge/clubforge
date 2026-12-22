@@ -10,6 +10,8 @@
   gemeldet) blendet die Meldung nichts aus, denn niemand höbe es wieder auf. Setzt der Trigger beim Melden; der Worker
   zieht nach, wenn Admins gehen oder dazukommen (`moderation.refresh_decidable`).
 - Nach „kein Verstoß“ blenden erst drei weitere Personen dasselbe Bild erneut aus (`cf_image_reported`).
+- Linkvorschau (0048) einer gemeldeten Nachricht: gleiche Regel wie für ihre Bilder. `message.link_preview` trägt dann
+  `held`, die App zeigt die Karte nur noch der Autor:in, das Bild gibt der Server nur noch ihr heraus.
 - RLS: zusätzlich zur bisherigen Regel `ok` oder selbst hochgeladen. Als RESTRICTIVE-Policy, damit die Regel des
   Besitzers (0022) an einer Stelle bleibt. Prüfende lesen wie bei Nachrichten nur über DEFINER-Funktionen. Der Sync
   liefert solche Bilder allen, die den Besitzer sehen, als Platzhalter ohne Angaben zur Datei (sync-config.yaml).
@@ -207,16 +209,42 @@ BEGIN
                 WHEN 'member_profile' THEN i.owner_type = 'member' AND i.owner_id = r.target_id
                 ELSE i.owner_type = r.target_type AND i.owner_id = r.target_id END) x
   WHERE a.id = x.id AND a.review_state <> x.state;
+  IF r.target_type = 'message' THEN  -- `held` rechnet message_link_preview_held aus
+    UPDATE message SET link_preview = link_preview, updated_at = now()
+    WHERE id = r.target_id AND link_preview->>'title' IS NOT NULL;
+  END IF;
   RETURN NULL;
 END
 $$;
+
+-- Läuft nach message_link_preview_clear (0048, alphabetisch). Eine Bearbeitung kann den Link geändert haben, deshalb
+-- schützt „kein Verstoß“ nur die Fassung, die geprüft wurde
+CREATE FUNCTION cf_trg_link_preview_held() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  NEW.link_preview := NEW.link_preview - 'held';
+  IF cf_image_reported(NEW.id, 'message', NEW.id, coalesce(NEW.edited_at, NEW.created_at)) THEN
+    NEW.link_preview := NEW.link_preview || '{"held": true}';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER message_link_preview_held BEFORE UPDATE OF link_preview ON message FOR EACH ROW
+  WHEN (NEW.link_preview->>'title' IS NOT NULL) EXECUTE FUNCTION cf_trg_link_preview_held();
+
 CREATE TRIGGER report_images AFTER INSERT OR DELETE OR UPDATE OF status, decidable ON report
   FOR EACH ROW EXECUTE FUNCTION cf_trg_report_images();
 
--- Darf die Datei noch ausgeliefert werden? Für /raw, das nur die Signatur kennt und keine Person
-CREATE FUNCTION cf_file_open(f uuid) RETURNS boolean
+-- Darf die Datei noch ausgeliefert werden? Für /raw, das nur die Signatur kennt und keine Person. `o`: der Anhang, beim
+-- Bild einer Linkvorschau die Nachricht
+CREATE FUNCTION cf_file_open(f uuid, o uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
-$$ SELECT EXISTS (SELECT 1 FROM attachment WHERE file_id = f AND review_state = 'ok') $$;
+$$
+  SELECT EXISTS (SELECT 1 FROM attachment WHERE file_id = f AND review_state = 'ok')
+      OR EXISTS (SELECT 1 FROM message WHERE id = o AND link_preview->>'image' = f::text
+                   AND link_preview->>'held' IS NULL AND moderation_state = 'none')
+$$;
 
 -- Angaben zu einem ausgeblendeten Bild, das die handelnde Person per RLS nicht sieht: für das Entfernen und eine zweite
 -- Meldung. Ob sie die Nachricht, Neuigkeit … dazu sieht, prüft die API unter RLS (files.held_image)
@@ -281,13 +309,13 @@ $$;
 """
 
 GRANTS = {
-    "cf_api": ["cf_word_filter()", "cf_file_open(uuid)", "cf_held_image(uuid)", "cf_pending_images()",
+    "cf_api": ["cf_file_open(uuid, uuid)", "cf_held_image(uuid)", "cf_pending_images()",
                "cf_decide_image(uuid, boolean)"],
     "cf_worker": ["cf_image_scope(uuid)"],
-    "cf_api, cf_worker": ["cf_report_decidable(text, uuid, uuid)"],
+    "cf_api, cf_worker": ["cf_report_decidable(text, uuid, uuid)", "cf_word_filter()"],
     None: ["cf_image_reported(uuid, text, uuid, timestamptz)", "cf_image_rudel(text, uuid, uuid, boolean, jsonb)",
            "cf_image_needs_approval(text, uuid, uuid, boolean, jsonb, uuid)", "cf_trg_report_images()",
-           "cf_trg_report_decidable()"],
+           "cf_trg_report_decidable()", "cf_trg_link_preview_held()"],
 }
 
 # Stand vor 0049 (0021, 0022 bzw. 0028, search_path aus 0043) für den Downgrade
@@ -352,6 +380,9 @@ def upgrade() -> None:
     op.execute("""UPDATE report SET decidable = false WHERE status IN ('open', 'escalated')
                     AND NOT cf_report_decidable(scope, rudel_id, target_author_id)""")
     op.execute(BACKFILL)
+    op.execute("""UPDATE message SET link_preview = link_preview WHERE link_preview->>'title' IS NOT NULL
+                    AND id IN (SELECT target_id FROM report WHERE target_type = 'message'
+                               AND status IN ('open', 'escalated'))""")
     op.get_bind().execute(
         text("""INSERT INTO club_rules (id, version, body) SELECT :id, 1, :b
                 WHERE NOT EXISTS (SELECT 1 FROM member) AND NOT EXISTS (SELECT 1 FROM club_rules)"""),
@@ -361,6 +392,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute("DROP TRIGGER report_images ON report")
     op.execute("DROP TRIGGER report_decidable ON report")
+    op.execute("DROP TRIGGER message_link_preview_held ON message")
+    op.execute("UPDATE message SET link_preview = link_preview - 'held' WHERE link_preview->>'held' IS NOT NULL")
     op.execute(OLD_FUNCTIONS)
     op.execute("DROP POLICY attachment_review ON attachment")
     fns = ", ".join(fn for group in GRANTS.values() for fn in group)
