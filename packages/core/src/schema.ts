@@ -507,6 +507,8 @@ const extension_record = new Table(
     owner_id: column.text,
     data: column.text,
     source_name: column.text,
+    /** 1: von einem Plugin mit Identität, ein Knopf nennt ihm meine Kennung; fehlt bei älteren Servern */
+    names_sender: column.integer,
     created_at: column.text,
     updated_at: column.text,
   },

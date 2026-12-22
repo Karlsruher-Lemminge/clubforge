@@ -66,6 +66,10 @@ def command(client, who: UUID, payload: dict, key: UUID | None = None):
         "Authorization": f"Bearer {token_for(who)}", "Idempotency-Key": str(key or uuid7())})
 
 
+def revoke(owner, pid: UUID, m: UUID) -> None:
+    execute(owner, "DELETE FROM plugin_consent WHERE plugin_id = :p AND member_id = :m", p=pid, m=m)
+
+
 ME = {"type": "member"}
 CLUB = {"type": "club"}
 
@@ -153,6 +157,7 @@ def test_besitzer(client, slug, plugin):  # noqa: F811
 
 
 def test_an_einer_anderen_person_legt_niemand_etwas_an(client, owner, slug, plugin):  # noqa: F811
+    consent(owner, plugin[0], OLE)
     ole = {"type": "member", "id": person(owner, plugin[0], OLE)}
     for who in (MIA, TOM):
         r = call(client, who, "POST", slug, "beleg", json={"owner": ole, "data": {}})
@@ -361,11 +366,118 @@ def test_karte_an_einer_person_nennt_sie_nur_mit_zustimmung(client, owner, slug,
     pid, _, token = plugin
     ole = person(owner, pid, OLE)
     path, body = f"/ext/{slug}/karte/k", {"owner_type": "member", "owner_id": ole, "data": {"n": 1}}
-    assert ok(api(client, token, "PUT", path, json=body))["owner_id"] is None
-    assert ok(api(client, token, "GET", f"/ext/{slug}"))["records"][0]["owner_id"] is None
-    assert one(owner, "SELECT owner_id FROM extension_record WHERE namespace = :s", s=slug)[0] == OLE
+    # ohne Zustimmung wie eine erfundene Kennung
+    refused = [api(client, token, "PUT", path, json={**body, "owner_id": i}) for i in (ole, str(uuid7()), str(OLE))]
+    assert {(r.status_code, r.text) for r in refused} == {(422, refused[1].text)}
     consent(owner, pid, OLE)
-    assert ok(api(client, token, "GET", f"/ext/{slug}"))["records"][0]["owner_id"] == ole
+    assert ok(api(client, token, "PUT", path, json=body))["owner_id"] == ole
+    assert one(owner, "SELECT owner_id FROM extension_record WHERE namespace = :s", s=slug)[0] == OLE
+    revoke(owner, pid, OLE)
+    assert ok(api(client, token, "GET", f"/ext/{slug}"))["records"][0]["owner_id"] is None
+
+
+def test_unbekannte_kennung_ohne_zustimmung(client, owner, slug, as_api):  # noqa: F811
+    """Ein `null` lässt sich keiner Person zuordnen: Wer nicht zugestimmt oder widerrufen hat, ist für das Plugin eine
+    erfundene Kennung, beim Filtern, Anlegen und Ändern, in Besitzer und Personenfeld, auch mit falscher Fassung."""
+    rights = ["author", "role:kasse", "plugin"]
+    pid, aid = insert(owner, manifest(slug, {"beleg": coll("member", rights, rights)},
+                                      blocks=[{**FORM, "collection": "beleg"}]), [], roles=(("kasse", None, TOM),))
+    raw, digest, prefix = integrations.new_token()
+    execute(owner, """INSERT INTO service_token (id, account_id, token_hash, prefix, expires_at)
+                      VALUES (:i, :a, :h, :p, now() + interval '1 day')""", i=uuid7(), a=aid, h=digest, p=prefix)
+    rid = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "x"}}), 201)["id"]
+    mia, invented = person(owner, pid, MIA), str(uuid4())
+    page = handoff(slug, TOM)
+
+    def answers(who, s: str) -> list[tuple[int, str]]:
+        own = {"type": "member", "id": s}
+
+        def send(method: str, path: str, **kw):
+            if who == "dienst":
+                return api(client, raw, method, f"/plugin/records/{path}", **kw)
+            return call(client, who, method, slug, path, **kw)
+
+        new = ("PUT", f"beleg/{uuid7()}") if who == "dienst" else ("POST", "beleg")
+        got = [send("GET", "beleg", params={"owner_type": "member", "owner_id": s}),
+               send(*new, json={"owner": own, "data": {}}),
+               send("PUT", f"beleg/{rid}", json={"owner": own, "data": {}, "version": 99}),
+               send("PUT", f"beleg/{rid}", json={"data": {"wer": s}, "version": 99}),
+               send("PUT", f"beleg/{uuid7()}", json={"owner": own, "data": {}, "version": 1})]
+        return [(r.status_code, r.text) for r in got]
+
+    everyone = (TOM, page, "dienst", MIA)  # auch die eigene Kennung kennt ihre Seite noch nicht
+    for who in everyone:
+        a = answers(who, mia)
+        assert a == answers(who, invented) and {c for c, _ in a} == {422}, who
+    consent(owner, pid, MIA)
+    for who in everyone:
+        assert [c for c, _ in answers(who, mia)] == [200, 200 if who == "dienst" else 201, 409, 409, 404], who
+    revoke(owner, pid, MIA)
+    for who in everyone:
+        assert answers(who, mia) == answers(who, invented), who
+    # ein abgelaufenes Ja zählt auch nicht
+    consent(owner, pid, MIA)
+    execute(owner, "UPDATE plugin_consent SET expires_at = now() - interval '1 minute' WHERE plugin_id = :p", p=pid)
+    assert answers(TOM, mia) == answers(TOM, invented)
+    # mit dem Formular der App kennt sie der Dienst, die Seite nicht; mit dem Datensatz endet das
+    form = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"}, json={"owner": ME, "data": {}}), 201)
+    assert [c for c, _ in answers("dienst", mia)][:1] == [200] and answers(TOM, mia) == answers(TOM, invented)
+    ok(call(client, MIA, "DELETE", slug, f"beleg/{form['id']}"))
+    assert answers("dienst", mia) == answers("dienst", invented)
+
+
+def test_knopf_nennt_die_person_dem_dienst(client, owner, slug, plugin):  # noqa: F811
+    pid, aid, token = plugin
+    mia = person(owner, pid, MIA)
+    body = {"owner_type": "member", "owner_id": mia, "data": {"n": 1}}
+    path, sid = f"/ext/{slug}/karte/k", uuid7()
+    assert problem(api(client, token, "PUT", path, json=body)) == (422, "invalid_owner")
+    execute(owner, """INSERT INTO webhook_subscription (id, account_id, url, secret_enc, event_types)
+                      VALUES (:i, :a, 'https://example.org/x', 'x', '{ExtensionAction}')""", i=sid, a=aid)
+    enqueue(owner, fake_event("ExtensionAction", uuid7(), {
+        "account_id": str(aid), "namespace": slug, "type": "ui.card", "key": "k", "owner_type": "club",
+        "owner_id": None, "action": "los", "member_id": str(MIA)}))
+    (d,) = deliveries(owner, sid)
+    assert d.payload["data"]["person"] == mia and str(MIA) not in json.dumps(d.payload)
+    assert ok(api(client, token, "PUT", path, json=body))["owner_id"] == mia
+    # Widerruf nimmt auch das zurück
+    consent(owner, pid, MIA)
+    revoke(owner, pid, MIA)
+    assert problem(api(client, token, "PUT", path, json=body)) == (422, "invalid_owner")
+    assert ok(api(client, token, "GET", f"/ext/{slug}"))["records"][0]["owner_id"] is None
+
+
+def test_ich_selbst_ist_nie_null(client, slug, plugin):  # noqa: F811
+    null = {"owner": {"type": "member", "id": None}, "data": {}}
+    for params in ({}, {"ids": "member"}):
+        assert problem(call(client, MIA, "POST", slug, "beleg", params=params, json=null)) == (422, "invalid_owner")
+    ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {}}), 201)
+
+
+def test_merkmal_fuer_den_hinweis_am_knopf(client, owner, slug, plugin):  # noqa: F811
+    """`names_sender` sagt nur, dass die Zeile von einem Plugin mit Identität stammt; niemand setzt es selbst."""
+    pid, aid, token = plugin
+    path = f"/ext/{slug}/karte/k"
+    ok(api(client, token, "PUT", path, json={"owner_type": "club", "data": {"n": 1}}))
+    flag = "SELECT names_sender FROM extension_record WHERE namespace = :s"
+    assert one(owner, flag, s=slug)[0] is True
+    r = api(client, token, "PUT", path, json={"owner_type": "club", "data": {"n": 1}, "names_sender": False})
+    assert r.status_code == 422
+    execute(owner, "UPDATE extension_record SET names_sender = false WHERE namespace = :s", s=slug)
+    assert one(owner, flag, s=slug)[0] is True
+    # eine Fassung ohne Identität; ein Konto ohne Plugin
+    old = one(owner, "SELECT active_version FROM plugin WHERE id = :p", p=pid)[0]
+    new = uuid7()
+    execute(owner, """INSERT INTO plugin_version (id, plugin_id, version, manifest, sha256)
+                      SELECT :n, plugin_id, '2.0.0', manifest || '{"identity": "none"}', 'x' FROM plugin_version
+                      WHERE id = :o""", n=new, o=old)
+    for version, want in ((new, False), (old, True)):
+        execute(owner, "UPDATE plugin SET active_version = :v WHERE id = :p", v=version, p=pid)
+        assert one(owner, flag, s=slug)[0] is want
+    with owner.connect() as c:
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, data, names_sender)
+                          VALUES (:i, 'pytest-ohne-plugin', 'karte', 'k', 'club', '{}', true)"""), {"i": uuid7()})
+        assert c.execute(text(flag), {"s": "pytest-ohne-plugin"}).scalar() is False
 
 
 # ---------------------------------------------------------------- Freigegebene Gruppen
@@ -426,6 +538,8 @@ def test_dienst_an_freigegebenen_gruppen(client, owner, slug):  # noqa: F811
     inside = one(owner, """SELECT member_id FROM rudel_membership JOIN member m ON m.id = member_id
                            WHERE rudel_id = :r AND m.status = 'active' ORDER BY 1 LIMIT 1""", r=SCHWIMMEN)[0]
     outside = make_member(owner, "plugin-draussen")
+    for m in (inside, outside):
+        consent(owner, pid, m)
     owners = {"club": CLUB, "rudel": {"type": "rudel", "id": str(SCHWIMMEN)},
               "member": {"type": "member", "id": person(owner, pid, inside)}}
 
@@ -743,7 +857,7 @@ def test_auf_fremden_geraeten_steht_nicht_wer_es_war(client, slug, plugin):  # n
     rows, data = sync_until(POWERSYNC, token_for(OLE), lambda r, _: str(rid) in r["extension_record"])
     got = data["extension_record"][str(rid)]
     assert (got["namespace"], got["type"], got["key"]) == (slug, "notiz", str(rid))
-    assert "author_id" not in got and str(MIA) not in json.dumps(got)
+    assert "author_id" not in got and str(MIA) not in json.dumps(got) and got["names_sender"] == 1
     assert "plugin_record" not in rows and beleg["id"] not in json.dumps(data)
     # welche die eigenen sind, erfährt nur sie selbst, und nur als ID
     assert str(rid) not in rows.get("extension_record_own", set())

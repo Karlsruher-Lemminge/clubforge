@@ -237,6 +237,36 @@ def test_nur_noch_private_gruppen_heisst_keine(owner, slug):  # noqa: F811
         assert c.execute(q, {"p": pid}).scalar() is None
         c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": KASSE})
         assert c.execute(q, {"p": pid}).scalar() == []
+    # eine archivierte zählt auch nicht: Dann schreibt an „ich selbst“ nicht einmal die Rolle, sonst schon
+    with owner.connect() as c:  # wird zurückgerollt
+        group = c.execute(text("""SELECT id FROM rudel r WHERE visibility <> 'private' AND archived_at IS NULL
+                                  AND NOT EXISTS (SELECT 1 FROM rudel_membership WHERE rudel_id = r.id AND member_id = :m)
+                                  ORDER BY id LIMIT 1"""), {"m": TOM}).scalar_one()
+        c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": group})
+        c.execute(text("INSERT INTO plugin_role VALUES (:p, 'kasse', NULL, :m)"), {"p": pid, "m": TOM})
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(TOM)})
+        may = text("SELECT cf_plugin_may(:p, 'member-a', 'create', 'member', :m, :m)")
+        for archived in (False, True):
+            if archived:
+                c.execute(text("UPDATE rudel SET archived_at = now() WHERE id = :g"), {"g": group})
+            assert c.execute(q, {"p": pid}).scalar() == ([] if archived else [group])
+            assert c.execute(may, {"p": pid, "m": TOM}).scalar() is not archived
+            vis = Visibility(Dataset.load(c))
+            assert vis.plugin_may(TOM, pid, "member-a", "create", "member", TOM, TOM) is not archived
+
+
+def test_noch_synchronisierte_sammlungen(owner, ctx, slug):  # noqa: F811
+    pid, _ = insert(owner, manifest(slug, {"treff": coll("club", ["viewers"], ["author"], True)}), [])
+    q = text("SELECT cf_plugin_synced(:p)")
+    assert ctx(as_member(ADA)).execute(q, {"p": pid}).scalar() == []
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO extension_record (id, namespace, type, key, owner_type, data, deleted_at) VALUES
+                          (:a, :s, 'treff', 'a', 'club', '{}', NULL), (:b, :s, 'treff', 'b', 'club', '{}', NULL),
+                          (:c, :s, 'weg', 'c', 'club', '{}', now())"""),
+                  {"a": uuid7(), "b": uuid7(), "c": uuid7(), "s": slug})
+    assert ctx(as_member(ADA)).execute(q, {"p": pid}).scalar() == ["treff"]
+    for who in (as_member(MIA), "keiner"):
+        assert ctx(who).execute(q, {"p": pid}).scalar() == []
 
 
 def test_freigabe_begrenzt_in_der_datenbank_nur_schreiben(owner, ctx, slug, sample_members):  # noqa: F811

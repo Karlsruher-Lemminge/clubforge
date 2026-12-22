@@ -342,9 +342,13 @@ def _action(conn: Connection, ev, acc: Account) -> dict | None:
     owner = p.get("owner_id")
     if owner and p["owner_type"] == "member" and acc.plugin_id is not None:
         owner = _who(conn, acc, owner).get("person")
+    pressed = _who(conn, acc, p["member_id"])
+    if "person" in pressed:  # der Knopf nennt sie: Diese Kennung darf der Dienst ab jetzt benutzen
+        conn.execute(text("""UPDATE plugin_subject SET acted_at = now() WHERE plugin_id = :p AND member_id = :m
+                             AND acted_at IS NULL"""), {"p": acc.plugin_id, "m": p["member_id"]})
     return {"record_id": ev.aggregate_id, "namespace": p["namespace"], "type": p["type"], "key": p["key"],
             "owner_type": p["owner_type"], "owner_id": owner, "action": p["action"],
-            **_who(conn, acc, p["member_id"])}
+            **pressed}
 
 
 CATALOG: dict[str, Entry] = {
