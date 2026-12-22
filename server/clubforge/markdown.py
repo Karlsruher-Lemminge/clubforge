@@ -1,24 +1,32 @@
-"""Markdown-light als HTML für Seiten, die der Server selbst ausliefert (Ergänzung der Datenschutzseite).
+"""Markdown-light auf dem Server: als HTML für Seiten, die er selbst ausliefert (Ergänzung der Datenschutzseite), und
+als Klartext für Push, Glocke, Mail und Suche.
 
-Gleicher Umfang wie `packages/core/src/markdown.ts`, damit die Vorschau in der Verwaltung und die Seite gleich aussehen:
-Absätze, Überschriften (#, ##, ###), Listen (-, *, 1.), **fett**, *kursiv* und Links. Ändert sich dort etwas, folgt
-diese Datei. Jeder Text wird escaped, rohes HTML gibt es nicht; Links nur mit http(s) oder mailto, alles andere bleibt
-Text. Die Suchen enden wie in core spätestens am nächsten `[`, `*`/`_` oder Zeilenumbruch (linear)."""
+Gleicher Umfang und gleiche Regeln wie `packages/core/src/markdown.ts` (dort beschrieben); Änderungen immer in beiden,
+`tests/markdown_cases.json` prüft beide. Im HTML wird jeder Text escaped, rohes HTML gibt es nicht; Links nur mit
+http(s) oder mailto, alles andere bleibt Text. Alles bleibt linear: Der Worker liest fremde Texte bis 10.000 Zeichen."""
 
 import re
-from collections.abc import Iterator
+from bisect import bisect_left
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 
 from markupsafe import Markup, escape
 
 SAFE_HREF = re.compile(r"^(https?://\S+|mailto:\S+)$", re.I)
 LINK = re.compile(r"\[([^\[\]\n]+)\]\(([^)\s\[]+)\)")
-MARK = re.compile(r"[*_\n]")
 URL_START = re.compile(r"https?://(?:[^\W_]|\[)", re.I)
-# Satzzeichen, offene Klammern und schließende Anführungszeichen am Ende gehören zum Satz, nicht zur Adresse
-AFTER_URL = "(.,;:!?…\"'“”„‘’«»"
+# Satzzeichen, offene Klammern, schließende Anführungszeichen und Formatzeichen am Ende gehören nicht zur Adresse
+AFTER_URL = "(.,;:!?…\"'“”„‘’«»*_~`"
 HEADING = re.compile(r"^(#{1,3})\s+(.*)$")
 BULLET = re.compile(r"^\s*[-*]\s+(.*)$")
-ORDERED = re.compile(r"^\s*\d{1,3}[.)]\s+(.*)$")
+ORDERED = re.compile(r"^\s*(\d{1,3}[.)])\s+(.*)$")
+# „> 20 Personen“ ist kein Zitat, sonst verschwände das „mehr als“; in der zweiten Zeile eines Zitats schon
+QUOTE = re.compile(r"^>\s+([^\s\d].*)$")
+QUOTE_MORE = re.compile(r"^>\s?(.*)$")
+SPECIAL = re.compile(r"[*_~`\[]|https?://", re.I)
+CODE_OR_URL = re.compile(r"`|https?://", re.I)
+# Mehr als Leerzeichen und ASCII-Satzzeichen: `*_*` und `(*)` sind keine Formatierung
+SOLID = re.compile(r"[^\s!-/:-@\[-`{-~]")
 
 
 def _word(c: str | None) -> bool:
@@ -40,8 +48,7 @@ def bare_url(s: str, i: int) -> str | None:
     return s[i:end].rstrip(AFTER_URL)
 
 
-def bare_urls(s: str) -> Iterator[str]:
-    """Alle Webadressen in reinem Text, in der Reihenfolge der App (`splitLinks` in core)."""
+def _bare_urls_at(s: str) -> Iterator[tuple[int, str]]:
     done = 0
     for m in re.finditer(r"https?://", s, re.I):
         at = m.start()
@@ -49,115 +56,218 @@ def bare_urls(s: str) -> Iterator[str]:
             continue
         if url := bare_url(s, at):
             done = at + len(url)
-            yield url
+            yield at, url
 
 
-def _text(s: str) -> str:
-    return str(escape(s)).replace("\n", "<br>\n")
+def bare_urls(s: str) -> Iterator[str]:
+    """Alle Webadressen in reinem Text, in der Reihenfolge der App (`splitLinks` in core)."""
+    return (url for _, url in _bare_urls_at(s))
 
 
-def _link(href: str, inner: str) -> str:
-    return f'<a href="{escape(href)}" rel="noopener noreferrer">{inner}</a>'
+# ---------------------------------------------------------------- Zerlegen
 
 
-def inline(s: str) -> str:
-    """Eine Zeile bzw. ein Absatz als HTML (schon escaped)."""
-    out: list[str] = []
-    buf: list[str] = []
+@dataclass
+class Node:
+    """Stück einer Zeile: `text` und `code` tragen Text, `strong`, `em`, `del` und `link` weitere Stücke."""
+    kind: str
+    text: str = ""
+    children: list["Node"] = field(default_factory=list)
 
-    def flush() -> None:
-        if buf:
-            out.append(_text("".join(buf)))
-            buf.clear()
 
-    i, n = 0, len(s)
-    while i < n:
-        two = s[i:i + 2]
-        if two in ("**", "__"):
-            end = s.find(two, i + 2)
-            if end > i + 2:
-                flush()
-                out.append(f"<strong>{inline(s[i + 2:end])}</strong>")
-                i = end + 2
-                continue
-        c = s[i]
-        nxt = s[i + 1] if i + 1 < n else ""
-        prev = s[i - 1] if i > 0 else None
-        # Kursiv: das Zeichen danach und davor ist kein Leerzeichen; `_` nur an Wortgrenzen (snake_case bleibt Text)
-        if c in "*_" and nxt and nxt != " " and nxt != c and not (c == "_" and _word(prev)):
-            m = MARK.search(s, i + 1)
-            end = m.start() if m else -1
-            after = s[end + 1] if 0 <= end < n - 1 else None
-            if end > i + 1 and s[end] == c and s[end - 1] != " " and not (c == "_" and _word(after)):
-                flush()
-                out.append(f"<em>{inline(s[i + 1:end])}</em>")
-                i = end + 1
-                continue
-        if c == "[":
-            m = LINK.match(s, i)
-            if m:
-                flush()
-                href = m.group(2)
-                out.append(_link(href, inline(m.group(1))) if SAFE_HREF.match(href) else inline(m.group(1)))
-                i = m.end()
-                continue
-        if c in "hH" and not _word(prev):
-            url = bare_url(s, i)
-            if url and SAFE_HREF.match(url):
-                flush()
-                out.append(_link(url, _text(url)))
-                i += len(url)
-                continue
-        buf.append(c)
-        i += 1
-    flush()
+@dataclass
+class Block:
+    kind: str  # paragraph, heading, bullets, numbers, quote
+    blank: int = 0  # Leerzeilen davor
+    level: int = 0
+    lines: list[str] = field(default_factory=list)
+    markers: list[str] = field(default_factory=list)
+
+
+def _opens(s: str, i: int, mark: str) -> bool:
+    before = s[i - 1] if i else ""
+    after = s[i + len(mark):i + len(mark) + 1]
+    if not after or after.isspace() or after == mark[0] or after in ")]}":
+        return False
+    if _word(before) or before == mark[0] or before == "\\":
+        return False
+    return _word(after) or not before or before.isspace() or before in "([{„*_~`"
+
+
+def _closer(s: str, mark: str, skip: bytearray) -> Callable[[int], int]:
+    """Funktion: nächstes Schlusszeichen ab einer Stelle oder -1. Einzelne Zeichen gelten bis zum Zeilenende und nur am
+    Wortende, doppelte bis zur Leerzeile und auch im Wort, beide nur bis zum nächsten öffnenden (`closers` in core)."""
+    c, single = mark[0], len(mark) == 1
+    ends, stops = [], []
+    for m in re.finditer(re.escape(mark), s):
+        i = m.start()
+        before, after = s[i - 1] if i else "", s[m.end():m.end() + 1]
+        if skip[i]:
+            continue
+        inside = before and not before.isspace() and before != c and before not in "\\([{"
+        if inside and after != c and not (single and _word(after)):
+            ends.append(i)
+        elif _opens(s, i, mark):
+            stops.append(i)
+    if ends:
+        stops = sorted(stops + [m.start() for m in re.finditer("\n" if single else "\n\n", s)])
+
+    def find(start: int) -> int:
+        k, n = bisect_left(ends, start), bisect_left(stops, start)
+        return -1 if k == len(ends) or (n < len(stops) and stops[n] < ends[k]) else ends[k]
+
+    return find
+
+
+def parse_inline(s: str, *, chat: bool = False) -> list[Node]:
+    if not SPECIAL.search(s):
+        return [Node("text", s)] if s else []
+    # Adressen und Code zuerst: Zeichen darin formatieren nicht
+    spans: dict[int, tuple[int, Node]] = {}
+    skip = bytearray(len(s))
+    tick = _closer(s, "`", skip)
+    urls = dict(_bare_urls_at(s))
+    done = 0
+    for m in CODE_OR_URL.finditer(s):
+        i = m.start()
+        if i < done:
+            continue
+        if url := urls.get(i):
+            done = i + len(url)
+            spans[i] = done, Node("link", url, [Node("text", url)]) if SAFE_HREF.match(url) else Node("text", url)
+        elif s[i] == "`" and _opens(s, i, "`") and (end := tick(i + 1)) > 0:
+            done = end + 1
+            spans[i] = done, Node("code", s[i + 1:end])
+        if i in spans:
+            skip[i:done] = b"\1" * (done - i)
+    closing = {mark: _closer(s, mark, skip) for mark in ("**", "__", "*", "_", "~")}
+
+    out: list[Node] = []
+    start = solid = 0  # Ende des letzten Stücks; nächstes Zeichen mit Inhalt (wächst nur, daher linear)
+    for m in SPECIAL.finditer(s):
+        i = m.start()
+        if i < start:
+            continue
+        nodes: list[Node] | None = None
+        end, c = i + 1, s[i]
+        if i in spans:
+            end, node = spans[i]
+            nodes = [node]
+        elif c in "*_~":
+            mark = c + c if c != "~" and s.startswith(c + c, i) else c
+            inner = i + len(mark)
+            close = closing[mark](inner) if _opens(s, i, mark) else -1
+            if close > inner:
+                if solid < inner:
+                    solid = found.start() if (found := SOLID.search(s, inner)) else len(s)
+                if solid < close:
+                    end = close + len(mark)
+                    kind = "strong" if len(mark) == 2 else {"*": "strong", "_": "em", "~": "del"}[c]
+                    nodes = [Node(kind, children=parse_inline(s[inner:close], chat=chat))]
+        elif c == "[" and not chat and (link := LINK.match(s, i)):
+            end = link.end()
+            nodes = parse_inline(link.group(1), chat=chat)
+            if SAFE_HREF.match(link.group(2)):
+                nodes = [Node("link", link.group(2), nodes)]
+        if nodes is None:
+            continue
+        if start < i:
+            out.append(Node("text", s[start:i]))
+        out += nodes
+        start = end
+    if start < len(s):
+        out.append(Node("text", s[start:]))
+    return out
+
+
+def parse(src: str, *, chat: bool = False) -> list[Block]:
+    """Blöcke eines Textes. `chat`: Regeln für Nachrichten, ohne Überschriften und [Text](Adresse)."""
+    blocks: list[Block] = []
+    blank = 0
+    for raw in re.sub(r"\r\n?", "\n", src).split("\n"):
+        line = raw.rstrip()
+        if not line:
+            blank += 1
+            continue
+        last = blocks[-1] if blocks else None
+        kind, marker, content = "paragraph", "", line
+        if not chat and (m := HEADING.match(line)):
+            kind, marker, content = "heading", m.group(1), m.group(2)
+        elif m := BULLET.match(line):
+            kind, marker, content = "bullets", "•", m.group(1)
+        elif m := ORDERED.match(line):
+            kind, marker, content = "numbers", m.group(1), m.group(2)
+        elif m := (QUOTE_MORE if last and last.kind == "quote" and not blank else QUOTE).match(line):
+            kind, content = "quote", m.group(1)
+        # Im Chat gehören Leerzeilen zum Text, sonst trennen sie Absätze
+        if last and last.kind == kind != "heading" and (not blank or (chat and kind == "paragraph")):
+            last.lines += [""] * blank
+        else:
+            last = Block(kind, blank, len(marker))
+            blocks.append(last)
+        last.lines.append(content)
+        last.markers.append(marker)
+        blank = 0
+    return blocks
+
+
+# ---------------------------------------------------------------- HTML
+
+
+def _html(nodes: list[Node]) -> str:
+    out = []
+    for n in nodes:
+        if n.kind == "text":
+            out.append(str(escape(n.text)).replace("\n", "<br>\n"))
+        elif n.kind == "code":
+            out.append(f"<code>{escape(n.text)}</code>")
+        elif n.kind == "link":
+            out.append(f'<a href="{escape(n.text)}" rel="noopener noreferrer">{_html(n.children)}</a>')
+        else:
+            out.append(f"<{n.kind}>{_html(n.children)}</{n.kind}>")
     return "".join(out)
 
 
-def to_html(src: str, *, heading_offset: int = 0) -> Markup:
+def to_html(src: str, *, heading_offset: int = 0, chat: bool = False) -> Markup:
     """Ganzer Text als HTML. `heading_offset` verschiebt die Überschriften (1 → h3 bei 2), damit sie unter den
     Überschriften der Seite stehen."""
-    blocks: list[str] = []
-    para: list[str] = []
-    items: list[str] = []
-    ordered: bool | None = None
-
-    def end_para() -> None:
-        if para:
-            blocks.append(f"<p>{inline(chr(10).join(para))}</p>")
-            para.clear()
-
-    def end_list() -> None:
-        nonlocal ordered
-        if items:
-            tag = "ol" if ordered else "ul"
-            blocks.append(f"<{tag}>" + "".join(f"<li>{x}</li>" for x in items) + f"</{tag}>")
-            items.clear()
-        ordered = None
-
-    for raw in re.sub(r"\r\n?", "\n", src).split("\n"):
-        line = raw.rstrip()
-        if not line.strip():
-            end_para()
-            end_list()
+    out: list[str] = []
+    for b in parse(src, chat=chat):
+        if b.kind in ("bullets", "numbers"):
+            tag, expected, items = "ul" if b.kind == "bullets" else "ol", 1, []
+            for marker, line in zip(b.markers, b.lines, strict=True):
+                # Getippte Nummern bleiben („3. Januar“)
+                number = int(marker[:-1]) if tag == "ol" else expected
+                value = "" if number == expected else f' value="{number}"'
+                items.append(f"<li{value}>{_html(parse_inline(line, chat=chat))}</li>")
+                expected = number + 1
+            out.append(f"<{tag}>{''.join(items)}</{tag}>")
             continue
-        if h := HEADING.match(line):
-            end_para()
-            end_list()
-            level = min(6, len(h.group(1)) + heading_offset)
-            blocks.append(f"<h{level}>{inline(h.group(2))}</h{level}>")
-            continue
-        b = BULLET.match(line)
-        o = None if b else ORDERED.match(line)
-        if b or o:
-            end_para()
-            if items and ordered != bool(o):
-                end_list()
-            ordered = bool(o)
-            items.append(inline((b or o).group(1)))
-            continue
-        end_list()
-        para.append(line)
-    end_para()
-    end_list()
-    return Markup("\n".join(blocks))
+        tag = {"quote": "blockquote", "heading": f"h{min(6, b.level + heading_offset)}"}.get(b.kind, "p")
+        out.append(f"<{tag}>{_html(parse_inline(chr(10).join(b.lines), chat=chat))}</{tag}>")
+    return Markup("\n".join(out))
+
+
+# ---------------------------------------------------------------- Klartext
+
+
+def _plain(nodes: list[Node]) -> str:
+    out = []
+    for n in nodes:
+        out.append(n.text if n.kind in ("text", "code") else _plain(n.children))
+        if n.kind == "link" and out[-1] != n.text:
+            out.append(f" ({n.text})")
+    return "".join(out)
+
+
+def to_plain(src: str, *, chat: bool = False) -> str:
+    """Klartext für Push, Glocke, Mail und Suche: ohne Formatzeichen, Zeilen bleiben, Links als „Text (Adresse)“."""
+    out: list[str] = []
+    for b in parse(src, chat=chat):
+        out += [""] * b.blank
+        if b.kind in ("bullets", "numbers"):
+            out += [f"{marker} {_plain(parse_inline(line, chat=chat))}"
+                    for marker, line in zip(b.markers, b.lines, strict=True)]
+        else:
+            out.append(_plain(parse_inline("\n".join(b.lines), chat=chat)))
+    return "\n".join(out).strip()

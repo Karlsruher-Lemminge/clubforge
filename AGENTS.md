@@ -236,6 +236,17 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Vereins-Admins). Schreib-Policies: UPDATE prüft `WITH CHECK` wie USING; neue Policies nie mit `WITH CHECK (true)`.
   Meldungen liest per RLS nur, wer prüft; die meldende Person hat Stream `me` und `cf_my_report_info`.
 
+### Textformatierung
+
+- Eine Schreibweise für Nachrichten, Neuigkeiten, Termine, Info-Seiten, `ui.*`-Bausteine und die Ergänzung der
+  Datenschutzseite: `*fett*`, `_kursiv_`, `~durchgestrichen~`, `` `Code` ``, Listen, Zitate. Die Regeln stehen in
+  `packages/core/src/markdown.ts`, das Gegenstück in `server/clubforge/markdown.py`; beide nur gemeinsam ändern und den
+  Fall in `server/tests/markdown_cases.json` ergänzen (Vitest und pytest lesen dieselbe Datei). Formatierung darf Inhalt
+  nie verändern („Läufer*innen“, „5 €*“, „3. Januar“), beide Parser bleiben linear.
+- Gespeichert und synchronisiert wird der getippte Text. Wer Nachrichten kürzt oder außerhalb der Blase zeigt, nimmt
+  Klartext: `markdownToPlain(body, { chat: true })` bzw. `to_plain(body, chat=True)`, lange Texte ohne `chat`.
+  Moderation, Datenexport und Bearbeiten behalten den Originaltext.
+
 ### Vereinskonfiguration und Module (Migration `0023`)
 
 - Was sich je Verein unterscheidet, ist Konfiguration, nie Code: `club_setting` (Schlüssel → JSON, im Stream `club` an
@@ -452,9 +463,9 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   `message.link_preview`. Alles, was der Server an fremde Adressen schickt oder dort holt, geht über `netguard.py`; wer
   Weiterleitungen folgt, prüft jedes Ziel erneut. Das Bild ist eine Zeile in `file` (`purpose = 'link_preview'`) ohne
   `attachment`; Abruf über die Nachricht (`/messages/{id}/link-preview/url`), Aufräumen per Trigger. Die Karte zeigt die
-  Domain des Links, nie die nach Weiterleitungen. Links erkennen App und Server gleich: `splitLinks` in core und
-  `bare_urls` in `markdown.py` gemeinsam ändern. Testziele nur über `CF_LINK_PREVIEW_EXTRA_HOSTS` (nie in Produktion):
-  `test_link_preview.py` holt im Testprozess, E2E 12 braucht `api:8000` am Worker (`.github/ci/compose.ci.yaml`).
+  Domain des Links, nie die nach Weiterleitungen. Links erkennen App und Server gleich (`splitLinks`, `bare_urls`).
+  Testziele nur über `CF_LINK_PREVIEW_EXTRA_HOSTS` (nie in Produktion): `test_link_preview.py` holt im Testprozess, E2E 12
+  braucht `api:8000` am Worker (`.github/ci/compose.ci.yaml`).
 - Erste Anmeldung (Migration `0047`): `member.first_login_at` setzt nur `cf_note_login` in `auth.create_session`.
   `member.listed` (aktiv und angemeldet oder `members.hidden_until_login` aus) pflegen Trigger, auch beim Ändern der
   Einstellung; `rudel_membership.member_listed` ist die Kopie für Streams, Policy und `member_count`. Wer andere

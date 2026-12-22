@@ -25,6 +25,7 @@ import {
   hasFilters,
   highlightParts,
   localDate,
+  markdownToPlain,
   rangeLabel,
   routeSummary,
   type SearchFilters,
@@ -549,12 +550,12 @@ function deviceHits(local: ReturnType<typeof useLocalSearch>, words: string[]): 
   for (const o of local.occurrences) {
     if (seen.has(o.event_id)) continue;
     seen.add(o.event_id);
-    out.push({ type: 'event', id: o.event_id, title: o.title, snippet: o.description ? snippetOf(o.description, words) : '', occurrence_id: o.occurrence_id, at: o.start_at, local: true });
+    out.push({ type: 'event', id: o.event_id, title: o.title, snippet: o.description ? snippetOf(markdownToPlain(o.description), words) : '', occurrence_id: o.occurrence_id, at: o.start_at, local: true });
   }
   for (const m of local.messages)
-    out.push({ type: 'message', id: m.id, title: '', snippet: snippetOf(m.body, words), conversation_id: m.conversation_id, author_id: m.author_id, at: m.created_at, local: true });
+    out.push({ type: 'message', id: m.id, title: '', snippet: snippetOf(markdownToPlain(m.body, { chat: true }), words), conversation_id: m.conversation_id, author_id: m.author_id, at: m.created_at, local: true });
   for (const n of local.news)
-    out.push({ type: 'news', id: n.id, title: n.title, snippet: snippetOf(n.body, words), news_id: n.id, author_id: n.author_id, at: n.published_at, local: true });
+    out.push({ type: 'news', id: n.id, title: n.title, snippet: snippetOf(markdownToPlain(n.body), words), news_id: n.id, author_id: n.author_id, at: n.published_at, local: true });
   return out;
 }
 

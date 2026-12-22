@@ -10,7 +10,7 @@ from sqlalchemy import text
 
 from clubforge import search
 from clubforge.auth import create_session
-from clubforge.search import snippet
+from clubforge.search import _hit, snippet
 
 from .conftest import PERSONAS, token_for
 
@@ -110,6 +110,19 @@ def test_every_word_must_match(client):
     assert snippet("Fahrrad " * 40 + "Radtour", ["rad"]).endswith("Radtour")
     # ohne wörtliche Fundstelle (Tippfehler, Bedeutung) der Anfang
     assert snippet("Anfang " * 40, ["xyz"]).startswith("Anfang")
+
+
+def test_search_snippet_without_marks():
+    """Ausschnitte ohne Formatzeichen (F-CHAT-03 AK1); Titel und Links kennt nur Markdown-light, nicht der Chat."""
+    row = SimpleNamespace(id=1, title="Training", body="# Neu\nWir _laufen_, Läufer*innen und Trainer*innen",
+                          d="*Bahn* 3", author_id=None, published_at=None, created_at=None, conversation_id=1,
+                          occ=None, occ_at=None, occurrence_id=None, news_id=None, name="plan.pdf", kind="pdf",
+                          owner_type="message", ctx="*Plan* anbei")
+    rest = "Wir laufen, Läufer*innen und Trainer*innen"
+    assert _hit("news", row, 1, ["laufen"]).snippet == f"Neu {rest}"
+    assert _hit("message", row, 1, ["laufen"]).snippet == f"# Neu {rest}"
+    assert _hit("event", row, 1, ["bahn"]).snippet == "Bahn 3"
+    assert _hit("file", row, 1, ["plan"]).snippet == "Plan anbei"
 
 
 def test_search_message_hit_has_author_time_and_terms(client):

@@ -28,5 +28,6 @@ export * from './schema';
 export * from './search';
 export * from './search-filters';
 export * from './terms';
+export * from './text-format';
 export * from './theme';
 export * from './wallclock';

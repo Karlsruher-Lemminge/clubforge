@@ -181,6 +181,14 @@
     "nearLimit": "Die Nachricht ist fast so lang wie erlaubt (höchstens {max} Zeichen).",
     "overLimit": "Die Nachricht ist zu lang zum Senden (höchstens {max} Zeichen)."
   },
+  "format": {
+    "open": "Text formatieren",
+    "bold": "Fett",
+    "italic": "Kursiv",
+    "strike": "Durchgestrichen",
+    "list": "Aufzählung",
+    "quote": "Zitat"
+  },
   "attachment": "Anhang",
   "message": {
     "blocked": "Nachricht einer blockierten Person. Tippen zum Anzeigen.",

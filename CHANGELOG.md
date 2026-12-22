@@ -7,6 +7,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Neu
+- **Chat: Text formatieren** wie in WhatsApp: `*fett*`, `_kursiv_`, `~durchgestrichen~`, `` `Code` ``, Listen mit `- ` oder
+  `1. ` und Zitate mit `> `, auch in alten Nachrichten. Am Computer gehen auch Strg+B und Strg+I (⌘ am Mac), überall die
+  Leiste hinter dem Knopf „Aa“. Chat-Liste, Suche, Push und Mail zeigen den Text ohne die Zeichen.
 - **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
 - **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Standardmäßig aus,
   einschalten unter Verwaltung › Module. Die Seite ruft der Vereinsserver ab, nicht das Gerät; das gilt auch für Links in
@@ -17,7 +20,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Bilder** werden im Browser vor dem Hochladen verkleinert, überall in der App. Das spart Daten und Wartezeit; Fotos
   über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel). Videos lehnt die App gleich ab.
 
+### Geändert
+- **Neuigkeiten, Termine und Info-Seiten:** `*Text*` bedeutet jetzt fett wie im Chat, kursiv ist `_Text_`. Bestehende Texte
+  mit `*Text*` erscheinen dadurch fett statt kursiv; `**Text**` bleibt fett. Neu sind `~durchgestrichen~`, `` `Code` `` und
+  Zitate mit `> `.
+
 ### Behoben
+- **Neuigkeiten, Termine und Info-Seiten:** Der Genderstern bleibt stehen. Bisher wurde aus „Läufer\*innen und
+  Trainer\*innen“ teilweise kursiver Text ohne Sterne. Listen behalten ihre Nummern, „3. Januar“ wird nicht mehr zu
+  „1. Januar“.
 - **Links:** Adressen mit Klammern (z. B. `…/Lauf_(Sport)`) werden in Neuigkeiten und Terminen nicht mehr abgeschnitten.
 - **Chat:** Zeilenumbrüche bleiben beim Einfügen und Schreiben erhalten. Das Eingabefeld wächst mit dem Text. Am Computer
   sendet Enter, Umschalt+Enter macht einen Umbruch; auf Handy und Tablet macht Enter einen Umbruch.

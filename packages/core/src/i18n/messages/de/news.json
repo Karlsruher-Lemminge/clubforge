@@ -47,7 +47,7 @@
   "form": {
     "title": "Titel",
     "body": "Text",
-    "markdownHelp": "**fett**, *kursiv*, [Link](https://…), „- “ für Listen, „# “ für Überschriften · {count}",
+    "markdownHelp": "*fett*, _kursiv_, ~durchgestrichen~, [Link](https://…), „- “ für Listen, „> “ für Zitate, „# “ für Überschriften · {count}",
     "preview": "Vorschau",
     "previewEmpty": "_Noch kein Text._",
     "attachments": "Bilder und Anhänge",

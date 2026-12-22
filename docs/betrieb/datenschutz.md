@@ -208,10 +208,10 @@ Vereinskonfiguration, jede Änderung im Protokoll); sie gelten sofort, ohne Neus
   `/konto-loeschen`.
 - **Eigene Seiten** (nur `https://`): eigene Datenschutzerklärung, Impressum und Seite zum Löschen des Kontos. Mit
   Adresse leiten `/datenschutz` bzw. `/konto-loeschen` dorthin weiter, und das Instanz-Manifest (`legal`) nennt sie.
-- **Ergänzung zum Standardtext**, je Sprache (Deutsch, Englisch) in Markdown-light (fett, kursiv, Links, Listen,
-  Überschriften; kein HTML, Links nur http(s) und mailto). Sie steht unter „Ergänzungen des Vereins“ vor den Rechten,
-  z. B. für Fotos bei Terminen oder die Mitgliederverwaltung. Fehlt die englische, zeigt die englische Seite die
-  deutsche. Der Standardtext bleibt dabei stehen, damit Fristen und Rechte zur jeweiligen Version der Software passen;
+- **Ergänzung zum Standardtext**, je Sprache (Deutsch, Englisch) in Markdown-light (`*fett*`, `_kursiv_`,
+  `[Text](Adresse)`, Listen mit `- `, Zitate mit `> `, Überschriften mit `## `; kein HTML, Links nur http(s) und mailto).
+  Sie steht unter „Ergänzungen des Vereins“ vor den Rechten, z. B. für Fotos bei Terminen oder die Mitgliederverwaltung.
+  Fehlt die englische, zeigt die englische Seite die deutsche. Der Standardtext bleibt dabei stehen, damit Fristen und Rechte zur jeweiligen Version der Software passen;
   wer einen ganz eigenen Text will, verlinkt ihn als eigene Datenschutzerklärung.
 
 Was dort leer ist, kommt aus den Startwerten in `deploy/.env` (wie bei der Marke; „Auf Startwerte zurücksetzen“ führt

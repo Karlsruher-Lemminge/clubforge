@@ -12,7 +12,7 @@ import { Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-
 import { useTerms } from '../clubs/branding';
 import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
-import { FS } from './fonts';
+import { FS, MONO } from './fonts';
 import { ChevronDown } from './icons';
 import { Button, Chip, ConfirmButton, EmptyState, Section, StatusPill, Tag, Text, TextField } from './kit';
 import { accentText, RADIUS, useTheme } from './theme';
@@ -73,8 +73,6 @@ const NS = /^[a-z][a-z0-9-]{1,39}$/;
 const Q_INTEGRATION_RUDEL = `SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL AND visibility <> 'private' ORDER BY name`;
 
 type Tr = ReturnType<typeof useI18n>['t'];
-
-const MONO = Platform.select({ web: 'ui-monospace, Menlo, monospace', ios: 'Menlo', default: 'monospace' });
 
 function whenText(iso: string | null, tr: Tr, locale: Locale): string {
   if (!iso) return '–';

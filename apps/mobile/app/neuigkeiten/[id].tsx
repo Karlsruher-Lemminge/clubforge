@@ -1,5 +1,5 @@
 /** Eine Neuigkeit (F-NEWS-02): Text, Reaktionen, Kommentare (als Unterhaltung), für die verfassende Person Bearbeiten und Löschen. */
-import { dateLocale, fmtDay, fmtTime, newsChatId } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTime, markdownToPlain, newsChatId } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -112,7 +112,7 @@ export default function NewsDetail() {
                     <Text style={{ color: t.muted }}>{`  ${whenText(m.created_at, loc)}`}</Text>
                   </Text>
                   <Text numberOfLines={3} style={{ fontSize: FS.md, lineHeight: 22, color: m.deleted_at ? t.muted : t.text }}>
-                    {m.deleted_at ? tr('news.messageDeleted') : m.body}
+                    {m.deleted_at ? tr('news.messageDeleted') : markdownToPlain(m.body, { chat: true })}
                   </Text>
                 </View>
               </View>

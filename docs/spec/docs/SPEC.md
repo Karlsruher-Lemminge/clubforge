@@ -460,7 +460,7 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK3: Wisch-Aktionen: als gelesen markieren, stummschalten, archivieren (nur für mich).
 
 **F-CHAT-03: Nachrichten**
-- AK1: Text bis 4000 Zeichen mit **Markdown-light**: fett, kursiv, durchgestrichen, Links (automatisch erkannt), Listen, Zitat, Inline-Code. Kein HTML. Links bekommen eine Vorschau (Titel und Bild, serverseitig abgerufen, abschaltbar).
+- AK1: Text bis 4000 Zeichen mit **Markdown-light**, Zeichen wie in WhatsApp: `*fett*` (auch `**fett**`), `_kursiv_`, `~durchgestrichen~`, `` `Inline-Code` ``, Listen (`- `, `* `, `1. `), Zitat (`> `) und automatisch erkannte Links. Kein HTML, keine Überschriften und keine Links mit eigenem Text (sie könnten ein falsches Ziel vortäuschen). Zeichen gelten nur als Paar und am Wortrand, sonst bleiben sie stehen („Läufer\*innen“, `2*3*4`, „5 €\*“); getippte Nummern bleiben („3. Januar“). Gespeichert wird der getippte Text; Chat-Liste, Antwort-Zitate, Suche, Push, Glocke und Mail zeigen ihn ohne Zeichen, Meldungen und Datenexport unverändert. Beim Schreiben helfen Strg/⌘+B und Strg/⌘+I sowie eine Leiste („Aa“) mit fett, kursiv, durchgestrichen, Liste und Zitat. Links bekommen eine Vorschau (Titel und Bild, serverseitig abgerufen, abschaltbar).
 - AK2: **Antworten**: Eine Nachricht kann sich auf eine frühere beziehen. Das Zitat wird angezeigt, und ein Tipp springt zur Originalnachricht.
 - AK3: **Reaktionen**: beliebige Emojis; Schnellauswahl der sechs meistgenutzten. Ein Tipp auf eine Reaktion zeigt, wer reagiert hat. Höchstens eine Reaktion pro Person und Nachricht: Eine andere ersetzt die bisherige, ein Tipp auf dieselbe nimmt sie zurück (0.2.1).
 - AK4: **@Erwähnungen**:
@@ -574,7 +574,7 @@ Als Mitglied will ich festlegen können, dass Nachrichten in einer Unterhaltung 
 
 **F-NEWS-01: Neuigkeit schreiben**
 Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Admins im eigenen Rudel) schreibe ich eine Ankündigung.
-- AK1: Titel (≤ 120 Zeichen), Text (Markdown-light, ≤ 10.000 Zeichen), bis zu 10 Bilder, Anhänge, Zielgruppe (Verein oder ein bzw. mehrere Rudel).
+- AK1: Titel (≤ 120 Zeichen), Text (Markdown-light wie im Chat, F-CHAT-03 AK1, dazu Überschriften mit `# ` und Links mit eigenem Text `[Text](Adresse)`; ≤ 10.000 Zeichen), bis zu 10 Bilder, Anhänge, Zielgruppe (Verein oder ein bzw. mehrere Rudel).
 - AK2: Optionen:
   - „Oben anheften bis Datum“;
   - „Wichtig“: wird zusätzlich per Mail sofort an die Zielgruppe verschickt, auch an Personen, die Sofort-Mails abgeschaltet haben; nur für Vereinsrollen mit Freigabe und mit eigener Bestätigung „an 380 Personen senden?“;

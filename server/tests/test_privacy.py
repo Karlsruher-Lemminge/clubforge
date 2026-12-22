@@ -850,7 +850,7 @@ def legal_reset(client, owner):
 
 def test_markdown_light_is_escaped_html():
     """Gleicher Umfang wie packages/core/src/markdown.ts; nie rohes HTML, Links nur http(s) und mailto."""
-    html = markdown.to_html("# Titel\n\nHallo **fett** und *kursiv* <b>x</b> & \"y\"\nZeile 2\n\n- eins\n- [zwei]"
+    html = markdown.to_html("# Titel\n\nHallo **fett** und _kursiv_ <b>x</b> & \"y\"\nZeile 2\n\n- eins\n- [zwei]"
                             "(https://example.org/?a=1&b=2)\n1. drei\n\nsnake_case_name, https://example.org/x. "
                             "[Mail](mailto:info@example.org) [böse](javascript:alert(1)) [d](data:text/html,x)",
                             heading_offset=2)
@@ -861,25 +861,6 @@ def test_markdown_light_is_escaped_html():
     assert "snake_case_name" in html and '<a href="https://example.org/x" rel="noopener noreferrer">' in html
     assert 'href="mailto:info@example.org"' in html
     assert "javascript:" not in html and "data:" not in html and "<b>" not in html
-    # bleibt linear bei ungünstigem Text (wie plain_text und core)
-    for unit in ("[", "*a", "_a", "[a](", "**", "http://a)", "http://a(", "http://("):
-        markdown.to_html(unit * 10000)
-
-
-def test_bare_urls_like_the_app():
-    """Dieselben Fälle wie `splitLinks` in packages/core/src/markdown.test.ts: Server und App finden denselben Link."""
-    def links(s: str) -> list[str]:
-        return list(markdown.bare_urls(s))
-
-    assert links("Siehe https://example.org/a, https://example.org/b. Und https://example.org/c?") == [
-        "https://example.org/a", "https://example.org/b", "https://example.org/c"]
-    assert links("(siehe https://example.org/a)") == ["https://example.org/a"]
-    assert links("(https://example.org/wiki/Lauf_(Sport)).") == ["https://example.org/wiki/Lauf_(Sport)"]
-    assert links("„https://example.org/a“ <https://example.org/b> https://example.org/c(") == [
-        "https://example.org/a", "https://example.org/b", "https://example.org/c"]
-    assert links("https://maps.example.org/@49.0,8.4,15z Https://example.org") == [
-        "https://maps.example.org/@49.0,8.4,15z", "Https://example.org"]
-    assert links("javascript:alert(1) www.example.org xhttps://example.org https:// https://)") == []
 
 
 def test_legal_start_values_come_from_the_environment(monkeypatch):

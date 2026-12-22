@@ -200,7 +200,7 @@
   "content": {
     "subtitle": "In the profile and the sidebar for all {members}",
     "pages": "Info pages",
-    "markdown": "Text in Markdown: **bold**, *italic*, [link](https://…), lists with “- ”, headings with “## ”.",
+    "markdown": "Formatting: *bold*, _italic_, [link](https://…), lists with “- ”, quotes with “> ”, headings with “## ”.",
     "removePage": "Remove page",
     "addPage": "Add page",
     "savePages": "Save info pages",

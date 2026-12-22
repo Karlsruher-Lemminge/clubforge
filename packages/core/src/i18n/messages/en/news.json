@@ -47,7 +47,7 @@
   "form": {
     "title": "Title",
     "body": "Text",
-    "markdownHelp": "**bold**, *italic*, [link](https://…), “- ” for lists, “# ” for headings · {count}",
+    "markdownHelp": "*bold*, _italic_, ~strikethrough~, [link](https://…), “- ” for lists, “> ” for quotes, “# ” for headings · {count}",
     "preview": "Preview",
     "previewEmpty": "_No text yet._",
     "attachments": "Images and attachments",
