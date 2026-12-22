@@ -13,6 +13,7 @@ import { FAMILY, FS } from '../fonts';
 import { Button, CHROME_TEXT_MAX, EmptyState, GroupChips, ScreenScroll, Text } from '../kit';
 import { RouteBadge } from '../occurrence-attachments';
 import { RideHint } from '../rides';
+import { currentRow, useSelectedOccurrence } from '../split';
 import { accentText, useTheme } from '../theme';
 import { CalmDays } from './calm-list';
 import { attendanceLabel, MyStatus, pressed } from './parts';
@@ -113,6 +114,7 @@ export function DaySection({
 }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
+  const opened = useSelectedOccurrence();
   const fmtLocale = dateLocale(locale);
   const first = items[0]?.start_at ?? previews[0]?.start_at ?? `${dayKey}T12:00:00.000Z`;
   const long = fmtDayLong(first, fmtLocale, 'other');
@@ -130,12 +132,12 @@ export function DaySection({
         </Text>
       ) : null}
       {items.map((o) => (
-        <OccurrenceRow key={o.id} o={o} />
+        <OccurrenceRow key={o.id} o={o} opened={opened === o.id} />
       ))}
       {previews.length ? (
         <View style={{ gap: 8, paddingTop: 8 }}>
           {previews.map((p) => (
-            <PreviewCard key={p.id} p={p} />
+            <PreviewCard key={p.id} p={p} opened={opened === p.id} />
           ))}
         </View>
       ) : null}
@@ -147,7 +149,7 @@ export function DaySection({
  * Zeile ohne Fläche direkt auf dem Hintergrund (Entwurf): links Beginn groß und „bis“, in der Mitte Titel, Gruppen bzw.
  * Ort und Zusagen, rechts die eigene Antwort als Marke.
  */
-function OccurrenceRow({ o }: { o: UpcomingRow }) {
+function OccurrenceRow({ o, opened }: { o: UpcomingRow; /** steht rechts daneben offen */ opened?: boolean }) {
   const t = useTheme();
   const rides = useModule('rides');
   const { t: tr, locale } = useI18n();
@@ -160,8 +162,9 @@ function OccurrenceRow({ o }: { o: UpcomingRow }) {
     <Pressable
       testID={`occ-${o.id}`}
       accessibilityRole="button"
+      {...currentRow(opened)}
       onPress={() => router.push(`/termin/${o.id}`)}
-      style={(s) => [styles.row, { borderBottomColor: t.divider }, ...pressed(t)(s as never)]}
+      style={(s) => [styles.row, { borderBottomColor: t.divider }, opened && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
     >
       <View style={styles.time}>
         <Text numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: cancelled ? t.muted : t.text, fontVariant: ['tabular-nums'] }}>

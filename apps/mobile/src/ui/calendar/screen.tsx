@@ -5,7 +5,7 @@
  * im Kopf).
  * Wochen wechseln (Entwurf „Wochenwechsel“): Bausteine in `src/ui/week-nav.tsx`.
  */
-import { addDays, CALENDAR_MINE, dismissBanner, isMyOccurrence, localDate } from '@clubforge/core';
+import { addDays, CALENDAR_MINE, type CalendarMode, dismissBanner, isMyOccurrence, localDate } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -29,9 +29,11 @@ import { OnboardingGate } from '../onboarding';
 import { OpenPolls } from '../poll';
 import { useRemembered } from '../remember';
 import { RulesPrompt } from '../report';
+import { useCompactPane, useSelectedOccurrence } from '../split';
 import { onFill, useTheme } from '../theme';
 import { dayStartIso, JumpSheet, weekBounds, weekMonday, WeekStrip } from '../week-nav';
 import { ListView } from './list';
+import { useCalendarMode } from './mode';
 import { MonthView } from './month';
 import { ArchiveNote, DAY, pressed } from './parts';
 import { WeekView } from './week';
@@ -54,7 +56,10 @@ export function CalendarScreen() {
   const size = useWidthClass();
   const wide = size !== 'phone';
   // Ansicht, Woche und Monat bleiben, wenn man aus einem Termin zurückkommt (remember.ts)
-  const [mode, setMode] = useRemembered<'list' | 'week' | 'month'>('calendar.mode', () => (wide && !calm ? 'week' : 'list'));
+  const [mode, setMode] = useCalendarMode();
+  // Liste links neben einem geöffneten Termin (split.tsx); in der schmalen Spalte stehen die Ansichten unter dem Titel
+  const compact = useCompactPane();
+  const opened = useSelectedOccurrence();
   const canCreate = useCanCreateEvent();
   const E = useAllTerms().event;
   // Fenster bewusst fest beim ersten Rendern, sonst würde die Abfrage bei jedem Rendern neu starten
@@ -108,9 +113,11 @@ export function CalendarScreen() {
   // Aus dem Monat in die Woche (Klick auf Tag oder KW): Woche der Wochenansicht vorgeben, den Tag dort hervorheben
   const [, setWeekOffset] = useRemembered('calendar.week.offset', 0);
   const [weekFocus, setWeekFocus] = useState<string | null>(null);
-  const changeMode = (m: 'list' | 'week' | 'month') => {
+  const changeMode = (m: CalendarMode) => {
     setWeekFocus(null);
     setMode(m);
+    // Woche und Monat brauchen die ganze Breite: der rechts geöffnete Termin stünde sonst allein da
+    if (opened && m !== 'list') router.navigate('/kalender');
   };
   const openWeek = (key: string) => {
     setWeekOffset(Math.min(bounds.max, Math.max(bounds.min, daysBetween(weekMonday(range.today, 0), weekMonday(key, 0)) / 7)));
@@ -132,6 +139,17 @@ export function CalendarScreen() {
       />
     </View>
   );
+  const modes = (
+    <Segmented
+      value={mode}
+      onChange={changeMode}
+      options={[
+        { key: 'list', label: tr('calendar.list'), testID: 'mode-list' },
+        { key: 'week', label: tr('calendar.week'), testID: 'mode-week' },
+        { key: 'month', label: tr('calendar.month'), testID: 'mode-month' },
+      ]}
+    />
+  );
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <Screen testID="calendar" remember={`calendar.${mode}`} wide={wide && mode !== 'list'}>
@@ -140,21 +158,14 @@ export function CalendarScreen() {
           actions={
             wide ? (
               <>
-                <Segmented
-                  value={mode}
-                  onChange={changeMode}
-                  options={[
-                    { key: 'list', label: tr('calendar.list'), testID: 'mode-list' },
-                    { key: 'week', label: tr('calendar.week'), testID: 'mode-week' },
-                    { key: 'month', label: tr('calendar.month'), testID: 'mode-month' },
-                  ]}
-                />
+                {compact ? null : modes}
                 {canCreate ? <PrimaryAction compact={size === 'tablet'} testID="event-new-btn" label={createLabel} onPress={create} /> : null}
               </>
             ) : null
           }
         />
-        <OnboardingGate>
+        <OnboardingGate redirect={!opened}>
+          {compact ? <View style={{ flexDirection: 'row' }}>{modes}</View> : null}
           {/* Am Handy „Liste | Kalender“ (der Kalender ist der Monat, der auf eine Woche zuklappt) und darunter der Filter.
               Ab Tablet steht der Filter in Woche und Monat in deren Titelzeile, damit die Tage höher beginnen */}
           {wide ? null : (

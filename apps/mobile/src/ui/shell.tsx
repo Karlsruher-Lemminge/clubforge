@@ -5,7 +5,7 @@
  * Logo, Titel und Knöpfen); der Rahmen liefert sie über `HeaderBrand`/`HeaderExtras`. Dazu der Verbindungsstatus und Hinweise zu
  * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
-import { cap, DESKTOP_MIN, type GroupTerms, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen, splitAvailable } from '@clubforge/core';
+import { cap, DESKTOP_MIN, type GroupTerms, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -30,7 +30,7 @@ import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, 
 import { FAMILY, FS } from './fonts';
 import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, IconButton, Text } from './kit';
 import { useClaimedResults } from './report';
-import { isSplitPath } from './split';
+import { useSplitSection } from './split';
 import { brandText, focusRing, headerBg, navBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
 
 interface NavItem {
@@ -73,7 +73,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const unread = useUnreadTotal();
   const bell = useUnreadNotifications();
   // Zweispaltig (Tablet) steht oben links die Liste mit dem Kopf einer Reiter-Seite, auch wenn rechts eine Detailseite offen ist
-  const ownHeader = !ROOTS.includes(path) && !(isSplitPath(path) && splitAvailable(width));
+  const split = useSplitSection();
+  const ownHeader = !ROOTS.includes(path) && !split;
   const { multi, setUnread } = useClubs();
   const { club } = useSession();
   const g = useTerms();

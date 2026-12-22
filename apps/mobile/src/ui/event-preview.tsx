@@ -21,6 +21,7 @@ import { NotVisibleEvent } from './calendar-groups';
 import { FAMILY, FS } from './fonts';
 import { Info } from './icons';
 import { Avatar, Button, GroupChips, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
+import { currentRow } from './split';
 import { accentText, focusRing, RADIUS, statusFill, useTheme } from './theme';
 
 export interface PreviewRow {
@@ -73,7 +74,7 @@ export function PreviewToggle({ shown, onChange }: { shown: boolean; onChange: (
 }
 
 /** Vorschau in der Terminliste: aufgebaut wie die Terminzeile, gestrichelt und gedämpft, mit „Vorschau“ und den Gruppen. */
-export function PreviewCard({ p }: { p: PreviewRow }) {
+export function PreviewCard({ p, opened }: { p: PreviewRow; /** steht rechts daneben offen */ opened?: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
@@ -85,10 +86,12 @@ export function PreviewCard({ p }: { p: PreviewRow }) {
       testID={`preview-${p.id}`}
       accessibilityRole="button"
       accessibilityLabel={a11y}
+      {...currentRow(opened)}
       onPress={() => router.push(`/vorschau/${p.id}`)}
       style={({ pressed, focused }: { pressed: boolean; focused?: boolean }) => [
         styles.card,
         { borderColor: t.border },
+        opened && { backgroundColor: t.surface2 },
         focused ? focusRing(t) : null,
         pressed && { opacity: 0.8 },
       ]}
@@ -114,7 +117,7 @@ export function PreviewCard({ p }: { p: PreviewRow }) {
   );
 }
 
-const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
 /**
  * Seite einer Vorschau (Entwurf „Terminvorschau“): gestrichelte Karte mit Titel und Zeit, der Hinweis auf Ort und

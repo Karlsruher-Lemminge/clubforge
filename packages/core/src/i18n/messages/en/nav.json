@@ -22,6 +22,7 @@
   "split": {
     "chats": "Choose a conversation on the left.",
     "rudel": "Choose {a.acc} on the left.",
-    "directory": "Choose {member.a.acc} on the left to see their profile."
+    "directory": "Choose {member.a.acc} on the left to see their profile.",
+    "calendar": "Choose {acc} on the left."
   }
 }

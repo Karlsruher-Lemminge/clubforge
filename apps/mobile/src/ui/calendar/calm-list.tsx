@@ -12,6 +12,7 @@ import { type PreviewRow } from '../event-preview';
 import { FS } from '../fonts';
 import { Text } from '../kit';
 import { useWidthClass } from '../layout';
+import { useCompactPane, useSelectedOccurrence } from '../split';
 import { useTheme } from '../theme';
 import { weekMonday } from '../week-nav';
 import { attendanceLabel, untilText } from './parts';
@@ -25,7 +26,9 @@ export function CalmDays({ days }: { days: [string, { items: UpcomingRow[]; prev
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
-  const side = useWidthClass() !== 'phone';
+  const compact = useCompactPane();
+  const side = useWidthClass() !== 'phone' && !compact;
+  const opened = useSelectedOccurrence();
   const nowIso = useNowIso(60_000);
   const todayKey = localDate(nowIso);
   const thisWeek = isoWeek(todayKey);
@@ -74,7 +77,7 @@ export function CalmDays({ days }: { days: [string, { items: UpcomingRow[]; prev
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           {empty ? <Text style={{ fontSize: FS.sm, color: t.muted, paddingVertical: 4 }}>{tr('calendar.weekNav.free')}</Text> : null}
           {/* Vorschauen nach der Uhrzeit zwischen den eigenen Terminen */}
-          {[...d.items.map((o) => ({ at: o.start_at, node: <CalmOccurrence key={o.id} o={o} nowIso={nowIso} /> })), ...d.previews.map((pr) => ({ at: pr.start_at, node: <CalmPreview key={pr.id} p={pr} /> }))]
+          {[...d.items.map((o) => ({ at: o.start_at, node: <CalmOccurrence key={o.id} o={o} nowIso={nowIso} opened={opened === o.id} /> })), ...d.previews.map((pr) => ({ at: pr.start_at, node: <CalmPreview key={pr.id} p={pr} opened={opened === pr.id} /> }))]
             .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
             .map((x) => x.node)}
         </View>
@@ -89,7 +92,7 @@ export function CalmDays({ days }: { days: [string, { items: UpcomingRow[]; prev
 }
 
 /** Zeile eines Termins: Uhrzeit, Titel, darunter nur, was gerade zutrifft (bald, Ort, Plätze knapp oder Warteliste). */
-function CalmOccurrence({ o, nowIso }: { o: UpcomingRow; nowIso: string }) {
+function CalmOccurrence({ o, nowIso, opened }: { o: UpcomingRow; nowIso: string; opened?: boolean }) {
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const cancelled = !!o.cancelled_at;
@@ -104,6 +107,7 @@ function CalmOccurrence({ o, nowIso }: { o: UpcomingRow; nowIso: string }) {
   return (
     <CalmLine
       testID={`occ-${o.id}`}
+      current={opened}
       color={color}
       kind={cancelled || o.my_status === 'declined' ? 'quiet' : 'strong'}
       time={fmtTime(o.start_at, fmtLocale)}
@@ -144,7 +148,7 @@ export function CalmWeekItem({ o }: { o: UpcomingRow }) {
 }
 
 /** Vorschau eines Termins anderer Gruppen (Migration 0032): gestrichelt, mit den Gruppen, Tippen öffnet die Vorschau. */
-function CalmPreview({ p }: { p: PreviewRow }) {
+function CalmPreview({ p, opened }: { p: PreviewRow; opened?: boolean }) {
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const cancelled = !!p.cancelled_at;
@@ -154,6 +158,7 @@ function CalmPreview({ p }: { p: PreviewRow }) {
   return (
     <CalmLine
       testID={`preview-${p.id}`}
+      current={opened}
       kind="preview"
       color={null}
       time={p.all_day ? tr('calendar.allDay') : fmtTime(p.start_at, fmtLocale)}
