@@ -65,7 +65,14 @@
     "unknownMember": "Unknown person",
     "offline": "This table is only available online.",
     "retry": "Load again",
-    "noValue": "no answer"
+    "noValue": "no answer",
+    "actions": "Actions",
+    "delete": "Delete entry: {entry}",
+    "deleteConfirm": "Delete this entry? The plugin may already have read your answers.",
+    "deleting": "Deleting …",
+    "deleted": "Entry deleted.",
+    "notDeleted": "Not deleted. {reason}",
+    "deleteOffline": "You can only delete your own entries here while online."
   },
   "clear": "Clear",
   "pick": "Please choose",

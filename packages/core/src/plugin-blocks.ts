@@ -302,19 +302,25 @@ export function pluginRecordsUrl(plugin: string, collection: string, list?: { li
   return `/api/v1/plugins/${encodeURIComponent(plugin)}/records/${encodeURIComponent(collection)}?${q.join('&')}`;
 }
 
+/** Löschen über REST, ohne `ids` und `version`; `404 not_found` heißt: schon weg. */
+export const pluginRecordUrl = (plugin: string, collection: string, id: string): string =>
+  `/api/v1/plugins/${encodeURIComponent(plugin)}/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`;
+
 // ---------------------------------------------------------------- Tabelle
 
 export interface PluginRow {
   id: string;
+  /** Selbst angelegt: Das genügt zum Löschen, außer an Privatem, und das zeigt die App nicht. */
+  mine: boolean;
   data: Record<string, unknown>;
 }
 
 /** Zeilen aus dem Sync (`data` als JSON-Text) oder von der API; Unlesbares fällt weg. */
-export function pluginRows(rows: { id: string; data: unknown }[]): PluginRow[] {
+export function pluginRows(rows: { id: string; data: unknown; mine?: unknown }[]): PluginRow[] {
   return rows.flatMap((r) => {
     try {
       const data: unknown = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
-      return isObj(data) ? [{ id: r.id, data }] : [];
+      return isObj(data) ? [{ id: r.id, data, mine: !!r.mine }] : [];
     } catch {
       return [];
     }

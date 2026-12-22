@@ -20,7 +20,7 @@ export interface MemberLookup {
   names: (ids: string[]) => Promise<ReadonlyMap<string, string>>;
 }
 
-/** Fokus auf das erste Bedienelement im Feld (Web) bzw. den Vorlesefokus auf das Feld (App). */
+/** Fokus auf das erste Bedienelement im Feld, ohne eines auf die Fläche selbst (Web) bzw. den Vorlesefokus auf das Feld (App). */
 export function focusWithin(node: View | null, scroll?: (n: View | null) => void) {
   if (!node) return;
   if (Platform.OS !== 'web') {
@@ -30,7 +30,7 @@ export function focusWithin(node: View | null, scroll?: (n: View | null) => void
   }
   const el = node as unknown as HTMLElement;
   if (scroll) el.scrollIntoView({ block: 'center' });
-  el.querySelector<HTMLElement>('input, textarea, [tabindex="0"], button')?.focus({ preventScroll: true });
+  (el.querySelector<HTMLElement>('input, textarea, [tabindex="0"], button') ?? el).focus({ preventScroll: true });
 }
 
 /** Fläche eines Bausteins mit Titel: Karte im Standard, in „Minimalistisch“ nur eine Linie. */

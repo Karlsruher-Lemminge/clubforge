@@ -680,7 +680,7 @@ export const Q_EXT_MENU = `
 
 /** Datensätze einer Plugin-Sammlung mit `sync: true`, neueste zuerst; ?3 NULL = an allen Besitzern, die ich sehe. */
 export const Q_PLUGIN_RECORDS = `
-  SELECT id, data FROM extension_record
+  SELECT id, data, EXISTS (SELECT 1 FROM extension_record_own o WHERE o.id = extension_record.id) AS mine FROM extension_record
   WHERE namespace = ?1 AND type = ?2 AND (?3 IS NULL OR (owner_type = ?3 AND owner_id IS ?4))
   ORDER BY created_at DESC, id DESC`;
 
