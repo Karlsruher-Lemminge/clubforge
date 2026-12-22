@@ -20,7 +20,8 @@ test.beforeEach(async () => {
   await setModule(true);
   await ownerSql('DELETE FROM attendance WHERE occurrence_id = $1', [await occurrence()]);
 });
-test.afterAll(() => setModule(true));
+// Standard ist aus: Die übrigen Tests laufen ohne das Modul
+test.afterAll(() => setModule(false));
 
 test('Tom hakt offline ab und ergänzt Ole; nach der Verbindung steht es auf dem Server, Mia sieht nur ihren Eintrag', async ({ browser }) => {
   const [id, mia, pia, ole] = [await occurrence(), await memberId('mia'), await memberId('pia'), await memberId('ole')];

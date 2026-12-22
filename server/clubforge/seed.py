@@ -1704,9 +1704,8 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
         # Admin-Bereich: Begriffe und Module zurück auf den Startwert (E2E 26 ändert sie)
         conn.execute("DELETE FROM club_setting WHERE key IN ('terms', 'modules')")
-        # Integrationen und Anwesenheit sind standardmäßig aus; E2E 29 und 51 brauchen sie an
-        conn.execute("""INSERT INTO club_setting (id, key, value) VALUES (%s, 'modules',
-                        '{"integrations": true, "attendance": true}')""",
+        # Integrationen sind standardmäßig aus; E2E 29 braucht sie an
+        conn.execute("""INSERT INTO club_setting (id, key, value) VALUES (%s, 'modules', '{"integrations": true}')""",
                      (stable("club_setting", "modules"),))
         # Admin-Bereich: fiktive Person ohne Anmeldung zum Sperren und Entsperren (E2E 26), ungesperrt
         sina = stable("member", "e2e-sperrprobe")
@@ -1933,8 +1932,8 @@ def attendance_fixture() -> None:
                                                     AND status = 'going' ORDER BY member_id LIMIT 4""", (occ,))]
             extra = conn.execute("""SELECT id FROM member m WHERE status = 'active' AND NOT EXISTS (
                                       SELECT 1 FROM commitment c WHERE c.occurrence_id = %s AND c.member_id = m.id)
-                                    ORDER BY id LIMIT 1""", (occ,)).fetchone()[0]
-            for i, member in enumerate([*people, extra]):
+                                    ORDER BY id LIMIT 1""", (occ,)).fetchone()
+            for i, member in enumerate([*people, *(extra or ())]):
                 mark(occ, member, i != 1)
         if mia_old:
             mark(mia_old, p["mia"], True)

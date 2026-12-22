@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from clubforge import lifecycle
+from clubforge import events, lifecycle
 from clubforge.ids import stable, uuid7
 
 from .conftest import PERSONAS, POWERSYNC, token_for
@@ -185,6 +185,18 @@ def test_sync_delivers_only_to_those_who_may(owner, client):
         assert "attendance_total" not in rows
 
 
+def test_window_follows_the_occurrence(owner):
+    """Verlässt der Termin das Sync-Fenster (worker.refresh_windows), gehen die Einträge anderer mit."""
+    oid = make(owner, now() - 2 * HOUR)
+    with owner.begin() as c:
+        insert(c, oid, MIA)
+    for in_window in (False, True):
+        with owner.begin() as c:
+            c.execute(text("UPDATE occurrence SET in_window = :w WHERE id = :o"), {"w": in_window, "o": oid})
+            assert c.execute(text("SELECT in_window FROM attendance WHERE occurrence_id = :o"),
+                             {"o": oid}).scalar_one() is in_window
+
+
 # ---------------------------------------------------------------- Rechte und Modul
 
 
@@ -344,11 +356,17 @@ def test_idempotent_and_same_id_as_app(owner, client):
     assert str(stable("attendance", a, b)) == "69e33baf-df65-51dd-9afb-5bef3c5a5366"
 
 
-def test_occurrence_with_attendance_is_not_deleted(owner, client):
+def test_occurrence_with_attendance_is_not_deleted(owner, client, api_engine):
     """Auch wenn niemand zugesagt hat: Löschen verlöre die Einträge, Absagen geht."""
     oid = make(owner, now() - 2 * HOUR)
     ok(mark(client, TOM, oid, MIA))
     assert code(cmd(client, TOM, "occurrence.delete", {"occurrence_id": str(oid)})) == "has_dependencies"
+    # Serienabgleich: bekommt es auch gesagt, wer die Einträge nicht lesen darf, und sagt dann ab statt zu löschen
+    with api_engine.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(OLE)})
+        eid = c.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": oid}).scalar_one()
+        assert c.execute(text("SELECT count(*) FROM attendance WHERE occurrence_id = :o"), {"o": oid}).scalar() == 0
+        assert [e.has_dependencies for e in events.existing(c, eid)] == [True]
 
 
 # ---------------------------------------------------------------- Frist, Anonymisierung, Export, Archiv
