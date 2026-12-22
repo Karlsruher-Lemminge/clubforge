@@ -2,6 +2,7 @@
   "Bericht nicht gefunden": "Report not found",
   "Der Bericht enthält eine Angabe, die nicht hineingehört": "The report contains a value that does not belong there",
   "Diese Kennung gibt es schon": "This reference already exists",
+  "Dieser Bericht gehört zu einer anderen Person": "This report belongs to another person",
   "@alle ist hier nicht erlaubt": "@everyone is not allowed here",
   "Abfahrt, Treffpunkt und Plätze dürfen nicht leer sein": "Departure, meeting point and seats cannot be empty",
   "Abteilung nicht gefunden": "Department not found",

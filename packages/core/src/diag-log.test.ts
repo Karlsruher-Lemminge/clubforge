@@ -324,6 +324,25 @@ describe('Besitzer: ein Gerät, mehrere Personen und Vereine', () => {
     expect(tab.lastCrash()).toBeNull();
   });
 
+  it('ein liegen gebliebener Tab wechselt zur neuen Person, ohne deren Protokoll zu löschen', () => {
+    used(MIA);
+    const tab = restart();
+    tab.setOwner(TOM);
+    tab.setVerbose(true);
+    log.setOwner(TOM);
+    expect(events(log)).toEqual(['verbose.on']);
+    expect(log.verboseUntil()).not.toBeNull();
+    expect(log.lastCrash()).toBeNull();
+  });
+
+  it('sagt, wem es gehört, damit kein Bericht ein fremdes Protokoll mitnimmt', () => {
+    expect(log.ownedBy(MIA)).toBe(false);
+    log.setOwner(MIA);
+    expect([log.ownedBy(MIA), log.ownedBy(TOM), log.ownedBy(MIA_ELSEWHERE)]).toEqual([true, false, false]);
+    log.setOwner(null);
+    expect(log.ownedBy(MIA)).toBe(false);
+  });
+
   it('der Besitzer steht nie in einer Zeile oder im Absturz', () => {
     used(MIA);
     expect(JSON.stringify([log.lines(), log.lastCrash()])).not.toMatch(/example|mia/);

@@ -32,8 +32,8 @@ export class CrashBoundary extends Component<{ session?: boolean; children: Reac
 }
 
 function SessionCrash() {
-  const { state, auth, club } = useSession();
-  return <CrashScreen session={state.status === 'ready' ? { auth, club, db: state.db, me: state.me } : undefined} />;
+  const { state, auth, club, signedIn } = useSession();
+  return <CrashScreen session={state.status === 'ready' ? { auth, club, db: state.db, me: state.me, signedIn } : undefined} />;
 }
 
 /** Neu laden führt immer zum Start, wie nativ: Dieselbe Ansicht bräche womöglich gleich wieder. */

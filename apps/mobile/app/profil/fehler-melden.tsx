@@ -8,11 +8,11 @@ import { ProblemReportForm } from '../../src/ui/problem-report';
 
 export default function ReportProblem() {
   const { t: tr } = useI18n();
-  const { state, auth, club } = useSession();
+  const { state, auth, club, signedIn } = useSession();
   return (
     <DetailScreen testID="report-page" title={tr('diag.report')} back="/profil/ueber">
       <View style={{ maxWidth: 720, width: '100%' }}>
-        <ProblemReportForm session={state.status === 'ready' ? { auth, club, db: state.db, me: state.me } : undefined} />
+        <ProblemReportForm session={state.status === 'ready' ? { auth, club, db: state.db, me: state.me, signedIn } : undefined} />
       </View>
     </DetailScreen>
   );

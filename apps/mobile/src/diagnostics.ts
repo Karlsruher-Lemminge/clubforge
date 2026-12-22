@@ -2,7 +2,7 @@
  * Anbindung des Protokolls an die App (Entwurf Diagnose § 3.2): Fehler, die niemand abfängt, Vorder- und Hintergrund,
  * Zustand des Syncs; dazu das Sammeln der Angaben für „Fehler melden“. Was ins Protokoll darf, entscheidet core.
  */
-import { browserName, buildReport, type ClubManifest, diag, errorType, orNull, type ProblemReport, uuid7 } from '@clubforge/core';
+import { browserName, buildReport, type ClubManifest, diag, errorType, logOwner, orNull, type ProblemReport, uuid7 } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { AppState, Platform } from 'react-native';
 
@@ -82,7 +82,7 @@ export function watchSync(db: AbstractPowerSyncDatabase): void {
 }
 
 /** Stand der App für einen Bericht. Ohne Sitzung (Verein verbinden, Absturz beim Start) fehlen Server und Sync. */
-export async function collectReport(session: { db: AbstractPowerSyncDatabase; manifest: ClubManifest | null } | null): Promise<ProblemReport> {
+export async function collectReport(session: { db: AbstractPowerSyncDatabase; host: string; me: string; manifest: ClubManifest | null } | null): Promise<ProblemReport> {
   const db = session?.db;
   const status = db?.currentStatus;
   const all = <T,>(sql: string): Promise<T[] | null> => (db ? orNull(() => db.getAll<T>(sql), 3000) : Promise.resolve(null));
@@ -91,8 +91,11 @@ export async function collectReport(session: { db: AbstractPowerSyncDatabase; ma
     all<{ name: string; code: string | null; created_at: string }>('SELECT name, code, created_at FROM command_result WHERE ok = 0 ORDER BY created_at DESC LIMIT 10'),
   ]);
   const m = session?.manifest;
+  // Während eines Wechsels gehört das Protokoll schon der nächsten Person
+  const mine = !session || diag.ownedBy(logOwner(session.host, session.me));
   return buildReport({
     id: uuid7(),
+    member_id: session?.me,
     app: { version: APP_VERSION, build: APP_BUILD, platform: platformName(), os: osName(), locale: activeLocale() },
     server: m ? { version: m.server_version, modules: m.modules } : null,
     sync: status
@@ -106,8 +109,8 @@ export async function collectReport(session: { db: AbstractPowerSyncDatabase; ma
           failed,
         }
       : null,
-    crash: diag.lastCrash(),
-    log: diag.lines(),
+    crash: mine ? diag.lastCrash() : null,
+    log: mine ? diag.lines() : [],
     now: Date.now(),
   });
 }

@@ -19,6 +19,7 @@
   "copy": "Kopieren",
   "copied": "Kopiert.",
   "copy_failed": "Kopieren hat nicht geklappt. Du kannst den Text oben markieren.",
+  "other_person": "Inzwischen ist hier jemand anderes angemeldet. Der Bericht wurde verworfen und beginnt neu.",
   "offline": "Keine Verbindung. Der Bericht ist vielleicht nicht angekommen: Sende ihn später noch einmal, oder teile oder kopiere ihn.",
   "sent_title": "Danke, der Bericht ist angekommen.",
   "sent_ref": "Kennung",
@@ -36,6 +37,7 @@
   "verbose_on": "Läuft bis {date}. Es bleibt auf diesem Gerät, bis du einen Bericht sendest.",
   "field": {
     "id": "Bericht",
+    "member_id": "Mitglied (interne Kennung)",
     "note": "Beschreibung",
     "app": {
       "version": "App-Version",
@@ -92,6 +94,8 @@
     "count": "Sitzungen",
     "os": "Hauptversion",
     "few": "unter {count}",
+    "at_least": "ab {count}",
+    "partial": "Versionen mit weniger als {count} Sitzungen stehen ohne Zahl da und fehlen in den Summen, damit niemand erkennbar ist.",
     "other_os": "weitere",
     "no_version": "ohne Angabe",
     "too_old": "zu alt",

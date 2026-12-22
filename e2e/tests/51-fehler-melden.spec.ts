@@ -82,7 +82,7 @@ test('Fehler melden: Anzeige gleich Nutzlast, offline teilen, Ada erledigt den B
 
     // Verwaltung › System: Zahlen ohne Namen
     await ada.page.goto('/admin/system');
-    await expect(ada.page.getByTestId('system-active')).toHaveText(/^[1-9]\d*$/);
+    await expect(ada.page.getByTestId('system-active')).toHaveText(/^(≥ )?[1-9]\d*$|^–$/);
     await expect(ada.page.getByTestId('system-versions')).toContainText('Web');
     await ada.ctx.close();
   } finally {
@@ -125,6 +125,27 @@ test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', a
     await page.goto('/');
     await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 60_000 });
     expect(await stored()).toEqual([null, null]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+// Alter Tab: Das Cookie gilt für alle Tabs, der offene Bericht gehört noch Mia. Er darf nicht unter Toms Namen ankommen.
+test('Alter Tab: Bericht der vorigen Person wird abgelehnt und beginnt neu', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 900 });
+  try {
+    await page.goto('/profil/fehler-melden');
+    await expect(page.getByTestId('report-from')).toContainText('Mia');
+    await page.getByTestId('report-note').fill(NOTE);
+    await ctx.clearCookies();
+    await ctx.addCookies((JSON.parse(fs.readFileSync(authFile('tom'), 'utf8')) as { cookies: Parameters<typeof ctx.addCookies>[0] }).cookies);
+    const answer = page.waitForResponse((r) => r.url().endsWith('/api/v1/problem-reports'));
+    await page.getByTestId('report-send').click();
+    expect((await answer).status()).toBe(409);
+    await expect(page.getByTestId('report-restarted')).toBeVisible();
+    await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
+    await expect(page.getByTestId('report-note')).toHaveValue('');
+    expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);
   } finally {
     await ctx.close();
   }

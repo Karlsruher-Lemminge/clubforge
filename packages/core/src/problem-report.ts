@@ -13,6 +13,8 @@ export const REPORT_FAILED_MAX = 10;
 export interface ProblemReport {
   /** UUIDv7, auf dem Gerät erzeugt; daraus folgt die Kennung. */
   id: string;
+  /** Wessen Protokoll das ist. Der Server lehnt den Bericht ab, wenn inzwischen jemand anderes angemeldet ist. */
+  member_id?: string;
   note?: string;
   app: { version: string; build?: string; platform: string; os?: string; locale: string };
   server?: { version?: string; modules: string[] };
@@ -35,6 +37,8 @@ export interface ProblemReport {
 
 export interface ReportSource {
   id: string;
+  /** Fehlt ohne Sitzung */
+  member_id?: string;
   app: { version: string; build?: string | null; platform: string; os?: string | null; locale: string };
   /** Aus dem Manifest des Vereins; fehlt vor dem Verbinden. */
   server?: { version?: string | null; modules: readonly string[] } | null;
@@ -64,6 +68,7 @@ export function buildReport(s: ReportSource): ProblemReport {
   const oldestAt = oldest ? Date.parse(oldest.created_at) : NaN;
   const report: ProblemReport = {
     id: s.id,
+    member_id: s.member_id,
     app: {
       version: plain(s.app.version),
       build: plain(s.app.build) || undefined,
@@ -165,9 +170,9 @@ export function reportRef(id: string): string {
 
 const rowLines = (rows: ReportRow[]) => rows.map((r) => `${r.path}: ${r.value}`);
 
-/** Zum Teilen oder Kopieren ohne Netz: derselbe Inhalt als Text. */
+/** Zum Teilen oder Kopieren ohne Netz: derselbe Inhalt als Text, nur ohne die Kennung der Person. */
 export function reportText(r: ProblemReport): string {
-  return [`clubforge ${reportRef(r.id)}`, ...rowLines(reportRows(r))].join('\n');
+  return [`clubforge ${reportRef(r.id)}`, ...rowLines(reportRows(r).filter((x) => x.path !== 'member_id'))].join('\n');
 }
 
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(-[a-z]{1,8}[\d.]{0,8})?$/;

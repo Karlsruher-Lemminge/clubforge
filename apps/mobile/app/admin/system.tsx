@@ -22,6 +22,8 @@ interface SystemInfo {
   active: number;
   supported: number;
   unknown: number;
+  /** Summen nur der sichtbaren Zahlen: Es können mehr sein */
+  partial: boolean;
   /** Kleinere Zahlen kommen als `null` */
   few: number;
   versions: { version: string | null; platform: string | null; count: number | null; supported: boolean }[];
@@ -51,6 +53,7 @@ export default function AdminSystem() {
 
   const platform = (p: string | null) => tr(`diag.platform.${p ?? 'unknown'}`, undefined, p ?? '');
   const count = (n: number | null) => n ?? tr('diag.system.few', { count: info?.few ?? 0 });
+  const total = (n: number) => (!info?.partial ? n : n ? `≥ ${n}` : '–');
   const cell = { fontSize: FS.md, color: t.text } as const;
   const row = { flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: t.divider, alignItems: 'center' } as const;
   return (
@@ -62,16 +65,16 @@ export default function AdminSystem() {
           <Hint>{tr('diag.system.subtitle', { days: info.days })}</Hint>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 28 }}>
             <View>
-              <BigNumber testID="system-active" value={info.active} />
+              <BigNumber testID="system-active" value={total(info.active)} />
               <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('diag.system.active')}</Text>
             </View>
             <View>
-              <BigNumber testID="system-share" value={info.active ? `${Math.floor((100 * info.supported) / info.active)} %` : '–'} />
+              <BigNumber testID="system-share" value={info.partial ? total(info.supported) : info.active ? `${Math.floor((100 * info.supported) / info.active)} %` : '–'} />
               <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('diag.system.supported')}</Text>
             </View>
           </View>
           <View style={{ gap: 4 }}>
-            <Hint>{tr('diag.system.supported_hint', { count: info.supported, total: info.active })}</Hint>
+            <Hint testID="system-supported">{info.partial ? tr('diag.system.partial', { count: info.few }) : tr('diag.system.supported_hint', { count: info.supported, total: info.active })}</Hint>
             {info.unknown ? <Hint testID="system-unknown">{tr('diag.system.unknown', { count: info.unknown })}</Hint> : null}
           </View>
           <View>
@@ -98,7 +101,7 @@ export default function AdminSystem() {
                 <View key={`${s.platform}-${s.os_major}`} style={row}>
                   <Text style={{ ...cell, flex: 2 }}>{platform(s.platform)}</Text>
                   <Text style={{ ...cell, flex: 2 }}>{s.os_major ?? tr('diag.system.other_os')}</Text>
-                  <Text style={{ ...cell, flex: 1 }}>{count(s.count)}</Text>
+                  <Text style={{ ...cell, flex: 1 }}>{s.count ?? (s.os_major ? tr('diag.system.at_least', { count: info.few }) : '–')}</Text>
                 </View>
               ))}
             </MenuSection>

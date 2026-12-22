@@ -19,6 +19,7 @@
   "copy": "Copy",
   "copied": "Copied.",
   "copy_failed": "Copying did not work. You can select the text above.",
+  "other_person": "Someone else has signed in here. The report was discarded and starts over.",
   "offline": "No connection. The report may not have arrived: send it again later, or share or copy it.",
   "sent_title": "Thank you, the report has arrived.",
   "sent_ref": "Reference",
@@ -36,6 +37,7 @@
   "verbose_on": "Running until {date}. It stays on this device until you send a report.",
   "field": {
     "id": "Report",
+    "member_id": "Member (internal ID)",
     "note": "Description",
     "app": {
       "version": "App version",
@@ -92,6 +94,8 @@
     "count": "Sessions",
     "os": "Major version",
     "few": "under {count}",
+    "at_least": "{count} or more",
+    "partial": "Versions with fewer than {count} sessions are listed without a number and left out of the totals, so nobody can be identified.",
     "other_os": "others",
     "no_version": "not reported",
     "too_old": "too old",

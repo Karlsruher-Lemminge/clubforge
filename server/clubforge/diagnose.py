@@ -1,7 +1,7 @@
 """Diagnose (Entwurf docs/superpowers/specs/2026-12-22-push-diagnose-store-design.md § 3): Versionen im Einsatz und
 Fehlerberichte.
 
-- Verwaltung › System zählt die aktiven Sitzungen je Version und Plattform, ohne Namen und unter 5 ohne Zahl.
+- Verwaltung › System zählt die aktiven Sitzungen je Version und Plattform, ohne Namen und unter 5 ohne Zahl (`_usage`).
   Aktiv heißt wie in SPEC-v2 § 9.5: in den letzten 14 Tagen benutzt. Sitzungen ohne Angabe (Apps vor
   0.8.0) zählen als unbekannt und nie als aktuell, sonst sähe der Anteil vor dem Anheben von
   `min_app_version` zu gut aus.
@@ -46,23 +46,39 @@ def _admin(conn: Connection, actor: UUID) -> None:
 # ---------------------------------------------------------------- Versionen im Einsatz
 
 
-def _count(n: int) -> int | None:
-    return n if n >= FEW else None
-
-
-def _systems(rows: list[tuple[str | None, int, int]]) -> list[dict]:
-    """Kleine Gruppen je Plattform zu einer Zeile ohne Hauptversion zusammengefasst."""
-    out = [{"platform": p, "os_major": v, "count": n} for p, v, n in rows if n >= FEW]
-    rest: dict[str | None, int] = {}
-    for p, _, n in rows:
-        if n < FEW:
-            rest[p] = rest.get(p, 0) + n
-    out += [{"platform": p, "os_major": None, "count": _count(n)} for p, n in rest.items()]
-    return sorted(out, key=lambda x: (x["platform"] or "", -(x["os_major"] or 0)))
-
-
 def _key(version: str) -> tuple[int, ...]:
     return tuple(int(x) for x in version.split("-", 1)[0].split("."))
+
+
+def _usage(rows: list[tuple[str | None, str | None, int]], systems: list[tuple[str | None, int, int]],
+           minimum: tuple[int, ...]) -> dict:
+    """Zahlen für die Anzeige. Verdeckt ist jede unter 5, und aus den übrigen darf sie sich nicht errechnen lassen:
+    - Summen zählen nur, was auch einzeln dasteht; `partial` sagt, dass es mehr sein können.
+    - Versionen und Betriebssysteme zählen dieselben Sitzungen. Ist auf einer Plattform irgendetwas verdeckt, stehen
+      ihre Betriebssysteme deshalb ohne Zahl da; kleine Hauptversionen fallen in eine Zeile ohne Hauptversion."""
+    found: dict[tuple, int] = {}
+    for version, platform, n in rows:
+        try:
+            known = bool(version and _key(version))
+        except ValueError:  # vor 0.8.0 ungeprüft gespeichert
+            known = False
+        k = (version if known else None, platform)
+        found[k] = found.get(k, 0) + n
+    versions = [{"version": v, "platform": p, "count": n if n >= FEW else None,
+                 "supported": v is not None and _key(v) >= minimum} for (v, p), n in found.items()]
+    versions.sort(key=lambda x: (_key(x["version"]) if x["version"] else (), x["count"] or 0, x["platform"] or ""),
+                  reverse=True)
+    hidden = {x["platform"] for x in versions if x["count"] is None} | {p for p, _, n in systems if n < FEW}
+    large = [{"platform": p, "os_major": v, "count": None if p in hidden else n} for p, v, n in systems if n >= FEW]
+    small = [{"platform": p, "os_major": None, "count": None} for p in {p for p, _, n in systems if n < FEW}]
+
+    def total(rows: list[dict]) -> int:
+        return sum(x["count"] or 0 for x in rows)
+
+    return {"active": total(versions), "supported": total([x for x in versions if x["supported"]]),
+            "unknown": total([x for x in versions if x["version"] is None]),
+            "partial": any(x["count"] is None for x in versions), "versions": versions,
+            "systems": sorted(large + small, key=lambda x: (x["platform"] or "", -(x["os_major"] or 0)))}
 
 
 @router.get("/admin/system")
@@ -78,22 +94,9 @@ def admin_system(p: CurrentPrincipal) -> dict:
         systems = conn.execute(text(f"""SELECT s.platform, s.os_major, count(*) AS n {active}
                                         AND s.os_major IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2 DESC"""),
                                {"days": ACTIVE_DAYS}).all()
-    versions = []
-    for r in rows:
-        try:
-            key = _key(r.app_version) if r.app_version else None
-        except ValueError:  # vor 0.8.0 ungeprüft gespeichert
-            key = None
-        versions.append((key or (), {"version": r.app_version if key else None, "platform": r.platform, "count": r.n,
-                                     "supported": key is not None and key >= _key(minimum)}))
-    versions.sort(key=lambda v: (v[0], v[1]["count"]), reverse=True)
-    out = [v for _, v in versions]
     return {"server_version": SERVER_VERSION, "server_build": SERVER_BUILD, "min_app_version": minimum,
-            "days": ACTIVE_DAYS, "few": FEW, "active": sum(v["count"] for v in out),
-            "supported": sum(v["count"] for v in out if v["supported"]),
-            "unknown": sum(v["count"] for v in out if v["version"] is None),
-            "versions": [{**v, "count": _count(v["count"])} for v in out],
-            "systems": _systems([(r.platform, r.os_major, r.n) for r in systems])}
+            "days": ACTIVE_DAYS, "few": FEW,
+            **_usage([tuple(r) for r in rows], [tuple(r) for r in systems], _key(minimum))}
 
 
 # ---------------------------------------------------------------- Fehlerberichte
@@ -163,6 +166,8 @@ class ReportData(BaseModel):
 
 class ReportIn(ReportData):
     id: UUID
+    # Wessen Protokoll das ist: Ein alter Tab der vorigen Person sendet mit dem Cookie der neuen
+    member_id: UUID
     note: str | None = Field(default=None, max_length=2000)
 
 
@@ -174,8 +179,10 @@ def report_ref(report_id: UUID) -> str:
 
 @router.post("/problem-reports")
 def create_report(body: ReportIn, p: CurrentPrincipal) -> dict:
+    if body.member_id != p.member_id:
+        raise Problem(409, "report_wrong_member", "Dieser Bericht gehört zu einer anderen Person")
     out = {"id": str(body.id), "ref": report_ref(body.id)}
-    data = body.model_dump(mode="json", exclude={"id", "note"}, exclude_unset=True)
+    data = body.model_dump(mode="json", exclude={"id", "member_id", "note"}, exclude_unset=True)
     note = (body.note or "").strip() or None
     with tx(p.member_id) as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_problem_report'), hashtext(:m))"),

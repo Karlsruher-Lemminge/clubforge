@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, diag, errorType, type Msg, msg, pruneCommandResults } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, diag, errorType, logOwner, type Msg, msg, pruneCommandResults } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -109,7 +109,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const start = useCallback(
     async (me: string) => {
       // Vor dem ersten Eintrag dieser Sitzung: Protokoll einer anderen Person oder eines anderen Vereins löschen
-      diag.setOwner(`${clubRef.current.host}/${me}`);
+      diag.setOwner(logOwner(clubRef.current.host, me));
       // Eine Datei pro Verein und Mitglied: Wer sich auf einem geteilten Gerät anmeldet, sieht nie fremde Daten
       const file = clubDbFilename(clubRef.current, me);
       await closing.get(file); // eine eben geschlossene Sitzung derselben Datei zuerst fertig schließen

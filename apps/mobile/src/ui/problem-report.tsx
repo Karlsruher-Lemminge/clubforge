@@ -2,7 +2,7 @@
  * „Fehler melden“ (Entwurf Diagnose § 3.3). Der Bericht entsteht beim Öffnen einmal; Anzeige, Versand, Teilen und
  * Kopieren nehmen dasselbe Objekt (`final`), damit nur gesendet wird, was hier steht. Ohne Sitzung bleibt nur Teilen.
  */
-import { diag, finishReport, identify, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText, uuid7 } from '@clubforge/core';
+import { type AccessToken, diag, finishReport, identify, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText, uuid7 } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
@@ -22,6 +22,8 @@ export interface ReportSession {
   db: AbstractPowerSyncDatabase;
   me: string;
   club: ClubEntry;
+  /** Sitzung einer anderen Person übernehmen (Web: das Cookie gilt für alle Tabs) */
+  signedIn: (t: AccessToken) => Promise<void>;
 }
 
 /** Kopieren im Web, Teilen in der App (wie in der Verwaltung › Integrationen). */
@@ -34,10 +36,22 @@ const canShare = () => Platform.OS !== 'web' || (typeof navigator !== 'undefined
 
 /** Meldet sich währenddessen jemand anderes an (Web: anderes Cookie), beginnt der Bericht mit deren Stand von vorn. */
 export function ProblemReportForm({ session }: { session?: ReportSession }) {
-  return <Form key={session ? `${session.club.host}/${session.me}` : ''} session={session} />;
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [restarted, setRestarted] = useState(false);
+  return (
+    <View style={{ gap: 14, alignSelf: 'stretch' }}>
+      {restarted ? (
+        <Text testID="report-restarted" accessibilityRole="alert" style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>
+          {tr('diag.other_person')}
+        </Text>
+      ) : null}
+      <Form key={session ? `${session.club.host}/${session.me}` : ''} session={session} onRestart={() => setRestarted(true)} />
+    </View>
+  );
 }
 
-function Form({ session }: { session?: ReportSession }) {
+function Form({ session, onRestart }: { session?: ReportSession; onRestart: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const errorText = useErrorText();
@@ -59,7 +73,7 @@ function Form({ session }: { session?: ReportSession }) {
   // Nur beim Öffnen: Ein später eintreffendes Ereignis darf nicht ungesehen in den Bericht rutschen
   useEffect(() => {
     let cancelled = false;
-    void collectReport(db && club ? { db, manifest: club.manifest } : null)
+    void collectReport(db && club ? { db, host: club.host, me: me!, manifest: club.manifest } : null)
       .catch(() => collectReport(null)) // lieber ein Bericht ohne Sync als gar keiner
       .then((r) => !cancelled && setBase(r));
     // Der Name kommt erst mit dem ersten Sync: beobachten statt einmal lesen
@@ -98,6 +112,15 @@ function Form({ session }: { session?: ReportSession }) {
       diag.log('report.sent');
       setSent(final);
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'report_wrong_member') {
+        // Alter Tab: In einem anderen hat sich jemand anderes angemeldet. Nichts davon behalten, mit deren Stand neu beginnen
+        const token = await session.auth.getToken().catch(() => null);
+        if (token && token.member_id !== session.me) {
+          onRestart();
+          await session.signedIn(token);
+          return;
+        }
+      }
       diag.log('report.failed', { status: e instanceof ApiError ? e.status : 0 });
       if (e instanceof ApiError && e.status > 0) setError(errorText(e));
       else setOffline(true);

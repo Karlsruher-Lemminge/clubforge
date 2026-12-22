@@ -40,6 +40,7 @@ function rebuild(rows: { path: string; value: unknown }[]): unknown {
 describe('Anzeige gleich Nutzlast', () => {
   const variants: [string, ProblemReport][] = [
     ['voll', finishReport(buildReport(source()), 'Der Kalender bleibt leer', true)],
+    ['mit Person', finishReport(buildReport(source({ member_id: 'm-1' })), 'x', true)],
     ['ohne Protokoll', finishReport(buildReport(source()), '', false)],
     ['vor dem Verbinden', finishReport(buildReport(source({ server: null, sync: null, crash: null, log: [] })), 'x', true)],
     ['Datenbank antwortet nicht', finishReport(buildReport(source({ sync: { connected: true, first_sync_done: true, pending: null, failed: null } })), 'x', true)],
@@ -48,7 +49,13 @@ describe('Anzeige gleich Nutzlast', () => {
   it.each(variants)('%s: die Zeilen ergeben genau das, was gesendet wird', (_name, report) => {
     const sent = JSON.parse(JSON.stringify(report)) as unknown;
     expect(rebuild(reportRows(report))).toEqual(sent);
-    for (const r of reportRows(report)) expect(reportText(report)).toContain(`${r.path}: ${r.value}`);
+    for (const r of reportRows(report).filter((x) => x.path !== 'member_id')) expect(reportText(report)).toContain(`${r.path}: ${r.value}`);
+  });
+
+  it('sendet immer mit, wessen Protokoll es ist, teilt es aber nicht', () => {
+    const report = finishReport(buildReport(source({ member_id: 'm-1' })), 'x', false);
+    expect(report.member_id).toBe('m-1');
+    expect(reportText(report)).not.toContain('m-1');
   });
 
   it('zeigt auch ein Feld, das erst später dazukommt', () => {

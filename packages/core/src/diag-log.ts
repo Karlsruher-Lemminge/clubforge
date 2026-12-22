@@ -139,6 +139,9 @@ const parse = (raw: string | null): Record<string, unknown> | null => {
   }
 };
 
+/** Besitzer des Protokolls für `setOwner` */
+export const logOwner = (host: string, memberId: string): string => `${host}/${memberId}`;
+
 export class DiagLog {
   private memory: Entry[] = [];
   /** Noch nicht auf dem Gerät (nur im ausführlichen Protokoll) */
@@ -166,12 +169,32 @@ export class DiagLog {
    */
   setOwner(owner: string | null): void {
     if (this.owner === owner) return;
-    if (this.owner || this.foreign('verbose', owner) || this.foreign('crash', owner)) this.reset();
+    const adopt = !this.owner; // ohne Sitzung entstanden: geht auf die Person über, die sich anmeldet
+    const other = this.foreign('verbose', owner) || this.foreign('crash', owner);
+    // Hat ein anderer Tab die neue Person schon angemeldet, gehört ihr der Speicher: nur, was ihr nicht gehört, löschen
+    for (const key of ['verbose', 'crash'] as const) {
+      const by = parse(this.read(key))?.owner ?? null;
+      if (by === null ? !adopt : by !== owner) this.write(key, null);
+    }
+    if (!adopt || other) {
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      this.until = null;
+      this.pending = [];
+      this.memory = [];
+      this.crashEntry = null;
+    }
     this.owner = owner;
+    if (this.until === null) this.resume();
     for (const key of ['verbose', 'crash'] as const) {
       const v = parse(this.read(key));
       if (v && owner) this.write(key, JSON.stringify({ ...v, owner }));
     }
+  }
+
+  /** Gehört das Protokoll dieser Person in diesem Verein? Sonst darf es nicht in ihren Bericht. */
+  ownedBy(owner: string): boolean {
+    return this.owner === owner;
   }
 
   log<C extends EventCode>(code: C, fields?: EventFields<C>): void {

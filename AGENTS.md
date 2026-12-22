@@ -366,10 +366,13 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Bericht (`problem-report.ts`): Anzeige (`reportRows`) und Nutzlast sind dasselbe Objekt. Ein neues Feld braucht eine
   Beschriftung (`diag.field.…`) und einen Platz im Modell `ReportData` (`server/clubforge/diagnose.py`); unbekannte Felder
   einer neueren App lässt der Server fallen. Senden über REST, nie als Command: Die Warteschlange kann der Fehler sein.
+- Ein Bericht trägt `member_id` (wessen Protokoll); weicht sie von der Sitzung ab, antwortet der Server
+  `409 report_wrong_member`, die App verwirft Protokoll und Bericht und übernimmt die neue Sitzung.
 - „Für GitHub kopieren“ nimmt nur Werte aus den Positivlisten (`FIXED` in `problem-report.ts`), nie die Beschreibung; ein
   neues Textfeld fehlt dort, bis es eine Regel hat.
 - `session.app_version`/`platform`/`os_major` prüft `auth.client_info`; Unpassendes zählt als nicht angegeben und darf eine
-  Anmeldung nie scheitern lassen. `GET /api/v1/admin/system` liefert nur Zahlen, unter 5 `null`.
+  Anmeldung nie scheitern lassen. `GET /api/v1/admin/system` liefert nur Zahlen, unter 5 `null`; aus
+  Summen und Aufteilungen darf sich keine verdeckte errechnen lassen (`diagnose._usage`).
 - Glocke und Mail zum Bericht nennen keinen Namen: Zustellungen an andere überleben die Anonymisierung.
 
 ### Rechte stehen an drei Stellen
