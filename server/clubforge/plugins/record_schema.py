@@ -110,18 +110,6 @@ def _check(schema: object, path: str, depth: int, props: list[int]) -> None:
             raise SchemaError(Issue(f"{path}/{k}", "Hier fehlt ein Text"))
         if not _clean(schema.get(k, "")):  # das Manifest liegt in jsonb
             raise SchemaError(Issue(f"{path}/{k}", "Der Text enthält unzulässige Zeichen"))
-    if "enum" in schema:
-        values = schema["enum"]
-        if kind not in ("string", "number", "integer"):
-            raise SchemaError(Issue(f"{path}/enum", "Eine Auswahl gibt es nur für Texte und Zahlen"))
-        if not isinstance(values, list) or not 1 <= len(values) <= MAX_ENUM:
-            raise SchemaError(Issue(f"{path}/enum", "Die Auswahl ist leer oder zu lang"))
-        rest = {k: v for k, v in schema.items() if k != "enum"} | {"type": kind}
-        for i, v in enumerate(values):
-            if _value(rest, v, "", []):
-                raise SchemaError(Issue(f"{path}/enum/{i}", "Der Wert passt nicht zum Typ"))
-        if len({(type(v) is str, v) for v in values}) != len(values):
-            raise SchemaError(Issue(f"{path}/enum", "Ein Wert steht doppelt in der Auswahl"))
     if kind in ("object", "array") and depth > MAX_DEPTH:
         raise SchemaError(Issue(path, "Das Schema ist zu tief verschachtelt"))
     if kind == "string":
@@ -156,6 +144,18 @@ def _check(schema: object, path: str, depth: int, props: list[int]) -> None:
             if not 1 <= len(name) <= 60 or not _clean(name) or "/" in name or name == "__proto__":
                 raise SchemaError(Issue(f"{path}/properties", "Unzulässiger Feldname"))
             _check(sub, f"{path}/properties/{name}", depth + 1, props)
+    if "enum" in schema:  # zuletzt: `_value` rechnet mit den Grenzen und dem Format, die eben geprüft sind
+        values = schema["enum"]
+        if kind not in ("string", "number", "integer"):
+            raise SchemaError(Issue(f"{path}/enum", "Eine Auswahl gibt es nur für Texte und Zahlen"))
+        if not isinstance(values, list) or not 1 <= len(values) <= MAX_ENUM:
+            raise SchemaError(Issue(f"{path}/enum", "Die Auswahl ist leer oder zu lang"))
+        rest = {k: v for k, v in schema.items() if k != "enum"} | {"type": kind}
+        for i, v in enumerate(values):
+            if _value(rest, v, "", []):
+                raise SchemaError(Issue(f"{path}/enum/{i}", "Der Wert passt nicht zum Typ"))
+        if len({(type(v) is str, v) for v in values}) != len(values):
+            raise SchemaError(Issue(f"{path}/enum", "Ein Wert steht doppelt in der Auswahl"))
 
 
 def validate(schema: dict, value: object, max_bytes: int = ONLINE_BYTES) -> list[Issue]:

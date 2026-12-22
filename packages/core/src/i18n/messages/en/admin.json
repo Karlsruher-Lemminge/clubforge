@@ -162,6 +162,11 @@
         "label": "Google Calendar",
         "help": "Copy events into the club’s Google calendars. Turning this off leaves what was already copied in Google; remove everything from Google first",
         "off": "Whatever was already transferred stays in Google."
+      },
+      "link_previews": {
+        "label": "Link previews",
+        "help": "Title and image for links in chats. The club server fetches the linked page for this, including links in direct messages; the page learns that someone in the club shared it, but not who (off by default)",
+        "off": "New links get no preview. Existing previews stay."
       }
     }
   },

@@ -4,7 +4,7 @@
  * Bilder; `Avatar` fällt dann auf die Initialen zurück (F-MEM-04 AK2).
  */
 import type { FileVariant } from '@clubforge/core';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 export interface AttachmentsCtx {
   /** Manifest `attachments`: false = Knöpfe ausblenden, vorhandene Anhänge bleiben sichtbar */
@@ -14,6 +14,8 @@ export interface AttachmentsCtx {
   /** Neuigkeit → Anhang-ID des ersten Bildes */
   thumbs: ReadonlyMap<string, string>;
   getUrl(attachmentId: string, variant: FileVariant, download?: boolean): Promise<string>;
+  /** Bild einer Linkvorschau */
+  getLinkImage(messageId: string, image: string): Promise<string>;
 }
 
 export const AttachmentsContext = createContext<AttachmentsCtx | null>(null);
@@ -36,15 +38,26 @@ export const useGetFileUrl = () => useContext(AttachmentsContext)?.getUrl ?? nul
  */
 export function useFileUrl(attachmentId: string | null | undefined, variant: FileVariant): { url: string | null; failed: boolean } {
   const getUrl = useGetFileUrl();
-  const key = attachmentId ? `${attachmentId}/${variant}` : null;
+  const load = useMemo(() => (attachmentId && getUrl ? () => getUrl(attachmentId, variant) : null), [attachmentId, variant, getUrl]);
+  return useSignedUrl(attachmentId ? `${attachmentId}/${variant}` : null, load);
+}
+
+/** Bild einer Linkvorschau; ohne Bild oder ohne Verbindung `url: null`. */
+export function useLinkImage(messageId: string, image: string | undefined): string | null {
+  const get = useContext(AttachmentsContext)?.getLinkImage;
+  const load = useMemo(() => (image && get ? () => get(messageId, image) : null), [messageId, image, get]);
+  return useSignedUrl(image ? `${messageId}/${image}` : null, load).url;
+}
+
+function useSignedUrl(key: string | null, load: (() => Promise<string>) | null): { url: string | null; failed: boolean } {
   const [state, setState] = useState<{ key: string; url: string | null; failed: boolean } | null>(null);
   useEffect(() => {
-    if (!attachmentId || !getUrl || !key) return;
+    if (!load || !key) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
     const run = () =>
-      getUrl(attachmentId, variant)
+      load()
         .then((url) => live && setState({ key, url, failed: false }))
         .catch(() => {
           if (!live) return;
@@ -56,6 +69,6 @@ export function useFileUrl(attachmentId: string | null | undefined, variant: Fil
       live = false;
       if (timer) clearTimeout(timer);
     };
-  }, [attachmentId, variant, getUrl, key]);
+  }, [load, key]);
   return state && state.key === key ? { url: state.url, failed: state.failed } : { url: null, failed: false };
 }
