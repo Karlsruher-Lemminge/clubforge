@@ -14,6 +14,8 @@ RUN corepack enable && corepack prepare pnpm@10.18.0 --activate
 WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY packages/core/package.json packages/core/
+COPY packages/plugin-host/package.json packages/plugin-host/
+COPY packages/plugin-sdk/package.json packages/plugin-sdk/
 COPY apps/mobile/package.json apps/mobile/
 RUN pnpm install --frozen-lockfile
 COPY packages packages
