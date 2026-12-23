@@ -110,7 +110,7 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
       try {
         const r = await fetchJson<Uploaded>(`${auth.apiBase}${BASE}`, {
           method: 'POST',
-          credentials: 'include',
+          credentials: 'same-origin',
           headers: { ...(await auth.headers()), 'Content-Type': zip ? 'application/zip' : 'application/json' },
           body: file,
         });

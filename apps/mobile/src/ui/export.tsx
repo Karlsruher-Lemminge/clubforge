@@ -41,7 +41,7 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
     setError(null);
     try {
       const path = `/api/v1/occurrences/${encodeURIComponent(occurrenceId)}/participants.csv`;
-      const res = await fetch(auth.apiBase + path, { credentials: 'include', headers: await auth.headers() });
+      const res = await fetch(auth.apiBase + path, { credentials: 'same-origin', headers: await auth.headers() });
       if (!res.ok) throw await failure(res);
       const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'teilnehmer.csv';
       if (Platform.OS === 'web') download(name, await res.blob());

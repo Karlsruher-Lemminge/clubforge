@@ -62,3 +62,11 @@ it('erkennt einen neuen Aufruf ohne Person', () => {
     ['url', true],
   ]);
 });
+
+// Die Desktop-App ruft über CORS ohne `Allow-Credentials` auf: Mit `include` sperrt der Browser jede Antwort. Am eigenen
+// Ursprung schickt `same-origin` das Cookie genauso mit.
+it('nur das reine Web verlangt Cookies über Ursprünge hinweg', () => {
+  const dirs = [join(APP, 'app'), join(APP, 'src'), fileURLToPath(new URL('.', import.meta.url))];
+  const found = dirs.flatMap(files).filter((f) => !/\.(web|test)\.tsx?$/.test(f) && /credentials: 'include'|withCredentials = true/.test(readFileSync(f, 'utf8')));
+  expect(found.map((f) => relative(APP, f))).toEqual([]);
+});

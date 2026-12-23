@@ -96,7 +96,8 @@ unabhängig davon, ob das Fenster sichtbar ist. Gerätedaten und Endpunkt-Schlü
   die Zustellung unverändert: Der Zustell-Job schickt Standard-Web-Push (VAPID, `aes128gcm`).
 - **CORS** für die Herkunft der Desktop-App (`tauri://localhost` macOS, `http://tauri.localhost` Windows;
   `CF_DESKTOP_ORIGINS`), ohne Cookies. Cookie-Sitzung und CSRF-Schutz des Webs bleiben unberührt: Die Herkunft der
-  Desktop-App ist keine Webseite, und Antworten mit Cookies gibt es für sie nicht (kein `Allow-Credentials`).
+  Desktop-App ist keine Webseite, und Antworten mit Cookies gibt es für sie nicht (kein `Allow-Credentials`). Gemeinsamer
+  Code ruft deshalb mit `credentials: 'same-origin'` auf, nie mit `include`: Damit sperrte die App jede Antwort.
 - Caddy: `/maps/*` mit `Access-Control-Allow-Origin: *` (öffentliche Kacheln, Range-Requests), sonst bleibt die Karte
   am Desktop leer.
 

@@ -101,7 +101,7 @@ export async function sendHeld(auth: AuthProvider, me: string, held: readonly He
     send.map((h) =>
       fetch(`${auth.apiBase}/api/v1/commands/commitment.set`, {
         method: 'POST',
-        credentials: 'include',
+        credentials: 'same-origin',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': h.command_id!, ...headers },
         body: JSON.stringify({ occurrence_id: h.id, status: h.status }),
@@ -171,7 +171,7 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         });
         const res = await fetch(`${this.auth.apiBase}/api/v1/commands/${name}`, {
           method: 'POST',
-          credentials: 'include',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': op.id, ...own },
           body: payload,
           ...(outlivesPage(payload) ? { keepalive: true } : {}),

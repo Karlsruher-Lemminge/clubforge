@@ -83,7 +83,7 @@ export function useUpload() {
     async (path: string, body: Blob, type: string) =>
       fetchJson<{ sha256: string; url: string; content_type: string }>(`${auth.apiBase}${path}`, {
         method: 'POST',
-        credentials: 'include',
+        credentials: 'same-origin',
         headers: { ...(await auth.headers()), 'Content-Type': type || 'application/octet-stream' },
         body,
       }),

@@ -92,6 +92,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Datenschutz bei Push:** Push-Dienste erkennen nicht mehr, welche Geräte zur selben Unterhaltung gehören.
 
 ### Behoben
+- **Desktop-App:** Änderungen, Uploads und Exporte sperrt die Sicherheitsprüfung der App nicht mehr.
 - **Suche am Desktop:** Ein angeklickter Treffer bleibt ausgewählt, auch wenn weitere Treffer nachgeladen werden. Bisher
   konnte die Auswahl auf den ersten springen.
 - **Update unter Debian und Ubuntu:** `update.sh` bricht nicht mehr beim Übernehmen der Betriebsdateien ab

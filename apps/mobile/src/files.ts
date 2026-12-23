@@ -80,7 +80,7 @@ export async function uploadFile(auth: AuthClient, file: PickedFile, opts: { pur
     const body = file.file ?? (await (await fetch(file.uri ?? '')).blob());
     res = await fetch(`${auth.apiBase}/api/v1/files?name=${encodeURIComponent(file.name)}&purpose=${opts.purpose}${opts.original ? '&original=1' : ''}`, {
       method: 'POST',
-      credentials: 'include',
+      credentials: 'same-origin',
       headers: { 'Content-Type': file.type || 'application/octet-stream', ...(await auth.headers()) },
       body,
       signal: opts.signal,
