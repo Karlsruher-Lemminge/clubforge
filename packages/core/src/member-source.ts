@@ -10,7 +10,7 @@ export const RUN_STATUSES = ['queued', 'running', 'ok', 'aborted', 'failed'] as 
 export type RunStatus = (typeof RUN_STATUSES)[number];
 export const CHANGE_OPS = ['new', 'update', 'deactivate', 'reactivate'] as const;
 export type ChangeOp = (typeof CHANGE_OPS)[number];
-export const CONFLICT_KINDS = ['duplicate_email', 'no_email', 'ambiguous_match', 'admin_missing', 'login_rejected', 'provisioning', 'apply_error'] as const;
+export const CONFLICT_KINDS = ['duplicate_email', 'no_email', 'ambiguous_match', 'admin_missing', 'login_rejected', 'provisioning', 'apply_error', 'account_block'] as const;
 export type ConflictKind = (typeof CONFLICT_KINDS)[number];
 
 export const EMAIL_FIELD_SOURCES = ['workspace', 'private', 'company', 'other'] as const;
@@ -64,6 +64,10 @@ export interface SyncStats {
   unchanged?: number;
   conflicts?: number;
   skipped_inactive?: number;
+  /** Personen mit selbst gelöschtem App-Konto, die der Lauf nicht anlegt */
+  suppressed?: number;
+  /** Verfallene Sperreinträge: Person fehlt seit 30 Tagen in der Quelle */
+  blocks_expired?: number;
   active_before?: number;
   deactivate_limit?: number;
   would_abort?: boolean;

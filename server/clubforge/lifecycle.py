@@ -10,6 +10,9 @@ Platzhalter „Nachricht gelöscht“ bleibt. Wer innerhalb der Frist wieder ein
 (unter der Sperre des Abgleichs erneut geprüft). Jede Person in eigener Transaktion, `anonymized_at` macht den Lauf
 idempotent.
 
+Wer nur das App-Konto löscht (`member.app_deletion_at`, Migration 0050), durchläuft nach 30 Tagen denselben Weg, bleibt
+aber im Verein: Ein Sperreintrag (`account_block`) hält den Abgleich davon ab, die Person neu anzulegen.
+
 Aufbewahrung, soweit nicht schon anderswo erledigt (Verzeichnis in docs/betrieb/datenschutz.md): Glocke und
 Zustellaufträge 90 Tage, Sitzungen 90 Tage nach Ablauf, Zusagen 24 Monate nach dem Termin aggregiert
 (occurrence_stats bleibt), Fehlerberichte 90 Tage, erledigte Löschanfragen 2 Jahre, Exporte nach Ablauf.
@@ -18,18 +21,23 @@ Zustellaufträge 90 Tage, Sitzungen 90 Tage nach Ablauf, Zusagen 24 Monate nach 
 import io
 import json
 import logging
+import time
 import zipfile
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from . import attendance, audit
+from . import account_block, attendance, audit
 from .commands import COMMITMENT_RETENTION, _promote_waitlist, _recount
 from .config import settings
 from .db import engine
+from .forget_name import ANON_NAME, forget_name
+from .i18n import member_locale, t
 from .ids import uuid7
+from .mail import MailPermanentError, build_notice_mail, send_mail
 from .member_sync import deactivate_access, forget
+from .notify_model import TZ, fmt_when
 from .outbox import emit
 from .rides import RideCancel, RideRef, ride_cancel, ride_leave
 from .zitadel import Zitadel, ZitadelError, ZitadelMissing
@@ -37,8 +45,10 @@ from .zitadel import Zitadel, ZitadelError, ZitadelMissing
 log = logging.getLogger("clubforge.lifecycle")
 
 ANON_FIRST, ANON_LAST = "Ehemaliges", "Mitglied"
-ANON_NAME = f"{ANON_FIRST} {ANON_LAST}"
 ANONYMIZE_AFTER = timedelta(days=30)
+GOODBYE_TTL = timedelta(days=7)
+RETRY_AFTER_S = 600
+_retry_at: dict[UUID, float] = {}  # cancel_deleted: gescheiterte Personen und ihr nächster Versuch
 EXPORT_TTL = timedelta(hours=48)
 EVENT_RETENTION = timedelta(days=396)  # 13 Monate (SPEC-v2 § 4.2)
 
@@ -54,12 +64,14 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
 
 
 def due(conn: Connection, now: datetime) -> list[UUID]:
+    """Austritt oder gelöschtes App-Konto (Migration 0050) vor 30 Tagen; treffen beide zu, zählt das frühere."""
     return list(conn.execute(text("""
-        SELECT id FROM member WHERE status = 'inactive' AND anonymized_at IS NULL AND deactivated_at <= :cut
-        ORDER BY deactivated_at"""), {"cut": now - ANONYMIZE_AFTER}).scalars())
+        SELECT id FROM member WHERE anonymized_at IS NULL
+          AND ((status = 'inactive' AND deactivated_at <= :cut) OR app_deletion_at <= :cut)
+        ORDER BY least(deactivated_at, app_deletion_at)"""), {"cut": now - ANONYMIZE_AFTER}).scalars())
 
 
-def _drop_commitment(conn: Connection, member_id: UUID, occurrence_id: UUID, now: datetime) -> None:
+def _drop_commitment(conn: Connection, member_id: UUID, occurrence_id: UUID, now: datetime, source: str) -> None:
     occ = conn.execute(text("""
         SELECT o.id, o.start_at, coalesce(o.capacity_override, e.capacity) AS capacity, e.rsvp_deadline_min
         FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o FOR UPDATE OF o"""),
@@ -74,34 +86,22 @@ def _drop_commitment(conn: Connection, member_id: UUID, occurrence_id: UUID, now
     # Verantwortlichen erfahren es über die Regel commitment_removed (§ 10.4)
     emit(conn, "CommitmentChanged", "occurrence", occurrence_id, None,
          {"member_id": member_id, "status": "removed", "previous": prev.status, "set_by": None, "guests": 0,
-          "source": "anonymized"})
+          "source": source})
     if prev.status in ("going", "waitlist"):
         before_deadline = now < occ.start_at - timedelta(minutes=occ.rsvp_deadline_min)
         _promote_waitlist(conn, occurrence_id, occ.capacity, None, promote=prev.status == "going" and before_deadline)
     _recount(conn, occurrence_id)
 
 
-def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = None) -> dict | None:
-    """Eine Person anonymisieren; die Zitadel-Konten merkt sie als offene Konflikte vor (gelöscht werden sie danach,
-    `delete_zitadel_accounts`). None, wenn nichts zu tun ist."""
-    now = now or datetime.now(UTC)
-    # wie der Abgleich (member_sync.execute): nie gleichzeitig mit einem Wiedereintritt über die Quelle (M1)
-    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
-    m = conn.execute(text("""SELECT id, status, deactivated_at, anonymized_at, external_id FROM member
-                             WHERE id = :m FOR UPDATE"""), {"m": member_id}).one_or_none()
-    # unter der Sperre erneut: inzwischen wieder eingetreten oder die Frist noch nicht um
-    if (m is None or m.anonymized_at is not None or m.status != "inactive" or m.deactivated_at is None
-            or m.deactivated_at > now - ANONYMIZE_AFTER):
-        return None
-    erase = bool(conn.execute(text("""SELECT 1 FROM deletion_request WHERE member_id = :m AND erase_messages
-                                      AND status IN ('open', 'done')"""), {"m": member_id}).first())
-    out = {"commitments": 0, "rides_cancelled": 0, "rides_left": 0, "rudel": 0, "messages_erased": 0}
-
+def cancel_future(conn: Connection, member_id: UUID, now: datetime, source: str) -> dict:
+    """Künftige Zusagen und Mitfahrten entfernen, mit denselben Ereignissen wie in der App. `source`: `anonymized`
+    (Austritt) oder `app_deletion` (App-Konto gelöscht)."""
+    out = {"commitments": 0, "rides_cancelled": 0, "rides_left": 0}
     future = conn.execute(text("""SELECT c.occurrence_id FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id
                                   WHERE c.member_id = :m AND o.start_at > :now ORDER BY o.start_at"""),
                           {"m": member_id, "now": now}).scalars().all()
     for occ in future:
-        _drop_commitment(conn, member_id, occ, now)
+        _drop_commitment(conn, member_id, occ, now, source)
     out["commitments"] = len(future)
     for ride in conn.execute(text("""SELECT r.id FROM ride r JOIN occurrence o ON o.id = r.occurrence_id
                                      WHERE r.driver_id = :m AND r.status = 'active' AND o.end_at > :now"""),
@@ -114,6 +114,75 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
                              {"m": member_id, "now": now}).scalars().all():
         ride_leave(conn, member_id, RideRef(ride_id=ride))
         out["rides_left"] += 1
+    return out
+
+
+def cancel_deleted(now: datetime | None = None, only: list[UUID] | None = None) -> int:
+    """Worker, alle paar Sekunden: Zusagen und Fahrten gelöschter App-Konten absagen (Migration 0050). Hier statt in der
+    Anfrage, weil die Person unter RLS den Termin mit ihrer Zusage aus dem Blick verlöre, bevor er neu gezählt ist."""
+    now = now or datetime.now(UTC)
+    with engine.connect() as conn:
+        ids = conn.execute(text("""
+            SELECT m.id FROM member m WHERE m.app_deletion_at IS NOT NULL AND m.anonymized_at IS NULL
+              AND (:all OR m.id = ANY(:only)) AND (
+                EXISTS (SELECT 1 FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id
+                        WHERE c.member_id = m.id AND o.start_at > :now)
+                OR EXISTS (SELECT 1 FROM ride r JOIN occurrence o ON o.id = r.occurrence_id
+                           WHERE r.driver_id = m.id AND r.status = 'active' AND o.end_at > :now)
+                OR EXISTS (SELECT 1 FROM ride_passenger p JOIN ride r ON r.id = p.ride_id
+                           JOIN occurrence o ON o.id = r.occurrence_id
+                           WHERE p.member_id = m.id AND o.end_at > :now))"""),
+            {"all": only is None, "only": only or [], "now": now}).scalars().all()
+    done = 0
+    for mid in ids:
+        if _retry_at.get(mid, 0) > time.monotonic():
+            continue
+        try:
+            with engine.begin() as conn:
+                # gegen eine gleichzeitige Wiederherstellung: danach bleibt stehen, was noch da ist
+                if conn.execute(text("""SELECT 1 FROM member WHERE id = :m AND app_deletion_at IS NOT NULL
+                                        FOR NO KEY UPDATE"""), {"m": mid}).first():
+                    cancel_future(conn, mid, now, "app_deletion")
+                    done += 1
+            _retry_at.pop(mid, None)
+        except Exception:
+            # der Lauf kommt alle paar Sekunden: diese Person erst in 10 Minuten wieder, die anderen jetzt
+            _retry_at[mid] = time.monotonic() + RETRY_AFTER_S
+            log.exception("Gelöschtes App-Konto %s: Zusagen und Fahrten nicht abgesagt (%d Personen offen)", mid,
+                          len(_retry_at))
+    return done
+
+
+def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = None) -> dict | None:
+    """Eine Person anonymisieren; die Zitadel-Konten merkt sie als offene Konflikte vor (gelöscht werden sie danach,
+    `delete_zitadel_accounts`). None, wenn nichts zu tun ist."""
+    now = now or datetime.now(UTC)
+    # wie der Abgleich (member_sync.execute): nie gleichzeitig mit einem Wiedereintritt über die Quelle (M1)
+    conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
+    m = conn.execute(text("""SELECT id, status, deactivated_at, anonymized_at, external_id, email, app_deletion_at,
+                               app_deletion_erase, display_name, first_name, last_name FROM member
+                             WHERE id = :m FOR UPDATE"""), {"m": member_id}).one_or_none()
+    # unter der Sperre erneut: inzwischen wieder eingetreten, Konto wiederhergestellt oder die Frist noch nicht um
+    cut = now - ANONYMIZE_AFTER
+    if m is None or m.anonymized_at is not None:
+        return None
+    left = m.status == "inactive" and m.deactivated_at is not None and m.deactivated_at <= cut
+    if not left and (m.app_deletion_at is None or m.app_deletion_at > cut):
+        return None
+    if m.app_deletion_at is not None:
+        # Noch im Verein: Eintrag, damit der Abgleich die Person nicht neu anlegt (nimmt Sperren mit, vor dem Löschen).
+        # Auch wenn sie gerade erst aus der Quelle verschwunden ist: Ein einzelner fehlerhafter Lauf darf Sperren nicht
+        # abwaschen; war es der Austritt, verfällt der Eintrag im Abgleich von selbst
+        if not left:
+            account_block.create(conn, member_id, m.external_id)
+        if m.email and settings.smtp_host:
+            conn.execute(text("INSERT INTO goodbye_mail (id, kind, email, locale) "
+                              "VALUES (gen_random_uuid(), 'done', :e, :l)"),
+                         {"e": m.email, "l": member_locale(conn, member_id)})
+    asked = conn.execute(text("""SELECT 1 FROM deletion_request WHERE member_id = :m AND erase_messages
+                                 AND status IN ('open', 'done')"""), {"m": member_id}).first()
+    erase = bool(asked) or (m.app_deletion_at is not None and m.app_deletion_erase)
+    out = {**cancel_future(conn, member_id, now, "anonymized"), "rudel": 0, "messages_erased": 0}
 
     # Verantwortung und Einladungen für Kommendes: „Ehemaliges Mitglied“ bleibt sonst als Ansprechperson stehen.
     # Vergangene Termine behalten den Eintrag (wie Zusagen), die Zeile ist danach pseudonym.
@@ -124,6 +193,15 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
         conn.execute(text(f"""DELETE FROM {table} x WHERE x.member_id = :m AND EXISTS (
                                 SELECT 1 FROM occurrence o WHERE o.event_id = x.event_id AND o.start_at > :now)"""),
                      {"m": member_id, "now": now})
+
+    # Vergangene Zusagen bleiben als „Ehemaliges Mitglied“, ohne freien Text; Gäste zählen weiter mit, ohne Namen (wie
+    # nach drei Monaten, worker.refresh_windows). Fahrten sind jetzt alle vorbei oder abgesagt: ihre Texte weg
+    conn.execute(text("UPDATE commitment SET comment = NULL, updated_at = now() "
+                      "WHERE member_id = :m AND comment IS NOT NULL"), {"m": member_id})
+    conn.execute(text("""UPDATE commitment_guest SET name = 'Gast', note = NULL, updated_at = now()
+                         WHERE host_member_id = :m AND (name <> 'Gast' OR note IS NOT NULL)"""), {"m": member_id})
+    conn.execute(text("""UPDATE ride SET meeting_point = '–', note = NULL, cancel_reason = NULL, updated_at = now()
+                         WHERE driver_id = :m"""), {"m": member_id})
 
     for rid in conn.execute(text("DELETE FROM rudel_membership WHERE member_id = :m RETURNING rudel_id"),
                             {"m": member_id}).scalars().all():
@@ -160,6 +238,7 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
         # verlieren den Text, die Stimmen der anderen darauf bleiben
         conn.execute(text("UPDATE poll_option SET label = '' WHERE added_by = :m AND label <> ''"), {"m": member_id})
 
+    forget_name(conn, member_id, {m.display_name, f"{m.first_name} {m.last_name}"})
     subs = conn.execute(text("""SELECT zitadel_sub FROM member WHERE id = :m AND zitadel_sub IS NOT NULL
                                 UNION SELECT subject FROM member_identity
                                 WHERE member_id = :m AND provider = 'zitadel'"""),
@@ -176,8 +255,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     deactivate_access(conn, member_id)
     # Anwesenheit (0051): Einträge der Person weg, die Zahl je Termin bleibt
     attendance.freeze(conn, member_id=member_id)
-    for t in OWN_ROWS:
-        conn.execute(text(f"DELETE FROM {t} WHERE member_id = :m"), {"m": member_id})
+    for table in OWN_ROWS:
+        conn.execute(text(f"DELETE FROM {table} WHERE member_id = :m"), {"m": member_id})
     # Moderation (0021): eigene Meldungen bleiben (reporter_id für Auswertung und Frist), aber ohne Kommentar; Meldungen
     # gegen die Person behalten ihren Beleg (snapshot) bis zur Frist (moderation.housekeeping); Sanktionen entfallen
     conn.execute(text("UPDATE report SET comment = NULL WHERE reporter_id = :m AND comment IS NOT NULL"),
@@ -190,13 +269,17 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     conn.execute(text("""
         UPDATE member SET display_name = :n, first_name = :f, last_name = :l, email = NULL, external_id = NULL,
           zitadel_sub = NULL, idp_email = NULL, idp_locked = false, joined_year = NULL, avatar_color = NULL,
-          is_club_admin = false, anonymized_at = :now, updated_at = now()
+          is_club_admin = false, status = 'inactive', app_deletion_at = NULL, app_blocked_at = NULL,
+          app_blocked_reason = NULL, anonymized_at = :now, updated_at = now()
         WHERE id = :m"""), {"n": ANON_NAME, "f": ANON_FIRST, "l": ANON_LAST, "now": now, "m": member_id})
+    conn.execute(text("UPDATE deletion_request SET note = NULL WHERE member_id = :m AND note IS NOT NULL"),
+                 {"m": member_id})
     conn.execute(text("""UPDATE deletion_request SET status = 'done', done_at = :now, updated_at = now(),
                            admin_note = coalesce(admin_note, 'anonymisiert')
                          WHERE member_id = :m AND status = 'open'"""), {"m": member_id, "now": now})
     audit.write(conn, None, "member.anonymize", "member", member_id,
-                before={"deactivated_at": m.deactivated_at}, after={**out, "erase_messages": erase})
+                before={"deactivated_at": m.deactivated_at, "app_deletion_at": m.app_deletion_at},
+                after={**out, "erase_messages": erase})
     emit(conn, "MemberAnonymized", "member", member_id, None, {**out, "erase_messages": erase})
     return out
 
@@ -207,15 +290,69 @@ def anonymize_due(now: datetime | None = None, only: list[UUID] | None = None, z
     now = now or datetime.now(UTC)
     with engine.connect() as conn:
         ids = [i for i in due(conn, now) if only is None or i in only]
-    done = 0
+    done = failed = 0
     for mid in ids:
-        with engine.begin() as conn:
-            if anonymize_member(conn, mid, now) is not None:
-                done += 1
+        try:
+            with engine.begin() as conn:
+                if anonymize_member(conn, mid, now) is not None:
+                    done += 1
+        except Exception:
+            failed += 1
+            log.exception("Anonymisierung von %s gescheitert", mid)
     if done:
         log.info("%d ehemalige Mitglieder anonymisiert", done)
+    if failed:
+        log.error("%d von %d fälligen Personen nicht anonymisiert, nächster Versuch in einer Stunde", failed, len(ids))
     delete_zitadel_accounts(z)
     return done
+
+
+def _account_mail(r):
+    """`started`: Löschung begonnen, falls jemand anders am Gerät war; `done`: abgeschlossen."""
+    if r.kind == "done":
+        return build_notice_mail(
+            to=r.email, title=t(r.locale, "mail.goodbye_title", "Dein App-Konto ist gelöscht"),
+            body=t(r.locale, "mail.goodbye_body",
+                   "Dein Konto in der App ist jetzt gelöscht. Name, Profil und Adressen sind entfernt. Deine "
+                   "Mitgliedschaft im Verein ist davon nicht berührt. Willst du die App wieder nutzen, wende dich "
+                   "an den Verein."), locale=r.locale)
+    day = (r.started_at + ANONYMIZE_AFTER).astimezone(TZ).strftime("%d.%m.%Y")
+    return build_notice_mail(
+        to=r.email, title=t(r.locale, "mail.deletion_started_title",
+                            "App-Konto gelöscht, bis {day} wiederherstellbar", day=day),
+        body=t(r.locale, "mail.deletion_started_body",
+               "Dein App-Konto wurde gelöscht ({when}). Du bist auf allen Geräten abgemeldet. Bis {day} kannst du es "
+               "zurückholen: Melde dich in der App oder unter {url} an und wähle „Konto wiederherstellen“. Danach wird "
+               "es endgültig gelöscht. Warst du das nicht? Dann stell das Konto wieder her und sag dem Verein "
+               "Bescheid.",
+               when=fmt_when(r.started_at, r.locale), day=day, url=settings.public_url), locale=r.locale)
+
+
+def send_goodbyes(only: list[str] | None = None, now: datetime | None = None) -> int:
+    """Mails an gelöschte App-Konten (Migration 0050) zu Beginn und Abschluss, außerhalb der Transaktion. Scheitert der
+    Versand, bleibt die Adresse für den nächsten Versuch in 10 Minuten, höchstens 7 Tage. `only`: Adressen in Tests."""
+    now = now or datetime.now(UTC)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM goodbye_mail WHERE created_at < :t"), {"t": now - GOODBYE_TTL})
+        rows = conn.execute(text("""SELECT id, kind, email, locale, started_at FROM goodbye_mail
+                                    WHERE next_at <= :now AND (:all OR email = ANY(:o))"""),
+                            {"now": now, "all": only is None, "o": only or []}).all()
+    sent = 0
+    for r in rows:
+        try:
+            send_mail(_account_mail(r))
+        except MailPermanentError:
+            log.warning("Mail über ein gelöschtes App-Konto endgültig abgelehnt")
+        except Exception as e:
+            log.warning("Mail über ein gelöschtes App-Konto nicht versendet (%s)", type(e).__name__)
+            with engine.begin() as conn:
+                conn.execute(text("UPDATE goodbye_mail SET next_at = :t WHERE id = :id"),
+                             {"id": r.id, "t": now + timedelta(seconds=RETRY_AFTER_S)})
+            continue
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM goodbye_mail WHERE id = :id"), {"id": r.id})
+        sent += 1
+    return sent
 
 
 def delete_zitadel_accounts(z: Zitadel | None = None) -> int:
@@ -251,6 +388,11 @@ def delete_zitadel_accounts(z: Zitadel | None = None) -> int:
 
 
 # ---------------------------------------------------------------- Aufbewahrung
+
+
+def retention_once() -> None:
+    with engine.begin() as conn:
+        retention(conn)
 
 
 def retention(conn: Connection, now: datetime | None = None) -> dict:
@@ -327,7 +469,8 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     files: dict[str, object] = {}
     files["profil.json"] = {
         "mitglied": _rows(conn, """SELECT id, display_name, first_name, last_name, email, status, joined_year,
-                                          external_id, is_club_admin, created_at, deactivated_at
+                                          external_id, is_club_admin, created_at, deactivated_at,
+                                          app_deletion_at
                                    FROM member WHERE id = :member_id""", **m)[0],
         "adressen": _rows(conn, "SELECT email_normalized, source, priority FROM member_email WHERE member_id = "
                                 ":member_id ORDER BY priority", **m),

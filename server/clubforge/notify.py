@@ -29,6 +29,7 @@ def _context(conn: Connection, ids: list[UUID], key: str) -> tuple[set[UUID], di
     # nie angemeldet und „keine Mails vor der ersten Anmeldung“: gar keine Benachrichtigung (auch keine Glocke, die sich
     # sonst bis zur ersten Anmeldung stapelt)
     active = {r[0] for r in conn.execute(text("""SELECT id FROM member WHERE id = ANY(:i) AND status = 'active'
+                                                 AND app_deletion_at IS NULL
                                                  AND (first_login_at IS NOT NULL OR NOT :quiet)"""),
                                          {"i": ids, "quiet": club_config.no_mail_until_login(conn)})}
     prefs = {r.member_id: Pref(r.push, r.mail, r.bell) for r in conn.execute(

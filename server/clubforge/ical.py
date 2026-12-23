@@ -187,7 +187,7 @@ def feed(token: str, if_none_match: str | None = Header(default=None)) -> Respon
     with tx() as conn:
         row = conn.execute(text("""SELECT t.member_id, t.scope FROM ical_token t JOIN member m ON m.id = t.member_id
                                    WHERE t.token_hash = :h AND t.revoked_at IS NULL AND m.status = 'active'
-                                     AND m.app_blocked_at IS NULL"""),
+                                     AND m.app_blocked_at IS NULL AND m.app_deletion_at IS NULL"""),
                            {"h": h}).one_or_none()
     if row is None:  # auch nach Austritt (AK5)
         # Klartext statt JSON: Kalender-Clients lesen nur den Status, ein Mensch im Browser versteht den Satz
