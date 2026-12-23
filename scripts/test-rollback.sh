@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Prüft deploy/update.sh --rollback ohne Docker und ohne Stack: Eine Kopie von deploy/ läuft gegen ein nachgestelltes
-# `docker`, das seine Aufrufe mitschreibt. Es geht um die Web-Sitzungen beim Zurückgehen von 0.8 auf 0.7: beendet mit dem
-# Zeitpunkt des Updates, noch mit dem alten Image, vor dem Umschalten; ein Fehler dabei hält das Zurückgehen nicht auf.
+# Prüft deploy/update.sh ohne Docker und ohne Stack: Eine Kopie von deploy/ läuft gegen ein nachgestelltes `docker`, das
+# seine Aufrufe mitschreibt.
+# - Web-Sitzungen beim Zurückgehen von 0.8 auf 0.7: beendet mit dem Zeitpunkt des Updates, noch mit dem alten Image, vor
+#   dem Umschalten; ein Fehler dabei hält das Zurückgehen nicht auf.
+# - Neustart nach Update und Rückkehr (Image und Git): auch PowerSync und Caddy, nach der Datenbank, nur vorhandene Dienste.
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
@@ -16,6 +18,7 @@ version="$(sed -n 's/^CLUBFORGE_VERSION=//p' "$DEPLOY/.env")"
 echo "[$version] $*" >>"$CALLS"
 case "$*" in
 "compose version --short") echo 2.30.0 ;;
+"compose config --services") [ "$SERVICES" = kaputt ] && exit 1; printf '%s\n' $SERVICES ;;
 *"alembic current"*) echo "0058 (head)" ;;
 *end-web-sessions*) [ "${FAIL:-0}" = 0 ] && echo 7 ;;
 create*) echo cid ;;
@@ -24,7 +27,15 @@ esac
 STUB
 chmod +x "$tmp/bin/docker"
 
-run() { # run <jetzt> <zurück auf> [FAIL]: Rollback in einer frischen Kopie; Ausgabe in $tmp/out, Aufrufe in $tmp/calls
+services="postgres migrate api worker pdfrender web powersync caddy"
+update() { # update <deploy-Ordner> <Optionen …>: Ausgabe in $tmp/out, Aufrufe in $tmp/calls
+	local dir="$1"
+	shift
+	rc=0
+	PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DEPLOY="$dir" DEPLOY_SRC="$tmp/src" FAIL="${fail:-0}" SERVICES="$services" \
+		bash "$dir/update.sh" "$@" </dev/null >"$tmp/out" 2>&1 || rc=$?
+}
+run() { # run <jetzt> <zurück auf> [FAIL] [Optionen …]: in einer frischen Kopie, ohne Optionen --rollback
 	rm -rf "$tmp/deploy" "$tmp/src" "$tmp/calls"
 	mkdir "$tmp/deploy"
 	(cd "$repo" && git ls-files -z deploy | xargs -0 tar -cf -) | tar -xf - -C "$tmp"
@@ -34,11 +45,15 @@ run() { # run <jetzt> <zurück auf> [FAIL]: Rollback in einer frischen Kopie; Au
 	printf 'prev_version=%s\nprev_alembic=0058\nbackup=\n' "$2" >"$tmp/deploy/.update-state"
 	touch -t 202612201030 "$tmp/deploy/.update-state"
 	since="$(date -r "$tmp/deploy/.update-state" +%s)" # 2026-12-20 10:30 Ortszeit
-	rc=0
-	PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DEPLOY="$tmp/deploy" DEPLOY_SRC="$tmp/src" FAIL="${3:-0}" \
-		bash "$tmp/deploy/update.sh" --rollback </dev/null >"$tmp/out" 2>&1 || rc=$?
+	fail="${3:-0}"
+	shift $(($# < 3 ? $# : 3))
+	[ $# -gt 0 ] || set -- --rollback
+	update "$tmp/deploy" "$@"
 }
 has() { grep -qF -- "$1" "$tmp/$2"; }
+line() { grep -nF -- "$1" "$tmp/calls" | tail -n 1 | cut -d: -f1; }
+recreated() { sed -n 's/.*compose up -d --force-recreate //p' "$tmp/calls" | tr ' ' '\n' | sort | xargs; } # neu angelegte Dienste
+after() { [ -n "$(line "$1")" ] && [ "$(line "--force-recreate")" -gt "$(line "$1")" ]; }
 
 run 0.8.0 0.7.0
 check "0.8.0 → 0.7.0 läuft durch" '[ $rc = 0 ] && grep -q "^CLUBFORGE_VERSION=0.7.0" "$tmp/deploy/.env"'
@@ -57,5 +72,44 @@ for pair in "0.8.1 0.8.0" "0.9.0 0.8.0" "0.7.1 0.7.0"; do
 	run ${pair% *} ${pair#* }
 	check "$pair lässt die Sitzungen in Ruhe" '[ $rc = 0 ] && ! has end-web-sessions calls && ! has "neu anmelden" out'
 done
+
+all="api caddy pdfrender powersync worker"
+run 0.8.0 "" 0 --version 0.9.0 --no-backup
+check "Update legt auch PowerSync und Caddy neu an, nach der Migration" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ] && after "[0.9.0] compose run --rm -T migrate"'
+run 0.9.0 0.8.0
+check "Rückkehr legt auch PowerSync und Caddy neu an" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ]'
+sed -i.bak 's/^prev_alembic=.*/prev_alembic=0047/' "$tmp/deploy/.update-state"
+printf 'CLUBFORGE_IMAGE=registry.example.org/clubforge\nCLUBFORGE_VERSION=0.9.0\nCOMPOSE_FILE=compose.yaml\n' >"$tmp/deploy/.env"
+: >"$tmp/calls"
+update "$tmp/deploy" --rollback --downgrade
+check "… mit --downgrade erst nach dem Zurücksetzen der Datenbank" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ] && after "alembic downgrade 0047"'
+check "… das macht noch das neue Image, das alte kennt die Migrationen nicht" 'has "[0.9.0] compose run --rm -T migrate alembic downgrade 0047" calls'
+
+services="postgres migrate api worker web powersync powersync-sync"
+run 0.8.0 "" 0 --version 0.9.0 --no-backup
+check "PowerSync aufgeteilt, eigener Caddy: nur vorhandene Dienste, beide PowerSync" '[ $rc = 0 ] && [ "$(recreated)" = "api powersync powersync-sync worker" ]'
+services=kaputt
+run 0.8.0 "" 0 --version 0.9.0 --no-backup
+check "Compose nennt keine Dienste: Update bricht ab statt still nichts neu zu starten" '[ $rc != 0 ] && ! has "Update abgeschlossen" out'
+services="postgres migrate api worker pdfrender web powersync caddy"
+
+# Entwickler-Installation per Git
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+g() { git -C "$tmp/origin" -c user.name=Test -c user.email=test@example.org "$@"; }
+mkdir "$tmp/origin"
+cp -R "$tmp/src" "$tmp/origin/deploy"
+echo 0.8.0 >"$tmp/origin/VERSION"
+g init -q && g add -A && g commit -qm eins
+git clone -q "$tmp/origin" "$tmp/klon" 2>/dev/null
+echo 0.9.0 >"$tmp/origin/VERSION"
+g commit -qam zwei && g tag v0.9.0
+printf 'COMPOSE_FILE=compose.yaml\n' >"$tmp/klon/deploy/.env"
+: >"$tmp/calls"
+update "$tmp/klon/deploy" --ref v0.9.0 --no-backup
+check "Git: Update legt auch PowerSync und Caddy neu an, nach der Migration" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ] && after "compose run --rm -T migrate"'
+: >"$tmp/calls"
+sed -i.bak 's/^prev_alembic=.*/prev_alembic=0047/' "$tmp/klon/deploy/.update-state"
+update "$tmp/klon/deploy" --rollback --downgrade
+check "Git: Rückkehr auch, Datenbank vor dem Wechsel des Images" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ] && grep -q 0.8.0 "$tmp/klon/VERSION" && [ "$(line "alembic downgrade 0047")" -lt "$(line "tag clubforge:rollback")" ]'
 [ "$failed" = 0 ] || { echo "--- letzte Ausgabe"; cat "$tmp/out"; }
 exit "$failed"

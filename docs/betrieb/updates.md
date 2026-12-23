@@ -28,7 +28,8 @@ Was `update.sh` tut:
 2. **Backup** (`backup.sh`), damit es einen Rückweg gibt. (`--no-backup` überspringt das, nicht empfohlen.)
 3. Merkt sich Version, Datenbankversion und Backup in `deploy/.update-state`.
 4. Übernimmt die **Betriebsdateien aus dem neuen Image** (Compose-Dateien, Caddy, Zitadel, PowerSync, Skripte), trägt die neue
-   Version in `.env` ein, **migriert die Datenbank**, erneuert die Web-App und startet die Dienste neu.
+   Version in `.env` ein, **migriert die Datenbank**, erneuert die Web-App und startet die Dienste neu (auch PowerSync und Caddy,
+   die ihre Konfiguration nur beim Start lesen).
 5. Führt `check.sh` aus. Ist alles in Ordnung, ist das Update fertig; sonst weist es auf den Rückweg hin.
 
 **Lokale Dateien bleiben**: `.env`, `caddy/extra/*.caddy` und alles, was ihr in `branding/` selbst abgelegt oder geändert habt
@@ -46,11 +47,28 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
-## Von 0.7.0 auf die nächste Version
+## Von 0.7.0 und älter auf 0.8
 
-`update.sh` von 0.7.0 kann beim Übernehmen der Betriebsdateien abbrechen, mit Zeilen wie
-`tar: ./caddy: Cannot unlink: Directory not empty`. Bis dahin läuft die alte Version unverändert weiter. **Denselben Befehl noch
-einmal aufrufen**: Das neue Skript liegt dann schon da und führt das Update zu Ende. Dasselbe gilt nach einer Rückkehr auf 0.7.0.
+Dieses Update führt noch das alte Skript aus. Zwei Dinge sind deshalb von Hand zu tun:
+
+1. **Bricht es ab**, mit Zeilen wie `tar: ./caddy: Cannot unlink: Directory not empty` (gesehen mit GNU tar unter Debian 12, Debian 13
+   und Ubuntu 24.04): Die alte Version läuft weiter, die neuen Betriebsdateien liegen aber schon da. **Denselben Befehl gleich noch
+   einmal aufrufen**; jetzt läuft das neue Skript und führt das Update zu Ende. War `--announce` dabei, den zweiten Lauf ohne
+   `--announce` starten und das erste Wartungsfenster danach beenden: `./maintenance.sh close <ID>` (die ID nennt der erste
+   Lauf, sonst `./maintenance.sh list`).
+2. **Lief es beim ersten Mal durch**, laufen PowerSync und Caddy noch mit ihrer alten Konfiguration: Neue Spalten (in 0.8 die
+   Link-Vorschau) kommen nicht auf die Geräte. Ein zweiter Aufruf hilft nicht, er meldet „nichts zu tun“. Einmal:
+
+   ```bash
+   cd /opt/clubforge/deploy
+   sudo -u clubforge docker compose up -d --force-recreate powersync caddy
+   ```
+
+   Bei aufgeteiltem PowerSync alle seine Dienste nennen; ohne den mitgelieferten Caddy `caddy` weglassen.
+   Mehrfach aufrufen schadet nicht.
+
+PowerSync verarbeitet danach alle Daten neu; bis dahin zeigen Geräte „synchronisiert …“. Ab 0.8 legt `update.sh` beide Dienste bei
+jedem Update und bei jeder Rückkehr selbst neu an. Nach einer Rückkehr auf 0.7 gilt dieser Abschnitt beim nächsten Update wieder.
 
 ## Von 0.6.1 auf die nächste Version
 
@@ -249,10 +267,11 @@ Stellt Version und Betriebsdateien von vor dem letzten Update wieder her (das al
 startet neu. Die **Datenbank** ist davon getrennt zu betrachten:
 
 - Hat das Update keine Migration gebraucht, ist nichts weiter zu tun.
-- Hat es die Datenbank verändert, steht sie auf der neueren Version. Zwei Wege: `update.sh --rollback --downgrade` (macht die
-  Migrationen per `alembic downgrade` rückgängig; geht nur, wenn die Migrationen eine Rückführung haben) oder das **Backup von vor
-  dem Update zurückspielen** ([Wiederherstellen](backups.md#wiederherstellen), das Skript nennt den Pfad). Letzteres verliert
-  alles seit dem Update.
+- Hat es die Datenbank verändert, steht sie auf der neueren Version, und die alte startet damit nicht. Zwei Wege:
+  - `update.sh --rollback --downgrade` nimmt die Migrationen per `alembic downgrade` zurück (nur, wenn sie eine Rückführung haben).
+    `--downgrade` gehört gleich zum ersten Aufruf: Das macht noch das neue Image, nach dem Wechsel geht es nicht mehr.
+  - `update.sh --rollback` und danach das **Backup von vor dem Update zurückspielen** ([Wiederherstellen](backups.md#wiederherstellen),
+    das Skript nennt den Pfad). Bis dahin ist die App nicht erreichbar; alles seit dem Update geht verloren.
 
 Von 0.8 auf 0.7 zurück heißt außerdem: In der Web-App müssen sich alle neu anmelden, dort noch nicht gesendete Änderungen
 gehen verloren ([Versionen](../versionen.md#kompatibilität-app-und-server)). Das Skript weist darauf hin, wartet im Terminal

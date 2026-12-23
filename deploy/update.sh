@@ -6,7 +6,7 @@
 #   deploy/update.sh --version 0.3.0    auf eine bestimmte Version
 #   deploy/update.sh --rollback         zurück auf die vorige Version (Image und Betriebsdateien)
 # Weitere Optionen: --no-backup (nicht empfohlen), --downgrade (beim Rollback die Datenbank per alembic downgrade
-# zurücksetzen; ohne die Option bleibt sie stehen oder wird aus dem Backup wiederhergestellt, siehe Ausgabe),
+# zurücksetzen; ohne die Option bleibt sie stehen und muss aus dem Backup wiederhergestellt werden, siehe Ausgabe),
 # --announce DAUER (z. B. 10m): vorher ein Wartungsfenster ab jetzt + DAUER anlegen und so lange warten, damit die Apps es
 # synchronisieren; nach einem erfolgreichen Update wird es beendet, sonst um 30 Minuten verlängert (deploy/maintenance.sh).
 # --announce-window DAUER: Länge des Fensters (Standard 30m).
@@ -54,6 +54,8 @@ semver_re='^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
 cv="$(docker compose version --short 2>/dev/null || echo 0)"
 [ "$(printf '%s\n2.24.0\n' "${cv#v}" | sort -V | head -n 1)" = "2.24.0" ] || die "Docker Compose $cv ist zu alt (mindestens 2.24 nötig)"
 
+# Vor dem Wechsel aufrufen: Nur das neuere Image kennt die Migrationen, die zurückgenommen werden. Mit dem alten endet
+# alembic mit „Can't locate revision“.
 db_hint() { # db_hint <alembic vorher> <alembic jetzt> <Backup>
 	if [ -n "$1" ] && [ "$1" != "$2" ]; then
 		if [ "$downgrade" = 1 ]; then
@@ -61,8 +63,12 @@ db_hint() { # db_hint <alembic vorher> <alembic jetzt> <Backup>
 			dc run --rm -T migrate alembic downgrade "$1"
 		else
 			warn "Die Datenbank steht auf ${2:-?}, die alte Version erwartet $1."
-			warn "Entweder erneut mit --downgrade aufrufen (Datenbankstand wird per alembic zurückgesetzt) oder das Backup"
-			warn "von vor dem Update einspielen: deploy/restore.sh --identity SCHLÜSSEL ${3:-<Backup>}"
+			warn "Sie startet erst, wenn das Backup von vor dem Update eingespielt ist: deploy/restore.sh --identity SCHLÜSSEL ${3:-<Backup>}"
+			warn "Ohne Backup: jetzt abbrechen und mit --rollback --downgrade aufrufen. Nach dem Wechsel geht das nicht mehr."
+			if [ -t 0 ]; then
+				warn "Weiter in 10 Sekunden, Abbruch mit Strg+C …"
+				sleep 10
+			fi
 		fi
 	fi
 }
@@ -135,6 +141,20 @@ end_maintenance() {
 	return "$rc"
 }
 
+# Dienste neu anlegen, die Code aus dem Image oder eingebundene Dateien nutzen. PowerSync liest sync-config.yaml nur beim
+# Start, und das Caddyfile hängt als einzelne Datei am alten Inode: `up -d` allein ließe beide mit dem alten Stand laufen,
+# neue Sync-Spalten kämen nie an. Immer, auch ohne Änderung (kurzer Neustart). Erst nach der Datenbank aufrufen. Nur
+# Dienste, die es hier gibt: ein genannter Dienst mit abgeschaltetem Profil würde sonst gestartet.
+recreate_services() {
+	local all s list=()
+	all="$(dc config --services)" || die "Dienste nicht lesbar (docker compose config)"
+	for s in $all; do
+		case "$s" in api | worker | pdfrender | caddy | powersync | powersync-*) list+=("$s") ;; esac
+	done
+	[ ${#list[@]} -gt 0 ] || die "Keine Dienste zum Neustarten gefunden (docker compose config --services)"
+	dc up -d --force-recreate "${list[@]}"
+}
+
 make_backup() { # setzt $backup_dir
 	backup_dir=""
 	if [ "$backup" = 1 ]; then
@@ -182,11 +202,11 @@ if image_mode; then
 		docker image inspect "$pimg:$prev" >/dev/null 2>&1 || docker pull -q "$pimg:$prev" >/dev/null || die "Image $pimg:$prev nicht verfügbar"
 		image_verify "$pimg:$prev" "$prev"
 		end_web_sessions "$cur" "$prev"
-		switch_to "$prev"
 		db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
+		switch_to "$prev"
 		dc run --rm -T --no-deps web
 		dc up -d --remove-orphans
-		dc up -d --force-recreate api worker pdfrender caddy
+		recreate_services
 		"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || warn "Prüfung meldet Fehler"
 		exit 0
 	fi
@@ -221,7 +241,7 @@ if image_mode; then
 	dc run --rm -T --no-deps web
 	log "Dienste neu starten …"
 	dc up -d --remove-orphans
-	dc up -d --force-recreate api worker
+	recreate_services
 	if "$DEPLOY_DIR/check.sh" --wait 300 --no-dns; then
 		log "Update abgeschlossen: $version"
 	else
@@ -247,7 +267,7 @@ rebuild() { # Image bauen, Webexport erneuern, Dienste neu starten
 	dc run --rm -T --no-deps web
 	log "Dienste neu starten …"
 	dc up -d --remove-orphans
-	dc up -d --force-recreate api worker
+	recreate_services
 }
 
 if [ "$rollback" = 1 ]; then
@@ -260,11 +280,11 @@ if [ "$rollback" = 1 ]; then
 	cur="$(cat "$REPO_DIR/VERSION" 2>/dev/null || true)" prev="$(git_ show "$prev_ref:VERSION" 2>/dev/null || true)"
 	warn_web_sessions "$cur" "$prev"
 	end_web_sessions "$cur" "$prev"
+	db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
 	git_ checkout --detach -q "$prev_ref"
 	if docker image inspect "clubforge:rollback" >/dev/null 2>&1; then docker tag "clubforge:rollback" "$gitimg"; fi
-	db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
 	dc run --rm -T --no-deps web
-	dc up -d --force-recreate api worker caddy
+	recreate_services
 	"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || warn "Prüfung meldet Fehler"
 	exit 0
 fi
