@@ -420,11 +420,13 @@ def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):
         for title, body in bells:
             c.execute(text("""INSERT INTO notification (id, member_id, type, title, body)
                               VALUES (gen_random_uuid(), :t, 'pytest', :a, :b)"""), {"t": TOM, "a": title, "b": body})
-        for rule, body in (("pytest", name), ("digest", json.dumps({"items": [{"text": f"{name}: Hallo"}]}))):
+        # Die Zusammenfassung wartet noch: Den Inhalt verschickter leert der Worker nebenbei (digest.housekeeping)
+        for rule, status, body in (("pytest", "sent", name),
+                                   ("digest", "pending", json.dumps({"items": [{"text": f"{name}: Hallo"}]}))):
             c.execute(text("""INSERT INTO notification_delivery (id, member_id, rule_key, channel, title, body, status,
-                                                                 bundle_title)
-                              VALUES (gen_random_uuid(), :t, :r, 'mail', :n, :b, 'sent', :n)"""),
-                      {"t": TOM, "r": rule, "n": f"Neue Nachricht von {name}", "b": body})
+                                                                 not_before, bundle_title)
+                              VALUES (gen_random_uuid(), :t, :r, 'mail', :n, :b, :s, now() + interval '1 day', :n)"""),
+                      {"t": TOM, "r": rule, "n": f"Neue Nachricht von {name}", "b": body, "s": status})
     r = client.post("/api/v1/me/deletion-request", json={"erase_messages": True, "note": words},
                     headers=bearer(token_for(mid)))
     assert r.status_code == 200
