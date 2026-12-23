@@ -45,6 +45,22 @@ Lokal in Docker durchgespielt (Teile davon inzwischen auch auf Hetzner, siehe zw
 - `update.sh` von 0.1.0 auf 0.1.1 und mit `--rollback` zurück (eigene `.env`, `caddy/extra/` und Logos blieben).
 - Server-Tests (244) und End-zu-Ende-Tests (42) gegen den Stack aus dem Image.
 
+## 23.12.2026: Update von 0.7.0 auf 0.8, zurück und Wiederherstellung (lokal, abgeschottete Installation)
+
+Das veröffentlichte 0.7.0 im Betrieb mit öffentlichen Adressen (Docker in Docker, arm64), Testverein mit 400 Mitgliedern und
+100.000 Nachrichten. 0.8 war der Stand vor dem Release. Nach jedem Schritt verglichen: Zahl der Mitglieder, Nachrichten und Zusagen,
+Prüfsummen über die Inhalte, laufende Images, Datenbankversion, Sync-Regeln und Caddyfile im Dienst.
+
+| | |
+|---|---|
+| `update.sh` | Beim ersten Aufruf bricht das Skript von 0.7.0 mit `tar: Cannot unlink` ab, die Installation läuft unverändert weiter. Derselbe Befehl noch einmal: 0.8 läuft, `check.sh` in Ordnung, keine Daten verändert. Dauer 48 Sekunden mit Backup |
+| `--rollback` ohne Angabe | bricht ab und nennt beide Wege, nichts verändert |
+| `--rollback --downgrade` | zurück auf 0.7.0 in 40 Sekunden, alle Daten erhalten, danach erneutes Update auf 0.8 |
+| `--rollback --with-backup`, `restore.sh` | `--verify` bestanden; danach genau der Stand vor dem Update, Änderungen seit dem Backup sind wie angekündigt weg |
+
+Dazu eine Testinstanz auf einem Raspberry Pi (arm64, 8 GB RAM, eigene `compose.yaml`, 80 fiktive Mitglieder) von 0.6.1 auf 0.8 gebracht:
+Migrationen 0046 bis 0054 liefen durch, Inhalte gleich, der Sync war nach etwa 10 Sekunden neu aufgebaut.
+
 ## Noch nicht auf echter Hardware erprobt
 
 - `update.sh` auf einem Hetzner-Server (folgt mit dem nächsten Release, für ein Update braucht es eine zweite veröffentlichte Version).
