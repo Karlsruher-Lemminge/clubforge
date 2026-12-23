@@ -122,6 +122,23 @@ export interface QuickRow {
   url?: string;
 }
 
+/**
+ * Suchtreffer, dessen Text zugeklappt bleibt wie im Chat (F-CHAT-06 AK3, F-CHAT-08 AK2): von einer blockierten Person oder
+ * selbst gemeldet. Liefert den Katalogschlüssel der Zeile, die stattdessen dasteht; `file` ist der Anhang eines Dateitreffers.
+ */
+export function foldedHit(
+  h: { type: string; id: string; author_id?: string | null },
+  file: { owner_type: string; owner_id: string; created_by: string | null } | undefined,
+  hidden: { blocked: ReadonlySet<string>; reported: ReadonlySet<string> },
+): string | null {
+  const own = h.type === 'file' && (file?.owner_type === 'message' || file?.owner_type === 'news_post') ? file : undefined;
+  const author = h.type === 'message' || h.type === 'news' ? h.author_id : own?.created_by;
+  if (author && hidden.blocked.has(author)) return h.type === 'news' ? 'content.news.blocked' : h.type === 'file' ? 'content.blockedFile' : 'content.blockedMessage';
+  if (h.type === 'message' && hidden.reported.has(h.id)) return 'content.reportedMessage';
+  if (own?.owner_type === 'message' && hidden.reported.has(own.owner_id)) return 'content.reportedFile';
+  return null;
+}
+
 export interface QuickSection {
   kind: QuickKind | 'server';
   rows: QuickRow[];

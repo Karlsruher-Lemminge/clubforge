@@ -89,6 +89,7 @@ import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { AttachmentRow } from './attachments';
+import { useModules } from './club-config';
 import { useMe } from './session';
 
 export interface UpcomingRow extends RideSummary {
@@ -882,12 +883,14 @@ export function useLocalSearch(words: string[], f: SearchFilters) {
   const params = [w, since, until, f.author ?? null, f.rudel ?? null, nowIso];
   const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params);
   const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params);
+  // Abgeschaltetes Modul: Die Daten bleiben auf dem Gerät, der Server sucht sie nicht mehr
+  const on = useModules().news;
   const news = useQuery<LocalNewsHit>(Q_LOCAL_SEARCH_NEWS, [...params, me]);
   // Bis zur Antwort auf den neuen Begriff stehen noch die Zeilen des vorigen da
   const fetching = occurrences.isFetching || messages.isFetching || news.isFetching;
   return useMemo(
-    () => ({ occurrences: occurrences.data, messages: messages.data, news: news.data, fetching }),
-    [occurrences.data, messages.data, news.data, fetching],
+    () => ({ occurrences: occurrences.data, messages: messages.data, news: on ? news.data : [], fetching }),
+    [occurrences.data, messages.data, news.data, on, fetching],
   );
 }
 
@@ -903,8 +906,9 @@ export function useSearchContext(ids: { occurrences: string[]; conversations: st
   const files = useQuery<AttachmentRow>(Q_SEARCH_ATTACHMENTS, [JSON.stringify(ids.files)]).data;
   const members = useMemberNames(ids.members).data;
   const blocks = useMyBlocks().data;
+  const reported = useReportedTargets('message');
   return useMemo(
-    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members), blocked: new Set(blocks.map((b) => b.member_id)) }),
-    [occ, conv, rides, files, members, blocks],
+    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members), blocked: new Set(blocks.map((b) => b.member_id)), reported }),
+    [occ, conv, rides, files, members, blocks, reported],
   );
 }

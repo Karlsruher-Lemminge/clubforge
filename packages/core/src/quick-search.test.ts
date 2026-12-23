@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { currentKey, isApple, isQuickKey, matchEntries, moveKey, QUICK_LIMIT, QUICK_PAGES, type QuickRow, quickSections } from './quick-search';
+import { currentKey, foldedHit, isApple, isQuickKey, matchEntries, moveKey, QUICK_LIMIT, QUICK_PAGES, type QuickRow, quickSections } from './quick-search';
 
 const key = (over: Partial<Parameters<typeof isQuickKey>[0]> = {}) => ({ key: 'k', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
 
@@ -103,5 +103,25 @@ describe('Auswahl', () => {
     expect(moveKey(['a', 'b', 'c'], 'a', -1)).toBe('c');
     expect(moveKey(['a', 'b', 'c'], null, 1)).toBe('a');
     expect(moveKey([], null, 1)).toBeNull();
+  });
+});
+
+describe('zugeklappte Treffer', () => {
+  const hidden = { blocked: new Set(['X']), reported: new Set(['m1']) };
+  const file = (owner_type: string, created_by: string, owner_id = 'm9') => ({ owner_type, owner_id, created_by });
+
+  it('blockierte Personen: Nachricht, Neuigkeit und Datei daraus; Termine und andere Personen bleiben', () => {
+    expect(foldedHit({ type: 'message', id: 'm2', author_id: 'X' }, undefined, hidden)).toBe('content.blockedMessage');
+    expect(foldedHit({ type: 'news', id: 'n1', author_id: 'X' }, undefined, hidden)).toBe('content.news.blocked');
+    expect(foldedHit({ type: 'file', id: 'f1' }, file('message', 'X'), hidden)).toBe('content.blockedFile');
+    expect(foldedHit({ type: 'file', id: 'f1' }, file('event', 'X'), hidden)).toBeNull();
+    expect(foldedHit({ type: 'event', id: 'e1', author_id: 'X' }, undefined, hidden)).toBeNull();
+    expect(foldedHit({ type: 'message', id: 'm2', author_id: 'Y' }, undefined, hidden)).toBeNull();
+  });
+
+  it('selbst gemeldet: die Nachricht und ihre Dateien', () => {
+    expect(foldedHit({ type: 'message', id: 'm1', author_id: 'Y' }, undefined, hidden)).toBe('content.reportedMessage');
+    expect(foldedHit({ type: 'file', id: 'f1' }, file('message', 'Y', 'm1'), hidden)).toBe('content.reportedFile');
+    expect(foldedHit({ type: 'file', id: 'f1' }, undefined, hidden)).toBeNull();
   });
 });

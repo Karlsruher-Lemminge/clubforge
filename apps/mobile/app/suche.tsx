@@ -22,6 +22,7 @@ import {
   fmtDayLong,
   fmtDistance,
   fmtTime,
+  foldedHit,
   hasFilters,
   highlightParts,
   localDate,
@@ -451,17 +452,15 @@ function FileHit({ h, a, words }: { h: Hit; a?: AttachmentRow; words: string[] }
   );
 }
 
-/** Treffer von einer blockierten Person: zugeklappt wie im Chat und bei den Neuigkeiten, ohne Name, Titel und Ausschnitt. */
-function BlockedHit({ h }: { h: Hit }) {
+/** Treffer von einer blockierten Person oder selbst gemeldet: zugeklappt wie im Chat, ohne Name, Titel und Ausschnitt. */
+function FoldedHit({ h, label }: { h: Hit; label: string }) {
   const { t: tr } = useI18n();
   const s = useTextStyles();
-  const [icon, label] =
-    h.type === 'news' ? [Newspaper, tr('content.news.blocked')] : h.type === 'file' ? [FileText, tr('content.blockedFile')] : [MessageCircle, tr('content.blockedMessage')];
   return (
     <HitRow testID="search-hit-blocked" to={hitTarget(h)}>
-      <IconBox icon={icon as IconType} />
+      <IconBox icon={h.type === 'news' ? Newspaper : h.type === 'file' ? FileText : MessageCircle} />
       <View style={styles.main}>
-        <Text style={s.sub}>{label as string}</Text>
+        <Text style={s.sub}>{tr(label)}</Text>
       </View>
     </HitRow>
   );
@@ -505,9 +504,8 @@ function ItemView({ it, ctx, words, localWords, nowIso }: { it: Item; ctx: Conte
   if ('person' in it) return <PersonHit p={it.person} words={localWords} />;
   if ('rudel' in it) return <GroupHit r={it.rudel} words={localWords} />;
   const h = it.hit;
-  const file = h.type === 'file' ? ctx.files.get(h.id) : undefined;
-  const author = h.type === 'message' || h.type === 'news' ? h.author_id : file && (file.owner_type === 'message' || file.owner_type === 'news_post') ? file.created_by : null;
-  if (author && ctx.blocked.has(author)) return <BlockedHit h={h} />;
+  const folded = foldedHit(h, ctx.files.get(h.id), ctx);
+  if (folded) return <FoldedHit h={h} label={folded} />;
   switch (h.type) {
     case 'event':
       return <EventHit h={h} o={h.occurrence_id ? ctx.occurrences.get(h.occurrence_id) : undefined} words={words} nowIso={nowIso} />;

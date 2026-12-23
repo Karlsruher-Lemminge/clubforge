@@ -14,6 +14,7 @@ import {
   fmtDay,
   fmtDayLong,
   fmtTime,
+  foldedHit,
   matchEntries,
   moveKey,
   Q_EXT_MENU,
@@ -31,7 +32,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../club-config';
-import { type DirectoryRow, useDirectory, useDiscoverRudel, useIsClubAdmin, useLocalSearch, useMemberNames, useMyRudel } from '../data';
+import { type DirectoryRow, useDirectory, useDiscoverRudel, useIsClubAdmin, useLocalSearch, useMyRudel, useSearchContext } from '../data';
 import { useI18n } from '../i18n';
 import { deviceHits, type Hit, hitTarget, useServerSearch } from '../search';
 import { useMe } from '../session';
@@ -112,7 +113,7 @@ function useEntries(): Entry[] {
 }
 
 /** Zeilen zum Begriff; `pending`, solange die lokale Datenbank noch zum vorigen Begriff antwortet. */
-function useQuickResults(typed: string): { sections: QuickSection[]; pending: boolean; searching: boolean; offline: boolean } {
+function useQuickResults(typed: string): { sections: QuickSection[]; pending: boolean; searching: boolean; failed: boolean; offline: boolean } {
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const modules = useModules();
@@ -137,19 +138,26 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
   }, [local, words]);
   // Was das Gerät auch hat, aber wegen der Grenze nicht zeigt, soll nicht als Fund des Servers erscheinen
   const extra = useMemo(() => remote.filter((h) => !device.keys.has(`${h.type}-${h.id}`)), [remote, device]);
-  const authors = useMemo(() => [...new Set([...device.shown, ...extra].map((h) => h.author_id).filter((x): x is string => !!x))], [device, extra]);
-  const names = useMemberNames(authors).data;
+  const ids = useMemo(() => {
+    const all = [...device.shown, ...extra];
+    return { occurrences: [], conversations: [], rides: [], files: all.filter((h) => h.type === 'file').map((h) => h.id), members: [...new Set(all.map((h) => h.author_id).filter((x): x is string => !!x))] };
+  }, [device, extra]);
+  const ctx = useSearchContext(ids);
 
   const row = (h: Hit): QuickRow | null => {
     const href = hitTarget(h);
     if (!href) return null;
-    const by = names.find((n) => n.id === h.author_id)?.display_name;
+    const key = `${h.type}-${h.id}`;
+    const folded = foldedHit(h, ctx.files.get(h.id), ctx);
+    if (folded) return { key, kind: h.type, title: tr(folded), href };
+    const by = h.author_id ? ctx.members.get(h.author_id)?.display_name : undefined;
     const day = h.at ? (h.type === 'event' ? `${fmtDayLong(h.at, dl, 'other')}, ${fmtTime(h.at, dl)}` : fmtDay(h.at, dl)) : '';
-    return { key: `${h.type}-${h.id}`, kind: h.type, title: h.title || h.snippet, sub: by && day ? tr('quick.by', { name: by, day }) : by || day || undefined, href };
+    // Der Server nennt jede Nachricht nur „Nachricht“, der Ausschnitt sagt mehr
+    return { key, kind: h.type, title: (h.type === 'message' ? h.snippet : '') || h.title || h.snippet, sub: by && day ? tr('quick.by', { name: by, day }) : by || day || undefined, href };
   };
   const rowsOf = (hits: Hit[]) => hits.map(row).filter((r) => r !== null);
 
-  if (!typed) return { sections: [{ kind: 'page', rows: entries.filter((e) => e.kind === 'page').slice(0, START_PAGES) }], pending: false, searching: false, offline: !online };
+  if (!typed) return { sections: [{ kind: 'page', rows: entries.filter((e) => e.kind === 'page').slice(0, START_PAGES) }], pending: false, searching: false, failed: false, offline: !online };
   const groups = [...mine, ...discover]
     .filter((r, i, a) => a.findIndex((x) => x.id === r.id) === i && r.kind !== 'all_members' && !r.archived_at)
     .map((r): Entry => ({ key: `rudel-${r.id}`, kind: 'group', title: r.name, href: `/rudel/${r.id}` }));
@@ -163,6 +171,7 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
     sections: quickSections(rows, rowsOf(extra)),
     pending: deep && (settled !== typed || local.fetching || people.isFetching),
     searching: deep && server.searching,
+    failed: deep && online && server.failed && !server.searching,
     offline: !online,
   };
 }
@@ -177,7 +186,7 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
   // Enter vor dem Ergebnis: geöffnet wird erst, was zum getippten Begriff gehört
   const [enter, setEnter] = useState(false);
   const typed = q.trim();
-  const { sections, pending, searching, offline } = useQuickResults(typed);
+  const { sections, pending, searching, failed, offline } = useQuickResults(typed);
 
   const all: QuickRow | null = typed.length >= 2 ? { key: ALL, kind: 'page', title: tr('quick.all', { q: typed }), href: `/suche?q=${encodeURIComponent(typed)}` } : null;
   const found = sections.flatMap((s) => s.rows);
@@ -232,7 +241,7 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
   const label = (kind: QuickSection['kind']) =>
     kind === 'person' ? terms.member.other : kind === 'group' ? terms.group.other : kind === 'event' ? terms.event.other : tr(`quick.kind.${kind}`);
   const busy = pending || searching;
-  const status = found.length ? tr('quick.count', { count: found.length }) : busy ? tr('quick.searching') : tr('quick.none');
+  const status = found.length ? tr('quick.count', { count: found.length }) : busy ? tr('quick.searching') : failed ? '' : tr('quick.none');
 
   const option = (r: QuickRow) => {
     const on = r.key === current;
@@ -307,7 +316,11 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
               ))}
               {all ? option(all) : null}
             </View>
-            {typed && !found.length && !busy ? (
+            {failed ? (
+              <Text testID="quick-search-failed" role="alert" style={[styles.note, { color: t.danger }]}>
+                {tr('quick.failed')}
+              </Text>
+            ) : typed && !found.length && !busy ? (
               <Text testID="quick-search-none" style={styles.note}>
                 {tr('quick.noneHint')}
               </Text>

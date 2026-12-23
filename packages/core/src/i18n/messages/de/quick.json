@@ -14,6 +14,7 @@
   "noneHint": "Nichts gefunden. Probier einen anderen Begriff, zum Beispiel nur einen Wortteil.",
   "searching": "sucht …",
   "offline": "Keine Verbindung: gesucht wird nur auf diesem Gerät.",
+  "failed": "Die Suche beim Server hat nicht geklappt: gesucht wurde nur auf diesem Gerät.",
   "all": "Alle Treffer für „{q}“",
   "external": "öffnet {host}",
   "by": "{name}, {day}",

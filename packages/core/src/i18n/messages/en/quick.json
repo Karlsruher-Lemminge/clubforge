@@ -14,6 +14,7 @@
   "noneHint": "Nothing found. Try another term, for example just part of a word.",
   "searching": "searching …",
   "offline": "No connection: searching this device only.",
+  "failed": "Searching the server failed: only this device was searched.",
   "all": "All results for “{q}”",
   "external": "opens {host}",
   "by": "{name}, {day}",
