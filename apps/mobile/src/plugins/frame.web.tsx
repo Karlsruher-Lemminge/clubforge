@@ -24,7 +24,7 @@ type Open = { id: number } & (
 type Toast = { text: string; kind: 'info' | 'success' | 'error' };
 
 const TOAST_MS = 6000;
-const ENDED = { left: 'plugins.page.left', outdated: 'plugins.page.outdated', gone: 'plugins.page.missing' } as const;
+const ENDED = { left: 'plugins.page.left', outdated: 'plugins.page.outdated', gone: 'plugins.page.missing', stolen: 'plugins.page.stolen' } as const;
 
 export function PluginFrame({ plugin, page, name, title, target }: PluginFrameProps) {
   const t = useTheme();
@@ -33,7 +33,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
   const box = useRef<View>(null);
   const host = useRef<PluginHost | null>(null);
   const [run, setRun] = useState(0);
-  const [ended, setEnded] = useState<'left' | 'outdated' | 'gone' | null>(null);
+  const [ended, setEnded] = useState<keyof typeof ENDED | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
 
@@ -103,6 +103,8 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
     return () => clearTimeout(timer);
   }, [toast]);
 
+  /** Erst das Nein, dann schließen: Es gilt auch nach „Neu laden“ */
+  const stolen = (no: () => void) => () => (no(), setEnded('stolen'), host.current?.close());
   const asking = { name, publisher: plugin.publisher };
   return (
     <View style={{ flex: 1 }}>
@@ -123,8 +125,8 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
           <Text style={{ fontSize: FS.md, color: toast.kind === 'error' ? t.danger : t.text }}>{tr('plugins.page.toast', { name, text: toast.text })}</Text>
         </Pressable>
       ) : null}
-      {open?.kind === 'consent' ? <ConsentDialog key={open.id} plugin={asking} ask={open.ask} onAnswer={open.answer} /> : null}
-      {open?.kind === 'external' ? <ExternalDialog key={open.id} plugin={asking} url={open.url} onAnswer={open.answer} /> : null}
+      {open?.kind === 'consent' ? <ConsentDialog key={open.id} plugin={asking} ask={open.ask} onAnswer={open.answer} onStolen={stolen(() => open.answer(null))} /> : null}
+      {open?.kind === 'external' ? <ExternalDialog key={open.id} plugin={asking} url={open.url} onAnswer={open.answer} onStolen={stolen(() => open.answer(false))} /> : null}
     </View>
   );
 }

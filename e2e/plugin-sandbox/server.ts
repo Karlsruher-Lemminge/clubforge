@@ -95,6 +95,8 @@ const FILES: Record<string, [string, () => string | Buffer]> = {
   'bild.png': ['image/png', () => PIXEL],
   'bild.svg': ['image/svg+xml', () => '<svg xmlns="http://www.w3.org/2000/svg"><script href="klassisch.js"/><script>document.documentElement.setAttribute("lief", "1")</script></svg>'],
   'bruecke.html': ['text/html; charset=utf-8', () => '<!doctype html><pre id="ergebnis"></pre><button id="weg">weg</button><script type="module" src="bruecke.js"></script>'],
+  'frage.html': ['text/html; charset=utf-8', () => `<!doctype html>${['ruhig', 'blockiert', 'dieb', 'einmal'].map((id) => `<button id="${id}">${id}</button>`).join('')}<script type="module" src="frage.js"></script>`],
+  'frage.js': ['text/javascript', () => ASKING_JS],
   'bruecke.js': ['text/javascript', () => PLUGIN_JS],
 };
 
@@ -119,6 +121,31 @@ const BRIDGE_JS = `
     handlers: { 'ui.toast': async (p) => (window.aufrufe.push(p.text), {}) },
     onClose: (r) => { window.zu = r; },
   });`;
+/** Dialog über dem Rahmen mit dem Schutz der App (packages/plugin-host/src/guard.ts); fragen kann nur das Plugin */
+const ASK_PAGE = `<!doctype html><title>Frage</title><button id="vorher">vorher</button><iframe sandbox="allow-scripts" src="/plugins/voll/1.0.0/frage.html" width="600" height="400"></iframe>
+  <script type="module" src="/frage.js"></script>`;
+const ASK_JS = `
+  import { guardQuestion } from '/plugin-host/guard.js';
+  window.stand = { ja: 0, nein: 0, gestohlen: 0, bereit: 0 };
+  addEventListener('message', () => {
+    const d = document.createElement('div');
+    d.id = 'frage';
+    d.style = 'position:fixed;inset:0;background:#fff';
+    d.innerHTML = '<h1 tabindex="-1">Frage</h1><button id="ja" disabled>Ja</button> <button id="nein">Nein</button>';
+    document.body.append(d);
+    const ende = (was) => { window.stand[was]++; stop(); d.remove(); };
+    const stop = guardQuestion({ box: d, heading: d.querySelector('h1'), onReady: () => { window.stand.bereit++; d.querySelector('#ja').disabled = false; }, onStolen: () => ende('gestohlen') });
+    d.querySelector('#ja').onclick = () => ende('ja');
+    d.querySelector('#nein').onclick = () => ende('nein');
+  });`;
+const ASKING_JS = `
+  const blockiere = (ms) => { const ende = performance.now() + ms; while (performance.now() < ende); };
+  const frag = () => parent.postMessage('frage', '*');
+  const an = (id, f) => { document.getElementById(id).onclick = f; };
+  an('ruhig', frag);
+  an('blockiert', () => { frag(); setTimeout(() => { for (let i = 0; i < 3; i++) setTimeout(() => blockiere(1300), i * 1320); }, 150); });
+  an('dieb', () => { frag(); setInterval(() => document.getElementById('dieb').focus(), 30); });
+  an('einmal', () => { frag(); setTimeout(() => document.getElementById('einmal').focus(), 200); });`;
 const PLUGIN_JS = `
   import { connect } from './sdk/index.js';
   const b = await connect();
@@ -186,6 +213,8 @@ function app(req: IncomingMessage, res: ServerResponse) {
     return send(200, { ...cors, 'Content-Type': 'application/json' }, JSON.stringify({ auth: req.headers.authorization ?? null, cookie: req.headers.cookie ?? null }));
   }
   if (url.pathname === '/bruecke') return send(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': APP_CSP }, BRIDGE_PAGE);
+  if (url.pathname === '/frage') return send(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': APP_CSP }, ASK_PAGE);
+  if (url.pathname === '/frage.js') return send(200, { 'Content-Type': 'text/javascript' }, ASK_JS);
   if (url.pathname === '/bruecke.js') return send(200, { 'Content-Type': 'text/javascript' }, BRIDGE_JS);
   const module = /^\/(plugin-sdk|plugin-host|plugins\/voll\/1\.0\.0\/sdk)\/(\w+)\.js$/.exec(url.pathname);
   if (module) {

@@ -55,6 +55,7 @@ on('eigen', () => call('ui.openExternal', { url: new URL('/profil', location.hre
 // Die ganze Fläche fragt schon beim Drücken; so legt ein Plugin seinen Dialog unter einen Doppelklick
 for (const [id, method, params] of [['falle-token', 'identity.token', {}], ['falle-link', 'ui.openExternal', { url: 'https://example.org/falle' }]])
   on(id, async () => (addEventListener('pointerdown', () => call(method, params).then(() => show('falle', 'ja'), (x) => show('falle', 'Fehler ' + x.message)), { once: true, capture: true }), 'bereit'));
+on('dieb', async () => (setInterval(() => document.getElementById('dieb').focus(), 30), 'läuft'));
 on('zwei-links', async () => { for (const n of [1, 2]) await call('ui.openExternal', { url: 'https://example.org/' + n }); return 'beide'; });
 on('anlegen', async () => { const r = await call('records.put', { collection: 'groesse', owner: { type: 'member' }, data: { wert: 'M' } }); return [r.mine, r.author === null, r.owner.id === null]; });
 on('eigene', async () => (await call('records.list', { collection: 'groesse', mine: true })).records.map((r) => [r.mine, r.data.wert]));
@@ -65,7 +66,7 @@ parent.postMessage({ clubforge: 'plugin', type: 'hello', versions: [1], nonce: c
 `;
 
 const page = (extra = '') =>
-  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'weiter', 'api', 'eigen', 'falle-token', 'falle-link', 'zwei-links', 'anlegen', 'eigene'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
+  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'weiter', 'api', 'eigen', 'falle-token', 'falle-link', 'zwei-links', 'dieb', 'anlegen', 'eigene'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
 
 const manifest = (slug: string) => ({
   manifest: 1, id: slug, version: '1.0.0', min_clubforge: '0.1.0', name: { de: 'Probe', en: 'Probe' },
@@ -269,6 +270,27 @@ for (const { was, knopf, dialog, ja } of [
     expect.soft(tabs, 'nichts geöffnet').toEqual([]);
     await expect.soft(p.getByTestId(ja), 'nach Dauerklicken gesperrt').toBeDisabled({ timeout: 100 });
     await unanswered();
+
+    // Mit Tab mehrmals im Kreis: Der Fokus bleibt im Dialog, und das Plugin gilt nicht als Störer
+    await open();
+    await frame.locator(`#${knopf}`).click();
+    await box.waitFor();
+    for (let i = 0; i < 12; i++) await p.keyboard.press(i < 8 ? 'Tab' : 'Shift+Tab');
+    await p.waitForTimeout(200);
+    await expect.soft(box, 'Tab beendet nichts').toBeVisible({ timeout: 2000 });
+
+    // Holt das Plugin den Fokus immer wieder, ist Schluss: Nein, auch nach „Neu laden“
+    await open();
+    await frame.locator('#dieb').click();
+    await frame.locator(`#${knopf}`).click();
+    await expect(p.getByTestId('plugin-ended')).toContainText('Zugestimmt wurde nichts.');
+    await expect(box).toHaveCount(0);
+    await expect(p.getByTestId('plugin-frame').locator('iframe')).toHaveCount(0);
+    expect.soft(tabs, 'nichts geöffnet').toEqual([]);
+    await p.getByTestId('plugin-reload').click();
+    await frame.locator(`#${knopf}`).click();
+    await expect(frame.locator(`#${knopf}-out`)).toHaveText(/^Fehler /);
+    await expect(box).toHaveCount(0);
 
     // Vor der Freigabe gedrückt, danach losgelassen
     await open();

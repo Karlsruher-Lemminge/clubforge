@@ -16,7 +16,7 @@ import { useConsentTerms } from './data';
 
 type Asking = AskDialogProps['plugin'];
 
-export function ConsentDialog({ plugin, ask, onAnswer }: { plugin: Asking; ask: ConsentAsk; onAnswer: (extra: string[] | null) => void }) {
+export function ConsentDialog({ plugin, ask, onAnswer, onStolen }: { plugin: Asking; ask: ConsentAsk; onStolen: () => void; onAnswer: (extra: string[] | null) => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const terms = useConsentTerms();
@@ -27,6 +27,7 @@ export function ConsentDialog({ plugin, ask, onAnswer }: { plugin: Asking; ask: 
       testID="plugin-consent"
       title={tr('plugins.consent.title', { name: plugin.name })}
       plugin={plugin}
+      onStolen={onStolen}
       confirm={{ testID: 'plugin-consent-allow', label: tr('plugins.consent.allow'), onPress: () => onAnswer(extra) }}
       cancel={{ testID: 'plugin-consent-deny', label: tr('plugins.consent.deny'), onPress: () => onAnswer(null) }}
     >
@@ -58,7 +59,7 @@ export function ConsentDialog({ plugin, ask, onAnswer }: { plugin: Asking; ask: 
   );
 }
 
-export function ExternalDialog({ plugin, url, onAnswer }: { plugin: Asking; url: string; onAnswer: (opened: boolean) => void }) {
+export function ExternalDialog({ plugin, url, onAnswer, onStolen }: { plugin: Asking; url: string; onStolen: () => void; onAnswer: (opened: boolean) => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
@@ -66,6 +67,7 @@ export function ExternalDialog({ plugin, url, onAnswer }: { plugin: Asking; url:
       testID="plugin-external"
       title={tr('plugins.external.title')}
       plugin={plugin}
+      onStolen={onStolen}
       // Öffnen im Tippen selbst, sonst hält der Browser es für ein Pop-up
       confirm={{ testID: 'plugin-external-open', label: tr('plugins.external.open'), onPress: () => (void Linking.openURL(url), onAnswer(true)) }}
       cancel={{ testID: 'plugin-external-cancel', label: tr('common.cancel'), onPress: () => onAnswer(false) }}

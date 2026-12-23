@@ -56,6 +56,7 @@
     "open": "Seite öffnen"
   },
   "page": {
+    "stolen": "Das Plugin wurde beendet. Es hat die Frage auf dem Bildschirm immer wieder gestört. Zugestimmt wurde nichts.",
     "missing": "Diese Seite gibt es nicht, oder das Plugin ist abgeschaltet.",
     "unsupported": "Diese Seite kann die App noch nicht anzeigen.",
     "browserOnly": "Diese Seite gibt es nur im Browser. Öffne dazu die Webseite deines Vereins und melde dich dort an.",

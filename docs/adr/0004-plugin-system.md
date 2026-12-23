@@ -80,11 +80,13 @@ auch weitergeben“; `connect_hosts` ist kein Beweis für das Gegenteil. Die Tes
 ### Dialoge gegen Erschleichen
 
 Das Plugin bestimmt, wann ein Dialog der App erscheint, und kennt seine Lage. In allen drei Browsern stimmte das zweite Enter oder der zweite Klick eines Doppelklicks zu. Jede Frage läuft deshalb
-über `AskDialog` (`apps/mobile/src/plugins/ask-dialog.tsx`), auch die Bestätigung von `act.run`: Fokus auf der Überschrift, Zustimmen erst nach einer Sekunde ohne Tastendruck und Klick, gehaltene Tasten zählen nicht,
+über `AskDialog` (`apps/mobile/src/plugins/ask-dialog.tsx`), auch die Bestätigung von `act.run`: Fokus auf der Überschrift, Zustimmen erst nach einer Sekunde ohne Tastendruck, Klick und blockierten Thread, gehaltene Tasten zählen nicht (`packages/plugin-host/src/guard.ts`),
 Herausgeber fest über der Überschrift. Ein Nein gilt bis zum Neuladen, sonst fragte das Plugin, bis jemand nachgibt.
 
-**Bleibt:** Ein Plugin kann den Fokus alle paar Millisekunden in seinen Rahmen zurückholen. Zustimmen lässt sich so nichts, der Dialog ist dann aber mit der Tastatur nicht zu bedienen. `inert` am Rahmen hilft in
-keinem der drei Browser, `display: none` nur in Chromium und Firefox. Wer länger als eine Sekunde zwischen zwei Klicks wartet, kann ebenfalls noch versehentlich zustimmen.
+Holt das Plugin den Fokus bei offenem Dialog in seinen Rahmen, geht er zurück auf die Überschrift. Beim dritten Mal schließt die App den Rahmen und wertet die Frage als Nein. `inert`, `visibility` und `display`
+am Rahmen halten es nicht in jedem Browser ab.
+
+**Bleibt:** Wer länger als eine Sekunde zwischen zwei Klicks wartet, kann noch versehentlich zustimmen.
 
 ### Rahmen in der Desktop-App
 

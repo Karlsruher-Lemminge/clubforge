@@ -56,6 +56,7 @@
     "open": "Open page"
   },
   "page": {
+    "stolen": "The plugin was closed. It kept interfering with the question on the screen. Nothing was agreed to.",
     "missing": "This page does not exist, or the plugin is switched off.",
     "unsupported": "The app cannot show this page yet.",
     "browserOnly": "This page is only available in the browser. Open your club's website and sign in there.",

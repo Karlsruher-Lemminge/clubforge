@@ -233,3 +233,59 @@ test('SDK und Host verbinden sich; ein zweites Dokument beendet die Brücke', as
   await expect.poll(() => page.evaluate('window.zu')).toBe('second_document');
   await expect(page.locator('iframe')).toHaveCount(0);
 });
+
+/** Der Dialog der App in allen drei Browsern: In Firefox und WebKit teilt sich der Rahmen den Thread mit ihr */
+test.describe('Frage eines Plugins', () => {
+  const stand = (page: Page) => page.evaluate('window.stand') as Promise<Record<'ja' | 'nein' | 'gestohlen' | 'bereit', number>>;
+  const ask = async (page: Page, how: string) => {
+    await page.goto(`${APP}/frage`);
+    await page.frameLocator('iframe').locator(`#${how}`).click();
+    await expect(page.locator('#frage h1')).toBeFocused();
+  };
+
+  test('ein blockierter Thread erschleicht kein Ja', async ({ page }) => {
+    for (const offset of [0, 80, 160]) {
+      await ask(page, 'blockiert');
+      const at = (await page.locator('#ja').boundingBox())!;
+      await page.waitForTimeout(offset);
+      // Nicht auf den einzelnen Klick warten: Er kommt erst an, wenn der Thread wieder frei ist
+      const clicks: Promise<void>[] = [];
+      for (let i = 0; i < 24; i++) {
+        clicks.push(page.mouse.click(at.x + at.width / 2, at.y + at.height / 2));
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      await Promise.all(clicks);
+      expect((await stand(page)).ja, `Versatz ${offset}`).toBe(0);
+      // Gegenprobe: danach genügt ein ruhiger Klick
+      await expect(page.locator('#ja')).toBeEnabled();
+      await page.locator('#ja').click();
+      expect((await stand(page)).ja).toBe(1);
+    }
+  });
+
+  test('wer den Fokus immer wieder holt, wird beendet', async ({ page }) => {
+    await ask(page, 'dieb').catch(() => {}); // die Überschrift hat ihn nur kurz
+    await expect.poll(async () => (await stand(page)).gestohlen).toBe(1);
+    expect((await stand(page)).ja).toBe(0);
+    await expect(page.locator('#frage')).toHaveCount(0);
+  });
+
+  test('ein einzelner Griff nach dem Fokus und Bedienen mit der Tastatur lösen nichts aus', async ({ page }) => {
+    await ask(page, 'einmal');
+    await page.waitForTimeout(500);
+    await expect(page.locator('#frage h1')).toBeFocused();
+    await expect(page.locator('#ja')).toBeEnabled();
+    await page.locator('#ja').focus();
+    await page.waitForTimeout(300);
+    await expect(page.locator('#ja')).toBeFocused();
+    expect((await stand(page)).gestohlen).toBe(0);
+    await page.keyboard.press('Enter');
+    expect((await stand(page)).ja).toBe(1);
+    // Klicks der Person treffen den Dialog, nie den Rahmen darunter
+    await ask(page, 'ruhig');
+    for (let i = 0; i < 5; i++) await page.mouse.click(300, 200);
+    expect(await stand(page)).toMatchObject({ gestohlen: 0, ja: 0 });
+    await page.locator('#nein').click();
+    expect((await stand(page)).nein).toBe(1);
+  });
+});
