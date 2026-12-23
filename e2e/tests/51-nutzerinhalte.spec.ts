@@ -85,7 +85,7 @@ test('Gemeldetes Bild am Termin: Tom merkt nichts, eine andere verantwortliche P
     `WITH e AS (INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
                 VALUES (gen_random_uuid(), $1, (now() + interval '2 days')::timestamp, 90, 'rudel', $2) RETURNING id, local_start),
           r AS (INSERT INTO event_rudel (id, event_id, rudel_id) SELECT gen_random_uuid(), id, $3 FROM e),
-          p AS (INSERT INTO event_responsible (id, event_id, member_id) SELECT gen_random_uuid(), id, m.id FROM e, member m WHERE m.email IN ($4, $5)),
+          p AS (INSERT INTO event_responsible (id, event_id, member_id) SELECT gen_random_uuid(), e.id, m.id FROM e, member m WHERE m.email IN ($4, $5)),
           o AS (INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
                 SELECT gen_random_uuid(), id, local_start::date, local_start AT TIME ZONE 'Europe/Berlin',
                        (local_start + interval '90 minutes') AT TIME ZONE 'Europe/Berlin' FROM e RETURNING id),
