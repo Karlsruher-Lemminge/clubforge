@@ -242,13 +242,33 @@ def test_command_names_the_owner_of_the_device_data(client):
     assert send(MIA, None).status_code == 202
 
 
-def test_logout_and_app_deletion_only_hit_the_named_person(client):
-    """Der Tab zeigt noch Mia, das Cookie gehört inzwischen Tom: weder abmelden noch das App-Konto löschen."""
-    head = {"Authorization": f"Bearer {token_for(TOM)}", "X-CF-Member": str(MIA)}
-    for path in ("/api/v1/auth/logout", "/api/v1/me/app-deletion"):
-        r = client.post(path, json={}, headers=head)
-        assert r.status_code == 409 and r.json()["code"] == "wrong_member", r.text
-    assert client.get("/api/v1/me", headers={"Authorization": head["Authorization"]}).status_code == 200
+def test_every_endpoint_checks_the_person_the_tab_shows(client):
+    """Der Tab zeigt noch Mia, das Cookie gehört inzwischen Ada: 409 auf jedem Weg, und nichts ist geschehen."""
+    session = {"Authorization": f"Bearer {token_for(ADA)}"}
+    calls = [("POST", "/api/v1/me/app-deletion", {"json": {}}),
+             ("POST", "/api/v1/me/app-deletion/restore", {}),
+             ("POST", "/api/v1/admin/auth-providers", {"json": {}}),
+             ("POST", "/api/v1/admin/assets", {"content": b"x"}),
+             ("POST", "/api/v1/files?name=a.png&purpose=attachment", {"content": b"x"}),
+             ("POST", "/api/v1/me/identities/link", {"json": {"provider": "email", "client": "web"}}),
+             ("POST", "/api/v1/commands/member.unblock", {"json": {}, "headers": {"Idempotency-Key": str(uuid7())}}),
+             ("GET", "/api/v1/search?q=training", {}),
+             ("POST", "/api/v1/auth/logout", {})]
+
+    def state():
+        with owner_tx() as conn:
+            return conn.execute(text("""SELECT m.app_deletion_at, (SELECT count(*) FROM file WHERE uploaded_by = m.id),
+                (SELECT count(*) FROM audit_log), (SELECT count(*) FROM session s
+                    WHERE s.member_id = m.id AND s.revoked_at IS NOT NULL)
+                FROM member m WHERE m.id = :m"""), {"m": ADA}).one()
+
+    before = state()
+    for method, path, kw in calls:
+        r = client.request(method, path, **kw | {"headers": session | kw.get("headers", {}) | {"X-CF-Member": str(MIA)}})
+        assert r.status_code == 409 and r.json()["code"] == "wrong_member", (path, r.text)
+    assert state() == before
+    assert client.get("/api/v1/me", headers=session | {"X-CF-Member": str(ADA)}).status_code == 200
+    assert client.get("/api/v1/me", headers=session).status_code == 200
 
 
 # ---------------------------------------------------------------- Zusagen für Dritte (D6)

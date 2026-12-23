@@ -268,11 +268,23 @@ def verify_access_token(token: str) -> Principal:
 
 
 def current_any(request: Request, authorization: Annotated[str | None, Header()] = None,
-            x_cf_csrf: Annotated[str | None, Header()] = None) -> Principal:
+                x_cf_csrf: Annotated[str | None, Header()] = None,
+                x_cf_member: Annotated[str | None, Header()] = None) -> Principal:
     """Bearer-Token (App) oder Sitzungs-Cookie (Web). Schreibende Cookie-Anfragen brauchen den
     Header X-CF-CSRF, den ein fremder Ursprung ohne CORS nicht setzen kann. Nimmt auch Sitzungen gelöschter und
     gesperrter App-Konten an: nur für Token, Abmelden, Löschen und Wiederherstellen (Positivliste in
-    test_app_account.py), alles andere nimmt `current`."""
+    test_app_account.py), alles andere nimmt `current`.
+
+    `X-CF-Member` nennt die Person, die der Browser-Tab zeigt. Hat sich dort inzwischen jemand anderes angemeldet, gehört
+    das Cookie nicht mehr dazu: nichts ausführen und nichts lesen, für alle Endpunkte. Ohne Kopfzeile (ältere Apps, App
+    und Desktop) zählt nur die Sitzung. `/token` prüft bewusst nicht, dort erfährt der Tab, wem sie gehört."""
+    p = _any_session(request, authorization, x_cf_csrf)
+    if x_cf_member and x_cf_member.lower() != str(p.member_id):
+        raise Problem(409, "wrong_member", "Diese Änderung gehört zu einer anderen Person")
+    return p
+
+
+def _any_session(request: Request, authorization: str | None, x_cf_csrf: str | None) -> Principal:
     if authorization and authorization.lower().startswith("bearer "):
         return verify_access_token(authorization[7:])
     raw = session_cookie(request)
@@ -296,13 +308,6 @@ def current(p: AnyPrincipal) -> Principal:
 
 
 CurrentPrincipal = Annotated[Principal, Depends(current)]
-
-
-def check_owner(p: Principal, member: str | None) -> None:
-    """`X-CF-Member` nennt die Person, deren Daten der Browser gerade zeigt. Hat sich dort inzwischen jemand anderes
-    angemeldet, gehört das Cookie nicht mehr dazu: nichts ausführen."""
-    if member and member.lower() != str(p.member_id):
-        raise Problem(409, "wrong_member", "Diese Änderung gehört zu einer anderen Person")
 
 
 # ---------------------------------------------------------------- Endpunkte
@@ -382,8 +387,7 @@ def refresh(body: RefreshIn) -> NativeSessionOut:
 
 
 @router.post("/logout")
-def logout(request: Request, p: AnyPrincipal, x_cf_member: Annotated[str | None, Header()] = None) -> Response:
-    check_owner(p, x_cf_member)
+def logout(request: Request, p: AnyPrincipal) -> Response:
     with tx() as conn:
         conn.execute(text("UPDATE session SET revoked_at = now(), revoked_reason = 'logout' WHERE id = :id"),
                      {"id": p.session_id})

@@ -11,14 +11,13 @@ Wunsch zurück, indem sie externe ID oder Adresse eingeben; angelegt wird sie be
 """
 
 from datetime import datetime
-from typing import Annotated
 
-from fastapi import APIRouter, Header, Response
+from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
 from . import account_block, audit, authz
-from .auth import AnyPrincipal, CurrentPrincipal, Principal, account_delete_at, check_owner, clear_session_cookies
+from .auth import AnyPrincipal, CurrentPrincipal, Principal, account_delete_at, clear_session_cookies
 from .club_admin import check_not_last_admin
 from .config import settings
 from .db import tx
@@ -52,10 +51,8 @@ def app_deletion(p: AnyPrincipal) -> AppDeletionOut:
 
 
 @router.post("/me/app-deletion")
-def delete_app_account(body: AppDeletionIn, p: AnyPrincipal, response: Response,
-                       x_cf_member: Annotated[str | None, Header()] = None) -> AppDeletionOut:
+def delete_app_account(body: AppDeletionIn, p: AnyPrincipal, response: Response) -> AppDeletionOut:
     """Auch mit App-Sperre möglich; sie bleibt an der Person und geht später auf den Sperreintrag über."""
-    check_owner(p, x_cf_member)
     if p.app_deletion_at is not None:
         raise Problem(403, "app_deletion_pending", "Dein App-Konto ist schon gelöscht")
     with tx(p.member_id) as conn:
