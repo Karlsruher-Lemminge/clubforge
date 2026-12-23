@@ -62,7 +62,14 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
-- Vor jedem Abschluss: `tests` grün. Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
+- Wann welche Tests laufen (die langen Läufe erst, wenn ein Paket fertig ist):
+  1. Während der Arbeit: `pnpm typecheck`, `pnpm test`, ruff und die Server-Tests der geänderten Datei.
+  2. Paket fertig (was zusammen in einen PR geht): einmal bauen, dann die betroffenen Server- und E2E-Tests. Schlägt etwas
+     fehl, nur diesen Test wiederholen.
+  3. Im PR: Die ganze Server-Suite läuft in der CI und muss vor dem Merge grün sein. Bei größeren Änderungen (z. B.
+     Migrationen, Rechte, Sync) schlägt ein Agent vor, Server-Suite und E2E vorher lokal laufen zu lassen, und startet sie
+     erst nach Zustimmung.
+- Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
   muss bauen, wenn `apps/mobile` oder `packages/core` betroffen sind.
 
 ## Versionen
