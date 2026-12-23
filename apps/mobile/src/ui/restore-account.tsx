@@ -67,12 +67,12 @@ function HoldScreen({ testID, title, lines, children }: { testID: string; title:
 }
 
 /** Anmeldung während der Bedenkzeit nach „App-Konto löschen“: nur diese Rückfrage. Erst der Knopf stellt das Konto her. */
-export function RestoreAccountScreen({ deleteAt }: { deleteAt: string }) {
+export function RestoreAccountScreen({ deleteAt, lost }: { deleteAt: string; lost: boolean }) {
   const { restoreAccount, logout } = useSession();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   return (
-    <HoldScreen testID="restore-account" title={tr('appAccount.restore.title')} lines={[tr('appAccount.restore.body', { day: fmtDay(deleteAt, dateLocale(locale)) }), tr('appAccount.restore.kept')]}>
+    <HoldScreen testID="restore-account" title={tr('appAccount.restore.title')} lines={[tr('appAccount.restore.body', { day: fmtDay(deleteAt, dateLocale(locale)) }), tr('appAccount.restore.kept'), ...(lost ? [tr('appAccount.restore.lost')] : [])]}>
       {(run, busy) => (
         <>
           <Button testID="restore-confirm" color={t.dark ? undefined : t.accent} label={tr('appAccount.restore.confirm')} disabled={busy} onPress={() => run(restoreAccount)} style={{ minHeight: 52 }} />
@@ -90,7 +90,9 @@ export function BlockedScreen() {
   const { t: tr, locale } = useI18n();
   const [asking, setAsking] = useState(false);
   const [erase, setErase] = useState(true);
-  const confirm = () => deleteAccount(erase, (at) => msg('appAccount.deleted', { day: fmtDay(at, dateLocale(locale)) }));
+  const confirm = async () => {
+    await deleteAccount(erase, (at) => msg('appAccount.deleted', { day: fmtDay(at, dateLocale(locale)) }));
+  };
   const lines = asking
     ? [tr('appAccount.blocked.stays'), tr('appAccount.now'), tr('appAccount.grace'), tr('appAccount.after'), tr('appAccount.remains')]
     : [tr('appAccount.blocked.body')];

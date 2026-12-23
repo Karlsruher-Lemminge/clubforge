@@ -4,25 +4,26 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, settleAnswers, WRONG_MEMBER } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, settleAnswers, unsentCount } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { createAuth } from './auth/auth';
-import type { AuthClient } from './auth/types';
+import { type AuthClient, listenWrongMember } from './auth/types';
 import { useClubs } from './clubs/context';
 import { reopenAs } from './clubs/store';
 import { SAME_ORIGIN } from './config';
 import { openDatabase } from './db/powersync';
 import { watchSync } from './diagnostics';
+import { noteLost, wasLost } from './lost';
 import { leavePush } from './push';
 
 type State =
   | { status: 'loading' }
   | { status: 'anonymous'; reason?: Msg }
   /** App-Konto gelöscht, Bedenkzeit läuft: angemeldet, aber nur „Konto wiederherstellen?“, keine Datenbank offen. */
-  | { status: 'deleting'; me: string; deleteAt: string }
+  | { status: 'deleting'; me: string; deleteAt: string; lost: boolean }
   /** App-Sperre: nur der Hinweis und „App-Konto löschen“. */
   | { status: 'blocked'; me: string }
   | { status: 'ready'; me: string; db: AbstractPowerSyncDatabase };
@@ -39,8 +40,11 @@ interface Session {
   club: ClubEntry;
   /** Nach einer Anmeldung über `auth` (Login-Bildschirm): Sitzung mit diesem Mitglied öffnen. */
   signedIn(token: AccessToken): Promise<void>;
-  /** App-Konto löschen (nur online); meldet überall ab. `reason` sagt auf dem Login-Bildschirm, bis wann es zurückgeht. */
-  deleteAccount(eraseMessages: boolean, reason: (deleteAt: string) => Msg): Promise<void>;
+  /**
+   * App-Konto löschen (nur online); meldet überall ab. `reason` sagt auf dem Login-Bildschirm, bis wann es zurückgeht.
+   * Liegt noch Ungesendetes auf dem Gerät, geschieht nichts und die Zahl kommt zurück; `discard` löscht trotzdem.
+   */
+  deleteAccount(eraseMessages: boolean, reason: (deleteAt: string) => Msg, discard?: boolean): Promise<number>;
   /** Aus der Bedenkzeit zurück in die App. */
   restoreAccount(): Promise<void>;
   /**
@@ -86,6 +90,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const dbRef = useRef<AbstractPowerSyncDatabase | null>(null);
   const fileRef = useRef<string | null>(null);
   const meRef = useRef<string | null>(null);
+  /** Person, die dieser Tab zeigt, auch ohne offene Datenbank (Bedenkzeit, Sperre); null auf dem Login-Bildschirm. */
+  const shownRef = useRef<string | null>(null);
+  const adopting = useRef<{ me: string; run: Promise<void> } | null>(null);
   const [unsent, setUnsent] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const confirmedRef = useRef(false);
@@ -102,10 +109,11 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const deletedRef = useRef<Msg | null>(null);
 
   /**
-   * Trennt und schließt die Datenbank. `clear` löscht die lokalen Daten, `send` schickt vorher noch offene Antworten,
+   * Trennt und schließt die Datenbank. `clear` löscht die lokalen Daten, `drop` ebenso und merkt sich, ob Ungesendetes
+   * dabei war (nicht die Person, der Server hat die Sitzung beendet), `send` schickt vorher noch offene Antworten,
    * `keep` lässt alles liegen: Die Sitzung gehört jemand anderem, Ungesendetes wartet auf die nächste dieser Person.
    */
-  const release = useCallback((how: 'clear' | 'send' | 'keep'): Promise<void> => {
+  const release = useCallback((how: 'clear' | 'drop' | 'send' | 'keep'): Promise<void> => {
     const db = dbRef.current;
     const file = fileRef.current;
     const me = meRef.current;
@@ -115,7 +123,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     if (!db || !file) return Promise.resolve();
     // Synchron eintragen: ein sofort folgendes Öffnen derselben Datei sieht den Eintrag
     const done = (async () => {
-      if (how === 'clear') await db.disconnectAndClear().catch(() => undefined);
+      if (how === 'drop' && me && (await unsentCount(db).catch(() => 0))) noteLost(me);
+      if (how === 'clear' || how === 'drop') await db.disconnectAndClear().catch(() => undefined);
       // Eine Antwort mit offenem „Rückgängig“ noch übernehmen und senden; ohne Netz geht sie beim nächsten Öffnen raus
       else if (how === 'send' && me && mine) await settleAnswers(db, me, SEND_WAIT_MS);
       await db.close().catch(() => undefined);
@@ -127,7 +136,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   }, []);
 
   const wipe = useCallback(
-    async (reason?: Msg, how: 'clear' | 'keep' = 'clear') => {
+    async (reason?: Msg, how: 'clear' | 'keep' | 'drop' = 'clear') => {
       // Das nächste Mitglied auf diesem Gerät soll weder Protokoll noch Absturz erben
       if (alive.current) {
         diag.setOwner(null);
@@ -136,6 +145,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       await release(how);
       setUnsent(false); // sonst bekäme die nächste Person die Rückfrage und löschte mit ihr das eigene Ungesendete
       clubsRef.current.rememberMember(clubRef.current.host, null);
+      shownRef.current = null;
       setState({ status: 'anonymous', reason: deletedRef.current ?? reason });
     },
     [release],
@@ -149,11 +159,12 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       setConfirmed(false);
       setUnsent(false);
       // Offen sind vielleicht die Daten einer anderen Person (im selben Browser angemeldet): deren Ungesendetes bleibt
-      await release(token.member_id === meRef.current ? 'clear' : 'keep');
+      await release(token.member_id === meRef.current ? 'drop' : 'keep');
       clubsRef.current.rememberMember(clubRef.current.host, null);
       if (alive.current) {
         const me = token.member_id;
-        setState(token.account_delete_at ? { status: 'deleting', me, deleteAt: token.account_delete_at } : { status: 'blocked', me });
+        shownRef.current = me;
+        setState(token.account_delete_at ? { status: 'deleting', me, deleteAt: token.account_delete_at, lost: wasLost(me) } : { status: 'blocked', me });
       }
       return true;
     },
@@ -166,7 +177,13 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     await closing.get(file);
     if (fileRef.current === file && dbRef.current) return; // inzwischen wieder angemeldet
     const db = openDatabase(file);
-    await db.init().then(() => db.disconnectAndClear()).catch(() => undefined);
+    await db
+      .init()
+      .then(async () => {
+        if (await unsentCount(db)) noteLost(member);
+        await db.disconnectAndClear();
+      })
+      .catch(() => undefined);
     await db.close().catch(() => undefined);
   };
 
@@ -183,8 +200,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       // Der Server hat die Sitzung des Cookies beendet. Zeigt dieser Tab noch jemand anderen, bleibt dessen Ungesendetes
       const [me, ended] = [dbRef.current && meRef.current, authRef.current?.lastMember()];
       const other = me && ended && ended !== me ? ended : null;
-      void wipe(msg('auth.login.sessionEnded'), other ? 'keep' : 'clear').then(() => (other ? clearFor(other) : undefined));
+      void wipe(msg('auth.login.sessionEnded'), other ? 'keep' : 'drop').then(() => (other ? clearFor(other) : undefined));
     },
+    () => shownRef.current,
   );
   const auth = authRef.current;
 
@@ -212,6 +230,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         meRef.current = me;
         dbRef.current = openDatabase(file);
       }
+      shownRef.current = me;
+      noteLost(null);
       const db = dbRef.current;
       const began = Date.now();
       await db.init();
@@ -232,17 +252,25 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
    * War schon jemand offen, beginnt die Seite neu (`reopenAs`): Sonst blieben Suchtreffer und getippter Text stehen.
    */
   const adopt = useCallback(
-    async (me: string, how: 'clear' | 'keep' = 'keep') => {
-      const open = !!dbRef.current;
-      setConfirmed(false);
-      setUnsent(false);
-      await release(how);
-      if (open) {
-        if (reopenAs(me)) return;
-        setState({ status: 'loading' }); // baut die Ansicht neu auf, verliert aber die Adresse
-      }
-      await start(me);
-      confirm();
+    (me: string, how: 'clear' | 'keep' = 'keep'): Promise<void> => {
+      // Start, Connector und REST-Aufrufe bemerken denselben Wechsel; zweimal öffnete B noch in der alten Ansicht
+      if (adopting.current?.me === me) return adopting.current.run;
+      const run = (async () => {
+        const open = !!dbRef.current;
+        setConfirmed(false);
+        setUnsent(false);
+        await release(how);
+        if (open) {
+          if (reopenAs(me)) return;
+          setState({ status: 'loading' }); // baut die Ansicht neu auf, verliert aber die Adresse
+        }
+        await start(me);
+        confirm();
+      })().finally(() => {
+        if (adopting.current?.run === run) adopting.current = null;
+      });
+      adopting.current = { me, run };
+      return run;
     },
     [release, start, confirm],
   );
@@ -262,6 +290,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       });
   };
 
+  useEffect(() => listenWrongMember(() => switchRef.current()), []);
+
   useEffect(() => {
     let cancelled = false;
     alive.current = true;
@@ -277,7 +307,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         // Keine Sitzung (mehr): Waren lokale Daten einer Person offen, gehören sie niemandem mehr und werden gelöscht
         // (nativ hat `wipe` das bei beendeter Sitzung schon getan; im Web fehlt dann z. B. nur das Cookie)
         diag.setOwner(null);
-        await release(known && (auth.lastMember() ?? known) === known ? 'clear' : 'keep');
+        await release(known && (auth.lastMember() ?? known) === known ? 'drop' : 'keep');
+        shownRef.current = null;
         if (known) {
           endPush();
           clubsRef.current.rememberMember(clubRef.current.host, null);
@@ -315,27 +346,28 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       deletedRef.current = null;
       if (!(await hold(t))) await adopt(t.member_id);
     },
-    async deleteAccount(eraseMessages, reason) {
-      await sendAll().catch(() => false); // was die Person noch geschrieben hat, soll wie beim Abmelden ankommen
-      const headers = await auth.headers('me' in state ? state.me : undefined);
-      const r = await auth
-        .apiSend<{ delete_at: string }>('POST', '/api/v1/me/app-deletion', { erase_messages: eraseMessages }, headers)
-        .catch((e: unknown) => {
-          if ((e as { code?: string }).code === WRONG_MEMBER) switchRef.current(); // im selben Browser neu angemeldet
-          throw e;
-        });
+    async deleteAccount(eraseMessages, reason, discard = false) {
+      const db = dbRef.current;
+      if (db && !discard && !(await sendAll().catch(() => false))) {
+        if (dbRef.current !== db) return 0; // inzwischen gehört der Tab jemand anderem
+        return Math.max(1, await unsentCount(db).catch(() => 1));
+      }
+      if (dbRef.current !== db) return 0;
+      const r = await auth.apiSend<{ delete_at: string }>('POST', '/api/v1/me/app-deletion', { erase_messages: eraseMessages });
       deletedRef.current = reason(r.delete_at);
       // Die Sitzung ist auf dem Server schon beendet; hier noch Push-Abo und Token des Geräts
       await leavePush(auth, club.host).catch(() => undefined);
       await auth.logout('me' in state ? state.me : undefined).catch(() => undefined);
       await wipe();
+      return 0;
     },
     async restoreAccount() {
       if (state.status !== 'deleting') return;
-      const r = await auth.apiSend<{ blocked?: boolean }>('POST', '/api/v1/me/app-deletion/restore');
-      if (r.blocked) return setState({ status: 'blocked', me: state.me });
-      await start(state.me);
-      confirm();
+      await auth.apiSend('POST', '/api/v1/me/app-deletion/restore');
+      // Neues Token: Das alte trägt noch das Löschdatum und führte gleich wieder hierher
+      const t = await auth.restore();
+      if (!t) return wipe(msg('auth.login.sessionEnded'));
+      if (!(await hold(t))) await adopt(t.member_id);
     },
     unsent,
     stay: () => setUnsent(false),
@@ -366,7 +398,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     async removeClub() {
       await sendAll().catch(() => false); // dass Ungesendetes verloren geht, sagt die Rückfrage vorher
       await leavePush(auth, club.host).catch(() => undefined);
-      await auth.logout().catch(() => undefined);
+      await auth.logout('me' in state ? state.me : undefined).catch(() => undefined);
       diag.setOwner(null);
       await release('clear');
       await clubs.remove(club.host);

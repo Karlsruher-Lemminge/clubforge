@@ -168,11 +168,14 @@ function OwnAccount() {
     // offline oder Fehler: der Server prüft beim Löschen ohnehin
     auth.apiGet<{ last_admin: boolean }>('/api/v1/me/app-deletion').then((r) => setLastAdmin(r.last_admin), () => undefined);
   }, [auth]);
-  const confirm = async () => {
+  const [unsent, setUnsent] = useState(0);
+  const confirm = async (discard = false) => {
     setBusy(true);
     setError(null);
     try {
-      await deleteAccount(erase, (at) => msg('appAccount.deleted', { day: fmtDay(at, dateLocale(locale)) }));
+      const left = await deleteAccount(erase, (at) => msg('appAccount.deleted', { day: fmtDay(at, dateLocale(locale)) }), discard);
+      setUnsent(left);
+      if (left) setBusy(false);
     } catch (e) {
       setError(e);
       setBusy(false);
@@ -198,8 +201,18 @@ function OwnAccount() {
           <Text style={line}>{tr('appAccount.after')}</Text>
           <Text testID="app-account-remains" style={line}>{tr('appAccount.remains')}</Text>
           <EraseBox testID="app-account-erase" value={erase} onChange={setErase} help={tr('appAccount.eraseHelp')} />
-          <Button testID="app-account-confirm" color={t.signal} style={{ minHeight: 52 }} label={tr('appAccount.confirm')} disabled={busy} onPress={() => void confirm()} />
-          <Button testID="app-account-cancel" kind="ghost" label={tr('appAccount.cancel')} disabled={busy} onPress={() => setAsking(false)} />
+          {unsent ? (
+            <>
+              <Text testID="app-account-unsent" accessibilityRole="alert" style={{ ...line, fontWeight: '700' }}>{tr('appAccount.unsent', { count: unsent })}</Text>
+              <Button testID="app-account-unsent-cancel" style={{ minHeight: 52 }} label={tr('appAccount.unsentCancel')} disabled={busy} onPress={() => { setUnsent(0); setAsking(false); }} />
+              <Button testID="app-account-unsent-delete" kind="ghost" color={t.danger} label={tr('appAccount.unsentDelete')} disabled={busy} onPress={() => void confirm(true)} />
+            </>
+          ) : (
+            <>
+              <Button testID="app-account-confirm" color={t.signal} style={{ minHeight: 52 }} label={tr('appAccount.confirm')} disabled={busy} onPress={() => void confirm()} />
+              <Button testID="app-account-cancel" kind="ghost" label={tr('appAccount.cancel')} disabled={busy} onPress={() => setAsking(false)} />
+            </>
+          )}
         </>
       )}
       {error ? (

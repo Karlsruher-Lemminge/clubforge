@@ -9,6 +9,12 @@
   "eraseHelp": "An ihrer Stelle steht dann „Nachricht gelöscht“. Ohne Haken bleiben sie ohne deinen Namen stehen.",
   "confirm": "App-Konto jetzt löschen",
   "cancel": "Doch nicht",
+  "unsent": {
+    "one": "{count} Änderung auf diesem Gerät ist noch nicht beim Server, etwa eine Zusage oder Nachricht. Beim Löschen geht sie verloren.",
+    "other": "{count} Änderungen auf diesem Gerät sind noch nicht beim Server, etwa Zusagen oder Nachrichten. Beim Löschen gehen sie verloren."
+  },
+  "unsentCancel": "Abbrechen",
+  "unsentDelete": "Trotzdem löschen",
   "lastAdmin": "Du bist die letzte Vereins-Admin-Person. Gib das Amt erst an jemand anderen weiter, dann kannst du dein App-Konto löschen.",
   "viaClub": "Über den Verein löschen lassen",
   "deleted": "Dein App-Konto ist gelöscht. Bis {day} kannst du dich anmelden und es wiederherstellen.",
@@ -16,6 +22,7 @@
     "title": "Konto wiederherstellen?",
     "body": "Du hast dein App-Konto gelöscht. Am {day} wird es endgültig entfernt.",
     "kept": "Deine Gruppen, Nachrichten und Einstellungen sind noch da. Abgesagte Termine und Mitfahrten kommen nicht zurück.",
+    "lost": "Noch nicht gesendete Änderungen auf diesem Gerät wurden verworfen.",
     "confirm": "Konto wiederherstellen",
     "leave": "Gelöscht lassen und abmelden"
   },

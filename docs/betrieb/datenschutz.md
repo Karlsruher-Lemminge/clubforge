@@ -279,7 +279,10 @@ Audit-Log), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu
 öffentliche Seite `https://<app-adresse>/konto-loeschen` (ohne Anmeldung); sie gehört in die Store-Angaben.
 
 **Nur das App-Konto löschen.** Auf derselben Seite löscht ein Mitglied sein App-Konto selbst, ohne auszutreten und ohne
-die Admins. Es wirkt sofort; 30 Tage lang führt eine Anmeldung nur zu der Frage „Konto wiederherstellen?“. Die letzte
+die Admins. Es wirkt sofort; 30 Tage lang führt eine Anmeldung nur zu der Frage „Konto wiederherstellen?“. Die Daten der
+Person auf ihren Geräten löscht die App, sobald sie davon erfährt, auch noch nicht gesendete Änderungen; das
+Wiederherstellen holt diese nicht zurück, und die Rückfrage sagt es. Auf dem Gerät, auf dem sie löscht, fragt die App
+vorher nach. Die letzte
 Vereins-Admin-Person muss das Amt vorher übergeben. Danach wird anonymisiert, und ein Sperreintrag ohne Klartext hält den
 Abgleich davon ab, die Person neu anzulegen. Möchte sie zurück, gibt ein Vereins-Admin unter Verwaltung › Löschanfragen
 ihre externe ID oder Adresse ein; der nächste Abgleich legt sie neu an, eine App- oder Schreibsperre gilt weiter.

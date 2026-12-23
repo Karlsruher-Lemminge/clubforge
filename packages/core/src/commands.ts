@@ -328,6 +328,11 @@ export async function queueSent(db: AbstractPowerSyncDatabase, timeoutMs: number
   }
 }
 
+/** Zahl der Änderungen, die nur auf dem Gerät liegen, auch gehaltene Antworten. */
+export async function unsentCount(db: AbstractPowerSyncDatabase): Promise<number> {
+  return (await db.get<{ n: number }>('SELECT (SELECT count(*) FROM pending_command) + (SELECT count(*) FROM pending_answer) AS n')).n;
+}
+
 export const attendanceId = (occurrenceId: string, memberId: string): string => stableId('attendance', occurrenceId, memberId);
 
 /**

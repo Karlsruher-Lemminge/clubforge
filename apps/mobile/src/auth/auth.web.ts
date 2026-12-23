@@ -58,6 +58,7 @@ const lastSession = () => {
 async function endSession(member?: string): Promise<void> {
   const res = await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include', headers: { 'X-CF-CSRF': '1', ...(member ? { 'X-CF-Member': member } : {}) } });
   if (res.status >= 500) throw new Error(`Logout: ${res.status}`);
+  // Auch bei 409: Das Cookie der Sitzung, die enden sollte, ist durch ein neues ersetzt, nachzuholen gibt es nichts
   store(LEAVING, null);
   // Auch die Sitzung beim Anbieter beenden (falls er das anbietet); danach landet der Browser wieder auf der Startseite
   const body = res.status === 200 ? ((await res.json().catch(() => null)) as { end_session_url?: string } | null) : null;
@@ -85,7 +86,10 @@ async function send(path: string, body: unknown): Promise<void> {
   }
 }
 
-export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): AuthClient {
+/** `shown`: Person, deren Daten die App gerade zeigt; für sie gilt jeder angemeldete Aufruf. */
+export function createAuth(_target: AuthTarget, onSessionRevoked: () => void, shown: () => string | null = () => null): AuthClient {
+  // Das Cookie gilt für alle Tabs: Jeder Aufruf nennt die Person, die dieser Tab zeigt, sonst träfe er jemand anderen
+  const own = (member = shown()): Record<string, string> => (member ? { 'X-CF-Member': member } : {});
   const getToken = async (): Promise<AccessToken | null> => {
     const res = await fetch('/api/v1/auth/token', { credentials: 'include', headers: { 'X-CF-App-Version': APP_VERSION } });
     if (res.status === 401) {
@@ -116,7 +120,7 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): A
       if (!t && stored(LEAVING)) await endSession().catch(() => undefined);
       return t;
     },
-    headers: async (member) => ({ 'X-CF-CSRF': '1', ...(member ? { 'X-CF-Member': member } : {}) }),
+    headers: async (member) => ({ 'X-CF-CSRF': '1', ...own(member) }),
     onSessionRevoked,
     async login(method) {
       window.location.assign(oidcStartUrl('', method.id, { client: 'web', next: nextPath() }));
@@ -142,7 +146,7 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): A
       const { url } = await fetchJson<{ url: string }>('/api/v1/me/identities/link', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1', ...own() },
         body: JSON.stringify({ provider, client: 'web', next: '/profil/anmeldewege' }),
       });
       window.location.assign(url);
@@ -155,13 +159,13 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): A
       await endSession(member);
     },
     async apiGet<T>(path: string) {
-      return fetchJson<T>(path, { credentials: 'include' });
+      return fetchJson<T>(path, { credentials: 'include', headers: own() });
     },
     async apiSend<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>) {
       return fetchJson<T>(path, {
         method,
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1', ...headers },
+        headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1', ...own(), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     },

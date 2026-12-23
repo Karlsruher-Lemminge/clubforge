@@ -1,4 +1,4 @@
-import { type AccessToken, apiArea, type AuthMethod, type AuthProvider, type ClubManifest, diag } from '@clubforge/core';
+import { type AccessToken, apiArea, type AuthMethod, type AuthProvider, type ClubManifest, diag, WRONG_MEMBER } from '@clubforge/core';
 
 import { activeLocale } from '../locale-active';
 
@@ -11,7 +11,7 @@ export interface AuthTarget {
 
 /** Anmeldung je Plattform (SPEC-v2 § 3.5): Cookie-Sitzung im Web, rotierendes Refresh-Token in der App. */
 export interface AuthClient extends AuthProvider {
-  /** Beim Start: besteht schon eine Sitzung? */
+  /** Frisch vom Server: Besteht eine Sitzung, wem gehört sie und was darf sie? Nie das gemerkte Token (`getToken`). */
   restore(): Promise<AccessToken | null>;
   /** Login über einen OIDC-Weg (Web: Weiterleitung, App: System-Browser, Einmal-Code mit PKCE). */
   login(method: AuthMethod): Promise<AccessToken | null>;
@@ -48,6 +48,22 @@ export class ApiError extends Error {
   }
 }
 
+let wrongMember: () => void = () => undefined;
+/** Meldet, dass die Sitzung nicht der Person gehört, die der Tab zeigt (`session.tsx` prüft sie dann neu). */
+export function listenWrongMember(fn: () => void): () => void {
+  wrongMember = fn;
+  return () => {
+    if (wrongMember === fn) wrongMember = () => undefined;
+  };
+}
+
+/** Fehler aus einer Problem-Antwort; alle angemeldeten Aufrufe gehen hier durch, auch solche mit eigenem `fetch`. */
+export async function failure(res: Response): Promise<ApiError> {
+  const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
+  if (res.status === 409 && p?.code === WRONG_MEMBER) wrongMember();
+  return new ApiError(res.status, p?.code, p?.detail || undefined);
+}
+
 /** fetch mit einheitlichen Fehlern: Netzfehler werden zu ApiError(0), Problem-Antworten zu ApiError(status, code). */
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -62,9 +78,9 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     throw new ApiError(0);
   }
   if (!res.ok) {
-    const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
-    diag.log('api.failed', { ...call, status: res.status, code: p?.code });
-    throw new ApiError(res.status, p?.code, p?.detail || undefined);
+    const e = await failure(res);
+    diag.log('api.failed', { ...call, status: res.status, code: e.code });
+    throw e;
   }
   diag.log('api.ok', { ...call, ms: Date.now() - began });
   // 204 (z. B. Anmeldeweg löschen) hat keinen Body; json() würfe trotz Erfolg.

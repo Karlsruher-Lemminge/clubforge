@@ -9,6 +9,12 @@
   "eraseHelp": "“Message deleted” then stands in their place. If unticked, they stay without your name.",
   "confirm": "Delete app account now",
   "cancel": "Keep it",
+  "unsent": {
+    "one": "{count} change on this device has not reached the server yet, such as an RSVP or a message. Deleting discards it.",
+    "other": "{count} changes on this device have not reached the server yet, such as RSVPs or messages. Deleting discards them."
+  },
+  "unsentCancel": "Cancel",
+  "unsentDelete": "Delete anyway",
   "lastAdmin": "You are the last club admin. Hand the role to someone else first, then you can delete your app account.",
   "viaClub": "Have the club delete it",
   "deleted": "Your app account is deleted. Until {day} you can sign in and restore it.",
@@ -16,6 +22,7 @@
     "title": "Restore account?",
     "body": "You deleted your app account. It will be removed for good on {day}.",
     "kept": "Your groups, messages and settings are still there. Cancelled responses and rides do not come back.",
+    "lost": "Changes on this device that had not been sent yet were discarded.",
     "confirm": "Restore account",
     "leave": "Leave it deleted and sign out"
   },
