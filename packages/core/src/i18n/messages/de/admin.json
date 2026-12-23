@@ -1281,6 +1281,7 @@
     "reject": "Nicht übernehmen",
     "rejectConfirm": "Wartende Fassung verwerfen",
     "rejected": "Fassung {version} wird nicht übernommen.",
+    "serviceHostChanges": "Der bisherige Dienst erfährt davon nichts. Bitte seinen Betreiber selbst, die Daten des Vereins zu löschen.",
     "serviceUrlChoice": "Das Plugin nennt eine neue Adresse für seinen Dienst. Welche soll gelten? An sie gehen Ereignisse zu Mitgliedern.",
     "serviceUrlCurrent": "Bisherige: {url}",
     "serviceUrlSuggested": "Neue: {url}",

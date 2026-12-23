@@ -191,6 +191,19 @@ export function pluginServiceChoice(p: AdminPlugin, m: PluginManifest): { curren
 }
 
 /**
+ * Kommt der Dienst mit dieser Wahl auf einen anderen Host als bisher? Dann sperrt der Server Token und Geheimnis des
+ * bisherigen, sagt ihm aber nichts. Beim Wechsel zu einem Container kennt nur der Server die neue Adresse.
+ */
+export function pluginHostChanges(p: AdminPlugin, m: PluginManifest, url: string): boolean {
+  const host = (u: string) => /^https?:\/\/([^/:?#]+)/i.exec(u.trim())?.[1]?.toLowerCase();
+  const before = host(p.service_url ?? '');
+  if (!before || !m.service) return false;
+  if (m.service.mode !== 'external') return p.manifest?.service?.mode === 'external';
+  const next = host(url);
+  return !!next && next !== before;
+}
+
+/**
  * Vorbelegung: Pflichtrechte an, freiwillige nur, wenn schon erteilt; alles andere wie bisher, soweit es noch passt. Ob das
  * Plugin auf Gruppen beschränkt ist, wählt der Admin bei der ersten Freigabe selbst.
  */

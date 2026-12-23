@@ -12,6 +12,7 @@ import {
   type PluginChoice,
   pluginFacts,
   pluginGroupHints,
+  pluginHostChanges,
   pluginServiceChoice,
   type PluginManifest,
   type PluginOverview,
@@ -339,7 +340,7 @@ function Review({ p, pending, data, busy, onApprove, onReject }: { p: AdminPlugi
       <SubHead>{tr('admin.plugins.about')}</SubHead>
       <Lines testID={`plugin-facts-${p.slug}`} lines={pluginFacts(m, data.events, locale)} />
       {m.identity === 'none' ? <Hint>{tr('admin.plugins.anonymous')}</Hint> : null}
-      <ChoiceForm m={m} data={data} choice={choice} onChange={setChoice} slug={p.slug} />
+      <ChoiceForm p={p} m={m} data={data} choice={choice} onChange={setChoice} slug={p.slug} />
       {urls ? (
         <View testID={`plugin-url-choice-${p.slug}`} style={{ gap: 8 }}>
           <Hint>{tr('admin.plugins.serviceUrlChoice')}</Hint>
@@ -380,7 +381,7 @@ function Configure({ p, m, data, busy, onSave }: { p: AdminPlugin; m: PluginMani
         <>
           <Lines lines={pluginFacts(m, data.events, locale)} />
           {/* neben einer wartenden Fassung stehen dieselben Felder zweimal da */}
-          <ChoiceForm m={m} data={data} choice={choice} onChange={setChoice} slug={p.pending ? `active-${p.slug}` : p.slug} />
+          <ChoiceForm p={p} m={m} data={data} choice={choice} onChange={setChoice} slug={p.pending ? `active-${p.slug}` : p.slug} />
           <View style={{ alignSelf: 'flex-start' }}>
             <Button testID={`plugin-save-${p.slug}`} label={tr('admin.plugins.saveRights')} disabled={busy} onPress={() => onSave(choice)} />
           </View>
@@ -391,7 +392,7 @@ function Configure({ p, m, data, busy, onSave }: { p: AdminPlugin; m: PluginMani
 }
 
 /** Rechte, Verbindungen, Rollen, Gruppen und Adresse: beim Freigeben und später dieselben Felder */
-function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; data: PluginOverview; choice: PluginChoice; onChange: (c: PluginChoice) => void; slug: string }) {
+function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m: PluginManifest; data: PluginOverview; choice: PluginChoice; onChange: (c: PluginChoice) => void; slug: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -520,6 +521,9 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
           autoCapitalize="none"
           autoCorrect={false}
         />
+      ) : null}
+      {pluginHostChanges(p, m, choice.service_url) ? (
+        <Text testID={`plugin-host-changes-${slug}`} accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: t.signal }}>{tr('admin.plugins.serviceHostChanges')}</Text>
       ) : null}
     </>
   );
