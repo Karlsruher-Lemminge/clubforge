@@ -111,8 +111,8 @@ Ein normales `update.sh`. Die Härtung des Betriebs ändert einiges im Stack; vo
 
 Ein normales `update.sh`. Neue Images für PowerSync (1.27.2) und Zitadel (4.20.0, Anmeldung und Login-Oberfläche), beide
 mit Node.js 24.22.1 (CVE-2026-111497). Beide migrieren ihren Speicher beim Start selbst, nur vorwärts. Wer danach auf
-die Vorversion zurück will, nimmt nicht nur `update.sh --rollback`, sondern spielt auch das Backup vor dem Update ein
-(`restore.sh`, [Backups](backups.md)).
+die Vorversion zurück will, nimmt `update.sh --rollback` (mit `--with-backup`, wenn das Skript es verlangt) und spielt
+auch das Backup vor dem Update ein (`restore.sh`, [Backups](backups.md)).
 
 ## Von 0.4.1 auf 0.4.2
 
@@ -267,11 +267,15 @@ Stellt Version und Betriebsdateien von vor dem letzten Update wieder her (das al
 startet neu. Die **Datenbank** ist davon getrennt zu betrachten:
 
 - Hat das Update keine Migration gebraucht, ist nichts weiter zu tun.
-- Hat es die Datenbank verändert, steht sie auf der neueren Version, und die alte startet damit nicht. Zwei Wege:
+- Hat es die Datenbank verändert, startet die alte Version damit nicht. `--rollback` allein **bricht dann ab, ohne etwas zu
+  ändern**, und nennt zwei Wege:
   - `update.sh --rollback --downgrade` nimmt die Migrationen per `alembic downgrade` zurück (nur, wenn sie eine Rückführung haben).
-    `--downgrade` gehört gleich zum ersten Aufruf: Das macht noch das neue Image, nach dem Wechsel geht es nicht mehr.
-  - `update.sh --rollback` und danach das **Backup von vor dem Update zurückspielen** ([Wiederherstellen](backups.md#wiederherstellen),
-    das Skript nennt den Pfad). Bis dahin ist die App nicht erreichbar; alles seit dem Update geht verloren.
+    Scheitert das, bleibt die neue Version eingetragen.
+  - `update.sh --rollback --with-backup` schaltet nur um. Danach das **Backup von vor dem Update zurückspielen**
+    ([Wiederherstellen](backups.md#wiederherstellen), das Skript nennt den Befehl); erst das startet die alte Version. Alles seit dem
+    Backup geht verloren.
+- Lässt sich nicht feststellen, ob eine Migration dazwischen lag, warnt das Skript und geht trotzdem zurück. Startet die alte
+  Version dann nicht, hilft ebenfalls das Backup.
 
 Von 0.8 auf 0.7 zurück heißt außerdem: In der Web-App müssen sich alle neu anmelden, dort noch nicht gesendete Änderungen
 gehen verloren ([Versionen](../versionen.md#kompatibilität-app-und-server)). Das Skript weist darauf hin, wartet im Terminal

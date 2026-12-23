@@ -50,7 +50,7 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
   zurechtkommen (Manifest-Felder haben Standardwerte in `parseManifest`).
 - Migrationen laufen beim Start des Servers vorwärts; ein Zurück auf ältere Versionen ist nur über die Downgrade-Skripte
   der Migrationen möglich und gehört in die Release-Notes, wenn es nötig ist.
-- **Von 0.8 zurück auf 0.7** (`update.sh --rollback`): Das Sitzungs-Cookie der Web-App heißt seit 0.8 `__Host-cf_session`,
+- **Von 0.8 zurück auf 0.7** (`update.sh --rollback --downgrade` oder `--with-backup`, [Rückweg](betrieb/updates.md#rückweg)): Das Sitzungs-Cookie der Web-App heißt seit 0.8 `__Host-cf_session`,
   0.7 kennt es nicht. Wer die Web-App unter 0.8 benutzt hat, muss sich dort neu anmelden, und **noch nicht gesendete
   Änderungen in diesem Browser gehen verloren**. Die nativen Apps und die Desktop-App betrifft das nicht. `update.sh` warnt
   davor.
