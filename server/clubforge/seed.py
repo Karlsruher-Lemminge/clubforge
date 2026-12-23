@@ -1882,7 +1882,7 @@ def members_fixture() -> None:
 def privacy_fixture() -> None:
     """Datenschutz (SPEC.md § 10.4, SPEC-v2 § 3.7): eine offene Löschanfrage mit Art.-17-Wunsch und eine erledigte,
     beide von Mitgliedern ohne Testperson, damit die Admin-Seite Löschanfragen etwas zeigt. Anonymisiert wird nichts:
-    Ausgetretene im Seed haben kein Austrittsdatum. Idempotent."""
+    Ausgetretene im Seed haben kein Austrittsdatum. Dazu zwei Fehlerberichte. Idempotent."""
     with connect() as conn:
         # erzeugte Mitglieder haben eine Nummer in der Adresse (vorname.nachname.12@…), Testpersonen nicht
         rows = conn.execute("""SELECT id FROM member WHERE status = 'active' AND NOT is_club_admin
@@ -1896,8 +1896,20 @@ def privacy_fixture() -> None:
                          (stable("deletion_request", mid), mid, erase, note, status, now - timedelta(days=3),
                           now - timedelta(days=1) if status == "done" else None,
                           "Austritt in der Mitgliederverwaltung eingetragen" if status == "done" else None))
+        # Fehlerberichte (Diagnose § 3.3) für Verwaltung › Fehlerberichte und den Contract-Test
+        for (mid,), (status, note) in zip(rows, (("open", "Nach dem Zusagen bleibt der Punkt oben orange."),
+                                                 ("done", None)), strict=False):
+            conn.execute("""INSERT INTO problem_report (id, member_id, note, data, status, created_at, done_at)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING""",
+                         (stable("problem_report", mid), mid, note, Jsonb(
+                             {"app": {"version": "0.7.0", "build": None, "platform": "ios", "os": "iOS 27",
+                                      "locale": "de"},
+                              "sync": {"connected": True, "first_sync_done": True, "pending": 1,
+                                       "oldest_pending": "commitment.set", "oldest_pending_min": 42, "failed": []},
+                              "log": ["2026-12-20T18:04:11.120Z command.retry command=commitment.set status=500"]}),
+                          status, now - timedelta(days=2), now - timedelta(days=1) if status == "done" else None))
         conn.commit()
-    print("Löschanfragen ergänzt")
+    print("Löschanfragen und Fehlerberichte ergänzt")
 
 
 def attendance_fixture() -> None:

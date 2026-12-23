@@ -12,7 +12,7 @@ idempotent.
 
 Aufbewahrung, soweit nicht schon anderswo erledigt (Verzeichnis in docs/betrieb/datenschutz.md): Glocke und
 Zustellaufträge 90 Tage, Sitzungen 90 Tage nach Ablauf, Zusagen 24 Monate nach dem Termin aggregiert
-(occurrence_stats bleibt), erledigte Löschanfragen 2 Jahre, Exporte nach Ablauf.
+(occurrence_stats bleibt), Fehlerberichte 90 Tage, erledigte Löschanfragen 2 Jahre, Exporte nach Ablauf.
 """
 
 import io
@@ -47,7 +47,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
-            "command_log", "attendance_withdrawn"]
+            "command_log", "problem_report", "attendance_withdrawn"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -289,6 +289,8 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     out["deletion_requests"] = conn.execute(text("""DELETE FROM deletion_request WHERE status <> 'open'
                                                     AND coalesce(done_at, updated_at) < :t"""),
                                             {"t": now - timedelta(days=730)}).rowcount
+    out["problem_reports"] = conn.execute(text("DELETE FROM problem_report WHERE created_at < :t"),
+                                          {"t": now - timedelta(days=90)}).rowcount
     conn.execute(text("""UPDATE export_job SET status = 'expired', data = NULL
                          WHERE status = 'ready' AND expires_at < :now"""), {"now": now})
     conn.execute(text("DELETE FROM export_job WHERE created_at < :t"), {"t": now - timedelta(days=30)})
@@ -401,14 +403,17 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                                     JOIN member x ON x.id = b.blocked_member_id WHERE b.member_id = :member_id""", **m),
     }
     files["geraete.json"] = {
-        "sitzungen": _rows(conn, """SELECT kind, device_name, platform, app_version, created_at, last_used_at,
-                                           revoked_at FROM session WHERE member_id = :member_id ORDER BY created_at""",
+        "sitzungen": _rows(conn, """SELECT kind, device_name, platform, app_version, os_major, created_at,
+                                           last_used_at, revoked_at FROM session
+                                    WHERE member_id = :member_id ORDER BY created_at""",
                            **m),
         "push": _rows(conn, """SELECT device_name, user_agent, split_part(endpoint, '/', 3) AS dienst, created_at
                                FROM push_subscription WHERE member_id = :member_id""", **m),
     }
     files["loeschanfragen.json"] = _rows(conn, """SELECT erase_messages, note, status, created_at, done_at
                                                   FROM deletion_request WHERE member_id = :member_id""", **m)
+    files["fehlerberichte.json"] = _rows(conn, """SELECT id, note, data, status, created_at, done_at FROM problem_report
+                                                  WHERE member_id = :member_id ORDER BY created_at""", **m)
     files["erweiterungen.json"] = _rows(conn, """
         SELECT namespace, type, key, data, created_at, updated_at FROM extension_record
         WHERE owner_type = 'member' AND owner_id = :member_id AND deleted_at IS NULL ORDER BY namespace, type, key""",
@@ -441,6 +446,7 @@ termine.json        selbst angelegte Termine
 einstellungen.json  Benachrichtigungen, Ruhezeit, Unterhaltungen, Blockierungen
 geraete.json        Sitzungen und Push-Geräte
 loeschanfragen.json Löschanfragen
+fehlerberichte.json gesendete Fehlerberichte (höchstens 90 Tage alt)
 meldungen.json      eigene Meldungen (ohne den gemeldeten Inhalt), falls vorhanden
 erweiterungen.json  Daten, die Integrationen des Vereins zur eigenen Person speichern
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),

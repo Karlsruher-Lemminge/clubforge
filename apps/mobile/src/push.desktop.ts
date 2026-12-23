@@ -81,9 +81,8 @@ export async function disablePush(auth: AuthClient, devices: PushDevice[]): Prom
 }
 
 /** Beim Abmelden: Dieses Gerät bekommt danach keine Mitteilungen mehr für das Konto (Endpunkt beim Gateway weg). */
-export async function leavePush(auth: AuthClient): Promise<void> {
-  if (!active) return;
-  const endpoint = await pushBridge.unregister(active.host).catch(() => null);
+export async function leavePush(auth: AuthClient, host: string): Promise<void> {
+  const endpoint = await pushBridge.unregister(host).catch(() => null);
   if (!endpoint) return;
   const mine = (await listDevices(auth).catch(() => [] as PushDevice[])).find((d) => d.endpoint === endpoint);
   if (mine) await auth.apiSend('DELETE', `/api/v1/me/push-subscriptions/${mine.id}`).catch(() => undefined);
@@ -94,6 +93,9 @@ export async function ensurePush(auth: AuthClient): Promise<void> {
   if (!active?.manifest?.endpoints.push_gateway || isOff(active.host)) return;
   await register(auth);
 }
+
+/** Vereine, die man einmal öffnen muss, damit wieder Mitteilungen kommen; die Desktop-App erkennt das noch nicht. */
+export const stalePush = async (_hosts: readonly string[]): Promise<string[]> => [];
 
 export const listDevices = (auth: AuthClient): Promise<PushDevice[]> => auth.apiGet<PushDevice[]>('/api/v1/me/push-subscriptions');
 

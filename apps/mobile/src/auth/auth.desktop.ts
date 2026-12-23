@@ -4,13 +4,14 @@
  * PKCE-Prüfwert einlöst. Das Refresh-Token liegt im Schlüsselbund des Systems. Rotation strikt single-flight wie nativ
  * (Reuse-Detection beendet sonst die Sitzung).
  */
-import { type AccessToken, base64Url, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
+import { type AccessToken, base64Url, diag, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
 import { pendingKey, refreshKey } from '../clubs/keys';
 import { onDeepLink, secrets } from '../desktop/bridge';
 import { broker, type NativeSession, post } from './broker';
+import { clientInfo } from './client-info';
 import { loginErrorText } from './messages';
 import { type AuthClient, type AuthTarget, fetchJson } from './types';
 
@@ -92,14 +93,18 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
       try {
         const raw = await secrets.get(REFRESH_KEY);
         if (!raw) return null;
-        const res = await post<NativeSession>(API_URL, '/api/v1/auth/refresh', { refresh_token: raw });
+        const res = await post<NativeSession>(API_URL, '/api/v1/auth/refresh', { refresh_token: raw, ...clientInfo(desktopPlatform()) });
         if (res.status === 401) {
           await secrets.delete(REFRESH_KEY);
           current = null;
           onSessionRevoked();
           return null;
         }
-        if (res.status !== 200) throw new Error(`Refresh: ${res.status}`); // Netz/Server: später erneut
+        if (res.status !== 200) {
+          diag.log('auth.refresh_failed', { status: res.status });
+          throw new Error(`Refresh: ${res.status}`); // Netz/Server: später erneut
+        }
+        diag.log('auth.refreshed');
         return store(res.body);
       } finally {
         inflight = null;

@@ -312,8 +312,8 @@ def test_push_is_encrypted_and_signed(owner, member, receiver):
     r = row(owner, did)
     assert (r.status, r.attempts, r.reason) == ("sent", 1, None) and r.sent_at == LATER
     (headers, data), = dev.received()
-    assert data == {"title": "Mia in Soffi-Kanal", "body": "Hallo zusammen", "url": r.target_url, "priority": "high",
-                    "tag": r.tag, "count": 1}
+    assert data == {"id": str(did), "title": "Mia in Soffi-Kanal", "body": "Hallo zusammen", "url": r.target_url,
+                    "priority": "high", "tag": r.tag, "count": 1}
     assert headers["content-encoding"] == "aes128gcm" and headers["urgency"] == "high"
     assert headers["ttl"] == str(24 * 3600) and len(headers["topic"]) == 32
     # VAPID: Schlüssel im Kopf ist der des Absenders; die Signatur gehört zum Push-Dienst (aud)
@@ -334,6 +334,28 @@ def test_push_without_text_for_ttl_conversations(owner, member, receiver):
     go(make_delivery(owner, member, body=None))
     (_, data), = dev.received()
     assert "body" not in data and data["title"] == "Titel"
+
+
+def test_push_without_tag_has_own_topic(owner, member, receiver):
+    """Eine Wiederholung ersetzt die erste Anzeige auch ohne `tag`: Kennung ist der Auftrag."""
+    dev = Device(owner, member, receiver)
+    ids = [make_delivery(owner, member) for _ in range(2)]
+    for did in ids:
+        go(did)
+    got = dev.received()
+    assert [d["id"] for _, d in got] == [str(i) for i in ids] and all("tag" not in d for _, d in got)
+    assert [h["topic"] for h, _ in got] == [push.topic_for(b64(dev.auth), str(i)) for i in ids]
+
+
+def test_badge_only_for_gateway_devices(owner, member, receiver, monkeypatch):
+    """Browser zeigen keine Zahl am Symbol; gezählt wird nur, wenn ein Gerät am Push-Gateway hängt (test_badge.py)."""
+    dev = Device(owner, member, receiver)
+    counted = []
+    monkeypatch.setattr(delivery.badge, "unread", lambda *a: counted.append(a) or 7)
+    go(make_delivery(owner, member))
+    monkeypatch.setattr(push, "gateway_host", lambda *a: "127.0.0.1")
+    go(make_delivery(owner, member))
+    assert [d.get("badge") for _, d in dev.received()] == [None, 7] and len(counted) == 1
 
 
 def test_push_goes_to_all_devices(owner, member, receiver):

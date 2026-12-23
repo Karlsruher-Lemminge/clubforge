@@ -34,7 +34,7 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "news_post", "news_post_rudel", "news_reaction",
               "maintenance_window", "system_notice", "commitment_guest", "report",
               "member_sanction", "club_rules", "rules_acceptance", "audit_log", "attachment", "route",
-              "club_setting", "member_email", "deletion_request", "export_job",
+              "club_setting", "member_email", "deletion_request", "export_job", "problem_report",
               "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
               "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview",
               "event_rudel", "event_invitee", "event_responsible", "attendance", "attendance_total",

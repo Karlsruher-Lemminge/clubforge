@@ -1,0 +1,5 @@
+<resources>
+  <string name="cf_push_title">clubforge</string>
+  <string name="cf_push_body">Neue Mitteilung</string>
+  <string name="cf_push_channel">Sonstige Mitteilungen</string>
+</resources>

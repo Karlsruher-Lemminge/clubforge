@@ -1,7 +1,7 @@
 // Muss vor allem anderen stehen: ergänzt auf Geräten crypto.getRandomValues (UUIDv7 für Commands)
 import '../src/polyfills';
-import { normalizeHost } from '@clubforge/core';
-import { router, Slot, usePathname, useGlobalSearchParams } from 'expo-router';
+import { diag, normalizeHost, routeTemplate } from '@clubforge/core';
+import { router, Slot, usePathname, useGlobalSearchParams, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { useColorScheme, View } from 'react-native';
@@ -11,6 +11,7 @@ import { ClubConfigProvider } from '../src/club-config';
 import { ClubforgeScope } from '../src/clubs/branding';
 import { ClubProvider, launchBackground, useClubs } from '../src/clubs/context';
 import { DesktopLinks, DesktopSession } from '../src/desktop-shell';
+import { startDiagnostics } from '../src/diagnostics';
 import { DisplayProvider } from '../src/display';
 import { I18nProvider, useI18n } from '../src/i18n';
 import { LocaleFromAccount } from '../src/locale-sync';
@@ -19,6 +20,7 @@ import { listenForOpen } from '../src/push';
 import { startShell } from '../src/pwa';
 import { SessionProvider, useSession } from '../src/session';
 import { ConnectClubScreen } from '../src/ui/connect-club';
+import { CrashBoundary } from '../src/ui/crash';
 import { DisplayChoiceGate } from '../src/ui/display-choice';
 import { useAppFonts } from '../src/ui/fonts';
 import { LoginScreen } from '../src/ui/login';
@@ -30,11 +32,21 @@ import { ChatsList } from './chats/index';
 import { RudelList } from './rudel/index';
 import { Directory } from './verzeichnis/index';
 
+// Vor dem ersten Rendern, damit auch ein Fehler beim Start im Protokoll steht
+startDiagnostics();
+
 const SPLIT_LISTS = { '/chats': <ChatsList />, '/rudel': <RudelList />, '/verzeichnis': <Directory /> } as const;
 
 /** Tippen auf eine Push-Benachrichtigung bei geöffneter App: zur Ziel-Seite wechseln (Service Worker, public/sw.js). */
 function PushNavigation() {
   useEffect(() => listenForOpen((url) => router.push(url as never)), []);
+  return null;
+}
+
+/** Geöffnete Ansicht für das ausführliche Protokoll, nur als Vorlage (`/termin/[id]`). */
+function LogRoute() {
+  const route = routeTemplate(useSegments());
+  useEffect(() => diag.log('nav.open', { route }), [route]);
   return null;
 }
 
@@ -81,6 +93,7 @@ function useJoinLink() {
     const wanted = typeof host === 'string' ? host : '';
     if (!multi || !wanted || handled.current === wanted) return;
     handled.current = wanted;
+    diag.log('club.join_link');
     let normalized: string | null = null;
     try {
       normalized = normalizeHost(wanted);
@@ -110,7 +123,9 @@ function ClubGate() {
   return (
     <SessionProvider key={active.host} club={active}>
       <StatusBar style="light" />
-      <Gate />
+      <CrashBoundary session>
+        <Gate />
+      </CrashBoundary>
     </SessionProvider>
   );
 }
@@ -124,12 +139,16 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <I18nProvider>
-        <DisplayProvider>
-          <ClubProvider>
-            <DesktopLinks />
-            <ClubGate />
-          </ClubProvider>
-        </DisplayProvider>
+        {/* Fängt, was außerhalb der Sitzung bricht: dort lässt sich der Bericht nur teilen */}
+        <CrashBoundary>
+          <DisplayProvider>
+            <ClubProvider>
+              <LogRoute />
+              <DesktopLinks />
+              <ClubGate />
+            </ClubProvider>
+          </DisplayProvider>
+        </CrashBoundary>
       </I18nProvider>
     </SafeAreaProvider>
   );

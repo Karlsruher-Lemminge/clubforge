@@ -341,6 +341,23 @@ export const Q_UNREAD_TOTAL = `
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
   WHERE coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0 AND c.kind <> 'news'`;
 
+/**
+ * Zahl am App-Symbol: ungelesene Nachrichten wie `Q_UNREAD_TOTAL` und ungelesene Glocken-Einträge. Ein Eintrag zu einer
+ * Nachricht, die schon zählt, zählt nicht noch einmal. Der Server rechnet für Mitteilungen dasselbe (`badge.py`), beide
+ * prüft `server/tests/badge_cases.json`. ?1 = ich, ?2 = jetzt (ISO).
+ */
+export const Q_APP_BADGE = `
+  SELECT (${Q_UNREAD_TOTAL}) + (
+    SELECT count(*) FROM notification n
+    WHERE n.read_at IS NULL AND NOT (n.type IN ('chat_message', 'direct_message', 'mention') AND EXISTS (
+      SELECT 1 FROM conversation c
+      LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
+      JOIN message m ON m.conversation_id = c.id
+      WHERE c.id = substr(n.target_url, 8) AND n.target_url LIKE '/chats/%'
+        AND coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0 AND c.kind <> 'news'
+        AND m.deleted_at IS NULL AND ${LIVE('m', '?2')} AND m.author_id <> ?1
+        AND m.created_at > coalesce(p.last_read_at, '') AND m.created_at <= n.created_at))) AS n`;
+
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
 export const Q_CONVERSATION = `
   SELECT c.id, c.kind, c.rudel_id, c.occurrence_id, c.ride_id, c.subject, c.participant_ids, c.locked, c.admins_only_post, c.created_by, c.message_ttl,

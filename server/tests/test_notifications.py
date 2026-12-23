@@ -1017,10 +1017,11 @@ def test_expiry_discards_pending_deliveries(owner, rudel):
     did, did2 = uuid7(), uuid7()
     with owner.begin() as c:
         for i, st in ((did, "pending"), (did2, "sent")):
+            # erst später fällig, sonst verwirft der Worker des Stacks den Auftrag manchmal zuerst (`no_device`)
             c.execute(text("""INSERT INTO notification_delivery (id, member_id, rule_key, channel, status, title, body,
-                                                                  target_url, message_id)
+                                                                  target_url, message_id, not_before)
                               VALUES (:i, :m, 'mention', 'push', :s, 'Mia hat dich erwähnt', 'flüchtig', '/x-expiry',
-                                      :msg)"""),
+                                      :msg, now() + interval '1 hour')"""),
                       {"i": i, "m": OLE, "s": st, "msg": mid})
         c.execute(text("UPDATE message SET expires_at = now() - interval '1 minute' WHERE id = :m"), {"m": mid})
     URLS.append("/x-expiry")

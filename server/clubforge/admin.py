@@ -5,6 +5,8 @@ Aufruf im Container mit Eigentümerrechten (siehe deploy/admin.sh):
   python -m clubforge.admin create-member --email tom@example.org --first Tom --last Beispiel
 Im API-Container (braucht dessen öffentliche Adresse und Schlüssel):
   python -m clubforge.admin login-link --email ada@example.org
+Beim Zurückgehen von 0.8 auf 0.7 (ruft deploy/update.sh --rollback auf):
+  python -m clubforge.admin end-web-sessions --since <Unix-Zeit des Updates>
 Idempotent: Die Mitgliedszeile wird nach E-Mail-Adresse gefunden. `create-admin` setzt `is_club_admin` und
 `status = active`, `create-member` lässt vorhandene Zeilen unverändert. Angemeldet wird über die Adresse (Link per
 Mail, SPEC-anmeldung); `login-link` gibt als Notzugang einen Anmelde-Link aus, ohne Mail (15 Minuten, einmal). Ist eine
@@ -66,6 +68,19 @@ def login_link(email: str) -> str:
     return url
 
 
+def end_web_sessions(since: int) -> int:
+    """Beendet die Web-Sitzungen, die seit `since` (Unix-Zeit) benutzt wurden, und gibt ihre Zahl zurück.
+
+    Ihre Browser haben nur noch das Cookie von 0.8 (`auth.SESSION_COOKIE`). 0.7 liest es nicht und löscht es beim
+    Abmelden nicht: Nach dem nächsten Update wäre die Person wieder angemeldet, obwohl sie sich abgemeldet hat.
+    Sitzungen der Apps (`native`) und Browser, die seither nicht da waren, bleiben."""
+    with psycopg.connect(host=settings.db_host, dbname=settings.db_name, user=settings.db_user,
+                         password=settings.db_password) as conn:
+        return conn.execute("""UPDATE session SET revoked_at = now(), revoked_reason = 'rollback'
+                               WHERE kind = 'web' AND revoked_at IS NULL AND last_used_at >= to_timestamp(%s)""",
+                            (since,)).rowcount
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="clubforge.admin", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -76,9 +91,14 @@ def main(argv: list[str] | None = None) -> int:
         a.add_argument("--last", required=True, help="Nachname")
     a = sub.add_parser("login-link", help="Anmelde-Link ohne Mail ausgeben (Notzugang, 15 Minuten)")
     a.add_argument("--email", required=True)
+    a = sub.add_parser("end-web-sessions", help="seit einem Zeitpunkt benutzte Web-Sitzungen beenden (Rollback)")
+    a.add_argument("--since", required=True, type=int, help="Unix-Zeit in Sekunden")
     args = p.parse_args(argv)
     if args.cmd == "login-link":
         print(login_link(args.email))
+        return 0
+    if args.cmd == "end-web-sessions":
+        print(end_web_sessions(args.since))
         return 0
     print(create_person(args.email, args.first, args.last, admin=args.cmd == "create-admin"))
     return 0

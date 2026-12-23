@@ -14,7 +14,7 @@ alle anderen über `events_personal` (Bucket je Person, kein neuer). Gelöschte 
 
 ## Global Constraints
 
-- Migration `0051_attendance.py`, `revision = "0051"`, `down_revision = "0058"`. Keine geteilte Funktion ersetzen (parallele Stränge).
+- Migration `0051_attendance.py`, `revision = "0051"`, `down_revision = "0060"`. Keine geteilte Funktion ersetzen (parallele Stränge).
 - Modul standardmäßig aus. Keine Benachrichtigung, keine Rangliste, kein Domänenereignis.
 - Jede Stream-Abfrage endet auf `auth.user_id() IN me_ok`, kein `OR`, keine `aud_*`-Spalte auf dem Gerät.
 - `VERSION`, `CHANGELOG.md`, `apps/mobile/app/index.tsx`, `ui/shell.tsx` (Navigation) bleiben unberührt. Kataloge: Präfix `attendance`.
