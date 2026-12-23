@@ -1,7 +1,10 @@
 # Mail
 
-clubforge versendet Benachrichtigungen (Einladungen, Erinnerungen, Erwähnungen) auf Wunsch per E-Mail. Ohne SMTP-Zugang
-wird **keine Mail versendet**; die Benachrichtigungen in der App und per Push funktionieren trotzdem.
+clubforge versendet Benachrichtigungen (Einladungen, Erinnerungen, Erwähnungen) auf Wunsch per E-Mail, dazu die Mails
+der **Anmeldung per Link oder Code** ([Anmeldung](anmeldung.md)). Ohne SMTP-Zugang wird **keine Mail versendet**: Die
+Benachrichtigungen in der App und per Push funktionieren trotzdem, der Anmeldeweg „Link per Mail“ aber nicht (die
+Verwaltung zeigt ihn als nicht verfügbar). Ohne Zitadel und ohne eingerichteten Anbieter wie Google ist SMTP deshalb
+Pflicht; für den Notfall gibt `deploy/admin.sh --link <adresse>` einen Anmelde-Link ohne Mail aus.
 
 ## SMTP einrichten
 
@@ -44,9 +47,16 @@ erlauben:
 Prüfen lässt sich das mit einer Testmail an ein Postfach bei einem großen Anbieter (Kopfzeilen „SPF: pass“, „DKIM: pass“)
 oder mit einem der frei verfügbaren Prüfdienste für Mailzustellung.
 
+## Mail der Anmeldung per Link
+
+Die Mail „Dein Anmelde-Link“ schickt die API direkt nach der Anfrage (nicht der Worker), mit Link und sechsstelligem
+Code, beides 15 Minuten gültig. Sie kommt nur, wenn die Adresse genau einem aktiven Mitglied gehört; die Anmeldeseite
+antwortet in jedem Fall gleich. Je Adresse höchstens 3 Mails in 15 Minuten und 10 am Tag. Kommt keine Mail an: Adresse in
+der Mitgliederquelle prüfen, Spam-Ordner, dann das Log der API (`docker compose logs api | grep -i mail`).
+
 ## Mail der Anmeldung (Zitadel)
 
-Zitadel verschickt eigene Mails (Willkommens-Mail neuer Mitglieder, Passwort vergessen, E-Mail bestätigen). Den
+Nur mit Zitadel (`--login` beim Installieren). Zitadel verschickt eigene Mails (Willkommens-Mail neuer Mitglieder, Passwort vergessen, E-Mail bestätigen). Den
 SMTP-Zugang dafür richtet `zitadel-bootstrap` aus denselben `CF_SMTP_*`-Werten ein. Nach einer Änderung in `.env`:
 
 ```bash

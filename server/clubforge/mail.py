@@ -286,6 +286,31 @@ def build_notice_mail(*, to: str, title: str, body: str, locale: str | None = No
     return msg
 
 
+def build_login_mail(*, to: str, url: str, code: str, locale: str | None = None) -> EmailMessage:
+    """Link und Code der Anmeldung (SPEC-anmeldung § 4.2); geht nur an die eingegebene Adresse."""
+    title = t(locale, "mail.login_title", "Dein Anmelde-Link")
+    body = t(locale, "mail.login_body", "Mit dem Knopf meldest du dich an. Oder gib diesen Code ein: {code}", code=code)
+    ctx = {
+        "club": settings.club_name, "title": title, "body": body, "notice": True, "preheader": f"{code} – {title}",
+        "open_url": url, "open_label": t(locale, "mail.login_open", "Anmelden"),
+        "lang": "en" if locale == "en" else "de",
+        "because": t(locale, "mail.login_because",
+                     "Du bekommst diese Mail, weil jemand mit deiner Adresse eine Anmeldung angefordert hat."),
+    }
+    msg = EmailMessage(policy=policy.SMTP)
+    msg["From"] = settings.mail_from
+    msg["To"] = to
+    msg["Subject"] = _one_line(f"{settings.club_name}: {title}", 120)
+    msg["Date"] = formatdate(localtime=False)
+    msg["Message-ID"] = make_msgid(domain=_domain(settings.mail_from))
+    msg["Auto-Submitted"] = "auto-generated"
+    msg["X-Auto-Response-Suppress"] = "All"
+    msg.set_content(_env().get_template("mail.txt").render(**ctx), cte="quoted-printable")
+    msg.add_alternative(_env().get_template("mail.html").render(**ctx), subtype="html", cte="quoted-printable")
+    msg.policy = policy.SMTP.clone(max_line_length=None)  # siehe build_mail
+    return msg
+
+
 DIGEST_SECTIONS = (  # Reihenfolge und Überschriften der Mail-Zusammenfassung (digest.collect)
     ("upcoming", "Deine nächsten 7 Tage"),
     ("new_events", "Neue Termine"),

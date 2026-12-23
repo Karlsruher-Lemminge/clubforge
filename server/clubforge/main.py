@@ -10,6 +10,7 @@ from sqlalchemy import text
 from . import (
     archive,
     auth,
+    auth_providers,
     chats,
     club_admin,
     club_config,
@@ -21,6 +22,8 @@ from . import (
     ical,
     integrations,
     keys,
+    login_broker,
+    login_email,
     mail,
     manifest,
     members_admin,
@@ -108,6 +111,11 @@ async def _invalid_input(request: Request, exc: RequestValidationError):
 
 
 app.include_router(auth.router)
+# Anmeldewege (SPEC-anmeldung): OIDC-Anbieter, Link per Mail, Verwaltung, Profil › Anmeldewege
+app.include_router(login_broker.router)
+app.include_router(login_email.router)
+app.include_router(auth_providers.router)
+app.include_router(auth_providers.me_router)
 app.include_router(commands.router)
 app.include_router(search.router)
 app.include_router(ical.router, dependencies=[club_config.module_gate("ical")])

@@ -42,7 +42,7 @@ test('PWA: Service Worker, App-Hülle im Cache, Kaltstart offline zeigt die letz
     await expect(page.getByTestId(occ!)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('sync-status')).toContainText('offline', { timeout: 60_000 });
     // Die Anmeldeseite bleibt aus: die zuletzt angemeldete Person sieht ihre lokalen Daten
-    await expect(page.getByTestId('login')).toHaveCount(0);
+    await expect(page.getByTestId('login-email')).toHaveCount(0);
 
     setOffline!(false);
     await expect(page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });

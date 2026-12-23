@@ -9,9 +9,9 @@ import json
 
 from fastapi import APIRouter, Request, Response
 
-from . import club_config, club_font
-from .auth import oidc
+from . import club_config, club_font, login_broker
 from .config import SERVER_VERSION, Club, Settings, settings
+from .login_broker import AUTH_MIN_APP_VERSION
 
 router = APIRouter()
 
@@ -44,8 +44,15 @@ def club_names(club: Club, brand: dict) -> tuple[str, str]:
     return name, brand.get("short_name") or (club.short_name if not brand.get("name") else name)
 
 
-def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
-    """Reine Funktion aus Konfiguration, Vereinskonfiguration (`club_config.load`) und OIDC-Einrichtung."""
+def _version_max(a: str, b: str) -> str:
+    def key(v: str) -> tuple[int, ...]:
+        return tuple(int(x) for x in v.split(".") if x.isdigit())
+    return a if key(a) >= key(b) else b
+
+
+def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None) -> dict:
+    """Reine Funktion aus Konfiguration, Vereinskonfiguration (`club_config.load`) und Anmeldewegen
+    (`login_broker.methods`, SPEC-anmeldung § 5)."""
     cfg = cfg or {}
     b = cfg.get("brand") or {}
     c = s.club
@@ -64,7 +71,8 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
     return {
         "schema": SCHEMA,
         "server_version": SERVER_VERSION,
-        "min_app_version": c.min_app_version,
+        # Ältere Apps prüfen die Version zuerst: ohne den Ablauf der Login-Vermittlung bitten sie um ein Update
+        "min_app_version": _version_max(c.min_app_version, AUTH_MIN_APP_VERSION),
         "club": {
             "name": name,
             "short_name": short_name,
@@ -91,11 +99,7 @@ def build_manifest(s: Settings, oidc: dict, cfg: dict | None = None) -> dict:
             "scheme_default": b.get("scheme_default") or c.scheme_default,
         },
         "terms": {"de": _terms(cfg, c)},
-        "auth": {
-            "issuer": oidc["issuer"],
-            "client_id_native": oidc["native"]["client_id"],
-            "redirect_uri_native": s.native_redirect_uri,
-        },
+        "auth": {"methods": methods, "redirect_uri_native": s.native_redirect_uri},
         "endpoints": {"api": f"{s.public_url.rstrip('/')}/api/v1", "sync": s.sync_url.rstrip("/"),
                       # Push-Gateway der Desktop-App (SPEC-desktop § 2.3); ohne Eintrag gibt es dort keine Mitteilungen
                       **({"push_gateway": s.push_gateway} if s.push_gateway else {})},
@@ -138,7 +142,7 @@ def _maps(s: Settings) -> dict | bool:
 
 @router.get("/.well-known/clubforge.json", include_in_schema=False)
 def well_known(request: Request) -> Response:
-    m = build_manifest(settings, oidc(), club_config.cached())
+    m = build_manifest(settings, login_broker.methods(), club_config.cached())
     body = json.dumps(m, ensure_ascii=False, separators=(",", ":")).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:32] + '"'
     headers = {"ETag": etag, "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"}

@@ -3,8 +3,9 @@
 # (gen-env.sh --public erledigt das). Ohne diese Datei bleibt der Testmodus mit festen Ports und vorhandenem Zertifikat.
 # Braucht Docker Compose ab 2.24 wegen `!override`.
 #
-# Erforderlich in .env: APP_HOST, SYNC_HOST, LOGIN_HOST, ACME_EMAIL sowie APP_ORIGIN, SYNC_ORIGIN, LOGIN_ORIGIN,
-# LOGIN_PUBLIC_PORT=443 (die Dienste in compose.yaml lesen diese Werte schon).
+# Erforderlich in .env: APP_HOST, SYNC_HOST, ACME_EMAIL sowie APP_ORIGIN, SYNC_ORIGIN (die Dienste in compose.yaml lesen
+# diese Werte schon). Mit Zitadel (Profil zitadel) zusätzlich LOGIN_HOST, LOGIN_ORIGIN, LOGIN_PUBLIC_PORT=443 und
+# CF_LOGIN_SITE=zitadel.
 services:
   caddy:
     # ohne ${BIND_IP}-Präfix: so bindet Docker IPv4 und IPv6 (Let's Encrypt prüft bei AAAA-Eintrag über IPv6)
@@ -13,6 +14,7 @@ services:
       - "443:443"
     volumes: !override
       - ./caddy/Caddyfile.public:/etc/caddy/Caddyfile:ro
+      - ./caddy/login-${CF_LOGIN_SITE:-off}.caddy:/etc/caddy/login.caddy:ro
       - ./caddy/extra:/etc/caddy/extra:ro
       - web-dist:/srv/web:ro
       - ./branding:/srv/branding:ro
@@ -21,7 +23,7 @@ services:
     environment:
       APP_HOST: ${APP_HOST:?APP_HOST fehlt}
       SYNC_HOST: ${SYNC_HOST:?SYNC_HOST fehlt}
-      LOGIN_HOST: ${LOGIN_HOST:?LOGIN_HOST fehlt}
+      LOGIN_HOST: ${LOGIN_HOST:-}
       ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL fehlt}
       # Zum Ausprobieren: https://acme-staging-v02.api.letsencrypt.org/directory (Zertifikate sind dann nicht vertrauenswürdig)
       ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
@@ -32,4 +34,5 @@ services:
         # API und Bootstrap erreichen alle drei öffentlichen Adressen direkt über Caddy (Alias für PUBLIC_HOST steht in compose.yaml)
         aliases:
           - ${SYNC_HOST}
-          - ${LOGIN_HOST}
+          # ohne Zitadel ein Platzhalter (leere Aliase lehnt Compose ab)
+          - ${LOGIN_HOST:-login.invalid}

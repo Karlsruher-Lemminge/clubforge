@@ -185,6 +185,9 @@ Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Text
 
 ### 3.5 Login in der App und Sitzungen
 
+> **Abgelöst (0.7.0):** Der Ablauf der Anmeldung in diesem Abschnitt beschreibt den Stand mit Zitadel als einzigem Anmeldedienst. Anmeldewege, Login-Vermittlung,
+> Link per Mail und optionales Zitadel: [SPEC-anmeldung](SPEC-anmeldung.md). Sitzungen und Mitglieds-Prüfung gelten weiter.
+
 **Grundsatz**: Web und App nutzen **dasselbe Sitzungsmodell** im Backend (Tabelle `session`, F-AUTH-03). Im Web trägt ein Cookie die Sitzung (BFF wie SPEC.md § 8.1), in der App ein Refresh-Token im sicheren Speicher des Geräts. Zitadel-Tokens verlassen die App nicht dauerhaft, und das Backend entscheidet über jede Sitzung.
 
 **Ablauf in der App** (iOS, Android):
@@ -472,6 +475,9 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 
 ## 7. Identität: easyVerein → Zitadel-Provisionierung
 
+> **Abgelöst (0.7.0):** Dieser Abschnitt beschreibt den Stand mit Zitadel als einzigem Anmeldedienst. Anmeldewege, Login-Vermittlung,
+> Link per Mail und optionales Zitadel: [SPEC-anmeldung](SPEC-anmeldung.md). Sitzungen und Mitglieds-Prüfung gelten weiter.
+
 - Der easyVerein-Abgleich (SPEC.md § 8.2) **legt die Mitglieder vorab in Zitadel an** (Zitadel User API v2):
   - Benutzer mit bestätigter **Login-E-Mail**, d. h. der easyVerein-Adresse mit der höchsten Priorität;
   - Metadaten `easyverein_id` und `member_id`.
@@ -602,7 +608,7 @@ clubforge/
 └─ docs/                 # SPEC.md, SPEC-v2-architektur.md, mockup/, adr/, ops/
 ```
 
-Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (mit `server/` statt `backend/` und `deploy/` statt `infra/`) und Instanz-Repo der Lemminge (z. B. `cygnusb/lemminge-instanz`) nach SPEC-plattform § 8.
+Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (mit `server/` statt `backend/` und `deploy/` statt `infra/`) und Instanz-Repo der Lemminge (z. B. `Karlsruher-Lemminge/lemminge-instanz`) nach SPEC-plattform § 8.
 
 ---
 

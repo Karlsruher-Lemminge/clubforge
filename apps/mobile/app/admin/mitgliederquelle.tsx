@@ -6,9 +6,11 @@
  */
 import {
   dateLocale,
+  emailFieldsFromText,
   fmtDay,
   fmtReportValue,
   fmtTime,
+  identityFieldsFromText,
   type Locale,
   runSummary,
   type SourceConfig,
@@ -22,7 +24,7 @@ import { Platform, View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { useIsClubAdmin, useMemberSearch } from '../../src/data';
+import { useIsClubAdmin } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, BigNumber } from '../../src/ui/admin';
@@ -91,9 +93,12 @@ export default function MemberSourceAdmin() {
   const [kind, setKind] = useState<SourceKind>('none');
   const [token, setToken] = useState('');
   const [workspace, setWorkspace] = useState('');
+  const [emailFields, setEmailFields] = useState('');
+  const [identityFields, setIdentityFields] = useState('');
   const [mapping, setMapping] = useState<[string, string][]>([]);
   const [provision, setProvision] = useState(false);
   const [invite, setInvite] = useState(false);
+  const [every, setEvery] = useState<'1' | '6' | '24'>('24');
   const [csv, setCsv] = useState('');
   const [openRun, setOpenRun] = useState<SyncRun | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -109,9 +114,12 @@ export default function MemberSourceAdmin() {
   const reset = useCallback((s: SourceState) => {
     setKind(s.kind);
     setWorkspace(s.config.workspace_field ?? '');
+    setEmailFields((s.config.email_fields ?? []).map((f) => (f.source === 'other' ? f.field : `${f.field} = ${f.source}`)).join('\n'));
+    setIdentityFields((s.config.identity_fields ?? []).map((f) => `${f.field} = ${f.provider}`).join('\n'));
     setMapping(Object.entries(s.config.departments ?? {}));
     setProvision(!!s.config.provision_zitadel);
     setInvite(!!s.config.invite_new);
+    setEvery(String(s.config.interval_hours ?? 24) as '1' | '6' | '24');
     setToken('');
   }, []);
 
@@ -159,8 +167,11 @@ export default function MemberSourceAdmin() {
       const config: SourceConfig = {
         departments: Object.fromEntries(mapping.filter(([k, v]) => k.trim() && v)),
         workspace_field: workspace.trim() || null,
+        email_fields: emailFieldsFromText(emailFields),
+        identity_fields: identityFieldsFromText(identityFields),
         provision_zitadel: provision,
         invite_new: provision && invite,
+        interval_hours: Number(every) as 1 | 6 | 24,
       };
       if (state?.config.easyverein_url) config.easyverein_url = state.config.easyverein_url;
       const s = await auth.apiSend<SourceState>('PUT', BASE, { kind, config, ...(token.trim() ? { token: token.trim() } : {}) });
@@ -229,6 +240,19 @@ export default function MemberSourceAdmin() {
                 autoCapitalize="none"
               />
               <TextField testID="ms-workspace" label={tr('admin.ms.workspace')} value={workspace} onChangeText={setWorkspace} maxLength={200} />
+              <TextField testID="ms-email-fields" label={tr('admin.ms.emailFields')} help={tr('admin.ms.emailFieldsHelp')} value={emailFields} onChangeText={setEmailFields} multiline autoCapitalize="none" />
+              <TextField testID="ms-identity-fields" label={tr('admin.ms.identityFields')} help={tr('admin.ms.identityFieldsHelp')} value={identityFields} onChangeText={setIdentityFields} multiline autoCapitalize="none" />
+              <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('admin.ms.interval')}</Text>
+              <Segmented
+                value={every}
+                onChange={setEvery}
+                options={[
+                  { key: '1', label: tr('admin.ms.interval1'), testID: 'ms-interval-1' },
+                  { key: '6', label: tr('admin.ms.interval6'), testID: 'ms-interval-6' },
+                  { key: '24', label: tr('admin.ms.interval24'), testID: 'ms-interval-24' },
+                ]}
+              />
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.ms.intervalHelp')}</Text>
             </>
           ) : null}
           {kind !== 'none' ? (
@@ -505,6 +529,28 @@ function rejectionText(detail: string | null | undefined, tr: Tr): string {
   return detail ?? '';
 }
 
+/** Suche für die Zuordnung über REST (Vereins-Admins): Wer sich noch nie angemeldet hat, ist mit
+ * `members.hidden_until_login` nicht auf dem Gerät, gehört aber gerade hier zur Auswahl. */
+function useAdminMemberSearch(q: string): { id: string; display_name: string }[] {
+  const { auth } = useSession();
+  const [found, setFound] = useState<{ id: string; display_name: string }[]>([]);
+  useEffect(() => {
+    if (q.length < 2) return setFound([]);
+    let live = true;
+    const h = setTimeout(() => {
+      auth
+        .apiGet<{ members: { id: string; display_name: string; status: string }[] }>(`/api/v1/admin/members?q=${encodeURIComponent(q)}&limit=8`)
+        .then((r) => live && setFound(r.members.filter((m) => m.status === 'active')))
+        .catch(() => live && setFound([]));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(h);
+    };
+  }, [q, auth]);
+  return found;
+}
+
 function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; onResolve: (member: string, reason: string) => Promise<void> }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -516,7 +562,7 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
     c.detail === 'identity_conflict' && c.members.length === 1 ? { id: c.members[0].id, name: c.members[0].name } : null,
   );
   const [reason, setReason] = useState('');
-  const { data: found } = useMemberSearch(search.trim());
+  const found = useAdminMemberSearch(search.trim());
   const detail = c.kind === 'login_rejected' ? `${c.email ?? tr('admin.ms.noEmail')}: ${rejectionText(c.detail, tr)}` : (c.detail ?? '');
   const names = c.members.map((m) => m.name).join(', ');
   const when = whenUhr(c.first_seen_at, tr, locale);

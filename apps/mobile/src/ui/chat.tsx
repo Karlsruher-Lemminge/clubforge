@@ -17,16 +17,25 @@ import {
   localDate,
   fmtTime,
   markRead,
+  MESSAGE_INPUT_MAX,
+  MESSAGE_MAX,
+  MESSAGE_WARN,
+  messageLength,
+  msg,
+  parseLinkPreview,
+  pasteAsFiles,
+  removeLinkPreview,
   saveDraft,
   sendMessage,
   setReaction,
+  splitLinks,
   systemMessageText,
   unblockMember,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
@@ -41,6 +50,8 @@ import { FAMILY, FS } from './fonts';
 import { ListChecks, Paperclip, SendHorizontal, X } from './icons';
 import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
+import { useFileDrop } from './file-drop';
+import { LinkCard, linkProps } from './link-card';
 import { PollCard } from './poll';
 import { ReportDialog, type ReportTarget } from './report';
 import { accentText, focusRing, RADIUS, type Theme, useTheme } from './theme';
@@ -66,6 +77,7 @@ interface HistoryMessage {
   expires_at: string | null;
   system_type: string | null;
   mention_ids: string[];
+  link_preview: object | null;
   moderation_state: string;
   display_name: string | null;
   avatar_color: string | null;
@@ -180,6 +192,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const { conversation: conv } = useConversation(conversationId);
   const blocks = useMyBlocks();
   const [draft, setDraft] = useState('');
+  const composer = useRef<RNTextInput>(null);
+  /** Länge des Textes, den das Feld nicht angenommen hat (0: nichts abgelehnt) */
+  const [refused, setRefused] = useState(0);
   const [loadedDraft, setLoadedDraft] = useState(false);
   const [picker, setPicker] = useState<string | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
@@ -199,6 +214,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const [jump, setJump] = useState<'idle' | 'loading' | 'gone' | 'offline'>('idle');
   const list = useRef<FlatList<Msg>>(null);
   const uploads = useUploads();
+  const { height: windowHeight } = useWindowDimensions();
   const attachOn = useAttachmentsEnabled();
   const attachments = useConversationAttachments(conversationId);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
@@ -351,13 +367,21 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     setReply(null);
     setEditing(null);
     setOlderFailed(false);
+    setRefused(0);
     uploads.clear();
     void saveDraft(db, conversationId, '');
   };
 
   // Ohne Text geht es nur mit Anhang (F-CHAT-03 AK7): beim Senden mit hochgeladenen Dateien, beim Bearbeiten, wenn die
   // Nachricht Anhänge hat
-  const canSend = editing ? !!draft.trim() || !!attachments.get(editing.id)?.length : !uploads.busy && (!!draft.trim() || uploads.uploaded.length > 0);
+  const hasContent = editing ? !!draft.trim() || !!attachments.get(editing.id)?.length : !uploads.busy && (!!draft.trim() || uploads.uploaded.length > 0);
+  // Der Server lehnt zu lange Texte endgültig ab, dann wäre die Nachricht weg. Nicht abschneiden (maxLength): beim
+  // Einfügen fehlte sonst unbemerkt das Ende.
+  const length = useMemo(() => messageLength(draft), [draft]);
+  const tooLong = length > MESSAGE_MAX;
+  const canSend = hasContent && !tooLong;
+  const num = (n: number) => n.toLocaleString(dl);
+  const refusedText = tr(!editing && attachOn && uploads.canPick ? 'chat.composer.refusedAttach' : 'chat.composer.refused', { n: num(refused) });
 
   const send = () => {
     const body = draft.trim();
@@ -395,6 +419,54 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     resetComposer();
   };
 
+  // Web: Enter sendet, Umschalt+Enter macht einen Umbruch. Auf Touch-Geräten fehlt Umschalt+Enter, dort macht Enter immer
+  // einen Umbruch und gesendet wird mit dem Knopf (nativ ebenso). Während der Zeicheneingabe (IME) bestätigt Enter nur.
+  const onComposerKey = (e: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
+    if (Platform.OS !== 'web') return;
+    const k = e.nativeEvent as unknown as KeyboardEvent;
+    if (k.key !== 'Enter' || k.shiftKey || k.isComposing || k.keyCode === 229 || window.matchMedia('(pointer: coarse)').matches) return;
+    e.preventDefault();
+    send();
+  };
+
+  useLayoutEffect(() => fitHeight(composer.current), [draft]);
+
+  // Sehr viel Text ganz ablehnen statt abschneiden: Zählen, Feldhöhe und Entwurf kosten bei jeder Eingabe Zeit, und der
+  // gespeicherte Entwurf brächte das Problem nach dem Neuladen zurück. Kürzen geht immer.
+  const changeDraft = (text: string) => {
+    if (text.length > MESSAGE_INPUT_MAX && text.length > draft.length) setRefused(text.length);
+    else setDraft(text);
+  };
+  // Web: schon vor dem Einfügen prüfen, sonst setzt der Browser den Text erst ins Feld. react-native-web reicht onPaste
+  // nicht durch. Ohne Abhängigkeiten, weil das Feld je nach Schreibrecht kommt und geht.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !composer.current) return;
+    const el = composer.current as unknown as HTMLTextAreaElement;
+    const onPaste = (e: ClipboardEvent) => {
+      const text = e.clipboardData?.getData('text/plain') ?? '';
+      if (pasteAsFiles(Array.from(e.clipboardData?.files ?? []), text)) return; // Dateien nimmt useFileDrop
+      const pasted = text.length;
+      if (el.value.length - (el.selectionEnd - el.selectionStart) + pasted <= MESSAGE_INPUT_MAX) return;
+      e.preventDefault();
+      setRefused(pasted);
+    };
+    el.addEventListener('paste', onPaste);
+    return () => el.removeEventListener('paste', onPaste);
+  });
+  useEffect(() => setRefused(0), [draft, conversationId, uploads.items.length]);
+
+  const { add: addFiles, setNotice } = uploads;
+  const dragging = useFileDrop({
+    field: () => composer.current as unknown as HTMLElement | null,
+    onFiles: (files) => {
+      if (editing) setNotice(msg('attachments.err.editing'));
+      else if (!attachOn) setNotice(msg('attachments.err.off'));
+      else void addFiles(files, { slots: ATTACH_LIMITS.message - uploads.items.length });
+    },
+    onNotice: setNotice,
+  });
+  useEffect(() => setNotice(null), [editing, setNotice]);
+
   const pickMention = (o: { id: string; display_name: string }) => {
     const next = draft.replace(MENTION_AT_END, (m) => `${m.startsWith(' ') || m.startsWith('\n') ? m[0] : ''}@${o.display_name} `);
     setDraft(next);
@@ -405,6 +477,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     ...m,
     reactions: JSON.stringify(m.reactions),
     mention_ids: JSON.stringify(m.mention_ids),
+    link_preview: m.link_preview ? JSON.stringify(m.link_preview) : null,
     reply_body: null,
     reply_deleted_at: null,
     reply_gone: 0,
@@ -538,6 +611,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
           setPicker(null);
           void deleteMessage(db, me, m.id);
         }),
+      removePreview: (m, url) => {
+        setPicker(null);
+        setOlder((cur) => cur.map((x) => (x.id === m.id ? { ...x, link_preview: null } : x))); // nachgeladene liegen nicht in der Datenbank
+        void removeLinkPreview(db, m.id, url);
+      },
       report: (m) => {
         setPicker(null);
         setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) });
@@ -687,9 +765,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
               </Pressable>
             </View>
           ) : null}
-          {!editing && (uploads.items.length > 0 || uploads.notice) ? (
+          {uploads.notice || (!editing && uploads.items.length > 0) ? (
             <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
-              <StagedList uploads={uploads} testID="chat-staged" />
+              <StagedList uploads={editing ? { ...uploads, items: [] } : uploads} testID="chat-staged" original maxHeight={Math.min(264, windowHeight * 0.23)} />
             </View>
           ) : null}
           {options.length > 0 && mentionQuery !== null ? (
@@ -742,14 +820,19 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
               </Pressable>
             ) : null}
             <TextInput
+              ref={composer}
               testID="composer"
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={changeDraft}
+              // Ohne multiline wirft der Browser Zeilenumbrüche beim Einfügen weg (<input> statt <textarea>)
+              multiline
+              {...ONE_ROW}
+              onLayout={() => fitHeight(composer.current)}
               accessibilityLabel={tr('chat.composer.label')}
               placeholder={tr('chat.composer.placeholder')}
               placeholderTextColor={t.faint}
-              onSubmitEditing={send}
-              style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: t.dark ? t.surface : t.border }]}
+              onKeyPress={onComposerKey}
+              style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: tooLong ? t.danger : t.dark ? t.surface : t.border }]}
             />
             <Pressable
               testID="send"
@@ -768,12 +851,40 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
               <SendHorizontal size={20} color={calm && !canSend ? t.muted : t.onPrimary} strokeWidth={2.2} />
             </Pressable>
           </View>
+          {refused ? (
+            <Text testID="composer-refused" style={[styles.limit, { color: t.danger }]}>{refusedText}</Text>
+          ) : length >= MESSAGE_WARN ? (
+            <Text testID="composer-limit" style={[styles.limit, { color: tooLong ? t.danger : t.muted }]}>
+              {tooLong ? tr('chat.composer.over', { n: num(length - MESSAGE_MAX), max: num(MESSAGE_MAX) }) : tr('chat.composer.left', { n: num(MESSAGE_MAX - length) })}
+            </Text>
+          ) : null}
+          {/* Eigene Ansage je Zustand: der Zähler selbst würde Screenreader bei jedem Tastendruck unterbrechen */}
+          <Text testID="composer-limit-status" accessibilityLiveRegion="polite" style={styles.srOnly}>
+            {refused ? refusedText : tooLong ? tr('chat.composer.overLimit', { max: num(MESSAGE_MAX) }) : length >= MESSAGE_WARN ? tr('chat.composer.nearLimit', { max: num(MESSAGE_MAX) }) : ''}
+          </Text>
         </View>
       )}
+      {dragging ? (
+        <View testID="drop-hint" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.drop, { backgroundColor: t.bg, borderColor: accentText(t) }]}>
+          <Paperclip size={28} color={accentText(t)} strokeWidth={2} />
+          <Text style={{ color: t.text, fontSize: FS.md, fontWeight: '700' }}>{tr('attachments.pick.drop')}</Text>
+        </View>
+      ) : null}
     </KeyboardSafe>
   );
 }
 
+
+/** Web: Eine leere <textarea> hat sonst zwei Zeilen; `rows` kennt nur react-native-web. */
+const ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : {};
+
+/** Web: Eine <textarea> wächst nicht mit dem Text (nativ schon); ab `maxHeight` scrollt sie. */
+function fitHeight(input: RNTextInput | null) {
+  if (Platform.OS !== 'web' || !input) return;
+  const el = input as unknown as HTMLTextAreaElement;
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
 
 interface ItemActions {
   toggle: (id: string) => void;
@@ -782,6 +893,7 @@ interface ItemActions {
   reply: (m: Msg) => void;
   edit: (m: Msg) => void;
   remove: (m: Msg) => void;
+  removePreview: (m: Msg, url: string) => void;
   block: (m: Msg, alreadyBlocked: boolean) => void;
   report: (m: Msg) => void;
 }
@@ -821,7 +933,7 @@ interface ItemProps {
 const WATCHED: (keyof Msg)[] = [
   'id', 'body', 'edited_at', 'deleted_at', 'deleted_by', 'pending', 'blocked', 'reactions', 'reply_to_id', 'reply_body',
   'reply_deleted_at', 'reply_gone', 'reply_author', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
-  'poll_kind',
+  'poll_kind', 'link_preview',
 ];
 
 /**
@@ -884,6 +996,7 @@ const MessageItem = memo(
     if (m.reply_deleted_at) quote = tr('chat.preview.deleted');
     else if (m.reply_gone) quote = tr('chat.message.gone');
     else if (m.reply_body === '') quote = tr('chat.attachment');
+    const card = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : parseLinkPreview(m.link_preview, m.body);
     let body;
     if (m.deleted_at) {
       body = (
@@ -897,16 +1010,25 @@ const MessageItem = memo(
       body = null; // nur Anhänge
     } else {
       const mentioned = parseIds(m.mention_ids).length > 0;
-      const parts = mentioned ? m.body.split(MENTION_TOKEN) : [m.body];
-      const tokens = mentioned ? (m.body.match(MENTION_TOKEN) ?? []) : [];
+      const accent = onMine ? t.onPrimary : accentText(t);
+      // Links zuerst: Ein „@“ in einer Adresse (Kartendienste, Profile) ist keine Erwähnung
       body = (
         <Text style={{ color, fontSize: FS.md, lineHeight: 21 }}>
-          {parts.map((p, i) => (
-            <Text key={i}>
-              {p}
-              {tokens[i] ? <Text style={{ fontWeight: '700', color: onMine ? t.onPrimary : accentText(t), textDecorationLine: onMine ? 'underline' : 'none' }}>{tokens[i]}</Text> : null}
-            </Text>
-          ))}
+          {splitLinks(m.body).map((x, i) => {
+            if (x.href)
+              return (
+                <Text key={i} testID="msg-link" accessibilityRole="link" {...linkProps(x.href)} style={{ color: accent, textDecorationLine: 'underline' }}>
+                  {x.text}
+                </Text>
+              );
+            const tokens = mentioned ? (x.text.match(MENTION_TOKEN) ?? []) : [];
+            return (mentioned ? x.text.split(MENTION_TOKEN) : [x.text]).map((p, j) => (
+              <Text key={`${i}-${j}`}>
+                {p}
+                {tokens[j] ? <Text style={{ fontWeight: '700', color: accent, textDecorationLine: onMine ? 'underline' : 'none' }}>{tokens[j]}</Text> : null}
+              </Text>
+            ));
+          })}
         </Text>
       );
     }
@@ -991,6 +1113,7 @@ const MessageItem = memo(
                     </View>
                   ) : null}
                   {body}
+                  {card ? <LinkCard messageId={m.id} preview={card} /> : null}
                   {atts?.length && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
                     <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route' }} />
                   ) : null}
@@ -1027,6 +1150,7 @@ const MessageItem = memo(
               <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                 {ctx.canReply ? <Button testID="msg-reply" kind="secondary" label={tr('chat.message.reply')} onPress={() => a.reply(m)} /> : null}
                 {mine && m.pending === 0 && !poll ? <Button testID="msg-edit" kind="secondary" label={tr('common.edit')} onPress={() => a.edit(m)} /> : null}
+                {mine && m.pending === 0 && card && !poll ? <Button testID="msg-remove-preview" kind="secondary" label={tr('chat.message.removePreview')} onPress={() => a.removePreview(m, card.url)} /> : null}
                 {(mine || ctx.canModerate) && m.pending === 0 ? (
                   <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? tr('chat.message.confirmDelete') : tr('common.delete')} onPress={() => a.remove(m)} />
                 ) : null}
@@ -1052,6 +1176,7 @@ const MessageItem = memo(
 );
 
 const styles = StyleSheet.create({
+  drop: { alignItems: 'center', justifyContent: 'center', gap: 8, margin: 8, borderWidth: 2, borderStyle: 'dashed', borderRadius: RADIUS, opacity: 0.94 },
   list: { paddingHorizontal: 12, paddingVertical: 8 },
   msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   bubble: { borderRadius: RADIUS, paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
@@ -1061,7 +1186,9 @@ const styles = StyleSheet.create({
   composerWrap: { borderTopWidth: 1 },
   composer: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, alignItems: 'flex-end' },
   // minWidth 0: ein Eingabefeld ist im Web sonst mindestens so breit wie sein Platzhalter (bei großer Schrift breiter als das Fenster)
-  input: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 12, paddingVertical: 10, fontSize: FS.md },
+  input: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 12, paddingVertical: 10, fontSize: FS.md, lineHeight: 21, maxHeight: 6 * 21 + 22, textAlignVertical: 'center' },
+  limit: { fontSize: FS.sm, textAlign: 'right', paddingHorizontal: 12, paddingBottom: 10, fontVariant: ['tabular-nums'] },
+  srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   squareBtn: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   framed: { borderWidth: 1 },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingRight: 4, paddingTop: 6 },

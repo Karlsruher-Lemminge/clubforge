@@ -193,6 +193,16 @@ class Settings:
     maps: Maps = field(default_factory=Maps)
     embeddings: Embeddings = field(default_factory=Embeddings)
     native_redirect_override: str = field(default_factory=lambda: _env("CF_NATIVE_REDIRECT_URI", ""))
+    # Compose-Profile der Instanz (compose.yaml reicht COMPOSE_PROFILES durch). None außerhalb von Compose: dann
+    # entscheiden die Dateien im Volume zitadel-bootstrap
+    compose_profiles: str | None = field(default_factory=lambda: os.environ.get("CF_COMPOSE_PROFILES"))
+
+    @property
+    def zitadel_enabled(self) -> bool:
+        """Zitadel ist optional (Profil `zitadel`, SPEC-anmeldung § 7)."""
+        if self.compose_profiles is None:
+            return True
+        return "zitadel" in {p.strip() for p in self.compose_profiles.split(",")}
 
     @property
     def host(self) -> str:
@@ -253,3 +263,9 @@ def webhook_extra_hosts() -> frozenset[str]:
     """Zusätzlich erlaubte Webhook-Ziele (`host:port`, auch per http) aus `CF_WEBHOOK_EXTRA_HOSTS`. Nur für Tests mit
     einem eigenen Empfänger, nie in Produktion setzen: es hebelt den Schutz vor internen Zielen aus."""
     return frozenset(h.strip().lower() for h in os.environ.get("CF_WEBHOOK_EXTRA_HOSTS", "").split(",") if h.strip())
+
+
+def link_preview_extra_hosts() -> frozenset[str]:
+    """Wie `webhook_extra_hosts` für die Linkvorschau: `host:port`, auch per http. Nur für Tests, nie in Produktion."""
+    return frozenset(h.strip().lower() for h in os.environ.get("CF_LINK_PREVIEW_EXTRA_HOSTS", "").split(",")
+                     if h.strip())

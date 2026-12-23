@@ -173,9 +173,14 @@ class Visibility:
         return self.ds.rows["rudel"][rid]["visibility"] != "private" or rid in self.memberships[m]  # F-RUD-03
 
     def membership(self, m: UUID, mid: UUID) -> bool:
-        """Mitgliedschaft: eigene, die der eigenen Rudel und die Admins nicht privater Rudel (F-RUD-03)."""
+        """Mitgliedschaft: eigene, die der eigenen Rudel und die Admins nicht privater Rudel (F-RUD-03); fremde nur von
+        Personen, die andere sehen (Migration 0047)."""
         x = self.ds.rows["rudel_membership"][mid]
-        if x["member_id"] == m or x["rudel_id"] in self.memberships[m]:
+        if x["member_id"] == m:
+            return True
+        if not self.is_listed(x["member_id"]):
+            return False
+        if x["rudel_id"] in self.memberships[m]:
             return True
         return x["role"] == "admin" and self.ds.rows["rudel"][x["rudel_id"]]["visibility"] != "private"
 
@@ -384,6 +389,16 @@ class Visibility:
     def is_active(self, m: UUID) -> bool:
         return self.ds.rows["member"][m]["status"] == "active"
 
+    def hidden_until_login(self) -> bool:
+        """Vereinseinstellung `members.hidden_until_login` (Migration 0047, `cf_hidden_until_login`)."""
+        return any(x["key"] == "members" and (x["value"] or {}).get("hidden_until_login") is True
+                   for x in self.ds.rows["club_setting"].values())
+
+    def is_listed(self, m: UUID) -> bool:
+        """Für andere sichtbar: aktiv und schon angemeldet oder der Verein verbirgt niemanden (`member.listed`)."""
+        x = self.ds.rows["member"][m]
+        return self.is_active(m) and (x["first_login_at"] is not None or not self.hidden_until_login())
+
     @staticmethod
     def project_field(field_name: str, value):
         """Geburtstag mit „nur Tag und Monat“: das Jahr verlässt den Server nicht (F-MEM-03 AK1)."""
@@ -397,9 +412,10 @@ class Visibility:
                 if x["member_id"] == m and x["visibility"] == level}
 
     def public_projection(self, m: UUID) -> dict | None:
-        """Erwarteter Inhalt von sync_member_public (F-MEM-02 AK1); None = keine Zeile (nicht aktiv, F-MEM-01 AK3)."""
+        """Erwarteter Inhalt von sync_member_public (F-MEM-02 AK1); None = keine Zeile (nicht aktiv, F-MEM-01 AK3, oder
+        noch nie angemeldet, wenn der Verein das verlangt)."""
         r = self.ds.rows
-        if not self.is_active(m):
+        if not self.is_listed(m):
             return None
         me = r["member"][m]
         return {
@@ -419,7 +435,7 @@ class Visibility:
         rows: dict[UUID, dict] = {}
         for m in self.ds.rows["member"]:
             fields = self._fields(m, "my_rudel")
-            if not self.is_active(m) or not fields:
+            if not self.is_listed(m) or not fields:
                 continue
             for rid in self.memberships[m]:
                 if self._counts_for_sharing(rid):
@@ -429,7 +445,7 @@ class Visibility:
     def visible_profile_fields(self, viewer: UUID, owner: UUID) -> dict:
         """Welche optionalen Felder von `owner` darf `viewer` sehen (F-MEM-02 AK2, F-MEM-03 AK2)? Gegenprobe für die
         Daten, die ein Gerät aus den Projektionen zusammensetzt."""
-        if not self.is_active(owner):
+        if not self.is_listed(owner):
             return {}
         if viewer == owner:
             return {**self._fields(owner, "members"), **self._fields(owner, "my_rudel"),
@@ -499,14 +515,14 @@ class Visibility:
             # Profil: Rohdaten und Nachweis nur für die Person selbst (Vereins-Admins lesen ihn über die REST-API)
             "member_profile_field": {i for i, x in r["member_profile_field"].items() if x["member_id"] == m},
             "consent_log": {i for i, x in r["consent_log"].items() if x["member_id"] == m},
-            # Alle Adressen aus der Mitgliederquelle: die Person selbst und Vereins-Admins (Login über cf_match_member)
+            # Alle Adressen aus der Mitgliederquelle: die Person selbst und Vereins-Admins (Login: cf_match_identity)
             "member_email": {i for i, x in r["member_email"].items()
                              if x["member_id"] == m or self.is_club_admin(m)},
             # Löschanfragen: die Person selbst und Vereins-Admins; Exporte nur die Person selbst (nie im Sync)
             "deletion_request": {i for i, x in r["deletion_request"].items()
                                  if x["member_id"] == m or self.is_club_admin(m)},
             "export_job": {i for i, x in r["export_job"].items() if x["member_id"] == m},
-            "sync_member_public": {i for i in r["member"] if self.is_active(i)},
+            "sync_member_public": {i for i in r["member"] if self.is_listed(i)},
             "sync_member_rudel_field": {i for i, x in self.rudel_field_rows().items()
                                         if x["rudel_id"] in self.memberships[m]},
             "member_department": set(r["member_department"]),
@@ -545,7 +561,8 @@ class Visibility:
           Unterhaltungen selbst ohne Fenster (auch Event-Chats, unabhängig vom Fenster des Termins);
         - Events nur, wenn mindestens ein synchronisierter Termin dazu existiert oder die Event-Zeile selbst
           sichtbar ist (die Event-Zeile wird unabhängig vom Fenster synchronisiert);
-        - Verzeichnis: alle aktiven Mitglieder (`member` und `sync_member_public`); Profilfelder anderer nur über die
+        - Verzeichnis: alle aktiven Mitglieder, je nach Verein nur die schon angemeldeten (`member.listed`, `member` und
+          `sync_member_public`); Profilfelder anderer nur über die
           Projektionen, die Rohtabelle nur für die Person selbst;
         - App-Sperre (`member.app_blocked_at`, Migration 0021) oder nicht mehr aktiv: gar nichts.
         """
@@ -559,7 +576,7 @@ class Visibility:
         occs = {o for o in vis["occurrence"] if occ_synced(o)}
         msgs = {i for i in vis["message"] if r["message"][i]["in_window"]}
         out = {
-            "member": {i for i, x in r["member"].items() if x["status"] == "active"},
+            "member": {i for i in r["member"] if self.is_listed(i)},
             "rudel": vis["rudel"],
             "rudel_membership": vis["rudel_membership"],
             "rudel_join_request": vis["rudel_join_request"],

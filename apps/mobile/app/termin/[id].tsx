@@ -18,11 +18,12 @@ import {
   setCommitment,
   setEventNotificationPref,
   statusLabel,
+  webAddress,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import {
@@ -42,7 +43,8 @@ import { occurrenceColor } from '../../src/ui/calm';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
-import { Avatar, Badge, Body, Button, Chip, GroupChips, IconButton, Loading, NavyHeader, RsvpBar, Screen, StatusPill, SwitchRow, Tag, Text } from '../../src/ui/kit';
+import { Avatar, Badge, Button, Chip, GroupChips, IconButton, Loading, NavyHeader, RsvpBar, Screen, StatusPill, SwitchRow, Tag, Text } from '../../src/ui/kit';
+import { Markdown } from '../../src/ui/markdown';
 import { SelectLine } from '../../src/ui/select-line';
 import { OccurrenceAttachments, OccurrenceRoutes } from '../../src/ui/occurrence-attachments';
 import { PlaceMap } from '../../src/ui/route-map';
@@ -208,6 +210,8 @@ function Overview({ o }: { o: OccurrenceRow }) {
   const hasPlace = o.place_lat !== null && o.place_lon !== null;
   const place = o.location || o.place_name;
   const address = o.place_address && o.place_address !== o.location ? o.place_address : null;
+  // Videokonferenz als Ort (z. B. meet.google.com/…): als Link öffnen
+  const placeUrl = o.place_name ? null : webAddress(o.location);
   const sameDay = localDate(o.start_at) === localDate(o.end_at);
   const until = sameDay ? tr('calendar.detail.until', { time: fmtTime(o.end_at, dl) }) : tr('calendar.detail.untilDay', { day: fmtDay(o.end_at, dl), time: fmtTime(o.end_at, dl) });
   const ids = useMemo(() => {
@@ -274,12 +278,23 @@ function Overview({ o }: { o: OccurrenceRow }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6, minHeight: 32 }}>
           <MapPin size={18} color={t.muted} strokeWidth={2} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: FS.md, color: t.text }}>{place}</Text>
+            {placeUrl ? (
+              <Text testID="occ-location-link" accessibilityRole="link" onPress={() => void Linking.openURL(placeUrl)} style={{ fontSize: FS.md, color: accentText(t), textDecorationLine: 'underline' }}>
+                {place}
+              </Text>
+            ) : (
+              <Text style={{ fontSize: FS.md, color: t.text }}>{place}</Text>
+            )}
             {address ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{address}</Text> : null}
           </View>
         </View>
       ) : null}
-      {o.description ? <Body style={{ marginTop: 4 }}>{o.description}</Body> : null}
+      {/* Markdown-light wie bei Neuigkeiten: Links (auch nackte Adressen) sind anklickbar, Zeilenumbrüche bleiben */}
+      {o.description ? (
+        <View style={{ marginTop: 4 }}>
+          <Markdown testID="occ-description" source={o.description} />
+        </View>
+      ) : null}
       {responsible.length ? (
         <Text testID="occ-responsible" style={{ fontSize: FS.sm, color: t.muted }}>
           {tr('calendar.detail.responsible', { count: responsible.length, names: responsible.join(', ') })}

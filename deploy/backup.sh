@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Verschlüsseltes Backup: beide Datenbanken (clubforge, zitadel), Schlüsselverzeichnis der API (EdDSA, VAPID),
-# Zitadel-Bootstrap-Daten, .env und Zusatz-Sites. Alles wird beim Schreiben mit age für den öffentlichen Schlüssel aus
+# Verschlüsseltes Backup: Datenbank clubforge (mit Zitadel auch dessen Datenbank), Schlüsselverzeichnis der API (EdDSA,
+# VAPID), mit Zitadel dessen Bootstrap-Daten, .env und Zusatz-Sites. Alles wird beim Schreiben mit age für den öffentlichen Schlüssel aus
 # BACKUP_AGE_RECIPIENT verschlüsselt; es liegen nie Klartextdateien auf der Platte. Der geheime Schlüssel gehört nicht auf
 # diesen Server. Optional Kopie in S3-kompatiblen Speicher (rclone), Aufräumen nach BACKUP_KEEP_DAYS (Standard 30).
 # Danach verdichtet es den Sync-Speicher (powersync-compact.sh); scheitert das, bleibt das Backup gültig.
@@ -39,13 +39,15 @@ cleanup() {
 trap cleanup EXIT
 
 log "Datenbanken sichern …"
-for db in clubforge zitadel; do
+dbs="clubforge" vols="api-keys"
+! zitadel_on || { dbs="$dbs zitadel"; vols="$vols zitadel-bootstrap"; }
+for db in $dbs; do
 	dc exec -T postgres pg_dump -U postgres -Fc "$db" | age -r "$recipient" -o "$dir/$db.dump.age"
 done
 alembic="$(dc exec -T postgres psql -U postgres -d clubforge -Atc 'SELECT version_num FROM alembic_version' 2>/dev/null || true)"
 
 log "Schlüssel und Konfiguration sichern …"
-for vol in api-keys zitadel-bootstrap; do
+for vol in $vols; do
 	docker run --rm -v "${proj}_${vol}:/v:ro" "$TOOLS_IMAGE" tar -C /v -cf - . | age -r "$recipient" -o "$dir/$vol.tar.age"
 done
 extra=()

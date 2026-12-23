@@ -108,10 +108,11 @@ def _promote_waitlist(conn: Connection, occ_id: UUID, capacity: int | None, acto
 
 
 def _in_audience(conn: Connection, member_id: UUID, occ_id: UUID) -> bool:
-    """Aktiv und in der Zielgruppe des Termins (Verein, Ziel-Rudel, Eingeladene) oder schon mit einer Zusage dabei."""
+    """Aktiv, für andere sichtbar (`listed`, Migration 0047) und in der Zielgruppe des Termins (Verein, Ziel-Rudel,
+    Eingeladene) oder schon mit einer Zusage dabei."""
     return bool(conn.execute(text("""
         SELECT 1 FROM member m JOIN occurrence o ON o.id = :o
-        WHERE m.id = :m AND m.status = 'active'
+        WHERE m.id = :m AND m.listed
           AND (o.aud_club OR o.aud_members ? CAST(:m AS text)
                OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(o.aud_rudel) r
                           WHERE cf_is_rudel_member(:m, CAST(r AS uuid)))

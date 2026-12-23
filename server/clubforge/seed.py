@@ -1124,6 +1124,9 @@ def onboarding_fixture() -> None:
                             ON CONFLICT (member_id) DO UPDATE SET onboarded_at = coalesce(member_setting.onboarded_at,
                               now()), digest = excluded.digest""",
                          (stable("member_setting", m), m, digest.get(m, "weekly")))
+        # Alle im Testverein waren schon einmal angemeldet (Migration 0047), sonst verbirgt `members.hidden_until_login`
+        # den ganzen Verein; Tests mit nie angemeldeten Personen setzen das selbst zurück
+        conn.execute("UPDATE member SET first_login_at = now() WHERE first_login_at IS NULL")
         conn.commit()
     print("onboarding ok")
 
@@ -1688,8 +1691,9 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
         # Admin-Bereich: Begriffe und Module zurück auf den Startwert (E2E 26 ändert sie)
         conn.execute("DELETE FROM club_setting WHERE key IN ('terms', 'modules')")
-        # Integrationen sind standardmäßig aus; E2E 29 braucht sie an
-        conn.execute("""INSERT INTO club_setting (id, key, value) VALUES (%s, 'modules', '{"integrations": true}')""",
+        # Standardmäßig aus: Integrationen (E2E 29) und Linkvorschau (E2E 12)
+        conn.execute("""INSERT INTO club_setting (id, key, value)
+                        VALUES (%s, 'modules', '{"integrations": true, "link_previews": true}')""",
                      (stable("club_setting", "modules"),))
         # Admin-Bereich: fiktive Person ohne Anmeldung zum Sperren und Entsperren (E2E 26), ungesperrt
         sina = stable("member", "e2e-sperrprobe")

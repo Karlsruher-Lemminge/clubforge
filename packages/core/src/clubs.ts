@@ -33,6 +33,29 @@ export interface ThemeColors {
   background?: string;
 }
 
+/** Ein Anmeldeweg: Link per Mail oder ein OIDC-Anbieter, den der Server vermittelt (SPEC-anmeldung). */
+export interface AuthMethod {
+  id: string;
+  type: 'email' | 'oidc';
+  label: string;
+  icon: 'mail' | 'google' | 'microsoft' | 'key';
+}
+
+const METHOD_ICONS = new Set(['mail', 'google', 'microsoft', 'key']);
+
+/** Anmeldewege aus Manifest oder `/api/v1/auth/config`; Unbekanntes fällt weg. */
+export function parseAuthMethods(raw: unknown): AuthMethod[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((m): AuthMethod[] => {
+    if (!isObj(m)) return [];
+    const id = str(m.id);
+    const label = str(m.label);
+    if (!id || !/^[a-z][a-z0-9-]{1,30}$/.test(id) || !label || (m.type !== 'email' && m.type !== 'oidc')) return [];
+    const icon = typeof m.icon === 'string' && METHOD_ICONS.has(m.icon) ? (m.icon as AuthMethod['icon']) : 'key';
+    return [{ id, type: m.type, label: label.slice(0, 80), icon }];
+  });
+}
+
 export interface ClubManifest {
   schema: 1;
   server_version: string;
@@ -56,7 +79,8 @@ export interface ClubManifest {
   };
   /** Je Sprache: z. B. `group.one`, `group.other`. */
   terms: Record<string, Record<string, string>>;
-  auth: { issuer: string; client_id_native: string; redirect_uri_native: string | null };
+  /** Anmeldewege des Vereins (SPEC-anmeldung § 5); gespeicherte Manifeste älterer Server haben keine (leer). */
+  auth: { methods: AuthMethod[]; redirect_uri_native: string | null };
   /** `push_gateway`: Push-Gateway für die Desktop-App (SPEC-desktop § 2.3); fehlt es, bekommt sie dort keine Mitteilungen. */
   endpoints: { api: string; sync: string; push_gateway: string | null };
   modules: string[];
@@ -324,9 +348,8 @@ function colors(v: unknown, fallback: ThemeColors): ThemeColors {
  * Standard. Wirft `ClubError`; der Rückgabewert hat nur noch bekannte Felder.
  *
  * Mit `host` (der eingegebene Vereins-Host, nativ) muss die API am selben Host liegen, und die Rückleitung ist immer
- * `org.clubforge.app:/oauth/<host ohne Port>`: Sonst könnte ein fremdes Manifest Issuer und Rückleitung eines anderen
- * Vereins eintragen und dessen ID-Token an die eigene API schicken lassen. Diese Form registriert jede Instanz
- * (deploy/zitadel/bootstrap.py); eine abweichende Rückleitung des Servers gilt hier deshalb nicht.
+ * `org.clubforge.app:/oauth/<host ohne Port>`: Sonst könnte ein fremdes Manifest die Rückleitung eines anderen Vereins
+ * eintragen und dessen Einmal-Code abfangen. Diese Form nimmt jede Instanz an (`login_broker.native_redirects`).
  */
 export function parseManifest(raw: unknown, appVersion: string, host?: string): ClubManifest {
   if (!isObj(raw)) throw new ClubError('invalid_manifest');
@@ -341,8 +364,7 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
   const endpoints = raw.endpoints;
   if (!isObj(club) || !isObj(auth) || !isObj(endpoints)) throw new ClubError('invalid_manifest');
   const name = str(club.name);
-  const clientId = str(auth.client_id_native);
-  if (!name || !clientId) throw new ClubError('invalid_manifest');
+  if (!name) throw new ClubError('invalid_manifest');
   const wordmark = isObj(club.wordmark) ? club.wordmark : {};
   const theme = isObj(raw.theme) ? raw.theme : {};
 
@@ -384,7 +406,7 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
       customFont: custom,
     },
     terms,
-    auth: { issuer: httpsUrl(auth.issuer), client_id_native: clientId, redirect_uri_native: redirect ?? null },
+    auth: { methods: parseAuthMethods(auth.methods), redirect_uri_native: redirect ?? null },
     endpoints: { api, sync: httpsUrl(endpoints.sync), push_gateway: pushGateway(endpoints.push_gateway) },
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
     attachments: raw.attachments === true,

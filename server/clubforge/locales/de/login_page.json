@@ -1,0 +1,27 @@
+{
+  "again": "Neuen Link anfordern",
+  "code_hint": "Auf einem anderen Gerät? Gib dort den Code aus der Mail ein.",
+  "confirm": {
+    "title": "Anmelden",
+    "body": "Tippe auf den Knopf, um dich in diesem Browser anzumelden.",
+    "button": "Anmelden"
+  },
+  "confirm_app": {
+    "title": "In der App anmelden",
+    "body": "Tippe auf den Knopf, um dich in der App auf diesem Gerät anzumelden.",
+    "button": "Weiter zur App"
+  },
+  "open_app": {
+    "title": "Fast geschafft",
+    "body": "Öffne jetzt die App, um die Anmeldung abzuschließen.",
+    "button": "In der App öffnen"
+  },
+  "expired": {
+    "title": "Link nicht mehr gültig",
+    "body": "Dieser Link ist abgelaufen oder wurde schon benutzt. Fordere in der App einen neuen an."
+  },
+  "blocked": {
+    "title": "Zugang gesperrt",
+    "body": "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein."
+  }
+}

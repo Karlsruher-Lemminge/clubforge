@@ -1,7 +1,8 @@
 """Schrift der Instanz (SPEC-darstellung F-DAR-01 AK5): eine Vereinsschrift, die der Betrieb in deploy/branding ablegt.
 
-Vereinseigene oder kommerzielle Schriften kommen nie in App, Image oder Repo (AK2): Ihre Lizenz gilt meist nur für einen
-Verein. Der Betrieb legt die Dateien auf dem Server ab und nennt sie in `CLUB_CUSTOM_FONT_*`; erst dann bietet die
+Vereinseigene oder kommerzielle Schriften kommen nie in App, Image oder Repo (AK2): Die Lizenz hält der Verein, nicht
+das Produkt, und sie erlaubt selten, die Dateien an andere weiterzugeben. Der Betrieb legt die Dateien auf dem
+Server ab und nennt sie in `CLUB_CUSTOM_FONT_*`; erst dann bietet die
 Verwaltung das Schriftpaar `custom` an, und das Manifest nennt die Dateien (`theme.custom_font`). Die App lädt sie zur
 Laufzeit vom Vereinsserver; fehlen sie oder scheitert das Laden, gilt das Standardpaar.
 

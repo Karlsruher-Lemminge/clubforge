@@ -116,7 +116,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
 - AK2: Weitere Paare kommen nur als allgemeine Einträge der Liste dazu. Vereinsspezifische oder kommerzielle Schriften
   kommen nie fest in App oder Image.
 - AK3: Die App lädt nur den Standard vor dem Start, andere Paare bei Bedarf; bis dahin gilt der Standard.
-- AK5: Schrift der Instanz. Eine Schrift, deren Lizenz nur für einen Verein gilt, legt der Betrieb auf dessen Server ab
+- AK5: Schrift der Instanz. Eine Schrift, die der Verein selbst lizenziert hat (Hausschrift), legt der Betrieb auf dessen Server ab
   (`deploy/branding/fonts`, von Git ignoriert) und nennt sie in `CLUB_CUSTOM_FONT_*`: Name, je Schnitt (Titel, Text,
   Fett) eine Datei als woff2 (Web, Desktop) und ttf (iOS, Android), Größenfaktoren. Erst dann bietet die Verwaltung das
   Paar `custom` an (sonst lehnt `config.set` es ab), und das Manifest nennt die Dateien (`theme.custom_font`, nur vom
@@ -136,9 +136,10 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   Ältere Apps kennen den Start nicht und folgen dem Gerät.
 
 **Beispiel Lemminge-Instanz** (Konfiguration der Instanz, nicht des Produkts): Farben `#095291` (Primär), `#021934`
-(Dunkel), `#76cae5` (Akzent), `#e8590c` / `#ff8a4c` (Signal), Kopf dunkel `#01101f`, Schrift `bigshoulders-barlow`,
-Farbschema `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) oder in der Verwaltung. Die Hausschrift der
-Lemminge (AF ModuleClassicOT, Lizenz nur für den Verein) liegt nur auf deren Server und gilt über AK5: Titel und
+(Dunkel), `#76cae5` (Akzent), `#e8590c` / `#ff8a4c` (Signal), Kopf dunkel `#01101f`, Schrift `custom` (Hausschrift,
+ohne Dateien `bigshoulders-barlow`), Farbschema `choice` mit Start `dark`. Als Startwerte über `CLUB_*` (siehe `deploy/gen-env.sh`) oder in der Verwaltung. Die Hausschrift der
+Lemminge (AF ModuleClassicOT) hat der Verein für jede Verwendung lizenziert (App, Web, Anmeldeseite, Mails, Druck); die
+Dateien liegen trotzdem nur auf deren Server, nicht im Repo oder im gemeinsamen Image, und gelten über AK5: Titel und
 Hervorhebungen im fetten Schnitt, Text im normalen, die Mono- und Thin-Schnitte nicht.
 
 ## 3. Personenseite (Profil › Darstellung)

@@ -12,6 +12,7 @@ import { FS } from './fonts';
 import { ClubSwitcher } from './club-switcher';
 import { TriangleAlert } from './icons';
 import { Button, Text } from './kit';
+import { LoginMethods, useLoginMethods } from './login-methods';
 import { accentText, FONT, headerBg, RADIUS, useTheme } from './theme';
 
 /** Web: Der Server leitet bei Login-Fehlern auf /anmelden?fehler=<code> (server/clubforge/auth.py); nur der Code steht in der URL. */
@@ -26,7 +27,8 @@ function errorCodeFromUrl(): string | null {
  * Sync. Hell auf der Kopffarbe des Vereins (wie bisher), dunkel auf dem Seitenhintergrund.
  */
 export function LoginScreen({ reason }: { reason?: Msg }) {
-  const { login } = useSession();
+  const { auth, club, signedIn } = useSession();
+  const methods = useLoginMethods(auth.apiBase, club.manifest);
   const brand = useBranding();
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -73,13 +75,20 @@ export function LoginScreen({ reason }: { reason?: Msg }) {
             <Text style={[styles.problemHint, { color: fg, flex: 1 }]}>{error}</Text>
           </View>
         ) : null}
-        <Button
-          testID="login"
-          label={fromUrl || error ? tr('auth.login.signInAgain') : tr('auth.login.signIn')}
-          color={t.dark ? undefined : t.accent}
-          style={{ minHeight: 56 }}
-          onPress={() => login().catch((e) => setError(String(e?.message ?? e)))}
-        />
+        {methods === null ? null : methods.length ? (
+          <LoginMethods
+            auth={auth}
+            methods={methods}
+            onToken={signedIn}
+            onError={setError}
+            onNavy={!t.dark}
+            accent={t.dark ? undefined : t.accent}
+          />
+        ) : (
+          <Text testID="login-none" style={[styles.problemHint, { color: fg, textAlign: 'center' }]}>
+            {tr('auth.login.noMethods')}
+          </Text>
+        )}
         <Text style={[styles.where, { color: muted }]}>{tr('auth.login.where', { club: brand.name })}</Text>
         {multi ? (
           <>

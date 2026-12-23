@@ -45,6 +45,7 @@ fi
 need_env
 need_cmd docker
 env_fill_secrets
+env_migrate_zitadel
 state="$DEPLOY_DIR/.update-state"
 alembic_now() { dc run --rm -T --no-deps migrate alembic current 2>/dev/null | awk '/^[0-9a-z_]+/ {print $1; exit}'; }
 semver_re='^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
@@ -119,11 +120,14 @@ if image_mode; then
 
 	# switch_to <Version>: Betriebsdateien aus dem Image übernehmen und die Version in .env umstellen
 	switch_to() {
-		local tmp
+		local tmp i
+		i="$(image_for "$img" "$1")"
 		tmp="$(mktemp -d)"
-		image_extract_deploy "$img:$1" "$tmp" || { rm -rf "$tmp"; die "Betriebsdateien aus $img:$1 nicht lesbar"; }
+		image_extract_deploy "$i:$1" "$tmp" || { rm -rf "$tmp"; die "Betriebsdateien aus $i:$1 nicht lesbar"; }
 		deploy_sync "$tmp"
 		rm -rf "$tmp"
+		# Docker Hub: Name je Version (clubforgeapp ab 0.7.0, cygnusbn davor)
+		[ "$i" = "$img" ] || { envset CLUBFORGE_IMAGE "$i"; log "Image jetzt $i"; }
 		envset CLUBFORGE_VERSION "$1"
 		case "$(envget COMPOSE_FILE)" in
 		*compose.public.yaml*) case "$(envget COMPOSE_FILE)" in *compose.registry.yaml*) ;; *) envset COMPOSE_FILE "$(envget COMPOSE_FILE):compose.registry.yaml" ;; esac ;;
@@ -138,8 +142,9 @@ if image_mode; then
 		[ -n "$prev" ] || die "Im gespeicherten Stand fehlt die vorige Version"
 		now_alembic="$(alembic_now || true)"
 		log "Rollback auf $prev (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
-		docker image inspect "$img:$prev" >/dev/null 2>&1 || docker pull -q "$img:$prev" >/dev/null || die "Image $img:$prev nicht verfügbar"
-		image_verify "$img:$prev" "$prev"
+		pimg="$(image_for "$img" "$prev")"
+		docker image inspect "$pimg:$prev" >/dev/null 2>&1 || docker pull -q "$pimg:$prev" >/dev/null || die "Image $pimg:$prev nicht verfügbar"
+		image_verify "$pimg:$prev" "$prev"
 		switch_to "$prev"
 		db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
 		dc run --rm -T --no-deps web
@@ -151,17 +156,19 @@ if image_mode; then
 
 	if [ -z "$version" ]; then
 		log "Neueste Version ermitteln …"
-		docker pull -q "$img:latest" >/dev/null || die "$img:latest nicht abrufbar (Netzwerk, Anmeldung bei der Registry?)"
-		version="$(image_version "$img:latest")"
+		limg="$(image_for "$img" 999.0.0)"
+		docker pull -q "$limg:latest" >/dev/null || die "$limg:latest nicht abrufbar (Netzwerk, Anmeldung bei der Registry?)"
+		version="$(image_version "$limg:latest")"
 	fi
 	[[ "$version" =~ $semver_re ]] || die "Ungültige Version: ${version:-leer} (erwartet x.y.z)"
-	docker pull -q "$img:$version" >/dev/null || die "Version $version nicht gefunden ($img:$version)"
-	image_verify "$img:$version" "$version"
+	vimg="$(image_for "$img" "$version")"
+	docker pull -q "$vimg:$version" >/dev/null || die "Version $version nicht gefunden ($vimg:$version)"
+	image_verify "$vimg:$version" "$version"
 	if [ "$version" = "$cur" ]; then log "Bereits auf $cur – nichts zu tun"; exit 0; fi
 	[ "$(printf '%s\n%s\n' "$cur" "$version" | sort -V | head -n 1)" = "$cur" ] ||
 		die "$version ist älter als die installierte Version $cur. Zurück geht es mit --rollback (nur auf den Stand vor dem letzten Update)"
 
-	log "Aktualisierung: $cur → $version ($img)"
+	log "Aktualisierung: $cur → $version ($vimg)"
 	announce_maintenance "Update auf Version $version"
 	make_backup
 	{

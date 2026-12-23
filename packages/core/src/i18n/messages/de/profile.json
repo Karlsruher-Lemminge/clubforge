@@ -325,5 +325,19 @@
     "nobody": "Nur du",
     "my_rudel": "Deine {other} sehen es",
     "members": "Alle Mitglieder sehen es"
+  },
+  "identities": {
+    "title": "Anmeldewege",
+    "hint": "Konten, mit denen du dich anmeldest",
+    "subtitle": "Mit diesen Wegen kommst du in die App. Verknüpfe weitere Konten, falls du dich auch anders anmelden möchtest.",
+    "emailTo": "Link und Code gehen an: {addresses}",
+    "emailNone": "Beim Verein ist keine Adresse für dich hinterlegt.",
+    "lastUsed": "Zuletzt benutzt am {day}",
+    "neverUsed": "Noch nicht benutzt",
+    "fromSource": "Vom Verein zugeordnet; ändern kann das nur die Mitgliederverwaltung.",
+    "unlink": "Verknüpfung lösen",
+    "unlinkConfirm": "Wirklich lösen?",
+    "add": "Konto verknüpfen",
+    "addHint": "Du meldest dich beim Anbieter an; danach kommst du auch mit diesem Konto in die App."
   }
 }

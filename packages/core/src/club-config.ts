@@ -50,13 +50,13 @@ export type AllTerms = Record<TermKey, GroupTerms>;
 
 // ---------------------------------------------------------------- Module
 
-export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal';
+export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews';
 /** Reihenfolge der Verwaltung; Name und Erklärung `admin.modules.item.<key>.label|help` im Katalog. */
 export const MODULES: { key: ModuleKey }[] = (
-  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal'] as const
+  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews'] as const
 ).map((key) => ({ key }));
 /** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
-export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal'];
+export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'link_previews'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export type Modules = Record<ModuleKey, boolean>;
 
@@ -135,9 +135,13 @@ export interface ClubConfig {
   legal?: Legal;
   /** Gruppen-DM: `dm_history_for_new` zeigt Hinzukommenden die bisherigen Nachrichten (Standard: nein) */
   chats?: { dm_history_for_new?: boolean };
+  /** Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen, ohne Mails (Standard: beides aus) */
+  members?: { hidden_until_login?: boolean; no_mail_until_login?: boolean };
+  /** Speicher je Person in GB für alle Uploads zusammen, gleich welcher Art (Standard: `PERSON_GB.default`) */
+  files?: { person_gb?: number };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'files'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -279,6 +283,19 @@ export function profileFieldsOf<F extends string>(cfg: ClubConfig, all: readonly
 
 /** Gruppen-DM: Sehen Hinzukommende die bisherigen Nachrichten? (Server: `cf_dm_history_for_new`, Standard nein) */
 export const dmHistoryForNew = (cfg: ClubConfig): boolean => cfg.chats?.dm_history_for_new === true;
+/** Mitglieder erst nach der ersten Anmeldung zeigen? (Server: `cf_hidden_until_login`, Standard nein) */
+export const hiddenUntilLogin = (cfg: ClubConfig): boolean => cfg.members?.hidden_until_login === true;
+/** Keine Mails an Mitglieder, die sich noch nie angemeldet haben? (Standard nein) */
+export const noMailUntilLogin = (cfg: ClubConfig): boolean => cfg.members?.no_mail_until_login === true;
+
+/** Speicher je Person in GB (Server: `club_config.Files`, gleiche Grenzen) */
+export const PERSON_GB = { default: 2, min: 1, max: 1000 };
+export const personGb = (cfg: ClubConfig): number => cfg.files?.person_gb ?? PERSON_GB.default;
+/** Eingabe der Verwaltung; null = keine ganze Zahl in den Grenzen */
+export function parsePersonGb(v: string): number | null {
+  const n = /^\d{1,4}$/.test(v.trim()) ? Number(v) : NaN;
+  return n >= PERSON_GB.min && n <= PERSON_GB.max ? n : null;
+}
 
 export const DEFAULT_EVENT = { rsvp_deadline_min: null as number | null, waitlist: true, allow_guests: false, reminder_min: 120 };
 

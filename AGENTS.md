@@ -62,7 +62,14 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
-- Vor jedem Abschluss: `tests` grün. Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
+- Wann welche Tests laufen (die langen Läufe erst, wenn ein Paket fertig ist):
+  1. Während der Arbeit: `pnpm typecheck`, `pnpm test`, ruff und die Server-Tests der geänderten Datei.
+  2. Paket fertig (was zusammen in einen PR geht): einmal bauen, dann die betroffenen Server- und E2E-Tests. Schlägt etwas
+     fehl, nur diesen Test wiederholen.
+  3. Im PR: Die ganze Server-Suite läuft in der CI und muss vor dem Merge grün sein. Bei größeren Änderungen (z. B.
+     Migrationen, Rechte, Sync) schlägt ein Agent vor, Server-Suite und E2E vorher lokal laufen zu lassen, und startet sie
+     erst nach Zustimmung.
+- Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
   muss bauen, wenn `apps/mobile` oder `packages/core` betroffen sind.
 
 ## Versionen
@@ -199,6 +206,21 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   eine 5 Minuten gültige URL (vorsigniert bei S3 oder `/raw` mit HMAC, je nach `CF_S3_PRESIGN`). Inline nur WebP, alles
   andere als Download: `/raw` mit `nosniff` und `files.CSP`, vorsigniert mit `response-content-disposition`/`-type`.
   Wer daran etwas ändert, prüft beide Modi (`test_raw_headers_block_scripts`, `test_presigned_urls_force_download_…`).
+- Vor dem Hochladen bereitet `image-prepare` Bilder vor: im Web auf 2048 px verkleinern (`SHRINK` in core, passend zu
+  `FULL_PX` auf dem Server) und HEIC umwandeln, nativ nur HEIC. Die Prüfungen des Servers bleiben maßgeblich. Dateien, die
+  schon da sind (eingefügt, hineingezogen), gehen über `useUploads().add`, im Chat angebunden in `ui/file-drop.ts` (nur Web).
+- Originalgröße (Migration `0049`, F-CHAT-03 AK7): `POST /files?original=1` legt neben `full` und `preview` die Variante
+  `original` ab (`files._original`: Format und Auflösung der Quelle, neu kodiert, nur Farbprofil und Drehmarke bleiben;
+  nicht drehen, das kostet bei JPEG Qualität; Änderungen am Kodieren mit 24 Megapixeln messen, zwei Bilder zugleich
+  müssen in das `mem_limit` der API passen). Sie ist nie ein eigener Anhang, damit Moderation, Löschen und
+  Anonymisierung ohne eigenen Weg gelten (`test_original_goes_with_the_image`), und kommt nur mit `download=1`, nie inline.
+  Merker am Anhang: `original_mime` (nicht im Sync); `file.original_size` zählt im Kontingent. In der App
+  `useUploads().setOriginal`, sichtbar nur mit `<StagedList original>` (Chat, Neuigkeiten, Termine). Am Termin
+  hängen Dateien sofort an, nur Bilder mit Schalter warten auf „Anhängen“ (`pick({ hold: true })`, dann `uploaded`). Die
+  nicht gesendete Fassung verwirft die App (`DELETE /files/uploads/{file_id}`), sonst liefe das Kontingent voll.
+- Speicher je Person (`files.person_gb` in der Vereinskonfiguration, Standard 2 GB): `files._quota` summiert alle Zeilen in
+  `file` einer Person, ohne Unterschied nach Art. Neue Medien (Video) laufen über `file` und zählen damit mit; liegt etwas
+  zusätzlich zu `size` in S3 (wie `original_size`), gehört es in die Summe. Kein eigenes Limit je Medienart daneben.
 - Bucket-Schlüssel wie `message_reaction`: `attachment` und `route` übernehmen `conversation_id`, `rudel_id`,
   `participant_ids`, `aud_*` und `in_window` ihres Besitzers per Trigger (`cf_attachment_scope`); Änderungen am
   Besitzer ziehen nach. `in_window_committed` trennt im Stream der Zusagen Termine (immer) von Nachrichten (nur im
@@ -269,18 +291,42 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Login-Grundlage ist `member_email` (alle normalisierten Adressen aus der Quelle, `source` und `priority`), nicht
   `member.email`. `member.email` ist die erste Adresse (Login-Adresse in Zitadel), nicht eindeutig und kann NULL sein.
   Adressen immer über `member_source.normalize_email` speichern und suchen. `member_email` lesen nur die Person selbst
-  und Vereins-Admins; die Login-Zuordnung (`auth.match_member`, ohne Mitglieds-Kontext) geht deshalb über
-  `cf_match_member` (SECURITY DEFINER: `zitadel_sub`, `identity_override`, dann Adresse). Ablehnungen notiert
-  `cf_note_login_rejection` als Konflikt.
+  und Vereins-Admins; die Login-Zuordnung (ohne Mitglieds-Kontext) geht deshalb über `cf_match_identity` (SECURITY
+  DEFINER, Migration `0046`: `member_identity`, dann Adresse). Ablehnungen notiert `cf_note_login_rejection` als Konflikt.
 - Der Abgleich (`member_sync.py`) ist `plan()` (rein, ohne DB) plus `apply()` in einer Transaktion. Er läuft im Worker
   in einem eigenen Thread (`member-sync`) unter dem Advisory Lock `cf_member_sync`; die API legt nur `sync_run`-Zeilen an
   (`queued`). Die Provisionierung nach Zitadel (`zitadel.provision`) läuft nach dem Commit und darf scheitern, ohne den
   Abgleich zurückzunehmen.
-- `member_source`, `sync_run`, `sync_conflict`, `identity_override` liest und schreibt nur ein Vereins-Admin (Policy
+- `member_source`, `sync_run`, `sync_conflict` liest und schreibt nur ein Vereins-Admin (Policy
   `cf_is_club_admin()`); `member_email` schreibt nur der Worker. Endpunkte unter `/api/v1/admin/member-source`, nur online, nicht im Sync.
 - Tests, die den Abgleich laufen lassen, nutzen eine **Wegwerf-Datenbank** (`CREATE DATABASE`, `alembic upgrade head`,
   Unterprozess mit `CF_DB_NAME`), weil der Abgleich gegen den Testverein fast alle deaktivieren würde. Die Zitadel-Tests
   laufen gegen das lokale Zitadel (Volume `zitadel-bootstrap` im Test-Container) und löschen ihre Nutzer wieder.
+
+### Anmeldung (Migration `0046`, SPEC-anmeldung, ADR 0003)
+
+- clubforge vermittelt die Anmeldung selbst (`login_broker.py`): Anmeldewege stehen in `auth_provider` (`email`
+  eingebaut, `oidc` beliebig: Google, Microsoft, Authentik, Keycloak, Zitadel, generisch), nie im Code. Alle Wege enden in
+  `login_broker.finish`: Web bekommt das Sitzungs-Cookie, App und Desktop einen Einmal-Code (`login_ticket kind = grant`,
+  an ihre PKCE gebunden) auf `org.clubforge.app:/oauth/<host>` (`native_redirects`), den sie unter
+  `/api/v1/auth/native/redeem` einlösen. Manifest und `/api/v1/auth/config` nennen nur verfügbare Wege
+  (`ProviderCfg.available`, Gründe `no_smtp`, `zitadel_missing`, `incomplete`).
+- Zuordnung: `member_identity` (Weg + `sub` → Mitglied, `origin` `login|source|admin`), sonst über die bestätigte Adresse
+  in `member_email`, wenn der Weg `link_by_email` hat; mehrere aktive Treffer sind `member_conflict`. Die
+  Mitgliederquelle schreibt `origin = source` (`member_sync.sync_identities`, `identity_fields`), Admins `admin`
+  (Konflikt auflösen), die Person selbst `login` (Profil › Anmeldewege).
+- Link per Mail (`login_email.py`): `/auth/email/start` antwortet immer gleich (`202`), Grenzen zählen jede Anfrage
+  (`login_attempt`), Token und Code nur gehasht, GET auf den Link zeigt nur eine Bestätigung, erst POST meldet an. Neue
+  Rückleitungen nur lokal (`next`) bzw. auf die eigene App-Adresse. Notzugang: `python -m clubforge.admin login-link`
+  (`deploy/admin.sh --link`).
+- Wege verwalten nur Vereins-Admins über REST (`auth_providers.py`, `/api/v1/admin/auth-providers`, Audit
+  `auth_provider.*`), nie als Command: Client-Geheimnisse (Fernet, `keys.derived_fernet_key`) gehören nicht in
+  `command_log`. `email` lässt sich nicht löschen, der letzte aktive Weg nicht abschalten.
+- Zitadel ist optional (Compose-Profil `zitadel`; Skripte `lib.sh: zitadel_on`, Python `settings.zitadel_enabled` über
+  `CF_COMPOSE_PROFILES`). Code, der Zitadel braucht (Provisionierung,
+  Marke der Anmeldeseite, Löschen bei der Anonymisierung), muss ohne `admin.pat`/`oidc.json` ruhig weiterlaufen
+  (`zitadel.ZitadelMissing`). Der Testmodus hat Zitadel (E2E melden sich dort mit Passwort an, `login-zitadel`); den
+  Mail-Weg prüfen `test_login_email.py` und `50-login-mail` über Mailpit.
 
 ### Karten und PDF-Vorschau (Migration `0025`)
 
@@ -414,12 +460,25 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   (Verein, Rudel, Termin, Einzeltermin, Person) und liegt in den Termin-Streams; Mitglieder schreiben nie (RLS), nur
   Dienstkonten mit `ext:write:<ns>`. Anzeige-Bausteine `ui.*` haben ein festes Schema (Pydantic auf dem Server,
   `packages/core/src/extensions.ts` in der App). Webhooks: Consumer `webhooks` legt nur Aufträge an, der Thread
-  `webhook_loop` im Worker stellt zu; SSRF-Schutz löst selbst auf und verbindet zur geprüften IP (`GuardedBackend`),
+  `webhook_loop` im Worker stellt zu; SSRF-Schutz löst selbst auf und verbindet zur geprüften IP (`netguard.py`),
   keine Weiterleitungen. Neuer Katalog-Eintrag: Builder in `webhooks.CATALOG`, der nur IDs und Zustände liefert und
   Sichtbarkeit sowie Rudel-Beschränkung prüft. Tests stellen Webhooks im Testprozess zu (`extra_hosts`), nie über den Worker.
   Modul `integrations` ist standardmäßig aus (`club_config.DEFAULT_OFF`, in core `DEFAULT_OFF`): `module_on` sperrt API
   und Verwaltung (404), Consumer und Webhook-Faden; `ext.action` steht in `MODULE_COMMANDS`. Tests schalten es in
   `test_integrations.py` selbst ein, die Seeds `integrations` und `e2e` ebenso.
+- Linkvorschau (`link_preview.py`, Migration `0048`, Modul `link_previews`, standardmäßig aus): Der Consumer legt nur
+  `link_preview_job` an, eigene Fäden im Worker holen die Seite (nie in einer Transaktion) und schreiben
+  `message.link_preview`. Alles, was der Server an fremde Adressen schickt oder dort holt, geht über `netguard.py`; wer
+  Weiterleitungen folgt, prüft jedes Ziel erneut. Das Bild ist eine Zeile in `file` (`purpose = 'link_preview'`) ohne
+  `attachment`; Abruf über die Nachricht (`/messages/{id}/link-preview/url`), Aufräumen per Trigger. Die Karte zeigt die
+  Domain des Links, nie die nach Weiterleitungen. Links erkennen App und Server gleich: `splitLinks` in core und
+  `bare_urls` in `markdown.py` gemeinsam ändern. Testziele nur über `CF_LINK_PREVIEW_EXTRA_HOSTS` (nie in Produktion):
+  `test_link_preview.py` holt im Testprozess, E2E 12 braucht `api:8000` am Worker (`.github/ci/compose.ci.yaml`).
+- Erste Anmeldung (Migration `0047`): `member.first_login_at` setzt nur `cf_note_login` in `auth.create_session`.
+  `member.listed` (aktiv und angemeldet oder `members.hidden_until_login` aus) pflegen Trigger, auch beim Ändern der
+  Einstellung; `rudel_membership.member_listed` ist die Kopie für Streams, Policy und `member_count`. Wer andere
+  auswählt (DM, Gruppe, Verantwortliche, Eingeladene, Zusage für andere), prüft `listed`, nicht `status`. Die
+  Projektionen folgen `listed`; der Seed setzt `first_login_at` für alle.
 - Onboarding (Migration `0029`): `member_setting.onboarded_at` (einmalig, `onboarding.done` behält den ersten Zeitpunkt).
   `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/willkommen`. Seed und Migration setzen es für
   bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.

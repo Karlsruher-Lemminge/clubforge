@@ -1,7 +1,7 @@
 # clubforge – Spezifikation
 
 >
-> Status: **Entwurf v0.9** · Stand: 2026-10-24 · Pflege: Repo `cygnusb/clubforge`, Datei `docs/spec/docs/SPEC.md`
+> Status: **Entwurf v0.9** · Stand: 2026-10-24 · Pflege: Repo `Karlsruher-Lemminge/clubforge`, Datei `docs/spec/docs/SPEC.md`
 >
 > **Plattform/Open Source**: Die Lemminge betreiben eine eigene Instanz des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
@@ -183,6 +183,12 @@ Als Mitglied will ich andere Lemminge finden und erkennen.
 - AK1: Die Liste zeigt alle aktiven Mitglieder mit Foto, Anzeigenamen, Abteilungen und Vereinsrollen und lässt sich nach Namen, Rudel, Abteilung und Rolle filtern.
 - AK2: In jedem Rudel gibt es eine Mitgliederliste dieses Rudels (Admins sind markiert).
 - AK3: Ausgetretene Mitglieder erscheinen nicht.
+- AK4: Vereinseinstellung „Mitglieder erst nach der ersten Anmeldung zeigen“ (Standard aus): Wer sich noch nie angemeldet
+  hat, erscheint für andere weder im Verzeichnis noch in Gruppen (zählt dort nicht mit), lässt sich nicht als
+  Chatpartner, Verantwortliche:r, Eingeladene:r oder für eine Zusage durch Verantwortliche wählen und nicht in Gruppen
+  aufnehmen. Vereins-Admins sehen die Person unter Verwaltung › Mitglieder (Filter „Noch nie angemeldet“) und bei der
+  Zuordnung von Konflikten. Getrennt schaltbar: „Keine Mails vor der ersten Anmeldung“ (Benachrichtigungen, Glocke und
+  Zusammenfassung); den Anmelde-Link bekommt jede Person.
 
 **F-MEM-02: Profil ansehen**
 - AK1: Immer sichtbar für alle Mitglieder: Anzeigename, Vor- und Nachname, Foto, Abteilungen, Rudel (nur offene und solche, in denen der Betrachter ebenfalls ist), Vereinsrollen, „Mitglied seit“ (Jahr).
@@ -328,7 +334,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 - AK3: Freitext ohne Adresse ist erlaubt („Treffpunkt wie immer“).
 
 **F-EVT-10: Anhänge an Events**
-- AK1: Dateien wie Ausschreibungen, Startlisten oder GPX-Tracks können am Event (für alle Termine) oder an einem einzelnen Termin hängen. Erlaubt sind bis zu 10 Dateien mit je ≤ 20 MB.
+- AK1: Dateien wie Ausschreibungen, Startlisten oder GPX-Tracks können am Event (für alle Termine) oder an einem einzelnen Termin hängen. Erlaubt sind bis zu 10 Dateien mit je ≤ 20 MB. Bilder warten nach dem Auswählen auf „Anhängen“, damit sich vorher „Originalgröße“ einschalten lässt (F-CHAT-03 AK7); andere Dateien hängen sofort an.
 - AK2: GPX-Dateien werden zusätzlich als **Strecke** ausgewertet und dargestellt (F-EVT-11).
 
 **F-EVT-11: Strecken (GPX)**
@@ -465,8 +471,10 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK6: **Löschen**:
   - Eigene Nachrichten kann man löschen; Rudel-Admins können Nachrichten in ihrem Rudel löschen. Gelöscht wird nur weich: Es bleibt „Nachricht gelöscht“ stehen, Inhalt und Anhänge werden nach 30 Tagen endgültig entfernt.
   - Löschen moderierende Personen, sehen das die Autor:innen.
-- AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB.
-  - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit (der Originalbild-Download bleibt optional). Mehrere Bilder erscheinen als Galerie.
+- AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB. Auswählen, im Web auch einfügen und hineinziehen; Bilder verkleinert die Web-App schon vor dem Hochladen.
+  - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit. Mehrere Bilder erscheinen als Galerie.
+  - **Originalgröße**: Vor dem Senden bzw. Anhängen lässt sich in Chat, Neuigkeiten und Terminen am Bild „Originalgröße“ einschalten (Standard aus, auf jedem Weg und Gerät gleich). Angezeigt wird weiter das verkleinerte Bild, das Original gibt es nur über „Herunterladen“: volle Auflösung im Ausgangsformat (JPEG, PNG, WebP; verlustfreies WebP als PNG), neu kodiert ohne Metadaten außer Farbprofil und Drehung. Über 10 MB oder 25 Megapixel bleibt es mit Hinweis beim verkleinerten Bild. Das Original zählt zum Speicher der Person (nächster Punkt) und teilt das Schicksal des Bildes (Melden, Ausblenden, Löschen, Kontolöschung). HEIC, GIF und animierte Bilder haben keins.
+  - **Speicher je Person**: eine Grenze für alles zusammen, was eine Person hochlädt, unabhängig von Medienart (auch künftige wie Videos), Weg und Qualität. Standard 2 GB, Vereins-Admins stellen 1 bis 1000 GB ein.
   - Dateien (PDF, Office, GPX, ZIP) bekommen ein Symbol mit Name und Größe. PDFs haben eine Vorschau der ersten Seite, GPX-Dateien eine Strecken-Karte (F-EVT-11 AK8).
 - AK8: **Anpinnen**: Rudel-Admins können bis zu 5 Nachrichten pro Unterhaltung anpinnen; sie stehen unter „Infos“ und als Leiste oben.
 - AK9: **Umfrage einfügen**: Mit `POLL_CREATE` lässt sich direkt aus dem Eingabefeld eine Umfrage anlegen (F-POLL).
@@ -660,7 +668,7 @@ Der Admin-Bereich ist in der App (Route `/admin`) für Vereins-Admins erreichbar
 
 - **F-ADM-01 Rudel und Abteilungen**: Rudel anlegen, bearbeiten, archivieren; Abteilungen benennen und sortieren; Abteilungs-Rudel festlegen (F-RUD-04).
 - **F-ADM-02 Vereinsrollen**: Rollen anlegen, umbenennen und löschen und Mitgliedern zuweisen; Rolle als „im Profil sichtbar“ markieren.
-- **F-ADM-03 easyVerein-Abgleich**: Status und Zeitpunkt des letzten Laufs, Bericht (neu, geändert, deaktiviert, Konflikte), „Jetzt abgleichen“, Probelauf mit Vorschau. Intervall: stündlich.
+- **F-ADM-03 easyVerein-Abgleich**: Status und Zeitpunkt des letzten Laufs, Bericht (neu, geändert, deaktiviert, Konflikte), „Jetzt abgleichen“, Probelauf mit Vorschau. Intervall: einstellbar (stündlich, alle 6 Stunden, täglich; Standard täglich).
 - **F-ADM-04 Konflikte**:
   - Liste der E-Mail-Konflikte (mehrere Treffer, keine E-Mail, abgelehnte Anmeldungen der letzten 30 Tage).
   - Ein Konflikt wird manuell aufgelöst, indem eine Zitadel-Identität einem Mitglied zugeordnet wird; diese Zuordnung ist ein protokolliertes Override.
@@ -871,7 +879,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 |---|---|---|
 | `conversation` | `id`, `kind` (`channel`/`topic`/`event`/`ride`/`dm`/`news`), `rudel_id`, `occurrence_id`, `ride_id`, `news_post_id`, `subject`, `locked`, `admins_only_post`, `message_ttl` (interval, null = aus; F-CHAT-09), `created_by`, `last_message_at`, `archived_at` | Check-Constraints je `kind`; unique (`rudel_id`) bei `channel`, unique (`occurrence_id`) bei `event` |
 | `conversation_participant` | `conversation_id`, `member_id`, `last_read_message_id`, `notify_level` (`all`/`mentions`/`mute`), `archived`, `joined_at`, `left_at` | Bei DMs ist das die Mitgliedschaft; bei Rudel-Unterhaltungen entstehen die Zeilen erst mit der Interaktion („lazy“) |
-| `message` | `id`, `conversation_id`, `author_id`, `body` (text), `reply_to_id`, `poll_id`, `edited_at`, `deleted_at`, `deleted_by`, `expires_at` (F-CHAT-09), `system_type` (für Systemnachrichten wie „Thema umbenannt“) | Index (`conversation_id`, `id`); Teilindex auf `expires_at` für den Löschjob |
+| `message` | `id`, `conversation_id`, `author_id`, `body` (text), `reply_to_id`, `poll_id`, `edited_at`, `deleted_at`, `deleted_by`, `expires_at` (F-CHAT-09), `system_type` (für Systemnachrichten wie „Thema umbenannt“), `link_preview` (JSON, Karte zum ersten Link) | Index (`conversation_id`, `id`); Teilindex auf `expires_at` für den Löschjob |
 | `message_edit` | `message_id`, `old_body`, `at` | Verlauf für Moderation |
 | `message_mention` | `message_id`, `member_id` bzw. `scope` (`rudel`/`all`) | |
 | `message_reaction` | `message_id`, `member_id`, `emoji` | PK über alle drei |
@@ -976,6 +984,9 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 ## 8. Integrationen
 
 ### 8.1 Zitadel (OIDC)
+
+> **Abgelöst (0.7.0):** Dieser Abschnitt beschreibt den Stand mit Zitadel als einzigem Anmeldedienst. Anmeldewege, Login-Vermittlung,
+> Link per Mail und optionales Zitadel: [SPEC-anmeldung](SPEC-anmeldung.md). Sitzungen und Mitglieds-Prüfung gelten weiter.
 
 - **Betrieb**: eigener Container, Postgres-Datenbank `zitadel` auf derselben Postgres-Instanz (eigener Benutzer), Domain `login.karlsruher-lemminge.de`.
 - **Konfiguration** (als Code in `infra/zitadel/`, angewendet per Terraform-Provider oder Init-Skript):
@@ -1178,7 +1189,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | Dienst | Image | RAM (Richtwert) |
 |---|---|---|
 | `caddy` | caddy:2 (automatisches TLS) | 50 MB |
-| `api` | ghcr.io/cygnusb/clubforge, Uvicorn mit 2 Workern | 300 MB |
+| `api` | ghcr.io/karlsruher-lemminge/clubforge, Uvicorn mit 2 Workern | 300 MB |
 | `worker` | dasselbe Image, Befehl `procrastinate worker` | 300 MB |
 | `web` | statisches Build, ausgeliefert von Caddy (kein eigener Container nötig) | – |
 | `postgres` | postgres:17 (Datenbanken `clubforge`, `zitadel`) | 1 GB |
@@ -1187,7 +1198,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 11.2 Deployment
 
-- **CI** (GitHub Actions in `cygnusb/clubforge`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
+- **CI** (GitHub Actions in `Karlsruher-Lemminge/clubforge`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
 - **CD**: Ein Release-Tag `v*` deployt per SSH auf den Server: `docker compose pull && docker compose up -d`. Alembic-Migrationen laufen vorher als Einmal-Container (`api alembic upgrade head`).
 - **Staging**: optional eine zweite Compose-Instanz auf demselben Server unter `staging.app.…` mit eigener Datenbank und eigenem Meili-Index. Sie hat eine eigene Zitadel-Applikation (dieselbe Zitadel-Instanz) und einen easyVerein-Mock.
 - **Rollback**: das vorherige Image-Tag erneut deployen. Migrationen müssen rückwärtskompatibel für eine Version sein (Expand-Contract-Muster).

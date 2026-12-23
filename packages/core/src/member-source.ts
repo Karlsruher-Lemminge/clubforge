@@ -13,13 +13,46 @@ export type ChangeOp = (typeof CHANGE_OPS)[number];
 export const CONFLICT_KINDS = ['duplicate_email', 'no_email', 'ambiguous_match', 'admin_missing', 'login_rejected', 'provisioning', 'apply_error'] as const;
 export type ConflictKind = (typeof CONFLICT_KINDS)[number];
 
+export const EMAIL_FIELD_SOURCES = ['workspace', 'private', 'company', 'other'] as const;
+export type EmailFieldSource = (typeof EMAIL_FIELD_SOURCES)[number];
+
+/** Zeilen „Feldname = Wert“ (Wert optional) für die Zusatzfelder der Quelle. */
+export function parseFieldLines(text: string): { field: string; value: string | null }[] {
+  return text
+    .split('\n')
+    .map((line) => {
+      const i = line.lastIndexOf('=');
+      const field = (i > 0 ? line.slice(0, i) : line).trim();
+      const value = i > 0 ? line.slice(i + 1).trim() || null : null;
+      return { field, value };
+    })
+    .filter((x) => x.field);
+}
+
+export function emailFieldsFromText(text: string): { field: string; source: EmailFieldSource }[] {
+  return parseFieldLines(text).map(({ field, value }) => ({
+    field,
+    source: (EMAIL_FIELD_SOURCES as readonly string[]).includes(value ?? '') ? (value as EmailFieldSource) : 'other',
+  }));
+}
+
+export function identityFieldsFromText(text: string): { field: string; provider: string }[] {
+  return parseFieldLines(text).flatMap(({ field, value }) => (value && /^[a-z][a-z0-9-]{1,30}$/.test(value) ? [{ field, provider: value }] : []));
+}
+
 export interface SourceConfig {
   /** Gruppe bzw. Abteilung der Quelle (Name oder Kürzel) → department.id */
   departments: Record<string, string>;
   easyverein_url?: string;
   workspace_field?: string | null;
+  /** Zusatzfelder mit weiteren Adressen (SPEC-anmeldung § 3) */
+  email_fields?: { field: string; source: EmailFieldSource }[];
+  /** Zusatzfelder mit der Kennung eines Anmeldewegs (Wert = `sub` beim Anbieter) */
+  identity_fields?: { field: string; provider: string }[];
   provision_zitadel?: boolean;
   invite_new?: boolean;
+  /** Takt des geplanten Abgleichs (Stunden), Standard 24 */
+  interval_hours?: 1 | 6 | 24;
 }
 
 export interface SyncStats {

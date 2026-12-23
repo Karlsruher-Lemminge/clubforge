@@ -125,9 +125,17 @@ stehen; im Log steht „Datei … nicht gelöscht“.
 - Dateien bis 20 MB, Bilder bis 10 MB und 25 Megapixel; der Server bearbeitet höchstens zwei Bilder gleichzeitig.
 - Je Person höchstens 50 Uploads bzw. 200 MB in 24 Stunden, die noch an nichts hängen (sonst `429`). Anhängen gibt das
   Kontingent frei.
+- **Speicher je Person**: 2 GB, einstellbar von 1 bis 1000 GB unter Verwaltung › Standardwerte › Dateien (gilt sofort, ohne
+  Neustart). Es zählt alles zusammen, was die Person hochgeladen hat, gleich welche Art und Qualität und auch das
+  Profilbild; Gelöschtes zählt, bis die Datei endgültig entfernt ist. Nicht gezählt werden die kleinen Vorschaubilder.
+  Verkleinern löscht nichts: Wer darüber liegt, kann erst wieder hochladen, wenn genug frei ist. Vor dem Erhöhen den Platz
+  im Object Storage prüfen.
+- Bilder werden auf 2048 Pixel verkleinert (meist einige Hundert KB). Nur wer am Bild „Originalgröße“
+  einschaltet (Chat, Neuigkeiten, Termine), legt zusätzlich die volle Auflösung ab, bis rund 10 MB je Bild; sie zählt mit.
 - Der Typ wird am Inhalt erkannt, die Endung des Dateinamens passt der Server an. GPX-Dateien werden immer neu geschrieben;
   was kein GPX ist oder mehr als 100.000 Punkte hat, lehnt er ab.
-- Ausgeliefert werden nur die neu kodierten Bilder (WebP) zum Anzeigen, alles andere als Download mit dem erkannten Typ. Reicht
+- Ausgeliefert werden nur die verkleinerten Bilder (WebP) zum Anzeigen, alles andere, auch Originale, als Download mit dem
+  erkannten Typ. Reicht
   die API die Dateien durch (`CF_S3_PRESIGN=false`), sendet sie zusätzlich `X-Content-Type-Options: nosniff` und eine
   Content-Security-Policy ohne Skripte; bei vorsignierten Adressen sind Typ und Download in der Signatur festgelegt.
 

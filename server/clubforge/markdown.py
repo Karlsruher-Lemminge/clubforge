@@ -6,13 +6,16 @@ diese Datei. Jeder Text wird escaped, rohes HTML gibt es nicht; Links nur mit ht
 Text. Die Suchen enden wie in core spätestens am nächsten `[`, `*`/`_` oder Zeilenumbruch (linear)."""
 
 import re
+from collections.abc import Iterator
 
 from markupsafe import Markup, escape
 
 SAFE_HREF = re.compile(r"^(https?://\S+|mailto:\S+)$", re.I)
 LINK = re.compile(r"\[([^\[\]\n]+)\]\(([^)\s\[]+)\)")
 MARK = re.compile(r"[*_\n]")
-BARE_URL = re.compile(r"https?://[^\s<>()]+")
+URL_START = re.compile(r"https?://(?:[^\W_]|\[)", re.I)
+# Satzzeichen, offene Klammern und schließende Anführungszeichen am Ende gehören zum Satz, nicht zur Adresse
+AFTER_URL = "(.,;:!?…\"'“”„‘’«»"
 HEADING = re.compile(r"^(#{1,3})\s+(.*)$")
 BULLET = re.compile(r"^\s*[-*]\s+(.*)$")
 ORDERED = re.compile(r"^\s*\d{1,3}[.)]\s+(.*)$")
@@ -20,6 +23,33 @@ ORDERED = re.compile(r"^\s*\d{1,3}[.)]\s+(.*)$")
 
 def _word(c: str | None) -> bool:
     return bool(c) and c.isalnum()
+
+
+def bare_url(s: str, i: int) -> str | None:
+    """Webadresse ab `i` im Fließtext. Klammern zählen nur paarweise dazu: `(siehe https://…/a)` endet vor der Klammer,
+    `https://…/Lauf_(Sport)` nicht. Gleich wie `bareUrl` in core."""
+    m = URL_START.match(s, i)
+    if m is None:
+        return None
+    end, opened = m.end(), 0
+    while end < len(s) and not (s[end].isspace() or s[end] in "<>"):
+        opened += (s[end] == "(") - (s[end] == ")")
+        if opened < 0:
+            break
+        end += 1
+    return s[i:end].rstrip(AFTER_URL)
+
+
+def bare_urls(s: str) -> Iterator[str]:
+    """Alle Webadressen in reinem Text, in der Reihenfolge der App (`splitLinks` in core)."""
+    done = 0
+    for m in re.finditer(r"https?://", s, re.I):
+        at = m.start()
+        if at < done or (at and _word(s[at - 1])):
+            continue
+        if url := bare_url(s, at):
+            done = at + len(url)
+            yield url
 
 
 def _text(s: str) -> str:
@@ -72,9 +102,8 @@ def inline(s: str) -> str:
                 i = m.end()
                 continue
         if c in "hH" and not _word(prev):
-            m = BARE_URL.match(s, i)
-            if m and SAFE_HREF.match(m.group(0)):
-                url = m.group(0).rstrip(".,;:!?")
+            url = bare_url(s, i)
+            if url and SAFE_HREF.match(url):
                 flush()
                 out.append(_link(url, _text(url)))
                 i += len(url)

@@ -4,17 +4,19 @@
 #
 # Testmodus (feste Ports 8443–8445, vorhandenes Zertifikat):
 #   ./gen-env.sh <öffentlicher-hostname> [bind-ip]
-# Produktivmodus (drei Hostnamen auf 443, Zertifikat von Let's Encrypt, siehe docs/betrieb/):
-#   ./gen-env.sh --public --app app.example.org --sync sync.example.org --login login.example.org \
+# Produktivmodus (Hostnamen auf 443, Zertifikat von Let's Encrypt, siehe docs/betrieb/):
+#   ./gen-env.sh --public --app app.example.org --sync sync.example.org [--login login.example.org] \
 #                --email admin@example.org [--club "Mein Verein"] [--smtp-host …] [--age-recipient age1…]
 #                [--s3-endpoint https://… --s3-region fsn1 --s3-bucket NAME --s3-access-key … --s3-prefix …]   (Anhänge, Secret Key in CF_S3_SECRET_KEY)
 #                [--logo DATEI|https://… --logo-light … --favicon … --primary #rrggbb --dark … --accent … --signal …
 #                 --short-name … --group-one Team --group-other Teams --group-gender n]   (Vereinsmarke, siehe branding.sh)
 # Anhänge brauchen S3-kompatiblen Speicher (docs/betrieb/anhaenge.md). Testmodus: VaultS3 ist eingeschaltet, mit CF_S3=off nicht.
-# Das Image kommt aus der Umgebung (install.sh setzt sie): CLUBFORGE_IMAGE (z. B. docker.io/cygnusbn/clubforge) und
+# Das Image kommt aus der Umgebung (install.sh setzt sie): CLUBFORGE_IMAGE (z. B. docker.io/clubforgeapp/clubforge) und
 # CLUBFORGE_VERSION (z. B. 0.1.0). Ohne beides baut Compose das Image aus dem Quelltext (Entwicklung).
-# Fehlende Angaben im Produktivmodus werden bei interaktivem Aufruf erfragt. Die Hostnamen lassen sich später nicht mehr
-# ändern, ohne Zitadel neu einzurichten (Zitadel legt seine Domain bei der ersten Initialisierung fest).
+# Fehlende Angaben im Produktivmodus werden bei interaktivem Aufruf erfragt. Anmeldung (SPEC-anmeldung): ohne --login per
+# Link aus der Mail und über Anbieter aus der Verwaltung (Google, Microsoft …); mit --login zusätzlich Zitadel unter
+# diesem Namen (Profil zitadel). Der Testmodus hat Zitadel immer (Testpersonen mit Passwort für die E2E-Tests). Mit
+# Zitadel lassen sich die Hostnamen später nicht mehr ändern (Zitadel legt seine Domain bei der ersten Initialisierung fest).
 set -euo pipefail
 cd "$(dirname "$0")"
 if [ -e .env ]; then echo ".env existiert bereits – nichts geändert" >&2; exit 0; fi
@@ -68,13 +70,13 @@ if [[ "${1:-}" == --* ]]; then
 	}
 	ask app_host "Adresse der App (z. B. app.mein-verein.de)"
 	ask sync_host "Adresse des Sync-Dienstes (z. B. sync.mein-verein.de)"
-	ask login_host "Adresse der Anmeldung (z. B. login.mein-verein.de)"
 	ask acme_email "E-Mail-Adresse der Administration (für Let's Encrypt und Hinweise)"
-	for h in "$app_host" "$sync_host" "$login_host"; do
+	for h in "$app_host" "$sync_host" ${login_host:+"$login_host"}; do
 		[[ "$h" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] ||
 			{ echo "Ungültiger Hostname: $h (Kleinbuchstaben, ohne https:// und Pfad)" >&2; exit 2; }
 	done
-	{ [ "$app_host" != "$sync_host" ] && [ "$app_host" != "$login_host" ] && [ "$sync_host" != "$login_host" ]; } ||
+	[ "$app_host" != "$sync_host" ] || { echo "App und Sync brauchen verschiedene Hostnamen" >&2; exit 2; }
+	[ -z "$login_host" ] || { [ "$app_host" != "$login_host" ] && [ "$sync_host" != "$login_host" ]; } ||
 		{ echo "App, Sync und Anmeldung brauchen drei verschiedene Hostnamen" >&2; exit 2; }
 	[[ "$acme_email" =~ ^[^[:space:]@\"]+@[^[:space:]@\"]+\.[^[:space:]@\"]+$ ]] ||
 		{ echo "Ungültige E-Mail-Adresse: $acme_email" >&2; exit 2; }
@@ -105,11 +107,14 @@ for v in "$s3_region" "$s3_bucket" "$s3_access_key" "$s3_prefix"; do
 	[[ "$v" =~ ^[A-Za-z0-9._/-]*$ ]] || { echo "Unzulässiges Zeichen in der S3-Angabe: $v (erlaubt: Buchstaben, Ziffern, . _ - /)" >&2; exit 2; }
 done
 [ -z "$club_arg" ] || CLUB_NAME="$club_arg"
+# Zitadel: im Testmodus immer, im Produktivmodus nur mit --login
+zitadel=1
+[ "$public" = 0 ] || [ -n "$login_host" ] || zitadel=0
 image_lines="" registry_file=""
 if [ -n "${CLUBFORGE_VERSION:-}" ]; then
 	[[ "$CLUBFORGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] ||
 		{ echo "Ungültige CLUBFORGE_VERSION: $CLUBFORGE_VERSION (erwartet x.y.z)" >&2; exit 2; }
-	image_lines="CLUBFORGE_IMAGE=${CLUBFORGE_IMAGE:-docker.io/cygnusbn/clubforge}"$'\n'"CLUBFORGE_VERSION=${CLUBFORGE_VERSION}"
+	image_lines="CLUBFORGE_IMAGE=${CLUBFORGE_IMAGE:-docker.io/clubforgeapp/clubforge}"$'\n'"CLUBFORGE_VERSION=${CLUBFORGE_VERSION}"
 	[ "$public" = 0 ] || registry_file=":compose.registry.yaml"
 fi
 umask 077
@@ -123,18 +128,27 @@ TLS_MODE=acme
 PUBLIC_HOST=${app_host}
 APP_HOST=${app_host}
 SYNC_HOST=${sync_host}
-LOGIN_HOST=${login_host}
 ACME_EMAIL=${acme_email}
 APP_ORIGIN=https://${app_host}
 SYNC_ORIGIN=https://${sync_host}
+EOF
+		if [ "$zitadel" = 1 ]; then
+			cat <<EOF
+# Zitadel als zusätzlicher Anmeldeweg (Profil zitadel, Anmeldeseite in Caddy)
+COMPOSE_PROFILES=zitadel
+CF_LOGIN_SITE=zitadel
+LOGIN_HOST=${login_host}
 LOGIN_ORIGIN=https://${login_host}
 LOGIN_PUBLIC_PORT=443
+EOF
+		fi
+		cat <<EOF
 # von compose.yaml noch gelesen, im Produktivmodus ohne Wirkung auf die Erreichbarkeit
 BIND_IP=${bind}
 APP_PORT=443
 SYNC_PORT=443
 LOGIN_PORT=443
-# Keine fiktiven Testpersonen in Zitadel
+# Keine fiktiven Testpersonen in Zitadel (nur mit Profil zitadel)
 BOOTSTRAP_TEST_USERS=false
 # Zitadel-Verwaltung (Console, Management-API) nur von diesen Adressen (CIDR, durch Leerzeichen getrennt); Standard: alle
 # CONSOLE_ALLOW="203.0.113.7/32"
@@ -167,6 +181,11 @@ CF_WORKER_PASSWORD=$(rnd)
 CF_POWERSYNC_PASSWORD=$(rnd)
 PS_STORAGE_PASSWORD=$(rnd)
 
+EOF
+	if [ "$zitadel" = 1 ]; then
+		cat <<EOF
+
+# Zitadel (Profil zitadel). Ohne diese Zeilen gibt es kein Zitadel; update.sh trägt sie nicht nach.
 ZITADEL_MASTERKEY=$(rnd 32)
 # Schlüssel für den Marker smtp.sha256 von zitadel-bootstrap (statt CF_SECRET_KEY, der dort nichts zu suchen hat)
 ZITADEL_MARKER_KEY=$(rnd 40)
@@ -174,6 +193,11 @@ ZITADEL_ADMIN_PASSWORD=Adm-$(rnd 16)!1
 LOGIN_SESSION_COOKIE_SECRET=$(rnd 40)
 # Passwort aller fiktiven Testpersonen in Zitadel (nur Testbetrieb)
 TEST_USER_PASSWORD=Test-$(rnd 12)!1
+# schon im Format ab 0.7.0 (update.sh trägt das Profil nicht noch einmal ein)
+CF_ZITADEL_MIGRATED=1
+EOF
+	fi
+	cat <<EOF
 
 # Erscheinungsbild der Anmeldeseite (optional, Standard: Clubforge-Farben ohne Logo, Sprache de).
 # Dateien liegen in deploy/branding; Logo für hellen Grund dunkel, Logo für dunklen Grund hell.
@@ -206,7 +230,7 @@ TEST_USER_PASSWORD=Test-$(rnd 12)!1
 # dunkel als Start, hell wählbar:
 #   CLUB_PRIMARY=#095291 CLUB_DARK=#021934 CLUB_ACCENT=#76cae5 CLUB_SIGNAL=#e8590c CLUB_HEADER_DARK=#01101f
 #   CLUB_SIGNAL_DARK=#ff8a4c CLUB_FONT=bigshoulders-barlow CLUB_SCHEME=choice CLUB_SCHEME_DEFAULT=dark
-# Eigene Schrift des Vereins (Lizenz nur für diesen Verein, nie ins Repo): Dateien je Schnitt als .woff2 und .ttf unter
+# Eigene Schrift des Vereins (gehört dem Verein, nie ins Repo oder Image): Dateien je Schnitt als .woff2 und .ttf unter
 # deploy/branding/fonts (von Git ignoriert), hier ohne Endung. Erst dann bietet die Verwaltung die Schrift an
 # (Verein › Marke); CLUB_FONT=custom macht sie zum Startwert. Titel ohne Angabe im fetten Schnitt, Größenfaktoren
 # 0.5–1.5 (Standard 1). Für die Anmeldeseite zusätzlich BRAND_FONT=fonts/<text-schnitt>.ttf.
@@ -330,8 +354,9 @@ EOF
 			cat <<EOF
 
 # Anhänge: S3-kompatibler Speicher. Ohne CF_S3_ENDPOINT gibt es keine Anhänge (CF_S3=off beim Erzeugen).
-# Einschalten: COMPOSE_PROFILES=s3 und die folgenden Zeilen, danach docker compose up -d. Testsystem: VaultS3 im Compose-Dienst s3.
-# COMPOSE_PROFILES=s3
+# Einschalten: COMPOSE_PROFILES=zitadel,s3 und die folgenden Zeilen, danach docker compose up -d. Testsystem: VaultS3 im Compose-Dienst s3.
+# Zitadel (Profil zitadel) bleibt im Testsystem an: Die E2E-Tests melden die Testpersonen dort mit Passwort an.
+COMPOSE_PROFILES=zitadel
 # CF_S3_ENDPOINT=http://s3:9000
 # CF_S3_BUCKET=clubforge-files
 # CF_S3_ACCESS_KEY=
@@ -343,7 +368,8 @@ EOF
 
 # Anhänge: Der Compose-Dienst s3 (VaultS3, Profil s3) speichert sie im Testsystem lokal; die API reicht Dateien durch
 # (CF_S3_PRESIGN=false), denn Geräte erreichen ihn nicht. Ausschalten: beim Erzeugen CF_S3=off, danach gibt es keine Anhänge.
-COMPOSE_PROFILES=s3
+# Zitadel (Profil zitadel) bleibt im Testsystem an: Die E2E-Tests melden die Testpersonen dort mit Passwort an.
+COMPOSE_PROFILES=zitadel,s3
 CF_S3_ENDPOINT=http://s3:9000
 CF_S3_BUCKET=clubforge-files
 CF_S3_ACCESS_KEY=$(rnd 20)

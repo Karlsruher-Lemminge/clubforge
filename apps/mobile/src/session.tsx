@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type Msg, msg, pruneCommandResults } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, type Msg, msg, pruneCommandResults } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -26,7 +26,8 @@ interface Session {
   auth: AuthClient;
   /** Verein dieser Sitzung. */
   club: ClubEntry;
-  login(): Promise<void>;
+  /** Nach einer Anmeldung über `auth` (Login-Bildschirm): Sitzung mit diesem Mitglied öffnen. */
+  signedIn(token: AccessToken): Promise<void>;
   /** Meldet nur diesen Verein ab; der Eintrag bleibt in der Liste. */
   logout(): Promise<void>;
   /** Abmelden, lokale Daten löschen und den Verein aus der Liste nehmen. */
@@ -156,9 +157,10 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     state,
     auth,
     club,
-    async login() {
-      const t = await auth.login();
-      if (t) await start(t.member_id);
+    async signedIn(t) {
+      if (state.status === 'ready' && state.me === t.member_id) return;
+      await release(false);
+      await start(t.member_id);
     },
     async logout() {
       await leavePush(auth).catch(() => undefined);

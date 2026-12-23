@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { markdownToPlain, parseInline, parseMarkdown, safeHref } from './markdown';
+import { markdownToPlain, parseInline, parseMarkdown, safeHref, splitLinks, webAddress } from './markdown';
 
 describe('markdown-light', () => {
   it('parses bold, italic and nesting', () => {
@@ -95,5 +95,79 @@ describe('markdown-light, nur https (Anzeige-Bausteine von Integrationen)', () =
     // ohne Option unverändert
     const [q] = parseMarkdown('[a](http://x.example)');
     expect(q.type === 'paragraph' && q.children[0].type).toBe('link');
+  });
+});
+
+describe('webAddress (Ort eines Termins)', () => {
+  it('erkennt Adressen mit und ohne Schema, Ortsnamen bleiben Text', () => {
+    expect(webAddress('meet.google.com/agz-xobj-nbd')).toBe('https://meet.google.com/agz-xobj-nbd');
+    expect(webAddress(' https://example.org/raum ')).toBe('https://example.org/raum');
+    expect(webAddress('http://example.org/x')).toBe('http://example.org/x');
+    expect(webAddress('Rheinstrandbad Rappenwört')).toBeNull();
+    expect(webAddress('Treffpunkt: example.org/raum')).toBeNull();
+    expect(webAddress('St. Leon-Rot')).toBeNull();
+    expect(webAddress('javascript:alert(1)')).toBeNull();
+    expect(webAddress(null)).toBeNull();
+  });
+
+  it('Beschreibung: nackte Links mit Unterstrichen bleiben ganz, Zeilen bleiben erhalten', () => {
+    const [p] = parseMarkdown('Protokolle: https://docs.example.org/d/18EKr_bz_B-5sb\nPIN: 122 839 048#');
+    expect(p).toEqual({
+      type: 'paragraph',
+      children: [
+        { type: 'text', text: 'Protokolle: ' },
+        { type: 'link', href: 'https://docs.example.org/d/18EKr_bz_B-5sb', children: [{ type: 'text', text: 'https://docs.example.org/d/18EKr_bz_B-5sb' }] },
+        { type: 'text', text: '\nPIN: 122 839 048#' },
+      ],
+    });
+  });
+});
+
+describe('Webadressen im Fließtext', () => {
+  const links = (s: string) => splitLinks(s).filter((x) => x.href).map((x) => x.href);
+
+  it('findet Adressen in reinem Text und lässt den Rest unverändert', () => {
+    const s = 'Schöner formatiert hier: https://docs.example.org/document/d/1aB_c-D/edit?tab=t.0 – 2*3*4\n3. Januar';
+    expect(splitLinks(s)).toEqual([
+      { text: 'Schöner formatiert hier: ' },
+      { text: 'https://docs.example.org/document/d/1aB_c-D/edit?tab=t.0', href: 'https://docs.example.org/document/d/1aB_c-D/edit?tab=t.0' },
+      { text: ' – 2*3*4\n3. Januar' },
+    ]);
+    expect(splitLinks('ohne Link')).toEqual([{ text: 'ohne Link' }]);
+    expect(splitLinks('')).toEqual([]);
+  });
+
+  it('Satzzeichen, Anführungszeichen und Klammern', () => {
+    expect(links('Siehe https://example.org/a, https://example.org/b. Und https://example.org/c?')).toEqual(['https://example.org/a', 'https://example.org/b', 'https://example.org/c']);
+    expect(links('(siehe https://example.org/a)')).toEqual(['https://example.org/a']);
+    expect(links('https://example.org/wiki/Lauf_(Sport)')).toEqual(['https://example.org/wiki/Lauf_(Sport)']);
+    expect(links('(https://example.org/wiki/Lauf_(Sport)).')).toEqual(['https://example.org/wiki/Lauf_(Sport)']);
+    expect(links('„https://example.org/a“')).toEqual(['https://example.org/a']);
+    expect(links('<https://example.org/a>')).toEqual(['https://example.org/a']);
+    expect(links('https://example.org/a(')).toEqual(['https://example.org/a']);
+  });
+
+  it('nur http(s), „@“ gehört zur Adresse, Großschreibung vom Handy geht', () => {
+    expect(links('https://maps.example.org/@49.0,8.4,15z')).toEqual(['https://maps.example.org/@49.0,8.4,15z']);
+    expect(links('Https://example.org')).toEqual(['Https://example.org']);
+    expect(links('javascript:alert(1) www.example.org xhttps://example.org https:// https://)')).toEqual([]);
+  });
+
+  it('Markdown nutzt dieselbe Erkennung', () => {
+    const [p] = parseMarkdown('Mehr: https://example.org/wiki/Lauf_(Sport).');
+    expect(p.type === 'paragraph' && p.children[1]).toEqual({
+      type: 'link',
+      href: 'https://example.org/wiki/Lauf_(Sport)',
+      children: [{ type: 'text', text: 'https://example.org/wiki/Lauf_(Sport)' }],
+    });
+  });
+
+  it('bleibt linear', () => {
+    const t0 = performance.now();
+    for (const unit of ['http://a(', 'http://(', 'http://a)', 'http://', 'http://a.']) {
+      splitLinks(unit.repeat(10_000));
+      parseMarkdown(unit.repeat(10_000));
+    }
+    expect(performance.now() - t0).toBeLessThan(2000);
   });
 });

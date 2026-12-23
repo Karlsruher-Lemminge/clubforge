@@ -11,9 +11,10 @@ import pytest
 from sqlalchemy import text
 
 from clubforge import chats
-from clubforge.auth import _load_session, create_session, match_member
+from clubforge.auth import _load_session, create_session
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
+from clubforge.login_broker import resolve_member
 from clubforge.moderation import escalate_reports, housekeeping, report_id
 from clubforge.news import publish_due
 from clubforge.notify_model import APP_BLOCKED_TAG
@@ -22,6 +23,7 @@ from clubforge.worker import expire_messages, refresh_windows
 from .conftest import PERSONAS, POWERSYNC, token_for, without_seed
 from .syncclient import sync_until
 from .test_chats import wait_dispatched
+from .test_member_source import ZITADEL
 
 ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia", "ole", "eva"))
 STARTED = datetime.now(UTC)
@@ -702,7 +704,7 @@ def test_block_only_by_club_admins(client, owner, world):
         assert (e.value.status, e.value.detail) == (401, "app_blocked")
     email = one(owner, "SELECT email FROM member WHERE id = :y", y=y).email
     with pytest.raises(Problem) as e:
-        match_member({"sub": f"pytest-{y}", "email": email, "email_verified": True})
+        resolve_member(ZITADEL, {"sub": f"pytest-{y}", "email": email, "email_verified": True})
     assert (e.value.status, e.value.code) == (403, "app_blocked")
     # Sync: auch eine Sitzung, die an der Anmeldung vorbei entsteht, bekommt nichts (me_ok in der sync-config)
     rows, _ = sync_until(POWERSYNC, token_for(y), lambda r, _: not any(r.values()))

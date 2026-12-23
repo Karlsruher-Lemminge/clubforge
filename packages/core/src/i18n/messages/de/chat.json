@@ -173,7 +173,13 @@
     "save": "Änderung speichern",
     "send": "Nachricht senden",
     "replyToName": "Antwort an {name}",
-    "label": "Nachricht"
+    "label": "Nachricht",
+    "left": "Noch {n} Zeichen",
+    "over": "{n} Zeichen zu lang (höchstens {max})",
+    "refused": "Der Text ist zu lang zum Einfügen ({n} Zeichen).",
+    "refusedAttach": "Der Text ist zu lang zum Einfügen ({n} Zeichen). Häng ihn als Datei an, z. B. als PDF oder Word-Dokument.",
+    "nearLimit": "Die Nachricht ist fast so lang wie erlaubt (höchstens {max} Zeichen).",
+    "overLimit": "Die Nachricht ist zu lang zum Senden (höchstens {max} Zeichen)."
   },
   "attachment": "Anhang",
   "message": {
@@ -190,6 +196,8 @@
     "older": "Ältere Nachricht",
     "reply": "Antworten",
     "confirmDelete": "Wirklich löschen?",
+    "removePreview": "Vorschau entfernen",
+    "openPreview": "Link öffnen: {title}, {domain}",
     "report": "Melden",
     "confirmBlock": "Wirklich blockieren?",
     "actions": "Zeigt Antworten und Reaktionen",

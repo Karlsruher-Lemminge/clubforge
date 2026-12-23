@@ -30,6 +30,7 @@ import {
   Flag,
   Info,
   type IconType,
+  KeyRound,
   Pencil,
   Plug,
   Settings,
@@ -287,6 +288,13 @@ export default function Profile() {
               onPress={() => router.push('/profil/geraete')}
             />
           </View>
+          <MenuRow
+            testID="profile-identities-open"
+            icon={KeyRound}
+            title={tr('profile.identities.title')}
+            hint={tr('profile.identities.hint')}
+            onPress={() => router.push('/profil/anmeldewege' as never)}
+          />
           <MenuRow testID="profile-display-open" icon={Eye} title={tr('profile.displayOpen')} hint={displayHint} onPress={() => router.push('/profil/darstellung' as never)} />
           {/* Sprache: LanguageSwitch, nicht entfernen */}
           <LanguageSwitch />
