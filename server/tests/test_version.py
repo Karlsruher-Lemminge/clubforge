@@ -19,10 +19,9 @@ def test_version_endpoint_is_public_and_matches_manifest():
     body = r.json()
     assert set(body) == {"version", "build", "migration", "min_app_version"}
     assert body["version"] == SERVER_VERSION
-    assert body["min_app_version"] == settings.club.min_app_version
     assert re.fullmatch(r"\d+\.\d+\.\d+", body["version"])
-    assert manifest.build_manifest(settings, {"issuer": "https://x.example.org", "native": {"client_id": "c"}})[
-        "server_version"] == body["version"]
+    m = manifest.build_manifest(settings, {"issuer": "https://x.example.org", "native": {"client_id": "c"}})
+    assert (m["server_version"], m["min_app_version"]) == (body["version"], body["min_app_version"])
 
 
 def test_migration_head_is_newest_revision():
