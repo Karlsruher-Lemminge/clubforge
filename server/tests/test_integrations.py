@@ -517,6 +517,29 @@ def test_catalog_filters_and_signs(client, owner, receiver):
     assert json.loads(body)["data"]["status"] == "going"
 
 
+def test_expired_lease_is_taken_over(client, owner, receiver, monkeypatch):
+    """Ein hängender Versuch gibt den Auftrag nach dem Lease frei. Sein später Fehler ändert das Ergebnis nicht mehr."""
+    _, sid, _ = subscription(owner, client, receiver, 500, ["EventDeleted"], ["events:read"])
+    ev_id = one(owner, "SELECT id FROM event WHERE visibility = 'club' AND deleted_at IS NULL LIMIT 1").id
+    enqueue(owner, fake_event("EventDeleted", ev_id, {}))
+    did, sign = deliveries(owner, sid)[0].id, webhooks.sign
+
+    def hang(*args):
+        monkeypatch.setattr(webhooks, "sign", sign)
+        assert go(receiver, did) == 0  # noch beansprucht
+        with owner.begin() as c:
+            c.execute(text("UPDATE webhook_subscription SET url = replace(url, '/s/500/', '/s/200/') WHERE id = :s"),
+                      {"s": sid})
+        assert go(receiver, did, now=LATER + webhooks.LEASE + timedelta(seconds=1)) == 1
+        return sign(*args)
+
+    monkeypatch.setattr(webhooks, "sign", hang)
+    assert go(receiver, did) == 1
+    d = deliveries(owner, sid)[0]
+    assert (d.status, d.attempts, d.last_status) == ("sent", 2, 200)
+    assert one(owner, "SELECT failures FROM webhook_subscription WHERE id = :s", s=sid).failures == 0
+
+
 def test_retry_backoff_redirect_and_disable(client, owner, receiver):
     _, sid, _ = subscription(owner, client, receiver, 500, ["EventDeleted"], ["events:read"])
     with owner.connect() as c:

@@ -1258,6 +1258,25 @@ def test_anderer_dienst_laesst_offene_loeschhinweise_scheitern(client, owner, sl
     assert [(d.status, d.reason) for d in deliveries(owner, sid)] == [("failed", "service_replaced")]
 
 
+def test_wechsel_waehrend_der_zustellung_laesst_den_hinweis_gescheitert(client, owner, slug, receiver, monkeypatch):
+    """Der Versuch beim bisherigen Dienst endet erst nach dem Wechsel; sein Fehler darf nichts wieder öffnen."""
+    _, sid = pause_service(client, owner, slug)
+    ok(call(client, "POST", f"/{slug}/rollback"))
+    point_to(owner, slug, receiver, 500)
+    sign = webhooks.sign
+
+    def switch(*args):
+        ok(call(client, "POST", f"/{slug}/approve",
+                json={"scopes": ["events:read"], "service_url": "https://anderswo.example.org"}))
+        return sign(*args)
+
+    monkeypatch.setattr(webhooks, "sign", switch)
+    assert go(receiver, *[d.id for d in deliveries(owner, sid)]) == 1
+    assert [path for path, _, _ in receiver.got if path.endswith(slug)] == [f"/s/500/{slug}"]
+    assert [(d.status, d.reason) for d in deliveries(owner, sid)] == [("failed", "service_replaced")]
+    assert entry(client, slug)["deletions"] == {"open": 0, "failed": 1}
+
+
 @pytest.mark.parametrize("via", ["PATCH", "approve"])
 def test_anderer_host_bekommt_neue_zugangsdaten(client, slug, via):
     first = install(client, calendar(slug))
