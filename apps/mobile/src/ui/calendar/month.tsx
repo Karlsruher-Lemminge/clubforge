@@ -129,6 +129,9 @@ export function MonthView({
         accessibilityLabel={label}
         accessibilityHint={wide ? tr('calendar.opensWeek') : undefined}
         accessibilityState={{ selected: active }}
+        // react-native-web gibt accessibilityState nicht aus, und an einem Knopf ist aria-selected nicht erlaubt. Breit
+        // öffnet der Tag die Woche und ist nie gewählt
+        aria-pressed={wide ? undefined : active}
         onPress={() => (wide ? onWeek(key) : pick(key))}
         style={(s) => [
           styles.monthDay,

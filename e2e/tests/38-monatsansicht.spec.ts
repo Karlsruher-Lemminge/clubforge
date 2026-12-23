@@ -48,6 +48,9 @@ test('Kalender: Monat klappt auf die Woche zu und blättert', async ({ browser }
   );
   const marked = colors.find((c) => c.id === `day-${key}`)!.color;
   expect(colors.filter((c) => c.color === marked).map((c) => c.id)).toEqual([`day-${key}`]);
+  // auch für Screenreader: genau eine Tageszelle ist gewählt
+  await expect(cell).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-testid^="month-day-2"][aria-pressed="true"]')).toHaveCount(1);
   const row = list.getByTestId(`day-${key}`).locator('[data-testid^="occ-"]').first();
   await row.scrollIntoViewIfNeeded();
   await expect(row).toBeInViewport();
