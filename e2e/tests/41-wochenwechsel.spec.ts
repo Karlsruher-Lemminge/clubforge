@@ -26,6 +26,8 @@ test('Wochenwechsel am Handy: Pfeile, Heute, Tag antippen, Springen', async ({ b
   const sunday = plus(monday, 13);
   await expect(page.getByTestId(`day-${plus(monday, 7)}`)).toBeVisible({ timeout: 30_000 });
   await page.getByTestId(`week-day-${sunday}`).click();
+  await expect(page.locator('[data-testid^="week-day-"][aria-pressed="true"]')).toHaveCount(1);
+  await expect(page.getByTestId(`week-day-${sunday}`)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId(`day-${sunday}`)).toBeInViewport();
   await page.locator('[data-testid^="occ-"]').first().click();
   await expect(page.getByTestId('occurrence')).toBeVisible();

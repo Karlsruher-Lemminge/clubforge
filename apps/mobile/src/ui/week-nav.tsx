@@ -157,6 +157,7 @@ export function WeekStrip({
               accessibilityRole="button"
               accessibilityLabel={label}
               accessibilityState={{ selected: active, disabled: past }}
+              aria-pressed={active} // wie die Tageszellen im Monat (calendar/month.tsx)
               disabled={past || o !== offset}
               onPress={() => onDay(key)}
               style={(s) => [
@@ -344,6 +345,7 @@ function MonthSheetGrid({
               accessibilityRole="button"
               accessibilityLabel={tr('calendar.weekNav.weekOf', { week: isoWeek(monday).week })}
               accessibilityState={{ selected: shown, disabled: outside }}
+              aria-pressed={shown}
               disabled={outside}
               onPress={() => onPickWeek(monday)}
               style={(s) => [...rowStyle, (s as { hovered?: boolean }).hovered && !shown && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
