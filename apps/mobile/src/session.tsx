@@ -94,9 +94,17 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   );
 
   const authRef = useRef<AuthClient | null>(null);
+  // Sonst zeigt das Gerät weiter Inhalte, obwohl niemand angemeldet ist. Der Host gehört zu dieser Sitzung: Bis das
+  // Ende ankommt, kann längst ein anderer Verein offen sein
+  const endPush = useCallback(() => {
+    if (authRef.current) void leavePush(authRef.current, clubRef.current.host).catch(() => undefined);
+  }, []);
   authRef.current ??= createAuth(
     { host: club.host, apiBase: SAME_ORIGIN ? '' : clubApiBase(club), manifest: club.manifest },
-    () => void wipe(msg('auth.login.sessionEnded')),
+    () => {
+      endPush();
+      void wipe(msg('auth.login.sessionEnded'));
+    },
   );
   const auth = authRef.current;
 
@@ -137,7 +145,10 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         // Keine Sitzung (mehr): Waren lokale Daten einer Person offen, gehören sie niemandem mehr und werden gelöscht
         // (nativ hat `wipe` das bei beendeter Sitzung schon getan; im Web fehlt dann z. B. nur das Cookie)
         await release(!!known);
-        if (known) clubsRef.current.rememberMember(clubRef.current.host, null);
+        if (known) {
+          endPush();
+          clubsRef.current.rememberMember(clubRef.current.host, null);
+        }
         setState((s) => (s.status === 'anonymous' ? s : { status: 'anonymous' }));
       } else if (token.member_id !== known) {
         await release(false);
@@ -151,7 +162,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       alive.current = false;
       void release(false); // Wechsel oder Ende: Daten bleiben auf dem Gerät
     };
-  }, [auth, start, release]);
+  }, [auth, start, release, endPush]);
 
   const value: Session = {
     state,
@@ -163,12 +174,12 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       await start(t.member_id);
     },
     async logout() {
-      await leavePush(auth).catch(() => undefined);
+      await leavePush(auth, club.host).catch(() => undefined);
       await auth.logout().catch(() => undefined);
       await wipe();
     },
     async removeClub() {
-      await leavePush(auth).catch(() => undefined);
+      await leavePush(auth, club.host).catch(() => undefined);
       await auth.logout().catch(() => undefined);
       await release(true);
       await clubs.remove(club.host);

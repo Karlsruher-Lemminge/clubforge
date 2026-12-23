@@ -580,6 +580,7 @@
       "blocked": "gesperrt",
       "reason": "Grund",
       "sessions": "beendete Sitzungen",
+      "push_devices": "Geräte mit Mitteilungen",
       "members": "Personen mit der Rolle",
       "status": "Status",
       "outcome": "Ergebnis",

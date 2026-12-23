@@ -83,6 +83,8 @@ export interface ClubManifest {
   auth: { methods: AuthMethod[]; redirect_uri_native: string | null };
   /** `push_gateway`: Push-Gateway für die Desktop-App (SPEC-desktop § 2.3); fehlt es, bekommt sie dort keine Mitteilungen. */
   endpoints: { api: string; sync: string; push_gateway: string | null };
+  /** Wege, über die das Push-Gateway Handys erreicht (`apns`, `fcm`); fehlt der eigene, bietet die App keine Mitteilungen an. */
+  push_gateway_transports: string[];
   modules: string[];
   /** Server nimmt Anhänge, Bilder und Strecken an; `false` blendet die Knöpfe aus, vorhandene Anhänge bleiben sichtbar. */
   attachments: boolean;
@@ -408,6 +410,9 @@ export function parseManifest(raw: unknown, appVersion: string, host?: string): 
     terms,
     auth: { methods: parseAuthMethods(auth.methods), redirect_uri_native: redirect ?? null },
     endpoints: { api, sync: httpsUrl(endpoints.sync), push_gateway: pushGateway(endpoints.push_gateway) },
+    push_gateway_transports: Array.isArray(raw.push_gateway_transports)
+      ? raw.push_gateway_transports.filter((m): m is string => typeof m === 'string')
+      : [],
     modules: Array.isArray(raw.modules) ? raw.modules.filter((m): m is string => typeof m === 'string') : [],
     attachments: raw.attachments === true,
     unavailable: Array.isArray(raw.unavailable) ? raw.unavailable.filter((m): m is string => typeof m === 'string') : [],

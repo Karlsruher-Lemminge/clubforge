@@ -36,7 +36,7 @@ from uuid import UUID
 from py_vapid import Vapid02
 from sqlalchemy import Connection, text
 
-from . import club_config, mail, push
+from . import badge, club_config, mail, push
 from .config import settings
 from .db import engine
 from .i18n import member_locale
@@ -200,12 +200,15 @@ def _prepare_push(conn: Connection, d, now: datetime) -> _Push | Outcome:
             {"m": d.member_id, "t": d.tag, "since": now - BUNDLE_WINDOW, "id": d.id}).scalar_one()
         if count > 1 and d.bundle_title:
             title = d.bundle_title.replace("{n}", str(count))
-    payload = {"title": title[:120], "url": d.target_url or "/", "priority": d.priority}
+    # `id`: Anzeigeschlüssel ohne `tag`, damit eine Wiederholung nach verlorener Antwort nicht doppelt erscheint
+    payload = {"id": str(d.id), "title": title[:120], "url": d.target_url or "/", "priority": d.priority}
     if d.body:
         payload["body"] = d.body[:200]
     if d.tag:
         payload["tag"] = d.tag
         payload["count"] = count
+    if any(push.via_gateway(s.endpoint) for s in subs):  # Browser haben keine Zahl am Symbol, das Zählen kostet
+        payload["badge"] = badge.unread(conn, d.member_id, now)
     return _Push(subs, payload)
 
 
@@ -215,8 +218,8 @@ def _send_push(p: _Push, d, now: datetime, signer: Vapid02 | None, extra_hosts: 
     last_error = retry_error = ""
     results: list[tuple[UUID, str]] = []
     for s in p.subs:
-        res, err = push.send_push(s, p.payload, topic=push.topic_for(s.auth, d.tag) if d.tag else None,
-                                  urgency=d.priority, ttl=PUSH_TTL[d.priority], signer=signer, extra_hosts=extra_hosts)
+        res, err = push.send_push(s, p.payload, topic=push.topic_for(s.auth, d.tag or str(d.id)), urgency=d.priority,
+                                  ttl=PUSH_TTL[d.priority], signer=signer, extra_hosts=extra_hosts)
         results.append((s.id, res))
         if res == "ok":
             ok += 1

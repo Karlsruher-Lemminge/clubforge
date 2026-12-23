@@ -221,10 +221,10 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
 | Entschlüsseln | **Notification Service Extension** (Swift), ersetzt Titel und Text, setzt `thread-identifier` (Bündelung) und Badge | eigener `FirebaseMessagingService` (Kotlin), erzeugt die Benachrichtigung selbst |
 | Schlüssel | Schlüsselpaar (P-256) und Auth-Secret nach RFC 8291 pro Verein, in einer Keychain-Zugriffsgruppe, die App und Extension teilen | im Android Keystore bzw. verschlüsselten Einstellungen |
 | Fehlerfall | Kann nicht entschlüsselt werden, bleibt der neutrale Platzhalter stehen | ebenso |
-| Kanäle | – | Benachrichtigungskanäle „Nachrichten“, „Termine“, „Wichtig“, „Moderation“ (in den Systemeinstellungen einzeln abschaltbar) |
+| Kanäle | – | ein Benachrichtigungskanal je Verein (in den Systemeinstellungen einzeln abschaltbar); die Art der Mitteilung wählt die Person in der App |
 
 - **Umsetzung** als lokales Expo-Modul `apps/mobile/modules/push-crypto` mit Config-Plugin, das die Extension bzw. den Service beim Build einfügt (keine eingecheckten `ios/`-/`android/`-Ordner).
-- **Gleiches Verhalten überall**: Dieselben Testvektoren (RFC 8291 und eigene) laufen in Swift, Kotlin, TypeScript (Web) und Python (Instanz).
+- **Gleiches Verhalten überall**: Dieselben Testvektoren (RFC 8291 und eigene, `modules/push-crypto/vectors.json`) laufen in Swift, Kotlin und Rust (Desktop-App).
 - **Registrierung**: Die App holt das **native** Gerätetoken (`getDevicePushTokenAsync`, nicht das Expo-Token), registriert es beim Gateway, bekommt die Endpunkt-URL und meldet Endpunkt und öffentlichen Schlüssel wie ein Browser über `POST /me/push-subscriptions` bei der Instanz an.
 - **Antippen** öffnet die Ziel-URL (`open.clubforge.org/<host>/<pfad>`, SPEC-plattform § 5.5) im richtigen Verein.
 - **Größe**: APNs und FCM tragen den verschlüsselten Inhalt Base64-kodiert in JSON (rund ein Drittel größer). Beide erlauben insgesamt 4 kB. Die Instanz begrenzt den Klartext deshalb auf **2,5 kB**; Längeres wird gekürzt, den Rest zeigt die App.
