@@ -249,8 +249,8 @@ startet neu. Die **Datenbank** ist davon getrennt zu betrachten:
   alles seit dem Update.
 
 Von 0.8 auf 0.7 zurück heißt außerdem: In der Web-App müssen sich alle neu anmelden, dort noch nicht gesendete Änderungen
-gehen verloren ([Versionen](../versionen.md#kompatibilität-app-und-server)). Das Skript weist darauf hin und wartet im Terminal
-zehn Sekunden.
+gehen verloren ([Versionen](../versionen.md#kompatibilität-app-und-server)). Das Skript weist darauf hin, wartet im Terminal
+zehn Sekunden und beendet die Web-Sitzungen, die seit dem Update benutzt wurden. Die Apps bleiben angemeldet.
 
 Installationen per Git (Entwickler, ohne `CLUBFORGE_VERSION` in `.env`) aktualisieren mit `update.sh --ref TAG`; das Image wird dabei
 auf dem Server gebaut, der Rückweg geht über das gesicherte Image `clubforge:rollback` und den vorigen Commit.
