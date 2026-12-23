@@ -327,7 +327,7 @@ const who = async (ctx: BrowserContext) => {
   return r.ok() ? ((await r.json()) as { member_id: string }).member_id : r.status();
 };
 
-test('Personenwechsel im offenen Tab: Suchtreffer von Mia verschwinden, die Adresse bleibt, ihre Antwort geht später als Mia raus', async ({ browser }) => {
+test('Personenwechsel im offenen Tab: Suchtreffer und Suchwort von Mia verschwinden, die Seite bleibt, ihre Antwort geht später als Mia raus', async ({ browser }) => {
   const f = await makeEvent();
   await ownerSql(`UPDATE rudel SET visibility = 'private' WHERE id = $1`, [f.rudel]);
   const { ctx, page, take } = await miaAnswers(browser, f);
@@ -337,7 +337,9 @@ test('Personenwechsel im offenen Tab: Suchtreffer von Mia verschwinden, die Adre
     const hits = page.locator('[data-testid^="search-hit"]').filter({ hasText: f.title });
     await expect(hits.first()).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(/\/suche\?q=/);
-    const address = page.url();
+    const left = new URL(page.url());
+    left.searchParams.delete('q');
+    const address = left.href;
     let loads = 0;
     page.on('load', () => loads++);
     await take(); // der nächste Versuch mit Mias Antwort bemerkt den Wechsel
@@ -346,6 +348,7 @@ test('Personenwechsel im offenen Tab: Suchtreffer von Mia verschwinden, die Adre
     await synced(page);
     await page.waitForTimeout(3000);
     await expect(hits).toHaveCount(0);
+    await expect(page.getByTestId('search-input')).toHaveValue('');
     expect({ address: page.url(), loads }).toEqual({ address, loads: 1 });
     expect(await given(f)).toEqual({});
     await swapSession(ctx, 'mia');

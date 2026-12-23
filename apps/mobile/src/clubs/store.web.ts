@@ -51,7 +51,7 @@ export async function saveClubs(list: ClubList): Promise<void> {
 
 /**
  * Personenwechsel im offenen Tab: Seite neu laden, damit weder Treffer noch getippter Text der vorigen Person stehen
- * bleiben; die Adresse bleibt. `false` ohne nutzbaren Speicher: Der nächste Start öffnete wieder die vorige Person und
+ * bleiben. Die Adresse bleibt, nur das Suchwort nicht: Es ist eine Eingabe der vorigen Person. `false` ohne nutzbaren Speicher: Der nächste Start öffnete wieder die vorige Person und
  * lüde endlos neu.
  */
 export function reopenAs(member: string): boolean {
@@ -61,6 +61,11 @@ export function reopenAs(member: string): boolean {
     return false;
   }
   if (cachedMember() !== member) return false;
+  const url = new URL(window.location.href);
+  if (url.pathname === '/suche' && url.searchParams.has('q')) {
+    url.searchParams.delete('q');
+    window.history.replaceState(window.history.state, '', url);
+  }
   window.location.reload();
   return true;
 }
