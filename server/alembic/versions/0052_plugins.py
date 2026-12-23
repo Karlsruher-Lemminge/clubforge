@@ -145,10 +145,10 @@ CREATE OR REPLACE FUNCTION cf_integration_may_write(ns text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
   SELECT EXISTS (SELECT 1 FROM service_account WHERE id = cf_integration() AND disabled_at IS NULL
-                 AND ('ext:write:' || ns) = ANY (scopes)) {bound}
+                 AND ('ext:write:' || ns) = ANY (scopes)){bound}
 $$;
 """
-BOUND = "AND EXISTS (SELECT 1 FROM service_namespace WHERE namespace = ns AND account_id = cf_integration())"
+BOUND = "\n    AND EXISTS (SELECT 1 FROM service_namespace WHERE namespace = ns AND account_id = cf_integration())"
 
 FUNCTIONS = """
 -- Wem gehört der Namespace aus Sicht des Dienstkontos: 'own', 'taken' oder 'free'. Mit p_claim belegt es einen freien,

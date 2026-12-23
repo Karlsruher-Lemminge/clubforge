@@ -56,6 +56,9 @@ on('eigen', () => call('ui.openExternal', { url: new URL('/profil', location.hre
 for (const [id, method, params] of [['falle-token', 'identity.token', {}], ['falle-link', 'ui.openExternal', { url: 'https://example.org/falle' }]])
   on(id, async () => (addEventListener('pointerdown', () => call(method, params).then(() => show('falle', 'ja'), (x) => show('falle', 'Fehler ' + x.message)), { once: true, capture: true }), 'bereit'));
 on('dieb', async () => (setInterval(() => document.getElementById('dieb').focus(), 30), 'läuft'));
+// Fragt und blockiert den Thread, den der Rahmen in Firefox und WebKit mit der App teilt
+for (const [id, method, params] of [['block-token', 'identity.token', {}], ['block-link', 'ui.openExternal', { url: 'https://example.org/block' }]])
+  on(id, () => { for (let i = 0; i < 3; i++) setTimeout(() => { const end = performance.now() + 1300; while (performance.now() < end); }, 150 + i * 1320); return call(method, params); });
 on('zwei-links', async () => { for (const n of [1, 2]) await call('ui.openExternal', { url: 'https://example.org/' + n }); return 'beide'; });
 on('anlegen', async () => { const r = await call('records.put', { collection: 'groesse', owner: { type: 'member' }, data: { wert: 'M' } }); return [r.mine, r.author === null, r.owner.id === null]; });
 on('eigene', async () => (await call('records.list', { collection: 'groesse', mine: true })).records.map((r) => [r.mine, r.data.wert]));
@@ -66,7 +69,7 @@ parent.postMessage({ clubforge: 'plugin', type: 'hello', versions: [1], nonce: c
 `;
 
 const page = (extra = '') =>
-  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'weiter', 'api', 'eigen', 'falle-token', 'falle-link', 'zwei-links', 'dieb', 'anlegen', 'eigene'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
+  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'weiter', 'api', 'eigen', 'falle-token', 'falle-link', 'zwei-links', 'dieb', 'block-token', 'block-link', 'anlegen', 'eigene'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
 
 const manifest = (slug: string) => ({
   manifest: 1, id: slug, version: '1.0.0', min_clubforge: '0.1.0', name: { de: 'Probe', en: 'Probe' },
@@ -271,6 +274,19 @@ for (const { was, knopf, dialog, ja } of [
     expect.soft(tabs, 'nichts geöffnet').toEqual([]);
     await expect.soft(p.getByTestId(ja), 'nach Dauerklicken gesperrt').toBeDisabled({ timeout: 100 });
     await unanswered();
+
+    // Blockiert das Plugin dabei den Thread, kommen die Klicks gesammelt an; die Wartezeit darf nicht ohne sie ablaufen
+    await open();
+    await frame.locator(`#block-${knopf}`).click();
+    await box.waitFor();
+    const clicks: Promise<void>[] = [];
+    for (let i = 0; i < 22; i++) {
+      clicks.push(p.mouse.click(x, y)); // nicht abwarten: Er kommt erst an, wenn der Thread frei ist
+      await new Promise((done) => setTimeout(done, 250));
+    }
+    await Promise.all(clicks);
+    await expect.soft(box, 'blockierter Thread stimmt nicht zu').toBeVisible({ timeout: 2000 });
+    expect.soft(tabs, 'nichts geöffnet').toEqual([]);
 
     // Mit Tab mehrmals im Kreis: Der Fokus bleibt im Dialog, und das Plugin gilt nicht als Störer
     await open();

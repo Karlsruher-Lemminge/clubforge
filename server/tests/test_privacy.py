@@ -24,6 +24,7 @@ from clubforge.member_source import SourceRecord
 from clubforge.zitadel import Zitadel, ZitadelError, ZitadelMissing
 
 from .conftest import PERSONAS, token_for
+from .test_attendance import lock, race
 from .test_chats import cmd, code, ok, one, wait_dispatched
 
 ADA, TOM, MIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole", "eva"))
@@ -150,6 +151,18 @@ def overdue(c, mid: UUID) -> None:
 
 
 # ---------------------------------------------------------------- Anonymisierung
+
+
+def test_no_deadlock_with_anonymization(owner):
+    """Die Anonymisierung sperrt die Person, dann die Termine ihrer Zusagen. Wer den Termin schon hält, braucht für
+    einen Fremdschlüssel noch die Zeile der Person (KEY SHARE), die darf dafür nicht gesperrt sein."""
+    mid, oid = make_member(owner, "verklemmt", inactive_days=0), make_occurrence(owner, 24 * 60)
+    commit(owner, oid, mid, "going")
+    race(owner, lambda c: lock(c, oid),
+         lambda c: lifecycle.anonymize_member(c, mid, datetime.now(UTC) + timedelta(days=31)),
+         lambda c: c.execute(text("SELECT 1 FROM member WHERE id = :m FOR KEY SHARE"), {"m": mid}))
+    assert q(owner, "SELECT 1 FROM member WHERE id = :m AND anonymized_at IS NOT NULL", m=mid)
+    assert not q(owner, "SELECT 1 FROM commitment WHERE occurrence_id = :o", o=oid)
 
 
 def source_record(ext: str, first: str = "Paula") -> SourceRecord:
