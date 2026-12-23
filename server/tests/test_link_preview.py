@@ -339,8 +339,8 @@ def test_nothing_happens_when_off_or_unsuitable(client, owner, site, rudel, monk
     mid = posted(client, owner, TOM, conv, f"{site.url}/a")
     assert preview_of(owner, mid) is None and site.hits == ["/fehlt"]
     assert one(owner, "SELECT count(*) AS n FROM link_preview_job WHERE message_id = :m", m=mid).n == 0
-    # im Verein standardmäßig aus
-    assert "link_previews" in club_config.DEFAULT_OFF and not club_config.modules({})["link_previews"]
+    # im Verein standardmäßig an (Issue #18)
+    assert "link_previews" not in club_config.DEFAULT_OFF
 
 
 def test_late_result_does_not_stick(client, owner, site, rudel):

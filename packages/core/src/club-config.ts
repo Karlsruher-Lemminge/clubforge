@@ -56,7 +56,7 @@ export const MODULES: { key: ModuleKey }[] = (
   ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance'] as const
 ).map((key) => ({ key }));
 /** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
-export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'link_previews', 'attendance'];
+export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export type Modules = Record<ModuleKey, boolean>;
 
@@ -139,9 +139,11 @@ export interface ClubConfig {
   members?: { hidden_until_login?: boolean; no_mail_until_login?: boolean };
   /** Bilder erst nach Freigabe (Migration 0061, Standard: aus) */
   moderation?: { image_approval?: boolean };
+  /** Speicher je Person in GB für alle Uploads zusammen, gleich welcher Art (Standard: `PERSON_GB.default`) */
+  files?: { person_gb?: number };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -290,6 +292,14 @@ export const noMailUntilLogin = (cfg: ClubConfig): boolean => cfg.members?.no_ma
 
 /** Bilder in Gruppenkanälen, Neuigkeiten, Terminen und Profilen erst nach Freigabe? (Server: `cf_image_needs_approval`) */
 export const imageApproval = (cfg: ClubConfig): boolean => cfg.moderation?.image_approval === true;
+/** Speicher je Person in GB (Server: `club_config.Files`, gleiche Grenzen) */
+export const PERSON_GB = { default: 2, min: 1, max: 1000 };
+export const personGb = (cfg: ClubConfig): number => cfg.files?.person_gb ?? PERSON_GB.default;
+/** Eingabe der Verwaltung; null = keine ganze Zahl in den Grenzen */
+export function parsePersonGb(v: string): number | null {
+  const n = /^\d{1,4}$/.test(v.trim()) ? Number(v) : NaN;
+  return n >= PERSON_GB.min && n <= PERSON_GB.max ? n : null;
+}
 
 export const DEFAULT_EVENT = { rsvp_deadline_min: null as number | null, waitlist: true, allow_guests: false, reminder_min: 120 };
 

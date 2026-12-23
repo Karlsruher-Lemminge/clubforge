@@ -15,7 +15,7 @@ import { ApiError, failure } from './auth/types';
 import { prepareImage } from './image-prepare';
 import { activeLocale } from './locale-active';
 
-export { IMAGE_SOURCE_BYTES } from './image-prepare';
+export { checkOriginal, IMAGE_SOURCE_BYTES } from './image-prepare';
 
 const SAFETY_MS = 20_000;
 const cache = new Map<string, { url: string; expiresAt: number }>();
@@ -69,18 +69,21 @@ export class PickNotice extends MsgError {}
  */
 export const prepareUpload = (file: PickedFile): Promise<PickedFile> => prepareImage(file);
 
-/** Lädt eine Datei hoch (roher Body, kein multipart). Wirft `ApiError` (Status 0 = keine Verbindung). */
-export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'attachment' | 'avatar', signal?: AbortSignal): Promise<UploadResult> {
+/**
+ * Lädt eine Datei hoch (roher Body, kein multipart). Wirft `ApiError` (Status 0 = keine Verbindung). Mit `original`
+ * behält der Server ein Bild zusätzlich in voller Auflösung.
+ */
+export async function uploadFile(auth: AuthClient, file: PickedFile, opts: { purpose: 'attachment' | 'avatar'; original?: boolean; signal?: AbortSignal }): Promise<UploadResult> {
   let res: Response;
   try {
     // nativ: die lokale Datei als Blob lesen (fetch auf file://), dann wie im Web als Body senden
     const body = file.file ?? (await (await fetch(file.uri ?? '')).blob());
-    res = await fetch(`${auth.apiBase}/api/v1/files?name=${encodeURIComponent(file.name)}&purpose=${purpose}`, {
+    res = await fetch(`${auth.apiBase}/api/v1/files?name=${encodeURIComponent(file.name)}&purpose=${opts.purpose}${opts.original ? '&original=1' : ''}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': file.type || 'application/octet-stream', ...(await auth.headers()) },
       body,
-      signal,
+      signal: opts.signal,
     });
   } catch {
     throw new ApiError(0);
@@ -88,6 +91,11 @@ export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'a
   if (!res.ok) throw await failure(res);
   return (await res.json()) as UploadResult;
 }
+
+/** Hochgeladene Datei verwerfen, die niemand anhängt. Klappt es nicht, räumt der Server sie nach 7 Tagen. */
+export const discardUpload = (auth: AuthClient, fileId: string): void => {
+  auth.apiSend('DELETE', `/api/v1/files/uploads/${fileId}`).catch(() => undefined);
+};
 
 /** Hinweis zu einem fehlgeschlagenen Upload. */
 export function uploadFailure(e: unknown): Msg {

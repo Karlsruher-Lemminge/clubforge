@@ -231,7 +231,7 @@ def test_unread_counts_per_conversation_without_expiring_text(owner, member):
                             notify_level = NULL, archived = false"""),
                   {"id": stable("conversation_participant", conv, member), "c": conv, "m": member})
     message(owner, conv, TOM, "Pytest-Digest erste Nachricht")
-    message(owner, conv, TOM, "Pytest-Digest **zweite** Nachricht\nmit zweiter Zeile")
+    message(owner, conv, TOM, "Pytest-Digest *zweite* Nachricht\nmit zweiter Zeile")
     entry = next(x for x in sections(owner, member)["unread"] if x["url"] == f"/chats/{conv}")
     assert (entry["count"], entry["text"]) == (2, "Pytest-Digest zweite Nachricht")
     # Nachrichten blockierter Personen zählen nicht

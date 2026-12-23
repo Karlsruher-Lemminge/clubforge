@@ -6,7 +6,6 @@ der Worker des Stacks die Zustellaufträge nicht anfasst. Die zeitgesteuerte Ver
 `publish_due` und den Worker. Alle Neuigkeiten der Tests heißen „Pytest-…“ und werden am Ende gelöscht.
 """
 
-import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import UUID
@@ -19,7 +18,8 @@ from clubforge.chats import news_chat_id
 from clubforge.delivery import _precheck
 from clubforge.ids import stable, uuid7
 from clubforge.mail import build_mail, unsubscribe_token
-from clubforge.news import plain_text, publish_due
+from clubforge.markdown import to_plain
+from clubforge.news import publish_due
 from clubforge.notify import notifications
 
 from .conftest import PERSONAS, token_for
@@ -421,11 +421,6 @@ def test_search_finds_only_visible_news(client, owner):
     assert str(nid) not in hits(MIA)
 
 
-def test_plain_text():
-    assert plain_text("## Titel\n**fett** und *kursiv*, [Seite](https://example.org)\n- eins") == (
-        "Titel\nfett und kursiv, Seite (https://example.org)\n• eins")
-
-
 def test_seed_covers_the_rules(owner):
     """Der Seed (news_fixture) liefert Fälle für den Contract-Test: Entwurf, geplant, Verein, Rudel, privates Rudel."""
     with owner.connect() as c:
@@ -463,18 +458,9 @@ def test_update_of_scheduled_important_needs_confirmation(client, owner):
     assert row(owner, nid).publish_at is None
 
 
-def test_plain_text_is_linear():
-    """Ungünstiger Text (viele `_`, `[`, Link-Anfänge) darf den Worker nicht aufhalten: 10.000 Zeichen in
-    Millisekunden."""
-    for bad in ("_a " * 3400, "[" * 10_000, "[a](" * 2500, "*a" * 5000):
-        t = time.perf_counter()
-        plain_text(bad)
-        assert time.perf_counter() - t < 0.1, bad[:8]
-
-
 def test_plain_text_once_per_news(owner, monkeypatch):
     calls = []
-    monkeypatch.setattr(notify_recipients, "plain_text", lambda s: calls.append(s) or plain_text(s))
+    monkeypatch.setattr(notify_recipients, "to_plain", lambda s: calls.append(s) or to_plain(s))
     nid = insert_published(owner, TOM, "rudel", [SCHWIMMEN])
     run(owner, nid, TOM)
     assert len(calls) == 1

@@ -347,6 +347,10 @@ def test_channel_default_mentions_only_and_levels(owner, rudel):
     assert d.rule_key == "chat_message" and d.tag == str(chan) and d.status == "pending"
     assert bells(owner, url) == {}  # abonnierte Unterhaltung: Push, keine Glocke (SPEC.md § 5)
     clear(owner, url)
+    # Push ohne Formatzeichen (F-CHAT-03 AK1), der Genderstern bleibt
+    posted(owner, chan, MIA, "*Wichtig* für Läufer*innen und Trainer*innen:\n- _Helm_")
+    assert deliveries(owner, url)[(OLE, "push")].body == "Wichtig für Läufer*innen und Trainer*innen:\n• Helm"
+    clear(owner, url)
     for lvl in ("mentions", "muted"):
         set_level(owner, chan, OLE, lvl)
         posted(owner, chan, MIA)
@@ -487,7 +491,7 @@ def test_reactions_bundle_per_message(owner, rudel):
     """Ein Glocken-Eintrag je Nachricht, Text aus dem Bestand: „Ada und 2 weitere haben reagiert“."""
     chan = channel_of(owner, rudel)
     url = f"/chats/{chan}"
-    mid = post(owner, chan, TOM, "Gute Einheit!")
+    mid = post(owner, chan, TOM, "*Gute* Einheit!")
 
     def react(who_: UUID, emoji="👍"):
         with owner.begin() as c:

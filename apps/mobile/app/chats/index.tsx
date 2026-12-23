@@ -3,7 +3,7 @@
  * @-Markierung. Aufbau nach Entwurf „Startblock“ (A-Chats): Quadrat links (Gruppe in ihrer Farbe, Personen neutral,
  * Termin- und Fahrt-Chats als Datumsfeld), Art der Unterhaltung im Akzent, Zeit rechts.
  */
-import { attachmentPreview, dateLocale, fmtDay, fmtTerms, fmtTime, systemMessageText } from '@clubforge/core';
+import { attachmentPreview, dateLocale, fmtDay, fmtTerms, fmtTime, markdownToPlain, systemMessageText } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -175,7 +175,7 @@ export function ChatsList() {
                       : group
                         ? c.subject && c.dm_names ? tr('chat.meta.groupWith', { names: c.dm_names }) : tr('chat.meta.people', { count: peopleOf(c.participant_ids) })
                         : tr('chat.filters.dm');
-            const lastText = c.last_deleted_at ? tr('chat.preview.deleted') : c.last_body?.trim() ? c.last_body : (attachmentPreview(c.last_attachment_kinds, locale) ?? c.last_body ?? '');
+            const lastText = c.last_deleted_at ? tr('chat.preview.deleted') : c.last_body?.trim() ? (c.last_system_type ? c.last_body : markdownToPlain(c.last_body, { chat: true })) : (attachmentPreview(c.last_attachment_kinds, locale) ?? c.last_body ?? '');
             const preview = !c.last_at
               ? tr('chat.preview.none')
               : c.last_system_type

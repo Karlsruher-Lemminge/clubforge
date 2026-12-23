@@ -29,7 +29,7 @@ from .outbox import emit
 from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
-              "search", "legal", "chats", "members", "moderation"]
+              "search", "legal", "chats", "members", "moderation", "files"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -98,9 +98,8 @@ MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten
                 "ical": "Kalender-Abo", "integrations": "Integrationen", "gcal": "Google-Kalender",
                 "link_previews": "Linkvorschau", "attendance": "Anwesenheit"}
 # Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Integrationen öffnen den Verein nach
-# außen, der Google-Kalender-Abgleich gibt Termine an Google, die Linkvorschau ruft Seiten aus Nachrichten ab,
-# Anwesenheit ist eine zusätzliche Erhebung über Personen
-DEFAULT_OFF = ("integrations", "gcal", "link_previews", "attendance")
+# außen, der Google-Kalender-Abgleich gibt Termine an Google, Anwesenheit ist eine zusätzliche Erhebung über Personen
+DEFAULT_OFF = ("integrations", "gcal", "attendance")
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
                    "direct_messages": ("conversation.create_dm", "conversation.add_participants", "conversation.leave"),
@@ -275,10 +274,18 @@ class Moderation(_Strict):
     image_approval: bool | None = None
 
 
+PERSON_GB = 2  # Speicher je Person ohne eigene Einstellung
+
+
+class Files(_Strict):
+    # Speicher je Person in GB für alles, was sie hochgeladen hat, gleich welcher Art (files._quota); None = PERSON_GB
+    person_gb: int | None = Field(default=None, ge=1, le=1000)
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
-    "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation,
+    "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation, "files": Files,
 }
 
 
@@ -300,6 +307,11 @@ def no_mail_until_login(conn: Connection) -> bool:
     """Keine Mails an Personen, die sich noch nie angemeldet haben (`members.no_mail_until_login`, Migration 0047)."""
     return bool(conn.execute(text("""SELECT (value->>'no_mail_until_login')::boolean FROM club_setting
                                      WHERE key = 'members'""")).scalar())
+
+
+def person_gb(cfg: dict[str, dict]) -> int:
+    """Speicher je Person in GB (`files.person_gb`)."""
+    return (cfg.get("files") or {}).get("person_gb") or PERSON_GB
 
 
 def cached(ttl: float = 5.0) -> dict[str, dict]:

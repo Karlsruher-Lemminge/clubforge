@@ -40,6 +40,9 @@ export const FAMILY = {
  */
 export const SERIF = Platform.select({ ios: 'Iowan Old Style', android: 'serif', default: 'Georgia, "Iowan Old Style", Palatino, serif' });
 
+/** Feste Breite (Code, Schlüssel, Tokens): Systemschrift, vom Auflösen nicht angefasst. */
+export const MONO = Platform.select({ web: 'ui-monospace, Menlo, monospace', ios: 'Menlo', default: 'monospace' });
+
 /** Schriftgrößen-Skala (für Barlow Semi Condensed; breitere Paare rechnen sie über `bodyScale` herunter). */
 export const FS = { xs: 12, sm: 14, md: 16, lg: 18, xl: 22, xxl: 30, xxxl: 38 } as const;
 

@@ -26,6 +26,7 @@
   "last_admin_self": "You are the last admin of {the.nom} – appoint someone else first",
   "max_attachments": "At most {max} attachments",
   "max_images": "At most {max} images",
+  "person_quota": "You have reached the storage limit of {max} GB, please remove older attachments",
   "max_participants": "A conversation has at most {max} people",
   "max_routes": "At most {max} routes",
   "member_not_in_group": "Member not {in}",

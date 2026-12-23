@@ -165,7 +165,7 @@
       },
       "link_previews": {
         "label": "Linkvorschau",
-        "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer (standardmäßig aus)",
+        "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer",
         "off": "Für neue Links entstehen keine Vorschauen. Vorhandene bleiben."
       },
       "attendance": {
@@ -205,7 +205,7 @@
   "content": {
     "subtitle": "Unter „Ich“ und in der Seitenleiste für alle {members}",
     "pages": "Info-Seiten",
-    "markdown": "Text in Markdown: **fett**, *kursiv*, [Link](https://…), Listen mit „- “, Überschriften mit „## “.",
+    "markdown": "Formatierung: *fett*, _kursiv_, [Link](https://…), Listen mit „- “, Zitate mit „> “, Überschriften mit „## “.",
     "removePage": "Seite entfernen",
     "addPage": "Seite hinzufügen",
     "savePages": "Info-Seiten speichern",
@@ -815,7 +815,12 @@
     "membersNoMail": "Keine Mails vor der ersten Anmeldung",
     "membersNoMailHelp": "Wer sich noch nie angemeldet hat, bekommt keine Benachrichtigungen und keine Zusammenfassung per Mail, auch nicht bei wichtigen Neuigkeiten. Den Anmelde-Link bekommt jede Person.",
     "membersNoMailOn": "Mitglieder ohne Anmeldung bekommen jetzt keine Mails.",
-    "membersNoMailOff": "Mitglieder ohne Anmeldung bekommen jetzt wieder Mails."
+    "membersNoMailOff": "Mitglieder ohne Anmeldung bekommen jetzt wieder Mails.",
+    "files": "Dateien",
+    "personGb": "Speicher pro Person in GB",
+    "personGbHelp": "Gilt für alles zusammen, was eine Person hochgeladen hat: Bilder, Originale, Dateien, Strecken und Profilbild. Gelöschtes zählt, bis es endgültig entfernt ist. Bei einem kleineren Wert bleiben vorhandene Dateien erhalten, Neues geht erst wieder unter der Grenze.",
+    "personGbSaved": "Speicher pro Person: {count} GB.",
+    "personGbInvalid": "Bitte eine ganze Zahl von {min} bis {max} eingeben."
   },
   "gcal": {
     "subtitle": "{events} automatisch in die Kalender des Vereins übertragen",

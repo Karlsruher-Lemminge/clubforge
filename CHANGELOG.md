@@ -45,15 +45,30 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   übernehmen.
 - **App für den App Store vorbereitet:** Links zu Datenschutz, Hilfe und Nutzungsbedingungen, „Demo ansehen“ und die
   Zustimmung zu den Nutzungsbedingungen vor der ersten Anmeldung (je nach Build).
+- **Chat: Text formatieren** wie in WhatsApp: `*fett*`, `_kursiv_`, `~durchgestrichen~`, `` `Code` ``, Listen mit `- ` oder
+  `1. ` und Zitate mit `> `, auch in alten Nachrichten. Am Computer gehen auch Strg+B und Strg+I (⌘ am Mac), überall die
+  Leiste hinter dem Knopf „Aa“. Chat-Liste, Suche, Push und Mail zeigen den Text ohne die Zeichen.
 - **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
-- **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Standardmäßig aus,
-  einschalten unter Verwaltung › Module. Die Seite ruft der Vereinsserver ab, nicht das Gerät; das gilt auch für Links in
-  Direktnachrichten ([Datenschutz](docs/betrieb/datenschutz.md#linkvorschau-im-chat)). Wer die Nachricht geschrieben hat,
-  kann die Vorschau entfernen. Seiten, die eine Anmeldung verlangen, bekommen keine.
+- **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Die Seite ruft der
+  Vereinsserver ab, nicht das Gerät; das gilt auch für Links in Direktnachrichten. **Nach dem Update ist das an**,
+  abschalten unter Verwaltung › Module. Die mitgelieferte Datenschutzseite nennt den Abruf von selbst; wer eine eigene
+  Datenschutzerklärung hat, ergänzt sie ([Textvorschlag](docs/betrieb/datenschutz.md#linkvorschau-im-chat)). Wer die
+  Nachricht geschrieben hat, kann die Vorschau entfernen. Seiten, die eine Anmeldung verlangen, bekommen keine.
 - **Chat: Bilder und Dateien einfügen** (Strg+V bzw. ⌘V) oder in den Chat ziehen, im Browser. Vor dem Senden zeigt ein
   kleines Vorschaubild, was angehängt ist. Steht zugleich Text in der Zwischenablage (Word, Excel), zählt der Text.
 - **Bilder** werden im Browser vor dem Hochladen verkleinert, überall in der App. Das spart Daten und Wartezeit; Fotos
   über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel). Videos lehnt die App gleich ab.
+- **Bilder in Originalgröße** in Chat, Neuigkeiten und Terminen. Vor dem Senden oder Anhängen lässt sich am Bild
+  „Originalgröße“ einschalten. Angezeigt wird weiter das verkleinerte Bild, „Herunterladen“ liefert dann die volle
+  Auflösung als JPEG, PNG oder WebP, ohne Aufnahmeort. Geht bis 10 MB und 25 Megapixel und zählt zum Speicher der Person.
+- **Termine:** Bilder erscheinen nach dem Auswählen erst in einer Liste und hängen mit „Anhängen“ am Termin.
+- **Speicher pro Person** lässt sich unter Verwaltung › Standardwerte einstellen (bisher fest 2 GB). Er gilt für alles
+  zusammen, was jemand hochlädt.
+
+### Geändert
+- **Neuigkeiten, Termine und Info-Seiten:** `*Text*` bedeutet jetzt fett wie im Chat, kursiv ist `_Text_`. Bestehende Texte
+  mit `*Text*` erscheinen dadurch fett statt kursiv; `**Text**` bleibt fett. Neu sind `~durchgestrichen~`, `` `Code` `` und
+  Zitate mit `> `.
 
 ### Geändert
 - **Personenwechsel im selben Browser:** Meldet sich in einem anderen Tab jemand anderes an, wechselt der offene Tab mit.
@@ -91,6 +106,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   jeder Anmeldeweg fehlt.
 - **Anmeldewege löschen:** Beim Lösen einer Verknüpfung im Profil und beim Löschen eines Anmeldewegs in der Verwaltung
   zeigt die App keinen Fehler mehr, obwohl es geklappt hat.
+- **Neuigkeiten, Termine und Info-Seiten:** Der Genderstern bleibt stehen. Bisher wurde aus „Läufer\*innen und
+  Trainer\*innen“ teilweise kursiver Text ohne Sterne. Listen behalten ihre Nummern, „3. Januar“ wird nicht mehr zu
+  „1. Januar“.
+- **Bilder:** Fotos mancher Handykameras (JPEG mit mehreren Bildern in einer Datei) lehnt der Server nicht mehr als
+  unlesbar ab.
 - **Links:** Adressen mit Klammern (z. B. `…/Lauf_(Sport)`) werden in Neuigkeiten und Terminen nicht mehr abgeschnitten.
 - **Chat:** Zeilenumbrüche bleiben beim Einfügen und Schreiben erhalten. Das Eingabefeld wächst mit dem Text. Am Computer
   sendet Enter, Umschalt+Enter macht einen Umbruch; auf Handy und Tablet macht Enter einen Umbruch.

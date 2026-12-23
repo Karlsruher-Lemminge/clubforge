@@ -590,7 +590,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         ORDER BY namespace, type, key""",
                                         **m)
     files["dateien.json"] = _rows(conn, """
-        SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.name, f.created_at, f.purge_after,
+        SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.original_size, f.name, f.created_at, f.purge_after,
                a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
         FROM file f LEFT JOIN attachment a ON a.file_id = f.id
         WHERE f.uploaded_by = :member_id ORDER BY f.created_at""", **m)

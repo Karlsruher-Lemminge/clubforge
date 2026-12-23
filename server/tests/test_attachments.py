@@ -28,7 +28,7 @@ from uuid import UUID
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageChops, ImageCms, ImageStat, PngImagePlugin
 from sqlalchemy import text
 
 from clubforge import club_config, files, gpx, manifest, pdfrender, worker
@@ -64,6 +64,7 @@ ADA, TOM, MIA, PIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "pia"
 FILES: list[UUID] = []
 NEWS: list[UUID] = []
 URLS: list[str] = []
+ICC = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
 REPORTED: list[UUID] = []  # gemeldete Anhänge und Neuigkeiten
 
 
@@ -236,6 +237,91 @@ def test_image_is_reencoded_without_exif_and_rotated():
     big = files.process(jpeg_with_exif(3000, 1500, 1), "gross.jpg", "attachment")
     assert max(Image.open(io.BytesIO(big["variants"]["full"][0])).size) == 2048
     assert max(Image.open(io.BytesIO(big["variants"]["preview"][0])).size) == 512
+
+
+def photo(fmt: str = "JPEG", size: tuple[int, int] = (3000, 1504), mode: str = "RGB", **save) -> bytes:
+    """Verlauf mit allem, was Kameras und Programme mitschreiben: EXIF mit GPS, XMP, Kommentar, Farbprofil."""
+    im = Image.merge("RGB", [Image.linear_gradient("L").resize(size), Image.radial_gradient("L").resize(size),
+                             Image.new("L", size, 90)]).convert(mode)
+    if mode == "RGBA":
+        im.putalpha(Image.linear_gradient("L").resize(size))
+    exif = Image.Exif()
+    exif[0x0112], exif[0x010F] = 6, "Testkamera"
+    exif.get_ifd(0x8825)[1] = "N"
+    extra: dict = {"GIF": {}}.get(fmt, {"xmp": b"<x>GPSLatitude</x>"})
+    if fmt == "PNG":
+        info = PngImagePlugin.PngInfo()
+        info.add_text("Comment", "Testkommentar")
+        info.add_itxt("XML:com.adobe.xmp", "<x>GPSLatitude</x>")
+        extra = {"pnginfo": info}
+    if fmt in ("JPEG", "MPO"):
+        extra["comment"] = b"Testkommentar"
+    out = io.BytesIO()
+    im.save(out, fmt, **{"exif": exif.tobytes(), "icc_profile": ICC, **extra, **save})
+    return out.getvalue()
+
+
+def opened(info: dict, variant: str) -> Image.Image:
+    return Image.open(io.BytesIO(info["variants"][variant][0]))
+
+
+@pytest.mark.parametrize(("fmt", "save", "mime", "name"), [
+    ("JPEG", {"quality": 88}, "image/jpeg", "urlaub.jpg"),
+    ("MPO", {"quality": 88}, "image/jpeg", "urlaub.jpg"),
+    ("PNG", {}, "image/png", "urlaub.png"),
+    ("WEBP", {"lossless": True}, "image/png", "urlaub.png"),  # spart dem Server Speicher, bleibt verlustfrei
+    ("WEBP", {"quality": 88}, "image/webp", "urlaub.webp"),
+])
+def test_original_keeps_format_and_resolution_without_metadata(fmt, save, mime, name):
+    """F-CHAT-03 AK7: volle Auflösung im Format der Quelle, ohne Aufnahmeort; angezeigt wird weiter `full`."""
+    if fmt == "MPO":  # JPEG mit zweitem Bild in derselben Datei, wie manche Handykameras es schreiben
+        save = {**save, "save_all": True, "append_images": [Image.new("RGB", (1500, 752))]}
+    data = photo(fmt, **save)
+    src = Image.open(io.BytesIO(data))
+    assert src.format == fmt and src.getexif()[0x010F] == "Testkamera", "Testbild hat Metadaten"
+    info = files.process(data, "urlaub.jpeg", "attachment", original=True)
+    body, stored = info["variants"]["original"]
+    assert (stored, info["original_mime"], info["original_size"], info["name"]) == (mime, mime, len(body), name)
+    im = Image.open(io.BytesIO(body))
+    assert (im.format, im.size) == (mime.removeprefix("image/").upper(), (3000, 1504))
+    assert getattr(im, "n_frames", 1) == 1
+    # von den Metadaten bleiben nur Farbprofil und Drehung
+    assert dict(im.getexif()) == {0x0112: 6} and im.info["icc_profile"] == ICC
+    for trace in (b"Testkamera", b"GPSLatitude", b"Testkommentar"):
+        assert trace in data or (fmt == "WEBP" and trace == b"Testkommentar"), "Testbild hat Metadaten"
+        assert trace not in body
+    off = ImageStat.Stat(ImageChops.difference(src.convert("RGB"), im.convert("RGB")))
+    lossless = mime == "image/png"
+    assert max(off.sum) == 0 if lossless else max(off.mean) < 1, off.mean
+    # Anzeige wie immer: WebP, verkleinert und gedreht
+    full = opened(info, "full")
+    assert (full.format, full.size, info["mime"]) == ("WEBP", (1027, 2048), "image/webp")
+    # ohne den Wunsch bleibt nichts zurück
+    plain = files.process(data, "urlaub.jpeg", "attachment")
+    assert sorted(plain["variants"]) == ["full", "preview"] and plain["name"] == "urlaub.webp"
+    assert "original_size" not in plain
+
+
+def test_original_only_where_it_makes_sense():
+    for data, purpose in ((photo("GIF", (300, 200)), "attachment"), (photo(), "avatar")):
+        info = files.process(data, "bild", purpose, original=True)
+        assert "original" not in info["variants"] and "original_size" not in info and info["name"] == "bild.webp"
+    for fmt in ("PNG", "WEBP"):  # Animation: aufgehoben würde nur das erste Bild
+        moving = photo(fmt, (300, 200), save_all=True, append_images=[Image.new("RGB", (300, 200))])
+        assert Image.open(io.BytesIO(moving)).is_animated
+        assert "original" not in files.process(moving, "bild", "attachment", original=True)["variants"], fmt
+    assert sorted(files.process(PDF, "a.pdf", "attachment", original=True)["variants"]) == ["full"]
+    # dieselben Grenzen wie ohne
+    assert expect(files.process, 422, fake_png(6000, 5000), "a.png", "attachment", True).code == "image_too_large"
+    assert expect(files.process, 413, b"\xff\xd8\xff" + bytes(files.MAX_IMAGE), "a.jpg", "attachment", True).code == \
+        "too_large"
+    # Graustufen, Palette, Transparenz und CMYK behalten ihre Farbart
+    for fmt, mode in (("PNG", "L"), ("PNG", "P"), ("PNG", "RGBA"), ("JPEG", "L"), ("JPEG", "CMYK"), ("WEBP", "RGBA")):
+        data = photo(fmt, (300, 200), mode)
+        im = opened(files.process(data, "bild", "attachment", original=True), "original")
+        assert im.mode == mode, (fmt, mode)
+        off = ImageChops.difference(Image.open(io.BytesIO(data)).convert("RGB"), im.convert("RGB"))
+        assert max(ImageStat.Stat(off).mean) < 2, (fmt, mode)
 
 
 def test_avatar_is_square():
@@ -879,9 +965,9 @@ def s3(client):
     return Client(timeout=10)
 
 
-def upload(client, who: UUID | None, data: bytes, name: str, purpose: str = "attachment"):
+def upload(client, who: UUID | None, data: bytes, name: str, purpose: str = "attachment", **params):
     h = {"Authorization": f"Bearer {token_for(who)}"} if who else {}
-    r = client.post("/api/v1/files", params={"name": name, "purpose": purpose}, content=data, headers=h)
+    r = client.post("/api/v1/files", params={"name": name, "purpose": purpose, **params}, content=data, headers=h)
     if r.status_code == 201:
         FILES.append(UUID(r.json()["file_id"]))
     return r
@@ -955,6 +1041,133 @@ def test_purge_removes_objects(client, owner, rudel, s3):
     assert one(owner, "SELECT count(*) AS n FROM file WHERE id = ANY(:f)", f=[fid, orphan]).n == 0
     for key in (files.object_key(fid, "full"), files.object_key(fid, "preview"), files.object_key(orphan, "full")):
         assert not s3.exists(key), key
+
+
+def test_original_is_download_only(client, owner, rudel, s3):
+    """Anzeigen liefert `full`, „Herunterladen“ das Original; beides nur für die, die den Anhang sehen."""
+    r = upload(client, MIA, photo(), "Ausflug.jpg", original=1)
+    assert r.status_code == 201, r.text
+    up = r.json()
+    fid, aid = UUID(up["file_id"]), uuid7()
+    row = one(owner, "SELECT size, original_size, original_mime, variants FROM file WHERE id = :f", f=fid)
+    assert (up["original_size"], up["name"], up["mime"]) == (row.original_size, "Ausflug.jpg", "image/webp")
+    assert row.original_mime == "image/jpeg" and row.variants == ["full", "original", "preview"]
+    ok(add(client, MIA, fid, "message", message(client, MIA, channel_of(owner, rudel)), aid))
+    shown = fetch(client, file_url(client, OLE, aid).json()["url"])
+    assert Image.open(io.BytesIO(shown.content)).format == "WEBP" and len(shown.content) == row.size
+    dl = fetch(client, file_url(client, OLE, aid, download="true").json()["url"])
+    im = Image.open(io.BytesIO(dl.content))
+    assert (im.format, im.size, len(dl.content)) == ("JPEG", (3000, 1504), row.original_size)
+    assert dl.headers["content-type"] == "image/jpeg"
+    assert dl.headers["content-disposition"].startswith("attachment") and "Ausflug.jpg" in dl.headers[
+        "content-disposition"]
+    assert file_url(client, EVA, aid, download="true").status_code == 404
+    assert file_url(client, OLE, aid, variant="original").status_code == 422  # kein Weg, es inline zu bekommen
+    assert upload(client, MIA, photo(), "klein.jpg").json()["original_size"] is None
+
+
+@pytest.mark.parametrize("way", ["attachment.remove", "message.delete", "Meldung Bild", "Meldung Nachricht",
+                                 "abgelaufen"])
+def test_original_goes_with_the_image(client, owner, rudel, s3, reporter, way):
+    """Was für das Bild gilt, gilt für das Original: Prüfende sehen nur die Vorschau, nach dem Entfernen gibt es
+    keinen Link mehr, und aus dem Speicher verschwinden alle Varianten zusammen (Konto gelöscht: test_privacy)."""
+    fid = UUID(upload(client, OLE, photo(size=(800, 600)), "Foto.jpg", original=1).json()["file_id"])
+    mid, aid = message(client, OLE, channel_of(owner, rudel)), uuid7()
+    ok(add(client, OLE, fid, "message", mid, aid))
+    keys = [files.object_key(fid, v) for v in ("full", "preview", "original")]
+    assert all(s3.exists(k) for k in keys)
+    if way.startswith("Meldung"):
+        kind, target = ("attachment", aid) if way == "Meldung Bild" else ("message", mid)
+        ok(report(client, reporter, target, kind))
+        rid = report_id(kind, target, reporter)
+        view = client.get(f"/api/v1/reports/{rid}", headers={"Authorization": f"Bearer {token_for(TOM)}"}).json()
+        att = view["current"] if kind == "attachment" else view["current"]["attachments"][0]
+        assert Image.open(io.BytesIO(fetch(client, att["url"]).content)).format == "WEBP"
+        ok(cmd(client, TOM, "report.decide", {"report_id": str(rid), "remove": {"reason": "Foto ohne Einwilligung"}}))
+        wait_dispatched(owner, target)
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM notification WHERE member_id = :m AND type = 'moderation_action' "
+                           "AND created_at > now() - interval '5 minutes'"), {"m": OLE})
+    elif way == "abgelaufen":
+        with owner.begin() as c:
+            c.execute(text("UPDATE message SET expires_at = now() - interval '1 minute' WHERE id = :m"), {"m": mid})
+        expire_messages()
+    elif way == "message.delete":
+        ok(cmd(client, OLE, way, {"id": str(mid)}))
+    else:
+        ok(cmd(client, OLE, way, {"attachment_id": str(aid)}))
+    for params in ({}, {"download": "true"}):
+        assert file_url(client, OLE, aid, **params).status_code == 404
+    if way in ("message.delete", "Meldung Nachricht"):  # erst nach 30 Tagen (F-CHAT-03 AK6), dann aber ganz
+        files.purge_files(datetime.now(UTC) + timedelta(days=29), only=[fid])
+        assert all(s3.exists(k) for k in keys)
+        files.purge_files(datetime.now(UTC) + timedelta(days=31), only=[fid])
+    else:
+        files.purge_files(only=[fid])  # oder der Worker des Stacks war schneller
+    assert not any(s3.exists(k) for k in keys)
+
+
+@pytest.mark.parametrize("kind", ["news_post", "occurrence"])
+def test_original_at_news_and_events(client, owner, rudel, s3, kind):
+    """Neuigkeiten und Termine: derselbe Weg wie im Chat, Original nur beim Herunterladen, weg mit dem Besitzer."""
+    if kind == "news_post":
+        target, r = create_news(TOM, client, publish="now")
+        ok(r)
+        NEWS.append(target)
+    else:
+        eid, target = make_event(owner, rudel, DAY + timedelta(days=4), "Pytest-Original")
+    fid, aid = UUID(upload(client, TOM, photo(size=(2400, 1200)), "Foto.jpg", original=1).json()["file_id"]), uuid7()
+    ok(add(client, TOM, fid, kind, target, aid))
+    shown = Image.open(io.BytesIO(fetch(client, file_url(client, OLE, aid).json()["url"]).content))
+    saved = Image.open(io.BytesIO(fetch(client, file_url(client, OLE, aid, download="true").json()["url"]).content))
+    assert (shown.format, max(shown.size), saved.format, saved.size) == ("WEBP", 2048, "JPEG", (2400, 1200))
+    if kind == "news_post":
+        ok(cmd(client, TOM, "news.delete", {"news_post_id": str(target)}))
+    else:
+        with owner.begin() as c:
+            c.execute(text("UPDATE event SET deleted_at = now() WHERE id = :e"), {"e": eid})
+    assert file_url(client, TOM, aid, download="true").status_code == 404
+    files.purge_files(datetime.now(UTC) + timedelta(days=31), only=[fid])
+    assert not any(s3.exists(files.object_key(fid, v)) for v in ("full", "preview", "original"))
+
+
+@pytest.fixture
+def person_gb(client, owner):
+    """Vereinseinstellung „Speicher pro Person“ setzen, danach wie vorher."""
+    before = one(owner, "SELECT value FROM club_setting WHERE key = 'files'")
+    yield lambda gb: cmd(client, ADA, "config.set", {"key": "files", "value": {"person_gb": gb}})
+    if before is None:
+        ok(cmd(client, ADA, "config.unset", {"key": "files"}))
+    else:
+        ok(cmd(client, ADA, "config.set", {"key": "files", "value": before.value}))
+
+
+def test_storage_per_person_is_configurable_and_counts_everything(client, owner, s3, person_gb):
+    """Eine Grenze je Person über alles zusammen, gleich welche Art und Qualität; Vereins-Admins stellen sie ein."""
+    ok(person_gb(1))
+    fids = [fake_file(owner, EVA, "image"), fake_file(owner, EVA, "gpx"), fake_file(owner, EVA),
+            fake_file(owner, EVA, "image", "avatar")]
+    try:
+        # je ein Viertel der Grenze, beim Bild als Original; älter als das Fenster der offenen Uploads
+        with owner.begin() as c:
+            c.execute(text("UPDATE file SET size = :s, created_at = now() - interval '2 days' WHERE id = ANY(:f)"),
+                      {"s": files.GB // 4, "f": fids})
+            c.execute(text("UPDATE file SET size = 1, original_size = :s, original_mime = 'image/jpeg' WHERE id = :f"),
+                      {"s": files.GB // 4 - 1, "f": fids[0]})
+        r = upload(client, EVA, PDF, "voll.pdf")
+        assert r.status_code == 429 and "Speichergrenze von 1 GB" in r.json()["detail"], r.text
+        assert upload(client, OLE, PDF, "andere.pdf").status_code == 201  # gilt je Person
+        ok(person_gb(2))
+        assert upload(client, EVA, PDF, "passt.pdf").status_code == 201
+        ok(person_gb(1))  # verkleinert: Vorhandenes bleibt, Neues geht nicht mehr
+        assert upload(client, EVA, PDF, "voll.pdf").status_code == 429
+        assert one(owner, "SELECT count(*) AS n FROM file WHERE id = ANY(:f)", f=fids).n == 4
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM file WHERE id = ANY(:f)"), {"f": fids})
+    for bad in (0, -1, 1001, 1.5, "viel"):
+        assert code(person_gb(bad)) == "invalid_config"
+    assert cmd(client, TOM, "config.set", {"key": "files", "value": {"person_gb": 5}}).status_code == 403
 
 
 def wait_for(owner, sql: str, timeout: float = 30, **p):
@@ -1147,6 +1360,14 @@ def test_presigned_urls_force_download_except_images(monkeypatch):
     assert "response-content-disposition" not in q and "response-content-type" not in q  # Vorschau: WebP
     q = dict(p.split("=", 1) for p in urlsplit(files.file_url(pdf, "full", False)[0]).query.split("&"))
     assert q["response-content-type"] == "application%2Fpdf"
+    # Original eines Bildes: nur mit download, unter seinem Typ und nie inline
+    img.original_mime, img.name = "image/jpeg", "bild.jpg"
+    shown, saved = (urlsplit(files.file_url(img, "full", d)[0]) for d in (False, True))
+    assert shown.path.endswith("/full") and "response-content" not in shown.query
+    q = dict(p.split("=", 1) for p in saved.query.split("&"))
+    assert saved.path.endswith("/original") and q["response-content-type"] == "image%2Fjpeg"
+    assert q["response-content-disposition"].startswith("attachment") and "bild.jpg" in q[
+        "response-content-disposition"]
 
 
 def test_raw_headers_block_scripts(monkeypatch):
@@ -1156,7 +1377,8 @@ def test_raw_headers_block_scripts(monkeypatch):
     monkeypatch.setattr(files, "settings", off)
     fid = uuid7()
     fake = FakeS3({files.object_key(fid, "full"): (XHTML, "application/gpx+xml"),
-                   files.object_key(fid, "preview"): (b"RIFF0000WEBP", "image/webp")})
+                   files.object_key(fid, "preview"): (b"RIFF0000WEBP", "image/webp"),
+                   files.object_key(fid, "original"): (b"RIFF1111WEBP", "image/webp")})
     monkeypatch.setattr(files, "Client", lambda *a, **k: fake)
     from clubforge.main import app
 
@@ -1176,6 +1398,12 @@ def test_raw_headers_block_scripts(monkeypatch):
     assert r.status_code == 200 and "content-disposition" not in r.headers
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["content-security-policy"] == csp
     assert api.get(f"{u.path}?{u.query.rsplit('sig=', 1)[0]}sig=%C3%A4").status_code == 403
+    # Original: auch als WebP nur zum Herunterladen
+    img.original_mime = "image/webp"
+    u = urlsplit(files.file_url(img, "full", True)[0])
+    r = api.get(f"{u.path}?{u.query}")
+    assert r.content == b"RIFF1111WEBP" and r.headers["content-disposition"].startswith("attachment")
+    assert api.get(f"{u.path}?{u.query.replace('d=1', 'd=0')}").status_code == 403
 
 
 def test_xhtml_upload_both_modes(client, owner, rudel, s3):
@@ -1208,9 +1436,33 @@ def test_upload_quota(client, owner, s3):
         with owner.begin() as c:
             c.execute(text("UPDATE file SET created_at = now() - interval '25 hours' WHERE id = :f"), {"f": many[0]})
         assert upload(client, EVA, PDF, "jetzt-wieder.pdf").status_code == 201
+        # das Original zählt mit, auch angehängt (2 GB je Person)
+        with owner.begin() as c:
+            c.execute(text("UPDATE file SET size = 1, original_mime = 'image/jpeg', original_size = :s WHERE id = :f"),
+                      {"s": 2 * files.GB, "f": many[0]})
+        r = upload(client, EVA, PDF, "voll.pdf")
+        assert r.status_code == 429 and "ältere Anhänge" in r.json()["detail"], r.text
     finally:
         with owner.begin() as c:
             c.execute(text("DELETE FROM file WHERE id = ANY(:f)"), {"f": many})
+
+
+def test_discard_own_unattached_upload(client, owner, rudel):
+    """Die nicht gesendete Fassung (Originalgröße an oder aus) gibt das Kontingent sofort frei; angehängte und fremde
+    Dateien bleiben."""
+    def discard(who: UUID, fid: UUID) -> bool:
+        r = client.delete(f"/api/v1/files/uploads/{fid}", headers={"Authorization": f"Bearer {token_for(who)}"})
+        assert r.status_code == 200, r.text
+        return r.json()["discarded"]
+
+    free, used = fake_file(owner, MIA, "image"), fake_file(owner, MIA, "image")
+    mid = message(client, MIA, channel_of(owner, rudel))
+    ok(add(client, MIA, used, "message", mid))
+    assert not discard(OLE, free) and not discard(MIA, used) and not discard(MIA, uuid7())
+    assert purge_after(owner, free) is None and purge_after(owner, used) is None
+    assert discard(MIA, free) and not discard(MIA, free)
+    assert add(client, MIA, free, "message", mid).status_code == 404
+    assert client.delete(f"/api/v1/files/uploads/{free}").status_code == 401
 
 
 def test_attach_to_message_under_review_or_removed(client, owner, rudel):

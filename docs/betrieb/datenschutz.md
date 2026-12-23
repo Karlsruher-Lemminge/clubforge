@@ -164,7 +164,8 @@ enthalten nur die Metadaten, nicht die Dateien ([Backups](backups.md#anhänge-im
 
 Der Server bereinigt Anhänge vor dem Speichern:
 
-- **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät).
+- **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät). Das gilt auch in Originalgröße: Der
+  Server kodiert das Bild neu, nur Farbprofil und Drehung bleiben. Das Original wird mit dem Bild gelöscht.
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
 
 **Gemeldete Bilder** sind ab der ersten Meldung für alle ausgeblendet, bis die Moderation entscheidet; sehen können sie dann nur die
@@ -184,7 +185,7 @@ ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am 
 
 ## Linkvorschau im Chat
 
-Mit dem Modul **Linkvorschau** (Verwaltung › Module, standardmäßig aus) zeigt der Chat zum ersten Link einer Nachricht Titel,
+Mit dem Modul **Linkvorschau** (Verwaltung › Module, standardmäßig an) zeigt der Chat zum ersten Link einer Nachricht Titel,
 Beschreibung und Bild der Seite. Dafür ruft der **Vereinsserver** die verlinkte Seite einmal ab.
 
 | Was | Stand |
@@ -198,9 +199,10 @@ Beschreibung und Bild der Seite. Dafür ruft der **Vereinsserver** die verlinkte
 | Entfernen | die Person, die geschrieben hat, über „Vorschau entfernen“; sie kommt beim Bearbeiten nicht wieder |
 | Abschalten | Modul aus: keine neuen Abrufe, vorhandene Vorschauen bleiben bis zum Löschen der Nachricht |
 
-Wer das Modul einschaltet, ergänzt die Datenschutzerklärung (Verwaltung › Rechtliches), zum Beispiel: „Teilst du im Chat einen
-Link, ruft unser Server die Seite ab, um Titel und Bild anzuzeigen. Der Anbieter der Seite erfährt dabei nicht, wer den
-Link geteilt hat.“ Titel und Bilder stammen von fremden Seiten; Urheberrecht und Verantwortung für geteilte Links bleiben
+Solange das Modul an ist, steht der Abruf von selbst in der mitgelieferten Datenschutzseite (`/datenschutz`). Vereine mit
+**eigener Datenschutzerklärung** ergänzen sie, zum Beispiel: „Teilst du im Chat einen Link, auch in einer Direktnachricht,
+ruft unser Server die Seite ab, um Titel und Bild anzuzeigen. Der Anbieter der Seite erfährt dabei nicht, wer den Link
+geteilt hat.“ Titel und Bilder stammen von fremden Seiten; Urheberrecht und Verantwortung für geteilte Links bleiben
 wie beim Link selbst.
 
 ## Semantische Suche
@@ -247,10 +249,10 @@ Vereinskonfiguration, jede Änderung im Protokoll); sie gelten sofort, ohne Neus
   `/konto-loeschen`.
 - **Eigene Seiten** (nur `https://`): eigene Datenschutzerklärung, Impressum und Seite zum Löschen des Kontos. Mit
   Adresse leiten `/datenschutz` bzw. `/konto-loeschen` dorthin weiter, und das Instanz-Manifest (`legal`) nennt sie.
-- **Ergänzung zum Standardtext**, je Sprache (Deutsch, Englisch) in Markdown-light (fett, kursiv, Links, Listen,
-  Überschriften; kein HTML, Links nur http(s) und mailto). Sie steht unter „Ergänzungen des Vereins“ vor den Rechten,
-  z. B. für Fotos bei Terminen oder die Mitgliederverwaltung. Fehlt die englische, zeigt die englische Seite die
-  deutsche. Der Standardtext bleibt dabei stehen, damit Fristen und Rechte zur jeweiligen Version der Software passen;
+- **Ergänzung zum Standardtext**, je Sprache (Deutsch, Englisch) in Markdown-light (`*fett*`, `_kursiv_`,
+  `[Text](Adresse)`, Listen mit `- `, Zitate mit `> `, Überschriften mit `## `; kein HTML, Links nur http(s) und mailto).
+  Sie steht unter „Ergänzungen des Vereins“ vor den Rechten, z. B. für Fotos bei Terminen oder die Mitgliederverwaltung.
+  Fehlt die englische, zeigt die englische Seite die deutsche. Der Standardtext bleibt dabei stehen, damit Fristen und Rechte zur jeweiligen Version der Software passen;
   wer einen ganz eigenen Text will, verlinkt ihn als eigene Datenschutzerklärung.
 
 Was dort leer ist, kommt aus den Startwerten in `deploy/.env` (wie bei der Marke; „Auf Startwerte zurücksetzen“ führt

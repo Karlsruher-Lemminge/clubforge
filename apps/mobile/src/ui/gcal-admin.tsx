@@ -7,13 +7,13 @@
  */
 import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
-import { FAMILY, FS } from './fonts';
+import { FAMILY, FS, MONO } from './fonts';
 import { TriangleAlert } from './icons';
 import { Button, Chip, ConfirmButton, Group, Section, SwitchRow, Tag, Text, TextField } from './kit';
 import { accentText, RADIUS, useTheme } from './theme';
@@ -327,8 +327,6 @@ function lastSync(iso: string, tr: Tr, locale: Locale): string {
   const same = new Date(iso).toDateString() === new Date().toDateString();
   return same ? tr('admin.gcal.today', { time: fmtTime(iso, dl) }) : tr('admin.when', { day: fmtDay(iso, dl), time: fmtTime(iso, dl) });
 }
-
-const MONO = Platform.select({ web: 'ui-monospace, Menlo, monospace', ios: 'Menlo', default: 'monospace' });
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

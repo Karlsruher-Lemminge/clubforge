@@ -26,6 +26,7 @@ import {
   hasFilters,
   highlightParts,
   localDate,
+  markdownToPlain,
   rangeLabel,
   routeSummary,
   type SearchFilters,

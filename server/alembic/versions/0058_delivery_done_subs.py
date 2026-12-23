@@ -10,7 +10,7 @@ Revision ID: 0058
 from alembic import op
 
 revision = "0058"
-down_revision = "0048"
+down_revision = "0049"
 
 
 def upgrade() -> None:

@@ -116,6 +116,7 @@ Begründung, Versuche und verworfene Wege: [ADR 0004](../../adr/0004-plugin-syst
   - **Info-Seiten** in Markdown-light (Renderer aus `packages/core`).
   - **Menü-Links**: Titel und https-URL.
   - **Standardwerte** für neue Termine und für die Kanäle der Benachrichtigungsregeln. Die Einstellungen der einzelnen Person haben weiter Vorrang.
+  - **Speicher je Person** für alle hochgeladenen Dateien zusammen (SPEC F-CHAT-03 AK7).
 - Im Produktcode stehen nur **neutrale Standardwerte**. Die Werte eines bestimmten Vereins stehen nur im Seed bzw. in seiner Konfiguration.
 - Das Instanz-Manifest (§ 5.1) liest Datenbankwerte vor ENV-Werten, damit die Vereinswahl schon vor dem Login richtig aussieht.
 

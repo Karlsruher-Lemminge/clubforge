@@ -62,7 +62,14 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Der Dienst `migrate` führt `alembic upgrade head` beim Start aus. Bestehende Migrationen nicht umschreiben.
 - TypeScript: `pnpm typecheck` und `pnpm test` (Workspace `apps/*`, `packages/*`). Pakete installiert der
   Docker-Build des Web-Exports (`pnpm install --frozen-lockfile`); `pnpm-lock.yaml` immer mit einchecken.
-- Vor jedem Abschluss: `tests` grün. Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
+- Wann welche Tests laufen (die langen Läufe erst, wenn ein Paket fertig ist):
+  1. Während der Arbeit: `pnpm typecheck`, `pnpm test`, ruff und die Server-Tests der geänderten Datei.
+  2. Paket fertig (was zusammen in einen PR geht): einmal bauen, dann die betroffenen Server- und E2E-Tests. Schlägt etwas
+     fehl, nur diesen Test wiederholen.
+  3. Im PR: Die ganze Server-Suite läuft in der CI und muss vor dem Merge grün sein. Bei größeren Änderungen (z. B.
+     Migrationen, Rechte, Sync) schlägt ein Agent vor, Server-Suite und E2E vorher lokal laufen zu lassen, und startet sie
+     erst nach Zustimmung.
+- Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
   muss bauen, wenn `apps/mobile` oder `packages/core` betroffen sind.
 
 ## Versionen
@@ -224,6 +231,18 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Vor dem Hochladen bereitet `image-prepare` Bilder vor: im Web auf 2048 px verkleinern (`SHRINK` in core, passend zu
   `FULL_PX` auf dem Server) und HEIC umwandeln, nativ nur HEIC. Die Prüfungen des Servers bleiben maßgeblich. Dateien, die
   schon da sind (eingefügt, hineingezogen), gehen über `useUploads().add`, im Chat angebunden in `ui/file-drop.ts` (nur Web).
+- Originalgröße (Migration `0049`, F-CHAT-03 AK7): `POST /files?original=1` legt neben `full` und `preview` die Variante
+  `original` ab (`files._original`: Format und Auflösung der Quelle, neu kodiert, nur Farbprofil und Drehmarke bleiben;
+  nicht drehen, das kostet bei JPEG Qualität; Änderungen am Kodieren mit 24 Megapixeln messen, zwei Bilder zugleich
+  müssen in das `mem_limit` der API passen). Sie ist nie ein eigener Anhang, damit Moderation, Löschen und
+  Anonymisierung ohne eigenen Weg gelten (`test_original_goes_with_the_image`), und kommt nur mit `download=1`, nie inline.
+  Merker am Anhang: `original_mime` (nicht im Sync); `file.original_size` zählt im Kontingent. In der App
+  `useUploads().setOriginal`, sichtbar nur mit `<StagedList original>` (Chat, Neuigkeiten, Termine). Am Termin
+  hängen Dateien sofort an, nur Bilder mit Schalter warten auf „Anhängen“ (`pick({ hold: true })`, dann `uploaded`). Die
+  nicht gesendete Fassung verwirft die App (`DELETE /files/uploads/{file_id}`), sonst liefe das Kontingent voll.
+- Speicher je Person (`files.person_gb` in der Vereinskonfiguration, Standard 2 GB): `files._quota` summiert alle Zeilen in
+  `file` einer Person, ohne Unterschied nach Art. Neue Medien (Video) laufen über `file` und zählen damit mit; liegt etwas
+  zusätzlich zu `size` in S3 (wie `original_size`), gehört es in die Summe. Kein eigenes Limit je Medienart daneben.
 - Bucket-Schlüssel wie `message_reaction`: `attachment` und `route` übernehmen `conversation_id`, `rudel_id`,
   `participant_ids`, `aud_*` und `in_window` ihres Besitzers per Trigger (`cf_attachment_scope`); Änderungen am
   Besitzer ziehen nach. `in_window_committed` trennt im Stream der Zusagen Termine (immer) von Nachrichten (nur im
@@ -257,6 +276,17 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   `zitadel_sub`, Sperrgrund, `idp_email` und `external_id` liest die API nur über `cf_member_private()` (Person selbst,
   Vereins-Admins). Schreib-Policies: UPDATE prüft `WITH CHECK` wie USING; neue Policies nie mit `WITH CHECK (true)`.
   Meldungen liest per RLS nur, wer prüft; die meldende Person hat Stream `me` und `cf_my_report_info`.
+
+### Textformatierung
+
+- Eine Schreibweise für Nachrichten, Neuigkeiten, Termine, Info-Seiten, `ui.*`-Bausteine und die Ergänzung der
+  Datenschutzseite: `*fett*`, `_kursiv_`, `~durchgestrichen~`, `` `Code` ``, Listen, Zitate. Die Regeln stehen in
+  `packages/core/src/markdown.ts`, das Gegenstück in `server/clubforge/markdown.py`; beide nur gemeinsam ändern und den
+  Fall in `server/tests/markdown_cases.json` ergänzen (Vitest und pytest lesen dieselbe Datei). Formatierung darf Inhalt
+  nie verändern („Läufer*innen“, „5 €*“, „3. Januar“), beide Parser bleiben linear.
+- Gespeichert und synchronisiert wird der getippte Text. Wer Nachrichten kürzt oder außerhalb der Blase zeigt, nimmt
+  Klartext: `markdownToPlain(body, { chat: true })` bzw. `to_plain(body, chat=True)`, lange Texte ohne `chat`.
+  Moderation, Datenexport und Bearbeiten behalten den Originaltext.
 
 ### Vereinskonfiguration und Module (Migration `0023`)
 
@@ -535,14 +565,14 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   Modul `integrations` ist standardmäßig aus (`club_config.DEFAULT_OFF`, in core `DEFAULT_OFF`): `module_on` sperrt API
   und Verwaltung (404), Consumer und Webhook-Faden; `ext.action` steht in `MODULE_COMMANDS`. Tests schalten es in
   `test_integrations.py` selbst ein, die Seeds `integrations` und `e2e` ebenso.
-- Linkvorschau (`link_preview.py`, Migration `0048`, Modul `link_previews`, standardmäßig aus): Der Consumer legt nur
+- Linkvorschau (`link_preview.py`, Migration `0048`, Modul `link_previews`, standardmäßig an): Der Consumer legt nur
   `link_preview_job` an, eigene Fäden im Worker holen die Seite (nie in einer Transaktion) und schreiben
   `message.link_preview`. Alles, was der Server an fremde Adressen schickt oder dort holt, geht über `netguard.py`; wer
   Weiterleitungen folgt, prüft jedes Ziel erneut. Das Bild ist eine Zeile in `file` (`purpose = 'link_preview'`) ohne
   `attachment`; Abruf über die Nachricht (`/messages/{id}/link-preview/url`), Aufräumen per Trigger. Die Karte zeigt die
-  Domain des Links, nie die nach Weiterleitungen. Links erkennen App und Server gleich: `splitLinks` in core und
-  `bare_urls` in `markdown.py` gemeinsam ändern. Testziele nur über `CF_LINK_PREVIEW_EXTRA_HOSTS` (nie in Produktion):
-  `test_link_preview.py` holt im Testprozess, E2E 12 braucht `api:8000` am Worker (`.github/ci/compose.ci.yaml`).
+  Domain des Links, nie die nach Weiterleitungen. Links erkennen App und Server gleich (`splitLinks`, `bare_urls`).
+  Testziele nur über `CF_LINK_PREVIEW_EXTRA_HOSTS` (nie in Produktion): `test_link_preview.py` holt im Testprozess, E2E 12
+  braucht `api:8000` am Worker (`.github/ci/compose.ci.yaml`).
 - Erste Anmeldung (Migration `0047`): `member.first_login_at` setzt nur `cf_note_login` in `auth.create_session`.
   `member.listed` (aktiv und angemeldet oder `members.hidden_until_login` aus) pflegen Trigger, auch beim Ändern der
   Einstellung; `rudel_membership.member_listed` ist die Kopie für Streams, Policy und `member_count`. Wer andere

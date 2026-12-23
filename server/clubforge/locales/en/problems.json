@@ -288,7 +288,6 @@
   "ID-Token zu alt": "ID token is too old",
   "iat fehlt": "iat is missing",
   "Der Server ist nicht vollständig eingerichtet": "The server is not fully set up",
-  "Du hast zu viele Dateien gespeichert, bitte entferne ältere Anhänge": "You have stored too many files, please remove older attachments",
   "Zu viele abgelehnte Uploads, bitte später noch einmal versuchen": "Too many rejected uploads, please try again later",
   "Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen": "Too many files are being processed right now, please try again in a moment",
   "Das Bild ist zu groß": "The image is too large",

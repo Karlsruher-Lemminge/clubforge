@@ -42,5 +42,6 @@ export * from './search-filters';
 export * from './split';
 export * from './store';
 export * from './terms';
+export * from './text-format';
 export * from './theme';
 export * from './wallclock';

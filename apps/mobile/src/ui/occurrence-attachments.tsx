@@ -250,8 +250,17 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
   const images = data.filter((r) => r.kind === 'image');
   const files = data.filter((r) => r.kind !== 'image' && r.kind !== 'gpx');
 
+  // Bilder warten auf „Anhängen“, damit der Moment für „Originalgröße“ bleibt (F-CHAT-03 AK7); alles andere hängt sofort an
+  const waiting = uploads.items.filter((i) => i.status !== 'error');
+  const attachWaiting = () => {
+    const done = uploads.items.filter((i) => i.status === 'done');
+    void addAttachments(db, me, 'occurrence', occurrenceId, uploads.uploaded);
+    for (const i of done) uploads.remove(i.key);
+  };
+  const free = ATTACH_LIMITS.occurrence - own.length - confirm.length - waiting.length;
+
   const attach = async () => {
-    const results = await uploads.pick({ slots: ATTACH_LIMITS.occurrence - own.length });
+    const results = await uploads.pick({ slots: free, hold: true });
     uploads.dropDone();
     // Höchstens 5 Strecken je Termin; mehr würde der Server abweisen
     let gpx = ownRoutes + confirm.filter((r) => r.kind === 'gpx').length;
@@ -265,14 +274,13 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
 
   const editing = canEdit && enabled;
   if (images.length === 0 && files.length === 0 && !editing) return null;
-  const full = own.length + confirm.length >= ATTACH_LIMITS.occurrence;
   return (
     <View testID="occurrence-attachments" style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
         <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
           {tr('calendar.detail.attachments')}
         </Text>
-        {canEdit ? <AttachButton testID="occurrence-attach" kind="ghost" disabled={full || uploads.busy} onPress={() => void attach()} /> : null}
+        {canEdit ? <AttachButton testID="occurrence-attach" kind="ghost" disabled={free <= 0 || uploads.busy} onPress={() => void attach()} /> : null}
       </View>
       {images.length ? <ImageGallery images={images} testID="att-image" size={104} /> : null}
       {files.length ? (
@@ -284,7 +292,15 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
       ) : null}
       {canEdit ? images.map((i) => <ImageRemoveRow key={i.id} att={i} />) : null}
       {data.length === 0 && !calm ? <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('attachments.empty')}</Text> : null}
-      <StagedList uploads={uploads} />
+      <StagedList uploads={uploads} original />
+      {canEdit && waiting.some((i) => i.original !== undefined) ? (
+        <View testID="attach-waiting" style={{ gap: 8 }}>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('attachments.notYetAttached')}</Text>
+          <View style={{ flexDirection: 'row' }}>
+            <Button testID="attach-images" label={tr('attachments.attach')} disabled={uploads.busy} onPress={attachWaiting} />
+          </View>
+        </View>
+      ) : null}
       {confirm.length ? (
         <Card testID="attach-timestamps" style={{ gap: 10 }}>
           <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{confirm.map((c) => c.name).join(', ')}</Text>

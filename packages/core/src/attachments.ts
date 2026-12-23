@@ -6,7 +6,7 @@ import { type Locale, type Msg, msg, translate } from './i18n';
 
 export type AttachmentOwner = 'event' | 'occurrence' | 'message' | 'news_post' | 'member';
 export type AttachmentKind = 'image' | 'file' | 'gpx';
-/** Bild: `preview` (≤ 512 px) und `full` (≤ 2048 px); Profilbild: `128` und `512`; Datei/GPX: `full`. */
+/** Bild: `preview` (≤ 512 px) und `full` (≤ 2048 px, beim Herunterladen das Original, falls behalten); Profilbild: `128` und `512`; Datei/GPX: `full`. */
 export type FileVariant = 'full' | 'preview' | '512' | '128';
 
 /** Antwort von `POST /api/v1/files` */
@@ -19,6 +19,8 @@ export interface UploadResult {
   width: number | null;
   height: number | null;
   has_preview: boolean;
+  /** Größe des behaltenen Originals (`original=1`); null oder fehlend: Der Server hat nur das verkleinerte Bild. */
+  original_size?: number | null;
   /** Die GPX-Datei enthielt Zeitstempel (aufgezeichnete Aktivität); der Server hat sie entfernt (F-EVT-11 AK5). */
   had_timestamps: boolean;
   route: null | {
@@ -36,6 +38,7 @@ export interface UploadResult {
 export const ATTACH_LIMITS = {
   fileBytes: 20 * 1024 * 1024,
   imageBytes: 10 * 1024 * 1024,
+  imagePixels: 25_000_000,
   message: 10,
   occurrence: 10,
   occurrenceGpx: 5,
@@ -141,6 +144,23 @@ export function imageSize(b: Uint8Array): { width: number; height: number } | nu
 /** Muss das Bild vor dem Hochladen verkleinert oder neu kodiert werden? Unbekanntes Maß: nur nach der Dateigröße. */
 export const needsShrink = (bytes: number, size: { width: number; height: number } | null): boolean =>
   bytes > SHRINK.keepBytes || (!!size && Math.max(size.width, size.height) > SHRINK.side);
+
+// ------------------------------------------------------------------------------------------------- Originalgröße
+
+/** Gibt es für dieses Bild den Schalter „Originalgröße“? HEIC nimmt der Server nicht an, ein GIF behält er nicht. */
+export const offersOriginal = (name: string, mime?: string | null): boolean =>
+  looksLikeImage(name, mime) && !isHeic(name, mime) && mime !== 'image/gif' && !/\.gif$/i.test(name);
+
+/**
+ * Warum das Bild nicht in Originalgröße geht (dann bleibt es beim verkleinerten); null = in Ordnung. `head` sind die
+ * ersten Bytes wie bei `imageSize`; ohne sie prüft die Pixel nur der Server.
+ */
+export function originalProblem(bytes: number, head?: Uint8Array | null): Msg | null {
+  if (head && isHeifHeader(head)) return msg('attachments.err.originalFormat');
+  const size = head ? imageSize(head) : null;
+  if (bytes > ATTACH_LIMITS.imageBytes || (size && size.width * size.height > ATTACH_LIMITS.imagePixels)) return msg('attachments.err.originalTooBig');
+  return null;
+}
 
 // ------------------------------------------------------------------------------------------------- Prüfen vorab
 

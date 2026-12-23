@@ -15,8 +15,8 @@ from sqlalchemy import Connection, text
 from . import club_config
 from .config import settings
 from .i18n import member_locale, t
+from .markdown import to_plain
 from .moderation import OUTCOME_TEXT, REASON_LABEL
-from .news import plain_text
 from .notify_model import APP_BLOCKED_TAG, TZ, Notice, fmt_when, result_bundle, urgent
 
 COMMITMENT_TEXT = {"going": "Dabei", "maybe": "Vielleicht", "declined": "Nicht dabei", "waitlist": "Warteliste"}
@@ -108,7 +108,7 @@ def attachment_preview(kinds: list[str], locale: str | None = None) -> str | Non
 
 
 def _message_snippet(conn: Connection, message_id: UUID, body: str | None, locale: str | None = None) -> str | None:
-    """Text der Nachricht, ohne Text die Anhänge (F-CHAT-03 AK7)."""
+    """Text der Nachricht (schon Klartext, `to_plain`), ohne Text die Anhänge (F-CHAT-03 AK7)."""
     if body and body.strip():
         return _snippet(body)
     kinds = conn.execute(text("SELECT kind FROM attachment WHERE owner_type = 'message' AND owner_id = :m"),
@@ -480,6 +480,7 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     # Kommentare zu Neuigkeiten stehen auf der Seite der Neuigkeit
     url = f"/neuigkeiten/{msg.news_post_id}" if msg.kind == "news" else f"/chats/{msg.conv}"
     common = {"message_id": msg.id, "conversation_id": msg.conv, "no_preview": msg.ttl}
+    plain = to_plain(msg.body, chat=True)  # einmal je Nachricht, nicht je Person
 
     def label_for(loc: str):
         if msg.kind == "ride":
@@ -503,7 +504,7 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         else:
             title = _L(loc, "notify.replied", "{author} hat dir geantwortet", author=msg.author)
         label = label_for(loc)
-        out["mention"].append(Notice(m, title, _message_snippet(conn, msg.id, msg.body, loc), url,
+        out["mention"].append(Notice(m, title, _message_snippet(conn, msg.id, plain, loc), url,
                                      tag=str(msg.conv), **bundle_for(loc, label), **common))
     others = readers - mentioned - ({replied} if replied else set())
     if not others:
@@ -531,7 +532,7 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
             continue
         loc = _loc(ctx, m)
         label = label_for(loc)
-        snippet = _message_snippet(conn, msg.id, msg.body, loc)
+        snippet = _message_snippet(conn, msg.id, plain, loc)
         bundled = bundle_for(loc, label)
         if msg.kind == "dm":
             if msg.subject:
@@ -584,7 +585,7 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
     else:
         title = _L(loc, "notify.reacted_more", "{name} und {count} weitere haben reagiert",
                    name=names[0], count=len(names) - 1)
-    yield Notice(msg.author_id, title, _message_snippet(ctx.conn, msg.id, msg.body, loc),
+    yield Notice(msg.author_id, title, _message_snippet(ctx.conn, msg.id, to_plain(msg.body, chat=True), loc),
                  f"/chats/{msg.conversation_id}", priority="low",
                  message_id=msg.id, bundle=f"reaction/{msg.id}", no_preview=msg.ttl)
 
@@ -911,7 +912,7 @@ def _news(ctx: Ctx):
                                  {"n": post.id}).scalars().all()
         members = sorted(ctx.conn.execute(text("SELECT cf_news_audience(:a, CAST(:r AS uuid[]))"),
                                           {"a": post.audience, "r": list(rudel)}).scalars(), key=str)
-    ctx.cache["news"] = (post, members, plain_text(post.body) if post is not None else "")
+    ctx.cache["news"] = (post, members, to_plain(post.body) if post is not None else "")
     return ctx.cache["news"]
 
 

@@ -4,7 +4,7 @@
  * kann er es nicht, gibt es einen klaren Hinweis statt eines Fehlers vom Server. Ein eigener HEIF-Decoder wäre im Web zu
  * groß und auf dem Server eine zusätzliche Angriffsfläche für Eingaben von außen.
  */
-import { ATTACH_LIMITS, fitWithin, imageSize, isHeic, jpegName, looksLikeImage, limiter, msg, MsgError, needsShrink, SHRINK } from '@clubforge/core';
+import { ATTACH_LIMITS, fitWithin, imageSize, isHeic, jpegName, looksLikeImage, limiter, type Msg, msg, MsgError, needsShrink, originalProblem, SHRINK } from '@clubforge/core';
 
 import type { PickedFile } from './files';
 
@@ -21,6 +21,9 @@ async function head(file: File): Promise<Uint8Array | null> {
     return null;
   }
 }
+
+/** Geht das Bild in Originalgröße? Sonst der Grund. */
+export const checkOriginal = async (f: PickedFile): Promise<Msg | null> => originalProblem(f.size, f.file && (await head(f.file)));
 
 type Decoded = { source: CanvasImageSource; width: number; height: number; close(): void };
 

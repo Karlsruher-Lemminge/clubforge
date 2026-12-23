@@ -181,6 +181,14 @@
     "nearLimit": "The message is close to the maximum length ({max} characters).",
     "overLimit": "The message is too long to send (maximum {max} characters)."
   },
+  "format": {
+    "open": "Format text",
+    "bold": "Bold",
+    "italic": "Italic",
+    "strike": "Strikethrough",
+    "list": "Bulleted list",
+    "quote": "Quote"
+  },
   "attachment": "Attachment",
   "message": {
     "blocked": "Message from a blocked person. Tap to show.",

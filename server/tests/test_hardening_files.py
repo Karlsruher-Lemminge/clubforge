@@ -156,7 +156,7 @@ def test_stored_quota_counts_attached_and_pending_deletion(client, owner, s3):
     try:
         with owner.begin() as c:
             c.execute(text("UPDATE file SET size = :s, purge_after = now() + interval '30 days' WHERE id = :f"),
-                      {"s": files.QUOTA_STORED, "f": fid})
+                      {"s": 2 * files.GB, "f": fid})
         r = upload(client, EVA, PDF, "noch-eine.pdf")
         assert r.status_code == 429 and r.json()["code"] == "upload_quota", r.text
     finally:

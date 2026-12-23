@@ -1,28 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { markdownToPlain, parseInline, parseMarkdown, safeHref, splitLinks, webAddress } from './markdown';
+import shared from '../../../server/tests/markdown_cases.json';
+import { type Block, type Inline, markdownToPlain, parseInline, parseMarkdown, safeHref, splitLinks, webAddress } from './markdown';
 
 describe('markdown-light', () => {
-  it('parses bold, italic and nesting', () => {
-    expect(parseInline('ein **fettes *und kursives* Wort**!')).toEqual([
+  it('erkennt Auszeichnungen und lässt den Rest stehen', () => {
+    expect(parseInline('ein *fettes _und kursives_* Wort')).toEqual([
       { type: 'text', text: 'ein ' },
-      {
-        type: 'bold',
-        children: [{ type: 'text', text: 'fettes ' }, { type: 'italic', children: [{ type: 'text', text: 'und kursives' }] }, { type: 'text', text: ' Wort' }],
-      },
-      { type: 'text', text: '!' },
+      { type: 'bold', children: [{ type: 'text', text: 'fettes ' }, { type: 'italic', children: [{ type: 'text', text: 'und kursives' }] }] },
+      { type: 'text', text: ' Wort' },
     ]);
-    expect(parseInline('_kursiv_ und __fett__')).toEqual([
-      { type: 'italic', children: [{ type: 'text', text: 'kursiv' }] },
-      { type: 'text', text: ' und ' },
-      { type: 'bold', children: [{ type: 'text', text: 'fett' }] },
-    ]);
-  });
-
-  it('leaves unmatched markers and snake_case alone', () => {
-    expect(parseInline('2 * 3 = 6')).toEqual([{ type: 'text', text: '2 * 3 = 6' }]);
-    expect(parseInline('datei_name_neu')).toEqual([{ type: 'text', text: 'datei_name_neu' }]);
-    expect(parseInline('**offen')).toEqual([{ type: 'text', text: '**offen' }]);
+    expect(parseInline('`*x*` ~alt~')).toEqual([{ type: 'code', text: '*x*' }, { type: 'text', text: ' ' }, { type: 'strike', children: [{ type: 'text', text: 'alt' }] }]);
+    expect(parseInline('Läufer*innen und Trainer*innen')).toEqual([{ type: 'text', text: 'Läufer*innen und Trainer*innen' }]);
   });
 
   it('allows only http(s) and mailto links', () => {
@@ -49,8 +38,8 @@ describe('markdown-light', () => {
     expect(parseMarkdown(src)).toEqual([
       { type: 'heading', level: 1, children: [{ type: 'text', text: 'Titel' }] },
       { type: 'paragraph', children: [{ type: 'text', text: 'Erste Zeile\nzweite Zeile' }] },
-      { type: 'list', ordered: false, items: [[{ type: 'text', text: 'eins' }], [{ type: 'bold', children: [{ type: 'text', text: 'zwei' }] }]] },
-      { type: 'list', ordered: true, items: [[{ type: 'text', text: 'erstens' }], [{ type: 'text', text: 'zweitens' }]] },
+      { type: 'list', ordered: false, items: [{ marker: '•', children: [{ type: 'text', text: 'eins' }] }, { marker: '•', children: [{ type: 'bold', children: [{ type: 'text', text: 'zwei' }] }] }] },
+      { type: 'list', ordered: true, items: [{ marker: '1.', children: [{ type: 'text', text: 'erstens' }] }, { marker: '2.', children: [{ type: 'text', text: 'zweitens' }] }] },
       { type: 'heading', level: 3, children: [{ type: 'text', text: 'Ende' }] },
     ]);
     expect(parseMarkdown('#### kein Titel')).toEqual([{ type: 'paragraph', children: [{ type: 'text', text: '#### kein Titel' }] }]);
@@ -63,7 +52,7 @@ describe('markdown-light', () => {
     );
   });
 
-  it('bleibt linear bei ungünstigem Text (10.000 Zeichen, wie plain_text auf dem Server)', () => {
+  it('bleibt linear bei ungünstigem Text (10.000 Zeichen, wie auf dem Server)', () => {
     // Verhältnis statt fester Zeitgrenze, damit der Test auf einem ausgelasteten Rechner nicht wackelt: achtfache
     // Länge kostet linear etwa das Achtfache, quadratisch etwa das 64-Fache. Neun Messungen, weil bei dreien unter Last
     // auch die schnellste noch gestört war (Verhältnis 27)
@@ -72,7 +61,7 @@ describe('markdown-light', () => {
       parseMarkdown(s);
       return performance.now() - t;
     }));
-    const cases = [['_a ', 3400], ['*a ', 3400], ['x _a_b', 1700], ['[', 10_000], ['[a](', 2500]] as const;
+    const cases = [['_a ', 3400], ['*a ', 3400], ['*a* ', 2500], ['*_~a', 2500], ['(*', 5000], ['`a ', 3400], ['**a ', 2500], ['x _a_b', 1700], ['[', 10_000], ['[a](', 2500]] as const;
     for (const [unit, n] of cases) best(unit.repeat(n)); // JIT aufwärmen, sonst ist der erste kleine Lauf der langsamste
     for (const [unit, n] of cases) {
       const ratio = best(unit.repeat(n * 8)) / Math.max(best(unit.repeat(n)), 0.05);
@@ -82,6 +71,47 @@ describe('markdown-light', () => {
       { type: 'text', text: '[' },
       { type: 'link', href: 'https://example.org', children: [{ type: 'text', text: 'a' }] },
     ]);
+  });
+});
+
+describe('gemeinsame Beispiele mit dem Server (server/tests/markdown_cases.json)', () => {
+  const TAG = { bold: 'strong', italic: 'em', strike: 'del' } as const;
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>\n');
+  const inline = (xs: Inline[]): string =>
+    xs
+      .map((x) => {
+        if (x.type === 'text') return esc(x.text);
+        if (x.type === 'code') return `<code>${esc(x.text)}</code>`;
+        if (x.type === 'link') return `<a href="${x.href}" rel="noopener noreferrer">${inline(x.children)}</a>`;
+        return `<${TAG[x.type]}>${inline(x.children)}</${TAG[x.type]}>`;
+      })
+      .join('');
+  const block = (b: Block): string => {
+    if (b.type === 'heading') return `<h${b.level}>${inline(b.children)}</h${b.level}>`;
+    if (b.type !== 'list') return b.type === 'quote' ? `<blockquote>${inline(b.children)}</blockquote>` : `<p>${inline(b.children)}</p>`;
+    let expected = 1;
+    const items = b.items.map((it) => {
+      const n = b.ordered ? parseInt(it.marker, 10) : expected;
+      const value = n === expected ? '' : ` value="${n}"`;
+      expected = n + 1;
+      return `<li${value}>${inline(it.children)}</li>`;
+    });
+    return b.ordered ? `<ol>${items.join('')}</ol>` : `<ul>${items.join('')}</ul>`;
+  };
+  const html = (s: string, chat: boolean) => parseMarkdown(s, { chat }).map(block).join('');
+
+  it.each(shared.cases)('$text', (c) => {
+    if ('same' in c) {
+      for (const chat of [false, true]) {
+        expect(html(c.text, chat)).toBe(`<p>${esc(c.text)}</p>`);
+        expect(markdownToPlain(c.text, { chat })).toBe(c.text);
+      }
+      return;
+    }
+    const chat = 'chat' in c;
+    expect(html(c.text, chat)).toBe(c.html);
+    const plain = ('plainApp' in c ? c.plainApp : c.plain) as string;
+    expect(markdownToPlain(c.text, { chat })).toBe(chat ? plain : plain.replace(/\s+/g, ' '));
   });
 });
 
@@ -135,6 +165,10 @@ describe('Webadressen im Fließtext', () => {
       { text: ' – 2*3*4\n3. Januar' },
     ]);
     expect(splitLinks('ohne Link')).toEqual([{ text: 'ohne Link' }]);
+    // `_` am Ende gehört zur Adresse, außer es schließt eine Formatierung
+    expect(links('https://youtu.be/dQw4w9WgXc_ und https://example.org/a__')).toEqual(['https://youtu.be/dQw4w9WgXc_', 'https://example.org/a__']);
+    expect(links('_https://example.org/x_, _siehe https://example.org/x_.')).toEqual(['https://example.org/x', 'https://example.org/x']);
+    expect(links('_offen\nhttps://example.org/a_ *https://example.org/b*')).toEqual(['https://example.org/a_', 'https://example.org/b']);
     expect(splitLinks('')).toEqual([]);
   });
 

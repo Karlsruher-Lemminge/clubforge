@@ -17,10 +17,12 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import club_config, lifecycle, markdown, member_sync, privacy
+from clubforge import club_config, files, lifecycle, markdown, member_sync, privacy
 from clubforge.auth import Principal, create_session
+from clubforge.config import settings
 from clubforge.ids import stable, uuid7
 from clubforge.member_source import SourceRecord
+from clubforge.storage import Client
 from clubforge.zitadel import Zitadel, ZitadelError, ZitadelMissing
 
 from .conftest import PERSONAS, token_for
@@ -395,6 +397,29 @@ def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatc
     assert all(r.body == "" and r.deleted_body is None and r.deleted_at is not None for r in rows)
     assert q(owner, "SELECT count(*) FROM message_edit WHERE message_id = ANY(:i)", i=mids)[0][0] == 0
     assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=mid)[0][0] == "done"
+
+
+@pytest.mark.skipif(not settings.s3.enabled, reason="S3 ist im Stack nicht eingerichtet")
+def test_anonymize_with_erase_request_removes_original_images(owner, monkeypatch):
+    """Konto gelöscht: Das Original eines Bildes (F-CHAT-03 AK7) geht sofort mit, auch aus dem Speicher."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid, msg = make_member(owner, "original", inactive_days=1), uuid7()
+    s3, body = Client(timeout=10), (b"x", "image/webp")
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO deletion_request (id, member_id, erase_messages) VALUES (:id, :m, true)"),
+                  {"id": uuid7(), "m": mid})
+        c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :m, 'Foto')"),
+                  {"id": msg, "c": stable("channel", SCHWIMMEN), "m": mid})
+        fid, aid = attach(c, mid, "message", msg)
+        c.execute(text("""UPDATE file SET variants = '["full", "original", "preview"]', original_size = 1,
+                                          original_mime = 'image/jpeg' WHERE id = :f"""), {"f": fid})
+        files._store(fid, {v: body for v in ("full", "original", "preview")})
+        assert s3.exists(files.object_key(fid, "original"))
+        overdue(c, mid)
+        lifecycle.anonymize_member(c, mid)
+    assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
+    files.purge_files(only=[fid])  # oder der Worker des Stacks war schneller
+    assert not any(s3.exists(files.object_key(fid, v)) for v in ("full", "original", "preview"))
 
 
 def test_anonymize_with_erase_request_removes_poll_texts(owner, monkeypatch):
@@ -864,7 +889,7 @@ def legal_reset(client, owner):
 
 def test_markdown_light_is_escaped_html():
     """Gleicher Umfang wie packages/core/src/markdown.ts; nie rohes HTML, Links nur http(s) und mailto."""
-    html = markdown.to_html("# Titel\n\nHallo **fett** und *kursiv* <b>x</b> & \"y\"\nZeile 2\n\n- eins\n- [zwei]"
+    html = markdown.to_html("# Titel\n\nHallo **fett** und _kursiv_ <b>x</b> & \"y\"\nZeile 2\n\n- eins\n- [zwei]"
                             "(https://example.org/?a=1&b=2)\n1. drei\n\nsnake_case_name, https://example.org/x. "
                             "[Mail](mailto:info@example.org) [böse](javascript:alert(1)) [d](data:text/html,x)",
                             heading_offset=2)
@@ -875,25 +900,6 @@ def test_markdown_light_is_escaped_html():
     assert "snake_case_name" in html and '<a href="https://example.org/x" rel="noopener noreferrer">' in html
     assert 'href="mailto:info@example.org"' in html
     assert "javascript:" not in html and "data:" not in html and "<b>" not in html
-    # bleibt linear bei ungünstigem Text (wie plain_text und core)
-    for unit in ("[", "*a", "_a", "[a](", "**", "http://a)", "http://a(", "http://("):
-        markdown.to_html(unit * 10000)
-
-
-def test_bare_urls_like_the_app():
-    """Dieselben Fälle wie `splitLinks` in packages/core/src/markdown.test.ts: Server und App finden denselben Link."""
-    def links(s: str) -> list[str]:
-        return list(markdown.bare_urls(s))
-
-    assert links("Siehe https://example.org/a, https://example.org/b. Und https://example.org/c?") == [
-        "https://example.org/a", "https://example.org/b", "https://example.org/c"]
-    assert links("(siehe https://example.org/a)") == ["https://example.org/a"]
-    assert links("(https://example.org/wiki/Lauf_(Sport)).") == ["https://example.org/wiki/Lauf_(Sport)"]
-    assert links("„https://example.org/a“ <https://example.org/b> https://example.org/c(") == [
-        "https://example.org/a", "https://example.org/b", "https://example.org/c"]
-    assert links("https://maps.example.org/@49.0,8.4,15z Https://example.org") == [
-        "https://maps.example.org/@49.0,8.4,15z", "Https://example.org"]
-    assert links("javascript:alert(1) www.example.org xhttps://example.org https:// https://)") == []
 
 
 def test_legal_start_values_come_from_the_environment(monkeypatch):
@@ -916,6 +922,13 @@ def test_legal_start_values_come_from_the_environment(monkeypatch):
     monkeypatch.setattr(privacy, "settings", bare)
     en = privacy._page("datenschutz.html", "en", {}).body.decode()
     assert "[address of the club]" in en and "[contact for privacy questions]" in en
+
+
+def test_privacy_page_names_link_previews_only_while_they_are_on():
+    for locale, sentence in (("de", "ruft unser Server die Seite ab"), ("en", "our server fetches the page")):
+        for on in (True, False):
+            html = privacy._page("datenschutz.html", locale, {"modules": {"link_previews": on}}).body.decode()
+            assert (sentence in html) is on
 
 
 def test_legal_from_the_administration(client, legal_reset):

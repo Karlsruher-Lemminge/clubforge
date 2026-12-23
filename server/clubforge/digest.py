@@ -36,7 +36,7 @@ from . import club_config
 from .db import engine
 from .i18n import member_locale, t
 from .ids import stable
-from .news import plain_text
+from .markdown import to_plain
 from .notify_model import TZ, fmt_when
 
 log = logging.getLogger("clubforge.digest")
@@ -107,10 +107,10 @@ def period(freq: str, now: datetime) -> tuple[str, datetime, datetime] | None:
     return key, start.astimezone(UTC), end.astimezone(UTC)
 
 
-def _line(s: str | None, n: int = 120) -> str | None:
+def _line(s: str | None, n: int = 120, *, chat: bool = False) -> str | None:
     if not s:
         return None
-    first = next((x for x in plain_text(s).splitlines() if x.strip()), "")
+    first = next((x for x in to_plain(s, chat=chat).splitlines() if x.strip()), "")
     first = re.sub(r"\s+", " ", first).strip()
     return first if len(first) <= n else first[: n - 1].rstrip() + "…"
 
@@ -253,7 +253,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
     out["unread"] = [{
         "title": label(r), "count": r.n, "author": r.author,
         # selbstlöschend: kein Text in der Mail (wie no_preview bei Push)
-        "text": None if r.ttl or r.expiring else _line(r.body),
+        "text": None if r.ttl or r.expiring else _line(r.body, chat=True),
         "url": f"/neuigkeiten/{r.news_post_id}" if r.kind == "news" else f"/chats/{r.id}",
     } for r in unread]
 

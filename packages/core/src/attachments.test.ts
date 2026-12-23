@@ -19,6 +19,8 @@ import {
   lineCumulative,
   looksLikeImage,
   needsShrink,
+  offersOriginal,
+  originalProblem,
   pastedName,
   pasteAsFiles,
   mergeOccurrenceAttachments,
@@ -296,6 +298,19 @@ describe('Anhänge: Verkleinern und Einfügen', () => {
     expect(needsShrink(300_000, { width: 2560, height: 1440 })).toBe(true);
     expect(needsShrink(3_000_000, { width: 1200, height: 800 })).toBe(true);
     expect(needsShrink(300_000, null)).toBe(false);
+  });
+
+  it('bietet die Originalgröße für JPEG, PNG und WebP an und nennt, warum es nicht geht', () => {
+    for (const [n, m] of [['a.JPG', ''], ['a.jpeg', 'image/jpeg'], ['image.png', 'image/png'], ['a.webp', '']]) expect(offersOriginal(n, m), n).toBe(true);
+    for (const [n, m] of [['IMG_1.HEIC', ''], ['a', 'image/heic'], ['a.gif', ''], ['a', 'image/gif'], ['a.pdf', 'application/pdf'], ['lauf.gpx', '']]) expect(offersOriginal(n, m), n).toBe(false);
+    const png = (w: number, h: number) => bytes([0x89], 'PNG\r\n\x1a\n', [0, 0, 0, 13], 'IHDR', [0, 0, w >> 8, w & 255], [0, 0, h >> 8, h & 255]);
+    const mb = 1024 * 1024;
+    expect(originalProblem(10 * mb, png(5712, 4284))).toBeNull(); // 24 Megapixel, wie viele Handys
+    expect(originalProblem(mb, png(6000, 5000))?.key).toBe('attachments.err.originalTooBig');
+    expect(originalProblem(10 * mb + 1, png(100, 100))?.key).toBe('attachments.err.originalTooBig');
+    expect(originalProblem(mb, bytes([0, 0, 0, 24], 'ftypheic', [0, 0, 0, 0]))?.key).toBe('attachments.err.originalFormat'); // HEIC unter falschem Namen
+    expect(originalProblem(mb, bytes('unbekannt'))).toBeNull(); // dann entscheidet der Server
+    expect(originalProblem(mb)).toBeNull();
   });
 
   it('lehnt Videos, Audio und Text schon vor dem Hochladen ab', () => {

@@ -35,6 +35,10 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
     mit dem Anbieter besteht ein Vertrag zur Auftragsverarbeitung.</li>
   <li>Für Push-Benachrichtigungen erhalten die Dienste von Apple, Google bzw. Mozilla eine Geräteadresse und einen
     Kurztext.</li>
+{% if link_previews %}
+  <li>Teilst du im Chat einen Link, auch in einer Direktnachricht, ruft unser Server die Seite ab, um Titel und Bild
+    anzuzeigen. Der Anbieter der Seite erfährt dabei nicht, wer den Link geteilt hat.</li>
+{% endif %}
 </ul>
 
 <h2>Wie lange</h2>

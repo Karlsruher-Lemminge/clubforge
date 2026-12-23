@@ -11,7 +11,6 @@ Nach dem Veröffentlichen ist die Zielgruppe fest (die Benachrichtigungen sind v
 Worker die Glocken-Einträge und offenen Zustellungen der Neuigkeit ab.
 """
 
-import re
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
@@ -27,6 +26,7 @@ from .config import settings
 from .db import engine, tx
 from .errors import Problem, say
 from .ids import stable
+from .markdown import to_plain
 from .outbox import emit
 
 router = APIRouter(prefix="/api/v1")
@@ -201,7 +201,7 @@ def news_create(conn: Connection, actor: UUID, cmd: NewsCreate) -> dict:
     if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
     conduct.check_can_write_in(conn, actor, cmd.rudel_ids)  # Schreibsperre, Verhaltensregeln (F-CHAT-08 AK10)
-    wordfilter.check(conn, cmd.title, plain_text(cmd.body))
+    wordfilter.check(conn, cmd.title, to_plain(cmd.body))
     if cmd.important and cmd.publish != "draft":
         _check_important(conn, actor, cmd.audience, cmd.rudel_ids, cmd.confirm_recipients)
     elif cmd.important and not may_send_important(conn, actor):
@@ -224,7 +224,7 @@ def news_update(conn: Connection, actor: UUID, cmd: NewsUpdate) -> dict:
     if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
     conduct.check_can_write_in(conn, actor, cmd.rudel_ids)
-    wordfilter.check(conn, cmd.title, plain_text(cmd.body))
+    wordfilter.check(conn, cmd.title, to_plain(cmd.body))
     if post.published:
         if cmd.publish is not None:
             raise Problem(409, "already_published", "Die Neuigkeit ist schon veröffentlicht")
@@ -387,18 +387,3 @@ def publish_due(now: datetime | None = None, *, only: list[UUID] | None = None) 
             emit(conn, "NewsPublished", "news_post", r.id, r.author_id, {"scheduled": True})
             published += 1
     return published
-
-
-# ---------------------------------------------------------------- Text
-
-
-def plain_text(md: str) -> str:
-    """Markdown-light als Klartext für Push, Glocke und Mail: Auszeichnungen weg, Links als „Text (Adresse)“.
-    Link-Text, Adresse und Kursiv enden spätestens an der nächsten Zeile, `[` bzw. `*`/`_`: sonst sucht jede öffnende
-    Klammer bzw. jedes `_` den Rest des Textes ab (quadratisch, ≈1 s je 10.000 Zeichen im Worker)."""
-    s = re.sub(r"\[([^\[\]\n]+)\]\(([^)\s\[]+)\)", r"\1 (\2)", md)
-    s = re.sub(r"(\*\*|__)(.+?)\1", r"\2", s)
-    s = re.sub(r"(?<![\w*])[*_](?!\s)([^*_\n]+?)(?<!\s)[*_](?![\w*])", r"\1", s)
-    s = re.sub(r"^\s{0,3}#{1,3}\s+", "", s, flags=re.M)
-    s = re.sub(r"^\s*[-*]\s+", "• ", s, flags=re.M)
-    return s.strip()

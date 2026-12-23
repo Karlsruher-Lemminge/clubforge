@@ -16,11 +16,14 @@ test('Neuigkeiten: Tom schreibt an sein Rudel, Mia sieht sie auf der Startseite 
   await tom.page.getByTestId('rudel-news-write').click();
   await expect(tom.page.getByTestId('news-form')).toBeVisible();
   await tom.page.getByTestId('news-title').fill(title);
-  await tom.page.getByTestId('news-body').fill('Ab Montag **Bahn 3 und 4**.\n\n- Pünktlich sein\n- Pull-Buoys mitbringen');
+  await tom.page.getByTestId('news-body').fill('Ab Montag *Bahn 3 und 4* für Läufer*innen und Trainer*innen.\n\n- Pünktlich sein\n- Pull-Buoys mitbringen');
   await tom.page.getByTestId('news-submit').click();
   await expect(tom.page.getByTestId('news-detail')).toBeVisible();
   await expect(tom.page.getByText(title)).toBeVisible({ timeout: 30_000 });
   await expect(tom.page.getByTestId('news-body-view')).toContainText('Pull-Buoys mitbringen');
+  // *Text* ist fett wie im Chat, der Genderstern bleibt stehen
+  await expect(tom.page.getByTestId('news-body-view')).toContainText('Ab Montag Bahn 3 und 4 für Läufer*innen und Trainer*innen.');
+  await expect(tom.page.getByTestId('news-body-view').getByText('Bahn 3 und 4', { exact: true })).toHaveCSS('font-family', /Bold/);
 
   // Mia (Mitglied) sieht sie auf der Startseite, öffnet sie und reagiert
   const mia = await openApp(browser, 'mia');
