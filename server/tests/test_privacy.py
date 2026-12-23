@@ -904,6 +904,13 @@ def test_legal_start_values_come_from_the_environment(monkeypatch):
     assert "[address of the club]" in en and "[contact for privacy questions]" in en
 
 
+def test_privacy_page_names_link_previews_only_while_they_are_on():
+    for locale, sentence in (("de", "ruft unser Server die Seite ab"), ("en", "our server fetches the page")):
+        for on in (True, False):
+            html = privacy._page("datenschutz.html", locale, {"modules": {"link_previews": on}}).body.decode()
+            assert (sentence in html) is on
+
+
 def test_legal_from_the_administration(client, legal_reset):
     """Vereins-Admins pflegen Anschrift, Kontakt, Hosting und die Ergänzung je Sprache; der eigene Text erscheint
     escaped als Markdown-light auf der öffentlichen Seite."""
