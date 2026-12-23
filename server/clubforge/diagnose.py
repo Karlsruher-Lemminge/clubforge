@@ -1,7 +1,8 @@
 """Diagnose (Entwurf docs/superpowers/specs/2026-12-22-push-diagnose-store-design.md § 3): Versionen im Einsatz und
 Fehlerberichte.
 
-- Verwaltung › System zählt die aktiven Sitzungen je Version und Plattform, ohne Namen und unter 5 ohne Zahl (`_usage`).
+- Verwaltung › System zählt die aktiven Sitzungen je Version und Plattform, ohne Namen, abgerundet und unter 5 ohne Zahl
+  (`_usage`).
   Aktiv heißt wie in SPEC-v2 § 9.5: in den letzten 14 Tagen benutzt. Sitzungen ohne Angabe (Apps vor
   0.8.0) zählen als unbekannt und nie als aktuell, sonst sähe der Anteil vor dem Anheben von
   `min_app_version` zu gut aus.
@@ -37,6 +38,7 @@ ACTIVE_DAYS = 14
 REPORTS_PER_DAY = 5
 # Weniger Sitzungen als diese zeigt System nur als „unter 5“: In einem kleinen Verein verriete die Zahl eine Person
 FEW = 5
+STEP = 5  # sichtbare Zahlen auf diese Stufe abgerundet
 
 
 def _admin(conn: Connection, actor: UUID) -> None:
@@ -51,10 +53,17 @@ def _key(version: str) -> tuple[int, ...]:
     return tuple(int(x) for x in version.split("-", 1)[0].split("."))
 
 
+def _floor(n: int) -> int:
+    return n - n % STEP
+
+
 def _usage(rows: list[tuple[str | None, str | None, int]], systems: list[tuple[str | None, int, int]],
            minimum: tuple[int, ...]) -> dict:
     """Zahlen für die Anzeige. Verdeckt ist jede unter 5, und aus den übrigen darf sie sich nicht errechnen lassen:
-    - Summen zählen nur, was auch einzeln dasteht; `partial` sagt, dass es mehr sein können.
+    - Sichtbares ist auf `STEP` abgerundet, also „mindestens“: Zwischen zwei Abrufen fällt ein einzelner Wechsel
+      nur auf, wenn er über eine Stufe oder die Grenze `FEW` geht (hingenommen, docs/betrieb/datenschutz.md).
+    - Summen addieren die abgerundeten Zeilen und verraten so nichts darüber hinaus; aus der abgerundeten echten Summe
+      ließe sich ablesen, wie viel in den Zeilen fehlt. `partial` sagt, dass Zeilen ohne Zahl dabei sind.
     - Versionen und Betriebssysteme zählen dieselben Sitzungen. Ist auf einer Plattform eine Zahl verdeckt oder nennen 1
       bis 4 Sitzungen keine Hauptversion, fehlen ihre Betriebssysteme ganz: Schon „mindestens 5“ verriete den Rest."""
     found: dict[tuple, int] = {}
@@ -65,7 +74,7 @@ def _usage(rows: list[tuple[str | None, str | None, int]], systems: list[tuple[s
             known = False
         k = (version if known else None, platform)
         found[k] = found.get(k, 0) + n
-    versions = [{"version": v, "platform": p, "count": n if n >= FEW else None,
+    versions = [{"version": v, "platform": p, "count": _floor(n) if n >= FEW else None,
                  "supported": v is not None and _key(v) >= minimum} for (v, p), n in found.items()]
     versions.sort(key=lambda x: (_key(x["version"]) if x["version"] else (), x["count"] or 0, x["platform"] or ""),
                   reverse=True)
@@ -83,7 +92,7 @@ def _usage(rows: list[tuple[str | None, str | None, int]], systems: list[tuple[s
     return {"active": total(versions), "supported": total([x for x in versions if x["supported"]]),
             "unknown": total([x for x in versions if x["version"] is None]),
             "partial": any(x["count"] is None for x in versions), "versions": versions,
-            "systems": [{"platform": p, "os_major": v, "count": n}
+            "systems": [{"platform": p, "os_major": v, "count": _floor(n)}
                         for p, v, n in sorted(systems, key=lambda x: (x[0] or "", -x[1])) if p not in hidden]}
 
 
@@ -101,7 +110,7 @@ def admin_system(p: CurrentPrincipal) -> dict:
                                         AND s.os_major IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2 DESC"""),
                                {"days": ACTIVE_DAYS}).all()
     return {"server_version": SERVER_VERSION, "server_build": SERVER_BUILD, "min_app_version": minimum,
-            "days": ACTIVE_DAYS, "few": FEW,
+            "days": ACTIVE_DAYS, "few": FEW, "step": STEP,
             **_usage([tuple(r) for r in rows], [tuple(r) for r in systems], _key(minimum))}
 
 

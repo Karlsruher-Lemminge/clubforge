@@ -179,7 +179,8 @@ const VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}(-(alpha|beta|dev|pre|rc)(\.?\d{1,3})
 /** Kurz-ID des Commits. Mit mindestens einem Buchstaben, sonst passte eine Telefonnummer (BUILD in diagnose.py ebenso). */
 const BUILD = /^(?=\d*[a-f])[0-9a-f]{7,40}(-dirty)?$/;
 const oneOf = (set: ReadonlySet<string>) => (v: string) => v === 'other' || set.has(v);
-const isIso = (v: string) => /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/.test(v);
+/** Genau so, wie `toISOString` schreibt; ein Muster allein nähme eine Telefonnummer als Uhrzeit an. */
+const isIso = (v: string) => !Number.isNaN(Date.parse(v)) && new Date(v).toISOString() === v;
 const isCode = (v: string) => /^\d{3}$/.test(v) || oneOf(ERROR_CODES)(v);
 /** Feste Werte je Zeile des Berichts; Zahlen und Wahrheitswerte gelten immer. */
 const FIXED: Record<string, (v: string) => boolean> = {

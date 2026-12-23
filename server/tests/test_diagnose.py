@@ -13,7 +13,7 @@ from sqlalchemy import text
 
 from clubforge import lifecycle
 from clubforge.auth import client_info, create_session
-from clubforge.diagnose import _usage, report_ref
+from clubforge.diagnose import STEP, _usage, report_ref
 from clubforge.ids import uuid7
 
 from .conftest import PERSONAS, token_for
@@ -138,6 +138,7 @@ def test_system_counts_sessions_without_names(client, owner):
     assert 99 not in {x["os_major"] for x in body["systems"]}
     assert not [x for x in body["versions"] + body["systems"] if x["count"] is not None and x["count"] < 5]
     assert body["partial"]
+    assert body["step"] == 5 and not [x for x in body["versions"] + body["systems"] if (x["count"] or 0) % 5]
     for b in (before, body):
         assert b["active"] == sum(v["count"] or 0 for v in b["versions"])
     assert body["supported"] == before["supported"]  # die eine neue Sitzung steckt in keiner Summe
@@ -163,11 +164,11 @@ def usage_of(platform: str, versions: tuple[int, ...], systems: tuple[int, ...])
 
 
 def test_hidden_numbers_cannot_be_computed():
-    """Alle Verteilungen einer Plattform (drei Versionen mit 0 bis 7 Sitzungen, zwei Betriebssysteme): Für jede Antwort
+    """Alle Verteilungen einer Plattform (drei Versionen mit 0 bis 10 Sitzungen, zwei Betriebssysteme): Für jede Antwort
     alle Verteilungen sammeln, die sie ergeben. Steht darin eine Größe eindeutig fest, darf sie nicht 1 bis 4 sein."""
     same: dict[str, list[tuple[int, ...]]] = {}
-    for versions in product(range(8), repeat=3):
-        for systems in product(range(8), repeat=2):
+    for versions in product(range(11), repeat=3):
+        for systems in product(range(11), repeat=2):
             unnamed = sum(versions) - sum(systems)
             if unnamed < 0:
                 continue
@@ -177,6 +178,19 @@ def test_hidden_numbers_cannot_be_computed():
     for answer, all_of_them in same.items():
         for values in zip(*all_of_them, strict=True):
             assert len(set(values)) > 1 or not 0 < values[0] < 5, (answer, all_of_them[:3])
+
+
+def test_single_changes_rarely_show():
+    """Zwei Abrufe nacheinander: Wechselt eine Sitzung die Version, bleibt die Antwort gleich, solange keine Zahl
+    über eine Stufe geht. Genau an den Stufen ändert sie sich."""
+    def answer(new: int, old: int) -> dict:
+        return _usage(*usage_of("ios", (new, old, 0), (new + old, 0)), MINIMUM)
+
+    assert answer(6, 9) == answer(7, 8) == answer(8, 7) == answer(9, 6)
+    assert answer(9, 6) != answer(10, 5) != answer(11, 4)
+    got = answer(9, 8)
+    # 17 Sitzungen, aber die Summe ist die der Zeilen: „mindestens 15“ daneben verriete, dass 5 bis 8 fehlen
+    assert [v["count"] for v in got["versions"]] == [5, 5] and got["active"] == got["supported"] == 10
 
 
 def test_platforms_reveal_nothing_about_each_other():
@@ -196,6 +210,7 @@ def test_platforms_reveal_nothing_about_each_other():
             assert got[key] == sum(a[key] for a in alone)
         assert got["active"] == sum(v["count"] or 0 for v in got["versions"])
         assert not [x for x in got["versions"] + got["systems"] if x["count"] is not None and x["count"] < 5]
+        assert not [n for n in (got["active"], got["supported"], got["unknown"]) if n % STEP]
 
 
 # ---------------------------------------------------------------- Fehlerberichte
