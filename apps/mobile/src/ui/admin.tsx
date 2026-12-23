@@ -157,6 +157,8 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
           ? [{ href: '/admin/integrationen', testID: 'admin-integrations', icon: Plug, label: tr('admin.home.integrations'), help: tr('admin.home.integrationsSub') }]
           : []),
         ...(gcal ? [{ href: '/admin/google-kalender', testID: 'admin-gcal', icon: CalendarDays, label: tr('admin.home.gcal'), help: tr('admin.home.gcalSub', { events }) }] : []),
+        { href: '/admin/fehlerberichte', testID: 'admin-problem-reports', icon: TriangleAlert, label: tr('diag.admin.title'), help: tr('diag.admin.help') },
+        { href: '/admin/system', testID: 'admin-system', icon: Settings, label: tr('diag.system.title'), help: tr('diag.system.help') },
         { href: '/admin/protokoll', testID: 'admin-audit', icon: History, label: tr('admin.home.audit'), help: tr('admin.home.auditSub') },
       ],
     },

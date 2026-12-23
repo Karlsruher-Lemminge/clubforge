@@ -10,6 +10,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Push-Gateway für iPhone und Android** ([Push-Gateway](docs/betrieb/push-gateway.md)): Das Gateway stellt Mitteilungen
   jetzt auch über Apple (APNs) und Google (FCM) zu. Die Inhalte bleiben verschlüsselt, das Gateway kann sie nicht lesen.
   Apple-Schlüssel und Firebase-Projekt braucht nur, wer das Gateway betreibt; Vereine tragen nur seine Adresse ein.
+- **Mitteilungen in der iPhone- und Android-App**, Ende-zu-Ende-verschlüsselt, auch mit mehreren Vereinen. Sichtbar erst,
+  wenn das Push-Gateway des Vereins sie anbietet.
+- **Zahl am iPhone-Symbol:** Sie zählt ungelesene Nachrichten und Glocken-Einträge aller Vereine.
+- **Fehler melden** unter „Über die App“, auch von der neuen Fehlerseite aus, die einen leeren Bildschirm ersetzt. Vor dem
+  Senden steht dort genau, was an die Vereins-Admins geht. Ein ausführliches Protokoll lässt sich einschalten; es bleibt
+  auf dem Gerät und endet nach 7 Tagen.
+- **Verwaltung › Fehlerberichte und Verwaltung › System:** gemeldete Fehler und die Versionen im Einsatz, ohne Namen.
 - **App für den App Store vorbereitet:** Links zu Datenschutz, Hilfe und Nutzungsbedingungen, „Demo ansehen“ und die
   Zustimmung zu den Nutzungsbedingungen vor der ersten Anmeldung (je nach Build).
 - **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
@@ -27,9 +34,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   doppelt. Eine Wiederholung entfällt, wenn die Nachricht inzwischen gelesen ist oder eine neuere sie ersetzt hat.
 - **Sitzung im Browser:** Das Cookie heißt jetzt `__Host-cf_session`. Bestehende Anmeldungen bleiben. Wer von 0.8 auf 0.7
   zurückgeht, muss sich im Browser neu anmelden und verliert dort noch nicht gesendete Änderungen;
-  `update.sh --rollback` warnt davor.
+  `update.sh --rollback` warnt davor und beendet dabei die Web-Sitzungen, die seit dem Update benutzt wurden; die Apps
+  bleiben angemeldet.
 - **Anmeldung:** Der Link per Mail lässt sich nicht abschalten, solange Google oder Microsoft aktiv ist. Die
   Verwaltung warnt, wenn einer davon aktiv ist, der Server aber keine Mails verschickt.
+- **Desktop-App:** Fehlermeldungen der Oberfläche stehen nicht mehr ungeschwärzt im Log.
 - **Datenschutz bei Push:** Push-Dienste erkennen nicht mehr, welche Geräte zur selben Unterhaltung gehören.
 
 ### Behoben
