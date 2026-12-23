@@ -97,14 +97,15 @@ $$
     AND p.status = 'enabled' AND m.status = 'active' AND m.app_blocked_at IS NULL AND m.app_deletion_at IS NULL
 $$;
 
--- Gültige Zustimmung; mit p_background nur eine, die auch ohne offene Seite gilt. In der Bedenkzeit nach dem Löschen
--- des App-Kontos (0050) ruht sie: Die Zeile bleibt für den Fall, dass die Person das Konto wiederherstellt.
+-- Gültige Zustimmung; mit p_background nur eine, die auch ohne offene Seite gilt. Bei einer App-Sperre (0021) und
+-- in der Bedenkzeit nach dem Löschen des App-Kontos (0050) ruht sie: Die Zeile bleibt für den Fall, dass die Person
+-- zurückkommt.
 CREATE FUNCTION cf_plugin_consent(p_plugin uuid, p_member uuid, p_scope text, p_background boolean) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
   SELECT EXISTS (SELECT 1 FROM plugin_consent WHERE plugin_id = p_plugin AND member_id = p_member AND scope = p_scope
                  AND (background OR NOT p_background) AND (expires_at IS NULL OR expires_at > now()))
-    AND EXISTS (SELECT 1 FROM member WHERE id = p_member AND app_deletion_at IS NULL)
+    AND EXISTS (SELECT 1 FROM member WHERE id = p_member AND app_blocked_at IS NULL AND app_deletion_at IS NULL)
 $$;
 
 -- Plugins aus Sicht der handelnden Person: eingeschaltete, dazu abgeschaltete, die noch etwas über sie wissen

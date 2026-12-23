@@ -619,3 +619,33 @@ def test_lesen_verlangt_das_recht(owner, api, slug):  # noqa: F811
     insert(owner, example("auslagen", slug), [])
     for path, params in (("/events", span()), ("/members", {"query": "ab"}), ("/groups", {})):
         assert code(api("GET", path, params=params)) == (403, "missing_scope"), path
+
+
+def test_bedenkzeit_beendet_den_zugang_und_die_zustimmung_kommt_zurueck(owner, client, slug):  # noqa: F811
+    """App-Konto gelöscht (0050): kein Token, keine neue Zustimmung. Nach dem Wiederherstellen und einer neuen Anmeldung
+    geht es ohne neue Frage weiter."""
+    insert(owner, example("auslagen", slug), ["identity:name"])
+    pia = PERSONAS["pia"]
+
+    def login() -> dict:
+        return {"Cookie": f"{auth.SESSION_COOKIE}={auth.create_session(pia, 'web')[1]}", "X-CF-CSRF": "1"}
+
+    def deleted(at: str) -> None:
+        with owner.begin() as c:
+            c.execute(text(f"UPDATE member SET app_deletion_at = {at} WHERE id = :m"), {"m": pia})
+
+    def ask(headers: dict) -> list[int]:
+        body = {"grants": [{"scope": "identity"}, {"scope": "identity:name"}]}
+        return [client.post(f"/api/v1/plugins/{slug}/token", headers=headers).status_code,
+                client.put(f"/api/v1/plugins/{slug}/consent", headers=headers, json=body).status_code]
+
+    h = login()
+    assert ask(h) == [403, 200]  # erst ohne Zustimmung
+    assert ask(h) == [200, 200]
+    deleted("now()")
+    try:
+        for headers in (h, login()):  # die alte Sitzung und eine neue Anmeldung in der Bedenkzeit
+            assert all(s in (401, 403) for s in ask(headers))
+    finally:
+        deleted("NULL")
+    assert client.post(f"/api/v1/plugins/{slug}/token", headers=login()).status_code == 200
