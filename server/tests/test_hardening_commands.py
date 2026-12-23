@@ -242,7 +242,7 @@ def test_command_names_the_owner_of_the_device_data(client):
     assert send(MIA, None).status_code == 202
 
 
-def test_every_endpoint_checks_the_person_the_tab_shows(client):
+def test_every_endpoint_checks_the_person_the_tab_shows(client, owner):
     """Der Tab zeigt noch Mia, das Cookie gehört inzwischen Ada: 409 auf jedem Weg, und nichts ist geschehen."""
     session = {"Authorization": f"Bearer {token_for(ADA)}"}
     calls = [("POST", "/api/v1/me/app-deletion", {"json": {}}),
@@ -256,7 +256,7 @@ def test_every_endpoint_checks_the_person_the_tab_shows(client):
              ("POST", "/api/v1/auth/logout", {})]
 
     def state():
-        with owner_tx() as conn:
+        with owner.begin() as conn:
             return conn.execute(text("""SELECT m.app_deletion_at, (SELECT count(*) FROM file WHERE uploaded_by = m.id),
                 (SELECT count(*) FROM audit_log), (SELECT count(*) FROM session s
                     WHERE s.member_id = m.id AND s.revoked_at IS NOT NULL)

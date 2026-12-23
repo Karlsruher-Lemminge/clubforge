@@ -261,12 +261,21 @@ test('Der Tab zeigt noch Mia, das Cookie gehört Paula: „App-Konto löschen“
     await page.goto('/profil/konto-loeschen');
     await page.getByTestId('app-account-start').click();
     await expect(page.getByTestId('app-account-confirm')).toBeVisible();
+    // Hier soll der Aufruf selbst den Wechsel bemerken, nicht vorher die Frage nach dem Token
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/api/v1/auth/token', async (route) => {
+      await held;
+      await route.continue();
+    });
     await ctx.clearCookies();
     await ctx.addCookies(await paula.context().cookies());
     const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/me/app-deletion'));
     const reloaded = page.waitForEvent('load', { timeout: 60_000 });
     await page.getByTestId('app-account-confirm').click();
-    expect((await answered).status()).toBe(409);
+    const status = (await answered).status();
+    release();
+    expect(status).toBe(409);
     await reloaded; // der Tab wechselt zu Paula
     await expect(page.getByTestId('app-account-start')).toBeVisible({ timeout: 60_000 });
     expect([await deletedAt(ID), await deletedAt(mia.id)]).toEqual([null, null]);
@@ -324,8 +333,8 @@ test('Jeder angemeldete Aufruf im Web nennt die Person, die der Tab zeigt', asyn
   const [ada] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.ada]);
   const named = new Set<string>();
   const missing = new Set<string>();
-  // Ohne Anmeldung erreichbar oder (Token) die Frage, wem die Sitzung gehört
-  const open = /\/api\/v1\/(auth\/(token|config|jwks)|manifest|branding\/|status|maintenance)/;
+  // Ohne Anmeldung erreichbar, signierte Bild-Adressen oder (Token) die Frage, wem die Sitzung gehört
+  const open = /\/api\/v1\/(auth\/(token|config|jwks)|manifest|branding\/|status|maintenance|files\/[^/]+\/raw)/;
   page.on('request', (r) => {
     const path = new URL(r.url()).pathname;
     if (!path.startsWith('/api/v1/') || open.test(path)) return;
@@ -339,7 +348,8 @@ test('Jeder angemeldete Aufruf im Web nennt die Person, die der Tab zeigt', asyn
   try {
     for (const path of ['/admin/mitglieder', '/admin/protokoll', '/admin/anmeldung', '/profil/geraete', '/profil/daten', '/profil/anmeldewege', '/profil/konto-loeschen']) {
       await page.goto(path);
-      await page.waitForLoadState('networkidle').catch(() => undefined);
+      await expect(page.locator('[data-testid="nav-heute"]:visible')).toBeVisible({ timeout: 60_000 });
+      await page.waitForTimeout(1500); // Aufrufe der Seite; „networkidle“ gibt es wegen des Syncs nicht
     }
     await page.goto('/admin/verein');
     await expect(page.getByTestId('brand-logos')).toBeVisible({ timeout: 60_000 });
