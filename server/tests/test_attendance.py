@@ -233,6 +233,36 @@ def test_deviating_responsible_changes_while_marking(owner, api_engine, change, 
     assert readers(owner, api_engine, oid) - {ADA} == expected
 
 
+@pytest.mark.parametrize("moved", [False, True])
+@pytest.mark.parametrize(("first", "expected"), [
+    ("DELETE FROM event_responsible WHERE event_id = :e", {ADA}),
+    ("UPDATE event_responsible SET member_id = :ole WHERE event_id = :e", {ADA, OLE}),
+    ("DELETE FROM occurrence_responsible WHERE occurrence_id = :o", {ADA, TOM}),
+])
+def test_rights_change_while_rights_change(owner, api_engine, first, expected, moved):
+    """Verantwortung und Admin-Recht wechseln gleichzeitig: Der zweite darf nicht mit dem alten Stand des ersten
+    überschreiben. Auch bei einem verlegten Termin, der erst noch kommt."""
+    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    with owner.begin() as c:
+        insert(c, oid, MIA)
+        eid = c.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": oid}).scalar_one()
+        if "occurrence_responsible" in first:
+            c.execute(text("INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (:i, :o, :m)"),
+                      {"i": uuid7(), "o": oid, "m": EVA})
+        if moved:
+            c.execute(text("""UPDATE occurrence SET start_at = now() + interval '5 days',
+                                end_at = now() + interval '5 days 1 hour' WHERE id = :o"""), {"o": oid})
+        c.execute(text("UPDATE member SET is_club_admin = true WHERE id = :m"), {"m": PIA})
+    p = {"e": eid, "o": oid, "ole": OLE}
+    try:
+        race(owner, lambda c: c.execute(text(first), {k: v for k, v in p.items() if f":{k}" in first}),
+             lambda c: c.execute(text("UPDATE member SET is_club_admin = false WHERE id = :m"), {"m": PIA}))
+        assert readers(owner, api_engine, oid) == expected
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET is_club_admin = false WHERE id = :m"), {"m": PIA})
+
+
 def test_event_deleted_while_marking(owner):
     oid = make(owner, now() - 2 * HOUR, visibility="club")
     race(owner, lambda c: (lock(c, oid), insert(c, oid, MIA)),

@@ -165,13 +165,28 @@ BEGIN
 END
 $$;
 
+-- Für Rechtewechsel über viele Termine: erst die Termine, die Einträge haben oder gerade bekommen können, dann das
+-- Gegenstück zu cf_trg_attendance_insert (Reihenfolge wie `attendance.set`). Ohne die Termine überschriebe ein
+-- gleichzeitiger Wechsel der Verantwortlichen die Zielgruppe mit einem veralteten Stand
+CREATE FUNCTION cf_lock_attendance() RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  PERFORM 1 FROM occurrence o
+  WHERE o.in_window AND (o.start_at < now() + interval '1 hour'
+                         OR EXISTS (SELECT 1 FROM attendance a WHERE a.occurrence_id = o.id))
+  ORDER BY o.id FOR NO KEY UPDATE;
+  PERFORM pg_advisory_xact_lock(hashtext('cf_attendance_admin'));
+END
+$$;
+
 -- Vereins-Admin geworden, abgegeben oder ausgetreten. Nur im Sync-Fenster: Außerhalb liest kein Stream `aud_members`;
 -- kommt ein Termin zurück, frischt `occurrence_attendance` auf (60.000 Einträge dauerten sonst ~10 s)
 CREATE FUNCTION cf_trg_attendance_admin() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtext('cf_attendance_admin'));  -- Gegenstück in cf_trg_attendance_insert
+  PERFORM cf_lock_attendance();
   PERFORM cf_refresh_attendance(o)
   FROM (SELECT DISTINCT occurrence_id AS o FROM attendance WHERE in_window ORDER BY 1) x;
   RETURN NULL;
@@ -181,7 +196,7 @@ $$;
 REVOKE ALL ON FUNCTION cf_my_attendance_occurrence_ids(), cf_occurrence_has_attendance(uuid),
   cf_attendance_audience(uuid), cf_refresh_attendance(uuid), cf_trg_attendance_insert(), cf_trg_attendance_occurrence(),
   cf_trg_attendance_event(), cf_trg_attendance_event_responsible(), cf_trg_attendance_occurrence_responsible(),
-  cf_trg_attendance_admin() FROM PUBLIC, cf_api, cf_worker;
+  cf_lock_attendance(), cf_trg_attendance_admin() FROM PUBLIC, cf_api, cf_worker;
 GRANT EXECUTE ON FUNCTION cf_my_attendance_occurrence_ids() TO cf_api;
 -- auch der Worker: Er gleicht Serien ab (events.existing)
 GRANT EXECUTE ON FUNCTION cf_occurrence_has_attendance(uuid) TO cf_api, cf_worker;
@@ -240,6 +255,6 @@ DROP TRIGGER occurrence_attendance ON occurrence;
 DROP TABLE attendance_total, attendance_withdrawn, attendance;
 DROP FUNCTION cf_trg_attendance_admin(), cf_trg_attendance_occurrence_responsible(),
   cf_trg_attendance_event_responsible(), cf_trg_attendance_event(), cf_trg_attendance_occurrence(),
-  cf_trg_attendance_insert(), cf_refresh_attendance(uuid), cf_attendance_audience(uuid),
+  cf_trg_attendance_insert(), cf_lock_attendance(), cf_refresh_attendance(uuid), cf_attendance_audience(uuid),
   cf_occurrence_has_attendance(uuid), cf_my_attendance_occurrence_ids();
 """)
