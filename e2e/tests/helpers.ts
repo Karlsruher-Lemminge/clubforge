@@ -438,3 +438,17 @@ export async function swapSession(ctx: BrowserContext, persona: Persona) {
   await ctx.clearCookies();
   await ctx.addCookies((JSON.parse(fs.readFileSync(authFile(persona), 'utf8')) as { cookies: Parameters<BrowserContext['addCookies']>[0] }).cookies);
 }
+
+/**
+ * Hält die Frage nach dem Token fest, bis die gelieferte Funktion sie freigibt. Nach `swapSession` bemerkt so der Aufruf
+ * selbst den Personenwechsel; sonst lädt der Tab manchmal vorher neu, und seine Antwort fehlt.
+ */
+export async function holdToken(page: Page): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/v1/auth/token', async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}

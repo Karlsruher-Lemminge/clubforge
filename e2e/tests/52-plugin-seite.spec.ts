@@ -2,7 +2,7 @@ import { crc32 } from 'node:zlib';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { expectLayout, openApp, ownerSql, swapSession } from './helpers';
+import { expectLayout, holdToken, openApp, ownerSql, swapSession } from './helpers';
 
 /** ZIP ohne Kompression; das E2E-Image hat kein Werkzeug dafür */
 function zip(files: Record<string, string>): Buffer {
@@ -404,13 +404,7 @@ for (const offen of [true, false])
         await expect(p.getByTestId('plugin-consent')).toContainText('Deinen Namen');
         await expect(p.getByTestId('plugin-consent-allow')).toBeEnabled({ timeout: 15_000 });
       }
-      // Der Aufruf selbst soll den Wechsel bemerken, nicht vorher die Frage nach dem Token
-      let release = () => {};
-      const held = new Promise<void>((r) => (release = r));
-      await p.route('**/api/v1/auth/token', async (route) => {
-        await held;
-        await route.continue();
-      });
+      const release = await holdToken(p);
       await swapSession(ctx, 'ole');
       const answer = p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes(`/plugins/${slug}/${offen ? 'consent' : 'token'}`));
       if (offen) await p.getByTestId('plugin-consent-allow').click();

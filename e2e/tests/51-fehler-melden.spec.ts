@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import fs from 'node:fs';
 
-import { authFile, openApp, ownerSql, PERSONAS, synced } from './helpers';
+import { authFile, holdToken, openApp, ownerSql, PERSONAS, synced } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
@@ -137,11 +137,14 @@ test('Alter Tab: Bericht der vorigen Person wird abgelehnt und beginnt neu', asy
     await page.goto('/profil/fehler-melden');
     await expect(page.getByTestId('report-from')).toContainText('Mia');
     await page.getByTestId('report-note').fill(NOTE);
+    const release = await holdToken(page);
     await ctx.clearCookies();
     await ctx.addCookies((JSON.parse(fs.readFileSync(authFile('tom'), 'utf8')) as { cookies: Parameters<typeof ctx.addCookies>[0] }).cookies);
     const answer = page.waitForResponse((r) => r.url().endsWith('/api/v1/problem-reports'));
     await page.getByTestId('report-send').click();
-    expect((await answer).status()).toBe(409);
+    const status = (await answer).status();
+    release();
+    expect(status).toBe(409);
     // Der Tab wechselt sofort zu Tom und lädt neu (SPEC-v2 § 2.5)
     await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
     await expect(page.getByTestId('report-note')).toHaveValue('');

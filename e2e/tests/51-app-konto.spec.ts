@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
-import { answer, fixtureId, gotoCalendar, keepStandardDisplay, openApp, openOccurrence, ownerSql, PERSONAS, swapSession } from './helpers';
+import { answer, fixtureId, gotoCalendar, holdToken, keepStandardDisplay, openApp, openOccurrence, ownerSql, PERSONAS, swapSession } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
@@ -261,13 +261,7 @@ test('Der Tab zeigt noch Mia, das Cookie gehört Paula: „App-Konto löschen“
     await page.goto('/profil/konto-loeschen');
     await page.getByTestId('app-account-start').click();
     await expect(page.getByTestId('app-account-confirm')).toBeVisible();
-    // Hier soll der Aufruf selbst den Wechsel bemerken, nicht vorher die Frage nach dem Token
-    let release = () => {};
-    const held = new Promise<void>((r) => (release = r));
-    await page.route('**/api/v1/auth/token', async (route) => {
-      await held;
-      await route.continue();
-    });
+    const release = await holdToken(page);
     await ctx.clearCookies();
     await ctx.addCookies(await paula.context().cookies());
     const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/me/app-deletion'));
