@@ -23,7 +23,7 @@ import { useI18n } from '../i18n';
 import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
 import { setAppBadge, useShellUpdate } from '../pwa';
 import { useSession } from '../session';
-import { Logo } from './brand';
+import { Logo, LogoTile } from './brand';
 import { ClubLinks } from './club-links';
 import { ClubSwitcher } from './club-switcher';
 import { NoticeBanners, useMaintenance } from './banners';
@@ -222,7 +222,7 @@ function Brand({ t, size, compact }: { t: Theme; size: number; compact?: boolean
   const content = compact ? (
     <View style={styles.brand}>
       {brand.logo ? (
-        <Logo size={size} />
+        <LogoTile size={size} />
       ) : (
         <View style={[styles.mark, { width: size, height: size, backgroundColor: t.dark ? t.surface2 : t.navy }]}>
           <Text testID="brand-name" style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.dark ? t.text : t.onNavy }}>
@@ -234,7 +234,7 @@ function Brand({ t, size, compact }: { t: Theme; size: number; compact?: boolean
     </View>
   ) : (
     <View style={styles.brand}>
-      <Logo size={size} />
+      {t.navy === t.bg ? <LogoTile size={size} /> : <Logo size={size} />}
       <Text
         testID="brand-name"
         accessibilityRole="header"

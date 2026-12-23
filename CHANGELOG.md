@@ -107,7 +107,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   jeder Anmeldeweg fehlt.
 - **Anmeldewege löschen:** Beim Lösen einer Verknüpfung im Profil und beim Löschen eines Anmeldewegs in der Verwaltung
   zeigt die App keinen Fehler mehr, obwohl es geklappt hat.
-- **Erster Start:** Ein weißes Vereinslogo ist auf der Auswahl der Darstellung und in der Einführung wieder zu sehen.
+- **Vereinslogo:** Ein weißes Logo ist auch auf hellem Grund zu sehen (Kopfzeile, „Minimalistisch“, erster Start).
 - **Neuigkeiten, Termine und Info-Seiten:** Der Genderstern bleibt stehen. Bisher wurde aus „Läufer\*innen und
   Trainer\*innen“ teilweise kursiver Text ohne Sterne. Listen behalten ihre Nummern, „3. Januar“ wird nicht mehr zu
   „1. Januar“.

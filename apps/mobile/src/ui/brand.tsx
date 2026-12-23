@@ -28,13 +28,13 @@ export function Logo({ size }: { size: number }) {
   return logo ? <LogoImage uri={logo} size={size} /> : null;
 }
 
-/** Das Logo auf hellem Seitengrund: auf dunkler Kachel, weil es oft weiß ist und sonst verschwindet. */
+/** Das Logo auf dem Seitenhintergrund: im Hellen auf dunkler Kachel, weil es für dunklen Grund gedacht (oft weiß) ist. */
 export function LogoTile({ size }: { size: number }) {
-  const { logo } = useBranding();
+  const { logo, colors } = useBranding(); // nicht `t.navy`: „Minimalistisch“ setzt es auf den Seitenhintergrund
   const t = useTheme();
-  if (!logo) return null;
+  if (!logo || t.dark) return <Logo size={size} />;
   return (
-    <View testID="logo-tile" style={{ width: size, height: size, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <View testID="logo-tile" style={{ width: size, height: size, borderRadius: RADIUS, backgroundColor: colors.light.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <LogoImage uri={logo} size={Math.round(size * 0.85)} />
     </View>
   );
