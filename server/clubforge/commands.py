@@ -413,10 +413,11 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
                 if hook := OUTCOME_HOOKS.get(name):
                     hook(conn, actor, cmd, idempotency_key, result if status == 202 else None, problem)
                 result = json.loads(json.dumps(result, default=str))
+                stored = problem.logged.body() if problem and problem.logged else result
                 conn.execute(
                     text("""INSERT INTO command_log (id, member_id, name, status_code, result)
                             VALUES (:id, :m, :n, :s, CAST(:r AS jsonb))"""),
-                    {"id": idempotency_key, "m": actor, "n": name, "s": status, "r": json.dumps(result)},
+                    {"id": idempotency_key, "m": actor, "n": name, "s": status, "r": json.dumps(stored)},
                 )
             return status, result
         except IntegrityError:

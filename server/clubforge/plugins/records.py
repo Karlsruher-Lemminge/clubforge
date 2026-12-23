@@ -352,16 +352,20 @@ def _for_others(who: Who, c: Collection, owner: Owner) -> bool:
 def _check_words(conn: Connection, who: Who, c: Collection, owner: Owner, data: dict, old: Record | None,
                  from_app: bool) -> None:
     """Wortfilter, nur für neue und geänderte Texte: Sonst ließe sich ein alter Eintrag nicht mehr bearbeiten, wenn der
-    Verein ein Wort ergänzt. Welches Wort es war, erfährt nur die App; die Liste geht das Plugin nichts an."""
+    Verein ein Wort ergänzt. Welches Wort es war, erfährt nur die App, nicht das Plugin und nicht `command_log`."""
     if not _for_others(who, c, owner):
         return
     before = set() if old is None else set(free_texts(c.schema_, old.data))
     try:
         wordfilter.check(conn, *(t for t in free_texts(c.schema_, data) if t not in before))
     except Problem as e:
-        if from_app or e.code != "blocked_word":
+        if e.code != "blocked_word":
             raise
-        raise Problem(422, "blocked_word", "Der Text enthält ein Wort, das hier nicht erlaubt ist") from None
+        bare = Problem(422, "blocked_word", "Der Text enthält ein Wort, das hier nicht erlaubt ist")
+        if not from_app:
+            raise bare from None
+        e.logged = bare
+        raise
 
 
 def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> None:

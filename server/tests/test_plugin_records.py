@@ -1141,10 +1141,12 @@ def in_log(owner) -> int:
 def test_wortfilter_nennt_das_wort_nur_der_app(client, owner, as_api, slug, plugin, words):  # noqa: F811
     group = {"type": "rudel", "id": str(SCHWIMMEN)}
     before = in_log(owner)
-    r = command(client, MIA, {"plugin": slug, "collection": "notiz", "id": str(uuid7()), "owner_type": "club",
-                              "data": {"text": BAD}})
+    key, form = uuid7(), {"plugin": slug, "collection": "notiz", "id": str(uuid7()), "owner_type": "club",
+                          "data": {"text": BAD}}
+    r = command(client, MIA, form, key)
     assert problem(r) == BLOCKED and "„Quaxel“" in r.json()["detail"]
-    assert in_log(owner) == before + 1  # die Antwort an die App, wie bei Nachrichten
+    r = command(client, MIA, form, key)  # aus command_log
+    assert problem(r) == BLOCKED and "quaxel" not in r.text.lower()
     app = {"ids": "member"}
     r = call(client, TOM, "POST", slug, "liste", params=app, json={"owner": group, "data": {"text": BAD}})
     assert problem(r) == BLOCKED and "„Quaxel“" in r.json()["detail"]
@@ -1155,7 +1157,7 @@ def test_wortfilter_nennt_das_wort_nur_der_app(client, owner, as_api, slug, plug
         for r in (call(client, who, "POST", slug, "liste", json={"owner": group, "data": {"text": BAD}}),
                   call(client, who, "PUT", slug, f"liste/{fine['id']}", json={"data": {"text": BAD}})):
             assert problem(r) == BLOCKED and "quaxel" not in r.text.lower()
-    assert in_log(owner) == before + 1
+    assert in_log(owner) == before
 
 
 def test_wortfilter_gilt_nur_fuer_texte_von_personen_an_andere(client, owner, slug, plugin, words):  # noqa: F811
