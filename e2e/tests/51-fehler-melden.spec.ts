@@ -142,7 +142,7 @@ test('Alter Tab: Bericht der vorigen Person wird abgelehnt und beginnt neu', asy
     const answer = page.waitForResponse((r) => r.url().endsWith('/api/v1/problem-reports'));
     await page.getByTestId('report-send').click();
     expect((await answer).status()).toBe(409);
-    await expect(page.getByTestId('report-restarted')).toBeVisible();
+    // Der Tab wechselt sofort zu Tom und lädt neu (SPEC-v2 § 2.5)
     await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
     await expect(page.getByTestId('report-note')).toHaveValue('');
     expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);
