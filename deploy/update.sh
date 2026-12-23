@@ -5,8 +5,10 @@
 #   deploy/update.sh                    auf die neueste Version (Tag "latest")
 #   deploy/update.sh --version 0.3.0    auf eine bestimmte Version
 #   deploy/update.sh --rollback         zurück auf die vorige Version (Image und Betriebsdateien)
-# Weitere Optionen: --no-backup (nicht empfohlen), --downgrade (beim Rollback die Datenbank per alembic downgrade
-# zurücksetzen; ohne die Option bleibt sie stehen oder wird aus dem Backup wiederhergestellt, siehe Ausgabe),
+# Lag eine Migration dazwischen, braucht --rollback eins von beiden, sonst bricht es ab, ohne etwas zu ändern:
+#   --downgrade      die Datenbank per alembic downgrade zurücksetzen
+#   --with-backup    nur umschalten; danach das Backup von vor dem Update mit deploy/restore.sh einspielen
+# Weitere Optionen: --no-backup (nicht empfohlen),
 # --announce DAUER (z. B. 10m): vorher ein Wartungsfenster ab jetzt + DAUER anlegen und so lange warten, damit die Apps es
 # synchronisieren; nach einem erfolgreichen Update wird es beendet, sonst um 30 Minuten verlängert (deploy/maintenance.sh).
 # --announce-window DAUER: Länge des Fensters (Standard 30m).
@@ -17,7 +19,7 @@
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-version="" ref="" rollback=0 backup=1 downgrade=0 announce="" window=30m maint_id=""
+version="" ref="" rollback=0 backup=1 downgrade=0 with_backup=0 announce="" window=30m maint_id=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--version) version="${2:?Version fehlt}"; version="${version#v}"; shift ;;
@@ -25,13 +27,16 @@ while [ $# -gt 0 ]; do
 	--rollback) rollback=1 ;;
 	--no-backup) backup=0 ;;
 	--downgrade) downgrade=1 ;;
+	--with-backup) with_backup=1 ;;
 	--announce) announce="${2:?Dauer fehlt (z. B. 10m)}"; shift ;;
 	--announce-window) window="${2:?Dauer fehlt (z. B. 45m)}"; shift ;;
-	-h | --help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	-h | --help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) die "Unbekannte Option: $1" ;;
 	esac
 	shift
 done
+[ "$downgrade$with_backup" != 11 ] || die "--downgrade und --with-backup schließen sich aus"
+[ "$with_backup" = 0 ] || [ "$rollback" = 1 ] || die "--with-backup gilt nur mit --rollback"
 minutes() { # minutes <Dauer> <Option>: 10m, 2h oder 10 (Minuten) als Minuten
 	[[ "$1" =~ ^([0-9]+)([mh]?)$ ]] || die "Ungültige Dauer für $2: $1 (z. B. 10m oder 1h)"
 	if [ "${BASH_REMATCH[2]}" = h ]; then echo $((10#${BASH_REMATCH[1]} * 60)); else echo $((10#${BASH_REMATCH[1]})); fi
@@ -44,8 +49,11 @@ if [ -n "$announce" ]; then
 fi
 need_env
 need_cmd docker
-env_fill_secrets
-env_migrate_zitadel
+# Nicht beim Rollback: Bricht er ab, soll auch die .env unverändert sein; die alte Version braucht die Ergänzungen nicht
+if [ "$rollback" = 0 ]; then
+	env_fill_secrets
+	env_migrate_zitadel
+fi
 state="$DEPLOY_DIR/.update-state"
 alembic_now() { dc run --rm -T --no-deps migrate alembic current 2>/dev/null | awk '/^[0-9a-z_]+/ {print $1; exit}'; }
 semver_re='^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
@@ -54,20 +62,93 @@ semver_re='^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
 cv="$(docker compose version --short 2>/dev/null || echo 0)"
 [ "$(printf '%s\n2.24.0\n' "${cv#v}" | sort -V | head -n 1)" = "2.24.0" ] || die "Docker Compose $cv ist zu alt (mindestens 2.24 nötig)"
 
-db_hint() { # db_hint <alembic vorher> <alembic jetzt> <Backup>
-	if [ -n "$1" ] && [ "$1" != "$2" ]; then
-		if [ "$downgrade" = 1 ]; then
-			log "Datenbank auf $1 zurücksetzen (alembic downgrade) …"
-			dc run --rm -T migrate alembic downgrade "$1"
-		else
-			warn "Die Datenbank steht auf ${2:-?}, die alte Version erwartet $1."
-			warn "Entweder erneut mit --downgrade aufrufen (Datenbankstand wird per alembic zurückgesetzt) oder das Backup"
-			warn "von vor dem Update einspielen: deploy/restore.sh --identity SCHLÜSSEL ${3:-<Backup>}"
-		fi
-	fi
+older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
+
+pause() { # im Terminal Zeit zum Abbrechen lassen
+	[ -t 0 ] || return 0
+	warn "Weiter in 10 Sekunden, Abbruch mit Strg+C …"
+	sleep 10
 }
 
-older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
+restore_cmd() { echo "deploy/restore.sh --identity SCHLÜSSEL ${prev_backup:-<Backup>}"; }
+
+# Vor jeder Änderung aufrufen: Liegt eine Migration dazwischen, startet die alte Version mit dieser Datenbank nicht. Ohne
+# Entscheidung bleibt deshalb alles, wie es ist. Ein unbekannter Stand hält nicht auf: Der Rückweg muss auch gehen, wenn
+# die Datenbank oder das neue Image nicht antwortet.
+db_guard() {
+	if waits_for_backup && { [ -z "$prev_backup" ] || [ ! -d "$prev_backup" ]; }; then
+		warn "Das Backup fehlt: ${prev_backup:-beim letzten Update wurde keins angelegt}. Ohne Backup startet die alte Version nach dem"
+		warn "Umschalten nicht. Nur weitermachen, wenn es ein anderes von vor dem Update gibt (z. B. aus dem Objektspeicher)."
+		pause
+	fi
+	if [ -z "$prev_alembic" ] || [ -z "$now_alembic" ]; then
+		warn "Ob das Update die Datenbank verändert hat, lässt sich nicht feststellen. Startet die alte Version danach nicht,"
+		warn "das Backup von vor dem Update einspielen: $(restore_cmd)"
+		return 0
+	fi
+	older "$prev_alembic" "$now_alembic" || return 0
+	[ "$downgrade$with_backup" = 00 ] || return 0
+	warn "Das Update hat die Datenbank verändert ($prev_alembic → $now_alembic), die alte Version startet damit nicht. Zwei Wege:"
+	warn "  deploy/update.sh --rollback --downgrade      Migrationen zurücknehmen, neuere Daten bleiben so weit wie möglich"
+	warn "  deploy/update.sh --rollback --with-backup    umschalten, danach $(restore_cmd)"
+	warn "                                               (alles seit dem Backup geht verloren)"
+	die "Rollback abgebrochen, nichts verändert"
+}
+
+# waits_for_backup: --with-backup gilt immer, außer die Datenbank steht sicher noch auf dem Stand der alten Version
+waits_for_backup() { [ "$with_backup" = 1 ] && { [ -z "$now_alembic" ] || [ "$prev_alembic" != "$now_alembic" ]; }; }
+
+# Vor dem Wechsel aufrufen: Nur das neuere Image kennt die Migrationen, die zurückgenommen werden. Mit dem alten endet
+# alembic mit „Can't locate revision“.
+db_downgrade() {
+	[ "$downgrade" = 1 ] && [ -n "$prev_alembic" ] && [ "$prev_alembic" != "$now_alembic" ] || return 0
+	log "Datenbank auf $prev_alembic zurücksetzen (alembic downgrade) …"
+	dc run --rm -T migrate alembic downgrade "$prev_alembic" && return 0
+	# Jede Migration ist eine eigene Transaktion: die schon zurückgenommenen fehlen der laufenden Version jetzt
+	warn "Zurücksetzen gescheitert, die Version bleibt. Ein Teil der Migrationen kann schon zurückgenommen sein; bei der neueren"
+	warn "Version bleiben und sie wieder einspielen (in deploy/): docker compose run --rm migrate"
+	die "Anderer Weg zurück: deploy/update.sh --rollback --with-backup, danach $(restore_cmd)"
+}
+
+# Bei --with-backup nichts starten: Die alte Version käme gegen die neuere Datenbank nicht hoch. Bis zum Einspielen
+# laufen die Dienste der neuen weiter; restore.sh hält sie an und startet die alten.
+finish_with_backup() {
+	waits_for_backup || return 0
+	warn "Umgeschaltet, aber noch nicht fertig: Bis zum Einspielen des Backups laufen die Dienste der neueren Version weiter."
+	warn "Jetzt ausführen: $(restore_cmd)"
+	exit 0
+}
+
+# Scheitert der Rollback ab dem Umschalten, liegt schon das Skript der alten Version da, und ein zweiter --rollback hilft
+# nicht. Deshalb nennt dieser EXIT-Trap die fehlenden Schritte. $switched: leer (nichts getauscht), files
+# (beim Übernehmen der Betriebsdateien), env (Dateien vollständig).
+switched=""
+rollback_steps() {
+	local rc=$? list
+	[ "$rc" != 0 ] || return 0
+	if [ -z "$switched" ]; then
+		warn "Abbruch vor dem Umschalten, die Betriebsdateien sind unverändert. Nach der Behebung denselben Befehl noch einmal aufrufen."
+		return "$rc"
+	fi
+	warn "Abbruch nach dem Umschalten (Exit-Code $rc). Ein weiterer --rollback hilft jetzt nicht. Nach der Behebung in deploy/:"
+	if image_mode; then
+		[ "$switched" != files ] ||
+			warn "  docker run --rm --entrypoint tar $pimg:$prev -C /opt/clubforge/deploy --exclude=./branding -cf - . | tar -xpf -"
+		[ "$(image_name)" = "$pimg" ] || warn "  in .env eintragen: CLUBFORGE_IMAGE=$pimg"
+		[ "$(envget CLUBFORGE_VERSION)" = "$prev" ] || warn "  in .env eintragen: CLUBFORGE_VERSION=$prev"
+	else
+		warn "  docker tag clubforge:rollback $gitimg"
+	fi
+	if waits_for_backup; then
+		warn "  $(restore_cmd)"
+		return "$rc"
+	fi
+	list="$(code_services 2>/dev/null)" || list="api worker pdfrender powersync caddy"
+	warn "  docker compose run --rm --no-deps web"
+	warn "  docker compose up -d"
+	warn "  docker compose up -d --force-recreate $list"
+	return "$rc"
+}
 
 leaves_new_cookie() { # leaves_new_cookie <jetzt> <zurück auf>: Bis 0.7 heißt das Sitzungs-Cookie anders, das neue zählt nicht
 	local from="${1#v}" to="${2#v}"
@@ -79,10 +160,9 @@ warn_web_sessions() { # warn_web_sessions <jetzt> <zurück auf>
 	leaves_new_cookie "$1" "$2" || return 0
 	warn "Zurück von $1 auf $2: Im Browser müssen sich alle neu anmelden, die seit dem Update dort waren."
 	warn "Was dort noch nicht gesendet ist (offline geschrieben), geht dabei verloren. Die Apps auf dem Handy betrifft das nicht."
-	if [ -t 0 ]; then
-		warn "Weiter in 10 Sekunden, Abbruch mit Strg+C …"
-		sleep 10
-	fi
+	# Hier statt beim nächsten Update: Das macht das Skript der alten Version, es kennt diesen Hinweis nicht
+	warn "Vor dem nächsten Update auf 0.8 oder neuer im Browser alles senden lassen: Dann passiert dasselbe noch einmal."
+	pause
 }
 
 # Web-Sitzungen beenden, die seit dem Update benutzt wurden: Ihr Cookie bleibt unter 0.7 im Browser liegen, auch nach dem
@@ -93,7 +173,7 @@ end_web_sessions() { # end_web_sessions <jetzt> <zurück auf>
 	leaves_new_cookie "$1" "$2" || return 0
 	if n="$(dc run --rm -T --no-deps migrate python -m clubforge.admin end-web-sessions --since "$(date -r "$state" +%s)" 2>/dev/null | tail -n 1)" &&
 		[[ "$n" =~ ^[0-9]+$ ]]; then
-		log "Web-Sitzungen beendet: $n"
+		log "Web-Sitzungen beendet: $n, benutzt seit $(date -r "$state" '+%Y-%m-%d %H:%M') (Zeitpunkt des Updates)"
 	else
 		warn "Web-Sitzungen ließen sich nicht beenden. Wer sich unter $2 im Browser abmeldet, kann nach dem nächsten Update wieder"
 		warn "angemeldet sein (docs/versionen.md); auf geteilten Geräten dann die Website-Daten löschen."
@@ -133,6 +213,25 @@ end_maintenance() {
 	return "$rc"
 }
 
+# Dienste neu anlegen, die Code aus dem Image oder eingebundene Dateien nutzen. PowerSync liest sync-config.yaml nur beim
+# Start, und das Caddyfile hängt als einzelne Datei am alten Inode: `up -d` allein ließe beide mit dem alten Stand laufen,
+# neue Sync-Spalten kämen nie an. Immer, auch ohne Änderung (kurzer Neustart). Erst nach der Datenbank aufrufen. Nur
+# Dienste, die es hier gibt: ein genannter Dienst mit abgeschaltetem Profil würde sonst gestartet.
+code_services() { # die Dienste davon, die es hier gibt, in einer Zeile
+	local all s list=""
+	all="$(dc config --services)" || return 1
+	for s in api worker pdfrender powersync $(grep '^powersync-' <<<"$all" || true) caddy; do
+		if grep -qxF -- "$s" <<<"$all"; then list="$list $s"; fi
+	done
+	[ -n "$list" ] && echo "${list# }"
+}
+recreate_services() {
+	local list
+	list="$(code_services)" || die "Dienste nicht lesbar (docker compose config --services)"
+	# shellcheck disable=SC2086 # Dienstnamen, bewusst in Wörter geteilt
+	dc up -d --force-recreate $list
+}
+
 make_backup() { # setzt $backup_dir
 	backup_dir=""
 	if [ "$backup" = 1 ]; then
@@ -157,7 +256,9 @@ if image_mode; then
 		i="$(image_for "$img" "$1")"
 		tmp="$(mktemp -d)"
 		image_extract_deploy "$i:$1" "$tmp" || { rm -rf "$tmp"; die "Betriebsdateien aus $i:$1 nicht lesbar"; }
+		switched="files"
 		deploy_sync "$tmp"
+		switched="env"
 		rm -rf "$tmp"
 		# Docker Hub: Name je Version (clubforgeapp ab 0.7.0, cygnusbn davor)
 		[ "$i" = "$img" ] || { envset CLUBFORGE_IMAGE "$i"; log "Image jetzt $i"; }
@@ -175,16 +276,20 @@ if image_mode; then
 		[ -n "$prev" ] || die "Im gespeicherten Stand fehlt die vorige Version"
 		now_alembic="$(alembic_now || true)"
 		log "Rollback auf $prev (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
+		db_guard
 		warn_web_sessions "$cur" "$prev"
 		pimg="$(image_for "$img" "$prev")"
 		docker image inspect "$pimg:$prev" >/dev/null 2>&1 || docker pull -q "$pimg:$prev" >/dev/null || die "Image $pimg:$prev nicht verfügbar"
 		image_verify "$pimg:$prev" "$prev"
-		end_web_sessions "$cur" "$prev"
+		db_downgrade
+		# nach dem Downgrade (scheitert es, bleiben alle angemeldet), aber noch mit dem neuen Image
+		waits_for_backup || end_web_sessions "$cur" "$prev" # das Backup brächte die Sitzungen ohnehin zurück
+		trap rollback_steps EXIT
 		switch_to "$prev"
-		db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
+		finish_with_backup
 		dc run --rm -T --no-deps web
 		dc up -d --remove-orphans
-		dc up -d --force-recreate api worker pdfrender caddy
+		recreate_services
 		"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || warn "Prüfung meldet Fehler"
 		exit 0
 	fi
@@ -219,7 +324,7 @@ if image_mode; then
 	dc run --rm -T --no-deps web
 	log "Dienste neu starten …"
 	dc up -d --remove-orphans
-	dc up -d --force-recreate api worker
+	recreate_services
 	if "$DEPLOY_DIR/check.sh" --wait 300 --no-dns; then
 		log "Update abgeschlossen: $version"
 	else
@@ -245,7 +350,7 @@ rebuild() { # Image bauen, Webexport erneuern, Dienste neu starten
 	dc run --rm -T --no-deps web
 	log "Dienste neu starten …"
 	dc up -d --remove-orphans
-	dc up -d --force-recreate api worker
+	recreate_services
 }
 
 if [ "$rollback" = 1 ]; then
@@ -255,14 +360,18 @@ if [ "$rollback" = 1 ]; then
 	prev_backup="$(sed -n 's/^backup=//p' "$state")"
 	now_alembic="$(alembic_now || true)"
 	log "Rollback auf $(git_ describe --tags --always "$prev_ref") (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
+	db_guard
 	cur="$(cat "$REPO_DIR/VERSION" 2>/dev/null || true)" prev="$(git_ show "$prev_ref:VERSION" 2>/dev/null || true)"
 	warn_web_sessions "$cur" "$prev"
-	end_web_sessions "$cur" "$prev"
+	db_downgrade
+	waits_for_backup || end_web_sessions "$cur" "$prev"
+	trap rollback_steps EXIT
 	git_ checkout --detach -q "$prev_ref"
+	switched="env"
 	if docker image inspect "clubforge:rollback" >/dev/null 2>&1; then docker tag "clubforge:rollback" "$gitimg"; fi
-	db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
+	finish_with_backup
 	dc run --rm -T --no-deps web
-	dc up -d --force-recreate api worker caddy
+	recreate_services
 	"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || warn "Prüfung meldet Fehler"
 	exit 0
 fi
