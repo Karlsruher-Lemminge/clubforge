@@ -12,6 +12,8 @@
 - **Bild:** neu kodiert als WebP im eigenen Speicher (`file.purpose = 'link_preview'`); ohne S3 nur Text. Trigger
   (0048) leeren die Karte und merken das Bild zum Löschen vor, sobald die Nachricht gelöscht, entfernt oder abgelaufen
   ist.
+- **Gemeldet** (0049): Ab der ersten Meldung der Nachricht trägt die Karte `held`; nur die Autor:in sieht sie weiter.
+- **Wortfilter:** Steht auf der Seite ein gesperrtes Wort, gibt es keine Karte.
 - **Entfernt** die Autor:in die Karte (`message.remove_preview`), bleibt `{"url", "off": true}` stehen, damit sie beim
   Bearbeiten der Nachricht nicht wiederkommt.
 """
@@ -33,7 +35,7 @@ import httpcore
 import httpx
 from sqlalchemy import Connection, text
 
-from . import club_config, files, netguard
+from . import club_config, files, netguard, wordfilter
 from .config import link_preview_extra_hosts, settings
 from .db import engine
 from .errors import Problem
@@ -415,6 +417,10 @@ def run_once(only: list[UUID] | None = None) -> bool:
         else:
             try:
                 card, image = fetch(link)
+                with engine.begin() as conn:
+                    wordfilter.check(conn, card["title"], card.get("description"), card.get("site"))
+            except Problem:
+                card = image = None  # gesperrtes Wort auf der fremden Seite: keine Karte, der Link bleibt
             except NoPreview as e:
                 log.debug("Keine Linkvorschau: %s", e)  # ohne Adresse: sie ist Inhalt der Nachricht
             except Exception as e:  # noqa: BLE001 – eine fremde Seite soll keinen Auftrag wiederholen lassen

@@ -737,7 +737,9 @@ def test_snapshot_of_removed_content_expires(client, owner, world):
 def test_escalation_exactly_once(client, owner, world):
     rid = reported(client, MEMBERS["c"], post(client, MEMBERS["x"], world["channel"], "Pytest-Eskalation"))
     with owner.begin() as c:
-        c.execute(text("UPDATE report SET created_at = now() - interval '49 hours' WHERE id = :r"), {"r": rid})
+        c.execute(text("UPDATE report SET created_at = now() - interval '23 hours' WHERE id = :r"), {"r": rid})
+        assert escalate_reports(c, datetime.now(UTC), only=[rid]) == 0
+        c.execute(text("UPDATE report SET created_at = now() - interval '25 hours' WHERE id = :r"), {"r": rid})
         assert escalate_reports(c, datetime.now(UTC), only=[rid]) == 1
         assert escalate_reports(c, datetime.now(UTC), only=[rid]) == 0
     assert one(owner, "SELECT status FROM report WHERE id = :r", r=rid).status == "escalated"

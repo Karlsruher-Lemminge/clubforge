@@ -91,7 +91,11 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Google-Kalender-Abgleich (Migration 0029): nur Vereins-Admins, nie im Sync
           *GCAL_TABLES,
           # Terminvorschau offener Gruppen (Migration 0032)
-          "event_preview"]
+          "event_preview",
+          # Anwesenheit (Migration 0051); die Zahlen gelöschter Einträge nur auf dem Server
+          "attendance", "attendance_total", "attendance_withdrawn"]
+# Was der Sync von einem ausgeblendeten Bild verrät (Migration 0049): nichts über die Datei
+HELD_COLUMNS = {"id", "owner_type", "owner_id", "kind", "sort", "created_by", "created_at", "review_state"}
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
@@ -255,6 +259,19 @@ class Visibility:
         c = self.ds.rows["commitment"][cid]
         return c["member_id"] == m or self.participants(m, c["occurrence_id"])
 
+    def manages_attendance(self, m: UUID, oid: UUID) -> bool:
+        """Anwesenheit abhaken, Einträge anderer sehen (F-RSVP-06): Verantwortliche des Termins, auch abweichende,
+        und Vereins-Admins, wenn sie den Termin sehen; ein gelöschtes Event hat keine Verantwortlichen mehr
+        (cf_attendance_audience)."""
+        eid = self.ds.rows["occurrence"][oid]["event_id"]
+        live = self.ds.rows["event"][eid]["deleted_at"] is None
+        responsible = live and (m in self.responsibles[eid] or oid in self.occ_responsible[m])
+        return responsible or (self.is_club_admin(m) and self.occurrence(m, oid))
+
+    def attendance(self, m: UUID, aid: UUID) -> bool:
+        a = self.ds.rows["attendance"][aid]
+        return a["member_id"] == m or self.manages_attendance(m, a["occurrence_id"])
+
     def conversation(self, m: UUID, cid: UUID) -> bool:
         """F-CHAT-01: Kanal und Thema wie das Rudel, Event-Chat wie der Termin, Direktnachricht nur Beteiligte."""
         c = self.ds.rows["conversation"][cid]
@@ -352,7 +369,18 @@ class Visibility:
 
     # --- Anhänge und Strecken (Migration 0022): wie ihr Besitzer
 
+    def attachment_held(self, aid: UUID) -> bool:
+        """Gemeldetes oder noch nicht freigegebenes Bild (`attachment.review_state`, Migration 0049)."""
+        return self.ds.rows["attachment"][aid]["review_state"] != "ok"
+
     def attachment(self, m: UUID, aid: UUID) -> bool:
+        """Zeile und Datei: wer den Besitzer sieht; ausgeblendete Bilder nur, wer sie hochgeladen hat. Prüfende lesen
+        sie über die Prüfansicht (`cf_reported_attachments`, `cf_pending_images`), nicht per RLS."""
+        if self.attachment_held(aid) and self.ds.rows["attachment"][aid]["created_by"] != m:
+            return False
+        return self.attachment_owner(m, aid)
+
+    def attachment_owner(self, m: UUID, aid: UUID) -> bool:
         """F-EVT-10, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04: sichtbar, wer den Besitzer sieht; Profilbilder alle."""
         a = self.ds.rows["attachment"][aid]
         o = a["owner_id"]
@@ -367,16 +395,17 @@ class Visibility:
                 return self.news(m, o)
         return True  # member: Profilbild wie das Verzeichnis
 
-    def attachment_synced(self, aid: UUID, vis: dict, occs: set, msgs: set) -> bool:
+    def attachment_synced(self, m: UUID, aid: UUID, occs: set, msgs: set) -> bool:
         """Im Sync wie der Besitzer: Events ohne Fenster, Termine im Fenster oder mit eigener Zusage, Nachrichten im
-        Fenster, Neuigkeiten und Profilbilder immer."""
+        Fenster, Neuigkeiten und Profilbilder immer. Ausgeblendete Bilder kommen für alle als Platzhalter an
+        (HELD_COLUMNS), auch für die hochladende Person."""
         a = self.ds.rows["attachment"][aid]
         match a["owner_type"]:
             case "occurrence":
                 return a["owner_id"] in occs
             case "message":
                 return a["owner_id"] in msgs
-        return aid in vis["attachment"]
+        return self.attachment_owner(m, aid)
 
     # --- Verzeichnis und Profil (F-MEM)
 
@@ -497,6 +526,10 @@ class Visibility:
             "occurrence": {i for i in r["occurrence"] if self.occurrence(m, i)},
             "occurrence_stats": {i for i in r["occurrence_stats"] if self.occurrence(m, i)},
             "commitment": {i for i in r["commitment"] if self.commitment(m, i)},
+            "attendance": {i for i in r["attendance"] if self.attendance(m, i)},
+            "attendance_total": {i for i in r["attendance_total"] if self.manages_attendance(m, i)},
+            "attendance_withdrawn": {i for i, w in r["attendance_withdrawn"].items()
+                                     if self.manages_attendance(m, w["occurrence_id"])},
             "conversation": {i for i in r["conversation"] if self.conversation(m, i)},
             "message": {i for i in r["message"] if self.message(m, i)},
             "message_reaction": {i for i, x in r["message_reaction"].items() if self.message(m, x["message_id"])},
@@ -593,6 +626,9 @@ class Visibility:
             "occurrence_stats": {i for i in vis["occurrence_stats"] if i in occs},
             "commitment": {i for i in vis["commitment"]
                            if r["commitment"][i]["member_id"] == m or r["commitment"][i]["occurrence_id"] in occs},
+            # Anwesenheit im Fenster des Termins, die eigene immer (Stream me); attendance_total nie
+            "attendance": {i for i in vis["attendance"] if r["attendance"][i]["member_id"] == m
+                           or r["occurrence"][r["attendance"][i]["occurrence_id"]]["in_window"]},
             "conversation": vis["conversation"],
             "message": msgs,
             "message_reaction": {i for i in vis["message_reaction"] if r["message_reaction"][i]["message_id"] in msgs},
@@ -641,7 +677,7 @@ class Visibility:
             "extension_record": {i for i in vis["extension_record"]
                                  if r["extension_record"][i]["owner_type"] != "occurrence"
                                  or r["extension_record"][i]["owner_id"] in occs},
-            "attachment": (atts := {i for i in vis["attachment"] if self.attachment_synced(i, vis, occs, msgs)}),
+            "attachment": (atts := {i for i in r["attachment"] if self.attachment_synced(m, i, occs, msgs)}),
             "route": {i for i in vis["route"] if r["route"][i]["attachment_id"] in atts},
         }
         if r["member"][m]["app_blocked_at"] is not None or r["member"][m]["status"] != "active":

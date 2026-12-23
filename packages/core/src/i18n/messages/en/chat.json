@@ -199,7 +199,6 @@
     "removePreview": "Remove preview",
     "openPreview": "Open link: {title}, {domain}",
     "report": "Report",
-    "confirmBlock": "Really block?",
     "actions": "Shows replies and reactions",
     "pollActions": "Poll actions",
     "reportOf": "Message from {name}",

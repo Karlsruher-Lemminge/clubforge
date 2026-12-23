@@ -167,6 +167,11 @@
         "label": "Linkvorschau",
         "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer (standardmäßig aus)",
         "off": "Für neue Links entstehen keine Vorschauen. Vorhandene bleiben."
+      },
+      "attendance": {
+        "label": "Anwesenheit",
+        "help": "Verantwortliche haken ab, wer beim Termin war. Sehen können das nur sie, Vereins-Admins und die Person selbst",
+        "off": "Eingetragene Anwesenheit bleibt bis zum Ende der Frist gespeichert."
       }
     }
   },
@@ -494,6 +499,8 @@
       "maintenance": "Wartung",
       "notice": "Hinweise",
       "report": "Meldungen",
+      "image": "Bildfreigabe",
+      "word_filter": "Wortfilter",
       "sanction": "Maßnahmen",
       "rules": "Verhaltensregeln",
       "problem_report": "Fehlerberichte",
@@ -507,6 +514,9 @@
       "member_identity": "Verknüpfte Konten"
     },
     "action": {
+      "image_approve": "Bild freigegeben",
+      "image_reject": "Bild abgelehnt",
+      "word_filter_update": "Wortfilter geändert",
       "config_set": "Einstellung gespeichert",
       "config_unset": "Einstellung zurückgesetzt",
       "member_set_roles": "Rollen geändert",

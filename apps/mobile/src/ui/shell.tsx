@@ -467,6 +467,7 @@ function ResultToasts() {
         .map((r) => {
           if (r.name === 'report.create') {
             const res = reportResult(r, locale);
+            if (res.kind === 'noReviewer') return { id: r.id, text: tr('moderation.noReviewer.toast'), error: false, own: false };
             return res.kind === 'rejected' ? { id: r.id, text: tr('errors.reportPrefix', { text: res.text }), error: true, own: false } : null;
           }
           // Zusagen: der Server meldet das Ergebnis auch per Push, wenn das Gerät es nicht als gesehen meldet

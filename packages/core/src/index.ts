@@ -1,4 +1,5 @@
 export * from './attachments';
+export * from './attendance';
 export * from './auth-flow';
 export * from './calendar-groups';
 export * from './club-config';

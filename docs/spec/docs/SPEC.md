@@ -73,7 +73,7 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 - Sprachnachrichten, Video-Nachrichten, Standort teilen.
 - Fragebögen mit Freitextfragen (es gibt nur Abstimmung und Terminfindung).
 - Öffentlicher, anonym einsehbarer Kalender und Widget für die Website.
-- Anwesenheitserfassung und -statistik (kommt in Phase 5).
+- Anwesenheitsstatistik je Person oder Rudel (die Anwesenheit selbst ist ein zuschaltbares Modul, F-RSVP-06).
 - Zusagen für Kinder oder Familienmitglieder.
 - Mehrere Vereine auf einer Installation: es gibt genau **einen** Verein.
 - Native Apps: kommen in Phase 5, die Architektur ist aber schon darauf vorbereitet.
@@ -408,8 +408,13 @@ Weitere Streckenformate (FIT, TCX) und Trainingseinheiten mit Struktur: [`SPEC-s
 - AK1: Verantwortliche können für Mitglieder zusagen und absagen (z. B. bei telefonischer Absage). Die Teilnehmerliste zeigt: „gesetzt von Tobi“.
 - AK2: Sie können die Teilnehmerliste exportieren (CSV, Name und Zusage-Status) und eine Nachricht an alle mit Zusage senden (sie geht in den Event-Chat und markiert dabei alle Zugesagten).
 
-**F-RSVP-06: Anwesenheit (später, Phase 5)**
-- Verantwortliche haken nach dem Termin ab, wer wirklich da war; daraus entsteht eine Statistik pro Person bzw. Rudel. Das Datenmodell sieht dafür das Feld `attended` an der Zusage schon vor.
+**F-RSVP-06: Anwesenheit (Modul `attendance`, standardmäßig aus)**
+- AK1: Verantwortliche des Termins und Vereins-Admins haken je Einzeltermin ab, wer da war, ab 60 Minuten vor Beginn bis 14 Tage nach dem Ende, auch offline. Es zählt der Zeitpunkt der Erfassung; spätestens 7 Tage nach Ende der Frist nimmt der Server nichts mehr an.
+- AK2: Die Liste ist mit den Zusagen vorausgefüllt, ohne Eintrag gilt niemand als da. Weitere Mitglieder lassen sich ergänzen, wenn sie den Termin sehen dürfen. Gäste zählen nur als Zahl.
+- AK3: Einträge sehen die Person selbst, Verantwortliche des Termins und Vereins-Admins, diese nur zu Terminen, die sie selbst sehen (§ 4.1), sonst niemand, auch keine Zahl. Keine Rangliste, keine Benachrichtigung.
+- AK4: Einträge werden 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt nur die Zahl je Termin für dieselben Verantwortlichen und Vereins-Admins.
+- AK5: Einen vorhandenen Eintrag können Verantwortliche und Vereins-Admins jederzeit berichtigen oder zurücknehmen, auch nach Absage, Verlegung oder Fristende (Art. 16 DSGVO); neue Einträge gehen dann nicht.
+- Die Einträge liegen in einer eigenen Tabelle, nicht an der Zusage: Zusagen sind auf den Geräten aller, die den Termin sehen, und es kommen auch Personen ohne Zusage.
 
 ### 3.6 Mitfahrten (`F-RIDE`)
 
@@ -510,7 +515,8 @@ Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden
   - Inhalte in Rudel-Unterhaltungen (Kanal, Thema, Event-Chat von Rudel-Terminen): die Rudel-Admins dieses Rudels.
   - Direktnachrichten, Fahrt-Chats, Neuigkeiten, Profile und Event-Chats vereinsweiter Termine: die Vereins-Admins.
   - Richtet sich die Meldung gegen eine:n Rudel-Admin dieses Rudels, geht sie direkt an die Vereins-Admins.
-  - Ist eine Meldung nach **48 h** noch offen, wird sie zusätzlich an die Vereins-Admins eskaliert.
+  - Ist eine Meldung nach **24 h** noch offen, wird sie zusätzlich an die Vereins-Admins eskaliert.
+  - Kann niemand außer der gemeldeten Person entscheiden (sie ist die einzige Vereins-Admin), bleibt der Inhalt sichtbar. Die meldende Person erfährt das samt dem hinterlegten Kontakt des Vereins; die Meldung wartet, bis jemand anderes zuständig ist.
 - AK5: **Prüfansicht**:
   - Gezeigt werden der gemeldete Inhalt mit Bearbeitungsverlauf, der Grund und die Zahl der Meldungen.
   - Bei Gruppen-Unterhaltungen sind je 5 Nachrichten davor und danach als Kontext sichtbar. Bei Direktnachrichten sehen die Prüfenden **nur** die gemeldete Nachricht.
@@ -797,7 +803,7 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Beitritt bestätigt / abgelehnt, ins Rudel geholt | Betroffene:r | ✓ | – | – | ✓ | normal |
 | Strecke an einem Termin hinzugefügt oder geändert | Zusage dabei | ✓ wenn < 24 h | – | – | ✓ | normal |
 | Neue Meldung | zuständige Rudel-Admins bzw. Vereins-Admins (F-CHAT-08 AK4) | ✓ | ✓ | – | ✓ | normal |
-| Meldung seit 48 h offen (Eskalation) | Vereins-Admins | ✓ | ✓ | – | ✓ | normal |
+| Meldung seit 24 h offen (Eskalation) | Vereins-Admins | ✓ | ✓ | – | ✓ | normal |
 | Ergebnis meiner Meldung | meldende Person | – | – | – | ✓ | niedrig |
 | Inhalt von der Moderation entfernt, Verwarnung oder Sperre | Betroffene:r | ✓ | ✓ | – | ✓ | normal |
 | Abgleich-Konflikt / Abgleich fehlgeschlagen | Vereins-Admins | – | ✓ | – | ✓ | normal |
@@ -865,7 +871,9 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `event_responsible` | `event_id`, `member_id` | Standard-Verantwortliche |
 | `occurrence` | `id`, `event_id`, `original_local_date` (date), `start`, `end` (timestamptz), `override` (jsonb: title, place, description, capacity, rsvp_settings), `is_moved`, `cancelled_at`, `cancel_reason`, `cancelled_by`, `generation` | **unique (`event_id`, `original_local_date`)**; Index (`start`) |
 | `occurrence_responsible` | `occurrence_id`, `member_id` | wenn vorhanden, ersetzt es die Event-Verantwortlichen für diesen Termin |
-| `commitment` | `occurrence_id`, `member_id`, `status` (`going`/`maybe`/`declined`/`waitlist`), `waitlist_pos`, `comment`, `set_by`, `attended` (nullable, Phase 5) | PK (`occurrence_id`, `member_id`) |
+| `commitment` | `occurrence_id`, `member_id`, `status` (`going`/`maybe`/`declined`/`waitlist`), `waitlist_pos`, `comment`, `set_by` | PK (`occurrence_id`, `member_id`) |
+| `attendance` | `occurrence_id`, `member_id`, `present`, `set_by`, `marked_at` (Erfassung), `received_at` (Eingang) | unique (`occurrence_id`, `member_id`); F-RSVP-06 |
+| `attendance_total` | `occurrence_id`, `present`, `absent` | Zahl gelöschter Einträge, nie auf Geräten |
 | `commitment_guest` | `occurrence_id`, `host_member_id`, `name`, `note` | |
 | `place` | `id`, `name`, `street`, `zip`, `city`, `lat`, `lon`, `is_club_place` | |
 | `event_change_log` | `event_id`, `occurrence_id`, `by`, `at`, `diff` (jsonb) | Änderungsverlauf |
@@ -1175,7 +1183,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 - **Selbstlöschende Nachrichten** (F-CHAT-09): endgültige Löschung spätestens 1 h nach Ablauf der eingestellten Frist. In Backups bleiben sie bis zu 30 Tage länger erhalten, verschlüsselt (NF-SEC-04).
 - **Glocke**: 90 Tage. **Server-Logs**: 14 Tage. **Audit-Log**: 2 Jahre. **Backups**: 30 Tage rollierend.
 - **Meldungen**: 12 Monate nach Abschluss gelöscht; durch Moderation entfernte Inhalte wie gelöschte Nachrichten nach 30 Tagen. **Schreibsperren und Verwarnungen**: 12 Monate nach Ablauf.
-- **Zusagen**: 24 Monate nach dem Termin aggregiert (Zählungen bleiben, Personenbezug entfällt). Ausnahme: die künftige Anwesenheitsstatistik, falls beschlossen.
+- **Zusagen**: 24 Monate nach dem Termin aggregiert (Zählungen bleiben, Personenbezug entfällt). **Anwesenheit** (F-RSVP-06): dieselbe Frist, die Zahl bleibt nur für Verantwortliche und Vereins-Admins.
 
 ### 10.5 Betroffenenrechte
 

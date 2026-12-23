@@ -167,6 +167,11 @@
         "label": "Link previews",
         "help": "Title and image for links in chats. The club server fetches the linked page for this, including links in direct messages; the page learns that someone in the club shared it, but not who (off by default)",
         "off": "New links get no preview. Existing previews stay."
+      },
+      "attendance": {
+        "label": "Attendance",
+        "help": "The people responsible mark who was at an event. Only they, club admins and the person concerned can see it",
+        "off": "Attendance already marked is kept until the retention period ends."
       }
     }
   },
@@ -493,6 +498,8 @@
       "asset": "Logos",
       "maintenance": "Maintenance",
       "notice": "Notices",
+      "image": "Image approval",
+      "word_filter": "Word filter",
       "report": "Reports",
       "sanction": "Measures",
       "rules": "Code of conduct",
@@ -507,6 +514,9 @@
       "member_identity": "Linked accounts"
     },
     "action": {
+      "image_approve": "Image approved",
+      "image_reject": "Image rejected",
+      "word_filter_update": "Word filter changed",
       "config_set": "Setting saved",
       "config_unset": "Setting reset",
       "member_set_roles": "Roles changed",

@@ -15,15 +15,16 @@ export const REPORT_REASONS: ReportReason[] = ['insult', 'hate', 'threat', 'sexu
 export const REPORT_COMMENT_MAX = 500;
 
 /** Ergebnis von `report.create` für den Melde-Dialog und den Hinweis nach dem Senden aus der Warteschlange. */
-export type ReportResult = { kind: 'thanks' } | { kind: 'duplicate' } | { kind: 'rejected'; text: string };
+export type ReportResult = { kind: 'thanks' } | { kind: 'duplicate' } | { kind: 'noReviewer' } | { kind: 'rejected'; text: string };
 
 const REPORT_REJECTION: Record<string, string> = { report_limit: 'limit', not_found: 'notFound', forbidden: 'forbidden' };
 
-/** Aus einer Zeile von `command_result`: Ein Duplikat meldet der Server als Erfolg (`duplicate`). */
+/** Aus einer Zeile von `command_result`: Ein Duplikat meldet der Server als Erfolg (`duplicate`), ebenso eine Meldung, über die gerade niemand außer der gemeldeten Person entscheiden könnte (`no_reviewer`). */
 export function reportResult(row: { ok: number; code: string | null; detail: string | null; result: string | null }, locale: Locale = 'de'): ReportResult {
   if (row.ok) {
-    const res = row.result ? (JSON.parse(row.result) as { duplicate?: boolean } | null) : null;
-    return res?.duplicate ? { kind: 'duplicate' } : { kind: 'thanks' };
+    const res = row.result ? (JSON.parse(row.result) as { duplicate?: boolean; no_reviewer?: boolean } | null) : null;
+    if (res?.duplicate) return { kind: 'duplicate' };
+    return { kind: res?.no_reviewer ? 'noReviewer' : 'thanks' };
   }
   const code = row.code ?? '';
   const known = REPORT_REJECTION[code];
@@ -38,8 +39,12 @@ export const reportId = (targetType: string, targetId: string, reporterId: strin
 
 export const rulesAcceptanceId = (memberId: string, version: number): string => stableId('rules_acceptance', memberId, String(version));
 
+/** Offen, aber niemand außer der gemeldeten Person könnte entscheiden (`report.decidable`, NULL = noch nicht beim Server). */
+export const reportWithoutReviewer = (status: string, decidable?: number | null): boolean => decidable === 0 && (status === 'open' || status === 'escalated');
+
 /** Status einer eigenen Meldung als Text (Profil → Meine Meldungen, Melde-Dialog). */
-export function reportStatusText(status: string, outcome: string | null, locale: Locale = 'de'): string {
+export function reportStatusText(status: string, outcome: string | null, locale: Locale = 'de', decidable?: number | null): string {
+  if (reportWithoutReviewer(status, decidable)) return translate(locale, 'moderation.noReviewer.status');
   if (outcome === 'removed' || outcome === 'violation' || outcome === 'no_violation') return translate(locale, `moderation.outcome.${outcome}`);
   return translate(locale, status === 'dismissed' || status === 'actioned' ? 'moderation.decided' : 'moderation.reviewing');
 }

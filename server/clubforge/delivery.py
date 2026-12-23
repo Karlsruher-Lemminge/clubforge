@@ -137,6 +137,10 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
         nid = d.target_url.removeprefix("/neuigkeiten/")
         if not conn.execute(text("SELECT published FROM news_post WHERE id::text = :n"), {"n": nid}).scalar():
             return "news_deleted"
+        if d.rule_key == "news_new" and conn.execute(
+                text("""SELECT 1 FROM news_post n JOIN member_block b ON b.blocked_member_id = n.author_id
+                        WHERE n.id::text = :n AND b.member_id = :m"""), {"n": nid, "m": d.member_id}).first():
+            return "blocked"
     # Push fragt sonst nicht nach dem Lesestand; hat ein Gerät sie schon, kann sie dort gelesen sein
     check_read = d.only_if_unread or d.sent_at is not None
     if d.message_id is not None:

@@ -20,7 +20,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz, conduct
+from . import authz, conduct, wordfilter
 from .auth import CurrentPrincipal
 from .chats import Emoji
 from .config import settings
@@ -201,6 +201,7 @@ def news_create(conn: Connection, actor: UUID, cmd: NewsCreate) -> dict:
     if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
     conduct.check_can_write_in(conn, actor, cmd.rudel_ids)  # Schreibsperre, Verhaltensregeln (F-CHAT-08 AK10)
+    wordfilter.check(conn, cmd.title, plain_text(cmd.body))
     if cmd.important and cmd.publish != "draft":
         _check_important(conn, actor, cmd.audience, cmd.rudel_ids, cmd.confirm_recipients)
     elif cmd.important and not may_send_important(conn, actor):
@@ -223,6 +224,7 @@ def news_update(conn: Connection, actor: UUID, cmd: NewsUpdate) -> dict:
     if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
     conduct.check_can_write_in(conn, actor, cmd.rudel_ids)
+    wordfilter.check(conn, cmd.title, plain_text(cmd.body))
     if post.published:
         if cmd.publish is not None:
             raise Problem(409, "already_published", "Die Neuigkeit ist schon veröffentlicht")

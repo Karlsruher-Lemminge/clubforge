@@ -180,7 +180,9 @@ export function ChatsList() {
               ? tr('chat.preview.none')
               : c.last_system_type
                 ? systemMessageText(c.last_system_type, lastText, c.last_author_id === me ? 'Du' : c.last_author, locale)
-                : `${c.last_author_id === me ? tr('chat.preview.you') : (c.last_author ?? '')}: ${lastText}`;
+                : c.last_blocked && !c.last_deleted_at
+                  ? tr('content.blockedMessage')
+                  : `${c.last_author_id === me ? tr('chat.preview.you') : (c.last_author ?? '')}: ${lastText}`;
             const leading =
               (c.kind === 'event' || c.kind === 'ride') && c.event_start ? (
                 <DateSquare iso={c.event_start} size={48} />

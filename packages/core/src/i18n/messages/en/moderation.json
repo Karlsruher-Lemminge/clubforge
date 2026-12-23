@@ -11,6 +11,14 @@
   "already": "You already reported this. You can see the status under Me › My reports.",
   "alreadyStatus": "You already reported this ({status}). You can see the status under Me › My reports.",
   "thanks": "Thanks, the report will be reviewed. You can see the status under Me › My reports.",
+  "noReviewer": {
+    "status": "No one responsible yet",
+    "title": "Your report is saved",
+    "body": "Right now no one in the club except the reported person can decide on it. The content therefore stays visible to others. As soon as someone else is responsible, your report will be reviewed.",
+    "contact": "Club contact: {contact}",
+    "noContact": "The club has not provided a contact. Talk to someone else in the club you trust.",
+    "toast": "Your report is saved, but right now no one in the club except the reported person can decide on it. See “My reports” for more."
+  },
   "thanksTitle": "Thanks, the report will be reviewed",
   "thanksHint": "You can follow it under Me › My reports.",
   "reasonLine": "Reason: {reason}.",

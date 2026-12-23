@@ -18,7 +18,7 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import authz, club_config, conduct
+from . import authz, club_config, conduct, wordfilter
 from . import events as event_cmds
 from .auth import CurrentPrincipal
 from .config import settings
@@ -380,6 +380,7 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
         if existing.author_id != actor:
             raise Problem(409, "conflict", "ID bereits vergeben")
         return {"id": str(cmd.id), "conversation_id": str(conv.id), "duplicate": True}
+    wordfilter.check(conn, cmd.body)
     mentions = _mentions(conn, actor, conv, cmd.mention_ids, cmd.mention_all)
     conn.execute(
         text("""INSERT INTO message (id, conversation_id, author_id, body, reply_to_id, mention_ids)
@@ -434,6 +435,7 @@ def message_edit(conn: Connection, actor: UUID, cmd: MessageEdit) -> dict:
     # Dieselben Bedingungen wie beim Schreiben (gesperrtes Thema, archiviertes Rudel, Kanalrecht, ausgestiegen,
     # Blockade, Kommentare aus), dazu Schreibsperre und Verhaltensregeln (M1)
     _check_can_post(conn, actor, conv)
+    wordfilter.check(conn, cmd.body)
     sets, params = "body = :b, edited_at = now(), updated_at = now()", {"b": cmd.body, "m": cmd.id}
     if cmd.mention_ids is not None or cmd.mention_all is not None:
         mentions = _mentions(conn, actor, conv, cmd.mention_ids or [], bool(cmd.mention_all))

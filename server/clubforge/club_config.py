@@ -29,7 +29,7 @@ from .outbox import emit
 from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
-              "search", "legal", "chats", "members"]
+              "search", "legal", "chats", "members", "moderation"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -92,19 +92,20 @@ class Brand(_Strict):
 # ---------------------------------------------------------------- Module
 
 MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical", "integrations",
-           "gcal", "link_previews")
+           "gcal", "link_previews", "attendance")
 MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten", "attachments": "Anhänge",
                 "guests": "Gäste", "direct_messages": "Direktnachrichten", "directory": "Verzeichnis",
                 "ical": "Kalender-Abo", "integrations": "Integrationen", "gcal": "Google-Kalender",
-                "link_previews": "Linkvorschau"}
+                "link_previews": "Linkvorschau", "attendance": "Anwesenheit"}
 # Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Integrationen öffnen den Verein nach
-# außen, der Google-Kalender-Abgleich gibt Termine an Google, die Linkvorschau ruft Seiten aus Nachrichten ab
-DEFAULT_OFF = ("integrations", "gcal", "link_previews")
+# außen, der Google-Kalender-Abgleich gibt Termine an Google, die Linkvorschau ruft Seiten aus Nachrichten ab,
+# Anwesenheit ist eine zusätzliche Erhebung über Personen
+DEFAULT_OFF = ("integrations", "gcal", "link_previews", "attendance")
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
                    "direct_messages": ("conversation.create_dm", "conversation.add_participants", "conversation.leave"),
                    "attachments": ("attachment.", "route.update"),
-                   "integrations": ("ext.",)}
+                   "integrations": ("ext.",), "attendance": ("attendance.",)}
 
 
 class Modules(_Strict):
@@ -119,6 +120,7 @@ class Modules(_Strict):
     integrations: bool | None = None
     gcal: bool | None = None
     link_previews: bool | None = None
+    attendance: bool | None = None
 
 
 # ---------------------------------------------------------------- Profil, Seiten, Links
@@ -268,10 +270,15 @@ class Members(_Strict):
     no_mail_until_login: bool | None = None
 
 
+class Moderation(_Strict):
+    # Bilder in Gruppenkanälen, Neuigkeiten, Terminen und Profilen erst nach Freigabe (Migration 0049); None = aus
+    image_approval: bool | None = None
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
-    "legal": Legal, "chats": Chats, "members": Members,
+    "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation,
 }
 
 

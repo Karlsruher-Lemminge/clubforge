@@ -436,21 +436,24 @@ def _url_key() -> bytes:
     return hmac.new(settings.secret_key.encode(), b"clubforge-file-url", hashlib.sha256).digest()
 
 
-def _url_sig(fid: UUID, variant: str, download: bool, exp: int, name: str) -> str:
-    msg = f"{fid}|{variant}|{int(download)}|{exp}|{name}".encode()
+def _url_sig(fid: UUID, variant: str, download: bool, exp: int, name: str, held: bool = False) -> str:
+    msg = f"{fid}|{variant}|{int(download)}|{exp}|{name}{'|h' if held else ''}".encode()
     return hmac.new(_url_key(), msg, hashlib.sha256).hexdigest()
 
 
 def _visible_attachment(p, attachment_id: UUID):
     with tx(p.member_id) as conn:
-        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview FROM attachment
-                                 WHERE id = :a"""), {"a": attachment_id}).one_or_none()
+        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview, created_by
+                                 FROM attachment WHERE id = :a"""), {"a": attachment_id}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Anhang nicht gefunden")
     return a
 
 
-def file_url(a, variant: str, download: bool) -> tuple[str, datetime]:
+def file_url(a, variant: str, download: bool, held: bool = False) -> tuple[str, datetime]:
+    """`held`: Der Link gilt auch, solange das Bild ausgeblendet ist (Migration 0049). Nur für Personen, deren Recht
+    darauf schon geprüft ist: hochgeladen (immer, damit der eigene Link keine Meldung verrät) oder Prüfansicht
+    (`cf_reported_attachments`, `cf_pending_images`)."""
     if variant not in _variants(a):
         raise Problem(422, "invalid_variant", "Diese Variante gibt es für den Anhang nicht")
     exp = int(time.time()) + URL_TTL
@@ -461,7 +464,7 @@ def file_url(a, variant: str, download: bool) -> tuple[str, datetime]:
                                      content_type=None if image else a.mime)
     else:
         q = {"f": str(a.file_id), "v": variant, "d": int(download), "exp": exp, "n": a.name,
-             "sig": _url_sig(a.file_id, variant, download, exp, a.name)}
+             "sig": _url_sig(a.file_id, variant, download, exp, a.name, held), **({"h": 1} if held else {})}
         url = f"{settings.public_url}/api/v1/files/{a.id}/raw?{urlencode(q)}"
     return url, datetime.fromtimestamp(exp, UTC)
 
@@ -470,41 +473,51 @@ def file_url(a, variant: str, download: bool) -> tuple[str, datetime]:
 def get_url(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", download: bool = False) -> dict:
     """Kurzlebige URL ohne Header (Bild-Tag, natives Bild, Download) nach der Rechteprüfung (RLS)."""
     _need_s3()
-    url, exp = file_url(_visible_attachment(p, attachment_id), variant, download)
+    a = _visible_attachment(p, attachment_id)
+    url, exp = file_url(a, variant, download, a.created_by == p.member_id)
     return {"url": url, "expires_at": exp.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
 
 
 @router.get("/messages/{message_id}/link-preview/url")
 def link_preview_url(message_id: UUID, p: CurrentPrincipal) -> dict:
-    """Kurzlebige URL des Bildes einer Linkvorschau, für alle, die die Nachricht lesen dürfen (RLS)."""
+    """Kurzlebige URL des Bildes einer Linkvorschau, für alle, die die Nachricht lesen dürfen (RLS). Ist die Nachricht
+    gemeldet oder in Prüfung, nur noch für die Autor:in, die davon nichts erfährt (Migration 0049)."""
     _need_s3()
     with tx(p.member_id) as conn:
         a = conn.execute(text("""SELECT id, CAST(link_preview->>'image' AS uuid) AS file_id,
                                         'link_preview' AS owner_type, 'image' AS kind, 'image/webp' AS mime,
-                                        'vorschau.webp' AS name
-                                 FROM message WHERE id = :m AND link_preview->>'image' IS NOT NULL"""),
-                         {"m": message_id}).one_or_none()
+                                        'vorschau.webp' AS name, author_id
+                                 FROM message WHERE id = :m AND link_preview->>'image' IS NOT NULL
+                                   AND (author_id = :me OR (link_preview->>'held' IS NULL
+                                                            AND moderation_state = 'none'))"""),
+                         {"m": message_id, "me": p.member_id}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Vorschau nicht gefunden")
-    url, exp = file_url(a, "preview", False)
+    url, exp = file_url(a, "preview", False, a.author_id == p.member_id)
     return {"url": url, "expires_at": exp.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
 
 
 @router.get("/files/{attachment_id}")
 def redirect(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", download: bool = False):
     _need_s3()
-    url, _ = file_url(_visible_attachment(p, attachment_id), variant, download)
+    a = _visible_attachment(p, attachment_id)
+    url, _ = file_url(a, variant, download, a.created_by == p.member_id)
     return RedirectResponse(url, status_code=302)
 
 
 @router.get("/files/{attachment_id}/raw")
-def raw(attachment_id: UUID, f: UUID, v: str, d: int, exp: int, n: str, sig: str):
+def raw(attachment_id: UUID, f: UUID, v: str, d: int, exp: int, n: str, sig: str, h: int = 0):
     """Durchreichen ohne Anmeldung, aber nur mit gültiger, kurzlebiger Signatur aus `/url` (wie eine vorsignierte
     S3-URL: die Rechte wurden beim Ausstellen geprüft). Inline nur die neu kodierten Bilder (WebP), alles andere als
-    Download; immer mit `nosniff` und einer CSP ohne Skripte."""
+    Download; immer mit `nosniff` und einer CSP ohne Skripte. Anders als eine vorsignierte URL endet der Link sofort,
+    wenn das Bild inzwischen ausgeblendet oder der Anhang weg ist (0049); `h` nimmt Prüfende und Hochladende aus."""
     _need_s3()
-    if exp < time.time() or not hmac.compare_digest(sig.encode(), _url_sig(f, v, bool(d), exp, n).encode()):
+    if exp < time.time() or not hmac.compare_digest(sig.encode(), _url_sig(f, v, bool(d), exp, n, bool(h)).encode()):
         raise Problem(403, "forbidden", "Der Link ist abgelaufen")
+    if not h:
+        with tx(None) as conn:
+            if not conn.execute(text("SELECT cf_file_open(:f, :o)"), {"f": f, "o": attachment_id}).scalar_one():
+                raise Problem(404, "not_found", "Datei nicht gefunden")
     try:
         chunks, headers = Client().stream(object_key(f, v))
     except FileNotFoundError:
@@ -615,6 +628,11 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
                   "s": f.size, "n": f.name, "w": f.width, "h": f.height,
                   "p": "preview" in f.variants or f.purpose == "avatar", "sort": have.n, "by": actor})
     out: dict = {"id": str(cmd.id)}
+    if f.kind == "image" and conn.execute(text("SELECT review_state FROM attachment WHERE id = :a"),
+                                          {"a": cmd.id}).scalar_one() == "pending":
+        out["pending_approval"] = True
+        emit(conn, "ImagePending", "attachment", cmd.id, actor,
+             {"owner_type": cmd.owner_type, "owner_id": cmd.owner_id})
     if f.kind == "gpx" and f.route:
         rid = stable("route", cmd.id)
         _insert_route(conn, rid, cmd.id, cmd.owner_type, cmd.owner_id, f.route)
@@ -638,9 +656,26 @@ def _insert_route(conn: Connection, rid: UUID, aid: UUID, owner_type: str, owner
                   "ts": bool(r.get("had_timestamps")), **{c: r.get(c) for c in ROUTE_COLS}})
 
 
+OWNER_TABLES = {"message": "message", "news_post": "news_post", "event": "event", "occurrence": "occurrence",
+                "member": "member"}
+
+
+def held_image(conn: Connection, attachment_id: UUID):
+    """Ausgeblendetes Bild (Migration 0049), dessen Besitzer die Person sieht, es selbst aber nicht (RLS)."""
+    a = conn.execute(text("SELECT * FROM cf_held_image(:a)"), {"a": attachment_id}).one_or_none()
+    if a is None or conn.execute(text(f"SELECT 1 FROM {OWNER_TABLES[a.owner_type]} WHERE id = :o"),
+                                 {"o": a.owner_id}).first() is None:
+        return None
+    return a
+
+
 def attachment_remove(conn: Connection, actor: UUID, cmd: AttachmentRef) -> dict:
     a = conn.execute(text("SELECT id, owner_type, owner_id, created_by FROM attachment WHERE id = :a"),
                      {"a": cmd.attachment_id}).one_or_none()
+    if a is None and (held := held_image(conn, cmd.attachment_id)) is not None:
+        _owner_check(conn, actor, held.owner_type, held.owner_id, adding=False)
+        raise Problem(409, "image_in_review", "Das Bild ist ausgeblendet und wird geprüft. Entfernen lässt es sich nur "
+                                              "in der Prüfansicht unter „Meldungen“.")
     if a is None:
         return {"attachment_id": str(cmd.attachment_id), "duplicate": True}  # schon entfernt (oder nie sichtbar)
     if a.created_by != actor:

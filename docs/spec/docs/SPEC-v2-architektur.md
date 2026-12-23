@@ -233,7 +233,7 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
 
 | Vorgabe | Umsetzung |
 |---|---|
-| Nutzergenerierte Inhalte: melden, blockieren, Verhaltensregeln, zeitnahe Reaktion | F-CHAT-08, F-CHAT-06 AK3; Eskalation nach 48 h |
+| Nutzergenerierte Inhalte: melden, blockieren, Verhaltensregeln, zeitnahe Reaktion | F-CHAT-08, F-CHAT-06 AK3; Eskalation nach 24 h |
 | Konto löschen in der App | Konten legt der Verein an, nicht die App. Trotzdem gibt es unter Ich → „Hilfe & Regeln“ den Punkt **„Konto und Daten löschen“**: Er erklärt, dass die Mitgliedschaft über den Verein läuft, schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail, Audit-Log) und verlinkt `legal.account_deletion` aus dem Manifest. Für Google Play gibt es zusätzlich eine öffentliche Webseite zur Kontolöschung beim Projekt. |
 | Datenschutz-Angaben | „App Privacy“ (Apple) und „Data Safety“ (Google): Name, E-Mail, Fotos, Nutzerinhalte, Kennungen, jeweils mit der Person verknüpft, **kein Tracking**, keine Werbung. Die Telemetrie nach § 9.3 enthält keine Inhalte und wird so angegeben. Vollständige Liste: [App Store](../../app-store.md). |
 | Privacy Manifest (iOS) | `PrivacyInfo.xcprivacy` über die App-Konfiguration; begründete Nutzung bestimmter Systemfunktionen (z. B. `UserDefaults`, Datei-Zeitstempel) laut der eingesetzten Bibliotheken |
@@ -415,12 +415,12 @@ Jeder Command schreibt seine Ereignisse in `domain_event` (§ 4.2). Die Nutzdate
 | `PollCreated`, `PollClosed` | `poll.*` | notifications, search | Neue Umfrage |
 | `NewsPublished`, `NewsUpdated` | `news.*`, zeitgesteuerte Veröffentlichung | notifications, search, timeline | Neue Neuigkeit, „Wichtig“ |
 | `NewsPublishFailed`, `NewsDeleted` | zeitgesteuerte Veröffentlichung ohne Recht, `news.delete` | notifications | Hinweis an Autor:in; Glocke und offene Zustellungen der Neuigkeit abräumen |
-| `ReportCreated`, `ReportEscalated` | `report.create`, Eskalationsjob | notifications | Neue Meldung; Eskalation 48 h |
+| `ReportCreated`, `ReportEscalated` | `report.create`, Eskalationsjob | notifications | Neue Meldung; Eskalation 24 h |
 | `ReportDecided`, `ContentModerated`, `SanctionImposed`, `SanctionLifted` | `report.decide`, `sanction.lift` | notifications, history | Ergebnis meiner Meldung; Moderation betrifft mich |
 | `RulesUpdated` | `admin.*` | notifications | Hinweis „Regeln geändert“ beim nächsten Öffnen |
 | `AccountDeletionRequested` | `account.request_deletion` | notifications, history | Vereins-Admins (Glocke, Mail) |
 
-**Zeitgesteuert statt Ereignis**: Erinnerungen vor Terminen, Mindestteilnehmer-Hinweis, Umfrage-Erinnerung, Mail-Digest, Eskalation nach 48 h, Materialisierung von Serien und das `in_window`-Fenster sind periodische Worker-Jobs. Wenn sie etwas ändern, schreiben sie ihrerseits Ereignisse (z. B. `ReportEscalated`).
+**Zeitgesteuert statt Ereignis**: Erinnerungen vor Terminen, Mindestteilnehmer-Hinweis, Umfrage-Erinnerung, Mail-Digest, Eskalation nach 24 h, Materialisierung von Serien und das `in_window`-Fenster sind periodische Worker-Jobs. Wenn sie etwas ändern, schreiben sie ihrerseits Ereignisse (z. B. `ReportEscalated`).
 
 ---
 
@@ -624,7 +624,7 @@ Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (
 | **2 – Pilot-Kern** | Funktionsumfang wie SPEC.md. Der Pilot läuft **direkt mit den nativen Apps** (TestFlight bzw. interner Test in Google Play) plus Web |
 | **3 – Ausbau** | wie SPEC.md, dazu semantische Suche (Embeddings) und das Widget „Nächster Termin“ |
 | **4 – Umstieg** | Veröffentlichung in den Stores vor dem Umstieg des ganzen Vereins |
-| **5 – Später** | Anwesenheit, öffentlicher Kalender; die Capacitor-Phase entfällt |
+| **5 – Später** | Anwesenheit (erledigt, Modul `attendance`), öffentlicher Kalender; die Capacitor-Phase entfällt |
 
 **Aufwand**: Variante B kostet geschätzt **30–50 % mehr Entwicklungszeit** bis zum Pilot, vor allem wegen Sync-Regeln, Commands und Store-Builds. Danach ist sie in Pflege und Erweiterung nicht teurer, weil Echtzeit, Offline und native Apps nicht nachgerüstet werden müssen.
 

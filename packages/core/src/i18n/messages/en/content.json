@@ -1,0 +1,47 @@
+{
+  "held": "Image under review",
+  "heldMine": "Waiting for approval, not visible to others yet",
+  "blockedMessage": "Message from a person you blocked",
+  "blockedFile": "File from a person you blocked",
+  "news": {
+    "blocked": "News from a person you blocked",
+    "show": "Show"
+  },
+  "block": {
+    "person": "Block person",
+    "title": "Block {name}?",
+    "help": "No more direct messages, and this person’s messages and news are collapsed for you. They are not notified, but they can no longer message you directly. You can unblock them at any time.",
+    "report": "Also report to the moderators",
+    "reportHelp": "You choose the reason in the next step.",
+    "submit": "Block",
+    "submitReport": "Block and continue"
+  },
+  "approval": {
+    "title": "Images waiting for approval",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rejectConfirm": "Reject and remove",
+    "owner": {
+      "message": "Message",
+      "news_post": "News",
+      "event": "{event}",
+      "occurrence": "{event}",
+      "member": "Profile photo"
+    },
+    "setting": "Show images only after approval",
+    "settingHelp": "Applies to channels, topics, news, {events} and profile photos. The text appears immediately, the image only after approval. Direct messages and ride chats are excluded.",
+    "on": "New images now wait for approval.",
+    "off": "New images now appear immediately. Images already waiting stay in the list."
+  },
+  "filter": {
+    "title": "Word filter",
+    "enabled": "Reject messages with blocked words",
+    "help": "Also applies to news, polls and profile texts. Only whole words are compared.",
+    "extra": "Your own words",
+    "extraHelp": "One entry per line.",
+    "baseShow": "Show basic list ({count})",
+    "baseHide": "Hide basic list",
+    "baseHelp": "These words are blocked. Deselected words are allowed in your club once you save."
+  },
+  "rulesProposal": "Your club has no code of conduct yet. This is a proposal: it only applies once you save it. After that, everyone has to accept the rules before they can write again."
+}

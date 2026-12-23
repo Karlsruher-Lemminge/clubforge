@@ -24,7 +24,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from . import audit
+from . import attendance, audit
 from .commands import COMMITMENT_RETENTION, _promote_waitlist, _recount
 from .config import settings
 from .db import engine
@@ -47,7 +47,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
-            "command_log", "problem_report"]
+            "command_log", "problem_report", "attendance_withdrawn"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -174,6 +174,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
             {"id": uuid7(), "k": f"anonymize:{sub}", "m": str(member_id), "s": sub,
              "d": "Anonymisiert: Zitadel-Konto wird gelöscht"})
     deactivate_access(conn, member_id)
+    # Anwesenheit (0051): Einträge der Person weg, die Zahl je Termin bleibt
+    attendance.freeze(conn, member_id=member_id)
     for t in OWN_ROWS:
         conn.execute(text(f"DELETE FROM {t} WHERE member_id = :m"), {"m": member_id})
     # Moderation (0021): eigene Meldungen bleiben (reporter_id für Auswertung und Frist), aber ohne Kommentar; Meldungen
@@ -277,6 +279,9 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     out["commitments"] = conn.execute(text("""DELETE FROM commitment c USING occurrence o
                                               WHERE o.id = c.occurrence_id AND o.end_at < :cut"""),
                                       {"cut": cut}).rowcount
+    # Anwesenheit (0051) mit derselben Frist: Die Zahl bleibt in `attendance_total`, das nicht in den Sync geht
+    out["attendance"] = attendance.freeze(conn, before=cut)
+    attendance.forget_withdrawals(conn, now)
     # Anmeldung (SPEC-anmeldung § 6): Links, Codes und Zählungen der Grenzen höchstens einen Tag
     out["login_tickets"] = conn.execute(text("DELETE FROM login_ticket WHERE expires_at < :t"),
                                         {"t": now - timedelta(days=1)}).rowcount
@@ -348,9 +353,14 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                 FROM commitment_guest g WHERE g.commitment_id = c.id) AS gaeste
         FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id JOIN event e ON e.id = o.event_id
         WHERE c.member_id = :member_id ORDER BY o.start_at""", **m)
+    files["anwesenheit.json"] = _rows(conn, """
+        SELECT coalesce(o.title_override, e.title) AS termin, o.start_at, a.present AS anwesend,
+               a.marked_at AS erfasst_am, a.received_at AS eingegangen_am
+        FROM attendance a JOIN occurrence o ON o.id = a.occurrence_id JOIN event e ON e.id = o.event_id
+        WHERE a.member_id = :member_id ORDER BY o.start_at""", **m)
     files["nachrichten.json"] = _rows(conn, """
         SELECT msg.id, msg.conversation_id, c.kind AS unterhaltung, msg.body, msg.reply_to_id,
-               msg.created_at, msg.edited_at, msg.deleted_at, msg.link_preview AS linkvorschau,
+               msg.created_at, msg.edited_at, msg.deleted_at, msg.link_preview - 'held' AS linkvorschau,
                (SELECT coalesce(json_agg(json_build_object('text', e.old_body, 'bis', e.at) ORDER BY e.at), '[]')
                 FROM message_edit e WHERE e.message_id = msg.id) AS fruehere_fassungen
         FROM message msg JOIN conversation c ON c.id = msg.conversation_id
@@ -426,6 +436,7 @@ Erstellt am {at} für {name}. Die Dateien sind JSON (UTF-8):
 
 profil.json         Stammdaten, Adressen, Profilfelder, Verlauf der Freigaben, Abteilungen, Rollen, Rudel
 zusagen.json        Zusagen zu Terminen, mit Gästen
+anwesenheit.json    eingetragene Anwesenheit bei Terminen
 nachrichten.json    selbst geschriebene Nachrichten, mit früheren Fassungen bearbeiteter Nachrichten
 reaktionen.json     eigene Reaktionen
 umfragen.json       eigene Stimmen

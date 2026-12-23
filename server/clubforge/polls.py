@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz, club_config, conduct
+from . import authz, club_config, conduct, wordfilter
 from . import events as event_cmds
 from .chats import (
     _check_can_post,
@@ -206,6 +206,7 @@ def poll_create(conn: Connection, actor: UUID, cmd: PollCreate) -> dict:
         raise Problem(422, "invalid_command", "Die Frist liegt in der Vergangenheit")
     for o in cmd.options:
         _check_option(cmd.kind, o)
+    wordfilter.check(conn, cmd.question, *(o.label for o in cmd.options))
     question = cmd.question.strip()
     conn.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :a, :b)"),
                  {"id": cmd.id, "c": conv.id, "a": actor, "b": question})
@@ -276,6 +277,7 @@ def poll_add_option(conn: Connection, actor: UUID, cmd: PollAddOption) -> dict:
     if cmd.option.label.strip():  # der Text der Option ist für alle sichtbar: Schreibsperre, Verhaltensregeln
         conv = _conversation(conn, poll.conversation_id)
         conduct.check_can_write(conn, actor, conduct_rudel(conv) if conv is not None else None)
+        wordfilter.check(conn, cmd.option.label)
     rows = conn.execute(text("SELECT label, sort FROM poll_option WHERE poll_id = :p"), {"p": poll.id}).all()
     if len(rows) >= MAX_OPTIONS:
         raise Problem(422, "too_many_options",

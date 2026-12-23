@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAttachmentsEnabled, useMemberPhoto } from '../attachment-context';
-import { useUploads } from '../attachments';
+import { isWaiting, useOwnerAttachments, useUploads } from '../attachments';
 import { canPickFiles } from '../files';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
@@ -24,6 +24,7 @@ export function ProfilePhoto({ name, color }: { name?: string | null; color?: st
   const { auth } = useSession();
   const enabled = useAttachmentsEnabled();
   const photo = useMemberPhoto(me);
+  const waiting = useOwnerAttachments('member', me).data.some((a) => a.id === photo && isWaiting(a));
   const uploads = useUploads();
   const [error, setError] = useState<'onlyImage' | unknown>(null);
   const [armed, setArmed] = useState(false);
@@ -55,7 +56,7 @@ export function ProfilePhoto({ name, color }: { name?: string | null; color?: st
           <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
             {tr('profile.photo.title')}
           </Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted }}>{photo ? tr('profile.photo.with') : tr('profile.photo.without')}</Text>
+          <Text style={{ fontSize: FS.sm, color: t.muted }}>{waiting ? tr('content.heldMine') : photo ? tr('profile.photo.with') : tr('profile.photo.without')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Button testID="profile-photo-upload" kind="secondary" label={photo ? tr('profile.photo.change') : tr('profile.photo.upload')} disabled={uploads.busy} onPress={() => void change()} />
             {photo ? <Button testID="profile-photo-remove" kind={armed ? 'danger' : 'ghost'} label={armed ? tr('profile.photo.confirm') : tr('profile.remove')} onPress={remove} /> : null}

@@ -6,6 +6,8 @@ import {
   Q_ACCEPTED_SERIES,
   Q_ADDABLE_MEMBERS,
   Q_AM_CLUB_ADMIN,
+  Q_ATTENDANCE,
+  Q_ATTENDANCE_CANDIDATES,
   Q_CAPABILITY_GRANTS,
   Q_CAN_CREATE_EVENT,
   Q_CHATS,
@@ -16,6 +18,7 @@ import {
   Q_MEMBER_NAMES,
   Q_MEMBER_SEARCH,
   Q_MENTION_CANDIDATES,
+  Q_MY_ATTENDANCE,
   Q_MY_BLOCKS,
   Q_MY_CONSENT_LOG,
   Q_MY_PROFILE_FIELDS,
@@ -307,6 +310,7 @@ export interface MessageRow {
   /** JSON, siehe `parseLinkPreview` */
   link_preview: string | null;
   reply_author: string | null;
+  reply_blocked: number;
   pending: number;
   blocked: number;
   reactions: string;
@@ -345,6 +349,7 @@ export interface ChatRow {
   last_deleted_at: string | null;
   last_author_id: string | null;
   last_author: string | null;
+  last_blocked: number;
   /** Arten der Anhänge der letzten Nachricht (Komma-Liste), für die Vorschau ohne Text */
   last_attachment_kinds: string | null;
   /** Kommentare zu einer Neuigkeit: deren Titel */
@@ -421,6 +426,26 @@ export function useOccurrence(id: string) {
   const me = useMe();
   const q = useQuery<OccurrenceRow>(Q_OCCURRENCE, [id, me]);
   return { ...q, occurrence: q.data[0] };
+}
+
+export interface AttendanceRow {
+  member_id: string;
+  /** Status der Zusage; NULL = ohne Zusage ergänzt */
+  status: string | null;
+  present: number | null;
+  display_name: string | null;
+  avatar_color: string | null;
+}
+
+/** Anwesenheit (F-RSVP-06): Liste zum Abhaken, Vorschläge zum Ergänzen und der eigene Eintrag. */
+export const useAttendance = (occurrenceId: string) => useQuery<AttendanceRow>(Q_ATTENDANCE, [occurrenceId]);
+export function useAttendanceCandidates(occurrenceId: string, search: string) {
+  const me = useMe();
+  return useQuery<{ id: string; display_name: string }>(Q_ATTENDANCE_CANDIDATES, [occurrenceId, search, me]);
+}
+export function useMyAttendance(occurrenceId: string) {
+  const me = useMe();
+  return useQuery<{ present: number }>(Q_MY_ATTENDANCE, [occurrenceId, me]);
 }
 
 export const useParticipants = (occurrenceId: string) => useQuery<ParticipantRow>(Q_PARTICIPANTS, [occurrenceId]);
@@ -561,7 +586,7 @@ export function useMyBlocks() {
 }
 
 export const useEventChatPreview = (conversationId: string) =>
-  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso()]);
+  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null; blocked: number }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso(), useMe()]);
 
 // ---------------------------------------------------------------- Verzeichnis und Profil (F-MEM)
 
@@ -745,6 +770,8 @@ export interface MyReportRow {
   reason: string;
   status: string;
   outcome: string | null;
+  /** 0: gerade kann niemand außer der gemeldeten Person entscheiden */
+  decidable: number | null;
   created_at: string;
   decided_at: string | null;
   target_text: string | null;
@@ -875,8 +902,9 @@ export function useSearchContext(ids: { occurrences: string[]; conversations: st
   const rides = useQuery<SearchRideRow>(Q_SEARCH_RIDES, [JSON.stringify(ids.rides)]).data;
   const files = useQuery<AttachmentRow>(Q_SEARCH_ATTACHMENTS, [JSON.stringify(ids.files)]).data;
   const members = useMemberNames(ids.members).data;
+  const blocks = useMyBlocks().data;
   return useMemo(
-    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members) }),
-    [occ, conv, rides, files, members],
+    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members), blocked: new Set(blocks.map((b) => b.member_id)) }),
+    [occ, conv, rides, files, members, blocks],
   );
 }

@@ -170,6 +170,23 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   im Speicher der API ab; das Manifest wartet nie darauf.
 - API: CORS nur für `CF_DESKTOP_ORIGINS`, nie mit `allow_credentials` (Cookie-Sitzung und `X-CF-CSRF` bleiben dem Web).
 
+### Mitteilungen in der App (iOS, Android)
+
+- Modul `apps/mobile/modules/push-crypto`: `ios/Shared` übersetzen App **und** Notification Service Extension (`ios/Extension`), Android zeigt im
+  eigenen `PushMessagingService`. Entschlüsselung und Nutzlast prüfen Swift, Kotlin und Rust gegen `vectors.json`; Änderungen am Format zuerst dort.
+  Android zeigt **immer** eine Mitteilung (sonst stuft FCM herab), im Fehlerfall den Platzhalter. Nie Inhalte ins Log.
+- Schlüssel je Verein liegen in der Keychain-Gruppe `<App>.pushkeys` bzw. in einer mit dem Keystore verschlüsselten Datei, nie Anmelde-Tokens.
+  Die eigene App-ID bleibt der **erste** Eintrag in `keychain-access-groups`: Dort landet alles ohne genannte Gruppe, auch das Refresh-Token.
+- Ziele, Rechte und Dienst trägt `apps/mobile/plugins/with-native-push.js` beim Prebuild ein (`CF_NATIVE_PUSH=0` baut ohne), nie von Hand in `ios/`.
+- Ablauf in `packages/core/src/native-push.ts` (ein Gerät je Gateway, ein Endpunkt je Verein, Tests gegen ein nachgebautes Gateway), Bindung in
+  `push.native.ts` und `desktop-shell.native.tsx`. Ohne Transport im Manifest ist `pushSupport()` `unsupported`, die Oberfläche zeigt dann nichts.
+- iOS meldet das Token nach **jeder** Abfrage: Darauf nur über `tokenChanged` reagieren, sonst fragt die App ihren Server endlos ab.
+- Endet eine Sitzung, enden die Mitteilungen: In der App ruft `session.tsx` `leavePush` mit dem Host dieser Sitzung auf, auf dem Server löscht
+  `cf_end_push` (Migration `0059`) die Abos. Ein neuer Weg, Sitzungen anderer zu beenden, tut es ebenso.
+- Ohne `tag` ist die ID des Auftrags (`id` im Inhalt, `Topic` in der Kopfzeile) der Anzeigeschlüssel, damit eine Wiederholung ersetzt.
+- Zahl am App-Symbol: `Q_APP_BADGE` (core) und `server/clubforge/badge.py` rechnen dasselbe, Fälle in `server/tests/badge_cases.json`. Immer beide ändern.
+  Der Server rechnet nur, wenn ein Abo am Gateway hängt (`push.via_gateway`).
+
 ### Neuigkeiten (Migration `0016`)
 
 - `news_post` trägt `aud_club`/`aud_rudel` (Trigger `cf_refresh_news_row`) nur, solange veröffentlicht; Entwürfe gehen über
@@ -354,6 +371,28 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Caddyfiles an die API.
 - Tests anonymisieren nur eigens angelegte Personen (`test_privacy.make_member`), nie die Testpersonen.
 
+### Diagnose und „Fehler melden“ (Migration `0060`)
+
+- Protokoll der App (`packages/core/src/diag-log.ts`): nur `diag.log(<code>, {…})` mit Codes und Feldern aus
+  `diag-events.ts`. Jedes Feld hat eine Positivliste oder ist eine begrenzte Zahl; Unbekanntes wird `other`. Nie
+  `error.message`, Hosts, IDs oder freie Texte, auch nicht über neue Feldarten. Neue Route, neuer Command oder neuer
+  `Problem`-Code: Eintrag in `ROUTES`, `COMMANDS`, `ERROR_CODES` (Test bzw. `satisfies` meldet Fehlendes). `console` im
+  Client ist nur für die Entwicklung, die Desktop-Hülle bekommt nichts mehr davon.
+- Das Protokoll gehört Verein und Mitglied (`diag.setOwner` in `session.tsx`): Jeder Wechsel, auch eine beendete Sitzung,
+  löscht Einträge, Absturz und ausführlichen Modus. Neue Wege in eine oder aus einer Sitzung rufen es zuerst auf.
+- Bericht (`problem-report.ts`): Anzeige (`reportRows`) und Nutzlast sind dasselbe Objekt. Ein neues Feld braucht eine
+  Beschriftung (`diag.field.…`) und einen Platz im Modell `ReportData` (`server/clubforge/diagnose.py`); unbekannte Felder
+  einer neueren App lässt der Server fallen. Senden über REST, nie als Command: Die Warteschlange kann der Fehler sein.
+- Ein Bericht trägt `member_id` (wessen Protokoll); weicht sie von der Sitzung ab, antwortet der Server
+  `409 report_wrong_member`, die App verwirft Protokoll und Bericht und übernimmt die neue Sitzung.
+- „Für GitHub kopieren“ nimmt nur Werte aus den Positivlisten (`FIXED` in `problem-report.ts`), nie die Beschreibung; ein
+  neues Textfeld fehlt dort, bis es eine Regel hat.
+- `session.app_version`/`platform`/`os_major` prüft `auth.client_info`; Unpassendes zählt als nicht angegeben und darf eine
+  Anmeldung nie scheitern lassen. `GET /api/v1/admin/system` liefert nur Zahlen, unter 5 `null`,
+  sonst auf Fünferstufen abgerundet; Summen addieren die abgerundeten Zeilen. Aus Summen und Aufteilungen darf sich keine
+  verdeckte errechnen lassen (`diagnose._usage`).
+- Glocke und Mail zum Bericht nennen keinen Namen: Zustellungen an andere überleben die Anonymisierung.
+
 ### Rechte stehen an drei Stellen
 
 Wer sehen darf, was, ist dreifach umgesetzt und muss **immer gemeinsam** geändert werden:
@@ -431,6 +470,13 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   (Anmeldung, Sitzung, Token), im Kalender-Abo und im Sync: **jede** Stream-Abfrage endet auf `auth.user_id() IN me_ok`
   (test_contract.py prüft das). Push und Mail verwirft `delivery._precheck` (Grund `app_blocked`), außer der Mail über
   die Sperre selbst (`moderation_action` mit `APP_BLOCKED_TAG`).
+- Prüfzustand für Bilder (Migration `0049`): `attachment.review_state` setzen nur Trigger und `cf_decide_image`. Die RLS
+  blendet `reported`/`pending` aus, der Sync schickt dafür Platzhalter ohne Dateiangaben (`authz.attachment` gegen
+  `authz.attachment_synced`, `HELD_COLUMNS`). Freigabe: `moderation.image_approval`. Meldungen zählen nur mit
+  `report.decidable` (Worker `refresh_decidable`); ob ein Bild ausgeblendet ist, entscheidet allein `cf_image_reported`.
+  Die hochladende Person bekommt nur `pending` angezeigt, nie eine Meldung. Linkvorschauen gemeldeter Nachrichten tragen
+  `held` (Trigger `message_link_preview_held`).
+- Neue Freitextfelder, die andere sehen, rufen im Command `wordfilter.check` auf.
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“
@@ -438,6 +484,17 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
   denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
   `commitment.set` ersetzt die Gäste als Ganzes; sie zählen in `occurrence_stats.guests` zum Limit.
+- Anwesenheit (Migration `0051`, Modul `attendance`, `attendance.py`): `aud_members` auf `attendance` sind **nur**
+  Verantwortliche und aktive Vereins-Admins, die den Termin selbst sehen (Stream `events_personal`), die eigene Zeile
+  kommt über `me`; nie über die Zielgruppe des Termins ausliefern, auch keine Zahl. Eigene Trigger
+  (`cf_refresh_attendance`) ziehen nach, wenn sich Verantwortliche, Admin-Recht, Event oder Fenster ändern. Sie
+  sperren erst den Termin (Admin-Recht und Gruppenbeitritt: `cf_lock_attendance`, viele Termine und Advisory-Lock),
+  sonst übersehen sie ein offenes Abhaken oder einen gleichzeitigen Rechtewechsel. Einträge löschen nur
+  `attendance.freeze` (Frist, Anonymisierung) und der Trigger `event_attendance` (Event gelöscht); beide schreiben die
+  Zahl nach `attendance_total`, das nicht in den Sync darf. `marked_at` kommt vom Gerät und wird begrenzt
+  (`_check_window`); der spätere gewinnt, auch gegen eine Rücknahme (`attendance_withdrawn`, nur Server, bis 21 Tage
+  nach dem Ende). Fenster und Absage gelten nur für neue Einträge, vorhandene bleiben berichtigbar (Art. 16). Ein
+  Einzeltermin mit Anwesenheit wird abgesagt statt gelöscht.
 - Integrationen (Migration `0026`, `integrations.py`, `webhooks.py`): eigene Sub-App unter `/api/v1/integration` mit
   Dienstkonto-Tokens (nur SHA-256 gespeichert, Rate-Limit in `cf_integration_login`), Kontext `app.integration_id` statt
   `app.member_id`; gelesen wird nur über DEFINER-Funktionen (`cf_integration_occurrences`/`_members`), die Recht und

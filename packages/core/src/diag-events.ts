@@ -9,6 +9,7 @@ import type { CommandName } from './commands';
 const COMMANDS = {
   'attachment.add': 1,
   'attachment.remove': 1,
+  'attendance.set': 1,
   'command.seen': 1,
   'commitment.set': 1,
   'conversation.add_participants': 1,
@@ -81,11 +82,11 @@ export const COMMAND_NAMES: ReadonlySet<string> = new Set(Object.keys(COMMANDS))
 /** Fehlercodes des Servers (`Problem`) und der App. Ein neuer Code erscheint bis zum Eintrag hier als `other`. */
 export const ERROR_CODES: ReadonlySet<string> = new Set([
   'access_denied', 'already_decided', 'already_driving', 'already_passenger', 'already_published', 'app_blocked', 'app_too_old',
-  'attachments_off', 'audience_locked', 'bad_request', 'blocked', 'builtin', 'cannot_archive', 'cannot_leave', 'capacity_full',
+  'attachments_off', 'attendance_closed', 'attendance_too_early', 'audience_locked', 'bad_request', 'blocked', 'blocked_word', 'builtin', 'cannot_archive', 'cannot_leave', 'capacity_full',
   'claim_missing', 'command_expired', 'comments_disabled', 'conflict', 'cookie_required', 'csrf', 'csv_missing', 'domain_not_allowed',
   'dry_run_required', 'duplicate_option', 'email_not_verified', 'email_required', 'empty', 'exists', 'export_expired', 'export_pending', 'field_disabled',
   'forbidden', 'from_source', 'guests_full', 'guests_not_allowed', 'has_dependencies', 'id_taken', 'idempotency_conflict',
-  'identity_conflict', 'identity_taken', 'image_too_large', 'important_fixed', 'insecure', 'invalid_challenge', 'invalid_client',
+  'identity_conflict', 'identity_taken', 'image_in_review', 'image_too_large', 'important_fixed', 'insecure', 'invalid_challenge', 'invalid_client',
   'invalid_code', 'invalid_command', 'invalid_config', 'invalid_email', 'invalid_endpoint', 'invalid_event_type', 'invalid_file',
   'invalid_grant', 'invalid_host', 'invalid_id_token', 'invalid_input', 'invalid_key', 'invalid_keys', 'invalid_manifest',
   'invalid_mention', 'invalid_owner', 'invalid_query', 'invalid_range', 'invalid_record', 'invalid_redirect', 'invalid_rudel',
@@ -126,7 +127,7 @@ export const ERROR_TYPES: ReadonlySet<string> = new Set([
 
 /** Bereich der API: erstes Stück hinter `/api/v1/`, ohne den Rest der Adresse. */
 export const API_AREAS: ReadonlySet<string> = new Set([
-  'admin', 'auth', 'branding', 'calendar', 'commands', 'conversations', 'events', 'exports', 'files', 'healthz', 'ical', 'me', 'members',
+  'admin', 'auth', 'branding', 'calendar', 'commands', 'conversations', 'events', 'exports', 'files', 'healthz', 'ical', 'image-approvals', 'me', 'members',
   'messages', 'news',
   'notifications', 'occurrences', 'problem-reports', 'push', 'readyz', 'reports', 'search', 'version', 'webapp',
 ]);

@@ -13,6 +13,7 @@ Aufruf:
   python -m clubforge.seed polls      # Umfragen und Terminfindung in allen Unterhaltungsarten (idempotent)
   python -m clubforge.seed moderation # Verhaltensregeln (von allen bestätigt), Meldungen, Sanktionen (idempotent)
   python -m clubforge.seed news       # Neuigkeiten mit Entwurf, geplanter, Reaktionen und Kommentaren (idempotent)
+  python -m clubforge.seed attendance  # Anwesenheit an vergangenen Terminen (idempotent, Modul bleibt aus)
   python -m clubforge.seed integrations  # Dienstkonto und Erweiterungsdaten an jeder Art von Besitzer (idempotent)
   python -m clubforge.seed attachments  # Bilder, PDFs, Strecke und Profilbilder; Dateien nur mit S3 (idempotent)
 
@@ -42,6 +43,7 @@ from psycopg.types.json import Jsonb
 from .chats import dm_id, event_chat_id, news_chat_id, ride_chat_id
 from .config import settings
 from .ids import stable
+from .moderation import ESCALATE_AFTER
 from .recurrence import expand
 
 SEED = 42
@@ -1438,6 +1440,23 @@ def attachments_fixture() -> None:
                "Lageplan.png", _seed_image(5, 900, 600, warm, "PNG"))
         attach("avatar-tom", "member", "member", tom, tom, "tom.jpg", _seed_image(6, 800, 600, blue))
         attach("avatar-ada", "member", "member", ada, ada, "ada.jpg", _seed_image(7, 600, 800, warm))
+        # Prüfzustand (Migration 0049): ein gemeldetes Bild im Thema (Ole meldet Toms Bild, Vereins-Admins prüfen) und
+        # eines, das am Vereinsabend auf Freigabe wartet. Hochladende, Prüfende und Mitglieder sehen Verschiedenes
+        held, waits = stable("seed-attachment", "lager-gemeldet"), stable("seed-attachment", "abend-wartet")
+        if not exists("attachment", held):
+            attach("lager-gemeldet", "message", "message", stable("chat-message", lager, "4"), tom, "Gruppenbild.jpg",
+                   _seed_image(8, 1200, 800, blue), sort=1)
+            conn.execute("""INSERT INTO report (id, target_type, target_id, target_author_id, conversation_id,
+                                                reporter_id, reason, scope, snapshot)
+                            SELECT %s, 'attachment', a.id, a.created_by, a.conversation_id, %s, 'personal_data', 'club',
+                                   jsonb_build_object('name', a.name, 'kind', a.kind, 'author_id', a.created_by,
+                                                      'author_name', m.display_name, 'conversation_kind', 'topic')
+                            FROM attachment a JOIN member m ON m.id = a.created_by WHERE a.id = %s
+                            ON CONFLICT DO NOTHING""", (stable("report", "attachment", held, ole), ole, held))
+        if not exists("attachment", waits):
+            attach("abend-wartet", "event", "event", stable("event", "vereinsabend"), mia, "Buehne.jpg",
+                   _seed_image(9, 1200, 800, warm), sort=1)
+            conn.execute("UPDATE attachment SET review_state = 'pending' WHERE id = %s", (waits,))
         # Thema triathlon: weitere Anhänge nur mit S3, ohne Datei sähe die Testinstanz kaputt aus
         for key, owner_type, owner_id, by, name, (kind, *args) in (tri.attachment_plan(conn)
                                                                     if THEME == "triathlon" and store else []):
@@ -1474,6 +1493,8 @@ def moderation_fixture() -> None:
     now = datetime.now(UTC)
     with connect() as conn:
         rules = stable("club_rules")
+        # Standardtext der Migration 0049 (ohne updated_by): Der Testverein hat eigene Regeln
+        conn.execute("DELETE FROM club_rules WHERE updated_by IS NULL")
         if not conn.execute("SELECT 1 FROM club_rules").fetchone():
             conn.execute("""INSERT INTO club_rules (id, version, body, contact, updated_by)
                             VALUES (%s, 1, %s, %s, %s)""", (rules, RULES_TEXT, TEXT["rules_contact"], ada))
@@ -1515,7 +1536,7 @@ def moderation_fixture() -> None:
                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                 (rid, target_type, target_id, author, conv, reporter, reason, comment, scope,
                  schwimmen if scope == "rudel" else None, status, outcome, json.dumps(snapshot or {}, default=str),
-                 created + timedelta(hours=48) if status == "escalated" else None, decided_by,
+                 created + ESCALATE_AFTER if status == "escalated" else None, decided_by,
                  now - timedelta(hours=1) if decided_by else None, created, now))
             return rid
 
@@ -1550,7 +1571,7 @@ def moderation_fixture() -> None:
                        snapshot=snap(msgs[2], "channel"))
             conn.execute("UPDATE message SET moderation_state = 'under_review' WHERE id = %s", (msgs[2][0],))
         if dm:
-            # aus einer Direktnachricht: Vereins-Admins, nach 48 h eskaliert
+            # aus einer Direktnachricht: Vereins-Admins, nach 24 h eskaliert
             report("eskaliert", "message", dm, ole, "personal_data", "club", dm_id(mia, ole), status="escalated",
                    hours_ago=60, snapshot=snap(dm, "dm"))
         if member:
@@ -1665,7 +1686,8 @@ def e2e_fixture() -> None:
                      (stable("member", PERSONAS["ole"][0]), stable("member", PERSONAS["eva"][0])))
         for key, title, cap, wl in [("limit", "E2E Kapazität", 1, True), ("ablehnung", "E2E Ablehnung", 1, False),
                                     ("latenz", "E2E Latenz", None, True), ("mitfahrt", "E2E Mitfahrt", None, True),
-                                    ("gaeste", "E2E Gäste", 3, True)]:
+                                    ("gaeste", "E2E Gäste", 3, True),
+                                    ("anwesenheit", "E2E Anwesenheit", None, True)]:
             eid = stable("e2e", run, key)
             conn.execute("""INSERT INTO event
                                 (id, title, local_start, duration_min, visibility, capacity, waitlist, created_by)
@@ -1683,6 +1705,17 @@ def e2e_fixture() -> None:
         # Gäste (F-RSVP-04): ein Termin mit „Gäste erlaubt“, höchstens zwei pro Zusage
         conn.execute("UPDATE event SET allow_guests = true, max_guests = 2 WHERE id = %s",
                      (stable("e2e", run, "gaeste"),))
+        # Anwesenheit (F-RSVP-06): vor zwei Stunden, damit das Zeitfenster offen ist; Mia und Pia hatten zugesagt
+        occ = stable("e2e-occ", stable("e2e", run, "anwesenheit"))
+        past = datetime.now(UTC) - timedelta(hours=2)
+        conn.execute("UPDATE event SET local_start = %s, allow_guests = true, max_guests = 2 WHERE id = %s",
+                     (past.replace(tzinfo=None), stable("e2e", run, "anwesenheit")))
+        conn.execute("UPDATE occurrence SET original_local_date = %s, start_at = %s, end_at = %s WHERE id = %s",
+                     (past.date(), past, past + timedelta(hours=1), occ))
+        for who in ("mia", "pia"):
+            mid = stable("member", PERSONAS[who][0])
+            conn.execute("""INSERT INTO commitment (id, occurrence_id, member_id, status, set_by)
+                            VALUES (%s, %s, %s, 'going', %s)""", (stable("commitment", occ, mid), occ, mid, mid))
         # Wartungsfenster und Hinweise früherer Läufe absagen (sonst stünde ein Banner in allen Tests), ihre Glocken weg
         conn.execute("""UPDATE maintenance_window SET cancelled_at = now(), updated_at = now()
                         WHERE cancelled_at IS NULL AND message LIKE 'E2E %%'""")
@@ -1899,6 +1932,58 @@ def privacy_fixture() -> None:
     print("Löschanfragen und Fehlerberichte ergänzt")
 
 
+def attendance_fixture() -> None:
+    """Anwesenheit (F-RSVP-06) für den Contract-Test; das Modul bleibt aus. Vergangene Termine: ein Gruppentermin mit
+    Eva als abweichender Verantwortlicher und einer Person ohne Zusage, einer mit eingeschränkter Teilnehmerliste,
+    einer, den Ada als Vereins-Admin sieht, ohne verantwortlich zu sein, Mias Eintrag außerhalb des Sync-Fensters und
+    eine Zahl ohne Einträge (nach der Frist). Idempotent."""
+    p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
+    with connect() as conn:
+        def past(where: str, *args):
+            row = conn.execute(f"""SELECT o.id FROM occurrence o JOIN event e ON e.id = o.event_id
+                                   WHERE e.deleted_at IS NULL AND o.cancelled_at IS NULL AND o.end_at < now()
+                                     AND {where}
+                                   ORDER BY o.start_at DESC, o.id LIMIT 1""", args).fetchone()
+            return row[0] if row else None
+
+        def mark(occ, member, present: bool) -> None:
+            conn.execute("""INSERT INTO attendance (id, occurrence_id, member_id, present, set_by, marked_at)
+                            SELECT %s, id, %s, %s, %s, start_at FROM occurrence WHERE id = %s
+                            ON CONFLICT (id) DO NOTHING""",
+                         (stable("attendance", occ, member), member, present, p["tom"], occ))
+
+        group = past("""o.in_window AND EXISTS (SELECT 1 FROM event_rudel er WHERE er.event_id = e.id
+                                                AND er.rudel_id = %s)""", stable("rudel", "schwimmen"))
+        restricted = past("o.in_window AND e.participants_visibility = 'responsible'")
+        # Die Vereinstermine des Testvereins verantwortet Ada selbst
+        ada_sees = past("""o.in_window AND (o.aud_club OR o.aud_always ? %s OR EXISTS (
+                             SELECT 1 FROM rudel_membership rm
+                             WHERE rm.member_id = %s AND o.aud_rudel ? rm.rudel_id::text))
+                           AND NOT EXISTS (SELECT 1 FROM event_responsible er
+                                           WHERE er.event_id = e.id AND er.member_id = %s)""",
+                        str(p["ada"]), p["ada"], p["ada"])
+        mia_old = past("""NOT o.in_window AND EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = o.id
+                                                      AND c.member_id = %s)""", p["mia"])
+        if group:
+            conn.execute("""INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (%s, %s, %s)
+                            ON CONFLICT DO NOTHING""",
+                         (stable("occurrence_responsible", group, p["eva"]), group, p["eva"]))
+        for occ in filter(None, (group, restricted, ada_sees)):
+            people = [r[0] for r in conn.execute("""SELECT member_id FROM commitment WHERE occurrence_id = %s
+                                                    AND status = 'going' ORDER BY member_id LIMIT 4""", (occ,))]
+            extra = conn.execute("""SELECT id FROM member m WHERE status = 'active' AND NOT EXISTS (
+                                      SELECT 1 FROM commitment c WHERE c.occurrence_id = %s AND c.member_id = m.id)
+                                    ORDER BY id LIMIT 1""", (occ,)).fetchone()
+            for i, member in enumerate([*people, *(extra or ())]):
+                mark(occ, member, i != 1)
+        if mia_old:
+            mark(mia_old, p["mia"], True)
+            conn.execute("INSERT INTO attendance_total (id, present, absent) VALUES (%s, 11, 2) ON CONFLICT DO NOTHING",
+                         (mia_old,))
+        conn.commit()
+    print("Anwesenheit ergänzt")
+
+
 if __name__ == "__main__":
     match sys.argv[1:]:
         case ["e2e"]:
@@ -1937,6 +2022,8 @@ if __name__ == "__main__":
             members_fixture()
         case ["privacy"]:
             privacy_fixture()
+        case ["attendance"]:
+            attendance_fixture()
         case _:
             tri.build(PERSONAS) if THEME == "triathlon" else build()
             rudel_fixture()
@@ -1956,3 +2043,4 @@ if __name__ == "__main__":
             attachments_fixture()
             members_fixture()
             privacy_fixture()
+            attendance_fixture()
