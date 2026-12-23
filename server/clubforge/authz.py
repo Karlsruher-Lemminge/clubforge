@@ -86,6 +86,8 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "member_email",
           # Löschanfragen und Datenexporte (Migration 0027)
           "deletion_request", "export_job",
+          # Fehlerberichte (Migration 0060), nie im Sync
+          "problem_report",
           # Google-Kalender-Abgleich (Migration 0029): nur Vereins-Admins, nie im Sync
           *GCAL_TABLES,
           # Terminvorschau offener Gruppen (Migration 0032)
@@ -535,6 +537,8 @@ class Visibility:
             # Löschanfragen: die Person selbst und Vereins-Admins; Exporte nur die Person selbst (nie im Sync)
             "deletion_request": {i for i, x in r["deletion_request"].items()
                                  if x["member_id"] == m or self.is_club_admin(m)},
+            "problem_report": {i for i, x in r["problem_report"].items()
+                               if x["member_id"] == m or self.is_club_admin(m)},
             "export_job": {i for i, x in r["export_job"].items() if x["member_id"] == m},
             "sync_member_public": {i for i in r["member"] if self.is_listed(i)},
             "sync_member_rudel_field": {i for i, x in self.rudel_field_rows().items()

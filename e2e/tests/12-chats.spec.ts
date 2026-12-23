@@ -95,8 +95,12 @@ test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird 
   await eva.page.getByTestId('dm-search').fill('Ole');
   await person(eva.page, 'dm-person-', 'Ole').click();
   await eva.page.getByTestId('dm-start').click();
-  await say(eva.page, `Hallo Ole ${stamp()}`);
+  // Nicht `say`: Der Server lehnt so schnell ab, dass die Nachricht schon zurückgenommen sein kann
+  const refused = `Hallo Ole ${stamp()}`;
+  await eva.page.getByTestId('composer').fill(refused);
+  await eva.page.getByTestId('send').click();
   await expect(toast(eva.page, 'Diese Person kannst du nicht anschreiben.').first()).toBeVisible({ timeout: 30_000 });
+  await expect(bubble(eva.page, refused)).toHaveCount(0);
   for (const s of [mia, pia, eva]) await s.ctx.close();
 });
 

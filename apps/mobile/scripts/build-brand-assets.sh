@@ -11,6 +11,8 @@ sips -s format png icon.tmp.jpg --out icon.png >/dev/null
 rm -f icon.tmp.png icon.tmp.jpg
 png icon-foreground.svg 1024 icon-foreground.png
 png icon-monochrome.svg 1024 icon-monochrome.png
+# Statusleiste (Android): weiß mit Alpha, ohne den Rand der adaptiven Icons
+png icon-notification.svg 96 icon-notification.png
 # Startbild: Kachel mit Logo, Hintergrund setzt expo-splash-screen (hell/dunkel in app.config.ts)
 png logo.svg 512 splash.png
 # Menüleisten-Symbol der Desktop-App (macOS-Template: schwarz mit Alpha, 64 px für Retina)

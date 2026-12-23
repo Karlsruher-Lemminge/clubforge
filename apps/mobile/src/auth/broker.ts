@@ -4,9 +4,9 @@
  * Rückleitung einen Einmal-Code, den sie mit ihrem PKCE-Prüfwert einlöst (`/auth/native/redeem`). Die Plattform
  * liefert Zufall, SHA-256, den sicheren Speicher und das Warten auf die Rückleitung.
  */
-import { type AccessToken, type AuthMethod, base64Url, oidcStartUrl, parseAuthReturn } from '@clubforge/core';
+import { type AccessToken, type AuthMethod, base64Url, diag, oidcStartUrl, parseAuthReturn } from '@clubforge/core';
 
-import { APP_VERSION } from '../config';
+import { clientInfo } from './client-info';
 import { loginErrorText } from './messages';
 
 export interface NativeSession extends AccessToken {
@@ -47,6 +47,7 @@ export async function post<T>(apiUrl: string, path: string, body: unknown, beare
 
 function failure(status: number, body: unknown): Error {
   const code = (body as { code?: string } | null)?.code;
+  diag.log('auth.login_failed', { status, code });
   return new Error(loginErrorText(status >= 500 || status === 0 ? 'server_unavailable' : code));
 }
 
@@ -69,7 +70,7 @@ export function broker(p: BrokerPlatform) {
     }
   };
 
-  const device = () => ({ platform: p.platform, app_version: APP_VERSION });
+  const device = () => clientInfo(p.platform);
 
   /** Rückleitung auswerten; `null`, wenn sie nicht zu einer laufenden Anmeldung gehört. */
   const complete = async (url: string): Promise<AccessToken | null> => {
@@ -78,6 +79,7 @@ export function broker(p: BrokerPlatform) {
     if (!mine || !r.state || r.state !== mine.state) return null; // fremde oder alte Rückleitung
     if (r.error) {
       await p.setPending(null);
+      diag.log('auth.login_failed', { code: r.error });
       throw new Error(loginErrorText(r.error));
     }
     if (!r.code || used.has(r.code)) return null;
@@ -89,6 +91,7 @@ export function broker(p: BrokerPlatform) {
       ...device(),
     }).catch(() => Promise.reject(new Error(loginErrorText('server_unavailable'))));
     if (res.status !== 200) throw failure(res.status, res.body);
+    diag.log('auth.login');
     return p.store(res.body);
   };
 
@@ -118,6 +121,7 @@ export function broker(p: BrokerPlatform) {
       );
       if (res.status !== 200) throw failure(res.status, res.body);
       await p.setPending(null);
+      diag.log('auth.login');
       return p.store(res.body);
     },
     async linkIdentity(provider: string, bearer: string): Promise<boolean> {

@@ -17,6 +17,7 @@ from . import (
     club_config,
     club_font,
     commands,
+    diagnose,
     events,
     files,
     gcal,
@@ -153,6 +154,8 @@ app.include_router(club_font.router)
 # Mitgliederquelle (F-ADM-04): easyVerein/CSV, Probelauf, Konflikte
 app.include_router(members_admin.router)
 app.include_router(privacy.router)
+# Versionen im Einsatz und Fehlerberichte
+app.include_router(diagnose.router)
 
 
 @app.get("/api/v1/healthz")

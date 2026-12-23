@@ -1053,6 +1053,22 @@ def deletion_request(ctx: Ctx) -> Iterable[Notice]:
         yield Notice(m, _L(loc, "notify.deletion", "Löschanfrage"), body, "/admin/loeschanfragen")
 
 
+def problem_report(ctx: Ctx) -> Iterable[Notice]:
+    """„Fehler melden“: an alle aktiven Vereins-Admins außer der Person selbst, ohne Freitext und Namen. Beide
+    stehen unter Verwaltung › Fehlerberichte und gehen dort mit der Anonymisierung; hier lägen sie bis zu 90 Tage
+    bei anderen."""
+    sender = ctx.conn.execute(text("SELECT member_id FROM problem_report WHERE id = :id"),
+                              {"id": ctx.aggregate_id}).scalar()
+    if sender is None:
+        return
+    for m in ctx.conn.execute(text("""SELECT id FROM member WHERE status = 'active' AND is_club_admin AND id <> :me
+                                      ORDER BY id"""), {"me": sender}).scalars():
+        loc = _loc(ctx, m)
+        yield Notice(m, _L(loc, "notify.problem_report", "Fehlerbericht"),
+                     _L(loc, "notify.problem_report_body", "Ein Mitglied hat einen Fehler gemeldet (Kennung {ref}).",
+                        ref=ctx.payload.get("ref", "")), "/admin/fehlerberichte")
+
+
 def data_export_ready(ctx: Ctx) -> Iterable[Notice]:
     loc = _loc(ctx, ctx.aggregate_id)
     yield Notice(ctx.aggregate_id, _L(loc, "notify.export_ready", "Datenexport bereit"),

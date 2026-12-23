@@ -4,7 +4,7 @@
  * Schlüsselbund (expo-secure-store). Rotation ist strikt single-flight: Eine doppelt benutzte Rotation gilt als
  * Diebstahl und beendet die Sitzung (Reuse-Detection).
  */
-import { type AccessToken, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
+import { type AccessToken, diag, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
@@ -12,6 +12,7 @@ import { AppState, Linking, Platform } from 'react-native';
 
 import { pendingKey, refreshKey } from '../clubs/keys';
 import { broker, type NativeSession, post } from './broker';
+import { clientInfo } from './client-info';
 import { loginErrorText } from './messages';
 import { type AuthClient, type AuthTarget, fetchJson } from './types';
 
@@ -126,14 +127,18 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
       try {
         const raw = await SecureStore.getItemAsync(REFRESH_KEY);
         if (!raw) return null;
-        const res = await post<NativeSession>(API_URL, '/api/v1/auth/refresh', { refresh_token: raw });
+        const res = await post<NativeSession>(API_URL, '/api/v1/auth/refresh', { refresh_token: raw, ...clientInfo(Platform.OS) });
         if (res.status === 401) {
           await SecureStore.deleteItemAsync(REFRESH_KEY);
           current = null;
           onSessionRevoked();
           return null;
         }
-        if (res.status !== 200) throw new Error(`Refresh: ${res.status}`); // Netz/Server: später erneut
+        if (res.status !== 200) {
+          diag.log('auth.refresh_failed', { status: res.status });
+          throw new Error(`Refresh: ${res.status}`); // Netz/Server: später erneut
+        }
+        diag.log('auth.refreshed');
         return store(res.body);
       } finally {
         inflight = null;

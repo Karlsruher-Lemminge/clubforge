@@ -494,7 +494,8 @@ def test_card_and_report_at_the_same_time(client, owner, site, rudel, report_fir
     mid, r = send(client, OLE, channel_of(owner, rudel), f"{site.url}/a")
     ok(r)
     card = text("UPDATE message SET link_preview = CAST(:p AS jsonb) WHERE id = :m")
-    report = text("""INSERT INTO report (id, target_type, target_id, target_author_id, reporter_id, reason, scope, snapshot)
+    report = text("""INSERT INTO report (id, target_type, target_id, target_author_id, reporter_id, reason,
+                                         scope, snapshot)
                      VALUES (:id, 'message', :m, :o, :r, 'spam', 'club', '{}')""")
     rid = uuid7()
     todo = [(card, {"p": json.dumps({"url": f"{site.url}/a", "title": "Seite", "domain": "x"}), "m": mid}),

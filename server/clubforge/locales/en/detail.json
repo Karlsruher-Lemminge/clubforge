@@ -41,6 +41,7 @@
   "poll_create_restricted": "Only certain people can create polls in {this.nom}",
   "poll_max_options": "A poll has at most {max} options",
   "private_no_preview": "Private {other} have no event preview",
+  "problem_report_limit": "At most {max} problem reports in 24 hours",
   "report_limit": "You can send at most {max} reports per day",
   "route_points": "Routes may have at most {max} points",
   "svg_attribute": "attribute {name}",

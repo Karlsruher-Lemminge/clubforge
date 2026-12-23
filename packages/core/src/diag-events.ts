@@ -1,0 +1,202 @@
+/**
+ * Was ins Protokoll der App darf (Entwurf Diagnose § 3.2): feste Ereigniscodes, je Ereignis die erlaubten Felder und je
+ * Feld eine Positivliste oder ein Zahlenbereich. Freie Texte gibt es nicht; ein Wert außerhalb der Liste wird `other`.
+ * Damit können Inhalte, Namen, Adressen und Tokens gar nicht erst hineingelangen, auch nicht über Fehlermeldungen.
+ */
+import type { CommandName } from './commands';
+
+/** Alle Commands; `satisfies` hält die Liste vollständig, wenn ein neuer dazukommt. */
+const COMMANDS = {
+  'attachment.add': 1,
+  'attachment.remove': 1,
+  'command.seen': 1,
+  'commitment.set': 1,
+  'conversation.add_participants': 1,
+  'conversation.archive_for_me': 1,
+  'conversation.create_dm': 1,
+  'conversation.create_topic': 1,
+  'conversation.leave': 1,
+  'conversation.mark_read': 1,
+  'conversation.set_message_ttl': 1,
+  'conversation.set_notify_level': 1,
+  'conversation.update': 1,
+  'event_notification_pref.set': 1,
+  'ext.action': 1,
+  'hint.dismiss': 1,
+  'member.block': 1,
+  'member.unblock': 1,
+  'member_locale.set': 1,
+  'message.delete': 1,
+  'message.edit': 1,
+  'message.remove_preview': 1,
+  'message.send': 1,
+  'news.create': 1,
+  'news.delete': 1,
+  'news.publish': 1,
+  'news.set_reaction': 1,
+  'news.update': 1,
+  'notification.mark_all_read': 1,
+  'notification.mark_read': 1,
+  'notification_digest.set': 1,
+  'notification_pref.set': 1,
+  'notification_quiet_hours.set': 1,
+  'onboarding.done': 1,
+  'poll.add_option': 1,
+  'poll.close': 1,
+  'poll.create': 1,
+  'poll.create_event': 1,
+  'poll.reopen': 1,
+  'poll.vote': 1,
+  'profile.clear_field': 1,
+  'profile.set_display_name': 1,
+  'profile.set_field': 1,
+  'reaction.set': 1,
+  'report.create': 1,
+  'report.decide': 1,
+  'ride.cancel': 1,
+  'ride.join': 1,
+  'ride.leave': 1,
+  'ride.offer': 1,
+  'ride.remove_passenger': 1,
+  'ride.update': 1,
+  'route.update': 1,
+  'rudel.add_member': 1,
+  'rudel.archive': 1,
+  'rudel.create': 1,
+  'rudel.decide_join_request': 1,
+  'rudel.hide': 1,
+  'rudel.join': 1,
+  'rudel.leave': 1,
+  'rudel.remove_member': 1,
+  'rudel.set_capabilities': 1,
+  'rudel.set_role': 1,
+  'rudel.update': 1,
+  'rudel_notification_pref.set': 1,
+  'rules.accept': 1,
+  'rules.update': 1,
+  'sanction.lift': 1,
+} satisfies Record<CommandName, 1>;
+export const COMMAND_NAMES: ReadonlySet<string> = new Set(Object.keys(COMMANDS));
+
+/** Fehlercodes des Servers (`Problem`) und der App. Ein neuer Code erscheint bis zum Eintrag hier als `other`. */
+export const ERROR_CODES: ReadonlySet<string> = new Set([
+  'access_denied', 'already_decided', 'already_driving', 'already_passenger', 'already_published', 'app_blocked', 'app_too_old',
+  'attachments_off', 'audience_locked', 'bad_request', 'blocked', 'blocked_word', 'builtin', 'cannot_archive', 'cannot_leave', 'capacity_full',
+  'claim_missing', 'command_expired', 'comments_disabled', 'conflict', 'cookie_required', 'csrf', 'csv_missing', 'domain_not_allowed',
+  'dry_run_required', 'duplicate_option', 'email_not_verified', 'email_required', 'empty', 'exists', 'export_expired', 'export_pending', 'field_disabled',
+  'forbidden', 'from_source', 'guests_full', 'guests_not_allowed', 'has_dependencies', 'id_taken', 'idempotency_conflict',
+  'identity_conflict', 'identity_taken', 'image_in_review', 'image_too_large', 'important_fixed', 'insecure', 'invalid_challenge', 'invalid_client',
+  'invalid_code', 'invalid_command', 'invalid_config', 'invalid_email', 'invalid_endpoint', 'invalid_event_type', 'invalid_file',
+  'invalid_grant', 'invalid_host', 'invalid_id_token', 'invalid_input', 'invalid_key', 'invalid_keys', 'invalid_manifest',
+  'invalid_mention', 'invalid_owner', 'invalid_query', 'invalid_range', 'invalid_record', 'invalid_redirect', 'invalid_rudel',
+  'invalid_rule', 'invalid_service_account', 'invalid_session', 'invalid_state', 'invalid_target', 'invalid_token', 'invalid_url',
+  'invalid_variant', 'is_poll', 'last_admin', 'last_method', 'link_expired', 'locked', 'maintenance_cancelled', 'maybe_not_allowed',
+  'member_blocked', 'member_conflict', 'member_inactive', 'member_is_admin', 'message_deleted', 'message_moderated', 'message_not_found',
+  'method_unavailable', 'missing_scope', 'moderated', 'module_disabled', 'muted', 'name_taken', 'namespace_full', 'network',
+  'no_occurrences', 'not_a_group', 'not_configured', 'not_found', 'not_in_audience', 'not_member', 'not_resolvable', 'not_scheduled',
+  'notice_removed', 'occurrence_cancelled', 'occurrence_past', 'oidc_error', 'option_mismatch', 'own_ride', 'place_in_use', 'poll_closed',
+  'poll_open', 'problem_report_limit', 'rate_limited', 'recipients_changed', 'report_limit', 'report_wrong_member', 'retention_expired', 'ride_cancelled',
+  'ride_full', 'ride_unavailable', 'route_too_large', 'rsvp_closed', 'rudel_archived', 'rules_not_accepted', 'rules_outdated',
+  'run_pending', 'seats_below_passengers', 'secret_key_missing', 'server_error', 'server_unavailable', 'session_expired',
+  'session_revoked', 'single_choice', 'source_none', 'storage_error', 'token_exchange_failed', 'token_expired', 'token_missing',
+  'token_reused', 'too_large', 'too_many_attachments', 'too_many_images', 'too_many_options', 'too_many_participants', 'too_many_records',
+  'too_many_routes', 'unauthenticated', 'unknown_command', 'unreachable', 'unsupported_schema', 'unsupported_type', 'upload_busy',
+  'upload_quota', 'value_missing',
+]);
+
+/** Routen als Vorlage, nie mit IDs (`/termin/[id]`); diag-log.test.ts vergleicht sie mit den Dateien unter app/. */
+export const ROUTES: ReadonlySet<string> = new Set([
+  '/', '/admin', '/admin/anmeldung', '/admin/datenschutz', '/admin/fehlerberichte', '/admin/google-kalender', '/admin/inhalte',
+  '/admin/integrationen', '/admin/loeschanfragen', '/admin/meldungen', '/admin/mitglieder', '/admin/mitgliederquelle', '/admin/module',
+  '/admin/orte', '/admin/profil', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system',
+  '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/neu', '/chats/umfrage', '/glocke', '/info/[id]',
+  '/join', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
+  '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',
+  '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/regeln', '/profil/ueber', '/rudel',
+  '/rudel/[id]', '/rudel/neu', '/suche', '/termin/[id]', '/termin/bearbeiten/[id]', '/termin/neu', '/verzeichnis', '/verzeichnis/[id]',
+  '/vorschau/[id]', '/willkommen',
+]);
+
+/** Klassen von Fehlern; `error.message` kommt nie ins Protokoll. */
+export const ERROR_TYPES: ReadonlySet<string> = new Set([
+  'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError', 'AggregateError', 'InternalError',
+  'AbortError', 'NetworkError', 'NotAllowedError', 'NotFoundError', 'NotSupportedError', 'InvalidStateError', 'QuotaExceededError', 'SecurityError',
+  'TimeoutError', 'DataCloneError', 'CodedError', 'ApiError', 'ClubError', 'MsgError', 'SessionRevokedError',
+]);
+
+/** Bereich der API: erstes Stück hinter `/api/v1/`, ohne den Rest der Adresse. */
+export const API_AREAS: ReadonlySet<string> = new Set([
+  'admin', 'auth', 'branding', 'calendar', 'commands', 'conversations', 'events', 'exports', 'files', 'healthz', 'ical', 'image-approvals', 'me', 'members',
+  'messages', 'news',
+  'notifications', 'occurrences', 'problem-reports', 'push', 'readyz', 'reports', 'search', 'version', 'webapp',
+]);
+
+const PLATFORMS: ReadonlySet<string> = new Set(['ios', 'android', 'web', 'macos', 'windows', 'linux']);
+const METHODS: ReadonlySet<string> = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+const DIRECTIVES: ReadonlySet<string> = new Set([
+  'connect-src', 'default-src', 'font-src', 'frame-src', 'img-src', 'manifest-src', 'media-src', 'object-src', 'script-src', 'script-src-elem',
+  'script-src-attr', 'style-src', 'style-src-elem', 'style-src-attr', 'worker-src',
+]);
+
+/** Feldarten: Positivliste oder Obergrenze einer ganzen Zahl. */
+export const FIELD_KINDS = {
+  command: COMMAND_NAMES,
+  code: ERROR_CODES,
+  route: ROUTES,
+  error: ERROR_TYPES,
+  area: API_AREAS,
+  platform: PLATFORMS,
+  method: METHODS,
+  directive: DIRECTIVES,
+  status: 599,
+  ms: 600_000,
+} as const;
+export type FieldKind = keyof typeof FIELD_KINDS;
+
+interface EventDef {
+  /** Feldname ist zugleich die Feldart. */
+  fields: readonly FieldKind[];
+  /** Nur im ausführlichen Protokoll. */
+  verbose?: true;
+}
+const e = <const F extends readonly FieldKind[]>(...fields: F) => ({ fields });
+const v = <const F extends readonly FieldKind[]>(...fields: F) => ({ fields, verbose: true as const });
+
+export const EVENTS = {
+  'app.start': e('platform'),
+  'app.foreground': v(),
+  'app.background': v(),
+  /** Absturz oder unbehandelter Fehler; den Stacktrace trägt der Absturz-Eintrag */
+  'app.crash': e('error'),
+  'app.unhandled': e('error'),
+  'app.csp': e('directive'),
+  'nav.open': v('route'),
+  'api.failed': e('method', 'area', 'status', 'code'),
+  'api.ok': v('method', 'area', 'ms'),
+  'auth.login': e(),
+  'auth.login_failed': e('status', 'code'),
+  'auth.refresh_failed': e('status'),
+  'auth.refreshed': v(),
+  'auth.ended': e(),
+  'auth.logout': e(),
+  'club.connect_failed': e('code'),
+  'club.join_link': e(),
+  'command.rejected': e('command', 'status', 'code'),
+  'command.retry': e('command', 'status'),
+  'command.sent': v('command', 'ms'),
+  'db.failed': e('error'),
+  'db.opened': v('ms'),
+  'push.failed': e('error'),
+  'report.failed': e('status'),
+  'report.sent': e(),
+  'sync.connected': e(),
+  'sync.disconnected': e(),
+  'sync.download_error': e('error'),
+  'sync.first_done': e(),
+  'sync.upload_error': e('error'),
+  'verbose.on': e(),
+} satisfies Record<string, EventDef>;
+export type EventCode = keyof typeof EVENTS;
+
+type ValueOf<K extends FieldKind> = (typeof FIELD_KINDS)[K] extends number ? number : string;
+export type EventFields<C extends EventCode> = { [K in (typeof EVENTS)[C]['fields'][number]]?: ValueOf<K> | null };

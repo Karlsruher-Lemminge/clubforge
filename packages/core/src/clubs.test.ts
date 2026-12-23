@@ -237,6 +237,12 @@ describe('parseManifest', () => {
     expect(parseManifest(withGw, '0.1.0').endpoints.push_gateway).toBeNull();
   });
 
+  it('liest die Transporte des Push-Gateways; ohne Angabe gibt es keine', () => {
+    expect(parseManifest(raw(), '0.1.0').push_gateway_transports).toEqual([]);
+    expect(parseManifest({ ...raw(), push_gateway_transports: ['apns', 7, 'fcm'] }, '0.1.0').push_gateway_transports).toEqual(['apns', 'fcm']);
+    expect(parseManifest({ ...raw(), push_gateway_transports: 'apns' }, '0.1.0').push_gateway_transports).toEqual([]);
+  });
+
   it('lehnt zu alte Apps ab', () => {
     expect(code(() => parseManifest({ ...raw(), min_app_version: '1.3.0' }, '1.2.9'))).toBe('app_too_old');
     try {
@@ -303,7 +309,8 @@ describe('parseManifest', () => {
 
   it('gibt unbekannte Felder nicht weiter', () => {
     const m = parseManifest({ ...raw(), extra: 1, legal: { privacy: {}, extra: 'x' } }, '0.1.0');
-    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'legal', 'maps', 'min_app_version', 'modules', 'schema', 'semantic_search', 'server_version', 'terms', 'theme', 'unavailable']);
+    expect(Object.keys(m).sort()).toEqual(['attachments', 'auth', 'club', 'endpoints', 'legal', 'maps', 'min_app_version', 'modules',
+      'push_gateway_transports', 'schema', 'semantic_search', 'server_version', 'terms', 'theme', 'unavailable']);
     expect(m.legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
   });
 

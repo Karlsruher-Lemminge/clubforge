@@ -105,6 +105,8 @@ def add_provider(owner, pid: str, template: str, enabled: bool, issuer: str = "h
     ("generic", "https://login.live.com", True),
     ("generic", "https://login.microsoftonline.us/t/v2.0", True),
     ("generic", "https://www.facebook.com", True),
+    ("generic", "https://www.linkedin.com/oauth", True),
+    ("generic", "https://www.amazon.com", True),
     ("generic", "https://accounts.google.com.example.org", False),
     ("keycloak", "https://kc.example.org/realms/x", False),
 ])

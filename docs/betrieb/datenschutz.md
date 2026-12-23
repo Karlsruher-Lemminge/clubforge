@@ -81,6 +81,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Daten | Frist | Umgesetzt in |
 |---|---|---|
 | Zugang nach Austritt (Sitzungen, Push, Kalender-Abo) | sofort | Abgleich der Mitgliederquelle (`member_sync.deactivate_access`) |
+| Mitteilungen nach „Alle Sitzungen beenden“ (verlorenes Gerät) | sofort | `club_admin.member_end_sessions`, `cf_end_push` |
 | Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen, angenommene Verhaltensregeln und das Protokoll ihrer Commands; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
 | Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
 | Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
@@ -88,7 +89,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Erweiterungsdaten von Integrationen | weich gelöscht: sofort weg von den Geräten, endgültig 30 Tage danach | `integrations.housekeeping` (Worker, stündlich) |
 | Webhook-Zustell-Log | 30 Tage (offene Zustellungen bis zum Abschluss) | `webhooks.housekeeping` (Worker, stündlich) |
 | Google-Kalender: übertragene Termine und ihre Zuordnung (`gcal_mapping`) | was nicht mehr übertragen werden soll, beim nächsten Abgleich in Google und in der Zuordnung gelöscht; „Alles aus Google entfernen“ löscht alle übertragenen Termine in Google und alle Zuordnungen | `gcal.sync_occurrence` und `gcal.purge_once` (eigener Faden `gcal.loop` im Worker) |
-| Sitzungen | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
+| Sitzungen (mit App-Version, Plattform und Hauptversion des Betriebssystems, je Sitzung nur der letzte Stand) | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
 | Gelöschte Nachrichten (vorgehaltener Text) | 30 Tage | `worker.refresh_windows` |
@@ -99,6 +100,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Schreibsperren und Verwarnungen | 12 Monate nach Ablauf | `moderation.housekeeping` (mit der Moderation) |
 | Audit-Log | 2 Jahre | `moderation.housekeeping` (mit der Moderation) |
 | Löschanfragen | 2 Jahre nach Erledigung | `lifecycle.retention` |
+| Fehlerberichte (`problem_report`: Beschreibung der Person, Versionen, Sync-Zustand, Fehlercodes, auf Wunsch das technische Protokoll; lesbar für die Person im Export und für Vereins-Admins) | 90 Tage, auch wenn offen; bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Datenexporte | Download 48 Stunden, Eintrag 30 Tage | `lifecycle.retention` |
 | Anmelde-Links und -Codes (`login_ticket`: Adresse, Mitglied, Hash von Link und Code) | gültig 15 Minuten (Einmal-Codes für die App 2 Minuten), gelöscht 1 Tag nach Ablauf; bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Grenzen der Anmeldung (`login_attempt`: Adresse bzw. IP-Adresse, Zeitpunkt) | 1 Tag | `lifecycle.retention` |
@@ -109,6 +111,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Konflikte der Mitgliederquelle | erledigte 30 Tage nach der Erledigung; abgelehnte Anmeldungen schließen nach 30 Tagen, also höchstens 60 Tage. Bei der Anonymisierung verlieren Konflikte Text und Adresse, Berichte die Einträge der Person | `member_sync.cleanup`, `member_sync.forget` |
 | Dateien gelöschter Anhänge (Object Storage) | Anhang sofort weg von den Geräten; die Datei bei gelöschten Nachrichten und von der Moderation entfernten Neuigkeiten 30 Tage danach, sonst (Besitzer gelöscht, Anhang entfernt, Anonymisierung) sofort | Trigger bzw. `cf_drop_attachments` setzen `file.purge_after`, `files.purge_files` (Worker, jede Minute) |
 | Nie angehängte Uploads | 7 Tage | `files.purge_files` |
+| Protokoll der App (nur auf dem Gerät: feste Ereigniscodes, keine Namen, Inhalte, Adressen) | Arbeitsspeicher, die letzten 200 Einträge; ein Absturz-Eintrag höchstens 24 Stunden; das ausführliche Protokoll nur nach Einschalten und höchstens 7 Tage; gelöscht beim Abmelden, bei beendeter Sitzung und beim Wechsel von Person oder Verein | `packages/core/src/diag-log.ts` |
 | Linkvorschau (`message.link_preview`, Bild im Object Storage) | mit der Nachricht: gelöscht, abgelaufen, von der Moderation entfernt, Link entfernt oder Vorschau entfernt, jeweils sofort; das Bild innerhalb einer Minute | Trigger (Migration 0048), `files.purge_files` |
 | Server-Logs | 14 Tage (Container-Logs rotieren nach 10 MB × 5 Dateien) | Docker |
 | Backups | 30 Tage rollierend | [Backups](backups.md) |
@@ -200,7 +203,8 @@ zurückgewinnen, wohl aber ungefähr sein Thema; sie sind deshalb so zu behandel
 - **Datenschutzerklärung** für Mitglieder und Hinweis zu Push-Diensten der Plattformen (Apple/Google), sobald mobile Push-Nachrichten
   genutzt werden. Empfänger sind dann das Push-Gateway des Projekts, Apple und Google; der Inhalt ist für alle drei verschlüsselt.
   Sie sehen Metadaten: Gerätetoken, Zeitpunkt und Größe, das Gateway auch IP-Adresse und Vereinsserver
-  ([vollständige Liste](push-gateway.md#was-es-sieht)). Freiwillig und in der App abschaltbar.
+  ([vollständige Liste](push-gateway.md#was-es-sieht)). Freiwillig und in der App abschaltbar. ([Mitteilungen in der App](app-push.md)).
+  Beim Abmelden und wenn ihre Sitzung beendet wurde, löscht die App ihre Schlüssel und das Gerät beim Gateway.
 - **Auftragsverarbeitungsverträge** (siehe oben) und die Liste der Zugriffsberechtigten.
 - **Restore-Protokoll** ([Backups](backups.md#restore-test-vierteljährlich)) als Nachweis, dass die Wiederherstellung funktioniert.
 - **Meldeweg bei Datenpannen** (72 Stunden, Art. 33): wer informiert wen.

@@ -1111,7 +1111,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | **NF-SEC-02** | Uploads: MIME-Erkennung per Inhalt, Allowlist der Typen, Bildverarbeitung in eigenem Worker-Prozess mit Ressourcenlimit; optional ClamAV-Scan |
 | **NF-SEC-03** | Abhängigkeiten: Renovate bzw. Dependabot; `pnpm` mit `minimumReleaseAge` (7 Tage); `uv.lock` und `pnpm-lock.yaml` versioniert; Container-Scan (Trivy) in der CI |
 | **NF-SEC-04** | **Verschlüsselung ruhender Daten**: <br>• **Server**: Alles mit Personendaten (Postgres samt WAL, PowerSync-Speicher, Uploads und Bildvarianten, Logs, Docker-Volumes) liegt auf einem LUKS2-verschlüsselten Datenträger. Das Systemlaufwerk enthält keine Nutzdaten, Swap ist aus oder verschlüsselt. Der Stack startet erst nach dem Entsperren. Der Schlüssel liegt nicht im Klartext auf dem Server: Entsperrt wird automatisch per Clevis/Tang mit einem Tang-Server in einem getrennten Hetzner-Projekt; im Notfall von Hand mit der Passphrase aus dem Passwortmanager des Vereins. <br>• **Object Storage**: Dateien werden verschlüsselt abgelegt, mit einem Schlüssel, den der Speicher nicht besitzt (SSE-C oder Verschlüsselung durch die Anwendung). <br>• **Backups**: Sie werden vor dem Hochladen verschlüsselt (WAL-G mit libsodium-Schlüssel, `restic` bzw. `age` für `pg_dump` und Dateien). Ziel ist ein separater Bucket in einem anderen Hetzner-Projekt, mit Zugangsdaten, die nicht löschen dürfen, wo möglich. Die Schlüssel liegen im Passwortmanager des Vereins (zwei Personen), nie beim Backup-Ziel. Jede Restore-Übung entschlüsselt mit dem Schlüssel aus dem Passwortmanager. <br>• **Abgrenzung**: Das schützt bei Zugriff auf Datenträger, Snapshots oder Backups (Hoster, Ausmusterung, gestohlene Zugangsdaten zum Speicher), nicht gegen Angriffe auf das laufende System oder Personen mit Server-Zugang (§ 1.3). |
-| **NF-OBS-01** | Strukturierte JSON-Logs mit Request-ID; Fehler-Tracking über GlitchTip (selbst gehostet, Sentry-kompatibel) oder Sentry EU; Metriken (Prometheus-Endpunkt: Request-Dauer, Länge der Job-Queue, WebSocket-Verbindungen) |
+| **NF-OBS-01** | Strukturierte JSON-Logs mit Request-ID; Fehler-Tracking des Backends optional über ein selbst gehostetes GlitchTip, im Client keines (dort „Fehler melden“, Entwurf 2026-12-22 § 3.3); Metriken (Prometheus-Endpunkt: Request-Dauer, Länge der Job-Queue, WebSocket-Verbindungen) |
 | **NF-TEST-01** | Backend-Testabdeckung ≥ 80 % für `services/`, `authz.py` und `recurrence.py` (100 % der Fälle in F-EVT-04/05/06); E2E-Smoke-Tests für alle Hauptabläufe (§ 13.3) |
 | **NF-MAINT-01** | Jede Funktion ist von Freiwilligen mit Claude Code wartbar: `AGENTS.md` beschreibt Prüf-Schritte, Architekturregeln und Fallstricke; jede Datenbankänderung läuft über eine Alembic-Migration mit Downgrade |
 
@@ -1147,7 +1147,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 - **Hosting**: Hetzner Online GmbH (AVV online abschließbar), Server und Object Storage in Deutschland.
 - **Google Workspace**: Den bestehenden Google-Cloud-Datenverarbeitungszusatz prüfen; er deckt Relay und Kalender ab.
-- **Fehler-Tracking**: bei Sentry SaaS ein AVV mit EU-Region; selbst gehostetes GlitchTip ist bevorzugt.
+- **Fehler-Tracking**: App und Web senden Fehler an keinen Dienst; Berichte gehen auf Wunsch der Person an den eigenen Verein („Fehler melden“, 90 Tage). Für das Backend höchstens ein selbst gehostetes GlitchTip.
 - **Semantische Suche (später)**: nur mit lokalem Modell oder einem EU-Anbieter mit AVV. Chatinhalte gehen nicht ohne Vorstandsbeschluss an Dritte.
 - **Kartenkacheln**: selbst gehostet, also keine Auftragsverarbeitung (§ 8.8). Nur falls ein EU-Kachelanbieter gewählt wird, ist ein AVV nötig.
 - **Keine** Analytics bzw. kein Tracking. Optional cookieloses Matomo, wie auf der Website.
@@ -1214,7 +1214,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 - **Erreichbarkeit**: externer Check auf `/readyz` und die Login-Seite (Uptime Kuma oder healthchecks.io).
 - **Heartbeats**: easyVerein-Abgleich, Backup-Job und Digest-Versand melden ihren Erfolg; fehlt ein Heartbeat, gibt es eine Mail an die Admins.
-- **Fehler**: GlitchTip-Projekte für Backend und Frontend.
+- **Fehler**: Backend über Logs, optional ein GlitchTip-Projekt; App und Web über Verwaltung › Fehlerberichte.
 - **Kapazität**: Plattenbelegung, Postgres-Größe, Meili-Index-Größe, Länge der Job-Queue.
 
 ### 11.5 Updates
