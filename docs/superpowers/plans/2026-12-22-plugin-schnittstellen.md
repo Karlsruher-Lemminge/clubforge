@@ -360,14 +360,27 @@ werden `rejected` mit `details.problem`.
   - **Seite ohne Zustimmung erkennt nichts Eigenes.** Seite heißt: Brücke und Plugin-Sitzung, also jeder Aufruf ohne `ids=member`. Grund: Der Dienst kann zu einem Datensatz die Kennung haben (aus einem
     Formular oder weil er ihn selbst an die Person gehängt hat). Sagte die Seite „der gehört mir“, wüsste er, wer vor ihr sitzt, auch nach Widerruf und `forget_me`. Ohne gültige Zustimmung `identity` gilt deshalb:
     - `mine` ist überall `null`, auch in der Antwort auf das Anlegen.
-    - Das Recht `author` und „hängt an mir“ (`viewers` an einer Person) zählen nur beim **Anlegen**. Lesen, Ändern und Löschen antworten bei Eigenem genau wie bei Fremdem; was nur deshalb sichtbar wäre,
+    - Das Recht `author` und „hängt an mir“ (`viewers` an einer Person) zählen nur beim **Anlegen** an Verein, Gruppe und Termin. Lesen, Ändern und Löschen antworten bei Eigenem genau wie bei Fremdem; was nur deshalb sichtbar wäre,
       fehlt in Listen, auch in `next_cursor`. Über eine Rolle, `viewers` an Verein, Gruppe und Termin oder `editors` geht alles weiter.
     - **`403 consent_required`** (`missing: ["identity"]`) statt einer leeren Liste: beim Filter `mine`, bei `{type: "member"}` ohne `id` („ich selbst“) als Filter oder als Besitzer im `PUT`, und beim Lesen
       (Liste und einzeln) von Sammlungen, die die Person nur als sie selbst lesen dürfte. Das hängt an Sammlung und Rolle, nie daran, ob es Datensätze gibt.
     - **Wiederholtes `POST`** mit vorhandener `id` ist für alle `409 record_id_taken`, auch bei gleichem Inhalt. Bei einer selbst erzeugten UUIDv7 heißt das für die Seite: Der erste Versuch ist angekommen.
     - Bausteine der App brauchen keine Zustimmung: Sie setzen `ids=member`, auch beim `DELETE`. `ext.submit`, `ext.delete` und `extension_record_own` sind nicht betroffen.
     - Durchgesetzt in der Datenbank (`cf_plugin_unnamed`, in `cf_plugin_may` und `cf_plugin_own_record`), im Referenzmodell `plugin_may(…, named=False)`. Wer `app.plugin_id` setzt, gilt als Seite, außer in `records.app_tx`.
-    - Bleibt: Die Grenze je Person (unten) kann eine Seite an `quota_exceeded` ablesen, wenn sie sie selbst ausgeschöpft hat.
+    - **„An mir selbst“ anlegen** geht dort auch nicht: `POST` mit `{type: "member"}` ohne `id` ist für jede Person gleich `403 consent_required`, vor jeder anderen Prüfung. Sonst fände der Dienst den Datensatz
+      über `owner_id` bei der Person, oder er füllte vorher die 50 Plätze an ihr. An Verein, Gruppe und Termin legt die Seite weiter an.
+    - **Grenzen:** Die 500 je Person gelten für Seiten ohne Zustimmung nicht, sie wären eine Markierung (ausschöpfen, später daran wiedererkennen) und verrieten, wie viele Formulare jemand geschickt hat. Stattdessen
+      dürfen alle solchen Seiten zusammen höchstens die Hälfte des Plugins füllen (Zeilen und Bytes, `records.PAGES_SHARE`), dann `quota_exceeded` für alle, auch mit Rolle. Der Server merkt es am Datensatz
+      (`unnamed`, nur per Trigger, nie nach außen; im Datenexport der Person `ohne_zustimmung`). Solche Zeilen zählen nicht gegen die 500.
+    - **Schreibsperre und fehlende Verhaltensregeln** klingen dort wie ein fehlendes Recht (`403 forbidden`), nicht wie `muted` oder `rules_not_accepted`.
+    - **Formular nach der Seite:** Ändert die Person in der App, was sie ohne Zustimmung über die Seite angelegt hat, bleibt `person` `null`, `from_form` falsch. Der Dienst erfährt nicht rückwirkend, wer vor der Seite saß.
+    - **Bekannte Grenzen.** Was eine Seite ohne Zustimmung weiter unterscheiden kann:
+      - **Rechte der Person:** Rolle im Plugin, Vereins- und Gruppen-Admin, Gruppen, Verantwortung für einen Termin, Einladung und eigene Zusage. Wer als Einzige eine Rolle oder eine Kombination von Gruppen hat, ist daran
+        erkennbar; ein Dienst mit `members:read` oder Schreibrecht an Terminen kann das gezielt ausnutzen. Schließen hieße, Seiten ohne Zustimmung gar keine Rechte der Person zu geben.
+      - **Schreibsperre:** dass jemand gerade nicht schreiben darf, ohne Grund; das steht der Seite als `403 forbidden` da.
+      - **Die gemeinsame Hälfte:** Eine Person allein kann sie füllen. Dann legen Seiten ohne Zustimmung für niemanden mehr etwas an; App, Dienst und Seiten mit Zustimmung haben die andere Hälfte.
+      - **Spätere Zustimmung** nennt dem Plugin auch, was die Person vorher ohne Zustimmung angelegt hat, solange sie gilt.
+      - Zeitmessung und was die Seite selbst im Browser speichert.
   - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke ist sie `null`, auch wenn der Datensatz aus einem Formular stammt.
   - **Kennungen, die ein Plugin schickt** (Filter, Besitzer, Personenfelder), gelten nur, solange es die Person nach diesen Regeln kennt, sonst wie eine erfundene: `422 invalid_owner` bzw.
     `unknown_person`, vor jeder Prüfung der Fassung. Seite und Brücke kennen, wer zugestimmt hat (auch die eigene Kennung nur dann; „ich selbst“ geht ohne `id`). Der Dienst kennt dazu, wer selbst

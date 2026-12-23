@@ -116,7 +116,9 @@ Datensatz, 50.000 Datensätze und 100 MB je Plugin; mit `sync: true` 16 KB, 5000
 gelöschten mitgezählt. Was sie in einer Sammlung über eine Rolle des Plugins oder als Admin (`editors`) anlegt, zählt dazu
 nie, auch nicht, wenn sie die Rolle später abgibt; dafür gelten nur die Grenzen je Plugin. Eine einzige Person mit Rolle
 kann ein Plugin mit `sync: true` deshalb füllen, danach legt dort niemand mehr etwas an. Große Bestände (Buchungen,
-Messwerte, Archive) gehören in eine Sammlung mit `sync: false`.
+Messwerte, Archive) gehören in eine Sammlung mit `sync: false`. Seiten des Plugins, denen die Person nicht zugestimmt hat,
+zählen nicht je Person: Sie dürfen zusammen höchstens die Hälfte des Plugins füllen. „An mir selbst“ legen sie nichts an
+(`403 consent_required`).
 Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` ist nur gesetzt, wenn
 der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat, sonst `null`.
 

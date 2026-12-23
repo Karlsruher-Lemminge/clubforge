@@ -387,13 +387,14 @@ class Visibility:
         """Darf m einen Datensatz lesen (`read`), ändern (`write`), anlegen (`create`) oder löschen (`delete`)? Private
         Gruppen und Termine gibt es für ein Plugin nicht, auch nicht über eine Person, die sie sieht. Die Freigabe
         begrenzt nur Anlegen und Ändern; eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe.
-        `named=False`: über eine Plugin-Seite ohne Zustimmung, dann zählt Eigenes nur beim Anlegen."""
+        `named=False`: über eine Plugin-Seite ohne Zustimmung, dann zählt Eigenes nur beim Anlegen
+        an Verein, Gruppe und Termin."""
         r = self.ds.rows
         me, c = r["member"].get(m), self._manifest(pid).get("collections", {}).get(collection)
         if c is None or c["owner"] != owner_type or not me or me["status"] != "active" or me["app_blocked_at"]:
             return False
         create, club = right == "create", self.is_club_admin(m)
-        rights, named = set(c["read" if right == "read" else "write"]), named or create
+        rights, named, known = set(c["read" if right == "read" else "write"]), named or create, named
         by_role = bool(rights & {f"role:{x}" for x in self.plugin_roles(m, pid)})
         allowed = self.plugin_groups(pid) if right in ("write", "create") else None
 
@@ -413,7 +414,7 @@ class Visibility:
                     return False
                 if allowed is not None and not (by_role and allowed) and not allowed & set(self.memberships[m]):
                     return False
-                viewer = owner_id == m and named
+                viewer = owner_id == m and known
             case "rudel":
                 x = r["rudel"].get(owner_id)
                 if not group_ok(owner_id) or (create and x["archived_at"]):

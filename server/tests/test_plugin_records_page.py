@@ -2,6 +2,7 @@
 und Karten an nicht freigegebenen Gruppen (Schnittstellen § 4)."""
 
 import json
+import re
 from uuid import UUID
 
 import pytest
@@ -129,8 +130,9 @@ def test_seite_ohne_zustimmung_erkennt_nichts_eigenes(client, owner, slug, pages
 def test_seite_ohne_zustimmung_mit_rolle(client, slug, pages):  # noqa: F811
     """Die Kasse liest alles über ihre Rolle, erfährt aber nicht, welche Zeilen ihre sind oder an ihr hängen."""
     for n in ("nur", "person"):
-        own, foreign = add(client, slug, n, TOM), add(client, slug, n)
-        assert own["mine"] is None  # auch die Antwort auf das Anlegen
+        how = {"params": APP} if n == "person" else {}  # „an mir“ legt nur ein Baustein der App an
+        own, foreign = add(client, slug, n, TOM, **how), add(client, slug, n, **how)
+        assert own["mine"] is (True if how else None)  # auch die Antwort auf das Anlegen
         rows = ok(call(client, TOM, "GET", slug, n))["records"]
         assert {(r["id"], r["mine"], r["author"]) for r in rows} == {(i["id"], None, None) for i in (own, foreign)}
         # „ich selbst“ als Besitzer beim Ändern verriete, an wem er hängt
@@ -614,6 +616,155 @@ def test_merker_aus_dem_amt_verlaesst_den_server_nicht(client, owner, slug, rece
             for file, key in (("plugin_daten.json", "plugin"), ("erweiterungen.json", "namespace")):
                 got = {(x["owner_type"], x["im_amt"]) for x in out[file] if x[key] == slug}
                 assert got == {("club", own), ("member", True if m == TOM else None)}, file
+                assert {x["ohne_zustimmung"] for x in out[file] if x[key] == slug} == ({False} if m == TOM else
+                                                                                       {False, None})
         seen["ereignisse"] = c.execute(text("SELECT payload FROM domain_event WHERE payload->>'plugin_id' = :p"),
                                        {"p": str(pid)}).scalars().all()
-    assert [k for k, v in seen.items() if "official" in json.dumps(v, default=str)] == []
+    assert [k for k, v in seen.items() if re.search("official|unnamed", json.dumps(v, default=str))] == []
+
+
+# ---------------------------------------------------------------- Aus Sicht des Dienstes: Wer sitzt vor der Seite?
+
+
+@pytest.mark.parametrize("via", ["bruecke", "browser"])
+def test_dienst_kann_niemanden_markieren(client, owner, slug, via):  # noqa: F811
+    """Mia kennt er aus einem Formular, Ole nicht. Was er auch an Mia hängt und was sie selbst ausschöpft: Ihre Seiten
+    antworten ohne Zustimmung Byte für Byte gleich."""
+    rights = ["author", "role:kasse", "plugin"]
+    doc = manifest(slug, {
+        "beleg": coll("member", rights, rights), "karte": coll("member", ["viewers"], rights, True),
+        "wunsch": coll("club", ["viewers", "plugin"], rights), "geraet": coll("club", ["viewers"], rights, True),
+        "still": coll("club", ["plugin"], ["author"])},
+        blocks=[{**FORM, "id": "f", "collection": "beleg"}])
+    pid, aid = insert(owner, doc, [], roles=(("kasse", None, TOM),))
+    service = token(owner, aid)
+    form = ok(call(client, MIA, "POST", slug, "beleg", params=APP, json={"owner": ME, "data": {}}), 201)["id"]
+    me = ok(api(client, service, "GET", f"/plugin/records/beleg/{form}"))["author"]
+    assert me
+    pages = {m: m if via == "bruecke" else handoff(slug, m) for m in (MIA, OLE)}
+
+    def ask(m: UUID) -> list[tuple[int, str]]:
+        def go_(*a, **kw):
+            r = call(client, pages[m], a[0], slug, *a[1:], **kw)
+            doc = r.json()
+            for k in ("id", "created_at", "updated_at"):  # unterscheiden sich bei jedem neuen Datensatz
+                doc.pop(k, None)
+            if "records" in doc:
+                doc["records"] = [x for x in doc["records"] if x["id"] in seen_by_all]
+            return r.status_code, json.dumps(doc)
+
+        seen_by_all = {form}
+        me_too = {"type": "member", "id": me}
+        got = [go_("POST", n, json={"owner": o, "data": d}) for n in ("beleg", "karte", "wunsch", "still")
+               for o in (ME, me_too, {"type": "member", "id": None}) for d in ({}, {"text": 1})]
+        got += [go_("POST", n, json={"owner": CLUB, "data": {}}) for n in ("wunsch", "geraet", "still", "beleg")]
+        got += [go_(how, f"{n}/{i}", **kw) for n, i in (("beleg", form), ("beleg", str(uuid7())), ("karte", marked))
+                for how, kw in (("GET", {}), ("DELETE", {}), *(("PUT", {"json": {"data": {}, **o}}) for o in (
+                    {}, {"owner": ME}, {"owner": me_too}, {"owner": {"type": "member", "id": None}},
+                    {"owner": ME, "version": 9})))]
+        got += [go_("GET", n, params=q) for n in ("beleg", "karte", "wunsch", "geraet") for q in (
+            {}, {"mine": True}, {"owner_type": "member"}, {"owner_type": "member", "owner_id": me})]
+        return got
+
+    marked = str(uuid7())
+    before = one(owner, "SELECT count(*) FROM plugin_record WHERE plugin_id = :p AND owner_type = 'member'", p=pid)[0]
+    # „an mir“ beantwortet und legt die Seite nie an
+    for m in (MIA, OLE):
+        for n in ("beleg", "karte", "wunsch"):
+            assert problem(call(client, pages[m], "POST", slug, n, json={"owner": ME, "data": {}})) == MISSING
+            assert problem(call(client, pages[m], "PUT", slug, f"{n}/{form}",
+                                json={"owner": ME, "data": {}})) == MISSING
+    assert ask(MIA) == ask(OLE)
+    # der Dienst schöpft die Grenze an Mia aus
+    for i in range(50):
+        ok(api(client, service, "PUT", f"/plugin/records/karte/{marked if i == 0 else uuid7()}",
+               json={"owner": {"type": "member", "id": me}, "data": {}}))
+    assert ask(MIA) == ask(OLE)
+    # Mia hat in der App nichts mehr frei (die echte Grenze, die API läuft in einem anderen Prozess), ihre Seite merkt
+    # es nicht. Einträge am Besitzer Ole, damit keine Liste der Seite sie zeigt
+    execute(owner, """INSERT INTO plugin_record (id, plugin_id, collection, owner_type, owner_id, author_id, data,
+                                                 bytes)
+                      SELECT gen_random_uuid(), :p, 'beleg', 'member', :o, :m, '{}', 2 FROM generate_series(1, :n)""",
+            p=pid, o=OLE, m=MIA, n=records.MAX_PER_PERSON)
+    r = call(client, MIA, "POST", slug, "wunsch", params=APP, json={"owner": CLUB, "data": {}})
+    assert problem(r) == (422, "quota_exceeded")
+    assert ask(MIA) == ask(OLE)
+    with db.tx(MIA) as c:
+        records.forget_me(c, pid)
+    assert ask(MIA) == ask(OLE)
+    # der Dienst findet über seinen Filter nichts, was eine Seite angelegt hat
+    assert one(owner, "SELECT count(*) FROM plugin_record WHERE plugin_id = :p AND owner_type = 'member'",
+               p=pid)[0] == before + records.MAX_PER_PERSON
+    # Bausteine der App und eine Seite mit Zustimmung legen weiter „an mir“ an
+    ok(call(client, OLE, "POST", slug, "beleg", params=APP, json={"owner": ME, "data": {}}), 201)
+    consent(owner, pid, OLE)
+    ok(call(client, pages[OLE], "POST", slug, "beleg", json={"owner": ME, "data": {}}), 201)
+
+
+@pytest.mark.parametrize("name", ["wunsch", "geraet"])
+def test_grenze_der_seite_ohne_zustimmung_ist_fuer_alle_dieselbe(owner, slug, monkeypatch, as_api, name):  # noqa: F811
+    """Eine eigene Grenze je Person wäre eine Markierung: ausschöpfen, später daran wiedererkennen."""
+    write = ["author", "role:kasse"]
+    pid, _ = insert(owner, manifest(slug, {"wunsch": coll("club", ["viewers"], write),
+                                           "geraet": coll("club", ["viewers"], write, True)}), [],
+                    roles=(("kasse", None, TOM),))
+    monkeypatch.setattr(records, "MAX_PER_PERSON", 2)
+    monkeypatch.setattr(records, "MAX_ROWS", 9)
+    monkeypatch.setattr(integrations, "NS_MAX_ROWS", 9)
+    with owner.connect() as c:
+        p = registry.require(c, slug)
+
+    def new(who: UUID, tx=records.plugin_tx) -> str:
+        u = PluginUser(p, who, "app")
+        try:
+            with tx(u) as c:
+                records.create(c, u, name, records.Owner("club"), {"text": "a"})
+        except Problem as e:
+            assert e.code == "quota_exceeded"
+            return str(e)
+        return "ok"
+
+    assert [new(MIA) for _ in range(4)] == ["ok"] * 4  # mehr als die Grenze je Person
+    full = [new(m) for m in (MIA, OLE, TOM, ADA)]  # auch mit Rolle
+    assert len(set(full)) == 1 and "ohne Zustimmung" in full[0]
+    # Die App und Seiten mit Zustimmung haben die andere Hälfte; was über die Seite kam, zählt dort nicht mit
+    assert [new(MIA, records.app_tx) for _ in range(2)] == ["ok"] * 2
+    assert "schon 2 Einträge" in new(MIA, records.app_tx)
+    consent(owner, pid, OLE)
+    assert new(OLE) == "ok"
+
+
+def test_schreibsperre_nennt_die_seite_ohne_zustimmung_nicht(client, owner, slug, pages):  # noqa: F811
+    """Dass jemand gesperrt ist, geht das Plugin nichts an: Es klingt wie ein fehlendes Recht."""
+    sid = uuid7()
+    execute(owner, """INSERT INTO member_sanction (id, member_id, kind, until, reason, created_by)
+                      VALUES (:i, :m, 'mute', now() + interval '1 day', 'Probe', :a)""", i=sid, m=MIA, a=ADA)
+    try:
+        body = {"owner": CLUB, "data": {}}
+        assert problem(call(client, MIA, "POST", slug, "offen", json=body)) == (403, "forbidden")
+        assert problem(call(client, MIA, "POST", slug, "offen", json=body, params=APP)) == (403, "muted")
+        consent(owner, pages[0], MIA)
+        assert problem(call(client, MIA, "POST", slug, "offen", json=body)) == (403, "muted")
+    finally:
+        execute(owner, "DELETE FROM member_sanction WHERE id = :i", i=sid)
+
+
+@pytest.mark.parametrize("name", ["wunsch", "geraet"])
+def test_formular_nennt_nicht_wer_vorher_vor_der_seite_sass(client, owner, slug, name):  # noqa: F811
+    """Ändert die Person in der App, was sie ohne Zustimmung über die Seite angelegt hat, erfährt der Dienst nicht
+    rückwirkend, wer das war."""
+    pid, aid = insert(owner, manifest(slug, {
+        "wunsch": coll("club", ["viewers", "plugin"], ["author"]),
+        "geraet": coll("club", ["viewers"], ["author"], True)}), [])
+    body = {"owner": CLUB, "data": {}}
+    for how, named in (({}, False), ({"params": APP}, True)):
+        i = ok(call(client, MIA, "POST", slug, name, json=body, **how), 201)["id"]
+        ok(call(client, MIA, "PUT", slug, f"{name}/{i}", json={"data": {"text": "b"}}, params=APP))
+        table = "extension_record" if name == "geraet" else "plugin_record"
+        assert one(owner, f"SELECT from_form FROM {table} WHERE id = :i", i=i)[0] is named
+        said = one(owner, """SELECT payload->>'from_form' FROM domain_event WHERE type = 'ExtensionSubmitted'
+                             AND payload->>'record_id' = :i ORDER BY seq DESC LIMIT 1""", i=i)[0]
+        assert said == str(named).lower()
+        if name == "wunsch":
+            got = ok(api(client, token(owner, aid), "GET", f"/plugin/records/{name}/{i}"))
+            assert (got["author"] is not None) is named
