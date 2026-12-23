@@ -32,6 +32,7 @@ SLOTS: dict[str, dict[str, list[tuple[str, str]]]] = {
     "carpool_cancelled": {"body": [("notify.ride_removed_body", "driver"), ("notify.ride_cancelled_body", "driver")]},
     "rudel_join_request": {"body": [("notify.join_request_body", "who")]},
     "news_new": {"body": [("notify.news_snippet", "author"), ("notify.news_by", "author")]},
+    "image_pending": {"body": [("notify.image_pending_by", "author")]},
     "deletion_request": {"body": [("notify.deletion_body", "name")]},
 }
 # Zusammenfassung (digest.collect): Felder, die nur den Namen enthalten, und der Titel ungelesener Direktnachrichten

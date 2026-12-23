@@ -11,16 +11,18 @@ import json
 import re
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
+import psycopg
 import pytest
 from sqlalchemy import text
 
 import clubforge
-from clubforge import account_block, auth, forget_name, i18n, lifecycle, member_sync, moderation
+from clubforge import account_block, attendance, auth, forget_name, i18n, lifecycle, member_sync, moderation
 from clubforge.account_block import Block, ext_hash, mail_hash
 from clubforge.auth import create_session
 from clubforge.authz import Dataset, Visibility
@@ -33,11 +35,13 @@ from clubforge.member_sync import plan
 from clubforge.notify_model import TZ
 from clubforge.notify_rules import BY_KEY
 
+from . import test_content
 from . import test_first_login as first_login
 from . import test_member_source as msrc
 from . import test_privacy as privacy
 from .conftest import PERSONAS, POWERSYNC, token_for
 from .syncclient import initial_sync
+from .test_content import alembic
 from .test_login_email import mail_to
 from .test_member_source import cur, mail, needs_db, rec
 from .test_privacy import SCHWIMMEN, commit, make_member, make_occurrence, q
@@ -45,6 +49,7 @@ from .test_privacy import SCHWIMMEN, commit, make_member, make_occurrence, q
 ADA, TOM, MIA, OLE = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole"))
 _cleanup = privacy._cleanup  # räumt die Personen und Termine aus make_member/make_occurrence auf
 ms_db, ms = msrc.ms_db, msrc.ms
+empty_db = test_content.empty_db
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -879,6 +884,159 @@ def test_delete_and_sync_end_to_end(ms_db, ms):
 
 
 # ---------------------------------------------------------------- Verwaltung
+
+
+@needs_db
+def test_second_to_last_admins_cannot_leave_together(ms_db, ms):
+    """Zwei Vereins-Admins löschen gleichzeitig: Die zweite wartet auf die erste und bekommt `last_admin`."""
+    a, b = uuid7(), uuid7()
+    with ms.begin() as c:
+        c.execute(text("UPDATE member SET is_club_admin = false WHERE is_club_admin"))
+        for m in (a, b):
+            c.execute(text("""INSERT INTO member (id, display_name, first_name, last_name, status, is_club_admin)
+                              VALUES (:i, 'Paula Probe', 'Paula', 'Probe', 'active', true)"""), {"i": m})
+
+    def leave(m: UUID) -> str:
+        try:
+            with ms.begin() as c:
+                check_not_last_admin(c, m)
+                c.execute(text("UPDATE member SET app_deletion_at = now() WHERE id = :m"), {"m": m})
+        except Problem as e:
+            return e.code
+        return "ok"
+
+    try:
+        with ThreadPoolExecutor(1) as pool:
+            with ms.begin() as c:
+                check_not_last_admin(c, a)
+                c.execute(text("UPDATE member SET app_deletion_at = now() WHERE id = :m"), {"m": a})
+                second = pool.submit(leave, b)
+                time.sleep(1)
+                assert not second.done(), "wartet nicht auf die Zeilen der Admins"
+            assert second.result(20) == "last_admin"
+    finally:
+        with ms.begin() as c:
+            c.execute(text("DELETE FROM member WHERE id = ANY(:m)"), {"m": [a, b]})
+
+
+# ---------------------------------------------------------------- Zusammenspiel mit Prüfung und Anwesenheit
+
+
+def test_reviews_go_to_the_club_when_the_only_group_admin_left(owner):
+    mid = make_member(owner, "leitung")
+    in_group(owner, mid)
+    scope = text("SELECT cf_report_scope(:m, :r)")
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            c.execute(text("""UPDATE rudel_membership SET role = CASE WHEN member_id = :m THEN 'admin' ELSE 'member' END
+                              WHERE rudel_id = :r"""), {"m": mid, "r": SCHWIMMEN})
+            assert c.execute(scope, {"m": MIA, "r": SCHWIMMEN}).scalar() == "rudel"
+            c.execute(text("UPDATE member SET app_deletion_at = now() WHERE id = :m"), {"m": mid})
+            assert c.execute(scope, {"m": MIA, "r": SCHWIMMEN}).scalar() == "club"
+        finally:
+            t.rollback()
+
+
+def test_erase_takes_images_under_review_and_the_report_can_be_closed(owner, client):
+    """„Inhalte löschen“ wartet nicht auf die Moderation: gemeldete und wartende Bilder gehen sofort. Die Meldung behält
+    ihren Beleg ohne Bild und lässt sich weiter entscheiden."""
+    mid, msg, rid = make_member(owner, "pruefung"), uuid7(), uuid7()
+    files = {}
+    with owner.begin() as c:
+        have = set(c.execute(text("SELECT id FROM app_account_block")).scalars())
+        c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :m, 'Hallo')"),
+                  {"id": msg, "c": stable("channel", SCHWIMMEN), "m": mid})
+        for state in ("reported", "pending"):
+            fid, aid = privacy.attach(c, mid, "message", msg)
+            c.execute(text("UPDATE attachment SET kind = 'image', review_state = :s WHERE id = :a"),
+                      {"s": state, "a": aid})
+            files[state] = fid
+        c.execute(text("""INSERT INTO report (id, target_type, target_id, target_author_id, conversation_id,
+                                              reporter_id, reason, scope, snapshot)
+                          VALUES (:i, 'message', :t, :m, :c, :o, 'other',
+                                  'club', '{"body": "Hallo"}')"""),
+                  {"i": rid, "t": msg, "m": mid, "c": stable("channel", SCHWIMMEN), "o": OLE})
+        overdue(c, mid)
+        assert lifecycle.anonymize_member(c, mid) is not None
+    try:
+        assert q(owner, "SELECT count(*) FROM attachment WHERE created_by = :m", m=mid)[0][0] == 0
+        assert q(owner, "SELECT bool_and(purge_after <= now()) FROM file WHERE id = ANY(:f)",
+                 f=list(files.values()))[0][0]
+        assert q(owner, "SELECT status, snapshot->>'body' FROM report WHERE id = :i", i=rid) == [("open", "Hallo")]
+        assert client.get(f"/api/v1/reports/{rid}", headers=bearer(token_for(ADA))).status_code == 200
+        r = client.post("/api/v1/commands/report.decide",
+                        json={"report_id": str(rid), "remove": {"reason": "Ton"}},
+                        headers=bearer(token_for(ADA)) | {"Idempotency-Key": str(uuid7())})
+        assert r.status_code == 200, r.text
+        assert q(owner, "SELECT status FROM report WHERE id = :i", i=rid) == [("actioned",)]
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM app_account_block WHERE NOT id = ANY(:h)"), {"h": list(have)})
+            c.execute(text("DELETE FROM goodbye_mail WHERE email LIKE 'pytest.pruefung.%'"))
+            c.execute(text("DELETE FROM audit_log WHERE target_id = :t"), {"t": msg})
+
+
+@pytest.mark.parametrize("erase", [True, False])
+def test_attendance_during_and_after_the_grace_period(owner, erase):
+    mid = make_member(owner, "dabei")
+    in_group(owner, mid)
+    old, fresh, other = (make_occurrence(owner, -h) for h in (5, 6, 7))
+
+    def mark(c, occ, present=True):
+        return attendance.attendance_set(c, ADA, attendance.AttendanceSet(occurrence_id=occ, member_id=mid,
+                                                                          present=present))
+
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            for occ in (old, other):
+                assert mark(c, occ)["present"] is True
+            c.execute(text("UPDATE member SET app_deletion_at = now() WHERE id = :m"), {"m": mid})
+            with pytest.raises(Problem) as e:
+                mark(c, fresh)
+            assert e.value.code == "not_in_audience"
+            time.sleep(0.01)
+            assert mark(c, other, False)["present"] is False  # Berichtigen geht weiter
+            assert c.execute(text("SELECT count(*) FROM attendance WHERE member_id = :m"), {"m": mid}).scalar() == 2
+            overdue(c, mid, erase)
+            assert lifecycle.anonymize_member(c, mid) is not None
+            for table in ("attendance", "attendance_withdrawn"):
+                assert not c.execute(text(f"SELECT 1 FROM {table} WHERE member_id = :m"), {"m": mid}).first()
+            totals = {r.id: (r.present, r.absent) for r in c.execute(
+                text("SELECT id, present, absent FROM attendance_total WHERE id = ANY(:o)"), {"o": [old, other]})}
+            assert totals == {old: (1, 0), other: (0, 1)}
+            with pytest.raises(Problem):
+                mark(c, old)
+        finally:
+            t.rollback()
+
+
+def test_migration_down_restores_the_functions_and_up_again(empty_db):
+    """0050 ersetzt Funktionen und Trigger anderer Migrationen; der Rückweg bringt genau deren Stand zurück."""
+    name, dsn = empty_db
+
+    def state() -> set:
+        with psycopg.connect(dsn) as c:
+            return set(c.execute("""
+                SELECT pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') FROM pg_proc p
+                WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'cf\\_%' AND p.prokind = 'f'
+                UNION ALL SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal""").fetchall())
+
+    alembic(name, "upgrade", "0051")
+    before = state()
+    alembic(name, "upgrade", "head")
+    after = state()
+    with psycopg.connect(dsn) as c:
+        c.execute("INSERT INTO member (id, display_name, first_name, last_name, app_deletion_at) "
+                  "VALUES (%s, 'B', 'B', 'B', now())", (uuid7(),))
+    alembic(name, "downgrade", "0051")
+    assert state() == before
+    alembic(name, "upgrade", "head")
+    assert state() == after != before
+    alembic(name, "downgrade", "0047")
+    alembic(name, "upgrade", "head")
+    assert state() == after
 
 
 def test_admin_releases_by_identifier(owner, client):

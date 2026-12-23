@@ -183,6 +183,27 @@ $$;
 """
 
 
+# Stand 0028, `extra`: Ist die einzige Rudel-Admin in der Bedenkzeit, prüfen die Vereins-Admins (sonst erführe niemand
+# von Meldungen und wartenden Bildern der Gruppe); als andere Vereins-Admin zählt sie auch nicht
+def _report_scope(extra: str) -> str:
+    return f"""
+CREATE OR REPLACE FUNCTION cf_report_scope(p_author uuid, p_rudel uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT CASE
+    WHEN p_rudel IS NULL THEN 'club'
+    WHEN cf_is_rudel_admin(p_author, p_rudel)
+         AND EXISTS (SELECT 1 FROM member m WHERE m.is_club_admin AND m.status = 'active'{extra}
+                       AND m.id <> p_author) THEN 'club'
+    WHEN NOT EXISTS (SELECT 1 FROM rudel_membership rm JOIN member m ON m.id = rm.member_id
+                     WHERE rm.rudel_id = p_rudel AND rm.role = 'admin' AND m.status = 'active'{extra}
+                       AND m.id IS DISTINCT FROM p_author) THEN 'club'
+    ELSE 'rudel'
+  END
+$$;
+"""
+
+
 def _triggers(extra: str) -> str:
     return f"""
 DROP TRIGGER member_listed ON member;
@@ -212,6 +233,7 @@ def upgrade() -> None:
     op.execute(_attachment_scope(" AND m.app_deletion_at IS NULL", "status, app_deletion_at"))
     op.execute(_login_member(""))
     op.execute(_decidable(" AND m.app_deletion_at IS NULL"))
+    op.execute(_report_scope(" AND m.app_deletion_at IS NULL"))
 
 
 def downgrade() -> None:
@@ -222,6 +244,7 @@ def downgrade() -> None:
     op.execute(_attachment_scope("", "status"))
     op.execute(_login_member(" AND NOT bool_or(x.blocked)"))
     op.execute(_decidable(""))
+    op.execute(_report_scope(""))
     op.execute(_triggers(""))
     op.execute(LISTED_OLD)
     op.execute("DROP TABLE goodbye_mail, app_account_block")
