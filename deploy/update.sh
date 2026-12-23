@@ -70,7 +70,8 @@ pause() { # im Terminal Zeit zum Abbrechen lassen
 	sleep 10
 }
 
-restore_cmd() { echo "deploy/restore.sh --identity SCHLÜSSEL ${prev_backup:-<Backup>}"; }
+# Hinweise nennen Befehle so, wie sie in deploy/ einzugeben sind
+restore_cmd() { echo "./restore.sh --identity SCHLÜSSEL ${prev_backup:-<Backup>}"; }
 
 # Vor jeder Änderung aufrufen: Liegt eine Migration dazwischen, startet die alte Version mit dieser Datenbank nicht. Ohne
 # Entscheidung bleibt deshalb alles, wie es ist. Ein unbekannter Stand hält nicht auf: Der Rückweg muss auch gehen, wenn
@@ -83,14 +84,14 @@ db_guard() {
 	fi
 	if [ -z "$prev_alembic" ] || [ -z "$now_alembic" ]; then
 		warn "Ob das Update die Datenbank verändert hat, lässt sich nicht feststellen. Startet die alte Version danach nicht,"
-		warn "das Backup von vor dem Update einspielen: $(restore_cmd)"
+		warn "das Backup von vor dem Update einspielen (in deploy/): $(restore_cmd)"
 		return 0
 	fi
 	older "$prev_alembic" "$now_alembic" || return 0
 	[ "$downgrade$with_backup" = 00 ] || return 0
-	warn "Das Update hat die Datenbank verändert ($prev_alembic → $now_alembic), die alte Version startet damit nicht. Zwei Wege:"
-	warn "  deploy/update.sh --rollback --downgrade      Migrationen zurücknehmen, neuere Daten bleiben so weit wie möglich"
-	warn "  deploy/update.sh --rollback --with-backup    umschalten, danach $(restore_cmd)"
+	warn "Das Update hat die Datenbank verändert ($prev_alembic → $now_alembic), die alte Version startet damit nicht. Zwei Wege (in deploy/):"
+	warn "  ./update.sh --rollback --downgrade      Migrationen zurücknehmen, neuere Daten bleiben so weit wie möglich"
+	warn "  ./update.sh --rollback --with-backup    umschalten, danach $(restore_cmd)"
 	warn "                                               (alles seit dem Backup geht verloren)"
 	die "Rollback abgebrochen, nichts verändert"
 }
@@ -100,14 +101,18 @@ waits_for_backup() { [ "$with_backup" = 1 ] && { [ -z "$now_alembic" ] || [ "$pr
 
 # Vor dem Wechsel aufrufen: Nur das neuere Image kennt die Migrationen, die zurückgenommen werden. Mit dem alten endet
 # alembic mit „Can't locate revision“.
+downgraded=0
 db_downgrade() {
 	[ "$downgrade" = 1 ] && [ -n "$prev_alembic" ] && [ "$prev_alembic" != "$now_alembic" ] || return 0
 	log "Datenbank auf $prev_alembic zurücksetzen (alembic downgrade) …"
-	dc run --rm -T migrate alembic downgrade "$prev_alembic" && return 0
+	if dc run --rm -T migrate alembic downgrade "$prev_alembic"; then
+		downgraded=1
+		return 0
+	fi
 	# Jede Migration ist eine eigene Transaktion: die schon zurückgenommenen fehlen der laufenden Version jetzt
 	warn "Zurücksetzen gescheitert, die Version bleibt. Ein Teil der Migrationen kann schon zurückgenommen sein; bei der neueren"
 	warn "Version bleiben und sie wieder einspielen (in deploy/): docker compose run --rm migrate"
-	die "Anderer Weg zurück: deploy/update.sh --rollback --with-backup, danach $(restore_cmd)"
+	die "Anderer Weg zurück (in deploy/): ./update.sh --rollback --with-backup, danach $(restore_cmd)"
 }
 
 # Bei --with-backup nichts starten: Die alte Version käme gegen die neuere Datenbank nicht hoch. Bis zum Einspielen
@@ -115,8 +120,13 @@ db_downgrade() {
 finish_with_backup() {
 	waits_for_backup || return 0
 	warn "Umgeschaltet, aber noch nicht fertig: Bis zum Einspielen des Backups laufen die Dienste der neueren Version weiter."
-	warn "Jetzt ausführen: $(restore_cmd)"
+	warn "Jetzt ausführen (in deploy/): $(restore_cmd)"
 	exit 0
+}
+
+restore_if_unknown() { # am Ende noch einmal, der Hinweis vom Anfang ist da längst durchgelaufen
+	[ -n "$prev_alembic" ] && [ -n "$now_alembic" ] ||
+		warn "Startet die alte Version nicht, das Backup von vor dem Update einspielen (in deploy/): $(restore_cmd)"
 }
 
 # Scheitert der Rollback ab dem Umschalten, liegt schon das Skript der alten Version da, und ein zweiter --rollback hilft
@@ -128,6 +138,8 @@ rollback_steps() {
 	[ "$rc" != 0 ] || return 0
 	if [ -z "$switched" ]; then
 		warn "Abbruch vor dem Umschalten, die Betriebsdateien sind unverändert. Nach der Behebung denselben Befehl noch einmal aufrufen."
+		[ "$downgraded" = 0 ] ||
+			warn "Die Datenbank ist schon zurückgesetzt. Wer bei der neueren Version bleibt (in deploy/): docker compose run --rm migrate"
 		return "$rc"
 	fi
 	warn "Abbruch nach dem Umschalten (Exit-Code $rc). Ein weiterer --rollback hilft jetzt nicht. Nach der Behebung in deploy/:"
@@ -147,6 +159,7 @@ rollback_steps() {
 	warn "  docker compose run --rm --no-deps web"
 	warn "  docker compose up -d"
 	warn "  docker compose up -d --force-recreate $list"
+	restore_if_unknown
 	return "$rc"
 }
 
@@ -201,13 +214,13 @@ end_maintenance() {
 	[ -n "$maint_id" ] || return 0
 	if [ "$rc" = 0 ]; then
 		dc run --rm -T --no-deps migrate python -m clubforge.maintenance close "$maint_id" >/dev/null 2>&1 ||
-			warn "Wartungsfenster bitte von Hand beenden: deploy/maintenance.sh close $maint_id"
+			warn "Wartungsfenster bitte von Hand beenden (in deploy/): ./maintenance.sh close $maint_id"
 	elif dc run --rm -T --no-deps migrate python -m clubforge.maintenance extend "$maint_id" --minutes 30 >/dev/null 2>&1; then
 		warn "Update nicht abgeschlossen (Exit-Code $rc): Wartungsfenster um 30 Minuten verlängert."
-		warn "Nach der Behebung beenden: deploy/maintenance.sh close $maint_id (oder erneut verlängern: … extend $maint_id)"
+		warn "Nach der Behebung beenden (in deploy/): ./maintenance.sh close $maint_id (oder erneut verlängern: … extend $maint_id)"
 	else
 		warn "Update nicht abgeschlossen (Exit-Code $rc), das Wartungsfenster ließ sich nicht verlängern."
-		warn "Bitte von Hand verlängern oder beenden: deploy/maintenance.sh extend|close $maint_id"
+		warn "Bitte von Hand verlängern oder beenden (in deploy/): ./maintenance.sh extend|close $maint_id"
 	fi
 	maint_id=""
 	return "$rc"
@@ -290,7 +303,7 @@ if image_mode; then
 		dc run --rm -T --no-deps web
 		dc up -d --remove-orphans
 		recreate_services
-		"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || warn "Prüfung meldet Fehler"
+		"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || { warn "Prüfung meldet Fehler"; restore_if_unknown; }
 		exit 0
 	fi
 
@@ -328,7 +341,7 @@ if image_mode; then
 	if "$DEPLOY_DIR/check.sh" --wait 300 --no-dns; then
 		log "Update abgeschlossen: $version"
 	else
-		warn "Die Prüfung meldet Fehler. Rückweg: deploy/update.sh --rollback"
+		warn "Die Prüfung meldet Fehler. Rückweg (in deploy/): ./update.sh --rollback"
 		exit 1
 	fi
 	exit 0
@@ -372,7 +385,7 @@ if [ "$rollback" = 1 ]; then
 	finish_with_backup
 	dc run --rm -T --no-deps web
 	recreate_services
-	"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || warn "Prüfung meldet Fehler"
+	"$DEPLOY_DIR/check.sh" --wait 120 --no-dns || { warn "Prüfung meldet Fehler"; restore_if_unknown; }
 	exit 0
 fi
 
@@ -405,6 +418,6 @@ rebuild
 if "$DEPLOY_DIR/check.sh" --wait 300 --no-dns; then
 	log "Update abgeschlossen: $(git_ describe --tags --always)"
 else
-	warn "Die Prüfung meldet Fehler. Rückweg: deploy/update.sh --rollback"
+	warn "Die Prüfung meldet Fehler. Rückweg (in deploy/): ./update.sh --rollback"
 	exit 1
 fi

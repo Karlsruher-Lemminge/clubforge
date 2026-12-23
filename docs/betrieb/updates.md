@@ -290,7 +290,11 @@ docker compose up -d --force-recreate api worker pdfrender powersync caddy
 
 Selten endet es zwischen den Betriebsdateien und der `.env`. Dann vorher dort die alte Version eintragen (`CLUBFORGE_VERSION=0.7.0`)
 und, wenn es auf 0.6.1 oder älter zurückgeht, auch den alten Namen des Images (`CLUBFORGE_IMAGE=docker.io/cygnusbn/clubforge`; ab
-0.7.0 heißt es `docker.io/clubforgeapp/clubforge`). Bei `--with-backup` statt der drei Befehle das Backup zurückspielen.
+0.7.0 heißt es `docker.io/clubforgeapp/clubforge`). Bei `--with-backup` statt der drei Befehle das Backup zurückspielen:
+`./restore.sh --identity SCHLÜSSEL <Backup>`. Das hilft auch, wenn der Datenbankstand unbekannt war und die alte Version nicht startet.
+
+Bricht `--rollback --downgrade` nach dem Zurücksetzen der Datenbank, aber vor dem Umschalten ab, denselben Befehl noch einmal
+aufrufen. Wer lieber bei der neueren Version bleibt: `docker compose run --rm migrate`.
 
 Von 0.8 auf 0.7 zurück heißt außerdem: In der Web-App müssen sich alle neu anmelden, dort noch nicht gesendete Änderungen
 gehen verloren ([Versionen](../versionen.md#kompatibilität-app-und-server)). Das Skript weist darauf hin, wartet im Terminal

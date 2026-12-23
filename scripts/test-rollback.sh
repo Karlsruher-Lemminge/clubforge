@@ -93,6 +93,9 @@ for pair in "0.8.1 0.8.0" "0.9.0 0.8.0" "0.7.1 0.7.0"; do
 done
 
 all="api caddy pdfrender powersync worker"
+steps() { # die drei Handgriffe, mit den Diensten in $1
+	has "docker compose run --rm --no-deps web" out && grep -q "docker compose up -d$" "$tmp/out" && has "docker compose up -d --force-recreate $1" out
+}
 untouched() { # keine Datei geändert, und außer Lesen kein Aufruf
 	diff -r "$tmp/stand" "$tmp/deploy" >/dev/null && [ ! "$tmp/deploy/.update-state" -nt "$tmp/stand/.update-state" ] &&
 		! grep -qvE 'compose version --short|alembic current' "$tmp/calls"
@@ -127,6 +130,10 @@ run 0.8.0 0.7.0 0 --rollback --downgrade
 check "… --downgrade scheitert: bleibt auf der neuen Version und nennt den anderen Weg" '[ $rc != 0 ] && has "--with-backup" out && grep -q "^CLUBFORGE_VERSION=0.8.0" "$tmp/deploy/.env"'
 run 0.8.0 0.7.0 0 --rollback --with-backup
 check "… --with-backup startet auch dann nichts und nennt restore.sh" '[ $rc = 0 ] && ! has "compose up" calls && tail -n 3 "$tmp/out" | grep -q "restore.sh --identity"'
+break="up -d --remove-orphans"
+run 0.8.0 0.7.0
+check "… alte Version startet nicht: am Ende steht das Backup" '[ $rc != 0 ] && steps "api worker pdfrender powersync caddy" && tail -n 1 "$tmp/out" | grep -qF "./restore.sh --identity SCHLÜSSEL $backup"'
+break=""
 now=0058 before=""
 run 0.8.0 0.7.0
 check "Stand vor dem Update unbekannt: warnt und geht zurück" '[ $rc = 0 ] && has "nicht feststellen" out && [ "$(recreated)" = "$all" ]'
@@ -137,9 +144,6 @@ now=0058
 run 0.8.0 0.7.0 0 --rollback --with-backup
 check "--with-backup ohne Migration dazwischen: gewöhnliche Rückkehr" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ] && has end-web-sessions calls'
 
-steps() { # die drei Handgriffe, mit den Diensten in $1
-	has "docker compose run --rm --no-deps web" out && grep -q "docker compose up -d$" "$tmp/out" && has "docker compose up -d --force-recreate $1" out
-}
 for break in "--no-deps web" "up -d --remove-orphans" "up -d --force-recreate"; do
 	run 0.8.0 0.7.0
 	check "„$break“ scheitert nach dem Umschalten: nennt die Handgriffe" '[ $rc != 0 ] && steps "api worker pdfrender powersync caddy" && ! has "CLUBFORGE_VERSION=" out'
@@ -157,9 +161,12 @@ check "Abbruch beim Übernehmen der Betriebsdateien: nennt auch das Entpacken" '
 break=env before=0047
 run 0.8.0 0.7.0 0 --rollback --with-backup
 check "… bei --with-backup: .env, dann restore.sh statt Start" '[ $rc != 0 ] && has "CLUBFORGE_VERSION=0.7.0" out && has "restore.sh --identity" out && ! has "force-recreate" out'
-before=0058 break="cp cid"
+before=0047 break="cp cid"
+run 0.8.0 0.7.0 0 --rollback --downgrade
+check "Downgrade geklappt, Auspacken gescheitert: nennt beide Richtungen" '[ $rc != 0 ] && has "noch einmal aufrufen" out && has "docker compose run --rm migrate" out && grep -q "^CLUBFORGE_VERSION=0.8.0" "$tmp/deploy/.env"'
+before=0058
 run 0.8.0 0.7.0
-check "Abbruch vor dem Umschalten: denselben Befehl wiederholen, Betriebsdateien unverändert" '[ $rc != 0 ] && has "noch einmal aufrufen" out && ! has "force-recreate" out && diff -r "$tmp/stand" "$tmp/deploy" >/dev/null'
+check "Abbruch vor dem Umschalten: denselben Befehl wiederholen, Betriebsdateien unverändert" '[ $rc != 0 ] && has "noch einmal aufrufen" out && ! has "force-recreate" out && ! has "--rm migrate" out && diff -r "$tmp/stand" "$tmp/deploy" >/dev/null'
 break=""
 run 0.8.0 "" 0 --version 0.9.0 --no-backup
 check "Update legt auch PowerSync und Caddy neu an, nach der Migration" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ] && after "[0.9.0] compose run --rm -T migrate"'
@@ -210,5 +217,6 @@ git -C "$tmp/klon" checkout -q "$head"
 : >"$tmp/calls"
 update "$tmp/klon/deploy" --rollback --downgrade
 check "Git: Rückkehr auch, Datenbank vor dem Wechsel des Images" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ] && grep -q 0.8.0 "$tmp/klon/VERSION" && [ "$(line "alembic downgrade 0047")" -lt "$(line "tag clubforge:rollback")" ]'
+check "Hinweise nennen Skripte einheitlich aus deploy/" '! grep -nE "(warn|die|echo) .*deploy/(restore|update|maintenance)\.sh" "$repo/deploy/update.sh"'
 [ "$failed" = 0 ] || { echo "--- letzte Ausgabe"; cat "$tmp/out"; }
 exit "$failed"
