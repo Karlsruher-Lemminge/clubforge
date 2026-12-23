@@ -378,6 +378,8 @@ werden `rejected` mit `details.problem`.
     - **Bekannte Grenzen.** Was eine Seite ohne Zustimmung weiter unterscheiden kann:
       - **Rechte der Person:** Rolle im Plugin, Vereins- und Gruppen-Admin, Gruppen, Verantwortung für einen Termin, Einladung und eigene Zusage. Wer als Einzige eine Rolle oder eine Kombination von Gruppen hat, ist daran
         erkennbar; ein Dienst mit `members:read` oder Schreibrecht an Terminen kann das gezielt ausnutzen. Schließen hieße, Seiten ohne Zustimmung gar keine Rechte der Person zu geben.
+      - **Terminliste (`/events`):** zeigt, was Plugin und Person beide sehen, also ihre Gruppen, dazu Termine fremder Gruppen, bei denen sie zugesagt hat, mitfährt, verantwortlich ist oder die sie angelegt hat.
+        Private Termine mit Einladung fehlen immer. `/groups` ist für alle gleich, `/members` ohne Zustimmung für alle `403 consent_required`. `context.get` nennt Sprache, Hell/Dunkel und Farben der App.
       - **Schreibsperre:** dass jemand gerade nicht schreiben darf, ohne Grund; das steht der Seite als `403 forbidden` da.
       - **Die gemeinsame Hälfte:** Eine Person allein kann sie füllen. Dann legen Seiten ohne Zustimmung für niemanden mehr etwas an; App, Dienst und Seiten mit Zustimmung haben die andere Hälfte.
       - **Spätere Zustimmung** nennt dem Plugin auch, was die Person vorher ohne Zustimmung angelegt hat, solange sie gilt.

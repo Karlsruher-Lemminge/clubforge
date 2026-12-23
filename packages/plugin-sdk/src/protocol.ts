@@ -228,6 +228,7 @@ export const METHODS = {
     s.object({ records: s.array(record, 200), next_cursor: s.nullable(cursor) }),
   ),
   'records.get': method(s.object({ collection: slug, id: uuid }), record),
+  // „An mir selbst“ anlegen (`{type: 'member'}` ohne `id`) braucht vorher `identity.token`, sonst `consent_required`.
   // `version` beim Ändern mitgeben: weicht sie ab, antwortet der Host mit `conflict`. Beim Ändern (mit `id`) darf der
   // Besitzer so zurückkommen, wie er kam, auch mit `id: null`; beim Anlegen nicht. `rejected` mit `record_id_taken` beim
   // Anlegen heißt: Er ist angelegt, nur die Antwort ging verloren, und ohne Zustimmung zeigt der Server ihn nicht

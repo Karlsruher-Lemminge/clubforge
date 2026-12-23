@@ -125,7 +125,7 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) =
 
   // Ohne Zustimmung erkennt die Seite nichts Eigenes, erfährt aber, dass Fragen lohnt; die Brücke fragt nicht selbst
   await frame.locator('#anlegen').click();
-  await expect(frame.locator('#anlegen-out')).toHaveText('[null,true,true]');
+  await expect(frame.locator('#anlegen-out')).toHaveText('Fehler consent_required');
   await frame.locator('#eigene').click();
   await expect(frame.locator('#eigene-out')).toHaveText('Fehler consent_required');
   await expect(p.getByTestId('plugin-consent')).toHaveCount(0);
@@ -152,6 +152,8 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) =
   await expect(frame.locator('#token-out')).toContainText(`"aud":"plugin:${slug}"`);
   await expect(frame.locator('#token-out')).not.toContainText('member_id');
 
+  await frame.locator('#anlegen').click();
+  await expect(frame.locator('#anlegen-out')).toHaveText('[true,false,false]');
   await frame.locator('#eigene').click();
   await expect(frame.locator('#eigene-out')).toHaveText('[[true,"M"]]');
 
