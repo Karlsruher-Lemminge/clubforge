@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
-import { answer, fixtureId, keepStandardDisplay, openApp, openOccurrence, ownerSql, PERSONAS, swapSession } from './helpers';
+import { answer, fixtureId, gotoCalendar, keepStandardDisplay, openApp, openOccurrence, ownerSql, PERSONAS, swapSession } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
@@ -41,9 +41,9 @@ async function signIn(page: Page) {
   await page.getByTestId('login-code-submit').click();
 }
 
-async function expectCalendar(page: Page) {
+async function expectHome(page: Page) {
   await expect
-    .poll(async () => (await keepStandardDisplay(page), page.getByTestId('calendar').isVisible()), { timeout: 60_000 })
+    .poll(async () => (await keepStandardDisplay(page), page.locator('[data-testid="nav-heute"]:visible').first().isVisible()), { timeout: 60_000 })
     .toBe(true);
 }
 
@@ -69,7 +69,7 @@ test.afterAll(async () => {
 test('App-Konto löschen, nur die Rückfrage sehen, wiederherstellen', async ({ browser }) => {
   const page = await freshPage(browser);
   await signIn(page);
-  await expectCalendar(page);
+  await expectHome(page);
   await page.goto('/profil/konto-loeschen');
   await page.getByTestId('app-account-start').click();
   await expect(page.getByTestId('app-account-erase')).toBeChecked(); // Nachrichten löschen ist vorausgewählt
@@ -92,7 +92,7 @@ test('App-Konto löschen, nur die Rückfrage sehen, wiederherstellen', async ({ 
   await page.getByTestId('restore-confirm').click();
   await expect(page.getByTestId('restore-account')).toHaveCount(0); // erst dann ist der Aufruf durch
   await page.goto('/');
-  await expectCalendar(page);
+  await expectHome(page);
   await page.context().close();
 });
 
@@ -103,7 +103,8 @@ const given = async (occ: string, email: string) =>
 test('Auf einem anderen Gerät gelöscht: Der offene Tab zeigt die Rückfrage, nach dem Wiederherstellen läuft er ohne Neuladen weiter', async ({ browser }) => {
   const page = await freshPage(browser);
   await signIn(page);
-  await expectCalendar(page);
+  await expectHome(page);
+  await gotoCalendar(page);
   const occ = await fixtureId(page, 'Vereinsabend');
   await openOccurrence(page, occ);
   let release = () => {};
@@ -129,7 +130,7 @@ test('Auf einem anderen Gerät gelöscht: Der offene Tab zeigt die Rückfrage, n
 test('Anmeldung in der Bedenkzeit im selben Browser: Ungesendetes der vorigen Person bleibt und geht mit ihr raus', async ({ browser }) => {
   const paula = await freshPage(browser);
   await signIn(paula);
-  await expectCalendar(paula);
+  await expectHome(paula);
   const { ctx, page } = await openApp(browser, 'mia');
   try {
     const occ = await fixtureId(page, 'Vereinsabend');
