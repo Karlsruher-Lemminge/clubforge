@@ -779,7 +779,12 @@
     "membersNoMail": "Keine Mails vor der ersten Anmeldung",
     "membersNoMailHelp": "Wer sich noch nie angemeldet hat, bekommt keine Benachrichtigungen und keine Zusammenfassung per Mail, auch nicht bei wichtigen Neuigkeiten. Den Anmelde-Link bekommt jede Person.",
     "membersNoMailOn": "Mitglieder ohne Anmeldung bekommen jetzt keine Mails.",
-    "membersNoMailOff": "Mitglieder ohne Anmeldung bekommen jetzt wieder Mails."
+    "membersNoMailOff": "Mitglieder ohne Anmeldung bekommen jetzt wieder Mails.",
+    "files": "Dateien",
+    "personGb": "Speicher pro Person in GB",
+    "personGbHelp": "Gilt für alles zusammen, was eine Person hochgeladen hat: Bilder, Originale, Dateien, Strecken und Profilbild. Gelöschtes zählt, bis es endgültig entfernt ist. Bei einem kleineren Wert bleiben vorhandene Dateien erhalten, Neues geht erst wieder unter der Grenze.",
+    "personGbSaved": "Speicher pro Person: {count} GB.",
+    "personGbInvalid": "Bitte eine ganze Zahl von {min} bis {max} eingeben."
   },
   "gcal": {
     "subtitle": "{events} automatisch in die Kalender des Vereins übertragen",

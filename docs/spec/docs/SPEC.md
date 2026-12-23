@@ -334,7 +334,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 - AK3: Freitext ohne Adresse ist erlaubt („Treffpunkt wie immer“).
 
 **F-EVT-10: Anhänge an Events**
-- AK1: Dateien wie Ausschreibungen, Startlisten oder GPX-Tracks können am Event (für alle Termine) oder an einem einzelnen Termin hängen. Erlaubt sind bis zu 10 Dateien mit je ≤ 20 MB.
+- AK1: Dateien wie Ausschreibungen, Startlisten oder GPX-Tracks können am Event (für alle Termine) oder an einem einzelnen Termin hängen. Erlaubt sind bis zu 10 Dateien mit je ≤ 20 MB. Bilder warten nach dem Auswählen auf „Anhängen“, damit sich vorher „Originalgröße“ einschalten lässt (F-CHAT-03 AK7); andere Dateien hängen sofort an.
 - AK2: GPX-Dateien werden zusätzlich als **Strecke** ausgewertet und dargestellt (F-EVT-11).
 
 **F-EVT-11: Strecken (GPX)**
@@ -472,7 +472,9 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
   - Eigene Nachrichten kann man löschen; Rudel-Admins können Nachrichten in ihrem Rudel löschen. Gelöscht wird nur weich: Es bleibt „Nachricht gelöscht“ stehen, Inhalt und Anhänge werden nach 30 Tagen endgültig entfernt.
   - Löschen moderierende Personen, sehen das die Autor:innen.
 - AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB. Auswählen, im Web auch einfügen und hineinziehen; Bilder verkleinert die Web-App schon vor dem Hochladen.
-  - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit (der Originalbild-Download bleibt optional). Mehrere Bilder erscheinen als Galerie.
+  - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit. Mehrere Bilder erscheinen als Galerie.
+  - **Originalgröße**: Vor dem Senden bzw. Anhängen lässt sich in Chat, Neuigkeiten und Terminen am Bild „Originalgröße“ einschalten (Standard aus, auf jedem Weg und Gerät gleich). Angezeigt wird weiter das verkleinerte Bild, das Original gibt es nur über „Herunterladen“: volle Auflösung im Ausgangsformat (JPEG, PNG, WebP; verlustfreies WebP als PNG), neu kodiert ohne Metadaten außer Farbprofil und Drehung. Über 10 MB oder 25 Megapixel bleibt es mit Hinweis beim verkleinerten Bild. Das Original zählt zum Speicher der Person (nächster Punkt) und teilt das Schicksal des Bildes (Melden, Ausblenden, Löschen, Kontolöschung). HEIC, GIF und animierte Bilder haben keins.
+  - **Speicher je Person**: eine Grenze für alles zusammen, was eine Person hochlädt, unabhängig von Medienart (auch künftige wie Videos), Weg und Qualität. Standard 2 GB, Vereins-Admins stellen 1 bis 1000 GB ein.
   - Dateien (PDF, Office, GPX, ZIP) bekommen ein Symbol mit Name und Größe. PDFs haben eine Vorschau der ersten Seite, GPX-Dateien eine Strecken-Karte (F-EVT-11 AK8).
 - AK8: **Anpinnen**: Rudel-Admins können bis zu 5 Nachrichten pro Unterhaltung anpinnen; sie stehen unter „Infos“ und als Leiste oben.
 - AK9: **Umfrage einfügen**: Mit `POLL_CREATE` lässt sich direkt aus dem Eingabefeld eine Umfrage anlegen (F-POLL).
