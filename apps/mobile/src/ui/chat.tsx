@@ -495,6 +495,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     reply_deleted_at: null,
     reply_gone: 0,
     reply_author: null,
+    reply_blocked: 0,
     pending: 0,
     blocked: blockedIds.has(m.author_id) ? 1 : 0,
     poll_kind: null,
@@ -948,7 +949,7 @@ interface ItemProps {
 
 const WATCHED: (keyof Msg)[] = [
   'id', 'body', 'edited_at', 'deleted_at', 'deleted_by', 'pending', 'blocked', 'reactions', 'reply_to_id', 'reply_body',
-  'reply_deleted_at', 'reply_gone', 'reply_author', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
+  'reply_deleted_at', 'reply_gone', 'reply_author', 'reply_blocked', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
   'poll_kind', 'link_preview',
 ];
 
@@ -1011,6 +1012,7 @@ const MessageItem = memo(
     let quote = m.reply_body ?? tr('chat.message.older');
     if (m.reply_deleted_at) quote = tr('chat.preview.deleted');
     else if (m.reply_gone) quote = tr('chat.message.gone');
+    else if (m.reply_blocked) quote = tr('content.blockedMessage');
     else if (m.reply_body === '') quote = tr('chat.attachment');
     const preview = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : parseLinkPreview(m.link_preview, m.body);
     const card = preview?.held && !mine ? null : preview; // gemeldet: wie die Bilder der Nachricht
@@ -1123,7 +1125,7 @@ const MessageItem = memo(
                       testID="reply-quote"
                       style={[styles.quote, { borderLeftColor: onMine ? t.onPrimary : accentText(t), backgroundColor: onMine ? 'rgba(255,255,255,0.18)' : t.surface2 }]}
                     >
-                      {m.reply_author ? <Text style={{ color: onMine ? t.onPrimary : t.text, fontSize: FS.sm, fontWeight: '700' }}>{m.reply_author}</Text> : null}
+                      {m.reply_author && !m.reply_blocked ? <Text style={{ color: onMine ? t.onPrimary : t.text, fontSize: FS.sm, fontWeight: '700' }}>{m.reply_author}</Text> : null}
                       <Text numberOfLines={2} style={{ color: onMine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
                         {quote}
                       </Text>

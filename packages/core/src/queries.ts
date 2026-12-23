@@ -247,6 +247,7 @@ export const Q_MESSAGES = `
          x.mention_ids, x.expires_at, x.system_type, x.link_preview, m.display_name, m.avatar_color,
          CASE WHEN rp.expires_at <= ?4 THEN NULL ELSE rp.body END AS reply_body, rp.deleted_at AS reply_deleted_at,
          rpm.display_name AS reply_author,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = rp.author_id) AS reply_blocked,
          -- Ziel abgelaufen oder gelöscht: lokal abgelaufen, oder in einer Unterhaltung mit Frist nicht (mehr) vorhanden
          (x.reply_to_id IS NOT NULL AND (rp.expires_at <= ?4 OR (rp.id IS NULL AND c.message_ttl IS NOT NULL))) AS reply_gone,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = x.id) AS pending,
@@ -280,6 +281,7 @@ export const Q_CHATS = `
             AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
          lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
          lmm.display_name AS last_author,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = lm.author_id) AS last_blocked,
          (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
@@ -366,7 +368,8 @@ export const Q_TOPICS = `
 
 /** Der Chat zu einem Termin, falls schon einer existiert (Vorschau mit den letzten Nachrichten, F-EVT AK4). */
 export const Q_EVENT_CHAT_PREVIEW = `
-  SELECT x.id, x.body, x.created_at, x.deleted_at, m.display_name
+  SELECT x.id, x.body, x.created_at, x.deleted_at, m.display_name,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = x.author_id) AS blocked
   FROM message x LEFT JOIN member m ON m.id = x.author_id
   WHERE x.conversation_id = ?1 AND x.system_type IS NULL AND ${LIVE('x', '?2')}
   ORDER BY x.created_at DESC LIMIT 3`;

@@ -482,6 +482,22 @@ function FileHit({ h, a, words }: { h: Hit; a?: AttachmentRow; words: string[] }
   );
 }
 
+/** Treffer von einer blockierten Person: zugeklappt wie im Chat und bei den Neuigkeiten, ohne Name, Titel und Ausschnitt. */
+function BlockedHit({ h }: { h: Hit }) {
+  const { t: tr } = useI18n();
+  const s = useTextStyles();
+  const [icon, label] =
+    h.type === 'news' ? [Newspaper, tr('content.news.blocked')] : h.type === 'file' ? [FileText, tr('content.blockedFile')] : [MessageCircle, tr('content.blockedMessage')];
+  return (
+    <HitRow testID="search-hit-blocked" to={target(h)}>
+      <IconBox icon={icon as IconType} />
+      <View style={styles.main}>
+        <Text style={s.sub}>{label as string}</Text>
+      </View>
+    </HitRow>
+  );
+}
+
 function PersonHit({ p, words }: { p: DirectoryRow; words: string[] }) {
   const terms = useAllTerms();
   const s = useTextStyles();
@@ -520,6 +536,9 @@ function ItemView({ it, ctx, words, localWords, nowIso }: { it: Item; ctx: Conte
   if ('person' in it) return <PersonHit p={it.person} words={localWords} />;
   if ('rudel' in it) return <GroupHit r={it.rudel} words={localWords} />;
   const h = it.hit;
+  const file = h.type === 'file' ? ctx.files.get(h.id) : undefined;
+  const author = h.type === 'message' || h.type === 'news' ? h.author_id : file && (file.owner_type === 'message' || file.owner_type === 'news_post') ? file.created_by : null;
+  if (author && ctx.blocked.has(author)) return <BlockedHit h={h} />;
   switch (h.type) {
     case 'event':
       return <EventHit h={h} o={h.occurrence_id ? ctx.occurrences.get(h.occurrence_id) : undefined} words={words} nowIso={nowIso} />;

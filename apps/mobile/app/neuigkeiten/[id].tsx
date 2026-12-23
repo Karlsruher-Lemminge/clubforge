@@ -111,7 +111,11 @@ export default function NewsDetail() {
             <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
               {commentTitle}
             </Text>
-            {[...preview.data].reverse().map((m) => (
+            {[...preview.data].reverse().map((m) => m.blocked ? (
+              <Text key={m.id} testID="news-comment-blocked" style={{ fontSize: FS.md, color: t.muted }}>
+                {tr('content.blockedMessage')}
+              </Text>
+            ) : (
               <View key={m.id} style={{ flexDirection: 'row', gap: 10 }}>
                 <Avatar name={m.display_name} size={32} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

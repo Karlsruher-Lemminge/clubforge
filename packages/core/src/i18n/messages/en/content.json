@@ -1,6 +1,8 @@
 {
   "held": "Image under review",
   "heldMine": "Waiting for approval, not visible to others yet",
+  "blockedMessage": "Message from a person you blocked",
+  "blockedFile": "File from a person you blocked",
   "news": {
     "blocked": "News from a person you blocked",
     "show": "Show"

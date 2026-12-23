@@ -1,6 +1,8 @@
 {
   "held": "Bild wird geprüft",
   "heldMine": "Wartet auf Freigabe, für andere noch nicht sichtbar",
+  "blockedMessage": "Nachricht einer blockierten Person",
+  "blockedFile": "Datei einer blockierten Person",
   "news": {
     "blocked": "Neuigkeit einer blockierten Person",
     "show": "Anzeigen"

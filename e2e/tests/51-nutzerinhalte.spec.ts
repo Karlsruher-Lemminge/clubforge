@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { openApp, openChannel, ownerSql, PERSONAS, resetReportLimit, say } from './helpers';
+import { chatByTitle, openApp, openChannel, openChats, ownerSql, PERSONAS, resetReportLimit, say } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -75,6 +75,84 @@ test('Linkvorschau einer gemeldeten Nachricht: für andere weg, für die Autorin
   await ole.page.reload();
   await expect(row(ole.page, url).getByTestId('link-card')).toBeVisible({ timeout: 60_000 });
   for (const s of [ole, mia, tom]) await s.ctx.close();
+});
+
+test('Gemeldetes Bild am Termin: Tom merkt nichts, eine andere verantwortliche Person bekommt den Verweis auf die Prüfansicht', async ({ browser }) => {
+  const run = String(Date.now());
+  const [{ id: schwimmen }] = await ownerSql<{ id: string }>(`SELECT id FROM rudel WHERE slug = 'schwimmen'`);
+  const [{ id: tomId }] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.tom]);
+  const [{ occ }] = await ownerSql<{ occ: string }>(
+    `WITH e AS (INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+                VALUES (gen_random_uuid(), $1, (now() + interval '2 days')::timestamp, 90, 'rudel', $2) RETURNING id, local_start),
+          r AS (INSERT INTO event_rudel (id, event_id, rudel_id) SELECT gen_random_uuid(), id, $3 FROM e),
+          p AS (INSERT INTO event_responsible (id, event_id, member_id) SELECT gen_random_uuid(), id, m.id FROM e, member m WHERE m.email IN ($4, $5)),
+          o AS (INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
+                SELECT gen_random_uuid(), id, local_start::date, local_start AT TIME ZONE 'Europe/Berlin',
+                       (local_start + interval '90 minutes') AT TIME ZONE 'Europe/Berlin' FROM e RETURNING id),
+          s AS (INSERT INTO occurrence_stats (id) SELECT id FROM o)
+     SELECT id AS occ FROM o`,
+    [`E2E Bild ${run}`, tomId, schwimmen, PERSONAS.tom, PERSONAS.ole]);
+  const [tom, mia, ole] = [await openApp(browser, 'tom'), await openApp(browser, 'mia'), await openApp(browser, 'ole')];
+  for (const s of [tom, mia, ole]) await s.page.goto(`/termin/${occ}`);
+  const chooser = tom.page.waitForEvent('filechooser');
+  await tom.page.getByTestId('occurrence-attach').click({ timeout: 60_000 });
+  await (await chooser).setFiles({ name: `Geheim-${run}.png`, mimeType: 'image/png', buffer: PNG });
+  const mine = tom.page.getByTestId('attachment-image-row');
+  await expect(mine).toHaveText(/^Bild/, { timeout: 60_000 });
+  const before = await mine.innerText();
+
+  await resetReportLimit('mia');
+  await mia.page.getByTestId('att-image').click({ timeout: 60_000 });
+  await mia.page.getByTestId('image-viewer-report').click();
+  await mia.page.getByTestId('report-reason-other').click();
+  await mia.page.getByTestId('report-submit').click();
+  await expect(mia.page.getByTestId('report-thanks')).toBeVisible({ timeout: 30_000 });
+
+  const row = ole.page.getByTestId('attachment-image-row');
+  await expect(row).toContainText('Bild wird geprüft', { timeout: 60_000 });
+  await row.getByTestId('attachment-remove-image').click();
+  await row.getByTestId('attachment-remove-image').click();
+  await expect(ole.page.getByTestId('attachment-image-error')).toContainText('Prüfansicht', { timeout: 30_000 });
+
+  await tom.page.reload();
+  await expect(mine.locator('img')).toBeVisible({ timeout: 60_000 });
+  expect(await mine.innerText()).toBe(before);
+  await tom.page.getByTestId('att-image').click();
+  await expect(tom.page.getByTestId('image-viewer')).toContainText(/^Bild$/);
+  await ownerSql(`DELETE FROM report WHERE target_id IN (SELECT id FROM attachment WHERE owner_id = $1)`, [occ]);
+  for (const s of [tom, mia, ole]) await s.ctx.close();
+});
+
+test('Blockierte Person: Suche, Zitat und Chat-Liste zeigen ihren Text nicht', async ({ browser }) => {
+  const word = `Blockwort${Date.now().toString(36)}`;
+  const [mia, tom, ole] = [await openApp(browser, 'mia'), await openApp(browser, 'tom'), await openApp(browser, 'ole')];
+  const [{ id: tomId }] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.tom]);
+  try {
+    for (const s of [mia, tom, ole]) await openChannel(s.page, CHANNEL);
+    await say(tom.page, `Text ${word}`);
+    await row(ole.page, word).click({ timeout: 60_000 });
+    await ole.page.getByTestId('msg-reply').click();
+    await say(ole.page, `Antwort ${Date.now()}`);
+    const quote = mia.page.getByTestId('reply-quote').filter({ hasText: word });
+    await expect(quote).toBeVisible({ timeout: 60_000 });
+    await ownerSql(`INSERT INTO member_block (id, member_id, blocked_member_id) SELECT gen_random_uuid(), id, $1 FROM member WHERE email = $2`, [tomId, PERSONAS.mia]);
+    await expect(quote).toHaveCount(0, { timeout: 60_000 });
+    await expect(mia.page.getByTestId('reply-quote').filter({ hasText: 'Nachricht einer blockierten Person' }).first()).toBeVisible();
+
+    const last = `${word} zuletzt`;
+    await say(tom.page, last);
+    await openChats(mia.page);
+    await expect(chatByTitle(mia.page, CHANNEL).getByTestId('chat-preview')).toHaveText('Nachricht einer blockierten Person', { timeout: 60_000 });
+
+    await mia.page.getByTestId('nav-suche').click();
+    await mia.page.getByTestId('search-input').fill(word);
+    await expect(mia.page.getByTestId('search-hit-blocked').first()).toBeVisible({ timeout: 60_000 });
+    await expect(mia.page.getByTestId('search-hit')).toHaveCount(0);
+    await expect(mia.page.getByText(last)).toHaveCount(0);
+  } finally {
+    await ownerSql('DELETE FROM member_block WHERE blocked_member_id = $1 AND member_id = (SELECT id FROM member WHERE email = $2)', [tomId, PERSONAS.mia]);
+    for (const s of [mia, tom, ole]) await s.ctx.close();
+  }
 });
 
 test('Bilder erst nach Freigabe: Text sofort, Bild nach „Freigeben“', async ({ browser }) => {
