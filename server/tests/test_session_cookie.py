@@ -26,6 +26,12 @@ def set_cookies(resp) -> dict[str, tuple[str, set[str]]]:
     return out
 
 
+def later_session(member) -> str:
+    """Sitzung sicher nach der vorigen: In derselben Millisekunde ist die Reihenfolge zweier UUIDv7 zufällig."""
+    time.sleep(0.002)
+    return create_session(member, "web")[1]
+
+
 def assert_host_prefix(attrs: set[str]) -> None:
     """Sonst verwirft der Browser die Zeile, beim Setzen wie beim Löschen."""
     assert {"secure", "path=/", "httponly", "samesite=lax"} <= attrs
@@ -71,7 +77,7 @@ def test_old_cookie_never_replaces_an_invalid_new_one(client):
 def test_cookies_of_two_people_sign_in_nobody(client):
     """0.8 → 0.7 → 0.8 auf einem geteilten Gerät: Das neue Cookie gehört noch Mia, angemeldet hat sich unter 0.7 Ole."""
     _, mia = create_session(MIA, "web")
-    _, ole = create_session(OLE, "web")
+    ole = later_session(OLE)
     both = {SESSION_COOKIE: mia, LEGACY_SESSION_COOKIE: ole}
     for r in (client.get(TOKEN, cookies=both), client.get("/api/v1/me", cookies=both),
               client.post("/api/v1/auth/logout", cookies=both, headers={"X-CF-CSRF": "1"})):
@@ -85,7 +91,7 @@ def test_cookies_of_two_people_sign_in_nobody(client):
 def test_new_sign_in_beats_an_older_foreign_cookie(client):
     """Ein altes Cookie für die ganze Domain überlebt jede Anmeldung; es darf niemanden dauerhaft aussperren."""
     _, ole = create_session(OLE, "web")
-    _, mia = create_session(MIA, "web")
+    mia = later_session(MIA)
     r = client.get(TOKEN, cookies={SESSION_COOKIE: mia, LEGACY_SESSION_COOKIE: ole})
     assert r.status_code == 200 and r.json()["member_id"] == str(MIA)
 
