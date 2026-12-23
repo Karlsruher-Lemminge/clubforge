@@ -298,6 +298,13 @@ def current(p: AnyPrincipal) -> Principal:
 CurrentPrincipal = Annotated[Principal, Depends(current)]
 
 
+def check_owner(p: Principal, member: str | None) -> None:
+    """`X-CF-Member` nennt die Person, deren Daten der Browser gerade zeigt. Hat sich dort inzwischen jemand anderes
+    angemeldet, gehört das Cookie nicht mehr dazu: nichts ausführen."""
+    if member and member.lower() != str(p.member_id):
+        raise Problem(409, "wrong_member", "Diese Änderung gehört zu einer anderen Person")
+
+
 # ---------------------------------------------------------------- Endpunkte
 
 
@@ -375,7 +382,8 @@ def refresh(body: RefreshIn) -> NativeSessionOut:
 
 
 @router.post("/logout")
-def logout(request: Request, p: AnyPrincipal) -> Response:
+def logout(request: Request, p: AnyPrincipal, x_cf_member: Annotated[str | None, Header()] = None) -> Response:
+    check_owner(p, x_cf_member)
     with tx() as conn:
         conn.execute(text("UPDATE session SET revoked_at = now(), revoked_reason = 'logout' WHERE id = :id"),
                      {"id": p.session_id})

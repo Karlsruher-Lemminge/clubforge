@@ -26,8 +26,10 @@ export interface AuthClient extends AuthProvider {
   listenReturn(onToken: (t: AccessToken) => void, onError: (message: string) => void): () => void;
   /** Weiteren Anmeldeweg mit dem eigenen Konto verknüpfen (Profil › Anmeldewege); `true`, wenn verknüpft. */
   linkIdentity(provider: string): Promise<boolean>;
-  /** Beendet die Sitzung serverseitig; lokale Daten löscht die Sitzungsschicht. */
-  logout(): Promise<void>;
+  /** Beendet die Sitzung serverseitig, im Web nur die von `member`; lokale Daten löscht die Sitzungsschicht. */
+  logout(member?: string): Promise<void>;
+  /** Web: Person der zuletzt gesehenen Sitzung; ein anderer Tab kann sie gewechselt haben. Sonst null (nur eine Sitzung). */
+  lastMember(): string | null;
   /** Lesender API-Aufruf mit der passenden Anmeldung (z. B. Suche). */
   apiGet<T>(path: string): Promise<T>;
   /** Schreibender API-Aufruf außerhalb der Command-Queue (nur online, z. B. Einstellungen). */

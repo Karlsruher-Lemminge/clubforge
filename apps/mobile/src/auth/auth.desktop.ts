@@ -157,6 +157,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
       if (!t) return false;
       return flow.linkIdentity(provider, t.token);
     },
+    lastMember: () => null,
     async logout() {
       const t = current;
       await secrets.delete(REFRESH_KEY);

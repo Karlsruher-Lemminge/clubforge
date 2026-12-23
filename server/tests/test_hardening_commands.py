@@ -242,6 +242,15 @@ def test_command_names_the_owner_of_the_device_data(client):
     assert send(MIA, None).status_code == 202
 
 
+def test_logout_and_app_deletion_only_hit_the_named_person(client):
+    """Der Tab zeigt noch Mia, das Cookie gehört inzwischen Tom: weder abmelden noch das App-Konto löschen."""
+    head = {"Authorization": f"Bearer {token_for(TOM)}", "X-CF-Member": str(MIA)}
+    for path in ("/api/v1/auth/logout", "/api/v1/me/app-deletion"):
+        r = client.post(path, json={}, headers=head)
+        assert r.status_code == 409 and r.json()["code"] == "wrong_member", r.text
+    assert client.get("/api/v1/me", headers={"Authorization": head["Authorization"]}).status_code == 200
+
+
 # ---------------------------------------------------------------- Zusagen für Dritte (D6)
 
 

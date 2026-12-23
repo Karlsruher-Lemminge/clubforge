@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 
 import { gotoHome, login, loginMail, openApp, ownerSql, PERSONAS, swapSession, synced } from './helpers';
 
@@ -305,6 +305,169 @@ test('Personenwechsel in einem anderen Tab: der offene Tab sendet nichts als Ole
     await expect.poll(() => given(f), { timeout: 60_000 }).toEqual({ [PERSONAS.mia]: 'going' });
   } finally {
     await ctx.close();
+  }
+});
+
+const COMMANDS = '**/api/v1/commands/**';
+/** Mia antwortet, gesendet ist noch nichts. `take` gibt den Browser Ole; der Tab zeigt weiter Mia und kann wieder senden. */
+async function miaAnswers(browser: Browser, f: Fixture) {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  await gotoHome(page);
+  await page.route(COMMANDS, (r) => r.abort());
+  await page.getByTestId(`answer-${f.occ}-going`).click({ timeout: 60_000 });
+  await expect(page.getByTestId(`answer-${f.occ}-undo`)).toBeVisible();
+  const take = async () => {
+    await swapSession(ctx, 'ole');
+    await page.unroute(COMMANDS);
+  };
+  return { ctx, page, take };
+}
+const who = async (ctx: BrowserContext) => {
+  const r = await ctx.request.get('/api/v1/auth/token');
+  return r.ok() ? ((await r.json()) as { member_id: string }).member_id : r.status();
+};
+
+test('Personenwechsel im offenen Tab: Suchtreffer von Mia verschwinden, die Adresse bleibt, ihre Antwort geht später als Mia raus', async ({ browser }) => {
+  const f = await makeEvent();
+  await ownerSql(`UPDATE rudel SET visibility = 'private' WHERE id = $1`, [f.rudel]);
+  const { ctx, page, take } = await miaAnswers(browser, f);
+  try {
+    await page.getByTestId('nav-suche').click();
+    await page.getByTestId('search-input').fill(f.title);
+    const hits = page.locator('[data-testid^="search-hit"]').filter({ hasText: f.title });
+    await expect(hits.first()).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/suche\?q=/);
+    const address = page.url();
+    let loads = 0;
+    page.on('load', () => loads++);
+    await take(); // der nächste Versuch mit Mias Antwort bemerkt den Wechsel
+    await expect.poll(() => loads, { timeout: 60_000 }).toBeGreaterThan(0);
+    await expect(page.getByTestId('search-input')).toBeVisible({ timeout: 60_000 });
+    await synced(page);
+    await page.waitForTimeout(3000);
+    await expect(hits).toHaveCount(0);
+    expect({ address: page.url(), loads }).toEqual({ address, loads: 1 });
+    expect(await given(f)).toEqual({});
+    await swapSession(ctx, 'mia');
+    await page.goto('/');
+    await expect.poll(() => given(f), { timeout: 60_000 }).toEqual({ [PERSONAS.mia]: 'going' });
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Personenwechsel im offenen Tab: getippter Text von Mia bleibt nicht im Formular', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page, take } = await miaAnswers(browser, f);
+  try {
+    await page.getByTestId('nav-suche').click();
+    await page.evaluate(() => { window.history.pushState(null, '', '/termin/neu'); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); });
+    await page.getByTestId('ev-title').fill('Text von Mia');
+    await take();
+    await expect(page.getByTestId('ev-title')).not.toHaveValue('Text von Mia', { timeout: 60_000 });
+    await expect(page).toHaveURL(/\/termin\/neu$/);
+    expect(await given(f)).toEqual({});
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Personenwechsel lädt je Tab höchstens einmal neu, bei 503 gar nicht', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    const open = async (tab: Page) => {
+      let loads = 0;
+      const count = () => loads++;
+      tab.on('load', count);
+      await tab.goto('/');
+      await expect(tab.locator('[data-testid="nav-heute"]:visible')).toBeVisible({ timeout: 60_000 });
+      await tab.waitForTimeout(5000);
+      tab.off('load', count);
+      return loads;
+    };
+    const member = (tab: Page) => tab.evaluate(() => localStorage.getItem('cf-club-member'));
+    const [mia, ole] = [await memberId(PERSONAS.mia), await memberId(PERSONAS.ole)];
+    await swapSession(ctx, 'ole');
+    await page.route('**/api/v1/auth/token', (r) => r.fulfill({ status: 503, body: '' }));
+    expect([await open(page), await member(page)]).toEqual([1, mia]); // offen bleibt, was auf dem Gerät liegt
+    await page.unroute('**/api/v1/auth/token');
+    expect([await open(page), await member(page)]).toEqual([2, ole]);
+    const second = await ctx.newPage();
+    expect(await open(second)).toBe(1);
+    await swapSession(ctx, 'mia');
+    expect([await open(second), await member(second)]).toEqual([2, mia]);
+    expect([await open(page), await member(page)]).toEqual([1, mia]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Abmelden, während das Cookie schon Ole gehört: Ole wird weder gefragt noch abgemeldet, Mias Antwort bleibt', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page, take } = await miaAnswers(browser, f);
+  try {
+    await take();
+    await page.getByTestId('logout').click();
+    await page.waitForTimeout(8000);
+    await expect(page.locator('[data-testid="nav-heute"]:visible')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('logout-unsent')).toHaveCount(0);
+    expect(await who(ctx)).toBe(await memberId(PERSONAS.ole));
+    expect(await given(f)).toEqual({});
+    await swapSession(ctx, 'mia');
+    await page.goto('/');
+    await expect.poll(() => given(f), { timeout: 60_000 }).toEqual({ [PERSONAS.mia]: 'going' });
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('„Trotzdem abmelden“ von Mia trifft nie Ole', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page } = await miaAnswers(browser, f);
+  // Eigene Sitzung von Ole: Die gespeicherte brauchen andere Tests, und rot endete sie hier
+  const other = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', baseURL: process.env.CF_BASE_URL });
+  try {
+    await login(await other.newPage(), 'ole');
+    await page.getByTestId('logout').click();
+    await expect(page.getByTestId('logout-unsent')).toBeVisible({ timeout: 15_000 });
+    await ctx.clearCookies();
+    await ctx.addCookies(await other.cookies());
+    await page.getByTestId('logout-discard').click();
+    await expect(page.getByTestId('logout-unsent')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('[data-testid="nav-heute"]:visible')).toBeVisible({ timeout: 60_000 });
+    expect(await who(ctx)).toBe(await memberId(PERSONAS.ole));
+  } finally {
+    await ctx.close();
+    await other.close();
+  }
+});
+
+test('Der Server beendet die Sitzung von Ole, ein Tab zeigt noch Mia: Ihre Antwort bleibt auf dem Gerät', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page } = await miaAnswers(browser, f);
+  const other = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', baseURL: process.env.CF_BASE_URL });
+  try {
+    await login(await other.newPage(), 'ole');
+    await past(page); // die Antwort liegt als Command in der Warteschlange
+    await ctx.clearCookies();
+    await ctx.addCookies(await other.cookies());
+    const tab = await ctx.newPage();
+    await tab.goto('/');
+    await expect(tab.locator('[data-testid="nav-heute"]:visible')).toBeVisible({ timeout: 60_000 });
+    await synced(tab);
+    await tab.close();
+    const token = ((await (await ctx.request.get('/api/v1/auth/token')).json()) as { token: string }).token;
+    const { sid } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as { sid: string };
+    await ownerSql(`UPDATE session SET revoked_at = now(), revoked_reason = 'test' WHERE id = $1`, [sid]);
+    await page.unroute(COMMANDS);
+    await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 60_000 });
+    expect(await given(f)).toEqual({});
+    await swapSession(ctx, 'mia');
+    await page.goto('/');
+    await expect.poll(() => given(f), { timeout: 60_000 }).toEqual({ [PERSONAS.mia]: 'going' });
+  } finally {
+    await ctx.close();
+    await other.close();
   }
 });
 

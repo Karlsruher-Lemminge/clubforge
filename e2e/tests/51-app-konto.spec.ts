@@ -180,6 +180,39 @@ test('Ohne Netz aus der Bedenkzeit abgemeldet: Die Rückfrage kommt beim nächst
   }
 });
 
+test('App-Konto löschen mit Ungesendetem: Die Antwort kommt noch an, erst danach wird gelöscht', async ({ browser }) => {
+  const page = await freshPage(browser);
+  try {
+    await signIn(page);
+    await expectHome(page);
+    await gotoCalendar(page);
+    await openOccurrence(page, await fixtureId(page, 'Vereinsabend'));
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(COMMANDS, async (route) => {
+      await held;
+      await route.continue();
+    });
+    const order: string[] = [];
+    page.on('response', (r) => void (r.url().includes('/commands/commitment.set') && order.push(`Antwort ${r.status()}`)));
+    page.on('request', (r) => void (r.method() === 'POST' && r.url().endsWith('/me/app-deletion') && order.push('Löschen')));
+    await page.getByTestId('rsvp-declined').click();
+    await expect(page.getByTestId('pending')).toBeVisible();
+    await page.getByTestId('nav-profil').click(); // ohne Neuladen, sonst ginge die Antwort beim Start raus
+    await page.getByTestId('profile-delete-open').click();
+    await page.getByTestId('app-account-start').click();
+    await page.getByTestId('app-account-confirm').click();
+    await page.waitForTimeout(1000);
+    expect(order).toEqual([]);
+    release();
+    await expect(page.getByTestId('login-email')).toBeVisible({ timeout: 30_000 });
+    expect(order).toEqual(['Antwort 202', 'Löschen']);
+  } finally {
+    await ownerSql(`UPDATE member SET app_deletion_at = NULL WHERE id = '${ID}'`);
+    await page.context().close();
+  }
+});
+
 test('Mit App-Sperre nur der Hinweis, das App-Konto lässt sich trotzdem löschen', async ({ browser }) => {
   await ownerSql(`UPDATE member SET app_blocked_at = now(), app_blocked_reason = 'Test' WHERE id = '${ID}'`);
   const page = await freshPage(browser);

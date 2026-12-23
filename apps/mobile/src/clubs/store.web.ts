@@ -49,4 +49,20 @@ export async function saveClubs(list: ClubList): Promise<void> {
   }
 }
 
+/**
+ * Personenwechsel im offenen Tab: Seite neu laden, damit weder Treffer noch getippter Text der vorigen Person stehen
+ * bleiben; die Adresse bleibt. `false` ohne nutzbaren Speicher: Der nächste Start öffnete wieder die vorige Person und
+ * lüde endlos neu.
+ */
+export function reopenAs(member: string): boolean {
+  try {
+    window.localStorage.setItem(MEMBER_KEY, member);
+  } catch {
+    return false;
+  }
+  if (cachedMember() !== member) return false;
+  window.location.reload();
+  return true;
+}
+
 export async function forgetClub(_host: string): Promise<void> {}

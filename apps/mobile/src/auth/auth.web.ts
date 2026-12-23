@@ -17,7 +17,10 @@ const ENDED = new Set(['session_revoked', 'session_expired', 'invalid_session'])
  * andere Sitzung und bleibt davon unberührt.
  */
 const LEAVING = 'cf-logout-pending';
-/** Zuletzt gesehene Sitzung: Wer die App schon ohne Netz öffnet und sich abmeldet, hat kein Token, das sie nennt. */
+/**
+ * Zuletzt gesehene Sitzung, `<sid> <Mitglied>`: Wer die App schon ohne Netz öffnet und sich abmeldet, hat kein Token, das
+ * sie nennt. Gilt für alle Tabs und verrät einem, der noch die Daten der vorigen Person zeigt, wem das Cookie gehört.
+ */
 const SESSION = 'cf-session';
 
 const stored = (key: string): string | null => {
@@ -46,9 +49,14 @@ function sessionOf(t: AccessToken): string | null {
   }
 }
 
-/** Beendet die Sitzung des Cookies; wirft, wenn der Server nicht erreichbar ist. */
-async function endSession(): Promise<void> {
-  const res = await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include', headers: { 'X-CF-CSRF': '1' } });
+const lastSession = () => {
+  const [sid, member] = (stored(SESSION) ?? '').split(' ');
+  return { sid: sid || null, member: member || null };
+};
+
+/** Beendet die Sitzung des Cookies (mit `member` nur dessen); wirft, wenn der Server nicht erreichbar ist. */
+async function endSession(member?: string): Promise<void> {
+  const res = await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include', headers: { 'X-CF-CSRF': '1', ...(member ? { 'X-CF-Member': member } : {}) } });
   if (res.status >= 500) throw new Error(`Logout: ${res.status}`);
   store(LEAVING, null);
   // Auch die Sitzung beim Anbieter beenden (falls er das anbietet); danach landet der Browser wieder auf der Startseite
@@ -95,7 +103,7 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): A
     const sid = sessionOf(t);
     if (sid && stored(LEAVING) === sid) return null;
     store(LEAVING, null);
-    store(SESSION, sid);
+    store(SESSION, sid && `${sid} ${t.member_id}`);
     return t;
   };
 
@@ -140,9 +148,11 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): A
       window.location.assign(url);
       return false; // die Seite wird verlassen
     },
-    async logout() {
-      store(LEAVING, stored(SESSION));
-      await endSession();
+    lastMember: () => lastSession().member,
+    async logout(member) {
+      const last = lastSession();
+      store(LEAVING, !member || !last.member || last.member === member ? last.sid : null);
+      await endSession(member);
     },
     async apiGet<T>(path: string) {
       return fetchJson<T>(path, { credentials: 'include' });

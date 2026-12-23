@@ -32,7 +32,7 @@ from . import profile as profile_cmds
 from . import rides as ride_cmds
 from . import rudel as rudel_cmds
 from . import wordfilter as wordfilter_cmds
-from .auth import CurrentPrincipal
+from .auth import CurrentPrincipal, check_owner
 from .config import settings
 from .db import engine, tx
 from .errors import Problem, readable, say
@@ -429,8 +429,7 @@ def command(name: str, p: CurrentPrincipal, idempotency_key: Annotated[UUID, Hea
             payload: Annotated[dict, Body()], x_cf_member: Annotated[str | None, Header()] = None) -> JSONResponse:
     """`X-CF-Member` nennt die Person, der die Daten auf dem Gerät gehören. Hat sich im selben Browser inzwischen jemand
     anderes angemeldet, gehört das Cookie nicht mehr dazu: nichts ausführen, die App behält den Command."""
-    if x_cf_member and x_cf_member.lower() != str(p.member_id):
-        raise Problem(409, "wrong_member", "Diese Änderung gehört zu einer anderen Person")
+    check_owner(p, x_cf_member)
     status, result = run(name, p.member_id, payload, idempotency_key)
     if status == 202:
         return JSONResponse({"ok": True, "result": result}, status_code=202)
