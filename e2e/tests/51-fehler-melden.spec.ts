@@ -168,7 +168,7 @@ test('Fehlerseite: ein Absturz beim Zeichnen lässt sich melden, die Seite neu l
     // Neu laden führt zum Start, nicht in dieselbe Ansicht; danach geht auch sie wieder
     await mia.page.unroute('**/api/v1/version');
     await mia.page.getByTestId('crash-reload').click();
-    await expect(mia.page.getByTestId('calendar')).toBeVisible();
+    await expect(mia.page.getByTestId('home')).toBeVisible();
     await expect(mia.page.getByTestId('crash-screen')).toHaveCount(0);
     await mia.page.goto('/profil/ueber');
     await expect(mia.page.getByTestId('about-page')).toBeVisible();
