@@ -1,0 +1,22 @@
+{
+  "about": "Zähler am App-Symbol: Fälle für core (Q_APP_BADGE) und Server (badge.unread). Zeiten in Minuten relativ zu jetzt.",
+  "cases": [
+    {"name": "nichts", "conversations": [], "bell": [], "expect": 0},
+    {"name": "ungelesene Nachrichten ohne Glocke", "conversations": [{"messages": [{"at": -5}, {"at": -4}]}], "bell": [], "expect": 2},
+    {"name": "nur Nachrichten nach dem Lesestand", "conversations": [{"read": -4, "messages": [{"at": -5}, {"at": -3}]}], "bell": [], "expect": 1},
+    {"name": "gelesen bis genau zur Nachricht", "conversations": [{"read": -5, "messages": [{"at": -5}]}], "bell": [], "expect": 0},
+    {"name": "Nachricht und ihr Glocken-Eintrag zählen einmal", "conversations": [{"messages": [{"at": -5}]}], "bell": [{"at": -5, "type": "direct_message", "conversation": 0}], "expect": 1},
+    {"name": "jede Art von Chat-Eintrag", "conversations": [{"messages": [{"at": -9}]}, {"messages": [{"at": -8}]}, {"messages": [{"at": -7}]}], "bell": [{"at": -9, "type": "chat_message", "conversation": 0}, {"at": -8, "type": "direct_message", "conversation": 1}, {"at": -7, "type": "mention", "conversation": 2}], "expect": 3},
+    {"name": "gelesene Nachricht, Eintrag noch offen", "conversations": [{"read": -4, "messages": [{"at": -5}]}], "bell": [{"at": -5, "type": "direct_message", "conversation": 0}], "expect": 1},
+    {"name": "alter Eintrag, danach eine neue Nachricht", "conversations": [{"read": -5, "messages": [{"at": -9}, {"at": -2}]}], "bell": [{"at": -8, "type": "direct_message", "conversation": 0}], "expect": 2},
+    {"name": "stumme Unterhaltung zählt nur den Eintrag der Erwähnung", "conversations": [{"muted": true, "messages": [{"at": -5}, {"at": -4}]}], "bell": [{"at": -5, "type": "mention", "conversation": 0}], "expect": 1},
+    {"name": "archivierte Unterhaltung", "conversations": [{"archived": true, "messages": [{"at": -5}]}], "bell": [], "expect": 0},
+    {"name": "Kommentare zu Neuigkeiten nur über die Glocke", "conversations": [{"kind": "news", "messages": [{"at": -5}]}], "bell": [{"at": -5, "type": "news_comment"}], "expect": 1},
+    {"name": "eigene Nachricht", "conversations": [{"messages": [{"at": -5, "mine": true}]}], "bell": [], "expect": 0},
+    {"name": "gelöschte Nachricht", "conversations": [{"messages": [{"at": -5, "deleted": true}]}], "bell": [], "expect": 0},
+    {"name": "abgelaufene und noch gültige selbstlöschende Nachricht", "conversations": [{"messages": [{"at": -5, "expires": -1}, {"at": -4, "expires": 10}]}], "bell": [], "expect": 1},
+    {"name": "andere Einträge zählen immer, auch zum selben Chat", "conversations": [{"messages": [{"at": -5}]}], "bell": [{"at": -4, "type": "message_reaction", "conversation": 0}], "expect": 2},
+    {"name": "gelesene Einträge", "conversations": [], "bell": [{"at": -5, "type": "event_cancelled", "read": true}, {"at": -4, "type": "event_cancelled"}], "expect": 1},
+    {"name": "Eintrag zu einer Unterhaltung, die es nicht mehr gibt", "conversations": [], "bell": [{"at": -5, "type": "direct_message", "url": "/chats/00000000-0000-4000-8000-000000000000"}], "expect": 1}
+  ]
+}

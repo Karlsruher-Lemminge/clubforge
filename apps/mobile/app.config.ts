@@ -129,8 +129,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   plugins.push(['expo-build-properties', { android: { minSdkVersion: ANDROID_MIN_SDK }, ...(store ? { ios: { usePrecompiledModules: false } } : {}) }]);
   // Karten (SPEC.md § 8.8): MapLibre Native, Kacheln vom Vereinsserver (pmtiles://); kein Standort, keine Berechtigung
   plugins.push('@maplibre/maplibre-react-native');
+  // Mitteilungen über das Push-Gateway (CF_NATIVE_PUSH=0 baut ohne) und eigener Android-Release-Schlüssel
+  plugins.push(['./plugins/with-native-push', { icon: './assets/brand/icon-notification.png', color: '#d9540c' }]);
+  plugins.push('./plugins/with-android-signing');
   // Exportkontrolle (ITSAppUsesNonExemptEncryption): nur HTTPS und die Kryptografie des Systems (expo-crypto), damit
-  // ausgenommen; ohne den Eintrag fragt App Store Connect bei jedem Build nach und TestFlight hält ihn zurück.
+  // ausgenommen. Auch Mitteilungen entschlüsselt die App mit der Kryptografie des Systems (CryptoKit, push-crypto).
+  // Ohne den Eintrag fragt App Store Connect bei jedem Build nach und TestFlight hält ihn zurück.
   let ios = {
     ...config.ios,
     deploymentTarget: IOS_MIN,

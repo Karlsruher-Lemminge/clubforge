@@ -3,12 +3,14 @@
  * baut die Sitzung neu auf; die lokale Datenbank des gewählten Vereins ist sofort lesbar.
  */
 import type { ClubEntry } from '@clubforge/core';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { brandingOf, ClubforgeScope } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
 import { useI18n } from '../i18n';
+import { stalePush } from '../push';
 import { ClubforgeMark, LogoImage } from './brand';
 import { FAMILY, FS, SERIF } from './fonts';
 import { Check, Plus } from './icons';
@@ -48,6 +50,10 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
   const insets = useSafeAreaInsets();
   const { list, active, switchTo, startAdd, requiredApp } = useClubs();
   const sorted = [...list.clubs].sort((a, b) => b.last_used - a.last_used);
+  const [stale, setStale] = useState<string[]>([]);
+  useEffect(() => {
+    if (visible) void stalePush(list.clubs.map((c) => c.host)).then(setStale, () => undefined);
+  }, [visible, list.clubs]);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
@@ -62,7 +68,8 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
           {sorted.map((c) => {
             const isActive = c.host === active?.host;
             const need = requiredApp(c.host);
-            const label = `${clubLabel(c)}${isActive ? tr('auth.switch.active') : ''}${c.unread ? tr('auth.switch.unread', { count: c.unread }) : ''}`;
+            const silent = !isActive && stale.includes(c.host);
+            const label = `${clubLabel(c)}${isActive ? tr('auth.switch.active') : ''}${c.unread ? tr('auth.switch.unread', { count: c.unread }) : ''}${silent ? `, ${tr('auth.switch.push')}` : ''}`;
             return (
               <Pressable
                 key={c.host}
@@ -88,6 +95,11 @@ function ClubSheet({ visible, onClose }: { visible: boolean; onClose: () => void
                   {need ? (
                     <Text testID={`club-update-${c.host}`} numberOfLines={1} style={{ color: t.danger, fontSize: FS.xs, fontWeight: '700' }}>
                       {tr('auth.switch.update', { version: need })}
+                    </Text>
+                  ) : null}
+                  {silent ? (
+                    <Text testID={`club-push-${c.host}`} style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700' }}>
+                      {tr('auth.switch.push')}
                     </Text>
                   ) : null}
                 </View>

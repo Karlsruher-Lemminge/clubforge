@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MAX_SERVER_ERRORS, shouldRetry } from './connector';
+import { ClubforgeConnector, MAX_SERVER_ERRORS, shouldRetry } from './connector';
+import { diag } from './diag-log';
 
 describe('Connector', () => {
   it('wiederholt vorübergehende Fehler', () => {
@@ -19,5 +20,35 @@ describe('Connector', () => {
     expect(shouldRetry(500, null, MAX_SERVER_ERRORS)).toBe(false);
     expect(shouldRetry(501, null, MAX_SERVER_ERRORS)).toBe(false);
     for (const s of [502, 503, 504]) expect(shouldRetry(s, null, 100)).toBe(true);
+  });
+});
+
+describe('Protokoll des Connectors', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    diag.reset();
+  });
+
+  const run = async (status: number, body: unknown) => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status }));
+    let left = 1;
+    const db = {
+      getNextCrudTransaction: async () =>
+        left-- > 0
+          ? { crud: [{ id: 'k-1', table: 'command_queue', opData: { name: 'message.send', payload: '{"body":"Treffen bei Mia, mia@example.org"}' } }], complete: async () => undefined }
+          : null,
+      writeTransaction: async () => undefined,
+    };
+    const auth = { apiBase: 'https://verein.example.org', headers: async () => ({ Authorization: 'Bearer geheim' }), getToken: async () => null, onSessionRevoked: () => undefined };
+    await new ClubforgeConnector(auth).uploadData(db as never).catch(() => undefined);
+    return diag.lines().map((l) => l.slice(25));
+  };
+
+  it('nennt bei einer Ablehnung Command, Status und Code, nie Inhalt, Meldung oder Adresse', async () => {
+    expect(await run(409, { code: 'capacity_full', detail: 'Kein Platz mehr für Mia' })).toEqual(['command.rejected command=message.send status=409 code=capacity_full']);
+  });
+
+  it('hält einen Aufschub fest', async () => {
+    expect(await run(429, { code: 'rate_limited' })).toEqual(['command.retry command=message.send status=429']);
   });
 });
