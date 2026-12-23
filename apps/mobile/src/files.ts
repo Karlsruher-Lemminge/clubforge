@@ -2,8 +2,9 @@
  * Dateien (F-CHAT-03 AK7, F-EVT-10, F-MEM-04): Hochladen und Abruf-URLs. Beides nur online, ohne Command-Queue; das
  * Anhängen an einen Besitzer ist dagegen ein Command (`addAttachments` in core).
  *
- * Abruf-URLs sind 5 Minuten gültig und brauchen keinen Header. Der Cache hält sie je Anhang und Variante bis kurz
- * vor Ablauf, gleichzeitige Anfragen teilen sich eine Antwort.
+ * Abruf-URLs sind 5 Minuten gültig (Videos zum Abspielen 15) und brauchen keinen Header. Der Cache hält sie je Anhang und
+ * Variante bis kurz vor Ablauf, höchstens aber 5 Minuten: Ein Video braucht seine URL noch beim Abspielen. Gleichzeitige
+ * Anfragen teilen sich eine Antwort.
  */
 import { ACCEPT_ALL, ACCEPT_IMAGES, ACCEPT_VIDEOS, type FileVariant, type Msg, msg, MsgError, type UploadResult, translate, uploadErrorText } from '@clubforge/core';
 import * as DocumentPicker from 'expo-document-picker';
@@ -18,7 +19,8 @@ import { activeLocale } from './locale-active';
 export { checkOriginal, IMAGE_SOURCE_BYTES } from './image-prepare';
 
 const SAFETY_MS = 20_000;
-const cache = new Map<string, { url: string; expiresAt: number }>();
+const REUSE_MS = 5 * 60_000;
+const cache = new Map<string, { url: string; until: number }>();
 const inflight = new Map<string, Promise<string>>();
 
 /** Abruf-URL eines Anhangs; `download` liefert eine URL mit Dateiname zum Herunterladen (wird nicht zwischengespeichert). */
@@ -33,13 +35,14 @@ export const linkImageUrl = (auth: AuthClient, messageId: string, image: string)
 function signedUrl(auth: AuthClient, what: string, path: string, download = false): Promise<string> {
   const key = `${what}/${download ? 1 : 0}`;
   const hit = cache.get(key);
-  if (hit && hit.expiresAt - SAFETY_MS > Date.now()) return Promise.resolve(hit.url);
+  if (hit && hit.until > Date.now()) return Promise.resolve(hit.url);
   const running = inflight.get(key);
   if (running) return running;
   const p = auth
     .apiGet<{ url: string; expires_at: string }>(path)
     .then((r) => {
-      if (!download) cache.set(key, { url: r.url, expiresAt: Date.parse(r.expires_at) || Date.now() + 5 * 60_000 });
+      const now = Date.now();
+      if (!download) cache.set(key, { url: r.url, until: Math.min((Date.parse(r.expires_at) || now + REUSE_MS) - SAFETY_MS, now + REUSE_MS) });
       return r.url;
     })
     .finally(() => inflight.delete(key));

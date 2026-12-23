@@ -73,7 +73,9 @@ GB = 1024 * 1024 * 1024
 MAX_PIXELS = 25_000_000  # Schutz vor Dekompressionsbomben, geprüft an der Größe im Kopf vor dem Dekodieren
 FULL_PX, PREVIEW_PX, AVATAR_PX = 2048, 512, (512, 128)
 URL_TTL = 300  # SPEC.md § 8.7: 5 Minuten
-VIDEO_TTL = 3600  # der Player holt Ausschnitte nach, auch nach einer Pause oder beim Springen
+# Der Player holt Ausschnitte nach, auch nach einer Pause oder beim Springen. So lange spielt ein ausgestellter Link
+# auch ein inzwischen entferntes Video ab, deshalb nicht länger
+VIDEO_TTL = 900
 ORPHAN_AFTER = timedelta(days=7)  # nie angehängt: Zeit für die Offline-Warteschlange
 IMAGE_SLOTS = 2  # Bilder und GPX gleichzeitig in Arbeit (Speicher)
 SLOT_WAIT_S = 30  # so lange wartet ein Upload auf einen freien Platz, danach 503

@@ -87,8 +87,8 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
 
 Für einen Zwischenstand auf einer Testinstanz braucht es weder Tag noch Push: `scripts/ship-image.sh root@<host>` baut
 das Image lokal (für die Architektur des Hosts, ohne Emulation, wenn sie gleich ist) und lädt es per SSH
-(`docker save | docker load`). Der Tag ist `<VERSION>-<commit>`; auf dem Host in `compose.yaml` eintragen und ohne
-`pull` starten. Release-Images (Docker Hub, GHCR, beide Architekturen) entstehen weiter nur über den Tag.
+(`docker save | docker load`), bei eingerichteten Videos auch `<tag>-video`. Der Tag ist
+`<VERSION>-<commit>`; auf dem Host in `compose.yaml` eintragen und ohne `pull` starten. Release-Images (Docker Hub, GHCR, beide Architekturen) entstehen weiter nur über den Tag.
 
 ### Einmalig einzurichten (Registries)
 
