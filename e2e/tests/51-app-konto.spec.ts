@@ -154,8 +154,11 @@ test('Anmeldung in der Bedenkzeit im selben Browser: Ungesendetes der vorigen Pe
     await expect(page.getByTestId('restore-account')).toBeVisible({ timeout: 60_000 });
     expect(await given(occ, PERSONAS.mia)).toBe('declined');
 
+    // Das Cookie gehört wieder Mia: „Wiederherstellen“ trifft Paula nicht, der Tab geht zurück zu Mia
     await swapSession(ctx, 'mia');
-    await page.goto('/');
+    await page.getByTestId('restore-confirm').click();
+    await expect(page.getByTestId('restore-account')).toHaveCount(0, { timeout: 60_000 });
+    expect(await deletedAt(ID)).not.toBeNull();
     await expect.poll(() => given(occ, PERSONAS.mia), { timeout: 60_000 }).toBe('going');
   } finally {
     await ownerSql(`UPDATE member SET app_deletion_at = NULL WHERE id = '${ID}'`);
@@ -357,6 +360,67 @@ test('Jeder angemeldete Aufruf im Web nennt die Person, die der Tab zeigt', asyn
     expect([...missing]).toEqual([]);
     expect(named.size).toBeGreaterThan(6);
   } finally {
+    await ctx.close();
+  }
+});
+
+/** Antwort, die nicht rausgeht */
+async function unsentAnswer(page: Page) {
+  await gotoCalendar(page);
+  const occ = await fixtureId(page, 'Vereinsabend');
+  await openOccurrence(page, occ);
+  await page.route(COMMANDS, (r) => r.abort());
+  await page.getByTestId((await given(occ, MAIL)) === 'going' ? 'rsvp-maybe' : 'rsvp-going').click();
+  await expect(page.getByTestId('pending')).toBeVisible();
+}
+
+test('Gesperrt mit Ungesendetem: Der Hinweis sagt einmal, dass es verworfen wurde', async ({ browser }) => {
+  const page = await freshPage(browser);
+  try {
+    await signIn(page);
+    await expectHome(page);
+    await unsentAnswer(page);
+    await ownerSql(`UPDATE member SET app_blocked_at = now(), app_blocked_reason = 'Test' WHERE id = '${ID}'`);
+    await page.unroute(COMMANDS);
+    await expect(page.getByText(LOST)).toBeVisible({ timeout: 60_000 }); // die Sperre beendet die Sitzung: Login
+    await signIn(page);
+    await expect(page.getByTestId('blocked-account')).toContainText(LOST, { timeout: 60_000 });
+    await page.reload();
+    await expect(page.getByTestId('blocked-account')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('blocked-account')).not.toContainText(LOST);
+  } finally {
+    await ownerSql(`UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL WHERE id = '${ID}'`);
+    await page.context().close();
+  }
+});
+
+test('Sitzung beendet mit Ungesendetem: Der Login sagt es; Mia sieht danach nichts davon, Paula in der Bedenkzeit schon', async ({ browser }) => {
+  const page = await freshPage(browser);
+  const ctx = page.context();
+  try {
+    await signIn(page);
+    await expectHome(page);
+    await unsentAnswer(page);
+    await ownerSql(`UPDATE session SET revoked_at = now(), revoked_reason = 'test' WHERE member_id = '${ID}' AND revoked_at IS NULL`);
+    await page.unroute(COMMANDS);
+    await expect(page.getByTestId('login-email')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(LOST)).toBeVisible();
+
+    await swapSession(ctx, 'mia');
+    await page.goto('/');
+    await expectHome(page);
+    await expect(page.getByText(LOST)).toHaveCount(0);
+
+    await ctx.clearCookies();
+    await page.goto('/');
+    await expect(page.getByTestId('login-email')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(LOST)).toHaveCount(0); // Mia hat nichts verloren
+    await ownerSql(`UPDATE member SET app_deletion_at = now() WHERE id = '${ID}'`);
+    await signIn(page);
+    await expect(page.getByTestId('restore-account')).toContainText(LOST, { timeout: 60_000 });
+    expect(await page.evaluate(() => sessionStorage.getItem('cf-unsent-lost'))).toBeNull();
+  } finally {
+    await ownerSql(`UPDATE member SET app_deletion_at = NULL WHERE id = '${ID}'`);
     await ctx.close();
   }
 });

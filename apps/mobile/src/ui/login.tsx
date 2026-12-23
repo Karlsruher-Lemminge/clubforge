@@ -26,7 +26,7 @@ function errorCodeFromUrl(): string | null {
  * Knopf. Läuft vor dem Login, also nur mit der Marke aus dem Manifest (`useBranding`), ohne Vereinskonfiguration aus dem
  * Sync. Hell auf der Kopffarbe des Vereins (wie bisher), dunkel auf dem Seitenhintergrund.
  */
-export function LoginScreen({ reason }: { reason?: Msg }) {
+export function LoginScreen({ reason, lost }: { reason?: Msg; lost?: boolean }) {
   const { auth, club, signedIn } = useSession();
   const methods = useLoginMethods(auth.apiBase, club.manifest);
   const brand = useBranding();
@@ -39,7 +39,7 @@ export function LoginScreen({ reason }: { reason?: Msg }) {
   const [error, setError] = useState<string | null>(null);
   const [urlCode] = useState(errorCodeFromUrl);
   const fromUrl = urlCode ? loginError(urlCode) : null;
-  const shownReason = reason ? tr(reason.key, reason.vars) : null;
+  const shownReason = [reason ? tr(reason.key, reason.vars) : '', lost ? tr('appAccount.restore.lost') : ''].filter(Boolean).join(' ');
   const fg = t.dark ? t.text : t.onNavy;
   const muted = t.dark ? t.muted : t.mutedOnNavy;
   const alertBox = [styles.problem, { borderColor: t.signal, backgroundColor: t.dark ? t.surface : 'transparent' }];

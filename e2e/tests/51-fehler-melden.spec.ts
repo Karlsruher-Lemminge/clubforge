@@ -1,12 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 import fs from 'node:fs';
 
-import { authFile, holdToken, openApp, ownerSql, PERSONAS, synced } from './helpers';
+import { authFile, fixtureId, gotoCalendar, openApp, openOccurrence, ownerSql, PERSONAS, swapSession, synced } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
 
 const MIA = `(SELECT id FROM member WHERE email = '${PERSONAS.mia}')`;
+const COMMANDS = '**/api/v1/commands/**';
 const NOTE = 'Der Kalender bleibt leer (E2E 51)';
 
 async function cleanup() {
@@ -131,24 +132,79 @@ test('Protokoll: Personenwechsel und beendete Sitzung löschen es vom Gerät', a
 });
 
 // Alter Tab: Das Cookie gilt für alle Tabs, der offene Bericht gehört noch Mia. Er darf nicht unter Toms Namen ankommen.
-test('Alter Tab: Bericht der vorigen Person wird abgelehnt und beginnt neu', async ({ browser }) => {
-  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 900 });
+// Den Wechsel bemerkt das Senden oder, während sie noch schreibt, ein anderer Aufruf.
+for (const senden of [true, false])
+  test(`Alter Tab: Bericht der vorigen Person wird verworfen und beginnt neu (${senden ? 'beim Senden' : 'ohne Senden'})`, async ({ browser }) => {
+    const { ctx, page } = await openApp(browser, 'mia');
+    try {
+      if (!senden) {
+        // Eine Antwort, die nicht rausgeht: Ihr nächster Versuch bemerkt den Wechsel
+        await gotoCalendar(page);
+        await openOccurrence(page, await fixtureId(page, 'Vereinsabend'));
+        await page.route(COMMANDS, (r) => r.abort());
+        const maybe = page.getByTestId('rsvp-maybe');
+        await ((await maybe.getAttribute('aria-selected')) === 'true' ? page.getByTestId('rsvp-going') : maybe).click();
+        await expect(page.getByTestId('pending')).toBeVisible();
+      }
+      await page.goto('/profil/fehler-melden');
+      await expect(page.getByTestId('report-from')).toContainText('Mia');
+      await page.getByTestId('report-note').fill(NOTE);
+      await swapSession(ctx, 'tom');
+      if (senden) await page.getByTestId('report-send').click();
+      else await page.unroute(COMMANDS);
+      await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
+      await expect(page.getByTestId('report-note')).toHaveValue('');
+      await expect(page.getByTestId('report-restarted')).toBeVisible();
+      expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toMatch(/Mia|cf-report-dropped/);
+      expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);
+      // Der Satz erscheint einmal
+      await page.reload();
+      await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
+      await expect(page.getByTestId('report-restarted')).toHaveCount(0);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+test('Lädt der Tab nach dem Personenwechsel langsam neu, erscheint die neue Person nicht in der alten Ansicht', async ({ browser }) => {
+  // Ohne Service Worker, der die Seite sonst sofort aus dem Speicher lieferte
+  const ctx = await browser.newContext({ storageState: authFile('mia'), serviceWorkers: 'block', ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', baseURL: process.env.CF_BASE_URL, viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
   try {
     await page.goto('/profil/fehler-melden');
-    await expect(page.getByTestId('report-from')).toContainText('Mia');
+    await expect(page.getByTestId('report-from')).toContainText('Mia', { timeout: 90_000 });
     await page.getByTestId('report-note').fill(NOTE);
-    const release = await holdToken(page);
-    await ctx.clearCookies();
-    await ctx.addCookies((JSON.parse(fs.readFileSync(authFile('tom'), 'utf8')) as { cookies: Parameters<typeof ctx.addCookies>[0] }).cookies);
-    const answer = page.waitForResponse((r) => r.url().endsWith('/api/v1/problem-reports'));
-    await page.getByTestId('report-send').click();
-    const status = (await answer).status();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    let reloads = 0;
+    await page.route('**/profil/fehler-melden', async (route) => {
+      reloads++;
+      await held;
+      await route.continue();
+    });
+    let sent = 0;
+    page.on('request', (r) => void (r.method() === 'POST' && r.url().endsWith('/problem-reports') && sent++));
+    await swapSession(ctx, 'tom');
+    // Während des Neuladens bedient Playwright die alte Seite nicht mehr: Sie sendet selbst weiter und merkt sich, wen sie zeigt
+    await page.evaluate(() => {
+      const seen = new Set<string>();
+      setInterval(() => {
+        seen.add(document.querySelector('[data-testid="report-from"]')?.textContent ?? '');
+        sessionStorage.setItem('e2e-seen', [...seen].join('\n'));
+        document.querySelector<HTMLElement>('[data-testid="report-send"]')?.click();
+      }, 200);
+    });
+    await expect.poll(() => reloads, { timeout: 60_000 }).toBe(1);
+    const before = sent;
+    await new Promise((r) => setTimeout(r, 4000));
+    expect(sent).toBeGreaterThan(before); // weitere Ablehnungen in der alten Seite
     release();
-    expect(status).toBe(409);
-    // Der Tab wechselt sofort zu Tom und lädt neu (SPEC-v2 § 2.5)
     await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
     await expect(page.getByTestId('report-note')).toHaveValue('');
-    expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);
+    // Nur Mia: Toms Name fehlt vor seinem ersten Sync, dort stünde dann „–“
+    const seen = ((await page.evaluate(() => sessionStorage.getItem('e2e-seen'))) ?? '').split('\n');
+    expect(seen).toEqual([expect.stringContaining('Mia')]);
+    expect(reloads).toBe(1);
   } finally {
     await ctx.close();
   }
