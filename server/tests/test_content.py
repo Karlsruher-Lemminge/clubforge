@@ -231,14 +231,20 @@ def test_report_nobody_can_decide_hides_nothing(client, owner, rudel, crowd):
         assert state(owner, in_news) == "reported"
         assert one(owner, "SELECT status, decidable FROM report WHERE id = :r", r=rid) == ("open", True)
         assert get(client, crowd[5], f"/reports/{rid}").status_code == 200
-        with owner.begin() as c:  # die App-Sperre nimmt das Prüfen genauso wie der Austritt
-            c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": crowd[5]})
-            refresh_decidable(c)
-        assert state(owner, in_news) == "ok"
+        # App-Sperre und gelöschtes App-Konto nehmen das Prüfen genauso wie der Austritt
+        for column in ("app_blocked_at", "app_deletion_at"):
+            with owner.begin() as c:
+                c.execute(text(f"UPDATE member SET {column} = now() WHERE id = :m"), {"m": crowd[5]})
+                refresh_decidable(c)
+            assert state(owner, in_news) == "ok", column
+            with owner.begin() as c:
+                c.execute(text(f"UPDATE member SET {column} = NULL WHERE id = :m"), {"m": crowd[5]})
+                refresh_decidable(c)
+            assert state(owner, in_news) == "reported", column
     finally:
         with owner.begin() as c:
-            c.execute(text("UPDATE member SET is_club_admin = false, app_blocked_at = NULL WHERE id = :m"),
-                      {"m": crowd[5]})
+            c.execute(text("UPDATE member SET is_club_admin = false, app_blocked_at = NULL, "
+                           "app_deletion_at = NULL WHERE id = :m"), {"m": crowd[5]})
             refresh_decidable(c)
         wait_dispatched(owner, nid)  # Neuigkeit an alle: keine Einträge für andere Tests zurücklassen
         with owner.begin() as c:

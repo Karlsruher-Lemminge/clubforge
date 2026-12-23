@@ -36,7 +36,7 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "member_sanction", "club_rules", "rules_acceptance", "audit_log", "attachment", "route",
               "club_setting", "member_email", "deletion_request", "export_job", "problem_report",
               "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
-              "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview",
+              "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview", "app_account_block",
               "event_rudel", "event_invitee", "event_responsible", "attendance", "attendance_total",
               "attendance_withdrawn"]
 
@@ -355,7 +355,7 @@ def test_every_stream_query_honours_app_block():
     with open("/app/sync-config.yaml") as f:
         cfg = yaml.safe_load(f)
     assert re.fullmatch(r"SELECT id FROM member WHERE id = auth\.user_id\(\) AND app_blocked_at IS NULL "
-                        r"AND status = 'active'", cfg["with"]["me_ok"].strip())
+                        r"AND app_deletion_at IS NULL AND status = 'active'", cfg["with"]["me_ok"].strip())
     queries = [(name, q) for name, st in cfg["streams"].items() for q in st.get("queries", [st.get("query")])]
     assert len(queries) > 90
     missing = [name for name, q in queries
@@ -394,7 +394,7 @@ def test_blocked_member_syncs_nothing(owner):
 
 def test_inactive_member_syncs_nothing(owner):
     """Wer nicht mehr aktiv ist (Mitgliederquelle), synchronisiert mit dem noch gültigen Token nichts mehr (`me_ok`
-    prüft den Status, Migration 0043); die API lehnt schon über `session_active` ab."""
+    prüft den Status, Migration 0043); die API lehnt schon über `session_principal` ab."""
     mia = PERSONAS["mia"]
     token = token_for(mia)  # vor dem Austritt ausgestellt, wie ein laufendes Gerät
     with owner.begin() as c:

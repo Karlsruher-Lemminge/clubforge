@@ -81,7 +81,7 @@ export const COMMAND_NAMES: ReadonlySet<string> = new Set(Object.keys(COMMANDS))
 
 /** Fehlercodes des Servers (`Problem`) und der App. Ein neuer Code erscheint bis zum Eintrag hier als `other`. */
 export const ERROR_CODES: ReadonlySet<string> = new Set([
-  'access_denied', 'already_decided', 'already_driving', 'already_passenger', 'already_published', 'app_blocked', 'app_too_old',
+  'access_denied', 'already_decided', 'already_driving', 'already_passenger', 'already_published', 'app_blocked', 'app_deletion_pending', 'app_too_old',
   'attachments_off', 'attendance_closed', 'attendance_too_early', 'audience_locked', 'bad_request', 'blocked', 'blocked_word', 'builtin', 'cannot_archive', 'cannot_leave', 'capacity_full',
   'claim_missing', 'command_expired', 'comments_disabled', 'conflict', 'cookie_required', 'csrf', 'csv_missing', 'domain_not_allowed',
   'dry_run_required', 'duplicate_option', 'email_not_verified', 'email_required', 'empty', 'exists', 'export_expired', 'export_pending', 'field_disabled',

@@ -16,6 +16,10 @@ export interface AccessToken {
   expires_at: number;
   member_id: string;
   endpoint: string;
+  /** App-Konto gelöscht: Tag der endgültigen Löschung. Die Sitzung taugt dann nur zum Wiederherstellen (Migration 0050). */
+  account_delete_at?: string | null;
+  /** App-Sperre: Die Sitzung taugt nur dazu, das App-Konto zu löschen. */
+  account_blocked?: boolean;
 }
 
 export interface AuthProvider {
@@ -46,6 +50,11 @@ export function ownHeaders(t: AccessToken | null, member?: string): Record<strin
   return t ? { Authorization: `Bearer ${t.token}` } : {};
 }
 
+/** 403 der Sitzung selbst: App-Konto gelöscht (Bedenkzeit) oder gesperrt. 409 mit demselben Code meint eine andere Person. */
+const HELD = new Set(['app_deletion_pending', 'app_blocked']);
+/** Der Command gehört nicht in diese Sitzung: er bleibt liegen, und die App prüft, wem sie gehört und was sie noch darf. */
+const recheck = (status: number, code: string | null | undefined) => code === WRONG_MEMBER || (status === 403 && !!code && HELD.has(code));
+
 /** Server nicht da (Wartung, Neustart): zusätzlich wachsende Pause, damit die Geräte ihn nicht im Takt bestürmen */
 const DOWN = new Set([502, 503, 504]);
 /** Vorübergehende Fehler: Command bleibt in der Queue, PowerSync versucht es später erneut. */
@@ -66,7 +75,7 @@ export const SERVER_ERROR = 'server_error';
  * bisherigen Serverfehler desselben Commands.
  */
 export function shouldRetry(status: number, code: string | null | undefined, failures = 0): boolean {
-  if (code === WRONG_MEMBER) return true; // gehört der Person, deren Daten hier liegen: geht mit ihrer nächsten Sitzung raus
+  if (recheck(status, code)) return true; // geht mit der nächsten Sitzung der Person raus, deren Daten hier liegen
   if (status >= 500) return DOWN.has(status) || failures < MAX_SERVER_ERRORS;
   if (status === 429 && code && FINAL_429.has(code)) return false;
   return RETRY.has(status);
@@ -114,11 +123,14 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
   /** Serverfehler je Command (Idempotency-Key); nur im Speicher, ein Neustart der App versucht es erneut */
   private failures = new Map<string, number>();
 
-  /** `me`: Person, der die lokale Datenbank gehört; `onWrongMember` prüft die Sitzung neu, wenn sie jemand anderem gehört. */
+  /**
+   * `me`: Person, der die lokale Datenbank gehört; `onRecheck` prüft die Sitzung neu: Sie gehört jemand anderem, oder das
+   * App-Konto ist gelöscht oder gesperrt.
+   */
   constructor(
     private readonly auth: AuthProvider,
     private readonly me: string,
-    private readonly onWrongMember: () => void = () => undefined,
+    private readonly onRecheck: () => void = () => undefined,
   ) {}
 
   /** Pause vor dem nächsten Versuch: 2, 4, 8 … s bis 60 s, mindestens `Retry-After` (Caddy während der Wartung). */
@@ -133,8 +145,12 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
     if (!t) return null;
     if (t.member_id !== this.me) {
       // Sonst kämen die Daten der anderen Person in diese Datenbank
-      this.onWrongMember();
+      this.onRecheck();
       throw new WrongMemberError();
+    }
+    if (t.account_delete_at || t.account_blocked) {
+      this.onRecheck(); // der Sync lieferte nichts mehr und leerte die Datenbank, die App soll nachfragen
+      return null;
     }
     return { endpoint: t.endpoint, token: t.token, expiresAt: new Date(t.expires_at * 1000) };
   }
@@ -150,7 +166,7 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         const payload = String(op.opData.payload);
         const began = Date.now();
         const own = await this.auth.headers(this.me).catch((e: unknown) => {
-          if (e instanceof WrongMemberError) this.onWrongMember();
+          if (e instanceof WrongMemberError) this.onRecheck();
           throw e;
         });
         const res = await fetch(`${this.auth.apiBase}/api/v1/commands/${name}`, {
@@ -170,7 +186,7 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         if (shouldRetry(res.status, body?.code, failed)) {
           if (failed) this.failures.set(op.id, failed);
           diag.log('command.retry', { command: name, status: res.status });
-          if (body?.code === WRONG_MEMBER) this.onWrongMember();
+          if (recheck(res.status, body?.code)) this.onRecheck();
           throw new Error(`Command ${name}: ${res.status}, wird wiederholt`);
         }
         this.down = 0;

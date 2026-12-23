@@ -16,6 +16,7 @@ import hashlib
 import json
 import logging
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -23,6 +24,8 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import Connection, text
 
+from . import account_block
+from .account_block import Block
 from .config import settings
 from .crypto import decrypt, encrypt
 from .db import engine
@@ -39,9 +42,10 @@ from .outbox import emit
 
 log = logging.getLogger("clubforge.member_sync")
 MAX_DEACTIVATE = 0.05
+BLOCK_EXPIRES_AFTER_DAYS = 30  # so lange muss eine Person in der Quelle fehlen, bis ihr Sperreintrag verfällt
 REPORT_LIMIT = 1000
 # Konfliktarten, die ein Lauf selbst feststellt und auch wieder als behoben markiert
-RUN_CONFLICTS = ("duplicate_email", "no_email", "ambiguous_match", "admin_missing", "apply_error")
+RUN_CONFLICTS = ("duplicate_email", "no_email", "ambiguous_match", "admin_missing", "apply_error", "account_block")
 
 
 def hash_input(content: str) -> str:
@@ -78,6 +82,16 @@ class Plan:
     skipped_inactive: int
     active_before: int
     unchanged: int
+    # Sperreinträge gelöschter App-Konten (Migration 0050): nicht neu angelegt, bei altem Schlüssel zurückgehalten,
+    # über die Adresse erkannt (Eintrag → externe ID), zurückgeholt (Person → Eintrag), Person fehlt in der Quelle
+    suppressed: int = 0
+    held_back: int = 0
+    learned: dict[UUID, str] = field(default_factory=dict)
+    returning: dict[UUID, UUID] = field(default_factory=dict)
+    # Einträge, deren Person fehlt bzw. da ist; `expired` fehlt schon BLOCK_EXPIRES_AFTER_DAYS
+    missing: list[UUID] = field(default_factory=list)
+    present: list[UUID] = field(default_factory=list)
+    expired: list[UUID] = field(default_factory=list)
 
     def count(self, op: str) -> int:
         return sum(1 for c in self.changes if c.op == op)
@@ -98,7 +112,9 @@ class Plan:
         return {"new": self.count("new"), "updated": self.count("update"), "deactivated": self.deactivations,
                 "reactivated": self.count("reactivate"), "unchanged": self.unchanged, "conflicts": len(self.conflicts),
                 "skipped_inactive": self.skipped_inactive, "active_before": self.active_before,
-                "deactivate_limit": self.limit, "would_abort": self.blocked()}
+                "suppressed": self.suppressed, "held_back": self.held_back, "blocks_expired": len(self.expired),
+                "deactivate_limit": self.limit,
+                "would_abort": self.blocked()}
 
 
 def load_current(conn: Connection) -> dict[UUID, Current]:
@@ -118,8 +134,30 @@ def _name(first: str, last: str, fallback: str = "") -> str:
     return f"{first} {last}".strip() or fallback
 
 
-def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dict[str, UUID]) -> Plan:
-    """Reine Funktion: Bestand + Quelle → Änderungen und Konflikte (SPEC.md § 8.2 Schritte 2–7)."""
+def match_blocks(records: list[SourceRecord], blocks: Sequence[Block]) -> tuple[dict[str, list[Block]], set[UUID]]:
+    """Welche Sperreinträge auf welche Datensätze passen (externe ID → Einträge) und welche Adress-Einträge auf mehrere
+    Datensätze passen, also niemanden eindeutig meinen."""
+    by_hash: dict[str, list[Block]] = {}
+    for b in blocks:
+        for h in ([b.ext_hash] if b.ext_hash else b.mail_hashes) if b.readable else ():
+            by_hash.setdefault(h, []).append(b)
+    hits: dict[str, list[Block]] = {}
+    count: dict[UUID, int] = {}
+    for rec in records if by_hash else ():
+        found = by_hash.get(account_block.ext_hash(rec.external_id), [])
+        if not found:
+            found = [b for _, a in rec.emails for b in by_hash.get(account_block.mail_hash(a), ())]
+        if found:
+            hits[rec.external_id] = list({b.id: b for b in found}.values())
+            for b in hits[rec.external_id]:
+                count[b.id] = count.get(b.id, 0) + 1
+    return hits, {i for i, n in count.items() if n > 1}
+
+
+def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dict[str, UUID],
+         blocks: Sequence[Block] = ()) -> Plan:
+    """Reine Funktion: Bestand + Quelle → Änderungen und Konflikte (SPEC.md § 8.2 Schritte 2–7). `blocks`: gelöschte
+    App-Konten; wer dazu passt, wird nicht angelegt, und im Zweifel niemand (Konflikt `account_block`)."""
     lower_map = {k.strip().lower(): v for k, v in mapping.items()}
     by_ext = {c.external_id: c for c in current.values() if c.external_id}
     unlinked: dict[str, set[UUID]] = {}
@@ -131,7 +169,12 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
     conflicts: list[dict] = []
     unmapped: set[str] = set()
     seen: set[UUID] = set()
-    skipped_inactive = unchanged = 0
+    skipped_inactive = unchanged = suppressed = held_back = 0
+    learned: dict[UUID, str] = {}
+    returning: dict[UUID, UUID] = {}
+    hits, shared = match_blocks([r for r in records if r.active and r.external_id not in by_ext], blocks)
+    # Ein alter Schlüssel (CF_SECRET_KEY gewechselt): Jede neue Person könnte ein gelöschtes Konto sein
+    unreadable = sum(not b.readable for b in blocks)
     # Endzustand je aktivem Mitglied für die Adress-Konflikte: id → (Name, Adressen, Schlüssel)
     final: dict[UUID, tuple[str, tuple[tuple[str, str], ...], str]] = {}
 
@@ -150,6 +193,20 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
         linked = False
         if cur is None:
             cands = sorted({m for _, a in rec.emails for m in unlinked.get(a, ())} - seen)
+            hit = hits.get(rec.external_id, [])
+            if hit and (len(hit) > 1 or hit[0].id in shared or (cands and not hit[0].released)):
+                conflicts.append({"kind": "account_block", "key": f"ext:{rec.external_id}",
+                                  "member_ids": [str(m) for m in cands], "email": None,
+                                  "detail": f"{_name(rec.first_name, rec.last_name)} (externe ID {rec.external_id}) "
+                                            "teilt eine Adresse mit einem gelöschten App-Konto und wird nicht "
+                                            "übernommen, bis die Adressen in der Quelle eindeutig sind"})
+                seen.update(cands)  # bleiben unverändert, auch nicht deaktiviert
+                continue
+            if hit and not hit[0].released:
+                suppressed += 1
+                if hit[0].ext_hash is None:
+                    learned[hit[0].id] = rec.external_id
+                continue
             if len(cands) > 1:
                 conflicts.append({"kind": "ambiguous_match", "key": f"ext:{rec.external_id}",
                                   "member_ids": [str(m) for m in cands], "email": rec.emails[0][1],
@@ -163,6 +220,9 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
             if not rec.active:
                 skipped_inactive += 1
                 continue
+            if unreadable and not hit:
+                held_back += 1
+                continue
             mid = stable("member_ext", rec.external_id)
             if mid in current:  # Wiedereintritt nach der Anonymisierung: die alte Person bleibt anonym (H1)
                 mid = uuid7()
@@ -172,7 +232,11 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
                 "joined_year": (None, rec.joined_year), "emails": ((), rec.emails),
                 "departments": (frozenset(), departments(rec))}))
             final[mid] = (name, rec.emails, f"ext:{rec.external_id}")
+            if hit:
+                returning[mid] = hit[0].id
             continue
+        if linked and hit:
+            returning[cur.id] = hit[0].id
         seen.add(cur.id)
         fields: dict[str, tuple] = {}
         if linked:
@@ -219,8 +283,20 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
             names = ", ".join(sorted(final[m][0] for m in mids))
             conflicts.append({"kind": "duplicate_email", "key": addr, "member_ids": sorted(str(m) for m in mids),
                               "email": addr, "detail": f"Adresse gehört mehreren aktiven Mitgliedern: {names}"})
+    if held_back:
+        conflicts.append({"kind": "account_block", "key": "unreadable", "member_ids": [], "email": None,
+                          "detail": f"{held_back} neue Personen nicht übernommen: {unreadable} Sperreinträge "
+                                    "gelöschter App-Konten stammen von einem früheren CF_SECRET_KEY und sind "
+                                    "nicht mehr lesbar"})
     active_before = sum(1 for c in current.values() if c.status == "active")
-    return Plan(changes, conflicts, sorted(unmapped), skipped_inactive, active_before, unchanged)
+    # Verfall nur, wenn die Quelle überhaupt jemanden liefert; ein Eintrag mit fremdem Schlüssel verfällt nie von selbst
+    present = {b.id for found in hits.values() for b in found}
+    gone = [b for b in blocks if b.readable and b.id not in present] if any(r.active for r in records) else []
+    # Ein einzelner Lauf ohne die Person (Fehler in der Quelle) darf ihre Sperren nicht löschen
+    expired = [b.id for b in gone if b.missing_days is not None and b.missing_days >= BLOCK_EXPIRES_AFTER_DAYS]
+    missing = [b.id for b in gone if b.id not in expired]
+    return Plan(changes, conflicts, sorted(unmapped), skipped_inactive, active_before, unchanged, suppressed, held_back,
+                learned, returning, missing, sorted(present), expired)
 
 
 # ---------------------------------------------------------------- Ausführen
@@ -254,7 +330,8 @@ def deactivate_access(conn: Connection, member_id: UUID) -> None:
 
 def sync_department_rudel(conn: Connection) -> tuple[int, int]:
     """Abteilungs-Rudel (F-RUD-04 AK2): aktive Mitglieder der Abteilung automatisch aufnehmen (source `auto`), bei
-    Wechsel oder Austritt entfernen. Rudel-Admins bleiben (sonst stünde das Rudel ohne Admin da)."""
+    Wechsel oder Austritt entfernen. Rudel-Admins bleiben (sonst stünde das Rudel ohne Admin da). Wer sein App-Konto
+    gelöscht hat (Migration 0050), wird in der Bedenkzeit nicht neu aufgenommen, bleibt aber drin."""
     want = set(conn.execute(text("""
         SELECT r.id, md.member_id FROM rudel r
         JOIN member_department md ON md.department_id = r.department_id
@@ -264,7 +341,8 @@ def sync_department_rudel(conn: Connection) -> tuple[int, int]:
         SELECT rm.rudel_id, rm.member_id, rm.source, rm.role FROM rudel_membership rm
         JOIN rudel r ON r.id = rm.rudel_id AND r.kind = 'department_auto' AND r.archived_at IS NULL""")).all()
     present = {(h.rudel_id, h.member_id) for h in have}
-    added = sorted(want - present)
+    gone = set(conn.execute(text("SELECT id FROM member WHERE app_deletion_at IS NOT NULL")).scalars())
+    added = sorted((r, m) for r, m in want - present if m not in gone)
     removed = sorted((h.rudel_id, h.member_id) for h in have
                      if (h.rudel_id, h.member_id) not in want and h.source == "auto" and h.role == "member")
     for rid, mid in added:
@@ -326,6 +404,8 @@ def apply(conn: Connection, p: Plan, run_id: UUID) -> dict:
         try:
             with conn.begin_nested():
                 _apply_change(conn, c, run_id)
+                if c.member_id in p.returning:
+                    account_block.give_back(conn, p.returning[c.member_id], c.member_id)
         except Exception as e:
             log.exception("Abgleich: %s (%s) nicht übernommen", c.member_id, c.op)
             rec = c.record
@@ -333,6 +413,10 @@ def apply(conn: Connection, p: Plan, run_id: UUID) -> dict:
                            else f"member:{c.member_id}", "member_ids": [str(c.member_id)],
                            "email": rec.emails[0][1] if rec and rec.emails else None,
                            "detail": f"{c.name}: nicht übernommen ({type(e).__name__}), bitte prüfen"})
+    for block, ext in p.learned.items():
+        account_block.learn(conn, block, ext)
+    account_block.note_missing(conn, p.missing, p.present)
+    conn.execute(text("DELETE FROM app_account_block WHERE id = ANY(:i)"), {"i": p.expired})
     added, removed = sync_department_rudel(conn)
     new_conflicts = record_conflicts(conn, p.conflicts + errors)
     return {"rudel_added": added, "rudel_removed": removed, "new_conflicts": new_conflicts, "apply_errors": len(errors)}
@@ -472,7 +556,7 @@ def execute(run_id: UUID, transport=None) -> str:
         # ein Abgleich zur Zeit; Probeläufe und Abgleich sehen denselben Bestand
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
         names = dict(conn.execute(text("SELECT id, name FROM department")).tuples().all())
-        p = plan(load_current(conn), records, cfg.departments)
+        p = plan(load_current(conn), records, cfg.departments, account_block.load(conn))
         rep = report(p, names) | {"errors": errors, "warnings": warnings[:REPORT_LIMIT]}
         stats = p.stats() | {"records": len(records)}
         if errors:

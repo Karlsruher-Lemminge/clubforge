@@ -12,7 +12,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from clubforge import events, lifecycle
+from clubforge import club_admin, events, lifecycle
 from clubforge.ids import stable, uuid7
 
 from .conftest import PERSONAS, POWERSYNC, token_for
@@ -369,6 +369,47 @@ def test_no_deadlock_with_responsible_change(owner):
          lambda c: c.execute(text("UPDATE attendance SET present = false WHERE occurrence_id = :o"), {"o": oid}))
     row = one(owner, "SELECT present, aud_members FROM attendance WHERE occurrence_id = :o", o=oid)
     assert row.present is False and str(EVA) in row.aud_members and str(TOM) not in row.aud_members
+
+
+@pytest.mark.parametrize("write", ["commitment", "attendance"])
+def test_no_deadlock_with_admin_withdrawal(owner, api_engine, write):
+    """Admin-Recht entziehen sperrt die Admin-Zeilen, dann (Trigger der Anwesenheit) die Termine. Eine Zusage oder ein
+    Abhaken hält den Termin schon und braucht für den Fremdschlüssel noch die Zeile eines Admins: Die darf dafür nicht
+    gesperrt sein, sonst warten beide aufeinander."""
+    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET is_club_admin = true WHERE id = :m"), {"m": PIA})
+
+    def withdraw(_) -> None:
+        with api_engine.begin() as c:
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(ADA)})
+            club_admin.member_set_club_admin(c, ADA, club_admin.MemberAdmin(member_id=PIA, admin=False))
+
+    def write_for_admin(c) -> None:
+        # erst weiter, wenn der Entzug wirklich auf diese Transaktion wartet, also die Admin-Zeilen schon hält
+        pid, waiting = c.execute(text("SELECT pg_backend_pid()")).scalar_one(), False
+        end = time.monotonic() + 20
+        while not waiting and time.monotonic() < end:
+            time.sleep(0.05)
+            with owner.connect() as other:
+                waiting = other.execute(text("""SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                                                               WHERE :p = ANY (pg_blocking_pids(pid)))"""),
+                                        {"p": pid}).scalar_one()
+        assert waiting, "der Entzug wartet nicht auf den Termin"
+        if write == "attendance":
+            insert(c, oid, ADA)
+        else:
+            c.execute(text("""INSERT INTO commitment (id, occurrence_id, member_id, status, set_by)
+                              VALUES (:i, :o, :m, 'going', :m)"""),
+                      {"i": stable("commitment", oid, ADA), "o": oid, "m": ADA})
+
+    try:
+        race(owner, lambda c: lock(c, oid), withdraw, write_for_admin)
+        assert one(owner, "SELECT is_club_admin FROM member WHERE id = :m", m=PIA).is_club_admin is False
+        assert one(owner, f"SELECT count(*) AS n FROM {write} WHERE occurrence_id = :o", o=oid).n == 1
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET is_club_admin = false WHERE id = :m"), {"m": PIA})
 
 
 def test_admin_change_skips_entries_outside_the_window(owner):

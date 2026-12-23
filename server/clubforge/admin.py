@@ -45,6 +45,7 @@ def create_person(email: str, first: str, last: str, admin: bool) -> str:
             mid, created = found[0][0], False
             if admin:
                 conn.execute("UPDATE member SET is_club_admin = true, status = 'active', deactivated_at = NULL, "
+                             "app_deletion_at = NULL, "
                              "updated_at = now() WHERE id = %s", (mid,))
         else:
             mid, created = uuid7(), True
@@ -64,7 +65,7 @@ def login_link(email: str) -> str:
 
     url = emergency_link(email)
     if url is None:
-        raise SystemExit(f"Kein aktives, nicht gesperrtes Mitglied mit der Adresse {email}")
+        raise SystemExit(f"Kein aktives Mitglied mit der Adresse {email}")
     return url
 
 

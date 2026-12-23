@@ -16,7 +16,7 @@
   "exportOpenHint": "Alles, was die App über dich gespeichert hat, als ZIP-Datei.",
   "privacyHint": "Welche Daten der Verein in der App verarbeitet und welche Rechte du hast.",
   "deleteOpen": "Konto und Daten löschen",
-  "deleteOpenHint": "Wie die Löschung über den Verein läuft; Anfrage an die Admins.",
+  "deleteOpenHint": "Selbst löschen, oder die Löschung über den Verein anfragen.",
   "intro": "Einführung erneut ansehen",
   "introHint": "Anzeigename, Beitreten, Benachrichtigungen, Mail-Zusammenfassung und Kalender in wenigen Schritten.",
   "aboutOpen": "Über die App",
@@ -229,7 +229,6 @@
     "withdrawn": "zurückgezogen"
   },
   "delete": {
-    "how": "So funktioniert es",
     "body1": "Dein Konto gehört zu deiner Mitgliedschaft im Verein. Gelöscht wird es, wenn der Verein dich austragen lässt: Dann endet der Zugang sofort, und nach 30 Tagen werden Name, Profil, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten sowie das Anmeldekonto entfernt. Nachrichten bleiben ohne deinen Namen erhalten.",
     "body2": "Mit der Anfrage unten erfahren die Admins des Vereins davon. Vorher kannst du deine Daten herunterladen.",
     "more": "Mehr dazu",

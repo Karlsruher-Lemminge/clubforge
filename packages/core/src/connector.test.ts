@@ -122,4 +122,21 @@ describe('Daten einer anderen Person', () => {
     expect(checks).toBe(1);
     expect(await new ClubforgeConnector(auth, 'B').fetchCredentials()).toMatchObject({ token: 't' });
   });
+
+  it('gelöschtes oder gesperrtes App-Konto: kein Sync, der Command bleibt, die Sitzung wird neu geprüft', async () => {
+    for (const [held, code] of [[{ account_delete_at: '2026-01-31T00:00:00Z' }, 'app_deletion_pending'], [{ account_blocked: true }, 'app_blocked']] as const) {
+      let checks = 0;
+      let written = 0;
+      vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ code }), { status: 403 }));
+      const db = {
+        getNextCrudTransaction: async () => ({ crud: [{ id: 'k', table: 'command_queue', opData: { name: 'commitment.set', payload: '{}' } }], complete: async () => undefined }),
+        writeTransaction: async () => void written++,
+      };
+      const auth = { apiBase: '', getToken: async () => ({ ...token('A'), ...held }), headers: async () => ({}), onSessionRevoked: () => undefined };
+      const connector = new ClubforgeConnector(auth, 'A', () => void checks++);
+      expect(await connector.fetchCredentials()).toBeNull();
+      await expect(connector.uploadData(db as never)).rejects.toThrow();
+      expect({ checks, written }).toEqual({ checks: 2, written: 0 });
+    }
+  });
 });

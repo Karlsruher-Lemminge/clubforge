@@ -270,7 +270,8 @@ def title_for(freq: str, end: datetime, locale: str | None = None) -> str:
 def _due(conn: Connection, freq: str, key: str, only: list[UUID] | None) -> list[UUID]:
     return list(conn.execute(text("""
         SELECT m.id FROM member m LEFT JOIN member_setting s ON s.member_id = m.id
-        WHERE m.status = 'active' AND m.app_blocked_at IS NULL AND m.email IS NOT NULL
+        WHERE m.status = 'active' AND m.app_blocked_at IS NULL AND m.app_deletion_at IS NULL
+          AND m.email IS NOT NULL
           AND (m.first_login_at IS NOT NULL OR NOT :quiet)
           AND coalesce(s.digest, :default) = :f AND (:all OR m.id = ANY(:only))
           AND NOT EXISTS (SELECT 1 FROM notification_delivery d WHERE d.member_id = m.id

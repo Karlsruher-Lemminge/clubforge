@@ -108,8 +108,8 @@ cd /opt/clubforge/deploy
 sudo -u clubforge ./admin.sh --link vorstand@mein-verein.de
 ```
 
-gibt einen Anmelde-Link aus (15 Minuten, einmal), ohne Mail und ohne Grenzen, nur für aktive, nicht gesperrte
-Mitglieder. Wer Zugriff auf den Server hat, kann sich damit als jede Person anmelden; der Befehl gehört deshalb nur in
+gibt einen Anmelde-Link aus (15 Minuten, einmal), ohne Mail und ohne Grenzen, nur für aktive
+Mitglieder; Gesperrte können damit nur ihr App-Konto löschen. Wer Zugriff auf den Server hat, kann sich damit als jede Person anmelden; der Befehl gehört deshalb nur in
 die Hände der Technik.
 
 ## Fehlerbilder
