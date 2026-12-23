@@ -78,6 +78,14 @@ def _dig(root: dict | None, parts: list[str]):
     return cur
 
 
+def template(locale: str, key: str) -> str:
+    """Vorlage mit ihren Platzhaltern (`forget_name` sucht damit eingesetzte Namen)."""
+    found = _dig(_CATALOGS.get(locale), key.split("."))
+    if not isinstance(found, str):
+        raise KeyError(key)
+    return found
+
+
 def _fill(template: str, vars: dict) -> str:
     def sub(m: re.Match[str]) -> str:
         name = m.group(1)

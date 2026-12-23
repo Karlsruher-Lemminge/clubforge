@@ -8,9 +8,9 @@ config:
 
 with:
   # App-Sperre (F-CHAT-08 AK6, F-ADM-05, Migration 0021): jede Abfrage unten endet auf `auth.user_id() IN me_ok`.
-  # Gesperrte und nicht mehr aktive Personen bekommen so sofort nichts mehr, auch mit einem noch gültigen Token. Die Bedingung hängt nur an
+  # Gesperrte und nicht mehr aktive Personen und alle, die ihr App-Konto gelöscht haben (Migration 0050), bekommen so sofort nichts mehr, auch mit einem noch gültigen Token. Die Bedingung hängt nur an
   # der anfragenden Person und teilt keine Buckets auf. test_contract.py prüft, dass keine Abfrage sie auslässt.
-  me_ok: SELECT id FROM member WHERE id = auth.user_id() AND app_blocked_at IS NULL AND status = 'active'
+  me_ok: SELECT id FROM member WHERE id = auth.user_id() AND app_blocked_at IS NULL AND app_deletion_at IS NULL AND status = 'active'
   my_rudel: SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()
   my_admin_rudel: SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id() AND role = 'admin'
 

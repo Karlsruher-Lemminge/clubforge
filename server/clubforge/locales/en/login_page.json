@@ -19,9 +19,5 @@
   "expired": {
     "title": "Link no longer valid",
     "body": "This link has expired or was already used. Request a new one in the app."
-  },
-  "blocked": {
-    "title": "Access blocked",
-    "body": "Access to the app is blocked. Please contact the club."
   }
 }

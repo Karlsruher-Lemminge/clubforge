@@ -369,6 +369,13 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Der Download-Link ist mit `CF_SECRET_KEY` signiert, den Inhalt gibt `cf_export_file` (SECURITY DEFINER) heraus.
 - `/datenschutz` und `/konto-loeschen` rendert die API (Jinja, `templates/legal_*.html`); Caddy leitet sie in beiden
   Caddyfiles an die API.
+- App-Konto selbst löschen (Migration `0050`, `app_account.py`): `member.app_deletion_at` ist die Bedenkzeit, nie
+  `member.status`. Sie wirkt wie die App-Sperre: Wer eine Stelle ergänzt, die `app_blocked_at` prüft, prüft auch
+  `app_deletion_at` (`me_ok`, `_precheck`, `_context`, Kalender-Abo, `listed`). Anmelden geht, aber `auth.current` lehnt
+  die Sitzung ab; `current_any` nur für die Positivliste in `test_app_account.py`. Zusagen und Fahrten sagt der Worker ab
+  (`lifecycle.cancel_deleted`). Nach der Anonymisierung bleibt `app_account_block` (HMAC, `account_block.py`), den nur
+  `member_sync.plan` auswertet: im Zweifel niemanden anlegen, Verfall erst, wenn die Person 30 Tage in der Quelle fehlt.
+  Auch Gesperrte melden sich an, `auth.current` lehnt sie ab (`Principal.app_blocked`).
 - Tests anonymisieren nur eigens angelegte Personen (`test_privacy.make_member`), nie die Testpersonen.
 
 ### Diagnose und „Fehler melden“ (Migration `0060`)

@@ -28,7 +28,7 @@
   "status_declined": "Not going",
   "status_waitlist": "Waitlist",
   "commitment_removed": "Response removed",
-  "commitment_removed_body": "{title}, {when}: A former member is no longer signed up (was “{status}”).",
+  "commitment_removed_body": "{title}, {when}: A member has left the app and is no longer signed up (was “{status}”).",
   "responsible": "You are listed as an organiser",
   "new_event": "New event",
   "new_series": "New event series",

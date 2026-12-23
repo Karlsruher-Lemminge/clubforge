@@ -88,7 +88,73 @@ export default function DeletionRequests() {
         </View>
       )}
       <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 }}>{tr('admin.deletion.footer')}</Text>
+      {admin ? <AppAccounts /> : null}
     </AdminPage>
+  );
+}
+
+/** Selbst gelöschte App-Konten (Migration 0050): nur Zahlen, und zurückholen mit einer Angabe der Person. */
+function AppAccounts() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const errorText = useErrorText();
+  const { auth } = useSession();
+  const [n, setN] = useState<{ blocked: number; released: number; unreadable: number } | null>(null);
+  const [identifier, setIdentifier] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const load = useCallback(() => auth.apiGet<NonNullable<typeof n>>('/api/v1/admin/app-accounts').then(setN), [auth]);
+  useEffect(() => {
+    load().catch((e) => setNote({ text: errorText(e), bad: true }));
+  }, [load, errorText]);
+  const send = async (path: string, body: object | undefined, done: string) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      await auth.apiSend('POST', `/api/v1/admin/app-accounts/${path}`, body);
+      setIdentifier('');
+      setNote({ text: done, bad: false });
+      await load();
+    } catch (e) {
+      setNote({ text: errorText(e), bad: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const small = { fontSize: FS.sm + 1, color: t.muted, lineHeight: 21 };
+  return (
+    <View testID="app-accounts" style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+        {tr('appAccount.admin.title')}
+      </Text>
+      <Text style={small}>{tr('appAccount.admin.body')}</Text>
+      {n ? (
+        <Text testID="app-accounts-count" style={{ fontSize: FS.md, color: t.text }}>
+          {tr('appAccount.admin.count', { count: n.blocked })}
+        </Text>
+      ) : null}
+      {n?.released ? <Text style={{ fontSize: FS.md, color: t.text }}>{tr('appAccount.admin.released', { count: n.released })}</Text> : null}
+      {n?.blocked ? (
+        <View style={[styles.actions, { borderTopColor: t.divider }]}>
+          <View style={{ flexGrow: 1, flexBasis: 260, minWidth: 0 }}>
+            <TextField testID="app-accounts-identifier" label={tr('appAccount.admin.identifier')} value={identifier} onChangeText={setIdentifier} maxLength={320} autoCapitalize="none" />
+          </View>
+          <Button testID="app-accounts-release" label={tr('appAccount.admin.release')} disabled={busy || !identifier.trim()} onPress={() => void send('release', { identifier }, tr('appAccount.admin.releaseDone'))} />
+          <Text style={[small, { flexBasis: '100%' }]}>{tr('appAccount.admin.identifierHelp')}</Text>
+        </View>
+      ) : null}
+      {n?.unreadable ? (
+        <View style={[styles.actions, { borderTopColor: t.divider }]}>
+          <Text style={{ fontSize: FS.md, color: t.text, lineHeight: 22 }}>{tr('appAccount.admin.unreadable', { count: n.unreadable })}</Text>
+          <Button testID="app-accounts-discard" kind="secondary" label={tr('appAccount.admin.discard')} disabled={busy} onPress={() => void send('discard-unreadable', undefined, tr('appAccount.admin.discardDone'))} />
+        </View>
+      ) : null}
+      {note ? (
+        <Text testID="app-accounts-note" accessibilityRole="alert" style={{ fontSize: FS.sm, color: note.bad ? t.danger : t.text }}>
+          {note.text}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 

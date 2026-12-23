@@ -31,6 +31,8 @@ interface AdminMember {
   sessions: number;
   app_blocked_at: string | null;
   app_blocked_reason: string | null;
+  /** App-Konto selbst gelöscht, Bedenkzeit läuft */
+  app_deletion_at: string | null;
   /** offene Sperren (Maßnahme „block“), auch aus Meldungen */
   blocks: { id: string; reason: string; report_id: string | null; created_at: string }[];
 }
@@ -139,7 +141,8 @@ export default function AdminMembers() {
                       <Tag tone={m.status === 'active' ? 'chip' : 'muted'} label={status} />
                     )}
                     {m.is_club_admin ? <Tag tone="outline" label={tr('admin.members.clubAdmin')} /> : null}
-                    {m.status === 'active' && !m.listed ? <Tag tone="muted" label={tr('admin.members.hidden')} /> : null}
+                    {m.app_deletion_at ? <Tag tone="muted" label={tr('appAccount.admin.pending')} /> : null}
+                    {m.status === 'active' && !m.listed && !m.app_deletion_at ? <Tag tone="muted" label={tr('admin.members.hidden')} /> : null}
                   </View>
                   {wide ? (
                     <>

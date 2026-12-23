@@ -37,6 +37,7 @@ from .auth import (
     Principal,
     _hash,
     _local_path,
+    account_state,
     client_info,
     create_session,
     issue_access_token,
@@ -62,7 +63,7 @@ ID_TOKEN_LEEWAY_S = 60
 # Codes, die die App kennt (apps/mobile/src/auth/messages.ts); nur der Code steht in einer URL, nie Freitext
 LOGIN_ERRORS = frozenset({
     "not_member", "member_conflict", "identity_conflict", "email_not_verified", "invalid_state", "oidc_error",
-    "token_exchange_failed", "invalid_id_token", "server_unavailable", "app_blocked", "domain_not_allowed",
+    "token_exchange_failed", "invalid_id_token", "server_unavailable", "domain_not_allowed",
     "claim_missing", "identity_taken", "method_unavailable", "link_expired", "token_reused",
 })
 
@@ -326,8 +327,6 @@ def resolve_member(p: ProviderCfg, claims: dict) -> UUID:
                               "Für dieses Mitglied ist schon eine andere Anmeldung hinterlegt")
         if problem is None:
             m = rows[0]
-            if m.blocked:  # App-Sperre (F-CHAT-08 AK6, F-ADM-05), unabhängig vom Status
-                raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
             conn.execute(text("SELECT cf_link_identity(:p, :s, :m, :e, 'login')"),
                          {"p": p.id, "s": sub, "m": m.id, "e": email or None})
             return m.id
@@ -608,17 +607,20 @@ class RedeemIn(BaseModel):
 def native_session_out(member_id: UUID, body: "RedeemIn | object") -> NativeSessionOut:
     info = client_info(*(getattr(body, k, None) for k in ("app_version", "platform", "os_major")))
     sid, raw = create_session(member_id, "native", getattr(body, "device_name", None), **info)
-    t, exp = issue_access_token(Principal(member_id, sid))
+    with tx() as conn:
+        m = conn.execute(text("SELECT app_deletion_at, app_blocked_at FROM member WHERE id = :m"),
+                         {"m": member_id}).one()
+    p = Principal(member_id, sid, m.app_deletion_at, m.app_blocked_at is not None)
+    t, exp = issue_access_token(p)
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(member_id), endpoint=settings.sync_url,
-                            refresh_token=raw)
+                            refresh_token=raw, **account_state(p))
 
 
 def check_member_may_login(conn: Connection, member_id: UUID) -> None:
-    m = conn.execute(text("SELECT status, app_blocked_at FROM member WHERE id = :m"), {"m": member_id}).one_or_none()
+    """Auch gesperrte Mitglieder: Ihre Sitzung taugt nur dazu, das App-Konto zu löschen (`auth.current`)."""
+    m = conn.execute(text("SELECT status FROM member WHERE id = :m"), {"m": member_id}).one_or_none()
     if m is None or m.status != "active":
         raise Problem(403, "not_member", "Mitgliedschaft nicht aktiv")
-    if m.app_blocked_at is not None:
-        raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
 
 
 @router.post("/native/redeem")

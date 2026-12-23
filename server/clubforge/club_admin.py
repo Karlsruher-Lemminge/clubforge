@@ -199,18 +199,27 @@ class MemberRef(BaseModel):
 
 
 def _member(conn: Connection, mid: UUID):
-    row = conn.execute(text("SELECT id, status, is_club_admin, app_blocked_at FROM member WHERE id = :id"),
-                       {"id": mid}).first()
+    row = conn.execute(text("SELECT id, status, is_club_admin, app_blocked_at, app_deletion_at FROM member "
+                            "WHERE id = :id"), {"id": mid}).first()
     if row is None:
         raise Problem(404, "not_found", "Mitglied nicht gefunden")
     return row
 
 
-def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> dict:
-    """Vereins-Admin ja/nein. Die letzte aktive, nicht gesperrte Admin-Person kann das Recht nicht abgeben (sonst kann
-    niemand mehr verwalten); die Sperre auf allen Admin-Zeilen verhindert, dass sich zwei gleichzeitig entziehen.
+def check_not_last_admin(conn: Connection, member_id: UUID) -> None:
+    """Auch vor dem Löschen des eigenen App-Kontos (app_account.py); wer das schon getan hat, zählt nicht mehr.
     NO KEY, weil FOR UPDATE auch Fremdschlüssel aufhält: Der Trigger der Anwesenheit sperrt danach Termine, während
     eine gleichzeitige Zusage den Termin schon hält und auf die Admin-Zeile wartet (Verklemmung)."""
+    admins = conn.execute(text("""SELECT id FROM member WHERE is_club_admin AND status = 'active'
+                                    AND app_blocked_at IS NULL AND app_deletion_at IS NULL
+                                  ORDER BY id FOR NO KEY UPDATE""")).scalars().all()
+    if admins == [member_id]:
+        raise Problem(409, "last_admin", "Das ist die letzte Vereins-Admin-Person")
+
+
+def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> dict:
+    """Vereins-Admin ja/nein. Die letzte aktive, nicht gesperrte Admin-Person kann das Recht nicht abgeben (sonst kann
+    niemand mehr verwalten); die Sperre auf allen Admin-Zeilen verhindert, dass sich zwei gleichzeitig entziehen."""
     _admin(conn, actor)
     m = _member(conn, cmd.member_id)
     if m.is_club_admin == cmd.admin:
@@ -219,11 +228,10 @@ def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> di
         raise Problem(409, "member_inactive", "Nur aktive Mitglieder können Vereins-Admin werden")
     if cmd.admin and m.app_blocked_at is not None:
         raise Problem(409, "member_blocked", "Gesperrte Personen können nicht Vereins-Admin werden")
+    if cmd.admin and m.app_deletion_at is not None:
+        raise Problem(409, "app_deletion_pending", "Diese Person hat ihr App-Konto gelöscht")
     if not cmd.admin:
-        admins = conn.execute(text("""SELECT id FROM member WHERE is_club_admin AND status = 'active'
-                                        AND app_blocked_at IS NULL ORDER BY id FOR NO KEY UPDATE""")).scalars().all()
-        if admins == [cmd.member_id]:
-            raise Problem(409, "last_admin", "Das ist die letzte Vereins-Admin-Person")
+        check_not_last_admin(conn, cmd.member_id)
     conn.execute(text("UPDATE member SET is_club_admin = :a, updated_at = now() WHERE id = :id"),
                  {"id": cmd.member_id, "a": cmd.admin})
     audit(conn, actor, "member.set_club_admin", "member", cmd.member_id, before={"admin": not cmd.admin},
@@ -423,6 +431,7 @@ class AdminMember(BaseModel):
     sessions: int
     app_blocked_at: datetime | None
     app_blocked_reason: str | None
+    app_deletion_at: datetime | None  # App-Konto gelöscht, 30 Tage Bedenkzeit (Migration 0050)
     # offene Sperren (Maßnahme `block`), für die Rückfrage beim Entsperren
     blocks: list[dict]
 
@@ -444,6 +453,7 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                              {"q": pattern, "never": never}).scalar()
         rows = conn.execute(
             text("""SELECT m.id, m.display_name, pv.email, m.status, m.is_club_admin, m.app_blocked_at,
+                           m.app_deletion_at,
                            m.first_login_at, m.listed,
                            pv.app_blocked_reason,
                            coalesce((SELECT jsonb_agg(jsonb_build_object('id', b.id, 'reason', b.reason,
@@ -467,7 +477,7 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                     LIMIT :n OFFSET :o"""),
             {"q": pattern, "n": limit, "o": max(0, offset), "never": never}).mappings().all()
         active_admins = conn.execute(text("""SELECT count(*) FROM member WHERE is_club_admin AND status = 'active'
-                                             AND app_blocked_at IS NULL""")).scalar()
+                                             AND app_blocked_at IS NULL AND app_deletion_at IS NULL""")).scalar()
     return {"total": total, "active_admins": active_admins,
             "members": [AdminMember(**{**r, "id": str(r["id"]), "role_ids": list(r["role_ids"]),
                                        "rudel": list(r["rudel"])}) for r in rows]}

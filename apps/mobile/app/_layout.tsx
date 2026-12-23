@@ -25,6 +25,7 @@ import { DisplayChoiceGate } from '../src/ui/display-choice';
 import { useAppFonts } from '../src/ui/fonts';
 import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
+import { BlockedScreen, RestoreAccountScreen } from '../src/ui/restore-account';
 import { ImageViewerHost } from '../src/ui/attachments';
 import { Shell } from '../src/ui/shell';
 import { SplitFrame } from '../src/ui/split';
@@ -55,6 +56,8 @@ function Gate() {
   const { t: tr } = useI18n();
   if (state.status === 'loading') return <Loading label={tr('common.starting')} />;
   if (state.status === 'anonymous') return <LoginScreen reason={state.reason} />;
+  if (state.status === 'blocked') return <BlockedScreen />;
+  if (state.status === 'deleting') return <RestoreAccountScreen deleteAt={state.deleteAt} />;
   return (
     <ClubConfigProvider>
     <LocaleFromAccount />
