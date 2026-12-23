@@ -1400,7 +1400,7 @@ def test_raw_headers_block_scripts(monkeypatch):
     assert api.get(f"{u.path}?{u.query.rsplit('sig=', 1)[0]}sig=%C3%A4").status_code == 403
     # Original: auch als WebP nur zum Herunterladen
     img.original_mime = "image/webp"
-    u = urlsplit(files.file_url(img, "full", True)[0])
+    u = urlsplit(files.file_url(img, "full", True, held=True)[0])
     r = api.get(f"{u.path}?{u.query}")
     assert r.content == b"RIFF1111WEBP" and r.headers["content-disposition"].startswith("attachment")
     assert api.get(f"{u.path}?{u.query.replace('d=1', 'd=0')}").status_code == 403

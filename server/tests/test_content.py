@@ -525,8 +525,8 @@ def test_filter_rejects_all_text_kinds(client, owner, rudel, words):
     ok(r)
     assert code(cmd(client, TOM, "poll.add_option", {"poll_id": str(pid), "option": {
         "id": str(uuid7()), "label": "Quaxel"}})) == "blocked_word"
-    # Neuigkeit: auch durch Auszeichnungen geteilt
-    for kw in ({"title": "Quaxel"}, {"body": "Ein Qua**xel** mehr"}):
+    # Neuigkeit: auch formatiert oder durch einen Link geteilt, den man beim Lesen nicht sieht
+    for kw in ({"title": "Quaxel"}, {"body": "Ein **Quaxel** mehr"}, {"body": "Ein Qua[xel](https://example.org) mehr"}):
         assert code(create_news(TOM, client, **kw)[1]) == "blocked_word"
     nid, r = create_news(TOM, client, publish="draft")
     ok(r)
