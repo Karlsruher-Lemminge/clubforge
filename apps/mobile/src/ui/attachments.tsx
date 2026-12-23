@@ -224,14 +224,24 @@ export function ImageRemoveRow({ att }: { att: AttachmentRow }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const me = useMe();
+  const errorText = useErrorText();
+  const [problem, setProblem] = useState<unknown>(null);
+  const error = shownProblem(problem, errorText); // z. B. „in Prüfung“ mit Verweis auf die Prüfansicht (409)
   const hidden = isHeld(att) && att.created_by !== me;
   return (
-    <View testID="attachment-image-row" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      {hidden ? null : <Photo att={att} variant="preview" style={{ width: 40, height: 40, borderRadius: 4 }} />}
-      <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>
-        {hidden ? tr('content.held') : tr('moderation.image')}
-      </Text>
-      <RemoveButton att={att} onError={() => undefined} testID="attachment-remove-image" />
+    <View testID="attachment-image-row" style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {hidden ? null : <Photo att={att} variant="preview" style={{ width: 40, height: 40, borderRadius: 4 }} />}
+        <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>
+          {hidden ? tr('content.held') : tr('moderation.image')}
+        </Text>
+        <RemoveButton att={att} onError={setProblem} testID="attachment-remove-image" />
+      </View>
+      {error ? (
+        <Text testID="attachment-image-error" style={{ color: t.danger, fontSize: FS.sm }}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
