@@ -207,10 +207,12 @@ def _member(conn: Connection, mid: UUID):
 
 
 def check_not_last_admin(conn: Connection, member_id: UUID) -> None:
-    """Auch vor dem Löschen des eigenen App-Kontos (app_account.py); wer das schon getan hat, zählt nicht mehr."""
+    """Auch vor dem Löschen des eigenen App-Kontos (app_account.py); wer das schon getan hat, zählt nicht mehr.
+    NO KEY, weil FOR UPDATE auch Fremdschlüssel aufhält: Der Trigger der Anwesenheit sperrt danach Termine, während
+    eine gleichzeitige Zusage den Termin schon hält und auf die Admin-Zeile wartet (Verklemmung)."""
     admins = conn.execute(text("""SELECT id FROM member WHERE is_club_admin AND status = 'active'
                                     AND app_blocked_at IS NULL AND app_deletion_at IS NULL
-                                  ORDER BY id FOR UPDATE""")).scalars().all()
+                                  ORDER BY id FOR NO KEY UPDATE""")).scalars().all()
     if admins == [member_id]:
         raise Problem(409, "last_admin", "Das ist die letzte Vereins-Admin-Person")
 
