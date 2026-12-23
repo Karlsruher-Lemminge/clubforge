@@ -371,7 +371,7 @@ werden `rejected` mit `details.problem`.
     - **„An mir selbst“ anlegen** geht dort auch nicht: `POST` mit `{type: "member"}` ohne `id` ist für jede Person gleich `403 consent_required`, vor jeder anderen Prüfung. Sonst fände der Dienst den Datensatz
       über `owner_id` bei der Person, oder er füllte vorher die 50 Plätze an ihr. An Verein, Gruppe und Termin legt die Seite weiter an.
     - **Grenzen:** Die 500 je Person gelten für Seiten ohne Zustimmung nicht, sie wären eine Markierung (ausschöpfen, später daran wiedererkennen) und verrieten, wie viele Formulare jemand geschickt hat. Stattdessen
-      dürfen alle solchen Seiten zusammen höchstens die Hälfte des Plugins füllen (Zeilen und Bytes, `records.PAGES_SHARE`), dann `quota_exceeded` für alle, auch mit Rolle. Der Server merkt es am Datensatz
+      dürfen alle solchen Seiten zusammen höchstens die Hälfte des Plugins füllen (Zeilen beim Anlegen, Bytes auch beim Vergrößern, `records.PAGES_SHARE`), dann `quota_exceeded` für alle, auch mit Rolle. Der Server merkt es am Datensatz
       (`unnamed`, nur per Trigger, nie nach außen; im Datenexport der Person `ohne_zustimmung`). Solche Zeilen zählen nicht gegen die 500.
     - **Schreibsperre und fehlende Verhaltensregeln** klingen dort wie ein fehlendes Recht (`403 forbidden`), nicht wie `muted` oder `rules_not_accepted`.
     - **Formular nach der Seite:** Ändert die Person in der App, was sie ohne Zustimmung über die Seite angelegt hat, bleibt `person` `null`, `from_form` falsch. Der Dienst erfährt nicht rückwirkend, wer vor der Seite saß.
@@ -383,7 +383,9 @@ werden `rejected` mit `details.problem`.
       - **Schreibsperre:** dass jemand gerade nicht schreiben darf, ohne Grund; das steht der Seite als `403 forbidden` da.
       - **Die gemeinsame Hälfte:** Eine Person allein kann sie füllen. Dann legen Seiten ohne Zustimmung für niemanden mehr etwas an; App, Dienst und Seiten mit Zustimmung haben die andere Hälfte.
       - **Spätere Zustimmung** nennt dem Plugin auch, was die Person vorher ohne Zustimmung angelegt hat, solange sie gilt.
-      - Zeitmessung und was die Seite selbst im Browser speichert.
+      - **Anonymisierung:** Die Datensätze der Person verschwinden, und `MemberAnonymized` nennt ihre Kennung. Hat sich der Dienst die `id` gemerkt, die seine Seite ohne Zustimmung angelegt hat, kann er sie so
+        nachträglich zuordnen. Schließen hieße, den Inhalt der Person zu behalten.
+      - Zeitmessung, zeitliche Nähe (ein Formular kurz nach dem Besuch der Seite) und was die Seite selbst im Browser speichert.
   - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke ist sie `null`, auch wenn der Datensatz aus einem Formular stammt.
   - **Kennungen, die ein Plugin schickt** (Filter, Besitzer, Personenfelder), gelten nur, solange es die Person nach diesen Regeln kennt, sonst wie eine erfundene: `422 invalid_owner` bzw.
     `unknown_person`, vor jeder Prüfung der Fassung. Seite und Brücke kennen, wer zugestimmt hat (auch die eigene Kennung nur dann; „ich selbst“ geht ohne `id`). Der Dienst kennt dazu, wer selbst
@@ -413,6 +415,10 @@ werden `rejected` mit `details.problem`.
     für immer: Der Server merkt ihn am Datensatz (`official`, nur per Trigger). Wer die Rolle abgibt, legt danach an wie alle; eine neue Rolle ändert Früheres nicht. `official` verriete die Rolle und steht in keiner Antwort,
     keinem Webhook und keinem Stream. Der Datenexport nennt es der Person selbst als `im_amt`, an Zeilen anderer steht dort `null`. Von `ext.delete` gemerkte IDs sind nie dienstlich, für sie gilt die 500 auch mit Rolle. Zu einer Rolle rät die Meldung nur, wenn die Sammlung eine Plugin-Rolle in `write` nennt.
   - Für alle gelten die Grenzen je Plugin: `sync: true` 5000 Zeilen, 2 MB und 50 je Besitzer, sonst 50 000 Zeilen und 100 MB; je Sammlung gibt es keine. Eine Rolle kann ein synchronisiertes Plugin also allein füllen. Große Bestände gehören in Sammlungen mit `sync: false`.
+  - **Bytes je Person:** höchstens ein Viertel des Plugins (`records.PERSON_SHARE`: 500 KB mit `sync: true`, sonst 25 MB), sonst `quota_exceeded`. Die Bytes eines Datensatzes zählen bei dem, der ihn angelegt oder **zuletzt vergrößert**
+    hat, denn wo `write` `viewers` nennt, ließen sich sonst fremde Einträge aufblähen. Dienstliches (wie oben, beurteilt beim Vergrößern) und was der Dienst schreibt, zählt bei niemandem; was eine Seite ohne Zustimmung vergrößert, in
+    die gemeinsame Hälfte. Kürzen und Löschen gehen immer und geben sofort frei. Der Server merkt es am Datensatz (`bytes_by`, `bytes_pages`, nur per Trigger, nie nach außen); die Anonymisierung löscht es, der eigene Export nennt es
+    (`plugins.json`, `vergroessert`).
   - `sync: false`: `DELETE /{slug}/records/{collection}/{id}?ids=member`, ohne `version`. `ids=member` ist Pflicht für die App: Ohne ihn gilt der Aufruf als Plugin-Seite, und Eigenes sieht ohne Zustimmung aus wie Fremdes. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
   - **`ExtensionDeleted`** nach jedem Löschen durch eine Person (Command, App, Brücke), genau einmal je Datensatz. Der Webhook trägt `record_id` und `collection`, nie den Inhalt; `person` ist, wer
     gelöscht hat, nach den Regeln von `ExtensionSubmitted`. Er steht in `ALWAYS_SENT`: Der Dienst soll seine Kopie auch löschen, wenn er ihn nicht abonniert hat, aber nur der Dienst des Plugins, dem die Sammlung gehört. Löscht der Dienst selbst oder fällt der

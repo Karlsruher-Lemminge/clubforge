@@ -191,6 +191,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
                            updated_at = now(), author_id = nullif(author_id, :m)
                          WHERE author_id = :m OR (owner_type = 'member' AND owner_id = :m AND deleted_at IS NULL)"""),
                  {"m": member_id})
+    for table in ("plugin_record", "extension_record"):  # fremde Einträge, die sie zuletzt vergrößert hat
+        conn.execute(text(f"UPDATE {table} SET bytes_by = NULL WHERE bytes_by = :m"), {"m": member_id})
     conn.execute(text("""
         UPDATE member SET display_name = :n, first_name = :f, last_name = :l, email = NULL, external_id = NULL,
           zitadel_sub = NULL, idp_email = NULL, idp_locked = false, joined_year = NULL, avatar_color = NULL,
@@ -452,7 +454,16 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         "zustimmungen": _rows(conn, """SELECT p.slug AS plugin, c.scope AS recht, c.background AS im_hintergrund,
                                               c.granted_at, c.expires_at FROM plugin_consent c
                                        JOIN plugin p ON p.id = c.plugin_id
-                                       WHERE c.member_id = :member_id ORDER BY 1, c.kind DESC, 2""", **m)}
+                                       WHERE c.member_id = :member_id ORDER BY 1, c.kind DESC, 2""", **m),
+        # Einträge anderer, deren Größe ihr zählt; ohne Inhalt und ohne, von wem sie sind
+        "vergroessert": _rows(conn, """
+            SELECT p.slug AS plugin, r.collection AS sammlung, r.id FROM plugin_record r
+            JOIN plugin p ON p.id = r.plugin_id
+            WHERE r.bytes_by = :member_id AND r.author_id IS DISTINCT FROM :member_id
+            UNION ALL
+            SELECT namespace, type, id FROM extension_record
+            WHERE bytes_by = :member_id AND author_id IS DISTINCT FROM :member_id AND deleted_at IS NULL
+            ORDER BY 1, 2, 3""", **m)}
     if _optional(conn, "report"):  # Meldungen (Moderation, Migration 0021)
         files["meldungen.json"] = _rows(conn, """SELECT target_type, reason, comment, status, outcome, created_at,
                                                         decided_at FROM report WHERE reporter_id = :member_id
@@ -481,8 +492,8 @@ erweiterungen.json  Daten, die Integrationen und Plugins des Vereins zur eigenen
                     auf einer Seite des Plugins, die nicht wusste, wer du bist (beide leer, wenn der Eintrag nicht von
                     dir ist)
 plugin_daten.json   ebenso, was nur auf dem Server liegt (nie auf den Geräten)
-plugins.json        Plugins, die dich kennen, Rollen darin und deine Zustimmungen; was der Dienst eines
-                    Plugins selbst gespeichert hat, steht nicht hier
+plugins.json        Plugins, die dich kennen, Rollen darin, deine Zustimmungen und Einträge anderer, die du
+                    vergrößert hast; was der Dienst eines Plugins selbst gespeichert hat, steht nicht hier
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),
                     ohne Inhalt: Die Dateien selbst lassen sich in der App öffnen und speichern
 
