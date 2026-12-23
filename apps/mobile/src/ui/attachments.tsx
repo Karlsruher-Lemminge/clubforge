@@ -50,11 +50,14 @@ const GALLERY_GAP = 8;
 
 // ------------------------------------------------------------------------------------------------- Bilder
 
-/** Bild eines Anhangs in einer Variante; solange die URL fehlt, ein ruhiger Platzhalter. */
-export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick<AttachmentRow, 'id' | 'name'>; variant: 'preview' | 'full' | '128' | '512'; style: ViewStyle; resizeMode?: 'cover' | 'contain' }) {
+/**
+ * Bild eines Anhangs in einer Variante; solange die URL fehlt, ein ruhiger Platzhalter. Bilder heißen in der App überall
+ * nur „Bild“: Ist eines gemeldet, fehlt der Dateiname in der eigenen Zeile, und der Unterschied verriete die Meldung.
+ */
+export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick<AttachmentRow, 'id' | 'name' | 'kind'>; variant: 'preview' | 'full' | '128' | '512'; style: ViewStyle; resizeMode?: 'cover' | 'contain' }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const name = att.name ?? tr('moderation.image'); // Platzhalter-Zeile ohne Namen (gemeldet, eigenes Bild)
+  const name = att.kind === 'image' ? tr('moderation.image') : att.name;
   const { url, failed } = useFileUrl(att.id, variant);
   if (!url)
     return (
@@ -77,7 +80,7 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
       <View testID="image-viewer" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: FS.md }}>
-            {att.name ?? tr('moderation.image')}
+            {tr('moderation.image')}
           </Text>
           <Pressable
             testID="image-viewer-download"
@@ -116,7 +119,7 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
       </View>
       {reporting ? (
         <ReportDialog
-          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: tr('attachments.reportImageNamed', { name: att.name ?? tr('moderation.image') }) }}
+          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: tr('moderation.image') }}
           onClose={() => {
             setReporting(false);
             onClose();
@@ -170,7 +173,7 @@ export function ImageGallery({ images: all, testID, size = 120 }: { images: Atta
             key={a.id}
             testID={testID ?? 'att-image'}
             accessibilityRole="imagebutton"
-            accessibilityLabel={a.name ?? tr('moderation.image')}
+            accessibilityLabel={tr('moderation.image')}
             accessibilityHint={tr('attachments.openFull')}
             onPress={() => setOpen(a)}
             style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
@@ -213,6 +216,23 @@ function RemoveButton({ att, onError, testID = 'attachment-remove' }: { att: Att
       label={armed ? tr('attachments.removeConfirm') : tr('attachments.remove')}
       onPress={() => (armed ? void remove(att.id).catch(onError) : setArmed(true))}
     />
+  );
+}
+
+/** Bild beim Bearbeiten: kleine Vorschau statt des Dateinamens (siehe `Photo`) und „Entfernen“. */
+export function ImageRemoveRow({ att }: { att: AttachmentRow }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const me = useMe();
+  const hidden = isHeld(att) && att.created_by !== me;
+  return (
+    <View testID="attachment-image-row" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {hidden ? null : <Photo att={att} variant="preview" style={{ width: 40, height: 40, borderRadius: 4 }} />}
+      <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>
+        {hidden ? tr('content.held') : tr('moderation.image')}
+      </Text>
+      <RemoveButton att={att} onError={() => undefined} testID="attachment-remove-image" />
+    </View>
   );
 }
 
@@ -441,8 +461,6 @@ export interface BlockTestIDs {
 
 /** Alle Anhänge eines Besitzers: Bilder als Galerie, Strecken, übrige Dateien. */
 export function AttachmentBlock({ rows, testIDs, canEdit, compact, imageSize }: { rows: AttachmentRow[]; testIDs?: BlockTestIDs; canEdit?: boolean; compact?: boolean; imageSize?: number }) {
-  const { t: tr } = useI18n();
-  const me = useMe();
   const images = rows.filter((r) => r.kind === 'image');
   const routes = rows.filter((r) => r.kind === 'gpx');
   const files = rows.filter((r) => r.kind !== 'image' && r.kind !== 'gpx');
@@ -454,16 +472,7 @@ export function AttachmentBlock({ rows, testIDs, canEdit, compact, imageSize }: 
       {files.map((f) => (
         <FileRow key={f.id} att={f} testID={testIDs?.file} canEdit={canEdit} />
       ))}
-      {canEdit
-        ? images.map((i) => (
-            <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm }}>
-                {i.name ?? (i.created_by === me ? tr('moderation.image') : tr('content.held'))}
-              </Text>
-              <RemoveButton att={i} onError={() => undefined} testID="attachment-remove-image" />
-            </View>
-          ))
-        : null}
+      {canEdit ? images.map((i) => <ImageRemoveRow key={i.id} att={i} />) : null}
     </View>
   );
 }

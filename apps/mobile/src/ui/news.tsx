@@ -190,7 +190,7 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
             {counts}
           </View>
         </View>
-        {thumb ? <Photo att={{ id: thumb, name: '' }} variant="preview" style={styles.thumb} /> : null}
+        {thumb ? <Photo att={{ id: thumb, name: '', kind: 'image' }} variant="preview" style={styles.thumb} /> : null}
       </Pressable>
     );
   return (
@@ -210,7 +210,7 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
         {n.pinned ? <Mark testID="news-pinned" label={tr('news.pinned')} tone="outline" icon={Pin} /> : null}
         {where ? <Mark label={where} tone="muted" square={whereColor} /> : null}
       </View>
-      {thumb ? <Photo att={{ id: thumb, name: '' }} variant="preview" style={styles.image} /> : null}
+      {thumb ? <Photo att={{ id: thumb, name: '', kind: 'image' }} variant="preview" style={styles.image} /> : null}
       <Text style={{ fontSize: FS.xl - 2, lineHeight: 24, fontWeight: '700', color: t.text }}>{n.title}</Text>
       {preview ? (
         <Text numberOfLines={3} style={{ fontSize: FS.md - 1, lineHeight: 21, color: t.muted }}>

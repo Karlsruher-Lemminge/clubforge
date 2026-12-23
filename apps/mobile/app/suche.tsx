@@ -466,7 +466,7 @@ function FileHit({ h, a, words }: { h: Hit; a?: AttachmentRow; words: string[] }
   const nums =
     a?.kind === 'gpx' && a.distance_m != null
       ? routeSummary({ distance_m: a.distance_m, ascent_m: a.ascent_m ?? 0, is_loop: a.is_loop }, !!a.profile && a.profile !== '[]', locale)
-      : a
+      : a && a.kind !== 'image' // die Größe fehlt, solange ein eigenes Bild gemeldet ist
         ? fmtBytes(a.size, locale)
         : '';
   const ctx = h.snippet.split('\n')[0];
