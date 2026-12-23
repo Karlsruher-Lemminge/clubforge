@@ -15,6 +15,18 @@ export interface LinkPreview {
   h?: number;
 }
 
+/** Führt der Link zu einem Video? Dann trägt das Vorschaubild ein ▶. PeerTube läuft auf vielen Domains, dort zählt der Pfad. */
+export function isVideoLink(url: string): boolean {
+  const m = /^https?:\/\/([^/?#]+)(\/[^?#]*)?/i.exec(url);
+  if (!m) return false;
+  const host = m[1].toLowerCase().replace(/^(www|m)\./, '');
+  const path = m[2] ?? '/';
+  if (host === 'youtu.be') return path.length > 1;
+  if (host === 'youtube.com') return /^\/(watch|shorts\/|live\/)/.test(path);
+  if (host === 'vimeo.com') return /^\/\d+/.test(path);
+  return /^\/(w|videos\/watch)\/[\w-]{10,}$/.test(path);
+}
+
 const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 const size = (v: unknown) => (typeof v === 'number' && v > 0 ? v : undefined);
 

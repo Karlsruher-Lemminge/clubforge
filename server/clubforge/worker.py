@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 import psycopg
 from sqlalchemy import Connection, text
 
-from . import embeddings, lifecycle, link_preview, member_sync
+from . import embeddings, lifecycle, link_preview, member_sync, videos
 from .commands import housekeeping as command_housekeeping
 from .db import engine
 from .delivery import deliver_once
@@ -312,6 +312,7 @@ def main() -> None:
     threading.Thread(target=slow_loop, args=(lambda: stop,), name="slow", daemon=True).start()
     for i in range(link_preview.THREADS):  # wartet auf fremde Seiten
         threading.Thread(target=link_preview.loop, args=(lambda: stop,), name=f"link-preview-{i}", daemon=True).start()
+    videos.start_threads(lambda: stop)  # ein 4K-Video dauert Minuten
     # Vektoren der semantischen Suche (F-SRCH-02): eigener Faden, der Dienst darf langsam sein oder fehlen
     threading.Thread(target=embeddings.loop, args=(lambda: stop,), name="embeddings", daemon=True).start()
     # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter

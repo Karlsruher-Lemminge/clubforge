@@ -682,7 +682,7 @@ export const Q_EXT_MENU = `
 /** Spalten eines Anhangs samt Strecke (GPX); `pending` > 0, solange `attachment.add` noch nicht beim Server ist. */
 const ATTACHMENT_COLUMNS = `
   a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.size, a.name, a.width, a.height, a.has_preview, a.sort,
-  a.created_by, a.created_at,
+  a.created_by, a.created_at, a.video_status, a.duration_ms,
   r.id AS route_id, r.name AS route_name, r.status AS route_status, r.distance_m, r.ascent_m, r.descent_m, r.ele_min,
   r.ele_max, r.is_loop, r.start_lat, r.start_lon, r.end_lat, r.end_lon, r.line, r.profile, r.point_count, r.trimmed_m,
   r.had_timestamps AS route_had_timestamps,

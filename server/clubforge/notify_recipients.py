@@ -94,7 +94,7 @@ def _snippet(body: str | None) -> str | None:
 
 def attachment_preview(kinds: list[str], locale: str | None = None) -> str | None:
     """Vorschau einer Nachricht ohne Text (wie `attachmentPreview` in packages/core): „📷 Foto“, „📷 3 Fotos“,
-    „📎 Datei“, „📎 3 Anhänge“. Ohne Sprache bleibt das Deutsche."""
+    „🎬 Video“, „📎 Datei“, „📎 3 Anhänge“. Ohne Sprache bleibt das Deutsche."""
     if not kinds:
         return None
     n = len(kinds)
@@ -102,6 +102,10 @@ def attachment_preview(kinds: list[str], locale: str | None = None) -> str | Non
         if n == 1:
             return _L(locale, "notify.preview_photo", "📷 Foto")
         return _L(locale, "notify.preview_photos", "📷 {count} Fotos", count=n)
+    if all(k == "video" for k in kinds):
+        if n == 1:
+            return _L(locale, "notify.preview_video", "🎬 Video")
+        return _L(locale, "notify.preview_videos", "🎬 {count} Videos", count=n)
     if n == 1:
         return _L(locale, "notify.preview_file", "📎 Datei")
     return _L(locale, "notify.preview_files", "📎 {count} Anhänge", count=n)

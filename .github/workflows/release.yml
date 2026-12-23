@@ -118,17 +118,55 @@ jobs:
           cache-from: type=gha,scope=release
           cache-to: type=gha,scope=release,mode=max
 
+      # Videos im Chat (Compose-Profil video): derselbe Server plus ffmpeg, als eigener Tag <Version>-video. Nur wer Videos
+      # einrichtet (deploy/videos.sh), zieht ihn.
+      - name: Tags und Labels für Videos
+        id: meta-video
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            ${{ env.GHCR_IMAGE }}
+            ${{ env.DOCKERHUB_IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+          flavor: |
+            latest=false
+            suffix=-video
+          labels: |
+            org.opencontainers.image.title=clubforge (Videos)
+            org.opencontainers.image.description=Dienst von clubforge, der Videos im Chat umwandelt (mit ffmpeg)
+            org.opencontainers.image.source=https://github.com/Karlsruher-Lemminge/clubforge
+            org.opencontainers.image.licenses=AGPL-3.0-or-later
+            org.opencontainers.image.vendor=Cygnus Networks
+      - name: Video-Image bauen und pushen (amd64, arm64)
+        id: push-video
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          target: video
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            CF_VERSION=${{ needs.check.outputs.version }}
+            CF_BUILD=${{ steps.build.outputs.short }}
+          tags: ${{ steps.meta-video.outputs.tags }}
+          labels: ${{ steps.meta-video.outputs.labels }}
+          cache-from: type=gha,scope=release
+
       # Signatur ohne eigenen Schlüssel (Sigstore, Identität = dieser Workflow); install.sh und update.sh prüfen sie,
       # wenn cosign auf dem Server installiert ist
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
           cosign-release: v3.1.3
-      - name: Image signieren
+      - name: Images signieren
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
+          DIGEST_VIDEO: ${{ steps.push-video.outputs.digest }}
         run: |
           set -euo pipefail
-          for ref in "$GHCR_IMAGE" "$DOCKERHUB_IMAGE"; do cosign sign --yes "$ref@$DIGEST"; done
+          for ref in "$GHCR_IMAGE" "$DOCKERHUB_IMAGE"; do cosign sign --yes "$ref@$DIGEST" "$ref@$DIGEST_VIDEO"; done
 
       # Rauchtest: das veröffentlichte Image trägt die Version, auf beiden Architekturen
       - name: Veröffentlichtes Image prüfen
@@ -140,6 +178,7 @@ jobs:
             for platform in linux/amd64 linux/arm64; do
               got="$(docker run --rm --platform "$platform" --entrypoint cat "$ref:$VERSION" /opt/clubforge/deploy/VERSION)"
               [ "$got" = "$VERSION" ] || { echo "$ref ($platform): Version $got statt $VERSION" >&2; exit 1; }
+              docker run --rm --platform "$platform" --entrypoint ffmpeg "$ref:$VERSION-video" -version >/dev/null
               echo "$ref $platform: $got"
             done
           done

@@ -168,6 +168,12 @@ if image_mode; then
 	[ "$(printf '%s\n%s\n' "$cur" "$version" | sort -V | head -n 1)" = "$cur" ] ||
 		die "$version ist älter als die installierte Version $cur. Zurück geht es mit --rollback (nur auf den Stand vor dem letzten Update)"
 
+	# Eigenes Image für Videos schon jetzt holen, damit der Neustart nicht darauf wartet
+	if video_on; then
+		docker pull -q "$vimg:$version-video" >/dev/null || die "Image für Videos nicht gefunden ($vimg:$version-video). Ohne Videos weiter: deploy/videos.sh --remove"
+		image_verify "$vimg:$version-video" "$version"
+	fi
+
 	log "Aktualisierung: $cur → $version ($vimg)"
 	announce_maintenance "Update auf Version $version"
 	make_backup
@@ -204,6 +210,7 @@ rebuild() { # Image bauen, Webexport erneuern, Dienste neu starten
 	log "Image bauen (kann auf kleinen Servern einige Minuten dauern) …"
 	dc pull --ignore-buildable -q 2>/dev/null || true
 	dc build migrate
+	! video_on || dc --profile video build video
 	log "Datenbank migrieren …"
 	dc run --rm -T migrate
 	log "Web-App ausliefern …"
@@ -222,6 +229,7 @@ if [ "$rollback" = 1 ]; then
 	log "Rollback auf $(git_ describe --tags --always "$prev_ref") (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
 	git_ checkout --detach -q "$prev_ref"
 	if docker image inspect "clubforge:rollback" >/dev/null 2>&1; then docker tag "clubforge:rollback" "$gitimg"; fi
+	if video_on && docker image inspect "clubforge:rollback-video" >/dev/null 2>&1; then docker tag "clubforge:rollback-video" "$gitimg-video"; fi
 	db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
 	dc run --rm -T --no-deps web
 	dc up -d --force-recreate api worker caddy
@@ -252,6 +260,7 @@ make_backup
 	echo "backup=$backup_dir"
 } >"$state"
 docker tag "$gitimg" "clubforge:rollback" 2>/dev/null || true
+! video_on || docker tag "$gitimg-video" "clubforge:rollback-video" 2>/dev/null || true
 
 git_ checkout --detach -q "$target"
 rebuild

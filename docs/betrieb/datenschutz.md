@@ -129,7 +129,7 @@ Das gehört in die Datenschutzerklärung des Vereins (und in den Hinweis der App
 
 ## Anhänge
 
-Fotos, Dokumente und GPX-Strecken liegen im **Object Storage des Vereins** ([Anhänge](anhaenge.md)), nicht beim Anbieter der App.
+Fotos, Videos, Dokumente und GPX-Strecken liegen im **Object Storage des Vereins** ([Anhänge](anhaenge.md)), nicht beim Anbieter der App.
 Der Anbieter des Speichers ist Auftragsverarbeiter: AVV abschließen (siehe oben), Standort in der EU, Bucket privat. Die
 Dateien sind nicht Ende-zu-Ende-verschlüsselt; wer Zugang zum Bucket und zur `.env` hat, kann sie lesen. Die Backups des Vereinsservers
 enthalten nur die Metadaten, nicht die Dateien ([Backups](backups.md#anhänge-im-object-storage)).
@@ -138,6 +138,8 @@ Der Server bereinigt Anhänge vor dem Speichern:
 
 - **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät). Das gilt auch in Originalgröße: Der
   Server kodiert das Bild neu, nur Farbprofil und Drehung bleiben. Das Original wird mit dem Bild gelöscht.
+- **Videos** im Chat (Modul „Videos“, standardmäßig aus) wandelt der Vereinsserver selbst um, kein fremder Dienst. Aufnahmeort,
+  Zeit und Gerät fallen dabei weg; die hochgeladene Datei wird nach dem Umwandeln gelöscht.
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
 
 Karten kommen vom eigenen Server ([Karten](karten.md)); kein Kartendienst eines Dritten erfährt, wer welche Strecke oder

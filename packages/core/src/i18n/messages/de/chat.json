@@ -28,6 +28,10 @@
     "file": {
       "one": "📎 Datei",
       "other": "📎 {count} Anhänge"
+    },
+    "video": {
+      "one": "🎬 Video",
+      "other": "🎬 {count} Videos"
     }
   },
   "kind": {

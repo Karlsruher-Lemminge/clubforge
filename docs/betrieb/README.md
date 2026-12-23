@@ -63,6 +63,7 @@ Alles läuft in Docker-Containern auf **einem** Server, gesteuert von `deploy/co
 | `zitadel-api`, `zitadel-login` | Anmeldung (OIDC) | nur über Caddy |
 | `s3` (nur Testsystem, Profil `s3`) | VaultS3 als Object Storage für Anhänge, siehe [Anhänge](anhaenge.md); produktiv ein Bucket beim Anbieter | nein |
 | `pdfrender` | PDF-Vorschau, abgeschottet: ohne Netz, ohne Zugangsdaten, schreibgeschützt (siehe [Anhänge](anhaenge.md)) | nein |
+| `video` (Profil `video`, optional) | Videos im Chat umwandeln, abgeschottet wie `pdfrender` (siehe [Anhänge](anhaenge.md#videos-im-chat-dienst-video)) | nein |
 | `postgres` | Datenbanken `clubforge` und `zitadel` (ParadeDB, PostgreSQL 17) | nein |
 | `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App aus dem Image ins Volume kopieren, Datenbank aktualisieren, Zitadel einrichten | nein |
 

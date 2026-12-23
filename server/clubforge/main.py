@@ -35,6 +35,7 @@ from . import (
     push,
     search,
     version,
+    videos,
     webapp,
 )
 from .auth import CurrentPrincipal
@@ -138,6 +139,7 @@ app.include_router(gcal.router, dependencies=[club_config.module_gate("gcal")])
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])
 # ohne S3 antwortet files selbst mit 503 `attachments_off`; der Schalter der Verwaltung gilt zusätzlich
 app.include_router(files.router, dependencies=[club_config.module_gate("attachments", switch_only=True)])
+app.include_router(videos.router)  # prüft das Modul `videos` selbst, zusammen mit der Größe
 # Admin-Bereich (F-ADM): Mitglieder, Logos
 app.include_router(club_admin.router)
 app.include_router(club_font.router)

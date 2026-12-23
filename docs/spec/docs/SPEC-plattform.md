@@ -182,7 +182,7 @@ Fremder Code läuft nur **außerhalb** der Instanz, beim Verein oder bei einem D
 | Register im Code | `HANDLERS`, `CONSUMERS`, `SLOW_CONSUMERS`, `RULES` sind geschlossene Literale | bleibt so (§ 4.3) |
 | Sync-Regeln | `sync-config.yaml` gehört zum Checkout; lokale Änderungen blockieren `update.sh` | bleibt so (§ 4.5) |
 | Integrationen von außen | umgesetzt auf `feat/integrationen` (für 0.2.0): Dienstkonten mit Tokens, `extension_record` mit `aud_*`, Anzeige-Bausteine, signierte Webhooks im eigenen Worker-Faden | § 4.4 |
-| Isolierte Hilfsdienste | Die PDF-Vorschau rendert der Compose-Dienst `pdfrender` aus **demselben** Image: ohne Netz, ohne Geheimnisse, schreibgeschützt, eigene UID. Kein eigenes Image, kein Fremdcode | bleibt so (§ 4.1) |
+| Isolierte Hilfsdienste | Die PDF-Vorschau rendert der Compose-Dienst `pdfrender` aus **demselben** Image: ohne Netz, ohne Geheimnisse, schreibgeschützt, eigene UID. Kein eigenes Image, kein Fremdcode. Ausnahme ist der optionale Dienst `video` (Videos im Chat): gleich isoliert, aber mit eigenem Image-Tag `<Version>-video`, weil ffmpeg rund 430 MB braucht | bleibt so (§ 4.1) |
 | Karten | Kacheln vom eigenen Server (`/maps/`, `deploy/maps.sh`); `CF_MAPS_*` nehmen nur Pfade, keine fremden Adressen | bleibt so |
 | OTA-Updates | `expo-updates` fehlt in der App | § 5.4 |
 | Mehrsprachigkeit | fehlt; Texte stehen deutsch im Code | § 3, kommt nach den Funktionen |

@@ -40,7 +40,7 @@ class Hit(BaseModel):
     occurrence_id: str | None = None
     conversation_id: str | None = None
     news_id: str | None = None
-    kind: str | None = None  # Dateien: image, file, gpx
+    kind: str | None = None  # Dateien: image, file, gpx, video
     # Zeitpunkt (ISO): Abfahrt der Mitfahrt, Nachricht geschrieben, Neuigkeit veröffentlicht
     at: str | None = None
     author_id: str | None = None  # Nachrichten und Neuigkeiten; den Namen kennt die App

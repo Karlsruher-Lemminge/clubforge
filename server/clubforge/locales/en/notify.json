@@ -135,6 +135,8 @@
   "poll_soon_body": "{question} · deadline {when}",
   "preview_photo": "📷 Photo",
   "preview_photos": "📷 {count} photos",
+  "preview_video": "🎬 Video",
+  "preview_videos": "🎬 {count} videos",
   "preview_file": "📎 File",
   "preview_files": "📎 {count} attachments"
 }

@@ -1,0 +1,133 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { expect, type Page, test } from '@playwright/test';
+
+import { chatByTitle, openApp, openChannel, openChats, ownerSql, resetReportLimit } from './helpers';
+
+test.describe.configure({ timeout: 240_000, mode: 'serial' });
+test.use({ actionTimeout: 30_000 });
+
+const RUDEL = 'Schwimmen Frühgruppe';
+/** Drei Sekunden Testbild mit Ton, 320 × 180 */
+const CLIP = readFileSync(path.join(__dirname, 'clips', 'clip.mp4'));
+
+/** Nur der Kopf einer MP4-Datei mit dieser Dauer: Die App liest nicht mehr, bevor sie ein zu langes Video ablehnt. */
+function header(seconds: number): Buffer {
+  const box = (type: string, body: Buffer) => {
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(body.length + 8);
+    return Buffer.concat([size, Buffer.from(type), body]);
+  };
+  const mvhd = Buffer.alloc(100);
+  mvhd.writeUInt32BE(1000, 12);
+  mvhd.writeUInt32BE(seconds * 1000, 16);
+  return Buffer.concat([box('ftyp', Buffer.from('isom\0\0\0\0isom')), box('moov', box('mvhd', mvhd))]);
+}
+
+async function choose(page: Page, name: string, buffer: Buffer) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('chat-attach').click();
+  await (await chooser).setFiles({ name, mimeType: 'video/mp4', buffer });
+}
+
+const setting = (key: string) => ownerSql<{ value: Record<string, unknown> }>(`SELECT value FROM club_setting WHERE key = $1`, [key]).then((r) => r[0]?.value);
+let modulesBefore: Record<string, unknown> | undefined;
+
+test.beforeAll(async () => {
+  modulesBefore = await setting('modules');
+  await ownerSql(`DELETE FROM club_setting WHERE key = 'videos'`);
+  await ownerSql(`UPDATE club_setting SET value = value - 'videos' WHERE key = 'modules'`);
+});
+
+test.afterAll(async () => {
+  await ownerSql(`DELETE FROM club_setting WHERE key = 'videos'`);
+  if (modulesBefore) await ownerSql(`UPDATE club_setting SET value = $1::jsonb WHERE key = 'modules'`, [JSON.stringify(modulesBefore)]);
+  else await ownerSql(`DELETE FROM club_setting WHERE key = 'modules'`);
+});
+
+test('Verwaltung: Videos sind aus, Ada schaltet sie ein und stellt die Höchstdauer ein', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'ada');
+  await page.goto('/admin/standards');
+  await expect(page.getByTestId('def-person-gb')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('video-defaults')).toHaveCount(0);
+  await page.goto('/admin/module');
+  const toggle = page.getByTestId('module-videos');
+  await expect(page.getByTestId('module-row-videos')).toContainText('Neue Videos sind nicht möglich', { timeout: 60_000 });
+  await toggle.click();
+  await expect.poll(async () => (await setting('modules'))?.videos).toBe(true);
+
+  await page.goto('/admin/standards');
+  const seconds = page.getByTestId('def-video-seconds');
+  await expect(seconds).toHaveValue('30', { timeout: 60_000 });
+  await expect(page.getByTestId('def-video-parallel')).toHaveValue('1');
+  for (const bad of ['', '9', '301']) {
+    await seconds.fill(bad);
+    await expect(page.getByTestId('def-video-seconds-error')).toContainText('von 10 bis 300');
+    await expect(page.getByTestId('def-video-save')).toBeDisabled();
+  }
+  await seconds.fill('10');
+  await page.getByTestId('def-video-parallel').fill('2');
+  await page.getByTestId('def-video-save').click();
+  await expect(page.getByTestId('admin-done')).toHaveText('Gespeichert: Videos bis 10 Sekunden');
+  await expect.poll(() => setting('videos')).toEqual({ max_seconds: 10, parallel: 2 });
+  await ctx.close();
+});
+
+test('Chat: Tom schickt ein Video, nach dem Umwandeln spielt Mia es ab und meldet es', async ({ browser }) => {
+  const stamp = Date.now();
+  const tom = await openApp(browser, 'tom');
+  await openChannel(tom.page, RUDEL);
+  await expect(tom.page.getByTestId('chat-attach')).toBeVisible({ timeout: 60_000 });
+
+  // Zu lang: abgelehnt, bevor etwas hochgeladen wird
+  let uploads = 0;
+  tom.page.on('request', (r) => r.url().includes('/files/videos') && uploads++);
+  await choose(tom.page, 'lang.mp4', header(95));
+  await expect(tom.page.getByTestId('staged-file')).toContainText('Das Video ist zu lang (1:35, erlaubt sind 0:10)', { timeout: 30_000 });
+  await tom.page.getByTestId('staged-remove').click();
+  expect(uploads).toBe(0);
+
+  await choose(tom.page, `E2E-${stamp}.mp4`, CLIP);
+  await expect(tom.page.getByTestId('staged-file')).toContainText('wird nach dem Senden umgewandelt', { timeout: 30_000 });
+  await tom.page.getByTestId('send').click();
+  const row = () => ownerSql<{ id: string; video_status: string; duration_ms: number; width: number }>(`SELECT id, video_status, duration_ms, width FROM attachment WHERE name = $1`, [`E2E-${stamp}.mp4`]).then((r) => r[0]);
+  await expect(tom.page.getByTestId('msg-video').last()).toBeVisible();
+  await expect.poll(async () => (await row())?.video_status, { timeout: 90_000 }).toBe('ok');
+  const done = await row();
+  expect([Math.round(done.duration_ms / 1000), done.width]).toEqual([3, 320]); // Tonspur etwas länger als das Bild
+
+  const mia = await openApp(browser, 'mia');
+  await openChats(mia.page);
+  await expect(chatByTitle(mia.page, RUDEL).getByTestId('chat-preview')).toContainText('Tom: 🎬 Video', { timeout: 60_000 });
+  await openChannel(mia.page, RUDEL);
+  const tile = mia.page.getByLabel(`Video „E2E-${stamp}.mp4“ abspielen, 0:03`);
+  await expect(tile).toBeVisible({ timeout: 60_000 });
+  await expect(tile.getByTestId('video-duration')).toHaveText('0:03');
+  await expect.poll(() => tile.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBeGreaterThan(0);
+
+  const part = mia.page.waitForResponse((r) => r.request().resourceType() === 'media' && r.status() === 206);
+  await tile.click();
+  const viewer = mia.page.getByTestId('video-viewer');
+  await expect(viewer.getByTestId('video-player')).toHaveAttribute('controls', '');
+  expect((await part).headers()['content-type']).toBe('video/mp4');
+
+  await resetReportLimit('mia');
+  await viewer.getByTestId('image-viewer-report').click();
+  await mia.page.getByTestId('report-reason-personal_data').click();
+  await mia.page.getByTestId('report-submit').click();
+  await expect(mia.page.getByTestId('report-thanks')).toBeVisible();
+  await mia.page.getByTestId('report-done').click();
+  await expect(viewer).toHaveCount(0);
+  await expect(tile).toHaveCount(0); // für sie ausgeblendet, für andere nicht
+  await expect(tom.page.getByLabel(`Video „E2E-${stamp}.mp4“ abspielen, 0:03`)).toBeVisible();
+  for (const s of [tom, mia]) await s.ctx.close();
+});
+
+test('Chat: kein Video, sondern Müll mit der Endung: Grund am Anhang', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  await openChannel(page, RUDEL);
+  await choose(page, 'kaputt.mp4', Buffer.alloc(4000, 'x'));
+  await expect(page.getByTestId('staged-file')).toContainText('Dieses Videoformat geht nicht', { timeout: 30_000 });
+  await ctx.close();
+});

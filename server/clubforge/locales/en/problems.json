@@ -317,5 +317,10 @@
   "Bitte gib eine E-Mail-Adresse ein": "Please enter an email address",
   "Zu viele Anfragen. Bitte warte ein paar Minuten.": "Too many requests. Please wait a few minutes.",
   "Zu viele Versuche. Bitte warte ein paar Minuten.": "Too many attempts. Please wait a few minutes.",
-  "Diesen Anmeldeweg gibt es nicht mehr": "This sign-in method no longer exists"
+  "Diesen Anmeldeweg gibt es nicht mehr": "This sign-in method no longer exists",
+  "Das Video ist noch nicht umgewandelt oder ließ sich nicht umwandeln": "The video has not been converted yet or could not be converted",
+  "Der Upload wurde abgebrochen": "The upload was cancelled",
+  "Die Größe der Datei fehlt": "The file size is missing",
+  "Dieses Videoformat geht nicht, erlaubt sind MP4, MOV, MKV und WebM": "This video format is not supported, allowed are MP4, MOV, MKV and WebM",
+  "Videos gibt es nur im Chat": "Videos are only available in chats"
 }

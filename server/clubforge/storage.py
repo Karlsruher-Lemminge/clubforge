@@ -11,7 +11,7 @@ Testobjekts) und `python -m clubforge.storage ensure-bucket` (legt den Bucket an
 import hashlib
 import hmac
 import sys
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
 from datetime import UTC, datetime
 from urllib.parse import quote, urlsplit
 
@@ -24,6 +24,10 @@ UNSIGNED = "UNSIGNED-PAYLOAD"
 
 class StorageError(Exception):
     pass
+
+
+class RangeError(StorageError):
+    """Der verlangte Ausschnitt liegt hinter dem Ende des Objekts."""
 
 
 def _h(data: bytes) -> str:
@@ -65,10 +69,9 @@ class Client:
             k = _sign(k, part)
         return hmac.new(k, to_sign.encode(), hashlib.sha256).hexdigest()
 
-    def _request(self, method: str, key: str | None, body: bytes = b"", headers: dict | None = None,
-                 stream: bool = False) -> httpx.Response:
+    def _signed(self, method: str, key: str | None, payload: str, headers: dict | None = None) -> tuple[str, dict]:
+        """Adresse und signierte Kopfzeilen; `payload` ist die Prüfsumme des Inhalts oder `UNSIGNED`."""
         now = datetime.now(UTC)
-        payload = _h(body)
         hdrs = {"host": self.host, "x-amz-content-sha256": payload, "x-amz-date": now.strftime("%Y%m%dT%H%M%SZ"),
                 **{k.lower(): v for k, v in (headers or {}).items()}}
         signed = ";".join(sorted(hdrs))
@@ -79,13 +82,36 @@ class Client:
         hdrs["authorization"] = (f"AWS4-HMAC-SHA256 Credential={self.cfg.access_key}/{scope}, "
                                  f"SignedHeaders={signed}, Signature={self._signature(now, canonical)}")
         del hdrs["host"]
-        req = self.http.build_request(method, self.cfg.endpoint + path, content=body or None, headers=hdrs)
+        return self.cfg.endpoint + path, hdrs
+
+    def _request(self, method: str, key: str | None, body: bytes = b"", headers: dict | None = None,
+                 stream: bool = False) -> httpx.Response:
+        url, hdrs = self._signed(method, key, _h(body), headers)
+        req = self.http.build_request(method, url, content=body or None, headers=hdrs)
         return self.http.send(req, stream=stream)
 
     # ------------------------------------------------------------ Operationen
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
         r = self._request("PUT", key, data, {"content-type": content_type})
+        if r.status_code != 200:
+            raise StorageError(f"PutObject {r.status_code}: {r.text[:200]}")
+
+    def put_stream(self, key: str, chunks: Iterable[bytes], size: int, content_type: str) -> None:
+        """Wie `put`, ohne den Inhalt im Speicher zu halten. S3 verlangt die Länge vorab; der Inhalt ist nicht signiert
+        (seine Prüfsumme stünde erst am Ende fest), die Übertragung schützt TLS."""
+        url, hdrs = self._signed("PUT", key, UNSIGNED, {"content-type": content_type, "content-length": str(size)})
+        self._put_done(self.http.put(url, content=chunks, headers=hdrs))
+
+    async def aput_stream(self, key: str, chunks: AsyncIterator[bytes], size: int, content_type: str) -> None:
+        """`put_stream` für einen laufenden Upload: Er dauert so lange wie die Leitung der Person und soll keinen Faden
+        belegen."""
+        url, hdrs = self._signed("PUT", key, UNSIGNED, {"content-type": content_type, "content-length": str(size)})
+        async with httpx.AsyncClient(timeout=httpx.Timeout(30, read=120, write=120)) as http:
+            self._put_done(await http.put(url, content=chunks, headers=hdrs))
+
+    @staticmethod
+    def _put_done(r: httpx.Response) -> None:
         if r.status_code != 200:
             raise StorageError(f"PutObject {r.status_code}: {r.text[:200]}")
 
@@ -97,13 +123,16 @@ class Client:
             raise StorageError(f"GetObject {r.status_code}")
         return r.content
 
-    def stream(self, key: str) -> tuple[Iterator[bytes], dict]:
-        """Objekt als Strom (Durchreichen durch die API); schließt die Verbindung am Ende selbst."""
-        r = self._request("GET", key, stream=True)
-        if r.status_code != 200:
+    def stream(self, key: str, byte_range: str | None = None) -> tuple[Iterator[bytes], dict]:
+        """Objekt als Strom (Durchreichen durch die API); schließt die Verbindung am Ende selbst. Mit `byte_range`
+        (`bytes=0-99`) nur der Ausschnitt; ob es ihn gab, sagt `content-range` in den Kopfzeilen."""
+        r = self._request("GET", key, headers={"range": byte_range} if byte_range else None, stream=True)
+        if r.status_code not in (200, 206):
             r.close()
             if r.status_code == 404:
                 raise FileNotFoundError(key)
+            if r.status_code == 416:
+                raise RangeError(key)
             raise StorageError(f"GetObject {r.status_code}")
 
         def chunks() -> Iterator[bytes]:
@@ -112,7 +141,8 @@ class Client:
             finally:
                 r.close()
 
-        return chunks(), {k: r.headers[k] for k in ("content-type", "content-length") if k in r.headers}
+        return chunks(), {k: r.headers[k] for k in ("content-type", "content-length", "content-range")
+                          if k in r.headers}
 
     def exists(self, key: str) -> bool:
         r = self._request("HEAD", key)

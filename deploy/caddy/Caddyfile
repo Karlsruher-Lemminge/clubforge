@@ -25,7 +25,7 @@
 # Content-Security-Policy der Web-App, Begründung siehe Caddyfile.public. CSP_SYNC und CSP_SYNC_WS setzt compose.yaml
 # aus SYNC_ORIGIN (Standard: https://PUBLIC_HOST:SYNC_PORT).
 (csp_app) {
-	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' {$CSP_SYNC} {$CSP_SYNC_WS} blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' {$CSP_SYNC} {$CSP_SYNC_WS} blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob: data: https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 }
 
 # App (Expo-Web-Export) und API
@@ -34,6 +34,14 @@ https://:{$APP_PORT} {
 	import sicherheit
 	encode zstd gzip
 	# Uploads (Anhänge bis 20 MB) über /api/v1/files, sonst kleine JSON-Anfragen; der Server prüft zusätzlich selbst
+	# Videos: die Quelle vom Handy, die Grenze je Verein prüft die API (videos.max_bytes)
+	@videos path /api/v1/files/videos
+	handle @videos {
+		request_body {
+			max_size 1100MB
+		}
+		reverse_proxy api:8000
+	}
 	@uploads path /api/v1/files /api/v1/files/*
 	handle @uploads {
 		request_body {

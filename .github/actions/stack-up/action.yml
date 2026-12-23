@@ -25,6 +25,16 @@ runs:
         cache-from: type=gha,scope=image
         cache-to: type=gha,scope=image,mode=max
 
+    # Dienst `video` (Videos im Chat): Server plus ffmpeg, eigener Tag wie in compose.yaml
+    - name: Video-Image bauen
+      uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+      with:
+        context: .
+        target: video
+        load: true
+        tags: clubforge:dev-video
+        cache-from: type=gha,scope=image
+
     # Server-Tests laufen im Ziel `test` (Laufzeit-Server plus pytest); Compose baut es hier nicht noch einmal
     - name: Test-Image bauen
       uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
@@ -81,8 +91,8 @@ runs:
       run: |
         set -euo pipefail
         # s3: VaultS3 für Anhänge (Profil s3, gen-env.sh schaltet es im Testmodus ein)
-        # mailpit gehört zum Profil tools; als genannter Dienst startet Compose ihn trotzdem
-        $COMPOSE up -d --no-build postgres zitadel-api zitadel-login zitadel-bootstrap migrate powersync api worker pdfrender caddy s3 mailpit
+        # mailpit und video gehören zu eigenen Profilen; als genannte Dienste startet Compose sie trotzdem
+        $COMPOSE up -d --no-build postgres zitadel-api zitadel-login zitadel-bootstrap migrate powersync api worker pdfrender video caddy s3 mailpit
 
     - name: Auf den Stack warten
       shell: bash

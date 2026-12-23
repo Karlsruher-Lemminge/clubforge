@@ -34,13 +34,14 @@ import {
   toggleLines,
   toggleMark,
   unblockMember,
+  videoSeconds,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
 
-import { useAllTerms, useModule } from '../club-config';
+import { useAllTerms, useClubConfig, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useAttachmentsEnabled } from '../attachment-context';
 import { ApiError } from '../auth/types';
@@ -234,7 +235,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const [fromId, setFromId] = useState<string | null>(null);
   const [jump, setJump] = useState<'idle' | 'loading' | 'gone' | 'offline'>('idle');
   const list = useRef<FlatList<Msg>>(null);
-  const uploads = useUploads();
+  const videosOn = useModule('videos');
+  const maxVideo = videoSeconds(useClubConfig());
+  const uploads = useUploads({ videoSeconds: videosOn ? maxVideo : null });
   const { height: windowHeight } = useWindowDimensions();
   const attachOn = useAttachmentsEnabled();
   const attachments = useConversationAttachments(conversationId);
@@ -272,6 +275,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     setOlderFailed(false);
     setFocused(null);
     setFromId(null);
+    for (const i of uploads.items) if (i.video) uploads.remove(i.key); // verwirft Hochgeladenes, nicht nur die Anzeige
     uploads.clear();
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1217,7 +1221,7 @@ const MessageItem = memo(
                   {body}
                   {card ? <LinkCard messageId={m.id} preview={card} /> : null}
                   {atts?.length && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
-                    <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route' }} />
+                    <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route', video: 'msg-video' }} />
                   ) : null}
                 </View>
                 {meta}

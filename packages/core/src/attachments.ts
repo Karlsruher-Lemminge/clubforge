@@ -5,11 +5,13 @@
 import { type Locale, type Msg, msg, translate } from './i18n';
 
 export type AttachmentOwner = 'event' | 'occurrence' | 'message' | 'news_post' | 'member';
-export type AttachmentKind = 'image' | 'file' | 'gpx';
+export type AttachmentKind = 'image' | 'file' | 'gpx' | 'video';
+/** Stand eines Videos: Der Server wandelt es nach dem Senden um, vorher lässt es sich nicht abrufen. */
+export type VideoStatus = 'pending' | 'ok' | 'failed' | 'too_long';
 /** Bild: `preview` (≤ 512 px) und `full` (≤ 2048 px, beim Herunterladen das Original, falls behalten); Profilbild: `128` und `512`; Datei/GPX: `full`. */
 export type FileVariant = 'full' | 'preview' | '512' | '128';
 
-/** Antwort von `POST /api/v1/files` */
+/** Antwort von `POST /api/v1/files` und `POST /api/v1/files/videos` */
 export interface UploadResult {
   file_id: string;
   kind: AttachmentKind;
@@ -53,6 +55,7 @@ export const ATTACH_LIMITS = {
 export const ACCEPT_IMAGES = '.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif';
 export const ACCEPT_FILES = '.pdf,.zip,.docx,.xlsx,.pptx,.odt,.ods,.doc,.xls,.gpx';
 export const ACCEPT_ALL = `${ACCEPT_IMAGES},${ACCEPT_FILES}`;
+export const ACCEPT_VIDEOS = '.mp4,.m4v,.mov,.webm,.mkv,.3gp,video/mp4,video/quicktime,video/webm,video/x-matroska,video/3gpp';
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|gif|heic|heif|hif)$/i;
 export const looksLikeImage = (name: string, mime?: string | null): boolean =>
@@ -166,9 +169,11 @@ export function originalProblem(bytes: number, head?: Uint8Array | null): Msg | 
 
 const VIDEO_EXT = /\.(mp4|m4v|mov|webm|avi|mkv|3gp)$/i;
 
+export const looksLikeVideo = (name: string, mime?: string | null): boolean => /^video\//.test(mime ?? '') || VIDEO_EXT.test(name);
+
 /** Dateiarten, die der Server sicher abweist; bei Unklarem entscheidet er (er prüft den Inhalt, nicht den Namen). */
 export function checkUploadType(name: string, mime?: string | null): Msg | null {
-  if (/^video\//.test(mime ?? '') || VIDEO_EXT.test(name)) return msg('attachments.err.video');
+  if (looksLikeVideo(name, mime)) return msg('attachments.err.video');
   if (looksLikeImage(name, mime) || /\.gpx$/i.test(name) || /^text\/xml/.test(mime ?? '')) return null;
   return /^(audio|image|text)\//.test(mime ?? '') ? msg('attachments.err.type') : null;
 }
@@ -181,6 +186,60 @@ export function checkUploadSize(name: string, size: number, mime?: string | null
   if (size <= 0) return msg('attachments.err.empty');
   if (looksLikeImage(name, mime)) return size > imageMax ? msg('attachments.err.imageTooBig', { max: Math.round(imageMax / 1024 / 1024) }) : null;
   if (size > ATTACH_LIMITS.fileBytes) return msg('attachments.err.fileTooBig');
+  return null;
+}
+
+// ------------------------------------------------------------------------------------------------- Videos
+
+/** „0:28“, „4:05“ */
+export function fmtClock(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Größte Quelle zur erlaubten Dauer, wie `videos.max_bytes` auf dem Server. */
+export const videoMaxBytes = (seconds: number): number => Math.min(1024, Math.max(200, seconds * 20)) * 1024 * 1024;
+
+/** Hinweis zu einem Video, das der Server sicher abweisen würde; `ms` null = Dauer unbekannt, dann entscheidet er. */
+export function checkVideo(size: number, ms: number | null, maxSeconds: number): Msg | null {
+  // eine Sekunde Spielraum wie beim Umwandeln: „30 Sekunden“ am Handy sind oft 30,4
+  if (ms !== null && ms > (maxSeconds + 1) * 1000) return msg('attachments.err.videoTooLong', { duration: fmtClock(ms), max: fmtClock(maxSeconds * 1000) });
+  if (size > videoMaxBytes(maxSeconds)) return msg('attachments.err.videoTooBig', { max: Math.round(videoMaxBytes(maxSeconds) / 1024 / 1024) });
+  return null;
+}
+
+/**
+ * Dauer in Millisekunden aus dem Kopf einer MP4- oder MOV-Datei (`moov`/`mvhd`), ohne sie zu dekodieren: Das kann nicht
+ * jeder Browser, und bei Handys steht der Kopf oft am Ende der Datei. null = unbekannt (WebM, beschädigt).
+ */
+export async function videoDuration(size: number, read: (from: number, to: number) => Promise<Uint8Array>): Promise<number | null> {
+  let at = 0;
+  let end = size;
+  for (let boxes = 0; boxes < 500 && at + 8 <= end; boxes++) {
+    const b = await read(at, Math.min(at + 40, end));
+    if (b.length < 8) return null;
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const u64 = (i: number) => v.getUint32(i) * 2 ** 32 + v.getUint32(i + 4);
+    const type = String.fromCharCode(...b.subarray(4, 8));
+    let length = v.getUint32(0);
+    let header = 8;
+    if (length === 1 && b.length >= 16) {
+      length = u64(8);
+      header = 16;
+    } else if (length === 0) length = end - at; // reicht bis zum Ende
+    if (length < header) return null;
+    if (type === 'moov') {
+      end = Math.min(end, at + length);
+      at += header;
+    } else if (type === 'mvhd') {
+      const long = b[header] === 1;
+      const pos = header + (long ? 20 : 12);
+      if (b.length < pos + (long ? 12 : 8)) return null;
+      const scale = v.getUint32(pos);
+      const ms = scale ? ((long ? u64(pos + 4) : v.getUint32(pos + 4)) / scale) * 1000 : 0;
+      return ms > 0 && ms < 1e9 ? ms : null;
+    } else at += length;
+  }
   return null;
 }
 
@@ -226,12 +285,13 @@ export function limiter(max: number): <T>(job: () => Promise<T>) => Promise<T> {
 
 /**
  * Vorschau einer Nachricht ohne Text (Chat-Liste, Antwort-Zitat), wie `attachment_preview` auf dem Server:
- * „📷 Foto“, „📷 3 Fotos“, „📎 Datei“, „📎 3 Anhänge“. `kinds` kommt als Liste oder als `group_concat` (Komma).
+ * „📷 Foto“, „📷 3 Fotos“, „🎬 Video“, „📎 Datei“, „📎 3 Anhänge“. `kinds` kommt als Liste oder als `group_concat` (Komma).
  */
 export function attachmentPreview(kinds: readonly string[] | string | null | undefined, locale: Locale = 'de'): string | null {
   const list = (typeof kinds === 'string' ? kinds.split(',') : (kinds ?? [])).filter(Boolean);
   if (!list.length) return null;
-  const key = list.every((k) => k === 'image') ? 'chat.preview.photo' : 'chat.preview.file';
+  const all = (kind: string) => list.every((k) => k === kind);
+  const key = all('image') ? 'chat.preview.photo' : all('video') ? 'chat.preview.video' : 'chat.preview.file';
   return translate(locale, key, { count: list.length });
 }
 
@@ -244,11 +304,14 @@ const UPLOAD_ERROR: Record<string, string> = {
   route_too_large: 'attachments.err.points',
   upload_quota: 'attachments.err.quota',
   upload_busy: 'attachments.err.busy',
+  module_disabled: 'attachments.err.off',
 };
+/** Dieselben Codes, wenn es um ein Video geht */
+const VIDEO_ERROR: Record<string, string> = { unsupported_type: 'attachments.err.videoType', module_disabled: 'attachments.err.videoOff', video_too_large: 'attachments.err.videoTooBigNow' };
 
 /** Hinweis zu einem Fehlercode des Upload-Endpunkts (Problem-JSON `code`). */
-export function uploadErrorText(code: string | undefined, status: number): Msg {
-  const key = code ? UPLOAD_ERROR[code] : undefined;
+export function uploadErrorText(code: string | undefined, status: number, video = false): Msg {
+  const key = code ? ((video ? VIDEO_ERROR[code] : undefined) ?? UPLOAD_ERROR[code]) : undefined;
   if (key) return msg(key);
   return status === 0 ? msg('attachments.err.offline') : msg('attachments.err.uploadFailed', { status });
 }

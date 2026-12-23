@@ -138,6 +138,7 @@ stehen; im Log steht „Datei … nicht gelöscht“.
   erkannten Typ. Reicht
   die API die Dateien durch (`CF_S3_PRESIGN=false`), sendet sie zusätzlich `X-Content-Type-Options: nosniff` und eine
   Content-Security-Policy ohne Skripte; bei vorsignierten Adressen sind Typ und Download in der Signatur festgelegt.
+- Videos: siehe [unten](#videos-im-chat-dienst-video).
 
 ## PDF-Vorschau (Dienst `pdfrender`)
 
@@ -149,3 +150,38 @@ tmpfs-Volume, `pdfrender` legt das Bild zurück.
 Läuft `pdfrender` nicht, gibt es keine neuen Vorschauen; alles andere läuft weiter. Der Worker schreibt dann einmal „PDF-Vorschau
 aus: Dienst pdfrender läuft nicht“ ins Log, `check.sh` meldet es im Abschnitt „Anhänge“. Starten mit
 `docker compose up -d pdfrender`; offene Vorschauen holt der Worker danach nach.
+
+## Videos im Chat (Dienst `video`)
+
+Mitglieder können kurze Videos in den Chat stellen. Der Server wandelt jedes in ein Format um, das alle Geräte abspielen
+(MP4, H.264, höchstens 720p und 30 Bilder je Sekunde), und entfernt dabei Aufnahmeort und Gerätedaten. Das Original wird
+danach gelöscht. **Standardmäßig ist das aus**, weil es Rechenzeit und Speicher braucht. Einschalten in zwei Schritten:
+
+```bash
+cd /opt/clubforge/deploy
+sudo -u clubforge ./videos.sh              # Dienst einrichten; --cpus 1.5 begrenzt die Kerne selbst
+```
+
+Danach schaltet ein Vereins-Admin **Verwaltung › Module › Videos** ein. Solange der Dienst nicht läuft, lässt sich das Modul
+nicht einschalten, die Verwaltung nennt den Grund.
+
+| Einstellung | Wo | Standard |
+|---|---|---|
+| Höchstdauer | Verwaltung › Standardwerte › Videos | 30 Sekunden (10 bis 300) |
+| Gleichzeitig umwandeln | ebenda | 1 (bis 4) |
+| Kerne für den Dienst | `CF_VIDEO_CPUS` in `.env`, setzt `videos.sh` | höchstens zwei, einer bleibt für den Rest frei |
+| Arbeitsspeicher für den Dienst | `CF_VIDEO_MEM` in `.env` | `2g`; ein 4K-Video braucht rund 400 MB |
+
+- **Dauer**: Das Umwandeln läuft im Hintergrund, der Chat zeigt so lange „Video wird umgewandelt“. Datenbank und API gehen
+  bei der Rechenzeit vor. Weitere Videos warten in der Schlange.
+- **Größe**: Die Quelle darf je nach Höchstdauer 200 MB bis 1 GB groß sein (bei 30 Sekunden 600 MB). So viel Platz braucht
+  der Server beim Umwandeln je Video vorübergehend auf der Platte (Volume `video`). Im Object Storage bleibt nur das
+  Ergebnis; es zählt zum Speicher der Person.
+- **Eigener Reverse Proxy** vor Caddy: Er muss Uploads bis 1,1 GB auf `/api/v1/files/videos` durchlassen, ohne sie erst
+  ganz zwischenzuspeichern.
+- **Abschottung** wie bei `pdfrender`: ohne Netz, ohne Zugangsdaten, schreibgeschützt, ohne Rechte, eigener Benutzer.
+  ffmpeg steckt in einem eigenen Image (Tag `<Version>-video`, rund 450 MB), das nur zieht, wer Videos einrichtet;
+  `update.sh` aktualisiert es mit.
+- **Ausfall**: Läuft der Dienst nicht, bietet die App keine Videos an, wartende wandelt er nach dem Start um. `check.sh`
+  meldet es im Abschnitt „Anhänge“; starten mit `docker compose up -d video`.
+- **Wieder abschalten**: `./videos.sh --remove`. Vorhandene Videos bleiben abspielbar.

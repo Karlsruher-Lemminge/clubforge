@@ -438,6 +438,8 @@ const attachment = new Table(
     sort: column.integer,
     created_by: column.text,
     created_at: column.text,
+    video_status: column.text,
+    duration_ms: column.integer,
   },
   { indexes: { owner: ['owner_type', 'owner_id'] } },
 );

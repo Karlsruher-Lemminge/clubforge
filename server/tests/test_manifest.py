@@ -59,7 +59,7 @@ def test_defaults_are_todays_branding(cfg):
     assert m["modules"] == [x for x in club_config.MODULES
                             if x not in club_config.unavailable() and x not in club_config.DEFAULT_OFF]
     assert "integrations" not in m["modules"] and "gcal" not in m["modules"]
-    assert m["unavailable"] == ([] if settings.s3.enabled else ["attachments"])
+    assert m["unavailable"] == sorted(club_config.unavailable())
     assert m["min_app_version"] == "0.7.0"  # Mindestens die App mit der Login-Vermittlung
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
 

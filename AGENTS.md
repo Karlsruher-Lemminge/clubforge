@@ -219,7 +219,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   hängen Dateien sofort an, nur Bilder mit Schalter warten auf „Anhängen“ (`pick({ hold: true })`, dann `uploaded`). Die
   nicht gesendete Fassung verwirft die App (`DELETE /files/uploads/{file_id}`), sonst liefe das Kontingent voll.
 - Speicher je Person (`files.person_gb` in der Vereinskonfiguration, Standard 2 GB): `files._quota` summiert alle Zeilen in
-  `file` einer Person, ohne Unterschied nach Art. Neue Medien (Video) laufen über `file` und zählen damit mit; liegt etwas
+  `file` einer Person, ohne Unterschied nach Art. Neue Medien laufen wie Videos über `file` und zählen damit mit; liegt etwas
   zusätzlich zu `size` in S3 (wie `original_size`), gehört es in die Summe. Kein eigenes Limit je Medienart daneben.
 - Bucket-Schlüssel wie `message_reaction`: `attachment` und `route` übernehmen `conversation_id`, `rudel_id`,
   `participant_ids`, `aud_*` und `in_window` ihres Besitzers per Trigger (`cf_attachment_scope`); Änderungen am
@@ -361,6 +361,15 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   keine Antwort, S3 weg → wieder `pending` (`preview_attempts`, nach 3 `failed`); `rendering` über 10 min wird
   freigegeben. Ohne Lebenszeichen beansprucht der Worker nichts und meldet das einmal im Log; `check.sh` prüft es.
   Neue Geheimnisse oder Netz für `pdfrender` sind tabu; was er braucht, kommt über das Volume.
+- Videos (Migration `0050`, F-CHAT-03 AK7): Modul `videos` (Standard aus, braucht `attachments` und den Dienst `video`,
+  sonst in `unavailable`), Konfiguration `videos` = `{max_seconds, parallel}`. `POST /files/videos` streamt die Quelle
+  nach S3 (Variante `source`), ohne sie zu lesen. Erst wenn sie an einer Nachricht hängt, holt `videos.loop` (Worker)
+  sie über das Volume `video` zum Dienst (`clubforge/videoconv.py`, ffmpeg, Regeln wie `pdfrender`, nur Standardbibliothek)
+  und legt `full` (MP4) und `preview` ab; `source` fällt weg. `attachment.video_status` ist im Sync
+  (`pending`/`ok`/`failed`/`too_long`), `file.video_status` kennt zusätzlich `converting`. Abspielen per Range über
+  dieselben kurzlebigen Adressen. App: `useUploads({ videoSeconds })` (nur im Chat), `ui/video.tsx`; nativ spielt das
+  System ab, kein weiteres natives Modul. Grenzen stehen doppelt: `club_config.Videos` und `VIDEO_*` in core,
+  `videos.max_bytes` und `videoMaxBytes`.
 - `0025` ist rein ergänzend (an `0024` gekettet).
 
 ### Datenschutz (Migration `0027`)

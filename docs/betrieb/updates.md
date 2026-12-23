@@ -54,6 +54,8 @@ Ein normales `update.sh`. Neu und optional:
   und `.ttf` unter `deploy/branding/fonts` (von Git ignoriert: die Schrift gehört dem Verein, nicht ins gemeinsame Image), danach in der Verwaltung
   unter Verein › Marke wählbar. `update.sh` übernimmt `compose.yaml` (Variablen im Dienst `api`) und die Caddyfiles
   (`font-src 'self'` für `/datenschutz` und `/konto-loeschen`). Für die Anmeldeseite `BRAND_FONT=fonts/<schnitt>.ttf`.
+- **Videos im Chat**: `./videos.sh` richtet den Dienst ein, danach Verwaltung › Module › Videos ([Anhänge](anhaenge.md#videos-im-chat-dienst-video)).
+  Ohne diesen Schritt ändert sich nichts. Ein eigener Reverse Proxy vor Caddy muss dafür größere Uploads durchlassen.
 
 ## Von 0.5.2 auf die nächste Version
 

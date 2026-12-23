@@ -167,8 +167,15 @@
         "label": "Link previews",
         "help": "Title and image for links in chats. The club server fetches the linked page for this, including links in direct messages; the page learns that someone in the club shared it, but not who",
         "off": "New links get no preview. Existing previews stay."
+      },
+      "videos": {
+        "label": "Videos",
+        "help": "Short videos in chats. The club server converts them, which takes a lot of computing time and storage (off by default). Set the maximum length under “Defaults”",
+        "off": "New videos are not possible. Existing ones can still be played."
       }
-    }
+    },
+    "unavailableVideo": "Not available on this server: the video conversion service is not running. Your technical team can set it up.",
+    "needsAttachments": "Needs the “Attachments” module."
   },
   "legal": {
     "subtitle": "Details on the public pages Privacy and Delete account",
@@ -784,7 +791,13 @@
     "personGb": "Storage per person in GB",
     "personGbHelp": "Covers everything a person has uploaded: images, originals, files, routes and the profile picture. Deleted files count until they are finally removed. With a smaller value, existing files stay; new uploads work again once the person is below the limit.",
     "personGbSaved": "Storage per person: {count} GB.",
-    "personGbInvalid": "Please enter a whole number from {min} to {max}."
+    "personGbInvalid": "Please enter a whole number from {min} to {max}.",
+    "videos": "Videos",
+    "videosHelp": "The server converts every video. Longer videos and more at the same time need more computing time and storage; how much the server provides is set by your technical team. Videos count towards the storage per person.",
+    "videoSeconds": "Maximum length in seconds",
+    "videoParallel": "Convert at the same time",
+    "videoInvalid": "Please enter a whole number from {min} to {max}.",
+    "videosSaved": "Saved: videos up to {max} seconds"
   },
   "gcal": {
     "subtitle": "Copy {events} into the club’s calendars automatically",

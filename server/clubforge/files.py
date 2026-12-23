@@ -13,8 +13,10 @@ hochladende Person). `attachment.add` hängt sie danach an einen Besitzer, auch 
   `route.status = failed` (F-EVT-11 AK6), neu geschrieben: Gespeichert wird nie, was hochgeladen wurde.
 - PDF: die Vorschau der ersten Seite rendert der Worker (`make_previews`, pdftoppm mit Zeit-, Speicher- und
   Größenlimit, ohne Shell), danach `attachment.has_preview`; scheitert es, bleibt die Datei ohne Vorschau.
-- Ausliefern: nur neu kodierte Bilder (WebP) inline, alles andere als Download mit dem erkannten Typ; durchgereicht
-  zusätzlich mit `nosniff` und einer CSP ohne Skripte (Review: XSS auf dem App-Ursprung).
+- Ausliefern: nur neu kodierte Bilder (WebP) und umgewandelte Videos (MP4) inline, alles andere als Download mit dem
+  erkannten Typ; durchgereicht zusätzlich mit `nosniff` und einer CSP ohne Skripte (Review: XSS auf dem App-Ursprung).
+- Videos (nur im Chat, Modul `videos`): eigener Weg in `videos.py`. Gespeichert ist zuerst die Quelle, die niemand
+  abrufen kann; der Worker lässt sie im Dienst `video` umwandeln, danach gibt es `full` (MP4) und `preview`.
 - Mengen: Bilder bis 25 Megapixel, höchstens zwei gleichzeitig in Arbeit; je Person höchstens 50 nicht angehängte
   Uploads bzw. 200 MB in 24 Stunden.
 - Download: `GET /files/{id}/url` liefert eine 5 Minuten gültige URL ohne Header: vorsigniert zum S3-Endpunkt
@@ -36,6 +38,7 @@ import threading
 import time
 import warnings
 from collections import deque
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -44,7 +47,7 @@ from uuid import UUID
 
 import anyio
 from fastapi import APIRouter, Request
-from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.responses import RedirectResponse, Response, StreamingResponse
 from PIL import Image, ImageOps, JpegImagePlugin, UnidentifiedImageError
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
@@ -59,7 +62,7 @@ from .db import engine, tx
 from .errors import Problem, say
 from .ids import stable, uuid7
 from .outbox import emit
-from .storage import Client, StorageError
+from .storage import Client, RangeError, StorageError
 
 log = logging.getLogger("clubforge.files")
 router = APIRouter(prefix="/api/v1")
@@ -70,10 +73,12 @@ GB = 1024 * 1024 * 1024
 MAX_PIXELS = 25_000_000  # Schutz vor Dekompressionsbomben, geprüft an der Größe im Kopf vor dem Dekodieren
 FULL_PX, PREVIEW_PX, AVATAR_PX = 2048, 512, (512, 128)
 URL_TTL = 300  # SPEC.md § 8.7: 5 Minuten
+VIDEO_TTL = 3600  # der Player holt Ausschnitte nach, auch nach einer Pause oder beim Springen
 ORPHAN_AFTER = timedelta(days=7)  # nie angehängt: Zeit für die Offline-Warteschlange
 IMAGE_SLOTS = 2  # Bilder und GPX gleichzeitig in Arbeit (Speicher)
 SLOT_WAIT_S = 30  # so lange wartet ein Upload auf einen freien Platz, danach 503
 QUOTA_FILES, QUOTA_BYTES, QUOTA_WINDOW = 50, 200 * 1024 * 1024, timedelta(hours=24)  # nicht angehängte Uploads
+QUOTA_VIDEOS = 10  # für Videos statt der 200 MB, die schon eine Quelle überschreitet
 # Abgelehnte Uploads kosten Rechenzeit, legen aber keine Zeile an: eigenes Limit je Person (je API-Prozess)
 FAILED_MAX, FAILED_WINDOW_S = 30, 15 * 60
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
@@ -81,7 +86,9 @@ warnings.simplefilter("error", Image.DecompressionBombWarning)  # über MAX_PIXE
 _image_slots = threading.BoundedSemaphore(IMAGE_SLOTS)
 _upload_slots: anyio.Semaphore | None = None  # im Event-Loop: Warten belegt keinen Faden des Threadpools
 _failed: dict[UUID, deque[float]] = {}
-CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+CSP = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
+INLINE = ("image/webp", "video/mp4")  # erzeugt der Server selbst; alles andere nur als Download
+RANGE = re.compile(r"^bytes=(\d+-\d*|-\d+)$")
 
 # Grenzen je Besitzer (SPEC.md F-CHAT-03 AK7, F-EVT-10 AK1, F-EVT-11 AK1, F-NEWS-01 AK1)
 LIMITS = {"message": 10, "event": 10, "occurrence": 10, "news_post": 20, "member": 1}
@@ -353,21 +360,24 @@ def _store(file_id: UUID, variants: dict[str, tuple[bytes, str]]) -> None:
             c.put(object_key(file_id, variant), data, mime)
 
 
-def _quota(conn: Connection, member: UUID, size: int) -> None:
+def _quota(conn: Connection, member: UUID, size: int, video: bool = False) -> None:
     """Nicht angehängte Uploads der letzten 24 Stunden (Anhängen gibt das Kontingent wieder frei) und alles, was die
     Person insgesamt gespeichert hat, auch angehängt und bis zum endgültigen Löschen (sonst entgeht man der Grenze durch
     Anhängen oder durch Anhängen und Löschen der Nachricht).
 
     Die Grenze je Person (`club_config.person_gb`) gilt über alles zusammen, gleich welche Art, welcher Weg und welche
     Qualität: Neue Medienarten kommen als Zeile in `file` und zählen damit von selbst; was zusätzlich zu `size` liegt
-    (wie `original_size`), gehört in die Summe. Nicht gezählt werden nur kleine Vorschaubilder."""
-    n, recent, stored = conn.execute(text("""
-        SELECT count(*) FILTER (WHERE open), coalesce(sum(size) FILTER (WHERE open), 0), coalesce(sum(size), 0)
-        FROM (SELECT f.size + coalesce(f.original_size, 0) AS size, f.created_at > now() - :w AND f.purge_after IS NULL
+    (wie `original_size`), gehört in die Summe. Nicht gezählt werden nur kleine Vorschaubilder. Ein Video zählt bis zum
+    Umwandeln mit der Größe der Quelle."""
+    n, recent, videos, stored = conn.execute(text("""
+        SELECT count(*) FILTER (WHERE open AND NOT video), coalesce(sum(size) FILTER (WHERE open AND NOT video), 0),
+               count(*) FILTER (WHERE open AND video), coalesce(sum(size), 0)
+        FROM (SELECT f.kind = 'video' AS video, f.size + coalesce(f.original_size, 0) AS size,
+                             f.created_at > now() - :w AND f.purge_after IS NULL
                              AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id) AS open
               FROM file f WHERE f.uploaded_by = :m AND f.purpose <> 'link_preview') x"""),
         {"m": member, "w": QUOTA_WINDOW}).one()
-    if n >= QUOTA_FILES or recent + size > QUOTA_BYTES:
+    if (videos >= QUOTA_VIDEOS) if video else (n >= QUOTA_FILES or recent + size > QUOTA_BYTES):
         raise Problem(429, "upload_quota", "Zu viele Uploads ohne Anhang in den letzten 24 Stunden, bitte später "
                                            "noch einmal versuchen")
     gb = club_config.person_gb(club_config.load(conn))
@@ -377,10 +387,10 @@ def _quota(conn: Connection, member: UUID, size: int) -> None:
                                                  "ältere Anhänge", max=gb))
 
 
-def _check_quota(member: UUID, size: int) -> None:
+def _check_quota(member: UUID, size: int, video: bool = False) -> None:
     """Vorab, ohne Sperre: spart die Verarbeitung, wenn das Kontingent schon aufgebraucht ist."""
     with tx(member) as conn:
-        _quota(conn, member, size)
+        _quota(conn, member, size, video)
 
 
 def _failed_recent(member: UUID) -> int:
@@ -489,15 +499,15 @@ def _insert_file(member: UUID, file_id: UUID, purpose: str, size: int, info: dic
     route = info["route"]
     with tx(member) as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('file_upload'), hashtext(:m))"), {"m": str(member)})
-        _quota(conn, member, size + (info.get("original_size") or 0))
+        _quota(conn, member, size + (info.get("original_size") or 0), info["kind"] == "video")
         conn.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, width, height,
                                                key_base, variants, route, preview_status, original_mime,
-                                               original_size)
+                                               original_size, video_status)
                              VALUES (:id, :by, :k, :pu, :m, :s, :n, :w, :h, :kb, CAST(:v AS jsonb),
-                                     CAST(:r AS jsonb), :ps, :om, :os)"""),
+                                     CAST(:r AS jsonb), :ps, :om, :os, :vs)"""),
                      {"id": file_id, "by": member, "k": info["kind"], "pu": purpose, "m": info["mime"],
                       "ps": info.get("preview_status"), "om": info.get("original_mime"),
-                      "os": info.get("original_size"),
+                      "os": info.get("original_size"), "vs": info.get("video_status"),
                       "s": size, "n": info["name"], "w": info["width"], "h": info["height"],
                       "kb": object_key(file_id, "").rstrip("/"), "v": _json(sorted(info["variants"])),
                       "r": _json({**route, "had_timestamps": info["had_timestamps"]}) if route else None})
@@ -510,6 +520,8 @@ def _json(v) -> str | None:
 def _variants(a) -> tuple[str, ...]:
     if a.owner_type == "link_preview":
         return ("preview",)
+    if a.kind == "video":  # bis zum Umwandeln gibt es nichts abzurufen, auch die Quelle nicht
+        return ("full", "preview") if a.video_status == "ok" else ()
     if a.kind == "image":
         return ("512", "128") if a.owner_type == "member" else ("full", "preview")
     # PDF mit Vorschau der ersten Seite; Zeilen ohne die Spalte (Prüfansicht der Moderation) nur das Original
@@ -532,7 +544,8 @@ def _url_sig(fid: UUID, variant: str, download: bool, exp: int, name: str) -> st
 
 def _visible_attachment(p, attachment_id: UUID):
     with tx(p.member_id) as conn:
-        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview, original_mime
+        a = conn.execute(text("""SELECT id, file_id, owner_type, kind, mime, name, has_preview, original_mime,
+                                        video_status
                                  FROM attachment WHERE id = :a"""), {"a": attachment_id}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Anhang nicht gefunden")
@@ -540,6 +553,8 @@ def _visible_attachment(p, attachment_id: UUID):
 
 
 def file_url(a, variant: str, download: bool) -> tuple[str, datetime]:
+    if a.kind == "video" and a.video_status != "ok":
+        raise Problem(409, "video_not_ready", "Das Video ist noch nicht umgewandelt oder ließ sich nicht umwandeln")
     if variant not in _variants(a):
         raise Problem(422, "invalid_variant", "Diese Variante gibt es für den Anhang nicht")
     mime = a.mime
@@ -547,12 +562,14 @@ def file_url(a, variant: str, download: bool) -> tuple[str, datetime]:
     original = getattr(a, "original_mime", None) if download and variant == "full" else None
     if original:
         variant, mime = "original", original
-    exp = int(time.time()) + URL_TTL
-    if settings.s3.presign:  # alles außer Bildern als Download mit dem erkannten Typ (wie `raw`)
+    ttl = VIDEO_TTL if a.kind == "video" and not download and variant == "full" else URL_TTL
+    exp = int(time.time()) + ttl
+    if settings.s3.presign:  # alles außer Bildern und Videos als Download mit dem erkannten Typ (wie `raw`)
         # auch die Vorschau eines PDF ist ein WebP
         image = not original and (a.kind == "image" or variant == "preview")
-        url = Client().presigned_get(object_key(a.file_id, variant), URL_TTL,
-                                     filename=a.name if download or not image else None,
+        inline = image or a.kind == "video"
+        url = Client().presigned_get(object_key(a.file_id, variant), ttl,
+                                     filename=a.name if download or not inline else None,
                                      content_type=None if image else mime)
     else:
         q = {"f": str(a.file_id), "v": variant, "d": int(download), "exp": exp, "n": a.name,
@@ -593,25 +610,28 @@ def redirect(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", do
 
 
 @router.get("/files/{attachment_id}/raw")
-def raw(attachment_id: UUID, f: UUID, v: str, d: int, exp: int, n: str, sig: str):
+def raw(request: Request, attachment_id: UUID, f: UUID, v: str, d: int, exp: int, n: str, sig: str):
     """Durchreichen ohne Anmeldung, aber nur mit gültiger, kurzlebiger Signatur aus `/url` (wie eine vorsignierte
-    S3-URL: die Rechte wurden beim Ausstellen geprüft). Inline nur die neu kodierten Bilder (WebP), alles andere als
-    Download; immer mit `nosniff` und einer CSP ohne Skripte."""
+    S3-URL: die Rechte wurden beim Ausstellen geprüft). Inline nur die neu kodierten Bilder (WebP) und Videos (MP4),
+    alles andere als Download; immer mit `nosniff` und einer CSP ohne Skripte. Ausschnitte (`Range`) braucht der Player
+    zum Springen, Safari spielt ohne sie gar nicht ab."""
     _need_s3()
     if exp < time.time() or not hmac.compare_digest(sig.encode(), _url_sig(f, v, bool(d), exp, n).encode()):
         raise Problem(403, "forbidden", "Der Link ist abgelaufen")
+    wanted = request.headers.get("range", "").replace(" ", "")
     try:
-        chunks, headers = Client().stream(object_key(f, v))
+        chunks, headers = Client().stream(object_key(f, v), wanted if RANGE.match(wanted) else None)
     except FileNotFoundError:
         raise Problem(404, "not_found", "Datei nicht gefunden") from None
+    except RangeError:
+        return Response(status_code=416)
     mime = headers.get("content-type", "application/octet-stream")
     hdrs = {"cache-control": "private, max-age=300", "x-content-type-options": "nosniff",
             "content-security-policy": CSP}
-    if "content-length" in headers:
-        hdrs["content-length"] = headers["content-length"]
-    if d or mime != "image/webp":
+    hdrs |= {"accept-ranges": "bytes", **{k: headers[k] for k in ("content-length", "content-range") if k in headers}}
+    if d or mime not in INLINE:
         hdrs["content-disposition"] = f"attachment; filename*=UTF-8''{quote(n, safe='')}"
-    return StreamingResponse(chunks, media_type=mime, headers=hdrs)
+    return StreamingResponse(chunks, 206 if "content-range" in headers else 200, media_type=mime, headers=hdrs)
 
 
 # ---------------------------------------------------------------- Commands
@@ -688,6 +708,8 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
         raise Problem(409, "conflict", "Die Datei ist schon angehängt")
     if (f.purpose == "avatar") != (cmd.owner_type == "member"):
         raise Problem(422, "invalid_command", "Profilbilder gehören zum Mitglied, andere Dateien nicht")
+    if f.kind == "video" and cmd.owner_type != "message":
+        raise Problem(422, "invalid_command", "Videos gibt es nur im Chat")
     _owner_check(conn, actor, cmd.owner_type, cmd.owner_id, adding=True)
     have = conn.execute(text("""SELECT count(*) AS n, count(*) FILTER (WHERE kind = 'gpx') AS gpx,
                                        count(*) FILTER (WHERE kind = 'image') AS img
@@ -704,12 +726,13 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
     elif cmd.owner_type == "news_post" and f.kind == "image" and have.img >= MAX_NEWS_IMAGES:
         raise Problem(422, "too_many_images", say("detail.max_images", "Höchstens {max} Bilder", max=MAX_NEWS_IMAGES))
     conn.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name, width,
-                                                 height, has_preview, sort, created_by, original_mime)
-                         VALUES (:id, :f, :t, :o, :k, :m, :s, :n, :w, :h, :p, :sort, :by, :om)"""),
+                                                 height, has_preview, sort, created_by, original_mime,
+                                                 video_status)
+                         VALUES (:id, :f, :t, :o, :k, :m, :s, :n, :w, :h, :p, :sort, :by, :om, :vs)"""),
                  {"id": cmd.id, "f": f.id, "t": cmd.owner_type, "o": cmd.owner_id, "k": f.kind, "m": f.mime,
                   "s": f.size, "n": f.name, "w": f.width, "h": f.height,
                   "p": "preview" in f.variants or f.purpose == "avatar", "sort": have.n, "by": actor,
-                  "om": f.original_mime})
+                  "om": f.original_mime, "vs": f.video_status})
     out: dict = {"id": str(cmd.id)}
     if f.kind == "gpx" and f.route:
         rid = stable("route", cmd.id)
@@ -860,17 +883,19 @@ _ERR_REASONS = re.compile(r"^(Zeitlimit|keine Ausgabe|pdftoppm endete mit -?\d{1
 _ERR_MAX = 200
 
 
-def _xdir(name: str) -> int:
-    return os.open(PDF_DIR / name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+def _xdir(root: Path, name: str) -> int:
+    return os.open(root / name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
 
 
-def _xdirs() -> tuple[int, int]:
+def _xdirs(root: Path | None = None) -> tuple[int, int]:
+    """`in` und `out` des Austauschverzeichnisses, ohne Angabe von pdfrender (`videos.py` nutzt dieselben Helfer)."""
+    root = root or PDF_DIR
     try:
-        din = _xdir("in")
+        din = _xdir(root, "in")
     except OSError:
         raise PreviewRetry("Austauschverzeichnis fehlt oder ist ungültig") from None
     try:
-        return din, _xdir("out")
+        return din, _xdir(root, "out")
     except OSError:
         os.close(din)
         raise PreviewRetry("Austauschverzeichnis fehlt oder ist ungültig") from None
@@ -883,28 +908,34 @@ def _xunlink(name: str, dfd: int) -> None:
         pass
 
 
-def _xread(name: str, dfd: int, limit: int) -> bytes | None:
-    """Ergebnis von pdfrender lesen: nur eine gewöhnliche Datei bis `limit` Bytes; fehlt sie, `None`."""
+def _xopen(name: str, dfd: int, limit: int) -> int | None:
+    """Ergebnis eines Dienstes öffnen: nur eine gewöhnliche Datei bis `limit` Bytes; fehlt sie, `None`."""
     try:
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
     except FileNotFoundError:
         return None
     except OSError:  # Symlink (ELOOP) o. ä.
         raise pdfrender.RenderError("unerwartete Ausgabe") from None
-    try:
-        st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > limit:
-            raise pdfrender.RenderError("unerwartete Ausgabe")
-        with os.fdopen(os.dup(fd), "rb") as f:
-            data = f.read(limit + 1)
-        if len(data) > limit:
-            raise pdfrender.RenderError("unerwartete Ausgabe")
-        return data
-    finally:
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_size > limit:
         os.close(fd)
+        raise pdfrender.RenderError("unerwartete Ausgabe")
+    return fd
 
 
-def _xwrite(name: str, dfd: int, data: bytes) -> None:
+def _xread(name: str, dfd: int, limit: int) -> bytes | None:
+    """Wie `_xopen`, gleich mit Inhalt."""
+    fd = _xopen(name, dfd, limit)
+    if fd is None:
+        return None
+    with os.fdopen(fd, "rb") as f:
+        data = f.read(limit + 1)
+    if len(data) > limit:
+        raise pdfrender.RenderError("unerwartete Ausgabe")
+    return data
+
+
+def _xwrite(name: str, dfd: int, data: bytes | Iterable[bytes]) -> None:
     _xunlink(name, dfd)
     try:
         fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dfd)
@@ -912,9 +943,10 @@ def _xwrite(name: str, dfd: int, data: bytes) -> None:
         raise PreviewRetry("Austauschdatei belegt") from None
     try:
         os.fchmod(fd, 0o644)  # unabhängig von der umask für pdfrender (andere UID) lesbar
-        view = memoryview(data)
-        while view:
-            view = view[os.write(fd, view):]
+        for chunk in (data,) if isinstance(data, bytes) else data:
+            view = memoryview(chunk)
+            while view:
+                view = view[os.write(fd, view):]
     finally:
         os.close(fd)
 
@@ -1006,12 +1038,12 @@ def make_previews(batch: int = 5) -> int:
     return n
 
 
-def cleanup_previews() -> None:
+def cleanup_previews(root: Path | None = None) -> None:
     """Beim Start des Worker-Fadens: eigene Reste im Austauschverzeichnis (abgebrochene Übergaben) entfernen. Nur
     Einträge direkt in `in`/`out`, über Verzeichnis-Deskriptoren: zeigt `in` als Symlink woandershin, passiert
     nichts."""
     try:
-        dirs = _xdirs()
+        dirs = _xdirs(root)
     except PreviewRetry:
         return
     for dfd in dirs:

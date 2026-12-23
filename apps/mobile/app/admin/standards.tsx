@@ -2,7 +2,7 @@
  * Verwaltung › Standardwerte (SPEC-plattform § 4.2): Vorbelegung neuer Termine und die Standardkanäle der
  * Benachrichtigungen für diesen Verein. Was eine Person selbst eingestellt hat, geht weiter vor.
  */
-import { type Channels, dmHistoryForNew, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '@clubforge/core';
+import { type Channels, dmHistoryForNew, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS, parseWithin, VIDEO_PARALLEL, VIDEO_SECONDS, videoParallel, videoSeconds } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -33,6 +33,7 @@ export default function AdminDefaults() {
   const a = useAdminAction();
   const [ev, setEv] = useState(eventDefaultsOf(cfg));
   const attachments = useModule('attachments');
+  const videosOn = useModule('videos');
   const [gb, setGb] = useState(String(personGb(cfg)));
   const newGb = parsePersonGb(gb);
   const [rules, setRules] = useState<Record<string, Channels>>({});
@@ -212,6 +213,56 @@ export default function AdminDefaults() {
           </View>
         </Section>
       ) : null}
+      {videosOn ? <VideoDefaults a={a} /> : null}
     </AdminPage>
+  );
+}
+
+/** Videos im Chat: Höchstdauer und gleichzeitige Umwandlungen; nur bei eingeschaltetem Modul. */
+function VideoDefaults({ a }: { a: ReturnType<typeof useAdminAction> }) {
+  const { t: tr } = useI18n();
+  const cfg = useClubConfig();
+  const [seconds, setSeconds] = useState(String(videoSeconds(cfg)));
+  const [parallel, setParallel] = useState(String(videoParallel(cfg)));
+  useEffect(() => {
+    setSeconds(String(videoSeconds({ videos: cfg.videos })));
+    setParallel(String(videoParallel({ videos: cfg.videos })));
+  }, [cfg.videos]);
+  const max = parseWithin(seconds, VIDEO_SECONDS);
+  const n = parseWithin(parallel, VIDEO_PARALLEL);
+  const same = max === videoSeconds(cfg) && n === videoParallel(cfg);
+  const field = (testID: string, label: string, value: string, set: (v: string) => void, ok: boolean, range: { min: number; max: number }) => (
+    <View style={{ width: 280, maxWidth: '100%' }}>
+      <TextField
+        testID={testID}
+        errorTestID={`${testID}-error`}
+        label={label}
+        value={value}
+        onChangeText={set}
+        maxLength={3}
+        keyboardType="number-pad"
+        inputMode="numeric"
+        error={ok ? null : tr('admin.defaults.videoInvalid', range)}
+      />
+    </View>
+  );
+  return (
+    <Section title={tr('admin.defaults.videos')} testID="video-defaults">
+      <View style={{ gap: 12 }}>
+        <Hint>{tr('admin.defaults.videosHelp')}</Hint>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+          {field('def-video-seconds', tr('admin.defaults.videoSeconds'), seconds, setSeconds, max !== null, { min: VIDEO_SECONDS.min, max: VIDEO_SECONDS.max })}
+          {field('def-video-parallel', tr('admin.defaults.videoParallel'), parallel, setParallel, n !== null, { min: VIDEO_PARALLEL.min, max: VIDEO_PARALLEL.max })}
+        </View>
+        <SaveBar>
+          <Button
+            testID="def-video-save"
+            label={tr('common.save')}
+            disabled={a.busy || max === null || n === null || same}
+            onPress={() => max !== null && n !== null && void a.save('videos', { max_seconds: max, parallel: n }, tr('admin.defaults.videosSaved', { max }))}
+          />
+        </SaveBar>
+      </View>
+    </Section>
   );
 }

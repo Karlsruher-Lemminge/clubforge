@@ -1311,7 +1311,7 @@ class FakeS3:
             raise OSError("S3 nicht erreichbar")
         self.deleted.append(key)
 
-    def stream(self, key: str):
+    def stream(self, key: str, byte_range: str | None = None):
         data, mime = self.objects[key]
         return iter([data]), {"content-type": mime, "content-length": str(len(data))}
 
@@ -1383,7 +1383,7 @@ def test_raw_headers_block_scripts(monkeypatch):
     from clubforge.main import app
 
     api = TestClient(app)
-    csp = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+    csp = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
     a = SimpleNamespace(id=uuid7(), file_id=fid, kind="gpx", owner_type="message", mime="application/gpx+xml",
                         name="runde.gpx")
     u = urlsplit(files.file_url(a, "full", False)[0])

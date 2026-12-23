@@ -18,6 +18,7 @@ services:
   api: *cg
   worker: *cg
   pdfrender: *cg
+  video: *cg
   web: *cg
   caddy: *cg
   seed:
