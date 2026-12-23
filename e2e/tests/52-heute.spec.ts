@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { gotoHome, login, openApp, ownerSql, PERSONAS, synced } from './helpers';
+import { gotoHome, login, loginMail, openApp, ownerSql, PERSONAS, swapSession, synced } from './helpers';
 
 /**
  * Startseite „Heute“ und Reiter „Verein“: antworten in der Zeile, „Rückgängig“ ohne Spur auf dem Server, dasselbe ohne Netz
@@ -230,6 +230,111 @@ test('Heute: abmelden ohne Netz fragt nach, statt die Antwort zu verwerfen', asy
   }
 });
 
+/** Zusagen eines Termins je Person. */
+const given = async (f: Fixture) =>
+  Object.fromEntries((await ownerSql<{ email: string; status: string }>('SELECT m.email, c.status FROM commitment c JOIN member m ON m.id = c.member_id WHERE c.occurrence_id = $1', [f.occ])).map((r) => [r.email, r.status]));
+const alsoOle = async (f: Fixture) =>
+  ownerSql(`INSERT INTO rudel_membership (id, rudel_id, member_id, role) VALUES (gen_random_uuid(), $1, $2, 'member')`, [f.rudel, await memberId(PERSONAS.ole)]);
+
+test('Personenwechsel im selben Browser: Ungesendetes von Mia geht nie als Ole raus und bleibt liegen', async ({ browser }) => {
+  test.setTimeout(240_000);
+  await ownerSql('DELETE FROM login_attempt');
+  const queued = await makeEvent();
+  const held = await makeEvent(95);
+  for (const f of [queued, held]) await alsoOle(f);
+  const { ctx, page, setOffline } = await openApp(browser, 'mia', undefined, true);
+  try {
+    await gotoHome(page);
+    await expect(page.getByTestId(`answer-${held.occ}`)).toBeVisible({ timeout: 60_000 });
+    setOffline!(true);
+    // Eine Antwort liegt schon als Command in der Warteschlange, die andere noch mit „Rückgängig“
+    await page.getByTestId(`answer-${queued.occ}-going`).click();
+    await expect(page.getByTestId(`answer-${queued.occ}`)).toHaveCount(0, { timeout: 20_000 });
+    await page.getByTestId(`answer-${held.occ}-declined`).click();
+    await expect(page.getByTestId(`answer-${held.occ}-undo`)).toBeVisible();
+    await page.goto('about:blank');
+    setOffline!(false);
+
+    // Ole meldet sich mit dem Link aus der Mail an, ohne dass Mia sich abgemeldet hat
+    const since = Date.now();
+    const asked = await ctx.request.post('/api/v1/auth/email/start', { data: { email: PERSONAS.ole, client: 'web', next: '/' }, headers: { 'X-CF-CSRF': '1' } });
+    expect(asked.status()).toBe(202);
+    const link = new URL(/https?:\/\/\S+\/api\/v1\/auth\/email\/link\?t=[A-Za-z0-9_-]+/.exec(await loginMail(PERSONAS.ole, since))![0]);
+    // Langsames Netz: Mias Daten sind offen, bevor feststeht, dass die Sitzung jetzt Ole gehört
+    await page.route('**/api/v1/auth/token', async (r) => {
+      await new Promise((done) => setTimeout(done, 2500));
+      await r.continue().catch(() => undefined);
+    });
+    await page.goto(link.pathname + link.search);
+    await page.locator('#login-confirm').click();
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
+    await synced(page);
+    await past(page);
+    for (const f of [queued, held]) expect(await given(f)).toEqual({});
+    // Ole ist selbst noch gefragt, seine Antwort zählt für ihn
+    await page.getByTestId(`answer-${queued.occ}-declined`).click({ timeout: 60_000 });
+    await expect.poll(() => given(queued), { timeout: 30_000 }).toEqual({ [PERSONAS.ole]: 'declined' });
+
+    // Wieder Mia: Beides geht jetzt raus, je einmal und als Mia
+    await swapSession(ctx, 'mia');
+    await page.goto('/');
+    await expect.poll(() => given(queued), { timeout: 60_000 }).toEqual({ [PERSONAS.ole]: 'declined', [PERSONAS.mia]: 'going' });
+    await expect.poll(() => given(held), { timeout: 30_000 }).toEqual({ [PERSONAS.mia]: 'declined' });
+  } finally {
+    setOffline!(false);
+    await ctx.close();
+  }
+});
+
+test('Personenwechsel in einem anderen Tab: der offene Tab sendet nichts als Ole und wechselt zu Ole', async ({ browser }) => {
+  const f = await makeEvent();
+  await alsoOle(f);
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await gotoHome(page);
+    await expect(page.getByTestId(`answer-${f.occ}`)).toBeVisible({ timeout: 60_000 });
+    await swapSession(ctx, 'ole');
+    await page.getByTestId(`answer-${f.occ}-going`).click();
+    await expect(page.getByTestId(`answer-${f.occ}-undo`)).toBeVisible();
+    // Nach der Frist lehnt der Server ab; die App öffnet danach die Daten von Ole, der noch gefragt ist
+    await past(page);
+    await expect(page.getByTestId(`answer-${f.occ}-going`)).toBeVisible({ timeout: 60_000 });
+    expect(await given(f)).toEqual({});
+    await swapSession(ctx, 'mia');
+    await page.goto('/');
+    await expect.poll(() => given(f), { timeout: 60_000 }).toEqual({ [PERSONAS.mia]: 'going' });
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Heute: die Rückfrage beim Abmelden endet mit der Sitzung, die nächste Person bekommt sie nicht', async ({ browser }) => {
+  const f = await makeEvent();
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  try {
+    await gotoHome(page);
+    await expect(page.getByTestId(`answer-${f.occ}`)).toBeVisible({ timeout: 60_000 });
+    let ended = false;
+    await page.route('**/api/v1/commands/**', (r) =>
+      ended ? r.fulfill({ status: 401, contentType: 'application/problem+json', body: JSON.stringify({ code: 'session_revoked' }) }) : r.abort(),
+    );
+    await page.getByTestId(`answer-${f.occ}-going`).click();
+    await page.getByTestId('logout').click();
+    await expect(page.getByTestId('logout-unsent')).toBeVisible({ timeout: 15_000 });
+    // Der Server beendet Mias Sitzung, während die Rückfrage offen ist
+    ended = true;
+    await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 60_000 });
+    await page.unroute('**/api/v1/commands/**');
+    // Ole meldet sich an, ohne dass die Seite neu lädt (Sitzung aus einem anderen Tab)
+    await swapSession(ctx, 'ole');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.locator('[data-testid="nav-heute"]:visible')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('logout-unsent')).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('Kalender: „Ohne Antwort“ zeigt nur offene Termine; die alte Adresse öffnet „Heute“', async ({ browser }) => {
   const f = await makeEvent();
   const { ctx, page } = await openApp(browser, 'mia');
@@ -271,6 +376,23 @@ test('„Alle offenen“ filtert auch, wenn der Kalender zweispaltig ist', async
     // Einmalig: danach gilt wieder die eigene Wahl
     await page.getByTestId('filter-all').click();
     await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'false');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('„Alle offenen“ frisch geladen aus der Ansicht „Woche“: Liste ab heute mit Filter', async ({ browser }) => {
+  const all: Fixture[] = [];
+  for (let i = 0; i < 4; i++) all.push(await makeEvent(90 + i * 5));
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  try {
+    await expect(page.getByTestId('week-view')).toBeVisible();
+    await page.goto('/');
+    await page.getByTestId('answers-all').click({ timeout: 60_000 });
+    await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('week-view')).toHaveCount(0);
+    for (const f of all) await expect(page.getByTestId(`occ-${f.occ}`)).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-testid^="occ-"][role="button"]').first()).toBeInViewport();
   } finally {
     await ctx.close();
   }
@@ -336,5 +458,28 @@ test('Heute: der Hinweis zur neuen Aufteilung bleibt weggeklickt, auch auf einem
     await second.ctx.close();
   } finally {
     await ownerSql(`UPDATE member_setting SET dismissed_hints = '[]'::jsonb WHERE member_id = $1`, [mia]);
+  }
+});
+
+test('Neu im Verein: Neuigkeit einer blockierten Person zugeklappt, „Wichtig“ bleibt', async ({ browser }) => {
+  const [mia, tom] = [await memberId(PERSONAS.mia), await memberId(PERSONAS.tom)];
+  const stamp = Date.now();
+  const rows = await ownerSql<{ id: string }>(
+    `INSERT INTO news_post (id, title, body, audience, published, published_at, author_id, important, pinned_until)
+     SELECT gen_random_uuid(), t.title, 'Fiktiver Text', 'club', true, now(), $1, t.imp, now() + interval '1 day'
+       FROM (VALUES ($2::text, false), ($3::text, true)) t(title, imp) RETURNING id, important`,
+    [tom, `E2E still ${stamp}`, `E2E wichtig ${stamp}`],
+  );
+  await ownerSql('INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (gen_random_uuid(), $1, $2)', [mia, tom]);
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await gotoHome(page);
+    await expect(page.getByTestId(`news-${rows[1].id}`)).toContainText(`E2E wichtig ${stamp}`, { timeout: 60_000 });
+    await expect(page.getByTestId(`news-${rows[0].id}`)).toHaveText('Neuigkeit einer blockierten Person');
+    await expect(page.getByTestId('home')).not.toContainText(`E2E still ${stamp}`);
+  } finally {
+    await ctx.close();
+    await ownerSql('DELETE FROM member_block WHERE member_id = $1 AND blocked_member_id = $2', [mia, tom]);
+    await ownerSql('DELETE FROM news_post WHERE id = ANY($1)', [rows.map((r) => r.id)]);
   }
 });

@@ -102,7 +102,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'session_revoked', 'single_choice', 'source_none', 'storage_error', 'token_exchange_failed', 'token_expired', 'token_missing',
   'token_reused', 'too_large', 'too_many_attachments', 'too_many_images', 'too_many_options', 'too_many_participants', 'too_many_records',
   'too_many_routes', 'unauthenticated', 'unknown_command', 'unreachable', 'unsupported_schema', 'unsupported_type', 'upload_busy',
-  'upload_quota', 'value_missing',
+  'upload_quota', 'value_missing', 'wrong_member',
 ]);
 
 /** Routen als Vorlage, nie mit IDs (`/termin/[id]`); diag-log.test.ts vergleicht sie mit den Dateien unter app/. */
@@ -122,7 +122,7 @@ export const ROUTES: ReadonlySet<string> = new Set([
 export const ERROR_TYPES: ReadonlySet<string> = new Set([
   'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError', 'AggregateError', 'InternalError',
   'AbortError', 'NetworkError', 'NotAllowedError', 'NotFoundError', 'NotSupportedError', 'InvalidStateError', 'QuotaExceededError', 'SecurityError',
-  'TimeoutError', 'DataCloneError', 'CodedError', 'ApiError', 'ClubError', 'MsgError', 'SessionRevokedError',
+  'TimeoutError', 'DataCloneError', 'CodedError', 'ApiError', 'ClubError', 'MsgError', 'SessionRevokedError', 'WrongMemberError',
 ]);
 
 /** Bereich der API: erstes Stück hinter `/api/v1/`, ohne den Rest der Adresse. */

@@ -405,3 +405,36 @@ export async function fillReportLimit(persona: Persona) {
 export async function clearReportLimit() {
   await ownerSql('DELETE FROM report WHERE comment = $1', [LIMIT_MARK]);
 }
+
+// ---------------------------------------------------------------- Anmelde-Mails (Mailpit)
+
+export const MAILPIT = process.env.CF_MAILPIT_URL ?? '';
+
+interface MailSummary {
+  ID: string;
+  Created: string;
+}
+
+/** Text der neuesten Anmelde-Mail an `to`, die nach `since` eingegangen ist. */
+export async function loginMail(to: string, since: number, timeout = 60_000): Promise<string> {
+  expect(MAILPIT, 'CF_MAILPIT_URL fehlt (Mailpit gehört zum Testsystem, deploy/compose.yaml)').not.toBe('');
+  const query = encodeURIComponent(`subject:"Dein Anmelde-Link" to:${to}`);
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const res = await fetch(`${MAILPIT}/api/v1/search?query=${query}`);
+    const { messages } = (await res.json()) as { messages: MailSummary[] };
+    const fresh = messages.find((m) => Date.parse(m.Created) >= since - 1000);
+    if (fresh) {
+      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh.ID}`)).json()) as { Text: string };
+      return msg.Text;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`Keine Anmelde-Mail an ${to} in Mailpit`);
+}
+
+/** Der Browser gehört ab jetzt einer anderen Person: Cookies ihrer gespeicherten Sitzung statt der bisherigen. */
+export async function swapSession(ctx: BrowserContext, persona: Persona) {
+  await ctx.clearCookies();
+  await ctx.addCookies((JSON.parse(fs.readFileSync(authFile(persona), 'utf8')) as { cookies: Parameters<BrowserContext['addCookies']>[0] }).cookies);
+}

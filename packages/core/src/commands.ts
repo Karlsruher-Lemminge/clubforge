@@ -310,6 +310,14 @@ export async function commitAnswers(db: AbstractPowerSyncDatabase, me: string, b
   });
 }
 
+/**
+ * Vor dem Schließen der Datenbank (Vereinswechsel): offene Antworten übernehmen und senden. Ohne Netz bleiben sie als
+ * Commands liegen und gehen beim nächsten Öffnen raus.
+ */
+export async function settleAnswers(db: AbstractPowerSyncDatabase, me: string, timeoutMs: number): Promise<void> {
+  if (await commitAnswers(db, me).catch(() => 0)) await queueSent(db, timeoutMs).catch(() => false);
+}
+
 /** Wartet, bis alle Commands beim Server sind (true), höchstens `timeoutMs` (false: Es liegt noch etwas auf dem Gerät). */
 export async function queueSent(db: AbstractPowerSyncDatabase, timeoutMs: number): Promise<boolean> {
   const end = Date.now() + timeoutMs;

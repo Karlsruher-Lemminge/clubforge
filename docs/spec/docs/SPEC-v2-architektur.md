@@ -139,7 +139,8 @@ Beides wäre bei 400 Nutzer:innen Overkill.
    - **Fachlich abgelehnt** (`4xx` mit RFC-9457-`code`): Transaktion trotzdem abschließen (sonst blockiert die Queue), Grund in `command_result`. Sobald die Queue leer ist, übernimmt PowerSync den Serverstand und **setzt die optimistische Änderung automatisch zurück**. Die App zeigt den Grund.
    - **Vorübergehend** (Netzfehler, `5xx`, `429`, `401` mit erfolgreicher Token-Erneuerung): erneut versuchen mit Backoff, Reihenfolge bleibt.
 4. Der Server ist idempotent: Derselbe Idempotency-Key liefert dasselbe Ergebnis, ohne die Änderung zu wiederholen (Tabelle `command_log`). Die Antwort hält er 30 Tage, danach nur Status und Code; die Zeile mit dem Key löscht er nach 180 Tagen (mindestens die längste Sitzung, die App verliert ihre Warteschlange mit der Sitzung). Commands, deren Key (UUIDv7) älter als diese Frist ist, lehnt er mit `410 command_expired` ab, statt sie womöglich ein zweites Mal auszuführen; gelöscht wird eine Zeile erst, wenn auch ihr Key so alt ist (Betrieb: Verzeichnis der Löschfristen).
-5. Die App kennzeichnet Objekte mit offenem Command als „wartet auf Verbindung“ bzw. „wird bestätigt …“ (NF-OFF-B2).
+5. **Personenwechsel**: Die lokale Datenbank gehört einer Person, das Cookie im Browser kann inzwischen einer anderen gehören. Die App verbindet erst, wenn die Sitzung dieselbe Person bestätigt (oder kein Netz da ist). Das Web nennt die Person zusätzlich mit jedem Command (`X-CF-Member`); weicht sie von der Sitzung ab, führt der Server nichts aus und antwortet `409 wrong_member`. App und Desktop vergleichen die Person selbst mit ihrem Token, bevor sie senden (kein eigener Header, sonst scheiterte die Desktop-App an der CORS-Prüfung älterer Server). Der Command bleibt in der Warteschlange und geht mit der nächsten Sitzung dieser Person raus. Ohne Kopfzeile (ältere Apps) prüft der Server nur die Sitzung.
+6. Die App kennzeichnet Objekte mit offenem Command als „wartet auf Verbindung“ bzw. „wird bestätigt …“ (NF-OFF-B2).
 
 Ob PowerSync den Serverstand wie beschrieben über abgelehnte optimistische Änderungen legt, bestätigt der Spike (Aufgabe S6 in [`UMSETZUNG-B.md`](UMSETZUNG-B.md)).
 
@@ -205,7 +206,7 @@ Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Text
 
 **Offline**: Lokale Daten bleiben lesbar, auch wenn das Access-Token abgelaufen ist (NF-OFF-B1); Commands warten in der Queue. Ist beim Wiederverbinden auch das Refresh-Token abgelaufen, meldet sich die Person neu an. Ist es **dieselbe** Person, wird die Queue danach gesendet, sonst verworfen.
 
-**Abmelden**: Sitzung beenden (`POST /auth/logout`), lokale Datenbank, Tokens und Push-Registrierung des Vereins löschen. Die Zitadel-Sitzung endet über den End-Session-Endpunkt.
+**Abmelden**: Sitzung beenden (`POST /auth/logout`), lokale Datenbank, Tokens und Push-Registrierung des Vereins löschen. Die Zitadel-Sitzung endet über den End-Session-Endpunkt. Ist der Server nicht erreichbar, bleibt im Web das HttpOnly-Cookie stehen: Die App merkt sich die Sitzung, die enden soll, nimmt sie nicht mehr an und holt das Abmelden beim nächsten Start nach; eine neue Anmeldung (andere Sitzung) ist davon nicht betroffen.
 
 **Zitadel**: Die Native-Applikation (PKCE, öffentlicher Client) gibt es schon ab Phase 1, nicht erst in Phase 5 (SPEC.md § 8.1). Erlaubte Rückleitung: `org.clubforge.app:/oauth/<host>`.
 

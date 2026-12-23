@@ -4,7 +4,7 @@
  * PKCE-Prüfwert einlöst. Das Refresh-Token liegt im Schlüsselbund des Systems. Rotation strikt single-flight wie nativ
  * (Reuse-Detection beendet sonst die Sitzung).
  */
-import { type AccessToken, base64Url, diag, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
+import { type AccessToken, base64Url, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders } from '@clubforge/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
@@ -138,10 +138,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
     getToken,
     restore: getToken,
     onSessionRevoked,
-    async headers(): Promise<Record<string, string>> {
-      const t = await getToken();
-      return t ? { Authorization: `Bearer ${t.token}` } : {};
-    },
+    headers: async (member) => ownHeaders(await getToken(), member),
     login: (method) => flow.login(method),
     startEmail: (email) => flow.startEmail(email),
     verifyEmail: (email, code) => flow.verifyEmail(email, code),

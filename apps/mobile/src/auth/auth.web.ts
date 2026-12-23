@@ -11,6 +11,51 @@ import { ApiError, type AuthClient, type AuthTarget, fetchJson } from './types';
 /** Antworten, nach denen die Sitzung des Cookies nicht mehr gilt (gesperrt, abgelaufen, widerrufen). */
 const ENDED = new Set(['session_revoked', 'session_expired', 'invalid_session']);
 
+/**
+ * Abmelden ohne Netz: Das HttpOnly-Cookie kann nur der Server löschen. Bis er es getan hat, steht hier die Sitzung, die
+ * enden soll; sie gilt in der App nicht mehr, und der nächste Start holt das Abmelden nach. Eine neue Anmeldung hat eine
+ * andere Sitzung und bleibt davon unberührt.
+ */
+const LEAVING = 'cf-logout-pending';
+/** Zuletzt gesehene Sitzung: Wer die App schon ohne Netz öffnet und sich abmeldet, hat kein Token, das sie nennt. */
+const SESSION = 'cf-session';
+
+const stored = (key: string): string | null => {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null; // Speicher gesperrt
+  }
+};
+const store = (key: string, value: string | null) => {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // Speicher gesperrt: dann gilt das Abmelden nur, bis die Seite neu lädt
+  }
+};
+
+/** Kennung der Sitzung (`sid`) aus dem Access-Token. */
+function sessionOf(t: AccessToken): string | null {
+  try {
+    const part = t.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return (JSON.parse(atob(part)) as { sid?: string }).sid ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Beendet die Sitzung des Cookies; wirft, wenn der Server nicht erreichbar ist. */
+async function endSession(): Promise<void> {
+  const res = await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include', headers: { 'X-CF-CSRF': '1' } });
+  if (res.status >= 500) throw new Error(`Logout: ${res.status}`);
+  store(LEAVING, null);
+  // Auch die Sitzung beim Anbieter beenden (falls er das anbietet); danach landet der Browser wieder auf der Startseite
+  const body = res.status === 200 ? ((await res.json().catch(() => null)) as { end_session_url?: string } | null) : null;
+  if (body?.end_session_url) window.location.assign(body.end_session_url);
+}
+
 /** Nach einem Fehler steht die Fehlerseite in der Adresse: dorthin soll der Login nicht zurückführen. */
 function nextPath(): string {
   const here = window.location.pathname + window.location.search;
@@ -46,14 +91,24 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): A
       throw new Error(`Token: ${res.status}`);
     }
     diag.log('auth.refreshed');
-    return res.json();
+    const t = (await res.json()) as AccessToken;
+    const sid = sessionOf(t);
+    if (sid && stored(LEAVING) === sid) return null;
+    store(LEAVING, null);
+    store(SESSION, sid);
+    return t;
   };
 
   return {
     apiBase: '',
     getToken,
-    restore: getToken,
-    headers: async () => ({ 'X-CF-CSRF': '1' }),
+    async restore() {
+      const t = await getToken();
+      // Nur beim Start nachholen: Das Ende beim Anbieter verlässt die Seite, mitten in einer Anmeldung störte das
+      if (!t && stored(LEAVING)) await endSession().catch(() => undefined);
+      return t;
+    },
+    headers: async (member) => ({ 'X-CF-CSRF': '1', ...(member ? { 'X-CF-Member': member } : {}) }),
     onSessionRevoked,
     async login(method) {
       window.location.assign(oidcStartUrl('', method.id, { client: 'web', next: nextPath() }));
@@ -86,10 +141,8 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): A
       return false; // die Seite wird verlassen
     },
     async logout() {
-      const res = await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include', headers: { 'X-CF-CSRF': '1' } });
-      // Auch die Sitzung beim Anbieter beenden (falls er das anbietet); danach landet der Browser wieder auf der Startseite
-      const body = res.status === 200 ? ((await res.json().catch(() => null)) as { end_session_url?: string } | null) : null;
-      if (body?.end_session_url) window.location.assign(body.end_session_url);
+      store(LEAVING, stored(SESSION));
+      await endSession();
     },
     async apiGet<T>(path: string) {
       return fetchJson<T>(path, { credentials: 'include' });

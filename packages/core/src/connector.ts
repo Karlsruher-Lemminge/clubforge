@@ -21,11 +21,29 @@ export interface AccessToken {
 export interface AuthProvider {
   /** Access-Token oder null, wenn keine Sitzung besteht. Wirft bei Netzfehlern. */
   getToken(): Promise<AccessToken | null>;
-  /** Header für Commands (Bearer in der App, CSRF-Header im Web). */
-  headers(): Promise<Record<string, string>>;
+  /**
+   * Header für Commands (Bearer in der App, CSRF-Header im Web). `member` ist die Person, der die Daten auf dem Gerät
+   * gehören: Das Web nennt sie dem Server, App und Desktop vergleichen selbst mit ihrem Token (`ownHeaders`).
+   */
+  headers(member?: string): Promise<Record<string, string>>;
   apiBase: string;
   /** Sitzung serverseitig beendet (z. B. Austritt): App löscht lokale Daten (SPEC-v2 § 3.5). */
   onSessionRevoked(): void;
+}
+
+/** Die Sitzung gehört inzwischen einer anderen Person als die Daten auf dem Gerät. */
+export const WRONG_MEMBER = 'wrong_member';
+export class WrongMemberError extends Error {
+  constructor() {
+    super(WRONG_MEMBER);
+    this.name = 'WrongMemberError';
+  }
+}
+
+/** Bearer-Header; wirft, wenn das Token einer anderen Person gehört als die Daten, aus denen gesendet wird. */
+export function ownHeaders(t: AccessToken | null, member?: string): Record<string, string> {
+  if (t && member && t.member_id !== member) throw new WrongMemberError();
+  return t ? { Authorization: `Bearer ${t.token}` } : {};
 }
 
 /** Server nicht da (Wartung, Neustart): zusätzlich wachsende Pause, damit die Geräte ihn nicht im Takt bestürmen */
@@ -48,6 +66,7 @@ export const SERVER_ERROR = 'server_error';
  * bisherigen Serverfehler desselben Commands.
  */
 export function shouldRetry(status: number, code: string | null | undefined, failures = 0): boolean {
+  if (code === WRONG_MEMBER) return true; // gehört der Person, deren Daten hier liegen: geht mit ihrer nächsten Sitzung raus
   if (status >= 500) return DOWN.has(status) || failures < MAX_SERVER_ERRORS;
   if (status === 429 && code && FINAL_429.has(code)) return false;
   return RETRY.has(status);
@@ -65,10 +84,10 @@ const outlivesPage = (payload: string) =>
  * Command in der Warteschlange würde; nur eine Anfrage mit `keepalive` überlebt. Die Zeilen bleiben stehen und gehen beim
  * nächsten Start mit demselben Schlüssel noch einmal raus, der Server führt sie nur einmal aus.
  */
-export async function sendHeld(auth: AuthProvider, held: readonly HeldAnswer[]): Promise<void> {
+export async function sendHeld(auth: AuthProvider, me: string, held: readonly HeldAnswer[]): Promise<void> {
   const send = held.filter((h) => h.command_id);
   if (!send.length) return;
-  const headers = await auth.headers();
+  const headers = await auth.headers(me);
   await Promise.allSettled(
     send.map((h) =>
       fetch(`${auth.apiBase}/api/v1/commands/commitment.set`, {
@@ -95,7 +114,12 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
   /** Serverfehler je Command (Idempotency-Key); nur im Speicher, ein Neustart der App versucht es erneut */
   private failures = new Map<string, number>();
 
-  constructor(private readonly auth: AuthProvider) {}
+  /** `me`: Person, der die lokale Datenbank gehört; `onWrongMember` prüft die Sitzung neu, wenn sie jemand anderem gehört. */
+  constructor(
+    private readonly auth: AuthProvider,
+    private readonly me: string,
+    private readonly onWrongMember: () => void = () => undefined,
+  ) {}
 
   /** Pause vor dem nächsten Versuch: 2, 4, 8 … s bis 60 s, mindestens `Retry-After` (Caddy während der Wartung). */
   private async pause(retryAfter: string | null): Promise<void> {
@@ -107,6 +131,11 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
   async fetchCredentials(): Promise<PowerSyncCredentials | null> {
     const t = await this.auth.getToken();
     if (!t) return null;
+    if (t.member_id !== this.me) {
+      // Sonst kämen die Daten der anderen Person in diese Datenbank
+      this.onWrongMember();
+      throw new WrongMemberError();
+    }
     return { endpoint: t.endpoint, token: t.token, expiresAt: new Date(t.expires_at * 1000) };
   }
 
@@ -120,10 +149,14 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         const name = String(op.opData.name);
         const payload = String(op.opData.payload);
         const began = Date.now();
+        const own = await this.auth.headers(this.me).catch((e: unknown) => {
+          if (e instanceof WrongMemberError) this.onWrongMember();
+          throw e;
+        });
         const res = await fetch(`${this.auth.apiBase}/api/v1/commands/${name}`, {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': op.id, ...(await this.auth.headers()) },
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': op.id, ...own },
           body: payload,
           ...(outlivesPage(payload) ? { keepalive: true } : {}),
         });
@@ -137,6 +170,7 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         if (shouldRetry(res.status, body?.code, failed)) {
           if (failed) this.failures.set(op.id, failed);
           diag.log('command.retry', { command: name, status: res.status });
+          if (body?.code === WRONG_MEMBER) this.onWrongMember();
           throw new Error(`Command ${name}: ${res.status}, wird wiederholt`);
         }
         this.down = 0;

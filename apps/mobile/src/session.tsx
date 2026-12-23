@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, settleAnswers } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -25,6 +25,11 @@ type State =
 interface Session {
   state: State;
   auth: AuthClient;
+  /**
+   * Die Sitzung gehört der Person, deren Daten offen sind (oder es gibt kein Netz, das etwas senden könnte). Vorher
+   * wird nichts gesendet: Im selben Browser kann sich inzwischen jemand anderes angemeldet haben.
+   */
+  confirmed: boolean;
   /** Verein dieser Sitzung. */
   club: ClubEntry;
   /** Nach einer Anmeldung über `auth` (Login-Bildschirm): Sitzung mit diesem Mitglied öffnen. */
@@ -73,6 +78,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const fileRef = useRef<string | null>(null);
   const meRef = useRef<string | null>(null);
   const [unsent, setUnsent] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const confirmedRef = useRef(false);
+  const checking = useRef(false);
   const leaving = useRef(false);
   const alive = useRef(true);
   // Stabil halten: Manifest-Updates sollen die Sitzung nicht neu starten
@@ -81,18 +89,23 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const clubsRef = useRef(clubs);
   clubsRef.current = clubs;
 
-  /** Trennt und schließt die Datenbank; `clear` löscht zusätzlich die lokalen Daten. */
-  const release = useCallback((clear: boolean): Promise<void> => {
+  /**
+   * Trennt und schließt die Datenbank. `clear` löscht die lokalen Daten, `send` schickt vorher noch offene Antworten,
+   * `keep` lässt alles liegen: Die Sitzung gehört jemand anderem, Ungesendetes wartet auf die nächste dieser Person.
+   */
+  const release = useCallback((how: 'clear' | 'send' | 'keep'): Promise<void> => {
     const db = dbRef.current;
     const file = fileRef.current;
     const me = meRef.current;
+    const mine = confirmedRef.current;
     dbRef.current = null;
+    confirmedRef.current = false;
     if (!db || !file) return Promise.resolve();
     // Synchron eintragen: ein sofort folgendes Öffnen derselben Datei sieht den Eintrag
     const done = (async () => {
-      if (clear) await db.disconnectAndClear().catch(() => undefined);
+      if (how === 'clear') await db.disconnectAndClear().catch(() => undefined);
       // Eine Antwort mit offenem „Rückgängig“ noch übernehmen und senden; ohne Netz geht sie beim nächsten Öffnen raus
-      else if (me && (await commitAnswers(db, me).catch(() => 0))) await queueSent(db, SEND_WAIT_MS).catch(() => false);
+      else if (how === 'send' && me && mine) await settleAnswers(db, me, SEND_WAIT_MS);
       await db.close().catch(() => undefined);
     })().finally(() => {
       if (closing.get(file) === done) closing.delete(file);
@@ -108,7 +121,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         diag.setOwner(null);
         diag.log(reason ? 'auth.ended' : 'auth.logout');
       } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
-      await release(true);
+      await release('clear');
+      setUnsent(false); // sonst bekäme die nächste Person die Rückfrage und löschte mit ihr das eigene Ungesendete
       clubsRef.current.rememberMember(clubRef.current.host, null);
       setState({ status: 'anonymous', reason });
     },
@@ -130,6 +144,17 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   );
   const auth = authRef.current;
 
+  const switchRef = useRef<() => void>(() => undefined);
+  /** Verbinden, sobald die Sitzung zur offenen Datenbank gehört. */
+  const confirm = useCallback(() => {
+    const [db, me] = [dbRef.current, meRef.current];
+    if (!db || !me || confirmedRef.current) return;
+    confirmedRef.current = true;
+    // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
+    db.connect(new ClubforgeConnector(auth, me, () => switchRef.current()), { crudUploadThrottleMs: 0 });
+    setConfirmed(true);
+  }, [auth]);
+
   const start = useCallback(
     async (me: string) => {
       // Vor dem ersten Eintrag dieser Sitzung: Protokoll einer anderen Person oder eines anderen Vereins löschen
@@ -149,16 +174,40 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       diag.log('db.opened', { ms: Date.now() - began });
       if (dbRef.current !== db) return; // währenddessen abgemeldet oder gewechselt
       await pruneCommandResults(db).catch(() => undefined);
-      // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
       watchSync(db);
-      db.connect(new ClubforgeConnector(auth), { crudUploadThrottleMs: 0 });
       // Messhaken für die E2E-Latenzmessung (e2e/tests/13-latenz-kette.spec.ts); nur mit gesetztem Flag
       if (typeof window !== 'undefined' && (window as unknown as { __CF_DEBUG?: boolean }).__CF_DEBUG) (window as unknown as { __cfdb?: unknown }).__cfdb = db;
       setState({ status: 'ready', me, db });
       clubsRef.current.rememberMember(clubRef.current.host, me);
     },
-    [auth],
+    [],
   );
+
+  /** Die Sitzung gehört `me`: Daten einer anderen Person schließen, ohne etwas davon zu senden, und die eigenen öffnen. */
+  const adopt = useCallback(
+    async (me: string) => {
+      setConfirmed(false);
+      setUnsent(false);
+      if (dbRef.current) setState({ status: 'loading' });
+      await release('keep');
+      await start(me);
+      confirm();
+    },
+    [release, start, confirm],
+  );
+
+  // Der Connector meldet eine fremde Sitzung (Anmeldung in einem anderen Tab): neu fragen, wem sie gehört
+  switchRef.current = () => {
+    if (checking.current || !alive.current) return;
+    checking.current = true;
+    void auth
+      .restore()
+      .then((t) => (t && alive.current && t.member_id !== meRef.current ? adopt(t.member_id) : undefined))
+      .catch(() => undefined)
+      .finally(() => {
+        checking.current = false;
+      });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -169,21 +218,20 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       if (known) await start(known);
       else diag.setOwner(null);
       const token = await auth.restore().catch((e: unknown) => (known ? undefined : Promise.reject(e)));
-      if (cancelled || token === undefined) return; // Netzfehler mit lokalen Daten: weiter offline
+      if (cancelled) return;
+      if (token === undefined) return confirm(); // Netzfehler mit lokalen Daten: weiter offline
       if (!token) {
         // Keine Sitzung (mehr): Waren lokale Daten einer Person offen, gehören sie niemandem mehr und werden gelöscht
         // (nativ hat `wipe` das bei beendeter Sitzung schon getan; im Web fehlt dann z. B. nur das Cookie)
         diag.setOwner(null);
-        await release(!!known);
+        await release(known ? 'clear' : 'keep');
         if (known) {
           endPush();
           clubsRef.current.rememberMember(clubRef.current.host, null);
         }
         setState((s) => (s.status === 'anonymous' ? s : { status: 'anonymous' }));
-      } else if (token.member_id !== known) {
-        await release(false);
-        await start(token.member_id);
-      }
+      } else if (token.member_id !== known) await adopt(token.member_id);
+      else confirm();
     })().catch((e: unknown) => {
       diag.log('db.failed', { error: errorType(e) });
       if (!cancelled) setState({ status: 'anonymous', reason: msg('auth.login.serverDown') });
@@ -191,9 +239,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     return () => {
       cancelled = true;
       alive.current = false;
-      void release(false); // Wechsel oder Ende: Daten bleiben auf dem Gerät
+      void release('send'); // Wechsel oder Ende: Daten bleiben auf dem Gerät
     };
-  }, [auth, start, release, endPush]);
+  }, [auth, start, release, endPush, adopt, confirm]);
 
   /** Offene Antworten übernehmen und alles senden, solange die Sitzung noch gilt. */
   const sendAll = async () => {
@@ -206,11 +254,11 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const value: Session = {
     state,
     auth,
+    confirmed,
     club,
     async signedIn(t) {
       if (state.status === 'ready' && state.me === t.member_id) return;
-      await release(false);
-      await start(t.member_id);
+      await adopt(t.member_id);
     },
     unsent,
     stay: () => setUnsent(false),
@@ -232,7 +280,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       await leavePush(auth, club.host).catch(() => undefined);
       await auth.logout().catch(() => undefined);
       diag.setOwner(null);
-      await release(true);
+      await release('clear');
       await clubs.remove(club.host);
     },
   };

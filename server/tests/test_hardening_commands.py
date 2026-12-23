@@ -224,6 +224,24 @@ def test_idempotency_key_belongs_to_person_and_command(client):
     assert r.status_code == 422 and r.json()["code"] == "invalid_key"
 
 
+def test_command_names_the_owner_of_the_device_data(client):
+    """Personenwechsel im selben Browser: Nennt die App (X-CF-Member) eine andere Person als die Sitzung, passiert
+    nichts, auch der Schlüssel bleibt frei. Ohne Kopfzeile (ältere Apps) wie bisher."""
+    key, payload = uuid7(), {"member_id": str(uuid7())}
+    KEYS.append(key)
+
+    def send(who: UUID, owner: str | None):
+        head = {"Authorization": f"Bearer {token_for(who)}", "Idempotency-Key": str(key)}
+        return client.post("/api/v1/commands/member.unblock", json=payload,
+                           headers=head | ({"X-CF-Member": owner} if owner else {}))
+
+    for owner in (str(MIA), "keine-id"):
+        r = send(TOM, owner)
+        assert r.status_code == 409 and r.json()["code"] == "wrong_member", r.text
+    assert send(MIA, str(MIA).upper()).status_code == 202
+    assert send(MIA, None).status_code == 202
+
+
 # ---------------------------------------------------------------- Zusagen für Dritte (D6)
 
 

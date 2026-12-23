@@ -4,7 +4,7 @@
  */
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
-import { keepStandardDisplay, ownerSql, PERSONAS } from './helpers';
+import { keepStandardDisplay, loginMail, MAILPIT, ownerSql, PERSONAS } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -12,31 +12,6 @@ test.describe.configure({ timeout: 180_000 });
 test.beforeAll(async () => {
   await ownerSql('DELETE FROM login_attempt');
 });
-
-const MAILPIT = process.env.CF_MAILPIT_URL ?? '';
-
-interface MailSummary {
-  ID: string;
-  Created: string;
-}
-
-/** Text der neuesten Anmelde-Mail an `to`, die nach `since` eingegangen ist. */
-async function loginMail(to: string, since: number, timeout = 60_000): Promise<string> {
-  expect(MAILPIT, 'CF_MAILPIT_URL fehlt (Mailpit gehört zum Testsystem, deploy/compose.yaml)').not.toBe('');
-  const query = encodeURIComponent(`subject:"Dein Anmelde-Link" to:${to}`);
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    const res = await fetch(`${MAILPIT}/api/v1/search?query=${query}`);
-    const { messages } = (await res.json()) as { messages: MailSummary[] };
-    const fresh = messages.find((m) => Date.parse(m.Created) >= since - 1000);
-    if (fresh) {
-      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh.ID}`)).json()) as { Text: string };
-      return msg.Text;
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error(`Keine Anmelde-Mail an ${to} in Mailpit`);
-}
 
 async function freshPage(browser: Browser): Promise<Page> {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', baseURL: process.env.CF_BASE_URL });

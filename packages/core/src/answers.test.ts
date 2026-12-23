@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { commitAnswers, type HeldAnswer, holdAnswer, queueSent, setCommitment, undoAnswer } from './commands';
+import { commitAnswers, type HeldAnswer, holdAnswer, queueSent, setCommitment, settleAnswers, undoAnswer } from './commands';
 import { sendHeld } from './connector';
 import { Q_PENDING_ANSWERS } from './queries';
 import { testDb } from './test-db';
@@ -68,17 +68,43 @@ describe('Antwort mit „Rückgängig“', () => {
     const calls: [string, RequestInit][] = [];
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => (calls.push([url, init]), new Response('{}', { status: 202 })));
     await holdAnswer(t.db, OCC, 'declined');
-    const auth = { getToken: async () => null, headers: async () => ({ 'X-CF-CSRF': '1' }), apiBase: '', onSessionRevoked: () => undefined };
-    await sendHeld(auth, t.all<HeldAnswer>(Q_PENDING_ANSWERS));
+    const auth = { getToken: async () => null, headers: async (member?: string) => ({ 'X-CF-CSRF': '1', 'X-CF-Member': member ?? '' }), apiBase: '', onSessionRevoked: () => undefined };
+    await sendHeld(auth, ME, t.all<HeldAnswer>(Q_PENDING_ANSWERS));
     expect(calls).toHaveLength(1);
     const [url, init] = calls[0];
     expect(url).toBe('/api/v1/commands/commitment.set');
-    expect(init).toMatchObject({ method: 'POST', keepalive: true, headers: { 'X-CF-CSRF': '1' } });
+    expect(init).toMatchObject({ method: 'POST', keepalive: true, headers: { 'X-CF-CSRF': '1', 'X-CF-Member': ME } });
     expect(held()).toHaveLength(1); // die Zeile bleibt, falls die Anfrage nicht ankam
     await commitAnswers(t.db, ME); // beim nächsten Start
     const [q] = t.all<{ id: string; payload: string }>('SELECT id, payload FROM command_queue');
     expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe(q.id);
     expect(init.body).toBe(q.payload);
+  });
+
+  it('Vereinswechsel: die offene Antwort geht vor dem Schließen raus, ohne Netz bleibt sie als Command liegen', async () => {
+    const queued = () => queue().length;
+    // Mit Netz: Der Connector leert die Warteschlange, erst danach darf die Datenbank zu
+    const online = Object.assign(Object.create(t.db), {
+      getUploadQueueStats: async () => {
+        const count = queued();
+        await t.db.execute('DELETE FROM command_queue');
+        return { count };
+      },
+    });
+    await holdAnswer(t.db, OCC, 'going');
+    await settleAnswers(online, ME, 5000);
+    expect([held(), queued()]).toEqual([[], 0]);
+
+    const offline = Object.assign(Object.create(t.db), { getUploadQueueStats: async () => ({ count: queued() }) });
+    await holdAnswer(t.db, OCC, 'declined');
+    await settleAnswers(offline, ME, 100);
+    expect(held()).toEqual([]);
+    expect(queue().map((q) => JSON.parse(q.payload))).toEqual([{ occurrence_id: OCC, status: 'declined' }]);
+
+    // Ohne offene Antwort wird nicht gewartet
+    const began = Date.now();
+    await settleAnswers(offline, ME, 5000);
+    expect(Date.now() - began).toBeLessThan(1000);
   });
 
   it('wartet beim Abmelden, bis die Warteschlange leer ist, höchstens bis zur Frist', async () => {

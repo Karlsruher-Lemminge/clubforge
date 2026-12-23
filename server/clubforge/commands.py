@@ -426,7 +426,11 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
 
 @router.post("/{name}")
 def command(name: str, p: CurrentPrincipal, idempotency_key: Annotated[UUID, Header()],
-            payload: Annotated[dict, Body()]) -> JSONResponse:
+            payload: Annotated[dict, Body()], x_cf_member: Annotated[str | None, Header()] = None) -> JSONResponse:
+    """`X-CF-Member` nennt die Person, der die Daten auf dem Gerät gehören. Hat sich im selben Browser inzwischen jemand
+    anderes angemeldet, gehört das Cookie nicht mehr dazu: nichts ausführen, die App behält den Command."""
+    if x_cf_member and x_cf_member.lower() != str(p.member_id):
+        raise Problem(409, "wrong_member", "Diese Änderung gehört zu einer anderen Person")
     status, result = run(name, p.member_id, payload, idempotency_key)
     if status == 202:
         return JSONResponse({"ok": True, "result": result}, status_code=202)
