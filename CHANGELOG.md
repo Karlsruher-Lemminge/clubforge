@@ -16,7 +16,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Fehler melden** unter „Über die App“, auch von der neuen Fehlerseite aus, die einen leeren Bildschirm ersetzt. Vor dem
   Senden steht dort genau, was an die Vereins-Admins geht. Ein ausführliches Protokoll lässt sich einschalten; es bleibt
   auf dem Gerät und endet nach 7 Tagen.
-- **Verwaltung › Fehlerberichte und Verwaltung › System:** gemeldete Fehler und die Versionen im Einsatz, ohne Namen.
+- **Verwaltung › Fehlerberichte und Verwaltung › System:** gemeldete Fehler und die Versionen im Einsatz, ohne Namen
+  und nur in Fünferstufen.
 - **App für den App Store vorbereitet:** Links zu Datenschutz, Hilfe und Nutzungsbedingungen, „Demo ansehen“ und die
   Zustimmung zu den Nutzungsbedingungen vor der ersten Anmeldung (je nach Build).
 - **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
