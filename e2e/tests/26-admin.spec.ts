@@ -174,6 +174,16 @@ test('Anmeldung: Mit aktivem Google lässt sich der Link per Mail nicht abschalt
     await a.page.goto('/admin/anmeldung');
     await expect(a.page.getByTestId('auth-email')).toContainText('Google oder Microsoft ist aktiv', { timeout: 60_000 });
     await expect(a.page.getByTestId('auth-email').getByRole('switch').first()).toBeDisabled();
+    await expect(a.page.getByTestId('auth-email-social-no-smtp')).toHaveCount(0);
+
+    // ohne Mailversand (der Stack hat einen): deutliche Warnung statt des kleinen Hinweises
+    await a.page.route('**/api/v1/admin/auth-providers', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: { ...(await res.json()), smtp: false } });
+    });
+    await a.page.reload();
+    await expect(a.page.getByTestId('auth-email-social-no-smtp')).toContainText('verschickt keine Mails', { timeout: 60_000 });
+    await expect(a.page.getByTestId('auth-email-no-smtp')).toHaveCount(0);
   } finally {
     await ownerSql('DELETE FROM auth_provider WHERE id = $1', [id]);
     await a.ctx.close();

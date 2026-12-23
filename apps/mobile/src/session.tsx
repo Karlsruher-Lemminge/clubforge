@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, type Msg, msg, pruneCommandResults, queueSent } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -14,6 +14,7 @@ import type { AuthClient } from './auth/types';
 import { useClubs } from './clubs/context';
 import { SAME_ORIGIN } from './config';
 import { openDatabase } from './db/powersync';
+import { watchSync } from './diagnostics';
 import { leavePush } from './push';
 
 type State =
@@ -102,6 +103,11 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
 
   const wipe = useCallback(
     async (reason?: Msg) => {
+      // Das nächste Mitglied auf diesem Gerät soll weder Protokoll noch Absturz erben
+      if (alive.current) {
+        diag.setOwner(null);
+        diag.log(reason ? 'auth.ended' : 'auth.logout');
+      } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
       await release(true);
       clubsRef.current.rememberMember(clubRef.current.host, null);
       setState({ status: 'anonymous', reason });
@@ -110,14 +116,24 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   );
 
   const authRef = useRef<AuthClient | null>(null);
+  // Sonst zeigt das Gerät weiter Inhalte, obwohl niemand angemeldet ist. Der Host gehört zu dieser Sitzung: Bis das
+  // Ende ankommt, kann längst ein anderer Verein offen sein
+  const endPush = useCallback(() => {
+    if (authRef.current) void leavePush(authRef.current, clubRef.current.host).catch(() => undefined);
+  }, []);
   authRef.current ??= createAuth(
     { host: club.host, apiBase: SAME_ORIGIN ? '' : clubApiBase(club), manifest: club.manifest },
-    () => void wipe(msg('auth.login.sessionEnded')),
+    () => {
+      endPush();
+      void wipe(msg('auth.login.sessionEnded'));
+    },
   );
   const auth = authRef.current;
 
   const start = useCallback(
     async (me: string) => {
+      // Vor dem ersten Eintrag dieser Sitzung: Protokoll einer anderen Person oder eines anderen Vereins löschen
+      diag.setOwner(logOwner(clubRef.current.host, me));
       // Eine Datei pro Verein und Mitglied: Wer sich auf einem geteilten Gerät anmeldet, sieht nie fremde Daten
       const file = clubDbFilename(clubRef.current, me);
       await closing.get(file); // eine eben geschlossene Sitzung derselben Datei zuerst fertig schließen
@@ -128,10 +144,13 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         dbRef.current = openDatabase(file);
       }
       const db = dbRef.current;
+      const began = Date.now();
       await db.init();
+      diag.log('db.opened', { ms: Date.now() - began });
       if (dbRef.current !== db) return; // währenddessen abgemeldet oder gewechselt
       await pruneCommandResults(db).catch(() => undefined);
       // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
+      watchSync(db);
       db.connect(new ClubforgeConnector(auth), { crudUploadThrottleMs: 0 });
       // Messhaken für die E2E-Latenzmessung (e2e/tests/13-latenz-kette.spec.ts); nur mit gesetztem Flag
       if (typeof window !== 'undefined' && (window as unknown as { __CF_DEBUG?: boolean }).__CF_DEBUG) (window as unknown as { __cfdb?: unknown }).__cfdb = db;
@@ -148,19 +167,25 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     void (async () => {
       // Mitglied bekannt: lokale Daten sofort zeigen, die Anmeldung prüft sich im Hintergrund (auch offline)
       if (known) await start(known);
+      else diag.setOwner(null);
       const token = await auth.restore().catch((e: unknown) => (known ? undefined : Promise.reject(e)));
       if (cancelled || token === undefined) return; // Netzfehler mit lokalen Daten: weiter offline
       if (!token) {
         // Keine Sitzung (mehr): Waren lokale Daten einer Person offen, gehören sie niemandem mehr und werden gelöscht
         // (nativ hat `wipe` das bei beendeter Sitzung schon getan; im Web fehlt dann z. B. nur das Cookie)
+        diag.setOwner(null);
         await release(!!known);
-        if (known) clubsRef.current.rememberMember(clubRef.current.host, null);
+        if (known) {
+          endPush();
+          clubsRef.current.rememberMember(clubRef.current.host, null);
+        }
         setState((s) => (s.status === 'anonymous' ? s : { status: 'anonymous' }));
       } else if (token.member_id !== known) {
         await release(false);
         await start(token.member_id);
       }
-    })().catch(() => {
+    })().catch((e: unknown) => {
+      diag.log('db.failed', { error: errorType(e) });
       if (!cancelled) setState({ status: 'anonymous', reason: msg('auth.login.serverDown') });
     });
     return () => {
@@ -168,7 +193,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       alive.current = false;
       void release(false); // Wechsel oder Ende: Daten bleiben auf dem Gerät
     };
-  }, [auth, start, release]);
+  }, [auth, start, release, endPush]);
 
   /** Offene Antworten übernehmen und alles senden, solange die Sitzung noch gilt. */
   const sendAll = async () => {
@@ -195,7 +220,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       try {
         if (!discard && !(await sendAll().catch(() => false))) return setUnsent(true);
         setUnsent(false);
-        await leavePush(auth).catch(() => undefined);
+        await leavePush(auth, club.host).catch(() => undefined);
         await auth.logout().catch(() => undefined);
         await wipe();
       } finally {
@@ -204,8 +229,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     },
     async removeClub() {
       await sendAll().catch(() => false); // dass Ungesendetes verloren geht, sagt die Rückfrage vorher
-      await leavePush(auth).catch(() => undefined);
+      await leavePush(auth, club.host).catch(() => undefined);
       await auth.logout().catch(() => undefined);
+      diag.setOwner(null);
       await release(true);
       await clubs.remove(club.host);
     },

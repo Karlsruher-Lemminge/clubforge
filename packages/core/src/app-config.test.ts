@@ -1,11 +1,17 @@
 /** Build-Konfiguration der App (apps/mobile/app.config.ts): Angaben, an denen eine Store-Prüfung sonst scheitert. */
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+type Manifest = {
+  NSPrivacyTracking: boolean;
+  NSPrivacyAccessedAPITypes: { NSPrivacyAccessedAPIType: string }[];
+  NSPrivacyCollectedDataTypes: { NSPrivacyCollectedDataType: string; NSPrivacyCollectedDataTypeLinked: boolean; NSPrivacyCollectedDataTypeTracking: boolean; NSPrivacyCollectedDataTypePurposes: string[] }[];
+};
 type Config = {
   name: string;
-  ios: { infoPlist: Record<string, string>; config: { usesNonExemptEncryption: boolean }; privacyManifests: { NSPrivacyAccessedAPITypes: { NSPrivacyAccessedAPIType: string }[] } };
+  ios: { infoPlist: Record<string, string>; config: { usesNonExemptEncryption: boolean }; privacyManifests: Manifest };
   plugins: (string | [string, { ios?: { usePrecompiledModules?: boolean } }])[];
   locales: Record<string, { ios: Record<string, string> }>;
 };
@@ -60,5 +66,22 @@ describe('app.config', () => {
     const c = await build({});
     expect(c.ios.config.usesNonExemptEncryption).toBe(false);
     expect(c.ios.privacyManifests.NSPrivacyAccessedAPITypes.map((t) => t.NSPrivacyAccessedAPIType.replace('NSPrivacyAccessedAPICategory', '')).sort()).toEqual(['DiskSpace', 'FileTimestamp', 'SystemBootTime', 'UserDefaults']);
+  });
+
+  it('nennt die erhobenen Daten: mit der Person verknüpft, nur für die Funktion, kein Tracking', async () => {
+    const m = (await build({})).ios.privacyManifests;
+    expect(m.NSPrivacyTracking).toBe(false);
+    for (const d of m.NSPrivacyCollectedDataTypes) {
+      expect(d).toMatchObject({ NSPrivacyCollectedDataTypeLinked: true, NSPrivacyCollectedDataTypeTracking: false, NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'] });
+    }
+    const types = m.NSPrivacyCollectedDataTypes.map((d) => d.NSPrivacyCollectedDataType.replace('NSPrivacyCollectedDataType', ''));
+    // Schreibweise nach Apples Liste, auch das kleine „or“ in PhotosorVideos
+    expect([...types].sort()).toEqual([
+      'CrashData', 'CustomerSupport', 'DeviceID', 'EmailAddress', 'EmailsOrTextMessages', 'Name', 'OtherDataTypes', 'OtherDiagnosticData',
+      'OtherUserContactInfo', 'OtherUserContent', 'PhoneNumber', 'PhotosorVideos', 'ProductInteraction', 'SearchHistory', 'UserID',
+    ]);
+    // Die Liste zum Ausfüllen von „App Privacy“ muss dasselbe sagen
+    const doc = readFileSync(fileURLToPath(new URL('../../../docs/app-store.md', import.meta.url)), 'utf8');
+    expect([...doc.matchAll(/^\| `(\w+)` \|/gm)].map((x) => x[1]).sort()).toEqual([...types].sort());
   });
 });

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ClubforgeConnector, MAX_SERVER_ERRORS, shouldRetry } from './connector';
+import { diag } from './diag-log';
 
 describe('Connector', () => {
   it('wiederholt vorübergehende Fehler', () => {
@@ -43,5 +44,35 @@ describe('Senden aus einer verborgenen Seite', () => {
     expect(await send(undefined)).toBeFalsy();
     // Der Browser lehnt keepalive über 64 KB ab
     expect(await send('hidden', JSON.stringify({ body: 'ä'.repeat(40_000) }))).toBeFalsy();
+  });
+});
+
+describe('Protokoll des Connectors', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    diag.reset();
+  });
+
+  const run = async (status: number, body: unknown) => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status }));
+    let left = 1;
+    const db = {
+      getNextCrudTransaction: async () =>
+        left-- > 0
+          ? { crud: [{ id: 'k-1', table: 'command_queue', opData: { name: 'message.send', payload: '{"body":"Treffen bei Mia, mia@example.org"}' } }], complete: async () => undefined }
+          : null,
+      writeTransaction: async () => undefined,
+    };
+    const auth = { apiBase: 'https://verein.example.org', headers: async () => ({ Authorization: 'Bearer geheim' }), getToken: async () => null, onSessionRevoked: () => undefined };
+    await new ClubforgeConnector(auth).uploadData(db as never).catch(() => undefined);
+    return diag.lines().map((l) => l.slice(25));
+  };
+
+  it('nennt bei einer Ablehnung Command, Status und Code, nie Inhalt, Meldung oder Adresse', async () => {
+    expect(await run(409, { code: 'capacity_full', detail: 'Kein Platz mehr für Mia' })).toEqual(['command.rejected command=message.send status=409 code=capacity_full']);
+  });
+
+  it('hält einen Aufschub fest', async () => {
+    expect(await run(429, { code: 'rate_limited' })).toEqual(['command.retry command=message.send status=429']);
   });
 });

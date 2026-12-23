@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'org.clubforge'
+version = '1.0.0'
+
+android {
+  namespace "org.clubforge.pushcrypto"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Dieselbe Fassung wie expo-notifications (dort in android/build.gradle)
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+
+  testImplementation 'junit:junit:4.13.2'
+  // android.jar enthält für Unit-Tests nur leere Hüllen von org.json
+  testImplementation 'org.json:json:20240303'
+}

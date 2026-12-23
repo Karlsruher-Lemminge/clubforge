@@ -17,7 +17,7 @@ import secrets
 import time
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
@@ -37,6 +37,7 @@ from .auth import (
     Principal,
     _hash,
     _local_path,
+    client_info,
     create_session,
     issue_access_token,
     oidc,
@@ -200,14 +201,19 @@ def methods() -> list[dict]:
 
 
 SOCIAL_TEMPLATES = frozenset({"google", "microsoft"})
-SOCIAL_HOSTS = frozenset({"accounts.google.com", "login.microsoftonline.com"})  # auch über die Vorlage „generic“
+# auch über die Vorlage „generic“
+SOCIAL_HOSTS = frozenset({"accounts.google.com", "login.microsoftonline.com", "login.microsoftonline.us",
+                          "sts.windows.net", "login.live.com", "www.facebook.com", "facebook.com",
+                          "www.linkedin.com", "linkedin.com", "www.amazon.com", "api.amazon.com"})
 
 
 def mail_required(providers: list[ProviderCfg]) -> bool:
-    """Wer Google oder Microsoft anbietet, muss auch den Link per Mail anbieten: Apple verlangt neben sozialen Konten
-    einen gleichwertigen Weg (App Store 4.8), und nicht jedes Mitglied hat eins."""
+    """Wer Google, Microsoft oder über „generic“ ein anderes soziales Konto (`SOCIAL_HOSTS`) anbietet, muss auch den
+    Link per Mail anbieten: Apple verlangt daneben einen gleichwertigen Weg (App Store 4.8), und nicht jedes
+    Mitglied hat ein solches Konto."""
     return any(p.enabled and p.available and p.type == "oidc"
-               and (p.template in SOCIAL_TEMPLATES or urlsplit(p.issuer or "").hostname in SOCIAL_HOSTS)
+               and (p.template in SOCIAL_TEMPLATES
+                    or (urlsplit(p.issuer or "").hostname or "").rstrip(".") in SOCIAL_HOSTS)
                for p in providers)
 
 
@@ -596,11 +602,12 @@ class RedeemIn(BaseModel):
     device_name: str | None = Field(default=None, max_length=200)
     platform: str | None = Field(default=None, max_length=40)
     app_version: str | None = Field(default=None, max_length=40)
+    os_major: Any = None
 
 
 def native_session_out(member_id: UUID, body: "RedeemIn | object") -> NativeSessionOut:
-    sid, raw = create_session(member_id, "native", getattr(body, "device_name", None),
-                              getattr(body, "platform", None), getattr(body, "app_version", None))
+    info = client_info(*(getattr(body, k, None) for k in ("app_version", "platform", "os_major")))
+    sid, raw = create_session(member_id, "native", getattr(body, "device_name", None), **info)
     t, exp = issue_access_token(Principal(member_id, sid))
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(member_id), endpoint=settings.sync_url,
                             refresh_token=raw)

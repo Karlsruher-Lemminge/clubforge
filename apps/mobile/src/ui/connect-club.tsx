@@ -2,7 +2,7 @@
  * „Verein verbinden“ (SPEC-plattform § 5.2): Adresse eingeben, Manifest laden und prüfen, Vorschau mit Logo, Farben
  * und Name, dann Anmeldung über einen der Wege des Vereins (SPEC-anmeldung). Ein schon verbundener Verein wird nur aktiviert.
  */
-import { type AccessToken, apiBase, type ClubErrorCode, type ClubManifest, ClubError, findClub, normalizeHost, readableOn } from '@clubforge/core';
+import { type AccessToken, apiBase, type ClubErrorCode, type ClubManifest, ClubError, diag, findClub, normalizeHost, readableOn } from '@clubforge/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -16,6 +16,7 @@ import { ClubforgeMark, LogoImage } from './brand';
 import { FAMILY, FS, SERIF } from './fonts';
 import { Button, KEYBOARD_SCROLL, Text, TextInput } from './kit';
 import { LoginMethods, useLoginMethods } from './login-methods';
+import { ProblemReportForm } from './problem-report';
 import { PublisherLinks } from './publisher';
 import { useTheme } from './theme';
 
@@ -28,6 +29,7 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
   const { t: tr } = useI18n();
   const { list, switchTo, connect, cancelAdd } = useClubs();
   const [focused, setFocused] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [input, setInput] = useState(initialHost ?? '');
   const [phase, setPhase] = useState<Phase>('input');
   const [host, setHost] = useState<string | null>(null);
@@ -36,6 +38,10 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
   const [problem, setProblem] = useState<ConnectProblem | null>(null);
   const token = useRef(0); // verwirft Antworten, wenn inzwischen eine neue Adresse geprüft wird
   const error = problem == null ? null : 'code' in problem ? clubErrorText(problem.code) : problem.text;
+
+  // Hier ist niemand angemeldet, auch wenn ein anderer Verein verbunden bleibt: Dessen Protokoll gehört nicht in einen
+  // Bericht von dieser Seite, und was hier scheitert, geht auf die Person über, die sich danach anmeldet
+  useEffect(() => diag.setOwner(null), []);
 
   const check = async (value: string) => {
     const mine = ++token.current;
@@ -61,7 +67,9 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
       setPhase('preview');
     } catch (e) {
       if (mine !== token.current) return;
-      setProblem({ code: e instanceof ClubError ? e.code : 'unreachable' });
+      const code = e instanceof ClubError ? e.code : 'unreachable';
+      diag.log('club.connect_failed', { code });
+      setProblem({ code });
       setPhase('input');
     }
   };
@@ -162,7 +170,10 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
               />
             ) : null}
             {list.clubs.length > 0 ? <Button testID="club-cancel" kind="secondary" label={tr('common.cancel')} onPress={cancelAdd} /> : null}
+            {/* Vor der Anmeldung gibt es keinen Empfänger: hier nur teilen oder kopieren */}
+            {reporting ? null : <Button testID="connect-report" kind="secondary" label={tr('diag.report')} onPress={() => setReporting(true)} />}
           </View>
+          {reporting ? <ProblemReportForm /> : null}
           <PublisherLinks />
         </View>
       </ScrollView>

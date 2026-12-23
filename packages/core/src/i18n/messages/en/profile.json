@@ -187,6 +187,7 @@
       "on": "Push is enabled on this device.",
       "off": "Push is disabled on this device.",
       "denied": "Notifications are not allowed for this app. Allow them in the system settings, then turn push on here.",
+      "failed": "Push could not be turned on. Check your connection and try again.",
       "enable": "Turn on push on this device",
       "disable": "Turn off push on this device",
       "openHint": "Turn on push on this device and manage your devices.",

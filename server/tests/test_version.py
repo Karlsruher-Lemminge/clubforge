@@ -26,8 +26,11 @@ def test_version_endpoint_is_public_and_matches_manifest():
 
 
 def test_migration_head_is_newest_revision():
-    newest = max(p.name[:4] for p in (SERVER / "alembic" / "versions").glob("[0-9]*.py"))
-    assert version.migration_head() == newest
+    """Das Ende der Kette, nicht die höchste Nummer: 0052 bis 0054 waren vergeben, bevor 0058 davor kam."""
+    source = [p.read_text() for p in (SERVER / "alembic" / "versions").glob("[0-9]*.py")]
+    ids, before = ({m for s in source for m in re.findall(rf'^{key} = "(\w+)"', s, re.M)}
+                   for key in ("revision", "down_revision"))
+    assert len(ids) == len(source) and {version.migration_head()} == ids - before
 
 
 def test_version_matches_pyproject_when_not_overridden():

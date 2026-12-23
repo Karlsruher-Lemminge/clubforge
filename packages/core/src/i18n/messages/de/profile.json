@@ -187,6 +187,7 @@
       "on": "Push ist auf diesem Gerät eingeschaltet.",
       "off": "Push ist auf diesem Gerät aus.",
       "denied": "Mitteilungen sind für diese App nicht erlaubt. Erlaube sie in den Einstellungen des Systems und schalte Push danach hier ein.",
+      "failed": "Push ließ sich nicht einschalten. Prüfe deine Verbindung und versuche es noch einmal.",
       "enable": "Push auf diesem Gerät einschalten",
       "disable": "Push auf diesem Gerät ausschalten",
       "openHint": "Push auf diesem Gerät einschalten und deine Geräte verwalten.",

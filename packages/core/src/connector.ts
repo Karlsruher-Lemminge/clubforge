@@ -9,6 +9,7 @@ import type {
 } from '@powersync/common';
 
 import type { HeldAnswer } from './commands';
+import { diag } from './diag-log';
 
 export interface AccessToken {
   token: string;
@@ -111,6 +112,7 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         if (op.table !== 'command_queue' || !op.opData) continue;
         const name = String(op.opData.name);
         const payload = String(op.opData.payload);
+        const began = Date.now();
         const res = await fetch(`${this.auth.apiBase}/api/v1/commands/${name}`, {
           method: 'POST',
           credentials: 'include',
@@ -127,12 +129,15 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         if (DOWN.has(res.status) || failed) await this.pause(res.headers.get('Retry-After'));
         if (shouldRetry(res.status, body?.code, failed)) {
           if (failed) this.failures.set(op.id, failed);
+          diag.log('command.retry', { command: name, status: res.status });
           throw new Error(`Command ${name}: ${res.status}, wird wiederholt`);
         }
         this.down = 0;
         this.failures.delete(op.id);
         const ok = res.status === 202;
         const code = ok ? null : res.status >= 500 ? SERVER_ERROR : (body?.code ?? String(res.status));
+        if (ok) diag.log('command.sent', { command: name, ms: Date.now() - began });
+        else diag.log('command.rejected', { command: name, status: res.status, code });
         await db.writeTransaction(async (w) => {
           const pending = await w.getOptional<{ target_id: string }>('SELECT target_id FROM pending_command WHERE id = ?', [op.id]);
           await w.execute('DELETE FROM pending_command WHERE id = ?', [op.id]);

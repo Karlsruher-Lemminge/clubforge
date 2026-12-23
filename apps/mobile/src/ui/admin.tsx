@@ -157,6 +157,8 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
           ? [{ href: '/admin/integrationen', testID: 'admin-integrations', icon: Plug, label: tr('admin.home.integrations'), help: tr('admin.home.integrationsSub') }]
           : []),
         ...(gcal ? [{ href: '/admin/google-kalender', testID: 'admin-gcal', icon: CalendarDays, label: tr('admin.home.gcal'), help: tr('admin.home.gcalSub', { events }) }] : []),
+        { href: '/admin/fehlerberichte', testID: 'admin-problem-reports', icon: TriangleAlert, label: tr('diag.admin.title'), help: tr('diag.admin.help') },
+        { href: '/admin/system', testID: 'admin-system', icon: Settings, label: tr('diag.system.title'), help: tr('diag.system.help') },
         { href: '/admin/protokoll', testID: 'admin-audit', icon: History, label: tr('admin.home.audit'), help: tr('admin.home.auditSub') },
       ],
     },
@@ -320,6 +322,21 @@ export function SingleAdminWarning({ activeAdmins }: { activeAdmins: number | nu
     >
       <TriangleAlert size={18} color={t.signal} strokeWidth={1.8} />
       <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{tr('admin.singleAdmin')}</Text>
+    </View>
+  );
+}
+
+/** Umrandete Warnung mit Zeichen: etwas ist eingerichtet, funktioniert aber nicht für alle. */
+export function Warning({ children, testID }: { children: ReactNode; testID?: string }) {
+  const t = useTheme();
+  return (
+    <View
+      testID={testID}
+      accessibilityRole="alert"
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal, backgroundColor: t.surface }}
+    >
+      <TriangleAlert size={18} color={t.signal} strokeWidth={1.8} />
+      <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{children}</Text>
     </View>
   );
 }

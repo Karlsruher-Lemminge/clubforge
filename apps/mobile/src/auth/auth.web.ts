@@ -2,8 +2,9 @@
  * Web: Backend-for-Frontend. Die Sitzung liegt in einem HttpOnly-Cookie der API; JavaScript sieht nur
  * kurzlebige Access-Tokens für PowerSync. Schreibende Aufrufe tragen X-CF-CSRF (SPEC-v2 § 3.5).
  */
-import { type AccessToken, oidcStartUrl } from '@clubforge/core';
+import { type AccessToken, diag, oidcStartUrl } from '@clubforge/core';
 
+import { APP_VERSION } from '../config';
 import { loginErrorText } from './messages';
 import { ApiError, type AuthClient, type AuthTarget, fetchJson } from './types';
 
@@ -26,20 +27,25 @@ async function send(path: string, body: unknown): Promise<void> {
     });
   } catch (e) {
     const code = e instanceof ApiError ? (e.status === 0 || e.status >= 500 ? 'server_unavailable' : e.code) : undefined;
+    diag.log('auth.login_failed', { status: e instanceof ApiError ? e.status : null, code });
     throw new Error(loginErrorText(code));
   }
 }
 
 export function createAuth(_target: AuthTarget, onSessionRevoked: () => void): AuthClient {
   const getToken = async (): Promise<AccessToken | null> => {
-    const res = await fetch('/api/v1/auth/token', { credentials: 'include' });
+    const res = await fetch('/api/v1/auth/token', { credentials: 'include', headers: { 'X-CF-App-Version': APP_VERSION } });
     if (res.status === 401) {
       // Wie nativ: Eine beendete Sitzung löscht die lokalen Daten (SPEC-v2 § 3.5); ohne Cookie nur abmelden
       const body = (await res.json().catch(() => null)) as { code?: string } | null;
       if (body?.code && ENDED.has(body.code)) onSessionRevoked();
       return null;
     }
-    if (!res.ok) throw new Error(`Token: ${res.status}`);
+    if (!res.ok) {
+      diag.log('auth.refresh_failed', { status: res.status });
+      throw new Error(`Token: ${res.status}`);
+    }
+    diag.log('auth.refreshed');
     return res.json();
   };
 

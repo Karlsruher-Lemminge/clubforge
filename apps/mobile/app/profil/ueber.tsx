@@ -1,4 +1,6 @@
-/** Profil › Über die App: Versionen von App und Server des aktiven Vereins, Lizenz und Quelltext. */
+/** Profil › Über die App: Versionen von App und Server des aktiven Vereins, Fehler melden, Lizenz und Quelltext. */
+import { dateLocale, diag, fmtDay } from '@clubforge/core';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
@@ -9,8 +11,8 @@ import { useSession } from '../../src/session';
 import { useBranding } from '../../src/clubs/branding';
 import { ClubforgeMark, LogoImage } from '../../src/ui/brand';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { Button, DetailScreen, Text } from '../../src/ui/kit';
-import { MenuRow } from '../../src/ui/profile-kit';
+import { Button, DetailScreen, SwitchRow, Text } from '../../src/ui/kit';
+import { MenuRow, MenuSection } from '../../src/ui/profile-kit';
 import { hasPublisherLinks, PublisherLinks } from '../../src/ui/publisher';
 import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -94,6 +96,8 @@ export default function About() {
           </View>
         ) : null}
 
+        <Diagnosis />
+
         <View testID="about-license" style={{ gap: 10 }}>
           <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
             {tr('profile.about.licenseTitle')}
@@ -106,5 +110,26 @@ export default function About() {
         </View>
       </View>
     </DetailScreen>
+  );
+}
+
+/** Fehler melden und ausführliches Protokoll (Entwurf Diagnose § 3.2/3.3). */
+function Diagnosis() {
+  const { t: tr, locale } = useI18n();
+  const [until, setUntil] = useState(() => diag.verboseUntil());
+  return (
+    <MenuSection title={tr('diag.section')} testID="about-diagnosis">
+      <MenuRow testID="about-report" title={tr('diag.report')} hint={tr('diag.report_hint')} onPress={() => router.push('/profil/fehler-melden')} />
+      <SwitchRow
+        testID="about-verbose"
+        label={tr('diag.verbose')}
+        help={until ? tr('diag.verbose_on', { date: fmtDay(new Date(until).toISOString(), dateLocale(locale)) }) : tr('diag.verbose_off')}
+        value={until !== null}
+        onChange={(on) => {
+          diag.setVerbose(on);
+          setUntil(diag.verboseUntil());
+        }}
+      />
+    </MenuSection>
   );
 }
