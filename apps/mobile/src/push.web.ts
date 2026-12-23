@@ -79,11 +79,21 @@ export async function disablePush(auth: AuthClient, devices: PushDevice[]): Prom
   await sub.unsubscribe();
 }
 
-/** Beim Abmelden: dieser Browser bekommt danach keine Push mehr für das Konto (gemeinsam genutzte Geräte). */
-export async function leavePush(auth: AuthClient): Promise<void> {
-  if (!(await thisBrowserEndpoint())) return;
-  await disablePush(auth, await listDevices(auth));
+/**
+ * Beim Abmelden und wenn die Sitzung schon beendet ist: Dieser Browser bekommt danach keine Push mehr für das Konto
+ * (gemeinsam genutzte Geräte). Das Abo im Browser endet auch, wenn der Server nicht mehr antwortet; er löscht seine
+ * Zeile dann beim nächsten Versand (410).
+ */
+export async function leavePush(auth: AuthClient, _host: string): Promise<void> {
+  const sub = await (await registration(false))?.pushManager.getSubscription();
+  if (!sub) return;
+  const mine = (await listDevices(auth).catch(() => [] as PushDevice[])).find((d) => d.endpoint === sub.endpoint);
+  if (mine) await removeDevice(auth, mine.id).catch(() => undefined);
+  await sub.unsubscribe();
 }
+
+/** Vereine, die man einmal öffnen muss, damit wieder Mitteilungen kommen; im Browser gibt es nur einen Verein. */
+export const stalePush = async (_hosts: readonly string[]): Promise<string[]> => [];
 
 export const listDevices = (auth: AuthClient): Promise<PushDevice[]> => auth.apiGet<PushDevice[]>('/api/v1/me/push-subscriptions');
 

@@ -162,6 +162,11 @@
         "label": "Google-Kalender",
         "help": "Termine in die Google-Kalender des Vereins übertragen. Ausschalten lässt Übertragenes in Google stehen, vorher „Alles aus Google entfernen“",
         "off": "Was schon übertragen ist, bleibt in Google stehen."
+      },
+      "link_previews": {
+        "label": "Linkvorschau",
+        "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer (standardmäßig aus)",
+        "off": "Für neue Links entstehen keine Vorschauen. Vorhandene bleiben."
       }
     }
   },
@@ -491,6 +496,7 @@
       "report": "Meldungen",
       "sanction": "Maßnahmen",
       "rules": "Verhaltensregeln",
+      "problem_report": "Fehlerberichte",
       "deletion_request": "Löschanfragen",
       "gcal": "Google-Kalender",
       "identity_override": "Anmeldungen zuordnen",
@@ -532,6 +538,8 @@
       "rules_update": "Verhaltensregeln geändert",
       "rules_accept": "Verhaltensregeln bestätigt",
       "report_create": "Inhalt gemeldet",
+      "problem_report_done": "Fehlerbericht erledigt",
+      "problem_report_reopen": "Fehlerbericht wieder geöffnet",
       "deletion_request_create": "Löschanfrage gestellt",
       "deletion_request_update": "Löschanfrage bearbeitet",
       "deletion_request_done": "Löschanfrage erledigt",
@@ -581,6 +589,7 @@
       "blocked": "gesperrt",
       "reason": "Grund",
       "sessions": "beendete Sitzungen",
+      "push_devices": "Geräte mit Mitteilungen",
       "members": "Personen mit der Rolle",
       "status": "Status",
       "outcome": "Ergebnis",
@@ -1061,8 +1070,10 @@
     "email": {
       "title": "Link per Mail",
       "noSmtp": "Ohne Mailversand (SMTP) bekommt niemand einen Link. Die Technik richtet ihn in der Umgebung des Servers ein.",
+      "socialNoSmtp": "Google oder Microsoft ist aktiv, aber der Server verschickt keine Mails. Den Link per Mail bekommt deshalb niemand: Wer kein Konto bei einem der anderen Anmeldewege hat, kann sich nicht anmelden. Die Technik richtet den Mailversand (SMTP) in der Umgebung des Servers ein.",
       "sources": "Diese Adressen bekommen einen Link",
-      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link."
+      "sourcesHelp": "Adressen aus der Mitgliederquelle. Eine Adresse, die zu mehreren Mitgliedern gehört, bekommt nie einen Link.",
+      "required": "Google oder Microsoft ist aktiv. Dann muss es auch den Link per Mail geben, für alle ohne ein solches Konto."
     },
     "source": {
       "primary": "Hauptadresse",

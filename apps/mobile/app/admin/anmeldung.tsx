@@ -9,7 +9,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Chip, ConfirmButton, Group, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { RADIUS, useTheme } from '../../src/ui/theme';
@@ -42,6 +42,8 @@ interface Provider {
 interface Listing {
   providers: Provider[];
   smtp: boolean;
+  /** Google oder Microsoft ist aktiv: Der Link per Mail muss es dann auch sein. */
+  email_required: boolean;
   public_url: string;
 }
 
@@ -86,7 +88,7 @@ export default function AuthAdmin() {
         <>
           {data.providers.map((p) =>
             p.type === 'email' ? (
-              <EmailProvider key={p.id} p={p} smtp={data.smtp} busy={action.busy} patch={patch} />
+              <EmailProvider key={p.id} p={p} smtp={data.smtp} required={data.email_required} busy={action.busy} patch={patch} />
             ) : (
               <OidcProvider
                 key={p.id}
@@ -121,7 +123,7 @@ function Status({ p }: { p: Provider }) {
   return <Tag testID={`auth-${p.id}-status`} tone={p.enabled ? 'chip' : 'muted'} label={p.enabled ? tr('admin.auth.on') : tr('admin.auth.off')} />;
 }
 
-function EmailProvider({ p, smtp, busy, patch }: { p: Provider; smtp: boolean; busy: boolean; patch: (id: string, body: object) => Promise<void> }) {
+function EmailProvider({ p, smtp, required, busy, patch }: { p: Provider; smtp: boolean; required: boolean; busy: boolean; patch: (id: string, body: object) => Promise<void> }) {
   const { t: tr } = useI18n();
   const all = p.settings.sources == null;
   const chosen = new Set(p.settings.sources ?? SOURCES);
@@ -135,9 +137,20 @@ function EmailProvider({ p, smtp, busy, patch }: { p: Provider; smtp: boolean; b
   return (
     <Section title={tr('admin.auth.email.title')} action={<Status p={p} />} testID="auth-email">
       <Group>
-        <SwitchRow testID="auth-email-enabled" label={tr('admin.auth.enabled')} value={p.enabled} onChange={(v) => void patch(p.id, { enabled: v })} />
+        <SwitchRow
+          testID="auth-email-enabled"
+          label={tr('admin.auth.enabled')}
+          help={required ? tr('admin.auth.email.required') : undefined}
+          disabled={required && p.enabled}
+          value={p.enabled}
+          onChange={(v) => void patch(p.id, { enabled: v })}
+        />
       </Group>
-      {!smtp ? <Hint testID="auth-email-no-smtp">{tr('admin.auth.email.noSmtp')}</Hint> : null}
+      {smtp ? null : required ? (
+        <Warning testID="auth-email-social-no-smtp">{tr('admin.auth.email.socialNoSmtp')}</Warning>
+      ) : (
+        <Hint testID="auth-email-no-smtp">{tr('admin.auth.email.noSmtp')}</Hint>
+      )}
       <Text style={styles.label}>{tr('admin.auth.email.sources')}</Text>
       <View style={styles.chips}>
         {SOURCES.map((s) => (

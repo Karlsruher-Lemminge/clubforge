@@ -95,8 +95,12 @@ test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird 
   await eva.page.getByTestId('dm-search').fill('Ole');
   await person(eva.page, 'dm-person-', 'Ole').click();
   await eva.page.getByTestId('dm-start').click();
-  await say(eva.page, `Hallo Ole ${stamp()}`);
+  // Nicht `say`: Der Server lehnt so schnell ab, dass die Nachricht schon zurückgenommen sein kann
+  const refused = `Hallo Ole ${stamp()}`;
+  await eva.page.getByTestId('composer').fill(refused);
+  await eva.page.getByTestId('send').click();
   await expect(toast(eva.page, 'Diese Person kannst du nicht anschreiben.').first()).toBeVisible({ timeout: 30_000 });
+  await expect(bubble(eva.page, refused)).toHaveCount(0);
   for (const s of [mia, pia, eva]) await s.ctx.close();
 });
 
@@ -202,6 +206,220 @@ test('Nachrichten: Erwähnung, Antwort, Bearbeiten, Löschen', async ({ browser 
   await expect(bubble(mia.page, 'Nachricht gelöscht').first()).toBeVisible({ timeout: 30_000 });
   await expect(bubble(ole.page, `Korrigiert ${n}`)).toHaveCount(0, { timeout: 30_000 });
   for (const s of [mia, ole]) await s.ctx.close();
+});
+
+test('Zeilenumbrüche: Einfügen und Enter am Handy behalten sie, das Feld wächst mit', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', undefined, false, { isMobile: true, hasTouch: true });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const composer = page.getByTestId('composer');
+  const n = stamp();
+  const text = `Protokoll ${n}:\n\nErster Punkt\nZweiter Punkt`;
+  const low = (await composer.boundingBox())!.height;
+  await page.evaluate((t) => navigator.clipboard.writeText(t), text);
+  await composer.focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(composer).toHaveValue(text);
+  expect((await composer.boundingBox())!.height).toBeGreaterThan(low + 40);
+
+  await composer.press('Enter');
+  await composer.pressSequentially('Dritter Punkt');
+  await expect(composer).toHaveValue(`${text}\nDritter Punkt`);
+  await page.getByTestId('send').click();
+  await expect.poll(() => original(page, n).innerText()).toContain(`${text}\nDritter Punkt`);
+  await expect(composer).toHaveValue('');
+  expect((await composer.boundingBox())!.height).toBe(low);
+
+  // Viel Text: das Feld bleibt begrenzt und scrollt
+  await composer.fill('Zeile\n'.repeat(30));
+  expect((await composer.boundingBox())!.height).toBeLessThan(170);
+  await composer.fill('');
+  await ctx.close();
+});
+
+test('Längengrenze: Hinweis erst kurz davor, zu langer Text bleibt stehen und lässt sich erst gekürzt senden', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 }, false, { isMobile: false, hasTouch: false });
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const composer = page.getByTestId('composer');
+  const limit = page.getByTestId('composer-limit');
+  const start = `Lang ${stamp()} `;
+  const text = (n: number) => start + 'x'.repeat(n - start.length);
+
+  await composer.fill(text(3599));
+  await expect(limit).toHaveCount(0);
+  await composer.fill(text(3600));
+  await expect(limit).toHaveText('Noch 400 Zeichen');
+  await expect(page.getByTestId('send')).toBeEnabled();
+
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate((t) => navigator.clipboard.writeText(t), text(4618));
+  await composer.fill('');
+  await composer.focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(limit).toHaveText('618 Zeichen zu lang (höchstens 4.000)');
+  await expect(page.getByTestId('composer-limit-status')).toContainText('zu lang');
+  await expect(page.getByTestId('send')).toBeDisabled();
+  await composer.press('Enter');
+  await expect(composer).toHaveValue(text(4618));
+
+  // Genau an der Grenze, mit Emoji (zählt wie auf dem Server einfach): der Server nimmt sie an
+  await composer.fill(`${text(3999)}👍`);
+  await expect(limit).toHaveText('Noch 0 Zeichen');
+  await composer.press('Enter');
+  await expect(composer).toHaveValue('');
+  await expect(limit).toHaveCount(0);
+  const sent = original(page, start.trim());
+  await expect(sent).toBeVisible();
+  await expect(sent).not.toContainText('wird gesendet', { timeout: 30_000 });
+  const id = start.trim();
+  await expect.poll(async () => (await ownerSql('SELECT length(body) AS n FROM message WHERE body LIKE $1', [`${id}%`]))[0]?.n, { timeout: 30_000 }).toBe(4000);
+  await ctx.close();
+});
+
+test('Sehr viel Text: das Feld nimmt ihn nicht an und bleibt, wie es war', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 }, false, { isMobile: false, hasTouch: false });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const composer = page.getByTestId('composer');
+  const refused = page.getByTestId('composer-refused');
+  const paste = async (n: number) => {
+    await page.evaluate((k) => navigator.clipboard.writeText('x'.repeat(k)), n);
+    await composer.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+  };
+  await composer.fill('Vorher');
+  await paste(1_000_000);
+  await expect(refused).toContainText('1.000.000 Zeichen');
+  await expect(composer).toHaveValue('Vorher');
+  await expect(page.getByTestId('send')).toBeEnabled();
+  await composer.press('End');
+  await composer.pressSequentially('!');
+  await expect(refused).toHaveCount(0);
+  await expect(composer).toHaveValue('Vorher!');
+
+  // Ohne Einfüge-Ereignis (z. B. Hineinziehen) greift dieselbe Grenze danach
+  await composer.fill('y'.repeat(20_001));
+  await expect(refused).toBeVisible();
+  await expect(composer).toHaveValue('Vorher!');
+
+  // Genau 20.000 gehen noch und lassen sich kürzen
+  await composer.fill('');
+  await paste(20_000);
+  await expect(composer).toHaveValue('x'.repeat(20_000));
+  await expect(page.getByTestId('composer-limit')).toContainText('16.000 Zeichen zu lang');
+  await composer.fill('');
+  await page.waitForTimeout(1200); // leeren Entwurf speichern lassen
+  await ctx.close();
+});
+
+test('Links: anklickbar in neuem Tab, ein Tipp daneben klappt die Aktionen auf', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  // Die Zielseite kommt aus dem Test, nicht aus dem Internet
+  await ctx.route('https://docs.example.org/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>Ziel</title>' }));
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const n = stamp();
+  const doc = `https://docs.example.org/document/d/1aB_c-D${n}/edit?tab=t.0`;
+  await say(page, `Schöner formatiert hier: ${doc} (und https://example.org/wiki/Lauf_(Sport)). 2*3*4`);
+  const msg = original(page, n);
+  const links = msg.getByTestId('msg-link');
+  await expect(links).toHaveText([doc, 'https://example.org/wiki/Lauf_(Sport)']);
+  await expect(links.first()).toHaveAttribute('href', doc);
+  await expect(links.first()).toHaveAttribute('rel', /noopener/);
+  await expect(msg).toContainText('2*3*4');
+
+  const [tab] = await Promise.all([ctx.waitForEvent('page'), links.first().click()]);
+  await expect(tab).toHaveURL(doc);
+  await tab.close();
+  await expect(page.getByTestId('msg-reply')).toHaveCount(0); // der Link klappt nichts auf
+  await links.first().focus();
+  const [byKey] = await Promise.all([ctx.waitForEvent('page'), page.keyboard.press('Enter')]);
+  await byKey.close();
+  await expect(page.getByTestId('msg-reply')).toHaveCount(0);
+  await msg.click({ position: { x: 14, y: 14 } }); // „Schöner …“ in der ersten Zeile
+  await expect(page.getByTestId('msg-reply')).toBeVisible();
+  await ctx.close();
+});
+
+test('Linkvorschau: Karte erscheint bei allen, folgt dem Bearbeiten und lässt sich entfernen', async ({ browser }) => {
+  const mia = await openApp(browser, 'mia', { width: 320, height: 640 });
+  const ole = await openApp(browser, 'ole');
+  for (const s of [mia, ole]) await openChannel(s.page, 'Schwimmen Frühgruppe');
+  const n = stamp();
+  // Testseite ist die Datenschutzseite der API (CF_LINK_PREVIEW_EXTRA_HOSTS am Worker, .github/ci/compose.ci.yaml)
+  const url = `http://api:8000/datenschutz?n=${n}`;
+  await say(mia.page, `Lest das: ${url}`);
+  const mine = original(mia.page, n);
+  const theirs = original(ole.page, n);
+  for (const m of [mine, theirs]) {
+    await expect(m.getByTestId('link-card')).toContainText('Datenschutz', { timeout: 30_000 });
+    await expect(m.getByTestId('link-card-domain')).toHaveText('api');
+    await expect(m.getByTestId('link-card')).toHaveAttribute('href', url);
+  }
+  const box = (await mine.getByTestId('link-card').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+
+  // Entfernen darf nur, wer geschrieben hat
+  await theirs.click({ position: { x: 14, y: 14 } });
+  await expect(ole.page.getByTestId('msg-reply')).toBeVisible();
+  await expect(ole.page.getByTestId('msg-remove-preview')).toHaveCount(0);
+
+  // Anderer Link: neue Karte
+  const edit = async (text: string) => {
+    await mine.click({ position: { x: 14, y: 14 } });
+    await mia.page.getByTestId('msg-edit').click();
+    await mia.page.getByTestId('composer').fill(text);
+    await mia.page.getByTestId('send').click();
+    await expect(mine).toContainText(text);
+    await expect(mine).not.toContainText('wird gesendet', { timeout: 30_000 });
+  };
+  const second = `http://api:8000/konto-loeschen?n=${n}`;
+  await edit(`Besser das: ${second}`);
+  await expect(mine.getByTestId('link-card')).toHaveAttribute('href', second, { timeout: 30_000 });
+  await expect(theirs.getByTestId('link-card')).toHaveAttribute('href', second, { timeout: 30_000 });
+
+  await mine.click({ position: { x: 14, y: 14 } });
+  await mia.page.getByTestId('msg-remove-preview').click();
+  await expect(mine.getByTestId('link-card')).toHaveCount(0);
+  await expect(theirs.getByTestId('link-card')).toHaveCount(0, { timeout: 30_000 });
+  await expect(theirs).toContainText(second); // der Link selbst bleibt
+  await edit(`Tippfehler behoben: ${second}`);
+  await mia.page.waitForTimeout(4000); // so lange braucht der Worker sonst höchstens
+  await expect(mine.getByTestId('link-card')).toHaveCount(0);
+  expect((await ownerSql('SELECT link_preview FROM message WHERE body LIKE $1', [`Tippfehler%${n}`]))[0].link_preview).toEqual({ url: second, off: true });
+  for (const s of [mia, ole]) await s.ctx.close();
+});
+
+test('Linkvorschau mit Bild: kommt vom Vereinsserver, nie von der fremden Seite', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  const foreign: string[] = [];
+  // Fremd ist jeder andere Rechner als der Vereinsserver (der Teststack liegt selbst unter example.org)
+  const own = new URL(process.env.CF_BASE_URL!).hostname;
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.protocol.startsWith('http') && u.hostname !== own) foreign.push(r.url());
+  });
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await page.route('**/api/v1/messages/*/link-preview/url', (r) =>
+    r.fulfill({ json: { url: `${process.env.CF_BASE_URL}/testbild.png`, expires_at: new Date(Date.now() + 300_000).toISOString() } }),
+  );
+  await page.route('**/testbild.png', (r) => r.fulfill({ contentType: 'image/png', body: png }));
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const n = stamp();
+  const url = `https://lauf.example.org/${n}`;
+  await say(page, url);
+  const msg = original(page, n);
+  await expect(msg).not.toContainText('wird gesendet', { timeout: 30_000 });
+  const card = { url, title: 'Herbstlauf 2026', description: 'Am Sonntag um 9 Uhr. '.repeat(10), domain: 'lauf.example.org', site: 'Laufseite', image: '00000000-0000-4000-8000-000000000001', w: 512, h: 269 };
+  // Die Seite gibt es nicht: Ein Abruf des Workers endet ohne Karte und überschreibt diese nicht
+  await expect.poll(async () => (await ownerSql('UPDATE message SET link_preview = $1, updated_at = now() WHERE body = $2 AND NOT EXISTS (SELECT 1 FROM link_preview_job j WHERE j.message_id = message.id) RETURNING id', [JSON.stringify(card), url])).length, { timeout: 30_000 }).toBe(1);
+  await expect(msg.getByTestId('link-card-image')).toBeVisible({ timeout: 30_000 });
+  await expect(msg.getByTestId('link-card-domain')).toHaveText('lauf.example.org · Laufseite');
+  const img = (await msg.getByTestId('link-card-image').boundingBox())!;
+  expect(img.width / img.height).toBeCloseTo(512 / 269, 1);
+  expect(foreign).toEqual([]);
+  await page.screenshot({ path: 'reports/linkvorschau.png' });
+  await ctx.close();
 });
 
 test('Reaktionen: höchstens eine pro Person, eine andere ersetzt sie, dieselbe nimmt sie zurück', async ({ browser }) => {

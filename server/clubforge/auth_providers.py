@@ -26,6 +26,7 @@ from .login_broker import (
     encrypt_secret,
     invalidate_cache,
     load_providers,
+    mail_required,
     methods,
     redirect_uri,
     usable,
@@ -142,12 +143,29 @@ def _write(conn: Connection, pid: str, cols: dict) -> None:
     conn.execute(text(f"UPDATE auth_provider SET {assign}, updated_at = now() WHERE id = :id"), {**params, "id": pid})
 
 
+def _lock_all(conn: Connection) -> None:
+    """Vor jeder Änderung, vor dem ersten Lesen: „Mail bleibt an“ und „ein Weg bleibt“ hängen von allen Zeilen ab, zwei
+    gleichzeitige Änderungen gingen sonst beide durch. Die Zeile `email` gibt es immer, sie hält auch neue Wege auf."""
+    conn.execute(text("SELECT id FROM auth_provider ORDER BY id FOR UPDATE"))
+
+
+def _mail_missing(rows: list[ProviderCfg]) -> bool:
+    return mail_required(rows) and not any(x.type == "email" and x.enabled for x in rows)
+
+
+def _check_mail(rows: list[ProviderCfg], was_missing: bool) -> None:
+    """Nur der Wechsel in diesen Zustand: Wer ihn von vor 0.8 hat, kann die Wege weiter bearbeiten."""
+    if _mail_missing(rows) and not was_missing:
+        raise Problem(409, "email_required", "Mit Google oder Microsoft muss auch der Link per Mail aktiv sein")
+
+
 @router.get("")
 def list_providers(p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
         _admin(conn, p)
         rows = load_providers(conn)
     return {"providers": [provider_out(x) for x in rows], "smtp": bool(settings.smtp_host),
+            "email_required": mail_required(rows),
             "templates": {k: {kk: vv for kk, vv in v.items() if kk != "hint"} for k, v in TEMPLATES.items()},
             "public_url": settings.public_url}
 
@@ -157,8 +175,10 @@ def create_provider(body: ProviderCreate, p: CurrentPrincipal) -> dict:
     tpl = TEMPLATES[body.template]
     with tx(p.member_id) as conn:
         _admin(conn, p)
+        _lock_all(conn)
         if conn.execute(text("SELECT 1 FROM auth_provider WHERE id = :id"), {"id": body.id}).first():
             raise Problem(409, "exists", "Diesen Kurznamen gibt es schon")
+        was_missing = _mail_missing(load_providers(conn))
         conn.execute(text("""INSERT INTO auth_provider (id, type, template, label, icon, link_by_email, position,
                                                         enabled)
                              VALUES (:id, 'oidc', :t, :l, :i, :lbe,
@@ -173,6 +193,7 @@ def create_provider(body: ProviderCreate, p: CurrentPrincipal) -> dict:
             cols["extra_params"] = tpl["extra_params"]
         if cols:
             _write(conn, body.id, cols)
+        _check_mail(load_providers(conn), was_missing)
         after = _snapshot(conn, body.id)
         audit.write(conn, p.member_id, "auth_provider.create", "auth_provider", None, before=None, after=after,
                     note=body.id)
@@ -185,19 +206,22 @@ def create_provider(body: ProviderCreate, p: CurrentPrincipal) -> dict:
 def update_provider(pid: str, body: ProviderIn, p: CurrentPrincipal) -> dict:
     with tx(p.member_id) as conn:
         _admin(conn, p)
-        r = conn.execute(text("SELECT type, settings FROM auth_provider WHERE id = :id FOR UPDATE"),
-                         {"id": pid}).one_or_none()
+        _lock_all(conn)
+        r = conn.execute(text("SELECT type, settings FROM auth_provider WHERE id = :id"), {"id": pid}).one_or_none()
         if r is None:
             raise Problem(404, "not_found", "Anmeldeweg nicht gefunden")
         if r.type == "email" and (body.issuer or body.client_id or body.client_secret):
             raise Problem(422, "invalid_input", "Der Weg per Mail hat keinen Anbieter")
         before = _snapshot(conn, pid)
+        was_missing = _mail_missing(load_providers(conn))
         cols = _columns(body, dict(r.settings or {}))
         if cols:
             _write(conn, pid, cols)
         after = _snapshot(conn, pid)
-        if not any(x.enabled and x.available for x in load_providers(conn)) and before and before["enabled"]:
+        rows = load_providers(conn)
+        if not any(x.enabled and x.available for x in rows) and before and before["enabled"]:
             raise Problem(409, "last_method", "Mindestens ein Anmeldeweg muss aktiv bleiben")
+        _check_mail(rows, was_missing)
         audit.write(conn, p.member_id, "auth_provider.update", "auth_provider", None, before=before, after=after,
                     note=pid)
         out = _full(conn, pid)
@@ -211,6 +235,7 @@ def delete_provider(pid: str, p: CurrentPrincipal) -> Response:
         _admin(conn, p)
         if pid == "email":
             raise Problem(409, "builtin", "Den Weg per Mail kann man nur abschalten")
+        _lock_all(conn)
         before = _snapshot(conn, pid)
         if before is None:
             raise Problem(404, "not_found", "Anmeldeweg nicht gefunden")

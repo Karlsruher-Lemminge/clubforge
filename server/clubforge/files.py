@@ -295,7 +295,8 @@ def _quota(conn: Connection, member: UUID, size: int) -> None:
         SELECT count(*) FILTER (WHERE open), coalesce(sum(size) FILTER (WHERE open), 0), coalesce(sum(size), 0)
         FROM (SELECT f.size, f.created_at > now() - :w AND f.purge_after IS NULL
                              AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id) AS open
-              FROM file f WHERE f.uploaded_by = :m) x"""), {"m": member, "w": QUOTA_WINDOW}).one()
+              FROM file f WHERE f.uploaded_by = :m AND f.purpose <> 'link_preview') x"""),
+        {"m": member, "w": QUOTA_WINDOW}).one()
     if n >= QUOTA_FILES or recent + size > QUOTA_BYTES:
         raise Problem(429, "upload_quota", "Zu viele Uploads ohne Anhang in den letzten 24 Stunden, bitte später "
                                            "noch einmal versuchen")
@@ -418,6 +419,8 @@ def _json(v) -> str | None:
 
 
 def _variants(a) -> tuple[str, ...]:
+    if a.owner_type == "link_preview":
+        return ("preview",)
     if a.kind == "image":
         return ("512", "128") if a.owner_type == "member" else ("full", "preview")
     # PDF mit Vorschau der ersten Seite; Zeilen ohne die Spalte (Prüfansicht der Moderation) nur das Original
@@ -468,6 +471,22 @@ def get_url(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", dow
     """Kurzlebige URL ohne Header (Bild-Tag, natives Bild, Download) nach der Rechteprüfung (RLS)."""
     _need_s3()
     url, exp = file_url(_visible_attachment(p, attachment_id), variant, download)
+    return {"url": url, "expires_at": exp.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
+
+
+@router.get("/messages/{message_id}/link-preview/url")
+def link_preview_url(message_id: UUID, p: CurrentPrincipal) -> dict:
+    """Kurzlebige URL des Bildes einer Linkvorschau, für alle, die die Nachricht lesen dürfen (RLS)."""
+    _need_s3()
+    with tx(p.member_id) as conn:
+        a = conn.execute(text("""SELECT id, CAST(link_preview->>'image' AS uuid) AS file_id,
+                                        'link_preview' AS owner_type, 'image' AS kind, 'image/webp' AS mime,
+                                        'vorschau.webp' AS name
+                                 FROM message WHERE id = :m AND link_preview->>'image' IS NOT NULL"""),
+                         {"m": message_id}).one_or_none()
+    if a is None:
+        raise Problem(404, "not_found", "Vorschau nicht gefunden")
+    url, exp = file_url(a, "preview", False)
     return {"url": url, "expires_at": exp.isoformat(timespec="milliseconds").replace("+00:00", "Z")}
 
 
@@ -566,7 +585,7 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
         if existing.file_id != cmd.file_id or existing.created_by != actor:
             raise Problem(409, "conflict", "ID bereits vergeben")
         return {"id": str(cmd.id), "duplicate": True}
-    f = conn.execute(text("SELECT * FROM file WHERE id = :f AND purge_after IS NULL"),
+    f = conn.execute(text("SELECT * FROM file WHERE id = :f AND purge_after IS NULL AND purpose <> 'link_preview'"),
                      {"f": cmd.file_id}).one_or_none()  # RLS: nur eigene Uploads
     if f is None:
         raise Problem(404, "not_found", "Datei nicht gefunden (hochgeladen von jemand anderem oder abgelaufen)")
@@ -685,8 +704,9 @@ HANDLERS: dict = {
 
 def purge_files(now: datetime | None = None, batch: int = 200, only: list[UUID] | None = None) -> int:
     """Dateien entfernter Anhänge (ab `purge_after`) und nie angehängte Uploads (nach 7 Tagen) aus S3 und der
-    Datenbank löschen. Ohne S3 nichts zu tun. Scheitert eine Datei, bleibt sie für den nächsten Lauf, die anderen gehen.
-    `only` beschränkt auf bestimmte Dateien (Tests)."""
+    Datenbank löschen. Bilder der Linkvorschau hängen an keinem Anhang und gehen nur über `purge_after`. Ohne S3 nichts
+    zu tun. Scheitert eine Datei, bleibt sie für den nächsten Lauf, die anderen gehen. `only` beschränkt auf bestimmte
+    Dateien (Tests)."""
     if not enabled():
         return 0
     now = now or datetime.now(UTC)
@@ -695,7 +715,8 @@ def purge_files(now: datetime | None = None, batch: int = 200, only: list[UUID] 
         rows = conn.execute(text("""SELECT f.id, f.variants FROM file f
                                     WHERE NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)
                                       AND (f.purge_after <= :now
-                                           OR (f.purge_after IS NULL AND f.created_at <= :orphan))
+                                           OR (f.purge_after IS NULL AND f.created_at <= :orphan
+                                               AND f.purpose <> 'link_preview'))
                                       AND (CAST(:only AS uuid[]) IS NULL OR f.id = ANY(:only))
                                     ORDER BY f.created_at LIMIT :n FOR UPDATE SKIP LOCKED"""),
                             {"now": now, "orphan": now - ORPHAN_AFTER, "n": batch, "only": only}).all()

@@ -20,7 +20,7 @@ Revision ID: 0050
 from alembic import op
 
 revision = "0050"
-down_revision = "0047"
+down_revision = "0060"
 
 SCHEMA = """
 ALTER TABLE member ADD COLUMN app_deletion_at timestamptz,

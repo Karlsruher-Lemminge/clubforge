@@ -239,13 +239,16 @@ def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> di
 
 def member_end_sessions(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
     """Alle Sitzungen beenden: Refresh scheitert sofort, Zugriffstoken prüft die Sitzung bei jedem Aufruf (auth.py);
-    der Sync läuft höchstens bis zum Ablauf des Tokens (5 Minuten) weiter."""
+    der Sync läuft höchstens bis zum Ablauf des Tokens (5 Minuten) weiter. Mitteilungen enden mit: Die Abos hängen an
+    keiner Sitzung und brächten sonst weiter Inhalte auf ein verlorenes Gerät."""
     _admin(conn, actor)
     _member(conn, cmd.member_id)
     n = conn.execute(text("""UPDATE session SET revoked_at = now(), revoked_reason = 'admin'
                              WHERE member_id = :m AND revoked_at IS NULL"""), {"m": cmd.member_id}).rowcount
-    if n:
-        audit(conn, actor, "member.end_sessions", "member", cmd.member_id, after={"sessions": n})
+    devices = conn.execute(text("SELECT cf_end_push(:m)"), {"m": cmd.member_id}).scalar_one()
+    if n or devices:
+        audit(conn, actor, "member.end_sessions", "member", cmd.member_id,
+              after={"sessions": n, "push_devices": devices})
     return {"member_id": str(cmd.member_id), "ended": n}
 
 

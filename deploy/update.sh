@@ -67,6 +67,39 @@ db_hint() { # db_hint <alembic vorher> <alembic jetzt> <Backup>
 	fi
 }
 
+older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ]; }
+
+leaves_new_cookie() { # leaves_new_cookie <jetzt> <zurück auf>: Bis 0.7 heißt das Sitzungs-Cookie anders, das neue zählt nicht
+	local from="${1#v}" to="${2#v}"
+	from="${from%%-*}" to="${to%%-*}"
+	[ -n "$from" ] && [ -n "$to" ] && ! older "$from" 0.8.0 && older "$to" 0.8.0
+}
+
+warn_web_sessions() { # warn_web_sessions <jetzt> <zurück auf>
+	leaves_new_cookie "$1" "$2" || return 0
+	warn "Zurück von $1 auf $2: Im Browser müssen sich alle neu anmelden, die seit dem Update dort waren."
+	warn "Was dort noch nicht gesendet ist (offline geschrieben), geht dabei verloren. Die Apps auf dem Handy betrifft das nicht."
+	if [ -t 0 ]; then
+		warn "Weiter in 10 Sekunden, Abbruch mit Strg+C …"
+		sleep 10
+	fi
+}
+
+# Web-Sitzungen beenden, die seit dem Update benutzt wurden: Ihr Cookie bleibt unter 0.7 im Browser liegen, auch nach dem
+# Abmelden, und meldete die Person nach dem nächsten Update wieder an. Läuft noch mit dem Image von 0.8. Zeitpunkt des
+# Updates ist das Änderungsdatum von .update-state: Das Update von 0.7 auf 0.8 macht das Skript von 0.7, es schreibt keinen.
+end_web_sessions() { # end_web_sessions <jetzt> <zurück auf>
+	local n
+	leaves_new_cookie "$1" "$2" || return 0
+	if n="$(dc run --rm -T --no-deps migrate python -m clubforge.admin end-web-sessions --since "$(date -r "$state" +%s)" 2>/dev/null | tail -n 1)" &&
+		[[ "$n" =~ ^[0-9]+$ ]]; then
+		log "Web-Sitzungen beendet: $n"
+	else
+		warn "Web-Sitzungen ließen sich nicht beenden. Wer sich unter $2 im Browser abmeldet, kann nach dem nächsten Update wieder"
+		warn "angemeldet sein (docs/versionen.md); auf geteilten Geräten dann die Website-Daten löschen."
+	fi
+}
+
 # Wartung ankündigen (--announce): Fenster ab jetzt + Dauer, so lang wie --announce-window; die Apps zeigen es auch ohne
 # Verbindung. Am Ende wird es beendet, wenn das Update geklappt hat (Exit-Code 0), sonst um 30 Minuten verlängert: Die
 # Installation ist dann vermutlich noch nicht wieder benutzbar. Ohne die Kommandozeile im laufenden Image (ältere
@@ -142,9 +175,11 @@ if image_mode; then
 		[ -n "$prev" ] || die "Im gespeicherten Stand fehlt die vorige Version"
 		now_alembic="$(alembic_now || true)"
 		log "Rollback auf $prev (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
+		warn_web_sessions "$cur" "$prev"
 		pimg="$(image_for "$img" "$prev")"
 		docker image inspect "$pimg:$prev" >/dev/null 2>&1 || docker pull -q "$pimg:$prev" >/dev/null || die "Image $pimg:$prev nicht verfügbar"
 		image_verify "$pimg:$prev" "$prev"
+		end_web_sessions "$cur" "$prev"
 		switch_to "$prev"
 		db_hint "$prev_alembic" "$now_alembic" "$prev_backup"
 		dc run --rm -T --no-deps web
@@ -220,6 +255,9 @@ if [ "$rollback" = 1 ]; then
 	prev_backup="$(sed -n 's/^backup=//p' "$state")"
 	now_alembic="$(alembic_now || true)"
 	log "Rollback auf $(git_ describe --tags --always "$prev_ref") (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
+	cur="$(cat "$REPO_DIR/VERSION" 2>/dev/null || true)" prev="$(git_ show "$prev_ref:VERSION" 2>/dev/null || true)"
+	warn_web_sessions "$cur" "$prev"
+	end_web_sessions "$cur" "$prev"
 	git_ checkout --detach -q "$prev_ref"
 	if docker image inspect "clubforge:rollback" >/dev/null 2>&1; then docker tag "clubforge:rollback" "$gitimg"; fi
 	db_hint "$prev_alembic" "$now_alembic" "$prev_backup"

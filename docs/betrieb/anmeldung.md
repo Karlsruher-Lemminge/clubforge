@@ -11,6 +11,11 @@ legen die **Anmeldewege** fest, die ein Vereins-Admin in der Web-App unter **Ver
 | **Authentik**, **Keycloak**, anderer OIDC-Dienst | Mit dem Vereinskonto anmelden | Client im eigenen Dienst |
 | **Zitadel** | Passwort, Passkey oder Google über Zitadel | Installation mit `--login` (Compose-Profil `zitadel`) |
 
+Sind Google oder Microsoft aktiv, lässt sich der **Link per Mail** nicht abschalten (Vorgabe der App-Stores: neben sozialen
+Konten braucht es einen gleichwertigen Weg). Mit Authentik, Keycloak oder Zitadel allein geht das weiter. Ohne
+[Mailversand](mail.md) ist der Link zwar eingeschaltet, aber niemand bekommt ihn: Die Verwaltung warnt dann, denn wer kein
+Konto bei einem der anderen Wege hat, kommt nicht hinein.
+
 Die App zeigt je aktivem Weg einen Knopf. Eine Person kann mehrere Wege nutzen; verknüpfte Konten sieht sie unter
 **Profil › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
 

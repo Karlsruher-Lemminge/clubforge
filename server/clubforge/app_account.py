@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
 from . import account_block, audit, authz
-from .auth import SESSION_COOKIE, AnyPrincipal, CurrentPrincipal, Principal, account_delete_at
+from .auth import AnyPrincipal, CurrentPrincipal, Principal, account_delete_at, clear_session_cookies
 from .club_admin import check_not_last_admin
 from .config import settings
 from .db import tx
@@ -74,7 +74,7 @@ def delete_app_account(body: AppDeletionIn, p: AnyPrincipal, response: Response)
                          {"l": member_locale(conn, p.member_id), "at": at, "m": p.member_id})
         audit.write(conn, p.member_id, "app_account.delete", "member", p.member_id,
                     after={"erase_messages": body.erase_messages})
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    clear_session_cookies(response)
     return AppDeletionOut(delete_at=account_delete_at(Principal(p.member_id, p.session_id, at)))
 
 

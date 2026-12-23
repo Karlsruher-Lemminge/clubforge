@@ -83,7 +83,7 @@ def test_link_get_does_not_consume_and_post_logs_in(client, person):
     r = client.post("/api/v1/auth/email/link", content=f"t={token}",
                     headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/kalender"
-    assert "cf_session=" in r.headers["set-cookie"]
+    assert r.headers["set-cookie"].startswith("__Host-cf_session=")
     again = client.post("/api/v1/auth/email/link", content=f"t={token}",
                         headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
     assert again.status_code == 410 and 'data-kind="expired"' in again.text

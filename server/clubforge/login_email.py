@@ -14,7 +14,7 @@ import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import parse_qs, urlencode
 from uuid import UUID
 
@@ -227,6 +227,7 @@ class NativeEmailIn(EmailCodeIn):
     device_name: str | None = Field(default=None, max_length=200)
     platform: str | None = Field(default=None, max_length=40)
     app_version: str | None = Field(default=None, max_length=40)
+    os_major: Any = None
 
 
 def redeem_code(email_raw: str, code: str) -> UUID:

@@ -20,11 +20,12 @@ import pytest
 from sqlalchemy import text
 
 import clubforge
-from clubforge import account_block, auth, forget_name, i18n, lifecycle, member_sync
+from clubforge import account_block, auth, forget_name, i18n, lifecycle, member_sync, moderation
 from clubforge.account_block import Block, ext_hash, mail_hash
 from clubforge.auth import create_session
 from clubforge.authz import Dataset, Visibility
 from clubforge.club_admin import check_not_last_admin
+from clubforge.db import tx
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.main import app
@@ -329,6 +330,45 @@ def test_anonymize_leaves_only_a_block_entry(owner, client, monkeypatch, erase):
         with owner.begin() as c:
             c.execute(text("DELETE FROM app_account_block WHERE id = ANY(:i)"), {"i": [r.id for r in rows]})
             c.execute(text("DELETE FROM goodbye_mail WHERE email = :e"), {"e": address})
+
+
+@pytest.mark.parametrize("erase", [True, False])
+def test_link_card_and_problem_report_go_with_the_account(owner, erase):
+    """Karte und Vorschaubild (0048) hängen an der Nachricht: weg mit „Inhalte löschen“, sonst bleiben beide. Der
+    Fehlerbericht (0060) und die Mitteilungen der App gehen immer. Eine Meldung kopiert die Karte nie."""
+    mid, msg, img, bug = make_member(owner, "karte"), uuid7(), uuid7(), uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, key_base, variants)
+                          VALUES (:f, :m, 'image', 'link_preview', 'image/webp', 10, 'vorschau.webp', :k,
+                                  '["preview"]')"""), {"f": img, "m": mid, "k": f"pytest/{img}"})
+        c.execute(text("""INSERT INTO message (id, conversation_id, author_id, body, link_preview)
+                          VALUES (:i, :c, :m, 'https://a.example.org/x', CAST(:p AS jsonb))"""),
+                  {"i": msg, "c": stable("channel", SCHWIMMEN), "m": mid, "p": json.dumps(
+                      {"url": "https://a.example.org/x", "title": "Kartentitel", "image": str(img)})})
+        c.execute(text("""INSERT INTO problem_report (id, member_id, note, data)
+                          VALUES (:i, :m, 'Paula war es', '{}')"""), {"i": bug, "m": mid})
+        c.execute(text("""INSERT INTO push_subscription (id, member_id, endpoint, p256dh, auth)
+                          VALUES (:i, :m, :e, :k, :a)"""),
+                  {"i": uuid7(), "m": mid, "e": f"https://push.example.org/{mid}", "k": "k" * 87, "a": "a" * 22})
+    with tx(MIA) as c:
+        snapshot = moderation.MessageTarget().resolve(c, MIA, msg).snapshot
+    assert snapshot["body"] == "https://a.example.org/x" and "Kartentitel" not in json.dumps(snapshot, default=str)
+    with owner.connect() as c:
+        t = c.begin()
+        try:
+            files = lifecycle.build_export(c, mid)
+            assert files["nachrichten.json"][0]["linkvorschau"]["title"] == "Kartentitel"
+            assert [f["purpose"] for f in files["dateien.json"]] == ["link_preview"]
+            assert files["fehlerberichte.json"][0]["note"] == "Paula war es"
+            overdue(c, mid, erase)
+            assert lifecycle.anonymize_member(c, mid) is not None
+            card = c.execute(text("SELECT link_preview FROM message WHERE id = :i"), {"i": msg}).scalar()
+            purge = c.execute(text("SELECT purge_after <= now() FROM file WHERE id = :f"), {"f": img}).scalar()
+            assert (card, purge) == (None, True) if erase else (card["title"], purge) == ("Kartentitel", None)
+            for table in ("problem_report", "push_subscription"):
+                assert not c.execute(text(f"SELECT 1 FROM {table} WHERE member_id = :m"), {"m": mid}).first(), table
+        finally:
+            t.rollback()
 
 
 def test_nothing_of_the_person_remains_in_texts_of_others(owner, client):

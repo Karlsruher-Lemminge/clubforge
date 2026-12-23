@@ -150,9 +150,10 @@
     "licenseTitle": "License and source",
     "license": "clubforge is free software under the {license}. If you run a server, you may change it and you must provide the source of your version.",
     "source": "View source",
-    "sourceSoon": "Source will be published with the pilot.",
     "site": "Project website",
-    "poweredBy": "Runs on clubforge."
+    "poweredBy": "Runs on clubforge.",
+    "legalTitle": "Legal and help for the app",
+    "legalBody": "These pages come from the publisher of the app. Your club is responsible for the data in the club."
   },
   "devices": {
     "title": "Devices",
@@ -181,7 +182,18 @@
     "installSafari": "In Safari, choose “Add to Dock…” from the File menu. The app then opens in its own window, starts without a connection and can receive push notifications.",
     "thisApp": "This desktop app",
     "autostart": "Start with the system",
-    "autostartHelp": "Notifications only arrive while clubforge is running. Closing the window keeps the app running in the background; quit it from the icon in the menu bar or taskbar."
+    "autostartHelp": "Notifications only arrive while clubforge is running. Closing the window keeps the app running in the background; quit it from the icon in the menu bar or taskbar.",
+    "app": {
+      "on": "Push is enabled on this device.",
+      "off": "Push is disabled on this device.",
+      "denied": "Notifications are not allowed for this app. Allow them in the system settings, then turn push on here.",
+      "failed": "Push could not be turned on. Check your connection and try again.",
+      "enable": "Turn on push on this device",
+      "disable": "Turn off push on this device",
+      "openHint": "Turn on push on this device and manage your devices.",
+      "listHint": "See which devices get push notifications.",
+      "listSubtitle": "These devices get push notifications. You set email and the bell under Notifications."
+    }
   },
   "export": {
     "title": "My data",

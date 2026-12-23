@@ -25,6 +25,12 @@ docker compose build -q e2e && docker compose --profile tools run --rm -T e2e np
   waagerechtes Scrollen und Tippflächen unter 44 px geprüft (`expectLayout` in `helpers.ts`), z. B.
   `npx playwright test 42 --project=tablet-768`.
 
+## Abschottung der Plugins
+
+`e2e/plugin-sandbox/run.sh` prüft in Chromium, Firefox und WebKit die Kopfzeilen der Plugin-Pakete
+(`server/clubforge/plugins/headers.v1.json`) und die Brücke mit SDK und Host ([ADR 0004](../docs/adr/0004-plugin-system.md)). Es braucht nur
+das E2E-Image, keinen Stack, und läuft nicht mit der Suite oben. WebKit ist hier die Linux-Fassung von Playwright, nicht Safari.
+
 ## Ergebnisse
 
 Unter `reports/` (nicht eingecheckt): `results.json`, `measurements.json` (Latenz p50/p95, Speicher,

@@ -244,7 +244,7 @@ const LIVE = (alias: string, now: string) => `(${alias}.expires_at IS NULL OR ${
 /** ?4 = jetzt (ISO); ändert sich im Takt, damit Nachrichten beim Ablauf ohne Sync verschwinden. */
 export const Q_MESSAGES = `
   SELECT x.id, x.author_id, x.body, x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.moderation_state, x.reply_to_id,
-         x.mention_ids, x.expires_at, x.system_type, m.display_name, m.avatar_color,
+         x.mention_ids, x.expires_at, x.system_type, x.link_preview, m.display_name, m.avatar_color,
          CASE WHEN rp.expires_at <= ?4 THEN NULL ELSE rp.body END AS reply_body, rp.deleted_at AS reply_deleted_at,
          rpm.display_name AS reply_author,
          -- Ziel abgelaufen oder gelöscht: lokal abgelaufen, oder in einer Unterhaltung mit Frist nicht (mehr) vorhanden
@@ -308,6 +308,23 @@ export const Q_UNREAD_TOTAL = `
   FROM conversation c
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
   WHERE coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0 AND c.kind <> 'news'`;
+
+/**
+ * Zahl am App-Symbol: ungelesene Nachrichten wie `Q_UNREAD_TOTAL` und ungelesene Glocken-Einträge. Ein Eintrag zu einer
+ * Nachricht, die schon zählt, zählt nicht noch einmal. Der Server rechnet für Mitteilungen dasselbe (`badge.py`), beide
+ * prüft `server/tests/badge_cases.json`. ?1 = ich, ?2 = jetzt (ISO).
+ */
+export const Q_APP_BADGE = `
+  SELECT (${Q_UNREAD_TOTAL}) + (
+    SELECT count(*) FROM notification n
+    WHERE n.read_at IS NULL AND NOT (n.type IN ('chat_message', 'direct_message', 'mention') AND EXISTS (
+      SELECT 1 FROM conversation c
+      LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
+      JOIN message m ON m.conversation_id = c.id
+      WHERE c.id = substr(n.target_url, 8) AND n.target_url LIKE '/chats/%'
+        AND coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0 AND c.kind <> 'news'
+        AND m.deleted_at IS NULL AND ${LIVE('m', '?2')} AND m.author_id <> ?1
+        AND m.created_at > coalesce(p.last_read_at, '') AND m.created_at <= n.created_at))) AS n`;
 
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
 export const Q_CONVERSATION = `

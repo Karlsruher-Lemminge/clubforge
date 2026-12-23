@@ -6,6 +6,53 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Push-Gateway für iPhone und Android** ([Push-Gateway](docs/betrieb/push-gateway.md)): Das Gateway stellt Mitteilungen
+  jetzt auch über Apple (APNs) und Google (FCM) zu. Die Inhalte bleiben verschlüsselt, das Gateway kann sie nicht lesen.
+  Apple-Schlüssel und Firebase-Projekt braucht nur, wer das Gateway betreibt; Vereine tragen nur seine Adresse ein.
+- **Mitteilungen in der iPhone- und Android-App**, Ende-zu-Ende-verschlüsselt, auch mit mehreren Vereinen. Sichtbar erst,
+  wenn das Push-Gateway des Vereins sie anbietet.
+- **Zahl am iPhone-Symbol:** Sie zählt ungelesene Nachrichten und Glocken-Einträge aller Vereine.
+- **Fehler melden** unter „Über die App“, auch von der neuen Fehlerseite aus, die einen leeren Bildschirm ersetzt. Vor dem
+  Senden steht dort genau, was an die Vereins-Admins geht. Ein ausführliches Protokoll lässt sich einschalten; es bleibt
+  auf dem Gerät und endet nach 7 Tagen.
+- **Verwaltung › Fehlerberichte und Verwaltung › System:** gemeldete Fehler und die Versionen im Einsatz, ohne Namen.
+- **App für den App Store vorbereitet:** Links zu Datenschutz, Hilfe und Nutzungsbedingungen, „Demo ansehen“ und die
+  Zustimmung zu den Nutzungsbedingungen vor der ersten Anmeldung (je nach Build).
+- **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
+- **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Standardmäßig aus,
+  einschalten unter Verwaltung › Module. Die Seite ruft der Vereinsserver ab, nicht das Gerät; das gilt auch für Links in
+  Direktnachrichten ([Datenschutz](docs/betrieb/datenschutz.md#linkvorschau-im-chat)). Wer die Nachricht geschrieben hat,
+  kann die Vorschau entfernen. Seiten, die eine Anmeldung verlangen, bekommen keine.
+- **Chat: Bilder und Dateien einfügen** (Strg+V bzw. ⌘V) oder in den Chat ziehen, im Browser. Vor dem Senden zeigt ein
+  kleines Vorschaubild, was angehängt ist. Steht zugleich Text in der Zwischenablage (Word, Excel), zählt der Text.
+- **Bilder** werden im Browser vor dem Hochladen verkleinert, überall in der App. Das spart Daten und Wartezeit; Fotos
+  über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel). Videos lehnt die App gleich ab.
+
+### Geändert
+- **Mitteilungen werden je Gerät wiederholt:** Scheitert die Zustellung an ein Gerät, bekommen die anderen sie nicht
+  doppelt. Eine Wiederholung entfällt, wenn die Nachricht inzwischen gelesen ist oder eine neuere sie ersetzt hat.
+- **Sitzung im Browser:** Das Cookie heißt jetzt `__Host-cf_session`. Bestehende Anmeldungen bleiben. Wer von 0.8 auf 0.7
+  zurückgeht, muss sich im Browser neu anmelden und verliert dort noch nicht gesendete Änderungen;
+  `update.sh --rollback` warnt davor und beendet dabei die Web-Sitzungen, die seit dem Update benutzt wurden; die Apps
+  bleiben angemeldet.
+- **Anmeldung:** Der Link per Mail lässt sich nicht abschalten, solange Google oder Microsoft aktiv ist. Die
+  Verwaltung warnt, wenn einer davon aktiv ist, der Server aber keine Mails verschickt.
+- **Desktop-App:** Fehlermeldungen der Oberfläche stehen nicht mehr ungeschwärzt im Log.
+- **Datenschutz bei Push:** Push-Dienste erkennen nicht mehr, welche Geräte zur selben Unterhaltung gehören.
+
+### Behoben
+- **Anmeldewege:** Gleichzeitige Änderungen in der Verwaltung können nicht mehr dazu führen, dass der Link per Mail oder
+  jeder Anmeldeweg fehlt.
+- **Anmeldewege löschen:** Beim Lösen einer Verknüpfung im Profil und beim Löschen eines Anmeldewegs in der Verwaltung
+  zeigt die App keinen Fehler mehr, obwohl es geklappt hat.
+- **Links:** Adressen mit Klammern (z. B. `…/Lauf_(Sport)`) werden in Neuigkeiten und Terminen nicht mehr abgeschnitten.
+- **Chat:** Zeilenumbrüche bleiben beim Einfügen und Schreiben erhalten. Das Eingabefeld wächst mit dem Text. Am Computer
+  sendet Enter, Umschalt+Enter macht einen Umbruch; auf Handy und Tablet macht Enter einen Umbruch.
+- **Chat:** Zu lange Nachrichten gehen nicht mehr beim Senden verloren. Ab 3.600 Zeichen zeigt das Eingabefeld, wie viel
+  noch passt; über 4.000 Zeichen bleibt der Text stehen und lässt sich erst gekürzt senden.
+  Mehr als 20.000 Zeichen nimmt das Feld nicht an und weist auf den Dateianhang hin.
+
 ## [0.7.0] - 2026-12-18
 
 ### Neu

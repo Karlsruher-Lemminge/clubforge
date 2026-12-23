@@ -177,7 +177,7 @@ Modul `attendance`, **standardmäßig aus**, je Verein zuschaltbar. **[N]** Alle
 |---|---|---|
 | P1 | Gateway | eigene SQLite-Migration |
 | P2 | `push-crypto`, Config-Plugin, App-Anbindung | – |
-| D | Versionen, Logger, Fehler melden | `0048` |
+| D | Versionen, Logger, Fehler melden | `0060` |
 | S1 | Paket, Texte, Einstieg, Anmeldung, Umstellung auf `__Host-cf_session` (Vorarbeit für Plugins) | – |
 | S2 | Filter, Regeln, Blockieren, Bilder | `0049` |
 | S3 | App-Konto löschen | `0050` |

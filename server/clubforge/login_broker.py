@@ -17,7 +17,7 @@ import secrets
 import time
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
@@ -33,15 +33,16 @@ from . import keys
 from .auth import (
     IDT_COOKIE,
     OIDC_COOKIE,
-    SESSION_COOKIE,
     NativeSessionOut,
     Principal,
     _hash,
     _local_path,
     account_state,
+    client_info,
     create_session,
     issue_access_token,
     oidc,
+    set_session_cookie,
 )
 from .config import settings
 from .db import tx
@@ -198,6 +199,23 @@ def methods() -> list[dict]:
     """Wege für Manifest und Login-Bildschirm."""
     return [{"id": p.id, "type": p.type, "label": p.label, "icon": p.icon}
             for p in load_providers() if p.enabled and p.available]
+
+
+SOCIAL_TEMPLATES = frozenset({"google", "microsoft"})
+# auch über die Vorlage „generic“
+SOCIAL_HOSTS = frozenset({"accounts.google.com", "login.microsoftonline.com", "login.microsoftonline.us",
+                          "sts.windows.net", "login.live.com", "www.facebook.com", "facebook.com",
+                          "www.linkedin.com", "linkedin.com", "www.amazon.com", "api.amazon.com"})
+
+
+def mail_required(providers: list[ProviderCfg]) -> bool:
+    """Wer Google, Microsoft oder über „generic“ ein anderes soziales Konto (`SOCIAL_HOSTS`) anbietet, muss auch den
+    Link per Mail anbieten: Apple verlangt daneben einen gleichwertigen Weg (App Store 4.8), und nicht jedes
+    Mitglied hat ein solches Konto."""
+    return any(p.enabled and p.available and p.type == "oidc"
+               and (p.template in SOCIAL_TEMPLATES
+                    or (urlsplit(p.issuer or "").hostname or "").rstrip(".") in SOCIAL_HOSTS)
+               for p in providers)
 
 
 def redirect_uri(p: ProviderCfg) -> str:
@@ -374,16 +392,11 @@ def web_session_response(member_id: UUID, request: Request, target: str, *, stat
                          idt: str | None = None) -> Response:
     _, raw = create_session(member_id, "web", device=request.headers.get("user-agent", "")[:200], platform="web")
     resp = RedirectResponse(target if _local_path(target) else "/", status_code=status)
-    set_session_cookie(resp, raw, idt)
-    return resp
-
-
-def set_session_cookie(resp: Response, raw: str, idt: str | None = None) -> None:
-    resp.set_cookie(SESSION_COOKIE, raw, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
-                    samesite="lax", path="/")
+    set_session_cookie(resp, raw)
     if idt:
         resp.set_cookie(IDT_COOKIE, idt, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
                         samesite="lax", path="/api/v1/auth")
+    return resp
 
 
 def issue_grant(member_id: UUID, client: Client, method: str) -> str:
@@ -588,11 +601,12 @@ class RedeemIn(BaseModel):
     device_name: str | None = Field(default=None, max_length=200)
     platform: str | None = Field(default=None, max_length=40)
     app_version: str | None = Field(default=None, max_length=40)
+    os_major: Any = None
 
 
 def native_session_out(member_id: UUID, body: "RedeemIn | object") -> NativeSessionOut:
-    sid, raw = create_session(member_id, "native", getattr(body, "device_name", None),
-                              getattr(body, "platform", None), getattr(body, "app_version", None))
+    info = client_info(*(getattr(body, k, None) for k in ("app_version", "platform", "os_major")))
+    sid, raw = create_session(member_id, "native", getattr(body, "device_name", None), **info)
     with tx() as conn:
         m = conn.execute(text("SELECT app_deletion_at, app_blocked_at FROM member WHERE id = :m"),
                          {"m": member_id}).one()

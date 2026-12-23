@@ -160,3 +160,32 @@ test('Admin: Ort löschen fragt nach; „Abbrechen“ lässt ihn stehen, Bestät
     await a.ctx.close();
   }
 });
+
+test('Anmeldung: Mit aktivem Google lässt sich der Link per Mail nicht abschalten', async ({ browser }) => {
+  const id = 'e2e-google';
+  await ownerSql('DELETE FROM auth_provider WHERE id = $1', [id]);
+  await ownerSql(
+    `INSERT INTO auth_provider (id, type, template, label, issuer, client_id, enabled)
+     VALUES ($1, 'oidc', 'google', 'Google', 'https://accounts.google.com', 'cid', true)`,
+    [id],
+  );
+  const a = await openApp(browser, 'ada');
+  try {
+    await a.page.goto('/admin/anmeldung');
+    await expect(a.page.getByTestId('auth-email')).toContainText('Google oder Microsoft ist aktiv', { timeout: 60_000 });
+    await expect(a.page.getByTestId('auth-email').getByRole('switch').first()).toBeDisabled();
+    await expect(a.page.getByTestId('auth-email-social-no-smtp')).toHaveCount(0);
+
+    // ohne Mailversand (der Stack hat einen): deutliche Warnung statt des kleinen Hinweises
+    await a.page.route('**/api/v1/admin/auth-providers', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: { ...(await res.json()), smtp: false } });
+    });
+    await a.page.reload();
+    await expect(a.page.getByTestId('auth-email-social-no-smtp')).toContainText('verschickt keine Mails', { timeout: 60_000 });
+    await expect(a.page.getByTestId('auth-email-no-smtp')).toHaveCount(0);
+  } finally {
+    await ownerSql('DELETE FROM auth_provider WHERE id = $1', [id]);
+    await a.ctx.close();
+  }
+});

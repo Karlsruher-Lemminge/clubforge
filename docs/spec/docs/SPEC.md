@@ -471,7 +471,7 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK6: **Löschen**:
   - Eigene Nachrichten kann man löschen; Rudel-Admins können Nachrichten in ihrem Rudel löschen. Gelöscht wird nur weich: Es bleibt „Nachricht gelöscht“ stehen, Inhalt und Anhänge werden nach 30 Tagen endgültig entfernt.
   - Löschen moderierende Personen, sehen das die Autor:innen.
-- AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB.
+- AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB. Auswählen, im Web auch einfügen und hineinziehen; Bilder verkleinert die Web-App schon vor dem Hochladen.
   - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit (der Originalbild-Download bleibt optional). Mehrere Bilder erscheinen als Galerie.
   - Dateien (PDF, Office, GPX, ZIP) bekommen ein Symbol mit Name und Größe. PDFs haben eine Vorschau der ersten Seite, GPX-Dateien eine Strecken-Karte (F-EVT-11 AK8).
 - AK8: **Anpinnen**: Rudel-Admins können bis zu 5 Nachrichten pro Unterhaltung anpinnen; sie stehen unter „Infos“ und als Leiste oben.
@@ -877,7 +877,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 |---|---|---|
 | `conversation` | `id`, `kind` (`channel`/`topic`/`event`/`ride`/`dm`/`news`), `rudel_id`, `occurrence_id`, `ride_id`, `news_post_id`, `subject`, `locked`, `admins_only_post`, `message_ttl` (interval, null = aus; F-CHAT-09), `created_by`, `last_message_at`, `archived_at` | Check-Constraints je `kind`; unique (`rudel_id`) bei `channel`, unique (`occurrence_id`) bei `event` |
 | `conversation_participant` | `conversation_id`, `member_id`, `last_read_message_id`, `notify_level` (`all`/`mentions`/`mute`), `archived`, `joined_at`, `left_at` | Bei DMs ist das die Mitgliedschaft; bei Rudel-Unterhaltungen entstehen die Zeilen erst mit der Interaktion („lazy“) |
-| `message` | `id`, `conversation_id`, `author_id`, `body` (text), `reply_to_id`, `poll_id`, `edited_at`, `deleted_at`, `deleted_by`, `expires_at` (F-CHAT-09), `system_type` (für Systemnachrichten wie „Thema umbenannt“) | Index (`conversation_id`, `id`); Teilindex auf `expires_at` für den Löschjob |
+| `message` | `id`, `conversation_id`, `author_id`, `body` (text), `reply_to_id`, `poll_id`, `edited_at`, `deleted_at`, `deleted_by`, `expires_at` (F-CHAT-09), `system_type` (für Systemnachrichten wie „Thema umbenannt“), `link_preview` (JSON, Karte zum ersten Link) | Index (`conversation_id`, `id`); Teilindex auf `expires_at` für den Löschjob |
 | `message_edit` | `message_id`, `old_body`, `at` | Verlauf für Moderation |
 | `message_mention` | `message_id`, `member_id` bzw. `scope` (`rudel`/`all`) | |
 | `message_reaction` | `message_id`, `member_id`, `emoji` | PK über alle drei |
@@ -1110,7 +1110,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | **NF-SEC-02** | Uploads: MIME-Erkennung per Inhalt, Allowlist der Typen, Bildverarbeitung in eigenem Worker-Prozess mit Ressourcenlimit; optional ClamAV-Scan |
 | **NF-SEC-03** | Abhängigkeiten: Renovate bzw. Dependabot; `pnpm` mit `minimumReleaseAge` (7 Tage); `uv.lock` und `pnpm-lock.yaml` versioniert; Container-Scan (Trivy) in der CI |
 | **NF-SEC-04** | **Verschlüsselung ruhender Daten**: <br>• **Server**: Alles mit Personendaten (Postgres samt WAL, PowerSync-Speicher, Uploads und Bildvarianten, Logs, Docker-Volumes) liegt auf einem LUKS2-verschlüsselten Datenträger. Das Systemlaufwerk enthält keine Nutzdaten, Swap ist aus oder verschlüsselt. Der Stack startet erst nach dem Entsperren. Der Schlüssel liegt nicht im Klartext auf dem Server: Entsperrt wird automatisch per Clevis/Tang mit einem Tang-Server in einem getrennten Hetzner-Projekt; im Notfall von Hand mit der Passphrase aus dem Passwortmanager des Vereins. <br>• **Object Storage**: Dateien werden verschlüsselt abgelegt, mit einem Schlüssel, den der Speicher nicht besitzt (SSE-C oder Verschlüsselung durch die Anwendung). <br>• **Backups**: Sie werden vor dem Hochladen verschlüsselt (WAL-G mit libsodium-Schlüssel, `restic` bzw. `age` für `pg_dump` und Dateien). Ziel ist ein separater Bucket in einem anderen Hetzner-Projekt, mit Zugangsdaten, die nicht löschen dürfen, wo möglich. Die Schlüssel liegen im Passwortmanager des Vereins (zwei Personen), nie beim Backup-Ziel. Jede Restore-Übung entschlüsselt mit dem Schlüssel aus dem Passwortmanager. <br>• **Abgrenzung**: Das schützt bei Zugriff auf Datenträger, Snapshots oder Backups (Hoster, Ausmusterung, gestohlene Zugangsdaten zum Speicher), nicht gegen Angriffe auf das laufende System oder Personen mit Server-Zugang (§ 1.3). |
-| **NF-OBS-01** | Strukturierte JSON-Logs mit Request-ID; Fehler-Tracking über GlitchTip (selbst gehostet, Sentry-kompatibel) oder Sentry EU; Metriken (Prometheus-Endpunkt: Request-Dauer, Länge der Job-Queue, WebSocket-Verbindungen) |
+| **NF-OBS-01** | Strukturierte JSON-Logs mit Request-ID; Fehler-Tracking des Backends optional über ein selbst gehostetes GlitchTip, im Client keines (dort „Fehler melden“, Entwurf 2026-12-22 § 3.3); Metriken (Prometheus-Endpunkt: Request-Dauer, Länge der Job-Queue, WebSocket-Verbindungen) |
 | **NF-TEST-01** | Backend-Testabdeckung ≥ 80 % für `services/`, `authz.py` und `recurrence.py` (100 % der Fälle in F-EVT-04/05/06); E2E-Smoke-Tests für alle Hauptabläufe (§ 13.3) |
 | **NF-MAINT-01** | Jede Funktion ist von Freiwilligen mit Claude Code wartbar: `AGENTS.md` beschreibt Prüf-Schritte, Architekturregeln und Fallstricke; jede Datenbankänderung läuft über eine Alembic-Migration mit Downgrade |
 
@@ -1146,7 +1146,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 - **Hosting**: Hetzner Online GmbH (AVV online abschließbar), Server und Object Storage in Deutschland.
 - **Google Workspace**: Den bestehenden Google-Cloud-Datenverarbeitungszusatz prüfen; er deckt Relay und Kalender ab.
-- **Fehler-Tracking**: bei Sentry SaaS ein AVV mit EU-Region; selbst gehostetes GlitchTip ist bevorzugt.
+- **Fehler-Tracking**: App und Web senden Fehler an keinen Dienst; Berichte gehen auf Wunsch der Person an den eigenen Verein („Fehler melden“, 90 Tage). Für das Backend höchstens ein selbst gehostetes GlitchTip.
 - **Semantische Suche (später)**: nur mit lokalem Modell oder einem EU-Anbieter mit AVV. Chatinhalte gehen nicht ohne Vorstandsbeschluss an Dritte.
 - **Kartenkacheln**: selbst gehostet, also keine Auftragsverarbeitung (§ 8.8). Nur falls ein EU-Kachelanbieter gewählt wird, ist ein AVV nötig.
 - **Keine** Analytics bzw. kein Tracking. Optional cookieloses Matomo, wie auf der Website.
@@ -1213,7 +1213,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 - **Erreichbarkeit**: externer Check auf `/readyz` und die Login-Seite (Uptime Kuma oder healthchecks.io).
 - **Heartbeats**: easyVerein-Abgleich, Backup-Job und Digest-Versand melden ihren Erfolg; fehlt ein Heartbeat, gibt es eine Mail an die Admins.
-- **Fehler**: GlitchTip-Projekte für Backend und Frontend.
+- **Fehler**: Backend über Logs, optional ein GlitchTip-Projekt; App und Web über Verwaltung › Fehlerberichte.
 - **Kapazität**: Plattenbelegung, Postgres-Größe, Meili-Index-Größe, Länge der Job-Queue.
 
 ### 11.5 Updates
