@@ -376,7 +376,7 @@ def test_urls_only_after_conversion(monkeypatch):
             files.file_url(a, "source", True)
         assert e.value.code == "invalid_variant"
         play, exp = files.file_url(a, "full", False)
-        assert exp.timestamp() - time.time() > 3000  # Springen und Pausen
+        assert 600 < exp.timestamp() - time.time() <= 900  # Springen und Pausen, aber nach dem Entfernen bald vorbei
         saved, _ = files.file_url(a, "full", True)
         still, short = files.file_url(a, "preview", False)
         assert short.timestamp() - time.time() < 400
