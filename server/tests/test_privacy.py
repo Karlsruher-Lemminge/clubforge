@@ -73,7 +73,8 @@ def _cleanup(owner):
                     "DELETE FROM ride_passenger WHERE ride_id = ANY(:r)",
                     "DELETE FROM ride WHERE id = ANY(:r)",
                     "DELETE FROM commitment_guest WHERE occurrence_id = ANY(:o)",
-                    "DELETE FROM commitment WHERE occurrence_id = ANY(:o)",
+                    # test_commands meldet alle Aktiven an, auch die Personen von hier
+                    "DELETE FROM commitment WHERE occurrence_id = ANY(:o) OR member_id = ANY(:m)",
                     "DELETE FROM occurrence_stats WHERE id = ANY(:o)",
                     "DELETE FROM occurrence WHERE id = ANY(:o)",
                     "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
