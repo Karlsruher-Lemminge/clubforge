@@ -46,6 +46,7 @@ export const QUICK_PAGES: QuickPage[] = [
   { id: 'notify', href: '/profil/benachrichtigungen', label: 'profile.notifications', hint: 'profile.notificationsHint' },
   { id: 'devices', href: '/profil/geraete', label: 'profile.devicesOpen', hint: 'profile.devicesOpenHint' },
   { id: 'identities', href: '/profil/anmeldewege', label: 'profile.identities.title', hint: 'profile.identities.hint' },
+  { id: 'plugins', href: '/profil/plugins', label: 'plugins.title', hint: 'plugins.hint', module: 'integrations' },
   { id: 'display', href: '/profil/darstellung', label: 'profile.displayOpen', hint: 'quick.page.displayWords' },
   { id: 'rules', href: '/profil/regeln', label: 'profile.help', hint: 'profile.helpHint' },
   { id: 'reports', href: '/profil/meldungen', label: 'profile.reportsOpen', hint: 'profile.reportsOpenHint' },

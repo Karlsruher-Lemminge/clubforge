@@ -40,9 +40,9 @@ export function ProblemReportForm({ session }: { session?: ReportSession }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   // Im Web lädt der Personenwechsel die Seite neu, dann sagt es nur noch der Merker
-  const [restarted, setRestarted] = useState(() => !!session && reportDropped());
+  const [restarted, setRestarted] = useState(() => !!session && reportDropped(session.me));
   useEffect(() => {
-    if (session) forgetReportDropped();
+    if (session) forgetReportDropped(session.me);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (

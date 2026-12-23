@@ -481,7 +481,7 @@ werden `rejected` mit `details.problem`.
 - **Anlegen ohne Zustimmung:** Ging die Antwort verloren, wiederholt die Brücke mit derselben `id` und bekommt `409 record_id_taken`, in der Brücke `rejected` mit `details.problem`. Der Datensatz ist dann
   angelegt; die `id` vergibt die Brücke selbst.
 - **Formulare und Knöpfe:** `DELETE /plugins/{slug}/actions` (Antwort `{ended}`) ruft `records.forget_me`, zu bedienen unter Profil › Plugins, auch bei abgeschaltetem Plugin. „Alles widerrufen“ ruft es mit.
-- **Nein:** Lehnt die Person ab, antwortet der Handler bis zum Neuladen der Seite ohne Dialog `consent_denied` bzw. bei Links `cancelled` (`wasRefused`, `refuse` in `handlers.ts`, je Plugin). Eine
+- **Nein:** Lehnt die Person ab, antwortet der Handler bis zum Neuladen der Seite ohne Dialog `consent_denied` bzw. bei Links `cancelled` (`wasRefused`, `refuse` in `handlers.ts`, je Person und Plugin). Eine
   verstrichene Frist ist kein Nein.
 - **Dialoge:** nur über `AskDialog` (`apps/mobile/src/plugins/ask-dialog.tsx`), auch für `act.run` (2b): `title`, `plugin {name, publisher}`, `confirm`, `cancel`, Angaben als `children`, je Frage ein
   eigener `key`. Der Baustein setzt Fokus, Wartezeit und Tastensperre selbst.

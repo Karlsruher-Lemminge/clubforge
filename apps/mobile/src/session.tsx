@@ -267,7 +267,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       if (adopting.current?.me === me) return adopting.current.run;
       const run = (async () => {
         const open = !!dbRef.current;
-        if (open) noteReportDropped();
+        if (open) noteReportDropped(me);
         setConfirmed(false);
         setUnsent(false);
         await release(how);

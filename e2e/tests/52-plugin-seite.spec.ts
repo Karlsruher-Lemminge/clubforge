@@ -2,7 +2,7 @@ import { crc32 } from 'node:zlib';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { expectLayout, holdToken, openApp, ownerSql, swapSession } from './helpers';
+import { expectLayout, holdToken, keepStandardDisplay, loginMail, openApp, ownerSql, PERSONAS, swapSession } from './helpers';
 
 /** ZIP ohne Kompression; das E2E-Image hat kein Werkzeug dafür */
 function zip(files: Record<string, string>): Buffer {
@@ -427,3 +427,55 @@ for (const offen of [true, false])
       await ada.ctx.close();
     }
   });
+
+test('Abmelden und Anmelden ohne Neuladen: Das Nein der einen Person gilt nicht für die andere', async ({ browser }) => {
+  test.setTimeout(240_000);
+  // Eigene Sitzungen über den Mail-Code: Abmelden beendete sonst die gespeicherte Sitzung der anderen Tests
+  await ownerSql('DELETE FROM login_attempt');
+  const slug = `nein-${Date.now()}`;
+  const ada = await openApp(browser, 'ada');
+  const card = await install(ada.page, slug);
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1280, height: 800 }, baseURL: process.env.CF_BASE_URL });
+  const p = await ctx.newPage();
+  const signIn = async (who: 'mia' | 'ole') => {
+    const since = Date.now();
+    await p.getByTestId('login-email').click();
+    await p.getByTestId('login-email-input').fill(PERSONAS[who]);
+    await p.getByTestId('login-email-send').click();
+    await p.getByTestId('login-code-input').fill(/\b(\d{6})\b/.exec(await loginMail(PERSONAS[who], since))![1]);
+    await p.getByTestId('login-code-submit').click();
+    await expect(async () => {
+      await keepStandardDisplay(p);
+      await expect(p.getByTestId('nav-profil')).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 60_000 });
+  };
+  const frame = p.getByTestId('plugin-frame').frameLocator('iframe');
+  const consent = p.getByTestId('plugin-consent');
+  try {
+    await p.goto('/');
+    await signIn('mia');
+    await p.goto(`/erweiterung/${slug}/start`);
+    await frame.locator('#token').click({ timeout: 60_000 });
+    await expect(consent).toBeVisible();
+    await p.getByTestId('plugin-consent-deny').click();
+    await expect(frame.locator('#token-out')).toHaveText('Fehler consent_denied');
+    await p.evaluate(() => void ((window as unknown as { cfSame?: boolean }).cfSame = true));
+
+    await p.getByTestId('nav-profil').click();
+    await p.getByTestId('profile-logout').click();
+    await expect(p.getByTestId('login-email')).toBeVisible({ timeout: 30_000 });
+    await signIn('ole');
+    await p.goBack();
+    await expect(p).toHaveURL(new RegExp(`/erweiterung/${slug}/start`));
+    await frame.locator('#token').click({ timeout: 60_000 });
+    await expect(consent).toBeVisible({ timeout: 30_000 });
+    // Sonst wäre die Seite neu geladen und das Nein ohnehin vergessen
+    expect(await p.evaluate(() => (window as unknown as { cfSame?: boolean }).cfSame)).toBe(true);
+  } finally {
+    await ctx.close();
+    await card.getByTestId(`plugin-remove-${slug}`).click();
+    await card.getByTestId(`plugin-remove-${slug}-confirm`).click();
+    await expect(card).toHaveCount(0);
+    await ada.ctx.close();
+  }
+});

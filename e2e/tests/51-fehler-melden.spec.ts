@@ -236,3 +236,32 @@ test('Fehlerseite: ein Absturz beim Zeichnen lässt sich melden, die Seite neu l
     await cleanup();
   }
 });
+
+test('Fehlerseite: Vom verworfenen Bericht erfährt nach zwei Personenwechseln nicht die dritte Person', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 900 });
+  try {
+    await page.route('**/api/v1/version', (r) => r.fulfill({ json: { version: { kaputt: true }, build: null, min_app_version: '0.0.0' } }));
+    await page.goto('/profil/ueber');
+    await page.getByTestId('crash-report').click();
+    await expect(page.getByTestId('report-from')).toContainText('Mia');
+    await page.getByTestId('report-note').fill(NOTE);
+    await page.unroute('**/api/v1/version');
+    await swapSession(ctx, 'tom');
+    await page.getByTestId('report-send').click();
+    // Nach dem Absturz beginnt die Seite beim Start, ohne Formular, das den Merker aufbraucht
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId('crash-screen')).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('cf-report-dropped'))).toBeTruthy();
+
+    await swapSession(ctx, 'ole');
+    const [ole] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.ole]);
+    await page.goto('/');
+    await expect.poll(() => page.evaluate(() => JSON.stringify({ ...localStorage })), { timeout: 90_000 }).toContain(ole!.id);
+    await page.goto('/profil/fehler-melden');
+    await expect(page.getByTestId('report-from')).toContainText('Ole', { timeout: 90_000 });
+    await expect(page.getByTestId('report-restarted')).toHaveCount(0);
+    expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);
+  } finally {
+    await ctx.close();
+  }
+});
