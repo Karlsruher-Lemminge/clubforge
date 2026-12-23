@@ -45,10 +45,11 @@ export function HomeNews({ rows }: { rows: NewsRow[] }) {
           <ListRow
             key={n.id}
             testID={`news-${n.id}`}
-            title={n.title}
-            subtitle={[n.author_name, n.published_at ? fmtDay(n.published_at, dateLocale(locale)) : null].filter(Boolean).join(', ')}
+            // Von einer blockierten Person: zugeklappt wie im Feed, auch dort erst auf Tippen sichtbar
+            title={n.blocked ? tr('content.news.blocked') : n.title}
+            subtitle={n.blocked ? undefined : [n.author_name, n.published_at ? fmtDay(n.published_at, dateLocale(locale)) : null].filter(Boolean).join(', ')}
             trailing={
-              n.important ? <StatusPill testID="news-important" label={tr('news.important')} color={t.signal} /> : n.pinned ? <Tag testID="news-pinned" tone="muted" label={tr('news.pinned')} /> : undefined
+              n.blocked ? undefined : n.important ? <StatusPill testID="news-important" label={tr('news.important')} color={t.signal} /> : n.pinned ? <Tag testID="news-pinned" tone="muted" label={tr('news.pinned')} /> : undefined
             }
             onPress={() => router.push(`/neuigkeiten/${n.id}`)}
           />
