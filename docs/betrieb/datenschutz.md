@@ -90,7 +90,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Google-Kalender: übertragene Termine und ihre Zuordnung (`gcal_mapping`) | was nicht mehr übertragen werden soll, beim nächsten Abgleich in Google und in der Zuordnung gelöscht; „Alles aus Google entfernen“ löscht alle übertragenen Termine in Google und alle Zuordnungen | `gcal.sync_occurrence` und `gcal.purge_once` (eigener Faden `gcal.loop` im Worker) |
 | Sitzungen | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
-| Anwesenheit (`attendance`, nur mit eingeschaltetem Modul: Person, da oder nicht da, wer es wann eingetragen hat) | 24 Monate nach dem Termin gelöscht, bei der Anonymisierung sofort; es bleibt eine Zahl je Termin (`attendance_total`), nur für Verantwortliche und Vereins-Admins und nie auf Geräten | `lifecycle.retention`, `lifecycle.anonymize_due` |
+| Anwesenheit (`attendance`, nur mit eingeschaltetem Modul: Person, da oder nicht da, wer es wann eingetragen hat) | 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt eine Zahl je Termin (`attendance_total`), nur für Verantwortliche und Vereins-Admins (nach dem Löschen des Events für niemanden) und nie auf Geräten | `lifecycle.retention`, `lifecycle.anonymize_due`, Trigger `event_attendance` |
 | Zurückgenommene Anwesenheit (`attendance_withdrawn`: Termin, Person, Zeitpunkt; nur auf dem Server) | 21 Tage nach dem Ende des Termins, bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
 | Gelöschte Nachrichten (vorgehaltener Text) | 30 Tage | `worker.refresh_windows` |
@@ -136,7 +136,8 @@ Datenschutzerklärung des Vereins. Ausschalten blendet alles aus und nimmt nicht
 Berichtigung (Art. 16 DSGVO): Verantwortliche und Vereins-Admins können einen falschen Eintrag am Termin jederzeit ändern oder
 zurücknehmen, auch nach Absage oder Fristende; nur neue Einträge sind an das Zeitfenster gebunden. Liegt der Termin nicht
 mehr auf dem Gerät (älter als 30 Tage), geht das nur über die API. Bei ausgeschaltetem Modul muss es dafür kurz an sein.
-Wird das ganze Event gelöscht, gehen die Einträge sofort mit; nur die Zahl bleibt.
+Wird das ganze Event gelöscht, gehen die Einträge sofort mit; nur die Zahl bleibt. Löschen dürfen es auch Ersteller:innen und
+Gruppen-Admins, die die Anwesenheit selbst nicht lesen (derzeit nur über die API, die App bietet es nicht an).
 
 ## Anhänge
 
