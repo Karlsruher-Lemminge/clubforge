@@ -200,7 +200,7 @@
   "content": {
     "subtitle": "Im Profil und in der Seitenleiste für alle {members}",
     "pages": "Info-Seiten",
-    "markdown": "Text in Markdown: **fett**, *kursiv*, [Link](https://…), Listen mit „- “, Überschriften mit „## “.",
+    "markdown": "Formatierung: *fett*, _kursiv_, [Link](https://…), Listen mit „- “, Zitate mit „> “, Überschriften mit „## “.",
     "removePage": "Seite entfernen",
     "addPage": "Seite hinzufügen",
     "savePages": "Info-Seiten speichern",

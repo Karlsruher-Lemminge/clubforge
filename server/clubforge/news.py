@@ -11,7 +11,6 @@ Nach dem Veröffentlichen ist die Zielgruppe fest (die Benachrichtigungen sind v
 Worker die Glocken-Einträge und offenen Zustellungen der Neuigkeit ab.
 """
 
-import re
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
@@ -384,18 +383,3 @@ def publish_due(now: datetime | None = None, *, only: list[UUID] | None = None) 
             emit(conn, "NewsPublished", "news_post", r.id, r.author_id, {"scheduled": True})
             published += 1
     return published
-
-
-# ---------------------------------------------------------------- Text
-
-
-def plain_text(md: str) -> str:
-    """Markdown-light als Klartext für Push, Glocke und Mail: Auszeichnungen weg, Links als „Text (Adresse)“.
-    Link-Text, Adresse und Kursiv enden spätestens an der nächsten Zeile, `[` bzw. `*`/`_`: sonst sucht jede öffnende
-    Klammer bzw. jedes `_` den Rest des Textes ab (quadratisch, ≈1 s je 10.000 Zeichen im Worker)."""
-    s = re.sub(r"\[([^\[\]\n]+)\]\(([^)\s\[]+)\)", r"\1 (\2)", md)
-    s = re.sub(r"(\*\*|__)(.+?)\1", r"\2", s)
-    s = re.sub(r"(?<![\w*])[*_](?!\s)([^*_\n]+?)(?<!\s)[*_](?![\w*])", r"\1", s)
-    s = re.sub(r"^\s{0,3}#{1,3}\s+", "", s, flags=re.M)
-    s = re.sub(r"^\s*[-*]\s+", "• ", s, flags=re.M)
-    return s.strip()

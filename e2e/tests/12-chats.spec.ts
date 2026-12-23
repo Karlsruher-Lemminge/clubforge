@@ -308,6 +308,95 @@ test('Sehr viel Text: das Feld nimmt ihn nicht an und bleibt, wie es war', async
   await ctx.close();
 });
 
+test('Formatierung: Zeichen wie in WhatsApp, Vorschauen ohne Zeichen, Genderstern und Nummern bleiben', async ({ browser }) => {
+  const tom = await openApp(browser, 'tom');
+  const { page } = tom;
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const n = stamp();
+  const composer = page.getByTestId('composer');
+  await composer.fill(
+    `*Wichtig ${n}:* Läufer*innen und Trainer*innen, ~5 km, _*heute*_ ~morgen~ \`*roh*\`\n\n- *Helm*\n- Licht\n\n3. Januar: Start\n> bis *dann*\n*https://example.org/a_b_c*`,
+  );
+  await page.getByTestId('send').click();
+  const msg = original(page, n);
+  await expect(msg).toContainText('Läufer*innen und Trainer*innen, ~5 km, heute morgen *roh*');
+  await expect(msg.getByText(`Wichtig ${n}:`, { exact: true })).toHaveCSS('font-family', /Bold/);
+  await expect(msg.getByText('heute', { exact: true })).toHaveCSS('font-family', /Bold/);
+  await expect(msg.getByText('heute', { exact: true })).toHaveCSS('font-style', 'italic');
+  await expect(msg.getByText('morgen', { exact: true })).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(msg.getByText('*roh*', { exact: true })).toHaveCSS('font-family', /monospace/);
+  await expect(msg.getByText('•', { exact: true })).toHaveCount(2);
+  await expect(msg.getByText('3.', { exact: true })).toBeVisible();
+  await expect(msg.getByTestId('msg-quote')).toHaveText('bis dann');
+  await expect(msg.getByTestId('msg-link')).toHaveAttribute('href', 'https://example.org/a_b_c');
+
+  // Antwort-Leiste, Zitat in der Antwort und Chat-Liste zeigen Klartext
+  await msg.click();
+  await page.getByTestId('msg-reply').click();
+  await expect(page.getByTestId('reply-bar')).toContainText(`Wichtig ${n}: Läufer*innen`);
+  await composer.fill(`_Gelesen_ ${n}`);
+  await page.getByTestId('send').click();
+  const reply = page.getByTestId('message').filter({ has: page.getByTestId('reply-quote') }).filter({ hasText: `Gelesen ${n}` });
+  await expect(reply.getByTestId('reply-quote')).toContainText(`Wichtig ${n}: Läufer*innen`);
+  await openChats(page);
+  await expect(chatByTitle(page, 'Schwimmen Frühgruppe').getByTestId('chat-preview')).toContainText(`Gelesen ${n}`);
+  await expect(chatByTitle(page, 'Schwimmen Frühgruppe').getByTestId('chat-preview')).not.toContainText('_');
+  await tom.ctx.close();
+});
+
+test('Formatieren beim Schreiben: Tastenkürzel und Leiste, Strg+Z nimmt es zurück, am Handy teilen sich Umfrage und „Aa“ den Platz', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  await openChannel(page, 'Schwimmen Frühgruppe');
+  const composer = page.getByTestId('composer');
+  // Handy: gleich viele Knöpfe wie bisher, sonst bliebe kaum Platz zum Schreiben
+  await expect(page.getByTestId('poll-new-btn')).toBeVisible();
+  await expect(page.getByTestId('format-toggle')).toHaveCount(0);
+  await composer.fill('Treff');
+  await expect(page.getByTestId('format-toggle')).toBeVisible();
+  await expect(page.getByTestId('poll-new-btn')).toHaveCount(0);
+  await page.getByTestId('format-toggle').click();
+  await page.getByTestId('format-quote').click();
+  await expect(composer).toHaveValue('> Treff');
+  await expect(composer).toBeFocused(); // die Tastatur bleibt offen
+  await page.getByTestId('format-toggle').click();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByTestId('poll-new-btn')).toBeVisible();
+  const selected = () => composer.evaluate((el) => (el as HTMLTextAreaElement).value.slice((el as HTMLTextAreaElement).selectionStart, (el as HTMLTextAreaElement).selectionEnd));
+  await composer.fill('Treff 18 Uhr');
+  await composer.evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(6, 12));
+  await composer.press('Control+b');
+  await expect(composer).toHaveValue('Treff *18 Uhr*');
+  expect(await selected()).toBe('18 Uhr');
+  await composer.press('Control+i');
+  await expect(composer).toHaveValue('Treff *_18 Uhr_*');
+  await composer.press('Control+b');
+  await expect(composer).toHaveValue('Treff _18 Uhr_');
+  await composer.press('Control+z');
+  await expect(composer).toHaveValue('Treff *_18 Uhr_*');
+  await composer.press('Control+z');
+  await composer.press('Control+z');
+  await expect(composer).toHaveValue('Treff 18 Uhr');
+
+  await expect(page.getByTestId('format-bar')).toHaveCount(0);
+  await page.getByTestId('format-toggle').click();
+  await composer.fill('Helm\nLicht');
+  await composer.press('Control+a');
+  await page.getByTestId('format-list').click();
+  await expect(composer).toHaveValue('- Helm\n- Licht');
+  await expect(composer).toBeFocused();
+  await page.getByTestId('format-bold').click();
+  await expect(composer).toHaveValue('- *Helm*\n- *Licht*');
+  await page.getByTestId('format-bold').click();
+  await page.getByTestId('format-list').click();
+  await expect(composer).toHaveValue('Helm\nLicht');
+  await page.getByTestId('format-toggle').click();
+  await expect(page.getByTestId('format-bar')).toHaveCount(0);
+  await composer.fill('');
+  await page.waitForTimeout(1200); // leeren Entwurf speichern lassen
+  await ctx.close();
+});
+
 test('Links: anklickbar in neuem Tab, ein Tipp daneben klappt die Aktionen auf', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
   // Die Zielseite kommt aus dem Test, nicht aus dem Internet

@@ -109,7 +109,7 @@ Ausdrücke, kein HTML und kein Skript. Ältere Apps blenden Bausteine einer neue
 |---|---|---|
 | `v` | ja | `1` |
 | `title` | ja | bis 80 Zeichen |
-| `text` | | Markdown-light (fett, kursiv, Listen, Links), bis 2000 Zeichen |
+| `text` | | Markdown-light, bis 2000 Zeichen: `*fett*` (auch `**fett**`), `_kursiv_`, `~durchgestrichen~`, `` `Code` ``, Listen (`- `, `1. `), Zitate (`> `), Überschriften (`# `), Links `[Text](https://…)` nur mit https |
 | `metrics` | | bis 4 × `{"label": ≤ 40, "value": ≤ 20}`, groß dargestellte Kennzahlen |
 | `items` | | bis 10 × `{"label": ≤ 80, "value": ≤ 40}` (value optional), eine kurze Liste |
 | `link` | | `{"label": ≤ 40, "url": "https://…"}` |

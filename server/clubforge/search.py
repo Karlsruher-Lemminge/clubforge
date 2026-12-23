@@ -21,6 +21,7 @@ from . import club_config, embeddings
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import tx
+from .markdown import to_plain
 
 router = APIRouter(prefix="/api/v1")
 # Bedeutung in eigener Verbindung neben dem Volltext: beide brauchen etwa gleich lang, nacheinander lag p95 über 300 ms
@@ -365,19 +366,21 @@ def _files(conn, plain: str, limit: int, f: Filters) -> list:
 def _hit(kind: str, r, score: float, words: list[str]) -> Hit:
     match kind:
         case "event":
-            return Hit(type="event", id=str(r.id), title=r.title, snippet=snippet(r.d, words), score=score,
+            return Hit(type="event", id=str(r.id), title=r.title, snippet=snippet(to_plain(r.d), words), score=score,
                        occurrence_id=_id(r.occ), at=_iso(r.occ_at))
         case "news":
-            return Hit(type="news", id=str(r.id), title=r.title, snippet=snippet(r.body, words), score=score,
+            return Hit(type="news", id=str(r.id), title=r.title, snippet=snippet(to_plain(r.body), words), score=score,
                        news_id=str(r.id), author_id=_id(r.author_id), at=_iso(r.published_at))
         case "message":
-            return Hit(type="message", id=str(r.id), title="Nachricht", snippet=snippet(r.body, words), score=score,
+            return Hit(type="message", id=str(r.id), title="Nachricht", score=score,
+                       snippet=snippet(to_plain(r.body, chat=True), words),
                        conversation_id=str(r.conversation_id), author_id=_id(r.author_id), at=_iso(r.created_at))
         case "ride":
             return Hit(type="ride", id=str(r.id), title=r.title or "",
                        snippet=snippet(" · ".join(filter(None, [r.meeting_point, r.note])), words), score=score,
                        occurrence_id=str(r.occurrence_id), at=_iso(r.depart_at))
-    return Hit(type="file", id=str(r.id), title=r.name, snippet=r.ctx[:SNIPPET], score=score, kind=r.kind,
+    ctx = to_plain(r.ctx, chat=True) if r.owner_type == "message" else r.ctx
+    return Hit(type="file", id=str(r.id), title=r.name, snippet=ctx[:SNIPPET], score=score, kind=r.kind,
                occurrence_id=_id(r.occ), conversation_id=_id(r.conversation_id), news_id=_id(r.news_id))
 
 

@@ -1,0 +1,33 @@
+{
+  "hinweis": "Gemeinsame Beispiele für packages/core/src/markdown.ts und clubforge/markdown.py. html ohne Zeilenumbrüche zwischen Blöcken, plain wie in Push und Mail. chat: Regeln für Nachrichten.",
+  "cases": [
+    { "text": "*Wichtig:* Treffpunkt _18 Uhr_, ~nicht 19 Uhr~", "html": "<p><strong>Wichtig:</strong> Treffpunkt <em>18 Uhr</em>, <del>nicht 19 Uhr</del></p>", "plain": "Wichtig: Treffpunkt 18 Uhr, nicht 19 Uhr" },
+    { "text": "**fett** und __fett__, *_beides_*, (*fett*), „_kursiv_“!", "html": "<p><strong>fett</strong> und <strong>fett</strong>, <strong><em>beides</em></strong>, (<strong>fett</strong>), „<em>kursiv</em>“!</p>", "plain": "fett und fett, beides, (fett), „kursiv“!" },
+    { "text": "**fett *innen* und _kursiv_** aus", "html": "<p><strong>fett <strong>innen</strong> und <em>kursiv</em></strong> aus</p>", "plain": "fett innen und kursiv aus" },
+    { "text": "**Vor**wort und **zwei\nZeilen**", "html": "<p><strong>Vor</strong>wort und <strong>zwei<br>\nZeilen</strong></p>", "plain": "Vorwort und zwei\nZeilen" },
+    { "text": "Liebe Läufer*innen und Trainer*innen, liebe*r Kolleg*in", "same": true },
+    { "text": "Sprecher/*innen und Schwimmer/*innen, Mitglieder_innen und Gäste_innen", "same": true },
+    { "text": "2*3*4 und 5 * 6 * 7, a**b**c", "same": true },
+    { "text": "~5 km, ~30 min, (~10 km), 5~10", "same": true },
+    { "text": "Erwachsene 5 €*, Kinder 3 €*, Anteil 10 %*, 5,-*, 3,-*", "same": true },
+    { "text": "Kinder (bis 12)*, Jugendliche (bis 18)* und (*) Pflichtfeld, (*) optional", "same": true },
+    { "text": "Preis* 5 €, *zzgl. Porto", "same": true },
+    { "text": "foto_vom_lauf_1.jpg und datei_name_neu", "same": true },
+    { "text": "¯\\_(ツ)_/¯ und nochmal ¯\\_(ツ)_/¯", "same": true },
+    { "text": "*_* ^_^ -_- T_T *.* *** ____ und *_*", "same": true },
+    { "text": "*fett*text und *offen, * nicht *, **offen", "same": true },
+    { "text": "~5 km, heute ~nicht~, *offen und *fett*", "html": "<p>~5 km, heute <del>nicht</del>, *offen und <strong>fett</strong></p>", "plain": "~5 km, heute nicht, *offen und fett" },
+    { "text": "*zwei\nZeilen*", "html": "<p>*zwei<br>\nZeilen*</p>", "plain": "*zwei\nZeilen*" },
+    { "text": "*Hinweis:* _siehe https://example.org/a_b_c_ und *https://example.org/_x_/*y*", "html": "<p><strong>Hinweis:</strong> <em>siehe <a href=\"https://example.org/a_b_c\" rel=\"noopener noreferrer\">https://example.org/a_b_c</a></em> und <strong><a href=\"https://example.org/_x_/*y\" rel=\"noopener noreferrer\">https://example.org/_x_/*y</a></strong></p>", "plain": "Hinweis: siehe https://example.org/a_b_c und https://example.org/_x_/*y" },
+    { "text": "https://example.org/a_ und (_https://example.org/b_), _ab_ https://example.org/c_.", "html": "<p><a href=\"https://example.org/a_\" rel=\"noopener noreferrer\">https://example.org/a_</a> und (<em><a href=\"https://example.org/b\" rel=\"noopener noreferrer\">https://example.org/b</a></em>), <em>ab</em> <a href=\"https://example.org/c_\" rel=\"noopener noreferrer\">https://example.org/c_</a>.</p>", "plain": "https://example.org/a_ und (https://example.org/b), ab https://example.org/c_." },
+    { "text": "*Anmeldung: https://example.org/b* und __siehe https://example.org/b__", "html": "<p><strong>Anmeldung: <a href=\"https://example.org/b\" rel=\"noopener noreferrer\">https://example.org/b</a></strong> und <strong>siehe <a href=\"https://example.org/b\" rel=\"noopener noreferrer\">https://example.org/b</a></strong></p>", "plain": "Anmeldung: https://example.org/b und siehe https://example.org/b" },
+    { "text": "`*roh*` und *Zeichen `*` für fett*, `https://example.org/x`", "html": "<p><code>*roh*</code> und <strong>Zeichen <code>*</code> für fett</strong>, <code>https://example.org/x</code></p>", "plain": "*roh* und Zeichen * für fett, https://example.org/x" },
+    { "text": "3. Januar: Training\n4) Februar", "html": "<ol><li value=\"3\">Januar: Training</li><li>Februar</li></ol>", "plain": "3. Januar: Training\n4) Februar" },
+    { "text": "- *Helm*\n* Licht\n\n1. eins\n2. zwei", "html": "<ul><li><strong>Helm</strong></li><li>Licht</li></ul><ol><li>eins</li><li>zwei</li></ol>", "plain": "• Helm\n• Licht\n\n1. eins\n2. zwei" },
+    { "text": "> Zitat mit *fett*\n> 20 Personen\n>\n> Ende\nAntwort", "html": "<blockquote>Zitat mit <strong>fett</strong><br>\n20 Personen<br>\n<br>\nEnde</blockquote><p>Antwort</p>", "plain": "Zitat mit fett\n20 Personen\n\nEnde\nAntwort" },
+    { "text": "> 20 Personen\n>_< und >:(\n->x", "html": "<p>&gt; 20 Personen<br>\n&gt;_&lt; und &gt;:(<br>\n-&gt;x</p>", "plain": "> 20 Personen\n>_< und >:(\n->x" },
+    { "text": "# Titel\n[*Seite*](https://example.org/a) und [böse](javascript:x)", "html": "<h1>Titel</h1><p><a href=\"https://example.org/a\" rel=\"noopener noreferrer\"><strong>Seite</strong></a> und böse</p>", "plain": "Titel\nSeite (https://example.org/a) und böse", "plainApp": "Titel\nSeite und böse" },
+    { "chat": true, "text": "# 1 beim Lauf\n[Bank](https://example.org/a)", "html": "<p># 1 beim Lauf<br>\n[Bank](<a href=\"https://example.org/a\" rel=\"noopener noreferrer\">https://example.org/a</a>)</p>", "plain": "# 1 beim Lauf\n[Bank](https://example.org/a)" },
+    { "chat": true, "text": "Hallo *alle*\n\n\nbis morgen\n\n- Helm\n- Licht\n\n> Zitat\n\nEnde", "html": "<p>Hallo <strong>alle</strong><br>\n<br>\n<br>\nbis morgen</p><ul><li>Helm</li><li>Licht</li></ul><blockquote>Zitat</blockquote><p>Ende</p>", "plain": "Hallo alle\n\n\nbis morgen\n\n• Helm\n• Licht\n\nZitat\n\nEnde" }
+  ]
+}

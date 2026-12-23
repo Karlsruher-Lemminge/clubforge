@@ -16,6 +16,7 @@ import {
   fmtTerms,
   localDate,
   fmtTime,
+  markdownToPlain,
   markRead,
   MESSAGE_INPUT_MAX,
   MESSAGE_MAX,
@@ -28,8 +29,10 @@ import {
   saveDraft,
   sendMessage,
   setReaction,
-  splitLinks,
   systemMessageText,
+  type TextEdit,
+  toggleLines,
+  toggleMark,
   unblockMember,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
@@ -47,22 +50,38 @@ import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidate
 import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { ListChecks, Paperclip, SendHorizontal, X } from './icons';
+import { BoldIcon, type IconType, ItalicIcon, LettersIcon, ListChecks, ListIcon, Paperclip, QuoteIcon, SendHorizontal, StrikeIcon, X } from './icons';
 import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
 import { useFileDrop } from './file-drop';
-import { LinkCard, linkProps } from './link-card';
+import { LinkCard } from './link-card';
+import { MessageText } from './markdown';
 import { PollCard } from './poll';
 import { ReportDialog, type ReportTarget } from './report';
 import { accentText, focusRing, RADIUS, type Theme, useTheme } from './theme';
 
 const QUICK = ['👍', '❤️', '😂', '🎉'];
 const READ_DELAY_MS = 1500;
-const MENTION_AT_END = /(?:^|\s)@([^\s@]*)$/;
+// Auch direkt nach einem Formatzeichen: `*@Mia`
+const MENTION_AT_END = /(?:^|[\s*_~])@([^\s@]*)$/;
 /** Hervorhebung: das Wort nach dem @ (Anzeigenamen mit Leerzeichen werden bis zum ersten Wort hervorgehoben). */
 const MENTION_TOKEN = /@\p{L}[\p{L}\-]*/gu;
 
 type Msg = MessageRow;
+
+/** Text einer Nachricht ohne Formatzeichen, für Zitate. */
+const plainText = (body: string) => markdownToPlain(body, { chat: true });
+
+type Format = (text: string, start: number, end: number) => TextEdit;
+const FORMATS: { id: string; label: string; icon: IconType; apply: Format }[] = [
+  { id: 'bold', label: 'chat.format.bold', icon: BoldIcon, apply: (x, s, e) => toggleMark(x, s, e, '*') },
+  { id: 'italic', label: 'chat.format.italic', icon: ItalicIcon, apply: (x, s, e) => toggleMark(x, s, e, '_') },
+  { id: 'strike', label: 'chat.format.strike', icon: StrikeIcon, apply: (x, s, e) => toggleMark(x, s, e, '~') },
+  { id: 'list', label: 'chat.format.list', icon: ListIcon, apply: (x, s, e) => toggleLines(x, s, e, '- ') },
+  { id: 'quote', label: 'chat.format.quote', icon: QuoteIcon, apply: (x, s, e) => toggleLines(x, s, e, '> ') },
+];
+/** Unter dieser Breite der Eingabezeile teilen sich Umfrage und „Aa“ einen Platz, sonst bliebe am Handy kaum Feld übrig. */
+const COMPOSER_WIDE = 480;
 
 /** Antwort des REST-Verlaufs (server/clubforge/chats.py) in die Form der lokalen Abfrage bringen. */
 interface HistoryMessage {
@@ -199,6 +218,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const [picker, setPicker] = useState<string | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
   const [reply, setReply] = useState<Msg | null>(null);
+  const [formatting, setFormatting] = useState(false);
+  const [wide, setWide] = useState(false); // Eingabezeile breit genug für alle Knöpfe
   const [editing, setEditing] = useState<Msg | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [shown, setShown] = useState<Record<string, boolean>>({});
@@ -361,6 +382,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   if (rulesBlocked) blockedReason = tr('chat.blocked.rules');
   const canVote = !conv || !(conv.rudel_archived_at || (conv.kind === 'dm' && !parseIds(conv.participant_ids).includes(me)) || (conv.kind === 'ride' && !conv.in_ride));
 
+  const pollButton =
+    !editing &&
+    polls &&
+    (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) &&
+    (wide || (!draft && !formatting));
+
   const resetComposer = () => {
     setDraft('');
     setPicked({});
@@ -388,7 +415,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     if (!canSend) return;
     const names = Object.keys(picked).filter((n) => body.includes(`@${n}`));
     const mentionIds = names.map((n) => picked[n]);
-    const mentionAll = canMentionAll && /(^|\s)@alle(\s|$)/.test(body);
+    const mentionAll = canMentionAll && /(^|[\s*_~])@alle([\s*_~]|$)/.test(body);
     if (editing) {
       const keep = parseIds(editing.mention_ids).filter((x) => x !== '*');
       const all = parseIds(editing.mention_ids).includes('*') || mentionAll;
@@ -424,12 +451,39 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const onComposerKey = (e: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
     if (Platform.OS !== 'web') return;
     const k = e.nativeEvent as unknown as KeyboardEvent;
+    const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+    if ((mac ? k.metaKey && !k.ctrlKey : k.ctrlKey && !k.metaKey) && !k.altKey && !k.shiftKey && !k.isComposing) {
+      const shortcut = { b: FORMATS[0], i: FORMATS[1] }[k.key.toLowerCase()];
+      if (shortcut) {
+        e.preventDefault();
+        format(shortcut.apply);
+        return;
+      }
+    }
     if (k.key !== 'Enter' || k.shiftKey || k.isComposing || k.keyCode === 229 || window.matchMedia('(pointer: coarse)').matches) return;
     e.preventDefault();
     send();
   };
 
   useLayoutEffect(() => fitHeight(composer.current), [draft]);
+
+  const selection = useRef({ start: 0, end: 0 }); // nativ; im Web steht sie im Feld selbst
+  const nextSelection = useRef<{ start: number; end: number } | null>(null);
+  const format = (apply: Format) => {
+    const el = Platform.OS === 'web' ? (composer.current as unknown as HTMLTextAreaElement | null) : null;
+    const { start, end } = el ? { start: el.selectionStart, end: el.selectionEnd } : selection.current;
+    const next = apply(draft, Math.min(start, draft.length), Math.min(end, draft.length));
+    if (next.text === draft) return;
+    nextSelection.current = { start: next.start, end: next.end };
+    if (!el || !typeText(el, next.text)) changeDraft(next.text);
+  };
+  useLayoutEffect(() => {
+    const sel = nextSelection.current;
+    nextSelection.current = null;
+    if (!sel || !composer.current) return;
+    if (Platform.OS === 'web') (composer.current as unknown as HTMLTextAreaElement).setSelectionRange(sel.start, sel.end);
+    else composer.current.setSelection(sel.start, sel.end);
+  }, [draft]);
 
   // Sehr viel Text ganz ablehnen statt abschneiden: Zählen, Feldhöhe und Entwurf kosten bei jeder Eingabe Zeit, und der
   // gespeicherte Entwurf brächte das Problem nach dem Neuladen zurück. Kürzen geht immer.
@@ -468,7 +522,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   useEffect(() => setNotice(null), [editing, setNotice]);
 
   const pickMention = (o: { id: string; display_name: string }) => {
-    const next = draft.replace(MENTION_AT_END, (m) => `${m.startsWith(' ') || m.startsWith('\n') ? m[0] : ''}@${o.display_name} `);
+    const next = draft.replace(MENTION_AT_END, (m) => `${m.startsWith('@') ? '' : m[0]}@${o.display_name} `);
     setDraft(next);
     if (o.id !== '*') setPicked({ ...picked, [o.display_name]: o.id });
   };
@@ -750,7 +804,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
                 </Text>
                 {reply ? (
                   <Text numberOfLines={1} style={{ color: t.muted, fontSize: FS.sm }}>
-                    {reply.body || tr('chat.attachment')}
+                    {plainText(reply.body) || tr('chat.attachment')}
                   </Text>
                 ) : null}
               </View>
@@ -786,7 +840,24 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
               ))}
             </View>
           ) : null}
-          <View style={styles.composer}>
+          {formatting ? (
+            <View testID="format-bar" accessibilityRole="toolbar" accessibilityLabel={tr('chat.format.open')} style={styles.formatBar}>
+              {FORMATS.map((f) => (
+                <Pressable
+                  key={f.id}
+                  testID={`format-${f.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={tr(f.label)}
+                  {...KEEP_FOCUS}
+                  onPress={() => format(f.apply)}
+                  style={({ pressed, ...st }) => [styles.squareBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { backgroundColor: t.surface2 }]}
+                >
+                  <f.icon size={20} color={t.text} strokeWidth={2} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <View style={styles.composer} onLayout={(e) => setWide(e.nativeEvent.layout.width >= COMPOSER_WIDE)}>
             {!editing && attachOn && uploads.canPick ? (
               // Wie AttachIconButton, aber als gerahmtes Quadrat neben der Eingabe (Entwurf „Startblock“)
               <Pressable
@@ -808,7 +879,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
                 <Paperclip size={20} color={calm ? t.muted : t.text} strokeWidth={2} />
               </Pressable>
             ) : null}
-            {!editing && polls && (conv ? conv.kind === 'dm' || conv.kind === 'event' || conv.kind === 'ride' || pollInRudel : eventChat || !!rideChat) ? (
+            {pollButton ? (
               <Pressable
                 testID="poll-new-btn"
                 accessibilityRole="button"
@@ -817,6 +888,27 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
                 style={({ pressed, ...st }) => [styles.squareBtn, !calm && styles.framed, { borderColor: t.border }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
               >
                 <ListChecks size={20} color={calm ? t.muted : t.text} strokeWidth={2} />
+              </Pressable>
+            ) : null}
+            {wide || !pollButton ? (
+              <Pressable
+                testID="format-toggle"
+                accessibilityRole="button"
+                accessibilityLabel={tr('chat.format.open')}
+                accessibilityState={{ expanded: formatting }}
+                aria-expanded={formatting}
+                {...KEEP_FOCUS}
+                onPress={() => setFormatting(!formatting)}
+                style={({ pressed, ...st }) => [
+                  styles.squareBtn,
+                  !calm && styles.framed,
+                  { borderColor: t.border },
+                  formatting && { backgroundColor: t.surface2 },
+                  (st as { focused?: boolean }).focused && focusRing(t),
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <LettersIcon size={22} color={calm ? t.muted : t.text} strokeWidth={2} />
               </Pressable>
             ) : null}
             <TextInput
@@ -832,6 +924,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
               placeholder={tr('chat.composer.placeholder')}
               placeholderTextColor={t.faint}
               onKeyPress={onComposerKey}
+              onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
               style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: tooLong ? t.danger : t.dark ? t.surface : t.border }]}
             />
             <Pressable
@@ -877,6 +970,23 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
 
 /** Web: Eine leere <textarea> hat sonst zwei Zeilen; `rows` kennt nur react-native-web. */
 const ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : {};
+
+/** Web: Der Klick auf einen Format-Knopf nimmt dem Feld nicht den Fokus, sonst klappte am Handy die Tastatur weg. */
+const KEEP_FOCUS = (Platform.OS === 'web' ? { onMouseDown: (e: MouseEvent) => e.preventDefault() } : {}) as object;
+
+/** Web: setzt den Text wie getippt ein, damit Strg+Z ihn zurücknimmt (ein neuer `value` leert den Verlauf des Felds).
+ * `false`, wenn der Browser das nicht kann. */
+function typeText(el: HTMLTextAreaElement, text: string): boolean {
+  const old = el.value;
+  let from = 0;
+  while (from < old.length && old[from] === text[from]) from++;
+  let tail = 0;
+  while (tail < Math.min(old.length, text.length) - from && old[old.length - 1 - tail] === text[text.length - 1 - tail]) tail++;
+  el.focus();
+  el.setSelectionRange(from, old.length - tail);
+  const typed = text.slice(from, text.length - tail);
+  return document.execCommand(typed ? 'insertText' : 'delete', false, typed);
+}
 
 /** Web: Eine <textarea> wächst nicht mit dem Text (nativ schon); ab `maxHeight` scrollt sie. */
 function fitHeight(input: RNTextInput | null) {
@@ -992,7 +1102,7 @@ const MessageItem = memo(
     let removed = tr('chat.preview.deleted');
     if (m.moderation_state === 'removed') removed = tr('chat.message.removed');
     else if (m.deleted_by && m.deleted_by !== m.author_id) removed = tr('chat.message.deletedByMod');
-    let quote = m.reply_body ?? tr('chat.message.older');
+    let quote = m.reply_body == null ? tr('chat.message.older') : plainText(m.reply_body);
     if (m.reply_deleted_at) quote = tr('chat.preview.deleted');
     else if (m.reply_gone) quote = tr('chat.message.gone');
     else if (m.reply_body === '') quote = tr('chat.attachment');
@@ -1011,26 +1121,18 @@ const MessageItem = memo(
     } else {
       const mentioned = parseIds(m.mention_ids).length > 0;
       const accent = onMine ? t.onPrimary : accentText(t);
-      // Links zuerst: Ein „@“ in einer Adresse (Kartendienste, Profile) ist keine Erwähnung
-      body = (
-        <Text style={{ color, fontSize: FS.md, lineHeight: 21 }}>
-          {splitLinks(m.body).map((x, i) => {
-            if (x.href)
-              return (
-                <Text key={i} testID="msg-link" accessibilityRole="link" {...linkProps(x.href)} style={{ color: accent, textDecorationLine: 'underline' }}>
-                  {x.text}
-                </Text>
-              );
-            const tokens = mentioned ? (x.text.match(MENTION_TOKEN) ?? []) : [];
-            return (mentioned ? x.text.split(MENTION_TOKEN) : [x.text]).map((p, j) => (
-              <Text key={`${i}-${j}`}>
-                {p}
-                {tokens[j] ? <Text style={{ fontWeight: '700', color: accent, textDecorationLine: onMine ? 'underline' : 'none' }}>{tokens[j]}</Text> : null}
-              </Text>
-            ));
-          })}
-        </Text>
-      );
+      // Nur Text ohne Links kommt hier an: Ein „@“ in einer Adresse (Kartendienste, Profile) ist keine Erwähnung
+      const renderText = (x: string) => {
+        const tokens = mentioned ? (x.match(MENTION_TOKEN) ?? []) : [];
+        if (!tokens.length) return x;
+        return x.split(MENTION_TOKEN).map((p, j) => (
+          <Text key={j}>
+            {p}
+            {tokens[j] ? <Text style={{ fontWeight: '700', color: accent, textDecorationLine: onMine ? 'underline' : 'none' }}>{tokens[j]}</Text> : null}
+          </Text>
+        ));
+      };
+      body = <MessageText body={m.body} color={color} accent={accent} codeBg={onMine ? 'rgba(255,255,255,0.18)' : t.surface2} renderText={renderText} />;
     }
     const alreadyBlocked = ctx.blockedIds.has(m.author_id);
     const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
@@ -1193,6 +1295,7 @@ const styles = StyleSheet.create({
   framed: { borderWidth: 1 },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingRight: 4, paddingTop: 6 },
   note: { alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 8, borderTopWidth: 1 },
+  formatBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: 12, paddingTop: 8 },
   options: { marginHorizontal: 12, marginTop: 8, borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
   option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, minHeight: 44 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
