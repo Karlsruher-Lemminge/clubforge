@@ -5,6 +5,7 @@
  */
 import { type ExtBlock, extAction, extBlocks, extMenus, type ExtRecordRow, markdownToPlain, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
@@ -13,10 +14,10 @@ import { useI18n } from '../i18n';
 import { usePluginsOff } from '../plugins-off';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { ChevronDown, ChevronRight, ChevronUp } from './icons';
+import { ChevronDown, ChevronRight, ChevronUp, Plug } from './icons';
 import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
-import { accentText, focusRing, useTheme } from './theme';
+import { accentText, focusRing, RADIUS, useTheme } from './theme';
 
 type Shown = ExtBlock & { id: string; namespace: string; source: string; namesSender: boolean };
 
@@ -123,35 +124,45 @@ function CalmBlock({ b, testID }: { b: Shown; testID: string }) {
   );
 }
 
-/** Karten auf der Startseite (am Verein, an meinen Rudeln, an mir). */
-export function ExtCards() {
+/**
+ * Karten am Verein, an meinen Rudeln und an mir: auf „Heute“ höchstens `limit`, alle unter „Verein“ › Apps.
+ */
+export function ExtCards({ limit, title }: { limit?: number; title?: string }) {
   const me = useMe();
   usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]);
-  const cards = useMemo(() => extBlocks(data, 'ui.card'), [data]);
+  const all = useMemo(() => extBlocks(data, 'ui.card'), [data]);
+  const cards = limit ? all.slice(0, limit) : all;
   const calm = useCalm();
   const t = useTheme();
   const { t: tr } = useI18n();
   if (!cards.length) return null;
+  const more =
+    all.length > cards.length ? (
+      <View style={{ flexDirection: 'row' }}>
+        <Button testID="ext-cards-more" kind="ghost" label={tr('home.apps.more', { count: all.length })} onPress={() => router.push('/verein')} />
+      </View>
+    ) : null;
   if (calm)
     return (
-      <View testID="ext-cards" style={{ gap: 6, maxWidth: 720, marginTop: 8 }}>
-        <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '900', color: t.text }}>
-          {tr('calendar.calm.fromClub')}
-        </Text>
+      <Section testID="ext-cards" title={title}>
         <View style={{ borderTopWidth: 1, borderColor: t.divider }}>
           {cards.map((b) => (
             <CalmBlock key={b.id} b={b} testID={`ext-card-${b.id}`} />
           ))}
         </View>
-      </View>
+        {more}
+      </Section>
     );
   return (
-    <View testID="ext-cards" style={{ gap: 12, maxWidth: 720 }}>
-      {cards.map((b) => (
-        <Block key={b.id} b={b} testID={`ext-card-${b.id}`} />
-      ))}
-    </View>
+    <Section testID="ext-cards" title={title}>
+      <View style={{ gap: 12 }}>
+        {cards.map((b) => (
+          <Block key={b.id} b={b} testID={`ext-card-${b.id}`} />
+        ))}
+      </View>
+      {more}
+    </Section>
   );
 }
 
@@ -170,7 +181,50 @@ export function ExtSections({ occurrenceId }: { occurrenceId: string }) {
   );
 }
 
-/** Menüeinträge im Profil; öffnen den Link im System-Browser. */
+/** Hat der Verein Karten oder Menüeinträge aus Integrationen? */
+export function useHasApps(): boolean {
+  const me = useMe();
+  const cards = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]).data;
+  const menu = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]).data;
+  return extBlocks(cards, 'ui.card').length + extMenus(menu).length > 0;
+}
+
+/** Menüeinträge als „Apps“ in der Seitenleiste (Desktop). */
+export function SidebarApps() {
+  const me = useMe();
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
+  const items = useMemo(() => extMenus(data), [data]);
+  if (!items.length) return null;
+  return (
+    <View testID="nav-apps" style={{ gap: 2, paddingTop: 10 }}>
+      <Text accessibilityRole="header" style={{ paddingHorizontal: 12, fontSize: FS.sm, fontWeight: '700', color: t.mutedOnNavy }}>
+        {tr('nav.apps')}
+      </Text>
+      {items.map((m) => (
+        <Pressable
+          key={m.id}
+          testID={`nav-app-${m.id}`}
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(m.url)}
+          style={(s) => [
+            { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: RADIUS },
+            (s as { focused?: boolean }).focused && focusRing(t, true),
+            s.pressed && { opacity: 0.7 },
+          ]}
+        >
+          <Plug size={20} color={t.mutedOnNavy} strokeWidth={1.8} />
+          <Text numberOfLines={1} style={{ flex: 1, color: t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>
+            {m.title}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Menüeinträge im Profil und unter „Verein“ › Apps; öffnen den Link im System-Browser. */
 export function ExtMenu() {
   const me = useMe();
   const t = useTheme();

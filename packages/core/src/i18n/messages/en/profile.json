@@ -328,7 +328,7 @@
     "choiceTitle": "How should the app look?",
     "choiceBody": "There are four looks to choose from. Your choice only applies on this device.",
     "choiceConfirm": "Continue",
-    "choiceLater": "You can change this any time under Profile › Display.",
+    "choiceLater": "You can change this any time under Me › Display.",
     "calmReadable": "Minimal and easy to read",
     "calmReadableDesc": "The minimal layout with a larger, clear font and more contrast."
   },

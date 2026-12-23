@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { openApp, synced } from './helpers';
+import { openApp, synced, viaClub } from './helpers';
 
 /** Neuestes Fixture-Rudel (Name endet auf Zeitstempel, siehe seed.py e2e) in der Entdecken-Liste: liefert die ID. */
 async function discoverId(page: Page, prefix: string): Promise<string> {
@@ -18,7 +18,7 @@ async function discoverId(page: Page, prefix: string): Promise<string> {
 
 test('Rudel: offenes Rudel entdecken, beitreten, schreiben, verlassen', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
-  await page.getByTestId('nav-rudel').click();
+  await viaClub(page, 'nav-rudel');
   const id = await discoverId(page, 'E2E Offen');
   await page.getByTestId(`join-${id}`).click();
   // Beitritt erscheint sofort in „Meine Rudel“, der Kanal kommt per Sync
@@ -47,13 +47,13 @@ test('Rudel: offenes Rudel entdecken, beitreten, schreiben, verlassen', async ({
 test('Rudel: Beitritt auf Anfrage, Rudel-Admin nimmt an, Kanal erscheint ohne Nachladen', async ({ browser }) => {
   const mia = await openApp(browser, 'mia');
   const tom = await openApp(browser, 'tom');
-  await mia.page.getByTestId('nav-rudel').click();
+  await viaClub(mia.page, 'nav-rudel');
   const id = await discoverId(mia.page, 'E2E Anfrage');
   await mia.page.getByTestId(`join-${id}`).click();
   await expect(mia.page.getByTestId(`requested-${id}`)).toBeVisible();
 
   // Tom (Admin) sieht die Anfrage in der Mitgliederliste des Rudels
-  await tom.page.getByTestId('nav-rudel').click();
+  await viaClub(tom.page, 'nav-rudel');
   await tom.page.getByTestId(`rudel-${id}`).click();
   await tom.page.getByTestId('tab-mitglieder').click();
   await expect(tom.page.getByTestId('join-requests')).toBeVisible({ timeout: 60_000 });
@@ -72,7 +72,7 @@ test('Rudel: Beitritt auf Anfrage, Rudel-Admin nimmt an, Kanal erscheint ohne Na
   await expect(mia.page.getByText('Beitritt bestätigt').first()).toBeVisible({ timeout: 30_000 });
 
   // Mia ist kein Admin: keine Verwaltung
-  await mia.page.getByTestId('nav-rudel').click();
+  await viaClub(mia.page, 'nav-rudel');
   await mia.page.getByTestId(`rudel-${id}`).click();
   await mia.page.getByTestId('tab-mitglieder').click();
   await expect(mia.page.locator('[data-testid^="role-"]')).toHaveCount(0);
@@ -89,7 +89,7 @@ test('Rudel: Beitritt auf Anfrage, Rudel-Admin nimmt an, Kanal erscheint ohne Na
 
 test('Rudel: private Rudel sind unsichtbar, Anlegen nur für Vereins-Admins', async ({ browser }) => {
   const eva = await openApp(browser, 'eva');
-  await eva.page.getByTestId('nav-rudel').click();
+  await viaClub(eva.page, 'nav-rudel');
   await expect(eva.page.getByTestId('discover-list')).toContainText('Schwimmen Frühgruppe', { timeout: 30_000 });
   await expect(eva.page.getByTestId('discover-list')).not.toContainText('Orga Kasse');
   await expect(eva.page.getByTestId('rudel-create')).toHaveCount(0);
@@ -100,7 +100,7 @@ test('Rudel: private Rudel sind unsichtbar, Anlegen nur für Vereins-Admins', as
 
 test('Rudel: Vereins-Admin legt ein Rudel an (Kanal, Standard-Capabilities) und ändert eine Capability', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
-  await ada.page.getByTestId('nav-rudel').click();
+  await viaClub(ada.page, 'nav-rudel');
   await ada.page.getByTestId('rudel-create').click();
   const name = `E2E Neu ${Date.now()}`;
   await ada.page.getByTestId('rudel-name').fill(name);

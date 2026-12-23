@@ -73,7 +73,7 @@ Feinere Einstellungen der Anmeldeseite (`BRAND_*`, eigene Schrift) stehen als Ko
 ## In der App ändern (Verwaltung)
 
 Vereins-Admins ändern Name, Kurzname, Farben, Logos (PNG, JPEG, WebP, ICO oder ein einfaches SVG, höchstens 512 KB) und
-die Begriffe auch in der App unter **Verwaltung › Verein** (im Web in der Seitenleiste, in der App unter Profil). Die
+die Begriffe auch in der App unter **Verwaltung › Verein** (im Web in der Seitenleiste, in der App unter Verein). Die
 Werte liegen in der Datenbank und gehen der `.env` vor; „Zurücksetzen“ dort lässt wieder die `.env` gelten. Web und App
 übernehmen sie beim nächsten Laden des Manifests. Die Anmeldeseite setzt der Worker gleich mit (Farben, Logos, Icon;
 ein SVG oder ICO aus der Verwaltung nur in der App); was in der Verwaltung fehlt, kommt aus `CLUB_*` und `deploy/branding/`. Die Anmeldeseite

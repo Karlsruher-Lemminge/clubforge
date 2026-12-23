@@ -1114,6 +1114,8 @@ def test_hint_dismiss_command(client, owner):
         ok(cmd(client, MIA, "hint.dismiss", {"key": "hint:calendar-groups"}))
         ok(cmd(client, MIA, "hint.dismiss", {"key": "hint:calendar-groups"}))
         assert hints() == ["hint:calendar-groups"]
+        ok(cmd(client, MIA, "hint.dismiss", {"key": "hint:home-nav"}))
+        assert hints() == ["hint:calendar-groups", "hint:home-nav"]
     finally:
         with owner.begin() as c:
             c.execute(text("UPDATE member_setting SET dismissed_hints = '[]'::jsonb WHERE member_id = :m"), {"m": MIA})

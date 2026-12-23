@@ -4,7 +4,7 @@
  * Schlüsselbund (expo-secure-store). Rotation ist strikt single-flight: Eine doppelt benutzte Rotation gilt als
  * Diebstahl und beendet die Sitzung (Reuse-Detection).
  */
-import { type AccessToken, diag, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
+import { type AccessToken, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders } from '@clubforge/core';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
@@ -108,7 +108,7 @@ async function openAndWait(url: string, redirectUri: string): Promise<string | n
 const base64ToUrl = (b64: string) => b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 /** Anmeldung bei genau einem Verein: eigener Schlüsselbund-Eintrag und eigene API-Adresse (`target`). */
-export function createAuth(target: AuthTarget, onSessionRevoked: () => void): AuthClient {
+export function createAuth(target: AuthTarget, onSessionRevoked: () => void, shown: () => string | null = () => null): AuthClient {
   const API_URL = target.apiBase;
   const REFRESH_KEY = refreshKey(target.host);
   let current: AccessToken | null = null;
@@ -173,12 +173,10 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
   return {
     apiBase: API_URL,
     getToken,
-    restore: getToken,
+    // Nicht das gemerkte Token: Es weiß nichts von einem inzwischen gelöschten oder wiederhergestellten App-Konto
+    restore: refresh,
     onSessionRevoked,
-    async headers(): Promise<Record<string, string>> {
-      const t = await getToken();
-      return t ? { Authorization: `Bearer ${t.token}` } : {};
-    },
+    headers: async (member) => ownHeaders(await getToken(), member ?? shown() ?? undefined),
     login: (method) => flow.login(method),
     startEmail: (email) => flow.startEmail(email),
     verifyEmail: (email, code) => flow.verifyEmail(email, code),
@@ -199,6 +197,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
       if (!t) return false;
       return flow.linkIdentity(provider, t.token);
     },
+    lastMember: () => null,
     async logout() {
       const t = current;
       await SecureStore.deleteItemAsync(REFRESH_KEY);
@@ -206,14 +205,13 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
       if (t) await post(API_URL, '/api/v1/auth/logout', {}, t.token).catch(() => undefined);
     },
     async apiGet<T>(path: string) {
-      const t = await getToken();
-      return fetchJson<T>(`${API_URL}${path}`, { headers: t ? { Authorization: `Bearer ${t.token}` } : {} });
+      return fetchJson<T>(`${API_URL}${path}`, { headers: ownHeaders(await getToken(), shown() ?? undefined) });
     },
     async apiSend<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>) {
-      const t = await getToken();
+      const own = ownHeaders(await getToken(), shown() ?? undefined);
       return fetchJson<T>(`${API_URL}${path}`, {
         method,
-        headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t.token}` } : {}), ...headers },
+        headers: { 'Content-Type': 'application/json', ...own, ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     },

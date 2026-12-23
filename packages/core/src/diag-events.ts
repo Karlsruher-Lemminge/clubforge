@@ -104,7 +104,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'session_revoked', 'single_choice', 'source_none', 'storage_error', 'token_exchange_failed', 'token_expired', 'token_missing',
   'token_reused', 'too_large', 'too_many_attachments', 'too_many_images', 'too_many_options', 'too_many_participants', 'too_many_records',
   'too_many_routes', 'unauthenticated', 'unknown_command', 'unreachable', 'unsupported_schema', 'unsupported_type', 'upload_busy',
-  'upload_quota', 'value_missing',
+  'upload_quota', 'value_missing', 'wrong_member',
   // Plugins
   'access_required', 'app_required', 'clubforge_too_old', 'collection_not_found', 'consent_required', 'foreign_context', 'identity_none',
   'identity_required', 'invalid_cursor', 'invalid_restriction', 'invalid_role', 'invalid_scope', 'invalid_setting', 'namespace_taken',
@@ -120,10 +120,10 @@ export const ROUTES: ReadonlySet<string> = new Set([
   '/admin/integrationen', '/admin/loeschanfragen', '/admin/meldungen', '/admin/mitglieder', '/admin/mitgliederquelle', '/admin/module',
   '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system',
   '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/neu', '/chats/umfrage', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
-  '/join', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
+  '/join', '/kalender', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
   '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',
   '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/plugins', '/profil/regeln', '/profil/ueber', '/rudel',
-  '/rudel/[id]', '/rudel/neu', '/suche', '/termin/[id]', '/termin/bearbeiten/[id]', '/termin/neu', '/verzeichnis', '/verzeichnis/[id]',
+  '/rudel/[id]', '/rudel/neu', '/suche', '/termin/[id]', '/termin/bearbeiten/[id]', '/termin/neu', '/verein', '/verzeichnis', '/verzeichnis/[id]',
   '/vorschau/[id]', '/willkommen',
 ]);
 
@@ -131,7 +131,7 @@ export const ROUTES: ReadonlySet<string> = new Set([
 export const ERROR_TYPES: ReadonlySet<string> = new Set([
   'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError', 'AggregateError', 'InternalError',
   'AbortError', 'NetworkError', 'NotAllowedError', 'NotFoundError', 'NotSupportedError', 'InvalidStateError', 'QuotaExceededError', 'SecurityError',
-  'TimeoutError', 'DataCloneError', 'CodedError', 'ApiError', 'ClubError', 'MsgError', 'SessionRevokedError',
+  'TimeoutError', 'DataCloneError', 'CodedError', 'ApiError', 'ClubError', 'MsgError', 'SessionRevokedError', 'WrongMemberError',
 ]);
 
 /** Bereich der API: erstes Stück hinter `/api/v1/`, ohne den Rest der Adresse. */

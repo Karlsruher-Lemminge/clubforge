@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { clearReportLimit, fillReportLimit, openApp, openChannel, resetReportLimit, say } from './helpers';
+import { clearReportLimit, fillReportLimit, openApp, openChannel, resetReportLimit, say, viaClub } from './helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -32,7 +32,7 @@ test('Melden: Mia meldet, Tom entfernt im Rudel, Mia sieht das Ergebnis', async 
   await expect(mia.page.getByTestId('reported-message').first()).toBeVisible();
 
   // Prüfen und entscheiden (AK5/AK6) auf der Rudel-Seite
-  await tom.page.getByTestId('nav-rudel').click();
+  await viaClub(tom.page, 'nav-rudel');
   await tom.page.getByTestId('rudel-list').getByText('Schwimmen Frühgruppe', { exact: true }).click();
   await tom.page.getByTestId('tab-mitglieder').click();
   const item = tom.page.getByTestId('report-queue').locator('[data-testid^="report-item-"]', { hasText: text });

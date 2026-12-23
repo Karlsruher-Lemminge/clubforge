@@ -10,8 +10,8 @@ verschlüsselt jede Nachricht für genau ein Gerät, erst das Gerät entschlüss
 
 - `CF_PUSH_GATEWAY` nennt das Gateway; mehr ist an der Instanz nicht einzustellen. Es muss die Kennung der App kennen, die eure
   Mitglieder nutzen.
-- Mitglieder schalten Mitteilungen in der Einführung oder unter **Profil › Geräte** ein. Wer die App schon vor dieser Version nutzte, tut
-  es einmal dort. Was gemeldet wird, steht unter **Profil › Benachrichtigungen**.
+- Mitglieder schalten Mitteilungen in der Einführung oder unter **Ich › Geräte** ein. Wer die App schon vor dieser Version nutzte, tut
+  es einmal dort. Was gemeldet wird, steht unter **Ich › Benachrichtigungen**.
 - Mit mehreren Vereinen steht der Vereinsname vor dem Titel; Antippen öffnet den richtigen Verein.
 - Die Zahl am App-Symbol (iPhone) zählt ungelesene Nachrichten in nicht stummen Unterhaltungen und ungelesene Einträge der Glocke, über
   alle Vereine zusammen. Android zeigt am Symbol nur einen Punkt.
@@ -20,13 +20,13 @@ verschlüsselt jede Nachricht für genau ein Gerät, erst das Gerät entschlüss
 
 **Verwaltung › Mitglieder › Alle Sitzungen beenden** beendet auch die Mitteilungen der Person, sofort und auf allen Geräten, auch im
 Browser und in der Desktop-App. Die App meldet sich nach der nächsten Anmeldung selbst wieder an, im Browser schaltet die Person sie neu ein.
-Ein einzelnes Gerät entfernt die Person unter **Profil › Geräte**; solange dort jemand angemeldet ist, meldet sich die App beim
+Ein einzelnes Gerät entfernt die Person unter **Ich › Geräte**; solange dort jemand angemeldet ist, meldet sich die App beim
 nächsten Start wieder an. Läuft eine Sitzung nur ab, enden die Mitteilungen erst, wenn die App wieder geöffnet wird.
 
 ### „Neue Mitteilung“ ohne Inhalt
 
 Dann konnte das Gerät nicht entschlüsseln, zum Beispiel nach einem Neustart vor dem ersten Entsperren oder nach dem Abmelden ohne
-Verbindung, bis die App wieder mit Verbindung gestartet wird. Kommt es dauerhaft: App öffnen (sie meldet sich neu an), sonst Push unter **Profil › Geräte** aus- und wieder einschalten.
+Verbindung, bis die App wieder mit Verbindung gestartet wird. Kommt es dauerhaft: App öffnen (sie meldet sich neu an), sonst Push unter **Ich › Geräte** aus- und wieder einschalten.
 
 ### Ein Verein bleibt stumm
 

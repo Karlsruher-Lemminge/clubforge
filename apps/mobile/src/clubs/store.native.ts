@@ -86,3 +86,6 @@ export async function loadClubs(): Promise<ClubList> {
 export async function forgetClub(host: string): Promise<void> {
   await Promise.all([SecureStore.deleteItemAsync(refreshKey(host)), SecureStore.deleteItemAsync(manifestKey(host))]).catch(() => undefined);
 }
+
+/** Nur im Web nötig: Hier wechselt die Person nur über die Anmeldeseite, die Ansicht entsteht danach neu. */
+export const reopenAs = (_member: string): boolean => false;

@@ -3,7 +3,7 @@
  * Kalender, und zurück entsteht er neu. Gewählte Woche, Monat und Ansicht sollen dabei bleiben, nur im Speicher und nur
  * für diese Sitzung (nach einem Neustart beginnt der Kalender wieder heute).
  */
-import { type Dispatch, type SetStateAction, useCallback, useState } from 'react';
+import { type Dispatch, type SetStateAction, useCallback, useState, useSyncExternalStore } from 'react';
 
 const store = new Map<string, unknown>();
 
@@ -26,3 +26,30 @@ export function useRemembered<T>(key: string, init: T | (() => T)): [T, Dispatch
 
 /** Scrollstand je Seite (`Screen remember`). */
 export const scrollMemory = new Map<string, number>();
+
+const listeners = new Map<string, Set<() => void>>();
+
+/**
+ * Wert aus demselben Speicher, den mehrere Stellen zugleich brauchen (die Kalenderansicht: Kalender und Rahmen): wer ihn
+ * liest, rendert bei jeder Änderung neu. `undefined`, solange niemand gewählt hat; den Standard bestimmt die lesende Stelle.
+ */
+export function useStored<T>(key: string): [T | undefined, (value: T) => void] {
+  const subscribe = useCallback(
+    (cb: () => void) => {
+      const set = listeners.get(key) ?? new Set();
+      listeners.set(key, set.add(cb));
+      return () => void set.delete(cb);
+    },
+    [key],
+  );
+  const read = () => store.get(key) as T | undefined;
+  const value = useSyncExternalStore(subscribe, read, read);
+  const set = useCallback(
+    (v: T) => {
+      store.set(key, v);
+      listeners.get(key)?.forEach((cb) => cb());
+    },
+    [key],
+  );
+  return [value, set];
+}

@@ -108,7 +108,7 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
 - `GET /api/v1/auth/oidc/{id}/callback` prüft Zustand, tauscht den Code (Client-Geheimnis), prüft das ID-Token
   (Signatur über JWKS aus der Discovery, `iss`, `aud`, `exp`, `nonce`, Alter ≤ 10 min, einmalig über `id_token_use`),
   `email_verified`, `allowed_domains`, `required_claims`, ordnet zu (§ 3) und ruft `finish`.
-- **Verknüpfen** (Profil › Anmeldewege): `POST /api/v1/me/identities/link {provider}` liefert eine Start-Adresse mit
+- **Verknüpfen** (Ich › Anmeldewege): `POST /api/v1/me/identities/link {provider}` liefert eine Start-Adresse mit
   `link=<ticket>` (`login_ticket kind = link`, 10 min). Der Rückweg prüft die Regeln des Wegs (Domain, Pflichtangaben),
   nicht aber die Adresse, und legt `member_identity (origin = login)` für die angemeldete Person an; gehört die
   Kennung schon jemand anderem: `identity_taken`.
@@ -153,7 +153,7 @@ funktionierenden Mailversand. Nur für aktive, nicht gesperrte Mitglieder.
 - Die App zeigt je Weg einen Knopf. `email`: Adresse eingeben → „Wir haben dir eine Mail geschickt“ mit Code-Feld.
   `oidc`: System-Browser auf `start`, Rücksprung über `org.clubforge.app:/oauth/<host>`. Der PKCE-Prüfwert einer
   laufenden Anmeldung liegt im sicheren Speicher, damit ein Link nach einem Kaltstart der App noch einlöst.
-- Profil › Anmeldewege: verknüpfte Wege (Weg, Adresse, zuletzt benutzt), verknüpfen, lösen (nicht den letzten
+- Ich › Anmeldewege: verknüpfte Wege (Weg, Adresse, zuletzt benutzt), verknüpfen, lösen (nicht den letzten
   `login`-Weg, wenn kein Mail-Link möglich ist).
 - Verwaltung › Anmeldung: Wege anlegen (Vorlage), bearbeiten, aktivieren, sortieren, Verbindung prüfen (Discovery),
   Quellen des Mail-Links wählen.

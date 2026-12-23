@@ -3,6 +3,8 @@
   "heldMine": "Waiting for approval, not visible to others yet",
   "blockedMessage": "Message from a person you blocked",
   "blockedFile": "File from a person you blocked",
+  "reportedMessage": "Message you reported",
+  "reportedFile": "File from a message you reported",
   "news": {
     "blocked": "News from a person you blocked",
     "show": "Show"

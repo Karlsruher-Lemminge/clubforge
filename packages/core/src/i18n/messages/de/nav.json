@@ -1,11 +1,21 @@
 {
   "calendar": "Kalender",
+  "today": "Heute",
+  "club": "Verein",
+  "me": "Ich",
+  "apps": "Apps",
   "chats": "Chats",
   "profile": "Profil",
   "search": "Suche",
   "notifications": "Benachrichtigungen",
   "admin": "Verwaltung",
   "logout": "Abmelden",
+  "unsent": {
+    "title": "Noch nicht alles gesendet",
+    "body": "Auf diesem Gerät liegen Änderungen, etwa eine Zusage oder Nachricht, die der Server noch nicht hat. Beim Abmelden gehen sie verloren.",
+    "discard": "Trotzdem abmelden",
+    "stay": "Angemeldet bleiben"
+  },
   "offline": "offline",
   "syncing": "synchronisiert …",
   "sending": "sendet {count}",
@@ -22,6 +32,7 @@
   "split": {
     "chats": "Wähle links eine Unterhaltung.",
     "rudel": "Wähle links {a.acc}.",
-    "directory": "Wähle links {member.a.acc}, um das Profil zu sehen."
+    "directory": "Wähle links {member.a.acc}, um das Profil zu sehen.",
+    "calendar": "Wähle links {acc}."
   }
 }

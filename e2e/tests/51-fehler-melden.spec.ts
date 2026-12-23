@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import fs from 'node:fs';
 
-import { authFile, openApp, ownerSql, PERSONAS, synced } from './helpers';
+import { authFile, holdToken, openApp, ownerSql, PERSONAS, synced } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
@@ -137,12 +137,15 @@ test('Alter Tab: Bericht der vorigen Person wird abgelehnt und beginnt neu', asy
     await page.goto('/profil/fehler-melden');
     await expect(page.getByTestId('report-from')).toContainText('Mia');
     await page.getByTestId('report-note').fill(NOTE);
+    const release = await holdToken(page);
     await ctx.clearCookies();
     await ctx.addCookies((JSON.parse(fs.readFileSync(authFile('tom'), 'utf8')) as { cookies: Parameters<typeof ctx.addCookies>[0] }).cookies);
     const answer = page.waitForResponse((r) => r.url().endsWith('/api/v1/problem-reports'));
     await page.getByTestId('report-send').click();
-    expect((await answer).status()).toBe(409);
-    await expect(page.getByTestId('report-restarted')).toBeVisible();
+    const status = (await answer).status();
+    release();
+    expect(status).toBe(409);
+    // Der Tab wechselt sofort zu Tom und lädt neu (SPEC-v2 § 2.5)
     await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
     await expect(page.getByTestId('report-note')).toHaveValue('');
     expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);
@@ -168,7 +171,7 @@ test('Fehlerseite: ein Absturz beim Zeichnen lässt sich melden, die Seite neu l
     // Neu laden führt zum Start, nicht in dieselbe Ansicht; danach geht auch sie wieder
     await mia.page.unroute('**/api/v1/version');
     await mia.page.getByTestId('crash-reload').click();
-    await expect(mia.page.getByTestId('calendar')).toBeVisible();
+    await expect(mia.page.getByTestId('home')).toBeVisible();
     await expect(mia.page.getByTestId('crash-screen')).toHaveCount(0);
     await mia.page.goto('/profil/ueber');
     await expect(mia.page.getByTestId('about-page')).toBeVisible();

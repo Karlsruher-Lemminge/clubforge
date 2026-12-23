@@ -43,7 +43,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [PowerSync-Patch](powersync-patch.md) | Eigener Patch für den Postgres-Speicher von PowerSync: Änderung, Tests, Messung, Einsetzen |
 
 Was der Verein in der App selbst einstellt (Module, Begriffe, Marke, Verhaltensregeln, Infoseiten, Mitgliederquelle,
-Google-Kalender, Integrationen), pflegen Vereins-Admins in der Web-App unter **Profil › Verwaltung**; dafür braucht es
+Google-Kalender, Integrationen), pflegen Vereins-Admins in der Web-App unter **Verein › Verwaltung** (am Desktop „Verwaltung“ in der Seitenleiste); dafür braucht es
 keinen Zugang zum Server.
 
 ## Was läuft wo

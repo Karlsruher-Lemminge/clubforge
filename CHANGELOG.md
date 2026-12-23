@@ -25,9 +25,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **App-Konto selbst löschen:** Mitglieder können ihr App-Konto löschen und im Verein bleiben. 30 Tage lang lässt es sich
   wiederherstellen. Unter Verwaltung › Löschanfragen sehen Vereins-Admins, wie viele Konten gelöscht sind, und holen sie
   auf Wunsch zurück. Wer eine eigene Sync-Konfiguration nutzt, muss die geänderte Bedingung `me_ok` übernehmen.
+- **Neue Startseite „Heute“:** Sie zeigt zuerst, worauf noch eine Antwort fehlt, und was als Nächstes ansteht. Eine
+  Antwort dort lässt sich acht Sekunden lang zurücknehmen. Der Kalender hat einen eigenen Eintrag und den Filter „Ohne
+  Antwort“, Persönliches steht unter „Ich“.
+- **Schnellsuche** in der ganzen App. Texte blockierter Personen und selbst gemeldete Nachrichten bleiben in den Treffern
+  zugeklappt.
 - **Plugins (Grundlage):** Vereins-Admins installieren unter Verwaltung › Plugins eigene Erweiterungen mit Formularen,
   Daten und eigenen Seiten. Fremder Code läuft abgeschottet und bekommt nur die Rechte, die der Verein und bei
-  persönlichen Daten auch die Person freigibt; Freigaben lassen sich unter Profil › Plugins widerrufen. Der Wortfilter gilt
+  persönlichen Daten auch die Person freigibt; Freigaben lassen sich unter Ich › Plugins widerrufen. Der Wortfilter gilt
   auch für Texte, die Mitglieder dort für andere schreiben.
 - **Moderation:** Gemeldete Bilder sind für andere sofort ausgeblendet, bis die Moderation entschieden hat. Kann niemand
   über eine Meldung entscheiden, sagt die App das und nennt den Kontakt des Vereins.
@@ -51,6 +56,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel). Videos lehnt die App gleich ab.
 
 ### Geändert
+- **Personenwechsel im selben Browser:** Meldet sich in einem anderen Tab jemand anderes an, wechselt der offene Tab mit.
+  Nicht Gesendetes bleibt bei der Person, die es geschrieben hat, und geht nie unter fremdem Namen hinaus.
 - **Offene Meldungen** eskalieren nach 24 statt 48 Stunden. Beim ersten Start nach dem Update eskalieren ältere offene
   Meldungen gleich, und Bilder mit offener Meldung werden ausgeblendet. Wer eine eigene Sync-Konfiguration nutzt, muss
   die geänderten Abfragen für Anhänge übernehmen, sonst bleiben gemeldete Bilder auf den Geräten sichtbar.

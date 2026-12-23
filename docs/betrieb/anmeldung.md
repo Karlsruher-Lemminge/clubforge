@@ -17,7 +17,7 @@ Konten braucht es einen gleichwertigen Weg). Mit Authentik, Keycloak oder Zitade
 Konto bei einem der anderen Wege hat, kommt nicht hinein.
 
 Die App zeigt je aktivem Weg einen Knopf. Eine Person kann mehrere Wege nutzen; verknüpfte Konten sieht sie unter
-**Profil › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
+**Ich › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
 
 ## Wie clubforge die Person erkennt
 
@@ -84,7 +84,7 @@ ein (und `CF_LOGIN_SITE=zitadel` für die Anmeldeseite in Caddy).
 **Zitadel abschalten**, wenn es nicht mehr gebraucht wird:
 
 1. Einen anderen Weg einrichten (Mailversand für „Link per Mail“ oder Google & Co.) und die Anmeldung damit prüfen.
-2. Unter Profil › Mitgliederquelle „Konten in Zitadel anlegen“ ausschalten.
+2. Unter Verwaltung › Mitgliederquelle „Konten in Zitadel anlegen“ ausschalten.
 3. In `deploy/.env` `zitadel` aus `COMPOSE_PROFILES` nehmen (leer lassen, wenn sonst nichts darin steht) und die Zeile
    `CF_LOGIN_SITE` löschen. Dann:
 

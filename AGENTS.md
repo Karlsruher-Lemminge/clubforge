@@ -317,7 +317,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Zuordnung: `member_identity` (Weg + `sub` → Mitglied, `origin` `login|source|admin`), sonst über die bestätigte Adresse
   in `member_email`, wenn der Weg `link_by_email` hat; mehrere aktive Treffer sind `member_conflict`. Die
   Mitgliederquelle schreibt `origin = source` (`member_sync.sync_identities`, `identity_fields`), Admins `admin`
-  (Konflikt auflösen), die Person selbst `login` (Profil › Anmeldewege).
+  (Konflikt auflösen), die Person selbst `login` (Ich › Anmeldewege).
 - Link per Mail (`login_email.py`): `/auth/email/start` antwortet immer gleich (`202`), Grenzen zählen jede Anfrage
   (`login_attempt`), Token und Code nur gehasht, GET auf den Link zeigt nur eine Bestätigung, erst POST meldet an. Neue
   Rückleitungen nur lokal (`next`) bzw. auf die eigene App-Adresse. Notzugang: `python -m clubforge.admin login-link`
@@ -551,6 +551,19 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Onboarding (Migration `0029`): `member_setting.onboarded_at` (einmalig, `onboarding.done` behält den ersten Zeitpunkt).
   `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/willkommen`. Seed und Migration setzen es für
   bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.
+- Startseite „Heute“ (`/`, `src/ui/home`) und „Verein“ (`/verein`, `src/ui/club-page.tsx`): Blöcke und Reihenfolge stehen im
+  Register `home-blocks.ts` (core), nicht im Bildschirm. Der Kalender liegt unter `/kalender`; interne Links, die ihn meinen,
+  nennen diese Adresse. Wer eine Antwort schuldet, entscheidet `openAnswers` (core, Uhr als Parameter); der Kalenderfilter „Ohne
+  Antwort“ nutzt nur `canAnswer`. Eine Antwort auf „Heute“ steht erst acht Sekunden in der lokalen Tabelle `pending_answer`
+  (nie im Sync), dann macht `AnswerKeeper` daraus `commitment.set`: Der Server kennt keinen Weg zurück zu „keine Antwort“.
+  Verborgen, geschlossen, abgemeldet oder Verein gewechselt: sofort (`sendHeld`, `settleAnswers`), mit festem Idempotency-Key.
+  E2E: `openApp` endet im Kalender, `gotoHome` und `viaClub` führen zu „Heute“ bzw. Gruppen, Mitgliedern und Verwaltung.
+- Personenwechsel im selben Browser (SPEC-v2 § 2.5): Die lokale Datenbank gehört einer Person, das Cookie vielleicht einer
+  anderen. Gesendet wird erst, wenn die Sitzung sie bestätigt (`confirmed` in `session.tsx`); das Web nennt sie dem Server mit
+  jedem angemeldeten Aufruf (`X-CF-Member`, geprüft in `auth.current_any`, `409 wrong_member`, ein Command bleibt liegen; nur
+  `/auth/token` prüft nicht), App und Desktop vergleichen selbst (`ownHeaders`). Wer aus lokalen Daten sendet, ruft `auth.headers(me)`, nie ohne Person.
+- Suche und Schnellsuche teilen `src/search.ts` und `foldedHit` (core): Texte blockierter Personen und selbst gemeldete
+  Nachrichten bleiben dort wie im Chat zugeklappt; neue Trefferarten dort eintragen.
 - Google-Kalender (`gcal.py`, Migration `0029`): Tabellen `gcal_*` nur für Vereins-Admins (RLS), nicht im Sync. Der Consumer
   `gcal` stellt Einzeltermine in `gcal_queue`, `gcal_once` überträgt sie (Google-ID = Einzeltermin-ID in Hex, idempotent
   über `gcal_mapping`). Die API sieht unter RLS nicht alle Termine; Änderungen an der Konfiguration setzen deshalb

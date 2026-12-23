@@ -15,6 +15,7 @@ import deDiag from './messages/de/diag.json';
 import deDirectory from './messages/de/directory.json';
 import deErrors from './messages/de/errors.json';
 import deGuests from './messages/de/guests.json';
+import deHome from './messages/de/home.json';
 import deLanguage from './messages/de/language.json';
 import deMaintenance from './messages/de/maintenance.json';
 import deMaps from './messages/de/maps.json';
@@ -27,6 +28,7 @@ import dePluginBlocks from './messages/de/plugin-blocks.json';
 import dePlugins from './messages/de/plugins.json';
 import dePolls from './messages/de/polls.json';
 import deProfile from './messages/de/profile.json';
+import deQuick from './messages/de/quick.json';
 import deRides from './messages/de/rides.json';
 import deRudel from './messages/de/rudel.json';
 import deSearch from './messages/de/search.json';
@@ -43,6 +45,7 @@ import enDiag from './messages/en/diag.json';
 import enDirectory from './messages/en/directory.json';
 import enErrors from './messages/en/errors.json';
 import enGuests from './messages/en/guests.json';
+import enHome from './messages/en/home.json';
 import enLanguage from './messages/en/language.json';
 import enMaintenance from './messages/en/maintenance.json';
 import enMaps from './messages/en/maps.json';
@@ -55,6 +58,7 @@ import enPluginBlocks from './messages/en/plugin-blocks.json';
 import enPlugins from './messages/en/plugins.json';
 import enPolls from './messages/en/polls.json';
 import enProfile from './messages/en/profile.json';
+import enQuick from './messages/en/quick.json';
 import enRides from './messages/en/rides.json';
 import enRudel from './messages/en/rudel.json';
 import enSearch from './messages/en/search.json';
@@ -75,6 +79,7 @@ const de = {
   directory: deDirectory,
   news: deNews,
   profile: deProfile,
+  quick: deQuick,
   admin: deAdmin,
   rides: deRides,
   polls: dePolls,
@@ -87,6 +92,7 @@ const de = {
   maintenance: deMaintenance,
   maps: deMaps,
   guests: deGuests,
+  home: deHome,
   plugins: dePlugins,
   appAccount: deAppAccount,
   attendance: deAttendance,
@@ -106,6 +112,7 @@ const en = {
   directory: enDirectory,
   news: enNews,
   profile: enProfile,
+  quick: enQuick,
   admin: enAdmin,
   rides: enRides,
   polls: enPolls,
@@ -118,6 +125,7 @@ const en = {
   maintenance: enMaintenance,
   maps: enMaps,
   guests: enGuests,
+  home: enHome,
   plugins: enPlugins,
   appAccount: enAppAccount,
   attendance: enAttendance,

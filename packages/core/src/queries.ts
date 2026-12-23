@@ -52,7 +52,8 @@ export const Q_UPCOMING = `
          coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id,
          e.visibility, e.rrule, o.modified,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
-         s.going, s.maybe, s.waitlist, s.guests,
+         s.going, s.maybe, s.waitlist, s.guests, e.waitlist AS waitlist_on, e.rsvp_deadline_min,
+         CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}, ${ROUTE_BADGE('o.id', 'e.id')}
   FROM occurrence o
@@ -62,6 +63,19 @@ export const Q_UPCOMING = `
   WHERE o.end_at >= ?2 AND o.start_at < ?3
   ORDER BY o.start_at
   LIMIT 300`;
+
+/**
+ * Serien, bei denen ich zugesagt habe, mit dem Beginn des letzten solchen Termins (open-answers.ts). Eigene Zusagen und
+ * ihre Termine kommen ohne Zeitfenster aufs Gerät. ?1 = ich, ?2 = frühester Beginn.
+ */
+export const Q_ACCEPTED_SERIES = `
+  SELECT o.event_id, max(o.start_at) AS last_start
+  FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id JOIN event e ON e.id = o.event_id
+  WHERE c.member_id = ?1 AND c.status IN ('going', 'waitlist') AND o.start_at >= ?2 AND e.rrule IS NOT NULL
+  GROUP BY o.event_id`;
+
+/** Gehaltene Antworten (`holdAnswer`), solange „Rückgängig“ möglich ist. */
+export const Q_PENDING_ANSWERS = 'SELECT id, status, created_at, command_id FROM pending_answer ORDER BY created_at';
 
 /**
  * Terminvorschau (Migration 0032) für den Kalender: Termine anderer Gruppen mit Vorschau, je Einzeltermin eine Zeile
@@ -504,7 +518,8 @@ export const Q_DIRECTORY = `
   SELECT p.id, p.display_name, p.first_name, p.last_name, p.avatar_color, p.joined_year, p.department_ids, p.role_ids,
          ${NAMES_OF('department_ids', 'department')} AS departments, ${NAMES_OF('role_ids', 'club_role')} AS roles
   FROM sync_member_public p
-  WHERE (?1 = '' OR p.display_name LIKE '%' || ?1 || '%' OR p.first_name LIKE '%' || ?1 || '%' OR p.last_name LIKE '%' || ?1 || '%')
+  WHERE (?1 = '' OR p.display_name LIKE '%' || ?1 || '%' OR p.first_name LIKE '%' || ?1 || '%' OR p.last_name LIKE '%' || ?1 || '%'
+         OR p.first_name || ' ' || p.last_name LIKE '%' || ?1 || '%' OR p.last_name || ' ' || p.first_name LIKE '%' || ?1 || '%')
     AND (?2 = '' OR EXISTS (SELECT 1 FROM json_each(p.rudel_ids) j WHERE j.value = ?2)
          OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = ?2 AND rm.member_id = p.id))
     AND (?3 = '' OR EXISTS (SELECT 1 FROM json_each(p.department_ids) j WHERE j.value = ?3))

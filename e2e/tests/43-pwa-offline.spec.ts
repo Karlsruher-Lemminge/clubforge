@@ -38,6 +38,9 @@ test('PWA: Service Worker, App-Hülle im Cache, Kaltstart offline zeigt die letz
     setOffline!(true);
     await page.goto('/');
     expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), 'Seite kommt aus dem Service Worker').toBe(true);
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
+    // auch eine Unteradresse öffnet ohne Netz
+    await page.goto('/kalender');
     await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId(occ!)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('sync-status')).toContainText('offline', { timeout: 60_000 });

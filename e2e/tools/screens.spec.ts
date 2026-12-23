@@ -7,7 +7,7 @@ import { expect, type Page, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { authFile, synced } from '../tests/helpers';
+import { authFile, synced, viaClub } from '../tests/helpers';
 
 const OUT = path.resolve('reports/screens');
 const VARIANTS = [
@@ -43,10 +43,14 @@ for (const v of VARIANTS) {
     const nav = (id: string) => page.getByTestId(id).click();
 
     await page.goto('/');
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
+    await synced(page);
+    await shot('01-heute');
+    await nav('nav-kalender');
     await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
     await synced(page);
     await expect(page.locator('[data-testid^="occ-"]').first()).toBeVisible({ timeout: 60_000 });
-    await shot('01-kalender');
+    await shot('01b-kalender');
 
     const occ = await firstId(page, 'occ-');
     if (occ) {
@@ -71,7 +75,7 @@ for (const v of VARIANTS) {
       }
     }
 
-    await nav('nav-rudel');
+    await viaClub(page, 'nav-rudel');
     await expect(page.getByTestId('rudel-list')).toBeVisible();
     await shot('05-rudel');
     const rudel = await firstId(page, 'rudel-');
@@ -87,7 +91,7 @@ for (const v of VARIANTS) {
       await shot('06d-rudel-infos');
     }
 
-    await nav('nav-verzeichnis');
+    await viaClub(page, 'nav-verzeichnis');
     await expect(page.getByTestId('directory')).toBeVisible();
     await expect(page.locator('[data-testid^="dir-member-"]').first()).toBeVisible({ timeout: 30_000 });
     await shot('07-mitglieder');
@@ -129,7 +133,7 @@ for (const v of VARIANTS) {
       await expect(page.getByTestId('event-form')).toBeVisible();
       await shot('13-termin-neu');
     }
-    await nav('nav-rudel');
+    await viaClub(page, 'nav-rudel');
     if (await page.getByTestId('rudel-create').isVisible().catch(() => false)) {
       await page.getByTestId('rudel-create').click();
       await expect(page.getByTestId('rudel-form')).toBeVisible();

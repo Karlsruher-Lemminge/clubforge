@@ -1,0 +1,57 @@
+{
+  "answers": {
+    "title": "Your reply",
+    "all": "All open ones",
+    "going": "I’m in",
+    "declined": "Not going",
+    "waitlist": "Waitlist",
+    "undo": "Undo",
+    "goingA11y": "I’m in: {title}, {when}",
+    "declinedA11y": "Not going: {title}, {when}",
+    "waitlistA11y": "Waiting list: {title}, {when}",
+    "undoA11y": "Take back reply: {title}, {when}",
+    "saidGoing": "You’re in",
+    "saidDeclined": "You’re not going",
+    "until": "Sign up by {day}, {time}",
+    "full": "All places taken",
+    "saidWaitlist": "You’ll be put on the waiting list"
+  },
+  "cancelled": {
+    "label": "Cancelled",
+    "text": "{title}, {when}"
+  },
+  "news": {
+    "title": "New in the club",
+    "all": "All",
+    "allA11y": "All news",
+    "dismiss": "Hide notice: {title}"
+  },
+  "apps": {
+    "title": "Apps",
+    "more": "All apps ({count})"
+  },
+  "empty": {
+    "text": "Nothing coming up for you right now.",
+    "calendar": "Go to calendar"
+  },
+  "intro": {
+    "title": "Finding your way around",
+    "phone": "This page shows what’s next and where your reply is missing. The calendar has its own tab, {groups} and {members} are under “Club”.",
+    "phoneNoMembers": "This page shows what’s next and where your reply is missing. The calendar has its own tab, {groups} are under “Club”.",
+    "side": "This page shows what’s next and where your reply is missing. The calendar has its own entry on the left, with {groups} and {members} below it.",
+    "sideNoMembers": "This page shows what’s next and where your reply is missing. The calendar has its own entry on the left, with {groups} below it.",
+    "dismiss": "Got it"
+  },
+  "club": {
+    "mine": "Your {groups}",
+    "none": "You are in {noneDat} so far.",
+    "allGroups": "All {groups}",
+    "members": "All {members} with search",
+    "news": "News",
+    "newsHint": "Read and write"
+  },
+  "next": {
+    "title": "Up next"
+  },
+  "hello": "Hello {name}"
+}

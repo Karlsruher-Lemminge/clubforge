@@ -8,7 +8,7 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 
-import { answer, chatRow, type DeviceOptions, expectLayout, openApp, openChannel, openChats, ownerSql, type Persona, say } from './helpers';
+import { answer, chatRow, type DeviceOptions, expectLayout, gotoCalendar, gotoHome, openApp, openChannel, openChats, ownerSql, type Persona, say, viaClub } from './helpers';
 
 test.describe.configure({ timeout: 300_000 });
 test.use({ actionTimeout: 30_000 });
@@ -46,6 +46,14 @@ async function expectSplit(page: Page, width: number, list: string) {
 
 test('@darstellung Start, Kalender, Chats, Gruppen, Mitglieder und Profil passen ins Fenster', async ({ browser }) => {
   const { ctx, page, width, check } = await open(browser, 'mia');
+  await gotoHome(page);
+  await check('Heute');
+  if (width < 900) {
+    await page.getByTestId('nav-verein').click();
+    await expect(page.getByTestId('club-page')).toBeVisible();
+    await check('Verein');
+  }
+  await gotoCalendar(page);
   // Kalender: am Handy Wochenleiste und Liste, ab Tablet die Woche als Standard
   if (width >= TABLET) {
     await expect(page.getByTestId('week-view')).toBeVisible();
@@ -67,11 +75,11 @@ test('@darstellung Start, Kalender, Chats, Gruppen, Mitglieder und Profil passen
   if (split(width)) await expect(page.getByTestId('split-empty')).toBeVisible();
   await check('Chats');
 
-  await page.getByTestId('nav-rudel').click();
+  await viaClub(page, 'nav-rudel');
   await expect(page.getByTestId('rudel-list')).toBeVisible();
   await check('Gruppen');
 
-  await page.getByTestId('nav-verzeichnis').click();
+  await viaClub(page, 'nav-verzeichnis');
   await expect(page.getByTestId('directory')).toBeVisible();
   await check('Mitglieder');
 
@@ -146,7 +154,7 @@ test('Gruppe, Chat und Mitglied: ab Tablet mit der Liste daneben', async ({ brow
   await check('Chat');
 
   // Mitglied: Profil aus dem Verzeichnis (nach Nachnamen, das eigene Profil öffnet stattdessen „Profil bearbeiten“)
-  await page.getByTestId('nav-verzeichnis').click();
+  await viaClub(page, 'nav-verzeichnis');
   await expect(page.getByTestId('directory')).toBeVisible();
   await page.getByTestId('dir-search').fill('Trainer');
   await page.locator('[data-testid^="dir-member-"]').first().click();
@@ -159,11 +167,10 @@ test('Gruppe, Chat und Mitglied: ab Tablet mit der Liste daneben', async ({ brow
 
 test('Verwaltung', async ({ browser }) => {
   const { ctx, page, width, check } = await open(browser, 'ada');
-  // Am Desktop in der Seitenleiste, sonst über das Profil
+  // Am Desktop in der Seitenleiste, sonst unter „Verein“
   if (width >= 900) await page.getByTestId('nav-admin').click();
   else {
-    await page.getByTestId('nav-profil').click();
-    await page.getByTestId('profile-admin-open').click();
+    await viaClub(page, 'club-admin');
   }
   await expect(page.getByTestId('admin-home')).toBeVisible();
   await check('Verwaltung');

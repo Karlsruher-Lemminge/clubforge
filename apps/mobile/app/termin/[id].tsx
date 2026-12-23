@@ -23,7 +23,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import {
@@ -54,9 +54,10 @@ import { ArchivedOccurrenceView } from '../../src/ui/archived-occurrence';
 import { ExportParticipants, ShareOccurrence } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests, PersonRow } from '../../src/ui/guests';
+import { useDetailWidth } from '../../src/ui/split';
 import { accentText, focusRing, markInk, RADIUS, useSectionSurface, useTheme } from '../../src/ui/theme';
 
-const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
 /** So viele Teilnehmende stehen ohne „Alle anzeigen“ in der Liste. */
 const PEOPLE_SHOWN = 8;
@@ -71,7 +72,7 @@ export default function OccurrenceScreen() {
   const E = useAllTerms().event;
   const { occurrence: o, isLoading } = useOccurrence(id);
   // Sehr schmal (oder „Gut lesbar“ am kleinen Handy): Bearbeiten nur als Symbol, damit der Kopf in eine Zeile passt
-  const narrow = useWindowDimensions().width < 380;
+  const narrow = useDetailWidth() < 380;
   // Ansicht „Minimalistisch“: Gruppe, Titel und Zeit im Kopf in der kräftigen Farbe des Termins (F-DAR-04)
   const calm = useCalm();
 
@@ -121,7 +122,7 @@ export default function OccurrenceScreen() {
 
 function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
   const modules = useModules();
-  const wide = useWindowDimensions().width >= 1000;
+  const wide = useDetailWidth() >= 1000;
   const main = (
     <>
       <Overview o={o} />

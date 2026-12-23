@@ -22,6 +22,7 @@ import {
   fmtDayLong,
   fmtDistance,
   fmtTime,
+  foldedHit,
   hasFilters,
   highlightParts,
   localDate,
@@ -30,7 +31,6 @@ import {
   type SearchFilters,
   searchWords,
   setCommitment,
-  snippetOf,
   statusLabel,
   type Suggestion,
   suggest,
@@ -59,7 +59,8 @@ import {
 } from '../src/data';
 import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
-import { useMe, useSession } from '../src/session';
+import { deviceHits, type Hit, hitTarget, SERVER_MAX, SERVER_PAGE, useServerSearch } from '../src/search';
+import { useMe } from '../src/session';
 import { Photo } from '../src/ui/attachments';
 import { conversationTitle } from '../src/ui/chat';
 import { FAMILY, FS } from '../src/ui/fonts';
@@ -70,48 +71,17 @@ import { RouteLine } from '../src/ui/route-map';
 import { FilterChip, GroupSheet, PersonSheet, RangeSheet } from '../src/ui/search-sheets';
 import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
 
-interface Hit {
-  type: 'event' | 'message' | 'news' | 'ride' | 'file';
-  id: string;
-  title: string;
-  snippet: string;
-  // Sprungziele (F-SRCH-01 AK5)
-  occurrence_id?: string | null;
-  conversation_id?: string | null;
-  news_id?: string | null;
-  kind?: string | null;
-  at?: string | null;
-  author_id?: string | null;
-  match?: 'word' | 'meaning' | 'both';
-  /** vom Gerät, nicht vom Server */
-  local?: boolean;
-}
-
 type Kind = 'event' | 'message' | 'news' | 'ride' | 'file' | 'person' | 'rudel';
 const ORDER: Kind[] = ['event', 'ride', 'message', 'news', 'file', 'person', 'rudel'];
 const SERVER: Kind[] = ['event', 'message', 'news', 'ride', 'file'];
 /** So viele Treffer je Art stehen unter „Alle“; „Alle N“ öffnet die Art. */
 const PREVIEW = 3;
-/** Treffer je Art vom Server und Schritt für „Weitere laden“; mehr als `SERVER_MAX` gibt der Server nicht her. */
-const SERVER_PAGE = 20;
-const SERVER_MAX = 100;
 /** Grenzen der Suche auf dem Gerät (`Q_LOCAL_SEARCH_*`): wer sie erreicht, hat vielleicht mehr (Personen: 20 gezeigt). */
 const LOCAL_CAP: Partial<Record<Kind, number>> = { event: 300, message: 50, news: 30 };
 const HEX = /^#[0-9a-f]{6}$/i;
 
 type Item = { kind: Kind; key: string } & ({ hit: Hit } | { person: DirectoryRow } | { rudel: RudelRow });
 type Context = ReturnType<typeof useSearchContext>;
-
-/** Wohin ein Treffer führt: Nachricht in ihrer Unterhaltung, sonst Termin vor Unterhaltung vor Neuigkeit; ohne Ziel
- * (z. B. Termin ohne sichtbaren Einzeltermin) keins. */
-function target(h: Hit): string | null {
-  if (h.type === 'news') return `/neuigkeiten/${h.id}`;
-  if (h.type === 'message' && h.conversation_id) return `/chats/${h.conversation_id}?m=${h.id}`;
-  if (h.occurrence_id) return `/termin/${h.occurrence_id}`;
-  if (h.conversation_id) return `/chats/${h.conversation_id}`;
-  if (h.news_id) return `/neuigkeiten/${h.news_id}`;
-  return null;
-}
 
 /** Text mit markierten Suchwörtern (Markierung als AA-Paar Chip/OnChip aus dem Thema). */
 function Marked({ text, words, style, lines, inside }: { text: string; words: string[]; style: TextStyle; lines?: number; inside?: boolean }) {
@@ -299,7 +269,7 @@ function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; wo
   // Nicht auf dem Gerät (älter als das Sync-Fenster): Datum aus dem Treffer des Servers
   if (!o)
     return (
-      <HitRow testID="search-hit" to={target(h)} dim={!!h.at && h.at < nowIso}>
+      <HitRow testID="search-hit" to={hitTarget(h)} dim={!!h.at && h.at < nowIso}>
         {h.at ? <DateTile iso={h.at} /> : <IconBox icon={CalendarDays} />}
         <View style={styles.main}>
           <Marked text={h.title} words={words} style={s.title} />
@@ -375,7 +345,7 @@ function RideHit({ h, r, words }: { h: Hit; r?: SearchRideRow; words: string[] }
     ? [point ? tr('search.rideFrom', { point }) : '', h.title ? tr('search.rideTo', { event: h.title }) : ''].filter(Boolean).join(', ')
     : [at ? tr('search.rideAt', { day: fmtDay(at, dl), time: fmtTime(at, dl) }) : '', h.snippet].filter(Boolean).join(', ');
   return (
-    <HitRow testID="search-hit-ride" to={target(h)}>
+    <HitRow testID="search-hit-ride" to={hitTarget(h)}>
       <IconBox icon={Car} />
       <View style={styles.main}>
         <Text style={s.title}>{title}</Text>
@@ -406,7 +376,7 @@ function MessageHit({ h, c, author, words }: { h: Hit; c?: SearchConversationRow
   const place = c ? tr('search.inConversation', { name: conversationTitle(c, tr, terms, locale) }) : '';
   const head = [place, h.at ? when(h.at, tr, dl) : ''].filter(Boolean).join(', ');
   return (
-    <HitRow testID="search-hit" to={target(h)}>
+    <HitRow testID="search-hit" to={hitTarget(h)}>
       <Avatar id={h.author_id} name={author?.display_name} color={author?.avatar_color} size={40} icon={author ? undefined : MessageCircle} />
       <View style={styles.main}>
         <Text numberOfLines={1} style={s.sub}>
@@ -426,7 +396,7 @@ function NewsHit({ h, author, words }: { h: Hit; author?: { display_name: string
   const s = useTextStyles();
   const head = [author?.display_name, h.at ? fmtDay(h.at, dateLocale(locale)) : ''].filter(Boolean).join(', ');
   return (
-    <HitRow testID="search-hit" to={target(h)}>
+    <HitRow testID="search-hit" to={hitTarget(h)}>
       <IconBox icon={Newspaper} />
       <View style={styles.main}>
         {head ? <Text style={[s.sub, { color: t.muted }]}>{head}</Text> : null}
@@ -471,7 +441,7 @@ function FileHit({ h, a, words }: { h: Hit; a?: AttachmentRow; words: string[] }
         : '';
   const ctx = h.snippet.split('\n')[0];
   return (
-    <HitRow testID="search-hit-file" to={target(h)}>
+    <HitRow testID="search-hit-file" to={hitTarget(h)}>
       <FileThumb h={h} a={a} />
       <View style={styles.main}>
         <Marked text={h.title} words={words} style={s.title} inside />
@@ -482,17 +452,15 @@ function FileHit({ h, a, words }: { h: Hit; a?: AttachmentRow; words: string[] }
   );
 }
 
-/** Treffer von einer blockierten Person: zugeklappt wie im Chat und bei den Neuigkeiten, ohne Name, Titel und Ausschnitt. */
-function BlockedHit({ h }: { h: Hit }) {
+/** Treffer von einer blockierten Person oder selbst gemeldet: zugeklappt wie im Chat, ohne Name, Titel und Ausschnitt. */
+function FoldedHit({ h, label }: { h: Hit; label: string }) {
   const { t: tr } = useI18n();
   const s = useTextStyles();
-  const [icon, label] =
-    h.type === 'news' ? [Newspaper, tr('content.news.blocked')] : h.type === 'file' ? [FileText, tr('content.blockedFile')] : [MessageCircle, tr('content.blockedMessage')];
   return (
-    <HitRow testID="search-hit-blocked" to={target(h)}>
-      <IconBox icon={icon as IconType} />
+    <HitRow testID="search-hit-blocked" to={hitTarget(h)}>
+      <IconBox icon={h.type === 'news' ? Newspaper : h.type === 'file' ? FileText : MessageCircle} />
       <View style={styles.main}>
-        <Text style={s.sub}>{label as string}</Text>
+        <Text style={s.sub}>{tr(label)}</Text>
       </View>
     </HitRow>
   );
@@ -536,9 +504,8 @@ function ItemView({ it, ctx, words, localWords, nowIso }: { it: Item; ctx: Conte
   if ('person' in it) return <PersonHit p={it.person} words={localWords} />;
   if ('rudel' in it) return <GroupHit r={it.rudel} words={localWords} />;
   const h = it.hit;
-  const file = h.type === 'file' ? ctx.files.get(h.id) : undefined;
-  const author = h.type === 'message' || h.type === 'news' ? h.author_id : file && (file.owner_type === 'message' || file.owner_type === 'news_post') ? file.created_by : null;
-  if (author && ctx.blocked.has(author)) return <BlockedHit h={h} />;
+  const folded = foldedHit(h, ctx.files.get(h.id), ctx);
+  if (folded) return <FoldedHit h={h} label={folded} />;
   switch (h.type) {
     case 'event':
       return <EventHit h={h} o={h.occurrence_id ? ctx.occurrences.get(h.occurrence_id) : undefined} words={words} nowIso={nowIso} />;
@@ -561,26 +528,10 @@ const TABS: Tab[] = ['all', ...ORDER];
 const WIDE = 1100;
 const NONE = '\u0000';
 
-/** Treffer vom Gerät im Format des Servers, damit dieselben Zeilen sie zeigen; je Event der erste Einzeltermin. */
-function deviceHits(local: ReturnType<typeof useLocalSearch>, words: string[]): Hit[] {
-  const seen = new Set<string>();
-  const out: Hit[] = [];
-  for (const o of local.occurrences) {
-    if (seen.has(o.event_id)) continue;
-    seen.add(o.event_id);
-    out.push({ type: 'event', id: o.event_id, title: o.title, snippet: o.description ? snippetOf(o.description, words) : '', occurrence_id: o.occurrence_id, at: o.start_at, local: true });
-  }
-  for (const m of local.messages)
-    out.push({ type: 'message', id: m.id, title: '', snippet: snippetOf(m.body, words), conversation_id: m.conversation_id, author_id: m.author_id, at: m.created_at, local: true });
-  for (const n of local.news)
-    out.push({ type: 'news', id: n.id, title: n.title, snippet: snippetOf(n.body, words), news_id: n.id, author_id: n.author_id, at: n.published_at, local: true });
-  return out;
-}
-
 function itemTarget(it: Item): string | null {
   if ('person' in it) return `/verzeichnis/${it.person.id}`;
   if ('rudel' in it) return `/rudel/${it.rudel.id}`;
-  return target(it.hit);
+  return hitTarget(it.hit);
 }
 
 function SectionHead({ title, hint, testID }: { title: string; hint?: string; testID: string }) {
@@ -617,7 +568,6 @@ export default function Search() {
   const t = useTheme();
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
-  const { auth } = useSession();
   const terms = useAllTerms();
   const status = useStatus();
   const nowIso = useNowIso(60_000);
@@ -628,10 +578,6 @@ export default function Search() {
   const [q, setQ] = useState(typeof params.q === 'string' ? params.q : '');
   const [filters, setFilters] = useState<SearchFilters>(() => filtersFromParams(params));
   const [tab, setTab] = useState<Tab>(() => (TABS.includes(params.tab as Tab) ? (params.tab as Tab) : 'all'));
-  const [hits, setHits] = useState<Hit[]>([]);
-  const [serverWords, setServerWords] = useState<string[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [searching, setSearching] = useState(false);
   const [focused, setFocused] = useState(false);
   const [sheet, setSheet] = useState<'range' | 'group' | 'person' | null>(null);
   const [sel, setSel] = useState<string | null>(null);
@@ -662,36 +608,8 @@ export default function Search() {
   }, [q, tab, filters, byDate]);
 
   useEffect(() => setLimit(SERVER_PAGE), [term, serverKey]);
+  const { hits, words: serverWords, failed, searching } = useServerSearch(q, filters, limit);
   useEffect(() => setSel(null), [term]);
-  useEffect(() => {
-    if (term.length < 2) {
-      setHits([]);
-      setSearching(false);
-      return;
-    }
-    // Bis die Antwort da ist „sucht …“, nicht schon „Nichts gefunden“; veraltete Antworten verwerfen
-    let live = true;
-    setSearching(true);
-    const qs = Object.entries({ q, ...filterParams(filters), ...(limit > SERVER_PAGE ? { limit: String(limit) } : {}) })
-      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-      .join('&');
-    const id = setTimeout(() => {
-      auth
-        .apiGet<{ hits: Hit[]; terms?: string[] }>(`/api/v1/search?${qs}`)
-        .then((r) => {
-          if (!live) return;
-          setHits(r.hits);
-          setServerWords(r.terms ?? []);
-          setFailed(false);
-        })
-        .catch(() => live && setFailed(true))
-        .finally(() => live && setSearching(false));
-    }, 250);
-    return () => {
-      live = false;
-      clearTimeout(id);
-    };
-  }, [q, term, auth, serverKey, limit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const localWords = useMemo(() => searchWords(term).filter((w) => w.length >= 2), [term]);
   // Server ohne `terms` (ältere Version): die eingegebenen Wörter

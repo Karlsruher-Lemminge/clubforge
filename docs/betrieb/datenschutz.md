@@ -237,7 +237,7 @@ zurückgewinnen, wohl aber ungefähr sein Thema; sie sind deshalb so zu behandel
 ## 7. Datenschutzseite, Auskunft und Löschung
 
 **Datenschutzseite.** Der Server liefert unter `/datenschutz` einen neutralen Standardtext (Verantwortlicher, Zwecke,
-Rechtsgrundlagen, Empfänger, Fristen, Rechte). Die App verlinkt ihn im Profil und auf der Anmeldeseite.
+Rechtsgrundlagen, Empfänger, Fristen, Rechte). Die App verlinkt ihn unter „Ich“ und auf der Anmeldeseite.
 
 Die Angaben pflegen Vereins-Admins im Web unter **Verwaltung › Datenschutz und Impressum** (Schlüssel `legal` der
 Vereinskonfiguration, jede Änderung im Protokoll); sie gelten sofort, ohne Neustart:
@@ -268,7 +268,7 @@ CF_LEGAL_ACCOUNT_DELETION_URL=
 Änderungen an den Startwerten wirken nach `docker compose up -d api`. Ohne beides bleiben die Platzhalter sichtbar.
 Den Vereinsnamen nimmt die Seite aus der Marke (Verwaltung › Verein und Marke), sonst aus `CF_CLUB_NAME`.
 
-**Auskunft.** Jedes Mitglied lädt seine Daten selbst herunter: Profil › Meine Daten herunterladen (ZIP mit JSON:
+**Auskunft.** Jedes Mitglied lädt seine Daten selbst herunter: Ich › Meine Daten herunterladen (ZIP mit JSON:
 Profil, Zusagen, Anwesenheit, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten, Neuigkeiten, Einstellungen, Geräte, eigene
 Meldungen, Erweiterungsdaten von Integrationen zur eigenen Person, Liste der hochgeladenen Dateien ohne deren Inhalt;
 die Dateien selbst öffnet man in der App). Höchstens drei Exporte in 24 Stunden, jeder 48 Stunden abrufbar. Der
@@ -279,12 +279,15 @@ Mitgliederverwaltung heraus.
 verweist die Seite auf die Einstellungen in der App.
 
 **Konto und Daten löschen** (Pflicht für die App-Stores). Konten entstehen mit der Mitgliedschaft; die App erklärt das
-unter Profil › Konto und Daten löschen und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail,
+unter Ich › Konto und Daten löschen und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail,
 Audit-Log), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
 öffentliche Seite `https://<app-adresse>/konto-loeschen` (ohne Anmeldung); sie gehört in die Store-Angaben.
 
 **Nur das App-Konto löschen.** Auf derselben Seite löscht ein Mitglied sein App-Konto selbst, ohne auszutreten und ohne
-die Admins. Es wirkt sofort; 30 Tage lang führt eine Anmeldung nur zu der Frage „Konto wiederherstellen?“. Die letzte
+die Admins. Es wirkt sofort; 30 Tage lang führt eine Anmeldung nur zu der Frage „Konto wiederherstellen?“. Die Daten der
+Person auf ihren Geräten löscht die App, sobald sie davon erfährt, auch noch nicht gesendete Änderungen; das
+Wiederherstellen holt diese nicht zurück, und die Rückfrage sagt es. Auf dem Gerät, auf dem sie löscht, fragt die App
+vorher nach. Die letzte
 Vereins-Admin-Person muss das Amt vorher übergeben. Danach wird anonymisiert, und ein Sperreintrag ohne Klartext hält den
 Abgleich davon ab, die Person neu anzulegen. Möchte sie zurück, gibt ein Vereins-Admin unter Verwaltung › Löschanfragen
 ihre externe ID oder Adresse ein; der nächste Abgleich legt sie neu an, eine App- oder Schreibsperre gilt weiter.

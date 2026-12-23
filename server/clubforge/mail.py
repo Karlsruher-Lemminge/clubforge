@@ -86,7 +86,7 @@ def read_unsubscribe_token(token: str, today: date | None = None) -> tuple[UUID,
     today = today or datetime.now(UTC).date()
     if (issued is None and today > LEGACY_UNTIL) or (issued and (today - issued).days > UNSUB_TTL_DAYS):
         raise Problem(410, "link_expired",
-                      "Der Link ist abgelaufen. Mails stellst du in der App unter Profil › Benachrichtigungen ein.")
+                      "Der Link ist abgelaufen. Mails stellst du in der App unter Ich › Benachrichtigungen ein.")
     return who, key
 
 
@@ -147,11 +147,11 @@ def _unsub_copy(locale: str | None, label: str) -> dict[str, str]:
         "title": t(locale, "mail.unsub_title", "Mails abbestellen"),
         "forced": t(locale, "mail.forced", FORCED_TEXT),
         "other": t(locale, "mail.unsub_other",
-                   "Alle anderen Mails stellst du in der App unter Profil › Benachrichtigungen ein."),
+                   "Alle anderen Mails stellst du in der App unter Ich › Benachrichtigungen ein."),
         "question": t(locale, "mail.unsub_question", "Keine Mails mehr zu „{label}“?", label=label),
         "button": t(locale, "mail.unsub_button", "Abbestellen"),
         "change": t(locale, "mail.unsub_change",
-                    "Du kannst das jederzeit in der App unter Profil › Benachrichtigungen ändern."),
+                    "Du kannst das jederzeit in der App unter Ich › Benachrichtigungen ändern."),
     }
 
 

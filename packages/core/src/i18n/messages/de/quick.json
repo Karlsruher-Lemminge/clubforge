@@ -1,0 +1,36 @@
+{
+  "title": "Schnellsuche",
+  "open": "Suchen",
+  "keyApple": "⌘K",
+  "keyOther": "Strg+K",
+  "placeholder": "{member}, {event}, {group} oder Seite",
+  "hint": "↑ ↓ wählt aus, Enter öffnet, Escape schließt",
+  "results": "Treffer",
+  "count": {
+    "one": "{count} Treffer",
+    "other": "{count} Treffer"
+  },
+  "none": "Nichts gefunden",
+  "noneHint": "Nichts gefunden. Probier einen anderen Begriff, zum Beispiel nur einen Wortteil.",
+  "searching": "sucht …",
+  "offline": "Keine Verbindung: gesucht wird nur auf diesem Gerät.",
+  "failed": "Die Suche beim Server hat nicht geklappt: gesucht wurde nur auf diesem Gerät.",
+  "all": "Alle Treffer für „{q}“",
+  "external": "öffnet {host}",
+  "by": "{name}, {day}",
+  "page": {
+    "today": "Heute",
+    "displayWords": "Hell, dunkel, minimalistisch, gut lesbar, Schrift"
+  },
+  "kind": {
+    "page": "Seiten",
+    "app": "Apps",
+    "club": "Vom Verein",
+    "admin": "Verwaltung",
+    "message": "Nachrichten",
+    "news": "Neuigkeiten",
+    "ride": "Mitfahrten",
+    "file": "Dateien",
+    "server": "Weitere im Verein"
+  }
+}

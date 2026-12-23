@@ -9,7 +9,7 @@ env:
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: nav-kalender
+      id: nav-heute
     timeout: 15000
 - tapOn:
     id: club-switcher
@@ -17,7 +17,7 @@ env:
     id: club-item-${CLUB_B}
 - extendedWaitUntil:
     visible:
-      id: nav-kalender
+      id: nav-heute
     timeout: 1000
 - tapOn:
     id: club-switcher
@@ -27,13 +27,13 @@ env:
     id: club-item-${CLUB_A}
 - extendedWaitUntil:
     visible:
-      id: nav-kalender
+      id: nav-heute
     timeout: 1000
 # Deep Link auf einen schon verbundenen Verein aktiviert ihn nur
 - openLink: org.clubforge.app://join?host=${CLUB_B}
 - extendedWaitUntil:
     visible:
-      id: nav-kalender
+      id: nav-heute
     timeout: 5000
 - assertNotVisible:
     id: club-host-input

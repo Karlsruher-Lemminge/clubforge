@@ -75,7 +75,7 @@ test('Vorschau: gekennzeichnet, Detail ohne Ort, Schalter blendet aus und bleibt
     await expect(page.getByTestId('preview-note')).toContainText('Ort und Details');
     await expect(page.getByTestId(`preview-join-${g.rudel}`)).toHaveText('Beitreten');
     await expect(page.getByText(PLACE)).toHaveCount(0);
-    await page.goto('/');
+    await page.goto('/kalender');
 
     // Schalter im Kalender: aus, bleibt nach dem Neuladen aus, wieder an
     await expect(page.getByTestId('calendar-previews-toggle')).toBeVisible({ timeout: 60_000 });
@@ -106,7 +106,7 @@ test('Vorschau: Beitreten aus der Vorschau, danach der echte Termin ohne Dublett
     // Sobald der echte Termin da ist, wechselt die Seite dorthin, jetzt mit Ort
     await expect(page.getByTestId('occurrence')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(PLACE).first()).toBeVisible({ timeout: 30_000 });
-    await page.goto('/');
+    await page.goto('/kalender');
     await expect(page.getByTestId(`occ-${g.occ}`)).toBeVisible({ timeout: 60_000 });
     await expect(card(page, g.occ)).toHaveCount(0);
     await mia.ctx.close();

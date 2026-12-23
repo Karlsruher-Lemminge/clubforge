@@ -27,6 +27,8 @@ import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
 import { BlockedScreen, RestoreAccountScreen } from '../src/ui/restore-account';
 import { ImageViewerHost } from '../src/ui/attachments';
+import { CalendarScreen } from '../src/ui/calendar/screen';
+import { QuickSearchProvider } from '../src/ui/quick-search';
 import { Shell } from '../src/ui/shell';
 import { SplitFrame } from '../src/ui/split';
 import { ChatsList } from './chats/index';
@@ -36,7 +38,7 @@ import { Directory } from './verzeichnis/index';
 // Vor dem ersten Rendern, damit auch ein Fehler beim Start im Protokoll steht
 startDiagnostics();
 
-const SPLIT_LISTS = { '/chats': <ChatsList />, '/rudel': <RudelList />, '/verzeichnis': <Directory /> } as const;
+const SPLIT_LISTS = { '/chats': <ChatsList />, '/rudel': <RudelList />, '/verzeichnis': <Directory />, '/kalender': <CalendarScreen /> } as const;
 
 /** Tippen auf eine Push-Benachrichtigung bei geöffneter App: zur Ziel-Seite wechseln (Service Worker, public/sw.js). */
 function PushNavigation() {
@@ -57,7 +59,7 @@ function Gate() {
   if (state.status === 'loading') return <Loading label={tr('common.starting')} />;
   if (state.status === 'anonymous') return <LoginScreen reason={state.reason} />;
   if (state.status === 'blocked') return <BlockedScreen />;
-  if (state.status === 'deleting') return <RestoreAccountScreen deleteAt={state.deleteAt} />;
+  if (state.status === 'deleting') return <RestoreAccountScreen deleteAt={state.deleteAt} lost={state.lost} />;
   return (
     <ClubConfigProvider>
     <LocaleFromAccount />
@@ -65,6 +67,7 @@ function Gate() {
     <DisplayChoiceGate>
     <AttachmentsProvider>
       <ImageViewerHost>
+        <QuickSearchProvider>
         <Shell>
           <DesktopSession />
           <PushNavigation />
@@ -72,6 +75,7 @@ function Gate() {
             <Slot />
           </SplitFrame>
         </Shell>
+        </QuickSearchProvider>
       </ImageViewerHost>
     </AttachmentsProvider>
     </DisplayChoiceGate>

@@ -224,6 +224,60 @@ def test_idempotency_key_belongs_to_person_and_command(client):
     assert r.status_code == 422 and r.json()["code"] == "invalid_key"
 
 
+def test_command_names_the_owner_of_the_device_data(client):
+    """Personenwechsel im selben Browser: Nennt die App (X-CF-Member) eine andere Person als die Sitzung, passiert
+    nichts, auch der Schlüssel bleibt frei. Ohne Kopfzeile (ältere Apps) wie bisher."""
+    key, payload = uuid7(), {"member_id": str(uuid7())}
+    KEYS.append(key)
+
+    def send(who: UUID, owner: str | None):
+        head = {"Authorization": f"Bearer {token_for(who)}", "Idempotency-Key": str(key)}
+        return client.post("/api/v1/commands/member.unblock", json=payload,
+                           headers=head | ({"X-CF-Member": owner} if owner else {}))
+
+    for owner in (str(MIA), "keine-id"):
+        r = send(TOM, owner)
+        assert r.status_code == 409 and r.json()["code"] == "wrong_member", r.text
+    assert send(MIA, str(MIA).upper()).status_code == 202
+    assert send(MIA, None).status_code == 202
+
+
+def test_every_endpoint_checks_the_person_the_tab_shows(client, owner):
+    """Der Tab zeigt noch Mia, das Cookie gehört inzwischen Ada: 409 auf jedem Weg, und nichts ist geschehen."""
+    session = {"Authorization": f"Bearer {token_for(ADA)}"}
+    calls = [("POST", "/api/v1/me/app-deletion", {"json": {}}),
+             ("POST", "/api/v1/me/app-deletion/restore", {}),
+             ("POST", "/api/v1/admin/auth-providers", {"json": {}}),
+             ("POST", "/api/v1/admin/assets", {"content": b"x"}),
+             ("POST", "/api/v1/files?name=a.png&purpose=attachment", {"content": b"x"}),
+             ("POST", "/api/v1/me/identities/link", {"json": {"provider": "email", "client": "web"}}),
+             ("POST", "/api/v1/commands/member.unblock", {"json": {}, "headers": {"Idempotency-Key": str(uuid7())}}),
+             ("GET", "/api/v1/search?q=training", {}),
+             ("GET", "/api/v1/me/plugins", {}),
+             ("PUT", "/api/v1/plugins/probe/consent", {"json": {"grants": [{"scope": "identity"}]}}),
+             ("DELETE", "/api/v1/plugins/probe/consent", {}),
+             ("POST", "/api/v1/plugins/probe/token", {}),
+             ("GET", "/api/v1/plugins/probe/access", {}),
+             ("GET", "/api/v1/plugins/probe/records/liste", {}),
+             ("POST", "/api/v1/auth/logout", {})]
+
+    def state():
+        with owner.begin() as conn:
+            return conn.execute(text("""SELECT m.app_deletion_at, (SELECT count(*) FROM file WHERE uploaded_by = m.id),
+                (SELECT count(*) FROM audit_log), (SELECT count(*) FROM session s
+                    WHERE s.member_id = m.id AND s.revoked_at IS NOT NULL)
+                FROM member m WHERE m.id = :m"""), {"m": ADA}).one()
+
+    before = state()
+    for method, path, kw in calls:
+        headers = session | kw.get("headers", {}) | {"X-CF-Member": str(MIA)}
+        r = client.request(method, path, **kw | {"headers": headers})
+        assert r.status_code == 409 and r.json()["code"] == "wrong_member", (path, r.text)
+    assert state() == before
+    assert client.get("/api/v1/me", headers=session | {"X-CF-Member": str(ADA)}).status_code == 200
+    assert client.get("/api/v1/me", headers=session).status_code == 200
+
+
 # ---------------------------------------------------------------- Zusagen für Dritte (D6)
 
 

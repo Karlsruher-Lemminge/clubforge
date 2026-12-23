@@ -3,6 +3,7 @@
  * Alle Abfragen sind live: Änderungen aus dem Sync oder aus eigenen Commands erscheinen sofort.
  */
 import {
+  Q_ACCEPTED_SERIES,
   Q_ADDABLE_MEMBERS,
   Q_AM_CLUB_ADMIN,
   Q_ATTENDANCE,
@@ -88,6 +89,7 @@ import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { AttachmentRow } from './attachments';
+import { useModules } from './club-config';
 import { useMe } from './session';
 
 export interface UpcomingRow extends RideSummary {
@@ -114,6 +116,10 @@ export interface UpcomingRow extends RideSummary {
   route_badge?: string | null;
   /** Gäste der Zusagen „Dabei“ (F-RSVP-04) */
   guests: number | null;
+  /** Warteliste erlaubt, Anmeldeschluss und Verantwortliche: für offene Antworten (core `open-answers.ts`) */
+  waitlist_on?: number | null;
+  rsvp_deadline_min?: number | null;
+  responsible_ids?: string | null;
   /** online nachgeladen, älter als das Sync-Fenster (archive.ts): nur lesen, ohne Zahlen */
   archived?: boolean;
 }
@@ -409,6 +415,12 @@ export interface NotificationRow {
 export function useUpcoming(fromIso: string, toIso: string) {
   const me = useMe();
   return useQuery<UpcomingRow>(Q_UPCOMING, [me, fromIso, toIso]);
+}
+
+/** Serien mit eigener Zusage seit `fromIso`: Event → Beginn des letzten solchen Termins (offene Antworten auf „Heute“). */
+export function useAcceptedSeries(fromIso: string): { map: ReadonlyMap<string, string>; isLoading: boolean } {
+  const { data, isLoading } = useQuery<{ event_id: string; last_start: string }>(Q_ACCEPTED_SERIES, [useMe(), fromIso]);
+  return { map: useMemo(() => new Map(data.map((r) => [r.event_id, r.last_start])), [data]), isLoading };
 }
 
 export function useOccurrence(id: string) {
@@ -869,10 +881,17 @@ export function useLocalSearch(words: string[], f: SearchFilters) {
   const { since, until } = rangeIso(f);
   const w = JSON.stringify(words.length ? words : ['\u0000']);
   const params = [w, since, until, f.author ?? null, f.rudel ?? null, nowIso];
-  const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params).data;
-  const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params).data;
-  const news = useQuery<LocalNewsHit>(Q_LOCAL_SEARCH_NEWS, [...params, me]).data;
-  return useMemo(() => ({ occurrences, messages, news }), [occurrences, messages, news]);
+  const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params);
+  const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params);
+  // Abgeschaltetes Modul: Die Daten bleiben auf dem Gerät, der Server sucht sie nicht mehr
+  const on = useModules().news;
+  const news = useQuery<LocalNewsHit>(Q_LOCAL_SEARCH_NEWS, [...params, me]);
+  // Bis zur Antwort auf den neuen Begriff stehen noch die Zeilen des vorigen da
+  const fetching = occurrences.isFetching || messages.isFetching || news.isFetching;
+  return useMemo(
+    () => ({ occurrences: occurrences.data, messages: messages.data, news: on ? news.data : [], fetching }),
+    [occurrences.data, messages.data, news.data, on, fetching],
+  );
 }
 
 /**
@@ -887,8 +906,9 @@ export function useSearchContext(ids: { occurrences: string[]; conversations: st
   const files = useQuery<AttachmentRow>(Q_SEARCH_ATTACHMENTS, [JSON.stringify(ids.files)]).data;
   const members = useMemberNames(ids.members).data;
   const blocks = useMyBlocks().data;
+  const reported = useReportedTargets('message');
   return useMemo(
-    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members), blocked: new Set(blocks.map((b) => b.member_id)) }),
-    [occ, conv, rides, files, members, blocks],
+    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members), blocked: new Set(blocks.map((b) => b.member_id)), reported }),
+    [occ, conv, rides, files, members, blocks, reported],
   );
 }

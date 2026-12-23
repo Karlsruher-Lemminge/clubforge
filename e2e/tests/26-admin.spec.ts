@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { fixtureId, openApp, openOccurrence, ownerSql } from './helpers';
+import { fixtureId, openApp, openOccurrence, ownerSql, viaClub } from './helpers';
 
 test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen Begriff und keine Mitfahrten', async ({ browser }) => {
   const a = await openApp(browser, 'ada');
@@ -8,11 +8,13 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   const id = await fixtureId(b.page, 'E2E Mitfahrt');
   await openOccurrence(b.page, id);
   await expect(b.page.getByTestId('rides')).toBeVisible({ timeout: 60_000 });
-  await expect(b.page.getByTestId('nav-rudel')).toContainText('Gruppen');
+  // Der Gruppenbegriff steht am Handy unter „Verein“: zweiter Tab neben dem offenen Termin
+  const club = await b.ctx.newPage();
+  await club.goto('/verein');
+  await expect(club.getByTestId('nav-rudel')).toContainText('Gruppen', { timeout: 60_000 });
 
-  // Ada: Profil › Verwaltung › Verein: „Team“ statt des Standards „Gruppe“
-  await a.page.getByTestId('nav-profil').click();
-  await a.page.getByTestId('profile-admin-open').click();
+  // Ada: Verein › Verwaltung › Verein: „Team“ statt des Standards „Gruppe“
+  await viaClub(a.page, 'club-admin');
   await a.page.getByTestId('admin-verein').click();
   await a.page.getByTestId('term-group-one').fill('Team');
   await a.page.getByTestId('term-group-other').fill('Teams');
@@ -32,7 +34,7 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   await expect(a.page.getByTestId('admin-done')).toHaveText('Ausgeschaltet.');
 
   // Mia bekommt beides per Sync, ohne neu zu laden
-  await expect(b.page.getByTestId('nav-rudel')).toContainText('Teams', { timeout: 60_000 });
+  await expect(club.getByTestId('nav-rudel')).toContainText('Teams', { timeout: 60_000 });
   await expect(b.page.getByTestId('rides')).toHaveCount(0, { timeout: 30_000 });
 
   // Aufräumen: Mitfahrten wieder an, Begriffe auf den Startwert
@@ -43,7 +45,7 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   await a.page.getByTestId('terms-reset').click();
   await expect(a.page.getByTestId('admin-done')).toHaveText('Begriffe zurückgesetzt.');
   await expect(b.page.getByTestId('rides')).toBeVisible({ timeout: 60_000 });
-  await expect(b.page.getByTestId('nav-rudel')).toContainText('Gruppen');
+  await expect(club.getByTestId('nav-rudel')).toContainText('Gruppen');
 
   // Protokoll (F-ADM-09): die Änderungen stehen mit Person und Zeit drin
   await a.page.goBack();
@@ -86,8 +88,7 @@ test('Admin: Warnung, solange nur eine Person den Verein verwaltet', async ({ br
   const a = await openApp(browser, 'ada');
   try {
     // Im Testverein ist Ada die einzige Vereins-Admin-Person
-    await a.page.getByTestId('nav-profil').click();
-    await a.page.getByTestId('profile-admin-open').click();
+    await viaClub(a.page, 'club-admin');
     const warning = a.page.getByTestId('single-admin-warning');
     await expect(warning).toContainText('Nur eine Person verwaltet den Verein.', { timeout: 30_000 });
 
@@ -129,8 +130,7 @@ test('Admin: Ort löschen fragt nach; „Abbrechen“ lässt ihn stehen, Bestät
   const name = `E2E Ort ${Date.now()}`;
   const a = await openApp(browser, 'ada');
   try {
-    await a.page.getByTestId('nav-profil').click();
-    await a.page.getByTestId('profile-admin-open').click();
+    await viaClub(a.page, 'club-admin');
     await a.page.getByTestId('admin-orte').click();
     await a.page.getByTestId('place-add').click();
     await a.page.getByTestId('place-name').fill(name);

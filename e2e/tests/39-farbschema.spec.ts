@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, ownerSql } from './helpers';
+import { openApp, ownerSql, viaClub } from './helpers';
 
 /**
  * Farbschema mit Start (SPEC-darstellung F-DAR-02 AK4): Der Verein lässt wählen und startet dunkel. Wer nichts gewählt
@@ -13,8 +13,7 @@ test('Farbschema: Start dunkel für alle, eigene Wahl „Hell“ geht vor', asyn
   const a = await openApp(browser, 'ada');
   const b = await openApp(browser, 'mia');
   try {
-    await a.page.getByTestId('nav-profil').click();
-    await a.page.getByTestId('profile-admin-open').click();
+    await viaClub(a.page, 'club-admin');
     await a.page.getByTestId('admin-verein').click();
     await a.page.getByTestId('brand-scheme-choice').click();
     await a.page.getByTestId('brand-scheme-default-dark').click();

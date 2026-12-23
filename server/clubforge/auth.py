@@ -296,11 +296,24 @@ def no_trace(request: Request) -> None:
 
 
 def current_any(request: Request, authorization: Annotated[str | None, Header()] = None,
-            x_cf_csrf: Annotated[str | None, Header()] = None) -> Principal:
+                x_cf_csrf: Annotated[str | None, Header()] = None) -> Principal:
     """Bearer-Token (App) oder Sitzungs-Cookie (Web). Schreibende Cookie-Anfragen brauchen den
     Header X-CF-CSRF, den ein fremder Ursprung ohne CORS nicht setzen kann. Nimmt auch Sitzungen gelöschter und
     gesperrter App-Konten an: nur für Token, Abmelden, Löschen und Wiederherstellen (Positivliste in
-    test_app_account.py), alles andere nimmt `current`."""
+    test_app_account.py), alles andere nimmt `current`.
+
+    `X-CF-Member` nennt die Person, die der Browser-Tab zeigt. Hat sich dort inzwischen jemand anderes angemeldet,
+    gehört das Cookie nicht mehr dazu: nichts ausführen und nichts lesen, für alle Endpunkte. Ohne Kopfzeile (ältere
+    Apps, App und Desktop) zählt nur die Sitzung. `/token` prüft bewusst nicht, dort erfährt der Tab, wem sie gehört."""
+    p = _any_session(request, authorization, x_cf_csrf)
+    # nicht als Parameter: Wer direkt aufruft, vergäße sie
+    x_cf_member = request.headers.get("x-cf-member")
+    if x_cf_member and x_cf_member.lower() != str(p.member_id):
+        raise Problem(409, "wrong_member", "Diese Änderung gehört zu einer anderen Person")
+    return p
+
+
+def _any_session(request: Request, authorization: str | None, x_cf_csrf: str | None) -> Principal:
     if authorization and authorization.lower().startswith("bearer "):
         return verify_access_token(authorization[7:])
     raw = session_cookie(request)

@@ -3,6 +3,8 @@
   "heldMine": "Wartet auf Freigabe, für andere noch nicht sichtbar",
   "blockedMessage": "Nachricht einer blockierten Person",
   "blockedFile": "Datei einer blockierten Person",
+  "reportedMessage": "Von dir gemeldete Nachricht",
+  "reportedFile": "Datei aus einer von dir gemeldeten Nachricht",
   "news": {
     "blocked": "Neuigkeit einer blockierten Person",
     "show": "Anzeigen"

@@ -4,7 +4,7 @@
  */
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
-import { keepStandardDisplay, ownerSql, PERSONAS } from './helpers';
+import { keepStandardDisplay, loginMail, MAILPIT, ownerSql, PERSONAS } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -12,31 +12,6 @@ test.describe.configure({ timeout: 180_000 });
 test.beforeAll(async () => {
   await ownerSql('DELETE FROM login_attempt');
 });
-
-const MAILPIT = process.env.CF_MAILPIT_URL ?? '';
-
-interface MailSummary {
-  ID: string;
-  Created: string;
-}
-
-/** Text der neuesten Anmelde-Mail an `to`, die nach `since` eingegangen ist. */
-async function loginMail(to: string, since: number, timeout = 60_000): Promise<string> {
-  expect(MAILPIT, 'CF_MAILPIT_URL fehlt (Mailpit gehört zum Testsystem, deploy/compose.yaml)').not.toBe('');
-  const query = encodeURIComponent(`subject:"Dein Anmelde-Link" to:${to}`);
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    const res = await fetch(`${MAILPIT}/api/v1/search?query=${query}`);
-    const { messages } = (await res.json()) as { messages: MailSummary[] };
-    const fresh = messages.find((m) => Date.parse(m.Created) >= since - 1000);
-    if (fresh) {
-      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh.ID}`)).json()) as { Text: string };
-      return msg.Text;
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error(`Keine Anmelde-Mail an ${to} in Mailpit`);
-}
 
 async function freshPage(browser: Browser): Promise<Page> {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', baseURL: process.env.CF_BASE_URL });
@@ -51,14 +26,14 @@ async function requestMail(page: Page, email: string) {
   await expect(page.getByTestId('login-email-sent')).toBeVisible({ timeout: 30_000 });
 }
 
-async function expectCalendar(page: Page) {
+async function expectHome(page: Page) {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
-    if (await page.getByTestId('calendar').isVisible().catch(() => false)) return;
+    if (await page.getByTestId('home').isVisible().catch(() => false)) return;
     await keepStandardDisplay(page);
     await page.waitForTimeout(500);
   }
-  await expect(page.getByTestId('calendar')).toBeVisible();
+  await expect(page.getByTestId('home')).toBeVisible();
 }
 
 test('Code aus der Mail: Anmeldung ohne Passwort', async ({ browser }) => {
@@ -68,7 +43,7 @@ test('Code aus der Mail: Anmeldung ohne Passwort', async ({ browser }) => {
   const code = /\b(\d{6})\b/.exec(await loginMail(PERSONAS.mia, since))![1];
   await page.getByTestId('login-code-input').fill(code);
   await page.getByTestId('login-code-submit').click();
-  await expectCalendar(page);
+  await expectHome(page);
   const me = (await (await page.request.get('/api/v1/auth/token')).json()) as { member_id: string };
   expect(me.member_id).toBeTruthy();
   await page.context().close();
@@ -84,7 +59,7 @@ test('Link aus der Mail: Bestätigungsseite, erst der Knopf meldet an', async ({
   expect((await page.request.get(path)).status()).toBe(200);
   await page.goto(path);
   await page.locator('#login-confirm').click();
-  await expectCalendar(page);
+  await expectHome(page);
   await page.context().close();
 });
 
@@ -108,7 +83,7 @@ test('Abmelden und wieder anmelden: keine zweite Begrüßung', async ({ browser 
   const code = /\b(\d{6})\b/.exec(await loginMail(PERSONAS.tom, since))![1];
   await page.getByTestId('login-code-input').fill(code);
   await page.getByTestId('login-code-submit').click();
-  await expectCalendar(page);
+  await expectHome(page);
   await page.getByTestId('nav-profil').click();
   await page.getByTestId('profile-logout').click();
   await expect(page.getByTestId('login-email')).toBeVisible({ timeout: 30_000 });
@@ -119,7 +94,7 @@ test('Abmelden und wieder anmelden: keine zweite Begrüßung', async ({ browser 
   const tab = await page.context().newPage();
   await tab.goto(new URL(link).pathname + new URL(link).search);
   await tab.locator('#login-confirm').click();
-  await expectCalendar(tab);
+  await expectHome(tab);
   await tab.waitForTimeout(3000);
   await expect(tab).not.toHaveURL(/willkommen/);
   await page.context().close();
@@ -135,7 +110,7 @@ test('Sitzungs-Cookie: neuer Name, altes wird umgeschrieben, Abmelden löscht be
   const code = /\b(\d{6})\b/.exec(await loginMail(PERSONAS.ole, since))![1];
   await page.getByTestId('login-code-input').fill(code);
   await page.getByTestId('login-code-submit').click();
-  await expectCalendar(page);
+  await expectHome(page);
   const [first, ...rest] = await session();
   expect(first.name).toBe('__Host-cf_session');
   expect(rest).toEqual([]);
@@ -144,7 +119,7 @@ test('Sitzungs-Cookie: neuer Name, altes wird umgeschrieben, Abmelden löscht be
   await ctx.clearCookies({ name: '__Host-cf_session' });
   await ctx.addCookies([{ name: 'cf_session', value: first.value, url: process.env.CF_BASE_URL!, httpOnly: true, secure: true, sameSite: 'Lax' }]);
   await page.reload();
-  await expectCalendar(page);
+  await expectHome(page);
   await expect.poll(session).toEqual([first]);
 
   await page.getByTestId('nav-profil').click();

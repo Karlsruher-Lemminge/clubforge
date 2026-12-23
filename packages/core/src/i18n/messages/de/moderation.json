@@ -8,9 +8,9 @@
   "blockHelp": "Keine Direktnachrichten mehr, ihre Nachrichten werden für dich zugeklappt",
   "sending": "Meldung wird gesendet …",
   "queued": "Die Meldung wird gesendet, sobald du online bist. Klappt es dann nicht, bekommst du einen Hinweis.",
-  "already": "Du hast das schon gemeldet. Den Stand siehst du im Profil unter „Meine Meldungen“.",
-  "alreadyStatus": "Du hast das schon gemeldet ({status}). Den Stand siehst du im Profil unter „Meine Meldungen“.",
-  "thanks": "Danke, die Meldung wird geprüft. Den Stand siehst du im Profil unter „Meine Meldungen“.",
+  "already": "Du hast das schon gemeldet. Den Stand siehst du unter Ich › Meine Meldungen.",
+  "alreadyStatus": "Du hast das schon gemeldet ({status}). Den Stand siehst du unter Ich › Meine Meldungen.",
+  "thanks": "Danke, die Meldung wird geprüft. Den Stand siehst du unter Ich › Meine Meldungen.",
   "noReviewer": {
     "status": "Noch niemand zuständig",
     "title": "Deine Meldung ist gespeichert",
@@ -20,7 +20,7 @@
     "toast": "Deine Meldung ist gespeichert, aber gerade kann im Verein niemand außer der gemeldeten Person darüber entscheiden. Mehr unter „Meine Meldungen“."
   },
   "thanksTitle": "Danke, die Meldung wird geprüft",
-  "thanksHint": "Den Stand siehst du im Profil unter „Meine Meldungen“.",
+  "thanksHint": "Den Stand siehst du unter Ich › Meine Meldungen.",
   "reasonLine": "Grund: {reason}.",
   "myReports": "Meine Meldungen ansehen",
   "reportAndBlock": "Melden und blockieren",

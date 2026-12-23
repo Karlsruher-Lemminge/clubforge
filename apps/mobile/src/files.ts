@@ -11,7 +11,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 
 import type { AuthClient } from './auth/types';
-import { ApiError } from './auth/types';
+import { ApiError, failure } from './auth/types';
 import { prepareImage } from './image-prepare';
 import { activeLocale } from './locale-active';
 
@@ -85,10 +85,7 @@ export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'a
   } catch {
     throw new ApiError(0);
   }
-  if (!res.ok) {
-    const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
-    throw new ApiError(res.status, p?.code, p?.detail || undefined);
-  }
+  if (!res.ok) throw await failure(res);
   return (await res.json()) as UploadResult;
 }
 

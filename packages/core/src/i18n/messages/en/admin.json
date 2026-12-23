@@ -65,7 +65,7 @@
     "modules": "Modules",
     "modulesSub": "Turn features on and off, for example rides or polls",
     "content": "Info pages and links",
-    "contentSub": "Pages and links in the profile and the sidebar",
+    "contentSub": "Pages and links under “Me” and in the sidebar",
     "legal": "Privacy and imprint",
     "legalSub": "Address, contact and additions to the privacy page",
     "defaults": "Defaults",
@@ -203,7 +203,7 @@
     "open": "View page"
   },
   "content": {
-    "subtitle": "In the profile and the sidebar for all {members}",
+    "subtitle": "Under “Me” and in the sidebar for all {members}",
     "pages": "Info pages",
     "markdown": "Text in Markdown: **bold**, *italic*, [link](https://…), lists with “- ”, headings with “## ”.",
     "removePage": "Remove page",
@@ -339,7 +339,7 @@
       "dark": "Dark",
       "light": "Light"
     },
-    "schemeStartHint": "Anyone who chooses under Profile › Display keeps their choice. App versions before this setting follow the device.",
+    "schemeStartHint": "Anyone who chooses under Me › Display keeps their choice. App versions before this setting follow the device.",
     "brandSave": "Save brand",
     "auditNote": "Every change is recorded in the audit log, with the state before and after.",
     "fileChoose": "Choose file",

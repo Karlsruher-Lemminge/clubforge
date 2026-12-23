@@ -2,7 +2,7 @@ import { crc32 } from 'node:zlib';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { expectLayout, openApp } from './helpers';
+import { expectLayout, holdToken, openApp, ownerSql, swapSession } from './helpers';
 
 /** ZIP ohne Kompression; das E2E-Image hat kein Werkzeug dafür */
 function zip(files: Record<string, string>): Buffer {
@@ -385,3 +385,45 @@ for (const { was, knopf, dialog, ja } of [
     await ada.ctx.close();
   });
 }
+
+/** Zustimmungen aller Personen zu einem Plugin */
+const consents = (slug: string) => ownerSql('SELECT c.member_id, c.scope FROM plugin_consent c JOIN plugin p ON p.id = c.plugin_id WHERE p.slug = $1', [slug]);
+
+for (const offen of [true, false])
+  test(`Personenwechsel ${offen ? 'bei offener Rückfrage' : 'auf offener Plugin-Seite'}: Für niemanden entsteht eine Zustimmung`, async ({ browser }) => {
+    const slug = `wechsel-${offen ? 'a' : 'b'}-${Date.now()}`;
+    const ada = await openApp(browser, 'ada');
+    const card = await install(ada.page, slug);
+    const { ctx, page: p } = await openApp(browser, 'mia');
+    try {
+      await p.goto(`/erweiterung/${slug}/start`);
+      const frame = p.getByTestId('plugin-frame').frameLocator('iframe');
+      await expect(frame.locator('#context')).toBeVisible({ timeout: 30_000 });
+      if (offen) {
+        await frame.locator('#token').click();
+        await expect(p.getByTestId('plugin-consent')).toContainText('Deinen Namen');
+        await expect(p.getByTestId('plugin-consent-allow')).toBeEnabled({ timeout: 15_000 });
+      }
+      const release = await holdToken(p);
+      await swapSession(ctx, 'ole');
+      const answer = p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes(`/plugins/${slug}/${offen ? 'consent' : 'token'}`));
+      if (offen) await p.getByTestId('plugin-consent-allow').click();
+      else await frame.locator('#token').click();
+      expect((await answer).status()).toBe(409);
+      const reloaded = p.waitForEvent('load', { timeout: 60_000 });
+      release();
+      await reloaded;
+      await expect(frame.locator('#context')).toBeVisible({ timeout: 60_000 });
+      await expect(p.getByTestId('plugin-consent')).toHaveCount(0);
+      expect(await consents(slug)).toEqual([]);
+      // Ole wird selbst gefragt
+      await frame.locator('#token').click();
+      await expect(p.getByTestId('plugin-consent')).toBeVisible({ timeout: 30_000 });
+    } finally {
+      await ctx.close();
+      await card.getByTestId(`plugin-remove-${slug}`).click();
+      await card.getByTestId(`plugin-remove-${slug}-confirm`).click();
+      await expect(card).toHaveCount(0);
+      await ada.ctx.close();
+    }
+  });

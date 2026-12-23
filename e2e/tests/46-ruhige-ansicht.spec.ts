@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-import { authFile, expectLayout, synced } from './helpers';
+import { authFile, expectLayout, gotoCalendar, synced } from './helpers';
 
 /**
  * Darstellung beim ersten Start und Ansicht „Minimalistisch“ (SPEC-darstellung F-DAR-04): Ein Gerät ohne gespeicherte Darstellung
  * zeigt vor der App die vier Darstellungen mit „Standard“ vorgewählt. „Minimalistisch“ zeigt den Kalender als Tage mit farbigen
- * Zeilen, ohne Karte des nächsten Starts, Integrationen und Hinweise darunter, und den Termin mit farbigem Kopf; Chats,
+ * Zeilen, den Hinweis zu den Gruppen darunter, und den Termin mit farbigem Kopf; Chats,
  * Neuigkeiten, Glocke und Einstellungen passen ins Fenster. Die Wahl bleibt nach dem Neuladen und lässt
  * sich unter Profil › Darstellung ändern (auch „Minimalistisch und gut lesbar“) und zurücknehmen.
  */
@@ -28,7 +28,7 @@ test('Erster Start: Darstellung wählen, „Minimalistisch“ bleibt und lässt 
   try {
     await page.goto('/');
     await expect(page.getByTestId('display-choice')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId('calendar')).toHaveCount(0);
+    await expect(page.getByTestId('home')).toHaveCount(0);
     await expect(page.getByTestId('display-choice-standard')).toHaveAttribute('aria-checked', 'true');
     for (const look of ['standard', 'readable', 'calm', 'calmReadable']) await expect(page.getByTestId(`display-choice-sample-${look}`)).toBeVisible();
     await expectLayout(page, 'Auswahl der Darstellung');
@@ -36,18 +36,17 @@ test('Erster Start: Darstellung wählen, „Minimalistisch“ bleibt und lässt 
     await page.getByTestId('display-choice-calm').click();
     await expect(page.getByTestId('display-choice-calm')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('display-choice-confirm').click();
-    await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
     await synced(page);
+    await expectLayout(page, '„Heute“ in der Ansicht „Minimalistisch“');
+    await gotoCalendar(page);
     await expect(page.getByTestId('calm-days')).toBeVisible();
     await expect(page.locator('[data-testid^="occ-"]').first()).toBeVisible();
-    await expect(page.getByTestId('next-start')).toHaveCount(0);
     await expectLayout(page, 'Kalender in der Ansicht „Minimalistisch“');
-    // Integrationen und Hinweis zu den Gruppen stehen unter den Tagen, nicht darüber
+    // Der Hinweis zu den Gruppen steht unter den Tagen, nicht darüber
     const days = (await page.getByTestId('calm-days').boundingBox())!;
-    for (const id of ['ext-cards', 'calendar-groups-hint']) {
-      const el = page.getByTestId(id);
-      if (await el.count()) expect((await el.boundingBox())!.y, id).toBeGreaterThan(days.y);
-    }
+    const hint = page.getByTestId('calendar-groups-hint');
+    if (await hint.count()) expect((await hint.boundingBox())!.y).toBeGreaterThan(days.y);
 
     // Termin: Gruppe, Titel und Zeit im farbigen Kopf
     await page.locator('[data-testid^="occ-"]').first().click();
@@ -73,7 +72,7 @@ test('Erster Start: Darstellung wählen, „Minimalistisch“ bleibt und lässt 
     await page.goto('/profil/benachrichtigungen');
     await expect(page.getByTestId('notification-settings-page')).toBeVisible({ timeout: 60_000 });
     await expectLayout(page, 'Benachrichtigungen in der Ansicht „Minimalistisch“');
-    await page.goto('/');
+    await page.goto('/kalender');
     await expect(page.getByTestId('calm-days')).toBeVisible({ timeout: 60_000 });
 
     await page.getByTestId('nav-profil').click();
