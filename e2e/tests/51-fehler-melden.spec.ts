@@ -82,7 +82,7 @@ test('Fehler melden: Anzeige gleich Nutzlast, offline teilen, Ada erledigt den B
 
     // Verwaltung › System: Zahlen ohne Namen
     await ada.page.goto('/admin/system');
-    await expect(ada.page.getByTestId('system-active')).toHaveText(/^(≥ )?[1-9]\d*$|^–$/);
+    await expect(ada.page.getByTestId('system-active')).toHaveText(/^mindestens [1-9]\d*$|^–$/);
     await expect(ada.page.getByTestId('system-versions')).toContainText('Web');
     await ada.ctx.close();
   } finally {
