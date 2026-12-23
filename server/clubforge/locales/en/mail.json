@@ -18,5 +18,9 @@
   "login_title": "Your sign-in link",
   "login_body": "Use the button to sign in. Or enter this code: {code}\n\nThe link and code are valid for 15 minutes and only once. If you did not request a sign-in, ignore this email.",
   "login_open": "Sign in",
-  "login_because": "You are receiving this email because someone requested a sign-in with your address."
+  "login_because": "You are receiving this email because someone requested a sign-in with your address.",
+  "goodbye_title": "Your app account has been deleted",
+  "goodbye_body": "Your account in the app is now deleted. Your name, profile and addresses have been removed. This does not affect your membership of the club. If you want to use the app again, please contact the club.",
+  "deletion_started_title": "App account deleted, can be restored until {day}",
+  "deletion_started_body": "Your app account was deleted ({when}). You are signed out on all devices. Until {day} you can bring it back: sign in in the app or at {url} and choose “Restore account”. After that it is deleted for good. Wasn't this you? Then restore the account and tell the club."
 }

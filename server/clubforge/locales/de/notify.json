@@ -28,7 +28,7 @@
   "status_declined": "Nicht dabei",
   "status_waitlist": "Warteliste",
   "commitment_removed": "Zusage entfernt",
-  "commitment_removed_body": "{title}, {when}: Ein ausgetretenes Mitglied ist nicht mehr angemeldet (war „{status}“).",
+  "commitment_removed_body": "{title}, {when}: Ein Mitglied hat die App verlassen und ist nicht mehr angemeldet (war „{status}“).",
   "responsible": "Du bist als Verantwortliche:r eingetragen",
   "new_event": "Neuer Termin",
   "new_series": "Neue Terminserie",

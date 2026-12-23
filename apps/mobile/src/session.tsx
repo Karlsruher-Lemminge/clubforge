@@ -20,6 +20,10 @@ import { leavePush } from './push';
 type State =
   | { status: 'loading' }
   | { status: 'anonymous'; reason?: Msg }
+  /** App-Konto gelöscht, Bedenkzeit läuft: angemeldet, aber nur „Konto wiederherstellen?“, keine Datenbank offen. */
+  | { status: 'deleting'; me: string; deleteAt: string }
+  /** App-Sperre: nur der Hinweis und „App-Konto löschen“. */
+  | { status: 'blocked'; me: string }
   | { status: 'ready'; me: string; db: AbstractPowerSyncDatabase };
 
 interface Session {
@@ -29,6 +33,10 @@ interface Session {
   club: ClubEntry;
   /** Nach einer Anmeldung über `auth` (Login-Bildschirm): Sitzung mit diesem Mitglied öffnen. */
   signedIn(token: AccessToken): Promise<void>;
+  /** App-Konto löschen (nur online); meldet überall ab. `reason` sagt auf dem Login-Bildschirm, bis wann es zurückgeht. */
+  deleteAccount(eraseMessages: boolean, reason: (deleteAt: string) => Msg): Promise<void>;
+  /** Aus der Bedenkzeit zurück in die App. */
+  restoreAccount(): Promise<void>;
   /** Meldet nur diesen Verein ab; der Eintrag bleibt in der Liste. */
   logout(): Promise<void>;
   /** Abmelden, lokale Daten löschen und den Verein aus der Liste nehmen. */
@@ -68,6 +76,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const clubsRef = useRef(clubs);
   clubsRef.current = clubs;
 
+  // Gerade selbst gelöscht: Der Sync bemerkt das Ende der Sitzung auch, der Hinweis soll trotzdem der richtige sein
+  const deletedRef = useRef<Msg | null>(null);
+
   /** Trennt und schließt die Datenbank; `clear` löscht zusätzlich die lokalen Daten. */
   const release = useCallback((clear: boolean): Promise<void> => {
     const db = dbRef.current;
@@ -94,7 +105,23 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
       await release(true);
       clubsRef.current.rememberMember(clubRef.current.host, null);
-      setState({ status: 'anonymous', reason });
+      setState({ status: 'anonymous', reason: deletedRef.current ?? reason });
+    },
+    [release],
+  );
+
+  /** App-Konto gelöscht oder gesperrt: lokale Daten weg, nur Rückfrage bzw. Hinweis zeigen. False: normale Sitzung. */
+  const hold = useCallback(
+    async (token: AccessToken): Promise<boolean> => {
+      if (!token.account_delete_at && !token.account_blocked) return false;
+      if (alive.current) diag.setOwner(null); // wie in `wipe`; beim Wiederherstellen setzt `start` die Person neu
+      await release(true);
+      clubsRef.current.rememberMember(clubRef.current.host, null);
+      if (alive.current) {
+        const me = token.member_id;
+        setState(token.account_delete_at ? { status: 'deleting', me, deleteAt: token.account_delete_at } : { status: 'blocked', me });
+      }
+      return true;
     },
     [release],
   );
@@ -163,6 +190,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
           clubsRef.current.rememberMember(clubRef.current.host, null);
         }
         setState((s) => (s.status === 'anonymous' ? s : { status: 'anonymous' }));
+      } else if (await hold(token)) {
+        return;
       } else if (token.member_id !== known) {
         await release(false);
         await start(token.member_id);
@@ -176,7 +205,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       alive.current = false;
       void release(false); // Wechsel oder Ende: Daten bleiben auf dem Gerät
     };
-  }, [auth, start, release, endPush]);
+  }, [auth, start, release, hold, endPush]);
 
   const value: Session = {
     state,
@@ -184,8 +213,24 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     club,
     async signedIn(t) {
       if (state.status === 'ready' && state.me === t.member_id) return;
+      deletedRef.current = null;
+      if (await hold(t)) return;
       await release(false);
       await start(t.member_id);
+    },
+    async deleteAccount(eraseMessages, reason) {
+      const r = await auth.apiSend<{ delete_at: string }>('POST', '/api/v1/me/app-deletion', { erase_messages: eraseMessages });
+      deletedRef.current = reason(r.delete_at);
+      // Die Sitzung ist auf dem Server schon beendet; hier noch Push-Abo und Token des Geräts
+      await leavePush(auth, club.host).catch(() => undefined);
+      await auth.logout().catch(() => undefined);
+      await wipe();
+    },
+    async restoreAccount() {
+      if (state.status !== 'deleting') return;
+      const r = await auth.apiSend<{ blocked?: boolean }>('POST', '/api/v1/me/app-deletion/restore');
+      if (r.blocked) setState({ status: 'blocked', me: state.me });
+      else await start(state.me);
     },
     async logout() {
       await leavePush(auth, club.host).catch(() => undefined);

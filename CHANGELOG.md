@@ -18,6 +18,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   auf dem Gerät und endet nach 7 Tagen.
 - **Verwaltung › Fehlerberichte und Verwaltung › System:** gemeldete Fehler und die Versionen im Einsatz, ohne Namen
   und nur in Fünferstufen.
+- **App-Konto selbst löschen:** Mitglieder können ihr App-Konto löschen und im Verein bleiben. 30 Tage lang lässt es sich
+  wiederherstellen. Unter Verwaltung › Löschanfragen sehen Vereins-Admins, wie viele Konten gelöscht sind, und holen sie
+  auf Wunsch zurück. Wer eine eigene Sync-Konfiguration nutzt, muss die geänderte Bedingung `me_ok` übernehmen.
 - **Moderation:** Gemeldete Bilder sind für andere sofort ausgeblendet, bis die Moderation entschieden hat. Kann niemand
   über eine Meldung entscheiden, sagt die App das und nennt den Kontakt des Vereins.
 - **Bilder erst nach Freigabe:** neue Einstellung für Vereine, die Bilder vorher prüfen wollen.

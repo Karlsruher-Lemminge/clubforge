@@ -15,6 +15,10 @@ export interface AccessToken {
   expires_at: number;
   member_id: string;
   endpoint: string;
+  /** App-Konto gelöscht: Tag der endgültigen Löschung. Die Sitzung taugt dann nur zum Wiederherstellen (Migration 0050). */
+  account_delete_at?: string | null;
+  /** App-Sperre: Die Sitzung taugt nur dazu, das App-Konto zu löschen. */
+  account_blocked?: boolean;
 }
 
 export interface AuthProvider {

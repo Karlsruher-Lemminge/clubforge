@@ -5,7 +5,15 @@
 <p>Die App von {{ club }} ist für Mitglieder des Vereins. Konten entstehen mit der Mitgliedschaft und enden mit ihr:
 Wer austritt, verliert den Zugang sofort, und 30 Tage später werden die Daten in der App anonymisiert.</p>
 
-<h2>So beantragst du die Löschung</h2>
+<h2>Nur das App-Konto löschen</h2>
+<p>Du kannst im Verein bleiben und dein App-Konto selbst löschen: Profil › Konto und Daten löschen › App-Konto löschen.
+Du wirst sofort überall abgemeldet, bist für andere nicht mehr sichtbar, und deine künftigen Zusagen und Mitfahrten
+werden abgesagt. 30 Tage lang kannst du dich anmelden und das Konto wiederherstellen, danach wird es wie unten gelöscht,
+auf Wunsch samt den Inhalten deiner Nachrichten. Verschickt der Verein Mails, bekommst du eine zu Beginn an alle
+hinterlegten Adressen (mit dem letzten Tag zum Zurückholen) und eine zum Abschluss. Das geht auch, wenn dein Zugang zur
+App gesperrt ist: anmelden und „App-Konto löschen“ wählen. Die Sperre bleibt dabei bestehen.</p>
+
+<h2>Löschung über den Verein</h2>
 <ul>
   <li><strong>In der App:</strong> Profil › Konto und Daten löschen. Die Anfrage geht an die Admins des Vereins.</li>
   <li><strong>Ohne App:</strong> eine Nachricht an {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% elif contact %}{{ contact }}{% else %}[Kontakt für Datenschutzfragen]{% endif %}
@@ -17,14 +25,27 @@ Wer austritt, verliert den Zugang sofort, und 30 Tage später werden die Daten i
 <ul>
   <li>Sofort: Anmeldung, Sitzungen auf allen Geräten, Push-Benachrichtigungen, Kalender-Abo.</li>
   <li>Nach 30 Tagen: Name (wird zu „Ehemaliges Mitglied“), Profilangaben, E-Mail-Adressen, Einstellungen,
-    Mitgliedschaft in Gruppen, künftige Zusagen und Mitfahrten sowie das Anmeldekonto.</li>
+    Mitgliedschaft in Gruppen, künftige Zusagen und Mitfahrten sowie das Anmeldekonto. Dazu Kommentare und Namen von
+    Gästen an früheren Zusagen, die Angaben zu deinen Mitfahrten, die Notiz deiner Löschanfrage und dein Name in
+    Benachrichtigungen anderer Mitglieder.</li>
   <li>Auf Wunsch zusätzlich die Inhalte deiner Nachrichten; an ihrer Stelle steht dann „Nachricht gelöscht“.</li>
 </ul>
 
 <h2>Was bleibt</h2>
 <ul>
+  <li>Wenn du nur das App-Konto löschst: ein Prüfwert deiner Mitgliedsnummer oder E-Mail-Adresse mit
+    etwaigen Sperren (verschlüsselt), damit der Abgleich mit der Mitgliederverwaltung kein neues Konto anlegt. Er enthält
+    keinen Namen, ist aber nicht anonym: Der Verein kann damit prüfen, ob eine bestimmte Person ihr Konto gelöscht hat.
+    Er wird gelöscht, wenn du in die App zurückkehrst oder 30 Tage in der Mitgliederverwaltung fehlst.</li>
   <li>Nachrichten in Gruppen und Unterhaltungen, ohne deinen Namen (außer du wünschst die Löschung der Inhalte).</li>
-  <li>Zählungen vergangener Termine (wie viele dabei waren), ohne Personenbezug.</li>
+  <li>Deine Neuigkeiten und Termine samt Text und Bildern, ohne deinen Namen. Der Wunsch, Nachrichten zu löschen, umfasst
+    sie nicht; sag dem Verein Bescheid, wenn etwas davon weg soll.</li>
+  <li>Deine Zusagen zu vergangenen Terminen als „Ehemaliges Mitglied“, bis sie nach 24 Monaten zu reinen Zählungen werden.</li>
+  <li>Was andere geschrieben haben, auch wenn dein Name darin steht. Ein früherer Anzeigename kann in
+    Benachrichtigungen anderer noch bis zu 90 Tage nach deren Eingang stehen.</li>
+  <li>Meldungen, die dich betreffen, mit einer Kopie des gemeldeten Inhalts bis zu ihrer Frist, und das Protokoll der
+    Verwaltung (bis zu 2 Jahre) mit einer internen Kennung und den Begründungen der Admins. Das Protokoll der Ereignisse enthält bis zu 13 Monate noch deine
+    Mitgliedsnummer.</li>
   <li>Datensicherungen enthalten die Daten noch bis zu 30 Tage, verschlüsselt.</li>
   <li>Die Mitgliederverwaltung des Vereins folgt eigenen gesetzlichen Fristen (z. B. für Beiträge).</li>
 </ul>
