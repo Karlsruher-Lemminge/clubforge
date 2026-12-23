@@ -13,6 +13,7 @@ test.use({ actionTimeout: 30_000 });
 
 const MAILPIT = process.env.CF_MAILPIT_URL ?? '';
 const ID = randomUUID();
+const LOST = 'Noch nicht gesendete Änderungen auf diesem Gerät wurden verworfen.';
 const MAIL = `konto.${ID.slice(0, 8)}@example.org`;
 
 async function signIn(page: Page) {
@@ -79,6 +80,7 @@ test('App-Konto löschen, nur die Rückfrage sehen, wiederherstellen', async ({ 
 
   await signIn(page);
   await expect(page.getByTestId('restore-account')).toBeVisible();
+  await expect(page.getByTestId('restore-account')).not.toContainText(LOST);
   // auch nach dem Neuladen und über einen direkten Link nichts von der App
   await page.goto('/chats');
   await expect(page.getByTestId('restore-account')).toBeVisible();
@@ -118,6 +120,7 @@ test('Auf einem anderen Gerät gelöscht: Der offene Tab zeigt die Rückfrage, n
   await ownerSql(`UPDATE member SET app_deletion_at = now() WHERE id = '${ID}'`);
   release();
   await expect(page.getByTestId('restore-account')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('restore-account')).toContainText(LOST);
   await page.unroute(COMMANDS);
 
   await page.getByTestId('restore-confirm').click();
@@ -210,6 +213,147 @@ test('App-Konto löschen mit Ungesendetem: Die Antwort kommt noch an, erst danac
   } finally {
     await ownerSql(`UPDATE member SET app_deletion_at = NULL WHERE id = '${ID}'`);
     await page.context().close();
+  }
+});
+
+const deletedAt = async (id: string) =>
+  (await ownerSql<{ at: string | null }>('SELECT app_deletion_at AS at FROM member WHERE id = $1', [id]))[0]?.at ?? null;
+
+test('Kommt Ungesendetes nicht an, fragt „App-Konto löschen“ vorher nach', async ({ browser }) => {
+  const page = await freshPage(browser);
+  try {
+    await signIn(page);
+    await expectHome(page);
+    await gotoCalendar(page);
+    const occ = await fixtureId(page, 'Vereinsabend');
+    await openOccurrence(page, occ);
+    await page.route(COMMANDS, (r) => r.abort());
+    await page.getByTestId((await given(occ, MAIL)) === 'going' ? 'rsvp-maybe' : 'rsvp-going').click();
+    await expect(page.getByTestId('pending')).toBeVisible();
+    await page.getByTestId('nav-profil').click();
+    await page.getByTestId('profile-delete-open').click();
+    await page.getByTestId('app-account-start').click();
+    await page.getByTestId('app-account-confirm').click();
+    await expect(page.getByTestId('app-account-unsent')).toContainText('1 Änderung ', { timeout: 15_000 });
+    expect(await deletedAt(ID)).toBeNull();
+    await page.getByTestId('app-account-unsent-cancel').click();
+    await expect(page.getByTestId('app-account-start')).toBeVisible();
+    expect(await deletedAt(ID)).toBeNull();
+
+    await page.getByTestId('app-account-start').click();
+    await page.getByTestId('app-account-confirm').click();
+    await page.getByTestId('app-account-unsent-delete').click({ timeout: 15_000 });
+    await expect(page.getByTestId('login-email')).toBeVisible({ timeout: 30_000 });
+    expect(await deletedAt(ID)).not.toBeNull();
+  } finally {
+    await ownerSql(`UPDATE member SET app_deletion_at = NULL WHERE id = '${ID}'`);
+    await page.context().close();
+  }
+});
+
+test('Der Tab zeigt noch Mia, das Cookie gehört Paula: „App-Konto löschen“ löscht niemanden', async ({ browser }) => {
+  const paula = await freshPage(browser);
+  await signIn(paula);
+  await expectHome(paula);
+  const { ctx, page } = await openApp(browser, 'mia');
+  const [mia] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.mia]);
+  try {
+    await page.goto('/profil/konto-loeschen');
+    await page.getByTestId('app-account-start').click();
+    await expect(page.getByTestId('app-account-confirm')).toBeVisible();
+    await ctx.clearCookies();
+    await ctx.addCookies(await paula.context().cookies());
+    const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/me/app-deletion'));
+    const reloaded = page.waitForEvent('load', { timeout: 60_000 });
+    await page.getByTestId('app-account-confirm').click();
+    expect((await answered).status()).toBe(409);
+    await reloaded; // der Tab wechselt zu Paula
+    await expect(page.getByTestId('app-account-start')).toBeVisible({ timeout: 60_000 });
+    expect([await deletedAt(ID), await deletedAt(mia.id)]).toEqual([null, null]);
+  } finally {
+    await ownerSql('UPDATE member SET app_deletion_at = NULL WHERE id = ANY($1)', [[ID, mia.id]]);
+    await ctx.close();
+    await paula.context().close();
+  }
+});
+
+test('Paula löscht ihr App-Konto auf einem anderen Gerät, ihr Cookie steckt in Mias Browser: Mias Antwort bleibt', async ({ browser }) => {
+  const paula = await freshPage(browser);
+  await signIn(paula);
+  await expectHome(paula);
+  const phone = await freshPage(browser);
+  await signIn(phone);
+  await expectHome(phone);
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    const occ = await fixtureId(page, 'Vereinsabend');
+    await openOccurrence(page, occ);
+    await answer(page, 'declined');
+    await expect.poll(() => given(occ, PERSONAS.mia), { timeout: 30_000 }).toBe('declined');
+    await page.route(COMMANDS, (route) => route.abort());
+    await page.getByTestId('rsvp-going').click();
+    await expect(page.getByTestId('pending')).toBeVisible();
+    await ctx.clearCookies();
+    await ctx.addCookies(await paula.context().cookies());
+    const tab = await ctx.newPage(); // hier sieht der Browser, wem das Cookie gehört
+    await tab.goto('/');
+    await expectHome(tab);
+    await tab.close();
+
+    await phone.goto('/profil/konto-loeschen');
+    await phone.getByTestId('app-account-start').click();
+    await phone.getByTestId('app-account-confirm').click();
+    await expect(phone.getByTestId('login-email')).toBeVisible({ timeout: 30_000 });
+    await page.unroute(COMMANDS);
+    await expect(page.getByTestId('login-email')).toBeVisible({ timeout: 60_000 });
+    expect(await given(occ, PERSONAS.mia)).toBe('declined');
+
+    await swapSession(ctx, 'mia');
+    await page.goto('/');
+    await expect.poll(() => given(occ, PERSONAS.mia), { timeout: 60_000 }).toBe('going');
+  } finally {
+    await ownerSql(`UPDATE member SET app_deletion_at = NULL WHERE id = '${ID}'`);
+    await ctx.close();
+    await phone.context().close();
+    await paula.context().close();
+  }
+});
+
+test('Jeder angemeldete Aufruf im Web nennt die Person, die der Tab zeigt', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'ada', { width: 1280, height: 900 });
+  const [ada] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.ada]);
+  const named = new Set<string>();
+  const missing = new Set<string>();
+  // Ohne Anmeldung erreichbar oder (Token) die Frage, wem die Sitzung gehört
+  const open = /\/api\/v1\/(auth\/(token|config|jwks)|manifest|branding\/|status|maintenance)/;
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname;
+    if (!path.startsWith('/api/v1/') || open.test(path)) return;
+    (r.headers()['x-cf-member'] === ada.id ? named : missing).add(`${r.method()} ${path}`);
+  });
+  const refuse = (url: string) =>
+    page.route(url, (r) => r.fulfill({ status: 415, contentType: 'application/problem+json', body: JSON.stringify({ code: 'unsupported_type' }) }));
+  await refuse('**/api/v1/files?**');
+  await refuse('**/api/v1/admin/assets');
+  const png = { name: 'bild.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') };
+  try {
+    for (const path of ['/admin/mitglieder', '/admin/protokoll', '/admin/anmeldung', '/profil/geraete', '/profil/daten', '/profil/anmeldewege', '/profil/konto-loeschen']) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle').catch(() => undefined);
+    }
+    await page.goto('/admin/verein');
+    await expect(page.getByTestId('brand-logos')).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('brand-logos').locator('input[type=file]').first().setInputFiles(png);
+    await expect.poll(() => named.has('POST /api/v1/admin/assets')).toBe(true);
+    await page.goto('/profil/bearbeiten');
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByTestId('profile-photo-upload').click();
+    await (await chooser).setFiles(png);
+    await expect.poll(() => named.has('POST /api/v1/files'), { timeout: 30_000 }).toBe(true);
+    expect([...missing]).toEqual([]);
+    expect(named.size).toBeGreaterThan(6);
+  } finally {
+    await ctx.close();
   }
 });
 
