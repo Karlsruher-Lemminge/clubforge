@@ -21,7 +21,7 @@ import { enablePush, notificationPermission, pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { DigestChoice } from '../src/ui/digest';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Logo } from '../src/ui/brand';
+import { LogoTile } from '../src/ui/brand';
 import { Check } from '../src/ui/icons';
 import { Avatar, Button, Screen, Tag, Text, TextField } from '../src/ui/kit';
 import { Markdown } from '../src/ui/markdown';
@@ -97,7 +97,7 @@ export default function Welcome() {
       <Screen testID="onboarding">
         <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center', gap: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Logo size={40} />
+            <LogoTile size={40} />
             <Text testID="onboarding-progress" style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>
               {tr('onboarding.progress', { step: current + 1, total: steps.length })}
             </Text>

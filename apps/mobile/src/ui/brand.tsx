@@ -4,6 +4,7 @@ import Svg, { Circle, Path, Rect, SvgUri } from 'react-native-svg';
 
 import { useBranding } from '../clubs/branding';
 import { DESKTOP } from '../config';
+import { RADIUS, useTheme } from './theme';
 
 /**
  * Ein Logo aus einer Adresse (SVG oder Bild); gedacht für dunklen Grund. `SvgUri` holt die Datei per fetch; in der
@@ -25,6 +26,18 @@ export function LogoImage({ uri, size }: { uri: string; size: number }) {
 export function Logo({ size }: { size: number }) {
   const { logo } = useBranding();
   return logo ? <LogoImage uri={logo} size={size} /> : null;
+}
+
+/** Das Logo auf hellem Seitengrund: auf dunkler Kachel, weil es oft weiß ist und sonst verschwindet. */
+export function LogoTile({ size }: { size: number }) {
+  const { logo } = useBranding();
+  const t = useTheme();
+  if (!logo) return null;
+  return (
+    <View testID="logo-tile" style={{ width: size, height: size, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      <LogoImage uri={logo} size={Math.round(size * 0.85)} />
+    </View>
+  );
 }
 
 /** Das clubforge-Logo (Ember-Bogen mit Punkt auf Tinte, wie site/favicon.svg). */

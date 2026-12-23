@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type DisplayLook, DisplayPreview, LOOK_PREFS, LOOKS, useDisplay } from '../display';
 import { useI18n } from '../i18n';
-import { Logo } from './brand';
+import { LogoTile } from './brand';
 import { DisplaySample, OptionCard } from './display-sample';
 import { FS } from './fonts';
 import { Button, Text } from './kit';
@@ -43,7 +43,7 @@ function DisplayChoice() {
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <View style={[styles.inner, columns && { maxWidth: 960 }]}>
         <View style={{ gap: 8, maxWidth: 640 }}>
-          <Logo size={48} />
+          <LogoTile size={48} />
           <Text accessibilityRole="header" style={[FONT.heading, { fontSize: FS.xxl, lineHeight: 34, color: t.text }]}>
             {tr('profile.display.choiceTitle')}
           </Text>
