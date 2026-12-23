@@ -17,6 +17,7 @@ from clubforge.plugins.session import PluginUser
 
 from .conftest import POWERSYNC, token_for
 from .syncclient import sync_until
+from .test_content import words  # noqa: F401
 from .test_integrations import (  # noqa: F401
     api,
     deliveries,
@@ -1124,3 +1125,75 @@ def test_anonymisierung_und_export(client, owner, slug, plugin, monkeypatch):  #
         assert own.scalars().all() == [foreign]
         assert rows[foreign].data == {"text": "fremde Notiz"} and rows[foreign].deleted_at is None
         c.rollback()
+
+
+# ---------------------------------------------------------------- Wortfilter
+
+
+BAD = "Der Quaxel kommt"
+BLOCKED = (422, "blocked_word")
+
+
+def in_log(owner) -> int:
+    return one(owner, "SELECT count(*) FROM command_log WHERE result::text ILIKE '%quaxel%'")[0]
+
+
+def test_wortfilter_nennt_das_wort_nur_der_app(client, owner, as_api, slug, plugin, words):  # noqa: F811
+    group = {"type": "rudel", "id": str(SCHWIMMEN)}
+    before = in_log(owner)
+    key, form = uuid7(), {"plugin": slug, "collection": "notiz", "id": str(uuid7()), "owner_type": "club",
+                          "data": {"text": BAD}}
+    r = command(client, MIA, form, key)
+    assert problem(r) == BLOCKED and "„Quaxel“" in r.json()["detail"]
+    r = command(client, MIA, form, key)  # aus command_log
+    assert problem(r) == BLOCKED and "quaxel" not in r.text.lower()
+    app = {"ids": "member"}
+    r = call(client, TOM, "POST", slug, "liste", params=app, json={"owner": group, "data": {"text": BAD}})
+    assert problem(r) == BLOCKED and "„Quaxel“" in r.json()["detail"]
+
+    consent(owner, plugin[0], TOM)
+    for who in (TOM, handoff(slug, TOM)):  # Brücke und Plugin-Sitzung im System-Browser
+        fine = ok(call(client, who, "POST", slug, "liste", json={"owner": group, "data": {"text": "Der Bus"}}), 201)
+        for r in (call(client, who, "POST", slug, "liste", json={"owner": group, "data": {"text": BAD}}),
+                  call(client, who, "PUT", slug, f"liste/{fine['id']}", json={"data": {"text": BAD}})):
+            assert problem(r) == BLOCKED and "quaxel" not in r.text.lower()
+    assert in_log(owner) == before
+
+
+def test_wortfilter_gilt_nur_fuer_texte_von_personen_an_andere(client, owner, slug, plugin, words):  # noqa: F811
+    _, _, token = plugin
+    r = call(client, MIA, "POST", slug, "beleg", params={"ids": "member"}, json={"owner": ME, "data": {"text": BAD}})
+    assert ok(r, 201)["data"] == {"text": BAD}  # liest nur die Kasse
+    notiz = client.put(f"/api/v1/integration/plugin/records/notiz/{uuid7()}",
+                       json={"owner": CLUB, "data": {"text": BAD}}, headers={"Authorization": f"Bearer {token}"})
+    assert ok(notiz)["data"] == {"text": BAD}
+
+
+def test_wortfilter_laesst_alte_eintraege_bearbeiten(client, owner, slug, words):  # noqa: F811
+    """Der Verein ergänzt ein Wort: Was schon dasteht, bleibt, auch an anderer Stelle; Neues wird geprüft. Auswahl,
+    Adresse und Kennung sind kein freier Text."""
+    text_ = {"type": "string"}
+    schema = {"type": "object", "properties": {
+        "text": text_, "mehr": {"type": "array", "items": {"type": "object", "properties": {"t": text_}}},
+        "art": {"type": "string", "enum": ["Quaxel", "Bus"]}, "url": {"type": "string", "format": "uri"}}}
+    insert(owner, manifest(slug, {"liste": {**coll("rudel", ["viewers"], ["editors"]), "schema": schema}}), [])
+    app = {"ids": "member"}
+    new = {"owner": {"type": "rudel", "id": str(SCHWIMMEN)}}
+
+    def post(data: dict):
+        return call(client, TOM, "POST", slug, "liste", params=app, json={**new, "data": data})
+
+    ok(post({"art": "Quaxel", "url": "https://example.org/Quaxel"}), 201)
+    assert problem(post({"mehr": [{"t": "Bus"}, {"t": BAD}]})) == BLOCKED
+    ok(words(enabled=False), 202)
+    old = ok(post({"text": BAD, "mehr": [{"t": "Bus"}]}), 201)
+    ok(words(), 202)
+
+    def put(data: dict):
+        return call(client, TOM, "PUT", slug, f"liste/{old['id']}", params=app, json={"data": data})
+
+    ok(put({"text": BAD, "mehr": [{"t": "Bahn"}]}))
+    assert problem(put({"text": BAD + "!", "mehr": []})) == BLOCKED
+    assert problem(put({"text": BAD, "mehr": [{"t": "Noch ein Quaxel"}]})) == BLOCKED
+    ok(put({"text": "Bus"}))
+    assert problem(put({"text": BAD})) == BLOCKED  # einmal weg, gilt es wieder als neu

@@ -244,6 +244,7 @@ describe('Fehler der API', () => {
     [422, 'quota_exceeded', 'quota_exceeded'],
     [404, 'collection_not_found', 'not_found'],
     [409, 'record_id_taken', 'rejected'],
+    [422, 'blocked_word', 'rejected'],
     [403, 'muted', 'rejected'],
     [403, 'rules_not_accepted', 'rejected'],
   ])('%i %s → %s', (status, name, want) => {
@@ -352,7 +353,7 @@ describe('Ein Nein gilt bis zum Neuladen', () => {
 });
 
 describe('Links auf die eigene Adresse', () => {
-  it.each(['https://verein.example.org/profil', 'https://VEREIN.example.org/x', 'https://verein.example.org./x', 'https://verein.example.org:8443/x', 'https://verein.example.org', 'https://xn--/kaputt'])('%s: abgelehnt ohne Dialog', async (url) => {
+  it.each(['https://verein.example.org/profil', 'https://VEREIN.example.org/x', 'https://verein.example.org./x', 'https://verein.example.org:8443/x', 'https://verein.example.org', 'https://[kaputt/x'])('%s: abgelehnt ohne Dialog', async (url) => {
     const { h, ui, host } = setup();
     expect(await code(h['ui.openExternal']!({ url }, ui))).toBe('invalid_params');
     expect(host.openExternal).not.toHaveBeenCalled();

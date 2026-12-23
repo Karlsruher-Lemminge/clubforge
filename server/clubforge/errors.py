@@ -61,6 +61,8 @@ def phrase(detail: str, locale: str | None = None) -> str:
 
 
 class Problem(Exception):
+    logged: "Problem | None" = None  # was `command_log` statt der Antwort behält, wenn sie dort zu viel verriete
+
     def __init__(self, status: int, code: str, detail: str = "", **extra: object) -> None:
         super().__init__(detail or code)
         self.status = status

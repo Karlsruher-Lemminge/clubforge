@@ -479,6 +479,7 @@
   "Der Datensatz wurde inzwischen geändert": "The record has been changed in the meantime",
   "Der Datensatz passt nicht zur Sammlung": "The record does not fit the collection",
   "Hier fehlt eine UUIDv7": "A UUIDv7 is missing here",
+  "Der Text enthält ein Wort, das hier nicht erlaubt ist": "The text contains a word that is not allowed here",
   "Eine genannte Person gibt es nicht": "One of the people named does not exist",
   "Eine Plugin-Seite sieht Personen nur als Kennung": "A plugin page only sees people as IDs",
   "Ein Dienst sieht Personen nur als Kennung": "A service only sees people as IDs",

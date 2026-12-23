@@ -25,13 +25,13 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
-from .. import audit, conduct
+from .. import audit, conduct, wordfilter
 from ..errors import Problem, phrase, say
 from ..ids import uuid7
 from ..outbox import emit
 from . import registry
 from .manifest import Collection, FormBlock
-from .record_schema import ONLINE_BYTES, SYNC_BYTES, Issue, validate
+from .record_schema import ONLINE_BYTES, SYNC_BYTES, Issue, free_texts, validate
 from .registry import Plugin
 from .session import CurrentPluginUser, PluginUser, plugin_tx
 
@@ -344,10 +344,34 @@ def _usage(conn: Connection, who: Who, sync: bool, collection: str, owner: Owner
                          "i": id_}).one()
 
 
+def _for_others(who: Who, c: Collection, owner: Owner) -> bool:
+    """Schreibt hier eine Person etwas, das andere Mitglieder allgemein lesen?"""
+    return who.member_id is not None and "viewers" in c.read and owner.type != "member"
+
+
+def _check_words(conn: Connection, who: Who, c: Collection, owner: Owner, data: dict, old: Record | None,
+                 from_app: bool) -> None:
+    """Wortfilter, nur für neue und geänderte Texte: Sonst ließe sich ein alter Eintrag nicht mehr bearbeiten, wenn der
+    Verein ein Wort ergänzt. Welches Wort es war, erfährt nur die App, nicht das Plugin und nicht `command_log`."""
+    if not _for_others(who, c, owner):
+        return
+    before = set() if old is None else set(free_texts(c.schema_, old.data))
+    try:
+        wordfilter.check(conn, *(t for t in free_texts(c.schema_, data) if t not in before))
+    except Problem as e:
+        if e.code != "blocked_word":
+            raise
+        bare = Problem(422, "blocked_word", "Der Text enthält ein Wort, das hier nicht erlaubt ist")
+        if not from_app:
+            raise bare from None
+        e.logged = bare
+        raise
+
+
 def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> None:
     """Schreibsperre und Verhaltensregeln, wenn andere Mitglieder den Text lesen. Vertrauliches (Kontodaten an die
     Kasse) bleibt möglich."""
-    if who.member_id is None or "viewers" not in c.read or owner.type == "member":
+    if not _for_others(who, c, owner):
         return
     if owner.type == "rudel":
         group = owner.id
@@ -411,6 +435,7 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
         raise _refused(conn, who, collection, owner)
     _check_conduct(conn, who, c, owner)
     size = _check(conn, who, collection, c, data, None)
+    _check_words(conn, who, c, owner, data, None, from_form)
     _quota(conn, who, collection, owner, size, None)
     body = _dump(data)
     if c.sync:
@@ -453,6 +478,7 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
         raise _stale()
     _check_conduct(conn, who, c, old.owner)
     size = _check(conn, who, collection, c, data, old)
+    _check_words(conn, who, c, old.owner, data, old, from_form)
     _quota(conn, who, collection, old.owner, size, old)
     body = _dump(data)
     form = from_form and who.member_id == old.author  # nur die verfassende Person nennt sich selbst
