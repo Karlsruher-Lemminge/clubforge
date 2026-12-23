@@ -99,27 +99,9 @@ jobs:
         id: build
         run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
-      - name: Bauen und pushen (amd64, arm64)
-        id: push
-        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          # Herkunftsnachweis (SLSA) und SBOM als Attestierung; in der Manifestliste erscheinen sie als Einträge
-          # unknown/unknown, Docker zieht trotzdem das passende Plattform-Image
-          provenance: mode=max
-          sbom: true
-          build-args: |
-            CF_VERSION=${{ needs.check.outputs.version }}
-            CF_BUILD=${{ steps.build.outputs.short }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=release
-          cache-to: type=gha,scope=release,mode=max
-
       # Videos im Chat (Compose-Profil video): derselbe Server plus ffmpeg, als eigener Tag <Version>-video. Nur wer Videos
-      # einrichtet (deploy/videos.sh), zieht ihn.
+      # einrichtet (deploy/videos.sh), zieht ihn. Er kommt zuerst: Scheitert er (ffmpeg für arm64), ist noch kein `latest`
+      # ohne Signatur und ohne passendes Video-Image veröffentlicht.
       - name: Tags und Labels für Videos
         id: meta-video
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -154,6 +136,25 @@ jobs:
           tags: ${{ steps.meta-video.outputs.tags }}
           labels: ${{ steps.meta-video.outputs.labels }}
           cache-from: type=gha,scope=release
+
+      - name: Bauen und pushen (amd64, arm64)
+        id: push
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          # Herkunftsnachweis (SLSA) und SBOM als Attestierung; in der Manifestliste erscheinen sie als Einträge
+          # unknown/unknown, Docker zieht trotzdem das passende Plattform-Image
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            CF_VERSION=${{ needs.check.outputs.version }}
+            CF_BUILD=${{ steps.build.outputs.short }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=release
+          cache-to: type=gha,scope=release,mode=max
 
       # Signatur ohne eigenen Schlüssel (Sigstore, Identität = dieser Workflow); install.sh und update.sh prüfen sie,
       # wenn cosign auf dem Server installiert ist
