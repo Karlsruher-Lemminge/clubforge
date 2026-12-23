@@ -256,13 +256,11 @@ class Visibility:
         return c["member_id"] == m or self.participants(m, c["occurrence_id"])
 
     def manages_attendance(self, m: UUID, oid: UUID) -> bool:
-        """Anwesenheit abhaken, Einträge anderer sehen (F-RSVP-06): Verantwortliche des Termins, auch abweichende,
-        und Vereins-Admins, wenn sie den Termin sehen; ein gelöschtes Event hat keine Verantwortlichen mehr
-        (cf_attendance_audience)."""
+        """Anwesenheit abhaken und die Einträge anderer sehen (F-RSVP-06): Vereins-Admins und Verantwortliche des
+        Termins, auch abweichende; ein gelöschtes Event hat keine Verantwortlichen mehr (cf_attendance_audience)."""
         eid = self.ds.rows["occurrence"][oid]["event_id"]
         live = self.ds.rows["event"][eid]["deleted_at"] is None
-        responsible = live and (m in self.responsibles[eid] or oid in self.occ_responsible[m])
-        return responsible or (self.is_club_admin(m) and self.occurrence(m, oid))
+        return self.is_club_admin(m) or (live and (m in self.responsibles[eid] or oid in self.occ_responsible[m]))
 
     def attendance(self, m: UUID, aid: UUID) -> bool:
         a = self.ds.rows["attendance"][aid]

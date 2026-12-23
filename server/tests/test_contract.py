@@ -317,8 +317,6 @@ def test_attendance_sanity(vis):
                for i in vis.synced(eva)["attendance"]), "abweichende Verantwortliche ohne Eintrag"
     assert any(ada not in vis.responsibles[occ[att[i]["occurrence_id"]]["event_id"]]
                for i in vis.synced(ada)["attendance"]), "Admin ohne Verantwortung"
-    assert any(not vis.occurrence(ada, a["occurrence_id"]) for a in att.values()), "nichts, was der Admin nicht sieht"
-    assert all(vis.occurrence(ada, att[i]["occurrence_id"]) for i in vis.synced(ada)["attendance"])
     seen = [(m, i) for m in rows["member"] if not vis.is_club_admin(m) for i, a in att.items()
             if vis.occurrence(m, a["occurrence_id"]) and not vis.attendance(m, i)]
     assert seen, "niemand sieht einen Termin, aber nicht dessen Anwesenheit"

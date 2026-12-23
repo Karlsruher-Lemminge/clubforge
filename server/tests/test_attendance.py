@@ -140,7 +140,7 @@ def add_member(c, mid: UUID, name: str, status: str = "active") -> None:
 
 def test_audience_follows_responsibles(owner, api_engine):
     """Verantwortliche am Event und am Einzeltermin, Admin-Recht und gelöschtes Event: Lesen und Sync folgen sofort."""
-    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    oid = make(owner, now() - 2 * HOUR)
     other = uuid7()
     MEMBERS.append(other)
     with owner.begin() as c:
@@ -166,47 +166,12 @@ def test_audience_follows_responsibles(owner, api_engine):
     finally:
         assert run("UPDATE member SET is_club_admin = false WHERE id = :m", m=PIA) == admins | {OLE}
     # Einzeltermin wandert in ein anderes Event (Serie geteilt): dessen Verantwortliche übernehmen
-    target = make(owner, now() - 50 * HOUR, visibility="club", responsible=MIA)
+    target = make(owner, now() - 50 * HOUR, responsible=MIA)
     with owner.connect() as c:
         new = c.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": target}).scalar_one()
     assert run("UPDATE occurrence SET event_id = :n WHERE id = :o", n=new) == admins | {MIA}
-    assert run("UPDATE event SET deleted_at = now() WHERE id = :n", n=new) == set()
+    assert run("UPDATE event SET deleted_at = now() WHERE id = :n", n=new) == admins
     assert run("UPDATE event SET deleted_at = NULL WHERE id = :n", n=new) == admins | {MIA}
-
-
-def test_admins_read_only_what_they_see(owner, api_engine):
-    """Vereins-Admins sind keine stillen Mitleser (SPEC.md § 4.1): Einträge und Zahl nur zu Terminen, die sie sehen, und
-    das folgt Einladung, Sichtbarkeit und Gruppe."""
-    private = make(owner, now() - 2 * HOUR, visibility="private", invitees=(MIA,))
-    group = make(owner, now() - 2 * HOUR)
-
-    def ada_sees_total(oid: UUID) -> bool:
-        with api_engine.begin() as c:
-            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(ADA)})
-            return bool(c.execute(text("SELECT 1 FROM attendance_total WHERE id = :o"), {"o": oid}).first())
-
-    def check(oid: UUID, expected: bool) -> None:
-        assert readers(owner, api_engine, oid) == ({ADA, TOM} if expected else {TOM})
-        assert ada_sees_total(oid) is expected
-
-    with owner.begin() as c:
-        for oid in (private, group):
-            insert(c, oid, MIA)
-            c.execute(text("INSERT INTO attendance_total (id, present) VALUES (:o, 3)"), {"o": oid})
-        eid = c.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": private}).scalar_one()
-    p = {"i": uuid7(), "e": eid, "a": ADA, "r": SCHWIMMEN}
-    for oid, on, off in (
-            (private, "INSERT INTO event_invitee (id, event_id, member_id) VALUES (:i, :e, :a)",
-             "DELETE FROM event_invitee WHERE id = :i"),
-            (private, "UPDATE event SET visibility = 'club' WHERE id = :e",
-             "UPDATE event SET visibility = 'private' WHERE id = :e"),
-            (group, "INSERT INTO rudel_membership (id, rudel_id, member_id) VALUES (:i, :r, :a)",
-             "DELETE FROM rudel_membership WHERE id = :i")):
-        check(oid, False)
-        for sql, seen in ((on, True), (off, False)):
-            with owner.begin() as c:
-                c.execute(text(sql), {k: v for k, v in p.items() if f":{k}" in sql})
-            check(oid, seen)
 
 
 def race(owner, first: Callable, second: Callable, then: Callable = lambda c: None) -> None:
@@ -338,7 +303,7 @@ def test_admin_change_skips_entries_outside_the_window(owner):
 
 def test_sync_delivers_only_to_those_who_may(owner, client):
     """Auf dem Gerät: Tom alle Einträge, Mia nur den eigenen, Ole nichts; nie die Zielgruppe oder der Eingang."""
-    oid = make(owner, now() - 2 * HOUR, visibility="club")
+    oid = make(owner, now() - 2 * HOUR)
     ok(mark(client, TOM, oid, MIA))
     ok(mark(client, TOM, oid, TOM, False))
     wait_replicated(owner, 60)

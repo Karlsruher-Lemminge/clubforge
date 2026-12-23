@@ -1902,9 +1902,8 @@ def privacy_fixture() -> None:
 
 def attendance_fixture() -> None:
     """Anwesenheit (F-RSVP-06) für den Contract-Test; das Modul bleibt aus. Vergangene Termine: ein Gruppentermin mit
-    Eva als abweichender Verantwortlicher und einer Person ohne Zusage, einer mit eingeschränkter Teilnehmerliste,
-    einer, den Ada als Vereins-Admin sieht, ohne verantwortlich zu sein, Mias Eintrag außerhalb des Sync-Fensters und
-    eine Zahl ohne Einträge (nach der Frist). Idempotent."""
+    Eva als abweichender Verantwortlicher und einer Person ohne Zusage, einer mit eingeschränkter Teilnehmerliste, Mias
+    Eintrag außerhalb des Sync-Fensters und eine Zahl ohne Einträge (nach der Frist). Idempotent."""
     p = {k: stable("member", v[0]) for k, v in PERSONAS.items()}
     with connect() as conn:
         def past(where: str, *args):
@@ -1923,20 +1922,13 @@ def attendance_fixture() -> None:
         group = past("""o.in_window AND EXISTS (SELECT 1 FROM event_rudel er WHERE er.event_id = e.id
                                                 AND er.rudel_id = %s)""", stable("rudel", "schwimmen"))
         restricted = past("o.in_window AND e.participants_visibility = 'responsible'")
-        # Die Vereinstermine des Testvereins verantwortet Ada selbst
-        ada_sees = past("""o.in_window AND (o.aud_club OR o.aud_always ? %s OR EXISTS (
-                             SELECT 1 FROM rudel_membership rm
-                             WHERE rm.member_id = %s AND o.aud_rudel ? rm.rudel_id::text))
-                           AND NOT EXISTS (SELECT 1 FROM event_responsible er
-                                           WHERE er.event_id = e.id AND er.member_id = %s)""",
-                        str(p["ada"]), p["ada"], p["ada"])
         mia_old = past("""NOT o.in_window AND EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = o.id
                                                       AND c.member_id = %s)""", p["mia"])
         if group:
             conn.execute("""INSERT INTO occurrence_responsible (id, occurrence_id, member_id) VALUES (%s, %s, %s)
                             ON CONFLICT DO NOTHING""",
                          (stable("occurrence_responsible", group, p["eva"]), group, p["eva"]))
-        for occ in filter(None, (group, restricted, ada_sees)):
+        for occ in filter(None, (group, restricted)):
             people = [r[0] for r in conn.execute("""SELECT member_id FROM commitment WHERE occurrence_id = %s
                                                     AND status = 'going' ORDER BY member_id LIMIT 4""", (occ,))]
             extra = conn.execute("""SELECT id FROM member m WHERE status = 'active' AND NOT EXISTS (

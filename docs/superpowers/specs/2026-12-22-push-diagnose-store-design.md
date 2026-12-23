@@ -156,9 +156,6 @@ Modul `attendance`, **standardmäßig aus**, je Verein zuschaltbar. **[N]** Alle
   Gäste werden nicht je Name abgehakt, sondern gezählt.
 - **Sehen** dürfen einen Eintrag die Person selbst, Verantwortliche des Termins und Vereins-Admins. Andere sehen nichts, auch keine Zahl. Keine
   Rangliste, keine Benachrichtigung.
-- **Vorschlag, Entscheidung offen:** Vereins-Admins bekommen Einträge und Zahl nur zu Terminen, die sie selbst sehen, also nicht zu
-  privaten Terminen, zu solchen fremder Gruppen oder zu gelöschten. Grund: SPEC.md:133 („keine stillen Mitleser“) und SPEC.md:702 (§ 4.1 Nr. 2, durch
-  F-RSVP-06 AK5 jetzt Zeile 703: kein Lesezugriff auf private Termine ohne Beteiligung). Umgesetzt als eigener, letzter Commit, der sich einzeln zurücknehmen lässt.
 - Wird das Modul ausgeschaltet, verschwindet die Anzeige und niemand kann mehr abhaken; vorhandene Einträge folgen der Frist.
 - **Aufbewahrung:** wie Zusagen 24 Monate, danach bleibt nur die Zahl je Termin. Teil von Export und Anonymisierung, Eintrag in `datenschutz.md`.
 - Rechte an drei Stellen (`authz.py`, RLS, Streams) samt Contract-Test. `SPEC.md:417-418, 861, 1171` wird angepasst.

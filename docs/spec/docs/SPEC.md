@@ -411,8 +411,8 @@ Weitere Streckenformate (FIT, TCX) und Trainingseinheiten mit Struktur: [`SPEC-s
 **F-RSVP-06: Anwesenheit (Modul `attendance`, standardmäßig aus)**
 - AK1: Verantwortliche des Termins und Vereins-Admins haken je Einzeltermin ab, wer da war, ab 60 Minuten vor Beginn bis 14 Tage nach dem Ende, auch offline. Es zählt der Zeitpunkt der Erfassung; spätestens 7 Tage nach Ende der Frist nimmt der Server nichts mehr an.
 - AK2: Die Liste ist mit den Zusagen vorausgefüllt, ohne Eintrag gilt niemand als da. Weitere Mitglieder lassen sich ergänzen, wenn sie den Termin sehen dürfen. Gäste zählen nur als Zahl.
-- AK3: Einträge sehen die Person selbst, Verantwortliche des Termins und Vereins-Admins, diese nur zu Terminen, die sie selbst sehen (§ 4.1), sonst niemand, auch keine Zahl. Keine Rangliste, keine Benachrichtigung.
-- AK4: Einträge werden 24 Monate nach dem Termin gelöscht, bei der Anonymisierung sofort; es bleibt nur die Zahl je Termin für dieselben Verantwortlichen und Vereins-Admins.
+- AK3: Einträge sehen die Person selbst, Verantwortliche des Termins und Vereins-Admins, sonst niemand, auch keine Zahl. Keine Rangliste, keine Benachrichtigung.
+- AK4: Einträge werden 24 Monate nach dem Termin gelöscht, bei der Anonymisierung sofort; es bleibt nur die Zahl je Termin für Verantwortliche und Vereins-Admins.
 - AK5: Einen vorhandenen Eintrag können Verantwortliche und Vereins-Admins jederzeit berichtigen oder zurücknehmen, auch nach Absage, Verlegung oder Fristende (Art. 16 DSGVO); neue Einträge gehen dann nicht.
 - Die Einträge liegen in einer eigenen Tabelle, nicht an der Zusage: Zusagen sind auf den Geräten aller, die den Termin sehen, und es kommen auch Personen ohne Zusage.
 
