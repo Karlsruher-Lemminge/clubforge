@@ -439,8 +439,9 @@ werden `rejected` mit `details.problem`.
 - **Schreibsperre und Verhaltensregeln** gelten, wenn Mitglieder allgemein oder Gruppen den Datensatz sehen (`viewers`, außer an einer Person). Sehen ihn nur Rollen, darf
   auch eine gesperrte Person einreichen. App-Gesperrte nie.
 - **Wortfilter** unter derselben Bedingung für alles, was Personen schreiben (`ext.submit`, REST, Brücke, Plugin-Sitzung): `422 blocked_word`, in der Brücke `rejected` mit
-  `details.problem`. Geprüft werden Texte ohne `enum` und `format`, beim Ändern nur neue. Das Wort nennt nur die Antwort an die App (`ids=member`, `ext.submit`).
-- **Bedenkzeit** nach dem Löschen des App-Kontos (`app_deletion_at`): wie eine App-Sperre. Die Zustimmung ruht und gilt nach dem Wiederherstellen mit derselben Kennung weiter.
+  `details.problem`. Geprüft werden Texte ohne `enum` und `format`, beim Ändern nur neue. Das Wort nennt nur die Antwort an die App (`ids=member`, `ext.submit`); in `command_log` steht es nicht, eine Wiederholung desselben Commands nennt es also nicht mehr.
+- **App-Sperre und Bedenkzeit** nach dem Löschen des App-Kontos (`app_blocked_at`, `app_deletion_at`): Die Person kommt nicht hinein und hat keine Rolle, Plugin-Sitzungen enden. Die Zustimmung ruht, auch im
+  Hintergrund; der Dienst sieht überall `null` wie ohne Zustimmung und erfährt keinen Grund. Danach gilt sie mit derselben Kennung weiter, die alten Sitzungen bleiben beendet.
 - **Ohne Leserecht** kann man anlegen und Eigenes löschen; ersetzen nur bei `sync: true` und nur Eigenes. Auf einer Plugin-Seite ohne Zustimmung geht nur das Anlegen.
 - Fehler: `404 collection_not_found|not_found`, `403 forbidden|muted|rules_not_accepted|consent_required`, `409 record_id_taken|version_conflict`,
   `422 invalid_record` (mit `issues`)`|unknown_person|invalid_owner|quota_exceeded|invalid_cursor|blocked_word`; `ext.submit` dazu `422 online_only`.
