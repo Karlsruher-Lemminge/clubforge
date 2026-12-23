@@ -250,8 +250,8 @@ def rudel_add_member(conn: Connection, actor: UUID, cmd: MemberAdd) -> dict:
     r = _rudel(conn, cmd.rudel_id)
     _require_admin(conn, actor, r.id)
     _require_open(r)
-    target = conn.execute(text("SELECT status FROM member WHERE id = :m"), {"m": cmd.member_id}).one_or_none()
-    if target is None or target.status != "active":
+    target = conn.execute(text("SELECT listed FROM member WHERE id = :m"), {"m": cmd.member_id}).one_or_none()
+    if target is None or not target.listed:  # aktiv und für andere sichtbar (Migration 0047)
         raise Problem(404, "not_found", "Mitglied nicht gefunden")
     if not _insert_membership(conn, r.id, cmd.member_id, cmd.role):
         return {"status": "member", "duplicate": True}

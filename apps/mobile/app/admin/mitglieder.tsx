@@ -25,6 +25,9 @@ interface AdminMember {
   role_ids: string[];
   rudel: string[];
   last_login_at: string | null;
+  /** erste Anmeldung; ohne und mit `members.hidden_until_login` ist die Person für andere unsichtbar (`listed`) */
+  first_login_at: string | null;
+  listed: boolean;
   sessions: number;
   app_blocked_at: string | null;
   app_blocked_reason: string | null;
@@ -49,6 +52,7 @@ export default function AdminMembers() {
   const a = useAdminAction();
   const { data: roles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY name');
   const [q, setQ] = useState('');
+  const [never, setNever] = useState(false);
   const [list, setList] = useState<{ total: number; active_admins: number; members: AdminMember[] } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -56,9 +60,9 @@ export default function AdminMembers() {
   const dl = dateLocale(locale);
 
   const load = useCallback(
-    (query: string) => void a.wrap(() => auth.apiGet<{ total: number; active_admins: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(query)}&limit=50`)).then((r) => r && setList(r)),
+    (query: string) => void a.wrap(() => auth.apiGet<{ total: number; active_admins: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(query)}&limit=50${never ? '&never=true' : ''}`)).then((r) => r && setList(r)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [auth],
+    [auth, never],
   );
   useEffect(() => {
     const h = setTimeout(() => load(q), 250);
@@ -69,7 +73,7 @@ export default function AdminMembers() {
   const after = (ok: unknown) => {
     if (ok)
       void auth
-        .apiGet<{ total: number; active_admins: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(q)}&limit=50`)
+        .apiGet<{ total: number; active_admins: number; members: AdminMember[] }>(`/api/v1/admin/members?q=${encodeURIComponent(q)}&limit=50${never ? '&never=true' : ''}`)
         .then(setList)
         .catch(() => undefined);
   };
@@ -82,6 +86,9 @@ export default function AdminMembers() {
       <SingleAdminWarning activeAdmins={list?.active_admins} />
       <View style={{ gap: 8 }}>
         <TextField testID="member-search" label={tr('admin.members.search')} value={q} onChangeText={setQ} placeholder={tr('admin.members.searchPlaceholder')} autoCapitalize="none" />
+        <View style={{ flexDirection: 'row' }}>
+          <Chip testID="member-never" label={tr('admin.members.neverFilter')} selected={never} onPress={() => setNever(!never)} />
+        </View>
         {list ? (
           <Hint>
             {list.total > list.members.length
@@ -103,9 +110,9 @@ export default function AdminMembers() {
             />
           ) : null}
           {list?.members.map((m, i) => {
-            const login = m.last_login_at
-              ? tr('admin.members.lastLogin', { day: fmtDay(m.last_login_at, dl), time: fmtTime(m.last_login_at, dl) })
-              : tr('admin.members.never');
+            // Sitzungen verfallen; „noch nie“ entscheidet die erste Anmeldung
+            const seen = m.last_login_at ?? m.first_login_at;
+            const login = seen ? tr('admin.members.lastLogin', { day: fmtDay(seen, dl), time: fmtTime(seen, dl) }) : tr('admin.members.never');
             const status = memberStatus(m.status, tr);
             return (
               <View key={m.id} testID={`member-${m.id}`} style={[{ borderTopWidth: wide || i > 0 ? 1 : 0, borderTopColor: t.divider }, open === m.id && { backgroundColor: t.surface2 }]}>
@@ -132,6 +139,7 @@ export default function AdminMembers() {
                       <Tag tone={m.status === 'active' ? 'chip' : 'muted'} label={status} />
                     )}
                     {m.is_club_admin ? <Tag tone="outline" label={tr('admin.members.clubAdmin')} /> : null}
+                    {m.status === 'active' && !m.listed ? <Tag tone="muted" label={tr('admin.members.hidden')} /> : null}
                   </View>
                   {wide ? (
                     <>

@@ -4,22 +4,26 @@
  */
 import {
   checkUploadSize,
+  checkUploadType,
+  limiter,
   mergeOccurrenceAttachments,
   type Msg,
   msg,
   MsgError,
+  offersOriginal,
   Q_ATTACHMENTS_OF_CONVERSATION,
   Q_ATTACHMENTS_OF_OCCURRENCE,
   Q_ATTACHMENTS_OF_OWNER,
   type AttachmentKind,
   type AttachmentOwner,
+  looksLikeImage,
   type UploadResult,
   uuid7,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { canPickFiles, type PickedFile, pickFiles, PickNotice, prepareUpload, uploadFailure, uploadFile } from './files';
+import { canPickFiles, checkOriginal, discardUpload, IMAGE_SOURCE_BYTES, type PickedFile, pickFiles, PickNotice, prepareUpload, uploadFailure, uploadFile } from './files';
 import { useSession } from './session';
 
 /** Anhang mit der Strecke, falls es eine gibt (Spalten `route_*` sind sonst null). */
@@ -107,7 +111,15 @@ export interface Staged {
   status: 'uploading' | 'done' | 'error';
   result?: UploadResult;
   error?: Msg;
+  /** Web: Adresse des (verkleinerten) Bildes im Speicher */
+  preview?: string;
+  /** Schalter „Originalgröße“ (F-CHAT-03 AK7); fehlt, wenn es für die Datei keine gibt */
+  original?: boolean;
+  /** Warum es beim verkleinerten Bild bleibt */
+  note?: Msg;
 }
+
+type Uploaded = Required<Pick<Staged, 'name' | 'size' | 'result'>>;
 
 export interface PickOptions {
   accept?: string;
@@ -115,11 +127,30 @@ export interface PickOptions {
   /** Wie viele Dateien noch hinzukommen dürfen; mehr gewählte werden abgewiesen. */
   slots?: number;
   purpose?: 'attachment' | 'avatar';
+  /** Bilder mit Schalter „Originalgröße“ bleiben in der Liste und fehlen im Ergebnis: Der Aufrufer hängt sie nach einer Bestätigung an */
+  hold?: boolean;
 }
+
+interface Live {
+  preview?: string;
+  done?: boolean;
+  abort: AbortController;
+  picked: PickedFile;
+  purpose: 'attachment' | 'avatar';
+  original?: boolean;
+  /** Wartet in der Liste auf eine Bestätigung (`PickOptions.hold`) */
+  held?: boolean;
+  /** Schon hochgeladene Fassungen: Zurückschalten lädt nicht noch einmal */
+  small?: Uploaded;
+  full?: Uploaded;
+}
+
+// Der Server verarbeitet ohnehin nur zwei gleichzeitig; mehr parallel macht auf langsamen Leitungen alle langsam
+const twoAtATime = limiter(2);
 
 /**
  * Dateien wählen und sofort hochladen (nur online). `items` ist die Liste der gewählten Dateien mit Stand;
- * `pick` liefert zusätzlich die gelungenen Ergebnisse dieser Auswahl. Wer sofort anhängt (Termin, Profilbild), nutzt
+ * `pick` und `add` liefern zusätzlich die gelungenen Ergebnisse dieser Auswahl. Wer sofort anhängt (Termin, Profilbild), nutzt
  * den Rückgabewert und räumt mit `clear` auf; Formulare behalten `items` bis zum Senden.
  */
 export function useUploads() {
@@ -127,84 +158,171 @@ export function useUploads() {
   const [items, setItems] = useState<Staged[]>([]);
   const [notice, setNotice] = useState<Msg | null>(null);
   const alive = useRef(true);
+  // Je Eintrag: Vorschau freigeben und Hochladen abbrechen
+  const live = useRef(new Map<string, Live>());
+  const session = useRef(auth);
+  useEffect(() => {
+    session.current = auth;
+  }, [auth]);
+  const release = useCallback((key: string, abort = true) => {
+    const l = live.current.get(key);
+    if (!l) return;
+    if (l.preview) URL.revokeObjectURL(l.preview);
+    if (abort) l.abort.abort();
+    live.current.delete(key);
+    const unused = l.original ? l.small : l.full; // die andere Fassung nach dem Umschalten
+    if (unused) discardUpload(session.current, unused.result.file_id);
+  }, []);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      // Laufendes Hochladen nicht abbrechen: Wer sofort anhängt (Termin, Profilbild), wartet noch auf das Ergebnis
+      for (const key of [...live.current.keys()]) release(key, false);
     };
-  }, []);
+  }, [release]);
 
   const patch = useCallback((key: string, p: Partial<Staged>) => {
     if (alive.current) setItems((cur) => cur.map((i) => (i.key === key ? { ...i, ...p } : i)));
   }, []);
 
-  const pick = useCallback(
-    async (opts: PickOptions = {}): Promise<UploadResult[]> => {
+  /** Eine Datei vorbereiten und hochladen. `signal` gehört zu genau diesem Versuch: Nach dem Umschalten zählt er nicht mehr. */
+  const upload = useCallback(
+    async (key: string, entry: Live, signal: AbortSignal, original = false): Promise<UploadResult | null> => {
+      const { picked } = entry;
+      const show = (p: Partial<Staged>) => {
+        if (!signal.aborted) patch(key, p);
+      };
+      const fail = (error: Msg) => {
+        show({ status: 'error', error });
+        return null;
+      };
+      if (signal.aborted) return null; // entfernt oder umgeschaltet, während die Datei noch gewartet hat
+      const tooBig = checkUploadType(picked.name, picked.type) ?? checkUploadSize(picked.name, picked.size, picked.type, IMAGE_SOURCE_BYTES);
+      if (tooBig) return fail(tooBig);
+      let f: PickedFile;
+      try {
+        f = original ? picked : await prepareUpload(picked);
+      } catch (e) {
+        return fail(e instanceof MsgError ? e.msg : msg('attachments.err.heic'));
+      }
+      if (!entry.preview && live.current.has(key) && f.file && looksLikeImage(f.name, f.type)) entry.preview = URL.createObjectURL(f.file);
+      show({ name: f.name, size: f.size, preview: entry.preview });
+      const stillTooBig = checkUploadSize(f.name, f.size, f.type);
+      if (stillTooBig) return fail(stillTooBig);
+      if (signal.aborted) return null;
+      try {
+        const result = await uploadFile(auth, f, { purpose: entry.purpose, original, signal });
+        const uploaded: Uploaded = { name: result.name, size: f.size, result };
+        const kept = original && !!result.original_size;
+        entry[kept ? 'full' : 'small'] = uploaded;
+        if (!signal.aborted) {
+          entry.done = true;
+          entry.original = kept;
+        }
+        show({ status: 'done', ...uploaded, ...(original && !kept ? { original: false, note: msg('attachments.err.originalFormat') } : {}) });
+        return result;
+      } catch (e) {
+        return fail(uploadFailure(e));
+      }
+    },
+    [auth, patch],
+  );
+
+  /** „Originalgröße“ umschalten: lädt das Bild in der anderen Fassung hoch. Geht es nicht, nennt `note` den Grund. */
+  const setOriginal = useCallback(
+    async (key: string, original: boolean) => {
+      const entry = live.current.get(key);
+      if (!entry) return;
+      const problem = original ? await checkOriginal(entry.picked) : null;
+      if (live.current.get(key) !== entry) return; // inzwischen entfernt oder gesendet
+      patch(key, { note: problem ?? undefined });
+      if (problem) return;
+      entry.abort.abort();
+      entry.abort = new AbortController();
+      const { signal } = entry.abort;
+      const before = original ? entry.full : entry.small;
+      entry.done = !!before;
+      entry.original = original;
+      patch(key, { original, error: undefined, ...(before ? { status: 'done', ...before } : { status: 'uploading', result: undefined }) });
+      if (!before) await twoAtATime(() => upload(key, entry, signal, original));
+    },
+    [patch, upload],
+  );
+
+  /** Dateien hochladen, die schon da sind (eingefügt, hineingezogen oder gewählt). */
+  const add = useCallback(
+    async (chosen: PickedFile[], opts: Pick<PickOptions, 'slots' | 'purpose' | 'hold'> = {}): Promise<UploadResult[]> => {
       setNotice(null);
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setNotice(msg('attachments.err.offline'));
-        return [];
-      }
-      let chosen: PickedFile[];
-      try {
-        chosen = await pickFiles({ accept: opts.accept, multiple: opts.multiple, limit: opts.slots });
-      } catch (e) {
-        setNotice(e instanceof PickNotice ? e.msg : msg('attachments.err.pickFailed'));
         return [];
       }
       if (!chosen.length || !alive.current) return [];
       const slots = opts.slots ?? Infinity;
       const accepted = chosen.slice(0, Math.max(slots, 0));
       if (chosen.length > accepted.length) setNotice(slots <= 0 ? msg('attachments.err.noMore') : slots === 1 ? msg('attachments.err.oneMore') : msg('attachments.err.slots', { count: slots }));
-      const staged = accepted.map((f): Staged => ({ key: uuid7(), name: f.name, size: f.size, status: 'uploading' }));
+      const purpose = opts.purpose ?? 'attachment';
+      const staged = accepted.map((f): Staged => ({
+        key: uuid7(),
+        name: f.name,
+        size: f.size,
+        status: 'uploading',
+        ...(purpose === 'attachment' && offersOriginal(f.name, f.type) ? { original: false } : {}),
+      }));
+      const entries = staged.map((s, i) => {
+        const entry: Live = { abort: new AbortController(), picked: accepted[i], purpose, held: opts.hold && s.original !== undefined };
+        live.current.set(s.key, entry);
+        return entry;
+      });
       setItems((cur) => [...cur, ...staged]);
       const results = await Promise.all(
-        accepted.map(async (picked, i) => {
-          const key = staged[i].key;
-          const tooBig = checkUploadSize(picked.name, picked.size, picked.type);
-          if (tooBig) {
-            patch(key, { status: 'error', error: tooBig });
-            return null;
-          }
-          let f: PickedFile;
-          try {
-            f = await prepareUpload(picked);
-          } catch (e) {
-            patch(key, { status: 'error', error: e instanceof MsgError ? e.msg : msg('attachments.err.heic') });
-            return null;
-          }
-          if (f !== picked) {
-            patch(key, { name: f.name, size: f.size });
-            const converted = checkUploadSize(f.name, f.size, f.type);
-            if (converted) {
-              patch(key, { status: 'error', error: converted });
-              return null;
-            }
-          }
-          try {
-            const result = await uploadFile(auth, f, opts.purpose ?? 'attachment');
-            patch(key, { status: 'done', result, name: result.name });
-            return result;
-          } catch (e) {
-            patch(key, { status: 'error', error: uploadFailure(e) });
-            return null;
-          }
+        entries.map((entry, i) => {
+          const { signal } = entry.abort;
+          return twoAtATime(() => upload(staged[i].key, entry, signal));
         }),
       );
-      return results.filter((r): r is UploadResult => !!r);
+      return results.filter((r, i): r is UploadResult => !!r && !entries[i].held);
     },
-    [auth, patch],
+    [upload],
   );
 
-  const remove = useCallback((key: string) => setItems((cur) => cur.filter((i) => i.key !== key)), []);
-  /** Erledigte Einträge entfernen (Fehler bleiben sichtbar), z. B. nachdem sie angehängt wurden. */
-  const dropDone = useCallback(() => setItems((cur) => cur.filter((i) => i.status !== 'done')), []);
+  const pick = useCallback(
+    async (opts: PickOptions = {}): Promise<UploadResult[]> => {
+      setNotice(null);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setNotice(msg('attachments.err.offline')); // schon vor dem Dateidialog
+        return [];
+      }
+      try {
+        return await add(await pickFiles({ accept: opts.accept, multiple: opts.multiple, limit: opts.slots }), opts);
+      } catch (e) {
+        setNotice(e instanceof PickNotice ? e.msg : msg('attachments.err.pickFailed'));
+        return [];
+      }
+    },
+    [add],
+  );
+
+  const remove = useCallback(
+    (key: string) => {
+      release(key);
+      setItems((cur) => cur.filter((i) => i.key !== key));
+    },
+    [release],
+  );
+  /** Erledigte Einträge entfernen, nachdem sie angehängt wurden. Fehler und Wartendes (`hold`) bleiben sichtbar. */
+  const dropDone = useCallback(() => {
+    for (const [key, l] of [...live.current]) if (l.done && !l.held) release(key);
+    setItems((cur) => cur.filter((i) => i.status !== 'done' || live.current.has(i.key)));
+  }, [release]);
   const clear = useCallback(() => {
+    for (const key of [...live.current.keys()]) release(key);
     setItems([]);
     setNotice(null);
-  }, []);
+  }, [release]);
   const uploaded = useMemo(() => items.flatMap((i) => (i.status === 'done' && i.result ? [i.result] : [])), [items]);
-  return { items, uploaded, busy: items.some((i) => i.status === 'uploading'), notice, setNotice, pick, remove, dropDone, clear, canPick: canPickFiles };
+  return { items, uploaded, busy: items.some((i) => i.status === 'uploading'), notice, setNotice, pick, add, setOriginal, remove, dropDone, clear, canPick: canPickFiles };
 }
 
 export type Uploads = ReturnType<typeof useUploads>;

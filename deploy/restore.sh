@@ -34,9 +34,15 @@ fi
 [ -n "$backup" ] && [ -d "$backup" ] || die "Backup-Verzeichnis angeben (clubforge-<Zeitstempel>/)"
 [ -r "$identity" ] || die "--identity SCHLÜSSELDATEI fehlt oder ist nicht lesbar"
 need_cmd docker age
-for f in clubforge.dump.age zitadel.dump.age api-keys.tar.age zitadel-bootstrap.tar.age config.tar.age; do
+for f in clubforge.dump.age api-keys.tar.age config.tar.age; do
 	[ -f "$backup/$f" ] || die "Im Backup fehlt $f"
 done
+# Zitadel ist optional (ab 0.7.0): Datenbank und Bootstrap-Daten nur, wenn das Backup sie enthält
+dbs="clubforge" vols="api-keys"
+if [ -f "$backup/zitadel.dump.age" ]; then
+	[ -f "$backup/zitadel-bootstrap.tar.age" ] || die "Im Backup fehlt zitadel-bootstrap.tar.age"
+	dbs="$dbs zitadel" vols="$vols zitadel-bootstrap"
+fi
 dec() { age -d -i "$identity" "$backup/$1"; }
 # Schlüssel früh prüfen (ein Fehlgriff soll vor Änderungen auffallen)
 dec config.tar.age | tar -tf - >/dev/null || die "Entschlüsseln fehlgeschlagen: falscher Schlüssel?"
@@ -67,8 +73,8 @@ if [ "$verify" = 1 ]; then
 	# der Init-Lauf startet den Server zweimal; erst warten, bis die Init-Skripte durch sind
 	for _ in $(seq 1 90); do docker logs "$name" 2>&1 | grep -q "PostgreSQL init process complete" && break; sleep 2; done
 	wait_pg docker exec "$name"
-	ensure_zitadel_role docker exec "$name"
-	for db in clubforge zitadel; do
+	[ "$dbs" = clubforge ] || ensure_zitadel_role docker exec "$name"
+	for db in $dbs; do
 		log "Datenbank $db einspielen …"
 		dec "$db.dump.age" | docker exec -i "$name" pg_restore -U postgres -C --clean --if-exists --exit-on-error -d postgres
 	done
@@ -81,7 +87,7 @@ if [ "$verify" = 1 ]; then
 	echo "  Gruppen:                     $(q clubforge 'SELECT count(*) FROM rudel')"
 	echo "  Termine:                     $(q clubforge 'SELECT count(*) FROM event')"
 	echo "  Nachrichten:                 $(q clubforge 'SELECT count(*) FROM message')"
-	echo "  Zitadel-Nutzer (Projektionen): $(q zitadel "SELECT count(*) FROM projections.users14" 2>/dev/null || echo 'Tabellenname weicht ab, Zitadel-Datenbank ist trotzdem eingespielt')"
+	[ "$dbs" = clubforge ] || echo "  Zitadel-Nutzer (Projektionen): $(q zitadel "SELECT count(*) FROM projections.users14" 2>/dev/null || echo 'Tabellenname weicht ab, Zitadel-Datenbank ist trotzdem eingespielt')"
 	echo "  Schlüsselverzeichnis:        $(dec api-keys.tar.age | tar -tf - | grep -vc '/$') Dateien"
 	exit 0
 fi
@@ -93,7 +99,7 @@ if [ ! -f "$DEPLOY_DIR/.env" ]; then
 	[ -f "$DEPLOY_DIR/.env" ] || die "Die .env fehlt im Backup"
 	# install.sh --restore setzt die gewählte Version (das Image und die Betriebsdateien dazu liegen schon da)
 	if [ -n "${CLUBFORGE_VERSION:-}" ]; then
-		envset CLUBFORGE_IMAGE "${CLUBFORGE_IMAGE:-docker.io/cygnusbn/clubforge}"
+		envset CLUBFORGE_IMAGE "${CLUBFORGE_IMAGE:-docker.io/clubforgeapp/clubforge}"
 		envset CLUBFORGE_VERSION "$CLUBFORGE_VERSION"
 		case "$(envget COMPOSE_FILE)" in *compose.registry.yaml*) ;; *) envset COMPOSE_FILE "$(envget COMPOSE_FILE compose.yaml:compose.public.yaml):compose.registry.yaml" ;; esac
 	fi
@@ -113,8 +119,8 @@ dc up -d postgres
 wait_pg dc exec -T postgres
 
 log "Datenbanken zurückspielen …"
-ensure_zitadel_role dc exec -T postgres
-for db in clubforge zitadel; do
+[ "$dbs" = clubforge ] || ensure_zitadel_role dc exec -T postgres
+for db in $dbs; do
 	dec "$db.dump.age" | dc exec -T postgres pg_restore -U postgres -C --clean --if-exists --exit-on-error -d postgres
 done
 # PowerSync baut seinen Bucket-Speicher aus der wiederhergestellten Datenbank neu auf
@@ -122,7 +128,7 @@ dc exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q \
 	-c "DROP DATABASE IF EXISTS powersync_storage WITH (FORCE)" -c "CREATE DATABASE powersync_storage OWNER ps_storage"
 
 log "Schlüsselverzeichnisse zurückspielen …"
-for vol in api-keys zitadel-bootstrap; do
+for vol in $vols; do
 	name="${proj}_${vol}"
 	docker volume inspect "$name" >/dev/null 2>&1 ||
 		docker volume create --label "com.docker.compose.project=$proj" --label "com.docker.compose.volume=$vol" "$name" >/dev/null

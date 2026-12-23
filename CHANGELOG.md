@@ -7,13 +7,74 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Neu
+- **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
+- **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Standardmäßig aus,
+  einschalten unter Verwaltung › Module. Die Seite ruft der Vereinsserver ab, nicht das Gerät; das gilt auch für Links in
+  Direktnachrichten ([Datenschutz](docs/betrieb/datenschutz.md#linkvorschau-im-chat)). Wer die Nachricht geschrieben hat,
+  kann die Vorschau entfernen. Seiten, die eine Anmeldung verlangen, bekommen keine.
+- **Chat: Bilder und Dateien einfügen** (Strg+V bzw. ⌘V) oder in den Chat ziehen, im Browser. Vor dem Senden zeigt ein
+  kleines Vorschaubild, was angehängt ist. Steht zugleich Text in der Zwischenablage (Word, Excel), zählt der Text.
+- **Bilder** werden im Browser vor dem Hochladen verkleinert, überall in der App. Das spart Daten und Wartezeit; Fotos
+  über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel). Videos lehnt die App gleich ab.
+- **Bilder in Originalgröße** in Chat, Neuigkeiten und Terminen. Vor dem Senden oder Anhängen lässt sich am Bild
+  „Originalgröße“ einschalten. Angezeigt wird weiter das verkleinerte Bild, „Herunterladen“ liefert dann die volle
+  Auflösung als JPEG, PNG oder WebP, ohne Aufnahmeort. Geht bis 10 MB und 25 Megapixel und zählt zum Speicher der Person.
+- **Termine:** Bilder erscheinen nach dem Auswählen erst in einer Liste und hängen mit „Anhängen“ am Termin.
+- **Speicher pro Person** lässt sich unter Verwaltung › Standardwerte einstellen (bisher fest 2 GB). Er gilt für alles
+  zusammen, was jemand hochlädt.
+
+### Behoben
+- **Bilder:** Fotos mancher Handykameras (JPEG mit mehreren Bildern in einer Datei) lehnt der Server nicht mehr als
+  unlesbar ab.
+- **Links:** Adressen mit Klammern (z. B. `…/Lauf_(Sport)`) werden in Neuigkeiten und Terminen nicht mehr abgeschnitten.
+- **Chat:** Zeilenumbrüche bleiben beim Einfügen und Schreiben erhalten. Das Eingabefeld wächst mit dem Text. Am Computer
+  sendet Enter, Umschalt+Enter macht einen Umbruch; auf Handy und Tablet macht Enter einen Umbruch.
+- **Chat:** Zu lange Nachrichten gehen nicht mehr beim Senden verloren. Ab 3.600 Zeichen zeigt das Eingabefeld, wie viel
+  noch passt; über 4.000 Zeichen bleibt der Text stehen und lässt sich erst gekürzt senden.
+  Mehr als 20.000 Zeichen nimmt das Feld nicht an und weist auf den Dateianhang hin.
+
+## [0.7.0] - 2026-12-18
+
+### Neu
+- **Anmeldung ohne Passwort** ([Anmeldung](docs/betrieb/anmeldung.md), [SPEC-anmeldung](docs/spec/docs/SPEC-anmeldung.md)):
+  Link und sechsstelliger Code per Mail an jede Adresse eines Mitglieds aus der Mitgliederquelle. Der Code funktioniert
+  auf jedem Gerät, der Link öffnet erst eine Bestätigung (Mailprogramme öffnen Links vorab).
+- **Anmeldewege je Verein** unter Verwaltung › Anmeldung: Google (auch nur für eine Workspace-Domain), Microsoft,
+  Authentik, Keycloak, Zitadel oder ein anderer OIDC-Dienst, mit erlaubten Domains und verlangten Angaben im Token. Die
+  Anmeldeseite zeigt je Weg einen Knopf.
+- **Profil › Anmeldewege:** verknüpfte Konten sehen, weitere verknüpfen, selbst verknüpfte lösen.
+- **Mitgliederquelle:** weitere easyVerein-Felder mit Adressen und Kennungen für Anmeldewege (z. B. eine Google-ID).
+- **Termine:** Links in der Beschreibung sind anklickbar (Markdown-light wie bei Neuigkeiten), ein Ort, der eine
+  Webadresse ist (z. B. `meet.google.com/…`), öffnet die Videokonferenz.
+- **Mitgliederquelle:** Takt des easyVerein-Abgleichs wählbar (stündlich, alle 6 Stunden, täglich); Standard ist jetzt
+  täglich statt stündlich.
+- **Mitglieder ohne Anmeldung** (Verwaltung › Standardwerte, beides Standard aus): Mitglieder erst nach ihrer ersten
+  Anmeldung im Verzeichnis, in Gruppen und als Chatpartner zeigen; keine Mails vor der ersten Anmeldung. Die
+  Mitgliederliste der Verwaltung filtert nach „Noch nie angemeldet“.
 - **Eigene Schrift des Vereins:** Liegt eine Schrift auf dem Vereinsserver (`CLUB_CUSTOM_FONT_*`, Dateien in
   `deploy/branding/fonts`), lässt sie sich in der Verwaltung unter Verein › Marke wählen. App, Desktop-App und die Seiten
   zu Datenschutz und Kontolöschung laden sie vom Vereinsserver; ohne Schrift bleibt alles wie bisher.
 
 ### Betrieb
+- **Zitadel ist optional** (Compose-Profil `zitadel`). Neue Installationen kommen ohne `--login` ohne Zitadel aus und
+  brauchen einen SMTP-Zugang; App und Sync genügen als DNS-Namen. `update.sh` trägt bei bestehenden Installationen
+  `COMPOSE_PROFILES=…zitadel` und `CF_LOGIN_SITE=zitadel` in `deploy/.env` ein, damit Zitadel weiterläuft. Wer
+  `docker compose` ohne `update.sh` startet, ergänzt beides vorher selbst, sonst fallen die Zitadel-Dienste weg.
+- Caddy: Die Anmeldeseite von Zitadel steht in `caddy/login-zitadel.caddy` (eingebunden über `CF_LOGIN_SITE`);
+  `Caddyfile.public` und `compose.public.yaml` aus dem Repo übernehmen.
+- Notzugang ohne Mail: `deploy/admin.sh --link <adresse>` gibt einen Anmelde-Link aus (15 Minuten, einmal).
+- `backup.sh` sichert die Zitadel-Datenbank nur mit Zitadel; `restore.sh` spielt sie zurück, wenn das Backup sie enthält.
+- **Neue Mindestversion der App: 0.7.0.** Ältere Apps bitten um ein Update, weil sich die Anmeldung geändert hat.
 - Neue Variablen `CLUB_CUSTOM_FONT_*` im Dienst `api`; die Caddyfiles erlauben Schriften auf `/datenschutz` und
   `/konto-loeschen`. Beide aus dem Repo übernehmen.
+- **Umzug in die Organisation Karlsruher-Lemminge:** Repository jetzt `github.com/Karlsruher-Lemminge/clubforge`,
+  Projektseite <https://karlsruher-lemminge.github.io/clubforge-site/>, GHCR-Image
+  `ghcr.io/karlsruher-lemminge/clubforge`. Unter `ghcr.io/cygnusb/clubforge` bleibt es bei 0.6.1. Installer und Update
+  prüfen Signaturen beider Herkünfte.
+- **Docker Hub jetzt `docker.io/clubforgeapp/clubforge`**; unter `cygnusbn/clubforge` bleibt es bei 0.6.1. Das
+  `update.sh` bis 0.6.1 kennt den neuen Namen noch nicht: vor dem Update auf 0.7.0 in `deploy/.env`
+  `CLUBFORGE_IMAGE=docker.io/clubforgeapp/clubforge` setzen (oder `ghcr.io/karlsruher-lemminge/clubforge`), dann wie
+  gewohnt `deploy/update.sh`. Ab 0.7.0 wählt `update.sh` den Namen je Version selbst, auch beim Rollback.
 
 ### Behoben
 - **Desktop-App:** Das Vereinslogo erscheint jetzt auch, wenn es als SVG auf dem Vereinsserver liegt; das Symbol in der
@@ -863,20 +924,21 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/cygnusb/clubforge/compare/v0.6.1...HEAD
-[0.6.1]: https://github.com/cygnusb/clubforge/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/cygnusb/clubforge/compare/v0.5.2...v0.6.0
-[0.5.2]: https://github.com/cygnusb/clubforge/compare/v0.5.1...v0.5.2
-[0.5.1]: https://github.com/cygnusb/clubforge/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/cygnusb/clubforge/compare/v0.4.2...v0.5.0
-[0.4.2]: https://github.com/cygnusb/clubforge/compare/v0.4.1...v0.4.2
-[0.4.1]: https://github.com/cygnusb/clubforge/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/cygnusb/clubforge/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/cygnusb/clubforge/compare/v0.2.4...v0.3.0
-[0.2.4]: https://github.com/cygnusb/clubforge/compare/v0.2.3...v0.2.4
-[0.2.3]: https://github.com/cygnusb/clubforge/compare/v0.2.2...v0.2.3
-[0.2.2]: https://github.com/cygnusb/clubforge/compare/v0.2.1...v0.2.2
-[0.2.1]: https://github.com/cygnusb/clubforge/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/cygnusb/clubforge/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/cygnusb/clubforge/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/cygnusb/clubforge/releases/tag/v0.1.0
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.1...v0.7.0
+[0.6.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.5.2...v0.6.0
+[0.5.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.4.2...v0.5.0
+[0.4.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.4...v0.3.0
+[0.2.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.2...v0.2.3
+[0.2.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/Karlsruher-Lemminge/clubforge/releases/tag/v0.1.0

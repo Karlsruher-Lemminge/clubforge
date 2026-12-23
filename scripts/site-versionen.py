@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE_URL = "https://cygnusb.github.io/clubforge-site/"
+SITE_URL = "https://karlsruher-lemminge.github.io/clubforge-site/"
 SKIP_SECTIONS = {"Betrieb", "Erprobt"}
 SHOW_RELEASES = 10
 

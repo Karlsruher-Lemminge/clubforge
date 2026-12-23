@@ -325,5 +325,19 @@
     "nobody": "Only you",
     "my_rudel": "Your {other} can see it",
     "members": "All members can see it"
+  },
+  "identities": {
+    "title": "Sign-in methods",
+    "hint": "Accounts you sign in with",
+    "subtitle": "These are the ways you get into the app. Link more accounts if you want to sign in another way too.",
+    "emailTo": "Link and code go to: {addresses}",
+    "emailNone": "The club has no address on file for you.",
+    "lastUsed": "Last used on {day}",
+    "neverUsed": "Not used yet",
+    "fromSource": "Assigned by the club; only the member administration can change it.",
+    "unlink": "Unlink",
+    "unlinkConfirm": "Really unlink?",
+    "add": "Link an account",
+    "addHint": "You sign in at the provider; after that you can also use this account to get into the app."
   }
 }

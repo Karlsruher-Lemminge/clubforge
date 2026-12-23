@@ -32,7 +32,7 @@ clubforge (Produkt, AGPL, github.com/<org>/clubforge)
 ├─ Adapter (Mitglieder: easyVerein, CSV, Einladungen, SCIM; Login: Zitadel, beliebiges OIDC) – im Image enthalten
 └─ zentrale Dienste (Push-Gateway, Link-Weiterleitung, Instanz-Verzeichnis, Demo)
 
-Lemminge-Instanz (eigenes Repo z. B. cygnusb/lemminge-instanz) – kein Code, nur Startwerte und Betrieb
+Lemminge-Instanz (eigenes Repo z. B. Karlsruher-Lemminge/lemminge-instanz) – kein Code, nur Startwerte und Betrieb
 ├─ instance.yaml (Name, Theme, Begriffe, Module, Abteilungen, Rollen, Rechte-Standards)
 ├─ assets/ (Logo, Icon, Schriften)
 └─ deploy/ (Compose-Overrides, .env.example, Backup-Ziele)
@@ -119,6 +119,7 @@ Was ein Verein anders haben will, kommt auf genau einem von drei Wegen:
   - **Info-Seiten** in Markdown-light (Renderer aus `packages/core`).
   - **Menü-Links**: Titel und https-URL.
   - **Standardwerte** für neue Termine und für die Kanäle der Benachrichtigungsregeln. Die Einstellungen der einzelnen Person haben weiter Vorrang.
+  - **Speicher je Person** für alle hochgeladenen Dateien zusammen (SPEC F-CHAT-03 AK7).
 - Im Produktcode stehen nur **neutrale Standardwerte**. Die Werte eines bestimmten Vereins stehen nur im Seed bzw. in seiner Konfiguration.
 - Das Instanz-Manifest (§ 5.1) liest Datenbankwerte vor ENV-Werten, damit die Vereinswahl schon vor dem Login richtig aussieht.
 
@@ -371,7 +372,7 @@ github.com/<org>/clubforge          # Produkt (AGPL-3.0)
 ├─ deploy/                          # Compose-Referenz, Caddy, PowerSync-Regeln, Zitadel-Init
 └─ docs/                            # Installations-, Admin- und Integrations-Handbuch (de/en)
 
-github.com/cygnusb/lemminge-instanz # Instanz der Lemminge (privat oder öffentlich ohne Secrets)
+github.com/Karlsruher-Lemminge/lemminge-instanz # Instanz der Lemminge (privat oder öffentlich ohne Secrets)
 ├─ instance.yaml, assets/, deploy/  # kein Code
 └─ docs/                            # SPEC*, Mockup (bisheriger Inhalt)
 ```

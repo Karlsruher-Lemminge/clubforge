@@ -369,6 +369,14 @@ def _set_links(conn: Connection, table: str, parent_col: str, parent: UUID, col:
     return added
 
 
+def _require_listed(conn: Connection, ids: list[UUID]) -> None:
+    """Neu Eingeladene und Verantwortliche müssen für andere sichtbar sein (aktiv und, wenn der Verein es verlangt,
+    schon einmal angemeldet; `member.listed`, Migration 0047). Bestehende Einträge bleiben."""
+    if ids and conn.execute(text("SELECT count(*) FROM member WHERE id = ANY(:i) AND listed"),
+                            {"i": ids}).scalar_one() != len(set(ids)):
+        raise Problem(404, "not_found", "Person nicht gefunden")
+
+
 def _emit_responsible(conn: Connection, actor: UUID, event_id: UUID, member_ids: list[UUID],
                       occurrence_id: UUID | None = None) -> None:
     """„Als Verantwortliche:r eingetragen“ (SPEC.md § 5): ein Ereignis je neu eingetragener Person."""
@@ -409,6 +417,8 @@ def _write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID
                             ("event_invitee", "member_id", f.invitee_ids if f.visibility == "private" else []),
                             ("event_responsible", "member_id", f.responsible_ids)):
         new = _set_links(conn, table, "event_id", event_id, col, ids)
+        if col == "member_id":
+            _require_listed(conn, new)
         if table == "event_responsible":
             added = new
     return added
@@ -642,6 +652,7 @@ def occurrence_set_responsibles(conn: Connection, actor: UUID, cmd: OccurrenceSe
     if not can_edit_occurrence(conn, actor, _event(conn, occ.event_id), occ.id):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht bearbeiten")
     added = _set_links(conn, "occurrence_responsible", "occurrence_id", occ.id, "member_id", cmd.member_ids)
+    _require_listed(conn, added)
     emit(
         conn, "OccurrenceChanged", "occurrence", occ.id, actor,
         {"fields": ["responsibles"], "event_id": str(occ.event_id)}

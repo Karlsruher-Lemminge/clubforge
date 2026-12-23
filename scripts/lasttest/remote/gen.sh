@@ -15,7 +15,7 @@ for cfg in "$@"; do
   (while :; do echo "$(date +%s) $(head -1 /proc/stat)"; sleep 1; done) > .last/$tag.genhost.txt & H=$!
   docker run --rm --name lasttest --ulimit nofile=65536:65536 -v "$PWD/server/tests:/app/tests:ro" -v "$PWD/.last:/tmp/last" \
     -e CF_API_URL=https://$S:8443 -e CF_POWERSYNC_URL=https://$S:8444 -e LASTTEST_INSECURE=1 \
-    --entrypoint python cygnusbn/clubforge:last-test -m tests.lasttest --from /tmp/last/plan.json \
+    --entrypoint python clubforgeapp/clubforge:last-test -m tests.lasttest --from /tmp/last/plan.json \
     --dauer ${DAUER:-180} --cold-timeout ${COLD:-600} $args --out /tmp/last/$tag.json 2>&1 | tee .last/$tag.log | grep -v '^ ' | head -8
   kill $H
   ssh -o BatchMode=yes root@$S "/srv/pt/scripts/lasttest/remote/server.sh finish $tag"

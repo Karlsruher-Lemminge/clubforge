@@ -1,31 +1,38 @@
 # Erster Login und Admin
 
-Nach der Installation gibt es **noch keine Person, die sich anmelden kann**, außer ihr habt dem Installer `--admin-first/--admin-last`
-mitgegeben (dann existiert die erste Admin-Person schon; das Einmalpasswort steht auf der Konsole bzw. in `/root/clubforge-erste-anmeldung.txt`). Anmelden darf nur, wer als Mitglied in der
-Datenbank steht **und** ein Konto in Zitadel (der Anmeldung) hat; beide werden über die E-Mail-Adresse verbunden.
-`deploy/admin.sh` legt beides in einem Schritt an:
+Nach der Installation gibt es **noch keine Person, die sich anmelden kann**, außer ihr habt dem Installer
+`--admin-first/--admin-last` mitgegeben (dann existiert die erste Admin-Person schon; ihr erster Zugang steht auf der
+Konsole bzw. in `/root/clubforge-erste-anmeldung.txt`). Anmelden darf nur, wer als aktives Mitglied in der Datenbank
+steht. Wie man sich ausweist, legen die Anmeldewege fest ([Anmeldung](anmeldung.md)): ab Werk der **Link per Mail** an
+eine Adresse des Mitglieds, dazu Anbieter wie Google, die Vereins-Admins in der Verwaltung einrichten, und auf Wunsch
+Zitadel (`--login` beim Installieren).
+
+`deploy/admin.sh` legt die erste Person an:
 
 ```bash
 cd /opt/clubforge/deploy
 sudo -u clubforge ./admin.sh vorstand@mein-verein.de Vera Vorstand
 ```
 
-Ausgabe (gekürzt):
+Ausgabe ohne Zitadel (gekürzt):
 
 ```
-Fertig. Anmeldung unter: https://app.mein-verein.de
-  Benutzername: vorstand@mein-verein.de
-  Einmalpasswort: Aa1-...   (wird beim ersten Login geändert; nirgends gespeichert)
+Fertig. Anmeldung unter https://app.mein-verein.de mit „Link per Mail“ und der Adresse vorstand@mein-verein.de.
+Ohne Mailversand oder für den ersten Zugang dieser Link (15 Minuten gültig, einmal):
+  https://app.mein-verein.de/api/v1/auth/email/link?t=…
 ```
 
-1. `https://app.mein-verein.de` öffnen, „Anmelden“.
-2. Mit E-Mail-Adresse und Einmalpasswort anmelden; Zitadel verlangt sofort ein neues Passwort.
-3. Die Person ist **Vereinsadmin** (`is_club_admin`): sie kann Gruppen anlegen, Mitglieder einsortieren und alles
-   verwalten, was die Rolle erlaubt.
+1. Den Link öffnen und „Anmelden“ drücken, oder `https://app.mein-verein.de` öffnen, „Link per Mail“ wählen und die
+   Adresse eingeben (braucht [Mailversand](mail.md)).
+2. Die Person ist **Vereinsadmin** (`is_club_admin`): sie kann Gruppen anlegen, Mitglieder einsortieren, Anmeldewege
+   einrichten (Verwaltung › Anmeldung) und alles verwalten, was die Rolle erlaubt.
 
-Das Einmalpasswort steht nur in dieser Ausgabe. Verloren? Den Befehl erneut mit derselben Adresse aufrufen ändert das
-Passwort **nicht** (es meldet nur „existiert bereits“). Dann in der Zitadel-Verwaltung (siehe unten) ein neues Passwort
-setzen.
+Abgelaufen oder verloren? `./admin.sh --link vorstand@mein-verein.de` gibt jederzeit einen neuen Link aus, ohne Mail
+(Notzugang, z. B. wenn der Mailversand nicht geht).
+
+Mit Zitadel legt der Befehl zusätzlich ein Zitadel-Konto mit **Einmalpasswort** an, das beim ersten Login geändert
+werden muss. Das Einmalpasswort steht nur in der Ausgabe; ein zweiter Aufruf mit derselben Adresse ändert es nicht
+(„existiert bereits“), dann in der Zitadel-Verwaltung (siehe unten) ein neues setzen.
 
 Der Befehl ist wiederholbar: Gibt es die Mitgliedszeile schon, wird sie zum Vereinsadmin gemacht.
 
@@ -38,10 +45,10 @@ Eine Oberfläche zum Anlegen von Mitgliedern gibt es noch nicht, die Anbindung a
 sudo -u clubforge ./admin.sh --member tom@mein-verein.de Tom Trainer
 ```
 
-legt ein normales Mitglied an, ebenfalls mit Einmalpasswort. Die Person tritt Gruppen selbst bei oder wird von einem
+legt ein normales Mitglied an (mit Zitadel ebenfalls mit Einmalpasswort). Die Person tritt Gruppen selbst bei oder wird von einem
 Admin hinzugefügt.
 
-## Die Zitadel-Verwaltung
+## Die Zitadel-Verwaltung (nur mit Zitadel)
 
 Zitadel hat eine eigene Verwaltungsoberfläche, die ihr für Passwort-Zurücksetzen, Mail-Vorlagen der Anmeldung und
 Sperren braucht:
@@ -75,7 +82,7 @@ der Datei). Logos kommen nach `deploy/branding/` und werden mit `CLUB_LOGO=/bran
 ```bash
 cd /opt/clubforge/deploy
 docker compose build web && docker compose run --rm web && docker compose up -d api   # Web-App und Manifest
-docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-login      # Anmeldeseite (BRAND_*)
+docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-login      # nur mit Zitadel: Anmeldeseite
 ```
 
 ## Die App auf dem Handy

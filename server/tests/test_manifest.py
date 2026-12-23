@@ -9,13 +9,12 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from clubforge import auth, club_config, manifest
+from clubforge import auth, club_config, login_broker, manifest
 from clubforge.config import Club, Maps, settings
 from clubforge.main import app
 
-OIDC = {"issuer": "https://login.example.org", "native": {"client_id": "native-123"},
-        "web": {"client_id": "web-1", "client_secret": "geheim"}, "org_id": "o", "project_id": "p",
-        "users": [{"email": "ada.admin@example.org", "user_id": "u1"}]}
+OIDC = [{"id": "google", "type": "oidc", "label": "Mit Google anmelden", "icon": "google"},
+        {"id": "email", "type": "email", "label": "Link per Mail", "icon": "mail"}]
 
 
 @pytest.fixture
@@ -25,12 +24,12 @@ def cfg(monkeypatch):
               "CLUB_GROUP_ONE", "CLUB_GROUP_OTHER", "CLUB_GROUP_GENDER", "CLUB_GROUP_COMPOUND", "CF_MIN_APP_VERSION",
               "CF_MODULES", "CF_NATIVE_REDIRECT_URI"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setattr(manifest, "oidc", lambda: OIDC)
-    monkeypatch.setattr(auth, "oidc", lambda: OIDC)
+    monkeypatch.setattr(login_broker, "methods", lambda: OIDC)
     s = dataclasses.replace(settings, public_url="https://bau.example.org", sync_url="https://sync.bau.example.org",
                             club=Club(), native_redirect_override="", push_gateway="")
     monkeypatch.setattr(manifest, "settings", s)
     monkeypatch.setattr(auth, "settings", s)
+    monkeypatch.setattr(login_broker, "settings", s)
     return s
 
 
@@ -61,7 +60,7 @@ def test_defaults_are_todays_branding(cfg):
                             if x not in club_config.unavailable() and x not in club_config.DEFAULT_OFF]
     assert "integrations" not in m["modules"] and "gcal" not in m["modules"]
     assert m["unavailable"] == ([] if settings.s3.enabled else ["attachments"])
-    assert m["min_app_version"] == "0.1.0"
+    assert m["min_app_version"] == "0.7.0"  # Mindestens die App mit der Login-Vermittlung
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
 
 
@@ -145,8 +144,11 @@ def test_cors_only_for_desktop_origins(http):
 def test_endpoints_and_auth(cfg):
     m = manifest.build_manifest(cfg, OIDC)
     assert m["endpoints"] == {"api": "https://bau.example.org/api/v1", "sync": "https://sync.bau.example.org"}
-    assert m["auth"] == {"issuer": "https://login.example.org", "client_id_native": "native-123",
-                         "redirect_uri_native": "org.clubforge.app:/oauth/bau.example.org"}
+    assert m["auth"] == {"methods": OIDC, "redirect_uri_native": "org.clubforge.app:/oauth/bau.example.org"}
+    # ältere Apps (ohne Login-Vermittlung) bitten um ein Update
+    assert m["min_app_version"] == "0.7.0"
+    newer = dataclasses.replace(cfg, club=dataclasses.replace(cfg.club, min_app_version="1.2.0"))
+    assert manifest.build_manifest(newer, OIDC)["min_app_version"] == "1.2.0"
 
 
 def test_public_endpoint_headers_without_login(http):
@@ -176,8 +178,9 @@ def test_manifest_has_no_member_data_or_secrets(http):
 def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):
     assert http.get("/api/v1/auth/config").json()["native_redirect_uri"] == "org.clubforge.app:/oauth/bau.example.org"
     s = dataclasses.replace(cfg, native_redirect_override="org.clubforge.app:/oauth/rcb")
-    monkeypatch.setattr(auth, "settings", s)
+    monkeypatch.setattr(login_broker, "settings", s)
     assert http.get("/api/v1/auth/config").json()["native_redirect_uri"] == "org.clubforge.app:/oauth/rcb"
+    assert http.get("/api/v1/auth/config").json()["methods"] == OIDC
 
 
 def test_maps_off_and_on(cfg):

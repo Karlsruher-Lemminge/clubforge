@@ -412,6 +412,9 @@ class AdminMember(BaseModel):
     role_ids: list[str]
     rudel: list[str]
     last_login_at: datetime | None
+    # erste Anmeldung und Sichtbarkeit für andere (Migration 0047, `members.hidden_until_login`)
+    first_login_at: datetime | None
+    listed: bool
     sessions: int
     app_blocked_at: datetime | None
     app_blocked_reason: str | None
@@ -420,21 +423,23 @@ class AdminMember(BaseModel):
 
 
 @router.get("/admin/members")
-def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int = 0) -> dict:
+def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int = 0, never: bool = False) -> dict:
     """Mitgliederliste für Admins (F-ADM-05): Suche über Name und E-Mail, Status (nur lesbar), Rollen, Rudel (soweit
     für die Admin-Person sichtbar), letzte Anmeldung und offene Sitzungen. `active_admins` zählt die aktiven, nicht
     gesperrten Vereins-Admins (wie der Schutz in `member_set_club_admin`); ist es nur eine, warnt der Admin-Bereich,
-    weil Meldungen gegen sie sonst niemand prüft."""
+    weil Meldungen gegen sie sonst niemand prüft. `never`: nur aktive Mitglieder, die sich noch nie angemeldet haben."""
     limit = max(1, min(limit, 200))
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)
         pattern = f"%{q.strip().lower()}%"
         # E-Mail und Sperrgrund nur über cf_member_private (Spaltenrechte auf member, Migration 0043)
         total = conn.execute(text("""SELECT count(*) FROM member m LEFT JOIN cf_member_private() pv ON pv.id = m.id
-                                     WHERE lower(m.display_name) LIKE :q OR lower(coalesce(pv.email, '')) LIKE :q"""),
-                             {"q": pattern}).scalar()
+                                     WHERE (lower(m.display_name) LIKE :q OR lower(coalesce(pv.email, '')) LIKE :q)
+                                       AND (NOT :never OR (m.status = 'active' AND m.first_login_at IS NULL))"""),
+                             {"q": pattern, "never": never}).scalar()
         rows = conn.execute(
             text("""SELECT m.id, m.display_name, pv.email, m.status, m.is_club_admin, m.app_blocked_at,
+                           m.first_login_at, m.listed,
                            pv.app_blocked_reason,
                            coalesce((SELECT jsonb_agg(jsonb_build_object('id', b.id, 'reason', b.reason,
                                                                          'report_id', b.report_id,
@@ -451,10 +456,11 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                                  WHERE x.member_id = m.id AND g.kind <> 'all_members' AND g.archived_at IS NULL
                                  ORDER BY g.name) AS rudel
                     FROM member m LEFT JOIN cf_member_private() pv ON pv.id = m.id
-                    WHERE lower(m.display_name) LIKE :q OR lower(coalesce(pv.email, '')) LIKE :q
+                    WHERE (lower(m.display_name) LIKE :q OR lower(coalesce(pv.email, '')) LIKE :q)
+                      AND (NOT :never OR (m.status = 'active' AND m.first_login_at IS NULL))
                     ORDER BY m.status <> 'active', lower(m.display_name), m.id
                     LIMIT :n OFFSET :o"""),
-            {"q": pattern, "n": limit, "o": max(0, offset)}).mappings().all()
+            {"q": pattern, "n": limit, "o": max(0, offset), "never": never}).mappings().all()
         active_admins = conn.execute(text("""SELECT count(*) FROM member WHERE is_club_admin AND status = 'active'
                                              AND app_blocked_at IS NULL""")).scalar()
     return {"total": total, "active_admins": active_admins,

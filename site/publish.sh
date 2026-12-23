@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Veröffentlicht den Inhalt von site/ im öffentlichen Repo cygnusb/clubforge-site (Branch main).
+# Veröffentlicht den Inhalt von site/ im öffentlichen Repo Karlsruher-Lemminge/clubforge-site (Branch main).
 # Es wird frisch geklont und nur der Inhalt ersetzt, ein Force-Push ist nicht nötig. Dazu kommen deploy/install.sh und
 # seine SHA-256-Prüfsumme (install.sh.sha256) im Wurzelverzeichnis der Seite.
 # Aufruf: site/publish.sh [Repo-URL]
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
-REPO="${1:-git@github.com:cygnusb/clubforge-site.git}"
+REPO="${1:-git@github.com:Karlsruher-Lemminge/clubforge-site.git}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -52,4 +52,4 @@ if git diff --cached --quiet; then
 fi
 git commit --quiet -m "site: Stand aus clubforge@$REV"
 git push origin main
-echo "Veröffentlicht: https://cygnusb.github.io/clubforge-site/"
+echo "Veröffentlicht: https://karlsruher-lemminge.github.io/clubforge-site/"

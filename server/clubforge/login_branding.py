@@ -74,6 +74,8 @@ def _load(conn: Connection, src: Source) -> tuple[bytes, str] | None:
 
 
 def _token() -> str | None:
+    if not settings.zitadel_enabled:
+        return None
     try:
         with open(PAT) as f:
             return f.read().strip() or None

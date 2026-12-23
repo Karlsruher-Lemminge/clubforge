@@ -22,13 +22,19 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const sent = useRef(false);
   useEffect(() => {
     if (status.hasSynced !== true || sent.current) return;
-    sent.current = true;
     // Frisch aus der Datenbank lesen: Eine beobachtete Abfrage läuft nach dem Sync erst verzögert neu, ihr altes, leeres
     // Ergebnis schickte sonst auch Personen mit erledigtem Onboarding zur Begrüßung (vor allem bei kleinem Sync).
-    void db.getOptional<{ onboarded_at: string | null }>(Q_MY_SETTING, [me]).then((r) => {
+    // Entschieden wird erst, wenn der eigene Mitgliedseintrag da ist: Nach Abmelden und neuer Anmeldung meldet der Status
+    // noch „synchronisiert“, während die Datenbank geleert ist; ohne diese Prüfung kam die Begrüßung bei jeder Anmeldung.
+    void Promise.all([
+      db.getOptional<{ id: string }>('SELECT id FROM member WHERE id = ?', [me]),
+      db.getOptional<{ onboarded_at: string | null }>(Q_MY_SETTING, [me]),
+    ]).then(([self, r]) => {
+      if (!self || sent.current) return;
+      sent.current = true;
       if (!r?.onboarded_at) router.replace('/willkommen' as never);
     });
-  }, [status.hasSynced, db, me]);
+  }, [status.hasSynced, status.lastSyncedAt, db, me]);
   // undefined: Der Stand wird noch aus der lokalen Datenbank gelesen; schon synchronisierte Geräte zeigen sofort ihre Daten
   // Offline sagt das Banner der Kopfleiste (nach kurzer Wartezeit); hier nur der Ladezustand
   if (status.hasSynced === false) return <FirstSync fraction={status.downloadProgress?.downloadedFraction} />;

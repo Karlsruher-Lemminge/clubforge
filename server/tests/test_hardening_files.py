@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from starlette.requests import Request
 
-from clubforge import club_admin, files, member_source, pdfrender, svg, webhooks
+from clubforge import club_admin, files, member_source, netguard, pdfrender, svg, webhooks
 from clubforge.errors import Problem
 from clubforge.ids import uuid7
 
@@ -156,7 +156,7 @@ def test_stored_quota_counts_attached_and_pending_deletion(client, owner, s3):
     try:
         with owner.begin() as c:
             c.execute(text("UPDATE file SET size = :s, purge_after = now() + interval '30 days' WHERE id = :f"),
-                      {"s": files.QUOTA_STORED, "f": fid})
+                      {"s": 2 * files.GB, "f": fid})
         r = upload(client, EVA, PDF, "noch-eine.pdf")
         assert r.status_code == 429 and r.json()["code"] == "upload_quota", r.text
     finally:
@@ -251,15 +251,15 @@ def test_invalid_content_length_is_400():
 
 @pytest.mark.parametrize("ip", ["::7f00:1", "::a00:1", "::1", "::"])
 def test_ipv4_compatible_ipv6_is_blocked(ip):
-    assert not webhooks.ip_allowed(ip)
+    assert not netguard.ip_allowed(ip)
 
 
 def test_dns_resolution_has_a_deadline(monkeypatch):
-    monkeypatch.setattr(webhooks.socket, "getaddrinfo", lambda *a, **k: time.sleep(2) or [])
-    monkeypatch.setattr(webhooks, "DNS_TIMEOUT", 0.1)
+    monkeypatch.setattr(netguard.socket, "getaddrinfo", lambda *a, **k: time.sleep(2) or [])
+    monkeypatch.setattr(netguard, "DNS_TIMEOUT", 0.1)
     start = time.time()
-    with pytest.raises(webhooks.httpcore.ConnectTimeout):
-        webhooks._resolve("langsam.example.org", 443, None)
+    with pytest.raises(netguard.httpcore.ConnectTimeout):
+        netguard.resolve("langsam.example.org", 443, None)
     assert time.time() - start < 1
 
 
@@ -284,7 +284,7 @@ def test_easyverein_response_is_limited(monkeypatch):
 
 
 def test_easyverein_without_transport_uses_guarded_client(monkeypatch):
-    monkeypatch.setattr(webhooks.socket, "getaddrinfo",
+    monkeypatch.setattr(netguard.socket, "getaddrinfo",
                         lambda *a, **k: [(None, None, None, "", ("10.0.0.5", 443))])
     ev = member_source.EasyVerein("https://easyverein.com/api/v2.0", "t" * 40, lambda t: None)
     with pytest.raises(member_source.SourceError, match="internes Netz"):

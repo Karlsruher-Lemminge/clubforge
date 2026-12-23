@@ -23,13 +23,16 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
 from clubforge import member_sync
-from clubforge.auth import match_member
 from clubforge.config import settings
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
+from clubforge.login_broker import ProviderCfg, resolve_member
 from clubforge.member_source import (
     CSV_TEMPLATE,
     EasyVerein,
+    EmailField,
+    IdentityField,
+    SourceConfig,
     SourceError,
     SourceRecord,
     easyverein_record,
@@ -167,6 +170,59 @@ def test_easyverein_fake_pages_and_mapping():
     assert recs["2"].active and recs["2"].emails == (("private", "max@example.org"),)
     assert recs["4"].emails == ()
     assert not easyverein_record(members[2], today).active
+
+
+def test_schedule_interval_is_configurable():
+    """Takt des geplanten Abgleichs: Standard täglich, wählbar 1, 6 oder 24 Stunden."""
+    assert SourceConfig().interval_hours == 24
+    assert SourceConfig.model_validate({"interval_hours": 6}).interval_hours == 6
+    with pytest.raises(ValueError):
+        SourceConfig.model_validate({"interval_hours": 2})
+    now = datetime(2026, 10, 15, 12, 0, tzinfo=UTC)
+    assert member_sync.schedule_due(None, now, 24)
+    assert not member_sync.schedule_due(datetime(2026, 10, 15, 6, 0, tzinfo=UTC), now, 24)
+    assert member_sync.schedule_due(datetime(2026, 10, 15, 6, 0, tzinfo=UTC), now, 6)
+    assert member_sync.schedule_due(datetime(2026, 10, 14, 12, 0, tzinfo=UTC), now, 24)
+
+
+def test_easyverein_extra_address_and_identity_fields():
+    """SPEC-anmeldung § 3: weitere Adressen und Kennungen aus Zusatzfeldern (Namen wie in sync-easyverein)."""
+    m = ev_member(7, "Uta", "Feld", primary="uta@example.org")
+    m["customFields"] = [
+        {"customField": {"name": "Google Workspace E-Mail"}, "value": "uta.feld@verein.example.org"},
+        {"customField": {"name": "Alte Login-E-Mail"}, "value": "Uta@Example.NET"},
+        {"customField": {"name": "Google Workspace ID"}, "value": " 112233445566 "},
+        {"customField": {"name": "Leer"}, "value": ""},
+    ]
+    rec = easyverein_record(m, date(2026, 10, 15), None,
+                            [EmailField(field="Google Workspace E-Mail", source="workspace"),
+                             EmailField(field="Alte Login-E-Mail"), EmailField(field="Leer")],
+                            [IdentityField(field="Google Workspace ID", provider="google")])
+    assert rec.emails == (("primary", "uta@example.org"), ("workspace", "uta.feld@verein.example.org"),
+                          ("other", "uta@example.net"))
+    assert rec.identities == (("google", "112233445566"),)
+
+
+def test_sync_identities_replaces_source_rows(owner):
+    from clubforge.member_sync import sync_identities
+
+    with owner.connect() as c:
+        mid, ext = c.execute(text("SELECT id, external_id FROM member WHERE external_id IS NOT NULL "
+                                  "AND status = 'active' AND id <> ALL(:p) ORDER BY id LIMIT 1"),
+                             {"p": list(PERSONAS.values())}).one()
+    try:
+        with owner.begin() as c:
+            c.execute(text("""INSERT INTO auth_provider (id, type, template, label, issuer, client_id)
+                              VALUES ('pytest-src', 'oidc', 'google', 'Test', 'https://accounts.google.com', 'x')"""))
+            rec = SourceRecord(ext, "A", "B", identities=(("pytest-src", "s-1"), ("unbekannt", "s-9")))
+            assert sync_identities(c, [rec], ["pytest-src", "unbekannt"]) == {"added": 1, "removed": 0, "taken": 0}
+            rec2 = SourceRecord(ext, "A", "B", identities=(("pytest-src", "s-2"),))
+            assert sync_identities(c, [rec2], ["pytest-src"]) == {"added": 1, "removed": 1, "taken": 0}
+            assert c.execute(text("SELECT subject, origin FROM member_identity WHERE member_id = :m "
+                                  "AND provider = 'pytest-src'"), {"m": mid}).all() == [("s-2", "source")]
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM auth_provider WHERE id = 'pytest-src'"))
 
 
 def test_easyverein_token_refresh_is_stored_before_use():
@@ -554,6 +610,18 @@ def mailpit_text(to: str, timeout: float = 20, subject: str | None = None) -> st
     raise AssertionError(f"keine Mail an {to}")
 
 
+ZITADEL = ProviderCfg(id="zitadel", type="oidc", template="zitadel", label="Zitadel", icon="key",
+                      issuer="https://login.example.org", client_id="web", secret=None, scopes="openid",
+                      extra_params={}, link_by_email=True, allowed_domains=[], required_claims={}, settings={},
+                      enabled=True, position=0)
+OVERRIDE = """INSERT INTO member_identity (id, provider, subject, member_id, origin, by_admin)
+              VALUES (gen_random_uuid(), 'zitadel', :s, :m, 'admin', :a)"""
+
+
+def match_member(claims: dict) -> UUID:
+    return resolve_member(ZITADEL, claims)
+
+
 def zitadel_client() -> httpx.Client:
     pat = open("/zitadel/bootstrap/admin.pat").read().strip()
     issuer = json.load(open("/zitadel/bootstrap/oidc.json"))["issuer"]
@@ -566,14 +634,13 @@ def zitadel_client() -> httpx.Client:
 
 @pytest.fixture
 def cleanup_login(owner):
-    """Test-Subs wieder entfernen. match_member bindet ein Mitglied ohne Identität an den Sub (setzt zitadel_sub nur,
-    wenn es NULL war); ohne Zurücksetzen hinge z. B. Mia nach den Tests an einem Fake-Sub, und ihr echter Login in
-    E2E scheiterte an member_conflict."""
+    """Test-Subs wieder entfernen. Die Anmeldung über die Adresse bindet ein Mitglied ohne Kennung an den Sub
+    (member_identity); ohne Zurücksetzen hinge z. B. Mia nach den Tests an einem Fake-Sub, und ihr echter Login in
+    E2E scheiterte an identity_conflict."""
     subs: list[str] = []
     yield subs
     with owner.begin() as c:
-        c.execute(text("UPDATE member SET zitadel_sub = NULL WHERE zitadel_sub = ANY(:s)"), {"s": subs})
-        c.execute(text("DELETE FROM identity_override WHERE zitadel_sub = ANY(:s)"), {"s": subs})
+        c.execute(text("DELETE FROM member_identity WHERE provider = 'zitadel' AND subject = ANY(:s)"), {"s": subs})
         c.execute(text("DELETE FROM sync_conflict WHERE kind = 'login_rejected' AND key = ANY(:s)"), {"s": subs})
 
 
@@ -584,12 +651,12 @@ def test_login_matches_any_source_address_and_records_rejections(owner, cleanup_
         # zweite Adresse eines Mitglieds (Seed: @example.net), dessen sub noch frei ist
         mid, addr = c.execute(text("""SELECT m.id, e.email_normalized FROM member_email e JOIN member m
                                        ON m.id = e.member_id WHERE e.priority = 2 AND m.status = 'active'
-                                       AND m.zitadel_sub IS NULL AND e.source = 'private' LIMIT 1""")).one()
-    try:
-        assert match_member({"sub": sub, "email": addr.upper(), "email_verified": True}) == mid
-    finally:
-        with owner.begin() as c:
-            c.execute(text("UPDATE member SET zitadel_sub = NULL WHERE id = :m"), {"m": mid})
+                                       AND NOT EXISTS (SELECT 1 FROM member_identity i WHERE i.member_id = m.id
+                                                       AND i.provider = 'zitadel')
+                                       AND e.source = 'private' LIMIT 1""")).one()
+    assert match_member({"sub": sub, "email": addr.upper(), "email_verified": True}) == mid
+    with owner.begin() as c:  # die Anmeldung hat die Kennung gebunden; für den nächsten Fall wieder frei
+        c.execute(text("DELETE FROM member_identity WHERE provider = 'zitadel' AND subject = :s"), {"s": sub})
     # geteilte Familienadresse (Seed): Konflikt, kein Login, für die Admins festgehalten
     with pytest.raises(Problem) as e:
         match_member({"sub": sub, "email": "familie.beispiel@example.org", "email_verified": True})
@@ -604,21 +671,22 @@ def test_identity_override_wins(owner, cleanup_login):
     sub = f"pytest-{uuid.uuid4().hex}"
     cleanup_login.append(sub)
     with owner.begin() as c:
-        c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
-                  {"s": sub, "m": MIA, "a": ADA})
+        c.execute(text(OVERRIDE), {"s": sub, "m": MIA, "a": ADA})
     assert match_member({"sub": sub, "email": "irgendwer@example.net", "email_verified": True}) == MIA
 
 
 def test_second_identity_by_address_is_rejected(owner, cleanup_login):
     """M2: Hat das Mitglied schon eine Zitadel-Identität, reicht die Adresse für eine zweite nicht; Admins sehen die
-    Ablehnung und lösen sie über identity_override."""
+    Ablehnung und ordnen sie zu (member_identity, origin = admin)."""
     sub, known = f"pytest-{uuid.uuid4().hex}", f"pytest-{uuid.uuid4().hex}"
     cleanup_login.extend([sub, known])
     # Die erste Identität bindet der Test selbst; auf einer frischen Datenbank hat noch niemand eine
     with owner.connect() as c:
         mid, addr = c.execute(text("""SELECT m.id, e.email_normalized FROM member_email e
                                       JOIN member m ON m.id = e.member_id
-                                      WHERE m.status = 'active' AND m.zitadel_sub IS NULL AND m.app_blocked_at IS NULL
+                                      WHERE m.status = 'active' AND m.app_blocked_at IS NULL
+                                        AND NOT EXISTS (SELECT 1 FROM member_identity i WHERE i.member_id = m.id
+                                                        AND i.provider = 'zitadel')
                                         AND (SELECT count(*) FROM member_email x
                                              WHERE x.email_normalized = e.email_normalized) = 1
                                         AND m.id <> ALL(:personas)
@@ -632,10 +700,10 @@ def test_second_identity_by_address_is_rejected(owner, cleanup_login):
         row = c.execute(text("""SELECT member_ids, resolved_at, detail FROM sync_conflict
                                 WHERE kind = 'login_rejected' AND key = :s"""), {"s": sub}).one()
         assert row == ([mid], None, "identity_conflict")
-        assert c.execute(text("SELECT zitadel_sub FROM member WHERE id = :m"), {"m": mid}).scalar() == known
+        assert c.execute(text("SELECT subject FROM member_identity WHERE member_id = :m AND provider = 'zitadel'"),
+                         {"m": mid}).scalar() == known
     with owner.begin() as c:
-        c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
-                  {"s": sub, "m": mid, "a": ADA})
+        c.execute(text(OVERRIDE), {"s": sub, "m": mid, "a": ADA})
     assert match_member({"sub": sub, "email": addr, "email_verified": True}) == mid
     assert match_member({"sub": known, "email": addr, "email_verified": True}) == mid  # die bekannte geht weiter
 
@@ -643,9 +711,9 @@ def test_second_identity_by_address_is_rejected(owner, cleanup_login):
 def test_api_cannot_write_member_email_or_override(api_engine, owner):
     with api_engine.begin() as c:
         c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
-        # Adressen nur die eigenen (Login läuft über cf_match_member), Override und Konflikte nur Admins
+        # Adressen und Kennungen nur die eigenen (Login läuft über cf_match_identity), Konflikte nur Admins
         assert {r[0] for r in c.execute(text("SELECT DISTINCT member_id FROM member_email"))} == {MIA}
-        assert c.execute(text("SELECT count(*) FROM identity_override")).scalar() == 0
+        assert {r[0] for r in c.execute(text("SELECT DISTINCT member_id FROM member_identity"))} <= {MIA}
         assert c.execute(text("SELECT count(*) FROM sync_conflict")).scalar() == 0
         assert c.execute(text("SELECT count(*) FROM sync_run")).scalar() == 0
     with api_engine.begin() as c:
@@ -655,10 +723,13 @@ def test_api_cannot_write_member_email_or_override(api_engine, owner):
         assert c.execute(text("SELECT count(*) FROM member_email")).scalar() == 0
         with owner.connect() as o:  # member.email liest die API nicht (Spaltenrechte, Migration 0043)
             addr = o.execute(text("SELECT email FROM member WHERE id = :m"), {"m": MIA}).scalar()
-        assert [r.id for r in c.execute(text("SELECT * FROM cf_match_member('unbekannt', :e)"), {"e": addr})] == [MIA]
+        assert c.execute(text("SELECT count(*) FROM member_identity")).scalar() == 0
+        assert [r.id for r in c.execute(text("SELECT * FROM cf_match_identity('zitadel', 'unbekannt', :e, true)"),
+                                        {"e": addr})] == [MIA]
     for sql in ("INSERT INTO member_email (id, member_id, email_normalized, source, priority) "
                 "VALUES (gen_random_uuid(), :m, 'x@example.org', 'manual', 9)",
-                "INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES ('x', :m, :m)",
+                "INSERT INTO member_identity (id, provider, subject, member_id, origin) "
+                "VALUES (gen_random_uuid(), 'zitadel', 'x', :m, 'login')",
                 "UPDATE member_source SET kind = 'csv'"):
         with api_engine.connect() as c:
             c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(MIA)})
@@ -754,6 +825,21 @@ def test_rest_csv_dry_run_then_deletion_guard(client, owner, restore_source):
         assert c.execute(text("SELECT count(*), max(updated_at) FROM member WHERE status = 'active'")).one() == before
 
 
+def test_rest_interval_change_keeps_sync_enabled(client, owner, restore_source):
+    """Nur der Takt geändert: kein neuer Probelauf, der Abgleich bleibt an; jede andere Änderung schaltet ihn ab.
+    (CSV statt easyVerein, damit der Worker des Stacks nichts plant.)"""
+    cfg = {"departments": {}, "workspace_field": "Workspace"}
+    with owner.begin() as c:
+        c.execute(text("""UPDATE member_source SET kind = 'csv', config = CAST(:c AS jsonb), enabled = true
+                          WHERE id = 1"""), {"c": json.dumps(cfg)})
+    r = api(client, ADA, "PUT", "", {"kind": "csv", "config": {**cfg, "interval_hours": 6}})
+    assert r.status_code == 200 and r.json()["enabled"] is True and r.json()["config"]["interval_hours"] == 6
+    assert api(client, ADA, "PUT", "", {"kind": "csv", "config": {**cfg, "interval_hours": 2}}).status_code == 422
+    other = {**cfg, "workspace_field": "Anders", "interval_hours": 6}
+    r = api(client, ADA, "PUT", "", {"kind": "csv", "config": other})
+    assert r.json()["enabled"] is False
+
+
 def test_rest_easyverein_needs_token_and_dry_run(client, restore_source):
     r = api(client, ADA, "PUT", "", {"kind": "easyverein", "config": {"easyverein_url": "http://unsicher.example.org"}})
     assert r.status_code == 422
@@ -795,9 +881,7 @@ def test_rest_resolve_login_conflict(client, owner):
         assert all(c["id"] != str(cid) for c in api(client, ADA, "GET", "/conflicts").json()["conflicts"])
     finally:
         with owner.begin() as c:
-            # match_member hat Mia an den Sub gebunden, falls sie noch keine Identität hatte: zurück auf den alten Stand
-            c.execute(text("UPDATE member SET zitadel_sub = NULL WHERE zitadel_sub = 'seed-unbekannt'"))
-            c.execute(text("DELETE FROM identity_override WHERE zitadel_sub = 'seed-unbekannt'"))
+            c.execute(text("DELETE FROM member_identity WHERE provider = 'zitadel' AND subject = 'seed-unbekannt'"))
             c.execute(text("""UPDATE sync_conflict SET resolved_at = NULL, resolved_by = NULL, resolution = NULL
                               WHERE id = :id"""), {"id": cid})
 

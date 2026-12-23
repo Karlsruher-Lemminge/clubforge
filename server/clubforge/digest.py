@@ -269,11 +269,13 @@ def _due(conn: Connection, freq: str, key: str, only: list[UUID] | None) -> list
     return list(conn.execute(text("""
         SELECT m.id FROM member m LEFT JOIN member_setting s ON s.member_id = m.id
         WHERE m.status = 'active' AND m.app_blocked_at IS NULL AND m.email IS NOT NULL
+          AND (m.first_login_at IS NOT NULL OR NOT :quiet)
           AND coalesce(s.digest, :default) = :f AND (:all OR m.id = ANY(:only))
           AND NOT EXISTS (SELECT 1 FROM notification_delivery d WHERE d.member_id = m.id
                           AND d.rule_key = 'digest' AND d.tag = :k)
         ORDER BY m.id"""),
-        {"default": DEFAULT, "f": freq, "k": key, "all": only is None, "only": only or []}).scalars())
+        {"default": DEFAULT, "f": freq, "k": key, "all": only is None, "only": only or [],
+         "quiet": club_config.no_mail_until_login(conn)}).scalars())
 
 
 def due_members(conn: Connection, now: datetime, only: list[UUID] | None = None) -> list[UUID]:

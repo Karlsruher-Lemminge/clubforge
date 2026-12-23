@@ -15,8 +15,8 @@ import {
   routeSummary,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
-import { Image, Modal, Platform, Pressable, View, type ViewStyle } from 'react-native';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Modal, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-context';
@@ -485,18 +485,50 @@ function stagedMeta(tr: Tr, item: Staged, locale: Locale): string {
   if (item.status === 'error') return item.error ? tr(item.error.key, item.error.vars) : tr('attachments.failed');
   const route = item.result?.route;
   const summary = route && route.status === 'ok' ? routeSummary({ distance_m: route.distance_m, ascent_m: route.ascent_m, is_loop: route.is_loop }, true, locale) : null;
-  return [fmtBytes(item.size, locale), summary].filter(Boolean).join(' · ');
+  return [fmtBytes(item.size, locale), summary, item.original ? tr('attachments.originalKept') : null].filter(Boolean).join(' · ');
 }
 
-function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => void; testID: string }) {
+const THUMB = 40;
+const RING = 4;
+
+/** Schalter „Originalgröße“ unter einem Bild vor dem Senden. */
+function OriginalSwitch({ item, onChange }: { item: Staged; onChange: (on: boolean) => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const on = !!item.original;
+  const fill = onFill(t);
+  return (
+    <Pressable
+      testID="staged-original"
+      accessibilityRole="switch"
+      accessibilityLabel={tr('attachments.originalNamed', { name: item.name })}
+      accessibilityState={{ checked: on }}
+      aria-checked={on}
+      onPress={() => onChange(!on)}
+      style={({ pressed, ...st }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 4, borderRadius: 8 }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+    >
+      <Text style={{ color: t.text, fontSize: FS.sm }}>{tr('attachments.original')}</Text>
+      <View style={{ width: 38, height: 22, borderRadius: 11, backgroundColor: on ? fill.bg : t.border, justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', left: on ? 19 : 3, width: 16, height: 16, borderRadius: 8, backgroundColor: on ? fill.fg : t.text }} />
+      </View>
+    </Pressable>
+  );
+}
+
+function StagedRow({ item, onRemove, onOriginal, testID }: { item: Staged; onRemove: () => void; onOriginal?: (on: boolean) => void; testID: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const r = item.result;
   const meta = stagedMeta(tr, item, locale);
+  const indent = item.preview ? THUMB + 8 : 24;
   return (
     <View testID={testID} style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <FileText size={16} color={item.status === 'error' ? t.danger : t.muted} strokeWidth={1.8} />
+        {item.preview ? (
+          <Image testID="staged-preview" source={{ uri: item.preview }} accessibilityIgnoresInvertColors style={{ width: THUMB, height: THUMB, borderRadius: 4, backgroundColor: t.surface2 }} />
+        ) : (
+          <FileText size={16} color={item.status === 'error' ? t.danger : t.muted} strokeWidth={1.8} />
+        )}
         <Text numberOfLines={1} style={{ flex: 1, color: t.text, fontSize: FS.sm, fontWeight: '700' }}>
           {item.name}
         </Text>
@@ -504,7 +536,17 @@ function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => v
           <X size={16} color={t.muted} strokeWidth={1.8} />
         </Pressable>
       </View>
-      <Text style={{ color: item.status === 'error' ? t.danger : t.muted, fontSize: FS.xs, marginLeft: 24 }}>{meta}</Text>
+      {/* Fehlertexte sind lang: dann der Schalter darunter statt daneben */}
+      <View style={[{ marginLeft: indent }, item.status === 'error' ? { alignItems: 'flex-end' } : { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+        <Text style={{ ...(item.status === 'error' ? { alignSelf: 'stretch' } : { flex: 1 }), color: item.status === 'error' ? t.danger : t.muted, fontSize: FS.xs }}>{meta}</Text>
+        {/* Nach einem Fehler nur noch zum Ausschalten */}
+        {onOriginal && item.original !== undefined && (item.status !== 'error' || item.original) ? <OriginalSwitch item={item} onChange={onOriginal} /> : null}
+      </View>
+      {item.note ? (
+        <Text testID="staged-note" accessibilityLiveRegion="polite" style={{ color: t.muted, fontSize: FS.xs, marginLeft: indent }}>
+          {tr(item.note.key, item.note.vars)}
+        </Text>
+      ) : null}
       {r?.had_timestamps ? (
         <Text testID="staged-timestamps" style={{ color: t.muted, fontSize: FS.xs, marginLeft: 24 }}>
           {tr('attachments.timestamps')}
@@ -514,18 +556,31 @@ function StagedRow({ item, onRemove, testID }: { item: Staged; onRemove: () => v
   );
 }
 
-/** Gewählte Dateien mit Stand (Hochladen, fertig, Fehler) und Entfernen; dazu der Hinweis „Verbindung nötig“. */
-export function StagedList({ uploads, testID = 'staged-list' }: { uploads: Uploads; testID?: string }) {
+/**
+ * Gewählte Dateien mit Stand (Hochladen, fertig, Fehler) und Entfernen; dazu der Hinweis „Verbindung nötig“. `original`
+ * bietet bei Bildern „Originalgröße“ an; über `maxHeight` rollt die Liste (im Chat bleibt sonst das Feld nicht im Bild).
+ */
+export function StagedList({ uploads, testID = 'staged-list', original, maxHeight }: { uploads: Uploads; testID?: string; original?: boolean; maxHeight?: number }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  if (uploads.items.length === 0 && !uploads.notice) return null;
+  const list = useRef<ScrollView>(null);
+  const count = uploads.items.length;
+  const before = useRef(count);
+  useEffect(() => {
+    if (maxHeight && count > before.current) list.current?.scrollToEnd({ animated: false }); // Neues steht unten
+    before.current = count;
+  }, [count, maxHeight]);
+  if (count === 0 && !uploads.notice) return null;
   return (
     <View testID={testID} style={{ gap: 6 }}>
-      {uploads.items.map((i) => (
-        <StagedRow key={i.key} item={i} testID="staged-file" onRemove={() => uploads.remove(i.key)} />
-      ))}
+      {/* Rand nach innen: Die rollende Fläche schnitte sonst den Fokusrahmen ab */}
+      <ScrollView ref={list} style={{ maxHeight, flexGrow: 0, margin: -RING }} contentContainerStyle={{ gap: 6, padding: RING }} keyboardShouldPersistTaps="handled">
+        {uploads.items.map((i) => (
+          <StagedRow key={i.key} item={i} testID="staged-file" onRemove={() => uploads.remove(i.key)} onOriginal={original ? (on) => void uploads.setOriginal(i.key, on) : undefined} />
+        ))}
+      </ScrollView>
       {uploads.notice ? (
-        <Text testID="upload-notice" style={{ color: t.danger, fontSize: FS.sm }}>
+        <Text testID="upload-notice" accessibilityLiveRegion="polite" style={{ color: t.danger, fontSize: FS.sm }}>
           {tr(uploads.notice.key, uploads.notice.vars)}
         </Text>
       ) : null}

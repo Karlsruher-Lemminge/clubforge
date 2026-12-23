@@ -14,5 +14,9 @@
   "forced": "Emails about news the club marks as important go to everyone in the audience and cannot be unsubscribed.",
   "notice_because": "This email tells you about a change to your account and cannot be unsubscribed.",
   "email_changed_title": "Your sign-in address has changed",
-  "email_changed_body": "From now on you sign in with {new} instead of {old}. The change comes from the club's membership records. If this is wrong, please contact the club."
+  "email_changed_body": "From now on you sign in with {new} instead of {old}. The change comes from the club's membership records. If this is wrong, please contact the club.",
+  "login_title": "Your sign-in link",
+  "login_body": "Use the button to sign in. Or enter this code: {code}\n\nThe link and code are valid for 15 minutes and only once. If you did not request a sign-in, ignore this email.",
+  "login_open": "Sign in",
+  "login_because": "You are receiving this email because someone requested a sign-in with your address."
 }

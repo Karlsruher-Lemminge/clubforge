@@ -8,6 +8,7 @@ Zitadel ist das lokale (Volume zitadel-bootstrap im Test-Container)."""
 import dataclasses
 import io
 import json
+import os
 import zipfile
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -16,11 +17,13 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import club_config, lifecycle, markdown, member_sync, privacy
+from clubforge import club_config, files, lifecycle, markdown, member_sync, privacy
 from clubforge.auth import Principal, create_session
+from clubforge.config import settings
 from clubforge.ids import stable, uuid7
 from clubforge.member_source import SourceRecord
-from clubforge.zitadel import Zitadel, ZitadelError
+from clubforge.storage import Client
+from clubforge.zitadel import Zitadel, ZitadelError, ZitadelMissing
 
 from .conftest import PERSONAS, token_for
 from .test_chats import cmd, code, ok, one, wait_dispatched
@@ -382,6 +385,29 @@ def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatc
     assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=mid)[0][0] == "done"
 
 
+@pytest.mark.skipif(not settings.s3.enabled, reason="S3 ist im Stack nicht eingerichtet")
+def test_anonymize_with_erase_request_removes_original_images(owner, monkeypatch):
+    """Konto gelöscht: Das Original eines Bildes (F-CHAT-03 AK7) geht sofort mit, auch aus dem Speicher."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid, msg = make_member(owner, "original", inactive_days=1), uuid7()
+    s3, body = Client(timeout=10), (b"x", "image/webp")
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO deletion_request (id, member_id, erase_messages) VALUES (:id, :m, true)"),
+                  {"id": uuid7(), "m": mid})
+        c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :m, 'Foto')"),
+                  {"id": msg, "c": stable("channel", SCHWIMMEN), "m": mid})
+        fid, aid = attach(c, mid, "message", msg)
+        c.execute(text("""UPDATE file SET variants = '["full", "original", "preview"]', original_size = 1,
+                                          original_mime = 'image/jpeg' WHERE id = :f"""), {"f": fid})
+        files._store(fid, {v: body for v in ("full", "original", "preview")})
+        assert s3.exists(files.object_key(fid, "original"))
+        overdue(c, mid)
+        lifecycle.anonymize_member(c, mid)
+    assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
+    files.purge_files(only=[fid])  # oder der Worker des Stacks war schneller
+    assert not any(s3.exists(files.object_key(fid, v)) for v in ("full", "original", "preview"))
+
+
 def test_anonymize_with_erase_request_removes_poll_texts(owner, monkeypatch):
     """Art. 17: eigene Umfragen gehen mit der Nachricht, eigene Optionen in fremden Umfragen verlieren den Text."""
     monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
@@ -467,14 +493,15 @@ class FakeZitadel:
 
 
 def test_zitadel_after_the_database_and_retried(owner, monkeypatch):
-    """M1: Erst die Datenbank, dann Zitadel (auch Konten aus identity_override). Scheitert Zitadel, ist die Person
+    """M1: Erst die Datenbank, dann Zitadel (auch Konten aus member_identity). Scheitert Zitadel, ist die Person
     trotzdem anonymisiert; offene Konflikte `provisioning` merken die Konten, ein späterer Lauf löscht sie."""
     monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
     mid = make_member(owner, "zitadel-spaeter", inactive_days=1)
     subs = {f"pytest-sub-{mid}", f"pytest-override-{mid}"}
     with owner.begin() as c:
         c.execute(text("UPDATE member SET zitadel_sub = :s WHERE id = :m"), {"s": f"pytest-sub-{mid}", "m": mid})
-        c.execute(text("INSERT INTO identity_override (zitadel_sub, member_id, by_admin) VALUES (:s, :m, :a)"),
+        c.execute(text("""INSERT INTO member_identity (id, provider, subject, member_id, origin, by_admin)
+                          VALUES (gen_random_uuid(), 'zitadel', :s, :m, 'admin', :a)"""),
                   {"s": f"pytest-override-{mid}", "m": mid, "a": ADA})
     later = datetime.now(UTC) + timedelta(days=31)  # der laufende Worker hält die Person noch nicht für fällig
     assert lifecycle.anonymize_due(later, only=[mid], z=FakeZitadel(fail=True)) == 1
@@ -490,7 +517,46 @@ def test_zitadel_after_the_database_and_retried(owner, monkeypatch):
     assert pending() == set() and set(ok.deleted) <= subs
 
 
+def test_without_zitadel_pending_deletions_close(owner, monkeypatch):
+    """Instanz ohne Zitadel (Profil aus, SPEC-anmeldung § 7): vorgemerkte Konten gibt es nicht mehr zu löschen; der
+    Konflikt schließt, statt stündlich zu warnen. Ein gewöhnlicher Fehler hält ihn dagegen offen (Test oben)."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid = make_member(owner, "ohne-zitadel", inactive_days=1)
+    sub = f"pytest-off-{mid}"
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET zitadel_sub = :s WHERE id = :m"), {"s": sub, "m": mid})
+    later = datetime.now(UTC) + timedelta(days=31)
+    assert lifecycle.anonymize_due(later, only=[mid], z=FakeZitadel(fail=True)) == 1
+
+    def missing():
+        raise ZitadelMissing("Zitadel ist aus")
+
+    monkeypatch.setattr(lifecycle, "Zitadel", missing)
+    lifecycle.delete_zitadel_accounts()
+    row = q(owner, """SELECT resolved_at IS NOT NULL, detail FROM sync_conflict WHERE kind = 'provisioning'
+                      AND zitadel_sub = :s""", s=sub)[0]
+    assert row[0] and "kein Zitadel" in row[1]
+
+
+def test_zitadel_off_follows_the_profile_not_the_volume(monkeypatch):
+    """Nach dem Abschalten liegen oidc.json und admin.pat noch im Volume; maßgeblich ist das Compose-Profil."""
+    from clubforge import auth as auth_mod
+    from clubforge import login_branding, login_broker
+    from clubforge import zitadel as zitadel_mod
+
+    off = dataclasses.replace(zitadel_mod.settings, compose_profiles="s3")
+    for mod in (zitadel_mod, auth_mod, login_branding, login_broker):
+        monkeypatch.setattr(mod, "settings", off)
+    with pytest.raises(ZitadelMissing):
+        Zitadel()
+    assert login_broker._zitadel_cfg() is None
+    assert login_branding._token() is None
+    assert dataclasses.replace(off, compose_profiles="s3,zitadel").zitadel_enabled
+
+
 def test_anonymize_due_deletes_the_zitadel_account(owner, monkeypatch):
+    if not os.path.exists("/zitadel/bootstrap/admin.pat"):
+        pytest.skip("ohne Zitadel (Compose-Profil zitadel)")
     monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
     mid = make_member(owner, "zitadel")
     mail = q(owner, "SELECT email FROM member WHERE id = :m", m=mid)[0][0]
@@ -700,6 +766,20 @@ def test_export_lists_own_files_without_contents(owner):
     assert "dateien.json" in readme and "ohne Inhalt" in readme
 
 
+def test_export_lists_own_login_identities(owner):
+    mid = make_member(owner, "anmeldewege")
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO member_identity (id, provider, subject, member_id, email, origin)
+                          VALUES (gen_random_uuid(), 'zitadel', :s, :m, 'paula@example.net', 'login')"""),
+                  {"s": f"pytest-exp-{mid}", "m": mid})
+    with owner.connect() as c:
+        files = lifecycle.build_export(c, mid)
+    ways = files["profil.json"]["anmeldewege"]
+    assert [(w["provider"], w["subject"], w["origin"]) for w in ways] == [("zitadel", f"pytest-exp-{mid}", "login")]
+    with owner.connect() as c:
+        assert f"pytest-exp-{mid}" not in json.dumps(lifecycle.build_export(c, TOM)["profil.json"], default=str)
+
+
 def test_export_zip_builds_without_optional_tables(owner):
     with owner.connect() as c:
         files = lifecycle.build_export(c, TOM)
@@ -807,8 +887,24 @@ def test_markdown_light_is_escaped_html():
     assert 'href="mailto:info@example.org"' in html
     assert "javascript:" not in html and "data:" not in html and "<b>" not in html
     # bleibt linear bei ungünstigem Text (wie plain_text und core)
-    for unit in ("[", "*a", "_a", "[a](", "**"):
+    for unit in ("[", "*a", "_a", "[a](", "**", "http://a)", "http://a(", "http://("):
         markdown.to_html(unit * 10000)
+
+
+def test_bare_urls_like_the_app():
+    """Dieselben Fälle wie `splitLinks` in packages/core/src/markdown.test.ts: Server und App finden denselben Link."""
+    def links(s: str) -> list[str]:
+        return list(markdown.bare_urls(s))
+
+    assert links("Siehe https://example.org/a, https://example.org/b. Und https://example.org/c?") == [
+        "https://example.org/a", "https://example.org/b", "https://example.org/c"]
+    assert links("(siehe https://example.org/a)") == ["https://example.org/a"]
+    assert links("(https://example.org/wiki/Lauf_(Sport)).") == ["https://example.org/wiki/Lauf_(Sport)"]
+    assert links("„https://example.org/a“ <https://example.org/b> https://example.org/c(") == [
+        "https://example.org/a", "https://example.org/b", "https://example.org/c"]
+    assert links("https://maps.example.org/@49.0,8.4,15z Https://example.org") == [
+        "https://maps.example.org/@49.0,8.4,15z", "Https://example.org"]
+    assert links("javascript:alert(1) www.example.org xhttps://example.org https:// https://)") == []
 
 
 def test_legal_start_values_come_from_the_environment(monkeypatch):

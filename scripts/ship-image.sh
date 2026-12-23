@@ -6,7 +6,7 @@
 #   scripts/ship-image.sh <ssh-ziel> [tag]
 #
 # Tag ohne Angabe: <VERSION>-<commit>, z. B. 0.4.0-3b62530; das Image heißt wie das veröffentlichte
-# (cygnusbn/clubforge), damit compose.yaml auf dem Host nur den Tag ändert. Dort dann ohne `pull` starten
+# (clubforgeapp/clubforge), damit compose.yaml auf dem Host nur den Tag ändert. Dort dann ohne `pull` starten
 # (`docker compose up -d`), sonst sucht Compose den Tag bei Docker Hub. Port-Knocking o. Ä. vorher selbst erledigen.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,7 +15,7 @@ target=${1:?ssh-Ziel fehlt, z. B. root@host.example.org}
 version=$(cat VERSION)
 commit=$(git rev-parse --short HEAD)
 tag=${2:-$version-$commit}
-image=cygnusbn/clubforge:$tag
+image=clubforgeapp/clubforge:$tag
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "Achtung: ungespeicherte Änderungen werden mitgebaut ($commit ist nicht der ganze Stand)" >&2
 fi
@@ -40,4 +40,4 @@ got=$(docker run --rm --platform "$platform" --entrypoint cat "$image" /opt/club
 
 echo "Lade $image nach $target"
 docker save "$image" | gzip -1 | remote 'gunzip | docker load'
-echo "Fertig: auf $target in compose.yaml cygnusbn/clubforge:$tag eintragen, dann docker compose up -d (ohne pull)"
+echo "Fertig: auf $target in compose.yaml clubforgeapp/clubforge:$tag eintragen, dann docker compose up -d (ohne pull)"

@@ -28,7 +28,7 @@ export const APP_BUILD = process.env.EXPO_PUBLIC_BUILD || '';
  * „Quelltext wird mit dem Pilot veröffentlicht“. Zum Einschalten hier die Adresse eintragen (oder EXPO_PUBLIC_SOURCE_URL).
  */
 export const SOURCE_URL = process.env.EXPO_PUBLIC_SOURCE_URL || '';
-export const PROJECT_URL = 'https://cygnusb.github.io/clubforge-site/';
+export const PROJECT_URL = 'https://karlsruher-lemminge.github.io/clubforge-site/';
 export const LICENSE_NAME = 'AGPL-3.0-or-later';
 
 /**

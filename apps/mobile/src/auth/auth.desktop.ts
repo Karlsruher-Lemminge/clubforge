@@ -1,17 +1,16 @@
 /**
- * Desktop-App: Anmeldung wie in der Handy-App (auth.native.ts, SPEC-v2 § 3.5): PKCE im System-Browser direkt gegen
- * den OIDC-Dienst des Vereins, Rückleitung über den Deep Link `org.clubforge.app:/oauth/<host>`, danach tauscht die API
- * das ID-Token gegen eine eigene Sitzung mit rotierendem Refresh-Token. Das Token liegt im Schlüsselbund des Systems.
- * Rotation strikt single-flight wie nativ (Reuse-Detection beendet sonst die Sitzung).
+ * Desktop-App: Anmeldung wie in der Handy-App (auth.native.ts, SPEC-anmeldung § 4): Start im System-Browser über den
+ * Server, Rückleitung über den Deep Link `org.clubforge.app:/oauth/<host>` mit Einmal-Code, den die App mit ihrem
+ * PKCE-Prüfwert einlöst. Das Refresh-Token liegt im Schlüsselbund des Systems. Rotation strikt single-flight wie nativ
+ * (Reuse-Detection beendet sonst die Sitzung).
  */
-import { type AccessToken, type ClubManifest, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
+import { type AccessToken, base64Url, nativeRedirectMatches, nativeRedirectUri } from '@clubforge/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import * as AuthSession from 'expo-auth-session';
 
-import { refreshKey } from '../clubs/keys';
-import { APP_VERSION } from '../config';
+import { pendingKey, refreshKey } from '../clubs/keys';
 import { onDeepLink, secrets } from '../desktop/bridge';
+import { broker, type NativeSession, post } from './broker';
 import { loginErrorText } from './messages';
 import { type AuthClient, type AuthTarget, fetchJson } from './types';
 
@@ -25,13 +24,9 @@ export const desktopPlatform = (): string => (/Windows/.test(navigator.userAgent
  * Öffnet den Login im System-Browser und wartet auf die Rückleitung. Kommt die Person ohne Rückleitung zur App zurück
  * (Browser geschlossen, abgebrochen), gilt das nach kurzer Frist als Abbruch.
  */
-async function prompt(request: AuthSession.AuthRequest, discovery: AuthSession.DiscoveryDocument): Promise<AuthSession.AuthSessionResult> {
-  if (loginOpen) return { type: 'locked' };
+async function openAndWait(startUrl: string, redirectUri: string): Promise<string | null> {
+  if (loginOpen) return null;
   loginOpen = true;
-  const startUrl = await request.makeAuthUrlAsync(discovery).catch((e: unknown) => {
-    loginOpen = false;
-    throw e;
-  });
   const win = getCurrentWindow();
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -39,7 +34,7 @@ async function prompt(request: AuthSession.AuthRequest, discovery: AuthSession.D
     let grace: ReturnType<typeof setTimeout> | null = null;
     let stopFocus: (() => void) | null = null;
     let stopLink: (() => void) | null = null;
-    const finish = (result: AuthSession.AuthSessionResult) => {
+    const finish = (result: string | null) => {
       if (settled) return;
       settled = true;
       if (grace) clearTimeout(grace);
@@ -49,12 +44,9 @@ async function prompt(request: AuthSession.AuthRequest, discovery: AuthSession.D
       resolve(result);
     };
     stopLink = onDeepLink((url) => {
-      if (settled || !nativeRedirectMatches(url, request.redirectUri)) return;
-      const parsed = request.parseReturnUrl(url);
-      // Eine alte Rückleitung (anderer state) ist nicht diese Anmeldung
-      if (parsed.type === 'error' && parsed.error?.code === 'state_mismatch') return;
+      if (settled || !nativeRedirectMatches(url, redirectUri)) return;
       void win.setFocus().catch(() => undefined);
-      finish(parsed);
+      finish(url);
     });
     if (settled) stopLink(); // schon beim Anmelden zugestellt (wartender Link)
     void win
@@ -66,7 +58,7 @@ async function prompt(request: AuthSession.AuthRequest, discovery: AuthSession.D
           return;
         }
         if (!leftApp || settled || grace) return;
-        grace = setTimeout(() => finish({ type: 'cancel' }), RETURN_GRACE_MS);
+        grace = setTimeout(() => finish(null), RETURN_GRACE_MS);
       })
       .then((un) => {
         if (settled) un();
@@ -81,36 +73,6 @@ async function prompt(request: AuthSession.AuthRequest, discovery: AuthSession.D
       reject(err instanceof Error ? err : new Error(loginErrorText('server_unavailable')));
     });
   });
-}
-
-interface NativeSession extends AccessToken {
-  refresh_token: string;
-}
-
-interface AuthConfig {
-  issuer: string;
-  native_client_id: string;
-  native_redirect_uri: string;
-}
-
-async function post<T>(apiUrl: string, path: string, body: unknown, bearer?: string): Promise<{ status: number; body: T }> {
-  const res = await fetch(`${apiUrl}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
-    body: JSON.stringify(body),
-  });
-  return { status: res.status, body: (await res.json().catch(() => ({}))) as T };
-}
-
-async function authConfig(apiUrl: string, manifest: ClubManifest | null, host: string): Promise<AuthConfig> {
-  if (manifest) {
-    return {
-      issuer: manifest.auth.issuer,
-      native_client_id: manifest.auth.client_id_native,
-      native_redirect_uri: nativeRedirectUri({ host, manifest }),
-    };
-  }
-  return (await (await fetch(`${apiUrl}/api/v1/auth/config`)).json()) as AuthConfig;
 }
 
 export function createAuth(target: AuthTarget, onSessionRevoked: () => void): AuthClient {
@@ -151,6 +113,21 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
     return refresh();
   };
 
+  const win = () => getCurrentWindow();
+  const REDIRECT = nativeRedirectUri({ host: target.host, manifest: target.manifest });
+  const PENDING_KEY = pendingKey(target.host);
+  const flow = broker({
+    apiUrl: API_URL,
+    redirectUri: REDIRECT,
+    platform: desktopPlatform(),
+    randomBytes: (n) => crypto.getRandomValues(new Uint8Array(n)),
+    sha256: async (text) => base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))),
+    getPending: () => secrets.get(PENDING_KEY),
+    setPending: (v) => (v === null ? secrets.delete(PENDING_KEY) : secrets.set(PENDING_KEY, v)),
+    openAndWait: (url) => openAndWait(url, REDIRECT),
+    store,
+  });
+
   return {
     apiBase: API_URL,
     getToken,
@@ -160,42 +137,23 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void): Au
       const t = await getToken();
       return t ? { Authorization: `Bearer ${t.token}` } : {};
     },
-    async login() {
-      const unreachable = () => new Error(loginErrorText('server_unavailable'));
-      const cfg = await authConfig(API_URL, target.manifest, target.host).catch(() => Promise.reject(unreachable()));
-      const discovery = await AuthSession.fetchDiscoveryAsync(cfg.issuer).catch(() => Promise.reject(unreachable()));
-      const nonce = crypto.randomUUID();
-      const request = new AuthSession.AuthRequest({
-        clientId: cfg.native_client_id,
-        redirectUri: cfg.native_redirect_uri,
-        scopes: ['openid', 'email', 'profile'],
-        usePKCE: true,
-        extraParams: { nonce, prompt: 'login' },
+    login: (method) => flow.login(method),
+    startEmail: (email) => flow.startEmail(email),
+    verifyEmail: (email, code) => flow.verifyEmail(email, code),
+    listenReturn(onToken, onError) {
+      return onDeepLink((url) => {
+        if (!nativeRedirectMatches(url, REDIRECT)) return;
+        void win().setFocus().catch(() => undefined);
+        flow
+          .complete(url)
+          .then((t) => t && onToken(t))
+          .catch((e: unknown) => onError(String((e as Error)?.message ?? e)));
       });
-      const result = await prompt(request, discovery);
-      if (result.type === 'error') throw new Error(loginErrorText('oidc_error'));
-      if (result.type !== 'success') return null; // abgebrochen: keine Meldung
-      const tokens = await AuthSession.exchangeCodeAsync(
-        {
-          clientId: cfg.native_client_id,
-          code: result.params.code,
-          redirectUri: cfg.native_redirect_uri,
-          extraParams: { code_verifier: request.codeVerifier ?? '' },
-        },
-        discovery,
-      ).catch(() => Promise.reject(new Error(loginErrorText('token_exchange_failed'))));
-      if (!tokens.idToken) throw new Error(loginErrorText('token_exchange_failed'));
-      const res = await post<NativeSession>(API_URL, '/api/v1/auth/native/session', {
-        id_token: tokens.idToken,
-        nonce,
-        platform: desktopPlatform(),
-        app_version: APP_VERSION,
-      }).catch(() => Promise.reject(unreachable()));
-      if (res.status !== 200) {
-        const code = (res.body as unknown as { code?: string }).code;
-        throw new Error(loginErrorText(res.status >= 500 || res.status === 0 ? 'server_unavailable' : code));
-      }
-      return store(res.body);
+    },
+    async linkIdentity(provider) {
+      const t = await getToken();
+      if (!t) return false;
+      return flow.linkIdentity(provider, t.token);
     },
     async logout() {
       const t = current;

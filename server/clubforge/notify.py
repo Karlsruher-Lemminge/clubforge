@@ -26,8 +26,11 @@ log = logging.getLogger("clubforge.notify")
 
 
 def _context(conn: Connection, ids: list[UUID], key: str) -> tuple[set[UUID], dict[UUID, Pref], dict[UUID, Quiet]]:
-    active = {r[0] for r in conn.execute(text("SELECT id FROM member WHERE id = ANY(:i) AND status = 'active'"),
-                                         {"i": ids})}
+    # nie angemeldet und „keine Mails vor der ersten Anmeldung“: gar keine Benachrichtigung (auch keine Glocke, die sich
+    # sonst bis zur ersten Anmeldung stapelt)
+    active = {r[0] for r in conn.execute(text("""SELECT id FROM member WHERE id = ANY(:i) AND status = 'active'
+                                                 AND (first_login_at IS NOT NULL OR NOT :quiet)"""),
+                                         {"i": ids, "quiet": club_config.no_mail_until_login(conn)})}
     prefs = {r.member_id: Pref(r.push, r.mail, r.bell) for r in conn.execute(
         text("SELECT member_id, push, mail, bell FROM notification_pref WHERE member_id = ANY(:i) AND event_type = :k"),
         {"i": ids, "k": key})}

@@ -18,6 +18,9 @@ x-build: &build
 x-db-env: &db-env
   CF_DB_HOST: postgres
   CF_DB_NAME: clubforge
+  # Ob Zitadel läuft, entscheidet das Profil (SPEC-anmeldung § 7), nicht was noch im Volume liegt: Nach dem Abschalten
+  # blieben sonst oidc.json und admin.pat und damit ein toter Anmeldeweg (config.zitadel_enabled)
+  CF_COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
 
 # Object Storage für Anhänge (S3-kompatibel, SPEC.md § 8.7). Ohne CF_S3_ENDPOINT gibt es keine Anhänge, alles andere
 # läuft unverändert. Produktiv Hetzner Object Storage; Demo/Entwicklung der Dienst `s3` (VaultS3, Profil s3) mit
@@ -96,9 +99,12 @@ services:
       retries: 30
       start_period: 20s
 
+  # Zitadel ist optional (Profil zitadel, SPEC-anmeldung § 7): Ohne läuft die Anmeldung über Link per Mail und die
+  # OIDC-Anbieter der Verwaltung. gen-env.sh schaltet es im Testmodus und mit --login ein (COMPOSE_PROFILES).
   # Vor Zitadel bei jedem Start: eigene Postgres-Rolle `zitadel` statt Superuser, Zugang im Volume zitadel-db, Rechte
   # des Volumes zitadel-bootstrap (deploy/postgres/prepare.sh). Einziger Dienst neben postgres mit dessen Passwort.
   prepare:
+    profiles: ["zitadel"]
     image: paradedb/paradedb:0.26.1-pg17@sha256:c1c147499c6649739d7977f1e47db149578c894f35249953acdd7680ccbae75b
     restart: "no"
     entrypoint: ["bash", "/prepare.sh"]
@@ -116,6 +122,7 @@ services:
 
   # Schema von Zitadel anlegen bzw. prüfen (idempotent), als Rolle `zitadel`; danach startet zitadel-api ohne init
   zitadel-init:
+    profiles: ["zitadel"]
     image: ghcr.io/zitadel/zitadel:v4.20.0@sha256:9ea0e9ecfdc43115da871242e40a0320f2ece864c7cd8b5d41a863a7f4902499
     restart: "no"
     command: ["init", "zitadel", "--config", "/zitadel/db/config.yaml"]
@@ -128,6 +135,7 @@ services:
         condition: service_completed_successfully
 
   zitadel-api:
+    profiles: ["zitadel"]
     image: ghcr.io/zitadel/zitadel:v4.20.0@sha256:9ea0e9ecfdc43115da871242e40a0320f2ece864c7cd8b5d41a863a7f4902499
     restart: unless-stopped
     # Masterkey aus der Umgebung statt als Argument (sonst für jeden lokalen Nutzer in `ps` sichtbar)
@@ -136,7 +144,7 @@ services:
     # Projektionen und Caches; großzügig, schützt nur den Host vor einem Ausreißer
     mem_limit: 1g
     environment:
-      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY}
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY:-}
       ZITADEL_PORT: 8080
       # Öffentliche Adresse des Logins (Issuer); hinter einem Reverse-Proxy z. B. login.example.org:443
       ZITADEL_EXTERNALDOMAIN: ${LOGIN_HOST:-${PUBLIC_HOST}}
@@ -145,7 +153,7 @@ services:
       ZITADEL_TLS_ENABLED: "false"
       ZITADEL_FIRSTINSTANCE_ORG_NAME: ${CLUB_NAME:-clubforge}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: zitadel-admin
-      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD:-}
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
       # Dienstkonto mit PAT für die automatische Einrichtung (bootstrap.py)
       ZITADEL_FIRSTINSTANCE_PATPATH: /zitadel/bootstrap/admin.pat
@@ -176,6 +184,7 @@ services:
       start_period: 30s
 
   zitadel-login:
+    profiles: ["zitadel"]
     image: ghcr.io/zitadel/zitadel-login:v4.20.0@sha256:f1abfdf3c5d16eda03cad3b584226207ecc640ca5c679d7c45abbbce7d1d63f0
     restart: unless-stopped
     <<: *hardening
@@ -184,7 +193,7 @@ services:
       ZITADEL_API_URL: http://zitadel-api:8080
       NEXT_PUBLIC_BASE_PATH: /ui/v2/login
       ZITADEL_SERVICE_USER_TOKEN_FILE: /zitadel/bootstrap/login-client.pat
-      ZITADEL_SESSION_COOKIE_SECRET: ${LOGIN_SESSION_COOKIE_SECRET}
+      ZITADEL_SESSION_COOKIE_SECRET: ${LOGIN_SESSION_COOKIE_SECRET:-}
       CUSTOM_REQUEST_HEADERS: Host:${LOGIN_HOST:-${PUBLIC_HOST}},X-Forwarded-Proto:https
     volumes:
       - zitadel-bootstrap:/zitadel/bootstrap:ro
@@ -193,6 +202,7 @@ services:
         condition: service_healthy
 
   zitadel-bootstrap:
+    profiles: ["zitadel"]
     image: python:3.13.8-slim-trixie@sha256:087a9f3b880e8b2c7688debb9df2a5106e060225ebd18c264d5f1d7a73399db0
     restart: "no"
     # oidc.json zusätzlich ins Volume zitadel-oidc: Die API bindet nur dieses ein, nicht die Admin-PAT
@@ -207,7 +217,7 @@ services:
       PUBLIC_HOST: ${PUBLIC_HOST}
       APP_ORIGIN: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
       LOGIN_ORIGIN: ${LOGIN_ORIGIN:-https://${PUBLIC_HOST}:${LOGIN_PORT}}
-      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD}
+      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD:-}
       # false im Produktivbetrieb: keine fiktiven Testpersonen in Zitadel anlegen
       BOOTSTRAP_TEST_USERS: ${BOOTSTRAP_TEST_USERS:-true}
       NATIVE_REDIRECT_URI: ${NATIVE_REDIRECT_URI:-}
@@ -362,8 +372,10 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      # nur mit Profil zitadel (schreibt oidc.json); ohne startet die API trotzdem
       zitadel-bootstrap:
         condition: service_completed_successfully
+        required: false
 
   worker:
     image: *image
@@ -630,7 +642,7 @@ services:
     image: clubforge-e2e:dev
     environment:
       CF_BASE_URL: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}
-      CF_TEST_PASSWORD: ${TEST_USER_PASSWORD}
+      CF_TEST_PASSWORD: ${TEST_USER_PASSWORD:-}
       # Nur für Tests, die Zeit überspringen müssen (z. B. Nachricht auf „abgelaufen“ setzen, F-CHAT-09)
       CF_E2E_DB_URL: postgres://cf_owner:${CF_OWNER_PASSWORD}@postgres:5432/clubforge
       # Mails des Testsystems (Mailpit-API), für den Mail-Weg

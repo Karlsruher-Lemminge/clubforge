@@ -55,3 +55,5 @@ export const RouteIcon = i(L.Route);
 export const ImageIcon = i(L.Image);
 export const Shield = i(L.Shield);
 export const Hash = i(L.Hash);
+export const Mail = i(L.Mail);
+export const KeyRound = i(L.KeyRound);

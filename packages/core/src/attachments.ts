@@ -6,7 +6,7 @@ import { type Locale, type Msg, msg, translate } from './i18n';
 
 export type AttachmentOwner = 'event' | 'occurrence' | 'message' | 'news_post' | 'member';
 export type AttachmentKind = 'image' | 'file' | 'gpx';
-/** Bild: `preview` (≤ 512 px) und `full` (≤ 2048 px); Profilbild: `128` und `512`; Datei/GPX: `full`. */
+/** Bild: `preview` (≤ 512 px) und `full` (≤ 2048 px, beim Herunterladen das Original, falls behalten); Profilbild: `128` und `512`; Datei/GPX: `full`. */
 export type FileVariant = 'full' | 'preview' | '512' | '128';
 
 /** Antwort von `POST /api/v1/files` */
@@ -19,6 +19,8 @@ export interface UploadResult {
   width: number | null;
   height: number | null;
   has_preview: boolean;
+  /** Größe des behaltenen Originals (`original=1`); null oder fehlend: Der Server hat nur das verkleinerte Bild. */
+  original_size?: number | null;
   /** Die GPX-Datei enthielt Zeitstempel (aufgezeichnete Aktivität); der Server hat sie entfernt (F-EVT-11 AK5). */
   had_timestamps: boolean;
   route: null | {
@@ -36,6 +38,7 @@ export interface UploadResult {
 export const ATTACH_LIMITS = {
   fileBytes: 20 * 1024 * 1024,
   imageBytes: 10 * 1024 * 1024,
+  imagePixels: 25_000_000,
   message: 10,
   occurrence: 10,
   occurrenceGpx: 5,
@@ -94,18 +97,131 @@ export function fitWithin(width: number, height: number, max = HEIC_MAX_SIDE): {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-/** `IMG_0001.HEIC` → `IMG_0001.jpg` */
-export function jpegName(name: string): string {
+/** `IMG_0001.HEIC` → `IMG_0001.jpg`, für andere Formate mit `ext` */
+export function jpegName(name: string, ext = 'jpg'): string {
   const stem = name.replace(/\.[^./\\]*$/, '');
-  return `${stem || 'image'}.jpg`;
+  return `${stem || 'image'}.${ext}`;
 }
 
-/** Hinweis zu einer Datei, die der Server sicher abweisen würde; null = in Ordnung. */
-export function checkUploadSize(name: string, size: number, mime?: string | null): Msg | null {
+// ------------------------------------------------------------------------------------------------- Verkleinern (Web)
+
+/**
+ * Bilder vor dem Hochladen verkleinern: Der Server speichert ohnehin höchstens `side` Pixel. `sourcePixels` und
+ * `sourceBytes` begrenzen, was die App überhaupt dekodiert (4 Byte je Pixel, sonst stürzt der Browser auf Handys ab);
+ * bis `keepBytes` bleibt ein passendes Bild unverändert, das schont Text in Bildschirmfotos.
+ */
+export const SHRINK = { side: 2048, sourcePixels: 64_000_000, sourceBytes: 100 * 1024 * 1024, keepBytes: 1024 * 1024 } as const;
+
+/**
+ * Breite und Höhe aus dem Dateikopf (PNG, GIF, WebP, JPEG), ohne zu dekodieren; null = unbekannt. Bei JPEG steht das
+ * Maß hinter EXIF und Farbprofil, dafür braucht es die ersten paar Hundert KB.
+ */
+export function imageSize(b: Uint8Array): { width: number; height: number } | null {
+  const ascii = (from: number, to: number) => String.fromCharCode(...b.subarray(from, to));
+  const be = (i: number) => (b[i] << 8) | b[i + 1];
+  const le = (i: number) => b[i] | (b[i + 1] << 8);
+  const dims = (width: number, height: number) => (width > 0 && height > 0 ? { width, height } : null);
+  if (b.length >= 24 && b[0] === 0x89 && ascii(1, 4) === 'PNG') return dims(be(16) * 65536 + be(18), be(20) * 65536 + be(22));
+  if (b.length >= 10 && ascii(0, 4) === 'GIF8') return dims(le(6), le(8));
+  if (b.length >= 30 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') {
+    const kind = ascii(12, 16);
+    if (kind === 'VP8X') return dims(1 + le(24) + (b[26] << 16), 1 + le(27) + (b[29] << 16));
+    if (kind === 'VP8 ') return dims(le(26) & 0x3fff, le(28) & 0x3fff);
+    if (kind === 'VP8L') return dims(1 + (le(21) & 0x3fff), 1 + ((le(22) >> 6) | ((b[24] & 0x0f) << 10)));
+    return null;
+  }
+  if (b[0] !== 0xff || b[1] !== 0xd8) return null;
+  for (let i = 2; i + 9 < b.length; ) {
+    if (b[i] !== 0xff) return null;
+    const marker = b[i + 1];
+    if (marker === 0xff) i++; // Füllbyte
+    else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return dims(be(i + 7), be(i + 5));
+    else i += 2 + Math.max(2, be(i + 2));
+  }
+  return null;
+}
+
+/** Muss das Bild vor dem Hochladen verkleinert oder neu kodiert werden? Unbekanntes Maß: nur nach der Dateigröße. */
+export const needsShrink = (bytes: number, size: { width: number; height: number } | null): boolean =>
+  bytes > SHRINK.keepBytes || (!!size && Math.max(size.width, size.height) > SHRINK.side);
+
+// ------------------------------------------------------------------------------------------------- Originalgröße
+
+/** Gibt es für dieses Bild den Schalter „Originalgröße“? HEIC nimmt der Server nicht an, ein GIF behält er nicht. */
+export const offersOriginal = (name: string, mime?: string | null): boolean =>
+  looksLikeImage(name, mime) && !isHeic(name, mime) && mime !== 'image/gif' && !/\.gif$/i.test(name);
+
+/**
+ * Warum das Bild nicht in Originalgröße geht (dann bleibt es beim verkleinerten); null = in Ordnung. `head` sind die
+ * ersten Bytes wie bei `imageSize`; ohne sie prüft die Pixel nur der Server.
+ */
+export function originalProblem(bytes: number, head?: Uint8Array | null): Msg | null {
+  if (head && isHeifHeader(head)) return msg('attachments.err.originalFormat');
+  const size = head ? imageSize(head) : null;
+  if (bytes > ATTACH_LIMITS.imageBytes || (size && size.width * size.height > ATTACH_LIMITS.imagePixels)) return msg('attachments.err.originalTooBig');
+  return null;
+}
+
+// ------------------------------------------------------------------------------------------------- Prüfen vorab
+
+const VIDEO_EXT = /\.(mp4|m4v|mov|webm|avi|mkv|3gp)$/i;
+
+/** Dateiarten, die der Server sicher abweist; bei Unklarem entscheidet er (er prüft den Inhalt, nicht den Namen). */
+export function checkUploadType(name: string, mime?: string | null): Msg | null {
+  if (/^video\//.test(mime ?? '') || VIDEO_EXT.test(name)) return msg('attachments.err.video');
+  if (looksLikeImage(name, mime) || /\.gpx$/i.test(name) || /^text\/xml/.test(mime ?? '')) return null;
+  return /^(audio|image|text)\//.test(mime ?? '') ? msg('attachments.err.type') : null;
+}
+
+/**
+ * Hinweis zu einer Datei, die der Server sicher abweisen würde; null = in Ordnung. `imageMax` ist größer, solange das
+ * Bild noch verkleinert wird.
+ */
+export function checkUploadSize(name: string, size: number, mime?: string | null, imageMax: number = ATTACH_LIMITS.imageBytes): Msg | null {
   if (size <= 0) return msg('attachments.err.empty');
-  if (looksLikeImage(name, mime) && size > ATTACH_LIMITS.imageBytes) return msg('attachments.err.imageTooBig');
+  if (looksLikeImage(name, mime)) return size > imageMax ? msg('attachments.err.imageTooBig', { max: Math.round(imageMax / 1024 / 1024) }) : null;
   if (size > ATTACH_LIMITS.fileBytes) return msg('attachments.err.fileTooBig');
   return null;
+}
+
+// ------------------------------------------------------------------------------------------------- Einfügen
+
+/** So nennen Browser ein Bild aus der Zwischenablage, das keine Datei war (Bildschirmfoto, „Bild kopieren“). */
+const NAMELESS_IMAGE = /^image\.(png|jpe?g|webp|gif|bmp|tiff?)$/i;
+
+/**
+ * Dateien oder Text einfügen? Word, Excel und Notizen legen zum Text ein Bild davon dazu, dann zählt der Text. Beim
+ * Kopieren einer Datei steht dagegen oft ihr Name als Text dabei, bei „Bild kopieren“ manchmal die Adresse.
+ */
+export function pasteAsFiles(files: readonly { name: string }[], text: string): boolean {
+  if (!files.length) return false;
+  const s = text.trim();
+  return !s || !files.every((f) => NAMELESS_IMAGE.test(f.name)) || files.some((f) => f.name === s) || /^https?:\/\/\S+$/i.test(s);
+}
+
+/** `image.png` → „Bild-2026-12-22-143005.png“ (Ortszeit), damit mehrere eingefügte Bilder unterscheidbar bleiben. */
+export function pastedName(name: string, label: string, now: Date): string {
+  if (name && !NAMELESS_IMAGE.test(name)) return name;
+  const p = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+  return `${label}-${stamp}${/\.[^.]+$/.exec(name)?.[0].toLowerCase() ?? ''}`;
+}
+
+/** Höchstens `max` Aufgaben gleichzeitig, der Rest wartet in der Reihenfolge. */
+export function limiter(max: number): <T>(job: () => Promise<T>) => Promise<T> {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async (job) => {
+    if (running >= max) await new Promise<void>((go) => waiting.push(go));
+    else running++;
+    try {
+      return await job();
+    } finally {
+      const next = waiting.shift(); // der Platz geht direkt weiter
+      if (next) next();
+      else running--;
+    }
+  };
 }
 
 /**

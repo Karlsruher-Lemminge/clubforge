@@ -51,7 +51,7 @@ für alle: [Wartung und Hinweise](wartung.md).
 Ein normales `update.sh`. Neu und optional:
 
 - **Eigene Schrift des Vereins** über `CLUB_CUSTOM_FONT_*` (siehe `deploy/gen-env.sh`): Dateien je Schnitt als `.woff2`
-  und `.ttf` unter `deploy/branding/fonts` (von Git ignoriert, Lizenz nur für diesen Verein), danach in der Verwaltung
+  und `.ttf` unter `deploy/branding/fonts` (von Git ignoriert: die Schrift gehört dem Verein, nicht ins gemeinsame Image), danach in der Verwaltung
   unter Verein › Marke wählbar. `update.sh` übernimmt `compose.yaml` (Variablen im Dienst `api`) und die Caddyfiles
   (`font-src 'self'` für `/datenschutz` und `/konto-loeschen`). Für die Anmeldeseite `BRAND_FONT=fonts/<schnitt>.ttf`.
 

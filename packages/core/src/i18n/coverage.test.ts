@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { AUTH_EMAIL_SOURCES, AUTH_PROVIDER_REASONS, AUTH_TEMPLATES } from '../auth-flow';
 import { MODULES, TERM_KEYS } from '../club-config';
 import { CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, RUN_STATUSES } from '../member-source';
 import { REPORT_REASONS } from '../moderation';
@@ -91,6 +92,10 @@ describe('Katalog deckt den Code ab', () => {
       ...CHANGE_FIELDS.map((s) => `admin.ms.field.${s}`),
       ...['going', 'maybe', 'declined', 'waitlist'].map((s) => `calendar.status.${s}`),
       ...RANGE_PRESETS.map((p) => `search.preset.${p}`),
+      ...AUTH_TEMPLATES.map((k) => `admin.auth.template.${k}`),
+      'admin.auth.template.email',
+      ...AUTH_EMAIL_SOURCES.map((k) => `admin.auth.source.${k}`),
+      ...AUTH_PROVIDER_REASONS.map((k) => `admin.auth.reason.${k}`),
     ];
     expect(missing(keys)).toEqual([]);
   });

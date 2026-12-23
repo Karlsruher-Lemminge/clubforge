@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>{{ texts.title }} – {{ club }}</title>
+<style>
+  :root { --bg: #f4f7fb; --card: #ffffff; --text: #021934; --muted: #4a5b73; --line: #dde5ef; --primary: {{ primary }}; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #021934; --card: #0b2747; --text: #eef3f9; --muted: #a9b8cc; --line: #1d3a5e; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 17px/1.55 {% if font_family %}"{{ font_family }}", {% endif %}Lato, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 28rem; margin: 0 auto; padding: 48px 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .club { color: var(--muted); margin: 0 0 16px; font-size: 0.95rem; }
+  h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 8px; }
+  p { margin: 0 0 16px; }
+  .button { display: block; width: 100%; box-sizing: border-box; text-align: center; background: var(--primary);
+            color: #fff; border: 0; border-radius: 8px; padding: 14px 20px; font: inherit; font-weight: 700;
+            text-decoration: none; cursor: pointer; }
+  .button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  .hint { color: var(--muted); font-size: 0.9rem; margin: 16px 0 0; }
+  {% if font_css %}{{ font_css|safe }}{% endif %}
+</style>
+</head>
+<body>
+<main>
+<div class="card" data-kind="{{ kind }}">
+<p class="club">{{ club }}</p>
+<h1>{{ texts.title }}</h1>
+<p>{{ texts.body }}</p>
+{% if kind in ('confirm', 'confirm_app') %}
+<form method="post" action="/api/v1/auth/email/link">
+  <input type="hidden" name="t" value="{{ token }}">
+  <button class="button" type="submit" id="login-confirm">{{ texts.button }}</button>
+</form>
+{% if kind == 'confirm_app' %}<p class="hint">{{ code_hint }}</p>{% endif %}
+{% elif kind == 'open_app' %}
+<a class="button" id="login-open-app" href="{{ app_url }}">{{ texts.button }}</a>
+{% endif %}
+</div>
+</main>
+</body>
+</html>

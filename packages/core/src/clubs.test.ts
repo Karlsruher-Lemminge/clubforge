@@ -48,7 +48,13 @@ const raw = () => ({
     dark: { primary: '#88ccaa', navy: '#05140a', accent: '#88ccaa', signal: '#ff8a4c', background: '#0a2a14' },
   },
   terms: { de: { 'group.one': 'Gruppe', 'group.other': 'Gruppen' } },
-  auth: { issuer: 'https://login.rcb.example.org', client_id_native: 'abc', redirect_uri_native: 'org.clubforge.app:/oauth/rcb.example.org' },
+  auth: {
+    methods: [
+      { id: 'google', type: 'oidc', label: 'Mit Google anmelden', icon: 'google' },
+      { id: 'email', type: 'email', label: 'Link per Mail', icon: 'mail' },
+    ] as unknown[],
+    redirect_uri_native: 'org.clubforge.app:/oauth/rcb.example.org',
+  },
   endpoints: { api: 'https://rcb.example.org/api/v1', sync: 'https://sync.rcb.example.org' },
   modules: ['events', 'chat'],
 });
@@ -101,7 +107,7 @@ describe('parseManifest', () => {
     expect(m.club.name).toBe('Radtreff Beispiel');
     expect(m.theme.light.primary).toBe('#117733');
     expect(m.theme.dark.background).toBe('#0a2a14');
-    expect(m.auth.client_id_native).toBe('abc');
+    expect(m.auth.methods.map((x) => x.id)).toEqual(['google', 'email']);
     expect(m.modules).toEqual(['events', 'chat']);
     expect(apiBase(m)).toBe('https://rcb.example.org');
   });
@@ -200,11 +206,26 @@ describe('parseManifest', () => {
     const noName = raw();
     (noName.club as Record<string, unknown>).name = '';
     expect(code(() => parseManifest(noName, '0.1.0'))).toBe('invalid_manifest');
-    const noClient = raw();
-    (noClient.auth as Record<string, unknown>).client_id_native = undefined;
-    expect(code(() => parseManifest(noClient, '0.1.0'))).toBe('invalid_manifest');
     const noEndpoints = { ...raw(), endpoints: undefined };
     expect(code(() => parseManifest(noEndpoints, '0.1.0'))).toBe('invalid_manifest');
+  });
+
+  it('liest nur gültige Anmeldewege; ältere Manifeste ohne Wege bleiben lesbar', () => {
+    const r = raw();
+    r.auth.methods = [
+      { id: 'google', type: 'oidc', label: 'Google', icon: 'google' },
+      { id: 'Böse', type: 'oidc', label: 'x' },
+      { id: 'saml', type: 'saml', label: 'SAML' },
+      { id: 'ms', type: 'oidc', label: 'Microsoft', icon: 'unbekannt' },
+      'kaputt',
+    ];
+    expect(parseManifest(r, '0.1.0').auth.methods).toEqual([
+      { id: 'google', type: 'oidc', label: 'Google', icon: 'google' },
+      { id: 'ms', type: 'oidc', label: 'Microsoft', icon: 'key' },
+    ]);
+    const old = raw() as Record<string, unknown>;
+    old.auth = { issuer: 'https://login.rcb.example.org', client_id_native: 'abc', redirect_uri_native: null };
+    expect(parseManifest(old, '0.1.0').auth.methods).toEqual([]);
   });
 
   it('liest das Push-Gateway der Desktop-App, ohne den Verein an einem unsicheren Wert scheitern zu lassen', () => {
@@ -231,7 +252,6 @@ describe('parseManifest', () => {
     for (const patch of [
       (r: ReturnType<typeof raw>) => (r.endpoints.api = 'http://rcb.example.org/api/v1'),
       (r: ReturnType<typeof raw>) => (r.endpoints.sync = 'http://sync.rcb.example.org'),
-      (r: ReturnType<typeof raw>) => (r.auth.issuer = 'http://login.rcb.example.org'),
       (r: ReturnType<typeof raw>) => (r.club.logo = 'http://rcb.example.org/logo.svg'),
       (r: ReturnType<typeof raw>) => (r.club.favicon = 'javascript:alert(1)'),
       (r: ReturnType<typeof raw>) => (r.club.wordmark.dark = 'javascript:alert(1)'),

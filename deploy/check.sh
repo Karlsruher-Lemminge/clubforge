@@ -28,7 +28,8 @@ bad() { printf '  [FEHLER]  %s\n' "$*"; fails=$((fails + 1)); }
 hint() { printf '  [WARNUNG] %s\n' "$*"; warns=$((warns + 1)); }
 section() { printf '\n%s\n' "$*"; }
 
-app="$(app_origin)" sync="$(sync_origin)" login="$(login_origin)"
+app="$(app_origin)" sync="$(sync_origin)" login=""
+! zitadel_on || login="$(login_origin)"
 host_of() { local h="${1#*://}"; h="${h%%/*}"; printf '%s' "${h%%:*}"; }
 port_of() { local h="${1#*://}"; h="${h%%/*}"; case "$h" in *:*) printf '%s' "${h##*:}" ;; *) printf '443' ;; esac; }
 app_h="$(host_of "$app")" sync_h="$(host_of "$sync")" login_h="$(host_of "$login")"
@@ -69,13 +70,16 @@ run_img="$(dc ps --format '{{.Image}}' api 2>/dev/null | head -n 1)"
 [ -z "$run_img" ] || ok "api läuft mit $run_img"
 
 section "Dienste ($(project))"
-want="postgres zitadel-api zitadel-login powersync api worker pdfrender caddy"
+want="postgres powersync api worker pdfrender caddy"
+! zitadel_on || want="$want zitadel-api zitadel-login"
 case ",$(envget COMPOSE_PROFILES)," in *,s3,*) want="$want s3" ;; esac
 running="$(dc ps --status running --services 2>/dev/null)"
 for s in $want; do
 	if printf '%s\n' "$running" | grep -qx "$s"; then ok "$s läuft"; else bad "$s läuft nicht (docker compose ps -a in deploy/)"; fi
 done
-for s in migrate prepare zitadel-init zitadel-bootstrap; do
+once="migrate"
+! zitadel_on || once="$once prepare zitadel-init zitadel-bootstrap"
+for s in $once; do
 	st="$(dc ps -a --format '{{.Service}} {{.State}} {{.ExitCode}}' 2>/dev/null | awk -v s="$s" '$1==s')"
 	case "$st" in
 	*"exited 0") ok "$s: einmaliger Lauf erfolgreich" ;;
@@ -90,7 +94,7 @@ if [ "$do_dns" = 1 ] && [ -z "${CHECK_RESOLVE_IP:-}" ]; then
 	srv6="$(curl -6 -sS -m 6 https://api64.ipify.org 2>/dev/null || true)"
 	[[ "$srv6" == *:* ]] || srv6=""
 	[ -n "$srv4" ] || hint "Eigene IPv4-Adresse nicht ermittelbar (kein Zugriff auf api.ipify.org); Vergleich entfällt"
-	for h in "$app_h" "$sync_h" "$login_h"; do
+	for h in "$app_h" "$sync_h" ${login_h:+"$login_h"}; do
 		a="$(getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')"
 		aaaa="$(getent ahostsv6 "$h" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')"
 		if [ -z "$a" ] && [ -z "$aaaa" ]; then bad "$h: kein DNS-Eintrag"; continue; fi
@@ -109,7 +113,7 @@ if [ "$do_dns" = 1 ] && [ -z "${CHECK_RESOLVE_IP:-}" ]; then
 fi
 
 section "Zertifikat"
-for o in "$app" "$sync" "$login"; do
+for o in "$app" "$sync" ${login:+"$login"}; do
 	h="$(host_of "$o")"
 	[ -z "${seen:-}" ] || case " $seen " in *" $h "*) continue ;; esac
 	seen="${seen:-} $h"
@@ -152,11 +156,19 @@ case "$code" in
 *) bad "Version: Antwort $code" ;;
 esac
 probe "Sync (${sync})" "$sync/probes/liveness" '2[0-9][0-9]|404'
-probe "Anmeldung (${login}/ui/v2/login/)" "$login/ui/v2/login/" '200|30[0-9]'
-if probe "OIDC-Konfiguration" "$login/.well-known/openid-configuration" '200'; then
-	iss="$(sed -n 's/.*"issuer"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$body" | head -n 1)"
-	if [ "${iss%/}" = "${login%/}" ]; then ok "Aussteller (issuer) stimmt: $iss"
-	else bad "Aussteller $iss weicht von $login ab (Zitadel-Domain wird bei der ersten Initialisierung festgelegt)"; fi
+if [ -n "$login" ]; then
+	probe "Anmeldung (${login}/ui/v2/login/)" "$login/ui/v2/login/" '200|30[0-9]'
+	if probe "OIDC-Konfiguration" "$login/.well-known/openid-configuration" '200'; then
+		iss="$(sed -n 's/.*"issuer"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$body" | head -n 1)"
+		if [ "${iss%/}" = "${login%/}" ]; then ok "Aussteller (issuer) stimmt: $iss"
+		else bad "Aussteller $iss weicht von $login ab (Zitadel-Domain wird bei der ersten Initialisierung festgelegt)"; fi
+	fi
+fi
+# Anmeldewege der Instanz (SPEC-anmeldung): ohne einen nutzbaren Weg kommt niemand hinein
+if probe "Anmeldewege" "$app/api/v1/auth/config" '200'; then
+	ids="$(grep -o '"id"[[:space:]]*:[[:space:]]*"[a-z0-9-]*"' "$body" | sed 's/.*"\([a-z0-9-]*\)"$/\1/' | tr '\n' ' ')"
+	if [ -n "$ids" ]; then ok "Anmeldewege: $ids"
+	else bad "Kein Anmeldeweg nutzbar (Mailversand einrichten: CF_SMTP_HOST, oder einen Anbieter unter Verwaltung › Anmeldung)"; fi
 fi
 if [ "$(envget TLS_MODE)" = acme ]; then
 	code="$(curl "${curl_opts[@]}" ${CHECK_RESOLVE_IP:+--resolve "$app_h:80:$CHECK_RESOLVE_IP"} -o /dev/null -w '%{http_code}' "http://$app_h/" 2>/dev/null)" || code=000

@@ -1,0 +1,27 @@
+{
+  "again": "Request a new link",
+  "code_hint": "On another device? Enter the code from the email there.",
+  "confirm": {
+    "title": "Sign in",
+    "body": "Tap the button to sign in in this browser.",
+    "button": "Sign in"
+  },
+  "confirm_app": {
+    "title": "Sign in to the app",
+    "body": "Tap the button to sign in to the app on this device.",
+    "button": "Continue to the app"
+  },
+  "open_app": {
+    "title": "Almost done",
+    "body": "Open the app now to finish signing in.",
+    "button": "Open in the app"
+  },
+  "expired": {
+    "title": "Link no longer valid",
+    "body": "This link has expired or was already used. Request a new one in the app."
+  },
+  "blocked": {
+    "title": "Access blocked",
+    "body": "Access to the app is blocked. Please contact the club."
+  }
+}

@@ -15,8 +15,10 @@ import {
   MODULES,
   modulesOf,
   parseClubConfig,
+  parsePersonGb,
   PENDING_CONFIG_MS,
   type PendingConfig,
+  personGb,
   profileFieldsOf,
   sameJson,
   settlePending,
@@ -77,7 +79,7 @@ describe('Begriffe', () => {
 describe('Module', () => {
   it('ältere Server ohne Modulliste: alles an außer DEFAULT_OFF (Anhänge nur mit S3)', () => {
     const all = modulesOf(manifest({}, ['events', 'chat'], true));
-    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal']);
+    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal', 'link_previews']);
     expect(modulesOf(null).rides).toBe(true);
   });
 
@@ -178,6 +180,17 @@ describe('Konfiguration lesen', () => {
     const r = rows.find((x) => x.key === 'event_created')!;
     expect([r.push, r.mail, r.bell]).toEqual([true, false, false]);
     expect(rows.find((x) => x.key === 'mention')).toEqual(NOTIFICATION_MATRIX.find((x) => x.key === 'mention'));
+  });
+});
+
+describe('Speicher pro Person', () => {
+  it('Standard 2 GB, sonst der Wert des Vereins', () => {
+    expect(personGb({})).toBe(2);
+    expect(personGb(parseClubConfig([{ key: 'files', value: '{"person_gb":10}' }]))).toBe(10);
+  });
+  it('nimmt nur ganze Zahlen von 1 bis 1000', () => {
+    expect(['1', ' 25 ', '1000'].map(parsePersonGb)).toEqual([1, 25, 1000]);
+    expect(['', '0', '1001', '2,5', '1.5', '-3', '1e2', 'zwei'].map(parsePersonGb)).toEqual(Array(8).fill(null));
   });
 });
 

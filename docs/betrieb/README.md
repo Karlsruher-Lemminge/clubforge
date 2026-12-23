@@ -17,11 +17,12 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [DNS](dns.md) | Die drei Namen, typische Fehler |
 | [Installation](installation.md) | Installer, cloud-init, manuell, Vorlagen je Anbieter |
 | [Vereinsmarke](vereinsmarke.md) | Name, Logo, Farben und Begriffe beim Installieren und später ändern |
-| [Erster Login und Admin](erster-login.md) | Erste Person anlegen, Zitadel-Verwaltung |
+| [Erster Login und Admin](erster-login.md) | Erste Person anlegen, Notzugang, Zitadel-Verwaltung |
+| [Anmeldung](anmeldung.md) | Link per Mail, Google Workspace, Microsoft, Keycloak, Zitadel optional |
 | [Mitglieder](mitglieder.md) | Woher die Mitglieder kommen, Testpersonen |
 | [Testdaten](testdaten.md) | Fiktive Vereine für Test- und Vorführinstanzen, eigene Daten überlagern |
-| [Mitgliederquelle](mitgliederquelle.md) | Abgleich mit easyVerein oder CSV, Konten in Zitadel |
-| [Mail](mail.md) | SMTP, SPF, DKIM |
+| [Mitgliederquelle](mitgliederquelle.md) | Abgleich mit easyVerein oder CSV, Adressen und Kennungen, Konten in Zitadel |
+| [Mail](mail.md) | SMTP (auch für die Anmeldung per Link), SPF, DKIM |
 | [Anhänge](anhaenge.md) | Object Storage (S3) einrichten, optional; Hetzner, andere Anbieter, Testsystem |
 | [Karten](karten.md) | Kartenkacheln der Region laden, optional; Speicherbedarf, Aktualisieren, Namensnennung |
 | [Suche](suche.md) | Volltext und Synonyme; optional semantische Suche mit lokalem Modell |

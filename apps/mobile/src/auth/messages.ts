@@ -1,6 +1,6 @@
 /**
- * Verständliche Meldungen zu Login-Fehlern. Die Codes kommen vom Server (`LOGIN_ERRORS` in server/clubforge/auth.py):
- * im Web als `/anmelden?fehler=<code>`, in der App aus der Problem-Antwort von /auth/native/session.
+ * Verständliche Meldungen zu Login-Fehlern. Die Codes kommen vom Server (`LOGIN_ERRORS` in server/clubforge/login_broker.py, dazu die Problem-Codes der Anmeldung per Mail):
+ * im Web als `/anmelden?fehler=<code>`, in der App aus der Rückleitung (`error=`) oder der Problem-Antwort von /auth/native/redeem und /auth/native/email.
  * Ohne Hook, weil auth.native.ts `loginErrorText` direkt ruft: die Sprache ist `activeLocale()`.
  */
 import { translate } from '@clubforge/core';
@@ -26,6 +26,17 @@ const LOGIN_CODES = [
   'server_unavailable',
   'token_reused',
   'cookie_required',
+  'domain_not_allowed',
+  'claim_missing',
+  'identity_taken',
+  'method_unavailable',
+  'link_expired',
+  'login_failed',
+  'invalid_grant',
+  'invalid_code',
+  'rate_limited',
+  'invalid_email',
+  'invalid_redirect',
 ] as const;
 
 export function loginError(code?: string | null): LoginError {

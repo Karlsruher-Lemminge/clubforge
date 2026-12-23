@@ -12,8 +12,10 @@ import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 
 import type { AuthClient } from './auth/types';
 import { ApiError } from './auth/types';
-import { convertHeic } from './heic';
+import { prepareImage } from './image-prepare';
 import { activeLocale } from './locale-active';
+
+export { checkOriginal, IMAGE_SOURCE_BYTES } from './image-prepare';
 
 const SAFETY_MS = 20_000;
 const cache = new Map<string, { url: string; expiresAt: number }>();
@@ -21,13 +23,21 @@ const inflight = new Map<string, Promise<string>>();
 
 /** Abruf-URL eines Anhangs; `download` liefert eine URL mit Dateiname zum Herunterladen (wird nicht zwischengespeichert). */
 export function fileUrl(auth: AuthClient, attachmentId: string, variant: FileVariant, download = false): Promise<string> {
-  const key = `${attachmentId}/${variant}/${download ? 1 : 0}`;
+  return signedUrl(auth, `${attachmentId}/${variant}`, `/api/v1/files/${attachmentId}/url?variant=${variant}&download=${download ? 1 : 0}`, download);
+}
+
+/** Abruf-URL des Bildes einer Linkvorschau; das Recht hängt an der Nachricht. */
+export const linkImageUrl = (auth: AuthClient, messageId: string, image: string): Promise<string> =>
+  signedUrl(auth, `${messageId}/link/${image}`, `/api/v1/messages/${messageId}/link-preview/url`);
+
+function signedUrl(auth: AuthClient, what: string, path: string, download = false): Promise<string> {
+  const key = `${what}/${download ? 1 : 0}`;
   const hit = cache.get(key);
   if (hit && hit.expiresAt - SAFETY_MS > Date.now()) return Promise.resolve(hit.url);
   const running = inflight.get(key);
   if (running) return running;
   const p = auth
-    .apiGet<{ url: string; expires_at: string }>(`/api/v1/files/${attachmentId}/url?variant=${variant}&download=${download ? 1 : 0}`)
+    .apiGet<{ url: string; expires_at: string }>(path)
     .then((r) => {
       if (!download) cache.set(key, { url: r.url, expiresAt: Date.parse(r.expires_at) || Date.now() + 5 * 60_000 });
       return r.url;
@@ -54,22 +64,26 @@ export interface PickedFile {
 export class PickNotice extends MsgError {}
 
 /**
- * Vor dem Hochladen: HEIC/HEIF wird JPEG (der Server kennt kein HEIC), sonst bleibt die Datei, wie sie ist. Wirft
- * `MsgError`, wenn sich das Bild nicht umwandeln lässt (im Web z. B. ein Browser ohne HEIC).
+ * Vor dem Hochladen: HEIC/HEIF wird umgewandelt (der Server kennt kein HEIC), im Web werden große Bilder verkleinert;
+ * sonst bleibt die Datei, wie sie ist. Wirft `MsgError`, wenn es nicht geht (im Web z. B. ein Browser ohne HEIC).
  */
-export const prepareUpload = (file: PickedFile): Promise<PickedFile> => convertHeic(file);
+export const prepareUpload = (file: PickedFile): Promise<PickedFile> => prepareImage(file);
 
-/** Lädt eine Datei hoch (roher Body, kein multipart). Wirft `ApiError` (Status 0 = keine Verbindung). */
-export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'attachment' | 'avatar'): Promise<UploadResult> {
+/**
+ * Lädt eine Datei hoch (roher Body, kein multipart). Wirft `ApiError` (Status 0 = keine Verbindung). Mit `original`
+ * behält der Server ein Bild zusätzlich in voller Auflösung.
+ */
+export async function uploadFile(auth: AuthClient, file: PickedFile, opts: { purpose: 'attachment' | 'avatar'; original?: boolean; signal?: AbortSignal }): Promise<UploadResult> {
   let res: Response;
   try {
     // nativ: die lokale Datei als Blob lesen (fetch auf file://), dann wie im Web als Body senden
     const body = file.file ?? (await (await fetch(file.uri ?? '')).blob());
-    res = await fetch(`${auth.apiBase}/api/v1/files?name=${encodeURIComponent(file.name)}&purpose=${purpose}`, {
+    res = await fetch(`${auth.apiBase}/api/v1/files?name=${encodeURIComponent(file.name)}&purpose=${opts.purpose}${opts.original ? '&original=1' : ''}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': file.type || 'application/octet-stream', ...(await auth.headers()) },
       body,
+      signal: opts.signal,
     });
   } catch {
     throw new ApiError(0);
@@ -80,6 +94,11 @@ export async function uploadFile(auth: AuthClient, file: PickedFile, purpose: 'a
   }
   return (await res.json()) as UploadResult;
 }
+
+/** Hochgeladene Datei verwerfen, die niemand anhängt. Klappt es nicht, räumt der Server sie nach 7 Tagen. */
+export const discardUpload = (auth: AuthClient, fileId: string): void => {
+  auth.apiSend('DELETE', `/api/v1/files/uploads/${fileId}`).catch(() => undefined);
+};
 
 /** Hinweis zu einem fehlgeschlagenen Upload. */
 export function uploadFailure(e: unknown): Msg {

@@ -7,15 +7,15 @@ Dieses Image enthält **alles in einem**: den Server (API und Worker), die Web-A
 Caddy, Zitadel, PowerSync, Skripte). Es ist unabhängig vom Verein: Name, Farben, Logo und Begriffe kommen zur Laufzeit
 aus der Konfiguration des Servers (`.env`), nicht aus dem Image.
 
-Projektseite mit Anleitung: <https://cygnusb.github.io/clubforge-site/>
+Projektseite mit Anleitung: <https://karlsruher-lemminge.github.io/clubforge-site/>
 
 ## Installation (frischer Server, Debian 12/13 oder Ubuntu 24.04)
 
 Das Installationsskript kommt von der Projektseite (nicht aus dem Image). Erst laden und prüfen, dann ausführen:
 
 ```bash
-curl -fsSLO https://cygnusb.github.io/clubforge-site/install.sh
-curl -fsSL  https://cygnusb.github.io/clubforge-site/install.sh.sha256
+curl -fsSLO https://karlsruher-lemminge.github.io/clubforge-site/install.sh
+curl -fsSL  https://karlsruher-lemminge.github.io/clubforge-site/install.sh.sha256
 sha256sum install.sh        # beide Prüfsummen vergleichen
 sudo bash install.sh \
   --app app.mein-verein.example --sync sync.mein-verein.example --login login.mein-verein.example \
@@ -42,7 +42,7 @@ sudo -u clubforge /opt/clubforge/deploy/update.sh --rollback    # zurück auf di
 | `0.1` | neueste Version 0.1.x |
 | `latest` | neueste Version ohne Vorabversionen |
 
-Plattformen: `linux/amd64` und `linux/arm64`. Dasselbe Image gibt es unter `ghcr.io/cygnusb/clubforge`.
+Plattformen: `linux/amd64` und `linux/arm64`. Dasselbe Image gibt es unter `ghcr.io/karlsruher-lemminge/clubforge`.
 
 ## Inhalt
 

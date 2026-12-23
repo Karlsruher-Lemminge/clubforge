@@ -3,7 +3,7 @@
 Anonymisierung 30 Tage nach `deactivated_at` (Abgleich mit der Quelle oder Status von Hand, Trigger aus 0027): Name
 „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen und Rudel-Mitgliedschaften weg, künftige Zusagen und
 Mitfahrten entfernt (über dieselben Ereignisse wie in der App: Fahrer:in und Mitfahrende werden benachrichtigt, von der
-Warteliste rückt nach), Sitzungen, Push und iCal weg. Danach die Zitadel-Konten (auch aus identity_override): Bis sie
+Warteliste rückt nach), Sitzungen, Push und iCal weg. Danach die Zitadel-Konten (auch aus member_identity): Bis sie
 gelöscht sind, merkt sie ein offener Konflikt `provisioning`; scheitert Zitadel, versucht der nächste Lauf es erneut.
 Nachrichten bleiben ohne Personenbezug; mit dem Wunsch nach Art. 17 (Löschanfrage) wird ihr Inhalt gelöscht, der
 Platzhalter „Nachricht gelöscht“ bleibt. Wer innerhalb der Frist wieder eintritt, ist aktiv und fällt aus der Auswahl
@@ -32,7 +32,7 @@ from .ids import uuid7
 from .member_sync import deactivate_access, forget
 from .outbox import emit
 from .rides import RideCancel, RideRef, ride_cancel, ride_leave
-from .zitadel import Zitadel, ZitadelError
+from .zitadel import Zitadel, ZitadelError, ZitadelMissing
 
 log = logging.getLogger("clubforge.lifecycle")
 
@@ -46,7 +46,7 @@ EVENT_RETENTION = timedelta(days=396)  # 13 Monate (SPEC-v2 § 4.2)
 OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setting", "notification_pref",
             "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
-            "session", "export_job", "member_mail_state", "identity_override", "rules_acceptance",
+            "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
             "command_log"]
 
 
@@ -161,7 +161,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
         conn.execute(text("UPDATE poll_option SET label = '' WHERE added_by = :m AND label <> ''"), {"m": member_id})
 
     subs = conn.execute(text("""SELECT zitadel_sub FROM member WHERE id = :m AND zitadel_sub IS NOT NULL
-                                UNION SELECT zitadel_sub FROM identity_override WHERE member_id = :m"""),
+                                UNION SELECT subject FROM member_identity
+                                WHERE member_id = :m AND provider = 'zitadel'"""),
                         {"m": member_id}).scalars().all()
     forget(conn, member_id, m.external_id, subs)
     for sub in subs:
@@ -227,6 +228,13 @@ def delete_zitadel_accounts(z: Zitadel | None = None) -> int:
         try:
             z = z or Zitadel()
             z.delete(r.zitadel_sub)
+        except ZitadelMissing:
+            # ohne Zitadel gibt es kein Konto mehr zu löschen (Instanz ohne Profil zitadel): erledigt, nicht offen
+            with engine.begin() as conn:
+                conn.execute(text("""UPDATE sync_conflict SET resolved_at = now(), resolution = 'behoben',
+                                     detail = 'Anonymisiert; diese Instanz hat kein Zitadel' WHERE id = :id"""),
+                             {"id": r.id})
+            continue
         except ZitadelError as e:
             log.warning("Zitadel-Konto %s nicht gelöscht: %s", r.zitadel_sub, e)
             with engine.begin() as conn:
@@ -269,6 +277,10 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     out["commitments"] = conn.execute(text("""DELETE FROM commitment c USING occurrence o
                                               WHERE o.id = c.occurrence_id AND o.end_at < :cut"""),
                                       {"cut": cut}).rowcount
+    # Anmeldung (SPEC-anmeldung § 6): Links, Codes und Zählungen der Grenzen höchstens einen Tag
+    out["login_tickets"] = conn.execute(text("DELETE FROM login_ticket WHERE expires_at < :t"),
+                                        {"t": now - timedelta(days=1)}).rowcount
+    conn.execute(text("DELETE FROM login_attempt WHERE created_at < :t"), {"t": now - timedelta(days=1)})
     out["deletion_requests"] = conn.execute(text("""DELETE FROM deletion_request WHERE status <> 'open'
                                                     AND coalesce(done_at, updated_at) < :t"""),
                                             {"t": now - timedelta(days=730)}).rowcount
@@ -312,6 +324,9 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                                    FROM member WHERE id = :member_id""", **m)[0],
         "adressen": _rows(conn, "SELECT email_normalized, source, priority FROM member_email WHERE member_id = "
                                 ":member_id ORDER BY priority", **m),
+        # verknüpfte Anmeldekonten (SPEC-anmeldung § 3): Anbieter, Kennung, Adresse, Herkunft, letzte Nutzung
+        "anmeldewege": _rows(conn, """SELECT provider, subject, email, origin, created_at, last_used_at
+                                     FROM member_identity WHERE member_id = :member_id ORDER BY created_at""", **m),
         "profilfelder": _rows(conn, "SELECT field, value, visibility, updated_at FROM member_profile_field "
                                     "WHERE member_id = :member_id", **m),
         "freigaben_verlauf": _rows(conn, "SELECT field, old_visibility, new_visibility, at FROM consent_log "
@@ -333,7 +348,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         WHERE c.member_id = :member_id ORDER BY o.start_at""", **m)
     files["nachrichten.json"] = _rows(conn, """
         SELECT msg.id, msg.conversation_id, c.kind AS unterhaltung, msg.body, msg.reply_to_id,
-               msg.created_at, msg.edited_at, msg.deleted_at,
+               msg.created_at, msg.edited_at, msg.deleted_at, msg.link_preview AS linkvorschau,
                (SELECT coalesce(json_agg(json_build_object('text', e.old_body, 'bis', e.at) ORDER BY e.at), '[]')
                 FROM message_edit e WHERE e.message_id = msg.id) AS fruehere_fassungen
         FROM message msg JOIN conversation c ON c.id = msg.conversation_id
@@ -389,7 +404,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         WHERE owner_type = 'member' AND owner_id = :member_id AND deleted_at IS NULL ORDER BY namespace, type, key""",
                                         **m)
     files["dateien.json"] = _rows(conn, """
-        SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.name, f.created_at, f.purge_after,
+        SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.original_size, f.name, f.created_at, f.purge_after,
                a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
         FROM file f LEFT JOIN attachment a ON a.file_id = f.id
         WHERE f.uploaded_by = :member_id ORDER BY f.created_at""", **m)

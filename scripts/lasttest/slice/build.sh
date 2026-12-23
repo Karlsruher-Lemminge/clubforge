@@ -12,6 +12,6 @@ esac
 v=$(cat VERSION); c=$(git rev-parse --short HEAD)
 for t in runtime test; do
   tag=last; [ $t = test ] && tag=last-test
-  docker build --platform "$platform" --build-arg CF_VERSION="$v" --build-arg CF_BUILD="$c" --target $t -t cygnusbn/clubforge:$tag .
+  docker build --platform "$platform" --build-arg CF_VERSION="$v" --build-arg CF_BUILD="$c" --target $t -t clubforgeapp/clubforge:$tag .
 done
-docker save cygnusbn/clubforge:last cygnusbn/clubforge:last-test | gzip -1 | ssh "$target" 'gunzip | docker load'
+docker save clubforgeapp/clubforge:last clubforgeapp/clubforge:last-test | gzip -1 | ssh "$target" 'gunzip | docker load'

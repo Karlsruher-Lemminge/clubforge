@@ -18,6 +18,7 @@ import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
+from typing import Literal
 from uuid import UUID
 
 import httpx
@@ -54,6 +55,8 @@ class SourceRecord:
     emails: tuple[tuple[str, str], ...] = ()
     # Gruppen bzw. Abteilungen der Quelle (Name und Kürzel); die Zuordnung zu Abteilungen steht in der Konfiguration
     groups: tuple[str, ...] = ()
+    # Kennungen für Anmeldewege (Weg, Kennung), z. B. die Google-Workspace-ID (SPEC-anmeldung § 3)
+    identities: tuple[tuple[str, str], ...] = ()
 
 
 def email_list(pairs: Iterable[tuple[str, str | None]]) -> tuple[tuple[str, str], ...]:
@@ -70,6 +73,18 @@ class SourceError(Exception):
     """Die Quelle ist nicht erreichbar oder liefert Unbrauchbares; der Lauf scheitert mit diesem Text."""
 
 
+class EmailField(BaseModel):
+    """Zusatzfeld der Quelle mit einer weiteren Adresse (SPEC-anmeldung § 3), z. B. „Google Workspace E-Mail“."""
+    field: str = Field(min_length=1, max_length=200)
+    source: Literal["workspace", "private", "company", "other"] = "other"
+
+
+class IdentityField(BaseModel):
+    """Zusatzfeld mit der Kennung eines Anmeldewegs, z. B. „Google Workspace ID“ → Weg `google` (Wert = `sub`)."""
+    field: str = Field(min_length=1, max_length=200)
+    provider: str = Field(pattern=r"^[a-z][a-z0-9-]{1,30}$")
+
+
 class SourceConfig(BaseModel):
     """Konfiguration der Quelle (member_source.config); fester Schlüsselkatalog, kein freies JSON."""
 
@@ -78,10 +93,15 @@ class SourceConfig(BaseModel):
     easyverein_url: str = "https://easyverein.com/api/v2.0"
     # Name des Zusatzfelds in easyVerein mit der Workspace-Adresse (SPEC.md § 8.2 Schritt 3); leer = keins
     workspace_field: str | None = Field(default=None, max_length=200)
+    # weitere Zusatzfelder mit Adressen und Kennungen für die Anmeldung (SPEC-anmeldung § 3)
+    email_fields: list[EmailField] = Field(default_factory=list, max_length=20)
+    identity_fields: list[IdentityField] = Field(default_factory=list, max_length=10)
     # Mitglieder vorab in Zitadel anlegen, sperren und entsperren (SPEC-v2 § 7)
     provision_zitadel: bool = False
     # neu angelegte Zitadel-Konten bekommen eine Einladung per Mail (über Zitadels SMTP)
     invite_new: bool = False
+    # Takt des geplanten Abgleichs mit easyVerein in Stunden; Austritte wirken spätestens nach dieser Zeit
+    interval_hours: Literal[1, 6, 24] = 24
 
     @field_validator("easyverein_url")
     @classmethod
@@ -294,8 +314,10 @@ def _year(value: object) -> int | None:
     return None
 
 
-def easyverein_record(m: dict, today: date, workspace_field: str | None = None) -> SourceRecord | None:
-    """Ein Mitglied der API als SourceRecord; ohne ID → None."""
+def easyverein_record(m: dict, today: date, workspace_field: str | None = None,
+                      email_fields: Iterable[EmailField] = (),
+                      identity_fields: Iterable[IdentityField] = ()) -> SourceRecord | None:
+    """Ein Mitglied der API als SourceRecord; ohne ID → None. Zusatzfelder nach Namen (Adressen und Kennungen)."""
     if m.get("id") is None:
         return None
     c = m.get("contactDetails") if isinstance(m.get("contactDetails"), dict) else {}
@@ -303,19 +325,21 @@ def easyverein_record(m: dict, today: date, workspace_field: str | None = None) 
     last = (c.get("familyName") or "").strip()[:100]
     resigned = m.get("resignationDate")
     active = not (isinstance(resigned, str) and resigned[:10] < today.isoformat())
-    workspace = None
-    if workspace_field:
-        for row in m.get("customFields") or []:
-            cf = row.get("customField") if isinstance(row, dict) else None
-            if isinstance(cf, dict) and cf.get("name") == workspace_field and row.get("value"):
-                workspace = str(row["value"])
+    custom: dict[str, str] = {}
+    for row in m.get("customFields") or []:
+        cf = row.get("customField") if isinstance(row, dict) else None
+        if isinstance(cf, dict) and isinstance(cf.get("name"), str) and row.get("value") not in (None, ""):
+            custom[cf["name"]] = str(row["value"]).strip()
     emails = email_list([("primary", c.get("primaryEmail")), ("company", c.get("companyEmail")),
                          ("company_invoice", c.get("companyEmailInvoice")), ("private", c.get("privateEmail")),
-                         ("workspace", workspace)])
+                         ("workspace", custom.get(workspace_field) if workspace_field else None),
+                         *((f.source, custom.get(f.field)) for f in email_fields)])
+    identities = tuple(dict.fromkeys((f.provider, custom[f.field][:255]) for f in identity_fields
+                                     if custom.get(f.field)))
     groups: list[str] = []
     for mg in m.get("memberGroups") or []:
         g = mg.get("memberGroup") if isinstance(mg, dict) else None
         if isinstance(g, dict):
             groups += [str(v).strip() for v in (g.get("name"), g.get("short")) if v and str(v).strip()]
     return SourceRecord(str(m["id"]), first, last, active, _year(m.get("joinDate")), emails,
-                        tuple(dict.fromkeys(groups)))
+                        tuple(dict.fromkeys(groups)), identities)
