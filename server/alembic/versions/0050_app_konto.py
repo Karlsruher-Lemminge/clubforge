@@ -169,7 +169,7 @@ $$;
 """
 
 
-# Stand 0049, `extra`: Wer das App-Konto gelöscht hat, entscheidet keine Meldungen mehr
+# Stand 0061, `extra`: Wer das App-Konto gelöscht hat, entscheidet keine Meldungen mehr
 def _decidable(extra: str) -> str:
     return f"""
 CREATE OR REPLACE FUNCTION cf_report_decidable(p_scope text, p_rudel uuid, p_author uuid) RETURNS boolean

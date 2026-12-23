@@ -430,7 +430,7 @@ def test_image_rights_and_cleanup(client, owner, site):
 
 @needs_s3
 def test_reported_message_hides_card_and_image(client, owner, site, rudel):
-    """Ab der ersten Meldung der Nachricht (wie bei ihren Bildern, Migration 0049): Die Karte trägt `held`, das Bild
+    """Ab der ersten Meldung der Nachricht (wie bei ihren Bildern, Migration 0061): Die Karte trägt `held`, das Bild
     gibt es nur noch für die Autor:in, auch ein schon ausgestellter Link endet. Die Autor:in erfährt nichts davon. Nach
     „kein Verstoß“ ist alles wieder da, nach dem Entfernen ist es weg."""
     conv = channel_of(owner, rudel)

@@ -335,7 +335,7 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **record_cmds.HANDLERS,  # type: ignore[dict-item]
     # Anhänge, Bilder und Strecken (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04)
     **file_cmds.HANDLERS,  # type: ignore[dict-item]
-    # Nutzerinhalte: Freigabe von Bildern und Wortfilter (Migration 0049)
+    # Nutzerinhalte: Freigabe von Bildern und Wortfilter (Migration 0061)
     **image_approval_cmds.HANDLERS,  # type: ignore[dict-item]
     **wordfilter_cmds.HANDLERS,  # type: ignore[dict-item]
 }

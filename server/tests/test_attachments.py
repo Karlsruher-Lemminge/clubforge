@@ -1161,7 +1161,7 @@ def test_raw_headers_block_scripts(monkeypatch):
     from clubforge.main import app
 
     api = TestClient(app)
-    # held: Diese Dateien haben keine Zeile in `attachment`; ohne `held` prüfte /raw sie dort (0049)
+    # held: Diese Dateien haben keine Zeile in `attachment`; ohne `held` prüfte /raw sie dort (0061)
     csp = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
     a = SimpleNamespace(id=uuid7(), file_id=fid, kind="gpx", owner_type="message", mime="application/gpx+xml",
                         name="runde.gpx")

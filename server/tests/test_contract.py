@@ -281,7 +281,7 @@ def test_personas_sanity(vis):
 
 
 def test_held_images_sync_without_file(vis):
-    """Gemeldete und nicht freigegebene Bilder (Migration 0049): Per RLS sieht sie nur, wer sie hochgeladen hat; aufs
+    """Gemeldete und nicht freigegebene Bilder (Migration 0061): Per RLS sieht sie nur, wer sie hochgeladen hat; aufs
     Gerät kommt für alle anderen und für sie selbst ein Platzhalter, der nichts über die Datei verrät."""
     rows = vis.ds.rows["attachment"]
     reported, waits = (stable("seed-attachment", k) for k in ("lager-gemeldet", "abend-wartet"))

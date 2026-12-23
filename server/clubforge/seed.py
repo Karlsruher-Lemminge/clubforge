@@ -1440,7 +1440,7 @@ def attachments_fixture() -> None:
                "Lageplan.png", _seed_image(5, 900, 600, warm, "PNG"))
         attach("avatar-tom", "member", "member", tom, tom, "tom.jpg", _seed_image(6, 800, 600, blue))
         attach("avatar-ada", "member", "member", ada, ada, "ada.jpg", _seed_image(7, 600, 800, warm))
-        # Prüfzustand (Migration 0049): ein gemeldetes Bild im Thema (Ole meldet Toms Bild, Vereins-Admins prüfen) und
+        # Prüfzustand (Migration 0061): ein gemeldetes Bild im Thema (Ole meldet Toms Bild, Vereins-Admins prüfen) und
         # eines, das am Vereinsabend auf Freigabe wartet. Hochladende, Prüfende und Mitglieder sehen Verschiedenes
         held, waits = stable("seed-attachment", "lager-gemeldet"), stable("seed-attachment", "abend-wartet")
         if not exists("attachment", held):
@@ -1493,7 +1493,7 @@ def moderation_fixture() -> None:
     now = datetime.now(UTC)
     with connect() as conn:
         rules = stable("club_rules")
-        # Standardtext der Migration 0049 (ohne updated_by): Der Testverein hat eigene Regeln
+        # Standardtext der Migration 0061 (ohne updated_by): Der Testverein hat eigene Regeln
         conn.execute("DELETE FROM club_rules WHERE updated_by IS NULL")
         if not conn.execute("SELECT 1 FROM club_rules").fetchone():
             conn.execute("""INSERT INTO club_rules (id, version, body, contact, updated_by)

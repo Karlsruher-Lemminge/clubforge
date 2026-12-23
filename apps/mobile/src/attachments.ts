@@ -67,7 +67,7 @@ export interface AttachmentRow {
   pending: number;
 }
 
-/** Für andere ausgeblendet: gemeldet oder noch nicht freigegeben (Migration 0049). */
+/** Für andere ausgeblendet: gemeldet oder noch nicht freigegeben (Migration 0061). */
 export const isHeld = (a: Pick<AttachmentRow, 'review_state'>): boolean => !!a.review_state && a.review_state !== 'ok';
 
 /**

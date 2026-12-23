@@ -439,7 +439,8 @@ werden `rejected` mit `details.problem`.
 - **Schreibsperre und Verhaltensregeln** gelten, wenn Mitglieder allgemein oder Gruppen den Datensatz sehen (`viewers`, außer an einer Person). Sehen ihn nur Rollen, darf
   auch eine gesperrte Person einreichen. App-Gesperrte nie.
 - **Wortfilter** unter derselben Bedingung für alles, was Personen schreiben (`ext.submit`, REST, Brücke, Plugin-Sitzung): `422 blocked_word`, in der Brücke `rejected` mit
-  `details.problem`. Geprüft werden Texte ohne `enum` und `format`, beim Ändern nur neue. Das Wort nennt nur die Antwort an die App (`ids=member`, `ext.submit`); in `command_log` steht es nicht, eine Wiederholung desselben Commands nennt es also nicht mehr.
+  `details.problem`. Geprüft werden Texte ohne `enum` und `format`, beim Ändern nur neue. Das Wort nennt nur die Antwort an die App (`ids=member`, `ext.submit`); in `command_log` steht es nicht, eine Wiederholung desselben Commands nennt es also nicht mehr. Bekannte Grenze: Ein Plugin mit Schreibrecht kann durch
+  Ausprobieren an `blocked_word` erkennen, welche Wörter gesperrt sind.
 - **App-Sperre und Bedenkzeit** nach dem Löschen des App-Kontos (`app_blocked_at`, `app_deletion_at`): Die Person kommt nicht hinein und hat keine Rolle, Plugin-Sitzungen enden. Die Zustimmung ruht, auch im
   Hintergrund; der Dienst sieht überall `null` wie ohne Zustimmung und erfährt keinen Grund. Danach gilt sie mit derselben Kennung weiter, die alten Sitzungen bleiben beendet.
 - **Ohne Leserecht** kann man anlegen und Eigenes löschen; ersetzen nur bei `sync: true` und nur Eigenes. Auf einer Plugin-Seite ohne Zustimmung geht nur das Anlegen.

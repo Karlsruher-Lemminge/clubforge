@@ -1,4 +1,4 @@
-"""Standard-Verhaltensregeln (F-CHAT-08 AK10): Startwert neuer Instanzen (Migration 0049) und Vorschlag in der
+"""Standard-Verhaltensregeln (F-CHAT-08 AK10): Startwert neuer Instanzen (Migration 0061) und Vorschlag in der
 Verwaltung für Vereine, die noch keine haben. Neutral gehalten, deutsch mit englischer Fassung darunter im selben Feld,
 weil `club_rules.body` keine Sprache kennt."""
 

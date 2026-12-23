@@ -20,7 +20,7 @@
 - Regeln: nur eine Datenbank ohne Mitglieder bekommt den Standardtext. Mit Mitgliedern sperrte eine neue Zeile allen das
   Schreiben, bis sie zustimmen; dort bietet die Verwaltung ihn als Vorschlag an.
 
-Revision ID: 0049
+Revision ID: 0061
 """
 
 from sqlalchemy import text
@@ -29,7 +29,7 @@ from alembic import op
 from clubforge.default_rules import BODY
 from clubforge.ids import stable
 
-revision = "0049"
+revision = "0061"
 down_revision = "0060"
 
 SCHEMA = """
@@ -182,7 +182,7 @@ BEGIN
   NEW.participant_ids := s.s_participant_ids; NEW.aud_club := s.s_aud_club; NEW.aud_rudel := s.s_aud_rudel;
   NEW.aud_members := s.s_aud_members; NEW.aud_always := s.s_aud_always; NEW.in_window := s.s_in_window;
   NEW.in_window_committed := NEW.owner_type <> 'message' OR s.s_in_window;
-  -- Prüfzustand (0049): nie aus der Eingabe. Ein neues Foto an einem gemeldeten Profil umgeht die Prüfung nicht
+  -- Prüfzustand (0061): nie aus der Eingabe. Ein neues Foto an einem gemeldeten Profil umgeht die Prüfung nicht
   NEW.review_state := CASE
     WHEN NEW.kind <> 'image' THEN 'ok'
     WHEN cf_image_needs_approval(NEW.owner_type, NEW.owner_id, NEW.conversation_id, NEW.aud_club, NEW.aud_rudel,
@@ -320,7 +320,7 @@ GRANTS = {
            "cf_trg_report_decidable()", "cf_trg_link_preview_held()"],
 }
 
-# Stand vor 0049 (0021, 0022 bzw. 0028, search_path aus 0043) für den Downgrade
+# Stand vor 0061 (0021, 0022 bzw. 0028, search_path aus 0043) für den Downgrade
 OLD_FUNCTIONS = """
 CREATE OR REPLACE FUNCTION cf_report_threshold(p_type text, p_target uuid, p_threshold integer) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS

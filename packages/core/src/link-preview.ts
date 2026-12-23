@@ -13,7 +13,7 @@ export interface LinkPreview {
   image?: string;
   w?: number;
   h?: number;
-  /** Nachricht gemeldet (Migration 0049): nur die Autor:in sieht die Karte weiter, ohne Hinweis */
+  /** Nachricht gemeldet (Migration 0061): nur die Autor:in sieht die Karte weiter, ohne Hinweis */
   held?: true;
 }
 

@@ -3,7 +3,7 @@
 Verglichen werden ganze Wörter, nie Wortteile: Ein Treffer lehnt den Text ab, und ein Fehltreffer in einem harmlosen
 Wort wäre für die schreibende Person nicht zu verstehen. Wer absichtlich umschreibt, kommt durch; dafür gibt es das
 Melden. Es gilt die Grundliste (`wordlist.txt`) ohne die vom Verein abgeschalteten Wörter, dazu seine eigenen; beides
-steht in `word_filter` (Migration 0049) und nicht in `club_setting`, das auf jedes Gerät geht."""
+steht in `word_filter` (Migration 0061) und nicht in `club_setting`, das auf jedes Gerät geht."""
 
 import re
 import unicodedata

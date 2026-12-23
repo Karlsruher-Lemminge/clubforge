@@ -12,7 +12,7 @@
 - **Bild:** neu kodiert als WebP im eigenen Speicher (`file.purpose = 'link_preview'`); ohne S3 nur Text. Trigger
   (0048) leeren die Karte und merken das Bild zum Löschen vor, sobald die Nachricht gelöscht, entfernt oder abgelaufen
   ist.
-- **Gemeldet** (0049): Ab der ersten Meldung der Nachricht trägt die Karte `held`; nur die Autor:in sieht sie weiter.
+- **Gemeldet** (0061): Ab der ersten Meldung der Nachricht trägt die Karte `held`; nur die Autor:in sieht sie weiter.
 - **Wortfilter:** Steht auf der Seite ein gesperrtes Wort, gibt es keine Karte.
 - **Entfernt** die Autor:in die Karte (`message.remove_preview`), bleibt `{"url", "off": true}` stehen, damit sie beim
   Bearbeiten der Nachricht nicht wiederkommt.

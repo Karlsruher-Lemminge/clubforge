@@ -103,7 +103,7 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "attendance", "attendance_total", "attendance_withdrawn",
           # Sperreinträge gelöschter App-Konten (Migration 0050): nur Vereins-Admins, nie im Sync
           "app_account_block"]
-# Was der Sync von einem ausgeblendeten Bild verrät (Migration 0049): nichts über die Datei
+# Was der Sync von einem ausgeblendeten Bild verrät (Migration 0061): nichts über die Datei
 HELD_COLUMNS = {"id", "owner_type", "owner_id", "kind", "sort", "created_by", "created_at", "review_state"}
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery", "plugin",
                             "plugin_version"]
@@ -466,7 +466,7 @@ class Visibility:
     # --- Anhänge und Strecken (Migration 0022): wie ihr Besitzer
 
     def attachment_held(self, aid: UUID) -> bool:
-        """Gemeldetes oder noch nicht freigegebenes Bild (`attachment.review_state`, Migration 0049)."""
+        """Gemeldetes oder noch nicht freigegebenes Bild (`attachment.review_state`, Migration 0061)."""
         return self.ds.rows["attachment"][aid]["review_state"] != "ok"
 
     def attachment(self, m: UUID, aid: UUID) -> bool:

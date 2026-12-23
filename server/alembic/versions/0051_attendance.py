@@ -22,7 +22,7 @@ Revision ID: 0051
 from alembic import op
 
 revision = "0051"
-down_revision = "0049"
+down_revision = "0061"
 
 SCHEMA = """
 CREATE TABLE attendance (

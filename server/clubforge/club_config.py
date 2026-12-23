@@ -271,7 +271,7 @@ class Members(_Strict):
 
 
 class Moderation(_Strict):
-    # Bilder in Gruppenkanälen, Neuigkeiten, Terminen und Profilen erst nach Freigabe (Migration 0049); None = aus
+    # Bilder in Gruppenkanälen, Neuigkeiten, Terminen und Profilen erst nach Freigabe (Migration 0061); None = aus
     image_approval: bool | None = None
 
 

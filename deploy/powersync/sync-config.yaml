@@ -175,7 +175,7 @@ streams:
       - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_club = true AND deleted_at IS NULL AND auth.user_id() IN me_ok
       # Anhänge und Strecken (Migration 0022): Bucket-Spalten des Besitzers (Event, Termin, Nachricht, Neuigkeit, Profilbild)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_club = true AND in_window = true AND review_state = 'ok' AND auth.user_id() IN me_ok
-      # gemeldete oder nicht freigegebene Bilder (0049): nur ein Platzhalter ohne Angaben zur Datei, in jedem Stream
+      # gemeldete oder nicht freigegebene Bilder (0061): nur ein Platzhalter ohne Angaben zur Datei, in jedem Stream
       - SELECT id, owner_type, owner_id, kind, sort, created_by, created_at, review_state FROM attachment WHERE aud_club = true AND in_window = true AND review_state != 'ok' AND auth.user_id() IN me_ok
       - SELECT id, attachment_id, owner_type, owner_id, name, status, distance_m, ascent_m, descent_m, ele_min, ele_max, is_loop, bbox, start_lat, start_lon, end_lat, end_lon, line, profile, point_count, trimmed_m, had_timestamps, created_at, updated_at FROM route WHERE aud_club = true AND in_window = true AND auth.user_id() IN me_ok
 

@@ -137,7 +137,7 @@ export interface ClubConfig {
   chats?: { dm_history_for_new?: boolean };
   /** Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen, ohne Mails (Standard: beides aus) */
   members?: { hidden_until_login?: boolean; no_mail_until_login?: boolean };
-  /** Bilder erst nach Freigabe (Migration 0049, Standard: aus) */
+  /** Bilder erst nach Freigabe (Migration 0061, Standard: aus) */
   moderation?: { image_approval?: boolean };
 }
 export type ConfigKey = keyof ClubConfig;

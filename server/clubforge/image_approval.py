@@ -1,6 +1,6 @@
 """Bilder erst nach Freigabe (Vereinseinstellung `moderation.image_approval`, Entwurf 2026-12-22 § 4.3).
 
-Ob ein Bild wartet, entscheidet der Trigger beim Anhängen (`cf_image_needs_approval`, Migration 0049):
+Ob ein Bild wartet, entscheidet der Trigger beim Anhängen (`cf_image_needs_approval`, Migration 0061):
 Gruppenkanäle, Neuigkeiten, Termine und Profilbilder, nie Direktnachrichten und Fahrt-Chats, nie bei Personen, die dort
 selbst freigeben. Zuständig ist, wer eine Meldung dieses Bildes prüfen würde (`cf_pending_images`). Schaltet der Verein
 die Einstellung ab, bleiben wartende Bilder in der Liste, bis jemand entscheidet: Noch niemand hat sie angesehen."""

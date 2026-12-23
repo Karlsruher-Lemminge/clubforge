@@ -451,7 +451,7 @@ def _visible_attachment(p, attachment_id: UUID):
 
 
 def file_url(a, variant: str, download: bool, held: bool = False) -> tuple[str, datetime]:
-    """`held`: Der Link gilt auch, solange das Bild ausgeblendet ist (Migration 0049). Nur für Personen, deren Recht
+    """`held`: Der Link gilt auch, solange das Bild ausgeblendet ist (Migration 0061). Nur für Personen, deren Recht
     darauf schon geprüft ist: hochgeladen (immer, damit der eigene Link keine Meldung verrät) oder Prüfansicht
     (`cf_reported_attachments`, `cf_pending_images`)."""
     if variant not in _variants(a):
@@ -481,7 +481,7 @@ def get_url(attachment_id: UUID, p: CurrentPrincipal, variant: str = "full", dow
 @router.get("/messages/{message_id}/link-preview/url")
 def link_preview_url(message_id: UUID, p: CurrentPrincipal) -> dict:
     """Kurzlebige URL des Bildes einer Linkvorschau, für alle, die die Nachricht lesen dürfen (RLS). Ist die Nachricht
-    gemeldet oder in Prüfung, nur noch für die Autor:in, die davon nichts erfährt (Migration 0049)."""
+    gemeldet oder in Prüfung, nur noch für die Autor:in, die davon nichts erfährt (Migration 0061)."""
     _need_s3()
     with tx(p.member_id) as conn:
         a = conn.execute(text("""SELECT id, CAST(link_preview->>'image' AS uuid) AS file_id,
@@ -510,7 +510,7 @@ def raw(attachment_id: UUID, f: UUID, v: str, d: int, exp: int, n: str, sig: str
     """Durchreichen ohne Anmeldung, aber nur mit gültiger, kurzlebiger Signatur aus `/url` (wie eine vorsignierte
     S3-URL: die Rechte wurden beim Ausstellen geprüft). Inline nur die neu kodierten Bilder (WebP), alles andere als
     Download; immer mit `nosniff` und einer CSP ohne Skripte. Anders als eine vorsignierte URL endet der Link sofort,
-    wenn das Bild inzwischen ausgeblendet oder der Anhang weg ist (0049); `h` nimmt Prüfende und Hochladende aus."""
+    wenn das Bild inzwischen ausgeblendet oder der Anhang weg ist (0061); `h` nimmt Prüfende und Hochladende aus."""
     _need_s3()
     if exp < time.time() or not hmac.compare_digest(sig.encode(), _url_sig(f, v, bool(d), exp, n, bool(h)).encode()):
         raise Problem(403, "forbidden", "Der Link ist abgelaufen")
@@ -661,7 +661,7 @@ OWNER_TABLES = {"message": "message", "news_post": "news_post", "event": "event"
 
 
 def held_image(conn: Connection, attachment_id: UUID):
-    """Ausgeblendetes Bild (Migration 0049), dessen Besitzer die Person sieht, es selbst aber nicht (RLS)."""
+    """Ausgeblendetes Bild (Migration 0061), dessen Besitzer die Person sieht, es selbst aber nicht (RLS)."""
     a = conn.execute(text("SELECT * FROM cf_held_image(:a)"), {"a": attachment_id}).one_or_none()
     if a is None or conn.execute(text(f"SELECT 1 FROM {OWNER_TABLES[a.owner_type]} WHERE id = :o"),
                                  {"o": a.owner_id}).first() is None:

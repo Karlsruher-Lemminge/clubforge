@@ -328,7 +328,7 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     emit(conn, "ReportCreated", "report", rid, actor,
          {"target_type": cmd.target_type, "target_id": cmd.target_id, "scope": r.scope, "rudel_id": r.rudel_id,
           "reason": cmd.reason, "target_author_id": r.author_id, "count": count})
-    # Ist die einzige zuständige Person selbst gemeldet, bleibt der Inhalt sichtbar (Migration 0049): offen sagen
+    # Ist die einzige zuständige Person selbst gemeldet, bleibt der Inhalt sichtbar (Migration 0061): offen sagen
     if not conn.execute(text("SELECT cf_report_decidable(:s, :r, :a)"),
                         {"s": r.scope, "r": r.rudel_id, "a": r.author_id}).scalar_one():
         return {"id": str(rid), "no_reviewer": True}

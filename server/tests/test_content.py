@@ -1,4 +1,4 @@
-"""Nutzerinhalte (Entwurf 2026-12-22 § 4.3, Migration 0049): Prüfzustand für Bilder samt Datei-Zugriff, Freigabe,
+"""Nutzerinhalte (Entwurf 2026-12-22 § 4.3, Migration 0061): Prüfzustand für Bilder samt Datei-Zugriff, Freigabe,
 Wortfilter, Standard-Verhaltensregeln und Blockaden bei Neuigkeiten. Die Gleichheit von authz.py, RLS und Sync für den
 Seed prüft test_contract.py. Wörter in den Tests sind erfunden."""
 
@@ -570,7 +570,7 @@ def test_filter_in_english(client, owner, rudel, words):
 
 @pytest.fixture
 def empty_db():
-    """Wegwerf-Datenbank auf dem Stand vor 0049; `alembic(name, …)` bringt sie weiter."""
+    """Wegwerf-Datenbank auf dem Stand vor 0061; `alembic(name, …)` bringt sie weiter."""
     if not ADMIN_PW:
         pytest.skip("CF_ADMIN_DB_PASSWORD fehlt")
     name = f"cf_rules_{uuid7().hex[-10:]}"
@@ -597,13 +597,13 @@ def test_default_rules_only_without_members(empty_db):
     """Neue Instanz: Standardregeln, Version 1. Instanz mit Mitgliedern: keine Zeile, sonst könnte nach dem Update
     niemand mehr schreiben. Rückmigration und erneutes Hochziehen gehen."""
     name, dsn = empty_db
-    alembic(name, "upgrade", "0049")
+    alembic(name, "upgrade", "0061")
     with psycopg.connect(dsn) as c:
         assert c.execute("SELECT version, body, updated_by FROM club_rules").fetchall() == [(1, BODY, None)]
         c.execute("DELETE FROM club_rules")
         c.execute("INSERT INTO member (id, display_name, first_name, last_name) VALUES (%s, 'B', 'B', 'B')", (uuid7(),))
     alembic(name, "downgrade", "0060")
-    alembic(name, "upgrade", "0049")
+    alembic(name, "upgrade", "0061")
     with psycopg.connect(dsn) as c:
         assert c.execute("SELECT count(*) FROM club_rules").fetchone() == (0,)
 
