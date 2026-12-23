@@ -79,6 +79,8 @@ warn_web_sessions() { # warn_web_sessions <jetzt> <zurück auf>
 	leaves_new_cookie "$1" "$2" || return 0
 	warn "Zurück von $1 auf $2: Im Browser müssen sich alle neu anmelden, die seit dem Update dort waren."
 	warn "Was dort noch nicht gesendet ist (offline geschrieben), geht dabei verloren. Die Apps auf dem Handy betrifft das nicht."
+	# Hier statt beim nächsten Update: Das macht das Skript der alten Version, es kennt diesen Hinweis nicht
+	warn "Vor dem nächsten Update auf 0.8 oder neuer im Browser alles senden lassen: Dann passiert dasselbe noch einmal."
 	if [ -t 0 ]; then
 		warn "Weiter in 10 Sekunden, Abbruch mit Strg+C …"
 		sleep 10
@@ -93,7 +95,7 @@ end_web_sessions() { # end_web_sessions <jetzt> <zurück auf>
 	leaves_new_cookie "$1" "$2" || return 0
 	if n="$(dc run --rm -T --no-deps migrate python -m clubforge.admin end-web-sessions --since "$(date -r "$state" +%s)" 2>/dev/null | tail -n 1)" &&
 		[[ "$n" =~ ^[0-9]+$ ]]; then
-		log "Web-Sitzungen beendet: $n"
+		log "Web-Sitzungen beendet: $n, benutzt seit $(date -r "$state" '+%Y-%m-%d %H:%M') (Zeitpunkt des Updates)"
 	else
 		warn "Web-Sitzungen ließen sich nicht beenden. Wer sich unter $2 im Browser abmeldet, kann nach dem nächsten Update wieder"
 		warn "angemeldet sein (docs/versionen.md); auf geteilten Geräten dann die Website-Daten löschen."

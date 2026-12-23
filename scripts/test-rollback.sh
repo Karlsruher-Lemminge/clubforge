@@ -33,7 +33,7 @@ run() { # run <jetzt> <zurück auf> [FAIL]: Rollback in einer frischen Kopie; Au
 	printf 'CLUBFORGE_IMAGE=registry.example.org/clubforge\nCLUBFORGE_VERSION=%s\nCOMPOSE_FILE=compose.yaml\n' "$1" >"$tmp/deploy/.env"
 	printf 'prev_version=%s\nprev_alembic=0058\nbackup=\n' "$2" >"$tmp/deploy/.update-state"
 	touch -t 202612201030 "$tmp/deploy/.update-state"
-	since="$(date -r "$tmp/deploy/.update-state" +%s)"
+	since="$(date -r "$tmp/deploy/.update-state" +%s)" # 2026-12-20 10:30 Ortszeit
 	rc=0
 	PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DEPLOY="$tmp/deploy" DEPLOY_SRC="$tmp/src" FAIL="${3:-0}" \
 		bash "$tmp/deploy/update.sh" --rollback </dev/null >"$tmp/out" 2>&1 || rc=$?
@@ -43,7 +43,8 @@ has() { grep -qF -- "$1" "$tmp/$2"; }
 run 0.8.0 0.7.0
 check "0.8.0 → 0.7.0 läuft durch" '[ $rc = 0 ] && grep -q "^CLUBFORGE_VERSION=0.7.0" "$tmp/deploy/.env"'
 check "… beendet die Sitzungen seit dem Update, noch mit 0.8.0" 'has "[0.8.0] compose run --rm -T --no-deps migrate python -m clubforge.admin end-web-sessions --since $since" calls'
-check "… meldet die Zahl und warnt" 'has "Web-Sitzungen beendet: 7" out && has "neu anmelden" out'
+check "… meldet Zahl und Zeitpunkt und warnt" 'has "Web-Sitzungen beendet: 7, benutzt seit 2026-12-20 10:30" out && has "neu anmelden" out'
+check "… warnt vor dem nächsten Update" 'has "Vor dem nächsten Update auf 0.8" out'
 
 run 0.8.0 0.7.0 1
 check "Fehler beim Beenden: warnt, geht trotzdem zurück" '[ $rc = 0 ] && has "ließen sich nicht beenden" out && grep -q "^CLUBFORGE_VERSION=0.7.0" "$tmp/deploy/.env"'
