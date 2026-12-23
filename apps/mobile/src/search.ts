@@ -2,9 +2,10 @@
  * Suche, die die Seite „Suche“ und die Schnellsuche teilen (SPEC-v2 § 6): Treffer vom Server und vom Gerät in einem Format und
  * ihr Sprungziel.
  */
-import { filterParams, type SearchFilters, snippetOf } from '@clubforge/core';
-import { useEffect, useState } from 'react';
+import { filterParams, type ModuleKey, type SearchFilters, snippetOf } from '@clubforge/core';
+import { useEffect, useMemo, useState } from 'react';
 
+import { useModules } from './club-config';
 import type { useLocalSearch } from './data';
 import { useSession } from './session';
 
@@ -56,10 +57,14 @@ export function deviceHits(local: ReturnType<typeof useLocalSearch>, words: stri
   return out;
 }
 
+/** Arten, die mit ihrem Modul verschwinden: Der Server lässt sie weg, eine Antwort von vorher kann sie noch enthalten. */
+const MODULE_OF: Partial<Record<Hit['type'], ModuleKey>> = { news: 'news', ride: 'rides', file: 'attachments' };
+
 /** Treffer vom Server zum getippten Begriff; `answered` nennt den Begriff, zu dem `hits` gehören (beim Tippen der vorige). */
 export function useServerSearch(q: string, filters: SearchFilters, limit = SERVER_PAGE) {
   const { auth } = useSession();
-  const [hits, setHits] = useState<Hit[]>([]);
+  const modules = useModules();
+  const [found, setHits] = useState<Hit[]>([]);
   const [answered, setAnswered] = useState('');
   const [serverWords, setServerWords] = useState<string[]>([]);
   const [failed, setFailed] = useState(false);
@@ -97,5 +102,6 @@ export function useServerSearch(q: string, filters: SearchFilters, limit = SERVE
       clearTimeout(id);
     };
   }, [q, term, auth, serverKey, limit]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hits = useMemo(() => found.filter((h) => !MODULE_OF[h.type] || modules[MODULE_OF[h.type]!]), [found, modules]);
   return { hits, answered, words: serverWords, failed, searching };
 }

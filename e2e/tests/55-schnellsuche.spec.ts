@@ -201,7 +201,13 @@ test('Modul „Neuigkeiten“ aus: keine Neuigkeiten in Schnellsuche und Suche',
     `INSERT INTO news_post (id, title, body, audience, published, published_at, author_id) VALUES (gen_random_uuid(), $1, 'Fiktiver Text', 'club', true, now(), $2) RETURNING id`,
     [word, await memberId(PERSONAS.tom)],
   );
-  const setModule = (on: boolean) => ownerSql("UPDATE club_setting SET value = value || jsonb_build_object('news', $1::boolean), updated_at = now() WHERE key = 'modules'", [on]);
+  // Die Zeile gibt es nur, wenn schon einmal ein Modul geschaltet wurde
+  const setModule = (on: boolean) =>
+    ownerSql(
+      `INSERT INTO club_setting (id, key, value) VALUES (gen_random_uuid(), 'modules', jsonb_build_object('news', $1::boolean))
+       ON CONFLICT (key) DO UPDATE SET value = club_setting.value || EXCLUDED.value, updated_at = now()`,
+      [on],
+    );
   const { ctx, page } = await openApp(browser, 'mia', DESKTOP);
   try {
     await openQuick(page);
