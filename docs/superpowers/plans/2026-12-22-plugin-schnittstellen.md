@@ -379,8 +379,11 @@ werden `rejected` mit `details.problem`.
         erkennbar; ein Dienst mit `members:read` oder Schreibrecht an Terminen kann das gezielt ausnutzen. Schließen hieße, Seiten ohne Zustimmung gar keine Rechte der Person zu geben.
       - **Schreibsperre:** dass jemand gerade nicht schreiben darf, ohne Grund; das steht der Seite als `403 forbidden` da.
       - **Die gemeinsame Hälfte:** Eine Person allein kann sie füllen. Dann legen Seiten ohne Zustimmung für niemanden mehr etwas an; App, Dienst und Seiten mit Zustimmung haben die andere Hälfte.
+        Das gilt nur beim Anlegen: Wo `write` `viewers` nennt, kann eine Seite vorhandene Einträge vergrößern und so das ganze Plugin füllen.
       - **Spätere Zustimmung** nennt dem Plugin auch, was die Person vorher ohne Zustimmung angelegt hat, solange sie gilt.
-      - Zeitmessung und was die Seite selbst im Browser speichert.
+      - **Anonymisierung:** Die Datensätze der Person verschwinden, und `MemberAnonymized` nennt ihre Kennung. Hat sich der Dienst die `id` gemerkt, die seine Seite ohne Zustimmung angelegt hat, kann er sie so
+        nachträglich zuordnen. Schließen hieße, den Inhalt der Person zu behalten.
+      - Zeitmessung, zeitliche Nähe (ein Formular kurz nach dem Besuch der Seite) und was die Seite selbst im Browser speichert.
   - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke ist sie `null`, auch wenn der Datensatz aus einem Formular stammt.
   - **Kennungen, die ein Plugin schickt** (Filter, Besitzer, Personenfelder), gelten nur, solange es die Person nach diesen Regeln kennt, sonst wie eine erfundene: `422 invalid_owner` bzw.
     `unknown_person`, vor jeder Prüfung der Fassung. Seite und Brücke kennen, wer zugestimmt hat (auch die eigene Kennung nur dann; „ich selbst“ geht ohne `id`). Der Dienst kennt dazu, wer selbst
@@ -409,7 +412,7 @@ werden `rejected` mit `details.problem`.
     der Gruppe, an der der Datensatz oder sein Termin hängt. Wer einen Termin nur angelegt hat oder für ihn verantwortlich ist, zählt wie alle. Es gilt der Stand beim Anlegen,
     für immer: Der Server merkt ihn am Datensatz (`official`, nur per Trigger). Wer die Rolle abgibt, legt danach an wie alle; eine neue Rolle ändert Früheres nicht. `official` verriete die Rolle und steht in keiner Antwort,
     keinem Webhook und keinem Stream. Der Datenexport nennt es der Person selbst als `im_amt`, an Zeilen anderer steht dort `null`. Von `ext.delete` gemerkte IDs sind nie dienstlich, für sie gilt die 500 auch mit Rolle. Zu einer Rolle rät die Meldung nur, wenn die Sammlung eine Plugin-Rolle in `write` nennt.
-  - Für alle gelten die Grenzen je Plugin: `sync: true` 5000 Zeilen, 2 MB und 50 je Besitzer, sonst 50 000 Zeilen und 100 MB; je Sammlung gibt es keine. Eine Rolle kann ein synchronisiertes Plugin also allein füllen. Große Bestände gehören in Sammlungen mit `sync: false`.
+  - Für alle gelten die Grenzen je Plugin: `sync: true` 5000 Zeilen, 2 MB und 50 je Besitzer, sonst 50 000 Zeilen und 100 MB; je Sammlung gibt es keine. Eine Rolle kann ein synchronisiertes Plugin also allein füllen. Die 500 begrenzen nur die Zahl: Auch ein Mitglied ohne Rolle füllt die 2 MB mit etwa 127 Einträgen zu 16 KB, verteilt auf mindestens drei Gruppen oder Termine. Löschen gibt die Bytes sofort frei. Große Bestände gehören in Sammlungen mit `sync: false`.
   - `sync: false`: `DELETE /{slug}/records/{collection}/{id}?ids=member`, ohne `version`. `ids=member` ist Pflicht für die App: Ohne ihn gilt der Aufruf als Plugin-Seite, und Eigenes sieht ohne Zustimmung aus wie Fremdes. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
   - **`ExtensionDeleted`** nach jedem Löschen durch eine Person (Command, App, Brücke), genau einmal je Datensatz. Der Webhook trägt `record_id` und `collection`, nie den Inhalt; `person` ist, wer
     gelöscht hat, nach den Regeln von `ExtensionSubmitted`. Er steht in `ALWAYS_SENT`: Der Dienst soll seine Kopie auch löschen, wenn er ihn nicht abonniert hat, aber nur der Dienst des Plugins, dem die Sammlung gehört. Löscht der Dienst selbst oder fällt der

@@ -1073,7 +1073,8 @@ def test_auf_fremden_geraeten_steht_nicht_wer_es_war(client, slug, plugin):  # n
     rid = uuid7()
     payload = {"plugin": slug, "collection": "notiz", "id": str(rid), "owner_type": "club", "data": {"text": "a"}}
     assert command(client, MIA, payload).status_code == 202
-    beleg = ok(call(client, OLE, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "geheim"}}), 201)
+    beleg = ok(call(client, OLE, "POST", slug, "beleg", params={"ids": "member"},
+                    json={"owner": ME, "data": {"text": "geheim"}}), 201)
     rows, data = sync_until(POWERSYNC, token_for(OLE), lambda r, _: str(rid) in r["extension_record"])
     got = data["extension_record"][str(rid)]
     assert (got["namespace"], got["type"], got["key"]) == (slug, "notiz", str(rid))
