@@ -105,7 +105,7 @@ async function install(p: Page, slug: string): Promise<Locator> {
   return card;
 }
 
-test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) => {
+test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser, browserName }) => {
   const ada = await openApp(browser, 'ada');
   const slug = `seite-${Date.now()}`;
   const card = await install(ada.page, slug);
@@ -173,6 +173,9 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser }) =
   await expect(p).toHaveURL(/\/profil$/);
 
   // Profil › Plugins: Zu- und Absagen waren nicht dabei, lassen sich hier freigeben und einzeln widerrufen
+  // Playwright verliert in Firefox kurz nach dem Schließen der Plugin-Seite seine Mauseingaben, bis neu geladen wird.
+  // Echte Klicks (xdotool) kommen in diesem Zustand an, die App ist nicht betroffen.
+  if (browserName === 'firefox') await p.reload();
   await p.getByTestId('profile-plugins-open').click();
   const mine = p.getByTestId(`my-plugin-${slug}`);
   await expect(mine.getByTestId(`my-plugin-${slug}-identity:name`)).toBeVisible();
