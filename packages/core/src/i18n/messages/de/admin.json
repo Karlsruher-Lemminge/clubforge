@@ -167,6 +167,11 @@
         "label": "Linkvorschau",
         "help": "Titel und Bild zu Links im Chat. Dafür ruft der Vereinsserver die verlinkte Seite ab, auch aus Direktnachrichten; die Seite erfährt so, dass jemand im Verein sie teilt, aber nicht wer (standardmäßig aus)",
         "off": "Für neue Links entstehen keine Vorschauen. Vorhandene bleiben."
+      },
+      "attendance": {
+        "label": "Anwesenheit",
+        "help": "Verantwortliche haken ab, wer beim Termin war. Sehen können das nur sie, Vereins-Admins und die Person selbst",
+        "off": "Eingetragene Anwesenheit bleibt bis zum Ende der Frist gespeichert."
       }
     }
   },

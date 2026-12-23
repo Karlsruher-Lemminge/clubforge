@@ -168,7 +168,7 @@ Ein Plugin ist ein **Manifest** (`clubforge-plugin.json`) plus wahlweise ein **W
 | Begriffe | alle sechs Grundbegriffe (Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema) mit Einzahl, Mehrzahl und Geschlecht im Admin-Bereich (`club_config.TERM_KEYS`). Ohne Eintrag kommt „Gruppe“ aus `CLUB_GROUP_*`, sonst gilt seit 0.2.1 auch hier der neutrale Standard „Gruppe“ (`terms.Group`, `DEFAULT_GROUP`) | erledigt |
 | Marke | Name, Farben, Logos und Favicon in der Datenbank (`club_asset`), auch für die Zitadel-Anmeldeseite; ENV und `deploy/branding/` sind Startwerte | erledigt |
 | Sportarten | Konfiguration im Admin-Bereich; Startwert für bestehende Instanzen aus Migration `0023`, Vereinswerte im Seed | erledigt |
-| Module | Schalter im Admin-Bereich, geprüft in App (`useModule`) und Server (`module_disabled`); `CF_MODULES` nur Startwert. Was technisch nicht geht (Anhänge ohne S3), steht im Manifest unter `unavailable` | erledigt; `integrations` und `gcal` kommen mit ihren Zweigen, standardmäßig aus |
+| Module | Schalter im Admin-Bereich, geprüft in App (`useModule`) und Server (`module_disabled`); `CF_MODULES` nur Startwert. Was technisch nicht geht (Anhänge ohne S3), steht im Manifest unter `unavailable` | erledigt; `integrations`, `gcal` und `attendance` sind standardmäßig aus |
 | Register im Code | `HANDLERS`, `CONSUMERS`, `SLOW_CONSUMERS`, `RULES` sind geschlossene Literale | bleibt so (§ 4.3) |
 | Sync-Regeln | `sync-config.yaml` gehört zum Checkout; lokale Änderungen blockieren `update.sh` | bleibt so (§ 4.5) |
 | Integrationen von außen | umgesetzt auf `feat/integrationen` (für 0.2.0): Dienstkonten mit Tokens, `extension_record` mit `aud_*`, Anzeige-Bausteine, signierte Webhooks im eigenen Worker-Faden | § 4.4 |

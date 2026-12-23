@@ -5,6 +5,8 @@
 import {
   Q_ADDABLE_MEMBERS,
   Q_AM_CLUB_ADMIN,
+  Q_ATTENDANCE,
+  Q_ATTENDANCE_CANDIDATES,
   Q_CAPABILITY_GRANTS,
   Q_CAN_CREATE_EVENT,
   Q_CHATS,
@@ -15,6 +17,7 @@ import {
   Q_MEMBER_NAMES,
   Q_MEMBER_SEARCH,
   Q_MENTION_CANDIDATES,
+  Q_MY_ATTENDANCE,
   Q_MY_BLOCKS,
   Q_MY_CONSENT_LOG,
   Q_MY_PROFILE_FIELDS,
@@ -412,6 +415,26 @@ export function useOccurrence(id: string) {
   const me = useMe();
   const q = useQuery<OccurrenceRow>(Q_OCCURRENCE, [id, me]);
   return { ...q, occurrence: q.data[0] };
+}
+
+export interface AttendanceRow {
+  member_id: string;
+  /** Status der Zusage; NULL = ohne Zusage ergänzt */
+  status: string | null;
+  present: number | null;
+  display_name: string | null;
+  avatar_color: string | null;
+}
+
+/** Anwesenheit (F-RSVP-06): Liste zum Abhaken, Vorschläge zum Ergänzen und der eigene Eintrag. */
+export const useAttendance = (occurrenceId: string) => useQuery<AttendanceRow>(Q_ATTENDANCE, [occurrenceId]);
+export function useAttendanceCandidates(occurrenceId: string, search: string) {
+  const me = useMe();
+  return useQuery<{ id: string; display_name: string }>(Q_ATTENDANCE_CANDIDATES, [occurrenceId, search, me]);
+}
+export function useMyAttendance(occurrenceId: string) {
+  const me = useMe();
+  return useQuery<{ present: number }>(Q_MY_ATTENDANCE, [occurrenceId, me]);
 }
 
 export const useParticipants = (occurrenceId: string) => useQuery<ParticipantRow>(Q_PARTICIPANTS, [occurrenceId]);

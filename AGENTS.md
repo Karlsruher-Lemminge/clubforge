@@ -484,6 +484,17 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
   denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
   `commitment.set` ersetzt die Gäste als Ganzes; sie zählen in `occurrence_stats.guests` zum Limit.
+- Anwesenheit (Migration `0051`, Modul `attendance`, `attendance.py`): `aud_members` auf `attendance` sind **nur**
+  Verantwortliche und aktive Vereins-Admins, die den Termin selbst sehen (Stream `events_personal`), die eigene Zeile
+  kommt über `me`; nie über die Zielgruppe des Termins ausliefern, auch keine Zahl. Eigene Trigger
+  (`cf_refresh_attendance`) ziehen nach, wenn sich Verantwortliche, Admin-Recht, Event oder Fenster ändern. Sie
+  sperren erst den Termin (Admin-Recht und Gruppenbeitritt: `cf_lock_attendance`, viele Termine und Advisory-Lock),
+  sonst übersehen sie ein offenes Abhaken oder einen gleichzeitigen Rechtewechsel. Einträge löschen nur
+  `attendance.freeze` (Frist, Anonymisierung) und der Trigger `event_attendance` (Event gelöscht); beide schreiben die
+  Zahl nach `attendance_total`, das nicht in den Sync darf. `marked_at` kommt vom Gerät und wird begrenzt
+  (`_check_window`); der spätere gewinnt, auch gegen eine Rücknahme (`attendance_withdrawn`, nur Server, bis 21 Tage
+  nach dem Ende). Fenster und Absage gelten nur für neue Einträge, vorhandene bleiben berichtigbar (Art. 16). Ein
+  Einzeltermin mit Anwesenheit wird abgesagt statt gelöscht.
 - Integrationen (Migration `0026`, `integrations.py`, `webhooks.py`): eigene Sub-App unter `/api/v1/integration` mit
   Dienstkonto-Tokens (nur SHA-256 gespeichert, Rate-Limit in `cf_integration_login`), Kontext `app.integration_id` statt
   `app.member_id`; gelesen wird nur über DEFINER-Funktionen (`cf_integration_occurrences`/`_members`), die Recht und

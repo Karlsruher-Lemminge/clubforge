@@ -302,7 +302,8 @@ def existing(conn: Connection, event_id: UUID) -> list[Existing]:
         SELECT o.id, o.original_local_date, o.start_at, o.end_at, o.start_overridden,
                o.cancelled_at IS NOT NULL AS cancelled, o.cancel_reason,
                EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = o.id)
-                 OR EXISTS (SELECT 1 FROM ride r WHERE r.occurrence_id = o.id) AS deps
+                 OR EXISTS (SELECT 1 FROM ride r WHERE r.occurrence_id = o.id)
+                 OR cf_occurrence_has_attendance(o.id) AS deps
         FROM occurrence o WHERE o.event_id = :e ORDER BY o.original_local_date"""), {"e": event_id}).all()
     return [Existing(r.id, r.original_local_date, r.start_at, r.end_at, r.start_overridden, r.deps, r.cancelled,
                      r.cancel_reason) for r in rows]
@@ -641,6 +642,8 @@ def occurrence_delete(conn: Connection, actor: UUID, cmd: OccurrenceRef) -> dict
     if conn.execute(text("""SELECT 1 FROM commitment WHERE occurrence_id = :o
                             UNION ALL SELECT 1 FROM ride WHERE occurrence_id = :o LIMIT 1"""), {"o": occ.id}).first():
         raise Problem(409, "has_dependencies", "Es gibt schon Zusagen oder Mitfahrten – stattdessen absagen")
+    if conn.execute(text("SELECT cf_occurrence_has_attendance(:o)"), {"o": occ.id}).scalar():
+        raise Problem(409, "has_dependencies", "Anwesenheit ist schon eingetragen – stattdessen absagen")
     conn.execute(text("DELETE FROM occurrence_stats WHERE id = :o"), {"o": occ.id})
     conn.execute(text("DELETE FROM occurrence WHERE id = :o"), {"o": occ.id})
     emit(conn, "OccurrenceDeleted", "occurrence", occ.id, actor, {"event_id": str(occ.event_id)})

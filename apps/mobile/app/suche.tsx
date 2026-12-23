@@ -662,6 +662,7 @@ export default function Search() {
   }, [q, tab, filters, byDate]);
 
   useEffect(() => setLimit(SERVER_PAGE), [term, serverKey]);
+  useEffect(() => setSel(null), [term]);
   useEffect(() => {
     if (term.length < 2) {
       setHits([]);
@@ -791,7 +792,9 @@ export default function Search() {
         const all = list.filter((r) => r.kind === k && r.key !== best?.key);
         // Nur „ähnlich“: Die Art rückt hinter die Arten, in denen das Wort vorkommt
         const word = all.some((r) => !('hit' in r) || r.hit.match !== 'meaning');
-        return { k, all: all.length, items: tab === 'all' ? all.slice(0, PREVIEW) : all, word };
+        // Ein gewählter Treffer bleibt sichtbar: Antwortet der Server vor dem Gerät, rückt er danach unter „Auf diesem Gerät“,
+        // vielleicht hinter die ersten drei; Vorschau und Enter sprängen sonst auf einen anderen
+        return { k, all: all.length, items: tab === 'all' ? all.filter((r, i) => i < PREVIEW || (wide && r.key === sel)) : all, word };
       })
       .filter((g) => g.all > 0)
       .sort((a, b) => Number(b.word) - Number(a.word));

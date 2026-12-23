@@ -91,7 +91,9 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Google-Kalender-Abgleich (Migration 0029): nur Vereins-Admins, nie im Sync
           *GCAL_TABLES,
           # Terminvorschau offener Gruppen (Migration 0032)
-          "event_preview"]
+          "event_preview",
+          # Anwesenheit (Migration 0051); die Zahlen gelöschter Einträge nur auf dem Server
+          "attendance", "attendance_total", "attendance_withdrawn"]
 # Was der Sync von einem ausgeblendeten Bild verrät (Migration 0049): nichts über die Datei
 HELD_COLUMNS = {"id", "owner_type", "owner_id", "kind", "sort", "created_by", "created_at", "review_state"}
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
@@ -256,6 +258,19 @@ class Visibility:
     def commitment(self, m: UUID, cid: UUID) -> bool:
         c = self.ds.rows["commitment"][cid]
         return c["member_id"] == m or self.participants(m, c["occurrence_id"])
+
+    def manages_attendance(self, m: UUID, oid: UUID) -> bool:
+        """Anwesenheit abhaken, Einträge anderer sehen (F-RSVP-06): Verantwortliche des Termins, auch abweichende,
+        und Vereins-Admins, wenn sie den Termin sehen; ein gelöschtes Event hat keine Verantwortlichen mehr
+        (cf_attendance_audience)."""
+        eid = self.ds.rows["occurrence"][oid]["event_id"]
+        live = self.ds.rows["event"][eid]["deleted_at"] is None
+        responsible = live and (m in self.responsibles[eid] or oid in self.occ_responsible[m])
+        return responsible or (self.is_club_admin(m) and self.occurrence(m, oid))
+
+    def attendance(self, m: UUID, aid: UUID) -> bool:
+        a = self.ds.rows["attendance"][aid]
+        return a["member_id"] == m or self.manages_attendance(m, a["occurrence_id"])
 
     def conversation(self, m: UUID, cid: UUID) -> bool:
         """F-CHAT-01: Kanal und Thema wie das Rudel, Event-Chat wie der Termin, Direktnachricht nur Beteiligte."""
@@ -511,6 +526,10 @@ class Visibility:
             "occurrence": {i for i in r["occurrence"] if self.occurrence(m, i)},
             "occurrence_stats": {i for i in r["occurrence_stats"] if self.occurrence(m, i)},
             "commitment": {i for i in r["commitment"] if self.commitment(m, i)},
+            "attendance": {i for i in r["attendance"] if self.attendance(m, i)},
+            "attendance_total": {i for i in r["attendance_total"] if self.manages_attendance(m, i)},
+            "attendance_withdrawn": {i for i, w in r["attendance_withdrawn"].items()
+                                     if self.manages_attendance(m, w["occurrence_id"])},
             "conversation": {i for i in r["conversation"] if self.conversation(m, i)},
             "message": {i for i in r["message"] if self.message(m, i)},
             "message_reaction": {i for i, x in r["message_reaction"].items() if self.message(m, x["message_id"])},
@@ -607,6 +626,9 @@ class Visibility:
             "occurrence_stats": {i for i in vis["occurrence_stats"] if i in occs},
             "commitment": {i for i in vis["commitment"]
                            if r["commitment"][i]["member_id"] == m or r["commitment"][i]["occurrence_id"] in occs},
+            # Anwesenheit im Fenster des Termins, die eigene immer (Stream me); attendance_total nie
+            "attendance": {i for i in vis["attendance"] if r["attendance"][i]["member_id"] == m
+                           or r["occurrence"][r["attendance"][i]["occurrence_id"]]["in_window"]},
             "conversation": vis["conversation"],
             "message": msgs,
             "message_reaction": {i for i in vis["message_reaction"] if r["message_reaction"][i]["message_id"] in msgs},

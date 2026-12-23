@@ -46,6 +46,7 @@ import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons
 import { Avatar, Badge, Button, Chip, GroupChips, IconButton, Loading, NavyHeader, RsvpBar, Screen, StatusPill, SwitchRow, Tag, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { SelectLine } from '../../src/ui/select-line';
+import { AttendanceSection, MyAttendance } from '../../src/ui/attendance';
 import { OccurrenceAttachments, OccurrenceRoutes } from '../../src/ui/occurrence-attachments';
 import { PlaceMap } from '../../src/ui/route-map';
 import { RidesSection } from '../../src/ui/rides';
@@ -124,7 +125,8 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
   const main = (
     <>
       <Overview o={o} />
-      <Answer o={o} guests={!!modules.guests} />
+      {modules.attendance ? <AttendanceSection o={o} /> : null}
+      <Answer o={o} guests={!!modules.guests} attendance={!!modules.attendance} />
       <OccurrenceRoutes occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} />
       {modules.rides ? <RidesSection o={o} /> : null}
       <EventChat o={o} />
@@ -305,7 +307,7 @@ function Overview({ o }: { o: OccurrenceRow }) {
 }
 
 /** Fläche „Deine Antwort“: Status, Dabei/Vielleicht/Nein, Belegung, Frist, Gäste. */
-function Answer({ o, guests }: { o: OccurrenceRow; guests: boolean }) {
+function Answer({ o, guests, attendance }: { o: OccurrenceRow; guests: boolean; attendance: boolean }) {
   const t = useTheme();
   const calm = useCalm();
   const surface = useSectionSurface();
@@ -359,6 +361,7 @@ function Answer({ o, guests }: { o: OccurrenceRow; guests: boolean }) {
         </Text>
       ) : null}
       {guests ? <MyGuests o={o} aside={due} /> : due}
+      {attendance ? <MyAttendance occurrenceId={o.id} /> : null}
     </View>
   );
 }

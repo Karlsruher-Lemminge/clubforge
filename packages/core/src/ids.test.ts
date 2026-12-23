@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dmId, eventChatId, guestId, ridePassengerId } from './commands';
+import { attendanceId, dmId, eventChatId, guestId, ridePassengerId } from './commands';
 import { rideChatId } from './rides';
 import { stableId } from './ids';
 
@@ -21,6 +21,7 @@ describe('deterministische IDs wie auf dem Server', () => {
     expect(ridePassengerId(A, B)).toBe('51fe6835-d073-5016-8562-418e4d4e6b6a');
   });
   it('Gast einer Zusage (test_guests.py)', () => expect(guestId(A, B, 1)).toBe('97022995-5657-5c88-9e8e-0e1a8f7a464d'));
+  it('Anwesenheit (test_attendance.py)', () => expect(attendanceId(A, B)).toBe('69e33baf-df65-51dd-9afb-5bef3c5a5366'));
   it('Lesestand und Blockade', () => {
     expect(stableId('conversation_participant', A, B)).toBe('c7e9f13c-c902-55e6-a176-c6c8be3d2d6c');
     expect(stableId('member_block', A, B)).toBe('f2c5166f-80e6-58e8-8451-32c1bf63b8a8');

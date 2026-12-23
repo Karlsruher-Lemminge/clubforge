@@ -18,6 +18,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   auf dem Gerät und endet nach 7 Tagen.
 - **Verwaltung › Fehlerberichte und Verwaltung › System:** gemeldete Fehler und die Versionen im Einsatz, ohne Namen
   und nur in Fünferstufen.
+- **Anwesenheit abhaken** (Modul, standardmäßig aus): Verantwortliche haken bei einem Termin ab, wer da war, von 60 Minuten
+  vorher bis 14 Tage danach und auch ohne Verbindung. Sehen können das die Verantwortlichen, die Person selbst und
+  Vereins-Admins, diese nur bei Terminen, die sie auch sonst sehen. Nach 24 Monaten oder wenn der Termin gelöscht wird,
+  bleibt nur die Anzahl. Wer eine eigene Sync-Konfiguration nutzt, muss die neuen Abfragen dafür übernehmen.
 - **Moderation:** Gemeldete Bilder sind für andere sofort ausgeblendet, bis die Moderation entschieden hat. Kann niemand
   über eine Meldung entscheiden, sagt die App das und nennt den Kontakt des Vereins.
 - **Bilder erst nach Freigabe:** neue Einstellung für Vereine, die Bilder vorher prüfen wollen.
@@ -59,6 +63,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Datenschutz bei Push:** Push-Dienste erkennen nicht mehr, welche Geräte zur selben Unterhaltung gehören.
 
 ### Behoben
+- **Suche am Desktop:** Ein angeklickter Treffer bleibt ausgewählt, auch wenn weitere Treffer nachgeladen werden. Bisher
+  konnte die Auswahl auf den ersten springen.
 - **Update unter Debian und Ubuntu:** `update.sh` bricht nicht mehr beim Übernehmen der Betriebsdateien ab
   (`tar: Cannot unlink`). Beim Update von 0.7 oder älter kann das noch einmal vorkommen: denselben Befehl erneut aufrufen
   ([Updates](docs/betrieb/updates.md)).

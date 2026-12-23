@@ -624,7 +624,7 @@ Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (
 | **2 – Pilot-Kern** | Funktionsumfang wie SPEC.md. Der Pilot läuft **direkt mit den nativen Apps** (TestFlight bzw. interner Test in Google Play) plus Web |
 | **3 – Ausbau** | wie SPEC.md, dazu semantische Suche (Embeddings) und das Widget „Nächster Termin“ |
 | **4 – Umstieg** | Veröffentlichung in den Stores vor dem Umstieg des ganzen Vereins |
-| **5 – Später** | Anwesenheit, öffentlicher Kalender; die Capacitor-Phase entfällt |
+| **5 – Später** | Anwesenheit (erledigt, Modul `attendance`), öffentlicher Kalender; die Capacitor-Phase entfällt |
 
 **Aufwand**: Variante B kostet geschätzt **30–50 % mehr Entwicklungszeit** bis zum Pilot, vor allem wegen Sync-Regeln, Commands und Store-Builds. Danach ist sie in Pflege und Erweiterung nicht teurer, weil Echtzeit, Offline und native Apps nicht nachgerüstet werden müssen.
 
