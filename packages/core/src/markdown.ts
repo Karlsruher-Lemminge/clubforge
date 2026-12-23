@@ -48,8 +48,9 @@ export interface MarkdownOptions {
 const LINK = /\[([^[\]\n]+)\]\(([^)\s[]+)\)/y;
 const URL_START = /https?:\/\/[\p{L}\p{N}[]/iuy;
 const URL_END = /[\s<>]/;
-/** Satzzeichen, offene Klammern, schließende Anführungszeichen und Formatzeichen am Ende gehören nicht zur Adresse. */
-const AFTER_URL = '(.,;:!?…"\'“”„‘’«»*_~`';
+/** Satzzeichen, offene Klammern, schließende Anführungszeichen und Formatzeichen am Ende gehören nicht zur Adresse. `_`
+ * nur, wenn davor eines offen ist: YouTube-Kennungen enden auch auf `_`. */
+const AFTER_URL = '(.,;:!?…"\'“”„‘’«»*~`';
 const HEADING = /^(#{1,3})\s+(.*)$/;
 const BULLET = /^\s*[-*]\s+(.*)$/;
 const ORDERED = /^\s*(\d{1,3}[.)])\s+(.*)$/;
@@ -63,17 +64,17 @@ export const safeHref = (href: string, opts: MarkdownOptions = {}): string | nul
 const isWord = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
 
 /** Webadresse ab `i` im Fließtext oder null. Klammern zählen nur paarweise dazu: `(siehe https://…/a)` endet vor der
- * Klammer, `https://…/Lauf_(Sport)` nicht. Linear: Jede Suche verbraucht, was sie
- * gelesen hat. Gegenstück auf dem Server: `bare_url` in markdown.py. */
-function bareUrl(s: string, i: number): string | null {
+ * Klammer, `https://…/Lauf_(Sport)` nicht. `open`: so viele `_` am Ende schließen eine Formatierung. Linear: Jede Suche
+ * verbraucht, was sie gelesen hat. Gegenstück auf dem Server: `bare_url` in markdown.py. */
+function bareUrl(s: string, i: number, open: number): string | null {
   URL_START.lastIndex = i;
   if (!URL_START.test(s)) return null;
   let end = URL_START.lastIndex;
-  for (let open = 0; end < s.length && !URL_END.test(s[end]); end++) {
-    if (s[end] === '(') open++;
-    else if (s[end] === ')' && --open < 0) break;
+  for (let parens = 0; end < s.length && !URL_END.test(s[end]); end++) {
+    if (s[end] === '(') parens++;
+    else if (s[end] === ')' && --parens < 0) break;
   }
-  while (AFTER_URL.includes(s[end - 1])) end--;
+  while (AFTER_URL.includes(s[end - 1]) || (s[end - 1] === '_' && open-- > 0)) end--;
   return s.slice(i, end);
 }
 
@@ -87,14 +88,24 @@ export interface LinkPart {
 export function splitLinks(s: string): LinkPart[] {
   const out: LinkPart[] = [];
   let from = 0;
+  let seen = 0;
+  let open = 0; // Länge des offenen `_` oder `__` vor der Adresse
   for (const m of s.matchAll(/https?:\/\//gi)) {
     const at = m.index;
     if (at < from || isWord(s[at - 1])) continue;
-    const url = bareUrl(s, at);
+    for (; seen < at; seen++) {
+      if (s[seen] === '\n' && (open === 1 || s[seen + 1] === '\n')) open = 0;
+      if (s[seen] !== '_') continue;
+      const mark = s[seen + 1] === '_' ? '__' : '_';
+      if (open === mark.length && closes(s, seen, mark)) open = 0;
+      else if (opens(s, seen, mark)) open = mark.length;
+      seen += mark.length - 1;
+    }
+    const url = bareUrl(s, at, open);
     if (!url) continue;
     if (at > from) out.push({ text: s.slice(from, at) });
     out.push({ text: url, href: url });
-    from = at + url.length;
+    from = seen = at + url.length;
   }
   if (from < s.length) out.push({ text: s.slice(from) });
   return out;
@@ -115,6 +126,13 @@ function opens(s: string, i: number, mark: string): boolean {
   return isWord(after) || before === undefined || /[\s([{„*_~`]/.test(before);
 }
 
+/** Kann bei `i` eine Formatierung enden? Einzelne Zeichen nur am Wortende. */
+function closes(s: string, i: number, mark: string): boolean {
+  const before = s[i - 1];
+  const after = s[i + mark.length];
+  return !isSpace(before) && before !== mark[0] && before !== '\\' && !'([{'.includes(before) && after !== mark[0] && !(mark.length === 1 && isWord(after));
+}
+
 /**
  * Je Stelle das nächste Schlusszeichen von `mark` oder -1, von hinten bestimmt: So bleibt das Zerlegen linear. Einzelne
  * Zeichen gelten bis zum Zeilenende und nur am Wortende, doppelte bis zur Leerzeile und auch im Wort (`**Vor**wort`).
@@ -128,10 +146,7 @@ function closers(s: string, mark: string, skip?: Uint8Array): Int32Array {
     next[i] = next[i + 1];
     if (s[i] === '\n' && (single || s[i + 1] === '\n')) next[i] = -1;
     if (s[i] !== c || skip?.[i] || (!single && s[i + 1] !== c)) continue;
-    const before = s[i - 1];
-    const after = s[i + mark.length];
-    const closes = !isSpace(before) && before !== c && before !== '\\' && !'([{'.includes(before) && after !== c && !(single && isWord(after));
-    if (closes) next[i] = i;
+    if (closes(s, i, mark)) next[i] = i;
     else if (opens(s, i, mark)) next[i] = -1;
   }
   return next;

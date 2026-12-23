@@ -15,8 +15,9 @@ from markupsafe import Markup, escape
 SAFE_HREF = re.compile(r"^(https?://\S+|mailto:\S+)$", re.I)
 LINK = re.compile(r"\[([^\[\]\n]+)\]\(([^)\s\[]+)\)")
 URL_START = re.compile(r"https?://(?:[^\W_]|\[)", re.I)
-# Satzzeichen, offene Klammern, schließende Anführungszeichen und Formatzeichen am Ende gehören nicht zur Adresse
-AFTER_URL = "(.,;:!?…\"'“”„‘’«»*_~`"
+# Satzzeichen, offene Klammern, schließende Anführungszeichen und Formatzeichen am Ende gehören nicht zur Adresse. `_`
+# nur, wenn davor eines offen ist: YouTube-Kennungen enden auch auf `_`
+AFTER_URL = "(.,;:!?…\"'“”„‘’«»*~`"
 HEADING = re.compile(r"^(#{1,3})\s+(.*)$")
 BULLET = re.compile(r"^\s*[-*]\s+(.*)$")
 ORDERED = re.compile(r"^\s*(\d{1,3}[.)])\s+(.*)$")
@@ -24,6 +25,7 @@ ORDERED = re.compile(r"^\s*(\d{1,3}[.)])\s+(.*)$")
 QUOTE = re.compile(r"^>\s+([^\s\d].*)$")
 QUOTE_MORE = re.compile(r"^>\s?(.*)$")
 SPECIAL = re.compile(r"[*_~`\[]|https?://", re.I)
+UNDERSCORE_OR_BREAK = re.compile(r"__?|\n\n?")
 CODE_OR_URL = re.compile(r"`|https?://", re.I)
 # Mehr als Leerzeichen und ASCII-Satzzeichen: `*_*` und `(*)` sind keine Formatierung
 SOLID = re.compile(r"[^\s!-/:-@\[-`{-~]")
@@ -33,9 +35,10 @@ def _word(c: str | None) -> bool:
     return bool(c) and c.isalnum()
 
 
-def bare_url(s: str, i: int) -> str | None:
+def bare_url(s: str, i: int, underscores: int = 0) -> str | None:
     """Webadresse ab `i` im Fließtext. Klammern zählen nur paarweise dazu: `(siehe https://…/a)` endet vor der Klammer,
-    `https://…/Lauf_(Sport)` nicht. Gleich wie `bareUrl` in core."""
+    `https://…/Lauf_(Sport)` nicht. `underscores`: so viele `_` am Ende schließen eine Formatierung. Gleich wie
+    `bareUrl` in core."""
     m = URL_START.match(s, i)
     if m is None:
         return None
@@ -45,16 +48,29 @@ def bare_url(s: str, i: int) -> str | None:
         if opened < 0:
             break
         end += 1
-    return s[i:end].rstrip(AFTER_URL)
+    while s[end - 1] in AFTER_URL or (s[end - 1] == "_" and underscores > 0):
+        underscores -= s[end - 1] == "_"
+        end -= 1
+    return s[i:end]
 
 
 def _bare_urls_at(s: str) -> Iterator[tuple[int, str]]:
-    done = 0
+    done = opened = 0  # opened: Länge des offenen `_` oder `__` vor der Adresse
+    seen = 0
     for m in re.finditer(r"https?://", s, re.I):
         at = m.start()
         if at < done or (at and _word(s[at - 1])):
             continue
-        if url := bare_url(s, at):
+        for u in UNDERSCORE_OR_BREAK.finditer(s, max(seen, done), at):
+            mark, i = u.group(), u.start()
+            if mark[0] == "\n":
+                opened = 0 if opened == 1 or mark == "\n\n" else opened
+            elif opened == len(mark) and _closes(s, i, mark):
+                opened = 0
+            elif _opens(s, i, mark):
+                opened = len(mark)
+        seen = at
+        if url := bare_url(s, at, opened):
             done = at + len(url)
             yield at, url
 
@@ -94,18 +110,22 @@ def _opens(s: str, i: int, mark: str) -> bool:
     return _word(after) or not before or before.isspace() or before in "([{„*_~`"
 
 
+def _closes(s: str, i: int, mark: str) -> bool:
+    before, after = s[i - 1] if i else "", s[i + len(mark):i + len(mark) + 1]
+    return (bool(before) and not before.isspace() and before != mark[0] and before not in "\\([{"
+            and after != mark[0] and not (len(mark) == 1 and _word(after)))
+
+
 def _closer(s: str, mark: str, skip: bytearray) -> Callable[[int], int]:
     """Funktion: nächstes Schlusszeichen ab einer Stelle oder -1. Einzelne Zeichen gelten bis zum Zeilenende und nur am
     Wortende, doppelte bis zur Leerzeile und auch im Wort, beide nur bis zum nächsten öffnenden (`closers` in core)."""
-    c, single = mark[0], len(mark) == 1
+    single = len(mark) == 1
     ends, stops = [], []
     for m in re.finditer(re.escape(mark), s):
         i = m.start()
-        before, after = s[i - 1] if i else "", s[m.end():m.end() + 1]
         if skip[i]:
             continue
-        inside = before and not before.isspace() and before != c and before not in "\\([{"
-        if inside and after != c and not (single and _word(after)):
+        if _closes(s, i, mark):
             ends.append(i)
         elif _opens(s, i, mark):
             stops.append(i)

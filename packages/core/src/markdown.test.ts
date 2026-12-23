@@ -164,6 +164,10 @@ describe('Webadressen im Fließtext', () => {
       { text: ' – 2*3*4\n3. Januar' },
     ]);
     expect(splitLinks('ohne Link')).toEqual([{ text: 'ohne Link' }]);
+    // `_` am Ende gehört zur Adresse, außer es schließt eine Formatierung
+    expect(links('https://youtu.be/dQw4w9WgXc_ und https://example.org/a__')).toEqual(['https://youtu.be/dQw4w9WgXc_', 'https://example.org/a__']);
+    expect(links('_https://example.org/x_, _siehe https://example.org/x_.')).toEqual(['https://example.org/x', 'https://example.org/x']);
+    expect(links('_offen\nhttps://example.org/a_ *https://example.org/b*')).toEqual(['https://example.org/a_', 'https://example.org/b']);
     expect(splitLinks('')).toEqual([]);
   });
 

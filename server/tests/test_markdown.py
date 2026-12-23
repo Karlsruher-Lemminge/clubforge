@@ -48,4 +48,10 @@ def test_bare_urls_like_the_app():
         "https://example.org/a", "https://example.org/b", "https://example.org/c"]
     assert links("https://maps.example.org/@49.0,8.4,15z Https://example.org") == [
         "https://maps.example.org/@49.0,8.4,15z", "Https://example.org"]
+    # `_` am Ende gehört zur Adresse, außer es schließt eine Formatierung
+    assert links("https://youtu.be/dQw4w9WgXc_ und https://example.org/a__") == [
+        "https://youtu.be/dQw4w9WgXc_", "https://example.org/a__"]
+    assert links("_https://example.org/x_, _siehe https://example.org/x_.") == ["https://example.org/x"] * 2
+    assert links("_offen\nhttps://example.org/a_ *https://example.org/b*") == [
+        "https://example.org/a_", "https://example.org/b"]
     assert links("javascript:alert(1) www.example.org xhttps://example.org https:// https://)") == []
