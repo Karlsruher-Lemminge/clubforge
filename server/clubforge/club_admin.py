@@ -208,7 +208,9 @@ def _member(conn: Connection, mid: UUID):
 
 def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> dict:
     """Vereins-Admin ja/nein. Die letzte aktive, nicht gesperrte Admin-Person kann das Recht nicht abgeben (sonst kann
-    niemand mehr verwalten); die Sperre auf allen Admin-Zeilen verhindert, dass sich zwei gleichzeitig entziehen."""
+    niemand mehr verwalten); die Sperre auf allen Admin-Zeilen verhindert, dass sich zwei gleichzeitig entziehen.
+    NO KEY, weil FOR UPDATE auch Fremdschlüssel aufhält: Der Trigger der Anwesenheit sperrt danach Termine, während
+    eine gleichzeitige Zusage den Termin schon hält und auf die Admin-Zeile wartet (Verklemmung)."""
     _admin(conn, actor)
     m = _member(conn, cmd.member_id)
     if m.is_club_admin == cmd.admin:
@@ -219,7 +221,7 @@ def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> di
         raise Problem(409, "member_blocked", "Gesperrte Personen können nicht Vereins-Admin werden")
     if not cmd.admin:
         admins = conn.execute(text("""SELECT id FROM member WHERE is_club_admin AND status = 'active'
-                                        AND app_blocked_at IS NULL ORDER BY id FOR UPDATE""")).scalars().all()
+                                        AND app_blocked_at IS NULL ORDER BY id FOR NO KEY UPDATE""")).scalars().all()
         if admins == [cmd.member_id]:
             raise Problem(409, "last_admin", "Das ist die letzte Vereins-Admin-Person")
     conn.execute(text("UPDATE member SET is_club_admin = :a, updated_at = now() WHERE id = :id"),
