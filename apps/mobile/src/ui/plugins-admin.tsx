@@ -524,7 +524,7 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
         />
       ) : null}
       {move ? (
-        <Text testID={`plugin-service-move-${slug}`} accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: t.signal }}>{[tr('admin.plugins.serviceMoved'), move === 'path' ? tr('admin.plugins.serviceMovedToken') : null].filter(Boolean).join(' ')}</Text>
+        <Text testID={`plugin-service-move-${slug}`} accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: t.signal }}>{[tr('admin.plugins.serviceMoved'), move === 'path' ? tr('admin.plugins.serviceMovedToken', { token: tr('admin.plugins.tokenRevoke'), secret: tr('admin.plugins.webhookNew') }) : null].filter(Boolean).join(' ')}</Text>
       ) : null}
     </>
   );

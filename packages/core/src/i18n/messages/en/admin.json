@@ -1282,7 +1282,7 @@
     "rejectConfirm": "Discard waiting version",
     "rejected": "Version {version} will not be applied.",
     "serviceMoved": "The previous service is not told about this. Please ask its operator yourself to delete the club's data.",
-    "serviceMovedToken": "If someone else runs the new service, create a new token afterwards.",
+    "serviceMovedToken": "If someone else runs the new service, choose “{token}” and “{secret}” afterwards.",
     "serviceUrlChoice": "The plugin names a new address for its service. Which one should apply? Events about members are sent there.",
     "serviceUrlCurrent": "Current: {url}",
     "serviceUrlSuggested": "New: {url}",

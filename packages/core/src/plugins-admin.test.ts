@@ -94,6 +94,16 @@ describe('Plugins verwalten', () => {
     expect(pluginServiceMove(plugin, { ...manifest, service: undefined }, '')).toBeNull();
   });
 
+  it('nennt beim Umzug auf demselben Host die Knöpfe beim Namen', () => {
+    for (const locale of ['de', 'en'] as const) {
+      const [token, secret] = [translate(locale, 'admin.plugins.tokenRevoke'), translate(locale, 'admin.plugins.webhookNew')];
+      const text = translate(locale, 'admin.plugins.serviceMovedToken', { token, secret });
+      expect(text).toContain(token);
+      expect(text).toContain(secret);
+      expect(text).not.toContain('{');
+    }
+  });
+
   it('sagt, was die Auswahl der Gruppen bewirkt', () => {
     const bound = [{ ...info('commitments:read'), groups: true }];
     const about = (owners: string[], group_ids: string[], groups_bound: boolean | null, picked: string[] = []) => pluginGroupHints(
