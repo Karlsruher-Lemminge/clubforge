@@ -248,7 +248,8 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
   Geräte es erfahren; `cf_plugin_usage` erkennt sie am früheren Dienstkonto.
 - **Adresse des Dienstes:** Ohne `service_url` bleibt beim Freigeben die gespeicherte. Nennt das neue Manifest eine andere als das aktive und als die gespeicherte: `422
   service_url_choice` mit `current` und `suggested`. Auf einem anderen Host gelten Token und Webhook-Geheimnis sofort nicht mehr; `approve` und `PATCH` antworten mit neuen. Offene
-  Webhooks gehen an die neue Adresse. Der bisherige Dienst erfährt nichts; die Verwaltung bittet den Admin, dessen Betreiber selbst um Löschung zu bitten.
+  Webhooks gehen an die neue Adresse. Der bisherige Dienst erfährt nichts; bei jeder geänderten Adresse bittet die Verwaltung den Admin,
+  dessen Betreiber selbst um Löschung zu bitten. Auf demselben Host bleiben Token und Geheimnis; dort rät sie bei einem anderen Betreiber zu einem neuen Token.
 - **Fassung ohne Dienst** (`service/removed` in `widened`) wartet auf die Freigabe. Das Token gilt danach nicht mehr. Das Abo bekommt nur noch `LAST_SENT` und endet, wenn nichts mehr
   aussteht (`jobs.end_hooks`). Kommt vorher wieder ein Dienst, bleibt das Abo mit neuem Geheimnis: An derselben Adresse werden offene Löschhinweise noch zugestellt, an einer
   anderen stehen sie als `failed` mit `service_replaced` da und zählen in `deletions.failed`. **Bekannte Grenze:** Eine Löschung, die beim Wechsel auf eine andere Adresse noch nicht

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { type AdminPlugin, PLUGIN_GROUP_HINTS, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginEventInfo, pluginHostChanges, pluginServiceChoice, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
+import { type AdminPlugin, PLUGIN_GROUP_HINTS, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginEventInfo, pluginServiceChoice, pluginServiceMove, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
   id: 'beispiel', version: '1.0.0', name: { de: 'Beispiel', en: 'Example' }, description: { de: 'Text' }, publisher: { name: 'Beispielverein' },
@@ -77,18 +77,21 @@ describe('Plugins verwalten', () => {
     expect(pluginChoice(inside, at('https://neu.example.org')).service_url).toBe('https://neu.example.org');
   });
 
-  it('meldet einen anderen Host des Dienstes, nicht einen anderen Pfad', () => {
+  it('meldet jede geänderte Adresse des Dienstes und ob der Host gleich bleibt', () => {
     const outside = { ...manifest, service: { mode: 'external' as const } };
     for (const [url, want] of [
-      ['https://neu.example.org', true], ['https://alt.example.org.neu.example', true], ['https://alt.example.org/pfad', false], [' https://ALT.example.org ', false],
-      ['https://alt.example.org:443/', false], ['', false], ['https://', false], ['alt', false],
-    ] as const) expect([url, pluginHostChanges(plugin, outside, url)]).toEqual([url, want]);
+      ['https://neu.example.org', 'host'], ['https://alt.example.org.neu.example', 'host'], ['https://alt.example.org/pfad', 'path'], ['https://alt.example.org:443/pfad/', 'path'],
+      [' https://ALT.example.org ', null], ['https://alt.example.org:443/', null], ['', null], ['https://', null], ['alt', null],
+    ] as const) expect([url, pluginServiceMove(plugin, outside, url)]).toEqual([url, want]);
+    const deep = { ...plugin, service_url: 'https://alt.example.org/a' };
+    expect(['/a/', '/A', '/b', ''].map((x) => pluginServiceMove(deep, outside, `https://alt.example.org${x}`))).toEqual([null, 'path', 'path', 'path']);
     // erste Freigabe; Wechsel zwischen äußerem Dienst und Container; Fassung ohne Dienst
-    expect(pluginHostChanges({ ...plugin, service_url: null }, outside, 'https://neu.example.org')).toBe(false);
-    expect(pluginHostChanges(plugin, manifest, '')).toBe(true);
-    expect(pluginHostChanges({ ...plugin, manifest, service_url: 'http://plugin-beispiel:8080' }, manifest, '')).toBe(false);
-    expect(pluginHostChanges({ ...plugin, manifest, service_url: 'http://plugin-beispiel:8080' }, outside, 'https://neu.example.org')).toBe(true);
-    expect(pluginHostChanges(plugin, { ...manifest, service: undefined }, '')).toBe(false);
+    const inside = { ...plugin, manifest, service_url: 'http://plugin-beispiel:8080' };
+    expect(pluginServiceMove({ ...plugin, service_url: null }, outside, 'https://neu.example.org')).toBeNull();
+    expect(pluginServiceMove(plugin, manifest, '')).toBe('host');
+    expect(pluginServiceMove(inside, manifest, '')).toBeNull();
+    expect(pluginServiceMove(inside, outside, 'https://neu.example.org')).toBe('host');
+    expect(pluginServiceMove(plugin, { ...manifest, service: undefined }, '')).toBeNull();
   });
 
   it('sagt, was die Auswahl der Gruppen bewirkt', () => {

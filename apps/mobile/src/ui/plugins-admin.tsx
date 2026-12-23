@@ -12,8 +12,8 @@ import {
   type PluginChoice,
   pluginFacts,
   pluginGroupHints,
-  pluginHostChanges,
   pluginServiceChoice,
+  pluginServiceMove,
   type PluginManifest,
   type PluginOverview,
   type PluginScopeInfo,
@@ -402,6 +402,7 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
   const { hints, club, fixed, bound } = pluginGroupHints(m, choice, data.scopes);
   const hidden = isLoading ? [] : choice.group_ids.filter((id) => !groups.some((r) => r.id === id));
   const events = useAllTerms().event.other;
+  const move = pluginServiceMove(p, m, choice.service_url);
   const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   return (
     <>
@@ -522,8 +523,8 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
           autoCorrect={false}
         />
       ) : null}
-      {pluginHostChanges(p, m, choice.service_url) ? (
-        <Text testID={`plugin-host-changes-${slug}`} accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: t.signal }}>{tr('admin.plugins.serviceHostChanges')}</Text>
+      {move ? (
+        <Text testID={`plugin-service-move-${slug}`} accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: t.signal }}>{[tr('admin.plugins.serviceMoved'), move === 'path' ? tr('admin.plugins.serviceMovedToken') : null].filter(Boolean).join(' ')}</Text>
       ) : null}
     </>
   );

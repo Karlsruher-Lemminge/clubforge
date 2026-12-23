@@ -191,16 +191,21 @@ export function pluginServiceChoice(p: AdminPlugin, m: PluginManifest): { curren
 }
 
 /**
- * Kommt der Dienst mit dieser Wahl auf einen anderen Host als bisher? Dann sperrt der Server Token und Geheimnis des
- * bisherigen, sagt ihm aber nichts. Beim Wechsel zu einem Container kennt nur der Server die neue Adresse.
+ * Zieht der Dienst mit dieser Wahl um? Der bisherige erfährt es nicht. Bei `host` ersetzt der Server Token und Geheimnis
+ * selbst; bei `path` bleiben sie, denn meist ist es derselbe Betreiber. Beim Wechsel zu einem Container kennt nur der
+ * Server die neue Adresse.
  */
-export function pluginHostChanges(p: AdminPlugin, m: PluginManifest, url: string): boolean {
-  const host = (u: string) => /^https?:\/\/([^/:?#]+)/i.exec(u.trim())?.[1]?.toLowerCase();
-  const before = host(p.service_url ?? '');
-  if (!before || !m.service) return false;
-  if (m.service.mode !== 'external') return p.manifest?.service?.mode === 'external';
-  const next = host(url);
-  return !!next && next !== before;
+export function pluginServiceMove(p: AdminPlugin, m: PluginManifest, url: string): 'host' | 'path' | null {
+  const split = (u: string) => {
+    const [, host, path] = /^https?:\/\/([^/:?#]+)(?::443(?=\/|$))?(.*)$/i.exec(u.trim()) ?? [];
+    return host ? { host: host.toLowerCase(), path: (path ?? '').replace(/\/+$/, '') } : null;
+  };
+  const before = split(p.service_url ?? '');
+  if (!before || !m.service) return null;
+  if (m.service.mode !== 'external') return p.manifest?.service?.mode === 'external' ? 'host' : null;
+  const next = split(url);
+  if (!next) return null;
+  return next.host !== before.host ? 'host' : next.path !== before.path ? 'path' : null;
 }
 
 /**
