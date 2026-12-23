@@ -121,7 +121,10 @@ test('Auf einem anderen Gerät gelöscht: Der offene Tab zeigt die Rückfrage, n
   await page.unroute(COMMANDS);
 
   await page.getByTestId('restore-confirm').click();
-  await expect(page.getByTestId('rsvp-maybe')).toBeVisible({ timeout: 60_000 }); // Daten waren gelöscht, der Sync holt sie neu
+  await expectHome(page);
+  await gotoCalendar(page);
+  await expect(page.getByTestId(`occ-${occ}`)).toBeVisible({ timeout: 60_000 }); // Daten waren gelöscht, der Sync holt sie neu
+  await openOccurrence(page, occ);
   await page.getByTestId('rsvp-maybe').click();
   await expect.poll(() => given(occ, MAIL), { timeout: 30_000 }).toBe('maybe');
   await page.context().close();
