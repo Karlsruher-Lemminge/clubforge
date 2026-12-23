@@ -4,6 +4,7 @@
 # - Web-Sitzungen beim Zurückgehen von 0.8 auf 0.7: beendet mit dem Zeitpunkt des Updates, noch mit dem alten Image, vor
 #   dem Umschalten; ein Fehler dabei hält das Zurückgehen nicht auf.
 # - Migration dazwischen: ohne --downgrade oder --with-backup ändert die Rückkehr nichts; ein unbekannter Stand hält sie nicht auf.
+# - Scheitert etwas nach dem Umschalten, nennt das Skript die Handgriffe (dann liegt schon das alte Skript da).
 # - Neustart nach Update und Rückkehr (Image und Git): auch PowerSync und Caddy, nach der Datenbank, nur vorhandene Dienste.
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,6 +18,7 @@ cat >"$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 version="$(sed -n 's/^CLUBFORGE_VERSION=//p' "$DEPLOY/.env")"
 echo "[$version] $*" >>"$CALLS"
+[ -z "$BREAK" ] || case "$*" in *"$BREAK"*) exit 1 ;; esac
 case "$*" in
 "compose version --short") echo 2.30.0 ;;
 "compose config --services") [ "$SERVICES" = kaputt ] && exit 1; printf '%s\n' $SERVICES ;;
@@ -27,16 +29,27 @@ create*) echo cid ;;
 "cp "*) for d; do :; done; cp -R "$DEPLOY_SRC/." "$d" ;;
 esac
 STUB
-chmod +x "$tmp/bin/docker"
+cat >"$tmp/bin/mv" <<'STUB'
+#!/usr/bin/env bash
+for d; do :; done
+case "$BREAK:$d" in env:*/.env) exit 1 ;; esac
+exec /bin/mv "$@"
+STUB
+printf '#!/bin/sh\ncase "$BREAK:$1" in tar:-x*) exit 2 ;; esac\nexec %s "$@"\n' "$(command -v tar)" >"$tmp/bin/tar"
+chmod +x "$tmp/bin/"*
+mkdir "$tmp/backup"
 
 services="postgres migrate api worker pdfrender web powersync caddy"
 now=0058 # Stand der Datenbank, den alembic meldet; leer: nicht feststellbar
 before=0058 # Stand vor dem Update in .update-state
+backup="$tmp/backup" # Backup in .update-state
+image=registry.example.org/clubforge
+break="" # Teil eines docker-Aufrufs, der scheitert; env: das Schreiben der .env, tar: das Entpacken
 update() { # update <deploy-Ordner> <Optionen …>: Ausgabe in $tmp/out, Aufrufe in $tmp/calls
 	local dir="$1"
 	shift
 	rc=0
-	PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DEPLOY="$dir" DEPLOY_SRC="$tmp/src" FAIL="${fail:-0}" SERVICES="$services" NOW="$now" \
+	PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DEPLOY="$dir" DEPLOY_SRC="$tmp/src" FAIL="${fail:-0}" SERVICES="$services" NOW="$now" BREAK="$break" \
 		bash "$dir/update.sh" "$@" </dev/null >"$tmp/out" 2>&1 || rc=$?
 }
 run() { # run <jetzt> <zurück auf> [FAIL] [Optionen …]: in einer frischen Kopie, ohne Optionen --rollback
@@ -46,8 +59,8 @@ run() { # run <jetzt> <zurück auf> [FAIL] [Optionen …]: in einer frischen Kop
 	(cd "$repo" && git ls-files -z deploy | xargs -0 tar -cf -) | tar -xf - -C "$tmp"
 	printf '#!/bin/sh\nexit 0\n' >"$tmp/deploy/check.sh"
 	cp -R "$tmp/deploy" "$tmp/src"
-	printf 'CLUBFORGE_IMAGE=registry.example.org/clubforge\nCLUBFORGE_VERSION=%s\nCOMPOSE_FILE=compose.yaml\n' "$1" >"$tmp/deploy/.env"
-	printf 'prev_version=%s\nprev_alembic=%s\nbackup=/backups/vorher\n' "$2" "$before" >"$tmp/deploy/.update-state"
+	printf 'CLUBFORGE_IMAGE=%s\nCLUBFORGE_VERSION=%s\nCOMPOSE_FILE=compose.yaml\n' "$image" "$1" >"$tmp/deploy/.env"
+	printf 'prev_version=%s\nprev_alembic=%s\nbackup=%s\n' "$2" "$before" "$backup" >"$tmp/deploy/.update-state"
 	touch -t 202612201030 "$tmp/deploy/.update-state"
 	since="$(date -r "$tmp/deploy/.update-state" +%s)" # 2026-12-20 10:30 Ortszeit
 	rm -rf "$tmp/stand" && cp -Rp "$tmp/deploy" "$tmp/stand"
@@ -86,11 +99,25 @@ untouched() { # keine Datei geändert, und außer Lesen kein Aufruf
 }
 before=0047
 run 0.8.0 0.7.0
-check "Migration dazwischen: Rückkehr bricht ab und nennt beide Wege" '[ $rc != 0 ] && has "--rollback --downgrade" out && has "--rollback --with-backup" out && has "/backups/vorher" out'
+check "Migration dazwischen: Rückkehr bricht ab und nennt beide Wege" '[ $rc != 0 ] && has "--rollback --downgrade" out && has "--rollback --with-backup" out && has "$backup" out'
 check "… und hat nichts verändert (Dateien, Sitzungen, Dienste)" untouched
 run 0.8.0 0.7.0 0 --rollback --with-backup
-check "--with-backup schaltet um, lässt die Datenbank stehen und nennt restore.sh" '[ $rc = 0 ] && grep -q "^CLUBFORGE_VERSION=0.7.0" "$tmp/deploy/.env" && ! has "alembic downgrade" calls && tail -n 3 "$tmp/out" | grep -q "restore.sh --identity SCHLÜSSEL /backups/vorher"'
+check "--with-backup schaltet um, lässt die Datenbank stehen und nennt restore.sh" '[ $rc = 0 ] && grep -q "^CLUBFORGE_VERSION=0.7.0" "$tmp/deploy/.env" && ! has "alembic downgrade" calls && tail -n 3 "$tmp/out" | grep -q "restore.sh --identity SCHLÜSSEL $backup"'
 check "… startet die alte Version nicht gegen die neuere Datenbank" '! has "compose up" calls'
+check "… beendet keine Sitzungen (das Backup bringt sie zurück) und warnt nicht wegen des Backups" '! has end-web-sessions calls && ! has "Backup fehlt" out'
+backup="$tmp/weg"
+run 0.8.0 0.7.0 0 --rollback --with-backup
+check "--with-backup, Backup nicht da: warnt deutlich, schaltet trotzdem um" '[ $rc = 0 ] && has "Backup fehlt" out && has "$tmp/weg" out && grep -q "^CLUBFORGE_VERSION=0.7.0" "$tmp/deploy/.env"'
+backup=""
+run 0.8.0 0.7.0 0 --rollback --with-backup
+check "… ebenso nach einem Update ohne Backup" '[ $rc = 0 ] && has "Backup fehlt" out'
+backup="$tmp/backup"
+run 0.8.0 0.7.0 0 --rollback --downgrade
+check "--downgrade beendet die Sitzungen danach, aber noch mit 0.8.0" '[ $rc = 0 ] && has "[0.8.0] compose run --rm -T --no-deps migrate python -m clubforge.admin end-web-sessions" calls && [ "$(line end-web-sessions)" -gt "$(line "alembic downgrade 0047")" ]'
+break="alembic downgrade"
+run 0.8.0 0.7.0 0 --rollback --downgrade
+check "--downgrade scheitert auf halbem Weg: nennt den Weg nach vorn, Sitzungen und Version bleiben" '[ $rc != 0 ] && has "docker compose run --rm migrate" out && ! has end-web-sessions calls && grep -q "^CLUBFORGE_VERSION=0.8.0" "$tmp/deploy/.env"'
+break=""
 run 0.8.0 0.7.0 0 --rollback --with-backup --downgrade
 check "--with-backup und --downgrade zusammen: abgelehnt, nichts verändert" '[ $rc != 0 ] && untouched'
 now=""
@@ -98,6 +125,8 @@ run 0.8.0 0.7.0
 check "Stand der Datenbank nicht feststellbar: warnt und geht zurück" '[ $rc = 0 ] && has "nicht feststellen" out && has "restore.sh" out && [ "$(recreated)" = "$all" ]'
 run 0.8.0 0.7.0 0 --rollback --downgrade
 check "… --downgrade scheitert: bleibt auf der neuen Version und nennt den anderen Weg" '[ $rc != 0 ] && has "--with-backup" out && grep -q "^CLUBFORGE_VERSION=0.8.0" "$tmp/deploy/.env"'
+run 0.8.0 0.7.0 0 --rollback --with-backup
+check "… --with-backup startet auch dann nichts und nennt restore.sh" '[ $rc = 0 ] && ! has "compose up" calls && tail -n 3 "$tmp/out" | grep -q "restore.sh --identity"'
 now=0058 before=""
 run 0.8.0 0.7.0
 check "Stand vor dem Update unbekannt: warnt und geht zurück" '[ $rc = 0 ] && has "nicht feststellen" out && [ "$(recreated)" = "$all" ]'
@@ -105,6 +134,33 @@ before=0058 now=0047
 run 0.8.0 0.7.0
 check "Datenbank schon älter (Backup eingespielt): geht zurück" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ]'
 now=0058
+run 0.8.0 0.7.0 0 --rollback --with-backup
+check "--with-backup ohne Migration dazwischen: gewöhnliche Rückkehr" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ] && has end-web-sessions calls'
+
+steps() { # die drei Handgriffe, mit den Diensten in $1
+	has "docker compose run --rm --no-deps web" out && grep -q "docker compose up -d$" "$tmp/out" && has "docker compose up -d --force-recreate $1" out
+}
+for break in "--no-deps web" "up -d --remove-orphans" "up -d --force-recreate"; do
+	run 0.8.0 0.7.0
+	check "„$break“ scheitert nach dem Umschalten: nennt die Handgriffe" '[ $rc != 0 ] && steps "api worker pdfrender powersync caddy" && ! has "CLUBFORGE_VERSION=" out'
+done
+services="postgres migrate api worker web powersync"
+run 0.8.0 0.7.0
+check "… nur mit vorhandenen Diensten" 'steps "api worker powersync" && ! grep -q "force-recreate.*caddy" "$tmp/out"'
+services="postgres migrate api worker pdfrender web powersync caddy"
+break=env image=docker.io/clubforgeapp/clubforge
+run 0.7.0 0.6.1
+check "Abbruch zwischen Betriebsdateien und .env: nennt Version und Image-Namen" '[ $rc != 0 ] && has "CLUBFORGE_VERSION=0.6.1" out && has "CLUBFORGE_IMAGE=docker.io/cygnusbn/clubforge" out && steps "api worker pdfrender powersync caddy"'
+image=registry.example.org/clubforge break=tar
+run 0.8.0 0.7.0
+check "Abbruch beim Übernehmen der Betriebsdateien: nennt auch das Entpacken" '[ $rc != 0 ] && has "docker run --rm --entrypoint tar registry.example.org/clubforge:0.7.0" out && has "CLUBFORGE_VERSION=0.7.0" out && steps "api worker pdfrender powersync caddy"'
+break=env before=0047
+run 0.8.0 0.7.0 0 --rollback --with-backup
+check "… bei --with-backup: .env, dann restore.sh statt Start" '[ $rc != 0 ] && has "CLUBFORGE_VERSION=0.7.0" out && has "restore.sh --identity" out && ! has "force-recreate" out'
+before=0058 break="cp cid"
+run 0.8.0 0.7.0
+check "Abbruch vor dem Umschalten: denselben Befehl wiederholen, Betriebsdateien unverändert" '[ $rc != 0 ] && has "noch einmal aufrufen" out && ! has "force-recreate" out && diff -r "$tmp/stand" "$tmp/deploy" >/dev/null'
+break=""
 run 0.8.0 "" 0 --version 0.9.0 --no-backup
 check "Update legt auch PowerSync und Caddy neu an, nach der Migration" '[ $rc = 0 ] && [ "$(recreated)" = "$all" ] && after "[0.9.0] compose run --rm -T migrate"'
 run 0.9.0 0.8.0
@@ -145,6 +201,11 @@ update "$tmp/klon/deploy" --rollback
 check "Git: Migration dazwischen, Rückkehr bricht ab und ändert nichts" '[ $rc != 0 ] && has "--with-backup" out && [ "$(git -C "$tmp/klon" rev-parse HEAD)" = "$head" ] && ! grep -qvE "compose version --short|alembic current" "$tmp/calls"'
 update "$tmp/klon/deploy" --rollback --with-backup
 check "Git: --with-backup schaltet um und nennt restore.sh" '[ $rc = 0 ] && grep -q 0.8.0 "$tmp/klon/VERSION" && tail -n 3 "$tmp/out" | grep -q restore.sh && ! has "compose up" calls'
+git -C "$tmp/klon" checkout -q "$head"
+break="--no-deps web"
+update "$tmp/klon/deploy" --rollback --downgrade
+check "Git: Fehler nach dem Umschalten nennt die Handgriffe samt Image" '[ $rc != 0 ] && steps "api worker pdfrender powersync caddy" && has "docker tag clubforge:rollback clubforge:dev" out'
+break=""
 git -C "$tmp/klon" checkout -q "$head"
 : >"$tmp/calls"
 update "$tmp/klon/deploy" --rollback --downgrade

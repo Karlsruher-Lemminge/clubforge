@@ -270,16 +270,31 @@ startet neu. Die **Datenbank** ist davon getrennt zu betrachten:
 - Hat es die Datenbank verändert, startet die alte Version damit nicht. `--rollback` allein **bricht dann ab, ohne etwas zu
   ändern**, und nennt zwei Wege:
   - `update.sh --rollback --downgrade` nimmt die Migrationen per `alembic downgrade` zurück (nur, wenn sie eine Rückführung haben).
-    Scheitert das, bleibt die neue Version eingetragen.
+    Scheitert das auf halbem Weg, bleibt die neue Version, aber ein Teil der Migrationen kann schon zurückgenommen sein. Wieder
+    nach vorn geht es mit `docker compose run --rm migrate` (in `deploy/`).
   - `update.sh --rollback --with-backup` schaltet nur um. Danach das **Backup von vor dem Update zurückspielen**
     ([Wiederherstellen](backups.md#wiederherstellen), das Skript nennt den Befehl); erst das startet die alte Version. Alles seit dem
-    Backup geht verloren.
+    Backup geht verloren. Fehlt das Backup vom letzten Update, warnt das Skript; dann nur mit einem anderen von vorher weitermachen.
 - Lässt sich nicht feststellen, ob eine Migration dazwischen lag, warnt das Skript und geht trotzdem zurück. Startet die alte
   Version dann nicht, hilft ebenfalls das Backup.
 
+**Bricht der Rückweg nach dem Umschalten ab** (Platte voll, Docker antwortet nicht), liegt schon das alte Skript da, und ein weiterer
+`--rollback` hilft nicht. Das Skript nennt dann die fehlenden Schritte. Nach der Behebung in `deploy/`, nur mit den Diensten, die es
+hier gibt:
+
+```bash
+docker compose run --rm --no-deps web
+docker compose up -d
+docker compose up -d --force-recreate api worker pdfrender powersync caddy
+```
+
+Selten endet es zwischen den Betriebsdateien und der `.env`. Dann vorher dort die alte Version eintragen (`CLUBFORGE_VERSION=0.7.0`)
+und, wenn es auf 0.6.1 oder älter zurückgeht, auch den alten Namen des Images (`CLUBFORGE_IMAGE=docker.io/cygnusbn/clubforge`; ab
+0.7.0 heißt es `docker.io/clubforgeapp/clubforge`). Bei `--with-backup` statt der drei Befehle das Backup zurückspielen.
+
 Von 0.8 auf 0.7 zurück heißt außerdem: In der Web-App müssen sich alle neu anmelden, dort noch nicht gesendete Änderungen
 gehen verloren ([Versionen](../versionen.md#kompatibilität-app-und-server)). Das Skript weist darauf hin, wartet im Terminal
-zehn Sekunden und beendet die Web-Sitzungen, die seit dem Update benutzt wurden. Die Apps bleiben angemeldet.
+zehn Sekunden und beendet die Web-Sitzungen, die seit dem Update benutzt wurden (nicht bei `--with-backup`: das Backup brächte sie zurück). Die Apps bleiben angemeldet.
 
 Installationen per Git (Entwickler, ohne `CLUBFORGE_VERSION` in `.env`) aktualisieren mit `update.sh --ref TAG`; das Image wird dabei
 auf dem Server gebaut, der Rückweg geht über das gesicherte Image `clubforge:rollback` und den vorigen Commit.
