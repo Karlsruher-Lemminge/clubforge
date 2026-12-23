@@ -661,12 +661,12 @@ def test_export_contains_only_own_data_and_is_rate_limited(client, owner):
     assert exported == own and exported
     assert {z["status"] for z in data["zusagen.json"]} <= {"going", "maybe", "declined", "waitlist"}
     # keine fremden Inhalte: kein Text fremder Nachrichten im ganzen Export (der Seed wiederholt Texte, daher nur
-    # solche, die Mia nicht selbst auch geschrieben hat)
+    # solche, die in keiner eigenen von Mia stehen, auch nicht als Teil)
     foreign = [r[0] for r in q(owner, """SELECT body FROM message WHERE author_id <> :m AND length(body) > 30
                                          AND conversation_id IN (SELECT conversation_id FROM message
                                                                  WHERE author_id = :m)
-                                         AND body NOT IN (SELECT body FROM message WHERE author_id = :m)
-                                         LIMIT 50""", m=MIA)]
+                                         AND NOT EXISTS (SELECT 1 FROM message o WHERE o.author_id = :m
+                                                         AND position(message.body IN o.body) > 0)""", m=MIA)]
     assert foreign
     blob = b"".join(files.values()).decode()
     assert not any(f in blob for f in foreign)
