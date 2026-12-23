@@ -12,10 +12,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useArchiveCut, useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
-import { useCanCreateEvent, useDismissed, useDismissedLoading, useNowIso, useUpcoming } from '../../data';
+import { useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../../data';
 import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
-import { CalendarGroupsHint, useGroupCounts } from '../calendar-groups';
+import { CalendarGroupsHint, useGroupsHint } from '../calendar-groups';
 import { daysBetween } from '../dates';
 import { PreviewToggle, usePreviews, usePreviewsShown } from '../event-preview';
 import { Plus } from '../icons';
@@ -104,9 +104,8 @@ export function CalendarScreen() {
   const listPreviews = showPreviews && only === 'all' ? (offset === 0 ? previews.data : laterPreviews.data) : [];
   // Hinweis und Vorschauen stehen über bzw. zwischen den Terminen: Kämen sie erst nach der Liste, spränge sie unter dem
   // Finger weg. Deshalb alles gemeinsam zeigen; die Abfragen laufen nebeneinander
-  const groupsLoading = useGroupCounts().loading;
-  const dismissedLoading = useDismissedLoading();
-  const settled = !upcoming.isLoading && !previews.isLoading && !groupsLoading && !dismissedLoading;
+  const hint = useGroupsHint();
+  const settled = !upcoming.isLoading && !previews.isLoading && !hint.loading;
   const toDay = useCallback(
     (key: string) => {
       setOffset(Math.min(bounds.max, Math.max(bounds.min, Math.floor(daysBetween(weekMonday(range.today, 0), key) / 7))));
@@ -226,7 +225,7 @@ export function CalendarScreen() {
               }}
             />
           ) : null}
-          {grid || calm || !settled || only !== 'all' ? null : <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} />}
+          {grid || calm || !settled || only !== 'all' ? null : <CalendarGroupsHint state={hint} upcoming={upcoming.data.length} previews={shown.length} />}
           {wide && !grid && settled ? <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View> : null}
           {month ? (
             <MonthView previews={showPreviews && only === 'all'} match={match} wide={wide} onWeek={openWeek} filter={wide ? filter : null} />
@@ -250,7 +249,7 @@ export function CalendarScreen() {
             </>
           )}
           {previews.data.length && only === 'all' ? <PreviewToggle shown={showPreviews} onChange={setShowPreviews} /> : null}
-          {(calm || grid) && settled && only === 'all' ? <CalendarGroupsHint upcoming={upcoming.data.length} previews={shown.length} /> : null}
+          {(calm || grid) && settled && only === 'all' ? <CalendarGroupsHint state={hint} upcoming={upcoming.data.length} previews={shown.length} /> : null}
           {/* Platz, damit die letzte Zeile über dem schwebenden Knopf steht */}
           {canCreate && !wide ? <View style={{ height: 64 }} /> : null}
         </OnboardingGate>

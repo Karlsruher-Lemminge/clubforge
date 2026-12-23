@@ -4,7 +4,7 @@
  * Private Gruppen stehen nicht darin (sie sind nicht synchronisiert). Die Rechte bleiben, wie sie sind: Termine einer
  * Gruppe kommen erst nach dem Beitritt per Sync.
  */
-import { CALENDAR_GROUPS_HINT, calendarGroupsHint, cap, dismissHint, joinRudel, Q_JOINABLE_RUDEL, type RudelVisibility } from '@clubforge/core';
+import { CALENDAR_GROUPS_HINT, calendarGroupsHint, cap, dismissHint, joinRudel, parseDismissedHints, Q_JOINABLE_RUDEL, Q_MY_DISMISSED_HINTS, type RudelVisibility } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
-import { useDiscoverRudel, useDismissed, useDismissedHints, useMyRudel } from '../data';
+import { useDiscoverRudel, useMyRudel } from '../data';
 import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
@@ -33,40 +33,58 @@ export function useGroupCounts() {
   };
 }
 
+export interface GroupsHintState {
+  loading: boolean;
+  myGroups: number;
+  joinable: number;
+  dismissed: boolean;
+}
+
+/**
+ * Was der Hinweis zum Entscheiden braucht. Der Kalender lädt es neben den Terminen und reicht es durch: Fragte der Hinweis
+ * selbst erst beim Erscheinen, käme er nach der Liste und schöbe sie unter dem Finger weg.
+ */
+export function useGroupsHint(): GroupsHintState {
+  const counts = useGroupCounts();
+  // Je Person auf dem Server (alle Geräte, übersteht das Abmelden); früher nur lokal weggeklickt zählt weiter
+  const hints = useQuery<{ dismissed_hints: string | null }>(Q_MY_DISMISSED_HINTS, [useMe()]);
+  const local = useQuery('SELECT id FROM dismissed_banner WHERE id = ?', [CALENDAR_GROUPS_HINT]);
+  return {
+    ...counts,
+    loading: counts.loading || hints.isLoading || local.isLoading,
+    dismissed: local.data.length > 0 || parseDismissedHints(hints.data[0]?.dismissed_hints).includes(CALENDAR_GROUPS_HINT),
+  };
+}
+
 /**
  * Hinweis über der Terminliste. `upcoming`: Zahl der kommenden Termine (null in der Wochenansicht); bei keinem eigenen
  * Rudel bzw. wenigen Terminen bleibt die Erklärung stehen, sonst lässt sie sich wegklicken (je Gerät). `previews`: Zahl
  * der sichtbaren Vorschauen anderer Gruppen (Migration 0032); dann sagt der Text, was sie sind.
  */
-export function CalendarGroupsHint({ upcoming, previews = 0 }: { upcoming: number | null; previews?: number }) {
+export function CalendarGroupsHint({ state, upcoming, previews = 0 }: { state: GroupsHintState; upcoming: number | null; previews?: number }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const g = useTerms();
   const E = useAllTerms().event;
   const db = usePowerSync();
   const me = useMe();
-  // Je Person auf dem Server (alle Geräte, übersteht das Abmelden); früher nur lokal weggeklickt zählt weiter
-  const hints = useDismissedHints();
-  const local = useDismissed();
-  const dismissed = hints.has(CALENDAR_GROUPS_HINT) || local.has(CALENDAR_GROUPS_HINT);
-  const counts = useGroupCounts();
   const calm = useCalm();
   const [open, setOpen] = useState(false);
-  const kind = counts.loading ? 'none' : calendarGroupsHint({ ...counts, upcoming, dismissed });
+  const kind = state.loading ? 'none' : calendarGroupsHint({ ...state, upcoming });
   if (kind === 'none') return null;
   const dismiss = () => void dismissHint(db, me, CALENDAR_GROUPS_HINT);
   const preview = tr('calendar.previewHint', { groups: g.other });
   let text: string;
-  if (counts.myGroups === 0) {
+  if (state.myGroups === 0) {
     const base = tr('calendar.noneInGroup', { noneDat: g.none.dat, events: E.other });
     text = previews ? `${base}. ${preview}` : `${base}${tr('calendar.noneJoin', { events: E.other, aGen: g.a.gen })}`;
   } else {
-    const base = tr('calendar.yourGroups', { events: E.other, groups: g.other, count: counts.myGroups });
+    const base = tr('calendar.yourGroups', { events: E.other, groups: g.other, count: state.myGroups });
     if (previews) text = `${base} ${preview}`;
     else if (kind === 'explain') text = `${base} ${tr('calendar.moreEvents', { events: E.other, groups: g.other })}`;
     else text = base;
   }
-  const discover = counts.myGroups === 0 ? tr('calendar.discover', { groups: g.other }) : tr('calendar.discoverMore', { groups: g.other });
+  const discover = state.myGroups === 0 ? tr('calendar.discover', { groups: g.other }) : tr('calendar.discoverMore', { groups: g.other });
   // „Minimalistisch“ (F-DAR-04 AK9): leise Textzeile unter den Tagen statt Kasten über dem Kalender
   if (calm)
     return (
