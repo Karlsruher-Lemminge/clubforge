@@ -452,6 +452,8 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
 
 def _finish(d, status: str, now: datetime, *, reason: str | None = None, error: str | None = None,
             status_code: int | None = None) -> None:
+    """Ergebnis eines Versuchs. Ist der Auftrag inzwischen entschieden (Dienst gewechselt, Plugin entfernt, nach dem
+    Lease anderswo zugestellt), bleibt es dabei, und das Abo zählt keinen Fehler."""
     not_before = d.not_before
     long = d.event_type in DELETIONS
     if status == "retry":
@@ -461,10 +463,13 @@ def _finish(d, status: str, now: datetime, *, reason: str | None = None, error: 
         else:
             status, not_before = "pending", now + plan[min(d.attempts - 1, len(plan) - 1)]
     with engine.begin() as conn:
-        conn.execute(text("""UPDATE webhook_delivery SET status = :s, reason = :r, last_error = :e, last_status = :c,
-                               not_before = :nb, sent_at = CASE WHEN :s = 'sent' THEN :now END, updated_at = now()
-                             WHERE id = :id"""),
-                     {"s": status, "r": reason, "e": error, "c": status_code, "nb": not_before, "now": now, "id": d.id})
+        if not conn.execute(
+                text("""UPDATE webhook_delivery SET status = :s, reason = :r, last_error = :e, last_status = :c,
+                          not_before = :nb, sent_at = CASE WHEN :s = 'sent' THEN :now END, updated_at = now()
+                        WHERE id = :id AND status = 'pending'"""),
+                {"s": status, "r": reason, "e": error, "c": status_code, "nb": not_before, "now": now,
+                 "id": d.id}).rowcount:
+            return
         if status == "sent":
             conn.execute(text("UPDATE webhook_subscription SET failures = 0 WHERE id = :s AND failures > 0"),
                          {"s": d.subscription_id})

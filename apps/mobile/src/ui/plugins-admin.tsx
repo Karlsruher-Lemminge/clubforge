@@ -14,6 +14,7 @@ import {
   pageRecognizes,
   pluginGroupHints,
   pluginServiceChoice,
+  pluginServiceMove,
   type PluginManifest,
   type PluginOverview,
   type PluginScopeInfo,
@@ -198,7 +199,7 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
     if (r?.token || r?.webhook_secret) onSecrets({ slug: p.slug, token: r.token, webhook_secret: r.webhook_secret });
     return r;
   };
-  const patch = (body: unknown) => send('PATCH', `/${p.slug}`, body, tr('admin.plugins.saved'));
+  const patch = (body: unknown) => send<{ token?: string; webhook_secret?: string }>('PATCH', `/${p.slug}`, body, tr('admin.plugins.saved')).then(keep);
   const [disabling, setDisabling] = useState(false);
   return (
     <View testID={`plugin-${p.slug}`} style={[styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
@@ -340,7 +341,7 @@ function Review({ p, pending, data, busy, onApprove, onReject }: { p: AdminPlugi
       <SubHead>{tr('admin.plugins.about')}</SubHead>
       <Lines testID={`plugin-facts-${p.slug}`} lines={pluginFacts(m, data.events, locale)} />
       {m.identity === 'none' ? <Hint>{tr('admin.plugins.anonymous')}</Hint> : null}
-      <ChoiceForm m={m} data={data} choice={choice} onChange={setChoice} slug={p.slug} />
+      <ChoiceForm p={p} m={m} data={data} choice={choice} onChange={setChoice} slug={p.slug} />
       {urls ? (
         <View testID={`plugin-url-choice-${p.slug}`} style={{ gap: 8 }}>
           <Hint>{tr('admin.plugins.serviceUrlChoice')}</Hint>
@@ -381,7 +382,7 @@ function Configure({ p, m, data, busy, onSave }: { p: AdminPlugin; m: PluginMani
         <>
           <Lines lines={pluginFacts(m, data.events, locale)} />
           {/* neben einer wartenden Fassung stehen dieselben Felder zweimal da */}
-          <ChoiceForm m={m} data={data} choice={choice} onChange={setChoice} slug={p.pending ? `active-${p.slug}` : p.slug} />
+          <ChoiceForm p={p} m={m} data={data} choice={choice} onChange={setChoice} slug={p.pending ? `active-${p.slug}` : p.slug} />
           <View style={{ alignSelf: 'flex-start' }}>
             <Button testID={`plugin-save-${p.slug}`} label={tr('admin.plugins.saveRights')} disabled={busy} onPress={() => onSave(choice)} />
           </View>
@@ -392,7 +393,7 @@ function Configure({ p, m, data, busy, onSave }: { p: AdminPlugin; m: PluginMani
 }
 
 /** Rechte, Verbindungen, Rollen, Gruppen und Adresse: beim Freigeben und später dieselben Felder */
-function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; data: PluginOverview; choice: PluginChoice; onChange: (c: PluginChoice) => void; slug: string }) {
+function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m: PluginManifest; data: PluginOverview; choice: PluginChoice; onChange: (c: PluginChoice) => void; slug: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -402,6 +403,7 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
   const { hints, club, fixed, bound } = pluginGroupHints(m, choice, data.scopes);
   const hidden = isLoading ? [] : choice.group_ids.filter((id) => !groups.some((r) => r.id === id));
   const events = useAllTerms().event.other;
+  const move = pluginServiceMove(p, m, choice.service_url);
   const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   return (
     <>
@@ -522,6 +524,9 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
           autoCapitalize="none"
           autoCorrect={false}
         />
+      ) : null}
+      {move ? (
+        <Text testID={`plugin-service-move-${slug}`} accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: t.signal }}>{[tr('admin.plugins.serviceMoved'), move === 'path' ? tr('admin.plugins.serviceMovedToken', { token: tr('admin.plugins.tokenRevoke'), secret: tr('admin.plugins.webhookNew') }) : null].filter(Boolean).join(' ')}</Text>
       ) : null}
     </>
   );

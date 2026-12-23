@@ -14,7 +14,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from clubforge import lifecycle, webhooks
+from clubforge import db, lifecycle, webhooks
 from clubforge.config import settings
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
@@ -1222,6 +1222,136 @@ def test_neuer_dienst_nach_dem_alten_bekommt_ein_eigenes_geheimnis(client, owner
     again = ok(call(client, "POST", f"/{slug}/approve",
                     json={"scopes": ["events:read"], "service_url": URL}))
     assert again["webhook_secret"] != first and again["token"]
+
+
+def pause_service(client, owner, slug: str) -> tuple[str, UUID]:
+    """Fassung ohne Dienst freigeben, während ein Löschhinweis offen ist: (bisheriges Geheimnis, Abo)"""
+    old = install(client, reader(slug, "1.0.0"))["webhook_secret"]
+    known(owner, slug, MIA)
+    sid = one(owner, """SELECT s.id FROM webhook_subscription s JOIN plugin p ON p.account_id = s.account_id
+                        WHERE p.slug = :s""", s=slug)[0]
+    enqueue(owner, fake_event("MemberAnonymized", MIA, {}))
+    ok(upload(client, reader(slug, "2.0.0", False)), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"]}))
+    assert entry(client, slug)["deletions"] == {"open": 1, "failed": 0}
+    return old, sid
+
+
+def test_dienst_kommt_zurueck_und_bekommt_offene_loeschhinweise(client, owner, slug):
+    old, sid = pause_service(client, owner, slug)
+    assert ok(call(client, "POST", f"/{slug}/rollback"))["state"] == "review"
+    done = ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"], "service_url": URL}))
+    assert done["token"] and done["webhook_secret"] != old
+    e = entry(client, slug)
+    assert e["deletions"] == {"open": 1, "failed": 0} and e["webhook"]["url"] == f"{URL}/webhook"
+    row = one(owner, "SELECT id, secret_enc, event_types FROM webhook_subscription WHERE id = :s", s=sid)
+    assert webhooks.decrypt(row.secret_enc) == done["webhook_secret"] and "EventUpdated" in row.event_types
+
+
+def test_anderer_dienst_laesst_offene_loeschhinweise_scheitern(client, owner, slug):
+    """Der frühere behält womöglich Daten der gelöschten Person; das muss der Admin sehen."""
+    old, sid = pause_service(client, owner, slug)
+    ok(call(client, "POST", f"/{slug}/rollback"))
+    done = ok(call(client, "POST", f"/{slug}/approve",
+                   json={"scopes": ["events:read"], "service_url": "https://anderswo.example.org"}))
+    assert done["webhook_secret"] != old
+    assert entry(client, slug)["deletions"] == {"open": 0, "failed": 1}
+    assert [(d.status, d.reason) for d in deliveries(owner, sid)] == [("failed", "service_replaced")]
+
+
+def test_wechsel_waehrend_der_zustellung_laesst_den_hinweis_gescheitert(client, owner, slug, receiver, monkeypatch):
+    """Der Versuch beim bisherigen Dienst endet erst nach dem Wechsel; sein Fehler darf nichts wieder öffnen."""
+    _, sid = pause_service(client, owner, slug)
+    ok(call(client, "POST", f"/{slug}/rollback"))
+    point_to(owner, slug, receiver, 500)
+    sign = webhooks.sign
+
+    def switch(*args):
+        ok(call(client, "POST", f"/{slug}/approve",
+                json={"scopes": ["events:read"], "service_url": "https://anderswo.example.org"}))
+        return sign(*args)
+
+    monkeypatch.setattr(webhooks, "sign", switch)
+    assert go(receiver, *[d.id for d in deliveries(owner, sid)]) == 1
+    assert [path for path, _, _ in receiver.got if path.endswith(slug)] == [f"/s/500/{slug}"]
+    assert [(d.status, d.reason) for d in deliveries(owner, sid)] == [("failed", "service_replaced")]
+    assert entry(client, slug)["deletions"] == {"open": 0, "failed": 1}
+
+
+@pytest.mark.parametrize("via", ["PATCH", "approve"])
+def test_anderer_host_bekommt_neue_zugangsdaten(client, slug, via):
+    first = install(client, calendar(slug))
+    ok(call(client, "PATCH", f"/{slug}", json={"service_url": URL + "/neu"}))  # derselbe Host
+    assert api(client, first["token"], "GET", "/plugin").status_code == 200
+    body = {"service_url": "https://umgezogen.example.org"}
+    if via == "PATCH":
+        r = ok(call(client, "PATCH", f"/{slug}", json=body))
+    else:
+        more = [*calendar(slug)["scopes"], "news:read"]
+        ok(upload(client, calendar(slug, "2.0.0", scopes=more)), 201)
+        r = ok(call(client, "POST", f"/{slug}/approve", json={**body, "scopes": more}))
+    assert api(client, first["token"], "GET", "/plugin").status_code == 401
+    assert api(client, r["token"], "GET", "/plugin").status_code == 200
+    assert r["webhook_secret"] != first["webhook_secret"]
+    again = ok(call(client, "PATCH", f"/{slug}", json=body))  # unverändert: nichts Neues
+    assert "token" not in again and api(client, r["token"], "GET", "/plugin").status_code == 200
+
+
+def test_zugangsdaten_stehen_nur_in_der_antwort(client, owner, slug):
+    """Im Klartext nirgends gespeichert, und kein Zwischenspeicher hebt die Antwort auf."""
+    ok(upload(client, calendar(slug)), 201)
+    scopes = calendar(slug)["scopes"]
+    seen = []
+    for method, path, body in (
+            ("POST", "/approve", {"scopes": scopes, "service_url": URL, "groups_bound": True}),
+            ("PATCH", "", {"service_url": "https://umgezogen.example.org"}),
+            ("POST", "/token", {}), ("POST", "/webhook-secret", None)):
+        r = call(client, method, f"/{slug}{path}", **({} if body is None else {"json": body}))
+        assert r.is_success and r.headers.get("cache-control") == "no-store", (method, path)
+        seen += [r.json()[k] for k in ("token", "webhook_secret") if k in r.json()]
+    assert len(seen) == 6
+    with owner.connect() as c:
+        for table in ("audit_log", "command_log", "domain_event", "webhook_delivery", "webhook_subscription",
+                      "service_token", "service_account", "plugin"):
+            for value in seen:
+                assert not c.execute(text(f"SELECT count(*) FROM {table} t WHERE strpos(t::text, :v) > 0"),
+                                     {"v": value}).scalar(), table
+
+
+def test_neuinstallation_zaehlt_alte_datensaetze_nicht(client, owner, slug):
+    """Entferntes bleibt 30 Tage als gelöscht für die Geräte stehen, belegt aber keinen Platz mehr."""
+    doc = shirts(slug, "1.0.0", True)
+    usage = text("""SELECT u.records, u.bytes, u.by_person, u.by_pages, u.person_bytes, u.pages_bytes
+                    FROM plugin p, cf_plugin_usage(p.id, true, 'liste', 'club', NULL, NULL) u WHERE p.slug = :s""")
+
+    def used() -> tuple:
+        with db.tx(MIA) as c:
+            return tuple(int(x) for x in c.execute(usage, {"s": slug}).one())
+
+    def send(name: str, id_: UUID, **more):
+        body = {"plugin": slug, "collection": "liste", "id": str(id_), **more}
+        return client.post(f"/api/v1/commands/{name}", json=body, headers={
+            "Authorization": f"Bearer {token_for(MIA)}", "Idempotency-Key": str(uuid7())})
+
+    form = {"owner_type": "club", "data": {"x": "a"}}
+    install(client, doc, groups_bound=False)
+    kept, gone = uuid7(), uuid7()
+    for i in (kept, gone):
+        ok(send("ext.submit", i, **form), 202)
+    ok(send("ext.delete", gone), 202)
+    assert (used()[0], used()[2]) == (2, 2)  # innerhalb einer Installation zählt Gelöschtes weiter
+    ok(call(client, "DELETE", f"/{slug}"))
+    install(client, doc, groups_bound=False)
+    assert used() == (0, 0, 0, 0, 0, 0)
+    with owner.connect() as c:  # die Geräte erfahren das Löschen, der Export nennt nichts mehr
+        rows = c.execute(text("SELECT data, deleted_at FROM extension_record WHERE namespace = :s"), {"s": slug}).all()
+        assert len(rows) == 2 and all(r.data == {} and r.deleted_at for r in rows)
+        out = lifecycle.build_export(c, MIA)
+        assert slug not in json.dumps([out["erweiterungen.json"], out["plugins.json"]["vergroessert"]], default=str)
+    r = ok(send("ext.submit", kept, **form), 202)  # späte Wiederholung vom Gerät: weder Fehler noch neuer Eintrag
+    assert r["result"]["deleted"] is True and used()[0] == 0
+    ok(send("ext.submit", uuid7(), **form), 202)
+    assert (used()[0], used()[2]) == (1, 1)
 
 
 def test_geaenderte_dienstadresse_bleibt_beim_update(client, slug):

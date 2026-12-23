@@ -1182,7 +1182,7 @@
     "forward": "Whatever this plugin may read, it can also pass on.",
     "recognizable": "The plugin's page sees what each person may do and which {events} they can see. Someone with a rare role or an unusual combination may be recognisable from that, even without their consent.",
     "serviceUrl": "Address of the service",
-    "serviceUrlHelp": "https only, publicly reachable. The publisher tells you the address.",
+    "serviceUrlHelp": "https only, publicly reachable. The publisher tells you the address. On a different server the service needs a new token and a new secret; you get both when saving, and the previous ones stop working immediately.",
     "approve": "Approve and activate",
     "approved": "{name} is active.",
     "saveRights": "Save permissions and assignments",
@@ -1220,8 +1220,8 @@
       "other": "{count} deletion notices have not reached the service yet."
     },
     "deletionsFailed": {
-      "one": "{count} deletion notice did not arrive even after a week. Please contact the operator of the service directly.",
-      "other": "{count} deletion notices did not arrive even after a week. Please contact the operator of the service directly."
+      "one": "{count} deletion notice did not arrive and will not be sent again. Please contact the operator of the service directly, even if it was a previous one.",
+      "other": "{count} deletion notices did not arrive and will not be sent again. Please contact the operator of the service directly, even if it was a previous one."
     },
     "public": "Public",
     "publicHelp": "Reachable without signing in. Everyone with the link can write.",
@@ -1287,6 +1287,8 @@
     "reject": "Decline",
     "rejectConfirm": "Discard waiting version",
     "rejected": "Version {version} will not be applied.",
+    "serviceMoved": "The previous service is not told about this. Please ask its operator yourself to delete the club's data.",
+    "serviceMovedToken": "If someone else runs the new service, choose “{token}” and “{secret}” afterwards.",
     "serviceUrlChoice": "The plugin names a new address for its service. Which one should apply? Events about members are sent there.",
     "serviceUrlCurrent": "Current: {url}",
     "serviceUrlSuggested": "New: {url}",

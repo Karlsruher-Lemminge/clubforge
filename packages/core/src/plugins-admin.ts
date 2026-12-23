@@ -194,6 +194,24 @@ export function pluginServiceChoice(p: AdminPlugin, m: PluginManifest): { curren
 }
 
 /**
+ * Zieht der Dienst mit dieser Wahl um? Der bisherige erfährt es nicht. Bei `host` ersetzt der Server Token und Geheimnis
+ * selbst; bei `path` bleiben sie, denn meist ist es derselbe Betreiber. Beim Wechsel zu einem Container kennt nur der
+ * Server die neue Adresse.
+ */
+export function pluginServiceMove(p: AdminPlugin, m: PluginManifest, url: string): 'host' | 'path' | null {
+  const split = (u: string) => {
+    const [, host, path] = /^https?:\/\/([^/:?#]+)(?::443(?=\/|$))?(.*)$/i.exec(u.trim()) ?? [];
+    return host ? { host: host.toLowerCase(), path: (path ?? '').replace(/\/+$/, '') } : null;
+  };
+  const before = split(p.service_url ?? '');
+  if (!before || !m.service) return null;
+  if (m.service.mode !== 'external') return p.manifest?.service?.mode === 'external' ? 'host' : null;
+  const next = split(url);
+  if (!next) return null;
+  return next.host !== before.host ? 'host' : next.path !== before.path ? 'path' : null;
+}
+
+/**
  * Vorbelegung: Pflichtrechte an, freiwillige nur, wenn schon erteilt; alles andere wie bisher, soweit es noch passt. Ob das
  * Plugin auf Gruppen beschränkt ist, wählt der Admin bei der ersten Freigabe selbst.
  */

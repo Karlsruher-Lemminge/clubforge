@@ -496,7 +496,8 @@ CREATE TRIGGER extension_record_official
 -- Verbrauch eines Plugins für die Grenzen, je Tabelle; `at_owner` nur bei `sync: true`. `by_person`: was die handelnde
 -- Person in beiden Tabellen verfasst hat, gelöschte synchronisierte 30 Tage lang mit, ohne das, was sie dienstlich
 -- oder über eine Seite ohne Zustimmung angelegt hat. `official`: Hier täte sie es dienstlich. `by_pages`:
--- was alle zusammen über Seiten ohne Zustimmung angelegt haben. `person_bytes`, `pages_bytes`: angerechnete Bytes, ohne
+-- was alle zusammen über Seiten ohne Zustimmung angelegt haben. Gelöschtes einer früheren Installation unter demselben
+-- Namen zählt nie: Sie hatte ein anderes Dienstkonto. `person_bytes`, `pages_bytes`: angerechnete Bytes, ohne
 -- den Datensatz `p_id`, um den es gerade geht; `row_bytes` ist dessen Größe.
 CREATE FUNCTION cf_plugin_usage(p_plugin uuid, p_sync boolean, p_collection text, p_owner_type text, p_owner_id uuid,
                                 p_id uuid, OUT records bigint, OUT bytes bigint,
@@ -517,7 +518,8 @@ BEGIN
            coalesce(sum(octet_length(x.data::text)) FILTER (WHERE x.id = p_id), 0)
       INTO records, bytes, at_owner, by_pages, pages_bytes, person_bytes, row_bytes
     FROM extension_record x JOIN plugin p ON p.slug = x.namespace WHERE p.id = p_plugin
-      AND (x.deleted_at IS NULL OR (x.author_id IS NOT NULL AND x.deleted_at > now() - interval '30 days'));
+      AND (x.deleted_at IS NULL OR (x.author_id IS NOT NULL AND x.account_id = p.account_id
+                                    AND x.deleted_at > now() - interval '30 days'));
   ELSE
     SELECT count(*), coalesce(sum(r.bytes), 0), 0, count(*) FILTER (WHERE r.unnamed),
            coalesce(sum(r.bytes) FILTER (WHERE r.bytes_pages AND r.id IS DISTINCT FROM p_id), 0),
@@ -531,7 +533,8 @@ BEGIN
                   AND NOT r.unnamed)
     + (SELECT count(*) FROM extension_record x JOIN plugin p ON p.slug = x.namespace
        WHERE p.id = p_plugin AND x.author_id = cf_member() AND NOT x.official AND NOT x.unnamed
-         AND (x.deleted_at IS NULL OR x.deleted_at > now() - interval '30 days'));
+         AND (x.deleted_at IS NULL OR (x.account_id = p.account_id
+                                       AND x.deleted_at > now() - interval '30 days')));
   official := cf_plugin_official(p_plugin, p_collection, p_owner_type, p_owner_id);
 END
 $$;

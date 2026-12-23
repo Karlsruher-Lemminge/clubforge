@@ -121,6 +121,24 @@ def _cleanup(owner):
 # ---------------------------------------------------------------- Tokens, Rechte, Rate-Limit
 
 
+def test_admin_answers_are_never_cached(client):
+    """Token und Webhook-Geheimnis stehen nur einmal in der Antwort, kein Zwischenspeicher darf sie aufheben."""
+    def send(method: str, path: str, **kw) -> dict:
+        r = admin(client, method, path, **kw)
+        assert r.is_success, r.text
+        assert r.headers.get("cache-control") == "no-store", (method, path)
+        return r.json() if r.content else {}
+
+    aid = account(client, ["events:read"])[0]
+    token = send("POST", f"/accounts/{aid}/tokens", json={"days": 30})
+    hook = send("POST", f"/accounts/{aid}/webhooks", json={"url": "https://dienst.example.org/hook",
+                                                           "event_types": ["EventUpdated"]})
+    assert token["token"] and hook["secret"]
+    for method, path in (("GET", ""), ("GET", "/deliveries"), ("DELETE", f"/tokens/{token['id']}"),
+                         ("DELETE", f"/webhooks/{hook['id']}"), ("DELETE", f"/accounts/{aid}")):
+        send(method, path)
+
+
 def test_token_is_stored_only_as_hash(client, owner):
     raw, digest, prefix = new_token()
     assert raw.startswith("cfi_") and len(raw) > 40 and digest == token_hash(raw) and raw.startswith(prefix)
@@ -497,6 +515,29 @@ def test_catalog_filters_and_signs(client, owner, receiver):
     assert not webhooks.verify("whsec_falsch", headers["x-clubforge-signature"], body)
     assert not webhooks.verify(secret, headers["x-clubforge-signature"], body, now=int(time.time()) + 3600)
     assert json.loads(body)["data"]["status"] == "going"
+
+
+def test_expired_lease_is_taken_over(client, owner, receiver, monkeypatch):
+    """Ein hängender Versuch gibt den Auftrag nach dem Lease frei. Sein später Fehler ändert das Ergebnis nicht mehr."""
+    _, sid, _ = subscription(owner, client, receiver, 500, ["EventDeleted"], ["events:read"])
+    ev_id = one(owner, "SELECT id FROM event WHERE visibility = 'club' AND deleted_at IS NULL LIMIT 1").id
+    enqueue(owner, fake_event("EventDeleted", ev_id, {}))
+    did, sign = deliveries(owner, sid)[0].id, webhooks.sign
+
+    def hang(*args):
+        monkeypatch.setattr(webhooks, "sign", sign)
+        assert go(receiver, did) == 0  # noch beansprucht
+        with owner.begin() as c:
+            c.execute(text("UPDATE webhook_subscription SET url = replace(url, '/s/500/', '/s/200/') WHERE id = :s"),
+                      {"s": sid})
+        assert go(receiver, did, now=LATER + webhooks.LEASE + timedelta(seconds=1)) == 1
+        return sign(*args)
+
+    monkeypatch.setattr(webhooks, "sign", hang)
+    assert go(receiver, did) == 1
+    d = deliveries(owner, sid)[0]
+    assert (d.status, d.attempts, d.last_status) == ("sent", 2, 200)
+    assert one(owner, "SELECT failures FROM webhook_subscription WHERE id = :s", s=sid).failures == 0
 
 
 def test_retry_backoff_redirect_and_disable(client, owner, receiver):

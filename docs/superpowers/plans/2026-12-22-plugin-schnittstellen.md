@@ -244,12 +244,20 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
   restriction_required`; zusammen mit `group_ids`: `422 invalid_restriction`. Die erste Freigabe einer Installation verlangt die Angabe (`true` oder `false`), sobald ein erteiltes
   Recht mit `Scope.groups` oder eine Sammlung dabei ist oder das Plugin einen Dienst hat (Karten, `ext:write:<ns>`), sonst `422 restriction_choice`; eine Auswahl allein genügt nicht.
 - **Veralteter Stand:** `updated_at` aus `GET ""` mitschicken; hat sich das Plugin seither geändert, `409 stale`.
+- **Neu installiert:** Datensätze einer früheren Installation unter demselben Namen zählen nicht gegen die Grenzen. Synchronisierte bleiben 30 Tage als gelöscht stehen, damit die
+  Geräte es erfahren; `cf_plugin_usage` erkennt sie am früheren Dienstkonto.
 - **Adresse des Dienstes:** Ohne `service_url` bleibt beim Freigeben die gespeicherte. Nennt das neue Manifest eine andere als das aktive und als die gespeicherte: `422
-  service_url_choice` mit `current` und `suggested`.
+  service_url_choice` mit `current` und `suggested`. Auf einem anderen Host gelten Token und Webhook-Geheimnis sofort nicht mehr; `approve` und `PATCH` antworten mit neuen. Offene
+  Webhooks gehen an die neue Adresse. Der bisherige Dienst erfährt nichts; bei jeder geänderten Adresse bittet die Verwaltung den Admin,
+  dessen Betreiber selbst um Löschung zu bitten. Auf demselben Host bleiben Token und Geheimnis; dort rät sie bei einem anderen Betreiber, das alte Token sofort zu
+  sperren und ein neues Geheimnis zu erzeugen.
 - **Fassung ohne Dienst** (`service/removed` in `widened`) wartet auf die Freigabe. Das Token gilt danach nicht mehr. Das Abo bekommt nur noch `LAST_SENT` und endet, wenn nichts mehr
-  aussteht (`jobs.end_hooks`).
+  aussteht (`jobs.end_hooks`). Kommt vorher wieder ein Dienst, bleibt das Abo mit neuem Geheimnis: An derselben Adresse werden offene Löschhinweise noch zugestellt, an einer
+  anderen stehen sie als `failed` mit `service_replaced` da und zählen in `deletions.failed`. **Bekannte Grenze:** Eine Löschung, die beim Wechsel auf eine andere Adresse noch nicht
+  verteilt ist (normal unter einer Sekunde), geht nur an den neuen Dienst und steht nicht als gescheitert da.
+- Alle erfolgreichen Antworten unter `/api/v1/admin/plugins` und `/api/v1/admin/integrations` tragen `Cache-Control: no-store`, weil einige Token und Geheimnis zeigen.
 - `widened` nennt auch `name` und `publisher`. `status` in den Antworten von Upload, Freigabe und Zurückdrehen sagt, ob das Plugin eingeschaltet ist.
-- Ein Token stellen nur `approve` und `/token` aus, weil nur sie es zeigen. `PATCH`, Zurückdrehen und Update ersetzen ein abgelaufenes nicht.
+- Ein Token stellen nur `approve` und `/token` aus, `PATCH` nur beim Wechsel auf einen anderen Host. Sonst ersetzen `PATCH`, Zurückdrehen und Update ein abgelaufenes nicht.
 - `POST /{slug}/token` und `/webhook-secret` antworten `409 no_service`, wenn das Plugin keinen Dienst hat; vor der ersten Freigabe antwortet alles außer `approve` und `DELETE` mit `409 not_approved`.
 - **`sync` einer Sammlung geht nie von `true` auf `false`**: `409 sync_fixed` beim Hochladen, Freigeben und Zurückdrehen. Was schon verteilt ist, bliebe sonst auf den Geräten,
   obwohl das Manifest Vertraulichkeit verspricht. Dafür eine neue Sammlung anlegen. Verglichen wird mit der aktiven und der vorherigen Fassung und mit den vorhandenen Datensätzen

@@ -1182,7 +1182,7 @@
     "forward": "Was dieses Plugin lesen darf, kann es auch weitergeben.",
     "recognizable": "Die Seite des Plugins sieht, was die jeweilige Person darf und welche {events} sie sieht. Wer eine seltene Rolle oder ungewöhnliche Kombination hat, kann daran auch ohne Zustimmung erkennbar sein.",
     "serviceUrl": "Adresse des Dienstes",
-    "serviceUrlHelp": "Nur https, öffentlich erreichbar. Die Adresse nennt der Herausgeber.",
+    "serviceUrlHelp": "Nur https, öffentlich erreichbar. Die Adresse nennt der Herausgeber. Auf einem anderen Server braucht der Dienst ein neues Token und ein neues Geheimnis; du bekommst beide beim Speichern, die bisherigen gelten dann sofort nicht mehr.",
     "approve": "Freigeben und aktivieren",
     "approved": "{name} ist aktiv.",
     "saveRights": "Rechte und Zuordnung speichern",
@@ -1220,8 +1220,8 @@
       "other": "{count} Löschhinweise sind beim Dienst noch nicht angekommen."
     },
     "deletionsFailed": {
-      "one": "{count} Löschhinweis kam auch nach einer Woche nicht an. Bitte den Betreiber des Dienstes direkt benachrichtigen.",
-      "other": "{count} Löschhinweise kamen auch nach einer Woche nicht an. Bitte den Betreiber des Dienstes direkt benachrichtigen."
+      "one": "{count} Löschhinweis kam nicht an und wird nicht mehr zugestellt. Bitte den Betreiber des Dienstes direkt benachrichtigen, auch wenn es ein früherer war.",
+      "other": "{count} Löschhinweise kamen nicht an und werden nicht mehr zugestellt. Bitte den Betreiber des Dienstes direkt benachrichtigen, auch wenn es ein früherer war."
     },
     "public": "Öffentlich",
     "publicHelp": "Auch ohne Anmeldung erreichbar. Jede Person mit dem Link kann schreiben.",
@@ -1287,6 +1287,8 @@
     "reject": "Nicht übernehmen",
     "rejectConfirm": "Wartende Fassung verwerfen",
     "rejected": "Fassung {version} wird nicht übernommen.",
+    "serviceMoved": "Der bisherige Dienst erfährt davon nichts. Bitte seinen Betreiber selbst, die Daten des Vereins zu löschen.",
+    "serviceMovedToken": "Betreibt jemand anderes den neuen Dienst, wähle danach „{token}“ und „{secret}“.",
     "serviceUrlChoice": "Das Plugin nennt eine neue Adresse für seinen Dienst. Welche soll gelten? An sie gehen Ereignisse zu Mitgliedern.",
     "serviceUrlCurrent": "Bisherige: {url}",
     "serviceUrlSuggested": "Neue: {url}",
