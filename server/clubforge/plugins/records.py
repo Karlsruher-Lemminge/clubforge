@@ -43,6 +43,7 @@ MAX_PER_PERSON = 500
 # Über Seiten ohne Zustimmung gibt es keine Grenze je Person, sie wäre eine Markierung. Alle zusammen dürfen dort
 # höchstens diesen Teil des Plugins füllen
 PAGES_SHARE = 2
+PERSON_SHARE = 4  # Bytes je Mitglied, Dienstliches ausgenommen: höchstens dieser Teil des Plugins
 OwnerType = Literal["club", "rudel", "event", "occurrence", "member"]
 Ids = Literal["member", "subject"]
 
@@ -254,14 +255,16 @@ def _person_fields(p: Plugin, collection: str) -> set[str]:
 
 
 def _check(conn: Connection, who: Who, collection: str, c: Collection, data: dict, old: Record | None) -> int:
-    """Schema, Größe und genannte Personen. Rückgabe: Größe in Bytes."""
+    """Schema, Größe und genannte Personen. Rückgabe: Größe in Bytes, wie `cf_plugin_usage` sie zählt."""
     issues = validate(c.schema_, data, SYNC_BYTES if c.sync else ONLINE_BYTES)
     if issues:
         raise _invalid(issues)
     raw = _dump(data)
+    bytes_ = len(raw.encode())
     if c.sync:
         # Der CHECK der Tabelle misst jsonb als Text mit Leerzeichen, mehr als das kompakte JSON eben
-        size = conn.execute(text("SELECT length(CAST(:d AS jsonb)::text)"), {"d": raw}).scalar_one()
+        size, bytes_ = conn.execute(text("""SELECT length(d::text), octet_length(d::text)
+                                            FROM (SELECT CAST(:d AS jsonb) AS d) x"""), {"d": raw}).one()
         if size > SYNC_BYTES:
             raise _invalid([Issue("", "Der Datensatz ist zu groß")])
     named = {}
@@ -273,7 +276,7 @@ def _check(conn: Connection, who: Who, collection: str, c: Collection, data: dic
         listed = set(conn.execute(text("SELECT cf_plugin_listed(:i)"), {"i": list(set(named.values()))}).scalars())
         if any(m not in listed for m in named.values()):
             raise _unknown_person()
-    return len(raw.encode())
+    return bytes_
 
 
 def _unknown_person() -> Problem:
@@ -281,14 +284,14 @@ def _unknown_person() -> Problem:
 
 
 def _quota(conn: Connection, who: Who, collection: str, owner: Owner, bytes_: int, old: Record | None) -> None:
-    """Grenzen je Plugin und Person, unter dem Lock aus `create` und `update`."""
+    """Grenzen je Plugin und Person, unter dem Lock aus `create` und `update`. Kürzen geht immer."""
     from ..integrations import MAX_PER_OWNER, NS_MAX_BYTES, NS_MAX_ROWS  # importiert dieses Modul
 
     c = _collection(who, collection)
-    u = _usage(conn, who, c.sync, collection, owner)
+    u = _usage(conn, who, c.sync, collection, owner, old and old.id)
     rows, size = (NS_MAX_ROWS, NS_MAX_BYTES) if c.sync else (MAX_ROWS, MAX_BYTES)
-    before = len(_dump(old.data).encode()) if old else 0
-    if (old is None and u.records >= rows) or (bytes_ > before and u.bytes + bytes_ - before > size):
+    grows = bytes_ > u.row_bytes
+    if (old is None and u.records >= rows) or (grows and u.bytes + bytes_ - u.row_bytes > size):
         if c.sync:
             raise Problem(422, "quota_exceeded",
                           say("detail.plugin_sync_quota", "Höchstens {rows} Datensätze und {mb} MB je Plugin; von "
@@ -300,14 +303,24 @@ def _quota(conn: Connection, who: Who, collection: str, owner: Owner, bytes_: in
         raise Problem(422, "quota_exceeded",
                       say("detail.plugin_owner_quota", "Höchstens {max} Datensätze an derselben Stelle",
                           max=MAX_PER_OWNER))
-    if old is None and _unnamed_page(conn, who):  # nichts, was von der Person abhängt
-        if u.by_pages >= rows // PAGES_SHARE or u.pages_bytes + bytes_ > size // PAGES_SHARE:
+    if not grows:
+        return
+    if _unnamed_page(conn, who):  # nichts, was von der Person abhängt
+        if (old is None and u.by_pages >= rows // PAGES_SHARE) or u.pages_bytes + bytes_ > size // PAGES_SHARE:
             raise Problem(422, "quota_exceeded",
                           say("detail.plugin_pages_quota", "Über Seiten dieses Plugins geht ohne Zustimmung gerade "
                               "nichts Neues mehr. Stimme zu, dass das Plugin dich kennt, oder benutze ein Formular in "
                               "der App."))
         return
-    if old is None and not u.official and u.by_person >= MAX_PER_PERSON:
+    if who.member_id is None or u.official:
+        return
+    if u.person_bytes + bytes_ > size // PERSON_SHARE:
+        kb = size // PERSON_SHARE // 1000
+        raise Problem(422, "quota_exceeded",
+                      say("detail.plugin_person_bytes", "Deine Einträge in diesem Plugin belegen zu viel Platz, mehr "
+                          "als {kb} KB gehen je Person nicht. Kürze oder lösche Einträge, die du nicht mehr brauchst.",
+                          kb=kb))
+    if old is None and u.by_person >= MAX_PER_PERSON:
         # `role:club_admin` vergibt niemand im Plugin
         if any(w.startswith("role:") and w != "role:club_admin" for w in c.write):
             raise Problem(422, "quota_exceeded",
@@ -321,12 +334,14 @@ def _quota(conn: Connection, who: Who, collection: str, owner: Owner, bytes_: in
                           "30 Tage mit).", max=MAX_PER_PERSON))
 
 
-def _usage(conn: Connection, who: Who, sync: bool, collection: str, owner: Owner):
+def _usage(conn: Connection, who: Who, sync: bool, collection: str, owner: Owner, id_: UUID | None = None):
     """Zeilen und Bytes des Plugins, Zeilen am Besitzer, Zeilen der handelnden Person, die zählen, und ob sie
     hier dienstlich anlegt."""
-    return conn.execute(text("""SELECT records, bytes, at_owner, by_person, official, by_pages, pages_bytes
-                                FROM cf_plugin_usage(:p, :s, :c, :t, :o)"""),
-                        {"p": who.plugin.id, "s": sync, "c": collection, "t": owner.type, "o": owner.id}).one()
+    return conn.execute(text("""SELECT records, bytes, at_owner, by_person, official, by_pages, pages_bytes,
+                                       person_bytes, row_bytes
+                                FROM cf_plugin_usage(:p, :s, :c, :t, :o, :i)"""),
+                        {"p": who.plugin.id, "s": sync, "c": collection, "t": owner.type, "o": owner.id,
+                         "i": id_}).one()
 
 
 def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> None:

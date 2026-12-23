@@ -62,6 +62,7 @@
   "plugin_quota": "At most {rows} records and {mb} MB per plugin",
   "plugin_sync_quota": "At most {rows} records and {mb} MB per plugin; records deleted by members count for 30 days",
   "plugin_pages_quota": "Pages of this plugin cannot add anything new without consent right now. Agree that the plugin may know you, or use a form in the app.",
+  "plugin_person_bytes": "Your entries in this plugin take up too much space; the limit is {kb} KB per person. Shorten or delete entries you no longer need.",
   "plugin_person_quota": "You already have {max} entries in this plugin, which is the limit per person. Delete entries you no longer need (some still count for 30 days afterwards).",
   "plugin_person_quota_role": "You already have {max} entries in this plugin, which is the limit per person. Delete entries you no longer need (some still count for 30 days afterwards) or ask a club admin for a role in the plugin.",
   "plugin_owner_quota": "At most {max} records in the same place",

@@ -3,6 +3,8 @@ und Karten an nicht freigegebenen Gruppen (Schnittstellen § 4)."""
 
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
@@ -20,7 +22,8 @@ from .test_integrations import api, deliveries, enqueue, go, one, receiver, stor
 from .test_plugin_records import CLUB, FORM, ME, call, command, ok, person, plugin, problem, revoke  # noqa: F401
 from .test_plugin_records_db import OWNERS, as_member, coll, consent, every, manifest, some_owners  # noqa: F401
 from .test_plugin_web import as_api, execute, handoff  # noqa: F401
-from .test_plugins_registry import ADA, MIA, OLE, SCHWIMMEN, TOM, _clean, ctx, insert, slug  # noqa: F401
+from .test_plugins_registry import ADA, MIA, OLE, PIA, SCHWIMMEN, TOM, _clean, ctx, insert, slug  # noqa: F401
+from .test_privacy import make_member
 
 APP = {"ids": "member"}
 
@@ -768,3 +771,142 @@ def test_formular_nennt_nicht_wer_vorher_vor_der_seite_sass(client, owner, slug,
         if name == "wunsch":
             got = ok(api(client, token(owner, aid), "GET", f"/plugin/records/{name}/{i}"))
             assert (got["author"] is not None) is named
+
+
+# ---------------------------------------------------------------- Bytes je Person
+
+
+@pytest.fixture(params=[False, True], ids=["online", "sync"])
+def room(request, owner, slug, monkeypatch, as_api):  # noqa: F811
+    """Ein Plugin mit 10.000 Bytes: 1000 je Person, 5000 für alle Seiten ohne Zustimmung"""
+    sync = request.param
+    write = ["author", "viewers", "role:kasse", "plugin"]
+    pid, aid = insert(owner, manifest(slug, {"tafel": coll("club", ["viewers"], write, sync)}), [],
+                      roles=(("kasse", None, TOM),))
+    monkeypatch.setattr(records, "MAX_BYTES", 10_000)
+    monkeypatch.setattr(integrations, "NS_MAX_BYTES", 10_000)
+    monkeypatch.setattr(records, "PERSON_SHARE", 10)
+    with owner.connect() as c:
+        p = registry.require(c, slug)
+
+    def write_(who: UUID, size: int, id_: UUID | None = None, tx=records.app_tx) -> UUID | str:
+        u, data = PluginUser(p, who, "app"), {"text": "ü" * (size // 2)}  # zwei Bytes je Zeichen
+        try:
+            with tx(u) as c:
+                if id_ is None:
+                    return records.create(c, u, "tafel", records.Owner("club"), data)[0].id
+                return records.update(c, u, "tafel", id_, data).id
+        except Problem as e:
+            assert e.code == "quota_exceeded"
+            return str(e)
+
+    return SimpleNamespace(write=write_, pid=pid, aid=aid, p=p, sync=sync,
+                           table="extension_record" if sync else "plugin_record")
+
+
+def test_eine_person_fuellt_kein_plugin_mit_bytes(owner, room):  # noqa: F811
+    big = [room.write(MIA, 400) for _ in range(2)]
+    assert all(isinstance(i, UUID) for i in big)
+    assert "belegen" in room.write(MIA, 400)
+    assert "belegen" in room.write(MIA, 700, big[0])  # auch durch Vergrößern nicht
+    assert isinstance(room.write(OLE, 800), UUID)
+    room.write(MIA, 100, big[0])  # Kürzen geht immer und macht Platz
+    assert isinstance(room.write(MIA, 300), UUID)
+    # im Amt zählt es bei niemandem, auch nach dem Verlust der Rolle nicht
+    mine = [room.write(TOM, 800) for _ in range(3)]
+    assert all(isinstance(i, UUID) for i in mine)
+    execute(owner, "DELETE FROM plugin_role WHERE plugin_id = :p", p=room.pid)
+    assert isinstance(room.write(TOM, 800), UUID)
+    assert "belegen" in room.write(TOM, 800)
+    assert room.write(TOM, 700, mine[0]) == mine[0]
+
+
+def test_fremde_eintraege_vergroessern_zaehlt_bei_wem_es_tut(owner, room):  # noqa: F811
+    of_ole = [room.write(OLE, 20) for _ in range(4)]
+    assert room.write(MIA, 800, of_ole[0]) == of_ole[0]
+    assert "belegen" in room.write(MIA, 800, of_ole[1])
+    assert isinstance(room.write(OLE, 800), UUID)  # Ole verliert seinen Platz nicht
+    # wer ihn danach selbst vergrößert, übernimmt ihn
+    assert "belegen" in room.write(OLE, 820, of_ole[0])
+    assert room.write(TOM, 820, of_ole[0]) == of_ole[0]
+    assert isinstance(room.write(MIA, 800), UUID)
+
+
+def test_gemeinsame_haelfte_gilt_auch_beim_aendern(owner, room):  # noqa: F811
+    """Für jede Person dieselbe Antwort, und nie die Grenze je Person."""
+    page = {"tx": records.plugin_tx}
+    small = [room.write(MIA, 20, **page) for _ in range(4)]
+    of_app = [room.write(OLE, 20) for _ in range(8)]  # nicht über die Seite angelegt, dort aber vergrößert
+    grown = [room.write(m, 900, i, **page) for m, i in zip((MIA, OLE, MIA, MIA, MIA), [*small[:2], *of_app[:3]],
+                                                           strict=True)]
+    assert all(isinstance(i, UUID) for i in grown)
+    full = [room.write(m, 900, i, **page) for m in (MIA, OLE, TOM, ADA) for i in (small[2], of_app[3])]
+    assert len(set(full)) == 1 and "ohne Zustimmung" in full[0]
+    assert full[0] == room.write(MIA, 900, **page)
+    assert room.write(MIA, 10, small[2], **page) == small[2]  # Kürzen geht immer
+    assert isinstance(room.write(MIA, 800), UUID)  # die App hat ihre Hälfte und Mia ihren Platz noch
+    assert isinstance(room.write(PIA, 800), UUID)
+
+
+def test_gleichzeitig_vergroessert_kommt_nur_eines_durch(room):  # noqa: F811
+    for who, size, tx in ((MIA, 600, records.app_tx), (None, 3000, records.plugin_tx)):
+        ids = [room.write(MIA, 20, tx=tx) for _ in range(2)]
+        with ThreadPoolExecutor(2) as pool:
+            got = list(pool.map(lambda x, size=size, tx=tx: room.write(x[0], size, x[1], tx),
+                                zip((who or MIA, who or OLE), ids, strict=True)))
+        assert sorted(isinstance(g, str) for g in got) == [False, True], got
+
+
+def test_echte_grenzen_mit_sync(owner, slug, monkeypatch, as_api):  # noqa: F811
+    """2 MB, Einträge zu 16 KB: ein Viertel je Person, die Hälfte für Seiten ohne Zustimmung, auch über `PUT`."""
+    monkeypatch.setattr(integrations, "MAX_PER_OWNER", 1000)  # statt vieler Gruppen
+    free = {"schema": {"type": "object", "properties": {k: {"type": "string"} for k in "ab"}}}
+    insert(owner, manifest(slug, {"tafel": {**coll("club", ["viewers"], ["viewers"], True), **free}}), [])
+    with owner.connect() as c:
+        p = registry.require(c, slug)
+    big = {"a": "x" * 8000, "b": "x" * 8000}
+
+    def write(who: UUID, tx, data: dict, id_: UUID | None = None) -> UUID | None:
+        u = PluginUser(p, who, "app")
+        try:
+            with tx(u) as c:
+                if id_:
+                    return records.update(c, u, "tafel", id_, data).id
+                return records.create(c, u, "tafel", records.Owner("club"), data)[0].id
+        except Problem as e:
+            assert e.code == "quota_exceeded"
+            return None
+
+    size = len(json.dumps(big))
+    mia = [i for _ in range(127) if (i := write(MIA, records.app_tx, big))]
+    assert len(mia) == 500_000 // size
+    small = [write(MIA, records.plugin_tx, {}) for _ in range(127)]
+    assert None not in small
+    assert len([i for i in small if write(MIA, records.plugin_tx, big, i)]) == 1_000_000 // size
+    assert write(OLE, records.app_tx, big)  # für andere ist noch Platz
+
+
+def test_wer_vergroessert_hat_bleibt_auf_dem_server(client, owner, slug, room):  # noqa: F811
+    """`bytes_by` steht in keiner Antwort, der Export nennt es der Person selbst, die Anonymisierung löscht es."""
+    m = make_member(owner, "plugin-gross")
+    execute(owner, """INSERT INTO rules_acceptance (id, member_id, rules_version)
+                      SELECT :i, :m, max(version) FROM club_rules HAVING max(version) IS NOT NULL""", i=uuid7(), m=m)
+    i = room.write(OLE, 20)
+    assert room.write(m, 400, i) == i
+    by = f"SELECT bytes_by FROM {room.table} WHERE id = :i"
+    assert one(owner, by, i=i)[0] == m
+    execute(owner, f"UPDATE {room.table} SET bytes_by = :o, bytes_pages = true WHERE id = :i", o=OLE, i=i)
+    assert one(owner, f"SELECT bytes_by, bytes_pages FROM {room.table} WHERE id = :i", i=i)[:] == (m, False)
+    for params in ({}, APP):
+        assert not re.search("bytes|" + str(m), json.dumps(ok(call(client, OLE, "GET", slug, f"tafel/{i}",
+                                                                 params=params))))
+    with owner.connect() as c:
+        said = lifecycle.build_export(c, m)["plugins.json"]["vergroessert"]
+        assert [(x["plugin"], x["sammlung"], x["id"]) for x in said] == [(slug, "tafel", i)]
+        assert lifecycle.build_export(c, OLE)["plugins.json"]["vergroessert"] == []
+        c.rollback()
+        c.execute(text("UPDATE member SET status = 'inactive', deactivated_at = now() - interval '31 days' "
+                       "WHERE id = :m"), {"m": m})
+        assert lifecycle.anonymize_member(c, m) is not None
+        assert c.execute(text(by), {"i": i}).scalar_one() is None
+        c.rollback()

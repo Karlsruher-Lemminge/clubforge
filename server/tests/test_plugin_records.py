@@ -638,7 +638,7 @@ def test_geloeschte_zaehlen_mit(client, owner, slug, plugin, as_api, monkeypatch
                    "AND deleted_at IS NOT NULL", s=slug)
     cmd("ext.submit")
     with db.tx(MIA) as c:
-        q = text("SELECT by_person FROM cf_plugin_usage(:p, true, 'notiz', 'club', NULL)")
+        q = text("SELECT by_person FROM cf_plugin_usage(:p, true, 'notiz', 'club', NULL, NULL)")
         n = c.execute(q, {"p": pid}).scalar()
         assert n == 1
 
