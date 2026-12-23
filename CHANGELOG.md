@@ -25,6 +25,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **App-Konto selbst löschen:** Mitglieder können ihr App-Konto löschen und im Verein bleiben. 30 Tage lang lässt es sich
   wiederherstellen. Unter Verwaltung › Löschanfragen sehen Vereins-Admins, wie viele Konten gelöscht sind, und holen sie
   auf Wunsch zurück. Wer eine eigene Sync-Konfiguration nutzt, muss die geänderte Bedingung `me_ok` übernehmen.
+- **Plugins (Grundlage):** Vereins-Admins installieren unter Verwaltung › Plugins eigene Erweiterungen mit Formularen,
+  Daten und eigenen Seiten. Fremder Code läuft abgeschottet und bekommt nur die Rechte, die der Verein und bei
+  persönlichen Daten auch die Person freigibt; Freigaben lassen sich unter Profil › Plugins widerrufen.
 - **Moderation:** Gemeldete Bilder sind für andere sofort ausgeblendet, bis die Moderation entschieden hat. Kann niemand
   über eine Meldung entscheiden, sagt die App das und nennt den Kontakt des Vereins.
 - **Bilder erst nach Freigabe:** neue Einstellung für Vereine, die Bilder vorher prüfen wollen.

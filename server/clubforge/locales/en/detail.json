@@ -52,5 +52,21 @@
   "topic_create_restricted": "Only certain people can create topics in {this.nom}",
   "unknown_block": "Unknown display block {type}",
   "unknown_event_types": "Unknown event types: {types}",
-  "unknown_role": "Unknown role {role}"
+  "unknown_role": "Unknown role {role}",
+  "plugin_missing_scope": "The plugin lacks the permission {scope}",
+  "plugin_needs_version": "This plugin needs clubforge {version} or later",
+  "plugin_scope_not_wanted": "The manifest does not ask for these permissions: {scopes}",
+  "plugin_scope_required": "The plugin does not work without these permissions: {scopes}",
+  "plugin_scope_alone": "These permissions only work together with another one: {scopes}",
+  "plugin_scope_conflict": "These permissions rule out ones granted earlier: {scopes}",
+  "plugin_group_not_allowed": "Private and archived {other} cannot be allowed",
+  "plugin_restriction_choice": "Please choose: the plugin may create and change things in the whole club or only for selected {other}",
+  "plugin_quota": "At most {rows} records and {mb} MB per plugin",
+  "plugin_sync_quota": "At most {rows} records and {mb} MB per plugin; records deleted by members count for 30 days",
+  "plugin_pages_quota": "Pages of this plugin cannot add anything new without consent right now. Agree that the plugin may know you, or use a form in the app.",
+  "plugin_person_bytes": "Your entries in this plugin take up too much space; the limit is {kb} KB per person. Shorten or delete entries you no longer need.",
+  "plugin_person_quota": "You already have {max} entries in this plugin, which is the limit per person. Delete entries you no longer need (some still count for 30 days afterwards).",
+  "plugin_person_quota_role": "You already have {max} entries in this plugin, which is the limit per person. Delete entries you no longer need (some still count for 30 days afterwards) or ask a club admin for a role in the plugin.",
+  "plugin_owner_quota": "At most {max} records in the same place",
+  "plugin_sync_fixed": "These collections are already on members' devices and cannot be switched to sync: false: {names}. Please add a new collection instead"
 }

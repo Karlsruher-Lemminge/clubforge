@@ -51,15 +51,42 @@ Prüfung hat eine Gegenprobe ohne Schutz.
 | Cookies an den eigenen Dienst | trägt der Rahmen nur das Attribut, schickt WebKit das Sitzungs-Cookie bei GET mit. Caddy **muss** Cookies entfernen |
 | Rahmen navigiert nach außen | verhindert erst `frame-src 'self'` der Host-Seite, nicht die Kopfzeile des Pakets |
 | Rahmen navigiert zu `/plugins/<andere>/api/…` | `frame-src 'self'` erlaubt es; `Sec-Fetch-Mode: navigate` kommt in allen drei und lässt sich ablehnen |
-| Abfluss über Bilder, Formulare, `fetch` | gesperrt |
-| **Abfluss über WebRTC (STUN)** | **möglich in allen drei**, auch mit `webrtc 'block'` |
-| **Verbindung über `preconnect`** | **möglich in WebKit**; in Chromium und Firefox unter Playwright nicht messbar, dort verbindet auch die Gegenprobe nicht |
+| Abfluss über Bilder, Formulare, `fetch` | gesperrt; Ausnahme `fetch` mit `keepalive` in Firefox 141, siehe unten |
+| Paketseite als eigenes Fenster statt im Rahmen | das Skript läuft, ohne Ursprung und ohne Sitzung, aber unter der Adresse des Vereins. Der Server antwortet bei `Sec-Fetch-Dest: document` mit 404; Browser ohne diese Kopfzeile zeigen die Seite, dort hält nur `sandbox` |
+| Weiterleitung, bevor die erste Seite geladen ist | der Host hält das zweite Dokument für das erste. `Welcome` nennt deshalb das Plugin, und das SDK nimmt die Brücke nur unter dessen Adresse an |
 | Download eines im Paket erzeugten PDF | klappt; `window.print()` ist in der Sandbox gesperrt |
 | Service Worker der App | lässt `/plugins/` durch, sobald der Pfad in `NETWORK` steht (alle drei; Gegenprobe ohne Eintrag scheitert) |
 
-**Restrisiko WebRTC und `preconnect`:** Ein bösartiges Paket kann die Daten, die es über die Brücke bekommen darf, an einen fremden Server schicken. Es
+**Was trotzdem hinausgeht.** Gemessen mit Chromium 140, Firefox 141 und WebKit 26.0; Zeilen mit ¹ prüft `run.sh` bei jedem Lauf, die übrigen stammen aus der Sicherheitsprüfung vom 2026-12-22.
+
+| Weg | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| WebRTC (Name im DNS, STUN) ¹, auch mit `webrtc 'block'` | ja | ja | ja |
+| `fetch` mit `keepalive` ¹ | nein | **ja, GET und POST mit Inhalt**; Firefox 155.0.1 sperrt es, ab welcher Version, ist offen | nein |
+| `preconnect` | nein (unter Playwright nicht messbar, auch die Gegenprobe verbindet nicht) | nein (ebenso) | ja ¹ |
+| `dns-prefetch` (Name im DNS) | nein | ja | nein |
+| Klick auf einen Link mit `target=_blank` | nein ¹ | nein ¹ | keine Anfrage ¹, aber die TLS-Verbindung |
+| `ui.openExternal` (bis zu 500 Zeichen in der Adresse) | nach Bestätigung | nach Bestätigung | nach Bestätigung |
+
+`keepalive` umgeht `connect-src` ganz, auch zu Nachbardiensten und zur API. Die API lehnt solche Anfragen ab (401), **jeder Dienst muss sein Token verlangen**.
+
+Ohne Zutun der Person kann ein Paket außerdem in der App die Seite wechseln (`ui.navigate`) und eine Datei herunterladen, auch eine mit einem Namen wie von clubforge. Der Host kann eine
+Eingabe im fremden Rahmen nicht sehen und beides deshalb nicht daran binden.
+
+**Restrisiko:** Ein bösartiges Paket kann die Daten, die es über die Brücke bekommen darf, an einen fremden Server schicken. Es
 kommt dadurch an nichts heran, was ihm nicht freigegeben ist. Die Installation muss deshalb sagen: „Was dieses Plugin lesen darf, kann es
-auch weitergeben“; `connect_hosts` ist kein Beweis für das Gegenteil. Der Test „bekannte Lücke“ schlägt an, sobald ein Browser sie schließt.
+auch weitergeben“; `connect_hosts` ist kein Beweis für das Gegenteil. Die Tests „bekannte Lücke“ schlagen an, sobald ein Browser eine schließt.
+
+### Dialoge gegen Erschleichen
+
+Das Plugin bestimmt, wann ein Dialog der App erscheint, und kennt seine Lage. In allen drei Browsern stimmte das zweite Enter oder der zweite Klick eines Doppelklicks zu. Jede Frage läuft deshalb
+über `AskDialog` (`apps/mobile/src/plugins/ask-dialog.tsx`), auch die Bestätigung von `act.run`: Fokus auf der Überschrift, Zustimmen erst nach einer Sekunde ohne Tastendruck, Klick und blockierten Thread, gehaltene Tasten zählen nicht (`packages/plugin-host/src/guard.ts`),
+Herausgeber fest über der Überschrift. Ein Nein gilt bis zum Neuladen, sonst fragte das Plugin, bis jemand nachgibt.
+
+Holt das Plugin den Fokus bei offenem Dialog in seinen Rahmen, geht er zurück auf die Überschrift. Beim dritten Mal schließt die App den Rahmen und wertet die Frage als Nein. `inert`, `visibility` und `display`
+am Rahmen halten es nicht in jedem Browser ab.
+
+**Bleibt:** Wer länger als eine Sekunde zwischen zwei Klicks wartet, kann noch versehentlich zustimmen.
 
 ### Rahmen in der Desktop-App
 

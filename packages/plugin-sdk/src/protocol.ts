@@ -24,8 +24,9 @@ export const ERROR_CODES = {
   unknown_method: 'Diese Methode kennt der Host nicht (älteres clubforge)',
   missing_scope: 'Dem Plugin fehlt das nötige Recht',
   identity_none: 'Das Plugin ist ohne Identität installiert; diese Methode gibt es dann nicht',
-  consent_denied: 'Die Person hat der Weitergabe oder dem Handeln in ihrem Namen nicht zugestimmt',
-  cancelled: 'Die Person hat den Dialog abgebrochen',
+  consent_required: 'Dafür fehlt die Zustimmung der Person, und sie wurde noch nicht gefragt; `identity.token` fragt sie',
+  consent_denied: 'Die Person hat der Weitergabe oder dem Handeln in ihrem Namen nicht zugestimmt; bis zum Neuladen fragt die App nicht wieder',
+  cancelled: 'Die Person hat den Dialog abgebrochen; für Links gilt das bis zum Neuladen',
   forbidden: 'Die Person darf das nicht',
   not_found: 'Nicht vorhanden oder für Plugin oder Person nicht sichtbar',
   conflict: 'Der Datensatz wurde inzwischen geändert',
@@ -58,17 +59,28 @@ const uuid = s.string(36, { min: 36, pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-
 const slug = s.string(40, { min: 1, pattern: '^[a-z][a-z0-9_-]*$' });
 const iso = s.string(35, { min: 20, pattern: '^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$' });
 const cursor = s.string(500, { min: 1 });
+/** Steuer- und Richtungszeichen, Umbrüche und Unsichtbares, für eine Zeichenklasse: Was die App anzeigt, sähe sonst aus
+ * wie von ihr selbst. Gleich `_HIDDEN` in server/clubforge/plugins/manifest.py; am Ende die Tag-Zeichen als Ersatzpaare. */
+export const HIDDEN =
+  '\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F' +
+  '\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB' +
+  '\\uDB40-\\uDB43';
 const color = s.string(9, { min: 4, pattern: '^#[0-9a-fA-F]{3,8}$' });
 const ownerType = s.oneOf(['club', 'rudel', 'event', 'occurrence', 'member']);
 
 /** Woran ein Datensatz hängt; `id` fehlt genau bei `club`. Bei `member` steht dort die Kennung je Plugin. */
 const owner = s.object({ type: ownerType }, { id: uuid });
+/** Eine Kennung bekommt ein Plugin nur von Personen mit gültiger Zustimmung `identity`; für alle anderen steht `null` da,
+ * auch nach einem Widerruf: in `owner.id` (bei `member`), in `author`, in den Personenfeldern von `data` und in `person`. */
+const recordOwner = s.object({ type: ownerType }, { id: s.nullable(uuid) });
 const record = s.object({
   id: uuid,
   collection: slug,
-  owner,
+  owner: recordOwner,
+  /** `null`: der Dienst des Plugins oder eine Person, die nicht genannt wird */
   author: s.nullable(uuid),
-  mine: s.boolean(),
+  /** `null`, solange die Person selbst nicht zugestimmt hat: Sonst wäre sie am Datensatz wiederzuerkennen */
+  mine: s.nullable(s.boolean()),
   data: s.data(),
   version: s.integer(1, 2_147_483_647),
   created_at: iso,
@@ -209,20 +221,27 @@ export const METHODS = {
   // Nur für Plugins ohne Identität: Nachweis für den eigenen Dienst, dass die Einsendung aus dem Verein kommt. Er nennt nur
   // Plugin und Ablauf und ist für alle im selben Zeitfenster gleich. `unavailable`, wenn er sich hier nicht erneuern lässt
   'access.token': method(none, s.object({ token: s.string(4000), expires_at: iso }), { anonymous: true }),
+  // Ohne Zustimmung der fragenden Person `consent_required`: bei `mine`, und in Sammlungen, die sie nur als Autor:in oder
+  // Besitzer:in liest (auch `records.get`), und beim Anlegen „an mir selbst“ (`{type: 'member'}`). Dann `identity.token` aufrufen und wiederholen
   'records.list': method(
     s.object({ collection: slug }, { owner, mine: s.boolean(), cursor, limit: s.integer(1, 200) }),
     s.object({ records: s.array(record, 200), next_cursor: s.nullable(cursor) }),
   ),
   'records.get': method(s.object({ collection: slug, id: uuid }), record),
-  // `version` beim Ändern mitgeben: weicht sie ab, antwortet der Host mit `conflict`
-  'records.put': method(s.object({ collection: slug, owner, data: s.data() }, { id: uuid, version: s.integer(1, 2_147_483_647) }), record),
+  // „An mir selbst“ anlegen (`{type: 'member'}` ohne `id`) braucht vorher `identity.token`, sonst `consent_required`.
+  // `version` beim Ändern mitgeben: weicht sie ab, antwortet der Host mit `conflict`. Beim Ändern (mit `id`) darf der
+  // Besitzer so zurückkommen, wie er kam, auch mit `id: null`; beim Anlegen nicht. `rejected` mit `record_id_taken` beim
+  // Anlegen heißt: Er ist angelegt, nur die Antwort ging verloren, und ohne Zustimmung zeigt der Server ihn nicht
+  'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, version: s.integer(1, 2_147_483_647) }), record),
   'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
   'events.list': method(s.object({ from: iso, to: iso }, { cursor }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
     scope: 'events:read',
   }),
+  // Nur, wenn die fragende Person selbst zugestimmt hat, sonst `consent_required`: vorher `identity.token` aufrufen. Der Name
+  // steht immer da, denn `members:read` erteilt der Admin; `person` ist `null` ohne Zustimmung der gefundenen Person
   'members.search': method(
     s.object({ query: s.string(100, { min: 2 }) }, { limit: s.integer(1, 50) }),
-    s.object({ members: s.array(s.object({ person: uuid, display_name: s.string(200) }), 50) }),
+    s.object({ members: s.array(s.object({ person: s.nullable(uuid), display_name: s.string(200) }), 50) }),
     { scope: 'members:read' },
   ),
   'groups.list': method(none, s.object({ groups: s.array(s.object({ id: uuid, name: s.string(200) }), 1000) }), { scope: 'groups:read' }),
@@ -247,11 +266,12 @@ export const METHODS = {
     scope: (p) => `act:${p.command}`,
     interactive: true,
   }),
-  'ui.toast': method(s.object({ text: s.string(200, { min: 1 }) }, { kind: s.oneOf(['info', 'success', 'error']) }), none, { anonymous: true }),
+  'ui.toast': method(s.object({ text: s.string(200, { min: 1, pattern: `^[^${HIDDEN}]*$` }) }, { kind: s.oneOf(['info', 'success', 'error']) }), none, { anonymous: true }),
   'ui.resize': method(s.object({ height: s.integer(0, 20_000) }), none, { anonymous: true }),
   'ui.navigate': method(s.object({ path: s.string(200, { min: 1, pattern: APP_PATH }) }), none, { anonymous: true }),
-  // Die App zeigt das vollständige Ziel und fragt nach: die Adresse könnte Daten tragen
-  'ui.openExternal': method(s.object({ url: s.string(500, { min: 10, pattern: '^https://[A-Za-z0-9.-]+(:\\d+)?([/?#][^\\s]*)?$' }) }), none, {
+  // Die App zeigt das vollständige Ziel und fragt nach: die Adresse könnte Daten tragen. Nie die eigene Adresse des
+  // Vereins (`invalid_params`); Seiten der App öffnet `ui.navigate`
+  'ui.openExternal': method(s.object({ url: s.string(500, { min: 10, pattern: `^https://[A-Za-z0-9.-]+(:\\d+)?([/?#][^\\s${HIDDEN}]*)?$` }) }), none, {
     anonymous: true,
     interactive: true,
   }),
@@ -282,6 +302,9 @@ export interface Welcome {
   clubforge: 'host';
   type: 'welcome';
   version: BridgeVersion;
+  /** Für wen die Brücke ist; `connect()` nimmt sie nur im Paket dieses Plugins an. Ohne SDK selbst vergleichen: Leitet
+   * ein Plugin sofort weiter, steht im Rahmen schon die Seite eines anderen. */
+  plugin?: { id: string; version: string };
 }
 export interface Refused {
   clubforge: 'host';

@@ -102,10 +102,12 @@ class Principal:
     app_blocked: bool = False
 
 
-def _load_session(raw: str, rotate: bool, client: dict | None = None) -> tuple[Principal, str | None]:
+def _load_session(raw: str, rotate: bool, client: dict | None = None,
+                  touch: bool = True) -> tuple[Principal, str | None]:
     """Prüft ein Sitzungstoken `<sid>.<secret>`. Mit rotate wird ein neues Secret ausgegeben;
     ein bereits verbrauchtes Secret beendet die Sitzung (Erkennung gestohlener Refresh-Tokens). `client` (client_info)
-    aktualisiert Version und Plattform in derselben Anweisung; fehlt eine Angabe, bleibt der alte Wert."""
+    aktualisiert Version und Plattform in derselben Anweisung; fehlt eine Angabe, bleibt der alte Wert.
+    Ohne touch bleibt die Sitzung unverändert, also auch ohne Zeitpunkt der letzten Nutzung."""
     try:
         sid_s, secret = raw.split(".", 1)
         sid = UUID(sid_s)
@@ -155,7 +157,7 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None) -> tuple[P
                                       last_used_at = now(), expires_at = :exp WHERE id = :id"""),
                              {**params, "h": _hash(new_secret)})
                 new_raw = f"{sid}.{new_secret}"
-            else:
+            elif touch:
                 conn.execute(text(f"UPDATE session SET {seen}, last_used_at = now(), expires_at = :exp WHERE id = :id"),
                              params)
             principal = Principal(s.member_id, sid, s.app_deletion_at, s.app_blocked_at is not None)
@@ -198,10 +200,15 @@ def session_cookie(request: Request) -> str | None:
     Hat sich unter dem alten Namen später eine andere Person angemeldet, zählt keines: 0.7 kennt das neue nicht und
     lässt es liegen. Nach einer Rückkehr und erneut 0.8 wäre sonst die Person von davor angemeldet, nicht die letzte.
     Nur später (UUIDv7 der Sitzung): Ein altes Cookie, das ein Geschwister-Host für die Domain setzt, können wir nicht
-    löschen; nach der nächsten Anmeldung ist das neue jünger und gilt wieder."""
+    löschen; nach der nächsten Anmeldung ist das neue jünger und gilt wieder.
+
+    Aus dem Rahmen eines Plugins gilt keines; die Prüfung sitzt hier, damit kein Leser des Cookies sie vergisst."""
     raw = request.cookies.get(SESSION_COOKIE)
+    legacy = request.cookies.get(LEGACY_SESSION_COOKIE)
+    if raw or legacy:
+        own_context(request)
     if raw is None:
-        return request.cookies.get(LEGACY_SESSION_COOKIE)
+        return legacy
     others = [x for x in _legacy_cookies(request) if x != raw]
     if others and (mine := _live_session(raw)):
         for x in others:
@@ -267,6 +274,27 @@ def verify_access_token(token: str) -> Principal:
     return p
 
 
+def _foreign_context(request: Request) -> bool:
+    """Kommt die Anfrage aus einem fremden Zusammenhang, etwa aus dem Rahmen eines Plugins? WebKit schickt das Cookie
+    auch dann mit, und über eine Weiterleitung erreicht ein Paket selbst mit CSP die API (ADR 0004). Erlaubt bleibt der
+    Aufruf der Seite selbst (Links aus Mails); navigiert ein Rahmen, steht in `Sec-Fetch-Dest` `iframe`."""
+    h = request.headers
+    if h.get("sec-fetch-site") != "cross-site" and h.get("origin") != "null":
+        return False
+    return h.get("sec-fetch-mode") != "navigate" or h.get("sec-fetch-dest") != "document"
+
+
+def own_context(request: Request) -> None:
+    if _foreign_context(request):
+        raise Problem(401, "foreign_context", "Die Anmeldung gilt nur in der App selbst")
+
+
+def no_trace(request: Request) -> None:
+    """Dependency vor `current`: Diese Anfrage schreibt die Sitzung nicht fort. Für den Zugang ohne Person
+    (`plugins/anonymous.py`), sonst stünde neben der Sitzung, wann jemand ein anonymes Plugin geöffnet hat."""
+    request.state.no_trace = True
+
+
 def current_any(request: Request, authorization: Annotated[str | None, Header()] = None,
             x_cf_csrf: Annotated[str | None, Header()] = None) -> Principal:
     """Bearer-Token (App) oder Sitzungs-Cookie (Web). Schreibende Cookie-Anfragen brauchen den
@@ -279,7 +307,7 @@ def current_any(request: Request, authorization: Annotated[str | None, Header()]
     if raw:
         if request.method not in ("GET", "HEAD") and x_cf_csrf != "1":
             raise Problem(403, "csrf")
-        principal, _ = _load_session(raw, rotate=False)
+        principal, _ = _load_session(raw, rotate=False, touch=not getattr(request.state, "no_trace", False))
         return principal
     raise Problem(401, "unauthenticated")
 

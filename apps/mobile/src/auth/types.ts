@@ -40,6 +40,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code?: string,
     readonly detail?: string,
+    /** Ganze Problem-Antwort, wenn sie mehr sagt als `detail` (z. B. `issues` eines Plugin-Manifests) */
+    readonly problem?: Record<string, unknown>,
   ) {
     super(code ?? `http_${status}`);
     this.name = 'ApiError'; // feste Klasse fürs Protokoll, minifiziert hieße sie sonst Error
@@ -60,9 +62,9 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     throw new ApiError(0);
   }
   if (!res.ok) {
-    const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
+    const p = (await res.json().catch(() => null)) as ({ code?: string; detail?: string } & Record<string, unknown>) | null;
     diag.log('api.failed', { ...call, status: res.status, code: p?.code });
-    throw new ApiError(res.status, p?.code, p?.detail || undefined);
+    throw new ApiError(res.status, p?.code, p?.detail || undefined, p ?? undefined);
   }
   diag.log('api.ok', { ...call, ms: Date.now() - began });
   // 204 (z. B. Anmeldeweg löschen) hat keinen Body; json() würfe trotz Erfolg.

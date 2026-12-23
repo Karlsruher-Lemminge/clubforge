@@ -23,6 +23,8 @@ import deNav from './messages/de/nav.json';
 import deNews from './messages/de/news.json';
 import deNotify from './messages/de/notify.json';
 import deOnboarding from './messages/de/onboarding.json';
+import dePluginBlocks from './messages/de/plugin-blocks.json';
+import dePlugins from './messages/de/plugins.json';
 import dePolls from './messages/de/polls.json';
 import deProfile from './messages/de/profile.json';
 import deRides from './messages/de/rides.json';
@@ -49,6 +51,8 @@ import enNav from './messages/en/nav.json';
 import enNews from './messages/en/news.json';
 import enNotify from './messages/en/notify.json';
 import enOnboarding from './messages/en/onboarding.json';
+import enPluginBlocks from './messages/en/plugin-blocks.json';
+import enPlugins from './messages/en/plugins.json';
 import enPolls from './messages/en/polls.json';
 import enProfile from './messages/en/profile.json';
 import enRides from './messages/en/rides.json';
@@ -74,6 +78,7 @@ const de = {
   admin: deAdmin,
   rides: deRides,
   polls: dePolls,
+  pluginBlocks: dePluginBlocks,
   notify: deNotify,
   onboarding: deOnboarding,
   search: deSearch,
@@ -82,6 +87,7 @@ const de = {
   maintenance: deMaintenance,
   maps: deMaps,
   guests: deGuests,
+  plugins: dePlugins,
   appAccount: deAppAccount,
   attendance: deAttendance,
 } as unknown as Record<string, CatalogNode>;
@@ -103,6 +109,7 @@ const en = {
   admin: enAdmin,
   rides: enRides,
   polls: enPolls,
+  pluginBlocks: enPluginBlocks,
   notify: enNotify,
   onboarding: enOnboarding,
   search: enSearch,
@@ -111,6 +118,7 @@ const en = {
   maintenance: enMaintenance,
   maps: enMaps,
   guests: enGuests,
+  plugins: enPlugins,
   appAccount: enAppAccount,
   attendance: enAttendance,
 } as unknown as Record<string, CatalogNode>;

@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@clubforge/core": "workspace:*",
+    "@clubforge/plugin-host": "workspace:*",
+    "@clubforge/plugin-sdk": "workspace:*",
     "@expo-google-fonts/atkinson-hyperlegible": "0.4.1",
     "@expo-google-fonts/barlow-semi-condensed": "0.4.1",
     "@expo-google-fonts/big-shoulders": "0.4.1",

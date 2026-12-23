@@ -11,6 +11,7 @@ Richtungszeichen tragen, Adressen nur https sein. Innerhalb von `manifest: 1` ko
 import ipaddress
 import json
 import re
+import unicodedata
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
@@ -173,7 +174,9 @@ class Collection(_Strict):
     owner: Owner
     read: Annotated[list[Right], AfterValidator(_unique)] = Field(min_length=1, max_length=20)
     write: Annotated[list[Right], AfterValidator(_unique)] = Field(min_length=1, max_length=20)
-    sync: bool = Field(default=False, description="offline verfügbar; nur mit `read: [\"viewers\"]`")
+    sync: bool = Field(default=False, description=(
+        "offline verfügbar; nur mit `read: [\"viewers\"]`. Von true auf false geht es nicht mehr, dafür eine neue "
+        "Sammlung anlegen"))
 
 
 # ---------------------------------------------------------------- Blöcke und Seiten
@@ -419,7 +422,7 @@ def _cross(m: Manifest) -> list[Issue]:
             bad(f"/webhooks/{i}", "Dieses Ereignis gibt es nicht")
         elif WEBHOOKS[name] is not None and WEBHOOKS[name] not in wanted:
             bad(f"/webhooks/{i}", "Für dieses Ereignis fehlt das Recht")
-        elif anonymous and name in ("ExtensionAction", "ExtensionSubmitted"):
+        elif anonymous and name in ("ExtensionAction", "ExtensionSubmitted", "ExtensionDeleted"):
             bad(f"/webhooks/{i}", "Ohne Identität gibt es dieses Ereignis nicht")
     if m.connect_hosts and not m.has_package:
         bad("/connect_hosts", "connect_hosts gilt nur für ein Web-Paket")
@@ -554,6 +557,45 @@ def _no_constant(name: str) -> None:
     raise ValueError(name)  # NaN, Infinity
 
 
+# Zeichen, die im Namen wie ein Buchstabe von „clubforge“ aussehen; i, l und 1 sind eins
+_LOOKALIKE = str.maketrans({
+    "i": "l", "1": "l", "|": "l", "!": "l", "ı": "l", "і": "l", "ӏ": "l", "ι": "l", "0": "o", "о": "o",
+    "ο": "o", "σ": "o", "օ": "o", "с": "c", "ϲ": "c", "υ": "u", "ս": "u", "ь": "b",
+    "в": "b", "ƅ": "b", "8": "b", "6": "b", "β": "b", "ғ": "f", "г": "r", "ց": "g", "9": "g",
+    "е": "e", "ε": "e", "3": "e", "є": "e", "€": "e"})
+# Kapitälchen, gedrehte, durchgestrichene und eingerahmte Buchstaben: Der Name des Zeichens nennt den Grundbuchstaben
+_LETTER = re.compile(r"(?:LATIN|REGIONAL INDICATOR).* LETTER (?:[A-Z]+ )*?([A-Z])(?: |$)")
+_APP = "clubforge".translate(_LOOKALIKE)
+_FOREIGN = "?"  # Buchstabe einer anderen Schrift, der jedem ähnlich sehen kann
+
+
+def _plain(v: str) -> str:
+    out = []
+    # erst die Tabelle, dann NFKD: Das machte aus dem griechischen „ϲ“ ein Sigma
+    for c in unicodedata.normalize("NFKD", v.casefold().translate(_LOOKALIKE)).casefold().translate(_LOOKALIKE):
+        if m := None if c.isascii() else _LETTER.search(unicodedata.name(c, "")):
+            c = m[1].lower().translate(_LOOKALIKE)
+        if c.isalnum():
+            out.append(c if c.isascii() or unicodedata.name(c, "").startswith("LATIN") else _FOREIGN)
+    return "".join(out)
+
+
+def _sounds_like_app(v: str) -> bool:
+    """„clubforge“ an irgendeiner Stelle, wobei höchstens drei Buchstaben aus einer anderen Schrift stammen: Ganz
+    kyrillische oder griechische Namen bleiben erlaubt."""
+    v = _plain(v)
+    return any(all(a in (b, _FOREIGN) for a, b in zip(part, _APP, strict=True)) and part.count(_FOREIGN) <= 3
+               for part in (v[i:i + len(_APP)] for i in range(len(v) - len(_APP) + 1)))
+
+
+def _names(m: Manifest) -> list[Issue]:
+    """Name und Herausgeber stehen in den Dialogen der App, der Kurzname in der Adresse; dort soll sich niemand als
+    clubforge ausgeben. Nicht im Modell: Ein schon installiertes Manifest muss lesbar bleiben."""
+    found = {"/id": m.id, "/name/de": m.name.de, "/name/en": m.name.en or "", "/publisher/name": m.publisher.name}
+    return [Issue(path, "Der Name darf nicht „clubforge“ enthalten") for path, v in found.items()
+            if _sounds_like_app(v)]
+
+
 def parse_manifest(raw: bytes) -> Manifest:
     """Rohdatei lesen und vollständig prüfen; wirft `ManifestError`."""
     if len(raw) > MAX_BYTES:
@@ -563,7 +605,7 @@ def parse_manifest(raw: bytes) -> Manifest:
     except (ValueError, RecursionError):
         raise ManifestError([Issue("", "Das Manifest ist kein gültiges JSON in UTF-8")]) from None
     try:
-        return Manifest.model_validate(data)
+        m = Manifest.model_validate(data)
     except ValidationError as e:
         issues: list[Issue] = []
         for err in e.errors(include_url=False, include_input=False):
@@ -574,6 +616,9 @@ def parse_manifest(raw: bytes) -> Manifest:
                        else _PYDANTIC.get(err["type"], _FALLBACK))
             issues.append(Issue("".join(f"/{str(p)[:60]}" for p in err["loc"]), message))
         raise ManifestError(issues[:50]) from None
+    if issues := _names(m):
+        raise ManifestError(issues)
+    return m
 
 
 def json_schema() -> dict:

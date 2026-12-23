@@ -2,6 +2,7 @@
  * Lesende Abfragen auf der lokalen Datenbank. Bildschirme nutzen nur diese (über Domänen-Hooks in der App),
  * nie eigenes SQL (SPEC-v2 § 13.2 Punkt 5).
  */
+import { PLUGINS_OFF } from './extensions';
 
 /**
  * Ziel-Rudel eines Events bzw. einer Neuigkeit als Tabelle mit Spalte `value`: die nicht privaten aus der Anzeige-Kopie
@@ -714,23 +715,76 @@ export const Q_CAN_EXPORT_PARTICIPANTS = `
 
 // ---------------------------------------------------------------- Integrationen (SPEC-plattform § 4.4)
 
+/**
+ * Bausteine abgeschalteter Plugins bleiben im Sync; ausgeblendet wird nach `GET /plugins/off`, zuletzt gespeichert von
+ * `storePluginsOff`. Ohne gespeicherte Antwort (älterer Server) bleibt alles sichtbar.
+ */
+const EXT_ON = `namespace NOT IN (SELECT value FROM json_each((SELECT body FROM server_answer WHERE id = '${PLUGINS_OFF}')))`;
+
 /** Karten der Startseite: am Verein, an meinen Rudeln oder an mir (was ankommt, entscheidet der Sync). */
 export const Q_EXT_HOME_CARDS = `
-  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
-  WHERE type = 'ui.card' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
+  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender FROM extension_record
+  WHERE type = 'ui.card' AND ${EXT_ON} AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
                              OR (owner_type = 'member' AND owner_id = ?1))`;
 
 /** Abschnitte eines Termins: am Vorkommen selbst oder an seiner Serie. */
 export const Q_EXT_SECTIONS = `
-  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
-  WHERE type = 'ui.section' AND ((owner_type = 'occurrence' AND owner_id = ?1)
+  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender FROM extension_record
+  WHERE type = 'ui.section' AND ${EXT_ON} AND ((owner_type = 'occurrence' AND owner_id = ?1)
                                  OR (owner_type = 'event' AND owner_id = (SELECT event_id FROM occurrence WHERE id = ?1)))`;
 
 /** Menüeinträge (Profil → Integrationen). */
 export const Q_EXT_MENU = `
   SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
-  WHERE type = 'ui.menu' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
+  WHERE type = 'ui.menu' AND ${EXT_ON} AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
                              OR (owner_type = 'member' AND owner_id = ?1))`;
+
+/** Datensätze einer Plugin-Sammlung mit `sync: true`, neueste zuerst; ?3 NULL = an allen Besitzern, die ich sehe. */
+export const Q_PLUGIN_RECORDS = `
+  SELECT id, data, EXISTS (SELECT 1 FROM extension_record_own o WHERE o.id = extension_record.id) AS mine FROM extension_record
+  WHERE namespace = ?1 AND type = ?2 AND (?3 IS NULL OR (owner_type = ?3 AND owner_id IS ?4))
+  ORDER BY created_at DESC, id DESC`;
+
+/**
+ * Was darf ich mit Datensätzen eines Plugins an diesem Besitzer? Spiegel von `cf_plugin_may`, gemeinsame Fälle in
+ * `server/tests/plugin_records/owners.json`; der Server entscheidet. ?1 Art, ?2 ID, ?3 freigegebene Gruppen als JSON
+ * (NULL = nicht beschränkt, leer = nirgends), ?4 ich, ?5 Schreibrecht über eine Plugin-Rolle, ?6 ohne Rolle schreibt nur, wer den Besitzer
+ * bearbeiten darf.
+ *
+ * `can_read`: nie an Privatem. `approved`: Die Freigabe erlaubt hier neue Einträge. `can_create`: dazu Mitgliedschaft oder
+ * Bearbeitungsrecht; die Rolle ersetzt nur das, nie die Freigabe. Ein Termin auf dem Gerät ist einer, den ich sehe.
+ * `event.rudel_ids` enthält nur nicht private Ziele.
+ */
+export const Q_PLUGIN_OWNER = `
+  WITH me AS (SELECT coalesce((SELECT is_club_admin FROM member WHERE id = ?4), 0) AS admin),
+    mine AS (SELECT rudel_id, role FROM rudel_membership WHERE member_id = ?4),
+    grp AS (SELECT id, archived_at IS NULL AND (?3 IS NULL OR id IN (SELECT value FROM json_each(?3))) AS free FROM rudel WHERE visibility <> 'private'),
+    ev AS (
+      SELECT e.id, e.visibility = 'club' AS club, coalesce(e.rudel_ids, '[]') AS rudel_ids, e.created_by, e.responsible_ids,
+             CASE ?1 WHEN 'occurrence' THEN (SELECT responsible_ids FROM occurrence WHERE id = ?2) END AS occ_responsible
+      FROM event e WHERE ?1 IN ('event', 'occurrence') AND e.visibility <> 'private'
+        AND e.id = CASE ?1 WHEN 'event' THEN ?2 ELSE (SELECT event_id FROM occurrence WHERE id = ?2) END),
+    own AS (
+      SELECT 1 AS can_read, ?3 IS NULL AS approved, 1 AS member, 0 AS edit WHERE ?1 = 'club'
+      UNION ALL
+      SELECT 1, ?3 IS NULL OR EXISTS (SELECT 1 FROM grp WHERE free AND (?5 OR id IN (SELECT rudel_id FROM mine))), 1, 0 WHERE ?1 = 'member' AND ?2 = ?4
+      UNION ALL
+      SELECT 1, free, id IN (SELECT rudel_id FROM mine), me.admin OR id IN (SELECT rudel_id FROM mine WHERE role = 'admin')
+      FROM grp, me WHERE ?1 = 'rudel' AND id = ?2
+      UNION ALL
+      SELECT 1, ?3 IS NULL OR (club AND EXISTS (SELECT 1 FROM grp WHERE free)) OR EXISTS (SELECT 1 FROM json_each(rudel_ids) WHERE value IN (SELECT value FROM json_each(?3))), 1,
+             me.admin OR created_by IS ?4 OR ?4 IN (SELECT value FROM json_each(coalesce(responsible_ids, '[]')))
+             OR ?4 IN (SELECT value FROM json_each(coalesce(occ_responsible, '[]')))
+             OR EXISTS (SELECT 1 FROM ${eventTargets('ev')} t JOIN mine ON mine.rudel_id = t.value WHERE mine.role = 'admin')
+      FROM ev, me WHERE club OR rudel_ids <> '[]')
+  SELECT can_read, approved, approved AND (?5 OR CASE WHEN ?6 THEN edit ELSE member END) AS can_create FROM own`;
+
+/** Personenfeld eines Plugin-Formulars, auch ich selbst; in ?1 steht ein Backslash vor `%`, `_` und Backslash. */
+export const Q_PLUGIN_MEMBERS = `
+  SELECT id, display_name FROM member
+  WHERE status = 'active' AND display_name LIKE '%' || ?1 || '%' ESCAPE '\\'
+  ORDER BY display_name LIMIT 8`;
+
 // ------------------------------------------------------------------------------------------------- Anhänge
 
 /** Spalten eines Anhangs samt Strecke (GPX); `pending` > 0, solange `attachment.add` noch nicht beim Server ist. */

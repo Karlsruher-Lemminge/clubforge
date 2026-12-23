@@ -355,6 +355,25 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Neue Geheimnisse oder Netz für `pdfrender` sind tabu; was er braucht, kommt über das Volume.
 - `0025` ist rein ergänzend (an `0024` gekettet).
 
+### Plugins (Migrationen `0052` bis `0054`, ADR 0004)
+
+- Vertrag (Manifest, Brücke, Endpunkte, bekannte Grenzen): `docs/superpowers/plans/2026-12-22-plugin-schnittstellen.md`. Code und
+  Vertrag gemeinsam ändern. Schemas nie von Hand: `scripts/plugin-schema.sh`, die CI vergleicht beide Kopien.
+- Ein Plugin ist fremder Code. Seine Seite läuft im Rahmen ohne Ursprung; die Kopfzeilen stehen nur in
+  `server/clubforge/plugins/headers.v1.json`. Sitzungs-Cookies liest allein `auth.session_cookie`, das fremde Rahmen ablehnt.
+- Neue Endpunkte für Seiten nehmen `CurrentPluginUser` und `plugin_tx`, nie `CurrentPrincipal`. Neue Methoden der Brücke stehen in
+  `packages/plugin-sdk/src/protocol.ts` (Schema, Recht) und in den Beispielen unter `fixtures/`.
+- Ohne Zustimmung erfährt eine Seite nicht, wer die Person ist: keine Kennung, `mine` und `author` sind `null`. Neue Antworten
+  darauf prüfen, auch Fehlercodes. Kennungen vergibt nur `cf_plugin_subject`, nach außen geht nie eine Mitglieds-ID.
+- Wer lesen und schreiben darf, steht dreifach: `authz.Visibility.plugin_may`, `cf_plugin_may` und die Streams (`test_contract.py`).
+  Gesperrte (`app_blocked_at`) und gelöschte App-Konten (`app_deletion_at`) gelten überall als niemand, die Zustimmung ruht.
+- Jede Frage, die ein Plugin auslöst, geht über `AskDialog`: Der Schutz gegen erschlichenes Ja liegt in
+  `packages/plugin-host/src/guard.ts`. Änderungen daran in drei Browsern prüfen: `e2e/plugin-sandbox/run.sh` (ohne Stack) und
+  `playwright test -c plugin-browser.config.ts` (echter Dialog).
+- Neue Tabellen eines Plugins hängen mit `ON DELETE CASCADE` an `plugin`, sonst überleben sie das Entfernen
+  (`cf_plugin_remove`). Personenbezogenes gehört in Export und Anonymisierung (`lifecycle.py`).
+- Neue Commands, Routen und Fehlercodes in `diag-events.ts` eintragen.
+
 ### Datenschutz (Migration `0027`)
 
 - Lebenszyklus im Worker (`lifecycle.py`, Faden `privacy`): Export sofort, Anonymisierung und Aufbewahrung stündlich.

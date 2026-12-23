@@ -57,7 +57,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
-            "command_log", "problem_report", "attendance_withdrawn"]
+            "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -159,9 +159,11 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     now = now or datetime.now(UTC)
     # wie der Abgleich (member_sync.execute): nie gleichzeitig mit einem Wiedereintritt über die Quelle (M1)
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync'))"))
+    # NO KEY: Danach werden Termine gesperrt, während eine Zusage ihren Termin schon hält und über den Fremdschlüssel
+    # auf diese Zeile wartet (Verklemmung)
     m = conn.execute(text("""SELECT id, status, deactivated_at, anonymized_at, external_id, email, app_deletion_at,
                                app_deletion_erase, display_name, first_name, last_name FROM member
-                             WHERE id = :m FOR UPDATE"""), {"m": member_id}).one_or_none()
+                             WHERE id = :m FOR NO KEY UPDATE"""), {"m": member_id}).one_or_none()
     # unter der Sperre erneut: inzwischen wieder eingetreten, Konto wiederhergestellt oder die Frist noch nicht um
     cut = now - ANONYMIZE_AFTER
     if m is None or m.anonymized_at is not None:
@@ -262,10 +264,18 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     conn.execute(text("UPDATE report SET comment = NULL WHERE reporter_id = :m AND comment IS NOT NULL"),
                  {"m": member_id})
     conn.execute(text("DELETE FROM member_sanction WHERE member_id = :m"), {"m": member_id})
-    # Erweiterungsdaten an der Person (Integrationen, 0026): weich löschen wie `ext.delete`, damit Geräte und
-    # Integrationen es mitbekommen; der Inhalt geht sofort, die Zeile nach 30 Tagen (`integrations.housekeeping`)
-    conn.execute(text("""UPDATE extension_record SET data = '{}', deleted_at = now(), updated_at = now()
-                         WHERE owner_type = 'member' AND owner_id = :m AND deleted_at IS NULL"""), {"m": member_id})
+    # Datensätze der Plugins von ihr und an ihr (0054).
+    conn.execute(text("DELETE FROM plugin_record WHERE author_id = :m OR (owner_type = 'member' AND owner_id = :m)"),
+                 {"m": member_id})
+    # Erweiterungsdaten an der Person (Integrationen, 0026) und von ihr (0054): weich löschen wie `ext.delete`, damit
+    # Geräte und Integrationen es mitbekommen; der Inhalt geht sofort, die Zeile nach 30 Tagen
+    # (`integrations.housekeeping`)
+    conn.execute(text("""UPDATE extension_record SET data = '{}', deleted_at = coalesce(deleted_at, now()),
+                           updated_at = now(), author_id = nullif(author_id, :m)
+                         WHERE author_id = :m OR (owner_type = 'member' AND owner_id = :m AND deleted_at IS NULL)"""),
+                 {"m": member_id})
+    for table in ("plugin_record", "extension_record"):  # fremde Einträge, die sie zuletzt vergrößert hat
+        conn.execute(text(f"UPDATE {table} SET bytes_by = NULL WHERE bytes_by = :m"), {"m": member_id})
     conn.execute(text("""
         UPDATE member SET display_name = :n, first_name = :f, last_name = :l, email = NULL, external_id = NULL,
           zitadel_sub = NULL, idp_email = NULL, idp_locked = false, joined_year = NULL, avatar_color = NULL,
@@ -428,6 +438,9 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     out["login_tickets"] = conn.execute(text("DELETE FROM login_ticket WHERE expires_at < :t"),
                                         {"t": now - timedelta(days=1)}).rowcount
     conn.execute(text("DELETE FROM login_attempt WHERE created_at < :t"), {"t": now - timedelta(days=1)})
+    # Plugin-Seiten im System-Browser gelten eine Stunde; abgelaufene Zustimmungen fragt die App neu
+    out["plugin_sessions"] = conn.execute(text("DELETE FROM plugin_session WHERE expires_at < :t"),
+                                          {"t": now - timedelta(days=1)}).rowcount
     out["deletion_requests"] = conn.execute(text("""DELETE FROM deletion_request WHERE status <> 'open'
                                                     AND coalesce(done_at, updated_at) < :t"""),
                                             {"t": now - timedelta(days=730)}).rowcount
@@ -436,6 +449,17 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     conn.execute(text("""UPDATE export_job SET status = 'expired', data = NULL
                          WHERE status = 'ready' AND expires_at < :now"""), {"now": now})
     conn.execute(text("DELETE FROM export_job WHERE created_at < :t"), {"t": now - timedelta(days=30)})
+    # Kennungen der Plugins (Migration 0052): erst weg, wenn der Dienst von der Anonymisierung weiß oder nicht mehr zu
+    # erreichen war; ohne die Kennung wüsste er nicht, wen er löschen soll. Deshalb nicht in OWN_ROWS
+    out["plugin_subjects"] = conn.execute(text("""
+        DELETE FROM plugin_subject s USING member m, plugin p
+        WHERE m.id = s.member_id AND m.anonymized_at IS NOT NULL AND p.id = s.plugin_id
+          AND NOT EXISTS (SELECT 1 FROM domain_event e JOIN event_consumer_offset o ON o.consumer = 'webhooks'
+                          WHERE e.type = 'MemberAnonymized' AND e.aggregate_id = m.id
+                            AND (e.txid, e.seq) > (o.last_txid, o.last_seq))
+          AND NOT EXISTS (SELECT 1 FROM webhook_delivery d JOIN domain_event e ON e.id = d.event_id
+                          WHERE d.account_id = p.account_id AND d.status = 'pending' AND e.type = 'MemberAnonymized'
+                            AND e.aggregate_id = m.id)""")).rowcount
     # Ereignisse (SPEC-v2 § 4.2): 13 Monate, und nur was alle Consumer schon verarbeitet haben; ein hängender Consumer
     # verliert so nichts, hält aber die Frist auf. Die IDs sind UUIDv7 (outbox.emit): Die Grenze über den
     # Primärschlüssel erspart den Scan der ganzen Tabelle, `occurred_at` entscheidet.
@@ -558,14 +582,48 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     files["fehlerberichte.json"] = _rows(conn, """SELECT id, note, data, status, created_at, done_at FROM problem_report
                                                   WHERE member_id = :member_id ORDER BY created_at""", **m)
     files["erweiterungen.json"] = _rows(conn, """
-        SELECT namespace, type, key, data, created_at, updated_at FROM extension_record
-        WHERE owner_type = 'member' AND owner_id = :member_id AND deleted_at IS NULL ORDER BY namespace, type, key""",
+        SELECT namespace, type, key, owner_type, owner_id, data, created_at, updated_at,
+               CASE WHEN author_id = :member_id THEN official END AS im_amt,
+               CASE WHEN author_id = :member_id THEN unnamed END AS ohne_zustimmung
+        FROM extension_record
+        WHERE (author_id = :member_id OR (owner_type = 'member' AND owner_id = :member_id)) AND deleted_at IS NULL
+        ORDER BY namespace, type, key""",
                                         **m)
     files["dateien.json"] = _rows(conn, """
         SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.name, f.created_at, f.purge_after,
                a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
         FROM file f LEFT JOIN attachment a ON a.file_id = f.id
         WHERE f.uploaded_by = :member_id ORDER BY f.created_at""", **m)
+    # auch, was andere oder der Dienst über sie angelegt haben; wer das war, steht nicht dabei.
+    # `im_amt` und `ohne_zustimmung` deshalb nur an eigenen Zeilen: An fremden verriete es die Rolle anderer
+    files["plugin_daten.json"] = _rows(conn, """
+        SELECT p.slug AS plugin, r.collection, r.owner_type, r.owner_id, r.data, r.created_at, r.updated_at,
+               CASE WHEN r.author_id = :member_id THEN r.official END AS im_amt,
+               CASE WHEN r.author_id = :member_id THEN r.unnamed END AS ohne_zustimmung
+        FROM plugin_record r JOIN plugin p ON p.id = r.plugin_id
+        WHERE r.author_id = :member_id OR (r.owner_type = 'member' AND r.owner_id = :member_id)
+        ORDER BY p.slug, r.collection, r.created_at, r.id""", **m)
+    # welche Plugins die Person kennen und als was; ihre Daten beim Dienst kennt clubforge nicht
+    files["plugins.json"] = {
+        "bekannt": _rows(conn, """SELECT p.slug AS plugin, s.created_at AS seit FROM plugin_subject s
+                                  JOIN plugin p ON p.id = s.plugin_id
+                                  WHERE s.member_id = :member_id ORDER BY s.created_at""", **m),
+        "rollen": _rows(conn, """SELECT p.slug AS plugin, r.role AS rolle FROM plugin_role r
+                                 JOIN plugin p ON p.id = r.plugin_id
+                                 WHERE r.member_id = :member_id ORDER BY 1, 2""", **m),
+        "zustimmungen": _rows(conn, """SELECT p.slug AS plugin, c.scope AS recht, c.background AS im_hintergrund,
+                                              c.granted_at, c.expires_at FROM plugin_consent c
+                                       JOIN plugin p ON p.id = c.plugin_id
+                                       WHERE c.member_id = :member_id ORDER BY 1, c.kind DESC, 2""", **m),
+        # Einträge anderer, deren Größe ihr zählt; ohne Inhalt und ohne, von wem sie sind
+        "vergroessert": _rows(conn, """
+            SELECT p.slug AS plugin, r.collection AS sammlung, r.id FROM plugin_record r
+            JOIN plugin p ON p.id = r.plugin_id
+            WHERE r.bytes_by = :member_id AND r.author_id IS DISTINCT FROM :member_id
+            UNION ALL
+            SELECT namespace, type, id FROM extension_record
+            WHERE bytes_by = :member_id AND author_id IS DISTINCT FROM :member_id AND deleted_at IS NULL
+            ORDER BY 1, 2, 3""", **m)}
     if _optional(conn, "report"):  # Meldungen (Moderation, Migration 0021)
         files["meldungen.json"] = _rows(conn, """SELECT target_type, reason, comment, status, outcome, created_at,
                                                         decided_at FROM report WHERE reporter_id = :member_id
@@ -591,7 +649,13 @@ geraete.json        Sitzungen und Push-Geräte
 loeschanfragen.json Löschanfragen
 fehlerberichte.json gesendete Fehlerberichte (höchstens 90 Tage alt)
 meldungen.json      eigene Meldungen (ohne den gemeldeten Inhalt), falls vorhanden
-erweiterungen.json  Daten, die Integrationen des Vereins zur eigenen Person speichern
+erweiterungen.json  Daten, die Integrationen und Plugins des Vereins zur eigenen Person speichern oder die du dort
+                    eingetragen hast; im_amt: über eine Rolle im Plugin oder als Admin eingetragen; ohne_zustimmung:
+                    auf einer Seite des Plugins, die nicht wusste, wer du bist (beide leer, wenn der Eintrag nicht von
+                    dir ist)
+plugin_daten.json   ebenso, was nur auf dem Server liegt (nie auf den Geräten)
+plugins.json        Plugins, die dich kennen, Rollen darin, deine Zustimmungen und Einträge anderer, die du
+                    vergrößert hast; was der Dienst eines Plugins selbst gespeichert hat, steht nicht hier
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),
                     ohne Inhalt: Die Dateien selbst lassen sich in der App öffnen und speichern
 

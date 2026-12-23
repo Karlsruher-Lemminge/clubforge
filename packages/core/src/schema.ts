@@ -522,11 +522,22 @@ const extension_record = new Table(
     owner_id: column.text,
     data: column.text,
     source_name: column.text,
+    /** 1: von einem Plugin mit Identität, ein Knopf nennt ihm meine Kennung; fehlt bei älteren Servern */
+    names_sender: column.integer,
     created_at: column.text,
     updated_at: column.text,
   },
   { indexes: { owner: ['owner_type', 'owner_id'], type: ['type'] } },
 );
+
+/**
+ * Datensätze von Plugins, die ich selbst verfasst habe (`id` = `extension_record.id`). `extension_record` nennt die
+ * verfassende Person absichtlich nicht. Der Sync liefert nur `id`; `created_at` steht hier, weil eine Tabelle eine Spalte braucht.
+ */
+const extension_record_own = new Table({ created_at: column.text });
+
+/** Lokal: Antworten des Servers, die offline weiter gelten (`id` = Pfad, `body` = JSON); verschwinden beim Abmelden. */
+const server_answer = new Table({ body: column.text, updated_at: column.text }, { localOnly: true });
 
 /** Lokal: weggeklickte Hinweise (ID des Fensters bzw. Hinweises). */
 const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: true });
@@ -589,6 +600,8 @@ export const AppSchema = new Schema({
   maintenance_window,
   system_notice,
   extension_record,
+  extension_record_own,
+  server_answer,
   dismissed_banner,
   club_setting,
 });

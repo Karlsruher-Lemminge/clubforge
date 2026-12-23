@@ -10,6 +10,7 @@ import { Linking, Pressable, View } from 'react-native';
 
 import { useCalm } from '../display';
 import { useI18n } from '../i18n';
+import { usePluginsOff } from '../plugins-off';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronRight, ChevronUp } from './icons';
@@ -17,7 +18,7 @@ import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
 import { accentText, focusRing, useTheme } from './theme';
 
-type Shown = ExtBlock & { id: string; namespace: string; source: string };
+type Shown = ExtBlock & { id: string; namespace: string; source: string; namesSender: boolean };
 
 function Block({ b, testID }: { b: Shown; testID: string }) {
   const t = useTheme();
@@ -57,6 +58,11 @@ function BlockBody({ b, testID }: { b: Shown; testID: string }) {
             </View>
           ))}
         </View>
+      ) : null}
+      {b.button && b.namesSender ? (
+        <Text testID={`${testID}-names-sender`} style={{ fontSize: FS.xs, color: t.muted }}>
+          {tr('pluginBlocks.button', { name: b.source })}
+        </Text>
       ) : null}
       {b.link || b.button ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -120,6 +126,7 @@ function CalmBlock({ b, testID }: { b: Shown; testID: string }) {
 /** Karten auf der Startseite (am Verein, an meinen Rudeln, an mir). */
 export function ExtCards() {
   const me = useMe();
+  usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]);
   const cards = useMemo(() => extBlocks(data, 'ui.card'), [data]);
   const calm = useCalm();
@@ -150,6 +157,7 @@ export function ExtCards() {
 
 /** Abschnitte eines Termins (am Vorkommen oder an der Serie). */
 export function ExtSections({ occurrenceId }: { occurrenceId: string }) {
+  usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_SECTIONS, [occurrenceId]);
   const sections = useMemo(() => extBlocks(data, 'ui.section'), [data]);
   if (!sections.length) return null;
@@ -167,6 +175,7 @@ export function ExtMenu() {
   const me = useMe();
   const t = useTheme();
   const { t: tr } = useI18n();
+  usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
   const items = useMemo(() => extMenus(data), [data]);
   if (!items.length) return null;

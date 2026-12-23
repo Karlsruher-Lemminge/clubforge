@@ -1038,6 +1038,18 @@ def integration_notice(ctx: Ctx) -> Iterable[Notice]:
                      p.get("body"), p.get("url") or "/")
 
 
+def plugin_token_expiring(ctx: Ctx) -> Iterable[Notice]:
+    """Der Dienst eines Plugins verliert in weniger als 30 Tagen den Zugang: an alle aktiven Vereins-Admins."""
+    p = ctx.payload
+    for m in ctx.conn.execute(text("""SELECT id FROM member WHERE status = 'active' AND is_club_admin
+                                      ORDER BY id""")).scalars():
+        loc = _loc(ctx, m)
+        name = (p["name"].get("en") if loc == "en" else None) or p["name"]["de"]
+        yield Notice(m, _L(loc, "notify.plugin_token", "Zugang des Plugins {name} läuft ab", name=name),
+                     _L(loc, "notify.plugin_token_body", "Bitte bis {when} in der Verwaltung ein neues Token erzeugen.",
+                        when=_when(datetime.fromisoformat(p["expires_at"]), loc)), "/admin/plugins")
+
+
 def deletion_request(ctx: Ctx) -> Iterable[Notice]:
     """„Konto und Daten löschen“ aus der App (SPEC-v2 § 3.7): an alle aktiven Vereins-Admins außer der Person selbst."""
     p = ctx.payload

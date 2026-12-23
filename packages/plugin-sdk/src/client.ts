@@ -31,6 +31,12 @@ export interface ConnectOptions {
   self?: Window;
 }
 
+/** Gehört die Brücke zu diesem Dokument? Liegt es nicht unter `/plugins/`, gibt es nichts zu vergleichen. */
+function mine(self: Window, plugin: unknown): boolean {
+  const own = /^\/plugins\/([^/]+)\/([^/]+)\//.exec(self.location?.pathname ?? '');
+  return !own || !isPlainObject(plugin) || (plugin.id === own[1] && plugin.version === own[2]);
+}
+
 const HELLO_EVERY_MS = 250;
 let shared: Promise<Bridge> | null = null;
 
@@ -63,7 +69,10 @@ function open(self: Window, { timeoutMs = 10_000, callTimeoutMs = 30_000 }: Conn
       const d: unknown = e.data;
       if (e.source !== self.parent || !isPlainObject(d) || d.clubforge !== 'host') return;
       if (d.type === 'refused') done(() => reject(new BridgeError(asCode(d.code), undefined, { versions: d.versions })));
-      else if (d.type === 'welcome' && e.ports[0]) done(() => resolve(bridge(e.ports[0], Number(d.version), callTimeoutMs)));
+      else if (d.type === 'welcome' && e.ports[0] && !mine(self, d.plugin)) {
+        e.ports[0].close();
+        done(() => reject(new BridgeError('closed')));
+      } else if (d.type === 'welcome' && e.ports[0]) done(() => resolve(bridge(e.ports[0], Number(d.version), callTimeoutMs)));
     };
     self.addEventListener('message', onMessage);
     send();
