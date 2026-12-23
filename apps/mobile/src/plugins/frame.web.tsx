@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useI18n } from '../i18n';
-import { useSession } from '../session';
+import { useMe, useSession } from '../session';
 import { FS } from '../ui/fonts';
 import { EmptyState, Text } from '../ui/kit';
 import { RADIUS, useTheme } from '../ui/theme';
@@ -30,6 +30,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const { auth } = useSession();
+  const me = useMe();
   const box = useRef<View>(null);
   const host = useRef<PluginHost | null>(null);
   const [run, setRun] = useState(0);
@@ -56,6 +57,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
   useEffect(() => {
     let asked = 0;
     const ui: HostUi = {
+      person: me,
       consent: (ask, signal) =>
         new Promise((resolve) => {
           const answer = (extra: string[] | null) => (setOpen(null), resolve(extra));
@@ -91,7 +93,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
     };
     // Name und Titel sind nur Beschriftung; ein Sprachwechsel soll die Seite nicht neu laden
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth, plugin, page, run]);
+  }, [auth, me, plugin, page, run]);
 
   // Nach Inhalt, nicht nach Objekt: Sonst bekäme das Plugin bei jedem Zeichnen ein `context.changed`
   const seen = JSON.stringify(context);

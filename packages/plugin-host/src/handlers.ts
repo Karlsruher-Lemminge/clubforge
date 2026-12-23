@@ -23,6 +23,8 @@ export interface ConsentAsk {
 }
 
 export interface HostUi {
+  /** Angemeldete Person (Mitglieds-ID): Ihr Nein gilt nur für sie */
+  person: string;
   /** Fragt die Person. Antwort: die gewählten freiwilligen Rechte, `null` bei Nein. `signal` bricht ab, dann muss der
    * Dialog verschwinden. */
   consent(ask: ConsentAsk, signal: AbortSignal): Promise<string[] | null>;
@@ -39,13 +41,13 @@ export interface HostUi {
 }
 
 /**
- * Neinsagen gilt bis zum Neuladen der Seite, je Plugin und Art der Frage. Am Modul statt in den Handlern: Die entstehen
- * mit jeder Seite neu, und dorthin wechselt ein Plugin selbst (`ui.navigate`). Sonst fragte es, bis jemand nachgibt.
+ * Neinsagen gilt bis zum Neuladen der Seite, je Person, Plugin und Art der Frage. Am Modul statt in den Handlern: Die
+ * entstehen mit jeder Seite neu, und dorthin wechselt ein Plugin selbst (`ui.navigate`). Sonst fragte es, bis jemand
+ * nachgibt. Je Person, weil Abmelden die Seite nicht neu lädt.
  */
 const refused = new Set<string>();
 export type Question = 'consent' | 'link';
-export const wasRefused = (slug: string, q: Question) => refused.has(`${q} ${slug}`);
-export const refuse = (slug: string, q: Question) => void refused.add(`${q} ${slug}`);
+const refusal = (person: string, slug: string, q: Question) => `${q} ${slug} ${person}`;
 /** Nur für Tests */
 export const forgetRefusals = () => refused.clear();
 
@@ -106,10 +108,12 @@ function uuid7(): string {
 
 export function pluginHandlers(slug: string, identity: 'required' | 'none', api: PluginApi, host: HostUi): Handlers {
   const base = `/api/v1/plugins/${encodeURIComponent(slug)}`;
+  const wasRefused = (q: Question) => refused.has(refusal(host.person, slug, q));
+  const refuse = (q: Question) => void refused.add(refusal(host.person, slug, q));
   const failed = (e: unknown) => {
     if ((e as { code?: unknown } | null)?.code === 'plugin_not_found') host.gone();
     // Nach einem Nein fragt die App nicht wieder; die Seite soll es dann nicht versuchen
-    if (needsConsent(e) && wasRefused(slug, 'consent')) return new BridgeError('consent_denied');
+    if (needsConsent(e) && wasRefused('consent')) return new BridgeError('consent_denied');
     return toBridgeError(e);
   };
   const call = async <T>(p: Promise<unknown>): Promise<T> => {
@@ -138,9 +142,9 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     },
     'ui.openExternal': async (p) => {
       if (!URL.canParse(p.url) || host.ownHosts.includes(new URL(p.url).hostname.replace(/\.$/, ''))) throw new BridgeError('invalid_params');
-      if (wasRefused(slug, 'link')) throw new BridgeError('cancelled');
+      if (wasRefused('link')) throw new BridgeError('cancelled');
       if (!(await host.openExternal(p.url))) {
-        refuse(slug, 'link');
+        refuse('link');
         throw new BridgeError('cancelled');
       }
       return {};
@@ -156,7 +160,7 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
         return (await api.send('POST', `${base}/token`)) as { token: string; expires_at: string };
       } catch (e) {
         if (!needsConsent(e)) throw failed(e);
-        if (wasRefused(slug, 'consent')) throw new BridgeError('consent_denied');
+        if (wasRefused('consent')) throw new BridgeError('consent_denied');
       }
       const { missing, possible, grants } = await get<{ missing: string[]; possible: string[]; grants: { scope: string }[] }>('/consent');
       if (missing.length) {
@@ -173,7 +177,7 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
         }
         if (ctl.signal.aborted) throw new BridgeError('timeout');
         if (extra === null) {
-          refuse(slug, 'consent');
+          refuse('consent');
           throw new BridgeError('consent_denied');
         }
         const agreed = [...missing, ...optional.filter((x) => extra.includes(x))];

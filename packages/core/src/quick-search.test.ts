@@ -63,6 +63,10 @@ describe('feste Einträge', () => {
     expect(new Set(QUICK_PAGES.map((p) => p.href)).size).toBe(QUICK_PAGES.length);
     for (const p of QUICK_PAGES) expect(!!p.label !== !!p.term, p.id).toBe(true);
   });
+
+  it('„Plugins“ hängt am Modul der Integrationen', () => {
+    expect(QUICK_PAGES.find((p) => p.href === '/profil/plugins')).toMatchObject({ label: 'plugins.title', module: 'integrations' });
+  });
 });
 
 describe('Abschnitte', () => {

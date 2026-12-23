@@ -228,6 +228,34 @@ test('Modul „Neuigkeiten“ aus: keine Neuigkeiten in Schnellsuche und Suche',
   }
 });
 
+test('„Plugins“ im Profil: nur mit eingeschaltetem Modul zu finden', async ({ browser }) => {
+  const before = await ownerSql<{ value: Record<string, boolean> }>(`SELECT value FROM club_setting WHERE key = 'modules'`);
+  const setModule = (on: boolean) =>
+    ownerSql(
+      `INSERT INTO club_setting (id, key, value) VALUES (gen_random_uuid(), 'modules', jsonb_build_object('integrations', $1::boolean))
+       ON CONFLICT (key) DO UPDATE SET value = club_setting.value || EXCLUDED.value, updated_at = now()`,
+      [on],
+    );
+  await setModule(true);
+  const { ctx, page } = await openApp(browser, 'mia', DESKTOP);
+  try {
+    await openQuick(page);
+    await page.keyboard.type('Plugins');
+    const hit = page.getByTestId('quick-hit-page-plugins');
+    await expect(hit).toBeVisible({ timeout: 30_000 });
+    await setModule(false);
+    await expect(hit).toHaveCount(0, { timeout: 30_000 });
+    await setModule(true);
+    await hit.click({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/profil\/plugins/);
+    await expect(page.getByTestId('plugins-page')).toBeVisible();
+  } finally {
+    if (before.length) await ownerSql(`UPDATE club_setting SET value = $1::jsonb, updated_at = now() WHERE key = 'modules'`, [JSON.stringify(before[0].value)]);
+    else await ownerSql(`DELETE FROM club_setting WHERE key = 'modules'`);
+    await ctx.close();
+  }
+});
+
 test('Fehler der Serversuche: ein Hinweis statt „Nichts gefunden“', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia', DESKTOP);
   await page.route('**/api/v1/search?**', (r) => r.fulfill({ status: 500, contentType: 'application/problem+json', body: '{"code":"internal"}' }));

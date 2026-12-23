@@ -12,7 +12,7 @@ const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: unknown) => (e inst
 const TOKEN = { token: 'a.b.c', expires_at: '2026-12-22T10:00:00Z' };
 
 /** API mit Zustimmung wie auf dem Server: kein Token, solange etwas fehlt */
-function setup(answer: string[] | null | HostUi['consent'] = [], identity: 'required' | 'none' = 'required') {
+function setup(answer: string[] | null | HostUi['consent'] = [], identity: 'required' | 'none' = 'required', person = 'person-a') {
   const missing = new Set(['identity', 'identity:name']);
   const calls: string[] = [];
   const api: PluginApi = {
@@ -28,6 +28,7 @@ function setup(answer: string[] | null | HostUi['consent'] = [], identity: 'requ
     },
   };
   const host = {
+    person,
     consent: vi.fn<HostUi['consent']>(typeof answer === 'function' ? answer : async () => answer),
     toast: vi.fn<HostUi['toast']>(),
     resize: vi.fn<HostUi['resize']>(),
@@ -303,6 +304,24 @@ describe('Ein Nein gilt bis zum Neuladen', () => {
     next.missing.add('identity');
     forgetRefusals();
     expect(await code(next.h['identity.token']!({}, next.ui))).toBe('ok');
+  });
+
+  it('nur für die Person, die Nein gesagt hat: Abmelden lädt die Seite nicht neu', async () => {
+    const link = (s: ReturnType<typeof setup>) => code(s.h['ui.openExternal']!({ url: 'https://example.org/' }, s.ui));
+    const a = setup(null);
+    a.host.openExternal.mockResolvedValue(false);
+    expect(await code(a.h['identity.token']!({}, a.ui))).toBe('consent_denied');
+    expect(await link(a)).toBe('cancelled');
+    const b = setup([], 'required', 'person-b');
+    expect(await code(b.h['identity.token']!({}, b.ui))).toBe('ok');
+    expect(b.host.consent).toHaveBeenCalledTimes(1);
+    expect(await link(b)).toBe('ok');
+    // Zurück bei A gilt das Nein weiter
+    const again = setup([]);
+    expect(await code(again.h['identity.token']!({}, again.ui))).toBe('consent_denied');
+    expect(await link(again)).toBe('cancelled');
+    expect(again.host.consent).not.toHaveBeenCalled();
+    expect(again.host.openExternal).not.toHaveBeenCalled();
   });
 
   it('fehlt die Zustimmung woanders, weiß die Seite, ob Fragen noch lohnt', async () => {
