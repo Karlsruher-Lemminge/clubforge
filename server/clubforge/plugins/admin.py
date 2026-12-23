@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from cryptography.fernet import Fernet
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
@@ -28,7 +28,7 @@ from ..auth import CurrentPrincipal
 from ..config import SERVER_VERSION, settings
 from ..errors import Problem, current_locale, phrase, say, say_group
 from ..ids import uuid7
-from ..integrations import admin_tx, new_token
+from ..integrations import admin_tx, new_token, no_store
 from ..keys import derived_fernet_key
 from ..outbox import emit
 from ..terms import fmt
@@ -39,14 +39,8 @@ from .package import MAX_ZIP, check_pages, read_zip, store
 from .registry import read_manifest
 from .scopes import ALWAYS_SENT, EVENTS, LAST_SENT, SCOPES, Label
 
-
-def _no_store(response: Response) -> None:
-    """Mehrere Antworten zeigen Token und Geheimnis einmalig; kein Zwischenspeicher darf sie aufheben."""
-    response.headers["Cache-Control"] = "no-store"
-
-
 router = APIRouter(prefix="/api/v1/admin/plugins",
-                   dependencies=[club_config.module_gate("integrations"), Depends(_no_store)])
+                   dependencies=[club_config.module_gate("integrations"), Depends(no_store)])
 
 TOKEN_DAYS = 365
 TOKEN_GRACE = timedelta(hours=24)  # so lange gelten bisherige Tokens nach einem Wechsel weiter

@@ -45,7 +45,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, FastAPI, Header, Query
+from fastapi import APIRouter, Depends, FastAPI, Header, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 from sqlalchemy import Connection, text
@@ -714,7 +714,12 @@ def housekeeping(conn: Connection, now: datetime) -> int:
 
 # ---------------------------------------------------------------- Verwaltung (Vereins-Admins, REST)
 
-router = APIRouter(prefix="/api/v1/admin/integrations", dependencies=[Depends(require_module)])
+def no_store(response: Response) -> None:
+    """Mehrere Antworten zeigen Token und Geheimnis einmalig; kein Zwischenspeicher darf sie aufheben."""
+    response.headers["Cache-Control"] = "no-store"
+
+
+router = APIRouter(prefix="/api/v1/admin/integrations", dependencies=[Depends(require_module), Depends(no_store)])
 
 
 @contextmanager

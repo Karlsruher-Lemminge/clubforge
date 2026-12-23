@@ -121,6 +121,24 @@ def _cleanup(owner):
 # ---------------------------------------------------------------- Tokens, Rechte, Rate-Limit
 
 
+def test_admin_answers_are_never_cached(client):
+    """Token und Webhook-Geheimnis stehen nur einmal in der Antwort, kein Zwischenspeicher darf sie aufheben."""
+    def send(method: str, path: str, **kw) -> dict:
+        r = admin(client, method, path, **kw)
+        assert r.is_success, r.text
+        assert r.headers.get("cache-control") == "no-store", (method, path)
+        return r.json() if r.content else {}
+
+    aid = account(client, ["events:read"])[0]
+    token = send("POST", f"/accounts/{aid}/tokens", json={"days": 30})
+    hook = send("POST", f"/accounts/{aid}/webhooks", json={"url": "https://dienst.example.org/hook",
+                                                           "event_types": ["EventUpdated"]})
+    assert token["token"] and hook["secret"]
+    for method, path in (("GET", ""), ("GET", "/deliveries"), ("DELETE", f"/tokens/{token['id']}"),
+                         ("DELETE", f"/webhooks/{hook['id']}"), ("DELETE", f"/accounts/{aid}")):
+        send(method, path)
+
+
 def test_token_is_stored_only_as_hash(client, owner):
     raw, digest, prefix = new_token()
     assert raw.startswith("cfi_") and len(raw) > 40 and digest == token_hash(raw) and raw.startswith(prefix)
