@@ -69,8 +69,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Neuigkeiten, Termine und Info-Seiten:** `*Text*` bedeutet jetzt fett wie im Chat, kursiv ist `_Text_`. Bestehende Texte
   mit `*Text*` erscheinen dadurch fett statt kursiv; `**Text**` bleibt fett. Neu sind `~durchgestrichen~`, `` `Code` `` und
   Zitate mit `> `.
-
-### Geändert
 - **Personenwechsel im selben Browser:** Meldet sich in einem anderen Tab jemand anderes an, wechselt der offene Tab mit.
   Nicht Gesendetes bleibt bei der Person, die es geschrieben hat, und geht nie unter fremdem Namen hinaus.
 - **Offene Meldungen** eskalieren nach 24 statt 48 Stunden. Beim ersten Start nach dem Update eskalieren ältere offene

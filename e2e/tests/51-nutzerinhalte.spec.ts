@@ -97,6 +97,7 @@ test('Gemeldetes Bild am Termin: Tom merkt nichts, eine andere verantwortliche P
   const chooser = tom.page.waitForEvent('filechooser');
   await tom.page.getByTestId('occurrence-attach').click({ timeout: 60_000 });
   await (await chooser).setFiles({ name: `Geheim-${run}.png`, mimeType: 'image/png', buffer: PNG });
+  await tom.page.getByTestId('attach-images').click({ timeout: 60_000 });
   const mine = tom.page.getByTestId('attachment-image-row');
   await expect(mine).toHaveText(/^Bild/, { timeout: 60_000 });
   const before = await mine.innerText();

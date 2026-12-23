@@ -230,7 +230,7 @@ test('Originalgröße: aus, bis man sie einschaltet; der Chat zeigt das kleine B
   await expect(row).toContainText(`${name}.png`);
   expect(sent).toHaveLength(1);
   await page.getByTestId('send').click();
-  await expect(page.getByTestId('msg-image').and(page.getByLabel(`${name}.png`))).toBeVisible({ timeout: 30_000 });
+  await expect(chatImage(page, `${name}.png`)).toBeVisible({ timeout: 30_000 });
   // die nicht gesendete Fassung ist verworfen und zählt nicht mehr im Kontingent
   const open = () => ownerSql<{ name: string }>(`SELECT name FROM file f WHERE name LIKE $1 AND purge_after IS NULL AND NOT EXISTS (SELECT 1 FROM attachment a WHERE a.file_id = f.id)`, [`${name}%`]);
   await expect.poll(open, { timeout: 30_000 }).toEqual([]);
@@ -238,7 +238,7 @@ test('Originalgröße: aus, bis man sie einschaltet; der Chat zeigt das kleine B
 
   const mia = await openApp(browser, 'mia');
   await openChannel(mia.page, 'Schwimmen Frühgruppe');
-  await mia.page.getByTestId('msg-image').and(mia.page.getByLabel(`${name}.png`)).click({ timeout: 60_000 });
+  await chatImage(mia.page, `${name}.png`).click({ timeout: 60_000 });
   const viewer = mia.page.getByTestId('image-viewer');
   await expect.poll(() => viewer.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBe(2048);
   const download = mia.page.waitForEvent('download');
@@ -319,7 +319,7 @@ test('Originalgröße am Termin: Bilder warten auf „Anhängen“, andere Datei
   await expect(page.getByTestId('staged-file')).toHaveCount(0);
   await expect(page.getByTestId('attach-waiting')).toHaveCount(0);
   await expect.poll(attached, { timeout: 60_000 }).toEqual([`Gross-${run}.png`, `Klein-${run}.webp`, `Plan-${run}.pdf`]);
-  await page.getByTestId('att-image').and(page.getByLabel(`Gross-${run}.png`)).click();
+  await page.getByTestId('att-image').filter({ has: page.locator(`img[src*="Gross-${run}.png"]`) }).click();
   await expectOriginal(page, `Gross-${run}.png`);
   await ctx.close();
 });
