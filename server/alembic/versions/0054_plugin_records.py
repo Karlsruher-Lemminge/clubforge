@@ -36,6 +36,9 @@
 - `unnamed`: Über eine Plugin-Seite ohne Zustimmung angelegt. Solche Zeilen zählen zusammen gegen eine Grenze für alle,
   nie gegen die der Person: An ihr erkannte eine Seite sie wieder. Auch ein späteres Formular nennt sie dort nicht
   (`from_form`). Wie `official` nur per Trigger und nie nach außen.
+- `bytes_by`: wer die Zeile angelegt oder zuletzt vergrößert hat; dieser Person zählen ihre Bytes. Zählten sie bei der
+  verfassenden, nähme ihr jemand den Platz, der fremde Einträge aufbläht. `bytes_pages`: über eine Seite ohne
+  Zustimmung. Auch das nie nach außen.
 - Fällt der Besitzer weg, gehen seine Datensätze mit.
 
 Revision ID: 0054
@@ -59,6 +62,8 @@ CREATE TABLE plugin_record (
   from_form boolean NOT NULL DEFAULT false,
   official boolean NOT NULL DEFAULT false,
   unnamed boolean NOT NULL DEFAULT false,
+  bytes_by uuid REFERENCES member(id) ON DELETE SET NULL,
+  bytes_pages boolean NOT NULL DEFAULT false,
   bytes integer NOT NULL CHECK (bytes BETWEEN 2 AND 65536),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -68,6 +73,7 @@ CREATE TABLE plugin_record (
 CREATE INDEX ON plugin_record (plugin_id, collection, created_at, id) INCLUDE (bytes);
 CREATE INDEX ON plugin_record (owner_type, owner_id);
 CREATE INDEX ON plugin_record (author_id);
+CREATE INDEX ON plugin_record (bytes_by) WHERE bytes_by IS NOT NULL;
 
 ALTER TABLE extension_record
   ADD COLUMN author_id uuid REFERENCES member(id),
@@ -75,12 +81,15 @@ ALTER TABLE extension_record
   ADD COLUMN from_form boolean NOT NULL DEFAULT false,
   ADD COLUMN official boolean NOT NULL DEFAULT false,
   ADD COLUMN unnamed boolean NOT NULL DEFAULT false,
+  ADD COLUMN bytes_by uuid REFERENCES member(id) ON DELETE SET NULL,
+  ADD COLUMN bytes_pages boolean NOT NULL DEFAULT false,
   ADD COLUMN names_sender boolean NOT NULL DEFAULT false;
 ALTER TABLE plugin_subject ADD COLUMN acted_at timestamptz;
 ALTER TABLE plugin ADD COLUMN groups_bound boolean NOT NULL DEFAULT true;
 -- `webhooks._who`: Hat die Person das Kennen seit diesem Ereignis beendet?
 CREATE INDEX domain_event_consent ON domain_event (aggregate_id, seq) WHERE type = 'ConsentRevoked';
 CREATE INDEX ON extension_record (author_id) WHERE author_id IS NOT NULL;
+CREATE INDEX ON extension_record (bytes_by) WHERE bytes_by IS NOT NULL;
 
 CREATE TABLE extension_record_own (
   id uuid PRIMARY KEY REFERENCES extension_record(id) ON DELETE CASCADE,
@@ -429,57 +438,92 @@ $$
           ELSE false END)))))
 $$;
 
--- Eine gemerkte ID (`cf_ext_forget`, schon gelöscht angelegt) ist nie dienstlich
+-- Eine gemerkte ID (`cf_ext_forget`, schon gelöscht angelegt) ist nie dienstlich.
+-- Wem die Bytes angerechnet werden: wer die Zeile angelegt oder zuletzt vergrößert hat (`bytes_by`). Über eine Seite
+-- ohne Zustimmung allen zusammen (`bytes_pages`), dienstlich und beim Dienst niemandem.
 CREATE FUNCTION cf_trg_plugin_official() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
+DECLARE pid uuid; coll text; grown boolean := true; duty boolean := false; page boolean := false;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     NEW.official := OLD.official;
     NEW.unnamed := OLD.unnamed;
     NEW.from_form := NEW.from_form AND NOT OLD.unnamed;
-    RETURN NEW;
+    NEW.bytes_pages := OLD.bytes_pages;
+    IF NEW.bytes_by IS NOT NULL THEN  -- leeren darf es die Anonymisierung
+      NEW.bytes_by := OLD.bytes_by;
+    END IF;
+    IF TG_TABLE_NAME = 'plugin_record' THEN
+      grown := NEW.bytes > OLD.bytes;
+    ELSE
+      grown := octet_length(NEW.data::text) > octet_length(OLD.data::text);
+    END IF;
+    IF NOT grown THEN
+      RETURN NEW;
+    END IF;
   END IF;
-  NEW.unnamed := NEW.author_id IS NOT NULL AND cf_plugin_unnamed(cf_plugin());
-  IF NEW.author_id IS NULL OR NEW.author_id IS DISTINCT FROM cf_member() THEN
-    NEW.official := false;
-  ELSIF TG_TABLE_NAME = 'plugin_record' THEN
-    NEW.official := cf_plugin_official(NEW.plugin_id, NEW.collection, NEW.owner_type, NEW.owner_id);
+  IF TG_TABLE_NAME = 'plugin_record' THEN
+    pid := NEW.plugin_id;
+    coll := NEW.collection;
   ELSE
-    NEW.official := NEW.deleted_at IS NULL AND coalesce((
-      SELECT cf_plugin_official(p.id, NEW.type, NEW.owner_type, NEW.owner_id) FROM plugin p
-      WHERE p.slug = NEW.namespace), false);
+    SELECT id INTO pid FROM plugin WHERE slug = NEW.namespace;
+    coll := NEW.type;
+  END IF;
+  IF cf_member() IS NOT NULL AND pid IS NOT NULL THEN
+    page := cf_plugin_unnamed(pid);
+    duty := cf_plugin_official(pid, coll, NEW.owner_type, NEW.owner_id);
+  END IF;
+  NEW.bytes_pages := page;
+  NEW.bytes_by := CASE WHEN pid IS NOT NULL AND NOT page AND NOT duty THEN cf_member() END;
+  IF TG_OP = 'INSERT' THEN
+    NEW.unnamed := NEW.author_id IS NOT NULL AND page;
+    NEW.official := duty AND NEW.author_id IS NOT DISTINCT FROM cf_member();
+    IF TG_TABLE_NAME = 'extension_record' THEN
+      NEW.official := NEW.official AND NEW.deleted_at IS NULL;
+    END IF;
   END IF;
   RETURN NEW;
 END
 $$;
-CREATE TRIGGER plugin_record_official BEFORE INSERT OR UPDATE OF official, unnamed, from_form ON plugin_record
+CREATE TRIGGER plugin_record_official
+  BEFORE INSERT OR UPDATE OF official, unnamed, from_form, data, bytes, bytes_by, bytes_pages ON plugin_record
   FOR EACH ROW EXECUTE FUNCTION cf_trg_plugin_official();
-CREATE TRIGGER extension_record_official BEFORE INSERT OR UPDATE OF official, unnamed, from_form ON extension_record
+CREATE TRIGGER extension_record_official
+  BEFORE INSERT OR UPDATE OF official, unnamed, from_form, data, bytes_by, bytes_pages ON extension_record
   FOR EACH ROW EXECUTE FUNCTION cf_trg_plugin_official();
 
 -- Verbrauch eines Plugins für die Grenzen, je Tabelle; `at_owner` nur bei `sync: true`. `by_person`: was die handelnde
 -- Person in beiden Tabellen verfasst hat, gelöschte synchronisierte 30 Tage lang mit, ohne das, was sie dienstlich
--- oder über eine Seite ohne Zustimmung angelegt hat. `official`: Hier täte sie es dienstlich. `by_pages`,
--- `pages_bytes`: was alle zusammen über Seiten ohne Zustimmung angelegt haben.
+-- oder über eine Seite ohne Zustimmung angelegt hat. `official`: Hier täte sie es dienstlich. `by_pages`:
+-- was alle zusammen über Seiten ohne Zustimmung angelegt haben. `person_bytes`, `pages_bytes`: angerechnete Bytes, ohne
+-- den Datensatz `p_id`, um den es gerade geht; `row_bytes` ist dessen Größe.
 CREATE FUNCTION cf_plugin_usage(p_plugin uuid, p_sync boolean, p_collection text, p_owner_type text, p_owner_id uuid,
-                                OUT records bigint, OUT bytes bigint, OUT at_owner bigint, OUT by_person bigint,
-                                OUT official boolean, OUT by_pages bigint, OUT pages_bytes bigint)
+                                p_id uuid, OUT records bigint, OUT bytes bigint,
+                                OUT at_owner bigint, OUT by_person bigint,
+                                OUT official boolean, OUT by_pages bigint, OUT pages_bytes bigint,
+                                OUT person_bytes bigint, OUT row_bytes bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
   IF p_sync THEN
-    SELECT count(*), coalesce(sum(length(x.data::text)), 0),
+    SELECT count(*), coalesce(sum(octet_length(x.data::text)), 0),
            count(*) FILTER (WHERE x.owner_type = p_owner_type AND x.owner_id IS NOT DISTINCT FROM p_owner_id
                                   AND x.deleted_at IS NULL),
-           count(*) FILTER (WHERE x.unnamed), coalesce(sum(length(x.data::text)) FILTER (WHERE x.unnamed), 0)
-      INTO records, bytes, at_owner, by_pages, pages_bytes
+           count(*) FILTER (WHERE x.unnamed),
+           coalesce(sum(octet_length(x.data::text)) FILTER (WHERE x.bytes_pages AND x.id IS DISTINCT FROM p_id), 0),
+           coalesce(sum(octet_length(x.data::text)) FILTER (WHERE x.bytes_by = cf_member()
+                                                                  AND x.id IS DISTINCT FROM p_id), 0),
+           coalesce(sum(octet_length(x.data::text)) FILTER (WHERE x.id = p_id), 0)
+      INTO records, bytes, at_owner, by_pages, pages_bytes, person_bytes, row_bytes
     FROM extension_record x JOIN plugin p ON p.slug = x.namespace WHERE p.id = p_plugin
       AND (x.deleted_at IS NULL OR (x.author_id IS NOT NULL AND x.deleted_at > now() - interval '30 days'));
   ELSE
     SELECT count(*), coalesce(sum(r.bytes), 0), 0, count(*) FILTER (WHERE r.unnamed),
-           coalesce(sum(r.bytes) FILTER (WHERE r.unnamed), 0)
-      INTO records, bytes, at_owner, by_pages, pages_bytes
+           coalesce(sum(r.bytes) FILTER (WHERE r.bytes_pages AND r.id IS DISTINCT FROM p_id), 0),
+           coalesce(sum(r.bytes) FILTER (WHERE r.bytes_by = cf_member() AND r.id IS DISTINCT FROM p_id), 0),
+           coalesce(sum(r.bytes) FILTER (WHERE r.id = p_id), 0)
+      INTO records, bytes, at_owner, by_pages, pages_bytes, person_bytes, row_bytes
     FROM plugin_record r WHERE r.plugin_id = p_plugin;
   END IF;
   by_person := (SELECT count(*) FROM plugin_record r
@@ -637,7 +681,7 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_roles(uuid)", "cf_plugin_may(uuid, text, text, text, uuid, uuid)",
        "cf_ext_submit(uuid, text, uuid, text, uuid, jsonb, integer, boolean)",
        "cf_plugin_own_record(uuid, uuid)", "cf_plugin_record_delete(uuid, uuid)",
-       "cf_plugin_usage(uuid, boolean, text, text, uuid)",
+       "cf_plugin_usage(uuid, boolean, text, text, uuid, uuid)",
        "cf_plugin_subjects(uuid, uuid[], uuid[])", "cf_plugin_listed(uuid[])",
        "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)",
        "cf_plugin_service_owner(uuid, text, uuid)", "cf_plugin_unnamed(uuid)",
@@ -697,4 +741,5 @@ def downgrade() -> None:
                   DROP TRIGGER occurrence_plugin_records ON occurrence; DROP TRIGGER rudel_plugin_records ON rudel""")
     op.execute(f"DROP FUNCTION {', '.join([*API, *INTERNAL])}")
     op.execute("""ALTER TABLE extension_record DROP COLUMN author_id, DROP COLUMN version, DROP COLUMN from_form,
-                  DROP COLUMN official, DROP COLUMN unnamed, DROP COLUMN names_sender""")
+                  DROP COLUMN official, DROP COLUMN unnamed, DROP COLUMN bytes_by,
+                  DROP COLUMN bytes_pages, DROP COLUMN names_sender""")

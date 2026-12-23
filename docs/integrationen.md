@@ -117,8 +117,9 @@ gelöschten mitgezählt. Was sie in einer Sammlung über eine Rolle des Plugins 
 nie, auch nicht, wenn sie die Rolle später abgibt; dafür gelten nur die Grenzen je Plugin. Eine einzige Person mit Rolle
 kann ein Plugin mit `sync: true` deshalb füllen, danach legt dort niemand mehr etwas an. Große Bestände (Buchungen,
 Messwerte, Archive) gehören in eine Sammlung mit `sync: false`. Seiten des Plugins, denen die Person nicht zugestimmt hat,
-zählen nicht je Person: Sie dürfen zusammen höchstens die Hälfte des Plugins füllen. „An mir selbst“ legen sie nichts an
-(`403 consent_required`).
+zählen nicht je Person: Sie dürfen zusammen höchstens die Hälfte des Plugins füllen. „An mir selbst“ legen
+sie nichts an (`403 consent_required`). Ein Mitglied ohne Rolle belegt höchstens ein Zehntel der Bytes (200 KB mit
+`sync: true`, sonst 10 MB); wer einen fremden Eintrag vergrößert, dem zählt er.
 Schreibt eine Person, kommt der Webhook `ExtensionSubmitted` mit `record_id` und `collection`; `person` ist nur gesetzt, wenn
 der Dienst die Sammlung lesen darf und die Person ein Formular der App abgeschickt oder zugestimmt hat, sonst `null`.
 
