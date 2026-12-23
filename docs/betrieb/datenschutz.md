@@ -53,6 +53,11 @@ das laufende System oder Personen mit Server-Zugang.
 - Zugang zum Server **nur für wenige Personen**, mit persönlichen Konten und Protokoll in einer Liste.
 - Zitadel-Verwaltung mit `CONSOLE_ALLOW` einschränken ([Erster Login](erster-login.md#die-zitadel-verwaltung)).
 - Sicherheitsupdates laufen automatisch; Neustarts nach Kernel-Updates nicht ([Updates](updates.md)).
+- **Verwaltung › System** zeigt Vereins-Admins, wie viele Sitzungen welche Version, Plattform und Hauptversion des
+  Betriebssystems nutzen, ohne Namen. Unter 5 steht keine Zahl da, alle anderen sind auf Fünferstufen abgerundet
+  („mindestens 5“, „mindestens 10“). Was bleibt: Wer zwei Abrufe vergleicht, sieht, wenn eine Zahl über eine Stufe springt,
+  wenn eine Version neu auftaucht oder wenn Betriebssysteme aus- oder eingeblendet werden. Dahinter kann ein einzelner
+  Wechsel stecken.
 - Nach Weggang einer Admin-Person: SSH-Schlüssel entfernen, `.env`-Geheimnisse bei Bedarf wechseln, Zitadel-Admin-Passwort ändern.
 
 ## Terminvorschau offener Gruppen
@@ -82,8 +87,11 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 |---|---|---|
 | Zugang nach Austritt (Sitzungen, Push, Kalender-Abo) | sofort | Abgleich der Mitgliederquelle (`member_sync.deactivate_access`) |
 | Mitteilungen nach „Alle Sitzungen beenden“ (verlorenes Gerät) | sofort | `club_admin.member_end_sessions`, `cf_end_push` |
-| Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen, angenommene Verhaltensregeln und das Protokoll ihrer Commands; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
+| Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen, angenommene Verhaltensregeln und das Protokoll ihrer Commands; Kommentare an früheren Zusagen, Namen und Notizen ihrer Gäste, Treffpunkt und Notiz ihrer Fahrten, Notiz der Löschanfrage; der Name in Glocke, Zustellaufträgen und Zusammenfassungen anderer wird zu „Ehemaliges Mitglied“; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
 | Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
+| Selbst gelöschte App-Konten (Person bleibt im Verein) | Sitzungen und Push sofort, Kalender-Abo sofort gesperrt, künftige Zusagen und Fahrten binnen Sekunden; 30 Tage wiederherstellbar, dann anonymisiert wie ehemalige Mitglieder, Nachrichten-Inhalte je nach Wahl (vorausgewählt: löschen) | `app_account.py`, `lifecycle.cancel_deleted`, `lifecycle.anonymize_due` |
+| Sperreintrag eines gelöschten App-Kontos (`app_account_block`: HMAC der externen ID, ohne externe ID der Adressen; bestehende App- und Schreibsperren verschlüsselt; seit wann die Person in der Quelle fehlt). Pseudonym, nicht anonym: Mit `CF_SECRET_KEY` und der externen ID lässt sich der Eintrag einer Person zuordnen | bis die Person 30 Tage in der Quelle fehlt oder ausgetreten ist oder ein Vereins-Admin sie zurückholt; ohne Mitgliederquelle unbefristet | `member_sync.apply` |
+| Adressen für die Mails zu Beginn und Abschluss der Löschung (`goodbye_mail`) | bis zum Versand, höchstens 7 Tage | `lifecycle.send_goodbyes` |
 | Glocke und Zustellaufträge | 90 Tage | `lifecycle.retention` |
 | Mail-Zusammenfassung (Inhalt im Zustellauftrag) | Inhalt geleert, sobald verschickt oder verworfen; Auftrag nach 30 Tagen gelöscht | `digest.housekeeping` (in `digest_once`, Worker jede Minute) |
 | Erweiterungsdaten von Integrationen | weich gelöscht: sofort weg von den Geräten, endgültig 30 Tage danach | `integrations.housekeeping` (Worker, stündlich) |
@@ -96,6 +104,8 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Google-Kalender: übertragene Termine und ihre Zuordnung (`gcal_mapping`) | was nicht mehr übertragen werden soll, beim nächsten Abgleich in Google und in der Zuordnung gelöscht; „Alles aus Google entfernen“ löscht alle übertragenen Termine in Google und alle Zuordnungen | `gcal.sync_occurrence` und `gcal.purge_once` (eigener Faden `gcal.loop` im Worker) |
 | Sitzungen (mit App-Version, Plattform und Hauptversion des Betriebssystems, je Sitzung nur der letzte Stand) | 90 Tage nach Ablauf bzw. Abmeldung | `lifecycle.retention` |
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
+| Anwesenheit (`attendance`, nur mit eingeschaltetem Modul: Person, da oder nicht da, wer es wann eingetragen hat) | 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt eine Zahl je Termin (`attendance_total`), nur für Verantwortliche und Vereins-Admins (nach dem Löschen des Events für niemanden) und nie auf Geräten | `lifecycle.retention`, `lifecycle.anonymize_due`, Trigger `event_attendance` |
+| Zurückgenommene Anwesenheit (`attendance_withdrawn`: Termin, Person, Zeitpunkt; nur auf dem Server) | 21 Tage nach dem Ende des Termins, bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
 | Gelöschte Nachrichten (vorgehaltener Text) | 30 Tage | `worker.refresh_windows` |
 | Frühere Fassungen bearbeiteter Nachrichten (`message_edit`, nur für Prüfende einer Meldung lesbar) | mit der Nachricht; gelöschte und entfernte Nachrichten 30 Tage; bei der Anonymisierung mit dem Wunsch „ohne Inhalt“ sofort | Fremdschlüssel, `worker.refresh_windows`, `lifecycle.anonymize_due` |
@@ -135,6 +145,16 @@ dort schon (Profil, Zusagen, Nachrichten).
 
 Das gehört in die Datenschutzerklärung des Vereins (und in den Hinweis der App beim Einschalten selbstlöschender Nachrichten).
 
+**Anwesenheit** (Modul, standardmäßig aus). Wer es einschaltet, erhebt zusätzlich, wer bei welchem Termin war. Das
+sehen Verantwortliche des Termins, Vereins-Admins (nur bei Terminen, die sie selbst sehen) und die Person selbst (am Termin und im Datenexport), sonst niemand; es gibt
+keine Auswertung je Person. Zweck (z. B. Nachweis von Trainingsstunden, Aufsicht) und Frist gehören vor dem Einschalten in die
+Datenschutzerklärung des Vereins. Ausschalten blendet alles aus und nimmt nichts mehr an; Einträge bleiben bis zur Frist.
+Berichtigung (Art. 16 DSGVO): Verantwortliche und Vereins-Admins können einen falschen Eintrag am Termin jederzeit ändern oder
+zurücknehmen, auch nach Absage oder Fristende; nur neue Einträge sind an das Zeitfenster gebunden. Liegt der Termin nicht
+mehr auf dem Gerät (älter als 30 Tage), geht das nur über die API. Bei ausgeschaltetem Modul muss es dafür kurz an sein.
+Wird das ganze Event gelöscht, gehen die Einträge sofort mit; nur die Zahl bleibt. Löschen dürfen es auch Ersteller:innen und
+Gruppen-Admins, die die Anwesenheit selbst nicht lesen (derzeit nur über die API, die App bietet es nicht an).
+
 ## Anhänge
 
 Fotos, Dokumente und GPX-Strecken liegen im **Object Storage des Vereins** ([Anhänge](anhaenge.md)), nicht beim Anbieter der App.
@@ -146,6 +166,14 @@ Der Server bereinigt Anhänge vor dem Speichern:
 
 - **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät).
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
+
+**Gemeldete Bilder** sind ab der ersten Meldung für alle ausgeblendet, bis die Moderation entscheidet; sehen können sie dann nur die
+Person, die sie hochgeladen hat, und die Prüfenden. Schaltet der Verein „Bilder erst nach Freigabe zeigen“ ein (Verwaltung ›
+Meldungen), gilt dasselbe für neue Bilder in Kanälen, Neuigkeiten, Terminen und Profilen. Auf andere Geräte geht bis dahin nur
+ein Platzhalter ohne Namen und Datei. Ein vorsignierter S3-Link, der kurz vorher ausgestellt wurde, gilt noch bis zu 5 Minuten.
+
+Der **Wortfilter** vergleicht Nachrichten, Neuigkeiten, Umfragen und Profiltexte auf dem eigenen Server mit einer Wortliste und
+lehnt Treffer ab. Es gibt keine Auswertung durch Dritte; abgelehnte Texte erscheinen nicht im Audit-Log.
 
 Karten kommen vom eigenen Server ([Karten](karten.md)); kein Kartendienst eines Dritten erfährt, wer welche Strecke oder
 welchen Ort ansieht. Erst „Route planen“ übergibt die Koordinaten des Ziels an die Karten-App des Geräts.
@@ -241,7 +269,7 @@ CF_LEGAL_ACCOUNT_DELETION_URL=
 Den Vereinsnamen nimmt die Seite aus der Marke (Verwaltung › Verein und Marke), sonst aus `CF_CLUB_NAME`.
 
 **Auskunft.** Jedes Mitglied lädt seine Daten selbst herunter: Profil › Meine Daten herunterladen (ZIP mit JSON:
-Profil, Zusagen, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten, Neuigkeiten, Einstellungen, Geräte, eigene
+Profil, Zusagen, Anwesenheit, eigene Nachrichten, Reaktionen, Stimmen, Mitfahrten, Neuigkeiten, Einstellungen, Geräte, eigene
 Meldungen, Erweiterungsdaten von Integrationen zur eigenen Person, Liste der hochgeladenen Dateien ohne deren Inhalt;
 die Dateien selbst öffnet man in der App). Höchstens drei Exporte in 24 Stunden, jeder 48 Stunden abrufbar. Der
 Download-Link gilt nur 10 Minuten; die App holt beim Tippen einen neuen. Stammdaten aus easyVerein gibt die
@@ -255,7 +283,26 @@ unter Profil › Konto und Daten löschen und schickt auf Wunsch eine Löschanfr
 Audit-Log), optional mit dem Wunsch, auch die Inhalte der eigenen Nachrichten zu löschen. Für Google Play gibt es die
 öffentliche Seite `https://<app-adresse>/konto-loeschen` (ohne Anmeldung); sie gehört in die Store-Angaben.
 
-Ablauf für die Admins (Profil › Löschanfragen):
+**Nur das App-Konto löschen.** Auf derselben Seite löscht ein Mitglied sein App-Konto selbst, ohne auszutreten und ohne
+die Admins. Es wirkt sofort; 30 Tage lang führt eine Anmeldung nur zu der Frage „Konto wiederherstellen?“. Die letzte
+Vereins-Admin-Person muss das Amt vorher übergeben. Danach wird anonymisiert, und ein Sperreintrag ohne Klartext hält den
+Abgleich davon ab, die Person neu anzulegen. Möchte sie zurück, gibt ein Vereins-Admin unter Verwaltung › Löschanfragen
+ihre externe ID oder Adresse ein; der nächste Abgleich legt sie neu an, eine App- oder Schreibsperre gilt weiter.
+Details: [Mitgliederquelle](mitgliederquelle.md#selbst-gelöschte-app-konten). Zu Beginn geht eine Mail an alle hinterlegten
+Adressen, mit Zeitpunkt, letztem Tag und Weg zurück, falls jemand anders am Gerät war. Auch wer gesperrt ist, kann sich
+dafür anmelden: Diese Sitzung zeigt nur den Hinweis und „App-Konto löschen“, und die Sperre bleibt.
+
+**Was nach der Anonymisierung bleibt** (steht so in der App und auf `/konto-loeschen`; `test_app_account.py` durchsucht
+die Datenbank danach): Neuigkeiten und Termine samt Text und Bildern ohne Namen, auch bei „Inhalte löschen“; Nachrichten
+ohne Namen, wenn die Person sie behalten wollte; Zusagen vergangener Termine an der namenlosen Person (24 Monate, danach
+nur Zahlen); Texte anderer, auch wenn der Name darin steht; Meldungen mit Beleg bis zu ihrer Frist; Audit-Log (2 Jahre) mit
+der Kennung der Person, Gründen und Notizen der Admins und bei von Hand zugeordneten Anmeldewegen deren Kennung; die externe ID in den Ereignissen der Outbox
+(13 Monate). In Glocke und Zustellaufträgen anderer (90 Tage) ersetzt die Anonymisierung nur den letzten
+Anzeigenamen und „Vorname Nachname“; frühere Namen bleiben dort bis zum Ablauf stehen. Ein einteiliger Anzeigename wird nur
+ersetzt, wo die App ihn selbst eingesetzt hat („Mia hat dich erwähnt“), nicht in Titeln und Texten anderer. Tragen zwei
+Mitglieder denselben Namen, kann auch der Name der anderen Person ersetzt werden.
+
+Ablauf für die Admins (Verwaltung › Löschanfragen):
 
 1. Die Person in der Mitgliederverwaltung austragen (easyVerein: Austrittsdatum; CSV: Zeile entfernen oder `ausgetreten`;
    ohne Quelle: Status `inactive`). Der nächste Abgleich sperrt den Zugang sofort.

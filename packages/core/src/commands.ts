@@ -27,6 +27,8 @@ export type CapabilitySubject = { type: 'all_members' | 'admins' } | { type: 'ro
 
 export interface CommandPayloads {
   'commitment.set': { occurrence_id: string; status: CommitmentStatus; comment?: string | null; member_id?: string; guests?: GuestInput[] };
+  /** Anwesenheit (F-RSVP-06): null nimmt den Eintrag zurück; marked_at ist der Zeitpunkt der Erfassung */
+  'attendance.set': { occurrence_id: string; member_id: string; present: boolean | null; marked_at: string };
   'message.send': {
     id: string;
     conversation_id: string;
@@ -274,6 +276,32 @@ export async function setCommitment(
       );
     }
     return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status, ...(forMember ? { member_id: forMember } : {}) }, occurrenceId);
+  });
+}
+
+export const attendanceId = (occurrenceId: string, memberId: string): string => stableId('attendance', occurrenceId, memberId);
+
+/**
+ * Anwesenheit eintragen oder zurücknehmen (`null`), auch offline: Es zählt der Zeitpunkt der Erfassung. Ziel des
+ * Commands ist der Eintrag, nicht der Termin: Sonst stünde bei „Deine Antwort“ „Wird gesendet“.
+ */
+export async function setAttendance(db: AbstractPowerSyncDatabase, me: string, occurrenceId: string, memberId: string, present: boolean | null): Promise<string> {
+  const id = attendanceId(occurrenceId, memberId);
+  const at = nowIso();
+  return db.writeTransaction(async (tx) => {
+    if (present === null) await tx.execute('DELETE FROM attendance WHERE id = ?', [id]);
+    else if (await tx.getOptional('SELECT id FROM attendance WHERE id = ?', [id]))
+      await tx.execute('UPDATE attendance SET present = ?, set_by = ?, marked_at = ? WHERE id = ?', [present ? 1 : 0, me, at, id]);
+    else
+      await tx.execute('INSERT INTO attendance (id, occurrence_id, member_id, present, set_by, marked_at) VALUES (?, ?, ?, ?, ?, ?)', [
+        id,
+        occurrenceId,
+        memberId,
+        present ? 1 : 0,
+        me,
+        at,
+      ]);
+    return enqueue(tx, 'attendance.set', { occurrence_id: occurrenceId, member_id: memberId, present, marked_at: at }, id);
   });
 }
 

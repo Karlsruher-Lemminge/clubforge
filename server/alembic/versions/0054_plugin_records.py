@@ -221,7 +221,8 @@ BEGIN
       AND CASE WHEN bound THEN cf_plugin_service_owner(p_plugin, p_owner_type, p_owner_id)
                ELSE cf_plugin_owner_ok(p_plugin, p_owner_type, p_owner_id, false) END;
   END IF;
-  SELECT is_club_admin INTO admin FROM member WHERE id = me AND status = 'active' AND app_blocked_at IS NULL;
+  SELECT is_club_admin INTO admin FROM member
+  WHERE id = me AND status = 'active' AND app_blocked_at IS NULL AND app_deletion_at IS NULL;
   IF NOT FOUND THEN
     RETURN false;
   END IF;
@@ -545,7 +546,8 @@ CREATE FUNCTION cf_plugin_subjects(p_plugin uuid, p_ids uuid[], p_senders uuid[]
 RETURNS TABLE (member_id uuid, subject uuid, consented boolean)
 LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
-  SELECT m.id, CASE WHEN c.ok OR m.id = ANY (p_senders) THEN cf_plugin_subject(p_plugin, m.id, false) END, c.ok
+  SELECT m.id, CASE WHEN c.ok OR (m.id = ANY (p_senders) AND m.app_deletion_at IS NULL)
+               THEN cf_plugin_subject(p_plugin, m.id, false) END, c.ok
   FROM member m CROSS JOIN LATERAL (SELECT cf_plugin_consent(p_plugin, m.id, 'identity', false) AS ok) c
   WHERE m.id = ANY (p_ids)
 $$;
@@ -555,7 +557,8 @@ $$;
 CREATE FUNCTION cf_plugin_knows(p_plugin uuid, p_member uuid, p_service boolean) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
-  SELECT cf_plugin_consent(p_plugin, p_member, 'identity', false) OR (p_service AND (
+  SELECT cf_plugin_consent(p_plugin, p_member, 'identity', false) OR (p_service
+    AND EXISTS (SELECT 1 FROM member WHERE id = p_member AND app_deletion_at IS NULL) AND (
     EXISTS (SELECT 1 FROM plugin_subject WHERE plugin_id = p_plugin AND member_id = p_member AND acted_at IS NOT NULL)
     OR EXISTS (SELECT 1 FROM plugin_record r JOIN plugin p ON p.id = r.plugin_id
                JOIN plugin_version v ON v.id = p.active_version

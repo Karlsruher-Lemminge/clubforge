@@ -409,18 +409,19 @@ def test_schreibrecht_ohne_besitzer(owner, ctx, slug, case):  # noqa: F811
             assert got is case[who], (t, who)
 
 
-def test_gesperrte_und_abgeschaltete(owner, ctx, slug):  # noqa: F811
+@pytest.mark.parametrize("column", ["app_blocked_at", "app_deletion_at"])
+def test_gesperrte_und_abgeschaltete(owner, ctx, slug, column):  # noqa: F811
     pid, _ = insert(owner, manifest(slug, {"frei": coll("club", ["viewers"], ["viewers"])}), [])
     rid = add(owner, pid, "frei", "club", None, OLE)
     q = text("SELECT count(*) FROM plugin_record WHERE id = :i")
     assert ctx(as_member(OLE)).execute(q, {"i": rid}).scalar() == 1
     with owner.begin() as c:
-        c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": OLE})
+        c.execute(text(f"UPDATE member SET {column} = now() WHERE id = :m"), {"m": OLE})
     try:
         assert ctx(as_member(OLE)).execute(q, {"i": rid}).scalar() == 0
     finally:
         with owner.begin() as c:
-            c.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": OLE})
+            c.execute(text(f"UPDATE member SET {column} = NULL WHERE id = :m"), {"m": OLE})
     with owner.begin() as c:
         c.execute(text("UPDATE plugin SET status = 'disabled' WHERE id = :p"), {"p": pid})
     assert ctx(as_member(OLE)).execute(q, {"i": rid}).scalar() == 0

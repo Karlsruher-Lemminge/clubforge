@@ -23,7 +23,7 @@ Revision ID: 0052
 from alembic import op
 
 revision = "0052"
-down_revision = "0060"
+down_revision = "0050"
 
 SCHEMA = """
 CREATE TABLE service_namespace (
@@ -227,7 +227,7 @@ $$
 $$;
 
 -- Rollen einer Person im Plugin: zugeordnete, soweit das aktive Manifest sie nennt, dazu `club_admin`. Leer für
--- Ausgetretene und App-Gesperrte.
+-- Ausgetretene, App-Gesperrte und gelöschte App-Konten.
 CREATE FUNCTION cf_plugin_member_roles(p_plugin uuid, p_member uuid) RETURNS text[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
@@ -241,7 +241,7 @@ $$
         AND (r.member_id = m.id
              OR EXISTS (SELECT 1 FROM member_role mr WHERE mr.club_role_id = r.club_role AND mr.member_id = m.id))
     ) x
-    WHERE m.id = p_member AND m.status = 'active' AND m.app_blocked_at IS NULL
+    WHERE m.id = p_member AND m.status = 'active' AND m.app_blocked_at IS NULL AND m.app_deletion_at IS NULL
       AND p.id = p_plugin AND p.status = 'enabled'
     ORDER BY x.role)
 $$;

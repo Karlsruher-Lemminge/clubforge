@@ -3,10 +3,13 @@
  * Neue Datei: Import ergänzen. Inhalte ändern die jeweiligen JSON-Dateien.
  */
 import deAdmin from './messages/de/admin.json';
+import deAppAccount from './messages/de/appAccount.json';
 import deAttachments from './messages/de/attachments.json';
+import deAttendance from './messages/de/attendance.json';
 import deAuth from './messages/de/auth.json';
 import deCalendar from './messages/de/calendar.json';
 import deChat from './messages/de/chat.json';
+import deContent from './messages/de/content.json';
 import deCommon from './messages/de/common.json';
 import deDiag from './messages/de/diag.json';
 import deDirectory from './messages/de/directory.json';
@@ -28,10 +31,13 @@ import deRides from './messages/de/rides.json';
 import deRudel from './messages/de/rudel.json';
 import deSearch from './messages/de/search.json';
 import enAdmin from './messages/en/admin.json';
+import enAppAccount from './messages/en/appAccount.json';
 import enAttachments from './messages/en/attachments.json';
+import enAttendance from './messages/en/attendance.json';
 import enAuth from './messages/en/auth.json';
 import enCalendar from './messages/en/calendar.json';
 import enChat from './messages/en/chat.json';
+import enContent from './messages/en/content.json';
 import enCommon from './messages/en/common.json';
 import enDiag from './messages/en/diag.json';
 import enDirectory from './messages/en/directory.json';
@@ -63,6 +69,7 @@ const de = {
   auth: deAuth,
   calendar: deCalendar,
   chat: deChat,
+  content: deContent,
   rudel: deRudel,
   diag: deDiag,
   directory: deDirectory,
@@ -81,6 +88,8 @@ const de = {
   maps: deMaps,
   guests: deGuests,
   plugins: dePlugins,
+  appAccount: deAppAccount,
+  attendance: deAttendance,
 } as unknown as Record<string, CatalogNode>;
 
 const en = {
@@ -91,6 +100,7 @@ const en = {
   auth: enAuth,
   calendar: enCalendar,
   chat: enChat,
+  content: enContent,
   rudel: enRudel,
   diag: enDiag,
   directory: enDirectory,
@@ -109,6 +119,8 @@ const en = {
   maps: enMaps,
   guests: enGuests,
   plugins: enPlugins,
+  appAccount: enAppAccount,
+  attendance: enAttendance,
 } as unknown as Record<string, CatalogNode>;
 
 export const catalogs: Record<Locale, Record<string, CatalogNode>> = { de, en };

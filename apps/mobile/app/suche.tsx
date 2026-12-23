@@ -41,7 +41,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, type TextStyle, useWindowDimensions, View } from 'react-native';
 
-import type { AttachmentRow } from '../src/attachments';
+import { type AttachmentRow, isHeld } from '../src/attachments';
 import { useAllTerms } from '../src/club-config';
 import {
   type DirectoryRow,
@@ -443,7 +443,7 @@ function NewsHit({ h, author, words }: { h: Hit; author?: { display_name: string
 function FileThumb({ h, a }: { h: Hit; a?: AttachmentRow }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  if (a?.kind === 'image' && a.has_preview) return <Photo att={a} variant="preview" style={{ ...styles.thumb, backgroundColor: t.surface }} />;
+  if (a?.kind === 'image' && (a.has_preview || isHeld(a))) return <Photo att={a} variant="preview" style={{ ...styles.thumb, backgroundColor: t.surface }} />;
   if (a?.kind === 'gpx' && a.line)
     return (
       <View style={[styles.thumb, { backgroundColor: t.surface, padding: 4 }]}>
@@ -466,7 +466,7 @@ function FileHit({ h, a, words }: { h: Hit; a?: AttachmentRow; words: string[] }
   const nums =
     a?.kind === 'gpx' && a.distance_m != null
       ? routeSummary({ distance_m: a.distance_m, ascent_m: a.ascent_m ?? 0, is_loop: a.is_loop }, !!a.profile && a.profile !== '[]', locale)
-      : a
+      : a && a.kind !== 'image' // die Größe fehlt, solange ein eigenes Bild gemeldet ist
         ? fmtBytes(a.size, locale)
         : '';
   const ctx = h.snippet.split('\n')[0];
@@ -477,6 +477,22 @@ function FileHit({ h, a, words }: { h: Hit; a?: AttachmentRow; words: string[] }
         <Marked text={h.title} words={words} style={s.title} inside />
         {nums ? <Text style={s.sub}>{nums}</Text> : null}
         {ctx ? <Text numberOfLines={1} style={s.sub}>{tr('search.inConversation', { name: ctx })}</Text> : !nums ? <Text style={s.sub}>{tr('search.file')}</Text> : null}
+      </View>
+    </HitRow>
+  );
+}
+
+/** Treffer von einer blockierten Person: zugeklappt wie im Chat und bei den Neuigkeiten, ohne Name, Titel und Ausschnitt. */
+function BlockedHit({ h }: { h: Hit }) {
+  const { t: tr } = useI18n();
+  const s = useTextStyles();
+  const [icon, label] =
+    h.type === 'news' ? [Newspaper, tr('content.news.blocked')] : h.type === 'file' ? [FileText, tr('content.blockedFile')] : [MessageCircle, tr('content.blockedMessage')];
+  return (
+    <HitRow testID="search-hit-blocked" to={target(h)}>
+      <IconBox icon={icon as IconType} />
+      <View style={styles.main}>
+        <Text style={s.sub}>{label as string}</Text>
       </View>
     </HitRow>
   );
@@ -520,6 +536,9 @@ function ItemView({ it, ctx, words, localWords, nowIso }: { it: Item; ctx: Conte
   if ('person' in it) return <PersonHit p={it.person} words={localWords} />;
   if ('rudel' in it) return <GroupHit r={it.rudel} words={localWords} />;
   const h = it.hit;
+  const file = h.type === 'file' ? ctx.files.get(h.id) : undefined;
+  const author = h.type === 'message' || h.type === 'news' ? h.author_id : file && (file.owner_type === 'message' || file.owner_type === 'news_post') ? file.created_by : null;
+  if (author && ctx.blocked.has(author)) return <BlockedHit h={h} />;
   switch (h.type) {
     case 'event':
       return <EventHit h={h} o={h.occurrence_id ? ctx.occurrences.get(h.occurrence_id) : undefined} words={words} nowIso={nowIso} />;
@@ -643,6 +662,7 @@ export default function Search() {
   }, [q, tab, filters, byDate]);
 
   useEffect(() => setLimit(SERVER_PAGE), [term, serverKey]);
+  useEffect(() => setSel(null), [term]);
   useEffect(() => {
     if (term.length < 2) {
       setHits([]);
@@ -772,7 +792,9 @@ export default function Search() {
         const all = list.filter((r) => r.kind === k && r.key !== best?.key);
         // Nur „ähnlich“: Die Art rückt hinter die Arten, in denen das Wort vorkommt
         const word = all.some((r) => !('hit' in r) || r.hit.match !== 'meaning');
-        return { k, all: all.length, items: tab === 'all' ? all.slice(0, PREVIEW) : all, word };
+        // Ein gewählter Treffer bleibt sichtbar: Antwortet der Server vor dem Gerät, rückt er danach unter „Auf diesem Gerät“,
+        // vielleicht hinter die ersten drei; Vorschau und Enter sprängen sonst auf einen anderen
+        return { k, all: all.length, items: tab === 'all' ? all.filter((r, i) => i < PREVIEW || (wide && r.key === sel)) : all, word };
       })
       .filter((g) => g.all > 0)
       .sort((a, b) => Number(b.word) - Number(a.word));

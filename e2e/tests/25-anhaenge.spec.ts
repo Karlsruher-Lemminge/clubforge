@@ -33,6 +33,9 @@ test.beforeAll(async () => {
   expect(on, 'Migration 0022 fehlt').toBe(true);
 });
 
+/** Bild im Chat: Die App nennt den Dateinamen nicht, er steht nur in der Abruf-URL. */
+const chatImage = (page: Page, name: string) => page.getByTestId('msg-image').filter({ has: page.locator(`img[src*="${name}"]`) });
+
 test('Bild ohne Text: Tom schickt es im Kanal, Mia sieht Vorschau in der Chat-Liste und das Bild', async ({ browser }) => {
   const stamp = String(Date.now());
   const label = `E2E-${stamp}.webp`; // der Server kodiert als WebP neu und behält den Namen
@@ -42,7 +45,7 @@ test('Bild ohne Text: Tom schickt es im Kanal, Mia sieht Vorschau in der Chat-Li
   await expect(tom.page.getByTestId('chat-staged')).toContainText(label, { timeout: 30_000 });
   // ohne Text: Senden geht, sobald das Bild hochgeladen ist (F-CHAT-03 AK7)
   await tom.page.getByTestId('send').click();
-  const mine = tom.page.getByTestId('msg-image').and(tom.page.getByLabel(label));
+  const mine = chatImage(tom.page, label);
   await expect(mine).toBeVisible({ timeout: 30_000 });
   await expect(tom.page.getByTestId('chat-staged')).toHaveCount(0);
 
@@ -51,7 +54,7 @@ test('Bild ohne Text: Tom schickt es im Kanal, Mia sieht Vorschau in der Chat-Li
   await openChats(mia.page);
   await expect(chatByTitle(mia.page, 'Schwimmen Frühgruppe').getByTestId('chat-preview')).toContainText('Tom: 📷 Foto', { timeout: 60_000 });
   await openChannel(mia.page, 'Schwimmen Frühgruppe');
-  const image = mia.page.getByTestId('msg-image').and(mia.page.getByLabel(label));
+  const image = chatImage(mia.page, label);
   await expect(image).toBeVisible({ timeout: 60_000 });
   const img = image.locator('img');
   await expect(img).toHaveAttribute('src', /\/api\/v1\/files\/|X-Amz-Signature/, { timeout: 30_000 });
@@ -183,7 +186,7 @@ test('Bild einfügen: großes Bildschirmfoto aus der Zwischenablage wird verklei
   expect(sent[0]).toBeLessThan(5 * 1024 * 1024);
   const name = (await row.innerText()).match(/Bild-[\d-]+\.webp/)![0];
   await page.getByTestId('send').click();
-  await expect(page.getByTestId('msg-image').and(page.getByLabel(name))).toBeVisible({ timeout: 30_000 });
+  await expect(chatImage(page, name)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('chat-staged')).toHaveCount(0);
   await expect.poll(async () => (await ownerSql<{ width: number; height: number }>(`SELECT width, height FROM attachment WHERE name = $1`, [name]))[0], { timeout: 30_000 }).toEqual({ width: 2048, height: 1536 });
   await ctx.close();

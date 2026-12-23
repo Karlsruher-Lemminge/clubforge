@@ -7,6 +7,7 @@
  * der Hinweis für abgelehnte Commands (shell.tsx, ResultToasts).
  */
 import {
+  legalOf,
   REPORT_COMMENT_MAX,
   REPORT_REASONS,
   reportContent,
@@ -23,6 +24,7 @@ import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } fr
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useClubConfig } from '../club-config';
 import { useRules } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
@@ -89,10 +91,10 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   const [phase, setPhase] = useState<Phase>('form');
   const [commandId, setCommandId] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ReportResult | null>(null);
-  const [already, setAlready] = useState<{ status: string; outcome: string | null } | null>(null);
+  const [already, setAlready] = useState<{ status: string; outcome: string | null; decidable: number | null } | null>(null);
 
   // Schon gemeldet (eigene Meldung liegt lokal vor): gleich sagen, statt das Formular zu zeigen
-  const own = useQuery<{ status: string; outcome: string | null }>('SELECT status, outcome FROM report WHERE id = ?', [reportId(target.type, target.id, me)]);
+  const own = useQuery<{ status: string; outcome: string | null; decidable: number | null }>('SELECT status, outcome, decidable FROM report WHERE id = ?', [reportId(target.type, target.id, me)]);
   useEffect(() => {
     if (phase === 'form' && !commandId && own.data[0]) setAlready(own.data[0]);
   }, [own.data, phase, commandId]);
@@ -148,7 +150,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
           {already ? (
             <Finish onClose={onClose}>
               <Text testID="report-duplicate" style={styles.lead(t)}>
-                {tr('moderation.alreadyStatus', { status: reportStatusText(already.status, already.outcome, locale) })}
+                {tr('moderation.alreadyStatus', { status: reportStatusText(already.status, already.outcome, locale, already.decidable) })}
               </Text>
             </Finish>
           ) : phase === 'sending' ? (
@@ -180,6 +182,16 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
                 <Text testID="report-duplicate" style={styles.lead(t)}>
                   {tr('moderation.already')}
                 </Text>
+              </Finish>
+            ) : outcome.kind === 'noReviewer' ? (
+              <Finish onClose={onClose}>
+                <View testID="report-no-reviewer" style={{ gap: 14 }}>
+                  <Text accessibilityRole="header" style={[styles.lead(t), { fontWeight: '700' }]}>
+                    {tr('moderation.noReviewer.title')}
+                  </Text>
+                  <NoReviewerHint />
+                  {blocked ? <Text style={styles.lead(t)}>{tr('moderation.stillBlocked', { name: target.authorName ?? tr('moderation.thePerson') })}</Text> : null}
+                </View>
               </Finish>
             ) : (
               <Finish onClose={onClose} success>
@@ -256,6 +268,22 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
         ) : null}
       </View>
     </Modal>
+  );
+}
+
+/** Niemand außer der gemeldeten Person könnte entscheiden: ehrlich sagen und den hinterlegten Kontakt nennen (Regeln, sonst Impressum). */
+export function NoReviewerHint() {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const { rules } = useRules();
+  const contact = rules?.contact?.trim() || legalOf(useClubConfig()).contact.trim();
+  return (
+    <>
+      <Text style={styles.lead(t)}>{tr('moderation.noReviewer.body')}</Text>
+      <Text testID="report-contact" selectable style={styles.lead(t)}>
+        {contact ? tr('moderation.noReviewer.contact', { contact }) : tr('moderation.noReviewer.noContact')}
+      </Text>
+    </>
   );
 }
 

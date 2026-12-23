@@ -167,6 +167,11 @@
         "label": "Link previews",
         "help": "Title and image for links in chats. The club server fetches the linked page for this, including links in direct messages; the page learns that someone in the club shared it, but not who (off by default)",
         "off": "New links get no preview. Existing previews stay."
+      },
+      "attendance": {
+        "label": "Attendance",
+        "help": "The people responsible mark who was at an event. Only they, club admins and the person concerned can see it",
+        "off": "Attendance already marked is kept until the retention period ends."
       }
     }
   },
@@ -493,6 +498,8 @@
       "asset": "Logos",
       "maintenance": "Maintenance",
       "notice": "Notices",
+      "image": "Image approval",
+      "word_filter": "Word filter",
       "report": "Reports",
       "sanction": "Measures",
       "rules": "Code of conduct",
@@ -505,9 +512,13 @@
       "participants": "Participant lists",
       "auth_provider": "Sign-in methods",
       "member_identity": "Linked accounts",
-      "plugin": "Plugins"
+      "plugin": "Plugins",
+      "app_account": "App accounts"
     },
     "action": {
+      "image_approve": "Image approved",
+      "image_reject": "Image rejected",
+      "word_filter_update": "Word filter changed",
       "config_set": "Setting saved",
       "config_unset": "Setting reset",
       "member_set_roles": "Roles changed",
@@ -544,6 +555,11 @@
       "deletion_request_update": "Deletion request updated",
       "deletion_request_done": "Deletion request completed",
       "deletion_request_withdraw": "Deletion request withdrawn",
+      "app_account_delete": "App account deleted",
+      "app_account_restore": "App account restored",
+      "app_account_release": "Deleted app account released",
+      "app_account_returned": "Returning person added",
+      "app_account_discard_unreadable": "Unreadable block entries discarded",
       "gcal_config": "Google Calendar configured",
       "gcal_purge": "Removed from Google Calendar",
       "gcal_resync": "Google Calendar synced again",
@@ -1029,7 +1045,8 @@
       "admin_missing": "Club admin not in the source",
       "login_rejected": "Sign-in rejected",
       "provisioning": "Sign-in error (Zitadel)",
-      "apply_error": "Not applied (error)"
+      "apply_error": "Not applied (error)",
+      "account_block": "Deleted app account"
     },
     "field": {
       "first_name": "First name",

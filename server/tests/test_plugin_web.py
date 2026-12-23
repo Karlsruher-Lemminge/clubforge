@@ -225,6 +225,8 @@ def test_plugin_sitzung_gilt_nur_fuer_ihr_plugin(owner, as_api, client, slug):  
     ("UPDATE plugin_session SET revoked_at = now() WHERE plugin_id = :p", None),
     ("UPDATE plugin SET status = 'disabled' WHERE id = :p", None),
     ("UPDATE member SET app_blocked_at = now() WHERE id = :m", "UPDATE member SET app_blocked_at = NULL WHERE id = :m"),
+    ("UPDATE member SET app_deletion_at = now() WHERE id = :m",
+     "UPDATE member SET app_deletion_at = NULL WHERE id = :m"),
 ])
 def test_plugin_sitzung_endet_sofort(owner, as_api, slug, change, undo):  # noqa: F811
     pid, _ = insert(owner, example("auslagen", slug), [])

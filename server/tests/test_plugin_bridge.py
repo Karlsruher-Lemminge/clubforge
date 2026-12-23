@@ -403,17 +403,18 @@ def test_raster():
     assert anonymous.issue("a", 10800)[0] != first[0] != anonymous.issue("b", 7200)[0]
 
 
-def test_zugang_nur_mit_anmeldung_und_ohne_sperre(owner, anon, api, client, slug):  # noqa: F811
+@pytest.mark.parametrize("column", ["app_blocked_at", "app_deletion_at"])
+def test_zugang_nur_mit_anmeldung_und_ohne_sperre(owner, anon, api, client, slug, column):  # noqa: F811
     assert client.get(f"/api/v1/plugins/{slug}/access").status_code == 401
     assert client.get(f"/api/v1/plugins/{slug}/access", headers=bearer(anonymous.issue(slug)[0])).status_code == 401
     assert api("GET", "/access", OLE).status_code == 200
     with owner.begin() as c:
-        c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": OLE})
+        c.execute(text(f"UPDATE member SET {column} = now() WHERE id = :m"), {"m": OLE})
     try:
         assert api("GET", "/access", OLE).status_code in (401, 403)
     finally:
         with owner.begin() as c:
-            c.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": OLE})
+            c.execute(text(f"UPDATE member SET {column} = NULL WHERE id = :m"), {"m": OLE})
 
 
 def test_zugang_gilt_sonst_nirgends(anon, client, slug):  # noqa: F811

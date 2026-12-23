@@ -233,7 +233,8 @@ def test_ohne_identitaet_und_fuer_anonymisierte_keine_kennung(owner, ctx, slug):
 # ---------------------------------------------------------------- Rollen, Einstellungen, Dienst
 
 
-def test_rollen_ueber_vereinsrolle_und_nur_aus_dem_manifest(owner, ctx, slug):
+@pytest.mark.parametrize("column", ["app_blocked_at", "app_deletion_at"])
+def test_rollen_ueber_vereinsrolle_und_nur_aus_dem_manifest(owner, ctx, slug, column):
     role = one(owner, """SELECT mr.club_role_id AS id, mr.member_id
                          FROM member_role mr JOIN member m ON m.id = mr.member_id
                          WHERE m.status = 'active' AND m.app_blocked_at IS NULL ORDER BY mr.id LIMIT 1""")
@@ -243,12 +244,12 @@ def test_rollen_ueber_vereinsrolle_und_nur_aus_dem_manifest(owner, ctx, slug):
     assert "projekt" in registry.roles(c, pid, role.member_id)
     assert registry.roles(c, pid, OLE) == {"kasse"}  # „alt“ nennt das Manifest nicht
     with owner.begin() as o:
-        o.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": OLE})
+        o.execute(text(f"UPDATE member SET {column} = now() WHERE id = :m"), {"m": OLE})
     try:
         assert registry.roles(ctx("keiner"), pid, OLE) == frozenset()
     finally:
         with owner.begin() as o:
-            o.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": OLE})
+            o.execute(text(f"UPDATE member SET {column} = NULL WHERE id = :m"), {"m": OLE})
 
 
 def test_seite_bekommt_nur_freigegebene_einstellungen(owner, ctx, slug):

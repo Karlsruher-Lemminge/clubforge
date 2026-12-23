@@ -67,7 +67,7 @@ def current_plugin_user(slug: str, request: Request, authorization: Annotated[st
             raise Problem(401, "invalid_session", "Diese Sitzung gilt hier nicht oder ist abgelaufen")
         member_id = s.member_id
     else:
-        member_id = auth.current(request, authorization, x_cf_csrf).member_id
+        member_id = auth.current(auth.current_any(request, authorization, x_cf_csrf)).member_id
     with tx(member_id) as conn:
         plugin = registry.require(conn, slug)
     if plugin.manifest.identity == "none":

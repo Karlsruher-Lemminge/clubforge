@@ -365,6 +365,8 @@ const report = new Table(
     reason: column.text,
     status: column.text,
     outcome: column.text,
+    /** 0: gerade kann niemand außer der gemeldeten Person entscheiden (Migration 0049) */
+    decidable: column.integer,
     created_at: column.text,
     decided_at: column.text,
     updated_at: column.text,
@@ -438,6 +440,8 @@ const attachment = new Table(
     sort: column.integer,
     created_by: column.text,
     created_at: column.text,
+    /** `ok`, `reported`, `pending`: ausgeblendete Bilder kommen als Platzhalter ohne Name und Datei (Migration 0049) */
+    review_state: column.text,
   },
   { indexes: { owner: ['owner_type', 'owner_id'] } },
 );
@@ -493,6 +497,15 @@ const command_result = new Table(
 const commitment_guest = new Table(
   { occurrence_id: column.text, commitment_id: column.text, host_member_id: column.text, pos: column.integer, name: column.text, note: column.text },
   { indexes: { occ: ['occurrence_id'], commitment: ['commitment_id'] } },
+);
+
+/**
+ * Anwesenheit (F-RSVP-06): ID stableId('attendance', occurrence, member). Aufs Gerät kommen der eigene Eintrag und, für
+ * Verantwortliche und Vereins-Admins, die der anderen.
+ */
+const attendance = new Table(
+  { occurrence_id: column.text, member_id: column.text, present: column.integer, set_by: column.text, marked_at: column.text },
+  { indexes: { occ: ['occurrence_id'] } },
 );
 
 /** Wartungsfenster und Systemhinweise (F-ADM-10): an alle, auch abgesagte; was gilt, entscheidet maintenanceState. */
@@ -583,6 +596,7 @@ export const AppSchema = new Schema({
   pending_command,
   command_result,
   commitment_guest,
+  attendance,
   maintenance_window,
   system_notice,
   extension_record,

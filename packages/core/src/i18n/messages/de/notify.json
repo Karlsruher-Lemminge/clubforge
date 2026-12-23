@@ -82,6 +82,7 @@
     "integration_notice": "Absender „Integration …“; nur wenn der Verein eine Integration eingerichtet hat",
     "report_new": "Nur für Admins, die Meldungen prüfen",
     "report_escalated": "Nur für Vereins-Admins",
+    "image_pending": "Nur wenn der Verein Bilder erst nach Freigabe zeigt",
     "news_important": "Die Mail kommt immer, auch wenn Mails abgeschaltet sind"
   },
   "event_created": "{event.new} {in}",
@@ -112,7 +113,8 @@
   "poll_new": "Neue Umfrage in abonnierter Unterhaltung",
   "poll_reminder": "Umfrage-Erinnerung (24 h vor Frist)",
   "report_new": "Neue Meldung",
-  "report_escalated": "Meldung seit 48 h offen (Eskalation)",
+  "report_escalated": "Meldung seit 24 h offen (Eskalation)",
+  "image_pending": "Bild wartet auf Freigabe",
   "report_result": "Ergebnis meiner Meldung",
   "moderation_action": "Inhalt entfernt, Verwarnung oder Sperre",
   "news_new": "Neue Neuigkeit",

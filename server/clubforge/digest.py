@@ -172,6 +172,8 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND (n.audience = 'club' OR EXISTS (
                  SELECT 1 FROM news_post_rudel nr JOIN rudel_membership rm ON rm.rudel_id = nr.rudel_id
                  WHERE nr.news_post_id = n.id AND rm.member_id = :m))
+          AND (n.important OR NOT EXISTS (SELECT 1 FROM member_block b
+                                          WHERE b.member_id = :m AND b.blocked_member_id = n.author_id))
         ORDER BY n.published_at DESC LIMIT :n"""), p).all()
     out["news"] = [{"title": r.title, "text": _line(r.body), "author": r.author, "url": f"/neuigkeiten/{r.id}"}
                    for r in news]
@@ -268,7 +270,8 @@ def title_for(freq: str, end: datetime, locale: str | None = None) -> str:
 def _due(conn: Connection, freq: str, key: str, only: list[UUID] | None) -> list[UUID]:
     return list(conn.execute(text("""
         SELECT m.id FROM member m LEFT JOIN member_setting s ON s.member_id = m.id
-        WHERE m.status = 'active' AND m.app_blocked_at IS NULL AND m.email IS NOT NULL
+        WHERE m.status = 'active' AND m.app_blocked_at IS NULL AND m.app_deletion_at IS NULL
+          AND m.email IS NOT NULL
           AND (m.first_login_at IS NOT NULL OR NOT :quiet)
           AND coalesce(s.digest, :default) = :f AND (:all OR m.id = ANY(:only))
           AND NOT EXISTS (SELECT 1 FROM notification_delivery d WHERE d.member_id = m.id

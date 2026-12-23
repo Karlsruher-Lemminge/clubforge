@@ -33,7 +33,8 @@ def db_is_rudel_admin(conn: Connection, m: UUID, rudel_id: UUID | None) -> bool:
 
 
 def db_is_club_admin(conn: Connection, m: UUID) -> bool:
-    return bool(conn.execute(text("SELECT 1 FROM member WHERE id = :m AND is_club_admin AND status = 'active'"),
+    return bool(conn.execute(text("SELECT 1 FROM member WHERE id = :m AND is_club_admin AND status = 'active' "
+                                  "AND app_deletion_at IS NULL"),
                              {"m": m}).first())
 
 
@@ -97,7 +98,13 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           # Google-Kalender-Abgleich (Migration 0029): nur Vereins-Admins, nie im Sync
           *GCAL_TABLES,
           # Terminvorschau offener Gruppen (Migration 0032)
-          "event_preview"]
+          "event_preview",
+          # Anwesenheit (Migration 0051); die Zahlen gelöschter Einträge nur auf dem Server
+          "attendance", "attendance_total", "attendance_withdrawn",
+          # Sperreinträge gelöschter App-Konten (Migration 0050): nur Vereins-Admins, nie im Sync
+          "app_account_block"]
+# Was der Sync von einem ausgeblendeten Bild verrät (Migration 0049): nichts über die Datei
+HELD_COLUMNS = {"id", "owner_type", "owner_id", "kind", "sort", "created_by", "created_at", "review_state"}
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery", "plugin",
                             "plugin_version"]
 
@@ -266,6 +273,19 @@ class Visibility:
         c = self.ds.rows["commitment"][cid]
         return c["member_id"] == m or self.participants(m, c["occurrence_id"])
 
+    def manages_attendance(self, m: UUID, oid: UUID) -> bool:
+        """Anwesenheit abhaken, Einträge anderer sehen (F-RSVP-06): Verantwortliche des Termins, auch abweichende,
+        und Vereins-Admins, wenn sie den Termin sehen; ein gelöschtes Event hat keine Verantwortlichen mehr
+        (cf_attendance_audience)."""
+        eid = self.ds.rows["occurrence"][oid]["event_id"]
+        live = self.ds.rows["event"][eid]["deleted_at"] is None
+        responsible = live and (m in self.responsibles[eid] or oid in self.occ_responsible[m])
+        return responsible or (self.is_club_admin(m) and self.occurrence(m, oid))
+
+    def attendance(self, m: UUID, aid: UUID) -> bool:
+        a = self.ds.rows["attendance"][aid]
+        return a["member_id"] == m or self.manages_attendance(m, a["occurrence_id"])
+
     def conversation(self, m: UUID, cid: UUID) -> bool:
         """F-CHAT-01: Kanal und Thema wie das Rudel, Event-Chat wie der Termin, Direktnachricht nur Beteiligte."""
         c = self.ds.rows["conversation"][cid]
@@ -393,7 +413,8 @@ class Visibility:
         an Verein, Gruppe und Termin."""
         r = self.ds.rows
         me, c = r["member"].get(m), self._manifest(pid).get("collections", {}).get(collection)
-        if c is None or c["owner"] != owner_type or not me or me["status"] != "active" or me["app_blocked_at"]:
+        if c is None or c["owner"] != owner_type or not me or me["status"] != "active" or me["app_blocked_at"] \
+                or me["app_deletion_at"]:
             return False
         create, club = right == "create", self.is_club_admin(m)
         rights, named, known = set(c["read" if right == "read" else "write"]), named or create, named
@@ -444,7 +465,18 @@ class Visibility:
 
     # --- Anhänge und Strecken (Migration 0022): wie ihr Besitzer
 
+    def attachment_held(self, aid: UUID) -> bool:
+        """Gemeldetes oder noch nicht freigegebenes Bild (`attachment.review_state`, Migration 0049)."""
+        return self.ds.rows["attachment"][aid]["review_state"] != "ok"
+
     def attachment(self, m: UUID, aid: UUID) -> bool:
+        """Zeile und Datei: wer den Besitzer sieht; ausgeblendete Bilder nur, wer sie hochgeladen hat. Prüfende lesen
+        sie über die Prüfansicht (`cf_reported_attachments`, `cf_pending_images`), nicht per RLS."""
+        if self.attachment_held(aid) and self.ds.rows["attachment"][aid]["created_by"] != m:
+            return False
+        return self.attachment_owner(m, aid)
+
+    def attachment_owner(self, m: UUID, aid: UUID) -> bool:
         """F-EVT-10, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04: sichtbar, wer den Besitzer sieht; Profilbilder alle."""
         a = self.ds.rows["attachment"][aid]
         o = a["owner_id"]
@@ -457,18 +489,20 @@ class Visibility:
                 return self.message(m, o)
             case "news_post":
                 return self.news(m, o)
-        return True  # member: Profilbild wie das Verzeichnis
+        x = self.ds.rows["member"][o]  # Profilbild: wie das Verzeichnis, nicht nach Austritt oder in der Bedenkzeit
+        return o == m or (x["status"] == "active" and x["app_deletion_at"] is None)
 
-    def attachment_synced(self, aid: UUID, vis: dict, occs: set, msgs: set) -> bool:
+    def attachment_synced(self, m: UUID, aid: UUID, occs: set, msgs: set) -> bool:
         """Im Sync wie der Besitzer: Events ohne Fenster, Termine im Fenster oder mit eigener Zusage, Nachrichten im
-        Fenster, Neuigkeiten und Profilbilder immer."""
+        Fenster, Neuigkeiten und Profilbilder immer. Ausgeblendete Bilder kommen für alle als Platzhalter an
+        (HELD_COLUMNS), auch für die hochladende Person."""
         a = self.ds.rows["attachment"][aid]
         match a["owner_type"]:
             case "occurrence":
                 return a["owner_id"] in occs
             case "message":
                 return a["owner_id"] in msgs
-        return aid in vis["attachment"]
+        return self.attachment_owner(m, aid)
 
     # --- Verzeichnis und Profil (F-MEM)
 
@@ -489,9 +523,11 @@ class Visibility:
                    for x in self.ds.rows["club_setting"].values())
 
     def is_listed(self, m: UUID) -> bool:
-        """Für andere sichtbar: aktiv und schon angemeldet oder der Verein verbirgt niemanden (`member.listed`)."""
+        """Für andere sichtbar: aktiv, App-Konto nicht gelöscht (Migration 0050) und schon angemeldet oder der Verein
+        verbirgt niemanden (`member.listed`)."""
         x = self.ds.rows["member"][m]
-        return self.is_active(m) and (x["first_login_at"] is not None or not self.hidden_until_login())
+        return self.is_active(m) and x["app_deletion_at"] is None and (
+            x["first_login_at"] is not None or not self.hidden_until_login())
 
     @staticmethod
     def project_field(field_name: str, value):
@@ -589,6 +625,10 @@ class Visibility:
             "occurrence": {i for i in r["occurrence"] if self.occurrence(m, i)},
             "occurrence_stats": {i for i in r["occurrence_stats"] if self.occurrence(m, i)},
             "commitment": {i for i in r["commitment"] if self.commitment(m, i)},
+            "attendance": {i for i in r["attendance"] if self.attendance(m, i)},
+            "attendance_total": {i for i in r["attendance_total"] if self.manages_attendance(m, i)},
+            "attendance_withdrawn": {i for i, w in r["attendance_withdrawn"].items()
+                                     if self.manages_attendance(m, w["occurrence_id"])},
             "conversation": {i for i in r["conversation"] if self.conversation(m, i)},
             "message": {i for i in r["message"] if self.message(m, i)},
             "message_reaction": {i for i, x in r["message_reaction"].items() if self.message(m, x["message_id"])},
@@ -638,6 +678,7 @@ class Visibility:
             "rules_acceptance": {i for i, x in r["rules_acceptance"].items() if x["member_id"] == m},
             "audit_log": set(r["audit_log"]) if self.is_club_admin(m) else set(),
             **{t: set(r[t]) if self.is_club_admin(m) else set() for t in GCAL_TABLES},
+            "app_account_block": set(r["app_account_block"]) if self.is_club_admin(m) else set(),
             "news_post": {i for i in r["news_post"] if self.news(m, i)},
             "news_post_rudel": {i for i, x in r["news_post_rudel"].items() if self.news(m, x["news_post_id"])},
             "news_reaction": {i for i, x in r["news_reaction"].items() if self.news(m, x["news_post_id"])},
@@ -665,7 +706,8 @@ class Visibility:
         - Verzeichnis: alle aktiven Mitglieder, je nach Verein nur die schon angemeldeten (`member.listed`, `member` und
           `sync_member_public`); Profilfelder anderer nur über die
           Projektionen, die Rohtabelle nur für die Person selbst;
-        - App-Sperre (`member.app_blocked_at`, Migration 0021) oder nicht mehr aktiv: gar nichts.
+        - App-Sperre (`member.app_blocked_at`, Migration 0021), gelöschtes App-Konto
+          (`app_deletion_at`, Migration 0050) oder nicht mehr aktiv: gar nichts.
         """
         r = self.ds.rows
         vis = self.visible(m)
@@ -690,6 +732,9 @@ class Visibility:
             "occurrence_stats": {i for i in vis["occurrence_stats"] if i in occs},
             "commitment": {i for i in vis["commitment"]
                            if r["commitment"][i]["member_id"] == m or r["commitment"][i]["occurrence_id"] in occs},
+            # Anwesenheit im Fenster des Termins, die eigene immer (Stream me); attendance_total nie
+            "attendance": {i for i in vis["attendance"] if r["attendance"][i]["member_id"] == m
+                           or r["occurrence"][r["attendance"][i]["occurrence_id"]]["in_window"]},
             "conversation": vis["conversation"],
             "message": msgs,
             "message_reaction": {i for i in vis["message_reaction"] if r["message_reaction"][i]["message_id"] in msgs},
@@ -739,9 +784,11 @@ class Visibility:
                                  if r["extension_record"][i]["owner_type"] != "occurrence"
                                  or r["extension_record"][i]["owner_id"] in occs},
             "extension_record_own": vis["extension_record_own"],
-            "attachment": (atts := {i for i in vis["attachment"] if self.attachment_synced(i, vis, occs, msgs)}),
+            "attachment": (atts := {i for i in r["attachment"] if self.attachment_synced(m, i, occs, msgs)}),
             "route": {i for i in vis["route"] if r["route"][i]["attachment_id"] in atts},
         }
-        if r["member"][m]["app_blocked_at"] is not None or r["member"][m]["status"] != "active":
-            return {t: set() for t in out}  # App-Sperre und Austritt: `me_ok` an jeder Abfrage der sync-config
+        me = r["member"][m]
+        if me["app_blocked_at"] is not None or me["app_deletion_at"] is not None or me["status"] != "active":
+            # App-Sperre, gelöschtes App-Konto und Austritt: `me_ok` an jeder Abfrage der sync-config
+            return {t: set() for t in out}
         return out

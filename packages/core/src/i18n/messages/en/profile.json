@@ -16,7 +16,7 @@
   "exportOpenHint": "Everything the app has stored about you, as a ZIP file.",
   "privacyHint": "Which data the club processes in the app and which rights you have.",
   "deleteOpen": "Delete account and data",
-  "deleteOpenHint": "How deletion works through the club; a request to the admins.",
+  "deleteOpenHint": "Delete it yourself, or ask the club to do it.",
   "intro": "See the introduction again",
   "introHint": "Display name, joining, notifications, email digest, and calendar in a few steps.",
   "aboutOpen": "About the app",
@@ -229,7 +229,6 @@
     "withdrawn": "withdrawn"
   },
   "delete": {
-    "how": "How it works",
     "body1": "Your account belongs to your membership in the club. It is deleted when the club removes you: access ends immediately, and after 30 days your name, profile, addresses, settings, groups, future RSVPs and rides, and the sign-in account are removed. Messages stay, without your name.",
     "body2": "The request below tells the club admins. You can download your data first.",
     "more": "More about this",

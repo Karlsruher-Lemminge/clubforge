@@ -1,0 +1,22 @@
+{
+  "title": "Attendance",
+  "intro": "Who was there? Only the people responsible, club admins and the person concerned can see this.",
+  "summary": "{present} present, {absent} absent, {open} open",
+  "until": "Can be changed until {day}.",
+  "closed": "New entries are not possible right now. Existing ones can be changed or withdrawn; what you withdraw cannot be entered again.",
+  "markPresent": "{name}: present",
+  "markAbsent": "{name}: absent",
+  "added": "did not sign up",
+  "guests": {
+    "one": "1 guest signed up",
+    "other": "{count} guests signed up"
+  },
+  "add": "Add a person",
+  "addPlaceholder": "Search by name",
+  "addName": "Add {name}",
+  "noHit": "Nobody found.",
+  "empty": "Nobody on the list yet.",
+  "minePresent": "Recorded: you were there.",
+  "mineAbsent": "Recorded: you were not there.",
+  "archived": "Attendance: {present} present, {absent} absent"
+}

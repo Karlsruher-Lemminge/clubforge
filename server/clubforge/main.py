@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from . import (
+    app_account,
     archive,
     auth,
     auth_providers,
@@ -22,6 +23,7 @@ from . import (
     files,
     gcal,
     ical,
+    image_approval,
     integrations,
     keys,
     login_broker,
@@ -39,6 +41,7 @@ from . import (
     search,
     version,
     webapp,
+    wordfilter,
 )
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION, settings
@@ -141,6 +144,8 @@ app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
+app.include_router(image_approval.router)
+app.include_router(wordfilter.router)
 app.include_router(integrations.router)
 app.include_router(plugin_admin.router)
 app.include_router(plugin_api.router)
@@ -162,6 +167,7 @@ app.include_router(privacy.router)
 app.include_router(plugin_bridge.router)
 app.include_router(plugin_bridge.me_router)
 app.include_router(plugin_serve.router)
+app.include_router(app_account.router)
 # Versionen im Einsatz und Fehlerberichte
 app.include_router(diagnose.router)
 

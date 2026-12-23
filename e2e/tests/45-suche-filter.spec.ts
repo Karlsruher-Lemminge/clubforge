@@ -73,6 +73,8 @@ test('Suche am Desktop: Filter links, Vorschau rechts, ↑ ↓ und Enter', async
     await expect(preview).toContainText(/kontrollwort/i, { timeout: 30_000 });
     // Ein Klick wählt nur, öffnet nicht
     const hits = page.locator('[data-testid="search-local"], [data-testid="search-server"]').getByTestId('search-hit');
+    // Erst wenn die Treffer vom Gerät da sind, stehen die Plätze fest; ein Klick davor hat unten seinen eigenen Test
+    await expect(page.getByTestId('search-local').getByTestId('search-hit').nth(1)).toBeVisible({ timeout: 30_000 });
     await hits.nth(1).click();
     await expect(page).toHaveURL(/\/suche/);
     await expect(hits.nth(1)).toHaveAttribute('aria-selected', 'true');
@@ -82,5 +84,50 @@ test('Suche am Desktop: Filter links, Vorschau rechts, ↑ ↓ und Enter', async
     await expect(page).toHaveURL(/\/chats\/[^?]+\?m=/);
   } finally {
     await ctx.close();
+  }
+});
+
+/**
+ * War der Server schneller als das Gerät, rückt ein schon gewählter Treffer nach „Auf diesem Gerät“, womöglich hinter die
+ * ersten drei. Hier kommt er sicher erst danach aufs Gerät: Die Nachrichten rutschen nach dem Klick ins Sync-Fenster.
+ */
+test('Suche am Desktop: Die Auswahl bleibt, wenn der Treffer nachträglich aufs Gerät kommt', async ({ browser }) => {
+  const word = `Auswahlwort${Date.now().toString(36)}`;
+  const rows = await ownerSql<{ id: string }>(
+    `INSERT INTO message (id, conversation_id, author_id, body, created_at, in_window)
+     SELECT gen_random_uuid(), c.id, m.id, $2 || ' Nr. ' || n, now() - interval '200 days', false
+       FROM member m CROSS JOIN generate_series(1, 5) n
+       CROSS JOIN LATERAL (SELECT c.id FROM conversation_participant p JOIN conversation c ON c.id = p.conversation_id
+                            WHERE p.member_id = m.id AND c.kind = 'channel' ORDER BY c.id LIMIT 1) c
+      WHERE m.email = $1 RETURNING id`,
+    [PERSONAS.mia, word],
+  );
+  const ids = rows.map((r) => r.id);
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  try {
+    await page.goto('/suche');
+    await page.getByTestId('search-input').fill(word);
+    const second = page.getByTestId('search-server').getByTestId('search-hit').nth(1);
+    await expect(second).toBeVisible({ timeout: 30_000 });
+    const label = (await second.innerText()).match(/Nr\. \d/)![0];
+    await second.click();
+    const preview = page.getByTestId('search-preview');
+    await expect(preview).toContainText(label);
+    // Der gewählte ist auf dem Gerät der älteste und stünde dort hinter den ersten drei
+    await ownerSql(
+      `UPDATE message SET in_window = true, created_at = now() - CASE WHEN body LIKE '%' || $2 THEN interval '9 days' ELSE interval '2 days' END
+        WHERE id = ANY($1)`,
+      [ids, label],
+    );
+    const chosen = page.getByTestId('search-local').getByTestId('search-hit').filter({ hasText: label });
+    await expect(page.getByTestId('search-local').getByTestId('search-hit').first()).toBeVisible({ timeout: 60_000 });
+    await expect(chosen).toHaveAttribute('aria-selected', 'true');
+    await expect(preview).toContainText(label);
+    // Ein neuer Begriff beginnt wieder beim ersten Treffer
+    await page.getByTestId('search-input').fill(`${word} Nr`);
+    await expect(page.getByTestId('search-local').getByTestId('search-hit').first()).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+  } finally {
+    await ctx.close();
+    await ownerSql('DELETE FROM message WHERE id = ANY($1)', [ids]);
   }
 });

@@ -38,6 +38,7 @@ SESSION_COOKIE = "__Host-cf_session"
 # Name bis 0.7. 0.8 liest es und schreibt es um, 0.9 nimmt es nicht mehr an; bis dahin gilt der Schutz nur halb.
 LEGACY_SESSION_COOKIE = "cf_session"
 OIDC_COOKIE = "cf_oidc"
+APP_DELETION_GRACE = timedelta(days=30)  # Bedenkzeit, wie lifecycle.ANONYMIZE_AFTER
 IDT_COOKIE = "cf_idt"  # `<weg>|<ID-Token>` als id_token_hint fürs Abmelden beim Anbieter (nur Web, HttpOnly)
 
 
@@ -95,6 +96,10 @@ def create_session(member_id: UUID, kind: str, device: str | None = None, platfo
 class Principal:
     member_id: UUID
     session_id: UUID
+    # App-Konto gelöscht, 30 Tage Bedenkzeit (Migration 0050): Die Sitzung taugt nur zum Wiederherstellen (`current`)
+    app_deletion_at: datetime | None = None
+    # App-Sperre: Die Sitzung taugt nur dazu, das App-Konto zu löschen (`current`)
+    app_blocked: bool = False
 
 
 def _load_session(raw: str, rotate: bool, client: dict | None = None,
@@ -111,7 +116,7 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None,
     fail: Problem | None = None
     with tx() as conn:
         s = conn.execute(
-            text("""SELECT s.*, m.status AS member_status, m.app_blocked_at
+            text("""SELECT s.*, m.status AS member_status, m.app_blocked_at, m.app_deletion_at
                     FROM session s JOIN member m ON m.id = s.member_id
                     WHERE s.id = :id FOR UPDATE OF s"""), {"id": sid}
         ).one_or_none()
@@ -132,7 +137,8 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None,
             fail = Problem(401, "session_expired")
         elif s.member_status != "active":
             revoke_reason = "member_inactive"
-        elif s.app_blocked_at is not None:
+        elif s.app_blocked_at is not None and s.created_at <= s.app_blocked_at:
+            # nur Sitzungen von vor der Sperre; wer sich danach anmeldet, kann noch das App-Konto löschen
             revoke_reason = "app_blocked"
         if revoke_reason:
             # Widerruf wird festgeschrieben, bevor der Fehler die Anfrage beendet
@@ -154,7 +160,7 @@ def _load_session(raw: str, rotate: bool, client: dict | None = None,
             elif touch:
                 conn.execute(text(f"UPDATE session SET {seen}, last_used_at = now(), expires_at = :exp WHERE id = :id"),
                              params)
-            principal = Principal(s.member_id, sid)
+            principal = Principal(s.member_id, sid, s.app_deletion_at, s.app_blocked_at is not None)
     if fail is not None:
         raise fail
     return principal, new_raw
@@ -224,14 +230,18 @@ def clear_session_cookies(resp: Response) -> None:
         resp.delete_cookie(name, path="/", secure=True, httponly=True, samesite="lax")
 
 
-def session_active(sid: UUID) -> bool:
+def session_principal(sid: UUID) -> Principal | None:
+    """Zu wem eine gültige Sitzung gehört, sonst None."""
     with tx() as conn:
-        return bool(conn.execute(
-            text("""SELECT 1 FROM session s JOIN member m ON m.id = s.member_id
+        r = conn.execute(
+            text("""SELECT s.member_id, m.app_deletion_at, m.app_blocked_at IS NOT NULL AS blocked
+                    FROM session s JOIN member m ON m.id = s.member_id
                     WHERE s.id = :id AND s.revoked_at IS NULL AND m.status = 'active'
-                      AND m.app_blocked_at IS NULL AND s.expires_at > now() AND s.max_expires_at > now()"""),
+                      AND (m.app_blocked_at IS NULL OR s.created_at > m.app_blocked_at)
+                      AND s.expires_at > now() AND s.max_expires_at > now()"""),
             {"id": sid}
-        ).first())
+        ).first()
+    return Principal(r.member_id, sid, r.app_deletion_at, r.blocked) if r else None
 
 
 # ---------------------------------------------------------------- Access-Tokens
@@ -258,8 +268,8 @@ def verify_access_token(token: str) -> Principal:
         raise Problem(401, "token_expired") from None
     except jwt.PyJWTError as e:
         raise Problem(401, "invalid_token", str(e)) from None
-    p = Principal(UUID(claims["sub"]), UUID(claims["sid"]))
-    if not session_active(p.session_id):
+    p = session_principal(UUID(claims["sid"]))
+    if p is None or p.member_id != UUID(claims["sub"]):
         raise Problem(401, "session_revoked")
     return p
 
@@ -285,10 +295,12 @@ def no_trace(request: Request) -> None:
     request.state.no_trace = True
 
 
-def current(request: Request, authorization: Annotated[str | None, Header()] = None,
+def current_any(request: Request, authorization: Annotated[str | None, Header()] = None,
             x_cf_csrf: Annotated[str | None, Header()] = None) -> Principal:
     """Bearer-Token (App) oder Sitzungs-Cookie (Web). Schreibende Cookie-Anfragen brauchen den
-    Header X-CF-CSRF, den ein fremder Ursprung ohne CORS nicht setzen kann."""
+    Header X-CF-CSRF, den ein fremder Ursprung ohne CORS nicht setzen kann. Nimmt auch Sitzungen gelöschter und
+    gesperrter App-Konten an: nur für Token, Abmelden, Löschen und Wiederherstellen (Positivliste in
+    test_app_account.py), alles andere nimmt `current`."""
     if authorization and authorization.lower().startswith("bearer "):
         return verify_access_token(authorization[7:])
     raw = session_cookie(request)
@@ -298,6 +310,17 @@ def current(request: Request, authorization: Annotated[str | None, Header()] = N
         principal, _ = _load_session(raw, rotate=False, touch=not getattr(request.state, "no_trace", False))
         return principal
     raise Problem(401, "unauthenticated")
+
+
+AnyPrincipal = Annotated[Principal, Depends(current_any)]
+
+
+def current(p: AnyPrincipal) -> Principal:
+    if p.app_deletion_at is not None:
+        raise Problem(403, "app_deletion_pending", "Dein App-Konto ist gelöscht. Du kannst es noch wiederherstellen.")
+    if p.app_blocked:
+        raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
+    return p
 
 
 CurrentPrincipal = Annotated[Principal, Depends(current)]
@@ -321,6 +344,18 @@ class TokenOut(BaseModel):
     expires_at: int
     member_id: str
     endpoint: str
+    # App-Konto gelöscht: Tag der endgültigen Löschung; die App zeigt dann nur „Konto wiederherstellen?“
+    account_delete_at: datetime | None = None
+    # App-Sperre: Die App zeigt nur den Hinweis und „App-Konto löschen“
+    account_blocked: bool = False
+
+
+def account_state(p: Principal) -> dict:
+    return {"account_delete_at": account_delete_at(p), "account_blocked": p.app_blocked}
+
+
+def account_delete_at(p: Principal) -> datetime | None:
+    return p.app_deletion_at + APP_DELETION_GRACE if p.app_deletion_at else None
 
 
 @router.get("/token")
@@ -330,7 +365,7 @@ def token(request: Request, response: Response, authorization: Annotated[str | N
     abgegriffenen Access-Token eine endlose Kette neuer machen (die App erneuert über /refresh). Die Web-App nennt dabei
     ihre Version, wie die Apps beim Refresh. Weil das Web hier bei jedem Start vorbeikommt, bekommt ein Browser mit dem
     alten Cookie an dieser Stelle das neue; bei zwei verschiedenen alten nicht, sonst würde ein untergeschobenes
-    dauerhaft. Welche Sitzung gilt, entscheidet wie in `current` allein `session_cookie`."""
+    dauerhaft. Welche Sitzung gilt, entscheidet wie in `current_any` allein `session_cookie`."""
     if authorization and authorization.lower().startswith("bearer "):
         raise Problem(403, "cookie_required", "Neue Zugangstoken gibt es nur mit der Sitzung im Browser")
     raw = session_cookie(request)
@@ -341,7 +376,8 @@ def token(request: Request, response: Response, authorization: Annotated[str | N
     if SESSION_COOKIE not in request.cookies and len(old := _legacy_cookies(request)) == 1:
         set_session_cookie(response, old[0])
     t, exp = issue_access_token(p)
-    return TokenOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url)
+    return TokenOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url,
+                    **account_state(p))
 
 
 class NativeSessionOut(TokenOut):
@@ -363,11 +399,11 @@ def refresh(body: RefreshIn) -> NativeSessionOut:
     assert new_raw is not None
     t, exp = issue_access_token(p)
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url,
-                            refresh_token=new_raw)
+                            refresh_token=new_raw, **account_state(p))
 
 
 @router.post("/logout")
-def logout(request: Request, p: CurrentPrincipal) -> Response:
+def logout(request: Request, p: AnyPrincipal) -> Response:
     with tx() as conn:
         conn.execute(text("UPDATE session SET revoked_at = now(), revoked_reason = 'logout' WHERE id = :id"),
                      {"id": p.session_id})

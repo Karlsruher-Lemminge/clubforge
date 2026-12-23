@@ -1,5 +1,5 @@
 /** Profil › Meine Meldungen (F-CHAT-08 AK7): eigene Meldungen mit Stand und Ergebnis, ohne Details zu Maßnahmen. */
-import { dateLocale, fmtDay, reportStatusText } from '@clubforge/core';
+import { dateLocale, fmtDay, reportStatusText, reportWithoutReviewer } from '@clubforge/core';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { FS } from '../../src/ui/fonts';
 import { FileText, type IconType, MessageCircle, Newspaper, Paperclip, User } from '../../src/ui/icons';
 import { Button, DetailScreen, EmptyState, Tag, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
+import { NoReviewerHint } from '../../src/ui/report';
 import { useTheme } from '../../src/ui/theme';
 
 type Tr = ReturnType<typeof useI18n>['t'];
@@ -50,10 +51,11 @@ export default function MyReports() {
                   </View>
                   <Tag
                     testID="my-report-status"
-                    label={reportStatusText(r.status, r.outcome, locale)}
+                    label={reportStatusText(r.status, r.outcome, locale, r.decidable)}
                     tone={!done ? 'signal' : r.status === 'actioned' ? 'chip' : 'outline'}
                   />
                 </View>
+                {reportWithoutReviewer(r.status, r.decidable) ? <NoReviewerHint /> : null}
               </Panel>
             );
           })

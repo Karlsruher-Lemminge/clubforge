@@ -20,7 +20,7 @@ import { Image, Modal, Platform, Pressable, View, type ViewStyle } from 'react-n
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-context';
-import type { AttachmentRow, Staged, Uploads } from '../attachments';
+import { type AttachmentRow, isHeld, isWaiting, type Staged, type Uploads } from '../attachments';
 import { useReportedTargets } from '../data';
 import { canPickFiles, openUrl } from '../files';
 import { useErrorText, useI18n } from '../i18n';
@@ -50,9 +50,14 @@ const GALLERY_GAP = 8;
 
 // ------------------------------------------------------------------------------------------------- Bilder
 
-/** Bild eines Anhangs in einer Variante; solange die URL fehlt, ein ruhiger Platzhalter. */
-export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick<AttachmentRow, 'id' | 'name'>; variant: 'preview' | 'full' | '128' | '512'; style: ViewStyle; resizeMode?: 'cover' | 'contain' }) {
+/**
+ * Bild eines Anhangs in einer Variante; solange die URL fehlt, ein ruhiger Platzhalter. Bilder heißen in der App überall
+ * nur „Bild“: Ist eines gemeldet, fehlt der Dateiname in der eigenen Zeile, und der Unterschied verriete die Meldung.
+ */
+export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick<AttachmentRow, 'id' | 'name' | 'kind'>; variant: 'preview' | 'full' | '128' | '512'; style: ViewStyle; resizeMode?: 'cover' | 'contain' }) {
   const t = useTheme();
+  const { t: tr } = useI18n();
+  const name = att.kind === 'image' ? tr('moderation.image') : att.name;
   const { url, failed } = useFileUrl(att.id, variant);
   if (!url)
     return (
@@ -60,7 +65,7 @@ export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick
         {failed ? <ImageIcon size={24} color={t.muted} strokeWidth={1.6} /> : null}
       </View>
     );
-  return <Image source={{ uri: url }} style={style as never} resizeMode={resizeMode} alt={att.name} accessibilityLabel={att.name} />;
+  return <Image source={{ uri: url }} style={style as never} resizeMode={resizeMode} alt={name} accessibilityLabel={name} />;
 }
 
 export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () => void }) {
@@ -75,7 +80,7 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
       <View testID="image-viewer" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: FS.md }}>
-            {att.name}
+            {tr('moderation.image')}
           </Text>
           <Pressable
             testID="image-viewer-download"
@@ -114,7 +119,7 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
       </View>
       {reporting ? (
         <ReportDialog
-          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: tr('attachments.reportImageNamed', { name: att.name }) }}
+          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: tr('moderation.image') }}
           onClose={() => {
             setReporting(false);
             onClose();
@@ -146,6 +151,7 @@ export function ImageViewerHost({ children }: { children: ReactNode }) {
 export function ImageGallery({ images: all, testID, size = 120 }: { images: AttachmentRow[]; testID?: string; size?: number }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  const me = useMe();
   const host = useContext(ImageViewerContext);
   const [local, setLocal] = useState<AttachmentRow | null>(null); // ohne ImageViewerHost (z. B. außerhalb des Layouts)
   const reported = useReportedTargets('attachment');
@@ -155,19 +161,32 @@ export function ImageGallery({ images: all, testID, size = 120 }: { images: Atta
   return (
     <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP }}>
-        {images.map((a) => (
+        {images.map((a) =>
+          isHeld(a) && a.created_by !== me ? (
+            // Ausgeblendet: Der Server gibt die Datei nicht heraus, deshalb gar nicht erst anfragen
+            <View key={a.id} testID="att-image-held" style={{ width: size, height: size, borderRadius: 10, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 8 }}>
+              <ImageIcon size={24} color={t.muted} strokeWidth={1.6} />
+              <Text style={{ fontSize: FS.sm, color: t.muted, textAlign: 'center' }}>{tr('content.held')}</Text>
+            </View>
+          ) : (
           <Pressable
             key={a.id}
             testID={testID ?? 'att-image'}
             accessibilityRole="imagebutton"
-            accessibilityLabel={a.name}
+            accessibilityLabel={tr('moderation.image')}
             accessibilityHint={tr('attachments.openFull')}
             onPress={() => setOpen(a)}
             style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
           >
             <Photo att={a} variant="preview" style={{ width: size, height: size }} />
+            {isWaiting(a) ? (
+              <Text testID="att-image-held-mine" style={{ width: size, padding: 6, fontSize: FS.xs, color: t.text, backgroundColor: t.surface2 }}>
+                {tr('content.heldMine')}
+              </Text>
+            ) : null}
           </Pressable>
-        ))}
+          ),
+        )}
       </View>
       {local ? <ImageViewer att={local} onClose={() => setLocal(null)} /> : null}
     </>
@@ -197,6 +216,33 @@ function RemoveButton({ att, onError, testID = 'attachment-remove' }: { att: Att
       label={armed ? tr('attachments.removeConfirm') : tr('attachments.remove')}
       onPress={() => (armed ? void remove(att.id).catch(onError) : setArmed(true))}
     />
+  );
+}
+
+/** Bild beim Bearbeiten: kleine Vorschau statt des Dateinamens (siehe `Photo`) und „Entfernen“. */
+export function ImageRemoveRow({ att }: { att: AttachmentRow }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const me = useMe();
+  const errorText = useErrorText();
+  const [problem, setProblem] = useState<unknown>(null);
+  const error = shownProblem(problem, errorText); // z. B. „in Prüfung“ mit Verweis auf die Prüfansicht (409)
+  const hidden = isHeld(att) && att.created_by !== me;
+  return (
+    <View testID="attachment-image-row" style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {hidden ? null : <Photo att={att} variant="preview" style={{ width: 40, height: 40, borderRadius: 4 }} />}
+        <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>
+          {hidden ? tr('content.held') : tr('moderation.image')}
+        </Text>
+        <RemoveButton att={att} onError={setProblem} testID="attachment-remove-image" />
+      </View>
+      {error ? (
+        <Text testID="attachment-image-error" style={{ color: t.danger, fontSize: FS.sm }}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -436,16 +482,7 @@ export function AttachmentBlock({ rows, testIDs, canEdit, compact, imageSize }: 
       {files.map((f) => (
         <FileRow key={f.id} att={f} testID={testIDs?.file} canEdit={canEdit} />
       ))}
-      {canEdit
-        ? images.map((i) => (
-            <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm }}>
-                {i.name}
-              </Text>
-              <RemoveButton att={i} onError={() => undefined} testID="attachment-remove-image" />
-            </View>
-          ))
-        : null}
+      {canEdit ? images.map((i) => <ImageRemoveRow key={i.id} att={i} />) : null}
     </View>
   );
 }
