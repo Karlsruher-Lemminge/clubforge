@@ -487,6 +487,40 @@ def test_reported_message_hides_card_and_image(client, owner, site, rudel):
             c.execute(text("DELETE FROM domain_event WHERE aggregate_id = ANY(:i)"), {"i": ids})
 
 
+@pytest.mark.parametrize("report_first", [True, False])
+def test_card_and_report_at_the_same_time(client, owner, site, rudel, report_first):
+    """Karte und Meldung in zwei offenen Transaktionen: Die zweite wartet, danach trägt die Karte `held`."""
+    site.routes["/a"] = (200, {}, page("<title>Seite</title>"))
+    mid, r = send(client, OLE, channel_of(owner, rudel), f"{site.url}/a")
+    ok(r)
+    card = text("UPDATE message SET link_preview = CAST(:p AS jsonb) WHERE id = :m")
+    report = text("""INSERT INTO report (id, target_type, target_id, target_author_id, reporter_id, reason, scope, snapshot)
+                     VALUES (:id, 'message', :m, :o, :r, 'spam', 'club', '{}')""")
+    rid = uuid7()
+    todo = [(card, {"p": json.dumps({"url": f"{site.url}/a", "title": "Seite", "domain": "x"}), "m": mid}),
+            (report, {"id": rid, "m": mid, "o": OLE, "r": MIA})]
+    if report_first:
+        todo.reverse()
+
+    def second() -> None:
+        with owner.begin() as c:
+            if report_first:  # wie `_store`; die Meldung sperrt selbst
+                c.execute(text("SELECT 1 FROM message WHERE id = :m FOR UPDATE"), {"m": mid})
+            c.execute(*todo[1])
+
+    try:
+        with owner.begin() as c:
+            c.execute(*todo[0])
+            t = threading.Thread(target=second)
+            t.start()
+            time.sleep(0.5)
+        t.join(10)
+        assert not t.is_alive() and preview_of(owner, mid)["held"] is True
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM report WHERE id = :i"), {"i": rid})
+
+
 def test_word_filter_drops_the_card(client, owner, site, rudel):
     """Gesperrte Wörter auf der fremden Seite: keine Karte, die Nachricht mit dem Link bleibt."""
     conv = channel_of(owner, rudel)

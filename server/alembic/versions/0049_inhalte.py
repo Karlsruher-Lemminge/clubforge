@@ -210,6 +210,8 @@ BEGIN
                 ELSE i.owner_type = r.target_type AND i.owner_id = r.target_id END) x
   WHERE a.id = x.id AND a.review_state <> x.state;
   IF r.target_type = 'message' THEN  -- `held` rechnet message_link_preview_held aus
+    -- Sperre: Trägt der Worker gerade die Karte ein, sieht sonst keine der beiden Transaktionen die andere
+    PERFORM 1 FROM message WHERE id = r.target_id FOR UPDATE;
     UPDATE message SET link_preview = link_preview, updated_at = now()
     WHERE id = r.target_id AND link_preview->>'title' IS NOT NULL;
   END IF;
