@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ClubforgeConnector, MAX_SERVER_ERRORS, ownHeaders, rejectedDraft, shouldRetry, WrongMemberError } from './connector';
 import { diag } from './diag-log';
+import { testDb } from './test-db';
 
 describe('Connector', () => {
   it('rettet den Text einer vom Wortfilter abgelehnten Nachricht, sonst nichts', () => {
@@ -52,6 +53,36 @@ describe('Senden aus einer verborgenen Seite', () => {
     expect(await send(undefined)).toBeFalsy();
     // Der Browser lehnt keepalive über 64 KB ab
     expect(await send('hidden', JSON.stringify({ body: 'ä'.repeat(40_000) }))).toBeFalsy();
+  });
+});
+
+describe('Seite zwischen Ergebnis und Abhaken neu geladen', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    diag.reset();
+  });
+
+  it('hakt den Command beim nächsten Versuch ab, statt an seinem Ergebnis zu scheitern', async () => {
+    const { db, all, insert } = testDb();
+    const payload = '{"id":"m","conversation_id":"c","body":"Text"}';
+    insert('pending_command', { id: 'k', target_id: 'm' });
+    vi.stubGlobal('fetch', async () => new Response('{"code":"blocked_word"}', { status: 422 }));
+    const auth = { apiBase: '', getToken: async () => null, headers: async () => ({}), onSessionRevoked: () => undefined };
+    let queued = true;
+    let killed = true;
+    const complete = async () => {
+      if (killed) throw new Error('Seite weg');
+      queued = false;
+    };
+    const next = async () => (queued ? { crud: [{ id: 'k', table: 'command_queue', opData: { name: 'message.send', payload } }], complete } : null);
+    const upload = () => new ClubforgeConnector(auth, 'me').uploadData(Object.assign(db, { getNextCrudTransaction: next }) as never);
+    await expect(upload()).rejects.toThrow('Seite weg');
+    await db.writeTransaction((w) => w.execute('DELETE FROM draft')); // inzwischen ins Eingabefeld übernommen
+    killed = false;
+    await upload();
+    expect(queued).toBe(false);
+    expect(all('SELECT id, target_id, ok, code FROM command_result')).toEqual([{ id: 'k', target_id: 'm', ok: 0, code: 'blocked_word' }]);
+    expect(all('SELECT id FROM draft')).toEqual([]);
   });
 });
 

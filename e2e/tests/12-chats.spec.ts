@@ -613,3 +613,37 @@ test('Blockieren: Nachrichten werden zugeklappt, der Server lehnt Direktnachrich
     for (const s of [mia, ole]) await s.ctx.close();
   }
 });
+
+test('Seite nach der Antwort, aber vor dem Abhaken neu geladen: Die Warteschlange bleibt nicht hängen', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  try {
+    type Db = { execute(q: string, p?: unknown[]): Promise<unknown>; getAll(q: string): Promise<{ n: number }[]> };
+    await page.addInitScript(() => ((window as unknown as { __CF_DEBUG?: boolean }).__CF_DEBUG = true));
+    await page.reload();
+    await openChannel(page, 'Schwimmen Frühgruppe');
+    const sent: string[] = [];
+    // Wie nach dem Neuladen: Das Ergebnis steht schon in der Datenbank, der Command noch in der Warteschlange
+    await page.route('**/api/v1/commands/message.send', async (route) => {
+      const key = route.request().headers()['idempotency-key'];
+      if (!sent.includes(key))
+        await page.evaluate(
+          (id) =>
+            (window as unknown as { __cfdb: Db }).__cfdb.execute(
+              "INSERT INTO command_result (id, name, ok, created_at, seen) VALUES (?, 'message.send', 1, ?, 0)",
+              [id, new Date().toISOString()],
+            ),
+          key,
+        );
+      sent.push(key);
+      await route.continue();
+    });
+    await say(page, `Neu geladen ${stamp()}`);
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect
+      .poll(() => page.evaluate(async () => (await (window as unknown as { __cfdb: Db }).__cfdb.getAll('SELECT count(*) AS n FROM ps_crud'))[0].n), { timeout: 30_000 })
+      .toBe(0);
+    expect(sent).toHaveLength(1);
+  } finally {
+    await ctx.close();
+  }
+});

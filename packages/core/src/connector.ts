@@ -198,6 +198,9 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         if (ok) diag.log('command.sent', { command: name, ms: Date.now() - began });
         else diag.log('command.rejected', { command: name, status: res.status, code });
         await db.writeTransaction(async (w) => {
+          // Zwischen hier und `tx.complete()` neu geladen: Das Ergebnis steht schon da. Ein zweites Einfügen scheiterte bei
+          // jedem Versuch, und die Queue bliebe für immer stehen
+          if (await w.getOptional('SELECT id FROM command_result WHERE id = ?', [op.id])) return;
           if (draft && !(await w.getOptional('SELECT id FROM draft WHERE id = ?', [draft.conversation_id])))
             await w.execute('INSERT INTO draft (id, body, updated_at) VALUES (?, ?, ?)', [draft.conversation_id, draft.body, new Date().toISOString()]);
           const pending = await w.getOptional<{ target_id: string }>('SELECT target_id FROM pending_command WHERE id = ?', [op.id]);

@@ -91,6 +91,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Behoben
 - **Desktop-App:** Änderungen, Uploads und Exporte sperrt die Sicherheitsprüfung der App nicht mehr.
+- **Sync:** Wurde die App genau beim Abschließen einer Änderung neu geladen oder beendet, konnte das Gerät danach nichts
+  mehr senden und empfangen. Betroffene Geräte erholen sich mit dem Update von selbst.
 - **Suche am Desktop:** Ein angeklickter Treffer bleibt ausgewählt, auch wenn weitere Treffer nachgeladen werden. Bisher
   konnte die Auswahl auf den ersten springen.
 - **Update unter Debian und Ubuntu:** `update.sh` bricht nicht mehr beim Übernehmen der Betriebsdateien ab
