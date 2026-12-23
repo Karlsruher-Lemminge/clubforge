@@ -1277,6 +1277,27 @@ def test_anderer_host_bekommt_neue_zugangsdaten(client, slug, via):
     assert "token" not in again and api(client, r["token"], "GET", "/plugin").status_code == 200
 
 
+def test_zugangsdaten_stehen_nur_in_der_antwort(client, owner, slug):
+    """Im Klartext nirgends gespeichert, und kein Zwischenspeicher hebt die Antwort auf."""
+    ok(upload(client, calendar(slug)), 201)
+    scopes = calendar(slug)["scopes"]
+    seen = []
+    for method, path, body in (
+            ("POST", "/approve", {"scopes": scopes, "service_url": URL, "groups_bound": True}),
+            ("PATCH", "", {"service_url": "https://umgezogen.example.org"}),
+            ("POST", "/token", {}), ("POST", "/webhook-secret", None)):
+        r = call(client, method, f"/{slug}{path}", **({} if body is None else {"json": body}))
+        assert r.is_success and r.headers.get("cache-control") == "no-store", (method, path)
+        seen += [r.json()[k] for k in ("token", "webhook_secret") if k in r.json()]
+    assert len(seen) == 6
+    with owner.connect() as c:
+        for table in ("audit_log", "command_log", "domain_event", "webhook_delivery", "webhook_subscription",
+                      "service_token", "service_account", "plugin"):
+            for value in seen:
+                assert not c.execute(text(f"SELECT count(*) FROM {table} t WHERE strpos(t::text, :v) > 0"),
+                                     {"v": value}).scalar(), table
+
+
 def test_neuinstallation_zaehlt_alte_datensaetze_nicht(client, owner, slug):
     """Entferntes bleibt 30 Tage als gelöscht für die Geräte stehen, belegt aber keinen Platz mehr."""
     doc = shirts(slug, "1.0.0", True)
