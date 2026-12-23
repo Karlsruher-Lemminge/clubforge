@@ -302,6 +302,7 @@ export interface MessageRow {
   /** JSON, siehe `parseLinkPreview` */
   link_preview: string | null;
   reply_author: string | null;
+  reply_blocked: number;
   pending: number;
   blocked: number;
   reactions: string;
@@ -340,6 +341,7 @@ export interface ChatRow {
   last_deleted_at: string | null;
   last_author_id: string | null;
   last_author: string | null;
+  last_blocked: number;
   /** Arten der Anhänge der letzten Nachricht (Komma-Liste), für die Vorschau ohne Text */
   last_attachment_kinds: string | null;
   /** Kommentare zu einer Neuigkeit: deren Titel */
@@ -550,7 +552,7 @@ export function useMyBlocks() {
 }
 
 export const useEventChatPreview = (conversationId: string) =>
-  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso()]);
+  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null; blocked: number }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso(), useMe()]);
 
 // ---------------------------------------------------------------- Verzeichnis und Profil (F-MEM)
 
@@ -734,6 +736,8 @@ export interface MyReportRow {
   reason: string;
   status: string;
   outcome: string | null;
+  /** 0: gerade kann niemand außer der gemeldeten Person entscheiden */
+  decidable: number | null;
   created_at: string;
   decided_at: string | null;
   target_text: string | null;
@@ -859,8 +863,9 @@ export function useSearchContext(ids: { occurrences: string[]; conversations: st
   const rides = useQuery<SearchRideRow>(Q_SEARCH_RIDES, [JSON.stringify(ids.rides)]).data;
   const files = useQuery<AttachmentRow>(Q_SEARCH_ATTACHMENTS, [JSON.stringify(ids.files)]).data;
   const members = useMemberNames(ids.members).data;
+  const blocks = useMyBlocks().data;
   return useMemo(
-    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members) }),
-    [occ, conv, rides, files, members],
+    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members), blocked: new Set(blocks.map((b) => b.member_id)) }),
+    [occ, conv, rides, files, members, blocks],
   );
 }

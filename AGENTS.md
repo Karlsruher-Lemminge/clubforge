@@ -470,6 +470,13 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   (Anmeldung, Sitzung, Token), im Kalender-Abo und im Sync: **jede** Stream-Abfrage endet auf `auth.user_id() IN me_ok`
   (test_contract.py prüft das). Push und Mail verwirft `delivery._precheck` (Grund `app_blocked`), außer der Mail über
   die Sperre selbst (`moderation_action` mit `APP_BLOCKED_TAG`).
+- Prüfzustand für Bilder (Migration `0049`): `attachment.review_state` setzen nur Trigger und `cf_decide_image`. Die RLS
+  blendet `reported`/`pending` aus, der Sync schickt dafür Platzhalter ohne Dateiangaben (`authz.attachment` gegen
+  `authz.attachment_synced`, `HELD_COLUMNS`). Freigabe: `moderation.image_approval`. Meldungen zählen nur mit
+  `report.decidable` (Worker `refresh_decidable`); ob ein Bild ausgeblendet ist, entscheidet allein `cf_image_reported`.
+  Die hochladende Person bekommt nur `pending` angezeigt, nie eine Meldung. Linkvorschauen gemeldeter Nachrichten tragen
+  `held` (Trigger `message_link_preview_held`).
+- Neue Freitextfelder, die andere sehen, rufen im Command `wordfilter.check` auf.
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“

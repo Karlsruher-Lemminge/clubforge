@@ -13,6 +13,8 @@ export interface LinkPreview {
   image?: string;
   w?: number;
   h?: number;
+  /** Nachricht gemeldet (Migration 0049): nur die Autor:in sieht die Karte weiter, ohne Hinweis */
+  held?: true;
 }
 
 const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
@@ -35,5 +37,5 @@ export function parseLinkPreview(json: string | null | undefined, body: string):
   const domain = text(v?.domain);
   if (!v || v.off || !url || !title || !domain || !/^https?:\/\//i.test(url)) return null;
   if (!splitLinks(body).some((x) => x.href === url)) return null;
-  return { url, title, domain, description: text(v.description), site: text(v.site), image: text(v.image), w: size(v.w), h: size(v.h) };
+  return { url, title, domain, description: text(v.description), site: text(v.site), image: text(v.image), w: size(v.w), h: size(v.h), ...(v.held === true ? { held: true as const } : {}) };
 }

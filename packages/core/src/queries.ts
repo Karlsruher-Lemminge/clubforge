@@ -247,6 +247,7 @@ export const Q_MESSAGES = `
          x.mention_ids, x.expires_at, x.system_type, x.link_preview, m.display_name, m.avatar_color,
          CASE WHEN rp.expires_at <= ?4 THEN NULL ELSE rp.body END AS reply_body, rp.deleted_at AS reply_deleted_at,
          rpm.display_name AS reply_author,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = rp.author_id) AS reply_blocked,
          -- Ziel abgelaufen oder gelöscht: lokal abgelaufen, oder in einer Unterhaltung mit Frist nicht (mehr) vorhanden
          (x.reply_to_id IS NOT NULL AND (rp.expires_at <= ?4 OR (rp.id IS NULL AND c.message_ttl IS NOT NULL))) AS reply_gone,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = x.id) AS pending,
@@ -280,6 +281,7 @@ export const Q_CHATS = `
             AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
          lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
          lmm.display_name AS last_author,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = lm.author_id) AS last_blocked,
          (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
@@ -383,7 +385,8 @@ export const Q_TOPICS = `
 
 /** Der Chat zu einem Termin, falls schon einer existiert (Vorschau mit den letzten Nachrichten, F-EVT AK4). */
 export const Q_EVENT_CHAT_PREVIEW = `
-  SELECT x.id, x.body, x.created_at, x.deleted_at, m.display_name
+  SELECT x.id, x.body, x.created_at, x.deleted_at, m.display_name,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = x.author_id) AS blocked
   FROM message x LEFT JOIN member m ON m.id = x.author_id
   WHERE x.conversation_id = ?1 AND x.system_type IS NULL AND ${LIVE('x', '?2')}
   ORDER BY x.created_at DESC LIMIT 3`;
@@ -575,7 +578,7 @@ export const Q_CAN_CREATE_POLL = `
 
 /** Eigene Meldungen mit Ziel und Ergebnis (Profil → Meine Meldungen); Text des Ziels, soweit lokal vorhanden. */
 export const Q_MY_REPORTS = `
-  SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.outcome, r.created_at, r.decided_at,
+  SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.outcome, r.decidable, r.created_at, r.decided_at,
          CASE r.target_type WHEN 'message' THEN (SELECT body FROM message WHERE id = r.target_id)
                             WHEN 'member_profile' THEN (SELECT display_name FROM member WHERE id = r.target_id)
                             WHEN 'news_post' THEN (SELECT title FROM news_post WHERE id = r.target_id)
@@ -597,20 +600,22 @@ export const Q_MY_SANCTIONS = `SELECT id, kind, rudel_id, until, reason, created
 
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
-const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, (SELECT json_group_array(value) FROM ${newsTargets('n')}) AS rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,
+/** `me`: Parameter der eigenen ID; Neuigkeiten blockierter Personen klappt die App zu, außer „Wichtig“ */
+const newsColumns = (me: string) => `n.id, n.title, n.body, n.audience, (SELECT json_group_array(value) FROM ${newsTargets('n')}) AS rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,
   n.published, n.published_at, n.author_id, n.edited_at, n.moderated_at, n.created_at, a.display_name AS author_name, a.avatar_color AS author_color,
   (n.published = 1 AND n.pinned_until > ?2) AS pinned,
   (SELECT group_concat(r.name, ', ') FROM ${newsTargets('n')} j JOIN rudel r ON r.id = j.value) AS rudel_names,
   (SELECT count(*) FROM news_reaction x WHERE x.news_post_id = n.id) AS reaction_count,
   (SELECT count(*) FROM message m JOIN conversation c ON c.id = m.conversation_id
-     WHERE c.kind = 'news' AND c.news_post_id = n.id AND m.deleted_at IS NULL AND m.system_type IS NULL) AS comment_count`;
+     WHERE c.kind = 'news' AND c.news_post_id = n.id AND m.deleted_at IS NULL AND m.system_type IS NULL) AS comment_count,
+  (n.important = 0 AND EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = ${me} AND b.blocked_member_id = n.author_id)) AS blocked`;
 
 /**
  * Startseite (F-HOME AK4, F-NEWS-02 AK1): angeheftete und dazu die neuesten drei nicht angehefteten. „Angeheftet bis“ wertet
- * das Gerät mit ?2 = jetzt aus (reine Anzeige, ohne Folgen für Rechte). ?1 = ich (ungenutzt, für gleiche Parameter).
+ * das Gerät mit ?2 = jetzt aus (reine Anzeige, ohne Folgen für Rechte). ?1 = ich.
  */
 export const Q_NEWS_HOME = `
-  SELECT ${NEWS_COLUMNS}
+  SELECT ${newsColumns('?1')}
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
   WHERE n.published = 1 AND (n.pinned_until > ?2
     OR n.id IN (SELECT id FROM news_post WHERE published = 1 AND (pinned_until IS NULL OR pinned_until <= ?2)
@@ -619,7 +624,7 @@ export const Q_NEWS_HOME = `
 
 /** Feed „Alle Neuigkeiten“: veröffentlichte, neueste zuerst, angeheftete oben; ?3 = Rudel-Filter ('' = alle). */
 export const Q_NEWS_FEED = `
-  SELECT ${NEWS_COLUMNS}
+  SELECT ${newsColumns('?1')}
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
   WHERE n.published = 1 AND (?3 = '' OR EXISTS (SELECT 1 FROM ${newsTargets('n')} j WHERE j.value = ?3))
   ORDER BY pinned DESC, n.published_at DESC
@@ -627,7 +632,7 @@ export const Q_NEWS_FEED = `
 
 /** Eigene Entwürfe und geplante Neuigkeiten (nur die verfassende Person hat sie auf dem Gerät). */
 export const Q_NEWS_DRAFTS = `
-  SELECT ${NEWS_COLUMNS}
+  SELECT ${newsColumns('?1')}
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
   WHERE n.published = 0 AND n.author_id = ?1
   ORDER BY coalesce(n.publish_at, '9999'), n.created_at DESC`;
@@ -639,11 +644,11 @@ export const Q_NEWS_FILTER_RUDEL = `
 
 /** Eine Neuigkeit; ?1 = ID, ?2 = jetzt, ?3 = ich. */
 export const Q_NEWS_POST = `
-  SELECT ${NEWS_COLUMNS},
+  SELECT ${newsColumns('?3')},
          (SELECT json_group_array(json_object('emoji', emoji, 'member_id', member_id)) FROM news_reaction x WHERE x.news_post_id = n.id) AS reactions,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = n.id) AS pending
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
-  WHERE n.id = ?1 AND ?3 = ?3`;
+  WHERE n.id = ?1`;
 
 /**
  * Rudel, in denen ich Neuigkeiten schreiben darf (NEWS_POST, SPEC.md § 4.2; nur als Hinweis, der Server prüft): Rudel-Admin,
@@ -699,7 +704,7 @@ export const Q_EXT_MENU = `
 /** Spalten eines Anhangs samt Strecke (GPX); `pending` > 0, solange `attachment.add` noch nicht beim Server ist. */
 const ATTACHMENT_COLUMNS = `
   a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.size, a.name, a.width, a.height, a.has_preview, a.sort,
-  a.created_by, a.created_at,
+  a.created_by, a.created_at, a.review_state,
   r.id AS route_id, r.name AS route_name, r.status AS route_status, r.distance_m, r.ascent_m, r.descent_m, r.ele_min,
   r.ele_max, r.is_loop, r.start_lat, r.start_lon, r.end_lat, r.end_lon, r.line, r.profile, r.point_count, r.trimmed_m,
   r.had_timestamps AS route_had_timestamps,
@@ -727,13 +732,16 @@ export const Q_ATTACHMENTS_OF_CONVERSATION = `
   WHERE m.conversation_id = ?1
   ORDER BY a.sort, a.created_at`;
 
-/** Profilbilder aller Mitglieder, die eines haben: eine Abfrage für alle Avatare in Listen (F-MEM-04). */
-export const Q_MEMBER_PHOTOS = `SELECT owner_id AS member_id, id FROM attachment WHERE owner_type = 'member' AND kind = 'image' ORDER BY created_at`;
+/** Profilbilder aller Mitglieder, die eines haben: eine Abfrage für alle Avatare in Listen (F-MEM-04); ?1 = ich. Ausgeblendete sieht nur die Person selbst. */
+export const Q_MEMBER_PHOTOS = `
+  SELECT owner_id AS member_id, id FROM attachment
+  WHERE owner_type = 'member' AND kind = 'image' AND (coalesce(review_state, 'ok') = 'ok' OR created_by = ?1) ORDER BY created_at`;
 
-/** Erstes Bild je Neuigkeit für das Vorschaubild auf Karten. */
+/** Erstes Bild je Neuigkeit für das Vorschaubild auf Karten; ?1 = ich. Eigene ausgeblendete bleiben (deren Zeile kommt ohne `has_preview`), sonst verriete die Lücke die Meldung. */
 export const Q_NEWS_THUMBS = `
   SELECT owner_id AS news_post_id, id FROM attachment
-  WHERE owner_type = 'news_post' AND kind = 'image' AND has_preview = 1 ORDER BY sort, created_at`;
+  WHERE owner_type = 'news_post' AND kind = 'image'
+    AND ((has_preview = 1 AND coalesce(review_state, 'ok') = 'ok') OR (created_by = ?1 AND review_state <> 'ok')) ORDER BY sort, created_at`;
 
 // ------------------------------------------------------------------------------------------------- Suche
 

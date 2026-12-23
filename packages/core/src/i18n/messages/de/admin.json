@@ -494,6 +494,8 @@
       "maintenance": "Wartung",
       "notice": "Hinweise",
       "report": "Meldungen",
+      "image": "Bildfreigabe",
+      "word_filter": "Wortfilter",
       "sanction": "Maßnahmen",
       "rules": "Verhaltensregeln",
       "problem_report": "Fehlerberichte",
@@ -507,6 +509,9 @@
       "member_identity": "Verknüpfte Konten"
     },
     "action": {
+      "image_approve": "Bild freigegeben",
+      "image_reject": "Bild abgelehnt",
+      "word_filter_update": "Wortfilter geändert",
       "config_set": "Einstellung gespeichert",
       "config_unset": "Einstellung zurückgesetzt",
       "member_set_roles": "Rollen geändert",

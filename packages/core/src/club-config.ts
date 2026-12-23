@@ -137,9 +137,11 @@ export interface ClubConfig {
   chats?: { dm_history_for_new?: boolean };
   /** Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen, ohne Mails (Standard: beides aus) */
   members?: { hidden_until_login?: boolean; no_mail_until_login?: boolean };
+  /** Bilder erst nach Freigabe (Migration 0049, Standard: aus) */
+  moderation?: { image_approval?: boolean };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -285,6 +287,9 @@ export const dmHistoryForNew = (cfg: ClubConfig): boolean => cfg.chats?.dm_histo
 export const hiddenUntilLogin = (cfg: ClubConfig): boolean => cfg.members?.hidden_until_login === true;
 /** Keine Mails an Mitglieder, die sich noch nie angemeldet haben? (Standard nein) */
 export const noMailUntilLogin = (cfg: ClubConfig): boolean => cfg.members?.no_mail_until_login === true;
+
+/** Bilder in Gruppenkanälen, Neuigkeiten, Terminen und Profilen erst nach Freigabe? (Server: `cf_image_needs_approval`) */
+export const imageApproval = (cfg: ClubConfig): boolean => cfg.moderation?.image_approval === true;
 
 export const DEFAULT_EVENT = { rsvp_deadline_min: null as number | null, waitlist: true, allow_guests: false, reminder_min: 120 };
 

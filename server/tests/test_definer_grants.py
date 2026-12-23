@@ -101,6 +101,9 @@ API_MAY_EXECUTE = {
     "cf_semantic_candidates(text,vector,integer)", "cf_set_app_access(uuid,boolean,text)",
     "cf_set_member_roles(uuid,uuid[])", "cf_visible_event_ids()", "cf_visible_news_ids()",
     "cf_visible_occurrence_ids()",
+    # Nutzerinhalte (0049)
+    "cf_word_filter()", "cf_file_open(uuid,uuid)", "cf_held_image(uuid)", "cf_pending_images()",
+    "cf_decide_image(uuid,boolean)", "cf_report_decidable(text,uuid,uuid)",
 }
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)
 WORKER_NEEDS = {"cf_conversation_readers(uuid)", "cf_occurrence_counts(uuid)", "cf_club_settings()",

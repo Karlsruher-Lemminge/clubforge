@@ -199,7 +199,6 @@
     "removePreview": "Vorschau entfernen",
     "openPreview": "Link öffnen: {title}, {domain}",
     "report": "Melden",
-    "confirmBlock": "Wirklich blockieren?",
     "actions": "Zeigt Antworten und Reaktionen",
     "pollActions": "Aktionen zur Umfrage",
     "reportOf": "Nachricht von {name}",

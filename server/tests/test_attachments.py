@@ -1161,16 +1161,17 @@ def test_raw_headers_block_scripts(monkeypatch):
     from clubforge.main import app
 
     api = TestClient(app)
+    # held: Diese Dateien haben keine Zeile in `attachment`; ohne `held` prüfte /raw sie dort (0049)
     csp = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
     a = SimpleNamespace(id=uuid7(), file_id=fid, kind="gpx", owner_type="message", mime="application/gpx+xml",
                         name="runde.gpx")
-    u = urlsplit(files.file_url(a, "full", False)[0])
+    u = urlsplit(files.file_url(a, "full", False, held=True)[0])
     r = api.get(f"{u.path}?{u.query}")
     assert r.status_code == 200
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["content-security-policy"] == csp
     assert r.headers["content-disposition"].startswith("attachment") and "runde.gpx" in r.headers["content-disposition"]
     img = SimpleNamespace(**{**vars(a), "kind": "image", "mime": "image/webp", "name": "bild.webp"})
-    u = urlsplit(files.file_url(img, "preview", False)[0])
+    u = urlsplit(files.file_url(img, "preview", False, held=True)[0])
     r = api.get(f"{u.path}?{u.query}")
     assert r.status_code == 200 and "content-disposition" not in r.headers
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["content-security-policy"] == csp

@@ -18,7 +18,7 @@ import yaml
 from sqlalchemy import text
 
 from clubforge import club_config
-from clubforge.authz import Dataset, Visibility
+from clubforge.authz import HELD_COLUMNS, Dataset, Visibility
 from clubforge.ids import stable
 
 from .conftest import PERSONAS, POWERSYNC, token_for
@@ -276,6 +276,27 @@ def test_personas_sanity(vis):
     hidden = {i for i, x in rows["ride_passenger"].items() if x["ride_id"] == restricted}
     assert hidden and any(vis.ride(m, restricted) and not any(vis.ride_passenger(m, i) for i in hidden)
                           for m in rows["member"]), "eingeschränkte Teilnehmerliste ohne Fall (seed rides)"
+
+
+def test_held_images_sync_without_file(vis):
+    """Gemeldete und nicht freigegebene Bilder (Migration 0049): Per RLS sieht sie nur, wer sie hochgeladen hat; aufs
+    Gerät kommt für alle anderen und für sie selbst ein Platzhalter, der nichts über die Datei verrät."""
+    rows = vis.ds.rows["attachment"]
+    reported, waits = (stable("seed-attachment", k) for k in ("lager-gemeldet", "abend-wartet"))
+    assert [rows[i]["review_state"] for i in (reported, waits)] == ["reported", "pending"], "Seed fehlt"
+    tom, mia, ada = (PERSONAS[k] for k in ("tom", "mia", "ada"))
+    assert reported in vis.visible(tom)["attachment"] and reported not in vis.visible(mia)["attachment"]
+    assert waits in vis.visible(mia)["attachment"] and waits not in vis.visible(ada)["attachment"]  # auch Admins nicht
+    for m in (tom, mia, ada):
+        data: dict = {}
+        initial_sync(POWERSYNC, token_for(m), data=data)
+        got = data["attachment"]
+        assert str(reported) in got or m == ada, m
+        assert str(waits) in got, m
+        for i, row in got.items():
+            held = vis.attachment_held(UUID(i))
+            assert held == (set(row) <= HELD_COLUMNS), (m, i, sorted(row))
+            assert held or row["file_id"], (m, i)
 
 
 def test_polls_sanity(vis):

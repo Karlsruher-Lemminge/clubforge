@@ -6,7 +6,6 @@
 import {
   addParticipants,
   archiveForMe,
-  blockMember,
   dmHistoryForNew,
   fmtTerms,
   leaveConversation,
@@ -26,13 +25,14 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
-import { type ConversationRow, useConversation, useMemberNames, useMemberSearch, useMyBlocks, useRudel } from '../../src/data';
+import { type ConversationRow, useConversation, useMemberNames, useMemberSearch, useMyBlocks, useProfile, useRudel } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
 import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
+import { BlockDialog } from '../../src/ui/block';
 import { Avatar, Body, Button, HeaderExtras, IconButton, KEYBOARD_SCROLL, Muted, Row, Text, TextField, TextInput } from '../../src/ui/kit';
 import { focusRing, FONT, headerBg, PatchTheme, RADIUS, useCalmPatch, useChoiceLook, useTheme } from '../../src/ui/theme';
 
@@ -252,6 +252,8 @@ function Details({
   const blocks = useMyBlocks();
   const iBlocked = !!other && blocks.data.some((b) => b.member_id === other);
   const armed = folds.leave;
+  const [blocking, setBlocking] = useState(false);
+  const otherName = useProfile(other ?? '').row?.display_name ?? null;
   const ttl = ttlDays(c.message_ttl);
   const level = (c.notify_level ?? 'default') as NotifyLevelChoice;
   const member = people.includes(me);
@@ -270,6 +272,12 @@ function Details({
         </Text>
         <IconButton testID="chat-details-close" icon={X} label={tr('chat.details.close')} onPress={onClose} />
       </View>
+      {blocking && other ? (
+        <BlockDialog
+          request={{ memberId: other, name: otherName, target: { type: 'member_profile', id: other, label: tr('directory.reportLabel', { name: otherName ?? tr('moderation.unknown') }) } }}
+          onClose={() => setBlocking(false)}
+        />
+      ) : null}
 
       {group && member ? <GroupName key={c.id} conversationId={c.id} subject={c.subject} /> : null}
 
@@ -347,7 +355,7 @@ function Details({
             color={iBlocked ? undefined : t.danger}
             label={iBlocked ? tr('chat.menu.unblock') : tr('chat.menu.block')}
             style={{ minHeight: 52, marginTop: 8 }}
-            onPress={() => void (iBlocked ? unblockMember(db, me, other) : blockMember(db, me, other))}
+            onPress={() => (iBlocked ? void unblockMember(db, me, other) : setBlocking(true))}
           />
         ) : null}
         {group && member ? (

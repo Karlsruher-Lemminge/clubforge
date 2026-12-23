@@ -510,7 +510,8 @@ Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden
   - Inhalte in Rudel-Unterhaltungen (Kanal, Thema, Event-Chat von Rudel-Terminen): die Rudel-Admins dieses Rudels.
   - Direktnachrichten, Fahrt-Chats, Neuigkeiten, Profile und Event-Chats vereinsweiter Termine: die Vereins-Admins.
   - Richtet sich die Meldung gegen eine:n Rudel-Admin dieses Rudels, geht sie direkt an die Vereins-Admins.
-  - Ist eine Meldung nach **48 h** noch offen, wird sie zusätzlich an die Vereins-Admins eskaliert.
+  - Ist eine Meldung nach **24 h** noch offen, wird sie zusätzlich an die Vereins-Admins eskaliert.
+  - Kann niemand außer der gemeldeten Person entscheiden (sie ist die einzige Vereins-Admin), bleibt der Inhalt sichtbar. Die meldende Person erfährt das samt dem hinterlegten Kontakt des Vereins; die Meldung wartet, bis jemand anderes zuständig ist.
 - AK5: **Prüfansicht**:
   - Gezeigt werden der gemeldete Inhalt mit Bearbeitungsverlauf, der Grund und die Zahl der Meldungen.
   - Bei Gruppen-Unterhaltungen sind je 5 Nachrichten davor und danach als Kontext sichtbar. Bei Direktnachrichten sehen die Prüfenden **nur** die gemeldete Nachricht.
@@ -784,7 +785,7 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Beitritt bestätigt / abgelehnt, ins Rudel geholt | Betroffene:r | ✓ | – | – | ✓ | normal |
 | Strecke an einem Termin hinzugefügt oder geändert | Zusage dabei | ✓ wenn < 24 h | – | – | ✓ | normal |
 | Neue Meldung | zuständige Rudel-Admins bzw. Vereins-Admins (F-CHAT-08 AK4) | ✓ | ✓ | – | ✓ | normal |
-| Meldung seit 48 h offen (Eskalation) | Vereins-Admins | ✓ | ✓ | – | ✓ | normal |
+| Meldung seit 24 h offen (Eskalation) | Vereins-Admins | ✓ | ✓ | – | ✓ | normal |
 | Ergebnis meiner Meldung | meldende Person | – | – | – | ✓ | niedrig |
 | Inhalt von der Moderation entfernt, Verwarnung oder Sperre | Betroffene:r | ✓ | ✓ | – | ✓ | normal |
 | Abgleich-Konflikt / Abgleich fehlgeschlagen | Vereins-Admins | – | ✓ | – | ✓ | normal |

@@ -205,6 +205,21 @@ def test_content_is_only_what_the_member_sees(owner, client, member):
         c.execute(text("DELETE FROM member_block WHERE member_id = :m"), {"m": member})
 
 
+def test_news_of_blocked_author_only_if_important(owner, member):
+    plain, important = news(owner, "Pytest-Blockiert", "club"), news(owner, "Pytest-Blockiert-Wichtig", "club")
+    with owner.begin() as c:
+        c.execute(text("UPDATE news_post SET important = true WHERE id = :n"), {"n": important})
+        c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :m, :a)"),
+                  {"i": uuid7(), "m": member, "a": ADA})
+    try:
+        got = titles(sections(owner, member), "news")
+        assert "Pytest-Blockiert-Wichtig" in got and "Pytest-Blockiert" not in got
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM member_block WHERE member_id = :m"), {"m": member})
+            c.execute(text("DELETE FROM news_post WHERE id = ANY(:n)"), {"n": [plain, important]})
+
+
 def test_unread_counts_per_conversation_without_expiring_text(owner, member):
     with owner.connect() as c:
         conv = c.execute(text("""SELECT id FROM conversation WHERE rudel_id = :r AND kind = 'topic' AND NOT locked

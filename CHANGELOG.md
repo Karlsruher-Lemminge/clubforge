@@ -18,6 +18,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   auf dem Gerät und endet nach 7 Tagen.
 - **Verwaltung › Fehlerberichte und Verwaltung › System:** gemeldete Fehler und die Versionen im Einsatz, ohne Namen
   und nur in Fünferstufen.
+- **Moderation:** Gemeldete Bilder sind für andere sofort ausgeblendet, bis die Moderation entschieden hat. Kann niemand
+  über eine Meldung entscheiden, sagt die App das und nennt den Kontakt des Vereins.
+- **Bilder erst nach Freigabe:** neue Einstellung für Vereine, die Bilder vorher prüfen wollen.
+- **Wortfilter** für Nachrichten, Umfragen, Neuigkeiten und Profile, vom Verein erweiterbar. Abgelehnter Text bleibt im
+  Eingabefeld.
+- **Blockieren im Profil**, auf Wunsch mit Meldung. Es wirkt jetzt auch auf Neuigkeiten; in Suche, Zitaten und Chat-Liste
+  sind Texte blockierter Personen zugeklappt.
+- **Standard-Verhaltensregeln:** Neue Vereine starten damit, bestehende können sie in der Verwaltung als Vorschlag
+  übernehmen.
 - **App für den App Store vorbereitet:** Links zu Datenschutz, Hilfe und Nutzungsbedingungen, „Demo ansehen“ und die
   Zustimmung zu den Nutzungsbedingungen vor der ersten Anmeldung (je nach Build).
 - **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
@@ -31,6 +40,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel). Videos lehnt die App gleich ab.
 
 ### Geändert
+- **Offene Meldungen** eskalieren nach 24 statt 48 Stunden. Beim ersten Start nach dem Update eskalieren ältere offene
+  Meldungen gleich, und Bilder mit offener Meldung werden ausgeblendet. Wer eine eigene Sync-Konfiguration nutzt, muss
+  die geänderten Abfragen für Anhänge übernehmen, sonst bleiben gemeldete Bilder auf den Geräten sichtbar.
 - **Mitteilungen werden je Gerät wiederholt:** Scheitert die Zustellung an ein Gerät, bekommen die anderen sie nicht
   doppelt. Eine Wiederholung entfällt, wenn die Nachricht inzwischen gelesen ist oder eine neuere sie ersetzt hat.
 - **Sitzung im Browser:** Das Cookie heißt jetzt `__Host-cf_session`. Bestehende Anmeldungen bleiben. Wer von 0.8 auf 0.7

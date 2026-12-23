@@ -391,7 +391,7 @@ function EventChat({ o }: { o: OccurrenceRow }) {
         {lines.length ? (
           lines.map((m) => (
             <Text key={m.id} numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
-              {m.display_name}: {m.deleted_at ? tr('calendar.messageDeleted') : m.body}
+              {m.blocked ? tr('content.blockedMessage') : `${m.display_name}: ${m.deleted_at ? tr('calendar.messageDeleted') : m.body}`}
             </Text>
           ))
         ) : (

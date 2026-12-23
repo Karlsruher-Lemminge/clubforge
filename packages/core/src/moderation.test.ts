@@ -12,6 +12,8 @@ describe('Moderation', () => {
     expect(reportResult(row(1, null, null, { id: 'r1' }))).toEqual({ kind: 'thanks' });
     // Der Server meldet ein Duplikat als Erfolg (202 mit duplicate)
     expect(reportResult(row(1, null, null, { id: 'r1', duplicate: true }))).toEqual({ kind: 'duplicate' });
+    // Niemand außer der gemeldeten Person könnte entscheiden (V1): nicht „wird geprüft“ versprechen
+    expect(reportResult(row(1, null, null, { id: 'r1', no_reviewer: true }))).toEqual({ kind: 'noReviewer' });
     expect(reportResult(row(0, 'report_limit', 'Du kannst höchstens 10 Meldungen am Tag abschicken'))).toEqual({
       kind: 'rejected',
       text: 'Heute sind keine weiteren Meldungen möglich (Tageslimit). Morgen geht es wieder.',
@@ -26,6 +28,10 @@ describe('Moderation', () => {
   it('Status einer eigenen Meldung', () => {
     expect(reportStatusText('open', null)).toBe('Wird geprüft');
     expect(reportStatusText('escalated', null)).toBe('Wird geprüft');
+    expect(reportStatusText('open', null, 'de', 1)).toBe('Wird geprüft');
+    expect(reportStatusText('open', null, 'de', null)).toBe('Wird geprüft'); // nur lokal, noch nicht beim Server
+    expect(reportStatusText('open', null, 'de', 0)).toBe('Noch niemand zuständig');
+    expect(reportStatusText('dismissed', 'no_violation', 'de', 0)).toBe('Kein Verstoß festgestellt');
     expect(reportStatusText('actioned', 'removed')).toBe('Inhalt entfernt');
     expect(reportStatusText('dismissed', 'no_violation')).toBe('Kein Verstoß festgestellt');
   });

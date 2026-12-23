@@ -1,0 +1,27 @@
+# Grundliste des Wortfilters (wordfilter.py): ein Eintrag je Zeile, verglichen werden ganze Wörter ohne Groß- und
+# Kleinschreibung. Bewusst kurz: nur Wörter ohne harmlose zweite Bedeutung, auch nicht als Name oder Fachwort. Alles
+# andere ergänzt der Verein selbst. Beugungen stehen einzeln da, damit nichts in Teilwörtern anschlägt.
+arschloch
+arschlöcher
+fotze
+fotzen
+hurensohn
+hurensöhne
+hurensohns
+kanake
+kanaken
+missgeburt
+nigger
+niggers
+schwuchtel
+schwuchteln
+wichser
+wichsern
+asshole
+assholes
+cunt
+cunts
+faggot
+faggots
+motherfucker
+motherfuckers

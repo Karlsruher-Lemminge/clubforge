@@ -42,6 +42,7 @@ from psycopg.types.json import Jsonb
 from .chats import dm_id, event_chat_id, news_chat_id, ride_chat_id
 from .config import settings
 from .ids import stable
+from .moderation import ESCALATE_AFTER
 from .recurrence import expand
 
 SEED = 42
@@ -1438,6 +1439,23 @@ def attachments_fixture() -> None:
                "Lageplan.png", _seed_image(5, 900, 600, warm, "PNG"))
         attach("avatar-tom", "member", "member", tom, tom, "tom.jpg", _seed_image(6, 800, 600, blue))
         attach("avatar-ada", "member", "member", ada, ada, "ada.jpg", _seed_image(7, 600, 800, warm))
+        # Prüfzustand (Migration 0049): ein gemeldetes Bild im Thema (Ole meldet Toms Bild, Vereins-Admins prüfen) und
+        # eines, das am Vereinsabend auf Freigabe wartet. Hochladende, Prüfende und Mitglieder sehen Verschiedenes
+        held, waits = stable("seed-attachment", "lager-gemeldet"), stable("seed-attachment", "abend-wartet")
+        if not exists("attachment", held):
+            attach("lager-gemeldet", "message", "message", stable("chat-message", lager, "4"), tom, "Gruppenbild.jpg",
+                   _seed_image(8, 1200, 800, blue), sort=1)
+            conn.execute("""INSERT INTO report (id, target_type, target_id, target_author_id, conversation_id,
+                                                reporter_id, reason, scope, snapshot)
+                            SELECT %s, 'attachment', a.id, a.created_by, a.conversation_id, %s, 'personal_data', 'club',
+                                   jsonb_build_object('name', a.name, 'kind', a.kind, 'author_id', a.created_by,
+                                                      'author_name', m.display_name, 'conversation_kind', 'topic')
+                            FROM attachment a JOIN member m ON m.id = a.created_by WHERE a.id = %s
+                            ON CONFLICT DO NOTHING""", (stable("report", "attachment", held, ole), ole, held))
+        if not exists("attachment", waits):
+            attach("abend-wartet", "event", "event", stable("event", "vereinsabend"), mia, "Buehne.jpg",
+                   _seed_image(9, 1200, 800, warm), sort=1)
+            conn.execute("UPDATE attachment SET review_state = 'pending' WHERE id = %s", (waits,))
         # Thema triathlon: weitere Anhänge nur mit S3, ohne Datei sähe die Testinstanz kaputt aus
         for key, owner_type, owner_id, by, name, (kind, *args) in (tri.attachment_plan(conn)
                                                                     if THEME == "triathlon" and store else []):
@@ -1474,6 +1492,8 @@ def moderation_fixture() -> None:
     now = datetime.now(UTC)
     with connect() as conn:
         rules = stable("club_rules")
+        # Standardtext der Migration 0049 (ohne updated_by): Der Testverein hat eigene Regeln
+        conn.execute("DELETE FROM club_rules WHERE updated_by IS NULL")
         if not conn.execute("SELECT 1 FROM club_rules").fetchone():
             conn.execute("""INSERT INTO club_rules (id, version, body, contact, updated_by)
                             VALUES (%s, 1, %s, %s, %s)""", (rules, RULES_TEXT, TEXT["rules_contact"], ada))
@@ -1515,7 +1535,7 @@ def moderation_fixture() -> None:
                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                 (rid, target_type, target_id, author, conv, reporter, reason, comment, scope,
                  schwimmen if scope == "rudel" else None, status, outcome, json.dumps(snapshot or {}, default=str),
-                 created + timedelta(hours=48) if status == "escalated" else None, decided_by,
+                 created + ESCALATE_AFTER if status == "escalated" else None, decided_by,
                  now - timedelta(hours=1) if decided_by else None, created, now))
             return rid
 
@@ -1550,7 +1570,7 @@ def moderation_fixture() -> None:
                        snapshot=snap(msgs[2], "channel"))
             conn.execute("UPDATE message SET moderation_state = 'under_review' WHERE id = %s", (msgs[2][0],))
         if dm:
-            # aus einer Direktnachricht: Vereins-Admins, nach 48 h eskaliert
+            # aus einer Direktnachricht: Vereins-Admins, nach 24 h eskaliert
             report("eskaliert", "message", dm, ole, "personal_data", "club", dm_id(mia, ole), status="escalated",
                    hours_ago=60, snapshot=snap(dm, "dm"))
         if member:

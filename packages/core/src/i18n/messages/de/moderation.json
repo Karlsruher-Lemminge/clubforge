@@ -11,6 +11,14 @@
   "already": "Du hast das schon gemeldet. Den Stand siehst du im Profil unter „Meine Meldungen“.",
   "alreadyStatus": "Du hast das schon gemeldet ({status}). Den Stand siehst du im Profil unter „Meine Meldungen“.",
   "thanks": "Danke, die Meldung wird geprüft. Den Stand siehst du im Profil unter „Meine Meldungen“.",
+  "noReviewer": {
+    "status": "Noch niemand zuständig",
+    "title": "Deine Meldung ist gespeichert",
+    "body": "Gerade kann im Verein niemand außer der gemeldeten Person darüber entscheiden. Der Inhalt bleibt deshalb für andere sichtbar. Sobald jemand anderes zuständig ist, wird deine Meldung geprüft.",
+    "contact": "Kontakt des Vereins: {contact}",
+    "noContact": "Der Verein hat keinen Kontakt hinterlegt. Wende dich an eine andere Person im Verein, der du vertraust.",
+    "toast": "Deine Meldung ist gespeichert, aber gerade kann im Verein niemand außer der gemeldeten Person darüber entscheiden. Mehr unter „Meine Meldungen“."
+  },
   "thanksTitle": "Danke, die Meldung wird geprüft",
   "thanksHint": "Den Stand siehst du im Profil unter „Meine Meldungen“.",
   "reasonLine": "Grund: {reason}.",
