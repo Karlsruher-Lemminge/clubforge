@@ -145,6 +145,8 @@ deploy_sync() {
 	fi
 	mkdir -p "$DEPLOY_DIR/branding"
 	copy_missing "$src/branding" "$DEPLOY_DIR/branding"
-	(cd "$src" && tar -cf - --exclude='./branding' .) | (cd "$DEPLOY_DIR" && tar -xpUf -)
+	# Ohne -U: GNU tar wollte damit auch vorhandene Ordner löschen und endete mit Fehler. Dateien ersetzt es ohnehin (neue
+	# Inode), das laufende update.sh liest also seine alte Fassung zu Ende.
+	(cd "$src" && tar -cf - --exclude='./branding' .) | (cd "$DEPLOY_DIR" && tar -xpf -)
 	mv "$src.list.new" "$old"
 }

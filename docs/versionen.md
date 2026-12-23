@@ -50,16 +50,19 @@ Jeder Verein betreibt seinen Server selbst und aktualisiert ihn zu eigener Zeit;
   zurechtkommen (Manifest-Felder haben Standardwerte in `parseManifest`).
 - Migrationen laufen beim Start des Servers vorwärts; ein Zurück auf ältere Versionen ist nur über die Downgrade-Skripte
   der Migrationen möglich und gehört in die Release-Notes, wenn es nötig ist.
-- **Von 0.8 zurück auf 0.7** (`update.sh --rollback`): Das Sitzungs-Cookie der Web-App heißt seit 0.8 `__Host-cf_session`,
+- **Von 0.8 zurück auf 0.7** (`update.sh --rollback --downgrade` oder `--with-backup`, [Rückweg](betrieb/updates.md#rückweg)): Das Sitzungs-Cookie der Web-App heißt seit 0.8 `__Host-cf_session`,
   0.7 kennt es nicht. Wer die Web-App unter 0.8 benutzt hat, muss sich dort neu anmelden, und **noch nicht gesendete
   Änderungen in diesem Browser gehen verloren**. Die nativen Apps und die Desktop-App betrifft das nicht. `update.sh` warnt
   davor.
   0.7 löscht das neue Cookie auch nicht. Damit es nach einem zweiten Update niemanden wieder anmeldet, der sich unter 0.7
   abgemeldet hat, beendet `--rollback` alle Web-Sitzungen, die seit dem Update benutzt wurden. Meldet das Skript, dass das nicht
   ging, oder wird danach ein Backup von vor dem Update eingespielt (es bringt die Sitzungen zurück), bleibt diese Lücke: Auf
-  geteilten Geräten dann nach dem zweiten Update abmelden oder die Website-Daten löschen. Hat sich unter 0.7 eine **andere**
-  Person angemeldet, meldet 0.8 in jedem Fall niemanden an, sondern verlangt eine neue Anmeldung; nicht gesendete Änderungen
-  gehen auch dabei verloren.
+  geteilten Geräten dann nach dem zweiten Update abmelden oder die Website-Daten löschen.
+  **Das zweite Update auf 0.8 meldet noch einmal ab:** Wer schon unter 0.8 im Web war und sich danach unter 0.7 wieder angemeldet
+  hat, muss sich erneut anmelden, auch als dieselbe Person, und verliert dabei nicht gesendete Änderungen in diesem Browser. Das
+  neue Cookie hat Vorrang vor dem alten, auch wenn seine Sitzung beendet ist; das schützt vor untergeschobenen Cookies. Deshalb
+  **vor dem zweiten Update im Web alles senden lassen** (online öffnen, bis nichts mehr wartet). `--rollback` erinnert daran; das
+  zweite Update selbst kann es nicht, es läuft mit dem Skript von 0.7.
 
 ## Mindestversionen der Geräte
 
