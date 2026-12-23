@@ -160,3 +160,23 @@ test('Admin: Ort löschen fragt nach; „Abbrechen“ lässt ihn stehen, Bestät
     await a.ctx.close();
   }
 });
+
+test('Speicher pro Person: Ada stellt ihn ein, Ungültiges lässt sich nicht speichern', async ({ browser }) => {
+  const saved = () => ownerSql<{ value: unknown }>(`SELECT value FROM club_setting WHERE key = 'files'`).then((r) => r[0]?.value);
+  await ownerSql(`DELETE FROM club_setting WHERE key = 'files'`);
+  const { ctx, page } = await openApp(browser, 'ada');
+  await page.goto('/admin/standards');
+  const field = page.getByTestId('def-person-gb');
+  await expect(field).toHaveValue('2', { timeout: 60_000 });
+  for (const bad of ['', '0', '1001', '2,5']) {
+    await field.fill(bad);
+    await expect(page.getByTestId('def-person-gb-error')).toContainText('von 1 bis 1000');
+    await expect(page.getByTestId('def-person-gb-save')).toBeDisabled();
+  }
+  await field.fill('5');
+  await page.getByTestId('def-person-gb-save').click();
+  await expect(page.getByTestId('admin-done')).toHaveText('Speicher pro Person: 5 GB.');
+  await expect.poll(saved).toEqual({ person_gb: 5 });
+  await ownerSql(`DELETE FROM club_setting WHERE key = 'files'`);
+  await ctx.close();
+});

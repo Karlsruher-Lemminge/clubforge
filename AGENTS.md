@@ -210,6 +210,9 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Merker am Anhang: `original_mime` (nicht im Sync); `file.original_size` zählt im Kontingent. In der App
   `useUploads().setOriginal`, sichtbar nur mit `<StagedList original>` (bisher Chat; Termine laden sofort hoch). Die
   nicht gesendete Fassung verwirft die App (`DELETE /files/uploads/{file_id}`), sonst liefe das Kontingent voll.
+- Speicher je Person (`files.person_gb` in der Vereinskonfiguration, Standard 2 GB): `files._quota` summiert alle Zeilen in
+  `file` einer Person, ohne Unterschied nach Art. Neue Medien (Video) laufen über `file` und zählen damit mit; liegt etwas
+  zusätzlich zu `size` in S3 (wie `original_size`), gehört es in die Summe. Kein eigenes Limit je Medienart daneben.
 - Bucket-Schlüssel wie `message_reaction`: `attachment` und `route` übernehmen `conversation_id`, `rudel_id`,
   `participant_ids`, `aud_*` und `in_window` ihres Besitzers per Trigger (`cf_attachment_scope`); Änderungen am
   Besitzer ziehen nach. `in_window_committed` trennt im Stream der Zusagen Termine (immer) von Nachrichten (nur im

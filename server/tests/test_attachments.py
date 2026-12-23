@@ -1107,6 +1107,69 @@ def test_original_goes_with_the_image(client, owner, rudel, s3, reporter, way):
     assert not any(s3.exists(k) for k in keys)
 
 
+@pytest.mark.parametrize("kind", ["news_post", "occurrence"])
+def test_original_at_news_and_events(client, owner, rudel, s3, kind):
+    """Neuigkeiten und Termine: derselbe Weg wie im Chat, Original nur beim Herunterladen, weg mit dem Besitzer."""
+    if kind == "news_post":
+        target, r = create_news(TOM, client, publish="now")
+        ok(r)
+        NEWS.append(target)
+    else:
+        eid, target = make_event(owner, rudel, DAY + timedelta(days=4), "Pytest-Original")
+    fid, aid = UUID(upload(client, TOM, photo(size=(2400, 1200)), "Foto.jpg", original=1).json()["file_id"]), uuid7()
+    ok(add(client, TOM, fid, kind, target, aid))
+    shown = Image.open(io.BytesIO(fetch(client, file_url(client, OLE, aid).json()["url"]).content))
+    saved = Image.open(io.BytesIO(fetch(client, file_url(client, OLE, aid, download="true").json()["url"]).content))
+    assert (shown.format, max(shown.size), saved.format, saved.size) == ("WEBP", 2048, "JPEG", (2400, 1200))
+    if kind == "news_post":
+        ok(cmd(client, TOM, "news.delete", {"news_post_id": str(target)}))
+    else:
+        with owner.begin() as c:
+            c.execute(text("UPDATE event SET deleted_at = now() WHERE id = :e"), {"e": eid})
+    assert file_url(client, TOM, aid, download="true").status_code == 404
+    files.purge_files(datetime.now(UTC) + timedelta(days=31), only=[fid])
+    assert not any(s3.exists(files.object_key(fid, v)) for v in ("full", "preview", "original"))
+
+
+@pytest.fixture
+def person_gb(client, owner):
+    """Vereinseinstellung „Speicher pro Person“ setzen, danach wie vorher."""
+    before = one(owner, "SELECT value FROM club_setting WHERE key = 'files'")
+    yield lambda gb: cmd(client, ADA, "config.set", {"key": "files", "value": {"person_gb": gb}})
+    if before is None:
+        ok(cmd(client, ADA, "config.unset", {"key": "files"}))
+    else:
+        ok(cmd(client, ADA, "config.set", {"key": "files", "value": before.value}))
+
+
+def test_storage_per_person_is_configurable_and_counts_everything(client, owner, s3, person_gb):
+    """Eine Grenze je Person über alles zusammen, gleich welche Art und Qualität; Vereins-Admins stellen sie ein."""
+    ok(person_gb(1))
+    fids = [fake_file(owner, EVA, "image"), fake_file(owner, EVA, "gpx"), fake_file(owner, EVA),
+            fake_file(owner, EVA, "image", "avatar")]
+    try:
+        # je ein Viertel der Grenze, beim Bild als Original; älter als das Fenster der offenen Uploads
+        with owner.begin() as c:
+            c.execute(text("UPDATE file SET size = :s, created_at = now() - interval '2 days' WHERE id = ANY(:f)"),
+                      {"s": files.GB // 4, "f": fids})
+            c.execute(text("UPDATE file SET size = 1, original_size = :s, original_mime = 'image/jpeg' WHERE id = :f"),
+                      {"s": files.GB // 4 - 1, "f": fids[0]})
+        r = upload(client, EVA, PDF, "voll.pdf")
+        assert r.status_code == 429 and "Speichergrenze von 1 GB" in r.json()["detail"], r.text
+        assert upload(client, OLE, PDF, "andere.pdf").status_code == 201  # gilt je Person
+        ok(person_gb(2))
+        assert upload(client, EVA, PDF, "passt.pdf").status_code == 201
+        ok(person_gb(1))  # verkleinert: Vorhandenes bleibt, Neues geht nicht mehr
+        assert upload(client, EVA, PDF, "voll.pdf").status_code == 429
+        assert one(owner, "SELECT count(*) AS n FROM file WHERE id = ANY(:f)", f=fids).n == 4
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM file WHERE id = ANY(:f)"), {"f": fids})
+    for bad in (0, -1, 1001, 1.5, "viel"):
+        assert code(person_gb(bad)) == "invalid_config"
+    assert cmd(client, TOM, "config.set", {"key": "files", "value": {"person_gb": 5}}).status_code == 403
+
+
 def wait_for(owner, sql: str, timeout: float = 30, **p):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -1375,7 +1438,7 @@ def test_upload_quota(client, owner, s3):
         # das Original zählt mit, auch angehängt (2 GB je Person)
         with owner.begin() as c:
             c.execute(text("UPDATE file SET size = 1, original_mime = 'image/jpeg', original_size = :s WHERE id = :f"),
-                      {"s": files.QUOTA_STORED, "f": many[0]})
+                      {"s": 2 * files.GB, "f": many[0]})
         r = upload(client, EVA, PDF, "voll.pdf")
         assert r.status_code == 429 and "ältere Anhänge" in r.json()["detail"], r.text
     finally:

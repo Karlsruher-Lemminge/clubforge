@@ -2,16 +2,16 @@
  * Verwaltung › Standardwerte (SPEC-plattform § 4.2): Vorbelegung neuer Termine und die Standardkanäle der
  * Benachrichtigungen für diesen Verein. Was eine Person selbst eingestellt hat, geht weiter vor.
  */
-import { type Channels, dmHistoryForNew, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '@clubforge/core';
+import { type Channels, dmHistoryForNew, hiddenUntilLogin, noMailUntilLogin, eventDefaultsOf, parsePersonGb, PERSON_GB, personGb, fmtTerms, matrixWithDefaults, type NotificationChannel, NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useAllTerms, useClubConfig } from '../../src/club-config';
+import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, SaveBar, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Chip, Section, SwitchRow, Tag, Text } from '../../src/ui/kit';
+import { Button, Chip, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { RADIUS, useTheme } from '../../src/ui/theme';
 
 const DEADLINE_MIN = [null, 60, 180, 1440] as const;
@@ -32,8 +32,12 @@ export default function AdminDefaults() {
   const cfg = useClubConfig();
   const a = useAdminAction();
   const [ev, setEv] = useState(eventDefaultsOf(cfg));
+  const attachments = useModule('attachments');
+  const [gb, setGb] = useState(String(personGb(cfg)));
+  const newGb = parsePersonGb(gb);
   const [rules, setRules] = useState<Record<string, Channels>>({});
   useEffect(() => setEv(eventDefaultsOf({ event_defaults: cfg.event_defaults })), [cfg.event_defaults]);
+  useEffect(() => setGb(String(personGb({ files: cfg.files }))), [cfg.files]);
   useEffect(() => setRules(cfg.notify_defaults?.rules ?? {}), [cfg.notify_defaults]);
 
   const rows = matrixWithDefaults(NOTIFICATION_MATRIX, { notify_defaults: { rules } });
@@ -179,6 +183,35 @@ export default function AdminDefaults() {
           }
         />
       </Section>
+
+      {attachments ? (
+        <Section title={tr('admin.defaults.files')} testID="file-defaults">
+          <View style={{ gap: 12 }}>
+            <Hint>{tr('admin.defaults.personGbHelp')}</Hint>
+            <View style={{ maxWidth: 280 }}>
+              <TextField
+                testID="def-person-gb"
+                errorTestID="def-person-gb-error"
+                label={tr('admin.defaults.personGb')}
+                value={gb}
+                onChangeText={setGb}
+                maxLength={4}
+                keyboardType="number-pad"
+                inputMode="numeric"
+                error={newGb === null ? tr('admin.defaults.personGbInvalid', { min: PERSON_GB.min, max: PERSON_GB.max }) : null}
+              />
+            </View>
+            <SaveBar>
+              <Button
+                testID="def-person-gb-save"
+                label={tr('common.save')}
+                disabled={a.busy || newGb === null || newGb === personGb(cfg)}
+                onPress={() => newGb !== null && void a.save('files', { person_gb: newGb }, tr('admin.defaults.personGbSaved', { count: newGb }))}
+              />
+            </SaveBar>
+          </View>
+        </Section>
+      ) : null}
     </AdminPage>
   );
 }

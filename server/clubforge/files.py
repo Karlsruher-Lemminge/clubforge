@@ -50,7 +50,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from . import authz, gpx, pdfrender
+from . import authz, club_config, gpx, pdfrender
 from . import events as event_cmds
 from .auth import CurrentPrincipal
 from .chats import _check_can_post, _conversation, _is_moderator
@@ -66,6 +66,7 @@ router = APIRouter(prefix="/api/v1")
 
 MAX_FILE = 20 * 1024 * 1024  # F-CHAT-03 AK7, F-EVT-10 AK1
 MAX_IMAGE = 10 * 1024 * 1024
+GB = 1024 * 1024 * 1024
 MAX_PIXELS = 25_000_000  # Schutz vor Dekompressionsbomben, geprüft an der Größe im Kopf vor dem Dekodieren
 FULL_PX, PREVIEW_PX, AVATAR_PX = 2048, 512, (512, 128)
 URL_TTL = 300  # SPEC.md § 8.7: 5 Minuten
@@ -73,9 +74,6 @@ ORPHAN_AFTER = timedelta(days=7)  # nie angehängt: Zeit für die Offline-Wartes
 IMAGE_SLOTS = 2  # Bilder und GPX gleichzeitig in Arbeit (Speicher)
 SLOT_WAIT_S = 30  # so lange wartet ein Upload auf einen freien Platz, danach 503
 QUOTA_FILES, QUOTA_BYTES, QUOTA_WINDOW = 50, 200 * 1024 * 1024, timedelta(hours=24)  # nicht angehängte Uploads
-# Alles, was eine Person gespeichert hat, auch angehängt und bis zum endgültigen Löschen (sonst entgeht man dem
-# Kontingent durch Anhängen oder durch Anhängen und Löschen der Nachricht)
-QUOTA_STORED = 2 * 1024 * 1024 * 1024
 # Abgelehnte Uploads kosten Rechenzeit, legen aber keine Zeile an: eigenes Limit je Person (je API-Prozess)
 FAILED_MAX, FAILED_WINDOW_S = 30, 15 * 60
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
@@ -357,7 +355,12 @@ def _store(file_id: UUID, variants: dict[str, tuple[bytes, str]]) -> None:
 
 def _quota(conn: Connection, member: UUID, size: int) -> None:
     """Nicht angehängte Uploads der letzten 24 Stunden (Anhängen gibt das Kontingent wieder frei) und alles, was die
-    Person insgesamt gespeichert hat."""
+    Person insgesamt gespeichert hat, auch angehängt und bis zum endgültigen Löschen (sonst entgeht man der Grenze durch
+    Anhängen oder durch Anhängen und Löschen der Nachricht).
+
+    Die Grenze je Person (`club_config.person_gb`) gilt über alles zusammen, gleich welche Art, welcher Weg und welche
+    Qualität: Neue Medienarten kommen als Zeile in `file` und zählen damit von selbst; was zusätzlich zu `size` liegt
+    (wie `original_size`), gehört in die Summe. Nicht gezählt werden nur kleine Vorschaubilder."""
     n, recent, stored = conn.execute(text("""
         SELECT count(*) FILTER (WHERE open), coalesce(sum(size) FILTER (WHERE open), 0), coalesce(sum(size), 0)
         FROM (SELECT f.size + coalesce(f.original_size, 0) AS size, f.created_at > now() - :w AND f.purge_after IS NULL
@@ -367,8 +370,11 @@ def _quota(conn: Connection, member: UUID, size: int) -> None:
     if n >= QUOTA_FILES or recent + size > QUOTA_BYTES:
         raise Problem(429, "upload_quota", "Zu viele Uploads ohne Anhang in den letzten 24 Stunden, bitte später "
                                            "noch einmal versuchen")
-    if stored + size > QUOTA_STORED:
-        raise Problem(429, "upload_quota", "Du hast zu viele Dateien gespeichert, bitte entferne ältere Anhänge")
+    gb = club_config.person_gb(club_config.load(conn))
+    if stored + size > gb * GB:
+        raise Problem(429, "upload_quota",
+                      say("detail.person_quota", "Du hast die Speichergrenze von {max} GB erreicht, bitte entferne "
+                                                 "ältere Anhänge", max=gb))
 
 
 def _check_quota(member: UUID, size: int) -> None:
