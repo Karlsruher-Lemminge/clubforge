@@ -44,6 +44,9 @@ jobs:
       # Ob beide zum Code passen, prüft test_plugin_contracts.py; docs/ liegt nicht im Server-Image
       - name: Schemas der Plugin-Verträge in docs/ und server/ sind gleich
         run: diff -r server/clubforge/plugins/schema docs/plugins/schema
+      - name: Plugin-Weg beider Caddyfiles mit echtem Caddy
+        if: steps.changes.outputs.server == 'true'
+        run: scripts/check-caddy.sh
       - name: update.sh --rollback (nachgestelltes docker, ohne Stack)
         run: scripts/test-rollback.sh
 

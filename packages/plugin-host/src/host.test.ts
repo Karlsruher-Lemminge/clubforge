@@ -2,8 +2,9 @@
  * Browser prüft e2e/plugin-sandbox. */
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ACT_COMMANDS, BridgeError, METHODS, connect, type Bridge, type Context, type MethodName, type Params, type Response, type Result } from '@clubforge/plugin-sdk';
+import { ACT_COMMANDS, BridgeError, HIDDEN, METHODS, connect, type Bridge, type Context, type MethodName, type Params, type Response, type Result } from '@clubforge/plugin-sdk';
 import fixtures from '../../plugin-sdk/fixtures/bridge.v1.json';
+import { pluginHandlers } from './handlers.ts';
 import { FRAME_ATTRIBUTES, MAX_CALLS, MAX_IN_FLIGHT, openPlugin, type Handlers, type HostOptions } from './host.ts';
 
 type Listener = (e: unknown) => void;
@@ -53,7 +54,7 @@ function setup(over: Partial<Omit<HostOptions, 'plugin'>> & { plugin?: Partial<H
     ...rest,
   });
   opened.push(host);
-  return { app, frame, attributes, host, onClose, onError, post, load: () => load({}), connect: () => connect({ self: self as unknown as Window, timeoutMs: 1000 }) };
+  return { app, frame, attributes, host, onClose, onError, post, load: () => load({}), connect: (pathname?: string) => connect({ self: Object.assign(self, pathname ? { location: { pathname } } : {}) as unknown as Window, timeoutMs: 1000 }) };
 }
 const ALL_SCOPES = ['events:read', 'members:read', 'groups:read', 'stats:read', 'stats:pseudonymous', ...ACT_COMMANDS.map((c) => `act:${c}`)];
 const opened: { close(): void }[] = [];
@@ -62,6 +63,27 @@ afterEach(() => opened.splice(0).forEach((h) => h.close()));
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: BridgeError) => e.code);
 const call = (b: Bridge, method: unknown, params: unknown) => b.call(method as MethodName, params as Params<MethodName>);
 const answers = Object.fromEntries(fixtures.calls.map((c) => [c.method, async () => c.result])) as unknown as Handlers;
+
+it('verbietet dieselben unsichtbaren Zeichen wie das Manifest', () => {
+  const python = readFileSync(new URL('../../../server/clubforge/plugins/manifest.py', import.meta.url), 'utf8');
+  const parts = /_HIDDEN = \(r"([^"]+)"\s+r"([^"]+)"\)/.exec(python)!;
+  expect(HIDDEN).toBe(`${parts[1]}${parts[2]}\\uDB40-\\uDB43`);
+});
+
+describe('Falsches Dokument', () => {
+  const at = (pathname: string) => {
+    const x = setup({ handlers: answers });
+    return x.connect(pathname);
+  };
+  it('die Seite eines anderen Plugins nimmt die Brücke nicht an', async () => {
+    expect(await code(at('/plugins/zweites/1.0.0/index.html'))).toBe('closed');
+    expect(await code(at('/plugins/beispiel/2.0.0/index.html'))).toBe('closed');
+  });
+  it('die eigene schon, auch unter einer Adresse außerhalb von clubforge', async () => {
+    expect(await code(at('/plugins/beispiel/1.0.0/index.html'))).toBe('ok');
+    expect(await code(at('/probe/index.html'))).toBe('ok');
+  });
+});
 
 describe('Verbindung', () => {
   it('legt den Rahmen abgeschottet an, gleich den Vorgaben des Servers', () => {
@@ -73,7 +95,16 @@ describe('Verbindung', () => {
   it('spielt die eingefrorenen Aufrufe ab', async () => {
     const b = await setup({ handlers: answers }).connect();
     expect(b.version).toBe(1);
-    for (const c of fixtures.calls) expect(await call(b, c.method, c.params), c.method).toEqual(c.result);
+    // `records.get` steht zweimal da (mit und ohne Zustimmung), daher je Beispiel eine eigene Antwort
+    for (const c of fixtures.calls) {
+      const one = await setup({ handlers: { ...answers, [c.method]: async () => c.result } }).connect();
+      expect(await call(one, c.method, c.params), c.method).toEqual(c.result);
+    }
+  });
+  it('nennt eine gefundene Person ohne Zustimmung nur mit Namen', async () => {
+    const found = { members: [{ person: null, display_name: 'Ole Beispiel' }] };
+    const b = await setup({ handlers: { 'members.search': async () => found } }).connect();
+    expect(await b.call('members.search', { query: 'ole' })).toEqual(found);
   });
   it.each(fixtures.rejected)('lehnt mit $code ab: $method $params', async ({ method, params, code: want }) => {
     const b = await setup({ handlers: answers }).connect();
@@ -167,11 +198,11 @@ describe('Prüfung', () => {
     const e = await b.call('groups.list', {}).catch((x: BridgeError) => x);
     expect(e).toMatchObject({ code: 'internal' });
     expect((e as BridgeError).message).not.toContain('geheim');
-    const id = fixtures.calls[3].params.id as string;
+    const id = fixtures.calls.find((c) => c.method === 'records.get')!.params.id as string;
     expect(await b.call('records.get', { collection: 'a', id }).catch((x: BridgeError) => x)).toMatchObject({ code: 'conflict', details: { version: 3 } });
     expect(await code(b.call('ui.toast', { text: 'x' }))).toBe('ok');
     expect(await code(b.call('records.delete', { collection: 'a', id }))).toBe('internal');
-    expect(await code(b.call('events.list', fixtures.calls[6].params as Params<'events.list'>))).toBe('unavailable');
+    expect(await code(b.call('events.list', fixtures.calls.find((c) => c.method === 'events.list')!.params as Params<'events.list'>))).toBe('unavailable');
     expect(onError).toHaveBeenCalledTimes(2);
   });
   it('gleichzeitige Tokenabrufe teilen sich einen', async () => {
@@ -315,5 +346,55 @@ describe('Prüfung', () => {
     await vi.waitFor(() => expect(answersSeen).toHaveLength(3));
     expect(answersSeen.map((r) => (r.ok ? 'ok' : r.error.code))).toEqual(['invalid_message', 'invalid_message', 'ok']);
     raw!.close();
+  });
+});
+
+describe('Token mit den Handlern der App', () => {
+  it('drei Aufrufe zugleich: ein Dialog, drei gleiche Tokens; solange er offen ist, kein zweiter', async () => {
+    let agreed = false;
+    let answer!: (extra: string[] | null) => void;
+    let issued = 0;
+    const consent = vi.fn(() => new Promise<string[] | null>((r) => (answer = r)));
+    const openExternal = vi.fn(async () => true);
+    const api = {
+      get: async () => ({ missing: ['identity'], possible: ['identity'], grants: [] }),
+      send: async (method: string, path: string) => {
+        if (method === 'PUT') agreed = true;
+        else if (path.endsWith('/token')) {
+          if (!agreed) throw Object.assign(new Error(), { status: 403, code: 'consent_required' });
+          return { token: `a.b.${++issued}`, expires_at: '2026-12-22T10:00:00Z' };
+        }
+        return {};
+      },
+    };
+    const handlers = pluginHandlers('beispiel', 'required', api, { consent, openExternal, ownHosts: [], gone: () => {}, toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() });
+    const b = await setup({ handlers }).connect();
+    const three = Promise.all([1, 2, 3].map(() => b.call('identity.token', {})));
+    await vi.waitFor(() => expect(consent).toHaveBeenCalled());
+    expect(await code(b.call('ui.openExternal', { url: 'https://example.org/' }))).toBe('busy');
+    expect(openExternal).not.toHaveBeenCalled();
+    answer([]);
+    const tokens = await three;
+    expect(new Set(tokens.map((t) => t.token))).toEqual(new Set(['a.b.1']));
+    expect(consent).toHaveBeenCalledTimes(1);
+    expect(await code(b.call('ui.openExternal', { url: 'https://example.org/' }))).toBe('ok');
+  });
+});
+
+describe('Datensätze von Personen ohne Zustimmung', () => {
+  it('kommen mit null durch die Brücke und lassen sich so zurückschreiben', async () => {
+    const id = '0190f8a0-0000-7000-8000-000000000001';
+    const at = '2026-12-22T10:00:00.000Z';
+    const row = { id, collection: 'belege', owner: { type: 'member', id: null }, author: null, mine: null, data: { person: null }, version: 1, created_at: at, updated_at: at };
+    const send = vi.fn(async () => ({ ...row, version: 2 }));
+    const api = { get: async (path: string) => (path.includes(id) ? row : { records: [row], next_cursor: null }), send };
+    const ui = { consent: async () => null, openExternal: async () => false, ownHosts: [], gone: () => {}, toast: vi.fn(), resize: vi.fn(), navigate: vi.fn() };
+    const b = await setup({ handlers: pluginHandlers('beispiel', 'required', api, ui) }).connect();
+    expect((await b.call('records.list', { collection: 'belege' })).records).toEqual([row]);
+    const r = await b.call('records.get', { collection: 'belege', id });
+    expect((await b.call('records.put', { collection: r.collection, id: r.id, owner: r.owner, data: r.data, version: r.version })).version).toBe(2);
+    expect(send).toHaveBeenCalledWith('PUT', `/api/v1/plugins/beispiel/records/belege/${id}`, { owner: undefined, data: { person: null }, version: 1 });
+    // Filtern nach einer nicht genannten Person geht nicht
+    expect(await code(call(b, 'records.list', { collection: 'belege', owner: r.owner }))).toBe('invalid_params');
   });
 });

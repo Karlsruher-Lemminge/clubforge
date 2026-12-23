@@ -1598,6 +1598,8 @@ def integrations_fixture() -> None:
         conn.execute("""INSERT INTO service_account (id, name, scopes, created_by) VALUES (%s, %s, %s, %s)
                         ON CONFLICT (id) DO NOTHING""",
                      (account, "Hallenbelegung (fiktiv)", ["events:read", "ext:write:halle"], p["ada"]))
+        conn.execute("""INSERT INTO service_namespace (namespace, account_id) VALUES ('halle', %s)
+                        ON CONFLICT (namespace) DO UPDATE SET account_id = EXCLUDED.account_id""", (account,))
         schwimmen, kasse = stable("rudel", "schwimmen"), stable("rudel", "kasse")
 
         def one(sql: str, *args):

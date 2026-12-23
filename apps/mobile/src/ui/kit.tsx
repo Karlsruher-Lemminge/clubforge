@@ -15,7 +15,7 @@
  */
 import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, statusLabel, textScaleFromRootPx } from '@clubforge/core';
 import { router } from 'expo-router';
-import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -866,12 +866,17 @@ export function TextField({
 }: TextInputProps & { label: string; help?: string; error?: string | null; errorTestID?: string; testID?: string }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
+  // Hilfe und Fehler gehören für Screenreader zum Feld: im Web über die Verknüpfung, nativ als Hinweis
+  const noteId = useId();
+  const note = error || help;
+  const linked = Platform.OS === 'web' ? { 'aria-describedby': note ? noteId : undefined, 'aria-invalid': error ? true : undefined } : { accessibilityHint: note || undefined };
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{label}</Text>
       <TextInput
         testID={testID}
         accessibilityLabel={label}
+        {...linked}
         placeholderTextColor={t.faint}
         {...input}
         onFocus={(e) => {
@@ -891,7 +896,7 @@ export function TextField({
           input.style as TextStyle,
         ]}
       />
-      {error ? <Text testID={errorTestID} style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : help ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text> : null}
+      {error ? <Text nativeID={noteId} testID={errorTestID} style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : help ? <Text nativeID={noteId} style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text> : null}
     </View>
   );
 }

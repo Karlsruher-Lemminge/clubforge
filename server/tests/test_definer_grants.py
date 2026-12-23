@@ -104,6 +104,22 @@ API_MAY_EXECUTE = {
     # Nutzerinhalte (0049)
     "cf_word_filter()", "cf_file_open(uuid,uuid)", "cf_held_image(uuid)", "cf_pending_images()",
     "cf_decide_image(uuid,boolean)", "cf_report_decidable(text,uuid,uuid)",
+    # Plugins (0052)
+    "cf_integration_groups()", "cf_integration_namespace(text,boolean)", "cf_plugin_member(uuid,uuid)",
+    "cf_plugin_member_roles(uuid,uuid)", "cf_plugin_page_settings(uuid)", "cf_plugin_remove(uuid)",
+    "cf_plugin_service(uuid)", "cf_plugin_subject(uuid,uuid,boolean)", "cf_plugins(text,uuid)",
+    # Plugins (0053)
+    "cf_my_plugins()", "cf_plugin_consent(uuid,uuid,text,boolean)", "cf_plugin_file(text,text,text)",
+    "cf_plugin_session(text)",
+    # Sammlungen der Plugins (0054)
+    "cf_ext_forget(uuid,text,uuid)", "cf_ext_gone(uuid,text,uuid)", "cf_plugin_known_member(uuid,uuid)",
+    "cf_plugin_synced(uuid)",
+    "cf_plugin_acted(uuid)", "cf_plugin_forget_me(uuid)",
+    "cf_plugins_off()", "cf_plugin_groups(uuid)", "cf_ext_submit(uuid,text,uuid,text,uuid,jsonb,integer,boolean)",
+    "cf_plugin_listed(uuid[])", "cf_plugin_owner_ok(uuid,text,uuid,boolean)", "cf_plugin_record_delete(uuid,uuid)",
+    "cf_plugin_may(uuid,text,text,text,uuid,uuid)", "cf_plugin_own_record(uuid,uuid)", "cf_plugin_owners(uuid,text)",
+    "cf_plugin_roles(uuid)", "cf_plugin_service_owner(uuid,text,uuid)", "cf_plugin_unnamed(uuid)",
+    "cf_plugin_subjects(uuid,uuid[],uuid[])", "cf_plugin_usage(uuid,boolean,text,text,uuid,uuid)",
 }
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)
 WORKER_NEEDS = {"cf_conversation_readers(uuid)", "cf_occurrence_counts(uuid)", "cf_club_settings()",

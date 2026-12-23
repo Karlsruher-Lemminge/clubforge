@@ -59,3 +59,5 @@ export const Shield = i(L.Shield);
 export const Hash = i(L.Hash);
 export const Mail = i(L.Mail);
 export const KeyRound = i(L.KeyRound);
+export const ArrowUp = i(L.ArrowUp);
+export const ArrowDown = i(L.ArrowDown);

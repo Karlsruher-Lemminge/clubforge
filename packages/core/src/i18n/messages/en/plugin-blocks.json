@@ -1,0 +1,82 @@
+{
+  "yes": "Yes",
+  "no": "No",
+  "none": "No answer",
+  "required": "required",
+  "submit": "Submit",
+  "sending": "Sending …",
+  "sent": "Thank you, your answers have arrived.",
+  "queued": "Saved. Your answers will be sent as soon as you are back online.",
+  "saved": "Thank you, your answers are saved.",
+  "another": "Add another entry",
+  "onlineOnly": "This form can only be submitted online. What you typed stays here as long as the app is open.",
+  "notSent": "Not sent. What you typed is still here. {reason}",
+  "rejected": "The server did not accept your answers. They are back in the form. {reason}",
+  "draft": "We restored your draft.",
+  "discard": "Discard draft",
+  "problems": {
+    "one": "One answer is missing or does not fit.",
+    "other": "{count} answers are missing or do not fit."
+  },
+  "member": {
+    "search": "Search by name",
+    "selected": "Selected: {name}",
+    "remove": "Remove {name}",
+    "empty": "Nobody found",
+    "results": {
+      "one": "{count} person found",
+      "other": "{count} people found"
+    }
+  },
+  "error": {
+    "fill": "Please fill this in.",
+    "choose": "Please choose.",
+    "option": "This option no longer exists. Please choose again.",
+    "number": "Please enter a number without thousands separators.",
+    "integer": "Please enter a whole number.",
+    "min": "At least {min}.",
+    "max": "At most {max}.",
+    "between": "Between {min} and {max}.",
+    "short": {
+      "one": "At least {count} character.",
+      "other": "At least {count} characters."
+    },
+    "long": {
+      "one": "At most {count} character, you have {now}.",
+      "other": "At most {count} characters, you have {now}."
+    },
+    "date": "Please enter a valid date.",
+    "uri": "Please enter a full address starting with https://.",
+    "invalid": "This answer is not possible here.",
+    "tooLarge": "Your answers are too long in total. Please shorten the texts."
+  },
+  "table": {
+    "empty": "No entries yet.",
+    "sortBy": "Sort by",
+    "sortNone": "Order of entries",
+    "ascending": "ascending",
+    "descending": "descending",
+    "reverse": "Reverse order, now {dir}",
+    "more": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    },
+    "partial": "There are more entries than loaded here. Only the loaded ones are sorted.",
+    "unknownMember": "Unknown person",
+    "offline": "This table is only available online.",
+    "retry": "Load again",
+    "noValue": "no answer",
+    "actions": "Actions",
+    "delete": "Delete entry: {entry}",
+    "deleteConfirm": "Delete this entry? The plugin may already have read your answers.",
+    "deleting": "Deleting …",
+    "deleted": "Entry deleted.",
+    "notDeleted": "Not deleted. {reason}",
+    "deleteOffline": "You can only delete your own entries here while online."
+  },
+  "clear": "Clear",
+  "pick": "Please choose",
+  "loadFailed": "The entries could not be loaded. {reason}",
+  "recipient": "Your answers go to the plugin “{name}”. It can tell which entries come from the same person.",
+  "button": "If you press the button, the plugin “{name}” is told. It can recognize what comes from the same person."
+}

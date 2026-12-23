@@ -2,6 +2,7 @@
 
 import ast
 import inspect
+import json
 import textwrap
 from pathlib import Path
 
@@ -76,7 +77,9 @@ def _german_literals(node: ast.AST) -> list[str]:
 
 
 def _modules():
-    for path in sorted(SRC.glob("*.py")):
+    # Texte des Manifests prüft test_plugin_contracts; headers.py wirft nur bei Fehlern im eigenen Code
+    plugins = [p for p in SRC.glob("plugins/*.py") if p.name not in ("manifest.py", "headers.py")]
+    for path in sorted([*SRC.glob("*.py"), *plugins]):
         yield path, ast.parse(path.read_text(encoding="utf-8"))
 
 
@@ -88,6 +91,20 @@ def test_beide_sprachen_haben_dieselben_schluessel():
         de = sorted(_leaves(i18n._CATALOGS["de"].get(name, {})))
         en = sorted(_leaves(i18n._CATALOGS["en"].get(name, {})))
         assert de == en, name
+
+
+def test_kein_schluessel_doppelt():
+    """JSON meldet doppelte Schlüssel nicht; sie entstehen beim Zusammenführen von Branches."""
+    twice = []
+
+    def pairs(items):
+        keys = [k for k, _ in items]
+        twice.extend(k for k in keys if keys.count(k) > 1)
+        return dict(items)
+
+    for path in SRC.glob("locales/**/*.json"):
+        json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=pairs)
+    assert twice == []
 
 
 def test_feste_problemtexte_gibt_es_auf_englisch():

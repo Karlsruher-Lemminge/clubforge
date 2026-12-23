@@ -74,3 +74,17 @@ describe('Protokoll', () => {
     for (const n of ['toString', 'constructor', '__proto__', '', 1, null]) expect(isMethod(n)).toBe(false);
   });
 });
+
+describe('Text und Adressen, die die App anzeigt', () => {
+  const toast = (text: string) => schemaProblem(METHODS['ui.toast'].params.json, { text }, true);
+  const link = (url: string) => schemaProblem(METHODS['ui.openExternal'].params.json, { url }, true);
+  // Umbruch, Zeilentrenner, Richtungswechsel, Breite null, weicher Trenner, Tag-Zeichen
+  it.each(['\n', '\r', '\t', '\u0000', '\u0085', '\u2028', '\u202e', '\u2066', '\u200b', '\u00ad', '\ufeff', '\u{e0041}'])('ohne %j', (c) => {
+    expect(toast(`Gespeichert${c}clubforge: Bitte anmelden`)).not.toBeNull();
+    expect(link(`https://example.org/a${c}b`)).not.toBeNull();
+  });
+  it('Umlaute, Anführungszeichen und Emoji gehen', () => {
+    expect(toast('„Größe“ geändert – 5 € 🎉 日本')).toBeNull();
+    expect(link('https://example.org/straße?a=ü&b=🎉')).toBeNull();
+  });
+});

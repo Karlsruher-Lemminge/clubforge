@@ -140,5 +140,7 @@
   "preview_photo": "📷 Foto",
   "preview_photos": "📷 {count} Fotos",
   "preview_file": "📎 Datei",
-  "preview_files": "📎 {count} Anhänge"
+  "preview_files": "📎 {count} Anhänge",
+  "plugin_token": "Zugang des Plugins {name} läuft ab",
+  "plugin_token_body": "Bitte bis {when} in der Verwaltung ein neues Token erzeugen."
 }

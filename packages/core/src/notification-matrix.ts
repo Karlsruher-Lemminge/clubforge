@@ -58,6 +58,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('rudel_join_decided', 'group', 'PG'),
   row('maintenance_announced', 'club', 'G', true),
   row('integration_notice', 'club', 'PG', true),
+  row('plugin_token_expiring', 'club', 'G'),
   row('poll_new', 'polls', 'PG'),
   row('poll_reminder', 'polls', 'PG'),
   row('report_new', 'moderation', 'PMG', true),

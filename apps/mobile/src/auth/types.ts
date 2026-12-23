@@ -42,6 +42,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code?: string,
     readonly detail?: string,
+    /** Ganze Problem-Antwort, wenn sie mehr sagt als `detail` (z. B. `issues` eines Plugin-Manifests) */
+    readonly problem?: Record<string, unknown>,
   ) {
     super(code ?? `http_${status}`);
     this.name = 'ApiError'; // feste Klasse fürs Protokoll, minifiziert hieße sie sonst Error
@@ -59,9 +61,9 @@ export function listenWrongMember(fn: () => void): () => void {
 
 /** Fehler aus einer Problem-Antwort; alle angemeldeten Aufrufe gehen hier durch, auch solche mit eigenem `fetch`. */
 export async function failure(res: Response): Promise<ApiError> {
-  const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
+  const p = (await res.json().catch(() => null)) as ({ code?: string; detail?: string } & Record<string, unknown>) | null;
   if (res.status === 409 && p?.code === WRONG_MEMBER) wrongMember();
-  return new ApiError(res.status, p?.code, p?.detail || undefined);
+  return new ApiError(res.status, p?.code, p?.detail || undefined, p ?? undefined);
 }
 
 /** fetch mit einheitlichen Fehlern: Netzfehler werden zu ApiError(0), Problem-Antworten zu ApiError(status, code). */

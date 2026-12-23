@@ -79,6 +79,12 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "report", "member_sanction", "club_rules", "rules_acceptance", "audit_log",
           # Integrationen von außen (Migration 0026)
           "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
+          # Plugins (Migration 0052): Verwaltung nur Vereins-Admins, nie im Sync
+          "plugin", "plugin_version",
+          # Datensätze der Plugins (Migration 0054): nur online, nie im Sync
+          "plugin_record",
+          # welche synchronisierten Datensätze die Person selbst verfasst hat (0054)
+          "extension_record_own",
           # Anhänge und Strecken (Migration 0022); `file` nur auf dem Server, nicht im Vergleich
           "attachment", "route",
           # Vereinskonfiguration (Migration 0023)
@@ -99,7 +105,8 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "app_account_block"]
 # Was der Sync von einem ausgeblendeten Bild verrät (Migration 0049): nichts über die Datei
 HELD_COLUMNS = {"id", "owner_type", "owner_id", "kind", "sort", "created_by", "created_at", "review_state"}
-INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery"]
+INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery", "plugin",
+                            "plugin_version"]
 
 # Einstellungen zu Benachrichtigungen: nur die Person selbst. notification_delivery ist lesbar, geht aber nie in den
 # Sync (Zustellaufträge sind Sache des Servers).
@@ -124,12 +131,16 @@ PREVIEW_DAYS = 90
 @dataclass
 class Dataset:
     rows: dict[str, dict[UUID, dict]] = field(default_factory=dict)
+    plugin_roles: list[dict] = field(default_factory=list)  # Zuordnungen, ohne eigene ID
+    plugin_groups: list[dict] = field(default_factory=list)
 
     @classmethod
     def load(cls, conn: Connection) -> "Dataset":
         ds = cls()
         for t in TABLES:
             ds.rows[t] = {r["id"]: dict(r) for r in conn.execute(text(f"SELECT * FROM {t}")).mappings()}
+        ds.plugin_roles = [dict(r) for r in conn.execute(text("SELECT * FROM plugin_role")).mappings()]
+        ds.plugin_groups = [dict(r) for r in conn.execute(text("SELECT * FROM plugin_group")).mappings()]
         return ds
 
 
@@ -370,6 +381,88 @@ class Visibility:
                 return o == m
         return False
 
+    # --- Sammlungen der Plugins (Migration 0054, cf_plugin_may)
+
+    def plugin_roles(self, m: UUID, pid: UUID) -> set[str]:
+        """Rollen einer aktiven Person im Plugin, soweit das aktive Manifest sie nennt, dazu `club_admin`."""
+        known = {x["id"] for x in self._manifest(pid).get("roles", [])}
+        mine = {x["role"] for x in self.ds.plugin_roles
+                if x["plugin_id"] == pid and (x["member_id"] == m or x["club_role"] in self.club_roles[m])}
+        return (mine & known) | ({"club_admin"} if self.is_club_admin(m) else set())
+
+    def _manifest(self, pid: UUID) -> dict:
+        p = self.ds.rows["plugin"][pid]
+        if p["status"] != "enabled" or p["active_version"] is None:
+            return {}
+        return self.ds.rows["plugin_version"][p["active_version"]]["manifest"]
+
+    def plugin_groups(self, pid: UUID) -> set[UUID] | None:
+        """Freigegebene Gruppen, die weder privat noch archiviert sind; None = nicht beschränkt, leer = nirgends."""
+        if not self.ds.rows["plugin"][pid]["groups_bound"]:
+            return None
+        chosen = {g["rudel_id"] for g in self.ds.plugin_groups if g["plugin_id"] == pid}
+        return {g for g in chosen if self.ds.rows["rudel"][g]["visibility"] != "private"
+                and self.ds.rows["rudel"][g]["archived_at"] is None}
+
+    def plugin_may(self, m: UUID, pid: UUID, collection: str, right: str, owner_type: str, owner_id: UUID | None,
+                   author: UUID | None, *, named: bool = True) -> bool:
+        """Darf m einen Datensatz lesen (`read`), ändern (`write`), anlegen (`create`) oder löschen (`delete`)? Private
+        Gruppen und Termine gibt es für ein Plugin nicht, auch nicht über eine Person, die sie sieht. Die Freigabe
+        begrenzt nur Anlegen und Ändern; eine Plugin-Rolle ersetzt die Mitgliedschaft, nie die Freigabe.
+        `named=False`: über eine Plugin-Seite ohne Zustimmung, dann zählt Eigenes nur beim Anlegen
+        an Verein, Gruppe und Termin."""
+        r = self.ds.rows
+        me, c = r["member"].get(m), self._manifest(pid).get("collections", {}).get(collection)
+        if c is None or c["owner"] != owner_type or not me or me["status"] != "active" or me["app_blocked_at"] \
+                or me["app_deletion_at"]:
+            return False
+        create, club = right == "create", self.is_club_admin(m)
+        rights, named, known = set(c["read" if right == "read" else "write"]), named or create, named
+        by_role = bool(rights & {f"role:{x}" for x in self.plugin_roles(m, pid)})
+        allowed = self.plugin_groups(pid) if right in ("write", "create") else None
+
+        def group_ok(g: UUID) -> bool:
+            x = r["rudel"].get(g)
+            return x is not None and x["visibility"] != "private" and (allowed is None or g in allowed)
+
+        viewer = editor = False
+        match owner_type:
+            case "club":
+                if allowed is not None:
+                    return False
+                viewer = True
+            case "member":
+                x = r["member"].get(owner_id)
+                if x is None or x["anonymized_at"] or (create and not x["listed"] and owner_id != m):
+                    return False
+                if allowed is not None and not (by_role and allowed) and not allowed & set(self.memberships[m]):
+                    return False
+                viewer = owner_id == m and known
+            case "rudel":
+                x = r["rudel"].get(owner_id)
+                if not group_ok(owner_id) or (create and x["archived_at"]):
+                    return False
+                viewer, editor = owner_id in self.memberships[m], club or owner_id in self.admin_of[m]
+            case _:
+                single = owner_type == "occurrence"
+                if owner_id not in r[owner_type]:
+                    return False
+                eid = r["occurrence"][owner_id]["event_id"] if single else owner_id
+                ev, targets = r["event"][eid], self.event_rudel[eid]
+                public = (ev["visibility"] == "club" and allowed != set()) or (ev["visibility"] == "rudel" and any(
+                    group_ok(x) for x in targets))
+                if ev["deleted_at"] or not public:
+                    return False
+                viewer = self.occurrence(m, owner_id) if single else self.event(m, owner_id)
+                editor = viewer and (club or ev["created_by"] == m or m in self.responsibles[eid]
+                                     or bool(targets & self.admin_of[m])
+                                     or (single and owner_id in self.occ_responsible[m]))
+        if right == "delete" and author == m and named:
+            return True
+        own = author == m and named and (right == "read" or owner_type != "member" or viewer) and (not create or viewer)
+        return ((viewer and "viewers" in rights) or (editor and "editors" in rights) or (own and "author" in rights)
+                or by_role)
+
     # --- Anhänge und Strecken (Migration 0022): wie ihr Besitzer
 
     def attachment_held(self, aid: UUID) -> bool:
@@ -592,6 +685,11 @@ class Visibility:
             # Integrationen: Verwaltung nur Vereins-Admins, Erweiterungsdaten wie ihr Besitzer
             **{t: set(r[t]) if self.is_club_admin(m) else set() for t in INTEGRATION_ADMIN_TABLES},
             "extension_record": {i for i in r["extension_record"] if self.extension_record(m, i)},
+            "plugin_record": {i for i, x in r["plugin_record"].items()
+                              if self.plugin_may(m, x["plugin_id"], x["collection"], "read", x["owner_type"],
+                                                 x["owner_id"], x["author_id"])},
+            "extension_record_own": {i for i, x in r["extension_record"].items()
+                                     if x["author_id"] == m and x["deleted_at"] is None},
             "attachment": {i for i in r["attachment"] if self.attachment(m, i)},
             "route": {i for i, x in r["route"].items() if self.attachment(m, x["attachment_id"])},
         }
@@ -685,6 +783,7 @@ class Visibility:
             "extension_record": {i for i in vis["extension_record"]
                                  if r["extension_record"][i]["owner_type"] != "occurrence"
                                  or r["extension_record"][i]["owner_id"] in occs},
+            "extension_record_own": vis["extension_record_own"],
             "attachment": (atts := {i for i in r["attachment"] if self.attachment_synced(m, i, occs, msgs)}),
             "route": {i for i in vis["route"] if r["route"][i]["attachment_id"] in atts},
         }

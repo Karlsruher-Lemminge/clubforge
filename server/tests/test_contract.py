@@ -36,6 +36,7 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "member_sanction", "club_rules", "rules_acceptance", "audit_log", "attachment", "route",
               "club_setting", "member_email", "deletion_request", "export_job", "problem_report",
               "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
+              "plugin", "plugin_version", "plugin_record", "extension_record_own",
               "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview", "app_account_block",
               "event_rudel", "event_invitee", "event_responsible", "attendance", "attendance_total",
               "attendance_withdrawn"]
@@ -426,3 +427,24 @@ def test_streams_select_star_only_without_aud(owner):
         aud = {r[0] for r in c.execute(text("""SELECT DISTINCT table_name FROM information_schema.columns
                                                  WHERE table_schema = 'public' AND column_name LIKE 'aud\\_%'"""))}
     assert not star & aud, f"SELECT * auf Tabellen mit aud_*: {sorted(star & aud)}"
+
+
+def test_plugin_records_stay_on_the_server(owner):
+    """Sammlungen ohne `sync` (Migration 0054) gehen nie in den Sync, und wer einen synchronisierten Datensatz verfasst
+    hat und ob über eine Rolle, erreicht kein Gerät: `author_id`, `official`, `unnamed` und `bytes_by` stehen in keiner
+    Abfrage."""
+    with open("/app/sync-config.yaml") as f:
+        cfg = yaml.safe_load(f)
+    queries = [" ".join(q.split()) for st in cfg["streams"].values() for q in st.get("queries", [st.get("query")])]
+    ext = [q for q in queries if "extension_record" in q]
+    assert len(ext) >= 4
+    hidden = ("author_id", "official", "unnamed", "bytes_", "*")
+    assert not [q for q in ext if any(x in q for x in hidden)]
+    # das Merkmal für den Hinweis am Knopf überall, wo die Zeile selbst ausgeliefert wird
+    assert all("names_sender" in q for q in ext if "extension_record_own" not in q)
+    assert not [q for q in queries if "plugin_record" in q]
+    with owner.connect() as c:
+        published = {r[0] for r in c.execute(text("SELECT tablename FROM pg_publication_tables "
+                                                  "WHERE pubname = 'powersync'"))}
+        assert "extension_record" in published and "plugin_record" not in published
+        assert not c.execute(text("SELECT has_table_privilege('cf_powersync', 'plugin_record', 'SELECT')")).scalar()

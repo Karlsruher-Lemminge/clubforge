@@ -23,6 +23,8 @@ streams:
       - >
         SELECT id, occurrence_id, member_id, status, waitlist_pos, comment, set_by, created_at, updated_at
         FROM commitment WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
+      # welche synchronisierten Plugin-Datensätze die Person selbst verfasst hat, nur die ID (Migration 0054)
+      - SELECT id FROM extension_record_own WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       # eigene Mitfahrten wie die eigenen Zusagen (Migration 0019)
       - SELECT id, ride_id, member_id, joined_at FROM ride_passenger WHERE member_id = auth.user_id() AND auth.user_id() IN me_ok
       - SELECT id, member_id, type, title, body, target_url, read_at, in_window, created_at, updated_at FROM notification WHERE member_id = auth.user_id() AND in_window = true AND auth.user_id() IN me_ok
@@ -170,7 +172,7 @@ streams:
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_club = true AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_club = true AND revealed = true AND auth.user_id() IN me_ok
       # Erweiterungsdaten von Integrationen (SPEC-plattform § 4.4, Migration 0026): Zielgruppe vom Besitzer auf der Zeile
-      - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_club = true AND deleted_at IS NULL AND auth.user_id() IN me_ok
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_club = true AND deleted_at IS NULL AND auth.user_id() IN me_ok
       # Anhänge und Strecken (Migration 0022): Bucket-Spalten des Besitzers (Event, Termin, Nachricht, Neuigkeit, Profilbild)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_club = true AND in_window = true AND review_state = 'ok' AND auth.user_id() IN me_ok
       # gemeldete oder nicht freigegebene Bilder (0049): nur ein Platzhalter ohne Angaben zur Datei, in jedem Stream
@@ -200,7 +202,7 @@ streams:
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND revealed = true AND auth.user_id() IN me_ok
       # Erweiterungsdaten (siehe events_club), auch die an einem Rudel selbst
-      - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND deleted_at IS NULL AND auth.user_id() IN me_ok
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender, created_at, updated_at FROM extension_record WHERE in_window = true AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND deleted_at IS NULL AND auth.user_id() IN me_ok
       # Anhänge und Strecken (siehe events_club)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND review_state = 'ok' AND auth.user_id() IN me_ok
       - SELECT id, owner_type, owner_id, kind, sort, created_by, created_at, review_state FROM attachment WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND in_window = true AND review_state != 'ok' AND auth.user_id() IN me_ok
@@ -229,7 +231,7 @@ streams:
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_members AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_members AND revealed = true AND auth.user_id() IN me_ok
       # Erweiterungsdaten (siehe events_club), auch die an der Person selbst
-      - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, created_at, updated_at FROM extension_record WHERE in_window = true AND auth.user_id() IN aud_members AND deleted_at IS NULL AND auth.user_id() IN me_ok
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender, created_at, updated_at FROM extension_record WHERE in_window = true AND auth.user_id() IN aud_members AND deleted_at IS NULL AND auth.user_id() IN me_ok
       # Anhänge und Strecken (siehe events_club)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_members AND in_window = true AND review_state = 'ok' AND auth.user_id() IN me_ok
       - SELECT id, owner_type, owner_id, kind, sort, created_by, created_at, review_state FROM attachment WHERE auth.user_id() IN aud_members AND in_window = true AND review_state != 'ok' AND auth.user_id() IN me_ok
@@ -260,7 +262,7 @@ streams:
       - SELECT id, poll_id, option_id, member_id, answer, created_at, updated_at FROM poll_vote WHERE in_window = true AND auth.user_id() IN aud_always AND anonymous = false AND revealed = true AND auth.user_id() IN me_ok
       - SELECT id, counts, voters, updated_at FROM poll_result WHERE in_window = true AND auth.user_id() IN aud_always AND revealed = true AND auth.user_id() IN me_ok
       # Erweiterungsdaten (siehe events_club)
-      - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, created_at, updated_at FROM extension_record WHERE auth.user_id() IN aud_always AND deleted_at IS NULL AND auth.user_id() IN me_ok
+      - SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender, created_at, updated_at FROM extension_record WHERE auth.user_id() IN aud_always AND deleted_at IS NULL AND auth.user_id() IN me_ok
       # Anhänge und Strecken: Termine mit eigener Zusage immer, Nachrichten nur im Fenster (in_window_committed)
       - SELECT id, file_id, owner_type, owner_id, kind, mime, size, name, width, height, has_preview, sort, created_by, created_at FROM attachment WHERE auth.user_id() IN aud_always AND in_window_committed = true AND review_state = 'ok' AND auth.user_id() IN me_ok
       - SELECT id, owner_type, owner_id, kind, sort, created_by, created_at, review_state FROM attachment WHERE auth.user_id() IN aud_always AND in_window_committed = true AND review_state != 'ok' AND auth.user_id() IN me_ok

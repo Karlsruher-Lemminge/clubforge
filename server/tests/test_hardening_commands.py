@@ -253,6 +253,12 @@ def test_every_endpoint_checks_the_person_the_tab_shows(client, owner):
              ("POST", "/api/v1/me/identities/link", {"json": {"provider": "email", "client": "web"}}),
              ("POST", "/api/v1/commands/member.unblock", {"json": {}, "headers": {"Idempotency-Key": str(uuid7())}}),
              ("GET", "/api/v1/search?q=training", {}),
+             ("GET", "/api/v1/me/plugins", {}),
+             ("PUT", "/api/v1/plugins/probe/consent", {"json": {"grants": [{"scope": "identity"}]}}),
+             ("DELETE", "/api/v1/plugins/probe/consent", {}),
+             ("POST", "/api/v1/plugins/probe/token", {}),
+             ("GET", "/api/v1/plugins/probe/access", {}),
+             ("GET", "/api/v1/plugins/probe/records/liste", {}),
              ("POST", "/api/v1/auth/logout", {})]
 
     def state():

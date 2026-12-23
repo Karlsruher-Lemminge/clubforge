@@ -1,0 +1,13 @@
+{
+  "$comment": "Darf die Person in eine Sammlung schreiben, solange der Besitzer offen ist? Gilt für cf_plugin_may (0054) und für collections[].write in GET /plugins. member: ohne Rolle, kasse: mit der Plugin-Rolle kasse, club_admin: Vereins-Admin ohne diese Rolle.",
+  "cases": [
+    {"write": ["author"], "member": true, "kasse": true, "club_admin": true},
+    {"write": ["viewers"], "member": true, "kasse": true, "club_admin": true},
+    {"write": ["editors"], "member": true, "kasse": true, "club_admin": true},
+    {"write": ["role:kasse"], "member": false, "kasse": true, "club_admin": false},
+    {"write": ["role:club_admin"], "member": false, "kasse": false, "club_admin": true},
+    {"write": ["role:kasse", "role:club_admin"], "member": false, "kasse": true, "club_admin": true},
+    {"write": ["plugin"], "member": false, "kasse": false, "club_admin": false},
+    {"write": ["plugin", "author"], "member": true, "kasse": true, "club_admin": true}
+  ]
+}

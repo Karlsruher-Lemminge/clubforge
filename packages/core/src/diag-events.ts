@@ -23,6 +23,8 @@ const COMMANDS = {
   'conversation.update': 1,
   'event_notification_pref.set': 1,
   'ext.action': 1,
+  'ext.delete': 1,
+  'ext.submit': 1,
   'hint.dismiss': 1,
   'member.block': 1,
   'member.unblock': 1,
@@ -103,17 +105,24 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'token_reused', 'too_large', 'too_many_attachments', 'too_many_images', 'too_many_options', 'too_many_participants', 'too_many_records',
   'too_many_routes', 'unauthenticated', 'unknown_command', 'unreachable', 'unsupported_schema', 'unsupported_type', 'upload_busy',
   'upload_quota', 'value_missing', 'wrong_member',
+  // Plugins
+  'access_required', 'app_required', 'clubforge_too_old', 'collection_not_found', 'consent_required', 'foreign_context', 'identity_none',
+  'identity_required', 'invalid_cursor', 'invalid_restriction', 'invalid_role', 'invalid_scope', 'invalid_setting', 'namespace_taken',
+  'no_previous', 'no_service', 'no_subject', 'not_approved', 'nothing_to_approve', 'online_only', 'own_host', 'package_required',
+  'page_not_found', 'plugin_account', 'plugin_disabled', 'plugin_not_found', 'quota_exceeded', 'record_id_taken', 'restriction_choice',
+  'restriction_required', 'scope_conflict', 'scope_required', 'service_url_choice', 'service_url_required', 'setting_required', 'stale',
+  'sync_fixed', 'unknown_person', 'use_records', 'version_changed', 'version_conflict', 'version_exists',
 ]);
 
 /** Routen als Vorlage, nie mit IDs (`/termin/[id]`); diag-log.test.ts vergleicht sie mit den Dateien unter app/. */
 export const ROUTES: ReadonlySet<string> = new Set([
   '/', '/admin', '/admin/anmeldung', '/admin/datenschutz', '/admin/fehlerberichte', '/admin/google-kalender', '/admin/inhalte',
   '/admin/integrationen', '/admin/loeschanfragen', '/admin/meldungen', '/admin/mitglieder', '/admin/mitgliederquelle', '/admin/module',
-  '/admin/orte', '/admin/profil', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system',
-  '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/neu', '/chats/umfrage', '/glocke', '/info/[id]',
+  '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system',
+  '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/neu', '/chats/umfrage', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
   '/join', '/kalender', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
   '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',
-  '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/regeln', '/profil/ueber', '/rudel',
+  '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/plugins', '/profil/regeln', '/profil/ueber', '/rudel',
   '/rudel/[id]', '/rudel/neu', '/suche', '/termin/[id]', '/termin/bearbeiten/[id]', '/termin/neu', '/verein', '/verzeichnis', '/verzeichnis/[id]',
   '/vorschau/[id]', '/willkommen',
 ]);
@@ -129,7 +138,7 @@ export const ERROR_TYPES: ReadonlySet<string> = new Set([
 export const API_AREAS: ReadonlySet<string> = new Set([
   'admin', 'auth', 'branding', 'calendar', 'commands', 'conversations', 'events', 'exports', 'files', 'healthz', 'ical', 'image-approvals', 'me', 'members',
   'messages', 'news',
-  'notifications', 'occurrences', 'problem-reports', 'push', 'readyz', 'reports', 'search', 'version', 'webapp',
+  'notifications', 'occurrences', 'plugins', 'problem-reports', 'push', 'readyz', 'reports', 'search', 'version', 'webapp',
 ]);
 
 const PLATFORMS: ReadonlySet<string> = new Set(['ios', 'android', 'web', 'macos', 'windows', 'linux']);

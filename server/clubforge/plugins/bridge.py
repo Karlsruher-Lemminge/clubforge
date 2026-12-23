@@ -1,0 +1,324 @@
+"""Endpunkte hinter der Brücke (Schnittstellen § 4, `/api/v1/plugins/<slug>/…`): Token, Zustimmung, Zugang ohne Person,
+Übergabe an den Browser und die Lesewege. Die App reicht die Antworten unverändert ans Paket weiter; Felder und Grenzen
+sind deshalb die aus `packages/plugin-sdk/src/protocol.ts`.
+
+Gelesen wird immer die **Schnittmenge** aus dem, was das Plugin, und dem, was die Person sehen darf. Statt der
+Mitglieds-ID steht überall die Kennung je Plugin."""
+
+import base64
+import json
+import secrets
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Connection, text
+
+from .. import auth
+from ..auth import CurrentPrincipal
+from ..config import settings
+from ..db import tx
+from ..errors import Problem
+from ..ids import uuid7
+from . import anonymous, consent, records, registry, tokens
+from .manifest import AppPage, Manifest, Name
+from .registry import Plugin
+from .session import CurrentPluginUser, identity_none, plugin_tx, token_hash
+
+router = APIRouter(prefix="/api/v1/plugins/{slug}", tags=["plugins"])
+me_router = APIRouter(prefix="/api/v1/me/plugins", tags=["plugins"])
+
+HANDOFF_TTL = timedelta(minutes=2)
+EVENTS_LIMIT = 500
+
+
+class _In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TokenOut(BaseModel):
+    token: str
+    expires_at: datetime
+
+
+def _page(p: Plugin, page: str) -> AppPage:
+    found = next((x for x in p.manifest.pages if x.id == page and isinstance(x, AppPage)), None)
+    if found is None:
+        raise Problem(404, "page_not_found", "Diese Seite gibt es im Plugin nicht")
+    return found
+
+
+# ---------------------------------------------------------------- Token und Zustimmung
+
+
+@router.post("/token", summary="Plugin-Token (identity.token)")
+def token(u: CurrentPluginUser, response: Response) -> TokenOut:
+    response.headers["Cache-Control"] = "no-store"
+    with plugin_tx(u) as conn:
+        value, expires = tokens.issue(conn, u)
+    return TokenOut(token=value, expires_at=expires)
+
+
+class GrantOut(BaseModel):
+    kind: Literal["identity", "act"]
+    scope: str
+    background: bool
+    granted_at: datetime
+    expires_at: datetime | None
+
+
+class ConsentOut(BaseModel):
+    possible: list[str]  # wozu die Person zustimmen kann
+    missing: list[str]  # was für ein Token noch fehlt
+    grants: list[GrantOut]  # gültige Zustimmungen
+
+
+GRANTS = """SELECT plugin_id, kind, scope, background, granted_at, expires_at FROM plugin_consent
+            WHERE member_id = cf_member() AND (expires_at IS NULL OR expires_at > now())
+            ORDER BY plugin_id, kind DESC, scope"""
+
+
+def _consent(conn: Connection, p: Plugin, member: UUID) -> ConsentOut:
+    grants = [GrantOut.model_validate(dict(r)) for r in conn.execute(text(GRANTS)).mappings() if r["plugin_id"] == p.id]
+    return ConsentOut(possible=consent.possible(p), missing=consent.missing(conn, p, member), grants=grants)
+
+
+class GrantIn(_In):
+    scope: str = Field(max_length=80)
+    background: bool = False
+
+
+class ConsentIn(_In):
+    grants: list[GrantIn] = Field(min_length=1, max_length=40)
+
+
+@router.get("/consent", summary="Eigene Zustimmungen zu einem Plugin")
+def get_consent(u: CurrentPluginUser) -> ConsentOut:
+    with plugin_tx(u) as conn:
+        return _consent(conn, u.plugin, u.member_id)
+
+
+@router.put("/consent", summary="Zustimmen; schon erteilte Zustimmungen bleiben")
+def put_consent(u: CurrentPluginUser, body: ConsentIn) -> ConsentOut:
+    with plugin_tx(u) as conn:
+        consent.grant(conn, u.plugin, u.member_id, [consent.Grant(g.scope, g.background) for g in body.grants])
+        return _consent(conn, u.plugin, u.member_id)
+
+
+@router.delete("/consent", summary="Widerrufen: ein Recht oder alles")
+def delete_consent(slug: str, p: CurrentPrincipal, scope: Annotated[str | None, Query(max_length=80)] = None) -> dict:
+    """Geht auch bei einem abgeschalteten Plugin und ohne das Modul, deshalb nicht über `CurrentPluginUser`."""
+    with tx(p.member_id) as conn:
+        r = conn.execute(text("""SELECT id, manifest->>'identity' = 'none' AND NOT EXISTS (
+                                   SELECT 1 FROM plugin_consent c WHERE c.plugin_id = x.id) AS anonymous
+                                 FROM cf_my_plugins() x WHERE slug = :s"""), {"s": slug}).one_or_none()
+        if r is None:
+            raise Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+        if r.anonymous:  # sonst stünde im Ereignis, wer sich für das Plugin interessiert hat
+            raise identity_none()
+        plugin = r.id
+        if scope in (None, consent.IDENTITY):  # ohne Kennung kennt das Plugin niemanden, für den es handeln könnte
+            consent.revoke(conn, plugin, p.member_id, None, None)
+            records.forget_me(conn, plugin)
+        else:
+            consent.revoke(conn, plugin, p.member_id, consent.kind_of(scope), scope)
+    return {}
+
+
+@router.delete("/actions", summary="Der Dienst soll mich aus Formularen und Knöpfen nicht mehr kennen")
+def forget_actions(slug: str, p: CurrentPrincipal) -> dict[str, bool]:
+    """Geht wie der Widerruf auch bei einem abgeschalteten Plugin. `ended: false`: Es gab nichts zu beenden."""
+    with tx(p.member_id) as conn:
+        plugin = conn.execute(text("SELECT id FROM cf_my_plugins() WHERE slug = :s"), {"s": slug}).scalar()
+        if plugin is None:
+            raise Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+        return {"ended": records.forget_me(conn, plugin)}
+
+
+class MyPlugin(BaseModel):
+    slug: str
+    name: Name
+    enabled: bool
+    identity: Literal["required", "none"]
+    possible: list[str]
+    grants: list[GrantOut]
+
+
+@me_router.get("", summary="Plugins und Zustimmungen für Profil › Plugins")
+def my_plugins(p: CurrentPrincipal) -> list[MyPlugin]:
+    with tx(p.member_id) as conn:
+        on = {x.id: x for x in registry.load_all(conn)}
+        grants = conn.execute(text(GRANTS)).mappings().all()
+        out = []
+        for r in conn.execute(text("SELECT id, slug, manifest FROM cf_my_plugins()")).all():
+            own = [GrantOut.model_validate(dict(g)) for g in grants if g["plugin_id"] == r.id]
+            m, active = Manifest.model_validate(r.manifest), on.get(r.id)
+            out.append(MyPlugin(slug=r.slug, name=m.name, enabled=active is not None, identity=m.identity,
+                                possible=consent.possible(active) if active else [], grants=own))
+        return out
+
+
+# ---------------------------------------------------------------- Übergabe an den System-Browser
+
+
+class OpenIn(_In):
+    page: str = Field(max_length=40)
+    target: Annotated[str | None, Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")] = None
+
+
+@router.post("/open", summary="Einmal-Code für die Plugin-Seite im System-Browser")
+def open_page(u: CurrentPluginUser, body: OpenIn) -> dict[str, str]:
+    """`<slug>.<seite>.<geheim>[.<ziel>]`: Gespeichert ist der Hash des Ganzen, Seite und Ziel lassen sich also nicht
+    austauschen. Der Code steht nur im Fragment, das kein Server zu sehen bekommt."""
+    if u.via != "app":
+        raise Problem(403, "app_required", "Das geht nur aus der App")
+    page = _page(u.plugin, body.page)
+    code = ".".join([u.plugin.slug, page.id, secrets.token_urlsafe(32), *([body.target] if body.target else [])])
+    with plugin_tx(u) as conn:
+        conn.execute(text("""INSERT INTO login_ticket (id, kind, token_hash, member_id, plugin_id, page, expires_at)
+                             VALUES (:i, 'plugin', :h, :m, :p, :s, :e)"""),
+                     {"i": uuid7(), "h": token_hash(code), "m": u.member_id, "p": u.plugin.id, "s": page.id,
+                      "e": datetime.now(UTC) + HANDOFF_TTL})
+    return {"url": f"{settings.public_url.rstrip('/')}/plugins/open#{code}"}
+
+
+# ---------------------------------------------------------------- Zugang ohne Person
+
+
+@router.get("/access", dependencies=[Depends(auth.no_trace)], summary="Zugang ohne Person (access.token)")
+def access(slug: str, p: CurrentPrincipal, response: Response) -> TokenOut:
+    """Prüft Anmeldung und App-Sperre und hinterlässt nichts: keine Zeile, kein Audit, keine Spur an der Sitzung."""
+    response.headers["Cache-Control"] = "no-store"
+    with tx(p.member_id) as conn:
+        plugin = registry.require(conn, slug)
+    if plugin.manifest.identity != "none":
+        raise Problem(409, "identity_required", "Dieses Plugin arbeitet mit deiner Anmeldung")
+    value, expires = anonymous.issue(slug)
+    return TokenOut(token=value, expires_at=expires)
+
+
+@router.get("/public", summary="Seite eines Plugins ohne Identität, ohne Anmeldung")
+def public(slug: str, page: Annotated[str, Query(max_length=40)], response: Response,
+           authorization: Annotated[str | None, Header()] = None) -> dict:
+    """Liest nur den Zugang, nie das Cookie: Die Host-Seite im System-Browser soll nicht wissen, wer angemeldet ist."""
+    response.headers["Cache-Control"] = "no-store"
+    with tx() as conn:
+        plugin = registry.load(conn, slug)
+        if plugin is None or plugin.manifest.identity != "none":
+            raise Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+        scheme, _, value = (authorization or "").partition(" ")
+        admitted = scheme.lower() == "bearer" and anonymous.valid(slug, value)
+        if not admitted and not plugin.public:
+            raise Problem(401, "access_required", "Bitte öffne das Plugin noch einmal aus der App")
+        found = _page(plugin, page)
+        out = {"slug": plugin.slug, "version": plugin.version, "name": plugin.name.model_dump(exclude_none=True),
+               "page": {"title": found.title.model_dump(exclude_none=True), "path": found.path},
+               "settings": registry.page_settings(conn, plugin.id)}
+    if not admitted:
+        fresh, expires = anonymous.issue(slug)
+        out["access"] = TokenOut(token=fresh, expires_at=expires)
+    return out
+
+
+# ---------------------------------------------------------------- Lesewege
+
+
+class OccurrenceOut(BaseModel):
+    id: UUID
+    event_id: UUID
+    title: str
+    start_at: datetime
+    end_at: datetime
+    all_day: bool
+    location: str | None
+    cancelled_at: datetime | None
+    cancel_reason: str | None
+    rudel_ids: list[UUID]
+    capacity: int | None
+    going: int
+    maybe: int
+    waitlist: int
+
+
+class OccurrencePage(BaseModel):
+    occurrences: list[OccurrenceOut]
+    next_cursor: str | None
+
+
+def _cursor(row) -> str:
+    return base64.urlsafe_b64encode(json.dumps([row.start_at.isoformat(), str(row.id)]).encode()).decode()
+
+
+def _parse_cursor(value: str) -> tuple[datetime, UUID]:
+    try:
+        at, i = json.loads(base64.urlsafe_b64decode(value.encode()))
+        start = datetime.fromisoformat(at)
+        if start.tzinfo is None:
+            raise ValueError
+        return start, UUID(i)
+    except (ValueError, TypeError, AttributeError):
+        raise Problem(422, "invalid_query", "Diese Fortsetzung gibt es nicht") from None
+
+
+def _as_account(conn: Connection, p: Plugin) -> None:
+    """Zusätzlich der Kontext des Dienstkontos: Die Funktionen der Integrations-API liefern dann, was das Plugin sieht,
+    die Verknüpfung mit den Tabellen begrenzt es per RLS auf die Person. Nur für Transaktionen, die bloß lesen."""
+    conn.execute(text("SELECT set_config('app.integration_id', :a, true)"), {"a": str(p.account_id)})
+
+
+@router.get("/events", summary="Termine, die Plugin und Person sehen (events.list)")
+def events(u: CurrentPluginUser, from_: Annotated[datetime, Query(alias="from")], to: datetime,
+           cursor: Annotated[str | None, Query(max_length=500)] = None) -> OccurrencePage:
+    u.plugin.need("events:read")
+    if from_.tzinfo is None or to.tzinfo is None:
+        raise Problem(422, "invalid_query", "from und to brauchen eine Zeitzone")
+    if not timedelta(0) < to - from_ <= timedelta(days=400):
+        raise Problem(422, "invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
+    after = _parse_cursor(cursor) if cursor else (from_, UUID(int=0))
+    with plugin_tx(u) as conn:
+        _as_account(conn, u.plugin)
+        rows = conn.execute(text("""
+            SELECT x.id, x.event_id, left(x.title, 200) AS title, x.start_at, x.end_at, x.all_day,
+                   left(x.location, 200) AS location, x.cancelled_at, left(o.cancel_reason, 1000) AS cancel_reason,
+                   x.rudel_ids, x.capacity, x.going, x.maybe, x.waitlist
+            FROM cf_integration_occurrences(:f, :t) x JOIN occurrence o ON o.id = x.id
+            WHERE (x.start_at, x.id) > (:a, :i) ORDER BY x.start_at, x.id LIMIT :n"""),
+            {"f": from_, "t": to, "a": after[0], "i": after[1], "n": EVENTS_LIMIT + 1}).all()
+    more = len(rows) > EVENTS_LIMIT
+    rows = rows[:EVENTS_LIMIT]
+    return OccurrencePage(occurrences=[OccurrenceOut.model_validate(dict(r._mapping)) for r in rows],
+                          next_cursor=_cursor(rows[-1]) if more else None)
+
+
+@router.get("/members", summary="Mitglieder nach Namen suchen (members.search)")
+def members(u: CurrentPluginUser, query: Annotated[str, Query(min_length=2, max_length=100)],
+            limit: Annotated[int, Query(ge=1, le=50)] = 20) -> dict[str, list[dict]]:
+    """Namen aller, die das Plugin sehen darf (`members:read` erteilt der Admin), eine Kennung aber nur von Personen
+    mit gültiger Zustimmung `identity`; sonst `null` und keine Zeile in `plugin_subject`."""
+    u.plugin.need("members:read")
+    like = "%" + "".join(f"\\{c}" if c in "\\%_" else c for c in query.strip()) + "%"
+    if len(like) < 4:
+        raise Problem(422, "invalid_query", "Mindestens zwei Zeichen")
+    with plugin_tx(u) as conn:
+        if not consent.granted(conn, u.plugin.id, u.member_id, consent.IDENTITY):
+            raise Problem(403, "consent_required", "Dafür fehlt noch deine Zustimmung", missing=[consent.IDENTITY])
+        _as_account(conn, u.plugin)
+        rows = conn.execute(text("""
+            SELECT m.id, m.display_name FROM cf_integration_members() x JOIN member m ON m.id = x.id
+            WHERE m.listed AND m.display_name ILIKE :q ORDER BY m.display_name, m.id LIMIT :n"""),
+            {"q": like, "n": limit}).all()
+    with plugin_tx(u) as conn:
+        known = {r.id: str(registry.subject(conn, u.plugin.id, r.id)) for r in rows
+                 if consent.granted(conn, u.plugin.id, r.id, consent.IDENTITY)}
+    return {"members": [{"person": known.get(r.id), "display_name": r.display_name[:200]} for r in rows]}
+
+
+@router.get("/groups", summary="Nicht private Gruppen (groups.list)")
+def groups(u: CurrentPluginUser) -> dict[str, list[dict]]:
+    u.plugin.need("groups:read")
+    with plugin_tx(u) as conn:
+        rows = conn.execute(text("""SELECT id, name FROM rudel WHERE visibility <> 'private' AND archived_at IS NULL
+                                    ORDER BY name, id LIMIT 1000""")).all()
+    return {"groups": [{"id": str(r.id), "name": r.name[:200]} for r in rows]}

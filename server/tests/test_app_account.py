@@ -167,9 +167,11 @@ def test_only_a_few_routes_accept_a_deleted_account():
     assert lax == {"/api/v1/auth/logout", "/api/v1/me/app-deletion", "/api/v1/me/app-deletion/restore"}
     # niemand prüft Sitzungen an den Abhängigkeiten vorbei
     src = Path(clubforge.__file__).parent
-    direct = {f.name for f in src.glob("*.py") if any(
+    direct = {f.name for f in src.rglob("*.py") if any(
         s in f.read_text() for s in ("current_any(", "verify_access_token(", "session_principal(", "_load_session("))}
-    assert direct == {"auth.py"}
+    # Plugin-Seiten kennen zwei Arten von Sitzungen und rufen beide Prüfungen der App selbst auf
+    assert direct == {"auth.py", "session.py"}
+    assert "auth.current(auth.current_any(" in (src / "plugins/session.py").read_text()
 
 
 def test_login_during_grace_only_restores(owner, client):

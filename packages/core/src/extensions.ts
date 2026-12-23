@@ -4,6 +4,8 @@
  * wie auf dem Server (`clubforge/integrations.py`); es gibt keine Ausdrücke oder Skripte. Unbekannte Typen oder
  * Versionen blendet die App aus, ungültige Teile lässt sie weg.
  */
+import type { AbstractPowerSyncDatabase } from '@powersync/common';
+
 import { stableId } from './ids';
 
 export const EXT_UI_TYPES = ['ui.card', 'ui.section', 'ui.menu'] as const;
@@ -44,6 +46,23 @@ export interface ExtMenu {
   order: number;
 }
 
+/** Kurznamen abgeschalteter Plugins; zugleich Schlüssel der gemerkten Antwort in `server_answer`. */
+export const PLUGINS_OFF = '/api/v1/plugins/off';
+
+/** Antwort von `GET /plugins/off` merken, auch für offline; Unverständliches lässt den letzten Stand stehen. */
+export async function storePluginsOff(db: AbstractPowerSyncDatabase, answer: unknown): Promise<void> {
+  const slugs = isObj(answer) ? answer.slugs : null;
+  if (!Array.isArray(slugs) || !slugs.every((s) => typeof s === 'string')) return;
+  const body = JSON.stringify([...slugs].sort());
+  await db.writeTransaction(async (tx) => {
+    const old = await tx.getOptional<{ body: string }>('SELECT body FROM server_answer WHERE id = ?', [PLUGINS_OFF]);
+    if (old?.body === body) return;
+    const at = new Date().toISOString();
+    if (old) await tx.execute('UPDATE server_answer SET body = ?, updated_at = ? WHERE id = ?', [body, at, PLUGINS_OFF]);
+    else await tx.execute('INSERT INTO server_answer (id, body, updated_at) VALUES (?, ?, ?)', [PLUGINS_OFF, body, at]);
+  });
+}
+
 /** Zeile wie aus der lokalen Datenbank (`data` als JSON-Text) */
 export interface ExtRecordRow {
   id: string;
@@ -55,6 +74,8 @@ export interface ExtRecordRow {
   data: string | null;
   /** Name des Dienstkontos (Migration 0033); fehlt bei Zeilen von älteren Servern */
   source_name?: string | null;
+  /** 1: Ein Knopf nennt dem Plugin meine Kennung; NULL oder fehlend (ältere Server, Dienste ohne Plugin): nichts dazu sagen */
+  names_sender?: number | null;
 }
 
 /** ID einer Zeile wie `integrations.record_id`: Namespace, Typ und Schlüssel bestimmen sie. */
@@ -140,14 +161,14 @@ export function parseExtMenu(data: string | Record<string, unknown> | null): Ext
 const sourceOf = (r: ExtRecordRow): string => r.source_name || r.namespace;
 
 /** Zeilen eines Typs auslesen und sortieren (Reihenfolge, dann Titel); Ungültiges fällt weg. */
-export function extBlocks(rows: ExtRecordRow[], type: 'ui.card' | 'ui.section'): (ExtBlock & { id: string; namespace: string; source: string })[] {
+export function extBlocks(rows: ExtRecordRow[], type: 'ui.card' | 'ui.section'): (ExtBlock & { id: string; namespace: string; source: string; namesSender: boolean })[] {
   return rows
     .filter((r) => r.type === type)
     .map((r) => {
       const b = parseExtBlock(r.data);
-      return b ? { ...b, id: r.id, namespace: r.namespace, source: sourceOf(r) } : null;
+      return b ? { ...b, id: r.id, namespace: r.namespace, source: sourceOf(r), namesSender: r.names_sender === 1 } : null;
     })
-    .filter((b): b is ExtBlock & { id: string; namespace: string; source: string } => !!b)
+    .filter((b): b is ExtBlock & { id: string; namespace: string; source: string; namesSender: boolean } => !!b)
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'de'));
 }
 
