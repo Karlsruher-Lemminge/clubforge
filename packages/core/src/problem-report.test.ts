@@ -167,6 +167,16 @@ describe('für GitHub', () => {
     expect(text).toContain('1 values omitted');
   });
 
+  it.each(['2026-12-22T0721123456Z', '2026-12-22T07:21:12.3456Z', '2026-13-45T07:21:12.345Z', '2026-02-30T07:21:12.345Z', '0721123456'])('nimmt eine als Uhrzeit getarnte Ziffernfolge nicht an (%s)', (at) => {
+    const text = githubText(source().id, {
+      app: { version: '0.8.0', platform: 'web', locale: 'de' },
+      sync: { connected: true, first_sync_done: true, last_synced_at: at, pending: 0, failed: [{ command: 'commitment.set', code: '503', at }] },
+      crash: { at, kind: 'uncaught', type: 'RangeError', stack: [] },
+    } as never);
+    expect(text).not.toContain(at);
+    expect(text).toContain('3 values omitted');
+  });
+
   it('kommt mit einem Bericht ohne Protokoll zurecht', () => {
     expect(githubText(source().id, { app: { version: '0.8.0', platform: 'web', locale: 'de' } })).not.toContain('Log');
   });

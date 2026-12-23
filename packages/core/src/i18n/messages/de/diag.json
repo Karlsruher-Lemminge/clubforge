@@ -82,11 +82,8 @@
     "minimum": "Mindestversion der App",
     "active": "Aktive Sitzungen",
     "supported": "Ab Mindestversion",
-    "supported_hint": "{count} von {total} Sitzungen. Alle anderen müssten beim Anheben aktualisieren.",
-    "unknown": {
-      "one": "{count} Sitzung nennt keine Version (App vor 0.8.0).",
-      "other": "{count} Sitzungen nennen keine Version (App vor 0.8.0)."
-    },
+    "supported_hint": "Alle anderen Sitzungen müssten beim Anheben aktualisieren.",
+    "unknown": "Mindestens {count} Sitzungen nennen keine Version (App vor 0.8.0).",
     "versions": "Versionen",
     "systems": "Betriebssysteme",
     "version": "Version",
@@ -94,6 +91,8 @@
     "count": "Sitzungen",
     "os": "Hauptversion",
     "few": "unter {count}",
+    "at_least": "mindestens {count}",
+    "rounded": "Alle Zahlen sind auf {step}er-Stufen abgerundet, damit ein einzelner Wechsel kaum auffällt. Es können also mehr Sitzungen sein.",
     "partial": "Versionen mit weniger als {count} Sitzungen stehen ohne Zahl da und fehlen in den Summen, damit niemand erkennbar ist.",
     "systems_hint": "Betriebssysteme stehen nur bei Plattformen, bei denen sie keine kleinen Zahlen verraten.",
     "no_version": "ohne Angabe",

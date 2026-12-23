@@ -53,6 +53,11 @@ das laufende System oder Personen mit Server-Zugang.
 - Zugang zum Server **nur für wenige Personen**, mit persönlichen Konten und Protokoll in einer Liste.
 - Zitadel-Verwaltung mit `CONSOLE_ALLOW` einschränken ([Erster Login](erster-login.md#die-zitadel-verwaltung)).
 - Sicherheitsupdates laufen automatisch; Neustarts nach Kernel-Updates nicht ([Updates](updates.md)).
+- **Verwaltung › System** zeigt Vereins-Admins, wie viele Sitzungen welche Version, Plattform und Hauptversion des
+  Betriebssystems nutzen, ohne Namen. Unter 5 steht keine Zahl da, alle anderen sind auf Fünferstufen abgerundet
+  („mindestens 5“, „mindestens 10“). Was bleibt: Wer zwei Abrufe vergleicht, sieht, wenn eine Zahl über eine Stufe springt,
+  wenn eine Version neu auftaucht oder wenn Betriebssysteme aus- oder eingeblendet werden. Dahinter kann ein einzelner
+  Wechsel stecken.
 - Nach Weggang einer Admin-Person: SSH-Schlüssel entfernen, `.env`-Geheimnisse bei Bedarf wechseln, Zitadel-Admin-Passwort ändern.
 
 ## Terminvorschau offener Gruppen

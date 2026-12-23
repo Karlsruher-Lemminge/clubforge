@@ -82,11 +82,8 @@
     "minimum": "Minimum app version",
     "active": "Active sessions",
     "supported": "At or above minimum",
-    "supported_hint": "{count} of {total} sessions. All others would have to update when the minimum is raised.",
-    "unknown": {
-      "one": "{count} session does not report a version (app before 0.8.0).",
-      "other": "{count} sessions do not report a version (app before 0.8.0)."
-    },
+    "supported_hint": "All other sessions would have to update when the minimum is raised.",
+    "unknown": "At least {count} sessions do not report a version (app before 0.8.0).",
     "versions": "Versions",
     "systems": "Operating systems",
     "version": "Version",
@@ -94,6 +91,8 @@
     "count": "Sessions",
     "os": "Major version",
     "few": "under {count}",
+    "at_least": "at least {count}",
+    "rounded": "All numbers are rounded down to multiples of {step}, so a single change is hardly noticeable. There may be more sessions.",
     "partial": "Versions with fewer than {count} sessions are listed without a number and left out of the totals, so nobody can be identified.",
     "systems_hint": "Operating systems are only listed for platforms where they do not reveal small numbers.",
     "no_version": "not reported",
