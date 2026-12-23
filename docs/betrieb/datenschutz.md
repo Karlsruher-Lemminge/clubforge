@@ -133,7 +133,7 @@ dort schon (Profil, Zusagen, Nachrichten).
 Das gehört in die Datenschutzerklärung des Vereins (und in den Hinweis der App beim Einschalten selbstlöschender Nachrichten).
 
 **Anwesenheit** (Modul, standardmäßig aus). Wer es einschaltet, erhebt zusätzlich, wer bei welchem Termin war. Das
-sehen Verantwortliche des Termins, Vereins-Admins und die Person selbst (am Termin und im Datenexport), sonst niemand; es gibt
+sehen Verantwortliche des Termins, Vereins-Admins (nur bei Terminen, die sie selbst sehen) und die Person selbst (am Termin und im Datenexport), sonst niemand; es gibt
 keine Auswertung je Person. Zweck (z. B. Nachweis von Trainingsstunden, Aufsicht) und Frist gehören vor dem Einschalten in die
 Datenschutzerklärung des Vereins. Ausschalten blendet alles aus und nimmt nichts mehr an; Einträge bleiben bis zur Frist.
 Berichtigung (Art. 16 DSGVO): Verantwortliche und Vereins-Admins können einen falschen Eintrag am Termin jederzeit ändern oder
