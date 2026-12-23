@@ -201,7 +201,9 @@ test('Lädt der Tab nach dem Personenwechsel langsam neu, erscheint die neue Per
     release();
     await expect(page.getByTestId('report-from')).toContainText('Tom', { timeout: 90_000 });
     await expect(page.getByTestId('report-note')).toHaveValue('');
-    expect(await page.evaluate(() => sessionStorage.getItem('e2e-seen'))).not.toContain('Tom');
+    // Nur Mia: Toms Name fehlt vor seinem ersten Sync, dort stünde dann „–“
+    const seen = ((await page.evaluate(() => sessionStorage.getItem('e2e-seen'))) ?? '').split('\n');
+    expect(seen).toEqual([expect.stringContaining('Mia')]);
     expect(reloads).toBe(1);
   } finally {
     await ctx.close();
