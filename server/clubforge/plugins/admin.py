@@ -300,9 +300,8 @@ def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest, *, issue: bool 
         return {}
     out: dict = {}
     events = sorted({*m.webhooks, *ALWAYS_SENT})
-    if issue:  # neuer Dienst, während das Abo des alten noch ausläuft: Dessen Geheimnis kennt er nicht
-        conn.execute(text("""DELETE FROM webhook_subscription WHERE account_id = :a
-                               AND NOT 'PluginSettingsChanged' = ANY(event_types)"""), {"a": row.account_id})
+    if issue:
+        out |= _resume(conn, row.account_id, _webhook_url(row.service_url))
     changed = conn.execute(text("""UPDATE webhook_subscription SET url = :u, event_types = :e, updated_at = now()
                                    WHERE account_id = :a"""),
                            {"u": _webhook_url(row.service_url), "e": events, "a": row.account_id}).rowcount
@@ -316,6 +315,32 @@ def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest, *, issue: bool 
                                 AND expires_at > now()"""), {"a": row.account_id}).first():
         out |= _issue(conn, actor, row.account_id)
     return out
+
+
+def _resume(conn: Connection, account: UUID, url: str) -> dict:
+    """Wieder ein Dienst, während das Abo des bisherigen noch ausläuft: gleiches Abo, neues Geheimnis. An derselben Adresse
+    kommen offene Löschhinweise noch an. An einer anderen gelten sie als gescheitert, damit die Verwaltung sie nennt: Der
+    bisherige Dienst behält sonst unbemerkt Daten gelöschter Personen."""
+    old = conn.execute(text("""SELECT id, url FROM webhook_subscription WHERE account_id = :a
+                                 AND NOT 'PluginSettingsChanged' = ANY(event_types) FOR UPDATE"""),
+                       {"a": account}).one_or_none()
+    if old is None:
+        return {}
+    if old.url != url:
+        conn.execute(text("""UPDATE webhook_delivery SET reason = 'service_replaced', updated_at = now(),
+                               status = CASE WHEN event_type = ANY(:del) THEN 'failed' ELSE 'cancelled' END
+                             WHERE subscription_id = :s AND status = 'pending'"""),
+                     {"s": old.id, "del": sorted(webhooks.DELETIONS)})
+    conn.execute(text("""UPDATE webhook_subscription SET failures = 0, disabled_at = NULL, disabled_reason = NULL
+                         WHERE id = :s"""), {"s": old.id})
+    return _renew_secret(conn, account)
+
+
+def _renew_secret(conn: Connection, account: UUID) -> dict:
+    secret = _new_secret()
+    conn.execute(text("UPDATE webhook_subscription SET secret_enc = :s, updated_at = now() WHERE account_id = :a"),
+                 {"s": webhooks.encrypt(secret), "a": account})
+    return {"webhook_secret": secret}
 
 
 def _new_secret() -> str:
@@ -663,11 +688,9 @@ def rotate_token(slug: str, p: CurrentPrincipal, body: TokenIn | None = None) ->
 def rotate_secret(slug: str, p: CurrentPrincipal) -> dict:
     with _open(p, slug) as (conn, row):
         _need_service(conn, row)
-        secret = _new_secret()
-        conn.execute(text("UPDATE webhook_subscription SET secret_enc = :s, updated_at = now() WHERE account_id = :a"),
-                     {"s": webhooks.encrypt(secret), "a": row.account_id})
+        out = _renew_secret(conn, row.account_id)
         audit.write(conn, p.member_id, "plugin.webhook_secret", "plugin", row.id, note=slug)
-    return {"webhook_secret": secret}
+    return out
 
 
 @router.post("/{slug}/webhook/enable")

@@ -1214,8 +1214,8 @@
       "other": "{count} Löschhinweise sind beim Dienst noch nicht angekommen."
     },
     "deletionsFailed": {
-      "one": "{count} Löschhinweis kam auch nach einer Woche nicht an. Bitte den Betreiber des Dienstes direkt benachrichtigen.",
-      "other": "{count} Löschhinweise kamen auch nach einer Woche nicht an. Bitte den Betreiber des Dienstes direkt benachrichtigen."
+      "one": "{count} Löschhinweis kam nicht an und wird nicht mehr zugestellt. Bitte den Betreiber des Dienstes direkt benachrichtigen, auch wenn es ein früherer war.",
+      "other": "{count} Löschhinweise kamen nicht an und werden nicht mehr zugestellt. Bitte den Betreiber des Dienstes direkt benachrichtigen, auch wenn es ein früherer war."
     },
     "public": "Öffentlich",
     "publicHelp": "Auch ohne Anmeldung erreichbar. Jede Person mit dem Link kann schreiben.",

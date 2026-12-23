@@ -249,7 +249,8 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 - **Adresse des Dienstes:** Ohne `service_url` bleibt beim Freigeben die gespeicherte. Nennt das neue Manifest eine andere als das aktive und als die gespeicherte: `422
   service_url_choice` mit `current` und `suggested`.
 - **Fassung ohne Dienst** (`service/removed` in `widened`) wartet auf die Freigabe. Das Token gilt danach nicht mehr. Das Abo bekommt nur noch `LAST_SENT` und endet, wenn nichts mehr
-  aussteht (`jobs.end_hooks`).
+  aussteht (`jobs.end_hooks`). Kommt vorher wieder ein Dienst, bleibt das Abo mit neuem Geheimnis: An derselben Adresse werden offene Löschhinweise noch zugestellt, an einer
+  anderen stehen sie als `failed` mit `service_replaced` da und zählen in `deletions.failed`.
 - `widened` nennt auch `name` und `publisher`. `status` in den Antworten von Upload, Freigabe und Zurückdrehen sagt, ob das Plugin eingeschaltet ist.
 - Ein Token stellen nur `approve` und `/token` aus, weil nur sie es zeigen. `PATCH`, Zurückdrehen und Update ersetzen ein abgelaufenes nicht.
 - `POST /{slug}/token` und `/webhook-secret` antworten `409 no_service`, wenn das Plugin keinen Dienst hat; vor der ersten Freigabe antwortet alles außer `approve` und `DELETE` mit `409 not_approved`.

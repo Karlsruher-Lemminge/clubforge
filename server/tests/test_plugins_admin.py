@@ -1223,6 +1223,41 @@ def test_neuer_dienst_nach_dem_alten_bekommt_ein_eigenes_geheimnis(client, owner
     assert again["webhook_secret"] != first and again["token"]
 
 
+def pause_service(client, owner, slug: str) -> tuple[str, UUID]:
+    """Fassung ohne Dienst freigeben, während ein Löschhinweis offen ist: (bisheriges Geheimnis, Abo)"""
+    old = install(client, reader(slug, "1.0.0"))["webhook_secret"]
+    known(owner, slug, MIA)
+    sid = one(owner, """SELECT s.id FROM webhook_subscription s JOIN plugin p ON p.account_id = s.account_id
+                        WHERE p.slug = :s""", s=slug)[0]
+    enqueue(owner, fake_event("MemberAnonymized", MIA, {}))
+    ok(upload(client, reader(slug, "2.0.0", False)), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"]}))
+    assert entry(client, slug)["deletions"] == {"open": 1, "failed": 0}
+    return old, sid
+
+
+def test_dienst_kommt_zurueck_und_bekommt_offene_loeschhinweise(client, owner, slug):
+    old, sid = pause_service(client, owner, slug)
+    assert ok(call(client, "POST", f"/{slug}/rollback"))["state"] == "review"
+    done = ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"], "service_url": URL}))
+    assert done["token"] and done["webhook_secret"] != old
+    e = entry(client, slug)
+    assert e["deletions"] == {"open": 1, "failed": 0} and e["webhook"]["url"] == f"{URL}/webhook"
+    row = one(owner, "SELECT id, secret_enc, event_types FROM webhook_subscription WHERE id = :s", s=sid)
+    assert webhooks.decrypt(row.secret_enc) == done["webhook_secret"] and "EventUpdated" in row.event_types
+
+
+def test_anderer_dienst_laesst_offene_loeschhinweise_scheitern(client, owner, slug):
+    """Der frühere behält womöglich Daten der gelöschten Person; das muss der Admin sehen."""
+    old, sid = pause_service(client, owner, slug)
+    ok(call(client, "POST", f"/{slug}/rollback"))
+    done = ok(call(client, "POST", f"/{slug}/approve",
+                   json={"scopes": ["events:read"], "service_url": "https://anderswo.example.org"}))
+    assert done["webhook_secret"] != old
+    assert entry(client, slug)["deletions"] == {"open": 0, "failed": 1}
+    assert [(d.status, d.reason) for d in deliveries(owner, sid)] == [("failed", "service_replaced")]
+
+
 def test_neuinstallation_zaehlt_alte_datensaetze_nicht(client, owner, slug):
     """Entferntes bleibt 30 Tage als gelöscht für die Geräte stehen, belegt aber keinen Platz mehr."""
     doc = shirts(slug, "1.0.0", True)

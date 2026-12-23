@@ -1214,8 +1214,8 @@
       "other": "{count} deletion notices have not reached the service yet."
     },
     "deletionsFailed": {
-      "one": "{count} deletion notice did not arrive even after a week. Please contact the operator of the service directly.",
-      "other": "{count} deletion notices did not arrive even after a week. Please contact the operator of the service directly."
+      "one": "{count} deletion notice did not arrive and will not be sent again. Please contact the operator of the service directly, even if it was a previous one.",
+      "other": "{count} deletion notices did not arrive and will not be sent again. Please contact the operator of the service directly, even if it was a previous one."
     },
     "public": "Public",
     "publicHelp": "Reachable without signing in. Everyone with the link can write.",
