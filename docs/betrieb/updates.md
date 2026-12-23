@@ -46,6 +46,12 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.7.0 auf die nächste Version
+
+`update.sh` von 0.7.0 kann beim Übernehmen der Betriebsdateien abbrechen, mit Zeilen wie
+`tar: ./caddy: Cannot unlink: Directory not empty`. Bis dahin läuft die alte Version unverändert weiter. **Denselben Befehl noch
+einmal aufrufen**: Das neue Skript liegt dann schon da und führt das Update zu Ende. Dasselbe gilt nach einer Rückkehr auf 0.7.0.
+
 ## Von 0.6.1 auf die nächste Version
 
 Ein normales `update.sh`. Neu und optional:
