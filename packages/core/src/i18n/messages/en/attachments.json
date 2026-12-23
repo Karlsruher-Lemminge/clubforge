@@ -28,6 +28,7 @@
   "original": "Original size",
   "originalNamed": "Send {name} in original size",
   "originalKept": "original available to download",
+  "notYetAttached": "Not attached yet. “Original size” also keeps the image in full resolution for download.",
   "removeNamed": "Remove {name}",
   "loop": "loop",
   "section": "Routes and attachments",

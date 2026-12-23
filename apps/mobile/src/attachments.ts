@@ -127,6 +127,8 @@ export interface PickOptions {
   /** Wie viele Dateien noch hinzukommen dürfen; mehr gewählte werden abgewiesen. */
   slots?: number;
   purpose?: 'attachment' | 'avatar';
+  /** Bilder mit Schalter „Originalgröße“ bleiben in der Liste und fehlen im Ergebnis: Der Aufrufer hängt sie nach einer Bestätigung an */
+  hold?: boolean;
 }
 
 interface Live {
@@ -136,6 +138,8 @@ interface Live {
   picked: PickedFile;
   purpose: 'attachment' | 'avatar';
   original?: boolean;
+  /** Wartet in der Liste auf eine Bestätigung (`PickOptions.hold`) */
+  held?: boolean;
   /** Schon hochgeladene Fassungen: Zurückschalten lädt nicht noch einmal */
   small?: Uploaded;
   full?: Uploaded;
@@ -248,7 +252,7 @@ export function useUploads() {
 
   /** Dateien hochladen, die schon da sind (eingefügt, hineingezogen oder gewählt). */
   const add = useCallback(
-    async (chosen: PickedFile[], opts: Pick<PickOptions, 'slots' | 'purpose'> = {}): Promise<UploadResult[]> => {
+    async (chosen: PickedFile[], opts: Pick<PickOptions, 'slots' | 'purpose' | 'hold'> = {}): Promise<UploadResult[]> => {
       setNotice(null);
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setNotice(msg('attachments.err.offline'));
@@ -267,7 +271,7 @@ export function useUploads() {
         ...(purpose === 'attachment' && offersOriginal(f.name, f.type) ? { original: false } : {}),
       }));
       const entries = staged.map((s, i) => {
-        const entry: Live = { abort: new AbortController(), picked: accepted[i], purpose };
+        const entry: Live = { abort: new AbortController(), picked: accepted[i], purpose, held: opts.hold && s.original !== undefined };
         live.current.set(s.key, entry);
         return entry;
       });
@@ -278,7 +282,7 @@ export function useUploads() {
           return twoAtATime(() => upload(staged[i].key, entry, signal));
         }),
       );
-      return results.filter((r): r is UploadResult => !!r);
+      return results.filter((r, i): r is UploadResult => !!r && !entries[i].held);
     },
     [upload],
   );
@@ -307,10 +311,10 @@ export function useUploads() {
     },
     [release],
   );
-  /** Erledigte Einträge entfernen (Fehler bleiben sichtbar), z. B. nachdem sie angehängt wurden. */
+  /** Erledigte Einträge entfernen, nachdem sie angehängt wurden. Fehler und Wartendes (`hold`) bleiben sichtbar. */
   const dropDone = useCallback(() => {
-    for (const [key, l] of [...live.current]) if (l.done) release(key);
-    setItems((cur) => cur.filter((i) => i.status !== 'done'));
+    for (const [key, l] of [...live.current]) if (l.done && !l.held) release(key);
+    setItems((cur) => cur.filter((i) => i.status !== 'done' || live.current.has(i.key)));
   }, [release]);
   const clear = useCallback(() => {
     for (const key of [...live.current.keys()]) release(key);

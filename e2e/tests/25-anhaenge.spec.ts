@@ -77,11 +77,10 @@ test('Bild ohne Text: Tom schickt es im Kanal, Mia sieht Vorschau in der Chat-Li
   for (const s of [tom, mia]) await s.ctx.close();
 });
 
-test('Strecke am Termin: Tom lädt eine GPX-Datei hoch, Mia sieht Kennzahlen und Höhenprofil', async ({ browser }) => {
-  const run = String(Date.now());
+/** Eigener Termin im Rudel Schwimmen, Tom verantwortlich (der Seed räumt „E2E …“ beim nächsten Lauf ab). */
+async function tomsOccurrence(title: string): Promise<string> {
   const [{ id: schwimmen }] = await ownerSql<{ id: string }>(`SELECT id FROM rudel WHERE slug = 'schwimmen'`);
   const [{ id: tomId }] = await ownerSql<{ id: string }>(`SELECT id FROM member WHERE email = 'tom.trainer@example.org'`);
-  // eigener Termin im Rudel Schwimmen, Tom verantwortlich (der Seed räumt „E2E …“ beim nächsten Lauf ab)
   const [{ occ }] = await ownerSql<{ occ: string }>(
     `WITH e AS (INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
                 VALUES (gen_random_uuid(), $1, (now() + interval '2 days')::timestamp, 90, 'rudel', $2) RETURNING id, local_start),
@@ -92,9 +91,13 @@ test('Strecke am Termin: Tom lädt eine GPX-Datei hoch, Mia sieht Kennzahlen und
                        (local_start + interval '90 minutes') AT TIME ZONE 'Europe/Berlin' FROM e RETURNING id),
           s AS (INSERT INTO occurrence_stats (id) SELECT id FROM o)
      SELECT id AS occ FROM o`,
-    [`E2E Strecke ${run}`, tomId, schwimmen],
+    [title, tomId, schwimmen],
   );
+  return occ;
+}
 
+test('Strecke am Termin: Tom lädt eine GPX-Datei hoch, Mia sieht Kennzahlen und Höhenprofil', async ({ browser }) => {
+  const occ = await tomsOccurrence(`E2E Strecke ${Date.now()}`);
   const tom = await openApp(browser, 'tom');
   await expect(tom.page.getByTestId(`occ-${occ}`)).toBeVisible({ timeout: 60_000 });
   await openOccurrence(tom.page, occ);
@@ -261,6 +264,79 @@ test('Originalgröße: zu große Bilder bleiben verkleinert, ein Hinweis sagt wa
   await expect(page.getByTestId('staged-original')).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('send')).toBeEnabled();
   expect(uploads).toBe(1);
+  await ctx.close();
+});
+
+/** Testbild (3000 × 2000, PNG) als Datei für den Dateidialog. */
+async function pngFile(page: Page, name: string) {
+  await drawImage(page, 3000, 2000, false);
+  const b64 = await page.evaluate(async () => {
+    const b = new Uint8Array(await (window as unknown as { testImage: Blob }).testImage.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    return btoa(s);
+  });
+  return { name, mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') };
+}
+
+/** Großansicht zeigt das kleine Bild, „Herunterladen“ liefert das Original. */
+async function expectOriginal(page: Page, name: string) {
+  const viewer = page.getByTestId('image-viewer');
+  await expect.poll(() => viewer.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBe(2048);
+  const download = page.waitForEvent('download');
+  await viewer.getByTestId('image-viewer-download').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe(name);
+  const png = readFileSync(await file.path());
+  expect([png.toString('latin1', 1, 4), png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual(['PNG', 3000, 2000]);
+}
+
+test('Originalgröße am Termin: Bilder warten auf „Anhängen“, andere Dateien hängen sofort an', async ({ browser }) => {
+  const run = Date.now();
+  const occ = await tomsOccurrence(`E2E Original ${run}`);
+  const { ctx, page } = await openApp(browser, 'tom');
+  await expect(page.getByTestId(`occ-${occ}`)).toBeVisible({ timeout: 60_000 });
+  await openOccurrence(page, occ);
+  const attached = () => ownerSql<{ name: string }>(`SELECT name FROM attachment WHERE owner_id = $1 ORDER BY name`, [occ]).then((r) => r.map((x) => x.name));
+
+  // zwei Bilder warten; ein PDF dazwischen hängt gleich an und nimmt sie nicht mit
+  await choose(page, 'occurrence-attach', await pngFile(page, `Gross-${run}.png`));
+  await expect(page.getByTestId('attach-images')).toBeEnabled({ timeout: 60_000 });
+  await choose(page, 'occurrence-attach', { name: `Klein-${run}.png`, mimeType: 'image/png', buffer: PNG });
+  await expect(page.getByTestId('staged-original')).toHaveCount(2);
+  await expect(page.getByTestId('attach-images')).toBeEnabled({ timeout: 60_000 });
+  await choose(page, 'occurrence-attach', { name: `Plan-${run}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%1') });
+  await expect.poll(attached, { timeout: 60_000 }).toEqual([`Plan-${run}.pdf`]);
+  await expect(page.getByTestId('staged-file')).toHaveCount(2);
+  await expect(page.getByTestId('attach-waiting')).toContainText('Noch nicht angehängt');
+
+  await page.getByTestId('staged-original').first().click();
+  await expect(page.getByTestId('staged-file').first()).toContainText('Original zum Herunterladen', { timeout: 60_000 });
+  await page.getByTestId('attach-images').click();
+  await expect(page.getByTestId('staged-file')).toHaveCount(0);
+  await expect(page.getByTestId('attach-waiting')).toHaveCount(0);
+  await expect.poll(attached, { timeout: 60_000 }).toEqual([`Gross-${run}.png`, `Klein-${run}.webp`, `Plan-${run}.pdf`]);
+  await page.getByTestId('att-image').and(page.getByLabel(`Gross-${run}.png`)).click();
+  await expectOriginal(page, `Gross-${run}.png`);
+  await ctx.close();
+});
+
+test('Originalgröße an der Neuigkeit: Schalter im Formular, Herunterladen liefert das Original', async ({ browser }) => {
+  const run = Date.now();
+  const [{ id: schwimmen }] = await ownerSql<{ id: string }>(`SELECT id FROM rudel WHERE slug = 'schwimmen'`);
+  const { ctx, page } = await openApp(browser, 'tom');
+  await page.goto(`/rudel/${schwimmen}`);
+  await page.getByTestId('tab-info').click();
+  await page.getByTestId('rudel-news-write').click();
+  await page.getByTestId('news-title').fill(`E2E Original ${run}`);
+  await page.getByTestId('news-body').fill('Fotos vom Wochenende');
+  await choose(page, 'news-attach-image', await pngFile(page, `Foto-${run}.png`));
+  await expect(page.getByTestId('news-submit')).toBeEnabled({ timeout: 60_000 });
+  await page.getByTestId('staged-original').click();
+  await expect(page.getByTestId('staged-file')).toContainText('Original zum Herunterladen', { timeout: 60_000 });
+  await page.getByTestId('news-submit').click();
+  await page.getByTestId('news-image').click({ timeout: 60_000 });
+  await expectOriginal(page, `Foto-${run}.png`);
   await ctx.close();
 });
 

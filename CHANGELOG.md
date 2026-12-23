@@ -16,9 +16,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   kleines Vorschaubild, was angehängt ist. Steht zugleich Text in der Zwischenablage (Word, Excel), zählt der Text.
 - **Bilder** werden im Browser vor dem Hochladen verkleinert, überall in der App. Das spart Daten und Wartezeit; Fotos
   über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel). Videos lehnt die App gleich ab.
-- **Chat: Bilder in Originalgröße.** Vor dem Senden lässt sich am Bild „Originalgröße“ einschalten. Der Chat zeigt weiter
-  das verkleinerte Bild, „Herunterladen“ liefert dann die volle Auflösung als JPEG, PNG oder WebP, ohne Aufnahmeort. Geht
-  bis 10 MB und 25 Megapixel und zählt zum Speicher der Person (2 GB).
+- **Bilder in Originalgröße** in Chat, Neuigkeiten und Terminen. Vor dem Senden oder Anhängen lässt sich am Bild
+  „Originalgröße“ einschalten. Angezeigt wird weiter das verkleinerte Bild, „Herunterladen“ liefert dann die volle
+  Auflösung als JPEG, PNG oder WebP, ohne Aufnahmeort. Geht bis 10 MB und 25 Megapixel und zählt zum Speicher der Person.
+- **Termine:** Bilder erscheinen nach dem Auswählen erst in einer Liste und hängen mit „Anhängen“ am Termin.
 - **Speicher pro Person** lässt sich unter Verwaltung › Standardwerte einstellen (bisher fest 2 GB). Er gilt für alles
   zusammen, was jemand hochlädt.
 

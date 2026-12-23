@@ -208,7 +208,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   müssen in das `mem_limit` der API passen). Sie ist nie ein eigener Anhang, damit Moderation, Löschen und
   Anonymisierung ohne eigenen Weg gelten (`test_original_goes_with_the_image`), und kommt nur mit `download=1`, nie inline.
   Merker am Anhang: `original_mime` (nicht im Sync); `file.original_size` zählt im Kontingent. In der App
-  `useUploads().setOriginal`, sichtbar nur mit `<StagedList original>` (bisher Chat; Termine laden sofort hoch). Die
+  `useUploads().setOriginal`, sichtbar nur mit `<StagedList original>` (Chat, Neuigkeiten, Termine). Am Termin
+  hängen Dateien sofort an, nur Bilder mit Schalter warten auf „Anhängen“ (`pick({ hold: true })`, dann `uploaded`). Die
   nicht gesendete Fassung verwirft die App (`DELETE /files/uploads/{file_id}`), sonst liefe das Kontingent voll.
 - Speicher je Person (`files.person_gb` in der Vereinskonfiguration, Standard 2 GB): `files._quota` summiert alle Zeilen in
   `file` einer Person, ohne Unterschied nach Art. Neue Medien (Video) laufen über `file` und zählen damit mit; liegt etwas
