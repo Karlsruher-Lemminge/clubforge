@@ -149,7 +149,7 @@ ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am 
 
 ## Linkvorschau im Chat
 
-Mit dem Modul **Linkvorschau** (Verwaltung › Module, standardmäßig aus) zeigt der Chat zum ersten Link einer Nachricht Titel,
+Mit dem Modul **Linkvorschau** (Verwaltung › Module, standardmäßig an) zeigt der Chat zum ersten Link einer Nachricht Titel,
 Beschreibung und Bild der Seite. Dafür ruft der **Vereinsserver** die verlinkte Seite einmal ab.
 
 | Was | Stand |
@@ -163,9 +163,10 @@ Beschreibung und Bild der Seite. Dafür ruft der **Vereinsserver** die verlinkte
 | Entfernen | die Person, die geschrieben hat, über „Vorschau entfernen“; sie kommt beim Bearbeiten nicht wieder |
 | Abschalten | Modul aus: keine neuen Abrufe, vorhandene Vorschauen bleiben bis zum Löschen der Nachricht |
 
-Wer das Modul einschaltet, ergänzt die Datenschutzerklärung (Verwaltung › Rechtliches), zum Beispiel: „Teilst du im Chat einen
-Link, ruft unser Server die Seite ab, um Titel und Bild anzuzeigen. Der Anbieter der Seite erfährt dabei nicht, wer den
-Link geteilt hat.“ Titel und Bilder stammen von fremden Seiten; Urheberrecht und Verantwortung für geteilte Links bleiben
+Solange das Modul an ist, steht der Abruf von selbst in der mitgelieferten Datenschutzseite (`/datenschutz`). Vereine mit
+**eigener Datenschutzerklärung** ergänzen sie, zum Beispiel: „Teilst du im Chat einen Link, auch in einer Direktnachricht,
+ruft unser Server die Seite ab, um Titel und Bild anzuzeigen. Der Anbieter der Seite erfährt dabei nicht, wer den Link
+geteilt hat.“ Titel und Bilder stammen von fremden Seiten; Urheberrecht und Verantwortung für geteilte Links bleiben
 wie beim Link selbst.
 
 ## Semantische Suche

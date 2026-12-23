@@ -2,7 +2,7 @@
 
 - **Consumer** `link_previews` (MessagePosted, MessageEdited) legt nur einen Auftrag in `link_preview_job` an. Geholt
   wird in eigenen Fäden des Workers (`loop`), nie beim Senden und nie vom Gerät aus: Die fremde Seite sieht den Server
-  des Vereins, nicht die Mitglieder. Modul `link_previews`, standardmäßig aus.
+  des Vereins, nicht die Mitglieder. Modul `link_previews`, standardmäßig an.
 - **Kein Ergebnis, keine Karte:** Fehler, Anmeldeseiten, Seiten ohne Titel und überschrittene Grenzen enden still.
 - **Schutz:** netguard.py (nur https auf 443, nur öffentliche Adressen), jede Weiterleitung erneut geprüft, eine Frist
   über alles, Größengrenzen, keine Cookies. Adressen, die nach Einmal- oder Zugangslink aussehen, werden nie

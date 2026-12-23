@@ -1691,9 +1691,9 @@ def e2e_fixture() -> None:
         conn.execute("DELETE FROM notification WHERE type = 'maintenance_announced' AND body LIKE '%%E2E %%'")
         # Admin-Bereich: Begriffe und Module zurück auf den Startwert (E2E 26 ändert sie)
         conn.execute("DELETE FROM club_setting WHERE key IN ('terms', 'modules')")
-        # Standardmäßig aus: Integrationen (E2E 29) und Linkvorschau (E2E 12)
+        # Integrationen sind standardmäßig aus; E2E 29 braucht sie an
         conn.execute("""INSERT INTO club_setting (id, key, value)
-                        VALUES (%s, 'modules', '{"integrations": true, "link_previews": true}')""",
+                        VALUES (%s, 'modules', '{"integrations": true}')""",
                      (stable("club_setting", "modules"),))
         # Admin-Bereich: fiktive Person ohne Anmeldung zum Sperren und Entsperren (E2E 26), ungesperrt
         sina = stable("member", "e2e-sperrprobe")

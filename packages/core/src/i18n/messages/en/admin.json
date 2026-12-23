@@ -165,7 +165,7 @@
       },
       "link_previews": {
         "label": "Link previews",
-        "help": "Title and image for links in chats. The club server fetches the linked page for this, including links in direct messages; the page learns that someone in the club shared it, but not who (off by default)",
+        "help": "Title and image for links in chats. The club server fetches the linked page for this, including links in direct messages; the page learns that someone in the club shared it, but not who",
         "off": "New links get no preview. Existing previews stay."
       }
     }

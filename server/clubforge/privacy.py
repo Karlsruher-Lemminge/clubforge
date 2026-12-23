@@ -266,6 +266,7 @@ def legal_context(cfg: dict | None = None, locale: str = "de") -> dict:
     return {"club": (cfg.get("brand") or {}).get("name") or s.club_name,
             "address_lines": [x.strip() for x in v["address"].splitlines() if x.strip()],
             "contact": contact, "contact_is_mail": "@" in contact and " " not in contact,
+            "link_previews": club_config.modules(cfg)["link_previews"],
             "hosting": v["hosting"], "imprint": v["imprint_url"] or None, "host": s.host,
             "privacy_url": v["privacy_url"] or "/datenschutz",
             "deletion_url": v["account_deletion_url"] or "/konto-loeschen",

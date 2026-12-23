@@ -8,10 +8,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Neu
 - **Chat:** Links in Nachrichten sind anklickbar, auch in alten.
-- **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Standardmäßig aus,
-  einschalten unter Verwaltung › Module. Die Seite ruft der Vereinsserver ab, nicht das Gerät; das gilt auch für Links in
-  Direktnachrichten ([Datenschutz](docs/betrieb/datenschutz.md#linkvorschau-im-chat)). Wer die Nachricht geschrieben hat,
-  kann die Vorschau entfernen. Seiten, die eine Anmeldung verlangen, bekommen keine.
+- **Chat: Linkvorschau** mit Titel, Beschreibung und Bild zum ersten Link einer neuen Nachricht. Die Seite ruft der
+  Vereinsserver ab, nicht das Gerät; das gilt auch für Links in Direktnachrichten. **Nach dem Update ist das an**,
+  abschalten unter Verwaltung › Module. Die mitgelieferte Datenschutzseite nennt den Abruf von selbst; wer eine eigene
+  Datenschutzerklärung hat, ergänzt sie ([Textvorschlag](docs/betrieb/datenschutz.md#linkvorschau-im-chat)). Wer die
+  Nachricht geschrieben hat, kann die Vorschau entfernen. Seiten, die eine Anmeldung verlangen, bekommen keine.
 - **Chat: Bilder und Dateien einfügen** (Strg+V bzw. ⌘V) oder in den Chat ziehen, im Browser. Vor dem Senden zeigt ein
   kleines Vorschaubild, was angehängt ist. Steht zugleich Text in der Zwischenablage (Word, Excel), zählt der Text.
 - **Bilder** werden im Browser vor dem Hochladen verkleinert, überall in der App. Das spart Daten und Wartezeit; Fotos
