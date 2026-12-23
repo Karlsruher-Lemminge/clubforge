@@ -1180,6 +1180,7 @@
     "groupsHidden": "Other selected ones have become private or archived: {count}. They no longer count as allowed, but the restriction stays.",
     "groupsHiddenRemove": "Remove from selection",
     "forward": "Whatever this plugin may read, it can also pass on.",
+    "recognizable": "The plugin's page sees what each person may do and which {events} they can see. Someone with a rare role or an unusual combination may be recognisable from that, even without their consent.",
     "serviceUrl": "Address of the service",
     "serviceUrlHelp": "https only, publicly reachable. The publisher tells you the address.",
     "approve": "Approve and activate",

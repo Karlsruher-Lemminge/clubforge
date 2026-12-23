@@ -323,6 +323,8 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
   keinen Dienst mehr, bekommt der bisherige noch offene Löschhinweise, dann endet das Abo. Seine Daten behält er.
 - **Weitergabe:** Was ein Plugin lesen darf, kann es auch weitergeben, über seinen Dienst oder aus dem Browser (WebRTC). Die Liste
   der erlaubten Server ist kein Beweis für das Gegenteil.
+- **Erkennbar ohne Zustimmung:** Die eigene Seite eines Plugins sieht, was die jeweilige Person darf und welche Termine sie sieht.
+  Wer eine seltene Rolle oder eine ungewöhnliche Kombination von Gruppen hat, kann daran auch ohne Zustimmung erkennbar sein.
 - **Gruppen:** Ein neues Plugin ist beschränkt, ohne ausgewählte Gruppe heißt das nirgends. Die Auswahl begrenzt, wo das Plugin etwas
   anlegt oder ändert, wessen Zusagen es liest und welche Chats. Alles andere, für das du ihm das Lesen erlaubst, etwa Termine und
   Mitglieder, sieht es im ganzen Verein. Private Gruppen und Termine nur für sie sieht es nie; wer nur in einer privaten Gruppe

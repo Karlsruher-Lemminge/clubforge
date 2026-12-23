@@ -11,6 +11,7 @@ import {
   pluginChoice,
   type PluginChoice,
   pluginFacts,
+  pageRecognizes,
   pluginGroupHints,
   pluginServiceChoice,
   type PluginManifest,
@@ -410,6 +411,7 @@ function ChoiceForm({ m, data, choice, onChange, slug }: { m: PluginManifest; da
           <TriangleAlert size={18} color={t.signal} strokeWidth={1.8} />
           <Text style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.plugins.forward')}</Text>
         </View>
+        {pageRecognizes(m) ? <Hint testID={`plugin-recognizable-${slug}`}>{tr('admin.plugins.recognizable', { events })}</Hint> : null}
         {infos.length === 0 ? <Hint>{tr('admin.plugins.rightsNone')}</Hint> : null}
         {infos.map((i) => {
           const fixed = m.scopes.includes(i.scope);

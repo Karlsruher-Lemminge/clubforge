@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { type AdminPlugin, PLUGIN_GROUP_HINTS, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginEventInfo, pluginServiceChoice, type PluginSetting, pluginSettingInput, manifestText, pluginWidened, toggleScope } from './plugins-admin';
+import { type AdminPlugin, PLUGIN_GROUP_HINTS, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginEventInfo, pluginServiceChoice, type PluginSetting, pluginSettingInput, manifestText, pageRecognizes, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
   id: 'beispiel', version: '1.0.0', name: { de: 'Beispiel', en: 'Example' }, description: { de: 'Text' }, publisher: { name: 'Beispielverein' },
@@ -23,6 +23,12 @@ const plugin = {
 } as unknown as AdminPlugin;
 
 describe('Plugins verwalten', () => {
+  it('der Hinweis auf erkennbare Personen gilt eigenen Seiten, die für die Person lesen', () => {
+    expect(pageRecognizes(manifest)).toBe(true);
+    expect(pageRecognizes({ ...manifest, identity: 'none' })).toBe(false);
+    expect(pageRecognizes({ ...manifest, pages: manifest.pages.filter((p) => p.kind !== 'app') })).toBe(false);
+  });
+
   it('jede Stelle einer Ausweitung ist ein Satz, deutsch und englisch', () => {
     // alle Formen aus server/clubforge/plugins/changes.py
     const codes = [

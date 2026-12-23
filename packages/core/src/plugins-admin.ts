@@ -158,6 +158,9 @@ export function pluginWidened(code: string, m: PluginManifest, { scopes, events 
 
 const eventName = (type: string, events: PluginEventInfo[]): string => events.find((e) => e.type === type)?.label ?? type;
 
+/** Eigene Seite, die im Namen der Person liest: Rechte und Termine können sie verraten. Ohne Identität liest sie nichts */
+export const pageRecognizes = (m: PluginManifest): boolean => m.identity !== 'none' && m.pages.some((p) => p.kind === 'app');
+
 /** Rechte, mit denen ein Plugin Namen erfährt */
 const NAMING = ['members:read', 'identity:name'];
 

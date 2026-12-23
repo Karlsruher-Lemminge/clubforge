@@ -1180,6 +1180,7 @@
     "groupsHidden": "Weitere ausgewählte sind inzwischen privat oder archiviert: {count}. Sie zählen nicht mehr als Freigabe, die Einschränkung bleibt aber bestehen.",
     "groupsHiddenRemove": "Aus der Auswahl nehmen",
     "forward": "Was dieses Plugin lesen darf, kann es auch weitergeben.",
+    "recognizable": "Die Seite des Plugins sieht, was die jeweilige Person darf und welche {events} sie sieht. Wer eine seltene Rolle oder ungewöhnliche Kombination hat, kann daran auch ohne Zustimmung erkennbar sein.",
     "serviceUrl": "Adresse des Dienstes",
     "serviceUrlHelp": "Nur https, öffentlich erreichbar. Die Adresse nennt der Herausgeber.",
     "approve": "Freigeben und aktivieren",

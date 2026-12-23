@@ -92,6 +92,7 @@ async function install(p: Page, slug: string): Promise<Locator> {
   await (await chooser).setFiles({ name: 'probe.zip', mimeType: 'application/zip', buffer: zip(files) });
   const card = p.getByTestId(`plugin-${slug}`);
   await card.getByTestId(`plugin-url-${slug}`).fill('https://dienst.example.org');
+  await expect(card.getByTestId(`plugin-recognizable-${slug}`)).toContainText('auch ohne Zustimmung erkennbar');
   // `commitments:read` verlangt die Beschränkung; ohne Gruppe legte niemand etwas an
   const groups = card.locator(`[data-testid^="plugin-group-${slug}-"]`);
   await expect(groups.first()).toBeVisible({ timeout: 60_000 });
