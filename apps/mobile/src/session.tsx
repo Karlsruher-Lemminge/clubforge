@@ -188,7 +188,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     async (me: string) => {
       setConfirmed(false);
       setUnsent(false);
-      if (dbRef.current) setState({ status: 'loading' });
+      // Die Ansicht bleibt stehen, bis die neuen Daten offen sind: Ein Ladebild nähme die Adresse mit (Link aus einer Mail)
       await release('keep');
       await start(me);
       confirm();
