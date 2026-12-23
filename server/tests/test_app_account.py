@@ -916,7 +916,9 @@ def test_second_to_last_admins_cannot_leave_together(ms_db, ms):
             assert second.result(20) == "last_admin"
     finally:
         with ms.begin() as c:
-            c.execute(text("DELETE FROM member WHERE id = ANY(:m)"), {"m": [a, b]})
+            for sql in ("DELETE FROM rudel_membership WHERE member_id = ANY(:m)",
+                        "DELETE FROM member WHERE id = ANY(:m)"):
+                c.execute(text(sql), {"m": [a, b]})
 
 
 # ---------------------------------------------------------------- Zusammenspiel mit Prüfung und Anwesenheit
@@ -968,7 +970,7 @@ def test_erase_takes_images_under_review_and_the_report_can_be_closed(owner, cli
         r = client.post("/api/v1/commands/report.decide",
                         json={"report_id": str(rid), "remove": {"reason": "Ton"}},
                         headers=bearer(token_for(ADA)) | {"Idempotency-Key": str(uuid7())})
-        assert r.status_code == 200, r.text
+        assert r.status_code in (200, 202) and r.json()["ok"], r.text
         assert q(owner, "SELECT status FROM report WHERE id = :i", i=rid) == [("actioned",)]
     finally:
         with owner.begin() as c:
