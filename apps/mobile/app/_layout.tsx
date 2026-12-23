@@ -23,7 +23,7 @@ import { DisplayChoiceGate } from '../src/ui/display-choice';
 import { useAppFonts } from '../src/ui/fonts';
 import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
-import { ImageViewerHost } from '../src/ui/attachments';
+import { ImageViewerHost } from '../src/ui/image-viewer';
 import { Shell } from '../src/ui/shell';
 import { SplitFrame } from '../src/ui/split';
 import { ChatsList } from './chats/index';

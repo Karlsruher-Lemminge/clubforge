@@ -93,5 +93,14 @@
     "report": "Video melden",
     "reportNamed": "Video „{name}“"
   },
-  "uploadingPercent": "{percent} % hochgeladen"
+  "uploadingPercent": "{percent} % hochgeladen",
+  "viewer": {
+    "prev": "Voriges Bild",
+    "next": "Nächstes Bild",
+    "count": "{n} von {count}",
+    "goTo": "Zur Nachricht springen",
+    "loading": "Ältere Bilder werden geladen …",
+    "offline": "Ältere Bilder brauchen eine Verbindung.",
+    "retry": "Noch einmal versuchen"
+  }
 }

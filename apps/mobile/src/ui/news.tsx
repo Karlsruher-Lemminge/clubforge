@@ -21,7 +21,7 @@ import { useI18n } from '../i18n';
 import { activeLocale } from '../locale-active';
 import { type NewsRow, useNewsFeed, useNewsHome, useNewsTargets } from '../news';
 import { useMe } from '../session';
-import { Photo } from './attachments';
+import { Photo } from './image-viewer';
 import { FS } from './fonts';
 import { type IconType, MessageCircle, Newspaper, X } from './icons';
 import { Button, EmptyState, IconButton, Section, Text } from './kit';

@@ -710,6 +710,13 @@ export const Q_ATTACHMENTS_OF_CONVERSATION = `
   WHERE m.conversation_id = ?1
   ORDER BY a.sort, a.created_at`;
 
+/** Nachrichten mit Bildern in einer Unterhaltung, zum Blättern in der Großansicht; ?1 = Unterhaltung. */
+export const Q_IMAGE_MESSAGES = `
+  SELECT m.id, m.author_id, p.display_name, m.created_at, m.deleted_at, m.moderation_state, m.expires_at
+  FROM message m LEFT JOIN member p ON p.id = m.author_id
+  WHERE m.conversation_id = ?1
+    AND EXISTS (SELECT 1 FROM attachment a WHERE a.owner_type = 'message' AND a.owner_id = m.id AND a.kind = 'image')`;
+
 /** Profilbilder aller Mitglieder, die eines haben: eine Abfrage für alle Avatare in Listen (F-MEM-04). */
 export const Q_MEMBER_PHOTOS = `SELECT owner_id AS member_id, id FROM attachment WHERE owner_type = 'member' AND kind = 'image' ORDER BY created_at`;
 

@@ -16,24 +16,24 @@ import {
   routeSummary,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Modal, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
-import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-context';
+import { useAttachmentsEnabled, useGetFileUrl } from '../attachment-context';
 import type { AttachmentRow, Staged, Uploads } from '../attachments';
 import { useReportedTargets } from '../data';
 import { canPickFiles, openUrl } from '../files';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
-import { useMe, useSession } from '../session';
+import { useSession } from '../session';
 import { FS } from './fonts';
-import { Download, FileText, Flag, ImageIcon, Paperclip, RouteIcon, VideoIcon, X } from './icons';
+import { FileText, Paperclip, RouteIcon, VideoIcon, X } from './icons';
+import { ImageList, ImageListContext, Photo, useOpenViewer } from './image-viewer';
 import { Button, Card, Text, TextField } from './kit';
-import { ReportDialog } from './report';
 import { RouteLine, RouteMap } from './route-map';
 import { focusRing, onFill, useTheme } from './theme';
-import { PlayBadge, VideoPlayer } from './video';
+import { PlayBadge } from './video';
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -52,134 +52,37 @@ const GALLERY_GAP = 8;
 
 // ------------------------------------------------------------------------------------------------- Bilder
 
-/** Bild eines Anhangs in einer Variante; solange die URL fehlt, ein ruhiger Platzhalter. */
-export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick<AttachmentRow, 'id' | 'name'>; variant: 'preview' | 'full' | '128' | '512'; style: ViewStyle; resizeMode?: 'cover' | 'contain' }) {
-  const t = useTheme();
-  const { url, failed } = useFileUrl(att.id, variant);
-  if (!url)
-    return (
-      <View style={[style, { backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }]}>
-        {failed ? <ImageIcon size={24} color={t.muted} strokeWidth={1.6} /> : null}
-      </View>
-    );
-  return <Image source={{ uri: url }} style={style as never} resizeMode={resizeMode} alt={att.name} accessibilityLabel={att.name} />;
-}
-
-/** Großansicht: Kopf mit Name, Herunterladen, Melden und Schließen, darunter das Bild oder Video. */
-export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () => void }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const me = useMe();
-  const getUrl = useGetFileUrl();
-  const [error, setError] = useState<string | null>(null);
-  const [reporting, setReporting] = useState(false);
-  const video = att.kind === 'video';
-  const button = ({ pressed, ...st }: { pressed: boolean }) => [
-    { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' } as const,
-    (st as { focused?: boolean }).focused && focusRing(t, true),
-    pressed && { opacity: 0.7 },
-  ];
-  return (
-    <Modal transparent animationType="fade" onRequestClose={onClose} visible>
-      <View testID={video ? 'video-viewer' : 'image-viewer'} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12, gap: 6 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: FS.md }}>
-            {att.name}
-          </Text>
-          <Pressable
-            testID="image-viewer-download"
-            accessibilityRole="button"
-            accessibilityLabel={tr('attachments.download')}
-            onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setError(tr('attachments.downloadFailed')))}
-            style={button}
-          >
-            <Download size={22} color="#fff" strokeWidth={1.8} />
-          </Pressable>
-          {att.created_by !== me ? (
-            <Pressable testID="image-viewer-report" accessibilityRole="button" accessibilityLabel={tr(video ? 'attachments.video.report' : 'attachments.reportImage')} onPress={() => setReporting(true)} style={button}>
-              <Flag size={20} color="#fff" strokeWidth={1.8} />
-            </Pressable>
-          ) : null}
-          <Pressable testID="image-viewer-close" accessibilityRole="button" accessibilityLabel={tr('common.close')} onPress={onClose} style={button}>
-            <X size={24} color="#fff" strokeWidth={1.8} />
-          </Pressable>
-        </View>
-        {error ? <Text style={{ color: '#fff', fontSize: FS.sm }}>{error}</Text> : null}
-        {video ? (
-          <VideoStage att={att} />
-        ) : (
-          <Pressable accessibilityLabel={tr('attachments.closeImage')} onPress={onClose} style={{ flex: 1 }}>
-            <Photo att={att} variant="full" resizeMode="contain" style={{ flex: 1, width: '100%' } as ViewStyle} />
-          </Pressable>
-        )}
-      </View>
-      {reporting ? (
-        <ReportDialog
-          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: tr(video ? 'attachments.video.reportNamed' : 'attachments.reportImageNamed', { name: att.name }) }}
-          onClose={() => {
-            setReporting(false);
-            onClose();
-          }}
-        />
-      ) : null}
-    </Modal>
-  );
-}
-
-function VideoStage({ att }: { att: AttachmentRow }) {
-  const { t: tr } = useI18n();
-  const { url, failed } = useFileUrl(att.id, 'full');
-  const { url: poster } = useFileUrl(att.id, 'preview');
-  if (url) return <VideoPlayer url={url} poster={poster} name={att.name} autoPlay onDark />;
-  return failed ? <Text style={{ color: '#fff', fontSize: FS.md, textAlign: 'center', padding: 24 }}>{tr('attachments.video.playFailed')}</Text> : null;
-}
-
-const ImageViewerContext = createContext<((att: AttachmentRow) => void) | null>(null);
-
 /**
- * Großansicht oberhalb der Inhalte (einmal im Layout): Meldet man ein Bild, wird es für einen selbst ausgeblendet
- * (F-CHAT-08 AK2) und Galerie oder Nachricht verschwinden. Hinge die Großansicht samt Melde-Dialog an der Galerie,
- * verschwänden sie mit, bevor „Danke“ und „Fertig“ erscheinen.
+ * Vorschau-Galerie; Tippen öffnet die volle Größe, dort lässt sich blättern: im Chat durch die ganze Unterhaltung, sonst
+ * durch diese Galerie. Selbst gemeldete Bilder sind für mich ausgeblendet (F-CHAT-08 AK2).
  */
-export function ImageViewerHost({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState<AttachmentRow | null>(null);
-  return (
-    <ImageViewerContext.Provider value={setOpen}>
-      {children}
-      {open ? <ImageViewer att={open} onClose={() => setOpen(null)} /> : null}
-    </ImageViewerContext.Provider>
-  );
-}
-
-/** Vorschau-Galerie; Tippen öffnet die volle Größe. Selbst gemeldete Bilder sind für mich ausgeblendet (F-CHAT-08 AK2). */
 export function ImageGallery({ images: all, testID, size = 120 }: { images: AttachmentRow[]; testID?: string; size?: number }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const host = useContext(ImageViewerContext);
-  const [local, setLocal] = useState<AttachmentRow | null>(null); // ohne ImageViewerHost (z. B. außerhalb des Layouts)
+  const open = useOpenViewer();
+  const shared = useContext(ImageListContext);
+  const [own] = useState(() => new ImageList());
   const reported = useReportedTargets('attachment');
   const images = useMemo(() => all.filter((a) => !reported.has(a.id)), [all, reported]);
-  const setOpen = host ?? setLocal;
-  if (images.length === 0) return local ? <ImageViewer att={local} onClose={() => setLocal(null)} /> : null;
+  useEffect(() => own.set({ images: images.map((att) => ({ att })), older: 'none' }), [own, images]);
+  useEffect(() => () => own.set(null), [own]);
+  if (images.length === 0) return null;
   return (
-    <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP }}>
-        {images.map((a) => (
-          <Pressable
-            key={a.id}
-            testID={testID ?? 'att-image'}
-            accessibilityRole="imagebutton"
-            accessibilityLabel={a.name}
-            accessibilityHint={tr('attachments.openFull')}
-            onPress={() => setOpen(a)}
-            style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
-          >
-            <Photo att={a} variant="preview" style={{ width: size, height: size }} />
-          </Pressable>
-        ))}
-      </View>
-      {local ? <ImageViewer att={local} onClose={() => setLocal(null)} /> : null}
-    </>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP }}>
+      {images.map((a) => (
+        <Pressable
+          key={a.id}
+          testID={testID ?? 'att-image'}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={a.name}
+          accessibilityHint={tr('attachments.openFull')}
+          onPress={() => open(a, shared ?? own)}
+          style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
+        >
+          <Photo att={a} variant="preview" style={{ width: size, height: size }} />
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -194,8 +97,7 @@ const VIDEO_W = 240;
 export function VideoTile({ att, testID = 'att-video' }: { att: AttachmentRow; testID?: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const host = useContext(ImageViewerContext);
-  const [local, setLocal] = useState(false); // ohne ImageViewerHost (z. B. außerhalb des Layouts)
+  const open = useOpenViewer();
   const box = { width: VIDEO_W, maxWidth: '100%', borderRadius: 10, overflow: 'hidden' } as const;
   if (att.video_status !== 'ok') {
     const failed = att.video_status === 'failed' || att.video_status === 'too_long';
@@ -217,24 +119,21 @@ export function VideoTile({ att, testID = 'att-video' }: { att: AttachmentRow; t
   const ratio = Math.min(2, Math.max(0.8, (att.width || 16) / (att.height || 9)));
   const duration = fmtClock(att.duration_ms ?? 0);
   return (
-    <>
-      <Pressable
-        testID={testID}
-        accessibilityRole="button"
-        accessibilityLabel={tr('attachments.video.play', { name: att.name, duration })}
-        onPress={() => (host ? host(att) : setLocal(true))}
-        style={({ pressed, ...st }) => [box, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
-      >
-        <Photo att={att} variant="preview" style={{ width: '100%', aspectRatio: ratio, backgroundColor: '#000' }} />
-        <PlayBadge />
-        <View style={{ position: 'absolute', right: 6, bottom: 6, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.65)' }}>
-          <Text testID="video-duration" style={{ color: '#fff', fontSize: FS.xs, fontWeight: '700' }}>
-            {duration}
-          </Text>
-        </View>
-      </Pressable>
-      {local ? <ImageViewer att={att} onClose={() => setLocal(false)} /> : null}
-    </>
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={tr('attachments.video.play', { name: att.name, duration })}
+      onPress={() => open(att)}
+      style={({ pressed, ...st }) => [box, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
+    >
+      <Photo att={att} variant="preview" style={{ width: '100%', aspectRatio: ratio, backgroundColor: '#000' }} />
+      <PlayBadge />
+      <View style={{ position: 'absolute', right: 6, bottom: 6, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.65)' }}>
+        <Text testID="video-duration" style={{ color: '#fff', fontSize: FS.xs, fontWeight: '700' }}>
+          {duration}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
 

@@ -45,10 +45,12 @@ from .conftest import PERSONAS, token_for
 from .test_chats import (  # noqa: F401
     EVENTS,
     _cleanup,
+    auth,
     channel_of,
     cmd,
     code,
     new_dm,
+    new_topic,
     ok,
     one,
     rudel,
@@ -1555,3 +1557,50 @@ def test_definer_functions_are_not_public(owner):
     assert [r.f.split("(")[0] for r in rows if r.worker] == ["cf_drop_attachments"], rows
     assert {r.f.split("(")[0] for r in rows if r.api} == {
         "cf_drop_attachments", "cf_remove_attachment", "cf_reported_attachments", "cf_moderate_attachment"}
+
+
+# ---------------------------------------------------------------- Verlauf vom Server
+
+
+def test_history_brings_attachments_in_the_shape_of_the_app(client, owner, rudel):
+    """Älteres als 90 Tage liegt nicht auf dem Gerät: Der Verlauf liefert die Anhänge mit, in den Spalten und Werten der
+    lokalen Datenbank. `images` überspringt Nachrichten ohne Bild (Blättern in der Großansicht)."""
+    chan = new_topic(client, MIA, rudel)  # eigenes Thema: im Kanal liegen Bilder anderer Tests
+    mids = [message(client, MIA, chan, f"Verlauf {i}") for i in range(5)]
+    photos = [uuid7(), uuid7()]
+    for a in photos:
+        ok(add(client, MIA, fake_file(owner, MIA, "image"), "message", mids[0], a))
+    ok(add(client, MIA, fake_file(owner, MIA), "message", mids[1]))
+    ok(add(client, MIA, fake_file(owner, MIA, "gpx", route=evaluated(50)), "message", mids[2]))
+    last = uuid7()
+    ok(add(client, MIA, fake_file(owner, MIA, "image"), "message", mids[4], last))
+
+    def page(who: UUID = MIA, **params) -> dict:
+        r = client.get(f"/api/v1/conversations/{chan}/messages", params=params, headers=auth(who))
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    rows = {m["id"]: m["attachments"] for m in page(limit=5)["messages"]}
+    assert [len(rows[str(m)]) for m in mids] == [2, 1, 1, 0, 1]
+    assert [a["id"] for a in rows[str(mids[0])]] == [str(a) for a in photos]
+    a = rows[str(mids[0])][0]
+    assert (a["kind"], a["has_preview"], a["owner_id"], a["pending"], a["route_id"]) == \
+        ("image", 1, str(mids[0]), 0, None)
+    assert a["created_at"].endswith("Z")
+    track = rows[str(mids[2])][0]
+    assert track["route_status"] == "ok" and track["is_loop"] in (0, 1) and json.loads(track["line"])
+    # genau die Spalten, die auch die lokale Abfrage liefert (core/queries.ts, `ATTACHMENT_COLUMNS`)
+    assert set(track) == {
+        "id", "file_id", "owner_type", "owner_id", "kind", "mime", "size", "name", "width", "height", "has_preview",
+        "sort", "created_by", "created_at", "video_status", "duration_ms", "route_id", "route_name", "route_status",
+        "distance_m", "ascent_m", "descent_m", "ele_min", "ele_max", "is_loop", "start_lat", "start_lon", "end_lat",
+        "end_lon", "line", "profile", "point_count", "trimmed_m", "route_had_timestamps", "pending"}
+
+    first = page(images=True, limit=1)
+    assert [m["id"] for m in first["messages"]] == [str(mids[4])] and first["has_more"]
+    top = first["messages"][0]
+    older = page(images=True, limit=1, before=top["created_at"], before_id=top["id"])
+    assert [m["id"] for m in older["messages"]] == [str(mids[0])] and not older["has_more"]
+    ok(cmd(client, MIA, "message.delete", {"id": str(mids[4])}))
+    assert [m["id"] for m in page(images=True)["messages"]] == [str(mids[0])]
+    assert page(limit=1)["messages"][0]["attachments"] == []

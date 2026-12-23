@@ -229,6 +229,13 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Löschen: Besitzer weg (auch weich gelöschte Nachricht und abgelaufene Nachricht) → Anhänge weg, `file.purge_after`
   gesetzt (bei weich gelöschten Nachrichten +30 Tage); der Worker (`files.purge_files`) löscht ab dann aus S3. Nie
   angehängte Uploads nach 7 Tagen (`ORPHAN_AFTER`); sie zählen bis dahin im Upload-Kontingent (`QUOTA_*`, 429). Fremde Anhänge entfernt die Moderation über `cf_remove_attachment` (DEFINER).
+- Großansicht (`ui/image-viewer.tsx`): blättert durch eine `ImageList`, die der Ort des Bildes füllt und laufend ändert.
+  `ImageGallery` nimmt ihre eigenen Bilder; der Chat stellt per `ImageListContext` eine für die ganze Unterhaltung, die
+  `ui/chat-images.tsx` nur füllt, solange die Ansicht offen ist (`GET …/messages?images=true` für ältere). Welche Bilder
+  zählen, entscheiden `foldedAs` und `showsAttachments` in core, dieselben wie in der Nachrichtenzeile: Wer dort eine
+  Regel ändert, ändert beide.
+- Verlauf vom Server (`chats.history`) liefert Anhänge in den Spalten von `ATTACHMENT_COLUMNS` (core); neue Spalten an
+  beiden Stellen (`test_history_brings_attachments_in_the_shape_of_the_app`).
 - Nachrichten: `message.send` nimmt die Anhänge mit (`attachments: [{id, file_id}]`, in derselben Transaktion);
   nur so darf `body` leer sein. Fehlt eine Datei (abgelaufen), wird sie übersprungen (`skipped_attachments` im
   Ergebnis), der Text kommt an. Unter „Wird geprüft“ oder entfernt nimmt eine Nachricht keine Anhänge an. Vorschau ohne Text: `attachment_preview` (Server) und `attachmentPreview` (core)

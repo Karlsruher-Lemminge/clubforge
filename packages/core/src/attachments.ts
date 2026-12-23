@@ -541,3 +541,52 @@ export function mergeOccurrenceAttachments<T extends OwnedAttachment>(rows: T[])
   const ownRoutes = rows.some((r) => r.owner_type === 'occurrence' && r.kind === 'gpx' && r.route_status !== 'failed');
   return rows.filter((r) => !(ownRoutes && r.owner_type === 'event' && r.kind === 'gpx'));
 }
+
+// ------------------------------------------------------------------------------------------------- Blättern
+
+/** Was der Chat von einer Nachricht wissen muss, um ihre Bilder zu zeigen */
+export interface ImageMessage {
+  id: string;
+  author_id: string;
+  display_name: string | null;
+  created_at: string;
+  deleted_at: string | null;
+  moderation_state: string;
+  expires_at: string | null;
+}
+
+/**
+ * Klappt der Chat die Nachricht für mich zu, und warum? Blockierte Personen, von mir Gemeldetes und Nachrichten in
+ * Prüfung (F-CHAT-08 AK2, AK8), bis ich sie aufklappe. Dieselbe Regel gilt für die Bilder in der Großansicht.
+ */
+export function foldedAs(m: Pick<ImageMessage, 'deleted_at' | 'moderation_state'>, is: { mine: boolean; blocked: boolean; reported: boolean; revealed: boolean }): 'blocked' | 'reported' | 'review' | null {
+  if (is.mine || is.revealed) return null;
+  if (is.blocked) return 'blocked';
+  if (m.deleted_at) return null;
+  if (is.reported) return 'reported';
+  return m.moderation_state === 'under_review' ? 'review' : null;
+}
+
+/** Zeigt der Chat die Anhänge der Nachricht überhaupt (nicht gelöscht, nicht von der Moderation entfernt)? */
+export const showsAttachments = (m: Pick<ImageMessage, 'deleted_at' | 'moderation_state'>): boolean => !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
+
+/**
+ * Bilder einer Unterhaltung zum Blättern: älteste zuerst, innerhalb einer Nachricht wie in der Galerie. Nur, was der Chat
+ * auch zeigt. `messages` darf Nachrichten doppelt enthalten (Gerät und Verlauf vom Server), die erste zählt.
+ */
+export function conversationImages<M extends ImageMessage, A extends { id: string; kind: string }>(
+  messages: readonly M[],
+  attachmentsOf: (m: M) => readonly A[] | undefined,
+  view: { me: string; now: string; blocked: ReadonlySet<string>; reported: ReadonlySet<string>; reportedImages: ReadonlySet<string>; revealed: Readonly<Record<string, boolean>> },
+): { message: M; image: A }[] {
+  const seen = new Set<string>();
+  return messages
+    .filter((m) => {
+      if (seen.has(m.id)) return false;
+      seen.add(m.id);
+      if (!showsAttachments(m) || (m.expires_at && m.expires_at <= view.now)) return false;
+      return !foldedAs(m, { mine: m.author_id === view.me, blocked: view.blocked.has(m.author_id), reported: view.reported.has(m.id), revealed: !!view.revealed[m.id] });
+    })
+    .sort((a, b) => (a.created_at === b.created_at ? (a.id < b.id ? -1 : 1) : a.created_at < b.created_at ? -1 : 1))
+    .flatMap((message) => (attachmentsOf(message) ?? []).filter((a) => a.kind === 'image' && !view.reportedImages.has(a.id)).map((image) => ({ message, image })));
+}

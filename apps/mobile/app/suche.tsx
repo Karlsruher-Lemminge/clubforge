@@ -62,10 +62,10 @@ import {
 import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMe, useSession } from '../src/session';
-import { Photo } from '../src/ui/attachments';
 import { conversationTitle } from '../src/ui/chat';
 import { FAMILY, FS } from '../src/ui/fonts';
 import { CalendarDays, Car, FileText, type IconType, ImageIcon, MessageCircle, Newspaper, RouteIcon, Search as SearchIcon, User, Users, VideoIcon, WifiOff, X } from '../src/ui/icons';
+import { Photo } from '../src/ui/image-viewer';
 import { Avatar, Button, EmptyState, GroupChips, Loading, NarrowPane, RsvpBar, Screen, ScreenHeader, Segmented, Tag, Text, TextInput } from '../src/ui/kit';
 import { RideHint } from '../src/ui/rides';
 import { RouteLine } from '../src/ui/route-map';

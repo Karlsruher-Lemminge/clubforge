@@ -24,6 +24,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Vereins-Admins „Videos“ unter Verwaltung › Module ein. Höchstdauer (bis 5 Minuten) und wie viele Videos der Server
   gleichzeitig umwandelt, stehen unter Verwaltung › Standardwerte. In den Apps für Android und iOS öffnet das Abspielen
   den Player des Geräts.
+- **Bilder durchblättern:** Die Großansicht geht zum nächsten und vorigen Bild, mit Pfeilen, Wischen oder den Pfeiltasten.
+  Im Chat gehören alle Bilder der Unterhaltung dazu, auch ältere als 90 Tage; „Zur Nachricht springen“ führt zurück zur
+  Stelle im Chat. In Neuigkeiten und Terminen sind es deren Bilder.
 - **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.
 - **Bilder** werden im Browser vor dem Hochladen verkleinert, überall in der App. Das spart Daten und Wartezeit; Fotos
   über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel).
@@ -40,6 +43,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Zitate mit `> `.
 
 ### Behoben
+- **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.
 - **Neuigkeiten, Termine und Info-Seiten:** Der Genderstern bleibt stehen. Bisher wurde aus „Läufer\*innen und
   Trainer\*innen“ teilweise kursiver Text ohne Sterne. Listen behalten ihre Nummern, „3. Januar“ wird nicht mehr zu
   „1. Januar“.
