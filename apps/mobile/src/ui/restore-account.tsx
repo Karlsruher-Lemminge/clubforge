@@ -84,7 +84,7 @@ export function RestoreAccountScreen({ deleteAt, lost }: { deleteAt: string; los
 }
 
 /** App-Sperre: Hinweis, abmelden und das App-Konto löschen (Store-Vorgabe). Die Sperre bleibt dabei bestehen. */
-export function BlockedScreen() {
+export function BlockedScreen({ lost }: { lost: boolean }) {
   const { deleteAccount, logout } = useSession();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -95,7 +95,7 @@ export function BlockedScreen() {
   };
   const lines = asking
     ? [tr('appAccount.blocked.stays'), tr('appAccount.now'), tr('appAccount.grace'), tr('appAccount.after'), tr('appAccount.remains')]
-    : [tr('appAccount.blocked.body')];
+    : [tr('appAccount.blocked.body'), ...(lost ? [tr('appAccount.restore.lost')] : [])];
   return (
     <HoldScreen testID="blocked-account" title={tr(asking ? 'appAccount.title' : 'appAccount.blocked.title')} lines={lines}>
       {(run, busy) =>

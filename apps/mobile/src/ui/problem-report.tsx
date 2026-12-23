@@ -11,6 +11,7 @@ import { ApiError, type AuthClient } from '../auth/types';
 import { collectReport } from '../diagnostics';
 import { useErrorText, useI18n } from '../i18n';
 import type { ClubEntry } from '@clubforge/core';
+import { forgetReportDropped, reportDropped, setReportDraft } from '../lost';
 import { FAMILY, FS } from './fonts';
 import { Button, Loading, SwitchRow, Text, TextField } from './kit';
 import { accentText, RADIUS, useTheme } from './theme';
@@ -38,7 +39,12 @@ const canShare = () => Platform.OS !== 'web' || (typeof navigator !== 'undefined
 export function ProblemReportForm({ session }: { session?: ReportSession }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const [restarted, setRestarted] = useState(false);
+  // Im Web lädt der Personenwechsel die Seite neu, dann sagt es nur noch der Merker
+  const [restarted, setRestarted] = useState(() => !!session && reportDropped());
+  useEffect(() => {
+    if (session) forgetReportDropped();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <View style={{ gap: 14, alignSelf: 'stretch' }}>
       {restarted ? (
@@ -95,6 +101,12 @@ function Form({ session, onRestart }: { session?: ReportSession; onRestart: () =
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const draft = !!session && !sent && (state === 'sending' || note.trim() !== '');
+  useEffect(() => {
+    setReportDraft(draft);
+    return () => setReportDraft(false);
+  }, [draft]);
 
   const final = useMemo(() => (base ? identify(finishReport(base, note, withLog), tried.reports, tried.fresh) : null), [base, note, withLog, tried]);
   if (!final) return <Loading label={tr('common.loading')} />;

@@ -57,8 +57,8 @@ function Gate() {
   const { state } = useSession();
   const { t: tr } = useI18n();
   if (state.status === 'loading') return <Loading label={tr('common.starting')} />;
-  if (state.status === 'anonymous') return <LoginScreen reason={state.reason} />;
-  if (state.status === 'blocked') return <BlockedScreen />;
+  if (state.status === 'anonymous') return <LoginScreen reason={state.reason} lost={state.lost} />;
+  if (state.status === 'blocked') return <BlockedScreen lost={state.lost} />;
   if (state.status === 'deleting') return <RestoreAccountScreen deleteAt={state.deleteAt} lost={state.lost} />;
   return (
     <ClubConfigProvider>
