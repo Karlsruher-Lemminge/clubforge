@@ -17,10 +17,12 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import club_config, lifecycle, markdown, member_sync, privacy
+from clubforge import club_config, files, lifecycle, markdown, member_sync, privacy
 from clubforge.auth import Principal, create_session
+from clubforge.config import settings
 from clubforge.ids import stable, uuid7
 from clubforge.member_source import SourceRecord
+from clubforge.storage import Client
 from clubforge.zitadel import Zitadel, ZitadelError, ZitadelMissing
 
 from .conftest import PERSONAS, token_for
@@ -381,6 +383,29 @@ def test_anonymize_with_erase_request_deletes_message_contents(owner, monkeypatc
     assert all(r.body == "" and r.deleted_body is None and r.deleted_at is not None for r in rows)
     assert q(owner, "SELECT count(*) FROM message_edit WHERE message_id = ANY(:i)", i=mids)[0][0] == 0
     assert q(owner, "SELECT status FROM deletion_request WHERE member_id = :m", m=mid)[0][0] == "done"
+
+
+@pytest.mark.skipif(not settings.s3.enabled, reason="S3 ist im Stack nicht eingerichtet")
+def test_anonymize_with_erase_request_removes_original_images(owner, monkeypatch):
+    """Konto gelöscht: Das Original eines Bildes (F-CHAT-03 AK7) geht sofort mit, auch aus dem Speicher."""
+    monkeypatch.setattr(lifecycle.audit, "write", lambda *a, **k: None)
+    mid, msg = make_member(owner, "original", inactive_days=1), uuid7()
+    s3, body = Client(timeout=10), (b"x", "image/webp")
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO deletion_request (id, member_id, erase_messages) VALUES (:id, :m, true)"),
+                  {"id": uuid7(), "m": mid})
+        c.execute(text("INSERT INTO message (id, conversation_id, author_id, body) VALUES (:id, :c, :m, 'Foto')"),
+                  {"id": msg, "c": stable("channel", SCHWIMMEN), "m": mid})
+        fid, aid = attach(c, mid, "message", msg)
+        c.execute(text("""UPDATE file SET variants = '["full", "original", "preview"]', original_size = 1,
+                                          original_mime = 'image/jpeg' WHERE id = :f"""), {"f": fid})
+        files._store(fid, {v: body for v in ("full", "original", "preview")})
+        assert s3.exists(files.object_key(fid, "original"))
+        overdue(c, mid)
+        lifecycle.anonymize_member(c, mid)
+    assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
+    files.purge_files(only=[fid])  # oder der Worker des Stacks war schneller
+    assert not any(s3.exists(files.object_key(fid, v)) for v in ("full", "original", "preview"))
 
 
 def test_anonymize_with_erase_request_removes_poll_texts(owner, monkeypatch):

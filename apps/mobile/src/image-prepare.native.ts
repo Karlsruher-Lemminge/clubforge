@@ -4,7 +4,7 @@
  * iOS und Android (ab API 28, die App verlangt 29) dekodieren HEIC selbst; expo-image-manipulator schreibt das
  * Ergebnis als JPEG ohne EXIF in den Cache.
  */
-import { ATTACH_LIMITS, fitWithin, isHeic, jpegName, msg, MsgError } from '@clubforge/core';
+import { ATTACH_LIMITS, fitWithin, isHeic, jpegName, type Msg, msg, MsgError, originalProblem } from '@clubforge/core';
 import { ImageManipulator, type ImageManipulatorContext, type ImageRef, SaveFormat } from 'expo-image-manipulator';
 
 import type { PickedFile } from './files';
@@ -15,6 +15,9 @@ const manipulator = ImageManipulator as unknown as { manipulate(source: string |
 
 /** Nativ wird nur HEIC umgewandelt, sonst gilt die Grenze des Servers. */
 export const IMAGE_SOURCE_BYTES: number = ATTACH_LIMITS.imageBytes;
+
+/** Geht das Bild in Originalgröße? Sonst der Grund; die Pixel prüft nativ nur der Server. */
+export const checkOriginal = (f: PickedFile): Promise<Msg | null> => Promise.resolve(originalProblem(f.size));
 
 export async function prepareImage(f: PickedFile): Promise<PickedFile> {
   // nativ ohne Blick in den Inhalt: Typ und Endung reichen, der Server prüft ohnehin

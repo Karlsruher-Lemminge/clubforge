@@ -136,7 +136,8 @@ enthalten nur die Metadaten, nicht die Dateien ([Backups](backups.md#anhänge-im
 
 Der Server bereinigt Anhänge vor dem Speichern:
 
-- **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät).
+- **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät). Das gilt auch in Originalgröße: Der
+  Server kodiert das Bild neu, nur Farbprofil und Drehung bleiben. Das Original wird mit dem Bild gelöscht.
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
 
 Karten kommen vom eigenen Server ([Karten](karten.md)); kein Kartendienst eines Dritten erfährt, wer welche Strecke oder

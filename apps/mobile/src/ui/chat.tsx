@@ -38,7 +38,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, View } from 'react-native';
+import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
@@ -235,6 +235,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const [jump, setJump] = useState<'idle' | 'loading' | 'gone' | 'offline'>('idle');
   const list = useRef<FlatList<Msg>>(null);
   const uploads = useUploads();
+  const { height: windowHeight } = useWindowDimensions();
   const attachOn = useAttachmentsEnabled();
   const attachments = useConversationAttachments(conversationId);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
@@ -820,7 +821,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
           ) : null}
           {uploads.notice || (!editing && uploads.items.length > 0) ? (
             <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
-              <StagedList uploads={editing ? { ...uploads, items: [] } : uploads} testID="chat-staged" />
+              <StagedList uploads={editing ? { ...uploads, items: [] } : uploads} testID="chat-staged" original maxHeight={Math.min(264, windowHeight * 0.23)} />
             </View>
           ) : null}
           {options.length > 0 && mentionQuery !== null ? (

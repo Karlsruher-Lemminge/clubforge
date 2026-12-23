@@ -252,7 +252,7 @@ export function NewsForm({
                   onPress={() => void uploads.pick({ accept: ACCEPT_FILES, slots: ATTACH_LIMITS.newsFiles - fileCount })}
                 />
               </View>
-              <StagedList uploads={uploads} testID="news-staged" />
+              <StagedList uploads={uploads} testID="news-staged" original />
               {uploads.items.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.attachmentsSaved')}</Text> : null}
             </View>
           ) : null}

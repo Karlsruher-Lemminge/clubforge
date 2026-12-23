@@ -779,7 +779,12 @@
     "membersNoMail": "No emails before the first sign-in",
     "membersNoMailHelp": "People who have never signed in get no notifications and no digest by email, not even for important news. Everyone can still request a sign-in link.",
     "membersNoMailOn": "Members who never signed in now get no emails.",
-    "membersNoMailOff": "Members who never signed in get emails again."
+    "membersNoMailOff": "Members who never signed in get emails again.",
+    "files": "Files",
+    "personGb": "Storage per person in GB",
+    "personGbHelp": "Covers everything a person has uploaded: images, originals, files, routes and the profile picture. Deleted files count until they are finally removed. With a smaller value, existing files stay; new uploads work again once the person is below the limit.",
+    "personGbSaved": "Storage per person: {count} GB.",
+    "personGbInvalid": "Please enter a whole number from {min} to {max}."
   },
   "gcal": {
     "subtitle": "Copy {events} into the club’s calendars automatically",
