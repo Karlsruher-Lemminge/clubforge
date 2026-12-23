@@ -30,6 +30,12 @@
 - `cf_plugin_known_member`: Eine Kennung aus der Hand des Plugins gilt nur, solange es sie nach unseren Regeln kennt
   (Zustimmung; beim Dienst auch ein eigenes Formular oder ein Knopf, `plugin_subject.acted_at`). Sonst ließe sich ein
   `null` durch Probieren einer Person zuordnen, auch nach einem Widerruf.
+- `official`: Die Person hat den Datensatz über eine Rolle oder als Admin angelegt, er zählt nie gegen ihre Grenze, auch
+  wenn sie die Rolle abgibt. Nur der Trigger setzt es, beim Anlegen. Es verriete die Rolle: in keine Antwort, keinen
+  Webhook, keinen Stream; nur der eigene Export nennt es.
+- `unnamed`: Über eine Plugin-Seite ohne Zustimmung angelegt. Solche Zeilen zählen zusammen gegen eine Grenze für alle,
+  nie gegen die der Person: An ihr erkannte eine Seite sie wieder. Auch ein späteres Formular nennt sie dort nicht
+  (`from_form`). Wie `official` nur per Trigger und nie nach außen.
 - Fällt der Besitzer weg, gehen seine Datensätze mit.
 
 Revision ID: 0054
@@ -51,6 +57,8 @@ CREATE TABLE plugin_record (
   data jsonb NOT NULL CHECK (jsonb_typeof(data) = 'object'),
   version integer NOT NULL DEFAULT 1,
   from_form boolean NOT NULL DEFAULT false,
+  official boolean NOT NULL DEFAULT false,
+  unnamed boolean NOT NULL DEFAULT false,
   bytes integer NOT NULL CHECK (bytes BETWEEN 2 AND 65536),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -65,6 +73,8 @@ ALTER TABLE extension_record
   ADD COLUMN author_id uuid REFERENCES member(id),
   ADD COLUMN version integer NOT NULL DEFAULT 1,
   ADD COLUMN from_form boolean NOT NULL DEFAULT false,
+  ADD COLUMN official boolean NOT NULL DEFAULT false,
+  ADD COLUMN unnamed boolean NOT NULL DEFAULT false,
   ADD COLUMN names_sender boolean NOT NULL DEFAULT false;
 ALTER TABLE plugin_subject ADD COLUMN acted_at timestamptz;
 ALTER TABLE plugin ADD COLUMN groups_bound boolean NOT NULL DEFAULT true;
@@ -187,7 +197,8 @@ DECLARE
   -- Zeile für Zeile aufgerufen: Was die Sammlung nicht nennt, wird nicht nachgeschlagen
   by_role boolean := false;
   bound boolean := p_right IN ('write', 'create'); allowed uuid[];
-  unnamed boolean := false;  -- Seite ohne Zustimmung: weder `author` noch „hängt an mir“ zählt, außer beim Anlegen
+  unnamed boolean := false;  -- Seite ohne Zustimmung: weder `author` noch „hängt an mir“ zählt; angelegt wird nur
+                             -- an Verein, Gruppe und Termin
 BEGIN
   SELECT v.manifest->'collections'->p_collection, p.account_id INTO c, account
   FROM plugin p JOIN plugin_version v ON v.id = p.active_version WHERE p.id = p_plugin AND p.status = 'enabled';
@@ -209,7 +220,7 @@ BEGIN
     by_role := EXISTS (SELECT 1 FROM unnest(cf_plugin_member_roles(p_plugin, me)) r WHERE rights ? ('role:' || r));
   END IF;
 
-  IF p_right <> 'create' AND (p_author = me OR p_owner_id = me OR p_owner_id IS NULL) THEN
+  IF p_owner_id = me OR (p_right <> 'create' AND (p_author = me OR p_owner_id IS NULL)) THEN
     unnamed := cf_plugin_unnamed(p_plugin);
   END IF;
   IF p_owner_id IS NULL AND p_owner_type <> 'club' THEN
@@ -398,28 +409,86 @@ $$
   SELECT o.owner_id FROM o WHERE cf_plugin_may(p_plugin, p_collection, 'read', o.owner_type, o.owner_id, NULL)
 $$;
 
+-- Legt die handelnde Person hier dienstlich an: über eine Rolle der Sammlung oder, bei `editors`, als Admin des Vereins
+-- oder der Gruppe? Die Grenze je Person soll einzelne Mitglieder bremsen, nicht die Kasse. Wer einen Termin nur
+-- angelegt hat oder für ihn verantwortlich ist, zählt wie alle.
+CREATE FUNCTION cf_plugin_official(p_plugin uuid, p_collection text, p_owner_type text, p_owner_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT EXISTS (
+    SELECT 1 FROM plugin p JOIN plugin_version v ON v.id = p.active_version,
+      LATERAL (SELECT v.manifest->'collections'->p_collection->'write' AS w, cf_plugin_roles(p_plugin) AS roles) c
+    WHERE p.id = p_plugin AND (
+      EXISTS (SELECT 1 FROM unnest(c.roles) r WHERE c.w ? ('role:' || r))
+      OR (c.w ? 'editors' AND ('club_admin' = ANY (c.roles) OR EXISTS (
+        SELECT 1 FROM rudel_membership m WHERE m.member_id = cf_member() AND m.role = 'admin' AND CASE p_owner_type
+          WHEN 'rudel' THEN m.rudel_id = p_owner_id
+          WHEN 'event' THEN m.rudel_id IN (SELECT rudel_id FROM event_rudel WHERE event_id = p_owner_id)
+          WHEN 'occurrence' THEN m.rudel_id IN (SELECT e.rudel_id FROM event_rudel e
+                                                JOIN occurrence o ON o.event_id = e.event_id WHERE o.id = p_owner_id)
+          ELSE false END)))))
+$$;
+
+-- Eine gemerkte ID (`cf_ext_forget`, schon gelöscht angelegt) ist nie dienstlich
+CREATE FUNCTION cf_trg_plugin_official() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    NEW.official := OLD.official;
+    NEW.unnamed := OLD.unnamed;
+    NEW.from_form := NEW.from_form AND NOT OLD.unnamed;
+    RETURN NEW;
+  END IF;
+  NEW.unnamed := NEW.author_id IS NOT NULL AND cf_plugin_unnamed(cf_plugin());
+  IF NEW.author_id IS NULL OR NEW.author_id IS DISTINCT FROM cf_member() THEN
+    NEW.official := false;
+  ELSIF TG_TABLE_NAME = 'plugin_record' THEN
+    NEW.official := cf_plugin_official(NEW.plugin_id, NEW.collection, NEW.owner_type, NEW.owner_id);
+  ELSE
+    NEW.official := NEW.deleted_at IS NULL AND coalesce((
+      SELECT cf_plugin_official(p.id, NEW.type, NEW.owner_type, NEW.owner_id) FROM plugin p
+      WHERE p.slug = NEW.namespace), false);
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER plugin_record_official BEFORE INSERT OR UPDATE OF official, unnamed, from_form ON plugin_record
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_plugin_official();
+CREATE TRIGGER extension_record_official BEFORE INSERT OR UPDATE OF official, unnamed, from_form ON extension_record
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_plugin_official();
+
 -- Verbrauch eines Plugins für die Grenzen, je Tabelle; `at_owner` nur bei `sync: true`. `by_person`: was die handelnde
--- Person in beiden Tabellen verfasst hat, gelöschte synchronisierte 30 Tage lang mit
-CREATE FUNCTION cf_plugin_usage(p_plugin uuid, p_sync boolean, p_owner_type text, p_owner_id uuid, OUT records bigint,
-                                OUT bytes bigint, OUT at_owner bigint, OUT by_person bigint)
+-- Person in beiden Tabellen verfasst hat, gelöschte synchronisierte 30 Tage lang mit, ohne das, was sie dienstlich
+-- oder über eine Seite ohne Zustimmung angelegt hat. `official`: Hier täte sie es dienstlich. `by_pages`,
+-- `pages_bytes`: was alle zusammen über Seiten ohne Zustimmung angelegt haben.
+CREATE FUNCTION cf_plugin_usage(p_plugin uuid, p_sync boolean, p_collection text, p_owner_type text, p_owner_id uuid,
+                                OUT records bigint, OUT bytes bigint, OUT at_owner bigint, OUT by_person bigint,
+                                OUT official boolean, OUT by_pages bigint, OUT pages_bytes bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 BEGIN
   IF p_sync THEN
     SELECT count(*), coalesce(sum(length(x.data::text)), 0),
            count(*) FILTER (WHERE x.owner_type = p_owner_type AND x.owner_id IS NOT DISTINCT FROM p_owner_id
-                                  AND x.deleted_at IS NULL)
-      INTO records, bytes, at_owner
+                                  AND x.deleted_at IS NULL),
+           count(*) FILTER (WHERE x.unnamed), coalesce(sum(length(x.data::text)) FILTER (WHERE x.unnamed), 0)
+      INTO records, bytes, at_owner, by_pages, pages_bytes
     FROM extension_record x JOIN plugin p ON p.slug = x.namespace WHERE p.id = p_plugin
       AND (x.deleted_at IS NULL OR (x.author_id IS NOT NULL AND x.deleted_at > now() - interval '30 days'));
   ELSE
-    SELECT count(*), coalesce(sum(r.bytes), 0), 0 INTO records, bytes, at_owner
+    SELECT count(*), coalesce(sum(r.bytes), 0), 0, count(*) FILTER (WHERE r.unnamed),
+           coalesce(sum(r.bytes) FILTER (WHERE r.unnamed), 0)
+      INTO records, bytes, at_owner, by_pages, pages_bytes
     FROM plugin_record r WHERE r.plugin_id = p_plugin;
   END IF;
-  by_person := (SELECT count(*) FROM plugin_record WHERE plugin_id = p_plugin AND author_id = cf_member())
+  by_person := (SELECT count(*) FROM plugin_record r
+                WHERE r.plugin_id = p_plugin AND r.author_id = cf_member() AND NOT r.official
+                  AND NOT r.unnamed)
     + (SELECT count(*) FROM extension_record x JOIN plugin p ON p.slug = x.namespace
-       WHERE p.id = p_plugin AND x.author_id = cf_member()
+       WHERE p.id = p_plugin AND x.author_id = cf_member() AND NOT x.official AND NOT x.unnamed
          AND (x.deleted_at IS NULL OR x.deleted_at > now() - interval '30 days'));
+  official := cf_plugin_official(p_plugin, p_collection, p_owner_type, p_owner_id);
 END
 $$;
 
@@ -568,7 +637,7 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_roles(uuid)", "cf_plugin_may(uuid, text, text, text, uuid, uuid)",
        "cf_ext_submit(uuid, text, uuid, text, uuid, jsonb, integer, boolean)",
        "cf_plugin_own_record(uuid, uuid)", "cf_plugin_record_delete(uuid, uuid)",
-       "cf_plugin_usage(uuid, boolean, text, uuid)",
+       "cf_plugin_usage(uuid, boolean, text, text, uuid)",
        "cf_plugin_subjects(uuid, uuid[], uuid[])", "cf_plugin_listed(uuid[])",
        "cf_plugin_owners(uuid, text)", "cf_plugin_owner_ok(uuid, text, uuid, boolean)",
        "cf_plugin_service_owner(uuid, text, uuid)", "cf_plugin_unnamed(uuid)",
@@ -576,7 +645,8 @@ API = ["cf_plugin_groups(uuid)",
        "cf_plugin_known_member(uuid, uuid)", "cf_plugin_synced(uuid)",
        "cf_plugin_acted(uuid)", "cf_plugin_forget_me(uuid)"]
 # nur für andere DEFINER-Funktionen und Trigger
-INTERNAL = ["cf_plugin_knows(uuid, uuid, boolean)", "cf_trg_plugin_record_owner()",
+INTERNAL = ["cf_plugin_knows(uuid, uuid, boolean)", "cf_plugin_official(uuid, text, text, uuid)",
+            "cf_trg_plugin_record_owner()", "cf_trg_plugin_official()",
             "cf_trg_extension_record_own()", "cf_trg_plugin_consent_gone()",
             "cf_trg_extension_names_sender()", "cf_trg_plugin_names_sender()",
             "cf_trg_plugin_groups_bound()", "cf_trg_plugin_group_chosen()"]
@@ -616,6 +686,7 @@ CREATE POLICY plugin_record_update ON plugin_record FOR UPDATE TO cf_api
 
 def downgrade() -> None:
     op.execute("""DROP TRIGGER extension_record_own ON extension_record;
+                  DROP TRIGGER extension_record_official ON extension_record;
                   DROP TRIGGER extension_names_sender ON extension_record; DROP TRIGGER plugin_names_sender ON plugin;
                   DROP TRIGGER plugin_consent_gone ON plugin_consent""")
     op.execute("""DROP TRIGGER plugin_groups_bound ON plugin; DROP TRIGGER plugin_group_chosen ON plugin_group;
@@ -626,4 +697,4 @@ def downgrade() -> None:
                   DROP TRIGGER occurrence_plugin_records ON occurrence; DROP TRIGGER rudel_plugin_records ON rudel""")
     op.execute(f"DROP FUNCTION {', '.join([*API, *INTERNAL])}")
     op.execute("""ALTER TABLE extension_record DROP COLUMN author_id, DROP COLUMN version, DROP COLUMN from_form,
-                  DROP COLUMN names_sender""")
+                  DROP COLUMN official, DROP COLUMN unnamed, DROP COLUMN names_sender""")

@@ -37,7 +37,12 @@ from .session import CurrentPluginUser, PluginUser, plugin_tx
 
 MAX_ROWS = 50_000  # je Plugin in plugin_record
 MAX_BYTES = 100_000_000
-MAX_PER_PERSON = 500  # je Plugin, vorhandene und in 30 Tagen gelöschte: Niemand allein sperrt es für alle
+# je Plugin, vorhandene und in 30 Tagen gelöschte: Kein Mitglied sperrt es allein für alle. Was jemand über eine Rolle
+# oder als Admin angelegt hat, zählt nie (Spalte `official`)
+MAX_PER_PERSON = 500
+# Über Seiten ohne Zustimmung gibt es keine Grenze je Person, sie wäre eine Markierung. Alle zusammen dürfen dort
+# höchstens diesen Teil des Plugins füllen
+PAGES_SHARE = 2
 OwnerType = Literal["club", "rudel", "event", "occurrence", "member"]
 Ids = Literal["member", "subject"]
 
@@ -275,11 +280,12 @@ def _unknown_person() -> Problem:
     return Problem(422, "unknown_person", "Eine genannte Person gibt es nicht")
 
 
-def _quota(conn: Connection, who: Who, c: Collection, owner: Owner, bytes_: int, old: Record | None) -> None:
+def _quota(conn: Connection, who: Who, collection: str, owner: Owner, bytes_: int, old: Record | None) -> None:
     """Grenzen je Plugin und Person, unter dem Lock aus `create` und `update`."""
     from ..integrations import MAX_PER_OWNER, NS_MAX_BYTES, NS_MAX_ROWS  # importiert dieses Modul
 
-    u = _usage(conn, who, c.sync, owner)
+    c = _collection(who, collection)
+    u = _usage(conn, who, c.sync, collection, owner)
     rows, size = (NS_MAX_ROWS, NS_MAX_BYTES) if c.sync else (MAX_ROWS, MAX_BYTES)
     before = len(_dump(old.data).encode()) if old else 0
     if (old is None and u.records >= rows) or (bytes_ > before and u.bytes + bytes_ - before > size):
@@ -294,16 +300,33 @@ def _quota(conn: Connection, who: Who, c: Collection, owner: Owner, bytes_: int,
         raise Problem(422, "quota_exceeded",
                       say("detail.plugin_owner_quota", "Höchstens {max} Datensätze an derselben Stelle",
                           max=MAX_PER_OWNER))
-    if old is None and u.by_person >= MAX_PER_PERSON:
+    if old is None and _unnamed_page(conn, who):  # nichts, was von der Person abhängt
+        if u.by_pages >= rows // PAGES_SHARE or u.pages_bytes + bytes_ > size // PAGES_SHARE:
+            raise Problem(422, "quota_exceeded",
+                          say("detail.plugin_pages_quota", "Über Seiten dieses Plugins geht ohne Zustimmung gerade "
+                              "nichts Neues mehr. Stimme zu, dass das Plugin dich kennt, oder benutze ein Formular in "
+                              "der App."))
+        return
+    if old is None and not u.official and u.by_person >= MAX_PER_PERSON:
+        # `role:club_admin` vergibt niemand im Plugin
+        if any(w.startswith("role:") and w != "role:club_admin" for w in c.write):
+            raise Problem(422, "quota_exceeded",
+                          say("detail.plugin_person_quota_role", "Du hast in diesem Plugin schon {max} Einträge, mehr "
+                              "gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen "
+                              "danach noch 30 Tage mit), oder bitte einen Vereins-Admin um eine Rolle im Plugin.",
+                              max=MAX_PER_PERSON))
         raise Problem(422, "quota_exceeded",
-                      say("detail.plugin_person_quota", "Höchstens {max} Einträge je Person in diesem Plugin; "
-                          "gelöschte können 30 Tage lang mitzählen", max=MAX_PER_PERSON))
+                      say("detail.plugin_person_quota", "Du hast in diesem Plugin schon {max} Einträge, mehr gehen je "
+                          "Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch "
+                          "30 Tage mit).", max=MAX_PER_PERSON))
 
 
-def _usage(conn: Connection, who: Who, sync: bool, owner: Owner):
-    """Zeilen und Bytes des Plugins, Zeilen am Besitzer, Zeilen der handelnden Person."""
-    return conn.execute(text("SELECT records, bytes, at_owner, by_person FROM cf_plugin_usage(:p, :s, :t, :o)"),
-                        {"p": who.plugin.id, "s": sync, "t": owner.type, "o": owner.id}).one()
+def _usage(conn: Connection, who: Who, sync: bool, collection: str, owner: Owner):
+    """Zeilen und Bytes des Plugins, Zeilen am Besitzer, Zeilen der handelnden Person, die zählen, und ob sie
+    hier dienstlich anlegt."""
+    return conn.execute(text("""SELECT records, bytes, at_owner, by_person, official, by_pages, pages_bytes
+                                FROM cf_plugin_usage(:p, :s, :c, :t, :o)"""),
+                        {"p": who.plugin.id, "s": sync, "c": collection, "t": owner.type, "o": owner.id}).one()
 
 
 def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> None:
@@ -320,7 +343,12 @@ def _check_conduct(conn: Connection, who: Who, c: Collection, owner: Owner) -> N
         group = UUID(str(r.aud_rudel[0])) if r and not r.aud_club and len(r.aud_rudel) == 1 else None
     else:
         group = None
-    conduct.check_can_write(conn, who.member_id, group)
+    try:
+        conduct.check_can_write(conn, who.member_id, group)
+    except Problem:
+        if _unnamed_page(conn, who):  # eine Schreibsperre geht das Plugin nichts an
+            raise _forbidden() from None
+        raise
 
 
 def put(conn: Connection, u: Who, collection: str, owner: Owner, data: dict, *, id: UUID | None = None,  # noqa: A002
@@ -368,7 +396,7 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
         raise _refused(conn, who, collection, owner)
     _check_conduct(conn, who, c, owner)
     size = _check(conn, who, collection, c, data, None)
-    _quota(conn, who, c, owner, size, None)
+    _quota(conn, who, collection, owner, size, None)
     body = _dump(data)
     if c.sync:
         out = _ext_submit(conn, who, collection, id, owner, body, None, from_form)
@@ -410,12 +438,12 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
         raise _stale()
     _check_conduct(conn, who, c, old.owner)
     size = _check(conn, who, collection, c, data, old)
-    _quota(conn, who, c, old.owner, size, old)
+    _quota(conn, who, collection, old.owner, size, old)
     body = _dump(data)
     form = from_form and who.member_id == old.author  # nur die verfassende Person nennt sich selbst
     if c.sync:
         _submit(conn, who, collection, id_, old.owner, body, old.version, form)
-        named = old.from_form or form
+        named = old.from_form or (form and _own(conn, who, id_).from_form)
     else:
         # nie das gelesene `from_form` zurückschreiben: `forget_me` kann es inzwischen beendet haben
         named = conn.execute(text("""UPDATE plugin_record SET data = CAST(:d AS jsonb), bytes = :b,
@@ -424,7 +452,8 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
                              {"d": body, "b": size, "f": form, "i": id_, "v": old.version}).scalar()
         if named is None:
             raise _stale()
-    _emit(conn, who, "ExtensionSubmitted", c, collection, id_, from_form)
+    # über eine Seite ohne Zustimmung angelegt (`unnamed`): Auch das Formular sagt nicht nachträglich, wer das war
+    _emit(conn, who, "ExtensionSubmitted", c, collection, id_, named if form else from_form)
     return replace(old, data=data, version=old.version + 1, from_form=named,
                    updated_at=conn.execute(text("SELECT now()")).scalar_one())
 
@@ -634,7 +663,8 @@ def _new_owner(conn: Connection, who: Who, body: RecordChange, ids: Ids) -> Owne
 
 
 def _need_self(conn: Connection, who: Who, o: OwnerIn) -> None:
-    """„Hängt das an mir?“ beantwortet der Server einer Seite ohne Zustimmung nicht"""
+    """„An mir selbst“ gibt es für eine Seite ohne Zustimmung nicht, auch nicht beim Anlegen: Der Dienst fände den
+    Datensatz über `owner_id` bei der Person oder füllte ihre 50 vorher auf."""
     if o.type == "member" and o.id is None and _unnamed_page(conn, who):
         raise _consent_required()
 
@@ -687,6 +717,7 @@ def create_endpoint(collection: CollectionId, body: RecordNew, u: CurrentPluginU
     if _unnamed(body.owner):
         raise _invalid_owner()  # „ich selbst“ ist `{type: "member"}` ohne `id`
     with _tx(u, names) as conn:
+        _need_self(conn, u, body.owner)
         r, new = create(conn, u, collection, incoming_owner(conn, u, body.owner, names),
                         incoming(conn, u, collection, body.data, names), id=body.id, from_form=names == "member")
         if not new:
@@ -801,7 +832,8 @@ def ext_delete(conn: Connection, actor: UUID, cmd: ExtDelete) -> dict:
             raise
         _lock(conn, who)
         # über der Grenze legt auch das späte `ext.submit` nichts an, die Zeile ist dann unnötig
-        if cmd.id.version == 7 and _usage(conn, who, True, Owner("club")).by_person < MAX_PER_PERSON:
+        used = _usage(conn, who, True, cmd.collection, Owner("club")).by_person
+        if cmd.id.version == 7 and used < MAX_PER_PERSON:
             conn.execute(text("SELECT cf_ext_forget(:p, :c, :i)"),
                          {"p": who.plugin.id, "c": cmd.collection, "i": cmd.id})
         return {"id": str(cmd.id), "deleted": False}

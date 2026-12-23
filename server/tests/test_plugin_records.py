@@ -13,6 +13,7 @@ from clubforge import db, integrations, lifecycle
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
 from clubforge.plugins import records, registry
+from clubforge.plugins.session import PluginUser
 
 from .conftest import POWERSYNC, token_for
 from .syncclient import sync_until
@@ -77,6 +78,15 @@ def command(client, who: UUID, payload: dict, key: UUID | None = None):
         "Authorization": f"Bearer {token_for(who)}", "Idempotency-Key": str(key or uuid7())})
 
 
+def silent(owner, slug: str, m: UUID, data: dict) -> dict:  # noqa: F811
+    """Beleg an der Person, ohne dass ein Formular oder eine Zustimmung sie genannt hätte"""
+    with owner.connect() as c:
+        u = PluginUser(registry.require(c, slug), m, "app")
+    with records.app_tx(u) as c:
+        return {"id": str(records.create(c, u, "beleg", records.Owner("member", m), data)[0].id),
+                "collection": "beleg"}
+
+
 def revoke(owner, pid: UUID, m: UUID) -> None:
     execute(owner, "DELETE FROM plugin_consent WHERE plugin_id = :p AND member_id = :m", p=pid, m=m)
 
@@ -135,7 +145,8 @@ def test_sync_sammlung_liegt_in_extension_record(client, owner, slug, plugin):  
 @pytest.mark.parametrize("name", ["beleg", "notiz"])
 def test_wiederholen_ist_gefahrlos_und_verraet_nichts(client, owner, slug, plugin, name):  # noqa: F811
     """Ohne Zustimmung: test_plugin_records_page.py"""
-    consent(owner, plugin[0], MIA)
+    for m in (MIA, OLE):
+        consent(owner, plugin[0], m)
     own = ME if name == "beleg" else CLUB
     body = {"id": str(uuid7()), "owner": own, "data": {"text": "x"}}
     first = ok(call(client, MIA, "POST", slug, name, json=body), 201)
@@ -205,7 +216,8 @@ def test_liste_blaettert_und_filtert(client, owner, slug, plugin):  # noqa: F811
 
 
 def test_schema_und_groesse(client, slug, plugin):  # noqa: F811
-    r = call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": 1, "fremd": 2}})
+    r = call(client, MIA, "POST", slug, "beleg", params={"ids": "member"},
+             json={"owner": ME, "data": {"text": 1, "fremd": 2}})
     assert problem(r) == (422, "invalid_record") and {i["path"] for i in r.json()["issues"]} == {"/text", "/fremd"}
 
 
@@ -260,9 +272,10 @@ def test_schreibsperre_nur_wenn_andere_mitlesen(client, owner, slug, plugin):  #
     execute(owner, """INSERT INTO member_sanction (id, member_id, kind, until, created_by, reason)
                       VALUES (:i, :m, 'mute', now() + interval '1 hour', :a, 'Pytest')""", i=sid, m=OLE, a=ADA)
     try:
-        r = call(client, OLE, "POST", slug, "notiz", json={"owner": CLUB, "data": {}})
+        app = {"ids": "member"}
+        r = call(client, OLE, "POST", slug, "notiz", params=app, json={"owner": CLUB, "data": {}})
         assert problem(r) == (403, "muted")
-        ok(call(client, OLE, "POST", slug, "beleg", json={"owner": ME, "data": {}}), 201)
+        ok(call(client, OLE, "POST", slug, "beleg", params=app, json={"owner": ME, "data": {}}), 201)
     finally:
         execute(owner, "DELETE FROM member_sanction WHERE id = :i", i=sid)
 
@@ -308,7 +321,7 @@ def test_kennung_nur_mit_formular_oder_zustimmung(client, owner, slug, plugin, r
     pid, aid, token = plugin
     data = {"owner": ME, "data": {"wer": str(OLE)}}
     form = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"}, json=data), 201)
-    bridge = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "x"}}), 201)
+    bridge = silent(owner, slug, MIA, {"text": "x"})
     note = {"plugin": slug, "collection": "notiz", "id": str(uuid7()), "owner_type": "club", "data": {"text": "n"}}
     assert command(client, MIA, note).status_code == 202
     flags = "SELECT from_form FROM {} WHERE id = :i"
@@ -406,7 +419,7 @@ def test_unbekannte_kennung_ohne_zustimmung(client, owner, slug, as_api):  # noq
     raw, digest, prefix = integrations.new_token()
     execute(owner, """INSERT INTO service_token (id, account_id, token_hash, prefix, expires_at)
                       VALUES (:i, :a, :h, :p, now() + interval '1 day')""", i=uuid7(), a=aid, h=digest, p=prefix)
-    rid = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "x"}}), 201)["id"]
+    rid = silent(owner, slug, MIA, {"text": "x"})["id"]
     mia, invented = person(owner, pid, MIA), str(uuid4())
     page = handoff(slug, TOM)
 
@@ -612,7 +625,7 @@ def test_geloeschte_zaehlen_mit(client, owner, slug, plugin, as_api, monkeypatch
     for _ in range(3):
         assert cmd("ext.delete")["deleted"] is False
     assert one(owner, count, s=slug)[0] == 2
-    with pytest.raises(Problem, match="Höchstens 3 Einträge je Person") as e:
+    with pytest.raises(Problem, match="schon 3 Einträge") as e:
         cmd("ext.submit")
     assert e.value.code == "quota_exceeded"
     cmd("ext.submit", OLE)  # nur diese Person
@@ -625,7 +638,8 @@ def test_geloeschte_zaehlen_mit(client, owner, slug, plugin, as_api, monkeypatch
                    "AND deleted_at IS NOT NULL", s=slug)
     cmd("ext.submit")
     with db.tx(MIA) as c:
-        n = c.execute(text("SELECT by_person FROM cf_plugin_usage(:p, true, 'club', NULL)"), {"p": pid}).scalar()
+        q = text("SELECT by_person FROM cf_plugin_usage(:p, true, 'notiz', 'club', NULL)")
+        n = c.execute(q, {"p": pid}).scalar()
         assert n == 1
 
 
@@ -633,7 +647,7 @@ def test_ich_selbst_ist_nie_null(client, slug, plugin):  # noqa: F811
     null = {"owner": {"type": "member", "id": None}, "data": {}}
     for params in ({}, {"ids": "member"}):
         assert problem(call(client, MIA, "POST", slug, "beleg", params=params, json=null)) == (422, "invalid_owner")
-    ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {}}), 201)
+    ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"}, json={"owner": ME, "data": {}}), 201)
 
 
 def test_merkmal_fuer_den_hinweis_am_knopf(client, owner, slug, plugin):  # noqa: F811
@@ -684,7 +698,7 @@ def test_freigabe_begrenzt_anlegen_und_aendern(client, owner, slug):  # noqa: F8
     places, app = {"verein": CLUB, "liste": group, "still": group, "beleg": ME}, {"ids": "member"}
 
     def post(who, name):
-        return call(client, who, "POST", slug, name, json={"owner": places[name], "data": {}})
+        return call(client, who, "POST", slug, name, params=app, json={"owner": places[name], "data": {}})
 
     old = {n: ok(post(m, n), 201)["id"] for n in places}  # noch ohne Auswahl
     # Gruppe offen, aber nicht Mitglied: ein verständliches Nein statt „unbekannt“
@@ -745,7 +759,7 @@ def test_dienst_an_freigegebenen_gruppen(client, owner, slug):  # noqa: F811
 
 def test_ids_member_laesst_sich_nicht_einschleusen(client, slug, plugin):  # noqa: F811
     """Sammlung, ID und Cursor kommen über die Brücke vom Plugin; mehr als ihr Muster geht nicht durch."""
-    r = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {}}), 201)
+    r = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"}, json={"owner": ME, "data": {}}), 201)
     for path in ("beleg%3Fids=member", "beleg%3fids%3dmember", "beleg%26ids=member", "Beleg", "beleg%0A", "..%2Fbeleg",
                  f"beleg/{r['id']}%3Fids=member", f"beleg/%7B{r['id']}%7D", f"beleg/{r['id'].replace('-', '')}"):
         x = call(client, MIA, "GET", slug, path)
@@ -1004,14 +1018,14 @@ def test_absenden_und_loeschen_gleichzeitig(client, owner, slug, plugin):  # noq
         assert one(owner, "SELECT deleted_at IS NOT NULL FROM extension_record WHERE id = :i", i=rid)[0] is True
 
 
-def test_loeschen_meldet_sich_beim_dienst(client, owner, slug, plugin, receiver):  # noqa: F811
+def test_loeschen_meldet_sich_beim_dienst(client, owner, slug, plugin, receiver, as_api):  # noqa: F811
     """Über REST, aus beiden Tabellen, genau einmal; ohne Inhalt und ohne Abo. Was der Dienst löscht, meldet niemand."""
     pid, aid, token = plugin
     form = ok(call(client, MIA, "POST", slug, "beleg", params={"ids": "member"},
                    json={"owner": ME, "data": {"text": "geheim"}}), 201)
-    bridge = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {"text": "geheim"}}), 201)
+    bridge = silent(owner, slug, MIA, {"text": "geheim"})
     note = ok(call(client, MIA, "POST", slug, "notiz", json={"owner": CLUB, "data": {}}), 201)
-    services = ok(call(client, MIA, "POST", slug, "beleg", json={"owner": ME, "data": {}}), 201)
+    services = silent(owner, slug, MIA, {})
     for r in (form, bridge, note):
         path, app = f"{r['collection']}/{r['id']}", {"ids": "member"}
         ok(call(client, MIA, "DELETE", slug, path, params=app))

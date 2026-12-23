@@ -361,14 +361,27 @@ werden `rejected` mit `details.problem`.
   - **Seite ohne Zustimmung erkennt nichts Eigenes.** Seite heißt: Brücke und Plugin-Sitzung, also jeder Aufruf ohne `ids=member`. Grund: Der Dienst kann zu einem Datensatz die Kennung haben (aus einem
     Formular oder weil er ihn selbst an die Person gehängt hat). Sagte die Seite „der gehört mir“, wüsste er, wer vor ihr sitzt, auch nach Widerruf und `forget_me`. Ohne gültige Zustimmung `identity` gilt deshalb:
     - `mine` ist überall `null`, auch in der Antwort auf das Anlegen.
-    - Das Recht `author` und „hängt an mir“ (`viewers` an einer Person) zählen nur beim **Anlegen**. Lesen, Ändern und Löschen antworten bei Eigenem genau wie bei Fremdem; was nur deshalb sichtbar wäre,
+    - Das Recht `author` und „hängt an mir“ (`viewers` an einer Person) zählen nur beim **Anlegen** an Verein, Gruppe und Termin. Lesen, Ändern und Löschen antworten bei Eigenem genau wie bei Fremdem; was nur deshalb sichtbar wäre,
       fehlt in Listen, auch in `next_cursor`. Über eine Rolle, `viewers` an Verein, Gruppe und Termin oder `editors` geht alles weiter.
     - **`403 consent_required`** (`missing: ["identity"]`) statt einer leeren Liste: beim Filter `mine`, bei `{type: "member"}` ohne `id` („ich selbst“) als Filter oder als Besitzer im `PUT`, und beim Lesen
       (Liste und einzeln) von Sammlungen, die die Person nur als sie selbst lesen dürfte. Das hängt an Sammlung und Rolle, nie daran, ob es Datensätze gibt.
     - **Wiederholtes `POST`** mit vorhandener `id` ist für alle `409 record_id_taken`, auch bei gleichem Inhalt. Bei einer selbst erzeugten UUIDv7 heißt das für die Seite: Der erste Versuch ist angekommen.
     - Bausteine der App brauchen keine Zustimmung: Sie setzen `ids=member`, auch beim `DELETE`. `ext.submit`, `ext.delete` und `extension_record_own` sind nicht betroffen.
     - Durchgesetzt in der Datenbank (`cf_plugin_unnamed`, in `cf_plugin_may` und `cf_plugin_own_record`), im Referenzmodell `plugin_may(…, named=False)`. Wer `app.plugin_id` setzt, gilt als Seite, außer in `records.app_tx`.
-    - Bleibt: Die Grenze je Person (unten) kann eine Seite an `quota_exceeded` ablesen, wenn sie sie selbst ausgeschöpft hat.
+    - **„An mir selbst“ anlegen** geht dort auch nicht: `POST` mit `{type: "member"}` ohne `id` ist für jede Person gleich `403 consent_required`, vor jeder anderen Prüfung. Sonst fände der Dienst den Datensatz
+      über `owner_id` bei der Person, oder er füllte vorher die 50 Plätze an ihr. An Verein, Gruppe und Termin legt die Seite weiter an.
+    - **Grenzen:** Die 500 je Person gelten für Seiten ohne Zustimmung nicht, sie wären eine Markierung (ausschöpfen, später daran wiedererkennen) und verrieten, wie viele Formulare jemand geschickt hat. Stattdessen
+      dürfen alle solchen Seiten zusammen höchstens die Hälfte des Plugins füllen (Zeilen und Bytes, `records.PAGES_SHARE`), dann `quota_exceeded` für alle, auch mit Rolle. Der Server merkt es am Datensatz
+      (`unnamed`, nur per Trigger, nie nach außen; im Datenexport der Person `ohne_zustimmung`). Solche Zeilen zählen nicht gegen die 500.
+    - **Schreibsperre und fehlende Verhaltensregeln** klingen dort wie ein fehlendes Recht (`403 forbidden`), nicht wie `muted` oder `rules_not_accepted`.
+    - **Formular nach der Seite:** Ändert die Person in der App, was sie ohne Zustimmung über die Seite angelegt hat, bleibt `person` `null`, `from_form` falsch. Der Dienst erfährt nicht rückwirkend, wer vor der Seite saß.
+    - **Bekannte Grenzen.** Was eine Seite ohne Zustimmung weiter unterscheiden kann:
+      - **Rechte der Person:** Rolle im Plugin, Vereins- und Gruppen-Admin, Gruppen, Verantwortung für einen Termin, Einladung und eigene Zusage. Wer als Einzige eine Rolle oder eine Kombination von Gruppen hat, ist daran
+        erkennbar; ein Dienst mit `members:read` oder Schreibrecht an Terminen kann das gezielt ausnutzen. Schließen hieße, Seiten ohne Zustimmung gar keine Rechte der Person zu geben.
+      - **Schreibsperre:** dass jemand gerade nicht schreiben darf, ohne Grund; das steht der Seite als `403 forbidden` da.
+      - **Die gemeinsame Hälfte:** Eine Person allein kann sie füllen. Dann legen Seiten ohne Zustimmung für niemanden mehr etwas an; App, Dienst und Seiten mit Zustimmung haben die andere Hälfte.
+      - **Spätere Zustimmung** nennt dem Plugin auch, was die Person vorher ohne Zustimmung angelegt hat, solange sie gilt.
+      - Zeitmessung und was die Seite selbst im Browser speichert.
   - `person` im Webhook richtet sich nach dem einzelnen Schreiben: Nach einer Änderung über die Brücke ist sie `null`, auch wenn der Datensatz aus einem Formular stammt.
   - **Kennungen, die ein Plugin schickt** (Filter, Besitzer, Personenfelder), gelten nur, solange es die Person nach diesen Regeln kennt, sonst wie eine erfundene: `422 invalid_owner` bzw.
     `unknown_person`, vor jeder Prüfung der Fassung. Seite und Brücke kennen, wer zugestimmt hat (auch die eigene Kennung nur dann; „ich selbst“ geht ohne `id`). Der Dienst kennt dazu, wer selbst
@@ -391,8 +404,13 @@ werden `rejected` mit `details.problem`.
     bei `sync: false`; `404 collection_not_found|plugin_not_found`; Modul `integrations` aus: `module_disabled`.
   - Kommt `ext.delete` vor dem `ext.submit` derselben `id` an, merkt sich der Server die `id` für diese Person 30 Tage. Ein späteres `ext.submit` legt dann nichts an und antwortet
     `{id, version: 0, deleted: true}`, ebenso nach einem gewöhnlichen Löschen. Danach schützt nur noch der Schlüssel des Commands (180 Tage).
-  - Von Personen verfasste, gelöschte Zeilen zählen 30 Tage lang in der Grenze je Plugin mit (`sync: true`). Je Person und Plugin sind es höchstens 500 Einträge über alle Sammlungen, vorhandene und so mitzählende zusammen (`records.MAX_PER_PERSON`), damit niemand allein ein Plugin für alle sperrt; danach nichts Neues
+  - Von Personen verfasste, gelöschte Zeilen zählen 30 Tage lang in der Grenze je Plugin mit (`sync: true`). Je Person und Plugin sind es höchstens 500 Einträge über alle Sammlungen, vorhandene und so mitzählende zusammen (`records.MAX_PER_PERSON`), damit kein Mitglied allein ein Plugin für alle sperrt; danach legt sie nichts Neues an
     (`422 quota_exceeded`); Löschen und Ändern gehen immer.
+  - **Nicht gezählt** wird, was eine Person dienstlich anlegt (`cf_plugin_official`): in Sammlungen, in die sie über eine Rolle schreibt (auch `role:club_admin`), und bei `editors` als Vereins-Admin oder als Admin
+    der Gruppe, an der der Datensatz oder sein Termin hängt. Wer einen Termin nur angelegt hat oder für ihn verantwortlich ist, zählt wie alle. Es gilt der Stand beim Anlegen,
+    für immer: Der Server merkt ihn am Datensatz (`official`, nur per Trigger). Wer die Rolle abgibt, legt danach an wie alle; eine neue Rolle ändert Früheres nicht. `official` verriete die Rolle und steht in keiner Antwort,
+    keinem Webhook und keinem Stream. Der Datenexport nennt es der Person selbst als `im_amt`, an Zeilen anderer steht dort `null`. Von `ext.delete` gemerkte IDs sind nie dienstlich, für sie gilt die 500 auch mit Rolle. Zu einer Rolle rät die Meldung nur, wenn die Sammlung eine Plugin-Rolle in `write` nennt.
+  - Für alle gelten die Grenzen je Plugin: `sync: true` 5000 Zeilen, 2 MB und 50 je Besitzer, sonst 50 000 Zeilen und 100 MB; je Sammlung gibt es keine. Eine Rolle kann ein synchronisiertes Plugin also allein füllen. Große Bestände gehören in Sammlungen mit `sync: false`.
   - `sync: false`: `DELETE /{slug}/records/{collection}/{id}?ids=member`, ohne `version`. `ids=member` ist Pflicht für die App: Ohne ihn gilt der Aufruf als Plugin-Seite, und Eigenes sieht ohne Zustimmung aus wie Fremdes. Eine Wiederholung ergibt `404 not_found`, für die App „gelöscht“.
   - **`ExtensionDeleted`** nach jedem Löschen durch eine Person (Command, App, Brücke), genau einmal je Datensatz. Der Webhook trägt `record_id` und `collection`, nie den Inhalt; `person` ist, wer
     gelöscht hat, nach den Regeln von `ExtensionSubmitted`. Er steht in `ALWAYS_SENT`: Der Dienst soll seine Kopie auch löschen, wenn er ihn nicht abonniert hat, aber nur der Dienst des Plugins, dem die Sammlung gehört. Löscht der Dienst selbst oder fällt der

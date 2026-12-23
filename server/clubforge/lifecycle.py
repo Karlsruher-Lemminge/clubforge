@@ -420,7 +420,10 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     files["loeschanfragen.json"] = _rows(conn, """SELECT erase_messages, note, status, created_at, done_at
                                                   FROM deletion_request WHERE member_id = :member_id""", **m)
     files["erweiterungen.json"] = _rows(conn, """
-        SELECT namespace, type, key, owner_type, owner_id, data, created_at, updated_at FROM extension_record
+        SELECT namespace, type, key, owner_type, owner_id, data, created_at, updated_at,
+               CASE WHEN author_id = :member_id THEN official END AS im_amt,
+               CASE WHEN author_id = :member_id THEN unnamed END AS ohne_zustimmung
+        FROM extension_record
         WHERE (author_id = :member_id OR (owner_type = 'member' AND owner_id = :member_id)) AND deleted_at IS NULL
         ORDER BY namespace, type, key""",
                                         **m)
@@ -429,9 +432,12 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
         FROM file f LEFT JOIN attachment a ON a.file_id = f.id
         WHERE f.uploaded_by = :member_id ORDER BY f.created_at""", **m)
-    # auch, was andere oder der Dienst über sie angelegt haben; wer das war, steht nicht dabei
+    # auch, was andere oder der Dienst über sie angelegt haben; wer das war, steht nicht dabei.
+    # `im_amt` und `ohne_zustimmung` deshalb nur an eigenen Zeilen: An fremden verriete es die Rolle anderer
     files["plugin_daten.json"] = _rows(conn, """
-        SELECT p.slug AS plugin, r.collection, r.owner_type, r.owner_id, r.data, r.created_at, r.updated_at
+        SELECT p.slug AS plugin, r.collection, r.owner_type, r.owner_id, r.data, r.created_at, r.updated_at,
+               CASE WHEN r.author_id = :member_id THEN r.official END AS im_amt,
+               CASE WHEN r.author_id = :member_id THEN r.unnamed END AS ohne_zustimmung
         FROM plugin_record r JOIN plugin p ON p.id = r.plugin_id
         WHERE r.author_id = :member_id OR (r.owner_type = 'member' AND r.owner_id = :member_id)
         ORDER BY p.slug, r.collection, r.created_at, r.id""", **m)
@@ -471,7 +477,9 @@ geraete.json        Sitzungen und Push-Geräte
 loeschanfragen.json Löschanfragen
 meldungen.json      eigene Meldungen (ohne den gemeldeten Inhalt), falls vorhanden
 erweiterungen.json  Daten, die Integrationen und Plugins des Vereins zur eigenen Person speichern oder die du dort
-                    eingetragen hast
+                    eingetragen hast; im_amt: über eine Rolle im Plugin oder als Admin eingetragen; ohne_zustimmung:
+                    auf einer Seite des Plugins, die nicht wusste, wer du bist (beide leer, wenn der Eintrag nicht von
+                    dir ist)
 plugin_daten.json   ebenso, was nur auf dem Server liegt (nie auf den Geräten)
 plugins.json        Plugins, die dich kennen, Rollen darin und deine Zustimmungen; was der Dienst eines
                     Plugins selbst gespeichert hat, steht nicht hier
