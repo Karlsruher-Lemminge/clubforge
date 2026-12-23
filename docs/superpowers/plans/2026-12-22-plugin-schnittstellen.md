@@ -244,6 +244,8 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
   restriction_required`; zusammen mit `group_ids`: `422 invalid_restriction`. Die erste Freigabe einer Installation verlangt die Angabe (`true` oder `false`), sobald ein erteiltes
   Recht mit `Scope.groups` oder eine Sammlung dabei ist oder das Plugin einen Dienst hat (Karten, `ext:write:<ns>`), sonst `422 restriction_choice`; eine Auswahl allein genügt nicht.
 - **Veralteter Stand:** `updated_at` aus `GET ""` mitschicken; hat sich das Plugin seither geändert, `409 stale`.
+- **Neu installiert:** Datensätze einer früheren Installation unter demselben Namen zählen nicht gegen die Grenzen. Synchronisierte bleiben 30 Tage als gelöscht stehen, damit die
+  Geräte es erfahren; `cf_plugin_usage` erkennt sie am früheren Dienstkonto.
 - **Adresse des Dienstes:** Ohne `service_url` bleibt beim Freigeben die gespeicherte. Nennt das neue Manifest eine andere als das aktive und als die gespeicherte: `422
   service_url_choice` mit `current` und `suggested`.
 - **Fassung ohne Dienst** (`service/removed` in `widened`) wartet auf die Freigabe. Das Token gilt danach nicht mehr. Das Abo bekommt nur noch `LAST_SENT` und endet, wenn nichts mehr

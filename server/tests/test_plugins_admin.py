@@ -14,7 +14,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from clubforge import lifecycle, webhooks
+from clubforge import db, lifecycle, webhooks
 from clubforge.config import settings
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
@@ -1221,6 +1221,41 @@ def test_neuer_dienst_nach_dem_alten_bekommt_ein_eigenes_geheimnis(client, owner
     again = ok(call(client, "POST", f"/{slug}/approve",
                     json={"scopes": ["events:read"], "service_url": URL}))
     assert again["webhook_secret"] != first and again["token"]
+
+
+def test_neuinstallation_zaehlt_alte_datensaetze_nicht(client, owner, slug):
+    """Entferntes bleibt 30 Tage als gelöscht für die Geräte stehen, belegt aber keinen Platz mehr."""
+    doc = shirts(slug, "1.0.0", True)
+    usage = text("""SELECT u.records, u.bytes, u.by_person, u.by_pages, u.person_bytes, u.pages_bytes
+                    FROM plugin p, cf_plugin_usage(p.id, true, 'liste', 'club', NULL, NULL) u WHERE p.slug = :s""")
+
+    def used() -> tuple:
+        with db.tx(MIA) as c:
+            return tuple(int(x) for x in c.execute(usage, {"s": slug}).one())
+
+    def send(name: str, id_: UUID, **more):
+        return client.post(f"/api/v1/commands/{name}", json={"plugin": slug, "collection": "liste", "id": str(id_), **more},
+                           headers={"Authorization": f"Bearer {token_for(MIA)}", "Idempotency-Key": str(uuid7())})
+
+    form = {"owner_type": "club", "data": {"x": "a"}}
+    install(client, doc, groups_bound=False)
+    kept, gone = uuid7(), uuid7()
+    for i in (kept, gone):
+        ok(send("ext.submit", i, **form), 202)
+    ok(send("ext.delete", gone), 202)
+    assert (used()[0], used()[2]) == (2, 2)  # innerhalb einer Installation zählt Gelöschtes weiter
+    ok(call(client, "DELETE", f"/{slug}"))
+    install(client, doc, groups_bound=False)
+    assert used() == (0, 0, 0, 0, 0, 0)
+    with owner.connect() as c:  # die Geräte erfahren das Löschen, der Export nennt nichts mehr
+        rows = c.execute(text("SELECT data, deleted_at FROM extension_record WHERE namespace = :s"), {"s": slug}).all()
+        assert len(rows) == 2 and all(r.data == {} and r.deleted_at for r in rows)
+        out = lifecycle.build_export(c, MIA)
+        assert slug not in json.dumps([out["erweiterungen.json"], out["plugins.json"]["vergroessert"]], default=str)
+    r = ok(send("ext.submit", kept, **form), 202)  # späte Wiederholung vom Gerät: weder Fehler noch neuer Eintrag
+    assert r["result"]["deleted"] is True and used()[0] == 0
+    ok(send("ext.submit", uuid7(), **form), 202)
+    assert (used()[0], used()[2]) == (1, 1)
 
 
 def test_geaenderte_dienstadresse_bleibt_beim_update(client, slug):
