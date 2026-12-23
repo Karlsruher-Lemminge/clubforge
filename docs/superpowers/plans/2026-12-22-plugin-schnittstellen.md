@@ -247,12 +247,13 @@ Ein neues Command auf der Positivliste braucht zuerst eine Zeile hier. Von einem
 - **Neu installiert:** Datensätze einer früheren Installation unter demselben Namen zählen nicht gegen die Grenzen. Synchronisierte bleiben 30 Tage als gelöscht stehen, damit die
   Geräte es erfahren; `cf_plugin_usage` erkennt sie am früheren Dienstkonto.
 - **Adresse des Dienstes:** Ohne `service_url` bleibt beim Freigeben die gespeicherte. Nennt das neue Manifest eine andere als das aktive und als die gespeicherte: `422
-  service_url_choice` mit `current` und `suggested`.
+  service_url_choice` mit `current` und `suggested`. Auf einem anderen Host gelten Token und Webhook-Geheimnis sofort nicht mehr; `approve` und `PATCH` antworten mit neuen. Offene
+  Webhooks gehen an die neue Adresse.
 - **Fassung ohne Dienst** (`service/removed` in `widened`) wartet auf die Freigabe. Das Token gilt danach nicht mehr. Das Abo bekommt nur noch `LAST_SENT` und endet, wenn nichts mehr
   aussteht (`jobs.end_hooks`). Kommt vorher wieder ein Dienst, bleibt das Abo mit neuem Geheimnis: An derselben Adresse werden offene Löschhinweise noch zugestellt, an einer
   anderen stehen sie als `failed` mit `service_replaced` da und zählen in `deletions.failed`.
 - `widened` nennt auch `name` und `publisher`. `status` in den Antworten von Upload, Freigabe und Zurückdrehen sagt, ob das Plugin eingeschaltet ist.
-- Ein Token stellen nur `approve` und `/token` aus, weil nur sie es zeigen. `PATCH`, Zurückdrehen und Update ersetzen ein abgelaufenes nicht.
+- Ein Token stellen nur `approve` und `/token` aus, `PATCH` nur beim Wechsel auf einen anderen Host. Sonst ersetzen `PATCH`, Zurückdrehen und Update ein abgelaufenes nicht.
 - `POST /{slug}/token` und `/webhook-secret` antworten `409 no_service`, wenn das Plugin keinen Dienst hat; vor der ersten Freigabe antwortet alles außer `approve` und `DELETE` mit `409 not_approved`.
 - **`sync` einer Sammlung geht nie von `true` auf `false`**: `409 sync_fixed` beim Hochladen, Freigeben und Zurückdrehen. Was schon verteilt ist, bliebe sonst auf den Geräten,
   obwohl das Manifest Vertraulichkeit verspricht. Dafür eine neue Sammlung anlegen. Verglichen wird mit der aktiven und der vorherigen Fassung und mit den vorhandenen Datensätzen

@@ -250,7 +250,7 @@ def _activate(conn: Connection, actor: UUID, row, vid: UUID, m: Manifest, *, iss
                          WHERE id = :p AND active_version IS DISTINCT FROM :v"""), {"v": vid, "p": row.id})
     _drop_settings(conn, row.id, m)
     _prune(conn, row.id)
-    created = _sync(conn, actor, row.slug, m, issue=issue)
+    created = _sync(conn, actor, row.slug, m, row.service_url, issue=issue)
     audit.write(conn, actor, "plugin.activate", "plugin", row.id, note=row.slug,
                 after={"slug": row.slug, "version": m.version})
     return created
@@ -280,9 +280,12 @@ def _webhook_url(base: str) -> str:
     return f"{base}/webhook"
 
 
-def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest, *, issue: bool = False) -> dict:
+def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest, before: str | None, *,
+          issue: bool = False) -> dict:
     """Dienstkonto und Abo an die aktive Fassung angleichen. Rückgabe: neu entstandene Geheimnisse (einmalig). Ein Token
-    stellt nur die Freigabe aus (`issue`), weil nur sie es anzeigt; ein neuer Dienst braucht immer eine Freigabe."""
+    stellt nur die Freigabe aus (`issue`), weil nur sie es anzeigt; ein neuer Dienst braucht immer eine Freigabe.
+    Ausnahme: Zieht der Dienst von `before` auf einen anderen Host, gelten Token und Geheimnis des bisherigen sofort
+    nicht mehr, und beide entstehen neu."""
     row = _row(conn, slug)
     if m.identity != "none" and row.public:
         conn.execute(text("UPDATE plugin SET public = false WHERE id = :p"), {"p": row.id})
@@ -311,16 +314,20 @@ def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest, *, issue: bool 
                              VALUES (:i, :a, :u, :s, :e, :by)"""),
                      {"i": uuid7(), "a": row.account_id, "u": _webhook_url(row.service_url), "e": events, "by": actor,
                       "s": webhooks.encrypt(secret)})
-    if issue and not conn.execute(text("""SELECT 1 FROM service_token WHERE account_id = :a AND revoked_at IS NULL
-                                AND expires_at > now()"""), {"a": row.account_id}).first():
+    if moved := before is not None and urlsplit(before).hostname != urlsplit(row.service_url).hostname:
+        conn.execute(text("UPDATE service_token SET revoked_at = now() WHERE account_id = :a AND revoked_at IS NULL"),
+                     {"a": row.account_id})
+        out |= _renew_secret(conn, row.account_id)
+    valid = text("SELECT 1 FROM service_token WHERE account_id = :a AND revoked_at IS NULL AND expires_at > now()")
+    if (issue or moved) and not conn.execute(valid, {"a": row.account_id}).first():
         out |= _issue(conn, actor, row.account_id)
     return out
 
 
 def _resume(conn: Connection, account: UUID, url: str) -> dict:
-    """Wieder ein Dienst, während das Abo des bisherigen noch ausläuft: gleiches Abo, neues Geheimnis. An derselben Adresse
-    kommen offene Löschhinweise noch an. An einer anderen gelten sie als gescheitert, damit die Verwaltung sie nennt: Der
-    bisherige Dienst behält sonst unbemerkt Daten gelöschter Personen."""
+    """Wieder ein Dienst, während das Abo des bisherigen noch ausläuft: gleiches Abo, neues Geheimnis. An derselben
+    Adresse kommen offene Löschhinweise noch an. An einer anderen gelten sie als gescheitert, damit die Verwaltung sie
+    nennt: Der bisherige Dienst behält sonst unbemerkt Daten gelöschter Personen."""
     old = conn.execute(text("""SELECT id, url FROM webhook_subscription WHERE account_id = :a
                                  AND NOT 'PluginSettingsChanged' = ANY(event_types) FOR UPDATE"""),
                        {"a": account}).one_or_none()
@@ -593,6 +600,7 @@ def reject(slug: str, p: CurrentPrincipal, version: str | None = None) -> dict:
 
 @router.patch("/{slug}")
 def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
+    """Zieht der Dienst auf einen anderen Host, stehen neues Token und Geheimnis einmalig in der Antwort."""
     with _open(p, slug) as (conn, row):
         m = _active(conn, row)
         _check_seen(row, body.updated_at)
@@ -623,12 +631,12 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
             audit.write(conn, p.member_id, f"plugin.{'enable' if body.status == 'enabled' else 'disable'}", "plugin",
                         row.id, note=slug)
         conn.execute(text("UPDATE plugin SET updated_at = now() WHERE id = :p"), {"p": row.id})
-        _sync(conn, p.member_id, slug, m)
+        created = _sync(conn, p.member_id, slug, m, row.service_url)
         after = _snapshot(conn, row.id)
         own = {"public", "status"}  # haben eigene Einträge
         if {k: v for k, v in before.items() if k not in own} != {k: v for k, v in after.items() if k not in own}:
             audit.write(conn, p.member_id, "plugin.update", "plugin", row.id, note=slug, before=before, after=after)
-    return {"slug": slug, "status": after["status"]}
+    return {"slug": slug, "status": after["status"], **created}
 
 
 @router.post("/{slug}/rollback")

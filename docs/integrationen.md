@@ -319,9 +319,11 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
 - **Dienst:** Die Freigabe zeigt Token (`cfi_…`, 365 Tage) und Webhook-Geheimnis einmal an. Der Dienst nimmt Webhooks unter
   `‹Adresse›/webhook` an. Ein neues Token lässt das alte noch 24 Stunden gelten, außer es wird sofort gesperrt. 30 Tage vor
   dem Ablauf erinnert die Glocke die Vereins-Admins.
-  Eine vom Admin geänderte Adresse bleibt beim Update; nennt das Manifest eine neue, fragt die Freigabe. Hat eine Fassung
-  keinen Dienst mehr, bekommt der bisherige noch offene Löschhinweise, dann endet das Abo. Kommt vorher
-  wieder ein Dienst unter derselben Adresse, erhält er sie noch; unter einer anderen zeigt die Verwaltung sie als gescheitert. Seine Daten behält er.
+  Eine vom Admin geänderte Adresse bleibt beim Update; nennt das Manifest eine neue, fragt die Freigabe. Auf
+  einem anderen Host gelten Token und Webhook-Geheimnis sofort nicht mehr, die Antwort enthält neue. Hat eine Fassung
+  keinen Dienst mehr, bekommt der bisherige noch offene Löschhinweise, dann endet das Abo. Seine Daten behält er.
+  Kommt vorher wieder ein Dienst unter derselben Adresse, erhält er die Hinweise noch; unter einer anderen zeigt die
+  Verwaltung sie als gescheitert.
 - **Weitergabe:** Was ein Plugin lesen darf, kann es auch weitergeben, über seinen Dienst oder aus dem Browser (WebRTC). Die Liste
   der erlaubten Server ist kein Beweis für das Gegenteil.
 - **Gruppen:** Ein neues Plugin ist beschränkt, ohne ausgewählte Gruppe heißt das nirgends. Die Auswahl begrenzt, wo das Plugin etwas

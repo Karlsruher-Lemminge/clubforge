@@ -1176,7 +1176,7 @@
     "groupsHiddenRemove": "Aus der Auswahl nehmen",
     "forward": "Was dieses Plugin lesen darf, kann es auch weitergeben.",
     "serviceUrl": "Adresse des Dienstes",
-    "serviceUrlHelp": "Nur https, öffentlich erreichbar. Die Adresse nennt der Herausgeber.",
+    "serviceUrlHelp": "Nur https, öffentlich erreichbar. Die Adresse nennt der Herausgeber. Auf einem anderen Server braucht der Dienst ein neues Token und ein neues Geheimnis; du bekommst beide beim Speichern, die bisherigen gelten dann sofort nicht mehr.",
     "approve": "Freigeben und aktivieren",
     "approved": "{name} ist aktiv.",
     "saveRights": "Rechte und Zuordnung speichern",

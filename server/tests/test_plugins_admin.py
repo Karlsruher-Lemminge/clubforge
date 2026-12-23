@@ -1258,6 +1258,25 @@ def test_anderer_dienst_laesst_offene_loeschhinweise_scheitern(client, owner, sl
     assert [(d.status, d.reason) for d in deliveries(owner, sid)] == [("failed", "service_replaced")]
 
 
+@pytest.mark.parametrize("via", ["PATCH", "approve"])
+def test_anderer_host_bekommt_neue_zugangsdaten(client, slug, via):
+    first = install(client, calendar(slug))
+    ok(call(client, "PATCH", f"/{slug}", json={"service_url": URL + "/neu"}))  # derselbe Host
+    assert api(client, first["token"], "GET", "/plugin").status_code == 200
+    body = {"service_url": "https://umgezogen.example.org"}
+    if via == "PATCH":
+        r = ok(call(client, "PATCH", f"/{slug}", json=body))
+    else:
+        more = [*calendar(slug)["scopes"], "news:read"]
+        ok(upload(client, calendar(slug, "2.0.0", scopes=more)), 201)
+        r = ok(call(client, "POST", f"/{slug}/approve", json={**body, "scopes": more}))
+    assert api(client, first["token"], "GET", "/plugin").status_code == 401
+    assert api(client, r["token"], "GET", "/plugin").status_code == 200
+    assert r["webhook_secret"] != first["webhook_secret"]
+    again = ok(call(client, "PATCH", f"/{slug}", json=body))  # unverändert: nichts Neues
+    assert "token" not in again and api(client, r["token"], "GET", "/plugin").status_code == 200
+
+
 def test_neuinstallation_zaehlt_alte_datensaetze_nicht(client, owner, slug):
     """Entferntes bleibt 30 Tage als gelöscht für die Geräte stehen, belegt aber keinen Platz mehr."""
     doc = shirts(slug, "1.0.0", True)
@@ -1269,8 +1288,9 @@ def test_neuinstallation_zaehlt_alte_datensaetze_nicht(client, owner, slug):
             return tuple(int(x) for x in c.execute(usage, {"s": slug}).one())
 
     def send(name: str, id_: UUID, **more):
-        return client.post(f"/api/v1/commands/{name}", json={"plugin": slug, "collection": "liste", "id": str(id_), **more},
-                           headers={"Authorization": f"Bearer {token_for(MIA)}", "Idempotency-Key": str(uuid7())})
+        body = {"plugin": slug, "collection": "liste", "id": str(id_), **more}
+        return client.post(f"/api/v1/commands/{name}", json=body, headers={
+            "Authorization": f"Bearer {token_for(MIA)}", "Idempotency-Key": str(uuid7())})
 
     form = {"owner_type": "club", "data": {"x": "a"}}
     install(client, doc, groups_bound=False)
