@@ -120,6 +120,7 @@
   "news_not_published": "Geplante Neuigkeit nicht veröffentlicht (Berechtigung fehlt)",
   "sync_conflict": "Abgleich-Konflikt oder -Fehler (Vereins-Admins)",
   "deletion_request": "Löschanfrage {member.a.gen} (Vereins-Admins)",
+  "problem_report": "Fehlerbericht {member.a.gen} (Vereins-Admins)",
   "data_export_ready": "Datenexport bereit",
   "plugin_token_expiring": "Zugang eines Plugins läuft ab (Vereins-Admins)"
 }

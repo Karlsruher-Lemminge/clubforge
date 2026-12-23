@@ -1,4 +1,4 @@
-import type { AccessToken, AuthMethod, AuthProvider, ClubManifest } from '@clubforge/core';
+import { type AccessToken, apiArea, type AuthMethod, type AuthProvider, type ClubManifest, diag } from '@clubforge/core';
 
 import { activeLocale } from '../locale-active';
 
@@ -44,23 +44,29 @@ export class ApiError extends Error {
     readonly problem?: Record<string, unknown>,
   ) {
     super(code ?? `http_${status}`);
+    this.name = 'ApiError'; // feste Klasse fürs Protokoll, minifiziert hieße sie sonst Error
   }
 }
 
 /** fetch mit einheitlichen Fehlern: Netzfehler werden zu ApiError(0), Problem-Antworten zu ApiError(status, code). */
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
+  const call = { method: init?.method ?? 'GET', area: apiArea(url) };
+  const began = Date.now();
   try {
     const headers = new Headers(init?.headers);
     if (!headers.has('Accept-Language')) headers.set('Accept-Language', activeLocale());
     res = await fetch(url, { ...init, headers });
   } catch {
+    diag.log('api.failed', { ...call, status: 0 });
     throw new ApiError(0);
   }
   if (!res.ok) {
     const p = (await res.json().catch(() => null)) as ({ code?: string; detail?: string } & Record<string, unknown>) | null;
+    diag.log('api.failed', { ...call, status: res.status, code: p?.code });
     throw new ApiError(res.status, p?.code, p?.detail || undefined, p ?? undefined);
   }
+  diag.log('api.ok', { ...call, ms: Date.now() - began });
   // 204 (z. B. Anmeldeweg löschen) hat keinen Body; json() würfe trotz Erfolg.
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

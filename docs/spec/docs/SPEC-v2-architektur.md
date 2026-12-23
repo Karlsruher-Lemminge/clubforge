@@ -52,7 +52,7 @@ Beides wäre bei 400 Nutzer:innen Overkill.
    Worker (Procrastinate): Outbox-Verteiler → Benachrichtigungen, Timeline/Verlauf,
           Embeddings, Google-Kalender, easyVerein-Abgleich ↔ Zitadel-Provisionierung
    tusd (fortsetzbare Uploads) → S3 ← imgproxy (Bildgrößen, AVIF/WebP)
-   Zitadel (Mitglieder vorab angelegt) · OpenTelemetry → OpenObserve · GlitchTip
+   Zitadel (Mitglieder vorab angelegt) · OpenTelemetry → OpenObserve
 ```
 
 ---
@@ -221,10 +221,10 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
 | Entschlüsseln | **Notification Service Extension** (Swift), ersetzt Titel und Text, setzt `thread-identifier` (Bündelung) und Badge | eigener `FirebaseMessagingService` (Kotlin), erzeugt die Benachrichtigung selbst |
 | Schlüssel | Schlüsselpaar (P-256) und Auth-Secret nach RFC 8291 pro Verein, in einer Keychain-Zugriffsgruppe, die App und Extension teilen | im Android Keystore bzw. verschlüsselten Einstellungen |
 | Fehlerfall | Kann nicht entschlüsselt werden, bleibt der neutrale Platzhalter stehen | ebenso |
-| Kanäle | – | Benachrichtigungskanäle „Nachrichten“, „Termine“, „Wichtig“, „Moderation“ (in den Systemeinstellungen einzeln abschaltbar) |
+| Kanäle | – | ein Benachrichtigungskanal je Verein (in den Systemeinstellungen einzeln abschaltbar); die Art der Mitteilung wählt die Person in der App |
 
 - **Umsetzung** als lokales Expo-Modul `apps/mobile/modules/push-crypto` mit Config-Plugin, das die Extension bzw. den Service beim Build einfügt (keine eingecheckten `ios/`-/`android/`-Ordner).
-- **Gleiches Verhalten überall**: Dieselben Testvektoren (RFC 8291 und eigene) laufen in Swift, Kotlin, TypeScript (Web) und Python (Instanz).
+- **Gleiches Verhalten überall**: Dieselben Testvektoren (RFC 8291 und eigene, `modules/push-crypto/vectors.json`) laufen in Swift, Kotlin und Rust (Desktop-App).
 - **Registrierung**: Die App holt das **native** Gerätetoken (`getDevicePushTokenAsync`, nicht das Expo-Token), registriert es beim Gateway, bekommt die Endpunkt-URL und meldet Endpunkt und öffentlichen Schlüssel wie ein Browser über `POST /me/push-subscriptions` bei der Instanz an.
 - **Antippen** öffnet die Ziel-URL (`open.clubforge.org/<host>/<pfad>`, SPEC-plattform § 5.5) im richtigen Verein.
 - **Größe**: APNs und FCM tragen den verschlüsselten Inhalt Base64-kodiert in JSON (rund ein Drittel größer). Beide erlauben insgesamt 4 kB. Die Instanz begrenzt den Klartext deshalb auf **2,5 kB**; Längeres wird gekürzt, den Rest zeigt die App.
@@ -235,7 +235,7 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
 |---|---|
 | Nutzergenerierte Inhalte: melden, blockieren, Verhaltensregeln, zeitnahe Reaktion | F-CHAT-08, F-CHAT-06 AK3; Eskalation nach 48 h |
 | Konto löschen in der App | Konten legt der Verein an, nicht die App. Trotzdem gibt es unter Profil → „Hilfe & Regeln“ den Punkt **„Konto und Daten löschen“**: Er erklärt, dass die Mitgliedschaft über den Verein läuft, schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail, Audit-Log) und verlinkt `legal.account_deletion` aus dem Manifest. Für Google Play gibt es zusätzlich eine öffentliche Webseite zur Kontolöschung beim Projekt. |
-| Datenschutz-Angaben | „App Privacy“ (Apple) und „Data Safety“ (Google): Name, E-Mail, Fotos, Nutzerinhalte, Kennungen, jeweils mit der Person verknüpft, **kein Tracking**, keine Werbung. Die Telemetrie nach § 9.3 enthält keine Inhalte und wird so angegeben. |
+| Datenschutz-Angaben | „App Privacy“ (Apple) und „Data Safety“ (Google): Name, E-Mail, Fotos, Nutzerinhalte, Kennungen, jeweils mit der Person verknüpft, **kein Tracking**, keine Werbung. Die Telemetrie nach § 9.3 enthält keine Inhalte und wird so angegeben. Vollständige Liste: [App Store](../../app-store.md). |
 | Privacy Manifest (iOS) | `PrivacyInfo.xcprivacy` über die App-Konfiguration; begründete Nutzung bestimmter Systemfunktionen (z. B. `UserDefaults`, Datei-Zeitstempel) laut der eingesetzten Bibliotheken |
 | Berechtigungen | Mitteilungen (im Onboarding, F-AUTH-04 AK4), Kamera und Fotos (Profilbild, Anhänge) mit deutschen und englischen Begründungstexten. **Kein Standortzugriff** in v1. |
 | Exportkontrolle | nur Standardverschlüsselung (HTTPS, Web Push): befreit, `ITSAppUsesNonExemptEncryption = false` |
@@ -526,7 +526,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 | `imgproxy` | Bildgrößen | 300 MB |
 | `embeddings` | eigener Dienst mit der Schnittstelle von `text-embeddings-inference` (ONNX Runtime, CPU, § 6.2), optional | 1 GB |
 | `otel-collector` + `openobserve` | Traces, Logs, Metriken | 1 GB |
-| `glitchtip` | Fehler-Tracking für App, Web und Backend (Sentry-SDK-kompatibel) | 500 MB |
+| `glitchtip` | optional: Fehler-Tracking nur für das Backend (Sentry-SDK-kompatibel); App und Web melden dorthin nichts (§ 9.3) | 500 MB |
 
 ### 9.2 Backups mit Point-in-Time-Recovery
 
@@ -540,10 +540,12 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 ### 9.3 Beobachtbarkeit
 
 - **OpenTelemetry** von Ende zu Ende:
-  - Expo- bzw. Web-Client mit Fehlern und Performance über das Sentry-SDK nach GlitchTip;
   - API-Aufrufe mit `traceparent`;
   - FastAPI, SQLAlchemy und Worker-Jobs über die OTel-Instrumentierung;
   - Collector → **OpenObserve** (ein Container, Speicher in S3, AGPL).
+- **App und Web senden nichts von selbst.** Kein Sentry-SDK im Client: Fehler hält ein Protokoll auf dem Gerät fest, das nur
+  feste Ereigniscodes kennt; es verlässt das Gerät nur mit einem Bericht, den die Person unter „Fehler melden“ vollständig
+  sieht und selbst abschickt, an die Vereins-Admins und nicht an Dritte (Entwurf 2026-12-22 § 3.2/3.3).
 - Damit lässt sich verfolgen: „Jana tippt auf Zusagen am iPhone → Command → Transaktion → Outbox → Push an Tobi“.
 - **Dashboards**: Länge der Upload-Queue und Sync-Rückstand (PowerSync-Metriken), Rückstand der Outbox-Consumer, Push-Fehlerquote, Abgleich-Heartbeat, Backup-Alter.
 - **Alarme** per Mail an die Admins; externer Uptime-Check wie in SPEC.md § 11.4.
@@ -593,7 +595,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 | Login | **Zitadel** mit Provisionierung aus easyVerein; Google und Apple als IdP |
 | Medien | **tusd**, **imgproxy**, S3 (Hetzner Object Storage) |
 | Benachrichtigungen | eigener Outbox-Consumer; APNs/FCM direkt, Web Push (VAPID), SMTP-Relay von Google Workspace |
-| Beobachtbarkeit | OpenTelemetry, OpenObserve, GlitchTip |
+| Beobachtbarkeit | OpenTelemetry, OpenObserve; im Client nur „Fehler melden“ |
 | Tests | pytest, **Hypothesis**, testcontainers; Jest/Vitest für `packages/core`; **Maestro** (native E2E) und Playwright (Web-E2E) |
 | Betrieb | Docker Compose, Caddy, GitHub Actions → GHCR, EAS bzw. Fastlane für Store-Builds |
 
@@ -638,7 +640,7 @@ Diese Punkte haben ein gutes Verhältnis von Nutzen zu Komplexität und sollen i
 | WAL-G mit PITR (§ 9.2) | kein Datenverlust zwischen zwei Backups | gering |
 | Zitadel-Provisionierung (§ 7) | Wer kein Mitglied ist, kommt gar nicht erst durch den Login; Austritt sperrt sofort | mittel |
 | imgproxy (+ optional tus) (§ 8) | schnellere, kleinere Bilder; fortsetzbare Uploads | gering |
-| OpenTelemetry + GlitchTip (§ 9.3) | Fehler auf Mitglieder-Handys werden nachvollziehbar | gering |
+| OpenTelemetry (§ 9.3), „Fehler melden“ in der App | Fehler auf Mitglieder-Handys werden nachvollziehbar, wenn die Person sie meldet | gering |
 | Hypothesis-Tests für Serien (§ 5.1) | Randfälle der Serien systematisch abgesichert | gering |
 | RLS als zweite Linie (§ 4.4) | Programmierfehler führen nicht zu Datenlecks | mittel |
 

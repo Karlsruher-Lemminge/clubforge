@@ -23,7 +23,7 @@ Revision ID: 0052
 from alembic import op
 
 revision = "0052"
-down_revision = "0058"
+down_revision = "0060"
 
 SCHEMA = """
 CREATE TABLE service_namespace (

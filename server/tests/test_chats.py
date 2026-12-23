@@ -57,10 +57,11 @@ def wait_dispatched(owner, aggregate: UUID, timeout: float = 15.0) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
         with owner.connect() as c:
-            behind = c.execute(text("""SELECT count(*) FROM domain_event e WHERE e.aggregate_id = :a AND e.seq >
-                                       (SELECT min(coalesce(o.last_seq, 0))
-                                        FROM unnest(ARRAY['notifications', 'webhooks']) n(consumer)
-                                        LEFT JOIN event_consumer_offset o USING (consumer))"""),
+            behind = c.execute(text("""SELECT count(*) FROM domain_event e WHERE e.aggregate_id = :a AND EXISTS (
+                                         SELECT 1 FROM unnest(ARRAY['notifications', 'webhooks']) n(consumer)
+                                         WHERE NOT EXISTS (SELECT 1 FROM event_consumer_offset o
+                                                           WHERE o.consumer = n.consumer
+                                                             AND (o.last_txid, o.last_seq) >= (e.txid, e.seq)))"""),
                                {"a": aggregate}).scalar_one()
         if not behind:
             return

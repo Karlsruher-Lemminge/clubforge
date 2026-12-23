@@ -47,6 +47,8 @@ jobs:
       - name: Plugin-Weg beider Caddyfiles mit echtem Caddy
         if: steps.changes.outputs.server == 'true'
         run: scripts/check-caddy.sh
+      - name: update.sh --rollback (nachgestelltes docker, ohne Stack)
+        run: scripts/test-rollback.sh
 
   app:
     name: App (tsc, Vitest, Web-Export)

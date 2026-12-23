@@ -70,6 +70,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('news_not_published', 'news', 'G'),
   row('sync_conflict', 'club', 'MG'),
   row('deletion_request', 'club', 'MG'),
+  row('problem_report', 'club', 'G'),
   row('data_export_ready', 'club', 'G'),
 ];
 

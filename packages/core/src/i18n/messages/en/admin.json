@@ -496,6 +496,7 @@
       "report": "Reports",
       "sanction": "Measures",
       "rules": "Code of conduct",
+      "problem_report": "Problem reports",
       "deletion_request": "Deletion requests",
       "gcal": "Google Calendar",
       "identity_override": "Sign-in mapping",
@@ -537,6 +538,8 @@
       "rules_update": "Code of conduct changed",
       "rules_accept": "Code of conduct accepted",
       "report_create": "Content reported",
+      "problem_report_done": "Problem report done",
+      "problem_report_reopen": "Problem report reopened",
       "deletion_request_create": "Deletion request filed",
       "deletion_request_update": "Deletion request updated",
       "deletion_request_done": "Deletion request completed",
@@ -596,6 +599,7 @@
       "blocked": "blocked",
       "reason": "Reason",
       "sessions": "ended sessions",
+      "push_devices": "Devices with notifications",
       "members": "People with the role",
       "status": "Status",
       "outcome": "Result",
@@ -1077,6 +1081,7 @@
     "email": {
       "title": "Link by email",
       "noSmtp": "Without email delivery (SMTP) nobody receives a link. Your technical team sets it up in the server environment.",
+      "socialNoSmtp": "Google or Microsoft is active, but the server does not send email. Nobody receives the email link, so anyone without an account for one of the other sign-in methods cannot sign in. Your technical team sets up email delivery (SMTP) in the server environment.",
       "sources": "These addresses receive a link",
       "sourcesHelp": "Addresses from the member source. An address that belongs to several members never receives a link.",
       "required": "Google or Microsoft is active. The email link must then be available too, for everyone without such an account."

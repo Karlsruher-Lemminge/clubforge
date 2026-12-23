@@ -126,6 +126,8 @@
   "a_member": "A member",
   "deletion_body": "{name} asks to delete the account and data",
   "deletion_messages": " – including the contents of their messages.",
+  "problem_report": "Problem report",
+  "problem_report_body": "A member reported a problem (reference {ref}).",
   "export_ready": "Data export ready",
   "export_body": "Your export is ready to download for 48 hours.",
   "reminder": "Reminder: {title}",

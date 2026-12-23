@@ -7,9 +7,11 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from clubforge import worker
 from clubforge.auth import _load_session, create_session
+from clubforge.db import tx
 from clubforge.errors import Problem
 from clubforge.ids import uuid7
 
@@ -127,6 +129,31 @@ def test_end_sessions(client, owner):
     assert r.status_code == 401
     # das Zugriffstoken der beendeten Sitzung gilt sofort nicht mehr
     assert client.get("/api/v1/me/ical-token", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+
+def test_end_sessions_stops_push(client, owner):
+    """Ein verlorenes Handy zeigt danach keine Inhalte mehr: Mit den Sitzungen gehen die Abos, nur die dieser Person."""
+    subs = {uuid7(): MIA, uuid7(): MIA, uuid7(): TOM}
+    create_session(MIA, "native", device="pytest", platform="test")
+    try:
+        with owner.begin() as c:
+            for i, m in subs.items():
+                c.execute(text("""INSERT INTO push_subscription (id, member_id, endpoint, p256dh, auth)
+                                  VALUES (:i, :m, :e, :k, :a)"""),
+                          {"i": i, "m": m, "e": f"https://push.example.org/{i}", "k": "k" * 87, "a": "a" * 22})
+        with tx(TOM) as c, pytest.raises(DBAPIError, match="nur für Vereins-Admins"):
+            c.execute(text("SELECT cf_end_push(:m)"), {"m": MIA})
+        ok(cmd(client, ADA, "member.end_sessions", {"member_id": str(MIA)}))
+        with owner.connect() as c:
+            left = c.execute(text("SELECT id FROM push_subscription WHERE id = ANY(:i)"),
+                             {"i": list(subs)}).scalars().all()
+        assert left == [i for i, m in subs.items() if m == TOM]
+        after = one(owner, """SELECT after FROM audit_log WHERE action = 'member.end_sessions' AND target_id = :m
+                              ORDER BY at DESC LIMIT 1""", m=MIA).after
+        assert after["sessions"] >= 1 and after["push_devices"] >= 2
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM push_subscription WHERE id = ANY(:i)"), {"i": list(subs)})
 
 
 def test_member_list_only_for_admins(client):
