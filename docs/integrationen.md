@@ -142,6 +142,10 @@ Eine Plugin-Seite erfährt ohne Zustimmung der Person nicht, welche Datensätze 
 sich wie Fremdes, und wo nur Eigenes zu lesen wäre, kommt `403 consent_required`. Wiederholt sie ein Anlegen mit derselben
 `id`, heißt `409 record_id_taken`: Der erste Versuch ist angekommen.
 
+Freie Texte, die ein Mitglied in eine Sammlung mit `viewers` unter `read` schreibt, prüft der Wortfilter des Vereins
+(`422 blocked_word`; eine Plugin-Seite erfährt das Wort nicht). Ungeprüft bleibt, was der Dienst schreibt, was an einer Person
+hängt und was nur `editors` oder eine Rolle lesen: Dafür ist das Plugin verantwortlich.
+
 ### Anzeige-Bausteine (Version 1)
 
 Typen mit `ui.` haben ein festes Schema; unbekannte Felder, Typen und Versionen lehnt der Server ab. Es gibt keine

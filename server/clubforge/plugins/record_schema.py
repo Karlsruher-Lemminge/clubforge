@@ -241,3 +241,14 @@ def _value(schema: dict, v: object, path: str, issues: list[Issue]) -> list[Issu
             else:
                 _value(fields[name], x, f"{path}/{name}", issues)
     return issues
+
+
+def free_texts(schema: dict, value: object) -> list[str]:
+    """Texte, die jemand frei schreibt, ohne Auswahl und ohne `format` (Datum, Kennung, Adresse). `value` darf zu einer
+    früheren Fassung des Schemas gehören."""
+    if isinstance(value, dict):
+        fields = schema.get("properties", {})
+        return [t for k, v in value.items() if k in fields for t in free_texts(fields[k], v)]
+    if isinstance(value, list):
+        return [t for v in value for t in free_texts(schema.get("items", {}), v)]
+    return [value] if isinstance(value, str) and "enum" not in schema and "format" not in schema else []

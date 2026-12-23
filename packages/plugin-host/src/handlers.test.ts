@@ -244,6 +244,7 @@ describe('Fehler der API', () => {
     [422, 'quota_exceeded', 'quota_exceeded'],
     [404, 'collection_not_found', 'not_found'],
     [409, 'record_id_taken', 'rejected'],
+    [422, 'blocked_word', 'rejected'],
     [403, 'muted', 'rejected'],
     [403, 'rules_not_accepted', 'rejected'],
   ])('%i %s → %s', (status, name, want) => {

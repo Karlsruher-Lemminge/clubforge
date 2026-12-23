@@ -438,9 +438,12 @@ werden `rejected` mit `details.problem`.
   `{type: "member"}` ohne `id`. Bei `ext.submit` bleibt `owner_id: null` „ich selbst“.
 - **Schreibsperre und Verhaltensregeln** gelten, wenn Mitglieder allgemein oder Gruppen den Datensatz sehen (`viewers`, außer an einer Person). Sehen ihn nur Rollen, darf
   auch eine gesperrte Person einreichen. App-Gesperrte nie.
+- **Wortfilter** unter derselben Bedingung für alles, was Personen schreiben (`ext.submit`, REST, Brücke, Plugin-Sitzung): `422 blocked_word`, in der Brücke `rejected` mit
+  `details.problem`. Geprüft werden Texte ohne `enum` und `format`, beim Ändern nur neue. Das Wort nennt nur die Antwort an die App (`ids=member`, `ext.submit`).
+- **Bedenkzeit** nach dem Löschen des App-Kontos (`app_deletion_at`): wie eine App-Sperre. Die Zustimmung ruht und gilt nach dem Wiederherstellen mit derselben Kennung weiter.
 - **Ohne Leserecht** kann man anlegen und Eigenes löschen; ersetzen nur bei `sync: true` und nur Eigenes. Auf einer Plugin-Seite ohne Zustimmung geht nur das Anlegen.
 - Fehler: `404 collection_not_found|not_found`, `403 forbidden|muted|rules_not_accepted|consent_required`, `409 record_id_taken|version_conflict`,
-  `422 invalid_record` (mit `issues`)`|unknown_person|invalid_owner|quota_exceeded|invalid_cursor`; `ext.submit` dazu `422 online_only`.
+  `422 invalid_record` (mit `issues`)`|unknown_person|invalid_owner|quota_exceeded|invalid_cursor|blocked_word`; `ext.submit` dazu `422 online_only`.
 - **Dienst:** `/integration/ext/…` nimmt Namen von Sammlungen nicht an (`422 use_records`).
 
 ### Dienste, `/api/v1/integration`
