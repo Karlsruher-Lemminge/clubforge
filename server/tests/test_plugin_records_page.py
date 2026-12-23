@@ -3,6 +3,7 @@ und Karten an nicht freigegebenen Gruppen (Schnittstellen § 4)."""
 
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -784,6 +785,7 @@ def room(request, owner, slug, monkeypatch, as_api):  # noqa: F811
                       roles=(("kasse", None, TOM),))
     monkeypatch.setattr(records, "MAX_BYTES", 10_000)
     monkeypatch.setattr(integrations, "NS_MAX_BYTES", 10_000)
+    monkeypatch.setattr(records, "PERSON_SHARE", 10)
     with owner.connect() as c:
         p = registry.require(c, slug)
 
@@ -844,6 +846,44 @@ def test_gemeinsame_haelfte_gilt_auch_beim_aendern(owner, room):  # noqa: F811
     assert room.write(MIA, 10, small[2], **page) == small[2]  # Kürzen geht immer
     assert isinstance(room.write(MIA, 800), UUID)  # die App hat ihre Hälfte und Mia ihren Platz noch
     assert isinstance(room.write(PIA, 800), UUID)
+
+
+def test_gleichzeitig_vergroessert_kommt_nur_eines_durch(room):  # noqa: F811
+    for who, size, tx in ((MIA, 600, records.app_tx), (None, 3000, records.plugin_tx)):
+        ids = [room.write(MIA, 20, tx=tx) for _ in range(2)]
+        with ThreadPoolExecutor(2) as pool:
+            got = list(pool.map(lambda x, size=size, tx=tx: room.write(x[0], size, x[1], tx),
+                                zip((who or MIA, who or OLE), ids, strict=True)))
+        assert sorted(isinstance(g, str) for g in got) == [False, True], got
+
+
+def test_echte_grenzen_mit_sync(owner, slug, monkeypatch, as_api):  # noqa: F811
+    """2 MB, Einträge zu 16 KB: ein Viertel je Person, die Hälfte für Seiten ohne Zustimmung, auch über `PUT`."""
+    monkeypatch.setattr(integrations, "MAX_PER_OWNER", 1000)  # statt vieler Gruppen
+    free = {"schema": {"type": "object", "properties": {k: {"type": "string"} for k in "ab"}}}
+    insert(owner, manifest(slug, {"tafel": {**coll("club", ["viewers"], ["viewers"], True), **free}}), [])
+    with owner.connect() as c:
+        p = registry.require(c, slug)
+    big = {"a": "x" * 8000, "b": "x" * 8000}
+
+    def write(who: UUID, tx, data: dict, id_: UUID | None = None) -> UUID | None:
+        u = PluginUser(p, who, "app")
+        try:
+            with tx(u) as c:
+                if id_:
+                    return records.update(c, u, "tafel", id_, data).id
+                return records.create(c, u, "tafel", records.Owner("club"), data)[0].id
+        except Problem as e:
+            assert e.code == "quota_exceeded"
+            return None
+
+    size = len(json.dumps(big))
+    mia = [i for _ in range(127) if (i := write(MIA, records.app_tx, big))]
+    assert len(mia) == 500_000 // size
+    small = [write(MIA, records.plugin_tx, {}) for _ in range(127)]
+    assert None not in small
+    assert len([i for i in small if write(MIA, records.plugin_tx, big, i)]) == 1_000_000 // size
+    assert write(OLE, records.app_tx, big)  # für andere ist noch Platz
 
 
 def test_wer_vergroessert_hat_bleibt_auf_dem_server(client, owner, slug, room):  # noqa: F811

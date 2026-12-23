@@ -43,7 +43,7 @@ MAX_PER_PERSON = 500
 # Über Seiten ohne Zustimmung gibt es keine Grenze je Person, sie wäre eine Markierung. Alle zusammen dürfen dort
 # höchstens diesen Teil des Plugins füllen
 PAGES_SHARE = 2
-PERSON_SHARE = 10  # Bytes je Mitglied, Dienstliches ausgenommen: höchstens dieser Teil des Plugins
+PERSON_SHARE = 4  # Bytes je Mitglied, Dienstliches ausgenommen: höchstens dieser Teil des Plugins
 OwnerType = Literal["club", "rudel", "event", "occurrence", "member"]
 Ids = Literal["member", "subject"]
 
