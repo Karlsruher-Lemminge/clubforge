@@ -439,9 +439,9 @@ describe('Videos', () => {
 
 describe('Blättern durch die Bilder einer Unterhaltung', () => {
   const m = (id: string, min: number, more: object = {}) => ({ id, author_id: 'tom', display_name: 'Tom', created_at: `2026-05-01T10:${String(min).padStart(2, '0')}:00.000000Z`, deleted_at: null, moderation_state: 'none', expires_at: null, ...more });
-  const img = (id: string, kind = 'image') => ({ id, kind });
+  const img = (id: string, kind = 'image', more: { review_state?: string; created_by?: string } = {}) => ({ id, kind, review_state: 'ok', created_by: 'tom', ...more });
   const view = { me: 'ich', now: '2026-05-02T00:00:00.000Z', blocked: new Set<string>(), reported: new Set<string>(), reportedImages: new Set<string>(), revealed: {} as Record<string, boolean> };
-  const atts: Record<string, { id: string; kind: string }[]> = { a: [img('a1'), img('a2'), img('ap', 'file')], b: [img('b1')], c: [img('c1')] };
+  const atts: Record<string, ReturnType<typeof img>[]> = { a: [img('a1'), img('a2'), img('ap', 'file')], b: [img('b1')], c: [img('c1')] };
   const ids = (messages: ReturnType<typeof m>[], v: Partial<typeof view> = {}) => conversationImages(messages, (x) => atts[x.id], { ...view, ...v }).map((x) => x.image.id);
 
   it('älteste zuerst, in der Nachricht wie in der Galerie, Doppeltes einmal, nur Bilder', () => {
@@ -457,6 +457,13 @@ describe('Blättern durch die Bilder einer Unterhaltung', () => {
     expect(ids(three, { blocked: new Set(['tom']), revealed: { b: true } })).toEqual(['b1']);
     expect(ids(three, { reported: new Set(['a']), reportedImages: new Set(['c1']) })).toEqual(['b1']);
     expect(ids([m('a', 1, { moderation_state: 'under_review' }), m('b', 2, { moderation_state: 'under_review', author_id: 'ich' })])).toEqual(['b1']);
+  });
+
+  it('ohne ausgeblendete Bilder anderer; das eigene bleibt, damit die hochladende Person nichts merkt', () => {
+    const held = [img('ok'), img('gemeldet', 'image', { review_state: 'reported' }), img('wartet', 'image', { review_state: 'pending' })];
+    const shown = (me: string) => conversationImages([m('a', 1)], () => held, { ...view, me }).map((x) => x.image.id);
+    expect(shown('ich')).toEqual(['ok']);
+    expect(shown('tom')).toEqual(['ok', 'gemeldet', 'wartet']);
   });
 
   it('nennt den Grund, warum eine Nachricht zugeklappt ist', () => {

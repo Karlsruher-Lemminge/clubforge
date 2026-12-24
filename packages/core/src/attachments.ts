@@ -584,9 +584,9 @@ export const showsAttachments = (m: Pick<ImageMessage, 'deleted_at' | 'moderatio
 
 /**
  * Bilder einer Unterhaltung zum Blättern: älteste zuerst, innerhalb einer Nachricht wie in der Galerie. Nur, was der Chat
- * auch zeigt. `messages` darf Nachrichten doppelt enthalten (Gerät und Verlauf vom Server), die erste zählt.
+ * auch zeigt, also ohne ausgeblendete Bilder anderer; das eigene bleibt, sonst verriete die Lücke die Meldung. `messages` darf Nachrichten doppelt enthalten (Gerät und Verlauf vom Server), die erste zählt.
  */
-export function conversationImages<M extends ImageMessage, A extends { id: string; kind: string }>(
+export function conversationImages<M extends ImageMessage, A extends { id: string; kind: string; review_state: string | null; created_by: string }>(
   messages: readonly M[],
   attachmentsOf: (m: M) => readonly A[] | undefined,
   view: { me: string; now: string; blocked: ReadonlySet<string>; reported: ReadonlySet<string>; reportedImages: ReadonlySet<string>; revealed: Readonly<Record<string, boolean>> },
@@ -600,5 +600,5 @@ export function conversationImages<M extends ImageMessage, A extends { id: strin
       return !foldedAs(m, { mine: m.author_id === view.me, blocked: view.blocked.has(m.author_id), reported: view.reported.has(m.id), revealed: !!view.revealed[m.id] });
     })
     .sort((a, b) => (a.created_at === b.created_at ? (a.id < b.id ? -1 : 1) : a.created_at < b.created_at ? -1 : 1))
-    .flatMap((message) => (attachmentsOf(message) ?? []).filter((a) => a.kind === 'image' && !view.reportedImages.has(a.id)).map((image) => ({ message, image })));
+    .flatMap((message) => (attachmentsOf(message) ?? []).filter((a) => a.kind === 'image' && !view.reportedImages.has(a.id) && !isHeldFor(a, view.me)).map((image) => ({ message, image })));
 }

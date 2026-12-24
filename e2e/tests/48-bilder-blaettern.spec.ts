@@ -118,6 +118,23 @@ test('Chat: durch alle Bilder der Unterhaltung blättern, mit Pfeilen, Tasten un
   await page.getByTestId('image-viewer-prev').click();
   await shows(page, a);
 
+  // Das gemeldete Bild ist für alle anderen ausgeblendet und fehlt beim Blättern; Tom merkt davon nichts
+  const ole = await openApp(browser, 'ole');
+  await openChats(ole.page);
+  await chatRow(ole.page, subject).click();
+  await expect(ole.page.getByTestId('att-image-held')).toHaveCount(1, { timeout: 60_000 });
+  await thumb(ole.page, c).click();
+  await shows(ole.page, c);
+  await ole.page.getByTestId('image-viewer-prev').click();
+  await shows(ole.page, a);
+  await expect(ole.page.getByTestId('image-viewer-prev')).toHaveCount(0);
+  await thumb(tom.page, c).click();
+  await shows(tom.page, c);
+  await tom.page.getByTestId('image-viewer-prev').click();
+  await expect(tom.page.getByTestId('image-viewer-current').locator('img')).toBeVisible({ timeout: 30_000 });
+  await tom.page.getByTestId('image-viewer-prev').click();
+  await shows(tom.page, a);
+
   // Zur Nachricht
   await page.getByTestId('image-viewer-goto').click();
   await expect(viewer(page)).toHaveCount(0);
@@ -132,7 +149,7 @@ test('Chat: durch alle Bilder der Unterhaltung blättern, mit Pfeilen, Tasten un
   await expect(page.getByRole('dialog')).toBeVisible(); // Esc gilt erst, wenn die Ansicht eingeblendet ist
   await page.keyboard.press('Escape');
   await expect(viewer(page)).toHaveCount(0);
-  await close(tom, mia);
+  await close(tom, mia, ole);
 });
 
 test('Chat: am ältesten Bild lädt die Ansicht weiter zurück, der Verlauf zeigt alte Anhänge', async ({ browser }) => {
