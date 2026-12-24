@@ -134,6 +134,11 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
             text("SELECT seen_at IS NOT NULL FROM command_log WHERE id = :c AND member_id = :m"),
             {"c": d.command_id, "m": d.member_id}).scalar():
         return "seen"  # Ergebnis eines eigenen Commands: der Hinweis in der App war schon da (command.seen)
+    if d.plugin_id is not None:  # Ruhezeit und Wiederholung verzögern: Freigabe entzogen, Plugin aus oder entfernt
+        if conn.execute(text("SELECT status FROM plugin WHERE id = :p"), {"p": d.plugin_id}).scalar() != "enabled":
+            return "plugin_off"
+        if not conn.execute(text("SELECT cf_may_use('plugin', :p, :m)"), {"p": d.plugin_id, "m": d.member_id}).scalar():
+            return "plugin_access"
     if d.rule_key in NEWS_RULES and d.target_url and d.target_url.startswith("/neuigkeiten/"):
         # gelöscht (oder nicht mehr veröffentlicht): nichts mehr zu melden; der Schlüssel steht nur im Ziel-Link
         nid = d.target_url.removeprefix("/neuigkeiten/")

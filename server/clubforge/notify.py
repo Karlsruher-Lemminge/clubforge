@@ -91,9 +91,9 @@ def deliver(conn: Connection, source: UUID, rule: Rule, notices: list[Notice], n
                 text("""INSERT INTO notification_delivery
                           (id, member_id, notification_id, rule_key, channel, priority, status, reason, not_before,
                            title, body, target_url, message_id, conversation_id, tag, only_if_unread,
-                           bundle_title, command_id)
+                           bundle_title, command_id, plugin_id)
                         VALUES (:id, :m, :nid, :k, :ch, :pr, :st, :re, :nb, :ti, :b, :u, :msg, :conv, :tag, :unread,
-                                :bt, :cmd)
+                                :bt, :cmd, :plugin)
                         ON CONFLICT (id) DO NOTHING"""),
                 {"id": stable("delivery", source, n.member_id, rule.key, d.channel), "m": n.member_id, "nid": bell_id,
                  "k": rule.key, "ch": d.channel, "pr": n.priority, "st": d.status, "re": d.reason, "nb": d.not_before,
@@ -101,7 +101,7 @@ def deliver(conn: Connection, source: UUID, rule: Rule, notices: list[Notice], n
                  "b": None if n.no_preview else (n.mail_body if d.channel == "mail" and n.mail_body else n.body),
                  "u": n.url, "msg": n.message_id, "conv": n.conversation_id, "tag": n.tag,
                  "unread": rule.only_if_unread and d.channel == "mail",
-                 "bt": n.bundle_title, "cmd": n.command_id})
+                 "bt": n.bundle_title, "cmd": n.command_id, "plugin": n.plugin_id})
             created += res.rowcount
         created += fresh
     return created

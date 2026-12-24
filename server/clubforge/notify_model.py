@@ -77,6 +77,7 @@ class Notice:
     bundle: str | None = None  # Glocke: ein Eintrag je Schlüssel, der aktualisiert wird (Reaktionen)
     mail_body: str | None = None  # eigener, längerer Text nur für die Mail („Wichtig“: der ganze Text), sonst `body`
     command_id: UUID | None = None  # Ergebnis dieses Commands: Push und Mail entfallen, wenn das Gerät es gesehen hat
+    plugin_id: UUID | None = None  # Absender ist ein Plugin: Der Versand prüft die Freigabe der Person erneut
     read: bool = False  # Glocke gleich als gelesen anlegen (Ergebnis schon auf dem Gerät gesehen)
 
 

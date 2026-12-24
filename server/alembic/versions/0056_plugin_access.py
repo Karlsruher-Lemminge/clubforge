@@ -13,6 +13,8 @@
   (`webhooks._known_person`).
 - `cf_plugins_barred`: eingeschaltete Plugins, die die Person nicht nutzen darf. Ihre Karten sind im Sync, die App
   blendet sie aus.
+- `notification_delivery.plugin_id`: Der Versand prüft die Freigabe erneut (`delivery._precheck`). Ohne Fremdschlüssel,
+  damit ein entferntes Plugin am Auftrag erkennbar bleibt.
 
 Revision ID: 0056
 """
@@ -218,8 +220,10 @@ GRANT EXECUTE ON FUNCTION cf_plugins_barred() TO cf_api;
 def upgrade() -> None:
     op.execute(re.sub(r"/\*\+(.*?)\*/", r"\1", FUNCTIONS, flags=re.S))
     op.execute(BARRED)
+    op.execute("ALTER TABLE notification_delivery ADD COLUMN plugin_id uuid")
 
 
 def downgrade() -> None:
+    op.execute("ALTER TABLE notification_delivery DROP COLUMN plugin_id")
     op.execute("DROP FUNCTION cf_plugins_barred()")
     op.execute(re.sub(r"/\*\+.*?\*/", "", FUNCTIONS, flags=re.S))

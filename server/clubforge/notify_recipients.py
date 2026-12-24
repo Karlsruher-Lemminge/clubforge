@@ -1037,14 +1037,14 @@ def integration_notice(ctx: Ctx) -> Iterable[Notice]:
     """Benachrichtigung einer Integration (`notify:send`, SPEC-plattform § 4.4) an den Verein oder Rudel, mit festem
     Absender „Integration <Name>“; Ziel nur innerhalb der App. Von einem Plugin nur an Personen mit Freigabe."""
     p = ctx.payload
+    plugin = ctx.conn.execute(text("SELECT id FROM plugin WHERE account_id = :i"), {"i": ctx.aggregate_id}).scalar()
     to = ctx.conn.execute(text("""SELECT m FROM cf_news_audience(:a, CAST(:r AS uuid[])) m
-                                  WHERE NOT EXISTS (SELECT 1 FROM plugin p WHERE p.account_id = :i
-                                                      AND NOT cf_may_use('plugin', p.id, m))"""),
-                          {"a": p["audience"], "r": p.get("rudel_ids") or [], "i": ctx.aggregate_id}).scalars()
+                                  WHERE CAST(:p AS uuid) IS NULL OR cf_may_use('plugin', :p, m)"""),
+                          {"a": p["audience"], "r": p.get("rudel_ids") or [], "p": plugin}).scalars()
     for m in sorted(to, key=str):
         loc = _loc(ctx, m)
         yield Notice(m, _L(loc, "notify.integration", "Integration {name}: {title}", name=p["name"], title=p["title"]),
-                     p.get("body"), p.get("url") or "/")
+                     p.get("body"), p.get("url") or "/", plugin_id=plugin)
 
 
 def plugin_token_expiring(ctx: Ctx) -> Iterable[Notice]:

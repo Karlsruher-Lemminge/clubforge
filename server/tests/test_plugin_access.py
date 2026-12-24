@@ -12,9 +12,12 @@ from sqlalchemy import text
 
 from clubforge import integrations
 from clubforge.authz import Dataset, Visibility
+from clubforge.delivery import _precheck
 from clubforge.ids import uuid7
 from clubforge.main import app
+from clubforge.notify import deliver
 from clubforge.notify_recipients import Ctx, integration_notice
+from clubforge.notify_rules import BY_KEY
 from clubforge.plugins import registry
 
 from .conftest import token_for
@@ -266,6 +269,37 @@ def test_benachrichtigung_nur_an_personen_mit_freigabe(owner, slug, plugin):  # 
     restrict(owner, pid, MIA)
     assert receivers(aid) == {MIA}
     assert {MIA, OLE, ADA} <= receivers(uuid7())  # Dienstkonto ohne Plugin
+
+
+@pytest.mark.parametrize("channel", ["push", "mail"])
+def test_eingereihte_benachrichtigung_prueft_erneut(owner, slug, plugin, channel):  # noqa: F811
+    """Ruhezeit und Wiederholung verzögern den Versand; inzwischen kann die Freigabe weg oder das Plugin aus sein."""
+    pid, aid, _ = plugin
+    ev = SimpleNamespace(aggregate_id=aid, payload={"audience": "club", "rudel_ids": [], "name": "x",
+                                                    "title": "Probe"})
+    now = datetime.now(UTC)
+    with owner.connect() as c, c.begin() as tx:
+        notes = [n for n in integration_notice(Ctx(c, ev, now)) if n.member_id in (MIA, OLE)]
+        c.execute(text("INSERT INTO notification_pref (id, member_id, event_type, push, mail) "
+                       "SELECT gen_random_uuid(), m, 'integration_notice', true, true "
+                       "FROM unnest(CAST(:m AS uuid[])) m "
+                       "ON CONFLICT (member_id, event_type) DO UPDATE SET push = true, mail = true"), {"m": [MIA, OLE]})
+        deliver(c, uuid7(), BY_KEY["integration_notice"], notes, now, None)
+
+        def reasons() -> dict[UUID, str | None]:
+            rows = c.execute(text("SELECT * FROM notification_delivery WHERE plugin_id = :p AND channel = :c"),
+                             {"p": pid, "c": channel}).all()
+            return {d.member_id: _precheck(c, d, now) for d in rows}
+
+        assert reasons() == {MIA: None, OLE: None}
+        c.execute(text("DELETE FROM access_grant WHERE plugin_id = :p"), {"p": pid})
+        c.execute(text("INSERT INTO access_grant (id, target, plugin_id, subject_type, member_id) "
+                       "VALUES (:i, 'plugin', :p, 'member', :m)"), {"i": uuid7(), "p": pid, "m": MIA})
+        assert reasons() == {MIA: None, OLE: "plugin_access"}
+        for change in ("status = 'disabled'", "status = 'removing', slug = NULL"):  # entfernt wie in cf_plugin_remove
+            c.execute(text(f"UPDATE plugin SET {change} WHERE id = :p"), {"p": pid})
+            assert reasons() == {MIA: "plugin_off", OLE: "plugin_off"}
+        tx.rollback()
 
 
 # ---------------------------------------------------------------- Ohne Identität
