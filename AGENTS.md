@@ -257,7 +257,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   zählen, entscheiden `foldedAs` und `showsAttachments` in core, dieselben wie in der Nachrichtenzeile: Wer dort eine
   Regel ändert, ändert beide.
 - Verlauf vom Server (`chats.history`) liefert Anhänge in den Spalten von `ATTACHMENT_COLUMNS` (core); neue Spalten an
-  beiden Stellen (`test_history_brings_attachments_in_the_shape_of_the_app`).
+  beiden Stellen (`test_history_brings_attachments_in_the_shape_of_the_app`). Von Ausgeblendetem nur
+  `authz.held_columns`.
 - Nachrichten: `message.send` nimmt die Anhänge mit (`attachments: [{id, file_id}]`, in derselben Transaktion);
   nur so darf `body` leer sein. Fehlt eine Datei (abgelaufen), wird sie übersprungen (`skipped_attachments` im
   Ergebnis), der Text kommt an. Unter „Wird geprüft“ oder entfernt nimmt eine Nachricht keine Anhänge an. Vorschau ohne Text: `attachment_preview` (Server) und `attachmentPreview` (core)
