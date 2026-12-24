@@ -11,7 +11,7 @@ interface Broker {
   linkIdentity(provider: string, bearer: string): Promise<boolean>;
 }
 
-const SENTENCE = 'Melde dich dafür neu an. Die Anmeldung darf höchstens 10 Minuten alt sein.';
+const SENTENCE = 'Melde dich dafür neu an. Klappt es danach nicht, melde dich mit dem Link per Mail an oder aktualisiere die App.';
 
 async function setup(res: { status: number; body: unknown }, back = '') {
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify(res.body), { status: res.status }));

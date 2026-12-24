@@ -135,7 +135,8 @@ def require_fresh_login(conn: Connection, session_id: UUID | None) -> None:
     age = login_age(conn, session_id)
     if age == "session":
         raise Problem(403, "login_required",
-                      "Melde dich dafür neu an. Die Anmeldung darf höchstens 10 Minuten alt sein.")
+                      "Melde dich dafür neu an. Klappt es danach nicht, melde dich mit dem Link per Mail an oder "
+                      "aktualisiere die App.")
     if age == "provider":
         raise Problem(403, "login_required", "Dein Anbieter hat dich nicht neu anmelden lassen. Melde dich dort ab und "
                                              "danach hier neu an, oder nimm den Link per Mail.")
@@ -147,7 +148,8 @@ def hold_account(conn: Connection, session_id: UUID) -> None:
     `app.member_id`."""
     if not conn.execute(text("SELECT cf_hold_account(:s)"), {"s": session_id}).scalar():
         raise Problem(403, "login_required",
-                      "Melde dich dafür neu an. Die Anmeldung darf höchstens 10 Minuten alt sein.")
+                      "Melde dich dafür neu an. Klappt es danach nicht, melde dich mit dem Link per Mail an oder "
+                      "aktualisiere die App.")
 
 
 @dataclass(frozen=True)

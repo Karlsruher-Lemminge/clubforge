@@ -24,7 +24,7 @@ test('Anmeldewege: Ein Konto verknüpfen geht erst nach einer neuen Anmeldung', 
     await age("now() - interval '1 hour'");
     await p.getByTestId(`identity-link-${id}`).click();
     await expect(p.getByTestId('identities-sign-in')).toBeVisible();
-    await expect(p.getByTestId('identities-error')).toHaveText('Melde dich dafür neu an. Die Anmeldung darf höchstens 10 Minuten alt sein.');
+    await expect(p.getByTestId('identities-error')).toHaveText('Melde dich dafür neu an. Klappt es danach nicht, melde dich mit dem Link per Mail an oder aktualisiere die App.');
 
     // so kommt ein gescheitertes Verknüpfen im Web zurück
     await p.goto('/profil/anmeldewege?fehler=login_required');
