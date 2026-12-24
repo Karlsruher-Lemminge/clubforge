@@ -479,3 +479,82 @@ test('Abmelden und Anmelden ohne Neuladen: Das Nein der einen Person gilt nicht 
     await ada.ctx.close();
   }
 });
+
+test('Freigabe: Sportwart sieht das Plugin, ein anderes Mitglied nicht, auch nicht über den Link', async ({ browser }) => {
+  await ownerSql("DELETE FROM club_role WHERE name LIKE 'Sportwart %'"); // aus abgebrochenen Läufen
+  const role = `Sportwart ${Date.now()}`;
+  const [{ id }] = await ownerSql<{ id: string }>("INSERT INTO club_role (id, name, description) VALUES (gen_random_uuid(), $1, 'Für den Test') RETURNING id", [role]);
+  await ownerSql('INSERT INTO member_role (id, member_id, club_role_id) SELECT gen_random_uuid(), id, $2 FROM member WHERE email = $1', [PERSONAS.tom, id]);
+  const slug = `frei-${Date.now()}`;
+  const ada = await openApp(browser, 'ada');
+  const card = await install(ada.page, slug);
+  await card.getByTestId(`plugin-configure-${slug}`).click();
+  await expect(card.getByTestId(`plugin-access-${slug}-summary`)).toHaveText('Nutzen dürfen es: Alle');
+  // Höher als das Fenster: Anfang und Ende einzeln
+  const shots = async (name: string) => {
+    for (const [part, id] of [['oben', `plugin-access-${slug}-selection`], ['unten', `plugin-access-sync-${slug}`]]) {
+      await card.getByTestId(id).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await ada.page.screenshot({ path: `reports/plugin-freigabe-${name}-${part}.png` });
+    }
+  };
+  await expect(card.getByTestId(`plugin-access-sync-${slug}`)).toHaveCount(0);
+  await card.getByTestId(`plugin-access-${slug}-selection`).click();
+  await card.getByTestId(`plugin-access-${slug}-role-${id}`).click();
+  await expect(card.getByTestId(`plugin-access-${slug}-summary`)).toContainText(role);
+  await expect(card.getByTestId(`plugin-access-sync-${slug}`)).toContainText('auch auf den Geräten von Mitgliedern ohne Freigabe');
+  await expectLayout(ada.page, 'Freigabe des Plugins, schmal');
+  await shots('schmal');
+  await card.getByTestId(`plugin-save-${slug}`).click();
+  await expect(ada.page.getByTestId('admin-done')).toBeVisible();
+
+  // Nach dem Neuladen steht die Auswahl noch da; breit und dunkel
+  await ada.page.emulateMedia({ colorScheme: 'dark' });
+  await ada.page.setViewportSize({ width: 1280, height: 900 });
+  await ada.page.reload();
+  await card.getByTestId(`plugin-expand-${slug}`).click();
+  await card.getByTestId(`plugin-configure-${slug}`).click();
+  await expect(card.getByTestId(`plugin-access-${slug}-summary`)).toContainText(role);
+  await expectLayout(ada.page, 'Freigabe des Plugins, breit');
+  await shots('breit');
+  await ada.page.emulateMedia({ colorScheme: 'light' });
+
+  const tom = await openApp(browser, 'tom');
+  await tom.page.goto(`/erweiterung/${slug}/start`);
+  const frame = tom.page.getByTestId('plugin-frame').frameLocator('iframe');
+  await expect(frame.locator('#context')).toBeVisible({ timeout: 30_000 });
+  const listed = (p: Page) => p.evaluate(async () => ((await (await fetch('/api/v1/plugins')).json()) as { slug: string }[]).map((x) => x.slug));
+  expect(await listed(tom.page)).toContain(slug);
+
+  // Ohne die Rolle: weder in der Liste noch über den Link, auch nicht für die Vereins-Admin, die es verwaltet
+  const mia = await openApp(browser, 'mia');
+  for (const p of [mia.page, ada.page]) {
+    await p.goto(`/erweiterung/${slug}/start`);
+    await expect(p.getByTestId('plugin-missing')).toContainText('nicht für dich freigegeben');
+    await expect(p.getByTestId('plugin-frame')).toHaveCount(0);
+    expect(await listed(p)).not.toContain(slug);
+  }
+
+  // Die Rolle lässt sich nur löschen, nachdem der Dialog das Plugin genannt hat
+  await ada.page.setViewportSize({ width: 390, height: 844 });
+  await ada.page.goto('/admin/struktur');
+  await ada.page.getByTestId(`role-open-${id}`).click();
+  await ada.page.getByTestId('role-delete').click();
+  await expect(ada.page.getByTestId('role-delete-ask')).toContainText('Probe');
+  await expectLayout(ada.page, 'Vereinsrolle löschen');
+  await ada.page.getByTestId('role-edit').screenshot({ path: 'reports/rolle-loeschen.png' });
+  await ada.page.getByTestId('role-delete-confirm').click();
+  await expect(ada.page.getByTestId(`role-${id}`)).toHaveCount(0, { timeout: 60_000 });
+
+  // Die noch offene Seite endet beim nächsten Aufruf, statt weiter zu fragen
+  await frame.locator('#token').click();
+  await expect(tom.page.getByTestId('plugin-ended')).toBeVisible();
+  await expect(tom.page.locator('iframe')).toHaveCount(0);
+  await tom.page.reload();
+  await expect(tom.page.getByTestId('plugin-missing')).toBeVisible({ timeout: 30_000 });
+
+  await ada.page.goto('/admin/plugins');
+  await card.getByTestId(`plugin-expand-${slug}`).click();
+  await card.getByTestId(`plugin-remove-${slug}`).click();
+  await card.getByTestId(`plugin-remove-${slug}-confirm`).click();
+  await expect(card).toHaveCount(0);
+});
