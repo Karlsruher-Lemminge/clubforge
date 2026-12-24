@@ -11,6 +11,7 @@ import logging
 import re
 import secrets
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -80,11 +81,12 @@ def client_info(app_version: Any = None, platform: Any = None, os_major: Any = N
 
 def create_session(member_id: UUID, kind: str, device: str | None = None, platform: str | None = None,
                    app_version: str | None = None, os_major: int | None = None,
-                   idp_auth_at: datetime | None = None) -> tuple[UUID, str]:
+                   idp_auth_at: datetime | None = None, conn: Connection | None = None) -> tuple[UUID, str]:
+    """`conn`: Beim Anmelden in der Transaktion, die `login_broker.check_member_may_login` aufgerufen hat."""
     sid = uuid7()
     token = secrets.token_urlsafe(32)
     now = datetime.now(UTC)
-    with tx() as conn:
+    with nullcontext(conn) if conn else tx() as conn:
         conn.execute(
             text("""INSERT INTO session (id, member_id, kind, token_hash, device_name, platform, app_version,
                                          os_major, expires_at, max_expires_at, idp_auth_at)
@@ -96,6 +98,14 @@ def create_session(member_id: UUID, kind: str, device: str | None = None, platfo
         # erste Anmeldung festhalten (Migration 0047): erst danach sehen andere die Person, wenn der Verein das will
         conn.execute(text("SELECT cf_note_login(:m)"), {"m": member_id})
     return sid, f"{sid}.{token}"
+
+
+def end_login_tickets(conn: Connection, member_id: UUID) -> int:
+    """Macht angefangene Anmeldungen der Person ungültig: Einmal-Codes der App, Link und Code per Mail, Verknüpfen,
+    Plugin-Seiten. Wer den Zugang beendet, ändert oder sperrt vorher ihre Zeile in `member`; Anmeldungen warten darauf
+    (`login_broker.check_member_may_login`). Reihenfolge überall: `member`, `session`, `login_ticket`."""
+    return conn.execute(text("DELETE FROM login_ticket WHERE member_id = :m AND used_at IS NULL"),
+                        {"m": member_id}).rowcount
 
 
 def login_age(conn: Connection, session_id: UUID | None) -> Literal["fresh", "session", "provider"]:

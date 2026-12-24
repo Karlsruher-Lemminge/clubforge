@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import logging
 import secrets
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -43,6 +44,7 @@ from .login_broker import (
     native_session_out,
     set_session_cookie,
     usable,
+    use_ticket,
     web_session_response,
 )
 from .member_source import normalize_email
@@ -102,7 +104,8 @@ def email_sources(p: ProviderCfg) -> list[str] | None:
 
 def issue_ticket(conn: Connection, email: str, member_id: UUID, client: Client) -> tuple[str, str]:
     """Link-Token und Code einer Anfrage; ältere offene Anfragen bleiben gültig (sonst könnte jede:r fremde Links
-    entwerten)."""
+    entwerten). Hält die Person fest, damit „Alle Sitzungen beenden“ auch eine gerade entstehende Anfrage trifft."""
+    check_member_may_login(conn, member_id)
     tid, token, code = uuid7(), secrets.token_urlsafe(32), f"{secrets.randbelow(10**6):06d}"
     conn.execute(text("""INSERT INTO login_ticket (id, kind, token_hash, code_hash, email, member_id, provider, client,
                                                    challenge, state, redirect_uri, next, expires_at)
@@ -182,9 +185,9 @@ def page(request: Request, kind: str, status: int = 200, *, template: str = "log
                                  "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"})
 
 
-def _open_ticket(conn: Connection, token: str, *, lock: bool = False):
-    return conn.execute(text(f"""SELECT * FROM login_ticket WHERE token_hash = :h AND kind = 'email'
-                                 AND used_at IS NULL AND expires_at > now() {'FOR UPDATE' if lock else ''}"""),
+def _open_ticket(conn: Connection, token: str):
+    return conn.execute(text("""SELECT * FROM login_ticket WHERE token_hash = :h AND kind = 'email'
+                                AND used_at IS NULL AND expires_at > now()"""),
                         {"h": _hash(token)}).one_or_none()
 
 
@@ -208,18 +211,20 @@ async def email_link_post(request: Request) -> Response:
 
 def email_link_use(request: Request, t: str) -> Response:
     with tx() as conn:
-        ticket = _open_ticket(conn, t, lock=True) if t else None
+        ticket = _open_ticket(conn, t) if t else None
         if ticket is None:
             return page(request, "expired", 410)
-        conn.execute(text("UPDATE login_ticket SET used_at = now() WHERE id = :id"), {"id": ticket.id})
         try:
             check_member_may_login(conn, ticket.member_id)
         except Problem:
             return page(request, "expired", 403)
-    if ticket.client == "native":
-        client = Client(kind="native", challenge=ticket.challenge, state=ticket.state, redirect_uri=ticket.redirect_uri)
-        return page(request, "open_app", app_url=native_return_url(ticket.member_id, client, "email"))
-    return web_session_response(ticket.member_id, request, ticket.next or "/")
+        if not use_ticket(conn, ticket.id):
+            return page(request, "expired", 410)
+        if ticket.client == "native":
+            client = Client(kind="native", challenge=ticket.challenge, state=ticket.state,
+                            redirect_uri=ticket.redirect_uri)
+            return page(request, "open_app", app_url=native_return_url(conn, ticket.member_id, client, "email"))
+        return web_session_response(conn, ticket.member_id, request, ticket.next or "/")
 
 
 # ---------------------------------------------------------------- Code
@@ -237,23 +242,24 @@ class NativeEmailIn(EmailCodeIn):
     os_major: Any = None
 
 
-def redeem_code(email_raw: str, code: str) -> UUID:
+def redeem_code[T](email_raw: str, code: str, done: Callable[[Connection, UUID], T]) -> T:
+    """`done` legt die Sitzung an, in derselben Transaktion, die den Code verbraucht."""
     usable("email", "email")
     email = normalize_email(email_raw) or ""
     with tx() as conn:
         if over_limit(conn, "code", email, record=False):
             raise Problem(429, "rate_limited", "Zu viele Versuche. Bitte warte ein paar Minuten.")
         rows = conn.execute(text("""SELECT id, code_hash, member_id FROM login_ticket
-                                    WHERE email = :e AND kind = 'email' AND used_at IS NULL AND expires_at > now()
-                                    FOR UPDATE"""), {"e": email}).all()
+                                    WHERE email = :e AND kind = 'email' AND used_at IS NULL AND expires_at > now()"""),
+                            {"e": email}).all()
         hit = None
         for r in rows:  # alle vergleichen, nicht beim ersten Treffer aufhören
             if hmac.compare_digest(_code_hash(r.id, code), r.code_hash or ""):
                 hit = r
         if hit is not None:
-            conn.execute(text("UPDATE login_ticket SET used_at = now() WHERE id = :id"), {"id": hit.id})
             check_member_may_login(conn, hit.member_id)
-            return hit.member_id
+            if use_ticket(conn, hit.id):
+                return done(conn, hit.member_id)
     with tx() as conn:  # Fehlversuch in eigener Transaktion, damit er auch bei der Ablehnung zählt
         over_limit(conn, "code", email)
     raise Problem(400, "invalid_code", "Der Code stimmt nicht oder ist abgelaufen")
@@ -261,8 +267,8 @@ def redeem_code(email_raw: str, code: str) -> UUID:
 
 @router.post("/email/verify")
 def email_verify(body: EmailCodeIn, request: Request) -> Response:
-    member_id = redeem_code(body.email, body.code)
-    _, raw = create_session(member_id, "web", device=request.headers.get("user-agent", "")[:200], platform="web")
+    _, raw = redeem_code(body.email, body.code, lambda conn, m: create_session(
+        m, "web", device=request.headers.get("user-agent", "")[:200], platform="web", conn=conn))
     resp = JSONResponse({"ok": True})
     set_session_cookie(resp, raw)
     return resp
@@ -270,7 +276,7 @@ def email_verify(body: EmailCodeIn, request: Request) -> Response:
 
 @router.post("/native/email")
 def native_email(body: NativeEmailIn) -> NativeSessionOut:
-    return native_session_out(redeem_code(body.email, body.code), body)
+    return redeem_code(body.email, body.code, lambda conn, m: native_session_out(conn, m, body))
 
 
 # ---------------------------------------------------------------- Notzugang

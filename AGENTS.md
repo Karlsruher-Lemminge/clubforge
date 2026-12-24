@@ -362,6 +362,9 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   `auth.IDP_AUTH_UNKNOWN`, wenn er keins nennt und keine neue Anmeldung verlangt war (`fresh`, steht im Flow-Cookie).
 - Was ohne Sitzung weiter gilt (Key, Anmeldeweg), ruft vor dem Anlegen zusätzlich `auth.hold_account(conn, session_id)` auf: Sperre,
   Austritt, Konto-Löschung und „Alle Sitzungen beenden“ warten dann auf die Transaktion und beenden auch das Neue.
+- Anmelden: `login_broker.check_member_may_login` hält die Person fest; Code verbrauchen (`use_ticket`) und Sitzung oder
+  Einmal-Code anlegen in derselben Transaktion. Was den Zugang beendet, sperrt erst die Zeile in `member`, dann `session`,
+  zuletzt `auth.end_login_tickets`; andere Reihenfolgen verklemmen sich.
 - Link per Mail (`login_email.py`): `/auth/email/start` antwortet immer gleich (`202`), Grenzen zählen jede Anfrage
   (`login_attempt`), Token und Code nur gehasht, GET auf den Link zeigt nur eine Bestätigung, erst POST meldet an. Neue
   Rückleitungen nur lokal (`next`) bzw. auf die eigene App-Adresse. Notzugang: `python -m clubforge.admin login-link`

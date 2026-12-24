@@ -19,11 +19,13 @@ from uuid import UUID
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi import Response
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from clubforge import db
+from clubforge import app_account, club_admin, db
 from clubforge import login_broker as lb
+from clubforge import login_email as le
 from clubforge.auth import (
     IDP_AUTH_UNKNOWN,
     Principal,
@@ -32,10 +34,11 @@ from clubforge.auth import (
     issue_access_token,
     login_age,
 )
-from clubforge.club_admin import EndSessions, member_end_sessions
+from clubforge.club_admin import EndSessions, MemberAppAccess, member_end_sessions, member_set_app_access
 from clubforge.config import settings
 from clubforge.ids import uuid7
 from clubforge.main import app
+from clubforge.member_sync import deactivate_access
 from clubforge.personal.oauth import AUTHORIZE
 
 from . import test_privacy as privacy
@@ -366,6 +369,141 @@ def test_ending_all_sessions_also_unlinks_what_is_being_linked(http, idp, owner,
         assert linking.result().headers["location"] == "/profil/anmeldewege"
         assert (ended.result()["ended"], ended.result()["unlinked"], waited) == (1, 1, True)
     assert linked(owner, paula) == []
+
+
+# ---------------------------------------------------------------- Angefangene Anmeldungen enden mit dem Zugang
+
+
+def begun(http, idp, paula: UUID, kind: str):
+    """Fängt eine Anmeldung an und gibt zurück, wie sie sich abschließen lässt."""
+    addr = f"{paula}@example.net"
+    verifier, challenge = pkce()
+    native = lb.Client(kind="native", challenge=challenge, state="s", redirect_uri=settings.native_redirect_uri)
+    if kind == "link":
+        started = link(http, paula, create_session(paula, "native")[0])
+        return lambda: finish_link(http, idp, started)
+    with db.tx() as c:
+        if kind == "grant":
+            body = {"code": lb.issue_grant(c, paula, native, PID), "code_verifier": verifier}
+            return lambda: http.post("/api/v1/auth/native/redeem", json=body)
+        token, code = le.issue_ticket(c, addr, paula, native if kind == "mail-app" else lb.Client())
+    if kind == "code":
+        return lambda: http.post("/api/v1/auth/email/verify", json={"email": addr, "code": code})
+    return lambda: http.post("/api/v1/auth/email/link", content=f"t={token}", follow_redirects=False)
+
+
+BEGUN = {"grant": (200, 400), "mail-web": (303, 410), "mail-app": (200, 410), "code": (200, 400), "link": (303, 303)}
+
+
+def alive(owner, member: UUID) -> tuple[int, int]:
+    return q(owner, """SELECT (SELECT count(*) FROM session WHERE member_id = :m AND revoked_at IS NULL),
+                              (SELECT count(*) FROM login_ticket WHERE member_id = :m AND used_at IS NULL)""",
+             m=member)[0]
+
+
+def end_all(paula: UUID) -> None:
+    with db.tx(ADA) as c:
+        member_end_sessions(c, ADA, EndSessions(member_id=paula))
+
+
+def block(paula: UUID) -> None:
+    with db.tx(ADA) as c:
+        member_set_app_access(c, ADA, MemberAppAccess(member_id=paula, blocked=True, reason="Pytest"))
+
+
+def delete_account(paula: UUID) -> None:
+    p = Principal(paula, create_session(paula, "web")[0])
+    app_account.delete_app_account(app_account.AppDeletionIn(), p, Response())
+
+
+@pytest.mark.parametrize("ending", [end_all, block, delete_account, "Austritt"])
+@pytest.mark.parametrize("kind", BEGUN)
+def test_begun_logins_end_with_the_access(http, idp, owner, paula, kind, ending):
+    """Sonst käme man mit einem offenen Code nach dem Beenden wieder hinein, nach der Konto-Löschung sogar ans
+    Wiederherstellen."""
+    done = begun(http, idp, paula, kind)
+    if ending == "Austritt":
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :m"), {"m": paula})
+            deactivate_access(c, paula)
+            c.execute(text("UPDATE member SET status = 'active' WHERE id = :m"), {"m": paula})  # tritt wieder ein
+    else:
+        ending(paula)
+    assert alive(owner, paula) == (0, 0)
+    r = done()
+    assert r.status_code == BEGUN[kind][1]
+    assert kind != "link" or r.headers["location"] == "/profil/anmeldewege?fehler=link_expired"
+    assert alive(owner, paula) == (0, 0) and linked(owner, paula) == []
+
+
+@pytest.mark.parametrize("kind", ["grant", "mail-web", "mail-app", "code"])
+def test_a_login_finishing_first_is_ended_too(http, idp, owner, paula, monkeypatch, kind):
+    done = begun(http, idp, paula, kind)
+    made, go_on = threading.Event(), threading.Event()
+
+    def pausing(real):
+        def run(*a, **kw):
+            out = real(*a, **kw)
+            made.set()
+            assert go_on.wait(20)
+            return out
+        return run
+
+    for mod, name in ((lb, "create_session"), (le, "create_session"), (lb, "issue_grant")):
+        monkeypatch.setattr(mod, name, pausing(getattr(mod, name)))
+    with ThreadPoolExecutor(2) as pool:
+        login = pool.submit(done)
+        assert made.wait(20)
+        ended = pool.submit(end_all, paula)
+        time.sleep(0.5)
+        waited = not ended.done()
+        go_on.set()
+        assert login.result(20).status_code == BEGUN[kind][0]
+        ended.result(20)
+    assert (alive(owner, paula), waited) == ((0, 0), True)
+
+
+@pytest.mark.parametrize("kind", ["grant", "mail-web", "mail-app", "code"])
+def test_a_login_finishing_second_is_refused(http, idp, owner, paula, monkeypatch, kind):
+    done = begun(http, idp, paula, kind)
+    held, go_on = threading.Event(), threading.Event()
+    real = club_admin.end_login_tickets
+
+    def slow(*a) -> int:
+        held.set()  # Sitzungen sind beendet, nichts ist festgeschrieben, die Codes gelten noch
+        assert go_on.wait(20)
+        return real(*a)
+
+    monkeypatch.setattr(club_admin, "end_login_tickets", slow)
+    with ThreadPoolExecutor(2) as pool:
+        ended = pool.submit(end_all, paula)
+        assert held.wait(20)
+        login = pool.submit(done)
+        time.sleep(0.5)
+        waited = not login.done()
+        go_on.set()
+        ended.result(20)
+        assert login.result(20).status_code == BEGUN[kind][1]
+    assert (alive(owner, paula), waited) == ((0, 0), True)
+
+
+@pytest.mark.parametrize("kind", ["web", "native"])
+def test_no_login_through_a_method_unlinked_meanwhile(http, idp, owner, paula, monkeypatch, kind):
+    """Der Anbieter hat bestätigt, der Weg ist zugeordnet, die Sitzung fehlt noch: Da wird der Weg gelöst."""
+    assert finish_link(http, idp, link(http, paula, create_session(paula, "native")[0])).status_code == 303
+    real = lb.resolve_member
+
+    def then_unlinked(*a) -> UUID:
+        m = real(*a)
+        with db.tx(ADA) as c:
+            assert member_end_sessions(c, ADA, EndSessions(member_id=m, unlink_identities=True))["unlinked"] == 1
+        return m
+
+    monkeypatch.setattr(lb, "resolve_member", then_unlinked)
+    start = {"challenge": pkce()[1], "state": "s", "redirect_uri": settings.native_redirect_uri}
+    r = flow(http, idp, client=kind, **(start if kind == "native" else {}))
+    assert "=not_member" in r.headers["location"]
+    assert alive(owner, paula) == (0, 0)
 
 
 def test_link_identity_from_profile(http, idp, owner, paula):

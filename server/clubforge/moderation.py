@@ -21,7 +21,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
 from . import audit, authz, chats, conduct, default_rules
-from .auth import CurrentPrincipal
+from .auth import CurrentPrincipal, end_login_tickets
 from .config import settings
 from .db import engine, tx
 from .errors import Problem, say
@@ -397,6 +397,7 @@ def report_decide(conn: Connection, actor: UUID, cmd: ReportDecide) -> dict:
     if cmd.block:
         sanctions.append(_sanction(conn, actor, author, "block", cmd.block.reason, rep.id))
         conn.execute(text("SELECT cf_set_app_access(:m, true, :r)"), {"m": author, "r": cmd.block.reason})
+        end_login_tickets(conn, author)
     status = "dismissed" if cmd.dismiss else "actioned"
     outcome = "no_violation" if cmd.dismiss else ("removed" if cmd.remove else "violation")
     conn.execute(text("""UPDATE report SET status = :s, outcome = :o, decided_by = :a, decided_at = now(),

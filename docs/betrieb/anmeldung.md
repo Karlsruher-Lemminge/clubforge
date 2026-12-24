@@ -42,7 +42,8 @@ ausgesperrt.
 
 ## Fremde am Gerät: Sitzungen beenden und Wege lösen
 
-**Verwaltung › Mitglieder › Alle Sitzungen beenden** meldet eine Person überall ab. Hat jemand an ihrem offenen Gerät einen
+**Verwaltung › Mitglieder › Alle Sitzungen beenden** meldet eine Person überall ab;
+auch noch nicht benutzte Anmelde-Links und -Codes gelten nicht mehr. Hat jemand an ihrem offenen Gerät einen
 eigenen Anmeldeweg verknüpft, käme er darüber sofort wieder hinein. Die Rückfrage nennt deshalb die selbst verknüpften Wege
 und löst sie auf Wunsch mit; vorausgewählt ist das nicht. Dazu zählen auch Wege, die beim ersten Anmelden über die Adresse
 entstanden sind: Die entstehen beim nächsten Anmelden von selbst wieder. Wege aus der Mitgliederquelle und von Admins
