@@ -39,6 +39,10 @@ SESSION_COOKIE = "__Host-cf_session"
 LEGACY_SESSION_COOKIE = "cf_session"
 OIDC_COOKIE = "cf_oidc"
 FRESH_LOGIN = timedelta(minutes=10)
+# `session.idp_auth_at`, wenn der Anbieter kein `auth_time` nennt und clubforge keine neue Anmeldung verlangt hatte
+# (`fresh`): Seine Sitzung kann beliebig alt sein, die Anmeldung zählt deshalb nie als frisch. NULL heißt dagegen: Link
+# per Mail, oder verlangt und ohne Angabe.
+IDP_AUTH_UNKNOWN = datetime(1970, 1, 1, tzinfo=UTC)
 APP_DELETION_GRACE = timedelta(days=30)  # Bedenkzeit, wie lifecycle.ANONYMIZE_AFTER
 IDT_COOKIE = "cf_idt"  # `<weg>|<ID-Token>` als id_token_hint fürs Abmelden beim Anbieter (nur Web, HttpOnly)
 
@@ -99,13 +103,15 @@ def login_age(conn: Connection, session_id: UUID | None) -> Literal["fresh", "se
 
     Die Sitzung muss noch gelten und höchstens zehn Minuten alt sein; Verlängern zählt nicht. Hat der Anbieter gesagt,
     wann er die Person selbst angemeldet hat (`auth_time`), darf auch das höchstens zehn Minuten her sein, sonst
-    `provider`. Sagt er nichts, zählt nur die Sitzung: Dann genügt an einem offenen Gerät eine noch laufende Sitzung
-    beim Anbieter. Der Link per Mail hat kein `auth_time`."""
+    `provider`. Sagt er nichts, zählt die Anmeldung nur, wenn clubforge eine neue verlangt hatte (`IDP_AUTH_UNKNOWN`);
+    sonst `session`, denn der Anbieter wurde gar nicht darum gebeten. Verlangt heißt nicht befolgt: Übergeht ein
+    Anbieter die Bitte und nennt kein `auth_time`, fällt das nicht auf. Der Link per Mail hat kein `auth_time`."""
     s = conn.execute(text("""SELECT created_at > now() - :max AS session,
+                                    coalesce(idp_auth_at = :unknown, false) AS unknown,
                                     coalesce(idp_auth_at > now() - :max, true) AS provider
                              FROM session WHERE id = :s AND revoked_at IS NULL"""),
-                     {"s": session_id, "max": FRESH_LOGIN}).one_or_none()
-    if s is None or not s.session:
+                     {"s": session_id, "max": FRESH_LOGIN, "unknown": IDP_AUTH_UNKNOWN}).one_or_none()
+    if s is None or not s.session or s.unknown:
         return "session"
     return "fresh" if s.provider else "provider"
 
