@@ -6,6 +6,7 @@ jede Änderung steht im Audit-Log.
 
 import re
 from typing import Literal
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Response
@@ -31,6 +32,7 @@ from .login_broker import (
     redirect_uri,
     usable,
 )
+from .login_email import email_sources
 from .outbox import emit
 
 router = APIRouter(prefix="/api/v1/admin/auth-providers")
@@ -294,6 +296,44 @@ def my_identities(p: CurrentPrincipal) -> dict:
     }
 
 
+def keeps_login(member: str, gone: str) -> str:
+    """SQL-Bedingung: Kommt `member` (Ausdruck) ohne die Zuordnungen `gone` (Bedingung über `i`) noch hinein? Über eine
+    andere, deren Weg gerade nutzbar ist, oder über den Link per Mail; der geht nur an eine zugelassene Adresse, die
+    kein anderes Mitglied hat. Parameter: `login_ways()`."""
+    return f"""(EXISTS (SELECT 1 FROM member_identity i WHERE i.member_id = {member} AND NOT ({gone})
+                          AND i.provider = ANY(:ways))
+                OR (:mail AND EXISTS (SELECT 1 FROM member_email e WHERE e.member_id = {member}
+                          AND cf_email_login_member(e.email_normalized, CAST(:sources AS text[])) = {member})))"""
+
+
+def login_ways() -> dict:
+    usable_ways = [p for p in load_providers() if p.enabled and p.available]
+    mail = next((p for p in usable_ways if p.type == "email"), None)
+    return {"ways": [p.id for p in usable_ways if p.type == "oidc"], "mail": mail is not None,
+            "sources": mail and email_sources(mail)}
+
+
+def unlink_own(conn: Connection, actor: UUID, member_id: UUID) -> int:
+    """Löst alle Wege, die nicht aus der Mitgliederquelle oder von Admins kommen (`origin = login`), mit Audit, Glocke
+    und Mail je Weg. Für „Alle Sitzungen beenden“: erst danach aufrufen, dann ist kein Verknüpfen mehr unterwegs."""
+    if not conn.execute(text(f"SELECT {keeps_login('CAST(:m AS uuid)', "i.origin = 'login'")}"),
+                        {"m": member_id, **login_ways()}).scalar():
+        raise Problem(409, "last_method", "Ohne diese Wege könnte sich die Person nicht mehr anmelden")
+    rows = conn.execute(text("""DELETE FROM member_identity i USING auth_provider a
+                                WHERE a.id = i.provider AND i.member_id = :m AND i.origin = 'login'
+                                RETURNING i.provider, a.label"""), {"m": member_id}).all()
+    for r in rows:
+        _unlinked(conn, actor, member_id, r)
+    return len(rows)
+
+
+def _unlinked(conn: Connection, actor: UUID, member_id: UUID, r) -> None:
+    audit.write(conn, actor, "member_identity.unlink", "member", member_id, before={"provider": r.provider},
+                after=None)
+    emit(conn, "IdentityUnlinked", "member", member_id, actor,
+         {"provider": r.provider, "label": r.label, "by_admin": actor != member_id})
+
+
 class LinkIn(BaseModel):
     provider: str = Field(max_length=31)
     client: Literal["web", "native"] = "web"
@@ -325,14 +365,9 @@ def unlink_identity(identity_id: str, p: CurrentPrincipal) -> Response:
             raise Problem(404, "not_found", "Anmeldeweg nicht gefunden")
         if r.origin == "source":
             raise Problem(409, "from_source", "Diese Zuordnung kommt aus der Mitgliederverwaltung des Vereins")
-        others = conn.execute(text("""SELECT count(*) FROM member_identity
-                                      WHERE member_id = :m AND id <> CAST(:id AS uuid)"""),
-                              {"m": p.member_id, "id": identity_id}).scalar()
-        if not others and not any(m["type"] == "email" for m in methods()):
+        if not conn.execute(text(f"SELECT {keeps_login('CAST(:m AS uuid)', 'i.id = CAST(:id AS uuid)')}"),
+                            {"m": p.member_id, "id": identity_id, **login_ways()}).scalar():
             raise Problem(409, "last_method", "Ohne diesen Weg könntest du dich nicht mehr anmelden")
         conn.execute(text("DELETE FROM member_identity WHERE id = CAST(:id AS uuid)"), {"id": identity_id})
-        audit.write(conn, p.member_id, "member_identity.unlink", "member", p.member_id,
-                    before={"provider": r.provider}, after=None)
-        emit(conn, "IdentityUnlinked", "member", p.member_id, p.member_id,
-             {"provider": r.provider, "label": r.label})
+        _unlinked(conn, p.member_id, p.member_id, r)
     return Response(status_code=204)

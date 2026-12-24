@@ -442,12 +442,23 @@
       "one": "{count} Key für Programme",
       "other": "{count} Keys für Programme"
     },
-    "endConfirm": "Wirklich beenden?",
-    "endWithKeys": {
-      "one": "Beenden, auch {count} Key widerrufen",
-      "other": "Beenden, auch {count} Keys widerrufen"
+    "endTitle": "Alle Sitzungen beenden?",
+    "endBody": "Die Person wird überall abgemeldet und bekommt keine Mitteilungen mehr, bis sie sich neu anmeldet.",
+    "endKeys": {
+      "one": "{count} Key für Programme wird widerrufen.",
+      "other": "{count} Keys für Programme werden widerrufen."
     },
+    "endCalendar": "Ihr Kalender-Link bleibt gültig; einen neuen erzeugt sie selbst unter Ich › Kalender-Abo.",
+    "ownIdentities": {
+      "one": "{count} selbst verknüpfter Anmeldeweg",
+      "other": "{count} selbst verknüpfte Anmeldewege"
+    },
+    "ownIdentityLine": "• {label}, seit {day}",
+    "unlinkOwn": "Diese Anmeldewege auch lösen",
+    "unlinkOwnHelp": "Sinnvoll, wenn jemand Fremdes am Gerät war: Über einen selbst verknüpften Weg käme man sofort wieder hinein. Die Person bekommt Bescheid und kann ihre Wege neu verknüpfen.",
+    "unlinkOwnLast": "Geht nicht: Ohne diese Wege könnte sich die Person nicht mehr anmelden. War jemand Fremdes am Gerät, sperre die App.",
     "sessionsEnded": "Sitzungen beendet; die Person muss sich neu anmelden.",
+    "sessionsEndedUnlinked": "Sitzungen beendet, selbst verknüpfte Anmeldewege gelöst.",
     "blockedSince": "App gesperrt seit {day}",
     "blockedSinceReason": "App gesperrt seit {day}: {reason}",
     "blockIdle": "Offene Sperre ohne Wirkung",

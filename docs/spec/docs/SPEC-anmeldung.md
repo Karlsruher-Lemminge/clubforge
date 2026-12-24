@@ -114,6 +114,9 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
   Kennung schon jemand anderem: `identity_taken`. Start und Rückweg verlangen eine frische Anmeldung derselben Sitzung
   (`auth.require_fresh_login`, sonst `login_required`). Verknüpfen und Lösen stehen im Audit-Log und kommen als Glocke und
   Pflichtmail. Fehler führen im Web zurück auf die Seite (`?fehler=<code>`).
+- **Lösen:** `DELETE /api/v1/me/identities/{id}` bzw. für Vereins-Admins `member.end_sessions` mit `unlink_identities`
+  (nur `origin = login`). Beides nur, wenn die Person danach noch hineinkommt (`auth_providers.keeps_login`), sonst
+  `last_method`: über eine andere Zuordnung mit nutzbarem Weg oder den Link per Mail an eine Adresse nur dieser Person.
 - **Frische Anmeldung:** Sitzung höchstens 10 Minuten alt und, falls der Anbieter `auth_time` liefert, auch dieses. Mit
   `fresh=1` am Start bittet clubforge um `prompt=login` und `max_age`. Ohne `auth_time` zählt die Sitzung nur, wenn
   `fresh` verlangt war; das steht im verschlüsselten Cookie `cf_oidc`, nie in der Rückkehr-Adresse. Sonst bekommt

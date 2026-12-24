@@ -41,6 +41,7 @@ from .auth import (
     account_state,
     client_info,
     create_session,
+    hold_account,
     issue_access_token,
     oidc,
     require_fresh_login,
@@ -618,6 +619,7 @@ def _finish_link(p: ProviderCfg, claims: dict, raw: str, client: Client) -> Resp
             raise Problem(400, "link_expired", "Verknüpfen abgelaufen")
         require_fresh_login(conn, t.session_id)
         conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(t.member_id)})
+        hold_account(conn, t.session_id)  # „Alle Sitzungen beenden“ löst auch den Weg, der gerade dazukommt
         known = conn.execute(text("SELECT 1 FROM member_identity WHERE provider = :p AND subject = :s "
                                   "AND member_id = :m"), {"p": p.id, "s": sub, "m": t.member_id}).scalar()
         linked = conn.execute(text("SELECT cf_link_identity(:p, :s, :m, :e, 'login')"),

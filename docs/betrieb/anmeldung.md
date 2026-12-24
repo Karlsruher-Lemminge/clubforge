@@ -40,6 +40,20 @@ Microsoft nur als eigens eingeschaltete Angabe
 ([optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)). Beide wären sonst
 ausgesperrt.
 
+## Fremde am Gerät: Sitzungen beenden und Wege lösen
+
+**Verwaltung › Mitglieder › Alle Sitzungen beenden** meldet eine Person überall ab. Hat jemand an ihrem offenen Gerät einen
+eigenen Anmeldeweg verknüpft, käme er darüber sofort wieder hinein. Die Rückfrage nennt deshalb die selbst verknüpften Wege
+und löst sie auf Wunsch mit; vorausgewählt ist das nicht. Dazu zählen auch Wege, die beim ersten Anmelden über die Adresse
+entstanden sind: Die entstehen beim nächsten Anmelden von selbst wieder. Wege aus der Mitgliederquelle und von Admins
+zugeordnete bleiben. Je gelöstem Weg bekommt die Person Glocke und Mail.
+
+Käme sie ohne diese Wege nicht mehr hinein, lehnt clubforge das Lösen ab. Es zählt, ob ein anderer nutzbarer Weg zugeordnet
+ist oder der Link per Mail an eine Adresse geht, die kein anderes Mitglied hat. Dann hilft es, die Adresse zu ergänzen oder die App
+zu sperren.
+
+Der persönliche **Kalender-Link bleibt gültig**. Hatte ihn jemand Fremdes, erzeugt die Person unter Ich › Kalender-Abo einen neuen.
+
 ## Wie clubforge die Person erkennt
 
 1. Kennt clubforge das Konto schon (gespeicherte Kennung des Anbieters), gilt diese Zuordnung.

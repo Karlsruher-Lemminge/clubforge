@@ -9,9 +9,14 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from clubforge.auth import create_session
+from clubforge.ids import uuid7
+
 from . import test_privacy as privacy
 from .conftest import PERSONAS, token_for
-from .test_privacy import make_member
+from .test_chats import cmd, code, ok, wait_dispatched
+from .test_login_email import mail_to
+from .test_privacy import make_member, q
 
 ADA, MIA = PERSONAS["ada"], PERSONAS["mia"]
 _cleanup = privacy._cleanup
@@ -242,3 +247,89 @@ def test_my_identities_link_and_unlink(client, owner, cleanup):
     r = client.post("/api/v1/me/identities/link", json={"provider": "pytest-k"}, headers=auth(ADA))
     assert r.status_code == 200 and "/api/v1/auth/oidc/pytest-k/start?" in r.json()["url"]
     assert "link=" in r.json()["url"]
+
+
+# ---------------------------------------------------------------- „Alle Sitzungen beenden“ mit Anmeldewegen
+
+
+def identities(owner, member: UUID) -> list[tuple[str, str]]:
+    return [tuple(r) for r in q(owner, "SELECT origin, subject FROM member_identity WHERE member_id = :m "
+                                       "ORDER BY origin, subject", m=member)]
+
+
+def give(owner, member: UUID, *rows: tuple[str, str]) -> None:
+    with owner.begin() as c:
+        for origin, provider in rows:
+            c.execute(text("""INSERT INTO member_identity (id, provider, subject, member_id, origin)
+                              VALUES (gen_random_uuid(), :p, :s, :m, :o)"""),
+                      {"p": provider, "s": f"{origin}-{uuid7()}", "m": member, "o": origin})
+
+
+def listed(client, owner, member: UUID) -> tuple[list[str], bool]:
+    mail = q(owner, "SELECT email FROM member WHERE id = :m", m=member)[0][0]
+    m = client.get("/api/v1/admin/members", params={"q": mail}, headers=auth(ADA)).json()["members"][0]
+    assert m["id"] == str(member)
+    return [i["label"] for i in m["own_identities"]], m["own_identities_removable"]
+
+
+def end(client, member: UUID, **more):
+    return cmd(client, ADA, "member.end_sessions", {"member_id": str(member), **more})
+
+
+def test_ending_sessions_unlinks_own_methods_on_request(client, owner, cleanup):
+    paula = make_member(owner, "beenden")
+    add_provider(owner, "pytest-k", "keycloak", True, "https://kc.example.org/realms/x")
+    give(owner, paula, ("source", "pytest-k"), ("admin", "pytest-k"), ("login", "pytest-k"), ("login", "pytest-k"))
+    time.sleep(CACHE_S)
+    ical = client.post("/api/v1/me/ical-token", headers=auth(paula)).json()["url"]
+    assert listed(client, owner, paula) == (["Test", "Test"], True)
+
+    out = ok(end(client, paula))  # ohne Auswahl bleibt alles, wie es war
+    assert out["ended"] >= 1 and out["unlinked"] == 0 and len(identities(owner, paula)) == 4
+    assert ok(end(client, paula, unlink_identities=True))["unlinked"] == 2  # auch ohne offene Sitzung
+    assert [o for o, _ in identities(owner, paula)] == ["admin", "source"]
+    assert listed(client, owner, paula) == ([], True)
+    assert client.get("/api/v1/ical/" + ical.rsplit("/", 1)[1]).status_code == 200  # der Kalender-Link gilt weiter
+
+    assert q(owner, "SELECT actor_id, before FROM audit_log WHERE target_id = :m AND action = 'member_identity.unlink'",
+             m=paula) == [(ADA, {"provider": "pytest-k"})] * 2
+    assert [r.after["identities"] for r in q(owner, "SELECT after FROM audit_log WHERE target_id = :m AND action = "
+                                                    "'member.end_sessions' ORDER BY at", m=paula)] == [0, 2]
+    wait_dispatched(owner, paula)
+    bell = q(owner, "SELECT title, body FROM notification WHERE member_id = :m", m=paula)
+    assert len(bell) == 2 and all("Anmeldeweg entfernt" == b.title and "Vereinsverwaltung" in b.body for b in bell)
+    addr = q(owner, "SELECT email FROM member WHERE id = :m", m=paula)[0][0]
+    assert "Vereinsverwaltung" in mail_to(addr, timeout=40)["Text"]
+
+
+@pytest.mark.parametrize("left", ["nichts", "geteilte Adresse", "Weg abgeschaltet", "anderer Weg"])
+def test_unlinking_never_locks_the_person_out(client, owner, cleanup, left):
+    """Der Link per Mail ist im Stack an, hilft aber nur mit einer Adresse, die niemand sonst hat."""
+    paula, other = make_member(owner, "aussperren"), make_member(owner, "familie")
+    add_provider(owner, "pytest-k", "keycloak", True, "https://kc.example.org/realms/x")
+    add_provider(owner, "pytest-b", "keycloak", left == "anderer Weg", "https://kc.example.org/realms/y")
+    give(owner, paula, ("login", "pytest-k"))
+    if left in ("Weg abgeschaltet", "anderer Weg"):
+        give(owner, paula, ("source", "pytest-b"))
+    with owner.begin() as c:
+        if left == "geteilte Adresse":
+            c.execute(text("""UPDATE member_email SET email_normalized = (SELECT email_normalized FROM member_email
+                                WHERE member_id = :m) WHERE member_id = :o"""), {"m": paula, "o": other})
+        else:
+            c.execute(text("DELETE FROM member_email WHERE member_id = :m"), {"m": paula})
+    time.sleep(CACHE_S)
+    sid = create_session(paula, "native")[0]
+    before, may = identities(owner, paula), left == "anderer Weg"
+    assert listed(client, owner, paula) == (["Test"], may)
+    own = next(i for i in client.get("/api/v1/me/identities", headers=auth(paula)).json()["identities"]
+               if i["origin"] == "login")
+    if may:
+        assert ok(end(client, paula, unlink_identities=True))["unlinked"] == 1
+        return
+    for r in (end(client, paula, unlink_identities=True),
+              client.delete(f"/api/v1/me/identities/{own['id']}", headers=auth(paula))):
+        assert r.status_code == 409 and code(r) == "last_method"
+    # abgelehnt heißt: nichts davon ist passiert
+    assert identities(owner, paula) == before
+    assert q(owner, "SELECT revoked_at FROM session WHERE id = :s", s=sid) == [(None,)]
+    ok(end(client, paula))

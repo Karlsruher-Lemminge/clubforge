@@ -442,12 +442,23 @@
       "one": "{count} key for programs",
       "other": "{count} keys for programs"
     },
-    "endConfirm": "Really end them?",
-    "endWithKeys": {
-      "one": "End, and revoke {count} key",
-      "other": "End, and revoke {count} keys"
+    "endTitle": "End all sessions?",
+    "endBody": "The person is signed out everywhere and gets no more notifications until they sign in again.",
+    "endKeys": {
+      "one": "{count} key for programs is revoked.",
+      "other": "{count} keys for programs are revoked."
     },
+    "endCalendar": "Their calendar link stays valid; they can create a new one under Me › Calendar subscription.",
+    "ownIdentities": {
+      "one": "{count} sign-in method they linked",
+      "other": "{count} sign-in methods they linked"
+    },
+    "ownIdentityLine": "• {label}, since {day}",
+    "unlinkOwn": "Remove these sign-in methods too",
+    "unlinkOwnHelp": "Useful if a stranger used the device: a method they linked would let them straight back in. The person is told and can link their methods again.",
+    "unlinkOwnLast": "Not possible: without these methods the person could no longer sign in. If a stranger used the device, block the app.",
     "sessionsEnded": "Sessions ended; they have to sign in again.",
+    "sessionsEndedUnlinked": "Sessions ended, linked sign-in methods removed.",
     "blockedSince": "App blocked since {day}",
     "blockedSinceReason": "App blocked since {day}: {reason}",
     "blockIdle": "Open block with no effect",

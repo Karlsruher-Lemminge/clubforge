@@ -8,7 +8,9 @@ import dataclasses
 import hashlib
 import json
 import secrets
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
@@ -30,6 +32,7 @@ from clubforge.auth import (
     issue_access_token,
     login_age,
 )
+from clubforge.club_admin import EndSessions, member_end_sessions
 from clubforge.config import settings
 from clubforge.ids import uuid7
 from clubforge.main import app
@@ -41,7 +44,7 @@ from .test_delivery import mailpit
 from .test_login_email import mail_to
 from .test_privacy import make_member, q
 
-MIA = PERSONAS["mia"]
+ADA, MIA = PERSONAS["ada"], PERSONAS["mia"]
 _cleanup = privacy._cleanup
 ISSUER = "https://idp.example.org"
 PID = "pytest-idp"
@@ -325,6 +328,34 @@ def test_linking_needs_a_fresh_login_at_the_end(http, idp, owner, paula, change)
         with owner.begin() as c:
             c.execute(text(f"UPDATE session SET {change} WHERE id = :s"), {"s": sid})
         assert finish_link(http, idp, started).headers["location"] == target
+    assert linked(owner, paula) == []
+
+
+def test_ending_all_sessions_also_unlinks_what_is_being_linked(http, idp, owner, paula, monkeypatch):
+    """Der Weg ist verknüpft, aber noch nicht festgeschrieben: „Alle Sitzungen beenden“ sähe ihn sonst nicht."""
+    started = link(http, paula, create_session(paula, "native")[0])
+    made, go_on = threading.Event(), threading.Event()
+    emit = lb.emit
+
+    def slow(*a) -> None:
+        emit(*a)
+        made.set()
+        assert go_on.wait(20)
+
+    def end() -> dict:
+        with db.tx(ADA) as c:
+            return member_end_sessions(c, ADA, EndSessions(member_id=paula, unlink_identities=True))
+
+    monkeypatch.setattr(lb, "emit", slow)
+    with ThreadPoolExecutor(2) as pool:
+        linking = pool.submit(finish_link, http, idp, started)
+        assert made.wait(20)
+        ended = pool.submit(end)
+        time.sleep(0.5)
+        waited = not ended.done()
+        go_on.set()
+        assert linking.result().headers["location"] == "/profil/anmeldewege"
+        assert (ended.result()["ended"], ended.result()["unlinked"], waited) == (1, 1, True)
     assert linked(owner, paula) == []
 
 
