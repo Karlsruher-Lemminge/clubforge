@@ -513,7 +513,8 @@
       "auth_provider": "Sign-in methods",
       "member_identity": "Linked accounts",
       "plugin": "Plugins",
-      "app_account": "App accounts"
+      "app_account": "App accounts",
+      "access": "Access"
     },
     "action": {
       "image_approve": "Image approved",
@@ -600,7 +601,8 @@
       "plugin_token": "Plugin token renewed",
       "plugin_webhook_secret": "Plugin webhook secret renewed",
       "plugin_webhook_enable": "Plugin webhook turned on again",
-      "plugin_settings": "Plugin settings changed"
+      "plugin_settings": "Plugin settings changed",
+      "access_set": "Access changed"
     },
     "field": {
       "name": "Name",
@@ -631,6 +633,11 @@
       "active": "active",
       "kind": "Kind",
       "calendar_id": "Calendar",
+      "everyone": "Everyone",
+      "club_admins": "Club admins",
+      "club_roles": "Club roles",
+      "rudel_ids": "{groups}",
+      "member_ids": "People",
       "Wert": "Value"
     },
     "value": {
@@ -1316,5 +1323,15 @@
     "serviceUrlSuggested": "New: {url}",
     "groupsBound": "Only for selected {groups}",
     "groupsUnbound": "In the whole club"
+  },
+  "access": {
+    "everyone": "Everyone",
+    "selection": "Selection",
+    "nobody": "Nobody",
+    "clubAdmins": "Club admins",
+    "clubAdminsHelp": "Club admins are not included automatically. They can still change all settings.",
+    "people": "Search for a person",
+    "groupsHidden": "Others you selected are now private or archived: {count}. They no longer count.",
+    "summary": "Who can use it: {names}"
   }
 }

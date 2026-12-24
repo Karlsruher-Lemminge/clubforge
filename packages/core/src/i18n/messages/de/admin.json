@@ -513,7 +513,8 @@
       "auth_provider": "Anmeldewege",
       "member_identity": "Verknüpfte Konten",
       "plugin": "Plugins",
-      "app_account": "App-Konten"
+      "app_account": "App-Konten",
+      "access": "Freigaben"
     },
     "action": {
       "image_approve": "Bild freigegeben",
@@ -600,7 +601,8 @@
       "plugin_token": "Plugin-Token erneuert",
       "plugin_webhook_secret": "Webhook-Geheimnis eines Plugins erneuert",
       "plugin_webhook_enable": "Webhook eines Plugins wieder eingeschaltet",
-      "plugin_settings": "Plugin-Einstellungen geändert"
+      "plugin_settings": "Plugin-Einstellungen geändert",
+      "access_set": "Freigabe geändert"
     },
     "field": {
       "name": "Name",
@@ -631,6 +633,11 @@
       "active": "aktiv",
       "kind": "Art",
       "calendar_id": "Kalender",
+      "everyone": "Alle",
+      "club_admins": "Vereins-Admins",
+      "club_roles": "Vereinsrollen",
+      "rudel_ids": "{groups}",
+      "member_ids": "Personen",
       "Wert": "Wert"
     },
     "value": {
@@ -1316,5 +1323,15 @@
     "serviceUrlSuggested": "Neue: {url}",
     "groupsBound": "Nur für ausgewählte {groups}",
     "groupsUnbound": "Im ganzen Verein"
+  },
+  "access": {
+    "everyone": "Alle",
+    "selection": "Auswahl",
+    "nobody": "Niemand",
+    "clubAdmins": "Vereins-Admins",
+    "clubAdminsHelp": "Vereins-Admins sind nicht von selbst dabei. Einstellen können sie alles trotzdem.",
+    "people": "Person suchen",
+    "groupsHidden": "Weitere ausgewählte sind inzwischen privat oder archiviert: {count}. Sie zählen nicht mehr.",
+    "summary": "Nutzen dürfen es: {names}"
   }
 }

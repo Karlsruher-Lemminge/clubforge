@@ -102,6 +102,7 @@ describe('Katalog deckt den Code ab', () => {
       ...AUTH_EMAIL_SOURCES.map((k) => `admin.auth.source.${k}`),
       ...AUTH_PROVIDER_REASONS.map((k) => `admin.auth.reason.${k}`),
       ...PLUGIN_AUDIT_ACTIONS.map((k) => `admin.audit.action.plugin_${k}`),
+      ...['action.access_set', 'area.access', ...['everyone', 'club_admins', 'club_roles', 'rudel_ids', 'member_ids'].map((k) => `field.${k}`)].map((k) => `admin.audit.${k}`),
     ];
     expect(missing(keys)).toEqual([]);
   });

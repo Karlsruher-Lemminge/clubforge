@@ -32,6 +32,7 @@ import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
+import { Q_OPEN_GROUPS } from './access-picker';
 import { type AdminAction, Hint } from './admin';
 import { MemberPicker } from './event-form';
 import { FS } from './fonts';
@@ -41,7 +42,6 @@ import { Button, Chip, ConfirmButton, EmptyState, Section, SwitchRow, Tag, Text,
 import { RADIUS, useTheme } from './theme';
 
 const BASE = '/api/v1/admin/plugins';
-const Q_PLUGIN_GROUPS = `SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL AND visibility <> 'private' ORDER BY name`;
 
 interface Uploaded {
   slug: string;
@@ -398,7 +398,7 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const { data: clubRoles } = useQuery<{ id: string; name: string }>('SELECT id, name FROM club_role ORDER BY name');
-  const { data: groups, isLoading } = useQuery<{ id: string; name: string }>(Q_PLUGIN_GROUPS);
+  const { data: groups, isLoading } = useQuery<{ id: string; name: string }>(Q_OPEN_GROUPS);
   const infos = [...m.scopes, ...m.optional_scopes].map((s) => data.scopes.find((i) => i.scope === s)).filter((i): i is PluginScopeInfo => !!i);
   const { hints, club, fixed, bound } = pluginGroupHints(m, choice, data.scopes);
   const hidden = isLoading ? [] : choice.group_ids.filter((id) => !groups.some((r) => r.id === id));

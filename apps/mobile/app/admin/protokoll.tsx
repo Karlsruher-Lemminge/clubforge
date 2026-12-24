@@ -7,6 +7,7 @@ import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useTerms } from '../../src/clubs/branding';
 import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
@@ -67,13 +68,13 @@ function show(v: unknown, key: string, tr: Tr, locale: Locale): string {
 }
 
 /** Was sich geändert hat, Feld für Feld (vorher → nachher); bei Anlegen oder Löschen nur die eine Seite */
-function changes(before: unknown, after: unknown, tr: Tr, locale: Locale): { key: string; label: string; from: string; to: string }[] {
+function changes(before: unknown, after: unknown, tr: Tr, locale: Locale, groups: string): { key: string; label: string; from: string; to: string }[] {
   const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : v === null || v === undefined ? {} : { Wert: v });
   const b = obj(before);
   const a = obj(after);
   return [...new Set([...Object.keys(b), ...Object.keys(a)])]
     .filter((k) => !HIDDEN.has(k) && JSON.stringify(b[k]) !== JSON.stringify(a[k]))
-    .map((k) => ({ key: k, label: tr(`admin.audit.field.${k}`, undefined, k), from: show(b[k], k, tr, locale), to: show(a[k], k, tr, locale) }));
+    .map((k) => ({ key: k, label: tr(`admin.audit.field.${k}`, { groups }, k), from: show(b[k], k, tr, locale), to: show(a[k], k, tr, locale) }));
 }
 
 function actionLabel(action: string, tr: Tr): string {
@@ -164,10 +165,11 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
   // „Minimalistisch“: flache Zeilen mit Trenner statt Karten, die neuen Werte in Textfarbe
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
+  const groups = useTerms().other;
   const dl = dateLocale(locale);
   const area = e.action.split('.')[0];
   const actor = e.actor_name ?? (e.actor_id ? tr('admin.unknown') : tr('admin.system'));
-  const list = open ? changes(e.before, e.after, tr, locale) : [];
+  const list = open ? changes(e.before, e.after, tr, locale, groups) : [];
   return (
     <View testID={`audit-${e.id}`} style={calm ? { borderBottomWidth: 1, borderColor: t.divider } : [styles.entry, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
       <Pressable
