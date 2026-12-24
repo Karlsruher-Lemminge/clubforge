@@ -75,15 +75,6 @@ export interface AttachmentRow {
   pending: number;
 }
 
-/** Für andere ausgeblendet: gemeldet oder noch nicht freigegeben (Migration 0061). */
-export const isHeld = (a: Pick<AttachmentRow, 'review_state'>): boolean => !!a.review_state && a.review_state !== 'ok';
-
-/**
- * Was die hochladende Person erfährt: nur das Warten auf Freigabe. Eine Meldung nie, denn in einer Direktnachricht oder
- * nach einer Blockade verriete sie, wer gemeldet hat (F-CHAT-08 AK3).
- */
-export const isWaiting = (a: Pick<AttachmentRow, 'review_state'>): boolean => a.review_state === 'pending';
-
 export const useOwnerAttachments = (ownerType: AttachmentOwner, ownerId: string) => useQuery<AttachmentRow>(Q_ATTACHMENTS_OF_OWNER, [ownerType, ownerId]);
 
 /** Anhänge von Termin und Event; eigene Strecken des Termins ersetzen die des Events (F-EVT-10). */

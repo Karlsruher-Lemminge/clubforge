@@ -81,7 +81,8 @@
   },
   "ascent": "{n} m gain",
   "video": {
-    "play": "Play video “{name}”, {duration}",
+    "name": "Video",
+    "play": "Play video, {duration}",
     "open": "Play",
     "converting": "Converting video …",
     "convertingHelp": "It will appear here once it is ready.",
@@ -89,8 +90,7 @@
     "failed": "The video could not be converted.",
     "tooLong": "The video is too long.",
     "playFailed": "The video cannot be played right now.",
-    "report": "Report video",
-    "reportNamed": "Video “{name}”"
+    "report": "Report video"
   },
   "uploadingPercent": "{percent} % uploaded"
 }

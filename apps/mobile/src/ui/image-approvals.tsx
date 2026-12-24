@@ -1,4 +1,5 @@
-/** Bilder, die auf Freigabe warten (Vereinseinstellung `moderation.image_approval`). Braucht eine Verbindung; wer was entscheiden darf, prüft der Server. */
+/** Bilder und Videos, die auf Freigabe warten (Vereinseinstellung `moderation.image_approval`). Braucht eine Verbindung; wer was entscheiden darf, prüft der Server. */
+import type { VideoStatus } from '@clubforge/core';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, View } from 'react-native';
@@ -10,9 +11,13 @@ import { useAdminAction } from './admin';
 import { FS } from './fonts';
 import { Button, Card, Section, Text, TextField } from './kit';
 import { useTheme } from './theme';
+import { VideoPlayer } from './video';
 
 interface PendingImage {
   id: string;
+  kind: 'image' | 'video';
+  /** Nur bei Videos; ansehen und freigeben lassen sie sich erst nach dem Umwandeln */
+  status: VideoStatus | null;
   owner_type: 'message' | 'news_post' | 'event' | 'occurrence' | 'member';
   name: string;
   author_name: string | null;
@@ -56,7 +61,17 @@ export function ImageApprovals({ rudelId }: { rudelId?: string }) {
       <View style={{ gap: 10, maxWidth: 760 }}>
         {images.map((i) => (
           <Card key={i.id} testID={`approval-${i.id}`} style={{ gap: 10 }}>
-            {i.url ? <Image source={{ uri: i.url }} style={{ width: '100%', maxWidth: 360, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={i.name} /> : null}
+            {i.kind === 'video' ? (
+              i.url ? (
+                <View style={{ width: '100%', maxWidth: 480, aspectRatio: 16 / 9 }}>
+                  <VideoPlayer url={i.url} name={i.name} testID="approval-video" />
+                </View>
+              ) : (
+                <Text testID="approval-video-state" style={{ fontSize: FS.sm, color: t.muted }}>
+                  🎬 {i.name} · {tr(i.status === 'pending' ? 'attachments.video.converting' : i.status === 'too_long' ? 'attachments.video.tooLong' : 'attachments.video.failed')}
+                </Text>
+              )
+            ) : i.url ? <Image source={{ uri: i.url }} style={{ width: '100%', maxWidth: 360, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={i.name} /> : null}
             <View style={{ gap: 2 }}>
               <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{i.author_name ?? tr('moderation.unknown')}</Text>
               <Text style={{ fontSize: FS.sm, color: t.muted }}>{[tr(`content.approval.owner.${i.owner_type}`, { event: terms.event.one }), i.rudel_name].filter(Boolean).join(' · ')}</Text>
@@ -70,7 +85,7 @@ export function ImageApprovals({ rudelId }: { rudelId?: string }) {
                 </>
               ) : (
                 <>
-                  <Button testID="approval-approve" label={tr('content.approval.approve')} disabled={a.busy} onPress={() => void decide(i.id, true)} />
+                  <Button testID="approval-approve" label={tr('content.approval.approve')} disabled={a.busy || (i.kind === 'video' && i.status === 'pending')} onPress={() => void decide(i.id, true)} />
                   <Button testID="approval-reject" kind="secondary" label={tr('content.approval.reject')} disabled={a.busy} onPress={() => (setReason(''), setRejecting(i.id))} />
                 </>
               )}

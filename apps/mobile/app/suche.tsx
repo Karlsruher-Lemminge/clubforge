@@ -26,6 +26,7 @@ import {
   foldedHit,
   hasFilters,
   highlightParts,
+  isHeld,
   localDate,
   rangeLabel,
   routeSummary,
@@ -42,7 +43,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, type TextStyle, useWindowDimensions, View } from 'react-native';
 
-import { type AttachmentRow, isHeld } from '../src/attachments';
+import type { AttachmentRow } from '../src/attachments';
 import { useAllTerms } from '../src/club-config';
 import {
   type DirectoryRow,

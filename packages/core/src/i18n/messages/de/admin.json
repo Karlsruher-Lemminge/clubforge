@@ -506,7 +506,7 @@
       "maintenance": "Wartung",
       "notice": "Hinweise",
       "report": "Meldungen",
-      "image": "Bildfreigabe",
+      "image": "Bild- und Videofreigabe",
       "word_filter": "Wortfilter",
       "sanction": "Maßnahmen",
       "rules": "Verhaltensregeln",
@@ -523,8 +523,8 @@
       "app_account": "App-Konten"
     },
     "action": {
-      "image_approve": "Bild freigegeben",
-      "image_reject": "Bild abgelehnt",
+      "image_approve": "Bild oder Video freigegeben",
+      "image_reject": "Bild oder Video abgelehnt",
       "word_filter_update": "Wortfilter geändert",
       "config_set": "Einstellung gespeichert",
       "config_unset": "Einstellung zurückgesetzt",

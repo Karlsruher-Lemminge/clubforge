@@ -81,7 +81,8 @@
   },
   "ascent": "{n} hm",
   "video": {
-    "play": "Video „{name}“ abspielen, {duration}",
+    "name": "Video",
+    "play": "Video abspielen, {duration}",
     "open": "Abspielen",
     "converting": "Video wird umgewandelt …",
     "convertingHelp": "Es erscheint hier, sobald es fertig ist.",
@@ -89,8 +90,7 @@
     "failed": "Das Video ließ sich nicht umwandeln.",
     "tooLong": "Das Video ist zu lang.",
     "playFailed": "Das Video lässt sich gerade nicht abspielen.",
-    "report": "Video melden",
-    "reportNamed": "Video „{name}“"
+    "report": "Video melden"
   },
   "uploadingPercent": "{percent} % hochgeladen"
 }

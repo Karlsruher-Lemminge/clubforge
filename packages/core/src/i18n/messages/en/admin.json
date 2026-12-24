@@ -505,7 +505,7 @@
       "asset": "Logos",
       "maintenance": "Maintenance",
       "notice": "Notices",
-      "image": "Image approval",
+      "image": "Image and video approval",
       "word_filter": "Word filter",
       "report": "Reports",
       "sanction": "Measures",
@@ -523,8 +523,8 @@
       "app_account": "App accounts"
     },
     "action": {
-      "image_approve": "Image approved",
-      "image_reject": "Image rejected",
+      "image_approve": "Image or video approved",
+      "image_reject": "Image or video rejected",
       "word_filter_update": "Word filter changed",
       "config_set": "Setting saved",
       "config_unset": "Setting reset",

@@ -9,6 +9,8 @@ import {
   fmtBytes,
   fmtDistance,
   fmtClock,
+  isHeld,
+  isWaiting,
   type Locale,
   parseProfile,
   profileAt,
@@ -21,7 +23,7 @@ import { Image, Modal, Platform, Pressable, ScrollView, View, type ViewStyle } f
 import Svg, { Line, Path } from 'react-native-svg';
 
 import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-context';
-import { type AttachmentRow, isHeld, isWaiting, type Staged, type Uploads } from '../attachments';
+import { type AttachmentRow, type Staged, type Uploads } from '../attachments';
 import { useReportedTargets } from '../data';
 import { canPickFiles, openUrl } from '../files';
 import { useErrorText, useI18n } from '../i18n';
@@ -53,13 +55,14 @@ const GALLERY_GAP = 8;
 // ------------------------------------------------------------------------------------------------- Bilder
 
 /**
- * Bild eines Anhangs in einer Variante; solange die URL fehlt, ein ruhiger Platzhalter. Bilder heißen in der App überall
- * nur „Bild“: Ist eines gemeldet, fehlt der Dateiname in der eigenen Zeile, und der Unterschied verriete die Meldung.
+ * Bild eines Anhangs in einer Variante; solange die URL fehlt, ein ruhiger Platzhalter. Bilder und Videos heißen in der
+ * App überall nur „Bild“ und „Video“: Ist eines gemeldet, fehlt der Dateiname in der eigenen Zeile, und der Unterschied
+ * verriete die Meldung.
  */
 export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick<AttachmentRow, 'id' | 'name' | 'kind'>; variant: 'preview' | 'full' | '128' | '512'; style: ViewStyle; resizeMode?: 'cover' | 'contain' }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const name = att.kind === 'image' ? tr('moderation.image') : att.name;
+  const name = att.kind === 'image' ? tr('moderation.image') : att.kind === 'video' ? tr('attachments.video.name') : att.name;
   const { url, failed } = useFileUrl(att.id, variant);
   if (!url)
     return (
@@ -89,7 +92,7 @@ export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () 
       <View testID={video ? 'video-viewer' : 'image-viewer'} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: FS.md }}>
-            {tr('moderation.image')}
+            {tr(video ? 'attachments.video.name' : 'moderation.image')}
           </Text>
           <Pressable
             testID="image-viewer-download"
@@ -135,7 +138,7 @@ function VideoStage({ att }: { att: AttachmentRow }) {
   const { t: tr } = useI18n();
   const { url, failed } = useFileUrl(att.id, 'full');
   const { url: poster } = useFileUrl(att.id, 'preview');
-  if (url) return <VideoPlayer url={url} poster={poster} name={att.name} autoPlay onDark />;
+  if (url) return <VideoPlayer url={url} poster={poster} name={tr('attachments.video.name')} autoPlay onDark />;
   return failed ? <Text style={{ color: '#fff', fontSize: FS.md, textAlign: 'center', padding: 24 }}>{tr('attachments.video.playFailed')}</Text> : null;
 }
 
@@ -208,14 +211,23 @@ const VIDEO_W = 240;
 
 /**
  * Video im Chat: Standbild mit ▶ und Dauer, Tippen spielt es ab. Bis der Server es umgewandelt hat, steht dort der
- * Stand; scheitert es, der Grund (für alle sichtbar, sonst wartet die Unterhaltung auf ein Video, das nie kommt).
+ * Stand; scheitert es, der Grund (für alle sichtbar, sonst wartet die Unterhaltung auf ein Video, das nie kommt). Der
+ * Dateiname steht nirgends (siehe `Photo`).
  */
 export function VideoTile({ att, testID = 'att-video' }: { att: AttachmentRow; testID?: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  const me = useMe();
   const host = useContext(ImageViewerContext);
   const [local, setLocal] = useState(false); // ohne ImageViewerHost (z. B. außerhalb des Layouts)
   const box = { width: VIDEO_W, maxWidth: '100%', borderRadius: 10, overflow: 'hidden' } as const;
+  if (isHeld(att) && att.created_by !== me)
+    return (
+      <View testID="att-video-held" style={[box, { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: t.surface2 }]}>
+        <VideoIcon size={22} color={t.muted} strokeWidth={1.8} />
+        <Text style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{tr('content.heldVideo')}</Text>
+      </View>
+    );
   if (att.video_status !== 'ok') {
     const failed = att.video_status === 'failed' || att.video_status === 'too_long';
     return (
@@ -225,9 +237,12 @@ export function VideoTile({ att, testID = 'att-video' }: { att: AttachmentRow; t
           <Text testID="video-state" style={{ color: failed ? t.danger : t.text, fontSize: FS.sm, fontWeight: '700' }}>
             {tr(att.video_status === 'too_long' ? 'attachments.video.tooLong' : failed ? 'attachments.video.failed' : 'attachments.video.converting')}
           </Text>
-          <Text numberOfLines={2} style={{ color: t.muted, fontSize: FS.xs }}>
-            {failed ? att.name : tr('attachments.video.convertingHelp')}
-          </Text>
+          {failed ? null : <Text style={{ color: t.muted, fontSize: FS.xs }}>{tr('attachments.video.convertingHelp')}</Text>}
+          {isWaiting(att) ? (
+            <Text testID="att-video-held-mine" style={{ color: t.muted, fontSize: FS.xs }}>
+              {tr('content.heldMine')}
+            </Text>
+          ) : null}
         </View>
       </View>
     );
@@ -240,7 +255,7 @@ export function VideoTile({ att, testID = 'att-video' }: { att: AttachmentRow; t
       <Pressable
         testID={testID}
         accessibilityRole="button"
-        accessibilityLabel={tr('attachments.video.play', { name: att.name, duration })}
+        accessibilityLabel={tr('attachments.video.play', { duration })}
         onPress={() => (host ? host(att) : setLocal(true))}
         style={({ pressed, ...st }) => [box, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
       >
@@ -252,6 +267,11 @@ export function VideoTile({ att, testID = 'att-video' }: { att: AttachmentRow; t
           </Text>
         </View>
       </Pressable>
+      {isWaiting(att) ? (
+        <Text testID="att-video-held-mine" style={{ width: VIDEO_W, maxWidth: '100%', padding: 6, fontSize: FS.xs, color: t.text, backgroundColor: t.surface2 }}>
+          {tr('content.heldMine')}
+        </Text>
+      ) : null}
       {local ? <ImageViewer att={att} onClose={() => setLocal(false)} /> : null}
     </>
   );

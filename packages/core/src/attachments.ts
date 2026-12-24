@@ -9,6 +9,15 @@ export type AttachmentKind = 'image' | 'file' | 'gpx' | 'video';
 /** Stand eines Videos: Der Server wandelt es nach dem Senden um, vorher lässt es sich nicht abrufen. */
 export type VideoStatus = 'pending' | 'ok' | 'failed' | 'too_long';
 /** Bild: `preview` (≤ 512 px) und `full` (≤ 2048 px, beim Herunterladen das Original, falls behalten); Profilbild: `128` und `512`; Datei/GPX: `full`. */
+/** Für andere ausgeblendet: gemeldet oder noch nicht freigegeben (nur Bilder und Videos, Migrationen 0061 und 0063). */
+export const isHeld = (a: { review_state: string | null }): boolean => !!a.review_state && a.review_state !== 'ok';
+
+/**
+ * Was die hochladende Person erfährt: nur das Warten auf Freigabe. Eine Meldung nie, denn in einer Direktnachricht oder
+ * nach einer Blockade verriete sie, wer gemeldet hat (F-CHAT-08 AK3).
+ */
+export const isWaiting = (a: { review_state: string | null }): boolean => a.review_state === 'pending';
+
 export type FileVariant = 'full' | 'preview' | '512' | '128';
 
 /** Antwort von `POST /api/v1/files` und `POST /api/v1/files/videos` */
