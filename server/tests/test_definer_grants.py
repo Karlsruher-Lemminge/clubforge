@@ -124,6 +124,7 @@ API_MAY_EXECUTE = {
     # Freigabe (0055)
     "cf_may_use(text,uuid,uuid)",
     # Persönliche Keys (0057)
+    "cf_hold_account(uuid)",
     "cf_personal_login(text)",
 }
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)

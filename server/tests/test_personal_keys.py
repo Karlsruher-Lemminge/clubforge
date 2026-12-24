@@ -6,6 +6,8 @@ import json
 import logging
 import re
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -21,7 +23,7 @@ from clubforge.auth import Principal, create_session, issue_access_token
 from clubforge.errors import Problem
 from clubforge.ids import uuid7
 from clubforge.integrations import current_integration, token_hash
-from clubforge.personal import RIGHTS
+from clubforge.personal import RIGHTS, keys
 from clubforge.personal.principal import current_personal
 from clubforge.plugins.session import current_plugin_user
 
@@ -312,6 +314,62 @@ def test_leaving_block_and_deletion_end_keys_for_good(client, owner, paula, chan
     update(owner, f"UPDATE member SET {back} WHERE id = :m", m=paula)
     assert refused(key) == (401, "key_revoked")
     assert q(owner, "SELECT revoked_reason FROM personal_key WHERE id = :i", i=kid) == [(reason,)]
+
+
+END = "UPDATE session SET revoked_at = now(), revoked_reason = 'admin' WHERE member_id = :m"
+RACES = [("UPDATE member SET status = 'inactive' WHERE id = :m", "member_inactive"),
+         ("UPDATE member SET app_blocked_at = now() WHERE id = :m", "app_blocked"),
+         ("UPDATE member SET app_deletion_at = now() WHERE id = :m", "app_deletion"),
+         # wie club_admin.member_end_sessions: erst die Sitzungen, dann die Keys
+         (END, "club_admin")]
+END_KEYS = "UPDATE personal_key SET revoked_at = now(), revoked_reason = 'club_admin' WHERE member_id = :m"
+
+
+def _end(owner, paula, change: str, reason: str, before_commit=lambda: None) -> None:
+    with owner.begin() as c:
+        c.execute(text(change), {"m": paula})
+        before_commit()
+        if reason == "club_admin":
+            c.execute(text(END_KEYS), {"m": paula})
+
+
+@pytest.mark.parametrize(("change", "reason"), RACES)
+def test_a_key_made_at_the_same_time_ends_too(owner, paula, monkeypatch, change, reason):
+    """Der Key ist angelegt, aber noch nicht festgeschrieben: Wer das Konto sperrt, sähe ihn sonst nicht."""
+    p = Principal(paula, create_session(paula, "native")[0])
+    made, go_on = threading.Event(), threading.Event()
+
+    def slow(*a) -> None:
+        made.set()
+        assert go_on.wait(20)
+
+    monkeypatch.setattr(keys, "emit", slow)
+    with ThreadPoolExecutor(2) as pool:
+        key = pool.submit(keys.create_key, keys.KeyIn(name="Wettlauf", rights={"read"}, days=30), p)
+        assert made.wait(20)
+        ended = pool.submit(_end, owner, paula, change, reason)
+        time.sleep(0.7)
+        go_on.set()
+        kid = key.result(20).id
+        ended.result(20)
+    assert q(owner, "SELECT revoked_reason FROM personal_key WHERE id = :i", i=kid) == [(reason,)]
+
+
+@pytest.mark.parametrize(("change", "reason"), RACES)
+def test_no_key_while_the_account_is_ending(owner, paula, change, reason):
+    p = Principal(paula, create_session(paula, "native")[0])
+    with ThreadPoolExecutor(1) as pool:
+        running = []
+
+        def start() -> None:
+            running.append(pool.submit(keys.create_key, keys.KeyIn(name="Zu spät", rights={"read"}, days=30), p))
+            time.sleep(0.7)
+
+        _end(owner, paula, change, reason, start)
+        with pytest.raises(Problem) as e:
+            running[0].result(20)
+    assert (e.value.status, e.value.code) == (403, "login_required")
+    assert q(owner, "SELECT count(*) FROM personal_key WHERE member_id = :m", m=paula) == [(0,)]
 
 
 def test_retention(owner, client, paula):

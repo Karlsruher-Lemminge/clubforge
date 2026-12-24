@@ -15,7 +15,7 @@ from sqlalchemy import Connection, text
 
 from .. import access, audit, club_config
 from ..access import Access
-from ..auth import CurrentPrincipal, login_age, require_fresh_login
+from ..auth import CurrentPrincipal, hold_account, login_age, require_fresh_login
 from ..db import tx
 from ..errors import Problem
 from ..ids import uuid7
@@ -84,6 +84,7 @@ def create_key(body: KeyIn, p: CurrentPrincipal) -> NewKey:
     raw, kid = KEY_PREFIX + secrets.token_urlsafe(32), uuid7()
     with tx(p.member_id) as conn:
         club_config.require_module(conn, MODULE)
+        hold_account(conn, p.session_id)
         require_fresh_login(conn, p.session_id)
         if not body.rights <= set(_allowed(conn, p.member_id)):
             raise Problem(403, "right_not_granted", "Dieses Recht gibt dir der Verein nicht frei. Wende dich an die "

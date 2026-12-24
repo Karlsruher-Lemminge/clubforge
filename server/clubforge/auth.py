@@ -125,6 +125,15 @@ def require_fresh_login(conn: Connection, session_id: UUID | None) -> None:
                                              "danach hier neu an, oder nimm den Link per Mail.")
 
 
+def hold_account(conn: Connection, session_id: UUID) -> None:
+    """Vor dem Anlegen von etwas, das ohne Sitzung weiter gilt (Key): Sperre, Austritt, Konto-Löschung und „Alle
+    Sitzungen beenden“ warten dann auf diese Transaktion und beenden auch das Neue (Migration 0057). Braucht
+    `tx(member_id)`."""
+    if not conn.execute(text("SELECT cf_hold_account(:s)"), {"s": session_id}).scalar():
+        raise Problem(403, "login_required",
+                      "Melde dich dafür neu an. Die Anmeldung darf höchstens 10 Minuten alt sein.")
+
+
 @dataclass(frozen=True)
 class Principal:
     member_id: UUID

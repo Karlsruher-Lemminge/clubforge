@@ -106,6 +106,23 @@ $$;
 REVOKE ALL ON FUNCTION cf_personal_login(text) FROM PUBLIC, cf_api, cf_worker;
 GRANT EXECUTE ON FUNCTION cf_personal_login(text) TO cf_api;
 
+-- Hält Konto und Sitzung der handelnden Person bis zum Ende der Transaktion fest. Wer etwas Dauerhaftes anlegt (Key),
+-- ruft das vorher auf: Sperre, Austritt, Löschen des App-Kontos und „Alle Sitzungen beenden“ warten dann und beenden
+-- auch das eben Angelegte. Waren sie schneller, ist die Antwort false. Reihenfolge wie dort: `member`, dann `session`.
+CREATE FUNCTION cf_hold_account(p_session uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  PERFORM 1 FROM member WHERE id = cf_member() AND status = 'active' AND app_blocked_at IS NULL
+    AND app_deletion_at IS NULL FOR SHARE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM session WHERE id = p_session AND member_id = cf_member() AND revoked_at IS NULL FOR SHARE;
+  RETURN FOUND;
+END
+$$;
+REVOKE ALL ON FUNCTION cf_hold_account(uuid) FROM PUBLIC, cf_api, cf_worker;
+GRANT EXECUTE ON FUNCTION cf_hold_account(uuid) TO cf_api;
+
 CREATE FUNCTION cf_trg_member_end_keys() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
@@ -132,6 +149,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute("DROP TRIGGER member_end_keys ON member")
     op.execute("DROP FUNCTION cf_trg_member_end_keys()")
+    op.execute("DROP FUNCTION cf_hold_account(uuid)")
     op.execute("DROP FUNCTION cf_personal_login(text)")
     op.execute("DROP TABLE personal_change")
     op.execute("DROP TABLE personal_key")
