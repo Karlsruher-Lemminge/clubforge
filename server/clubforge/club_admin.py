@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
 from . import access, authz, svg
-from .auth import CurrentPrincipal
+from .auth import CurrentPrincipal, end_login_tickets
 from .auth_providers import keeps_login, login_ways, unlink_own
 from .club_config import audit
 from .db import engine, tx
@@ -249,11 +249,13 @@ def member_end_sessions(conn: Connection, actor: UUID, cmd: EndSessions) -> dict
     """Alle Sitzungen beenden: Refresh scheitert sofort, Zugriffstoken prüft die Sitzung bei jedem Aufruf (auth.py);
     der Sync läuft höchstens bis zum Ablauf des Tokens (5 Minuten) weiter. Mitteilungen enden mit: Die Abos hängen an
     keiner Sitzung und brächten sonst weiter Inhalte auf ein verlorenes Gerät. Ebenso die persönlichen Keys: Wer das
-    Gerät hatte, könnte damit einen angelegt haben. Selbst verknüpfte Anmeldewege bleiben, außer mit
-    `unlink_identities`: Über einen fremden käme man sofort wieder hinein, meist gehören sie aber der Person. Der
-    Kalender-Link (iCal) bleibt gültig."""
+    Gerät hatte, könnte damit einen angelegt haben. Auch angefangene Anmeldungen (Einmal-Code, Link per
+    Mail) gelten nicht mehr. Selbst verknüpfte Anmeldewege bleiben, außer mit `unlink_identities`: Über einen fremden
+    käme man sofort wieder hinein, meist gehören sie aber der Person. Der Kalender-Link (iCal) bleibt gültig."""
     _admin(conn, actor)
     _member(conn, cmd.member_id)
+    # wartet auf Anmeldungen, die gerade laufen (login_broker.check_member_may_login), und hält neue auf
+    conn.execute(text("SELECT 1 FROM member WHERE id = :m FOR NO KEY UPDATE"), {"m": cmd.member_id})
     n = conn.execute(text("""UPDATE session SET revoked_at = now(), revoked_reason = 'admin'
                              WHERE member_id = :m AND revoked_at IS NULL"""), {"m": cmd.member_id}).rowcount
     devices = conn.execute(text("SELECT cf_end_push(:m)"), {"m": cmd.member_id}).scalar_one()
@@ -261,9 +263,11 @@ def member_end_sessions(conn: Connection, actor: UUID, cmd: EndSessions) -> dict
                                 WHERE member_id = :m AND revoked_at IS NULL AND expires_at > now()"""),
                         {"m": cmd.member_id}).rowcount
     unlinked = unlink_own(conn, actor, cmd.member_id) if cmd.unlink_identities else 0
-    if n or devices or keys or unlinked:
+    codes = end_login_tickets(conn, cmd.member_id)
+    if n or devices or keys or unlinked or codes:
         audit(conn, actor, "member.end_sessions", "member", cmd.member_id,
-              after={"sessions": n, "push_devices": devices, "keys": keys, "identities": unlinked})
+              after={"sessions": n, "push_devices": devices, "keys": keys, "identities": unlinked,
+                     "login_codes": codes})
     return {"member_id": str(cmd.member_id), "ended": n, "keys": keys, "unlinked": unlinked}
 
 
@@ -312,6 +316,8 @@ def member_set_app_access(conn: Connection, actor: UUID, cmd: MemberAppAccess) -
     if not conn.execute(text("SELECT cf_set_app_access(:m, :b, :r)"),
                         {"m": cmd.member_id, "b": cmd.blocked, "r": cmd.reason if cmd.blocked else None}).scalar():
         raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen das")
+    if cmd.blocked:
+        end_login_tickets(conn, cmd.member_id)
     audit(conn, actor, "member.set_app_access", "member", cmd.member_id,
           before={"blocked": m.app_blocked_at is not None}, after=after)
     return {"member_id": str(cmd.member_id), "blocked": cmd.blocked}

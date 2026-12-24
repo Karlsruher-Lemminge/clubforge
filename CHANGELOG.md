@@ -47,6 +47,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Alle Sitzungen beenden** in der Verwaltung widerruft auch die Keys der Person für Programme. Die Rückfrage nennt ihre Zahl
   und die selbst verknüpften Anmeldewege; auf Wunsch werden die mit gelöst, sofern die Person danach noch hineinkommt. Der
   Kalender-Link bleibt gültig.
+- **Offene Anmelde-Links und -Codes** gelten nicht mehr, sobald Vereins-Admins alle Sitzungen beenden oder die App sperren, die
+  Person austritt oder ihr App-Konto löscht.
 - **Anmeldeweg lösen** geht nicht mehr, wenn der Link per Mail die Person gar nicht erreicht (keine eigene Adresse
   hinterlegt) und kein anderer nutzbarer Weg bleibt.
 

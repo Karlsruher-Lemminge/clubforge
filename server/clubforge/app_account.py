@@ -17,7 +17,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
 from . import account_block, audit, authz
-from .auth import AnyPrincipal, CurrentPrincipal, Principal, account_delete_at, clear_session_cookies
+from .auth import (
+    AnyPrincipal,
+    CurrentPrincipal,
+    Principal,
+    account_delete_at,
+    clear_session_cookies,
+    end_login_tickets,
+)
 from .club_admin import check_not_last_admin
 from .config import settings
 from .db import tx
@@ -66,6 +73,7 @@ def delete_app_account(body: AppDeletionIn, p: AnyPrincipal, response: Response)
             raise Problem(403, "app_deletion_pending", "Dein App-Konto ist schon gelöscht")
         conn.execute(text("""UPDATE session SET revoked_at = now(), revoked_reason = 'app_deletion'
                              WHERE member_id = :m AND revoked_at IS NULL"""), {"m": p.member_id})
+        end_login_tickets(conn, p.member_id)
         conn.execute(text("DELETE FROM push_subscription WHERE member_id = :m"), {"m": p.member_id})
         if settings.smtp_host:
             conn.execute(text("""INSERT INTO goodbye_mail (id, kind, email, locale, started_at)

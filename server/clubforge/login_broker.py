@@ -406,10 +406,10 @@ def _with_query(url: str, params: dict) -> str:
     return f"{url}{'&' if '?' in url else '?'}{urlencode({k: v for k, v in params.items() if v is not None})}"
 
 
-def web_session_response(member_id: UUID, request: Request, target: str, *, status: int = 303,
+def web_session_response(conn: Connection, member_id: UUID, request: Request, target: str, *, status: int = 303,
                          idt: str | None = None, idp_auth_at: datetime | None = None) -> Response:
     _, raw = create_session(member_id, "web", device=request.headers.get("user-agent", "")[:200], platform="web",
-                            idp_auth_at=idp_auth_at)
+                            idp_auth_at=idp_auth_at, conn=conn)
     resp = RedirectResponse(target if _local_path(target) else "/", status_code=status)
     set_session_cookie(resp, raw)
     if idt:
@@ -418,29 +418,30 @@ def web_session_response(member_id: UUID, request: Request, target: str, *, stat
     return resp
 
 
-def issue_grant(member_id: UUID, client: Client, method: str, idp_auth_at: datetime | None = None) -> str:
+def issue_grant(conn: Connection, member_id: UUID, client: Client, method: str,
+                idp_auth_at: datetime | None = None) -> str:
     """Einmal-Code für App und Desktop (2 min), gebunden an deren PKCE-Herausforderung."""
     code = secrets.token_urlsafe(32)
-    with tx() as conn:
-        conn.execute(text("""INSERT INTO login_ticket (id, kind, token_hash, member_id, provider, client, challenge,
-                                                       state, redirect_uri, expires_at, idp_auth_at)
-                             VALUES (:id, 'grant', :h, :m, :p, 'native', :c, :s, :r, :exp, :idp)"""),
-                     {"id": uuid7(), "h": _hash(code), "m": member_id, "p": method, "c": client.challenge,
-                      "s": client.state, "r": client.redirect_uri, "exp": datetime.now(UTC) + GRANT_TTL,
-                      "idp": idp_auth_at})
+    conn.execute(text("""INSERT INTO login_ticket (id, kind, token_hash, member_id, provider, client, challenge,
+                                                   state, redirect_uri, expires_at, idp_auth_at)
+                         VALUES (:id, 'grant', :h, :m, :p, 'native', :c, :s, :r, :exp, :idp)"""),
+                 {"id": uuid7(), "h": _hash(code), "m": member_id, "p": method, "c": client.challenge,
+                  "s": client.state, "r": client.redirect_uri, "exp": datetime.now(UTC) + GRANT_TTL,
+                  "idp": idp_auth_at})
     return code
 
 
-def native_return_url(member_id: UUID, client: Client, method: str, idp_auth_at: datetime | None = None) -> str:
-    code = issue_grant(member_id, client, method, idp_auth_at)
+def native_return_url(conn: Connection, member_id: UUID, client: Client, method: str,
+                      idp_auth_at: datetime | None = None) -> str:
+    code = issue_grant(conn, member_id, client, method, idp_auth_at)
     return _with_query(client.redirect_uri or settings.native_redirect_uri, {"code": code, "state": client.state})
 
 
-def finish(member_id: UUID, client: Client, request: Request, method: str, *, idt: str | None = None,
-           idp_auth_at: datetime | None = None) -> Response:
+def finish(conn: Connection, member_id: UUID, client: Client, request: Request, method: str, *,
+           idt: str | None = None, idp_auth_at: datetime | None = None) -> Response:
     if client.kind == "native":
-        return RedirectResponse(native_return_url(member_id, client, method, idp_auth_at), status_code=303)
-    return web_session_response(member_id, request, client.next, idt=idt, idp_auth_at=idp_auth_at)
+        return RedirectResponse(native_return_url(conn, member_id, client, method, idp_auth_at), status_code=303)
+    return web_session_response(conn, member_id, request, client.next, idt=idt, idp_auth_at=idp_auth_at)
 
 
 def fail(code: str, client: Client | None, link: bool = False) -> Response:
@@ -552,8 +553,14 @@ def oidc_callback(request: Request, pid: str | None, code: str, state: str, erro
         at = auth_time(claims)
         if at is None and not flow.get("f"):
             at = IDP_AUTH_UNKNOWN
-        resp = finish(member_id, client, request, p.id, idt=f"{p.id}|{id_token}" if client.kind == "web" else None,
-                      idp_auth_at=at)
+        with tx() as conn:
+            check_member_may_login(conn, member_id)
+            # „Alle Sitzungen beenden“ kann den Weg seit der Zuordnung gelöst haben
+            if not conn.execute(text("SELECT 1 FROM cf_match_identity(:p, :s, NULL, false) WHERE id = :m"),
+                                {"p": p.id, "s": str(claims["sub"]), "m": member_id}).scalar():
+                raise Problem(403, "not_member", "Anmeldeweg eben gelöst")
+            resp = finish(conn, member_id, client, request, p.id, idp_auth_at=at,
+                          idt=f"{p.id}|{id_token}" if client.kind == "web" else None)
         resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
         return resp
     except Problem as e:
@@ -611,15 +618,16 @@ def _finish_link(p: ProviderCfg, claims: dict, raw: str, client: Client) -> Resp
     sub = str(claims["sub"])
     email = normalize_email(claims.get("email"))
     with tx() as conn:
-        t = conn.execute(text("""UPDATE login_ticket SET used_at = now()
+        t = conn.execute(text("""SELECT id, member_id, session_id FROM login_ticket
                                  WHERE token_hash = :h AND kind = 'link' AND provider = :p AND used_at IS NULL
-                                   AND expires_at > now() RETURNING member_id, session_id"""),
-                         {"h": _hash(raw), "p": p.id}).one_or_none()
+                                   AND expires_at > now()"""), {"h": _hash(raw), "p": p.id}).one_or_none()
         if t is None:
             raise Problem(400, "link_expired", "Verknüpfen abgelaufen")
         require_fresh_login(conn, t.session_id)
         conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(t.member_id)})
         hold_account(conn, t.session_id)  # „Alle Sitzungen beenden“ löst auch den Weg, der gerade dazukommt
+        if not use_ticket(conn, t.id):
+            raise Problem(400, "link_expired", "Verknüpfen abgelaufen")
         known = conn.execute(text("SELECT 1 FROM member_identity WHERE provider = :p AND subject = :s "
                                   "AND member_id = :m"), {"p": p.id, "s": sub, "m": t.member_id}).scalar()
         linked = conn.execute(text("SELECT cf_link_identity(:p, :s, :m, :e, 'login')"),
@@ -650,14 +658,12 @@ class RedeemIn(BaseModel):
     os_major: Any = None
 
 
-def native_session_out(member_id: UUID, body: "RedeemIn | object",
+def native_session_out(conn: Connection, member_id: UUID, body: "RedeemIn | object",
                        idp_auth_at: datetime | None = None) -> NativeSessionOut:
     info = client_info(*(getattr(body, k, None) for k in ("app_version", "platform", "os_major")))
     sid, raw = create_session(member_id, "native", getattr(body, "device_name", None), idp_auth_at=idp_auth_at,
-                              **info)
-    with tx() as conn:
-        m = conn.execute(text("SELECT app_deletion_at, app_blocked_at FROM member WHERE id = :m"),
-                         {"m": member_id}).one()
+                              conn=conn, **info)
+    m = conn.execute(text("SELECT app_deletion_at, app_blocked_at FROM member WHERE id = :m"), {"m": member_id}).one()
     p = Principal(member_id, sid, m.app_deletion_at, m.app_blocked_at is not None)
     t, exp = issue_access_token(p)
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(member_id), endpoint=settings.sync_url,
@@ -665,10 +671,21 @@ def native_session_out(member_id: UUID, body: "RedeemIn | object",
 
 
 def check_member_may_login(conn: Connection, member_id: UUID) -> None:
-    """Auch gesperrte Mitglieder: Ihre Sitzung taugt nur dazu, das App-Konto zu löschen (`auth.current`)."""
-    m = conn.execute(text("SELECT status FROM member WHERE id = :m"), {"m": member_id}).one_or_none()
+    """Auch gesperrte Mitglieder: Ihre Sitzung taugt nur dazu, das App-Konto zu löschen (`auth.current`).
+
+    Hält die Person bis zum Ende der Transaktion fest. In derselben Transaktion den Einmal-Code verbrauchen (danach,
+    `use_ticket`) und Sitzung oder neuen Code anlegen: „Alle Sitzungen beenden“, Sperre, Austritt und Konto-Löschung
+    warten dann und beenden auch das Neue; waren sie schneller, gilt der Code nicht mehr (`auth.end_login_tickets`)."""
+    m = conn.execute(text("SELECT status FROM member WHERE id = :m FOR NO KEY UPDATE"),
+                     {"m": member_id}).one_or_none()
     if m is None or m.status != "active":
         raise Problem(403, "not_member", "Mitgliedschaft nicht aktiv")
+
+
+def use_ticket(conn: Connection, ticket_id: UUID) -> bool:
+    return bool(conn.execute(text("""UPDATE login_ticket SET used_at = now()
+                                     WHERE id = :id AND used_at IS NULL AND expires_at > now()"""),
+                             {"id": ticket_id}).rowcount)
 
 
 @router.post("/native/redeem")
@@ -676,18 +693,17 @@ def native_redeem(body: RedeemIn) -> NativeSessionOut:
     """Löst den Einmal-Code der Rückleitung ein (RFC 7636: S256 des Prüfwerts muss zur Herausforderung passen)."""
     with tx() as conn:
         t = conn.execute(text("""SELECT id, member_id, challenge, idp_auth_at FROM login_ticket
-                                 WHERE token_hash = :h AND kind = 'grant' AND used_at IS NULL AND expires_at > now()
-                                 FOR UPDATE"""), {"h": _hash(body.code)}).one_or_none()
-        if t is None:
+                                 WHERE token_hash = :h AND kind = 'grant' AND used_at IS NULL
+                                   AND expires_at > now()"""), {"h": _hash(body.code)}).one_or_none()
+        if t is not None:
+            check_member_may_login(conn, t.member_id)
+        if t is None or not use_ticket(conn, t.id):
             raise Problem(400, "invalid_grant", "Anmeldung abgelaufen oder schon verwendet")
-        conn.execute(text("UPDATE login_ticket SET used_at = now() WHERE id = :id"), {"id": t.id})
-    # erst nach dem Commit prüfen: Ein falscher Prüfwert verbraucht den Code (ein einziger Versuch)
-    if not secrets.compare_digest(_b64(hashlib.sha256(body.code_verifier.encode()).digest()).encode(),
+        if secrets.compare_digest(_b64(hashlib.sha256(body.code_verifier.encode()).digest()).encode(),
                                   (t.challenge or "").encode()):
-        raise Problem(400, "invalid_grant", "Prüfwert passt nicht")
-    with tx() as conn:
-        check_member_may_login(conn, t.member_id)
-    return native_session_out(t.member_id, body, t.idp_auth_at)
+            return native_session_out(conn, t.member_id, body, t.idp_auth_at)
+    # erst nach dem Commit ablehnen: Ein falscher Prüfwert verbraucht den Code (ein einziger Versuch)
+    raise Problem(400, "invalid_grant", "Prüfwert passt nicht")
 
 
 # ---------------------------------------------------------------- Abmelden

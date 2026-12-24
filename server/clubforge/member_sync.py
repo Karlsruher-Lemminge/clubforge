@@ -26,6 +26,7 @@ from sqlalchemy import Connection, text
 
 from . import account_block
 from .account_block import Block
+from .auth import end_login_tickets
 from .config import settings
 from .crypto import decrypt, encrypt
 from .db import engine
@@ -320,9 +321,11 @@ def _set_departments(conn: Connection, member_id: UUID, departments: frozenset[U
 
 
 def deactivate_access(conn: Connection, member_id: UUID) -> None:
-    """Zugang sofort beenden (§ 10.4): Sitzungen widerrufen, Push-Abos löschen, iCal-Tokens ungültig machen."""
+    """Zugang sofort beenden (§ 10.4): Sitzungen widerrufen, Einmal-Codes und Push-Abos löschen, iCal-Tokens ungültig
+    machen."""
     conn.execute(text("""UPDATE session SET revoked_at = now(), revoked_reason = 'inactive'
                          WHERE member_id = :m AND revoked_at IS NULL"""), {"m": member_id})
+    end_login_tickets(conn, member_id)
     conn.execute(text("DELETE FROM push_subscription WHERE member_id = :m"), {"m": member_id})
     conn.execute(text("UPDATE ical_token SET revoked_at = now() WHERE member_id = :m AND revoked_at IS NULL"),
                  {"m": member_id})
