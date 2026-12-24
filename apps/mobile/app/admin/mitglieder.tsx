@@ -13,7 +13,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe, useSession } from '../../src/session';
 import { AdminPage, Hint, SingleAdminWarning, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Avatar, Button, Chip, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Button, Chip, ConfirmButton, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface AdminMember {
@@ -29,6 +29,8 @@ interface AdminMember {
   first_login_at: string | null;
   listed: boolean;
   sessions: number;
+  /** Gültige Keys für Programme; fehlt bei älteren Servern */
+  keys?: number;
   app_blocked_at: string | null;
   app_blocked_reason: string | null;
   /** App-Konto selbst gelöscht, Bedenkzeit läuft */
@@ -181,12 +183,12 @@ export default function AdminMembers() {
                       onChange={(v) => void a.run('member.set_club_admin', { member_id: m.id, admin: v }, v ? tr('admin.members.nowAdmin') : tr('admin.members.notAdmin')).then(after)}
                     />
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.members.sessions', { count: m.sessions })}</Text>
-                      <Button
+                      <Text style={{ fontSize: FS.sm, color: t.muted }}>{[tr('admin.members.sessions', { count: m.sessions }), m.keys ? tr('admin.members.keys', { count: m.keys }) : ''].filter(Boolean).join(' · ')}</Text>
+                      <ConfirmButton
                         testID="member-end-sessions"
-                        kind="secondary"
                         label={tr('admin.members.endSessions')}
-                        disabled={!m.sessions || a.busy}
+                        confirm={m.keys ? tr('admin.members.endWithKeys', { count: m.keys }) : tr('admin.members.endConfirm')}
+                        disabled={!(m.sessions || m.keys) || a.busy}
                         onPress={() => void a.run<{ ended: number }>('member.end_sessions', { member_id: m.id }, tr('admin.members.sessionsEnded')).then(after)}
                       />
                     </View>

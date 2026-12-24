@@ -131,6 +131,36 @@ def test_end_sessions(client, owner):
     assert client.get("/api/v1/me/ical-token", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
 
+def test_end_sessions_revokes_keys(client, owner):
+    """Auch wenn keine Sitzung mehr offen ist; abgelaufene zählen nicht, die anderer bleiben."""
+    made = {uuid7(): (MIA, 1), uuid7(): (MIA, 1), uuid7(): (MIA, -1), uuid7(): (TOM, 1)}
+    try:
+        with owner.begin() as c:
+            for i, (m, days) in made.items():
+                c.execute(text("""INSERT INTO personal_key (id, member_id, name, rights, token_hash, expires_at)
+                                  VALUES (:i, :m, 'Pytest', '{read}', :h, now() + make_interval(days => :d))"""),
+                          {"i": i, "m": m, "h": str(i), "d": days})
+        with owner.begin() as c:
+            c.execute(text("UPDATE session SET revoked_at = now(), revoked_reason = 'admin' WHERE member_id = :m "
+                           "AND revoked_at IS NULL"), {"m": MIA})
+        for m, n in ((MIA, 2), (TOM, 1)):
+            name = one(owner, "SELECT display_name FROM member WHERE id = :m", m=m).display_name
+            listed = client.get("/api/v1/admin/members", params={"q": name}, headers=auth(ADA)).json()["members"]
+            assert [x["keys"] for x in listed if x["id"] == str(m)] == [n]
+        out = ok(cmd(client, ADA, "member.end_sessions", {"member_id": str(MIA)}))
+        assert (out["ended"], out["keys"]) == (0, 2)
+        with owner.connect() as c:
+            state = dict(c.execute(text("SELECT id, revoked_reason FROM personal_key WHERE id = ANY(:i)"),
+                                   {"i": list(made)}).all())
+        assert [state[i] for i in made] == ["club_admin", "club_admin", None, None]
+        after = one(owner, """SELECT after FROM audit_log WHERE action = 'member.end_sessions' AND target_id = :m
+                              ORDER BY at DESC LIMIT 1""", m=MIA).after
+        assert (after["sessions"], after["keys"]) == (0, 2)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM personal_key WHERE id = ANY(:i)"), {"i": list(made)})
+
+
 def test_end_sessions_stops_push(client, owner):
     """Ein verlorenes Handy zeigt danach keine Inhalte mehr: Mit den Sitzungen gehen die Abos, nur die dieser Person."""
     subs = {uuid7(): MIA, uuid7(): MIA, uuid7(): TOM}
