@@ -153,7 +153,7 @@ def test_no_mail_until_login(owner):
     now = datetime.now(UTC)
     d = SimpleNamespace(member_id=mid, created_at=now, channel="mail", rule_key="event_changed", tag=None,
                         command_id=None, target_url=None, message_id=None, occurrence_id=None, notification_id=None,
-                        conversation_id=None, only_if_unread=False, sent_at=None)
+                        conversation_id=None, only_if_unread=False, sent_at=None, plugin_id=None)
     with owner.connect() as c:
         assert delivery._precheck(c, d, now) != "never_logged_in"
         assert mid in digest._due(c, "weekly", "weekly:test", [mid])

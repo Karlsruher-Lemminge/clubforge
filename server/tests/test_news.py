@@ -499,7 +499,7 @@ def test_deleted_news_drops_deliveries_and_bells(client, owner):
         assert c.execute(text("SELECT count(*) FROM notification WHERE target_url = :u"), {"u": url}).scalar_one()
     d = SimpleNamespace(created_at=datetime.now(UTC), channel="push", member_id=MIA, rule_key="news_new",
                         target_url=url, message_id=None, only_if_unread=False, notification_id=None, command_id=None,
-                        sent_at=None)
+                        sent_at=None, plugin_id=None)
     with owner.connect() as c:
         assert _precheck(c, d, datetime.now(UTC)) is None
     ok(cmd(client, TOM, "news.delete", {"news_post_id": str(nid)}))
