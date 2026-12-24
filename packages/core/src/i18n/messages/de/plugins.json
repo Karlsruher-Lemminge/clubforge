@@ -3,7 +3,7 @@
   "hint": "Was Erweiterungen des Vereins über dich erfahren",
   "subtitle": "Hier siehst du, was die Plugins deines Vereins über dich erfahren und in deinem Namen tun dürfen. Du kannst das jederzeit widerrufen.",
   "none": "Dein Verein nutzt keine Plugins.",
-  "off": "abgeschaltet",
+  "off": "abgeschaltet oder nicht für dich freigegeben",
   "anonymous": "Dieses Plugin erfährt nicht, wer du bist.",
   "noGrants": "Du hast noch nichts freigegeben. Das Plugin fragt dich, wenn du es zum ersten Mal öffnest.",
   "noGrantsOff": "Du hast nichts freigegeben.",
@@ -57,7 +57,7 @@
   },
   "page": {
     "stolen": "Das Plugin wurde beendet. Es hat die Frage auf dem Bildschirm immer wieder gestört. Zugestimmt wurde nichts.",
-    "missing": "Diese Seite gibt es nicht, oder das Plugin ist abgeschaltet.",
+    "missing": "Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.",
     "unsupported": "Diese Seite kann die App noch nicht anzeigen.",
     "browserOnly": "Diese Seite gibt es nur im Browser. Öffne dazu die Webseite deines Vereins und melde dich dort an.",
     "link": "Diese Seite öffnet außerhalb von clubforge.",

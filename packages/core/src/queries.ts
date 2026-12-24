@@ -731,7 +731,7 @@ export const Q_CAN_EXPORT_PARTICIPANTS = `
 // ---------------------------------------------------------------- Integrationen (SPEC-plattform § 4.4)
 
 /**
- * Bausteine abgeschalteter Plugins bleiben im Sync; ausgeblendet wird nach `GET /plugins/off`, zuletzt gespeichert von
+ * Bausteine abgeschalteter und nicht freigegebener Plugins bleiben im Sync; ausgeblendet wird nach `GET /plugins/off`, zuletzt gespeichert von
  * `storePluginsOff`. Ohne gespeicherte Antwort (älterer Server) bleibt alles sichtbar.
  */
 const EXT_ON = `namespace NOT IN (SELECT value FROM json_each((SELECT body FROM server_answer WHERE id = '${PLUGINS_OFF}')))`;

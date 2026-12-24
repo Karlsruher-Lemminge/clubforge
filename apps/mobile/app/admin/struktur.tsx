@@ -2,7 +2,7 @@
  * Verwaltung › Struktur (F-ADM-01, F-ADM-02): Abteilungen benennen und sortieren, Abteilungs-Rudel festlegen,
  * Vereinsrollen anlegen, umbenennen und löschen. Rudel selbst legt man unter „Rudel“ an und archiviert sie dort.
  */
-import { cap, uuid7 } from '@clubforge/core';
+import { cap, manifestText, type ManifestText, uuid7 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -10,10 +10,11 @@ import { View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
 import { useI18n } from '../../src/i18n';
+import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronDown } from '../../src/ui/icons';
-import { Button, Chip, ConfirmButton, IconButton, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, Chip, IconButton, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Dept {
@@ -38,7 +39,8 @@ interface RudelRow {
 
 export default function AdminStructure() {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
+  const { auth } = useSession();
   const terms = useAllTerms();
   const a = useAdminAction();
   const { data: depts } = useQuery<Dept>('SELECT id, name, sort FROM department ORDER BY sort, name');
@@ -48,6 +50,13 @@ export default function AdminStructure() {
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [roleName, setRoleName] = useState('');
   const [roleEdit, setRoleEdit] = useState<Role | null>(null);
+  /** Rückfrage vor dem Löschen: Was die Rolle freigibt, weiß nur der Server */
+  const [inUse, setInUse] = useState<{ id: string; names: string[] } | null>(null);
+  const editRole = (r: Role | null) => (setInUse(null), setRoleEdit(r));
+  const askDelete = async (id: string) => {
+    const r = await a.wrap(() => auth.apiGet<{ plugins: { name: ManifestText }[]; personal: string[] }>(`/api/v1/admin/club-roles/${id}/access`));
+    if (r) setInUse({ id, names: [...r.plugins.map((p) => manifestText(p.name, locale)), ...r.personal.map((x) => tr(`admin.access.target.${x.replace('personal:', '')}`))] });
+  };
 
   const move = (i: number, d: -1 | 1) => {
     const ids = depts.map((x) => x.id);
@@ -106,7 +115,7 @@ export default function AdminStructure() {
           </Section>
         </View>
 
-        <View style={{ flexGrow: 1, flexBasis: 380, minWidth: 0 }}>
+        <View style={{ flexGrow: 1, flexBasis: 340, minWidth: 0 }}>
           <Section title={tr('admin.structure.assign', { groups: cap(terms.group.other), departments: D.other })} testID="department-rudel">
             <View style={{ gap: 12 }}>
               <Hint>{tr('admin.structure.assignHint', { group: terms.group.one, department: D.one, deptGen: D.the.gen })}</Hint>
@@ -158,7 +167,7 @@ export default function AdminStructure() {
                       <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
                       {r.description ? <Text style={{ fontSize: FS.sm, color: t.muted }} numberOfLines={isOpen ? undefined : 2}>{r.description}</Text> : null}
                     </View>
-                    <Button testID={`role-open-${r.id}`} kind="secondary" label={isOpen ? tr('admin.structure.close') : tr('admin.structure.edit')} onPress={() => setRoleEdit(isOpen ? null : r)} />
+                    <Button testID={`role-open-${r.id}`} kind="secondary" label={isOpen ? tr('admin.structure.close') : tr('admin.structure.edit')} onPress={() => editRole(isOpen ? null : r)} />
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     <Tag tone={r.show_in_profile ? 'chip' : 'outline'} label={r.show_in_profile ? tr('admin.structure.visible') : tr('admin.structure.hidden')} />
@@ -181,12 +190,29 @@ export default function AdminStructure() {
                           onPress={() =>
                             void a
                               .run('club_role.update', { id: roleEdit.id, name: roleEdit.name.trim(), description: roleEdit.description || null, show_in_profile: !!roleEdit.show_in_profile, may_send_important: !!roleEdit.may_send_important }, tr('admin.structure.roleSaved'))
-                              .then((res) => res && setRoleEdit(null))
+                              .then((res) => res && editRole(null))
                           }
                         />
-                        <Button kind="secondary" label={tr('common.cancel')} onPress={() => setRoleEdit(null)} />
-                        <ConfirmButton testID="role-delete" label={tr('admin.structure.deleteRole')} confirm={tr('admin.structure.deleteRoleConfirm')} disabled={a.busy} onPress={() => void a.run('club_role.delete', { id: roleEdit.id }, tr('admin.structure.roleDeleted')).then((res) => res && setRoleEdit(null))} />
+                        <Button kind="secondary" label={tr('common.cancel')} onPress={() => editRole(null)} />
+                        {inUse ? null : <Button testID="role-delete" kind="ghost" color={t.danger} label={tr('admin.structure.deleteRole')} disabled={a.busy} onPress={() => void askDelete(roleEdit.id)} />}
                       </View>
+                      {inUse?.id === roleEdit.id ? (
+                        <View testID="role-delete-ask" accessibilityRole="alert" style={{ gap: 8 }}>
+                          {inUse.names.length ? (
+                            <>
+                              <Text style={{ fontSize: FS.md, color: t.text }}>{tr('admin.structure.roleGrants')}</Text>
+                              {inUse.names.map((n) => (
+                                <Text key={n} style={{ fontSize: FS.md, color: t.text }}>{`• ${n}`}</Text>
+                              ))}
+                              <Hint>{tr('admin.structure.roleGrantsHelp')}</Hint>
+                            </>
+                          ) : null}
+                          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                            <Button testID="role-delete-confirm" kind="danger" label={tr('admin.structure.deleteRoleConfirm')} disabled={a.busy} onPress={() => void a.run('club_role.delete', { id: roleEdit.id }, tr('admin.structure.roleDeleted')).then((res) => res && editRole(null))} />
+                            <Button testID="role-delete-cancel" kind="ghost" label={tr('common.cancel')} onPress={() => setInUse(null)} />
+                          </View>
+                        </View>
+                      ) : null}
                     </View>
                   ) : null}
                 </View>

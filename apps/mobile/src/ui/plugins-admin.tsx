@@ -8,6 +8,7 @@ import {
   dateLocale,
   fmtDayLong,
   manifestText,
+  pluginAccessHints,
   pluginChoice,
   type PluginChoice,
   pluginFacts,
@@ -32,7 +33,7 @@ import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useI18n } from '../i18n';
 import { useSession } from '../session';
-import { Q_OPEN_GROUPS } from './access-picker';
+import { AccessPicker, Q_OPEN_GROUPS } from './access-picker';
 import { type AdminAction, Hint } from './admin';
 import { MemberPicker } from './event-form';
 import { FS } from './fonts';
@@ -392,7 +393,27 @@ function Configure({ p, m, data, busy, onSave }: { p: AdminPlugin; m: PluginMani
   );
 }
 
-/** Rechte, Verbindungen, Rollen, Gruppen und Adresse: beim Freigeben und später dieselben Felder */
+/** Wie viele Personen eine Auswahl umfasst, die noch nicht gespeichert ist; `null`, bis der Server geantwortet hat */
+function usePeople(access: PluginChoice['access'] | null): number | null {
+  const { auth } = useSession();
+  const [people, setPeople] = useState<number | null>(null);
+  const body = access && JSON.stringify(access);
+  useEffect(() => {
+    setPeople(null);
+    if (!body) return;
+    let current = true;
+    auth
+      .apiSend<{ people: number }>('POST', '/api/v1/admin/access/count', JSON.parse(body))
+      .then((r) => current && setPeople(r.people))
+      .catch(() => undefined); // nur ein Hinweis; ob die Auswahl gilt, sagt das Speichern
+    return () => {
+      current = false;
+    };
+  }, [auth, body]);
+  return people;
+}
+
+/** Freigabe, Rechte, Verbindungen, Rollen, Gruppen und Adresse: beim Freigeben und später dieselben Felder */
 function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m: PluginManifest; data: PluginOverview; choice: PluginChoice; onChange: (c: PluginChoice) => void; slug: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -405,8 +426,18 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
   const events = useAllTerms().event.other;
   const move = pluginServiceMove(p, m, choice.service_url);
   const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const people = usePeople(m.identity === 'none' ? choice.access : null);
   return (
     <>
+      <View style={{ gap: 10 }}>
+        <SubHead>{tr('admin.plugins.access')}</SubHead>
+        <AccessPicker testID={`plugin-access-${slug}`} value={choice.access} onChange={(access) => onChange({ ...choice, access })} />
+        {pluginAccessHints(m, choice.access, people).map((h) => (
+          <Hint key={h} testID={`plugin-access-${h}-${slug}`}>
+            {tr(`admin.plugins.accessHelp.${h}`, { count: people ?? 0 })}
+          </Hint>
+        ))}
+      </View>
       <View style={{ gap: 10 }}>
         <SubHead>{tr('admin.plugins.rights')}</SubHead>
         <View testID={`plugin-forward-${slug}`} style={[styles.forward, { borderColor: t.signal, backgroundColor: t.surface }]}>

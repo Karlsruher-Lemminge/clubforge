@@ -1,5 +1,5 @@
 /**
- * Welche Plugins abgeschaltet sind (`GET /plugins/off`): Ihre Bausteine bleiben im Sync, die Abfragen `Q_EXT_*` blenden
+ * Welche Plugins abgeschaltet oder für die Person nicht freigegeben sind (`GET /plugins/off`): Ihre Bausteine bleiben im Sync, die Abfragen `Q_EXT_*` blenden
  * sie nach der gemerkten Antwort aus. Gefragt wird, wo Bausteine stehen: beim Öffnen, bei neuer Verbindung und wenn die
  * App wieder vorn ist.
  */
