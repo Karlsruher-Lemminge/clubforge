@@ -16,7 +16,7 @@ import time
 from contextlib import nullcontext
 from http.client import HTTPConnection
 from types import SimpleNamespace
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import httpx
@@ -53,7 +53,18 @@ from .test_attachments import (  # noqa: F401
     upload,
     wait_for,
 )
-from .test_chats import _cleanup, channel_of, cmd, code, ok, one, rudel, send, wait_dispatched  # noqa: F401
+from .test_chats import (  # noqa: F401
+    _cleanup,
+    channel_of,
+    cmd,
+    code,
+    new_dm,
+    ok,
+    one,
+    rudel,
+    send,
+    wait_dispatched,
+)
 from .test_content import approval, dismiss, sees, state, waiting  # noqa: F401
 from .test_news import create as create_news
 
@@ -573,16 +584,21 @@ def test_reported_video(client, owner, rudel, stack, small, reporter):
 # ---------------------------------------------------------------- Ausgeblendet: gemeldet oder noch nicht freigegeben
 
 
-def fake_video(client, owner, who: UUID, mid: UUID, status: str = "ok") -> UUID:
-    """Video an einer Nachricht wie nach dem Umwandeln, ohne den Dienst; die Objekte in S3 sind nur Platzhalter."""
-    fid, aid = fake_file(owner, who), uuid7()
+def fake_clip(owner, who: UUID, status: str = "ok") -> UUID:
+    """Datei wie nach dem Umwandeln, ohne den Dienst; die Objekte in S3 sind nur Platzhalter."""
+    fid = fake_file(owner, who)
     for variant, data, mime in (("full", b"0123456789", "video/mp4"), ("preview", b"RIFF0000WEBP", "image/webp")):
         Client().put(files.object_key(fid, variant), data, mime)
     with owner.begin() as c:
         c.execute(text("""UPDATE file SET kind = 'video', mime = 'video/mp4', name = 'geheim.mp4', video_status = :s,
                             variants = '["full", "preview"]', width = 320, height = 180, duration_ms = 3000
                           WHERE id = :f"""), {"f": fid, "s": status})
-    ok(add(client, who, fid, "message", mid, aid))
+    return fid
+
+
+def fake_video(client, owner, who: UUID, mid: UUID, status: str = "ok") -> UUID:
+    aid = uuid7()
+    ok(add(client, who, fake_clip(owner, who, status), "message", mid, aid))
     REPORTED.append(aid)  # räumt auch Ereignisse und Protokoll ab
     with owner.begin() as c:  # sonst trägt sie der Worker nach dem Umwandeln ein
         c.execute(text("UPDATE attachment SET duration_ms = 3000 WHERE id = :a"), {"a": aid})
@@ -636,6 +652,72 @@ def test_reported_video_is_hidden(client, owner, api_engine, rudel, s3, reporter
     assert synced_row(MIA, aid, "ok")["name"] == "geheim.mp4"
 
 
+def found(client, who: UUID, aid: UUID) -> dict | None:
+    """Treffer der Suche nach dem Dateinamen."""
+    r = client.get("/api/v1/search", params={"q": "geheim", "types": "file", "limit": 50},
+                   headers={"Authorization": f"Bearer {token_for(who)}"})
+    assert r.status_code == 200, r.text
+    return next((h for h in r.json()["hits"] if h["id"] == str(aid)), None)
+
+
+def test_uploader_sees_no_difference_after_a_report(client, owner, rudel, s3, reporter):
+    """Kachel, Abspielen, Herunterladen und Suche: gemeldet genau wie vorher."""
+    aid = fake_video(client, owner, OLE, message(client, OLE, channel_of(owner, rudel), "Abfahrt"))
+
+    def view(state_: str) -> dict:
+        out: dict = {"suche": found(client, OLE, aid)}
+        for name, params in (("spielen", {}), ("standbild", {"variant": "preview"}), ("laden", {"download": True})):
+            r = file_url(client, OLE, aid, **params)
+            assert r.status_code == 200, r.text
+            got = fetch(client, r.json()["url"])
+            query = {k: v for k, v in parse_qs(urlsplit(r.json()["url"]).query).items()
+                     if k in ("f", "v", "d", "n", "h")}
+            headers = {k: v for k, v in got.headers.items() if k.startswith("content") or k == "accept-ranges"}
+            out[name] = (got.status_code, got.content, query, headers)
+        row = synced_row(OLE, aid, state_)
+        return {**out, "kachel": {k: row.get(k) for k in (HELD_COLUMNS | HELD_VIDEO_COLUMNS) - {"review_state"}}}
+
+    before = view("ok")
+    assert before["spielen"][:2] == (200, b"0123456789") and before["kachel"]["duration_ms"] == 3000
+    assert before["suche"]["title"] == "Video" and "geheim" not in json.dumps(before["suche"])
+    ok(report(client, reporter, aid))
+    assert state(owner, aid) == "reported"
+    assert view("reported") == before
+
+
+def test_others_get_only_the_placeholder_columns(client, owner, rudel, s3, reporter):
+    """Bei Videos zusätzlich Stand, Dauer und Maße, bei Bildern nichts davon; die Suche findet beide nicht."""
+    mid, photo = message(client, OLE, channel_of(owner, rudel), "beides"), uuid7()
+    video = fake_video(client, owner, OLE, mid)
+    ok(add(client, OLE, fake_file(owner, OLE, "image"), "message", mid, photo))
+    assert found(client, MIA, video)["title"] == "Video"
+    ok(report(client, reporter, mid, "message"))
+    for who in (MIA, TOM):
+        assert set(synced_row(who, video, "reported")) == HELD_COLUMNS | HELD_VIDEO_COLUMNS
+        assert set(synced_row(who, photo, "reported")) == HELD_COLUMNS
+        assert found(client, who, video) is None
+        for variant in ("full", "preview"):
+            assert file_url(client, who, video, variant=variant).status_code == 404
+
+
+def test_notifications_never_name_the_file(client, owner, s3):
+    """Glocke, Push und Mail nennen ein Video ohne Text nur „Video“."""
+    conv, r = new_dm(client, OLE, [MIA, TOM])
+    ok(r)
+    mid = uuid7()
+    clip = {"id": str(uuid7()), "file_id": str(fake_clip(owner, OLE))}
+    ok(cmd(client, OLE, "message.send", {"id": str(mid), "conversation_id": str(conv), "body": "",
+                                         "attachments": [clip]}))
+    wait_dispatched(owner, mid)
+    with owner.connect() as c:
+        rows = c.execute(text("""SELECT 'glocke' AS way, to_jsonb(n)::text AS t FROM notification n
+                                 WHERE message_id = :m
+                                 UNION ALL SELECT channel, to_jsonb(d)::text FROM notification_delivery d
+                                 WHERE message_id = :m"""), {"m": mid}).all()
+    assert {"glocke", "push"} <= {r.way for r in rows}
+    assert all("🎬 Video" in r.t and "geheim" not in r.t for r in rows)
+
+
 def test_report_of_the_message_hides_its_video(client, owner, rudel, s3, reporter):
     mid = message(client, OLE, channel_of(owner, rudel), "mit Video")
     aid = fake_video(client, owner, OLE, mid)
@@ -662,6 +744,9 @@ def test_videos_wait_for_approval(client, owner, api_engine, rudel, s3, approval
         assert (entry()["kind"], entry()["status"], entry()["url"]) == ("video", "pending", None)
         r = cmd(client, TOM, "image.approve", {"attachment_id": str(aid)})
         assert code(r) == "video_not_ready" and state(owner, aid) == "pending"
+        with api_engine.begin() as c:  # auch die Datenbank lässt es nicht zu
+            c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(TOM)})
+            assert c.execute(text("SELECT cf_decide_image(:a, true)"), {"a": aid}).scalar_one() is False
         with owner.begin() as c:
             for t, col in (("file", "file_id"), ("attachment", "id")):
                 c.execute(text(f"""UPDATE {t} SET video_status = 'ok'
@@ -684,6 +769,28 @@ def test_videos_wait_for_approval(client, owner, api_engine, rudel, s3, approval
         other = fake_video(client, owner, OLE, message(client, OLE, channel_of(owner, rudel), "abgelehnt"), "pending")
         ok(cmd(client, TOM, "image.reject", {"attachment_id": str(other), "reason": "Pytest"}))
         assert attachment(owner, other) is None and str(other) not in waiting(client, TOM)
+
+
+@pytest.mark.parametrize("status", ["failed", "too_long"])
+def test_failed_conversion_leaves_the_approval_list(client, owner, rudel, s3, approval, reporter, status):
+    """Ohne Video gibt es nichts freizugeben: Der Eintrag verschwindet, alle sehen den Grund, niemand bekommt eine
+    Datei. Ist die Nachricht gemeldet, bleibt das Video ausgeblendet."""
+    with owner.begin() as lock:  # der Worker des Stacks nimmt sich solange kein Video
+        lock.execute(text("SELECT pg_advisory_xact_lock(hashtext('video_claim'))"))
+        mids = [message(client, OLE, channel_of(owner, rudel), t) for t in ("scheitert", "scheitert gemeldet")]
+        plain, reported = (fake_video(client, owner, OLE, m, "pending") for m in mids)
+        ok(report(client, reporter, mids[1], "message"))
+        assert {str(plain), str(reported)} <= waiting(client, TOM)
+        with owner.begin() as c:
+            for aid in (plain, reported):
+                fid = attachment(owner, aid).file_id
+                c.execute(text("UPDATE file SET video_status = 'converting' WHERE id = :f"), {"f": fid})
+                assert videos._settle(c, fid, status)
+    assert not {str(plain), str(reported)} & waiting(client, TOM)
+    assert (state(owner, plain), state(owner, reported)) == ("ok", "reported")
+    assert synced_row(MIA, plain, "ok")["video_status"] == status
+    assert file_url(client, MIA, plain).status_code == 409 and file_url(client, MIA, reported).status_code == 404
+    assert cmd(client, TOM, "image.approve", {"attachment_id": str(plain)}).status_code == 404
 
 
 def test_only_images_and_videos_can_be_held(client, owner, rudel, s3):

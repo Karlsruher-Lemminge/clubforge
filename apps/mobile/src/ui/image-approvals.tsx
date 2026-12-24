@@ -64,11 +64,11 @@ export function ImageApprovals({ rudelId }: { rudelId?: string }) {
             {i.kind === 'video' ? (
               i.url ? (
                 <View style={{ width: '100%', maxWidth: 480, aspectRatio: 16 / 9 }}>
-                  <VideoPlayer url={i.url} name={i.name} testID="approval-video" />
+                  <VideoPlayer url={i.url} name={tr('attachments.video.name')} testID="approval-video" />
                 </View>
               ) : (
                 <Text testID="approval-video-state" style={{ fontSize: FS.sm, color: t.muted }}>
-                  🎬 {i.name} · {tr(i.status === 'pending' ? 'attachments.video.converting' : i.status === 'too_long' ? 'attachments.video.tooLong' : 'attachments.video.failed')}
+                  🎬 {tr('attachments.video.converting')}
                 </Text>
               )
             ) : i.url ? <Image source={{ uri: i.url }} style={{ width: '100%', maxWidth: 360, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={i.name} /> : null}

@@ -101,6 +101,19 @@ test('Chat: Tom schickt ein Video, Mia spielt es ab und meldet es; ausgeblendet 
   const done = await row();
   expect([Math.round(done.duration_ms / 1000), done.width]).toEqual([3, 320]); // Tonspur etwas länger als das Bild
 
+  // Die Suche findet es über den Dateinamen, nennt ihn aber nicht
+  const hit = async () => {
+    await tom.page.goto('/suche');
+    await tom.page.getByTestId('search-input').fill(`E2E-${stamp}`);
+    const row = tom.page.getByTestId('search-hit-file').first();
+    await expect(row).toContainText('0:03', { timeout: 60_000 });
+    return row.innerText();
+  };
+  const hitBefore = await hit();
+  expect(hitBefore).toContain('Video');
+  expect(hitBefore).not.toContain(String(stamp));
+  await openChannel(tom.page, RUDEL);
+
   const mia = await openApp(browser, 'mia');
   await openChats(mia.page);
   await expect(chatByTitle(mia.page, RUDEL).getByTestId('chat-preview')).toContainText('Tom: 🎬 Video', { timeout: 60_000 });
@@ -144,6 +157,10 @@ test('Chat: Tom schickt ein Video, Mia spielt es ab und meldet es; ausgeblendet 
   await expect(tom.page.getByTestId('video-viewer').getByTestId('video-player')).toBeVisible();
   expect((await own).headers()['content-type']).toBe('video/mp4');
   await expect(tom.page.getByTestId('video-viewer')).not.toContainText(`E2E-${stamp}`);
+  const download = tom.page.waitForEvent('download');
+  await tom.page.getByTestId('image-viewer-download').click();
+  expect((await download).suggestedFilename()).toBe(`E2E-${stamp}.mp4`);
+  expect(await hit()).toBe(hitBefore);
   await ownerSql(`DELETE FROM report WHERE target_id = $1`, [done.id]);
   await expect(oles).toBeVisible({ timeout: 60_000 });
   for (const s of [tom, mia, ole]) await s.ctx.close();
