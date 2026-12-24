@@ -140,6 +140,7 @@ test('Anmeldewege: Ein Konto verknüpfen geht erst nach einer neuen Anmeldung', 
     await expect(p).toHaveURL(/\/profil\/anmeldewege/);
     await expect(p.getByTestId(`identity-link-${id}`)).toBeVisible();
     await expect(p.getByTestId('identities-sign-in')).toHaveCount(0);
+    await expect(p.getByTestId('identities-error')).toHaveCount(0); // die alte Meldung ist erledigt
   } finally {
     await ownerSql('DELETE FROM auth_provider WHERE id = $1', [id]);
     await a.ctx.close();

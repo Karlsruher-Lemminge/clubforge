@@ -67,7 +67,9 @@ async function endSession(member?: string): Promise<void> {
 
 /** Nach einem Fehler steht die Fehlerseite in der Adresse: dorthin soll der Login nicht zurückführen. */
 function nextPath(): string {
-  const here = window.location.pathname + window.location.search;
+  const query = new URLSearchParams(window.location.search);
+  query.delete('fehler'); // die Meldung gilt dem Versuch davor
+  const here = window.location.pathname + (query.size ? `?${query}` : '');
   return window.location.pathname.startsWith('/anmelden') ? '/' : here;
 }
 

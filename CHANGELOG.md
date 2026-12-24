@@ -41,7 +41,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Anmeldewege:** Ein weiteres Konto verknüpfen geht nur noch mit einer Anmeldung, die höchstens 10 Minuten alt ist. Über
   jeden verknüpften oder entfernten Anmeldeweg kommen eine Mail, die sich nicht abbestellen lässt, und ein Eintrag in der
   Glocke. Das betrifft auch 0.8.0 und älter: Bitte den Server aktualisieren. In Apps bis 0.8.0 erscheint beim Verknüpfen
-  höchstens kurz ein Hinweis; dort hilft es, sich ab- und wieder anzumelden oder die App zu aktualisieren.
+  höchstens kurz ein Hinweis; dort hilft es, sich ab- und wieder anzumelden (fragt der Anbieter dabei nicht
+  neu, mit dem Link per Mail) oder die App zu aktualisieren.
 - **Alle Sitzungen beenden** in der Verwaltung widerruft auch die Keys der Person für Programme; der Knopf nennt ihre Zahl.
 
 ### Behoben
