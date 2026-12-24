@@ -24,7 +24,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from clubforge import club_config, files, videoconv, videos
+from clubforge import club_config, files, mail, videoconv, videos
 from clubforge.authz import HELD_COLUMNS, HELD_VIDEO_COLUMNS
 from clubforge.errors import Problem
 from clubforge.ids import uuid7
@@ -715,21 +715,25 @@ def test_others_get_only_the_placeholder_columns(client, owner, rudel, s3, repor
 
 
 def test_notifications_never_name_the_file(client, owner, s3):
-    """Glocke, Push und Mail nennen ein Video ohne Text nur „Video“."""
+    """Glocke, Push und Mail nennen ein Video ohne Text nur „Video“; hier als Antwort, sonst gäbe es keine Glocke."""
     conv, r = new_dm(client, OLE, [MIA, TOM])
     ok(r)
-    mid = uuid7()
+    first, mid = message(client, MIA, conv, "Zeig mal"), uuid7()
     clip = {"id": str(uuid7()), "file_id": str(fake_clip(owner, OLE))}
     ok(cmd(client, OLE, "message.send", {"id": str(mid), "conversation_id": str(conv), "body": "",
-                                         "attachments": [clip]}))
-    wait_dispatched(owner, mid)
+                                         "reply_to_id": str(first), "attachments": [clip]}))
+    wait_dispatched(owner, conv)
     with owner.connect() as c:
-        rows = c.execute(text("""SELECT 'glocke' AS way, to_jsonb(n)::text AS t FROM notification n
+        rows = c.execute(text("""SELECT 'glocke' AS way, title, body, to_jsonb(n)::text AS t FROM notification n
                                  WHERE message_id = :m
-                                 UNION ALL SELECT channel, to_jsonb(d)::text FROM notification_delivery d
+                                 UNION ALL SELECT channel, title, body, to_jsonb(d)::text FROM notification_delivery d
                                  WHERE message_id = :m"""), {"m": mid}).all()
     assert {"glocke", "push"} <= {r.way for r in rows}
-    assert all("🎬 Video" in r.t and "geheim" not in r.t for r in rows)
+    assert all(r.body == "🎬 Video" and "geheim" not in r.t for r in rows)
+    m = mail.build_mail(to="mia@example.org", member_id=MIA, rule_key="mention", title=rows[0].title, body=rows[0].body,
+                        target_url=f"/chats/{conv}")
+    text_ = m.get_body(("plain",)).get_content()
+    assert "🎬 Video" in text_ and "geheim" not in str(m["Subject"]) + text_
 
 
 def test_report_of_the_message_hides_its_video(client, owner, rudel, s3, reporter):
