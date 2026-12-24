@@ -72,18 +72,6 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
   muss bauen, wenn `apps/mobile` oder `packages/core` betroffen sind.
 
-## Tests auf GitHub
-
-Actions-Minuten sind knapp. Bei jedem Push in einen Pull Request laufen nur die schnellen Prüfungen, die Server-Tests nicht
-([docs/ci.md](docs/ci.md)).
-
-- **Vor dem Mergen** das Label `server-tests` setzen, wenn der Pull Request Server, Betrieb, `Dockerfile` oder Sync ändert
-  (`gh pr edit <nr> --add-label server-tests`, 20 bis 30 Minuten). Erst wenn alles fertig und lokal grün ist, nicht zum
-  Ausprobieren. Nie mergen, solange der Lauf fehlt, läuft oder rot ist.
-- Der Lauf gilt nur für seinen Commit. Nach einem weiteren Push das Label entfernen und neu setzen.
-- **Vor einem Release** den Workflow `full` auf `main` starten (Server- und Oberflächentests, 60 bis 90 Minuten) und danach nichts
-  mehr auf `main` bringen. Ohne grünen Lauf auf genau diesem Commit baut `release.yml` keine Images.
-
 ## Versionen
 
 - Quelle ist `VERSION`. Nie einzelne Dateien von Hand umnummerieren: `scripts/set-version.sh <x.y.z>`, danach
@@ -368,6 +356,9 @@ Actions-Minuten sind knapp. Bei jedem Push in einen Pull Request laufen nur die 
   in `member_email`, wenn der Weg `link_by_email` hat; mehrere aktive Treffer sind `member_conflict`. Die
   Mitgliederquelle schreibt `origin = source` (`member_sync.sync_identities`, `identity_fields`), Admins `admin`
   (Konflikt auflösen), die Person selbst `login` (Ich › Anmeldewege).
+- Was den Zugang dauerhaft erweitert (Key, Anmeldeweg verknüpfen), ruft `auth.require_fresh_login(conn, session_id)` auf, bei
+  mehreren Schritten beim Start und beim Abschluss; nicht selbst nachbauen. In der App führt `ui/sign-in-again.tsx` durch
+  die neue Anmeldung. `session.idp_auth_at` ist das `auth_time` des Anbieters (Migration `0057`).
 - Link per Mail (`login_email.py`): `/auth/email/start` antwortet immer gleich (`202`), Grenzen zählen jede Anfrage
   (`login_attempt`), Token und Code nur gehasht, GET auf den Link zeigt nur eine Bestätigung, erst POST meldet an. Neue
   Rückleitungen nur lokal (`next`) bzw. auf die eigene App-Adresse. Notzugang: `python -m clubforge.admin login-link`
@@ -682,14 +673,14 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 Actions-Minuten sind knapp, deshalb laufen die teuren Tests nur auf Zuruf ([docs/ci.md](docs/ci.md)):
 
 - Ein Push in einen Pull Request startet nur die schnellen Prüfungen (`checks`, `app`). Selten pushen, vorher lokal testen.
-- **Vor dem Mergen das Label `server-tests` setzen**, wenn sich Server, Betrieb, `Dockerfile` oder Sync ändern, und den grünen
-  Lauf abwarten (20 bis 30 Minuten). GitHub erzwingt das nicht: Ohne Label sieht der Pull Request grün aus, obwohl die
-  Server-Tests nie liefen.
+- **Vor dem Mergen das Label `server-tests` setzen**, wenn sich Server, Betrieb, `Dockerfile` oder Sync ändern (20 bis 30
+  Minuten). Erst wenn alles fertig und lokal grün ist, nicht zum Ausprobieren. Reine Doku braucht das Label nicht.
+- **Nie mergen, solange der Lauf fehlt, läuft oder rot ist.** GitHub erzwingt das nicht: Ohne Label sieht der Pull Request
+  grün aus, obwohl die Server-Tests nie liefen.
 - Der Lauf gilt nur für den Commit, auf dem er lief. Nach einem weiteren Push das Label entfernen und neu setzen:
   `gh pr edit <nr> --remove-label server-tests && gh pr edit <nr> --add-label server-tests`.
-- Reine Doku braucht das Label nicht.
-- Vor einem Release `full` von Hand auf `main` starten (Server- und Oberflächentests); ohne grünen Lauf auf genau diesem
-  Commit baut `release.yml` keine Images.
+- **Vor einem Release** den Workflow `full` von Hand auf `main` starten (Server- und Oberflächentests, 60 bis 90 Minuten) und
+  danach nichts mehr auf `main` bringen. Ohne grünen Lauf auf genau diesem Commit baut `release.yml` keine Images.
 
 ## Commits
 
