@@ -111,7 +111,13 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
 - **Verknüpfen** (Ich › Anmeldewege): `POST /api/v1/me/identities/link {provider}` liefert eine Start-Adresse mit
   `link=<ticket>` (`login_ticket kind = link`, 10 min). Der Rückweg prüft die Regeln des Wegs (Domain, Pflichtangaben),
   nicht aber die Adresse, und legt `member_identity (origin = login)` für die angemeldete Person an; gehört die
-  Kennung schon jemand anderem: `identity_taken`.
+  Kennung schon jemand anderem: `identity_taken`. Start und Rückweg verlangen eine frische Anmeldung derselben Sitzung
+  (`auth.require_fresh_login`, sonst `login_required`). Verknüpfen und Lösen stehen im Audit-Log und kommen als Glocke und
+  Pflichtmail. Fehler führen im Web zurück auf die Seite (`?fehler=<code>`).
+- **Frische Anmeldung:** Sitzung höchstens 10 Minuten alt und, falls der Anbieter `auth_time` liefert, auch dieses. Mit
+  `fresh=1` am Start bittet clubforge um `prompt=login` und `max_age`. Ohne `auth_time` zählt nur die Sitzung.
+  Das gilt auch für ältere Apps, die kein `fresh` schicken. Hat der Anbieter nicht neu gefragt, helfen: sich dort abmelden,
+  der Link per Mail oder die neue App.
 
 ### 4.2 Link per Mail
 

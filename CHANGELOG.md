@@ -19,6 +19,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Stelle im Chat. In Neuigkeiten und Terminen sind es deren Bilder.
 - **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.
 
+### Sicherheit
+- **Anmeldewege:** Ein weiteres Konto verknüpfen geht nur noch mit einer Anmeldung, die höchstens 10 Minuten alt ist; die App
+  führt durch die neue Anmeldung. Nennt der Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der. Über jeden
+  verknüpften oder entfernten Anmeldeweg kommen eine Mail, die sich nicht abbestellen lässt, und ein Eintrag in der
+  Glocke. Das betrifft auch 0.8.0 und älter: Bitte den Server aktualisieren. In Apps bis 0.8.0 erscheint beim Verknüpfen
+  höchstens kurz ein Hinweis. Dort hilft es, sich ab- und wieder anzumelden; fragt der Anbieter dabei nicht neu, sich
+  auch bei ihm abzumelden, den Link per Mail zu nehmen oder die App zu aktualisieren.
+
 ### Behoben
 - **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.
 

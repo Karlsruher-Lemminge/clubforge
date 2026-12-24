@@ -1094,3 +1094,20 @@ def data_export_ready(ctx: Ctx) -> Iterable[Notice]:
     yield Notice(ctx.aggregate_id, _L(loc, "notify.export_ready", "Datenexport bereit"),
                  _L(loc, "notify.export_body", "Dein Export liegt 48 Stunden zum Herunterladen bereit."),
                  "/profil/daten")
+
+
+def identity_changed(ctx: Ctx) -> Iterable[Notice]:
+    """An die Person selbst, wenn ein Anmeldeweg dazukommt oder wegfällt."""
+    loc, label = _loc(ctx, ctx.aggregate_id), ctx.payload.get("label", "")
+    if ctx.ev.type == "IdentityLinked":  # type: ignore[attr-defined]
+        title = _L(loc, "notify.identity_linked", "Neuer Anmeldeweg verknüpft")
+        body = _L(loc, "notify.identity_linked_body",
+                  "„{label}“ gehört jetzt zu deinem Konto: Wer sich dort anmeldet, kommt als du in die App. Warst du "
+                  "das nicht? Dann löse die Verknüpfung unter Ich › Anmeldewege und sag dem Verein Bescheid.",
+                  label=label)
+    else:
+        title = _L(loc, "notify.identity_unlinked", "Anmeldeweg entfernt")
+        body = _L(loc, "notify.identity_unlinked_body",
+                  "„{label}“ gehört nicht mehr zu deinem Konto. Warst du das nicht? Dann sag dem Verein Bescheid.",
+                  label=label)
+    yield Notice(ctx.aggregate_id, title, body, "/profil/anmeldewege")

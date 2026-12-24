@@ -22,5 +22,6 @@
   "goodbye_title": "Dein App-Konto ist gelöscht",
   "goodbye_body": "Dein Konto in der App ist jetzt gelöscht. Name, Profil und Adressen sind entfernt. Deine Mitgliedschaft im Verein ist davon nicht berührt. Willst du die App wieder nutzen, wende dich an den Verein.",
   "deletion_started_title": "App-Konto gelöscht, bis {day} wiederherstellbar",
-  "deletion_started_body": "Dein App-Konto wurde gelöscht ({when}). Du bist auf allen Geräten abgemeldet. Bis {day} kannst du es zurückholen: Melde dich in der App oder unter {url} an und wähle „Konto wiederherstellen“. Danach wird es endgültig gelöscht. Warst du das nicht? Dann stell das Konto wieder her und sag dem Verein Bescheid."
+  "deletion_started_body": "Dein App-Konto wurde gelöscht ({when}). Du bist auf allen Geräten abgemeldet. Bis {day} kannst du es zurückholen: Melde dich in der App oder unter {url} an und wähle „Konto wiederherstellen“. Danach wird es endgültig gelöscht. Warst du das nicht? Dann stell das Konto wieder her und sag dem Verein Bescheid.",
+  "forced_identity": "Mails über neue und entfernte Anmeldewege schützen dein Konto und lassen sich nicht abbestellen."
 }

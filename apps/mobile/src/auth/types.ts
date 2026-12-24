@@ -13,8 +13,8 @@ export interface AuthTarget {
 export interface AuthClient extends AuthProvider {
   /** Frisch vom Server: Besteht eine Sitzung, wem gehört sie und was darf sie? Nie das gemerkte Token (`getToken`). */
   restore(): Promise<AccessToken | null>;
-  /** Login über einen OIDC-Weg (Web: Weiterleitung, App: System-Browser, Einmal-Code mit PKCE). */
-  login(method: AuthMethod): Promise<AccessToken | null>;
+  /** Login über einen OIDC-Weg (Web: Weiterleitung, App: System-Browser, Einmal-Code mit PKCE). `fresh`: Der Anbieter soll neu fragen. */
+  login(method: AuthMethod, fresh?: boolean): Promise<AccessToken | null>;
   /** Link und Code per Mail anfordern (die Antwort sagt nie, ob die Adresse bekannt ist). */
   startEmail(email: string): Promise<void>;
   /** Code aus der Mail einlösen. */

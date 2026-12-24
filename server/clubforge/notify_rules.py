@@ -124,6 +124,10 @@ RULES: list[Rule] = [
          bell=True, recipients=r.problem_report),
     Rule("data_export_ready", "Datenexport bereit", "Verein", ("DataExportReady",), bell=True,
          recipients=r.data_export_ready),
+    # Wer es nicht selbst war, muss es auf jeden Fall erfahren
+    Rule("identity_changed", "Anmeldeweg verknüpft oder entfernt", "Verein", ("IdentityLinked", "IdentityUnlinked"),
+         mail=True, bell=True, mail_forced=True, to_actor=True,
+         hint="Die Mail kommt immer, auch wenn Mails abgeschaltet sind", recipients=r.identity_changed),
 ]
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.

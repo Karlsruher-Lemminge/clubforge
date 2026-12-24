@@ -73,6 +73,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('deletion_request', 'club', 'MG'),
   row('problem_report', 'club', 'G'),
   row('data_export_ready', 'club', 'G'),
+  { ...row('identity_changed', 'club', 'MG', true), forced: 'mail' },
 ];
 
 /** Abweichung einer Person je Kanal; undefined/null = Standard. */

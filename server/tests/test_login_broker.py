@@ -1,15 +1,18 @@
 """Login-Vermittlung mit OIDC-Anbieter (SPEC-anmeldung § 3, § 4.1): Web, App mit Einmal-Code, Regeln, Verknüpfen.
 
 Die Anwendung läuft im Testprozess (TestClient), der Anbieter ist nachgebaut: Discovery, Schlüssel und Token-Endpunkt
-sind ersetzt, das ID-Token signiert ein eigener Schlüssel. Datenbank wie im Stack (Eigentümer-Rolle)."""
+sind ersetzt, das ID-Token signiert ein eigener Schlüssel. Datenbank wie im Stack (Rolle cf_api)."""
 
 import base64
 import dataclasses
 import hashlib
+import json
 import secrets
 import time
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 import jwt
 import pytest
@@ -17,13 +20,22 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from clubforge import db
 from clubforge import login_broker as lb
+from clubforge.auth import Principal, create_session, fresh_login, issue_access_token, login_age
 from clubforge.config import settings
+from clubforge.ids import uuid7
 from clubforge.main import app
 
+from . import test_privacy as privacy
 from .conftest import PERSONAS
+from .test_chats import wait_dispatched
+from .test_delivery import mailpit
+from .test_login_email import mail_to
+from .test_privacy import make_member, q
 
-MIA, ADA = PERSONAS["mia"], PERSONAS["ada"]
+MIA = PERSONAS["mia"]
+_cleanup = privacy._cleanup
 ISSUER = "https://idp.example.org"
 PID = "pytest-idp"
 
@@ -66,7 +78,14 @@ def idp(owner, monkeypatch):
 
 
 @pytest.fixture
-def http():
+def paula(owner) -> UUID:
+    return make_member(owner, "anmeldeweg")
+
+
+@pytest.fixture
+def http(api_engine, monkeypatch):
+    """Rechte wie im Betrieb: `db.tx` verbindet im Testprozess sonst als Eigentümer, also ohne RLS."""
+    monkeypatch.setattr(db, "engine", api_engine)
     return TestClient(app, base_url="https://testserver")
 
 
@@ -85,6 +104,18 @@ def flow(http, idp, **start) -> object:
 def pkce() -> tuple[str, str]:
     verifier = secrets.token_urlsafe(48)
     return verifier, base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+
+
+@pytest.mark.parametrize("own,start,sent", [
+    ({}, {}, None), ({}, {"fresh": "1"}, "login"), ({"prompt": "select_account"}, {"fresh": "1"}, "select_account"),
+    ({"prompt": "select_account"}, {}, "select_account")])
+def test_a_fresh_login_asks_the_provider_to_prompt(http, idp, owner, own, start, sent):
+    with owner.begin() as c:
+        c.execute(text("UPDATE auth_provider SET extra_params = CAST(:x AS jsonb) WHERE id = :p"),
+                  {"x": json.dumps(own), "p": PID})
+    lb.invalidate_cache()
+    r = http.get(f"/api/v1/auth/oidc/{PID}/start", params=start, follow_redirects=False)
+    assert parse_qs(urlsplit(r.headers["location"]).query).get("prompt") == (sent and [sent])
 
 
 def test_web_login_sets_session_and_links_identity(http, idp, owner):
@@ -172,17 +203,132 @@ def test_id_token_is_used_once_and_must_match_nonce(http, idp, monkeypatch):
     assert r.headers["location"] == "/anmelden?fehler=invalid_id_token"
 
 
-def test_link_identity_from_profile(http, idp, owner):
-    raw = lb.create_link_ticket(ADA, PID)
-    r = flow(http, idp, client="web", link=raw, next="/profil/anmeldewege")
-    assert r.headers["location"] == "/profil/anmeldewege"
+# ---------------------------------------------------------------- Frische Anmeldung und Verknüpfen
+
+
+def bearer(member: UUID, sid: UUID) -> dict:
+    return {"Authorization": f"Bearer {issue_access_token(Principal(member, sid))[0]}"}
+
+
+def newest(owner, member: UUID) -> tuple[UUID, datetime | None]:
+    return q(owner, "SELECT id, idp_auth_at FROM session WHERE member_id = :m ORDER BY id DESC LIMIT 1", m=member)[0]
+
+
+def link(http, member: UUID, sid: UUID, **body):
+    return http.post("/api/v1/me/identities/link", json={"provider": PID, **body}, headers=bearer(member, sid))
+
+
+def finish_link(http, idp, r):
+    assert r.status_code == 200, r.text
+    return flow(http, idp, **{k: v[0] for k, v in parse_qs(urlsplit(r.json()["url"]).query).items()})
+
+
+def linked(owner, member: UUID) -> list[str]:
+    return [r[0] for r in q(owner, "SELECT subject FROM member_identity WHERE provider = :p AND member_id = :m",
+                            p=PID, m=member)]
+
+
+@pytest.mark.parametrize("own", [{}, {"max_age": "86400"}])
+def test_a_fresh_login_limits_the_age_at_the_provider(http, idp, owner, own):
+    with owner.begin() as c:
+        c.execute(text("UPDATE auth_provider SET extra_params = CAST(:x AS jsonb) WHERE id = :p"),
+                  {"x": json.dumps(own), "p": PID})
+    lb.invalidate_cache()
+    for start, sent in (({"fresh": "1"}, ["60"]), ({}, [own["max_age"]] if own else None)):
+        r = http.get(f"/api/v1/auth/oidc/{PID}/start", params=start, follow_redirects=False)
+        assert parse_qs(urlsplit(r.headers["location"]).query).get("max_age") == sent
+
+
+@pytest.mark.parametrize("kind", ["web", "native"])
+@pytest.mark.parametrize("ago,age", [(None, "fresh"), (0, "fresh"), (540, "fresh"), (660, "provider"),
+                                     (-3600, "fresh"), ("gestern", "fresh"), (True, "fresh"), (-1e300, "fresh")])
+def test_auth_time_counts_when_the_provider_sends_it(http, idp, owner, kind, ago, age):
+    real = type(ago) in (int, float)
+    if ago is not None:
+        idp.claims = {"auth_time": time.time() - ago if real else ago}
+    if kind == "web":
+        assert flow(http, idp, client="web").headers["location"] == "/"
+    else:
+        verifier, challenge = pkce()
+        r = flow(http, idp, client="native", challenge=challenge, state="s", redirect_uri=settings.native_redirect_uri)
+        code = parse_qs(urlsplit(r.headers["location"]).query)["code"][0]
+        assert http.post("/api/v1/auth/native/redeem", json={"code": code, "code_verifier": verifier}).is_success
+    sid, at = newest(owner, MIA)
+    assert (at is not None) == (real and ago != -1e300)
+    assert at is None or at <= datetime.now(UTC)  # die Uhr des Anbieters darf vorgehen
     with owner.connect() as c:
-        assert c.execute(text("SELECT member_id FROM member_identity WHERE provider = :p AND subject = :s"),
-                         {"p": PID, "s": idp.sub}).scalar() == ADA
-    # dasselbe Ticket nicht zweimal, und die Kennung gehört schon Ada
-    assert flow(http, idp, client="web", link=raw).headers["location"] == "/anmelden?fehler=link_expired"
-    other = lb.create_link_ticket(MIA, PID)
-    assert flow(http, idp, client="web", link=other).headers["location"] == "/anmelden?fehler=identity_taken"
+        assert login_age(c, sid) == age and fresh_login(c, sid) == (age == "fresh")
+    mine = http.get("/api/v1/me/identities", headers=bearer(MIA, sid)).json()
+    assert (mine["fresh"], mine["provider_stale"]) == (age == "fresh", age == "provider")
+
+
+def test_linking_needs_a_fresh_login_at_the_start(http, idp, owner, paula):
+    sid = create_session(paula, "native")[0]
+    assert link(http, paula, sid).status_code == 200
+    for change in ("created_at = now() - interval '11 minutes'",
+                   "created_at = now(), idp_auth_at = now() - interval '11 minutes'"):
+        with owner.begin() as c:
+            c.execute(text(f"UPDATE session SET {change} WHERE id = :s"), {"s": sid})
+        r = link(http, paula, sid)
+        assert (r.status_code, r.json()["code"]) == (403, "login_required") and "neu an" in r.json()["detail"]
+    assert "Anbieter" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("change", ["created_at = now() - interval '11 minutes'",
+                                    "idp_auth_at = now() - interval '11 minutes'",
+                                    "revoked_at = now(), revoked_reason = 'logout'"])
+def test_linking_needs_a_fresh_login_at_the_end(http, idp, owner, paula, change):
+    _, challenge = pkce()
+    native = {"client": "native", "challenge": challenge, "state": "s", "redirect_uri": settings.native_redirect_uri}
+    for body, target in (({}, "/profil/anmeldewege?fehler=login_required"),
+                         (native, f"{settings.native_redirect_uri}?error=login_required&state=s")):
+        sid = create_session(paula, "native")[0]
+        started = link(http, paula, sid, **body)
+        with owner.begin() as c:
+            c.execute(text(f"UPDATE session SET {change} WHERE id = :s"), {"s": sid})
+        assert finish_link(http, idp, started).headers["location"] == target
+    assert linked(owner, paula) == []
+
+
+def test_link_identity_from_profile(http, idp, owner, paula):
+    sid = create_session(paula, "native")[0]
+    started = link(http, paula, sid)
+    assert finish_link(http, idp, started).headers["location"] == "/profil/anmeldewege"
+    assert linked(owner, paula) == [idp.sub]
+    # dasselbe Ticket nicht zweimal, und die Kennung gehört schon Paula
+    back = "/profil/anmeldewege?fehler="
+    assert finish_link(http, idp, started).headers["location"] == f"{back}link_expired"
+    other = make_member(owner, "zweite")
+    taken = link(http, other, create_session(other, "native")[0])
+    assert finish_link(http, idp, taken).headers["location"] == f"{back}identity_taken"
+    assert linked(owner, other) == []
+
+
+def test_every_change_of_sign_in_methods_is_told(http, idp, owner, paula):
+    """Audit-Log, Glocke und Mail, auch wenn Mails abgeschaltet sind; nur, wenn sich etwas ändert."""
+    addr = q(owner, "SELECT email FROM member WHERE id = :m", m=paula)[0][0]
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO notification_pref (id, member_id, event_type, mail) "
+                       "VALUES (:i, :m, 'identity_changed', false)"), {"i": uuid7(), "m": paula})
+    sid = create_session(paula, "native")[0]
+
+    def told(title: str) -> None:
+        wait_dispatched(owner, paula)
+        msg = mail_to(addr, timeout=40)
+        mailpit("/api/v1/messages", "DELETE", json={"IDs": [msg["ID"]]})
+        assert title in msg["Subject"] and "/profil/anmeldewege" in msg["Text"] and "„Testanbieter“" in msg["Text"]
+
+    for _ in range(2):  # noch einmal dasselbe Konto: nichts Neues
+        assert finish_link(http, idp, link(http, paula, sid)).headers["location"] == "/profil/anmeldewege"
+    told("Neuer Anmeldeweg verknüpft")
+    mine = http.get("/api/v1/me/identities", headers=bearer(paula, sid)).json()["identities"]
+    assert http.delete(f"/api/v1/me/identities/{mine[0]['id']}", headers=bearer(paula, sid)).status_code == 204
+    told("Anmeldeweg entfernt")
+    assert q(owner, "SELECT title FROM notification WHERE member_id = :m ORDER BY created_at", m=paula) == [
+        ("Neuer Anmeldeweg verknüpft",), ("Anmeldeweg entfernt",)]
+    assert q(owner, "SELECT action, before, after FROM audit_log WHERE target_id = :m AND action LIKE "
+                    "'member_identity.%' ORDER BY at", m=paula) == [
+        ("member_identity.link", None, {"provider": PID}), ("member_identity.unlink", {"provider": PID}, None)]
 
 
 def test_methods_hide_unavailable(monkeypatch):

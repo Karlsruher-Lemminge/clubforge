@@ -140,7 +140,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void, sho
     restore: refresh,
     onSessionRevoked,
     headers: async (member) => ownHeaders(await getToken(), member ?? shown() ?? undefined),
-    login: (method) => flow.login(method),
+    login: (method, fresh) => flow.login(method, fresh),
     startEmail: (email) => flow.startEmail(email),
     verifyEmail: (email, code) => flow.verifyEmail(email, code),
     listenReturn(onToken, onError) {

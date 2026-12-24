@@ -18,6 +18,9 @@ Konto bei einem der anderen Wege hat, kommt nicht hinein.
 
 Die App zeigt je aktivem Weg einen Knopf. Eine Person kann mehrere Wege nutzen; verknüpfte Konten sieht sie unter
 **Ich › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
+Verknüpfen geht nur mit einer Anmeldung, die höchstens 10 Minuten alt ist; die App führt durch die neue Anmeldung. Meldet der
+Anbieter eine ältere, weil er nicht neu gefragt hat, hilft es, sich dort abzumelden oder den Link per Mail zu nehmen. In Apps
+bis 0.8.0 fehlt die Führung: ab- und wieder anmelden oder die App aktualisieren. Über jede Änderung kommen Mail und Glocke.
 
 ## Wie clubforge die Person erkennt
 
