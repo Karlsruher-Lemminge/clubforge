@@ -684,7 +684,11 @@ def test_block_only_by_club_admins(client, owner, world):
     rid = reported(client, MEMBERS["b"], post(client, y, world["channel"], "Pytest-Sperre"), reason="threat")
     r = decide(client, TOM, rid, block={"reason": "Drohung"})
     assert r.status_code == 403
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO login_ticket (id, kind, member_id, expires_at)
+                          VALUES (:i, 'grant', :y, now() + interval '2 minutes')"""), {"i": uuid7(), "y": y})
     res = ok(decide(client, ADA, rid, block={"reason": "Drohung"}))
+    assert one(owner, "SELECT count(*) AS n FROM login_ticket WHERE member_id = :y", y=y).n == 0
     row = one(owner, "SELECT status, app_blocked_at, app_blocked_reason FROM member WHERE id = :y", y=y)
     assert (row.status, row.app_blocked_at is not None, row.app_blocked_reason) == ("active", True, "Drohung")
     assert one(owner, "SELECT revoked_reason FROM session WHERE id = :s", s=sid).revoked_reason == "app_blocked"
