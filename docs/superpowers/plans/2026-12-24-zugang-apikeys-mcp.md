@@ -11,14 +11,14 @@
 - Neue DEFINER-Funktionen: `SET search_path = public, pg_temp`, `REVOKE … FROM PUBLIC, cf_api, cf_worker`, Eintrag in `API_MAY_EXECUTE`.
 - Neue Tabellen mit `member_id` in `lifecycle.OWN_ROWS` und `build_export` (ohne Hash). Keine der neuen Tabellen geht in den Sync.
 - Texte in beiden Katalogen, Fehler als `Problem`. Nutzersichtbares ins CHANGELOG unter „Unveröffentlicht“.
-- Migrationen in dieser Reihenfolge an `0054` gekettet: `0055` Z0/Z1, `0056` K2, `0057` M2. Teil 2 der Plugins und #28 nehmen `0062` und folgende
-  und hängen sich dahinter.
+- Migrationen linear an `0054` gekettet: `0055` Z0 → `0056` Z1 → `0057` K2 → `0062` M2 (`0058` bis `0061` sind vergeben und liegen in der Kette
+  vor `0054`). Teil 2 der Plugins und #28 nehmen `0063` und folgende und hängen sich dahinter.
 - Vor jedem Abschluss: ruff, `pnpm typecheck`, `pnpm -r test`, betroffene Servertests; pytest und E2E nie gleichzeitig.
 
 ## Schnittstellen
 
 ```sql
--- 0055
+-- 0055 (Z0)
 CREATE TABLE access_grant (
   id uuid PRIMARY KEY,
   target text NOT NULL CHECK (target IN ('plugin','personal:read','personal:write','personal:people','personal:publish')),
@@ -66,9 +66,12 @@ OPERATIONS: dict[str, Operation]
 - [ ] Tests: ohne Freigabe fehlt das Plugin in der Liste und **jeder** Endpunkt unter `/api/v1/plugins/{slug}/` antwortet 404 (Routen aus der App aufzählen, nicht von Hand);
   `cfp_`-Sitzung endet; `ext.submit` und `ext.action` 403 und kein Datensatz; Rollen und Benachrichtigungen ohne Wirkung; `identity: none` in `/access`; `public` mit
   Beschränkung → 422.
+- [ ] Migration `0056` für die geänderten SQL-Funktionen, mit Downgrade.
 - [ ] Prüfung an den gemeinsamen Stellen: `session.current_plugin_user`, `bridge.access`, `api.installed`, in SQL `cf_plugin_member_roles`, `cf_plugin_session`,
   `cf_plugin_may`, `cf_ext_submit` (Körper aus 0052–0054 übernehmen, nur die Bedingung ergänzen).
 - [ ] `access` in `ApproveIn` und `PatchIn`, Verwaltung und Installationsdialog, Hinweis bei `sync: true` und bei unter zehn Personen.
+- [ ] Vereinsrolle löschen: Abfrage vor dem Löschen (nur Vereins-Admins, `access.plugins_of_role`), der Dialog nennt die betroffenen Plugins. `access_grant`
+  liegt nicht im Sync; die Antwort von `club_role.delete` (Z0) kommt dafür zu spät.
 - [ ] `pages` nach `visible_to` filtern; `/open` und `/token` mit Seite prüfen.
 - [ ] E2E: Sportwart sieht das Plugin, ein anderes Mitglied nicht, auch nicht über den Link.
 
@@ -81,7 +84,7 @@ OPERATIONS: dict[str, Operation]
 
 - [ ] Tests: Key gilt nur unter `/api/v1/personal` und `/mcp`, an **allen** übrigen Routen 401; Ablauf, Widerruf, Sperre; Grenzen (60/min, 10 Keys); Anmeldung älter als 10 Minuten
   → 403 `login_required`; Hash nie in Antwort, Log oder Export.
-- [ ] Migration `0056` `personal_key`, Modul `personal_api` in `MODULES` und `DEFAULT_OFF` (Server und core).
+- [ ] Migration `0057` `personal_key`, Modul `personal_api` in `MODULES` und `DEFAULT_OFF` (Server und core).
 - [ ] Ich › Zugriff für Programme; Verwaltung mit den vier Rechten; Mail bei neuem Key.
 
 ### K3 – Schreiben (nach K1 und K2)
@@ -102,7 +105,7 @@ OPERATIONS: dict[str, Operation]
 
 - [ ] Tests: Metadaten, PKCE Pflicht, fremde `resource`, fremder Client-Host, Rückleitung nur exakt aus dem Client-Dokument, SSRF beim Holen, Erneuerungstoken doppelt → Verbindung
   beendet, Zustimmung nicht einbettbar und mit CSRF-Schutz.
-- [ ] Migration `0057`, `/oauth/authorize`, `/oauth/token`, `/.well-known/…`, Zustimmungsseite, Liste erlaubter Assistenten.
+- [ ] Migration `0062`, `/oauth/authorize`, `/oauth/token`, `/.well-known/…`, Zustimmungsseite, Liste erlaubter Assistenten.
 - [ ] Probe mit Claude im Browser gegen `rcb` (öffentlich erreichbar).
 
 ### D – Abschluss
