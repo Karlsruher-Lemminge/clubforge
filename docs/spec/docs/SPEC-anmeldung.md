@@ -116,6 +116,8 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
   Pflichtmail. Fehler führen im Web zurück auf die Seite (`?fehler=<code>`).
 - **Frische Anmeldung:** Sitzung höchstens 10 Minuten alt und, falls der Anbieter `auth_time` liefert, auch dieses. Mit
   `fresh=1` am Start bittet clubforge um `prompt=login` und `max_age`. Ohne `auth_time` zählt nur die Sitzung.
+  Das gilt auch für ältere Apps, die kein `fresh` schicken. Hat der Anbieter nicht neu gefragt, helfen: sich dort abmelden,
+  der Link per Mail oder die neue App.
 
 ### 4.2 Link per Mail
 
