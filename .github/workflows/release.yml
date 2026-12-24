@@ -25,8 +25,12 @@ jobs:
     name: Versionen und CHANGELOG prüfen
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # Läufe von full.yml nachschlagen
     outputs:
       version: ${{ steps.v.outputs.version }}
+      tested: ${{ steps.tested.outputs.tested }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -38,10 +42,30 @@ jobs:
       - name: Version ohne v
         id: v
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Gibt es schon einen grünen Lauf von full.yml auf diesem Commit?
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/full.yml/runs?head_sha=$GITHUB_SHA&status=success" \
+            --jq '.total_count')
+          if [ "$n" -gt 0 ]; then tested=true; else tested=false; fi
+          echo "tested=$tested" | tee -a "$GITHUB_OUTPUT"
+
+  # Ohne grüne Server- und E2E-Tests auf genau diesem Commit entsteht kein Image
+  tests:
+    name: Tests
+    needs: check
+    if: needs.check.outputs.tested != 'true'
+    uses: ./.github/workflows/full.yml
 
   image:
     name: Image bauen und veröffentlichen
-    needs: check
+    needs: [check, tests]
+    # `tests` ist übersprungen, wenn full.yml schon grün war; ohne eigene Bedingung bliebe dann alles Weitere aus
+    if: >-
+      !cancelled() && needs.check.result == 'success'
+      && (needs.tests.result == 'success' || needs.check.outputs.tested == 'true')
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -187,6 +211,7 @@ jobs:
   dockerhub-readme:
     name: Beschreibung bei Docker Hub aktualisieren
     needs: image
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -211,6 +236,7 @@ jobs:
   release:
     name: GitHub-Release anlegen
     needs: image
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

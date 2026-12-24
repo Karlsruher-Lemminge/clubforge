@@ -78,7 +78,7 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
 
 ## Release-Ablauf
 
-1. Sicherstellen, dass `main` grün ist (CI).
+1. Lokal alles testen (AGENTS.md, „Checks ausführen“).
 2. `scripts/set-version.sh 0.2.0` ausführen (setzt alle Stellen).
 3. `CHANGELOG.md`: den Abschnitt „Unveröffentlicht“ in `## [0.2.0] - JJJJ-MM-TT` umbenennen, einen neuen leeren
    „Unveröffentlicht“ darüber anlegen und die Vergleichslinks am Ende anpassen. Nur Nutzersicht, keine Interna.
@@ -86,15 +86,18 @@ Die nativen Apps laufen ab **iOS/iPadOS 16.4** und **Android 10 (API 29)** (SPEC
    CHANGELOG, eingecheckt), dann `scripts/check-version.sh` (prüft auch, dass die Versionsseite aktuell ist) und
    `scripts/changelog-section.sh 0.2.0` lokal prüfen.
 5. Commit „release: 0.2.0“, auf `main` bringen.
-6. Tag setzen und pushen: `git tag -a v0.2.0 -m "clubforge 0.2.0" && git push origin v0.2.0`.
-7. Der Workflow `release.yml` prüft Tag, `VERSION` und CHANGELOG, baut **ein Image** (Server, Web-App, Betriebsdateien) für
+6. Auf GitHub `full` auf `main` starten (Actions › full › Run workflow; Server- und Oberflächentests, 60 bis 90 Minuten) und
+   den grünen Lauf abwarten. Danach nichts mehr auf `main` bringen: Er gilt nur für genau diesen Commit.
+   Ohne ihn holt der Release-Workflow die Tests nach; scheitern sie dort, entsteht kein Image, aber der Tag steht schon.
+7. Tag setzen und pushen: `git tag -a v0.2.0 -m "clubforge 0.2.0" && git push origin v0.2.0`.
+8. Der Workflow `release.yml` prüft Tag, `VERSION` und CHANGELOG, baut **ein Image** (Server, Web-App, Betriebsdateien) für
    `linux/amd64` und `linux/arm64` und schiebt es nach GHCR (`ghcr.io/karlsruher-lemminge/clubforge`) und Docker Hub
    (`docker.io/clubforgeapp/clubforge`) mit den Tags `0.2.0`, `0.2` und `latest` (`latest` nur für Releases, nicht für
    Vorabversionen), prüft das veröffentlichte Image, aktualisiert die Beschreibung bei Docker Hub aus `deploy/DOCKERHUB.md` und legt das
    GitHub-Release mit dem CHANGELOG-Abschnitt und `install.sh` samt Prüfsumme an.
-8. Webseite aktualisieren: `site/publish.sh` (legt auch `install.sh` und `install.sh.sha256` auf der Seite ab). Native Apps:
+9. Webseite aktualisieren: `site/publish.sh` (legt auch `install.sh` und `install.sh.sha256` auf der Seite ab). Native Apps:
    `eas build` (Profil siehe `apps/mobile/eas.json`) und Store-Einreichung ([App Store](app-store.md)).
-9. Vereine aktualisieren ihren Server mit `deploy/update.sh` (siehe Betriebshandbuch, [Updates](betrieb/updates.md)).
+10. Vereine aktualisieren ihren Server mit `deploy/update.sh` (siehe Betriebshandbuch, [Updates](betrieb/updates.md)).
 
 ### Testinstanz zwischen zwei Releases
 

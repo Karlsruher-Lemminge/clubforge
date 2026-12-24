@@ -1,0 +1,16 @@
+name: full
+
+# Alle teuren Tests auf einem Commit: Server und Playwright. Vor dem Tag von Hand auf main starten (Actions › full › Run
+# workflow); release.yml erkennt den grünen Lauf am Commit und wiederholt ihn nicht. Fehlt er, laufen die Tests dort.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    uses: ./.github/workflows/server.yml
+  e2e:
+    uses: ./.github/workflows/e2e.yml
