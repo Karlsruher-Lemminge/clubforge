@@ -72,6 +72,18 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
   muss bauen, wenn `apps/mobile` oder `packages/core` betroffen sind.
 
+## Tests auf GitHub
+
+Actions-Minuten sind knapp. Bei jedem Push in einen Pull Request laufen nur die schnellen Prüfungen, die Server-Tests nicht
+([docs/ci.md](docs/ci.md)).
+
+- **Vor dem Mergen** das Label `server-tests` setzen, wenn der Pull Request Server, Betrieb, `Dockerfile` oder Sync ändert
+  (`gh pr edit <nr> --add-label server-tests`, 20 bis 30 Minuten). Erst wenn alles fertig und lokal grün ist, nicht zum
+  Ausprobieren. Nie mergen, solange der Lauf fehlt, läuft oder rot ist.
+- Der Lauf gilt nur für seinen Commit. Nach einem weiteren Push das Label entfernen und neu setzen.
+- **Vor einem Release** den Workflow `full` auf `main` starten (Server- und Oberflächentests, 60 bis 90 Minuten) und danach nichts
+  mehr auf `main` bringen. Ohne grünen Lauf auf genau diesem Commit baut `release.yml` keine Images.
+
 ## Versionen
 
 - Quelle ist `VERSION`. Nie einzelne Dateien von Hand umnummerieren: `scripts/set-version.sh <x.y.z>`, danach
