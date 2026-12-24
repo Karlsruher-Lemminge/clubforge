@@ -50,6 +50,7 @@ from .errors import Problem, problem_handler, push_locale, readable, reset_local
 from .i18n import request_locale
 from .personal import api as personal_api
 from .personal import keys as personal_keys
+from .personal import mcp as personal_mcp
 from .personal.principal import RateLimited as PersonalRateLimited
 from .plugins import admin as plugin_admin
 from .plugins import api as plugin_api
@@ -81,7 +82,7 @@ logging.getLogger("uvicorn.access").addFilter(RedactTokens())
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app: FastAPI):
     keys.check_secret_key()  # ohne gültigen CF_SECRET_KEY nicht starten (fälschbare Signaturen)
     # Schlüssel legt nur die API an; Worker und tests lesen /keys nur
     keys.signing_key()
@@ -91,7 +92,8 @@ async def lifespan(_: FastAPI):
         logging.getLogger("clubforge.maps").warning("Karte abgeschaltet: %s", settings.maps.problem)
     stop = threading.Event()
     push_gateway.start(stop)
-    yield
+    async with personal_mcp.serving(app):
+        yield
     stop.set()
 
 
@@ -180,6 +182,7 @@ app.include_router(diagnose.router)
 app.include_router(personal_keys.me_router)
 app.include_router(personal_keys.admin_router)
 app.include_router(personal_api.router)
+app.include_router(personal_mcp.router)
 
 
 @app.get("/api/v1/healthz")

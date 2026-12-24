@@ -29,7 +29,7 @@ from .outbox import emit
 from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
-              "search", "legal", "chats", "members", "moderation", "files"]
+              "search", "legal", "chats", "members", "moderation", "files", "personal_api"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -285,10 +285,16 @@ class Files(_Strict):
     person_gb: int | None = Field(default=None, ge=1, le=1000)
 
 
+class PersonalApi(_Strict):
+    # Zugang für Assistenten über /mcp (personal/mcp.py); None = an, solange das Modul personal_api an ist
+    mcp: bool | None = None
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
     "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation, "files": Files,
+    "personal_api": PersonalApi,
 }
 
 
@@ -315,6 +321,11 @@ def no_mail_until_login(conn: Connection) -> bool:
 def person_gb(cfg: dict[str, dict]) -> int:
     """Speicher je Person in GB (`files.person_gb`)."""
     return (cfg.get("files") or {}).get("person_gb") or PERSON_GB
+
+
+def mcp_on(cfg: dict[str, dict]) -> bool:
+    """Schalter innerhalb des Moduls `personal_api`: aus gelten Keys nur noch unter /api/v1/personal."""
+    return (cfg.get("personal_api") or {}).get("mcp") is not False
 
 
 def cached(ttl: float = 5.0) -> dict[str, dict]:
