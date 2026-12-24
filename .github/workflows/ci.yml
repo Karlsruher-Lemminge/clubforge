@@ -1,7 +1,8 @@
 name: ci
 
-# Actions-Minuten sind knapp (privates Repo): Push nur auf main (Branches laufen über den Pull Request), nichts für
-# reine Doku, Webseite und E2E-Specs; Server- und App-Job nur, wenn ihr Bereich sich geändert hat (.github/ci/changes.sh)
+# Actions-Minuten sind knapp (privates Repo): Hier laufen nur die schnellen Prüfungen. Die Server-Tests startet das Label
+# `server-tests` (server.yml), alles zusammen läuft vor einem Release (full.yml). Der App-Job läuft nur im Pull Request
+# und nur, wenn sein Bereich sich geändert hat (.github/ci/changes.sh); nichts läuft für reine Doku, Webseite und E2E-Specs
 on:
   push:
     branches: [main]
@@ -24,7 +25,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      server: ${{ steps.changes.outputs.server }}
       app: ${{ steps.changes.outputs.app }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -53,7 +53,7 @@ jobs:
   app:
     name: App (tsc, Vitest, Web-Export)
     needs: checks
-    if: needs.checks.outputs.app == 'true'
+    if: github.event_name == 'pull_request' && needs.checks.outputs.app == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -89,41 +89,3 @@ jobs:
           target: web
           cache-from: type=gha,scope=image
           cache-to: type=gha,scope=image,mode=max
-
-  server:
-    name: Server (Stack, Migration, Seed, pytest)
-    needs: checks
-    if: needs.checks.outputs.server == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-
-      - name: Stack hochfahren (Migration läuft als Dienst `migrate`)
-        uses: ./.github/actions/stack-up
-
-      - name: pytest inkl. Contract-Test
-        # Suchlatenz: Der CI-Runner ist nicht die Zielhardware (geteilte VM, ganzer Stack auf einem Host); das NF-Ziel
-        # bleibt p95 < 300 ms und gilt lokal als Standard. Hier nur im Job, nicht in compose.ci.yaml, weil die lokalen
-        # Stacks diese Datei mitladen
-        run: |
-          $COMPOSE --profile tools run --rm -T -e CF_SEARCH_P95_MS=600 tests \
-            pytest -q -p no:cacheprovider -ra --junitxml=/tmp/reports/junit.xml
-
-      - name: Contract-Test muss gelaufen sein
-        run: python3 .github/ci/check-contract.py reports/server/junit.xml
-
-      - name: Logs bei Fehler
-        if: failure()
-        run: $COMPOSE logs --tail=200
-
-      - name: Berichte hochladen
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: server-reports
-          path: reports/server
-          if-no-files-found: ignore
-          retention-days: 14

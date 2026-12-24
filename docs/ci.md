@@ -7,38 +7,53 @@ Runner wird nichts installiert (Docker, `curl`, `openssl` und `python3` bringt `
 
 | Datei | Auslöser | Inhalt |
 |---|---|---|
-| `.github/workflows/ci.yml` | Push auf `main`, Pull Request; nicht für reine Doku, Webseite, E2E-Specs und `*.md` | Job `checks`, danach `app` und `server` (parallel, je nach geändertem Bereich) |
-| `.github/workflows/e2e.yml` | manuell (`workflow_dispatch`), montags 02:17 UTC, wenn sich `main` seit dem letzten grünen Lauf geändert hat | Playwright-Suite gegen den vollen Stack |
+| `.github/workflows/ci.yml` | Push auf `main`, Pull Request; nicht für reine Doku, Webseite, E2E-Specs und `*.md` | Job `checks`, im Pull Request danach `app`, wenn der Bereich geändert ist |
+| `.github/workflows/server.yml` | Label `server-tests` am Pull Request, manuell, `full.yml` | Server-Tests gegen den Stack |
+| `.github/workflows/e2e.yml` | manuell, `full.yml` | Playwright-Suite gegen den vollen Stack |
+| `.github/workflows/full.yml` | manuell, `release.yml` | `server` und `e2e` zusammen |
+| `.github/workflows/release.yml` | Tags `v*` | baut und veröffentlicht die Images, erst nach grünem `full` auf demselben Commit ([Versionen](versionen.md)) |
 | `.github/workflows/desktop.yml` | Tags `v*`, manuell (`workflow_dispatch`) | Windows-Installer der Desktop-App (NSIS, ohne Signatur) als Artefakt |
-| `.github/ci/changes.sh` | `checks` | entscheidet, ob `app` und `server` laufen |
-| `.github/actions/stack-up/` | von beiden genutzt | Image bauen (`clubforge:dev`), Testzertifikat und `deploy/.env` erzeugen, Stack starten, auf Bereitschaft warten, Testverein anlegen |
+| `.github/ci/changes.sh` | `checks` | entscheidet, ob `app` und die Prüfung der Caddyfiles laufen |
+| `.github/actions/stack-up/` | von `server` und `e2e` genutzt | Image bauen (`clubforge:dev`), Testzertifikat und `deploy/.env` erzeugen, Stack starten, auf Bereitschaft warten, Testverein anlegen |
 | `.github/ci/compose.ci.yaml` | von `stack-up` | Compose-Ergänzung: die API vertraut dem selbstsignierten Testzertifikat |
 | `.github/ci/check-contract.py` | `server` | prüft in der JUnit-Datei, dass alle Contract-Tests gelaufen sind |
 
+### Wann läuft was?
+
+Actions-Minuten sind im privaten Repo begrenzt. Schnelle Prüfungen laufen deshalb immer, teure nur einmal je Anlass:
+
+| Anlass | Was läuft | Minuten, etwa |
+|---|---|---|
+| Push in einen Pull Request | `ci`: `checks` und, wenn App oder Pakete geändert sind, `app` | 5 |
+| Vor dem Mergen: Label `server-tests` | `server` | 20 |
+| Push auf `main` | `ci`: nur `checks` | 1 |
+| Vor einem Release: `full` von Hand auf `main`, sonst beim Tag | `server` und `e2e` | 60 bis 90 |
+
+**Vor dem Mergen** das Label `server-tests` setzen, wenn der Pull Request Server, Betrieb, `Dockerfile` oder Sync ändert,
+und den grünen Lauf abwarten. Der Check gehört zum Commit: Nach einem weiteren Push fehlt er, dann das Label entfernen und
+neu setzen. Setzen darf es, wer im Repo mindestens die Rolle „Triage“ hat.
+
 ### `ci.yml`
 
-Actions-Minuten sind im privaten Repo begrenzt; deshalb laufen die teuren Jobs nur, wenn ihr Bereich
-sich geändert hat, und Branches nur über den Pull Request. Größter Posten ist `server` (rund 10 Minuten je Lauf).
-
 - **checks**: ein Runner für die schnellen Prüfungen (jeder Job zählt mindestens eine volle Minute):
-  `.github/ci/changes.sh` vergleicht mit dem Stand vor dem Push bzw. der Basis des Pull Requests; `server` läuft bei
-  Änderungen an `server/`, `deploy/`, `scripts/`, `Dockerfile`, `VERSION`, `.github/` und dem Markenzeichen,
-  `app` bei `apps/`, `packages/`, den pnpm-Dateien, `Dockerfile` und `.github/`. Ohne verwertbaren Vorgänger
-  (neuer Branch, Force-Push) laufen beide. Dazu `ruff check` im offiziellen ruff-Image (Version wie in
+  `.github/ci/changes.sh` vergleicht mit dem Stand vor dem Push bzw. der Basis des Pull Requests; die Caddyfiles prüft
+  es bei Änderungen an `server/`, `deploy/`, `scripts/`, `Dockerfile`, `VERSION`, `.github/` und dem Markenzeichen,
+  `app` läuft bei `apps/`, `packages/`, den pnpm-Dateien, `Dockerfile` und `.github/`. Ohne verwertbaren Vorgänger
+  (neuer Branch, Force-Push) läuft beides. Dazu `ruff check` im offiziellen ruff-Image (Version wie in
   `server/uv.lock`, Konfiguration in `server/pyproject.toml`) und `scripts/check-version.sh`. Blockierend.
 - **app**: im Container `node:22.20.0-bookworm-slim` `pnpm install --frozen-lockfile`, `pnpm typecheck`
   (tsc für `@clubforge/core` und `apps/mobile`) und `pnpm test` (Vitest); danach der Web-Export (Ziel `web` des
   `Dockerfile` in der Repo-Wurzel; Docker-Layer-Cache gemeinsam mit dem Stack-Image).
-- **server**: Server-Image bauen, Stack starten (Postgres/ParadeDB, Zitadel mit Login und Bootstrap,
-  `migrate` mit `alembic upgrade head`, PowerSync, `api`, `worker`, Caddy), Testverein per `seed`, dann
-  `pytest` im Profil `tools` (`tests`) mit JUnit-Ausgabe. `check-contract.py` stellt sicher, dass
-  `test_contract.py` vollständig gelaufen ist, nicht übersprungen oder abgewählt. Der Web-Export ist hier
-  nicht nötig und wird nicht gebaut.
+
+### `server.yml`
+
+Server-Image bauen, Stack starten (Postgres/ParadeDB, Zitadel mit Login und Bootstrap,
+`migrate` mit `alembic upgrade head`, PowerSync, `api`, `worker`, Caddy), Testverein per `seed`, dann
+`pytest` im Profil `tools` (`tests`) mit JUnit-Ausgabe. `check-contract.py` stellt sicher, dass
+`test_contract.py` vollständig gelaufen ist, nicht übersprungen oder abgewählt. Der Web-Export ist hier
+nicht nötig und wird nicht gebaut.
 
 ### `e2e.yml`
-
-Der Job `gate` vergleicht beim Zeitplan den Commit mit dem des letzten grünen Laufs und überspringt die Suite, wenn
-sich nichts geändert hat (rund 30 Minuten je Lauf). Vor einem Release von Hand starten.
 
 Wie `server`, zusätzlich Web-Export und E2E-Image, danach `seed e2e` (Fixture-Termine) und
 `npx playwright test`. Berichte (`results.json`, `measurements.json`, Screenshots, Traces) liegen als Artefakt
@@ -76,7 +91,7 @@ den Fehler einzuchecken:
    `docker compose -f deploy/compose.yaml --profile tools run --rm tests pytest -q tests/test_contract.py`.
 3. Erwartet: `test_powersync_matches_authz` schlägt fehl und nennt Tabelle, Mitglied und die Differenz
    („… fehlen, … zu viel"). Die anderen Tests bleiben grün.
-4. Zurücksetzen. In der CI genügt es, den Branch zu pushen: der Job `server` muss rot werden.
+4. Zurücksetzen. In der CI genügt es, `server` von Hand auf dem Branch zu starten: Der Job muss rot werden.
 
 Der Job `server` schlägt bei einem stillen Überspringen ebenfalls fehl (`check-contract.py`).
 Der Test darf nie abgeschwächt werden, nur damit er grün wird.

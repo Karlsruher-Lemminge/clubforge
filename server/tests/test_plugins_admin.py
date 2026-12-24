@@ -848,7 +848,12 @@ def test_entfernen_und_neu_installieren(client, owner, slug, receiver):
                        {"p": pid}).one()
         c.execute(text("DELETE FROM webhook_delivery WHERE event_id = :e"), {"e": ev.id})
     assert exists() == 1  # noch keine Zustellung angelegt
-    enqueue(owner, ev)
+    # Neue ID in derselben Transaktion: Beide Aufträge hätten sonst dieselbe (aus Abo und Ereignis), und ein Worker, der
+    # den gelöschten gerade noch bearbeitet, schriebe sein „gescheitert“ in den neuen
+    with owner.begin() as c:
+        webhooks.consume(c, ev)
+        c.execute(text("""UPDATE webhook_delivery SET id = gen_random_uuid(), not_before = now() + interval '1 hour'
+                          WHERE event_id = :e"""), {"e": ev.id})
     d = deliveries(owner, sid)[-1]
     assert (d.event_type, d.payload["data"]) == ("PluginUninstalled", {"slug": slug}) and exists() == 1
     assert go(receiver, d.id) == 1 and exists() == 0

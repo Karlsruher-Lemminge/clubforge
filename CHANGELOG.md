@@ -38,11 +38,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.
 
 ### Sicherheit
-- **Anmeldewege:** Ein weiteres Konto verknüpfen geht nur noch mit einer Anmeldung, die höchstens 10 Minuten alt ist. Über
-  jeden verknüpften oder entfernten Anmeldeweg kommen eine Mail, die sich nicht abbestellen lässt, und ein Eintrag in der
+- **Anmeldewege:** Ein weiteres Konto verknüpfen geht nur noch mit einer Anmeldung, die höchstens 10 Minuten alt ist; die App
+  führt durch die neue Anmeldung. Nennt der Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der. Über jeden
+  verknüpften oder entfernten Anmeldeweg kommen eine Mail, die sich nicht abbestellen lässt, und ein Eintrag in der
   Glocke. Das betrifft auch 0.8.0 und älter: Bitte den Server aktualisieren. In Apps bis 0.8.0 erscheint beim Verknüpfen
-  höchstens kurz ein Hinweis; dort hilft es, sich ab- und wieder anzumelden (fragt der Anbieter dabei nicht
-  neu, mit dem Link per Mail) oder die App zu aktualisieren.
+  höchstens kurz ein Hinweis. Dort hilft es, sich ab- und wieder anzumelden; fragt der Anbieter dabei nicht neu, sich
+  auch bei ihm abzumelden, den Link per Mail zu nehmen oder die App zu aktualisieren.
 - **Alle Sitzungen beenden** in der Verwaltung widerruft auch die Keys der Person für Programme; der Knopf nennt ihre Zahl.
 
 ### Behoben

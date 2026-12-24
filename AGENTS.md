@@ -358,7 +358,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   (Konflikt auflösen), die Person selbst `login` (Ich › Anmeldewege).
 - Was den Zugang dauerhaft erweitert (Key, Anmeldeweg verknüpfen), ruft `auth.require_fresh_login(conn, session_id)` auf, bei
   mehreren Schritten beim Start und beim Abschluss; nicht selbst nachbauen. In der App führt `ui/sign-in-again.tsx` durch
-  die neue Anmeldung. `session.idp_auth_at` ist das `auth_time` des Anbieters (Migration `0057`).
+  die neue Anmeldung. `session.idp_auth_at` ist das `auth_time` des Anbieters (Migration `0064`).
 - Link per Mail (`login_email.py`): `/auth/email/start` antwortet immer gleich (`202`), Grenzen zählen jede Anfrage
   (`login_attempt`), Token und Code nur gehasht, GET auf den Link zeigt nur eine Bestätigung, erst POST meldet an. Neue
   Rückleitungen nur lokal (`next`) bzw. auf die eigene App-Adresse. Notzugang: `python -m clubforge.admin login-link`
@@ -689,6 +689,20 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   wiederholen. Bezeichner im Code bleiben Englisch (Ausnahme: Domänenbegriff `rudel`).
 - Fehler der API als `Problem` (`server/clubforge/errors.py`), nicht als rohe Exceptions.
 - Keine echten Personennamen in Doku, Code oder Commits.
+
+## Pull Requests und Tests auf GitHub
+
+Actions-Minuten sind knapp, deshalb laufen die teuren Tests nur auf Zuruf ([docs/ci.md](docs/ci.md)):
+
+- Ein Push in einen Pull Request startet nur die schnellen Prüfungen (`checks`, `app`). Selten pushen, vorher lokal testen.
+- **Vor dem Mergen das Label `server-tests` setzen**, wenn sich Server, Betrieb, `Dockerfile` oder Sync ändern (20 bis 30
+  Minuten). Erst wenn alles fertig und lokal grün ist, nicht zum Ausprobieren. Reine Doku braucht das Label nicht.
+- **Nie mergen, solange der Lauf fehlt, läuft oder rot ist.** GitHub erzwingt das nicht: Ohne Label sieht der Pull Request
+  grün aus, obwohl die Server-Tests nie liefen.
+- Der Lauf gilt nur für den Commit, auf dem er lief. Nach einem weiteren Push das Label entfernen und neu setzen:
+  `gh pr edit <nr> --remove-label server-tests && gh pr edit <nr> --add-label server-tests`.
+- **Vor einem Release** den Workflow `full` von Hand auf `main` starten (Server- und Oberflächentests, 60 bis 90 Minuten) und
+  danach nichts mehr auf `main` bringen. Ohne grünen Lauf auf genau diesem Commit baut `release.yml` keine Images.
 
 ## Commits
 

@@ -8,8 +8,6 @@
 - `personal_change` hält Änderungen über Keys fest: Schlüssel gegen Doppelungen, Bestätigungscode der Vorschau (nur als
   Hash) und die Grenze je Stunde. Inhalte stehen dort nicht, nur ein Hash der Eingabe.
 - Beide Tabellen gehen nie in den Sync.
-- `idp_auth_at` (Sitzung, Einmal-Code): wann der Anbieter die Person zuletzt selbst angemeldet hat, falls er es sagt.
-  `login_ticket.session_id`: Sitzung, aus der ein Verknüpfen begann; sie muss beim Abschluss noch gelten.
 
 Revision ID: 0057
 """
@@ -75,10 +73,6 @@ GRANT UPDATE (used_at) ON personal_change TO cf_api;
 CREATE POLICY personal_change_own ON personal_change TO cf_api
   USING (member_id = cf_member()) WITH CHECK (member_id = cf_member());
 
-ALTER TABLE session ADD COLUMN idp_auth_at timestamptz;
-ALTER TABLE login_ticket ADD COLUMN idp_auth_at timestamptz,
-  ADD COLUMN session_id uuid REFERENCES session(id) ON DELETE CASCADE;
-
 INSERT INTO access_grant (id, target, subject_type) VALUES (gen_random_uuid(), 'personal:read', 'club_admins')
 ON CONFLICT DO NOTHING;
 """
@@ -139,8 +133,6 @@ def downgrade() -> None:
     op.execute("DROP TRIGGER member_end_keys ON member")
     op.execute("DROP FUNCTION cf_trg_member_end_keys()")
     op.execute("DROP FUNCTION cf_personal_login(text)")
-    op.execute("ALTER TABLE login_ticket DROP COLUMN session_id, DROP COLUMN idp_auth_at")
-    op.execute("ALTER TABLE session DROP COLUMN idp_auth_at")
     op.execute("DROP TABLE personal_change")
     op.execute("DROP TABLE personal_key")
     op.execute("DELETE FROM access_grant WHERE target LIKE 'personal:%'")

@@ -452,3 +452,18 @@ export async function holdToken(page: Page): Promise<() => void> {
   });
   return release;
 }
+
+/** Meldet auf der gerade offenen Seite erneut an; Zitadel fragt je nach eigener Sitzung nach Name und Passwort. */
+export async function signInAgain(page: Page, panel: string, next: string) {
+  await page.getByTestId(panel).getByTestId('login-zitadel').click();
+  const form = page.getByTestId(next);
+  for (let i = 0; i < 120 && !(await form.isVisible().catch(() => false)); i++) {
+    const name = page.getByRole('textbox', { name: 'Loginname' });
+    const pw = page.locator('input[type="password"]');
+    if (await name.isVisible().catch(() => false)) await name.fill(PERSONAS.ada, { timeout: 5000 }).catch(() => undefined);
+    else if (await pw.isVisible().catch(() => false)) await pw.fill(process.env.CF_TEST_PASSWORD!, { timeout: 5000 }).catch(() => undefined);
+    await page.getByRole('button', { name: 'Weiter', exact: true }).click({ timeout: 1000 }).catch(() => undefined);
+    await page.waitForTimeout(500);
+  }
+  await expect(form).toBeVisible();
+}

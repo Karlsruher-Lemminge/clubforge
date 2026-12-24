@@ -119,7 +119,15 @@ export default function Identities() {
           </Panel>
         ))}
         {data?.linkable.length && data.fresh === false ? (
-          <SignInAgain testID="identities-sign-in" body={tr('profile.identities.loginBody')} providerStale={data.provider_stale} onDone={load} />
+          <SignInAgain
+            testID="identities-sign-in"
+            body={tr('profile.identities.loginBody')}
+            providerStale={data.provider_stale}
+            onDone={async () => {
+              setError(null);
+              await load();
+            }}
+          />
         ) : data?.linkable.length ? (
           <Panel testID="identities-linkable" dashed>
             <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{tr('profile.identities.add')}</Text>

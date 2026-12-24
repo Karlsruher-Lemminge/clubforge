@@ -1,0 +1,57 @@
+name: server
+
+# Server-Tests mit vollem Stack, rund 20 Actions-Minuten. Sie laufen einmal vor dem Mergen, nicht bei jedem Push: Label
+# `server-tests` am Pull Request setzen. Nach weiteren Pushes das Label entfernen und neu setzen; am neuen Commit fehlt
+# der Check sonst. Vor einem Release ruft full.yml diesen Ablauf auf.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+  workflow_call:
+
+# Das Label steht in der Gruppe, damit ein anderes Label den laufenden Test nicht abbricht
+concurrency:
+  group: server-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server (Stack, Migration, Seed, pytest)
+    # Bei Pull Requests nur für dieses Label, nicht für jedes andere, das jemand setzt
+    if: github.event_name != 'pull_request' || github.event.label.name == 'server-tests'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Stack hochfahren (Migration läuft als Dienst `migrate`)
+        uses: ./.github/actions/stack-up
+
+      - name: pytest inkl. Contract-Test
+        # Suchlatenz: Der CI-Runner ist nicht die Zielhardware (geteilte VM, ganzer Stack auf einem Host); das NF-Ziel
+        # bleibt p95 < 300 ms und gilt lokal als Standard. Hier nur im Job, nicht in compose.ci.yaml, weil die lokalen
+        # Stacks diese Datei mitladen
+        run: |
+          $COMPOSE --profile tools run --rm -T -e CF_SEARCH_P95_MS=600 tests \
+            pytest -q -p no:cacheprovider -ra --junitxml=/tmp/reports/junit.xml
+
+      - name: Contract-Test muss gelaufen sein
+        run: python3 .github/ci/check-contract.py reports/server/junit.xml
+
+      - name: Logs bei Fehler
+        if: failure()
+        run: $COMPOSE logs --tail=200
+
+      - name: Berichte hochladen
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: server-reports
+          path: reports/server
+          if-no-files-found: ignore
+          retention-days: 14

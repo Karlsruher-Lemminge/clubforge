@@ -472,9 +472,9 @@ def _flow_fernet() -> Fernet:
 
 
 def start_oidc(p: ProviderCfg, client: Client, link: str | None = None, fresh: bool = False) -> Response:
-    """`fresh`: Die App braucht eine neue Anmeldung (Key anlegen). Ohne eigenes `prompt` des Wegs bittet clubforge den
-    Anbieter darum; ob er wirklich neu fragt, entscheidet er. `max_age`
-    verlangt außerdem `auth_time` im ID-Token (OIDC Core § 3.1.2.1); `auth.login_age` prüft es."""
+    """`fresh`: Die App braucht eine neue Anmeldung (Key anlegen, Anmeldeweg verknüpfen). Ohne eigenes `prompt` des
+    Wegs bittet clubforge den Anbieter darum; ob er wirklich neu fragt, entscheidet er. `max_age` verlangt außerdem
+    `auth_time` im ID-Token (OIDC Core § 3.1.2.1); `auth.login_age` prüft es."""
     doc = discovery(p.issuer or "")
     verifier = secrets.token_urlsafe(48)
     state, nonce = secrets.token_urlsafe(16), secrets.token_urlsafe(16)

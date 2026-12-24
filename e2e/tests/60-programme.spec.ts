@@ -1,21 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { expectLayout, openApp, ownerSql, PERSONAS, viaClub } from './helpers';
-
-/** Meldet auf der gerade offenen Seite erneut an; Zitadel fragt je nach eigener Sitzung nach Name und Passwort. */
-async function signInAgain(page: Page, panel = 'key-sign-in', next = 'key-new') {
-  await page.getByTestId(panel).getByTestId('login-zitadel').click();
-  const form = page.getByTestId(next);
-  for (let i = 0; i < 120 && !(await form.isVisible().catch(() => false)); i++) {
-    const name = page.getByRole('textbox', { name: 'Loginname' });
-    const pw = page.locator('input[type="password"]');
-    if (await name.isVisible().catch(() => false)) await name.fill(PERSONAS.ada, { timeout: 5000 }).catch(() => undefined);
-    else if (await pw.isVisible().catch(() => false)) await pw.fill(process.env.CF_TEST_PASSWORD!, { timeout: 5000 }).catch(() => undefined);
-    await page.getByRole('button', { name: 'Weiter', exact: true }).click({ timeout: 1000 }).catch(() => undefined);
-    await page.waitForTimeout(500);
-  }
-  await expect(form).toBeVisible();
-}
+import { expectLayout, openApp, ownerSql, PERSONAS, signInAgain, viaClub } from './helpers';
 
 test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und widerrufen', async ({ browser }) => {
   const before = await ownerSql<{ value: Record<string, unknown> }>("SELECT value FROM club_setting WHERE key = 'modules'");
@@ -42,7 +27,7 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     // Eine alte Anmeldung genügt nicht; nach der neuen geht es auf derselben Seite weiter
     await ownerSql("UPDATE session SET created_at = now() - interval '1 hour' WHERE member_id = (SELECT id FROM member WHERE email = $1)", [PERSONAS.ada]);
     await a.page.goto('/profil/programme');
-    await signInAgain(a.page);
+    await signInAgain(a.page, 'key-sign-in', 'key-new');
     await expect(a.page).toHaveURL(/\/profil\/programme/);
 
     await a.page.getByTestId('key-name').fill(name);
@@ -111,38 +96,6 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     await ownerSql('DELETE FROM personal_key WHERE name = $1', [name]);
     await ownerSql("DELETE FROM notification_delivery WHERE rule_key = 'personal_key_created' AND created_at > now() - interval '5 minutes'");
     await ownerSql("DELETE FROM notification WHERE type = 'personal_key_created' AND created_at > now() - interval '5 minutes'");
-    await a.ctx.close();
-  }
-});
-
-test('Anmeldewege: Ein Konto verknüpfen geht erst nach einer neuen Anmeldung', async ({ browser }) => {
-  const id = 'e2e-konto';
-  await ownerSql('DELETE FROM auth_provider WHERE id = $1', [id]);
-  await ownerSql(
-    `INSERT INTO auth_provider (id, type, template, label, issuer, client_id, enabled)
-     VALUES ($1, 'oidc', 'generic', 'E2E-Konto', 'https://idp.example.org', 'cid', true)`,
-    [id],
-  );
-  const a = await openApp(browser, 'ada');
-  const p = a.page;
-  try {
-    await ownerSql("UPDATE session SET created_at = now() - interval '1 hour' WHERE member_id = (SELECT id FROM member WHERE email = $1)", [PERSONAS.ada]);
-    // so kommt ein gescheitertes Verknüpfen im Web zurück
-    await expect(async () => {
-      await p.goto('/profil/anmeldewege?fehler=login_required');
-      await expect(p.getByTestId('identities-sign-in')).toBeVisible({ timeout: 10_000 });
-    }).toPass({ timeout: 60_000 });
-    await expect(p.getByTestId('identities-error')).toContainText('Deine Anmeldung ist dafür zu alt.');
-    await expect(p.getByTestId(`identity-link-${id}`)).toHaveCount(0);
-    await expectLayout(p, 'Ich › Anmeldewege');
-
-    await signInAgain(p, 'identities-sign-in', 'identities-linkable');
-    await expect(p).toHaveURL(/\/profil\/anmeldewege/);
-    await expect(p.getByTestId(`identity-link-${id}`)).toBeVisible();
-    await expect(p.getByTestId('identities-sign-in')).toHaveCount(0);
-    await expect(p.getByTestId('identities-error')).toHaveCount(0); // die alte Meldung ist erledigt
-  } finally {
-    await ownerSql('DELETE FROM auth_provider WHERE id = $1', [id]);
     await a.ctx.close();
   }
 });

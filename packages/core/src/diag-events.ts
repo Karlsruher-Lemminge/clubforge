@@ -93,7 +93,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'invalid_grant', 'invalid_host', 'invalid_id_token', 'invalid_input', 'invalid_key', 'invalid_keys', 'invalid_manifest',
   'invalid_mention', 'invalid_owner', 'invalid_query', 'invalid_range', 'invalid_record', 'invalid_redirect', 'invalid_rudel',
   'invalid_rule', 'invalid_service_account', 'invalid_session', 'invalid_state', 'invalid_target', 'invalid_token', 'invalid_url',
-  'invalid_variant', 'is_poll', 'last_admin', 'last_method', 'length_required', 'link_expired', 'locked', 'maintenance_cancelled', 'maybe_not_allowed',
+  'invalid_variant', 'is_poll', 'last_admin', 'last_method', 'length_required', 'link_expired', 'locked', 'login_required', 'maintenance_cancelled', 'maybe_not_allowed',
   'member_blocked', 'member_conflict', 'member_inactive', 'member_is_admin', 'message_deleted', 'message_moderated', 'message_not_found',
   'method_unavailable', 'missing_scope', 'moderated', 'module_disabled', 'muted', 'name_taken', 'namespace_full', 'network',
   'no_occurrences', 'not_a_group', 'not_configured', 'not_found', 'not_in_audience', 'not_member', 'not_resolvable', 'not_scheduled',
