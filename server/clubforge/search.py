@@ -380,7 +380,9 @@ def _hit(kind: str, r, score: float, words: list[str]) -> Hit:
                        snippet=snippet(" · ".join(filter(None, [r.meeting_point, r.note])), words), score=score,
                        occurrence_id=str(r.occurrence_id), at=_iso(r.depart_at))
     ctx = to_plain(r.ctx, chat=True) if r.owner_type == "message" else r.ctx
-    return Hit(type="file", id=str(r.id), title=r.name, snippet=ctx[:SNIPPET], score=score, kind=r.kind,
+    # Videos heißen überall nur „Video“ (in beiden Sprachen), gefunden werden sie über den Dateinamen
+    title = "Video" if r.kind == "video" else r.name
+    return Hit(type="file", id=str(r.id), title=title, snippet=ctx[:SNIPPET], score=score, kind=r.kind,
                occurrence_id=_id(r.occ), conversation_id=_id(r.conversation_id), news_id=_id(r.news_id))
 
 
