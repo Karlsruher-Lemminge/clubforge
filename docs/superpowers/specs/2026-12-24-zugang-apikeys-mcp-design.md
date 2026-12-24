@@ -123,6 +123,7 @@ die Doku entstehen daraus und können nicht auseinanderlaufen. **[E]**
 
 - clubforge ist selbst der Autorisierungsserver: Metadaten nach RFC 9728 und RFC 8414, Authorization Code mit PKCE (S256), `resource` nach RFC 8707,
   Zugangstoken 1 Stunde, Erneuerungstoken 90 Tage und je Nutzung neu. Ein zweites Mal benutztes Erneuerungstoken beendet die Verbindung.
+  Ausnahme für eine verlorene Antwort oder zwei gleichzeitige Anfragen: Binnen 30 Sekunden gilt es noch einmal, solange vom Nachfolger (Zugang wie Erneuerung) nichts benutzt ist; der wird dabei ungültig.
 - Der Assistent weist sich mit einem **Client ID Metadata Document** aus. Dynamische Registrierung gilt seit der Spezifikation 2026-07-28 als veraltet und kommt nicht.
   Das Dokument holt der Server mit dem SSRF-Schutz der Webhooks (`GuardedBackend`), ohne Weiterleitungen, höchstens 16 KB.
 - **Erlaubte Assistenten** wählt der Admin als Liste von Hosts; vorgeschlagen ist nur Claude. So kann niemand mit einem fremden, ähnlich benannten Dienst Zustimmungen

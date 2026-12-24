@@ -61,7 +61,8 @@ Für andere Anbieter: OAuth 2.1 nach der MCP-Spezifikation, `authorization_code`
 Metadata Document (höchstens 16 KB, `token_endpoint_auth_method: none`), `resource` ist Pflicht. Eine dynamische Registrierung
 gibt es nicht. Die Beschreibungen stehen unter `/.well-known/oauth-protected-resource/mcp` und
 `/.well-known/oauth-authorization-server`. Das Zugangstoken gilt eine Stunde. Ein Erneuerungstoken gilt einmal: **Kommt es ein zweites Mal, endet
-die Verbindung**, auch wenn nur eine Antwort verloren ging.
+die Verbindung.** Ging nur die Antwort verloren, geht es binnen 30 Sekunden noch einmal, solange vom neuen Paar nichts benutzt ist;
+dieses Paar wird dabei ungültig.
 
 ### Mit einem Key
 

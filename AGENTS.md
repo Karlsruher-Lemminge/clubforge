@@ -456,6 +456,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   danach von vorn geprüft; die App (`ui/server-page.tsx`) erfährt vom Server, ob die Anmeldung reicht, nie aus der Adresse.
 - Modul und MCP-Schalter pausieren Verbindungen. Eine kürzere Liste (`assistants`) oder `local_assistants` aus beendet sie endgültig
   (`club_config.end_unlisted`, Audit `assistant.end_unlisted`); wer eine Verbindung oder einen Code anlegt, ruft vorher `_still_allowed` auf.
+- Erneuerungstoken gelten einmal; die einzige Ausnahme (30 Sekunden, Nachfolger unbenutzt) steht in `cf_oauth_refresh`. Wer einen Code
+  anlegt, ruft vorher `auth.hold_account` auf.
 - Wer Keys einer Person beendet, beendet auch ihre Verbindungen (`cf_trg_member_end_keys`, `cf_oauth_end`).
 - Welche Termine auf Antwort warten, steht zweimal (`UNANSWERED`, `packages/core/src/open-answers.ts`); beide prüfen
   `server/tests/data/open_answers.json`.

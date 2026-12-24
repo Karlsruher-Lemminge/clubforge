@@ -27,10 +27,10 @@ from mcp.client import Client as McpClient
 from mcp.client.auth import AuthorizationCodeResult, OAuthClientProvider
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.auth import OAuthClientMetadata
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import auth, club_config, lifecycle, main, netguard
+from clubforge import auth, club_config, db, lifecycle, main, netguard
 from clubforge.auth import create_session
 from clubforge.config import settings
 from clubforge.ids import uuid7
@@ -789,13 +789,92 @@ def test_a_refresh_token_used_twice_ends_everything(client, owner, site, paula):
     assert ("assistant.reuse", None) in q(owner, "SELECT action, actor_id FROM audit_log WHERE target_id = :i", i=c.id)
 
 
-def test_refreshing_at_the_same_time(owner, site, paula):
+def test_a_lost_answer_does_not_end_the_connection(client, owner, site, paula):
+    b = Browser(paula)
+    first = b.connect(site)
+    lost = b.refresh(site, first["refresh_token"]).json()
+    r = b.refresh(site, first["refresh_token"])
+    assert r.status_code == 200
+    second = r.json()
+    # die verlorene Antwort gilt nicht mehr, die neue ganz normal
+    assert problem(post(client, lost["access_token"], "tools/list")) == (401, "invalid_token")
+    assert names(client, second["access_token"]) == READ
+    third = b.refresh(site, second["refresh_token"]).json()
+    assert names(client, third["access_token"]) == READ
+    assert [c.revoked_at for c in connection(owner, paula)] == [None]
+
+
+def stolen(client, owner, b, site, paula, raw: str) -> None:
+    """`raw` beendet die Verbindung"""
+    assert error(b.refresh(site, raw)) == (400, "invalid_grant")
+    c, = connection(owner, paula)
+    assert c.revoked_reason == "token_reuse"
+    assert q(owner, "SELECT count(*) FROM audit_log WHERE action = 'assistant.reuse' AND target_id = :i",
+             i=c.id) == [(1,)]
+
+
+@pytest.mark.parametrize("use", ["access", "refresh"])
+def test_no_second_chance_once_the_successor_is_in_use(client, owner, site, paula, use):
+    b = Browser(paula)
+    first = b.connect(site)
+    second = b.refresh(site, first["refresh_token"]).json()
+    if use == "access":
+        assert names(client, second["access_token"]) == READ
+    else:
+        assert b.refresh(site, second["refresh_token"]).status_code == 200
+    stolen(client, owner, b, site, paula, first["refresh_token"])
+
+
+@pytest.mark.parametrize(("age", "fine"), [(28, True), (31, False)])
+def test_the_second_chance_lasts_30_seconds(client, owner, site, paula, age, fine):
+    b = Browser(paula)
+    first = b.connect(site)
+    second = b.refresh(site, first["refresh_token"]).json()
+    update(owner, "UPDATE oauth_token SET used_at = used_at - make_interval(secs => :s) WHERE token_hash = :h", s=age,
+           h=token_hash(first["refresh_token"]))
+    if fine:
+        assert b.refresh(site, first["refresh_token"]).status_code == 200
+    else:
+        stolen(client, owner, b, site, paula, first["refresh_token"])
+        assert problem(post(client, second["access_token"], "tools/list")) == (401, "token_revoked")
+
+
+@pytest.mark.parametrize("which", ["first", "replaced"])
+def test_only_one_second_chance(client, owner, site, paula, which):
+    """Dieb und Assistent erneuern beide in der Frist: Wer das ersetzte Token noch vorlegt, verrät es."""
+    b = Browser(paula)
+    first = b.connect(site)
+    replaced = b.refresh(site, first["refresh_token"]).json()
+    second = b.refresh(site, first["refresh_token"]).json()
+    stolen(client, owner, b, site, paula, {"first": first, "replaced": replaced}[which]["refresh_token"])
+    assert problem(post(client, second["access_token"], "tools/list")) == (401, "token_revoked")
+
+
+@pytest.mark.parametrize(("n", "want"), [(2, [200, 200]), (4, [200, 200, 400, 400])])
+def test_refreshing_at_the_same_time(client, owner, site, paula, n, want):
     b = Browser(paula)
     raw = b.connect(site)["refresh_token"]
-    with ThreadPoolExecutor(4) as pool:
-        got = sorted(r.status_code for r in pool.map(lambda _: b.refresh(site, raw), range(4)))
-    assert got == [200, 400, 400, 400]
-    assert connection(owner, paula)[0].revoked_reason == "token_reuse"
+    with ThreadPoolExecutor(n) as pool:
+        got = list(pool.map(lambda _: b.refresh(site, raw), range(n)))
+    assert sorted(r.status_code for r in got) == want
+    works = [post(client, r.json()["access_token"], "tools/list").status_code for r in got if r.status_code == 200]
+    assert sorted(works) == ([200, 401] if n == 2 else [401, 401])
+    assert connection(owner, paula)[0].revoked_reason == (None if n == 2 else "token_reuse")
+
+
+def test_using_the_access_while_it_is_replaced(client, owner, api_engine, site, paula):
+    b = Browser(paula)
+    first = b.connect(site)
+    lost = b.refresh(site, first["refresh_token"]).json()
+    with ThreadPoolExecutor(1) as pool:
+        with api_engine.begin() as c:
+            again = c.execute(text("SELECT state FROM cf_oauth_refresh(:h, :c, :r, :a, :n, '1h', '1h')"),
+                              {"h": token_hash(first["refresh_token"]), "c": site.id, "r": RESOURCE,
+                               "a": first["access_token"] + "a", "n": first["access_token"] + "r"}).scalar_one()
+            using = pool.submit(post, client, lost["access_token"], "tools/list")
+            time.sleep(1)
+            assert again == "ok" and not using.done()
+        assert problem(using.result(20)) == (401, "invalid_token")
 
 
 def test_a_refresh_token_belongs_to_its_program(client, site, paula):
@@ -926,36 +1005,93 @@ def test_ending_all_sessions_ends_the_connections(client, owner, api_engine, sit
         c.execute(text("SELECT cf_oauth_end(:m)"), {"m": paula})
 
 
-def test_ending_all_sessions_while_connecting(client, owner, api_engine, site, paula):
-    """Die Verbindung ist angelegt, aber noch nicht festgeschrieben"""
-    code = Browser(paula).code(site)
-    with api_engine.begin() as c:
-        cid = c.execute(text("SELECT code_id FROM cf_oauth_take_code(:h)"), {"h": token_hash(code)}).scalar_one()
-    with ThreadPoolExecutor(1) as pool:
-        with api_engine.begin() as c:
-            made = c.execute(text("SELECT * FROM cf_oauth_connect(:c, :i, :a, :r, '1h', '1h')"),
-                             {"c": cid, "i": uuid7(), "a": code + "a", "r": code + "r"}).all()
-            ending = pool.submit(cmd, client, ADA, "member.end_sessions", {"member_id": str(paula)})
-            time.sleep(1)
-            assert len(made) == 1 and not ending.done()
-        assert ok(ending.result(20))["assistants"] == 1
-    assert [x.revoked_reason for x in connection(owner, paula)] == ["club_admin"]
+ENDS = {"club_admin": "UPDATE session SET revoked_at = now(), revoked_reason = 'admin' WHERE member_id = :m",
+        "member_inactive": "UPDATE member SET status = 'inactive' WHERE id = :m",
+        "app_blocked": "UPDATE member SET app_blocked_at = now() WHERE id = :m",
+        "app_deletion": "UPDATE member SET app_deletion_at = now() WHERE id = :m"}
+STEPS = {"code": "INSERT INTO oauth_code", "connect": "cf_oauth_connect(", "refresh": "cf_oauth_refresh("}
 
 
-@pytest.mark.parametrize("change", [
-    "UPDATE session SET revoked_at = now(), revoked_reason = 'admin' WHERE member_id = :m",
-    "UPDATE member SET status = 'inactive' WHERE id = :m", "UPDATE member SET app_blocked_at = now() WHERE id = :m"])
-def test_no_consent_while_the_account_is_ending(owner, site, paula, change):
+def end_account(owner, paula, reason: str, before_commit=lambda: None) -> None:
+    with owner.begin() as c:
+        c.execute(text(ENDS[reason]), {"m": paula})
+        if reason == "club_admin":  # wie club_admin.member_end_sessions
+            c.execute(text("SELECT set_config('app.member_id', :a, true)"), {"a": str(ADA)})
+            c.execute(text("SELECT cf_oauth_end(:m)"), {"m": paula})
+        before_commit()
+
+
+def prepared(site, paula, step: str):
+    """Alles bis vor den Schritt; zurück kommt der Schritt selbst"""
     b = Browser(paula)
-    page = b.ask(site)
+    if step == "code":
+        page = b.ask(site)
+        return lambda: b.decide(page)
+    if step == "connect":
+        code = b.code(site)
+        return lambda: b.redeem(site, code)
+    raw = b.connect(site)["refresh_token"]
+    return lambda: b.refresh(site, raw)
+
+
+@pytest.mark.parametrize("reason", ENDS)
+@pytest.mark.parametrize("step", STEPS)
+def test_what_is_made_at_the_same_time_ends_too(client, owner, site, paula, step, reason):
+    """Der Schritt ist getan, aber noch nicht festgeschrieben: Wer den Zugang beendet, wartet darauf."""
+    run = prepared(site, paula, step)
+    made, go_on = threading.Event(), threading.Event()
+
+    def hold(conn, cursor, statement, *a) -> None:
+        if STEPS[step] in statement:
+            made.set()
+            assert go_on.wait(20)
+
+    event.listen(db.engine, "after_cursor_execute", hold)
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            doing = pool.submit(run)
+            assert made.wait(20)
+            ending = pool.submit(end_account, owner, paula, reason)
+            time.sleep(0.7)
+            waits = not ending.done()
+            go_on.set()
+            r = doing.result(20)
+            ending.result(20)
+    finally:
+        go_on.set()
+        event.remove(db.engine, "after_cursor_execute", hold)
+    assert waits
+    if step == "code":
+        code = back(r)["code"]
+        assert q(owner, "SELECT 1 FROM oauth_code WHERE member_id = :m", m=paula) == []
+        assert error(Browser(None).redeem(site, code)) == (400, "invalid_grant")
+    else:
+        assert r.status_code == 200
+        assert problem(post(client, r.json()["access_token"], "tools/list")) == (401, "token_revoked")
+        assert error(Browser(None).refresh(site, r.json()["refresh_token"])) == (400, "invalid_grant")
+    assert [c.revoked_reason for c in connection(owner, paula)] == ([] if step == "code" else [reason])
+
+
+@pytest.mark.parametrize("reason", ENDS)
+@pytest.mark.parametrize("step", STEPS)
+def test_nothing_is_made_while_the_account_is_ending(owner, site, paula, step, reason):
+    run = prepared(site, paula, step)
     with ThreadPoolExecutor(1) as pool:
-        with owner.begin() as c:
-            c.execute(text(change), {"m": paula})
-            deciding = pool.submit(b.decide, page)
-            time.sleep(1)
-            assert not deciding.done()
-        stays(deciding.result(20), 403, "nicht mehr gültig")
-    assert q(owner, "SELECT 1 FROM oauth_code WHERE member_id = :m", m=paula) == []
+        doing = []
+
+        def start() -> None:
+            doing.append(pool.submit(run))
+            time.sleep(0.7)
+            assert not doing[0].done()
+
+        end_account(owner, paula, reason, start)
+        r = doing[0].result(20)
+    if step == "code":
+        stays(r, 403, "nicht mehr gültig")
+    else:
+        assert error(r) == (400, "invalid_grant")
+    assert q(owner, "SELECT 1 FROM oauth_code WHERE member_id = :m AND used_at IS NULL", m=paula) == []
+    assert [c.revoked_reason for c in connection(owner, paula)] == ([reason] if step == "refresh" else [])
 
 
 def test_disconnecting(client, owner, site, paula):

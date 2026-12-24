@@ -62,7 +62,8 @@ CREATE TABLE oauth_token (
   connection_id uuid NOT NULL REFERENCES oauth_connection(id) ON DELETE CASCADE,
   kind text NOT NULL CHECK (kind IN ('access', 'refresh')),
   expires_at timestamptz NOT NULL,
-  used_at timestamptz
+  used_at timestamptz,  -- Zugang: erste Anfrage damit; Erneuerung: eingelöst oder durch ein neues Paar ersetzt
+  previous text  -- Erneuerungstoken, aus dem es entstand
 );
 CREATE INDEX ON oauth_token (connection_id);
 
@@ -141,29 +142,38 @@ END
 $$;
 
 -- Erneuern: Das alte Token gilt einmal. Ein zweites Mal beendet die Verbindung, denn eines der beiden ist gestohlen.
+-- Ausnahme für eine verlorene Antwort oder zwei gleichzeitige Anfragen: Bis 30 Sekunden danach geht es noch einmal,
+-- wenn vom Paar daraus noch nichts benutzt ist. Dieses Paar wird ungültig: Sein Zugang ist weg, sein Erneuerungstoken
+-- gilt als benutzt. Legt es noch jemand vor, sind zwei im Spiel, und die Verbindung endet; ebenso beim dritten Mal.
 -- Wer es für ein anderes Programm oder ein anderes Ziel vorlegt, ändert nichts.
 CREATE FUNCTION cf_oauth_refresh(p_hash text, p_client text, p_resource text, p_access text, p_refresh text,
                                  p_access_ttl interval, p_refresh_ttl interval)
 RETURNS TABLE (state text, connection_id uuid, member_id uuid, client_name text, redirect_host text, rights text[])
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
-DECLARE t oauth_token; c oauth_connection;
+DECLARE t oauth_token; c oauth_connection; again boolean;
 BEGIN
   -- erst die Verbindung, dann das Token: dieselbe Reihenfolge wie beim Widerruf, zwei gleiche Anfragen warten hier
   SELECT o.* INTO c FROM oauth_connection o JOIN oauth_token x ON x.connection_id = o.id
     WHERE x.token_hash = p_hash AND x.kind = 'refresh' FOR UPDATE OF o;
   IF NOT FOUND OR c.client_id <> p_client OR c.resource <> p_resource THEN RETURN; END IF;
   SELECT * INTO t FROM oauth_token x WHERE x.token_hash = p_hash FOR UPDATE;
+  SELECT t.used_at > now() - interval '30 seconds' AND count(*) = 2 AND count(x.used_at) = 0 INTO again
+    FROM oauth_token x WHERE x.connection_id = c.id AND x.previous = p_hash;
   connection_id := c.id; member_id := c.member_id; client_name := c.client_name; rights := c.rights;
   redirect_host := c.redirect_host;
   state := CASE WHEN c.revoked_at IS NOT NULL OR NOT cf_oauth_alive(c.member_id) THEN 'revoked'
-                WHEN t.used_at IS NOT NULL THEN 'reused' WHEN t.expires_at <= now() THEN 'expired' ELSE 'ok' END;
+                WHEN t.used_at IS NOT NULL AND NOT again THEN 'reused'
+                WHEN t.expires_at <= now() THEN 'expired' ELSE 'ok' END;
   IF state = 'reused' THEN
     UPDATE oauth_connection o SET revoked_at = now(), revoked_reason = 'token_reuse' WHERE o.id = c.id;
   ELSIF state = 'ok' THEN
-    UPDATE oauth_token x SET used_at = now() WHERE x.token_hash = p_hash;
-    INSERT INTO oauth_token (token_hash, connection_id, kind, expires_at)
-      VALUES (p_access, c.id, 'access', now() + p_access_ttl), (p_refresh, c.id, 'refresh', now() + p_refresh_ttl);
+    DELETE FROM oauth_token x WHERE x.connection_id = c.id AND x.previous = p_hash AND x.kind = 'access';
+    UPDATE oauth_token x SET used_at = coalesce(x.used_at, now())
+      WHERE x.connection_id = c.id AND (x.token_hash = p_hash OR x.previous = p_hash);
+    INSERT INTO oauth_token (token_hash, connection_id, kind, expires_at, previous)
+      VALUES (p_access, c.id, 'access', now() + p_access_ttl, p_hash),
+             (p_refresh, c.id, 'refresh', now() + p_refresh_ttl, p_hash);
     UPDATE oauth_connection o SET expires_at = now() + p_refresh_ttl WHERE o.id = c.id;
   END IF;
   RETURN NEXT;
@@ -179,16 +189,18 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 DECLARE c oauth_connection; ends timestamptz;
 BEGIN
-  SELECT x.expires_at INTO ends FROM oauth_token x WHERE x.token_hash = p_hash AND x.kind = 'access';
-  IF NOT FOUND THEN RETURN; END IF;
   SELECT o.* INTO c FROM oauth_connection o JOIN oauth_token x ON x.connection_id = o.id
-    WHERE x.token_hash = p_hash AND o.resource = p_resource FOR UPDATE OF o;
+    WHERE x.token_hash = p_hash AND x.kind = 'access' AND o.resource = p_resource FOR UPDATE OF o;
+  IF NOT FOUND THEN RETURN; END IF;
+  -- erst jetzt: Während des Wartens kann ein zweites Erneuern dieses Token ersetzt haben
+  SELECT x.expires_at INTO ends FROM oauth_token x WHERE x.token_hash = p_hash;
   IF NOT FOUND THEN RETURN; END IF;
   connection_id := c.id; member_id := c.member_id; name := c.client_name; client_id := c.client_id;
   redirect_host := c.redirect_host; granted := '{}'; used := 0;
   state := CASE WHEN c.revoked_at IS NOT NULL OR NOT cf_oauth_alive(c.member_id) THEN 'revoked'
                 WHEN ends <= now() THEN 'expired' ELSE 'ok' END;
   IF state = 'ok' THEN
+    UPDATE oauth_token x SET used_at = now() WHERE x.token_hash = p_hash AND x.used_at IS NULL;
     UPDATE oauth_connection o SET last_used_at = now(), use_count = o.use_count + 1,
       rate_count = CASE WHEN o.rate_window > now() - interval '1 minute' THEN o.rate_count + 1 ELSE 1 END,
       rate_window = CASE WHEN o.rate_window > now() - interval '1 minute' THEN o.rate_window ELSE now() END
