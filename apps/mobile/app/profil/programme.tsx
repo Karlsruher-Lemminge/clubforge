@@ -1,5 +1,5 @@
 /**
- * Ich › Zugriff für Programme (Entwurf 0.9 § 4): eigene Keys anlegen und widerrufen. Der Key erscheint genau einmal. Ist
+ * Ich › Zugriff für Programme (Entwurf 0.9 § 4 und 6): eigene Keys anlegen und widerrufen, verbundene Assistenten trennen. Der Key erscheint genau einmal. Ist
  * die Anmeldung älter als zehn Minuten, geht dem Anlegen eine neue voraus; abgemeldet wird dabei niemand, die Daten auf
  * dem Gerät bleiben. Nur online.
  */
@@ -11,7 +11,7 @@ import { useAllTerms } from '../../src/club-config';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
-import { KeyRound } from '../../src/ui/icons';
+import { KeyRound, Plug } from '../../src/ui/icons';
 import { SecretBox, whenText } from '../../src/ui/integrations-admin';
 import { Button, Chip, ConfirmButton, DetailScreen, Loading, Section, Text, TextField } from '../../src/ui/kit';
 import { ChoiceGrid, IconTile, Panel } from '../../src/ui/profile-kit';
@@ -25,6 +25,13 @@ interface Key {
   expires_at: string;
   last_used_at: string | null;
 }
+interface Connection {
+  id: string;
+  name: string;
+  host: string;
+  rights: PersonalRight[];
+  last_used_at: string | null;
+}
 interface Listing {
   enabled: boolean;
   allowed: PersonalRight[];
@@ -32,6 +39,8 @@ interface Listing {
   provider_stale: boolean;
   max: number;
   keys: Key[];
+  mcp_url: string | null;
+  connections: Connection[];
 }
 
 const BASE = '/api/v1/me/personal-keys';
@@ -126,6 +135,42 @@ export default function Programs() {
                       confirm={tr('personal.revokeConfirm')}
                       disabled={busy}
                       onPress={() => void act(() => auth.apiSend('DELETE', `${BASE}/${k.id}`))}
+                    />
+                  </View>
+                </Panel>
+              ))}
+            </Section>
+            <Section title={tr('personal.connections.title')} testID="programs-connections">
+              {data.mcp_url && data.allowed.length ? (
+                <Panel testID="programs-mcp-url" style={{ gap: 6 }}>
+                  <Text style={muted}>{tr('personal.connections.how')}</Text>
+                  <Text selectable style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
+                    {data.mcp_url}
+                  </Text>
+                </Panel>
+              ) : null}
+              {data.connections.length ? null : <Text style={muted}>{tr('personal.connections.none')}</Text>}
+              {data.connections.map((c) => (
+                <Panel key={c.id} testID={`connection-${c.id}`}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <IconTile icon={Plug} filled />
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{c.name}</Text>
+                      <Text style={muted}>{c.rights.map((r) => tr(`personal.right.${r}`)).join(', ')}</Text>
+                    </View>
+                  </View>
+                  <Text style={muted}>
+                    {tr('personal.connections.from', { host: c.host })}
+                    {' · '}
+                    {c.last_used_at ? tr('personal.lastUsed', { when: whenText(c.last_used_at, tr, locale) }) : tr('personal.neverUsed')}
+                  </Text>
+                  <View style={{ alignSelf: 'flex-start' }}>
+                    <ConfirmButton
+                      testID={`connection-${c.id}-disconnect`}
+                      label={tr('personal.connections.disconnect')}
+                      confirm={tr('personal.connections.disconnectConfirm')}
+                      disabled={busy}
+                      onPress={() => void act(() => auth.apiSend('DELETE', `${BASE}/connections/${c.id}`))}
                     />
                   </View>
                 </Panel>

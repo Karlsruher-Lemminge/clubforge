@@ -85,7 +85,8 @@
     "image_pending": "Only if the club shows images and videos after approval",
     "news_important": "The email always arrives, even if email is turned off",
     "personal_key_created": "The email always arrives, even if email is turned off",
-    "identity_changed": "The email always arrives, even if email is turned off"
+    "identity_changed": "The email always arrives, even if email is turned off",
+    "assistant_connected": "The email always arrives, even if email is turned off"
   },
   "event_created": "{event.new} {in}",
   "series_new_occurrence": "{event.new} in a series I follow",
@@ -128,5 +129,6 @@
   "data_export_ready": "Data export ready",
   "personal_key_created": "New key for access by programs",
   "identity_changed": "Sign-in method linked or removed",
-  "plugin_token_expiring": "Plugin access is about to expire (club admins)"
+  "plugin_token_expiring": "Plugin access is about to expire (club admins)",
+  "assistant_connected": "New assistant with access"
 }

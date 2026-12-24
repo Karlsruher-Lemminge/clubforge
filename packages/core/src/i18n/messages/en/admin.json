@@ -539,7 +539,8 @@
       "app_account": "App accounts",
       "access": "Access",
       "personal": "Programs",
-      "personal_key": "Keys for programs"
+      "personal_key": "Keys for programs",
+      "assistant": "Assistants"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -631,7 +632,10 @@
       "access_set": "Access changed",
       "personal_key_create": "Key created",
       "personal_change": "Change made by a program",
-      "personal_key_revoke": "Key revoked"
+      "personal_key_revoke": "Key revoked",
+      "assistant_connect": "Assistant connected",
+      "assistant_disconnect": "Assistant disconnected",
+      "assistant_reuse": "Token used twice, connection ended"
     },
     "field": {
       "name": "Name",

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_GROUP, forAll } from './terms';
 import {
+  assistants,
   allTermsOf,
   cleanLegal,
   configUpdatedAt,
@@ -13,6 +14,7 @@ import {
   legalUrlsValid,
   matrixWithDefaults,
   mcpOn,
+  parseHost,
   MODULES,
   modulesOf,
   parseClubConfig,
@@ -91,6 +93,13 @@ describe('Module', () => {
   it('Assistenten sind an, bis der Verein sie abschaltet', () => {
     const cfg = (value: string) => parseClubConfig([{ key: 'personal_api', value }]);
     expect([mcpOn({}), mcpOn(cfg('{"mcp":true}')), mcpOn(cfg('{"mcp":false}'))]).toEqual([true, true, false]);
+  });
+
+  it('Vorgeschlagen ist nur Claude; eine leere Liste lässt niemanden zu', () => {
+    const cfg = (value: string) => parseClubConfig([{ key: 'personal_api', value }]);
+    expect([assistants({}), assistants(cfg('{"mcp":true}')), assistants(cfg('{"assistants":[]}'))]).toEqual([['claude.ai'], ['claude.ai'], []]);
+    expect([' Claude.AI ', 'xn--bcher-kva.example'].map(parseHost)).toEqual(['claude.ai', 'xn--bcher-kva.example']);
+    for (const bad of ['', 'localhost', '127.0.0.1', 'https://claude.ai', 'claude.ai/x', 'claude.ai:443', '*.claude.ai', 'a..b', 'claude.ai.']) expect(parseHost(bad)).toBeNull();
   });
 
   it('Manifest, dann der synchronisierte Schalter', () => {

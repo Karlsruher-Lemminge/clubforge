@@ -1,8 +1,8 @@
 {
   "title": "Zugriff für Programme",
   "hint": "Keys für eigene Programme und Assistenten",
-  "subtitle": "Mit einem Key greift ein Programm oder ein Assistent in deinem Namen auf den Verein zu. Es sieht und tut nie mehr, als du selbst darfst, und nie etwas aus privaten Bereichen.",
-  "off": "Der Verein hat den Zugriff für Programme ausgeschaltet. Deine Keys ruhen; widerrufen kannst du sie trotzdem.",
+  "subtitle": "Programme und Assistenten greifen in deinem Namen auf den Verein zu, mit einem Key oder als verbundener Assistent. Sie sehen und tun nie mehr, als du selbst darfst, und nie etwas aus privaten Bereichen.",
+  "off": "Der Verein hat den Zugriff für Programme ausgeschaltet. Deine Keys und Verbindungen ruhen; beenden kannst du sie trotzdem.",
   "notAllowed": "Der Verein gibt dir den Zugriff für Programme nicht frei. Wende dich an die Vereins-Admins, wenn du ihn brauchst.",
   "warning": "Gib einen Key nur an Programme, denen du vertraust. Was ein Assistent liest, verarbeitet sein Anbieter.",
   "right": {
@@ -51,8 +51,32 @@
     "revoked": "Key widerrufen",
     "mcp": "Assistenten",
     "mcpSetting": "Assistenten dürfen sich verbinden (MCP)",
-    "mcpHelp": "Mit einem Key kann ein Assistent die Funktionen dann selbst aufrufen. Ausgeschaltet gelten Keys nur noch für eigene Programme.",
+    "mcpHelp": "Ein Assistent kann die Funktionen dann selbst aufrufen, mit einem Key oder über die Anmeldeseite. Ausgeschaltet gelten Keys nur noch für eigene Programme, und Verbindungen ruhen.",
     "mcpOn": "Assistenten dürfen sich verbinden",
-    "mcpOff": "Assistenten können sich nicht mehr verbinden"
+    "mcpOff": "Assistenten können sich nicht mehr verbinden",
+    "hosts": "Zugelassene Assistenten",
+    "hostsHelp": "Nur Assistenten dieser Anbieter dürfen sich über die Anmeldeseite verbinden. Trage den Server ein, etwa claude.ai. Entfernst du einen, ruhen seine Verbindungen.",
+    "hostsNone": "Kein Assistent ist zugelassen.",
+    "hostField": "Server des Anbieters",
+    "hostAdd": "Zulassen",
+    "hostRemove": "Entfernen",
+    "hostRemoveConfirm": "Wirklich entfernen?",
+    "hostInvalid": "Gib nur den Namen des Servers ein, ohne https:// und Pfad",
+    "hostsSaved": "Zugelassene Assistenten gespeichert",
+    "local": "Programme auf dem eigenen Gerät zulassen",
+    "localHelp": "Für Programme wie Claude Code, die auf dem Gerät der Person laufen. Dort kann sich jedes Programm unter diesem Namen melden; die Zustimmungsseite warnt davor.",
+    "localOn": "Programme auf dem eigenen Gerät sind zugelassen",
+    "localOff": "Programme auf dem eigenen Gerät sind nicht mehr zugelassen",
+    "connections": "Verbindungen der Mitglieder",
+    "connectionsNone": "Niemand hat einen Assistenten verbunden.",
+    "disconnected": "Assistent getrennt"
+  },
+  "connections": {
+    "title": "Verbundene Assistenten",
+    "none": "Du hast keinen Assistenten verbunden.",
+    "how": "Trage beim Assistenten diese Adresse als eigenen Connector ein. Danach meldest du dich hier an und wählst, was er darf.",
+    "from": "Programm von {host}",
+    "disconnect": "Trennen",
+    "disconnectConfirm": "Wirklich trennen?"
   }
 }

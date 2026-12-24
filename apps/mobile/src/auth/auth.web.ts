@@ -6,6 +6,7 @@ import { type AccessToken, diag, oidcStartUrl } from '@clubforge/core';
 
 import { APP_VERSION } from '../config';
 import { loginErrorText } from './messages';
+import { serverNext } from './server-next';
 import { ApiError, type AuthClient, type AuthTarget, fetchJson } from './types';
 
 /** Antworten, nach denen die Sitzung des Cookies nicht mehr gilt (gesperrt, abgelaufen, widerrufen). */
@@ -70,7 +71,7 @@ function nextPath(): string {
   const query = new URLSearchParams(window.location.search);
   query.delete('fehler'); // die Meldung gilt dem Versuch davor
   const here = window.location.pathname + (query.size ? `?${query}` : '');
-  return window.location.pathname.startsWith('/anmelden') ? '/' : here;
+  return window.location.pathname.startsWith('/anmelden') ? (serverNext() ?? '/') : here;
 }
 
 async function send(path: string, body: unknown): Promise<void> {

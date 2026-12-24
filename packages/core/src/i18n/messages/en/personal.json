@@ -1,8 +1,8 @@
 {
   "title": "Access for programs",
   "hint": "Keys for your own programs and assistants",
-  "subtitle": "With a key, a program or an assistant accesses the club in your name. It never sees or does more than you may yourself, and never anything from private areas.",
-  "off": "The club has turned off access for programs. Your keys are paused; you can still revoke them.",
+  "subtitle": "Programs and assistants access the club in your name, with a key or as a connected assistant. They never see or do more than you may yourself, and never anything from private areas.",
+  "off": "The club has turned off access for programs. Your keys and connections are paused; you can still end them.",
   "notAllowed": "The club has not granted you access for programs. Please contact the club admins if you need it.",
   "warning": "Only give a key to programs you trust. Whatever an assistant reads is processed by its provider.",
   "right": {
@@ -51,8 +51,32 @@
     "revoked": "Key revoked",
     "mcp": "Assistants",
     "mcpSetting": "Assistants may connect (MCP)",
-    "mcpHelp": "With a key, an assistant can then call the functions itself. When switched off, keys only work for members' own programs.",
+    "mcpHelp": "An assistant can then call the functions itself, with a key or via the sign-in page. When off, keys only work for your own programs, and connections are paused.",
     "mcpOn": "Assistants may connect",
-    "mcpOff": "Assistants can no longer connect"
+    "mcpOff": "Assistants can no longer connect",
+    "hosts": "Allowed assistants",
+    "hostsHelp": "Only assistants from these providers may connect via the sign-in page. Enter the server, for example claude.ai. If you remove one, its connections are paused.",
+    "hostsNone": "No assistant is allowed.",
+    "hostField": "Provider’s server",
+    "hostAdd": "Allow",
+    "hostRemove": "Remove",
+    "hostRemoveConfirm": "Really remove?",
+    "hostInvalid": "Enter only the server’s name, without https:// or a path",
+    "hostsSaved": "Allowed assistants saved",
+    "local": "Allow programs on people’s own devices",
+    "localHelp": "For programs such as Claude Code that run on the person’s device. Any program there can use that name; the consent page warns about this.",
+    "localOn": "Programs on own devices are allowed",
+    "localOff": "Programs on own devices are no longer allowed",
+    "connections": "Members’ connections",
+    "connectionsNone": "Nobody has connected an assistant.",
+    "disconnected": "Assistant disconnected"
+  },
+  "connections": {
+    "title": "Connected assistants",
+    "none": "You have not connected an assistant.",
+    "how": "Enter this address in the assistant as a custom connector. You then sign in here and choose what it may do.",
+    "from": "Program from {host}",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Really disconnect?"
   }
 }

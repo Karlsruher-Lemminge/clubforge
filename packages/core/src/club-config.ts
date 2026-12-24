@@ -141,8 +141,8 @@ export interface ClubConfig {
   moderation?: { image_approval?: boolean };
   /** Speicher je Person in GB für alle Uploads zusammen, gleich welcher Art (Standard: `PERSON_GB.default`) */
   files?: { person_gb?: number };
-  /** Zugang für Assistenten über /mcp innerhalb des Moduls `personal_api` (Standard: an) */
-  personal_api?: { mcp?: boolean };
+  /** Zugang für Assistenten über /mcp innerhalb des Moduls `personal_api` (Standard: an); wer sich über die Anmeldeseite verbinden darf */
+  personal_api?: { mcp?: boolean; assistants?: string[]; local_assistants?: boolean };
   /** Videos im Chat: Höchstdauer und wie viele der Server gleichzeitig umwandelt (Standard: `VIDEO_SECONDS`, `VIDEO_PARALLEL`) */
   videos?: { max_seconds?: number; parallel?: number };
 }
@@ -299,6 +299,14 @@ export const noMailUntilLogin = (cfg: ClubConfig): boolean => cfg.members?.no_ma
 export const imageApproval = (cfg: ClubConfig): boolean => cfg.moderation?.image_approval === true;
 /** Dürfen sich Assistenten über /mcp verbinden, solange das Modul an ist? (Server: `club_config.mcp_on`) */
 export const mcpOn = (cfg: ClubConfig): boolean => cfg.personal_api?.mcp !== false;
+/** Einziger Vorschlag (Server: `club_config.ASSISTANTS`); leer = niemand */
+export const ASSISTANTS = ['claude.ai'];
+export const assistants = (cfg: ClubConfig): string[] => cfg.personal_api?.assistants ?? ASSISTANTS;
+/** Name eines Servers aus der Eingabe (Regel wie `club_config.Host`), null = ungültig */
+export function parseHost(v: string): string | null {
+  const host = v.trim().toLowerCase();
+  return host.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(host) ? host : null;
+}
 /** Speicher je Person in GB (Server: `club_config.Files`, gleiche Grenzen) */
 export const PERSON_GB = { default: 2, min: 1, max: 1000 };
 export const personGb = (cfg: ClubConfig): number => cfg.files?.person_gb ?? PERSON_GB.default;

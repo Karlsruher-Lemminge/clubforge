@@ -1,8 +1,8 @@
 /**
- * Verwaltung › Zugriff für Programme (Entwurf 0.9 § 4 und 6): je Recht, wer es für eigene Keys nutzen darf, und die Keys
- * der Mitglieder zum Widerrufen. Zu sehen sind Name, Person und letzte Nutzung, nie der Key. Nur online.
+ * Verwaltung › Zugriff für Programme (Entwurf 0.9 § 4 und 6): je Recht, wer es nutzen darf, welche Assistenten sich verbinden
+ * dürfen, und Keys und Verbindungen der Mitglieder zum Beenden. Zu sehen sind Name, Person und letzte Nutzung, nie der Key. Nur online.
  */
-import { type Access, mcpOn, PERSONAL_RIGHTS, type PersonalRight } from '@clubforge/core';
+import { type Access, assistants, mcpOn, parseHost, PERSONAL_RIGHTS, type PersonalRight } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -15,7 +15,7 @@ import { AccessPicker } from '../../src/ui/access-picker';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { whenText } from '../../src/ui/integrations-admin';
-import { Button, ConfirmButton, EmptyState, Loading, Section, SwitchRow, Text } from '../../src/ui/kit';
+import { Button, ConfirmButton, EmptyState, Loading, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
 import { Panel } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -23,6 +23,7 @@ interface Overview {
   enabled: boolean;
   grants: Record<PersonalRight, Access>;
   keys: { id: string; name: string; member_id: string; member: string; last_used_at: string | null }[];
+  connections: { id: string; name: string; host: string; member_id: string; member: string; last_used_at: string | null }[];
 }
 
 const BASE = '/api/v1/admin/personal-access';
@@ -55,10 +56,12 @@ export default function ProgramsAdmin() {
     if (stored) setData((d) => d && { ...d, grants: { ...d.grants, [right]: stored } });
     return !!stored;
   };
-  const revoke = async (id: string) => {
-    await a.wrap(() => auth.apiSend('DELETE', `${BASE}/keys/${id}`), tr('personal.admin.revoked'));
+  const end = async (path: string, done: string) => {
+    await a.wrap(() => auth.apiSend('DELETE', `${BASE}/${path}`), done);
     await load();
   };
+  // gespeichert wird der ganze Wert: die übrigen Angaben mitgeben
+  const set = (change: object, done: string) => a.save('personal_api', { ...cfg.personal_api, ...change }, done);
 
   return (
     <AdminPage testID="programs-admin" title={tr('personal.title')} subtitle={tr('personal.admin.subtitle')} action={a}>
@@ -86,8 +89,20 @@ export default function ProgramsAdmin() {
               label={tr('personal.admin.mcpSetting')}
               help={tr('personal.admin.mcpHelp')}
               value={mcpOn(cfg)}
-              onChange={(on) => void a.save('personal_api', { mcp: on }, tr(on ? 'personal.admin.mcpOn' : 'personal.admin.mcpOff'))}
+              onChange={(on) => void set({ mcp: on }, tr(on ? 'personal.admin.mcpOn' : 'personal.admin.mcpOff'))}
             />
+            {mcpOn(cfg) ? (
+              <>
+                <Hosts hosts={assistants(cfg)} busy={a.busy} onSave={(list) => set({ assistants: list }, tr('personal.admin.hostsSaved'))} />
+                <SwitchRow
+                  testID="programs-local"
+                  label={tr('personal.admin.local')}
+                  help={tr('personal.admin.localHelp')}
+                  value={cfg.personal_api?.local_assistants === true}
+                  onChange={(on) => void set({ local_assistants: on }, tr(on ? 'personal.admin.localOn' : 'personal.admin.localOff'))}
+                />
+              </>
+            ) : null}
           </Section>
           {PERSONAL_RIGHTS.map((r) => (
             <Grant key={r} right={r} stored={data.grants[r]} busy={a.busy} onSave={(v) => save(r, v)} />
@@ -104,13 +119,59 @@ export default function ProgramsAdmin() {
                     {k.last_used_at ? tr('personal.lastUsed', { when: whenText(k.last_used_at, tr, locale) }) : tr('personal.neverUsed')}
                   </Text>
                 </View>
-                <ConfirmButton testID={`admin-key-${k.id}-revoke`} label={tr('personal.revoke')} confirm={tr('personal.revokeConfirm')} disabled={a.busy} onPress={() => void revoke(k.id)} />
+                <ConfirmButton testID={`admin-key-${k.id}-revoke`} label={tr('personal.revoke')} confirm={tr('personal.revokeConfirm')} disabled={a.busy} onPress={() => void end(`keys/${k.id}`, tr('personal.admin.revoked'))} />
+              </View>
+            ))}
+          </Section>
+          <Section title={tr('personal.admin.connections')} testID="programs-admin-connections">
+            {data.connections.length ? null : <EmptyState>{tr('personal.admin.connectionsNone')}</EmptyState>}
+            {data.connections.map((c) => (
+              <View key={c.id} testID={`admin-connection-${c.id}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divider }}>
+                <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 200, gap: 2 }}>
+                  <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{c.name}</Text>
+                  <Text style={{ fontSize: FS.sm, color: t.muted }}>
+                    {[c.member, c.host, c.last_used_at ? tr('personal.lastUsed', { when: whenText(c.last_used_at, tr, locale) }) : tr('personal.neverUsed')].join(' · ')}
+                  </Text>
+                </View>
+                <ConfirmButton
+                  testID={`admin-connection-${c.id}-disconnect`}
+                  label={tr('personal.connections.disconnect')}
+                  confirm={tr('personal.connections.disconnectConfirm')}
+                  disabled={a.busy}
+                  onPress={() => void end(`connections/${c.id}`, tr('personal.admin.disconnected'))}
+                />
               </View>
             ))}
           </Section>
         </>
       )}
     </AdminPage>
+  );
+}
+
+/** Server der Anbieter, deren Assistenten sich über die Anmeldeseite verbinden dürfen. */
+function Hosts({ hosts, busy, onSave }: { hosts: string[]; busy: boolean; onSave: (list: string[]) => Promise<boolean> }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [draft, setDraft] = useState('');
+  const host = parseHost(draft);
+  return (
+    <View testID="programs-hosts" style={{ gap: 8 }}>
+      <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('personal.admin.hosts')}</Text>
+      <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('personal.admin.hostsHelp')}</Text>
+      {hosts.length ? null : <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('personal.admin.hostsNone')}</Text>}
+      {hosts.map((h) => (
+        <View key={h} testID={`host-${h}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          <Text style={{ flexGrow: 1, flexShrink: 1, flexBasis: 160, fontSize: FS.md, color: t.text }}>{h}</Text>
+          <ConfirmButton testID={`host-${h}-remove`} label={tr('personal.admin.hostRemove')} confirm={tr('personal.admin.hostRemoveConfirm')} disabled={busy} onPress={() => void onSave(hosts.filter((x) => x !== h))} />
+        </View>
+      ))}
+      <TextField testID="host-new" label={tr('personal.admin.hostField')} placeholder="claude.ai" value={draft} onChangeText={setDraft} maxLength={253} autoCapitalize="none" autoCorrect={false} />
+      {draft.trim() && !host ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('personal.admin.hostInvalid')}</Text> : null}
+      <View style={{ alignSelf: 'flex-start' }}>
+        <Button testID="host-add" kind="secondary" label={tr('personal.admin.hostAdd')} disabled={busy || !host || hosts.includes(host)} onPress={() => host && void onSave([...hosts, host]).then((ok) => ok && setDraft(''))} />
+      </View>
+    </View>
   );
 }
 

@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { serverNext } from '../src/auth/server-next';
 import { ClubConfigProvider } from '../src/club-config';
 import { ClubforgeScope } from '../src/clubs/branding';
 import { ClubProvider, launchBackground, useClubs } from '../src/clubs/context';
@@ -53,6 +54,19 @@ function LogRoute() {
   return null;
 }
 
+/**
+ * Weiter zu der Seite des Servers, die auf die Anmeldung wartet (Zustimmung für einen Assistenten). Erst mit bestätigter
+ * Sitzung: `ready` zeigt auch lokale Daten einer abgelaufenen, und der Server schickte sofort wieder hierher.
+ */
+function ToServerPage({ url }: { url: string }) {
+  const { t: tr } = useI18n();
+  const { confirmed } = useSession();
+  useEffect(() => {
+    if (confirmed) window.location.replace(url);
+  }, [url, confirmed]);
+  return <Loading label={tr('common.starting')} />;
+}
+
 function Gate() {
   const { state } = useSession();
   const { t: tr } = useI18n();
@@ -60,6 +74,9 @@ function Gate() {
   if (state.status === 'anonymous') return <LoginScreen reason={state.reason} lost={state.lost} />;
   if (state.status === 'blocked') return <BlockedScreen lost={state.lost} />;
   if (state.status === 'deleting') return <RestoreAccountScreen deleteAt={state.deleteAt} lost={state.lost} />;
+  // Vor der Wahl der Darstellung: Wer nur zustimmen will, kommt erst danach in die App
+  const next = serverNext();
+  if (next) return <ToServerPage url={next} />;
   return (
     <ClubConfigProvider>
     <LocaleFromAccount />

@@ -539,7 +539,8 @@
       "app_account": "App-Konten",
       "access": "Freigaben",
       "personal": "Programme",
-      "personal_key": "Keys für Programme"
+      "personal_key": "Keys für Programme",
+      "assistant": "Assistenten"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -631,7 +632,10 @@
       "access_set": "Freigabe geändert",
       "personal_key_create": "Key angelegt",
       "personal_change": "Änderung über ein Programm",
-      "personal_key_revoke": "Key widerrufen"
+      "personal_key_revoke": "Key widerrufen",
+      "assistant_connect": "Assistent verbunden",
+      "assistant_disconnect": "Assistent getrennt",
+      "assistant_reuse": "Token doppelt benutzt, Verbindung getrennt"
     },
     "field": {
       "name": "Name",
