@@ -6,6 +6,7 @@ sind ersetzt, das ID-Token signiert ein eigener Schlüssel. Datenbank wie im Sta
 import base64
 import dataclasses
 import hashlib
+import json
 import secrets
 import time
 from types import SimpleNamespace
@@ -85,6 +86,18 @@ def flow(http, idp, **start) -> object:
 def pkce() -> tuple[str, str]:
     verifier = secrets.token_urlsafe(48)
     return verifier, base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+
+
+@pytest.mark.parametrize("own,start,sent", [
+    ({}, {}, None), ({}, {"fresh": "1"}, "login"), ({"prompt": "select_account"}, {"fresh": "1"}, "select_account"),
+    ({"prompt": "select_account"}, {}, "select_account")])
+def test_a_fresh_login_asks_the_provider_to_prompt(http, idp, owner, own, start, sent):
+    with owner.begin() as c:
+        c.execute(text("UPDATE auth_provider SET extra_params = CAST(:x AS jsonb) WHERE id = :p"),
+                  {"x": json.dumps(own), "p": PID})
+    lb.invalidate_cache()
+    r = http.get(f"/api/v1/auth/oidc/{PID}/start", params=start, follow_redirects=False)
+    assert parse_qs(urlsplit(r.headers["location"]).query).get("prompt") == (sent and [sent])
 
 
 def test_web_login_sets_session_and_links_identity(http, idp, owner):

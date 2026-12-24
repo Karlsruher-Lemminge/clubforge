@@ -42,6 +42,7 @@ export function LoginMethods({
   onError,
   onNavy,
   accent,
+  fresh,
 }: {
   auth: AuthClient;
   methods: AuthMethod[];
@@ -50,6 +51,8 @@ export function LoginMethods({
   /** Auf der Kopffarbe des Vereins (heller Modus des Login-Bildschirms) */
   onNavy?: boolean;
   accent?: string;
+  /** Neue Anmeldung bei bestehender Sitzung: Der Anbieter soll nicht still durchwinken */
+  fresh?: boolean;
 }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -118,7 +121,7 @@ export function LoginMethods({
               m.type === 'email'
                 ? setPhase('email')
                 : void run(async () => {
-                    const tok = await auth.login(m);
+                    const tok = await auth.login(m, fresh);
                     if (tok) await onToken(tok);
                   })
             }

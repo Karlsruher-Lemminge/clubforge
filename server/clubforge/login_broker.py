@@ -449,11 +449,13 @@ def _flow_fernet() -> Fernet:
     return Fernet(keys.derived_fernet_key("oidc-cookie"))
 
 
-def start_oidc(p: ProviderCfg, client: Client, link: str | None = None) -> Response:
+def start_oidc(p: ProviderCfg, client: Client, link: str | None = None, fresh: bool = False) -> Response:
+    """`fresh`: Die App braucht eine neue Anmeldung (Key anlegen). Ohne eigenes `prompt` des Wegs bittet clubforge den
+    Anbieter darum; ob er wirklich neu fragt, entscheidet er."""
     doc = discovery(p.issuer or "")
     verifier = secrets.token_urlsafe(48)
     state, nonce = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
-    params = {**{k: str(v) for k, v in p.extra_params.items()},
+    params = {**({"prompt": "login"} if fresh else {}), **{k: str(v) for k, v in p.extra_params.items()},
               "client_id": p.client_id, "response_type": "code", "redirect_uri": redirect_uri(p),
               "scope": p.scopes, "state": state, "nonce": nonce,
               "code_challenge": _b64(hashlib.sha256(verifier.encode()).digest()), "code_challenge_method": "S256"}
@@ -484,11 +486,12 @@ def _exchange(p: ProviderCfg, code: str, verifier: str) -> dict:
 
 @router.get("/oidc/{pid}/start")
 def oidc_start(pid: str, client: str = "web", next: str = "/", challenge: str | None = None,
-               state: str | None = None, redirect_uri: str | None = None, link: str | None = None) -> Response:
+               state: str | None = None, redirect_uri: str | None = None, link: str | None = None,
+               fresh: bool = False) -> Response:
     c: Client | None = None
     try:
         c = make_client(client, next, challenge, state, redirect_uri)
-        return start_oidc(usable(pid, "oidc"), c, link)
+        return start_oidc(usable(pid, "oidc"), c, link, fresh)
     except Problem as e:
         return fail(e.code, c)
     except (httpx.HTTPError, OSError):

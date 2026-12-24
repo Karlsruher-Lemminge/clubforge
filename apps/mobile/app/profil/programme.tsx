@@ -201,6 +201,7 @@ function SignInAgain({ onDone }: { onDone: () => Promise<void> }) {
       ) : null}
       {methods ? (
         <LoginMethods
+          fresh
           auth={auth}
           methods={methods}
           onError={setError}

@@ -97,9 +97,9 @@ export function broker(p: BrokerPlatform) {
 
   return {
     complete,
-    async login(method: AuthMethod): Promise<AccessToken | null> {
+    async login(method: AuthMethod, fresh?: boolean): Promise<AccessToken | null> {
       const { state, challenge } = await begin();
-      const url = oidcStartUrl(p.apiUrl, method.id, { client: 'native', challenge, state, redirect_uri: p.redirectUri });
+      const url = oidcStartUrl(p.apiUrl, method.id, { client: 'native', challenge, state, redirect_uri: p.redirectUri, fresh: fresh ? '1' : undefined });
       const back = await p.openAndWait(url);
       if (!back) return null; // abgebrochen: keine Meldung
       return complete(back);

@@ -122,8 +122,8 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void, sh
     },
     headers: async (member) => ({ 'X-CF-CSRF': '1', ...own(member) }),
     onSessionRevoked,
-    async login(method) {
-      window.location.assign(oidcStartUrl('', method.id, { client: 'web', next: nextPath() }));
+    async login(method, fresh) {
+      window.location.assign(oidcStartUrl('', method.id, { client: 'web', next: nextPath(), fresh: fresh ? '1' : undefined }));
       return null; // die Seite wird verlassen
     },
     async startEmail(email) {
