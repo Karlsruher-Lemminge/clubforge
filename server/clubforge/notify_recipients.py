@@ -1124,9 +1124,14 @@ def identity_changed(ctx: Ctx) -> Iterable[Notice]:
                   label=label)
     else:
         title = _L(loc, "notify.identity_unlinked", "Anmeldeweg entfernt")
-        body = _L(loc, "notify.identity_unlinked_body",
-                  "„{label}“ gehört nicht mehr zu deinem Konto. Warst du das nicht? Dann sag dem Verein Bescheid.",
-                  label=label)
+        if ctx.payload.get("by_admin"):
+            body = _L(loc, "notify.identity_unlinked_admin_body",
+                      "Die Vereinsverwaltung hat dich überall abgemeldet und „{label}“ von deinem Konto gelöst. Du "
+                      "kannst den Weg unter Ich › Anmeldewege wieder verknüpfen.", label=label)
+        else:
+            body = _L(loc, "notify.identity_unlinked_body",
+                      "„{label}“ gehört nicht mehr zu deinem Konto. Warst du das nicht? Dann sag dem Verein Bescheid.",
+                      label=label)
     yield Notice(ctx.aggregate_id, title, body, "/profil/anmeldewege")
 
 

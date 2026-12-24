@@ -19,8 +19,40 @@ Konto bei einem der anderen Wege hat, kommt nicht hinein.
 Die App zeigt je aktivem Weg einen Knopf. Eine Person kann mehrere Wege nutzen; verknüpfte Konten sieht sie unter
 **Ich › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
 Verknüpfen geht nur mit einer Anmeldung, die höchstens 10 Minuten alt ist; die App führt durch die neue Anmeldung. Meldet der
-Anbieter eine ältere, weil er nicht neu gefragt hat, hilft es, sich dort abzumelden oder den Link per Mail zu nehmen. In Apps
-bis 0.8.0 fehlt die Führung: ab- und wieder anmelden oder die App aktualisieren. Über jede Änderung kommen Mail und Glocke.
+Anbieter eine ältere, weil er nicht neu gefragt hat, hilft es, sich dort abzumelden oder den Link per Mail zu nehmen. Über
+jede Änderung kommen Mail und Glocke.
+
+Apps bis 0.8.0 bitten den Anbieter nicht um eine neue Anmeldung. Nennt er dann nicht, wann er die Person angemeldet hat
+(`auth_time`), reicht das zum Verknüpfen nicht, auch wenn man sich vorher bei ihm abgemeldet hat. Dort hilft nur, die App
+zu aktualisieren oder sich ab- und mit dem Link per Mail wieder anzumelden.
+
+**Was das nicht verhindert:** clubforge bittet den Anbieter um eine neue Anmeldung (`prompt=login`, `max_age`), erzwingen
+kann es sie nicht. Nennt er kein `auth_time`, fällt nicht auf,
+
+- wenn er die Bitte übergeht. Google schreibt, dass es Bitten um eine erneute Anmeldung
+  [nicht unterstützt](https://developers.google.com/identity/siwg/security-bundle).
+- wenn jemand am Gerät die Adresse zum Anbieter verändert und die Bitte herausnimmt.
+
+Wer an einem offenen Gerät mit noch laufender Sitzung beim Anbieter sitzt, kann dann trotzdem einen eigenen Anmeldeweg
+verknüpfen; Mail und Glocke melden es der Person. Nennt der Anbieter `auth_time`, fällt beides auf. Allgemein verlangen
+lässt es sich nicht: Google liefert es nur auf eigene Anforderung und mit einer Einstellung, die von Haus aus aus ist,
+Microsoft nur als eigens eingeschaltete Angabe
+([optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)). Beide wären sonst
+ausgesperrt.
+
+## Fremde am Gerät: Sitzungen beenden und Wege lösen
+
+**Verwaltung › Mitglieder › Alle Sitzungen beenden** meldet eine Person überall ab. Hat jemand an ihrem offenen Gerät einen
+eigenen Anmeldeweg verknüpft, käme er darüber sofort wieder hinein. Die Rückfrage nennt deshalb die selbst verknüpften Wege
+und löst sie auf Wunsch mit; vorausgewählt ist das nicht. Dazu zählen auch Wege, die beim ersten Anmelden über die Adresse
+entstanden sind: Die entstehen beim nächsten Anmelden von selbst wieder. Wege aus der Mitgliederquelle und von Admins
+zugeordnete bleiben. Je gelöstem Weg bekommt die Person Glocke und Mail.
+
+Käme sie ohne diese Wege nicht mehr hinein, lehnt clubforge das Lösen ab. Es zählt, ob ein anderer nutzbarer Weg zugeordnet
+ist oder der Link per Mail an eine Adresse geht, die kein anderes Mitglied hat. Dann hilft es, die Adresse zu ergänzen oder die App
+zu sperren.
+
+Der persönliche **Kalender-Link bleibt gültig**. Hatte ihn jemand Fremdes, erzeugt die Person unter Ich › Kalender-Abo einen neuen.
 
 ## Wie clubforge die Person erkennt
 

@@ -8,7 +8,9 @@ import dataclasses
 import hashlib
 import json
 import secrets
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
@@ -22,7 +24,15 @@ from sqlalchemy import text
 
 from clubforge import db
 from clubforge import login_broker as lb
-from clubforge.auth import Principal, create_session, fresh_login, issue_access_token, login_age
+from clubforge.auth import (
+    IDP_AUTH_UNKNOWN,
+    Principal,
+    create_session,
+    fresh_login,
+    issue_access_token,
+    login_age,
+)
+from clubforge.club_admin import EndSessions, member_end_sessions
 from clubforge.config import settings
 from clubforge.ids import uuid7
 from clubforge.main import app
@@ -35,7 +45,7 @@ from .test_delivery import mailpit
 from .test_login_email import mail_to
 from .test_privacy import make_member, q
 
-MIA = PERSONAS["mia"]
+ADA, MIA = PERSONAS["ada"], PERSONAS["mia"]
 _cleanup = privacy._cleanup
 ISSUER = "https://idp.example.org"
 PID = "pytest-idp"
@@ -248,27 +258,57 @@ def test_a_fresh_login_limits_the_age_at_the_provider(http, idp, owner, own):
         assert parse_qs(urlsplit(r.headers["location"]).query).get("max_age") == sent
 
 
-@pytest.mark.parametrize("kind", ["web", "native"])
-@pytest.mark.parametrize("ago,age", [(None, "fresh"), (0, "fresh"), (540, "fresh"), (660, "provider"),
-                                     (-3600, "fresh"), ("gestern", "fresh"), (True, "fresh"), (-1e300, "fresh")])
-def test_auth_time_counts_when_the_provider_sends_it(http, idp, owner, kind, ago, age):
-    real = type(ago) in (int, float)
-    if ago is not None:
-        idp.claims = {"auth_time": time.time() - ago if real else ago}
+def sign_in(http, idp, owner, kind: str, **start) -> tuple[UUID, datetime | None]:
     if kind == "web":
-        assert flow(http, idp, client="web").headers["location"] == "/"
+        assert flow(http, idp, client="web", **start).headers["location"] == "/"
     else:
         verifier, challenge = pkce()
-        r = flow(http, idp, client="native", challenge=challenge, state="s", redirect_uri=settings.native_redirect_uri)
+        r = flow(http, idp, client="native", challenge=challenge, state="s", redirect_uri=settings.native_redirect_uri,
+                 **start)
         code = parse_qs(urlsplit(r.headers["location"]).query)["code"][0]
         assert http.post("/api/v1/auth/native/redeem", json={"code": code, "code_verifier": verifier}).is_success
-    sid, at = newest(owner, MIA)
-    assert (at is not None) == (real and ago != -1e300)
-    assert at is None or at <= datetime.now(UTC)  # die Uhr des Anbieters darf vorgehen
+    return newest(owner, MIA)
+
+
+@pytest.mark.parametrize("kind", ["web", "native"])
+@pytest.mark.parametrize("start", [{}, {"fresh": "1"}])
+@pytest.mark.parametrize("ago,age", [(0, "fresh"), (540, "fresh"), (660, "provider"), (30 * 86400, "provider"),
+                                     (-3600, "fresh"), (None, None), ("gestern", None), (True, None), (-1e300, None)])
+def test_age_at_the_provider(http, idp, owner, kind, start, ago, age):
+    """`age` None: Der Anbieter nennt kein brauchbares `auth_time`. Dann zählt, ob clubforge eine neue Anmeldung
+    verlangt hatte; sonst kann seine Sitzung beliebig alt sein, ohne dass er etwas falsch gemacht hätte."""
+    if ago is not None:
+        idp.claims = {"auth_time": time.time() - ago if type(ago) in (int, float) else ago}
+    sid, at = sign_in(http, idp, owner, kind, **start)
+    if age is None:
+        assert at == (None if start else IDP_AUTH_UNKNOWN)
+        age = "fresh" if start else "session"
+    else:
+        assert IDP_AUTH_UNKNOWN < at <= datetime.now(UTC)  # die Uhr des Anbieters darf vorgehen
     with owner.connect() as c:
         assert login_age(c, sid) == age and fresh_login(c, sid) == (age == "fresh")
     mine = http.get("/api/v1/me/identities", headers=bearer(MIA, sid)).json()
     assert (mine["fresh"], mine["provider_stale"]) == (age == "fresh", age == "provider")
+
+
+def test_only_the_cookie_says_that_a_fresh_login_was_asked_for(http, idp, owner):
+    r = http.get(f"/api/v1/auth/oidc/{PID}/start", follow_redirects=False)
+    sent = parse_qs(urlsplit(r.headers["location"]).query)
+    idp.nonce = sent["nonce"][0]
+    back = http.get(f"/api/v1/auth/oidc/{PID}/callback", follow_redirects=False,
+                    params={"code": "c-1", "state": sent["state"][0], "fresh": "1", "f": "true", "max_age": "60"})
+    assert back.headers["location"] == "/"
+    assert newest(owner, MIA)[1] == IDP_AUTH_UNKNOWN
+
+
+@pytest.mark.parametrize("kind", ["web", "native"])
+def test_one_fresh_login_is_enough_without_auth_time(http, idp, owner, kind):
+    """Der Weg der App: normal angemeldet, abgewiesen ohne Vorwurf an den Anbieter, neu angemeldet, verknüpft."""
+    sid, _ = sign_in(http, idp, owner, kind)
+    r = link(http, MIA, sid)
+    assert (r.status_code, r.json()["code"]) == (403, "login_required") and "Anbieter" not in r.json()["detail"]
+    sid, _ = sign_in(http, idp, owner, kind, fresh="1")
+    assert finish_link(http, idp, link(http, MIA, sid)).headers["location"] == "/profil/anmeldewege"
 
 
 def test_linking_needs_a_fresh_login_at_the_start(http, idp, owner, paula):
@@ -285,6 +325,7 @@ def test_linking_needs_a_fresh_login_at_the_start(http, idp, owner, paula):
 
 @pytest.mark.parametrize("change", ["created_at = now() - interval '11 minutes'",
                                     "idp_auth_at = now() - interval '11 minutes'",
+                                    "idp_auth_at = to_timestamp(0)",
                                     "revoked_at = now(), revoked_reason = 'logout'"])
 def test_linking_needs_a_fresh_login_at_the_end(http, idp, owner, paula, change):
     _, challenge = pkce()
@@ -296,6 +337,34 @@ def test_linking_needs_a_fresh_login_at_the_end(http, idp, owner, paula, change)
         with owner.begin() as c:
             c.execute(text(f"UPDATE session SET {change} WHERE id = :s"), {"s": sid})
         assert finish_link(http, idp, started).headers["location"] == target
+    assert linked(owner, paula) == []
+
+
+def test_ending_all_sessions_also_unlinks_what_is_being_linked(http, idp, owner, paula, monkeypatch):
+    """Der Weg ist verknüpft, aber noch nicht festgeschrieben: „Alle Sitzungen beenden“ sähe ihn sonst nicht."""
+    started = link(http, paula, create_session(paula, "native")[0])
+    made, go_on = threading.Event(), threading.Event()
+    emit = lb.emit
+
+    def slow(*a) -> None:
+        emit(*a)
+        made.set()
+        assert go_on.wait(20)
+
+    def end() -> dict:
+        with db.tx(ADA) as c:
+            return member_end_sessions(c, ADA, EndSessions(member_id=paula, unlink_identities=True))
+
+    monkeypatch.setattr(lb, "emit", slow)
+    with ThreadPoolExecutor(2) as pool:
+        linking = pool.submit(finish_link, http, idp, started)
+        assert made.wait(20)
+        ended = pool.submit(end)
+        time.sleep(0.5)
+        waited = not ended.done()
+        go_on.set()
+        assert linking.result().headers["location"] == "/profil/anmeldewege"
+        assert (ended.result()["ended"], ended.result()["unlinked"], waited) == (1, 1, True)
     assert linked(owner, paula) == []
 
 

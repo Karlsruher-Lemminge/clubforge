@@ -48,10 +48,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   führt durch die neue Anmeldung. Nennt der Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der. Über jeden
   verknüpften oder entfernten Anmeldeweg kommen eine Mail, die sich nicht abbestellen lässt, und ein Eintrag in der
   Glocke. Das betrifft auch 0.8.0 und älter: Bitte den Server aktualisieren. In Apps bis 0.8.0 erscheint beim Verknüpfen
-  höchstens kurz ein Hinweis. Dort hilft es, sich ab- und wieder anzumelden; fragt der Anbieter dabei nicht neu, sich
-  auch bei ihm abzumelden, den Link per Mail zu nehmen oder die App zu aktualisieren.
+  höchstens kurz ein Hinweis. Dort hilft es, die App zu aktualisieren oder sich ab- und mit dem Link per Mail wieder
+  anzumelden; eine neue Anmeldung beim Anbieter reicht dort oft nicht.
 - **Alle Sitzungen beenden** in der Verwaltung widerruft auch die Keys der Person für Programme
-  und trennt ihre Assistenten; der Knopf nennt die Zahl.
+  und trennt ihre Assistenten. Die Rückfrage nennt ihre Zahl und die selbst verknüpften Anmeldewege; auf Wunsch werden
+  die mit gelöst, sofern die Person danach noch hineinkommt. Der Kalender-Link bleibt gültig.
+- **Anmeldeweg lösen** geht nicht mehr, wenn der Link per Mail die Person gar nicht erreicht (keine eigene Adresse
+  hinterlegt) und kein anderer nutzbarer Weg bleibt.
 
 ### Behoben
 - **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.

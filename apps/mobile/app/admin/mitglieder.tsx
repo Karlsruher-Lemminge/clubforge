@@ -13,7 +13,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe, useSession } from '../../src/session';
 import { AdminPage, Hint, SingleAdminWarning, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Avatar, Button, Chip, ConfirmButton, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Button, Chip, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface AdminMember {
@@ -33,6 +33,9 @@ interface AdminMember {
   keys?: number;
   /** Verbundene Assistenten; fehlt bei älteren Servern */
   assistants?: number;
+  /** Selbst verknüpfte Anmeldewege; ohne `own_identities_removable` käme die Person ohne sie nicht mehr hinein. Fehlt bei älteren Servern */
+  own_identities?: { label: string; created_at: string }[];
+  own_identities_removable?: boolean;
   app_blocked_at: string | null;
   app_blocked_reason: string | null;
   /** App-Konto selbst gelöscht, Bedenkzeit läuft */
@@ -63,6 +66,7 @@ export default function AdminMembers() {
   const [open, setOpen] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [ending, setEnding] = useState<{ id: string; unlink: boolean } | null>(null);
   const dl = dateLocale(locale);
 
   const load = useCallback(
@@ -186,14 +190,58 @@ export default function AdminMembers() {
                     />
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <Text style={{ fontSize: FS.sm, color: t.muted }}>{[tr('admin.members.sessions', { count: m.sessions }), m.keys ? tr('admin.members.keys', { count: m.keys }) : '', m.assistants ? tr('admin.members.assistants', { count: m.assistants }) : ''].filter(Boolean).join(' · ')}</Text>
-                      <ConfirmButton
-                        testID="member-end-sessions"
-                        label={tr('admin.members.endSessions')}
-                        confirm={m.assistants ? tr('admin.members.endWithAccess', { count: m.assistants + (m.keys ?? 0) }) : m.keys ? tr('admin.members.endWithKeys', { count: m.keys }) : tr('admin.members.endConfirm')}
-                        disabled={!(m.sessions || m.keys || m.assistants) || a.busy}
-                        onPress={() => void a.run<{ ended: number }>('member.end_sessions', { member_id: m.id }, tr('admin.members.sessionsEnded')).then(after)}
-                      />
+                      {ending?.id === m.id ? null : (
+                        <Button
+                          testID="member-end-sessions"
+                          kind="ghost"
+                          color={t.danger}
+                          label={tr('admin.members.endSessions')}
+                          disabled={!(m.sessions || m.keys || m.assistants || m.own_identities?.length) || a.busy}
+                          onPress={() => setEnding({ id: m.id, unlink: false })}
+                        />
+                      )}
                     </View>
+                    {ending?.id === m.id ? (
+                      <View testID="member-end-confirm" style={{ gap: 8, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
+                        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.members.endTitle')}</Text>
+                        <Text style={{ fontSize: FS.sm, color: t.muted }}>
+                          {[tr('admin.members.endBody'), m.keys ? tr('admin.members.endKeys', { count: m.keys }) : '', m.assistants ? tr('admin.members.endAssistants', { count: m.assistants }) : '', tr('admin.members.endCalendar')].filter(Boolean).join(' ')}
+                        </Text>
+                        {m.own_identities?.length ? (
+                          <>
+                            <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{tr('admin.members.ownIdentities', { count: m.own_identities.length })}</Text>
+                            {m.own_identities.map((x) => (
+                              <Text key={`${x.label}${x.created_at}`} style={{ fontSize: FS.sm, color: t.muted }}>
+                                {tr('admin.members.ownIdentityLine', { label: x.label, day: fmtDay(x.created_at, dl) })}
+                              </Text>
+                            ))}
+                            <SwitchRow
+                              testID="member-end-unlink"
+                              label={tr('admin.members.unlinkOwn')}
+                              help={m.own_identities_removable ? tr('admin.members.unlinkOwnHelp') : tr('admin.members.unlinkOwnLast')}
+                              value={ending.unlink}
+                              disabled={!m.own_identities_removable}
+                              onChange={(v) => setEnding({ id: m.id, unlink: v })}
+                            />
+                          </>
+                        ) : null}
+                        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                          <Button
+                            testID="member-end-yes"
+                            kind="danger"
+                            label={tr('admin.members.endSessions')}
+                            disabled={a.busy}
+                            onPress={() =>
+                              void a.run('member.end_sessions', { member_id: m.id, unlink_identities: ending.unlink }, ending.unlink ? tr('admin.members.sessionsEndedUnlinked') : tr('admin.members.sessionsEnded')).then((r) => {
+                                if (r) setEnding(null);
+                                after(r);
+                              })
+                            }
+                          />
+                          <Button testID="member-end-cancel" kind="ghost" label={tr('common.cancel')} onPress={() => setEnding(null)} />
+                        </View>
+                      </View>
+                    ) : null}
                     {m.id === me ? null : m.app_blocked_at || m.blocks.length ? (
                       <View testID="member-blocked" style={{ gap: 8, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal }}>
                         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.signal }}>

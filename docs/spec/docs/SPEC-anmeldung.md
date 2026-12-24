@@ -114,10 +114,22 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
   Kennung schon jemand anderem: `identity_taken`. Start und Rückweg verlangen eine frische Anmeldung derselben Sitzung
   (`auth.require_fresh_login`, sonst `login_required`). Verknüpfen und Lösen stehen im Audit-Log und kommen als Glocke und
   Pflichtmail. Fehler führen im Web zurück auf die Seite (`?fehler=<code>`).
+- **Lösen:** `DELETE /api/v1/me/identities/{id}` bzw. für Vereins-Admins `member.end_sessions` mit `unlink_identities`
+  (nur `origin = login`). Beides nur, wenn die Person danach noch hineinkommt (`auth_providers.keeps_login`), sonst
+  `last_method`: über eine andere Zuordnung mit nutzbarem Weg oder den Link per Mail an eine Adresse nur dieser Person.
 - **Frische Anmeldung:** Sitzung höchstens 10 Minuten alt und, falls der Anbieter `auth_time` liefert, auch dieses. Mit
-  `fresh=1` am Start bittet clubforge um `prompt=login` und `max_age`. Ohne `auth_time` zählt nur die Sitzung.
-  Das gilt auch für ältere Apps, die kein `fresh` schicken. Hat der Anbieter nicht neu gefragt, helfen: sich dort abmelden,
-  der Link per Mail oder die neue App.
+  `fresh=1` am Start bittet clubforge um `prompt=login` und `max_age`. Ohne `auth_time` zählt die Sitzung nur, wenn
+  `fresh` verlangt war; das steht im verschlüsselten Cookie `cf_oidc`, nie in der Rückkehr-Adresse. Sonst bekommt
+  `idp_auth_at` den festen Wert `auth.IDP_AUTH_UNKNOWN` und die Sitzung gilt nicht als frisch (`provider_stale` bleibt `false`: Der Anbieter wurde nicht gebeten). Der Link per Mail zählt allein über die Sitzung.
+  Ältere Apps schicken nie `fresh`; ihnen helfen der Link per Mail oder die neue App, bei einem Anbieter mit `auth_time`
+  auch, sich dort abzumelden.
+- **Grenze:** Ohne `auth_time` bleibt unbemerkt, wenn der Anbieter die Bitte übergeht oder jemand am Gerät `prompt` und
+  `max_age` aus der Adresse zum Anbieter nimmt. Nach OIDC Core § 2 ist `auth_time` bei `max_age` Pflicht, ein Fehlen nach
+  `fresh` wäre also erkennbar. Als allgemeine Regel sperrte das aber Google aus (`auth_time` nur über den Parameter
+  `claims` und mit Einstellung; „Google does not support Google Account reauth requests“) und Microsoft ohne das optionale
+  Claim. Denkbar ist ein Schalter je Weg. `claims_supported` in der Discovery taugt nicht als Zeichen: Microsoft führt
+  `auth_time` dort, liefert es aber nur auf Wunsch. Signierte Anfragen (§ 6) schützten vor dem Verändern, sind aber
+  freiwillig. Stand der Anbieter-Doku: Dezember 2026; an echten Anbietern nicht geprüft.
 
 ### 4.2 Link per Mail
 

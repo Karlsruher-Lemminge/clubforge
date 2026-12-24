@@ -23,6 +23,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import access, authz, svg
 from .auth import CurrentPrincipal
+from .auth_providers import keeps_login, login_ways, unlink_own
 from .club_config import audit
 from .db import engine, tx
 from .errors import Problem, phrase, say
@@ -240,11 +241,17 @@ def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> di
     return {"member_id": str(cmd.member_id), "admin": cmd.admin}
 
 
-def member_end_sessions(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
+class EndSessions(MemberRef):
+    unlink_identities: bool = False
+
+
+def member_end_sessions(conn: Connection, actor: UUID, cmd: EndSessions) -> dict:
     """Alle Sitzungen beenden: Refresh scheitert sofort, Zugriffstoken prüft die Sitzung bei jedem Aufruf (auth.py);
     der Sync läuft höchstens bis zum Ablauf des Tokens (5 Minuten) weiter. Mitteilungen enden mit: Die Abos hängen an
     keiner Sitzung und brächten sonst weiter Inhalte auf ein verlorenes Gerät. Ebenso die persönlichen Keys und
-    verbundene Assistenten: Wer das Gerät hatte, könnte damit einen angelegt haben."""
+    verbundene Assistenten: Wer das Gerät hatte, könnte damit einen angelegt haben. Selbst verknüpfte Anmeldewege
+    bleiben, außer mit `unlink_identities`: Über einen fremden käme man sofort wieder hinein, meist gehören sie aber
+    der Person. Der Kalender-Link (iCal) bleibt gültig."""
     _admin(conn, actor)
     _member(conn, cmd.member_id)
     n = conn.execute(text("""UPDATE session SET revoked_at = now(), revoked_reason = 'admin'
@@ -254,10 +261,13 @@ def member_end_sessions(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
                                 WHERE member_id = :m AND revoked_at IS NULL AND expires_at > now()"""),
                         {"m": cmd.member_id}).rowcount
     assistants = conn.execute(text("SELECT cf_oauth_end(:m)"), {"m": cmd.member_id}).scalar_one()
-    if n or devices or keys or assistants:
+    unlinked = unlink_own(conn, actor, cmd.member_id) if cmd.unlink_identities else 0
+    if n or devices or keys or assistants or unlinked:
         audit(conn, actor, "member.end_sessions", "member", cmd.member_id,
-              after={"sessions": n, "push_devices": devices, "keys": keys, "connections": assistants})
-    return {"member_id": str(cmd.member_id), "ended": n, "keys": keys, "assistants": assistants}
+              after={"sessions": n, "push_devices": devices, "keys": keys, "connections": assistants,
+                     "identities": unlinked})
+    return {"member_id": str(cmd.member_id), "ended": n, "keys": keys, "assistants": assistants,
+            "unlinked": unlinked}
 
 
 class MemberAppAccess(BaseModel):
@@ -410,7 +420,7 @@ HANDLERS: dict = {
     "club_role.delete": (RoleRef, role_delete),
     "member.set_roles": (MemberRoles, member_set_roles),
     "member.set_club_admin": (MemberAdmin, member_set_club_admin),
-    "member.end_sessions": (MemberRef, member_end_sessions),
+    "member.end_sessions": (EndSessions, member_end_sessions),
     "member.set_app_access": (MemberAppAccess, member_set_app_access),
     "place.create": (PlaceCreate, place_create),
     "place.update": (PlaceUpdate, place_update),
@@ -455,6 +465,9 @@ class AdminMember(BaseModel):
     sessions: int
     keys: int  # gültige persönliche Keys
     assistants: int  # verbundene Assistenten
+    # selbst verknüpfte Anmeldewege [{label, created_at}] und ob die Person ohne sie noch hineinkommt
+    own_identities: list[dict]
+    own_identities_removable: bool
     app_blocked_at: datetime | None
     app_blocked_reason: str | None
     app_deletion_at: datetime | None  # App-Konto gelöscht, 30 Tage Bedenkzeit (Migration 0050)
@@ -478,7 +491,7 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                                        AND (NOT :never OR (m.status = 'active' AND m.first_login_at IS NULL))"""),
                              {"q": pattern, "never": never}).scalar()
         rows = conn.execute(
-            text("""SELECT m.id, m.display_name, pv.email, m.status, m.is_club_admin, m.app_blocked_at,
+            text(f"""SELECT m.id, m.display_name, pv.email, m.status, m.is_club_admin, m.app_blocked_at,
                            m.app_deletion_at,
                            m.first_login_at, m.listed,
                            pv.app_blocked_reason,
@@ -495,6 +508,11 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                               AND k.expires_at > now()) AS keys,
                            (SELECT count(*) FROM oauth_connection o WHERE o.member_id = m.id AND o.revoked_at IS NULL
                               AND o.expires_at > now()) AS assistants,
+                           coalesce((SELECT jsonb_agg(jsonb_build_object('label', a.label, 'created_at', i.created_at)
+                                                      ORDER BY i.created_at)
+                                     FROM member_identity i JOIN auth_provider a ON a.id = i.provider
+                                     WHERE i.member_id = m.id AND i.origin = 'login'), '[]'::jsonb) AS own_identities,
+                           {keeps_login("m.id", "i.origin = 'login'")} AS own_identities_removable,
                            ARRAY(SELECT r.club_role_id::text FROM cf_admin_member_roles() r
                                  WHERE r.member_id = m.id ORDER BY 1) AS role_ids,
                            ARRAY(SELECT g.name FROM rudel_membership x JOIN rudel g ON g.id = x.rudel_id
@@ -505,7 +523,7 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                       AND (NOT :never OR (m.status = 'active' AND m.first_login_at IS NULL))
                     ORDER BY m.status <> 'active', lower(m.display_name), m.id
                     LIMIT :n OFFSET :o"""),
-            {"q": pattern, "n": limit, "o": max(0, offset), "never": never}).mappings().all()
+            {"q": pattern, "n": limit, "o": max(0, offset), "never": never, **login_ways()}).mappings().all()
         active_admins = conn.execute(text("""SELECT count(*) FROM member WHERE is_club_admin AND status = 'active'
                                              AND app_blocked_at IS NULL AND app_deletion_at IS NULL""")).scalar()
     return {"total": total, "active_admins": active_admins,

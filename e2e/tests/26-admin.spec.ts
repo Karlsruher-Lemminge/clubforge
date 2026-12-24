@@ -73,6 +73,29 @@ test('Admin: Begriff „Team“ und Mitfahrten aus → Mitglied sieht den neuen 
   await expect(sina.getByTestId('member-block-reason')).toBeVisible();
   await expect(sina.getByText('gesperrt', { exact: true })).toHaveCount(0);
 
+  // Alle Sitzungen beenden: selbst verknüpfte Anmeldewege stehen in der Rückfrage und bleiben ohne Auswahl
+  const sinaId = (await ownerSql<{ id: string }>("SELECT id FROM member WHERE email = 'sina.sperrprobe@example.org'"))[0].id;
+  const ways = () => ownerSql<{ n: number }>("SELECT count(*)::int AS n FROM member_identity WHERE member_id = $1 AND origin = 'login'", [sinaId]);
+  await ownerSql(`INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                  SELECT gen_random_uuid(), $1, 'sina.sperrprobe@example.org', 'primary', 1
+                  WHERE NOT EXISTS (SELECT 1 FROM member_email WHERE member_id = $1)`, [sinaId]);
+  await ownerSql("INSERT INTO member_identity (id, provider, subject, member_id, origin) VALUES (gen_random_uuid(), 'zitadel', 'e2e-' || gen_random_uuid(), $1, 'login')", [sinaId]);
+  await a.page.getByTestId('member-search').fill('sina.sperr');
+  await expect(sina.getByTestId('member-end-sessions')).toBeEnabled({ timeout: 30_000 });
+  await sina.getByTestId('member-end-sessions').click();
+  const end = sina.getByTestId('member-end-confirm');
+  await expect(end).toContainText('1 selbst verknüpfter Anmeldeweg');
+  await expect(end).toContainText('Kalender-Link bleibt gültig');
+  await end.getByTestId('member-end-yes').click();
+  await expect(a.page.getByTestId('admin-done')).toHaveText('Sitzungen beendet; die Person muss sich neu anmelden.');
+  expect((await ways())[0].n).toBe(1);
+  await sina.getByTestId('member-end-sessions').click();
+  await end.getByTestId('member-end-unlink').click();
+  await end.getByTestId('member-end-yes').click();
+  await expect(a.page.getByTestId('admin-done')).toHaveText('Sitzungen beendet, selbst verknüpfte Anmeldewege gelöst.');
+  expect((await ways())[0].n).toBe(0);
+  await expect(sina.getByTestId('member-end-sessions')).toBeDisabled();
+
   // Suche neu indizieren: Auftrag an den Worker, die Seite zeigt den Stand
   await a.page.goBack();
   await a.page.getByTestId('admin-suche').click();

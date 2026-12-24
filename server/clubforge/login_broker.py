@@ -31,6 +31,7 @@ from sqlalchemy import Connection, text
 
 from . import audit, keys
 from .auth import (
+    IDP_AUTH_UNKNOWN,
     IDT_COOKIE,
     OIDC_COOKIE,
     NativeSessionOut,
@@ -40,6 +41,7 @@ from .auth import (
     account_state,
     client_info,
     create_session,
+    hold_account,
     issue_access_token,
     oidc,
     require_fresh_login,
@@ -476,7 +478,8 @@ def _flow_fernet() -> Fernet:
 def start_oidc(p: ProviderCfg, client: Client, link: str | None = None, fresh: bool = False) -> Response:
     """`fresh`: Die App braucht eine neue Anmeldung (Key anlegen, Anmeldeweg verknüpfen). Ohne eigenes `prompt` des
     Wegs bittet clubforge den Anbieter darum; ob er wirklich neu fragt, entscheidet er. `max_age` verlangt außerdem
-    `auth_time` im ID-Token (OIDC Core § 3.1.2.1); `auth.login_age` prüft es."""
+    `auth_time` im ID-Token (OIDC Core § 3.1.2.1); `auth.login_age` prüft es. Dass sie verlangt war, merkt sich das
+    Cookie (`f`): Der Rückweg glaubt es nicht der Adresse."""
     doc = discovery(p.issuer or "")
     verifier = secrets.token_urlsafe(48)
     state, nonce = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
@@ -486,7 +489,8 @@ def start_oidc(p: ProviderCfg, client: Client, link: str | None = None, fresh: b
               "scope": p.scopes, "state": state, "nonce": nonce,
               "code_challenge": _b64(hashlib.sha256(verifier.encode()).digest()), "code_challenge_method": "S256"}
     resp = RedirectResponse(_with_query(doc["authorization_endpoint"], params), status_code=302)
-    payload = json.dumps({"p": p.id, "s": state, "n": nonce, "v": verifier, "c": client.as_dict(), "l": link})
+    payload = json.dumps({"p": p.id, "s": state, "n": nonce, "v": verifier, "c": client.as_dict(), "l": link,
+                          "f": fresh})
     resp.set_cookie(OIDC_COOKIE, _flow_fernet().encrypt(payload.encode()).decode(), max_age=FLOW_TTL_S,
                     httponly=True, secure=True, samesite="lax", path="/api/v1/auth")
     return resp
@@ -547,8 +551,11 @@ def oidc_callback(request: Request, pid: str | None, code: str, state: str, erro
         if flow.get("l"):
             return _finish_link(p, claims, flow["l"], client)
         member_id = resolve_member(p, claims)
+        at = auth_time(claims)
+        if at is None and not flow.get("f"):
+            at = IDP_AUTH_UNKNOWN
         resp = finish(member_id, client, request, p.id, idt=f"{p.id}|{id_token}" if client.kind == "web" else None,
-                      idp_auth_at=auth_time(claims))
+                      idp_auth_at=at)
         resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
         return resp
     except Problem as e:
@@ -614,6 +621,7 @@ def _finish_link(p: ProviderCfg, claims: dict, raw: str, client: Client) -> Resp
             raise Problem(400, "link_expired", "Verknüpfen abgelaufen")
         require_fresh_login(conn, t.session_id)
         conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(t.member_id)})
+        hold_account(conn, t.session_id)  # „Alle Sitzungen beenden“ löst auch den Weg, der gerade dazukommt
         known = conn.execute(text("SELECT 1 FROM member_identity WHERE provider = :p AND subject = :s "
                                   "AND member_id = :m"), {"p": p.id, "s": sub, "m": t.member_id}).scalar()
         linked = conn.execute(text("SELECT cf_link_identity(:p, :s, :m, :e, 'login')"),

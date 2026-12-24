@@ -156,5 +156,6 @@
   "identity_unlinked": "Anmeldeweg entfernt",
   "identity_unlinked_body": "„{label}“ gehört nicht mehr zu deinem Konto. Warst du das nicht? Dann sag dem Verein Bescheid.",
   "assistant": "„{name}“ ist mit deinem Konto verbunden",
-  "assistant_body": "Der Assistent kann ab jetzt in deinem Namen auf den Verein zugreifen. Warst du das nicht? Dann trenne ihn unter Ich › Zugriff für Programme und sag dem Verein Bescheid."
+  "assistant_body": "Der Assistent kann ab jetzt in deinem Namen auf den Verein zugreifen. Warst du das nicht? Dann trenne ihn unter Ich › Zugriff für Programme und sag dem Verein Bescheid.",
+  "identity_unlinked_admin_body": "Die Vereinsverwaltung hat dich überall abgemeldet und „{label}“ von deinem Konto gelöst. Du kannst den Weg unter Ich › Anmeldewege wieder verknüpfen."
 }
