@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Connection, text
 
 from . import audit, authz
-from .auth import CurrentPrincipal
+from .auth import CurrentPrincipal, login_age
 from .config import settings
 from .db import tx
 from .errors import Problem, say
@@ -31,6 +31,7 @@ from .login_broker import (
     redirect_uri,
     usable,
 )
+from .outbox import emit
 
 router = APIRouter(prefix="/api/v1/admin/auth-providers")
 me_router = APIRouter(prefix="/api/v1/me/identities")
@@ -280,8 +281,11 @@ def my_identities(p: CurrentPrincipal) -> dict:
                             {"m": p.member_id}).all()
         emails = conn.execute(text("SELECT email_normalized FROM member_email WHERE member_id = :m ORDER BY priority"),
                               {"m": p.member_id}).scalars().all()
+        age = login_age(conn, p.session_id)
     linked = {r.provider for r in rows}
     return {
+        # Verknüpfen verlangt eine frische Anmeldung; `provider_stale`: Der Anbieter hat zuletzt nicht neu gefragt
+        "fresh": age == "fresh", "provider_stale": age == "provider",
         "identities": [{"id": str(r.id), "provider": r.provider, "label": r.label, "icon": r.icon, "email": r.email,
                         "origin": r.origin, "created_at": r.created_at.isoformat(),
                         "last_used_at": r.last_used_at.isoformat() if r.last_used_at else None} for r in rows],
@@ -302,7 +306,7 @@ class LinkIn(BaseModel):
 def link_identity(body: LinkIn, p: CurrentPrincipal) -> dict:
     """Start-Adresse zum Verknüpfen eines Wegs mit dem eigenen Konto (System-Browser bzw. dieselbe Seite)."""
     usable(body.provider, "oidc")
-    raw = create_link_ticket(p.member_id, body.provider)
+    raw = create_link_ticket(p.member_id, body.provider, p.session_id)
     from urllib.parse import urlencode
 
     q = {"client": body.client, "link": raw, "next": "/profil/anmeldewege", "challenge": body.challenge,
@@ -314,8 +318,9 @@ def link_identity(body: LinkIn, p: CurrentPrincipal) -> dict:
 @me_router.delete("/{identity_id}", status_code=204)
 def unlink_identity(identity_id: str, p: CurrentPrincipal) -> Response:
     with tx(p.member_id) as conn:
-        r = conn.execute(text("SELECT provider, origin FROM member_identity WHERE id = CAST(:id AS uuid) "
-                              "AND member_id = :m"), {"id": identity_id, "m": p.member_id}).one_or_none()
+        r = conn.execute(text("SELECT i.provider, i.origin, a.label FROM member_identity i JOIN auth_provider a "
+                              "ON a.id = i.provider WHERE i.id = CAST(:id AS uuid) AND i.member_id = :m"),
+                         {"id": identity_id, "m": p.member_id}).one_or_none()
         if r is None:
             raise Problem(404, "not_found", "Anmeldeweg nicht gefunden")
         if r.origin == "source":
@@ -328,4 +333,6 @@ def unlink_identity(identity_id: str, p: CurrentPrincipal) -> Response:
         conn.execute(text("DELETE FROM member_identity WHERE id = CAST(:id AS uuid)"), {"id": identity_id})
         audit.write(conn, p.member_id, "member_identity.unlink", "member", p.member_id,
                     before={"provider": r.provider}, after=None)
+        emit(conn, "IdentityUnlinked", "member", p.member_id, p.member_id,
+             {"provider": r.provider, "label": r.label})
     return Response(status_code=204)

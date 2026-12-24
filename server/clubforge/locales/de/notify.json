@@ -145,5 +145,9 @@
   "preview_file": "📎 Datei",
   "preview_files": "📎 {count} Anhänge",
   "plugin_token": "Zugang des Plugins {name} läuft ab",
-  "plugin_token_body": "Bitte bis {when} in der Verwaltung ein neues Token erzeugen."
+  "plugin_token_body": "Bitte bis {when} in der Verwaltung ein neues Token erzeugen.",
+  "identity_linked": "Neuer Anmeldeweg verknüpft",
+  "identity_linked_body": "„{label}“ gehört jetzt zu deinem Konto: Wer sich dort anmeldet, kommt als du in die App. Warst du das nicht? Dann löse die Verknüpfung unter Ich › Anmeldewege und sag dem Verein Bescheid.",
+  "identity_unlinked": "Anmeldeweg entfernt",
+  "identity_unlinked_body": "„{label}“ gehört nicht mehr zu deinem Konto. Warst du das nicht? Dann sag dem Verein Bescheid."
 }

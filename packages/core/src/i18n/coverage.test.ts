@@ -102,6 +102,7 @@ describe('Katalog deckt den Code ab', () => {
       ...AUTH_EMAIL_SOURCES.map((k) => `admin.auth.source.${k}`),
       ...AUTH_PROVIDER_REASONS.map((k) => `admin.auth.reason.${k}`),
       ...PLUGIN_AUDIT_ACTIONS.map((k) => `admin.audit.action.plugin_${k}`),
+      'admin.audit.action.member_identity_link',
     ];
     expect(missing(keys)).toEqual([]);
   });

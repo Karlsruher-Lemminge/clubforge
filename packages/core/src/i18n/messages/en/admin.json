@@ -592,6 +592,7 @@
       "auth_provider_create": "Sign-in method created",
       "auth_provider_update": "Sign-in method changed",
       "auth_provider_delete": "Sign-in method deleted",
+      "member_identity_link": "Account link added",
       "member_identity_unlink": "Account link removed",
       "plugin_upload": "Plugin uploaded",
       "plugin_approve": "Plugin approved",

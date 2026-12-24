@@ -9,9 +9,12 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from . import test_privacy as privacy
 from .conftest import PERSONAS, token_for
+from .test_privacy import make_member
 
 ADA, MIA = PERSONAS["ada"], PERSONAS["mia"]
+_cleanup = privacy._cleanup
 BASE = "/api/v1/admin/auth-providers"
 CACHE_S = 5.5  # Zwischenspeicher der Wege in der API (`login_broker.load_providers`)
 
@@ -216,22 +219,23 @@ def test_email_sources(client, cleanup):
 
 
 def test_my_identities_link_and_unlink(client, owner, cleanup):
+    paula = make_member(owner, "wege")  # Lösen löst Glocke und Mail aus
     with owner.begin() as c:
         c.execute(text("""INSERT INTO auth_provider (id, type, template, label, issuer, client_id, enabled)
                           VALUES ('pytest-k', 'oidc', 'keycloak', 'Keycloak', 'https://kc.example.org/realms/x',
                                   'cid', true)"""))
         c.execute(text("""INSERT INTO member_identity (id, provider, subject, member_id, origin)
                           VALUES (gen_random_uuid(), 'pytest-k', 'src-1', :m, 'source'),
-                                 (gen_random_uuid(), 'pytest-k', 'own-1', :m, 'login')"""), {"m": MIA})
+                                 (gen_random_uuid(), 'pytest-k', 'own-1', :m, 'login')"""), {"m": paula})
     time.sleep(CACHE_S)
-    body = client.get("/api/v1/me/identities", headers=auth(MIA)).json()
+    body = client.get("/api/v1/me/identities", headers=auth(paula)).json()
     mine = {i["origin"]: i for i in body["identities"] if i["provider"] == "pytest-k"}
     assert set(mine) == {"source", "login"}
     assert "pytest-k" not in [m["id"] for m in body["linkable"]]
     # aus der Quelle: bleibt; selbst verknüpft: lässt sich lösen
-    r = client.delete(f"/api/v1/me/identities/{mine['source']['id']}", headers=auth(MIA))
+    r = client.delete(f"/api/v1/me/identities/{mine['source']['id']}", headers=auth(paula))
     assert r.status_code == 409 and r.json()["code"] == "from_source"
-    assert client.delete(f"/api/v1/me/identities/{mine['login']['id']}", headers=auth(MIA)).status_code == 204
+    assert client.delete(f"/api/v1/me/identities/{mine['login']['id']}", headers=auth(paula)).status_code == 204
     # fremde Zeile: unbekannt
     assert client.delete(f"/api/v1/me/identities/{mine['source']['id']}", headers=auth(ADA)).status_code == 404
 

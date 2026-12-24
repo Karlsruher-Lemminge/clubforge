@@ -29,7 +29,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
-from . import keys
+from . import audit, keys
 from .auth import (
     IDT_COOKIE,
     OIDC_COOKIE,
@@ -42,6 +42,7 @@ from .auth import (
     create_session,
     issue_access_token,
     oidc,
+    require_fresh_login,
     set_session_cookie,
 )
 from .config import settings
@@ -49,6 +50,7 @@ from .db import tx
 from .errors import Problem
 from .ids import uuid7
 from .member_source import normalize_email
+from .outbox import emit
 
 router = APIRouter(prefix="/api/v1/auth")
 log = logging.getLogger(__name__)
@@ -57,6 +59,9 @@ AUTH_MIN_APP_VERSION = "0.7.0"  # erste App mit diesem Ablauf; das Manifest meld
 GRANT_TTL = timedelta(minutes=2)
 LINK_TTL = timedelta(minutes=10)
 FLOW_TTL_S = 600
+# Bei `fresh`: So alt darf die Anmeldung beim Anbieter höchstens sein, ohne dass er neu fragt. Deutlich unter
+# auth.FRESH_LOGIN, damit danach Zeit bleibt; nicht 0, das manche Anbieter wie „keine Angabe“ behandeln.
+FRESH_MAX_AGE_S = 60
 ID_TOKEN_MAX_AGE_S = 600
 ID_TOKEN_LEEWAY_S = 60
 
@@ -64,7 +69,7 @@ ID_TOKEN_LEEWAY_S = 60
 LOGIN_ERRORS = frozenset({
     "not_member", "member_conflict", "identity_conflict", "email_not_verified", "invalid_state", "oidc_error",
     "token_exchange_failed", "invalid_id_token", "server_unavailable", "domain_not_allowed",
-    "claim_missing", "identity_taken", "method_unavailable", "link_expired", "token_reused",
+    "claim_missing", "identity_taken", "method_unavailable", "link_expired", "token_reused", "login_required",
 })
 
 # Vorlagen (§ 2): füllen beim Anlegen vor, danach gilt nur die Zeile
@@ -283,6 +288,17 @@ def verify_id_token(p: ProviderCfg, id_token: str, nonce: str) -> dict:
     return claims
 
 
+def auth_time(claims: dict) -> datetime | None:
+    """Wann der Anbieter die Person selbst angemeldet hat, falls er es sagt (OIDC Core § 2)"""
+    at = claims.get("auth_time")
+    if isinstance(at, bool) or not isinstance(at, int | float):
+        return None
+    try:
+        return min(datetime.fromtimestamp(at, UTC), datetime.now(UTC))  # seine Uhr darf vorgehen
+    except (OverflowError, ValueError, OSError):
+        return None
+
+
 def check_rules(p: ProviderCfg, claims: dict) -> None:
     """Regeln des Wegs (§ 2), auch beim Verknüpfen: erlaubte Domains der Adresse und Pflichtangaben im Token."""
     email = normalize_email(claims.get("email")) or ""
@@ -389,8 +405,9 @@ def _with_query(url: str, params: dict) -> str:
 
 
 def web_session_response(member_id: UUID, request: Request, target: str, *, status: int = 303,
-                         idt: str | None = None) -> Response:
-    _, raw = create_session(member_id, "web", device=request.headers.get("user-agent", "")[:200], platform="web")
+                         idt: str | None = None, idp_auth_at: datetime | None = None) -> Response:
+    _, raw = create_session(member_id, "web", device=request.headers.get("user-agent", "")[:200], platform="web",
+                            idp_auth_at=idp_auth_at)
     resp = RedirectResponse(target if _local_path(target) else "/", status_code=status)
     set_session_cookie(resp, raw)
     if idt:
@@ -399,34 +416,39 @@ def web_session_response(member_id: UUID, request: Request, target: str, *, stat
     return resp
 
 
-def issue_grant(member_id: UUID, client: Client, method: str) -> str:
+def issue_grant(member_id: UUID, client: Client, method: str, idp_auth_at: datetime | None = None) -> str:
     """Einmal-Code für App und Desktop (2 min), gebunden an deren PKCE-Herausforderung."""
     code = secrets.token_urlsafe(32)
     with tx() as conn:
         conn.execute(text("""INSERT INTO login_ticket (id, kind, token_hash, member_id, provider, client, challenge,
-                                                       state, redirect_uri, expires_at)
-                             VALUES (:id, 'grant', :h, :m, :p, 'native', :c, :s, :r, :exp)"""),
+                                                       state, redirect_uri, expires_at, idp_auth_at)
+                             VALUES (:id, 'grant', :h, :m, :p, 'native', :c, :s, :r, :exp, :idp)"""),
                      {"id": uuid7(), "h": _hash(code), "m": member_id, "p": method, "c": client.challenge,
-                      "s": client.state, "r": client.redirect_uri, "exp": datetime.now(UTC) + GRANT_TTL})
+                      "s": client.state, "r": client.redirect_uri, "exp": datetime.now(UTC) + GRANT_TTL,
+                      "idp": idp_auth_at})
     return code
 
 
-def native_return_url(member_id: UUID, client: Client, method: str) -> str:
-    code = issue_grant(member_id, client, method)
+def native_return_url(member_id: UUID, client: Client, method: str, idp_auth_at: datetime | None = None) -> str:
+    code = issue_grant(member_id, client, method, idp_auth_at)
     return _with_query(client.redirect_uri or settings.native_redirect_uri, {"code": code, "state": client.state})
 
 
-def finish(member_id: UUID, client: Client, request: Request, method: str, *, idt: str | None = None) -> Response:
+def finish(member_id: UUID, client: Client, request: Request, method: str, *, idt: str | None = None,
+           idp_auth_at: datetime | None = None) -> Response:
     if client.kind == "native":
-        return RedirectResponse(native_return_url(member_id, client, method), status_code=303)
-    return web_session_response(member_id, request, client.next, idt=idt)
+        return RedirectResponse(native_return_url(member_id, client, method, idp_auth_at), status_code=303)
+    return web_session_response(member_id, request, client.next, idt=idt, idp_auth_at=idp_auth_at)
 
 
-def fail(code: str, client: Client | None) -> Response:
+def fail(code: str, client: Client | None, link: bool = False) -> Response:
+    """`link`: Beim Verknüpfen im Web zurück auf die Seite, von der es kam; /anmelden zeigt Angemeldeten nichts."""
     code = code if code in LOGIN_ERRORS else "login_failed"
     if client is not None and client.kind == "native" and client.redirect_uri:
         resp: Response = RedirectResponse(_with_query(client.redirect_uri, {"error": code, "state": client.state}),
                                           status_code=303)
+    elif client is not None and link:
+        resp = RedirectResponse(_with_query(client.next, {"fehler": code}), status_code=303)
     else:
         resp = RedirectResponse(f"/anmelden?{urlencode({'fehler': code})}", status_code=303)
     resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
@@ -449,11 +471,15 @@ def _flow_fernet() -> Fernet:
     return Fernet(keys.derived_fernet_key("oidc-cookie"))
 
 
-def start_oidc(p: ProviderCfg, client: Client, link: str | None = None) -> Response:
+def start_oidc(p: ProviderCfg, client: Client, link: str | None = None, fresh: bool = False) -> Response:
+    """`fresh`: Die App braucht eine neue Anmeldung (Anmeldeweg verknüpfen). Ohne eigenes `prompt` des Wegs bittet
+    clubforge den Anbieter darum; ob er wirklich neu fragt, entscheidet er. `max_age` verlangt außerdem `auth_time` im
+    ID-Token (OIDC Core § 3.1.2.1); `auth.login_age` prüft es."""
     doc = discovery(p.issuer or "")
     verifier = secrets.token_urlsafe(48)
     state, nonce = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
-    params = {**{k: str(v) for k, v in p.extra_params.items()},
+    params = {**({"prompt": "login"} if fresh else {}), **{k: str(v) for k, v in p.extra_params.items()},
+              **({"max_age": str(FRESH_MAX_AGE_S)} if fresh else {}),
               "client_id": p.client_id, "response_type": "code", "redirect_uri": redirect_uri(p),
               "scope": p.scopes, "state": state, "nonce": nonce,
               "code_challenge": _b64(hashlib.sha256(verifier.encode()).digest()), "code_challenge_method": "S256"}
@@ -484,16 +510,17 @@ def _exchange(p: ProviderCfg, code: str, verifier: str) -> dict:
 
 @router.get("/oidc/{pid}/start")
 def oidc_start(pid: str, client: str = "web", next: str = "/", challenge: str | None = None,
-               state: str | None = None, redirect_uri: str | None = None, link: str | None = None) -> Response:
+               state: str | None = None, redirect_uri: str | None = None, link: str | None = None,
+               fresh: bool = False) -> Response:
     c: Client | None = None
     try:
         c = make_client(client, next, challenge, state, redirect_uri)
-        return start_oidc(usable(pid, "oidc"), c, link)
+        return start_oidc(usable(pid, "oidc"), c, link, fresh)
     except Problem as e:
-        return fail(e.code, c)
+        return fail(e.code, c, bool(link))
     except (httpx.HTTPError, OSError):
         log.warning("Login: Anbieter %s nicht erreichbar", pid, exc_info=True)
-        return fail("server_unavailable", c)
+        return fail("server_unavailable", c, bool(link))
 
 
 def oidc_callback(request: Request, pid: str | None, code: str, state: str, error: str) -> Response:
@@ -518,15 +545,16 @@ def oidc_callback(request: Request, pid: str | None, code: str, state: str, erro
         if flow.get("l"):
             return _finish_link(p, claims, flow["l"], client)
         member_id = resolve_member(p, claims)
-        resp = finish(member_id, client, request, p.id, idt=f"{p.id}|{id_token}" if client.kind == "web" else None)
+        resp = finish(member_id, client, request, p.id, idt=f"{p.id}|{id_token}" if client.kind == "web" else None,
+                      idp_auth_at=auth_time(claims))
         resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
         return resp
     except Problem as e:
         log.info("Login abgelehnt: %s %s", e.code, e.detail)
-        return fail(e.code, client)
+        return fail(e.code, client, bool(flow.get("l")))
     except (httpx.HTTPError, OSError):
         log.warning("Login: Anbieter nicht erreichbar", exc_info=True)
-        return fail("server_unavailable", client)
+        return fail("server_unavailable", client, bool(flow.get("l")))
 
 
 @router.get("/oidc/{pid}/callback")
@@ -559,12 +587,14 @@ def login(next: str = "/") -> Response:
 # ---------------------------------------------------------------- Verknüpfen (Profil › Anmeldewege)
 
 
-def create_link_ticket(member_id: UUID, pid: str) -> str:
+def create_link_ticket(member_id: UUID, pid: str, session_id: UUID) -> str:
     raw = secrets.token_urlsafe(24)
     with tx() as conn:
-        conn.execute(text("""INSERT INTO login_ticket (id, kind, token_hash, member_id, provider, expires_at)
-                             VALUES (:id, 'link', :h, :m, :p, :exp)"""),
-                     {"id": uuid7(), "h": _hash(raw), "m": member_id, "p": pid,
+        require_fresh_login(conn, session_id)
+        conn.execute(text("""INSERT INTO login_ticket (id, kind, token_hash, member_id, provider, session_id,
+                                                       expires_at)
+                             VALUES (:id, 'link', :h, :m, :p, :s, :exp)"""),
+                     {"id": uuid7(), "h": _hash(raw), "m": member_id, "p": pid, "s": session_id,
                       "exp": datetime.now(UTC) + LINK_TTL})
     return raw
 
@@ -576,14 +606,22 @@ def _finish_link(p: ProviderCfg, claims: dict, raw: str, client: Client) -> Resp
     with tx() as conn:
         t = conn.execute(text("""UPDATE login_ticket SET used_at = now()
                                  WHERE token_hash = :h AND kind = 'link' AND provider = :p AND used_at IS NULL
-                                   AND expires_at > now() RETURNING member_id"""),
+                                   AND expires_at > now() RETURNING member_id, session_id"""),
                          {"h": _hash(raw), "p": p.id}).one_or_none()
         if t is None:
             raise Problem(400, "link_expired", "Verknüpfen abgelaufen")
+        require_fresh_login(conn, t.session_id)
+        conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(t.member_id)})
+        known = conn.execute(text("SELECT 1 FROM member_identity WHERE provider = :p AND subject = :s "
+                                  "AND member_id = :m"), {"p": p.id, "s": sub, "m": t.member_id}).scalar()
         linked = conn.execute(text("SELECT cf_link_identity(:p, :s, :m, :e, 'login')"),
                               {"p": p.id, "s": sub, "m": t.member_id, "e": email}).scalar()
         if not linked:
             raise Problem(409, "identity_taken", "Diese Anmeldung gehört schon zu einem anderen Mitglied")
+        if not known:
+            audit.write(conn, t.member_id, "member_identity.link", "member", t.member_id, after={"provider": p.id})
+            # Glocke und Mail: Wer das nicht selbst war, muss es erfahren
+            emit(conn, "IdentityLinked", "member", t.member_id, t.member_id, {"provider": p.id, "label": p.label})
     if client.kind == "native":
         return RedirectResponse(_with_query(client.redirect_uri or settings.native_redirect_uri,
                                             {"linked": p.id, "state": client.state}), status_code=303)
@@ -604,9 +642,11 @@ class RedeemIn(BaseModel):
     os_major: Any = None
 
 
-def native_session_out(member_id: UUID, body: "RedeemIn | object") -> NativeSessionOut:
+def native_session_out(member_id: UUID, body: "RedeemIn | object",
+                       idp_auth_at: datetime | None = None) -> NativeSessionOut:
     info = client_info(*(getattr(body, k, None) for k in ("app_version", "platform", "os_major")))
-    sid, raw = create_session(member_id, "native", getattr(body, "device_name", None), **info)
+    sid, raw = create_session(member_id, "native", getattr(body, "device_name", None), idp_auth_at=idp_auth_at,
+                              **info)
     with tx() as conn:
         m = conn.execute(text("SELECT app_deletion_at, app_blocked_at FROM member WHERE id = :m"),
                          {"m": member_id}).one()
@@ -627,7 +667,7 @@ def check_member_may_login(conn: Connection, member_id: UUID) -> None:
 def native_redeem(body: RedeemIn) -> NativeSessionOut:
     """Löst den Einmal-Code der Rückleitung ein (RFC 7636: S256 des Prüfwerts muss zur Herausforderung passen)."""
     with tx() as conn:
-        t = conn.execute(text("""SELECT id, member_id, challenge FROM login_ticket
+        t = conn.execute(text("""SELECT id, member_id, challenge, idp_auth_at FROM login_ticket
                                  WHERE token_hash = :h AND kind = 'grant' AND used_at IS NULL AND expires_at > now()
                                  FOR UPDATE"""), {"h": _hash(body.code)}).one_or_none()
         if t is None:
@@ -639,7 +679,7 @@ def native_redeem(body: RedeemIn) -> NativeSessionOut:
         raise Problem(400, "invalid_grant", "Prüfwert passt nicht")
     with tx() as conn:
         check_member_may_login(conn, t.member_id)
-    return native_session_out(t.member_id, body)
+    return native_session_out(t.member_id, body, t.idp_auth_at)
 
 
 # ---------------------------------------------------------------- Abmelden

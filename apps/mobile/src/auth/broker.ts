@@ -8,6 +8,7 @@ import { type AccessToken, type AuthMethod, base64Url, diag, oidcStartUrl, parse
 
 import { clientInfo } from './client-info';
 import { loginErrorText } from './messages';
+import { fetchJson } from './types';
 
 export interface NativeSession extends AccessToken {
   refresh_token: string;
@@ -97,9 +98,9 @@ export function broker(p: BrokerPlatform) {
 
   return {
     complete,
-    async login(method: AuthMethod): Promise<AccessToken | null> {
+    async login(method: AuthMethod, fresh?: boolean): Promise<AccessToken | null> {
       const { state, challenge } = await begin();
-      const url = oidcStartUrl(p.apiUrl, method.id, { client: 'native', challenge, state, redirect_uri: p.redirectUri });
+      const url = oidcStartUrl(p.apiUrl, method.id, { client: 'native', challenge, state, redirect_uri: p.redirectUri, fresh: fresh ? '1' : undefined });
       const back = await p.openAndWait(url);
       if (!back) return null; // abgebrochen: keine Meldung
       return complete(back);
@@ -126,14 +127,13 @@ export function broker(p: BrokerPlatform) {
     },
     async linkIdentity(provider: string, bearer: string): Promise<boolean> {
       const { state, challenge } = await begin();
-      const res = await post<{ url: string }>(
-        p.apiUrl,
-        '/api/v1/me/identities/link',
-        { provider, client: 'native', challenge, state, redirect_uri: p.redirectUri },
-        bearer,
-      );
-      if (res.status !== 200) throw failure(res.status, res.body);
-      const back = await p.openAndWait(res.body.url);
+      // ApiError mit dem Satz des Servers: Bei `login_required` sagt er, was zu tun ist
+      const { url } = await fetchJson<{ url: string }>(`${p.apiUrl}/api/v1/me/identities/link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
+        body: JSON.stringify({ provider, client: 'native', challenge, state, redirect_uri: p.redirectUri }),
+      });
+      const back = await p.openAndWait(url);
       await p.setPending(null);
       if (!back) return false;
       const r = parseAuthReturn(back);

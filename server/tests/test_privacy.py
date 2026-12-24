@@ -87,6 +87,7 @@ def _cleanup(owner):
                     "DELETE FROM rudel_membership WHERE member_id = ANY(:m)",
                     "DELETE FROM domain_event WHERE aggregate_id = ANY(:e) OR aggregate_id = ANY(:o) "
                     "OR aggregate_id = ANY(:r) OR aggregate_id = ANY(:m) OR payload->>'member_id' = ANY(:ms)",
+                    "DELETE FROM audit_log WHERE actor_id = ANY(:m)",
                     "DELETE FROM sync_conflict WHERE member_ids && CAST(:m AS uuid[])",
                     "DELETE FROM member WHERE id = ANY(:m)"):
             c.execute(text(sql), p)

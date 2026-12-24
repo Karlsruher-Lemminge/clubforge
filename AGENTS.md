@@ -356,9 +356,9 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   in `member_email`, wenn der Weg `link_by_email` hat; mehrere aktive Treffer sind `member_conflict`. Die
   Mitgliederquelle schreibt `origin = source` (`member_sync.sync_identities`, `identity_fields`), Admins `admin`
   (Konflikt auflösen), die Person selbst `login` (Ich › Anmeldewege).
-- Was den Zugang dauerhaft erweitert (Key, Anmeldeweg verknüpfen), ruft `auth.require_fresh_login(conn, session_id)` auf, bei
+- Was den Zugang dauerhaft erweitert (Anmeldeweg verknüpfen), ruft `auth.require_fresh_login(conn, session_id)` auf, bei
   mehreren Schritten beim Start und beim Abschluss; nicht selbst nachbauen. In der App führt `ui/sign-in-again.tsx` durch
-  die neue Anmeldung. `session.idp_auth_at` ist das `auth_time` des Anbieters (Migration `0057`).
+  die neue Anmeldung. `session.idp_auth_at` ist das `auth_time` des Anbieters (Migration `0064`).
 - Link per Mail (`login_email.py`): `/auth/email/start` antwortet immer gleich (`202`), Grenzen zählen jede Anfrage
   (`login_attempt`), Token und Code nur gehasht, GET auf den Link zeigt nur eine Bestätigung, erst POST meldet an. Neue
   Rückleitungen nur lokal (`next`) bzw. auf die eigene App-Adresse. Notzugang: `python -m clubforge.admin login-link`

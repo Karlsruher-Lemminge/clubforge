@@ -497,5 +497,7 @@
   "Der Upload wurde abgebrochen": "The upload was cancelled",
   "Die Größe der Datei fehlt": "The file size is missing",
   "Dieses Videoformat geht nicht, erlaubt sind MP4, MOV, MKV und WebM": "This video format is not supported, allowed are MP4, MOV, MKV and WebM",
-  "Videos gibt es nur im Chat": "Videos are only available in chats"
+  "Videos gibt es nur im Chat": "Videos are only available in chats",
+  "Melde dich dafür neu an. Die Anmeldung darf höchstens 10 Minuten alt sein.": "Sign in again to do this. The sign-in must be no more than 10 minutes old.",
+  "Dein Anbieter hat dich nicht neu anmelden lassen. Melde dich dort ab und danach hier neu an, oder nimm den Link per Mail.": "Your provider did not ask you to sign in again. Sign out there and then sign in here again, or use the link by email."
 }
