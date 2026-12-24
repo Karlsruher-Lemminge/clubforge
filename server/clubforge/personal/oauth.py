@@ -12,7 +12,9 @@ stimmt zu, und `token` tauscht den Einmal-Code gegen ein Paar Token.
 - Fehler an Programm oder Rückleitung zeigt clubforge selbst. Eine Weiterleitung wäre genau dann offen für alle.
 - Token sind Zufall und gelten nur an `/mcp`, nie an der übrigen API: Mit den signierten Token der App haben sie nichts
   gemein. Zugang 1 Stunde, Erneuerung 90 Tage und einmal; ein zweiter Gebrauch beendet die Verbindung.
-- Schaltet der Verein Modul, MCP oder den Server des Assistenten ab, ruht die Verbindung nur."""
+- Zustimmen verlangt eine frische Anmeldung wie ein neuer Key (`auth.login_age`), beim Öffnen und beim Bestätigen.
+- Schaltet der Verein Modul oder MCP ab, ruht die Verbindung nur. Nimmt er den Server des Assistenten aus der Liste oder
+  schaltet er Programme auf dem eigenen Gerät ab, endet sie (`club_config.end_unlisted`)."""
 
 import base64
 import hashlib
@@ -145,7 +147,7 @@ class Client:
 # ASCII ohne Leerraum, Anführungszeichen, Backslash und Fragment: Alles andere lesen Browser und Python womöglich
 # verschieden
 _HTTPS = re.compile(r"https://([a-z0-9.-]+)(?::443)?(/[!$-\[\]-~]*)?")
-_LOCAL = re.compile(r"http://(localhost|127\.0\.0\.1)(?::(\d{1,5}))?(/[!$-\[\]-~]*)?")
+_LOCAL = re.compile(r"http://(localhost|127\.0\.0\.1|\[::1\])(?::(\d{1,5}))?(/[!$-\[\]-~]*)?")
 _cache: dict[str, tuple[float, Client]] = {}
 _cache_lock = threading.Lock()
 
@@ -244,6 +246,13 @@ def _check_allowed(cfg: dict[str, dict], host: str, local: bool = False) -> None
         raise Refused("local_off", 403)
 
 
+def _still_allowed(conn: Connection, host: str, redirect_uri: str) -> None:
+    """Vor dem Schreiben noch einmal, abgestimmt mit einer gleichzeitigen Änderung der Liste: Was danach entsteht, hätte
+    `end_unlisted` verpasst."""
+    club_config.lock_assistants(conn, shared=True)
+    _check_allowed(club_config.load(conn), host, bool(_LOCAL.fullmatch(redirect_uri)))
+
+
 # ---------------------------------------------------------------- Zustimmung
 
 
@@ -313,6 +322,8 @@ def _consent(request: Request, p: auth.Principal, asked: Asked, *, hint: str = "
         raise Refused("not_granted", 403)
     local = bool(_LOCAL.fullmatch(asked.redirect_uri))
     u = urlsplit(asked.redirect_uri)
+    # eine IPv6-Adresse kennt die CSP nicht (CSP 3 § 2.3.1): dort nur das Schema
+    target_ = "http:" if u.hostname == "::1" else f"{u.scheme}://{u.netloc}"
     words = {"events": club_config.term("event", cfg, locale=loc).other,
              "groups": club_config.term("group", cfg, locale=loc).other}
     sealed = _box().encrypt(json.dumps({"m": str(p.member_id), "s": str(p.session_id), "at": since or time.time(),
@@ -323,15 +334,26 @@ def _consent(request: Request, p: auth.Principal, asked: Asked, *, hint: str = "
 
     # Chrome prüft auch die Weiterleitung nach dem Absenden gegen form-action
     csp = ("default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; "
-           f"form-action 'self' {u.scheme}://{u.netloc}; frame-ancestors 'none'")
+           f"form-action 'self' {target_}; frame-ancestors 'none'")
     r = page(request, "consent", 422 if hint else 200, template="oauth_page", csp=csp, sealed=sealed, action=AUTHORIZE,
              intro=say_("intro", name=asked.client_name), signed_in=say_("signed_in", member=member),
-             facts=[(say_("program"), asked.client_host), (say_("back"), u.hostname)],
+             facts=[(say_("program"), asked.client_host),
+                    (say_("back"), "[::1]" if u.hostname == "::1" else u.hostname)],
              warning=say_("local") if local else "", hint=say_(hint) if hint else "", legend=say_("rights"),
              rights=[{"key": x, "label": getattr(RIGHT_LABEL[x], loc), "help": say_(f"help_{x}", **words),
                       "on": x in picked} for x in rights],
              provider=say_("provider", name=asked.client_name), deny=say_("deny"))
     r.headers["Referrer-Policy"] = "same-origin"  # sonst nennt das Formular `Origin: null`
+    return r
+
+
+def _to_login(query: str) -> Response:
+    """Zur Anmeldung und danach zurück. Die Anfrage wartet im Cookie und wird dann von vorn geprüft; die Adresse nennt
+    sie nicht. Ob die Anmeldung frisch genug ist, fragt die App selbst nach (`server-page.tsx`)."""
+    r = RedirectResponse(f"/anmelden?{urlencode({'next': AUTHORIZE}, quote_via=quote, safe='/')}", status_code=303,
+                         headers={"Cache-Control": "no-store"})
+    r.set_cookie(PENDING, base64.urlsafe_b64encode(query.encode()).decode().rstrip("="), max_age=900, httponly=True,
+                 secure=True, samesite="lax", path="/")
     return r
 
 
@@ -354,12 +376,10 @@ def _authorize(request: Request) -> Response:
     _check_allowed(cfg, host)
     p = _session(request)
     if p is None:
-        r = RedirectResponse(f"/anmelden?{urlencode({'next': AUTHORIZE}, quote_via=quote, safe='/')}", status_code=303,
-                             headers={"Cache-Control": "no-store"})
-        r.set_cookie(PENDING, base64.urlsafe_b64encode(query.encode()).decode().rstrip("="), max_age=900, httponly=True,
-                     secure=True, samesite="lax", path="/")
-        return r
+        return _to_login(query)
     with tx() as conn:
+        if not auth.fresh_login(conn, p.session_id):
+            return _to_login(query)
         limited = over_limit(conn, "oauth_authorize", str(p.member_id))
     if limited:
         raise Refused("too_often", 429)
@@ -445,6 +465,12 @@ def _decide(request: Request, body: str) -> Response:
         return _consent(request, p, asked, hint="pick_one", picked=(), since=sealed["at"])
     code = secrets.token_urlsafe(32)
     with tx(p.member_id) as conn:
+        if not auth.fresh_login(conn, p.session_id):  # die Seite war offen, bis die Anmeldung zu alt war
+            return _to_login(urlencode({"response_type": "code", "client_id": asked.client_id,
+                                        "redirect_uri": asked.redirect_uri, "state": asked.state,
+                                        "code_challenge": asked.challenge, "code_challenge_method": "S256",
+                                        "resource": resource(), "scope": " ".join(asked.rights)}))
+        _still_allowed(conn, asked.client_host, asked.redirect_uri)
         if not set(picked) <= set(_allowed(conn, p.member_id)):
             raise Refused("not_granted", 403)
         if conn.execute(text(f"SELECT count(*) FROM oauth_connection WHERE member_id = :m AND {ACTIVE}"),
@@ -512,7 +538,7 @@ def _exchange(cfg: dict[str, dict], f: dict[str, str]) -> dict:
         _check_allowed(cfg, client_host(client_id))
     except Refused as e:
         raise TokenError("unauthorized_client" if e.kind == "not_listed" else "invalid_client") from None
-    return _first(cfg, f, client_id) if kind == "authorization_code" else _renew(cfg, f, client_id)
+    return _first(f, client_id) if kind == "authorization_code" else _renew(cfg, f, client_id)
 
 
 def _pair() -> tuple[str, str]:
@@ -524,7 +550,7 @@ def _answer(access_token: str, refresh_token: str, rights: list[str]) -> dict:
             "refresh_token": refresh_token, "scope": " ".join(r for r in RIGHTS if r in rights)}
 
 
-def _first(cfg: dict[str, dict], f: dict[str, str], client_id: str) -> dict:
+def _first(f: dict[str, str], client_id: str) -> dict:
     # Eigene Transaktion: Verbraucht ist der Code auch dann, wenn danach etwas nicht stimmt
     with tx() as conn:
         c = conn.execute(text("SELECT * FROM cf_oauth_take_code(:h)"),
@@ -538,10 +564,12 @@ def _first(cfg: dict[str, dict], f: dict[str, str], client_id: str) -> dict:
         raise TokenError("invalid_grant")
     if c.resource != resource() or f.get("resource") != c.resource:
         raise TokenError("invalid_target")
-    if _LOCAL.fullmatch(c.redirect_uri) and not club_config.local_assistants(cfg):
-        raise TokenError("unauthorized_client")
     (new, renew), cid = _pair(), uuid7()
     with tx() as conn:
+        try:
+            _still_allowed(conn, client_host(client_id), c.redirect_uri)
+        except Refused:
+            raise TokenError("unauthorized_client") from None
         made = conn.execute(text("SELECT * FROM cf_oauth_connect(:c, :i, :a, :r, :at, :rt)"),
                             {"c": c.code_id, "i": cid, "a": token_hash(new), "r": token_hash(renew), "at": ACCESS_TTL,
                              "rt": REFRESH_TTL}).one_or_none()
@@ -578,7 +606,7 @@ def _renew(cfg: dict[str, dict], f: dict[str, str], client_id: str) -> dict:
     return _answer(new, renew, t.rights)
 
 
-LOCAL_HOSTS = ("localhost", "127.0.0.1")
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 # ---------------------------------------------------------------- Zugang zu /mcp

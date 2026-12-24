@@ -23,7 +23,7 @@ interface Overview {
   enabled: boolean;
   grants: Record<PersonalRight, Access>;
   keys: { id: string; name: string; member_id: string; member: string; last_used_at: string | null }[];
-  connections: { id: string; name: string; host: string; member_id: string; member: string; last_used_at: string | null }[];
+  connections: { id: string; name: string; host: string; back: string; local: boolean; member_id: string; member: string; last_used_at: string | null }[];
 }
 
 const BASE = '/api/v1/admin/personal-access';
@@ -38,6 +38,7 @@ export default function ProgramsAdmin() {
   const cfg = useClubConfig();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [localOff, setLocalOff] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -61,7 +62,15 @@ export default function ProgramsAdmin() {
     await load();
   };
   // gespeichert wird der ganze Wert: die übrigen Angaben mitgeben
-  const set = (change: object, done: string) => a.save('personal_api', { ...cfg.personal_api, ...change }, done);
+  const set = async (change: object, done: string) => {
+    const ok = await a.save('personal_api', { ...cfg.personal_api, ...change }, done);
+    await load(); // die Liste ist vielleicht kürzer: Wer nicht mehr zugelassen ist, ist getrennt
+    return ok;
+  };
+  const local = cfg.personal_api?.local_assistants === true;
+  /** Verbindungen, die eine Änderung beendet; der Server entscheidet genauso (`cf_oauth_listed`) */
+  const ends = (hosts: string[], own: boolean) => (data?.connections ?? []).filter((c) => !hosts.includes(c.host) || (c.local ? !own : c.back !== c.host && !hosts.includes(c.back))).length;
+  const setLocal = (on: boolean) => (setLocalOff(false), void set({ local_assistants: on }, tr(on ? 'personal.admin.localOn' : 'personal.admin.localOff')));
 
   return (
     <AdminPage testID="programs-admin" title={tr('personal.title')} subtitle={tr('personal.admin.subtitle')} action={a}>
@@ -93,14 +102,25 @@ export default function ProgramsAdmin() {
             />
             {mcpOn(cfg) ? (
               <>
-                <Hosts hosts={assistants(cfg)} busy={a.busy} onSave={(list) => set({ assistants: list }, tr('personal.admin.hostsSaved'))} />
+                <Hosts hosts={assistants(cfg)} ends={(list) => ends(list, local)} busy={a.busy} onSave={(list) => set({ assistants: list }, tr('personal.admin.hostsSaved'))} />
                 <SwitchRow
                   testID="programs-local"
                   label={tr('personal.admin.local')}
                   help={tr('personal.admin.localHelp')}
-                  value={cfg.personal_api?.local_assistants === true}
-                  onChange={(on) => void set({ local_assistants: on }, tr(on ? 'personal.admin.localOn' : 'personal.admin.localOff'))}
+                  value={local}
+                  onChange={(on) => (on || !ends(assistants(cfg), false) ? setLocal(on) : setLocalOff(true))}
                 />
+                {localOff ? (
+                  <Panel testID="programs-local-ask" style={{ gap: 10 }}>
+                    <Text accessibilityRole="alert" style={{ fontSize: FS.md, color: t.text }}>
+                      {tr('personal.admin.localEnds', { count: ends(assistants(cfg), false) })}
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      <Button testID="programs-local-confirm" kind="danger" label={tr('personal.admin.localConfirm')} disabled={a.busy} onPress={() => setLocal(false)} />
+                      <Button testID="programs-local-cancel" kind="ghost" label={tr('common.cancel')} onPress={() => setLocalOff(false)} />
+                    </View>
+                  </Panel>
+                ) : null}
               </>
             ) : null}
           </Section>
@@ -150,7 +170,7 @@ export default function ProgramsAdmin() {
 }
 
 /** Server der Anbieter, deren Assistenten sich über die Anmeldeseite verbinden dürfen. */
-function Hosts({ hosts, busy, onSave }: { hosts: string[]; busy: boolean; onSave: (list: string[]) => Promise<boolean> }) {
+function Hosts({ hosts, ends, busy, onSave }: { hosts: string[]; ends: (list: string[]) => number; busy: boolean; onSave: (list: string[]) => Promise<boolean> }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const [draft, setDraft] = useState('');
@@ -160,10 +180,10 @@ function Hosts({ hosts, busy, onSave }: { hosts: string[]; busy: boolean; onSave
       <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('personal.admin.hosts')}</Text>
       <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('personal.admin.hostsHelp')}</Text>
       {hosts.length ? null : <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('personal.admin.hostsNone')}</Text>}
-      {hosts.map((h) => (
+      {hosts.map((h) => ({ h, n: ends(hosts.filter((x) => x !== h)) })).map(({ h, n }) => (
         <View key={h} testID={`host-${h}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
           <Text style={{ flexGrow: 1, flexShrink: 1, flexBasis: 160, fontSize: FS.md, color: t.text }}>{h}</Text>
-          <ConfirmButton testID={`host-${h}-remove`} label={tr('personal.admin.hostRemove')} confirm={tr('personal.admin.hostRemoveConfirm')} disabled={busy} onPress={() => void onSave(hosts.filter((x) => x !== h))} />
+          <ConfirmButton testID={`host-${h}-remove`} label={tr('personal.admin.hostRemove')} confirm={n ? tr('personal.admin.hostRemoveEnds', { count: n }) : tr('personal.admin.hostRemoveConfirm')} disabled={busy} onPress={() => void onSave(hosts.filter((x) => x !== h))} />
         </View>
       ))}
       <TextField testID="host-new" label={tr('personal.admin.hostField')} placeholder="claude.ai" value={draft} onChangeText={setDraft} maxLength={253} autoCapitalize="none" autoCorrect={false} />

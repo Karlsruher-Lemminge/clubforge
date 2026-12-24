@@ -452,6 +452,10 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Fehler an `client_id` oder `redirect_uri` sind eine eigene Seite (`Refused`), erst danach geht ein Fehler an den Assistenten.
   Was sich zwischen Zustimmung und Anfrage ändern kann (Schalter, Liste der Server, Freigabe, Person), wird bei jeder Anfrage
   und jedem Erneuern erneut geprüft. Angaben des Assistenten nur über `load_client` (`netguard`), nach `_check_allowed`.
+- Zustimmen verlangt `auth.fresh_login`, beim Öffnen und beim Bestätigen. Die Anfrage wartet dabei im Cookie `__Host-cf_oauth` und wird
+  danach von vorn geprüft; die App (`ui/server-page.tsx`) erfährt vom Server, ob die Anmeldung reicht, nie aus der Adresse.
+- Modul und MCP-Schalter pausieren Verbindungen. Eine kürzere Liste (`assistants`) oder `local_assistants` aus beendet sie endgültig
+  (`club_config.end_unlisted`, Audit `assistant.end_unlisted`); wer eine Verbindung oder einen Code anlegt, ruft vorher `_still_allowed` auf.
 - Wer Keys einer Person beendet, beendet auch ihre Verbindungen (`cf_trg_member_end_keys`, `cf_oauth_end`).
 - Welche Termine auf Antwort warten, steht zweimal (`UNANSWERED`, `packages/core/src/open-answers.ts`); beide prüfen
   `server/tests/data/open_answers.json`.

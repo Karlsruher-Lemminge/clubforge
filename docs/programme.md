@@ -44,12 +44,13 @@ Assistenten, die das Model Context Protocol sprechen, erreichen dieselben Funkti
 
 In Claude (Web, Desktop, Handy) die Adresse `https://<Adresse des Vereins>/mcp` als eigenen Connector eintragen. Claude öffnet dann
 clubforge: anmelden wie immer, prüfen, wer zugreifen will, und auswählen, was er darf. Vorausgewählt ist nur **Lesen**; der
-Knopf erscheint nach einer Sekunde. Über jede neue Verbindung kommen eine Mail und ein Eintrag in der Glocke.
+Knopf erscheint nach einer Sekunde. Ist die Anmeldung älter als 10 Minuten, fragt clubforge vorher neu, wie bei einem Key. Über jede neue Verbindung kommen eine Mail und ein Eintrag in der Glocke.
 
 - **Wer sich verbinden darf**, legen Vereins-Admins unter **Verwaltung › Zugriff für Programme** als Liste von Servern fest.
-  Am Anfang steht dort nur `claude.ai`. Entfernt jemand einen Server, ruhen dessen Verbindungen ab der nächsten Anfrage.
+  Am Anfang steht dort nur `claude.ai`. Wer einen Server entfernt, beendet dessen Verbindungen endgültig; die Seite nennt
+  vorher ihre Zahl. Wer ihn später wieder zulässt, bekommt sie nicht zurück.
 - **Programme auf dem eigenen Gerät** wie Claude Code (Rückleitung auf `localhost`) brauchen den eigenen Schalter **Programme auf
-  dem eigenen Gerät zulassen**, der am Anfang aus ist: Auf dem Gerät kann sich jedes Programm unter diesem Namen melden.
+  dem eigenen Gerät zulassen**, der am Anfang aus ist und beim Ausschalten diese Verbindungen beendet: Auf dem Gerät kann sich jedes Programm unter diesem Namen melden.
 - Trennen kann man eine Verbindung unter **Ich › Zugriff für Programme**, Vereins-Admins in der Verwaltung. Sie endet auch mit
   „Alle Sitzungen beenden“, Austritt, App-Sperre und dem Löschen des App-Kontos, und wenn sie 90 Tage nicht benutzt wurde. Höchstens 10 je Person.
 - Die Verbindung gilt nur unter `/mcp`, nicht unter `/api/v1/personal/`.
@@ -149,7 +150,7 @@ in der App.
 |---|---|---|
 | 401 | `unauthenticated`, `invalid_key`, `key_expired`, `key_revoked` | Key fehlt, ist unbekannt, abgelaufen oder widerrufen |
 | 401 | `invalid_token`, `token_expired`, `token_revoked` | Nur `/mcp`: Zugang eines verbundenen Assistenten unbekannt, abgelaufen oder getrennt |
-| 403 | `assistant_not_allowed` | Nur `/mcp`: Der Verein lässt diesen Assistenten nicht mehr zu; die Verbindung ruht |
+| 403 | `assistant_not_allowed` | Nur `/mcp`: Der Verein lässt diesen Assistenten nicht zu |
 | 403 | `module_disabled` | Das Modul ist aus, oder das Modul der Funktion (Neuigkeiten, Verzeichnis) |
 | 403 | `missing_right` | Der Key hat das Recht nicht, oder der Verein gibt es der Person nicht frei |
 | 403 | `not_granted`, `mcp_off` | Nur `/mcp`: Der Verein gibt keines der Rechte des Keys mehr frei, oder Assistenten sind ausgeschaltet |

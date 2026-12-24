@@ -135,6 +135,9 @@ def test_web_login_sets_session_and_links_identity(http, idp, owner):
 def test_login_leads_back_to_the_consent_page(http, idp):
     """Zustimmung für einen Assistenten (personal/oauth.py): Die App schickt diese Adresse mit"""
     assert flow(http, idp, client="web", next=AUTHORIZE).headers["location"] == AUTHORIZE
+    # auch nach einem gescheiterten Versuch, etwa mit einem Konto, das hier niemand kennt
+    idp.sub, idp.claims = "fremd", {"email": "niemand@example.net"}
+    assert flow(http, idp, client="web", next=AUTHORIZE).headers["location"].endswith(f"&next={AUTHORIZE}")
 
 
 def test_next_must_be_local(http, idp):

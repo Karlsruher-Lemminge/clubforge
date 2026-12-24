@@ -438,7 +438,7 @@ def test_foreign_redirects_go_nowhere(site, paula, uri):
 @pytest.mark.parametrize("listed", [
     "https://boese.example.org/callback", "http://assistent.example.org/callback", "assistent://callback",
     "https://assistent.example.org/a b", "https://assistent.example.org/\\x", "https://assistent.example.org/c#x",
-    "https://u@assistent.example.org/c", "http://127.0.0.2/c", "http://[::1]/c", "https://a;b.example.org/c"])
+    "https://u@assistent.example.org/c", "http://127.0.0.2/c", "http://[::2]/c", "https://a;b.example.org/c"])
 def test_even_the_program_may_not_name_any_address(site, config, paula, listed):
     config(local_assistants=True)
     document(site, redirect_uris=[listed])
@@ -466,12 +466,24 @@ def test_own_device_needs_its_switch_and_any_port_will_do(client, owner, site, c
     # eingelöst wird genau die Adresse aus der Anfrage
     assert error(b.redeem(site, b.code(site, redirect_uri=local), redirect_uri="http://localhost:1/callback")) == \
         (400, "invalid_grant")
-    config()
+    config()  # an der Verwaltung vorbei geändert: Auch dann öffnet sie nichts
     assert problem(post(client, t["access_token"], "tools/list")) == (403, "assistant_not_allowed")
     assert error(b.refresh(site, t["refresh_token"])) == (400, "unauthorized_client")
+
+
+def test_own_device_over_ipv6(owner, site, config, paula):
+    document(site, redirect_uris=["http://[::1]/callback"])
     config(local_assistants=True)
-    assert names(client, t["access_token"]) == READ
-    assert b.refresh(site, t["refresh_token"]).status_code == 200  # die Ablehnung hat es nicht verbraucht
+    b = Browser(paula)
+    uri = "http://[::1]:53682/callback"
+    page = b.ask(site, redirect_uri=uri)
+    csp = page.headers["content-security-policy"]
+    assert "form-action 'self' http:;" in csp and "<dd>[::1]</dd>" in page.text and 'id="oauth-local"' in page.text
+    b.connect(site, redirect_uri=uri)
+    assert [c.redirect_host for c in connection(owner, paula)] == ["::1"]
+    for bad in ("http://[::1]:53682/anders", "http://[::2]:1/callback", "http://[::1]:99999/callback",
+                "https://[::1]/callback", "http://[::1].boese.example/callback", "http://localhost:1/callback"):
+        stays(b.ask(site, redirect_uri=bad), 400, "Verbindung abgelehnt")
 
 
 # ---------------------------------------------------------------- Angaben des Assistenten
@@ -930,7 +942,8 @@ def test_disconnecting(client, owner, site, paula):
     assert problem(post(client, mine["access_token"], "tools/list")) == (401, "token_revoked")
     assert error(b.refresh(site, mine["refresh_token"])) == (400, "invalid_grant")
     row = next(c for c in app(client, ADA, "GET", ADMIN).json()["connections"] if c["id"] == str(two.id))
-    assert set(row) == {"id", "name", "host", "member_id", "member", "last_used_at"} and row["member"] == "Paula oauth"
+    assert set(row) == {"id", "name", "host", "back", "local", "member_id", "member", "last_used_at"}
+    assert row["member"] == "Paula oauth"
     assert app(client, ADA, "DELETE", f"{ADMIN}/connections/{two.id}").status_code == 204
     assert app(client, ADA, "DELETE", f"{ADMIN}/connections/{uuid7()}").status_code == 404
     assert problem(post(client, theirs["access_token"], "tools/list")) == (401, "token_revoked")
@@ -940,14 +953,155 @@ def test_disconnecting(client, owner, site, paula):
     assert log == [("assistant.connect", paula), ("assistant.disconnect", ADA)]
 
 
-def test_removing_a_provider_pauses_its_connections(client, site, config, paula):
+def test_switches_only_pause(client, site, config, paula):
     b = Browser(paula)
     t = b.connect(site)
-    config(assistants=["claude.ai"])
-    assert problem(post(client, t["access_token"], "tools/list")) == (403, "assistant_not_allowed")
-    assert error(b.refresh(site, t["refresh_token"])) == (400, "unauthorized_client")
+    config(mcp=False)
+    assert problem(post(client, t["access_token"], "tools/list"))[0] == 403
     config()
     assert names(client, t["access_token"]) == READ and b.refresh(site, t["refresh_token"]).status_code == 200
+
+
+LISTED = ["claude.ai", "bleibt.example.org"]
+
+
+@pytest.fixture
+def linked(owner, paula):
+    """Verbindungen ohne Ablauf durch die Anmeldeseite: (Server des Assistenten, Rückleitung) → ID"""
+    def run(*pairs: tuple[str, str]) -> dict[tuple[str, str], UUID]:
+        out = {pair: uuid7() for pair in pairs}
+        for (host, back_), i in out.items():
+            update(owner, """INSERT INTO oauth_connection (id, member_id, client_id, client_name, redirect_host, rights,
+                                                           resource, expires_at)
+                             VALUES (:i, :m, :c, 'Testassistent', :b, '{read}', :r, now() + interval '1 day')""",
+                   i=i, m=paula, c=f"https://{host}/client.json", b=back_, r=RESOURCE)
+        return out
+    return run
+
+
+def ended(owner, paula) -> set[UUID]:
+    rows = connection(owner, paula)
+    assert {c.revoked_reason for c in rows} <= {None, "not_allowed"}
+    return {c.id for c in rows if c.revoked_at}
+
+
+def test_what_the_club_no_longer_allows_ends_for_good(client, owner, config, paula, linked):
+    config(assistants=LISTED, local_assistants=True)
+    c = linked(("claude.ai", "claude.ai"), ("claude.ai", "localhost"), ("claude.ai", "::1"),
+               ("claude.ai", "bleibt.example.org"), ("bleibt.example.org", "bleibt.example.org"))
+    ids = list(c.values())
+    listed = [x for x in app(client, ADA, "GET", ADMIN).json()["connections"] if x["member_id"] == str(paula)]
+    assert {(x["host"], x["back"], x["local"]) for x in listed} == {
+        (host, back_, back_ in oauth.LOCAL_HOSTS) for host, back_ in c}
+
+    def save(**value) -> None:
+        ok(cmd(client, ADA, "config.set", {"key": "personal_api", "value": value}))
+
+    save(assistants=LISTED, local_assistants=True, mcp=False)  # der Schalter für alle Assistenten pausiert nur
+    save(assistants=[*LISTED, "neu.example.org"], local_assistants=True)
+    assert ended(owner, paula) == set()
+    save(assistants=LISTED)
+    assert ended(owner, paula) == {ids[1], ids[2]}
+    save(assistants=["claude.ai"], local_assistants=True)
+    assert ended(owner, paula) == {ids[1], ids[2], ids[3], ids[4]}
+    save(assistants=LISTED, local_assistants=True)  # wieder zugelassen: Es bleibt beendet
+    assert len(ended(owner, paula)) == 4
+    said = q(owner, "SELECT after FROM audit_log WHERE action = 'assistant.end_unlisted' AND actor_id = :a "
+                    "ORDER BY at DESC, id DESC LIMIT 2", a=ADA)
+    assert [s.after for s in said] == [{"connections": 2}, {"connections": 2}]
+
+
+def test_resetting_the_setting_ends_them_too(client, owner, config, paula, linked):
+    config(assistants=LISTED, local_assistants=True)
+    c = linked(("claude.ai", "claude.ai"), ("claude.ai", "127.0.0.1"), ("bleibt.example.org", "bleibt.example.org"))
+    ok(cmd(client, ADA, "config.unset", {"key": "personal_api"}))
+    assert ended(owner, paula) == set(list(c.values())[1:])
+
+
+def test_an_open_code_ends_with_its_provider(client, owner, site, config, paula):
+    b = Browser(paula)
+    code = b.code(site)
+    ok(cmd(client, ADA, "config.set", {"key": "personal_api", "value": {"assistants": ["claude.ai"]}}))
+    config()  # sofort wieder zugelassen
+    assert error(b.redeem(site, code)) == (400, "invalid_grant")
+
+
+def test_removing_a_provider_while_a_code_is_redeemed(owner, site, config, paula):
+    """Die Verbindung entsteht erst nach der Änderung: Das Beenden hätte sie nicht gesehen."""
+    b = Browser(paula)
+    code = b.code(site)
+    with ThreadPoolExecutor(1) as pool:
+        with owner.begin() as c:
+            club_config.lock_assistants(c, shared=False)
+            waits = pool.submit(b.redeem, site, code)
+            time.sleep(1)
+            assert not waits.done()
+            c.execute(text("""UPDATE club_setting SET value = '{"assistants": ["claude.ai"]}'
+                              WHERE key = 'personal_api'"""))
+        assert error(waits.result(10)) == (400, "unauthorized_client")
+    assert connection(owner, paula) == []
+
+
+def test_removing_a_provider_while_someone_consents(owner, site, paula):
+    b = Browser(paula)
+    page = b.ask(site)
+    with ThreadPoolExecutor(1) as pool:
+        with owner.begin() as c:
+            club_config.lock_assistants(c, shared=False)
+            waits = pool.submit(b.decide, page)
+            time.sleep(1)
+            assert not waits.done()
+            c.execute(text("""UPDATE club_setting SET value = '{"assistants": ["claude.ai"]}'
+                              WHERE key = 'personal_api'"""))
+        stays(waits.result(10), 403, "nicht zugelassen")
+    assert q(owner, "SELECT 1 FROM oauth_code WHERE member_id = :m", m=paula) == []
+
+
+def test_only_admins_end_connections(api_engine, paula):
+    with pytest.raises(DBAPIError, match="nur Vereins-Admins"), api_engine.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(paula)})
+        c.execute(text("SELECT cf_oauth_end_unlisted('{}', false)"))
+
+
+# ---------------------------------------------------------------- Frische Anmeldung
+
+
+OLD = {"session": "created_at = now() - interval '11 minutes'",
+       "provider": "idp_auth_at = now() - interval '11 minutes'"}
+
+
+@pytest.mark.parametrize("old", OLD.values(), ids=OLD)
+def test_consent_needs_a_fresh_login(owner, site, paula, old):
+    b = Browser(paula)
+    page = b.ask(site, state="s & ü")
+    update(owner, f"UPDATE session SET {old} WHERE member_id = :m", m=paula)
+    site.hits.clear()
+    asked, decided = b.ask(site, state="s & ü"), b.decide(page)
+    assert site.hits == [] and q(owner, "SELECT 1 FROM oauth_code WHERE member_id = :m", m=paula) == []
+    for r in (asked, decided):  # beim Öffnen und beim Zustimmen
+        assert (r.status_code, r.headers["location"]) == (303, "/anmelden?next=/api/v1/oauth/authorize")
+        pending = r.headers["set-cookie"].split(";")[0]
+        # neue Sitzung, dieselbe Anfrage, wieder ganz geprüft
+        new = Browser(paula)
+        new.cookie = {"Cookie": f"{new.cookie['Cookie']}; {pending}"}
+        r = new.http.get(oauth.AUTHORIZE, headers=new.cookie)
+        got = back(new.decide(new.http.get(r.headers["location"], headers=new.cookie)))
+        assert got["state"] == "s & ü" and new.redeem(site, got["code"]).status_code == 200
+    # Ablehnen geht immer
+    assert back(b.decide(page, decision="deny"))["error"] == "access_denied"
+
+
+def test_the_waiting_request_is_checked_like_any_other(site, paula):
+    good = dict(response_type="code", client_id=site.id, state="s", code_challenge=CHALLENGE,
+                code_challenge_method="S256", resource=RESOURCE)
+    for change, status in (({"redirect_uri": "https://boese.example.org/x"}, 400),
+                           ({"redirect_uri": CALLBACK, "client_id": "https://boese.example.org/c"}, 403)):
+        b = Browser(paula)
+        value = base64.urlsafe_b64encode(urlencode({**good, **change}).encode()).decode().rstrip("=")
+        b.cookie = {"Cookie": f"{b.cookie['Cookie']}; {oauth.PENDING}={value}"}
+        r = b.http.get(oauth.AUTHORIZE, headers=b.cookie)
+        r = b.http.get(r.headers["location"], headers=b.cookie)
+        assert r.status_code == status and "location" not in r.headers
 
 
 def test_retention(owner, site, paula):
@@ -1100,8 +1254,8 @@ def test_downgrade(empty_db):
                     "oauth" in c.execute("SELECT prosrc FROM pg_proc WHERE proname = 'cf_trg_member_end_keys'")
                     .fetchone()[0])
 
-        assert state() == (True, 6, True)
+        assert state() == (True, 8, True)
         alembic(name, "downgrade", "0057")
         assert state() == (False, 0, False)
         alembic(name, "upgrade", "0062")
-        assert state() == (True, 6, True)
+        assert state() == (True, 8, True)

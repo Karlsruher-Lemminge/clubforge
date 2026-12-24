@@ -55,16 +55,25 @@
     "mcpOn": "Assistenten dürfen sich verbinden",
     "mcpOff": "Assistenten können sich nicht mehr verbinden",
     "hosts": "Zugelassene Assistenten",
-    "hostsHelp": "Nur Assistenten dieser Anbieter dürfen sich über die Anmeldeseite verbinden. Trage den Server ein, etwa claude.ai. Entfernst du einen, ruhen seine Verbindungen.",
+    "hostsHelp": "Nur Assistenten dieser Anbieter dürfen sich über die Anmeldeseite verbinden. Trage den Server ein, etwa claude.ai. Entfernst du einen, enden seine Verbindungen; wer ihn später wieder braucht, verbindet neu.",
     "hostsNone": "Kein Assistent ist zugelassen.",
     "hostField": "Server des Anbieters",
     "hostAdd": "Zulassen",
     "hostRemove": "Entfernen",
     "hostRemoveConfirm": "Wirklich entfernen?",
+    "hostRemoveEnds": {
+      "one": "Entfernen und {count} Verbindung beenden",
+      "other": "Entfernen und {count} Verbindungen beenden"
+    },
     "hostInvalid": "Gib nur den Namen des Servers ein, ohne https:// und Pfad",
     "hostsSaved": "Zugelassene Assistenten gespeichert",
     "local": "Programme auf dem eigenen Gerät zulassen",
     "localHelp": "Für Programme wie Claude Code, die auf dem Gerät der Person laufen. Dort kann sich jedes Programm unter diesem Namen melden; die Zustimmungsseite warnt davor.",
+    "localEnds": {
+      "one": "Damit endet {count} Verbindung. Sie kommt nicht zurück, wenn du wieder einschaltest.",
+      "other": "Damit enden {count} Verbindungen. Sie kommen nicht zurück, wenn du wieder einschaltest."
+    },
+    "localConfirm": "Ausschalten und beenden",
     "localOn": "Programme auf dem eigenen Gerät sind zugelassen",
     "localOff": "Programme auf dem eigenen Gerät sind nicht mehr zugelassen",
     "connections": "Verbindungen der Mitglieder",
@@ -76,6 +85,8 @@
     "none": "Du hast keinen Assistenten verbunden.",
     "how": "Trage beim Assistenten diese Adresse als eigenen Connector ein. Danach meldest du dich hier an und wählst, was er darf.",
     "from": "Programm von {host}",
+    "retry": "Noch einmal versuchen",
+    "login": "Ein Assistent möchte sich mit deinem Konto verbinden. Dafür muss deine Anmeldung höchstens 10 Minuten alt sein. Danach siehst du, wer es ist, und entscheidest, was er darf.",
     "disconnect": "Trennen",
     "disconnectConfirm": "Wirklich trennen?"
   }

@@ -183,6 +183,8 @@ class AdminKey(BaseModel):
 
 class AdminConnection(AdminKey):
     host: str
+    back: str  # wohin es nach der Zustimmung zurückging, bei `local` das eigene Gerät
+    local: bool
 
 
 class AdminOut(BaseModel):
@@ -199,9 +201,11 @@ def overview(p: CurrentPrincipal) -> AdminOut:
                                      FROM personal_key k JOIN member m ON m.id = k.member_id
                                      WHERE {ACTIVE} ORDER BY m.display_name, k.name, k.id""")).mappings()
         linked = conn.execute(text(f"""SELECT c.id, c.client_name AS name, {HOST} AS host, c.member_id,
+                                              c.redirect_host AS back, c.redirect_host = ANY(:l) AS local,
                                               m.display_name AS member, c.last_used_at
                                        FROM oauth_connection c JOIN member m ON m.id = c.member_id
-                                       WHERE {ACTIVE} ORDER BY m.display_name, c.client_name, c.id""")).mappings()
+                                       WHERE {ACTIVE} ORDER BY m.display_name, c.client_name, c.id"""),
+                              {"l": list(oauth.LOCAL_HOSTS)}).mappings()
         return AdminOut(enabled=club_config.modules(club_config.load(conn))[MODULE],
                         connections=[AdminConnection(**r) for r in linked],
                         grants={r: access.read(conn, target(r)) for r in RIGHTS}, keys=[AdminKey(**r) for r in rows])

@@ -55,16 +55,25 @@
     "mcpOn": "Assistants may connect",
     "mcpOff": "Assistants can no longer connect",
     "hosts": "Allowed assistants",
-    "hostsHelp": "Only assistants from these providers may connect via the sign-in page. Enter the server, for example claude.ai. If you remove one, its connections are paused.",
+    "hostsHelp": "Only assistants from these providers may connect via the sign-in page. Enter the server, for example claude.ai. If you remove one, its connections end; anyone who needs it later connects again.",
     "hostsNone": "No assistant is allowed.",
     "hostField": "Provider’s server",
     "hostAdd": "Allow",
     "hostRemove": "Remove",
     "hostRemoveConfirm": "Really remove?",
+    "hostRemoveEnds": {
+      "one": "Remove and end {count} connection",
+      "other": "Remove and end {count} connections"
+    },
     "hostInvalid": "Enter only the server’s name, without https:// or a path",
     "hostsSaved": "Allowed assistants saved",
     "local": "Allow programs on people’s own devices",
     "localHelp": "For programs such as Claude Code that run on the person’s device. Any program there can use that name; the consent page warns about this.",
+    "localEnds": {
+      "one": "This ends {count} connection. It does not come back when you turn this on again.",
+      "other": "This ends {count} connections. They do not come back when you turn this on again."
+    },
+    "localConfirm": "Turn off and end",
     "localOn": "Programs on own devices are allowed",
     "localOff": "Programs on own devices are no longer allowed",
     "connections": "Members’ connections",
@@ -76,6 +85,8 @@
     "none": "You have not connected an assistant.",
     "how": "Enter this address in the assistant as a custom connector. You then sign in here and choose what it may do.",
     "from": "Program from {host}",
+    "retry": "Try again",
+    "login": "An assistant wants to connect to your account. For this, your sign-in must be at most 10 minutes old. Afterwards you see who it is and decide what it may do.",
     "disconnect": "Disconnect",
     "disconnectConfirm": "Really disconnect?"
   }

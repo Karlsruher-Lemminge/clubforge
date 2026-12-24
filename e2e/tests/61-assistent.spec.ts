@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 
 import { expect, type Page, test } from '@playwright/test';
 
-import { expectLayout, loginMail, openApp, ownerSql, PERSONAS } from './helpers';
+import { expectLayout, loginMail, openApp, ownerSql, PERSONAS, signInAgain } from './helpers';
 
 const CLIENT = process.env.CF_ASSISTANT_URL ?? '';
 const CALLBACK = 'https://assistent.example.org/callback';
@@ -50,6 +50,18 @@ const list = (page: Page, token: string) =>
     data: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
   });
 
+async function mailCode(page: Page) {
+  const since = Date.now();
+  await page.getByTestId('login-email').click();
+  await page.getByTestId('login-email-input').fill(PERSONAS.ada);
+  await page.getByTestId('login-email-send').click();
+  const code = /\b(\d{6})\b/.exec(await loginMail(PERSONAS.ada, since))![1];
+  await page.getByTestId('login-code-input').fill(code);
+  await page.getByTestId('login-code-submit').click();
+}
+
+const ageLogin = () => ownerSql("UPDATE session SET created_at = now() - interval '1 hour' WHERE member_id = (SELECT id FROM member WHERE email = $1)", [PERSONAS.ada]);
+
 test.describe.configure({ timeout: 240_000 });
 test.skip(!CLIENT, 'braucht den Dienst assistent aus compose.ci.yaml');
 
@@ -83,13 +95,9 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
     // Abgemeldet: erst die Anmeldung (Code aus der Mail), dann von selbst zurück zur Zustimmung
     await page.goto(authorizeUrl(CALLBACK));
     await expect(page).toHaveURL(/\/anmelden\?next=/);
-    const since = Date.now();
-    await page.getByTestId('login-email').click();
-    await page.getByTestId('login-email-input').fill(PERSONAS.ada);
-    await page.getByTestId('login-email-send').click();
-    const code = /\b(\d{6})\b/.exec(await loginMail(PERSONAS.ada, since))![1];
-    await page.getByTestId('login-code-input').fill(code);
-    await page.getByTestId('login-code-submit').click();
+    await expect(page.getByTestId('login-email')).toBeVisible();
+    await expect(page.getByTestId('login-error')).toHaveCount(0); // es ist nichts gescheitert
+    await mailCode(page);
     await expect(page.locator('#oauth-facts')).toContainText('assistent.example.org', { timeout: 60_000 });
     await expect(page.locator('#oauth-right-read')).toBeChecked();
     await expect(page.locator('#oauth-right-write')).not.toBeChecked();
@@ -121,6 +129,20 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
     } finally {
       server.close();
     }
+
+    // Alte Anmeldung: neu anmelden (hier bei einem fremden Anbieter), danach steht dieselbe Anfrage wieder da
+    await ageLogin();
+    await page.goto(authorizeUrl(CALLBACK));
+    await expect(page.getByTestId('consent-sign-in')).toContainText('höchstens 10 Minuten alt');
+    await expectLayout(page, 'Neu anmelden vor der Zustimmung');
+    await page.screenshot({ path: 'reports/oauth-neu-anmelden.png', fullPage: true });
+    await signInAgain(page, 'consent-sign-in', page.locator('#oauth-allow'));
+    // Ebenso, wenn sie erst zu alt wird, während die Seite offen ist (hier mit dem Code aus der Mail)
+    await ageLogin();
+    await page.locator('#oauth-allow').click();
+    await expect(page.getByTestId('consent-sign-in')).toBeVisible();
+    await mailCode(page);
+    await expect(page.locator('#oauth-right-write')).not.toBeChecked({ timeout: 60_000 });
 
     // Ablehnen geht sofort und nennt keinen Code
     await page.goto(authorizeUrl(CALLBACK));
@@ -154,6 +176,30 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
     await row.locator('[data-testid$="-disconnect"]').click();
     await row.locator('[data-testid$="-disconnect-confirm"]').click();
     await expect(row).toHaveCount(0);
+    // Schalter und Liste: erst die Zahl nennen, dann endgültig beenden
+    for (const back of ['localhost', 'assistent.example.org']) {
+      await ownerSql(
+        `INSERT INTO oauth_connection (id, member_id, client_id, client_name, redirect_host, rights, resource, expires_at)
+         SELECT gen_random_uuid(), id, $1, 'Testassistent', $2, '{read}', $3, now() + interval '1 day' FROM member WHERE email = $4`,
+        [CLIENT, back, `${ORIGIN}/mcp`, PERSONAS.ada],
+      );
+    }
+    const reasons = async () => (await ownerSql<{ r: string }>("SELECT redirect_host || ' ' || coalesce(revoked_reason, 'offen') AS r FROM oauth_connection WHERE client_name = 'Testassistent' AND (revoked_at IS NULL OR revoked_reason = 'not_allowed') ORDER BY 1")).map((x) => x.r);
+    await a.page.goto('/admin/programme');
+    await expect(a.page.getByTestId('programs-local')).toBeVisible();
+    await a.page.getByTestId('programs-local').click();
+    await expect(a.page.getByTestId('programs-local-ask')).toContainText('Damit endet 1 Verbindung.');
+    await expectLayout(a.page, 'Verwaltung › Zugriff für Programme, Rückfrage');
+    await a.page.getByTestId('programs-local-cancel').click();
+    expect(await reasons()).toEqual(['assistent.example.org offen', 'localhost offen']);
+    await a.page.getByTestId('programs-local').click();
+    await a.page.getByTestId('programs-local-confirm').click();
+    await expect.poll(reasons).toEqual(['assistent.example.org offen', 'localhost not_allowed']);
+    await a.page.getByTestId('host-assistent.example.org-remove').click();
+    await expect(a.page.getByTestId('host-assistent.example.org-remove-confirm')).toHaveText('Entfernen und 1 Verbindung beenden');
+    await a.page.getByTestId('host-assistent.example.org-remove-confirm').click();
+    await expect.poll(reasons).toEqual(['assistent.example.org not_allowed', 'localhost not_allowed']);
+    await expect(a.page.getByTestId('host-assistent.example.org')).toHaveCount(0);
   } finally {
     if (before.length) await ownerSql("UPDATE club_setting SET value = $1, updated_at = now() WHERE key = 'modules'", [before[0].value]);
     else await ownerSql("DELETE FROM club_setting WHERE key = 'modules'");

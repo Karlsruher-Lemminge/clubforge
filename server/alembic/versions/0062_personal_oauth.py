@@ -34,7 +34,7 @@ CREATE TABLE oauth_connection (
   rate_count integer NOT NULL DEFAULT 0,
   revoked_at timestamptz,
   revoked_reason text CHECK (revoked_reason IN ('self', 'club_admin', 'member_inactive', 'app_blocked', 'app_deletion',
-                                                'token_reuse')),
+                                                'token_reuse', 'not_allowed')),
   CHECK ((revoked_at IS NULL) = (revoked_reason IS NULL))
 );
 CREATE INDEX ON oauth_connection (member_id);
@@ -199,6 +199,15 @@ BEGIN
 END
 $$;
 
+CREATE FUNCTION cf_oauth_listed(p_client text, p_redirect_host text, p_hosts text[], p_local boolean)
+RETURNS boolean
+LANGUAGE sql IMMUTABLE AS
+$$
+  SELECT h = ANY(p_hosts) AND CASE WHEN p_redirect_host IN ('localhost', '127.0.0.1', '::1') THEN p_local
+                                   ELSE p_redirect_host = h OR p_redirect_host = ANY(p_hosts) END
+  FROM lower(split_part(split_part(p_client, '/', 3), ':', 1)) h
+$$;
+
 -- „Alle Sitzungen beenden“ (club_admin.member_end_sessions): auch eine Zustimmung, deren Code noch offen ist
 CREATE FUNCTION cf_oauth_end(p_member uuid) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
@@ -213,13 +222,32 @@ BEGIN
   RETURN n;
 END
 $$;
+
+-- Nach einer Änderung der Liste (club_config.end_unlisted): Der Server, der für den Assistenten bürgt, und der, an den
+-- es zurückging, müssen noch zugelassen sein
+CREATE FUNCTION cf_oauth_end_unlisted(p_hosts text[], p_local boolean) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE n integer;
+BEGIN
+  IF NOT cf_is_club_admin() THEN RAISE EXCEPTION 'nur Vereins-Admins' USING ERRCODE = '42501'; END IF;
+  DELETE FROM oauth_code WHERE used_at IS NULL AND NOT cf_oauth_listed(client_id, redirect_host, p_hosts, p_local);
+  UPDATE oauth_connection SET revoked_at = now(), revoked_reason = 'not_allowed'
+    WHERE revoked_at IS NULL AND expires_at > now()
+      AND NOT cf_oauth_listed(client_id, redirect_host, p_hosts, p_local);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n;
+END
+$$;
 """
 
 GRANTS = """
 REVOKE ALL ON FUNCTION cf_oauth_take_code(text), cf_oauth_login(text, text), cf_oauth_end(uuid),
+  cf_oauth_end_unlisted(text[], boolean),
   cf_oauth_connect(uuid, uuid, text, text, interval, interval),
   cf_oauth_refresh(text, text, text, text, text, interval, interval) FROM PUBLIC, cf_api, cf_worker;
 GRANT EXECUTE ON FUNCTION cf_oauth_take_code(text), cf_oauth_login(text, text), cf_oauth_end(uuid),
+  cf_oauth_end_unlisted(text[], boolean),
   cf_oauth_connect(uuid, uuid, text, text, interval, interval),
   cf_oauth_refresh(text, text, text, text, text, interval, interval) TO cf_api;
 """
@@ -257,6 +285,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute(END_ACCESS.format(more=""))
     op.execute("""
+DROP FUNCTION cf_oauth_end_unlisted(text[], boolean);
+DROP FUNCTION cf_oauth_listed(text, text, text[], boolean);
 DROP FUNCTION cf_oauth_end(uuid);
 DROP FUNCTION cf_oauth_login(text, text);
 DROP FUNCTION cf_oauth_refresh(text, text, text, text, text, interval, interval);

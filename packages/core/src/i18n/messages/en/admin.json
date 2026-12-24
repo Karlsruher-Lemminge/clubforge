@@ -643,6 +643,7 @@
       "personal_key_revoke": "Key revoked",
       "assistant_connect": "Assistant connected",
       "assistant_disconnect": "Assistant disconnected",
+      "assistant_end_unlisted": "Connections of assistants no longer allowed ended",
       "assistant_reuse": "Token used twice, connection ended"
     },
     "field": {
@@ -659,7 +660,9 @@
       "reason": "Reason",
       "sessions": "ended sessions",
       "keys": "revoked keys",
-      "assistants": "disconnected assistants",
+      "connections": "disconnected assistants",
+      "assistants": "allowed assistants",
+      "local_assistants": "programs on own devices",
       "push_devices": "Devices with notifications",
       "members": "People with the role",
       "status": "Status",

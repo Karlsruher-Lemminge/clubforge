@@ -13,13 +13,13 @@ import { LoginMethods, useLoginMethods } from './login-methods';
 import { Panel } from './profile-kit';
 import { useTheme } from './theme';
 
-export function SignInAgain({ body, providerStale, onDone, testID }: { body: string; /** Der Anbieter hat zuletzt nicht neu gefragt: ohne Hinweis drehte man sich im Kreis */ providerStale?: boolean; onDone: () => Promise<void>; testID: string }) {
+export function SignInAgain({ body, problem = null, providerStale, onDone, testID }: { body: string; /** Warum der letzte Versuch scheiterte */ problem?: string | null; /** Der Anbieter hat zuletzt nicht neu gefragt: ohne Hinweis drehte man sich im Kreis */ providerStale?: boolean; onDone: () => Promise<void>; testID: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const { auth, signedIn } = useSession();
   const { active } = useClubs();
   const methods = useLoginMethods(auth.apiBase, active?.manifest ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(problem);
   return (
     <Panel testID={testID} style={{ gap: 12 }}>
       <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>

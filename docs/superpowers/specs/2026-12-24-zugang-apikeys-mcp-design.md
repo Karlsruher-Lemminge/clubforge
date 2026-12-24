@@ -119,7 +119,7 @@ die Doku entstehen daraus und können nicht auseinanderlaufen. **[E]**
 | Weg | Für | Ablauf |
 |---|---|---|
 | Persönlicher Key | Claude Code, eigene Programme | `Authorization: Bearer cfk_…` |
-| OAuth | Claude im Browser und in der App | „Verbinden“ öffnet clubforge, die Person meldet sich wie gewohnt an und stimmt zu |
+| OAuth | Claude im Browser und in der App | „Verbinden“ öffnet clubforge, die Person meldet sich an (höchstens 10 Minuten alt, § 9) und stimmt zu |
 
 - clubforge ist selbst der Autorisierungsserver: Metadaten nach RFC 9728 und RFC 8414, Authorization Code mit PKCE (S256), `resource` nach RFC 8707,
   Zugangstoken 1 Stunde, Erneuerungstoken 90 Tage und je Nutzung neu. Ein zweites Mal benutztes Erneuerungstoken beendet die Verbindung.
@@ -166,3 +166,14 @@ gegen eine Testinstanz.
 1. Neuigkeiten veröffentlichen: ja, als eigenes Recht, das der Verein einschaltet; Vorgabe niemand. **[N]**
 2. Termine aus privaten Gruppen: nein, `my_agenda` nennt nur ihre Zahl. **[N]**
 3. Vorgeschlagener Assistent: nur Claude, weitere trägt der Verein ein. **[N]**
+
+Bei der Umsetzung von M2 entschieden:
+
+4. **Zustimmen verlangt eine frische Anmeldung**, wie ein neuer Key: höchstens 10 Minuten alt, geprüft auf dem Server beim Öffnen und beim Zustimmen. Eine Verbindung ist genauso
+   dauerhaft wie ein Key, sonst ließe sich dessen Hürde umgehen. Die Anfrage überlebt die Anmeldung und wird danach von vorn geprüft. Mail und Glocke kommen trotzdem bei jeder
+   neuen Verbindung.
+5. **`claude.ai` steht in der Liste, sobald das Modul an ist, und lässt sich entfernen.** Programme auf dem eigenen Gerät sind am Anfang aus. Kein weiterer Host wird vorgeschlagen.
+6. **Einen Host entfernen oder „eigenes Gerät“ ausschalten beendet die betroffenen Verbindungen endgültig.** Die Verwaltung nennt vorher ihre Zahl, das Audit-Log hält sie fest.
+   Modul und MCP-Schalter pausieren nur.
+7. Die Adressen sind `/api/v1/oauth/authorize` und `/api/v1/oauth/token`: Ältere Service Worker lassen nur `/api/` durch. Zugangstoken gelten nur an `/mcp`. Bei Rückleitungen auf
+   das eigene Gerät (`http` mit `localhost`, `127.0.0.1` oder `[::1]`) ist nur der Port frei, sonst zählt jedes Zeichen.

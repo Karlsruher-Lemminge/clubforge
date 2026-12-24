@@ -24,6 +24,7 @@ import { ConnectClubScreen } from '../src/ui/connect-club';
 import { CrashBoundary } from '../src/ui/crash';
 import { DisplayChoiceGate } from '../src/ui/display-choice';
 import { useAppFonts } from '../src/ui/fonts';
+import { ServerPage } from '../src/ui/server-page';
 import { LoginScreen } from '../src/ui/login';
 import { Loading } from '../src/ui/kit';
 import { BlockedScreen, RestoreAccountScreen } from '../src/ui/restore-account';
@@ -54,19 +55,6 @@ function LogRoute() {
   return null;
 }
 
-/**
- * Weiter zu der Seite des Servers, die auf die Anmeldung wartet (Zustimmung für einen Assistenten). Erst mit bestätigter
- * Sitzung: `ready` zeigt auch lokale Daten einer abgelaufenen, und der Server schickte sofort wieder hierher.
- */
-function ToServerPage({ url }: { url: string }) {
-  const { t: tr } = useI18n();
-  const { confirmed } = useSession();
-  useEffect(() => {
-    if (confirmed) window.location.replace(url);
-  }, [url, confirmed]);
-  return <Loading label={tr('common.starting')} />;
-}
-
 function Gate() {
   const { state } = useSession();
   const { t: tr } = useI18n();
@@ -76,7 +64,7 @@ function Gate() {
   if (state.status === 'deleting') return <RestoreAccountScreen deleteAt={state.deleteAt} lost={state.lost} />;
   // Vor der Wahl der Darstellung: Wer nur zustimmen will, kommt erst danach in die App
   const next = serverNext();
-  if (next) return <ToServerPage url={next} />;
+  if (next) return <ServerPage url={next} />;
   return (
     <ClubConfigProvider>
     <LocaleFromAccount />

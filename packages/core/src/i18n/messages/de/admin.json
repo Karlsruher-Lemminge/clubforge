@@ -643,6 +643,7 @@
       "personal_key_revoke": "Key widerrufen",
       "assistant_connect": "Assistent verbunden",
       "assistant_disconnect": "Assistent getrennt",
+      "assistant_end_unlisted": "Verbindungen nicht mehr zugelassener Assistenten beendet",
       "assistant_reuse": "Token doppelt benutzt, Verbindung getrennt"
     },
     "field": {
@@ -659,7 +660,9 @@
       "reason": "Grund",
       "sessions": "beendete Sitzungen",
       "keys": "widerrufene Keys",
-      "assistants": "getrennte Assistenten",
+      "connections": "getrennte Assistenten",
+      "assistants": "zugelassene Assistenten",
+      "local_assistants": "Programme auf dem eigenen Gerät",
       "push_devices": "Geräte mit Mitteilungen",
       "members": "Personen mit der Rolle",
       "status": "Status",

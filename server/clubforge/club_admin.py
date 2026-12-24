@@ -256,7 +256,7 @@ def member_end_sessions(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
     assistants = conn.execute(text("SELECT cf_oauth_end(:m)"), {"m": cmd.member_id}).scalar_one()
     if n or devices or keys or assistants:
         audit(conn, actor, "member.end_sessions", "member", cmd.member_id,
-              after={"sessions": n, "push_devices": devices, "keys": keys, "assistants": assistants})
+              after={"sessions": n, "push_devices": devices, "keys": keys, "connections": assistants})
     return {"member_id": str(cmd.member_id), "ended": n, "keys": keys, "assistants": assistants}
 
 

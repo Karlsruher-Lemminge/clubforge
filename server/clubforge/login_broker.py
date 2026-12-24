@@ -450,7 +450,9 @@ def fail(code: str, client: Client | None, link: bool = False) -> Response:
     elif client is not None and link:
         resp = RedirectResponse(_with_query(client.next, {"fehler": code}), status_code=303)
     else:
-        resp = RedirectResponse(f"/anmelden?{urlencode({'fehler': code})}", status_code=303)
+        # die wartende Seite überlebt auch einen gescheiterten Versuch (Zustimmung für einen Assistenten)
+        back = {"next": client.next} if client is not None and client.next.startswith("/api/v1/oauth/") else {}
+        resp = RedirectResponse(f"/anmelden?{urlencode({'fehler': code, **back}, safe='/')}", status_code=303)
     resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
     return resp
 

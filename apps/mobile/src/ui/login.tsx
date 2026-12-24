@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { loginError } from '../auth/messages';
+import { serverNext } from '../auth/server-next';
 import { useBranding } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
 import { useI18n } from '../i18n';
@@ -18,7 +19,7 @@ import { accentText, FONT, headerBg, RADIUS, useTheme } from './theme';
 /** Web: Der Server leitet bei Login-Fehlern auf /anmelden?fehler=<code> (server/clubforge/auth.py); nur der Code steht in der URL. */
 function errorCodeFromUrl(): string | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location.pathname.startsWith('/anmelden')) return null;
-  return new URLSearchParams(window.location.search).get('fehler') ?? 'login_failed';
+  return new URLSearchParams(window.location.search).get('fehler') ?? (serverNext() ? null : 'login_failed'); // wartet eine Seite des Servers, ist nichts gescheitert
 }
 
 /**

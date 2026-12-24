@@ -595,6 +595,23 @@ def validate(key: str, value: dict[str, Any]) -> dict[str, Any]:
     return model.model_dump(mode="json", exclude_none=True)
 
 
+def lock_assistants(conn: Connection, *, shared: bool) -> None:
+    """Liste der Assistenten ändern (exklusiv) oder nach ihr eine Verbindung anlegen (geteilt, personal/oauth.py)"""
+    conn.execute(text(f"SELECT pg_advisory_xact_lock{'_shared' if shared else ''}(hashtext('cf_oauth_assistants'))"))
+
+
+def end_unlisted(conn: Connection, actor: UUID, value: dict | None) -> int:
+    """Verbindungen beenden, die der neue Stand nicht mehr zulässt: Wer einen Server entfernt oder Programme auf
+    dem eigenen Gerät abschaltet, erwartet, dass der Zugang weg ist und später nicht still wiederkommt."""
+    cfg = {"personal_api": value or {}}
+    n = conn.execute(text("SELECT cf_oauth_end_unlisted(:h, :l)"),
+                     {"h": list(assistants(cfg)), "l": local_assistants(cfg)}).scalar_one()
+    if n:
+        audit(conn, actor, "assistant.end_unlisted", "club_setting", setting_id("personal_api"),
+              after={"connections": n})
+    return n
+
+
 def _ms(t: datetime) -> str:
     """Zeitpunkt wie im Sync (UTC, Millisekunden, abgeschnitten) zum Vergleich mit `club_setting.updated_at`."""
     return t.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -612,6 +629,8 @@ def config_set(conn: Connection, actor: UUID, cmd: ConfigSet) -> dict:
         if value.get("font") == CUSTOM_FONT and club_font.load() is None:
             raise Problem(422, "invalid_config", "Auf diesem Server ist keine eigene Schrift eingerichtet")
     sid = setting_id(cmd.key)
+    if cmd.key == "personal_api":
+        lock_assistants(conn, shared=False)
     # `updated_at` in der Antwort: Daran erkennt die App, wann der Sync diesen Stand erreicht hat (optimistisch)
     row = conn.execute(text("SELECT value, updated_at FROM club_setting WHERE id = :id FOR UPDATE"),
                        {"id": sid}).first()
@@ -629,6 +648,8 @@ def config_set(conn: Connection, actor: UUID, cmd: ConfigSet) -> dict:
                                params).scalar()
     emit(conn, "ClubConfigChanged", "club_setting", sid, actor, {"key": cmd.key})
     audit(conn, actor, "config.set", "club_setting", sid, before=before, after=value)
+    if cmd.key == "personal_api":
+        end_unlisted(conn, actor, value)
     forget()
     return {"key": cmd.key, "value": value, "updated_at": _ms(updated)}
 
@@ -636,10 +657,14 @@ def config_set(conn: Connection, actor: UUID, cmd: ConfigSet) -> dict:
 def config_unset(conn: Connection, actor: UUID, cmd: ConfigUnset) -> dict:
     _admin(conn, actor)
     sid = setting_id(cmd.key)
+    if cmd.key == "personal_api":
+        lock_assistants(conn, shared=False)
     before = conn.execute(text("DELETE FROM club_setting WHERE id = :id RETURNING value"), {"id": sid}).scalar()
     if before is not None:
         emit(conn, "ClubConfigChanged", "club_setting", sid, actor, {"key": cmd.key})
         audit(conn, actor, "config.unset", "club_setting", sid, before=before)
+        if cmd.key == "personal_api":
+            end_unlisted(conn, actor, None)
         forget()
     return {"key": cmd.key}
 
