@@ -118,6 +118,12 @@ def test_older_version_with_initialize(client, key):
     assert names(client, raw, OLD) == READ + PEOPLE
     assert not call(client, raw, "list_groups", version=OLD).get("isError")
     assert result(post(client, raw, "ping", version=OLD)) == {}
+    # Fassungen davor nimmt das SDK auch an; ohne Kopfzeile gilt 2025-03-26
+    for version in ("2024-11-05", "2025-03-26", "2025-06-18", None):
+        r = client.post("/mcp", json={"jsonrpc": "2.0", "id": 7, "method": "tools/list"},
+                        headers={"Authorization": f"Bearer {raw}", "Accept": "application/json, text/event-stream",
+                                 **({"MCP-Protocol-Version": version} if version else {})})
+        assert [t["name"] for t in result(r)["tools"]] == READ + PEOPLE, version
 
 
 def test_initialize_offers_a_known_version(client, key):
@@ -358,6 +364,15 @@ def test_official_client(key, mode):
                 one = await c.call_tool("get_event", {"id": events.structured_content["events"][0]["id"]})
                 rest = [await c.call_tool(n, a) for n, a in (("my_agenda", {}), ("list_groups", {}), ("list_news", {}),
                                                             ("search_members", {"query": "an"}))]
+                news = rest[2].structured_content["news"][0]["id"]
+                rest.append(await c.call_tool("get_news", {"id": news}))
+                for e in events.structured_content["events"]:
+                    r = await c.call_tool("list_participants", {"id": e["id"]})
+                    if not r.is_error:  # die Liste sehen bei manchen Terminen nur Verantwortliche
+                        rest.append(r)
+                        break
+                else:
+                    pytest.fail("kein Termin mit sichtbarer Teilnehmerliste")
                 bad = await c.call_tool("get_event", {"id": str(uuid4())})
                 return tools, [events, one, *rest], bad
 
