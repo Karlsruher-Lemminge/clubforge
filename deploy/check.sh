@@ -73,6 +73,7 @@ section "Dienste ($(project))"
 want="postgres powersync api worker pdfrender caddy"
 ! zitadel_on || want="$want zitadel-api zitadel-login"
 case ",$(envget COMPOSE_PROFILES)," in *,s3,*) want="$want s3" ;; esac
+! video_on || want="$want video"
 running="$(dc ps --status running --services 2>/dev/null)"
 for s in $want; do
 	if printf '%s\n' "$running" | grep -qx "$s"; then ok "$s läuft"; else bad "$s läuft nicht (docker compose ps -a in deploy/)"; fi
@@ -215,6 +216,13 @@ else
 		ok "PDF-Vorschau: pdfrender antwortet"
 	else
 		bad "PDF-Vorschau: pdfrender antwortet nicht (docker compose up -d pdfrender; ohne ihn gibt es keine PDF-Vorschau)"
+	fi
+	if ! video_on; then
+		echo "  [ INFO ]  Videos im Chat: nicht eingerichtet (deploy/videos.sh)"
+	elif dc exec -T worker python -c 'from clubforge.videoconv import ready; raise SystemExit(0 if ready() else 1)' >/dev/null 2>&1; then
+		ok "Videos im Chat: Dienst video antwortet"
+	else
+		bad "Videos im Chat: Dienst video antwortet nicht (docker compose up -d video; ohne ihn bietet die App keine Videos an)"
 	fi
 fi
 

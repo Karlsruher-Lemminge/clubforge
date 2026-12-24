@@ -18,6 +18,7 @@ import {
   filtersFromParams,
   fmtAscent,
   fmtBytes,
+  fmtClock,
   fmtDay,
   fmtDayLong,
   fmtDistance,
@@ -25,6 +26,7 @@ import {
   foldedHit,
   hasFilters,
   highlightParts,
+  isHeld,
   localDate,
   rangeLabel,
   routeSummary,
@@ -41,7 +43,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, type TextStyle, useWindowDimensions, View } from 'react-native';
 
-import { type AttachmentRow, isHeld } from '../src/attachments';
+import type { AttachmentRow } from '../src/attachments';
 import { useAllTerms } from '../src/club-config';
 import {
   type DirectoryRow,
@@ -61,15 +63,16 @@ import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { deviceHits, type Hit, hitTarget, SERVER_MAX, SERVER_PAGE, useServerSearch } from '../src/search';
 import { useMe } from '../src/session';
-import { Photo } from '../src/ui/attachments';
 import { conversationTitle } from '../src/ui/chat';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { CalendarDays, Car, FileText, type IconType, ImageIcon, MessageCircle, Newspaper, RouteIcon, Search as SearchIcon, User, Users, WifiOff, X } from '../src/ui/icons';
+import { CalendarDays, Car, FileText, type IconType, ImageIcon, MessageCircle, Newspaper, RouteIcon, Search as SearchIcon, User, Users, VideoIcon, WifiOff, X } from '../src/ui/icons';
+import { Photo } from '../src/ui/image-viewer';
 import { Avatar, Button, EmptyState, GroupChips, Loading, NarrowPane, RsvpBar, Screen, ScreenHeader, Segmented, Tag, Text, TextInput } from '../src/ui/kit';
 import { RideHint } from '../src/ui/rides';
 import { RouteLine } from '../src/ui/route-map';
 import { FilterChip, GroupSheet, PersonSheet, RangeSheet } from '../src/ui/search-sheets';
 import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
+import { PlayBadge } from '../src/ui/video';
 
 type Kind = 'event' | 'message' | 'news' | 'ride' | 'file' | 'person' | 'rudel';
 const ORDER: Kind[] = ['event', 'ride', 'message', 'news', 'file', 'person', 'rudel'];
@@ -414,6 +417,13 @@ function FileThumb({ h, a }: { h: Hit; a?: AttachmentRow }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   if (a?.kind === 'image' && (a.has_preview || isHeld(a))) return <Photo att={a} variant="preview" style={{ ...styles.thumb, backgroundColor: t.surface }} />;
+  if (a?.kind === 'video' && (a.has_preview || isHeld(a)))
+    return (
+      <View>
+        <Photo att={a} variant="preview" style={{ ...styles.thumb, backgroundColor: t.surface }} />
+        <PlayBadge size={24} />
+      </View>
+    );
   if (a?.kind === 'gpx' && a.line)
     return (
       <View style={[styles.thumb, { backgroundColor: t.surface, padding: 4 }]}>
@@ -421,7 +431,8 @@ function FileThumb({ h, a }: { h: Hit; a?: AttachmentRow }) {
       </View>
     );
   const ext = /\.([a-z0-9]{1,4})$/i.exec(h.title)?.[1]?.toUpperCase();
-  if (!ext || h.kind === 'image' || h.kind === 'gpx') return <IconBox icon={h.kind === 'image' ? ImageIcon : h.kind === 'gpx' ? RouteIcon : FileText} />;
+  const icon = h.kind === 'image' ? ImageIcon : h.kind === 'gpx' ? RouteIcon : h.kind === 'video' ? VideoIcon : null;
+  if (icon || !ext) return <IconBox icon={icon ?? FileText} />;
   return (
     <View style={[styles.thumb, { backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }]}>
       <FileText size={18} color={t.muted} strokeWidth={1.8} />
@@ -436,9 +447,13 @@ function FileHit({ h, a, words }: { h: Hit; a?: AttachmentRow; words: string[] }
   const nums =
     a?.kind === 'gpx' && a.distance_m != null
       ? routeSummary({ distance_m: a.distance_m, ascent_m: a.ascent_m ?? 0, is_loop: a.is_loop }, !!a.profile && a.profile !== '[]', locale)
-      : a && a.kind !== 'image' // die Größe fehlt, solange ein eigenes Bild gemeldet ist
-        ? fmtBytes(a.size, locale)
-        : '';
+      : a?.kind === 'video'
+        ? a.duration_ms
+          ? fmtClock(a.duration_ms)
+          : ''
+        : a && a.kind !== 'image' // die Größe fehlt, solange ein eigenes Bild oder Video gemeldet ist
+          ? fmtBytes(a.size, locale)
+          : '';
   const ctx = h.snippet.split('\n')[0];
   return (
     <HitRow testID="search-hit-file" to={hitTarget(h)}>

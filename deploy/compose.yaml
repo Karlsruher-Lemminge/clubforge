@@ -369,6 +369,8 @@ services:
       - api-keys:/keys
       # Logos aus CLUB_FAVICON/CLUB_LOGO als Quelle der App-Symbole im Web-App-Manifest (webapp.py)
       - ./branding:/branding:ro
+      # nur das Lebenszeichen: Ohne laufenden Dienst `video` bietet die App keine Videos an
+      - video:/video:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -416,6 +418,8 @@ services:
       - ./branding:/branding:ro
       # Austausch mit pdfrender (PDF-Vorschau)
       - pdfrender:/pdfrender
+      # Austausch mit video (Videos im Chat); ohne den Dienst leer
+      - video:/video
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -444,6 +448,37 @@ services:
       - /tmp:size=32m
     volumes:
       - pdfrender:/pdfrender
+
+  video:
+    # Videos im Chat umwandeln (clubforge/videoconv.py): ffmpeg isoliert wie pdfrender, eingerichtet von
+    # deploy/videos.sh. Eigenes Image (`-video`), weil ffmpeg rund 430 MB braucht. Das Volume liegt auf der Platte, nicht
+    # im Speicher: Quellen sind bis 1 GB groß. Läuft der Dienst nicht, bietet die App keine Videos an.
+    profiles: ["video"]
+    build:
+      <<: *build
+      target: video
+    image: ${CLUBFORGE_IMAGE:-clubforge}:${CLUBFORGE_VERSION:-dev}-video
+    pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
+    restart: unless-stopped
+    command: ["python", "-m", "clubforge.videoconv", "/video"]
+    user: "10003:10003"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Rund 400 MB je 4K-Video; wer mehr als drei gleichzeitig erlaubt, gibt mehr
+    mem_limit: ${CF_VIDEO_MEM:-2g}
+    # Höchstens so viele Kerne; mehr, als der Server hat, lehnt Docker ab. cpu_shares: Datenbank und API gehen vor
+    cpus: ${CF_VIDEO_CPUS:-2}
+    cpu_shares: 256
+    pids_limit: 256
+    environment:
+      HOME: /tmp
+      CF_VIDEO_CPUS: ${CF_VIDEO_CPUS:-2}
+    tmpfs:
+      - /tmp:size=16m
+    volumes:
+      - video:/video
 
   push-gateway:
     # Push-Gateway des Projekts (SPEC-desktop § 3, SPEC-plattform § 7.1): läuft nur auf dem Server, der
@@ -613,6 +648,8 @@ services:
       - mailpit
     volumes:
       - api-keys:/keys:ro
+      # Lebenszeichen des Dienstes video (test_videos.py)
+      - video:/video:ro
       - ../server/tests:/app/tests:ro
       # Der Contract-Test prüft die Stream-Abfragen auf die App-Sperre (test_contract.py)
       - ./powersync/sync-config.yaml:/app/sync-config.yaml:ro
@@ -686,6 +723,8 @@ volumes:
   s3-meta:
   maps-data:
   embeddings-model:
+  # Rechte aus dem Image (/video, 0777): Worker (uid 10001) und Dienst video (uid 10003) schreiben
+  video:
   # tmpfs, für Worker (uid 10001) und pdfrender (uid 10002) beschreibbar; ohne Sticky-Bit, weil jede Seite die Dateien
   # der anderen löscht (Eingabe bzw. Ergebnis)
   pushgw-data:

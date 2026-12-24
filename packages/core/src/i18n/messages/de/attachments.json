@@ -62,7 +62,12 @@
     "oneMore": "Es passt nur noch ein weiterer Anhang dazu.",
     "slots": "Es passen nur noch {count} weitere Anhänge dazu.",
     "uploadFailed": "Das Hochladen ist fehlgeschlagen (Fehler {status}).",
-    "camera": "Für Fotos braucht die App Zugriff auf die Kamera. Das lässt sich in den Einstellungen erlauben."
+    "camera": "Für Fotos braucht die App Zugriff auf die Kamera. Das lässt sich in den Einstellungen erlauben.",
+    "videoType": "Dieses Videoformat geht nicht. Erlaubt sind MP4, MOV, MKV und WebM.",
+    "videoOff": "Videos sind in diesem Verein gerade ausgeschaltet.",
+    "videoTooLong": "Das Video ist zu lang ({duration}, erlaubt sind {max}). Kürze es und versuche es noch einmal.",
+    "videoTooBig": "Das Video ist zu groß (höchstens {max} MB).",
+    "videoTooBigNow": "Das Video ist zu groß. Kürze es und versuche es noch einmal."
   },
   "pick": {
     "camera": "Foto aufnehmen",
@@ -74,5 +79,27 @@
     "drop": "Zum Anhängen hier ablegen",
     "photoName": "Foto"
   },
-  "ascent": "{n} hm"
+  "ascent": "{n} hm",
+  "video": {
+    "name": "Video",
+    "play": "Video abspielen, {duration}",
+    "open": "Abspielen",
+    "converting": "Video wird umgewandelt …",
+    "convertingHelp": "Es erscheint hier, sobald es fertig ist.",
+    "afterSend": "wird nach dem Senden umgewandelt",
+    "failed": "Das Video ließ sich nicht umwandeln.",
+    "tooLong": "Das Video ist zu lang.",
+    "playFailed": "Das Video lässt sich gerade nicht abspielen.",
+    "report": "Video melden"
+  },
+  "uploadingPercent": "{percent} % hochgeladen",
+  "viewer": {
+    "prev": "Voriges Bild",
+    "next": "Nächstes Bild",
+    "count": "{n} von {count}",
+    "goTo": "Zur Nachricht springen",
+    "loading": "Ältere Bilder werden geladen …",
+    "offline": "Ältere Bilder brauchen eine Verbindung.",
+    "retry": "Noch einmal versuchen"
+  }
 }

@@ -13,6 +13,7 @@ import { FS } from '../../src/ui/fonts';
 import { FAMILY } from '../../src/ui/fonts';
 import { Button, DetailScreen, Muted, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { VideoPlayer } from '../../src/ui/video';
 
 interface ContextMsg {
   id: string;
@@ -27,6 +28,8 @@ interface ReviewAttachment {
   name: string;
   kind: string;
   url: string | null;
+  /** Nur Videos: erst nach dem Umwandeln (`ok`) gibt es eine Adresse */
+  status?: string;
 }
 interface Detail {
   id: string;
@@ -41,7 +44,7 @@ interface Detail {
   status: 'escalated' | 'open' | 'actioned' | 'dismissed';
   outcome: string | null;
   snapshot: { title?: string; body?: string; about?: string; name?: string; kind?: string; author_name?: string; created_at?: string; edited_at?: string; conversation_kind?: string; poll?: boolean; expired_at?: string; attachments?: { id: string; kind: string; name: string }[] };
-  current: null | { name?: string; kind?: string; url?: string | null; title?: string; body?: string; published?: boolean; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string; attachments?: ReviewAttachment[]; edits?: { body: string; at: string }[] };
+  current: null | { name?: string; kind?: string; url?: string | null; status?: string; title?: string; body?: string; published?: boolean; edited_at?: string | null; deleted_at?: string | null; moderation_state?: string | null; about?: string; attachments?: ReviewAttachment[]; edits?: { body: string; at: string }[] };
   context: ContextMsg[];
   reports: { id: string; reporter_id: string; reporter_name: string | null; reason: string; comment: string | null; status: string; created_at: string; reporter_dismissed?: number }[];
   prior_actioned: number;
@@ -151,6 +154,22 @@ function decidedSentence(tr: Tr, result: DecideResult): string {
   const closed = tr('moderation.reportsClosed', { count: result.reports });
   const sanctions = result.sanctions.length > 0 ? tr('moderation.sanctionsAgainst', { count: result.sanctions.length }) : '';
   return `${outcomeLabel(tr, result.outcome)}. ${closed}${sanctions}.`;
+}
+
+function ReviewVideo({ a }: { a: { status?: string; url?: string | null } }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  if (a.url)
+    return (
+      <View style={{ width: '100%', maxWidth: 480, aspectRatio: 16 / 9 }}>
+        <VideoPlayer url={a.url} name={tr('attachments.video.name')} testID="review-video" />
+      </View>
+    );
+  return (
+    <Text testID="review-video-state" style={{ fontSize: FS.sm, color: t.muted }}>
+      🎬 {tr('attachments.video.name')} · {a.status === 'pending' ? tr('attachments.video.converting') : tr('attachments.video.failed')}
+    </Text>
+  );
 }
 
 export default function ReviewPage() {
@@ -293,11 +312,13 @@ export default function ReviewPage() {
                 {d.target_author_name ?? d.snapshot.author_name ?? tr('moderation.unknown')}
                 {reportedAt ? ` · ${whenText(reportedAt, locale)}` : ''}
               </Text>
-              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{d.current?.name ?? d.snapshot.name}</Text>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{(d.current?.kind ?? d.snapshot.kind) === 'video' ? tr('attachments.video.name') : (d.current?.name ?? d.snapshot.name)}</Text>
               {!d.current ? (
                 <Text style={{ fontSize: FS.sm, color: t.danger }}>{tr('moderation.attachmentGone')}</Text>
               ) : d.current.url && d.current.kind === 'image' ? (
                 <Image testID="review-image" source={{ uri: d.current.url }} style={{ width: '100%', maxWidth: 480, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={d.current.name ?? tr('moderation.image')} />
+              ) : d.current.kind === 'video' ? (
+                <ReviewVideo a={{ status: d.current.status, url: d.current.url }} />
               ) : d.current.url ? (
                 <Button testID="review-download" kind="secondary" label={tr('moderation.openFile')} onPress={() => void Linking.openURL(d.current?.url ?? '')} />
               ) : (
@@ -319,15 +340,17 @@ export default function ReviewPage() {
             {isNews ? <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{(d.current && !removed ? d.current.title : null) ?? d.snapshot.title}</Text> : null}
             <Text style={body}>{shownBody || (isMessage || isNews ? tr('moderation.noText') : tr('moderation.noProfile'))}</Text>
             {/* Anhänge: aktuell mit kurzlebiger URL (auch ohne Leserecht), sonst die Namen aus der Kopie */}
-            {((d.current?.attachments ?? d.snapshot.attachments ?? []) as { id: string; name: string; kind: string; url?: string | null }[]).map((a) => {
+            {((d.current?.attachments ?? d.snapshot.attachments ?? []) as { id: string; name: string; kind: string; url?: string | null; status?: string }[]).map((a) => {
               const url = a.url ?? null;
-              return url && a.kind === 'image' ? (
+              return a.kind === 'video' && 'status' in a ? (
+                <ReviewVideo key={a.id} a={a} />
+              ) : url && a.kind === 'image' ? (
                 <Image key={a.id} testID={`review-attachment-${a.id}`} source={{ uri: url }} style={{ width: '100%', maxWidth: 320, aspectRatio: 4 / 3, backgroundColor: t.surface2 }} resizeMode="contain" accessibilityLabel={a.name} />
               ) : url ? (
                 <Button key={a.id} testID={`review-attachment-${a.id}`} kind="secondary" label={tr('moderation.openNamed', { name: a.name })} onPress={() => void Linking.openURL(url)} />
               ) : (
                 <Text key={a.id} testID={`review-attachment-${a.id}`} style={small}>
-                  📎 {a.name}
+                  📎 {a.kind === 'video' ? tr('attachments.video.name') : a.name}
                 </Text>
               );
             })}

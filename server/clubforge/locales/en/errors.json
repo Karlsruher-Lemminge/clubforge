@@ -3,6 +3,7 @@
   "generic": "That did not work. Please try again.",
   "readable": "Something is missing or does not fit. Please check your entries.",
   "no_s3": "No file storage (S3) is set up",
+  "no_video": "The video conversion service is not running",
   "module_unavailable": "“{label}” is not available on this server: {reason}",
   "module_off": "“{label}” is turned off for this club"
 }

@@ -1,11 +1,11 @@
 /** Profilbild hochladen und entfernen (F-MEM-04), als Zeile oben in „Mein Profil“. Ohne Bild zeigt `Avatar` die Initialen auf der Vereinsfarbe (AK2). */
-import { ACCEPT_IMAGES, addAttachments, dropAttachmentLocal } from '@clubforge/core';
+import { ACCEPT_IMAGES, addAttachments, dropAttachmentLocal, isWaiting } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useAttachmentsEnabled, useMemberPhoto } from '../attachment-context';
-import { isWaiting, useOwnerAttachments, useUploads } from '../attachments';
+import { useOwnerAttachments, useUploads } from '../attachments';
 import { canPickFiles } from '../files';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';

@@ -52,6 +52,7 @@ dem Server (sie liegen im Object Storage), Karten schon:
 |---|---|---|
 | Anhänge | nichts (Object Storage beim Anbieter, nach Verbrauch) | Bilder wandelt die API beim Hochladen um |
 | PDF-Vorschau (Dienst `pdfrender`, läuft immer mit) | nichts (Austausch über ein tmpfs-Volume, höchstens 256 MB) | höchstens 768 MB (`mem_limit`) |
+| Videos im Chat (Dienst `video`, [einrichten](anhaenge.md#videos-im-chat-dienst-video)) | Image 450 MB, je Video beim Umwandeln vorübergehend bis 1 GB | höchstens 2 GB (`CF_VIDEO_MEM`), dazu bis zwei Kerne. Auf dem kleinsten Server (2 vCPU, 4 GB) dauert das Umwandeln; wer Videos viel nutzt, nimmt einen größeren |
 | Karten, Baden-Württemberg | 1,0 GB (bis Zoom 14: 470 MB) | nichts zusätzlich, Caddy liefert die Datei aus |
 | Karten, Deutschland | 7,4 GB (bis Zoom 14: 3,5 GB) | wie oben |
 | Karten, Deutschland mit Alpenraum | 9,9 GB (bis Zoom 14: 4,9 GB) | wie oben |

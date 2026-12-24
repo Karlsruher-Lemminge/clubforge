@@ -6,10 +6,14 @@ import {
   boundsOf,
   checkUploadSize,
   checkUploadType,
+  checkVideo,
+  conversationImages,
   fmtAscent,
   fmtBytes,
   fmtDistance,
+  fmtClock,
   fitWithin,
+  foldedAs,
   haversine,
   isHeic,
   isHeifHeader,
@@ -18,6 +22,7 @@ import {
   limiter,
   lineCumulative,
   looksLikeImage,
+  looksLikeVideo,
   needsShrink,
   offersOriginal,
   originalProblem,
@@ -33,6 +38,8 @@ import {
   routePlanUrl,
   routeSummary,
   uploadErrorText,
+  videoDuration,
+  videoMaxBytes,
 } from './attachments';
 import { translateMsg } from './i18n';
 
@@ -364,5 +371,108 @@ describe('Anhänge: Verkleinern und Einfügen', () => {
     expect(most).toBe(2);
     expect(order).toEqual([0, 1, 2, 3, 4]);
     expect(all.map((r) => r.status)).toEqual(['fulfilled', 'rejected', 'fulfilled', 'fulfilled', 'fulfilled']);
+  });
+});
+
+describe('Videos', () => {
+  const box = (type: string, ...parts: (number[] | Uint8Array)[]): Uint8Array => {
+    const body = parts.flatMap((p) => [...p]);
+    const n = body.length + 8;
+    return Uint8Array.from([n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255, ...[...type].map((c) => c.charCodeAt(0)), ...body]);
+  };
+  const u32 = (n: number) => [n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const zeros = (n: number) => new Array<number>(n).fill(0);
+  const mvhd = (scale: number, units: number) => box('mvhd', zeros(12), u32(scale), u32(units), zeros(80));
+  const mvhdLong = (scale: number, units: number) => box('mvhd', [1, 0, 0, 0], zeros(16), u32(scale), u32(0), u32(units), zeros(80));
+  const file = (...boxes: Uint8Array[]) => Uint8Array.from(boxes.flatMap((b) => [...b]));
+  const duration = async (data: Uint8Array) => {
+    let read = 0;
+    const ms = await videoDuration(data.length, async (from, to) => {
+      read += to - from;
+      return data.slice(from, to);
+    });
+    expect(read).toBeLessThan(500); // nie die ganze Datei
+    return ms;
+  };
+
+  it('liest die Dauer aus dem Kopf, vorne oder am Ende', async () => {
+    const ftyp = box('ftyp', zeros(16));
+    const mdat = box('mdat', zeros(5000));
+    expect(await duration(file(ftyp, box('moov', mvhd(600, 18_240)), mdat))).toBe(30_400);
+    expect(await duration(file(ftyp, mdat, box('moov', box('udta', zeros(40)), mvhd(1000, 28_000))))).toBe(28_000);
+    expect(await duration(file(ftyp, box('moov', mvhdLong(1000, 5000))))).toBe(5000);
+    // Länge in 64 Bit, wie bei Dateien über 4 GB
+    const big = Uint8Array.from([...u32(1), ...[...'mdat'].map((c) => c.charCodeAt(0)), ...u32(0), ...u32(116), ...zeros(100)]);
+    expect(await duration(file(ftyp, big, box('moov', mvhd(1, 7))))).toBe(7000);
+  });
+
+  it('kennt die Dauer nicht: andere Formate, Stream, beschädigt', async () => {
+    expect(await duration(Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, ...zeros(60)]))).toBeNull();
+    expect(await duration(file(box('ftyp', zeros(16)), box('moov', mvhd(1000, 0))))).toBeNull();
+    expect(await duration(file(box('ftyp', zeros(16)), box('moov', mvhd(0, 500))))).toBeNull();
+    expect(await duration(Uint8Array.from([0, 0, 0, 4, ...zeros(60)]))).toBeNull();
+    expect(await duration(new Uint8Array(0))).toBeNull();
+  });
+
+  it('prüft Dauer und Größe vor dem Hochladen', () => {
+    const mb = 1024 * 1024;
+    expect(checkVideo(50 * mb, 30_900, 30)).toBeNull(); // „30 Sekunden“ am Handy
+    const long = checkVideo(50 * mb, 95_000, 30);
+    expect(translateMsg('de', long!)).toBe('Das Video ist zu lang (1:35, erlaubt sind 0:30). Kürze es und versuche es noch einmal.');
+    expect(translateMsg('de', checkVideo(601 * mb, null, 30)!)).toBe('Das Video ist zu groß (höchstens 600 MB).');
+    expect(checkVideo(601 * mb, 50_000, 60)).toBeNull();
+    expect([10, 30, 300].map((s) => videoMaxBytes(s) / mb)).toEqual([200, 600, 1024]);
+  });
+
+  it('erkennt Videos, zeigt Dauer, Vorschau und Fehler', () => {
+    expect(looksLikeVideo('IMG_0001.MOV') && looksLikeVideo('x', 'video/mp4')).toBe(true);
+    expect(looksLikeVideo('plan.pdf', 'application/pdf')).toBe(false);
+    expect([28_400, 0, 245_000, 59_700].map(fmtClock)).toEqual(['0:28', '0:00', '4:05', '1:00']);
+    expect(attachmentPreview(['video'])).toBe('🎬 Video');
+    expect(attachmentPreview('video,video', 'en')).toBe('🎬 2 videos');
+    expect(attachmentPreview('video,image')).toBe('📎 2 Anhänge');
+    expect(uploadErrorText('unsupported_type', 415, true).key).toBe('attachments.err.videoType');
+    expect(uploadErrorText('unsupported_type', 415).key).toBe('attachments.err.type');
+    expect(uploadErrorText('upload_quota', 429, true).key).toBe('attachments.err.quota');
+  });
+});
+
+describe('Blättern durch die Bilder einer Unterhaltung', () => {
+  const m = (id: string, min: number, more: object = {}) => ({ id, author_id: 'tom', display_name: 'Tom', created_at: `2026-05-01T10:${String(min).padStart(2, '0')}:00.000000Z`, deleted_at: null, moderation_state: 'none', expires_at: null, ...more });
+  const img = (id: string, kind = 'image', more: { review_state?: string; created_by?: string } = {}) => ({ id, kind, review_state: 'ok', created_by: 'tom', ...more });
+  const view = { me: 'ich', now: '2026-05-02T00:00:00.000Z', blocked: new Set<string>(), reported: new Set<string>(), reportedImages: new Set<string>(), revealed: {} as Record<string, boolean> };
+  const atts: Record<string, ReturnType<typeof img>[]> = { a: [img('a1'), img('a2'), img('ap', 'file')], b: [img('b1')], c: [img('c1')] };
+  const ids = (messages: ReturnType<typeof m>[], v: Partial<typeof view> = {}) => conversationImages(messages, (x) => atts[x.id], { ...view, ...v }).map((x) => x.image.id);
+
+  it('älteste zuerst, in der Nachricht wie in der Galerie, Doppeltes einmal, nur Bilder', () => {
+    expect(ids([m('b', 5), m('c', 9), m('a', 1), m('b', 5)])).toEqual(['a1', 'a2', 'b1', 'c1']);
+    expect(ids([m('c', 1), m('b', 1), m('x', 0)])).toEqual(['b1', 'c1']); // gleiche Zeit: nach ID; ohne Anhänge nichts
+  });
+
+  it('nur, was der Chat auch zeigt', () => {
+    const three = [m('a', 1), m('b', 2), m('c', 3)];
+    expect(ids([m('a', 1, { deleted_at: 'x' }), m('b', 2, { moderation_state: 'removed' }), m('c', 3)])).toEqual(['c1']);
+    expect(ids([m('a', 1, { expires_at: '2026-05-01T23:00:00.000Z' }), m('b', 2, { expires_at: '2026-05-03T00:00:00.000Z' })])).toEqual(['b1']);
+    expect(ids(three, { blocked: new Set(['tom']) })).toEqual([]);
+    expect(ids(three, { blocked: new Set(['tom']), revealed: { b: true } })).toEqual(['b1']);
+    expect(ids(three, { reported: new Set(['a']), reportedImages: new Set(['c1']) })).toEqual(['b1']);
+    expect(ids([m('a', 1, { moderation_state: 'under_review' }), m('b', 2, { moderation_state: 'under_review', author_id: 'ich' })])).toEqual(['b1']);
+  });
+
+  it('ohne ausgeblendete Bilder anderer; das eigene bleibt, damit die hochladende Person nichts merkt', () => {
+    const held = [img('ok'), img('gemeldet', 'image', { review_state: 'reported' }), img('wartet', 'image', { review_state: 'pending' })];
+    const shown = (me: string) => conversationImages([m('a', 1)], () => held, { ...view, me }).map((x) => x.image.id);
+    expect(shown('ich')).toEqual(['ok']);
+    expect(shown('tom')).toEqual(['ok', 'gemeldet', 'wartet']);
+  });
+
+  it('nennt den Grund, warum eine Nachricht zugeklappt ist', () => {
+    const is = { mine: false, blocked: false, reported: false, revealed: false };
+    const x = { deleted_at: null, moderation_state: 'under_review' };
+    expect(foldedAs(x, is)).toBe('review');
+    expect(foldedAs(x, { ...is, reported: true })).toBe('reported');
+    expect(foldedAs(x, { ...is, reported: true, blocked: true })).toBe('blocked');
+    expect(foldedAs(x, { ...is, blocked: true, revealed: true })).toBeNull();
+    expect(foldedAs({ ...x, deleted_at: 'x' }, { ...is, reported: true })).toBeNull();
   });
 });

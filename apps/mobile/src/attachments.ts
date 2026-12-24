@@ -5,6 +5,7 @@
 import {
   checkUploadSize,
   checkUploadType,
+  checkVideo,
   limiter,
   mergeOccurrenceAttachments,
   type Msg,
@@ -17,13 +18,16 @@ import {
   type AttachmentKind,
   type AttachmentOwner,
   looksLikeImage,
+  looksLikeVideo,
   type UploadResult,
   uuid7,
+  videoDuration,
+  type VideoStatus,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { canPickFiles, checkOriginal, discardUpload, IMAGE_SOURCE_BYTES, type PickedFile, pickFiles, PickNotice, prepareUpload, uploadFailure, uploadFile } from './files';
+import { canPickFiles, checkOriginal, discardUpload, IMAGE_SOURCE_BYTES, type PickedFile, pickFiles, PickNotice, prepareUpload, uploadFailure, uploadFile, uploadVideo } from './files';
 import { useSession } from './session';
 
 /** Anhang mit der Strecke, falls es eine gibt (Spalten `route_*` sind sonst null). */
@@ -44,6 +48,9 @@ export interface AttachmentRow {
   created_at: string;
   /** nicht `ok`: ausgeblendet; für andere ohne `name`, `mime` und Datei. NULL: lokal angelegt, noch nicht synchron */
   review_state: 'ok' | 'reported' | 'pending' | null;
+  /** Nur bei Videos, auch wenn sie ausgeblendet sind; null: `attachment.add` ist noch nicht beim Server */
+  video_status: VideoStatus | null;
+  duration_ms: number | null;
   route_id: string | null;
   route_name: string | null;
   route_status: 'ok' | 'failed' | null;
@@ -68,15 +75,6 @@ export interface AttachmentRow {
   pending: number;
 }
 
-/** Für andere ausgeblendet: gemeldet oder noch nicht freigegeben (Migration 0061). */
-export const isHeld = (a: Pick<AttachmentRow, 'review_state'>): boolean => !!a.review_state && a.review_state !== 'ok';
-
-/**
- * Was die hochladende Person erfährt: nur das Warten auf Freigabe. Eine Meldung nie, denn in einer Direktnachricht oder
- * nach einer Blockade verriete sie, wer gemeldet hat (F-CHAT-08 AK3).
- */
-export const isWaiting = (a: Pick<AttachmentRow, 'review_state'>): boolean => a.review_state === 'pending';
-
 export const useOwnerAttachments = (ownerType: AttachmentOwner, ownerId: string) => useQuery<AttachmentRow>(Q_ATTACHMENTS_OF_OWNER, [ownerType, ownerId]);
 
 /** Anhänge von Termin und Event; eigene Strecken des Termins ersetzen die des Events (F-EVT-10). */
@@ -87,7 +85,7 @@ export function useOccurrenceAttachments(occurrenceId: string, eventId: string) 
 }
 
 const signature = (rows: AttachmentRow[]) =>
-  rows.map((r) => [r.id, r.name, r.pending, r.review_state, r.route_id, r.route_status, r.route_name, r.line?.length ?? 0].join(':')).join('|');
+  rows.map((r) => [r.id, r.name, r.pending, r.review_state, r.video_status, r.route_id, r.route_status, r.route_name, r.line?.length ?? 0].join(':')).join('|');
 
 /**
  * Anhänge je Nachricht einer Unterhaltung. Die Listen bleiben identisch, solange sich ihr Inhalt nicht ändert, damit
@@ -128,6 +126,9 @@ export interface Staged {
   original?: boolean;
   /** Warum es beim verkleinerten Bild bleibt */
   note?: Msg;
+  /** Nur Videos: hochgeladener Anteil, 0 bis 1 */
+  progress?: number;
+  video?: boolean;
 }
 
 type Uploaded = Required<Pick<Staged, 'name' | 'size' | 'result'>>;
@@ -154,6 +155,9 @@ interface Live {
   /** Schon hochgeladene Fassungen: Zurückschalten lädt nicht noch einmal */
   small?: Uploaded;
   full?: Uploaded;
+  video?: UploadResult;
+  /** Wird als Video hochgeladen */
+  clip?: boolean;
 }
 
 // Der Server verarbeitet ohnehin nur zwei gleichzeitig; mehr parallel macht auf langsamen Leitungen alle langsam
@@ -162,9 +166,10 @@ const twoAtATime = limiter(2);
 /**
  * Dateien wählen und sofort hochladen (nur online). `items` ist die Liste der gewählten Dateien mit Stand;
  * `pick` und `add` liefern zusätzlich die gelungenen Ergebnisse dieser Auswahl. Wer sofort anhängt (Termin, Profilbild), nutzt
- * den Rückgabewert und räumt mit `clear` auf; Formulare behalten `items` bis zum Senden.
+ * den Rückgabewert und räumt mit `clear` auf; Formulare behalten `items` bis zum Senden. `videoSeconds` nimmt auch Videos
+ * bis zu dieser Dauer an (nur im Chat), null keine.
  */
-export function useUploads() {
+export function useUploads({ videoSeconds = null }: { videoSeconds?: number | null } = {}) {
   const { auth } = useSession();
   const [items, setItems] = useState<Staged[]>([]);
   const [notice, setNotice] = useState<Msg | null>(null);
@@ -188,14 +193,56 @@ export function useUploads() {
     alive.current = true;
     return () => {
       alive.current = false;
-      // Laufendes Hochladen nicht abbrechen: Wer sofort anhängt (Termin, Profilbild), wartet noch auf das Ergebnis
-      for (const key of [...live.current.keys()]) release(key, false);
+      // Laufendes Hochladen nicht abbrechen: Wer sofort anhängt (Termin, Profilbild), wartet noch auf das Ergebnis.
+      // Videos schon: Es gibt sie nur im Chat, und Ungesendetes läge bis zu 1 GB groß sieben Tage im Speicher.
+      for (const [key, l] of [...live.current]) {
+        if (l.video) discardUpload(session.current, l.video.file_id);
+        release(key, !!l.clip);
+      }
     };
   }, [release]);
 
   const patch = useCallback((key: string, p: Partial<Staged>) => {
     if (alive.current) setItems((cur) => cur.map((i) => (i.key === key ? { ...i, ...p } : i)));
   }, []);
+
+  /** Ein Video wird nicht vorbereitet: Umwandeln kann es nur der Server. */
+  const uploadClip = useCallback(
+    async (key: string, entry: Live, signal: AbortSignal, maxSeconds: number): Promise<UploadResult | null> => {
+      const { picked } = entry;
+      entry.clip = true;
+      const show = (p: Partial<Staged>) => {
+        if (!signal.aborted) patch(key, p);
+      };
+      try {
+        const { file } = picked;
+        const ms = picked.duration ?? (file ? await videoDuration(file.size, async (from, to) => new Uint8Array(await file.slice(from, to).arrayBuffer())).catch(() => null) : null);
+        const problem = checkVideo(picked.size, ms, maxSeconds);
+        if (problem) {
+          show({ status: 'error', error: problem });
+          return null;
+        }
+        let shown = 0;
+        const result = await uploadVideo(auth, picked, {
+          signal,
+          onProgress: (progress) => {
+            if (progress - shown < 0.01) return; // nicht bei jedem Paket neu zeichnen
+            shown = progress;
+            show({ progress });
+          },
+        });
+        entry.video = result;
+        if (signal.aborted) discardUpload(auth, result.file_id);
+        else entry.done = true;
+        show({ status: 'done', name: result.name, size: result.size, result });
+        return result;
+      } catch (e) {
+        show({ status: 'error', error: uploadFailure(e, true) });
+        return null;
+      }
+    },
+    [auth, patch],
+  );
 
   /** Eine Datei vorbereiten und hochladen. `signal` gehört zu genau diesem Versuch: Nach dem Umschalten zählt er nicht mehr. */
   const upload = useCallback(
@@ -209,6 +256,7 @@ export function useUploads() {
         return null;
       };
       if (signal.aborted) return null; // entfernt oder umgeschaltet, während die Datei noch gewartet hat
+      if (videoSeconds !== null && looksLikeVideo(picked.name, picked.type)) return uploadClip(key, entry, signal, videoSeconds);
       const tooBig = checkUploadType(picked.name, picked.type) ?? checkUploadSize(picked.name, picked.size, picked.type, IMAGE_SOURCE_BYTES);
       if (tooBig) return fail(tooBig);
       let f: PickedFile;
@@ -237,7 +285,7 @@ export function useUploads() {
         return fail(uploadFailure(e));
       }
     },
-    [auth, patch],
+    [auth, patch, uploadClip, videoSeconds],
   );
 
   /** „Originalgröße“ umschalten: lädt das Bild in der anderen Fassung hoch. Geht es nicht, nennt `note` den Grund. */
@@ -279,6 +327,7 @@ export function useUploads() {
         name: f.name,
         size: f.size,
         status: 'uploading',
+        ...(videoSeconds !== null && looksLikeVideo(f.name, f.type) ? { video: true } : {}),
         ...(purpose === 'attachment' && offersOriginal(f.name, f.type) ? { original: false } : {}),
       }));
       const entries = staged.map((s, i) => {
@@ -295,7 +344,7 @@ export function useUploads() {
       );
       return results.filter((r, i): r is UploadResult => !!r && !entries[i].held);
     },
-    [upload],
+    [upload, videoSeconds],
   );
 
   const pick = useCallback(
@@ -306,17 +355,19 @@ export function useUploads() {
         return [];
       }
       try {
-        return await add(await pickFiles({ accept: opts.accept, multiple: opts.multiple, limit: opts.slots }), opts);
+        return await add(await pickFiles({ accept: opts.accept, multiple: opts.multiple, limit: opts.slots, videos: videoSeconds !== null }), opts);
       } catch (e) {
         setNotice(e instanceof PickNotice ? e.msg : msg('attachments.err.pickFailed'));
         return [];
       }
     },
-    [add],
+    [add, videoSeconds],
   );
 
   const remove = useCallback(
     (key: string) => {
+      const video = live.current.get(key)?.video;
+      if (video) discardUpload(session.current, video.file_id); // groß: nicht sieben Tage im Kontingent liegen lassen
       release(key);
       setItems((cur) => cur.filter((i) => i.key !== key));
     },

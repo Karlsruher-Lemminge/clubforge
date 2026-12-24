@@ -70,7 +70,7 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 
 - Beitragsverwaltung, Buchhaltung und Mitgliedsanträge: das bleibt in easyVerein.
 - Mitfahrt-Gesuche („suche Platz“), Fahrten ohne Vereinstermin und Kostenteilung.
-- Sprachnachrichten, Video-Nachrichten, Standort teilen.
+- Sprachnachrichten, Videos in der App aufnehmen und schneiden (vorhandene lassen sich im Chat anhängen, F-CHAT-03 AK7), Standort teilen.
 - Fragebögen mit Freitextfragen (es gibt nur Abstimmung und Terminfindung).
 - Öffentlicher, anonym einsehbarer Kalender und Widget für die Website.
 - Anwesenheitsstatistik je Person oder Rudel (die Anwesenheit selbst ist ein zuschaltbares Modul, F-RSVP-06).
@@ -478,8 +478,10 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
   - Löschen moderierende Personen, sehen das die Autor:innen.
 - AK7: **Anhänge**: bis 10 pro Nachricht, je ≤ 20 MB. Auswählen, im Web auch einfügen und hineinziehen; Bilder verkleinert die Web-App schon vor dem Hochladen.
   - Bilder werden serverseitig auf ≤ 2048 px verkleinert, als WebP gespeichert und von EXIF befreit. Mehrere Bilder erscheinen als Galerie.
+  - **Großansicht**: blättern mit Pfeilen, Wischen und Pfeiltasten, ohne Sprung vom letzten zum ersten. Im Chat durch alle Bilder der Unterhaltung (älteste links; am ältesten auf dem Gerät lädt sie weiter vom Server), mit Name, Zeit und „Zur Nachricht springen“; bei Neuigkeit und Termin durch deren Bilder mit Zähler. Bilder aus Nachrichten, die der Chat zuklappt oder nicht mehr zeigt, fehlen auch hier, ebenso ausgeblendete (gemeldet oder noch nicht freigegeben); das eigene bleibt. Nach dem Melden kommt das nächste Bild.
   - **Originalgröße**: Vor dem Senden bzw. Anhängen lässt sich in Chat, Neuigkeiten und Terminen am Bild „Originalgröße“ einschalten (Standard aus, auf jedem Weg und Gerät gleich). Angezeigt wird weiter das verkleinerte Bild, das Original gibt es nur über „Herunterladen“: volle Auflösung im Ausgangsformat (JPEG, PNG, WebP; verlustfreies WebP als PNG), neu kodiert ohne Metadaten außer Farbprofil und Drehung. Über 10 MB oder 25 Megapixel bleibt es mit Hinweis beim verkleinerten Bild. Das Original zählt zum Speicher der Person (nächster Punkt) und teilt das Schicksal des Bildes (Melden, Ausblenden, Löschen, Kontolöschung). HEIC, GIF und animierte Bilder haben keins.
-  - **Speicher je Person**: eine Grenze für alles zusammen, was eine Person hochlädt, unabhängig von Medienart (auch künftige wie Videos), Weg und Qualität. Standard 2 GB, Vereins-Admins stellen 1 bis 1000 GB ein.
+  - **Speicher je Person**: eine Grenze für alles zusammen, was eine Person hochlädt, unabhängig von Medienart (auch Videos), Weg und Qualität. Standard 2 GB, Vereins-Admins stellen 1 bis 1000 GB ein.
+  - **Videos** (Modul, Standard aus; nur im Chat): Höchstdauer 30 Sekunden, Vereins-Admins stellen 10 Sekunden bis 5 Minuten und 1 bis 4 gleichzeitige Umwandlungen ein. Der Server wandelt sie nach dem Senden um (MP4/H.264, höchstens 720p und 30 Bilder/s, ohne Aufnahmeort) und löscht die Quelle; bis dahin steht „Video wird umgewandelt“ an der Nachricht, scheitert es, der Grund. Im Chat steht ein Standbild mit ▶ und Dauer, abgespielt wird nur auf Tippen. Die App nennt es überall „Video“ (Chat, Chat-Liste, Suche, Push, Mail), nie beim Dateinamen; der steht nur in der Auswahl vor dem Senden und an der heruntergeladenen Datei. Melden, Löschen und Speicher wie bei Bildern.
   - Dateien (PDF, Office, GPX, ZIP) bekommen ein Symbol mit Name und Größe. PDFs haben eine Vorschau der ersten Seite, GPX-Dateien eine Strecken-Karte (F-EVT-11 AK8).
 - AK8: **Anpinnen**: Rudel-Admins können bis zu 5 Nachrichten pro Unterhaltung anpinnen; sie stehen unter „Infos“ und als Leiste oben.
 - AK9: **Umfrage einfügen**: Mit `POLL_CREATE` lässt sich direkt aus dem Eingabefeld eine Umfrage anlegen (F-POLL).

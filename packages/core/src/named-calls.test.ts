@@ -55,6 +55,14 @@ it('kein roher Aufruf ohne die gezeigte Person', () => {
   expect([...new Set(unnamed)].sort()).toEqual([...OPEN].sort());
 });
 
+/** `fetch` meldet keinen Fortschritt, deshalb laden Videos über XMLHttpRequest hoch: die Funktion um den Aufruf. */
+const xhrs = (src: string): string[] => src.split(/^(?=export |function |async function )/m).filter((part) => part.includes('new XMLHttpRequest('));
+
+it('auch XMLHttpRequest nennt die Person', () => {
+  const found = ['app', 'src'].flatMap((d) => files(join(APP, d)).flatMap((f) => xhrs(readFileSync(f, 'utf8')).map((part) => ({ file: relative(APP, f), named: NAMED.test(part) }))));
+  expect(found).toEqual([{ file: 'src/files.ts', named: true }]);
+});
+
 it('erkennt einen neuen Aufruf ohne Person', () => {
   const found = calls("await fetchJson<{ a: string }>(`${x}/api/v1/me`, { headers: { a: 'b' } }); fetch(url, { headers: await auth.headers() })");
   expect(found.map((c) => [c.first, NAMED.test(c.all)])).toEqual([
@@ -69,4 +77,9 @@ it('nur das reine Web verlangt Cookies über Ursprünge hinweg', () => {
   const dirs = [join(APP, 'app'), join(APP, 'src'), fileURLToPath(new URL('.', import.meta.url))];
   const found = dirs.flatMap(files).filter((f) => !/\.(web|test)\.tsx?$/.test(f) && /credentials: 'include'|withCredentials = true/.test(readFileSync(f, 'utf8')));
   expect(found.map((f) => relative(APP, f))).toEqual([]);
+});
+
+// Ohne `key` blieben beim Wechsel der Unterhaltung die nachgeladenen Seiten der vorigen stehen
+it('die Bilder zum Blättern gehören zu einer Unterhaltung', () => {
+  expect(readFileSync(join(APP, 'src/ui/chat.tsx'), 'utf8')).toMatch(/<ChatImages key=\{conversationId\}/);
 });

@@ -241,7 +241,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   hängen Dateien sofort an, nur Bilder mit Schalter warten auf „Anhängen“ (`pick({ hold: true })`, dann `uploaded`). Die
   nicht gesendete Fassung verwirft die App (`DELETE /files/uploads/{file_id}`), sonst liefe das Kontingent voll.
 - Speicher je Person (`files.person_gb` in der Vereinskonfiguration, Standard 2 GB): `files._quota` summiert alle Zeilen in
-  `file` einer Person, ohne Unterschied nach Art. Neue Medien (Video) laufen über `file` und zählen damit mit; liegt etwas
+  `file` einer Person, ohne Unterschied nach Art. Neue Medien laufen wie Videos über `file` und zählen damit mit; liegt etwas
   zusätzlich zu `size` in S3 (wie `original_size`), gehört es in die Summe. Kein eigenes Limit je Medienart daneben.
 - Bucket-Schlüssel wie `message_reaction`: `attachment` und `route` übernehmen `conversation_id`, `rudel_id`,
   `participant_ids`, `aud_*` und `in_window` ihres Besitzers per Trigger (`cf_attachment_scope`); Änderungen am
@@ -251,6 +251,14 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Löschen: Besitzer weg (auch weich gelöschte Nachricht und abgelaufene Nachricht) → Anhänge weg, `file.purge_after`
   gesetzt (bei weich gelöschten Nachrichten +30 Tage); der Worker (`files.purge_files`) löscht ab dann aus S3. Nie
   angehängte Uploads nach 7 Tagen (`ORPHAN_AFTER`); sie zählen bis dahin im Upload-Kontingent (`QUOTA_*`, 429). Fremde Anhänge entfernt die Moderation über `cf_remove_attachment` (DEFINER).
+- Großansicht (`ui/image-viewer.tsx`): blättert durch eine `ImageList`, die der Ort des Bildes füllt und laufend ändert.
+  `ImageGallery` nimmt ihre eigenen Bilder; der Chat stellt per `ImageListContext` eine für die ganze Unterhaltung, die
+  `ui/chat-images.tsx` nur füllt, solange die Ansicht offen ist (`GET …/messages?images=true` für ältere). Welche Bilder
+  zählen, entscheiden `foldedAs` und `showsAttachments` in core, dieselben wie in der Nachrichtenzeile: Wer dort eine
+  Regel ändert, ändert beide.
+- Verlauf vom Server (`chats.history`) liefert Anhänge in den Spalten von `ATTACHMENT_COLUMNS` (core); neue Spalten an
+  beiden Stellen (`test_history_brings_attachments_in_the_shape_of_the_app`). Von Ausgeblendetem nur
+  `authz.held_columns`.
 - Nachrichten: `message.send` nimmt die Anhänge mit (`attachments: [{id, file_id}]`, in derselben Transaktion);
   nur so darf `body` leer sein. Fehlt eine Datei (abgelaufen), wird sie übersprungen (`skipped_attachments` im
   Ergebnis), der Text kommt an. Unter „Wird geprüft“ oder entfernt nimmt eine Nachricht keine Anhänge an. Vorschau ohne Text: `attachment_preview` (Server) und `attachmentPreview` (core)
@@ -383,6 +391,15 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   keine Antwort, S3 weg → wieder `pending` (`preview_attempts`, nach 3 `failed`); `rendering` über 10 min wird
   freigegeben. Ohne Lebenszeichen beansprucht der Worker nichts und meldet das einmal im Log; `check.sh` prüft es.
   Neue Geheimnisse oder Netz für `pdfrender` sind tabu; was er braucht, kommt über das Volume.
+- Videos (Migration `0063`, F-CHAT-03 AK7): Modul `videos` (Standard aus, braucht `attachments` und den Dienst `video`,
+  sonst in `unavailable`), Konfiguration `videos` = `{max_seconds, parallel}`. `POST /files/videos` streamt die Quelle
+  nach S3 (Variante `source`), ohne sie zu lesen. Erst wenn sie an einer Nachricht hängt, holt `videos.loop` (Worker)
+  sie über das Volume `video` zum Dienst (`clubforge/videoconv.py`, ffmpeg, Regeln wie `pdfrender`, nur Standardbibliothek)
+  und legt `full` (MP4) und `preview` ab; `source` fällt weg. `attachment.video_status` ist im Sync
+  (`pending`/`ok`/`failed`/`too_long`), `file.video_status` kennt zusätzlich `converting`. Abspielen per Range über
+  dieselben kurzlebigen Adressen. App: `useUploads({ videoSeconds })` (nur im Chat), `ui/video.tsx`; nativ spielt das
+  System ab, kein weiteres natives Modul. Grenzen stehen doppelt: `club_config.Videos` und `VIDEO_*` in core,
+  `videos.max_bytes` und `videoMaxBytes`.
 - `0025` ist rein ergänzend (an `0024` gekettet).
 
 ### Plugins (Migrationen `0052` bis `0054`, ADR 0004)
@@ -538,12 +555,13 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   (Anmeldung, Sitzung, Token), im Kalender-Abo und im Sync: **jede** Stream-Abfrage endet auf `auth.user_id() IN me_ok`
   (test_contract.py prüft das). Push und Mail verwirft `delivery._precheck` (Grund `app_blocked`), außer der Mail über
   die Sperre selbst (`moderation_action` mit `APP_BLOCKED_TAG`).
-- Prüfzustand für Bilder (Migration `0061`): `attachment.review_state` setzen nur Trigger und `cf_decide_image`. Die RLS
+- Prüfzustand für Bilder und Videos (Migrationen `0061`, `0063`): `attachment.review_state` setzen nur Trigger und `cf_decide_image`. Die RLS
   blendet `reported`/`pending` aus, der Sync schickt dafür Platzhalter ohne Dateiangaben (`authz.attachment` gegen
   `authz.attachment_synced`, `HELD_COLUMNS`). Freigabe: `moderation.image_approval`. Meldungen zählen nur mit
   `report.decidable` (Worker `refresh_decidable`); ob ein Bild ausgeblendet ist, entscheidet allein `cf_image_reported`.
   Die hochladende Person bekommt nur `pending` angezeigt, nie eine Meldung. Linkvorschauen gemeldeter Nachrichten tragen
-  `held` (Trigger `message_link_preview_held`).
+  `held` (Trigger `message_link_preview_held`). Platzhalter von Videos tragen dazu `HELD_VIDEO_COLUMNS`, freigeben
+  lassen sie sich erst nach dem Umwandeln; gescheiterte nimmt `attachment_video_review` aus der Prüfliste.
 - Neue Freitextfelder, die andere sehen, rufen im Command `wordfilter.check` auf.
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)

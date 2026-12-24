@@ -26,6 +26,8 @@
   "Dafür fehlt dir die Berechtigung": "You do not have permission for that",
   "Dafür fehlt noch deine Zustimmung": "This still needs your consent",
   "Das Bild ist ausgeblendet und wird geprüft. Entfernen lässt es sich nur in der Prüfansicht unter „Meldungen“.": "The image is hidden and under review. You can only remove it in the review view under “Reports”.",
+  "Das Video ist ausgeblendet und wird geprüft. Entfernen lässt es sich nur in der Prüfansicht unter „Meldungen“.": "The video is hidden and under review. You can only remove it in the review view under “Reports”.",
+  "Das Video wird noch umgewandelt. Freigeben lässt es sich danach.": "The video is still being converted. You can approve it afterwards.",
   "Das Bild ist beschädigt": "The image is damaged",
   "Das Bild lässt sich nicht lesen": "The image cannot be read",
   "Das Ende liegt in der Vergangenheit": "The end is in the past",
@@ -506,5 +508,10 @@
   "Diese Neuigkeit gibt es hier nicht. Private stehen nur in der App.": "This news post does not exist here. Private ones are only in the app.",
   "Diese Adresse nimmt keine Anfragen von anderen Webseiten an.": "This address does not accept requests from other websites.",
   "Der Zugang für Assistenten (MCP) ist in diesem Verein ausgeschaltet. Wende dich an die Vereins-Admins.": "Access for assistants (MCP) is switched off in this club. Please contact the club admins.",
-  "Der Verein gibt dir den Zugriff für Programme nicht frei. Wende dich an die Vereins-Admins.": "The club has not granted you access for programs. Please contact the club admins."
+  "Der Verein gibt dir den Zugriff für Programme nicht frei. Wende dich an die Vereins-Admins.": "The club has not granted you access for programs. Please contact the club admins.",
+  "Das Video ist noch nicht umgewandelt oder ließ sich nicht umwandeln": "The video has not been converted yet or could not be converted",
+  "Der Upload wurde abgebrochen": "The upload was cancelled",
+  "Die Größe der Datei fehlt": "The file size is missing",
+  "Dieses Videoformat geht nicht, erlaubt sind MP4, MOV, MKV und WebM": "This video format is not supported, allowed are MP4, MOV, MKV and WebM",
+  "Videos gibt es nur im Chat": "Videos are only available in chats"
 }

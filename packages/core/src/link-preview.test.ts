@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseLinkPreview } from './link-preview';
+import { isVideoLink, parseLinkPreview } from './link-preview';
 
 const url = 'https://example.org/lauf';
 const card = { url, title: 'Herbstlauf', domain: 'example.org' };
@@ -32,4 +32,11 @@ describe('parseLinkPreview', () => {
     expect(parseLinkPreview(JSON.stringify(card), 'https://example.org/anders')).toBeNull();
     expect(parseLinkPreview(JSON.stringify(card), `${url}/2`)).toBeNull();
   });
+});
+
+it('erkennt Links zu Videos', () => {
+  for (const u of ['https://www.youtube.com/watch?v=abc', 'https://youtu.be/abc?t=3', 'https://m.youtube.com/shorts/abc', 'https://vimeo.com/123456', 'https://tube.example.org/w/9c9de5e8-0a1e', 'https://tube.example.org/videos/watch/9c9de5e8-0a1e'])
+    expect(isVideoLink(u), u).toBe(true);
+  for (const u of ['https://www.youtube.com/@verein', 'https://youtu.be/', 'https://vimeo.com/about', 'https://example.org/w/kurz', 'https://notyoutube.com/watch?v=1', 'kein Link'])
+    expect(isVideoLink(u), u).toBe(false);
 });

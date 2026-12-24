@@ -93,7 +93,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'invalid_grant', 'invalid_host', 'invalid_id_token', 'invalid_input', 'invalid_key', 'invalid_keys', 'invalid_manifest',
   'invalid_mention', 'invalid_owner', 'invalid_query', 'invalid_range', 'invalid_record', 'invalid_redirect', 'invalid_rudel',
   'invalid_rule', 'invalid_service_account', 'invalid_session', 'invalid_state', 'invalid_target', 'invalid_token', 'invalid_url',
-  'invalid_variant', 'is_poll', 'last_admin', 'last_method', 'link_expired', 'locked', 'maintenance_cancelled', 'maybe_not_allowed',
+  'invalid_variant', 'is_poll', 'last_admin', 'last_method', 'length_required', 'link_expired', 'locked', 'maintenance_cancelled', 'maybe_not_allowed',
   'member_blocked', 'member_conflict', 'member_inactive', 'member_is_admin', 'message_deleted', 'message_moderated', 'message_not_found',
   'method_unavailable', 'missing_scope', 'moderated', 'module_disabled', 'muted', 'name_taken', 'namespace_full', 'network',
   'no_occurrences', 'not_a_group', 'not_configured', 'not_found', 'not_in_audience', 'not_member', 'not_resolvable', 'not_scheduled',
@@ -103,8 +103,8 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'run_pending', 'seats_below_passengers', 'secret_key_missing', 'server_error', 'server_unavailable', 'session_expired',
   'session_revoked', 'single_choice', 'source_none', 'storage_error', 'token_exchange_failed', 'token_expired', 'token_missing',
   'token_reused', 'too_large', 'too_many_attachments', 'too_many_images', 'too_many_options', 'too_many_participants', 'too_many_records',
-  'too_many_routes', 'unauthenticated', 'unknown_command', 'unreachable', 'unsupported_schema', 'unsupported_type', 'upload_busy',
-  'upload_quota', 'value_missing', 'wrong_member',
+  'too_many_routes', 'unauthenticated', 'unknown_command', 'unreachable', 'unsupported_schema', 'unsupported_type', 'upload_aborted', 'upload_busy',
+  'upload_quota', 'value_missing', 'video_not_ready', 'video_too_large', 'wrong_member',
   // Keys für Programme
   'key_not_found', 'login_required', 'right_not_granted', 'too_many_keys',
   // Plugins

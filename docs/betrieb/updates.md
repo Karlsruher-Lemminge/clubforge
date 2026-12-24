@@ -47,6 +47,14 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.8 auf die nächste Version
+
+Ein normales `update.sh`. Wer eine eigene Sync-Konfiguration nutzt, übernimmt die geänderten Abfragen für Anhänge
+(`video_status`, `duration_ms`, auch in den Zeilen für ausgeblendete Bilder und Videos). Neu und optional:
+
+- **Videos im Chat**: `./videos.sh` richtet den Dienst ein, danach Verwaltung › Module › Videos ([Anhänge](anhaenge.md#videos-im-chat-dienst-video)).
+  Ohne diesen Schritt ändert sich nichts. Ein eigener Reverse Proxy vor Caddy muss dafür größere Uploads durchlassen.
+
 ## Von 0.7.0 und älter auf 0.8
 
 Dieses Update führt noch das alte Skript aus. Zwei Dinge sind deshalb von Hand zu tun:

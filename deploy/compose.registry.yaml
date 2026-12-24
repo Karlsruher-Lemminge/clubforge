@@ -9,3 +9,5 @@ services:
     build: !reset null
   web:
     build: !reset null
+  video:
+    build: !reset null
