@@ -179,9 +179,10 @@ describe('Plugins verwalten', () => {
   });
 
   it('warnt an allen drei Stellen, wie lange ein ausgegebener Zugang noch gilt', () => {
-    for (const key of ['anonymous', 'publicLate', 'disableLate']) {
-      expect(translate('de', `admin.plugins.${key}`)).toMatch(/bis zu zwei Stunden, auch nach einer App-Sperre, und lässt sich so lange weitergeben/);
-      expect(translate('en', `admin.plugins.${key}`)).toMatch(/up to two hours, even after an app block, and can be passed on/);
+    // „Öffentlich“ geht nur mit der Freigabe für alle, und Abschalten entzieht sie allen: Den Entzug nennt nur der erste
+    for (const [key, de, en] of [['anonymous', ' oder wenn du die Freigabe entziehst', ' or when you withdraw access'], ['publicLate', '', ''], ['disableLate', '', '']]) {
+      expect(translate('de', `admin.plugins.${key}`)).toMatch(new RegExp(`bis zu zwei Stunden, auch nach einer App-Sperre${de}, und lässt sich so lange weitergeben`));
+      expect(translate('en', `admin.plugins.${key}`)).toMatch(new RegExp(`up to two hours, even after an app block${en}, and can be passed on`));
     }
   });
 

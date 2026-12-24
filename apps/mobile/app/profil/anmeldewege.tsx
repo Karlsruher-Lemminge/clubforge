@@ -3,15 +3,18 @@
  * Verknüpfungen lösen. Zuordnungen aus der Mitgliederverwaltung (`origin = source`) bleiben. Nur online.
  */
 import { dateLocale, fmtDay } from '@clubforge/core';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { loginErrorText } from '../../src/auth/messages';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { KeyRound, Mail } from '../../src/ui/icons';
 import { Button, ConfirmButton, DetailScreen, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
+import { SignInAgain } from '../../src/ui/sign-in-again';
 import { useTheme } from '../../src/ui/theme';
 
 interface Identity {
@@ -27,6 +30,9 @@ interface Listing {
   identities: Identity[];
   linkable: { id: string; label: string }[];
   email: { addresses: string[] } | null;
+  /** Anmeldung neu genug zum Verknüpfen; ältere Server verlangen das nicht und sagen nichts */
+  fresh?: boolean;
+  provider_stale?: boolean;
 }
 
 export default function Identities() {
@@ -35,13 +41,14 @@ export default function Identities() {
   const showError = useErrorText();
   const { auth } = useSession();
   const [data, setData] = useState<Listing | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // im Web kommt ein gescheitertes Verknüpfen als `?fehler=<code>` hierher zurück
+  const { fehler } = useLocalSearchParams<{ fehler?: string }>();
+  const [error, setError] = useState<string | null>(fehler ? loginErrorText(fehler) : null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setData(await auth.apiGet<Listing>('/api/v1/me/identities'));
-      setError(null);
     } catch (e) {
       setError(showError(e));
     }
@@ -52,9 +59,9 @@ export default function Identities() {
 
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
+    setError(null); // nicht erst beim Neuladen: das löschte die Meldung gleich wieder
     try {
       await fn();
-      setError(null);
     } catch (e) {
       setError(e instanceof Error && !('status' in e) ? e.message : showError(e));
     } finally {
@@ -111,7 +118,9 @@ export default function Identities() {
             )}
           </Panel>
         ))}
-        {data?.linkable.length ? (
+        {data?.linkable.length && data.fresh === false ? (
+          <SignInAgain testID="identities-sign-in" body={tr('profile.identities.loginBody')} providerStale={data.provider_stale} onDone={load} />
+        ) : data?.linkable.length ? (
           <Panel testID="identities-linkable" dashed>
             <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{tr('profile.identities.add')}</Text>
             <Text style={muted}>{tr('profile.identities.addHint')}</Text>

@@ -147,5 +147,9 @@
   "plugin_token": "Access for the plugin {name} is about to expire",
   "plugin_token_body": "Please create a new token in admin by {when}.",
   "personal_key": "New key “{name}”",
-  "personal_key_body": "It lets a program access the club in your name until {day}. Was this not you? Then revoke it under Me › Access for programs and tell the club."
+  "personal_key_body": "It lets a program access the club in your name until {day}. Was this not you? Then revoke it under Me › Access for programs and tell the club.",
+  "identity_linked": "New sign-in method linked",
+  "identity_linked_body": "“{label}” now belongs to your account: whoever signs in there enters the app as you. Was this not you? Then remove the link under Me › Sign-in methods and tell the club.",
+  "identity_unlinked": "Sign-in method removed",
+  "identity_unlinked_body": "“{label}” no longer belongs to your account. Was this not you? Then tell the club."
 }

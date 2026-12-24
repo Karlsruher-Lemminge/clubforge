@@ -1,11 +1,11 @@
 """Persönliche API-Keys (Entwurf 0.9 § 4): anlegen und widerrufen unter „Ich“, Freigabe in der Verwaltung.
 
 Alles über REST, nie als Command: `command_log` speichert Antworten, und der Key erscheint genau einmal. Anlegen
-verlangt eine Anmeldung der letzten zehn Minuten; ein liegen gelassenes Gerät genügt nicht. Widerrufen geht immer, auch
+verlangt eine frische Anmeldung (`auth.login_age`, dort steht auch, was sie nicht leistet). Widerrufen geht immer, auch
 bei ausgeschaltetem Modul."""
 
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -15,7 +15,7 @@ from sqlalchemy import Connection, text
 
 from .. import access, audit, club_config
 from ..access import Access
-from ..auth import CurrentPrincipal
+from ..auth import CurrentPrincipal, login_age, require_fresh_login
 from ..db import tx
 from ..errors import Problem
 from ..ids import uuid7
@@ -25,7 +25,6 @@ from . import MODULE, RIGHTS, Right, target
 from .principal import KEY_PREFIX
 
 MAX_KEYS = 10
-FRESH_LOGIN = timedelta(minutes=10)
 
 me_router = APIRouter(prefix="/api/v1/me/personal-keys", dependencies=[Depends(no_store)])
 admin_router = APIRouter(prefix="/api/v1/admin/personal-access", dependencies=[Depends(no_store)])
@@ -44,6 +43,7 @@ class KeysOut(BaseModel):
     enabled: bool  # Modul an
     allowed: list[Right]  # was der Verein der Person freigibt
     fresh: bool  # Anmeldung neu genug, um einen Key anzulegen
+    provider_stale: bool  # nur deshalb nicht, weil der Anbieter zuletzt nicht neu gefragt hat
     max: int
     keys: list[KeyOut]
 
@@ -63,11 +63,6 @@ ACTIVE = "revoked_at IS NULL AND expires_at > now()"
 COLS = "id, name, rights, created_at, expires_at, last_used_at"
 
 
-def _fresh(conn: Connection, session: UUID) -> bool:
-    at = conn.execute(text("SELECT created_at FROM session WHERE id = :s"), {"s": session}).scalar()
-    return at is not None and at > datetime.now(UTC) - FRESH_LOGIN
-
-
 def _allowed(conn: Connection, member: UUID) -> list[Right]:
     return [r for r in RIGHTS if access.may_use(conn, target(r), member)]
 
@@ -77,8 +72,10 @@ def my_keys(p: CurrentPrincipal) -> KeysOut:
     with tx(p.member_id) as conn:
         rows = conn.execute(text(f"SELECT {COLS} FROM personal_key WHERE member_id = :m AND {ACTIVE} "
                                  "ORDER BY created_at DESC, id DESC"), {"m": p.member_id}).mappings()
+        age = login_age(conn, p.session_id)
         return KeysOut(enabled=club_config.modules(club_config.load(conn))[MODULE],
-                       allowed=_allowed(conn, p.member_id), fresh=_fresh(conn, p.session_id), max=MAX_KEYS,
+                       allowed=_allowed(conn, p.member_id), fresh=age == "fresh", provider_stale=age == "provider",
+                       max=MAX_KEYS,
                        keys=[KeyOut(**r) for r in rows])
 
 
@@ -87,9 +84,7 @@ def create_key(body: KeyIn, p: CurrentPrincipal) -> NewKey:
     raw, kid = KEY_PREFIX + secrets.token_urlsafe(32), uuid7()
     with tx(p.member_id) as conn:
         club_config.require_module(conn, MODULE)
-        if not _fresh(conn, p.session_id):
-            raise Problem(403, "login_required", "Melde dich neu an, um einen Key anzulegen. Die Anmeldung darf "
-                                                 "höchstens 10 Minuten alt sein.")
+        require_fresh_login(conn, p.session_id)
         if not body.rights <= set(_allowed(conn, p.member_id)):
             raise Problem(403, "right_not_granted", "Dieses Recht gibt dir der Verein nicht frei. Wende dich an die "
                                                     "Vereins-Admins.")

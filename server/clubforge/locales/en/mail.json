@@ -23,5 +23,6 @@
   "goodbye_body": "Your account in the app is now deleted. Your name, profile and addresses have been removed. This does not affect your membership of the club. If you want to use the app again, please contact the club.",
   "deletion_started_title": "App account deleted, can be restored until {day}",
   "deletion_started_body": "Your app account was deleted ({when}). You are signed out on all devices. Until {day} you can bring it back: sign in in the app or at {url} and choose “Restore account”. After that it is deleted for good. Wasn't this you? Then restore the account and tell the club.",
-  "forced_key": "Emails about a new key protect your account and cannot be unsubscribed."
+  "forced_key": "Emails about a new key protect your account and cannot be unsubscribed.",
+  "forced_identity": "Emails about sign-in methods being added or removed protect your account and cannot be unsubscribed."
 }

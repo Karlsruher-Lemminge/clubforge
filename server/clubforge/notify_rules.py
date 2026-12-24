@@ -128,6 +128,9 @@ RULES: list[Rule] = [
     Rule("personal_key_created", "Neuer Key für den Zugriff durch Programme", "Verein", ("PersonalKeyCreated",),
          mail=True, bell=True, mail_forced=True, to_actor=True,
          hint="Die Mail kommt immer, auch wenn Mails abgeschaltet sind", recipients=r.personal_key_created),
+    Rule("identity_changed", "Anmeldeweg verknüpft oder entfernt", "Verein", ("IdentityLinked", "IdentityUnlinked"),
+         mail=True, bell=True, mail_forced=True, to_actor=True,
+         hint="Die Mail kommt immer, auch wenn Mails abgeschaltet sind", recipients=r.identity_changed),
 ]
 
 # Vorbereitet, ohne Empfänger-Funktion: die zugehörigen Funktionen gibt es noch nicht.

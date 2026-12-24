@@ -140,11 +140,14 @@ def _member_lang(member_id: UUID) -> str:
 FORCED_TEXT = ("Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert, gehen an alle in der Zielgruppe "
                "und lassen sich nicht abbestellen.")
 FORCED_KEY = "Mails über einen neuen Key schützen dein Konto und lassen sich nicht abbestellen."
+FORCED_IDENTITY = "Mails über neue und entfernte Anmeldewege schützen dein Konto und lassen sich nicht abbestellen."
 
 
 def _forced(key: str, locale: str | None) -> str:
     if key == "personal_key_created":
         return t(locale, "mail.forced_key", FORCED_KEY)
+    if key == "identity_changed":
+        return t(locale, "mail.forced_identity", FORCED_IDENTITY)
     return t(locale, "mail.forced", FORCED_TEXT)
 
 

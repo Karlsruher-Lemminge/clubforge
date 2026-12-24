@@ -353,13 +353,14 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
   bis dahin lässt sie sich unter Ich › Plugins widerrufen. `MemberDeactivated`, `MemberAnonymized`, `ConsentRevoked` und
   `ExtensionDeleted` gehen weiter an den Dienst.
   Karten und Sammlungen mit `sync: true` liegen auch auf den Geräten von Mitgliedern ohne Freigabe, die App blendet sie dort
-  nur aus: Vertrauliches gehört in Sammlungen mit `sync: false`. „Öffentlich“ geht nur mit „Alle“ (`422 public_restricted`).
+  nur aus: Vertrauliches gehört in Sammlungen mit `sync: false`. Dafür nennt `GET /api/v1/plugins/off` jedem Mitglied die
+  Kurznamen aller abgeschalteten und ihm nicht freigegebenen Plugins, sonst nichts über sie. „Öffentlich“ geht nur mit „Alle“ (`422 public_restricted`).
 - **`visible_to` einer Seite** prüft auch der Server: Wer sie nicht sehen darf, kann sie nicht öffnen und bekommt für sie kein Token
   (`404 page_not_found`). Daten schützt es nicht, das tun die Rechte der Sammlung und der Dienst anhand der Rollen im Token.
 - **Entfernen** löscht die Daten des Plugins sofort. Das Konto verschwindet, sobald der Dienst `PluginUninstalled` bekommen hat
   oder die Versuche erschöpft sind.
 - **Ohne Identität** (`identity: none`): Ein ausgegebener Zugang gilt beim Dienst bis zu zwei Stunden weiter, auch nach einer
-  App-Sperre, und lässt sich so lange weitergeben. Öffentlich geschaltet kann jede Person mit dem Link schreiben.
+  App-Sperre oder dem Entzug der Freigabe, und lässt sich so lange weitergeben. Öffentlich geschaltet kann jede Person mit dem Link schreiben.
 
 ## Beispiel
 

@@ -28,7 +28,6 @@
     "full": "Du hast schon {max} Keys. Widerrufe zuerst einen, den du nicht mehr brauchst."
   },
   "login": {
-    "title": "Neu anmelden",
     "body": "Für einen neuen Key muss deine Anmeldung höchstens 10 Minuten alt sein. Danach geht es hier weiter."
   },
   "shown": "Kopiere den Key jetzt. Er erscheint nur dieses eine Mal.",

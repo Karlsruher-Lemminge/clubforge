@@ -16,9 +16,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   für Programme je Recht fest, wer das darf, und können Keys widerrufen. Am Anfang dürfen nur sie lesen. Abrufen lassen
   sich eigene Termine, Termine, Gruppen, Neuigkeiten, Teilnehmende und Mitglieder, nie etwas aus privaten Bereichen
   ([docs/programme.md](docs/programme.md)). Mit eigenem Recht können Programme auch zu- und absagen, Termine anlegen, ändern
-  und absagen und Neuigkeiten entwerfen und veröffentlichen: höchstens 30 Änderungen pro Stunde, und was andere betrifft,
+  und absagen und Neuigkeiten entwerfen und veröffentlichen: höchstens 30 Änderungen und 60 Vorschauen pro Stunde, und was andere betrifft,
   erst nach Vorschau und Bestätigung. Jede Änderung steht mit dem Namen des Keys im Audit-Log.
-- Wer für einen neuen Key eine neue Anmeldung braucht, wird vom Anbieter nach Möglichkeit wirklich neu gefragt.
+- Wer für einen neuen Key eine neue Anmeldung braucht, wird vom Anbieter nach Möglichkeit wirklich neu gefragt. Nennt der
+  Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der.
 - **Assistenten verbinden (MCP):** Mit einem solchen Key nutzen Assistenten wie Claude Code dieselben Funktionen unter `/mcp`. Sie
   bekommen nur angeboten, was der Key gerade darf. Vereins-Admins können Assistenten getrennt von den Keys abschalten.
 - **Chat: Videos** bis 30 Sekunden. Der Vereinsserver wandelt sie um, sodass jedes Gerät sie abspielt, und entfernt den
@@ -35,6 +36,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Geändert
 - Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.
+
+### Sicherheit
+- **Anmeldewege:** Ein weiteres Konto verknüpfen geht nur noch mit einer Anmeldung, die höchstens 10 Minuten alt ist. Über
+  jeden verknüpften oder entfernten Anmeldeweg kommen eine Mail, die sich nicht abbestellen lässt, und ein Eintrag in der
+  Glocke. Das betrifft auch 0.8.0 und älter: Bitte den Server aktualisieren. In Apps bis 0.8.0 erscheint beim Verknüpfen
+  höchstens kurz ein Hinweis; dort hilft es, sich ab- und wieder anzumelden oder die App zu aktualisieren.
+- **Alle Sitzungen beenden** in der Verwaltung widerruft auch die Keys der Person für Programme; der Knopf nennt ihre Zahl.
 
 ### Behoben
 - **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.

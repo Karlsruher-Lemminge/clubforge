@@ -438,6 +438,15 @@
       "other": "{count} offene Sitzungen"
     },
     "endSessions": "Alle Sitzungen beenden",
+    "keys": {
+      "one": "{count} Key für Programme",
+      "other": "{count} Keys für Programme"
+    },
+    "endConfirm": "Wirklich beenden?",
+    "endWithKeys": {
+      "one": "Beenden, auch {count} Key widerrufen",
+      "other": "Beenden, auch {count} Keys widerrufen"
+    },
     "sessionsEnded": "Sitzungen beendet; die Person muss sich neu anmelden.",
     "blockedSince": "App gesperrt seit {day}",
     "blockedSinceReason": "App gesperrt seit {day}: {reason}",
@@ -602,6 +611,7 @@
       "auth_provider_create": "Anmeldeweg angelegt",
       "auth_provider_update": "Anmeldeweg geändert",
       "auth_provider_delete": "Anmeldeweg gelöscht",
+      "member_identity_link": "Konto-Verknüpfung angelegt",
       "member_identity_unlink": "Konto-Verknüpfung entfernt",
       "plugin_upload": "Plugin hochgeladen",
       "plugin_approve": "Plugin freigegeben",
@@ -636,6 +646,7 @@
       "blocked": "gesperrt",
       "reason": "Grund",
       "sessions": "beendete Sitzungen",
+      "keys": "widerrufene Keys",
       "push_devices": "Geräte mit Mitteilungen",
       "members": "Personen mit der Rolle",
       "status": "Status",
@@ -1286,7 +1297,7 @@
     "publicHelp": "Auch ohne Anmeldung erreichbar. Jede Person mit dem Link kann schreiben.",
     "publicConfirm": "Jede Person mit dem Link kann schreiben. Trotzdem öffnen?",
     "publicOpen": "Öffentlich machen",
-    "anonymous": "Dieses Plugin erfährt nie, wer es benutzt. Ein ausgegebener Zugang gilt beim Dienst noch bis zu zwei Stunden, auch nach einer App-Sperre, und lässt sich so lange weitergeben.",
+    "anonymous": "Dieses Plugin erfährt nie, wer es benutzt. Ein ausgegebener Zugang gilt beim Dienst noch bis zu zwei Stunden, auch nach einer App-Sperre oder wenn du die Freigabe entziehst, und lässt sich so lange weitergeben.",
     "anonymousLogs": "Zugriffsprotokolle des Webservers können zeigen, wann welche IP-Adresse einen Zugang geholt hat. Gegenüber dem Betrieb ist die Nutzung deshalb nicht sicher anonym.",
     "publicLate": "Schaltest du „Öffentlich“ wieder aus, gilt ein ausgegebener Zugang beim Dienst noch bis zu zwei Stunden, auch nach einer App-Sperre, und lässt sich so lange weitergeben.",
     "disableLate": "Abschalten wirkt in clubforge sofort. Ein ausgegebener Zugang gilt beim Dienst noch bis zu zwei Stunden, auch nach einer App-Sperre, und lässt sich so lange weitergeben.",

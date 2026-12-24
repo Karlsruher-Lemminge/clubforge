@@ -438,6 +438,15 @@
       "other": "{count} open sessions"
     },
     "endSessions": "End all sessions",
+    "keys": {
+      "one": "{count} key for programs",
+      "other": "{count} keys for programs"
+    },
+    "endConfirm": "Really end them?",
+    "endWithKeys": {
+      "one": "End, and revoke {count} key",
+      "other": "End, and revoke {count} keys"
+    },
     "sessionsEnded": "Sessions ended; they have to sign in again.",
     "blockedSince": "App blocked since {day}",
     "blockedSinceReason": "App blocked since {day}: {reason}",
@@ -602,6 +611,7 @@
       "auth_provider_create": "Sign-in method created",
       "auth_provider_update": "Sign-in method changed",
       "auth_provider_delete": "Sign-in method deleted",
+      "member_identity_link": "Account link added",
       "member_identity_unlink": "Account link removed",
       "plugin_upload": "Plugin uploaded",
       "plugin_approve": "Plugin approved",
@@ -636,6 +646,7 @@
       "blocked": "blocked",
       "reason": "Reason",
       "sessions": "ended sessions",
+      "keys": "revoked keys",
       "push_devices": "Devices with notifications",
       "members": "People with the role",
       "status": "Status",
@@ -1286,7 +1297,7 @@
     "publicHelp": "Reachable without signing in. Everyone with the link can write.",
     "publicConfirm": "Everyone with the link can write. Open it anyway?",
     "publicOpen": "Make public",
-    "anonymous": "This plugin never learns who uses it. An issued access stays valid at the service for up to two hours, even after an app block, and can be passed on during that time.",
+    "anonymous": "This plugin never learns who uses it. An issued access stays valid at the service for up to two hours, even after an app block or when you withdraw access, and can be passed on during that time.",
     "anonymousLogs": "The web server's access logs can show when which IP address fetched an access. Use is therefore not reliably anonymous towards the people running the server.",
     "publicLate": "If you turn “Public” off again, an issued access stays valid at the service for up to two hours, even after an app block, and can be passed on during that time.",
     "disableLate": "Turning it off takes effect in clubforge immediately. An issued access stays valid at the service for up to two hours, even after an app block, and can be passed on during that time.",

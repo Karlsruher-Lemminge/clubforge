@@ -8,15 +8,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAllTerms } from '../../src/club-config';
-import { useClubs } from '../../src/clubs/context';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { KeyRound } from '../../src/ui/icons';
 import { SecretBox, whenText } from '../../src/ui/integrations-admin';
 import { Button, Chip, ConfirmButton, DetailScreen, Loading, Section, Text, TextField } from '../../src/ui/kit';
-import { LoginMethods, useLoginMethods } from '../../src/ui/login-methods';
 import { ChoiceGrid, IconTile, Panel } from '../../src/ui/profile-kit';
+import { SignInAgain } from '../../src/ui/sign-in-again';
 import { useTheme } from '../../src/ui/theme';
 
 interface Key {
@@ -30,6 +29,7 @@ interface Listing {
   enabled: boolean;
   allowed: PersonalRight[];
   fresh: boolean;
+  provider_stale: boolean;
   max: number;
   keys: Key[];
 }
@@ -101,7 +101,7 @@ export default function Programs() {
             ) : secret ? null : data.fresh ? (
               <NewKey allowed={data.allowed} busy={busy} onCreate={create} />
             ) : (
-              <SignInAgain onDone={load} />
+              <SignInAgain testID="key-sign-in" body={tr('personal.login.body')} providerStale={data.provider_stale} onDone={load} />
             )}
             <Section title={tr('personal.keys')} testID="programs-keys">
               {data.keys.length ? null : <Text style={muted}>{tr('personal.none')}</Text>}
@@ -176,41 +176,6 @@ function NewKey({ allowed, busy, onCreate }: { allowed: PersonalRight[]; busy: b
         />
       </View>
       <Button testID="key-create" label={tr('personal.new.create')} disabled={busy || !name.trim() || !rights.length} onPress={() => void onCreate(name.trim(), rights, days)} />
-    </Panel>
-  );
-}
-
-/** Neue Anmeldung, ohne die alte zu beenden: Abmelden löschte die Daten auf dem Gerät. */
-function SignInAgain({ onDone }: { onDone: () => Promise<void> }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const { auth, signedIn } = useSession();
-  const { active } = useClubs();
-  const methods = useLoginMethods(auth.apiBase, active?.manifest ?? null);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <Panel testID="key-sign-in" style={{ gap: 12 }}>
-      <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
-        {tr('personal.login.title')}
-      </Text>
-      <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('personal.login.body')}</Text>
-      {error ? (
-        <Text accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
-          {error}
-        </Text>
-      ) : null}
-      {methods ? (
-        <LoginMethods
-          fresh
-          auth={auth}
-          methods={methods}
-          onError={setError}
-          onToken={async (tok) => {
-            await signedIn(tok); // meldet sich hier jemand anderes an, öffnet das dessen Daten
-            await onDone();
-          }}
-        />
-      ) : null}
     </Panel>
   );
 }

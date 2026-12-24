@@ -84,7 +84,8 @@
     "report_escalated": "Nur für Vereins-Admins",
     "image_pending": "Nur wenn der Verein Bilder und Videos erst nach Freigabe zeigt",
     "news_important": "Die Mail kommt immer, auch wenn Mails abgeschaltet sind",
-    "personal_key_created": "Die Mail kommt immer, auch wenn Mails abgeschaltet sind"
+    "personal_key_created": "Die Mail kommt immer, auch wenn Mails abgeschaltet sind",
+    "identity_changed": "Die Mail kommt immer, auch wenn Mails abgeschaltet sind"
   },
   "event_created": "{event.new} {in}",
   "series_new_occurrence": "{event.new} in einer Serie, die ich verfolge",
@@ -126,5 +127,6 @@
   "problem_report": "Fehlerbericht {member.a.gen} (Vereins-Admins)",
   "data_export_ready": "Datenexport bereit",
   "personal_key_created": "Neuer Key für den Zugriff durch Programme",
+  "identity_changed": "Anmeldeweg verknüpft oder entfernt",
   "plugin_token_expiring": "Zugang eines Plugins läuft ab (Vereins-Admins)"
 }

@@ -31,6 +31,7 @@ const LOGIN_CODES = [
   'identity_taken',
   'method_unavailable',
   'link_expired',
+  'login_required',
   'login_failed',
   'invalid_grant',
   'invalid_code',

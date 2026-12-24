@@ -14,14 +14,14 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import jwt
 from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import text
+from sqlalchemy import Connection, text
 
 from . import keys
 from .config import settings
@@ -38,6 +38,7 @@ SESSION_COOKIE = "__Host-cf_session"
 # Name bis 0.7. 0.8 liest es und schreibt es um, 0.9 nimmt es nicht mehr an; bis dahin gilt der Schutz nur halb.
 LEGACY_SESSION_COOKIE = "cf_session"
 OIDC_COOKIE = "cf_oidc"
+FRESH_LOGIN = timedelta(minutes=10)
 APP_DELETION_GRACE = timedelta(days=30)  # Bedenkzeit, wie lifecycle.ANONYMIZE_AFTER
 IDT_COOKIE = "cf_idt"  # `<weg>|<ID-Token>` als id_token_hint fürs Abmelden beim Anbieter (nur Web, HttpOnly)
 
@@ -74,22 +75,54 @@ def client_info(app_version: Any = None, platform: Any = None, os_major: Any = N
 
 
 def create_session(member_id: UUID, kind: str, device: str | None = None, platform: str | None = None,
-                   app_version: str | None = None, os_major: int | None = None) -> tuple[UUID, str]:
+                   app_version: str | None = None, os_major: int | None = None,
+                   idp_auth_at: datetime | None = None) -> tuple[UUID, str]:
     sid = uuid7()
     token = secrets.token_urlsafe(32)
     now = datetime.now(UTC)
     with tx() as conn:
         conn.execute(
             text("""INSERT INTO session (id, member_id, kind, token_hash, device_name, platform, app_version,
-                                         os_major, expires_at, max_expires_at)
-                    VALUES (:id, :m, :k, :h, :d, :p, :v, :os, :exp, :max)"""),
+                                         os_major, expires_at, max_expires_at, idp_auth_at)
+                    VALUES (:id, :m, :k, :h, :d, :p, :v, :os, :exp, :max, :idp)"""),
             {"id": sid, "m": member_id, "k": kind, "h": _hash(token), "d": device, "p": platform,
              "v": app_version, "os": os_major, "exp": now + timedelta(days=settings.session_idle_days),
-             "max": now + timedelta(days=settings.session_max_days)},
+             "max": now + timedelta(days=settings.session_max_days), "idp": idp_auth_at},
         )
         # erste Anmeldung festhalten (Migration 0047): erst danach sehen andere die Person, wenn der Verein das will
         conn.execute(text("SELECT cf_note_login(:m)"), {"m": member_id})
     return sid, f"{sid}.{token}"
+
+
+def login_age(conn: Connection, session_id: UUID | None) -> Literal["fresh", "session", "provider"]:
+    """Ist die Anmeldung frisch genug für etwas, das den Zugang dauerhaft erweitert (Key, Anmeldeweg)?
+
+    Die Sitzung muss noch gelten und höchstens zehn Minuten alt sein; Verlängern zählt nicht. Hat der Anbieter gesagt,
+    wann er die Person selbst angemeldet hat (`auth_time`), darf auch das höchstens zehn Minuten her sein, sonst
+    `provider`. Sagt er nichts, zählt nur die Sitzung: Dann genügt an einem offenen Gerät eine noch laufende Sitzung
+    beim Anbieter. Der Link per Mail hat kein `auth_time`."""
+    s = conn.execute(text("""SELECT created_at > now() - :max AS session,
+                                    coalesce(idp_auth_at > now() - :max, true) AS provider
+                             FROM session WHERE id = :s AND revoked_at IS NULL"""),
+                     {"s": session_id, "max": FRESH_LOGIN}).one_or_none()
+    if s is None or not s.session:
+        return "session"
+    return "fresh" if s.provider else "provider"
+
+
+def fresh_login(conn: Connection, session_id: UUID | None) -> bool:
+    return login_age(conn, session_id) == "fresh"
+
+
+def require_fresh_login(conn: Connection, session_id: UUID | None) -> None:
+    """Bei Abläufen mit mehreren Schritten beim Start und beim Abschluss aufrufen."""
+    age = login_age(conn, session_id)
+    if age == "session":
+        raise Problem(403, "login_required",
+                      "Melde dich dafür neu an. Die Anmeldung darf höchstens 10 Minuten alt sein.")
+    if age == "provider":
+        raise Problem(403, "login_required", "Dein Anbieter hat dich nicht neu anmelden lassen. Melde dich dort ab und "
+                                             "danach hier neu an, oder nimm den Link per Mail.")
 
 
 @dataclass(frozen=True)
