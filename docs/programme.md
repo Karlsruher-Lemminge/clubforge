@@ -22,8 +22,9 @@ Kontoauswahl.
 
 - Sagt der Anbieter, wann er die Person zuletzt selbst angemeldet hat (`auth_time`), prüft clubforge auch das: Beides darf
   höchstens 10 Minuten her sein. Hat er nicht neu gefragt, hilft es, sich dort abzumelden oder den Link per Mail zu nehmen.
-- Sagt er es nicht, zählt nur die Anmeldung bei clubforge. An einem fremden, offenen Gerät schützt das dann nur so weit wie
-  die Sitzung beim Anbieter.
+- Sagt er es nicht, zählt nur eine Anmeldung, bei der clubforge um neues Fragen gebeten hat, also die über **Neu anmelden**
+  an dieser Stelle. Ob der Anbieter der Bitte gefolgt ist, bleibt dann offen: An einem fremden, offenen Gerät schützt das nur
+  so weit wie die Sitzung beim Anbieter ([Einzelheiten](betrieb/anmeldung.md)).
 
 Dieselbe Regel gilt, wenn jemand unter Ich › Anmeldewege ein weiteres Konto verknüpft.
 

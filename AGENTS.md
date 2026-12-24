@@ -358,7 +358,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   (Konflikt auflösen), die Person selbst `login` (Ich › Anmeldewege).
 - Was den Zugang dauerhaft erweitert (Key, Anmeldeweg verknüpfen), ruft `auth.require_fresh_login(conn, session_id)` auf, bei
   mehreren Schritten beim Start und beim Abschluss; nicht selbst nachbauen. In der App führt `ui/sign-in-again.tsx` durch
-  die neue Anmeldung. `session.idp_auth_at` ist das `auth_time` des Anbieters (Migration `0064`).
+  die neue Anmeldung. `session.idp_auth_at` ist das `auth_time` des Anbieters (Migration `0064`),
+  `auth.IDP_AUTH_UNKNOWN`, wenn er keins nennt und keine neue Anmeldung verlangt war (`fresh`, steht im Flow-Cookie).
 - Was ohne Sitzung weiter gilt (Key), ruft vor dem Anlegen zusätzlich `auth.hold_account(conn, session_id)` auf: Sperre,
   Austritt, Konto-Löschung und „Alle Sitzungen beenden“ warten dann auf die Transaktion und beenden auch das Neue.
 - Link per Mail (`login_email.py`): `/auth/email/start` antwortet immer gleich (`202`), Grenzen zählen jede Anfrage
