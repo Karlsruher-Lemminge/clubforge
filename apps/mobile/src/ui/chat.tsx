@@ -784,7 +784,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           {tr(`chat.jump.${jump}`)}
         </Muted>
       ) : null}
-      {browsing ? <ChatImages list={imageList} conversationId={conversationId} older={older} attachments={attachments} blocked={blockedIds} reported={reported} revealed={shown} goTo={goTo} /> : null}
+      {browsing ? <ChatImages key={conversationId} list={imageList} conversationId={conversationId} older={older} attachments={attachments} blocked={blockedIds} reported={reported} revealed={shown} goTo={goTo} /> : null}
       <ImageListContext.Provider value={imageList}>
         <FlatList
           ref={list}
