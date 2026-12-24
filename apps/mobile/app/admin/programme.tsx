@@ -52,6 +52,7 @@ export default function ProgramsAdmin() {
   const save = async (right: PersonalRight, access: Access) => {
     const stored = await a.wrap(() => auth.apiSend<Access>('PUT', `${BASE}/grants/${right}`, access), tr('personal.admin.saved'));
     if (stored) setData((d) => d && { ...d, grants: { ...d.grants, [right]: stored } });
+    return !!stored;
   };
   const revoke = async (id: string) => {
     await a.wrap(() => auth.apiSend('DELETE', `${BASE}/keys/${id}`), tr('personal.admin.revoked'));
@@ -103,23 +104,28 @@ export default function ProgramsAdmin() {
   );
 }
 
-/** Ein Recht: gespeicherter Stand mit Auswahl; „Speichern“ erscheint erst nach einer Änderung. */
-function Grant({ right, stored, busy, onSave }: { right: PersonalRight; stored: Access; busy: boolean; onSave: (a: Access) => Promise<void> }) {
+/** Ein Recht: zugeklappt nur, wer es nutzen darf. Vier offene Auswahlen wären in einem Verein mit vielen Gruppen unlesbar. */
+function Grant({ right, stored, busy, onSave }: { right: PersonalRight; stored: Access; busy: boolean; onSave: (a: Access) => Promise<boolean> }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const terms = useAllTerms();
   const [draft, setDraft] = useState(stored);
+  const [open, setOpen] = useState(false);
   useEffect(() => setDraft(stored), [stored]);
   return (
     <Section title={tr(`personal.right.${right}`)} testID={`grant-${right}`}>
       <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr(`personal.rightHelp.${right}`, { events: terms.event.other, groups: terms.group.other })}</Text>
-      <AccessPicker testID={`grant-${right}-picker`} value={draft} onChange={setDraft} />
-      {draft === stored ? null : (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button testID={`grant-${right}-save`} label={tr('personal.admin.save')} disabled={busy} onPress={() => void onSave(draft)} />
-          <Button kind="ghost" label={tr('common.cancel')} disabled={busy} onPress={() => setDraft(stored)} />
-        </View>
-      )}
+      <AccessPicker testID={`grant-${right}-picker`} value={draft} onChange={setDraft} closed={!open} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {open ? (
+          <>
+            <Button testID={`grant-${right}-save`} label={tr('personal.admin.save')} disabled={busy || draft === stored} onPress={() => void onSave(draft).then((ok) => ok && setOpen(false))} />
+            <Button kind="ghost" label={tr('common.cancel')} disabled={busy} onPress={() => (setDraft(stored), setOpen(false))} />
+          </>
+        ) : (
+          <Button testID={`grant-${right}-edit`} kind="secondary" label={tr('personal.admin.edit')} a11yLabel={`${tr('personal.admin.edit')}: ${tr(`personal.right.${right}`)}`} onPress={() => setOpen(true)} />
+        )}
+      </View>
     </Section>
   );
 }

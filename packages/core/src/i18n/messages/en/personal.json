@@ -12,8 +12,8 @@
     "publish": "Publish news"
   },
   "rightHelp": {
-    "read": "{events}, {groups} and news you can see",
-    "write": "Respond, create {events} and drafts, as far as you may",
+    "read": "Visible {events}, {groups} and news",
+    "write": "Respond, create {events} and drafts, within one’s own permissions",
     "people": "Names in the directory and in participant lists, no contact details",
     "publish": "Publish your own drafts, never as “Important”"
   },
@@ -44,6 +44,7 @@
     "subtitle": "Members connect their own programs and assistants with a key. For each permission you decide who may do so.",
     "off": "The module is off and all keys are paused. You can already set the permissions.",
     "provider": "Whatever an assistant reads is processed by its provider. Private areas always stay out. Anyone who loses a permission can no longer use it from the next request on.",
+    "edit": "Change",
     "save": "Save",
     "saved": "Permission saved",
     "keys": "Members’ keys",

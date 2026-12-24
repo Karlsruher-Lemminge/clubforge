@@ -155,7 +155,7 @@ function NewKey({ allowed, busy, onCreate }: { allowed: PersonalRight[]; busy: b
         {tr('personal.new.title')}
       </Text>
       <Text style={{ fontSize: FS.md - 1, color: t.muted, lineHeight: 21 }}>{tr('personal.warning')}</Text>
-      <TextField testID="key-name" label={tr('personal.new.name')} placeholder={tr('personal.new.namePlaceholder')} value={name} onChangeText={setName} maxLength={60} />
+      <TextField testID="key-name" label={tr('personal.new.name')} placeholder={tr('personal.new.namePlaceholder')} value={name} onChangeText={setName} maxLength={60} style={{ backgroundColor: t.bg }} />
       <View style={{ gap: 8 }}>
         <Text style={label}>{tr('personal.new.rights')}</Text>
         {PERSONAL_RIGHTS.filter((r) => allowed.includes(r)).map((r) => (

@@ -497,5 +497,9 @@
   "Dieser Key wurde widerrufen": "This key has been revoked",
   "Melde dich neu an, um einen Key anzulegen. Die Anmeldung darf höchstens 10 Minuten alt sein.": "Sign in again to create a key. The sign-in must be no more than 10 minutes old.",
   "Dieses Recht gibt dir der Verein nicht frei. Wende dich an die Vereins-Admins.": "The club has not granted you this permission. Please contact the club admins.",
-  "Höchstens 10 Keys je Person. Widerrufe zuerst einen, den du nicht mehr brauchst.": "At most 10 keys per person. First revoke one you no longer need."
+  "Höchstens 10 Keys je Person. Widerrufe zuerst einen, den du nicht mehr brauchst.": "At most 10 keys per person. First revoke one you no longer need.",
+  "Der Zeitraum darf höchstens 92 Tage lang sein und nicht vor seinem Anfang enden.": "The date range may be at most 92 days long and must not end before it starts.",
+  "Diesen Termin gibt es hier nicht. Private Termine stehen nur in der App.": "This event does not exist here. Private events are only in the app.",
+  "Die Teilnehmerliste sehen bei diesem Termin nur Verantwortliche.": "Only the people responsible can see the participant list of this event.",
+  "Diese Neuigkeit gibt es hier nicht. Private stehen nur in der App.": "This news post does not exist here. Private ones are only in the app."
 }

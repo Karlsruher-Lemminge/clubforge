@@ -19,7 +19,8 @@ export const Q_OPEN_GROUPS = `SELECT id, name FROM rudel WHERE kind <> 'all_memb
 
 type Row = { id: string; name: string };
 
-export function AccessPicker({ value, onChange, testID }: { value: Access; onChange: (a: Access) => void; testID: string }) {
+/** `closed` zeigt nur die Zusammenfassung, für Seiten mit mehreren Freigaben. */
+export function AccessPicker({ value, onChange, testID, closed }: { value: Access; onChange: (a: Access) => void; testID: string; closed?: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -32,12 +33,14 @@ export function AccessPicker({ value, onChange, testID }: { value: Access; onCha
   const label = (text: string) => <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{text}</Text>;
   return (
     <View testID={testID} style={{ gap: 12 }}>
-      <View style={styles.row}>
-        {/* die Auswahl bleibt stehen, falls „Alle“ ein Versehen war; der Server verwirft sie beim Speichern */}
-        <Chip testID={`${testID}-everyone`} label={tr('admin.access.everyone')} selected={value.everyone} onPress={() => onChange({ ...value, everyone: true })} />
-        <Chip testID={`${testID}-selection`} label={tr('admin.access.selection')} selected={!value.everyone} onPress={() => onChange({ ...value, everyone: false })} />
-      </View>
-      {value.everyone ? null : (
+      {closed ? null : (
+        <View style={styles.row}>
+          {/* die Auswahl bleibt stehen, falls „Alle“ ein Versehen war; der Server verwirft sie beim Speichern */}
+          <Chip testID={`${testID}-everyone`} label={tr('admin.access.everyone')} selected={value.everyone} onPress={() => onChange({ ...value, everyone: true })} />
+          <Chip testID={`${testID}-selection`} label={tr('admin.access.selection')} selected={!value.everyone} onPress={() => onChange({ ...value, everyone: false })} />
+        </View>
+      )}
+      {closed || value.everyone ? null : (
         <>
           <View style={{ gap: 6 }}>
             {label(tr('admin.structure.roles'))}

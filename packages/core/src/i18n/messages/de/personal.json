@@ -12,8 +12,8 @@
     "publish": "Neuigkeiten veröffentlichen"
   },
   "rightHelp": {
-    "read": "{events}, {groups} und Neuigkeiten, die du siehst",
-    "write": "Zu- und absagen, {events} und Entwürfe anlegen, soweit du es darfst",
+    "read": "Sichtbare {events}, {groups} und Neuigkeiten",
+    "write": "Zu- und absagen, {events} und Entwürfe anlegen, mit den eigenen Rechten",
     "people": "Namen im Verzeichnis und in Teilnehmerlisten, keine Kontaktdaten",
     "publish": "Eigene Entwürfe veröffentlichen, nie als „Wichtig“"
   },
@@ -44,6 +44,7 @@
     "subtitle": "Mitglieder verbinden eigene Programme und Assistenten mit einem Key. Je Recht legst du fest, wer das darf.",
     "off": "Das Modul ist aus, alle Keys ruhen. Die Freigaben kannst du schon vorher einstellen.",
     "provider": "Was ein Assistent liest, verarbeitet sein Anbieter. Private Bereiche bleiben immer draußen. Wer ein Recht verliert, kann es ab der nächsten Anfrage nicht mehr nutzen.",
+    "edit": "Ändern",
     "save": "Speichern",
     "saved": "Freigabe gespeichert",
     "keys": "Keys der Mitglieder",

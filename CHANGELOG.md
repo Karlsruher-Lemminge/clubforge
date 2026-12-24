@@ -10,7 +10,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Zugriff für Programme** (Modul, standardmäßig aus): Mitglieder legen unter Ich › Zugriff für Programme Keys an, mit
   denen eigene Programme in ihrem Namen auf den Verein zugreifen. Ein Key gilt 30, 90 oder 365 Tage, erscheint nur einmal
   und lässt sich jederzeit widerrufen; über jeden neuen kommt eine Mail. Vereins-Admins legen unter Verwaltung › Zugriff
-  für Programme je Recht fest, wer das darf, und können Keys widerrufen. Am Anfang dürfen nur sie lesen.
+  für Programme je Recht fest, wer das darf, und können Keys widerrufen. Am Anfang dürfen nur sie lesen. Abrufen lassen
+  sich eigene Termine, Termine, Gruppen, Neuigkeiten, Teilnehmende und Mitglieder, nie etwas aus privaten Bereichen
+  ([docs/programme.md](docs/programme.md)).
 
 ## [0.8.0] - 2026-12-24
 
