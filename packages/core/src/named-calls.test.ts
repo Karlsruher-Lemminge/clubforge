@@ -55,6 +55,14 @@ it('kein roher Aufruf ohne die gezeigte Person', () => {
   expect([...new Set(unnamed)].sort()).toEqual([...OPEN].sort());
 });
 
+/** `fetch` meldet keinen Fortschritt, deshalb laden Videos über XMLHttpRequest hoch: die Funktion um den Aufruf. */
+const xhrs = (src: string): string[] => src.split(/^(?=export |function |async function )/m).filter((part) => part.includes('new XMLHttpRequest('));
+
+it('auch XMLHttpRequest nennt die Person', () => {
+  const found = ['app', 'src'].flatMap((d) => files(join(APP, d)).flatMap((f) => xhrs(readFileSync(f, 'utf8')).map((part) => ({ file: relative(APP, f), named: NAMED.test(part) }))));
+  expect(found).toEqual([{ file: 'src/files.ts', named: true }]);
+});
+
 it('erkennt einen neuen Aufruf ohne Person', () => {
   const found = calls("await fetchJson<{ a: string }>(`${x}/api/v1/me`, { headers: { a: 'b' } }); fetch(url, { headers: await auth.headers() })");
   expect(found.map((c) => [c.first, NAMED.test(c.all)])).toEqual([

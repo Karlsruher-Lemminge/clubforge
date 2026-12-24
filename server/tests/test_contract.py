@@ -18,7 +18,7 @@ import yaml
 from sqlalchemy import text
 
 from clubforge import club_config
-from clubforge.authz import HELD_COLUMNS, Dataset, Visibility
+from clubforge.authz import HELD_COLUMNS, HELD_VIDEO_COLUMNS, Dataset, Visibility
 from clubforge.ids import stable
 
 from .conftest import PERSONAS, POWERSYNC, token_for
@@ -297,7 +297,9 @@ def test_held_images_sync_without_file(vis):
         assert str(waits) in got, m
         for i, row in got.items():
             held = vis.attachment_held(UUID(i))
-            assert held == (set(row) <= HELD_COLUMNS), (m, i, sorted(row))
+            known = {k for k, v in row.items() if v is not None}  # bei Bildern kommen die Spalten der Videos leer an
+            allowed = HELD_COLUMNS | (HELD_VIDEO_COLUMNS if row["kind"] == "video" else set())
+            assert held == (known <= allowed), (m, i, sorted(known))
             assert held or row["file_id"], (m, i)
 
 

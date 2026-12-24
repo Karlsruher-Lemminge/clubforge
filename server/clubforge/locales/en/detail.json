@@ -69,5 +69,6 @@
   "plugin_person_quota": "You already have {max} entries in this plugin, which is the limit per person. Delete entries you no longer need (some still count for 30 days afterwards).",
   "plugin_person_quota_role": "You already have {max} entries in this plugin, which is the limit per person. Delete entries you no longer need (some still count for 30 days afterwards) or ask a club admin for a role in the plugin.",
   "plugin_owner_quota": "At most {max} records in the same place",
-  "plugin_sync_fixed": "These collections are already on members' devices and cannot be switched to sync: false: {names}. Please add a new collection instead"
+  "plugin_sync_fixed": "These collections are already on members' devices and cannot be switched to sync: false: {names}. Please add a new collection instead",
+  "video_mb": "Videos can be at most {max} MB"
 }

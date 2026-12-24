@@ -26,6 +26,8 @@
   "Dafür fehlt dir die Berechtigung": "You do not have permission for that",
   "Dafür fehlt noch deine Zustimmung": "This still needs your consent",
   "Das Bild ist ausgeblendet und wird geprüft. Entfernen lässt es sich nur in der Prüfansicht unter „Meldungen“.": "The image is hidden and under review. You can only remove it in the review view under “Reports”.",
+  "Das Video ist ausgeblendet und wird geprüft. Entfernen lässt es sich nur in der Prüfansicht unter „Meldungen“.": "The video is hidden and under review. You can only remove it in the review view under “Reports”.",
+  "Das Video wird noch umgewandelt. Freigeben lässt es sich danach.": "The video is still being converted. You can approve it afterwards.",
   "Das Bild ist beschädigt": "The image is damaged",
   "Das Bild lässt sich nicht lesen": "The image cannot be read",
   "Das Ende liegt in der Vergangenheit": "The end is in the past",
@@ -490,5 +492,10 @@
   "Das Plugin nennt eine neue Adresse für den Dienst. Bitte die bisherige oder die neue wählen": "The plugin names a new address for its service. Please choose the current or the new one",
   "Dieses Plugin ist abgeschaltet": "This plugin is switched off",
   "Mit den erteilten Rechten geht es nicht ohne Beschränkung": "The granted permissions require the restriction",
-  "Eine Auswahl gibt es nur mit Beschränkung": "A selection only works with the restriction"
+  "Eine Auswahl gibt es nur mit Beschränkung": "A selection only works with the restriction",
+  "Das Video ist noch nicht umgewandelt oder ließ sich nicht umwandeln": "The video has not been converted yet or could not be converted",
+  "Der Upload wurde abgebrochen": "The upload was cancelled",
+  "Die Größe der Datei fehlt": "The file size is missing",
+  "Dieses Videoformat geht nicht, erlaubt sind MP4, MOV, MKV und WebM": "This video format is not supported, allowed are MP4, MOV, MKV and WebM",
+  "Videos gibt es nur im Chat": "Videos are only available in chats"
 }

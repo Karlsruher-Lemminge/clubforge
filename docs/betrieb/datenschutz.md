@@ -157,7 +157,7 @@ Gruppen-Admins, die die Anwesenheit selbst nicht lesen (derzeit nur über die AP
 
 ## Anhänge
 
-Fotos, Dokumente und GPX-Strecken liegen im **Object Storage des Vereins** ([Anhänge](anhaenge.md)), nicht beim Anbieter der App.
+Fotos, Videos, Dokumente und GPX-Strecken liegen im **Object Storage des Vereins** ([Anhänge](anhaenge.md)), nicht beim Anbieter der App.
 Der Anbieter des Speichers ist Auftragsverarbeiter: AVV abschließen (siehe oben), Standort in der EU, Bucket privat. Die
 Dateien sind nicht Ende-zu-Ende-verschlüsselt; wer Zugang zum Bucket und zur `.env` hat, kann sie lesen. Die Backups des Vereinsservers
 enthalten nur die Metadaten, nicht die Dateien ([Backups](backups.md#anhänge-im-object-storage)).
@@ -166,12 +166,15 @@ Der Server bereinigt Anhänge vor dem Speichern:
 
 - **Bilder** werden von EXIF- und GPS-Angaben befreit (Aufnahmeort, Zeit, Gerät). Das gilt auch in Originalgröße: Der
   Server kodiert das Bild neu, nur Farbprofil und Drehung bleiben. Das Original wird mit dem Bild gelöscht.
+- **Videos** im Chat (Modul „Videos“, standardmäßig aus) wandelt der Vereinsserver selbst um, kein fremder Dienst. Aufnahmeort,
+  Zeit und Gerät fallen dabei weg; die hochgeladene Datei wird nach dem Umwandeln gelöscht.
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
 
-**Gemeldete Bilder** sind ab der ersten Meldung für alle ausgeblendet, bis die Moderation entscheidet; sehen können sie dann nur die
-Person, die sie hochgeladen hat, und die Prüfenden. Schaltet der Verein „Bilder erst nach Freigabe zeigen“ ein (Verwaltung ›
-Meldungen), gilt dasselbe für neue Bilder in Kanälen, Neuigkeiten, Terminen und Profilen. Auf andere Geräte geht bis dahin nur
-ein Platzhalter ohne Namen und Datei. Ein vorsignierter S3-Link, der kurz vorher ausgestellt wurde, gilt noch bis zu 5 Minuten.
+**Gemeldete Bilder und Videos** sind ab der ersten Meldung für alle ausgeblendet, bis die Moderation entscheidet; sehen können sie dann nur die
+Person, die sie hochgeladen hat, und die Prüfenden. Schaltet der Verein „Bilder und Videos erst nach Freigabe zeigen“ ein (Verwaltung ›
+Meldungen), gilt dasselbe für neue Bilder und Videos in Kanälen, Neuigkeiten, Terminen und Profilen. Auf andere Geräte geht bis dahin nur
+ein Platzhalter ohne Namen und Datei, bei Videos mit Dauer und Seitenverhältnis. Ein vorsignierter S3-Link, der kurz vorher
+ausgestellt wurde, gilt noch bis zu 5 Minuten, zum Abspielen eines Videos bis zu 15.
 
 Der **Wortfilter** vergleicht Nachrichten, Neuigkeiten, Umfragen und Profiltexte auf dem eigenen Server mit einer Wortliste und
 lehnt Treffer ab. Es gibt keine Auswertung durch Dritte; abgelehnte Texte erscheinen nicht im Audit-Log.

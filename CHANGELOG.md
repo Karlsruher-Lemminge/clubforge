@@ -6,6 +6,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Chat: Videos** bis 30 Sekunden. Der Vereinsserver wandelt sie um, sodass jedes Gerät sie abspielt, und entfernt den
+  Aufnahmeort; bis dahin steht „Video wird umgewandelt“ an der Nachricht. **Standardmäßig aus**: Die Technik richtet
+  erst den Dienst dafür ein ([Anleitung](docs/betrieb/anhaenge.md#videos-im-chat-dienst-video)), dann schalten
+  Vereins-Admins „Videos“ unter Verwaltung › Module ein. Höchstdauer (bis 5 Minuten) und wie viele Videos der Server
+  gleichzeitig umwandelt, stehen unter Verwaltung › Standardwerte. Gemeldete Videos sind wie Bilder ausgeblendet, bis die
+  Moderation entscheidet; auch „erst nach Freigabe zeigen“ gilt für sie. In den Apps für Android und iOS öffnet das Abspielen
+  den Player des Geräts. Wer eine eigene Sync-Konfiguration nutzt, muss die geänderten Abfragen für Anhänge übernehmen.
+- **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.
+
 ## [0.8.0] - 2026-12-24
 
 ### Neu

@@ -50,13 +50,13 @@ export type AllTerms = Record<TermKey, GroupTerms>;
 
 // ---------------------------------------------------------------- Module
 
-export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'attendance';
+export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'attendance' | 'videos';
 /** Reihenfolge der Verwaltung; Name und Erklärung `admin.modules.item.<key>.label|help` im Katalog. */
 export const MODULES: { key: ModuleKey }[] = (
-  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance'] as const
+  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance', 'videos'] as const
 ).map((key) => ({ key }));
 /** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
-export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance'];
+export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance', 'videos'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export type Modules = Record<ModuleKey, boolean>;
 
@@ -141,9 +141,11 @@ export interface ClubConfig {
   moderation?: { image_approval?: boolean };
   /** Speicher je Person in GB für alle Uploads zusammen, gleich welcher Art (Standard: `PERSON_GB.default`) */
   files?: { person_gb?: number };
+  /** Videos im Chat: Höchstdauer und wie viele der Server gleichzeitig umwandelt (Standard: `VIDEO_SECONDS`, `VIDEO_PARALLEL`) */
+  videos?: { max_seconds?: number; parallel?: number };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'videos'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -267,12 +269,13 @@ export function modulesOf(m: ClubManifest | null, cfg: ClubConfig = {}): Modules
   // technisch möglich? Anhänge nur, wenn der Server S3 hat (Manifest `attachments`, nicht in `unavailable`). Bewusst
   // nicht über `modules`: Dort fehlt ein ausgeschaltetes Modul, und Wiedereinschalten soll sofort wirken.
   const capable = (k: ModuleKey) => !(m?.unavailable ?? []).includes(k) && (k !== 'attachments' || !!m?.attachments);
-  return Object.fromEntries(
+  const on = Object.fromEntries(
     MODULE_KEYS.map((k) => {
       const set = cfg.modules?.[k];
       return [k, (set ?? server(k)) && capable(k)];
     }),
   ) as Modules;
+  return { ...on, videos: on.videos && on.attachments };
 }
 
 export const disciplinesOf = (cfg: ClubConfig): Discipline[] => cfg.profile?.disciplines ?? [];
@@ -296,10 +299,17 @@ export const imageApproval = (cfg: ClubConfig): boolean => cfg.moderation?.image
 export const PERSON_GB = { default: 2, min: 1, max: 1000 };
 export const personGb = (cfg: ClubConfig): number => cfg.files?.person_gb ?? PERSON_GB.default;
 /** Eingabe der Verwaltung; null = keine ganze Zahl in den Grenzen */
-export function parsePersonGb(v: string): number | null {
+export function parseWithin(v: string, { min, max }: { min: number; max: number }): number | null {
   const n = /^\d{1,4}$/.test(v.trim()) ? Number(v) : NaN;
-  return n >= PERSON_GB.min && n <= PERSON_GB.max ? n : null;
+  return n >= min && n <= max ? n : null;
 }
+export const parsePersonGb = (v: string): number | null => parseWithin(v, PERSON_GB);
+
+/** Videos im Chat (Server: `club_config.Videos`, gleiche Grenzen) */
+export const VIDEO_SECONDS = { default: 30, min: 10, max: 300 };
+export const VIDEO_PARALLEL = { default: 1, min: 1, max: 4 };
+export const videoSeconds = (cfg: ClubConfig): number => cfg.videos?.max_seconds ?? VIDEO_SECONDS.default;
+export const videoParallel = (cfg: ClubConfig): number => cfg.videos?.parallel ?? VIDEO_PARALLEL.default;
 
 export const DEFAULT_EVENT = { rsvp_deadline_min: null as number | null, waitlist: true, allow_guests: false, reminder_min: 120 };
 

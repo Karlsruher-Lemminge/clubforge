@@ -94,7 +94,7 @@ def _snippet(body: str | None) -> str | None:
 
 def attachment_preview(kinds: list[str], locale: str | None = None) -> str | None:
     """Vorschau einer Nachricht ohne Text (wie `attachmentPreview` in packages/core): „📷 Foto“, „📷 3 Fotos“,
-    „📎 Datei“, „📎 3 Anhänge“. Ohne Sprache bleibt das Deutsche."""
+    „🎬 Video“, „📎 Datei“, „📎 3 Anhänge“. Ohne Sprache bleibt das Deutsche."""
     if not kinds:
         return None
     n = len(kinds)
@@ -102,6 +102,10 @@ def attachment_preview(kinds: list[str], locale: str | None = None) -> str | Non
         if n == 1:
             return _L(locale, "notify.preview_photo", "📷 Foto")
         return _L(locale, "notify.preview_photos", "📷 {count} Fotos", count=n)
+    if all(k == "video" for k in kinds):
+        if n == 1:
+            return _L(locale, "notify.preview_video", "🎬 Video")
+        return _L(locale, "notify.preview_videos", "🎬 {count} Videos", count=n)
     if n == 1:
         return _L(locale, "notify.preview_file", "📎 Datei")
     return _L(locale, "notify.preview_files", "📎 {count} Anhänge", count=n)
@@ -815,9 +819,9 @@ def report_escalated(ctx: Ctx) -> Iterable[Notice]:
 
 
 def image_pending(ctx: Ctx) -> Iterable[Notice]:
-    """Bild wartet auf Freigabe: an alle, die es prüfen, ein Eintrag je Nachricht, Neuigkeit, Termin oder Profil. Ist
-    schon entschieden, gibt es nichts mehr zu melden."""
-    img = ctx.conn.execute(text("""SELECT a.created_by, m.display_name AS author, s.scope, s.rudel_id
+    """Bild oder Video wartet auf Freigabe: an alle, die es prüfen, ein Eintrag je Nachricht, Neuigkeit, Termin oder
+    Profil. Ist schon entschieden, gibt es nichts mehr zu melden."""
+    img = ctx.conn.execute(text("""SELECT a.kind, a.created_by, m.display_name AS author, s.scope, s.rudel_id
                                    FROM attachment a JOIN member m ON m.id = a.created_by
                                    CROSS JOIN LATERAL cf_image_scope(a.id) s
                                    WHERE a.id = :a AND a.review_state = 'pending'"""),
@@ -831,7 +835,9 @@ def image_pending(ctx: Ctx) -> Iterable[Notice]:
     url = f"/rudel/{img.rudel_id}" if img.scope == "rudel" else "/admin/meldungen"
     for m in sorted(to - {img.created_by}, key=str):
         loc = _loc(ctx, m)
-        yield Notice(m, _L(loc, "notify.image_pending", "Bild wartet auf Freigabe"),
+        title = (_L(loc, "notify.video_pending", "Video wartet auf Freigabe") if img.kind == "video"
+                 else _L(loc, "notify.image_pending", "Bild wartet auf Freigabe"))
+        yield Notice(m, title,
                      _L(loc, "notify.image_pending_by", "von {author}", author=img.author), url,
                      bundle=f"image_pending/{ctx.payload['owner_type']}/{ctx.payload['owner_id']}")
 

@@ -172,8 +172,15 @@
         "label": "Anwesenheit",
         "help": "Verantwortliche haken ab, wer beim Termin war. Sehen können das nur sie, Vereins-Admins und die Person selbst",
         "off": "Eingetragene Anwesenheit bleibt bis zum Ende der Frist gespeichert."
+      },
+      "videos": {
+        "label": "Videos",
+        "help": "Kurze Videos im Chat. Der Vereinsserver wandelt sie um, das braucht viel Rechenzeit und Speicher (standardmäßig aus). Höchstdauer unter „Standardwerte“",
+        "off": "Neue Videos sind nicht möglich. Vorhandene bleiben abspielbar."
       }
-    }
+    },
+    "unavailableVideo": "Auf diesem Server nicht verfügbar: Der Dienst zum Umwandeln von Videos läuft nicht. Die Technik kann ihn einrichten.",
+    "needsAttachments": "Braucht das Modul „Anhänge“."
   },
   "legal": {
     "subtitle": "Angaben der öffentlichen Seiten Datenschutz und Konto löschen",
@@ -499,7 +506,7 @@
       "maintenance": "Wartung",
       "notice": "Hinweise",
       "report": "Meldungen",
-      "image": "Bildfreigabe",
+      "image": "Bild- und Videofreigabe",
       "word_filter": "Wortfilter",
       "sanction": "Maßnahmen",
       "rules": "Verhaltensregeln",
@@ -516,8 +523,8 @@
       "app_account": "App-Konten"
     },
     "action": {
-      "image_approve": "Bild freigegeben",
-      "image_reject": "Bild abgelehnt",
+      "image_approve": "Bild oder Video freigegeben",
+      "image_reject": "Bild oder Video abgelehnt",
       "word_filter_update": "Wortfilter geändert",
       "config_set": "Einstellung gespeichert",
       "config_unset": "Einstellung zurückgesetzt",
@@ -820,7 +827,13 @@
     "personGb": "Speicher pro Person in GB",
     "personGbHelp": "Gilt für alles zusammen, was eine Person hochgeladen hat: Bilder, Originale, Dateien, Strecken und Profilbild. Gelöschtes zählt, bis es endgültig entfernt ist. Bei einem kleineren Wert bleiben vorhandene Dateien erhalten, Neues geht erst wieder unter der Grenze.",
     "personGbSaved": "Speicher pro Person: {count} GB.",
-    "personGbInvalid": "Bitte eine ganze Zahl von {min} bis {max} eingeben."
+    "personGbInvalid": "Bitte eine ganze Zahl von {min} bis {max} eingeben.",
+    "videos": "Videos",
+    "videosHelp": "Der Server wandelt jedes Video um. Längere Videos und mehr gleichzeitig brauchen mehr Rechenzeit und Speicher; wie viel der Server dafür hergibt, legt die Technik fest. Videos zählen zum Speicher je Person.",
+    "videoSeconds": "Höchstdauer in Sekunden",
+    "videoParallel": "Gleichzeitig umwandeln",
+    "videoInvalid": "Bitte eine ganze Zahl von {min} bis {max} eingeben.",
+    "videosSaved": "Gespeichert: Videos bis {max} Sekunden"
   },
   "gcal": {
     "subtitle": "{events} automatisch in die Kalender des Vereins übertragen",

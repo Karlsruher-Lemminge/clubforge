@@ -19,7 +19,7 @@ from fastapi import Depends
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator
 from sqlalchemy import Connection, text
 
-from . import authz, club_font
+from . import authz, club_font, videoconv
 from .audit import write as audit_write
 from .config import CUSTOM_FONT, Club, settings
 from .errors import Problem, current_locale, phrase, say
@@ -29,7 +29,7 @@ from .outbox import emit
 from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
-              "search", "legal", "chats", "members", "moderation", "files"]
+              "search", "legal", "chats", "members", "moderation", "files", "videos"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -92,14 +92,15 @@ class Brand(_Strict):
 # ---------------------------------------------------------------- Module
 
 MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical", "integrations",
-           "gcal", "link_previews", "attendance")
+           "gcal", "link_previews", "attendance", "videos")
 MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten", "attachments": "Anhänge",
                 "guests": "Gäste", "direct_messages": "Direktnachrichten", "directory": "Verzeichnis",
                 "ical": "Kalender-Abo", "integrations": "Integrationen", "gcal": "Google-Kalender",
-                "link_previews": "Linkvorschau", "attendance": "Anwesenheit"}
+                "link_previews": "Linkvorschau", "attendance": "Anwesenheit", "videos": "Videos"}
 # Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Integrationen öffnen den Verein nach
-# außen, der Google-Kalender-Abgleich gibt Termine an Google, Anwesenheit ist eine zusätzliche Erhebung über Personen
-DEFAULT_OFF = ("integrations", "gcal", "attendance")
+# außen, der Google-Kalender-Abgleich gibt Termine an Google, Anwesenheit ist eine zusätzliche Erhebung über Personen,
+# Videos brauchen viel Rechenzeit und Speicher
+DEFAULT_OFF = ("integrations", "gcal", "attendance", "videos")
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
                    "direct_messages": ("conversation.create_dm", "conversation.add_participants", "conversation.leave"),
@@ -120,6 +121,7 @@ class Modules(_Strict):
     gcal: bool | None = None
     link_previews: bool | None = None
     attendance: bool | None = None
+    videos: bool | None = None
 
 
 # ---------------------------------------------------------------- Profil, Seiten, Links
@@ -282,10 +284,21 @@ class Files(_Strict):
     person_gb: int | None = Field(default=None, ge=1, le=1000)
 
 
+VIDEO_SECONDS, VIDEO_PARALLEL = 30, 1
+
+
+class Videos(_Strict):
+    # Höchstdauer eines Videos im Chat und wie viele der Server gleichzeitig umwandelt (videos.py); None = Standard.
+    # Mehr als videoconv.MAX_PARALLEL kann der Dienst nicht
+    max_seconds: int | None = Field(default=None, ge=10, le=300)
+    parallel: int | None = Field(default=None, ge=1, le=videoconv.MAX_PARALLEL)
+
+
 CATALOG: dict[str, type[BaseModel]] = {
     "terms": Terms, "brand": Brand, "modules": Modules, "profile": Profile, "info_pages": InfoPages,
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
     "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation, "files": Files,
+    "videos": Videos,
 }
 
 
@@ -312,6 +325,15 @@ def no_mail_until_login(conn: Connection) -> bool:
 def person_gb(cfg: dict[str, dict]) -> int:
     """Speicher je Person in GB (`files.person_gb`)."""
     return (cfg.get("files") or {}).get("person_gb") or PERSON_GB
+
+
+def video_seconds(cfg: dict[str, dict]) -> int:
+    """Höchstdauer eines Videos in Sekunden (`videos.max_seconds`)."""
+    return (cfg.get("videos") or {}).get("max_seconds") or VIDEO_SECONDS
+
+
+def video_parallel(cfg: dict[str, dict]) -> int:
+    return (cfg.get("videos") or {}).get("parallel") or VIDEO_PARALLEL
 
 
 def cached(ttl: float = 5.0) -> dict[str, dict]:
@@ -375,11 +397,20 @@ def _env_modules(club: Club) -> dict[str, bool]:
     return {m: m in listed for m in MODULES}
 
 
+NO_S3, NO_VIDEO = "Kein Speicher für Dateien (S3) eingerichtet", "Der Dienst zum Umwandeln von Videos läuft nicht"
+REASON_KEY = {NO_S3: "errors.no_s3", NO_VIDEO: "errors.no_video"}
+# Ein Modul, das ein anderes braucht: ist jenes aus, ist es auch aus
+REQUIRES = {"videos": "attachments"}
+
+
 def unavailable(s: Any = None) -> dict[str, str]:
-    """Module, die technisch nicht gehen, mit Grund (bleiben aus, auch wenn eingeschaltet). Anhänge brauchen S3."""
+    """Module, die technisch nicht gehen, mit Grund (bleiben aus, auch wenn eingeschaltet). Anhänge brauchen S3, Videos
+    dazu den Dienst `video` (deploy/videos.sh)."""
     out: dict[str, str] = {}
     if not (s or settings).s3.enabled:
-        out["attachments"] = "Kein Speicher für Dateien (S3) eingerichtet"
+        out["attachments"] = out["videos"] = NO_S3
+    elif not videoconv.ready():
+        out["videos"] = NO_VIDEO
     return out
 
 
@@ -389,18 +420,22 @@ def modules(cfg: dict[str, dict], club: Club | None = None) -> dict[str, bool]:
     on.update({k: v for k, v in (cfg.get("modules") or {}).items() if v is not None and k in on})
     for m in unavailable():
         on[m] = False
+    for m, needs in REQUIRES.items():
+        on[m] = on[m] and on[needs]
     return on
 
 
 def require_module(conn: Connection, name: str, *, switch_only: bool = False) -> None:
     """403 `module_disabled`, wenn das Modul aus ist: vom Admin ausgeschaltet oder technisch nicht verfügbar (dann mit
     dem Grund). `switch_only` prüft nur den Schalter; die technische Prüfung macht dann der Aufrufer selbst."""
+    if name in REQUIRES:
+        require_module(conn, REQUIRES[name], switch_only=switch_only)
     cfg = load(conn)
     loc = current_locale()
     label = t(loc, f"modules.{name}", MODULE_LABEL[name])
     if name in unavailable() and not switch_only:
         raw = unavailable()[name]
-        reason = t(loc, "errors.no_s3", raw) if name == "attachments" else raw
+        reason = t(loc, REASON_KEY[raw], raw)
         german = f"„{MODULE_LABEL[name]}“ gibt es auf diesem Server nicht: {raw}"
         raise Problem(403, "module_disabled", say("errors.module_unavailable", german, label=label, reason=reason))
     on = _env_modules(settings.club)

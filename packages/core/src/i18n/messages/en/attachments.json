@@ -62,7 +62,12 @@
     "oneMore": "Only one more attachment fits.",
     "slots": "Only {count} more attachments fit.",
     "uploadFailed": "The upload failed (error {status}).",
-    "camera": "The app needs access to the camera for photos. You can allow that in the settings."
+    "camera": "The app needs access to the camera for photos. You can allow that in the settings.",
+    "videoType": "This video format is not supported. Allowed are MP4, MOV, MKV and WebM.",
+    "videoOff": "Videos are currently turned off in this club.",
+    "videoTooLong": "The video is too long ({duration}, the limit is {max}). Trim it and try again.",
+    "videoTooBig": "The video is too large ({max} MB at most).",
+    "videoTooBigNow": "The video is too large. Trim it and try again."
   },
   "pick": {
     "camera": "Take photo",
@@ -74,5 +79,18 @@
     "drop": "Drop here to attach",
     "photoName": "Photo"
   },
-  "ascent": "{n} m gain"
+  "ascent": "{n} m gain",
+  "video": {
+    "name": "Video",
+    "play": "Play video, {duration}",
+    "open": "Play",
+    "converting": "Converting video …",
+    "convertingHelp": "It will appear here once it is ready.",
+    "afterSend": "will be converted after sending",
+    "failed": "The video could not be converted.",
+    "tooLong": "The video is too long.",
+    "playFailed": "The video cannot be played right now.",
+    "report": "Report video"
+  },
+  "uploadingPercent": "{percent} % uploaded"
 }

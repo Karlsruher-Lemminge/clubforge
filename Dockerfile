@@ -49,7 +49,10 @@ RUN uv sync --frozen --no-dev
 COPY apps/mobile/assets/brand/icon.png clubforge/brand/icon.png
 
 # /pushgw: Volume des Push-Gateways (Compose-Dienst push-gateway), übernimmt beim Anlegen den Eigentümer
-RUN useradd --system --uid 10001 clubforge && mkdir -p /keys /pushgw && chown clubforge /keys /pushgw
+# /video: Austausch zwischen Worker (uid 10001) und Dienst video (uid 10003); das Volume übernimmt die Rechte. Ohne
+# Sticky-Bit, weil jede Seite die Dateien der anderen löscht
+RUN useradd --system --uid 10001 clubforge && mkdir -p /keys /pushgw /video && chown clubforge /keys /pushgw \
+    && chmod 0777 /video
 USER clubforge
 
 # Version und Commit-Kurz-ID des Builds (CI: --build-arg; ohne Angabe gilt VERSION aus dem Quelltext)
@@ -57,8 +60,15 @@ ARG CF_VERSION=
 ARG CF_BUILD=
 ENV CF_VERSION=$CF_VERSION CF_BUILD=$CF_BUILD
 
-# Server-Tests (Compose-Dienst tests): Laufzeit-Server plus Gruppe dev. Der uv-Cache liegt nur im Build-Cache.
-FROM server AS test
+# Umwandeln von Videos (Compose-Dienst video, Profil video; Tag `…-video`): Server plus ffmpeg. Eigenes Image, weil ffmpeg
+# mit seinen Bibliotheken rund 430 MB braucht und die meisten Vereine ohne Videos auskommen.
+FROM server AS video
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+USER clubforge
+
+# Server-Tests (Compose-Dienst tests): Server mit ffmpeg plus Gruppe dev. Der uv-Cache liegt nur im Build-Cache.
+FROM video AS test
 USER root
 RUN --mount=type=cache,id=clubforge-uv,target=/uv-cache env -u UV_NO_CACHE UV_CACHE_DIR=/uv-cache uv sync --frozen
 USER clubforge

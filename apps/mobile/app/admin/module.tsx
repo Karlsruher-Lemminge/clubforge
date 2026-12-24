@@ -26,9 +26,11 @@ export default function AdminModules() {
   const on = useModules();
   const { active } = useClubs();
   const a = useAdminAction();
-  // Was der Server technisch nicht kann, meldet das Manifest in `unavailable` (Anhänge ohne Dateispeicher, S3)
+  // Was der Server technisch nicht kann, meldet das Manifest in `unavailable` (Anhänge ohne Dateispeicher, S3; Videos
+  // zusätzlich ohne den Dienst, der sie umwandelt)
   const missing = active?.manifest?.unavailable ?? [];
   const unavailable = (k: ModuleKey) => missing.includes(k) || (k === 'attachments' && active?.manifest?.attachments === false);
+  const note = (k: ModuleKey) => tr(k === 'videos' && !unavailable('attachments') ? 'admin.modules.unavailableVideo' : 'admin.modules.unavailableNote');
   const toggle = (k: ModuleKey, v: boolean) => void a.save('modules', { ...cfg.modules, [k]: v }, v ? tr('admin.enabledDone') : tr('admin.disabledDone'));
   return (
     <AdminPage testID="admin-modules" title={tr('admin.home.modules')} subtitle={tr('admin.modules.subtitle')} action={a}>
@@ -39,6 +41,7 @@ export default function AdminModules() {
           const help = tr(`admin.modules.item.${m.key}.help`);
           const off = unavailable(m.key);
           const value = !off && on[m.key];
+          const waits = !off && m.key === 'videos' && !on.attachments; // ohne Anhänge wirkt der Schalter nicht
           return (
             <View key={m.key} testID={`module-row-${m.key}`} style={[{ paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, backgroundColor: t.surface, gap: 10, opacity: off ? 0.85 : 1 }, calm && { backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: t.divider }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -55,8 +58,8 @@ export default function AdminModules() {
                   testID={`module-${m.key}`}
                   accessibilityLabel={label}
                   value={value}
-                  disabled={off}
-                  onValueChange={(v) => (off || a.busy ? undefined : toggle(m.key, v))}
+                  disabled={off || waits}
+                  onValueChange={(v) => (off || waits || a.busy ? undefined : toggle(m.key, v))}
                   trackColor={{ true: onFill(t).bg, false: t.border }}
                   thumbColor={t.dark ? (value ? t.bg : t.text) : t.surface}
                   // react-native-web nimmt für „an“ einen eigenen Knopf (Vorgabe Türkis, nicht aus dem Theme)
@@ -64,7 +67,9 @@ export default function AdminModules() {
                 />
               </View>
               {off ? (
-                <Text style={{ fontSize: FS.sm, color: t.signal, lineHeight: 20 }}>{tr('admin.modules.unavailableNote')}</Text>
+                <Text style={{ fontSize: FS.sm, color: t.signal, lineHeight: 20 }}>{note(m.key)}</Text>
+              ) : waits ? (
+                <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{tr('admin.modules.needsAttachments')}</Text>
               ) : !value ? (
                 <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 20 }}>{tr(`admin.modules.item.${m.key}.off`)}</Text>
               ) : null}
