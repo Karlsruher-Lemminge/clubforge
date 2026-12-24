@@ -74,7 +74,7 @@ test('Verwaltung: Videos sind aus, Ada schaltet sie ein und stellt die Höchstda
   await ctx.close();
 });
 
-test('Chat: Tom schickt ein Video, nach dem Umwandeln spielt Mia es ab und meldet es', async ({ browser }) => {
+test('Chat: Tom schickt ein Video, Mia spielt es ab und meldet es; ausgeblendet für andere, nicht für Tom', async ({ browser }) => {
   const stamp = Date.now();
   const tom = await openApp(browser, 'tom');
   await openChannel(tom.page, RUDEL);
@@ -101,7 +101,7 @@ test('Chat: Tom schickt ein Video, nach dem Umwandeln spielt Mia es ab und melde
   await openChats(mia.page);
   await expect(chatByTitle(mia.page, RUDEL).getByTestId('chat-preview')).toContainText('Tom: 🎬 Video', { timeout: 60_000 });
   await openChannel(mia.page, RUDEL);
-  const tile = mia.page.getByLabel(`Video „E2E-${stamp}.mp4“ abspielen, 0:03`);
+  const tile = mia.page.getByRole('button', { name: 'Video abspielen, 0:03' }).last();
   await expect(tile).toBeVisible({ timeout: 60_000 });
   await expect(tile.getByTestId('video-duration')).toHaveText('0:03');
   await expect.poll(() => tile.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBeGreaterThan(0);
@@ -112,6 +112,14 @@ test('Chat: Tom schickt ein Video, nach dem Umwandeln spielt Mia es ab und melde
   await expect(viewer.getByTestId('video-player')).toHaveAttribute('controls', '');
   expect((await part).headers()['content-type']).toBe('video/mp4');
 
+  const ole = await openApp(browser, 'ole');
+  await openChannel(ole.page, RUDEL);
+  const oles = ole.page.getByTestId('msg-video').last();
+  await expect(oles).toHaveAttribute('aria-label', 'Video abspielen, 0:03', { timeout: 60_000 });
+  const toms = tom.page.getByTestId('msg-video').last();
+  await expect(toms).toHaveAttribute('aria-label', 'Video abspielen, 0:03', { timeout: 60_000 });
+  const before = await toms.evaluate((e) => [e.outerHTML.replace(/https?:[^"&]*(&[^"]*)?/g, ''), e.clientWidth, e.clientHeight]);
+
   await resetReportLimit('mia');
   await viewer.getByTestId('image-viewer-report').click();
   await mia.page.getByTestId('report-reason-personal_data').click();
@@ -119,9 +127,47 @@ test('Chat: Tom schickt ein Video, nach dem Umwandeln spielt Mia es ab und melde
   await expect(mia.page.getByTestId('report-thanks')).toBeVisible();
   await mia.page.getByTestId('report-done').click();
   await expect(viewer).toHaveCount(0);
-  await expect(tile).toHaveCount(0); // für sie ausgeblendet, für andere nicht
-  await expect(tom.page.getByLabel(`Video „E2E-${stamp}.mp4“ abspielen, 0:03`)).toBeVisible();
-  for (const s of [tom, mia]) await s.ctx.close();
+  await expect(mia.page.getByTestId('msg-video')).toHaveCount(0); // selbst gemeldet: ganz weg
+
+  // Für andere ausgeblendet; Tom merkt nichts, auch nach dem Neuladen nicht
+  await expect(ole.page.getByTestId('att-video-held')).toHaveText('Video wird geprüft', { timeout: 60_000 });
+  await expect(ole.page.getByTestId('msg-video')).toHaveCount(0);
+  await tom.page.reload();
+  await expect.poll(() => toms.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
+  expect(await toms.evaluate((e) => [e.outerHTML.replace(/https?:[^"&]*(&[^"]*)?/g, ''), e.clientWidth, e.clientHeight])).toEqual(before);
+  await toms.click();
+  await expect(tom.page.getByTestId('video-viewer').getByTestId('video-player')).toBeVisible();
+  await expect(tom.page.getByTestId('video-viewer')).toContainText(/^Video$/);
+  await ownerSql(`DELETE FROM report WHERE target_id = $1`, [done.id]);
+  await expect(oles).toBeVisible({ timeout: 60_000 });
+  for (const s of [tom, mia, ole]) await s.ctx.close();
+});
+
+test('Erst nach Freigabe: Oles Video wartet, Ada sieht es an und gibt es frei', async ({ browser }) => {
+  const [ada, ole, mia] = [await openApp(browser, 'ada'), await openApp(browser, 'ole'), await openApp(browser, 'mia')];
+  const name = `E2E-Freigabe-${Date.now()}.mp4`;
+  try {
+    await ownerSql(`DELETE FROM attachment WHERE kind = 'video'`);
+    await ownerSql(`INSERT INTO club_setting (id, key, value) VALUES (gen_random_uuid(), 'moderation', '{"image_approval": true}') ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+    for (const s of [ole, mia]) await openChannel(s.page, RUDEL);
+    await choose(ole.page, name, CLIP);
+    await expect(ole.page.getByTestId('staged-file')).toContainText('wird nach dem Senden umgewandelt', { timeout: 30_000 });
+    await ole.page.getByTestId('send').click();
+    await expect(mia.page.getByTestId('att-video-held')).toBeVisible({ timeout: 60_000 });
+    await expect(ole.page.getByTestId('att-video-held-mine')).toContainText('Wartet auf Freigabe', { timeout: 60_000 });
+    await expect.poll(() => ownerSql<{ id: string }>(`SELECT id FROM attachment WHERE name = $1 AND video_status = 'ok' AND review_state = 'pending'`, [name]).then((r) => r.length), { timeout: 90_000 }).toBe(1);
+    const [{ id }] = await ownerSql<{ id: string }>(`SELECT id FROM attachment WHERE name = $1`, [name]);
+    await ada.page.goto('/admin/meldungen');
+    const card = ada.page.getByTestId(`approval-${id}`);
+    await expect.poll(() => card.getByTestId('approval-video').evaluate((e: HTMLVideoElement) => e.videoWidth), { timeout: 60_000 }).toBe(320);
+    await card.getByTestId('approval-approve').click();
+    await expect(card).toHaveCount(0, { timeout: 30_000 });
+    await expect(mia.page.getByTestId('msg-video')).toBeVisible({ timeout: 60_000 });
+    await expect(ole.page.getByTestId('att-video-held-mine')).toHaveCount(0);
+  } finally {
+    await ownerSql(`DELETE FROM club_setting WHERE key = 'moderation'`);
+    for (const s of [ada, ole, mia]) await s.ctx.close();
+  }
 });
 
 test('Chat: kein Video, sondern Müll mit der Endung: Grund am Anhang', async ({ browser }) => {

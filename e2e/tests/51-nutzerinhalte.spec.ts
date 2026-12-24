@@ -163,7 +163,7 @@ test('Bilder erst nach Freigabe: Text sofort, Bild nach „Freigeben“', async 
   try {
     await ada.page.goto('/admin/meldungen');
     await ada.page.getByTestId('image-approval').click();
-    await expect(ada.page.getByText('Neue Bilder warten jetzt auf Freigabe.')).toBeVisible({ timeout: 30_000 });
+    await expect(ada.page.getByText('Neue Bilder und Videos warten jetzt auf Freigabe.')).toBeVisible({ timeout: 30_000 });
     for (const s of [ole, mia]) await openChannel(s.page, CHANNEL);
     await sendImage(ole.page, text.replace(/ /g, '-'), text);
     await expect(row(mia.page, text).getByTestId('att-image-held')).toBeVisible({ timeout: 60_000 });
