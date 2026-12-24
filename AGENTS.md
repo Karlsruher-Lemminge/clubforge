@@ -677,6 +677,20 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Fehler der API als `Problem` (`server/clubforge/errors.py`), nicht als rohe Exceptions.
 - Keine echten Personennamen in Doku, Code oder Commits.
 
+## Pull Requests und Tests auf GitHub
+
+Actions-Minuten sind knapp, deshalb laufen die teuren Tests nur auf Zuruf ([docs/ci.md](docs/ci.md)):
+
+- Ein Push in einen Pull Request startet nur die schnellen Prüfungen (`checks`, `app`). Selten pushen, vorher lokal testen.
+- **Vor dem Mergen das Label `server-tests` setzen**, wenn sich Server, Betrieb, `Dockerfile` oder Sync ändern, und den grünen
+  Lauf abwarten (20 bis 30 Minuten). GitHub erzwingt das nicht: Ohne Label sieht der Pull Request grün aus, obwohl die
+  Server-Tests nie liefen.
+- Der Lauf gilt nur für den Commit, auf dem er lief. Nach einem weiteren Push das Label entfernen und neu setzen:
+  `gh pr edit <nr> --remove-label server-tests && gh pr edit <nr> --add-label server-tests`.
+- Reine Doku braucht das Label nicht.
+- Vor einem Release `full` von Hand auf `main` starten (Server- und Oberflächentests); ohne grünen Lauf auf genau diesem
+  Commit baut `release.yml` keine Images.
+
 ## Commits
 
 - Kleine, thematisch geschlossene Commits; Betreff auf Deutsch im Format `typ: Kurzbeschreibung`
