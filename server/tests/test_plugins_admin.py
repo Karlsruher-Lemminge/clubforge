@@ -147,8 +147,9 @@ def test_installieren_und_freigeben(client, owner, slug):
     # Geheimnisse stehen nur in der einen Antwort
     everything = json.dumps([ok(call(client, "GET")), [tuple(r) for r in logged(owner, slug)]], default=str)
     assert done["token"] not in everything and done["webhook_secret"] not in everything
-    assert [r.action for r in logged(owner, slug)] == [
-        "access.set", "plugin.upload", "plugin.approve", "plugin.activate"]
+    actions = [r.action for r in logged(owner, slug)]
+    assert actions.count("access.set") == 1  # Freigabe für alle; gleiche Transaktion wie `plugin.upload`, Folge offen
+    assert [a for a in actions if a != "access.set"] == ["plugin.upload", "plugin.approve", "plugin.activate"]
 
 
 def test_nur_vereins_admins_und_nur_mit_modul(client, owner, slug):
