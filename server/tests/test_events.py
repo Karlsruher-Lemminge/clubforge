@@ -1,6 +1,7 @@
 """Termine und Serien gegen die Datenbank (SPEC.md F-EVT-03…08; Logik selbst: test_series.py)."""
 
 from datetime import date, datetime, timedelta
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -8,14 +9,29 @@ from sqlalchemy import text
 
 from clubforge.ids import uuid7
 
+from . import test_privacy as privacy
 from .conftest import PERSONAS, token_for
 
 BERLIN = ZoneInfo("Europe/Berlin")
+MADE: list[UUID] = []
 
 
 def cmd(client, token, name, payload, key=None):
-    return client.post(f"/api/v1/commands/{name}", json=payload,
-                       headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(key or uuid7())})
+    r = client.post(f"/api/v1/commands/{name}", json=payload,
+                    headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(key or uuid7())})
+    if name == "event.create" and r.status_code == 202:
+        MADE.append(UUID(payload["id"]))
+    return r
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _own_series(owner):
+    """Jede Serie hat rund 80 Termine: Blieben sie liegen, stießen andere Tests nach einigen Läufen im selben Stack an
+    Seitengrenzen. `conftest._made_here` entfernt sie danach samt den beim Teilen entstandenen."""
+    yield
+    with owner.connect() as c:
+        privacy.EVENTS.extend(c.execute(text("SELECT id FROM event WHERE id = ANY(:e) OR series_parent_id = ANY(:e)"),
+                                        {"e": MADE}).scalars())
 
 
 def next_weekday(wd: int, hh: int = 19, mm: int = 30) -> datetime:
