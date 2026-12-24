@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prüft den Plugin-Weg beider Caddyfiles mit echtem Caddy (ADR 0004): Kopfzeilen der Pakete, kodierte Pfade, Cookie,
-# Größengrenzen. Die API ersetzt ein kleiner Server, der mitschreibt, was bei ihm ankommt. Nichts ist nach außen
+# Prüft den Plugin-Weg (ADR 0004) und den Weg zu MCP in beiden Caddyfiles mit echtem Caddy: Kopfzeilen der Pakete,
+# kodierte Pfade, Cookie, Größengrenzen. Die API ersetzt ein kleiner Server, der mitschreibt, was bei ihm ankommt. Nichts ist nach außen
 # veröffentlicht, die Container verschwinden am Ende. Aufruf: scripts/check-caddy.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

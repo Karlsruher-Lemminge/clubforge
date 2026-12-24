@@ -46,7 +46,7 @@ class Api(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    do_GET = do_POST = answer
+    do_GET = do_POST = do_DELETE = answer
 
     def log_message(self, *_) -> None:
         pass
@@ -109,11 +109,19 @@ def check(base: str) -> int:
         expect(f"X-Frame-Options {path}", h.get("X-Frame-Options"), "DENY")
         expect(f"Referrer-Policy {path}", h.get("Referrer-Policy"), "strict-origin")
 
+    # MCP: jede Methode erreicht die API, ohne Cookie; benachbarte Pfade bleiben bei der App
+    for method in ("POST", "GET", "DELETE"):
+        status, h = ask(base, "/mcp", method, {"Cookie": "cf_session=geheim", "Authorization": "Bearer cfk_x"}, b"{}")
+        expect(f"/mcp {method}", (status, seen(h)), (200, {"path": "/mcp", "cookie": None}))
+        expect("X-Frame-Options /mcp", dict(h).get("X-Frame-Options"), "DENY")
+    for path in ("/mcpx", "/mcp-hilfe"):
+        expect(path, seen(ask(base, path)[1]), {})
+
     # Kodierte und verschachtelte Pfade
     for path in ("/plugins/a/api/%2e%2e/%2e%2e/b/api/x", "/plugins/a/%2E%2E/b", "/plugins/a/api/..%2f..%2fb", "/plugins/a%2Fapi/x",
                  "/plugins/a/api/%5c..%5cb", "/plugins/a/api/%252e%252e/b", "/plugins/a/api/..\\b", "/plugins/a//b", "/plugins//a/x",
                  "/plugins/a/../b/x", "/plugins/a/..", "/plugins/a/./b", "/plugins/..", "/%70lugins/a/1.0.0/x", "/plugin%73/a/x",
-                 "/%50LUGINS/a/x", "//plugins/a/x", "//api/v1/me", "/%61pi/v1/me", "/PLUGINS/a/%2e%2e/b", "/plugins%2fa/x"):
+                 "/%50LUGINS/a/x", "//plugins/a/x", "//api/v1/me", "/%61pi/v1/me", "/PLUGINS/a/%2e%2e/b", "/plugins%2fa/x", "/%6dcp"):
         status, h = ask(base, path)
         expect(path, (status, seen(h)), (400, {}))
     for path in ("/plugins/a/api/a%20b", "/plugins/a/api/%C3%BCber", "/plugins/a/api/x?x=%2f", "/plugins/a/api/x?u=..//%2e",
@@ -124,7 +132,8 @@ def check(base: str) -> int:
 
     # Größengrenzen
     for path, size, want in (("/api/v1/admin/plugins", 11_900_000, 200), ("/api/v1/admin/plugins", 12_100_000, 413),
-                             ("/api/v1/admin/plugins/a/settings", 5_100_000, 413), ("/api/v1/me", 5_100_000, 413)):
+                             ("/api/v1/admin/plugins/a/settings", 5_100_000, 413), ("/api/v1/me", 5_100_000, 413),
+                             ("/mcp", 900_000, 200), ("/mcp", 1_100_000, 413)):
         try:
             status = ask(base, path, "POST", body=b"x" * size)[0]
         except (BrokenPipeError, ConnectionResetError, ssl.SSLError):

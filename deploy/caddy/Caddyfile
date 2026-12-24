@@ -79,10 +79,20 @@ https://:{$APP_PORT} {
 		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000
 	}
+	# Assistenten (MCP, personal/mcp.py): nur POST mit persönlichem Key, alles andere beantwortet die API mit 405. Das
+	# Sitzungs-Cookie zählt dort nicht und kommt nie so weit
+	handle /mcp {
+		request_body {
+			max_size 1MB
+		}
+		request_header -Cookie
+		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
 	# API nicht erreichbar (Wartung, Neustart): 503 mit Hinweis und Retry-After statt eines nackten 502; die Web-App
 	# selbst (statische Dateien) bleibt erreichbar und zeigt die Wartung aus den synchronisierten Fenstern
 	handle_errors 502 503 504 {
-		@api path /api/* /.well-known/clubforge.json
+		@api path /api/* /mcp /.well-known/clubforge.json
 		handle @api {
 			header Content-Type application/problem+json
 			header Retry-After 60
