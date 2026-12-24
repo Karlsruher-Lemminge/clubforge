@@ -57,7 +57,8 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "rudel_notification_pref", "event_notification_pref", "member_block", "member_department", "member_role",
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
-            "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn"]
+            "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
+            "access_grant"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -611,6 +612,10 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         "rollen": _rows(conn, """SELECT p.slug AS plugin, r.role AS rolle FROM plugin_role r
                                  JOIN plugin p ON p.id = r.plugin_id
                                  WHERE r.member_id = :member_id ORDER BY 1, 2""", **m),
+        # nur, wo sie selbst eingetragen ist; für `personal:*` ohne Plugin
+        "freigaben": _rows(conn, """SELECT g.target AS ziel, p.slug AS plugin FROM access_grant g
+                                    LEFT JOIN plugin p ON p.id = g.plugin_id
+                                    WHERE g.member_id = :member_id ORDER BY 1, 2""", **m),
         "zustimmungen": _rows(conn, """SELECT p.slug AS plugin, c.scope AS recht, c.background AS im_hintergrund,
                                               c.granted_at, c.expires_at FROM plugin_consent c
                                        JOIN plugin p ON p.id = c.plugin_id
@@ -654,8 +659,9 @@ erweiterungen.json  Daten, die Integrationen und Plugins des Vereins zur eigenen
                     auf einer Seite des Plugins, die nicht wusste, wer du bist (beide leer, wenn der Eintrag nicht von
                     dir ist)
 plugin_daten.json   ebenso, was nur auf dem Server liegt (nie auf den Geräten)
-plugins.json        Plugins, die dich kennen, Rollen darin, deine Zustimmungen und Einträge anderer, die du
-                    vergrößert hast; was der Dienst eines Plugins selbst gespeichert hat, steht nicht hier
+plugins.json        Plugins, die dich kennen, Rollen darin, Freigaben auf deinen Namen (auch für Programme und
+                    Assistenten), deine Zustimmungen und Einträge anderer, die du vergrößert hast; was der
+                    Dienst eines Plugins selbst gespeichert hat, steht nicht hier
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),
                     ohne Inhalt: Die Dateien selbst lassen sich in der App öffnen und speichern
 

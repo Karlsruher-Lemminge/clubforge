@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from .. import audit, club_config, webhooks
+from .. import access, audit, club_config, webhooks
 from ..auth import CurrentPrincipal
 from ..config import SERVER_VERSION, settings
 from ..errors import Problem, current_locale, phrase, say, say_group
@@ -202,6 +202,7 @@ def _install(conn: Connection, actor: UUID, m: Manifest) -> None:
                      {"n": m.id, "a": aid})
     conn.execute(text("INSERT INTO plugin (id, slug, account_id, installed_by) VALUES (:i, :s, :a, :by)"),
                  {"i": pid, "s": m.id, "a": aid, "by": actor})
+    access.write(conn, actor, access.PLUGIN, access.EVERYONE, pid)  # ohne Eintrag dürfte es niemand nutzen
 
 
 def _account_name(conn: Connection, m: Manifest, account: UUID) -> str:

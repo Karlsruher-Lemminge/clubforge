@@ -120,6 +120,8 @@ API_MAY_EXECUTE = {
     "cf_plugin_may(uuid,text,text,text,uuid,uuid)", "cf_plugin_own_record(uuid,uuid)", "cf_plugin_owners(uuid,text)",
     "cf_plugin_roles(uuid)", "cf_plugin_service_owner(uuid,text,uuid)", "cf_plugin_unnamed(uuid)",
     "cf_plugin_subjects(uuid,uuid[],uuid[])", "cf_plugin_usage(uuid,boolean,text,text,uuid,uuid)",
+    # Freigabe (0055)
+    "cf_may_use(text,uuid,uuid)",
 }
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)
 WORKER_NEEDS = {"cf_conversation_readers(uuid)", "cf_occurrence_counts(uuid)", "cf_club_settings()",

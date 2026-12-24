@@ -21,7 +21,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
-from . import authz, svg
+from . import access, authz, svg
 from .auth import CurrentPrincipal
 from .club_config import audit
 from .db import engine, tx
@@ -163,12 +163,13 @@ def role_delete(conn: Connection, actor: UUID, cmd: RoleRef) -> dict:
     _admin(conn, actor)
     before = conn.execute(text(f"SELECT {ROLE_COLS} FROM club_role WHERE id = :id"), {"id": cmd.id}).mappings().first()
     if before is None:
-        return {"id": str(cmd.id)}  # schon gelöscht
+        return {"id": str(cmd.id), "plugins": []}  # schon gelöscht
+    plugins = access.plugins_of_role(conn, cmd.id)  # vor dem Löschen: Die Zeilen der Freigabe gehen mit
     holders = conn.execute(text("SELECT count(*) FROM cf_admin_member_roles() WHERE club_role_id = :id"),
                            {"id": cmd.id}).scalar()
     conn.execute(text("SELECT cf_delete_club_role(:id)"), {"id": cmd.id})
     audit(conn, actor, "club_role.delete", "club_role", cmd.id, before={**before, "members": holders})
-    return {"id": str(cmd.id)}
+    return {"id": str(cmd.id), "plugins": plugins}
 
 
 def member_set_roles(conn: Connection, actor: UUID, cmd: MemberRoles) -> dict:
