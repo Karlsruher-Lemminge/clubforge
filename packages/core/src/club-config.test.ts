@@ -12,6 +12,7 @@ import {
   legalOf,
   legalUrlsValid,
   matrixWithDefaults,
+  mcpOn,
   MODULES,
   modulesOf,
   parseClubConfig,
@@ -81,6 +82,11 @@ describe('Module', () => {
     const all = modulesOf(manifest({}, ['events', 'chat'], true));
     expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal', 'attendance', 'personal_api']);
     expect(modulesOf(null).rides).toBe(true);
+  });
+
+  it('Assistenten sind an, bis der Verein sie abschaltet', () => {
+    const cfg = (value: string) => parseClubConfig([{ key: 'personal_api', value }]);
+    expect([mcpOn({}), mcpOn(cfg('{"mcp":true}')), mcpOn(cfg('{"mcp":false}'))]).toEqual([true, true, false]);
   });
 
   it('Manifest, dann der synchronisierte Schalter', () => {

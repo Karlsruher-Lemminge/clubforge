@@ -49,6 +49,11 @@
     "saved": "Freigabe gespeichert",
     "keys": "Keys der Mitglieder",
     "none": "Es gibt keine gültigen Keys.",
-    "revoked": "Key widerrufen"
+    "revoked": "Key widerrufen",
+    "mcp": "Assistenten",
+    "mcpSetting": "Assistenten dürfen sich verbinden (MCP)",
+    "mcpHelp": "Mit einem Key kann ein Assistent die Funktionen dann selbst aufrufen. Ausgeschaltet gelten Keys nur noch für eigene Programme.",
+    "mcpOn": "Assistenten dürfen sich verbinden",
+    "mcpOff": "Assistenten können sich nicht mehr verbinden"
   }
 }

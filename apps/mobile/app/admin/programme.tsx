@@ -2,12 +2,12 @@
  * Verwaltung › Zugriff für Programme (Entwurf 0.9 § 4 und 6): je Recht, wer es für eigene Keys nutzen darf, und die Keys
  * der Mitglieder zum Widerrufen. Zu sehen sind Name, Person und letzte Nutzung, nie der Key. Nur online.
  */
-import { type Access, PERSONAL_RIGHTS, type PersonalRight } from '@clubforge/core';
+import { type Access, mcpOn, PERSONAL_RIGHTS, type PersonalRight } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useAllTerms } from '../../src/club-config';
+import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useIsClubAdmin } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
@@ -15,7 +15,7 @@ import { AccessPicker } from '../../src/ui/access-picker';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { whenText } from '../../src/ui/integrations-admin';
-import { Button, ConfirmButton, EmptyState, Loading, Section, Text } from '../../src/ui/kit';
+import { Button, ConfirmButton, EmptyState, Loading, Section, SwitchRow, Text } from '../../src/ui/kit';
 import { Panel } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -34,6 +34,7 @@ export default function ProgramsAdmin() {
   const { auth } = useSession();
   const admin = useIsClubAdmin();
   const a = useAdminAction();
+  const cfg = useClubConfig();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -79,6 +80,15 @@ export default function ProgramsAdmin() {
             </Panel>
           )}
           <Hint>{tr('personal.admin.provider')}</Hint>
+          <Section title={tr('personal.admin.mcp')} testID="programs-mcp-section">
+            <SwitchRow
+              testID="programs-mcp"
+              label={tr('personal.admin.mcpSetting')}
+              help={tr('personal.admin.mcpHelp')}
+              value={mcpOn(cfg)}
+              onChange={(on) => void a.save('personal_api', { mcp: on }, tr(on ? 'personal.admin.mcpOn' : 'personal.admin.mcpOff'))}
+            />
+          </Section>
           {PERSONAL_RIGHTS.map((r) => (
             <Grant key={r} right={r} stored={data.grants[r]} busy={a.busy} onSave={(v) => save(r, v)} />
           ))}
