@@ -587,6 +587,14 @@ def update_event(conn: Connection, p: Personal, q: UpdateEventIn, key: UUID) -> 
         "event", o["event_id"])
 
 
+def _removed(fields: list[str]) -> str:
+    names = {"location": say("detail.personal_the_location", "den Ort"),
+             "description": say("detail.personal_the_description", "die Beschreibung"),
+             "capacity": say("detail.personal_the_capacity", "die Höchstzahl der Personen")}
+    *first, last = (names[f] for f in fields)
+    return say("detail.personal_and", "{first} und {last}", first=", ".join(first), last=last) if first else last
+
+
 def show_update_event(conn: Connection, q: UpdateEventIn, cmd: Command, effect: dict) -> Preview:
     o = _one_event(conn, q.id)
     series = cmd.name == "event.update"
@@ -601,8 +609,17 @@ def show_update_event(conn: Connection, q: UpdateEventIn, cmd: Command, effect: 
                   people=people) if series else \
         say("detail.personal_update_event", "Ändert den Termin am {at} (Antworten: {people})",
             at=_when(o["start_at"]), people=people)
+    # null schicken Assistenten leicht aus Versehen: Was dadurch verschwindet, steht im Satz, nicht nur als Feldname
+    given = q.model_fields_set - {"id", "scope", "confirm"}
+    now = conn.execute(text("SELECT location, description, capacity FROM event WHERE id = :e"),
+                       {"e": o["event_id"]}).mappings().one()
+    removes = [f for f in ("location", "description", "capacity")
+               if f in given and getattr(q, f) is None and now[f] not in (None, "")]
+    if removes:
+        summary = say("detail.personal_removes", "{summary} und entfernt {what}", summary=summary,
+                      what=_removed(removes))
     return Preview(summary=summary, events=n, people=people, content=ChangeContent(title=o["title"]),
-                   changes=sorted(q.model_fields_set - {"id", "scope", "confirm"}))
+                   changes=sorted(given), removes=removes)
 
 
 class CancelIn(In):

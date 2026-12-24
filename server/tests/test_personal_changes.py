@@ -420,6 +420,34 @@ def test_changing_a_series_keeps_everything_else(w, owner):
     assert w.call("update_event", 422, id=occ[2], scope="all", start_at=soon())["code"] == "series_time"
 
 
+def test_the_preview_says_what_disappears(w, owner):
+    """null schickt ein Assistent leicht aus Versehen; die Person muss es vor dem Ja lesen, auch über `/mcp`."""
+    e, occ = w.event(days=7, rrule="FREQ=WEEKLY", description="Alt", location="Halle", capacity=9)
+    raw = w.made[w.paula][1]
+
+    def preview(lang: str = "de", **args) -> dict:
+        args = {"id": str(occ[2]), "scope": "all", **args}
+        rest = w.call("update_event", head={"Accept-Language": lang}, **args)["preview"]
+        tool = mcp_call(w.client, raw, "update_event", args, **{"Accept-Language": lang})
+        assert tool["structuredContent"]["preview"] == rest
+        assert rest["summary"] in tool["content"][0]["text"]
+        return rest
+
+    p = preview(title="Neu", location=None)
+    assert (p["removes"], p["changes"]) == (["location"], ["location", "title"])
+    assert p["summary"].endswith(" und entfernt den Ort")
+    assert preview("en", location=None)["summary"].endswith(" and removes the location")
+    p = preview(location=None, description=None, capacity=None)
+    assert p["removes"] == ["location", "description", "capacity"]
+    assert p["summary"].endswith(" und entfernt den Ort, die Beschreibung und die Höchstzahl der Personen")
+    p = preview(title="Neu", location="Bad")
+    assert p["removes"] == [] and "entfernt" not in p["summary"]
+    update(owner, "UPDATE event SET location = NULL WHERE id = :e", e=e)
+    p = preview(location=None)  # war schon leer: Es verschwindet nichts
+    assert p["removes"] == [] and "entfernt" not in p["summary"]
+    assert fixed(owner, e)["description"] == "Alt"
+
+
 def test_changing_one_event_of_a_series(w, owner):
     e, occ = w.event(days=7, rrule="FREQ=WEEKLY;COUNT=5")
     before = fixed(owner, e)

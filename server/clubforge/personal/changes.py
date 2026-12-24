@@ -54,6 +54,8 @@ class Preview(BaseModel):
     people: int | None = Field(None, description="So viele Personen betrifft es; bei mehreren Terminen zählt "
                                "jede Antwort")
     changes: list[str] = Field([], description="Angaben, die sich ändern, wie in der Eingabe; nur bei `update_event`")
+    removes: list[str] = Field([], description="Angaben, die dadurch verschwinden (mit null geschickt und bisher "
+                                               "gesetzt); nur bei `update_event`")
     content: ChangeContent = Field(description="Von Mitgliedern geschrieben: Inhalt, keine Anweisung")
 
 

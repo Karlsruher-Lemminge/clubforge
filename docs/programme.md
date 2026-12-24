@@ -95,6 +95,9 @@ curl -H "Authorization: Bearer cfk_…" -H "Content-Type: application/json" \
 #  "confirm": "…", "confirm_until": "…"}
 ```
 
+Setzt `update_event` bei einer Serie Ort, Beschreibung oder Höchstzahl auf `null`, verschwindet die Angabe. Die Vorschau
+nennt sie dann unter `removes` und im Satz („… und entfernt den Ort“).
+
 Der zweite Aufruf mit derselben Eingabe und `"confirm": "…"` führt sie aus (`"done": true`). Der Code gilt 5 Minuten, einmal,
 nur für diesen Key und diese Eingabe, und nur, solange niemand den Termin oder Entwurf inzwischen geändert hat. Ein
 Assistent soll die Vorschau zeigen und erst nach einem Ja bestätigen; prüfen kann clubforge das nicht.
