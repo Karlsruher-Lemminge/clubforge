@@ -763,19 +763,38 @@ _HISTORY = """SELECT x.id, x.author_id, CASE WHEN x.deleted_at IS NULL THEN x.bo
                 AND (CAST(:s AS timestamptz) IS NULL
                      OR (x.created_at, x.id) >= (CAST(:s AS timestamptz), CAST(:si AS uuid)))
                 AND (x.expires_at IS NULL OR x.expires_at > now())
+                AND (NOT :images OR EXISTS (SELECT 1 FROM attachment a WHERE a.owner_type = 'message'
+                                              AND a.owner_id = x.id AND a.kind = 'image'))
               ORDER BY x.created_at DESC, x.id DESC LIMIT :n"""
+# Spalten und Werte wie in der lokalen Datenbank der App (`ATTACHMENT_COLUMNS` in core: Wahrheitswerte als 0/1, Linie
+# und Profil als Text), damit sie die Zeilen ohne Umrechnen zeigt. Wer was sieht, entscheidet RLS; von einem
+# eigenen ausgeblendeten Bild oder Video bleiben die Spalten, die auch der Sync liefert.
+_HISTORY_ATTACHMENTS = """
+    SELECT a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.size, a.name, a.width, a.height,
+           a.has_preview::int AS has_preview, a.sort, a.created_by, a.created_at, a.review_state,
+           a.video_status, a.duration_ms,
+           r.id AS route_id, r.name AS route_name, r.status AS route_status, r.distance_m, r.ascent_m, r.descent_m,
+           r.ele_min, r.ele_max, r.is_loop::int AS is_loop, r.start_lat, r.start_lon, r.end_lat, r.end_lon,
+           r.line::text AS line, r.profile::text AS profile, r.point_count, r.trimmed_m,
+           r.had_timestamps::int AS route_had_timestamps, 0 AS pending
+    FROM attachment a LEFT JOIN route r ON r.attachment_id = a.id
+    WHERE a.owner_type = 'message' AND a.owner_id = ANY(:ids) ORDER BY a.sort, a.created_at"""
 
 
-def _history_rows(conn: Connection, conversation_id: UUID, before, before_id, n: int, stop=None) -> list:
+def _history_rows(conn: Connection, conversation_id: UUID, before, before_id, n: int, stop=None,
+                  images: bool = False) -> list:
     return conn.execute(text(_HISTORY), {
-        "c": conversation_id, "b": before, "bi": before_id or UUID(int=0), "n": n,
+        "c": conversation_id, "b": before, "bi": before_id or UUID(int=0), "n": n, "images": images,
         "s": stop.created_at if stop else None, "si": stop.id if stop else UUID(int=0)}).mappings().all()
 
 
 @router.get("/conversations/{conversation_id}/messages")
 def history(conversation_id: UUID, p: CurrentPrincipal, before: datetime | None = None, before_id: UUID | None = None,
-            limit: Annotated[int, Query(ge=1, le=100)] = 50, until_id: UUID | None = None) -> dict:
-    """Ältere Nachrichten mit Cursor (created_at, id), neueste zuerst. Gelöschte kommen ohne Text.
+            limit: Annotated[int, Query(ge=1, le=100)] = 50, until_id: UUID | None = None,
+            images: bool = False) -> dict:
+    """Ältere Nachrichten mit Cursor (created_at, id), neueste zuerst, samt Anhängen. Gelöschte kommen ohne Text.
+
+    `images` liefert nur Nachrichten mit Bildern: So blättert die Großansicht weiter zurück, ohne den Verlauf zu laden.
 
     Mit `until_id` (Treffer der Suche): alles ab dem Cursor bis einschließlich dieser Nachricht, dazu `limit` ältere als
     Kontext. So entsteht keine Lücke zu dem, was die App schon zeigt. Liegen mehr als `UNTIL_MAX` dazwischen, kommen
@@ -785,7 +804,7 @@ def history(conversation_id: UUID, p: CurrentPrincipal, before: datetime | None 
             raise Problem(404, "not_found", "Unterhaltung nicht gefunden")
         reached = None
         if until_id is None:
-            rows = _history_rows(conn, conversation_id, before, before_id, limit + 1)
+            rows = _history_rows(conn, conversation_id, before, before_id, limit + 1, images=images)
             more = len(rows) > limit
             rows = rows[:limit]
         else:
@@ -803,11 +822,17 @@ def history(conversation_id: UUID, p: CurrentPrincipal, before: datetime | None 
                 rows = [*rows, *context[:limit]]
             else:
                 more, rows = True, rows[:UNTIL_MAX]
+        attached: dict = {}
+        for a in conn.execute(text(_HISTORY_ATTACHMENTS), {"ids": [r.id for r in rows]}).mappings():
+            known = authz.held_columns(a["kind"]) | {"pending"} if a["review_state"] != "ok" else a.keys()
+            row = {k: (str(v) if isinstance(v, UUID) else v) if k in known else None for k, v in a.items()}
+            attached.setdefault(a["owner_id"], []).append({**row, "created_at": _iso(a["created_at"])})
     page = []
     for r in rows:
         row = {k: (str(v) if isinstance(v, UUID) else v) for k, v in r.items()}
         for k in ("created_at", "edited_at", "deleted_at", "expires_at"):
             row[k] = _iso(r[k])
+        row["attachments"] = attached.get(r["id"], [])
         page.append(row)
     out: dict = {"messages": page, "has_more": more}
     if reached is not None:

@@ -660,9 +660,18 @@ def found(client, who: UUID, aid: UUID) -> dict | None:
     return next((h for h in r.json()["hits"] if h["id"] == str(aid)), None)
 
 
+def history(client, who: UUID, conv: UUID, aid: UUID) -> dict | None:
+    """Zeile des Anhangs im Verlauf vom Server, ohne leere Spalten."""
+    r = client.get(f"/api/v1/conversations/{conv}/messages", headers={"Authorization": f"Bearer {token_for(who)}"})
+    assert r.status_code == 200, r.text
+    rows = [a for m in r.json()["messages"] for a in m["attachments"] if a["id"] == str(aid)]
+    return {k: v for k, v in rows[0].items() if v is not None} if rows else None
+
+
 def test_uploader_sees_no_difference_after_a_report(client, owner, rudel, s3, reporter):
     """Kachel, Abspielen, Herunterladen und Suche: gemeldet genau wie vorher."""
-    aid = fake_video(client, owner, OLE, message(client, OLE, channel_of(owner, rudel), "Abfahrt"))
+    chan = channel_of(owner, rudel)
+    aid = fake_video(client, owner, OLE, message(client, OLE, chan, "Abfahrt"))
 
     def view(state_: str) -> dict:
         out: dict = {"suche": found(client, OLE, aid)}
@@ -674,8 +683,10 @@ def test_uploader_sees_no_difference_after_a_report(client, owner, rudel, s3, re
                      if k in ("f", "v", "d", "n", "h")}
             headers = {k: v for k, v in got.headers.items() if k.startswith("content") or k == "accept-ranges"}
             out[name] = (got.status_code, got.content, query, headers)
-        row = synced_row(OLE, aid, state_)
-        return {**out, "kachel": {k: row.get(k) for k in (HELD_COLUMNS | HELD_VIDEO_COLUMNS) - {"review_state"}}}
+        tile = (HELD_COLUMNS | HELD_VIDEO_COLUMNS) - {"review_state"}
+        for name, row in (("kachel", synced_row(OLE, aid, state_)), ("verlauf", history(client, OLE, chan, aid))):
+            out[name] = {k: row.get(k) for k in tile}
+        return out
 
     before = view("ok")
     assert before["spielen"][:2] == (200, b"0123456789") and before["kachel"]["duration_ms"] == 3000
@@ -687,15 +698,18 @@ def test_uploader_sees_no_difference_after_a_report(client, owner, rudel, s3, re
 
 def test_others_get_only_the_placeholder_columns(client, owner, rudel, s3, reporter):
     """Bei Videos zusätzlich Stand, Dauer und Maße, bei Bildern nichts davon; die Suche findet beide nicht."""
-    mid, photo = message(client, OLE, channel_of(owner, rudel), "beides"), uuid7()
+    chan = channel_of(owner, rudel)
+    mid, photo = message(client, OLE, chan, "beides"), uuid7()
     video = fake_video(client, owner, OLE, mid)
     ok(add(client, OLE, fake_file(owner, OLE, "image"), "message", mid, photo))
-    assert found(client, MIA, video)["title"] == "Video"
+    assert found(client, MIA, video)["title"] == "Video" and history(client, MIA, chan, video)["name"] == "geheim.mp4"
     ok(report(client, reporter, mid, "message"))
     for who in (MIA, TOM):
         assert set(synced_row(who, video, "reported")) == HELD_COLUMNS | HELD_VIDEO_COLUMNS
         assert set(synced_row(who, photo, "reported")) == HELD_COLUMNS
-        assert found(client, who, video) is None
+        # der Verlauf vom Server lässt die Zeile ganz weg
+        assert found(client, who, video) is None and history(client, who, chan, video) is None
+        assert history(client, who, chan, photo) is None
         for variant in ("full", "preview"):
             assert file_url(client, who, video, variant=variant).status_code == 404
 

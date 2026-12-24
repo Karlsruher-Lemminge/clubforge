@@ -14,7 +14,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   gleichzeitig umwandelt, stehen unter Verwaltung › Standardwerte. Gemeldete Videos sind wie Bilder ausgeblendet, bis die
   Moderation entscheidet; auch „erst nach Freigabe zeigen“ gilt für sie. In den Apps für Android und iOS öffnet das Abspielen
   den Player des Geräts. Wer eine eigene Sync-Konfiguration nutzt, muss die geänderten Abfragen für Anhänge übernehmen.
+- **Bilder durchblättern:** Die Großansicht geht zum nächsten und vorigen Bild, mit Pfeilen, Wischen oder den Pfeiltasten.
+  Im Chat gehören alle Bilder der Unterhaltung dazu, auch ältere als 90 Tage; „Zur Nachricht springen“ führt zurück zur
+  Stelle im Chat. In Neuigkeiten und Terminen sind es deren Bilder.
 - **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.
+
+### Behoben
+- **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.
 
 ## [0.8.0] - 2026-12-24
 

@@ -78,3 +78,8 @@ it('nur das reine Web verlangt Cookies über Ursprünge hinweg', () => {
   const found = dirs.flatMap(files).filter((f) => !/\.(web|test)\.tsx?$/.test(f) && /credentials: 'include'|withCredentials = true/.test(readFileSync(f, 'utf8')));
   expect(found.map((f) => relative(APP, f))).toEqual([]);
 });
+
+// Ohne `key` blieben beim Wechsel der Unterhaltung die nachgeladenen Seiten der vorigen stehen
+it('die Bilder zum Blättern gehören zu einer Unterhaltung', () => {
+  expect(readFileSync(join(APP, 'src/ui/chat.tsx'), 'utf8')).toMatch(/<ChatImages key=\{conversationId\}/);
+});

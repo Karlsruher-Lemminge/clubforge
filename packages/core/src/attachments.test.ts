@@ -7,11 +7,13 @@ import {
   checkUploadSize,
   checkUploadType,
   checkVideo,
+  conversationImages,
   fmtAscent,
   fmtBytes,
   fmtDistance,
   fmtClock,
   fitWithin,
+  foldedAs,
   haversine,
   isHeic,
   isHeifHeader,
@@ -432,5 +434,45 @@ describe('Videos', () => {
     expect(uploadErrorText('unsupported_type', 415, true).key).toBe('attachments.err.videoType');
     expect(uploadErrorText('unsupported_type', 415).key).toBe('attachments.err.type');
     expect(uploadErrorText('upload_quota', 429, true).key).toBe('attachments.err.quota');
+  });
+});
+
+describe('Blättern durch die Bilder einer Unterhaltung', () => {
+  const m = (id: string, min: number, more: object = {}) => ({ id, author_id: 'tom', display_name: 'Tom', created_at: `2026-05-01T10:${String(min).padStart(2, '0')}:00.000000Z`, deleted_at: null, moderation_state: 'none', expires_at: null, ...more });
+  const img = (id: string, kind = 'image', more: { review_state?: string; created_by?: string } = {}) => ({ id, kind, review_state: 'ok', created_by: 'tom', ...more });
+  const view = { me: 'ich', now: '2026-05-02T00:00:00.000Z', blocked: new Set<string>(), reported: new Set<string>(), reportedImages: new Set<string>(), revealed: {} as Record<string, boolean> };
+  const atts: Record<string, ReturnType<typeof img>[]> = { a: [img('a1'), img('a2'), img('ap', 'file')], b: [img('b1')], c: [img('c1')] };
+  const ids = (messages: ReturnType<typeof m>[], v: Partial<typeof view> = {}) => conversationImages(messages, (x) => atts[x.id], { ...view, ...v }).map((x) => x.image.id);
+
+  it('älteste zuerst, in der Nachricht wie in der Galerie, Doppeltes einmal, nur Bilder', () => {
+    expect(ids([m('b', 5), m('c', 9), m('a', 1), m('b', 5)])).toEqual(['a1', 'a2', 'b1', 'c1']);
+    expect(ids([m('c', 1), m('b', 1), m('x', 0)])).toEqual(['b1', 'c1']); // gleiche Zeit: nach ID; ohne Anhänge nichts
+  });
+
+  it('nur, was der Chat auch zeigt', () => {
+    const three = [m('a', 1), m('b', 2), m('c', 3)];
+    expect(ids([m('a', 1, { deleted_at: 'x' }), m('b', 2, { moderation_state: 'removed' }), m('c', 3)])).toEqual(['c1']);
+    expect(ids([m('a', 1, { expires_at: '2026-05-01T23:00:00.000Z' }), m('b', 2, { expires_at: '2026-05-03T00:00:00.000Z' })])).toEqual(['b1']);
+    expect(ids(three, { blocked: new Set(['tom']) })).toEqual([]);
+    expect(ids(three, { blocked: new Set(['tom']), revealed: { b: true } })).toEqual(['b1']);
+    expect(ids(three, { reported: new Set(['a']), reportedImages: new Set(['c1']) })).toEqual(['b1']);
+    expect(ids([m('a', 1, { moderation_state: 'under_review' }), m('b', 2, { moderation_state: 'under_review', author_id: 'ich' })])).toEqual(['b1']);
+  });
+
+  it('ohne ausgeblendete Bilder anderer; das eigene bleibt, damit die hochladende Person nichts merkt', () => {
+    const held = [img('ok'), img('gemeldet', 'image', { review_state: 'reported' }), img('wartet', 'image', { review_state: 'pending' })];
+    const shown = (me: string) => conversationImages([m('a', 1)], () => held, { ...view, me }).map((x) => x.image.id);
+    expect(shown('ich')).toEqual(['ok']);
+    expect(shown('tom')).toEqual(['ok', 'gemeldet', 'wartet']);
+  });
+
+  it('nennt den Grund, warum eine Nachricht zugeklappt ist', () => {
+    const is = { mine: false, blocked: false, reported: false, revealed: false };
+    const x = { deleted_at: null, moderation_state: 'under_review' };
+    expect(foldedAs(x, is)).toBe('review');
+    expect(foldedAs(x, { ...is, reported: true })).toBe('reported');
+    expect(foldedAs(x, { ...is, reported: true, blocked: true })).toBe('blocked');
+    expect(foldedAs(x, { ...is, blocked: true, revealed: true })).toBeNull();
+    expect(foldedAs({ ...x, deleted_at: 'x' }, { ...is, reported: true })).toBeNull();
   });
 });
