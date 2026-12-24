@@ -767,10 +767,12 @@ _HISTORY = """SELECT x.id, x.author_id, CASE WHEN x.deleted_at IS NULL THEN x.bo
                                               AND a.owner_id = x.id AND a.kind = 'image'))
               ORDER BY x.created_at DESC, x.id DESC LIMIT :n"""
 # Spalten und Werte wie in der lokalen Datenbank der App (`ATTACHMENT_COLUMNS` in core: Wahrheitswerte als 0/1, Linie
-# und Profil als Text), damit sie die Zeilen ohne Umrechnen zeigt. Wer was sieht, entscheidet RLS.
+# und Profil als Text), damit sie die Zeilen ohne Umrechnen zeigt. Wer was sieht, entscheidet RLS; von einem
+# eigenen ausgeblendeten Bild oder Video bleiben die Spalten, die auch der Sync liefert.
 _HISTORY_ATTACHMENTS = """
     SELECT a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.size, a.name, a.width, a.height,
-           a.has_preview::int AS has_preview, a.sort, a.created_by, a.created_at, a.video_status, a.duration_ms,
+           a.has_preview::int AS has_preview, a.sort, a.created_by, a.created_at, a.review_state,
+           a.video_status, a.duration_ms,
            r.id AS route_id, r.name AS route_name, r.status AS route_status, r.distance_m, r.ascent_m, r.descent_m,
            r.ele_min, r.ele_max, r.is_loop::int AS is_loop, r.start_lat, r.start_lon, r.end_lat, r.end_lon,
            r.line::text AS line, r.profile::text AS profile, r.point_count, r.trimmed_m,
@@ -822,7 +824,8 @@ def history(conversation_id: UUID, p: CurrentPrincipal, before: datetime | None 
                 more, rows = True, rows[:UNTIL_MAX]
         attached: dict = {}
         for a in conn.execute(text(_HISTORY_ATTACHMENTS), {"ids": [r.id for r in rows]}).mappings():
-            row = {k: (str(v) if isinstance(v, UUID) else v) for k, v in a.items()}
+            known = authz.held_columns(a["kind"]) | {"pending"} if a["review_state"] != "ok" else a.keys()
+            row = {k: (str(v) if isinstance(v, UUID) else v) if k in known else None for k, v in a.items()}
             attached.setdefault(a["owner_id"], []).append({**row, "created_at": _iso(a["created_at"])})
     page = []
     for r in rows:

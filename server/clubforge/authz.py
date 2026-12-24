@@ -107,6 +107,12 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
 # was die Kachel zeigt: Fehlten Stand und Dauer, erführe die hochladende Person von der Meldung
 HELD_COLUMNS = {"id", "owner_type", "owner_id", "kind", "sort", "created_by", "created_at", "review_state"}
 HELD_VIDEO_COLUMNS = {"video_status", "duration_ms", "width", "height"}
+
+
+def held_columns(kind: str) -> set[str]:
+    return HELD_COLUMNS | HELD_VIDEO_COLUMNS if kind == "video" else HELD_COLUMNS
+
+
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery", "plugin",
                             "plugin_version"]
 
