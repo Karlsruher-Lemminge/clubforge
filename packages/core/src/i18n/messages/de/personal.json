@@ -13,7 +13,7 @@
   },
   "rightHelp": {
     "read": "Sichtbare {events}, {groups} und Neuigkeiten",
-    "write": "Zu- und absagen, {events} und Entwürfe anlegen, mit den eigenen Rechten",
+    "write": "Zu- und absagen, {events} anlegen, ändern und absagen, Neuigkeiten entwerfen, mit den eigenen Rechten",
     "people": "Namen im Verzeichnis und in Teilnehmerlisten, keine Kontaktdaten",
     "publish": "Eigene Entwürfe veröffentlichen, nie als „Wichtig“"
   },

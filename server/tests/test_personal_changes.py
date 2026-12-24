@@ -144,7 +144,8 @@ def test_a_preview_changes_nothing(w, owner):
     assert (p["events"], p["people"], p["content"]["title"]) == (1, 2, "Fest") and "2 Personen" in p["summary"]
     p = w.call("cancel_occurrence", id=o, reason="Halle zu")["preview"]
     assert p["people"] == 1 and "für 1 Person ab" in p["summary"] and "Probe" not in p["summary"]
-    assert w.call("update_event", id=o, title="Neu")["preview"]["content"]["title"] == "Probe"
+    p = w.call("update_event", id=o, title="Neu", duration_min=90)["preview"]
+    assert p["content"]["title"] == "Probe" and p["changes"] == ["duration_min", "title"]
     p = w.call("publish_news", id=draft)["preview"]
     assert p["people"] == 1 and p["content"] == {"title": "Neues", "text": "Text"}  # ohne die verfassende Person
     assert w.counts() == before

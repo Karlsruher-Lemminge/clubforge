@@ -13,7 +13,7 @@
   },
   "rightHelp": {
     "read": "Visible {events}, {groups} and news",
-    "write": "Respond, create {events} and drafts, within one’s own permissions",
+    "write": "Respond, create, change and cancel {events}, draft news, within one’s own permissions",
     "people": "Names in the directory and in participant lists, no contact details",
     "publish": "Publish your own drafts, never as “Important”"
   },

@@ -597,7 +597,8 @@ def show_update_event(conn: Connection, q: UpdateEventIn, cmd: Command, effect: 
                   people=people) if series else \
         say("detail.personal_update_event", "Ändert den Termin am {at} (Antworten: {people})",
             at=_when(o["start_at"]), people=people)
-    return Preview(summary=summary, events=n, people=people, content=ChangeContent(title=o["title"]))
+    return Preview(summary=summary, events=n, people=people, content=ChangeContent(title=o["title"]),
+                   changes=sorted(q.model_fields_set - {"id", "scope", "confirm"}))
 
 
 class CancelIn(In):
