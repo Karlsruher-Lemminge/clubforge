@@ -97,6 +97,14 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
     await expect(page).toHaveURL(/\/anmelden\?next=/);
     await expect(page.getByTestId('login-email')).toBeVisible();
     await expect(page.getByTestId('login-error')).toHaveCount(0); // es ist nichts gescheitert
+    // Ein fremder Anbieter soll hier gleich neu fragen (prompt=login), sonst meldete man sich zweimal an
+    const start = page.waitForRequest((r) => r.url().includes('/api/v1/auth/oidc/'));
+    await page.route('**/api/v1/auth/oidc/**', (r) => r.abort());
+    await page.getByTestId('login-zitadel').click();
+    const sent = new URL((await start).url()).searchParams;
+    expect([sent.get('fresh'), sent.get('next')]).toEqual(['1', '/api/v1/oauth/authorize']);
+    await page.unroute('**/api/v1/auth/oidc/**');
+    await page.goto(authorizeUrl(CALLBACK));
     await mailCode(page);
     await expect(page.locator('#oauth-facts')).toContainText('assistent.example.org', { timeout: 60_000 });
     await expect(page.locator('#oauth-right-read')).toBeChecked();
@@ -128,6 +136,20 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
       await expect.poll(() => seen.some((u) => u.startsWith('/callback?code='))).toBe(true);
     } finally {
       server.close();
+    }
+
+    // Dasselbe über IPv6: Diese Adresse kann die CSP nicht nennen, sie erlaubt dort nur das Schema
+    const six = createServer((_, res) => res.end('ok'));
+    await new Promise<void>((done, fail) => six.once('error', fail).listen(0, '::1', done));
+    const local6 = `http://[::1]:${(six.address() as AddressInfo).port}/callback`;
+    try {
+      await page.goto(authorizeUrl(local6));
+      await expect(page.locator('#oauth-facts')).toContainText('[::1]');
+      const arrived = new Promise<string>((done) => six.on('request', (req) => req.url?.startsWith('/callback?') && done(req.url)));
+      await page.locator('#oauth-allow').click();
+      expect(await arrived).toContain('code=');
+    } finally {
+      six.close();
     }
 
     // Alte Anmeldung: neu anmelden (hier bei einem fremden Anbieter), danach steht dieselbe Anfrage wieder da

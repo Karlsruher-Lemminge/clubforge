@@ -541,7 +541,9 @@ def _exchange(cfg: dict[str, dict], f: dict[str, str]) -> dict:
     try:
         _check_allowed(cfg, client_host(client_id))
     except Refused as e:
-        raise TokenError("unauthorized_client" if e.kind == "not_listed" else "invalid_client") from None
+        # Beim Erneuern `invalid_grant`: Mit dem Server endete auch die Verbindung, der Assistent soll neu verbinden
+        gone = "invalid_grant" if kind == "refresh_token" else "unauthorized_client"
+        raise TokenError(gone if e.kind == "not_listed" else "invalid_client") from None
     return _first(f, client_id) if kind == "authorization_code" else _renew(cfg, f, client_id)
 
 
@@ -601,7 +603,7 @@ def _renew(cfg: dict[str, dict], f: dict[str, str], client_id: str) -> dict:
             if over_limit(conn, "oauth_refresh", str(t.connection_id)):
                 raise TokenError("temporarily_unavailable", 429, 3600)
             if t.redirect_host in LOCAL_HOSTS and not club_config.local_assistants(cfg):
-                raise TokenError("unauthorized_client")
+                raise TokenError("invalid_grant")
         elif t is not None and t.state == "reused":
             audit.write(conn, None, "assistant.reuse", "oauth_connection", t.connection_id,
                         before={"name": t.client_name, "member_id": t.member_id})

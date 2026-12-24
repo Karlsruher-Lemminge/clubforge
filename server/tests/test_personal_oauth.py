@@ -468,7 +468,7 @@ def test_own_device_needs_its_switch_and_any_port_will_do(client, owner, site, c
         (400, "invalid_grant")
     config()  # an der Verwaltung vorbei geändert: Auch dann öffnet sie nichts
     assert problem(post(client, t["access_token"], "tools/list")) == (403, "assistant_not_allowed")
-    assert error(b.refresh(site, t["refresh_token"])) == (400, "unauthorized_client")
+    assert error(b.refresh(site, t["refresh_token"])) == (400, "invalid_grant")
 
 
 def test_own_device_over_ipv6(owner, site, config, paula):
@@ -818,7 +818,7 @@ def test_token_endpoint_speaks_oauth(site, config):
     assert error(r) == (400, "invalid_request")
     assert error(b.http.post(oauth.TOKEN, content="x=" + "y" * 9000)) == (400, "invalid_request")
     config(assistants=[])
-    assert error(b.refresh(site, "cfr_x")) == (400, "unauthorized_client")
+    assert error(b.refresh(site, "cfr_x")) == (400, "invalid_grant")
     assert b.http.get(oauth.TOKEN).status_code == 405
 
 
@@ -1052,9 +1052,13 @@ def test_resetting_the_setting_ends_them_too(client, owner, config, paula, linke
 
 def test_an_open_code_ends_with_its_provider(client, owner, site, config, paula):
     b = Browser(paula)
-    code = b.code(site)
+    t, code = b.connect(site), b.code(site)
     ok(cmd(client, ADA, "config.set", {"key": "personal_api", "value": {"assistants": ["claude.ai"]}}))
+    # `invalid_grant` heißt für Claude: neu verbinden
+    assert error(b.refresh(site, t["refresh_token"])) == (400, "invalid_grant")
     config()  # sofort wieder zugelassen
+    assert problem(post(client, t["access_token"], "tools/list")) == (401, "token_revoked")
+    assert error(b.refresh(site, t["refresh_token"])) == (400, "invalid_grant")
     assert error(b.redeem(site, code)) == (400, "invalid_grant")
 
 
