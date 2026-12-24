@@ -404,6 +404,15 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   (`cf_plugin_remove`). Personenbezogenes gehört in Export und Anonymisierung (`lifecycle.py`).
 - Neue Commands, Routen und Fehlercodes in `diag-events.ts` eintragen.
 
+### Zugriff für Programme (Migration `0057`, `server/clubforge/personal/`)
+
+- Ein persönlicher Key (`cfk_…`) gilt nur unter `/api/v1/personal`: Routen dort nehmen `CurrentPersonal`, nie
+  `CurrentPrincipal`. Rechte sind Key ∩ Freigabe (`access_grant`, Ziel `personal:<recht>`) ∩ Modul `personal_api`, bei jeder
+  Anfrage; `cf_personal_login` rechnet sie aus. Neue Routen ohne Anmeldung kommen in `PUBLIC` in `test_personal_keys.py`.
+- Neue Funktion: Eintrag in `OPERATIONS` (`operations.py`), dann `scripts/personal-docs.sh` (Tabelle in `docs/programme.md`).
+  Lesen läuft unter RLS **und** durch `EVENT_PUBLIC`/`NEWS_PUBLIC`: Privates steht in keiner Antwort, privat und unbekannt
+  antworten gleich. Texte von Mitgliedern nur unter `content`, Namen anderer nur mit dem Recht `people`.
+
 ### Datenschutz (Migration `0027`)
 
 - Lebenszyklus im Worker (`lifecycle.py`, Faden `privacy`): Export sofort, Anonymisierung und Aufbewahrung stündlich.

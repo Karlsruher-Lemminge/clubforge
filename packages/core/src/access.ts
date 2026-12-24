@@ -24,3 +24,7 @@ export function accessSummary(a: Access, names: { club_roles: Named; rudel_ids: 
   const picked = (['club_roles', 'rudel_ids', 'member_ids'] as const).flatMap((f) => names[f].filter((n) => a[f].includes(n.id)).map((n) => n.name));
   return [...(a.club_admins ? [translate(locale, 'admin.access.clubAdmins')] : []), ...picked].join(', ') || translate(locale, 'admin.access.nobody');
 }
+
+/** Rechte eines Keys, je einzeln vom Verein freizugeben (Server `clubforge/personal`); Texte unter `personal.right`. */
+export const PERSONAL_RIGHTS = ['read', 'write', 'people', 'publish'] as const;
+export type PersonalRight = (typeof PERSONAL_RIGHTS)[number];

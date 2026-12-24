@@ -1,7 +1,8 @@
 """Freigabe (Entwurf 0.9 § 2, Migration 0055): wer Plugins, persönliche Keys und MCP nutzen darf.
 
 Geprüft wird an eigenen Personen, Rollen und Gruppen in einer Transaktion, die am Ende zurückgeht: Der Worker des Stacks
-sieht nichts davon. `personal:*` bleibt im Testverein leer; nur `installed` legt wirklich ein Plugin an."""
+sieht nichts davon. Die Vorgabe zu `personal:*` (0057) räumt `c` dort weg; nur `installed` legt wirklich ein Plugin
+an."""
 
 import json
 from collections.abc import Iterator
@@ -44,6 +45,7 @@ def c(owner) -> Iterator[Connection]:
     """Eigentümer: legt an und prüft; die Transaktion geht am Ende zurück."""
     with owner.connect() as conn:
         tx = conn.begin()
+        run(conn, "DELETE FROM access_grant WHERE target LIKE 'personal:%'")
         yield conn
         tx.rollback()
 

@@ -48,6 +48,9 @@ from .config import SERVER_VERSION, settings
 from .db import tx
 from .errors import Problem, problem_handler, push_locale, readable, reset_locale
 from .i18n import request_locale
+from .personal import api as personal_api
+from .personal import keys as personal_keys
+from .personal.principal import RateLimited as PersonalRateLimited
 from .plugins import admin as plugin_admin
 from .plugins import api as plugin_api
 from .plugins import bridge as plugin_bridge
@@ -60,7 +63,9 @@ class RedactTokens(logging.Filter):
     (`sig=`), OIDC-Rückkehr (`code=`, `state=`), Kalender-Abo (`/ical/<token>`)."""
 
     PATTERNS = ((re.compile(r"([?&](?:t|token|sig|code|state)=)[^&#]*"), r"\1***"),
-                (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"))
+                (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"),
+                # persönlicher Key, der nur in die Kopfzeile gehört und trotzdem in der URL steht
+                (re.compile(r"cfk_[\w-]+"), "cfk_***"))
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
@@ -116,6 +121,7 @@ app.add_middleware(
 )
 
 app.add_exception_handler(Problem, problem_handler)
+app.add_exception_handler(PersonalRateLimited, personal_api.rate_limited)
 
 
 @app.exception_handler(RequestValidationError)
@@ -170,6 +176,10 @@ app.include_router(plugin_serve.router)
 app.include_router(app_account.router)
 # Versionen im Einsatz und Fehlerberichte
 app.include_router(diagnose.router)
+# Programme handeln als die Person (Entwurf 0.9): Keys, Freigabe, Funktionen
+app.include_router(personal_keys.me_router)
+app.include_router(personal_keys.admin_router)
+app.include_router(personal_api.router)
 
 
 @app.get("/api/v1/healthz")

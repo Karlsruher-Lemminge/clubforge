@@ -1,0 +1,54 @@
+{
+  "title": "Zugriff für Programme",
+  "hint": "Keys für eigene Programme und Assistenten",
+  "subtitle": "Mit einem Key greift ein Programm oder ein Assistent in deinem Namen auf den Verein zu. Es sieht und tut nie mehr, als du selbst darfst, und nie etwas aus privaten Bereichen.",
+  "off": "Der Verein hat den Zugriff für Programme ausgeschaltet. Deine Keys ruhen; widerrufen kannst du sie trotzdem.",
+  "notAllowed": "Der Verein gibt dir den Zugriff für Programme nicht frei. Wende dich an die Vereins-Admins, wenn du ihn brauchst.",
+  "warning": "Gib einen Key nur an Programme, denen du vertraust. Was ein Assistent liest, verarbeitet sein Anbieter.",
+  "right": {
+    "read": "Lesen",
+    "write": "Schreiben",
+    "people": "Mitglieder und Teilnehmende",
+    "publish": "Neuigkeiten veröffentlichen"
+  },
+  "rightHelp": {
+    "read": "Sichtbare {events}, {groups} und Neuigkeiten",
+    "write": "Zu- und absagen, {events} und Entwürfe anlegen, mit den eigenen Rechten",
+    "people": "Namen im Verzeichnis und in Teilnehmerlisten, keine Kontaktdaten",
+    "publish": "Eigene Entwürfe veröffentlichen, nie als „Wichtig“"
+  },
+  "new": {
+    "title": "Neuer Key",
+    "name": "Name",
+    "namePlaceholder": "z. B. Kalender-Skript",
+    "rights": "Was darf er?",
+    "days": "Gültig",
+    "daysOption": "{count} Tage",
+    "create": "Key anlegen",
+    "full": "Du hast schon {max} Keys. Widerrufe zuerst einen, den du nicht mehr brauchst."
+  },
+  "login": {
+    "title": "Neu anmelden",
+    "body": "Für einen neuen Key muss deine Anmeldung höchstens 10 Minuten alt sein. Danach geht es hier weiter."
+  },
+  "shown": "Kopiere den Key jetzt. Er erscheint nur dieses eine Mal.",
+  "keys": "Deine Keys",
+  "none": "Du hast noch keinen Key.",
+  "expires": "Gültig bis {day}",
+  "lastUsed": "Zuletzt benutzt: {when}",
+  "neverUsed": "Noch nicht benutzt",
+  "revoke": "Widerrufen",
+  "revokeConfirm": "Wirklich widerrufen?",
+  "admin": {
+    "sub": "Wer Keys für eigene Programme und Assistenten anlegen darf",
+    "subtitle": "Mitglieder verbinden eigene Programme und Assistenten mit einem Key. Je Recht legst du fest, wer das darf.",
+    "off": "Das Modul ist aus, alle Keys ruhen. Die Freigaben kannst du schon vorher einstellen.",
+    "provider": "Was ein Assistent liest, verarbeitet sein Anbieter. Private Bereiche bleiben immer draußen. Wer ein Recht verliert, kann es ab der nächsten Anfrage nicht mehr nutzen.",
+    "edit": "Ändern",
+    "save": "Speichern",
+    "saved": "Freigabe gespeichert",
+    "keys": "Keys der Mitglieder",
+    "none": "Es gibt keine gültigen Keys.",
+    "revoked": "Key widerrufen"
+  }
+}

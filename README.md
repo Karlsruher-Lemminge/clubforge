@@ -137,6 +137,7 @@ Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere u
 | Kartenkacheln (Volume `maps-data`, `basemap-<Build>.pmtiles`, Caddy unter `/maps/`) | Karten zu Strecken und Orten, nur vom eigenen Server | [docs/betrieb/karten.md](docs/betrieb/karten.md) |
 | Anmeldung | Link per Mail, Google Workspace, weitere Anbieter, Notzugang | [docs/betrieb/anmeldung.md](docs/betrieb/anmeldung.md) |
 | Mitgliederquelle (easyVerein oder CSV) | Mitglieder abgleichen, Konten in Zitadel anlegen | [docs/betrieb/mitgliederquelle.md](docs/betrieb/mitgliederquelle.md) |
+| Zugriff für Programme | persönliche Keys, Lesen im Namen der Person | [docs/programme.md](docs/programme.md) |
 | Integrationen von außen | Dienstkonten, Erweiterungsdaten, Webhooks | [docs/integrationen.md](docs/integrationen.md) |
 | Google-Kalender (Modul `gcal`) | Termine in Google-Kalender des Vereins übertragen | [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md) |
 

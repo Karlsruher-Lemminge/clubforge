@@ -111,6 +111,7 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
   const terms = useAllTerms();
   const integrations = useModule('integrations');
   const gcal = useModule('gcal');
+  const programs = useModule('personal_api');
   const events = terms.event.other;
   return [
     {
@@ -159,6 +160,7 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
               { href: '/admin/integrationen', testID: 'admin-integrations', icon: Plug, label: tr('admin.home.integrations'), help: tr('admin.home.integrationsSub') },
             ]
           : []),
+        ...(programs ? [{ href: '/admin/programme', testID: 'admin-programs', icon: KeyRound, label: tr('personal.title'), help: tr('personal.admin.sub') }] : []),
         ...(gcal ? [{ href: '/admin/google-kalender', testID: 'admin-gcal', icon: CalendarDays, label: tr('admin.home.gcal'), help: tr('admin.home.gcalSub', { events }) }] : []),
         { href: '/admin/fehlerberichte', testID: 'admin-problem-reports', icon: TriangleAlert, label: tr('diag.admin.title'), help: tr('diag.admin.help') },
         { href: '/admin/system', testID: 'admin-system', icon: Settings, label: tr('diag.system.title'), help: tr('diag.system.help') },
