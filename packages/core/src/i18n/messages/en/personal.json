@@ -28,7 +28,7 @@
     "full": "You already have {max} keys. First revoke one you no longer need."
   },
   "login": {
-    "body": "To create a key, your sign-in must be no more than 10 minutes old. You will continue here afterwards."
+    "body": "To create a key, please sign in again. You will continue here afterwards."
   },
   "shown": "Copy the key now. It is shown only this once.",
   "keys": "Your keys",

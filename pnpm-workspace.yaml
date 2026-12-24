@@ -14,10 +14,12 @@ onlyBuiltDependencies: []
 # css-select nutzt nur `react-native-svg/css`, das die App nicht einbindet. Ein Eintrag kann weg, sobald das Paket
 # darüber die behobene Version selbst verlangt.
 overrides:
+  '@expo/cli>zod': ^4.6.6
   xcode>uuid: ^11.1.1
   query-string>decode-uri-component: ^0.5.1
   cross-spawn@7: ^7.1.1
-  glob@13: ^13.0.7
+  glob@13: ^14.0.6
+  minimatch@10: ^11.0.8
   node-forge@1: ^1.4.4
   react-native-svg>css-select: ^7.0.0
   semver@6: ^6.3.2
