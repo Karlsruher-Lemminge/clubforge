@@ -10,5 +10,6 @@
   "integrations": "Integrations",
   "gcal": "Google Calendar",
   "link_previews": "Link previews",
-  "attendance": "Attendance"
+  "attendance": "Attendance",
+  "personal_api": "Access for programs"
 }

@@ -139,13 +139,20 @@ def _member_lang(member_id: UUID) -> str:
 
 FORCED_TEXT = ("Mails zu Neuigkeiten, die der Verein als „Wichtig“ markiert, gehen an alle in der Zielgruppe "
                "und lassen sich nicht abbestellen.")
+FORCED_KEY = "Mails über einen neuen Key schützen dein Konto und lassen sich nicht abbestellen."
 
 
-def _unsub_copy(locale: str | None, label: str) -> dict[str, str]:
+def _forced(key: str, locale: str | None) -> str:
+    if key == "personal_key_created":
+        return t(locale, "mail.forced_key", FORCED_KEY)
+    return t(locale, "mail.forced", FORCED_TEXT)
+
+
+def _unsub_copy(locale: str | None, label: str, key: str) -> dict[str, str]:
     return {
         "lang": "en" if locale == "en" else "de",
         "title": t(locale, "mail.unsub_title", "Mails abbestellen"),
-        "forced": t(locale, "mail.forced", FORCED_TEXT),
+        "forced": _forced(key, locale),
         "other": t(locale, "mail.unsub_other",
                    "Alle anderen Mails stellst du in der App unter Ich › Benachrichtigungen ein."),
         "question": t(locale, "mail.unsub_question", "Keine Mails mehr zu „{label}“?", label=label),
@@ -165,7 +172,7 @@ def unsubscribe(token: str = Query(alias="t")) -> PlainTextResponse:
         label = t(loc, "mail.digest_label", DIGEST_LABEL)
         return PlainTextResponse(t(loc, "mail.unsub_done", "Abgemeldet: {label}", label=label))
     if BY_KEY[key].mail_forced:
-        return PlainTextResponse(t(loc, "mail.forced", FORCED_TEXT))
+        return PlainTextResponse(_forced(key, loc))
     _stop_mail(member, key)
     return PlainTextResponse(t(loc, "mail.unsub_done", "Abgemeldet: {label}", label=rule_label(key, loc)))
 
@@ -177,7 +184,7 @@ def unsubscribe_page(token: str = Query(alias="t")) -> HTMLResponse:
     member, key = _unsub_member(token)
     loc = _member_lang(member)
     label = t(loc, "mail.digest_label", DIGEST_LABEL) if key == DIGEST_KEY else rule_label(key, loc)
-    copy = _unsub_copy(loc, label)
+    copy = _unsub_copy(loc, label, key)
     if key != DIGEST_KEY and BY_KEY[key].mail_forced:
         return HTMLResponse(
             f'<!doctype html><html lang="{copy["lang"]}"><meta charset="utf-8">'

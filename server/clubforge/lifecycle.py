@@ -58,7 +58,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
             "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
-            "access_grant"]
+            "access_grant", "personal_key"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -442,6 +442,10 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     # Plugin-Seiten im System-Browser gelten eine Stunde; abgelaufene Zustimmungen fragt die App neu
     out["plugin_sessions"] = conn.execute(text("DELETE FROM plugin_session WHERE expires_at < :t"),
                                           {"t": now - timedelta(days=1)}).rowcount
+    # Persönliche Keys: beendete noch 90 Tage, damit sich ein Missbrauch zuordnen lässt
+    out["personal_keys"] = conn.execute(text("""DELETE FROM personal_key
+                                                WHERE least(coalesce(revoked_at, 'infinity'), expires_at) < :t"""),
+                                        {"t": now - timedelta(days=90)}).rowcount
     out["deletion_requests"] = conn.execute(text("""DELETE FROM deletion_request WHERE status <> 'open'
                                                     AND coalesce(done_at, updated_at) < :t"""),
                                             {"t": now - timedelta(days=730)}).rowcount
@@ -629,6 +633,11 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
             SELECT namespace, type, id FROM extension_record
             WHERE bytes_by = :member_id AND author_id IS DISTINCT FROM :member_id AND deleted_at IS NULL
             ORDER BY 1, 2, 3""", **m)}
+    # Keys für Programme; der Hash bleibt draußen, er taugte nur dazu, einen gefundenen Key zuzuordnen
+    files["programme.json"] = _rows(conn, """
+        SELECT name, rights AS rechte, created_at, expires_at, last_used_at, use_count AS nutzungen, revoked_at,
+               revoked_reason AS beendet_durch
+        FROM personal_key WHERE member_id = :member_id ORDER BY created_at""", **m)
     if _optional(conn, "report"):  # Meldungen (Moderation, Migration 0021)
         files["meldungen.json"] = _rows(conn, """SELECT target_type, reason, comment, status, outcome, created_at,
                                                         decided_at FROM report WHERE reporter_id = :member_id
@@ -662,6 +671,7 @@ plugin_daten.json   ebenso, was nur auf dem Server liegt (nie auf den Geräten)
 plugins.json        Plugins, die dich kennen, Rollen darin, Freigaben auf deinen Namen (auch für Programme und
                     Assistenten), deine Zustimmungen und Einträge anderer, die du vergrößert hast; was der
                     Dienst eines Plugins selbst gespeichert hat, steht nicht hier
+programme.json      deine Keys für Programme (Name, Rechte, letzte Nutzung), nie der Key selbst
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),
                     ohne Inhalt: Die Dateien selbst lassen sich in der App öffnen und speichern
 

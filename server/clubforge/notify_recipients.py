@@ -1088,3 +1088,18 @@ def data_export_ready(ctx: Ctx) -> Iterable[Notice]:
     yield Notice(ctx.aggregate_id, _L(loc, "notify.export_ready", "Datenexport bereit"),
                  _L(loc, "notify.export_body", "Dein Export liegt 48 Stunden zum Herunterladen bereit."),
                  "/profil/daten")
+
+
+def personal_key_created(ctx: Ctx) -> Iterable[Notice]:
+    """An die Person selbst. Der Key steht nirgends, nur sein Name."""
+    k = ctx.conn.execute(text("SELECT member_id, name, expires_at FROM personal_key WHERE id = :k"),
+                         {"k": ctx.aggregate_id}).one_or_none()
+    if k is None:
+        return
+    loc = _loc(ctx, k.member_id)
+    yield Notice(k.member_id, _L(loc, "notify.personal_key", "Neuer Key „{name}“", name=k.name),
+                 _L(loc, "notify.personal_key_body",
+                    "Ein Programm kann damit bis {day} in deinem Namen auf den Verein zugreifen. Warst du das nicht? "
+                    "Dann widerrufe ihn unter Ich › Zugriff für Programme und sag dem Verein Bescheid.",
+                    day=k.expires_at.astimezone(TZ).strftime("%d.%m.%Y")),
+                 "/profil/programme")

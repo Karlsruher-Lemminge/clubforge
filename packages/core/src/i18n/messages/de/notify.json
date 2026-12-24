@@ -83,7 +83,8 @@
     "report_new": "Nur für Admins, die Meldungen prüfen",
     "report_escalated": "Nur für Vereins-Admins",
     "image_pending": "Nur wenn der Verein Bilder erst nach Freigabe zeigt",
-    "news_important": "Die Mail kommt immer, auch wenn Mails abgeschaltet sind"
+    "news_important": "Die Mail kommt immer, auch wenn Mails abgeschaltet sind",
+    "personal_key_created": "Die Mail kommt immer, auch wenn Mails abgeschaltet sind"
   },
   "event_created": "{event.new} {in}",
   "series_new_occurrence": "{event.new} in einer Serie, die ich verfolge",
@@ -124,5 +125,6 @@
   "deletion_request": "Löschanfrage {member.a.gen} (Vereins-Admins)",
   "problem_report": "Fehlerbericht {member.a.gen} (Vereins-Admins)",
   "data_export_ready": "Datenexport bereit",
+  "personal_key_created": "Neuer Key für den Zugriff durch Programme",
   "plugin_token_expiring": "Zugang eines Plugins läuft ab (Vereins-Admins)"
 }

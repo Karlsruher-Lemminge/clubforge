@@ -172,6 +172,11 @@
         "label": "Anwesenheit",
         "help": "Verantwortliche haken ab, wer beim Termin war. Sehen können das nur sie, Vereins-Admins und die Person selbst",
         "off": "Eingetragene Anwesenheit bleibt bis zum Ende der Frist gespeichert."
+      },
+      "personal_api": {
+        "label": "Zugriff für Programme",
+        "help": "Mitglieder legen Keys an, mit denen eigene Programme und Assistenten in ihrem Namen auf den Verein zugreifen. Wer das darf, legst du unter Verwaltung › Zugriff für Programme fest; am Anfang dürfen Vereins-Admins lesen, sonst niemand",
+        "off": "Alle Keys ruhen. Nach dem Einschalten gelten sie wieder, solange sie nicht abgelaufen sind."
       }
     }
   },
@@ -514,7 +519,8 @@
       "member_identity": "Verknüpfte Konten",
       "plugin": "Plugins",
       "app_account": "App-Konten",
-      "access": "Freigaben"
+      "access": "Freigaben",
+      "personal_key": "Keys für Programme"
     },
     "action": {
       "image_approve": "Bild freigegeben",
@@ -602,7 +608,9 @@
       "plugin_webhook_secret": "Webhook-Geheimnis eines Plugins erneuert",
       "plugin_webhook_enable": "Webhook eines Plugins wieder eingeschaltet",
       "plugin_settings": "Plugin-Einstellungen geändert",
-      "access_set": "Freigabe geändert"
+      "access_set": "Freigabe geändert",
+      "personal_key_create": "Key angelegt",
+      "personal_key_revoke": "Key widerrufen"
     },
     "field": {
       "name": "Name",

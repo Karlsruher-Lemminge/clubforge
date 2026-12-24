@@ -83,7 +83,8 @@
     "report_new": "Only for admins who review reports",
     "report_escalated": "Only for club admins",
     "image_pending": "Only if the club shows images after approval",
-    "news_important": "The email always arrives, even if email is turned off"
+    "news_important": "The email always arrives, even if email is turned off",
+    "personal_key_created": "The email always arrives, even if email is turned off"
   },
   "event_created": "{event.new} {in}",
   "series_new_occurrence": "{event.new} in a series I follow",
@@ -124,5 +125,6 @@
   "deletion_request": "Deletion request of {member.a.gen} (club admins)",
   "problem_report": "Problem report by {member.a.gen} (club admins)",
   "data_export_ready": "Data export ready",
+  "personal_key_created": "New key for access by programs",
   "plugin_token_expiring": "Plugin access is about to expire (club admins)"
 }

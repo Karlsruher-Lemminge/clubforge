@@ -246,6 +246,7 @@ export default function Profile() {
   const { data: plugins } = useMyPlugins();
   const ical = useModule('ical');
   const integrations = useModule('integrations');
+  const programs = useModule('personal_api');
   const { active } = useClubs();
   const privacyUrl = active?.manifest?.legal?.privacy ?? null;
   const brand = useBranding();
@@ -298,6 +299,9 @@ export default function Profile() {
           />
           {plugins?.length ? (
             <MenuRow testID="profile-plugins-open" icon={Plug} title={tr('plugins.title')} hint={tr('plugins.hint')} onPress={() => router.push('/profil/plugins' as never)} />
+          ) : null}
+          {programs ? (
+            <MenuRow testID="profile-programs-open" icon={KeyRound} title={tr('personal.title')} hint={tr('personal.hint')} onPress={() => router.push('/profil/programme' as never)} />
           ) : null}
           <MenuRow testID="profile-display-open" icon={Eye} title={tr('profile.displayOpen')} hint={displayHint} onPress={() => router.push('/profil/darstellung' as never)} />
           {/* Sprache: LanguageSwitch, nicht entfernen */}

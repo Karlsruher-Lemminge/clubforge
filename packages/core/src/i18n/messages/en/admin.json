@@ -172,6 +172,11 @@
         "label": "Attendance",
         "help": "The people responsible mark who was at an event. Only they, club admins and the person concerned can see it",
         "off": "Attendance already marked is kept until the retention period ends."
+      },
+      "personal_api": {
+        "label": "Access for programs",
+        "help": "Members create keys that let their own programs and assistants access the club in their name. You decide who may do so under Admin › Access for programs; at first club admins may read and nobody else may do anything",
+        "off": "All keys are paused. They work again once this is turned on, unless they have expired."
       }
     }
   },
@@ -514,7 +519,8 @@
       "member_identity": "Linked accounts",
       "plugin": "Plugins",
       "app_account": "App accounts",
-      "access": "Access"
+      "access": "Access",
+      "personal_key": "Keys for programs"
     },
     "action": {
       "image_approve": "Image approved",
@@ -602,7 +608,9 @@
       "plugin_webhook_secret": "Plugin webhook secret renewed",
       "plugin_webhook_enable": "Plugin webhook turned on again",
       "plugin_settings": "Plugin settings changed",
-      "access_set": "Access changed"
+      "access_set": "Access changed",
+      "personal_key_create": "Key created",
+      "personal_key_revoke": "Key revoked"
     },
     "field": {
       "name": "Name",

@@ -1,0 +1,53 @@
+{
+  "title": "Access for programs",
+  "hint": "Keys for your own programs and assistants",
+  "subtitle": "With a key, a program or an assistant accesses the club in your name. It never sees or does more than you may yourself, and never anything from private areas.",
+  "off": "The club has turned off access for programs. Your keys are paused; you can still revoke them.",
+  "notAllowed": "The club has not granted you access for programs. Please contact the club admins if you need it.",
+  "warning": "Only give a key to programs you trust. Whatever an assistant reads is processed by its provider.",
+  "right": {
+    "read": "Read",
+    "write": "Write",
+    "people": "Members and participants",
+    "publish": "Publish news"
+  },
+  "rightHelp": {
+    "read": "{events}, {groups} and news you can see",
+    "write": "Respond, create {events} and drafts, as far as you may",
+    "people": "Names in the directory and in participant lists, no contact details",
+    "publish": "Publish your own drafts, never as “Important”"
+  },
+  "new": {
+    "title": "New key",
+    "name": "Name",
+    "namePlaceholder": "e.g. calendar script",
+    "rights": "What may it do?",
+    "days": "Valid for",
+    "daysOption": "{count} days",
+    "create": "Create key",
+    "full": "You already have {max} keys. First revoke one you no longer need."
+  },
+  "login": {
+    "title": "Sign in again",
+    "body": "To create a key, your sign-in must be no more than 10 minutes old. You will continue here afterwards."
+  },
+  "shown": "Copy the key now. It is shown only this once.",
+  "keys": "Your keys",
+  "none": "You do not have a key yet.",
+  "expires": "Valid until {day}",
+  "lastUsed": "Last used: {when}",
+  "neverUsed": "Not used yet",
+  "revoke": "Revoke",
+  "revokeConfirm": "Really revoke?",
+  "admin": {
+    "sub": "Who may create keys for their own programs and assistants",
+    "subtitle": "Members connect their own programs and assistants with a key. For each permission you decide who may do so.",
+    "off": "The module is off and all keys are paused. You can already set the permissions.",
+    "provider": "Whatever an assistant reads is processed by its provider. Private areas always stay out. Anyone who loses a permission can no longer use it from the next request on.",
+    "save": "Save",
+    "saved": "Permission saved",
+    "keys": "Members’ keys",
+    "none": "There are no valid keys.",
+    "revoked": "Key revoked"
+  }
+}

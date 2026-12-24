@@ -38,5 +38,6 @@
   "deletion_request": "Deletion request by {member.a.gen} (club admins)",
   "problem_report": "Problem report by {member.a.gen} (club admins)",
   "data_export_ready": "Data export ready",
-  "plugin_token_expiring": "Plugin access is about to expire (club admins)"
+  "plugin_token_expiring": "Plugin access is about to expire (club admins)",
+  "personal_key_created": "New key for access by programs"
 }

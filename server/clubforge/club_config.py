@@ -92,14 +92,16 @@ class Brand(_Strict):
 # ---------------------------------------------------------------- Module
 
 MODULES = ("rides", "polls", "news", "attachments", "guests", "direct_messages", "directory", "ical", "integrations",
-           "gcal", "link_previews", "attendance")
+           "gcal", "link_previews", "attendance", "personal_api")
 MODULE_LABEL = {"rides": "Mitfahrten", "polls": "Umfragen", "news": "Neuigkeiten", "attachments": "Anhänge",
                 "guests": "Gäste", "direct_messages": "Direktnachrichten", "directory": "Verzeichnis",
                 "ical": "Kalender-Abo", "integrations": "Integrationen", "gcal": "Google-Kalender",
-                "link_previews": "Linkvorschau", "attendance": "Anwesenheit"}
+                "link_previews": "Linkvorschau", "attendance": "Anwesenheit",
+                "personal_api": "Zugriff für Programme"}
 # Standardmäßig aus, bis ein Admin sie einschaltet oder CF_MODULES sie nennt: Integrationen öffnen den Verein nach
-# außen, der Google-Kalender-Abgleich gibt Termine an Google, Anwesenheit ist eine zusätzliche Erhebung über Personen
-DEFAULT_OFF = ("integrations", "gcal", "attendance")
+# außen, der Google-Kalender-Abgleich gibt Termine an Google, Anwesenheit ist eine zusätzliche Erhebung über Personen,
+# Keys lassen Programme als eine Person handeln
+DEFAULT_OFF = ("integrations", "gcal", "attendance", "personal_api")
 # Commands je Modul (Präfix oder voller Name); Gäste prüft commitment.set selbst
 MODULE_COMMANDS = {"rides": ("ride.",), "polls": ("poll.",), "news": ("news.",),
                    "direct_messages": ("conversation.create_dm", "conversation.add_participants", "conversation.leave"),
@@ -120,6 +122,7 @@ class Modules(_Strict):
     gcal: bool | None = None
     link_previews: bool | None = None
     attendance: bool | None = None
+    personal_api: bool | None = None
 
 
 # ---------------------------------------------------------------- Profil, Seiten, Links
