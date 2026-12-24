@@ -37,7 +37,7 @@ REVOKE ALL ON FUNCTION cf_reported_attachments(uuid) FROM PUBLIC, cf_api, cf_wor
 GRANT EXECUTE ON FUNCTION cf_reported_attachments(uuid) TO cf_api;
 """
 
-# Wer diese Funktionen später ersetzt, übernimmt {held} und {ready}
+# Wer diese Funktionen später ersetzt, übernimmt {held}, {other} und {ready}
 REVIEW = """
 CREATE OR REPLACE FUNCTION cf_trg_attachment_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
@@ -51,7 +51,7 @@ BEGIN
   NEW.in_window_committed := NEW.owner_type <> 'message' OR s.s_in_window;
   -- Prüfzustand (0061): nie aus der Eingabe. Ein neues Foto an einem gemeldeten Profil umgeht die Prüfung nicht
   NEW.review_state := CASE
-    WHEN NEW.kind NOT IN ({held}) THEN 'ok'
+    WHEN NEW.kind {other} THEN 'ok'
     WHEN cf_image_needs_approval(NEW.owner_type, NEW.owner_id, NEW.conversation_id, NEW.aud_club, NEW.aud_rudel,
                                  NEW.created_by) THEN 'pending'
     WHEN cf_image_reported(NEW.id, NEW.owner_type, NEW.owner_id, NEW.created_at) THEN 'reported'
@@ -70,7 +70,7 @@ BEGIN
   FROM (SELECT i.id, CASE WHEN cf_image_reported(i.id, i.owner_type, i.owner_id, i.created_at)
                            THEN 'reported' ELSE 'ok' END AS state
         FROM attachment i
-        WHERE i.kind IN ({held}) AND i.review_state <> 'pending'
+        WHERE i.kind {held} AND i.review_state <> 'pending'
           AND CASE r.target_type
                 WHEN 'attachment' THEN i.id = r.target_id
                 WHEN 'member_profile' THEN i.owner_type = 'member' AND i.owner_id = r.target_id
@@ -153,7 +153,7 @@ ALTER TABLE attachment ADD COLUMN video_status text CHECK (video_status IN {STAT
     op.execute(HELD_CHECK.format(kinds="kind IN ('image', 'video')"))
     op.execute(REPORTED.format(cols=", video_status text", select=", a.video_status"))
     op.execute(PENDING.format(cols=", video_status text", select=", a.video_status"))
-    op.execute(REVIEW.format(held="'image', 'video'",
+    op.execute(REVIEW.format(held="IN ('image', 'video')", other="NOT IN ('image', 'video')",
                              ready=" AND NOT (p_approve AND x.video_status IS NOT DISTINCT FROM 'pending')"))
 
 
@@ -161,7 +161,7 @@ def downgrade() -> None:
     # Videos kennt die Version davor nicht: Anhänge weg, die Objekte räumt weiter `purge_files` (`file.variants`)
     op.execute(REPORTED.format(cols="", select=""))
     op.execute(PENDING.format(cols="", select=""))
-    op.execute(REVIEW.format(held="'image'", ready=""))
+    op.execute(REVIEW.format(held="= 'image'", other="<> 'image'", ready=""))  # wörtlich wie in 0061
     op.execute(f"""
 DELETE FROM attachment WHERE kind = 'video';
 {HELD_CHECK.format(kinds="kind = 'image'")}
