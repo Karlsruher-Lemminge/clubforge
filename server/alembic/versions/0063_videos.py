@@ -4,8 +4,10 @@
   `video_started_at`, der Worker erneuert den Zeitstempel), `ok`, `failed`, `too_long`. Gespeichert ist bis dahin nur
   die Variante `source`, danach `full` (MP4) und `preview` (Standbild).
 - `attachment.video_status`, `duration_ms`: dasselbe für alle, die den Anhang sehen (Sync), dort nie `converting`.
-- `cf_reported_attachments` (Stand 0061) nennt den Status, damit die Prüfansicht erst nach dem Umwandeln
-  ein Video anbietet.
+- `cf_reported_attachments` und `cf_pending_images` nennen den Status, damit Prüfansicht und Freigabe erst nach dem
+  Umwandeln ein Video anbieten.
+- `attachment.review_state` (0061) gilt auch für Videos: ausgeblendet ab der ersten Meldung und bis zur Freigabe.
+  Freigeben lässt `cf_decide_image` ein Video erst nach dem Umwandeln. Alle ersetzten Funktionen bauen auf 0061 auf.
 
 Revision ID: 0063
 """
@@ -35,6 +37,101 @@ REVOKE ALL ON FUNCTION cf_reported_attachments(uuid) FROM PUBLIC, cf_api, cf_wor
 GRANT EXECUTE ON FUNCTION cf_reported_attachments(uuid) TO cf_api;
 """
 
+# Wer diese Funktionen später ersetzt, übernimmt {held} und {ready}
+REVIEW = """
+CREATE OR REPLACE FUNCTION cf_trg_attachment_insert() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE s record;
+BEGIN
+  SELECT * INTO s FROM cf_attachment_scope(NEW.owner_type, NEW.owner_id);
+  NEW.conversation_id := s.s_conversation_id; NEW.rudel_id := s.s_rudel_id;
+  NEW.participant_ids := s.s_participant_ids; NEW.aud_club := s.s_aud_club; NEW.aud_rudel := s.s_aud_rudel;
+  NEW.aud_members := s.s_aud_members; NEW.aud_always := s.s_aud_always; NEW.in_window := s.s_in_window;
+  NEW.in_window_committed := NEW.owner_type <> 'message' OR s.s_in_window;
+  -- Prüfzustand (0061): nie aus der Eingabe. Ein neues Foto an einem gemeldeten Profil umgeht die Prüfung nicht
+  NEW.review_state := CASE
+    WHEN NEW.kind NOT IN ({held}) THEN 'ok'
+    WHEN cf_image_needs_approval(NEW.owner_type, NEW.owner_id, NEW.conversation_id, NEW.aud_club, NEW.aud_rudel,
+                                 NEW.created_by) THEN 'pending'
+    WHEN cf_image_reported(NEW.id, NEW.owner_type, NEW.owner_id, NEW.created_at) THEN 'reported'
+    ELSE 'ok' END;
+  RETURN NEW;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION cf_trg_report_images() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE r report;
+BEGIN
+  r := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  UPDATE attachment a SET review_state = x.state, updated_at = now()
+  FROM (SELECT i.id, CASE WHEN cf_image_reported(i.id, i.owner_type, i.owner_id, i.created_at)
+                           THEN 'reported' ELSE 'ok' END AS state
+        FROM attachment i
+        WHERE i.kind IN ({held}) AND i.review_state <> 'pending'
+          AND CASE r.target_type
+                WHEN 'attachment' THEN i.id = r.target_id
+                WHEN 'member_profile' THEN i.owner_type = 'member' AND i.owner_id = r.target_id
+                ELSE i.owner_type = r.target_type AND i.owner_id = r.target_id END) x
+  WHERE a.id = x.id AND a.review_state <> x.state;
+  IF r.target_type = 'message' THEN  -- `held` rechnet message_link_preview_held aus
+    -- Sperre: Trägt der Worker gerade die Karte ein, sieht sonst keine der beiden Transaktionen die andere
+    PERFORM 1 FROM message WHERE id = r.target_id FOR UPDATE;
+    UPDATE message SET link_preview = link_preview, updated_at = now()
+    WHERE id = r.target_id AND link_preview->>'title' IS NOT NULL;
+  END IF;
+  RETURN NULL;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION cf_decide_image(p_attachment uuid, p_approve boolean) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE a record;
+BEGIN
+  SELECT x.id, x.owner_type, x.owner_id, x.created_at INTO a FROM attachment x
+  WHERE x.id = p_attachment AND x.review_state = 'pending'{ready} FOR UPDATE;
+  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM cf_pending_images() p WHERE p.id = p_attachment) THEN
+    RETURN false;
+  END IF;
+  IF p_approve THEN  -- eine offene Meldung (z. B. der Nachricht) hält das Bild weiter zurück
+    UPDATE attachment SET updated_at = now(),
+      review_state = CASE WHEN cf_image_reported(a.id, a.owner_type, a.owner_id, a.created_at)
+                          THEN 'reported' ELSE 'ok' END
+    WHERE id = a.id;
+  ELSE
+    PERFORM cf_remove_attachment(a.id);
+  END IF;
+  RETURN true;
+END
+$$;
+"""
+
+PENDING = """
+DROP FUNCTION cf_pending_images();
+CREATE FUNCTION cf_pending_images()
+RETURNS TABLE (id uuid, file_id uuid, owner_type text, owner_id uuid, kind text, mime text, name text, created_by uuid,
+               author_name text, created_at timestamptz, conversation_id uuid, scope text, rudel_id uuid{cols})
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.name, a.created_by, m.display_name, a.created_at,
+         a.conversation_id, s.scope, s.rudel_id{select}
+  FROM attachment a JOIN member m ON m.id = a.created_by CROSS JOIN LATERAL cf_image_scope(a.id) s
+  WHERE a.review_state = 'pending' AND cf_reviews(s.scope, s.rudel_id, a.created_by)
+  ORDER BY a.created_at, a.id
+$$;
+REVOKE ALL ON FUNCTION cf_pending_images() FROM PUBLIC, cf_api, cf_worker;
+GRANT EXECUTE ON FUNCTION cf_pending_images() TO cf_api;
+"""
+
+HELD_CHECK = """
+ALTER TABLE attachment DROP CONSTRAINT attachment_check;
+ALTER TABLE attachment ADD CONSTRAINT attachment_check
+  CHECK (review_state IN ('ok', 'reported', 'pending') AND ({kinds} OR review_state = 'ok'));
+"""
+
 
 def _kinds(kinds: str) -> str:
     return "".join(f"""
@@ -53,14 +150,21 @@ CREATE INDEX file_video_open ON file (created_at) WHERE video_status IN ('pendin
 CREATE INDEX file_video_source ON file (id) WHERE kind = 'video' AND variants ? 'source';
 ALTER TABLE attachment ADD COLUMN video_status text CHECK (video_status IN {STATES}), ADD COLUMN duration_ms integer;
 """)
+    op.execute(HELD_CHECK.format(kinds="kind IN ('image', 'video')"))
     op.execute(REPORTED.format(cols=", video_status text", select=", a.video_status"))
+    op.execute(PENDING.format(cols=", video_status text", select=", a.video_status"))
+    op.execute(REVIEW.format(held="'image', 'video'",
+                             ready=" AND NOT (p_approve AND x.video_status IS NOT DISTINCT FROM 'pending')"))
 
 
 def downgrade() -> None:
     # Videos kennt die Version davor nicht: Anhänge weg, die Objekte räumt weiter `purge_files` (`file.variants`)
     op.execute(REPORTED.format(cols="", select=""))
+    op.execute(PENDING.format(cols="", select=""))
+    op.execute(REVIEW.format(held="'image'", ready=""))
     op.execute(f"""
 DELETE FROM attachment WHERE kind = 'video';
+{HELD_CHECK.format(kinds="kind = 'image'")}
 ALTER TABLE attachment DROP COLUMN duration_ms, DROP COLUMN video_status;
 DROP INDEX file_video_source;
 DROP INDEX file_video_open;

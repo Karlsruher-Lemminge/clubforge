@@ -819,9 +819,9 @@ def report_escalated(ctx: Ctx) -> Iterable[Notice]:
 
 
 def image_pending(ctx: Ctx) -> Iterable[Notice]:
-    """Bild wartet auf Freigabe: an alle, die es prüfen, ein Eintrag je Nachricht, Neuigkeit, Termin oder Profil. Ist
-    schon entschieden, gibt es nichts mehr zu melden."""
-    img = ctx.conn.execute(text("""SELECT a.created_by, m.display_name AS author, s.scope, s.rudel_id
+    """Bild oder Video wartet auf Freigabe: an alle, die es prüfen, ein Eintrag je Nachricht, Neuigkeit, Termin oder
+    Profil. Ist schon entschieden, gibt es nichts mehr zu melden."""
+    img = ctx.conn.execute(text("""SELECT a.kind, a.created_by, m.display_name AS author, s.scope, s.rudel_id
                                    FROM attachment a JOIN member m ON m.id = a.created_by
                                    CROSS JOIN LATERAL cf_image_scope(a.id) s
                                    WHERE a.id = :a AND a.review_state = 'pending'"""),
@@ -835,7 +835,9 @@ def image_pending(ctx: Ctx) -> Iterable[Notice]:
     url = f"/rudel/{img.rudel_id}" if img.scope == "rudel" else "/admin/meldungen"
     for m in sorted(to - {img.created_by}, key=str):
         loc = _loc(ctx, m)
-        yield Notice(m, _L(loc, "notify.image_pending", "Bild wartet auf Freigabe"),
+        title = (_L(loc, "notify.video_pending", "Video wartet auf Freigabe") if img.kind == "video"
+                 else _L(loc, "notify.image_pending", "Bild wartet auf Freigabe"))
+        yield Notice(m, title,
                      _L(loc, "notify.image_pending_by", "von {author}", author=img.author), url,
                      bundle=f"image_pending/{ctx.payload['owner_type']}/{ctx.payload['owner_id']}")
 

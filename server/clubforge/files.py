@@ -555,9 +555,9 @@ def _visible_attachment(p, attachment_id: UUID):
 
 
 def file_url(a, variant: str, download: bool, held: bool = False) -> tuple[str, datetime]:
-    """`held`: Der Link gilt auch, solange das Bild ausgeblendet ist (Migration 0061). Nur für Personen, deren Recht
-    darauf schon geprüft ist: hochgeladen (immer, damit der eigene Link keine Meldung verrät) oder Prüfansicht
-    (`cf_reported_attachments`, `cf_pending_images`)."""
+    """`held`: Der Link gilt auch, solange das Bild oder Video ausgeblendet ist (Migration 0061). Nur für Personen,
+    deren Recht darauf schon geprüft ist: hochgeladen (immer, damit der eigene Link keine Meldung verrät) oder
+    Prüfansicht (`cf_reported_attachments`, `cf_pending_images`)."""
     if a.kind == "video" and a.video_status != "ok":
         raise Problem(409, "video_not_ready", "Das Video ist noch nicht umgewandelt oder ließ sich nicht umwandeln")
     if variant not in _variants(a):
@@ -749,7 +749,7 @@ def attachment_add(conn: Connection, actor: UUID, cmd: AttachmentAdd) -> dict:
                   "p": "preview" in f.variants or f.purpose == "avatar", "sort": have.n, "by": actor,
                   "om": f.original_mime, "vs": f.video_status})
     out: dict = {"id": str(cmd.id)}
-    if f.kind == "image" and conn.execute(text("SELECT review_state FROM attachment WHERE id = :a"),
+    if f.kind in ("image", "video") and conn.execute(text("SELECT review_state FROM attachment WHERE id = :a"),
                                           {"a": cmd.id}).scalar_one() == "pending":
         out["pending_approval"] = True
         emit(conn, "ImagePending", "attachment", cmd.id, actor,
@@ -782,7 +782,7 @@ OWNER_TABLES = {"message": "message", "news_post": "news_post", "event": "event"
 
 
 def held_image(conn: Connection, attachment_id: UUID):
-    """Ausgeblendetes Bild (Migration 0061), dessen Besitzer die Person sieht, es selbst aber nicht (RLS)."""
+    """Ausgeblendetes Bild oder Video (Migration 0061), dessen Besitzer die Person sieht, es selbst aber nicht (RLS)."""
     a = conn.execute(text("SELECT * FROM cf_held_image(:a)"), {"a": attachment_id}).one_or_none()
     if a is None or conn.execute(text(f"SELECT 1 FROM {OWNER_TABLES[a.owner_type]} WHERE id = :o"),
                                  {"o": a.owner_id}).first() is None:
@@ -795,6 +795,9 @@ def attachment_remove(conn: Connection, actor: UUID, cmd: AttachmentRef) -> dict
                      {"a": cmd.attachment_id}).one_or_none()
     if a is None and (held := held_image(conn, cmd.attachment_id)) is not None:
         _owner_check(conn, actor, held.owner_type, held.owner_id, adding=False)
+        if held.kind == "video":
+            raise Problem(409, "image_in_review", "Das Video ist ausgeblendet und wird geprüft. Entfernen lässt es "
+                                                  "sich nur in der Prüfansicht unter „Meldungen“.")
         raise Problem(409, "image_in_review", "Das Bild ist ausgeblendet und wird geprüft. Entfernen lässt es sich nur "
                                               "in der Prüfansicht unter „Meldungen“.")
     if a is None:

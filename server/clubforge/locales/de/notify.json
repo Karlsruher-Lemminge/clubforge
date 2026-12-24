@@ -85,6 +85,7 @@
   "report_new": "Neue Meldung",
   "report_open": "Meldung seit 24 Stunden offen",
   "image_pending": "Bild wartet auf Freigabe",
+  "video_pending": "Video wartet auf Freigabe",
   "image_pending_by": "von {author}",
   "report_result": "Ergebnis deiner Meldung",
   "outcome_removed": "Inhalt entfernt",

@@ -170,10 +170,11 @@ Der Server bereinigt Anhänge vor dem Speichern:
   Zeit und Gerät fallen dabei weg; die hochgeladene Datei wird nach dem Umwandeln gelöscht.
 - **GPX-Dateien** verlieren Zeitstempel, Herzfrequenz und ähnliche Sensordaten; es bleibt die Strecke.
 
-**Gemeldete Bilder** sind ab der ersten Meldung für alle ausgeblendet, bis die Moderation entscheidet; sehen können sie dann nur die
-Person, die sie hochgeladen hat, und die Prüfenden. Schaltet der Verein „Bilder erst nach Freigabe zeigen“ ein (Verwaltung ›
-Meldungen), gilt dasselbe für neue Bilder in Kanälen, Neuigkeiten, Terminen und Profilen. Auf andere Geräte geht bis dahin nur
-ein Platzhalter ohne Namen und Datei. Ein vorsignierter S3-Link, der kurz vorher ausgestellt wurde, gilt noch bis zu 5 Minuten.
+**Gemeldete Bilder und Videos** sind ab der ersten Meldung für alle ausgeblendet, bis die Moderation entscheidet; sehen können sie dann nur die
+Person, die sie hochgeladen hat, und die Prüfenden. Schaltet der Verein „Bilder und Videos erst nach Freigabe zeigen“ ein (Verwaltung ›
+Meldungen), gilt dasselbe für neue Bilder und Videos in Kanälen, Neuigkeiten, Terminen und Profilen. Auf andere Geräte geht bis dahin nur
+ein Platzhalter ohne Namen und Datei, bei Videos mit Dauer und Seitenverhältnis. Ein vorsignierter S3-Link, der kurz vorher
+ausgestellt wurde, gilt noch bis zu 5 Minuten, zum Abspielen eines Videos bis zu 15.
 
 Der **Wortfilter** vergleicht Nachrichten, Neuigkeiten, Umfragen und Profiltexte auf dem eigenen Server mit einer Wortliste und
 lehnt Treffer ab. Es gibt keine Auswertung durch Dritte; abgelehnte Texte erscheinen nicht im Audit-Log.

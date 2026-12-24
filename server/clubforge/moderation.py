@@ -572,7 +572,7 @@ def _attachment_view(a) -> dict:
     if a.kind == "video":
         view["status"] = a.video_status  # abspielen lässt es sich erst nach dem Umwandeln
         if files.enabled() and a.video_status == "ok":
-            view["url"] = files.file_url(a, "full", False)[0]
+            view["url"] = files.file_url(a, "full", False, held=True)[0]
     elif files.enabled():
         image = a.kind == "image"
         variant = ("512" if a.owner_type == "member" else "preview") if image else "full"
