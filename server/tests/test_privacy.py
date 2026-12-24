@@ -56,6 +56,14 @@ def _cleanup(owner):
     clean()
     yield
     clean()
+
+
+def purge(owner) -> None:
+    """Personen aus `make_member` und Termine aus `make_occurrence` entfernen, samt allem, was an ihnen hängt. Läuft
+    nach jeder Testdatei (`conftest._made_here`): Eine übrige aktive Person verschiebt die Stichprobe
+    `sample_members`."""
+    if not EVENTS and not MEMBERS:
+        return
     with owner.begin() as c:
         occs = [r[0] for r in c.execute(text("SELECT id FROM occurrence WHERE event_id = ANY(:e)"), {"e": EVENTS})]
         rides = [r[0] for r in c.execute(text("SELECT id FROM ride WHERE occurrence_id = ANY(:o)"), {"o": occs})]
@@ -90,6 +98,8 @@ def _cleanup(owner):
                     "DELETE FROM sync_conflict WHERE member_ids && CAST(:m AS uuid[])",
                     "DELETE FROM member WHERE id = ANY(:m)"):
             c.execute(text(sql), p)
+    EVENTS.clear()
+    MEMBERS.clear()
 
 
 def make_occurrence(owner, hours: float, capacity: int | None = None) -> UUID:

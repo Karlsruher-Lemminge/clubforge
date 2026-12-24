@@ -77,6 +77,15 @@ def powersync_ready(owner):
         pytest.exit(str(e), 1)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _made_here(owner):
+    """Auch Dateien, die `make_member` nur importieren, räumen hinter sich auf, egal welche sonst noch laufen."""
+    yield
+    from .test_privacy import purge  # test_privacy importiert dieses Modul
+
+    purge(owner)
+
+
 @pytest.fixture(scope="session")
 def api_engine():
     """Verbindung als cf_api – unterliegt RLS."""
