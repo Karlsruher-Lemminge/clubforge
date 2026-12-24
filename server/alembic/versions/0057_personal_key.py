@@ -15,8 +15,7 @@ Revision ID: 0057
 from alembic import op
 
 revision = "0057"
-# Vorläufig: 0056 (Zugang zu Plugins) entsteht parallel und kommt beim Zusammenführen dazwischen
-down_revision = "0055"
+down_revision = "0056"
 
 SCHEMA = """
 CREATE TABLE personal_key (

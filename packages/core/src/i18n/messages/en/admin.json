@@ -305,6 +305,8 @@
     "maySendHelp": "Email to everyone in the audience, even if they have turned email off",
     "roleSaved": "Role saved.",
     "deleteRole": "Delete role",
+    "roleGrants": "This role gives access to:",
+    "roleGrantsHelp": "This access goes away with the role. Anyone who has it only through this role loses it immediately.",
     "deleteRoleConfirm": "Delete role permanently",
     "roleDeleted": "Role deleted.",
     "newRole": "New role",
@@ -1171,6 +1173,11 @@
     "create": "Create"
   },
   "plugins": {
+    "access": "Who may use it?",
+    "accessHelp": {
+      "sync": "Cards and offline data of this plugin are also stored on the devices of members without access; the app only hides them there. Confidential data belongs in collections that are not available offline (sync: false).",
+      "few": "Only a few may use it: {count}. Below ten people it is easy to guess who it was, even though the plugin identifies nobody."
+    },
     "title": "Plugins",
     "sub": "Install, approve and update extensions",
     "intro": "A plugin adds its own pages, data or a service to clubforge. It only runs once you approve its permissions. Install only plugins from publishers you trust.",
@@ -1335,6 +1342,12 @@
     "groupsUnbound": "In the whole club"
   },
   "access": {
+    "target": {
+      "read": "Personal access: reading",
+      "write": "Personal access: writing",
+      "people": "Personal access: details about other people",
+      "publish": "Personal access: publishing"
+    },
     "everyone": "Everyone",
     "selection": "Selection",
     "nobody": "Nobody",

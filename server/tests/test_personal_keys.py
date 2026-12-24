@@ -372,7 +372,7 @@ PUBLIC = {
     "GET /api/v1/notifications/unsubscribe", "POST /api/v1/notifications/unsubscribe",
     "GET /api/v1/plugins/{slug}/public", "GET /api/v1/push/vapid-key", "GET /api/v1/readyz", "GET /api/v1/version",
     "GET /api/v1/webapp/manifest.webmanifest", "GET /api/v1/webapp/{file}", "GET /datenschutz",
-    "GET /konto-loeschen", "GET /plugins/{path:path}",
+    "GET /konto-loeschen", "GET /plugins/{path:path}", "GET /mcp", "DELETE /mcp",  # immer 405
 }
 PERSONAL = "/api/v1/personal"
 LOGIN = {auth.current, auth.current_any, current_integration, current_plugin_user}
@@ -388,7 +388,7 @@ def test_a_key_works_on_no_other_route(client, owner):
     assert login(key).rights == set(RIGHTS)  # sonst sagte die Ablehnung nichts
     seen, wrong, public = set(), [], set()
     for path, route in _routes(main.app.routes):
-        if path.startswith(PERSONAL + "/"):
+        if path.startswith(PERSONAL + "/") or path == "/mcp" and "POST" in route.methods:
             assert current_personal in _calls(route.dependant), path
             continue
         assert current_personal not in _calls(route.dependant), path

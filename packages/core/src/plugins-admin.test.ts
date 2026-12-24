@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { type AdminPlugin, PLUGIN_GROUP_HINTS, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginEventInfo, pluginServiceChoice, pluginServiceMove, type PluginSetting, pluginSettingInput, manifestText, pageRecognizes, pluginWidened, toggleScope } from './plugins-admin';
+import { type AdminPlugin, PLUGIN_ACCESS_HINTS, PLUGIN_GROUP_HINTS, pluginAccessHints, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginEventInfo, pluginServiceChoice, pluginServiceMove, type PluginSetting, pluginSettingInput, manifestText, pageRecognizes, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
   id: 'beispiel', version: '1.0.0', name: { de: 'Beispiel', en: 'Example' }, description: { de: 'Text' }, publisher: { name: 'Beispielverein' },
@@ -141,6 +141,21 @@ describe('Plugins verwalten', () => {
       const lines = PLUGIN_GROUP_HINTS.map((h) => translate(locale, `admin.plugins.groupsHelp.${h}`, { groups: 'Teams', events: 'Treffen', names: 'aushang' }));
       expect(lines.join()).not.toMatch(/admin\.plugins|\{/);
     }
+  });
+
+  it('sagt, was die Freigabe nicht leistet', () => {
+    const everyone = { everyone: true, club_admins: false, club_roles: [], rudel_ids: [], member_ids: [] };
+    const some = { ...everyone, everyone: false, club_admins: true };
+    const bare = { ...manifest, service: undefined };
+    const synced = { ...bare, collections: { ort: { owner: 'club', read: ['viewers'], write: ['author'], sync: true } } };
+    // ohne Dienst und ohne `sync: true` liegt nichts auf den Geräten; für alle gibt es niemanden ohne Freigabe
+    expect([manifest, synced, bare].map((m) => pluginAccessHints(m, some, 3))).toEqual([['sync'], ['sync'], []]);
+    expect(pluginAccessHints(synced, everyone, 3)).toEqual([]);
+    const anonymous = { ...bare, collections: {}, identity: 'none' as const };
+    expect([null, 0, 9, 10].map((n) => pluginAccessHints(anonymous, some, n))).toEqual([[], ['few'], ['few'], []]);
+    expect(pluginAccessHints(anonymous, everyone, 9)).toEqual(['few']);
+    for (const locale of ['de', 'en'] as const)
+      expect(PLUGIN_ACCESS_HINTS.map((h) => translate(locale, `admin.plugins.accessHelp.${h}`, { count: 9 })).join()).not.toMatch(/admin\.plugins|\{/);
   });
 
   it('schaltet abhängige Rechte mit, Pflichtrechte nie', () => {

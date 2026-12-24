@@ -21,6 +21,8 @@ dependencies = [
   "icalendar>=6.3,<7",
   "pywebpush>=2.0,<3",
   "jinja2>=3.1,<4",
+  # MCP für Assistenten (personal/mcp.py); 2.4 war beim Sperren keine Woche alt
+  "mcp>=2.3,<2.4",
   # Anhänge: Bilder verkleinern und von EXIF befreien, GPX ohne DTD/Entitäten lesen
   "pillow>=13.0,<14",
   "defusedxml>=0.7.1,<0.8",
@@ -44,7 +46,9 @@ package = true
 # Update prüfen und anheben.
 constraint-dependencies = ["huggingface-hub<2.3", "httpx2<2.14", "httpcore2<2.14", "filelock<4.3",
                           # von h2 (Push-Gateway) nachgezogen, 6.2 war beim Sperren zwei Tage alt
-                          "hyperframe<6.2"]
+                          "hyperframe<6.2",
+                          # von mcp nachgezogen, 0.0.37 war beim Sperren sechs Tage alt
+                          "python-multipart<0.0.35"]
 
 [build-system]
 requires = ["hatchling>=1.27"]

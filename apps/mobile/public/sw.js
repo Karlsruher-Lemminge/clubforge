@@ -19,7 +19,7 @@ const PREFIX = 'cf-shell-';
 const CACHE = PREFIX + BUILD;
 const REV = new Map(PRECACHE);
 const NETWORK = ['/api/', '/.well-known/', '/maps/', '/branding/', '/plugins/'];
-const SERVER_PAGES = new Set(['/datenschutz', '/konto-loeschen', '/sw.js']);
+const SERVER_PAGES = new Set(['/datenschutz', '/konto-loeschen', '/mcp', '/sw.js']);
 
 const keyFor = (path, rev) => `${path}?cf-rev=${rev}`;
 

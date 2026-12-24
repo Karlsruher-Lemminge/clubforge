@@ -43,8 +43,10 @@ class TokenOut(BaseModel):
     expires_at: datetime
 
 
-def _page(p: Plugin, page: str) -> AppPage:
-    found = next((x for x in p.manifest.pages if x.id == page and isinstance(x, AppPage)), None)
+def _page(p: Plugin, page: str, roles: frozenset[str] | None = None) -> AppPage:
+    """Mit `roles` nur, was die Person damit sieht (`visible_to`)"""
+    pages = p.manifest.pages if roles is None else registry.visible_pages(p.manifest, roles)
+    found = next((x for x in pages if x.id == page and isinstance(x, AppPage)), None)
     if found is None:
         raise Problem(404, "page_not_found", "Diese Seite gibt es im Plugin nicht")
     return found
@@ -53,10 +55,16 @@ def _page(p: Plugin, page: str) -> AppPage:
 # ---------------------------------------------------------------- Token und Zustimmung
 
 
+class TokenIn(_In):
+    page: str | None = Field(default=None, max_length=40)  # ältere Apps nennen sie nicht
+
+
 @router.post("/token", summary="Plugin-Token (identity.token)")
-def token(u: CurrentPluginUser, response: Response) -> TokenOut:
+def token(u: CurrentPluginUser, response: Response, body: TokenIn | None = None) -> TokenOut:
     response.headers["Cache-Control"] = "no-store"
     with plugin_tx(u) as conn:
+        if body is not None and body.page is not None:
+            _page(u.plugin, body.page, registry.roles(conn, u.plugin.id, u.member_id))
         value, expires = tokens.issue(conn, u)
     return TokenOut(token=value, expires_at=expires)
 
@@ -109,13 +117,14 @@ def put_consent(u: CurrentPluginUser, body: ConsentIn) -> ConsentOut:
 
 @router.delete("/consent", summary="Widerrufen: ein Recht oder alles")
 def delete_consent(slug: str, p: CurrentPrincipal, scope: Annotated[str | None, Query(max_length=80)] = None) -> dict:
-    """Geht auch bei einem abgeschalteten Plugin und ohne das Modul, deshalb nicht über `CurrentPluginUser`."""
+    """Geht auch bei einem abgeschalteten Plugin, ohne das Modul und nach dem Verlust der Freigabe, deshalb nicht über
+    `CurrentPluginUser`."""
     with tx(p.member_id) as conn:
         r = conn.execute(text("""SELECT id, manifest->>'identity' = 'none' AND NOT EXISTS (
                                    SELECT 1 FROM plugin_consent c WHERE c.plugin_id = x.id) AS anonymous
                                  FROM cf_my_plugins() x WHERE slug = :s"""), {"s": slug}).one_or_none()
         if r is None:
-            raise Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+            raise registry.not_found()
         if r.anonymous:  # sonst stünde im Ereignis, wer sich für das Plugin interessiert hat
             raise identity_none()
         plugin = r.id
@@ -133,7 +142,7 @@ def forget_actions(slug: str, p: CurrentPrincipal) -> dict[str, bool]:
     with tx(p.member_id) as conn:
         plugin = conn.execute(text("SELECT id FROM cf_my_plugins() WHERE slug = :s"), {"s": slug}).scalar()
         if plugin is None:
-            raise Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+            raise registry.not_found()
         return {"ended": records.forget_me(conn, plugin)}
 
 
@@ -149,7 +158,7 @@ class MyPlugin(BaseModel):
 @me_router.get("", summary="Plugins und Zustimmungen für Profil › Plugins")
 def my_plugins(p: CurrentPrincipal) -> list[MyPlugin]:
     with tx(p.member_id) as conn:
-        on = {x.id: x for x in registry.load_all(conn)}
+        on = {x.id: x for x in registry.load_all(conn) if registry.may_use(conn, x, p.member_id)}
         grants = conn.execute(text(GRANTS)).mappings().all()
         out = []
         for r in conn.execute(text("SELECT id, slug, manifest FROM cf_my_plugins()")).all():
@@ -174,7 +183,8 @@ def open_page(u: CurrentPluginUser, body: OpenIn) -> dict[str, str]:
     austauschen. Der Code steht nur im Fragment, das kein Server zu sehen bekommt."""
     if u.via != "app":
         raise Problem(403, "app_required", "Das geht nur aus der App")
-    page = _page(u.plugin, body.page)
+    with plugin_tx(u) as conn:
+        page = _page(u.plugin, body.page, registry.roles(conn, u.plugin.id, u.member_id))
     code = ".".join([u.plugin.slug, page.id, secrets.token_urlsafe(32), *([body.target] if body.target else [])])
     with plugin_tx(u) as conn:
         conn.execute(text("""INSERT INTO login_ticket (id, kind, token_hash, member_id, plugin_id, page, expires_at)
@@ -189,10 +199,11 @@ def open_page(u: CurrentPluginUser, body: OpenIn) -> dict[str, str]:
 
 @router.get("/access", dependencies=[Depends(auth.no_trace)], summary="Zugang ohne Person (access.token)")
 def access(slug: str, p: CurrentPrincipal, response: Response) -> TokenOut:
-    """Prüft Anmeldung und App-Sperre und hinterlässt nichts: keine Zeile, kein Audit, keine Spur an der Sitzung."""
+    """Prüft Anmeldung, App-Sperre und Freigabe und hinterlässt nichts: keine Zeile, kein Audit, keine
+    Spur an der Sitzung."""
     response.headers["Cache-Control"] = "no-store"
     with tx(p.member_id) as conn:
-        plugin = registry.require(conn, slug)
+        plugin = registry.require_for(conn, slug, p.member_id)
     if plugin.manifest.identity != "none":
         raise Problem(409, "identity_required", "Dieses Plugin arbeitet mit deiner Anmeldung")
     value, expires = anonymous.issue(slug)
@@ -207,7 +218,7 @@ def public(slug: str, page: Annotated[str, Query(max_length=40)], response: Resp
     with tx() as conn:
         plugin = registry.load(conn, slug)
         if plugin is None or plugin.manifest.identity != "none":
-            raise Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+            raise registry.not_found()
         scheme, _, value = (authorization or "").partition(" ")
         admitted = scheme.lower() == "bearer" and anonymous.valid(slug, value)
         if not admitted and not plugin.public:

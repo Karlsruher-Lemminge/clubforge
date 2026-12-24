@@ -111,7 +111,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'access_required', 'app_required', 'clubforge_too_old', 'collection_not_found', 'consent_required', 'foreign_context', 'identity_none',
   'identity_required', 'invalid_cursor', 'invalid_restriction', 'invalid_role', 'invalid_scope', 'invalid_setting', 'namespace_taken',
   'no_previous', 'no_service', 'no_subject', 'not_approved', 'nothing_to_approve', 'online_only', 'own_host', 'package_required',
-  'page_not_found', 'plugin_account', 'plugin_disabled', 'plugin_not_found', 'quota_exceeded', 'record_id_taken', 'restriction_choice',
+  'page_not_found', 'plugin_account', 'plugin_disabled', 'plugin_forbidden', 'plugin_not_found', 'public_restricted', 'quota_exceeded', 'record_id_taken', 'restriction_choice',
   'restriction_required', 'scope_conflict', 'scope_required', 'service_url_choice', 'service_url_required', 'setting_required', 'stale',
   'sync_fixed', 'unknown_person', 'use_records', 'version_changed', 'version_conflict', 'version_exists',
 ]);

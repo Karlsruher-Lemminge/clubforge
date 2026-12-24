@@ -141,9 +141,11 @@ export interface ClubConfig {
   moderation?: { image_approval?: boolean };
   /** Speicher je Person in GB für alle Uploads zusammen, gleich welcher Art (Standard: `PERSON_GB.default`) */
   files?: { person_gb?: number };
+  /** Zugang für Assistenten über /mcp innerhalb des Moduls `personal_api` (Standard: an) */
+  personal_api?: { mcp?: boolean };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'personal_api'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -292,6 +294,8 @@ export const noMailUntilLogin = (cfg: ClubConfig): boolean => cfg.members?.no_ma
 
 /** Bilder in Gruppenkanälen, Neuigkeiten, Terminen und Profilen erst nach Freigabe? (Server: `cf_image_needs_approval`) */
 export const imageApproval = (cfg: ClubConfig): boolean => cfg.moderation?.image_approval === true;
+/** Dürfen sich Assistenten über /mcp verbinden, solange das Modul an ist? (Server: `club_config.mcp_on`) */
+export const mcpOn = (cfg: ClubConfig): boolean => cfg.personal_api?.mcp !== false;
 /** Speicher je Person in GB (Server: `club_config.Files`, gleiche Grenzen) */
 export const PERSON_GB = { default: 2, min: 1, max: 1000 };
 export const personGb = (cfg: ClubConfig): number => cfg.files?.person_gb ?? PERSON_GB.default;

@@ -2,6 +2,7 @@
  * Verwaltung der Plugins: Antwort von `GET /api/v1/admin/plugins` (Server `clubforge/plugins/admin.py`) und die Sätze, mit
  * denen der Admin eine Fassung beurteilt. Hier statt in der App, damit Tests jede Stelle einer Ausweitung prüfen.
  */
+import type { Access } from './access';
 import { type Locale, translate } from './i18n';
 
 export interface ManifestText {
@@ -58,6 +59,8 @@ export interface AdminPlugin {
   group_ids: string[];
   /** Auf Gruppen beschränkt; ohne ausgewählte Gruppe heißt das nirgends. Endet nur, wenn ein Admin es aufhebt. */
   groups_bound: boolean;
+  /** Wer es nutzen darf */
+  access: Access;
   /** Stand der Angaben; geht beim Speichern mit zurück, damit niemand einen neueren überschreibt */
   updated_at: string | null;
   settings_missing: string[];
@@ -96,6 +99,7 @@ export interface PluginChoice {
   /** `null`: noch nicht gewählt (erste Freigabe) */
   groups_bound: boolean | null;
   service_url: string;
+  access: Access;
 }
 
 export const PLUGIN_AUDIT_ACTIONS = [
@@ -225,7 +229,24 @@ export function pluginChoice(p: AdminPlugin, m: PluginManifest): PluginChoice {
     group_ids: p.group_ids,
     groups_bound: p.version ? p.groups_bound : null,
     service_url: m.service?.mode !== 'external' || pluginServiceChoice(p, m) ? '' : ((p.manifest?.service?.mode === 'external' ? p.service_url : null) ?? m.service.url ?? ''),
+    access: p.access,
   };
+}
+
+export const PLUGIN_ACCESS_HINTS = ['sync', 'few'] as const;
+export type PluginAccessHint = (typeof PLUGIN_ACCESS_HINTS)[number];
+
+/** Unter so vielen Personen ist auch ohne Identität leicht zu erraten, wer es war */
+export const FEW_PEOPLE = 10;
+
+/**
+ * Was die Freigabe nicht leistet, Schlüssel unter `admin.plugins.accessHelp`. `sync`: Karten und Sammlungen mit `sync: true`
+ * liegen auf jedem Gerät, das den Termin oder die Gruppe sieht; Karten darf jeder Dienst schreiben. `people` ist die Zahl der
+ * Personen, `null` solange unbekannt.
+ */
+export function pluginAccessHints(m: PluginManifest, access: Access, people: number | null): PluginAccessHint[] {
+  const shared = !!m.service || Object.values(m.collections).some((c) => c.sync);
+  return [...(shared && !access.everyone ? (['sync'] as const) : []), ...(m.identity === 'none' && people !== null && people < FEW_PEOPLE ? (['few'] as const) : [])];
 }
 
 export const PLUGIN_GROUP_HINTS = ['choose', 'scopes', 'records', 'recordsAll', 'recordsNone', 'cards', 'cardsAll', 'clubWarn', 'clubOff', 'readAll'] as const;

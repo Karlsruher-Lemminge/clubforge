@@ -7,6 +7,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Neu
+- **Plugins für einen Teil des Vereins:** Unter Verwaltung › Plugins legen Vereins-Admins fest, wer ein Plugin nutzen darf: alle,
+  Vereins-Admins, Vereinsrollen, Gruppen oder einzelne Personen. Alle anderen sehen es nicht. Installierte Plugins bleiben für
+  alle offen, bis jemand das ändert.
 - **Zugriff für Programme** (Modul, standardmäßig aus): Mitglieder legen unter Ich › Zugriff für Programme Keys an, mit
   denen eigene Programme in ihrem Namen auf den Verein zugreifen. Ein Key gilt 30, 90 oder 365 Tage, erscheint nur einmal
   und lässt sich jederzeit widerrufen; über jeden neuen kommt eine Mail. Vereins-Admins legen unter Verwaltung › Zugriff
@@ -16,6 +19,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   und absagen und Neuigkeiten entwerfen und veröffentlichen: höchstens 30 Änderungen pro Stunde, und was andere betrifft,
   erst nach Vorschau und Bestätigung. Jede Änderung steht mit dem Namen des Keys im Audit-Log.
 - Wer für einen neuen Key eine neue Anmeldung braucht, wird vom Anbieter nach Möglichkeit wirklich neu gefragt.
+- **Assistenten verbinden (MCP):** Mit einem solchen Key nutzen Assistenten wie Claude Code dieselben Funktionen unter `/mcp`. Sie
+  bekommen nur angeboten, was der Key gerade darf. Vereins-Admins können Assistenten getrennt von den Keys abschalten.
+
+### Geändert
+- Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.
 
 ## [0.8.0] - 2026-12-24
 

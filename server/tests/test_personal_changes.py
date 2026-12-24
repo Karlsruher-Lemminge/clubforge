@@ -21,6 +21,8 @@ from . import test_privacy as privacy
 from .conftest import PERSONAS, token_for
 from .test_integrations import set_modules
 from .test_personal_keys import new_key, update
+from .test_personal_mcp import call as mcp_call
+from .test_personal_mcp import names as mcp_names
 from .test_privacy import make_member, q
 
 _cleanup = keys._cleanup
@@ -460,6 +462,35 @@ def test_export_retention_and_foreign_rows(w, owner, api_engine):
     with api_engine.connect() as c:
         c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(w.otto)})
         assert not c.execute(text("SELECT 1 FROM personal_change WHERE member_id = :m"), {"m": w.paula}).all()
+
+
+def test_an_assistant_changes_with_the_same_rules(w, owner):
+    """Über `/mcp`: Vorschau, Code, Herkunft und Grenze wie über REST; ohne das Recht gibt es das Werkzeug nicht."""
+    _, (o,) = w.event()
+    raw = w.made[w.paula][1]
+
+    def tool(name: str, **args) -> dict:
+        return mcp_call(w.client, raw, name, json.loads(json.dumps(args, default=str)))
+
+    first = tool("cancel_occurrence", id=o, reason="Halle zu")["structuredContent"]
+    assert first["done"] is False and first["preview"]["events"] == 1
+    assert not q(owner, "SELECT 1 FROM occurrence WHERE id = :o AND cancelled_at IS NOT NULL", o=o)
+    done = tool("cancel_occurrence", id=o, reason="Halle zu", confirm=first["confirm"])
+    assert done["structuredContent"]["done"] is True
+    again = tool("cancel_occurrence", id=o, reason="Halle zu", confirm=first["confirm"])
+    assert again["isError"] and "schon benutzt" in again["content"][0]["text"]
+    assert q(owner, "SELECT after->'via'->>'name' FROM audit_log WHERE actor_id = :m AND target_id = :o",
+             m=w.paula, o=o) == [("Skript",)]
+    with owner.begin() as c:
+        for _ in range(PER_HOUR):
+            c.execute(text("""INSERT INTO personal_change (id, member_id, credential_id, operation, input_hash, used_at)
+                              VALUES (:i, :m, :k, 'respond_to_event', 'x', now())"""),
+                      {"i": uuid7(), "m": w.paula, "k": w.made[w.paula][0]})
+    full = tool("create_news_draft", title="x", group_ids=[w.open])
+    assert full["isError"] and "30 Änderungen" in full["content"][0]["text"]
+    assert set(mcp_names(w.client, raw)) == {n for n, op in OPERATIONS.items() if op.right != "people"}
+    reader = new_key(w.client, w.paula)[1]
+    assert not [n for n in mcp_names(w.client, reader) if OPERATIONS[n].writes]
 
 
 def test_reading_is_get_and_writing_is_post():

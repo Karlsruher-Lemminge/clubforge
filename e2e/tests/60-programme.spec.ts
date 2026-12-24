@@ -69,6 +69,28 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     await expect(a.page.getByText('Änderung über ein Programm').first()).toBeVisible();
     await a.page.goto('/profil/programme');
 
+    // Assistent über MCP, durch Caddy: nur eigene Rechte, und nur solange der Verein ihn zulässt
+    const mcp = (headers: Record<string, string> = {}) =>
+      a.page.request.post('/mcp', {
+        headers: { Authorization: `Bearer ${key}`, Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25', ...headers },
+        data: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+      });
+    const listed = await mcp();
+    expect(listed.status(), await listed.text()).toBe(200);
+    const tools = (await listed.json()).result.tools.map((x: { name: string }) => x.name);
+    expect(tools).toContain('my_agenda');
+    expect(tools).not.toContain('search_members');
+    expect((await mcp({ Origin: 'https://boese.example.org' })).status()).toBe(403);
+    // Der Service Worker gibt die Adresse nicht als Seite der App aus
+    expect((await a.page.goto('/mcp'))?.status()).toBe(405);
+    await a.page.goto('/admin/programme');
+    await a.page.getByTestId('programs-mcp').click();
+    await expect(a.page.getByTestId('admin-done')).toHaveText('Assistenten können sich nicht mehr verbinden');
+    await expectLayout(a.page, 'Verwaltung › Zugriff für Programme, Assistenten aus');
+    expect((await mcp()).status()).toBe(403);
+    expect((await call('/api/v1/personal/my_agenda')).status()).toBe(200);
+    await a.page.goto('/profil/programme');
+
     // Nach dem Neuladen ist der Key nirgends mehr zu sehen
     await a.page.reload();
     const row = a.page.getByTestId('programs-keys').locator('[data-testid^="key-"]', { hasText: name }).first();
@@ -85,6 +107,7 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     await ownerSql("DELETE FROM audit_log WHERE action = 'personal.change' AND after->'via'->>'name' = $1", [name]);
     await ownerSql('DELETE FROM personal_change WHERE credential_id IN (SELECT id FROM personal_key WHERE name = $1)', [name]);
     await ownerSql('DELETE FROM news_post WHERE title = $1', [name]);
+    await ownerSql("DELETE FROM club_setting WHERE key = 'personal_api'");
     await ownerSql('DELETE FROM personal_key WHERE name = $1', [name]);
     await ownerSql("DELETE FROM notification_delivery WHERE rule_key = 'personal_key_created' AND created_at > now() - interval '5 minutes'");
     await ownerSql("DELETE FROM notification WHERE type = 'personal_key_created' AND created_at > now() - interval '5 minutes'");

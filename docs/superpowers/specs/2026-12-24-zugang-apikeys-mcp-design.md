@@ -21,14 +21,15 @@ und MCP. **[E]**
 
 | Spalte | Inhalt |
 |---|---|
-| `target` | `plugin:<id>`, `personal:read`, `personal:write`, `personal:people`, `personal:publish` |
+| `target` | `plugin`, `personal:read`, `personal:write`, `personal:people`, `personal:publish` |
+| `plugin_id` | das Plugin, nur bei `target = plugin` |
 | `subject_type` | `everyone`, `club_admins`, `club_role`, `rudel`, `member` |
-| `subject_id` | Vereinsrolle, Gruppe oder Person; sonst leer |
+| `club_role`, `rudel_id`, `member_id` | Vereinsrolle, Gruppe oder Person, je mit Fremdschlüssel; gefüllt ist nur die Spalte, die zu `subject_type` gehört |
 
 - Es genügt, wenn **eine** Zeile passt. Keine Zeile heißt: niemand.
 - „Vereins-Admin“ ist keine Vereinsrolle, sondern eine Eigenschaft der Person; deshalb ein eigener Eintrag. Vereins-Admins sind **nicht** von
   selbst dabei. Installieren und einstellen können sie ein Plugin trotzdem, und sie können sich jederzeit selbst eintragen.
-- `cf_may_use(target, member)` (SECURITY DEFINER) ist die einzige Prüfung. Sie verlangt `status = 'active'`, keine App-Sperre und kein gelöschtes
+- `cf_may_use(target, plugin, member)` (SECURITY DEFINER) ist die einzige Prüfung. Sie verlangt `status = 'active'`, keine App-Sperre und kein gelöschtes
   App-Konto. Geprüft wird bei **jeder** Anfrage: Wer die Rolle verliert, ist sofort draußen.
 - Private Gruppen sind nicht auswählbar; wird eine Gruppe später privat oder archiviert, zählt ihre Zeile nicht mehr.
 - Schreiben nur Vereins-Admins, mit Eintrag im Protokoll (`access.set`, vorher und nachher). Löscht jemand eine Vereinsrolle, fallen ihre Zeilen weg;

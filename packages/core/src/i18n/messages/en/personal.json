@@ -49,6 +49,11 @@
     "saved": "Permission saved",
     "keys": "Members’ keys",
     "none": "There are no valid keys.",
-    "revoked": "Key revoked"
+    "revoked": "Key revoked",
+    "mcp": "Assistants",
+    "mcpSetting": "Assistants may connect (MCP)",
+    "mcpHelp": "With a key, an assistant can then call the functions itself. When switched off, keys only work for members' own programs.",
+    "mcpOn": "Assistants may connect",
+    "mcpOff": "Assistants can no longer connect"
   }
 }

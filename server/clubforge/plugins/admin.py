@@ -24,6 +24,7 @@ from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
 from .. import access, audit, club_config, webhooks
+from ..access import Access
 from ..auth import CurrentPrincipal
 from ..config import SERVER_VERSION, settings
 from ..errors import Problem, current_locale, phrase, say, say_group
@@ -387,6 +388,7 @@ class ApproveIn(BaseModel):
     group_ids: list[UUID] | None = Field(default=None, max_length=500)
     groups_bound: bool | None = None  # nur `false` hebt die Beschränkung auf Gruppen auf, nie eine leere Auswahl
     service_url: str | None = None
+    access: Access | None = None  # wer es nutzen darf; ohne Angabe bleibt es, neu installiert sind es alle
 
 
 class PatchIn(BaseModel):
@@ -400,6 +402,7 @@ class PatchIn(BaseModel):
     groups_bound: bool | None = None  # nur `false` hebt die Beschränkung auf Gruppen auf, nie eine leere Auswahl
     service_url: str | None = None
     public: bool | None = None
+    access: Access | None = None
 
 
 def _check_seen(row, seen: str | None) -> None:
@@ -517,6 +520,17 @@ def _set_bound(conn: Connection, plugin: UUID, body: ApproveIn | PatchIn, scopes
         conn.execute(text("UPDATE plugin SET groups_bound = :b WHERE id = :p"), {"b": body.groups_bound, "p": plugin})
 
 
+def _set_access(conn: Connection, actor: UUID, plugin: UUID, wanted: Access | None, m: Manifest) -> None:
+    """Freigabe setzen, mit eigenem Eintrag im Audit-Log. Öffentlich heißt ohne Anmeldung: Daran ginge jede Auswahl
+    vorbei. Geprüft wird der Stand nach allen Änderungen, `public` steht also schon in der Zeile."""
+    if wanted is not None:
+        access.write(conn, actor, access.PLUGIN, wanted, plugin)
+    public = conn.execute(text("SELECT public FROM plugin WHERE id = :p"), {"p": plugin}).scalar_one()
+    if public and m.identity == "none" and not access.read(conn, access.PLUGIN, plugin).everyone:
+        raise Problem(422, "public_restricted",
+                      "Öffentlich und nur für ausgewählte Personen geht nicht zusammen")
+
+
 def _check_choice(body: ApproveIn, m: Manifest) -> None:
     """Erste Freigabe: ganzer Verein oder nur ausgewählte Gruppen sagt der Admin selbst, sobald es etwas ausmacht: bei
     Rechten mit Freigabe, Sammlungen und jedem Dienst, denn der darf Karten schreiben (`ext:write:<ns>`). Eine
@@ -577,6 +591,7 @@ def approve(slug: str, body: ApproveIn, p: CurrentPrincipal) -> dict:
         if body.group_ids is not None:
             _set_groups(conn, row.id, body.group_ids)
         _set_bound(conn, row.id, body, effective_scopes(body.scopes, m))
+        _set_access(conn, p.member_id, row.id, body.access, m)
         audit.write(conn, p.member_id, "plugin.approve", "plugin", row.id, note=slug, before=before,
                     after={**_snapshot(conn, row.id), "version": m.version})
         created = _activate(conn, p.member_id, row, row.pending_version, m, issue=True)
@@ -628,6 +643,7 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
             conn.execute(text("UPDATE plugin SET public = :v WHERE id = :p"), {"v": body.public, "p": row.id})
             audit.write(conn, p.member_id, "plugin.public", "plugin", row.id, note=slug,
                         before={"public": row.public}, after={"public": body.public})
+        _set_access(conn, p.member_id, row.id, body.access, m)
         if body.status is not None and body.status != row.status:
             conn.execute(text("UPDATE plugin SET status = :s WHERE id = :p"), {"s": body.status, "p": row.id})
             audit.write(conn, p.member_id, f"plugin.{'enable' if body.status == 'enabled' else 'disable'}", "plugin",
@@ -825,6 +841,7 @@ def _out(conn: Connection, r, roles: dict) -> dict:
         "connect_hosts": sorted(effective_hosts(r.connect_hosts, active)) if active else [],
         "service_url": r.service_url, "public": r.public, "roles": roles, "group_ids": [str(g) for g in r.group_ids],
         "groups_bound": r.groups_bound,
+        "access": access.read(conn, access.PLUGIN, r.id).model_dump(mode="json"),
         "settings_missing": [s["key"] for s in _settings(conn, r.id, active) if s.get("required") and not s["set"]]
         if active else [],
         "token": {"expires_at": _iso(r.token_expires_at), "last_used_at": _iso(r.token_used_at),

@@ -60,6 +60,12 @@ def write(conn: Connection, actor: UUID, target: str, access: Access, plugin: UU
     after = EVERYONE if access.everyone else _checked(conn, access, before)
     if after == before:
         return
+    _store(conn, target, after, plugin)
+    audit.write(conn, actor, "access.set", PLUGIN if plugin else "access", plugin, note=slug or target,
+                before=before.model_dump(mode="json"), after=after.model_dump(mode="json"))
+
+
+def _store(conn: Connection, target: str, after: Access, plugin: UUID | None) -> None:
     conn.execute(text("""DELETE FROM access_grant
                          WHERE target = :t AND plugin_id IS NOT DISTINCT FROM CAST(:p AS uuid)"""),
                  {"t": target, "p": plugin})
@@ -71,8 +77,20 @@ def write(conn: Connection, actor: UUID, target: str, access: Access, plugin: UU
                                                        member_id)
                              VALUES (:id, :t, :p, :s, :club_role, :rudel_id, :member_id)"""),
                      [{"id": uuid7(), "t": target, "p": plugin, **r} for r in rows])
-    audit.write(conn, actor, "access.set", PLUGIN if plugin else "access", plugin, note=slug or target,
-                before=before.model_dump(mode="json"), after=after.model_dump(mode="json"))
+
+
+def count(conn: Connection, access: Access) -> int:
+    """Wie viele Personen eine Auswahl umfasst, die noch niemand gespeichert hat. Probeweise eingetragen, gezählt und
+    zurückgenommen: So bleibt `cf_may_use` die einzige Fassung der Regel."""
+    open_ = conn.execute(text("""SELECT id FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
+                                   AND archived_at IS NULL"""), {"i": access.rudel_ids}).scalars().all()
+    known = access.model_copy(update={"rudel_ids": list(open_)})
+    trial = conn.begin_nested()
+    try:
+        _store(conn, "personal:read", EVERYONE if access.everyone else _checked(conn, known, known), None)
+        return conn.execute(text("SELECT count(*) FROM member WHERE cf_may_use('personal:read', NULL, id)")).scalar()
+    finally:
+        trial.rollback()
 
 
 def _checked(conn: Connection, access: Access, before: Access) -> Access:
@@ -95,6 +113,12 @@ def _checked(conn: Connection, access: Access, before: Access) -> Access:
 
 def may_use(conn: Connection, target: str, member: UUID, plugin: UUID | None = None) -> bool:
     return conn.execute(text("SELECT cf_may_use(:t, :p, :m)"), {"t": target, "p": plugin, "m": member}).scalar_one()
+
+
+def personal_of_role(conn: Connection, role: UUID) -> list[str]:
+    """Persönliche Freigaben (`personal:*`), die diese Vereinsrolle nennen"""
+    return list(conn.execute(text("""SELECT target FROM access_grant WHERE club_role = :r AND plugin_id IS NULL
+                                     ORDER BY 1"""), {"r": role}).scalars())
 
 
 def plugins_of_role(conn: Connection, role: UUID) -> list[dict]:

@@ -13,10 +13,10 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from .. import club_config
+from .. import access, club_config
 from ..errors import Problem, say
 from .changes import effective_hosts, effective_scopes
-from .manifest import Manifest, Name
+from .manifest import Manifest, Name, Page
 
 
 @dataclass(frozen=True)
@@ -79,12 +79,41 @@ def load_all(conn: Connection) -> list[Plugin]:
     return _select(conn)
 
 
+def not_found() -> Problem:
+    return Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+
+
+def forbidden() -> Problem:
+    """Für Commands: Die App hat die Eingabe schon angenommen und zeigt den Grund bei der abgelehnten Änderung."""
+    return Problem(403, "plugin_forbidden", "Dieses Plugin ist für dich nicht freigegeben")
+
+
 def require(conn: Connection, slug: str, *scopes: str) -> Plugin:
     p = load(conn, slug)
     if p is None:
-        raise Problem(404, "plugin_not_found", "Dieses Plugin gibt es nicht oder es ist abgeschaltet")
+        raise not_found()
     p.need(*scopes)
     return p
+
+
+def may_use(conn: Connection, p: Plugin, member: UUID) -> bool:
+    return access.may_use(conn, access.PLUGIN, member, p.id)
+
+
+def require_for(conn: Connection, slug: str, member: UUID) -> Plugin:
+    """Für eine Person: Ohne Freigabe gibt es das Plugin nicht. Vor jeder anderen Prüfung fragen, denn auch ein 409
+    verriete es."""
+    p = require(conn, slug)
+    if not may_use(conn, p, member):
+        raise not_found()
+    return p
+
+
+def visible_pages(m: Manifest, roles: frozenset[str]) -> list[Page]:
+    """Seiten, die an mindestens einer für die Person sichtbaren Stelle stehen oder an gar keiner"""
+    placed = [s for s in m.slots if s.page is not None]
+    shown = {s.page for s in placed if s.visible_to is None or roles & set(s.visible_to)}
+    return [p for p in m.pages if p.id in shown or p.id not in {s.page for s in placed}]
 
 
 def by_account(conn: Connection, account_id: UUID) -> Plugin | None:

@@ -17,7 +17,20 @@ from clubforge.plugins import registry
 from clubforge.plugins.scopes import SCOPES
 
 from .test_integrations import one
-from .test_plugins_registry import ADA, KASSE, MIA, OLE, PIA, SCHWIMMEN, TOM, _clean, ctx, insert, slug  # noqa: F401
+from .test_plugins_registry import (  # noqa: F401
+    ADA,
+    EVERYONE,
+    KASSE,
+    MIA,
+    OLE,
+    PIA,
+    SCHWIMMEN,
+    TOM,
+    _clean,
+    ctx,
+    insert,
+    slug,
+)
 
 CASES = Path(__file__).parent / "plugin_records"
 RIGHTS = json.loads((CASES / "rights.json").read_text(encoding="utf-8"))["cases"]
@@ -316,6 +329,7 @@ def test_neues_plugin_ist_beschraenkt(owner, ctx, slug):  # noqa: F811
                   {"v": uuid7(), "i": again, "p": pid})
         c.execute(text("""UPDATE plugin SET active_version = (SELECT id FROM plugin_version WHERE plugin_id = :i)
                           WHERE id = :i"""), {"i": again})
+        c.execute(text(EVERYONE), {"p": again})
     assert registry.load(ctx("keiner"), slug).group_ids == frozenset()
     may = text("SELECT cf_plugin_may(:p, :c, 'create', :t, :o, cf_member())")
     club = one(owner, """SELECT id FROM event WHERE visibility = 'club' AND deleted_at IS NULL LIMIT 1""")[0]

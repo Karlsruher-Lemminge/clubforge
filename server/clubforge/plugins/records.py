@@ -839,6 +839,8 @@ class ExtDelete(BaseModel):
 
 def _commander(conn: Connection, actor: UUID, plugin: str, collection: str) -> PluginUser:
     who = PluginUser(registry.require(conn, plugin), actor, "app")
+    if not registry.may_use(conn, who.plugin, actor):  # vor allem anderen: Die Eingabe wurde vielleicht offline erlaubt
+        raise registry.forbidden()
     if who.plugin.manifest.identity == "none":
         raise Problem(409, "identity_none", "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt")
     if not _collection(who, collection).sync:

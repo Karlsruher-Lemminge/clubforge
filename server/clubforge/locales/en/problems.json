@@ -440,6 +440,8 @@
   "Eine Vereinsrolle oder Person gibt es nicht mehr": "A club role or person no longer exists",
   "Es wartet keine Fassung auf eine Freigabe": "No version is waiting for approval",
   "Inzwischen wartet eine andere Fassung. Bitte neu ansehen": "A different version is waiting now. Please review it again",
+  "Öffentlich und nur für ausgewählte Personen geht nicht zusammen": "Public and restricted to selected people do not go together",
+  "Dieses Plugin ist für dich nicht freigegeben": "You do not have access to this plugin",
   "Öffentlich geht nur ein Plugin, das niemanden erkennt": "Only a plugin that never identifies anyone can be public",
   "Es gibt keine vorherige Fassung": "There is no previous version",
   "Diese Einstellung gibt es nicht": "This setting does not exist",
@@ -511,5 +513,8 @@
   "Bei einem einzelnen Termin lässt sich der Wert ändern, aber nicht entfernen.": "For a single event the value can be changed but not removed.",
   "Diesen Entwurf gibt es hier nicht. Hier stehen nur eigene, und keine an private Gruppen.": "This draft does not exist here. Only your own drafts are available, and none for private groups.",
   "Als „Wichtig“ veröffentlichst du nur in der App.": "You can only publish as “Important” in the app.",
-  "Diese Serie hat eine feste Zahl von Terminen. „Dieser und alle folgenden“ änderst du dort in der App.": "This series has a fixed number of events. Change “this and all following” in the app."
+  "Diese Serie hat eine feste Zahl von Terminen. „Dieser und alle folgenden“ änderst du dort in der App.": "This series has a fixed number of events. Change “this and all following” in the app.",
+  "Diese Adresse nimmt keine Anfragen von anderen Webseiten an.": "This address does not accept requests from other websites.",
+  "Der Zugang für Assistenten (MCP) ist in diesem Verein ausgeschaltet. Wende dich an die Vereins-Admins.": "Access for assistants (MCP) is switched off in this club. Please contact the club admins.",
+  "Der Verein gibt dir den Zugriff für Programme nicht frei. Wende dich an die Vereins-Admins.": "The club has not granted you access for programs. Please contact the club admins."
 }

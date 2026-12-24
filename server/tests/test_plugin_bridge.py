@@ -340,7 +340,8 @@ def test_export_und_fristen(owner, api, slug):  # noqa: F811
 
 
 def test_einmal_code_bindet_plugin_seite_und_ziel(owner, api, slug):  # noqa: F811
-    pid, _ = insert(owner, example("auslagen", slug), [])
+    # `pruefen` sieht nur die Kasse
+    pid, _ = insert(owner, example("auslagen", slug), [], roles=(("kasse", None, MIA),))
     url = api("POST", "/open", json={"page": "pruefen", "target": "beleg-7"}).json()["url"]
     base, _, value = url.partition("#")
     assert base == f"{settings.public_url}/plugins/open"

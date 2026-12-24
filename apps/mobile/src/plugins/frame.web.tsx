@@ -58,6 +58,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
     let asked = 0;
     const ui: HostUi = {
       person: me,
+      page: page.id,
       consent: (ask, signal) =>
         new Promise((resolve) => {
           const answer = (extra: string[] | null) => (setOpen(null), resolve(extra));

@@ -3,7 +3,7 @@
   "hint": "What your club's extensions learn about you",
   "subtitle": "See what your club's plugins learn about you and may do on your behalf. You can revoke this at any time.",
   "none": "Your club does not use any plugins.",
-  "off": "switched off",
+  "off": "switched off or not available to you",
   "anonymous": "This plugin does not learn who you are.",
   "noGrants": "You have not allowed anything yet. The plugin asks you when you open it for the first time.",
   "noGrantsOff": "You have not allowed anything.",
@@ -57,7 +57,7 @@
   },
   "page": {
     "stolen": "The plugin was closed. It kept interfering with the question on the screen. Nothing was agreed to.",
-    "missing": "This page does not exist, or the plugin is switched off.",
+    "missing": "This page does not exist, or the plugin is switched off or not available to you.",
     "unsupported": "The app cannot show this page yet.",
     "browserOnly": "This page is only available in the browser. Open your club's website and sign in there.",
     "link": "This page opens outside clubforge.",

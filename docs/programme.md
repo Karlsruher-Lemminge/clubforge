@@ -6,7 +6,8 @@ Vereins, die niemandem persönlich gehören, gibt es [Dienstkonten](integratione
 
 Das Modul ist **standardmäßig aus**. Vereins-Admins schalten es unter **Verwaltung › Module › Zugriff für Programme** ein
 und legen unter **Verwaltung › Zugriff für Programme** je Recht fest, wer es nutzen darf. Am Anfang dürfen nur sie lesen.
-Ausgeschaltet ruhen alle Keys.
+Ausgeschaltet ruhen alle Keys. Dort steht auch der Schalter **Assistenten dürfen sich verbinden (MCP)**; er ist an, sobald
+das Modul an ist. Ausgeschaltet gelten die Keys nur noch für eigene Programme.
 
 ## Key anlegen und benutzen
 
@@ -24,14 +25,30 @@ Gerät schützt das also nur so weit wie die Sitzung beim Anbieter.
 curl -H "Authorization: Bearer cfk_…" "https://verein.example.org/api/v1/personal/my_agenda?days=7"
 ```
 
-Ein Key gilt nur unter `/api/v1/personal/`. Bei jeder Anfrage zählt, was der Key darf **und** was der Verein der Person
+Ein Key gilt nur unter `/api/v1/personal/` und `/mcp`. Bei jeder Anfrage zählt, was der Key darf **und** was der Verein der Person
 gerade freigibt. Er endet mit dem Ablauf, dem Widerruf (durch die Person oder Vereins-Admins), dem Austritt, der App-Sperre
 und dem Löschen des App-Kontos.
 
+## Assistent verbinden (MCP)
+
+Assistenten, die das Model Context Protocol sprechen, erreichen dieselben Funktionen unter `https://<Adresse des Vereins>/mcp`
+(Streamable HTTP). In Claude Code zum Beispiel:
+
+```bash
+claude mcp add --transport http verein https://verein.example.org/mcp --header "Authorization: Bearer cfk_…"
+```
+
+- Der Assistent bekommt nur die Funktionen angeboten, die der Key gerade nutzen darf. Ein Key nur mit **Lesen** genügt für
+  Termine und Neuigkeiten; ändern kann er erst mit **Schreiben** (siehe [Ändern](#ändern)).
+- Unterstützt sind die Fassungen 2026-07-28 und 2025-11-25 des Protokolls, ohne Sitzung und ohne Datenstrom. Fassungen davor
+  (ab 2024-11-05) nimmt der Server ebenfalls an.
+- Der Key muss in der Kopfzeile stehen. Eine Verbindung über eine Anmeldeseite, wie sie Claude im Browser verlangt, gibt es noch
+  nicht. Anfragen, die von einer anderen Webseite kommen, lehnt der Server ab.
+
 ## Funktionen
 
-Lesen ist `GET /api/v1/personal/<Funktion>` mit den Eingaben in der Adresse, Ändern `POST` mit den Eingaben als JSON. Die
-genaue Form der Antworten steht in der OpenAPI der Instanz.
+Für eigene Programme ist Lesen `GET /api/v1/personal/<Funktion>` mit den Eingaben in der Adresse, Ändern `POST` mit den
+Eingaben als JSON. Die genaue Form der Antworten steht in der OpenAPI der Instanz.
 
 <!-- Anfang der erzeugten Tabelle: python -m clubforge.personal.docs -->
 
@@ -46,11 +63,11 @@ genaue Form der Antworten steht in der OpenAPI der Instanz.
 | `list_participants` | GET | Mitglieder und Teilnehmende | Namen der Personen, die bei einem Termin zugesagt haben, wenn die Person die Teilnehmerliste sehen darf. | `id` (Pflicht) |
 | `search_members` | GET | Mitglieder und Teilnehmende | Mitglieder nach Namen suchen: Anzeigename und nicht private Gruppen, keine Kontaktdaten. | `query` (Pflicht): Teil des Anzeigenamens, mindestens 2 Zeichen |
 | `respond_to_event` | POST | Schreiben | Für sich selbst zu- oder absagen. Kommentar und Gäste bleiben, wie sie sind. | `id` (Pflicht): Einzeltermin<br>`answer` (Pflicht)<br>`request_id`: Frei gewählter Schlüssel: Derselbe Wert mit derselben Eingabe ändert 30 Tage lang nur einmal |
-| `create_event` | POST | Schreiben | Termin oder Serie für den Verein oder Gruppen anlegen. Erst Vorschau, dann mit `confirm`. | `group_ids`: Gruppen, an die es geht; ohne Angabe der ganze Verein<br>`title` (Pflicht)<br>`start_at` (Pflicht): Beginn; ohne Angabe der Zeitzone gilt Europe/Berlin<br>`duration_min` (Pflicht)<br>`all_day`<br>`location`<br>`description`<br>`capacity`: Höchstzahl der Personen<br>`rrule`: Wiederholung nach RFC 5545, etwa FREQ=WEEKLY;BYDAY=TU<br>`until`: Letzter Tag der Serie<br>`confirm`: Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern zeigt, was passieren würde |
-| `update_event` | POST | Schreiben | Termin ändern; nicht genannte Angaben bleiben. Erst Vorschau, dann mit `confirm`. | `id` (Pflicht): Einzeltermin<br>`scope`: Bei einer Serie: nur dieser Termin, dieser und alle folgenden oder alle künftigen, sonst one<br>`title`<br>`start_at`: Neuer Beginn; bei einer Serie nur mit scope=one<br>`duration_min`<br>`location`: null entfernt den Ort<br>`description`: null entfernt die Beschreibung<br>`capacity`: null hebt die Grenze auf<br>`confirm`: Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern zeigt, was passieren würde |
-| `cancel_occurrence` | POST | Schreiben | Einen Einzeltermin mit Grund absagen. Erst Vorschau, dann mit `confirm`. | `id` (Pflicht): Einzeltermin<br>`reason` (Pflicht): Grund, den alle lesen<br>`confirm`: Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern zeigt, was passieren würde |
+| `create_event` | POST | Schreiben | Termin oder Serie für den Verein oder Gruppen anlegen. Erst Vorschau, dann mit `confirm`. | `group_ids`: Gruppen, an die es geht; ohne Angabe der ganze Verein<br>`title` (Pflicht)<br>`start_at` (Pflicht): Beginn; ohne Angabe der Zeitzone gilt Europe/Berlin<br>`duration_min` (Pflicht)<br>`all_day`<br>`location`<br>`description`<br>`capacity`: Höchstzahl der Personen<br>`rrule`: Wiederholung nach RFC 5545, etwa FREQ=WEEKLY;BYDAY=TU<br>`until`: Letzter Tag der Serie<br>`confirm`: Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern zeigt, was passieren würde. Ein Assistent zeigt der Person die Vorschau und schickt den Code erst nach ihrem Ja |
+| `update_event` | POST | Schreiben | Termin ändern; nicht genannte Angaben bleiben. Erst Vorschau, dann mit `confirm`. | `id` (Pflicht): Einzeltermin<br>`scope`: Bei einer Serie: nur dieser Termin, dieser und alle folgenden oder alle künftigen, sonst one<br>`title`<br>`start_at`: Neuer Beginn; bei einer Serie nur mit scope=one<br>`duration_min`<br>`location`: null entfernt den Ort<br>`description`: null entfernt die Beschreibung<br>`capacity`: null hebt die Grenze auf<br>`confirm`: Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern zeigt, was passieren würde. Ein Assistent zeigt der Person die Vorschau und schickt den Code erst nach ihrem Ja |
+| `cancel_occurrence` | POST | Schreiben | Einen Einzeltermin mit Grund absagen. Erst Vorschau, dann mit `confirm`. | `id` (Pflicht): Einzeltermin<br>`reason` (Pflicht): Grund, den alle lesen<br>`confirm`: Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern zeigt, was passieren würde. Ein Assistent zeigt der Person die Vorschau und schickt den Code erst nach ihrem Ja |
 | `create_news_draft` | POST | Schreiben | Neuigkeit als Entwurf anlegen, sichtbar nur für die Person selbst. | `group_ids`: Gruppen, an die es geht; ohne Angabe der ganze Verein<br>`title` (Pflicht)<br>`body`: Text, einfache Formatierung wie in der App<br>`request_id`: Frei gewählter Schlüssel: Derselbe Wert mit derselben Eingabe ändert 30 Tage lang nur einmal |
-| `publish_news` | POST | Neuigkeiten veröffentlichen | Eigenen Entwurf veröffentlichen, nie als „Wichtig“. Erst Vorschau, dann mit `confirm`. | `id` (Pflicht): Eigener Entwurf<br>`confirm`: Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern zeigt, was passieren würde |
+| `publish_news` | POST | Neuigkeiten veröffentlichen | Eigenen Entwurf veröffentlichen, nie als „Wichtig“. Erst Vorschau, dann mit `confirm`. | `id` (Pflicht): Eigener Entwurf<br>`confirm`: Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern zeigt, was passieren würde. Ein Assistent zeigt der Person die Vorschau und schickt den Code erst nach ihrem Ja |
 
 <!-- Ende der erzeugten Tabelle -->
 
@@ -98,6 +115,8 @@ in der App.
 | 401 | `unauthenticated`, `invalid_key`, `key_expired`, `key_revoked` | Key fehlt, ist unbekannt, abgelaufen oder widerrufen |
 | 403 | `module_disabled` | Das Modul ist aus, oder das Modul der Funktion (Neuigkeiten, Verzeichnis) |
 | 403 | `missing_right` | Der Key hat das Recht nicht, oder der Verein gibt es der Person nicht frei |
+| 403 | `not_granted`, `mcp_off` | Nur `/mcp`: Der Verein gibt keines der Rechte des Keys mehr frei, oder Assistenten sind ausgeschaltet |
+| 403 | `origin_not_allowed` | Nur `/mcp`: Die Anfrage kommt aus einer fremden Webseite |
 | 403 | `participants_hidden` | Die Teilnehmerliste sehen nur Verantwortliche des Termins |
 | 403 | `forbidden` | Die Person darf das im Verein nicht, etwa Termine anlegen |
 | 403 | `important_in_app` | „Wichtig“ gibt es nur in der App |
@@ -110,3 +129,6 @@ in der App.
 | 422 | `single_value`, `series_time`, `series_count` | Das geht bei diesem Termin oder dieser Serie nur in der App |
 | 429 | `rate_limited` | Mehr als 60 Anfragen pro Minute und Key; `Retry-After` nennt die Wartezeit |
 | 429 | `change_limit` | Mehr als 30 Änderungen pro Stunde und Person, mit `Retry-After` |
+
+Unter `/mcp` meldet der Server, was beim Aufruf einer Funktion schiefgeht (ab `missing_right`, ohne `rate_limited`), als Ergebnis des
+Werkzeugs mit einem Satz in Klartext. Fehlt schon der Zugang, antwortet er wie oben mit dem Status.

@@ -47,14 +47,14 @@ from .test_member_source import cur, mail, needs_db, rec
 from .test_privacy import SCHWIMMEN, commit, make_member, make_occurrence, q
 
 ADA, TOM, MIA, OLE = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole"))
-_cleanup = privacy._cleanup  # räumt die Personen und Termine aus make_member/make_occurrence auf
+_cleanup = privacy._cleanup  # Personen und Termine entfernt `conftest._made_here`
 ms_db, ms = msrc.ms_db, msrc.ms
 empty_db = test_content.empty_db
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _own_audit(owner, _cleanup):
-    """Läuft vor `_cleanup`: Wer sich selbst löscht, steht als handelnde Person im Protokoll."""
+    """Räumt vor `privacy.purge` auf: Wer sich selbst löscht, steht als handelnde Person im Protokoll."""
     started = datetime.now(UTC)
     yield
     with owner.begin() as c:

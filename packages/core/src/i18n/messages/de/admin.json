@@ -305,6 +305,8 @@
     "maySendHelp": "Mail an alle in der Zielgruppe, auch wenn sie Mails abgeschaltet haben",
     "roleSaved": "Rolle gespeichert.",
     "deleteRole": "Rolle löschen",
+    "roleGrants": "Diese Rolle ist hier freigegeben:",
+    "roleGrantsHelp": "Mit der Rolle entfällt diese Freigabe. Wer sie nur darüber hat, kann es sofort nicht mehr nutzen.",
     "deleteRoleConfirm": "Rolle endgültig löschen",
     "roleDeleted": "Rolle gelöscht.",
     "newRole": "Neue Rolle",
@@ -1171,6 +1173,11 @@
     "create": "Anlegen"
   },
   "plugins": {
+    "access": "Wer darf es nutzen?",
+    "accessHelp": {
+      "sync": "Karten und offline verfügbare Daten dieses Plugins liegen auch auf den Geräten von Mitgliedern ohne Freigabe; die App blendet sie dort nur aus. Vertrauliches gehört in Sammlungen, die nicht offline verfügbar sind (sync: false).",
+      "few": "Nutzen dürfen es nur wenige: {count}. Unter zehn Personen lässt sich leicht erraten, wer es war, auch wenn das Plugin niemanden erkennt."
+    },
     "title": "Plugins",
     "sub": "Erweiterungen installieren, freigeben und aktualisieren",
     "intro": "Ein Plugin erweitert clubforge um eigene Seiten, Daten oder einen Dienst. Es läuft erst, wenn du seine Rechte freigibst. Installiere nur Plugins, deren Herausgeber du vertraust.",
@@ -1335,6 +1342,12 @@
     "groupsUnbound": "Im ganzen Verein"
   },
   "access": {
+    "target": {
+      "read": "Persönliche Zugänge: Lesen",
+      "write": "Persönliche Zugänge: Schreiben",
+      "people": "Persönliche Zugänge: Angaben zu anderen Personen",
+      "publish": "Persönliche Zugänge: Veröffentlichen"
+    },
     "everyone": "Alle",
     "selection": "Auswahl",
     "nobody": "Niemand",

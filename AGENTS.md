@@ -406,13 +406,16 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 
 ### Zugriff für Programme (Migration `0057`, `server/clubforge/personal/`)
 
-- Ein persönlicher Key (`cfk_…`) gilt nur unter `/api/v1/personal`: Routen dort nehmen `CurrentPersonal`, nie
+- Ein persönlicher Key (`cfk_…`) gilt nur unter `/api/v1/personal` und `/mcp`: Routen dort nehmen `CurrentPersonal`, nie
   `CurrentPrincipal`. Rechte sind Key ∩ Freigabe (`access_grant`, Ziel `personal:<recht>`) ∩ Modul `personal_api`, bei jeder
   Anfrage; `cf_personal_login` rechnet sie aus. Neue Routen ohne Anmeldung kommen in `PUBLIC` in `test_personal_keys.py`.
+- `/mcp` (`mcp.py`) spricht über das SDK `mcp` beide Fassungen des Protokolls ohne Sitzung. Vor dem Protokoll prüft es `Origin`,
+  Key, Modul, `personal_api.mcp` und Rechte; Werkzeuge entstehen aus `OPERATIONS` und laufen nur über `execute`. Ein `Problem`
+  daraus wird zum Werkzeug-Ergebnis mit `isError`, keine Werkzeug-Logik in `mcp.py`.
 - Neue Funktion: Eintrag in `OPERATIONS` (`operations.py`), dann `scripts/personal-docs.sh` (Tabelle in `docs/programme.md`).
   Lesen läuft unter RLS **und** durch `EVENT_PUBLIC`/`NEWS_PUBLIC`: Privates steht in keiner Antwort, privat und unbekannt
   antworten gleich. Texte von Mitgliedern nur unter `content`, Namen anderer nur mit dem Recht `people`.
-- Aufrufer (REST, später MCP) kennen nur `OPERATIONS` und `execute`: Recht, Modul, Vorschau, Grenze und Doppelungen stecken
+- Aufrufer (REST und MCP) kennen nur `OPERATIONS` und `execute`: Recht, Modul, Vorschau, Grenze und Doppelungen stecken
   darin. Schreiben heißt: `run` baut ein `Command` (`changes.py`) und ändert selbst nichts, `result` formt das Ergebnis.
   Betrifft es andere, braucht es eine `preview` und `confirm` in der Eingabe; was die Vorschau überholt, gehört in
   `Command.state`. Die Probe ist `commands.dry_run` (Savepoint, zurückgerollt): Handler dürfen deshalb nichts außerhalb der

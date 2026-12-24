@@ -427,7 +427,8 @@ def search_members(conn: Connection, p: Personal, q: SearchIn) -> Members:
 REQUEST_ID = Field(None, min_length=8, max_length=64, description="Frei gewählter Schlüssel: Derselbe Wert mit "
                    "derselben Eingabe ändert 30 Tage lang nur einmal")
 CONFIRM = Field(None, max_length=64, description="Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern "
-                "zeigt, was passieren würde")
+                "zeigt, was passieren würde. Ein Assistent zeigt der Person die Vorschau und schickt den Code erst "
+                "nach ihrem Ja")
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Start = Annotated[datetime, Field(description="Beginn; ohne Angabe der Zeitzone gilt Europe/Berlin")]
 Minutes = Annotated[int, Field(ge=1, le=20_160)]
