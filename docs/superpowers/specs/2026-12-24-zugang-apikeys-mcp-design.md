@@ -1,6 +1,6 @@
 # Entwurf 0.9: Wer ein Plugin nutzen darf, persönliche API-Keys, MCP
 
-- Status: **Entwurf, wartet auf Freigabe**
+- Status: **freigegeben** am 2026-12-24
 - Datum: 2026-12-24
 - Bezug: [Plugin-System](2026-12-22-plugin-system-design.md), [Integrationen](../../integrationen.md), ADR 0003 (Anmeldung), ADR 0004 (Plugins)
 - Kennzeichnung: **[N]** vom Auftraggeber entschieden, **[E]** Entscheidung dieses Entwurfs, **[?]** offen
@@ -21,7 +21,7 @@ und MCP. **[E]**
 
 | Spalte | Inhalt |
 |---|---|
-| `target` | `plugin:<id>`, `personal:read`, `personal:write`, `personal:people` |
+| `target` | `plugin:<id>`, `personal:read`, `personal:write`, `personal:people`, `personal:publish` |
 | `subject_type` | `everyone`, `club_admins`, `club_role`, `rudel`, `member` |
 | `subject_id` | Vereinsrolle, Gruppe oder Person; sonst leer |
 
@@ -61,7 +61,7 @@ und MCP. **[E]**
 
 Für Programme des Vereins gibt es Dienstkonten (`cfi_…`); daran ändert sich nichts. Neu ist ein Key, der **als die Person** handelt.
 
-- **Ich › Zugriff für Programme:** Name, Rechte (Lesen, Schreiben, Mitglieder), Ablauf 30, 90 oder 365 Tage. Der Key (`cfk_…`) erscheint
+- **Ich › Zugriff für Programme:** Name, Rechte (Lesen, Schreiben, Mitglieder, Neuigkeiten veröffentlichen), Ablauf 30, 90 oder 365 Tage. Der Key (`cfk_…`) erscheint
   einmal; gespeichert ist nur sein SHA-256. Höchstens 10 je Person. Anlegen verlangt eine Anmeldung, die höchstens 10 Minuten alt ist.
 - **Geltung:** nur `/api/v1/personal/…` und `/mcp`. `auth.current` kennt ihn nicht und lehnt ihn überall sonst ab, wie schon `cfp_…`. Ein
   Key kann also keine Keys anlegen, keine Einstellungen ändern und nichts verwalten.
@@ -86,13 +86,14 @@ die Doku entstehen daraus und können nicht auseinanderlaufen. **[E]**
 | `search_members` | `people` | Anzeigename und Gruppen, keine Kontaktdaten |
 | `respond_to_event` | `write` | für sich selbst zu- oder absagen |
 | `create_event`, `update_event`, `cancel_occurrence` | `write` | mit den Rechten der Person |
-| `create_news_draft` | `write` | nur als Entwurf; veröffentlicht wird in der App |
+| `create_news_draft` | `write` | Neuigkeit als Entwurf |
+| `publish_news` | `publish` | eigenen Entwurf veröffentlichen, nur wenn der Verein es freigibt **[N]**; nie als „Wichtig“ |
 
 - **Schreiben** läuft über `commands.run`, mit einem Schlüssel je Aufruf gegen Doppelungen. Protokoll und Ereignis tragen „über Key ‹Name›“ bzw. „über ‹Assistent›“.
 - **Kein Löschen, kein Chat, keine Direktnachrichten, keine Meldungen, keine Verwaltung.**
 - **Private Gruppen und Termine bleiben draußen**, auch wenn die Person sie sieht: Ihre Inhalte gehören auch den anderen dort. Damit niemand eine unvollständige Woche
-  für vollständig hält, nennt `my_agenda` die Zahl der ausgelassenen Termine. **[E]**
-- Änderungen mit Wirkung auf andere (`create_event`, `update_event`, `cancel_occurrence`) gehen in zwei Schritten: Der erste Aufruf ändert nichts und liefert eine Vorschau
+  für vollständig hält, nennt `my_agenda` die Zahl der ausgelassenen Termine. **[N]**
+- Änderungen mit Wirkung auf andere (`create_event`, `update_event`, `cancel_occurrence`, `publish_news`) gehen in zwei Schritten: Der erste Aufruf ändert nichts und liefert eine Vorschau
   („sagt den Termin für 14 Personen ab“) samt Bestätigungscode, erst der zweite mit dem Code führt aus. Das schützt vor Versehen, nicht vor einem
   Assistenten, der beide Aufrufe ungefragt macht; darum bleibt Schreiben eine eigene Freigabe.
 
@@ -108,6 +109,7 @@ die Doku entstehen daraus und können nicht auseinanderlaufen. **[E]**
   | Lesen | Vereins-Admins | Vereins-Admins, Sportwart, Trainer:in |
   | Schreiben | niemand | Vereins-Admins, Sportwart |
   | Mitglieder und Teilnehmende | niemand | Vereins-Admins |
+  | Neuigkeiten veröffentlichen | niemand | Vorstand |
 
 - `tools/list` nennt nur, was die Person wirklich darf. Wer keine Freigabe hat, bekommt 403 mit einem Satz, an wen man sich wendet.
 
@@ -124,7 +126,7 @@ die Doku entstehen daraus und können nicht auseinanderlaufen. **[E]**
   Das Dokument holt der Server mit dem SSRF-Schutz der Webhooks (`GuardedBackend`), ohne Weiterleitungen, höchstens 16 KB.
 - **Erlaubte Assistenten** wählt der Admin als Liste von Hosts; vorgeschlagen ist nur Claude. So kann niemand mit einem fremden, ähnlich benannten Dienst Zustimmungen
   einsammeln. Rückleitungen auf das eigene Gerät (Claude Code) sind ein eigener Schalter. **[E]**
-- Die **Zustimmungsseite** rendert die API: Name und Host des Assistenten, Rechte in Klartext, Hinweis aus § 7. Nicht einbettbar, ohne Vorauswahl bei Schreiben und
+- Die **Zustimmungsseite** rendert die API: Name und Host des Assistenten, Rechte in Klartext, Hinweis aus § 7. Nicht einbettbar, ohne Vorauswahl bei Schreiben, Veröffentlichen und
   Mitglieder, Bestätigen erst nach einer Sekunde (wie `AskDialog`).
 - **Ich › Zugriff für Programme** zeigt Verbindungen neben den Keys, mit letzter Nutzung und „Trennen“.
 
@@ -158,8 +160,8 @@ Alles baut auf 0.8 auf, ohne Bruch: Alte Apps kennen die neuen Seiten nur nicht.
 private Gruppe in keiner Funktion; Token für eine andere `resource` abgelehnt; Rückleitung und Client-Dokument mit fremdem Host; Verbindung mit echtem Claude
 gegen eine Testinstanz.
 
-## 9. Offene Fragen
+## 9. Entschieden am 2026-12-24
 
-1. **[?]** Darf ein Assistent Neuigkeiten auch veröffentlichen? Vorschlag: nein, nur Entwürfe.
-2. **[?]** Eigene Zusagen in **privaten** Gruppen in `my_agenda` zeigen? Vorschlag: nein, nur die Zahl.
-3. **[?]** Welche Assistenten schlägt die Verwaltung vor? Vorschlag: nur Claude, weitere trägt der Verein ein.
+1. Neuigkeiten veröffentlichen: ja, als eigenes Recht, das der Verein einschaltet; Vorgabe niemand. **[N]**
+2. Termine aus privaten Gruppen: nein, `my_agenda` nennt nur ihre Zahl. **[N]**
+3. Vorgeschlagener Assistent: nur Claude, weitere trägt der Verein ein. **[N]**
