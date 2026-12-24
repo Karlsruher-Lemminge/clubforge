@@ -92,5 +92,14 @@
     "playFailed": "The video cannot be played right now.",
     "report": "Report video"
   },
-  "uploadingPercent": "{percent} % uploaded"
+  "uploadingPercent": "{percent} % uploaded",
+  "viewer": {
+    "prev": "Previous image",
+    "next": "Next image",
+    "count": "{n} of {count}",
+    "goTo": "Go to message",
+    "loading": "Loading older images …",
+    "offline": "Older images need a connection.",
+    "retry": "Try again"
+  }
 }
