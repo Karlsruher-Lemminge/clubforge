@@ -69,7 +69,7 @@ def current_plugin_user(slug: str, request: Request, authorization: Annotated[st
     else:
         member_id = auth.current(auth.current_any(request, authorization, x_cf_csrf)).member_id
     with tx(member_id) as conn:
-        plugin = registry.require(conn, slug)
+        plugin = registry.require_for(conn, slug, member_id)
     if plugin.manifest.identity == "none":
         raise identity_none()
     return PluginUser(plugin, member_id, via)

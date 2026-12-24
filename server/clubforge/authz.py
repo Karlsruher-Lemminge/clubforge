@@ -133,6 +133,7 @@ class Dataset:
     rows: dict[str, dict[UUID, dict]] = field(default_factory=dict)
     plugin_roles: list[dict] = field(default_factory=list)  # Zuordnungen, ohne eigene ID
     plugin_groups: list[dict] = field(default_factory=list)
+    access_grants: list[dict] = field(default_factory=list)
 
     @classmethod
     def load(cls, conn: Connection) -> "Dataset":
@@ -141,6 +142,7 @@ class Dataset:
             ds.rows[t] = {r["id"]: dict(r) for r in conn.execute(text(f"SELECT * FROM {t}")).mappings()}
         ds.plugin_roles = [dict(r) for r in conn.execute(text("SELECT * FROM plugin_role")).mappings()]
         ds.plugin_groups = [dict(r) for r in conn.execute(text("SELECT * FROM plugin_group")).mappings()]
+        ds.access_grants = [dict(r) for r in conn.execute(text("SELECT * FROM access_grant")).mappings()]
         return ds
 
 
@@ -383,8 +385,34 @@ class Visibility:
 
     # --- Sammlungen der Plugins (Migration 0054, cf_plugin_may)
 
+    def may_use(self, m: UUID, target: str, pid: UUID | None = None) -> bool:
+        """Freigabe (Migration 0055, `cf_may_use`): Es genügt eine passende Zeile; ohne Zeile darf es niemand."""
+        r = self.ds.rows
+        me = r["member"].get(m)
+        if not me or me["status"] != "active" or me["app_blocked_at"] or me["app_deletion_at"]:
+            return False
+
+        def fits(g: dict) -> bool:
+            match g["subject_type"]:
+                case "everyone":
+                    return True
+                case "club_admins":
+                    return me["is_club_admin"]
+                case "club_role":
+                    return g["club_role"] in self.club_roles[m]
+                case "rudel":
+                    x = r["rudel"][g["rudel_id"]]
+                    return x["id"] in self.memberships[m] and x["visibility"] != "private" and x["archived_at"] is None
+                case _:
+                    return g["member_id"] == m
+
+        return any(fits(g) for g in self.ds.access_grants if g["target"] == target and g["plugin_id"] == pid)
+
     def plugin_roles(self, m: UUID, pid: UUID) -> set[str]:
-        """Rollen einer aktiven Person im Plugin, soweit das aktive Manifest sie nennt, dazu `club_admin`."""
+        """Rollen einer aktiven Person mit Freigabe im Plugin, soweit das aktive Manifest sie nennt, dazu
+        `club_admin`."""
+        if not self.may_use(m, "plugin", pid):
+            return set()
         known = {x["id"] for x in self._manifest(pid).get("roles", [])}
         mine = {x["role"] for x in self.ds.plugin_roles
                 if x["plugin_id"] == pid and (x["member_id"] == m or x["club_role"] in self.club_roles[m])}
@@ -414,7 +442,7 @@ class Visibility:
         r = self.ds.rows
         me, c = r["member"].get(m), self._manifest(pid).get("collections", {}).get(collection)
         if c is None or c["owner"] != owner_type or not me or me["status"] != "active" or me["app_blocked_at"] \
-                or me["app_deletion_at"]:
+                or me["app_deletion_at"] or not self.may_use(m, "plugin", pid):
             return False
         create, club = right == "create", self.is_club_admin(m)
         rights, named, known = set(c["read" if right == "read" else "write"]), named or create, named

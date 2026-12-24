@@ -440,6 +440,8 @@
   "Eine Vereinsrolle oder Person gibt es nicht mehr": "A club role or person no longer exists",
   "Es wartet keine Fassung auf eine Freigabe": "No version is waiting for approval",
   "Inzwischen wartet eine andere Fassung. Bitte neu ansehen": "A different version is waiting now. Please review it again",
+  "Öffentlich und nur für ausgewählte Personen geht nicht zusammen": "Public and restricted to selected people do not go together",
+  "Dieses Plugin ist für dich nicht freigegeben": "You do not have access to this plugin",
   "Öffentlich geht nur ein Plugin, das niemanden erkennt": "Only a plugin that never identifies anyone can be public",
   "Es gibt keine vorherige Fassung": "There is no previous version",
   "Diese Einstellung gibt es nicht": "This setting does not exist",

@@ -689,6 +689,8 @@ def ext_action(conn: Connection, actor: UUID, cmd: ExtAction) -> dict:
         raise Problem(422, "invalid_command", "Dieser Baustein hat keine solche Aktion")
     if conn.execute(text("SELECT :n = ANY(cf_plugins_off())"), {"n": rec.namespace}).scalar():
         raise Problem(409, "plugin_disabled", "Dieses Plugin ist abgeschaltet")  # der Dienst erführe nie davon
+    if conn.execute(text("SELECT :n = ANY(cf_plugins_barred())"), {"n": rec.namespace}).scalar():
+        raise registry.forbidden()
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('ext_action'), hashtext(:k))"), {"k": f"{actor}/{rec.id}"})
     recent = conn.execute(text("""SELECT count(*) FROM domain_event WHERE type = 'ExtensionAction'
                                    AND aggregate_id = :r AND actor_id = :m

@@ -415,6 +415,24 @@ HANDLERS: dict = {
 }
 
 
+# ---------------------------------------------------------------- REST: Freigaben
+
+@router.get("/admin/club-roles/{role_id}/access")
+def role_access(role_id: UUID, p: CurrentPrincipal) -> dict:
+    """Was an dieser Vereinsrolle hängt, für die Rückfrage vor dem Löschen: Danach sind die Zeilen weg."""
+    with tx(p.member_id) as conn:
+        _admin(conn, p.member_id)
+        return {"plugins": access.plugins_of_role(conn, role_id), "personal": access.personal_of_role(conn, role_id)}
+
+
+@router.post("/admin/access/count")
+def access_count(body: access.Access, p: CurrentPrincipal) -> dict[str, int]:
+    """Personen in einer Auswahl, die noch nicht gespeichert ist (Warnung bei wenigen, Plugins ohne Identität)"""
+    with tx(p.member_id) as conn:
+        _admin(conn, p.member_id)
+        return {"people": access.count(conn, body)}
+
+
 # ---------------------------------------------------------------- REST: Mitglieder
 
 class AdminMember(BaseModel):

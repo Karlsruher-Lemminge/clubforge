@@ -44,18 +44,21 @@ def _group_ids(conn: Connection, x: registry.Plugin) -> list[str] | None:
 
 @router.get("")
 def installed(p: CurrentPrincipal) -> list[dict]:
-    """Eingeschaltete Plugins mit Seiten, Blöcken und den Stellen, die die Person sieht. Ist das Modul aus, eine leere
-    Liste statt eines Fehlers: Die App fragt bei jedem Start. Ausblenden ist nur Anzeige, Daten schützt der Server."""
+    """Eingeschaltete Plugins, die die Person nutzen darf, mit den Blöcken und den Seiten und Stellen, die sie sieht.
+    Ist das Modul aus, eine leere Liste statt eines Fehlers: Die App fragt bei jedem Start. Stellen auszublenden ist
+    nur Anzeige, Daten schützt der Server."""
     out = []
     with tx(p.member_id) as conn:
         for x in registry.load_all(conn):
+            if not registry.may_use(conn, x, p.member_id):
+                continue
             m = x.manifest
             roles = registry.roles(conn, x.id, p.member_id)
             out.append({
                 "slug": x.slug, "version": x.version, "name": m.name.model_dump(exclude_none=True),
                 "publisher": m.publisher.name,
                 "identity": m.identity, "scopes": sorted(x.scopes),
-                "pages": [i.model_dump(mode="json", exclude_none=True) for i in m.pages],
+                "pages": [i.model_dump(mode="json", exclude_none=True) for i in registry.visible_pages(m, roles)],
                 "blocks": [i.model_dump(mode="json", exclude_none=True) for i in m.blocks],
                 "slots": [i.model_dump(mode="json", exclude_none=True, exclude={"visible_to"}) for i in m.slots
                           if i.visible_to is None or roles & set(i.visible_to)],
@@ -67,7 +70,7 @@ def installed(p: CurrentPrincipal) -> list[dict]:
 
 @router.get("/off")
 def switched_off(p: CurrentPrincipal) -> dict:
-    """Kurznamen abgeschalteter Plugins, damit die App deren Karten ausblendet: Sie bleiben im Sync, und in der Liste
-    oben fehlt auch jede Integration ohne Plugin."""
+    """Kurznamen der Plugins, die abgeschaltet oder für die Person nicht freigegeben sind, damit die App deren Karten
+    ausblendet: Sie bleiben im Sync, und in der Liste oben fehlt auch jede Integration ohne Plugin."""
     with tx(p.member_id) as conn:
-        return {"slugs": conn.execute(text("SELECT cf_plugins_off()")).scalar()}
+        return {"slugs": conn.execute(text("SELECT cf_plugins_off() || cf_plugins_barred()")).scalar()}

@@ -33,6 +33,10 @@ EXAMPLES = Path(__file__).parent / "plugin_manifests"
 STARTED = datetime.now(UTC)
 CONTEXTS = {"mitglied": {"app.member_id": str(MIA)}, "dienst": {"app.integration_id": str(uuid7())}, "keiner": {}}
 
+# wie die Installation über die Verwaltung (Migration 0055)
+EVERYONE = """INSERT INTO access_grant (id, target, plugin_id, subject_type)
+              VALUES (gen_random_uuid(), 'plugin', :p, 'everyone')"""
+
 
 def example(name: str, slug: str, **changes) -> dict:
     """Beispiel-Manifest unter eigenem Namen, damit Tests sich nicht begegnen."""
@@ -74,7 +78,17 @@ def insert(owner, doc: dict, scopes: list[str], *, status: str = "enabled", host
             c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": pid, "g": g})
         # wie der Admin, der ausdrücklich nicht beschränkt; mit Gruppe oder passendem Recht wirkt es nicht (0054)
         c.execute(text("UPDATE plugin SET groups_bound = false WHERE id = :p"), {"p": pid})
+        c.execute(text(EVERYONE), {"p": pid})
     return pid, aid
+
+
+def restrict(owner, pid: UUID, *members: UUID) -> None:
+    """Freigabe nur noch für diese Personen; ohne Angabe für niemanden"""
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM access_grant WHERE plugin_id = :p"), {"p": pid})
+        for m in members:
+            c.execute(text("""INSERT INTO access_grant (id, target, plugin_id, subject_type, member_id)
+                              VALUES (gen_random_uuid(), 'plugin', :p, 'member', :m)"""), {"p": pid, "m": m})
 
 
 @pytest.fixture
