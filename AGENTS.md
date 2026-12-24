@@ -412,6 +412,16 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Neue Funktion: Eintrag in `OPERATIONS` (`operations.py`), dann `scripts/personal-docs.sh` (Tabelle in `docs/programme.md`).
   Lesen läuft unter RLS **und** durch `EVENT_PUBLIC`/`NEWS_PUBLIC`: Privates steht in keiner Antwort, privat und unbekannt
   antworten gleich. Texte von Mitgliedern nur unter `content`, Namen anderer nur mit dem Recht `people`.
+- Aufrufer (REST, später MCP) kennen nur `OPERATIONS` und `execute`: Recht, Modul, Vorschau, Grenze und Doppelungen stecken
+  darin. Schreiben heißt: `run` baut ein `Command` (`changes.py`) und ändert selbst nichts, `result` formt das Ergebnis.
+  Betrifft es andere, braucht es eine `preview` und `confirm` in der Eingabe; was die Vorschau überholt, gehört in
+  `Command.state`. Die Probe ist `commands.dry_run` (Savepoint, zurückgerollt): Handler dürfen deshalb nichts außerhalb der
+  Transaktion tun. `personal_change.id` ist Idempotency-Key und ID von Neuem; Inhalte stehen dort nie.
+- `commands.run(…, via=…)` schreibt die Herkunft in jedes Ereignis (`payload.via`) und einen Eintrag `personal.change` ins
+  Audit-Log. Commands, die Stammdaten als Ganzes ersetzen (`event.update`, `commitment.set`), bekommen alle übrigen Werte
+  unverändert mit (`rsvp_deadline_min` nie als null: das hieße Vereinsstandard).
+- Welche Termine auf Antwort warten, steht zweimal (`UNANSWERED`, `packages/core/src/open-answers.ts`); beide prüfen
+  `server/tests/data/open_answers.json`.
 
 ### Datenschutz (Migration `0027`)
 

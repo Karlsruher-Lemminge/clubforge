@@ -12,7 +12,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   und lässt sich jederzeit widerrufen; über jeden neuen kommt eine Mail. Vereins-Admins legen unter Verwaltung › Zugriff
   für Programme je Recht fest, wer das darf, und können Keys widerrufen. Am Anfang dürfen nur sie lesen. Abrufen lassen
   sich eigene Termine, Termine, Gruppen, Neuigkeiten, Teilnehmende und Mitglieder, nie etwas aus privaten Bereichen
-  ([docs/programme.md](docs/programme.md)).
+  ([docs/programme.md](docs/programme.md)). Mit eigenem Recht können Programme auch zu- und absagen, Termine anlegen, ändern
+  und absagen und Neuigkeiten entwerfen und veröffentlichen: höchstens 30 Änderungen pro Stunde, und was andere betrifft,
+  erst nach Vorschau und Bestätigung. Jede Änderung steht mit dem Namen des Keys im Audit-Log.
+- Wer für einen neuen Key eine neue Anmeldung braucht, wird vom Anbieter nach Möglichkeit wirklich neu gefragt.
 
 ## [0.8.0] - 2026-12-24
 

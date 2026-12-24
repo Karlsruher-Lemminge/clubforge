@@ -520,6 +520,7 @@
       "plugin": "Plugins",
       "app_account": "App accounts",
       "access": "Access",
+      "personal": "Programs",
       "personal_key": "Keys for programs"
     },
     "action": {
@@ -610,6 +611,7 @@
       "plugin_settings": "Plugin settings changed",
       "access_set": "Access changed",
       "personal_key_create": "Key created",
+      "personal_change": "Change made by a program",
       "personal_key_revoke": "Key revoked"
     },
     "field": {

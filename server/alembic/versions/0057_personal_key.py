@@ -5,7 +5,9 @@
 - Austritt, App-Sperre und gelöschtes App-Konto beenden Keys endgültig (Trigger). Wer zurückkommt, legt neue an.
 - Vorgabe der Freigabe: Lesen für Vereins-Admins, sonst niemand. Sie steht schon vor dem Einschalten des Moduls da und
   wirkt erst damit; so bleibt eine spätere Änderung auch dann stehen, wenn das Modul aus- und wieder angeht.
-- Die Tabelle geht nie in den Sync.
+- `personal_change` hält Änderungen über Keys fest: Schlüssel gegen Doppelungen, Bestätigungscode der Vorschau (nur als
+  Hash) und die Grenze je Stunde. Inhalte stehen dort nicht, nur ein Hash der Eingabe.
+- Beide Tabellen gehen nie in den Sync.
 
 Revision ID: 0057
 """
@@ -48,6 +50,29 @@ CREATE POLICY personal_key_insert ON personal_key FOR INSERT TO cf_api
   WITH CHECK (member_id = cf_member());
 CREATE POLICY personal_key_update ON personal_key FOR UPDATE TO cf_api
   USING (member_id = cf_member() OR cf_is_club_admin()) WITH CHECK (member_id = cf_member() OR cf_is_club_admin());
+
+-- `id` ist zugleich der Idempotency-Key des Commands und die ID dessen, was er anlegt
+CREATE TABLE personal_change (
+  id uuid PRIMARY KEY,
+  member_id uuid NOT NULL REFERENCES member(id) ON DELETE CASCADE,
+  credential_id uuid NOT NULL,
+  operation text NOT NULL,
+  input_hash text NOT NULL,
+  request_id text,
+  code_hash text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz,
+  used_at timestamptz,
+  CHECK ((code_hash IS NULL) = (expires_at IS NULL)),
+  UNIQUE (member_id, request_id)
+);
+CREATE INDEX ON personal_change (member_id, used_at);
+ALTER TABLE personal_change ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON personal_change FROM cf_powersync, cf_api;
+GRANT SELECT, INSERT ON personal_change TO cf_api;
+GRANT UPDATE (used_at) ON personal_change TO cf_api;
+CREATE POLICY personal_change_own ON personal_change TO cf_api
+  USING (member_id = cf_member()) WITH CHECK (member_id = cf_member());
 
 INSERT INTO access_grant (id, target, subject_type) VALUES (gen_random_uuid(), 'personal:read', 'club_admins')
 ON CONFLICT DO NOTHING;
@@ -109,5 +134,6 @@ def downgrade() -> None:
     op.execute("DROP TRIGGER member_end_keys ON member")
     op.execute("DROP FUNCTION cf_trg_member_end_keys()")
     op.execute("DROP FUNCTION cf_personal_login(text)")
+    op.execute("DROP TABLE personal_change")
     op.execute("DROP TABLE personal_key")
     op.execute("DELETE FROM access_grant WHERE target LIKE 'personal:%'")

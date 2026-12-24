@@ -10,10 +10,11 @@ from sqlalchemy import text
 
 from clubforge import club_config
 from clubforge.authz import Dataset, Visibility
+from clubforge.ids import uuid7
 from clubforge.notify_model import TZ
-from clubforge.personal import docs
-from clubforge.personal.operations import MAX_ROWS, OPERATIONS
-from clubforge.personal.principal import PER_MINUTE
+from clubforge.personal import RIGHTS, docs
+from clubforge.personal.operations import MAX_ROWS, OPERATIONS, AgendaIn, my_agenda
+from clubforge.personal.principal import PER_MINUTE, Personal
 
 from . import test_personal_keys as keys
 from .conftest import PERSONAS, token_for
@@ -146,9 +147,12 @@ def test_group_filter_never_opens_a_private_group(vis, people, ask):
                 assert ask(m, "list_events", group_id=g)["events"] == []
     assert tried
     m = PERSONAS["mia"]
-    everything = ask(m, "list_events")["events"]
+    end = datetime.now(TZ).date() + timedelta(days=10)
+    out = ask(m, "list_events", end=end)
+    everything = out["events"]
+    assert not out["more"]  # sonst fehlten hier Termine, die der Filter noch zeigt
     some = next(g["id"] for e in everything for g in e["groups"])
-    assert ids(ask(m, "list_events", group_id=some)["events"]) == \
+    assert ids(ask(m, "list_events", group_id=some, end=end)["events"]) == \
         {UUID(e["id"]) for e in everything if some in [g["id"] for g in e["groups"]]}
 
 
@@ -172,6 +176,40 @@ def test_news_match_authz(vis, people, ask):
         for n in list(expected)[:2]:
             assert ask(m, "get_news", id=n)["content"]["body"] == vis.ds.rows["news_post"][n]["body"]
     assert vis.ds.rows["news_post"]
+
+
+def test_news_of_blocked_people_stay_out_like_in_the_app(owner, ask):
+    """Regel der App (`newsColumns` in packages/core/src/queries.ts): zugeklappt außer bei „Wichtig“; selbst Gemeldetes
+    bleibt offen."""
+    m, tom, eva = (PERSONAS[k] for k in ("mia", "tom", "eva"))
+    made = {k: uuid4() for k in ("blocked", "important", "reported")}
+    before = ask(m, "list_news", limit=1)["hidden_blocked"]
+    with owner.begin() as c:
+        for k, i in made.items():
+            c.execute(text("""INSERT INTO news_post (id, author_id, title, body, audience, important, published,
+                                                     published_at)
+                              VALUES (:i, :a, :t, 'Text', 'club', :imp, true, now())"""),
+                      {"i": i, "a": eva if k == "reported" else tom, "t": f"Probe {k}", "imp": k == "important"})
+        c.execute(text("DELETE FROM member_block WHERE member_id = :m AND blocked_member_id = :t"), {"m": m, "t": tom})
+        c.execute(text("INSERT INTO member_block (id, member_id, blocked_member_id) VALUES (:i, :m, :t)"),
+                  {"i": uuid4(), "m": m, "t": tom})
+        c.execute(text("""INSERT INTO report (id, reporter_id, target_type, target_id, target_author_id, reason, scope)
+                          VALUES (:i, :m, 'news_post', :n, :a, 'other', 'club')"""),
+                  {"i": uuid4(), "m": m, "n": made["reported"], "a": eva})
+    try:
+        out = ask(m, "list_news", limit=3)
+        assert ids(out["news"]) & set(made.values()) == {made["important"], made["reported"]}
+        assert out["hidden_blocked"] >= before + 1
+        ask(m, "get_news", 404, id=made["blocked"])
+        ask(m, "get_news", id=made["important"])
+        ask(m, "get_news", id=made["reported"])
+        assert made["blocked"] in ids(ask(PERSONAS["pia"], "list_news", limit=5)["news"])  # nur für Mia
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM report WHERE target_id = ANY(:i)"), {"i": list(made.values())})
+            c.execute(text("DELETE FROM member_block WHERE member_id = :m AND blocked_member_id = :t"),
+                      {"m": m, "t": tom})
+            c.execute(text("DELETE FROM news_post WHERE id = ANY(:i)"), {"i": list(made.values())})
 
 
 def test_drafts_and_private_news_stay_out_even_for_their_author(owner, vis, ask):
@@ -279,6 +317,72 @@ def test_agenda_matches_authz_and_counts_private_events(vis, people, ask):
     assert hidden and answered and open_, (hidden, answered, open_)
 
 
+CASES = json.loads((Path(__file__).parent / "data" / "open_answers.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])
+def test_unanswered_follows_the_app(owner, case):
+    """Dieselben Fälle wie packages/core/src/open-answers.test.ts; die Transaktion geht zurück."""
+    now, me, tom = datetime.now(UTC), uuid7(), PERSONAS["tom"]
+    with owner.connect() as c:
+        tx = c.begin()
+
+        def run(sql: str, **p) -> None:
+            c.execute(text(sql), p)
+
+        def event(days: float, series: bool, group: UUID | None = None) -> tuple[UUID, UUID]:
+            e, at = uuid7(), now + timedelta(days=days)
+            run("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by, rrule, waitlist,
+                                      capacity, rsvp_deadline_min)
+                   VALUES (:e, 'Probe', :s, 60, :v, :by, :r, :w, :cap, :d)""", e=e, s=at.replace(tzinfo=None),
+                v="rudel" if group else "club", by=tom, r="FREQ=WEEKLY" if series else None,
+                w=case.get("waitlist", True), cap=case.get("capacity"), d=case.get("deadline_min", 0))
+            if group:
+                run("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :g)", i=uuid7(), e=e, g=group)
+            return e, occurrence(e, at)
+
+        def occurrence(e: UUID, at: datetime) -> UUID:
+            o = uuid7()
+            run("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
+                   VALUES (:o, :e, :d, :s, :end)""", o=o, e=e, d=at.date(), s=at, end=at + timedelta(hours=1))
+            return o
+
+        def answer(o: UUID, status: str) -> None:
+            run("""INSERT INTO commitment (id, occurrence_id, member_id, status, waitlist_pos, set_by)
+                   VALUES (:i, :o, :m, :s, :p, :m)""", i=uuid7(), o=o, m=me, s=status,
+                p=1 if status == "waitlist" else None)
+
+        run("""INSERT INTO member (id, display_name, first_name, last_name, status, first_login_at)
+               VALUES (:m, 'Paula Probe', 'Paula', 'Probe', 'active', now())""", m=me)
+        kind, group = case.get("group", "own"), None
+        if kind != "club":
+            group = uuid7()
+            run("INSERT INTO rudel (id, name, slug, visibility) VALUES (:g, :n, :n, 'open')", g=group, n=f"p-{group}")
+            if kind != "other":
+                run("INSERT INTO rudel_membership (id, rudel_id, member_id, hidden) VALUES (:i, :g, :m, :h)",
+                    i=uuid7(), g=group, m=me, h=kind == "hidden")
+        e, o = event(case.get("start_days", 3), case.get("series", False), group)
+        if kind == "archived":
+            run("UPDATE rudel SET archived_at = now() WHERE id = :g", g=group)
+        if case.get("responsible"):
+            run("INSERT INTO event_responsible (id, event_id, member_id) VALUES (:i, :e, :m)", i=uuid7(), e=e, m=me)
+        if "accepted_days" in case:
+            answer(occurrence(e, now + timedelta(days=case["accepted_days"])), "going")
+        if "other_accepted_days" in case:
+            answer(event(case["other_accepted_days"], True, group)[1], "going")
+        if "answer" in case:
+            answer(o, case["answer"])
+        if case.get("cancelled"):
+            run("UPDATE occurrence SET cancelled_at = now() WHERE id = :o", o=o)
+        run("""INSERT INTO occurrence_stats (id, going, guests) VALUES (:o, :g, :u)
+               ON CONFLICT (id) DO UPDATE SET going = :g, guests = :u""", o=o, g=case.get("going", 0),
+            u=case.get("guests", 0))
+        run("SELECT set_config('app.member_id', :m, true)", m=str(me))
+        out = my_agenda(c, Personal(me, frozenset({"read"}), "key", uuid7(), "Probe"), AgendaIn())
+        tx.rollback()
+    assert (o in {x.id for x in out.unanswered}) == case["open"]
+
+
 def test_times_carry_the_berlin_offset(ask):
     e = ask(PERSONAS["mia"], "list_events")["events"][0]
     at = datetime.fromisoformat(e["start_at"])
@@ -337,21 +441,32 @@ def test_read_names_nobody(vis, people, client, key):
 def test_every_operation_needs_its_right_and_module(client, owner):
     m = PERSONAS["mia"]
     params = {"get_event": {"id": uuid4()}, "get_news": {"id": uuid4()}, "list_participants": {"id": uuid4()},
-              "search_members": {"query": "an"}}
-    by_right = {r: {"Authorization": f"Bearer {new_key(client, m, (r,))[1]}"} for r in ("read", "people")}
+              "search_members": {"query": "an"}, "respond_to_event": {"id": uuid4(), "answer": "going"},
+              "create_event": {"title": "x", "start_at": "2027-01-01T18:00", "duration_min": 60,
+                               "group_ids": [uuid4()]},
+              "update_event": {"id": uuid4(), "title": "x"}, "cancel_occurrence": {"id": uuid4(), "reason": "x"},
+              "create_news_draft": {"title": "x", "group_ids": [uuid4()]}, "publish_news": {"id": uuid4()}}
+    by_right = {r: {"Authorization": f"Bearer {new_key(client, m, (r,))[1]}"} for r in RIGHTS}
+
+    def call(op, right: str):
+        given = params.get(op.name)
+        if op.writes:
+            return client.post(f"{BASE}/{op.name}", json=json.loads(json.dumps(given, default=str)),
+                               headers=by_right[right])
+        return client.get(f"{BASE}/{op.name}", params=given, headers=by_right[right])
+
     for op in OPERATIONS.values():
-        other = "people" if op.right == "read" else "read"
-        r = client.get(f"{BASE}/{op.name}", params=params.get(op.name), headers=by_right[other])
+        r = call(op, "people" if op.right == "read" else "read")
         assert (r.status_code, r.json()["code"], r.json()["right"]) == (403, "missing_right", op.right), op.name
-        r = client.get(f"{BASE}/{op.name}", params=params.get(op.name), headers=by_right[op.right])
-        assert r.status_code == (404 if "id" in op.input.model_fields else 200), op.name
+        r = call(op, op.right)
+        assert r.status_code == (404 if op.writes or "id" in op.input.model_fields else 200), op.name
         if r.status_code == 200:
             assert r.headers["cache-control"] == "no-store"
     before = q(owner, "SELECT value FROM club_setting WHERE key = 'modules'")[0][0]
     try:
         set_modules(owner, {**before, "news": False, "directory": False})
         for op in OPERATIONS.values():
-            r = client.get(f"{BASE}/{op.name}", params=params.get(op.name), headers=by_right[op.right])
+            r = call(op, op.right)
             assert (r.json().get("code") == "module_disabled") == (op.module is not None), op.name
     finally:
         set_modules(owner, before)
@@ -359,8 +474,9 @@ def test_every_operation_needs_its_right_and_module(client, owner):
 
 
 def test_the_app_token_is_no_key(client):
-    for op in OPERATIONS:
-        r = client.get(f"{BASE}/{op}", headers={"Authorization": f"Bearer {token_for(PERSONAS['mia'])}"})
+    for op in OPERATIONS.values():
+        r = client.request("POST" if op.writes else "GET", f"{BASE}/{op.name}",
+                           headers={"Authorization": f"Bearer {token_for(PERSONAS['mia'])}"})
         assert (r.status_code, r.json()["code"]) == (401, "unauthenticated")
 
 
@@ -387,9 +503,10 @@ def test_invalid_input(ask, name, params):
 def test_member_texts_are_marked_as_content():
     """Was Mitglieder schreiben, steht nur unter `content`; Namen von Gruppen und Personen sind Angaben."""
     for op in OPERATIONS.values():
-        for name, m in op.output.model_json_schema()["$defs"].items():
+        for name, m in op.output.model_json_schema().get("$defs", {}).items():
             free = set(m["properties"]) & {"title", "body", "description", "location", "cancel_reason", "excerpt"}
-            assert not free or name in ("EventContent", "EventText", "GroupContent", "NewsTeaser", "NewsText"), name
+            assert not free or name in ("EventContent", "EventText", "GroupContent", "NewsTeaser", "NewsText",
+                                         "ChangeContent"), name
 
 
 def test_the_table_in_the_docs_is_current():

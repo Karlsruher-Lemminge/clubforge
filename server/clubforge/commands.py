@@ -17,7 +17,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import DataError, IntegrityError
 
 from . import attendance as attendance_cmds
-from . import authz, club_config, conduct, notify_cmds
+from . import audit, authz, club_config, conduct, notify_cmds
 from . import chats as chat_cmds
 from . import club_admin as club_admin_cmds
 from . import events as event_cmds
@@ -37,7 +37,8 @@ from .config import settings
 from .db import engine, tx
 from .errors import Problem, readable, say
 from .ids import stable, uuid7
-from .outbox import emit
+from .outbox import Via, emit
+from .outbox import via as outbox_via
 from .plugins import records as record_cmds
 
 router = APIRouter(prefix="/api/v1/commands")
@@ -358,21 +359,52 @@ def _has_nul(value: object) -> bool:
     return False
 
 
-def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[int, dict]:
+def _parse(name: str, payload: dict) -> BaseModel:
+    model, _ = HANDLERS[name]
+    if _has_nul(payload):
+        raise Problem(422, "invalid_command", "Texte dürfen keine Steuerzeichen enthalten")
+    try:
+        return model.model_validate(payload)
+    except ValidationError as e:
+        raise Problem(422, "invalid_command", readable(e.errors(include_url=False))[:500]) from None
+    except (OverflowError, ValueError):  # Zahl oder Datum außerhalb jedes Bereichs, aus einem Validator durchgereicht
+        raise Problem(422, "invalid_command", readable([])) from None
+
+
+def dry_run(conn: Connection, name: str, actor: UUID, payload: dict) -> dict:
+    """Ergebnis des Commands, ohne etwas zu ändern (Vorschau für Programme): Er läuft wie in `run`, mit allen Prüfungen,
+    und wird samt Ereignissen zurückgerollt. Lehnt er ab, kommt dieselbe Ablehnung."""
+    cmd = _parse(name, payload)
+    club_config.require_command(conn, name)
+    savepoint = conn.begin_nested()
+    try:
+        return HANDLERS[name][1](conn, actor, cmd)
+    except IntegrityError as e:
+        log.info("Command %s (Vorschau): Konflikt in der Datenbank: %s", name, e.orig)
+        raise Problem(409, "conflict", "Die Änderung passt nicht zu vorhandenen Daten") from None
+    except (DataError, OverflowError) as e:
+        log.info("Command %s (Vorschau): ungültiger Wert: %s", name, e)
+        raise Problem(422, "invalid_command", readable([])) from None
+    finally:
+        savepoint.rollback()
+
+
+def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID, via: Via | None = None) -> tuple[int, dict]:
+    """`via`: Änderung über einen persönlichen Key; steht dann in jedem Ereignis und als Eintrag im Audit-Log."""
+    token = outbox_via.set(via)
+    try:
+        return _run(name, actor, payload, idempotency_key, via)
+    finally:
+        outbox_via.reset(token)
+
+
+def _run(name: str, actor: UUID, payload: dict, idempotency_key: UUID, via: Via | None) -> tuple[int, dict]:
     if name not in HANDLERS:
         raise Problem(404, "unknown_command", name)
     # Gerät und App erzeugen den Schlüssel als UUIDv7 (Zeitstempel für die Schlüsselfrist, housekeeping)
     if idempotency_key.version != 7:
         raise Problem(422, "invalid_key", "Idempotency-Key muss eine UUIDv7 sein")
-    model, handler = HANDLERS[name]
-    if _has_nul(payload):
-        raise Problem(422, "invalid_command", "Texte dürfen keine Steuerzeichen enthalten")
-    try:
-        cmd = model.model_validate(payload)
-    except ValidationError as e:
-        raise Problem(422, "invalid_command", readable(e.errors(include_url=False))[:500]) from None
-    except (OverflowError, ValueError):  # Zahl oder Datum außerhalb jedes Bereichs, aus einem Validator durchgereicht
-        raise Problem(422, "invalid_command", readable([])) from None
+    handler, cmd = HANDLERS[name][1], _parse(name, payload)
     for attempt in range(3):
         try:
             with tx(actor) as conn:
@@ -412,6 +444,9 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
                     status, result = 422, Problem(422, "invalid_command", readable([])).body()
                 if hook := OUTCOME_HOOKS.get(name):
                     hook(conn, actor, cmd, idempotency_key, result if status == 202 else None, problem)
+                if via is not None and status == 202:
+                    audit.write(conn, actor, "personal.change", via.target_type, via.target_id,
+                                after={"operation": via.operation, "via": via.public()})
                 result = json.loads(json.dumps(result, default=str))
                 stored = problem.logged.body() if problem and problem.logged else result
                 conn.execute(

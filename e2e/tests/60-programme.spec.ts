@@ -58,6 +58,16 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     const agenda = await call('/api/v1/personal/my_agenda');
     expect(agenda.status(), await agenda.text()).toBe(200);
     expect((await call('/api/v1/personal/search_members?query=an')).status()).toBe(403);
+    expect((await a.page.request.post('/api/v1/personal/create_news_draft', { headers: { Authorization: `Bearer ${key}` }, data: { title: name } })).status()).toBe(403);
+
+    // Mit „Schreiben“: Entwurf anlegen, im Audit-Log steht der Name des Keys
+    await ownerSql("UPDATE personal_key SET rights = '{read,write}' WHERE name = $1", [name]);
+    await ownerSql(`INSERT INTO access_grant (id, target, subject_type) VALUES (gen_random_uuid(), 'personal:write', 'club_admins')`);
+    const draft = await a.page.request.post('/api/v1/personal/create_news_draft', { headers: { Authorization: `Bearer ${key}` }, data: { title: name } });
+    expect(draft.status(), await draft.text()).toBe(200);
+    await a.page.goto('/admin/protokoll');
+    await expect(a.page.getByText('Änderung über ein Programm').first()).toBeVisible();
+    await a.page.goto('/profil/programme');
 
     // Nach dem Neuladen ist der Key nirgends mehr zu sehen
     await a.page.reload();
@@ -71,7 +81,10 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
   } finally {
     if (before.length) await ownerSql("UPDATE club_setting SET value = $1, updated_at = now() WHERE key = 'modules'", [before[0].value]);
     else await ownerSql("DELETE FROM club_setting WHERE key = 'modules'");
-    await ownerSql("DELETE FROM access_grant WHERE target = 'personal:people'");
+    await ownerSql("DELETE FROM access_grant WHERE target IN ('personal:people', 'personal:write')");
+    await ownerSql("DELETE FROM audit_log WHERE action = 'personal.change' AND after->'via'->>'name' = $1", [name]);
+    await ownerSql('DELETE FROM personal_change WHERE credential_id IN (SELECT id FROM personal_key WHERE name = $1)', [name]);
+    await ownerSql('DELETE FROM news_post WHERE title = $1', [name]);
     await ownerSql('DELETE FROM personal_key WHERE name = $1', [name]);
     await ownerSql("DELETE FROM notification_delivery WHERE rule_key = 'personal_key_created' AND created_at > now() - interval '5 minutes'");
     await ownerSql("DELETE FROM notification WHERE type = 'personal_key_created' AND created_at > now() - interval '5 minutes'");

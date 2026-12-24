@@ -1,8 +1,9 @@
-"""`/api/v1/personal/{name}`: jede Funktion aus `operations.py` als eigene Route, beschrieben in der OpenAPI."""
+"""`/api/v1/personal/{name}`: jede Funktion aus `operations.py` als eigene Route, beschrieben in der OpenAPI. Lesen ist
+GET mit den Eingaben in der Adresse, Schreiben POST mit JSON."""
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Body, Query, Request
 from fastapi.responses import JSONResponse
 
 from ..errors import Problem, problem_handler
@@ -16,8 +17,9 @@ def _add(op: Operation) -> None:
     def endpoint(p: CurrentPersonal, data: Any) -> Any:
         return execute(op, p, data)
 
-    endpoint.__annotations__["data"] = Annotated[op.input, Query()]
-    router.add_api_route(f"/{op.name}", endpoint, methods=["GET"], name=op.name, operation_id=f"personal_{op.name}",
+    endpoint.__annotations__["data"] = Annotated[op.input, Body() if op.writes else Query()]
+    router.add_api_route(f"/{op.name}", endpoint, methods=["POST" if op.writes else "GET"],
+                         name=op.name, operation_id=f"personal_{op.name}",
                          summary=op.text.de, response_model=op.output,
                          responses={401: {"description": "Key fehlt, abgelaufen oder widerrufen"},
                                     403: {"description": f"Recht `{op.right}` oder Modul fehlt"},

@@ -520,6 +520,7 @@
       "plugin": "Plugins",
       "app_account": "App-Konten",
       "access": "Freigaben",
+      "personal": "Programme",
       "personal_key": "Keys für Programme"
     },
     "action": {
@@ -610,6 +611,7 @@
       "plugin_settings": "Plugin-Einstellungen geändert",
       "access_set": "Freigabe geändert",
       "personal_key_create": "Key angelegt",
+      "personal_change": "Änderung über ein Programm",
       "personal_key_revoke": "Key widerrufen"
     },
     "field": {

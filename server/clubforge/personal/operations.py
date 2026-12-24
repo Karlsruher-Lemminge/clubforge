@@ -7,7 +7,9 @@ Quelle: REST (`api.py`), später MCP und die Tabelle in `docs/programme.md` (`do
 - Texte von Mitgliedern stehen in `content`, getrennt von den Angaben des Servers: Ein Assistent soll sie als Inhalt
   lesen, nicht als Anweisung (§ 7).
 - Namen anderer gibt es nur mit dem Recht `people`; die übrigen Funktionen nennen weder Verfassende noch
-  Verantwortliche."""
+  Verantwortliche.
+- Geschrieben wird nur über `commands.run` (`changes.py`), mit den Rechten der Person. Was andere betrifft, hat eine
+  `preview`: Der erste Aufruf ändert nichts und liefert einen Code, erst der zweite damit führt aus."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,12 +20,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import Connection, text
 
-from .. import club_config
+from .. import club_config, news
 from ..db import tx
-from ..errors import Problem
+from ..errors import Problem, current_locale, say
 from ..markdown import to_plain
 from ..notify_model import TZ
 from ..plugins.scopes import Label
+from . import changes
+from .changes import Change, ChangeContent, Command, Preview
 from .principal import Personal
 
 MAX_ROWS = 200
@@ -38,17 +42,37 @@ class Operation:
     input: type[BaseModel]
     output: type[BaseModel]
     text: Label
-    run: Callable[[Connection, Personal, Any], BaseModel]
-    preview: Callable | None = None
+    # Lesen: (conn, p, data) → Ausgabe. Schreiben: (conn, p, data, key) → Command; `key` wird die ID von Neuem
+    run: Callable[..., Any]
+    preview: Callable[[Connection, Any, Command, dict], Preview] | None = None  # (…, Ergebnis der Probe)
     module: str | None = None  # Modul des Vereins, das dafür an sein muss
+    result: Callable[[Command, dict], BaseModel] | None = None  # nur beim Schreiben: Ergebnis des Commands → Ausgabe
+
+    @property
+    def writes(self) -> bool:
+        return self.result is not None
 
 
 def execute(op: Operation, p: Personal, data: BaseModel) -> BaseModel:
+    """Einziger Weg zu einer Funktion, für REST und MCP: Recht, Modul, Grenzen, Vorschau und Ausführung."""
     p.need(op.right)
     with tx(p.member_id) as conn:
         if op.module:
             club_config.require_module(conn, op.module)
-        return op.run(conn, p, data)
+        if not op.writes:
+            return op.run(conn, p, data)
+
+        def build(key: UUID) -> Command:
+            return op.run(conn, p, data, key)
+
+        if op.preview is None:
+            key, cmd = changes.once(conn, p, op.name, data, build)
+        elif data.confirm is None:  # type: ignore[attr-defined]
+            show = op.preview
+            return changes.propose(conn, p, op.name, data, build, lambda c, effect: show(conn, data, c, effect))
+        else:
+            key, cmd = changes.confirmed(conn, p, op.name, data, build)
+    return op.result(cmd, changes.apply(p, op.name, key, cmd))  # type: ignore[misc]
 
 
 # ---------------------------------------------------------------- Ein- und Ausgaben
@@ -191,6 +215,8 @@ class NewsDetail(News):
 class NewsList(BaseModel):
     news: list[News]
     more: bool
+    hidden_blocked: int = Field(description="So viele Neuigkeiten aus demselben Zeitraum stammen von Personen, die die "
+                                            "Person blockiert hat, und stehen nur zugeklappt in der App")
 
 
 class Participant(BaseModel):
@@ -340,11 +366,15 @@ def list_groups(conn: Connection, p: Personal, q: NoInput) -> Groups:
 NEWS_GROUPS = "FROM rudel r WHERE n.rudel_ids ? r.id::text AND r.visibility <> 'private'"
 # Entwürfe sieht unter RLS auch, wer sie schreibt; hier zählt nur Veröffentlichtes
 NEWS_PUBLIC = f"(n.published AND (n.audience = 'club' OR EXISTS (SELECT 1 {NEWS_GROUPS})))"
+# Von blockierten Personen, außer „Wichtig“: Die App klappt sie zu (packages/core/src/queries.ts, `newsColumns`). Selbst
+# gemeldete Neuigkeiten bleiben dort offen, also auch hier
+NEWS_BLOCKED = """(NOT n.important AND EXISTS (SELECT 1 FROM member_block b
+                    WHERE b.member_id = cf_member() AND b.blocked_member_id = n.author_id))"""
 NEWS = f"""
   SELECT n.id, n.published_at, n.important, n.title, n.body, n.audience,
          (SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name) ORDER BY r.name, r.id), '[]')
           {NEWS_GROUPS}) AS groups
-  FROM news_post n WHERE {NEWS_PUBLIC}"""
+  FROM news_post n WHERE {NEWS_PUBLIC} AND NOT {NEWS_BLOCKED}"""
 EXCERPT = 200
 
 
@@ -362,14 +392,19 @@ def _excerpt(body: str) -> str:
 def list_news(conn: Connection, p: Personal, q: NewsIn) -> NewsList:
     rows = conn.execute(text(f"{NEWS} ORDER BY n.published_at DESC, n.id DESC LIMIT :n"),
                         {"n": q.limit + 1}).mappings().all()
+    more, rows = len(rows) > q.limit, rows[:q.limit]
+    hidden = conn.execute(text(f"""SELECT count(*) FROM news_post n WHERE {NEWS_PUBLIC} AND {NEWS_BLOCKED}
+                                   AND (CAST(:t AS timestamptz) IS NULL OR n.published_at >= :t)"""),
+                          {"t": rows[-1]["published_at"] if more else None}).scalar_one()
     return NewsList(news=[News(**_news(r), content=NewsTeaser(title=r["title"], excerpt=_excerpt(r["body"])))
-                          for r in rows[:q.limit]], more=len(rows) > q.limit)
+                          for r in rows], more=more, hidden_blocked=hidden)
 
 
 def get_news(conn: Connection, p: Personal, q: IdIn) -> NewsDetail:
     r = conn.execute(text(f"{NEWS} AND n.id = :i"), {"i": q.id}).mappings().one_or_none()
     if r is None:
-        raise Problem(404, "not_found", "Diese Neuigkeit gibt es hier nicht. Private stehen nur in der App.")
+        raise Problem(404, "not_found", "Diese Neuigkeit gibt es hier nicht. Private und die von blockierten Personen "
+                                        "stehen nur in der App.")
     return NewsDetail(**_news(r), content=NewsText(title=r["title"], body=r["body"]))
 
 
@@ -385,6 +420,267 @@ def search_members(conn: Connection, p: Personal, q: SearchIn) -> Members:
         FROM sync_member_public p WHERE strpos(lower(p.display_name), lower(:q)) > 0
         ORDER BY p.display_name, p.id LIMIT :n"""), {"q": q.query, "n": MAX_MEMBERS + 1}).mappings().all()
     return Members(members=[Member(**r) for r in rows[:MAX_MEMBERS]], more=len(rows) > MAX_MEMBERS)
+
+
+# ---------------------------------------------------------------- Schreiben
+
+REQUEST_ID = Field(None, min_length=8, max_length=64, description="Frei gewählter Schlüssel: Derselbe Wert mit "
+                   "derselben Eingabe ändert 30 Tage lang nur einmal")
+CONFIRM = Field(None, max_length=64, description="Code aus der Vorschau. Ohne ihn ändert der Aufruf nichts, sondern "
+                "zeigt, was passieren würde")
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+Start = Annotated[datetime, Field(description="Beginn; ohne Angabe der Zeitzone gilt Europe/Berlin")]
+Minutes = Annotated[int, Field(ge=1, le=20_160)]
+
+
+def _wall(v: datetime) -> str:
+    """Wandzeit für die Commands; ein Abstand zur Weltzeit wird umgerechnet"""
+    try:
+        return (v.astimezone(TZ).replace(tzinfo=None) if v.tzinfo else v).isoformat()
+    except OverflowError:
+        raise Problem(422, "invalid_command", "Das Datum liegt außerhalb des erlaubten Bereichs") from None
+
+
+def _when(at: datetime) -> str:
+    at = at.astimezone(TZ) if at.tzinfo else at
+    return at.strftime("%d/%m/%Y, %H:%M" if current_locale() == "en" else "%d.%m.%Y, %H:%M")
+
+
+def _persons(n: int) -> str:
+    return say("detail.personal_person", "1 Person") if n == 1 else say("detail.personal_people", "{n} Personen", n=n)
+
+
+def _open_groups(conn: Connection, ids: list[UUID]) -> list[str]:
+    """Ziele müssen Gruppen sein, die `list_groups` nennt; private und unbekannte antworten gleich"""
+    want = list(dict.fromkeys(ids))
+    have = conn.execute(text("""SELECT id FROM rudel WHERE id = ANY(:i) AND visibility <> 'private'
+                                AND archived_at IS NULL AND kind <> 'all_members'"""), {"i": want}).scalars().all()
+    if len(have) != len(want):
+        raise Problem(404, "not_found", "Eine dieser Gruppen gibt es hier nicht. Private Gruppen stehen nur in der "
+                                        "App.")
+    return [str(i) for i in want]
+
+
+class Target(In):
+    group_ids: list[UUID] = Field(default_factory=list, max_length=20,
+                                  description="Gruppen, an die es geht; ohne Angabe der ganze Verein")
+
+
+class RespondIn(In):
+    id: UUID = Field(description="Einzeltermin")
+    answer: Literal["going", "maybe", "declined"]
+    request_id: str | None = REQUEST_ID
+
+
+class Answer(BaseModel):
+    answer: Literal["going", "maybe", "waitlist", "declined"] = Field(
+        description="Gespeicherte Antwort; `waitlist`, wenn der Termin voll ist")
+    waitlist_pos: int | None
+
+
+def respond_to_event(conn: Connection, p: Personal, q: RespondIn, key: UUID) -> Command:
+    _one_event(conn, q.id)
+    # commitment.set ersetzt den Kommentar: den bisherigen mitgeben; Gäste bleiben ohne Angabe, wie sie sind
+    comment = conn.execute(text("SELECT comment FROM commitment WHERE occurrence_id = :o AND member_id = cf_member()"),
+                           {"o": q.id}).scalar()
+    return Command("commitment.set", {"occurrence_id": str(q.id), "status": q.answer, "comment": comment},
+                   "occurrence", q.id)
+
+
+class CreateEventIn(Target):
+    title: Title
+    start_at: Start
+    duration_min: Minutes
+    all_day: bool = False
+    location: str | None = Field(None, max_length=200)
+    description: str | None = Field(None, max_length=10_000)
+    capacity: int | None = Field(None, ge=1, le=10_000, description="Höchstzahl der Personen")
+    rrule: str | None = Field(None, max_length=200, description="Wiederholung nach RFC 5545, etwa FREQ=WEEKLY;BYDAY=TU")
+    until: Day | None = Field(None, description="Letzter Tag der Serie")
+    confirm: str | None = CONFIRM
+
+
+def create_event(conn: Connection, p: Personal, q: CreateEventIn, key: UUID) -> Command:
+    groups = _open_groups(conn, q.group_ids)
+    defaults = club_config.load(conn).get("event_defaults") or {}  # wie das leere Formular der App
+    return Command("event.create", {
+        "id": str(key), "title": q.title, "local_start": _wall(q.start_at), "duration_min": q.duration_min,
+        "all_day": q.all_day, "location": q.location, "description": q.description, "capacity": q.capacity,
+        "rrule": q.rrule, "until_local": q.until and q.until.isoformat(), "rsvp_deadline_min": None,
+        "waitlist": defaults.get("waitlist") is not False, "allow_guests": defaults.get("allow_guests") is True,
+        "visibility": "rudel" if groups else "club", "rudel_ids": groups}, "event", key)
+
+
+def _audience(conn: Connection, groups: list) -> int:
+    return len(news.audience_members(conn, "rudel" if groups else "club", groups))
+
+
+def show_create_event(conn: Connection, q: CreateEventIn, cmd: Command, effect: dict) -> Preview:
+    n, people = effect["occurrences"], _audience(conn, q.group_ids)
+    at = _when(datetime.fromisoformat(cmd.payload["local_start"]))
+    return Preview(events=n, people=people, content=ChangeContent(title=q.title, text=q.description), summary=say(
+        "detail.personal_create_event", "Legt einen Termin am {at} für {people} an", at=at, people=_persons(people))
+        if n == 1 else say("detail.personal_create_series", "Legt eine Serie ab {at} mit vorerst {n} Terminen für "
+                           "{people} an", at=at, n=n, people=_persons(people)))
+
+
+class UpdateEventIn(In):
+    id: UUID = Field(description="Einzeltermin")
+    scope: Literal["one", "following", "all"] = Field(
+        "one", description="Bei einer Serie: nur dieser Termin, dieser und alle folgenden oder alle künftigen")
+    title: Title | None = None
+    start_at: Start | None = Field(None, description="Neuer Beginn; bei einer Serie nur mit scope=one")
+    duration_min: Minutes | None = None
+    location: str | None = Field(None, max_length=200, description="null entfernt den Ort")
+    description: str | None = Field(None, max_length=10_000, description="null entfernt die Beschreibung")
+    capacity: int | None = Field(None, ge=1, le=10_000, description="null hebt die Grenze auf")
+    confirm: str | None = CONFIRM
+
+    @model_validator(mode="after")
+    def _changes(self) -> "UpdateEventIn":
+        given = self.model_fields_set - {"id", "scope", "confirm"}
+        if not given:
+            raise ValueError("Es fehlt, was sich ändern soll.")
+        if any(getattr(self, f) is None for f in given & {"title", "start_at", "duration_min"}):
+            raise ValueError("Titel, Beginn und Dauer lassen sich ändern, aber nicht entfernen.")
+        return self
+
+
+def update_event(conn: Connection, p: Personal, q: UpdateEventIn, key: UUID) -> Command:
+    o = _one_event(conn, q.id)
+    new = {f: getattr(q, f) for f in q.model_fields_set - {"id", "scope", "confirm"}}
+    if q.scope == "one" or not o["recurring"]:  # wie die App: auch ein Termin ohne Serie über den Einzeltermin
+        if any(new.get(f, "") is None for f in ("location", "description", "capacity")):
+            raise Problem(422, "single_value", "Bei einem einzelnen Termin lässt sich der Wert ändern, aber nicht "
+                                               "entfernen.")
+        if "start_at" in new:
+            new["local_start"] = _wall(new.pop("start_at"))
+        state = conn.execute(text("SELECT updated_at FROM occurrence WHERE id = :o"), {"o": q.id}).scalar_one()
+        return Command("occurrence.update", {"occurrence_id": q.id, **new}, "occurrence", q.id, [state])
+    if "start_at" in new:
+        raise Problem(422, "series_time", "Den Beginn einer ganzen Serie änderst du in der App. Hier geht es nur für "
+                                          "einen einzelnen Termin (scope=one).")
+    # event.update ersetzt die Stammdaten als Ganzes: alles Übrige unverändert mitgeben, wie das Formular der App
+    e = dict(conn.execute(text("""
+        SELECT title, description, location, place_id, all_day, local_start, duration_min, rrule, until_local,
+               visibility, capacity, min_participants, waitlist, allow_maybe, rsvp_deadline_min,
+               allow_decline_after_deadline, participants_visibility, color, allow_guests, max_guests, generation
+        FROM event WHERE id = :e"""), {"e": o["event_id"]}).mappings().one())
+    generation = e.pop("generation")
+    e["rsvp_deadline_min"] = e["rsvp_deadline_min"] or 0  # null hieße im Command: Vorgabe des Vereins
+    for k, t, c in (("rudel_ids", "event_rudel", "rudel_id"), ("responsible_ids", "event_responsible", "member_id")):
+        e[k] = list(conn.execute(text(f"SELECT {c} FROM {t} WHERE event_id = :e ORDER BY 1"),
+                                 {"e": o["event_id"]}).scalars())
+    if "location" in new:
+        e["place_id"] = None  # der Vereinsort gehörte zum alten Text
+    following = q.scope == "following"
+    if following and "COUNT=" in (e["rrule"] or ""):  # nach dem Teilen zählte die Regel von vorn, es kämen Termine dazu
+        raise Problem(422, "series_count", "Diese Serie hat eine feste Zahl von Terminen. „Dieser und alle folgenden“ "
+                                           "änderst du dort in der App.")
+    return Command("event.update", {
+        "event_id": o["event_id"], "generation": generation, "fields": {**e, **new},
+        "scope": "this_and_following" if following else "all", "occurrence_id": q.id if following else None},
+        "event", o["event_id"])
+
+
+def show_update_event(conn: Connection, q: UpdateEventIn, cmd: Command, effect: dict) -> Preview:
+    o = _one_event(conn, q.id)
+    series = cmd.name == "event.update"
+    n, people = conn.execute(text("""
+        SELECT count(*), coalesce(sum(s.going + s.maybe + s.waitlist), 0)
+        FROM occurrence o LEFT JOIN occurrence_stats s ON s.id = o.id
+        WHERE CASE WHEN :series THEN o.event_id = :e AND o.cancelled_at IS NULL AND o.start_at >= :t
+              ELSE o.id = :o END"""),
+        {"o": q.id, "e": o["event_id"], "series": series,
+         "t": o["start_at"] if q.scope == "following" else datetime.now(TZ)}).one()
+    summary = say("detail.personal_update_series", "Ändert die Serie (kommende Termine: {n}, Antworten: {people})", n=n,
+                  people=people) if series else \
+        say("detail.personal_update_event", "Ändert den Termin am {at} (Antworten: {people})",
+            at=_when(o["start_at"]), people=people)
+    return Preview(summary=summary, events=n, people=people, content=ChangeContent(title=o["title"]))
+
+
+class CancelIn(In):
+    id: UUID = Field(description="Einzeltermin")
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] = Field(
+        description="Grund, den alle lesen")
+    confirm: str | None = CONFIRM
+
+
+def cancel_occurrence(conn: Connection, p: Personal, q: CancelIn, key: UUID) -> Command:
+    o = _one_event(conn, q.id)
+    if o["cancelled"]:
+        raise Problem(409, "occurrence_cancelled", "Der Termin ist abgesagt")
+    return Command("occurrence.cancel", {"occurrence_id": str(q.id), "reason": q.reason}, "occurrence", q.id,
+                   [o["start_at"]])
+
+
+def show_cancel(conn: Connection, q: CancelIn, cmd: Command, effect: dict) -> Preview:
+    o = _one_event(conn, q.id)
+    people = o["going"] + o["maybe"] + o["waitlist"]
+    return Preview(events=1, people=people, content=ChangeContent(title=o["title"]), summary=say(
+        "detail.personal_cancel", "Sagt den Termin am {at} für {people} ab", at=_when(o["start_at"]),
+        people=_persons(people)))
+
+
+class DraftIn(Target):
+    title: Title
+    body: str = Field("", max_length=10_000, description="Text, einfache Formatierung wie in der App")
+    request_id: str | None = REQUEST_ID
+
+
+class Draft(BaseModel):
+    id: UUID = Field(description="Entwurf, für `publish_news`")
+
+
+def create_news_draft(conn: Connection, p: Personal, q: DraftIn, key: UUID) -> Command:
+    groups = _open_groups(conn, q.group_ids)
+    return Command("news.create", {"id": str(key), "title": q.title, "body": q.body, "rudel_ids": groups,
+                                   "audience": "rudel" if groups else "club", "publish": "draft"}, "news_post", key)
+
+
+class PublishIn(In):
+    id: UUID = Field(description="Eigener Entwurf")
+    confirm: str | None = CONFIRM
+
+
+def _draft(conn: Connection, nid: UUID) -> Any:
+    n = conn.execute(text("""
+        SELECT n.title, n.body, n.audience, n.published, n.important, n.updated_at,
+               ARRAY(SELECT rudel_id FROM news_post_rudel x WHERE x.news_post_id = n.id) AS groups
+        FROM news_post n WHERE n.id = :n AND n.author_id = cf_member()"""), {"n": nid}).mappings().one_or_none()
+    if n is not None and n["audience"] == "rudel":
+        try:
+            n = n if _open_groups(conn, n["groups"]) else None
+        except Problem:
+            n = None
+    if n is None:
+        raise Problem(404, "not_found", "Diesen Entwurf gibt es hier nicht. Hier stehen nur eigene, und keine an "
+                                        "private Gruppen.")
+    return n
+
+
+def publish_news(conn: Connection, p: Personal, q: PublishIn, key: UUID) -> Command:
+    n = _draft(conn, q.id)
+    if n["published"]:
+        raise Problem(409, "already_published", "Die Neuigkeit ist schon veröffentlicht")
+    if n["important"]:
+        # Wird sie erst nach dieser Prüfung wichtig, lehnt der Command ab: Ihm fehlt die bestätigte Empfängerzahl
+        raise Problem(403, "important_in_app", "Als „Wichtig“ veröffentlichst du nur in der App.")
+    return Command("news.publish", {"news_post_id": str(q.id)}, "news_post", q.id, [n["updated_at"]])
+
+
+def show_publish(conn: Connection, q: PublishIn, cmd: Command, effect: dict) -> Preview:
+    me = conn.execute(text("SELECT cf_member()")).scalar_one()
+    n = _draft(conn, q.id)
+    people = news.recipient_count(conn, me, n["audience"], n["groups"])
+    return Preview(people=people, content=ChangeContent(title=n["title"], text=n["body"]), summary=say(
+        "detail.personal_publish", "Veröffentlicht die Neuigkeit für {people}", people=_persons(people)))
+
+
+def _changed(cmd: Command, result: dict) -> Change:
+    event = result.get("event_id", cmd.target_id) if cmd.target_type == "event" else None  # nach dem Teilen: die neue
+    return Change(done=True, id=None if event else cmd.target_id, event_id=event)
 
 
 OPERATIONS: dict[str, Operation] = {o.name: o for o in (
@@ -413,4 +709,28 @@ OPERATIONS: dict[str, Operation] = {o.name: o for o in (
         "Mitglieder nach Namen suchen: Anzeigename und nicht private Gruppen, keine Kontaktdaten.",
         "Search members by name: display name and non-private groups, no contact details."), search_members,
         module="directory"),
+    Operation("respond_to_event", "write", RespondIn, Answer, Label(
+        "Für sich selbst zu- oder absagen. Kommentar und Gäste bleiben, wie sie sind.",
+        "Respond to an event for oneself. Comment and guests stay as they are."), respond_to_event,
+        result=lambda cmd, r: Answer(answer=r["status"], waitlist_pos=r["waitlist_pos"])),
+    Operation("create_event", "write", CreateEventIn, Change, Label(
+        "Termin oder Serie für den Verein oder Gruppen anlegen. Erst Vorschau, dann mit `confirm`.",
+        "Create an event or series for the club or groups. Preview first, then with `confirm`."), create_event,
+        show_create_event, result=_changed),
+    Operation("update_event", "write", UpdateEventIn, Change, Label(
+        "Termin ändern; nicht genannte Angaben bleiben. Erst Vorschau, dann mit `confirm`.",
+        "Change an event; anything not given stays. Preview first, then with `confirm`."), update_event,
+        show_update_event, result=_changed),
+    Operation("cancel_occurrence", "write", CancelIn, Change, Label(
+        "Einen Einzeltermin mit Grund absagen. Erst Vorschau, dann mit `confirm`.",
+        "Cancel a single occurrence with a reason. Preview first, then with `confirm`."), cancel_occurrence,
+        show_cancel, result=_changed),
+    Operation("create_news_draft", "write", DraftIn, Draft, Label(
+        "Neuigkeit als Entwurf anlegen, sichtbar nur für die Person selbst.",
+        "Create a news post as a draft, visible only to the person."), create_news_draft, module="news",
+        result=lambda cmd, r: Draft(id=cmd.target_id)),
+    Operation("publish_news", "publish", PublishIn, Change, Label(
+        "Eigenen Entwurf veröffentlichen, nie als „Wichtig“. Erst Vorschau, dann mit `confirm`.",
+        "Publish one's own draft, never as “Important”. Preview first, then with `confirm`."), publish_news,
+        show_publish, module="news", result=_changed),
 )}

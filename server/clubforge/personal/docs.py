@@ -17,16 +17,18 @@ def _inputs(model: type[BaseModel]) -> str:
     out = []
     for name, f in model.model_fields.items():
         note = f.description or ""
-        if not f.is_required() and f.default is not None:
+        if f.default and not f.is_required() and f.default_factory is None:  # leer, falsch und null sagen nichts
             note = f"{note}, sonst {f.default}" if note else f"sonst {f.default}"
         out.append(f"`{name}`" + (" (Pflicht)" if f.is_required() else "") + (f": {note}" if note else ""))
     return "<br>".join(out) or "–"
 
 
 def table() -> str:
-    rows = [f"| `{o.name}` | {RIGHT_LABEL[o.right].de} | {o.text.de} | {_inputs(o.input)} |"
+    rows = [f"| `{o.name}` | {'POST' if o.writes else 'GET'} | {RIGHT_LABEL[o.right].de} | "
+            f"{o.text.de} | {_inputs(o.input)} |"
             for o in OPERATIONS.values()]
-    return "\n".join([BEGIN, "", "| Funktion | Recht | Zweck | Eingaben |", "|---|---|---|---|", *rows, "", END])
+    return "\n".join([BEGIN, "", "| Funktion | Aufruf | Recht | Zweck | Eingaben |",
+                      "|---|---|---|---|---|", *rows, "", END])
 
 
 def replaced(doc: str) -> str:

@@ -71,5 +71,14 @@
   "plugin_owner_quota": "At most {max} records in the same place",
   "plugin_sync_fixed": "These collections are already on members' devices and cannot be switched to sync: false: {names}. Please add a new collection instead",
   "personal_right": "This needs the “{right}” permission. Either this access does not have it, or the club has not granted it to you. Please contact the club admins.",
-  "personal_rate": "At most {n} requests per minute and key"
+  "personal_rate": "At most {n} requests per minute and key",
+  "personal_changes": "At most {n} changes per hour",
+  "personal_create_event": "Creates an event on {at} for {people}",
+  "personal_create_series": "Creates a series from {at} with {n} events so far for {people}",
+  "personal_update_event": "Changes the event on {at} (responses: {people})",
+  "personal_update_series": "Changes the series (upcoming events: {n}, responses: {people})",
+  "personal_cancel": "Cancels the event on {at} for {people}",
+  "personal_publish": "Publishes the news post to {people}",
+  "personal_person": "1 person",
+  "personal_people": "{n} people"
 }

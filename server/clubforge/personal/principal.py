@@ -39,11 +39,11 @@ class Personal:
 
 
 class RateLimited(Problem):
-    retry_after = 60
+    """429 mit `Retry-After` in Sekunden"""
 
-    def __init__(self) -> None:
-        super().__init__(429, "rate_limited",
-                         say("detail.personal_rate", "Höchstens {n} Anfragen pro Minute und Key", n=PER_MINUTE))
+    def __init__(self, code: str, detail: str, retry_after: int = 60) -> None:
+        super().__init__(429, code, detail)
+        self.retry_after = retry_after
 
 
 def current_personal(response: Response, authorization: Annotated[str | None, Header()] = None) -> Personal:
@@ -60,7 +60,8 @@ def current_personal(response: Response, authorization: Annotated[str | None, He
         raise Problem(401, f"key_{k.state}",
                       "Dieser Key ist abgelaufen" if k.state == "expired" else "Dieser Key wurde widerrufen")
     if k.used > PER_MINUTE:
-        raise RateLimited()
+        raise RateLimited("rate_limited", say("detail.personal_rate", "Höchstens {n} Anfragen pro Minute und Key",
+                                              n=PER_MINUTE))
     return Personal(k.member_id, frozenset(k.granted), "key", k.key_id, k.name)
 
 

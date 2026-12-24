@@ -501,5 +501,15 @@
   "Der Zeitraum darf höchstens 92 Tage lang sein und nicht vor seinem Anfang enden.": "The date range may be at most 92 days long and must not end before it starts.",
   "Diesen Termin gibt es hier nicht. Private Termine stehen nur in der App.": "This event does not exist here. Private events are only in the app.",
   "Die Teilnehmerliste sehen bei diesem Termin nur Verantwortliche.": "Only the people responsible can see the participant list of this event.",
-  "Diese Neuigkeit gibt es hier nicht. Private stehen nur in der App.": "This news post does not exist here. Private ones are only in the app."
+  "Diese Neuigkeit gibt es hier nicht. Private und die von blockierten Personen stehen nur in der App.": "This news post does not exist here. Private ones and those by people you blocked are only in the app.",
+  "Der Bestätigungscode passt nicht zu dieser Eingabe, ist abgelaufen oder der Stand hat sich geändert. Hole ohne `confirm` eine neue Vorschau.": "The confirmation code does not match this input, has expired, or things have changed since. Get a new preview by calling without `confirm`.",
+  "Dieser Bestätigungscode ist schon benutzt. Prüfe, ob die Änderung angekommen ist, bevor du sie wiederholst.": "This confirmation code has already been used. Check whether the change went through before you repeat it.",
+  "Eine dieser Gruppen gibt es hier nicht. Private Gruppen stehen nur in der App.": "One of these groups does not exist here. Private groups are only in the app.",
+  "Es fehlt, was sich ändern soll.": "Nothing to change was given.",
+  "Titel, Beginn und Dauer lassen sich ändern, aber nicht entfernen.": "Title, start and duration can be changed but not removed.",
+  "Den Beginn einer ganzen Serie änderst du in der App. Hier geht es nur für einen einzelnen Termin (scope=one).": "The start time of a whole series can only be changed in the app. Here you can move a single event (scope=one).",
+  "Bei einem einzelnen Termin lässt sich der Wert ändern, aber nicht entfernen.": "For a single event the value can be changed but not removed.",
+  "Diesen Entwurf gibt es hier nicht. Hier stehen nur eigene, und keine an private Gruppen.": "This draft does not exist here. Only your own drafts are available, and none for private groups.",
+  "Als „Wichtig“ veröffentlichst du nur in der App.": "You can only publish as “Important” in the app.",
+  "Diese Serie hat eine feste Zahl von Terminen. „Dieser und alle folgenden“ änderst du dort in der App.": "This series has a fixed number of events. Change “this and all following” in the app."
 }
