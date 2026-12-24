@@ -67,6 +67,10 @@ def _module(owner, _cleanup):
         c.execute(text("DELETE FROM audit_log WHERE at >= :s AND action IN "
                        "('access.set', 'personal_key.create', 'personal_key.revoke')"), {"s": started})
         c.execute(text("DELETE FROM personal_key WHERE created_at >= :s"), {"s": started})
+        c.execute(text("DELETE FROM notification_delivery WHERE rule_key = 'personal_key_created' "
+                       "AND created_at >= :s"), {"s": started})
+        c.execute(text("DELETE FROM notification WHERE type = 'personal_key_created' AND created_at >= :s"),
+                  {"s": started})
 
 
 @pytest.fixture

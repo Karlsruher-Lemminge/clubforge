@@ -38,7 +38,7 @@ steht in der OpenAPI der Instanz.
 | `list_news` | Lesen | Die neuesten veröffentlichten Neuigkeiten mit Anfang des Textes. | `limit`: sonst 20 |
 | `get_news` | Lesen | Eine veröffentlichte Neuigkeit mit ganzem Text. | `id` (Pflicht) |
 | `list_participants` | Mitglieder und Teilnehmende | Namen der Personen, die bei einem Termin zugesagt haben, wenn die Person die Teilnehmerliste sehen darf. | `id` (Pflicht) |
-| `search_members` | Mitglieder und Teilnehmende | Mitglieder nach Namen suchen: Anzeigename und offene Gruppen, keine Kontaktdaten. | `query` (Pflicht): Teil des Anzeigenamens, mindestens 2 Zeichen |
+| `search_members` | Mitglieder und Teilnehmende | Mitglieder nach Namen suchen: Anzeigename und nicht private Gruppen, keine Kontaktdaten. | `query` (Pflicht): Teil des Anzeigenamens, mindestens 2 Zeichen |
 
 <!-- Ende der erzeugten Tabelle -->
 

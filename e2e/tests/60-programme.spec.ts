@@ -73,6 +73,8 @@ test('Zugriff für Programme: Modul an, neu anmelden, Key anlegen, benutzen und 
     else await ownerSql("DELETE FROM club_setting WHERE key = 'modules'");
     await ownerSql("DELETE FROM access_grant WHERE target = 'personal:people'");
     await ownerSql('DELETE FROM personal_key WHERE name = $1', [name]);
+    await ownerSql("DELETE FROM notification_delivery WHERE rule_key = 'personal_key_created' AND created_at > now() - interval '5 minutes'");
+    await ownerSql("DELETE FROM notification WHERE type = 'personal_key_created' AND created_at > now() - interval '5 minutes'");
     await a.ctx.close();
   }
 });

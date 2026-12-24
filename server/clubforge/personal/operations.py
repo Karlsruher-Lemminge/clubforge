@@ -211,7 +211,7 @@ class SearchIn(In):
 
 class Member(BaseModel):
     name: str
-    groups: list[str] = Field(description="Offene Gruppen")
+    groups: list[str] = Field(description="Nicht private Gruppen")
 
 
 class Members(BaseModel):
@@ -410,7 +410,7 @@ OPERATIONS: dict[str, Operation] = {o.name: o for o in (
         "Namen der Personen, die bei einem Termin zugesagt haben, wenn die Person die Teilnehmerliste sehen darf.",
         "Names of the people attending an event, if the person may see the participant list."), list_participants),
     Operation("search_members", "people", SearchIn, Members, Label(
-        "Mitglieder nach Namen suchen: Anzeigename und offene Gruppen, keine Kontaktdaten.",
-        "Search members by name: display name and open groups, no contact details."), search_members,
+        "Mitglieder nach Namen suchen: Anzeigename und nicht private Gruppen, keine Kontaktdaten.",
+        "Search members by name: display name and non-private groups, no contact details."), search_members,
         module="directory"),
 )}
