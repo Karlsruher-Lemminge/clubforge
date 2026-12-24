@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { Modal, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ApiError } from '../auth/types';
+import { failure } from '../auth/types';
 import { useClubs } from '../clubs/context';
 import { SAME_ORIGIN } from '../config';
 import { useErrorText, useI18n } from '../i18n';
@@ -41,15 +41,8 @@ export function ExportParticipants({ occurrenceId }: { occurrenceId: string }) {
     setError(null);
     try {
       const path = `/api/v1/occurrences/${encodeURIComponent(occurrenceId)}/participants.csv`;
-      const token = SAME_ORIGIN ? null : await auth.getToken();
-      const res = await fetch(auth.apiBase + path, {
-        credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token.token}` } : {},
-      });
-      if (!res.ok) {
-        const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
-        throw new ApiError(res.status, p?.code, p?.detail || undefined);
-      }
+      const res = await fetch(auth.apiBase + path, { credentials: 'same-origin', headers: await auth.headers() });
+      if (!res.ok) throw await failure(res);
       const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'teilnehmer.csv';
       if (Platform.OS === 'web') download(name, await res.blob());
       else await Share.share({ title: name, message: (await res.text()).replace(/^\uFEFF/, '') });

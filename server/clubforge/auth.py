@@ -8,12 +8,13 @@
 import hashlib
 import json
 import logging
+import re
 import secrets
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 import jwt
@@ -31,8 +32,13 @@ from .ids import uuid7
 router = APIRouter(prefix="/api/v1/auth")
 log = logging.getLogger(__name__)
 
-SESSION_COOKIE = "cf_session"  # eigener Name, Zitadel nutzt denselben Host (anderer Port)
+# `__Host-`: Der Browser nimmt das Cookie nur mit Secure, Path=/ und ohne Domain an. Ein Geschwister-Host (anderer
+# Dienst des Vereins unter derselben Domain) kann es damit nicht setzen und niemandem eine Sitzung unterschieben.
+SESSION_COOKIE = "__Host-cf_session"
+# Name bis 0.7. 0.8 liest es und schreibt es um, 0.9 nimmt es nicht mehr an; bis dahin gilt der Schutz nur halb.
+LEGACY_SESSION_COOKIE = "cf_session"
 OIDC_COOKIE = "cf_oidc"
+APP_DELETION_GRACE = timedelta(days=30)  # Bedenkzeit, wie lifecycle.ANONYMIZE_AFTER
 IDT_COOKIE = "cf_idt"  # `<weg>|<ID-Token>` als id_token_hint fürs Abmelden beim Anbieter (nur Web, HttpOnly)
 
 
@@ -55,18 +61,30 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+PLATFORMS = frozenset({"ios", "android", "macos", "windows", "linux", "web"})
+_VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.]{1,20})?")
+
+
+def client_info(app_version: Any = None, platform: Any = None, os_major: Any = None) -> dict:
+    """Angaben der App zu Version, Plattform und Hauptversion des Betriebssystems (Entwurf Diagnose § 3.1). Was nicht
+    passt, zählt als nicht angegeben: Eine Anmeldung oder ein Refresh darf daran nie scheitern."""
+    return {"app_version": app_version if isinstance(app_version, str) and _VERSION.fullmatch(app_version) else None,
+            "platform": platform if isinstance(platform, str) and platform in PLATFORMS else None,
+            "os_major": os_major if type(os_major) is int and 0 < os_major < 1000 else None}
+
+
 def create_session(member_id: UUID, kind: str, device: str | None = None, platform: str | None = None,
-                   app_version: str | None = None) -> tuple[UUID, str]:
+                   app_version: str | None = None, os_major: int | None = None) -> tuple[UUID, str]:
     sid = uuid7()
     token = secrets.token_urlsafe(32)
     now = datetime.now(UTC)
     with tx() as conn:
         conn.execute(
             text("""INSERT INTO session (id, member_id, kind, token_hash, device_name, platform, app_version,
-                                         expires_at, max_expires_at)
-                    VALUES (:id, :m, :k, :h, :d, :p, :v, :exp, :max)"""),
+                                         os_major, expires_at, max_expires_at)
+                    VALUES (:id, :m, :k, :h, :d, :p, :v, :os, :exp, :max)"""),
             {"id": sid, "m": member_id, "k": kind, "h": _hash(token), "d": device, "p": platform,
-             "v": app_version, "exp": now + timedelta(days=settings.session_idle_days),
+             "v": app_version, "os": os_major, "exp": now + timedelta(days=settings.session_idle_days),
              "max": now + timedelta(days=settings.session_max_days)},
         )
         # erste Anmeldung festhalten (Migration 0047): erst danach sehen andere die Person, wenn der Verein das will
@@ -78,11 +96,18 @@ def create_session(member_id: UUID, kind: str, device: str | None = None, platfo
 class Principal:
     member_id: UUID
     session_id: UUID
+    # App-Konto gelöscht, 30 Tage Bedenkzeit (Migration 0050): Die Sitzung taugt nur zum Wiederherstellen (`current`)
+    app_deletion_at: datetime | None = None
+    # App-Sperre: Die Sitzung taugt nur dazu, das App-Konto zu löschen (`current`)
+    app_blocked: bool = False
 
 
-def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
+def _load_session(raw: str, rotate: bool, client: dict | None = None,
+                  touch: bool = True) -> tuple[Principal, str | None]:
     """Prüft ein Sitzungstoken `<sid>.<secret>`. Mit rotate wird ein neues Secret ausgegeben;
-    ein bereits verbrauchtes Secret beendet die Sitzung (Erkennung gestohlener Refresh-Tokens)."""
+    ein bereits verbrauchtes Secret beendet die Sitzung (Erkennung gestohlener Refresh-Tokens). `client` (client_info)
+    aktualisiert Version und Plattform in derselben Anweisung; fehlt eine Angabe, bleibt der alte Wert.
+    Ohne touch bleibt die Sitzung unverändert, also auch ohne Zeitpunkt der letzten Nutzung."""
     try:
         sid_s, secret = raw.split(".", 1)
         sid = UUID(sid_s)
@@ -91,7 +116,7 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
     fail: Problem | None = None
     with tx() as conn:
         s = conn.execute(
-            text("""SELECT s.*, m.status AS member_status, m.app_blocked_at
+            text("""SELECT s.*, m.status AS member_status, m.app_blocked_at, m.app_deletion_at
                     FROM session s JOIN member m ON m.id = s.member_id
                     WHERE s.id = :id FOR UPDATE OF s"""), {"id": sid}
         ).one_or_none()
@@ -112,7 +137,8 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
             fail = Problem(401, "session_expired")
         elif s.member_status != "active":
             revoke_reason = "member_inactive"
-        elif s.app_blocked_at is not None:
+        elif s.app_blocked_at is not None and s.created_at <= s.app_blocked_at:
+            # nur Sitzungen von vor der Sperre; wer sich danach anmeldet, kann noch das App-Konto löschen
             revoke_reason = "app_blocked"
         if revoke_reason:
             # Widerruf wird festgeschrieben, bevor der Fehler die Anfrage beendet
@@ -121,30 +147,101 @@ def _load_session(raw: str, rotate: bool) -> tuple[Principal, str | None]:
             fail = Problem(401, "session_revoked", revoke_reason)
         if fail is None:
             new_raw = None
-            params = {"id": sid, "exp": min(now + timedelta(days=settings.session_idle_days), s.max_expires_at)}
+            seen = """app_version = coalesce(:app_version, app_version), platform = coalesce(:platform, platform),
+                      os_major = coalesce(:os_major, os_major)"""
+            params = {**(client or client_info()), "id": sid,
+                      "exp": min(now + timedelta(days=settings.session_idle_days), s.max_expires_at)}
             if rotate:
                 new_secret = secrets.token_urlsafe(32)
-                conn.execute(text("""UPDATE session SET prev_token_hash = token_hash, token_hash = :h,
-                                     last_used_at = now(), expires_at = :exp WHERE id = :id"""),
+                conn.execute(text(f"""UPDATE session SET prev_token_hash = token_hash, token_hash = :h, {seen},
+                                      last_used_at = now(), expires_at = :exp WHERE id = :id"""),
                              {**params, "h": _hash(new_secret)})
                 new_raw = f"{sid}.{new_secret}"
-            else:
-                conn.execute(text("UPDATE session SET last_used_at = now(), expires_at = :exp WHERE id = :id"),
+            elif touch:
+                conn.execute(text(f"UPDATE session SET {seen}, last_used_at = now(), expires_at = :exp WHERE id = :id"),
                              params)
-            principal = Principal(s.member_id, sid)
+            principal = Principal(s.member_id, sid, s.app_deletion_at, s.app_blocked_at is not None)
     if fail is not None:
         raise fail
     return principal, new_raw
 
 
-def session_active(sid: UUID) -> bool:
+def _legacy_cookies(request: Request) -> list[str]:
+    """Alle verschiedenen Werte unter dem alten Namen. `request.cookies` kennt nur den letzten; ein zweiter kommt etwa
+    von einem Geschwister-Host, der das Cookie für die ganze Domain setzt."""
+    out: list[str] = []
+    for line in request.headers.getlist("cookie"):
+        for part in line.split(";"):
+            name, _, value = part.strip().partition("=")
+            value = value.strip().strip('"')
+            if name == LEGACY_SESSION_COOKIE and value not in out:
+                out.append(value)
+    return out
+
+
+def _live_session(raw: str) -> Principal | None:
+    """Noch gültige Sitzung hinter einem Cookie, ohne sie zu verlängern."""
+    sid_s, _, secret = raw.partition(".")
+    try:
+        sid = UUID(sid_s)
+    except ValueError:
+        return None
     with tx() as conn:
-        return bool(conn.execute(
-            text("""SELECT 1 FROM session s JOIN member m ON m.id = s.member_id
+        member = conn.execute(
+            text("""SELECT member_id FROM session WHERE id = :id AND token_hash = :h AND revoked_at IS NULL
+                      AND expires_at > now() AND max_expires_at > now()"""), {"id": sid, "h": _hash(secret)}).scalar()
+    return Principal(member, sid) if member else None
+
+
+def session_cookie(request: Request) -> str | None:
+    """Sitzung aus dem Cookie. Das alte zählt nur, wenn es das neue nicht gibt: auch neben einem ungültigen neuen nicht,
+    sonst ließe sich über den alten Namen weiter eine Sitzung unterschieben.
+
+    Hat sich unter dem alten Namen später eine andere Person angemeldet, zählt keines: 0.7 kennt das neue nicht und
+    lässt es liegen. Nach einer Rückkehr und erneut 0.8 wäre sonst die Person von davor angemeldet, nicht die letzte.
+    Nur später (UUIDv7 der Sitzung): Ein altes Cookie, das ein Geschwister-Host für die Domain setzt, können wir nicht
+    löschen; nach der nächsten Anmeldung ist das neue jünger und gilt wieder.
+
+    Aus dem Rahmen eines Plugins gilt keines; die Prüfung sitzt hier, damit kein Leser des Cookies sie vergisst."""
+    raw = request.cookies.get(SESSION_COOKIE)
+    legacy = request.cookies.get(LEGACY_SESSION_COOKIE)
+    if raw or legacy:
+        own_context(request)
+    if raw is None:
+        return legacy
+    others = [x for x in _legacy_cookies(request) if x != raw]
+    if others and (mine := _live_session(raw)):
+        for x in others:
+            other = _live_session(x)
+            if other and other.member_id != mine.member_id and other.session_id > mine.session_id:
+                return None
+    return raw
+
+
+def set_session_cookie(resp: Response, raw: str) -> None:
+    resp.set_cookie(SESSION_COOKIE, raw, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
+                    samesite="lax", path="/")
+    resp.delete_cookie(LEGACY_SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+
+
+def clear_session_cookies(resp: Response) -> None:
+    """Auch das Löschen braucht Secure: Ohne verwirft der Browser die Zeile für `__Host-` still, das Cookie bliebe."""
+    for name in (SESSION_COOKIE, LEGACY_SESSION_COOKIE):
+        resp.delete_cookie(name, path="/", secure=True, httponly=True, samesite="lax")
+
+
+def session_principal(sid: UUID) -> Principal | None:
+    """Zu wem eine gültige Sitzung gehört, sonst None."""
+    with tx() as conn:
+        r = conn.execute(
+            text("""SELECT s.member_id, m.app_deletion_at, m.app_blocked_at IS NOT NULL AS blocked
+                    FROM session s JOIN member m ON m.id = s.member_id
                     WHERE s.id = :id AND s.revoked_at IS NULL AND m.status = 'active'
-                      AND m.app_blocked_at IS NULL AND s.expires_at > now() AND s.max_expires_at > now()"""),
+                      AND (m.app_blocked_at IS NULL OR s.created_at > m.app_blocked_at)
+                      AND s.expires_at > now() AND s.max_expires_at > now()"""),
             {"id": sid}
-        ).first())
+        ).first()
+    return Principal(r.member_id, sid, r.app_deletion_at, r.blocked) if r else None
 
 
 # ---------------------------------------------------------------- Access-Tokens
@@ -171,25 +268,72 @@ def verify_access_token(token: str) -> Principal:
         raise Problem(401, "token_expired") from None
     except jwt.PyJWTError as e:
         raise Problem(401, "invalid_token", str(e)) from None
-    p = Principal(UUID(claims["sub"]), UUID(claims["sid"]))
-    if not session_active(p.session_id):
+    p = session_principal(UUID(claims["sid"]))
+    if p is None or p.member_id != UUID(claims["sub"]):
         raise Problem(401, "session_revoked")
     return p
 
 
-def current(request: Request, authorization: Annotated[str | None, Header()] = None,
-            x_cf_csrf: Annotated[str | None, Header()] = None) -> Principal:
+def _foreign_context(request: Request) -> bool:
+    """Kommt die Anfrage aus einem fremden Zusammenhang, etwa aus dem Rahmen eines Plugins? WebKit schickt das Cookie
+    auch dann mit, und über eine Weiterleitung erreicht ein Paket selbst mit CSP die API (ADR 0004). Erlaubt bleibt der
+    Aufruf der Seite selbst (Links aus Mails); navigiert ein Rahmen, steht in `Sec-Fetch-Dest` `iframe`."""
+    h = request.headers
+    if h.get("sec-fetch-site") != "cross-site" and h.get("origin") != "null":
+        return False
+    return h.get("sec-fetch-mode") != "navigate" or h.get("sec-fetch-dest") != "document"
+
+
+def own_context(request: Request) -> None:
+    if _foreign_context(request):
+        raise Problem(401, "foreign_context", "Die Anmeldung gilt nur in der App selbst")
+
+
+def no_trace(request: Request) -> None:
+    """Dependency vor `current`: Diese Anfrage schreibt die Sitzung nicht fort. Für den Zugang ohne Person
+    (`plugins/anonymous.py`), sonst stünde neben der Sitzung, wann jemand ein anonymes Plugin geöffnet hat."""
+    request.state.no_trace = True
+
+
+def current_any(request: Request, authorization: Annotated[str | None, Header()] = None,
+                x_cf_csrf: Annotated[str | None, Header()] = None) -> Principal:
     """Bearer-Token (App) oder Sitzungs-Cookie (Web). Schreibende Cookie-Anfragen brauchen den
-    Header X-CF-CSRF, den ein fremder Ursprung ohne CORS nicht setzen kann."""
+    Header X-CF-CSRF, den ein fremder Ursprung ohne CORS nicht setzen kann. Nimmt auch Sitzungen gelöschter und
+    gesperrter App-Konten an: nur für Token, Abmelden, Löschen und Wiederherstellen (Positivliste in
+    test_app_account.py), alles andere nimmt `current`.
+
+    `X-CF-Member` nennt die Person, die der Browser-Tab zeigt. Hat sich dort inzwischen jemand anderes angemeldet,
+    gehört das Cookie nicht mehr dazu: nichts ausführen und nichts lesen, für alle Endpunkte. Ohne Kopfzeile (ältere
+    Apps, App und Desktop) zählt nur die Sitzung. `/token` prüft bewusst nicht, dort erfährt der Tab, wem sie gehört."""
+    p = _any_session(request, authorization, x_cf_csrf)
+    # nicht als Parameter: Wer direkt aufruft, vergäße sie
+    x_cf_member = request.headers.get("x-cf-member")
+    if x_cf_member and x_cf_member.lower() != str(p.member_id):
+        raise Problem(409, "wrong_member", "Diese Änderung gehört zu einer anderen Person")
+    return p
+
+
+def _any_session(request: Request, authorization: str | None, x_cf_csrf: str | None) -> Principal:
     if authorization and authorization.lower().startswith("bearer "):
         return verify_access_token(authorization[7:])
-    raw = request.cookies.get(SESSION_COOKIE)
+    raw = session_cookie(request)
     if raw:
         if request.method not in ("GET", "HEAD") and x_cf_csrf != "1":
             raise Problem(403, "csrf")
-        principal, _ = _load_session(raw, rotate=False)
+        principal, _ = _load_session(raw, rotate=False, touch=not getattr(request.state, "no_trace", False))
         return principal
     raise Problem(401, "unauthenticated")
+
+
+AnyPrincipal = Annotated[Principal, Depends(current_any)]
+
+
+def current(p: AnyPrincipal) -> Principal:
+    if p.app_deletion_at is not None:
+        raise Problem(403, "app_deletion_pending", "Dein App-Konto ist gelöscht. Du kannst es noch wiederherstellen.")
+    if p.app_blocked:
+        raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
+    return p
 
 
 CurrentPrincipal = Annotated[Principal, Depends(current)]
@@ -213,17 +357,40 @@ class TokenOut(BaseModel):
     expires_at: int
     member_id: str
     endpoint: str
+    # App-Konto gelöscht: Tag der endgültigen Löschung; die App zeigt dann nur „Konto wiederherstellen?“
+    account_delete_at: datetime | None = None
+    # App-Sperre: Die App zeigt nur den Hinweis und „App-Konto löschen“
+    account_blocked: bool = False
+
+
+def account_state(p: Principal) -> dict:
+    return {"account_delete_at": account_delete_at(p), "account_blocked": p.app_blocked}
+
+
+def account_delete_at(p: Principal) -> datetime | None:
+    return p.app_deletion_at + APP_DELETION_GRACE if p.app_deletion_at else None
 
 
 @router.get("/token")
-def token(request: Request, authorization: Annotated[str | None, Header()] = None) -> TokenOut:
+def token(request: Request, response: Response, authorization: Annotated[str | None, Header()] = None,
+          x_cf_app_version: Annotated[str | None, Header()] = None) -> TokenOut:
     """Access-Token für die Web-App, nur über das Sitzungs-Cookie. Mit einem Bearer-Token ließe sich sonst aus einem
-    abgegriffenen Access-Token eine endlose Kette neuer machen (die App erneuert über /refresh)."""
+    abgegriffenen Access-Token eine endlose Kette neuer machen (die App erneuert über /refresh). Die Web-App nennt dabei
+    ihre Version, wie die Apps beim Refresh. Weil das Web hier bei jedem Start vorbeikommt, bekommt ein Browser mit dem
+    alten Cookie an dieser Stelle das neue; bei zwei verschiedenen alten nicht, sonst würde ein untergeschobenes
+    dauerhaft. Welche Sitzung gilt, entscheidet wie in `current_any` allein `session_cookie`."""
     if authorization and authorization.lower().startswith("bearer "):
         raise Problem(403, "cookie_required", "Neue Zugangstoken gibt es nur mit der Sitzung im Browser")
-    p = current(request, authorization=None, x_cf_csrf=None)
+    raw = session_cookie(request)
+    if not raw:
+        raise Problem(401, "unauthenticated")
+    p, _ = _load_session(raw, rotate=False, client=client_info(x_cf_app_version, "web"))
+    response.headers["Cache-Control"] = "no-store"
+    if SESSION_COOKIE not in request.cookies and len(old := _legacy_cookies(request)) == 1:
+        set_session_cookie(response, old[0])
     t, exp = issue_access_token(p)
-    return TokenOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url)
+    return TokenOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url,
+                    **account_state(p))
 
 
 class NativeSessionOut(TokenOut):
@@ -232,19 +399,24 @@ class NativeSessionOut(TokenOut):
 
 class RefreshIn(BaseModel):
     refresh_token: str
+    # ohne Typprüfung: Unpassendes verwirft client_info, statt die Person mit 422 auszusperren
+    app_version: Any = None
+    platform: Any = None
+    os_major: Any = None
 
 
 @router.post("/refresh")
 def refresh(body: RefreshIn) -> NativeSessionOut:
-    p, new_raw = _load_session(body.refresh_token, rotate=True)
+    p, new_raw = _load_session(body.refresh_token, rotate=True,
+                               client=client_info(body.app_version, body.platform, body.os_major))
     assert new_raw is not None
     t, exp = issue_access_token(p)
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(p.member_id), endpoint=settings.sync_url,
-                            refresh_token=new_raw)
+                            refresh_token=new_raw, **account_state(p))
 
 
 @router.post("/logout")
-def logout(request: Request, p: CurrentPrincipal) -> Response:
+def logout(request: Request, p: AnyPrincipal) -> Response:
     with tx() as conn:
         conn.execute(text("UPDATE session SET revoked_at = now(), revoked_reason = 'logout' WHERE id = :id"),
                      {"id": p.session_id})
@@ -252,6 +424,6 @@ def logout(request: Request, p: CurrentPrincipal) -> Response:
 
     url = end_session_url(request.cookies.get(IDT_COOKIE))
     resp = JSONResponse({"end_session_url": url}) if url else Response(status_code=204)
-    resp.delete_cookie(SESSION_COOKIE, path="/")
+    clear_session_cookies(resp)
     resp.delete_cookie(IDT_COOKIE, path="/api/v1/auth")
     return resp

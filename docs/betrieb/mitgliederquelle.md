@@ -2,7 +2,7 @@
 
 Wer in clubforge Mitglied ist, bestimmt die **Mitgliederquelle** des Vereins (SPEC.md § 8.2): easyVerein, eine CSV-Datei
 oder keine (dann legen Admins Personen einzeln mit `deploy/admin.sh` an). Eingerichtet wird sie in der Web-App unter
-**Profil › Mitgliederquelle** (nur Vereins-Admins, nur online).
+**Verwaltung › Mitgliederquelle** (nur Vereins-Admins, nur online).
 
 Die Quelle liefert Name, Eintrittsjahr, Status (aktiv oder ausgetreten), E-Mail-Adressen und Abteilungen. Diese Felder
 lassen sich in der App nicht ändern. Anzeigename, Bild und Profilfelder gehören weiter der App. Unabhängig vom Status
@@ -52,12 +52,13 @@ Mehrdeutiges wird nie automatisch aufgelöst. Es landet als Konflikt auf der Adm
 | Anmeldung abgelehnt | Jemand hat sich mit einem Zitadel-Konto angemeldet, dessen Adresse zu keinem oder mehreren Mitgliedern passt | Auf der Admin-Seite einem Mitglied zuordnen (wird protokolliert) oder die Quelle korrigieren |
 | Fehler bei der Anmeldung (Zitadel) | Ein Konto ließ sich nicht anlegen oder ändern | Meldung lesen; der nächste Lauf versucht es erneut |
 | Nicht übernommen (Fehler) | Eine Änderung an einem Mitglied scheiterte unerwartet; der Rest des Laufs gilt | Meldung lesen, Datensatz in der Quelle prüfen; der nächste Lauf versucht es erneut |
+| Gelöschtes App-Konto | Ein neuer Datensatz teilt eine Adresse mit einem gelöschten App-Konto und ist nicht eindeutig, oder Sperreinträge sind nach einem Wechsel von `CF_SECRET_KEY` nicht mehr lesbar | siehe [Selbst gelöschte App-Konten](#selbst-gelöschte-app-konten) |
 
 Erledigte Konflikte verschwinden 30 Tage nach der Erledigung, abgelehnte Anmeldungen schließen sich nach 30 Tagen
 ([Datenschutz](datenschutz.md#5-speicherdauer-und-löschen-verzeichnis-der-fristen)).
 
 Neue Konflikte und abgebrochene oder fehlgeschlagene Läufe melden sich bei den Vereins-Admins (Benachrichtigung
-„Abgleich-Konflikt oder -Fehler“, abschaltbar unter Profil › Benachrichtigungen).
+„Abgleich-Konflikt oder -Fehler“, abschaltbar unter Ich › Benachrichtigungen).
 
 ### E-Mail-Adressen
 
@@ -73,7 +74,7 @@ erste Anmeldung über einen Anbieter (Google, Zitadel …) wird dauerhaft diesem
 gleich wer sie vornimmt; ein zweites Konto desselben Anbieters mit derselben Adresse wird danach abgelehnt. Sind mehrere
 Mitglieder mit der Adresse aktiv, gibt es keine Anmeldung über die Adresse (auch keinen Link per Mail), sondern einen
 Konflikt. Darum jedem Mitglied eine eigene Adresse in der Quelle geben. Verknüpfte Anbieter sieht die Person unter
-Profil › Anmeldewege und kann selbst verknüpfte dort lösen.
+Ich › Anmeldewege und kann selbst verknüpfte dort lösen.
 
 ## easyVerein
 
@@ -163,6 +164,24 @@ bis dahin keine Mails bekommen (beides getrennt, Standard aus). Die erste Anmeld
 für Anmeldungen vor 0.7.0 ist sie aus Sitzungen, Commands und bestätigten Verhaltensregeln nachgetragen. Wessen letzte
 Sitzung älter als 90 Tage ist und wer nie etwas geschrieben hat, gilt danach als „noch nie angemeldet“, bis er sich
 wieder anmeldet. Bestehende Verantwortliche und Eingeladene bleiben eingetragen.
+
+## Selbst gelöschte App-Konten
+
+Mitglieder können ihr App-Konto löschen und im Verein bleiben. In den 30 Tagen Bedenkzeit aktualisiert der Abgleich die
+Person weiter, stellt das Konto aber nicht wieder her. Danach ist sie anonymisiert, und ein Sperreintrag (`HMAC`, pseudonym,
+nicht anonym) verhindert, dass der nächste Lauf sie neu anlegt. Der Bericht nennt nur die Zahl.
+
+- **Zurückholen:** Verwaltung › Löschanfragen, externe ID eingeben (ohne externe ID bei der Löschung: die Adresse). Der
+  nächste Abgleich legt die Person neu an; App- und Schreibsperren gelten weiter.
+- **Verfall:** Fehlt die Person 30 Tage in der Quelle oder ist sie dort so lange ausgetreten, entfällt der Eintrag; der
+  Bericht nennt die Zahl. Ein einzelner Lauf ohne sie ändert nichts, taucht sie wieder auf, beginnt die Frist von vorn.
+  Wer später wieder eintritt, ist ein neues Mitglied.
+- **Ohne externe ID** (nie mit der Quelle verknüpft) erkennt der Abgleich die Person nur an einer Adresse. Mit dem ersten
+  Treffer merkt er sich die externe ID. Ändern sich vorher alle Adressen, wird sie neu angelegt; teilt ein neues Mitglied
+  eine Adresse mit einem gelöschten Konto, wird es im Zweifel nicht angelegt.
+- **Wechsel von `CF_SECRET_KEY`:** Die Einträge sind dann unlesbar. Der Abgleich legt niemanden neu an (Bestand läuft
+  weiter), bis der alte Schlüssel zurück ist oder ein Vereins-Admin die Einträge unter Löschanfragen verwirft. Dann
+  kommen auch Personen zurück, die ihr Konto gelöscht hatten, und ihre Sperren sind verloren.
 
 ## Zum Testen
 

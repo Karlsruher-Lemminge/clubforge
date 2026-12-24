@@ -52,7 +52,7 @@ Beides wäre bei 400 Nutzer:innen Overkill.
    Worker (Procrastinate): Outbox-Verteiler → Benachrichtigungen, Timeline/Verlauf,
           Embeddings, Google-Kalender, easyVerein-Abgleich ↔ Zitadel-Provisionierung
    tusd (fortsetzbare Uploads) → S3 ← imgproxy (Bildgrößen, AVIF/WebP)
-   Zitadel (Mitglieder vorab angelegt) · OpenTelemetry → OpenObserve · GlitchTip
+   Zitadel (Mitglieder vorab angelegt) · OpenTelemetry → OpenObserve
 ```
 
 ---
@@ -139,7 +139,8 @@ Beides wäre bei 400 Nutzer:innen Overkill.
    - **Fachlich abgelehnt** (`4xx` mit RFC-9457-`code`): Transaktion trotzdem abschließen (sonst blockiert die Queue), Grund in `command_result`. Sobald die Queue leer ist, übernimmt PowerSync den Serverstand und **setzt die optimistische Änderung automatisch zurück**. Die App zeigt den Grund.
    - **Vorübergehend** (Netzfehler, `5xx`, `429`, `401` mit erfolgreicher Token-Erneuerung): erneut versuchen mit Backoff, Reihenfolge bleibt.
 4. Der Server ist idempotent: Derselbe Idempotency-Key liefert dasselbe Ergebnis, ohne die Änderung zu wiederholen (Tabelle `command_log`). Die Antwort hält er 30 Tage, danach nur Status und Code; die Zeile mit dem Key löscht er nach 180 Tagen (mindestens die längste Sitzung, die App verliert ihre Warteschlange mit der Sitzung). Commands, deren Key (UUIDv7) älter als diese Frist ist, lehnt er mit `410 command_expired` ab, statt sie womöglich ein zweites Mal auszuführen; gelöscht wird eine Zeile erst, wenn auch ihr Key so alt ist (Betrieb: Verzeichnis der Löschfristen).
-5. Die App kennzeichnet Objekte mit offenem Command als „wartet auf Verbindung“ bzw. „wird bestätigt …“ (NF-OFF-B2).
+5. **Personenwechsel**: Die lokale Datenbank gehört einer Person, das Cookie im Browser kann inzwischen einer anderen gehören. Die App verbindet erst, wenn die Sitzung dieselbe Person bestätigt (oder kein Netz da ist). Das Web nennt die Person zusätzlich mit jedem angemeldeten Aufruf (`X-CF-Member`), auch beim Lesen, Hochladen, Verwalten, Abmelden und Löschen; weicht sie von der Sitzung ab, geschieht nichts, und die gemeinsame Sitzungsprüfung des Servers antwortet `409 wrong_member`. Die App fragt dann die Sitzung neu ab. Nur `/auth/token` prüft die Kopfzeile nicht: Dort erfährt der Tab, wem die Sitzung gehört. App und Desktop vergleichen die Person selbst mit ihrem Token, bevor sie senden (kein eigener Header, sonst scheiterte die Desktop-App an der CORS-Prüfung älterer Server). Der Command bleibt in der Warteschlange und geht mit der nächsten Sitzung dieser Person raus. Ohne Kopfzeile (ältere Apps) prüft der Server nur die Sitzung. Wechselt die Person in einem offenen Tab, lädt das Web die Seite unter derselben Adresse (ohne Suchwort) neu, damit weder Treffer noch getippter Text der vorigen Person stehen bleiben. Beendet der Server eine Sitzung, löscht die App nur die Daten der Person, der sie gehörte. Bei `403 app_deletion_pending` und `403 app_blocked` holt die App ein neues Token und zeigt die Rückfrage oder den Hinweis. Gehören die lokalen Daten der Person dieser Sitzung, löscht sie sie sofort, samt den liegengebliebenen Commands; die Rückfrage bzw. der Hinweis sagt, wenn dabei Ungesendetes verloren ging. Dasselbe sagt der Login-Bildschirm, wenn der Server die Sitzung beendet hat. Gehören sie jemand anderem, bleiben sie und der Command liegen.
+6. Die App kennzeichnet Objekte mit offenem Command als „wartet auf Verbindung“ bzw. „wird bestätigt …“ (NF-OFF-B2).
 
 Ob PowerSync den Serverstand wie beschrieben über abgelehnte optimistische Änderungen legt, bestätigt der Spike (Aufgabe S6 in [`UMSETZUNG-B.md`](UMSETZUNG-B.md)).
 
@@ -199,13 +200,13 @@ Die Web-Variante über React Native Web ist am Desktop weniger „webby“: Text
 
 **Erneuern**: `POST /api/v1/auth/refresh` gibt ein neues Access-Token und ein **neues Refresh-Token** aus (Rotation). Wird ein bereits verbrauchtes Refresh-Token erneut vorgelegt, gilt die Sitzung als kompromittiert und wird beendet. Laufzeiten wie F-AUTH-03 AK1: 30 Tage ohne Nutzung, höchstens 180 Tage.
 
-**Web**: Cookie-Sitzung wie SPEC.md § 8.1. PowerSync-Web braucht ein JWT: `GET /api/v1/auth/token` liefert mit dem Cookie dasselbe 5-Minuten-Access-Token, gehalten nur im Speicher.
+**Web**: Cookie-Sitzung wie SPEC.md § 8.1, Cookie `__Host-cf_session` (seit 0.8.0; das alte `cf_session` gilt bis zum Umschreiben beim nächsten Token-Abruf, ab 0.9.0 nicht mehr). PowerSync-Web braucht ein JWT: `GET /api/v1/auth/token` liefert mit dem Cookie dasselbe 5-Minuten-Access-Token, gehalten nur im Speicher.
 
 **Widerruf**: Austritt, App-Sperre (F-ADM-05), „Sitzung beenden“ (F-AUTH-03 AK3) und Zitadel-Deaktivierung (§ 7) setzen `session.revoked_at`. Neue Access-Tokens gibt es dann nicht mehr, laufende verfallen spätestens nach 5 min, und damit endet auch der Sync. Bekommt die App `session_revoked`, löscht sie die lokale Datenbank dieses Vereins, seine Schlüssel und die Push-Registrierung und zeigt „Zugang beendet“.
 
 **Offline**: Lokale Daten bleiben lesbar, auch wenn das Access-Token abgelaufen ist (NF-OFF-B1); Commands warten in der Queue. Ist beim Wiederverbinden auch das Refresh-Token abgelaufen, meldet sich die Person neu an. Ist es **dieselbe** Person, wird die Queue danach gesendet, sonst verworfen.
 
-**Abmelden**: Sitzung beenden (`POST /auth/logout`), lokale Datenbank, Tokens und Push-Registrierung des Vereins löschen. Die Zitadel-Sitzung endet über den End-Session-Endpunkt.
+**Abmelden**: Sitzung beenden (`POST /auth/logout`), lokale Datenbank, Tokens und Push-Registrierung des Vereins löschen. Die Zitadel-Sitzung endet über den End-Session-Endpunkt. Ist der Server nicht erreichbar, bleibt im Web das HttpOnly-Cookie stehen: Die App merkt sich die Sitzung, die enden soll, nimmt sie nicht mehr an und holt das Abmelden beim nächsten Start nach; eine neue Anmeldung (andere Sitzung) ist davon nicht betroffen.
 
 **Zitadel**: Die Native-Applikation (PKCE, öffentlicher Client) gibt es schon ab Phase 1, nicht erst in Phase 5 (SPEC.md § 8.1). Erlaubte Rückleitung: `org.clubforge.app:/oauth/<host>`.
 
@@ -221,10 +222,10 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
 | Entschlüsseln | **Notification Service Extension** (Swift), ersetzt Titel und Text, setzt `thread-identifier` (Bündelung) und Badge | eigener `FirebaseMessagingService` (Kotlin), erzeugt die Benachrichtigung selbst |
 | Schlüssel | Schlüsselpaar (P-256) und Auth-Secret nach RFC 8291 pro Verein, in einer Keychain-Zugriffsgruppe, die App und Extension teilen | im Android Keystore bzw. verschlüsselten Einstellungen |
 | Fehlerfall | Kann nicht entschlüsselt werden, bleibt der neutrale Platzhalter stehen | ebenso |
-| Kanäle | – | Benachrichtigungskanäle „Nachrichten“, „Termine“, „Wichtig“, „Moderation“ (in den Systemeinstellungen einzeln abschaltbar) |
+| Kanäle | – | ein Benachrichtigungskanal je Verein (in den Systemeinstellungen einzeln abschaltbar); die Art der Mitteilung wählt die Person in der App |
 
 - **Umsetzung** als lokales Expo-Modul `apps/mobile/modules/push-crypto` mit Config-Plugin, das die Extension bzw. den Service beim Build einfügt (keine eingecheckten `ios/`-/`android/`-Ordner).
-- **Gleiches Verhalten überall**: Dieselben Testvektoren (RFC 8291 und eigene) laufen in Swift, Kotlin, TypeScript (Web) und Python (Instanz).
+- **Gleiches Verhalten überall**: Dieselben Testvektoren (RFC 8291 und eigene, `modules/push-crypto/vectors.json`) laufen in Swift, Kotlin und Rust (Desktop-App).
 - **Registrierung**: Die App holt das **native** Gerätetoken (`getDevicePushTokenAsync`, nicht das Expo-Token), registriert es beim Gateway, bekommt die Endpunkt-URL und meldet Endpunkt und öffentlichen Schlüssel wie ein Browser über `POST /me/push-subscriptions` bei der Instanz an.
 - **Antippen** öffnet die Ziel-URL (`open.clubforge.org/<host>/<pfad>`, SPEC-plattform § 5.5) im richtigen Verein.
 - **Größe**: APNs und FCM tragen den verschlüsselten Inhalt Base64-kodiert in JSON (rund ein Drittel größer). Beide erlauben insgesamt 4 kB. Die Instanz begrenzt den Klartext deshalb auf **2,5 kB**; Längeres wird gekürzt, den Rest zeigt die App.
@@ -233,9 +234,9 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
 
 | Vorgabe | Umsetzung |
 |---|---|
-| Nutzergenerierte Inhalte: melden, blockieren, Verhaltensregeln, zeitnahe Reaktion | F-CHAT-08, F-CHAT-06 AK3; Eskalation nach 48 h |
-| Konto löschen in der App | Konten legt der Verein an, nicht die App. Trotzdem gibt es unter Profil → „Hilfe & Regeln“ den Punkt **„Konto und Daten löschen“**: Er erklärt, dass die Mitgliedschaft über den Verein läuft, schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail, Audit-Log) und verlinkt `legal.account_deletion` aus dem Manifest. Für Google Play gibt es zusätzlich eine öffentliche Webseite zur Kontolöschung beim Projekt. |
-| Datenschutz-Angaben | „App Privacy“ (Apple) und „Data Safety“ (Google): Name, E-Mail, Fotos, Nutzerinhalte, Kennungen, jeweils mit der Person verknüpft, **kein Tracking**, keine Werbung. Die Telemetrie nach § 9.3 enthält keine Inhalte und wird so angegeben. |
+| Nutzergenerierte Inhalte: melden, blockieren, Verhaltensregeln, zeitnahe Reaktion | F-CHAT-08, F-CHAT-06 AK3; Eskalation nach 24 h |
+| Konto löschen in der App | Konten legt der Verein an, nicht die App. Trotzdem gibt es unter Ich → „Hilfe & Regeln“ den Punkt **„Konto und Daten löschen“**: Er erklärt, dass die Mitgliedschaft über den Verein läuft, schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail, Audit-Log) und verlinkt `legal.account_deletion` aus dem Manifest. Für Google Play gibt es zusätzlich eine öffentliche Webseite zur Kontolöschung beim Projekt. |
+| Datenschutz-Angaben | „App Privacy“ (Apple) und „Data Safety“ (Google): Name, E-Mail, Fotos, Nutzerinhalte, Kennungen, jeweils mit der Person verknüpft, **kein Tracking**, keine Werbung. Die Telemetrie nach § 9.3 enthält keine Inhalte und wird so angegeben. Vollständige Liste: [App Store](../../app-store.md). |
 | Privacy Manifest (iOS) | `PrivacyInfo.xcprivacy` über die App-Konfiguration; begründete Nutzung bestimmter Systemfunktionen (z. B. `UserDefaults`, Datei-Zeitstempel) laut der eingesetzten Bibliotheken |
 | Berechtigungen | Mitteilungen (im Onboarding, F-AUTH-04 AK4), Kamera und Fotos (Profilbild, Anhänge) mit deutschen und englischen Begründungstexten. **Kein Standortzugriff** in v1. |
 | Exportkontrolle | nur Standardverschlüsselung (HTTPS, Web Push): befreit, `ITSAppUsesNonExemptEncryption = false` |
@@ -415,12 +416,12 @@ Jeder Command schreibt seine Ereignisse in `domain_event` (§ 4.2). Die Nutzdate
 | `PollCreated`, `PollClosed` | `poll.*` | notifications, search | Neue Umfrage |
 | `NewsPublished`, `NewsUpdated` | `news.*`, zeitgesteuerte Veröffentlichung | notifications, search, timeline | Neue Neuigkeit, „Wichtig“ |
 | `NewsPublishFailed`, `NewsDeleted` | zeitgesteuerte Veröffentlichung ohne Recht, `news.delete` | notifications | Hinweis an Autor:in; Glocke und offene Zustellungen der Neuigkeit abräumen |
-| `ReportCreated`, `ReportEscalated` | `report.create`, Eskalationsjob | notifications | Neue Meldung; Eskalation 48 h |
+| `ReportCreated`, `ReportEscalated` | `report.create`, Eskalationsjob | notifications | Neue Meldung; Eskalation 24 h |
 | `ReportDecided`, `ContentModerated`, `SanctionImposed`, `SanctionLifted` | `report.decide`, `sanction.lift` | notifications, history | Ergebnis meiner Meldung; Moderation betrifft mich |
 | `RulesUpdated` | `admin.*` | notifications | Hinweis „Regeln geändert“ beim nächsten Öffnen |
 | `AccountDeletionRequested` | `account.request_deletion` | notifications, history | Vereins-Admins (Glocke, Mail) |
 
-**Zeitgesteuert statt Ereignis**: Erinnerungen vor Terminen, Mindestteilnehmer-Hinweis, Umfrage-Erinnerung, Mail-Digest, Eskalation nach 48 h, Materialisierung von Serien und das `in_window`-Fenster sind periodische Worker-Jobs. Wenn sie etwas ändern, schreiben sie ihrerseits Ereignisse (z. B. `ReportEscalated`).
+**Zeitgesteuert statt Ereignis**: Erinnerungen vor Terminen, Mindestteilnehmer-Hinweis, Umfrage-Erinnerung, Mail-Digest, Eskalation nach 24 h, Materialisierung von Serien und das `in_window`-Fenster sind periodische Worker-Jobs. Wenn sie etwas ändern, schreiben sie ihrerseits Ereignisse (z. B. `ReportEscalated`).
 
 ---
 
@@ -526,7 +527,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 | `imgproxy` | Bildgrößen | 300 MB |
 | `embeddings` | eigener Dienst mit der Schnittstelle von `text-embeddings-inference` (ONNX Runtime, CPU, § 6.2), optional | 1 GB |
 | `otel-collector` + `openobserve` | Traces, Logs, Metriken | 1 GB |
-| `glitchtip` | Fehler-Tracking für App, Web und Backend (Sentry-SDK-kompatibel) | 500 MB |
+| `glitchtip` | optional: Fehler-Tracking nur für das Backend (Sentry-SDK-kompatibel); App und Web melden dorthin nichts (§ 9.3) | 500 MB |
 
 ### 9.2 Backups mit Point-in-Time-Recovery
 
@@ -540,10 +541,12 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 ### 9.3 Beobachtbarkeit
 
 - **OpenTelemetry** von Ende zu Ende:
-  - Expo- bzw. Web-Client mit Fehlern und Performance über das Sentry-SDK nach GlitchTip;
   - API-Aufrufe mit `traceparent`;
   - FastAPI, SQLAlchemy und Worker-Jobs über die OTel-Instrumentierung;
   - Collector → **OpenObserve** (ein Container, Speicher in S3, AGPL).
+- **App und Web senden nichts von selbst.** Kein Sentry-SDK im Client: Fehler hält ein Protokoll auf dem Gerät fest, das nur
+  feste Ereigniscodes kennt; es verlässt das Gerät nur mit einem Bericht, den die Person unter „Fehler melden“ vollständig
+  sieht und selbst abschickt, an die Vereins-Admins und nicht an Dritte (Entwurf 2026-12-22 § 3.2/3.3).
 - Damit lässt sich verfolgen: „Jana tippt auf Zusagen am iPhone → Command → Transaktion → Outbox → Push an Tobi“.
 - **Dashboards**: Länge der Upload-Queue und Sync-Rückstand (PowerSync-Metriken), Rückstand der Outbox-Consumer, Push-Fehlerquote, Abgleich-Heartbeat, Backup-Alter.
 - **Alarme** per Mail an die Admins; externer Uptime-Check wie in SPEC.md § 11.4.
@@ -593,7 +596,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 | Login | **Zitadel** mit Provisionierung aus easyVerein; Google und Apple als IdP |
 | Medien | **tusd**, **imgproxy**, S3 (Hetzner Object Storage) |
 | Benachrichtigungen | eigener Outbox-Consumer; APNs/FCM direkt, Web Push (VAPID), SMTP-Relay von Google Workspace |
-| Beobachtbarkeit | OpenTelemetry, OpenObserve, GlitchTip |
+| Beobachtbarkeit | OpenTelemetry, OpenObserve; im Client nur „Fehler melden“ |
 | Tests | pytest, **Hypothesis**, testcontainers; Jest/Vitest für `packages/core`; **Maestro** (native E2E) und Playwright (Web-E2E) |
 | Betrieb | Docker Compose, Caddy, GitHub Actions → GHCR, EAS bzw. Fastlane für Store-Builds |
 
@@ -622,7 +625,7 @@ Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (
 | **2 – Pilot-Kern** | Funktionsumfang wie SPEC.md. Der Pilot läuft **direkt mit den nativen Apps** (TestFlight bzw. interner Test in Google Play) plus Web |
 | **3 – Ausbau** | wie SPEC.md, dazu semantische Suche (Embeddings) und das Widget „Nächster Termin“ |
 | **4 – Umstieg** | Veröffentlichung in den Stores vor dem Umstieg des ganzen Vereins |
-| **5 – Später** | Anwesenheit, öffentlicher Kalender; die Capacitor-Phase entfällt |
+| **5 – Später** | Anwesenheit (erledigt, Modul `attendance`), öffentlicher Kalender; die Capacitor-Phase entfällt |
 
 **Aufwand**: Variante B kostet geschätzt **30–50 % mehr Entwicklungszeit** bis zum Pilot, vor allem wegen Sync-Regeln, Commands und Store-Builds. Danach ist sie in Pflege und Erweiterung nicht teurer, weil Echtzeit, Offline und native Apps nicht nachgerüstet werden müssen.
 
@@ -638,7 +641,7 @@ Diese Punkte haben ein gutes Verhältnis von Nutzen zu Komplexität und sollen i
 | WAL-G mit PITR (§ 9.2) | kein Datenverlust zwischen zwei Backups | gering |
 | Zitadel-Provisionierung (§ 7) | Wer kein Mitglied ist, kommt gar nicht erst durch den Login; Austritt sperrt sofort | mittel |
 | imgproxy (+ optional tus) (§ 8) | schnellere, kleinere Bilder; fortsetzbare Uploads | gering |
-| OpenTelemetry + GlitchTip (§ 9.3) | Fehler auf Mitglieder-Handys werden nachvollziehbar | gering |
+| OpenTelemetry (§ 9.3), „Fehler melden“ in der App | Fehler auf Mitglieder-Handys werden nachvollziehbar, wenn die Person sie meldet | gering |
 | Hypothesis-Tests für Serien (§ 5.1) | Randfälle der Serien systematisch abgesichert | gering |
 | RLS als zweite Linie (§ 4.4) | Programmierfehler führen nicht zu Datenlecks | mittel |
 

@@ -50,13 +50,13 @@ export type AllTerms = Record<TermKey, GroupTerms>;
 
 // ---------------------------------------------------------------- Module
 
-export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'videos';
+export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'attendance' | 'videos';
 /** Reihenfolge der Verwaltung; Name und Erklärung `admin.modules.item.<key>.label|help` im Katalog. */
 export const MODULES: { key: ModuleKey }[] = (
-  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'videos'] as const
+  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance', 'videos'] as const
 ).map((key) => ({ key }));
 /** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
-export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'videos'];
+export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance', 'videos'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export type Modules = Record<ModuleKey, boolean>;
 
@@ -137,13 +137,15 @@ export interface ClubConfig {
   chats?: { dm_history_for_new?: boolean };
   /** Mitglieder ohne erste Anmeldung (Migration 0047): für andere verborgen, ohne Mails (Standard: beides aus) */
   members?: { hidden_until_login?: boolean; no_mail_until_login?: boolean };
+  /** Bilder erst nach Freigabe (Migration 0061, Standard: aus) */
+  moderation?: { image_approval?: boolean };
   /** Speicher je Person in GB für alle Uploads zusammen, gleich welcher Art (Standard: `PERSON_GB.default`) */
   files?: { person_gb?: number };
   /** Videos im Chat: Höchstdauer und wie viele der Server gleichzeitig umwandelt (Standard: `VIDEO_SECONDS`, `VIDEO_PARALLEL`) */
   videos?: { max_seconds?: number; parallel?: number };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'files', 'videos'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'videos'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -291,6 +293,8 @@ export const hiddenUntilLogin = (cfg: ClubConfig): boolean => cfg.members?.hidde
 /** Keine Mails an Mitglieder, die sich noch nie angemeldet haben? (Standard nein) */
 export const noMailUntilLogin = (cfg: ClubConfig): boolean => cfg.members?.no_mail_until_login === true;
 
+/** Bilder in Gruppenkanälen, Neuigkeiten, Terminen und Profilen erst nach Freigabe? (Server: `cf_image_needs_approval`) */
+export const imageApproval = (cfg: ClubConfig): boolean => cfg.moderation?.image_approval === true;
 /** Speicher je Person in GB (Server: `club_config.Files`, gleiche Grenzen) */
 export const PERSON_GB = { default: 2, min: 1, max: 1000 };
 export const personGb = (cfg: ClubConfig): number => cfg.files?.person_gb ?? PERSON_GB.default;

@@ -5,9 +5,17 @@
 <p>The {{ club }} app is for members of the club. Accounts come with membership and end with it:
 when you leave, access stops at once, and 30 days later the data in the app is anonymised.</p>
 
-<h2>How to ask for deletion</h2>
+<h2>Delete only the app account</h2>
+<p>You can stay in the club and delete your app account yourself: Me › Delete account and data › Delete app account.
+You are signed out everywhere at once, others no longer see you, and your future responses and rides are cancelled. For 30
+days you can sign in and restore the account; after that it is deleted as described below, along with the content of your
+messages if you wish. If the club sends emails, you get one at the start to every address on
+file (with the last day to restore the account) and one on completion. This also works if your access to the app is
+blocked: sign in and choose “Delete app account”. The block stays in place.</p>
+
+<h2>Deletion through the club</h2>
 <ul>
-  <li><strong>In the app:</strong> Profile › Delete account and data. The request goes to the club admins.</li>
+  <li><strong>In the app:</strong> Me › Delete account and data. The request goes to the club admins.</li>
   <li><strong>Without the app:</strong> a message to {% if contact_is_mail %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% elif contact %}{{ contact }}{% else %}[contact for privacy questions]{% endif %}
     with your name and the email address you use to sign in.</li>
 </ul>
@@ -17,17 +25,29 @@ when you leave, access stops at once, and 30 days later the data in the app is a
 <ul>
   <li>At once: sign-in, sessions on all devices, push notifications, calendar feed.</li>
   <li>After 30 days: name (it becomes „Ehemaliges Mitglied“), profile details, email addresses, settings,
-    membership of groups, future responses and rides, and the sign-in account.</li>
+    membership of groups, future responses and rides, and the sign-in account. Also comments and guest names on past
+    responses, the details of your rides, the note on your deletion request, and your name in other members’
+    notifications.</li>
   <li>On request, also the content of your messages; „Nachricht gelöscht“ then stands in their place.</li>
 </ul>
 
 <h2>What stays</h2>
 <ul>
+  <li>If you delete only the app account: a keyed hash of your membership number or email address with any blocks that
+    apply (encrypted), so that the sync with the membership register does not create a new account. It contains no name but
+    is not anonymous: the club can use it to check whether a particular person deleted their account. It is deleted when you
+    return to the app or have been missing from the membership register for 30 days.</li>
   <li>Messages in groups and conversations, without your name (unless you asked for the content to be deleted).</li>
-  <li>Counts of past events (how many people were there), with no link to a person.</li>
+  <li>Your news and events with their text and pictures, without your name. Asking for messages to be deleted does not
+    cover them; tell the club if any of it should go.</li>
+  <li>Your responses to past events as „Ehemaliges Mitglied“, until they become plain counts after 24 months.</li>
+  <li>What others have written, even if it contains your name. An earlier display name can remain in other members’
+    notifications for up to 90 days after they arrived.</li>
+  <li>Reports concerning you, with a copy of the reported content until they expire, and the administration log (up to 2
+    years) with an internal ID and the reasons given by the admins. The event log still contains your membership number for up to 13 months.</li>
   <li>Backups still hold the data for up to 30 days, encrypted.</li>
   <li>The club’s membership register follows its own statutory retention periods (for example for fees).</li>
 </ul>
 
-<p>You can download your data in the app beforehand: Profile › Download my data.</p>
+<p>You can download your data in the app beforehand: Me › Download my data.</p>
 {% endblock %}

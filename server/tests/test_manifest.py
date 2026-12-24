@@ -58,7 +58,7 @@ def test_defaults_are_todays_branding(cfg):
     # alle Module an außer denen, die standardmäßig aus sind (Integrationen, Google-Kalender); Anhänge nur mit S3
     assert m["modules"] == [x for x in club_config.MODULES
                             if x not in club_config.unavailable() and x not in club_config.DEFAULT_OFF]
-    assert "integrations" not in m["modules"] and "gcal" not in m["modules"]
+    assert not {"integrations", "gcal", "attendance", "videos"} & set(m["modules"])
     assert m["unavailable"] == sorted(club_config.unavailable())
     assert m["min_app_version"] == "0.7.0"  # Mindestens die App mit der Login-Vermittlung
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
@@ -120,6 +120,16 @@ def test_push_gateway_only_when_set(cfg):
     assert "push_gateway" not in manifest.build_manifest(cfg, OIDC)["endpoints"]
     m = manifest.build_manifest(dataclasses.replace(cfg, push_gateway="https://push.example.org"), OIDC)
     assert m["endpoints"]["push_gateway"] == "https://push.example.org"
+
+
+def test_push_gateway_transports(cfg, http, monkeypatch):
+    """Nahtstelle Gateway und App: Liste auf oberster Ebene, ohne Gateway fehlt sie."""
+    assert "push_gateway_transports" not in manifest.build_manifest(cfg, OIDC, {}, ["apns"])
+    on = dataclasses.replace(cfg, push_gateway="https://push.example.org")
+    assert manifest.build_manifest(on, OIDC)["push_gateway_transports"] == []  # noch nicht abgefragt
+    monkeypatch.setattr(manifest, "settings", on)
+    monkeypatch.setattr(manifest.push_gateway.poller, "transports", lambda: ["fcm"])
+    assert http.get("/.well-known/clubforge.json").json()["push_gateway_transports"] == ["fcm"]
 
 
 def test_cors_only_for_desktop_origins(http):

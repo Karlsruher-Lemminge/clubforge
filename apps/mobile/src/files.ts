@@ -12,7 +12,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ActionSheetIOS, Alert, Linking, Platform } from 'react-native';
 
 import type { AuthClient } from './auth/types';
-import { ApiError } from './auth/types';
+import { ApiError, failure } from './auth/types';
 import { prepareImage } from './image-prepare';
 import { activeLocale } from './locale-active';
 
@@ -85,7 +85,7 @@ export async function uploadFile(auth: AuthClient, file: PickedFile, opts: { pur
     const body = file.file ?? (await (await fetch(file.uri ?? '')).blob());
     res = await fetch(`${auth.apiBase}/api/v1/files?name=${encodeURIComponent(file.name)}&purpose=${opts.purpose}${opts.original ? '&original=1' : ''}`, {
       method: 'POST',
-      credentials: 'include',
+      credentials: 'same-origin',
       headers: { 'Content-Type': file.type || 'application/octet-stream', ...(await auth.headers()) },
       body,
       signal: opts.signal,
@@ -93,10 +93,7 @@ export async function uploadFile(auth: AuthClient, file: PickedFile, opts: { pur
   } catch {
     throw new ApiError(0);
   }
-  if (!res.ok) {
-    const p = (await res.json().catch(() => null)) as { code?: string; detail?: string } | null;
-    throw new ApiError(res.status, p?.code, p?.detail || undefined);
-  }
+  if (!res.ok) throw await failure(res);
   return (await res.json()) as UploadResult;
 }
 
@@ -109,7 +106,6 @@ export async function uploadVideo(auth: AuthClient, file: PickedFile, opts: { si
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open('POST', `${auth.apiBase}/api/v1/files/videos?name=${encodeURIComponent(file.name)}`);
-    x.withCredentials = true;
     for (const [k, v] of Object.entries({ 'Content-Type': 'application/octet-stream', ...headers })) x.setRequestHeader(k, v);
     x.upload.onprogress = (e) => e.lengthComputable && opts.onProgress(e.loaded / e.total);
     x.onerror = x.onabort = () => reject(new ApiError(0));

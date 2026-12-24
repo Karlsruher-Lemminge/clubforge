@@ -8,13 +8,13 @@
     "title": "Welcome, {name}!",
     "body": "Here you will find the club's {event.other}, messages, and news. Everything is set up in two minutes; you can skip any step.",
     "nameLabel": "How others see you",
-    "nameHelp": "Your display name, for example a nickname. More details and who sees them: Profile › Edit profile."
+    "nameHelp": "Your display name, for example a nickname. More details and who sees them: Me › Edit profile."
   },
   "saveName": "Save name",
   "photo": {
     "step": "Profile picture",
     "title": "Show yourself",
-    "body": "A picture helps the others recognise you at training. It is optional; without one, your initials are shown. You can change or remove it any time in your profile."
+    "body": "A picture helps the others recognise you at training. It is optional; without one, your initials are shown. You can change or remove it any time under Me › Edit profile."
   },
   "rudel": {
     "title": "Discover {other}",
@@ -29,9 +29,9 @@
     "request": "Request"
   },
   "push": {
-    "body": "So you hear about cancellations, moving up from the waitlist, and messages. You choose later what arrives, under Profile › Notifications.",
+    "body": "So you hear about cancellations, moving up from the waitlist, and messages. You choose later what arrives, under Me › Notifications.",
     "installTitle": "Add to the Home Screen",
-    "installBody": "On iPhone and iPad, notifications only work for apps on the Home Screen: in Safari tap “Share”, then “Add to Home Screen”. Then open the app from there and turn on notifications under Profile › Devices.",
+    "installBody": "On iPhone and iPad, notifications only work for apps on the Home Screen: in Safari tap “Share”, then “Add to Home Screen”. Then open the app from there and turn on notifications under Me › Devices.",
     "unsupported": "This device does not get push notifications here. The bell and email still work.",
     "on": "Notifications are on",
     "allow": "Allow notifications"
@@ -42,7 +42,7 @@
   "mail": {
     "title": "Email and calendar",
     "digestTitle": "Email digest",
-    "calendar": "Your events in your own calendar (Apple, Google, Outlook): under Profile › Calendar subscription you get a personal link."
+    "calendar": "Your events in your own calendar (Apple, Google, Outlook): under Me › Calendar subscription you get a personal link."
   },
   "sync": {
     "loading": "Your data is loading …{percent}",

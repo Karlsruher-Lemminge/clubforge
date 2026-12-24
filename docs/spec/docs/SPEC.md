@@ -73,7 +73,7 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 - Sprachnachrichten, Videos in der App aufnehmen und schneiden (vorhandene lassen sich im Chat anhängen, F-CHAT-03 AK7), Standort teilen.
 - Fragebögen mit Freitextfragen (es gibt nur Abstimmung und Terminfindung).
 - Öffentlicher, anonym einsehbarer Kalender und Widget für die Website.
-- Anwesenheitserfassung und -statistik (kommt in Phase 5).
+- Anwesenheitsstatistik je Person oder Rudel (die Anwesenheit selbst ist ein zuschaltbares Modul, F-RSVP-06).
 - Zusagen für Kinder oder Familienmitglieder.
 - Mehrere Vereine auf einer Installation: es gibt genau **einen** Verein.
 - Native Apps: kommen in Phase 5, die Architektur ist aber schon darauf vorbereitet.
@@ -162,7 +162,7 @@ Als Verein will ich, dass nur Personen mit aktivem easyVerein-Datensatz die App 
 **F-AUTH-03: Lange gültige Sitzung**
 - AK1: Im Web läuft die Sitzung über ein HttpOnly-Cookie (Backend-for-Frontend, § 8.1). Sie gilt 30 Tage, verlängert sich bei Nutzung und gilt höchstens 180 Tage, danach muss man sich neu anmelden.
 - AK2: Abmelden beendet die App-Sitzung und die Zitadel-Sitzung (RP-initiated Logout).
-- AK3: Unter „Profil › Sicherheit“ sehe ich meine aktiven Sitzungen mit Gerät, Ort (grob) und letzter Nutzung und kann sie einzeln beenden.
+- AK3: Unter „Ich › Sicherheit“ sehe ich meine aktiven Sitzungen mit Gerät, Ort (grob) und letzter Nutzung und kann sie einzeln beenden.
 
 **F-AUTH-04: Onboarding beim ersten Login**
 Als neues Mitglied will ich in unter zwei Minuten startklar sein.
@@ -408,8 +408,13 @@ Weitere Streckenformate (FIT, TCX) und Trainingseinheiten mit Struktur: [`SPEC-s
 - AK1: Verantwortliche können für Mitglieder zusagen und absagen (z. B. bei telefonischer Absage). Die Teilnehmerliste zeigt: „gesetzt von Tobi“.
 - AK2: Sie können die Teilnehmerliste exportieren (CSV, Name und Zusage-Status) und eine Nachricht an alle mit Zusage senden (sie geht in den Event-Chat und markiert dabei alle Zugesagten).
 
-**F-RSVP-06: Anwesenheit (später, Phase 5)**
-- Verantwortliche haken nach dem Termin ab, wer wirklich da war; daraus entsteht eine Statistik pro Person bzw. Rudel. Das Datenmodell sieht dafür das Feld `attended` an der Zusage schon vor.
+**F-RSVP-06: Anwesenheit (Modul `attendance`, standardmäßig aus)**
+- AK1: Verantwortliche des Termins und Vereins-Admins haken je Einzeltermin ab, wer da war, ab 60 Minuten vor Beginn bis 14 Tage nach dem Ende, auch offline. Es zählt der Zeitpunkt der Erfassung; spätestens 7 Tage nach Ende der Frist nimmt der Server nichts mehr an.
+- AK2: Die Liste ist mit den Zusagen vorausgefüllt, ohne Eintrag gilt niemand als da. Weitere Mitglieder lassen sich ergänzen, wenn sie den Termin sehen dürfen. Gäste zählen nur als Zahl.
+- AK3: Einträge sehen die Person selbst, Verantwortliche des Termins und Vereins-Admins, diese nur zu Terminen, die sie selbst sehen (§ 4.1), sonst niemand, auch keine Zahl. Keine Rangliste, keine Benachrichtigung.
+- AK4: Einträge werden 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt nur die Zahl je Termin für dieselben Verantwortlichen und Vereins-Admins.
+- AK5: Einen vorhandenen Eintrag können Verantwortliche und Vereins-Admins jederzeit berichtigen oder zurücknehmen, auch nach Absage, Verlegung oder Fristende (Art. 16 DSGVO); neue Einträge gehen dann nicht.
+- Die Einträge liegen in einer eigenen Tabelle, nicht an der Zusage: Zusagen sind auf den Geräten aller, die den Termin sehen, und es kommen auch Personen ohne Zusage.
 
 ### 3.6 Mitfahrten (`F-RIDE`)
 
@@ -513,7 +518,8 @@ Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden
   - Inhalte in Rudel-Unterhaltungen (Kanal, Thema, Event-Chat von Rudel-Terminen): die Rudel-Admins dieses Rudels.
   - Direktnachrichten, Fahrt-Chats, Neuigkeiten, Profile und Event-Chats vereinsweiter Termine: die Vereins-Admins.
   - Richtet sich die Meldung gegen eine:n Rudel-Admin dieses Rudels, geht sie direkt an die Vereins-Admins.
-  - Ist eine Meldung nach **48 h** noch offen, wird sie zusätzlich an die Vereins-Admins eskaliert.
+  - Ist eine Meldung nach **24 h** noch offen, wird sie zusätzlich an die Vereins-Admins eskaliert.
+  - Kann niemand außer der gemeldeten Person entscheiden (sie ist die einzige Vereins-Admin), bleibt der Inhalt sichtbar. Die meldende Person erfährt das samt dem hinterlegten Kontakt des Vereins; die Meldung wartet, bis jemand anderes zuständig ist.
 - AK5: **Prüfansicht**:
   - Gezeigt werden der gemeldete Inhalt mit Bearbeitungsverlauf, der Grund und die Zahl der Meldungen.
   - Bei Gruppen-Unterhaltungen sind je 5 Nachrichten davor und danach als Kontext sichtbar. Bei Direktnachrichten sehen die Prüfenden **nur** die gemeldete Nachricht.
@@ -529,7 +535,7 @@ Als Mitglied will ich beleidigende, belästigende oder unpassende Inhalte melden
 - AK7: **Rückmeldung**: Die meldende Person erfährt das Ergebnis („Inhalt entfernt“ bzw. „kein Verstoß festgestellt“), aber keine Details zu Maßnahmen gegen andere.
 - AK8: **Vorläufig zuklappen**: Melden **3 verschiedene** Personen denselben Inhalt, wird er bis zur Entscheidung für alle zugeklappt („Wird geprüft“). Die Schwelle ist in der Konfiguration änderbar, 0 schaltet das ab.
 - AK9: **Missbrauchsschutz**: Dieselbe Person kann denselben Inhalt nur einmal melden. Pro Person sind höchstens 10 Meldungen am Tag möglich. Gehäufte unbegründete Meldungen sehen die Vereins-Admins in der Prüfansicht.
-- AK10: **Verhaltensregeln**: Beim ersten Login und nach jeder Änderung der Regeln bestätigt jede Person die Verhaltensregeln des Vereins, eine kurze Seite, die der Vorstand festlegt. Ohne Bestätigung ist nur Lesen möglich. Verhaltensregeln und ein Kontakt für Meldungen sind in der App jederzeit erreichbar (Profil → „Hilfe & Regeln“).
+- AK10: **Verhaltensregeln**: Beim ersten Login und nach jeder Änderung der Regeln bestätigt jede Person die Verhaltensregeln des Vereins, eine kurze Seite, die der Vorstand festlegt. Ohne Bestätigung ist nur Lesen möglich. Verhaltensregeln und ein Kontakt für Meldungen sind in der App jederzeit erreichbar (Ich → „Hilfe & Regeln“).
 - AK11: **Nachvollziehbarkeit**: Jede Entscheidung landet im Audit-Log (F-ADM-09). Aufbewahrung siehe § 10.4.
 
 **F-CHAT-09: Selbstlöschende Nachrichten**
@@ -585,7 +591,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 - AK3: Neuigkeiten lassen sich als Entwurf speichern und zeitgesteuert veröffentlichen.
 
 **F-NEWS-02: Neuigkeiten lesen**
-- AK1: Die Startseite zeigt angeheftete und die neuesten drei Neuigkeiten meiner Zielgruppen. Ein eigener Feed (über Start › „Alle Neuigkeiten“) lässt sich nach Rudeln filtern.
+- AK1: Die Startseite zeigt höchstens drei Neuigkeiten meiner Zielgruppen (F-HOME AK4). Ein eigener Feed (über Heute › „Alle“ und Verein › Neuigkeiten) lässt sich nach Rudeln filtern.
 - AK2: Reaktionen (Emojis, höchstens eine pro Person wie in F-CHAT-03 AK3) und Kommentare (als Unterhaltung, F-CHAT-01).
 - AK3: Neuigkeiten erscheinen im Mail-Digest (F-NOT-03).
 
@@ -607,7 +613,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 
 **F-NOT-01: Kanäle**
 - **Glocke in der App**: Liste aller Benachrichtigungen mit Gelesen-Status und Ungelesen-Badge. „Alle als gelesen markieren“ ist möglich. Einträge verfallen nach 90 Tagen.
-- **Web-Push**: VAPID-basiert; auf iOS ab 16.4 nur bei installierter PWA. Ein Tipp öffnet die Ziel-Seite. Pro Gerät ein Abo, verwaltbar unter Profil › Geräte.
+- **Web-Push**: VAPID-basiert; auf iOS ab 16.4 nur bei installierter PWA. Ein Tipp öffnet die Ziel-Seite. Pro Gerät ein Abo, verwaltbar unter Ich › Geräte.
 - **Mail sofort**: für Ereignisse mit hoher Priorität (§ 5).
 - **Mail-Digest**: täglich (07:00) oder wöchentlich (Montag 07:00) oder aus. Enthält:
   - meine Termine der nächsten 7 Tage mit Zusage-Status und offenen Zusagen;
@@ -638,7 +644,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 ### 3.12 Kalender-Anbindung (`F-CAL`)
 
 **F-CAL-01: Persönliches iCal-Abo**
-- AK1: Unter Profil › Kalender gibt es eine persönliche, geheime URL `webcal://app.karlsruher-lemminge.de/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
+- AK1: Unter Ich › Kalender gibt es eine persönliche, geheime URL `webcal://app.karlsruher-lemminge.de/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
 - AK2: Inhalt wählbar:
   - „nur meine Zusagen“ (Standard);
   - „alle Termine meiner Rudel“;
@@ -656,12 +662,25 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 
 ### 3.13 Startseite (`F-HOME`)
 
-- AK1: Begrüßung mit Anzeigenamen; am Desktop daneben ein Suchfeld.
-- AK2: **Meine nächsten Termine** (max. 5): Termine mit meiner Zusage und Termine meiner Rudel in den nächsten 7 Tagen ohne Antwort („Noch keine Antwort“ mit direkten Zusage-Knöpfen). Mitfahrt-Hinweis, falls vorhanden.
-- AK3: **Ungelesen**: die 5 Unterhaltungen mit den meisten bzw. jüngsten Ungelesenen und Erwähnungen zuerst.
-- AK4: **Neuigkeiten**: angeheftete und die neuesten drei.
-- AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe.
-- AK6: Leere Zustände sind freundlich formuliert, mit Handlungsvorschlag („Noch in keinem Rudel? Entdecke Rudel“).
+Stand 2026-12-22, Entwurf `docs/superpowers/specs/2026-12-22-startseite-navigation-design.md`. Die Seite heißt „Heute“ und
+beantwortet: Was steht als Nächstes an, und wo fehlt meine Antwort? Leere Abschnitte erscheinen nicht; alles kommt aus der
+lokalen Datenbank.
+
+- AK1: **Hinweise** ganz oben: Verhaltensregeln, abgesagte Termine mit meiner Zusage in den nächsten 48 Stunden, eine wichtige
+  Neuigkeit (14 Tage, ausblendbar) und einmalig, wo Kalender, Gruppen und Mitglieder stehen.
+- AK2: **Als Nächstes**: der nächste Termin mit meiner Zusage „Dabei“, darunter weitere Zusagen am selben Tag.
+- AK3: **Antworten**: höchstens drei Termine der nächsten 14 Tage ohne meine Antwort, bei denen ich vermutlich gemeint bin:
+  Einzeltermine meiner Gruppen, Serien mit einer Zusage in den letzten acht Wochen, private Einladungen und Termine, für die ich
+  verantwortlich bin. Bald endende Anmeldungen stehen oben. Zusagen und Absagen geht in der Zeile, „Rückgängig“ acht
+  Sekunden lang, auch ohne Netz. Geht die App vorher in den Hintergrund, wird die Seite verborgen oder gewechselt, gilt die
+  Antwort sofort, ebenso beim Vereinswechsel und beim Abmelden. Abmelden sendet zuerst; geht das nicht, fragt die App nach,
+  bevor sie Ungesendetes verwirft. Ist der Termin voll und hat eine Warteliste, heißt der Knopf „Warteliste“. „Alle offenen“ öffnet den Kalender mit dem Filter „Ohne Antwort“.
+- AK4: **Neu im Verein**: höchstens drei Neuigkeiten als Zeilen, angeheftete zuerst, sonst aus den letzten 30 Tagen.
+- AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten.
+- AK6: **Apps**: höchstens drei Karten aus Integrationen, die übrigen unter „Verein“ › Apps.
+- AK7: Am Desktop (ab 1200 px Fensterbreite) zwei Spalten unter den Hinweisen: links AK2, AK3 und AK5, rechts AK4 und AK6; der Titel grüßt mit dem
+  Anzeigenamen.
+- AK8: Steht nichts an, führt ein Knopf zum Kalender, ohne eigene Gruppe zusätzlich „Gruppen entdecken“.
 
 ### 3.14 Administration (`F-ADM`)
 
@@ -787,7 +806,7 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Beitritt bestätigt / abgelehnt, ins Rudel geholt | Betroffene:r | ✓ | – | – | ✓ | normal |
 | Strecke an einem Termin hinzugefügt oder geändert | Zusage dabei | ✓ wenn < 24 h | – | – | ✓ | normal |
 | Neue Meldung | zuständige Rudel-Admins bzw. Vereins-Admins (F-CHAT-08 AK4) | ✓ | ✓ | – | ✓ | normal |
-| Meldung seit 48 h offen (Eskalation) | Vereins-Admins | ✓ | ✓ | – | ✓ | normal |
+| Meldung seit 24 h offen (Eskalation) | Vereins-Admins | ✓ | ✓ | – | ✓ | normal |
 | Ergebnis meiner Meldung | meldende Person | – | – | – | ✓ | niedrig |
 | Inhalt von der Moderation entfernt, Verwarnung oder Sperre | Betroffene:r | ✓ | ✓ | – | ✓ | normal |
 | Abgleich-Konflikt / Abgleich fehlgeschlagen | Vereins-Admins | – | ✓ | – | ✓ | normal |
@@ -855,7 +874,9 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `event_responsible` | `event_id`, `member_id` | Standard-Verantwortliche |
 | `occurrence` | `id`, `event_id`, `original_local_date` (date), `start`, `end` (timestamptz), `override` (jsonb: title, place, description, capacity, rsvp_settings), `is_moved`, `cancelled_at`, `cancel_reason`, `cancelled_by`, `generation` | **unique (`event_id`, `original_local_date`)**; Index (`start`) |
 | `occurrence_responsible` | `occurrence_id`, `member_id` | wenn vorhanden, ersetzt es die Event-Verantwortlichen für diesen Termin |
-| `commitment` | `occurrence_id`, `member_id`, `status` (`going`/`maybe`/`declined`/`waitlist`), `waitlist_pos`, `comment`, `set_by`, `attended` (nullable, Phase 5) | PK (`occurrence_id`, `member_id`) |
+| `commitment` | `occurrence_id`, `member_id`, `status` (`going`/`maybe`/`declined`/`waitlist`), `waitlist_pos`, `comment`, `set_by` | PK (`occurrence_id`, `member_id`) |
+| `attendance` | `occurrence_id`, `member_id`, `present`, `set_by`, `marked_at` (Erfassung), `received_at` (Eingang) | unique (`occurrence_id`, `member_id`); F-RSVP-06 |
+| `attendance_total` | `occurrence_id`, `present`, `absent` | Zahl gelöschter Einträge, nie auf Geräten |
 | `commitment_guest` | `occurrence_id`, `host_member_id`, `name`, `note` | |
 | `place` | `id`, `name`, `street`, `zip`, `city`, `lat`, `lon`, `is_club_place` | |
 | `event_change_log` | `event_id`, `occurrence_id`, `by`, `at`, `diff` (jsonb) | Änderungsverlauf |
@@ -1113,7 +1134,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | **NF-SEC-02** | Uploads: MIME-Erkennung per Inhalt, Allowlist der Typen, Bildverarbeitung in eigenem Worker-Prozess mit Ressourcenlimit; optional ClamAV-Scan |
 | **NF-SEC-03** | Abhängigkeiten: Renovate bzw. Dependabot; `pnpm` mit `minimumReleaseAge` (7 Tage); `uv.lock` und `pnpm-lock.yaml` versioniert; Container-Scan (Trivy) in der CI |
 | **NF-SEC-04** | **Verschlüsselung ruhender Daten**: <br>• **Server**: Alles mit Personendaten (Postgres samt WAL, PowerSync-Speicher, Uploads und Bildvarianten, Logs, Docker-Volumes) liegt auf einem LUKS2-verschlüsselten Datenträger. Das Systemlaufwerk enthält keine Nutzdaten, Swap ist aus oder verschlüsselt. Der Stack startet erst nach dem Entsperren. Der Schlüssel liegt nicht im Klartext auf dem Server: Entsperrt wird automatisch per Clevis/Tang mit einem Tang-Server in einem getrennten Hetzner-Projekt; im Notfall von Hand mit der Passphrase aus dem Passwortmanager des Vereins. <br>• **Object Storage**: Dateien werden verschlüsselt abgelegt, mit einem Schlüssel, den der Speicher nicht besitzt (SSE-C oder Verschlüsselung durch die Anwendung). <br>• **Backups**: Sie werden vor dem Hochladen verschlüsselt (WAL-G mit libsodium-Schlüssel, `restic` bzw. `age` für `pg_dump` und Dateien). Ziel ist ein separater Bucket in einem anderen Hetzner-Projekt, mit Zugangsdaten, die nicht löschen dürfen, wo möglich. Die Schlüssel liegen im Passwortmanager des Vereins (zwei Personen), nie beim Backup-Ziel. Jede Restore-Übung entschlüsselt mit dem Schlüssel aus dem Passwortmanager. <br>• **Abgrenzung**: Das schützt bei Zugriff auf Datenträger, Snapshots oder Backups (Hoster, Ausmusterung, gestohlene Zugangsdaten zum Speicher), nicht gegen Angriffe auf das laufende System oder Personen mit Server-Zugang (§ 1.3). |
-| **NF-OBS-01** | Strukturierte JSON-Logs mit Request-ID; Fehler-Tracking über GlitchTip (selbst gehostet, Sentry-kompatibel) oder Sentry EU; Metriken (Prometheus-Endpunkt: Request-Dauer, Länge der Job-Queue, WebSocket-Verbindungen) |
+| **NF-OBS-01** | Strukturierte JSON-Logs mit Request-ID; Fehler-Tracking des Backends optional über ein selbst gehostetes GlitchTip, im Client keines (dort „Fehler melden“, Entwurf 2026-12-22 § 3.3); Metriken (Prometheus-Endpunkt: Request-Dauer, Länge der Job-Queue, WebSocket-Verbindungen) |
 | **NF-TEST-01** | Backend-Testabdeckung ≥ 80 % für `services/`, `authz.py` und `recurrence.py` (100 % der Fälle in F-EVT-04/05/06); E2E-Smoke-Tests für alle Hauptabläufe (§ 13.3) |
 | **NF-MAINT-01** | Jede Funktion ist von Freiwilligen mit Claude Code wartbar: `AGENTS.md` beschreibt Prüf-Schritte, Architekturregeln und Fallstricke; jede Datenbankänderung läuft über eine Alembic-Migration mit Downgrade |
 
@@ -1149,7 +1170,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 - **Hosting**: Hetzner Online GmbH (AVV online abschließbar), Server und Object Storage in Deutschland.
 - **Google Workspace**: Den bestehenden Google-Cloud-Datenverarbeitungszusatz prüfen; er deckt Relay und Kalender ab.
-- **Fehler-Tracking**: bei Sentry SaaS ein AVV mit EU-Region; selbst gehostetes GlitchTip ist bevorzugt.
+- **Fehler-Tracking**: App und Web senden Fehler an keinen Dienst; Berichte gehen auf Wunsch der Person an den eigenen Verein („Fehler melden“, 90 Tage). Für das Backend höchstens ein selbst gehostetes GlitchTip.
 - **Semantische Suche (später)**: nur mit lokalem Modell oder einem EU-Anbieter mit AVV. Chatinhalte gehen nicht ohne Vorstandsbeschluss an Dritte.
 - **Kartenkacheln**: selbst gehostet, also keine Auftragsverarbeitung (§ 8.8). Nur falls ein EU-Kachelanbieter gewählt wird, ist ein AVV nötig.
 - **Keine** Analytics bzw. kein Tracking. Optional cookieloses Matomo, wie auf der Website.
@@ -1165,7 +1186,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 - **Selbstlöschende Nachrichten** (F-CHAT-09): endgültige Löschung spätestens 1 h nach Ablauf der eingestellten Frist. In Backups bleiben sie bis zu 30 Tage länger erhalten, verschlüsselt (NF-SEC-04).
 - **Glocke**: 90 Tage. **Server-Logs**: 14 Tage. **Audit-Log**: 2 Jahre. **Backups**: 30 Tage rollierend.
 - **Meldungen**: 12 Monate nach Abschluss gelöscht; durch Moderation entfernte Inhalte wie gelöschte Nachrichten nach 30 Tagen. **Schreibsperren und Verwarnungen**: 12 Monate nach Ablauf.
-- **Zusagen**: 24 Monate nach dem Termin aggregiert (Zählungen bleiben, Personenbezug entfällt). Ausnahme: die künftige Anwesenheitsstatistik, falls beschlossen.
+- **Zusagen**: 24 Monate nach dem Termin aggregiert (Zählungen bleiben, Personenbezug entfällt). **Anwesenheit** (F-RSVP-06): dieselbe Frist, die Zahl bleibt nur für Verantwortliche und Vereins-Admins.
 
 ### 10.5 Betroffenenrechte
 
@@ -1216,7 +1237,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 - **Erreichbarkeit**: externer Check auf `/readyz` und die Login-Seite (Uptime Kuma oder healthchecks.io).
 - **Heartbeats**: easyVerein-Abgleich, Backup-Job und Digest-Versand melden ihren Erfolg; fehlt ein Heartbeat, gibt es eine Mail an die Admins.
-- **Fehler**: GlitchTip-Projekte für Backend und Frontend.
+- **Fehler**: Backend über Logs, optional ein GlitchTip-Projekt; App und Web über Verwaltung › Fehlerberichte.
 - **Kapazität**: Plattenbelegung, Postgres-Größe, Meili-Index-Größe, Länge der Job-Queue.
 
 ### 11.5 Updates
@@ -1340,7 +1361,7 @@ Die Kontraste werden gegen WCAG AA geprüft.
   - Selbst gehostet über `@fontsource`.
 - **Formen**: Radius 12 px (Karten) bzw. 999 px (Chips); Schatten nur sehr dezent; Abstände in 4-px-Schritten.
 - **Icons**: Lucide (Strich-Icons); Sport-Icons für Rudel ergänzt (Schwimmen, Rennrad, Laufen, Langlauf).
-- **Navigation**: am Handy eine Leiste unten (Start, Kalender, Chats, Rudel, Profil) mit Badges; am Desktop eine Seitenleiste.
+- **Navigation**: am Handy eine Leiste unten (Heute, Kalender, Chats, Verein, Ich) mit Badges; „Verein“ führt zu Gruppen, Mitgliedern, Neuigkeiten, Apps, Vereinsseiten und Verwaltung. Am Desktop eine Seitenleiste mit denselben Zielen einzeln.
 - **Lemming-Charakter**: Logo in der Kopfzeile und auf der Login-Seite; Texte locker und freundlich („Du bist dabei!“), aber ohne Maskottchen-Overkill.
 - Das Mockup ist die visuelle Referenz: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>, Quelldateien in `docs/mockup/project/*.dc.html`.
 

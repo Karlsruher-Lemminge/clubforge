@@ -3,8 +3,11 @@
  * Alle Abfragen sind live: Änderungen aus dem Sync oder aus eigenen Commands erscheinen sofort.
  */
 import {
+  Q_ACCEPTED_SERIES,
   Q_ADDABLE_MEMBERS,
   Q_AM_CLUB_ADMIN,
+  Q_ATTENDANCE,
+  Q_ATTENDANCE_CANDIDATES,
   Q_CAPABILITY_GRANTS,
   Q_CAN_CREATE_EVENT,
   Q_CHATS,
@@ -15,6 +18,7 @@ import {
   Q_MEMBER_NAMES,
   Q_MEMBER_SEARCH,
   Q_MENTION_CANDIDATES,
+  Q_MY_ATTENDANCE,
   Q_MY_BLOCKS,
   Q_MY_CONSENT_LOG,
   Q_MY_PROFILE_FIELDS,
@@ -85,6 +89,7 @@ import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { AttachmentRow } from './attachments';
+import { useModules } from './club-config';
 import { useMe } from './session';
 
 export interface UpcomingRow extends RideSummary {
@@ -111,6 +116,10 @@ export interface UpcomingRow extends RideSummary {
   route_badge?: string | null;
   /** Gäste der Zusagen „Dabei“ (F-RSVP-04) */
   guests: number | null;
+  /** Warteliste erlaubt, Anmeldeschluss und Verantwortliche: für offene Antworten (core `open-answers.ts`) */
+  waitlist_on?: number | null;
+  rsvp_deadline_min?: number | null;
+  responsible_ids?: string | null;
   /** online nachgeladen, älter als das Sync-Fenster (archive.ts): nur lesen, ohne Zahlen */
   archived?: boolean;
 }
@@ -302,6 +311,7 @@ export interface MessageRow {
   /** JSON, siehe `parseLinkPreview` */
   link_preview: string | null;
   reply_author: string | null;
+  reply_blocked: number;
   pending: number;
   blocked: number;
   reactions: string;
@@ -340,6 +350,7 @@ export interface ChatRow {
   last_deleted_at: string | null;
   last_author_id: string | null;
   last_author: string | null;
+  last_blocked: number;
   /** Arten der Anhänge der letzten Nachricht (Komma-Liste), für die Vorschau ohne Text */
   last_attachment_kinds: string | null;
   /** Kommentare zu einer Neuigkeit: deren Titel */
@@ -406,10 +417,36 @@ export function useUpcoming(fromIso: string, toIso: string) {
   return useQuery<UpcomingRow>(Q_UPCOMING, [me, fromIso, toIso]);
 }
 
+/** Serien mit eigener Zusage seit `fromIso`: Event → Beginn des letzten solchen Termins (offene Antworten auf „Heute“). */
+export function useAcceptedSeries(fromIso: string): { map: ReadonlyMap<string, string>; isLoading: boolean } {
+  const { data, isLoading } = useQuery<{ event_id: string; last_start: string }>(Q_ACCEPTED_SERIES, [useMe(), fromIso]);
+  return { map: useMemo(() => new Map(data.map((r) => [r.event_id, r.last_start])), [data]), isLoading };
+}
+
 export function useOccurrence(id: string) {
   const me = useMe();
   const q = useQuery<OccurrenceRow>(Q_OCCURRENCE, [id, me]);
   return { ...q, occurrence: q.data[0] };
+}
+
+export interface AttendanceRow {
+  member_id: string;
+  /** Status der Zusage; NULL = ohne Zusage ergänzt */
+  status: string | null;
+  present: number | null;
+  display_name: string | null;
+  avatar_color: string | null;
+}
+
+/** Anwesenheit (F-RSVP-06): Liste zum Abhaken, Vorschläge zum Ergänzen und der eigene Eintrag. */
+export const useAttendance = (occurrenceId: string) => useQuery<AttendanceRow>(Q_ATTENDANCE, [occurrenceId]);
+export function useAttendanceCandidates(occurrenceId: string, search: string) {
+  const me = useMe();
+  return useQuery<{ id: string; display_name: string }>(Q_ATTENDANCE_CANDIDATES, [occurrenceId, search, me]);
+}
+export function useMyAttendance(occurrenceId: string) {
+  const me = useMe();
+  return useQuery<{ present: number }>(Q_MY_ATTENDANCE, [occurrenceId, me]);
 }
 
 export const useParticipants = (occurrenceId: string) => useQuery<ParticipantRow>(Q_PARTICIPANTS, [occurrenceId]);
@@ -550,7 +587,7 @@ export function useMyBlocks() {
 }
 
 export const useEventChatPreview = (conversationId: string) =>
-  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso()]);
+  useQuery<{ id: string; body: string; created_at: string; deleted_at: string | null; display_name: string | null; blocked: number }>(Q_EVENT_CHAT_PREVIEW, [conversationId, useNowIso(), useMe()]);
 
 // ---------------------------------------------------------------- Verzeichnis und Profil (F-MEM)
 
@@ -734,6 +771,8 @@ export interface MyReportRow {
   reason: string;
   status: string;
   outcome: string | null;
+  /** 0: gerade kann niemand außer der gemeldeten Person entscheiden */
+  decidable: number | null;
   created_at: string;
   decided_at: string | null;
   target_text: string | null;
@@ -842,10 +881,17 @@ export function useLocalSearch(words: string[], f: SearchFilters) {
   const { since, until } = rangeIso(f);
   const w = JSON.stringify(words.length ? words : ['\u0000']);
   const params = [w, since, until, f.author ?? null, f.rudel ?? null, nowIso];
-  const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params).data;
-  const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params).data;
-  const news = useQuery<LocalNewsHit>(Q_LOCAL_SEARCH_NEWS, [...params, me]).data;
-  return useMemo(() => ({ occurrences, messages, news }), [occurrences, messages, news]);
+  const occurrences = useQuery<LocalOccurrenceHit>(Q_LOCAL_SEARCH_OCCURRENCES, params);
+  const messages = useQuery<LocalMessageHit>(Q_LOCAL_SEARCH_MESSAGES, params);
+  // Abgeschaltetes Modul: Die Daten bleiben auf dem Gerät, der Server sucht sie nicht mehr
+  const on = useModules().news;
+  const news = useQuery<LocalNewsHit>(Q_LOCAL_SEARCH_NEWS, [...params, me]);
+  // Bis zur Antwort auf den neuen Begriff stehen noch die Zeilen des vorigen da
+  const fetching = occurrences.isFetching || messages.isFetching || news.isFetching;
+  return useMemo(
+    () => ({ occurrences: occurrences.data, messages: messages.data, news: on ? news.data : [], fetching }),
+    [occurrences.data, messages.data, news.data, on, fetching],
+  );
 }
 
 /**
@@ -859,8 +905,10 @@ export function useSearchContext(ids: { occurrences: string[]; conversations: st
   const rides = useQuery<SearchRideRow>(Q_SEARCH_RIDES, [JSON.stringify(ids.rides)]).data;
   const files = useQuery<AttachmentRow>(Q_SEARCH_ATTACHMENTS, [JSON.stringify(ids.files)]).data;
   const members = useMemberNames(ids.members).data;
+  const blocks = useMyBlocks().data;
+  const reported = useReportedTargets('message');
   return useMemo(
-    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members) }),
-    [occ, conv, rides, files, members],
+    () => ({ occurrences: byId(occ), conversations: byId(conv), rides: byId(rides), files: byId(files), members: byId(members), blocked: new Set(blocks.map((b) => b.member_id)), reported }),
+    [occ, conv, rides, files, members, blocks, reported],
   );
 }

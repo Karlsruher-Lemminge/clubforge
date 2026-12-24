@@ -33,6 +33,7 @@ from .moderation import moderation_once
 from .news import publish_due
 from .notify import notifications, reminders_once
 from .outbox import emit
+from .plugins.jobs import housekeeping as plugin_housekeeping
 from .polls import polls_once
 from .reindex import reindex_once
 from .rides import consume as rides
@@ -248,6 +249,8 @@ def _guarded(what: str, fn: Callable[[], object]) -> object:
 
 
 def _housekeeping() -> None:
+    with engine.begin() as conn:  # vor dem Zustell-Log: Es sagt, ob der Dienst vom Entfernen weiß
+        plugin_housekeeping(conn, datetime.now(UTC))
     with engine.begin() as conn:
         webhook_housekeeping(conn, datetime.now(UTC))
         ext_housekeeping(conn, datetime.now(UTC))  # gelöschte Erweiterungsdaten nach 30 Tagen
@@ -268,7 +271,7 @@ def tick(last: dict[str, float]) -> bool:
         _guarded("dem Löschen von Dateien", purge_files)  # entfernte Anhänge, nie angehängte Uploads
         _guarded("den Termin-Erinnerungen", reminders_once)
         _guarded("dem Anlegen der Mail-Zusammenfassungen", digest_once)  # täglich bzw. wöchentlich um 07:00 (F-NOT-01)
-        _guarded("Eskalation oder Aufbewahrung der Meldungen", moderation_once)  # nach 48 h (F-CHAT-08)
+        _guarded("Eskalation oder Aufbewahrung der Meldungen", moderation_once)  # nach 24 h (F-CHAT-08)
         last["reminders"] = time.time()
     # Geplante Neuigkeiten (F-NEWS-01 AK3): billig über den Teilindex; das Ereignis geht im selben Lauf raus
     if _guarded("geplanten Neuigkeiten", publish_due):
@@ -323,16 +326,17 @@ def main() -> None:
 
     def privacy_jobs() -> None:
         nonlocal last_lifecycle
-        try:
-            lifecycle.export_once()
-            if time.time() - last_lifecycle > 3600:
-                last_lifecycle = time.time()
-                lifecycle.anonymize_due()
-                with engine.begin() as conn:
-                    lifecycle.retention(conn)
-                command_housekeeping()  # Protokoll der Commands: Antwort 30 Tage, Schlüssel bis zur Schlüsselfrist
-        except Exception:
-            log.exception("Fehler bei Export, Anonymisierung oder Aufbewahrung")
+        # gelöschte App-Konten: Zusagen und Fahrten sofort absagen, Mails zu Beginn und Abschluss
+        jobs = [lifecycle.export_once, lifecycle.cancel_deleted, lifecycle.send_goodbyes]
+        if time.time() - last_lifecycle > 3600:
+            last_lifecycle = time.time()
+            # command_housekeeping: Protokoll der Commands (Antwort 30 Tage, Schlüssel bis zur Schlüsselfrist)
+            jobs += [lifecycle.anonymize_due, lifecycle.retention_once, command_housekeeping]
+        for job in jobs:  # einzeln: Ein Fehler hält die übrigen Datenschutz-Jobs nicht auf
+            try:
+                job()
+            except Exception:
+                log.exception("Fehler bei Export, Anonymisierung oder Aufbewahrung (%s)", job.__name__)
 
     def member_jobs() -> None:
         try:

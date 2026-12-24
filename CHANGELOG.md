@@ -7,6 +7,57 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Neu
+- **Chat: Videos** bis 30 Sekunden. Der Vereinsserver wandelt sie um, sodass jedes Gerät sie abspielt, und entfernt den
+  Aufnahmeort; bis dahin steht „Video wird umgewandelt“ an der Nachricht. **Standardmäßig aus**: Die Technik richtet
+  erst den Dienst dafür ein ([Anleitung](docs/betrieb/anhaenge.md#videos-im-chat-dienst-video)), dann schalten
+  Vereins-Admins „Videos“ unter Verwaltung › Module ein. Höchstdauer (bis 5 Minuten) und wie viele Videos der Server
+  gleichzeitig umwandelt, stehen unter Verwaltung › Standardwerte. In den Apps für Android und iOS öffnet das Abspielen
+  den Player des Geräts. Wer eine eigene Sync-Konfiguration nutzt, muss die geänderten Abfragen für Anhänge übernehmen.
+- **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.
+
+## [0.8.0] - 2026-12-24
+
+### Neu
+- **Push-Gateway für iPhone und Android** ([Push-Gateway](docs/betrieb/push-gateway.md)): Das Gateway stellt Mitteilungen
+  jetzt auch über Apple (APNs) und Google (FCM) zu. Die Inhalte bleiben verschlüsselt, das Gateway kann sie nicht lesen.
+  Apple-Schlüssel und Firebase-Projekt braucht nur, wer das Gateway betreibt; Vereine tragen nur seine Adresse ein.
+- **Mitteilungen in der iPhone- und Android-App**, Ende-zu-Ende-verschlüsselt, auch mit mehreren Vereinen. Sichtbar erst,
+  wenn das Push-Gateway des Vereins sie anbietet.
+- **Zahl am iPhone-Symbol:** Sie zählt ungelesene Nachrichten und Glocken-Einträge aller Vereine.
+- **Fehler melden** unter „Über die App“, auch von der neuen Fehlerseite aus, die einen leeren Bildschirm ersetzt. Vor dem
+  Senden steht dort genau, was an die Vereins-Admins geht. Ein ausführliches Protokoll lässt sich einschalten; es bleibt
+  auf dem Gerät und endet nach 7 Tagen.
+- **Verwaltung › Fehlerberichte und Verwaltung › System:** gemeldete Fehler und die Versionen im Einsatz, ohne Namen
+  und nur in Fünferstufen.
+- **Anwesenheit abhaken** (Modul, standardmäßig aus): Verantwortliche haken bei einem Termin ab, wer da war, von 60 Minuten
+  vorher bis 14 Tage danach und auch ohne Verbindung. Sehen können das die Verantwortlichen, die Person selbst und
+  Vereins-Admins, diese nur bei Terminen, die sie auch sonst sehen. Nach 24 Monaten oder wenn der Termin gelöscht wird,
+  bleibt nur die Anzahl. Wer eine eigene Sync-Konfiguration nutzt, muss die neuen Abfragen dafür übernehmen.
+- **App-Konto selbst löschen:** Mitglieder können ihr App-Konto löschen und im Verein bleiben. 30 Tage lang lässt es sich
+  wiederherstellen. Unter Verwaltung › Löschanfragen sehen Vereins-Admins, wie viele Konten gelöscht sind, und holen sie
+  auf Wunsch zurück. Wer eine eigene Sync-Konfiguration nutzt, muss die geänderte Bedingung `me_ok` übernehmen.
+- **Neue Startseite „Heute“:** Sie zeigt zuerst, worauf noch eine Antwort fehlt, und was als Nächstes ansteht. Eine
+  Antwort dort lässt sich acht Sekunden lang zurücknehmen. Der Kalender hat einen eigenen Eintrag und den Filter „Ohne
+  Antwort“, Persönliches steht unter „Ich“.
+- **Schnellsuche** in der ganzen App. Texte blockierter Personen und selbst gemeldete Nachrichten bleiben in den Treffern
+  zugeklappt.
+- **Plugins (Grundlage):** Vereins-Admins installieren unter Verwaltung › Plugins eigene Erweiterungen mit Formularen,
+  Daten und eigenen Seiten. Fremder Code läuft abgeschottet und bekommt nur die Rechte, die der Verein und bei
+  persönlichen Daten auch die Person freigibt; Freigaben lassen sich unter Ich › Plugins widerrufen. Der Wortfilter gilt
+  auch für Texte, die Mitglieder dort für andere schreiben.
+  Im Menü und auf der Startseite erscheinen eigene Seiten noch nicht; bis dahin öffnet man sie über ihren Link
+  (`/erweiterung/<plugin>/<seite>`).
+- **Moderation:** Gemeldete Bilder sind für andere sofort ausgeblendet, bis die Moderation entschieden hat. Kann niemand
+  über eine Meldung entscheiden, sagt die App das und nennt den Kontakt des Vereins.
+- **Bilder erst nach Freigabe:** neue Einstellung für Vereine, die Bilder vorher prüfen wollen.
+- **Wortfilter** für Nachrichten, Umfragen, Neuigkeiten und Profile, vom Verein erweiterbar. Abgelehnter Text bleibt im
+  Eingabefeld.
+- **Blockieren im Profil**, auf Wunsch mit Meldung. Es wirkt jetzt auch auf Neuigkeiten; in Suche, Zitaten und Chat-Liste
+  sind Texte blockierter Personen zugeklappt.
+- **Standard-Verhaltensregeln:** Neue Vereine starten damit, bestehende können sie in der Verwaltung als Vorschlag
+  übernehmen.
+- **App für den App Store vorbereitet:** Links zu Datenschutz, Hilfe und Nutzungsbedingungen, „Demo ansehen“ und die
+  Zustimmung zu den Nutzungsbedingungen vor der ersten Anmeldung (je nach Build).
 - **Chat: Text formatieren** wie in WhatsApp: `*fett*`, `_kursiv_`, `~durchgestrichen~`, `` `Code` ``, Listen mit `- ` oder
   `1. ` und Zitate mit `> `, auch in alten Nachrichten. Am Computer gehen auch Strg+B und Strg+I (⌘ am Mac), überall die
   Leiste hinter dem Knopf „Aa“. Chat-Liste, Suche, Push und Mail zeigen den Text ohne die Zeichen.
@@ -18,15 +69,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Nachricht geschrieben hat, kann die Vorschau entfernen. Seiten, die eine Anmeldung verlangen, bekommen keine.
 - **Chat: Bilder und Dateien einfügen** (Strg+V bzw. ⌘V) oder in den Chat ziehen, im Browser. Vor dem Senden zeigt ein
   kleines Vorschaubild, was angehängt ist. Steht zugleich Text in der Zwischenablage (Word, Excel), zählt der Text.
-- **Chat: Videos** bis 30 Sekunden. Der Vereinsserver wandelt sie um, sodass jedes Gerät sie abspielt, und entfernt den
-  Aufnahmeort; bis dahin steht „Video wird umgewandelt“ an der Nachricht. **Standardmäßig aus**: Die Technik richtet
-  erst den Dienst dafür ein ([Anleitung](docs/betrieb/anhaenge.md#videos-im-chat-dienst-video)), dann schalten
-  Vereins-Admins „Videos“ unter Verwaltung › Module ein. Höchstdauer (bis 5 Minuten) und wie viele Videos der Server
-  gleichzeitig umwandelt, stehen unter Verwaltung › Standardwerte. In den Apps für Android und iOS öffnet das Abspielen
-  den Player des Geräts.
-- **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.
 - **Bilder** werden im Browser vor dem Hochladen verkleinert, überall in der App. Das spart Daten und Wartezeit; Fotos
-  über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel).
+  über 10 MB oder 25 Megapixel gehen jetzt auch (bis 100 MB und 64 Megapixel). Videos lehnt die App gleich ab.
 - **Bilder in Originalgröße** in Chat, Neuigkeiten und Terminen. Vor dem Senden oder Anhängen lässt sich am Bild
   „Originalgröße“ einschalten. Angezeigt wird weiter das verkleinerte Bild, „Herunterladen“ liefert dann die volle
   Auflösung als JPEG, PNG oder WebP, ohne Aufnahmeort. Geht bis 10 MB und 25 Megapixel und zählt zum Speicher der Person.
@@ -38,8 +82,45 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Neuigkeiten, Termine und Info-Seiten:** `*Text*` bedeutet jetzt fett wie im Chat, kursiv ist `_Text_`. Bestehende Texte
   mit `*Text*` erscheinen dadurch fett statt kursiv; `**Text**` bleibt fett. Neu sind `~durchgestrichen~`, `` `Code` `` und
   Zitate mit `> `.
+- **Personenwechsel im selben Browser:** Meldet sich in einem anderen Tab jemand anderes an, wechselt der offene Tab mit.
+  Nicht Gesendetes bleibt bei der Person, die es geschrieben hat, und geht nie unter fremdem Namen hinaus.
+- **Offene Meldungen** eskalieren nach 24 statt 48 Stunden. Beim ersten Start nach dem Update eskalieren ältere offene
+  Meldungen gleich, und Bilder mit offener Meldung werden ausgeblendet. Wer eine eigene Sync-Konfiguration nutzt, muss
+  die geänderten Abfragen für Anhänge übernehmen, sonst bleiben gemeldete Bilder auf den Geräten sichtbar.
+- **Mitteilungen werden je Gerät wiederholt:** Scheitert die Zustellung an ein Gerät, bekommen die anderen sie nicht
+  doppelt. Eine Wiederholung entfällt, wenn die Nachricht inzwischen gelesen ist oder eine neuere sie ersetzt hat.
+- **Sitzung im Browser:** Das Cookie heißt jetzt `__Host-cf_session`. Bestehende Anmeldungen bleiben. Wer von 0.8 auf 0.7
+  zurückgeht, muss sich im Browser neu anmelden und verliert dort noch nicht gesendete Änderungen;
+  `update.sh --rollback` warnt davor und beendet dabei die Web-Sitzungen, die seit dem Update benutzt wurden (nicht
+  bei `--with-backup`); die Apps bleiben angemeldet. Wer danach wieder auf 0.8 geht, meldet sich im Browser noch einmal
+  neu an; vorher dort alles senden lassen.
+- **Rückkehr auf eine frühere Version:** `update.sh --rollback` bricht ab, ohne etwas zu ändern, wenn das Update die
+  Datenbank verändert hat. Zurück geht es dann mit `--downgrade` (Migrationen zurücknehmen) oder `--with-backup`
+  (umschalten, danach das Backup mit `restore.sh` einspielen).
+- **Anmeldung:** Der Link per Mail lässt sich nicht abschalten, solange Google oder Microsoft aktiv ist. Die
+  Verwaltung warnt, wenn einer davon aktiv ist, der Server aber keine Mails verschickt.
+- **Desktop-App:** Fehlermeldungen der Oberfläche stehen nicht mehr ungeschwärzt im Log.
+- **Datenschutz bei Push:** Push-Dienste erkennen nicht mehr, welche Geräte zur selben Unterhaltung gehören.
 
 ### Behoben
+- **Desktop-App:** Änderungen, Uploads und Exporte sperrt die Sicherheitsprüfung der App nicht mehr.
+- **Sync:** Wurde die App genau beim Abschließen einer Änderung neu geladen oder beendet, konnte das Gerät danach nichts
+  mehr senden und empfangen. Betroffene Geräte erholen sich mit dem Update von selbst.
+- **Suche am Desktop:** Ein angeklickter Treffer bleibt ausgewählt, auch wenn weitere Treffer nachgeladen werden. Bisher
+  konnte die Auswahl auf den ersten springen.
+- **Update unter Debian und Ubuntu:** `update.sh` bricht nicht mehr beim Übernehmen der Betriebsdateien ab
+  (`tar: Cannot unlink`). Beim Update von 0.7 oder älter kann das noch einmal vorkommen: denselben Befehl erneut aufrufen
+  ([Updates](docs/betrieb/updates.md)).
+- **Update:** `update.sh` startet PowerSync und Caddy bei Update und Rückkehr neu, damit geänderte Sync-Regeln und
+  Caddyfiles wirken. Läuft das Update von 0.7 oder älter beim ersten Mal durch, danach einmal von Hand:
+  `docker compose up -d --force-recreate powersync caddy`.
+- **Rückkehr:** `update.sh --rollback --downgrade` setzt die Datenbank vor dem Wechsel des Images zurück; bisher brach es
+  bei Updates mit Migration ab. Scheitert die Rückkehr unterwegs, nennt `update.sh` die nötigen Schritte.
+- **Anmeldewege:** Gleichzeitige Änderungen in der Verwaltung können nicht mehr dazu führen, dass der Link per Mail oder
+  jeder Anmeldeweg fehlt.
+- **Anmeldewege löschen:** Beim Lösen einer Verknüpfung im Profil und beim Löschen eines Anmeldewegs in der Verwaltung
+  zeigt die App keinen Fehler mehr, obwohl es geklappt hat.
+- **Vereinslogo:** Ein weißes Logo ist auch auf hellem Grund zu sehen (Kopfzeile, „Minimalistisch“, erster Start).
 - **Neuigkeiten, Termine und Info-Seiten:** Der Genderstern bleibt stehen. Bisher wurde aus „Läufer\*innen und
   Trainer\*innen“ teilweise kursiver Text ohne Sterne. Listen behalten ihre Nummern, „3. Januar“ wird nicht mehr zu
   „1. Januar“.
@@ -943,7 +1024,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.7.0...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.5.2...v0.6.0

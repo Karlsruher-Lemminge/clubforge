@@ -13,7 +13,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 from sqlalchemy import text
 
-from . import authz
+from . import attendance, authz
 from .auth import CurrentPrincipal
 from .db import tx
 from .errors import Problem
@@ -95,6 +95,8 @@ def occurrence(occurrence_id: UUID, p: CurrentPrincipal) -> dict:
             authz.db_is_responsible(conn, p.member_id, UUID(out["event_id"]))
             or authz.db_is_occurrence_responsible(conn, p.member_id, occurrence_id))
         out["participants_hidden"] = hidden
+        # Anwesenheit (F-RSVP-06) nur als Zahl; nach 24 Monaten gibt es nur noch diese
+        out["attendance"] = attendance.totals(conn, occurrence_id, UUID(out["event_id"]), p.member_id)
         out["participants"], out["guest_list"] = ([], []) if hidden else _people(conn, occurrence_id)
     return out
 

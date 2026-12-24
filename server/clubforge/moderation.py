@@ -1,6 +1,6 @@
 """Melden und Moderation (SPEC.md F-CHAT-08, F-ADM-06, SPEC-v2 § 4.5): `report.create` (offline), `report.decide`,
 `sanction.lift`, Verhaltensregeln (`rules.update`, `rules.accept`), dazu Warteschlange und Prüfansicht über REST
-(nur online, SPEC-v2 § 2.3) und die Worker-Jobs Eskalation nach 48 h und Aufbewahrung (§ 10.4).
+(nur online, SPEC-v2 § 2.3) und die Worker-Jobs Eskalation nach 24 h und Aufbewahrung (§ 10.4).
 
 Meldeziele stehen in `TARGETS` (je Ziel: Zuständigkeit, Kopie, Entfernen); ein neues Ziel ist ein Eintrag hier plus
 eine Zeile in `report_target_type` (Migration). Umfragen sind Nachrichten und werden als `message` gemeldet.
@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import audit, authz, chats, conduct
+from . import audit, authz, chats, conduct, default_rules
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
@@ -46,7 +46,7 @@ OUTCOME_TEXT = {  # F-CHAT-08 AK7: das Ergebnis, keine Details zu Maßnahmen geg
     "no_violation": "Kein Verstoß festgestellt",
 }
 DAILY_LIMIT = 10  # AK9
-ESCALATE_AFTER = timedelta(hours=48)  # AK4
+ESCALATE_AFTER = timedelta(hours=24)  # AK4; Entwurf 2026-12-22 § 4.3
 CONTEXT = 5  # AK5: je 5 Nachrichten davor und danach
 PENDING = ("open", "escalated")
 
@@ -181,18 +181,27 @@ class NewsTarget:
 class AttachmentTarget:
     """Anhänge (Bild, Datei, Strecke): zuständig wie für den Besitzer – Nachricht in Kanal oder Thema das Rudel,
     Termin, Event und Neuigkeit genau eines Rudels dessen Admins, sonst und bei Profilbildern die Vereins-Admins.
-    Gemeldet wird, wer angehängt hat. Entfernen löscht den Anhang (`cf_remove_attachment`, Datei sofort vorgemerkt)."""
+    Gemeldet wird, wer angehängt hat. Auch ein schon ausgeblendetes Bild lässt sich melden (offline, jemand war
+    schneller): Grund und Kommentar gehen nicht verloren. Entfernen löscht den Anhang
+    (`cf_remove_attachment`, Datei sofort vorgemerkt)."""
 
     def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
+        from . import files  # files importiert chats; spät wie in _attachment_view
+
+        source = "attachment"  # RLS: nur sichtbare
+        if conn.execute(text("SELECT 1 FROM attachment WHERE id = :t"), {"t": target_id}).first() is None:
+            if files.held_image(conn, target_id) is None:
+                raise Problem(404, "not_found", "Anhang nicht gefunden")
+            source = "cf_held_image(:t)"
         a = conn.execute(
-            text("""SELECT a.owner_type, a.owner_id, a.kind, a.mime, a.name, a.created_by, a.created_at, a.aud_club,
+            text(f"""SELECT a.owner_type, a.owner_id, a.kind, a.mime, a.name, a.created_by, a.created_at, a.aud_club,
                            a.aud_rudel, a.conversation_id, m.display_name AS author_name, c.kind AS conversation_kind,
                            c.rudel_id AS conversation_rudel
-                    FROM attachment a JOIN member m ON m.id = a.created_by
+                    FROM {source} a JOIN member m ON m.id = a.created_by
                     LEFT JOIN conversation c ON c.id = a.conversation_id WHERE a.id = :t"""),
             {"t": target_id}).one_or_none()
         if a is None:
-            raise Problem(404, "not_found", "Anhang nicht gefunden")  # RLS: nur sichtbare
+            raise Problem(404, "not_found", "Anhang nicht gefunden")
         rudel = None
         if a.owner_type == "message":
             if a.conversation_kind in ("channel", "topic"):
@@ -319,6 +328,10 @@ def report_create(conn: Connection, actor: UUID, cmd: ReportCreate) -> dict:
     emit(conn, "ReportCreated", "report", rid, actor,
          {"target_type": cmd.target_type, "target_id": cmd.target_id, "scope": r.scope, "rudel_id": r.rudel_id,
           "reason": cmd.reason, "target_author_id": r.author_id, "count": count})
+    # Ist die einzige zuständige Person selbst gemeldet, bleibt der Inhalt sichtbar (Migration 0061): offen sagen
+    if not conn.execute(text("SELECT cf_report_decidable(:s, :r, :a)"),
+                        {"s": r.scope, "r": r.rudel_id, "a": r.author_id}).scalar_one():
+        return {"id": str(rid), "no_reviewer": True}
     return {"id": str(rid)}
 
 
@@ -432,6 +445,8 @@ def rules_update(conn: Connection, actor: UUID, cmd: RulesUpdate) -> dict:
     if not authz.db_is_club_admin(conn, actor):
         raise Problem(403, "forbidden", "Das dürfen nur Vereins-Admins")
     body, contact = cmd.body.strip(), (cmd.contact or "").strip() or None
+    if not body:
+        raise Problem(422, "invalid_command", "Die Verhaltensregeln dürfen nicht leer sein")
     old = conn.execute(text("SELECT id, version, body, contact FROM club_rules")).one_or_none()
     if old is None:
         version = 1
@@ -561,7 +576,7 @@ def _attachment_view(a) -> dict:
     elif files.enabled():
         image = a.kind == "image"
         variant = ("512" if a.owner_type == "member" else "preview") if image else "full"
-        view["url"] = files.file_url(a, variant, not image)[0]
+        view["url"] = files.file_url(a, variant, not image, held=True)[0]
     return view
 
 
@@ -603,6 +618,8 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
             current = _attachment_view(a) if a else None
         elif rep.target_type == "member_profile":
             current = {"about": conn.execute(text("SELECT cf_reported_profile(:r)"), {"r": rid}).scalar_one()}
+            if photo := conn.execute(text("SELECT * FROM cf_reported_attachments(:r)"), {"r": rid}).all():
+                current["attachments"] = [_attachment_view(a) for a in photo]
         author = rep.target_author_id
         prior = conn.execute(
             text("""SELECT count(DISTINCT (target_type, target_id)) FROM report
@@ -644,15 +661,34 @@ def review(rid: UUID, p: CurrentPrincipal) -> dict:
     }
 
 
+@router.get("/admin/rules-proposal")
+def rules_proposal(p: CurrentPrincipal) -> dict:
+    """Standardtext als Vorschlag für Vereine ohne Regeln; in Kraft setzt ihn erst `rules.update`."""
+    with tx(p.member_id) as conn:
+        if not authz.db_is_club_admin(conn, p.member_id):
+            raise Problem(403, "forbidden", "Nur für Vereins-Admins")
+    return {"body": default_rules.BODY}
+
+
 # ---------------------------------------------------------------- Worker
 
 
+def refresh_decidable(conn: Connection) -> None:
+    """`report.decidable` nachziehen, wenn Admins gehen, gesperrt werden oder dazukommen; der Trigger `report_images`
+    blendet die Bilder dann aus oder wieder ein."""
+    conn.execute(text("""UPDATE report SET decidable = NOT decidable, updated_at = now()
+                         WHERE status IN ('open', 'escalated')
+                           AND decidable <> cf_report_decidable(scope, rudel_id, target_author_id)"""))
+
+
 def escalate_reports(conn: Connection, now: datetime, only: list[UUID] | None = None) -> int:
-    """AK4: nach 48 h noch offen → zusätzlich an die Vereins-Admins, genau einmal (der Status ist die Sperre).
+    """AK4: nach 24 h noch offen → zusätzlich an die Vereins-Admins, genau einmal (der Status ist die Sperre).
+    Kann gerade niemand entscheiden, wartet die Eskalation: Sie erreicht dann die erste Person, die es kann.
     `only` beschränkt auf bestimmte Meldungen (Tests)."""
     rows = conn.execute(
         text("""UPDATE report SET status = 'escalated', escalated_at = :now, updated_at = :now
-                WHERE status = 'open' AND created_at <= :limit AND (CAST(:only AS uuid[]) IS NULL OR id = ANY(:only))
+                WHERE status = 'open' AND decidable AND created_at <= :limit
+                  AND (CAST(:only AS uuid[]) IS NULL OR id = ANY(:only))
                 RETURNING id, scope, rudel_id, reason"""),
         {"now": now, "limit": now - ESCALATE_AFTER, "only": only}).all()
     for r in rows:
@@ -683,5 +719,6 @@ def housekeeping(conn: Connection, now: datetime) -> None:
 def moderation_once(now: datetime | None = None) -> None:
     now = now or datetime.now(UTC)
     with engine.begin() as conn:
+        refresh_decidable(conn)
         escalate_reports(conn, now)
         housekeeping(conn, now)

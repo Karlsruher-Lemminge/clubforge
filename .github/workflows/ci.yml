@@ -41,6 +41,14 @@ jobs:
         run: docker run --rm -v "$PWD/server:/io" -w /io ghcr.io/astral-sh/ruff:0.16.10@sha256:e1675e92fe4d38ce10ab6cabaf4ab20f209b84433b789cfd1b683c028aa391e2 check .
       - name: VERSION, Server, Pakete, app.json und Webseite stimmen überein
         run: scripts/check-version.sh
+      # Ob beide zum Code passen, prüft test_plugin_contracts.py; docs/ liegt nicht im Server-Image
+      - name: Schemas der Plugin-Verträge in docs/ und server/ sind gleich
+        run: diff -r server/clubforge/plugins/schema docs/plugins/schema
+      - name: Plugin-Weg beider Caddyfiles mit echtem Caddy
+        if: steps.changes.outputs.server == 'true'
+        run: scripts/check-caddy.sh
+      - name: update.sh --rollback (nachgestelltes docker, ohne Stack)
+        run: scripts/test-rollback.sh
 
   app:
     name: App (tsc, Vitest, Web-Export)

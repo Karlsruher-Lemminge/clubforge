@@ -16,7 +16,7 @@
   "exportOpenHint": "Alles, was die App über dich gespeichert hat, als ZIP-Datei.",
   "privacyHint": "Welche Daten der Verein in der App verarbeitet und welche Rechte du hast.",
   "deleteOpen": "Konto und Daten löschen",
-  "deleteOpenHint": "Wie die Löschung über den Verein läuft; Anfrage an die Admins.",
+  "deleteOpenHint": "Selbst löschen, oder die Löschung über den Verein anfragen.",
   "intro": "Einführung erneut ansehen",
   "introHint": "Anzeigename, Beitreten, Benachrichtigungen, Mail-Zusammenfassung und Kalender in wenigen Schritten.",
   "aboutOpen": "Über die App",
@@ -150,9 +150,10 @@
     "licenseTitle": "Lizenz und Quelltext",
     "license": "clubforge ist freie Software unter der {license}. Wer einen Server betreibt, darf ihn anpassen und muss den Quelltext seiner Fassung bereitstellen.",
     "source": "Quelltext ansehen",
-    "sourceSoon": "Quelltext wird mit dem Pilot veröffentlicht.",
     "site": "Projektwebseite",
-    "poweredBy": "Läuft mit clubforge."
+    "poweredBy": "Läuft mit clubforge.",
+    "legalTitle": "Rechtliches und Hilfe zur App",
+    "legalBody": "Diese Seiten kommen vom Herausgeber der App. Für die Daten im Verein ist dein Verein verantwortlich."
   },
   "devices": {
     "title": "Geräte",
@@ -181,7 +182,18 @@
     "installSafari": "In Safari im Menü „Ablage“ auf „Zum Dock hinzufügen …“ klicken. Die App öffnet sich dann in einem eigenen Fenster, startet auch ohne Netz und kann Push-Benachrichtigungen empfangen.",
     "thisApp": "Diese Desktop-App",
     "autostart": "Mit dem System starten",
-    "autostartHelp": "Mitteilungen kommen nur, solange clubforge läuft. Nach dem Schließen des Fensters läuft die App im Hintergrund weiter; beenden geht über das Symbol in der Menüleiste bzw. Taskleiste."
+    "autostartHelp": "Mitteilungen kommen nur, solange clubforge läuft. Nach dem Schließen des Fensters läuft die App im Hintergrund weiter; beenden geht über das Symbol in der Menüleiste bzw. Taskleiste.",
+    "app": {
+      "on": "Push ist auf diesem Gerät eingeschaltet.",
+      "off": "Push ist auf diesem Gerät aus.",
+      "denied": "Mitteilungen sind für diese App nicht erlaubt. Erlaube sie in den Einstellungen des Systems und schalte Push danach hier ein.",
+      "failed": "Push ließ sich nicht einschalten. Prüfe deine Verbindung und versuche es noch einmal.",
+      "enable": "Push auf diesem Gerät einschalten",
+      "disable": "Push auf diesem Gerät ausschalten",
+      "openHint": "Push auf diesem Gerät einschalten und deine Geräte verwalten.",
+      "listHint": "Sehen, welche Geräte Push-Benachrichtigungen bekommen.",
+      "listSubtitle": "Diese Geräte bekommen Push-Benachrichtigungen. Mail und Glocke stellst du unter Benachrichtigungen ein."
+    }
   },
   "export": {
     "title": "Meine Daten",
@@ -217,7 +229,6 @@
     "withdrawn": "zurückgezogen"
   },
   "delete": {
-    "how": "So funktioniert es",
     "body1": "Dein Konto gehört zu deiner Mitgliedschaft im Verein. Gelöscht wird es, wenn der Verein dich austragen lässt: Dann endet der Zugang sofort, und nach 30 Tagen werden Name, Profil, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten sowie das Anmeldekonto entfernt. Nachrichten bleiben ohne deinen Namen erhalten.",
     "body2": "Mit der Anfrage unten erfahren die Admins des Vereins davon. Vorher kannst du deine Daten herunterladen.",
     "more": "Mehr dazu",
@@ -317,7 +328,7 @@
     "choiceTitle": "Wie soll die App aussehen?",
     "choiceBody": "Vier Darstellungen stehen zur Wahl. Die Wahl gilt nur auf diesem Gerät.",
     "choiceConfirm": "Weiter",
-    "choiceLater": "Ändern kannst du das jederzeit unter Profil › Darstellung.",
+    "choiceLater": "Ändern kannst du das jederzeit unter Ich › Darstellung.",
     "calmReadable": "Minimalistisch und gut lesbar",
     "calmReadableDesc": "Der minimalistische Aufbau mit größerer, klarer Schrift und mehr Kontrast."
   },

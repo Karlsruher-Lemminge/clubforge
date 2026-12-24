@@ -83,7 +83,7 @@ def test_link_get_does_not_consume_and_post_logs_in(client, person):
     r = client.post("/api/v1/auth/email/link", content=f"t={token}",
                     headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/kalender"
-    assert "cf_session=" in r.headers["set-cookie"]
+    assert r.headers["set-cookie"].startswith("__Host-cf_session=")
     again = client.post("/api/v1/auth/email/link", content=f"t={token}",
                         headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
     assert again.status_code == 410 and 'data-kind="expired"' in again.text
@@ -162,13 +162,31 @@ def test_only_allowed_sources_get_a_link(client, person, owner):
         time.sleep(5.5)
 
 
-def test_blocked_member_gets_no_link(client, person, owner):
+def test_blocked_member_may_only_delete_the_account(client, person, owner):
+    """App-Sperre: Der Link kommt, die Sitzung taugt aber nur zum Löschen des App-Kontos (Migration 0050)."""
     mid, addr = person
     with owner.begin() as c:
-        c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": mid})
+        c.execute(text("UPDATE member SET app_blocked_at = now(), app_blocked_reason = 'Ton' WHERE id = :m"),
+                  {"m": mid})
     assert start(client, addr).status_code == 202
-    time.sleep(1.5)
-    assert mailpit("/api/v1/search", params={"query": f'to:"{addr}"'}).json()["messages"] == []
+    _, code = link_and_code(addr)
+    s = client.post("/api/v1/auth/native/email", json={"email": addr, "code": code}).json()
+    assert s["account_blocked"] is True and s["account_delete_at"] is None
+    h = {"Authorization": f"Bearer {s['token']}"}
+    for method, path in (("GET", "/api/v1/search?q=lauf"), ("GET", "/api/v1/me/deletion-request"),
+                         ("POST", "/api/v1/commands/profile.set_display_name")):
+        r = client.request(method, path, headers=h | {"Idempotency-Key": str(uuid7())},
+                           json={"display_name": "X"} if method == "POST" else None)
+        assert (r.status_code, r.json()["code"]) == (403, "app_blocked"), path
+    assert client.post("/api/v1/me/app-deletion", json={}, headers=h).status_code == 200
+    # weiter gesperrt, auch nach dem Wiederherstellen
+    from .conftest import token_for
+    h = {"Authorization": f"Bearer {token_for(mid)}"}
+    assert client.get("/api/v1/search?q=lauf", headers=h).json()["code"] == "app_deletion_pending"
+    assert client.post("/api/v1/me/app-deletion/restore", headers=h).json() == {"restored": True, "blocked": True}
+    assert client.get("/api/v1/search?q=lauf", headers=h).json()["code"] == "app_blocked"
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM audit_log WHERE actor_id = :m"), {"m": mid})
 
 
 def test_emergency_link_without_mail(client, person):

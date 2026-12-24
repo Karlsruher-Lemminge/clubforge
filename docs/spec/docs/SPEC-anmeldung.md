@@ -47,7 +47,8 @@ Eine Zeile je Weg; was sich je Verein unterscheidet, ist Konfiguration, nie Code
   (Profil `zitadel` aus), ist der Weg nicht verfügbar (Grund `zitadel_missing`) und erscheint nicht auf der
   Anmeldeseite. Die Kontoanlage in Zitadel (`zitadel.provision`) bleibt an `provision_zitadel` der Mitgliederquelle.
 - Migration `0046` legt außerdem `email` an (aktiv, alle Quellen). `email` lässt sich nicht löschen (`409 builtin`),
-  der letzte aktive Weg nicht abschalten (`409 last_method`), damit eine Instanz nie ohne Anmeldung ist.
+  der letzte aktive Weg nicht abschalten (`409 last_method`), damit eine Instanz nie ohne Anmeldung ist. Ist Google oder
+  Microsoft aktiv, muss auch `email` aktiv sein (`409 email_required`, `login_broker.mail_required`).
 - Nicht verfügbare Wege (`no_smtp`, `zitadel_missing`, `incomplete`) fehlen in Manifest und `/api/v1/auth/config`;
   die Verwaltung zeigt sie mit Grund.
 - Verwalten: REST `/api/v1/admin/auth-providers` (nur Vereins-Admins, Audit `auth_provider.create|update|delete`),
@@ -92,7 +93,7 @@ als Kurzform gültig.
 
 Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
 
-- **Web:** Sitzung `web` (Cookie wie bisher), Weiterleitung auf `next` (nur lokale Pfade).
+- **Web:** Sitzung `web` (Cookie `__Host-cf_session`, `auth.set_session_cookie`), Weiterleitung auf `next` (nur lokale Pfade).
 - **App und Desktop:** Einmal-Code (`login_ticket kind = grant`, 2 min, an die PKCE-Herausforderung der App gebunden),
   Weiterleitung auf `redirect_uri?code=…&state=…` (nur `org.clubforge.app:/oauth/<host>` dieser Instanz oder
   `CF_NATIVE_REDIRECT_URI`, `login_broker.native_redirects`). Die App löst
@@ -107,7 +108,7 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
 - `GET /api/v1/auth/oidc/{id}/callback` prüft Zustand, tauscht den Code (Client-Geheimnis), prüft das ID-Token
   (Signatur über JWKS aus der Discovery, `iss`, `aud`, `exp`, `nonce`, Alter ≤ 10 min, einmalig über `id_token_use`),
   `email_verified`, `allowed_domains`, `required_claims`, ordnet zu (§ 3) und ruft `finish`.
-- **Verknüpfen** (Profil › Anmeldewege): `POST /api/v1/me/identities/link {provider}` liefert eine Start-Adresse mit
+- **Verknüpfen** (Ich › Anmeldewege): `POST /api/v1/me/identities/link {provider}` liefert eine Start-Adresse mit
   `link=<ticket>` (`login_ticket kind = link`, 10 min). Der Rückweg prüft die Regeln des Wegs (Domain, Pflichtangaben),
   nicht aber die Adresse, und legt `member_identity (origin = login)` für die angemeldete Person an; gehört die
   Kennung schon jemand anderem: `identity_taken`.
@@ -152,7 +153,7 @@ funktionierenden Mailversand. Nur für aktive, nicht gesperrte Mitglieder.
 - Die App zeigt je Weg einen Knopf. `email`: Adresse eingeben → „Wir haben dir eine Mail geschickt“ mit Code-Feld.
   `oidc`: System-Browser auf `start`, Rücksprung über `org.clubforge.app:/oauth/<host>`. Der PKCE-Prüfwert einer
   laufenden Anmeldung liegt im sicheren Speicher, damit ein Link nach einem Kaltstart der App noch einlöst.
-- Profil › Anmeldewege: verknüpfte Wege (Weg, Adresse, zuletzt benutzt), verknüpfen, lösen (nicht den letzten
+- Ich › Anmeldewege: verknüpfte Wege (Weg, Adresse, zuletzt benutzt), verknüpfen, lösen (nicht den letzten
   `login`-Weg, wenn kein Mail-Link möglich ist).
 - Verwaltung › Anmeldung: Wege anlegen (Vorlage), bearbeiten, aktivieren, sortieren, Verbindung prüfen (Discovery),
   Quellen des Mail-Links wählen.

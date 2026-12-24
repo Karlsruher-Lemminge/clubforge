@@ -82,6 +82,7 @@
     "integration_notice": "Sender “Integration …”; only if the club has set up an integration",
     "report_new": "Only for admins who review reports",
     "report_escalated": "Only for club admins",
+    "image_pending": "Only if the club shows images after approval",
     "news_important": "The email always arrives, even if email is turned off"
   },
   "event_created": "{event.new} {in}",
@@ -112,7 +113,8 @@
   "poll_new": "New poll in a conversation you follow",
   "poll_reminder": "Poll reminder (24 h before the deadline)",
   "report_new": "New report",
-  "report_escalated": "Report open for 48 h (escalation)",
+  "report_escalated": "Report open for 24 h (escalation)",
+  "image_pending": "Image waiting for approval",
   "report_result": "Result of my report",
   "moderation_action": "Content removed, warning, or suspension",
   "news_new": "New news post",
@@ -120,5 +122,7 @@
   "news_not_published": "Scheduled news post was not published (permission missing)",
   "sync_conflict": "Sync conflict or error (club admins)",
   "deletion_request": "Deletion request of {member.a.gen} (club admins)",
-  "data_export_ready": "Data export ready"
+  "problem_report": "Problem report by {member.a.gen} (club admins)",
+  "data_export_ready": "Data export ready",
+  "plugin_token_expiring": "Plugin access is about to expire (club admins)"
 }

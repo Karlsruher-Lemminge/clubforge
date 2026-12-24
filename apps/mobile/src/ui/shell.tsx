@@ -5,7 +5,7 @@
  * Logo, Titel und Knöpfen); der Rahmen liefert sie über `HeaderBrand`/`HeaderExtras`. Dazu der Verbindungsstatus und Hinweise zu
  * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
-import { cap, DESKTOP_MIN, type GroupTerms, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen, splitAvailable } from '@clubforge/core';
+import { cap, DESKTOP_MIN, type GroupTerms, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -13,6 +13,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnswerKeeper } from '../answers';
 import { useBranding, useTerms } from '../clubs/branding';
 import { useClubs } from '../clubs/context';
 import { useConnected } from '../connection';
@@ -22,19 +23,22 @@ import { useI18n } from '../i18n';
 import { useIsClubAdmin, useUnreadNotifications, useUnreadTotal } from '../data';
 import { setAppBadge, useShellUpdate } from '../pwa';
 import { useSession } from '../session';
-import { Logo } from './brand';
+import { Logo, LogoTile } from './brand';
 import { ClubLinks } from './club-links';
 import { ClubSwitcher } from './club-switcher';
 import { NoticeBanners, useMaintenance } from './banners';
-import { Bell, CalendarDays, ChevronDown, Contact, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff } from './icons';
+import { Bell, Building, CalendarDays, ChevronDown, Contact, House, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff } from './icons';
+import { SidebarApps } from './extensions';
 import { FAMILY, FS } from './fonts';
-import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, IconButton, Text } from './kit';
+import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, IconButton, Text } from './kit';
+import { LogoutGuard } from './logout-guard';
 import { useClaimedResults } from './report';
-import { isSplitPath } from './split';
+import { QuickSearchButton } from './quick-search';
+import { useSplitSection } from './split';
 import { brandText, focusRing, headerBg, navBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
 
 interface NavItem {
-  href: '/' | '/chats' | '/rudel' | '/verzeichnis' | '/profil' | '/admin';
+  href: '/' | '/kalender' | '/chats' | '/verein' | '/rudel' | '/verzeichnis' | '/profil' | '/admin';
   label: string;
   icon: IconType;
   /** Fest, nicht aus dem Label abgeleitet: E2E-Tests und Lesezeichen hängen daran. */
@@ -42,21 +46,22 @@ interface NavItem {
   match: (p: string) => boolean;
 }
 
-const NAV: NavItem[] = [
-  { href: '/', label: 'Kalender', icon: CalendarDays, testID: 'nav-kalender', match: (p) => p === '/' || p.startsWith('/termin') },
-  { href: '/chats', label: 'Chats', icon: MessageCircle, testID: 'nav-chats', match: (p) => p.startsWith('/chats') },
-  { href: '/rudel', label: 'Gruppen', icon: Users, testID: 'nav-rudel', match: (p) => p.startsWith('/rudel') },
-  { href: '/verzeichnis', label: 'Mitglieder', icon: Contact, testID: 'nav-verzeichnis', match: (p) => p.startsWith('/verzeichnis') },
-  { href: '/profil', label: 'Profil', icon: User, testID: 'nav-profil', match: (p) => p.startsWith('/profil') },
-];
+const HOME: NavItem = { href: '/', label: 'Heute', icon: House, testID: 'nav-heute', match: (p) => p === '/' };
+const CALENDAR: NavItem = { href: '/kalender', label: 'Kalender', icon: CalendarDays, testID: 'nav-kalender', match: (p) => /^\/(kalender|termin|vorschau)(\/|$)/.test(p) };
+const CHATS: NavItem = { href: '/chats', label: 'Chats', icon: MessageCircle, testID: 'nav-chats', match: (p) => p.startsWith('/chats') };
+/** Handy und Tablet: ein Reiter für alles, was am Desktop einzeln in der Seitenleiste steht */
+const CLUB: NavItem = { href: '/verein', label: 'Verein', icon: Building, testID: 'nav-verein', match: (p) => /^\/(verein|rudel|verzeichnis|neuigkeiten|info|admin)(\/|$)/.test(p) };
+const GROUPS: NavItem = { href: '/rudel', label: 'Gruppen', icon: Users, testID: 'nav-rudel', match: (p) => p.startsWith('/rudel') };
+const MEMBERS: NavItem = { href: '/verzeichnis', label: 'Mitglieder', icon: Contact, testID: 'nav-verzeichnis', match: (p) => p.startsWith('/verzeichnis') };
+const PROFILE: NavItem = { href: '/profil', label: 'Profil', icon: User, testID: 'nav-profil', match: (p) => p.startsWith('/profil') };
 
 const SEARCH = { href: '/suche' as const, label: 'Suche', icon: Search, testID: 'nav-suche', match: (p: string) => p.startsWith('/suche') };
 const BELL = { href: '/glocke' as const, label: 'Benachrichtigungen', icon: Bell, testID: 'nav-glocke', match: (p: string) => p.startsWith('/glocke') };
-/** Verwaltung (F-ADM): nur Vereins-Admins, in der Seitenleiste; am Handy über das Profil */
+/** Verwaltung (F-ADM): nur Vereins-Admins, in der Seitenleiste; am Handy über „Verein“ */
 const ADMIN: NavItem = { href: '/admin', label: 'Verwaltung', icon: Settings, testID: 'nav-admin', match: (p) => p.startsWith('/admin') };
 
 /** Alles außer den Reiter-Seiten ist eine Detailseite mit eigener Kopfzeile (NavyHeader); sie färbt den Streifen der Statusleiste. */
-const ROOTS = ['/', '/chats', '/rudel', '/verzeichnis', '/profil', '/suche', '/glocke'];
+const ROOTS = ['/', '/kalender', '/chats', '/verein', '/rudel', '/verzeichnis', '/profil', '/suche', '/glocke'];
 
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
@@ -73,7 +78,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const unread = useUnreadTotal();
   const bell = useUnreadNotifications();
   // Zweispaltig (Tablet) steht oben links die Liste mit dem Kopf einer Reiter-Seite, auch wenn rechts eine Detailseite offen ist
-  const ownHeader = !ROOTS.includes(path) && !(isSplitPath(path) && splitAvailable(width));
+  const split = useSplitSection();
+  const ownHeader = !ROOTS.includes(path) && !split;
   const { multi, setUnread } = useClubs();
   const { club } = useSession();
   const g = useTerms();
@@ -87,24 +93,22 @@ export function Shell({ children }: { children: ReactNode }) {
   const terms = useAllTerms();
   const modules = useModules();
   const admin = useIsClubAdmin();
-  // Begriffe des Vereins für Gruppen und Mitglieder; ohne Verzeichnis (Modul aus) kein Tab dafür
-  const nav = useMemo(
-    () =>
-      NAV.filter((n) => n.testID !== 'nav-verzeichnis' || modules.directory).map((n) => {
-        if (n.testID === 'nav-rudel') return { ...n, label: g.other };
-        if (n.testID === 'nav-verzeichnis') return { ...n, label: terms.member.other };
-        const key = n.testID === 'nav-kalender' ? 'nav.calendar' : n.testID === 'nav-chats' ? 'nav.chats' : 'nav.profile';
-        return { ...n, label: tr(key) };
-      }),
-    [g.other, terms.member.other, modules.directory, tr],
-  );
 
   if (wide) {
-    const profile = nav[nav.length - 1];
-    const search = { ...SEARCH, label: tr('nav.search') };
-    const bellNav = { ...BELL, label: tr('nav.notifications') };
-    const adminNav = { ...ADMIN, label: tr('nav.admin') };
-    const entries: (NavItem | typeof SEARCH | typeof BELL)[] = [...nav.slice(0, -1), search, bellNav, ...(admin ? [adminNav] : []), profile];
+    // Begriffe des Vereins für Gruppen und Mitglieder; ohne Verzeichnis (Modul aus) kein Eintrag dafür
+    const main: (NavItem | typeof SEARCH | typeof BELL)[] = [
+      { ...HOME, label: tr('nav.today') },
+      { ...CALENDAR, label: tr('nav.calendar') },
+      { ...CHATS, label: tr('nav.chats') },
+      { ...GROUPS, label: g.other },
+      ...(modules.directory ? [{ ...MEMBERS, label: terms.member.other }] : []),
+      { ...SEARCH, label: tr('nav.search') },
+      { ...BELL, label: tr('nav.notifications') },
+    ];
+    const own: NavItem[] = [...(admin ? [{ ...ADMIN, label: tr('nav.admin') }] : []), { ...PROFILE, label: tr('nav.me') }];
+    const side = (e: (typeof main)[number]) => (
+      <SideItem key={e.testID} item={e} active={e.match(path)} t={n} calm={calm} count={e.testID === 'nav-chats' ? unread : e.testID === 'nav-glocke' ? bell : 0} />
+    );
     return (
       <View style={[styles.fill, { flexDirection: 'row', backgroundColor: t.bg }]}>
         <View style={[styles.sidebar, { backgroundColor: navBg(n) }, calm && { borderRightWidth: 1, borderRightColor: n.divider }]}>
@@ -112,9 +116,14 @@ export function Shell({ children }: { children: ReactNode }) {
             <Brand t={n} size={44} />
           </View>
           <View accessibilityRole="menu" style={{ gap: 2, paddingHorizontal: 12 }}>
-            {entries.map((e) => (
-              <SideItem key={e.testID} item={e} active={e.match(path)} t={n} calm={calm} count={e.testID === 'nav-chats' ? unread : e.testID === 'nav-glocke' ? bell : 0} />
-            ))}
+            {main.map(side)}
+            {modules.integrations ? (
+              <PatchTheme patch={paper}>
+                <SidebarApps />
+              </PatchTheme>
+            ) : null}
+            <View style={{ height: 10 }} />
+            {own.map(side)}
           </View>
           <PatchTheme patch={paper}>
             <ClubLinks variant="sidebar" />
@@ -138,12 +147,22 @@ export function Shell({ children }: { children: ReactNode }) {
           <ReloadBanner />
           <OfflineBanner />
           <NoticeBanners />
-          {children}
+          {/* Auf der Seite „Suche“ steht das Feld schon da */}
+          <HeaderSearch.Provider value={SEARCH.match(path) ? null : <QuickSearchButton />}>{children}</HeaderSearch.Provider>
           <ResultToasts />
+          <AnswerKeeper />
+          <LogoutGuard />
         </View>
       </View>
     );
   }
+  const nav: NavItem[] = [
+    { ...HOME, label: tr('nav.today') },
+    { ...CALENDAR, label: tr('nav.calendar') },
+    { ...CHATS, label: tr('nav.chats') },
+    { ...CLUB, label: tr('nav.club') },
+    { ...PROFILE, label: tr('nav.me') },
+  ];
   // Streifen der Statusleiste in der Farbe des Seitenkopfs: Reiter-Seiten auf dem Hintergrund, Detailseiten im Kopf
   // (in der Ansicht „Minimalistisch“ liegen auch diese auf dem Hintergrund)
   const top = ownHeader && !calm ? headerBg(t) : t.bg;
@@ -160,6 +179,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <NoticeBanners />
         <View style={styles.fill}>{children}</View>
         <ResultToasts />
+        <AnswerKeeper />
+        <LogoutGuard />
       </View>
       <View
         style={[styles.tabbar, { backgroundColor: navBg(n), borderTopColor: t.dark || calm ? n.divider : navBg(n), paddingBottom: Math.max(insets.bottom, 6) }]}
@@ -201,7 +222,7 @@ function Brand({ t, size, compact }: { t: Theme; size: number; compact?: boolean
   const content = compact ? (
     <View style={styles.brand}>
       {brand.logo ? (
-        <Logo size={size} />
+        <LogoTile size={size} />
       ) : (
         <View style={[styles.mark, { width: size, height: size, backgroundColor: t.dark ? t.surface2 : t.navy }]}>
           <Text testID="brand-name" style={{ fontFamily: FAMILY.display, fontSize: FS.lg, color: t.dark ? t.text : t.onNavy }}>
@@ -213,7 +234,7 @@ function Brand({ t, size, compact }: { t: Theme; size: number; compact?: boolean
     </View>
   ) : (
     <View style={styles.brand}>
-      <Logo size={size} />
+      {t.navy === t.bg ? <LogoTile size={size} /> : <Logo size={size} />}
       <Text
         testID="brand-name"
         accessibilityRole="header"
@@ -259,6 +280,7 @@ function SideItem({ item, active, t, count, calm }: { item: NavItem | typeof SEA
       testID={item.testID}
       accessibilityRole="link"
       accessibilityState={{ selected: active }}
+      {...{ 'aria-current': active ? 'page' : undefined }}
       onPress={() => router.navigate(item.href)}
       style={({ pressed, ...s }) => [
         styles.sideItem,
@@ -288,7 +310,8 @@ function TabItem({ item, active, t, count, calm }: { item: NavItem; active: bool
       testID={item.testID}
       accessibilityRole="tab"
       accessibilityLabel={count ? tr('nav.unread', { label: item.label, count }) : item.label}
-      accessibilityState={{ selected: active }}
+      // react-native-web gibt accessibilityState nicht als aria-selected aus
+      aria-selected={active}
       onPress={() => router.navigate(item.href)}
       style={({ pressed, ...s }) => [styles.tabItem, (s as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
     >
@@ -444,6 +467,7 @@ function ResultToasts() {
         .map((r) => {
           if (r.name === 'report.create') {
             const res = reportResult(r, locale);
+            if (res.kind === 'noReviewer') return { id: r.id, text: tr('moderation.noReviewer.toast'), error: false, own: false };
             return res.kind === 'rejected' ? { id: r.id, text: tr('errors.reportPrefix', { text: res.text }), error: true, own: false } : null;
           }
           // Zusagen: der Server meldet das Ergebnis auch per Push, wenn das Gerät es nicht als gesehen meldet

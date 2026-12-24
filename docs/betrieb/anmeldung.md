@@ -11,8 +11,13 @@ legen die **Anmeldewege** fest, die ein Vereins-Admin in der Web-App unter **Ver
 | **Authentik**, **Keycloak**, anderer OIDC-Dienst | Mit dem Vereinskonto anmelden | Client im eigenen Dienst |
 | **Zitadel** | Passwort, Passkey oder Google über Zitadel | Installation mit `--login` (Compose-Profil `zitadel`) |
 
+Sind Google oder Microsoft aktiv, lässt sich der **Link per Mail** nicht abschalten (Vorgabe der App-Stores: neben sozialen
+Konten braucht es einen gleichwertigen Weg). Mit Authentik, Keycloak oder Zitadel allein geht das weiter. Ohne
+[Mailversand](mail.md) ist der Link zwar eingeschaltet, aber niemand bekommt ihn: Die Verwaltung warnt dann, denn wer kein
+Konto bei einem der anderen Wege hat, kommt nicht hinein.
+
 Die App zeigt je aktivem Weg einen Knopf. Eine Person kann mehrere Wege nutzen; verknüpfte Konten sieht sie unter
-**Profil › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
+**Ich › Anmeldewege**, dort kann sie weitere verknüpfen und selbst verknüpfte wieder lösen.
 
 ## Wie clubforge die Person erkennt
 
@@ -79,7 +84,7 @@ ein (und `CF_LOGIN_SITE=zitadel` für die Anmeldeseite in Caddy).
 **Zitadel abschalten**, wenn es nicht mehr gebraucht wird:
 
 1. Einen anderen Weg einrichten (Mailversand für „Link per Mail“ oder Google & Co.) und die Anmeldung damit prüfen.
-2. Unter Profil › Mitgliederquelle „Konten in Zitadel anlegen“ ausschalten.
+2. Unter Verwaltung › Mitgliederquelle „Konten in Zitadel anlegen“ ausschalten.
 3. In `deploy/.env` `zitadel` aus `COMPOSE_PROFILES` nehmen (leer lassen, wenn sonst nichts darin steht) und die Zeile
    `CF_LOGIN_SITE` löschen. Dann:
 
@@ -103,8 +108,8 @@ cd /opt/clubforge/deploy
 sudo -u clubforge ./admin.sh --link vorstand@mein-verein.de
 ```
 
-gibt einen Anmelde-Link aus (15 Minuten, einmal), ohne Mail und ohne Grenzen, nur für aktive, nicht gesperrte
-Mitglieder. Wer Zugriff auf den Server hat, kann sich damit als jede Person anmelden; der Befehl gehört deshalb nur in
+gibt einen Anmelde-Link aus (15 Minuten, einmal), ohne Mail und ohne Grenzen, nur für aktive
+Mitglieder; Gesperrte können damit nur ihr App-Konto löschen. Wer Zugriff auf den Server hat, kann sich damit als jede Person anmelden; der Befehl gehört deshalb nur in
 die Hände der Technik.
 
 ## Fehlerbilder

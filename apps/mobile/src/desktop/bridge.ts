@@ -84,32 +84,3 @@ export function onDeepLink(fn: (url: string) => void): () => void {
   early.splice(0).forEach(fn);
   return () => void linkListeners.delete(fn);
 }
-
-// Log der Hülle (tauri-plugin-log, Datei im Log-Ordner der App): Fehler der Oberfläche landen dort, damit sich Probleme
-// am Desktop ohne Entwicklerwerkzeuge nachvollziehen lassen. Stufen wie im Plugin: 3 Info, 4 Warnung, 5 Fehler.
-export function log(level: 3 | 4 | 5, message: string): void {
-  void invoke('plugin:log|log', { level, message: message.slice(0, 2000) }).catch(() => undefined);
-}
-
-let consoleForwarded = false;
-
-export function forwardErrorsToLog(): void {
-  if (consoleForwarded || typeof window === 'undefined') return;
-  consoleForwarded = true;
-  const text = (args: unknown[]) => args.map((a) => (a instanceof Error ? `${a.message}\n${a.stack ?? ''}` : typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
-  for (const [name, level] of [['warn', 4], ['error', 5]] as const) {
-    const orig = console[name].bind(console);
-    console[name] = (...args: unknown[]) => {
-      orig(...args);
-      try {
-        log(level, text(args));
-      } catch {
-        /* nie am Loggen scheitern */
-      }
-    };
-  }
-  window.addEventListener('error', (e) => log(5, `${e.message} (${e.filename}:${e.lineno})`));
-  window.addEventListener('unhandledrejection', (e) => log(5, `unhandledrejection: ${text([e.reason])}`));
-  document.addEventListener('securitypolicyviolation', (e) => log(5, `CSP: ${e.violatedDirective} ${e.blockedURI}`));
-}
-

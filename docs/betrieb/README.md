@@ -31,6 +31,8 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
 | [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg, Hinweise zu 0.2.0 |
 | [Am Computer installieren](desktop-app.md) | Web-App als Programm in Chrome, Edge und Safari; Desktop-App (Vorschau); Offline-Start und Updates |
+| [Mitteilungen in der App](app-push.md) | Push auf iPhone und Android über das Push-Gateway, Build-Variablen für Herausgeber |
+| [Push-Gateway](push-gateway.md) | Mitteilungen auf iPhone, Android und in der Desktop-App: was der Verein einträgt, Betrieb des Dienstes |
 | [Wartung und Hinweise](wartung.md) | Wartungsfenster ankündigen, Systemhinweise für alle |
 | [Überwachung](ueberwachung.md) | Gesundheitsprüfung, Alarm bei Ausfall |
 | [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung, Löschanfragen und Fristen |
@@ -41,7 +43,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [PowerSync-Patch](powersync-patch.md) | Eigener Patch für den Postgres-Speicher von PowerSync: Änderung, Tests, Messung, Einsetzen |
 
 Was der Verein in der App selbst einstellt (Module, Begriffe, Marke, Verhaltensregeln, Infoseiten, Mitgliederquelle,
-Google-Kalender, Integrationen), pflegen Vereins-Admins in der Web-App unter **Profil › Verwaltung**; dafür braucht es
+Google-Kalender, Integrationen), pflegen Vereins-Admins in der Web-App unter **Verein › Verwaltung** (am Desktop „Verwaltung“ in der Seitenleiste); dafür braucht es
 keinen Zugang zum Server.
 
 ## Was läuft wo

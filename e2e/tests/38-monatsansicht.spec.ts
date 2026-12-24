@@ -33,11 +33,26 @@ test('Kalender: Monat klappt auf die Woche zu und blättert', async ({ browser }
   // die Zahl der Termine steht im Namen des Tages (Screenreader)
   await expect(cell).toHaveAttribute('aria-label', /, \d+ /);
   await cell.click();
-  // zugeklappt: nur noch die Woche des Tages, ihre Termine stehen gleich darunter im Bild
+  // zugeklappt: nur noch die Woche des Tages, ihre Tage stehen ab Montag gleich darunter im Bild
   await expect(page.getByTestId('month-fold')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByTestId('month-kw')).toBeVisible();
   await expect(page.locator('[data-testid^="month-day-2"]')).toHaveCount(7);
-  const row = page.getByTestId('month-day-list').getByTestId(`day-${key}`).locator('[data-testid^="occ-"]').first();
+  const list = page.getByTestId('month-day-list');
+  const sections = list.locator('[data-testid^="day-2"]');
+  await expect(sections).toHaveCount(7);
+  await expect(sections.first()).toBeInViewport();
+  // der angetippte Tag ist als einziger hervorgehoben; ab Mittwoch kann er unter den Tagen davor erst nach dem Scrollen
+  // im Bild sein, je nach Wochentag des Testlaufs
+  const colors = await sections.evaluateAll((els) =>
+    els.map((e) => ({ id: e.getAttribute('data-testid'), color: getComputedStyle(e.querySelector('[role="heading"]')!).color })),
+  );
+  const marked = colors.find((c) => c.id === `day-${key}`)!.color;
+  expect(colors.filter((c) => c.color === marked).map((c) => c.id)).toEqual([`day-${key}`]);
+  // auch für Screenreader: genau eine Tageszelle ist gewählt
+  await expect(cell).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-testid^="month-day-2"][aria-pressed="true"]')).toHaveCount(1);
+  const row = list.getByTestId(`day-${key}`).locator('[data-testid^="occ-"]').first();
+  await row.scrollIntoViewIfNeeded();
   await expect(row).toBeInViewport();
   const month = await page.getByTestId('month-title').innerText();
   const kw = await page.getByTestId('month-kw').innerText();

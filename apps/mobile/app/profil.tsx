@@ -1,5 +1,5 @@
 /**
- * Profil: eigenes Konto, Einstellungen, Verwaltung, Hilfe, Kalender-Abo (SPEC.md F-CAL-01) und Verein. Aufbau nach dem
+ * Profil: eigenes Konto, Einstellungen, Hilfe, Kalender-Abo (SPEC.md F-CAL-01) und Verein. Aufbau nach dem
  * Entwurf „Startblock“; das Abo braucht eine Verbindung.
  */
 import { fmtTerms } from '@clubforge/core';
@@ -12,9 +12,12 @@ import { Alert, Linking, Platform, Share, View } from 'react-native';
 import { useAllTerms, useClubConfig, useModule } from '../src/club-config';
 import { useBranding, useTerms } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
-import { useIsClubAdmin, useProfile } from '../src/data';
+import { SAME_ORIGIN } from '../src/config';
+import { useProfile } from '../src/data';
 import { lookOf, useCalm, useDisplay } from '../src/display';
 import { useI18n } from '../src/i18n';
+import { useMyPlugins } from '../src/plugins/data';
+import { pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
 import { openLink } from '../src/ui/club-links';
@@ -23,22 +26,17 @@ import { ExtMenu } from '../src/ui/extensions';
 import { FAMILY, FS } from '../src/ui/fonts';
 import {
   Bell,
-  CalendarDays,
   Download,
   ExternalLink,
   FileText,
   Flag,
   Info,
+  Plug,
   type IconType,
   KeyRound,
   Pencil,
-  Plug,
-  Settings,
   Shield,
   Smartphone,
-  Trash2,
-  Users,
-  Wrench,
 } from '../src/ui/icons';
 import { Avatar, Button, Screen, ScreenHeader, Text } from '../src/ui/kit';
 import { LanguageSwitch } from '../src/ui/language';
@@ -244,13 +242,10 @@ function ClubBlock() {
 }
 
 export default function Profile() {
-  const calm = useCalm();
   const { t: tr } = useI18n();
-  const terms = useAllTerms();
-  const admin = useIsClubAdmin();
+  const { data: plugins } = useMyPlugins();
   const ical = useModule('ical');
   const integrations = useModule('integrations');
-  const gcal = useModule('gcal');
   const { active } = useClubs();
   const privacyUrl = active?.manifest?.legal?.privacy ?? null;
   const brand = useBranding();
@@ -265,9 +260,15 @@ export default function Profile() {
           : tr(`profile.display.scheme.${prefs.scheme}`),
   });
 
+  const devicesHint = SAME_ORIGIN
+    ? tr('profile.devicesOpenHint')
+    : pushSupport() === 'unsupported'
+      ? tr('profile.devices.app.listHint')
+      : tr('profile.devices.app.openHint');
+
   return (
     <Screen testID="profile">
-      <ScreenHeader title={tr('nav.profile')} />
+      <ScreenHeader title={tr('nav.me')} />
       <View style={{ maxWidth: 720, width: '100%', gap: 22 }}>
         <MeCard />
 
@@ -284,7 +285,7 @@ export default function Profile() {
               testID="profile-devices-open"
               icon={Smartphone}
               title={tr('profile.devicesOpen')}
-              hint={tr('profile.devicesOpenHint')}
+              hint={devicesHint}
               onPress={() => router.push('/profil/geraete')}
             />
           </View>
@@ -295,68 +296,13 @@ export default function Profile() {
             hint={tr('profile.identities.hint')}
             onPress={() => router.push('/profil/anmeldewege' as never)}
           />
+          {plugins?.length ? (
+            <MenuRow testID="profile-plugins-open" icon={Plug} title={tr('plugins.title')} hint={tr('plugins.hint')} onPress={() => router.push('/profil/plugins' as never)} />
+          ) : null}
           <MenuRow testID="profile-display-open" icon={Eye} title={tr('profile.displayOpen')} hint={displayHint} onPress={() => router.push('/profil/darstellung' as never)} />
           {/* Sprache: LanguageSwitch, nicht entfernen */}
           <LanguageSwitch />
         </MenuSection>
-
-        {admin ? (
-          <MenuSection title={tr('profile.adminSection')} note={calm ? undefined : tr('profile.adminNote')} testID="profile-admin">
-            <MenuRow
-              testID="profile-admin-open"
-              icon={Settings}
-              title={tr('nav.admin')}
-              hint={fmtTerms(tr('profile.adminHint'), terms.group, terms)}
-              onPress={() => router.push('/admin' as never)}
-            />
-            <MenuRow
-              testID="profile-admin-reports-open"
-              icon={Flag}
-              title={tr('profile.reviewReports')}
-              hint={tr('profile.reviewReportsHint')}
-              onPress={() => router.push('/admin/meldungen' as never)}
-            />
-            <MenuRow
-              testID="profile-admin-maintenance"
-              icon={Wrench}
-              title={tr('profile.maintenance')}
-              hint={tr('profile.maintenanceHint')}
-              onPress={() => router.push('/admin/wartung')}
-            />
-            <MenuRow
-              testID="profile-admin-member-source"
-              icon={Users}
-              title={tr('profile.memberSource')}
-              hint={tr('profile.memberSourceHint')}
-              onPress={() => router.push('/admin/mitgliederquelle')}
-            />
-            {integrations ? (
-              <MenuRow
-                testID="profile-admin-integrations"
-                icon={Plug}
-                title={tr('profile.integrations')}
-                hint={tr('profile.integrationsHint')}
-                onPress={() => router.push('/admin/integrationen' as never)}
-              />
-            ) : null}
-            <MenuRow
-              testID="profile-admin-deletion-requests"
-              icon={Trash2}
-              title={tr('profile.deletionRequests')}
-              hint={fmtTerms(tr('profile.deletionRequestsHint'), terms.group, terms)}
-              onPress={() => router.push('/admin/loeschanfragen')}
-            />
-            {gcal ? (
-              <MenuRow
-                testID="profile-admin-gcal"
-                icon={CalendarDays}
-                title={tr('profile.gcal')}
-                hint={fmtTerms(tr('profile.gcalHint'), terms.group, terms)}
-                onPress={() => router.push('/admin/google-kalender' as never)}
-              />
-            ) : null}
-          </MenuSection>
-        ) : null}
 
         <FromClub />
         {integrations ? <ExtMenu /> : null}

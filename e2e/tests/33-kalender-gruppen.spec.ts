@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { ownerSql, openApp, PERSONAS } from './helpers';
+import { openApp, ownerSql, PERSONAS, viaClub } from './helpers';
 
 /**
  * Kalender und Gruppen: Der Kalender erklärt, dass er nur Termine des Vereins und der eigenen Gruppen zeigt, und lässt
@@ -71,7 +71,7 @@ test('Kalender: Hinweis auf die eigenen Gruppen, Beitreten aus dem Kalender, Weg
     await page.goto(`/termin/${g.occ}`);
     await expect(page.getByTestId('occurrence-missing')).toContainText('nach dem Beitritt', { timeout: 60_000 });
     await expect(page.getByTestId('occurrence-missing-discover')).toBeVisible();
-    await page.goto('/');
+    await page.goto('/kalender');
     await expect(page.getByTestId('calendar-groups-hint')).toBeVisible({ timeout: 60_000 });
 
     // Beitreten aus dem Kalender, ohne Tab-Wechsel; die Zeile bleibt mit „beigetreten“
@@ -126,7 +126,7 @@ test('Kalender: ohne beitretbare Gruppen kein Hinweis', async ({ browser }) => {
   try {
     const s = await openApp(browser, 'pia');
     // erst wenn die Gruppenliste synchronisiert ist, ist das Fehlen des Hinweises aussagekräftig
-    await s.page.getByTestId('nav-rudel').click();
+    await viaClub(s.page, 'nav-rudel');
     await expect(s.page.getByTestId('rudel-list')).toBeVisible();
     await expect(s.page.locator('[data-testid^="requested-"]').first()).toBeVisible({ timeout: 60_000 });
     await expect(s.page.locator('[data-testid^="join-"]')).toHaveCount(0);

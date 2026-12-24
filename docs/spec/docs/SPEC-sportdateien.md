@@ -146,7 +146,7 @@ können.
 - AK5: **Serien**: Eine Einheit am Event gilt für alle Termine. „Für diesen Termin ändern“ legt eine Kopie am Termin an; „Für
   alle ändern“ ändert die am Event. Termine mit eigener Einheit bleiben davon unberührt, wie bei Strecken.
 - AK6: **Eigene Werte (nur auf dem Gerät)**:
-  - Unter Profil › Trainingswerte kann ich FTP, Schwellenpace (Lauf, /km), Schwimm-Schwellenpace (/100 m) und maximale
+  - Unter Ich › Trainingswerte kann ich FTP, Schwellenpace (Lauf, /km), Schwimm-Schwellenpace (/100 m) und maximale
     Herzfrequenz eintragen.
   - Die Werte bleiben auf dem Gerät, werden nicht synchronisiert und nicht an den Server geschickt; das sagt die App dort
     auch.

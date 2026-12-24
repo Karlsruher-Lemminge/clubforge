@@ -15,7 +15,9 @@ test('Datum und Uhrzeit: Auswahl statt Textfeld, mit Wochentag, Ende nach dem Be
 
   // Schnellwahl zuerst; die Felder des Systems stehen hinter „Andere Zeit“, „Anlegen“ steht ohne Scrollen im festen Fuß
   // (SPEC-darstellung § 1.3), das Optionale als zugeklappte Zeilen
-  await expect(t.getByTestId('ev-date')).toHaveCount(0);
+  // Zwischen 22 und 23 Uhr endet die Vorgabe (nächste volle Stunde, 90 Minuten) erst am nächsten Tag: dann stehen sie gleich da
+  const hour = Number(new Intl.DateTimeFormat('de-DE', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Berlin' }).formatToParts(new Date()).find((x) => x.type === 'hour')!.value);
+  await expect(t.getByTestId('ev-date')).toHaveCount(hour === 22 ? 1 : 0);
   await expect(t.getByTestId('ev-submit')).toBeInViewport();
   await expect(t.getByTestId('ev-row-rsvp-toggle')).toHaveAttribute('aria-expanded', 'false');
   await expect(t.getByTestId('ev-capacity-none')).toHaveCount(0);
@@ -28,6 +30,7 @@ test('Datum und Uhrzeit: Auswahl statt Textfeld, mit Wochentag, Ende nach dem Be
   await expect(t.getByTestId('ev-time-label')).toHaveText(/^\d{2}:00 Uhr$/);
   await expect(t.getByTestId('event-form')).toContainText('Dauer 1 Std. 30 Min.');
 
+  await t.getByTestId('ev-time').fill('10:00'); // spätabends reichte die Vorgabe über Mitternacht
   // Die Auswahl des Browsers bedienen (Tastatur im Datumsfeld), nicht nur den Wert setzen
   await date.fill('2026-10-17');
   await expect(t.getByTestId('ev-date-label')).toHaveText('Sa., 17. Okt. 2026');

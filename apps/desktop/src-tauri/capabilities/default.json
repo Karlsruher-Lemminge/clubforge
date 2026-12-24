@@ -18,7 +18,6 @@
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
     "notification:default",
-    "log:default",
     "allow-secret-get",
     "allow-secret-set",
     "allow-secret-delete",

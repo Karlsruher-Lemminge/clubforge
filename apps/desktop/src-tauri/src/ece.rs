@@ -232,6 +232,23 @@ mod tests {
         assert!(decrypt(&b64(UA_PRIVATE), &b64(AUTH), &msg[..msg.len() - 1]).is_err());
     }
 
+    /// Dieselben Fälle wie in der Handy-App (Swift und Kotlin, `apps/mobile/modules/push-crypto`).
+    #[test]
+    fn shared_vectors() {
+        let raw = include_str!("../../../mobile/modules/push-crypto/vectors.json");
+        let root: serde_json::Value = serde_json::from_str(raw).unwrap();
+        let cases = root["decrypt"].as_array().unwrap();
+        assert!(cases.len() > 10);
+        for v in cases {
+            let get = |k: &str| b64(v[k].as_str().unwrap());
+            let result = decrypt(&get("private_key"), &get("auth"), &get("body"));
+            match v["plain"].as_str() {
+                Some(plain) => assert_eq!(result.unwrap(), plain.as_bytes(), "{}", v["name"]),
+                None => assert!(result.is_err(), "{}", v["name"]),
+            }
+        }
+    }
+
     #[test]
     fn generated_keys_are_valid() {
         let k = generate();

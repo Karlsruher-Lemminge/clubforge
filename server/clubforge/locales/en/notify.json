@@ -28,7 +28,7 @@
   "status_declined": "Not going",
   "status_waitlist": "Waitlist",
   "commitment_removed": "Response removed",
-  "commitment_removed_body": "{title}, {when}: A former member is no longer signed up (was “{status}”).",
+  "commitment_removed_body": "{title}, {when}: A member has left the app and is no longer signed up (was “{status}”).",
   "responsible": "You are listed as an organiser",
   "new_event": "New event",
   "new_series": "New event series",
@@ -83,7 +83,9 @@
   "group_named": "{group} {name}",
   "report_line": "{reason} · {where}",
   "report_new": "New report",
-  "report_open": "Report open for 48 hours",
+  "report_open": "Report open for 24 hours",
+  "image_pending": "Image waiting for approval",
+  "image_pending_by": "by {author}",
   "report_result": "Result of your report",
   "outcome_removed": "Content removed",
   "outcome_violation": "Violation found",
@@ -126,6 +128,8 @@
   "a_member": "A member",
   "deletion_body": "{name} asks to delete the account and data",
   "deletion_messages": " – including the contents of their messages.",
+  "problem_report": "Problem report",
+  "problem_report_body": "A member reported a problem (reference {ref}).",
   "export_ready": "Data export ready",
   "export_body": "Your export is ready to download for 48 hours.",
   "reminder": "Reminder: {title}",
@@ -138,5 +142,7 @@
   "preview_video": "🎬 Video",
   "preview_videos": "🎬 {count} videos",
   "preview_file": "📎 File",
-  "preview_files": "📎 {count} attachments"
+  "preview_files": "📎 {count} attachments",
+  "plugin_token": "Access for the plugin {name} is about to expire",
+  "plugin_token_body": "Please create a new token in admin by {when}."
 }

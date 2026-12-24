@@ -2,6 +2,7 @@
  * Lesende Abfragen auf der lokalen Datenbank. Bildschirme nutzen nur diese (über Domänen-Hooks in der App),
  * nie eigenes SQL (SPEC-v2 § 13.2 Punkt 5).
  */
+import { PLUGINS_OFF } from './extensions';
 
 /**
  * Ziel-Rudel eines Events bzw. einer Neuigkeit als Tabelle mit Spalte `value`: die nicht privaten aus der Anzeige-Kopie
@@ -51,7 +52,8 @@ export const Q_UPCOMING = `
          coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id,
          e.visibility, e.rrule, o.modified,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
-         s.going, s.maybe, s.waitlist, s.guests,
+         s.going, s.maybe, s.waitlist, s.guests, e.waitlist AS waitlist_on, e.rsvp_deadline_min,
+         CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}, ${ROUTE_BADGE('o.id', 'e.id')}
   FROM occurrence o
@@ -61,6 +63,19 @@ export const Q_UPCOMING = `
   WHERE o.end_at >= ?2 AND o.start_at < ?3
   ORDER BY o.start_at
   LIMIT 300`;
+
+/**
+ * Serien, bei denen ich zugesagt habe, mit dem Beginn des letzten solchen Termins (open-answers.ts). Eigene Zusagen und
+ * ihre Termine kommen ohne Zeitfenster aufs Gerät. ?1 = ich, ?2 = frühester Beginn.
+ */
+export const Q_ACCEPTED_SERIES = `
+  SELECT o.event_id, max(o.start_at) AS last_start
+  FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id JOIN event e ON e.id = o.event_id
+  WHERE c.member_id = ?1 AND c.status IN ('going', 'waitlist') AND o.start_at >= ?2 AND e.rrule IS NOT NULL
+  GROUP BY o.event_id`;
+
+/** Gehaltene Antworten (`holdAnswer`), solange „Rückgängig“ möglich ist. */
+export const Q_PENDING_ANSWERS = 'SELECT id, status, created_at, command_id FROM pending_answer ORDER BY created_at';
 
 /**
  * Terminvorschau (Migration 0032) für den Kalender: Termine anderer Gruppen mit Vorschau, je Einzeltermin eine Zeile
@@ -133,6 +148,38 @@ export const Q_PARTICIPANTS = `
   FROM commitment c LEFT JOIN member m ON m.id = c.member_id
   WHERE c.occurrence_id = ?1 AND c.status IN ('going', 'maybe', 'waitlist')
   ORDER BY CASE c.status WHEN 'going' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END, c.waitlist_pos, m.display_name`;
+
+/**
+ * Liste zum Abhaken (F-RSVP-06): wer zugesagt hat (dabei, vielleicht, Warteliste), dahinter Ergänzte. `present` ist NULL,
+ * solange niemand etwas eingetragen hat. Die Reihenfolge hängt nicht vom Eintrag ab, damit beim Abhaken nichts springt.
+ */
+export const Q_ATTENDANCE = `
+  SELECT x.member_id, x.status, a.present, m.display_name, m.avatar_color
+  FROM (SELECT member_id, status FROM commitment WHERE occurrence_id = ?1 AND status IN ('going', 'maybe', 'waitlist')
+        UNION ALL
+        SELECT a.member_id, NULL FROM attendance a WHERE a.occurrence_id = ?1
+          AND NOT EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = ?1 AND c.member_id = a.member_id
+                          AND c.status IN ('going', 'maybe', 'waitlist'))) x
+  LEFT JOIN attendance a ON a.occurrence_id = ?1 AND a.member_id = x.member_id
+  LEFT JOIN member m ON m.id = x.member_id
+  ORDER BY CASE x.status WHEN 'going' THEN 0 WHEN 'maybe' THEN 1 WHEN 'waitlist' THEN 2 ELSE 3 END, m.display_name, x.member_id`;
+
+/**
+ * Wer sich ergänzen lässt (?2 = Suchtext, ?3 = ich): noch nicht in der Liste und, soweit das Gerät es weiß, in der
+ * Zielgruppe. Mitglieder einer Gruppe kennt es nur, wenn ich selbst darin bin; sonst entscheidet der Server.
+ */
+export const Q_ATTENDANCE_CANDIDATES = `
+  SELECT m.id, m.display_name FROM member m JOIN occurrence o ON o.id = ?1 JOIN event e ON e.id = o.event_id
+  WHERE ?2 <> '' AND m.status = 'active' AND m.display_name LIKE '%' || ?2 || '%'
+    AND NOT EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = ?1 AND c.member_id = m.id
+                    AND c.status IN ('going', 'maybe', 'waitlist'))
+    AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.occurrence_id = ?1 AND a.member_id = m.id)
+    AND (e.visibility <> 'rudel'
+         OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = m.id AND rm.rudel_id IN ${eventTargets('e')})
+         OR NOT EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.member_id = ?3 AND rm.rudel_id IN ${eventTargets('e')}))
+  ORDER BY m.display_name LIMIT 8`;
+
+export const Q_MY_ATTENDANCE = `SELECT present FROM attendance WHERE occurrence_id = ?1 AND member_id = ?2`;
 
 /**
  * Mitfahrten eines Termins (F-RIDE-02 AK1): aktive zuerst nach Abfahrt, dann abgesagte. `passengers` ist JSON
@@ -247,6 +294,7 @@ export const Q_MESSAGES = `
          x.mention_ids, x.expires_at, x.system_type, x.link_preview, m.display_name, m.avatar_color,
          CASE WHEN rp.expires_at <= ?4 THEN NULL ELSE rp.body END AS reply_body, rp.deleted_at AS reply_deleted_at,
          rpm.display_name AS reply_author,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = rp.author_id) AS reply_blocked,
          -- Ziel abgelaufen oder gelöscht: lokal abgelaufen, oder in einer Unterhaltung mit Frist nicht (mehr) vorhanden
          (x.reply_to_id IS NOT NULL AND (rp.expires_at <= ?4 OR (rp.id IS NULL AND c.message_ttl IS NOT NULL))) AS reply_gone,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = x.id) AS pending,
@@ -280,6 +328,7 @@ export const Q_CHATS = `
             AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
          lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
          lmm.display_name AS last_author,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = lm.author_id) AS last_blocked,
          (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
@@ -308,6 +357,23 @@ export const Q_UNREAD_TOTAL = `
   FROM conversation c
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
   WHERE coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0 AND c.kind <> 'news'`;
+
+/**
+ * Zahl am App-Symbol: ungelesene Nachrichten wie `Q_UNREAD_TOTAL` und ungelesene Glocken-Einträge. Ein Eintrag zu einer
+ * Nachricht, die schon zählt, zählt nicht noch einmal. Der Server rechnet für Mitteilungen dasselbe (`badge.py`), beide
+ * prüft `server/tests/badge_cases.json`. ?1 = ich, ?2 = jetzt (ISO).
+ */
+export const Q_APP_BADGE = `
+  SELECT (${Q_UNREAD_TOTAL}) + (
+    SELECT count(*) FROM notification n
+    WHERE n.read_at IS NULL AND NOT (n.type IN ('chat_message', 'direct_message', 'mention') AND EXISTS (
+      SELECT 1 FROM conversation c
+      LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
+      JOIN message m ON m.conversation_id = c.id
+      WHERE c.id = substr(n.target_url, 8) AND n.target_url LIKE '/chats/%'
+        AND coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0 AND c.kind <> 'news'
+        AND m.deleted_at IS NULL AND ${LIVE('m', '?2')} AND m.author_id <> ?1
+        AND m.created_at > coalesce(p.last_read_at, '') AND m.created_at <= n.created_at))) AS n`;
 
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
 export const Q_CONVERSATION = `
@@ -366,7 +432,8 @@ export const Q_TOPICS = `
 
 /** Der Chat zu einem Termin, falls schon einer existiert (Vorschau mit den letzten Nachrichten, F-EVT AK4). */
 export const Q_EVENT_CHAT_PREVIEW = `
-  SELECT x.id, x.body, x.created_at, x.deleted_at, m.display_name
+  SELECT x.id, x.body, x.created_at, x.deleted_at, m.display_name,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = x.author_id) AS blocked
   FROM message x LEFT JOIN member m ON m.id = x.author_id
   WHERE x.conversation_id = ?1 AND x.system_type IS NULL AND ${LIVE('x', '?2')}
   ORDER BY x.created_at DESC LIMIT 3`;
@@ -451,7 +518,8 @@ export const Q_DIRECTORY = `
   SELECT p.id, p.display_name, p.first_name, p.last_name, p.avatar_color, p.joined_year, p.department_ids, p.role_ids,
          ${NAMES_OF('department_ids', 'department')} AS departments, ${NAMES_OF('role_ids', 'club_role')} AS roles
   FROM sync_member_public p
-  WHERE (?1 = '' OR p.display_name LIKE '%' || ?1 || '%' OR p.first_name LIKE '%' || ?1 || '%' OR p.last_name LIKE '%' || ?1 || '%')
+  WHERE (?1 = '' OR p.display_name LIKE '%' || ?1 || '%' OR p.first_name LIKE '%' || ?1 || '%' OR p.last_name LIKE '%' || ?1 || '%'
+         OR p.first_name || ' ' || p.last_name LIKE '%' || ?1 || '%' OR p.last_name || ' ' || p.first_name LIKE '%' || ?1 || '%')
     AND (?2 = '' OR EXISTS (SELECT 1 FROM json_each(p.rudel_ids) j WHERE j.value = ?2)
          OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = ?2 AND rm.member_id = p.id))
     AND (?3 = '' OR EXISTS (SELECT 1 FROM json_each(p.department_ids) j WHERE j.value = ?3))
@@ -558,7 +626,7 @@ export const Q_CAN_CREATE_POLL = `
 
 /** Eigene Meldungen mit Ziel und Ergebnis (Profil → Meine Meldungen); Text des Ziels, soweit lokal vorhanden. */
 export const Q_MY_REPORTS = `
-  SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.outcome, r.created_at, r.decided_at,
+  SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.outcome, r.decidable, r.created_at, r.decided_at,
          CASE r.target_type WHEN 'message' THEN (SELECT body FROM message WHERE id = r.target_id)
                             WHEN 'member_profile' THEN (SELECT display_name FROM member WHERE id = r.target_id)
                             WHEN 'news_post' THEN (SELECT title FROM news_post WHERE id = r.target_id)
@@ -580,20 +648,22 @@ export const Q_MY_SANCTIONS = `SELECT id, kind, rudel_id, until, reason, created
 
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
-const NEWS_COLUMNS = `n.id, n.title, n.body, n.audience, (SELECT json_group_array(value) FROM ${newsTargets('n')}) AS rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,
+/** `me`: Parameter der eigenen ID; Neuigkeiten blockierter Personen klappt die App zu, außer „Wichtig“ */
+const newsColumns = (me: string) => `n.id, n.title, n.body, n.audience, (SELECT json_group_array(value) FROM ${newsTargets('n')}) AS rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,
   n.published, n.published_at, n.author_id, n.edited_at, n.moderated_at, n.created_at, a.display_name AS author_name, a.avatar_color AS author_color,
   (n.published = 1 AND n.pinned_until > ?2) AS pinned,
   (SELECT group_concat(r.name, ', ') FROM ${newsTargets('n')} j JOIN rudel r ON r.id = j.value) AS rudel_names,
   (SELECT count(*) FROM news_reaction x WHERE x.news_post_id = n.id) AS reaction_count,
   (SELECT count(*) FROM message m JOIN conversation c ON c.id = m.conversation_id
-     WHERE c.kind = 'news' AND c.news_post_id = n.id AND m.deleted_at IS NULL AND m.system_type IS NULL) AS comment_count`;
+     WHERE c.kind = 'news' AND c.news_post_id = n.id AND m.deleted_at IS NULL AND m.system_type IS NULL) AS comment_count,
+  (n.important = 0 AND EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = ${me} AND b.blocked_member_id = n.author_id)) AS blocked`;
 
 /**
  * Startseite (F-HOME AK4, F-NEWS-02 AK1): angeheftete und dazu die neuesten drei nicht angehefteten. „Angeheftet bis“ wertet
- * das Gerät mit ?2 = jetzt aus (reine Anzeige, ohne Folgen für Rechte). ?1 = ich (ungenutzt, für gleiche Parameter).
+ * das Gerät mit ?2 = jetzt aus (reine Anzeige, ohne Folgen für Rechte). ?1 = ich.
  */
 export const Q_NEWS_HOME = `
-  SELECT ${NEWS_COLUMNS}
+  SELECT ${newsColumns('?1')}
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
   WHERE n.published = 1 AND (n.pinned_until > ?2
     OR n.id IN (SELECT id FROM news_post WHERE published = 1 AND (pinned_until IS NULL OR pinned_until <= ?2)
@@ -602,7 +672,7 @@ export const Q_NEWS_HOME = `
 
 /** Feed „Alle Neuigkeiten“: veröffentlichte, neueste zuerst, angeheftete oben; ?3 = Rudel-Filter ('' = alle). */
 export const Q_NEWS_FEED = `
-  SELECT ${NEWS_COLUMNS}
+  SELECT ${newsColumns('?1')}
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
   WHERE n.published = 1 AND (?3 = '' OR EXISTS (SELECT 1 FROM ${newsTargets('n')} j WHERE j.value = ?3))
   ORDER BY pinned DESC, n.published_at DESC
@@ -610,7 +680,7 @@ export const Q_NEWS_FEED = `
 
 /** Eigene Entwürfe und geplante Neuigkeiten (nur die verfassende Person hat sie auf dem Gerät). */
 export const Q_NEWS_DRAFTS = `
-  SELECT ${NEWS_COLUMNS}
+  SELECT ${newsColumns('?1')}
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
   WHERE n.published = 0 AND n.author_id = ?1
   ORDER BY coalesce(n.publish_at, '9999'), n.created_at DESC`;
@@ -622,11 +692,11 @@ export const Q_NEWS_FILTER_RUDEL = `
 
 /** Eine Neuigkeit; ?1 = ID, ?2 = jetzt, ?3 = ich. */
 export const Q_NEWS_POST = `
-  SELECT ${NEWS_COLUMNS},
+  SELECT ${newsColumns('?3')},
          (SELECT json_group_array(json_object('emoji', emoji, 'member_id', member_id)) FROM news_reaction x WHERE x.news_post_id = n.id) AS reactions,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = n.id) AS pending
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
-  WHERE n.id = ?1 AND ?3 = ?3`;
+  WHERE n.id = ?1`;
 
 /**
  * Rudel, in denen ich Neuigkeiten schreiben darf (NEWS_POST, SPEC.md § 4.2; nur als Hinweis, der Server prüft): Rudel-Admin,
@@ -660,29 +730,82 @@ export const Q_CAN_EXPORT_PARTICIPANTS = `
 
 // ---------------------------------------------------------------- Integrationen (SPEC-plattform § 4.4)
 
+/**
+ * Bausteine abgeschalteter Plugins bleiben im Sync; ausgeblendet wird nach `GET /plugins/off`, zuletzt gespeichert von
+ * `storePluginsOff`. Ohne gespeicherte Antwort (älterer Server) bleibt alles sichtbar.
+ */
+const EXT_ON = `namespace NOT IN (SELECT value FROM json_each((SELECT body FROM server_answer WHERE id = '${PLUGINS_OFF}')))`;
+
 /** Karten der Startseite: am Verein, an meinen Rudeln oder an mir (was ankommt, entscheidet der Sync). */
 export const Q_EXT_HOME_CARDS = `
-  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
-  WHERE type = 'ui.card' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
+  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender FROM extension_record
+  WHERE type = 'ui.card' AND ${EXT_ON} AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
                              OR (owner_type = 'member' AND owner_id = ?1))`;
 
 /** Abschnitte eines Termins: am Vorkommen selbst oder an seiner Serie. */
 export const Q_EXT_SECTIONS = `
-  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
-  WHERE type = 'ui.section' AND ((owner_type = 'occurrence' AND owner_id = ?1)
+  SELECT id, namespace, type, key, owner_type, owner_id, data, source_name, names_sender FROM extension_record
+  WHERE type = 'ui.section' AND ${EXT_ON} AND ((owner_type = 'occurrence' AND owner_id = ?1)
                                  OR (owner_type = 'event' AND owner_id = (SELECT event_id FROM occurrence WHERE id = ?1)))`;
 
 /** Menüeinträge (Profil → Integrationen). */
 export const Q_EXT_MENU = `
   SELECT id, namespace, type, key, owner_type, owner_id, data, source_name FROM extension_record
-  WHERE type = 'ui.menu' AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
+  WHERE type = 'ui.menu' AND ${EXT_ON} AND (owner_type = 'club' OR (owner_type = 'rudel' AND owner_id IN (SELECT rudel_id FROM rudel_membership WHERE member_id = ?1))
                              OR (owner_type = 'member' AND owner_id = ?1))`;
+
+/** Datensätze einer Plugin-Sammlung mit `sync: true`, neueste zuerst; ?3 NULL = an allen Besitzern, die ich sehe. */
+export const Q_PLUGIN_RECORDS = `
+  SELECT id, data, EXISTS (SELECT 1 FROM extension_record_own o WHERE o.id = extension_record.id) AS mine FROM extension_record
+  WHERE namespace = ?1 AND type = ?2 AND (?3 IS NULL OR (owner_type = ?3 AND owner_id IS ?4))
+  ORDER BY created_at DESC, id DESC`;
+
+/**
+ * Was darf ich mit Datensätzen eines Plugins an diesem Besitzer? Spiegel von `cf_plugin_may`, gemeinsame Fälle in
+ * `server/tests/plugin_records/owners.json`; der Server entscheidet. ?1 Art, ?2 ID, ?3 freigegebene Gruppen als JSON
+ * (NULL = nicht beschränkt, leer = nirgends), ?4 ich, ?5 Schreibrecht über eine Plugin-Rolle, ?6 ohne Rolle schreibt nur, wer den Besitzer
+ * bearbeiten darf.
+ *
+ * `can_read`: nie an Privatem. `approved`: Die Freigabe erlaubt hier neue Einträge. `can_create`: dazu Mitgliedschaft oder
+ * Bearbeitungsrecht; die Rolle ersetzt nur das, nie die Freigabe. Ein Termin auf dem Gerät ist einer, den ich sehe.
+ * `event.rudel_ids` enthält nur nicht private Ziele.
+ */
+export const Q_PLUGIN_OWNER = `
+  WITH me AS (SELECT coalesce((SELECT is_club_admin FROM member WHERE id = ?4), 0) AS admin),
+    mine AS (SELECT rudel_id, role FROM rudel_membership WHERE member_id = ?4),
+    grp AS (SELECT id, archived_at IS NULL AND (?3 IS NULL OR id IN (SELECT value FROM json_each(?3))) AS free FROM rudel WHERE visibility <> 'private'),
+    ev AS (
+      SELECT e.id, e.visibility = 'club' AS club, coalesce(e.rudel_ids, '[]') AS rudel_ids, e.created_by, e.responsible_ids,
+             CASE ?1 WHEN 'occurrence' THEN (SELECT responsible_ids FROM occurrence WHERE id = ?2) END AS occ_responsible
+      FROM event e WHERE ?1 IN ('event', 'occurrence') AND e.visibility <> 'private'
+        AND e.id = CASE ?1 WHEN 'event' THEN ?2 ELSE (SELECT event_id FROM occurrence WHERE id = ?2) END),
+    own AS (
+      SELECT 1 AS can_read, ?3 IS NULL AS approved, 1 AS member, 0 AS edit WHERE ?1 = 'club'
+      UNION ALL
+      SELECT 1, ?3 IS NULL OR EXISTS (SELECT 1 FROM grp WHERE free AND (?5 OR id IN (SELECT rudel_id FROM mine))), 1, 0 WHERE ?1 = 'member' AND ?2 = ?4
+      UNION ALL
+      SELECT 1, free, id IN (SELECT rudel_id FROM mine), me.admin OR id IN (SELECT rudel_id FROM mine WHERE role = 'admin')
+      FROM grp, me WHERE ?1 = 'rudel' AND id = ?2
+      UNION ALL
+      SELECT 1, ?3 IS NULL OR (club AND EXISTS (SELECT 1 FROM grp WHERE free)) OR EXISTS (SELECT 1 FROM json_each(rudel_ids) WHERE value IN (SELECT value FROM json_each(?3))), 1,
+             me.admin OR created_by IS ?4 OR ?4 IN (SELECT value FROM json_each(coalesce(responsible_ids, '[]')))
+             OR ?4 IN (SELECT value FROM json_each(coalesce(occ_responsible, '[]')))
+             OR EXISTS (SELECT 1 FROM ${eventTargets('ev')} t JOIN mine ON mine.rudel_id = t.value WHERE mine.role = 'admin')
+      FROM ev, me WHERE club OR rudel_ids <> '[]')
+  SELECT can_read, approved, approved AND (?5 OR CASE WHEN ?6 THEN edit ELSE member END) AS can_create FROM own`;
+
+/** Personenfeld eines Plugin-Formulars, auch ich selbst; in ?1 steht ein Backslash vor `%`, `_` und Backslash. */
+export const Q_PLUGIN_MEMBERS = `
+  SELECT id, display_name FROM member
+  WHERE status = 'active' AND display_name LIKE '%' || ?1 || '%' ESCAPE '\\'
+  ORDER BY display_name LIMIT 8`;
+
 // ------------------------------------------------------------------------------------------------- Anhänge
 
 /** Spalten eines Anhangs samt Strecke (GPX); `pending` > 0, solange `attachment.add` noch nicht beim Server ist. */
 const ATTACHMENT_COLUMNS = `
   a.id, a.file_id, a.owner_type, a.owner_id, a.kind, a.mime, a.size, a.name, a.width, a.height, a.has_preview, a.sort,
-  a.created_by, a.created_at, a.video_status, a.duration_ms,
+  a.created_by, a.created_at, a.review_state, a.video_status, a.duration_ms,
   r.id AS route_id, r.name AS route_name, r.status AS route_status, r.distance_m, r.ascent_m, r.descent_m, r.ele_min,
   r.ele_max, r.is_loop, r.start_lat, r.start_lon, r.end_lat, r.end_lon, r.line, r.profile, r.point_count, r.trimmed_m,
   r.had_timestamps AS route_had_timestamps,
@@ -710,13 +833,16 @@ export const Q_ATTACHMENTS_OF_CONVERSATION = `
   WHERE m.conversation_id = ?1
   ORDER BY a.sort, a.created_at`;
 
-/** Profilbilder aller Mitglieder, die eines haben: eine Abfrage für alle Avatare in Listen (F-MEM-04). */
-export const Q_MEMBER_PHOTOS = `SELECT owner_id AS member_id, id FROM attachment WHERE owner_type = 'member' AND kind = 'image' ORDER BY created_at`;
+/** Profilbilder aller Mitglieder, die eines haben: eine Abfrage für alle Avatare in Listen (F-MEM-04); ?1 = ich. Ausgeblendete sieht nur die Person selbst. */
+export const Q_MEMBER_PHOTOS = `
+  SELECT owner_id AS member_id, id FROM attachment
+  WHERE owner_type = 'member' AND kind = 'image' AND (coalesce(review_state, 'ok') = 'ok' OR created_by = ?1) ORDER BY created_at`;
 
-/** Erstes Bild je Neuigkeit für das Vorschaubild auf Karten. */
+/** Erstes Bild je Neuigkeit für das Vorschaubild auf Karten; ?1 = ich. Eigene ausgeblendete bleiben (deren Zeile kommt ohne `has_preview`), sonst verriete die Lücke die Meldung. */
 export const Q_NEWS_THUMBS = `
   SELECT owner_id AS news_post_id, id FROM attachment
-  WHERE owner_type = 'news_post' AND kind = 'image' AND has_preview = 1 ORDER BY sort, created_at`;
+  WHERE owner_type = 'news_post' AND kind = 'image'
+    AND ((has_preview = 1 AND coalesce(review_state, 'ok') = 'ok') OR (created_by = ?1 AND review_state <> 'ok')) ORDER BY sort, created_at`;
 
 // ------------------------------------------------------------------------------------------------- Suche
 

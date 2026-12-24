@@ -17,6 +17,11 @@ describe('parseLinkPreview', () => {
     });
   });
 
+  it('meldet, wenn die Nachricht gemeldet ist: Die App zeigt die Karte dann nur der Autor:in', () => {
+    expect(parseLinkPreview(JSON.stringify({ ...card, held: true }), url)?.held).toBe(true);
+    expect(parseLinkPreview(JSON.stringify(card), url)?.held).toBeUndefined();
+  });
+
   it('keine Karte: entfernt, unvollständig, kaputt oder ohne den Link im Text', () => {
     expect(parseLinkPreview(null, url)).toBeNull();
     expect(parseLinkPreview('null', url)).toBeNull();

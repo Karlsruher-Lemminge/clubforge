@@ -4,15 +4,16 @@
   `video_started_at`, der Worker erneuert den Zeitstempel), `ok`, `failed`, `too_long`. Gespeichert ist bis dahin nur
   die Variante `source`, danach `full` (MP4) und `preview` (Standbild).
 - `attachment.video_status`, `duration_ms`: dasselbe für alle, die den Anhang sehen (Sync), dort nie `converting`.
-- `cf_reported_attachments` nennt den Status, damit die Prüfansicht erst nach dem Umwandeln ein Video anbietet.
+- `cf_reported_attachments` (Stand 0061) nennt den Status, damit die Prüfansicht erst nach dem Umwandeln
+  ein Video anbietet.
 
-Revision ID: 0050
+Revision ID: 0063
 """
 
 from alembic import op
 
-revision = "0050"
-down_revision = "0049"
+revision = "0063"
+down_revision = "0054"
 
 STATES = "('pending', 'converting', 'ok', 'failed', 'too_long')"
 
@@ -26,6 +27,7 @@ $$
   FROM report r JOIN attachment a
     ON (r.target_type = 'attachment' AND a.id = r.target_id)
     OR (r.target_type IN ('message', 'news_post') AND a.owner_type = r.target_type AND a.owner_id = r.target_id)
+    OR (r.target_type = 'member_profile' AND a.owner_type = 'member' AND a.owner_id = r.target_id)
   WHERE r.id = p_report AND cf_reviews(r.scope, r.rudel_id, r.target_author_id)
   ORDER BY a.sort, a.id
 $$;

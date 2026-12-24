@@ -1,6 +1,9 @@
 """Verwaltung der Anmeldewege und Profil › Anmeldewege (SPEC-anmeldung § 2, § 6) gegen die API des Stacks."""
 
+import threading
 import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
 import pytest
@@ -83,6 +86,126 @@ def test_email_cannot_be_deleted_and_last_method_stays(client, owner, cleanup):
         pytest.skip("weitere Wege aktiv (Zitadel im Stack): der letzte aktive Weg lässt sich hier nicht prüfen")
     r = client.patch(f"{BASE}/email", json={"enabled": False}, headers=auth(ADA))
     assert r.status_code == 409 and r.json()["code"] == "last_method"
+
+
+def add_provider(owner, pid: str, template: str, enabled: bool, issuer: str = "https://accounts.google.com") -> None:
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO auth_provider (id, type, template, label, issuer, client_id, enabled)
+                          VALUES (:id, 'oidc', :t, 'Test', :i, 'cid', :e)"""),
+                  {"id": pid, "t": template, "i": issuer, "e": enabled})
+
+
+@pytest.mark.parametrize(("template", "issuer", "required"), [
+    ("google", "https://accounts.google.com", True),
+    ("microsoft", "https://login.microsoftonline.com/t/v2.0", True),
+    ("generic", "https://accounts.google.com", True),
+    ("generic", "https://accounts.google.com.", True),
+    ("generic", "https://ACCOUNTS.google.com", True),
+    ("generic", "https://sts.windows.net/t/", True),
+    ("generic", "https://login.live.com", True),
+    ("generic", "https://login.microsoftonline.us/t/v2.0", True),
+    ("generic", "https://www.facebook.com", True),
+    ("generic", "https://www.linkedin.com/oauth", True),
+    ("generic", "https://www.amazon.com", True),
+    ("generic", "https://accounts.google.com.example.org", False),
+    ("keycloak", "https://kc.example.org/realms/x", False),
+])
+def test_email_stays_on_with_social_provider(client, owner, cleanup, template, issuer, required):
+    add_provider(owner, "pytest-s", template, True, issuer)
+    assert client.get(BASE, headers=auth(ADA)).json()["email_required"] is required
+    r = client.patch(f"{BASE}/email", json={"enabled": False}, headers=auth(ADA))
+    if required:
+        assert r.status_code == 409 and r.json()["code"] == "email_required"
+        with owner.connect() as c:
+            assert c.execute(text("SELECT enabled FROM auth_provider WHERE id = 'email'")).scalar()
+    else:
+        assert r.status_code == 200, r.text
+
+
+def test_social_provider_needs_email_first(client, owner, cleanup):
+    add_provider(owner, "pytest-s", "google", False)
+    add_provider(owner, "pytest-k", "keycloak", True, "https://kc.example.org/realms/x")
+    assert client.patch(f"{BASE}/email", json={"enabled": False}, headers=auth(ADA)).status_code == 200
+    r = client.patch(f"{BASE}/pytest-s", json={"enabled": True}, headers={**auth(ADA), "Accept-Language": "en"})
+    assert r.status_code == 409 and r.json()["code"] == "email_required"
+    assert r.json()["detail"] == "With Google or Microsoft, the email link must be active too"
+    # auch nicht gleich beim Anlegen
+    r = client.post(BASE, json={"id": "pytest-n", "template": "google", "client_id": "cid", "enabled": True},
+                    headers=auth(ADA))
+    assert r.status_code == 409 and r.json()["code"] == "email_required", r.text
+    with owner.connect() as c:
+        assert c.execute(text("SELECT 1 FROM auth_provider WHERE id = 'pytest-n'")).first() is None
+    # Bestand von vor 0.8: schon ohne Mail, andere Änderungen gehen weiter
+    with owner.begin() as c:
+        c.execute(text("UPDATE auth_provider SET enabled = true WHERE id = 'pytest-s'"))
+    assert client.patch(f"{BASE}/pytest-s", json={"label": "Neu"}, headers=auth(ADA)).status_code == 200
+    assert client.patch(f"{BASE}/email", json={"enabled": True}, headers=auth(ADA)).status_code == 200
+
+
+def at_once(*calls: Callable) -> list:
+    """Alle Aufrufe gleichzeitig starten, Antworten in derselben Reihenfolge."""
+    gate = threading.Barrier(len(calls))
+
+    def run(call: Callable):
+        gate.wait()
+        return call()
+
+    with ThreadPoolExecutor(len(calls)) as pool:
+        return [f.result() for f in [pool.submit(run, c) for c in calls]]
+
+
+ROUNDS = 12  # ohne Sperre gingen im Schnitt zwei von drei Versuchen durch
+
+
+@pytest.mark.parametrize("how", ["enable", "create"])
+def test_parallel_changes_keep_email_with_social(client, owner, cleanup, how):
+    """„Google an“ und „Mail aus“ zugleich: Eine der beiden Änderungen muss scheitern."""
+    ada = auth(ADA)
+    add_provider(owner, "pytest-k", "keycloak", True, "https://kc.example.org/realms/x")
+    for _ in range(ROUNDS):
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM auth_provider WHERE id = 'pytest-s'"))
+            c.execute(text("UPDATE auth_provider SET enabled = true WHERE id = 'email'"))
+        if how == "enable":
+            add_provider(owner, "pytest-s", "google", False)
+        social = {
+            "enable": lambda: client.patch(f"{BASE}/pytest-s", json={"enabled": True}, headers=ada),
+            "create": lambda: client.post(BASE, json={"id": "pytest-s", "template": "google", "client_id": "cid",
+                                                      "enabled": True}, headers=ada),
+        }[how]
+        got = at_once(social, lambda: client.patch(f"{BASE}/email", json={"enabled": False}, headers=ada))
+        assert sorted(r.status_code for r in got) in ([200, 409], [201, 409]), [r.text for r in got]
+        assert next(r for r in got if r.status_code == 409).json()["code"] == "email_required"
+
+
+@pytest.fixture
+def only_two(owner, cleanup):
+    """Nur zwei aktive Wege (Keycloak); die übrigen des Stacks bekommen danach ihren Stand zurück."""
+    with owner.begin() as c:
+        on = c.execute(text("SELECT id FROM auth_provider WHERE enabled")).scalars().all()
+    yield
+    with owner.begin() as c:
+        c.execute(text("UPDATE auth_provider SET enabled = true WHERE id = ANY(:ids)"), {"ids": on})
+
+
+@pytest.mark.parametrize("second", ["disable", "delete"])
+def test_parallel_changes_keep_the_last_method(client, owner, only_two, second):
+    ada = auth(ADA)
+    for _ in range(ROUNDS):
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM auth_provider WHERE id LIKE 'pytest-%'"))
+            c.execute(text("UPDATE auth_provider SET enabled = false"))
+        for pid in ("pytest-a", "pytest-b"):
+            add_provider(owner, pid, "keycloak", True, "https://kc.example.org/realms/x")
+        other = {
+            "disable": lambda: client.patch(f"{BASE}/pytest-b", json={"enabled": False}, headers=ada),
+            "delete": lambda: client.delete(f"{BASE}/pytest-b", headers=ada),
+        }[second]
+        got = at_once(lambda: client.patch(f"{BASE}/pytest-a", json={"enabled": False}, headers=ada), other)
+        assert sorted(r.status_code for r in got) in ([200, 409], [204, 409]), [r.text for r in got]
+        assert next(r for r in got if r.status_code == 409).json()["code"] == "last_method"
+        with owner.connect() as c:
+            assert c.execute(text("SELECT count(*) FROM auth_provider WHERE enabled")).scalar() == 1
 
 
 def test_email_sources(client, cleanup):

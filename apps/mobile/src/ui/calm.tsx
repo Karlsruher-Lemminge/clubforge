@@ -13,6 +13,7 @@ import { useI18n } from '../i18n';
 import { FAMILY, FS } from './fonts';
 import { Check } from './icons';
 import { CHROME_TEXT_MAX, Text } from './kit';
+import { currentRow } from './split';
 import { focusRing, type Theme, useTheme } from './theme';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -53,6 +54,7 @@ export function CalmLine({
   struck,
   onPress,
   testID,
+  current,
 }: {
   color: string | null | undefined;
   kind?: Kind;
@@ -63,6 +65,8 @@ export function CalmLine({
   struck?: boolean;
   onPress?: () => void;
   testID?: string;
+  /** steht rechts daneben offen: Ring um die Zeile, die Fläche trägt schon die Gruppenfarbe */
+  current?: boolean;
 }) {
   const t = useTheme();
   const { fill, ink, look, strong } = useLook(color, kind);
@@ -93,7 +97,13 @@ export function CalmLine({
       </View>
     );
   return (
-    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={(s) => [styles.line, look, ...pressedLook(t, s)]}>
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      {...currentRow(current)}
+      onPress={onPress}
+      style={(s) => [styles.line, look, current && { boxShadow: `0 0 0 2px ${t.bg}, 0 0 0 4px ${t.text}` }, ...pressedLook(t, s)]}
+    >
       {body}
     </Pressable>
   );

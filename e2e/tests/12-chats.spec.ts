@@ -95,8 +95,12 @@ test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird 
   await eva.page.getByTestId('dm-search').fill('Ole');
   await person(eva.page, 'dm-person-', 'Ole').click();
   await eva.page.getByTestId('dm-start').click();
-  await say(eva.page, `Hallo Ole ${stamp()}`);
+  // Nicht `say`: Der Server lehnt so schnell ab, dass die Nachricht schon zurückgenommen sein kann
+  const refused = `Hallo Ole ${stamp()}`;
+  await eva.page.getByTestId('composer').fill(refused);
+  await eva.page.getByTestId('send').click();
   await expect(toast(eva.page, 'Diese Person kannst du nicht anschreiben.').first()).toBeVisible({ timeout: 30_000 });
+  await expect(bubble(eva.page, refused)).toHaveCount(0);
   for (const s of [mia, pia, eva]) await s.ctx.close();
 });
 
@@ -478,7 +482,12 @@ test('Linkvorschau: Karte erscheint bei allen, folgt dem Bearbeiten und lässt s
 test('Linkvorschau mit Bild: kommt vom Vereinsserver, nie von der fremden Seite', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
   const foreign: string[] = [];
-  page.on('request', (r) => void (new URL(r.url()).hostname.endsWith('example.org') && foreign.push(r.url())));
+  // Fremd ist jeder andere Rechner als der Vereinsserver (der Teststack liegt selbst unter example.org)
+  const own = new URL(process.env.CF_BASE_URL!).hostname;
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.protocol.startsWith('http') && u.hostname !== own) foreign.push(r.url());
+  });
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await page.route('**/api/v1/messages/*/link-preview/url', (r) =>
     r.fulfill({ json: { url: `${process.env.CF_BASE_URL}/testbild.png`, expires_at: new Date(Date.now() + 300_000).toISOString() } }),
@@ -576,7 +585,7 @@ test('Blockieren: Nachrichten werden zugeklappt, der Server lehnt Direktnachrich
   try {
     await bubble(mia.page, text).click();
     await mia.page.getByTestId('msg-block').click();
-    await mia.page.getByTestId('msg-block').click();
+    await mia.page.getByTestId('block-submit').click();
     await expect(mia.page.getByTestId('blocked-message').first()).toBeVisible({ timeout: 15_000 });
     await expect(bubble(mia.page, text)).toHaveCount(0);
     await mia.page.getByTestId('blocked-message').first().click();
@@ -602,5 +611,39 @@ test('Blockieren: Nachrichten werden zugeklappt, der Server lehnt Direktnachrich
       [PERSONAS.mia, PERSONAS.ole],
     );
     for (const s of [mia, ole]) await s.ctx.close();
+  }
+});
+
+test('Seite nach der Antwort, aber vor dem Abhaken neu geladen: Die Warteschlange bleibt nicht hängen', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'tom');
+  try {
+    type Db = { execute(q: string, p?: unknown[]): Promise<unknown>; getAll(q: string): Promise<{ n: number }[]> };
+    await page.addInitScript(() => ((window as unknown as { __CF_DEBUG?: boolean }).__CF_DEBUG = true));
+    await page.reload();
+    await openChannel(page, 'Schwimmen Frühgruppe');
+    const sent: string[] = [];
+    // Wie nach dem Neuladen: Das Ergebnis steht schon in der Datenbank, der Command noch in der Warteschlange
+    await page.route('**/api/v1/commands/message.send', async (route) => {
+      const key = route.request().headers()['idempotency-key'];
+      if (!sent.includes(key))
+        await page.evaluate(
+          (id) =>
+            (window as unknown as { __cfdb: Db }).__cfdb.execute(
+              "INSERT INTO command_result (id, name, ok, created_at, seen) VALUES (?, 'message.send', 1, ?, 0)",
+              [id, new Date().toISOString()],
+            ),
+          key,
+        );
+      sent.push(key);
+      await route.continue();
+    });
+    await say(page, `Neu geladen ${stamp()}`);
+    await expect.poll(() => sent.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect
+      .poll(() => page.evaluate(async () => (await (window as unknown as { __cfdb: Db }).__cfdb.getAll('SELECT count(*) AS n FROM ps_crud'))[0].n), { timeout: 30_000 })
+      .toBe(0);
+    expect(sent).toHaveLength(1);
+  } finally {
+    await ctx.close();
   }
 });

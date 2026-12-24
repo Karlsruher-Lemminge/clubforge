@@ -484,6 +484,8 @@ services:
     # Push-Gateway des Projekts (SPEC-desktop § 3, SPEC-plattform § 7.1): läuft nur auf dem Server, der
     # push.clubforge.org betreibt, nicht in jeder Instanz. Davor ein TLS-Proxy mit WebSocket-Upgrade auf diesen Port.
     # Kennt keine Datenbank und keine Geheimnisse der Instanz; Nachrichten bleiben Ende zu Ende verschlüsselt.
+    # Handys (docs/betrieb/push-gateway.md): Schlüssel von Apple und Google liegen als Dateien in PUSHGW_SECRETS_DIR und
+    # sind nur hier eingebunden. Ohne sie bedient das Gateway nur die Desktop-App.
     image: *image
     pull_policy: ${CLUBFORGE_PULL_POLICY:-missing}
     profiles: [push-gateway]
@@ -497,10 +499,18 @@ services:
       PUSHGW_PUBLIC_URL: ${PUSHGW_PUBLIC_URL:-https://push.clubforge.org}
       PUSHGW_DB: /pushgw/pushgw.sqlite
       PUSHGW_BLOCKED_KEYS: ${PUSHGW_BLOCKED_KEYS:-}
+      PUSHGW_APP_IDS: ${PUSHGW_APP_IDS:-}
+      PUSHGW_APNS_TEAM_ID: ${PUSHGW_APNS_TEAM_ID:-}
+      PUSHGW_APNS_KEY_ID: ${PUSHGW_APNS_KEY_ID:-}
+      PUSHGW_APNS_KEY_FILE: ${PUSHGW_APNS_KEY_FILE:-}
+      PUSHGW_APNS_SANDBOX_KEY_ID: ${PUSHGW_APNS_SANDBOX_KEY_ID:-}
+      PUSHGW_APNS_SANDBOX_KEY_FILE: ${PUSHGW_APNS_SANDBOX_KEY_FILE:-}
+      PUSHGW_FCM_ACCOUNT_FILE: ${PUSHGW_FCM_ACCOUNT_FILE:-}
     tmpfs:
       - /tmp:size=16m
     volumes:
       - pushgw-data:/pushgw
+      - ${PUSHGW_SECRETS_DIR:-./pushgw-secrets}:/run/pushgw:ro
     ports:
       - "${BIND_IP:-127.0.0.1}:${PUSHGW_PORT:-8446}:8000"
 

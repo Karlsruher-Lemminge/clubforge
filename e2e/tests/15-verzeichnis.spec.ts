@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatRow, openApp, openChats, ownerSql, say, synced } from './helpers';
+import { chatRow, openApp, openChats, ownerSql, say, synced, viaClub } from './helpers';
 
 test.describe.configure({ timeout: 300_000 });
 test.use({ actionTimeout: 30_000 });
@@ -10,7 +10,7 @@ const memberId = async (email: string) => (await ownerSql<{ id: string }>('SELEC
 
 /** Profil der Person öffnen; gesucht wird nach dem Nachnamen (Anzeigenamen wie „Mia“ gibt es mehrfach). */
 async function openProfile(page: Page, lastName: string) {
-  await page.getByTestId('nav-verzeichnis').click();
+  await viaClub(page, 'nav-verzeichnis');
   await expect(page.getByTestId('directory')).toBeVisible();
   await page.getByTestId('dir-search').fill(lastName);
   await expect(page.locator('[data-testid^="dir-member-"]')).toHaveCount(1, { timeout: 20_000 });
@@ -99,7 +99,7 @@ test('Profil → „Nachricht“ öffnet die Direktnachricht', async ({ browser 
 test('Verzeichnis: Suche, Filter nach Rudel, Abteilung und Rolle, Mitglieder des Rudels mit Admin-Markierung', async ({ browser }) => {
   const mia = await openApp(browser, 'mia');
   const p = mia.page;
-  await p.getByTestId('nav-verzeichnis').click();
+  await viaClub(p, 'nav-verzeichnis');
   await expect(p.getByTestId('directory')).toBeVisible();
   await expect(p.getByTestId('dir-count')).toContainText('200'); // mehr Mitglieder als die Liste zeigt
 
@@ -132,7 +132,7 @@ test('Verzeichnis: Suche, Filter nach Rudel, Abteilung und Rolle, Mitglieder des
   await p.getByTestId('dir-reset').click();
 
   // Mitgliederliste des Rudels: Admins sind markiert (F-MEM-01 AK2), der Name führt zum Profil
-  await p.getByTestId('nav-rudel').click();
+  await viaClub(p, 'nav-rudel');
   await p.getByTestId('rudel-list').getByText('Triathlon allgemein', { exact: true }).click();
   await p.getByTestId('tab-mitglieder').click();
   await expect(p.locator('[data-testid^="admin-pill-"]')).toHaveCount(1);

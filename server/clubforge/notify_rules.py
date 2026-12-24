@@ -88,6 +88,8 @@ RULES: list[Rule] = [
     Rule("integration_notice", "Hinweis einer Integration", "Verein", ("IntegrationNotice",), push=True, bell=True,
          hint="Absender „Integration …“; nur wenn der Verein eine Integration eingerichtet hat",
          recipients=r.integration_notice),
+    Rule("plugin_token_expiring", "Zugang eines Plugins läuft ab (Vereins-Admins)", "Verein", ("PluginTokenExpiring",),
+         bell=True, recipients=r.plugin_token_expiring),
     # ---- Umfragen (F-POLL); die Erinnerung legt der Worker-Job an (polls.create_poll_reminders)
     Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", ("PollCreated",), push=True, bell=True,
          digest=True, recipients=r.poll_new),
@@ -95,8 +97,10 @@ RULES: list[Rule] = [
     # ---- Moderation (F-CHAT-08); Mails ohne den gemeldeten Inhalt, nur Grund und Bereich
     Rule("report_new", "Neue Meldung", "Moderation", ("ReportCreated",), push=True, mail=True, bell=True,
          recipients=r.report_new),
-    Rule("report_escalated", "Meldung seit 48 h offen (Eskalation)", "Moderation", ("ReportEscalated",), push=True,
+    Rule("report_escalated", "Meldung seit 24 h offen (Eskalation)", "Moderation", ("ReportEscalated",), push=True,
          mail=True, bell=True, recipients=r.report_escalated),
+    Rule("image_pending", "Bild wartet auf Freigabe", "Moderation", ("ImagePending",), push=True, bell=True,
+         hint="Nur wenn der Verein Bilder erst nach Freigabe zeigt", recipients=r.image_pending),
     Rule("report_result", "Ergebnis meiner Meldung", "Moderation", ("ReportDecided",), bell=True,
          recipients=r.report_result),
     Rule("moderation_action", "Inhalt entfernt, Verwarnung oder Sperre", "Moderation",
@@ -115,6 +119,9 @@ RULES: list[Rule] = [
     # ---- Datenschutz (SPEC.md § 10, SPEC-v2 § 3.7)
     Rule("deletion_request", "Löschanfrage {member.a.gen} (Vereins-Admins)", "Verein", ("DeletionRequested",),
          mail=True, bell=True, recipients=r.deletion_request),
+    # Fehler melden (Diagnose § 3.3): Inhalt nur in der Verwaltung, die Glocke nennt Person und Kennung
+    Rule("problem_report", "Fehlerbericht {member.a.gen} (Vereins-Admins)", "Verein", ("ProblemReported",),
+         bell=True, recipients=r.problem_report),
     Rule("data_export_ready", "Datenexport bereit", "Verein", ("DataExportReady",), bell=True,
          recipients=r.data_export_ready),
 ]

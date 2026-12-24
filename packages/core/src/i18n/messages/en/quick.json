@@ -1,0 +1,36 @@
+{
+  "title": "Quick search",
+  "open": "Search",
+  "keyApple": "⌘K",
+  "keyOther": "Ctrl+K",
+  "placeholder": "{member}, {event}, {group} or page",
+  "hint": "↑ ↓ to choose, Enter to open, Escape to close",
+  "results": "Results",
+  "count": {
+    "one": "{count} result",
+    "other": "{count} results"
+  },
+  "none": "Nothing found",
+  "noneHint": "Nothing found. Try another term, for example just part of a word.",
+  "searching": "searching …",
+  "offline": "No connection: searching this device only.",
+  "failed": "Searching the server failed: only this device was searched.",
+  "all": "All results for “{q}”",
+  "external": "opens {host}",
+  "by": "{name}, {day}",
+  "page": {
+    "today": "Today",
+    "displayWords": "Light, dark, minimalist, easy to read, font"
+  },
+  "kind": {
+    "page": "Pages",
+    "app": "Apps",
+    "club": "From the club",
+    "admin": "Administration",
+    "message": "Messages",
+    "news": "News",
+    "ride": "Rides",
+    "file": "Files",
+    "server": "More in the club"
+  }
+}

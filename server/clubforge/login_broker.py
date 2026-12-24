@@ -17,7 +17,7 @@ import secrets
 import time
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
@@ -33,14 +33,16 @@ from . import keys
 from .auth import (
     IDT_COOKIE,
     OIDC_COOKIE,
-    SESSION_COOKIE,
     NativeSessionOut,
     Principal,
     _hash,
     _local_path,
+    account_state,
+    client_info,
     create_session,
     issue_access_token,
     oidc,
+    set_session_cookie,
 )
 from .config import settings
 from .db import tx
@@ -61,7 +63,7 @@ ID_TOKEN_LEEWAY_S = 60
 # Codes, die die App kennt (apps/mobile/src/auth/messages.ts); nur der Code steht in einer URL, nie Freitext
 LOGIN_ERRORS = frozenset({
     "not_member", "member_conflict", "identity_conflict", "email_not_verified", "invalid_state", "oidc_error",
-    "token_exchange_failed", "invalid_id_token", "server_unavailable", "app_blocked", "domain_not_allowed",
+    "token_exchange_failed", "invalid_id_token", "server_unavailable", "domain_not_allowed",
     "claim_missing", "identity_taken", "method_unavailable", "link_expired", "token_reused",
 })
 
@@ -199,6 +201,23 @@ def methods() -> list[dict]:
             for p in load_providers() if p.enabled and p.available]
 
 
+SOCIAL_TEMPLATES = frozenset({"google", "microsoft"})
+# auch über die Vorlage „generic“
+SOCIAL_HOSTS = frozenset({"accounts.google.com", "login.microsoftonline.com", "login.microsoftonline.us",
+                          "sts.windows.net", "login.live.com", "www.facebook.com", "facebook.com",
+                          "www.linkedin.com", "linkedin.com", "www.amazon.com", "api.amazon.com"})
+
+
+def mail_required(providers: list[ProviderCfg]) -> bool:
+    """Wer Google, Microsoft oder über „generic“ ein anderes soziales Konto (`SOCIAL_HOSTS`) anbietet, muss auch den
+    Link per Mail anbieten: Apple verlangt daneben einen gleichwertigen Weg (App Store 4.8), und nicht jedes
+    Mitglied hat ein solches Konto."""
+    return any(p.enabled and p.available and p.type == "oidc"
+               and (p.template in SOCIAL_TEMPLATES
+                    or (urlsplit(p.issuer or "").hostname or "").rstrip(".") in SOCIAL_HOSTS)
+               for p in providers)
+
+
 def redirect_uri(p: ProviderCfg) -> str:
     # Zitadel kennt seit jeher /api/v1/auth/callback (deploy/zitadel/bootstrap.py), alle anderen je Weg eine eigene
     if p.template == "zitadel":
@@ -308,8 +327,6 @@ def resolve_member(p: ProviderCfg, claims: dict) -> UUID:
                               "Für dieses Mitglied ist schon eine andere Anmeldung hinterlegt")
         if problem is None:
             m = rows[0]
-            if m.blocked:  # App-Sperre (F-CHAT-08 AK6, F-ADM-05), unabhängig vom Status
-                raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
             conn.execute(text("SELECT cf_link_identity(:p, :s, :m, :e, 'login')"),
                          {"p": p.id, "s": sub, "m": m.id, "e": email or None})
             return m.id
@@ -375,16 +392,11 @@ def web_session_response(member_id: UUID, request: Request, target: str, *, stat
                          idt: str | None = None) -> Response:
     _, raw = create_session(member_id, "web", device=request.headers.get("user-agent", "")[:200], platform="web")
     resp = RedirectResponse(target if _local_path(target) else "/", status_code=status)
-    set_session_cookie(resp, raw, idt)
-    return resp
-
-
-def set_session_cookie(resp: Response, raw: str, idt: str | None = None) -> None:
-    resp.set_cookie(SESSION_COOKIE, raw, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
-                    samesite="lax", path="/")
+    set_session_cookie(resp, raw)
     if idt:
         resp.set_cookie(IDT_COOKIE, idt, max_age=settings.session_max_days * 86400, httponly=True, secure=True,
                         samesite="lax", path="/api/v1/auth")
+    return resp
 
 
 def issue_grant(member_id: UUID, client: Client, method: str) -> str:
@@ -589,22 +601,26 @@ class RedeemIn(BaseModel):
     device_name: str | None = Field(default=None, max_length=200)
     platform: str | None = Field(default=None, max_length=40)
     app_version: str | None = Field(default=None, max_length=40)
+    os_major: Any = None
 
 
 def native_session_out(member_id: UUID, body: "RedeemIn | object") -> NativeSessionOut:
-    sid, raw = create_session(member_id, "native", getattr(body, "device_name", None),
-                              getattr(body, "platform", None), getattr(body, "app_version", None))
-    t, exp = issue_access_token(Principal(member_id, sid))
+    info = client_info(*(getattr(body, k, None) for k in ("app_version", "platform", "os_major")))
+    sid, raw = create_session(member_id, "native", getattr(body, "device_name", None), **info)
+    with tx() as conn:
+        m = conn.execute(text("SELECT app_deletion_at, app_blocked_at FROM member WHERE id = :m"),
+                         {"m": member_id}).one()
+    p = Principal(member_id, sid, m.app_deletion_at, m.app_blocked_at is not None)
+    t, exp = issue_access_token(p)
     return NativeSessionOut(token=t, expires_at=exp, member_id=str(member_id), endpoint=settings.sync_url,
-                            refresh_token=raw)
+                            refresh_token=raw, **account_state(p))
 
 
 def check_member_may_login(conn: Connection, member_id: UUID) -> None:
-    m = conn.execute(text("SELECT status, app_blocked_at FROM member WHERE id = :m"), {"m": member_id}).one_or_none()
+    """Auch gesperrte Mitglieder: Ihre Sitzung taugt nur dazu, das App-Konto zu löschen (`auth.current`)."""
+    m = conn.execute(text("SELECT status FROM member WHERE id = :m"), {"m": member_id}).one_or_none()
     if m is None or m.status != "active":
         raise Problem(403, "not_member", "Mitgliedschaft nicht aktiv")
-    if m.app_blocked_at is not None:
-        raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
 
 
 @router.post("/native/redeem")

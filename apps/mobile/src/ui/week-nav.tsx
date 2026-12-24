@@ -4,7 +4,7 @@
  * dem eine ganze Woche wählbar ist, ← → und T, Wischen mit zwei Fingern. Nach vorn bis +12 Monate (Sync-Fenster,
  * SPEC-v2 § 2.3), zurück bis −30 Tage und online bis zum frühesten Termin (archive.ts).
  */
-import { addDays, addMonths, dateLocale, fmtMonth, isMyOccurrence, isoWeek, localDate, mondayOf, monthGrid, monthsBetween, weeksBetween } from '@clubforge/core';
+import { addDays, addMonths, dateLocale, fmtMonth, isoWeek, localDate, mondayOf, monthGrid, monthsBetween, weeksBetween } from '@clubforge/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import { useCalm } from '../display';
 import { useCalendarRange, useEarliestDay } from '../archive';
 import { dayColors, type UpcomingRow } from '../data';
 import { useI18n } from '../i18n';
+import type { OccurrenceFilter } from './calendar/parts';
 import { dayParts } from './dates';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, X } from './icons';
@@ -156,6 +157,7 @@ export function WeekStrip({
               accessibilityRole="button"
               accessibilityLabel={label}
               accessibilityState={{ selected: active, disabled: past }}
+              aria-pressed={active} // wie die Tageszellen im Monat (calendar/month.tsx)
               disabled={past || o !== offset}
               onPress={() => onDay(key)}
               style={(s) => [
@@ -234,7 +236,7 @@ function MonthSheetGrid({
   ym,
   todayKey,
   week,
-  mine,
+  match,
   onYm,
   onPickDay,
   onPickWeek,
@@ -245,7 +247,7 @@ function MonthSheetGrid({
   todayKey: string;
   /** Montag der gezeigten Woche: ihre Zeile ist markiert */
   week: string;
-  mine: boolean;
+  match: OccurrenceFilter;
   onYm: (ym: string) => void;
   onPickDay?: (key: string) => void;
   onPickWeek?: (monday: string) => void;
@@ -265,7 +267,7 @@ function MonthSheetGrid({
   const first = calendarStart(todayKey, useEarliestDay());
   const last = addDays(todayKey, 365);
   const q = useCalendarRange(dayStartIso(grid[0]), dayStartIso(addDays(grid[grid.length - 1], 1)));
-  const days = useMemo(() => byDay(mine ? q.data.filter(isMyOccurrence) : q.data), [q.data, mine]);
+  const days = useMemo(() => byDay(match ? q.data.filter(match) : q.data), [q.data, match]);
   const weekdays = grid.slice(0, 7).map((k) => dayParts(`${k}T12:00:00.000Z`, fmtLocale).weekdayShort);
   // Zeilen bzw. Tage sind Tippflächen: mindestens 44 px hoch (NF-A11Y-01), die Markierung des Tages bleibt klein
   const cell = 44;
@@ -343,6 +345,7 @@ function MonthSheetGrid({
               accessibilityRole="button"
               accessibilityLabel={tr('calendar.weekNav.weekOf', { week: isoWeek(monday).week })}
               accessibilityState={{ selected: shown, disabled: outside }}
+              aria-pressed={shown}
               disabled={outside}
               onPress={() => onPickWeek(monday)}
               style={(s) => [...rowStyle, (s as { hovered?: boolean }).hovered && !shown && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
@@ -363,7 +366,7 @@ function MonthSheetGrid({
 }
 
 /** Blatt zum Springen (Handy): Monat mit Kalenderwochen und Abkürzungen. Die Wahl schließt das Blatt. */
-export function JumpSheet({ todayKey, monday, mine, onPick, onClose }: { todayKey: string; monday: string; mine: boolean; onPick: (key: string) => void; onClose: () => void }) {
+export function JumpSheet({ todayKey, monday, match, onPick, onClose }: { todayKey: string; monday: string; match: OccurrenceFilter; onPick: (key: string) => void; onClose: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const insets = useSafeAreaInsets();
@@ -393,7 +396,7 @@ export function JumpSheet({ todayKey, monday, mine, onPick, onClose }: { todayKe
               <Chip key={c.key} testID={`jump-${c.key}`} label={c.label} onPress={() => onPick(c.to)} />
             ))}
           </View>
-          <MonthSheetGrid ym={ym} todayKey={todayKey} week={monday} mine={mine} onYm={setYm} onPickDay={onPick} />
+          <MonthSheetGrid ym={ym} todayKey={todayKey} week={monday} match={match} onYm={setYm} onPickDay={onPick} />
         </ScrollView>
       </View>
     </Modal>
@@ -403,11 +406,11 @@ export function JumpSheet({ todayKey, monday, mine, onPick, onClose }: { todayKe
 // ------------------------------------------------------------------------------------------------- Desktop
 
 /** Monatsblatt der Seitenleiste: folgt der gezeigten Woche, eine Zeile wählt ihre Woche. */
-export function MiniMonth({ todayKey, monday, mine, onPickWeek }: { todayKey: string; monday: string; mine: boolean; onPickWeek: (monday: string) => void }) {
+export function MiniMonth({ todayKey, monday, match, onPickWeek }: { todayKey: string; monday: string; match: OccurrenceFilter; onPickWeek: (monday: string) => void }) {
   const [ym, setYm] = useState(weekMonth(monday));
   useEffect(() => setYm(weekMonth(monday)), [monday]);
   const calm = useCalm();
-  return <MonthSheetGrid compact plain={calm} ym={ym} todayKey={todayKey} week={monday} mine={mine} onYm={setYm} onPickWeek={onPickWeek} />;
+  return <MonthSheetGrid compact plain={calm} ym={ym} todayKey={todayKey} week={monday} match={match} onYm={setYm} onPickWeek={onPickWeek} />;
 }
 
 /**
@@ -422,6 +425,8 @@ export function useWeekKeys(target: { current: unknown }, step: (dir: -1 | 1) =>
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (e.ctrlKey || e.metaKey || e.altKey || el?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? '')) return;
+      // Über dem Kalender liegt ein Dialog (Schnellsuche, Sprungblatt): die Woche dahinter bleibt stehen
+      if (el?.closest?.('[aria-modal="true"]')) return;
       if (e.key === 'ArrowLeft') latest.current.step(-1);
       else if (e.key === 'ArrowRight') latest.current.step(1);
       else if (e.key === 't' || e.key === 'T') latest.current.today();

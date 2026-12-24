@@ -1,0 +1,585 @@
+{
+ "hinweis": "Eingefroren mit Version 1: nur ergänzen, nie ändern oder löschen (Entwurf § 9).",
+ "hello": {
+  "clubforge": "plugin",
+  "type": "hello",
+  "versions": [
+   1
+  ],
+  "nonce": "00112233445566778899aabbccddeeff"
+ },
+ "calls": [
+  {
+   "method": "context.get",
+   "params": {},
+   "result": {
+    "plugin": {
+     "id": "beispiel",
+     "version": "1.0.0"
+    },
+    "locale": "de",
+    "theme": {
+     "dark": false,
+     "colors": {
+      "bg": "#f4f7fa",
+      "surface": "#ffffff",
+      "text": "#0f1e2e",
+      "muted": "#5a6b7d",
+      "border": "#c9d5e1",
+      "primary": "#0a5ca8",
+      "onPrimary": "#ffffff",
+      "danger": "#b3261e"
+     }
+    },
+    "page": "start",
+    "slot": "event.section",
+    "viewport": {
+     "width": 390,
+     "height": 600
+    },
+    "subject": {
+     "type": "occurrence",
+     "id": "0192f0c1-0000-7000-8000-000000000003"
+    },
+    "target": "0192f0c1-0000-7000-8000-000000000009",
+    "settings": {
+     "saison": 2027
+    }
+   }
+  },
+  {
+   "method": "identity.token",
+   "params": {},
+   "result": {
+    "token": "e30.e30.x",
+    "expires_at": "2026-12-22T18:00:00.000Z"
+   }
+  },
+  {
+   "method": "records.list",
+   "params": {
+    "collection": "groesse",
+    "mine": true,
+    "limit": 50
+   },
+   "result": {
+    "records": [
+     {
+      "id": "0192f0c1-0000-7000-8000-000000000001",
+      "collection": "groesse",
+      "owner": {
+       "type": "member",
+       "id": "0192f0c1-0000-7000-8000-000000000002"
+      },
+      "author": "0192f0c1-0000-7000-8000-000000000002",
+      "mine": true,
+      "data": {
+       "size": "M"
+      },
+      "version": 1,
+      "created_at": "2026-12-22T18:00:00.000Z",
+      "updated_at": "2026-12-22T18:00:00.000Z"
+     }
+    ],
+    "next_cursor": null
+   }
+  },
+  {
+   "method": "records.get",
+   "params": {
+    "collection": "groesse",
+    "id": "0192f0c1-0000-7000-8000-000000000001"
+   },
+   "result": {
+    "id": "0192f0c1-0000-7000-8000-000000000001",
+    "collection": "groesse",
+    "owner": {
+     "type": "member",
+     "id": "0192f0c1-0000-7000-8000-000000000002"
+    },
+    "author": "0192f0c1-0000-7000-8000-000000000002",
+    "mine": true,
+    "data": {
+     "size": "M"
+    },
+    "version": 1,
+    "created_at": "2026-12-22T18:00:00.000Z",
+    "updated_at": "2026-12-22T18:00:00.000Z"
+   }
+  },
+  {
+   "method": "records.get",
+   "params": {
+    "collection": "groesse",
+    "id": "0192f0c1-0000-7000-8000-000000000001"
+   },
+   "result": {
+    "id": "0192f0c1-0000-7000-8000-000000000001",
+    "collection": "groesse",
+    "owner": {
+     "type": "member",
+     "id": null
+    },
+    "author": null,
+    "mine": null,
+    "data": {
+     "size": "M",
+     "fuer": null
+    },
+    "version": 1,
+    "created_at": "2026-12-22T18:00:00.000Z",
+    "updated_at": "2026-12-22T18:00:00.000Z"
+   }
+  },
+  {
+   "method": "records.put",
+   "params": {
+    "collection": "groesse",
+    "owner": {
+     "type": "club"
+    },
+    "data": {
+     "size": "M"
+    },
+    "id": "0192f0c1-0000-7000-8000-000000000001",
+    "version": 1
+   },
+   "result": {
+    "id": "0192f0c1-0000-7000-8000-000000000001",
+    "collection": "groesse",
+    "owner": {
+     "type": "member",
+     "id": "0192f0c1-0000-7000-8000-000000000002"
+    },
+    "author": "0192f0c1-0000-7000-8000-000000000002",
+    "mine": true,
+    "data": {
+     "size": "M"
+    },
+    "version": 2,
+    "created_at": "2026-12-22T18:00:00.000Z",
+    "updated_at": "2026-12-22T18:00:00.000Z"
+   }
+  },
+  {
+   "method": "records.delete",
+   "params": {
+    "collection": "groesse",
+    "id": "0192f0c1-0000-7000-8000-000000000001",
+    "version": 2
+   },
+   "result": {}
+  },
+  {
+   "method": "events.list",
+   "params": {
+    "from": "2026-12-22T18:00:00.000Z",
+    "to": "2026-12-22T18:00:00.000Z"
+   },
+   "result": {
+    "occurrences": [
+     {
+      "id": "0192f0c1-0000-7000-8000-000000000003",
+      "event_id": "0192f0c1-0000-7000-8000-000000000004",
+      "title": "Lauftraining",
+      "start_at": "2026-12-22T18:00:00.000Z",
+      "end_at": "2026-12-22T18:00:00.000Z",
+      "all_day": false,
+      "location": null,
+      "cancelled_at": null,
+      "cancel_reason": null,
+      "rudel_ids": [
+       "0192f0c1-0000-7000-8000-000000000005"
+      ],
+      "capacity": 20,
+      "going": 7,
+      "maybe": 1,
+      "waitlist": 0
+     }
+    ],
+    "next_cursor": null
+   }
+  },
+  {
+   "method": "members.search",
+   "params": {
+    "query": "Mia",
+    "limit": 10
+   },
+   "result": {
+    "members": [
+     {
+      "person": "0192f0c1-0000-7000-8000-000000000002",
+      "display_name": "Mia Mitglied"
+     }
+    ]
+   }
+  },
+  {
+   "method": "groups.list",
+   "params": {},
+   "result": {
+    "groups": [
+     {
+      "id": "0192f0c1-0000-7000-8000-000000000005",
+      "name": "Laufen"
+     }
+    ]
+   }
+  },
+  {
+   "method": "stats.series",
+   "params": {
+    "period": "month",
+    "from": "2026-11",
+    "to": "2026-11"
+   },
+   "result": {
+    "attendance": false,
+    "members": 64,
+    "rows": [
+     {
+      "event_id": "0192f0c1-0000-7000-8000-000000000004",
+      "title": "Lauftraining",
+      "rudel_ids": [
+       "0192f0c1-0000-7000-8000-000000000005"
+      ],
+      "period": "2026-11",
+      "occurrences": 4,
+      "cancelled": 1,
+      "going": 31,
+      "people": 10,
+      "declined_late": null,
+      "attended": null,
+      "occupancy": 80,
+      "decline_rate": 20,
+      "attendance_rate": null,
+      "lead_going": 6,
+      "lead_declined": 1
+     }
+    ],
+    "totals": [
+     {
+      "period": "2026-11",
+      "occurrences": 4,
+      "cancelled": 1,
+      "going": 31,
+      "people": 10,
+      "declined_late": null,
+      "attended": null,
+      "occupancy": 80,
+      "decline_rate": 20,
+      "attendance_rate": null,
+      "lead_going": 6,
+      "lead_declined": 1,
+      "omitted": 2
+     }
+    ]
+   }
+  },
+  {
+   "method": "stats.commitments",
+   "params": {
+    "from": "2026-12-22T18:00:00.000Z",
+    "to": "2026-12-22T18:00:00.000Z"
+   },
+   "result": {
+    "rows": [
+     {
+      "person": "0192f0c1-0000-7000-8000-000000000002",
+      "occurrence_id": "0192f0c1-0000-7000-8000-000000000003",
+      "event_id": "0192f0c1-0000-7000-8000-000000000004",
+      "status": "declined",
+      "previous": "going",
+      "at": "2026-12-22T18:00:00.000Z"
+     }
+    ],
+    "next_cursor": null,
+    "restricted": 1
+   }
+  },
+  {
+   "method": "act.run",
+   "params": {
+    "command": "commitment.set",
+    "payload": {
+     "occurrence_id": "0192f0c1-0000-7000-8000-000000000003",
+     "status": "going"
+    },
+    "key": "0192f0c1-0000-7000-8000-000000000006"
+   },
+   "result": {
+    "result": {
+     "status": "going"
+    }
+   }
+  },
+  {
+   "method": "ui.toast",
+   "params": {
+    "text": "Gespeichert",
+    "kind": "success"
+   },
+   "result": {}
+  },
+  {
+   "method": "ui.resize",
+   "params": {
+    "height": 640
+   },
+   "result": {}
+  },
+  {
+   "method": "ui.navigate",
+   "params": {
+    "path": "/termin/0192f0c1-0000-7000-8000-000000000003"
+   },
+   "result": {}
+  },
+  {
+   "method": "ui.openExternal",
+   "params": {
+    "url": "https://example.org/formular?x=1"
+   },
+   "result": {}
+  },
+  {
+   "method": "access.token",
+   "params": {},
+   "result": {
+    "token": "e30.e30.x",
+    "expires_at": "2026-12-22T18:00:00.000Z"
+   }
+  }
+ ],
+ "rejected": [
+  {
+   "code": "unknown_method",
+   "method": "db.query",
+   "params": {}
+  },
+  {
+   "code": "unknown_method",
+   "method": "toString",
+   "params": {}
+  },
+  {
+   "code": "unknown_method",
+   "method": [
+    "context.get"
+   ],
+   "params": {}
+  },
+  {
+   "code": "invalid_params",
+   "method": "records.list",
+   "params": {
+    "collection": "groesse",
+    "limit": 100000
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "records.list",
+   "params": {
+    "collection": "../andere"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "records.list",
+   "params": {
+    "collection": "groesse",
+    "namespace": "andere"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "context.get",
+   "params": null
+  },
+  {
+   "code": "invalid_params",
+   "method": "act.run",
+   "params": {
+    "command": "config.set",
+    "payload": {}
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "act.run",
+   "params": {
+    "command": "commitment.set",
+    "payload": {},
+    "title": "Eigener Dialogtext"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "//example.org/x"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/\\example.org"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.openExternal",
+   "params": {
+    "url": "http://example.org/"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.openExternal",
+   "params": {
+    "url": "https://example.org@evil.example/"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.openExternal",
+   "params": {
+    "url": "javascript:alert(1)"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.resize",
+   "params": {
+    "height": 1000000000.0
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/.//example.org"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/./plugins/a/1.0.0/index.html"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/termin//x"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/termin/../plugins/a"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/plugins/a/1.0.0/index.html"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/Plugins/a"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/plugins?x"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/plugins"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/api/v1/me"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "ui.navigate",
+   "params": {
+    "path": "/termin?next=//example.org"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "stats.series",
+   "params": {
+    "period": "month",
+    "from": "2026-11-05T00:00:00.000Z",
+    "to": "2026-12-05T00:00:00.000Z"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "stats.series",
+   "params": {
+    "period": "month",
+    "from": "2026-11-05",
+    "to": "2026-12-05"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "stats.series",
+   "params": {
+    "period": "month",
+    "from": "2026-13",
+    "to": "2026-13"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "stats.series",
+   "params": {
+    "period": "month",
+    "from": "2026-Q5",
+    "to": "2026-Q5"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "stats.series",
+   "params": {
+    "period": "week",
+    "from": "2026-10",
+    "to": "2026-10"
+   }
+  },
+  {
+   "code": "invalid_params",
+   "method": "stats.series",
+   "params": {
+    "period": "month",
+    "from": "2026-W42",
+    "to": "2026-W42"
+   }
+  }
+ ]
+}

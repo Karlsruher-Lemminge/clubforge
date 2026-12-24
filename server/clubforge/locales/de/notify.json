@@ -28,7 +28,7 @@
   "status_declined": "Nicht dabei",
   "status_waitlist": "Warteliste",
   "commitment_removed": "Zusage entfernt",
-  "commitment_removed_body": "{title}, {when}: Ein ausgetretenes Mitglied ist nicht mehr angemeldet (war „{status}“).",
+  "commitment_removed_body": "{title}, {when}: Ein Mitglied hat die App verlassen und ist nicht mehr angemeldet (war „{status}“).",
   "responsible": "Du bist als Verantwortliche:r eingetragen",
   "new_event": "Neuer Termin",
   "new_series": "Neue Terminserie",
@@ -83,7 +83,9 @@
   "group_named": "{group} {name}",
   "report_line": "{reason} · {where}",
   "report_new": "Neue Meldung",
-  "report_open": "Meldung seit 48 Stunden offen",
+  "report_open": "Meldung seit 24 Stunden offen",
+  "image_pending": "Bild wartet auf Freigabe",
+  "image_pending_by": "von {author}",
   "report_result": "Ergebnis deiner Meldung",
   "outcome_removed": "Inhalt entfernt",
   "outcome_violation": "Verstoß festgestellt",
@@ -126,6 +128,8 @@
   "a_member": "Ein Mitglied",
   "deletion_body": "{name} bittet darum, Konto und Daten zu löschen",
   "deletion_messages": " – auch die Inhalte der eigenen Nachrichten.",
+  "problem_report": "Fehlerbericht",
+  "problem_report_body": "Ein Mitglied hat einen Fehler gemeldet (Kennung {ref}).",
   "export_ready": "Datenexport bereit",
   "export_body": "Dein Export liegt 48 Stunden zum Herunterladen bereit.",
   "reminder": "Erinnerung: {title}",
@@ -138,5 +142,7 @@
   "preview_video": "🎬 Video",
   "preview_videos": "🎬 {count} Videos",
   "preview_file": "📎 Datei",
-  "preview_files": "📎 {count} Anhänge"
+  "preview_files": "📎 {count} Anhänge",
+  "plugin_token": "Zugang des Plugins {name} läuft ab",
+  "plugin_token_body": "Bitte bis {when} in der Verwaltung ein neues Token erzeugen."
 }

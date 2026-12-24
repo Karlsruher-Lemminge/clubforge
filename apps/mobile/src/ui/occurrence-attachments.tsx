@@ -30,7 +30,7 @@ import { openUrl } from '../files';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
-import { AttachButton, ImageGallery, Photo, RouteProfile, StagedList } from './attachments';
+import { AttachButton, ImageGallery, ImageRemoveRow, Photo, RouteProfile, StagedList } from './attachments';
 import { FAMILY, FS } from './fonts';
 import { FileText, RouteIcon } from './icons';
 import { Button, Card, Tag, Text, TextField } from './kit';
@@ -290,16 +290,7 @@ export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occu
           ))}
         </View>
       ) : null}
-      {canEdit
-        ? images.map((i) => (
-            <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>
-                {i.name}
-              </Text>
-              <RemoveButton att={i} onError={() => undefined} testID="attachment-remove-image" />
-            </View>
-          ))
-        : null}
+      {canEdit ? images.map((i) => <ImageRemoveRow key={i.id} att={i} />) : null}
       {data.length === 0 && !calm ? <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('attachments.empty')}</Text> : null}
       <StagedList uploads={uploads} original />
       {canEdit && waiting.some((i) => i.original !== undefined) ? (

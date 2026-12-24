@@ -1,6 +1,6 @@
 [project]
 name = "clubforge-server"
-version = "0.7.0"
+version = "0.8.0"
 description = "Clubforge – Server"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.13,<3.14"
@@ -14,6 +14,8 @@ dependencies = [
   "pyjwt[crypto]>=2.10,<3",
   "cryptography>=50,<51",
   "httpx>=0.28,<1",
+  # HTTP/2 für APNs (Push-Gateway, pushgw/apns.py)
+  "h2>=4.3,<5",
   "python-dateutil>=2.9,<3",
   "faker>=37,<38",
   "icalendar>=6.3,<7",
@@ -40,7 +42,9 @@ package = true
 # Wie minimumReleaseAge in pnpm-workspace.yaml: keine Versionen, die jünger als eine Woche sind. Gilt hier für die
 # Pakete, die tokenizers (semantische Suche) nachzieht und die beim Sperren erst Tage alt waren; beim nächsten bewussten
 # Update prüfen und anheben.
-constraint-dependencies = ["huggingface-hub<2.3", "httpx2<2.14", "httpcore2<2.14", "filelock<4.3"]
+constraint-dependencies = ["huggingface-hub<2.3", "httpx2<2.14", "httpcore2<2.14", "filelock<4.3",
+                          # von h2 (Push-Gateway) nachgezogen, 6.2 war beim Sperren zwei Tage alt
+                          "hyperframe<6.2"]
 
 [build-system]
 requires = ["hatchling>=1.27"]

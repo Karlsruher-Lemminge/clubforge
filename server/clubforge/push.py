@@ -56,6 +56,12 @@ def gateway_host(gateway: str | None = None) -> str | None:
         return None
 
 
+def via_gateway(url: str) -> bool:
+    """Hängt das Abo am Push-Gateway (App, Desktop)? Alle anderen sind Browser."""
+    host = gateway_host()
+    return host is not None and (urlsplit(url).hostname or "").lower() == host
+
+
 def endpoint_allowed(url: str, extra: frozenset[str] | None = None, gateway: str | None = None) -> bool:
     """Darf der Server an diese Adresse POSTen? Nur bekannte Push-Dienste und das eigene Push-Gateway per https (Port
     443). `gateway` ersetzt in Tests `CF_PUSH_GATEWAY`."""
@@ -176,10 +182,13 @@ def _http() -> requests.Session:
     return _session
 
 
-def topic_for(tag: str) -> str:
-    """Topic-Header (RFC 8030 § 5.4): höchstens 32 Zeichen aus dem base64url-Alphabet; gleiche Unterhaltung = gleicher
-    Wert, damit der Push-Dienst eine noch nicht ausgelieferte ältere Nachricht ersetzt."""
-    return base64.urlsafe_b64encode(hashlib.sha256(tag.encode()).digest()).decode().rstrip("=")[:32]
+def topic_for(auth: str, tag: str) -> str:
+    """Topic-Header (RFC 8030 § 5.4): höchstens 32 Zeichen aus dem base64url-Alphabet; gleiche Unterhaltung auf
+    demselben Gerät = gleicher Wert, damit der Push-Dienst eine noch nicht ausgelieferte ältere Nachricht ersetzt.
+
+    Das Auth-Geheimnis des Abos (`auth`) kennt nur das Gerät. Ohne es wäre der Wert bei allen Mitgliedern gleich, und
+    Push-Dienst oder Gateway könnten daran Gruppen erkennen."""
+    return base64.urlsafe_b64encode(hashlib.sha256(f"{auth}/{tag}".encode()).digest()).decode().rstrip("=")[:32]
 
 
 def vapid_signer(key=None) -> Vapid02:

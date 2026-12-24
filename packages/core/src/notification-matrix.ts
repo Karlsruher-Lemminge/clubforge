@@ -58,10 +58,12 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('rudel_join_decided', 'group', 'PG'),
   row('maintenance_announced', 'club', 'G', true),
   row('integration_notice', 'club', 'PG', true),
+  row('plugin_token_expiring', 'club', 'G'),
   row('poll_new', 'polls', 'PG'),
   row('poll_reminder', 'polls', 'PG'),
   row('report_new', 'moderation', 'PMG', true),
   row('report_escalated', 'moderation', 'PMG', true),
+  row('image_pending', 'moderation', 'PG', true),
   row('report_result', 'moderation', 'G'),
   row('moderation_action', 'moderation', 'PMG'),
   row('news_new', 'news', 'PG'),
@@ -69,6 +71,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('news_not_published', 'news', 'G'),
   row('sync_conflict', 'club', 'MG'),
   row('deletion_request', 'club', 'MG'),
+  row('problem_report', 'club', 'G'),
   row('data_export_ready', 'club', 'G'),
 ];
 

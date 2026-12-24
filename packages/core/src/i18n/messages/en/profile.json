@@ -16,7 +16,7 @@
   "exportOpenHint": "Everything the app has stored about you, as a ZIP file.",
   "privacyHint": "Which data the club processes in the app and which rights you have.",
   "deleteOpen": "Delete account and data",
-  "deleteOpenHint": "How deletion works through the club; a request to the admins.",
+  "deleteOpenHint": "Delete it yourself, or ask the club to do it.",
   "intro": "See the introduction again",
   "introHint": "Display name, joining, notifications, email digest, and calendar in a few steps.",
   "aboutOpen": "About the app",
@@ -150,9 +150,10 @@
     "licenseTitle": "License and source",
     "license": "clubforge is free software under the {license}. If you run a server, you may change it and you must provide the source of your version.",
     "source": "View source",
-    "sourceSoon": "Source will be published with the pilot.",
     "site": "Project website",
-    "poweredBy": "Runs on clubforge."
+    "poweredBy": "Runs on clubforge.",
+    "legalTitle": "Legal and help for the app",
+    "legalBody": "These pages come from the publisher of the app. Your club is responsible for the data in the club."
   },
   "devices": {
     "title": "Devices",
@@ -181,7 +182,18 @@
     "installSafari": "In Safari, choose “Add to Dock…” from the File menu. The app then opens in its own window, starts without a connection and can receive push notifications.",
     "thisApp": "This desktop app",
     "autostart": "Start with the system",
-    "autostartHelp": "Notifications only arrive while clubforge is running. Closing the window keeps the app running in the background; quit it from the icon in the menu bar or taskbar."
+    "autostartHelp": "Notifications only arrive while clubforge is running. Closing the window keeps the app running in the background; quit it from the icon in the menu bar or taskbar.",
+    "app": {
+      "on": "Push is enabled on this device.",
+      "off": "Push is disabled on this device.",
+      "denied": "Notifications are not allowed for this app. Allow them in the system settings, then turn push on here.",
+      "failed": "Push could not be turned on. Check your connection and try again.",
+      "enable": "Turn on push on this device",
+      "disable": "Turn off push on this device",
+      "openHint": "Turn on push on this device and manage your devices.",
+      "listHint": "See which devices get push notifications.",
+      "listSubtitle": "These devices get push notifications. You set email and the bell under Notifications."
+    }
   },
   "export": {
     "title": "My data",
@@ -217,7 +229,6 @@
     "withdrawn": "withdrawn"
   },
   "delete": {
-    "how": "How it works",
     "body1": "Your account belongs to your membership in the club. It is deleted when the club removes you: access ends immediately, and after 30 days your name, profile, addresses, settings, groups, future RSVPs and rides, and the sign-in account are removed. Messages stay, without your name.",
     "body2": "The request below tells the club admins. You can download your data first.",
     "more": "More about this",
@@ -317,7 +328,7 @@
     "choiceTitle": "How should the app look?",
     "choiceBody": "There are four looks to choose from. Your choice only applies on this device.",
     "choiceConfirm": "Continue",
-    "choiceLater": "You can change this any time under Profile › Display.",
+    "choiceLater": "You can change this any time under Me › Display.",
     "calmReadable": "Minimal and easy to read",
     "calmReadableDesc": "The minimal layout with a larger, clear font and more contrast."
   },

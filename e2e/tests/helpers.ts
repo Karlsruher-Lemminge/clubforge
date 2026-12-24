@@ -24,7 +24,7 @@ export async function login(page: Page, persona: Persona) {
   await page.getByTestId('login-zitadel').click();
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
-    if (await page.getByTestId('calendar').isVisible().catch(() => false)) return;
+    if (await page.getByTestId('home').isVisible().catch(() => false)) return;
     // Darstellung beim ersten Start (F-DAR-04): „Standard“ bestätigen; die gespeicherte Sitzung enthält die Wahl
     if (await keepStandardDisplay(page)) continue;
     const name = page.getByRole('textbox', { name: 'Loginname' });
@@ -34,7 +34,7 @@ export async function login(page: Page, persona: Persona) {
       if (!(await name.fill(PERSONAS[persona], { timeout: 5000 }).then(() => true, () => false))) continue;
       await page.getByRole('button', { name: 'Weiter', exact: true }).click({ timeout: 5000 }).catch(() => undefined);
     } else if (await pw.isVisible().catch(() => false)) {
-      await pw.fill(process.env.CF_TEST_PASSWORD!);
+      if (!(await pw.fill(process.env.CF_TEST_PASSWORD!, { timeout: 5000 }).then(() => true, () => false))) continue;
       await page.getByRole('button', { name: 'Weiter', exact: true }).click({ timeout: 5000 }).catch(() => undefined);
     } else {
       const skip = page.getByRole('button', { name: /Überspringen|Später|Skip/i });
@@ -114,7 +114,7 @@ export interface DeviceOptions {
   rootFontPx?: number;
 }
 
-/** Neuer Browserkontext mit gespeicherter Sitzung (leere lokale Datenbank). Wartet auf den Kalender. */
+/** Neuer Browserkontext mit gespeicherter Sitzung (leere lokale Datenbank). Wartet auf „Heute“ und wechselt in den Kalender. */
 export async function openApp(
   browser: Browser,
   persona: Persona,
@@ -148,10 +148,11 @@ export async function openApp(
   const page = await ctx.newPage();
   await page.goto('/');
   // Sitzungen aus älteren Läufen enthalten noch keine Wahl der Darstellung
-  await expect(page.getByTestId('calendar').or(page.getByTestId('display-choice'))).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('home').or(page.getByTestId('display-choice'))).toBeVisible({ timeout: 60_000 });
   await keepStandardDisplay(page);
-  await expect(page.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
   await synced(page);
+  await gotoCalendar(page);
   if (proxy) ctx.on('close', proxy.close);
   return { ctx, page, setOffline: proxy?.setOffline };
 }
@@ -235,6 +236,21 @@ export async function gotoCalendar(page: Page) {
   await expect(page.getByTestId('calendar')).toBeVisible();
 }
 
+export async function gotoHome(page: Page) {
+  await page.getByTestId('nav-heute').click();
+  await expect(page.getByTestId('home')).toBeVisible();
+}
+
+/** Gruppen, Mitglieder und Verwaltung: am Desktop in der Seitenleiste, am Handy und Tablet unter „Verein“. */
+export async function viaClub(page: Page, testId: string) {
+  const entry = page.locator(`[data-testid="${testId}"]:visible`);
+  if (!(await entry.count())) {
+    await page.getByTestId('nav-verein').click();
+    await expect(page.getByTestId('club-page')).toBeVisible();
+  }
+  await entry.click();
+}
+
 export async function openOccurrence(page: Page, id: string) {
   if (!(await page.getByTestId('calendar').isVisible().catch(() => false))) await gotoCalendar(page);
   await page.getByTestId(`occ-${id}`).click();
@@ -242,7 +258,7 @@ export async function openOccurrence(page: Page, id: string) {
 }
 
 export async function openChannel(page: Page, rudelName: string) {
-  await page.getByTestId('nav-rudel').click();
+  await viaClub(page, 'nav-rudel');
   await page.getByTestId('rudel-list').getByText(rudelName, { exact: true }).click();
   await expect(page.getByTestId('channel')).toBeVisible();
 }
@@ -388,4 +404,51 @@ export async function fillReportLimit(persona: Persona) {
 
 export async function clearReportLimit() {
   await ownerSql('DELETE FROM report WHERE comment = $1', [LIMIT_MARK]);
+}
+
+// ---------------------------------------------------------------- Anmelde-Mails (Mailpit)
+
+export const MAILPIT = process.env.CF_MAILPIT_URL ?? '';
+
+interface MailSummary {
+  ID: string;
+  Created: string;
+}
+
+/** Text der neuesten Anmelde-Mail an `to`, die nach `since` eingegangen ist. */
+export async function loginMail(to: string, since: number, timeout = 60_000): Promise<string> {
+  expect(MAILPIT, 'CF_MAILPIT_URL fehlt (Mailpit gehört zum Testsystem, deploy/compose.yaml)').not.toBe('');
+  const query = encodeURIComponent(`subject:"Dein Anmelde-Link" to:${to}`);
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const res = await fetch(`${MAILPIT}/api/v1/search?query=${query}`);
+    const { messages } = (await res.json()) as { messages: MailSummary[] };
+    const fresh = messages.find((m) => Date.parse(m.Created) >= since - 1000);
+    if (fresh) {
+      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh.ID}`)).json()) as { Text: string };
+      return msg.Text;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`Keine Anmelde-Mail an ${to} in Mailpit`);
+}
+
+/** Der Browser gehört ab jetzt einer anderen Person: Cookies ihrer gespeicherten Sitzung statt der bisherigen. */
+export async function swapSession(ctx: BrowserContext, persona: Persona) {
+  await ctx.clearCookies();
+  await ctx.addCookies((JSON.parse(fs.readFileSync(authFile(persona), 'utf8')) as { cookies: Parameters<BrowserContext['addCookies']>[0] }).cookies);
+}
+
+/**
+ * Hält die Frage nach dem Token fest, bis die gelieferte Funktion sie freigibt. Nach `swapSession` bemerkt so der Aufruf
+ * selbst den Personenwechsel; sonst lädt der Tab manchmal vorher neu, und seine Antwort fehlt.
+ */
+export async function holdToken(page: Page): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/v1/auth/token', async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
 }

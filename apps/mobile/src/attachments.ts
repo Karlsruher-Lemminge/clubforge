@@ -46,7 +46,9 @@ export interface AttachmentRow {
   sort: number;
   created_by: string;
   created_at: string;
-  /** Nur bei Videos; null: `attachment.add` ist noch nicht beim Server */
+  /** nicht `ok`: ausgeblendet; für andere ohne `name`, `mime` und Datei. NULL: lokal angelegt, noch nicht synchron */
+  review_state: 'ok' | 'reported' | 'pending' | null;
+  /** Nur bei Videos, auch wenn sie ausgeblendet sind; null: `attachment.add` ist noch nicht beim Server */
   video_status: VideoStatus | null;
   duration_ms: number | null;
   route_id: string | null;
@@ -73,6 +75,15 @@ export interface AttachmentRow {
   pending: number;
 }
 
+/** Für andere ausgeblendet: gemeldet oder noch nicht freigegeben (Migration 0061). */
+export const isHeld = (a: Pick<AttachmentRow, 'review_state'>): boolean => !!a.review_state && a.review_state !== 'ok';
+
+/**
+ * Was die hochladende Person erfährt: nur das Warten auf Freigabe. Eine Meldung nie, denn in einer Direktnachricht oder
+ * nach einer Blockade verriete sie, wer gemeldet hat (F-CHAT-08 AK3).
+ */
+export const isWaiting = (a: Pick<AttachmentRow, 'review_state'>): boolean => a.review_state === 'pending';
+
 export const useOwnerAttachments = (ownerType: AttachmentOwner, ownerId: string) => useQuery<AttachmentRow>(Q_ATTACHMENTS_OF_OWNER, [ownerType, ownerId]);
 
 /** Anhänge von Termin und Event; eigene Strecken des Termins ersetzen die des Events (F-EVT-10). */
@@ -83,7 +94,7 @@ export function useOccurrenceAttachments(occurrenceId: string, eventId: string) 
 }
 
 const signature = (rows: AttachmentRow[]) =>
-  rows.map((r) => [r.id, r.name, r.pending, r.route_id, r.route_status, r.route_name, r.line?.length ?? 0, r.video_status].join(':')).join('|');
+  rows.map((r) => [r.id, r.name, r.pending, r.review_state, r.video_status, r.route_id, r.route_status, r.route_name, r.line?.length ?? 0].join(':')).join('|');
 
 /**
  * Anhänge je Nachricht einer Unterhaltung. Die Listen bleiben identisch, solange sich ihr Inhalt nicht ändert, damit

@@ -1,0 +1,628 @@
+"""Das Plugin-Manifest `clubforge-plugin.json`, Version 1 (Entwurf Plugin-System § 3.1, ADR 0004). Nicht zu verwechseln
+mit dem Instanz-Manifest (`clubforge.manifest`).
+
+Dieses Modell ist die einzige Quelle: `python -m clubforge.plugins.generate` schreibt daraus das JSON-Schema für
+Editoren und Doku. Was JSON-Schema nicht ausdrücken kann (Verweise zwischen Teilen, Folgen von `identity`), prüft
+`_cross`; ein Manifest ist erst gültig, wenn `parse_manifest` es annimmt.
+
+Das Manifest kommt von Fremden und wird bei der Installation angezeigt. Texte dürfen deshalb keine Steuer- und
+Richtungszeichen tragen, Adressen nur https sein. Innerhalb von `manifest: 1` kommen nur optionale Felder hinzu."""
+
+import ipaddress
+import json
+import re
+import unicodedata
+from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
+
+from .record_schema import Issue, SchemaError, check_schema, split_type
+from .scopes import SCOPES, WEBHOOKS
+
+MAX_BYTES = 262_144
+FILENAME = "clubforge-plugin.json"
+# Liegen unter `/plugins/` oder gehören clubforge selbst; ein Plugin dieses Namens verdeckte sie
+RESERVED_IDS = frozenset({"open", "return", "api", "admin", "clubforge", "ui"})
+RESERVED_ROLES = frozenset({"club_admin", "author", "viewers", "editors", "plugin"})
+CLUB_ADMIN = "club_admin"  # einzige vorgegebene Rolle
+
+# Steuer- und Richtungszeichen und alles, was sich nicht sehen lässt: Zwei Plugins sähen sonst gleich aus
+_HIDDEN = (r"\u0000-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F"
+           r"\u2028-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\uFFF9-\uFFFB")
+_TEXT = rf"^[^{_HIDDEN}]*$"
+# Tag-Zeichen liegen über \uFFFF, das schreiben JSON-Schema und pydantic verschieden
+_NOT_CLEAN = re.compile(rf"[{_HIDDEN}\U000E0000-\U000E0FFF]")
+
+
+def _clean(v: str) -> str:
+    if _NOT_CLEAN.search(v):
+        raise ValueError("Der Text enthält unzulässige Zeichen")
+    return v
+
+
+def _https(v: str) -> str:
+    try:
+        u = urlsplit(v)
+        ok = u.scheme == "https" and bool(u.hostname) and not u.username and not u.password and u.port in (None, 443)
+    except ValueError:
+        ok = False
+    if not ok or "\\" in v or any(c.isspace() for c in v):
+        raise ValueError("Nur https-Adressen ohne Zugangsdaten und ohne eigenen Port")
+    return v
+
+
+def _host(v: str) -> str:
+    """Genau ein öffentlicher Hostname: kein Platzhalter, keine IP, kein Port. Er landet in der CSP des Pakets."""
+    try:
+        ipaddress.ip_address(v)
+        numeric = True
+    except ValueError:
+        numeric = v.rsplit(".", 1)[-1].isdigit()
+    if numeric or v.endswith((".local", ".internal", ".localhost")):
+        raise ValueError("Nur ein öffentlicher Hostname ohne Port und Platzhalter")
+    return v
+
+
+def _path(v: str) -> str:
+    if any(part in ("", ".", "..") or part.startswith(".") for part in v.split("/")):
+        raise ValueError("Nur ein Pfad im Paket ohne Punkt-Ordner")
+    return v
+
+
+def _unique(v: list) -> list:
+    if len(v) != len({json.dumps(x, default=str) for x in v}):
+        raise ValueError("Ein Eintrag steht doppelt")
+    return v
+
+
+Id = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,39}$")]
+Field_ = Annotated[str, StringConstraints(min_length=1, max_length=60)]
+Url = Annotated[str, StringConstraints(max_length=500), AfterValidator(_clean), AfterValidator(_https)]
+Host = Annotated[str, StringConstraints(max_length=253, pattern=r"^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]+$"),
+                 AfterValidator(_host)]
+FilePath = Annotated[str, StringConstraints(max_length=200, pattern=r"^[A-Za-z0-9._/-]+\.html$"), AfterValidator(_path)]
+_NUM = r"(0|[1-9][0-9]{0,5})"
+SemVer = Annotated[str, StringConstraints(max_length=20, pattern=rf"^{_NUM}\.{_NUM}\.{_NUM}$")]
+RoleRef = Annotated[str, Field(description="Plugin-Rolle aus `roles` oder `club_admin`"),
+                    StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,39}$")]
+Right = Annotated[str, StringConstraints(pattern=r"^(author|viewers|editors|plugin|role:[a-z][a-z0-9_-]{0,39})$")]
+ScopeKey = Annotated[str, StringConstraints(max_length=80), Field(description="Recht, siehe scopes.v1.json")]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+def _line(n: int) -> Any:
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=n, pattern=_TEXT),
+                     AfterValidator(_clean)]
+
+
+class Text(_Strict):
+    """Kurzer Text; `de` ist Pflicht, ohne `en` zeigt die App überall den deutschen."""
+
+    de: _line(80)
+    en: _line(80) | None = None
+
+
+class Name(_Strict):
+    """Name des Plugins; so lang wie der Name eines Dienstkontos, unter dem es Termine und Neuigkeiten anlegt."""
+
+    de: _line(60)
+    en: _line(60) | None = None
+
+
+class LongText(_Strict):
+    """Längerer Text in einer Zeile, ohne Auszeichnung"""
+
+    de: _line(1000)
+    en: _line(1000) | None = None
+
+
+class Publisher(_Strict):
+    name: _line(80)
+    url: Url | None = None
+
+
+# ---------------------------------------------------------------- Einstellungen und Rollen
+
+
+class Option(_Strict):
+    value: _line(60)
+    label: Text
+
+
+class Setting(_Strict):
+    """Einstellung, die der Admin nach der Installation setzt. `secret` bekommt nur der Dienst zu sehen."""
+
+    key: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
+    type: Literal["text", "number", "boolean", "select", "secret"]
+    label: Text
+    help: LongText | None = None
+    required: bool = False
+    options: list[Option] | None = Field(default=None, min_length=1, max_length=50, description="nur bei `select`")
+    page: bool = Field(default=False, description="auch das Web-Paket bekommt den Wert, also jeder, der es öffnet")
+
+
+class Role(_Strict):
+    """Rolle des Plugins; Vereinsrollen oder Personen ordnet ihr der Admin bei der Installation zu."""
+
+    id: Id
+    label: Text
+
+
+# ---------------------------------------------------------------- Sammlungen
+
+Owner = Literal["club", "rudel", "event", "occurrence", "member"]
+
+
+class Collection(_Strict):
+    """Datensätze des Plugins. `read` und `write` nennen, wer sie sieht und schreibt: `author`, `viewers` (wer den
+    Besitzer sieht), `editors` (wer ihn bearbeiten darf), `role:<rolle>`, `plugin` (der Dienst)."""
+
+    schema_: dict[str, Any] = Field(alias="schema", description="Teilmenge von JSON-Schema, oberste Ebene ein Objekt")
+    owner: Owner
+    read: Annotated[list[Right], AfterValidator(_unique)] = Field(min_length=1, max_length=20)
+    write: Annotated[list[Right], AfterValidator(_unique)] = Field(min_length=1, max_length=20)
+    sync: bool = Field(default=False, description=(
+        "offline verfügbar; nur mit `read: [\"viewers\"]`. Von true auf false geht es nicht mehr, dafür eine neue "
+        "Sammlung anlegen"))
+
+
+# ---------------------------------------------------------------- Blöcke und Seiten
+
+
+class FormField(_Strict):
+    field: Field_
+    label: Text
+    kind: Literal["text", "multiline", "number", "date", "select", "boolean", "member"]
+    help: LongText | None = None
+    options: list[Option] | None = Field(default=None, min_length=1, max_length=200, description="nur bei `select`")
+
+
+class FormBlock(_Strict):
+    """Formular, das einen Datensatz der Sammlung anlegt"""
+
+    id: Id
+    type: Literal["ui.form"]
+    title: Text
+    text: LongText | None = None
+    collection: Id
+    fields: list[FormField] = Field(min_length=1, max_length=30)
+    submit: Text | None = None
+
+
+class Column(_Strict):
+    field: Field_
+    label: Text
+
+
+class TableBlock(_Strict):
+    """Datensätze einer Sammlung, soweit die Person sie lesen darf"""
+
+    id: Id
+    type: Literal["ui.table"]
+    title: Text
+    collection: Id
+    columns: list[Column] = Field(min_length=1, max_length=8)
+
+
+class CardLink(_Strict):
+    label: Text
+    page: Id | None = None
+    url: Url | None = None
+
+
+class CardBlock(_Strict):
+    """Fester Inhalt. Veränderlichen schreibt der Dienst als Erweiterungsdaten (`ui.card`, `ui.section`)."""
+
+    id: Id
+    type: Literal["ui.card", "ui.section"]
+    title: Text
+    text: LongText | None = None
+    link: CardLink | None = None
+
+
+Block = Annotated[FormBlock | TableBlock | CardBlock, Field(discriminator="type")]
+
+
+class AppPage(_Strict):
+    """Seite aus dem Web-Paket, im Web eingebettet, auf dem Handy im System-Browser"""
+
+    id: Id
+    title: Text
+    kind: Literal["app"]
+    path: FilePath
+
+
+class BlocksPage(_Strict):
+    """Seite aus Blöcken, auf allen Geräten in der App"""
+
+    id: Id
+    title: Text
+    kind: Literal["blocks"]
+    blocks: Annotated[list[Id], AfterValidator(_unique)] = Field(min_length=1, max_length=20)
+
+
+class ExternalPage(_Strict):
+    """`external_app`: eingebettete Anwendung mit eigenem Ursprung (Freigabe durch den Betrieb nötig); `link`: öffnet im
+    Browser"""
+
+    id: Id
+    title: Text
+    kind: Literal["external_app", "link"]
+    url: Url
+
+
+Page = Annotated[AppPage | BlocksPage | ExternalPage, Field(discriminator="kind")]
+
+# Stelle → Besitzer, deren Sammlungen dort einen Bezug haben; None: nimmt eine Seite statt eines Blocks auf
+SLOTS: dict[str, frozenset[str] | None] = {
+    "home.card": frozenset({"club", "member"}),
+    "event.section": frozenset({"event", "occurrence"}),
+    "event.aside": frozenset({"event", "occurrence"}),
+    "event.form": frozenset({"event", "occurrence"}),
+    "group.section": frozenset({"rudel"}),
+    "profile.section": frozenset({"member"}),
+    "nav.sidebar": None,
+    "nav.more": None,
+    "admin.page": None,
+}
+
+
+class Slot(_Strict):
+    """Wo eine Seite oder ein Block erscheint. `visible_to` blendet nur aus; Daten schützt der Server."""
+
+    slot: Literal["home.card", "event.section", "event.aside", "event.form", "group.section", "profile.section",
+                  "nav.sidebar", "nav.more", "admin.page"]
+    page: Id | None = None
+    block: Id | None = None
+    icon: Id | None = None
+    visible_to: Annotated[list[RoleRef], AfterValidator(_unique)] | None = Field(default=None, min_length=1,
+                                                                                max_length=20)
+
+
+class Stats(_Strict):
+    """Wer im Web-Paket Statistik sieht. Nötig, weil die Zahlen keiner Person „gehören“, deren Rechte sonst gälten."""
+
+    visible_to: Annotated[list[RoleRef], AfterValidator(_unique)] = Field(min_length=1, max_length=20)
+
+
+class Service(_Strict):
+    """`proxied`: Container neben clubforge; `external`: eigener Server. Ohne `url` trägt sie der Admin ein."""
+
+    mode: Literal["external", "proxied"]
+    url: Url | None = None
+    egress_hosts: Annotated[list[Host], AfterValidator(_unique)] = Field(
+        default_factory=list, max_length=10,
+        description="nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei")
+
+
+# ---------------------------------------------------------------- Manifest
+
+
+class Manifest(_Strict):
+    model_config = ConfigDict(title="clubforge-Plugin-Manifest, Version 1")
+
+    schema_ref: Annotated[str, StringConstraints(max_length=300), AfterValidator(_clean)] | None = Field(
+        default=None, alias="$schema", description="nur für Editoren, ohne Wirkung")
+    manifest: Literal[1]
+    id: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{1,39}$")] = Field(
+        description="zugleich der Namespace; ändert sich nie")
+    version: SemVer
+    min_clubforge: SemVer
+    name: Name
+    description: LongText
+    publisher: Publisher
+    identity: Literal["required", "none"] = Field(
+        default="required", description="`none`: das ganze Plugin erfährt nie, wer es benutzt")
+    scopes: Annotated[list[ScopeKey], AfterValidator(_unique)] = Field(default_factory=list, max_length=40)
+    optional_scopes: Annotated[list[ScopeKey], AfterValidator(_unique)] = Field(default_factory=list, max_length=40)
+    settings: list[Setting] = Field(default_factory=list, max_length=40)
+    roles: list[Role] = Field(default_factory=list, max_length=20)
+    collections: dict[Id, Collection] = Field(default_factory=dict, max_length=20)
+    blocks: list[Block] = Field(default_factory=list, max_length=40)
+    pages: list[Page] = Field(default_factory=list, max_length=20)
+    slots: list[Slot] = Field(default_factory=list, max_length=40)
+    stats: Stats | None = None
+    connect_hosts: Annotated[list[Host], AfterValidator(_unique)] = Field(
+        default_factory=list, max_length=10,
+        description="Hosts, die das Web-Paket außer dem eigenen Dienst per https ansprechen darf; der Admin bestätigt")
+    service: Service | None = None
+    webhooks: Annotated[list[Annotated[str, StringConstraints(max_length=60)]], AfterValidator(_unique)] = Field(
+        default_factory=list, max_length=40)
+
+    @property
+    def has_package(self) -> bool:
+        """Braucht das Plugin ein Web-Paket (ZIP statt nur Manifest)?"""
+        return any(p.kind == "app" for p in self.pages)
+
+    @model_validator(mode="after")
+    def _references(self) -> "Manifest":
+        if issues := _cross(self):
+            raise PydanticCustomError("manifest", "Manifest", {"issues": issues})
+        return self
+
+
+def _cross(m: Manifest) -> list[Issue]:
+    out: list[Issue] = []
+
+    def bad(path: str, message: str) -> None:
+        out.append(Issue(path, message))
+
+    if m.id in RESERVED_IDS:
+        bad("/id", "Dieser Name ist reserviert")
+    anonymous = m.identity == "none"
+
+    for part, ids in (("settings", [s.key for s in m.settings]), ("roles", [r.id for r in m.roles]),
+                      ("blocks", [b.id for b in m.blocks]), ("pages", [p.id for p in m.pages])):
+        if len(set(ids)) != len(ids):
+            bad(f"/{part}", "Eine ID kommt mehrfach vor")
+    for i, s in enumerate(m.settings):
+        if (s.type == "select") != (s.options is not None):
+            bad(f"/settings/{i}/options", "options gehört genau zu select")
+        if s.type == "secret" and m.service is None:
+            bad(f"/settings/{i}", "Ein Geheimnis braucht einen Dienst, der es verwendet")
+        if s.type == "secret" and s.page:
+            bad(f"/settings/{i}/page", "Ein Geheimnis geht nie an das Web-Paket")
+
+    roles = {r.id for r in m.roles}
+    if clash := roles & RESERVED_ROLES:
+        bad(f"/roles/{[r.id in clash for r in m.roles].index(True)}", "Dieser Name ist reserviert")
+    roles.add(CLUB_ADMIN)
+
+    # Rechte
+    wanted = {*m.scopes, *m.optional_scopes}
+    for part, keys in (("scopes", m.scopes), ("optional_scopes", m.optional_scopes)):
+        for i, key in enumerate(keys):
+            path, scope = f"/{part}/{i}", SCOPES.get(key)
+            if key.startswith("ext:write:"):
+                bad(path, "Der eigene Namespace braucht kein Recht, ein fremder ist nicht erlaubt")
+            elif scope is None:
+                bad(path, "Dieses Recht gibt es nicht")
+            else:
+                if scope.identity and anonymous:
+                    bad(path, "Ohne Identität ist dieses Recht nicht möglich")
+                if scope.service and m.service is None:
+                    bad(path, "Dieses Recht kann nur ein Dienst nutzen")
+                if not set(scope.requires) <= wanted:
+                    bad(path, "Dieses Recht wirkt nur zusammen mit einem weiteren")
+                if wanted & set(scope.excludes):
+                    bad(path, "Dieses Recht geht nicht zusammen mit einem anderen verlangten")
+    for i, key in enumerate(m.optional_scopes):
+        if key in m.scopes:
+            bad(f"/optional_scopes/{i}", "Das Recht steht schon unter scopes")
+    if any(k.startswith("stats:") for k in wanted) and m.has_package and m.stats is None:
+        bad("/stats", "Statistik im Web-Paket braucht stats.visible_to")
+    if m.stats and anonymous:
+        bad("/stats", "Ohne Identität lässt sich keine Rolle prüfen")
+    for i, r in enumerate(m.stats.visible_to if m.stats else []):
+        if r not in roles:
+            bad(f"/stats/visible_to/{i}", "Diese Rolle gibt es im Manifest nicht")
+
+    # Dienst und Ereignisse
+    if m.service is not None and m.service.mode == "proxied" and m.service.url is not None:
+        bad("/service/url", "Ein Container neben clubforge hat keine eigene Adresse")
+    if m.service is not None and m.service.mode != "proxied" and m.service.egress_hosts:
+        bad("/service/egress_hosts", "Ausgehende Ziele gibt es nur für einen Container neben clubforge")
+    if m.webhooks and m.service is None:
+        bad("/webhooks", "Webhooks brauchen einen Dienst")
+    for i, name in enumerate(m.webhooks):
+        if name not in WEBHOOKS:
+            bad(f"/webhooks/{i}", "Dieses Ereignis gibt es nicht")
+        elif WEBHOOKS[name] is not None and WEBHOOKS[name] not in wanted:
+            bad(f"/webhooks/{i}", "Für dieses Ereignis fehlt das Recht")
+        elif anonymous and name in ("ExtensionAction", "ExtensionSubmitted", "ExtensionDeleted"):
+            bad(f"/webhooks/{i}", "Ohne Identität gibt es dieses Ereignis nicht")
+    if m.connect_hosts and not m.has_package:
+        bad("/connect_hosts", "connect_hosts gilt nur für ein Web-Paket")
+
+    # Sammlungen
+    if m.collections and anonymous:
+        bad("/collections", "Ohne Identität gibt es keine Sammlungen")
+    for name, c in m.collections.items():
+        path = f"/collections/{name}"
+        try:
+            check_schema(c.schema_)
+        except SchemaError as e:
+            bad(f"{path}/schema{e.issue.path}", e.issue.message)
+        for part, rights in (("read", c.read), ("write", c.write)):
+            for i, r in enumerate(rights):
+                if r.startswith("role:") and r[5:] not in roles:
+                    bad(f"{path}/{part}/{i}", "Diese Rolle gibt es im Manifest nicht")
+                if r == "editors" and c.owner in ("club", "member"):
+                    bad(f"{path}/{part}/{i}", "editors gibt es nur an Gruppe, Termin und Einzeltermin")
+                if r == "plugin" and m.service is None:
+                    bad(f"{path}/{part}/{i}", "plugin meint den Dienst, das Manifest nennt keinen")
+        if c.sync and c.read != ["viewers"]:
+            bad(f"{path}/read", "Offline verfügbar geht nur mit read: viewers")
+
+    # Blöcke
+    blocks = {b.id: b for b in m.blocks}
+    pages = {p.id: p for p in m.pages}
+    for i, b in enumerate(m.blocks):
+        path = f"/blocks/{i}"
+        if isinstance(b, CardBlock):
+            if b.link and (b.link.page is None) == (b.link.url is None):
+                bad(f"{path}/link", "Genau eins von page und url angeben")
+            elif b.link and b.link.page is not None and b.link.page not in pages:
+                bad(f"{path}/link/page", "Diese Seite gibt es im Manifest nicht")
+        elif b.collection not in m.collections:
+            bad(f"{path}/collection", "Diese Sammlung gibt es im Manifest nicht")
+        else:
+            _block_fields(b, m.collections[b.collection], path, bad)
+
+    # Seiten und Stellen
+    for i, p in enumerate(m.pages):
+        for j, ref in enumerate(p.blocks if isinstance(p, BlocksPage) else []):
+            if ref not in blocks:
+                bad(f"/pages/{i}/blocks/{j}", "Diesen Block gibt es im Manifest nicht")
+    for i, s in enumerate(m.slots):
+        path, owners = f"/slots/{i}", SLOTS[s.slot]
+        for r in s.visible_to or []:
+            if r not in roles:
+                bad(f"{path}/visible_to", "Diese Rolle gibt es im Manifest nicht")
+        if owners is None:
+            if s.page is None or s.block is not None:
+                bad(path, "Diese Stelle nimmt eine Seite auf (page)")
+            elif s.page not in pages:
+                bad(f"{path}/page", "Diese Seite gibt es im Manifest nicht")
+            continue
+        if s.block is None or s.page is not None:
+            bad(path, "Diese Stelle nimmt einen Block auf (block)")
+            continue
+        block = blocks.get(s.block)
+        if block is None:
+            bad(f"{path}/block", "Diesen Block gibt es im Manifest nicht")
+        elif s.slot == "event.form" and not isinstance(block, FormBlock):
+            bad(f"{path}/block", "Hier geht nur ein Formular")
+        elif not isinstance(block, CardBlock) and (c := m.collections.get(block.collection)) \
+                and c.owner not in owners:
+            bad(f"{path}/block", "Die Sammlung hängt an etwas anderem als diese Stelle")
+    return out
+
+
+_KINDS = {"text": ("string",), "multiline": ("string",), "date": ("string",), "member": ("string",),
+          "select": ("string", "number", "integer"), "number": ("number", "integer"), "boolean": ("boolean",)}
+_FORMAT = {"date": "date", "member": "uuid"}
+
+
+def _block_fields(b: FormBlock | TableBlock, c: Collection, path: str, bad) -> None:
+    """Felder eines Formulars oder einer Tabelle gegen das Schema der Sammlung. Ein Formular, das nie einen gültigen
+    Datensatz liefern kann, fällt so bei der Installation auf und nicht erst beim Absenden."""
+    props = c.schema_.get("properties")
+    if not isinstance(props, dict):
+        return  # das Schema selbst ist schon gemeldet
+    if isinstance(b, TableBlock):
+        for j, col in enumerate(b.columns):
+            if col.field not in props:
+                bad(f"{path}/columns/{j}/field", "Dieses Feld steht nicht im Schema der Sammlung")
+        return
+    names = [f.field for f in b.fields]
+    if len(set(names)) != len(names):
+        bad(f"{path}/fields", "Ein Feld kommt mehrfach vor")
+    required = c.schema_.get("required")
+    if isinstance(required, list) and any(r not in names for r in required):
+        bad(f"{path}/fields", "Ein Pflichtfeld der Sammlung fehlt im Formular")
+    for j, f in enumerate(b.fields):
+        at, sub = f"{path}/fields/{j}", props.get(f.field)
+        if (f.kind == "select") != (f.options is not None):
+            bad(f"{at}/options", "options gehört genau zu select")
+        if not isinstance(sub, dict):
+            bad(f"{at}/field", "Dieses Feld steht nicht im Schema der Sammlung")
+        elif split_type(sub)[0] not in _KINDS[f.kind] or sub.get("format") != _FORMAT.get(f.kind, sub.get("format")):
+            bad(f"{at}/kind", "Die Art des Feldes passt nicht zum Schema der Sammlung")
+        elif f.options and isinstance(sub.get("enum"), list) \
+                and not {o.value for o in f.options} <= {str(v) for v in sub["enum"]}:
+            bad(f"{at}/options", "Eine Auswahl steht nicht im Schema der Sammlung")
+
+
+# ---------------------------------------------------------------- Lesen
+
+
+class ManifestError(ValueError):
+    """Ein Manifest ist ungültig; `issues` nennt alle gefundenen Stellen mit festen deutschen Sätzen."""
+
+    def __init__(self, issues: list[Issue]) -> None:
+        super().__init__("; ".join(f"{i.path or '/'}: {i.message}" for i in issues))
+        self.issues = issues
+
+
+# Meldungen von pydantic sind englisch und technisch; für die häufigen Fälle ein eigener Satz
+_PYDANTIC = {"missing": "Dieses Feld ist Pflicht", "extra_forbidden": "Dieses Feld gibt es nicht",
+             "string_pattern_mismatch": "Der Text hat nicht das verlangte Format",
+             "literal_error": "Der Wert steht nicht zur Auswahl",
+             "union_tag_invalid": "Der Wert steht nicht zur Auswahl"}
+_FALLBACK = "Der Wert ist hier nicht erlaubt"
+
+
+def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    d = dict(pairs)
+    if len(d) != len(pairs):
+        raise ValueError("duplicate")  # zwei Leser könnten verschiedene Fassungen sehen
+    return d
+
+
+def _no_constant(name: str) -> None:
+    raise ValueError(name)  # NaN, Infinity
+
+
+# Zeichen, die im Namen wie ein Buchstabe von „clubforge“ aussehen; i, l und 1 sind eins
+_LOOKALIKE = str.maketrans({
+    "i": "l", "1": "l", "|": "l", "!": "l", "ı": "l", "і": "l", "ӏ": "l", "ι": "l", "0": "o", "о": "o",
+    "ο": "o", "σ": "o", "օ": "o", "с": "c", "ϲ": "c", "υ": "u", "ս": "u", "ь": "b",
+    "в": "b", "ƅ": "b", "8": "b", "6": "b", "β": "b", "ғ": "f", "г": "r", "ց": "g", "9": "g",
+    "е": "e", "ε": "e", "3": "e", "є": "e", "€": "e"})
+# Kapitälchen, gedrehte, durchgestrichene und eingerahmte Buchstaben: Der Name des Zeichens nennt den Grundbuchstaben
+_LETTER = re.compile(r"(?:LATIN|REGIONAL INDICATOR).* LETTER (?:[A-Z]+ )*?([A-Z])(?: |$)")
+_APP = "clubforge".translate(_LOOKALIKE)
+_FOREIGN = "?"  # Buchstabe einer anderen Schrift, der jedem ähnlich sehen kann
+
+
+def _plain(v: str) -> str:
+    out = []
+    # erst die Tabelle, dann NFKD: Das machte aus dem griechischen „ϲ“ ein Sigma
+    for c in unicodedata.normalize("NFKD", v.casefold().translate(_LOOKALIKE)).casefold().translate(_LOOKALIKE):
+        if m := None if c.isascii() else _LETTER.search(unicodedata.name(c, "")):
+            c = m[1].lower().translate(_LOOKALIKE)
+        if c.isalnum():
+            out.append(c if c.isascii() or unicodedata.name(c, "").startswith("LATIN") else _FOREIGN)
+    return "".join(out)
+
+
+def _sounds_like_app(v: str) -> bool:
+    """„clubforge“ an irgendeiner Stelle, wobei höchstens drei Buchstaben aus einer anderen Schrift stammen: Ganz
+    kyrillische oder griechische Namen bleiben erlaubt."""
+    v = _plain(v)
+    return any(all(a in (b, _FOREIGN) for a, b in zip(part, _APP, strict=True)) and part.count(_FOREIGN) <= 3
+               for part in (v[i:i + len(_APP)] for i in range(len(v) - len(_APP) + 1)))
+
+
+def _names(m: Manifest) -> list[Issue]:
+    """Name und Herausgeber stehen in den Dialogen der App, der Kurzname in der Adresse; dort soll sich niemand als
+    clubforge ausgeben. Nicht im Modell: Ein schon installiertes Manifest muss lesbar bleiben."""
+    found = {"/id": m.id, "/name/de": m.name.de, "/name/en": m.name.en or "", "/publisher/name": m.publisher.name}
+    return [Issue(path, "Der Name darf nicht „clubforge“ enthalten") for path, v in found.items()
+            if _sounds_like_app(v)]
+
+
+def parse_manifest(raw: bytes) -> Manifest:
+    """Rohdatei lesen und vollständig prüfen; wirft `ManifestError`."""
+    if len(raw) > MAX_BYTES:
+        raise ManifestError([Issue("", "Das Manifest ist zu groß")])
+    try:
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
+    except (ValueError, RecursionError):
+        raise ManifestError([Issue("", "Das Manifest ist kein gültiges JSON in UTF-8")]) from None
+    try:
+        m = Manifest.model_validate(data)
+    except ValidationError as e:
+        issues: list[Issue] = []
+        for err in e.errors(include_url=False, include_input=False):
+            if err["type"] == "manifest":
+                issues += err["ctx"]["issues"]
+                continue
+            message = (err["msg"].removeprefix("Value error, ") if err["type"] == "value_error"
+                       else _PYDANTIC.get(err["type"], _FALLBACK))
+            issues.append(Issue("".join(f"/{str(p)[:60]}" for p in err["loc"]), message))
+        raise ManifestError(issues[:50]) from None
+    if issues := _names(m):
+        raise ManifestError(issues)
+    return m
+
+
+def json_schema() -> dict:
+    """JSON-Schema für Editoren und Doku. Es ist notwendig, nicht hinreichend: `_cross` prüft mehr."""
+    schema = Manifest.model_json_schema(by_alias=True)
+    return {"$schema": "https://json-schema.org/draft/2020-12/schema", "$comment":
+            "Erzeugt aus server/clubforge/plugins/manifest.py, nicht von Hand ändern", **schema}

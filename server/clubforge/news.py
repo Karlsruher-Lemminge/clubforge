@@ -19,13 +19,14 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz, conduct
+from . import authz, conduct, wordfilter
 from .auth import CurrentPrincipal
 from .chats import Emoji
 from .config import settings
 from .db import engine, tx
 from .errors import Problem, say
 from .ids import stable
+from .markdown import to_plain
 from .outbox import emit
 
 router = APIRouter(prefix="/api/v1")
@@ -200,6 +201,7 @@ def news_create(conn: Connection, actor: UUID, cmd: NewsCreate) -> dict:
     if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
     conduct.check_can_write_in(conn, actor, cmd.rudel_ids)  # Schreibsperre, Verhaltensregeln (F-CHAT-08 AK10)
+    wordfilter.check(conn, cmd.title, to_plain(cmd.body))
     if cmd.important and cmd.publish != "draft":
         _check_important(conn, actor, cmd.audience, cmd.rudel_ids, cmd.confirm_recipients)
     elif cmd.important and not may_send_important(conn, actor):
@@ -222,6 +224,7 @@ def news_update(conn: Connection, actor: UUID, cmd: NewsUpdate) -> dict:
     if not can_post(conn, actor, cmd.audience, cmd.rudel_ids):
         raise Problem(403, "forbidden", "Du darfst hier keine Neuigkeiten schreiben")
     conduct.check_can_write_in(conn, actor, cmd.rudel_ids)
+    wordfilter.check(conn, cmd.title, to_plain(cmd.body))
     if post.published:
         if cmd.publish is not None:
             raise Problem(409, "already_published", "Die Neuigkeit ist schon veröffentlicht")
@@ -352,7 +355,8 @@ def get_news(news_post_id: UUID, p: CurrentPrincipal) -> dict:
 
 def _still_allowed(conn: Connection, post) -> bool:
     """Darf die verfassende Person beim Veröffentlichen noch, was sie beim Planen durfte?"""
-    active = conn.execute(text("SELECT status = 'active' FROM member WHERE id = :m"), {"m": post.author_id}).scalar()
+    active = conn.execute(text("SELECT status = 'active' AND app_deletion_at IS NULL FROM member WHERE id = :m"),
+                          {"m": post.author_id}).scalar()
     return bool(active) and can_post(conn, post.author_id, post.audience, _rudel_ids(conn, post.id)) and (
         not post.important or may_send_important(conn, post.author_id))
 

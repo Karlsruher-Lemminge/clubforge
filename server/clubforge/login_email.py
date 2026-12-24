@@ -14,7 +14,7 @@ import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import parse_qs, urlencode
 from uuid import UUID
 
@@ -207,8 +207,8 @@ def email_link_use(request: Request, t: str) -> Response:
         conn.execute(text("UPDATE login_ticket SET used_at = now() WHERE id = :id"), {"id": ticket.id})
         try:
             check_member_may_login(conn, ticket.member_id)
-        except Problem as e:
-            return page(request, "blocked" if e.code == "app_blocked" else "expired", 403)
+        except Problem:
+            return page(request, "expired", 403)
     if ticket.client == "native":
         client = Client(kind="native", challenge=ticket.challenge, state=ticket.state, redirect_uri=ticket.redirect_uri)
         return page(request, "open_app", app_url=native_return_url(ticket.member_id, client, "email"))
@@ -227,6 +227,7 @@ class NativeEmailIn(EmailCodeIn):
     device_name: str | None = Field(default=None, max_length=200)
     platform: str | None = Field(default=None, max_length=40)
     app_version: str | None = Field(default=None, max_length=40)
+    os_major: Any = None
 
 
 def redeem_code(email_raw: str, code: str) -> UUID:

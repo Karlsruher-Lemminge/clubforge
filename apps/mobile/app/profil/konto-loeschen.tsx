@@ -1,9 +1,9 @@
 /**
- * Profil › Konto und Daten löschen (SPEC-v2 § 3.7, Store-Vorgabe; SPEC.md § 10.4). Konten legt der Verein an, nicht die
- * App: Die Seite erklärt das und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail). Optional
+ * Ich › Konto und Daten löschen (SPEC-v2 § 3.7, Store-Vorgabe; SPEC.md § 10.4). Oben löscht die Person ihr App-Konto
+ * selbst und bleibt im Verein (30 Tage Bedenkzeit, Migration 0050). Darunter der Weg über den Verein: Die Seite erklärt das und schickt auf Wunsch eine Löschanfrage an die Vereins-Admins (Glocke und Mail). Optional
  * mit dem Wunsch, auch die Inhalte eigener Nachrichten zu löschen (Art. 17). Nur online. Später auch unter „Hilfe & Regeln“.
  */
-import { dateLocale, type DeletionRequest, fmtDay, fmtTerms } from '@clubforge/core';
+import { dateLocale, type DeletionRequest, fmtDay, fmtTerms, msg } from '@clubforge/core';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
@@ -78,7 +78,8 @@ export default function DeleteAccount() {
   return (
     <DetailScreen testID="delete-account" title={tr('profile.deleteOpen')} back="/profil">
       <View style={{ maxWidth: 720, width: '100%', gap: 16 }}>
-        <StepHeading>{tr('profile.delete.how')}</StepHeading>
+        <OwnAccount />
+        <StepHeading>{tr('appAccount.viaClub')}</StepHeading>
         <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('profile.delete.intro')}</Text>
         <View testID="delete-steps">
           {steps.map((st) => {
@@ -152,16 +153,89 @@ export default function DeleteAccount() {
   );
 }
 
+/** App-Konto selbst löschen: erst erklären, dann mit einem zweiten Knopf bestätigen. */
+function OwnAccount() {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const showError = useErrorText();
+  const { auth, deleteAccount } = useSession();
+  const [lastAdmin, setLastAdmin] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [erase, setErase] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    // offline oder Fehler: der Server prüft beim Löschen ohnehin
+    auth.apiGet<{ last_admin: boolean }>('/api/v1/me/app-deletion').then((r) => setLastAdmin(r.last_admin), () => undefined);
+  }, [auth]);
+  const [unsent, setUnsent] = useState(0);
+  const confirm = async (discard = false) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const left = await deleteAccount(erase, (at) => msg('appAccount.deleted', { day: fmtDay(at, dateLocale(locale)) }), discard);
+      setUnsent(left);
+      if (left) setBusy(false);
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  };
+  const line = { fontSize: FS.md - 1, color: t.text, lineHeight: 21 };
+  return (
+    <Panel testID="app-account" style={{ gap: 12 }}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg + 1, fontWeight: '700', color: t.text }}>
+        {tr('appAccount.title')}
+      </Text>
+      <Text style={line}>{tr('appAccount.body')}</Text>
+      {lastAdmin ? (
+        <Text testID="app-account-last-admin" style={{ ...line, fontWeight: '700' }}>
+          {tr('appAccount.lastAdmin')}
+        </Text>
+      ) : !asking ? (
+        <Button testID="app-account-start" kind="secondary" label={tr('appAccount.start')} onPress={() => setAsking(true)} />
+      ) : (
+        <>
+          <Text style={line}>{tr('appAccount.now')}</Text>
+          <Text style={line}>{tr('appAccount.grace')}</Text>
+          <Text style={line}>{tr('appAccount.after')}</Text>
+          <Text testID="app-account-remains" style={line}>{tr('appAccount.remains')}</Text>
+          <EraseBox testID="app-account-erase" value={erase} onChange={setErase} help={tr('appAccount.eraseHelp')} />
+          {unsent ? (
+            <>
+              <Text testID="app-account-unsent" accessibilityRole="alert" style={{ ...line, fontWeight: '700' }}>{tr('appAccount.unsent', { count: unsent })}</Text>
+              <Button testID="app-account-unsent-cancel" style={{ minHeight: 52 }} label={tr('appAccount.unsentCancel')} disabled={busy} onPress={() => { setUnsent(0); setAsking(false); }} />
+              <Button testID="app-account-unsent-delete" kind="ghost" color={t.danger} label={tr('appAccount.unsentDelete')} disabled={busy} onPress={() => void confirm(true)} />
+            </>
+          ) : (
+            <>
+              <Button testID="app-account-confirm" color={t.signal} style={{ minHeight: 52 }} label={tr('appAccount.confirm')} disabled={busy} onPress={() => void confirm()} />
+              <Button testID="app-account-cancel" kind="ghost" label={tr('appAccount.cancel')} disabled={busy} onPress={() => setAsking(false)} />
+            </>
+          )}
+        </>
+      )}
+      {error ? (
+        <Text testID="app-account-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
+          {showError(error)}
+        </Text>
+      ) : null}
+    </Panel>
+  );
+}
+
 /** Ankreuzfeld „Auch meine Nachrichten-Inhalte löschen“ (Entwurf: Kästchen mit Haken). */
-function EraseBox({ value, onChange, help }: { value: boolean; onChange: (v: boolean) => void; help: string }) {
+function EraseBox({ value, onChange, help, testID = 'delete-erase' }: { value: boolean; onChange: (v: boolean) => void; help: string; testID?: string }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   return (
     <Pressable
-      testID="delete-erase"
+      testID={testID}
       onPress={() => onChange(!value)}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: value }}
+      // react-native-web gibt accessibilityState nicht als aria-checked aus
+      aria-checked={value}
       style={(s) => {
         const st = s as { pressed: boolean; focused?: boolean };
         return [{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }, st.focused ? focusRing(t) : null, { opacity: st.pressed ? 0.8 : 1 }];

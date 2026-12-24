@@ -1,5 +1,6 @@
 import logging
 import re
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -8,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from . import (
+    app_account,
     archive,
     auth,
     auth_providers,
@@ -16,10 +18,12 @@ from . import (
     club_config,
     club_font,
     commands,
+    diagnose,
     events,
     files,
     gcal,
     ical,
+    image_approval,
     integrations,
     keys,
     login_broker,
@@ -33,16 +37,23 @@ from . import (
     privacy,
     profile,
     push,
+    push_gateway,
     search,
     version,
     videos,
     webapp,
+    wordfilter,
 )
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION, settings
 from .db import tx
 from .errors import Problem, problem_handler, push_locale, readable, reset_locale
 from .i18n import request_locale
+from .plugins import admin as plugin_admin
+from .plugins import api as plugin_api
+from .plugins import bridge as plugin_bridge
+from .plugins import records as plugin_records
+from .plugins import serve as plugin_serve
 
 
 class RedactTokens(logging.Filter):
@@ -74,7 +85,10 @@ async def lifespan(_: FastAPI):
     files.ensure_bucket()  # Anhänge: Bucket anlegen, falls er fehlt (VaultS3); ohne S3 nichts
     if settings.maps.problem:  # Karten nur vom eigenen Server; sonst ohne Karte (Manifest `maps: false`)
         logging.getLogger("clubforge.maps").warning("Karte abgeschaltet: %s", settings.maps.problem)
+    stop = threading.Event()
+    push_gateway.start(stop)
     yield
+    stop.set()
 
 
 app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
@@ -131,7 +145,12 @@ app.include_router(version.router)
 app.include_router(push.router)
 app.include_router(mail.router)
 app.include_router(moderation.router)
+app.include_router(image_approval.router)
+app.include_router(wordfilter.router)
 app.include_router(integrations.router)
+app.include_router(plugin_admin.router)
+app.include_router(plugin_api.router)
+app.include_router(plugin_records.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
 app.mount("/api/v1/integration", integrations.api)
 app.include_router(participants.router)
@@ -146,6 +165,13 @@ app.include_router(club_font.router)
 # Mitgliederquelle (F-ADM-04): easyVerein/CSV, Probelauf, Konflikte
 app.include_router(members_admin.router)
 app.include_router(privacy.router)
+# Plugin-System (ADR 0004): Brücke, Profil › Plugins, Dateien der Pakete
+app.include_router(plugin_bridge.router)
+app.include_router(plugin_bridge.me_router)
+app.include_router(plugin_serve.router)
+app.include_router(app_account.router)
+# Versionen im Einsatz und Fehlerberichte
+app.include_router(diagnose.router)
 
 
 @app.get("/api/v1/healthz")

@@ -26,6 +26,7 @@ from clubforge.storage import Client
 from clubforge.zitadel import Zitadel, ZitadelError, ZitadelMissing
 
 from .conftest import PERSONAS, token_for
+from .test_attendance import lock, race
 from .test_chats import cmd, code, ok, one, wait_dispatched
 
 ADA, TOM, MIA, OLE, EVA = (PERSONAS[k] for k in ("ada", "tom", "mia", "ole", "eva"))
@@ -74,7 +75,8 @@ def _cleanup(owner):
                     "DELETE FROM ride_passenger WHERE ride_id = ANY(:r)",
                     "DELETE FROM ride WHERE id = ANY(:r)",
                     "DELETE FROM commitment_guest WHERE occurrence_id = ANY(:o)",
-                    "DELETE FROM commitment WHERE occurrence_id = ANY(:o)",
+                    # test_commands meldet alle Aktiven an, auch die Personen von hier
+                    "DELETE FROM commitment WHERE occurrence_id = ANY(:o) OR member_id = ANY(:m)",
                     "DELETE FROM occurrence_stats WHERE id = ANY(:o)",
                     "DELETE FROM occurrence WHERE id = ANY(:o)",
                     "DELETE FROM event_rudel WHERE event_id = ANY(:e)",
@@ -152,6 +154,18 @@ def overdue(c, mid: UUID) -> None:
 
 
 # ---------------------------------------------------------------- Anonymisierung
+
+
+def test_no_deadlock_with_anonymization(owner):
+    """Die Anonymisierung sperrt die Person, dann die Termine ihrer Zusagen. Wer den Termin schon hält, braucht für
+    einen Fremdschlüssel noch die Zeile der Person (KEY SHARE), die darf dafür nicht gesperrt sein."""
+    mid, oid = make_member(owner, "verklemmt", inactive_days=0), make_occurrence(owner, 24 * 60)
+    commit(owner, oid, mid, "going")
+    race(owner, lambda c: lock(c, oid),
+         lambda c: lifecycle.anonymize_member(c, mid, datetime.now(UTC) + timedelta(days=31)),
+         lambda c: c.execute(text("SELECT 1 FROM member WHERE id = :m FOR KEY SHARE"), {"m": mid}))
+    assert q(owner, "SELECT 1 FROM member WHERE id = :m AND anonymized_at IS NOT NULL", m=mid)
+    assert not q(owner, "SELECT 1 FROM commitment WHERE occurrence_id = :o", o=oid)
 
 
 def source_record(ext: str, first: str = "Paula") -> SourceRecord:
@@ -686,12 +700,12 @@ def test_export_contains_only_own_data_and_is_rate_limited(client, owner):
     assert exported == own and exported
     assert {z["status"] for z in data["zusagen.json"]} <= {"going", "maybe", "declined", "waitlist"}
     # keine fremden Inhalte: kein Text fremder Nachrichten im ganzen Export (der Seed wiederholt Texte, daher nur
-    # solche, die Mia nicht selbst auch geschrieben hat)
+    # solche, die in keiner eigenen von Mia stehen, auch nicht als Teil)
     foreign = [r[0] for r in q(owner, """SELECT body FROM message WHERE author_id <> :m AND length(body) > 30
                                          AND conversation_id IN (SELECT conversation_id FROM message
                                                                  WHERE author_id = :m)
-                                         AND body NOT IN (SELECT body FROM message WHERE author_id = :m)
-                                         LIMIT 50""", m=MIA)]
+                                         AND NOT EXISTS (SELECT 1 FROM message o WHERE o.author_id = :m
+                                                         AND position(message.body IN o.body) > 0)""", m=MIA)]
     assert foreign
     blob = b"".join(files.values()).decode()
     assert not any(f in blob for f in foreign)

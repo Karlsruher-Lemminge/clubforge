@@ -83,7 +83,7 @@ describe('Begriffe', () => {
 describe('Module', () => {
   it('ältere Server ohne Modulliste: alles an außer DEFAULT_OFF (Anhänge nur mit S3)', () => {
     const all = modulesOf(manifest({}, ['events', 'chat'], true));
-    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal', 'videos']);
+    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal', 'attendance', 'videos']);
     expect(modulesOf(null).rides).toBe(true);
   });
 
@@ -133,6 +133,13 @@ describe('Module', () => {
     expect(modulesOf(manifest({}, ['rides', 'gcal'])).gcal).toBe(true);
     expect(modulesOf(manifest({}, ['rides']), { modules: { gcal: true } }).gcal).toBe(true);
     expect(MODULES.some((m) => m.key === 'gcal')).toBe(true);
+  });
+
+  it('Anwesenheit ist standardmäßig aus, auch bei Servern, die das Modul noch nicht kennen', () => {
+    expect(modulesOf(null).attendance).toBe(false);
+    expect(modulesOf(manifest({}, ['rides'])).attendance).toBe(false);
+    expect(modulesOf(manifest({}, ['rides', 'attendance'])).attendance).toBe(true);
+    expect(modulesOf(manifest({}, ['rides']), { modules: { attendance: true } }).attendance).toBe(true);
   });
 
   it('ausgeschaltete Anhänge lassen sich sofort wieder einschalten (Manifest noch ohne „attachments“ in modules)', () => {

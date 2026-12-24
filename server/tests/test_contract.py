@@ -18,7 +18,7 @@ import yaml
 from sqlalchemy import text
 
 from clubforge import club_config
-from clubforge.authz import Dataset, Visibility
+from clubforge.authz import HELD_COLUMNS, Dataset, Visibility
 from clubforge.ids import stable
 
 from .conftest import PERSONAS, POWERSYNC, token_for
@@ -34,10 +34,12 @@ RLS_TABLES = ["rudel", "rudel_membership", "event", "occurrence", "occurrence_st
               "news_post", "news_post_rudel", "news_reaction",
               "maintenance_window", "system_notice", "commitment_guest", "report",
               "member_sanction", "club_rules", "rules_acceptance", "audit_log", "attachment", "route",
-              "club_setting", "member_email", "deletion_request", "export_job",
+              "club_setting", "member_email", "deletion_request", "export_job", "problem_report",
               "service_account", "service_token", "webhook_subscription", "webhook_delivery", "extension_record",
-              "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview",
-              "event_rudel", "event_invitee", "event_responsible"]
+              "plugin", "plugin_version", "plugin_record", "extension_record_own",
+              "gcal_config", "gcal_target", "gcal_mapping", "gcal_queue", "event_preview", "app_account_block",
+              "event_rudel", "event_invitee", "event_responsible", "attendance", "attendance_total",
+              "attendance_withdrawn"]
 
 
 @pytest.fixture(scope="module")
@@ -278,6 +280,27 @@ def test_personas_sanity(vis):
                           for m in rows["member"]), "eingeschränkte Teilnehmerliste ohne Fall (seed rides)"
 
 
+def test_held_images_sync_without_file(vis):
+    """Gemeldete und nicht freigegebene Bilder (Migration 0061): Per RLS sieht sie nur, wer sie hochgeladen hat; aufs
+    Gerät kommt für alle anderen und für sie selbst ein Platzhalter, der nichts über die Datei verrät."""
+    rows = vis.ds.rows["attachment"]
+    reported, waits = (stable("seed-attachment", k) for k in ("lager-gemeldet", "abend-wartet"))
+    assert [rows[i]["review_state"] for i in (reported, waits)] == ["reported", "pending"], "Seed fehlt"
+    tom, mia, ada = (PERSONAS[k] for k in ("tom", "mia", "ada"))
+    assert reported in vis.visible(tom)["attachment"] and reported not in vis.visible(mia)["attachment"]
+    assert waits in vis.visible(mia)["attachment"] and waits not in vis.visible(ada)["attachment"]  # auch Admins nicht
+    for m in (tom, mia, ada):
+        data: dict = {}
+        initial_sync(POWERSYNC, token_for(m), data=data)
+        got = data["attachment"]
+        assert str(reported) in got or m == ada, m
+        assert str(waits) in got, m
+        for i, row in got.items():
+            held = vis.attachment_held(UUID(i))
+            assert held == (set(row) <= HELD_COLUMNS), (m, i, sorted(row))
+            assert held or row["file_id"], (m, i)
+
+
 def test_polls_sanity(vis):
     """Die Umfragen des Seeds (`seed polls`) decken die Sichtbarkeitsregeln ab: Stimmen anderer bei nicht anonymen,
     freigegebenen Umfragen kommen an, anonyme und noch nicht freigegebene nie, die eigenen immer."""
@@ -297,6 +320,33 @@ def test_polls_sanity(vis):
     assert any(votes[v]["member_id"] == mia and rows["poll"][votes[v]["poll_id"]]["anonymous"] for v in s["poll_vote"])
 
 
+def test_attendance_sanity(vis):
+    """Die Anwesenheit des Seeds (`seed attendance`) deckt die Regeln ab (F-RSVP-06): Einträge ohne Zusage, abweichende
+    Verantwortliche, eingeschränkte Teilnehmerliste, eigener Eintrag außerhalb des Fensters, Admin ohne Verantwortung;
+    wer den Termin nur sieht, bekommt keinen fremden Eintrag und keine Zahl."""
+    rows = vis.ds.rows
+    att, occ = rows["attendance"], rows["occurrence"]
+    assert att and rows["attendance_total"], "Seed (seed attendance) fehlt"
+    committed = {(c["occurrence_id"], c["member_id"]) for c in rows["commitment"].values()}
+    assert any((a["occurrence_id"], a["member_id"]) not in committed for a in att.values()), "niemand ohne Zusage"
+    assert any(rows["event"][occ[a["occurrence_id"]]["event_id"]]["participants_visibility"] == "responsible"
+               for a in att.values()), "keine eingeschränkte Teilnehmerliste"
+    ada, mia, eva = PERSONAS["ada"], PERSONAS["mia"], PERSONAS["eva"]
+    own = {i for i, a in att.items() if a["member_id"] == mia}
+    assert any(not occ[att[i]["occurrence_id"]]["in_window"] for i in own), "kein eigener Eintrag außerhalb"
+    assert own <= vis.synced(mia)["attendance"]
+    assert any(att[i]["member_id"] != eva and att[i]["occurrence_id"] in vis.occ_responsible[eva]
+               for i in vis.synced(eva)["attendance"]), "abweichende Verantwortliche ohne Eintrag"
+    assert any(ada not in vis.responsibles[occ[att[i]["occurrence_id"]]["event_id"]]
+               for i in vis.synced(ada)["attendance"]), "Admin ohne Verantwortung"
+    assert any(not vis.occurrence(ada, a["occurrence_id"]) for a in att.values()), "nichts, was der Admin nicht sieht"
+    assert all(vis.occurrence(ada, att[i]["occurrence_id"]) for i in vis.synced(ada)["attendance"])
+    seen = [(m, i) for m in rows["member"] if not vis.is_club_admin(m) for i, a in att.items()
+            if vis.occurrence(m, a["occurrence_id"]) and not vis.attendance(m, i)]
+    assert seen, "niemand sieht einen Termin, aber nicht dessen Anwesenheit"
+    assert not any(t in vis.synced(m) for m in PERSONAS.values() for t in ("attendance_total",))
+
+
 # ---------------------------------------------------------------- App-Sperre (F-CHAT-08 AK6, F-ADM-05, Migration 0021)
 
 
@@ -306,7 +356,7 @@ def test_every_stream_query_honours_app_block():
     with open("/app/sync-config.yaml") as f:
         cfg = yaml.safe_load(f)
     assert re.fullmatch(r"SELECT id FROM member WHERE id = auth\.user_id\(\) AND app_blocked_at IS NULL "
-                        r"AND status = 'active'", cfg["with"]["me_ok"].strip())
+                        r"AND app_deletion_at IS NULL AND status = 'active'", cfg["with"]["me_ok"].strip())
     queries = [(name, q) for name, st in cfg["streams"].items() for q in st.get("queries", [st.get("query")])]
     assert len(queries) > 90
     missing = [name for name, q in queries
@@ -345,7 +395,7 @@ def test_blocked_member_syncs_nothing(owner):
 
 def test_inactive_member_syncs_nothing(owner):
     """Wer nicht mehr aktiv ist (Mitgliederquelle), synchronisiert mit dem noch gültigen Token nichts mehr (`me_ok`
-    prüft den Status, Migration 0043); die API lehnt schon über `session_active` ab."""
+    prüft den Status, Migration 0043); die API lehnt schon über `session_principal` ab."""
     mia = PERSONAS["mia"]
     token = token_for(mia)  # vor dem Austritt ausgestellt, wie ein laufendes Gerät
     with owner.begin() as c:
@@ -377,3 +427,24 @@ def test_streams_select_star_only_without_aud(owner):
         aud = {r[0] for r in c.execute(text("""SELECT DISTINCT table_name FROM information_schema.columns
                                                  WHERE table_schema = 'public' AND column_name LIKE 'aud\\_%'"""))}
     assert not star & aud, f"SELECT * auf Tabellen mit aud_*: {sorted(star & aud)}"
+
+
+def test_plugin_records_stay_on_the_server(owner):
+    """Sammlungen ohne `sync` (Migration 0054) gehen nie in den Sync, und wer einen synchronisierten Datensatz verfasst
+    hat und ob über eine Rolle, erreicht kein Gerät: `author_id`, `official`, `unnamed` und `bytes_by` stehen in keiner
+    Abfrage."""
+    with open("/app/sync-config.yaml") as f:
+        cfg = yaml.safe_load(f)
+    queries = [" ".join(q.split()) for st in cfg["streams"].values() for q in st.get("queries", [st.get("query")])]
+    ext = [q for q in queries if "extension_record" in q]
+    assert len(ext) >= 4
+    hidden = ("author_id", "official", "unnamed", "bytes_", "*")
+    assert not [q for q in ext if any(x in q for x in hidden)]
+    # das Merkmal für den Hinweis am Knopf überall, wo die Zeile selbst ausgeliefert wird
+    assert all("names_sender" in q for q in ext if "extension_record_own" not in q)
+    assert not [q for q in queries if "plugin_record" in q]
+    with owner.connect() as c:
+        published = {r[0] for r in c.execute(text("SELECT tablename FROM pg_publication_tables "
+                                                  "WHERE pubname = 'powersync'"))}
+        assert "extension_record" in published and "plugin_record" not in published
+        assert not c.execute(text("SELECT has_table_privilege('cf_powersync', 'plugin_record', 'SELECT')")).scalar()

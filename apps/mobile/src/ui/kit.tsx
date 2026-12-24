@@ -15,7 +15,7 @@
  */
 import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, statusLabel, textScaleFromRootPx } from '@clubforge/core';
 import { router } from 'expo-router';
-import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -56,6 +56,8 @@ const InText = createContext(false);
 
 /** Vom Rahmen (Handy): Sync-Status, Suche und Glocke, die jede Kopfzeile rechts zeigt. */
 export const HeaderExtras = createContext<ReactNode>(null);
+/** Such-Knopf im Kopf der Reiter-Seiten am Desktop (Shell); Detailseiten zeigen ihn nicht. */
+export const HeaderSearch = createContext<ReactNode>(null);
 /** Vom Rahmen (Handy): Logo des Vereins links im Kopf der Reiter-Seiten, mit Vereinswechsel bei mehreren Vereinen. */
 export const HeaderBrand = createContext<ReactNode>(null);
 /** Schmale Spalte (Liste links in der zweispaltigen Ansicht, `split.tsx`): Kopfzeilen rechnen mit wenig Platz. */
@@ -274,12 +276,14 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
 
 /**
  * Seitenkopf der Reiter-Seiten: am Handy Logo des Vereins, Titel in Großbuchstaben, Aktionen und rechts Sync-Status,
- * Suche und Glocke (vom Rahmen über `HeaderBrand`/`HeaderExtras`); am Desktop nur Titel und Aktionen.
+ * Suche und Glocke (vom Rahmen über `HeaderBrand`/`HeaderExtras`); am Desktop Titel, Aktionen und der Knopf der
+ * Schnellsuche (`HeaderSearch`).
  */
 export function ScreenHeader({ title, subtitle, actions, testID }: { title: string; subtitle?: string; actions?: ReactNode; testID?: string }) {
   const t = useTheme();
   const brand = useContext(HeaderBrand);
   const extras = useContext(HeaderExtras);
+  const search = useContext(HeaderSearch);
   // Am Handy teilen sich Logo, Titel und bis zu vier Knöpfe die Zeile: lange Titel („Benachrichtigungen“) kleiner
   const pane = useContext(NarrowPane);
   const narrow = useWindowDimensions().width < 600 || pane;
@@ -297,6 +301,7 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
       </View>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
       {extras ? <View style={styles.extras}>{extras}</View> : null}
+      {search}
     </View>
   );
 }
@@ -861,12 +866,17 @@ export function TextField({
 }: TextInputProps & { label: string; help?: string; error?: string | null; errorTestID?: string; testID?: string }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
+  // Hilfe und Fehler gehören für Screenreader zum Feld: im Web über die Verknüpfung, nativ als Hinweis
+  const noteId = useId();
+  const note = error || help;
+  const linked = Platform.OS === 'web' ? { 'aria-describedby': note ? noteId : undefined, 'aria-invalid': error ? true : undefined } : { accessibilityHint: note || undefined };
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{label}</Text>
       <TextInput
         testID={testID}
         accessibilityLabel={label}
+        {...linked}
         placeholderTextColor={t.faint}
         {...input}
         onFocus={(e) => {
@@ -886,7 +896,7 @@ export function TextField({
           input.style as TextStyle,
         ]}
       />
-      {error ? <Text testID={errorTestID} style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : help ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text> : null}
+      {error ? <Text nativeID={noteId} testID={errorTestID} style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : help ? <Text nativeID={noteId} style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text> : null}
     </View>
   );
 }
@@ -896,12 +906,15 @@ export function SwitchRow({
   help,
   value,
   onChange,
+  disabled,
   testID,
 }: {
   label: string;
   help?: string;
   value: boolean;
   onChange: (v: boolean) => void;
+  /** Gesperrt; `help` nennt den Grund. */
+  disabled?: boolean;
   testID?: string;
 }) {
   const t = useTheme();
@@ -916,6 +929,7 @@ export function SwitchRow({
         testID={testID}
         accessibilityLabel={label}
         value={value}
+        disabled={disabled}
         onValueChange={onChange}
         // „Minimalistisch“: an in Textfarbe statt in der Vereinsfarbe
         trackColor={{ true: calm ? t.text : t.primary, false: t.border }}

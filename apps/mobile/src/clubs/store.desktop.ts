@@ -73,3 +73,6 @@ export async function forgetClub(host: string): Promise<void> {
     /* nichts zu tun */
   }
 }
+
+/** Nur im Web nötig: Hier wechselt die Person nur über die Anmeldeseite, die Ansicht entsteht danach neu. */
+export const reopenAs = (_member: string): boolean => false;

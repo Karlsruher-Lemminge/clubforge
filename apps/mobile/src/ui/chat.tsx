@@ -7,7 +7,6 @@ import {
   activeMute,
   type AllTerms,
   ATTACH_LIMITS,
-  blockMember,
   dateLocale,
   deleteMessage,
   editMessage,
@@ -36,7 +35,7 @@ import {
   unblockMember,
   videoSeconds,
 } from '@clubforge/core';
-import { usePowerSync } from '@powersync/react';
+import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
@@ -58,6 +57,7 @@ import { useFileDrop } from './file-drop';
 import { LinkCard } from './link-card';
 import { MessageText } from './markdown';
 import { PollCard } from './poll';
+import { BlockDialog, type BlockRequest } from './block';
 import { ReportDialog, type ReportTarget } from './report';
 import { accentText, focusRing, RADIUS, type Theme, useTheme } from './theme';
 
@@ -242,6 +242,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const attachOn = useAttachmentsEnabled();
   const attachments = useConversationAttachments(conversationId);
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
+  const [blocking, setBlocking] = useState<BlockRequest | null>(null);
   const reported = useReportedTargets('message');
   const { needsAcceptance } = useRules();
   const sanctions = useMySanctions();
@@ -299,6 +300,19 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     const id = setTimeout(() => void saveDraft(db, conversationId, draft), 400);
     return () => clearTimeout(id);
   }, [db, conversationId, loadedDraft, draft, editing]);
+
+  // Vom Wortfilter abgelehnt, während die Unterhaltung offen ist: Text zurück ins leere Feld (connector.ts: rejectedDraft).
+  // Frühere Ablehnungen stehen schon im Entwurf, deshalb zählt nur, was seit dem Öffnen dazukam.
+  const openedAt = useMemo(() => new Date().toISOString(), [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rejected = useQuery<{ id: string; body: string }>(
+    `SELECT id, json_extract(result, '$.body') AS body FROM command_result
+     WHERE name = 'message.send' AND code = 'blocked_word' AND created_at >= ?2 AND json_extract(result, '$.conversation_id') = ?1
+     ORDER BY created_at DESC LIMIT 1`,
+    [conversationId, openedAt],
+  ).data[0];
+  useEffect(() => {
+    if (rejected?.body && !editing) setDraft((cur) => cur || rejected.body);
+  }, [rejected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Beim Verlassen sofort speichern, damit ein Entwurf nicht in der Verzögerung verloren geht
   const draftNow = useRef({ draft, editing: false, ready: false });
@@ -540,6 +554,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     reply_deleted_at: null,
     reply_gone: 0,
     reply_author: null,
+    reply_blocked: 0,
     pending: 0,
     blocked: blockedIds.has(m.author_id) ? 1 : 0,
     poll_kind: null,
@@ -681,10 +696,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
       block: (m, blocked) =>
         blocked
           ? (setPicker(null), void unblockMember(db, me, m.author_id))
-          : arm(`${m.id}:block`, () => {
-              setPicker(null);
-              void blockMember(db, me, m.author_id);
-            }),
+          : (setPicker(null),
+            setBlocking({
+              memberId: m.author_id,
+              name: m.display_name,
+              target: { type: 'message', id: m.id, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) },
+            })),
     };
   }, [db, me, tr]);
   const ctx = useMemo<ItemCtx>(
@@ -788,6 +805,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
           ) : null
         }
       />
+      {blocking ? <BlockDialog request={blocking} onClose={() => setBlocking(null)} /> : null}
       {reporting ? <ReportDialog target={reporting} onClose={() => setReporting(null)} /> : null}
       {blockedReason ? (
         <View style={[styles.note, { borderTopColor: t.divider }]}>
@@ -1046,7 +1064,7 @@ interface ItemProps {
 
 const WATCHED: (keyof Msg)[] = [
   'id', 'body', 'edited_at', 'deleted_at', 'deleted_by', 'pending', 'blocked', 'reactions', 'reply_to_id', 'reply_body',
-  'reply_deleted_at', 'reply_gone', 'reply_author', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
+  'reply_deleted_at', 'reply_gone', 'reply_author', 'reply_blocked', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
   'poll_kind', 'link_preview',
 ];
 
@@ -1109,8 +1127,10 @@ const MessageItem = memo(
     let quote = m.reply_body == null ? tr('chat.message.older') : plainText(m.reply_body);
     if (m.reply_deleted_at) quote = tr('chat.preview.deleted');
     else if (m.reply_gone) quote = tr('chat.message.gone');
+    else if (m.reply_blocked) quote = tr('content.blockedMessage');
     else if (m.reply_body === '') quote = tr('chat.attachment');
-    const card = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : parseLinkPreview(m.link_preview, m.body);
+    const preview = m.deleted_at || m.moderation_state === 'removed' || m.moderation_state === 'hidden' ? null : parseLinkPreview(m.link_preview, m.body);
+    const card = preview?.held && !mine ? null : preview; // gemeldet: wie die Bilder der Nachricht
     let body;
     if (m.deleted_at) {
       body = (
@@ -1212,7 +1232,7 @@ const MessageItem = memo(
                       testID="reply-quote"
                       style={[styles.quote, { borderLeftColor: onMine ? t.onPrimary : accentText(t), backgroundColor: onMine ? 'rgba(255,255,255,0.18)' : t.surface2 }]}
                     >
-                      {m.reply_author ? <Text style={{ color: onMine ? t.onPrimary : t.text, fontSize: FS.sm, fontWeight: '700' }}>{m.reply_author}</Text> : null}
+                      {m.reply_author && !m.reply_blocked ? <Text style={{ color: onMine ? t.onPrimary : t.text, fontSize: FS.sm, fontWeight: '700' }}>{m.reply_author}</Text> : null}
                       <Text numberOfLines={2} style={{ color: onMine ? t.onPrimary : t.muted, fontSize: FS.sm }}>
                         {quote}
                       </Text>
@@ -1265,7 +1285,7 @@ const MessageItem = memo(
                   <Button
                     testID="msg-block"
                     kind="danger"
-                    label={alreadyBlocked ? tr('chat.menu.unblock') : armed === `${m.id}:block` ? tr('chat.message.confirmBlock') : tr('chat.menu.block')}
+                    label={alreadyBlocked ? tr('chat.menu.unblock') : tr('chat.menu.block')}
                     onPress={() => a.block(m, alreadyBlocked)}
                   />
                 ) : null}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp } from './helpers';
+import { gotoHome, openApp, viaClub } from './helpers';
 
 test('Integrationen: Ada legt ein Dienstkonto an, das Konto schreibt per API eine Karte, Mia sieht sie auf der Startseite', async ({ browser }) => {
   const a = await openApp(browser, 'ada');
@@ -10,9 +10,9 @@ test('Integrationen: Ada legt ein Dienstkonto an, das Konto schreibt per API ein
   const ns = `e2e-${stamp}`;
   const title = `Hallenbelegung ${stamp}`;
 
-  // Ada: Profil › Integrationen; Konto mit Schreibrecht für den Namespace anlegen, Token einmal anzeigen lassen
-  await a.page.getByTestId('nav-profil').click();
-  await a.page.getByTestId('profile-admin-integrations').click();
+  // Ada: Verein › Integrationen; Konto mit Schreibrecht für den Namespace anlegen, Token einmal anzeigen lassen
+  await viaClub(a.page, 'club-admin');
+  await a.page.getByTestId('admin-integrations').click();
   await expect(a.page.getByTestId('integrations-panel')).toBeVisible();
   await a.page.getByTestId('integration-name').fill(name);
   await a.page.getByTestId('integration-scope-ns').fill(ns);
@@ -45,6 +45,7 @@ test('Integrationen: Ada legt ein Dienstkonto an, das Konto schreibt per API ein
   // Unbekannte Felder lehnt der Server ab
   expect((await api('put', `/ext/${ns}/ui.card/kaputt`, { owner_type: 'club', data: { v: 1, title: 'x', script: 'alert(1)' } })).status()).toBe(422);
 
+  await gotoHome(b.page);
   // Mia: Karte per Sync auf der Startseite, mit Kennzahl und Knopf
   const shown = b.page.locator('[data-testid^="ext-card-"]', { hasText: title });
   await expect(shown).toBeVisible({ timeout: 60_000 });

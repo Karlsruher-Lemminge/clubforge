@@ -6,6 +6,8 @@ from pathlib import Path
 from fastapi import APIRouter, Response
 
 from .config import SERVER_BUILD, SERVER_VERSION, settings
+from .login_broker import AUTH_MIN_APP_VERSION
+from .manifest import _version_max
 
 router = APIRouter()
 
@@ -31,7 +33,7 @@ def version_info() -> dict:
         "version": SERVER_VERSION,
         "build": SERVER_BUILD,
         "migration": migration_head(),
-        "min_app_version": settings.club.min_app_version,
+        "min_app_version": _version_max(settings.club.min_app_version, AUTH_MIN_APP_VERSION),  # wie im Manifest
     }
 
 

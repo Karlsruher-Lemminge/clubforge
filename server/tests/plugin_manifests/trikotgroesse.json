@@ -1,0 +1,47 @@
+{
+  "$schema": "https://example.org/manifest.v1.json",
+  "manifest": 1,
+  "id": "trikotgroesse",
+  "version": "1.0.0",
+  "min_clubforge": "0.9.0",
+  "name": {"de": "Trikotgröße"},
+  "description": {"de": "Fragt die Größe ab und zeigt dem Admin eine Liste"},
+  "publisher": {"name": "Beispielverein"},
+  "collections": {
+    "groesse": {
+      "schema": {
+        "type": "object",
+        "properties": {"size": {"enum": ["S", "M", "L"]}, "note": {"type": ["string", "null"], "maxLength": 200}},
+        "required": ["size"]
+      },
+      "owner": "member", "read": ["author", "role:club_admin"], "write": ["author"]
+    },
+    "treffpunkt": {
+      "schema": {"type": "object", "properties": {"ort": {"type": "string", "maxLength": 100}}},
+      "owner": "event", "read": ["viewers"], "write": ["editors"], "sync": true
+    }
+  },
+  "blocks": [
+    {"id": "formular", "type": "ui.form", "title": {"de": "Deine Trikotgröße"}, "collection": "groesse",
+     "fields": [
+       {"field": "size", "label": {"de": "Größe"}, "kind": "select",
+        "options": [{"value": "S", "label": {"de": "S"}}, {"value": "M", "label": {"de": "M"}}, {"value": "L", "label": {"de": "L"}}]},
+       {"field": "note", "label": {"de": "Hinweis"}, "kind": "multiline"}
+     ]},
+    {"id": "liste", "type": "ui.table", "title": {"de": "Alle Größen"}, "collection": "groesse",
+     "columns": [{"field": "size", "label": {"de": "Größe"}}]},
+    {"id": "ort", "type": "ui.form", "title": {"de": "Treffpunkt"}, "collection": "treffpunkt",
+     "fields": [{"field": "ort", "label": {"de": "Treffpunkt"}, "kind": "text"}]},
+    {"id": "hinweis", "type": "ui.card", "title": {"de": "Trikots bestellen"}, "link": {"label": {"de": "Größe angeben"}, "page": "start"}}
+  ],
+  "pages": [
+    {"id": "start", "title": {"de": "Trikotgröße"}, "kind": "blocks", "blocks": ["formular"]},
+    {"id": "verwaltung", "title": {"de": "Trikotgrößen"}, "kind": "blocks", "blocks": ["liste"]}
+  ],
+  "slots": [
+    {"slot": "home.card", "block": "hinweis"},
+    {"slot": "profile.section", "block": "formular"},
+    {"slot": "event.form", "block": "ort"},
+    {"slot": "admin.page", "page": "verwaltung", "visible_to": ["club_admin"]}
+  ]
+}

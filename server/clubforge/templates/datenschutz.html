@@ -19,7 +19,8 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
   <tr><td>Termine, Zusagen, Mitfahrten, Nachrichten, Umfragen, Neuigkeiten</td><td>Training und Vereinsleben organisieren</td><td>Mitgliedschaft (Art. 6 Abs. 1 lit. b DSGVO)</td></tr>
   <tr><td>Freiwillige Profilangaben (z. B. Telefon, Geburtstag)</td><td>Austausch unter Mitgliedern</td><td>Einwilligung je Feld, jederzeit widerrufbar (Art. 6 Abs. 1 lit. a DSGVO)</td></tr>
   <tr><td>Push-Benachrichtigungen</td><td>Hinweise aufs Gerät</td><td>Einwilligung über die Berechtigung des Geräts</td></tr>
-  <tr><td>Sitzungen, Geräte, Protokoll von Verwaltungsaktionen</td><td>Sicherheit und Nachvollziehbarkeit</td><td>Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO)</td></tr>
+  <tr><td>Sitzungen, Geräte (App-Version, Plattform, Hauptversion des Betriebssystems), Protokoll von Verwaltungsaktionen</td><td>Sicherheit, Nachvollziehbarkeit, Planung von Aktualisierungen</td><td>Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO)</td></tr>
+  <tr><td>Fehlerberichte, die du über „Fehler melden“ selbst sendest (Beschreibung, Versionen, technischer Zustand)</td><td>Fehler finden und beheben</td><td>Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO)</td></tr>
 </table>
 <p>Es gibt kein Tracking und keine Werbung.</p>
 
@@ -43,10 +44,14 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
 <h2>Wie lange</h2>
 <ul>
   <li>Nach dem Austritt: Zugang sofort gesperrt, nach 30 Tagen anonymisiert (Name, Profil, Adressen, Einstellungen,
-    Gruppen, künftige Zusagen und Mitfahrten). Nachrichten bleiben ohne Namen erhalten, auf Wunsch ohne Inhalt.</li>
+    Gruppen, künftige Zusagen und Mitfahrten). Nachrichten bleiben ohne Namen erhalten, auf Wunsch ohne Inhalt;
+    Neuigkeiten und Termine bleiben mit Inhalt, ohne Namen. <a href="/konto-loeschen">Was genau bleibt</a></li>
+  <li>Löschst du nur dein App-Konto: Zugang sofort beendet, 30 Tage wiederherstellbar, dann ebenso anonymisiert. Ein
+    Prüfwert deiner Mitgliedsnummer oder Adresse (pseudonym, ohne Namen) verhindert, dass der Abgleich dich neu anlegt; er
+    entfällt mit deiner Rückkehr oder wenn du 30 Tage in der Mitgliederverwaltung fehlst.</li>
   <li>Glocke 90 Tage, gelöschte Nachrichten 30 Tage, Zusagen 24 Monate nach dem Termin (danach nur noch Zählungen),
     Meldungen 12 Monate nach Abschluss, Protokoll der Ereignisse 13 Monate, Protokoll der Verwaltung 2 Jahre,
-    Sitzungen 90 Tage nach Ablauf, Datensicherungen 30 Tage.</li>
+    Sitzungen 90 Tage nach Ablauf, Fehlerberichte 90 Tage, Datensicherungen 30 Tage.</li>
 </ul>
 
 {% if own_text %}
@@ -58,10 +63,10 @@ Kontakt für Datenschutzfragen: {% if contact_is_mail %}<a href="mailto:{{ conta
 
 <h2>Deine Rechte</h2>
 <ul>
-  <li><strong>Auskunft und Datenübertragbarkeit:</strong> In der App unter Profil › Meine Daten herunterladen (ZIP mit JSON).</li>
+  <li><strong>Auskunft und Datenübertragbarkeit:</strong> In der App unter Ich › Meine Daten herunterladen (ZIP mit JSON).</li>
   <li><strong>Berichtigung:</strong> Profilangaben selbst in der App; Name und Adresse über die Mitgliederverwaltung des Vereins.</li>
   <li><strong>Löschung:</strong> siehe <a href="{{ deletion_url }}">Konto und Daten löschen</a>.</li>
-  <li><strong>Widerruf:</strong> Freigaben und Benachrichtigungen jederzeit im Profil.</li>
+  <li><strong>Widerruf:</strong> Freigaben und Benachrichtigungen jederzeit in der App unter „Ich“.</li>
   <li><strong>Beschwerde</strong> bei einer Aufsichtsbehörde für den Datenschutz, z. B. der des Bundeslandes, in dem der Verein seinen Sitz hat.</li>
 </ul>
 

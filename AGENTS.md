@@ -136,7 +136,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Der Zustell-Job `server/clubforge/delivery.py` läuft im eigenen Faden des Workers (`delivery_loop`) und arbeitet fällige
   `notification_delivery` ab (`FOR UPDATE SKIP LOCKED`, Lease, Backoff, höchstens 5 Versuche). Er prüft vor dem Senden
   erneut (Person aktiv, Nachricht noch da und für die Person lesbar, nicht in Prüfung, Autor:in nicht blockiert, „nur
-  wenn ungelesen“) und verwirft sonst mit einem `reason`.
+  wenn ungelesen“) und verwirft sonst mit einem `reason`. Fehlt ein Gerät noch, bleibt der Auftrag `pending`; `done_subs`
+  nennt die erledigten Abos, `sent_at` steht ab dem ersten Gerät, das die Nachricht bekam (Migration `0058`).
 - Web Push (`push.py`): VAPID-Schlüssel liegt im Schlüsselverzeichnis (`keys.vapid_key`), Abos in `push_subscription`
   (nur über `cf_push_subscribe` anlegbar, nicht im Sync). **Endpunkte sind Eingaben von Clients:** nur bekannte
   Push-Dienste per https, keine Weiterleitungen (`push.endpoint_allowed`); eigene Ziele nur in Tests über
@@ -170,7 +171,28 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Push-Gateway `clubforge.pushgw` (Compose-Dienst `push-gateway`, Profil gleichen Namens): Instanzen schicken
   unverändert Web Push, `CF_PUSH_GATEWAY` meldet es im Manifest und erlaubt seinen Host in `push.endpoint_allowed`.
   Das Gateway kennt keine Inhalte (RFC 8291), Fehler nur als Code. Tests starten es im Testprozess (`test_pushgw.py`).
+  Handys (`apns.py`, `fcm.py`, `relay.py`): sofort weiterreichen, nie ablegen. `410` nur bei Gründen, die das Ziel ausdrücklich
+  für ungültig erklären (löscht Gerät und Abos), eigene Fehler immer `503`. Neue Spalten in der SQLite-Datei über
+  `store.MIGRATIONS`. Tests sprechen nur mit `push_fakes.py`, nie mit Apple oder Google. `push_gateway.py` fragt die Transporte
+  im Speicher der API ab; das Manifest wartet nie darauf.
 - API: CORS nur für `CF_DESKTOP_ORIGINS`, nie mit `allow_credentials` (Cookie-Sitzung und `X-CF-CSRF` bleiben dem Web).
+
+### Mitteilungen in der App (iOS, Android)
+
+- Modul `apps/mobile/modules/push-crypto`: `ios/Shared` übersetzen App **und** Notification Service Extension (`ios/Extension`), Android zeigt im
+  eigenen `PushMessagingService`. Entschlüsselung und Nutzlast prüfen Swift, Kotlin und Rust gegen `vectors.json`; Änderungen am Format zuerst dort.
+  Android zeigt **immer** eine Mitteilung (sonst stuft FCM herab), im Fehlerfall den Platzhalter. Nie Inhalte ins Log.
+- Schlüssel je Verein liegen in der Keychain-Gruppe `<App>.pushkeys` bzw. in einer mit dem Keystore verschlüsselten Datei, nie Anmelde-Tokens.
+  Die eigene App-ID bleibt der **erste** Eintrag in `keychain-access-groups`: Dort landet alles ohne genannte Gruppe, auch das Refresh-Token.
+- Ziele, Rechte und Dienst trägt `apps/mobile/plugins/with-native-push.js` beim Prebuild ein (`CF_NATIVE_PUSH=0` baut ohne), nie von Hand in `ios/`.
+- Ablauf in `packages/core/src/native-push.ts` (ein Gerät je Gateway, ein Endpunkt je Verein, Tests gegen ein nachgebautes Gateway), Bindung in
+  `push.native.ts` und `desktop-shell.native.tsx`. Ohne Transport im Manifest ist `pushSupport()` `unsupported`, die Oberfläche zeigt dann nichts.
+- iOS meldet das Token nach **jeder** Abfrage: Darauf nur über `tokenChanged` reagieren, sonst fragt die App ihren Server endlos ab.
+- Endet eine Sitzung, enden die Mitteilungen: In der App ruft `session.tsx` `leavePush` mit dem Host dieser Sitzung auf, auf dem Server löscht
+  `cf_end_push` (Migration `0059`) die Abos. Ein neuer Weg, Sitzungen anderer zu beenden, tut es ebenso.
+- Ohne `tag` ist die ID des Auftrags (`id` im Inhalt, `Topic` in der Kopfzeile) der Anzeigeschlüssel, damit eine Wiederholung ersetzt.
+- Zahl am App-Symbol: `Q_APP_BADGE` (core) und `server/clubforge/badge.py` rechnen dasselbe, Fälle in `server/tests/badge_cases.json`. Immer beide ändern.
+  Der Server rechnet nur, wenn ein Abo am Gateway hängt (`push.via_gateway`).
 
 ### Neuigkeiten (Migration `0016`)
 
@@ -325,7 +347,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Zuordnung: `member_identity` (Weg + `sub` → Mitglied, `origin` `login|source|admin`), sonst über die bestätigte Adresse
   in `member_email`, wenn der Weg `link_by_email` hat; mehrere aktive Treffer sind `member_conflict`. Die
   Mitgliederquelle schreibt `origin = source` (`member_sync.sync_identities`, `identity_fields`), Admins `admin`
-  (Konflikt auflösen), die Person selbst `login` (Profil › Anmeldewege).
+  (Konflikt auflösen), die Person selbst `login` (Ich › Anmeldewege).
 - Link per Mail (`login_email.py`): `/auth/email/start` antwortet immer gleich (`202`), Grenzen zählen jede Anfrage
   (`login_attempt`), Token und Code nur gehasht, GET auf den Link zeigt nur eine Bestätigung, erst POST meldet an. Neue
   Rückleitungen nur lokal (`next`) bzw. auf die eigene App-Adresse. Notzugang: `python -m clubforge.admin login-link`
@@ -361,7 +383,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   keine Antwort, S3 weg → wieder `pending` (`preview_attempts`, nach 3 `failed`); `rendering` über 10 min wird
   freigegeben. Ohne Lebenszeichen beansprucht der Worker nichts und meldet das einmal im Log; `check.sh` prüft es.
   Neue Geheimnisse oder Netz für `pdfrender` sind tabu; was er braucht, kommt über das Volume.
-- Videos (Migration `0050`, F-CHAT-03 AK7): Modul `videos` (Standard aus, braucht `attachments` und den Dienst `video`,
+- Videos (Migration `0063`, F-CHAT-03 AK7): Modul `videos` (Standard aus, braucht `attachments` und den Dienst `video`,
   sonst in `unavailable`), Konfiguration `videos` = `{max_seconds, parallel}`. `POST /files/videos` streamt die Quelle
   nach S3 (Variante `source`), ohne sie zu lesen. Erst wenn sie an einer Nachricht hängt, holt `videos.loop` (Worker)
   sie über das Volume `video` zum Dienst (`clubforge/videoconv.py`, ffmpeg, Regeln wie `pdfrender`, nur Standardbibliothek)
@@ -371,6 +393,25 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   System ab, kein weiteres natives Modul. Grenzen stehen doppelt: `club_config.Videos` und `VIDEO_*` in core,
   `videos.max_bytes` und `videoMaxBytes`.
 - `0025` ist rein ergänzend (an `0024` gekettet).
+
+### Plugins (Migrationen `0052` bis `0054`, ADR 0004)
+
+- Vertrag (Manifest, Brücke, Endpunkte, bekannte Grenzen): `docs/superpowers/plans/2026-12-22-plugin-schnittstellen.md`. Code und
+  Vertrag gemeinsam ändern. Schemas nie von Hand: `scripts/plugin-schema.sh`, die CI vergleicht beide Kopien.
+- Ein Plugin ist fremder Code. Seine Seite läuft im Rahmen ohne Ursprung; die Kopfzeilen stehen nur in
+  `server/clubforge/plugins/headers.v1.json`. Sitzungs-Cookies liest allein `auth.session_cookie`, das fremde Rahmen ablehnt.
+- Neue Endpunkte für Seiten nehmen `CurrentPluginUser` und `plugin_tx`, nie `CurrentPrincipal`. Neue Methoden der Brücke stehen in
+  `packages/plugin-sdk/src/protocol.ts` (Schema, Recht) und in den Beispielen unter `fixtures/`.
+- Ohne Zustimmung erfährt eine Seite nicht, wer die Person ist: keine Kennung, `mine` und `author` sind `null`. Neue Antworten
+  darauf prüfen, auch Fehlercodes. Kennungen vergibt nur `cf_plugin_subject`, nach außen geht nie eine Mitglieds-ID.
+- Wer lesen und schreiben darf, steht dreifach: `authz.Visibility.plugin_may`, `cf_plugin_may` und die Streams (`test_contract.py`).
+  Gesperrte (`app_blocked_at`) und gelöschte App-Konten (`app_deletion_at`) gelten überall als niemand, die Zustimmung ruht.
+- Jede Frage, die ein Plugin auslöst, geht über `AskDialog`: Der Schutz gegen erschlichenes Ja liegt in
+  `packages/plugin-host/src/guard.ts`. Änderungen daran in drei Browsern prüfen: `e2e/plugin-sandbox/run.sh` (ohne Stack) und
+  `playwright test -c plugin-browser.config.ts` (echter Dialog).
+- Neue Tabellen eines Plugins hängen mit `ON DELETE CASCADE` an `plugin`, sonst überleben sie das Entfernen
+  (`cf_plugin_remove`). Personenbezogenes gehört in Export und Anonymisierung (`lifecycle.py`).
+- Neue Commands, Routen und Fehlercodes in `diag-events.ts` eintragen.
 
 ### Datenschutz (Migration `0027`)
 
@@ -386,7 +427,36 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Der Download-Link ist mit `CF_SECRET_KEY` signiert, den Inhalt gibt `cf_export_file` (SECURITY DEFINER) heraus.
 - `/datenschutz` und `/konto-loeschen` rendert die API (Jinja, `templates/legal_*.html`); Caddy leitet sie in beiden
   Caddyfiles an die API.
+- App-Konto selbst löschen (Migration `0050`, `app_account.py`): `member.app_deletion_at` ist die Bedenkzeit, nie
+  `member.status`. Sie wirkt wie die App-Sperre: Wer eine Stelle ergänzt, die `app_blocked_at` prüft, prüft auch
+  `app_deletion_at` (`me_ok`, `_precheck`, `_context`, Kalender-Abo, `listed`). Anmelden geht, aber `auth.current` lehnt
+  die Sitzung ab; `current_any` nur für die Positivliste in `test_app_account.py`. Zusagen und Fahrten sagt der Worker ab
+  (`lifecycle.cancel_deleted`). Nach der Anonymisierung bleibt `app_account_block` (HMAC, `account_block.py`), den nur
+  `member_sync.plan` auswertet: im Zweifel niemanden anlegen, Verfall erst, wenn die Person 30 Tage in der Quelle fehlt.
+  Auch Gesperrte melden sich an, `auth.current` lehnt sie ab (`Principal.app_blocked`).
 - Tests anonymisieren nur eigens angelegte Personen (`test_privacy.make_member`), nie die Testpersonen.
+
+### Diagnose und „Fehler melden“ (Migration `0060`)
+
+- Protokoll der App (`packages/core/src/diag-log.ts`): nur `diag.log(<code>, {…})` mit Codes und Feldern aus
+  `diag-events.ts`. Jedes Feld hat eine Positivliste oder ist eine begrenzte Zahl; Unbekanntes wird `other`. Nie
+  `error.message`, Hosts, IDs oder freie Texte, auch nicht über neue Feldarten. Neue Route, neuer Command oder neuer
+  `Problem`-Code: Eintrag in `ROUTES`, `COMMANDS`, `ERROR_CODES` (Test bzw. `satisfies` meldet Fehlendes). `console` im
+  Client ist nur für die Entwicklung, die Desktop-Hülle bekommt nichts mehr davon.
+- Das Protokoll gehört Verein und Mitglied (`diag.setOwner` in `session.tsx`): Jeder Wechsel, auch eine beendete Sitzung,
+  löscht Einträge, Absturz und ausführlichen Modus. Neue Wege in eine oder aus einer Sitzung rufen es zuerst auf.
+- Bericht (`problem-report.ts`): Anzeige (`reportRows`) und Nutzlast sind dasselbe Objekt. Ein neues Feld braucht eine
+  Beschriftung (`diag.field.…`) und einen Platz im Modell `ReportData` (`server/clubforge/diagnose.py`); unbekannte Felder
+  einer neueren App lässt der Server fallen. Senden über REST, nie als Command: Die Warteschlange kann der Fehler sein.
+- Ein Bericht trägt `member_id` (wessen Protokoll); weicht sie von der Sitzung ab, antwortet der Server
+  `409 report_wrong_member`, die App verwirft Protokoll und Bericht und übernimmt die neue Sitzung.
+- „Für GitHub kopieren“ nimmt nur Werte aus den Positivlisten (`FIXED` in `problem-report.ts`), nie die Beschreibung; ein
+  neues Textfeld fehlt dort, bis es eine Regel hat.
+- `session.app_version`/`platform`/`os_major` prüft `auth.client_info`; Unpassendes zählt als nicht angegeben und darf eine
+  Anmeldung nie scheitern lassen. `GET /api/v1/admin/system` liefert nur Zahlen, unter 5 `null`,
+  sonst auf Fünferstufen abgerundet; Summen addieren die abgerundeten Zeilen. Aus Summen und Aufteilungen darf sich keine
+  verdeckte errechnen lassen (`diagnose._usage`).
+- Glocke und Mail zum Bericht nennen keinen Namen: Zustellungen an andere überleben die Anonymisierung.
 
 ### Rechte stehen an drei Stellen
 
@@ -465,6 +535,13 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
   (Anmeldung, Sitzung, Token), im Kalender-Abo und im Sync: **jede** Stream-Abfrage endet auf `auth.user_id() IN me_ok`
   (test_contract.py prüft das). Push und Mail verwirft `delivery._precheck` (Grund `app_blocked`), außer der Mail über
   die Sperre selbst (`moderation_action` mit `APP_BLOCKED_TAG`).
+- Prüfzustand für Bilder (Migration `0061`): `attachment.review_state` setzen nur Trigger und `cf_decide_image`. Die RLS
+  blendet `reported`/`pending` aus, der Sync schickt dafür Platzhalter ohne Dateiangaben (`authz.attachment` gegen
+  `authz.attachment_synced`, `HELD_COLUMNS`). Freigabe: `moderation.image_approval`. Meldungen zählen nur mit
+  `report.decidable` (Worker `refresh_decidable`); ob ein Bild ausgeblendet ist, entscheidet allein `cf_image_reported`.
+  Die hochladende Person bekommt nur `pending` angezeigt, nie eine Meldung. Linkvorschauen gemeldeter Nachrichten tragen
+  `held` (Trigger `message_link_preview_held`).
+- Neue Freitextfelder, die andere sehen, rufen im Command `wordfilter.check` auf.
 - Profil (Migration `0009`): `member_profile_field` und `consent_log` gehen nur an die Person selbst (Stream `me`). Andere
   sehen Projektionen, die Trigger pflegen: `sync_member_public` (ein Bucket für alle, nur Felder mit Freigabe `members`)
   und `sync_member_rudel_field` (`rudel_id` auf der Zeile, im Bucket des Rudels). „Meine Rudel“ zählt „Alle Mitglieder“
@@ -472,6 +549,17 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Gäste (Migration `0020`): `commitment_guest` übernimmt `aud_*` und `in_window` per Trigger von der Zusage und liegt in
   denselben Buckets; die Gäste anderer kommen nur mit sichtbarer Teilnehmerliste, die eigenen über den Stream `me`.
   `commitment.set` ersetzt die Gäste als Ganzes; sie zählen in `occurrence_stats.guests` zum Limit.
+- Anwesenheit (Migration `0051`, Modul `attendance`, `attendance.py`): `aud_members` auf `attendance` sind **nur**
+  Verantwortliche und aktive Vereins-Admins, die den Termin selbst sehen (Stream `events_personal`), die eigene Zeile
+  kommt über `me`; nie über die Zielgruppe des Termins ausliefern, auch keine Zahl. Eigene Trigger
+  (`cf_refresh_attendance`) ziehen nach, wenn sich Verantwortliche, Admin-Recht, Event oder Fenster ändern. Sie
+  sperren erst den Termin (Admin-Recht und Gruppenbeitritt: `cf_lock_attendance`, viele Termine und Advisory-Lock),
+  sonst übersehen sie ein offenes Abhaken oder einen gleichzeitigen Rechtewechsel. Einträge löschen nur
+  `attendance.freeze` (Frist, Anonymisierung) und der Trigger `event_attendance` (Event gelöscht); beide schreiben die
+  Zahl nach `attendance_total`, das nicht in den Sync darf. `marked_at` kommt vom Gerät und wird begrenzt
+  (`_check_window`); der spätere gewinnt, auch gegen eine Rücknahme (`attendance_withdrawn`, nur Server, bis 21 Tage
+  nach dem Ende). Fenster und Absage gelten nur für neue Einträge, vorhandene bleiben berichtigbar (Art. 16). Ein
+  Einzeltermin mit Anwesenheit wird abgesagt statt gelöscht.
 - Integrationen (Migration `0026`, `integrations.py`, `webhooks.py`): eigene Sub-App unter `/api/v1/integration` mit
   Dienstkonto-Tokens (nur SHA-256 gespeichert, Rate-Limit in `cf_integration_login`), Kontext `app.integration_id` statt
   `app.member_id`; gelesen wird nur über DEFINER-Funktionen (`cf_integration_occurrences`/`_members`), die Recht und
@@ -502,6 +590,19 @@ Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Comma
 - Onboarding (Migration `0029`): `member_setting.onboarded_at` (einmalig, `onboarding.done` behält den ersten Zeitpunkt).
   `OnboardingGate` auf der Startseite leitet erst nach dem ersten Sync nach `/willkommen`. Seed und Migration setzen es für
   bestehende Personen; Tests und E2E mit neuen Mitgliedern landen sonst in der Einführung.
+- Startseite „Heute“ (`/`, `src/ui/home`) und „Verein“ (`/verein`, `src/ui/club-page.tsx`): Blöcke und Reihenfolge stehen im
+  Register `home-blocks.ts` (core), nicht im Bildschirm. Der Kalender liegt unter `/kalender`; interne Links, die ihn meinen,
+  nennen diese Adresse. Wer eine Antwort schuldet, entscheidet `openAnswers` (core, Uhr als Parameter); der Kalenderfilter „Ohne
+  Antwort“ nutzt nur `canAnswer`. Eine Antwort auf „Heute“ steht erst acht Sekunden in der lokalen Tabelle `pending_answer`
+  (nie im Sync), dann macht `AnswerKeeper` daraus `commitment.set`: Der Server kennt keinen Weg zurück zu „keine Antwort“.
+  Verborgen, geschlossen, abgemeldet oder Verein gewechselt: sofort (`sendHeld`, `settleAnswers`), mit festem Idempotency-Key.
+  E2E: `openApp` endet im Kalender, `gotoHome` und `viaClub` führen zu „Heute“ bzw. Gruppen, Mitgliedern und Verwaltung.
+- Personenwechsel im selben Browser (SPEC-v2 § 2.5): Die lokale Datenbank gehört einer Person, das Cookie vielleicht einer
+  anderen. Gesendet wird erst, wenn die Sitzung sie bestätigt (`confirmed` in `session.tsx`); das Web nennt sie dem Server mit
+  jedem angemeldeten Aufruf (`X-CF-Member`, geprüft in `auth.current_any`, `409 wrong_member`, ein Command bleibt liegen; nur
+  `/auth/token` prüft nicht), App und Desktop vergleichen selbst (`ownHeaders`). Wer aus lokalen Daten sendet, ruft `auth.headers(me)`, nie ohne Person.
+- Suche und Schnellsuche teilen `src/search.ts` und `foldedHit` (core): Texte blockierter Personen und selbst gemeldete
+  Nachrichten bleiben dort wie im Chat zugeklappt; neue Trefferarten dort eintragen.
 - Google-Kalender (`gcal.py`, Migration `0029`): Tabellen `gcal_*` nur für Vereins-Admins (RLS), nicht im Sync. Der Consumer
   `gcal` stellt Einzeltermine in `gcal_queue`, `gcal_once` überträgt sie (Google-ID = Einzeltermin-ID in Hex, idempotent
   über `gcal_mapping`). Die API sieht unter RLS nicht alle Termine; Änderungen an der Konfiguration setzen deshalb

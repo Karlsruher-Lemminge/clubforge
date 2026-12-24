@@ -93,7 +93,7 @@ test('Latenz je Glied: Chat A → B', async ({ browser }) => {
   await instrumentA(pa, 'message.send');
   await pb.addInitScript(() => (window.__CF_DEBUG = true));
   for (const p of [pa, pb]) {
-    await p.goto('/');
+    await p.goto('/kalender');
     await expect(p.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
     await expect(p.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });
     await openChannel(p, 'Schwimmen Frühgruppe');
@@ -138,7 +138,7 @@ test('Latenz je Glied: Zusage A → B (Vergleich)', async ({ browser }) => {
   await instrumentA(pa, 'commitment.set');
   await pb.addInitScript(() => (window.__CF_DEBUG = true));
   for (const p of [pa, pb]) {
-    await p.goto('/');
+    await p.goto('/kalender');
     await expect(p.getByTestId('calendar')).toBeVisible({ timeout: 60_000 });
     await expect(p.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });
     await statusProbe(p);

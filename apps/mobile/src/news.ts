@@ -32,6 +32,8 @@ export interface NewsRow {
   rudel_names: string | null;
   reaction_count: number;
   comment_count: number;
+  /** 1: von einer Person, die ich blockiert habe (nie bei „Wichtig“) */
+  blocked: number;
 }
 
 export interface NewsPostRow extends NewsRow {

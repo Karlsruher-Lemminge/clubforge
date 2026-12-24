@@ -9,6 +9,7 @@ import { stableId, uuid7 } from './ids';
 import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, type PollResultsVisibility } from './polls';
 import { reportId, type ReportReason, type ReportTargetType, rulesAcceptanceId } from './moderation';
 import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
+import { type FormValues, type PluginOwnerType, readPluginDraft, writePluginDraft } from './plugin-blocks';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
 export type MessageTtlDays = 1 | 7 | 30 | 90 | 365;
@@ -26,6 +27,8 @@ export type CapabilitySubject = { type: 'all_members' | 'admins' } | { type: 'ro
 
 export interface CommandPayloads {
   'commitment.set': { occurrence_id: string; status: CommitmentStatus; comment?: string | null; member_id?: string; guests?: GuestInput[] };
+  /** Anwesenheit (F-RSVP-06): null nimmt den Eintrag zurück; marked_at ist der Zeitpunkt der Erfassung */
+  'attendance.set': { occurrence_id: string; member_id: string; present: boolean | null; marked_at: string };
   'message.send': {
     id: string;
     conversation_id: string;
@@ -175,12 +178,26 @@ export interface CommandPayloads {
   'news.set_reaction': { news_post_id: string; emoji: string; on: boolean };
   /** Knopf eines Anzeige-Bausteins (SPEC-plattform § 4.4), offline; der Server leitet ihn als Webhook weiter */
   'ext.action': { record_id: string; action: string };
+  /** Formular eines Plugins (`ui.form`), offline; nur Sammlungen mit `sync: true`, Vertrauliches geht nie über die Queue */
+  'ext.submit': ExtSubmit;
+  /** Eigenen Datensatz löschen (`sync: true`); schon weg oder unbekannt ist kein Fehler */
+  'ext.delete': { plugin: string; collection: string; id: string };
   /** Anhänge (F-CHAT-03 AK7, F-EVT-10): die Datei ist schon hochgeladen (`file_id`), das Anhängen geht auch offline */
   'attachment.add': { id: string; file_id: string; owner_type: AttachmentOwner; owner_id: string };
   /** Online-only */
   'attachment.remove': { attachment_id: string };
   /** Online-only: Name ändern; `trim_ends` blendet die ersten und letzten 300 m endgültig aus (F-EVT-11) */
   'route.update': { route_id: string; name?: string; trim_ends?: true };
+}
+
+export interface ExtSubmit {
+  plugin: string;
+  collection: string;
+  /** vom Gerät vergeben, zugleich Schlüssel des Datensatzes */
+  id: string;
+  owner_type: PluginOwnerType;
+  owner_id: string | null;
+  data: Record<string, unknown>;
 }
 
 export type NewsPublishMode = 'draft' | 'now' | 'scheduled';
@@ -216,8 +233,8 @@ async function enqueue<N extends CommandName>(
   name: N,
   payload: CommandPayloads[N],
   targetId: string,
+  id = uuid7(), // zugleich Idempotency-Key
 ): Promise<string> {
-  const id = uuid7(); // zugleich Idempotency-Key
   await tx.execute('INSERT INTO command_queue (id, name, payload, created_at) VALUES (?, ?, ?, ?)', [
     id,
     name,
@@ -240,25 +257,120 @@ export async function setCommitment(
   status: CommitmentStatus,
   forMember?: string,
 ): Promise<string> {
+  return db.writeTransaction((tx) => writeCommitment(tx, me, occurrenceId, status, forMember));
+}
+
+async function writeCommitment(tx: Transaction, me: string, occurrenceId: string, status: CommitmentStatus, forMember?: string, commandId?: string | null): Promise<string> {
   const target = forMember ?? me;
+  // Optimistisch: „Dabei“ bleibt „Dabei“, bis der Server ggf. „Warteliste“ daraus macht
+  const id = stableId('commitment', occurrenceId, target);
+  const existing = await tx.getOptional<{ id: string }>('SELECT id FROM commitment WHERE id = ?', [id]);
+  if (existing) {
+    await tx.execute('UPDATE commitment SET status = ?, waitlist_pos = NULL, set_by = ?, updated_at = ? WHERE id = ?', [status, me, nowIso(), id]);
+  } else {
+    await tx.execute('INSERT INTO commitment (id, occurrence_id, member_id, status, set_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [
+      id,
+      occurrenceId,
+      target,
+      status,
+      me,
+      nowIso(),
+    ]);
+  }
+  return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status, ...(forMember ? { member_id: forMember } : {}) }, occurrenceId, commandId ?? undefined);
+}
+
+/** Gehaltene Antwort (`pending_answer`); `id` ist der Termin, `command_id` fehlt in Zeilen älterer Versionen. */
+export interface HeldAnswer {
+  id: string;
+  status: CommitmentStatus;
+  created_at: string;
+  command_id: string | null;
+}
+
+/** So lange lässt sich eine Antwort auf „Heute“ zurücknehmen. */
+export const ANSWER_UNDO_MS = 8000;
+
+/**
+ * Antwort auf „Heute“, erst nur auf dem Gerät: Der Server kennt kein Zurück auf „keine Antwort“, ein Command in der
+ * Warteschlange lässt sich nicht mehr zurückholen. `commitAnswers` macht daraus die Zusage. Als Zeile statt im Speicher
+ * übersteht sie auch Neuladen und einen Neustart. Der Schlüssel des Commands steht schon fest: Beim Schließen der Seite
+ * geht sie direkt an den Server (`sendHeld`), und die Warteschlange wiederholt sie danach ohne Wirkung.
+ */
+export async function holdAnswer(db: AbstractPowerSyncDatabase, occurrenceId: string, status: CommitmentStatus) {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('DELETE FROM pending_answer WHERE id = ?', [occurrenceId]);
+    await tx.execute('INSERT INTO pending_answer (id, status, created_at, command_id) VALUES (?, ?, ?, ?)', [occurrenceId, status, nowIso(), uuid7()]);
+  });
+}
+
+export const undoAnswer = (db: AbstractPowerSyncDatabase, occurrenceId: string) => db.execute('DELETE FROM pending_answer WHERE id = ?', [occurrenceId]);
+
+/**
+ * Gehaltene Antworten übernehmen, mit `before` nur ältere; liefert ihre Zahl. Eine spätere eigene Antwort auf der
+ * Terminseite gewinnt.
+ */
+export async function commitAnswers(db: AbstractPowerSyncDatabase, me: string, before?: string): Promise<number> {
   return db.writeTransaction(async (tx) => {
-    // Optimistisch: „Dabei“ bleibt „Dabei“, bis der Server ggf. „Warteliste“ daraus macht
-    const id = stableId('commitment', occurrenceId, target);
-    const existing = await tx.getOptional<{ id: string }>('SELECT id FROM commitment WHERE id = ?', [id]);
-    if (existing) {
-      await tx.execute('UPDATE commitment SET status = ?, waitlist_pos = NULL, set_by = ?, updated_at = ? WHERE id = ?', [
-        status,
-        me,
-        nowIso(),
-        id,
-      ]);
-    } else {
-      await tx.execute(
-        'INSERT INTO commitment (id, occurrence_id, member_id, status, set_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        [id, occurrenceId, target, status, me, nowIso()],
-      );
+    const held = await tx.getAll<HeldAnswer>(
+      'SELECT id, status, created_at, command_id FROM pending_answer WHERE created_at <= ? ORDER BY created_at',
+      [before ?? '9999'],
+    );
+    for (const h of held) {
+      const later = await tx.getOptional('SELECT id FROM commitment WHERE id = ? AND set_by = ? AND updated_at > ?', [stableId('commitment', h.id, me), me, h.created_at]);
+      if (!later) await writeCommitment(tx, me, h.id, h.status, undefined, h.command_id);
+      await tx.execute('DELETE FROM pending_answer WHERE id = ?', [h.id]);
     }
-    return enqueue(tx, 'commitment.set', { occurrence_id: occurrenceId, status, ...(forMember ? { member_id: forMember } : {}) }, occurrenceId);
+    return held.length;
+  });
+}
+
+/**
+ * Vor dem Schließen der Datenbank (Vereinswechsel): offene Antworten übernehmen und senden. Ohne Netz bleiben sie als
+ * Commands liegen und gehen beim nächsten Öffnen raus.
+ */
+export async function settleAnswers(db: AbstractPowerSyncDatabase, me: string, timeoutMs: number): Promise<void> {
+  if (await commitAnswers(db, me).catch(() => 0)) await queueSent(db, timeoutMs).catch(() => false);
+}
+
+/** Wartet, bis alle Commands beim Server sind (true), höchstens `timeoutMs` (false: Es liegt noch etwas auf dem Gerät). */
+export async function queueSent(db: AbstractPowerSyncDatabase, timeoutMs: number): Promise<boolean> {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    if ((await db.getUploadQueueStats()).count <= 0) return true;
+    if (Date.now() >= end) return false;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+/** Zahl der Änderungen, die nur auf dem Gerät liegen, auch gehaltene Antworten. */
+export async function unsentCount(db: AbstractPowerSyncDatabase): Promise<number> {
+  return (await db.get<{ n: number }>('SELECT (SELECT count(*) FROM pending_command) + (SELECT count(*) FROM pending_answer) AS n')).n;
+}
+
+export const attendanceId = (occurrenceId: string, memberId: string): string => stableId('attendance', occurrenceId, memberId);
+
+/**
+ * Anwesenheit eintragen oder zurücknehmen (`null`), auch offline: Es zählt der Zeitpunkt der Erfassung. Ziel des
+ * Commands ist der Eintrag, nicht der Termin: Sonst stünde bei „Deine Antwort“ „Wird gesendet“.
+ */
+export async function setAttendance(db: AbstractPowerSyncDatabase, me: string, occurrenceId: string, memberId: string, present: boolean | null): Promise<string> {
+  const id = attendanceId(occurrenceId, memberId);
+  const at = nowIso();
+  return db.writeTransaction(async (tx) => {
+    if (present === null) await tx.execute('DELETE FROM attendance WHERE id = ?', [id]);
+    else if (await tx.getOptional('SELECT id FROM attendance WHERE id = ?', [id]))
+      await tx.execute('UPDATE attendance SET present = ?, set_by = ?, marked_at = ? WHERE id = ?', [present ? 1 : 0, me, at, id]);
+    else
+      await tx.execute('INSERT INTO attendance (id, occurrence_id, member_id, present, set_by, marked_at) VALUES (?, ?, ?, ?, ?, ?)', [
+        id,
+        occurrenceId,
+        memberId,
+        present ? 1 : 0,
+        me,
+        at,
+      ]);
+    return enqueue(tx, 'attendance.set', { occurrence_id: occurrenceId, member_id: memberId, present, marked_at: at }, id);
   });
 }
 
@@ -1179,7 +1291,9 @@ export async function finishOnboarding(db: AbstractPowerSyncDatabase, me: string
 }
 
 /** Hinweise, die sich je Person dauerhaft wegklicken lassen (Server: `notify_cmds.DISMISSIBLE_HINTS`). */
-export const DISMISSIBLE_HINTS = ['hint:calendar-groups'] as const;
+export const DISMISSIBLE_HINTS = ['hint:calendar-groups', 'hint:home-nav'] as const;
+/** Wo Kalender, Gruppen und Mitglieder stehen (einmalig auf „Heute“). */
+export const HOME_NAV_HINT = 'hint:home-nav' satisfies DismissibleHint;
 export type DismissibleHint = (typeof DISMISSIBLE_HINTS)[number];
 
 /** Liste aus `member_setting.dismissed_hints` (JSON-Text); Unlesbares zählt als leer. */
@@ -1229,6 +1343,51 @@ export async function extAction(db: AbstractPowerSyncDatabase, recordId: string,
     id = await enqueue(tx, 'ext.action', { record_id: recordId, action }, recordId);
   });
   return id;
+}
+
+/** Entwurf eines Plugin-Formulars merken, nur lokal; ohne Eingaben löschen. Unbeantwortete Einsendungen bleiben liegen. */
+export async function savePluginDraft(db: AbstractPowerSyncDatabase, id: string, values: FormValues) {
+  await db.writeTransaction(async (tx) => {
+    const { sent } = await readPluginDraft(tx, id);
+    await writePluginDraft(tx, id, { values: Object.values(values).some((v) => v.trim()) ? values : {}, sent });
+  });
+}
+
+/**
+ * Formular eines Plugins absenden, auch offline. Mit `draft` bleiben die Eingaben bis zur Antwort des Servers liegen, damit
+ * sie nach einer Ablehnung nicht verloren sind.
+ */
+export async function extSubmit(db: AbstractPowerSyncDatabase, input: ExtSubmit, draft?: { id: string; values: FormValues }): Promise<string> {
+  return db.writeTransaction(async (tx) => {
+    const at = nowIso();
+    await tx.execute(
+      'INSERT INTO extension_record (id, namespace, type, key, owner_type, owner_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [input.id, input.plugin, input.collection, input.id, input.owner_type, input.owner_id, JSON.stringify(input.data), at, at],
+    );
+    // Sofort als eigener erkennbar, auch bevor der Sync ihn bestätigt
+    await tx.execute('INSERT INTO extension_record_own (id, created_at) VALUES (?, ?)', [input.id, at]);
+    const command = await enqueue(tx, 'ext.submit', input, input.id);
+    if (draft) await writePluginDraft(tx, draft.id, { values: {}, sent: [...(await readPluginDraft(tx, draft.id)).sent, { command, values: draft.values }] });
+    return command;
+  });
+}
+
+/**
+ * Eigenen Datensatz eines Plugins löschen, auch offline und auch, wenn sein `ext.submit` noch wartet (die Queue hält die
+ * Reihenfolge). Lehnt der Server die Einsendung dann ab, kommen ihre Eingaben nicht mehr ins Formular zurück.
+ */
+export async function extDelete(db: AbstractPowerSyncDatabase, input: CommandPayloads['ext.delete']): Promise<string> {
+  return db.writeTransaction(async (tx) => {
+    const waiting = await tx.getOptional<{ id: string }>("SELECT id FROM pending_command WHERE name = 'ext.submit' AND target_id = ?", [input.id]);
+    if (waiting)
+      for (const d of await tx.getAll<{ id: string }>('SELECT id FROM draft WHERE instr(body, ?) > 0', [waiting.id])) {
+        const { values, sent } = await readPluginDraft(tx, d.id);
+        await writePluginDraft(tx, d.id, { values, sent: sent.filter((s) => s.command !== waiting.id) });
+      }
+    await tx.execute('DELETE FROM extension_record WHERE id = ?', [input.id]);
+    await tx.execute('DELETE FROM extension_record_own WHERE id = ?', [input.id]);
+    return enqueue(tx, 'ext.delete', input, input.id);
+  });
 }
 
 /**

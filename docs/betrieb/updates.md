@@ -28,7 +28,8 @@ Was `update.sh` tut:
 2. **Backup** (`backup.sh`), damit es einen Rückweg gibt. (`--no-backup` überspringt das, nicht empfohlen.)
 3. Merkt sich Version, Datenbankversion und Backup in `deploy/.update-state`.
 4. Übernimmt die **Betriebsdateien aus dem neuen Image** (Compose-Dateien, Caddy, Zitadel, PowerSync, Skripte), trägt die neue
-   Version in `.env` ein, **migriert die Datenbank**, erneuert die Web-App und startet die Dienste neu.
+   Version in `.env` ein, **migriert die Datenbank**, erneuert die Web-App und startet die Dienste neu (auch PowerSync und Caddy,
+   die ihre Konfiguration nur beim Start lesen).
 5. Führt `check.sh` aus. Ist alles in Ordnung, ist das Update fertig; sonst weist es auf den Rückweg hin.
 
 **Lokale Dateien bleiben**: `.env`, `caddy/extra/*.caddy` und alles, was ihr in `branding/` selbst abgelegt oder geändert habt
@@ -46,6 +47,37 @@ nicht erreichbar; Geräte holen das nach, weil sie offline arbeiten können.
 einem erfolgreichen Update. Schlägt das Update fehl, verlängert es das Fenster um 30 Minuten. Längere Wartungen und Hinweise
 für alle: [Wartung und Hinweise](wartung.md).
 
+## Von 0.8 auf die nächste Version
+
+Ein normales `update.sh`. Wer eine eigene Sync-Konfiguration nutzt, übernimmt die geänderten Abfragen für Anhänge
+(`video_status`, `duration_ms`, auch in den Zeilen für ausgeblendete Bilder und Videos). Neu und optional:
+
+- **Videos im Chat**: `./videos.sh` richtet den Dienst ein, danach Verwaltung › Module › Videos ([Anhänge](anhaenge.md#videos-im-chat-dienst-video)).
+  Ohne diesen Schritt ändert sich nichts. Ein eigener Reverse Proxy vor Caddy muss dafür größere Uploads durchlassen.
+
+## Von 0.7.0 und älter auf 0.8
+
+Dieses Update führt noch das alte Skript aus. Zwei Dinge sind deshalb von Hand zu tun:
+
+1. **Bricht es ab**, mit Zeilen wie `tar: ./caddy: Cannot unlink: Directory not empty` (gesehen mit GNU tar unter Debian 12, Debian 13
+   und Ubuntu 24.04): Die alte Version läuft weiter, die neuen Betriebsdateien liegen aber schon da. **Denselben Befehl gleich noch
+   einmal aufrufen**; jetzt läuft das neue Skript und führt das Update zu Ende. War `--announce` dabei, den zweiten Lauf ohne
+   `--announce` starten und das erste Wartungsfenster danach beenden: `./maintenance.sh close <ID>` (die ID nennt der erste
+   Lauf, sonst `./maintenance.sh list`).
+2. **Lief es beim ersten Mal durch**, laufen PowerSync und Caddy noch mit ihrer alten Konfiguration: Neue Spalten (in 0.8 die
+   Link-Vorschau) kommen nicht auf die Geräte. Ein zweiter Aufruf hilft nicht, er meldet „nichts zu tun“. Einmal:
+
+   ```bash
+   cd /opt/clubforge/deploy
+   sudo -u clubforge docker compose up -d --force-recreate powersync caddy
+   ```
+
+   Bei aufgeteiltem PowerSync alle seine Dienste nennen; ohne den mitgelieferten Caddy `caddy` weglassen.
+   Mehrfach aufrufen schadet nicht.
+
+PowerSync verarbeitet danach alle Daten neu; bis dahin zeigen Geräte „synchronisiert …“. Ab 0.8 legt `update.sh` beide Dienste bei
+jedem Update und bei jeder Rückkehr selbst neu an. Nach einer Rückkehr auf 0.7 gilt dieser Abschnitt beim nächsten Update wieder.
+
 ## Von 0.6.1 auf die nächste Version
 
 Ein normales `update.sh`. Neu und optional:
@@ -54,8 +86,6 @@ Ein normales `update.sh`. Neu und optional:
   und `.ttf` unter `deploy/branding/fonts` (von Git ignoriert: die Schrift gehört dem Verein, nicht ins gemeinsame Image), danach in der Verwaltung
   unter Verein › Marke wählbar. `update.sh` übernimmt `compose.yaml` (Variablen im Dienst `api`) und die Caddyfiles
   (`font-src 'self'` für `/datenschutz` und `/konto-loeschen`). Für die Anmeldeseite `BRAND_FONT=fonts/<schnitt>.ttf`.
-- **Videos im Chat**: `./videos.sh` richtet den Dienst ein, danach Verwaltung › Module › Videos ([Anhänge](anhaenge.md#videos-im-chat-dienst-video)).
-  Ohne diesen Schritt ändert sich nichts. Ein eigener Reverse Proxy vor Caddy muss dafür größere Uploads durchlassen.
 
 ## Von 0.5.2 auf die nächste Version
 
@@ -89,8 +119,8 @@ Ein normales `update.sh`. Die Härtung des Betriebs ändert einiges im Stack; vo
 
 Ein normales `update.sh`. Neue Images für PowerSync (1.27.2) und Zitadel (4.20.0, Anmeldung und Login-Oberfläche), beide
 mit Node.js 24.22.1 (CVE-2026-111497). Beide migrieren ihren Speicher beim Start selbst, nur vorwärts. Wer danach auf
-die Vorversion zurück will, nimmt nicht nur `update.sh --rollback`, sondern spielt auch das Backup vor dem Update ein
-(`restore.sh`, [Backups](backups.md)).
+die Vorversion zurück will, nimmt `update.sh --rollback` (mit `--with-backup`, wenn das Skript es verlangt) und spielt
+auch das Backup vor dem Update ein (`restore.sh`, [Backups](backups.md)).
 
 ## Von 0.4.1 auf 0.4.2
 
@@ -245,10 +275,38 @@ Stellt Version und Betriebsdateien von vor dem letzten Update wieder her (das al
 startet neu. Die **Datenbank** ist davon getrennt zu betrachten:
 
 - Hat das Update keine Migration gebraucht, ist nichts weiter zu tun.
-- Hat es die Datenbank verändert, steht sie auf der neueren Version. Zwei Wege: `update.sh --rollback --downgrade` (macht die
-  Migrationen per `alembic downgrade` rückgängig; geht nur, wenn die Migrationen eine Rückführung haben) oder das **Backup von vor
-  dem Update zurückspielen** ([Wiederherstellen](backups.md#wiederherstellen), das Skript nennt den Pfad). Letzteres verliert
-  alles seit dem Update.
+- Hat es die Datenbank verändert, startet die alte Version damit nicht. `--rollback` allein **bricht dann ab, ohne etwas zu
+  ändern**, und nennt zwei Wege:
+  - `update.sh --rollback --downgrade` nimmt die Migrationen per `alembic downgrade` zurück (nur, wenn sie eine Rückführung haben).
+    Scheitert das auf halbem Weg, bleibt die neue Version, aber ein Teil der Migrationen kann schon zurückgenommen sein. Wieder
+    nach vorn geht es mit `docker compose run --rm migrate` (in `deploy/`).
+  - `update.sh --rollback --with-backup` schaltet nur um. Danach das **Backup von vor dem Update zurückspielen**
+    ([Wiederherstellen](backups.md#wiederherstellen), das Skript nennt den Befehl); erst das startet die alte Version. Alles seit dem
+    Backup geht verloren. Fehlt das Backup vom letzten Update, warnt das Skript; dann nur mit einem anderen von vorher weitermachen.
+- Lässt sich nicht feststellen, ob eine Migration dazwischen lag, warnt das Skript und geht trotzdem zurück. Startet die alte
+  Version dann nicht, hilft ebenfalls das Backup.
+
+**Bricht der Rückweg nach dem Umschalten ab** (Platte voll, Docker antwortet nicht), liegt schon das alte Skript da, und ein weiterer
+`--rollback` hilft nicht. Das Skript nennt dann die fehlenden Schritte. Nach der Behebung in `deploy/`, nur mit den Diensten, die es
+hier gibt:
+
+```bash
+docker compose run --rm --no-deps web
+docker compose up -d
+docker compose up -d --force-recreate api worker pdfrender powersync caddy
+```
+
+Selten endet es zwischen den Betriebsdateien und der `.env`. Dann vorher dort die alte Version eintragen (`CLUBFORGE_VERSION=0.7.0`)
+und, wenn es auf 0.6.1 oder älter zurückgeht, auch den alten Namen des Images (`CLUBFORGE_IMAGE=docker.io/cygnusbn/clubforge`; ab
+0.7.0 heißt es `docker.io/clubforgeapp/clubforge`). Bei `--with-backup` statt der drei Befehle das Backup zurückspielen:
+`./restore.sh --identity SCHLÜSSEL <Backup>`. Das hilft auch, wenn der Datenbankstand unbekannt war und die alte Version nicht startet.
+
+Bricht `--rollback --downgrade` nach dem Zurücksetzen der Datenbank, aber vor dem Umschalten ab, denselben Befehl noch einmal
+aufrufen. Wer lieber bei der neueren Version bleibt: `docker compose run --rm migrate`.
+
+Von 0.8 auf 0.7 zurück heißt außerdem: In der Web-App müssen sich alle neu anmelden, dort noch nicht gesendete Änderungen
+gehen verloren ([Versionen](../versionen.md#kompatibilität-app-und-server)). Das Skript weist darauf hin, wartet im Terminal
+zehn Sekunden und beendet die Web-Sitzungen, die seit dem Update benutzt wurden (nicht bei `--with-backup`: das Backup brächte sie zurück). Die Apps bleiben angemeldet.
 
 Installationen per Git (Entwickler, ohne `CLUBFORGE_VERSION` in `.env`) aktualisieren mit `update.sh --ref TAG`; das Image wird dabei
 auf dem Server gebaut, der Rückweg geht über das gesicherte Image `clubforge:rollback` und den vorigen Commit.

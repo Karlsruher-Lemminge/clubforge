@@ -1,11 +1,21 @@
 {
   "calendar": "Calendar",
+  "today": "Today",
+  "club": "Club",
+  "me": "Me",
+  "apps": "Apps",
   "chats": "Chats",
   "profile": "Profile",
   "search": "Search",
   "notifications": "Notifications",
   "admin": "Admin",
   "logout": "Sign out",
+  "unsent": {
+    "title": "Not everything has been sent",
+    "body": "This device still holds changes, such as an RSVP or a message, that the server has not received. Signing out discards them.",
+    "discard": "Sign out anyway",
+    "stay": "Stay signed in"
+  },
   "offline": "offline",
   "syncing": "syncing …",
   "sending": "sending {count}",
@@ -22,6 +32,7 @@
   "split": {
     "chats": "Choose a conversation on the left.",
     "rudel": "Choose {a.acc} on the left.",
-    "directory": "Choose {member.a.acc} on the left to see their profile."
+    "directory": "Choose {member.a.acc} on the left to see their profile.",
+    "calendar": "Choose {acc} on the left."
   }
 }

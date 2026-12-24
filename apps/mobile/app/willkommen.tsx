@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useAttachmentsEnabled } from '../src/attachment-context';
 import { useAllTerms } from '../src/club-config';
 import { useTerms } from '../src/clubs/branding';
+import { SAME_ORIGIN } from '../src/config';
 import { useRules } from '../src/data';
 import { canPickFiles } from '../src/files';
 import { useErrorText, useI18n } from '../src/i18n';
@@ -20,7 +21,7 @@ import { enablePush, notificationPermission, pushSupport } from '../src/push';
 import { useMe, useSession } from '../src/session';
 import { DigestChoice } from '../src/ui/digest';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { Logo } from '../src/ui/brand';
+import { LogoTile } from '../src/ui/brand';
 import { Check } from '../src/ui/icons';
 import { Avatar, Button, Screen, Tag, Text, TextField } from '../src/ui/kit';
 import { Markdown } from '../src/ui/markdown';
@@ -67,7 +68,9 @@ export default function Welcome() {
   const { needsAcceptance } = useRules();
   // Profilbild (AK2) nur, wo es Anhänge gibt und das Gerät Bilder wählen kann (wie ProfilePhoto selbst)
   const photo = useAttachmentsEnabled() && canPickFiles;
-  const steps: Step[] = ['hello', ...(photo ? (['photo'] as Step[]) : []), 'rudel', 'push', ...(needsAcceptance ? (['rules'] as Step[]) : []), 'mail'];
+  // Eine App ohne Push bekommt keinen Schritt, der nur das Fehlen erklärt; im Browser hilft der Hinweis weiter
+  const push = SAME_ORIGIN || pushSupport() !== 'unsupported';
+  const steps: Step[] = ['hello', ...(photo ? (['photo'] as Step[]) : []), 'rudel', ...(push ? (['push'] as Step[]) : []), ...(needsAcceptance ? (['rules'] as Step[]) : []), 'mail'];
   const [i, setI] = useState(0);
   const step = steps[Math.min(i, steps.length - 1)];
   const last = i >= steps.length - 1;
@@ -94,7 +97,7 @@ export default function Welcome() {
       <Screen testID="onboarding">
         <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center', gap: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Logo size={40} />
+            <LogoTile size={40} />
             <Text testID="onboarding-progress" style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>
               {tr('onboarding.progress', { step: current + 1, total: steps.length })}
             </Text>

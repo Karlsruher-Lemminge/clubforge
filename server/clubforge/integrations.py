@@ -45,7 +45,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, FastAPI, Header, Query
+from fastapi import APIRouter, Depends, FastAPI, Header, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 from sqlalchemy import Connection, text
@@ -58,6 +58,8 @@ from .db import engine, tx
 from .errors import Problem, problem_handler, say, say_group
 from .ids import stable, uuid7
 from .outbox import emit
+from .plugins import records, registry
+from .plugins.records import CollectionId, RecordId
 from .terms import fmt
 
 TOKEN_PREFIX = "cfi_"
@@ -381,8 +383,33 @@ class RecordOut(BaseModel):
     updated_at: datetime
 
 
+def _plugin(conn: Connection, i: Integration) -> registry.Plugin | None:
+    """Plugin zu diesem Dienstkonto oder None (Konto ohne Manifest)"""
+    return registry.by_account(conn, i.account_id)
+
+
+def _check_type(plugin: registry.Plugin | None, namespace: str, type_: str) -> None:
+    """Datensätze einer Sammlung haben eigene Endpunkte mit deren Rechten und Schema; hier kämen beide abhanden."""
+    if plugin is not None and plugin.slug == namespace and type_ in plugin.manifest.collections:
+        raise Problem(422, "use_records", "Für eine Sammlung gibt es /plugin/records")
+
+
+def _record_out(conn: Connection, plugin: registry.Plugin | None, rows: list[dict]) -> list[RecordOut]:
+    """Ein Plugin kennt Personen nur als Kennung und mit deren Zustimmung, auch die, an der etwas hängt"""
+    if plugin is not None:
+        rows = records.hide_members(conn, plugin.id, rows)
+    return [RecordOut.model_validate(r) for r in rows]
+
+
 def record_id(namespace: str, type_: str, key: str) -> UUID:
     return stable("extension_record", namespace, type_, key)
+
+
+def _own_namespace(conn: Connection, namespace: str, *, claim: bool = False) -> None:
+    """Jeder Namespace gehört genau einem Dienstkonto oder Plugin (Migration 0052). `claim`: einen freien belegen."""
+    if conn.execute(text("SELECT cf_integration_namespace(:ns, :c)"),
+                    {"ns": namespace, "c": claim}).scalar_one() == "taken":
+        raise Problem(403, "namespace_taken", "Dieser Namespace gehört einem anderen Dienstkonto oder Plugin")
 
 
 def _check_names(namespace: str, type_: str, key: str | None = None) -> None:
@@ -398,9 +425,16 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
     data = validate_record(type_, body.owner_type, body.data)
     rid = record_id(namespace, type_, key)
     with itx(i) as conn:
-        if not conn.execute(text("SELECT cf_integration_owner_ok(:t, :o)"),
-                            {"t": body.owner_type, "o": body.owner_id}).scalar_one():
+        plugin = _plugin(conn, i)
+        _check_type(plugin, namespace, type_)
+        if plugin is not None and body.owner_type == "member":
+            body.owner_id = registry.known_member(conn, plugin.id, body.owner_id)
+        # für ein Plugin dazu die Freigabe des Vereins-Admins, wie bei Datensätzen
+        if not conn.execute(text("""SELECT cf_integration_owner_ok(:t, :o)
+                                      AND (CAST(:p AS uuid) IS NULL OR cf_plugin_service_owner(:p, :t, :o))"""),
+                            {"t": body.owner_type, "o": body.owner_id, "p": plugin and plugin.id}).scalar_one():
             raise Problem(422, "invalid_owner", "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt")
+        _own_namespace(conn, namespace, claim=True)
         # Zählen und Einfügen unter einem Lock je Namespace, damit gleichzeitige Anfragen die Grenzen nicht überholen
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('extension_record'), hashtext(:ns))"),
                      {"ns": namespace})
@@ -434,7 +468,7 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
         audit.write(conn, None, "integration.ext.put", "extension_record", rid,
                     after={"account_id": i.account_id, "namespace": namespace, "type": type_, "key": key,
                            "owner_type": body.owner_type, "owner_id": body.owner_id}, note=i.label)
-        return RecordOut.model_validate(dict(row))
+        return _record_out(conn, plugin, [dict(row)])[0]
 
 
 @api.delete("/ext/{namespace}/{type_}/{key}", summary="Erweiterungsdaten löschen (ext:write:<namespace>)")
@@ -443,6 +477,8 @@ def delete_record(namespace: str, type_: str, key: str, i: CurrentIntegration) -
     i.need(f"ext:write:{namespace}")
     rid = record_id(namespace, type_, key)
     with itx(i) as conn:
+        _own_namespace(conn, namespace)
+        _check_type(_plugin(conn, i), namespace, type_)
         n = conn.execute(text("""UPDATE extension_record SET deleted_at = now(), updated_at = now()
                                  WHERE id = :id AND deleted_at IS NULL"""), {"id": rid}).rowcount
         if n:
@@ -457,11 +493,71 @@ def list_records(namespace: str, i: CurrentIntegration, type_: Annotated[str | N
     _check_names(namespace, type_ or "x")
     i.need(f"ext:write:{namespace}")
     with itx(i) as conn:
+        _own_namespace(conn, namespace)
         rows = conn.execute(
             text("""SELECT id, namespace, type, key, owner_type, owner_id, data, updated_at FROM extension_record
                     WHERE namespace = :ns AND deleted_at IS NULL AND (CAST(:t AS text) IS NULL OR type = :t)
+                      AND key <> id::text  -- Datensätze aus Sammlungen (Migration 0054) nur über /plugin/records
                     ORDER BY type, key LIMIT :n"""), {"ns": namespace, "t": type_, "n": limit}).mappings()
-        return {"records": [RecordOut.model_validate(dict(r)) for r in rows]}
+        return {"records": _record_out(conn, _plugin(conn, i), [dict(r) for r in rows])}
+
+
+# ---- Sammlungen des eigenen Plugins (plugins/records.py)
+
+
+def _only_subjects(ids: Annotated[str | None, Query(include_in_schema=False)] = None) -> None:
+    if ids is not None:
+        raise Problem(403, "forbidden", "Ein Dienst sieht Personen nur als Kennung")
+
+
+SUBJECTS = [Depends(_only_subjects)]
+
+
+@contextmanager
+def _service(i: Integration) -> Iterator[tuple[Connection, records.Service]]:
+    with itx(i) as conn:
+        plugin = _plugin(conn, i)
+        if plugin is None:
+            raise Problem(404, "plugin_not_found", "Dieses Dienstkonto gehört zu keinem Plugin")
+        yield conn, records.Service(plugin)
+
+
+@api.get("/plugin/records/{collection}",
+         summary="Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`)",
+         dependencies=SUBJECTS)
+def service_records(collection: CollectionId, i: CurrentIntegration, owner_type: records.OwnerType | None = None,
+                    owner_id: UUID | None = None, cursor: records.Cursor = None, limit: records.Limit = 50) -> dict:
+    """Personen stehen immer als Kennung da."""
+    with _service(i) as (conn, who):
+        return records.page(conn, who, collection, "subject", owner_type, owner_id, False, cursor, limit)
+
+
+@api.get("/plugin/records/{collection}/{id_}",
+         summary="Ein Datensatz (`plugin` in `read`)",
+         dependencies=SUBJECTS)
+def service_record(collection: CollectionId, id_: RecordId, i: CurrentIntegration) -> dict:
+    with _service(i) as (conn, who):
+        return records.outgoing(conn, who, [records.get(conn, who, collection, id_)], "subject")[0]
+
+
+@api.put("/plugin/records/{collection}/{id_}",
+         summary="Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`)",
+         dependencies=SUBJECTS)
+def service_put_record(collection: CollectionId, id_: RecordId, body: records.RecordChange,
+                       i: CurrentIntegration) -> dict:
+    """`version` nur beim Ersetzen: Ist der Datensatz inzwischen neuer, antwortet clubforge mit 409."""
+    with _service(i) as (conn, who):
+        return records.service_put(conn, who, collection, id_, body, i.label)
+
+
+@api.delete("/plugin/records/{collection}/{id_}",
+         summary="Datensatz löschen (`plugin` in `write`)",
+         dependencies=SUBJECTS)
+def service_delete_record(collection: CollectionId, id_: RecordId, i: CurrentIntegration,
+                          version: records.Version = None) -> dict:
+    with _service(i) as (conn, who):
+        records.service_delete(conn, who, collection, id_, version, i.label)
+    return {}
 
 
 class NotifyIn(BaseModel):
@@ -478,6 +574,54 @@ class NotifyIn(BaseModel):
         if (self.audience == "rudel") != bool(self.rudel_ids):
             raise ValueError("rudel_ids genau bei audience = rudel")
         return self
+
+
+@api.get("/groups", summary="Nicht private Gruppen (groups:read)")
+def groups(i: CurrentIntegration) -> dict:
+    i.need("groups:read")
+    with itx(i) as conn:
+        rows = conn.execute(text("SELECT id, name FROM cf_integration_groups()")).all()
+    return {"groups": [{"id": str(r.id), "name": r.name} for r in rows]}
+
+
+@api.get("/plugin", summary="Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen")
+def own_plugin(i: CurrentIntegration) -> dict:
+    """Nur für das Dienstkonto eines Plugins. Enthält die geheimen Einstellungen im Klartext; Personen stehen als
+    Kennung da, aber nur mit gültiger Zustimmung `identity`; von den übrigen sagt `unnamed` je Rolle bloß die Anzahl,
+    unter fünf nur null: Wenige ließen sich erraten. Mitteilungen an eine Rolle brauchen keine Kennung."""
+    from .plugins.admin import fernet  # plugins.admin importiert dieses Modul
+
+    with itx(i) as conn:
+        p = registry.by_account(conn, i.account_id)
+        if p is None:
+            raise Problem(404, "plugin_not_found", "Dieses Dienstkonto gehört zu keinem Plugin")
+        own = conn.execute(text("SELECT cf_plugin_service(:t)"), {"t": i.token_id}).scalar_one()
+        named = p.manifest.identity != "none"
+        holders: dict[str, set[str]] = {}
+        for r in own["roles"]:
+            holders.setdefault(r["role"], set()).add(r["member_id"])
+        ids = {m: str(registry.subject(conn, p.id, UUID(m))) for m in sorted(set().union(*holders.values()))
+               if conn.execute(text("SELECT cf_plugin_consent(:p, :m, 'identity', false)"),
+                               {"p": p.id, "m": m}).scalar_one()} if named else {}
+        roles = []
+        for role in ["club_admin", *(r.id for r in p.manifest.roles)]:
+            members = holders.get(role, set())
+            rest = len(members - set(ids))
+            roles.append({"role": role, "occupied": bool(members), "unnamed": rest if rest == 0 or rest >= 5 else None}
+                         | ({"persons": sorted(ids[m] for m in members & set(ids))} if named else {}))
+        stored = {s["key"]: s for s in own["settings"]}
+        values = {}
+        for s in p.manifest.settings:
+            v = stored.get(s.key)
+            if v is None or (v["secret_enc"] is not None) != (s.type == "secret"):
+                values[s.key] = None
+            else:
+                values[s.key] = v["value"] if s.type != "secret" else \
+                    fernet().decrypt(v["secret_enc"].encode()).decode()
+    return {"slug": p.slug, "version": p.version, "identity": p.manifest.identity, "scopes": sorted(p.scopes),
+            "roles": roles, "settings": values,
+            "groups": None if p.group_ids is None else own["groups"],  # None: nicht beschränkt, leer: nirgends
+            "token_expires_at": _iso(datetime.fromisoformat(own["token_expires_at"]))}
 
 
 @api.post("/notify", summary="Benachrichtigung an Mitglieder (notify:send)", status_code=202,
@@ -543,6 +687,8 @@ def ext_action(conn: Connection, actor: UUID, cmd: ExtAction) -> dict:
         raise Problem(404, "not_found", "Baustein nicht gefunden")
     if rec.type not in ("ui.card", "ui.section") or (rec.data.get("button") or {}).get("action") != cmd.action:
         raise Problem(422, "invalid_command", "Dieser Baustein hat keine solche Aktion")
+    if conn.execute(text("SELECT :n = ANY(cf_plugins_off())"), {"n": rec.namespace}).scalar():
+        raise Problem(409, "plugin_disabled", "Dieses Plugin ist abgeschaltet")  # der Dienst erführe nie davon
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('ext_action'), hashtext(:k))"), {"k": f"{actor}/{rec.id}"})
     recent = conn.execute(text("""SELECT count(*) FROM domain_event WHERE type = 'ExtensionAction'
                                    AND aggregate_id = :r AND actor_id = :m
@@ -554,6 +700,7 @@ def ext_action(conn: Connection, actor: UUID, cmd: ExtAction) -> dict:
     emit(conn, "ExtensionAction", "extension_record", rec.id, actor,
          {"account_id": rec.account_id, "namespace": rec.namespace, "type": rec.type, "key": rec.key,
           "owner_type": rec.owner_type, "owner_id": rec.owner_id, "action": cmd.action, "member_id": actor})
+    conn.execute(text("SELECT cf_plugin_acted(:r)"), {"r": rec.id})
     return {"id": str(rec.id), "action": cmd.action}
 
 
@@ -567,7 +714,12 @@ def housekeeping(conn: Connection, now: datetime) -> int:
 
 # ---------------------------------------------------------------- Verwaltung (Vereins-Admins, REST)
 
-router = APIRouter(prefix="/api/v1/admin/integrations", dependencies=[Depends(require_module)])
+def no_store(response: Response) -> None:
+    """Mehrere Antworten zeigen Token und Geheimnis einmalig; kein Zwischenspeicher darf sie aufheben."""
+    response.headers["Cache-Control"] = "no-store"
+
+
+router = APIRouter(prefix="/api/v1/admin/integrations", dependencies=[Depends(require_module), Depends(no_store)])
 
 
 @contextmanager
@@ -619,8 +771,9 @@ def _iso(v: datetime | None) -> str | None:
 def overview(p: CurrentPrincipal) -> dict:
     """Alles für die Admin-Seite: Konten mit Tokens (ohne Hash) und Abos (ohne Geheimnis), Namespaces, Katalog."""
     with admin_tx(p) as conn:
-        accounts = conn.execute(text("""SELECT a.*, r.name AS rudel_name FROM service_account a
-                                        LEFT JOIN rudel r ON r.id = a.rudel_id ORDER BY lower(a.name)""")
+        accounts = conn.execute(text("""SELECT a.*, r.name AS rudel_name, p.id IS NOT NULL AS is_plugin, p.slug
+                                        FROM service_account a LEFT JOIN rudel r ON r.id = a.rudel_id
+                                        LEFT JOIN plugin p ON p.account_id = a.id ORDER BY lower(a.name)""")
                                 ).mappings().all()
         tokens = conn.execute(text("""SELECT id, account_id, prefix, expires_at, revoked_at, last_used_at, use_count,
                                              created_at FROM service_token ORDER BY created_at DESC""")
@@ -634,7 +787,8 @@ def overview(p: CurrentPrincipal) -> dict:
         "accounts": [{
             "id": str(a["id"]), "name": a["name"], "scopes": a["scopes"],
             "rudel_id": a["rudel_id"] and str(a["rudel_id"]),
-            "rudel_name": a["rudel_name"], "disabled_at": _iso(a["disabled_at"]), "created_at": _iso(a["created_at"]),
+            "rudel_name": a["rudel_name"], "plugin": a["is_plugin"], "plugin_slug": a["slug"],
+            "disabled_at": _iso(a["disabled_at"]), "created_at": _iso(a["created_at"]),
             "tokens": [{"id": str(t["id"]), "prefix": t["prefix"], "expires_at": _iso(t["expires_at"]),
                         "revoked_at": _iso(t["revoked_at"]), "last_used_at": _iso(t["last_used_at"]),
                         "use_count": t["use_count"], "created_at": _iso(t["created_at"])}
@@ -663,10 +817,17 @@ def _check_rudel(conn: Connection, rid: UUID | None) -> None:
                                 "Auf private {other} lässt sich ein Dienstkonto nicht beschränken"))
 
 
+def _not_plugin(conn: Connection, aid: UUID) -> None:
+    """Rechte, Zugang und Webhook eines Plugins folgen seinem Manifest; von Hand geändert, liefen sie auseinander"""
+    if conn.execute(text("SELECT 1 FROM plugin WHERE account_id = :a"), {"a": aid}).first():
+        raise Problem(409, "plugin_account", "Dieses Dienstkonto gehört einem Plugin, bitte dort ändern")
+
+
 def _account(conn: Connection, aid: UUID):
     a = conn.execute(text("SELECT * FROM service_account WHERE id = :a"), {"a": aid}).one_or_none()
     if a is None:
         raise Problem(404, "not_found", "Dienstkonto nicht gefunden")
+    _not_plugin(conn, aid)
     return a
 
 
@@ -749,6 +910,7 @@ def revoke_token(tid: UUID, p: CurrentPrincipal) -> dict:
                                  RETURNING account_id, prefix"""), {"t": tid}).one_or_none()
         if t is None:
             raise Problem(404, "not_found", "Token nicht gefunden")
+        _not_plugin(conn, t.account_id)
         audit.write(conn, p.member_id, "integration.token.revoke", "service_account", t.account_id,
                     after={"token_id": tid, "prefix": t.prefix})
     return {"id": str(tid), "revoked": True}
@@ -804,6 +966,7 @@ def update_webhook(sid: UUID, body: WebhookPatch, p: CurrentPrincipal) -> dict:
                                  WHERE id = :s RETURNING account_id"""), {"on": body.enabled, "s": sid}).one_or_none()
         if s is None:
             raise Problem(404, "not_found", "Webhook nicht gefunden")
+        _not_plugin(conn, s.account_id)
         audit.write(conn, p.member_id, "integration.webhook.update", "service_account", s.account_id,
                     after={"webhook_id": sid, "enabled": body.enabled})
     return {"id": str(sid), "enabled": body.enabled}
@@ -816,6 +979,7 @@ def delete_webhook(sid: UUID, p: CurrentPrincipal) -> dict:
                          {"s": sid}).one_or_none()
         if s is None:
             raise Problem(404, "not_found", "Webhook nicht gefunden")
+        _not_plugin(conn, s.account_id)
         audit.write(conn, p.member_id, "integration.webhook.delete", "service_account", s.account_id,
                     before={"webhook_id": sid, "url": s.url})
     return {"id": str(sid), "deleted": True}
@@ -842,6 +1006,8 @@ def delete_namespace(namespace: str, p: CurrentPrincipal) -> dict:
     if not re.fullmatch(NAMESPACE, namespace):
         raise Problem(422, "invalid_record", "Namespace ungültig")
     with admin_tx(p) as conn:
+        if conn.execute(text("SELECT 1 FROM plugin WHERE slug = :ns"), {"ns": namespace}).first():
+            raise Problem(409, "plugin_account", "Dieser Namespace gehört einem Plugin, bitte dort entfernen")
         n = conn.execute(text("SELECT cf_ext_delete_namespace(:ns)"), {"ns": namespace}).scalar_one()
         audit.write(conn, p.member_id, "integration.namespace.delete", note=namespace, after={"records": n})
     return {"namespace": namespace, "deleted": n}

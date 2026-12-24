@@ -16,11 +16,13 @@ from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import DataError, IntegrityError
 
+from . import attendance as attendance_cmds
 from . import authz, club_config, conduct, notify_cmds
 from . import chats as chat_cmds
 from . import club_admin as club_admin_cmds
 from . import events as event_cmds
 from . import files as file_cmds
+from . import image_approval as image_approval_cmds
 from . import integrations as integration_cmds
 from . import maintenance as maintenance_cmds
 from . import moderation as moderation_cmds
@@ -29,12 +31,14 @@ from . import polls as poll_cmds
 from . import profile as profile_cmds
 from . import rides as ride_cmds
 from . import rudel as rudel_cmds
+from . import wordfilter as wordfilter_cmds
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
 from .errors import Problem, readable, say
 from .ids import stable, uuid7
 from .outbox import emit
+from .plugins import records as record_cmds
 
 router = APIRouter(prefix="/api/v1/commands")
 log = logging.getLogger("clubforge.commands")
@@ -309,6 +313,8 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **event_cmds.HANDLERS,  # type: ignore[dict-item]
     # Mitfahrten (F-RIDE)
     **ride_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Anwesenheit (F-RSVP-06)
+    **attendance_cmds.HANDLERS,  # type: ignore[dict-item]
     # Profil (F-MEM)
     **profile_cmds.HANDLERS,  # type: ignore[dict-item]
     # Benachrichtigungen (F-NOT)
@@ -326,8 +332,12 @@ HANDLERS: dict[str, tuple[type[BaseModel], Callable[[Connection, UUID, BaseModel
     **news_cmds.HANDLERS,  # type: ignore[dict-item]
     # Knopf in einem Anzeige-Baustein einer Integration (SPEC-plattform § 4.4)
     **integration_cmds.HANDLERS,  # type: ignore[dict-item]
+    **record_cmds.HANDLERS,  # type: ignore[dict-item]
     # Anhänge, Bilder und Strecken (F-EVT-10/11, F-CHAT-03 AK7, F-NEWS-01 AK1, F-MEM-04)
     **file_cmds.HANDLERS,  # type: ignore[dict-item]
+    # Nutzerinhalte: Freigabe von Bildern und Wortfilter (Migration 0061)
+    **image_approval_cmds.HANDLERS,  # type: ignore[dict-item]
+    **wordfilter_cmds.HANDLERS,  # type: ignore[dict-item]
 }
 
 # Folgen nach der Entscheidung eines Commands, auch nach einer Ablehnung: (conn, actor, cmd, key, Ergebnis bei
@@ -403,10 +413,11 @@ def run(name: str, actor: UUID, payload: dict, idempotency_key: UUID) -> tuple[i
                 if hook := OUTCOME_HOOKS.get(name):
                     hook(conn, actor, cmd, idempotency_key, result if status == 202 else None, problem)
                 result = json.loads(json.dumps(result, default=str))
+                stored = problem.logged.body() if problem and problem.logged else result
                 conn.execute(
                     text("""INSERT INTO command_log (id, member_id, name, status_code, result)
                             VALUES (:id, :m, :n, :s, CAST(:r AS jsonb))"""),
-                    {"id": idempotency_key, "m": actor, "n": name, "s": status, "r": json.dumps(result)},
+                    {"id": idempotency_key, "m": actor, "n": name, "s": status, "r": json.dumps(stored)},
                 )
             return status, result
         except IntegrityError:

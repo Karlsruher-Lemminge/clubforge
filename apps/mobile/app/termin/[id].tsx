@@ -24,7 +24,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import {
@@ -47,6 +47,7 @@ import { Clock, MapPin, MessageCircle, Pencil, Repeat } from '../../src/ui/icons
 import { Avatar, Badge, Button, Chip, GroupChips, IconButton, Loading, NavyHeader, RsvpBar, Screen, StatusPill, SwitchRow, Tag, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { SelectLine } from '../../src/ui/select-line';
+import { AttendanceSection, MyAttendance } from '../../src/ui/attendance';
 import { OccurrenceAttachments, OccurrenceRoutes } from '../../src/ui/occurrence-attachments';
 import { PlaceMap } from '../../src/ui/route-map';
 import { RidesSection } from '../../src/ui/rides';
@@ -54,9 +55,10 @@ import { ArchivedOccurrenceView } from '../../src/ui/archived-occurrence';
 import { ExportParticipants, ShareOccurrence } from '../../src/ui/export';
 import { ExtSections } from '../../src/ui/extensions';
 import { GuestList, MyGuests, PersonRow } from '../../src/ui/guests';
+import { useDetailWidth } from '../../src/ui/split';
 import { accentText, focusRing, markInk, RADIUS, useSectionSurface, useTheme } from '../../src/ui/theme';
 
-const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
 /** So viele Teilnehmende stehen ohne „Alle anzeigen“ in der Liste. */
 const PEOPLE_SHOWN = 8;
@@ -71,7 +73,7 @@ export default function OccurrenceScreen() {
   const E = useAllTerms().event;
   const { occurrence: o, isLoading } = useOccurrence(id);
   // Sehr schmal (oder „Gut lesbar“ am kleinen Handy): Bearbeiten nur als Symbol, damit der Kopf in eine Zeile passt
-  const narrow = useWindowDimensions().width < 380;
+  const narrow = useDetailWidth() < 380;
   // Ansicht „Minimalistisch“: Gruppe, Titel und Zeit im Kopf in der kräftigen Farbe des Termins (F-DAR-04)
   const calm = useCalm();
 
@@ -121,11 +123,12 @@ export default function OccurrenceScreen() {
 
 function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
   const modules = useModules();
-  const wide = useWindowDimensions().width >= 1000;
+  const wide = useDetailWidth() >= 1000;
   const main = (
     <>
       <Overview o={o} />
-      <Answer o={o} guests={!!modules.guests} />
+      {modules.attendance ? <AttendanceSection o={o} /> : null}
+      <Answer o={o} guests={!!modules.guests} attendance={!!modules.attendance} />
       <OccurrenceRoutes occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} />
       {modules.rides ? <RidesSection o={o} /> : null}
       <EventChat o={o} />
@@ -306,7 +309,7 @@ function Overview({ o }: { o: OccurrenceRow }) {
 }
 
 /** Fläche „Deine Antwort“: Status, Dabei/Vielleicht/Nein, Belegung, Frist, Gäste. */
-function Answer({ o, guests }: { o: OccurrenceRow; guests: boolean }) {
+function Answer({ o, guests, attendance }: { o: OccurrenceRow; guests: boolean; attendance: boolean }) {
   const t = useTheme();
   const calm = useCalm();
   const surface = useSectionSurface();
@@ -360,6 +363,7 @@ function Answer({ o, guests }: { o: OccurrenceRow; guests: boolean }) {
         </Text>
       ) : null}
       {guests ? <MyGuests o={o} aside={due} /> : due}
+      {attendance ? <MyAttendance occurrenceId={o.id} /> : null}
     </View>
   );
 }
@@ -392,7 +396,7 @@ function EventChat({ o }: { o: OccurrenceRow }) {
         {lines.length ? (
           lines.map((m) => (
             <Text key={m.id} numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
-              {m.display_name}: {m.deleted_at ? tr('calendar.messageDeleted') : markdownToPlain(m.body, { chat: true })}
+              {m.blocked ? tr('content.blockedMessage') : `${m.display_name}: ${m.deleted_at ? tr('calendar.messageDeleted') : markdownToPlain(m.body, { chat: true })}`}
             </Text>
           ))
         ) : (

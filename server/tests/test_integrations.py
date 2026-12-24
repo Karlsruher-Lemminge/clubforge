@@ -93,10 +93,18 @@ def _module_on(owner):
     set_modules(owner, before[0] if before else None)
 
 
+@pytest.fixture(autouse=True)
+def _free_namespaces(owner):
+    """Die Tests teilen sich NS, jeder mit eigenem Konto. Ein Namespace gehört aber genau einem (Migration 0052)."""
+    with owner.begin() as c:
+        c.execute(text("UPDATE service_namespace SET account_id = NULL WHERE namespace LIKE 'pytest-%'"))
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _cleanup(owner):
     yield
     with owner.begin() as c:
+        c.execute(text("DELETE FROM service_namespace WHERE namespace LIKE 'pytest-%'"))
         c.execute(text("DELETE FROM extension_record WHERE namespace LIKE 'pytest-%'"))
         c.execute(text("DELETE FROM service_account WHERE id = ANY(:a)"), {"a": ACCOUNTS})
         c.execute(text("DELETE FROM notification WHERE type = 'integration_notice' AND created_at >= :s"),
@@ -111,6 +119,24 @@ def _cleanup(owner):
 
 
 # ---------------------------------------------------------------- Tokens, Rechte, Rate-Limit
+
+
+def test_admin_answers_are_never_cached(client):
+    """Token und Webhook-Geheimnis stehen nur einmal in der Antwort, kein Zwischenspeicher darf sie aufheben."""
+    def send(method: str, path: str, **kw) -> dict:
+        r = admin(client, method, path, **kw)
+        assert r.is_success, r.text
+        assert r.headers.get("cache-control") == "no-store", (method, path)
+        return r.json() if r.content else {}
+
+    aid = account(client, ["events:read"])[0]
+    token = send("POST", f"/accounts/{aid}/tokens", json={"days": 30})
+    hook = send("POST", f"/accounts/{aid}/webhooks", json={"url": "https://dienst.example.org/hook",
+                                                           "event_types": ["EventUpdated"]})
+    assert token["token"] and hook["secret"]
+    for method, path in (("GET", ""), ("GET", "/deliveries"), ("DELETE", f"/tokens/{token['id']}"),
+                         ("DELETE", f"/webhooks/{hook['id']}"), ("DELETE", f"/accounts/{aid}")):
+        send(method, path)
 
 
 def test_token_is_stored_only_as_hash(client, owner):
@@ -197,7 +223,8 @@ def test_rate_limit_per_token(client, owner):
 def test_records_follow_their_owner(client, owner, api_engine):
     _, token = account(client, [f"ext:write:{NS}"])
     assert put(client, token, "verein").status_code == 200
-    assert put(client, token, "mia", "member", MIA, card("Nur Mia")).status_code == 200
+    r = put(client, token, "mia", "member", MIA, card("Nur Mia"))
+    assert r.status_code == 200 and r.json()["owner_id"] == str(MIA)  # ohne Plugin Mitglieds-IDs, keine Kennung
     rid = record_id(NS, "ui.card", "verein")
     assert as_member(api_engine, PIA, "SELECT id FROM extension_record WHERE id = :i", i=rid)
     mia_card = record_id(NS, "ui.card", "mia")
@@ -217,6 +244,25 @@ def test_records_follow_their_owner(client, owner, api_engine):
     assert {r["key"] for r in api(client, token, "GET", f"/ext/{NS}").json()["records"]} == {"mia"}
     actions = {r.action for r in _audit(owner, rid)}
     assert {"integration.ext.put", "integration.ext.delete"} <= actions
+
+
+def test_namespace_belongs_to_one_account(client, owner, api_engine):
+    """Zwei Konten mit demselben Recht: Wer zuerst schreibt, bekommt den Namespace; das andere kommt nicht heran"""
+    ns = f"pytest-eigen-{TAG}"
+    first, a = account(client, [f"ext:write:{ns}"])
+    second, b = account(client, [f"ext:write:{ns}"])
+    assert put(client, a, "x", ns=ns).status_code == 200
+    for r in (put(client, b, "x", ns=ns), put(client, b, "y", ns=ns), api(client, b, "GET", f"/ext/{ns}"),
+              api(client, b, "DELETE", f"/ext/{ns}/ui.card/x")):
+        assert (r.status_code, r.json()["code"]) == (403, "namespace_taken")
+    with api_engine.begin() as c:  # auch die Policy allein lehnt ab, nicht nur der Endpunkt
+        c.execute(text("SELECT set_config('app.integration_id', :a, true)"), {"a": str(second)})
+        assert c.execute(text("SELECT count(*) FROM extension_record WHERE namespace = :n"), {"n": ns}).scalar() == 0
+        assert c.execute(text("UPDATE extension_record SET data = '{}' WHERE namespace = :n"), {"n": ns}).rowcount == 0
+    assert api(client, a, "GET", f"/ext/{ns}").json()["records"][0]["data"]["title"] == "Pytest-Karte"
+    assert admin(client, "DELETE", f"/accounts/{first}").status_code == 200  # ohne Konto wieder frei
+    assert put(client, b, "x", ns=ns).status_code == 200
+    assert one(owner, "SELECT account_id FROM service_namespace WHERE namespace = :n", n=ns)[0] == second
 
 
 def test_record_validation_and_limits(client, owner):
@@ -411,6 +457,17 @@ def fake_event(type_: str, aggregate_id: UUID, payload: dict) -> SimpleNamespace
                            payload=payload)
 
 
+def stored_event(owner, type_: str, aggregate_id: UUID, payload: dict) -> SimpleNamespace:
+    """Wie `fake_event`, aber in der Tabelle, weil Zustellungen an Plugins vor dem Senden neu gebaut werden. `txid` 0:
+    Der laufende Worker hält es für längst verarbeitet."""
+    ev = fake_event(type_, aggregate_id, payload)
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO domain_event (id, txid, type, aggregate_type, aggregate_id, payload)
+                          VALUES (:i, '0'::xid8, :t, 'x', :a, CAST(:p AS jsonb))"""),
+                  {"i": ev.id, "t": type_, "a": aggregate_id, "p": json.dumps(payload)})
+    return ev
+
+
 def enqueue(owner, ev) -> None:
     with owner.begin() as c:
         webhooks.consume(c, ev)
@@ -458,6 +515,29 @@ def test_catalog_filters_and_signs(client, owner, receiver):
     assert not webhooks.verify("whsec_falsch", headers["x-clubforge-signature"], body)
     assert not webhooks.verify(secret, headers["x-clubforge-signature"], body, now=int(time.time()) + 3600)
     assert json.loads(body)["data"]["status"] == "going"
+
+
+def test_expired_lease_is_taken_over(client, owner, receiver, monkeypatch):
+    """Ein hängender Versuch gibt den Auftrag nach dem Lease frei. Sein später Fehler ändert das Ergebnis nicht mehr."""
+    _, sid, _ = subscription(owner, client, receiver, 500, ["EventDeleted"], ["events:read"])
+    ev_id = one(owner, "SELECT id FROM event WHERE visibility = 'club' AND deleted_at IS NULL LIMIT 1").id
+    enqueue(owner, fake_event("EventDeleted", ev_id, {}))
+    did, sign = deliveries(owner, sid)[0].id, webhooks.sign
+
+    def hang(*args):
+        monkeypatch.setattr(webhooks, "sign", sign)
+        assert go(receiver, did) == 0  # noch beansprucht
+        with owner.begin() as c:
+            c.execute(text("UPDATE webhook_subscription SET url = replace(url, '/s/500/', '/s/200/') WHERE id = :s"),
+                      {"s": sid})
+        assert go(receiver, did, now=LATER + webhooks.LEASE + timedelta(seconds=1)) == 1
+        return sign(*args)
+
+    monkeypatch.setattr(webhooks, "sign", hang)
+    assert go(receiver, did) == 1
+    d = deliveries(owner, sid)[0]
+    assert (d.status, d.attempts, d.last_status) == ("sent", 2, 200)
+    assert one(owner, "SELECT failures FROM webhook_subscription WHERE id = :s", s=sid).failures == 0
 
 
 def test_retry_backoff_redirect_and_disable(client, owner, receiver):
@@ -560,6 +640,7 @@ def test_ext_action_reaches_only_the_owning_account(client, owner, receiver):
     enqueue(owner, ev)
     d = deliveries(owner, sid)
     assert len(d) == 1 and d[0].payload["data"]["action"] == "join"
+    assert d[0].payload["data"]["member_id"] == str(MIA) and "person" not in d[0].payload["data"]
     assert not deliveries(owner, other_sid)
     go(receiver, d[0].id)
     assert deliveries(owner, sid)[0].status == "sent", deliveries(owner, sid)[0].last_error
