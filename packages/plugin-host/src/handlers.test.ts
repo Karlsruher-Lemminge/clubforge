@@ -57,6 +57,20 @@ describe('Token', () => {
     expect(host.consent).toHaveBeenCalledTimes(1);
   });
 
+  it('nennt die geöffnete Seite; ohne Freigabe oder Seite ist Schluss', async () => {
+    const { h, ui, calls, api, host, missing } = setup();
+    missing.clear();
+    await h['identity.token']!({}, ui);
+    await pluginHandlers('auslagen', 'required', api, { ...host, page: 'start' })['identity.token']!({}, ui);
+    expect(calls).toEqual(['POST /api/v1/plugins/auslagen/token', 'POST /api/v1/plugins/auslagen/token {"page":"start"}']);
+    for (const gone of ['plugin_not_found', 'page_not_found']) {
+      host.gone.mockClear();
+      api.send = async () => { throw problem(404, gone); };
+      expect(await code(h['identity.token']!({}, ui))).toBe('unavailable');
+      expect(host.gone).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('nimmt Freiwilliges nur dazu, wenn es angeboten war', async () => {
     const { h, ui, calls } = setup(['commitments:read', 'act:news.create']);
     await h['identity.token']!({}, ui);
