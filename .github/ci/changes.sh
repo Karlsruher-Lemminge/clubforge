@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Welche teuren CI-Jobs ein Push braucht (Ausgabe für $GITHUB_OUTPUT). Spart Actions-Minuten: Der Server-Job läuft
-# nur bei Änderungen an Server, Betrieb oder Image, der App-Job nur bei App und Paketen. Ohne verwertbaren Vorgänger
+# Welche Bereiche ein Push ändert (Ausgabe für $GITHUB_OUTPUT). Spart Actions-Minuten: Der App-Job läuft nur bei App und
+# Paketen, die Prüfung der Caddyfiles nur bei Server, Betrieb oder Image. Ohne verwertbaren Vorgänger
 # (neuer Branch, Force-Push, erster Lauf) läuft alles.
 set -euo pipefail
 base=${1:-}
