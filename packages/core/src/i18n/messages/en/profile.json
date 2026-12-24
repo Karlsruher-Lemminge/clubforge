@@ -350,6 +350,6 @@
     "unlinkConfirm": "Really unlink?",
     "add": "Link an account",
     "addHint": "You sign in at the provider; after that you can also use this account to get into the app.",
-    "loginBody": "To link an account, your sign-in must be no more than 10 minutes old. You will continue here afterwards."
+    "loginBody": "To link an account, please sign in again. You will continue here afterwards."
   }
 }

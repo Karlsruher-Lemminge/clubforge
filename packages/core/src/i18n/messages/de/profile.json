@@ -350,6 +350,6 @@
     "unlinkConfirm": "Wirklich lösen?",
     "add": "Konto verknüpfen",
     "addHint": "Du meldest dich beim Anbieter an; danach kommst du auch mit diesem Konto in die App.",
-    "loginBody": "Um ein Konto zu verknüpfen, muss deine Anmeldung höchstens 10 Minuten alt sein. Danach geht es hier weiter."
+    "loginBody": "Um ein Konto zu verknüpfen, melde dich bitte noch einmal an. Danach geht es hier weiter."
   }
 }
