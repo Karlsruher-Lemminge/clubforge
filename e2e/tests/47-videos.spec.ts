@@ -74,8 +74,12 @@ test('Verwaltung: Videos sind aus, Ada schaltet sie ein und stellt die Höchstda
   await ctx.close();
 });
 
+/** Der Server liefert das Video aus. Ob es läuft, lässt sich hier nicht prüfen: Der Testbrowser kann kein H.264. */
+const videoPart = (page: Page) => page.waitForResponse((r) => r.request().resourceType() === 'media' && r.status() === 206, { timeout: 60_000 });
+
 test('Chat: Tom schickt ein Video, Mia spielt es ab und meldet es; ausgeblendet für andere, nicht für Tom', async ({ browser }) => {
   const stamp = Date.now();
+  await ownerSql(`DELETE FROM attachment WHERE kind = 'video'`); // Reste eines abgebrochenen Laufs
   const tom = await openApp(browser, 'tom');
   await openChannel(tom.page, RUDEL);
   await expect(tom.page.getByTestId('chat-attach')).toBeVisible({ timeout: 60_000 });
@@ -106,7 +110,7 @@ test('Chat: Tom schickt ein Video, Mia spielt es ab und meldet es; ausgeblendet 
   await expect(tile.getByTestId('video-duration')).toHaveText('0:03');
   await expect.poll(() => tile.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBeGreaterThan(0);
 
-  const part = mia.page.waitForResponse((r) => r.request().resourceType() === 'media' && r.status() === 206);
+  const part = videoPart(mia.page);
   await tile.click();
   const viewer = mia.page.getByTestId('video-viewer');
   await expect(viewer.getByTestId('video-player')).toHaveAttribute('controls', '');
@@ -135,9 +139,11 @@ test('Chat: Tom schickt ein Video, Mia spielt es ab und meldet es; ausgeblendet 
   await tom.page.reload();
   await expect.poll(() => toms.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
   expect(await toms.evaluate((e) => [e.outerHTML.replace(/https?:[^"&]*(&[^"]*)?/g, ''), e.clientWidth, e.clientHeight])).toEqual(before);
+  const own = videoPart(tom.page);
   await toms.click();
   await expect(tom.page.getByTestId('video-viewer').getByTestId('video-player')).toBeVisible();
-  await expect(tom.page.getByTestId('video-viewer')).toContainText(/^Video$/);
+  expect((await own).headers()['content-type']).toBe('video/mp4');
+  await expect(tom.page.getByTestId('video-viewer')).not.toContainText(`E2E-${stamp}`);
   await ownerSql(`DELETE FROM report WHERE target_id = $1`, [done.id]);
   await expect(oles).toBeVisible({ timeout: 60_000 });
   for (const s of [tom, mia, ole]) await s.ctx.close();
@@ -157,9 +163,11 @@ test('Erst nach Freigabe: Oles Video wartet, Ada sieht es an und gibt es frei', 
     await expect(ole.page.getByTestId('att-video-held-mine')).toContainText('Wartet auf Freigabe', { timeout: 60_000 });
     await expect.poll(() => ownerSql<{ id: string }>(`SELECT id FROM attachment WHERE name = $1 AND video_status = 'ok' AND review_state = 'pending'`, [name]).then((r) => r.length), { timeout: 90_000 }).toBe(1);
     const [{ id }] = await ownerSql<{ id: string }>(`SELECT id FROM attachment WHERE name = $1`, [name]);
+    const shown = videoPart(ada.page);
     await ada.page.goto('/admin/meldungen');
     const card = ada.page.getByTestId(`approval-${id}`);
-    await expect.poll(() => card.getByTestId('approval-video').evaluate((e: HTMLVideoElement) => e.videoWidth), { timeout: 60_000 }).toBe(320);
+    await expect(card.getByTestId('approval-video')).toBeVisible({ timeout: 60_000 });
+    expect((await shown).headers()['content-type']).toBe('video/mp4');
     await card.getByTestId('approval-approve').click();
     await expect(card).toHaveCount(0, { timeout: 30_000 });
     await expect(mia.page.getByTestId('msg-video')).toBeVisible({ timeout: 60_000 });
