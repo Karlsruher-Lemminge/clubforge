@@ -669,8 +669,13 @@ def test_videos_wait_for_approval(client, owner, api_engine, rudel, s3, approval
     assert fetch(client, entry()["url"]).content == b"0123456789"
     assert file_url(client, MIA, aid).status_code == 404
     wait_dispatched(owner, aid)
-    assert one(owner, "SELECT title FROM notification WHERE member_id = :m AND type = 'image_pending'",
-               m=TOM).title == "Video wartet auf Freigabe"
+    # nur Einträge seit diesem Video: Die Glocke früherer Tests kann nach deren Aufräumen eintreffen
+    with owner.connect() as c:
+        titles = c.execute(text("""SELECT n.title FROM notification n JOIN attachment a ON a.id = :a
+                                   WHERE n.member_id = :m AND n.type = 'image_pending'
+                                     AND n.created_at >= a.created_at"""),
+                           {"a": aid, "m": TOM}).scalars().all()
+    assert "Video wartet auf Freigabe" in titles
     ok(cmd(client, TOM, "image.approve", {"attachment_id": str(aid)}))
     assert state(owner, aid) == "ok" and file_url(client, MIA, aid).status_code == 200
     # ablehnen geht auch vor dem Umwandeln
