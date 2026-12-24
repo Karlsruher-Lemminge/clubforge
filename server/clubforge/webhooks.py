@@ -165,14 +165,13 @@ def _who(conn: Connection, acc: Account, member_id, *, acted: object = None) -> 
     """Person in der Nutzlast: für ein Dienstkonto die Mitglieds-ID, für ein Plugin seine Kennung, aber nur
     mit Zustimmung oder wenn sie das Ereignis `acted` selbst an das Plugin geschickt hat (Formular, Knopf) und seither
     nichts davon zurückgenommen hat, sonst `null`. Zurückgenommen heißt `records.forget_me`, `identity` entzogen oder
-    alles entzogen: Daraufhin löscht der Dienst sie und legte sie mit einer Wiederholung sonst neu an. Bei einer
-    App-Sperre und in der Bedenkzeit immer `null`."""
+    alles entzogen: Daraufhin löscht der Dienst sie und legte sie mit einer Wiederholung sonst neu an. Ohne Freigabe
+    für das Plugin immer `null`, auch bei einer App-Sperre und in der Bedenkzeit (`cf_may_use`)."""
     if acc.plugin_id is None:
         return {"member_id": member_id}
     return {"person": conn.execute(
         text("""SELECT CASE WHEN cf_plugin_consent(:p, :m, 'identity', false) OR (:acted
-                         AND EXISTS (SELECT 1 FROM member WHERE id = :m AND app_blocked_at IS NULL
-                                       AND app_deletion_at IS NULL) AND NOT EXISTS (
+                         AND cf_may_use('plugin', :p, :m) AND NOT EXISTS (
                          SELECT 1 FROM domain_event r WHERE r.type = 'ConsentRevoked' AND r.aggregate_id = :m
                            AND r.payload->>'plugin_id' = CAST(:p AS text) AND (r.payload->>'kind' = 'actions'
                              OR (r.payload->>'scope' IS NULL AND r.payload->>'kind' IS DISTINCT FROM 'act'))

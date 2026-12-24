@@ -1,12 +1,16 @@
 """Freigabe an den Plugins durchsetzen (Entwurf 0.9 § 3).
 
-- `cf_plugin_member_roles`, `cf_plugin_session`, `cf_plugin_may` und `cf_my_plugins` sind die Fassungen aus 0052 bis
-  0054 mit einer zusätzlichen Bedingung, `cf_may_use`. Sie steht unten zwischen `/*+` und `*/`; ohne sie entsteht beim
-  Zurückdrehen genau der alte Text. Der Dienst eines Plugins ist keine Person, für ihn ändert sich nichts.
+- Die ersetzten Funktionen sind die Fassungen aus 0052 bis 0054 mit einer zusätzlichen Bedingung, `cf_may_use`. Sie
+  steht unten zwischen `/*+` und `*/`; ohne sie entsteht beim Zurückdrehen genau der alte Text. Der Dienst eines
+  Plugins ist keine Person, für ihn ändert sich nichts.
 - `cf_ext_submit`, die Policies von `plugin_record` und alles übrige Schreiben fragen `cf_plugin_may` und brauchen keine
   eigene Bedingung.
 - `cf_my_plugins`: Ohne Freigabe bleibt ein Plugin nur sichtbar, solange dort noch etwas über die Person liegt, wie bei
   einem abgeschalteten. Widerrufen geht damit weiter.
+- `cf_plugin_consent`, `cf_plugin_subjects` und `cf_plugin_knows` (darüber auch `cf_plugin_known_member`): Wer die
+  Freigabe verliert, ist für den Dienst unbekannt, trotz Zustimmung, Formular oder Knopf. Das gilt damit auch für
+  Ausgetretene, `cf_may_use` lässt nur Aktive zu. Meldungen zum Löschen nennen eine vergebene Kennung weiter
+  (`webhooks._known_person`).
 - `cf_plugins_barred`: eingeschaltete Plugins, die die Person nicht nutzen darf. Ihre Karten sind im Sync, die App
   blendet sie aus.
 
@@ -159,6 +163,43 @@ BEGIN
     OR (rights ? 'author' AND p_author IS NOT DISTINCT FROM me AND NOT unnamed
         AND (p_right = 'read' OR p_owner_type <> 'member' OR viewer) AND (p_right <> 'create' OR viewer));
 END
+$$;
+
+-- Eine Zustimmung gilt nur zusammen mit der Freigabe. Die Zeile bleibt: Kommt die Freigabe zurück, fragt niemand neu.
+CREATE OR REPLACE FUNCTION cf_plugin_consent(p_plugin uuid, p_member uuid, p_scope text, p_background boolean)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT EXISTS (SELECT 1 FROM plugin_consent WHERE plugin_id = p_plugin AND member_id = p_member AND scope = p_scope
+                 AND (background OR NOT p_background) AND (expires_at IS NULL OR expires_at > now()))
+    AND EXISTS (SELECT 1 FROM member WHERE id = p_member AND app_blocked_at IS NULL AND app_deletion_at IS NULL)/*+
+    AND cf_may_use('plugin', p_plugin, p_member)*/
+$$;
+
+-- Wer selbst ein Formular abgeschickt oder einen Knopf gedrückt hat, ist dem Dienst auch ohne Zustimmung bekannt, aber
+-- ebenfalls nur mit Freigabe
+CREATE OR REPLACE FUNCTION cf_plugin_subjects(p_plugin uuid, p_ids uuid[], p_senders uuid[])
+RETURNS TABLE (member_id uuid, subject uuid, consented boolean)
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT m.id, CASE WHEN c.ok OR (m.id = ANY (p_senders)/*+ AND cf_may_use('plugin', p_plugin, m.id)
+                         */ AND m.app_blocked_at IS NULL AND m.app_deletion_at IS NULL)
+               THEN cf_plugin_subject(p_plugin, m.id, false) END, c.ok
+  FROM member m CROSS JOIN LATERAL (SELECT cf_plugin_consent(p_plugin, m.id, 'identity', false) AS ok) c
+  WHERE m.id = ANY (p_ids)
+$$;
+
+CREATE OR REPLACE FUNCTION cf_plugin_knows(p_plugin uuid, p_member uuid, p_service boolean) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT cf_plugin_consent(p_plugin, p_member, 'identity', false) OR (p_service
+    AND EXISTS (SELECT 1 FROM member WHERE id = p_member AND app_blocked_at IS NULL AND app_deletion_at IS NULL)/*+
+    AND cf_may_use('plugin', p_plugin, p_member)*/ AND (
+    EXISTS (SELECT 1 FROM plugin_subject WHERE plugin_id = p_plugin AND member_id = p_member AND acted_at IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM plugin_record r JOIN plugin p ON p.id = r.plugin_id
+               JOIN plugin_version v ON v.id = p.active_version
+               WHERE r.plugin_id = p_plugin AND r.author_id = p_member AND r.from_form
+                 AND v.manifest->'collections'->r.collection->'read' ? 'plugin')))
 $$;
 """
 

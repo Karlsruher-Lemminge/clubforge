@@ -229,7 +229,7 @@ Termine).
 
 **Dienste von Plugins** bekommen statt der Mitglieds-ID eine Kennung `person`, die nur für dieses Plugin gilt
 (`RudelMember…`, `ExtensionAction`), und nur mit Zustimmung der Person oder wenn sie das Ereignis selbst an das Plugin
-geschickt hat (Formular, Knopf); sonst `null`. Das prüft clubforge vor jedem Versuch neu. Zu Zusagen bekommen sie nur die Zählung. Diese Ereignisse kommen bei ihnen dazu, immer und ohne eigenes Recht:
+geschickt hat (Formular, Knopf), und nur solange sie das Plugin nutzen darf; sonst `null`. Das prüft clubforge vor jedem Versuch neu. Zu Zusagen bekommen sie nur die Zählung. Diese Ereignisse kommen bei ihnen dazu, immer und ohne eigenes Recht:
 
 | Typ | `data` | Pflicht des Dienstes |
 |---|---|---|
@@ -348,7 +348,10 @@ Ein Plugin ist mehr als ein Dienstkonto: Es bringt ein Manifest mit und auf Wuns
   einzelne Personen. Vereins-Admins ohne Freigabe verwalten das Plugin weiter, nutzen es aber nicht. Wer keine Freigabe hat, bekommt
   an den Endpunkten des Plugins `404 plugin_not_found`, als wäre es nicht installiert, und bei `ext.submit`, `ext.delete` und
   `ext.action` `403 plugin_forbidden`. Seine Rollen im Plugin und Mitteilungen des Plugins gelten für diese Person nicht. Eine
-  bereits erteilte Zustimmung bleibt gespeichert und lässt sich unter Ich › Plugins widerrufen.
+  bereits erteilte Zustimmung ruht: Der Dienst bekommt zu dieser Person keine Kennung mehr (`null`), auch nicht aus früheren
+  Formularen oder Knöpfen, und ihre Kennung gilt als unbekannt. Kommt die Freigabe zurück, gilt die Zustimmung ohne neue Frage;
+  bis dahin lässt sie sich unter Ich › Plugins widerrufen. `MemberDeactivated`, `MemberAnonymized`, `ConsentRevoked` und
+  `ExtensionDeleted` gehen weiter an den Dienst.
   Karten und Sammlungen mit `sync: true` liegen auch auf den Geräten von Mitgliedern ohne Freigabe, die App blendet sie dort
   nur aus: Vertrauliches gehört in Sammlungen mit `sync: false`. „Öffentlich“ geht nur mit „Alle“ (`422 public_restricted`).
 - **`visible_to` einer Seite** prüft auch der Server: Wer sie nicht sehen darf, kann sie nicht öffnen und bekommt für sie kein Token
