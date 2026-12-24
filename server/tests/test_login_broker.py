@@ -1,7 +1,7 @@
 """Login-Vermittlung mit OIDC-Anbieter (SPEC-anmeldung § 3, § 4.1): Web, App mit Einmal-Code, Regeln, Verknüpfen.
 
 Die Anwendung läuft im Testprozess (TestClient), der Anbieter ist nachgebaut: Discovery, Schlüssel und Token-Endpunkt
-sind ersetzt, das ID-Token signiert ein eigener Schlüssel. Datenbank wie im Stack (Eigentümer-Rolle)."""
+sind ersetzt, das ID-Token signiert ein eigener Schlüssel. Datenbank wie im Stack (Rolle cf_api)."""
 
 import base64
 import dataclasses
@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from clubforge import db
 from clubforge import login_broker as lb
 from clubforge.auth import Principal, create_session, fresh_login, issue_access_token, login_age
 from clubforge.config import settings
@@ -82,7 +83,9 @@ def paula(owner) -> UUID:
 
 
 @pytest.fixture
-def http():
+def http(api_engine, monkeypatch):
+    """Rechte wie im Betrieb: `db.tx` verbindet im Testprozess sonst als Eigentümer, also ohne RLS."""
+    monkeypatch.setattr(db, "engine", api_engine)
     return TestClient(app, base_url="https://testserver")
 
 
