@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 from uuid import UUID
 
+import httpcore
 import httpx2
 import psycopg
 import pytest
@@ -536,10 +537,21 @@ def test_no_way_into_the_own_network(site, config, paula, monkeypatch):
                 "https://claude.ai:8443/c.json", "https://claude.ai/", "https://claude.ai", "https://claude.ai/a/../b",
                 "https://claude.ai/%2e%2e/b", "https://claude.ai/c.json#x", "https://claude.ai\\@boese.example/c"):
         stays(b.ask(site, client_id=url), 400, "Das hat nicht geklappt")
-    # ein erlaubter Name, der auf eine interne Adresse zeigt
-    monkeypatch.setattr(netguard, "resolve", lambda *a: [(2, 1, 6, "", ("10.0.0.5", 443))])
+    # ein erlaubter Name, der auf eine interne Adresse zeigt: keine Verbindung, nicht nur keine Antwort
+    tried = []
+
+    def connect(self, host, port, *a, **kw):
+        tried.append(host)
+        raise httpcore.ConnectError("Test")
+
+    monkeypatch.setattr(httpcore.SyncBackend, "connect_tcp", connect)
+    where = ["10.0.0.5"]
+    monkeypatch.setattr(netguard, "resolve", lambda *a: [(2, 1, 6, "", (ip, 443)) for ip in where])
     stays(b.ask(site, client_id="https://intern.example.org/c.json"), 502, "intern.example.org")
-    assert site.hits == []
+    assert site.hits == [] and tried == []
+    where[0] = "93.184.215.14"  # öffentlich: verbunden wird mit der geprüften Adresse
+    stays(b.ask(site, client_id="https://intern.example.org/c.json"), 502, "intern.example.org")
+    assert tried == where
 
 
 def test_a_dripping_server_does_not_hold_the_page(site, paula, monkeypatch):
@@ -848,6 +860,29 @@ def test_leaving_block_and_deletion_end_it_for_good(client, owner, site, paula, 
         assert error(b.redeem(site, code)) == (400, "invalid_grant")
         update(owner, f"UPDATE member SET {back_} WHERE id = :m", m=paula)
     assert [c.revoked_reason for c in connection(owner, paula)] == [reason]
+
+
+@pytest.mark.parametrize("change", ["status = 'inactive'", "app_blocked_at = now()", "app_deletion_at = now()"])
+def test_the_person_counts_at_every_request(client, owner, site, paula, change):
+    """Zweite Sperre: Auch eine Verbindung, die der Trigger verpasst hätte, öffnet nichts."""
+    b = Browser(paula)
+    t = b.connect(site)
+    update(owner, f"UPDATE member SET {change} WHERE id = :m", m=paula)
+    update(owner, "UPDATE oauth_connection SET revoked_at = NULL, revoked_reason = NULL WHERE member_id = :m", m=paula)
+    assert problem(post(client, t["access_token"], "tools/list")) == (401, "token_revoked")
+    assert error(b.refresh(site, t["refresh_token"])) == (400, "invalid_grant")
+
+
+def test_only_hashes_are_stored(owner, site, paula):
+    b = Browser(paula)
+    code = b.code(site)
+    first = b.redeem(site, code).json()
+    second = b.refresh(site, first["refresh_token"]).json()
+    raw = [code, *(t[k] for t in (first, second) for k in ("access_token", "refresh_token"))]
+    stored = "".join(q(owner, f"SELECT coalesce(string_agg(t::text, ''), '') AS s FROM {table} t")[0].s
+                     for table in ("oauth_code", "oauth_token", "oauth_connection", "audit_log", "notification"))
+    assert [token_hash(r) in stored for r in raw] == [True] * 5
+    assert not any(r in stored or r[4:] in stored for r in raw)
 
 
 def test_leaving_while_the_code_is_redeemed(owner, api_engine, site, paula):

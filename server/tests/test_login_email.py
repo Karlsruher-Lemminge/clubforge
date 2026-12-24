@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from clubforge import login_email
 from clubforge.ids import uuid7
+from clubforge.personal.oauth import AUTHORIZE
 
 from .test_delivery import mailpit
 
@@ -72,9 +73,10 @@ def test_email_start_same_answer_for_unknown_and_known(client, person):
     assert mailpit("/api/v1/search", params={"query": f'to:"{unknown}"'}).json()["messages"] == []
 
 
-def test_link_get_does_not_consume_and_post_logs_in(client, person):
+@pytest.mark.parametrize("target", ["/kalender", AUTHORIZE])
+def test_link_get_does_not_consume_and_post_logs_in(client, person, target):
     _, addr = person
-    assert start(client, addr, next="/kalender").status_code == 202
+    assert start(client, addr, next=target).status_code == 202
     token, _ = link_and_code(addr)
     for _ in range(2):  # Mailprogramme öffnen Links vorab
         page = client.get("/api/v1/auth/email/link", params={"t": token})
@@ -82,7 +84,7 @@ def test_link_get_does_not_consume_and_post_logs_in(client, person):
         assert "form-action 'self'" in page.headers["content-security-policy"]
     r = client.post("/api/v1/auth/email/link", content=f"t={token}",
                     headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/kalender"
+    assert r.status_code == 303 and r.headers["location"] == target
     assert r.headers["set-cookie"].startswith("__Host-cf_session=")
     again = client.post("/api/v1/auth/email/link", content=f"t={token}",
                         headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)

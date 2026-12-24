@@ -26,6 +26,7 @@ from clubforge.auth import Principal, create_session, fresh_login, issue_access_
 from clubforge.config import settings
 from clubforge.ids import uuid7
 from clubforge.main import app
+from clubforge.personal.oauth import AUTHORIZE
 
 from . import test_privacy as privacy
 from .conftest import PERSONAS
@@ -129,6 +130,11 @@ def test_web_login_sets_session_and_links_identity(http, idp, owner):
     # zweite Anmeldung über die Kennung, auch mit anderer Adresse
     idp.claims = {"email": "ganz.anders@example.net"}
     assert flow(http, idp, client="web").headers["location"] == "/"
+
+
+def test_login_leads_back_to_the_consent_page(http, idp):
+    """Zustimmung für einen Assistenten (personal/oauth.py): Die App schickt diese Adresse mit"""
+    assert flow(http, idp, client="web", next=AUTHORIZE).headers["location"] == AUTHORIZE
 
 
 def test_next_must_be_local(http, idp):
