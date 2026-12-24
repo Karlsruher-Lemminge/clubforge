@@ -28,7 +28,7 @@
   "poll_reminder": "Poll reminder (24 h before the deadline)",
   "report_new": "New report",
   "report_escalated": "Report open for 24 h (escalation)",
-  "image_pending": "Image waiting for approval",
+  "image_pending": "Image or video waiting for approval",
   "report_result": "Result of my report",
   "moderation_action": "Content removed, warning or block",
   "news_new": "New news post",

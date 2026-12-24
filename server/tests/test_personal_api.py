@@ -236,6 +236,44 @@ def test_drafts_and_private_news_stay_out_even_for_their_author(owner, vis, ask)
             c.execute(text("DELETE FROM news_post WHERE id = ANY(:i)"), {"i": list(made.values())})
 
 
+def test_attachments_never_appear(owner, vis, client, key):
+    """Anhänge zeigt nur die App: weder Dateinamen (auch nicht von Videos) noch, dass etwas gemeldet ist oder wartet"""
+    m = PERSONAS["mia"]
+    occ = next(o for o in in_days(vis, datetime.now(TZ).date(), datetime.now(TZ).date() + 4 * WEEK)
+               if vis.occurrence(m, o) and event_public(vis, vis.ds.rows["occurrence"][o]["event_id"]))
+    news = next(n for n in vis.ds.rows["news_post"] if vis.news(m, n) and news_public(vis, n))
+    files = []
+    with owner.begin() as c:
+        for kind, state in (("image", "ok"), ("image", "reported"), ("image", "pending"), ("video", "ok"),
+                            ("video", "reported"), ("file", "ok")):
+            for owner_type, owner_id in (("news_post", news), ("occurrence", occ),
+                                         ("event", vis.ds.rows["occurrence"][occ]["event_id"])):
+                f, a = uuid4(), uuid4()
+                files.append(f)
+                v = {"f": f, "a": a, "m": m, "k": kind, "t": owner_type, "o": owner_id, "s": state,
+                     "v": "ok" if kind == "video" else None}
+                c.execute(text("""INSERT INTO file (id, uploaded_by, kind, purpose, mime, size, name, key_base,
+                                                    video_status)
+                                  VALUES (:f, :m, :k, 'attachment', 'x/y', 1, 'geheim-probe',
+                                          'pytest/' || CAST(:f AS text), :v)"""), v)
+                c.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, size, name,
+                                                          created_by, video_status)
+                                  VALUES (:a, :f, :t, :o, :k, 'x/y', 1, 'geheim-probe', :m, :v)"""), v)
+                c.execute(text("UPDATE attachment SET review_state = :s WHERE id = :a"), v)
+    try:
+        auth = {"Authorization": f"Bearer {key(m)}"}
+        for name, params in (("list_news", {"limit": 50}), ("get_news", {"id": news}), ("get_event", {"id": occ}),
+                             ("list_events", {}), ("my_agenda", {})):
+            r = client.get(f"{BASE}/{name}", params=params, headers=auth)
+            assert r.status_code == 200, r.text
+            for word in ("geheim-probe", "attachment", "review_state", "video_status", *map(str, files)):
+                assert word not in r.text, (name, word)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM attachment WHERE file_id = ANY(:f)"), {"f": files})
+            c.execute(text("DELETE FROM file WHERE id = ANY(:f)"), {"f": files})
+
+
 def test_participants_match_authz(vis, people, ask):
     r = vis.ds.rows
     by_occ: dict[UUID, list[dict]] = {}

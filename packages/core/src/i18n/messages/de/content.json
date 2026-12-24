@@ -1,5 +1,6 @@
 {
   "held": "Bild wird geprüft",
+  "heldVideo": "Video wird geprüft",
   "heldMine": "Wartet auf Freigabe, für andere noch nicht sichtbar",
   "blockedMessage": "Nachricht einer blockierten Person",
   "blockedFile": "Datei einer blockierten Person",
@@ -19,7 +20,7 @@
     "submitReport": "Blockieren und weiter"
   },
   "approval": {
-    "title": "Bilder zur Freigabe",
+    "title": "Bilder und Videos zur Freigabe",
     "approve": "Freigeben",
     "reject": "Ablehnen",
     "rejectConfirm": "Ablehnen und entfernen",
@@ -30,10 +31,10 @@
       "occurrence": "{event}",
       "member": "Profilbild"
     },
-    "setting": "Bilder erst nach Freigabe zeigen",
-    "settingHelp": "Gilt für Kanäle, Themen, Neuigkeiten, {events} und Profilbilder. Der Text erscheint sofort, das Bild erst nach der Freigabe. Direktnachrichten und Fahrt-Chats sind ausgenommen.",
-    "on": "Neue Bilder warten jetzt auf Freigabe.",
-    "off": "Neue Bilder erscheinen jetzt sofort. Schon wartende Bilder bleiben in der Liste."
+    "setting": "Bilder und Videos erst nach Freigabe zeigen",
+    "settingHelp": "Gilt für Kanäle, Themen, Neuigkeiten, {events} und Profilbilder. Der Text erscheint sofort, das Bild oder Video erst nach der Freigabe. Direktnachrichten und Fahrt-Chats sind ausgenommen.",
+    "on": "Neue Bilder und Videos warten jetzt auf Freigabe.",
+    "off": "Neue Bilder und Videos erscheinen jetzt sofort. Was schon wartet, bleibt in der Liste."
   },
   "filter": {
     "title": "Wortfilter",

@@ -1,5 +1,6 @@
 {
   "held": "Image under review",
+  "heldVideo": "Video under review",
   "heldMine": "Waiting for approval, not visible to others yet",
   "blockedMessage": "Message from a person you blocked",
   "blockedFile": "File from a person you blocked",
@@ -19,7 +20,7 @@
     "submitReport": "Block and continue"
   },
   "approval": {
-    "title": "Images waiting for approval",
+    "title": "Images and videos waiting for approval",
     "approve": "Approve",
     "reject": "Reject",
     "rejectConfirm": "Reject and remove",
@@ -30,10 +31,10 @@
       "occurrence": "{event}",
       "member": "Profile photo"
     },
-    "setting": "Show images only after approval",
-    "settingHelp": "Applies to channels, topics, news, {events} and profile photos. The text appears immediately, the image only after approval. Direct messages and ride chats are excluded.",
-    "on": "New images now wait for approval.",
-    "off": "New images now appear immediately. Images already waiting stay in the list."
+    "setting": "Show images and videos only after approval",
+    "settingHelp": "Applies to channels, topics, news, {events} and profile photos. The text appears immediately, the image or video only after approval. Direct messages and ride chats are excluded.",
+    "on": "New images and videos now wait for approval.",
+    "off": "New images and videos now appear immediately. Those already waiting stay in the list."
   },
   "filter": {
     "title": "Word filter",

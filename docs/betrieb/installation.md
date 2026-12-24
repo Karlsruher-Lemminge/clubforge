@@ -129,12 +129,13 @@ Weiter mit [Erster Login und Admin](erster-login.md).
 ### Optionale Dienste
 
 Alles Folgende lässt sich bei der Installation oder später einrichten; ohne läuft der Vereinsserver vollständig, nur ohne
-die jeweilige Funktion. Es gibt dafür keine eigenen Images: Alles steckt im selben clubforge-Image, auch der abgeschottete
+die jeweilige Funktion. Alles steckt im selben clubforge-Image (nur Videos brauchen ein zweites, mit ffmpeg), auch der abgeschottete
 Dienst `pdfrender` (ohne Netz, ohne Zugangsdaten, schreibgeschützt, eigener Benutzer), den `check.sh` mitprüft.
 
 | Dienst | Bei der Installation | Später | Bedarf |
 |---|---|---|---|
 | Object Storage für Anhänge (und PDF-Vorschau) | `--s3-*` | Werte `CF_S3_*` in `.env`, dann `docker compose up -d --force-recreate api worker` ([Anhänge](anhaenge.md)) | eigener Bucket beim Anbieter, z. B. Hetzner Object Storage. Die PDF-Vorschau rendert der Dienst `pdfrender`, der immer mitläuft (höchstens 768 MB Arbeitsspeicher) |
+| Videos im Chat | – | `./videos.sh` ([Anhänge](anhaenge.md#videos-im-chat-dienst-video)), dann Verwaltung › Module | Object Storage; Image rund 450 MB, bis zwei Kerne und 2 GB Arbeitsspeicher |
 | Karten | – | `./maps.sh --region bw` ([Karten](karten.md)) | Platte: etwa 1 GB (Baden-Württemberg) bis 10 GB (Deutschland mit Alpenraum), Volume `maps-data` als `basemap-<Build>.pmtiles`; `maps.sh` trägt `CF_MAPS_*` selbst ein |
 | Semantische Suche | – | `./embeddings.sh` ([Suche](suche.md)) | Arbeitsspeicher: rund 550 MB beim Nachrechnen (Grenze 1 GB); Platte: Modell 130 MB, Vektoren etwa 3 KB je Inhalt |
 | Mitgliederquelle | – | in der Web-App ([Mitgliederquelle](mitgliederquelle.md)) | API-Schlüssel von easyVerein oder eine CSV-Datei; SMTP für die Einladungs-Mails |

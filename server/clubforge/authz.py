@@ -103,8 +103,16 @@ TABLES = ["member", "rudel", "rudel_membership", "event", "event_rudel", "event_
           "attendance", "attendance_total", "attendance_withdrawn",
           # Sperreinträge gelöschter App-Konten (Migration 0050): nur Vereins-Admins, nie im Sync
           "app_account_block"]
-# Was der Sync von einem ausgeblendeten Bild verrät (Migration 0061): nichts über die Datei
+# Was der Sync von einem ausgeblendeten Bild oder Video verrät (Migration 0061): nichts über die Datei. Bei Videos dazu,
+# was die Kachel zeigt: Fehlten Stand und Dauer, erführe die hochladende Person von der Meldung
 HELD_COLUMNS = {"id", "owner_type", "owner_id", "kind", "sort", "created_by", "created_at", "review_state"}
+HELD_VIDEO_COLUMNS = {"video_status", "duration_ms", "width", "height"}
+
+
+def held_columns(kind: str) -> set[str]:
+    return HELD_COLUMNS | HELD_VIDEO_COLUMNS if kind == "video" else HELD_COLUMNS
+
+
 INTEGRATION_ADMIN_TABLES = ["service_account", "service_token", "webhook_subscription", "webhook_delivery", "plugin",
                             "plugin_version"]
 
@@ -494,12 +502,12 @@ class Visibility:
     # --- Anhänge und Strecken (Migration 0022): wie ihr Besitzer
 
     def attachment_held(self, aid: UUID) -> bool:
-        """Gemeldetes oder noch nicht freigegebenes Bild (`attachment.review_state`, Migration 0061)."""
+        """Gemeldetes oder noch nicht freigegebenes Bild oder Video (`attachment.review_state`, Migration 0061)."""
         return self.ds.rows["attachment"][aid]["review_state"] != "ok"
 
     def attachment(self, m: UUID, aid: UUID) -> bool:
-        """Zeile und Datei: wer den Besitzer sieht; ausgeblendete Bilder nur, wer sie hochgeladen hat. Prüfende lesen
-        sie über die Prüfansicht (`cf_reported_attachments`, `cf_pending_images`), nicht per RLS."""
+        """Zeile und Datei: wer den Besitzer sieht; ausgeblendete Bilder und Videos nur, wer sie hochgeladen hat.
+        Prüfende lesen sie über die Prüfansicht (`cf_reported_attachments`, `cf_pending_images`), nicht per RLS."""
         if self.attachment_held(aid) and self.ds.rows["attachment"][aid]["created_by"] != m:
             return False
         return self.attachment_owner(m, aid)
@@ -522,8 +530,8 @@ class Visibility:
 
     def attachment_synced(self, m: UUID, aid: UUID, occs: set, msgs: set) -> bool:
         """Im Sync wie der Besitzer: Events ohne Fenster, Termine im Fenster oder mit eigener Zusage, Nachrichten im
-        Fenster, Neuigkeiten und Profilbilder immer. Ausgeblendete Bilder kommen für alle als Platzhalter an
-        (HELD_COLUMNS), auch für die hochladende Person."""
+        Fenster, Neuigkeiten und Profilbilder immer. Ausgeblendete Bilder und Videos kommen für alle als
+        Platzhalter an (HELD_COLUMNS), auch für die hochladende Person."""
         a = self.ds.rows["attachment"][aid]
         match a["owner_type"]:
             case "occurrence":

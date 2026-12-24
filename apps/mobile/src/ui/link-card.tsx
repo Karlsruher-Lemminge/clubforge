@@ -2,7 +2,7 @@
  * Linkvorschau in der Nachricht: Bild, Titel, Beschreibung und die Domain des Links. Die ganze Karte ist der Link. Bild und
  * Texte kommen vom Vereinsserver, das Gerät fragt nie die fremde Seite.
  */
-import type { LinkPreview } from '@clubforge/core';
+import { isVideoLink, type LinkPreview } from '@clubforge/core';
 import { useState } from 'react';
 import { Image, Linking, Platform, Pressable, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Text } from './kit';
 import { focusRing, RADIUS, useTheme } from './theme';
+import { PlayBadge } from './video';
 
 /**
  * Link in einer Nachricht. Web: echtes <a> (Mittelklick, Adresse kopieren, Tastatur); das leere `onPress` hält den Klick
@@ -45,6 +46,7 @@ export function LinkCard({ messageId, preview: p }: { messageId: string; preview
         // Fläche steht schon vor dem Bild, damit der Verlauf beim Laden nicht springt
         <View style={{ width: '100%', aspectRatio: ratio(p.w ?? 16, p.h ?? 9), backgroundColor: t.divider }}>
           {url ? <Image testID="link-card-image" source={{ uri: url }} onError={() => setBroken(true)} style={{ width: '100%', height: '100%' }} resizeMode="cover" alt="" /> : null}
+          {isVideoLink(p.url) ? <PlayBadge /> : null}
         </View>
       ) : null}
       <View style={{ paddingHorizontal: 10, paddingVertical: 8, gap: 2 }}>

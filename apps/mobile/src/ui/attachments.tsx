@@ -1,6 +1,6 @@
 /**
  * Anhänge anzeigen und verwalten (F-CHAT-03 AK7, F-EVT-10/11, F-NEWS-01 AK1): Bilder als Galerie mit Großansicht,
- * Dateien als Zeile (PDF mit Vorschau der ersten Seite), GPX als Strecke (Karte bzw. Linie ohne Hintergrund, Kennzahlen,
+ * Videos als Standbild mit ▶, Dateien als Zeile (PDF mit Vorschau der ersten Seite), GPX als Strecke (Karte bzw. Linie ohne Hintergrund, Kennzahlen,
  * Höhenprofil mit Punkt auf der Karte). Alles liest aus der lokalen Datenbank; Hochladen und Abruf-URLs kommen aus
  * `src/files.ts`.
  */
@@ -8,6 +8,9 @@ import {
   dropAttachmentLocal,
   fmtBytes,
   fmtDistance,
+  fmtClock,
+  isHeldFor,
+  isWaiting,
   type Locale,
   parseProfile,
   profileAt,
@@ -15,23 +18,24 @@ import {
   routeSummary,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Modal, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
-import { useAttachmentsEnabled, useFileUrl, useGetFileUrl } from '../attachment-context';
-import { type AttachmentRow, isHeld, isWaiting, type Staged, type Uploads } from '../attachments';
+import { useAttachmentsEnabled, useGetFileUrl } from '../attachment-context';
+import type { AttachmentRow, Staged, Uploads } from '../attachments';
 import { useReportedTargets } from '../data';
 import { canPickFiles, openUrl } from '../files';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useMe, useSession } from '../session';
 import { FS } from './fonts';
-import { Download, FileText, Flag, ImageIcon, Paperclip, RouteIcon, X } from './icons';
+import { FileText, ImageIcon, Paperclip, RouteIcon, VideoIcon, X } from './icons';
+import { ImageList, ImageListContext, Photo, useOpenViewer } from './image-viewer';
 import { Button, Card, Text, TextField } from './kit';
-import { ReportDialog } from './report';
 import { RouteLine, RouteMap } from './route-map';
 import { focusRing, onFill, useTheme } from './theme';
+import { PlayBadge } from './video';
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -51,144 +55,120 @@ const GALLERY_GAP = 8;
 // ------------------------------------------------------------------------------------------------- Bilder
 
 /**
- * Bild eines Anhangs in einer Variante; solange die URL fehlt, ein ruhiger Platzhalter. Bilder heißen in der App überall
- * nur „Bild“: Ist eines gemeldet, fehlt der Dateiname in der eigenen Zeile, und der Unterschied verriete die Meldung.
+ * Vorschau-Galerie; Tippen öffnet die volle Größe, dort lässt sich blättern: im Chat durch die ganze Unterhaltung, sonst
+ * durch diese Galerie. Selbst gemeldete Bilder sind für mich ausgeblendet (F-CHAT-08 AK2).
  */
-export function Photo({ att, variant, style, resizeMode = 'cover' }: { att: Pick<AttachmentRow, 'id' | 'name' | 'kind'>; variant: 'preview' | 'full' | '128' | '512'; style: ViewStyle; resizeMode?: 'cover' | 'contain' }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const name = att.kind === 'image' ? tr('moderation.image') : att.name;
-  const { url, failed } = useFileUrl(att.id, variant);
-  if (!url)
-    return (
-      <View style={[style, { backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }]}>
-        {failed ? <ImageIcon size={24} color={t.muted} strokeWidth={1.6} /> : null}
-      </View>
-    );
-  return <Image source={{ uri: url }} style={style as never} resizeMode={resizeMode} alt={name} accessibilityLabel={name} />;
-}
-
-export function ImageViewer({ att, onClose }: { att: AttachmentRow; onClose: () => void }) {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const me = useMe();
-  const getUrl = useGetFileUrl();
-  const [error, setError] = useState<string | null>(null);
-  const [reporting, setReporting] = useState(false);
-  return (
-    <Modal transparent animationType="fade" onRequestClose={onClose} visible>
-      <View testID="image-viewer" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: FS.md }}>
-            {tr('moderation.image')}
-          </Text>
-          <Pressable
-            testID="image-viewer-download"
-            accessibilityRole="button"
-            accessibilityLabel={tr('attachments.download')}
-            onPress={() => getUrl?.(att.id, 'full', true).then(openUrl).catch(() => setError(tr('attachments.downloadFailed')))}
-            style={({ pressed, ...st }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
-          >
-            <Download size={22} color="#fff" strokeWidth={1.8} />
-          </Pressable>
-          {att.created_by !== me ? (
-            <Pressable
-              testID="image-viewer-report"
-              accessibilityRole="button"
-              accessibilityLabel={tr('attachments.reportImage')}
-              onPress={() => setReporting(true)}
-              style={({ pressed, ...st }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
-            >
-              <Flag size={20} color="#fff" strokeWidth={1.8} />
-            </Pressable>
-          ) : null}
-          <Pressable
-            testID="image-viewer-close"
-            accessibilityRole="button"
-            accessibilityLabel={tr('common.close')}
-            onPress={onClose}
-            style={({ pressed, ...st }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, (st as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
-          >
-            <X size={24} color="#fff" strokeWidth={1.8} />
-          </Pressable>
-        </View>
-        {error ? <Text style={{ color: '#fff', fontSize: FS.sm }}>{error}</Text> : null}
-        <Pressable accessibilityLabel={tr('attachments.closeImage')} onPress={onClose} style={{ flex: 1 }}>
-          <Photo att={att} variant="full" resizeMode="contain" style={{ flex: 1, width: '100%' } as ViewStyle} />
-        </Pressable>
-      </View>
-      {reporting ? (
-        <ReportDialog
-          target={{ type: 'attachment', id: att.id, authorId: att.created_by, label: tr('moderation.image') }}
-          onClose={() => {
-            setReporting(false);
-            onClose();
-          }}
-        />
-      ) : null}
-    </Modal>
-  );
-}
-
-const ImageViewerContext = createContext<((att: AttachmentRow) => void) | null>(null);
-
-/**
- * Großansicht oberhalb der Inhalte (einmal im Layout): Meldet man ein Bild, wird es für einen selbst ausgeblendet
- * (F-CHAT-08 AK2) und Galerie oder Nachricht verschwinden. Hinge die Großansicht samt Melde-Dialog an der Galerie,
- * verschwänden sie mit, bevor „Danke“ und „Fertig“ erscheinen.
- */
-export function ImageViewerHost({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState<AttachmentRow | null>(null);
-  return (
-    <ImageViewerContext.Provider value={setOpen}>
-      {children}
-      {open ? <ImageViewer att={open} onClose={() => setOpen(null)} /> : null}
-    </ImageViewerContext.Provider>
-  );
-}
-
-/** Vorschau-Galerie; Tippen öffnet die volle Größe. Selbst gemeldete Bilder sind für mich ausgeblendet (F-CHAT-08 AK2). */
 export function ImageGallery({ images: all, testID, size = 120 }: { images: AttachmentRow[]; testID?: string; size?: number }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const me = useMe();
-  const host = useContext(ImageViewerContext);
-  const [local, setLocal] = useState<AttachmentRow | null>(null); // ohne ImageViewerHost (z. B. außerhalb des Layouts)
+  const open = useOpenViewer();
+  const shared = useContext(ImageListContext);
+  const [own] = useState(() => new ImageList());
   const reported = useReportedTargets('attachment');
   const images = useMemo(() => all.filter((a) => !reported.has(a.id)), [all, reported]);
-  const setOpen = host ?? setLocal;
-  if (images.length === 0) return local ? <ImageViewer att={local} onClose={() => setLocal(null)} /> : null;
+  // Für andere Ausgeblendetes fehlt beim Blättern wie hier; das eigene bleibt, sonst verriete die Lücke die Meldung
+  useEffect(() => own.set({ images: images.filter((a) => !isHeldFor(a, me)).map((att) => ({ att })), older: 'none' }), [own, images, me]);
+  useEffect(() => () => own.set(null), [own]);
+  if (images.length === 0) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP }}>
+      {images.map((a) =>
+        isHeldFor(a, me) ? (
+          // Ausgeblendet: Der Server gibt die Datei nicht heraus, deshalb gar nicht erst anfragen
+          <View key={a.id} testID="att-image-held" style={{ width: size, height: size, borderRadius: 10, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 8 }}>
+            <ImageIcon size={24} color={t.muted} strokeWidth={1.6} />
+            <Text style={{ fontSize: FS.sm, color: t.muted, textAlign: 'center' }}>{tr('content.held')}</Text>
+          </View>
+        ) : (
+        <Pressable
+          key={a.id}
+          testID={testID ?? 'att-image'}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={tr('moderation.image')}
+          accessibilityHint={tr('attachments.openFull')}
+          onPress={() => open(a, shared ?? own)}
+          style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
+        >
+          <Photo att={a} variant="preview" style={{ width: size, height: size }} />
+          {isWaiting(a) ? (
+            <Text testID="att-image-held-mine" style={{ width: size, padding: 6, fontSize: FS.xs, color: t.text, backgroundColor: t.surface2 }}>
+              {tr('content.heldMine')}
+            </Text>
+          ) : null}
+        </Pressable>
+        ),
+      )}
+    </View>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------- Videos
+
+const VIDEO_W = 240;
+
+/**
+ * Video im Chat: Standbild mit ▶ und Dauer, Tippen spielt es ab. Bis der Server es umgewandelt hat, steht dort der
+ * Stand; scheitert es, der Grund (für alle sichtbar, sonst wartet die Unterhaltung auf ein Video, das nie kommt). Der
+ * Dateiname steht nirgends (siehe `Photo`).
+ */
+export function VideoTile({ att, testID = 'att-video' }: { att: AttachmentRow; testID?: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const me = useMe();
+  const open = useOpenViewer();
+  const box = { width: VIDEO_W, maxWidth: '100%', borderRadius: 10, overflow: 'hidden' } as const;
+  if (isHeldFor(att, me))
+    return (
+      <View testID="att-video-held" style={[box, { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: t.surface2 }]}>
+        <VideoIcon size={22} color={t.muted} strokeWidth={1.8} />
+        <Text style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{tr('content.heldVideo')}</Text>
+      </View>
+    );
+  if (att.video_status !== 'ok') {
+    const failed = att.video_status === 'failed' || att.video_status === 'too_long';
+    return (
+      <View testID={testID} accessibilityLiveRegion="polite" style={[box, { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: t.surface2 }]}>
+        <VideoIcon size={22} color={failed ? t.danger : t.muted} strokeWidth={1.8} />
+        <View style={{ flex: 1 }}>
+          <Text testID="video-state" style={{ color: failed ? t.danger : t.text, fontSize: FS.sm, fontWeight: '700' }}>
+            {tr(att.video_status === 'too_long' ? 'attachments.video.tooLong' : failed ? 'attachments.video.failed' : 'attachments.video.converting')}
+          </Text>
+          {failed ? null : <Text style={{ color: t.muted, fontSize: FS.xs }}>{tr('attachments.video.convertingHelp')}</Text>}
+          {isWaiting(att) ? (
+            <Text testID="att-video-held-mine" style={{ color: t.muted, fontSize: FS.xs }}>
+              {tr('content.heldMine')}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+  // Hochkant nicht höher als ein Bildschirm voller Text
+  const ratio = Math.min(2, Math.max(0.8, (att.width || 16) / (att.height || 9)));
+  const duration = fmtClock(att.duration_ms ?? 0);
   return (
     <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP }}>
-        {images.map((a) =>
-          isHeld(a) && a.created_by !== me ? (
-            // Ausgeblendet: Der Server gibt die Datei nicht heraus, deshalb gar nicht erst anfragen
-            <View key={a.id} testID="att-image-held" style={{ width: size, height: size, borderRadius: 10, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 8 }}>
-              <ImageIcon size={24} color={t.muted} strokeWidth={1.6} />
-              <Text style={{ fontSize: FS.sm, color: t.muted, textAlign: 'center' }}>{tr('content.held')}</Text>
-            </View>
-          ) : (
-          <Pressable
-            key={a.id}
-            testID={testID ?? 'att-image'}
-            accessibilityRole="imagebutton"
-            accessibilityLabel={tr('moderation.image')}
-            accessibilityHint={tr('attachments.openFull')}
-            onPress={() => setOpen(a)}
-            style={({ pressed, ...st }) => [{ borderRadius: 10, overflow: 'hidden' }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
-          >
-            <Photo att={a} variant="preview" style={{ width: size, height: size }} />
-            {isWaiting(a) ? (
-              <Text testID="att-image-held-mine" style={{ width: size, padding: 6, fontSize: FS.xs, color: t.text, backgroundColor: t.surface2 }}>
-                {tr('content.heldMine')}
-              </Text>
-            ) : null}
-          </Pressable>
-          ),
-        )}
-      </View>
-      {local ? <ImageViewer att={local} onClose={() => setLocal(null)} /> : null}
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={tr('attachments.video.play', { duration })}
+        onPress={() => open(att)}
+        style={({ pressed, ...st }) => [box, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.85 }]}
+      >
+        <Photo att={att} variant="preview" style={{ width: '100%', aspectRatio: ratio, backgroundColor: '#000' }} />
+        <PlayBadge />
+        <View style={{ position: 'absolute', right: 6, bottom: 6, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.65)' }}>
+          <Text testID="video-duration" style={{ color: '#fff', fontSize: FS.xs, fontWeight: '700' }}>
+            {duration}
+          </Text>
+        </View>
+      </Pressable>
+      {isWaiting(att) ? (
+        <Text testID="att-video-held-mine" style={{ width: VIDEO_W, maxWidth: '100%', padding: 6, fontSize: FS.xs, color: t.text, backgroundColor: t.surface2 }}>
+          {tr('content.heldMine')}
+        </Text>
+      ) : null}
     </>
   );
 }
@@ -227,7 +207,7 @@ export function ImageRemoveRow({ att }: { att: AttachmentRow }) {
   const errorText = useErrorText();
   const [problem, setProblem] = useState<unknown>(null);
   const error = shownProblem(problem, errorText); // z. B. „in Prüfung“ mit Verweis auf die Prüfansicht (409)
-  const hidden = isHeld(att) && att.created_by !== me;
+  const hidden = isHeldFor(att, me);
   return (
     <View testID="attachment-image-row" style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -467,17 +447,23 @@ export interface BlockTestIDs {
   image?: string;
   file?: string;
   route?: string;
+  video?: string;
 }
 
-/** Alle Anhänge eines Besitzers: Bilder als Galerie, Strecken, übrige Dateien. */
+/** Alle Anhänge eines Besitzers: Bilder als Galerie, Videos (nur im Chat), Strecken, übrige Dateien. */
 export function AttachmentBlock({ rows, testIDs, canEdit, compact, imageSize }: { rows: AttachmentRow[]; testIDs?: BlockTestIDs; canEdit?: boolean; compact?: boolean; imageSize?: number }) {
   const images = rows.filter((r) => r.kind === 'image');
   const routes = rows.filter((r) => r.kind === 'gpx');
-  const files = rows.filter((r) => r.kind !== 'image' && r.kind !== 'gpx');
+  const reported = useReportedTargets('attachment'); // selbst gemeldete sind für mich ausgeblendet (F-CHAT-08 AK2)
+  const videos = rows.filter((r) => r.kind === 'video' && !reported.has(r.id));
+  const files = rows.filter((r) => r.kind === 'file');
   if (rows.length === 0) return null;
   return (
     <View style={{ gap: 8 }}>
       <ImageGallery images={images} testID={testIDs?.image} size={imageSize} />
+      {videos.map((v) => (
+        <VideoTile key={v.id} att={v} testID={testIDs?.video} />
+      ))}
       {routes.map((r) => (compact ? <RouteCompact key={r.id} att={r} testID={testIDs?.route} /> : <RouteView key={r.id} att={r} canEdit={canEdit} />))}
       {files.map((f) => (
         <FileRow key={f.id} att={f} testID={testIDs?.file} canEdit={canEdit} />
@@ -518,11 +504,11 @@ export function AttachIconButton({ onPress, testID, disabled, label }: { onPress
 }
 
 function stagedMeta(tr: Tr, item: Staged, locale: Locale): string {
-  if (item.status === 'uploading') return tr('attachments.uploading');
+  if (item.status === 'uploading') return item.progress ? tr('attachments.uploadingPercent', { percent: Math.floor(item.progress * 100) }) : tr('attachments.uploading');
   if (item.status === 'error') return item.error ? tr(item.error.key, item.error.vars) : tr('attachments.failed');
   const route = item.result?.route;
   const summary = route && route.status === 'ok' ? routeSummary({ distance_m: route.distance_m, ascent_m: route.ascent_m, is_loop: route.is_loop }, true, locale) : null;
-  return [fmtBytes(item.size, locale), summary, item.original ? tr('attachments.originalKept') : null].filter(Boolean).join(' · ');
+  return [fmtBytes(item.size, locale), summary, item.original ? tr('attachments.originalKept') : null, item.video ? tr('attachments.video.afterSend') : null].filter(Boolean).join(' · ');
 }
 
 const THUMB = 40;
@@ -563,6 +549,8 @@ function StagedRow({ item, onRemove, onOriginal, testID }: { item: Staged; onRem
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {item.preview ? (
           <Image testID="staged-preview" source={{ uri: item.preview }} accessibilityIgnoresInvertColors style={{ width: THUMB, height: THUMB, borderRadius: 4, backgroundColor: t.surface2 }} />
+        ) : item.video ? (
+          <VideoIcon size={16} color={item.status === 'error' ? t.danger : t.muted} strokeWidth={1.8} />
         ) : (
           <FileText size={16} color={item.status === 'error' ? t.danger : t.muted} strokeWidth={1.8} />
         )}

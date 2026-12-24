@@ -73,7 +73,8 @@ test('Bild ohne Text: Tom schickt es im Kanal, Mia sieht Vorschau in der Chat-Li
   await expect(mia.page.getByTestId('report-thanks')).toBeVisible();
   await expect(image).toHaveCount(0);
   await mia.page.getByTestId('report-done').click();
-  await expect(mia.page.getByTestId('image-viewer')).toHaveCount(0);
+  // Danach zeigt die Großansicht das nächste Bild des Kanals; war es das einzige, schließt sie
+  await expect(mia.page.getByTestId('image-viewer-current').locator(`img[src*="${label}"]`)).toHaveCount(0);
   const reports = () =>
     ownerSql<{ n: number }>(`SELECT count(*)::int AS n FROM report r JOIN attachment a ON a.id = r.target_id WHERE r.target_type = 'attachment' AND a.name = $1`, [label]);
   await expect.poll(async () => (await reports())[0].n, { timeout: 30_000 }).toBe(1);
@@ -240,7 +241,7 @@ test('Originalgröße: aus, bis man sie einschaltet; der Chat zeigt das kleine B
   await openChannel(mia.page, 'Schwimmen Frühgruppe');
   await chatImage(mia.page, `${name}.png`).click({ timeout: 60_000 });
   const viewer = mia.page.getByTestId('image-viewer');
-  await expect.poll(() => viewer.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBe(2048);
+  await expect.poll(() => viewer.getByTestId('image-viewer-current').locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBe(2048);
   const download = mia.page.waitForEvent('download');
   await viewer.getByTestId('image-viewer-download').click();
   const file = await download;
@@ -285,7 +286,7 @@ async function pngFile(page: Page, name: string) {
 /** Großansicht zeigt das kleine Bild, „Herunterladen“ liefert das Original. */
 async function expectOriginal(page: Page, name: string) {
   const viewer = page.getByTestId('image-viewer');
-  await expect.poll(() => viewer.locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBe(2048);
+  await expect.poll(() => viewer.getByTestId('image-viewer-current').locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth), { timeout: 30_000 }).toBe(2048);
   const download = page.waitForEvent('download');
   await viewer.getByTestId('image-viewer-download').click();
   const file = await download;

@@ -60,6 +60,8 @@ env_fill_secrets() {
 
 # Zitadel ist optional (Profil zitadel in COMPOSE_PROFILES, SPEC-anmeldung § 7)
 zitadel_on() { case ",$(envget COMPOSE_PROFILES)," in *,zitadel,*) return 0 ;; *) return 1 ;; esac; }
+# Dienst `video` (Videos im Chat, deploy/videos.sh) eingerichtet?
+video_on() { case ",$(envget COMPOSE_PROFILES)," in *,video,*) return 0 ;; *) return 1 ;; esac; }
 
 # env_migrate_zitadel: Installationen von vor 0.7.0 hatten Zitadel immer. Wer einen Masterkey hat, bekommt das Profil
 # (sonst ließe Compose die Dienste liegen) und im Produktivmodus die Anmeldeseite in Caddy. Idempotent.

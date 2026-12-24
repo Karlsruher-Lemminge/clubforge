@@ -13,7 +13,7 @@ Revision ID: 0055
 from alembic import op
 
 revision = "0055"
-down_revision = "0054"
+down_revision = "0063"
 
 SCHEMA = """
 CREATE TABLE access_grant (

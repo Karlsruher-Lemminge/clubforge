@@ -150,6 +150,7 @@ rollback_steps() {
 		[ "$(envget CLUBFORGE_VERSION)" = "$prev" ] || warn "  in .env eintragen: CLUBFORGE_VERSION=$prev"
 	else
 		warn "  docker tag clubforge:rollback $gitimg"
+		! video_on || warn "  docker tag clubforge:rollback-video $gitimg-video"
 	fi
 	if waits_for_backup; then
 		warn "  $(restore_cmd)"
@@ -233,7 +234,7 @@ end_maintenance() {
 code_services() { # die Dienste davon, die es hier gibt, in einer Zeile
 	local all s list=""
 	all="$(dc config --services)" || return 1
-	for s in api worker pdfrender powersync $(grep '^powersync-' <<<"$all" || true) caddy; do
+	for s in api worker pdfrender video powersync $(grep '^powersync-' <<<"$all" || true) caddy; do
 		if grep -qxF -- "$s" <<<"$all"; then list="$list $s"; fi
 	done
 	[ -n "$list" ] && echo "${list# }"
@@ -294,6 +295,10 @@ if image_mode; then
 		pimg="$(image_for "$img" "$prev")"
 		docker image inspect "$pimg:$prev" >/dev/null 2>&1 || docker pull -q "$pimg:$prev" >/dev/null || die "Image $pimg:$prev nicht verfügbar"
 		image_verify "$pimg:$prev" "$prev"
+		# Versionen ohne Videos haben kein solches Image, dort entfällt der Dienst
+		if video_on && { docker image inspect "$pimg:$prev-video" >/dev/null 2>&1 || docker pull -q "$pimg:$prev-video" >/dev/null 2>&1; }; then
+			image_verify "$pimg:$prev-video" "$prev"
+		fi
 		db_downgrade
 		# nach dem Downgrade (scheitert es, bleiben alle angemeldet), aber noch mit dem neuen Image
 		waits_for_backup || end_web_sessions "$cur" "$prev" # das Backup brächte die Sitzungen ohnehin zurück
@@ -320,6 +325,12 @@ if image_mode; then
 	if [ "$version" = "$cur" ]; then log "Bereits auf $cur – nichts zu tun"; exit 0; fi
 	[ "$(printf '%s\n%s\n' "$cur" "$version" | sort -V | head -n 1)" = "$cur" ] ||
 		die "$version ist älter als die installierte Version $cur. Zurück geht es mit --rollback (nur auf den Stand vor dem letzten Update)"
+
+	# Eigenes Image für Videos schon jetzt holen, damit der Neustart nicht darauf wartet
+	if video_on; then
+		docker pull -q "$vimg:$version-video" >/dev/null || die "Image für Videos nicht gefunden ($vimg:$version-video). Ohne Videos weiter: deploy/videos.sh --remove"
+		image_verify "$vimg:$version-video" "$version"
+	fi
 
 	log "Aktualisierung: $cur → $version ($vimg)"
 	announce_maintenance "Update auf Version $version"
@@ -357,6 +368,7 @@ rebuild() { # Image bauen, Webexport erneuern, Dienste neu starten
 	log "Image bauen (kann auf kleinen Servern einige Minuten dauern) …"
 	dc pull --ignore-buildable -q 2>/dev/null || true
 	dc build migrate
+	! video_on || dc --profile video build video
 	log "Datenbank migrieren …"
 	dc run --rm -T migrate
 	log "Web-App ausliefern …"
@@ -382,6 +394,7 @@ if [ "$rollback" = 1 ]; then
 	git_ checkout --detach -q "$prev_ref"
 	switched="env"
 	if docker image inspect "clubforge:rollback" >/dev/null 2>&1; then docker tag "clubforge:rollback" "$gitimg"; fi
+	if video_on && docker image inspect "clubforge:rollback-video" >/dev/null 2>&1; then docker tag "clubforge:rollback-video" "$gitimg-video"; fi
 	finish_with_backup
 	dc run --rm -T --no-deps web
 	recreate_services
@@ -412,6 +425,7 @@ make_backup
 	echo "backup=$backup_dir"
 } >"$state"
 docker tag "$gitimg" "clubforge:rollback" 2>/dev/null || true
+! video_on || docker tag "$gitimg-video" "clubforge:rollback-video" 2>/dev/null || true
 
 git_ checkout --detach -q "$target"
 rebuild

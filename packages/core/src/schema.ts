@@ -442,6 +442,8 @@ const attachment = new Table(
     created_at: column.text,
     /** `ok`, `reported`, `pending`: ausgeblendete Bilder kommen als Platzhalter ohne Name und Datei (Migration 0061) */
     review_state: column.text,
+    video_status: column.text,
+    duration_ms: column.integer,
   },
   { indexes: { owner: ['owner_type', 'owner_id'] } },
 );

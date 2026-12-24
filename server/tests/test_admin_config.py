@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import chats, club_config, reindex
+from clubforge import chats, club_config, reindex, videoconv
 from clubforge.config import S3, settings
 from clubforge.ids import stable, uuid7
 from clubforge.manifest import build_manifest
@@ -236,15 +236,19 @@ def test_switched_off_module_rejects_commands_and_rest(client, owner):
     assert client.get("/api/v1/me/ical-token", headers=auth(MIA)).status_code == 200
 
 
-def test_unavailable_module_stays_off():
+def test_unavailable_module_stays_off(monkeypatch):
     """Anhänge ohne S3 (settings.s3.enabled): aus, auch wenn eingeschaltet; das Manifest nennt sie in `unavailable`,
-    damit die Verwaltung den Grund zeigt und „ausgeschaltet“ von „nicht möglich“ unterscheidet."""
+    damit die Verwaltung den Grund zeigt und „ausgeschaltet“ von „nicht möglich“ unterscheidet. Videos brauchen dazu den
+    Dienst, der sie umwandelt."""
+    monkeypatch.setattr(videoconv, "ready", lambda: True)
     off = dataclasses.replace(settings, s3=S3(endpoint="", bucket="", access_key="", secret_key=""))
     on = dataclasses.replace(settings, s3=S3(endpoint="http://s3:9000", bucket="b", access_key="a", secret_key="s"))
     assert "attachments" in club_config.unavailable(off) and club_config.unavailable(on) == {}
     oidc = {"issuer": "https://login.example.org", "native": {"client_id": "native-123"}}
-    assert build_manifest(off, oidc)["unavailable"] == ["attachments"]
+    assert build_manifest(off, oidc)["unavailable"] == ["attachments", "videos"]
     assert build_manifest(on, oidc)["unavailable"] == []
+    monkeypatch.setattr(videoconv, "ready", lambda: False)
+    assert build_manifest(on, oidc)["unavailable"] == ["videos"]
     if not settings.s3.enabled:
         assert club_config.modules({"modules": {"attachments": True}})["attachments"] is False
 

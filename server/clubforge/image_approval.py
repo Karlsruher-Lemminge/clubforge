@@ -1,9 +1,11 @@
-"""Bilder erst nach Freigabe (Vereinseinstellung `moderation.image_approval`, Entwurf 2026-12-22 § 4.3).
+"""Bilder und Videos erst nach Freigabe (Vereinseinstellung `moderation.image_approval`, Entwurf 2026-12-22 § 4.3).
 
 Ob ein Bild wartet, entscheidet der Trigger beim Anhängen (`cf_image_needs_approval`, Migration 0061):
 Gruppenkanäle, Neuigkeiten, Termine und Profilbilder, nie Direktnachrichten und Fahrt-Chats, nie bei Personen, die dort
-selbst freigeben. Zuständig ist, wer eine Meldung dieses Bildes prüfen würde (`cf_pending_images`). Schaltet der Verein
-die Einstellung ab, bleiben wartende Bilder in der Liste, bis jemand entscheidet: Noch niemand hat sie angesehen."""
+selbst freigeben. Für Videos (0063) gilt dasselbe, freigeben lassen sie sich erst nach dem Umwandeln, ablehnen
+jederzeit; scheitert das Umwandeln, verschwindet der Eintrag (Trigger `attachment_video_review`). Zuständig ist, wer
+eine Meldung dieses Bildes prüfen würde (`cf_pending_images`). Schaltet der Verein die Einstellung ab, bleiben wartende
+Bilder in der Liste, bis jemand entscheidet: Noch niemand hat sie angesehen."""
 
 from uuid import UUID
 
@@ -37,6 +39,8 @@ class ImageReject(ImageApprove):
 
 def _decide(conn: Connection, actor: UUID, attachment_id: UUID, approve: bool, reason: str | None) -> dict:
     a = conn.execute(text("SELECT * FROM cf_pending_images() WHERE id = :a"), {"a": attachment_id}).one_or_none()
+    if a is not None and approve and a.video_status == "pending":
+        raise Problem(409, "video_not_ready", "Das Video wird noch umgewandelt. Freigeben lässt es sich danach.")
     if a is None or not conn.execute(text("SELECT cf_decide_image(:a, :ok)"),
                                      {"a": attachment_id, "ok": approve}).scalar_one():
         # Entschieden, gelöscht oder nicht zuständig: ohne Unterschied, damit die Antwort nichts über das Bild verrät
@@ -67,7 +71,8 @@ HANDLERS: dict = {
 
 @router.get("/image-approvals")
 def pending(p: CurrentPrincipal, rudel_id: UUID | None = None) -> dict:
-    """Wartende Bilder, die die Person freigeben darf, die ältesten zuerst; `rudel_id` für die Seite einer Gruppe."""
+    """Wartende Bilder und Videos, die die Person freigeben darf, die ältesten zuerst; `rudel_id` für die Seite einer
+    Gruppe."""
     with tx(p.member_id) as conn:
         rows = conn.execute(text("""SELECT i.*, r.name AS rudel_name FROM cf_pending_images() i
                                     LEFT JOIN rudel r ON r.id = i.rudel_id
@@ -75,9 +80,12 @@ def pending(p: CurrentPrincipal, rudel_id: UUID | None = None) -> dict:
                             {"r": rudel_id}).all()
     out = []
     for a in rows:
-        variant = "512" if a.owner_type == "member" else "preview"
-        out.append({"id": str(a.id), "owner_type": a.owner_type, "name": a.name, "author_id": str(a.created_by),
+        video = a.kind == "video"
+        variant = "full" if video else "512" if a.owner_type == "member" else "preview"
+        show = files.enabled() and (not video or a.video_status == "ok")
+        out.append({"id": str(a.id), "kind": a.kind, "status": a.video_status, "owner_type": a.owner_type,
+                    "name": a.name, "author_id": str(a.created_by),
                     "author_name": a.author_name, "rudel_id": str(a.rudel_id) if a.rudel_id else None,
                     "rudel_name": a.rudel_name, "created_at": a.created_at.isoformat(timespec="milliseconds"),
-                    "url": files.file_url(a, variant, False, held=True)[0] if files.enabled() else None})
+                    "url": files.file_url(a, variant, False, held=True)[0] if show else None})
     return {"images": out}

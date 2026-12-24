@@ -134,6 +134,7 @@ Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere u
 | Baustein | Wofür | Einrichten |
 |---|---|---|
 | S3-kompatibler Object Storage | Anhänge, Profilbilder, PDF-Vorschau (produktiv Hetzner Object Storage, im Testmodus VaultS3); die Vorschau rendert der Dienst `pdfrender` aus demselben Image, ohne Netz und ohne Geheimnisse | [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md) |
+| Videos im Chat (Dienst `video`) | Kurze Videos umwandeln, isoliert wie `pdfrender`; eigenes Image mit ffmpeg, standardmäßig aus | [docs/betrieb/anhaenge.md](docs/betrieb/anhaenge.md#videos-im-chat-dienst-video) |
 | Kartenkacheln (Volume `maps-data`, `basemap-<Build>.pmtiles`, Caddy unter `/maps/`) | Karten zu Strecken und Orten, nur vom eigenen Server | [docs/betrieb/karten.md](docs/betrieb/karten.md) |
 | Anmeldung | Link per Mail, Google Workspace, weitere Anbieter, Notzugang | [docs/betrieb/anmeldung.md](docs/betrieb/anmeldung.md) |
 | Mitgliederquelle (easyVerein oder CSV) | Mitglieder abgleichen, Konten in Zitadel anlegen | [docs/betrieb/mitgliederquelle.md](docs/betrieb/mitgliederquelle.md) |

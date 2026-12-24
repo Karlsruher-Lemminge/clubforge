@@ -13,6 +13,7 @@ import {
   fmtDay,
   fmtDayLong,
   fmtTerms,
+  foldedAs,
   localDate,
   fmtTime,
   markdownToPlain,
@@ -30,16 +31,18 @@ import {
   setReaction,
   systemMessageText,
   type TextEdit,
+  showsAttachments,
   toggleLines,
   toggleMark,
   unblockMember,
+  videoSeconds,
 } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, type NativeSyntheticEvent, Platform, Pressable, StyleSheet, type TextInput as RNTextInput, type TextInputKeyPressEventData, useWindowDimensions, View } from 'react-native';
 
-import { useAllTerms, useModule } from '../club-config';
+import { useAllTerms, useClubConfig, useModule } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useAttachmentsEnabled } from '../attachment-context';
 import { ApiError } from '../auth/types';
@@ -50,8 +53,10 @@ import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { BoldIcon, type IconType, ItalicIcon, LettersIcon, ListChecks, ListIcon, Paperclip, QuoteIcon, SendHorizontal, StrikeIcon, X } from './icons';
+import { ImageList, ImageListContext } from './image-viewer';
 import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
+import { ChatImages } from './chat-images';
 import { useFileDrop } from './file-drop';
 import { LinkCard } from './link-card';
 import { MessageText } from './markdown';
@@ -68,6 +73,8 @@ const MENTION_AT_END = /(?:^|[\s*_~])@([^\s@]*)$/;
 const MENTION_TOKEN = /@\p{L}[\p{L}\-]*/gu;
 
 type Msg = MessageRow;
+/** Aus dem Verlauf vom Server */
+type OlderMsg = Msg & { attachments?: AttachmentRow[] };
 
 /** Text einer Nachricht ohne Formatzeichen, für Zitate. */
 const plainText = (body: string) => markdownToPlain(body, { chat: true });
@@ -101,6 +108,8 @@ interface HistoryMessage {
   display_name: string | null;
   avatar_color: string | null;
   reactions: { emoji: string; member_id: string }[];
+  /** fehlt bei älteren Servern */
+  attachments?: AttachmentRow[];
 }
 
 const parseIds = (raw: string | null): string[] => {
@@ -197,7 +206,7 @@ const JUMP_AFTER = 10;
 /** Höchstens so viele Anfragen, um eine ältere Nachricht zu erreichen (je bis zu 500 Nachrichten, chats.UNTIL_MAX) */
 const JUMP_PAGES = 6;
 
-function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string }) {
+function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: linkedId }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string }) {
   const t = useTheme();
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
@@ -225,16 +234,23 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
   const [shown, setShown] = useState<Record<string, boolean>>({});
   // „Minimalistisch“: aufgeklappte Folgen von Systemzeilen (Schlüssel: neueste Zeile der Folge)
   const [systemOpen, setSystemOpen] = useState<Record<string, boolean>>({});
-  const [older, setOlder] = useState<Msg[]>([]);
+  const [older, setOlder] = useState<OlderMsg[]>([]);
   const [noMoreOlder, setNoMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderFailed, setOlderFailed] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   // Neueste gezeigte Nachricht nach einem weiten Sprung (sonst alle)
   const [fromId, setFromId] = useState<string | null>(null);
+  // Sprung aus der Großansicht; ein neues Objekt je Sprung, damit derselbe zweimal geht
+  const [goal, setGoal] = useState<{ id: string } | null>(null);
+  const focusId = goal?.id ?? linkedId;
+  const [browsing, setBrowsing] = useState(false);
+  const [imageList] = useState(() => new ImageList(setBrowsing));
   const [jump, setJump] = useState<'idle' | 'loading' | 'gone' | 'offline'>('idle');
   const list = useRef<FlatList<Msg>>(null);
-  const uploads = useUploads();
+  const videosOn = useModule('videos');
+  const maxVideo = videoSeconds(useClubConfig());
+  const uploads = useUploads({ videoSeconds: videosOn ? maxVideo : null });
   const { height: windowHeight } = useWindowDimensions();
   const attachOn = useAttachmentsEnabled();
   const attachments = useConversationAttachments(conversationId);
@@ -273,6 +289,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     setOlderFailed(false);
     setFocused(null);
     setFromId(null);
+    setGoal(null);
+    for (const i of uploads.items) if (i.video) uploads.remove(i.key); // verwirft Hochgeladenes, nicht nur die Anzeige
     uploads.clear();
   }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -360,6 +378,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     const now = new Date().toISOString();
     return [...local, ...older.filter((m) => !seen.has(m.id) && (!m.expires_at || m.expires_at > now))];
   }, [local, older]);
+  // Nachgeladene Nachrichten bringen ihre Anhänge mit; auf dem Gerät liegen nur die der letzten 90 Tage
+  const olderAttachments = useMemo(() => new Map(older.flatMap((m) => (m.attachments?.length ? [[m.id, m.attachments] as const] : []))), [older]);
+  const attachmentsOf = useCallback((id: string) => attachments.get(id) ?? olderAttachments.get(id), [attachments, olderAttachments]);
   const visible = useMemo(() => {
     const from = fromId ? data.findIndex((m) => m.id === fromId) : -1;
     return from > 0 ? data.slice(from) : data;
@@ -415,7 +436,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
 
   // Ohne Text geht es nur mit Anhang (F-CHAT-03 AK7): beim Senden mit hochgeladenen Dateien, beim Bearbeiten, wenn die
   // Nachricht Anhänge hat
-  const hasContent = editing ? !!draft.trim() || !!attachments.get(editing.id)?.length : !uploads.busy && (!!draft.trim() || uploads.uploaded.length > 0);
+  const hasContent = editing ? !!draft.trim() || !!attachmentsOf(editing.id)?.length : !uploads.busy && (!!draft.trim() || uploads.uploaded.length > 0);
   // Der Server lehnt zu lange Texte endgültig ab, dann wäre die Nachricht weg. Nicht abschneiden (maxLength): beim
   // Einfügen fehlte sonst unbemerkt das Ende.
   const length = useMemo(() => messageLength(draft), [draft]);
@@ -541,7 +562,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
     if (o.id !== '*') setPicked({ ...picked, [o.display_name]: o.id });
   };
 
-  const fromServer = (m: HistoryMessage): Msg => ({
+  const fromServer = (m: HistoryMessage): OlderMsg => ({
     ...m,
     reactions: JSON.stringify(m.reactions),
     mention_ids: JSON.stringify(m.mention_ids),
@@ -622,7 +643,15 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
       live = false;
       seeking.current = null;
     };
-  }, [focusId, inData, messagesLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusId, goal, inData, messagesLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const goTo = useCallback((id: string) => {
+    jumped.current = null;
+    seeking.current = null;
+    setFromId(null);
+    setGoal({ id });
+  }, []);
+  useEffect(() => setGoal(null), [linkedId]); // ein neuer Treffer der Suche geht vor
 
   const scrollTries = useRef(0);
   useEffect(() => {
@@ -638,7 +667,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
       index = JUMP_AFTER;
     }
     requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: false }));
-  }, [focusId, inData]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusId, goal, inData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Aktionen stabil halten, damit memoisierte Zeilen nicht bei jedem Tippen neu gezeichnet werden
   const armedRef = useRef<string | null>(null);
@@ -738,13 +767,13 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
           open={picker === m.id}
           armed={armed?.startsWith(m.id) ? armed : null}
           revealed={!!shown[m.id]}
-          atts={attachments.get(m.id)}
+          atts={attachmentsOf(m.id)}
           focused={focused === m.id}
           ctx={ctx}
         />
       );
     },
-    [visible, me, picker, armed, shown, ctx, attachments, focused, calm, systemOpen],
+    [visible, me, picker, armed, shown, ctx, attachmentsOf, focused, calm, systemOpen],
   );
 
   return (
@@ -755,52 +784,55 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId }:
           {tr(`chat.jump.${jump}`)}
         </Muted>
       ) : null}
-      <FlatList
-        ref={list}
-        testID="messages"
-        inverted
-        ListHeaderComponent={
-          fromId ? (
-            <View style={{ alignItems: 'center', padding: 8 }}>
-              <Button
-                testID="jump-latest"
-                kind="secondary"
-                label={tr('chat.jump.latest')}
-                onPress={() => {
-                  setFromId(null);
-                  list.current?.scrollToOffset({ offset: 0, animated: false });
-                }}
-              />
-            </View>
-          ) : null
-        }
-        onScrollToIndexFailed={(info) => {
-          // Zeilen unterschiedlicher Höhe: grob in die Nähe, zeichnen und messen lassen, dann erneut genau
-          if (scrollTries.current++ >= SCROLL_TRIES) return;
-          list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
-          setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), SCROLL_RETRY_MS);
-        }}
-        data={visible}
-        keyExtractor={(m) => m.id}
-        contentContainerStyle={styles.list}
-        onScroll={(e) => {
-          atBottom.current = e.nativeEvent.contentOffset.y < 120;
-        }}
-        scrollEventThrottle={100}
-        onEndReached={() => local.length >= limit && setLimit(limit + 60)}
-        initialNumToRender={12}
-        windowSize={5}
-        maxToRenderPerBatch={8}
-        renderItem={renderItem}
-        ListFooterComponent={
-          showOlderButton ? (
-            <View style={{ alignItems: 'center', padding: 8 }}>
-              <Button testID="load-older" kind={calm ? 'ghost' : 'secondary'} label={loadingOlder ? tr('common.loading') : tr('chat.older.load')} onPress={() => void loadOlder()} disabled={loadingOlder} />
-              {olderFailed ? <Muted style={{ marginTop: 4 }}>{tr('chat.older.offline')}</Muted> : null}
-            </View>
-          ) : null
-        }
-      />
+      {browsing ? <ChatImages key={conversationId} list={imageList} conversationId={conversationId} older={older} attachments={attachments} blocked={blockedIds} reported={reported} revealed={shown} goTo={goTo} /> : null}
+      <ImageListContext.Provider value={imageList}>
+        <FlatList
+          ref={list}
+          testID="messages"
+          inverted
+          ListHeaderComponent={
+            fromId ? (
+              <View style={{ alignItems: 'center', padding: 8 }}>
+                <Button
+                  testID="jump-latest"
+                  kind="secondary"
+                  label={tr('chat.jump.latest')}
+                  onPress={() => {
+                    setFromId(null);
+                    list.current?.scrollToOffset({ offset: 0, animated: false });
+                  }}
+                />
+              </View>
+            ) : null
+          }
+          onScrollToIndexFailed={(info) => {
+            // Zeilen unterschiedlicher Höhe: grob in die Nähe, zeichnen und messen lassen, dann erneut genau
+            if (scrollTries.current++ >= SCROLL_TRIES) return;
+            list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+            setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), SCROLL_RETRY_MS);
+          }}
+          data={visible}
+          keyExtractor={(m) => m.id}
+          contentContainerStyle={styles.list}
+          onScroll={(e) => {
+            atBottom.current = e.nativeEvent.contentOffset.y < 120;
+          }}
+          scrollEventThrottle={100}
+          onEndReached={() => local.length >= limit && setLimit(limit + 60)}
+          initialNumToRender={12}
+          windowSize={5}
+          maxToRenderPerBatch={8}
+          renderItem={renderItem}
+          ListFooterComponent={
+            showOlderButton ? (
+              <View style={{ alignItems: 'center', padding: 8 }}>
+                <Button testID="load-older" kind={calm ? 'ghost' : 'secondary'} label={loadingOlder ? tr('common.loading') : tr('chat.older.load')} onPress={() => void loadOlder()} disabled={loadingOlder} />
+                {olderFailed ? <Muted style={{ marginTop: 4 }}>{tr('chat.older.offline')}</Muted> : null}
+              </View>
+            ) : null
+          }
+        />
+      </ImageListContext.Provider>
       {blocking ? <BlockDialog request={blocking} onClose={() => setBlocking(null)} /> : null}
       {reporting ? <ReportDialog target={reporting} onClose={() => setReporting(null)} /> : null}
       {blockedReason ? (
@@ -1099,19 +1131,20 @@ const MessageItem = memo(
         </View>
       );
     }
-    if (m.blocked && !revealed && !mine) {
+    // Zugeklappt: blockiert, von mir gemeldet (AK2) oder ab 3 Meldungen bis zur Entscheidung (AK8)
+    const reportedByMe = ctx.reported.has(m.id);
+    const folded = foldedAs(m, { mine, blocked: !!m.blocked, reported: reportedByMe, revealed });
+    if (folded === 'blocked') {
       return (
         <Pressable testID="blocked-message" onPress={() => a.reveal(m.id)} style={[styles.collapsed, { borderColor: t.border }]}>
           <Muted>{tr('chat.message.blocked')}</Muted>
         </Pressable>
       );
     }
-    // Gemeldet: für mich sofort zugeklappt (AK2), ab 3 Meldungen bis zur Entscheidung für alle (AK8)
-    const reportedByMe = ctx.reported.has(m.id);
-    if (!mine && !m.deleted_at && !revealed && (reportedByMe || m.moderation_state === 'under_review')) {
+    if (folded) {
       return (
         <Pressable testID="reported-message" onPress={() => a.reveal(m.id)} style={[styles.collapsed, { borderColor: t.border }]}>
-          <Muted>{reportedByMe ? tr('chat.message.reportedMine') : tr('chat.message.underReview')}</Muted>
+          <Muted>{folded === 'reported' ? tr('chat.message.reportedMine') : tr('chat.message.underReview')}</Muted>
         </Pressable>
       );
     }
@@ -1236,8 +1269,8 @@ const MessageItem = memo(
                   ) : null}
                   {body}
                   {card ? <LinkCard messageId={m.id} preview={card} /> : null}
-                  {atts?.length && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden' ? (
-                    <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route' }} />
+                  {atts?.length && showsAttachments(m) ? (
+                    <AttachmentBlock rows={atts} compact imageSize={140} testIDs={{ image: 'msg-image', file: 'msg-file', route: 'msg-route', video: 'msg-video' }} />
                   ) : null}
                 </View>
                 {meta}

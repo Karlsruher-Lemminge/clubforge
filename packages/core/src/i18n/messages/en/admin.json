@@ -177,8 +177,15 @@
         "label": "Access for programs",
         "help": "Members create keys that let their own programs and assistants access the club in their name. You decide who may do so under Admin › Access for programs; at first club admins may read and nobody else may do anything",
         "off": "All keys are paused. They work again once this is turned on, unless they have expired."
+      },
+      "videos": {
+        "label": "Videos",
+        "help": "Short videos in chats. The club server converts them, which takes a lot of computing time and storage (off by default). Set the maximum length under “Defaults”",
+        "off": "New videos are not possible. Existing ones can still be played."
       }
-    }
+    },
+    "unavailableVideo": "Not available on this server: the video conversion service is not running. Your technical team can set it up.",
+    "needsAttachments": "Needs the “Attachments” module."
   },
   "legal": {
     "subtitle": "Details on the public pages Privacy and Delete account",
@@ -505,7 +512,7 @@
       "asset": "Logos",
       "maintenance": "Maintenance",
       "notice": "Notices",
-      "image": "Image approval",
+      "image": "Image and video approval",
       "word_filter": "Word filter",
       "report": "Reports",
       "sanction": "Measures",
@@ -526,8 +533,8 @@
       "personal_key": "Keys for programs"
     },
     "action": {
-      "image_approve": "Image approved",
-      "image_reject": "Image rejected",
+      "image_approve": "Image or video approved",
+      "image_reject": "Image or video rejected",
       "word_filter_update": "Word filter changed",
       "config_set": "Setting saved",
       "config_unset": "Setting reset",
@@ -839,7 +846,13 @@
     "personGb": "Storage per person in GB",
     "personGbHelp": "Covers everything a person has uploaded: images, originals, files, routes and the profile picture. Deleted files count until they are finally removed. With a smaller value, existing files stay; new uploads work again once the person is below the limit.",
     "personGbSaved": "Storage per person: {count} GB.",
-    "personGbInvalid": "Please enter a whole number from {min} to {max}."
+    "personGbInvalid": "Please enter a whole number from {min} to {max}.",
+    "videos": "Videos",
+    "videosHelp": "The server converts every video. Longer videos and more at the same time need more computing time and storage; how much the server provides is set by your technical team. Videos count towards the storage per person.",
+    "videoSeconds": "Maximum length in seconds",
+    "videoParallel": "Convert at the same time",
+    "videoInvalid": "Please enter a whole number from {min} to {max}.",
+    "videosSaved": "Saved: videos up to {max} seconds"
   },
   "gcal": {
     "subtitle": "Copy {events} into the club’s calendars automatically",

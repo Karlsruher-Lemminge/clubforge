@@ -17,6 +17,7 @@ import {
   modulesOf,
   parseClubConfig,
   parsePersonGb,
+  parseWithin,
   PENDING_CONFIG_MS,
   type PendingConfig,
   personGb,
@@ -24,6 +25,9 @@ import {
   sameJson,
   settlePending,
   slugify,
+  VIDEO_SECONDS,
+  videoParallel,
+  videoSeconds,
   withPending,
 } from './club-config';
 import type { ClubManifest } from './clubs';
@@ -80,7 +84,7 @@ describe('Begriffe', () => {
 describe('Module', () => {
   it('ältere Server ohne Modulliste: alles an außer DEFAULT_OFF (Anhänge nur mit S3)', () => {
     const all = modulesOf(manifest({}, ['events', 'chat'], true));
-    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal', 'attendance', 'personal_api']);
+    expect(MODULES.filter((m) => !all[m.key]).map((m) => m.key)).toEqual(['integrations', 'gcal', 'attendance', 'videos', 'personal_api']);
     expect(modulesOf(null).rides).toBe(true);
   });
 
@@ -104,6 +108,18 @@ describe('Module', () => {
     const m = manifest({}, ['rides'], false, ['attachments']);
     expect(modulesOf(m, { modules: { attachments: true } }).attachments).toBe(false);
     expect(modulesOf(manifest({}, ['attachments']), { modules: { attachments: true } }).attachments).toBe(true);
+  });
+
+  it('Videos: standardmäßig aus, brauchen den Dienst und die Anhänge', () => {
+    const on = { modules: { videos: true } };
+    expect(modulesOf(manifest({}, ['rides', 'attachments'])).videos).toBe(false);
+    expect(modulesOf(manifest({}, ['rides', 'attachments']), on).videos).toBe(true);
+    expect(modulesOf(manifest({}, ['rides', 'attachments'], true, ['videos']), on).videos).toBe(false);
+    expect(modulesOf(manifest({}, ['rides', 'attachments']), { modules: { videos: true, attachments: false } }).videos).toBe(false);
+    expect([videoSeconds({}), videoParallel({})]).toEqual([30, 1]);
+    const cfg = parseClubConfig([{ key: 'videos', value: '{"max_seconds":60,"parallel":2}' }]);
+    expect([videoSeconds(cfg), videoParallel(cfg)]).toEqual([60, 2]);
+    expect(['9', '10', '300', '301', '', '1.5', 'x'].map((v) => parseWithin(v, VIDEO_SECONDS))).toEqual([null, 10, 300, null, null, null, null]);
   });
 
   it('Integrationen sind standardmäßig aus, auch bei Servern, die die Module noch nicht kennen', () => {
