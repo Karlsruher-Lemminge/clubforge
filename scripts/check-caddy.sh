@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prüft den Plugin-Weg (ADR 0004) und den Weg zu MCP in beiden Caddyfiles mit echtem Caddy: Kopfzeilen der Pakete,
+# Prüft den Plugin-Weg (ADR 0004) und den Weg zu MCP in allen drei Caddyfiles mit echtem Caddy: Kopfzeilen der Pakete,
 # kodierte Pfade, Cookie, Größengrenzen. Die API ersetzt ein kleiner Server, der mitschreibt, was bei ihm ankommt. Nichts ist nach außen
 # veröffentlicht, die Container verschwinden am Ende. Aufruf: scripts/check-caddy.sh
 set -euo pipefail
@@ -24,7 +24,7 @@ docker network create "$net" >/dev/null
 docker run -d --name "$net-api" --network "$net" --network-alias api -v "$ROOT/scripts/caddy:/t:ro" "$PYTHON" python /t/check.py serve >/dev/null
 
 fail=0
-for file in Caddyfile Caddyfile.public; do
+for file in Caddyfile Caddyfile.public Caddyfile.psscale; do
 	docker run -d --name "$net-caddy" --network "$net" --network-alias app.example.org \
 		-v "$ROOT/deploy/caddy/$file:/etc/caddy/Caddyfile:ro" -v "$work:/certs:ro" -v "$work/web:/srv/web:ro" \
 		-v "$work/login.caddy:/etc/caddy/login.caddy:ro" -v "$work/leer:/etc/caddy/extra:ro" \
