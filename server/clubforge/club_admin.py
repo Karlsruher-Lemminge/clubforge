@@ -243,8 +243,8 @@ def member_set_club_admin(conn: Connection, actor: UUID, cmd: MemberAdmin) -> di
 def member_end_sessions(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
     """Alle Sitzungen beenden: Refresh scheitert sofort, Zugriffstoken prüft die Sitzung bei jedem Aufruf (auth.py);
     der Sync läuft höchstens bis zum Ablauf des Tokens (5 Minuten) weiter. Mitteilungen enden mit: Die Abos hängen an
-    keiner Sitzung und brächten sonst weiter Inhalte auf ein verlorenes Gerät. Ebenso die persönlichen Keys: Wer das
-    Gerät hatte, könnte damit einen angelegt haben."""
+    keiner Sitzung und brächten sonst weiter Inhalte auf ein verlorenes Gerät. Ebenso die persönlichen Keys und
+    verbundene Assistenten: Wer das Gerät hatte, könnte damit einen angelegt haben."""
     _admin(conn, actor)
     _member(conn, cmd.member_id)
     n = conn.execute(text("""UPDATE session SET revoked_at = now(), revoked_reason = 'admin'
@@ -253,10 +253,11 @@ def member_end_sessions(conn: Connection, actor: UUID, cmd: MemberRef) -> dict:
     keys = conn.execute(text("""UPDATE personal_key SET revoked_at = now(), revoked_reason = 'club_admin'
                                 WHERE member_id = :m AND revoked_at IS NULL AND expires_at > now()"""),
                         {"m": cmd.member_id}).rowcount
-    if n or devices or keys:
+    assistants = conn.execute(text("SELECT cf_oauth_end(:m)"), {"m": cmd.member_id}).scalar_one()
+    if n or devices or keys or assistants:
         audit(conn, actor, "member.end_sessions", "member", cmd.member_id,
-              after={"sessions": n, "push_devices": devices, "keys": keys})
-    return {"member_id": str(cmd.member_id), "ended": n, "keys": keys}
+              after={"sessions": n, "push_devices": devices, "keys": keys, "assistants": assistants})
+    return {"member_id": str(cmd.member_id), "ended": n, "keys": keys, "assistants": assistants}
 
 
 class MemberAppAccess(BaseModel):
@@ -453,6 +454,7 @@ class AdminMember(BaseModel):
     listed: bool
     sessions: int
     keys: int  # gültige persönliche Keys
+    assistants: int  # verbundene Assistenten
     app_blocked_at: datetime | None
     app_blocked_reason: str | None
     app_deletion_at: datetime | None  # App-Konto gelöscht, 30 Tage Bedenkzeit (Migration 0050)
@@ -491,6 +493,8 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                               AND s.expires_at > now()) AS sessions,
                            (SELECT count(*) FROM personal_key k WHERE k.member_id = m.id AND k.revoked_at IS NULL
                               AND k.expires_at > now()) AS keys,
+                           (SELECT count(*) FROM oauth_connection o WHERE o.member_id = m.id AND o.revoked_at IS NULL
+                              AND o.expires_at > now()) AS assistants,
                            ARRAY(SELECT r.club_role_id::text FROM cf_admin_member_roles() r
                                  WHERE r.member_id = m.id ORDER BY 1) AS role_ids,
                            ARRAY(SELECT g.name FROM rudel_membership x JOIN rudel g ON g.id = x.rudel_id

@@ -198,13 +198,28 @@ BEGIN
   RETURN NEXT;
 END
 $$;
+
+-- „Alle Sitzungen beenden“ (club_admin.member_end_sessions): auch eine Zustimmung, deren Code noch offen ist
+CREATE FUNCTION cf_oauth_end(p_member uuid) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE n integer;
+BEGIN
+  IF NOT cf_is_club_admin() THEN RAISE EXCEPTION 'nur Vereins-Admins' USING ERRCODE = '42501'; END IF;
+  DELETE FROM oauth_code WHERE member_id = p_member AND used_at IS NULL;
+  UPDATE oauth_connection SET revoked_at = now(), revoked_reason = 'club_admin'
+    WHERE member_id = p_member AND revoked_at IS NULL AND expires_at > now();
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n;
+END
+$$;
 """
 
 GRANTS = """
-REVOKE ALL ON FUNCTION cf_oauth_take_code(text), cf_oauth_login(text, text),
+REVOKE ALL ON FUNCTION cf_oauth_take_code(text), cf_oauth_login(text, text), cf_oauth_end(uuid),
   cf_oauth_connect(uuid, uuid, text, text, interval, interval),
   cf_oauth_refresh(text, text, text, text, text, interval, interval) FROM PUBLIC, cf_api, cf_worker;
-GRANT EXECUTE ON FUNCTION cf_oauth_take_code(text), cf_oauth_login(text, text),
+GRANT EXECUTE ON FUNCTION cf_oauth_take_code(text), cf_oauth_login(text, text), cf_oauth_end(uuid),
   cf_oauth_connect(uuid, uuid, text, text, interval, interval),
   cf_oauth_refresh(text, text, text, text, text, interval, interval) TO cf_api;
 """
@@ -242,6 +257,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute(END_ACCESS.format(more=""))
     op.execute("""
+DROP FUNCTION cf_oauth_end(uuid);
 DROP FUNCTION cf_oauth_login(text, text);
 DROP FUNCTION cf_oauth_refresh(text, text, text, text, text, interval, interval);
 DROP FUNCTION cf_oauth_connect(uuid, uuid, text, text, interval, interval);

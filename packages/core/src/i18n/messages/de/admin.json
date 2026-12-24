@@ -442,10 +442,18 @@
       "one": "{count} Key für Programme",
       "other": "{count} Keys für Programme"
     },
+    "assistants": {
+      "one": "{count} Assistent",
+      "other": "{count} Assistenten"
+    },
     "endConfirm": "Wirklich beenden?",
     "endWithKeys": {
       "one": "Beenden, auch {count} Key widerrufen",
       "other": "Beenden, auch {count} Keys widerrufen"
+    },
+    "endWithAccess": {
+      "one": "Beenden, auch {count} Zugang für Programme",
+      "other": "Beenden, auch {count} Zugänge für Programme"
     },
     "sessionsEnded": "Sitzungen beendet; die Person muss sich neu anmelden.",
     "blockedSince": "App gesperrt seit {day}",
@@ -651,6 +659,7 @@
       "reason": "Grund",
       "sessions": "beendete Sitzungen",
       "keys": "widerrufene Keys",
+      "assistants": "getrennte Assistenten",
       "push_devices": "Geräte mit Mitteilungen",
       "members": "Personen mit der Rolle",
       "status": "Status",

@@ -49,7 +49,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Glocke. Das betrifft auch 0.8.0 und älter: Bitte den Server aktualisieren. In Apps bis 0.8.0 erscheint beim Verknüpfen
   höchstens kurz ein Hinweis. Dort hilft es, sich ab- und wieder anzumelden; fragt der Anbieter dabei nicht neu, sich
   auch bei ihm abzumelden, den Link per Mail zu nehmen oder die App zu aktualisieren.
-- **Alle Sitzungen beenden** in der Verwaltung widerruft auch die Keys der Person für Programme; der Knopf nennt ihre Zahl.
+- **Alle Sitzungen beenden** in der Verwaltung widerruft auch die Keys der Person für Programme
+  und trennt ihre Assistenten; der Knopf nennt die Zahl.
 
 ### Behoben
 - **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.

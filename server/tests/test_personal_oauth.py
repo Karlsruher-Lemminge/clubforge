@@ -41,7 +41,8 @@ from clubforge.personal.principal import PER_MINUTE
 from . import test_content
 from . import test_personal_keys as keys
 from .conftest import PERSONAS
-from .test_chats import wait_dispatched
+from .test_chats import auth as headers
+from .test_chats import cmd, ok, wait_dispatched
 from .test_content import alembic
 from .test_delivery import mailpit
 from .test_integrations import set_modules
@@ -897,6 +898,22 @@ def test_leaving_while_the_code_is_redeemed(owner, api_engine, site, paula):
     assert connection(owner, paula) == []
 
 
+def test_ending_all_sessions_ends_the_connections(client, owner, api_engine, site, paula):
+    """Verlorenes Gerät: auch ein Code, den der Assistent noch nicht eingelöst hat"""
+    b = Browser(paula)
+    t, code = b.connect(site), b.code(site)
+    listed = client.get("/api/v1/admin/members", params={"q": str(paula)[-8:]}, headers=headers(ADA)).json()["members"]
+    assert [x["assistants"] for x in listed if x["id"] == str(paula)] == [1]
+    out = ok(cmd(client, ADA, "member.end_sessions", {"member_id": str(paula)}))
+    assert out["assistants"] == 1
+    assert problem(post(client, t["access_token"], "tools/list")) == (401, "token_revoked")
+    assert error(b.redeem(site, code)) == (400, "invalid_grant")
+    assert [c.revoked_reason for c in connection(owner, paula)] == ["club_admin"]
+    with pytest.raises(DBAPIError, match="nur Vereins-Admins"), api_engine.begin() as c:
+        c.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(paula)})
+        c.execute(text("SELECT cf_oauth_end(:m)"), {"m": paula})
+
+
 def test_disconnecting(client, owner, site, paula):
     b = Browser(paula)
     mine, theirs = b.connect(site), b.connect(site)
@@ -1083,8 +1100,8 @@ def test_downgrade(empty_db):
                     "oauth" in c.execute("SELECT prosrc FROM pg_proc WHERE proname = 'cf_trg_member_end_keys'")
                     .fetchone()[0])
 
-        assert state() == (True, 5, True)
+        assert state() == (True, 6, True)
         alembic(name, "downgrade", "0057")
         assert state() == (False, 0, False)
         alembic(name, "upgrade", "0062")
-        assert state() == (True, 5, True)
+        assert state() == (True, 6, True)

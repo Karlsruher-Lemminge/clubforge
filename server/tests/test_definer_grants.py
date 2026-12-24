@@ -125,7 +125,7 @@ API_MAY_EXECUTE = {
     "cf_may_use(text,uuid,uuid)",
     # Persönliche Keys (0057)
     "cf_hold_account(uuid)",
-    "cf_personal_login(text)", "cf_oauth_login(text,text)", "cf_oauth_take_code(text)",
+    "cf_personal_login(text)", "cf_oauth_login(text,text)", "cf_oauth_take_code(text)", "cf_oauth_end(uuid)",
     "cf_oauth_connect(uuid,uuid,text,text,interval,interval)",
     "cf_oauth_refresh(text,text,text,text,text,interval,interval)",
 }

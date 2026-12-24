@@ -442,10 +442,18 @@
       "one": "{count} key for programs",
       "other": "{count} keys for programs"
     },
+    "assistants": {
+      "one": "{count} assistant",
+      "other": "{count} assistants"
+    },
     "endConfirm": "Really end them?",
     "endWithKeys": {
       "one": "End, and revoke {count} key",
       "other": "End, and revoke {count} keys"
+    },
+    "endWithAccess": {
+      "one": "End, and {count} access for programs",
+      "other": "End, and {count} accesses for programs"
     },
     "sessionsEnded": "Sessions ended; they have to sign in again.",
     "blockedSince": "App blocked since {day}",
@@ -651,6 +659,7 @@
       "reason": "Reason",
       "sessions": "ended sessions",
       "keys": "revoked keys",
+      "assistants": "disconnected assistants",
       "push_devices": "Devices with notifications",
       "members": "People with the role",
       "status": "Status",

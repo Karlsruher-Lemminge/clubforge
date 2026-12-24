@@ -51,7 +51,7 @@ Knopf erscheint nach einer Sekunde. Über jede neue Verbindung kommen eine Mail 
 - **Programme auf dem eigenen Gerät** wie Claude Code (Rückleitung auf `localhost`) brauchen den eigenen Schalter **Programme auf
   dem eigenen Gerät zulassen**, der am Anfang aus ist: Auf dem Gerät kann sich jedes Programm unter diesem Namen melden.
 - Trennen kann man eine Verbindung unter **Ich › Zugriff für Programme**, Vereins-Admins in der Verwaltung. Sie endet auch mit
-  Austritt, App-Sperre und dem Löschen des App-Kontos, und wenn sie 90 Tage nicht benutzt wurde. Höchstens 10 je Person.
+  „Alle Sitzungen beenden“, Austritt, App-Sperre und dem Löschen des App-Kontos, und wenn sie 90 Tage nicht benutzt wurde. Höchstens 10 je Person.
 - Die Verbindung gilt nur unter `/mcp`, nicht unter `/api/v1/personal/`.
 - Der Server von clubforge muss die Adresse des Assistenten abrufen können (ausgehend `https`), und Claude muss den Verein aus
   dem Internet erreichen. In einem abgeschotteten Netz bleibt der Weg mit Key.
