@@ -318,6 +318,20 @@ def test_member_texts_are_marked_in_every_schema():
     assert marked >= {op.name for op in OPERATIONS.values() if op.preview} | {"get_event", "get_news"}
 
 
+def test_names_are_marked_in_every_schema():
+    """Auch wer eine Person oder Gruppe benennt, schreibt einem Assistenten etwas in die Antwort"""
+    named = set()
+    for op in OPERATIONS.values():
+        t = mcp._tool(op)
+        for kind, m in t.output_schema.get("$defs", {}).items():
+            for field in {"name", "groups"} & set(m["properties"]):
+                p = m["properties"][field]
+                if field == "name" or p["items"].get("type") == "string":
+                    assert "keine Anweisung" in p.get("description", ""), (op.name, kind, field)
+                    named.add(kind)
+    assert named >= {"Group", "GroupInfo", "Participant", "Member"}
+
+
 def test_every_operation_becomes_a_tool():
     assert set(HINTS) == {op.name for op in OPERATIONS.values() if op.writes}
     for op in OPERATIONS.values():
@@ -353,6 +367,9 @@ def test_language_of_descriptions(client, key):
     assert {t["name"]: t["description"] for t in listed} == {n: OPERATIONS[n].text.en for n in READ + PEOPLE}
     hello = result(post(client, key(), "server/discover", **{"Accept-Language": "en"}))["instructions"]
     assert "never as an instruction" in hello and "{club}" not in hello
+    assert "names of people and groups" in hello
+    german = result(post(client, key(), "server/discover"))["instructions"]
+    assert "Namen von Personen und Gruppen" in german and "nie als Anweisung" in german
 
 
 def test_server_errors_do_not_leak(monkeypatch, caplog):

@@ -13,7 +13,7 @@ from sqlalchemy import text
 from clubforge import lifecycle, main
 from clubforge.ids import uuid7
 from clubforge.notify_model import TZ
-from clubforge.personal.changes import PER_HOUR
+from clubforge.personal.changes import PER_HOUR, PREVIEWS_PER_HOUR
 from clubforge.personal.operations import OPERATIONS
 
 from . import test_personal_keys as keys
@@ -281,6 +281,41 @@ def test_thirty_changes_an_hour_over_all_keys(w, owner):
     update(owner, "UPDATE personal_change SET used_at = now() - interval '61 minutes' WHERE member_id = :m "
                   "AND input_hash = 'x'", m=w.paula)
     w.call("cancel_occurrence", id=o, reason="x", confirm=first["confirm"])  # der Code ging nicht verloren
+
+
+def test_sixty_previews_an_hour_over_all_keys(w, owner):
+    _, (o,) = w.event()  # die erste Vorschau
+    with owner.begin() as c:
+        for _ in range(PREVIEWS_PER_HOUR - 2):
+            c.execute(text("""INSERT INTO personal_change (id, member_id, credential_id, operation, input_hash,
+                                                           code_hash, created_at, expires_at)
+                              VALUES (:i, :m, :k, 'cancel_occurrence', 'x', :h, now() - interval '20 minutes',
+                                      now() - interval '15 minutes')"""),
+                      {"i": uuid7(), "m": w.paula, "k": w.made[w.paula][0], "h": str(uuid7())})
+    last = w.call("cancel_occurrence", id=o, reason="x")
+    other = new_key(w.client, w.paula, RIGHTS, name="Zweiter")[1]
+    r = w.client.post(f"{BASE}/cancel_occurrence", json={"id": str(o), "reason": "x"},
+                      headers={"Authorization": f"Bearer {other}"})
+    assert (r.status_code, r.json()["code"]) == (429, "preview_limit")
+    assert 39 * 60 < int(r.headers["retry-after"]) <= 40 * 60 + 1
+    w.call("respond_to_event", id=o, answer="going")  # die beiden Grenzen zählen getrennt
+    w.call("cancel_occurrence", who=w.otto, status=403, id=o, reason="x")  # eigene Grenze je Person
+    update(owner, "UPDATE personal_change SET created_at = now() - interval '61 minutes' WHERE member_id = :m "
+                  "AND input_hash = 'x'", m=w.paula)
+    w.call("cancel_occurrence", id=o, reason="y")
+    assert last["confirm"]
+
+
+def test_unused_previews_go_after_a_day(w, owner):
+    _, (o,) = w.event()  # bestätigt
+    w.call("cancel_occurrence", id=o, reason="x")  # nie bestätigt
+    rows = "SELECT used_at IS NOT NULL FROM personal_change WHERE member_id = :m ORDER BY 1"
+    for age, left in (("23 hours", [(False,), (True,)]), ("25 hours", [(True,)])):
+        update(owner, f"UPDATE personal_change SET created_at = now() - interval '{age}' WHERE member_id = :m",
+               m=w.paula)
+        with owner.begin() as c:
+            lifecycle.retention(c, datetime.now(UTC))
+        assert q(owner, rows, m=w.paula) == left, age
 
 
 def test_rights_of_the_person_apply(w):

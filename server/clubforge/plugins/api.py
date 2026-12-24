@@ -71,6 +71,9 @@ def installed(p: CurrentPrincipal) -> list[dict]:
 @router.get("/off")
 def switched_off(p: CurrentPrincipal) -> dict:
     """Kurznamen der Plugins, die abgeschaltet oder für die Person nicht freigegeben sind, damit die App deren Karten
-    ausblendet: Sie bleiben im Sync, und in der Liste oben fehlt auch jede Integration ohne Plugin."""
+    ausblendet: Sie bleiben im Sync, und in der Liste oben fehlt auch jede Integration ohne Plugin.
+
+    Genannt werden alle, auch solche, von denen die Person gerade keine Karte hat: Die App fragt nur beim Öffnen und bei
+    neuer Verbindung. Käme die erste Karte danach, stünde sie sonst bis zur nächsten Frage offen da."""
     with tx(p.member_id) as conn:
         return {"slugs": conn.execute(text("SELECT cf_plugins_off() || cf_plugins_barred()")).scalar()}

@@ -449,6 +449,10 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     # so lange erkennt der Server eine wiederholte Änderung (`request_id`), wie die Antwort im `command_log`
     out["personal_changes"] = conn.execute(text("DELETE FROM personal_change WHERE created_at < :t"),
                                            {"t": now - timedelta(days=30)}).rowcount
+    # nie bestätigte Vorschauen: Ihr Code gilt nur fünf Minuten
+    out["personal_previews"] = conn.execute(text("""DELETE FROM personal_change
+                                                    WHERE used_at IS NULL AND created_at < :t"""),
+                                            {"t": now - timedelta(days=1)}).rowcount
     out["deletion_requests"] = conn.execute(text("""DELETE FROM deletion_request WHERE status <> 'open'
                                                     AND coalesce(done_at, updated_at) < :t"""),
                                             {"t": now - timedelta(days=730)}).rowcount

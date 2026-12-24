@@ -26,6 +26,7 @@ from ..outbox import Via
 from .principal import Personal, RateLimited
 
 PER_HOUR = 30
+PREVIEWS_PER_HOUR = 60
 CODE_TTL = timedelta(minutes=5)
 HOUR = timedelta(hours=1)
 
@@ -86,6 +87,20 @@ def _claim_slot(conn: Connection, member: UUID) -> None:
                                               n=PER_HOUR), max(wait, 1))
 
 
+def _claim_preview(conn: Connection, member: UUID) -> None:
+    """Eigene Grenze für Vorschauen: Jede läuft als Probe durch den ganzen Command. Bestätigte zählen mit; was schon die
+    Probe ablehnt, hinterlässt keine Zeile und zählt nur zur Grenze je Minute."""
+    made = conn.execute(text("""SELECT count(*) AS n, min(created_at) AS first FROM (
+                                  SELECT created_at FROM personal_change
+                                  WHERE member_id = :m AND code_hash IS NOT NULL AND created_at > :t
+                                  ORDER BY created_at DESC LIMIT :n) x"""),
+                        {"m": member, "t": datetime.now(UTC) - HOUR, "n": PREVIEWS_PER_HOUR}).one()
+    if made.n >= PREVIEWS_PER_HOUR:
+        wait = int((made.first + HOUR - datetime.now(UTC)).total_seconds()) + 1
+        raise RateLimited("preview_limit", say("detail.personal_previews", "Höchstens {n} Vorschauen pro Stunde",
+                                               n=PREVIEWS_PER_HOUR), max(wait, 1))
+
+
 def _lock(conn: Connection, member: UUID) -> None:
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('cf_personal_change:' || :m, 0))"),
                  {"m": str(member)})
@@ -121,6 +136,8 @@ def _same(name: str, data: BaseModel, cmd: Command) -> str:
 
 def propose(conn: Connection, p: Personal, name: str, data: BaseModel, build: Callable[[UUID], Command],
             preview: Callable[[Command, dict], Preview]) -> Change:
+    _lock(conn, p.member_id)
+    _claim_preview(conn, p.member_id)
     key = uuid7()
     cmd = build(key)
     shown = preview(cmd, commands.dry_run(conn, cmd.name, p.member_id, cmd.payload))

@@ -89,7 +89,7 @@ class In(BaseModel):
 
 class Group(BaseModel):
     id: UUID
-    name: str
+    name: str = Field(description=CONTENT)
 
 
 class EventContent(BaseModel):
@@ -223,7 +223,7 @@ class NewsList(BaseModel):
 
 
 class Participant(BaseModel):
-    name: str
+    name: str = Field(description=CONTENT)
     answer: Literal["going", "maybe", "waitlist"]
 
 
@@ -239,8 +239,8 @@ class SearchIn(In):
 
 
 class Member(BaseModel):
-    name: str
-    groups: list[str] = Field(description="Nicht private Gruppen")
+    name: str = Field(description=CONTENT)
+    groups: list[str] = Field(description=f"Nicht private Gruppen. {CONTENT}")
 
 
 class Members(BaseModel):
