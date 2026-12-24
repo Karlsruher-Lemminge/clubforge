@@ -465,6 +465,10 @@ def _decide(request: Request, body: str) -> Response:
         return _consent(request, p, asked, hint="pick_one", picked=(), since=sealed["at"])
     code = secrets.token_urlsafe(32)
     with tx(p.member_id) as conn:
+        try:
+            auth.hold_account(conn, p.session_id)
+        except Problem:  # eben abgemeldet, gesperrt oder ausgetreten
+            raise Refused("expired", 403) from None
         if not auth.fresh_login(conn, p.session_id):  # die Seite war offen, bis die Anmeldung zu alt war
             return _to_login(urlencode({"response_type": "code", "client_id": asked.client_id,
                                         "redirect_uri": asked.redirect_uri, "state": asked.state,

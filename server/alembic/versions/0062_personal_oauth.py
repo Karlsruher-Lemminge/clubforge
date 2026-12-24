@@ -215,7 +215,8 @@ $$
 DECLARE n integer;
 BEGIN
   IF NOT cf_is_club_admin() THEN RAISE EXCEPTION 'nur Vereins-Admins' USING ERRCODE = '42501'; END IF;
-  DELETE FROM oauth_code WHERE member_id = p_member AND used_at IS NULL;
+  -- wartet auf eine Einlösung, die gerade läuft (cf_oauth_connect hält den Code): Danach steht die Verbindung unten mit
+  DELETE FROM oauth_code WHERE member_id = p_member AND connection_id IS NULL;
   UPDATE oauth_connection SET revoked_at = now(), revoked_reason = 'club_admin'
     WHERE member_id = p_member AND revoked_at IS NULL AND expires_at > now();
   GET DIAGNOSTICS n = ROW_COUNT;

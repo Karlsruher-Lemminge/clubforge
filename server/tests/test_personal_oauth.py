@@ -926,6 +926,38 @@ def test_ending_all_sessions_ends_the_connections(client, owner, api_engine, sit
         c.execute(text("SELECT cf_oauth_end(:m)"), {"m": paula})
 
 
+def test_ending_all_sessions_while_connecting(client, owner, api_engine, site, paula):
+    """Die Verbindung ist angelegt, aber noch nicht festgeschrieben"""
+    code = Browser(paula).code(site)
+    with api_engine.begin() as c:
+        cid = c.execute(text("SELECT code_id FROM cf_oauth_take_code(:h)"), {"h": token_hash(code)}).scalar_one()
+    with ThreadPoolExecutor(1) as pool:
+        with api_engine.begin() as c:
+            made = c.execute(text("SELECT * FROM cf_oauth_connect(:c, :i, :a, :r, '1h', '1h')"),
+                             {"c": cid, "i": uuid7(), "a": code + "a", "r": code + "r"}).all()
+            ending = pool.submit(cmd, client, ADA, "member.end_sessions", {"member_id": str(paula)})
+            time.sleep(1)
+            assert len(made) == 1 and not ending.done()
+        assert ok(ending.result(20))["assistants"] == 1
+    assert [x.revoked_reason for x in connection(owner, paula)] == ["club_admin"]
+
+
+@pytest.mark.parametrize("change", [
+    "UPDATE session SET revoked_at = now(), revoked_reason = 'admin' WHERE member_id = :m",
+    "UPDATE member SET status = 'inactive' WHERE id = :m", "UPDATE member SET app_blocked_at = now() WHERE id = :m"])
+def test_no_consent_while_the_account_is_ending(owner, site, paula, change):
+    b = Browser(paula)
+    page = b.ask(site)
+    with ThreadPoolExecutor(1) as pool:
+        with owner.begin() as c:
+            c.execute(text(change), {"m": paula})
+            deciding = pool.submit(b.decide, page)
+            time.sleep(1)
+            assert not deciding.done()
+        stays(deciding.result(20), 403, "nicht mehr gültig")
+    assert q(owner, "SELECT 1 FROM oauth_code WHERE member_id = :m", m=paula) == []
+
+
 def test_disconnecting(client, owner, site, paula):
     b = Browser(paula)
     mine, theirs = b.connect(site), b.connect(site)
