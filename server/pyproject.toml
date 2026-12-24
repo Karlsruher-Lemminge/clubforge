@@ -42,7 +42,9 @@ package = true
 # Wie minimumReleaseAge in pnpm-workspace.yaml: keine Versionen, die jünger als eine Woche sind. Gilt hier für die
 # Pakete, die tokenizers (semantische Suche) nachzieht und die beim Sperren erst Tage alt waren; beim nächsten bewussten
 # Update prüfen und anheben.
-constraint-dependencies = ["huggingface-hub<2.3", "httpx2<2.14", "httpcore2<2.14", "filelock<4.3",
+constraint-dependencies = ["huggingface-hub<2.3", "httpx2<2.14", "httpcore2<2.14",
+                          # ab 4.3 sind die Sicherheitshinweise behoben, 4.6.2 war beim Sperren sechs Tage alt
+                          "filelock>=4.3,<4.6.2",
                           # von h2 (Push-Gateway) nachgezogen, 6.2 war beim Sperren zwei Tage alt
                           "hyperframe<6.2"]
 
