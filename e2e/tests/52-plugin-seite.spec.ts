@@ -481,7 +481,9 @@ test('Abmelden und Anmelden ohne Neuladen: Das Nein der einen Person gilt nicht 
 });
 
 test('Freigabe: Sportwart sieht das Plugin, ein anderes Mitglied nicht, auch nicht über den Link', async ({ browser }) => {
-  await ownerSql("DELETE FROM club_role WHERE name LIKE 'Sportwart %'"); // aus abgebrochenen Läufen
+  // Reste abgebrochener Läufe
+  await ownerSql("DELETE FROM member_role WHERE club_role_id IN (SELECT id FROM club_role WHERE name LIKE 'Sportwart %')");
+  await ownerSql("DELETE FROM club_role WHERE name LIKE 'Sportwart %'");
   const role = `Sportwart ${Date.now()}`;
   const [{ id }] = await ownerSql<{ id: string }>("INSERT INTO club_role (id, name, description) VALUES (gen_random_uuid(), $1, 'Für den Test') RETURNING id", [role]);
   await ownerSql('INSERT INTO member_role (id, member_id, club_role_id) SELECT gen_random_uuid(), id, $2 FROM member WHERE email = $1', [PERSONAS.tom, id]);
