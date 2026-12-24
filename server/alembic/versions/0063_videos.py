@@ -7,7 +7,9 @@
 - `cf_reported_attachments` und `cf_pending_images` nennen den Status, damit Prüfansicht und Freigabe erst nach dem
   Umwandeln ein Video anbieten.
 - `attachment.review_state` (0061) gilt auch für Videos: ausgeblendet ab der ersten Meldung und bis zur Freigabe.
-  Freigeben lässt `cf_decide_image` ein Video erst nach dem Umwandeln. Alle ersetzten Funktionen bauen auf 0061 auf.
+  Freigeben lässt `cf_decide_image` ein Video erst nach dem Umwandeln, ablehnen jederzeit. Scheitert das Umwandeln, gibt
+  es nichts freizugeben: `attachment_video_review` nimmt den Eintrag aus der Prüfliste, alle sehen den Grund an der
+  Nachricht, eine Datei gibt der Server nie heraus. Alle ersetzten Funktionen bauen auf 0061 auf.
 
 Revision ID: 0063
 """
@@ -133,6 +135,25 @@ ALTER TABLE attachment ADD CONSTRAINT attachment_check
 """
 
 
+SETTLED = """
+CREATE FUNCTION cf_trg_video_review() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  IF NEW.review_state = 'pending' AND NEW.video_status IN ('failed', 'too_long') THEN
+    NEW.review_state := CASE WHEN cf_image_reported(NEW.id, NEW.owner_type, NEW.owner_id, NEW.created_at)
+                             THEN 'reported' ELSE 'ok' END;
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION cf_trg_video_review() FROM PUBLIC, cf_api, cf_worker;
+-- Beim Einfügen nach attachment_scope (Reihenfolge nach Name), das den Prüfzustand setzt
+CREATE TRIGGER attachment_video_review BEFORE INSERT OR UPDATE OF video_status ON attachment
+  FOR EACH ROW EXECUTE FUNCTION cf_trg_video_review();
+"""
+
+
 def _kinds(kinds: str) -> str:
     return "".join(f"""
 ALTER TABLE {t} DROP CONSTRAINT {t}_kind_check;
@@ -155,6 +176,7 @@ ALTER TABLE attachment ADD COLUMN video_status text CHECK (video_status IN {STAT
     op.execute(PENDING.format(cols=", video_status text", select=", a.video_status"))
     op.execute(REVIEW.format(held="IN ('image', 'video')", other="NOT IN ('image', 'video')",
                              ready=" AND NOT (p_approve AND x.video_status IS NOT DISTINCT FROM 'pending')"))
+    op.execute(SETTLED)
 
 
 def downgrade() -> None:
@@ -163,6 +185,8 @@ def downgrade() -> None:
     op.execute(PENDING.format(cols="", select=""))
     op.execute(REVIEW.format(held="= 'image'", other="<> 'image'", ready=""))  # wörtlich wie in 0061
     op.execute(f"""
+DROP TRIGGER attachment_video_review ON attachment;
+DROP FUNCTION cf_trg_video_review();
 DELETE FROM attachment WHERE kind = 'video';
 {HELD_CHECK.format(kinds="kind = 'image'")}
 ALTER TABLE attachment DROP COLUMN duration_ms, DROP COLUMN video_status;

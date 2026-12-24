@@ -2,7 +2,8 @@
 
 Ob ein Bild wartet, entscheidet der Trigger beim Anhängen (`cf_image_needs_approval`, Migration 0061):
 Gruppenkanäle, Neuigkeiten, Termine und Profilbilder, nie Direktnachrichten und Fahrt-Chats, nie bei Personen, die dort
-selbst freigeben. Für Videos (0063) gilt dasselbe, freigeben lassen sie sich erst nach dem Umwandeln. Zuständig ist, wer
+selbst freigeben. Für Videos (0063) gilt dasselbe, freigeben lassen sie sich erst nach dem Umwandeln, ablehnen
+jederzeit; scheitert das Umwandeln, verschwindet der Eintrag (Trigger `attachment_video_review`). Zuständig ist, wer
 eine Meldung dieses Bildes prüfen würde (`cf_pending_images`). Schaltet der Verein die Einstellung ab, bleiben wartende
 Bilder in der Liste, bis jemand entscheidet: Noch niemand hat sie angesehen."""
 
