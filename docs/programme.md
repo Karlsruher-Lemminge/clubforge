@@ -1,13 +1,13 @@
 # Zugriff für Programme
 
-Mitglieder können eigene Programme und Assistenten mit einem persönlichen Key auf den Verein zugreifen lassen. Das
-Programm handelt im Namen der Person: Es sieht nie mehr als sie, und nie etwas aus privaten Bereichen. Für Werkzeuge des
+Mitglieder können eigene Programme und Assistenten auf den Verein zugreifen lassen, mit einem persönlichen Key oder über
+eine Anmeldeseite. Das Programm handelt im Namen der Person: Es sieht nie mehr als sie, und nie etwas aus privaten Bereichen. Für Werkzeuge des
 Vereins, die niemandem persönlich gehören, gibt es [Dienstkonten](integrationen.md).
 
 Das Modul ist **standardmäßig aus**. Vereins-Admins schalten es unter **Verwaltung › Module › Zugriff für Programme** ein
 und legen unter **Verwaltung › Zugriff für Programme** je Recht fest, wer es nutzen darf. Am Anfang dürfen nur sie lesen.
-Ausgeschaltet ruhen alle Keys. Dort steht auch der Schalter **Assistenten dürfen sich verbinden (MCP)**; er ist an, sobald
-das Modul an ist. Ausgeschaltet gelten die Keys nur noch für eigene Programme.
+Ausgeschaltet ruhen alle Keys und Verbindungen. Dort steht auch der Schalter **Assistenten dürfen sich verbinden (MCP)**; er ist an, sobald
+das Modul an ist. Ausgeschaltet gelten die Keys nur noch für eigene Programme, und Verbindungen ruhen.
 
 ## Key anlegen und benutzen
 
@@ -38,7 +38,33 @@ und dem Löschen des App-Kontos.
 ## Assistent verbinden (MCP)
 
 Assistenten, die das Model Context Protocol sprechen, erreichen dieselben Funktionen unter `https://<Adresse des Vereins>/mcp`
-(Streamable HTTP). In Claude Code zum Beispiel:
+(Streamable HTTP). Es gibt zwei Wege: die Anmeldeseite, ohne dass jemand einen Key kopiert, oder einen Key in der Kopfzeile.
+
+### Über die Anmeldeseite (OAuth)
+
+In Claude (Web, Desktop, Handy) die Adresse `https://<Adresse des Vereins>/mcp` als eigenen Connector eintragen. Claude öffnet dann
+clubforge: anmelden wie immer, prüfen, wer zugreifen will, und auswählen, was er darf. Vorausgewählt ist nur **Lesen**; der
+Knopf erscheint nach einer Sekunde. Über jede neue Verbindung kommen eine Mail und ein Eintrag in der Glocke.
+
+- **Wer sich verbinden darf**, legen Vereins-Admins unter **Verwaltung › Zugriff für Programme** als Liste von Servern fest.
+  Am Anfang steht dort nur `claude.ai`. Entfernt jemand einen Server, ruhen dessen Verbindungen ab der nächsten Anfrage.
+- **Programme auf dem eigenen Gerät** wie Claude Code (Rückleitung auf `localhost`) brauchen den eigenen Schalter **Programme auf
+  dem eigenen Gerät zulassen**, der am Anfang aus ist: Auf dem Gerät kann sich jedes Programm unter diesem Namen melden.
+- Trennen kann man eine Verbindung unter **Ich › Zugriff für Programme**, Vereins-Admins in der Verwaltung. Sie endet auch mit
+  Austritt, App-Sperre und dem Löschen des App-Kontos, und wenn sie 90 Tage nicht benutzt wurde. Höchstens 10 je Person.
+- Die Verbindung gilt nur unter `/mcp`, nicht unter `/api/v1/personal/`.
+- Der Server von clubforge muss die Adresse des Assistenten abrufen können (ausgehend `https`), und Claude muss den Verein aus
+  dem Internet erreichen. In einem abgeschotteten Netz bleibt der Weg mit Key.
+
+Für andere Anbieter: OAuth 2.1 nach der MCP-Spezifikation, `authorization_code` mit PKCE (`S256`), öffentliche Clients mit Client ID
+Metadata Document (höchstens 16 KB, `token_endpoint_auth_method: none`), `resource` ist Pflicht. Eine dynamische Registrierung
+gibt es nicht. Die Beschreibungen stehen unter `/.well-known/oauth-protected-resource/mcp` und
+`/.well-known/oauth-authorization-server`. Das Zugangstoken gilt eine Stunde. Ein Erneuerungstoken gilt einmal: **Kommt es ein zweites Mal, endet
+die Verbindung**, auch wenn nur eine Antwort verloren ging.
+
+### Mit einem Key
+
+In Claude Code zum Beispiel:
 
 ```bash
 claude mcp add --transport http verein https://verein.example.org/mcp --header "Authorization: Bearer cfk_…"
@@ -48,8 +74,7 @@ claude mcp add --transport http verein https://verein.example.org/mcp --header "
   Termine und Neuigkeiten; ändern kann er erst mit **Schreiben** (siehe [Ändern](#ändern)).
 - Unterstützt sind die Fassungen 2026-07-28 und 2025-11-25 des Protokolls, ohne Sitzung und ohne Datenstrom. Fassungen davor
   (ab 2024-11-05) nimmt der Server ebenfalls an.
-- Der Key muss in der Kopfzeile stehen. Eine Verbindung über eine Anmeldeseite, wie sie Claude im Browser verlangt, gibt es noch
-  nicht. Anfragen, die von einer anderen Webseite kommen, lehnt der Server ab.
+- Der Key muss in der Kopfzeile stehen. Anfragen, die von einer anderen Webseite kommen, lehnt der Server ab.
 
 ## Funktionen
 
@@ -123,6 +148,8 @@ in der App.
 | Status | `code` | Bedeutung |
 |---|---|---|
 | 401 | `unauthenticated`, `invalid_key`, `key_expired`, `key_revoked` | Key fehlt, ist unbekannt, abgelaufen oder widerrufen |
+| 401 | `invalid_token`, `token_expired`, `token_revoked` | Nur `/mcp`: Zugang eines verbundenen Assistenten unbekannt, abgelaufen oder getrennt |
+| 403 | `assistant_not_allowed` | Nur `/mcp`: Der Verein lässt diesen Assistenten nicht mehr zu; die Verbindung ruht |
 | 403 | `module_disabled` | Das Modul ist aus, oder das Modul der Funktion (Neuigkeiten, Verzeichnis) |
 | 403 | `missing_right` | Der Key hat das Recht nicht, oder der Verein gibt es der Person nicht frei |
 | 403 | `not_granted`, `mcp_off` | Nur `/mcp`: Der Verein gibt keines der Rechte des Keys mehr frei, oder Assistenten sind ausgeschaltet |
@@ -137,7 +164,7 @@ in der App.
 | 409 | `occurrence_cancelled`, `already_published` | Schon abgesagt oder veröffentlicht |
 | 422 | –, `invalid_command` | Eingabe fehlt, ist unbekannt oder ungültig |
 | 422 | `single_value`, `series_time`, `series_count` | Das geht bei diesem Termin oder dieser Serie nur in der App |
-| 429 | `rate_limited` | Mehr als 60 Anfragen pro Minute und Key; `Retry-After` nennt die Wartezeit |
+| 429 | `rate_limited` | Mehr als 60 Anfragen pro Minute und Key oder Verbindung; `Retry-After` nennt die Wartezeit |
 | 429 | `change_limit` | Mehr als 30 Änderungen pro Stunde und Person, mit `Retry-After` |
 | 429 | `preview_limit` | Mehr als 60 Vorschauen pro Stunde und Person, mit `Retry-After` |
 

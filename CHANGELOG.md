@@ -22,6 +22,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der.
 - **Assistenten verbinden (MCP):** Mit einem solchen Key nutzen Assistenten wie Claude Code dieselben Funktionen unter `/mcp`. Sie
   bekommen nur angeboten, was der Key gerade darf. Vereins-Admins können Assistenten getrennt von den Keys abschalten.
+- **Assistenten ohne Key verbinden:** Claude lässt sich auch über eine Anmeldeseite verbinden. Man meldet sich beim Verein an,
+  sieht, wer zugreifen will, und wählt, was er darf; vorausgewählt ist nur Lesen. Verbindungen stehen unter Ich › Zugriff
+  für Programme und lassen sich dort trennen, über jede neue kommt eine Mail. Vereins-Admins legen fest, welche Anbieter sich verbinden dürfen
+  (am Anfang nur Claude) und ob das auch Programme auf dem eigenen Gerät dürfen (am Anfang nicht). Wer eine eigene
+  Caddyfile nutzt, muss die Adressen `/.well-known/oauth-*` und `/.well-known/openid-configuration` übernehmen.
 - **Chat: Videos** bis 30 Sekunden. Der Vereinsserver wandelt sie um, sodass jedes Gerät sie abspielt, und entfernt den
   Aufnahmeort; bis dahin steht „Video wird umgewandelt“ an der Nachricht. **Standardmäßig aus**: Die Technik richtet
   erst den Dienst dafür ein ([Anleitung](docs/betrieb/anhaenge.md#videos-im-chat-dienst-video)), dann schalten

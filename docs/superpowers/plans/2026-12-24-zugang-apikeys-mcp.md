@@ -103,9 +103,10 @@ OPERATIONS: dict[str, Operation]
 
 ### M2 – OAuth (nach M1)
 
-- [ ] Tests: Metadaten, PKCE Pflicht, fremde `resource`, fremder Client-Host, Rückleitung nur exakt aus dem Client-Dokument, SSRF beim Holen, Erneuerungstoken doppelt → Verbindung
+- [x] Tests: Metadaten, PKCE Pflicht, fremde `resource`, fremder Client-Host, Rückleitung nur exakt aus dem Client-Dokument, SSRF beim Holen, Erneuerungstoken doppelt → Verbindung
   beendet, Zustimmung nicht einbettbar und mit CSRF-Schutz.
-- [ ] Migration `0062`, `/oauth/authorize`, `/oauth/token`, `/.well-known/…`, Zustimmungsseite, Liste erlaubter Assistenten.
+- [x] Migration `0062`, `/api/v1/oauth/authorize`, `/api/v1/oauth/token` (unter `/api/`, weil ältere Service Worker nur das durchlassen), `/.well-known/…`,
+  Zustimmungsseite, Liste erlaubter Assistenten.
 - [ ] Probe mit Claude im Browser gegen `rcb` (öffentlich erreichbar).
 
 ### D – Abschluss

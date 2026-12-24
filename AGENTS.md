@@ -445,6 +445,13 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - `commands.run(…, via=…)` schreibt die Herkunft in jedes Ereignis (`payload.via`) und einen Eintrag `personal.change` ins
   Audit-Log. Commands, die Stammdaten als Ganzes ersetzen (`event.update`, `commitment.set`), bekommen alle übrigen Werte
   unverändert mit (`rsvp_deadline_min` nie als null: das hieße Vereinsstandard).
+- Anmeldeseite für Assistenten (`oauth.py`, Migration `0062`, E2E 61): `authorize` und `token` liegen unter `/api/v1/oauth`,
+  damit auch ein älterer Service Worker sie durchlässt; die Beschreibungen unter `/.well-known` leitet Caddy an die API (alle drei Caddyfiles).
+  Der Zugang ist die `oauth_connection` (`credential_id`, Grenze je Minute), nicht das Token. Token zählen nur in
+  `current_assistant` an `/mcp`, nie in `current_personal`; die Tabelle `oauth_token` erreicht die API nur über `cf_oauth_*`.
+  Fehler an `client_id` oder `redirect_uri` sind eine eigene Seite (`Refused`), erst danach geht ein Fehler an den Assistenten.
+  Was sich zwischen Zustimmung und Anfrage ändern kann (Schalter, Liste der Server, Freigabe, Person), wird bei jeder Anfrage
+  und jedem Erneuern erneut geprüft. Angaben des Assistenten nur über `load_client` (`netguard`), nach `_check_allowed`.
 - Welche Termine auf Antwort warten, steht zweimal (`UNANSWERED`, `packages/core/src/open-answers.ts`); beide prüfen
   `server/tests/data/open_answers.json`.
 
