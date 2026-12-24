@@ -472,13 +472,19 @@ def test_an_assistant_changes_with_the_same_rules(w, owner):
     def tool(name: str, **args) -> dict:
         return mcp_call(w.client, raw, name, json.loads(json.dumps(args, default=str)))
 
-    first = tool("cancel_occurrence", id=o, reason="Halle zu")["structuredContent"]
+    shown = tool("cancel_occurrence", id=o, reason="Halle zu")
+    first = shown["structuredContent"]
+    # Vorschau und Code auch im Text: Manche Assistenten lesen nur den
+    said = shown["content"][0]["text"]
+    assert first["confirm"] in said and first["preview"]["summary"] in said
     assert first["done"] is False and first["preview"]["events"] == 1
     assert not q(owner, "SELECT 1 FROM occurrence WHERE id = :o AND cancelled_at IS NOT NULL", o=o)
     done = tool("cancel_occurrence", id=o, reason="Halle zu", confirm=first["confirm"])
     assert done["structuredContent"]["done"] is True
     again = tool("cancel_occurrence", id=o, reason="Halle zu", confirm=first["confirm"])
     assert again["isError"] and "schon benutzt" in again["content"][0]["text"]
+    assert q(owner, "SELECT payload->'via'->>'name' FROM domain_event WHERE aggregate_id = :o "
+                    "AND type = 'OccurrenceCancelled'", o=o) == [("Skript",)]
     assert q(owner, "SELECT after->'via'->>'name' FROM audit_log WHERE actor_id = :m AND target_id = :o",
              m=w.paula, o=o) == [("Skript",)]
     with owner.begin() as c:
@@ -491,6 +497,25 @@ def test_an_assistant_changes_with_the_same_rules(w, owner):
     assert set(mcp_names(w.client, raw)) == {n for n, op in OPERATIONS.items() if op.right != "people"}
     reader = new_key(w.client, w.paula)[1]
     assert not [n for n in mcp_names(w.client, reader) if OPERATIONS[n].writes]
+
+
+@pytest.mark.parametrize("version", ["2025-11-25", "2026-07-28"])
+def test_refusals_reach_the_assistant_as_text(w, version):
+    """403, 409 und 422 als Ergebnis des Werkzeugs, mit demselben Satz wie über REST"""
+    _, (o,) = w.event()
+    other = new_key(w.client, w.paula, ("read", "write"), name="Ohne Veröffentlichen")[1]
+    for status, key, name, args in (
+            (403, w.made[w.otto][1], "cancel_occurrence", {"id": str(o), "reason": "x"}),
+            (403, other, "publish_news", {"id": str(uuid7())}),
+            (404, None, "respond_to_event", {"id": str(uuid7()), "answer": "going"}),
+            (409, None, "cancel_occurrence", {"id": str(o), "reason": "x", "confirm": "falsch"}),
+            (422, None, "update_event", {"id": str(o), "location": None})):
+        want = w.call(name, status, key=key, **args)["detail"]
+        got = mcp_call(w.client, key or w.made[w.paula][1], name, args, version)
+        assert got["isError"] and got["content"][0]["text"] == want and want, (status, name)
+        assert "structuredContent" not in got
+    bad = mcp_call(w.client, w.made[w.paula][1], "respond_to_event", {"id": str(o), "answer": "vielleicht"}, version)
+    assert bad["isError"] and "answer: " in bad["content"][0]["text"]
 
 
 def test_reading_is_get_and_writing_is_post():

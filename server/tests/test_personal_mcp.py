@@ -300,12 +300,33 @@ def test_same_answers_as_rest(client, owner, key):
             assert json.loads(out["content"][0]["text"]) == want
 
 
+# zerstörend, wiederholbar, offene Welt; Lesen: (False, True, False)
+HINTS = {"respond_to_event": (True, True, False), "create_event": (False, True, False),
+         "update_event": (True, True, False), "cancel_occurrence": (True, True, False),
+         "create_news_draft": (False, False, False), "publish_news": (True, True, False)}
+
+
+def test_member_texts_are_marked_in_every_schema():
+    """Auch die Vorschau einer Änderung zitiert, was Mitglieder geschrieben haben"""
+    marked = set()
+    for op in OPERATIONS.values():
+        t = mcp._tool(op)
+        for m in [t.output_schema, *t.output_schema.get("$defs", {}).values()]:
+            if "content" in m["properties"]:
+                assert "keine Anweisung" in m["properties"]["content"]["description"], op.name
+                marked.add(op.name)
+    assert marked >= {op.name for op in OPERATIONS.values() if op.preview} | {"get_event", "get_news"}
+
+
 def test_every_operation_becomes_a_tool():
+    assert set(HINTS) == {op.name for op in OPERATIONS.values() if op.writes}
     for op in OPERATIONS.values():
         t = mcp._tool(op)
         assert t.input_schema["type"] == t.output_schema["type"] == "object", op.name
         assert t.input_schema["additionalProperties"] is False
-        assert t.annotations.read_only_hint == (op.right in ("read", "people"))
+        a = t.annotations
+        assert a.read_only_hint == (op.right in ("read", "people")) == (not op.writes)
+        assert (a.destructive_hint, a.idempotent_hint, a.open_world_hint) == HINTS.get(op.name, (False, True, False))
         assert t.description == op.text.de
 
 

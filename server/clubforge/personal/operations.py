@@ -47,6 +47,9 @@ class Operation:
     preview: Callable[[Connection, Any, Command, dict], Preview] | None = None  # (…, Ergebnis der Probe)
     module: str | None = None  # Modul des Vereins, das dafür an sein muss
     result: Callable[[Command, dict], BaseModel] | None = None  # nur beim Schreiben: Ergebnis des Commands → Ausgabe
+    # Hinweise für Assistenten (MCP `ToolAnnotations`), sie schützen nichts
+    destructive: bool = False  # überschreibt etwas oder lässt sich nicht zurücknehmen, statt nur etwas anzulegen
+    idempotent: bool = True  # dieselbe Eingabe noch einmal ändert nichts weiter; mit Vorschau gilt der Code nur einmal
 
     @property
     def writes(self) -> bool:
@@ -714,7 +717,8 @@ OPERATIONS: dict[str, Operation] = {o.name: o for o in (
     Operation("respond_to_event", "write", RespondIn, Answer, Label(
         "Für sich selbst zu- oder absagen. Kommentar und Gäste bleiben, wie sie sind.",
         "Respond to an event for oneself. Comment and guests stay as they are."), respond_to_event,
-        result=lambda cmd, r: Answer(answer=r["status"], waitlist_pos=r["waitlist_pos"])),
+        result=lambda cmd, r: Answer(answer=r["status"], waitlist_pos=r["waitlist_pos"]),
+        destructive=True),
     Operation("create_event", "write", CreateEventIn, Change, Label(
         "Termin oder Serie für den Verein oder Gruppen anlegen. Erst Vorschau, dann mit `confirm`.",
         "Create an event or series for the club or groups. Preview first, then with `confirm`."), create_event,
@@ -722,17 +726,17 @@ OPERATIONS: dict[str, Operation] = {o.name: o for o in (
     Operation("update_event", "write", UpdateEventIn, Change, Label(
         "Termin ändern; nicht genannte Angaben bleiben. Erst Vorschau, dann mit `confirm`.",
         "Change an event; anything not given stays. Preview first, then with `confirm`."), update_event,
-        show_update_event, result=_changed),
+        show_update_event, result=_changed, destructive=True),
     Operation("cancel_occurrence", "write", CancelIn, Change, Label(
         "Einen Einzeltermin mit Grund absagen. Erst Vorschau, dann mit `confirm`.",
         "Cancel a single occurrence with a reason. Preview first, then with `confirm`."), cancel_occurrence,
-        show_cancel, result=_changed),
+        show_cancel, result=_changed, destructive=True),
     Operation("create_news_draft", "write", DraftIn, Draft, Label(
         "Neuigkeit als Entwurf anlegen, sichtbar nur für die Person selbst.",
         "Create a news post as a draft, visible only to the person."), create_news_draft, module="news",
-        result=lambda cmd, r: Draft(id=cmd.target_id)),
+        result=lambda cmd, r: Draft(id=cmd.target_id), idempotent=False),
     Operation("publish_news", "publish", PublishIn, Change, Label(
         "Eigenen Entwurf veröffentlichen, nie als „Wichtig“. Erst Vorschau, dann mit `confirm`.",
         "Publish one's own draft, never as “Important”. Preview first, then with `confirm`."), publish_news,
-        show_publish, module="news", result=_changed),
+        show_publish, module="news", result=_changed, destructive=True),
 )}

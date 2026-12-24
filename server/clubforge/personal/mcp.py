@@ -48,7 +48,6 @@ from .principal import CurrentPersonal, Personal, RateLimited
 
 log = logging.getLogger("clubforge.mcp")
 MAX_BODY = 1_000_000  # wie Caddy
-READS = ("read", "people")
 
 
 # ---------------------------------------------------------------- Vor dem Protokoll
@@ -141,11 +140,11 @@ def only_post() -> Response:
 
 
 def _tool(op: Operation) -> Tool:
-    reads = op.right in READS
     return Tool(name=op.name, description=op.text.en if current_locale() == "en" else op.text.de,
                 input_schema=op.input.model_json_schema(),
                 output_schema=op.output.model_json_schema(mode="serialization"),
-                annotations=ToolAnnotations(read_only_hint=reads, open_world_hint=False))
+                annotations=ToolAnnotations(read_only_hint=not op.writes, destructive_hint=op.destructive,
+                                            idempotent_hint=op.idempotent, open_world_hint=False))
 
 
 async def _list(ctx: ServerRequestContext, params: PaginatedRequestParams | None) -> ListToolsResult:

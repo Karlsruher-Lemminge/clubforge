@@ -411,7 +411,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Anfrage; `cf_personal_login` rechnet sie aus. Neue Routen ohne Anmeldung kommen in `PUBLIC` in `test_personal_keys.py`.
 - `/mcp` (`mcp.py`) spricht über das SDK `mcp` beide Fassungen des Protokolls ohne Sitzung. Vor dem Protokoll prüft es `Origin`,
   Key, Modul, `personal_api.mcp` und Rechte; Werkzeuge entstehen aus `OPERATIONS` und laufen nur über `execute`. Ein `Problem`
-  daraus wird zum Werkzeug-Ergebnis mit `isError`, keine Werkzeug-Logik in `mcp.py`.
+  daraus wird zum Werkzeug-Ergebnis mit `isError`, keine Werkzeug-Logik in `mcp.py`. Hinweise wie `destructiveHint` stehen an der `Operation`.
 - Neue Funktion: Eintrag in `OPERATIONS` (`operations.py`), dann `scripts/personal-docs.sh` (Tabelle in `docs/programme.md`).
   Lesen läuft unter RLS **und** durch `EVENT_PUBLIC`/`NEWS_PUBLIC`: Privates steht in keiner Antwort, privat und unbekannt
   antworten gleich. Texte von Mitgliedern nur unter `content`, Namen anderer nur mit dem Recht `people`.
