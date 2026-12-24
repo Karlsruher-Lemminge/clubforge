@@ -146,8 +146,10 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
       await page.goto(authorizeUrl(local6));
       await expect(page.locator('#oauth-facts')).toContainText('[::1]');
       const arrived = new Promise<string>((done) => six.on('request', (req) => req.url?.startsWith('/callback?') && done(req.url)));
-      await page.locator('#oauth-allow').click();
+      // Doppelklick: Die Seite gibt nur einen Code, der zweite Klick führt trotzdem ans Ziel statt auf „nur einmal“
+      await page.locator('#oauth-allow').click({ clickCount: 2, delay: 60 });
       expect(await arrived).toContain('code=');
+      await expect(page).toHaveURL(/^http:\/\/\[::1\]/);
     } finally {
       six.close();
     }
