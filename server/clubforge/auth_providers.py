@@ -299,11 +299,18 @@ def my_identities(p: CurrentPrincipal) -> dict:
 def keeps_login(member: str, gone: str) -> str:
     """SQL-Bedingung: Kommt `member` (Ausdruck) ohne die Zuordnungen `gone` (Bedingung über `i`) noch hinein? Über eine
     andere, deren Weg gerade nutzbar ist, oder über den Link per Mail; der geht nur an eine zugelassene Adresse, die
-    kein anderes Mitglied hat. Parameter: `login_ways()`."""
+    kein anderes Mitglied hat. Mit App-Sperre geht gerade keiner; dann zählt, ob er nach dem Entsperren ginge (das
+    fragen nur Admins, die alle Adressen sehen). Parameter: `login_ways()`."""
     return f"""(EXISTS (SELECT 1 FROM member_identity i WHERE i.member_id = {member} AND NOT ({gone})
-                          AND i.provider = ANY(:ways))
+                          AND i.provider = ANY(CAST(:ways AS text[])))
                 OR (:mail AND EXISTS (SELECT 1 FROM member_email e WHERE e.member_id = {member}
-                          AND cf_email_login_member(e.email_normalized, CAST(:sources AS text[])) = {member})))"""
+                          AND (cf_email_login_member(e.email_normalized, CAST(:sources AS text[])) = {member}
+                               OR (CAST(:sources AS text[]) IS NULL OR e.source = ANY(CAST(:sources AS text[])))
+                                  AND EXISTS (SELECT 1 FROM member b
+                                              WHERE b.id = {member} AND b.app_blocked_at IS NOT NULL)
+                                  AND NOT EXISTS (SELECT 1 FROM member_email o JOIN member x ON x.id = o.member_id
+                                                  WHERE o.email_normalized = e.email_normalized
+                                                    AND x.id <> {member} AND x.status = 'active')))))"""
 
 
 def login_ways() -> dict:
