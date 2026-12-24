@@ -11,7 +11,8 @@ stimmt zu, und `token` tauscht den Einmal-Code gegen ein Paar Token.
   der Port frei (RFC 8252 § 7.3), und nur mit eigenem Schalter: Dort kann jedes Programm zuhören.
 - Fehler an Programm oder Rückleitung zeigt clubforge selbst. Eine Weiterleitung wäre genau dann offen für alle.
 - Token sind Zufall und gelten nur an `/mcp`, nie an der übrigen API: Mit den signierten Token der App haben sie nichts
-  gemein. Zugang 1 Stunde, Erneuerung 90 Tage und einmal; ein zweiter Gebrauch beendet die Verbindung.
+  gemein. Zugang 1 Stunde, Erneuerung 90 Tage und einmal; ein zweiter Gebrauch beendet die Verbindung. Einzige
+  Ausnahme: 30 Sekunden Nachsicht für eine verlorene Antwort (`cf_oauth_refresh`).
 - Zustimmen verlangt eine frische Anmeldung wie ein neuer Key (`auth.login_age`), beim Öffnen und beim Bestätigen.
 - Schaltet der Verein Modul oder MCP ab, ruht die Verbindung nur. Nimmt er den Server des Assistenten aus der Liste oder
   schaltet er Programme auf dem eigenen Gerät ab, endet sie (`club_config.end_unlisted`)."""

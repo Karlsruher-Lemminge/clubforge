@@ -30,7 +30,7 @@ from mcp.shared.auth import OAuthClientMetadata
 from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import auth, club_config, db, lifecycle, main, netguard
+from clubforge import auth, club_admin, club_config, db, lifecycle, main, netguard
 from clubforge.auth import create_session
 from clubforge.config import settings
 from clubforge.ids import uuid7
@@ -1009,7 +1009,7 @@ def test_ending_all_sessions_ends_the_connections(client, owner, api_engine, sit
         c.execute(text("SELECT cf_oauth_end(:m)"), {"m": paula})
 
 
-ENDS = {"club_admin": "UPDATE session SET revoked_at = now(), revoked_reason = 'admin' WHERE member_id = :m",
+ENDS = {"club_admin": None,  # „Alle Sitzungen beenden“
         "member_inactive": "UPDATE member SET status = 'inactive' WHERE id = :m",
         "app_blocked": "UPDATE member SET app_blocked_at = now() WHERE id = :m",
         "app_deletion": "UPDATE member SET app_deletion_at = now() WHERE id = :m"}
@@ -1018,10 +1018,11 @@ STEPS = {"code": "INSERT INTO oauth_code", "connect": "cf_oauth_connect(", "refr
 
 def end_account(owner, paula, reason: str, before_commit=lambda: None) -> None:
     with owner.begin() as c:
-        c.execute(text(ENDS[reason]), {"m": paula})
-        if reason == "club_admin":  # wie club_admin.member_end_sessions
+        if ENDS[reason]:
+            c.execute(text(ENDS[reason]), {"m": paula})
+        else:
             c.execute(text("SELECT set_config('app.member_id', :a, true)"), {"a": str(ADA)})
-            c.execute(text("SELECT cf_oauth_end(:m)"), {"m": paula})
+            club_admin.member_end_sessions(c, ADA, club_admin.EndSessions(member_id=paula))
         before_commit()
 
 
