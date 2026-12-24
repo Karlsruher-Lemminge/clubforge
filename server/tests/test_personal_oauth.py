@@ -402,7 +402,11 @@ def test_a_code_used_twice_ends_the_connection(client, owner, site, paula):
     assert names(client, raw) == READ
     assert error(b.redeem(site, code)) == (400, "invalid_grant")
     assert problem(post(client, raw, "tools/list")) == (401, "token_revoked")
-    assert connection(owner, paula)[0].revoked_reason == "token_reuse"
+    c, = connection(owner, paula)
+    assert c.revoked_reason == "token_reuse"
+    assert error(b.redeem(site, code)) == (400, "invalid_grant")  # beendet wird nur einmal
+    assert q(owner, "SELECT actor_id, before FROM audit_log WHERE action = 'assistant.reuse' AND target_id = :i",
+             i=c.id) == [(None, {"name": "Testassistent", "member_id": str(paula)})]
 
 
 def test_a_code_at_the_same_time_connects_once(owner, site, paula):
@@ -457,9 +461,9 @@ def test_own_device_needs_its_switch_and_any_port_will_do(client, owner, site, c
     for bad in ("http://localhost:53682/anders", "http://localhost:99999/callback",
                 "http://localhost.boese.example/callback",
                 "http://localhost:1@boese.example.org/callback", "http://localhost:1\\@boese.example.org/callback",
-                "https://localhost/callback", "http://127.0.0.2:1/callback", "http://localhost:1/callback#x",
-                "http://localhost:1/callback\n"):
+                "https://localhost/callback", "http://127.0.0.2:1/callback", "http://localhost:1/callback#x"):
         stays(b.ask(site, redirect_uri=bad), 400, "Verbindung abgelehnt")
+    stays(b.ask(site, redirect_uri=local + "\n"), 400, "unvollständig oder ungültig")
     t = b.connect(site, redirect_uri=local)
     assert names(client, t["access_token"]) == READ
     b.connect(site, redirect_uri="http://127.0.0.1:9/callback")
@@ -980,7 +984,7 @@ def test_only_hashes_are_stored(owner, site, paula):
 def test_leaving_while_the_code_is_redeemed(owner, api_engine, site, paula):
     code = Browser(paula).code(site)
     take = "SELECT code_id FROM cf_oauth_take_code(:h)"
-    connect = "SELECT * FROM cf_oauth_connect(:c, :i, 'a', 'r', '1h', '1h')"
+    connect = "SELECT * FROM cf_oauth_connect(:c, :i, 'a', 'r', '1h', '1h', 10)"
     with api_engine.begin() as c:
         cid = c.execute(text(take), {"h": token_hash(code)}).scalar_one()
     update(owner, "UPDATE member SET status = 'inactive' WHERE id = :m", m=paula)
@@ -1119,6 +1123,51 @@ def test_disconnecting(client, owner, site, paula):
     assert app(client, paula, "GET", ME).json()["connections"] == []
     log = q(owner, "SELECT action, actor_id FROM audit_log WHERE target_id = :i ORDER BY at", i=two.id)
     assert log == [("assistant.connect", paula), ("assistant.disconnect", ADA)]
+
+
+def test_a_removed_redirect_server_counts_everywhere(client, site, config, paula):
+    """Der Assistent selbst bleibt zugelassen, nur der Server, an den es zurückgeht, nicht mehr"""
+    b = Browser(paula)
+    t, code, page = b.connect(site), b.code(site), b.ask(site)
+    config(assistants=["127.0.0.1"])  # an der Verwaltung vorbei: Nichts davon ist beendet
+    stays(b.ask(site), 400, "Verbindung abgelehnt")
+    stays(b.decide(page), 400, "Verbindung abgelehnt")
+    stays(b.decide(page, decision="deny"), 400, "Verbindung abgelehnt")
+    assert error(b.redeem(site, code)) == (400, "unauthorized_client")
+    assert problem(post(client, t["access_token"], "tools/list")) == (403, "assistant_not_allowed")
+    assert error(b.refresh(site, t["refresh_token"])) == (400, "invalid_grant")
+
+
+def test_a_redirect_server_removed_while_someone_consents(owner, site, paula):
+    b = Browser(paula)
+    page = b.ask(site)
+    with ThreadPoolExecutor(1) as pool:
+        with owner.begin() as c:
+            club_config.lock_assistants(c, shared=False)
+            waits = pool.submit(b.decide, page)
+            time.sleep(1)
+            assert not waits.done()
+            c.execute(text("""UPDATE club_setting SET value = '{"assistants": ["127.0.0.1"]}'
+                              WHERE key = 'personal_api'"""))
+        stays(waits.result(10), 400, "Verbindung abgelehnt")
+
+
+def test_both_rules_agree(owner):
+    """`_check_allowed` lässt zu, `cf_oauth_listed` beendet"""
+    hosts = ["a.example.org", "b.example.org", "localhost", "127.0.0.1", "::1"]
+    for listed in ([], ["a.example.org"], ["a.example.org", "b.example.org"], ["b.example.org", "localhost"]):
+        for local in (False, True):
+            cfg = {"personal_api": {"assistants": listed, "local_assistants": local}}
+            for host in hosts[:3]:
+                for back_ in hosts:
+                    try:
+                        oauth._check_allowed(cfg, host, back_)
+                        mine = True
+                    except oauth.Refused:
+                        mine = False
+                    theirs = q(owner, "SELECT cf_oauth_listed(:c, :b, :h, :l)", c=f"https://{host}/c.json", b=back_,
+                               h=listed, l=local)[0][0]
+                    assert mine is theirs, (listed, local, host, back_)
 
 
 def test_switches_only_pause(client, site, config, paula):
@@ -1339,13 +1388,143 @@ def test_limits(site, paula, monkeypatch):
     assert got == [400, 400, 429, 429]
 
 
-def test_ten_connections_at_most(owner, site, paula):
+def test_wrong_guesses_do_not_stop_the_others(owner, site, paula, monkeypatch):
+    """Hinter der Adresse eines Anbieters stehen viele Personen"""
     b = Browser(paula)
-    b.connect(site)
+    t, code = b.connect(site), b.code(site)
+    few(monkeypatch, "oauth_denied", 2)
+    assert [b.redeem(site, "geraten").status_code for _ in range(5)] == [400, 400, 429, 429, 429]
+    assert b.refresh(site, t["refresh_token"]).status_code == 200
+    assert b.redeem(site, code).status_code == 200
+    r = b.token(grant_type="password")
+    assert error(r) == (429, "temporarily_unavailable") and int(r.headers["retry-after"]) > 0
+    # Gebremstes schreibt nichts mehr
+    assert q(owner, "SELECT count(*) FROM login_attempt WHERE kind = 'oauth_denied'") == [(2,)]
+
+
+@pytest.mark.parametrize("bad", ["\x00", "\x1f", "\x7f", "\n", "ü", "\ud7ff", "\uffff", "%00", "'"])
+def test_strange_characters_are_no_server_error(site, paula, bad):
+    b = Browser(paula)
+    t = b.connect(site)
+    code = b.code(site)
+    for field in ("grant_type", "client_id", "code", "redirect_uri", "code_verifier", "resource", "sonst"):
+        r = b.token(**{"grant_type": "authorization_code", "code": code + "x", "client_id": site.id,
+                       "redirect_uri": CALLBACK, "code_verifier": VERIFIER, "resource": RESOURCE, field: site.id + bad})
+        assert r.status_code == 400, (field, r.text)
+    for field in ("client_id", "refresh_token", "resource"):
+        r = b.token(**{"grant_type": "refresh_token", "refresh_token": t["refresh_token"] + "x", "client_id": site.id,
+                       field: site.id + bad})
+        assert r.status_code == 400, (field, r.text)
+    for field in ("response_type", "client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method",
+                  "resource", "scope", "sonst"):
+        r = b.ask(site, **{field: site.id + bad})
+        assert r.status_code < 500 or (field, r.status_code) == ("client_id", 502), (field, r.status_code)
+    page = b.ask(site)
+    for form in ({"sealed": bad}, {"rights": (bad,)}, {"decision": bad}):
+        assert b.decide(page, **form).status_code < 500
+    document(site, client_name=f"Test{bad}")
+    oauth._cache.clear()
+    assert b.ask(site).status_code in (200, 502)
+    assert b.refresh(site, t["refresh_token"]).status_code == 200
+
+
+def more(owner, paula, n: int) -> None:
     update(owner, """INSERT INTO oauth_connection (id, member_id, client_id, client_name, redirect_host, rights,
                                                    resource, expires_at)
                      SELECT gen_random_uuid(), member_id, client_id, client_name, redirect_host, rights, resource,
-                            expires_at FROM oauth_connection, generate_series(1, 9) WHERE member_id = :m""", m=paula)
+                            expires_at FROM (SELECT * FROM oauth_connection WHERE member_id = :m LIMIT 1) c,
+                            generate_series(1, :n)""", m=paula, n=n)
+
+
+def test_a_consent_page_connects_once(owner, site, paula):
+    b = Browser(paula)
+    page = b.ask(site)
+    codes = {back(b.decide(page))["code"] for _ in range(3)}  # Doppelklick: derselbe Code
+    assert len(codes) == 1 and len(q(owner, "SELECT 1 FROM oauth_code WHERE member_id = :m", m=paula)) == 1
+    stays(b.decide(page, ("read", "write")), 409, "nur einmal")
+    assert b.redeem(site, codes.pop()).status_code == 200
+    stays(b.decide(page), 409, "nur einmal")
+    # auch wenn die Seite mit einem Hinweis wiederkam
+    page = b.ask(site)
+    again = b.decide(page, ())
+    assert again.status_code == 422
+    assert back(b.decide(again))["code"] == back(b.decide(page))["code"]
+
+
+def test_open_codes_count_too(owner, site, paula):
+    b = Browser(paula)
+    b.connect(site)
+    more(owner, paula, 7)
+    pages = [b.ask(site) for _ in range(4)]
+    codes = [back(b.decide(p))["code"] for p in pages[:2]]
+    stays(b.decide(pages[2]), 409, "Zu viele Verbindungen")
+    assert [b.redeem(site, c).status_code for c in codes] == [200, 200]
+    stays(b.decide(pages[2]), 409, "Zu viele Verbindungen")
+    assert len(connection(owner, paula)) == 10
+
+
+def test_the_tenth_connection_at_the_same_time(owner, api_engine, site, paula):
+    """Zwei Codes sind angenommen, aber nur noch ein Platz ist frei"""
+    b = Browser(paula)
+    b.connect(site)
+    codes = [b.code(site), b.code(site)]
+    more(owner, paula, 8)
+    connect = "SELECT * FROM cf_oauth_connect(:c, :i, :a, :r, '1h', '1h', 10)"
+
+    def values(code: str) -> dict:
+        with api_engine.begin() as c:
+            cid = c.execute(text("SELECT code_id FROM cf_oauth_take_code(:h)"), {"h": token_hash(code)}).scalar_one()
+        return {"c": cid, "i": uuid7(), "a": code + "a", "r": code + "r"}
+
+    def second(v: dict) -> list:
+        with api_engine.begin() as c:
+            return c.execute(text(connect), v).all()
+
+    one, two = map(values, codes)
+    with ThreadPoolExecutor(1) as pool:
+        with api_engine.begin() as c:
+            assert len(c.execute(text(connect), one).all()) == 1
+            waits = pool.submit(second, two)
+            time.sleep(1)
+            assert not waits.done()
+        assert waits.result(20) == []
+    assert len(connection(owner, paula)) == 10
+
+
+@pytest.mark.parametrize("ending", ["cf_oauth_end(:m)", "cf_oauth_end_unlisted('{}', false)"])
+def test_two_ways_to_end_do_not_deadlock(owner, site, paula, ending):
+    """Ein Dritter hält die Verbindung fest; dahinter stellen sich beide an"""
+    b = Browser(paula)
+    b.connect(site)
+    b.code(site)
+
+    def leave() -> None:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :m"), {"m": paula})
+
+    def end() -> None:
+        with owner.begin() as c:
+            c.execute(text("SELECT set_config('app.member_id', :a, true)"), {"a": str(ADA)})
+            c.execute(text(f"SELECT {ending}"), {"m": paula} if ":m" in ending else {})
+
+    with ThreadPoolExecutor(2) as pool:
+        with owner.begin() as c:
+            c.execute(text("SELECT 1 FROM oauth_connection WHERE member_id = :m FOR UPDATE"), {"m": paula})
+            first = pool.submit(leave)
+            time.sleep(0.7)
+            then = pool.submit(end)
+            time.sleep(0.7)
+            assert not first.done() and not then.done()
+        first.result(20)
+        then.result(20)
+    assert connection(owner, paula)[0].revoked_at and q(owner, "SELECT 1 FROM oauth_code WHERE member_id = :m "
+                                                               "AND connection_id IS NULL", m=paula) == []
+
+
+def test_ten_connections_at_most(owner, site, paula):
+    b = Browser(paula)
+    b.connect(site)
+    more(owner, paula, 9)
     page = b.ask(site)
     stays(b.decide(page), 409, "Zu viele Verbindungen")
     update(owner, """UPDATE oauth_connection SET revoked_at = now(), revoked_reason = 'self' WHERE id =
@@ -1426,8 +1605,8 @@ def test_downgrade(empty_db):
                     "oauth" in c.execute("SELECT prosrc FROM pg_proc WHERE proname = 'cf_trg_member_end_keys'")
                     .fetchone()[0])
 
-        assert state() == (True, 8, True)
+        assert state() == (True, 10, True)
         alembic(name, "downgrade", "0057")
         assert state() == (False, 0, False)
         alembic(name, "upgrade", "0062")
-        assert state() == (True, 8, True)
+        assert state() == (True, 10, True)

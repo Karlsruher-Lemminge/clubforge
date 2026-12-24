@@ -127,7 +127,7 @@ API_MAY_EXECUTE = {
     "cf_hold_account(uuid)",
     "cf_personal_login(text)", "cf_oauth_login(text,text)", "cf_oauth_take_code(text)", "cf_oauth_end(uuid)",
     "cf_oauth_end_unlisted(text[],boolean)",
-    "cf_oauth_connect(uuid,uuid,text,text,interval,interval)",
+    "cf_oauth_connect(uuid,uuid,text,text,interval,interval,integer)", "cf_oauth_room(uuid,text[],integer)",
     "cf_oauth_refresh(text,text,text,text,text,interval,interval)",
 }
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)

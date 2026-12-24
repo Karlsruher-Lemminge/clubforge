@@ -56,6 +56,10 @@
     "title": "Zu viele Versuche",
     "body": "Warte ein paar Minuten und starte die Verbindung dann beim Assistenten neu."
   },
+  "used": {
+    "title": "Schon bestätigt",
+    "body": "Diese Seite gilt nur einmal, und du hast hier schon zugestimmt. Hat es beim Assistenten nicht geklappt, starte die Verbindung dort neu."
+  },
   "too_many": {
     "title": "Zu viele Verbindungen",
     "body": "Du hast schon 10 Assistenten verbunden. Trenne unter Ich › Zugriff für Programme zuerst einen, den du nicht mehr brauchst."

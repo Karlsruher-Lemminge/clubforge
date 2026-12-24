@@ -56,6 +56,10 @@
     "title": "Too many attempts",
     "body": "Wait a few minutes, then start the connection from the assistant again."
   },
+  "used": {
+    "title": "Already confirmed",
+    "body": "This page works only once, and you have already agreed here. If it did not work at the assistant, start the connection there again."
+  },
   "too_many": {
     "title": "Too many connections",
     "body": "You have already connected 10 assistants. First disconnect one you no longer need under Me › Access for programs."

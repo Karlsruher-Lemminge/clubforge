@@ -8,6 +8,8 @@
   Ablauf stehen, sonst fiele ein zweiter Gebrauch nicht auf. Die API kommt an die Tabelle nur über die Funktionen hier.
 - Austritt, App-Sperre und gelöschtes App-Konto beenden Verbindungen im selben Trigger wie Keys (0057).
 - Nichts davon geht in den Sync.
+- Gesperrt wird überall in dieser Reihenfolge, sonst verklemmt sich etwas: Liste der Server
+  (`club_config.lock_assistants`), Person (`cf_oauth_person`), `member`, `session`, Codes, Verbindungen, Token.
 
 Revision ID: 0062
 """
@@ -92,10 +94,41 @@ $$
 $$;
 REVOKE ALL ON FUNCTION cf_oauth_alive(uuid) FROM PUBLIC, cf_api, cf_worker;
 
+-- Hält auseinander, was die Zahl der Verbindungen einer Person ändert. Die Zeile in `member` taugt dafür nicht: Zwei
+-- Einlösungen halten sie gleichzeitig (FOR SHARE).
+CREATE FUNCTION cf_oauth_person(p_member uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT pg_advisory_xact_lock(hashtextextended('cf_oauth_person:' || p_member, 0))
+$$;
+REVOKE ALL ON FUNCTION cf_oauth_person(uuid) FROM PUBLIC, cf_api, cf_worker;
+
+-- Vor dem Code einer Zustimmung: Jede Seite gibt höchstens einen (`oauth_code.id`), offene zählen zur Grenze. `again`
+-- heißt Doppelklick, der Code ist noch derselbe.
+CREATE FUNCTION cf_oauth_room(p_page uuid, p_rights text[], p_max integer) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE o oauth_code; n integer;
+BEGIN
+  PERFORM cf_oauth_person(cf_member());
+  SELECT * INTO o FROM oauth_code WHERE id = p_page;
+  IF FOUND THEN
+    RETURN CASE WHEN o.member_id = cf_member() AND o.rights = p_rights AND o.used_at IS NULL AND o.expires_at > now()
+                THEN 'again' ELSE 'used' END;
+  END IF;
+  SELECT (SELECT count(*) FROM oauth_connection WHERE member_id = cf_member() AND revoked_at IS NULL
+            AND expires_at > now())
+       + (SELECT count(*) FROM oauth_code WHERE member_id = cf_member() AND used_at IS NULL AND expires_at > now())
+    INTO n;
+  RETURN CASE WHEN n >= p_max THEN 'full' ELSE 'ok' END;
+END
+$$;
+
 -- Code einlösen, erster Schritt: verbraucht ihn in jedem Fall. `ok` heißt nur frisch; Programm, Rückleitung und PKCE
--- vergleicht die API. Ohne Zeile gibt es den Code nicht.
+-- vergleicht die API. Ohne Zeile gibt es den Code nicht. `ended` ist die Verbindung, die ein zweiter Gebrauch beendet.
 CREATE FUNCTION cf_oauth_take_code(p_hash text)
-RETURNS TABLE (code_id uuid, state text, client_id text, redirect_uri text, challenge text, resource text)
+RETURNS TABLE (code_id uuid, state text, client_id text, redirect_uri text, challenge text, resource text,
+               ended uuid, member_id uuid, client_name text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
 DECLARE c oauth_code;
@@ -103,11 +136,11 @@ BEGIN
   SELECT * INTO c FROM oauth_code o WHERE o.code_hash = p_hash FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
   code_id := c.id; client_id := c.client_id; redirect_uri := c.redirect_uri; challenge := c.challenge;
-  resource := c.resource;
+  resource := c.resource; member_id := c.member_id; client_name := c.client_name;
   state := CASE WHEN c.used_at IS NOT NULL THEN 'reused' WHEN c.expires_at <= now() THEN 'expired' ELSE 'ok' END;
   IF state = 'reused' THEN
     UPDATE oauth_connection o SET revoked_at = now(), revoked_reason = 'token_reuse'
-      WHERE o.id = c.connection_id AND o.revoked_at IS NULL;
+      WHERE o.id = c.connection_id AND o.revoked_at IS NULL RETURNING o.id INTO ended;
   ELSE
     UPDATE oauth_code o SET used_at = now() WHERE o.id = c.id;
   END IF;
@@ -115,20 +148,26 @@ BEGIN
 END
 $$;
 
--- Zweiter Schritt: Verbindung mit ihrem ersten Paar Token. Ohne Zeile ist die Person inzwischen draußen.
+-- Zweiter Schritt: Verbindung mit ihrem ersten Paar Token. Ohne Zeile ist die Person inzwischen draußen oder hat schon
+-- so viele Verbindungen, wie sie darf.
 CREATE FUNCTION cf_oauth_connect(p_code uuid, p_connection uuid, p_access text, p_refresh text, p_access_ttl interval,
-                                 p_refresh_ttl interval)
+                                 p_refresh_ttl interval, p_max integer)
 RETURNS TABLE (member_id uuid, client_name text, rights text[])
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
-DECLARE c oauth_code;
+DECLARE c oauth_code; who uuid;
 BEGIN
+  SELECT o.member_id INTO who FROM oauth_code o WHERE o.id = p_code;
+  IF NOT FOUND THEN RETURN; END IF;
+  PERFORM cf_oauth_person(who);
+  -- ein Austritt im selben Augenblick wartet oder ist schon zu sehen: Sein Trigger soll keine Verbindung verpassen
+  PERFORM 1 FROM member m WHERE m.id = who FOR SHARE;
+  IF NOT cf_oauth_alive(who) THEN RETURN; END IF;
   SELECT * INTO c FROM oauth_code o WHERE o.id = p_code AND o.used_at IS NOT NULL AND o.connection_id IS NULL
     FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
-  -- ein Austritt im selben Augenblick wartet oder ist schon zu sehen: Sein Trigger soll keine Verbindung verpassen
-  PERFORM 1 FROM member m WHERE m.id = c.member_id FOR SHARE;
-  IF NOT cf_oauth_alive(c.member_id) THEN RETURN; END IF;
+  IF (SELECT count(*) FROM oauth_connection o WHERE o.member_id = who AND o.revoked_at IS NULL
+        AND o.expires_at > now()) >= p_max THEN RETURN; END IF;
   INSERT INTO oauth_connection (id, member_id, client_id, client_name, redirect_host, rights, resource, expires_at)
     VALUES (p_connection, c.member_id, c.client_id, c.client_name, c.redirect_host, c.rights, c.resource,
             now() + p_refresh_ttl);
@@ -256,12 +295,12 @@ $$;
 
 GRANTS = """
 REVOKE ALL ON FUNCTION cf_oauth_take_code(text), cf_oauth_login(text, text), cf_oauth_end(uuid),
-  cf_oauth_end_unlisted(text[], boolean),
-  cf_oauth_connect(uuid, uuid, text, text, interval, interval),
+  cf_oauth_end_unlisted(text[], boolean), cf_oauth_room(uuid, text[], integer),
+  cf_oauth_connect(uuid, uuid, text, text, interval, interval, integer),
   cf_oauth_refresh(text, text, text, text, text, interval, interval) FROM PUBLIC, cf_api, cf_worker;
 GRANT EXECUTE ON FUNCTION cf_oauth_take_code(text), cf_oauth_login(text, text), cf_oauth_end(uuid),
-  cf_oauth_end_unlisted(text[], boolean),
-  cf_oauth_connect(uuid, uuid, text, text, interval, interval),
+  cf_oauth_end_unlisted(text[], boolean), cf_oauth_room(uuid, text[], integer),
+  cf_oauth_connect(uuid, uuid, text, text, interval, interval, integer),
   cf_oauth_refresh(text, text, text, text, text, interval, interval) TO cf_api;
 """
 
@@ -280,12 +319,12 @@ END
 $$;
 """
 ALSO_OAUTH = """
+  -- eine Zustimmung von davor wird auch nach einer Rückkehr nicht mehr zur Verbindung
+  DELETE FROM oauth_code WHERE member_id = NEW.id AND connection_id IS NULL;
   UPDATE oauth_connection SET revoked_at = now(), revoked_reason = CASE
       WHEN NEW.status <> 'active' THEN 'member_inactive'
       WHEN NEW.app_blocked_at IS NOT NULL THEN 'app_blocked' ELSE 'app_deletion' END
-  WHERE member_id = NEW.id AND revoked_at IS NULL;
-  -- eine Zustimmung von davor wird auch nach einer Rückkehr nicht mehr zur Verbindung
-  DELETE FROM oauth_code WHERE member_id = NEW.id AND used_at IS NULL;"""
+  WHERE member_id = NEW.id AND revoked_at IS NULL;"""
 
 
 def upgrade() -> None:
@@ -303,8 +342,10 @@ DROP FUNCTION cf_oauth_listed(text, text, text[], boolean);
 DROP FUNCTION cf_oauth_end(uuid);
 DROP FUNCTION cf_oauth_login(text, text);
 DROP FUNCTION cf_oauth_refresh(text, text, text, text, text, interval, interval);
-DROP FUNCTION cf_oauth_connect(uuid, uuid, text, text, interval, interval);
+DROP FUNCTION cf_oauth_connect(uuid, uuid, text, text, interval, interval, integer);
 DROP FUNCTION cf_oauth_take_code(text);
+DROP FUNCTION cf_oauth_room(uuid, text[], integer);
+DROP FUNCTION cf_oauth_person(uuid);
 DROP FUNCTION cf_oauth_alive(uuid);
 DROP TABLE oauth_token;
 DROP TABLE oauth_code;

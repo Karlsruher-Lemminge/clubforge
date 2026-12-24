@@ -446,12 +446,13 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     out["personal_keys"] = conn.execute(text("""DELETE FROM personal_key
                                                 WHERE least(coalesce(revoked_at, 'infinity'), expires_at) < :t"""),
                                         {"t": now - timedelta(days=90)}).rowcount
+    # erst Codes, dann Verbindungen: Reihenfolge der Sperren aus Migration 0062
+    conn.execute(text("DELETE FROM oauth_code WHERE expires_at < :t"), {"t": now - timedelta(days=1)})
     out["oauth_connections"] = conn.execute(text("""DELETE FROM oauth_connection
                                                     WHERE least(coalesce(revoked_at, 'infinity'), expires_at) < :t"""),
                                             {"t": now - timedelta(days=90)}).rowcount
     # Verbrauchte Erneuerungstoken bleiben bis zu ihrem Ablauf: Nur so fällt ein zweiter Gebrauch auf
     conn.execute(text("DELETE FROM oauth_token WHERE expires_at < :t"), {"t": now})
-    conn.execute(text("DELETE FROM oauth_code WHERE expires_at < :t"), {"t": now - timedelta(days=1)})
     # so lange erkennt der Server eine wiederholte Änderung (`request_id`), wie die Antwort im `command_log`
     out["personal_changes"] = conn.execute(text("DELETE FROM personal_change WHERE created_at < :t"),
                                            {"t": now - timedelta(days=30)}).rowcount

@@ -214,43 +214,43 @@ def load_client(client_id: str) -> Client:
     return client
 
 
-@dataclass(frozen=True)
-class Back:
-    """Geprüfte Rückleitung"""
-
-    uri: str
-    host: str
-    local: bool
-
-    @property
-    def origin(self) -> str:
-        u = urlsplit(self.uri)
-        return f"{u.scheme}://{u.netloc}"
-
-
-def redirect_target(uri: str, client: Client, allowed: tuple[str, ...]) -> Back:
+def check_redirect(uri: str, client: Client) -> None:
+    """Steht die Rückleitung so in den Angaben des Assistenten? Ob der Verein sie zulässt, sagt `_check_allowed`."""
     if m := _LOCAL.fullmatch(uri):
         for listed in client.redirect_uris:
             known = _LOCAL.fullmatch(listed)
             if known and known.group(1, 3) == m.group(1, 3) and int(m.group(2) or 80) < 65536:
-                return Back(uri, m.group(1), True)
-    elif (m := _HTTPS.fullmatch(uri)) and uri in client.redirect_uris and m.group(1) in {client.host, *allowed}:
-        return Back(uri, m.group(1), False)
+                return
+    elif _HTTPS.fullmatch(uri) and uri in client.redirect_uris:
+        return
     raise Refused("redirect")
 
 
-def _check_allowed(cfg: dict[str, dict], host: str, local: bool = False) -> None:
-    if host not in club_config.assistants(cfg):
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def _check_allowed(cfg: dict[str, dict], host: str, back: str | None = None) -> None:
+    """Was der Verein zulässt: den Server, der für den Assistenten bürgt, und den, an den es zurückgeht (`back`, sobald
+    er feststeht). Dieselbe Regel hat `cf_oauth_listed` (Migration 0062) für das Beenden; ein Test vergleicht beide."""
+    listed = club_config.assistants(cfg)
+    if host not in listed:
         raise Refused("not_listed", 403, host=host)
-    if local and not club_config.local_assistants(cfg):
-        raise Refused("local_off", 403)
+    if back in LOCAL_HOSTS:
+        if not club_config.local_assistants(cfg):
+            raise Refused("local_off", 403)
+    elif back is not None and back not in (host, *listed):
+        raise Refused("redirect")
+
+
+def _back_host(uri: str) -> str:
+    return urlsplit(uri).hostname or ""
 
 
 def _still_allowed(conn: Connection, host: str, redirect_uri: str) -> None:
     """Vor dem Schreiben noch einmal, abgestimmt mit einer gleichzeitigen Änderung der Liste: Was danach entsteht, hätte
     `end_unlisted` verpasst."""
     club_config.lock_assistants(conn, shared=True)
-    _check_allowed(club_config.load(conn), host, bool(_LOCAL.fullmatch(redirect_uri)))
+    _check_allowed(club_config.load(conn), host, _back_host(redirect_uri))
 
 
 # ---------------------------------------------------------------- Zustimmung
@@ -298,7 +298,8 @@ def _single(query: str, limit: int) -> dict[str, str]:
         raise ValueError
     pairs = parse_qsl(query, keep_blank_values=True, max_num_fields=40)
     out = dict(pairs)
-    if len(out) != len(pairs):
+    # Steuerzeichen erlaubt kein Feld (RFC 6749 Anhang A), ein Nullzeichen nähme die Datenbank nicht
+    if len(out) != len(pairs) or any(re.search(r"[\x00-\x1f\x7f]", x) for pair in pairs for x in pair):
         raise ValueError
     return out
 
@@ -312,7 +313,8 @@ def _box() -> Fernet:
 
 
 def _consent(request: Request, p: auth.Principal, asked: Asked, *, hint: str = "", picked: tuple[str, ...] = ("read",),
-             since: float | None = None) -> Response:
+             seen: dict | None = None) -> Response:
+    """`seen`: Die Seite kommt mit einem Hinweis wieder; Zeitpunkt und Kennung bleiben."""
     loc = request_locale(request)
     with tx(p.member_id) as conn:
         cfg = club_config.load(conn)
@@ -326,8 +328,9 @@ def _consent(request: Request, p: auth.Principal, asked: Asked, *, hint: str = "
     target_ = "http:" if u.hostname == "::1" else f"{u.scheme}://{u.netloc}"
     words = {"events": club_config.term("event", cfg, locale=loc).other,
              "groups": club_config.term("group", cfg, locale=loc).other}
-    sealed = _box().encrypt(json.dumps({"m": str(p.member_id), "s": str(p.session_id), "at": since or time.time(),
-                                        "q": asked.__dict__}).encode()).decode()
+    sealed = _box().encrypt(json.dumps({
+        "m": str(p.member_id), "s": str(p.session_id), "at": time.time(), "id": str(uuid7()), **(seen or {}),
+        "q": asked.__dict__}).encode()).decode()
 
     def say_(key: str, **values: str) -> str:
         return tr(loc, f"oauth_page.consent.{key}", "", **values)
@@ -384,21 +387,22 @@ def _authorize(request: Request) -> Response:
     if limited:
         raise Refused("too_often", 429)
     client = load_client(a["client_id"])
-    back = redirect_target(a.get("redirect_uri", ""), client, club_config.assistants(cfg))
-    _check_allowed(cfg, host, back.local)
+    back = a.get("redirect_uri", "")
+    check_redirect(back, client)
+    _check_allowed(cfg, host, _back_host(back))
     # Ab hier sind Programm und Rückleitung geprüft: Fehler erfährt der Assistent
     state = a.get("state", "")
     if a.get("response_type") != "code":
-        return _go(back.uri, error="unsupported_response_type", state=state)
+        return _go(back, error="unsupported_response_type", state=state)
     if a.get("code_challenge_method") != "S256" or not re.fullmatch(r"[A-Za-z0-9_-]{43}", a.get("code_challenge", "")):
-        return _go(back.uri, error="invalid_request", error_description="PKCE with S256 is required", state=state)
+        return _go(back, error="invalid_request", error_description="PKCE with S256 is required", state=state)
     if a.get("resource") != resource():
-        return _go(back.uri, error="invalid_target", state=state)
+        return _go(back, error="invalid_target", state=state)
     wanted = a.get("scope", "").split()
     rights = tuple(r for r in RIGHTS if not wanted or r in wanted)  # ohne Angabe alles zur Auswahl
     if not rights:
-        return _go(back.uri, error="invalid_scope", state=state)
-    return _consent(request, p, Asked(client.id, client.name, client.host, back.uri, state, a["code_challenge"],
+        return _go(back, error="invalid_scope", state=state)
+    return _consent(request, p, Asked(client.id, client.name, client.host, back, state, a["code_challenge"],
                                       rights))
 
 
@@ -455,16 +459,23 @@ def _decide(request: Request, body: str) -> Response:
         cfg = available(conn)
     if cfg is None:
         raise Refused("off", 404)
-    _check_allowed(cfg, asked.client_host, bool(_LOCAL.fullmatch(asked.redirect_uri)))
+    _check_allowed(cfg, asked.client_host, _back_host(asked.redirect_uri))
     if form.get("decision") != ["allow"]:
         return _go(asked.redirect_uri, error="access_denied", state=asked.state)
     picked = tuple(r for r in asked.rights if r in form.get("right", []))
+    seen = {k: sealed[k] for k in ("at", "id")}
     if time.time() - sealed["at"] < CONSENT_WAIT_S:  # untergeschobener Doppelklick
-        return _consent(request, p, asked, hint="too_fast", picked=picked, since=sealed["at"])
+        return _consent(request, p, asked, hint="too_fast", picked=picked, seen=seen)
     if not picked:
-        return _consent(request, p, asked, hint="pick_one", picked=(), since=sealed["at"])
-    code = secrets.token_urlsafe(32)
+        return _consent(request, p, asked, hint="pick_one", picked=(), seen=seen)
+    # aus der Kennung der Seite: Ein Doppelklick bekommt denselben Code noch einmal, die Datenbank kennt nur den Hash
+    code = base64.urlsafe_b64encode(hmac.digest(keys.derived_fernet_key("oauth-code"), sealed["id"].encode(),
+                                                "sha256")).decode().rstrip("=")
     with tx(p.member_id) as conn:
+        # Reihenfolge der Sperren: Migration 0062
+        _still_allowed(conn, asked.client_host, asked.redirect_uri)
+        room = conn.execute(text("SELECT cf_oauth_room(:p, :r, :n)"),
+                            {"p": sealed["id"], "r": list(picked), "n": MAX_CONNECTIONS}).scalar_one()
         try:
             auth.hold_account(conn, p.session_id)
         except Problem:  # eben abgemeldet, gesperrt oder ausgetreten
@@ -474,22 +485,20 @@ def _decide(request: Request, body: str) -> Response:
                                         "redirect_uri": asked.redirect_uri, "state": asked.state,
                                         "code_challenge": asked.challenge, "code_challenge_method": "S256",
                                         "resource": resource(), "scope": " ".join(asked.rights)}))
-        _still_allowed(conn, asked.client_host, asked.redirect_uri)
         if not set(picked) <= set(_allowed(conn, p.member_id)):
             raise Refused("not_granted", 403)
-        if conn.execute(text(f"SELECT count(*) FROM oauth_connection WHERE member_id = :m AND {ACTIVE}"),
-                        {"m": p.member_id}).scalar_one() >= MAX_CONNECTIONS:
+        if room == "used":
+            raise Refused("used", 409)
+        if room == "full":
             raise Refused("too_many", 409)
-        conn.execute(text("""INSERT INTO oauth_code (id, code_hash, member_id, client_id, client_name, redirect_uri,
-                                                     redirect_host, challenge, resource, rights, expires_at)
-                             VALUES (:i, :h, :m, :c, :n, :u, :rh, :ch, :res, :r, now() + :ttl)"""),
-                     {"i": uuid7(), "h": token_hash(code), "m": p.member_id, "c": asked.client_id,
-                      "n": asked.client_name, "u": asked.redirect_uri, "rh": urlsplit(asked.redirect_uri).hostname,
-                      "ch": asked.challenge, "res": resource(), "r": list(picked), "ttl": CODE_TTL})
+        if room == "ok":
+            conn.execute(text("""INSERT INTO oauth_code (id, code_hash, member_id, client_id, client_name, redirect_uri,
+                                                         redirect_host, challenge, resource, rights, expires_at)
+                                 VALUES (:i, :h, :m, :c, :n, :u, :rh, :ch, :res, :r, now() + :ttl)"""),
+                         {"i": sealed["id"], "h": token_hash(code), "m": p.member_id, "c": asked.client_id,
+                          "n": asked.client_name, "u": asked.redirect_uri, "rh": _back_host(asked.redirect_uri),
+                          "ch": asked.challenge, "res": resource(), "r": list(picked), "ttl": CODE_TTL})
     return _go(asked.redirect_uri, code=code, state=asked.state)
-
-
-ACTIVE = "revoked_at IS NULL AND expires_at > now()"
 
 
 # ---------------------------------------------------------------- Token
@@ -516,20 +525,23 @@ async def token(request: Request) -> Response:
 
 
 def _token(request: Request, body: str) -> dict:
-    ip = _client_ip(request)
     with tx() as conn:
         cfg = available(conn)
-        limited = over_limit(conn, "oauth_denied", ip, record=False)
-    if limited:
-        raise TokenError("temporarily_unavailable", 429, 900)
     if cfg is None:  # ruht nur: das Token bleibt gültig, bis der Verein wieder einschaltet
         raise TokenError("temporarily_unavailable", 503, 3600)
     try:
         return _exchange(cfg, _single(body, MAX_FORM))
     except (TokenError, ValueError) as e:
-        if getattr(e, "status", 400) == 400:  # Grenze oder Pause: der Assistent hat nichts falsch gemacht
+        # Gebremst wird nur, was ohnehin scheitert: Hinter einer Adresse stehen bei Anbietern viele Personen. Einen Code
+        # oder ein Token zu prüfen kostet einen Hash und einen Griff in den Index.
+        if getattr(e, "status", 400) == 400:  # sonst Grenze oder Pause: der Assistent hat nichts falsch gemacht
+            ip = _client_ip(request)
             with tx() as conn:
-                over_limit(conn, "oauth_denied", ip)
+                limited = over_limit(conn, "oauth_denied", ip, record=False)
+                if not limited:
+                    over_limit(conn, "oauth_denied", ip)
+            if limited:
+                raise TokenError("temporarily_unavailable", 429, 900) from None
         raise e if isinstance(e, TokenError) else TokenError("invalid_request") from None
 
 
@@ -556,11 +568,18 @@ def _answer(access_token: str, refresh_token: str, rights: list[str]) -> dict:
             "refresh_token": refresh_token, "scope": " ".join(r for r in RIGHTS if r in rights)}
 
 
+def _note_reuse(conn: Connection, connection: UUID, name: str, member: UUID) -> None:
+    audit.write(conn, None, "assistant.reuse", "oauth_connection", connection,
+                before={"name": name, "member_id": member})
+
+
 def _first(f: dict[str, str], client_id: str) -> dict:
     # Eigene Transaktion: Verbraucht ist der Code auch dann, wenn danach etwas nicht stimmt
     with tx() as conn:
         c = conn.execute(text("SELECT * FROM cf_oauth_take_code(:h)"),
                          {"h": token_hash(f.get("code", ""))}).one_or_none()
+        if c is not None and c.ended:
+            _note_reuse(conn, c.ended, c.client_name, c.member_id)
     verifier = f.get("code_verifier", "")
     if c is None or c.state != "ok" or c.client_id != client_id or c.redirect_uri != f.get("redirect_uri") \
             or not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier):
@@ -576,9 +595,9 @@ def _first(f: dict[str, str], client_id: str) -> dict:
             _still_allowed(conn, client_host(client_id), c.redirect_uri)
         except Refused:
             raise TokenError("unauthorized_client") from None
-        made = conn.execute(text("SELECT * FROM cf_oauth_connect(:c, :i, :a, :r, :at, :rt)"),
+        made = conn.execute(text("SELECT * FROM cf_oauth_connect(:c, :i, :a, :r, :at, :rt, :n)"),
                             {"c": c.code_id, "i": cid, "a": token_hash(new), "r": token_hash(renew), "at": ACCESS_TTL,
-                             "rt": REFRESH_TTL}).one_or_none()
+                             "rt": REFRESH_TTL, "n": MAX_CONNECTIONS}).one_or_none()
         if made is None:
             raise TokenError("invalid_grant")
         # der Assistent handelt für die Person, die zugestimmt hat
@@ -602,17 +621,15 @@ def _renew(cfg: dict[str, dict], f: dict[str, str], client_id: str) -> dict:
             # wirft und nimmt das Erneuern zurück: Das alte Token gilt weiter
             if over_limit(conn, "oauth_refresh", str(t.connection_id)):
                 raise TokenError("temporarily_unavailable", 429, 3600)
-            if t.redirect_host in LOCAL_HOSTS and not club_config.local_assistants(cfg):
-                raise TokenError("invalid_grant")
+            try:
+                _check_allowed(cfg, client_host(client_id), t.redirect_host)
+            except Refused:
+                raise TokenError("invalid_grant") from None
         elif t is not None and t.state == "reused":
-            audit.write(conn, None, "assistant.reuse", "oauth_connection", t.connection_id,
-                        before={"name": t.client_name, "member_id": t.member_id})
+            _note_reuse(conn, t.connection_id, t.client_name, t.member_id)
     if t is None or t.state != "ok":
         raise TokenError("invalid_grant")
     return _answer(new, renew, t.rights)
-
-
-LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 # ---------------------------------------------------------------- Zugang zu /mcp
@@ -638,7 +655,7 @@ def current_assistant(response: Response, authorization: Annotated[str | None, H
         raise RateLimited("rate_limited", say("detail.personal_rate", "Höchstens {n} Anfragen pro Minute und Zugang",
                                               n=PER_MINUTE))
     try:
-        _check_allowed(cfg, urlsplit(c.client_id).hostname or "", c.redirect_host in LOCAL_HOSTS)
+        _check_allowed(cfg, urlsplit(c.client_id).hostname or "", c.redirect_host)
     except Refused:
         raise Problem(403, "assistant_not_allowed", "Der Verein lässt diesen Assistenten nicht mehr zu. Wende dich an "
                                                     "die Vereins-Admins.") from None
