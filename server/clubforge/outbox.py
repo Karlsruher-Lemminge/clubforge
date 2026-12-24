@@ -12,7 +12,7 @@ from .ids import uuid7
 
 @dataclass(frozen=True)
 class Via:
-    """Worüber eine Änderung kam, wenn nicht aus der App: ein persönlicher Key (später ein Assistent). Steht im Ereignis
+    """Worüber eine Änderung kam, wenn nicht aus der App: ein persönlicher Key oder ein Assistent. Steht im Ereignis
     und mit `operation` und Ziel im Audit-Log (`commands.run`)."""
 
     kind: str

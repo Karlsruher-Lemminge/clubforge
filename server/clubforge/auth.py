@@ -367,6 +367,18 @@ def _any_session(request: Request, authorization: str | None, x_cf_csrf: str | N
     raise Problem(401, "unauthenticated")
 
 
+def page_principal(request: Request) -> Principal | None:
+    """Wer eine Seite des Servers im Browser aufruft, aus dem Cookie; None ohne gültige Sitzung. Ohne `X-CF-CSRF`: Ein
+    Formular kann die Kopfzeile nicht senden, wer hiermit schreibt, braucht einen eigenen Schutz (personal/oauth.py)."""
+    raw = session_cookie(request)
+    if not raw:
+        return None
+    try:
+        return _load_session(raw, rotate=False)[0]
+    except Problem:
+        return None
+
+
 AnyPrincipal = Annotated[Principal, Depends(current_any)]
 
 

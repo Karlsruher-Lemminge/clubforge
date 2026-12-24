@@ -52,6 +52,7 @@ from .i18n import request_locale
 from .personal import api as personal_api
 from .personal import keys as personal_keys
 from .personal import mcp as personal_mcp
+from .personal import oauth as personal_oauth
 from .personal.principal import RateLimited as PersonalRateLimited
 from .plugins import admin as plugin_admin
 from .plugins import api as plugin_api
@@ -66,8 +67,8 @@ class RedactTokens(logging.Filter):
 
     PATTERNS = ((re.compile(r"([?&](?:t|token|sig|code|state)=)[^&#]*"), r"\1***"),
                 (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"),
-                # persönlicher Key, der nur in die Kopfzeile gehört und trotzdem in der URL steht
-                (re.compile(r"cfk_[\w-]+"), "cfk_***"))
+                # Key oder Token, die nur in die Kopfzeile gehören und trotzdem in der URL stehen
+                (re.compile(r"(cf[kor]_)[\w-]+"), r"\1***"))
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
@@ -185,6 +186,7 @@ app.include_router(personal_keys.me_router)
 app.include_router(personal_keys.admin_router)
 app.include_router(personal_api.router)
 app.include_router(personal_mcp.router)
+app.include_router(personal_oauth.router)
 
 
 @app.get("/api/v1/healthz")

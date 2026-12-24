@@ -1,0 +1,71 @@
+{
+  "consent": {
+    "title": "Assistent verbinden",
+    "body": "",
+    "button": "Erlauben",
+    "intro": "„{name}“ möchte in deinem Namen auf den Verein zugreifen.",
+    "signed_in": "Angemeldet als {member}",
+    "program": "Programm von",
+    "back": "Danach geht es zurück zu",
+    "local": "Dieses Programm läuft auf deinem eigenen Gerät. Dort kann sich jedes Programm unter diesem Namen melden. Stimme nur zu, wenn du die Verbindung gerade selbst gestartet hast.",
+    "rights": "Was darf es?",
+    "help_read": "Sichtbare {events}, {groups} und Neuigkeiten",
+    "help_write": "Zu- und absagen, {events} anlegen, ändern und absagen, Neuigkeiten entwerfen, mit deinen eigenen Rechten",
+    "help_people": "Namen im Verzeichnis und in Teilnehmerlisten, keine Kontaktdaten",
+    "help_publish": "Eigene Entwürfe veröffentlichen, nie als „Wichtig“",
+    "provider": "Was „{name}“ liest, verarbeitet sein Anbieter. Privates bleibt immer draußen. Trennen kannst du die Verbindung jederzeit unter Ich › Zugriff für Programme.",
+    "deny": "Ablehnen",
+    "pick_one": "Wähle mindestens ein Recht aus oder lehne ab.",
+    "too_fast": "Das ging sehr schnell. Lies kurz nach, wem du was erlaubst, und bestätige dann noch einmal."
+  },
+  "off": {
+    "title": "Assistenten sind ausgeschaltet",
+    "body": "In diesem Verein können sich keine Assistenten verbinden. Wende dich an die Vereins-Admins, wenn du das brauchst."
+  },
+  "client": {
+    "title": "Das hat nicht geklappt",
+    "body": "Die Anfrage des Assistenten ist unvollständig oder ungültig. Starte die Verbindung dort neu."
+  },
+  "redirect": {
+    "title": "Verbindung abgelehnt",
+    "body": "Der Assistent will an eine Adresse zurückleiten, die nicht zu ihm gehört. Zu deiner Sicherheit geht es hier nicht weiter."
+  },
+  "unreachable": {
+    "title": "Assistent nicht erreichbar",
+    "body": "clubforge konnte die Angaben des Assistenten nicht abrufen. Versuche es in ein paar Minuten noch einmal.",
+    "detail": "Server: {host}"
+  },
+  "not_listed": {
+    "title": "Assistent nicht zugelassen",
+    "body": "Der Verein hat diesen Assistenten nicht zugelassen. Vereins-Admins können ihn unter Verwaltung › Zugriff für Programme eintragen.",
+    "detail": "Server: {host}"
+  },
+  "local_off": {
+    "title": "Programme auf deinem Gerät sind nicht zugelassen",
+    "body": "Der Verein erlaubt über diese Seite nur Assistenten, die im Internet laufen. Für ein Programm auf deinem Gerät kannst du unter Ich › Zugriff für Programme einen Key anlegen."
+  },
+  "not_granted": {
+    "title": "Nicht freigegeben",
+    "body": "Der Verein gibt dir diesen Zugriff nicht frei. Wende dich an die Vereins-Admins, wenn du ihn brauchst."
+  },
+  "no_access": {
+    "title": "Kein Zugang",
+    "body": "Dein App-Konto ist gesperrt oder gelöscht. Damit kannst du keinen Assistenten verbinden."
+  },
+  "too_often": {
+    "title": "Zu viele Versuche",
+    "body": "Warte ein paar Minuten und starte die Verbindung dann beim Assistenten neu."
+  },
+  "too_many": {
+    "title": "Zu viele Verbindungen",
+    "body": "Du hast schon 10 Assistenten verbunden. Trenne unter Ich › Zugriff für Programme zuerst einen, den du nicht mehr brauchst."
+  },
+  "expired": {
+    "title": "Seite nicht mehr gültig",
+    "body": "Seit dem Öffnen dieser Seite ist zu viel Zeit vergangen, oder deine Anmeldung hat sich geändert. Starte die Verbindung beim Assistenten neu."
+  },
+  "start_again": {
+    "title": "Fast geschafft",
+    "body": "Du bist angemeldet. Starte die Verbindung jetzt beim Assistenten noch einmal."
+  }
+}

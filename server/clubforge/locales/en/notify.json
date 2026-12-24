@@ -120,7 +120,10 @@
   "sync_aborted": "Sync aborted: deletion protection",
   "sync_dry_fail": "Trial run failed",
   "sync_fail": "Sync failed",
-  "sync_conflicts": { "one": "{count} new conflict", "other": "{count} new conflicts" },
+  "sync_conflicts": {
+    "one": "{count} new conflict",
+    "other": "{count} new conflicts"
+  },
   "sync_zitadel": "{count} sign-in errors (Zitadel)",
   "sync_title": "Member sync: {parts}",
   "sync_body": "Please check this in admin.",
@@ -151,5 +154,7 @@
   "identity_linked": "New sign-in method linked",
   "identity_linked_body": "“{label}” now belongs to your account: whoever signs in there enters the app as you. Was this not you? Then remove the link under Me › Sign-in methods and tell the club.",
   "identity_unlinked": "Sign-in method removed",
-  "identity_unlinked_body": "“{label}” no longer belongs to your account. Was this not you? Then tell the club."
+  "identity_unlinked_body": "“{label}” no longer belongs to your account. Was this not you? Then tell the club.",
+  "assistant": "“{name}” is connected to your account",
+  "assistant_body": "From now on the assistant can access the club in your name. Was this not you? Then disconnect it under Me › Access for programs and tell the club."
 }

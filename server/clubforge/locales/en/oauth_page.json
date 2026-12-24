@@ -1,0 +1,71 @@
+{
+  "consent": {
+    "title": "Connect assistant",
+    "body": "",
+    "button": "Allow",
+    "intro": "“{name}” wants to access the club in your name.",
+    "signed_in": "Signed in as {member}",
+    "program": "Program from",
+    "back": "Afterwards you return to",
+    "local": "This program runs on your own device. Any program there can use this name. Only agree if you have just started the connection yourself.",
+    "rights": "What may it do?",
+    "help_read": "Visible {events}, {groups} and news",
+    "help_write": "Respond to {events}, create, change and cancel them, draft news, with your own permissions",
+    "help_people": "Names in the directory and in participant lists, no contact details",
+    "help_publish": "Publish your own drafts, never as “Important”",
+    "provider": "Whatever “{name}” reads is processed by its provider. Private items always stay out. You can disconnect it at any time under Me › Access for programs.",
+    "deny": "Decline",
+    "pick_one": "Choose at least one right, or decline.",
+    "too_fast": "That was very quick. Take a moment to read who gets access to what, then confirm again."
+  },
+  "off": {
+    "title": "Assistants are turned off",
+    "body": "Assistants cannot connect to this club. Contact the club admins if you need this."
+  },
+  "client": {
+    "title": "That did not work",
+    "body": "The assistant’s request is incomplete or invalid. Start the connection there again."
+  },
+  "redirect": {
+    "title": "Connection refused",
+    "body": "The assistant wants to return to an address that does not belong to it. For your safety, this ends here."
+  },
+  "unreachable": {
+    "title": "Assistant cannot be reached",
+    "body": "clubforge could not load the assistant’s details. Try again in a few minutes.",
+    "detail": "Server: {host}"
+  },
+  "not_listed": {
+    "title": "Assistant not allowed",
+    "body": "The club has not allowed this assistant. Club admins can add it under Administration › Access for programs.",
+    "detail": "Server: {host}"
+  },
+  "local_off": {
+    "title": "Programs on your device are not allowed",
+    "body": "On this page the club only allows assistants that run on the internet. For a program on your device you can create a key under Me › Access for programs."
+  },
+  "not_granted": {
+    "title": "Not available to you",
+    "body": "The club does not grant you this access. Contact the club admins if you need it."
+  },
+  "no_access": {
+    "title": "No access",
+    "body": "Your app account is blocked or deleted. You cannot connect an assistant with it."
+  },
+  "too_often": {
+    "title": "Too many attempts",
+    "body": "Wait a few minutes, then start the connection from the assistant again."
+  },
+  "too_many": {
+    "title": "Too many connections",
+    "body": "You have already connected 10 assistants. First disconnect one you no longer need under Me › Access for programs."
+  },
+  "expired": {
+    "title": "Page no longer valid",
+    "body": "Too much time has passed since you opened this page, or your sign-in has changed. Start the connection from the assistant again."
+  },
+  "start_again": {
+    "title": "Almost done",
+    "body": "You are signed in. Now start the connection from the assistant once more."
+  }
+}

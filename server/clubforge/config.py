@@ -269,3 +269,8 @@ def link_preview_extra_hosts() -> frozenset[str]:
     """Wie `webhook_extra_hosts` für die Linkvorschau: `host:port`, auch per http. Nur für Tests, nie in Produktion."""
     return frozenset(h.strip().lower() for h in os.environ.get("CF_LINK_PREVIEW_EXTRA_HOSTS", "").split(",")
                      if h.strip())
+
+
+def oauth_extra_hosts() -> frozenset[str]:
+    """Wie `webhook_extra_hosts` für die Selbstauskunft von Assistenten (personal/oauth.py). Nur für Tests."""
+    return frozenset(h.strip().lower() for h in os.environ.get("CF_OAUTH_EXTRA_HOSTS", "").split(",") if h.strip())

@@ -1,4 +1,5 @@
-"""Wer unter `/api/v1/personal` (und später `/mcp`) handelt: eine Person über einen ihrer Keys.
+"""Wer unter `/api/v1/personal` und `/mcp` handelt: eine Person über einen ihrer Keys oder, nur an `/mcp`, über einen
+Assistenten, dem sie zugestimmt hat (oauth.py).
 
 Ein Key (`cfk_…`) ist keine Anmeldung an clubforge: `auth.current` kennt ihn nicht und lehnt ihn überall sonst ab, wie
 die Plugin-Sitzung. Umgekehrt gilt hier weder Cookie noch Token der App. Wirksam ist, was der Key darf, der Verein
@@ -60,7 +61,7 @@ def current_personal(response: Response, authorization: Annotated[str | None, He
         raise Problem(401, f"key_{k.state}",
                       "Dieser Key ist abgelaufen" if k.state == "expired" else "Dieser Key wurde widerrufen")
     if k.used > PER_MINUTE:
-        raise RateLimited("rate_limited", say("detail.personal_rate", "Höchstens {n} Anfragen pro Minute und Key",
+        raise RateLimited("rate_limited", say("detail.personal_rate", "Höchstens {n} Anfragen pro Minute und Zugang",
                                               n=PER_MINUTE))
     return Personal(k.member_id, frozenset(k.granted), "key", k.key_id, k.name)
 

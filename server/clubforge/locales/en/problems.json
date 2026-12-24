@@ -524,5 +524,11 @@
   "Der Upload wurde abgebrochen": "The upload was cancelled",
   "Die Größe der Datei fehlt": "The file size is missing",
   "Dieses Videoformat geht nicht, erlaubt sind MP4, MOV, MKV und WebM": "This video format is not supported, allowed are MP4, MOV, MKV and WebM",
-  "Videos gibt es nur im Chat": "Videos are only available in chats"
+  "Videos gibt es nur im Chat": "Videos are only available in chats",
+  "Assistenten können sich mit diesem Verein nicht verbinden": "Assistants cannot connect to this club",
+  "Dieser Zugang gilt nicht": "This access is not valid",
+  "Dieser Zugang ist abgelaufen": "This access has expired",
+  "Diese Verbindung wurde getrennt": "This connection was ended",
+  "Diese Verbindung gibt es nicht": "This connection does not exist",
+  "Der Verein lässt diesen Assistenten nicht mehr zu. Wende dich an die Vereins-Admins.": "The club no longer allows this assistant. Contact the club admins."
 }

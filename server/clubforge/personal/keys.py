@@ -2,7 +2,7 @@
 
 Alles über REST, nie als Command: `command_log` speichert Antworten, und der Key erscheint genau einmal. Anlegen
 verlangt eine frische Anmeldung (`auth.login_age`, dort steht auch, was sie nicht leistet). Widerrufen geht immer, auch
-bei ausgeschaltetem Modul."""
+bei ausgeschaltetem Modul. Verbundene Assistenten (oauth.py) stehen daneben und enden hier ebenso."""
 
 import secrets
 from datetime import datetime
@@ -21,7 +21,7 @@ from ..errors import Problem
 from ..ids import uuid7
 from ..integrations import admin_tx, no_store, token_hash
 from ..outbox import emit
-from . import MODULE, RIGHTS, Right, target
+from . import MODULE, RIGHTS, Right, oauth, target
 from .principal import KEY_PREFIX
 
 MAX_KEYS = 10
@@ -39,6 +39,15 @@ class KeyOut(BaseModel):
     last_used_at: datetime | None
 
 
+class ConnectionOut(BaseModel):
+    id: UUID
+    name: str  # wie der Assistent sich nennt
+    host: str  # Server, der für ihn bürgt
+    rights: list[Right]
+    created_at: datetime
+    last_used_at: datetime | None
+
+
 class KeysOut(BaseModel):
     enabled: bool  # Modul an
     allowed: list[Right]  # was der Verein der Person freigibt
@@ -46,6 +55,8 @@ class KeysOut(BaseModel):
     provider_stale: bool  # nur deshalb nicht, weil der Anbieter zuletzt nicht neu gefragt hat
     max: int
     keys: list[KeyOut]
+    mcp_url: str | None  # Adresse für den Assistenten, solange er sich verbinden darf
+    connections: list[ConnectionOut]
 
 
 class KeyIn(BaseModel):
@@ -61,6 +72,7 @@ class NewKey(KeyOut):
 
 ACTIVE = "revoked_at IS NULL AND expires_at > now()"
 COLS = "id, name, rights, created_at, expires_at, last_used_at"
+HOST = "split_part(split_part(c.client_id, '/', 3), ':', 1)"
 
 
 def _allowed(conn: Connection, member: UUID) -> list[Right]:
@@ -72,8 +84,15 @@ def my_keys(p: CurrentPrincipal) -> KeysOut:
     with tx(p.member_id) as conn:
         rows = conn.execute(text(f"SELECT {COLS} FROM personal_key WHERE member_id = :m AND {ACTIVE} "
                                  "ORDER BY created_at DESC, id DESC"), {"m": p.member_id}).mappings()
+        linked = conn.execute(text(f"""SELECT c.id, c.client_name AS name, {HOST} AS host, c.rights, c.created_at,
+                                              c.last_used_at FROM oauth_connection c
+                                       WHERE c.member_id = :m AND {ACTIVE} ORDER BY c.created_at DESC, c.id DESC"""),
+                              {"m": p.member_id}).mappings()
+        cfg = club_config.load(conn)
         age = login_age(conn, p.session_id)
-        return KeysOut(enabled=club_config.modules(club_config.load(conn))[MODULE],
+        return KeysOut(enabled=club_config.modules(cfg)[MODULE],
+                       mcp_url=oauth.resource() if oauth.available(conn) and club_config.assistants(cfg) else None,
+                       connections=[ConnectionOut(**r) for r in linked],
                        allowed=_allowed(conn, p.member_id), fresh=age == "fresh", provider_stale=age == "provider",
                        max=MAX_KEYS,
                        keys=[KeyOut(**r) for r in rows])
@@ -128,6 +147,27 @@ def revoke_key(key_id: UUID, p: CurrentPrincipal) -> None:
         _revoke(conn, key_id, p.member_id, "self")
 
 
+def _disconnect(conn: Connection, cid: UUID, actor: UUID, reason: Literal["self", "club_admin"]) -> None:
+    own = "AND member_id = :a" if reason == "self" else ""
+    c = conn.execute(text(f"""SELECT client_name, member_id, revoked_at FROM oauth_connection
+                              WHERE id = :i {own} FOR UPDATE"""),
+                     {"i": cid, **({"a": actor} if own else {})}).one_or_none()
+    if c is None:
+        raise Problem(404, "connection_not_found", "Diese Verbindung gibt es nicht")
+    if c.revoked_at is not None:
+        return
+    conn.execute(text("UPDATE oauth_connection SET revoked_at = now(), revoked_reason = :r WHERE id = :i"),
+                 {"i": cid, "r": reason})
+    audit.write(conn, actor, "assistant.disconnect", "oauth_connection", cid,
+                before={"name": c.client_name, "member_id": c.member_id})
+
+
+@me_router.delete("/connections/{connection_id}", status_code=204)
+def disconnect(connection_id: UUID, p: CurrentPrincipal) -> None:
+    with tx(p.member_id) as conn:
+        _disconnect(conn, connection_id, p.member_id, "self")
+
+
 # ---------------------------------------------------------------- Verwaltung
 
 
@@ -141,10 +181,15 @@ class AdminKey(BaseModel):
     last_used_at: datetime | None
 
 
+class AdminConnection(AdminKey):
+    host: str
+
+
 class AdminOut(BaseModel):
     enabled: bool
     grants: dict[Right, Access]
     keys: list[AdminKey]
+    connections: list[AdminConnection]
 
 
 @admin_router.get("")
@@ -153,7 +198,12 @@ def overview(p: CurrentPrincipal) -> AdminOut:
         rows = conn.execute(text(f"""SELECT k.id, k.name, k.member_id, m.display_name AS member, k.last_used_at
                                      FROM personal_key k JOIN member m ON m.id = k.member_id
                                      WHERE {ACTIVE} ORDER BY m.display_name, k.name, k.id""")).mappings()
+        linked = conn.execute(text(f"""SELECT c.id, c.client_name AS name, {HOST} AS host, c.member_id,
+                                              m.display_name AS member, c.last_used_at
+                                       FROM oauth_connection c JOIN member m ON m.id = c.member_id
+                                       WHERE {ACTIVE} ORDER BY m.display_name, c.client_name, c.id""")).mappings()
         return AdminOut(enabled=club_config.modules(club_config.load(conn))[MODULE],
+                        connections=[AdminConnection(**r) for r in linked],
                         grants={r: access.read(conn, target(r)) for r in RIGHTS}, keys=[AdminKey(**r) for r in rows])
 
 
@@ -168,3 +218,9 @@ def set_grant(right: Right, body: Access, p: CurrentPrincipal) -> Access:
 def revoke_any(key_id: UUID, p: CurrentPrincipal) -> None:
     with admin_tx(p) as conn:
         _revoke(conn, key_id, p.member_id, "club_admin")
+
+
+@admin_router.delete("/connections/{connection_id}", status_code=204)
+def disconnect_any(connection_id: UUID, p: CurrentPrincipal) -> None:
+    with admin_tx(p) as conn:
+        _disconnect(conn, connection_id, p.member_id, "club_admin")

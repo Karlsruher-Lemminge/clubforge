@@ -58,7 +58,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
             "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
-            "access_grant", "personal_key", "personal_change"]
+            "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -446,6 +446,12 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     out["personal_keys"] = conn.execute(text("""DELETE FROM personal_key
                                                 WHERE least(coalesce(revoked_at, 'infinity'), expires_at) < :t"""),
                                         {"t": now - timedelta(days=90)}).rowcount
+    out["oauth_connections"] = conn.execute(text("""DELETE FROM oauth_connection
+                                                    WHERE least(coalesce(revoked_at, 'infinity'), expires_at) < :t"""),
+                                            {"t": now - timedelta(days=90)}).rowcount
+    # Verbrauchte Erneuerungstoken bleiben bis zu ihrem Ablauf: Nur so fällt ein zweiter Gebrauch auf
+    conn.execute(text("DELETE FROM oauth_token WHERE expires_at < :t"), {"t": now})
+    conn.execute(text("DELETE FROM oauth_code WHERE expires_at < :t"), {"t": now - timedelta(days=1)})
     # so lange erkennt der Server eine wiederholte Änderung (`request_id`), wie die Antwort im `command_log`
     out["personal_changes"] = conn.execute(text("DELETE FROM personal_change WHERE created_at < :t"),
                                            {"t": now - timedelta(days=30)}).rowcount
@@ -645,9 +651,15 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         SELECT name, rights AS rechte, created_at, expires_at, last_used_at, use_count AS nutzungen, revoked_at,
                revoked_reason AS beendet_durch
         FROM personal_key WHERE member_id = :member_id ORDER BY created_at""", **m)
+    files["assistenten.json"] = _rows(conn, """
+        SELECT client_name AS name, client_id AS programm, redirect_host AS rueckleitung, rights AS rechte, created_at,
+               expires_at, last_used_at, use_count AS nutzungen, revoked_at, revoked_reason AS beendet_durch
+        FROM oauth_connection WHERE member_id = :member_id ORDER BY created_at""", **m)
     files["programme-aenderungen.json"] = _rows(conn, """
-        SELECT c.operation AS funktion, k.name AS key, c.request_id, c.created_at, c.used_at AS ausgefuehrt
+        SELECT c.operation AS funktion, k.name AS key, o.client_name AS assistent, c.request_id, c.created_at,
+               c.used_at AS ausgefuehrt
         FROM personal_change c LEFT JOIN personal_key k ON k.id = c.credential_id
+        LEFT JOIN oauth_connection o ON o.id = c.credential_id
         WHERE c.member_id = :member_id ORDER BY c.created_at""", **m)
     if _optional(conn, "report"):  # Meldungen (Moderation, Migration 0021)
         files["meldungen.json"] = _rows(conn, """SELECT target_type, reason, comment, status, outcome, created_at,
@@ -683,6 +695,7 @@ plugins.json        Plugins, die dich kennen, Rollen darin, Freigaben auf deinen
                     Assistenten), deine Zustimmungen und Einträge anderer, die du vergrößert hast; was der
                     Dienst eines Plugins selbst gespeichert hat, steht nicht hier
 programme.json      deine Keys für Programme (Name, Rechte, letzte Nutzung), nie der Key selbst
+assistenten.json    Assistenten, denen du Zugriff gegeben hast, auch getrennte (höchstens 90 Tage alt)
 programme-aenderungen.json
                     was Programme in den letzten 30 Tagen in deinem Namen geändert oder als Vorschau abgerufen haben
 dateien.json        hochgeladene Bilder, Dateien und Strecken als Liste (Name, Art, Größe, wo angehängt),

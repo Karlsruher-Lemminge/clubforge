@@ -1128,3 +1128,18 @@ def identity_changed(ctx: Ctx) -> Iterable[Notice]:
                   "„{label}“ gehört nicht mehr zu deinem Konto. Warst du das nicht? Dann sag dem Verein Bescheid.",
                   label=label)
     yield Notice(ctx.aggregate_id, title, body, "/profil/anmeldewege")
+
+
+def assistant_connected(ctx: Ctx) -> Iterable[Notice]:
+    """An die Person selbst: Wer an ihrem offenen Gerät zugestimmt hat, bleibt so nicht unbemerkt."""
+    c = ctx.conn.execute(text("SELECT member_id, client_name FROM oauth_connection WHERE id = :c"),
+                         {"c": ctx.aggregate_id}).one_or_none()
+    if c is None:
+        return
+    loc = _loc(ctx, c.member_id)
+    yield Notice(c.member_id,
+                 _L(loc, "notify.assistant", "„{name}“ ist mit deinem Konto verbunden", name=c.client_name),
+                 _L(loc, "notify.assistant_body",
+                    "Der Assistent kann ab jetzt in deinem Namen auf den Verein zugreifen. Warst du das nicht? Dann "
+                    "trenne ihn unter Ich › Zugriff für Programme und sag dem Verein Bescheid."),
+                 "/profil/programme")

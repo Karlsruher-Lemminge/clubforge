@@ -114,7 +114,16 @@ def check(base: str) -> int:
         status, h = ask(base, "/mcp", method, {"Cookie": "cf_session=geheim", "Authorization": "Bearer cfk_x"}, b"{}")
         expect(f"/mcp {method}", (status, seen(h)), (200, {"path": "/mcp", "cookie": None}))
         expect("X-Frame-Options /mcp", dict(h).get("X-Frame-Options"), "DENY")
-    for path in ("/mcpx", "/mcp-hilfe"):
+    # Anmeldung der Assistenten: Beschreibungen immer von der API, nie die Startseite der App; nur `authorize` und die
+    # übrige API bekommen das Cookie
+    for path in ("/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp",
+                 "/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/mcp",
+                 "/.well-known/openid-configuration", "/.well-known/openid-configuration/mcp"):
+        status, h = ask(base, path, headers={"Cookie": "cf_session=geheim"})
+        expect(path, (status, seen(h)), (200, {"path": path, "cookie": None}))
+    status, h = ask(base, "/api/v1/oauth/authorize?a=b", headers={"Cookie": "cf_session=geheim"})
+    expect("authorize", seen(h), {"path": "/api/v1/oauth/authorize?a=b", "cookie": "cf_session=geheim"})
+    for path in ("/mcpx", "/mcp-hilfe", "/.well-known/anderes"):
         expect(path, seen(ask(base, path)[1]), {})
 
     # Kodierte und verschachtelte Pfade

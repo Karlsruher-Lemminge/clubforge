@@ -96,10 +96,21 @@
 		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000
 	}
+	# Wo sich Assistenten anmelden (OAuth, personal/oauth.py): JSON der API, auch wenn es das hier nicht gibt (404). Mit der
+	# Startseite der App als Antwort hielten sie den Verein für einen anderen Anmeldeserver
+	@oauth path /.well-known/oauth-* /.well-known/openid-configuration*
+	handle @oauth {
+		request_body {
+			max_size 1MB
+		}
+		request_header -Cookie
+		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
 	# API nicht erreichbar (Wartung, Neustart): 503 mit Hinweis und Retry-After statt eines nackten 502; die Web-App
 	# selbst (statische Dateien) bleibt erreichbar und zeigt die Wartung aus den synchronisierten Fenstern
 	handle_errors 502 503 504 {
-		@api path /api/* /mcp /.well-known/clubforge.json
+		@api path /api/* /mcp /.well-known/clubforge.json /.well-known/oauth-* /.well-known/openid-configuration*
 		handle @api {
 			header Content-Type application/problem+json
 			header Retry-After 60

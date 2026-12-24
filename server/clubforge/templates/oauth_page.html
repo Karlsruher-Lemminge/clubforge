@@ -1,0 +1,49 @@
+{% extends "login_page.html" %}
+{% block style %}
+  dl { margin: 0 0 16px; border-top: 1px solid var(--line); }
+  dl div { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  dt { color: var(--muted); font-size: 0.9rem; }
+  dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+  fieldset { border: 0; margin: 0 0 16px; padding: 0; }
+  legend { font-weight: 700; padding: 0; margin: 0 0 4px; }
+  label { display: flex; gap: 12px; padding: 10px 0; cursor: pointer; }
+  input[type=checkbox] { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--primary); }
+  label small { display: block; color: var(--muted); font-size: 0.9rem; }
+  .warn { border-left: 4px solid #c2410c; padding-left: 12px; }
+  .actions { display: flex; flex-direction: column; gap: 10px; }
+  /* Erst nach einer Sekunde zu sehen und zu bedienen: kein Doppelklick, den eine andere Seite vorbereitet hat. Der Server
+     prüft die Zeit ebenfalls */
+  .late { animation: late 1.1s step-end; }
+  @keyframes late { from { visibility: hidden; } }
+  .plain { background: none; color: var(--text); border: 1px solid var(--line); }
+{% endblock %}
+{% block content %}
+{% if kind == 'consent' %}
+<p>{{ intro }}</p>
+<p class="hint" id="oauth-member">{{ signed_in }}</p>
+<dl id="oauth-facts">
+{% for name, value in facts %}
+<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>
+{% endfor %}
+</dl>
+{% if warning %}<p class="warn" id="oauth-local">{{ warning }}</p>{% endif %}
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="request" value="{{ sealed }}">
+  <fieldset>
+  <legend>{{ legend }}</legend>
+{% for r in rights %}
+  <label><input type="checkbox" name="right" value="{{ r.key }}" id="oauth-right-{{ r.key }}"{% if r.on %} checked{% endif %}><span>{{ r.label }}<small>{{ r.help }}</small></span></label>
+{% endfor %}
+  </fieldset>
+  {% if hint %}<p class="warn" role="alert" id="oauth-hint">{{ hint }}</p>{% endif %}
+  <p>{{ provider }}</p>
+  <div class="actions">
+  <button class="button late" type="submit" name="decision" value="allow" id="oauth-allow">{{ texts.button }}</button>
+  <button class="button plain" type="submit" name="decision" value="deny" id="oauth-deny">{{ deny }}</button>
+  </div>
+</form>
+{% else %}
+<p>{{ texts.body }}</p>
+{% if detail %}<p>{{ detail }}</p>{% endif %}
+{% endif %}
+{% endblock %}

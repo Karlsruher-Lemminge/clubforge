@@ -56,6 +56,11 @@ LIMITS = {
     "email": [(timedelta(minutes=15), 3), (timedelta(days=1), 10)],
     "ip": [(timedelta(hours=1), 30)],
     "code": [(timedelta(minutes=15), 5), (timedelta(days=1), 20)],
+    # Assistenten verbinden (personal/oauth.py): Anfragen je Person, abgelehnte Token-Anfragen je IP (Anbieter bündeln
+    # viele Personen hinter wenigen Adressen), Erneuerungen je Verbindung
+    "oauth_authorize": [(timedelta(minutes=15), 30)],
+    "oauth_denied": [(timedelta(minutes=15), 100)],
+    "oauth_refresh": [(timedelta(hours=1), 60)],
 }
 PAGE_CSP = ("default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; "
             "form-action 'self'; frame-ancestors 'none'")
@@ -158,12 +163,14 @@ def _env() -> Environment:
                        autoescape=select_autoescape(["html"]), trim_blocks=True, lstrip_blocks=True)
 
 
-def page(request: Request, kind: str, status: int = 200, **ctx: object) -> HTMLResponse:
+def page(request: Request, kind: str, status: int = 200, *, template: str = "login_page", csp: str = PAGE_CSP,
+         **ctx: object) -> HTMLResponse:
+    """Seite im Design des Vereins; `template` ist Vorlage und Katalog zugleich."""
     loc = request_locale(request)
     cfg = club_config.cached()
     brand = cfg.get("brand") or {}
-    texts = {k: tr(loc, f"login_page.{kind}.{k}", "") for k in ("title", "body", "button")}
-    html = _env().get_template("login_page.html").render(
+    texts = {k: tr(loc, f"{template}.{kind}.{k}", "") for k in ("title", "body", "button")}
+    html = _env().get_template(f"{template}.html").render(
         lang=loc, kind=kind, club=brand.get("name") or settings.club_name,
         primary=brand.get("primary") or settings.club.primary, texts=texts,
         again=tr(loc, "login_page.again"), code_hint=tr(loc, "login_page.code_hint"),
@@ -171,8 +178,8 @@ def page(request: Request, kind: str, status: int = 200, **ctx: object) -> HTMLR
         font_family=club_font.manifest_entry(settings.public_url)["name"]
         if club_font.effective(brand, settings.club) == CUSTOM_FONT else None, **ctx)
     return HTMLResponse(html, status_code=status,
-                        headers={"Content-Security-Policy": PAGE_CSP, "Cache-Control": "no-store",
-                                 "Referrer-Policy": "no-referrer"})
+                        headers={"Content-Security-Policy": csp, "Cache-Control": "no-store",
+                                 "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"})
 
 
 def _open_ticket(conn: Connection, token: str, *, lock: bool = False):

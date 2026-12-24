@@ -125,7 +125,9 @@ API_MAY_EXECUTE = {
     "cf_may_use(text,uuid,uuid)",
     # Persönliche Keys (0057)
     "cf_hold_account(uuid)",
-    "cf_personal_login(text)",
+    "cf_personal_login(text)", "cf_oauth_login(text,text)", "cf_oauth_take_code(text)",
+    "cf_oauth_connect(uuid,uuid,text,text,interval,interval)",
+    "cf_oauth_refresh(text,text,text,text,text,interval,interval)",
 }
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)
 WORKER_NEEDS = {"cf_conversation_readers(uuid)", "cf_occurrence_counts(uuid)", "cf_club_settings()",

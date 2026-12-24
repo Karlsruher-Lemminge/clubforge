@@ -24,6 +24,7 @@ from clubforge.errors import Problem
 from clubforge.ids import uuid7
 from clubforge.integrations import current_integration, token_hash
 from clubforge.personal import RIGHTS, keys
+from clubforge.personal.oauth import current_assistant
 from clubforge.personal.principal import current_personal
 from clubforge.plugins.session import current_plugin_user
 
@@ -431,6 +432,10 @@ PUBLIC = {
     "GET /api/v1/plugins/{slug}/public", "GET /api/v1/push/vapid-key", "GET /api/v1/readyz", "GET /api/v1/version",
     "GET /api/v1/webapp/manifest.webmanifest", "GET /api/v1/webapp/{file}", "GET /datenschutz",
     "GET /konto-loeschen", "GET /plugins/{path:path}", "GET /mcp", "DELETE /mcp",  # immer 405
+    # Anmeldeseite für Assistenten: Sitzung nur aus dem Cookie, Token nur gegen Code oder Erneuerungstoken
+    "GET /.well-known/oauth-authorization-server", "GET /.well-known/oauth-protected-resource",
+    "GET /.well-known/oauth-protected-resource/mcp", "GET /api/v1/oauth/authorize", "POST /api/v1/oauth/authorize",
+    "POST /api/v1/oauth/token",
 }
 PERSONAL = "/api/v1/personal"
 LOGIN = {auth.current, auth.current_any, current_integration, current_plugin_user}
@@ -440,16 +445,22 @@ def _fill(path: str) -> str:
     return re.sub(r"\{([^}:]+)(:[^}]*)?\}", lambda m: "x" if "slug" in m[1] else str(uuid7()), path)
 
 
-def test_a_key_works_on_no_other_route(client, owner):
+def test_a_key_works_on_no_other_route(client):
     """Alle Routen der App samt der Unteranwendung `/api/v1/integration`, mit dem gültigen Key einer Vereins-Admin."""
     _, key = new_key(client, ADA, RIGHTS)
     assert login(key).rights == set(RIGHTS)  # sonst sagte die Ablehnung nichts
+    for path, route in _routes(main.app.routes):
+        calls, mcp = _calls(route.dependant), path == "/mcp" and "POST" in route.methods
+        assert (current_personal in calls, current_assistant in calls) == (path.startswith(PERSONAL + "/"), mcp), path
+    refused_elsewhere(client, key, but=lambda p: p.startswith(PERSONAL + "/") or p == "/mcp")
+
+
+def refused_elsewhere(client, key: str, but) -> None:
+    """Jede Route außer `but` lehnt den Zugang ab oder antwortet wie ohne ihn (`PUBLIC`)."""
     seen, wrong, public = set(), [], set()
     for path, route in _routes(main.app.routes):
-        if path.startswith(PERSONAL + "/") or path == "/mcp" and "POST" in route.methods:
-            assert current_personal in _calls(route.dependant), path
+        if but(path) and not (path == "/mcp" and "POST" not in route.methods):
             continue
-        assert current_personal not in _calls(route.dependant), path
         for method in route.methods - {"HEAD", "OPTIONS"}:
             seen.add(path)
             url = _fill(path)
@@ -470,7 +481,7 @@ def test_a_key_works_on_no_other_route(client, owner):
     # die Aufzählung hat nichts ausgelassen
     documented = set(main.app.openapi()["paths"])
     documented |= {f"/api/v1/integration{p}" for p in integrations.api.openapi()["paths"]}
-    assert {p for p in documented if not p.startswith(PERSONAL + "/")} <= seen and len(documented) > 100
+    assert {p for p in documented if not but(p)} <= seen and len(documented) > 100
 
 
 def test_a_key_is_no_session(client):
@@ -502,7 +513,8 @@ def test_a_session_is_no_key():
 
 def test_a_key_in_the_url_stays_out_of_the_log():
     flt = next(f for f in logging.getLogger("uvicorn.access").filters if isinstance(f, main.RedactTokens))
-    for path in ("/api/v1/personal/my_agenda?key=cfk_geheim-1_x&a=1", "/api/v1/personal/cfk_geheim-1_x"):
+    for path in ("/api/v1/personal/my_agenda?key=cfk_geheim-1_x&a=1", "/api/v1/personal/cfk_geheim-1_x",
+                 "/mcp?access_token=cfo_geheim-1", "/mcp?x=cfr_geheim-1"):
         rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
                                 ("10.0.0.1:1", "GET", path, "1.1", 404), None)
         assert flt.filter(rec) and "geheim" not in rec.getMessage()

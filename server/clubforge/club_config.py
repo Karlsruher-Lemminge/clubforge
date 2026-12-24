@@ -287,9 +287,22 @@ class Files(_Strict):
     person_gb: int | None = Field(default=None, ge=1, le=1000)
 
 
+# Vollständiger Name eines Servers im Internet, klein und ohne Port; so vergleicht personal/oauth.py ihn
+Host = Annotated[str, StringConstraints(
+    strip_whitespace=True, to_lower=True, max_length=253,
+    pattern=r"^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z][A-Za-z0-9-]{0,61}[A-Za-z0-9]$")]
+ASSISTANTS = ("claude.ai",)  # einziger Vorschlag; alle anderen trägt der Verein selbst ein
+
+
 class PersonalApi(_Strict):
     # Zugang für Assistenten über /mcp (personal/mcp.py); None = an, solange das Modul personal_api an ist
     mcp: bool | None = None
+    # Wer sich über die Anmeldeseite verbinden darf (personal/oauth.py): Server, auf denen der Anbieter sich ausweist.
+    # None = ASSISTANTS, leer = niemand
+    assistants: list[Host] | None = Field(default=None, max_length=20)
+    # Programme auf dem eigenen Gerät (Rückleitung auf localhost), etwa Claude Code; None = aus. Wer dort zuhört, kann
+    # clubforge nicht prüfen
+    local_assistants: bool | None = None
 
 
 VIDEO_SECONDS, VIDEO_PARALLEL = 30, 1
@@ -339,6 +352,16 @@ def person_gb(cfg: dict[str, dict]) -> int:
 def mcp_on(cfg: dict[str, dict]) -> bool:
     """Schalter innerhalb des Moduls `personal_api`: aus gelten Keys nur noch unter /api/v1/personal."""
     return (cfg.get("personal_api") or {}).get("mcp") is not False
+
+
+def assistants(cfg: dict[str, dict]) -> tuple[str, ...]:
+    """Server der Assistenten, die sich über die Anmeldeseite verbinden dürfen."""
+    listed = (cfg.get("personal_api") or {}).get("assistants")
+    return ASSISTANTS if listed is None else tuple(listed)
+
+
+def local_assistants(cfg: dict[str, dict]) -> bool:
+    return (cfg.get("personal_api") or {}).get("local_assistants") is True
 
 
 def video_seconds(cfg: dict[str, dict]) -> int:
