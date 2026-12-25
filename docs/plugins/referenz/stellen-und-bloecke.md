@@ -17,7 +17,7 @@ Der Dienst schreibt sie mit [`PUT /ext/<id>/<Baustein>/<Schlüssel>`](dienst.md#
 | `ui.section` | im Termin |
 | `ui.menu` | als Menüeintrag unter **Verein › Apps**, der einen Link im Browser öffnet |
 
-Eine Karte sehen alle, die ihren Besitzer sehen, unabhängig davon, wer das Plugin nutzen darf. Hängt sie an einer Person (`member`), sieht nur diese sie.
+Eine Karte liegt auf den Geräten aller, die ihren Besitzer sehen. Wer das Plugin nicht nutzen darf, sieht sie nicht: Die App blendet sie aus, ebenso bei allen, wenn das Plugin abgeschaltet ist. Das schützt nichts Vertrauliches. Hängt sie an einer Person (`member`), sieht nur diese sie.
 
 ### `ui.card`
 
@@ -56,7 +56,7 @@ Besitzer: `club`, `rudel`, `member`
 }
 ```
 
-Der Knopf löst den Webhook [`ExtensionAction`](webhooks.md#extensionaction) aus. Mitglieder, die das Plugin nicht nutzen dürfen, bekommen beim Drücken einen Fehler.
+Der Knopf löst den Webhook [`ExtensionAction`](webhooks.md#extensionaction) aus. Drückt jemand, bevor das Gerät von einer Sperre weiß, lehnt der Server ab, und es kommt kein Webhook.
 
 ### `ui.section`
 

@@ -23,6 +23,22 @@ Diese Seite hilft bei der Entscheidung, zeigt das kleinste vollständige Plugin 
 
 Manches steht schon im Manifest-Schema, hat aber noch keine Funktion. Der Prüfer nimmt es an, die App tut damit nichts. Plane damit nicht.
 
+Was davon in welcher App ankommt:
+
+| Baustein | Server nimmt an | Web | iOS, Android | Desktop |
+|---|---|---|---|---|
+| Karten und Menüeinträge des Dienstes (`PUT /ext`: `ui.card`, `ui.section`, `ui.menu`) | ja | ja | ja | ja |
+| Seite `kind: app` | ja | ja | nur Hinweis | nur Hinweis |
+| Seite `kind: link` | ja | ja, als Knopf | ja, als Knopf | ja, als Knopf |
+| Seite `kind: blocks` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
+| Seite `kind: external_app` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
+| `slots` (Menü, Startseite, Termin …) | ja | nein | nein | nein |
+| Blöcke `ui.form`, `ui.table`, `ui.card`, `ui.section` im Manifest | ja | nein | nein | nein |
+
+„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben `slots` und `ui.form` trotzdem:
+[`visible_to`](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken) sperrt Seiten, und ein Formular sagt, welche Felder
+[Personen](referenz/sammlungen.md#schema) nennen.
+
 - **Einträge in der App:** Keine Stelle aus `slots` wird angezeigt, auch kein Menüpunkt. Mitglieder öffnen eine Seite über ihre
   [Adresse](#so-kommen-mitglieder-auf-die-seite).
 - **Seiten in den Apps für iOS, Android und Desktop:** Dort steht nur der Hinweis, die Seite im Browser zu öffnen.

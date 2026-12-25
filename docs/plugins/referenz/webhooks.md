@@ -111,7 +111,7 @@ Das Plugin wurde entfernt. Lösche alle Daten dieses Vereins. Das Token gilt dan
 | `ExtensionDeleted` | Kopie des Datensatzes löschen |
 | `PluginUninstalled` | alles löschen |
 
-Diese Hinweise gehen auch hinaus, wenn das Plugin abgeschaltet ist.
+Diese Hinweise gehen auch hinaus, wenn das Plugin, seine Webhooks oder das Modul **Integrationen** abgeschaltet sind. Ein Plugin mit `identity: none` bekommt keine Hinweise zu Personen.
 
 ## Signatur prüfen
 

@@ -124,7 +124,7 @@ Eine Seite ist über `/erweiterung/<id des Plugins>/<id der Seite>` erreichbar.
 
 ### AppPage
 
-Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App im Browser.
+Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App im Browser. Die Apps für iOS, Android und Desktop zeigen nur den Hinweis, sie im Browser zu öffnen: [Übersicht](../README.md#noch-nicht-verfügbar).
 
 <!-- erzeugt: manifest AppPage -->
 | Feld | Pflicht | Wert | Bedeutung |

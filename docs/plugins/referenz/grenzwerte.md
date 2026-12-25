@@ -2,7 +2,8 @@
 
 Was darüber liegt, lehnt clubforge ab; den Code nennen die [Fehlercodes](fehlercodes.md). KiB zählt in 1024er-Schritten, KB und MB in 1000er-Schritten.
 
-„Je Person“ gilt nicht für Vereins-Admins und für Personen, die über eine Rolle des Plugins schreiben.
+„Je Person“ gilt nicht für Vereins-Admins und für Personen, die über eine Rolle des Plugins schreiben. Für sie zählen nur die Grenzen je Plugin, eine einzige Person mit Rolle kann eine Sammlung mit `sync: true` also
+füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sammlungen mit `sync: false`.
 
 <!-- erzeugt: grenzen -->
 ### Paket und Manifest

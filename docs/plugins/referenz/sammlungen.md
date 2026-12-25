@@ -122,4 +122,4 @@ Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer
 
 ## Wortfilter und Schreibsperre
 
-Lesen andere Mitglieder mit (`viewers` in `read`, Besitzer keine Person), gelten die Regeln des Vereins wie im Chat: Wortfilter (`blocked_word`), Schreibsperre (`muted`) und bestätigte Verhaltensregeln (`rules_not_accepted`). Vertrauliche Sammlungen betrifft das nicht.
+Lesen andere Mitglieder mit (`viewers` in `read`, Besitzer keine Person), gelten die Regeln des Vereins wie im Chat: Wortfilter (`blocked_word`), Schreibsperre (`muted`) und bestätigte Verhaltensregeln (`rules_not_accepted`). Vertrauliche Sammlungen betrifft das nicht. Was der Dienst schreibt, prüft clubforge nie; dafür bist du verantwortlich.

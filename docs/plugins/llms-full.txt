@@ -31,6 +31,22 @@ Diese Seite hilft bei der Entscheidung, zeigt das kleinste vollständige Plugin 
 
 Manches steht schon im Manifest-Schema, hat aber noch keine Funktion. Der Prüfer nimmt es an, die App tut damit nichts. Plane damit nicht.
 
+Was davon in welcher App ankommt:
+
+| Baustein | Server nimmt an | Web | iOS, Android | Desktop |
+|---|---|---|---|---|
+| Karten und Menüeinträge des Dienstes (`PUT /ext`: `ui.card`, `ui.section`, `ui.menu`) | ja | ja | ja | ja |
+| Seite `kind: app` | ja | ja | nur Hinweis | nur Hinweis |
+| Seite `kind: link` | ja | ja, als Knopf | ja, als Knopf | ja, als Knopf |
+| Seite `kind: blocks` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
+| Seite `kind: external_app` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
+| `slots` (Menü, Startseite, Termin …) | ja | nein | nein | nein |
+| Blöcke `ui.form`, `ui.table`, `ui.card`, `ui.section` im Manifest | ja | nein | nein | nein |
+
+„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben `slots` und `ui.form` trotzdem:
+[`visible_to`](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken) sperrt Seiten, und ein Formular sagt, welche Felder
+[Personen](referenz/sammlungen.md#schema) nennen.
+
 - **Einträge in der App:** Keine Stelle aus `slots` wird angezeigt, auch kein Menüpunkt. Mitglieder öffnen eine Seite über ihre
   [Adresse](#so-kommen-mitglieder-auf-die-seite).
 - **Seiten in den Apps für iOS, Android und Desktop:** Dort steht nur der Hinweis, die Seite im Browser zu öffnen.
@@ -314,11 +330,15 @@ sie gespeichert hat. Datensätze in Sammlungen bleiben, nennen sie aber nicht me
 
 ## Freigabe: wer darf es nutzen
 
-Bei der Freigabe wählt der Admin, ob alle Mitglieder oder nur bestimmte Vereinsrollen und Personen das Plugin nutzen. Alle anderen sehen es
-nicht in ihrer Liste, können keine Seite öffnen, und die API antwortet, als gäbe es das Plugin nicht. Auch in Webhooks steht für sie keine Kennung.
+Am Anfang darf jedes Mitglied das Plugin nutzen. Der Admin kann es auf Vereins-Admins, Vereinsrollen, nicht private Gruppen und einzelne Personen
+beschränken. Alle anderen sehen es nicht in ihrer Liste, können keine Seite öffnen, und die API antwortet, als gäbe es das Plugin nicht. Das gilt auch
+für Vereins-Admins ohne Freigabe; verwalten können sie es weiter.
+
+Verliert eine Person die Freigabe, ruht ihre Zustimmung: Der Dienst bekommt für sie keine Kennung mehr, auch nicht aus früheren Knöpfen, und ihre Kennung
+gilt als unbekannt. Löschhinweise zu ihr kommen weiter. Mit der Freigabe gilt auch die Zustimmung wieder, ohne neue Frage.
 
 **Karten sind davon ausgenommen.** Was der Dienst als [Anzeige-Baustein](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) schreibt, und Sammlungen mit `sync: true`
-liegen auf den Geräten aller, die den Besitzer sehen. Schreibe dort nichts hinein, was nur Freigegebene wissen dürfen.
+liegen auf den Geräten aller, die den Besitzer sehen. Die App blendet sie ohne Freigabe nur aus. Schreibe dort nichts hinein, was nur Freigegebene wissen dürfen.
 
 ## Rollen des Plugins
 
@@ -344,7 +364,8 @@ dort anlegen und ändern, wo eine ausgewählte Gruppe beteiligt ist:
 | `event`, `occurrence` | Termine mit mindestens einer ausgewählten Gruppe; vereinsweite Termine, sobald irgendeine Gruppe ausgewählt ist |
 | `member` | an sich selbst: Mitglieder ausgewählter Gruppen, außerdem wer über eine Rolle schreibt. Der Dienst: an Mitgliedern ausgewählter Gruppen |
 
-Lesen und Löschen beschränkt das nicht, ebenso wenig Benachrichtigungen. Was erlaubt ist, liest der Dienst in `groups` von `GET /plugin`: `null` heißt ohne Beschränkung.
+Lesen und Löschen beschränkt das nicht, ebenso wenig Benachrichtigungen: Termine, Mitglieder und Webhooks bekommt der Dienst im Rahmen seiner Rechte aus dem
+ganzen Verein. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung bestehen. Was erlaubt ist, liest der Dienst in `groups` von `GET /plugin`: `null` heißt ohne Beschränkung.
 
 ## Abschottung
 
@@ -2849,6 +2870,9 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 { "data": { "stand": 13 }, "version": 1 }
 ```
 
+**Personen in Datensätzen:** Statt einer Person ohne Zustimmung steht `null`. Schickst du dieses `null` in einem [Personenfeld](referenz/sammlungen.md#schema) zurück, bleibt die Person gespeichert; leer wird das Feld, wenn du es weglässt.
+Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
+
 Sammlungen mit `sync: true` kann der Dienst nicht lesen, eigene Datensätze darin aber ersetzen und löschen. Was der Dienst schreibt, löst keinen Webhook aus.
 
 ## Benachrichtigung senden
@@ -3095,7 +3119,8 @@ Datei: docs/plugins/referenz/grenzwerte.md
 
 Was darüber liegt, lehnt clubforge ab; den Code nennen die [Fehlercodes](referenz/fehlercodes.md). KiB zählt in 1024er-Schritten, KB und MB in 1000er-Schritten.
 
-„Je Person“ gilt nicht für Vereins-Admins und für Personen, die über eine Rolle des Plugins schreiben.
+„Je Person“ gilt nicht für Vereins-Admins und für Personen, die über eine Rolle des Plugins schreiben. Für sie zählen nur die Grenzen je Plugin, eine einzige Person mit Rolle kann eine Sammlung mit `sync: true` also
+füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sammlungen mit `sync: false`.
 
 ### Paket und Manifest
 
@@ -3309,7 +3334,7 @@ Eine Seite ist über `/erweiterung/<id des Plugins>/<id der Seite>` erreichbar.
 
 ### AppPage
 
-Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App im Browser.
+Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App im Browser. Die Apps für iOS, Android und Desktop zeigen nur den Hinweis, sie im Browser zu öffnen: [Übersicht](README.md#noch-nicht-verfügbar).
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
@@ -3645,7 +3670,7 @@ Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer
 
 ## Wortfilter und Schreibsperre
 
-Lesen andere Mitglieder mit (`viewers` in `read`, Besitzer keine Person), gelten die Regeln des Vereins wie im Chat: Wortfilter (`blocked_word`), Schreibsperre (`muted`) und bestätigte Verhaltensregeln (`rules_not_accepted`). Vertrauliche Sammlungen betrifft das nicht.
+Lesen andere Mitglieder mit (`viewers` in `read`, Besitzer keine Person), gelten die Regeln des Vereins wie im Chat: Wortfilter (`blocked_word`), Schreibsperre (`muted`) und bestätigte Verhaltensregeln (`rules_not_accepted`). Vertrauliche Sammlungen betrifft das nicht. Was der Dienst schreibt, prüft clubforge nie; dafür bist du verantwortlich.
 
 ---
 
@@ -3670,7 +3695,7 @@ Der Dienst schreibt sie mit [`PUT /ext/<id>/<Baustein>/<Schlüssel>`](referenz/d
 | `ui.section` | im Termin |
 | `ui.menu` | als Menüeintrag unter **Verein › Apps**, der einen Link im Browser öffnet |
 
-Eine Karte sehen alle, die ihren Besitzer sehen, unabhängig davon, wer das Plugin nutzen darf. Hängt sie an einer Person (`member`), sieht nur diese sie.
+Eine Karte liegt auf den Geräten aller, die ihren Besitzer sehen. Wer das Plugin nicht nutzen darf, sieht sie nicht: Die App blendet sie aus, ebenso bei allen, wenn das Plugin abgeschaltet ist. Das schützt nichts Vertrauliches. Hängt sie an einer Person (`member`), sieht nur diese sie.
 
 ### `ui.card`
 
@@ -3707,7 +3732,7 @@ Besitzer: `club`, `rudel`, `member`
 }
 ```
 
-Der Knopf löst den Webhook [`ExtensionAction`](referenz/webhooks.md#extensionaction) aus. Mitglieder, die das Plugin nicht nutzen dürfen, bekommen beim Drücken einen Fehler.
+Der Knopf löst den Webhook [`ExtensionAction`](referenz/webhooks.md#extensionaction) aus. Drückt jemand, bevor das Gerät von einer Sperre weiß, lehnt der Server ab, und es kommt kein Webhook.
 
 ### `ui.section`
 
@@ -3935,7 +3960,7 @@ Das Plugin wurde entfernt. Lösche alle Daten dieses Vereins. Das Token gilt dan
 | `ExtensionDeleted` | Kopie des Datensatzes löschen |
 | `PluginUninstalled` | alles löschen |
 
-Diese Hinweise gehen auch hinaus, wenn das Plugin abgeschaltet ist.
+Diese Hinweise gehen auch hinaus, wenn das Plugin, seine Webhooks oder das Modul **Integrationen** abgeschaltet sind. Ein Plugin mit `identity: none` bekommt keine Hinweise zu Personen.
 
 ## Signatur prüfen
 

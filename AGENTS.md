@@ -440,7 +440,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - `/mcp` (`mcp.py`) spricht über das SDK `mcp` beide Fassungen des Protokolls ohne Sitzung. Vor dem Protokoll prüft es `Origin`,
   Key, Modul, `personal_api.mcp` und Rechte; Werkzeuge entstehen aus `OPERATIONS` und laufen nur über `execute`. Ein `Problem`
   daraus wird zum Werkzeug-Ergebnis mit `isError`, keine Werkzeug-Logik in `mcp.py`. Hinweise wie `destructiveHint` stehen an der `Operation`.
-- Neue Funktion: Eintrag in `OPERATIONS` (`operations.py`), dann `scripts/personal-docs.sh` (Tabelle in `docs/programme.md`).
+- Neue Funktion: Eintrag in `OPERATIONS` (`operations.py`), dann `scripts/api-docs.sh` (Tabellen in `docs/api` und `docs/mcp`);
+  Beispiele neu aufnehmen: Kopf von `server/tests/test_api_examples.py`.
   Lesen läuft unter RLS **und** durch `EVENT_PUBLIC`/`NEWS_PUBLIC`: Privates steht in keiner Antwort, privat und unbekannt
   antworten gleich. Texte von Mitgliedern nur unter `content`, Namen anderer nur mit dem Recht `people`.
 - Aufrufer (REST und MCP) kennen nur `OPERATIONS` und `execute`: Recht, Modul, Vorschau, Grenze und Doppelungen stecken

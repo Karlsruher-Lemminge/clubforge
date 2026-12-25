@@ -83,11 +83,15 @@ sie gespeichert hat. Datensätze in Sammlungen bleiben, nennen sie aber nicht me
 
 ## Freigabe: wer darf es nutzen
 
-Bei der Freigabe wählt der Admin, ob alle Mitglieder oder nur bestimmte Vereinsrollen und Personen das Plugin nutzen. Alle anderen sehen es
-nicht in ihrer Liste, können keine Seite öffnen, und die API antwortet, als gäbe es das Plugin nicht. Auch in Webhooks steht für sie keine Kennung.
+Am Anfang darf jedes Mitglied das Plugin nutzen. Der Admin kann es auf Vereins-Admins, Vereinsrollen, nicht private Gruppen und einzelne Personen
+beschränken. Alle anderen sehen es nicht in ihrer Liste, können keine Seite öffnen, und die API antwortet, als gäbe es das Plugin nicht. Das gilt auch
+für Vereins-Admins ohne Freigabe; verwalten können sie es weiter.
+
+Verliert eine Person die Freigabe, ruht ihre Zustimmung: Der Dienst bekommt für sie keine Kennung mehr, auch nicht aus früheren Knöpfen, und ihre Kennung
+gilt als unbekannt. Löschhinweise zu ihr kommen weiter. Mit der Freigabe gilt auch die Zustimmung wieder, ohne neue Frage.
 
 **Karten sind davon ausgenommen.** Was der Dienst als [Anzeige-Baustein](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) schreibt, und Sammlungen mit `sync: true`
-liegen auf den Geräten aller, die den Besitzer sehen. Schreibe dort nichts hinein, was nur Freigegebene wissen dürfen.
+liegen auf den Geräten aller, die den Besitzer sehen. Die App blendet sie ohne Freigabe nur aus. Schreibe dort nichts hinein, was nur Freigegebene wissen dürfen.
 
 ## Rollen des Plugins
 
@@ -113,7 +117,8 @@ dort anlegen und ändern, wo eine ausgewählte Gruppe beteiligt ist:
 | `event`, `occurrence` | Termine mit mindestens einer ausgewählten Gruppe; vereinsweite Termine, sobald irgendeine Gruppe ausgewählt ist |
 | `member` | an sich selbst: Mitglieder ausgewählter Gruppen, außerdem wer über eine Rolle schreibt. Der Dienst: an Mitgliedern ausgewählter Gruppen |
 
-Lesen und Löschen beschränkt das nicht, ebenso wenig Benachrichtigungen. Was erlaubt ist, liest der Dienst in `groups` von `GET /plugin`: `null` heißt ohne Beschränkung.
+Lesen und Löschen beschränkt das nicht, ebenso wenig Benachrichtigungen: Termine, Mitglieder und Webhooks bekommt der Dienst im Rahmen seiner Rechte aus dem
+ganzen Verein. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung bestehen. Was erlaubt ist, liest der Dienst in `groups` von `GET /plugin`: `null` heißt ohne Beschränkung.
 
 ## Abschottung
 
