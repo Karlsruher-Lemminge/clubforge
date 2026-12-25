@@ -8,8 +8,9 @@ Dauer: etwa eine Stunde, davon die meiste Zeit Konto, DNS und Warten auf die DNS
 
 ## Was ihr vorher braucht
 
-- Eine Domain, bei der ihr DNS-Einträge setzen könnt, und drei Namen dafür, z. B. `app.mein-verein.example`, `sync.mein-verein.example`,
-  `login.mein-verein.example` ([DNS](dns.md)).
+- Eine Domain, bei der ihr DNS-Einträge setzen könnt, und zwei Namen dafür, z. B. `app.mein-verein.example` und `sync.mein-verein.example`
+  ([DNS](dns.md)).
+- Einen Mailzugang (SMTP), denn angemeldet wird mit einem Link aus der Mail ([Mail](mail.md)).
 - Einen Rechner mit Terminal, SSH-Schlüssel (`ssh-keygen -t ed25519`, falls ihr keinen habt) und [OpenTofu](https://opentofu.org/docs/intro/install/)
   (`brew install opentofu`).
 - Ein Logo als SVG oder PNG unter einer https-Adresse (z. B. auf der Vereinswebseite) oder als Datei, dazu zwei bis drei Farben (`#rrggbb`).
@@ -43,13 +44,10 @@ Ein ausgefülltes Beispiel mit Vereinsdesign und erster Admin-Person:
 ```hcl
 app_host       = "app.mein-verein.example"
 sync_host      = "sync.mein-verein.example"
-login_host     = "login.mein-verein.example"
 admin_email    = "vorstand@mein-verein.example"
 club_name      = "Radtreff Beispiel"
 ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 ssh_allowed_cidrs = ["203.0.113.7/32"]          # nur eure Adresse darf per SSH
-
-clubforge_version = "0.2.0"
 
 short_name     = "Radtreff"
 logo           = "https://mein-verein.example/logo-weiss.svg"    # für dunklen Grund
@@ -77,7 +75,7 @@ tofu apply -target=hcloud_primary_ip.v4
 tofu output ipv4
 ```
 
-Bei der Domain die A-Einträge für die drei Namen auf diese IP setzen (oder `dns_zone` in Hetzner DNS nutzen) und prüfen:
+Bei der Domain die A-Einträge für beide Namen auf diese IP setzen (oder `dns_zone` in Hetzner DNS nutzen) und prüfen:
 
 ```bash
 dig +short app.mein-verein.example        # muss die IP zeigen
@@ -99,21 +97,24 @@ Fortschritt:
 $(tofu output -raw installationsprotokoll)
 ```
 
-Nach einigen Minuten steht am Ende der Bericht von `check.sh`: alle Punkte `OK`, echte Zertifikate für alle drei Namen. Bricht die
+Nach einigen Minuten steht am Ende der Bericht von `check.sh`: alle Punkte `OK`, echte Zertifikate für beide Namen. Bricht die
 Installation wegen DNS ab, nach dem Setzen der Einträge auf dem Server `sudo /root/clubforge-install.sh` ausführen.
 
 ## 5. Anmelden
 
 1. `https://app.mein-verein.example` öffnen: Name, Farben und Logo des Vereins sind schon da.
-2. Das Einmalpasswort der ersten Admin-Person holen (wenn `admin_first/admin_last` gesetzt waren):
+2. Einen Anmelde-Link für die erste Admin-Person holen (wenn `admin_first/admin_last` gesetzt waren). Er gilt 15 Minuten; der aus
+   der Installation ist meist schon abgelaufen:
 
    ```bash
-   ssh root@<ipv4> cat /root/clubforge-erste-anmeldung.txt
-   ssh root@<ipv4> rm /root/clubforge-erste-anmeldung.txt     # nach dem Weitergeben
+   ssh root@<ipv4> sudo -u clubforge /opt/clubforge/deploy/admin.sh --link vorstand@mein-verein.example
+   ssh root@<ipv4> rm /root/clubforge-erste-anmeldung.txt     # der alte Link
    ```
 
    Ohne die Angabe: `ssh root@<ipv4> sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.example Vera Vorstand`.
-3. Mit E-Mail-Adresse und Einmalpasswort anmelden und ein neues Passwort setzen ([Erster Login](erster-login.md)).
+3. Den Link öffnen und „Anmelden“ drücken ([Erster Login](erster-login.md)).
+4. Den Mailzugang in die `.env` eintragen ([Mail](mail.md)); die Vorlage nimmt ihn nicht mit, damit das Passwort nicht beim Anbieter
+   lesbar ist. Erst danach können sich alle anderen per Link anmelden.
 
 ## 6. Backup-Schlüssel sichern
 
@@ -129,7 +130,7 @@ Dann einmal den Restore-Test machen (nimmt das neueste Backup): `sudo -u clubfor
 
 ## 7. Weiter
 
-- Mail einrichten ([Mail](mail.md)), Überwachung ([Überwachung](ueberwachung.md)).
+- Überwachung ([Überwachung](ueberwachung.md)).
 - Design nachträglich ändern: `deploy/branding.sh` ([Vereinsmarke](vereinsmarke.md)).
 - Neue Versionen: `deploy/update.sh` ([Updates](updates.md)).
 

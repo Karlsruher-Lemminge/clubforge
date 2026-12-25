@@ -36,7 +36,7 @@ Einrichtung als Metadatenfeld `user-data`, das die Ubuntu-Images lesen.
    tofu output ipv4
    ```
 
-   Danach A-Einträge für `app.`, `sync.`, `login.` auf diese IP setzen ([DNS](../../../docs/betrieb/dns.md)), mit `dig` prüfen.
+   Danach A-Einträge für `app.` und `sync.` (mit Zitadel auch `login.`) auf diese IP setzen ([DNS](../../../docs/betrieb/dns.md)), mit `dig` prüfen.
 
 6. **Den Rest anlegen:** `tofu plan` genau lesen, dann `tofu apply`.
 7. Fortschritt: `$(tofu output -raw installationsprotokoll)`; danach Admin-Person und Backup-Schlüssel wie in

@@ -4,6 +4,19 @@ Der Dienst `seed` (Profil `tools`) füllt eine **leere** Datenbank mit einem fik
 Vorführinstanzen, nie auf einen Vereinsserver (siehe [Mitglieder](mitglieder.md)). Die sechs Testpersonen (Ada, Tom, Mia,
 Pia, Ole, Eva mit `@example.org`) sind in jedem Thema dieselben, ihre Konten legt `zitadel-bootstrap` im Testbetrieb an.
 
+## Testpersonen
+
+Das gemeinsame Passwort steht als `TEST_USER_PASSWORD` in `deploy/.env`. Die Gruppen gelten für den Standard-Datensatz.
+
+| Person | E-Mail | Rolle im Testverein |
+|---|---|---|
+| Ada Admin | `ada.admin@example.org` | Vereins-Admin, Admin in der Gruppe „Orga Kasse“ |
+| Tom Trainer | `tom.trainer@example.org` | Gruppen-Admin Schwimmen, verantwortlich für Trainings |
+| Mia Mitglied | `mia.mitglied@example.org` | normales Mitglied in 8 Gruppen |
+| Pia Privat | `pia.privat@example.org` | nur in der Gruppe „Orga Kasse“, zu einem privaten Termin eingeladen |
+| Ole Offline | `ole.offline@example.org` | Mitglied in Schwimmen und Rad (für Offline- und Sync-Tests) |
+| Eva Extern | `eva.extern@example.org` | in keiner Gruppe (sieht nur Vereinsweites) |
+
 ## Themen
 
 | Thema | Aufruf | Inhalt |

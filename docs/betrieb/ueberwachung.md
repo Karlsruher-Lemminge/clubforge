@@ -14,7 +14,7 @@ Prüft und bewertet mit `OK`, `WARNUNG` oder `FEHLER`:
 | Abschnitt | Prüft |
 |---|---|
 | Dienste | Laufen alle Container; waren `migrate` und `zitadel-bootstrap` erfolgreich |
-| DNS | Zeigen die drei Namen auf diesen Server (A und AAAA) |
+| DNS | Zeigen alle Namen auf diesen Server (A und AAAA) |
 | Zertifikat | Gültig, vertrauenswürdig, Name passt, Restlaufzeit (Warnung unter 21, Fehler unter 7 Tagen) |
 | Endpunkte | App, `/api/v1/readyz`, Instanz-Manifest `/.well-known/clubforge.json`, Version, Sync, Anmeldung, OIDC-Aussteller; Port 80 leitet um |
 | Backup | Schlüssel eingetragen, letztes erfolgreiches Backup jünger als 36 Stunden, Schlüsseldatei vom Installer noch da |
@@ -26,7 +26,7 @@ Der Exit-Code ist 0 bei Erfolg (Warnungen erlaubt) und 1 bei mindestens einem Fe
 ## Alarm bei Ausfall (empfohlen)
 
 1. **Externer Check** von außerhalb: Uptime Kuma, healthchecks.io, UptimeRobot o. ä. ruft alle fünf Minuten
-   `https://app.mein-verein.example/api/v1/readyz` auf (Antwort 200, `{"ok":true}`) und zusätzlich
+   `https://app.mein-verein.example/api/v1/readyz` auf (Antwort 200, `{"ok":true}`) und mit Zitadel zusätzlich
    `https://login.mein-verein.example/ui/v2/login/`. Bei Ausfall eine Mail an zwei Personen.
 2. **Backup-Herzschlag**: `BACKUP_HEARTBEAT_URL` in der `.env` auf die Ping-Adresse eines Checks setzen. Bleibt der Ping aus,
    gibt es Alarm. So fällt ein stilles Backup-Ende auf.

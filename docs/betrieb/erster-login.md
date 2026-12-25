@@ -38,8 +38,8 @@ Der Befehl ist wiederholbar: Gibt es die Mitgliedszeile schon, wird sie zum Vere
 
 ## Weitere Personen
 
-Eine Oberfläche zum Anlegen von Mitgliedern gibt es noch nicht, die Anbindung an die Mitgliederquelle ist geplant (siehe
-[Mitglieder](mitglieder.md)). Bis dahin:
+Am einfachsten kommen alle anderen aus der Mitgliederquelle: easyVerein oder eine CSV-Datei, in der Web-App unter
+Verwaltung › Mitgliederquelle ([Mitglieder](mitglieder.md)). Einzelne Personen ohne Quelle:
 
 ```bash
 sudo -u clubforge ./admin.sh --member tom@mein-verein.example Tom Trainer

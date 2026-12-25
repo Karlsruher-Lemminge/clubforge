@@ -18,7 +18,7 @@ Erster Schritt immer: `sudo -u clubforge /opt/clubforge/deploy/check.sh` und, wa
 | `api` startet nicht, Log nennt OIDC/Zitadel | Zitadel noch nicht fertig (erster Start dauert Minuten) oder Zertifikat fehlt | Warten, `check.sh --wait 600`; sonst Zertifikat-Abschnitt |
 | Anmeldung: „Kein aktives Mitglied mit dieser Adresse gefunden“ | Person ist nicht als Mitglied angelegt oder die E-Mail weicht ab | `admin.sh` bzw. `admin.sh --member` mit **derselben** Adresse (Groß-/Kleinschreibung egal) |
 | Anmeldung: Zitadel zeigt „Benutzer nicht gefunden“ | Zitadel-Konto fehlt | `admin.sh` erneut aufrufen (legt es an, wenn nur die Datenbankzeile existiert) |
-| Passwort vergessen | – | Zitadel-Verwaltung, Nutzer, „Passwort setzen“; oder Mail-Weg einrichten ([Mail](mail.md#mail-der-anmeldung-zitadel)) |
+| Passwort vergessen (nur mit Zitadel) | – | Zitadel-Verwaltung, Nutzer, „Passwort setzen“; oder Mail-Weg einrichten ([Mail](mail.md#mail-der-anmeldung-zitadel)) |
 | Verwaltung `/ui/console` liefert 403 | `CONSOLE_ALLOW` schränkt ein | Eigene Adresse in `CONSOLE_ALLOW` eintragen, `docker compose up -d caddy` |
 | Platte voll | Logs, Images, Backups | `df -h`; `docker image prune` (entfernt auch die alten Versionen; für `update.sh --rollback` die vorige Version behalten); Backups älter als `BACKUP_KEEP_DAYS` löschen; Platte vergrößern |
 | Mails kommen nicht an | SMTP nicht gesetzt oder Absender nicht freigegeben | [Mail](mail.md), `docker compose logs worker` |

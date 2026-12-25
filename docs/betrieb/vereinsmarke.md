@@ -16,8 +16,8 @@ laufenden System im Vereinsdesign:
 
 ```bash
 sudo bash install.sh \
-  --app app.mein-verein.example --sync sync.mein-verein.example --login login.mein-verein.example \
-  --email vorstand@mein-verein.example --version 0.2.1 \
+  --app app.mein-verein.example --sync sync.mein-verein.example \
+  --email vorstand@mein-verein.example --smtp-host smtp.example.org \
   --club "Radtreff Beispiel" --short-name Radtreff \
   --logo https://mein-verein.example/logo-weiss.svg --logo-light ./logo-dunkel.svg \
   --primary '#117733' --dark '#0a2a14' --accent '#88ccaa' \
@@ -49,7 +49,7 @@ Farben prüft der Installer (`#rrggbb`); ist die dunkle Farbe für weißen Text 
 warnt er. Die App stellt Texte zusätzlich selbst auf lesbaren Kontrast ein.
 
 Erste Admin-Person: Mit `--admin-first/--admin-last` legt der Installer das Konto am Ende an. Bei interaktivem Aufruf
-steht das Einmalpasswort einmal auf der Konsole, bei `--yes` und cloud-init in `/root/clubforge-erste-anmeldung.txt`
+steht der Anmelde-Link (15 Minuten gültig, mit Zitadel ein Einmalpasswort) einmal auf der Konsole, bei `--yes` und cloud-init in `/root/clubforge-erste-anmeldung.txt`
 (nur root lesbar): weitergeben und die Datei löschen, wie die Datei mit dem Backup-Schlüssel.
 
 ## Später ändern, ohne Neuinstallation

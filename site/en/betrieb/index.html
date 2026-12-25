@@ -196,9 +196,9 @@ sudo --preserve-env=CF_SMTP_PASSWORD bash install.sh \
     <figure>
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../../img/architektur-dunkel.svg">
-        <img class="arch" src="../../img/architektur-hell.svg" width="1300" height="570" alt="Architecture: the Expo app, with a local SQLite database, talks through Caddy to the FastAPI API and PowerSync, and optionally Zitadel; the worker and PostgreSQL sit on the club server. Mail, web push, and the push gateway are external services." loading="lazy" decoding="async">
+        <img class="arch" src="../../img/architektur-hell.svg" width="1300" height="570" alt="Architecture: the Expo app, with a local SQLite database, talks through Caddy to the FastAPI API and PowerSync; the worker, PostgreSQL, and optionally Zitadel run on the club server. Mail, web push, and the push gateway are external; programs and plugins connect through the API." loading="lazy" decoding="async">
       </picture>
-      <figcaption>Device, club server, and external services. Zitadel has been optional since 0.7.0. Dashed: the project’s push gateway for the apps, in use only once the store apps are out.</figcaption>
+      <figcaption>Device, club server, and external services. Dashed: optional.</figcaption>
     </figure>
   </div>
 </section>

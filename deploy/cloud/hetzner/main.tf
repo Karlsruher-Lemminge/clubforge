@@ -3,6 +3,8 @@ provider "hcloud" {
 }
 
 locals {
+  # Adressen mit DNS-Eintrag; login_host ist leer, wenn Zitadel nicht dabei ist
+  hosts = compact([var.app_host, var.sync_host, var.login_host])
   brand_args = { for k, v in {
     "--short-name"   = var.short_name
     "--logo"         = var.logo
@@ -127,7 +129,7 @@ resource "hcloud_volume" "data" {
 # Optional: DNS-Einträge in Hetzner DNS (die Zone muss im Projekt vorhanden sein)
 locals {
   dns_names = var.dns_zone == "" ? {} : {
-    for h in [var.app_host, var.sync_host, var.login_host] :
+    for h in local.hosts :
     h => trimsuffix(h, ".${var.dns_zone}")
   }
 }

@@ -193,7 +193,7 @@ export default function MemberSourceAdmin() {
   const dryLabel = tr('admin.ms.label.dry');
   const applyLabel = tr('admin.ms.label.apply');
   const syncLabel = tr('admin.ms.label.sync');
-  // Ablauf wie im Entwurf: Einrichten, Probelauf, Übernehmen und (nur easyVerein) stündlich; der Stand ergibt sich aus
+  // Ablauf wie im Entwurf: Einrichten, Probelauf, Übernehmen und (nur easyVerein) regelmäßig; der Stand ergibt sich aus
   // den Läufen, nicht aus einem eigenen Merker
   const flow = [tr('admin.ms.flow.setup'), tr('admin.ms.flow.dry'), tr('admin.ms.flow.apply'), ...(state.kind === 'easyverein' ? [tr('admin.ms.flow.hourly')] : [])];
   const applied = state.runs.some((r) => !r.dry_run && r.status === 'ok');

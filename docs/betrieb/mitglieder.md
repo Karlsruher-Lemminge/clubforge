@@ -2,17 +2,17 @@
 
 ## Stand heute
 
-- **Anmelden** kann nur, wer in der Datenbank als aktives Mitglied steht und ein Zitadel-Konto mit einer seiner E-Mail-Adressen
-  hat (alle Adressen aus der Quelle zählen, nicht nur die erste).
-- **Mitgliederquelle**: easyVerein (stündlicher Abgleich) oder CSV, eingerichtet in der Web-App unter Verwaltung ›
+- **Anmelden** kann nur, wer in der Datenbank als aktives Mitglied steht. Zugeordnet wird über eine
+  der E-Mail-Adressen (alle aus der Quelle zählen, nicht nur die erste), siehe [Anmeldung](anmeldung.md).
+- **Mitgliederquelle**: easyVerein (Abgleich täglich, auf Wunsch öfter) oder CSV, eingerichtet in der Web-App unter Verwaltung ›
   Mitgliederquelle. Der Abgleich legt Mitglieder an, gleicht sie an, deaktiviert Ausgetretene (mit Probelauf und
-  Löschschutz) und auf Wunsch die Konten in Zitadel. Siehe [Mitgliederquelle](mitgliederquelle.md).
-- **Ohne Quelle** legt `deploy/admin.sh` eine Person pro Aufruf an, mit Einmalpasswort (siehe [Erster Login](erster-login.md)).
+  Löschschutz) und mit Zitadel auf Wunsch die Konten dort. Siehe [Mitgliederquelle](mitgliederquelle.md).
+- **Ohne Quelle** legt `deploy/admin.sh` eine Person pro Aufruf an und gibt für die erste Admin-Person einen Anmelde-Link aus (siehe [Erster Login](erster-login.md)).
 - **Gruppe „Alle Mitglieder“**: Die Datenbank-Migration 0013 legt es bei jeder Instanz an (offen, mit Kanal); jede neu angelegte Person
   wird automatisch aufgenommen. Vereinsweite Termine hängen daran.
-- **Austritt**: Mit Quelle deaktiviert der nächste Abgleich die Person; ihre Sitzungen enden sofort, das Zitadel-Konto wird
+- **Austritt**: Mit Quelle deaktiviert der nächste Abgleich die Person; ihre Sitzungen enden sofort, ein Zitadel-Konto wird
   gesperrt. 30 Tage danach anonymisiert der Server die Person ([Datenschutz](datenschutz.md)). Ohne Quelle geht das über den Status des Mitglieds (`inactive`, `blocked`; ein inaktives Mitglied verliert beim
-  nächsten Token-Abruf seine Sitzung) und das Sperren des Zitadel-Kontos in der Verwaltung.
+  nächsten Token-Abruf seine Sitzung) und, falls vorhanden, das Sperren des Zitadel-Kontos.
 
 ## Testpersonen nur im Testbetrieb
 
