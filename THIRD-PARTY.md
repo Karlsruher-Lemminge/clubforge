@@ -1,6 +1,6 @@
 # Fremde Software, Schriften und Daten
 
-clubforge selbst steht unter `AGPL-3.0-or-later` ([LICENSE](LICENSE)), das Plugin-SDK und die Vorlagen unter MIT. Hier
+clubforge selbst steht unter `AGPL-3.0-or-later` ([LICENSE](LICENSE)), das Plugin-SDK, die Vorlagen und Beispiele für Plugins unter MIT. Hier
 steht, was wir mitliefern oder als eigenen Dienst starten. Alle übrigen Pakete nennen `pnpm-lock.yaml`, `server/uv.lock`
 und `apps/desktop/src-tauri/Cargo.lock`; ihre Lizenztexte liegen den Paketen bei.
 

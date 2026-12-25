@@ -243,6 +243,6 @@ Laufzeiten und die Prüfung des Contract-Tests stehen in [docs/ci.md](docs/ci.md
 ## Lizenz
 
 [GNU Affero General Public License v3.0 oder später](https://www.gnu.org/licenses/agpl-3.0.html)
-(SPDX: `AGPL-3.0-or-later`). Ausgenommen sind das Plugin-SDK (`packages/plugin-sdk`, `docs/plugins/sdk`) und die Vorlagen
-(`plugins/vorlagen`): Sie stehen unter MIT, damit Plugins jede Lizenz tragen dürfen. Fremde Bestandteile nennt
+(SPDX: `AGPL-3.0-or-later`). Ausgenommen sind das Plugin-SDK (`packages/plugin-sdk`, `docs/plugins/sdk`) und die Vorlagen und Beispiele
+(`plugins/vorlagen`, `plugins/beispiele`): Sie stehen unter MIT, damit Plugins jede Lizenz tragen dürfen. Fremde Bestandteile nennt
 [THIRD-PARTY.md](THIRD-PARTY.md).
