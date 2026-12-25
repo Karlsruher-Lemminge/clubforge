@@ -1,0 +1,151 @@
+# Eigene Apps mit clubforge-Anmeldung
+
+Diese Anleitung ist für alle, die eine App für den Verein bauen, etwa eine Kasse oder eine Trainingsplanung. Die Mitglieder
+melden sich dort mit ihrem Vereinskonto an; deine App braucht keine Passwörter, keine Mitgliederliste und keine eigene
+Rechteverwaltung. clubforge spricht dafür **OpenID Connect**, das fast jede Bibliothek kennt.
+
+Was der Verein einstellt, steht in [Apps verwalten](../betrieb/apps.md). Zwei vollständige Beispiele zum Kopieren:
+[FastAPI mit Authlib](beispiele/fastapi/app.py) und [Node mit openid-client](beispiele/node/server.mjs).
+
+> Eine App erfährt nur, **wer** da ist. Sie bekommt keinen Zugriff auf Termine, Chats oder Mitglieder. Dafür gibt es
+> [Dienstkonten und persönliche Keys](../api/README.md).
+
+## In fünf Schritten
+
+1. **Modul einschalten.** Ein Vereins-Admin schaltet unter Verwaltung › Module „Apps“ ein.
+2. **App eintragen** unter Verwaltung › Apps. Zum Entwickeln gehen auch Adressen wie `http://localhost:8000/…`, sonst nur
+   `https://`.
+
+   | Feld | Beispiel |
+   |---|---|
+   | Startadresse | `https://kasse.example.org/anmelden` |
+   | Rückleitung | `https://kasse.example.org/anmelden/zurueck` |
+   | Rückleitung nach dem Abmelden | `https://kasse.example.org/` |
+   | Abmeldeadresse der App | `https://kasse.example.org/abgemeldet` |
+
+3. **Drei Werte übernehmen:** Aussteller, Client-ID und Geheimnis. Das Geheimnis erscheint nur einmal. Es gehört in die
+   Umgebung des Servers, nie in den Browser, eine App auf dem Handy oder ins Repository.
+4. **Freigeben**, wer die App nutzen darf, und einschalten, was sie erfährt. Ohne Freigabe kommt niemand hinein, auch kein
+   Vereins-Admin.
+5. **Beispiel starten** und anmelden:
+
+   ```bash
+   cd docs/apps/beispiele/fastapi
+   pip install "authlib>=1.9" fastapi httpx itsdangerous joserfc python-multipart uvicorn
+   ISSUER=https://verein.example.org/api/v1/oidc CLIENT_ID=app-… CLIENT_SECRET=cfs_… \
+   APP_URL=http://localhost:8000 uvicorn app:app --port 8000
+   ```
+
+   ```bash
+   cd docs/apps/beispiele/node
+   npm install
+   ISSUER=https://verein.example.org/api/v1/oidc CLIENT_ID=app-… CLIENT_SECRET=cfs_… \
+   APP_URL=http://localhost:8000 npm start
+   ```
+
+## Was deine Bibliothek braucht
+
+Die meisten brauchen nur den Aussteller und holen sich den Rest unter
+`<Aussteller>/.well-known/openid-configuration`.
+
+| Einstellung | Wert |
+|---|---|
+| Aussteller (Issuer) | `https://<Adresse des Vereins>/api/v1/oidc` |
+| Ablauf | Authorization Code (`response_type=code`) |
+| PKCE | `S256`, Pflicht. Der Verein kann es je App abschalten, falls Software es nicht kann |
+| Anmeldung der App am Token-Endpunkt | `client_secret_basic` oder `client_secret_post` |
+| Signatur des ID-Tokens | `RS256` |
+| Scopes | `openid`, dazu `profile` für den Namen und `email` für die Adresse |
+| Erneuerungstoken | keine |
+
+Die Rückleitung muss **zeichengleich** mit der eingetragenen sein, auch beim Schrägstrich am Ende.
+
+## Was du erfährst
+
+| Angabe | Inhalt | Wann |
+|---|---|---|
+| `sub` | Kennung der Person, nur für deine App, ändert sich nie | immer |
+| `sid` | Kennung dieser Anmeldung, für die Abmeldung | immer, im ID-Token |
+| `auth_time` | wann die Person sich zuletzt wirklich angemeldet hat | immer, im ID-Token |
+| `name` | Name wie im Verein angezeigt | eingeschaltet und Scope `profile` |
+| `email`, `email_verified` | bestätigte Adresse, die keine andere aktive Person nutzt | eingeschaltet und Scope `email` |
+| `roles` | Liste der Rollen in **deiner** App, z. B. `["kasse"]` | eingeschaltet |
+| `groups` | IDs der Gruppen, ohne private und archivierte | eingeschaltet |
+| `external_id` | Kennung aus der Mitgliederverwaltung | eingeschaltet |
+
+- **Erkenne Personen an `sub`**, nie an Name oder E-Mail. Familien teilen sich Adressen, Namen ändern sich, und jede Angabe
+  außer `sub` kann fehlen.
+- **Bestehende Konten verknüpfst du einmal**, über `external_id` oder von Hand, und merkst dir dann `sub`. Verknüpfst du über
+  die E-Mail, prüfe `email_verified`.
+- **Rechte kommen aus `roles`.** Der Verein legt die Rollen unter Verwaltung › Apps an und bestimmt, wer sie hat. Du legst
+  fest, was sie bedeuten. Eine neue Rolle gilt ab der nächsten Anmeldung.
+- Beim ersten Öffnen zeigt clubforge der Person, was hinausgeht. Kommt später eine Angabe dazu, zeigt es den Hinweis
+  noch einmal. Bis dahin fehlt sie.
+
+## Sitzungen und Abmelden
+
+Nach der Anmeldung führt deine App ihre eigene Sitzung. Zwei Dinge sind wichtig:
+
+1. **Höchstens 12 Stunden.** Danach schickst du die Person wieder zu `/anmelden`. Ist sie bei clubforge noch angemeldet, merkt
+   sie davon nichts.
+2. **Abmeldeadresse einbauen** (Back-Channel Logout). clubforge meldet dort innerhalb von Sekunden, wenn eine Anmeldung nicht
+   mehr gilt: Austritt, App-Sperre, gelöschtes Konto, Freigabe oder Rolle entzogen, bei clubforge abgemeldet. Ohne sie bleibt
+   jemand nach dem Austritt in deiner App, bis die Sitzung endet.
+
+clubforge schickt ein `POST` mit dem Formularfeld `logout_token`, einem signierten JWT. Prüfe:
+
+- Signatur mit den Schlüsseln aus `jwks_uri`, nur `RS256`
+- `iss` ist der Aussteller, `aud` deine Client-ID, `exp` nicht vorbei
+- `events` enthält `http://schemas.openid.net/event/backchannel-logout`, `nonce` fehlt
+
+Dann beende alle Sitzungen mit dieser `sid` und antworte mit `200`. Dafür müssen Sitzungen auf dem Server stehen; ein
+signiertes Cookie allein lässt sich nicht zurückrufen. Antwortet deine App nicht, versucht clubforge es bis zu achtmal
+über rund 15 Stunden. Merke dir `sid` höchstens 30 Tage: Länger verfolgt clubforge eine Anmeldung nicht. Die Adresse muss im
+Internet über `https` auf Port 443 erreichbar sein, deshalb lässt sich das auf dem eigenen Rechner nur mit einem Tunnel
+ausprobieren.
+
+**Abmelden aus der App:** Beende deine Sitzung und schicke die Person zum `end_session_endpoint` mit `id_token_hint` und
+`post_logout_redirect_uri`. clubforge fragt dort, ob sie sich auch beim Verein abmelden möchte. Deine Abmeldeadresse bekommt
+auch für diese Anmeldung eine Nachricht; antworte mit `200`, selbst wenn du die Sitzung schon beendet hast.
+
+## Heikle Aktionen
+
+Für eine Auszahlung willst du sicher sein, dass wirklich die Person davorsitzt. Schicke sie mit `max_age=300` (oder
+`prompt=login`) erneut durch die Anmeldung und prüfe danach `auth_time` im ID-Token. Prüfe es wirklich: Der Parameter steht in
+der Adresse, die Person könnte ihn entfernen.
+
+## Notzugang
+
+Ist clubforge nicht erreichbar, kann sich niemand neu anmelden; laufende Sitzungen gehen weiter. Braucht deine App auch dann
+einen Zugang, baue einen, der **ohne** clubforge auskommt und im Alltag geschlossen ist: zum Beispiel einen Befehl auf dem
+Server, der einen Link ausgibt, der einmal und nur 15 Minuten gilt. Ein festes zweites Passwort im Alltag ist keine gute Idee:
+Es überlebt jeden Austritt.
+
+## Wenn Mitglieder gehen
+
+30 Tage nach dem Austritt anonymisiert clubforge die Person. Ihre `sub` gehört dann niemandem mehr und steht 90 Tage unter
+Verwaltung › Apps › Gelöschte Personen. **Deine App löscht nicht von selbst.** Kläre mit dem Verein, was du wie lange
+aufbewahren musst, bei Belegen etwa die gesetzliche Frist.
+
+## Fehlersuche
+
+| Was du siehst | Ursache |
+|---|---|
+| Seite „Das hat nicht geklappt“ | Client-ID falsch, App ausgeschaltet oder gelöscht |
+| Seite „Anmeldung abgelehnt“ | `redirect_uri` weicht ab, oft nur ein `/` oder `http` statt `https` |
+| Seite „Nicht freigegeben“ | die Person steht nicht in der Freigabe |
+| `invalid_request` bei der Rückkehr | meist fehlt `code_challenge` (PKCE) |
+| `invalid_client` | Geheimnis falsch oder inzwischen erneuert |
+| `invalid_grant` | Code älter als 60 Sekunden, schon benutzt, `redirect_uri` oder PKCE passt nicht |
+| `consent_required`, `login_required` bei `prompt=none` | die Person muss erst sichtbar durch die Anmeldung |
+| Name fehlt | Angabe nicht eingeschaltet oder Scope `profile` fehlt |
+| E-Mail fehlt | nicht bestätigt oder von mehreren Personen genutzt |
+| `404` bei der Discovery | das Modul „Apps“ ist aus |
+
+## Grenzen
+
+- Nur Apps mit eigenem Server, die ein Geheimnis bewahren können. Reine Browser- oder Handy-Apps ohne Server gehen nicht.
+- Keine Erneuerungstoken und kein Zugriff auf die API im Namen der Person.
+- Das Zugangstoken gilt 5 Minuten und nur für `userinfo`. Das ID-Token enthält dieselben Angaben, du brauchst `userinfo` also
+  meist nicht.
+- Höchstens 50 Apps je Verein, 10 Rückleitungen und 30 Rollen je App.
