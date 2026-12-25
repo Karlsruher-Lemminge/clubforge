@@ -148,6 +148,7 @@ function Line({
   groups,
   fallback,
   meta,
+  count,
   below,
   trailing,
 }: {
@@ -164,6 +165,8 @@ function Line({
   /** Farbe des Quadrats, wenn der Termin keiner Gruppe gehört; ohne Farbe kein Quadrat */
   fallback: string | null;
   meta: string;
+  /** Zusagen: stehen immer ganz da, gekürzt wird davor */
+  count?: string;
   below?: ReactNode;
   trailing: ReactNode;
 }) {
@@ -183,7 +186,7 @@ function Line({
       <View style={styles.time}>{time}</View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 21, color: quiet ? t.muted : t.text, textDecorationLine: struck ? 'line-through' : 'none' }}>{title}</Text>
-        {text ? (
+        {text || count ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             {colors.map((c) => (
               <View key={c} style={[styles.square, { backgroundColor: c }]} />
@@ -191,6 +194,7 @@ function Line({
             <Text numberOfLines={1} style={{ flexShrink: 1, marginLeft: colors.length ? 2 : 0, fontSize: FS.sm, color: t.muted }}>
               {text}
             </Text>
+            {count ? <Text style={{ flexShrink: 0, marginLeft: -4, fontSize: FS.sm, color: t.muted }}>{text ? `, ${count}` : count}</Text> : null}
           </View>
         ) : null}
         {below}
@@ -222,7 +226,6 @@ export function OccurrenceRow({ o, now, prefix = 'occ', opened }: { o: UpcomingR
   const meta = [
     roomy ? tr('calendar.home.until', { time: fmtTime(o.end_at, dateLocale(locale)) }) : '',
     roomy || !groups.length ? (o.location ?? '') : '',
-    cancelled || o.archived ? '' : attendanceLabel(tr, o),
   ]
     .filter(Boolean)
     .join(', ');
@@ -238,6 +241,7 @@ export function OccurrenceRow({ o, now, prefix = 'occ', opened }: { o: UpcomingR
       groups={groups}
       fallback={HEX.test(o.color ?? '') ? (o.color as string) : t.muted}
       meta={meta}
+      count={cancelled || o.archived ? '' : attendanceLabel(tr, o)}
       below={
         cancelled ? null : (
           <>

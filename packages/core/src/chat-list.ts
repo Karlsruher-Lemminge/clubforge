@@ -34,13 +34,20 @@ export function placeChats(prev: ChatPlaces | null, rows: readonly ChatPlaceRow[
   return { unread: [...fresh.unread, ...unread], read: [...fresh.read, ...read] };
 }
 
+interface LastReadRow {
+  id: string;
+  last_read_at: string | null;
+  last_message_at: string | null;
+}
+
 /**
  * Zuletzt gelesene Unterhaltung: die in dieser Sitzung zuletzt geöffnete, sonst die mit dem jüngsten Lesestand (Zeit der
  * letzten gelesenen Nachricht). `null`, wenn noch nichts gelesen ist.
  */
-export function lastReadChat(rows: readonly { id: string; last_read_at: string | null }[], opened: string | null = null): string | null {
+export function lastReadChat(rows: readonly LastReadRow[], opened: string | null = null): string | null {
   if (opened && rows.some((r) => r.id === opened)) return opened;
-  let best: { id: string; last_read_at: string | null } | null = null;
-  for (const r of rows) if (r.last_read_at && (!best || r.last_read_at > best.last_read_at!)) best = r;
+  let best: LastReadRow | null = null;
+  // Ohne Nachrichten gibt es nichts zu lesen: der Lesestand einer neuen Gruppe ist nur der Zeitpunkt des Beitritts
+  for (const r of rows) if (r.last_read_at && r.last_message_at && (!best || r.last_read_at > best.last_read_at!)) best = r;
   return best?.id ?? null;
 }

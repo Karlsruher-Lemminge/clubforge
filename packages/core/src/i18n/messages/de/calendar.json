@@ -255,7 +255,7 @@
   "weekNav": {
     "weekLong": "Kalenderwoche {week}",
     "showList": "Zurück zur Liste",
-    "titleHint": "Tippe oben auf „{month}“ für den ganzen Monat.",
+    "titleHint": "Der Pfeil oben öffnet den ganzen Monat.",
     "jump": "Zu einem Datum springen",
     "kw": "KW {week}",
     "kwShort": "KW",

@@ -4,8 +4,8 @@ import { openApp } from './helpers';
 
 /**
  * Wochenwechsel (Entwürfe „Wochenwechsel“ und 0.8.3). Handy: Pfeile (die Wischgeste tut dasselbe), „Heute“ nur abseits der
- * laufenden Woche, ein Tipp auf einen Tag scrollt die Liste dorthin, auch wenn er leer ist; der Titel führt in den Monat.
- * Desktop: Pfeile, Tasten, zwei Wochen untereinander, Monatsblatt mit ganzen Wochen aus dem Titel; in der Liste springt das
+ * laufenden Woche, ein Tipp auf einen Tag scrollt die Liste dorthin, auch wenn er leer ist; der Pfeil am Titel führt in den Monat.
+ * Desktop: Pfeile, Tasten, zwei Wochen untereinander, Monatsblatt mit ganzen Wochen über den Pfeil am Titel; in der Liste springt das
  * Blatt zu einem Datum. Aus einem Termin zurück bleibt die gewählte Woche.
  */
 const shown = async (page: Page) => {
@@ -55,13 +55,19 @@ test('Wochenwechsel am Handy: Pfeile, Heute, Tag antippen, leerer Tag, Monat im 
   await expect(page.locator('[data-testid^="day-free-"]')).toHaveCount(0);
   await page.getByTestId('filter-all').click();
 
-  // Der Titel nennt den Monat der gezeigten Woche und öffnet ihn; ein zweiter Tipp führt zurück in dieselbe Woche
+  // Der Titel nennt den Monat der gezeigten Woche, der Pfeil daneben öffnet ihn; ein zweiter Tipp führt zurück in dieselbe Woche
   await expect(page.getByTestId('mode-month')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('calendar-title-hint')).toBeVisible();
   await page.getByTestId('mode-month').click();
   await expect(page.getByTestId('month-view')).toBeVisible();
   await expect(page.getByTestId(`month-day-${plus(monday, 14)}`)).toBeVisible();
   await page.getByTestId('mode-list').click();
   await expect.poll(() => shown(page)).toBe(plus(monday, 14));
+  // Der Hinweis auf den Monat ist damit erledigt, auch nach dem Neuladen
+  await expect(page.getByTestId('calendar-title-hint')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('[data-testid^="occ-"]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('calendar-title-hint')).toHaveCount(0);
   await ctx.close();
 });
 
@@ -84,11 +90,12 @@ test('Wochenwechsel am Desktop: Pfeile, Tasten, Woche im Monatsblatt', async ({ 
   const title = page.getByTestId('week-title');
   await expect(title).toBeVisible();
   const now = await title.textContent();
-  await expect(page.getByTestId('week-sub')).toContainText('diese Woche');
+  const calendar = page.getByTestId('calendar');
+  await expect(calendar.getByText(/^KW \d+, \d{4}, diese Woche$/)).toBeVisible();
 
   await page.getByTestId('week-next').click();
   await expect(title).not.toHaveText(now!);
-  await expect(page.getByTestId('week-sub')).toContainText('Nächste Woche');
+  await expect(calendar.getByText(/^KW \d+, \d{4}, Nächste Woche$/)).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await expect(title).toHaveText(now!);
   await page.keyboard.press('ArrowRight');

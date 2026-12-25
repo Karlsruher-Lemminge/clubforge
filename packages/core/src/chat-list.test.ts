@@ -49,7 +49,7 @@ describe('placeChats', () => {
 });
 
 describe('lastReadChat', () => {
-  const r = (id: string, last_read_at: string | null) => ({ id, last_read_at });
+  const r = (id: string, last_read_at: string | null, last_message_at: string | null = '2026-12-01T09:00:00.000Z') => ({ id, last_read_at, last_message_at });
   const rows = [r('neu', null), r('alt', '2026-12-01T10:00:00.000Z'), r('jung', '2026-12-24T10:00:00.000Z')];
 
   it('nimmt den jüngsten Lesestand', () => {
@@ -59,6 +59,10 @@ describe('lastReadChat', () => {
   it('die in dieser Sitzung geöffnete geht vor, wenn es sie noch gibt', () => {
     expect(lastReadChat(rows, 'alt')).toBe('alt');
     expect(lastReadChat(rows, 'weg')).toBe('jung');
+  });
+
+  it('nie eine leere, auch wenn der Beitritt jünger ist', () => {
+    expect(lastReadChat([...rows, r('leer', '2026-12-25T10:00:00.000Z', null)])).toBe('jung');
   });
 
   it('nie eine nie gelesene Unterhaltung', () => {

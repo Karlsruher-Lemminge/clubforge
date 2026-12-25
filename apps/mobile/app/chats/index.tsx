@@ -19,7 +19,7 @@ import { useMe } from '../../src/session';
 import { conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { CalendarDays, Car, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
-import { Avatar, Badge, EmptyState, IconButton, PrimaryAction, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
+import { Avatar, Badge, EmptyState, IconButton, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
 import { CHAT_OPENED, CHAT_RESTING, type RestingChat, useStored } from '../../src/ui/remember';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { accentText, focusRing, useTheme } from '../../src/ui/theme';
@@ -140,7 +140,7 @@ export function ChatsList() {
     <Screen testID="chats">
       <ScreenHeader
         title={tr('nav.chats')}
-        actions={dm ? pane ? <PrimaryAction compact testID="chat-new" label={tr('chat.newChat')} onPress={create} /> : <IconButton testID="chat-new" icon={Plus} label={tr('chat.newChat')} onPress={create} /> : undefined}
+        actions={dm ? <IconButton testID="chat-new" icon={Plus} label={tr('chat.newChat')} filled={pane} onPress={create} /> : undefined}
       />
       <View style={{ maxWidth: 720 }}>
         <Segmented value={filter} onChange={setFilter} options={filters.map((key) => ({ key, label: label[key], testID: `chip-${key}` }))} />
