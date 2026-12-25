@@ -245,8 +245,8 @@ def _limited() -> Problem:
 
 
 def _no_write(conn: Connection, who: Who, owner: Owner) -> Problem:
-    """Am Verein schreibt mit einer Freigabe nur für Gruppen niemand, auch nicht mit Rolle. Das soll die Seite sagen können,
-    statt die Person nach einem Recht suchen zu lassen."""
+    """Am Verein schreibt mit einer Freigabe nur für Gruppen niemand, auch nicht mit Rolle. Das soll die Seite
+    sagen können, statt die Person nach einem Recht suchen zu lassen."""
     limited = owner.type == "club" and conn.execute(text("SELECT NOT cf_plugin_owner_ok(:p, 'club', NULL, true)"),
                                                     {"p": who.plugin.id}).scalar_one()
     return _limited() if limited else _forbidden()
