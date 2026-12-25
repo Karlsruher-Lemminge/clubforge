@@ -86,7 +86,10 @@ HOSTS_OK = {"json-schema.org", "caddyserver.com", "127.0.0.1", "localhost"}
 MAIL = re.compile(r"[\w.%+-]+@([\w-]+(?:\.[\w-]+)+)")
 IP = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
 SECRETS = (
-    ("Zugang", re.compile(r"\b(?:cf[a-z]_|whsec_|gh[a-z]_|github_pat_|dckr_pat_|sk-|xox[a-z]-|AKIA)[A-Za-z0-9_-]{12,}")),
+    (
+        "Zugang",
+        re.compile(r"\b(?:cf[a-z]_|whsec_|gh[a-z]_|github_pat_|dckr_pat_|sk-|xox[a-z]-|AKIA)[A-Za-z0-9_-]{12,}"),
+    ),
     ("JWT", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.")),
     ("privater Schlüssel", re.compile(r"-----BEGIN [A-Z ]*(?:KEY|CERTIFICATE)")),
     ("langer Schlüssel", re.compile(r"(?<![\w+#.-])(?=[\w+-]*\d)(?=[\w+-]*[A-Za-z])[\w+-]{40,}(?!\w)", re.A)),
