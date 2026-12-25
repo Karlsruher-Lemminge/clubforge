@@ -47,3 +47,4 @@ export * from './terms';
 export * from './text-format';
 export * from './theme';
 export * from './wallclock';
+export * from './within';

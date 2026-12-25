@@ -2,7 +2,7 @@
  * Profil: eigenes Konto, Einstellungen, Hilfe, Kalender-Abo (SPEC.md F-CAL-01) und Verein. Aufbau nach dem
  * Entwurf „Startblock“; das Abo braucht eine Verbindung.
  */
-import { fmtTerms } from '@clubforge/core';
+import { fmtTerms, Q_EXT_MENU } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
@@ -38,7 +38,7 @@ import {
   Shield,
   Smartphone,
 } from '../src/ui/icons';
-import { Avatar, Button, Screen, ScreenHeader, Text } from '../src/ui/kit';
+import { Avatar, Button, Loading, Screen, ScreenHeader, Text } from '../src/ui/kit';
 import { LanguageSwitch } from '../src/ui/language';
 import { ChoiceGrid, MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
 import { RADIUS, useTheme } from '../src/ui/theme';
@@ -54,24 +54,28 @@ interface IcalToken {
   scope: { mode: 'mine' | 'all' | 'rudel'; rudel_ids: string[] };
 }
 
+interface MemberRow {
+  display_name: string;
+  avatar_color: string | null;
+}
+
 /** Kopf des Profils: Avatar, Name, Abteilungen, eigene Gruppen und „Profil bearbeiten“ als Hauptaktion. */
-function MeCard() {
+function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<typeof useProfile> }) {
   const t = useTheme();
   const calm = useCalm();
   const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const me = useMe();
-  const { data } = useQuery<{ display_name: string; avatar_color: string | null }>('SELECT display_name, avatar_color FROM member WHERE id = ?', [me]);
-  const { row, rudel } = useProfile(me);
+  const { row, rudel } = profile;
   const mine = rudel.filter((r) => r.role);
   return (
     <Panel testID="profile-card" style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <Avatar id={me} name={data[0]?.display_name} color={data[0]?.avatar_color} size={64} />
+        <Avatar id={me} name={member?.display_name} color={member?.avatar_color} size={64} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text testID="profile-me-name" style={{ fontFamily: FAMILY.display, fontSize: 28, lineHeight: 32, color: t.text }}>
-            {data[0]?.display_name ?? ''}
+            {member?.display_name ?? ''}
           </Text>
           {row?.departments ? (
             <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{fmtTerms(tr('profile.edit.departments', { list: row.departments }), g, terms)}</Text>
@@ -241,9 +245,48 @@ function ClubBlock() {
   );
 }
 
+/** So lange wartet die Seite höchstens auf die lokale Datenbank. Danach zeigt sie, was da ist: „Abmelden“ ist dann der Ausweg. */
+const DB_WAIT_MS = 2500;
+
+/** Wer keine Plugins hat, je Person bis zum Neustart: dann bleibt beim nächsten Öffnen kein Platz frei. */
+const withoutPlugins = new Set<string>();
+
+/** Welche Plugins es für die Person gibt, weiß nur der Server. Bis zur Antwort hält die unsichtbare Zeile ihren Platz. */
+function PluginsRow() {
+  const { t: tr } = useI18n();
+  const me = useMe();
+  const { data } = useMyPlugins();
+  const [reserve] = useState(() => !withoutPlugins.has(me));
+  const none = data && !data.length;
+  useEffect(() => {
+    if (none) withoutPlugins.add(me);
+    else if (data) withoutPlugins.delete(me);
+  }, [none, data, me]);
+  const shown = !!data?.length;
+  if (!shown && !reserve) return null;
+  return (
+    <View
+      style={shown ? null : ({ opacity: 0, visibility: 'hidden' } as object)}
+      pointerEvents={shown ? 'auto' : 'none'}
+      accessibilityElementsHidden={!shown}
+      importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
+    >
+      <MenuRow testID={shown ? 'profile-plugins-open' : undefined} icon={Plug} title={tr('plugins.title')} hint={tr('plugins.hint')} onPress={() => router.push('/profil/plugins' as never)} />
+    </View>
+  );
+}
+
 export default function Profile() {
   const { t: tr } = useI18n();
-  const { data: plugins } = useMyPlugins();
+  const me = useMe();
+  const member = useQuery<MemberRow>('SELECT display_name, avatar_color FROM member WHERE id = ?', [me]);
+  const profile = useProfile(me);
+  const menu = useQuery(Q_EXT_MENU, [me]);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), DB_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
   const ical = useModule('ical');
   const integrations = useModule('integrations');
   const programs = useModule('personal_api');
@@ -267,11 +310,21 @@ export default function Profile() {
       ? tr('profile.devices.app.listHint')
       : tr('profile.devices.app.openHint');
 
+  // Erst zeigen, wenn die lokalen Daten da sind: Kämen Gruppen oder Menü nach, rutschte eine Zeile zwischen Drücken und
+  // Loslassen unter dem Finger weg, und der Browser meldet dann keinen Klick auf ihr
+  if (!waited && (member.isLoading || profile.isLoading || menu.isLoading))
+    return (
+      <Screen testID="profile">
+        <ScreenHeader title={tr('nav.me')} />
+        <Loading />
+      </Screen>
+    );
+
   return (
     <Screen testID="profile">
       <ScreenHeader title={tr('nav.me')} />
       <View style={{ maxWidth: 720, width: '100%', gap: 22 }}>
-        <MeCard />
+        <MeCard member={member.data[0]} profile={profile} />
 
         <MenuSection title={tr('profile.settingsSection')}>
           <View testID="profile-notifications">
@@ -297,15 +350,13 @@ export default function Profile() {
             hint={tr('profile.identities.hint')}
             onPress={() => router.push('/profil/anmeldewege' as never)}
           />
-          {plugins?.length ? (
-            <MenuRow testID="profile-plugins-open" icon={Plug} title={tr('plugins.title')} hint={tr('plugins.hint')} onPress={() => router.push('/profil/plugins' as never)} />
-          ) : null}
           {programs ? (
             <MenuRow testID="profile-programs-open" icon={KeyRound} title={tr('personal.title')} hint={tr('personal.hint')} onPress={() => router.push('/profil/programme' as never)} />
           ) : null}
           <MenuRow testID="profile-display-open" icon={Eye} title={tr('profile.displayOpen')} hint={displayHint} onPress={() => router.push('/profil/darstellung' as never)} />
           {/* Sprache: LanguageSwitch, nicht entfernen */}
           <LanguageSwitch />
+          <PluginsRow />
         </MenuSection>
 
         <FromClub />
@@ -372,9 +423,10 @@ export default function Profile() {
           </View>
         </MenuSection>
 
-        {ical ? <IcalCard /> : null}
-
         <ClubBlock />
+
+        {/* Zuletzt: Die Karte wächst mit der Antwort des Servers, je nach Link verschieden weit, und schöbe „Abmelden“ weg */}
+        {ical ? <IcalCard /> : null}
       </View>
     </Screen>
   );
