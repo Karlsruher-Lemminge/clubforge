@@ -26,7 +26,8 @@ Rechte, die Beschränkung auf eine Gruppe und was mit privaten Gruppen ist, steh
 ## Alle Endpunkte
 
 Basis ist `https://verein.example.org/api/v1/integration`. Die Beschreibung als OpenAPI liegt unter
-`/api/v1/integration/openapi.json`.
+`/api/v1/integration/openapi.json`. Lade diese Datei herunter und öffne sie in einem Programm, das OpenAPI kennt: Die Seite
+`/api/v1/integration/docs` bleibt im Browser leer.
 
 <!-- erzeugt: endpunkte -->
 

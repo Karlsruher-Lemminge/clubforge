@@ -40,7 +40,7 @@ Antwort `404`:
 
 <!-- Ende erzeugt -->
 
-- **`code`** ist für Programme: stabil und in jeder Sprache gleich. Prüfe ihn, nicht den Satz.
+- **`code`** ist für Programme und in jeder Sprache gleich. Prüfe ihn, nicht den Satz.
 - **`detail`** ist für Menschen. Zeige ihn an, werte ihn nicht aus. Er kann sich jederzeit ändern.
 - Manche Fehler tragen weitere Felder, `missing_right` etwa `right`.
 - Die Integrations-API nennt bei falsch aufgebauten Anfragen in `issues` jede Stelle, siehe
@@ -174,11 +174,8 @@ Die Grenzen der Webhooks stehen [dort](webhooks.md#wiederholung).
 
 ## Was sich ändern darf
 
-- **Integrations-API:** Sie trägt Version 1. Innerhalb einer Version kommen nur Dinge dazu. Entfällt etwas, ist es mindestens
-  zwei Minor-Versionen von clubforge vorher als veraltet markiert ([Spezifikation](../spec/docs/SPEC-plattform.md), § 4.4).
-- **Persönliche API und MCP:** Dafür gibt es noch keine solche Zusage.
-- **clubforge selbst** ist noch vor Version 1.0. Solange darf sich mit einer Minor-Version auch Inkompatibles ändern
-  ([Versionen](../versionen.md)). Was sich ändert, steht im [Changelog](../../CHANGELOG.md).
+- **Alle Schnittstellen auf diesen Seiten** können sich mit einer neuen Version von clubforge ändern. Was sich ändert, steht im
+  [Changelog](../../CHANGELOG.md); lies ihn vor einem Update ([Versionen](../versionen.md)).
 - **Interne API der App:** jederzeit.
 
 Damit dein Programm Ergänzungen übersteht:
