@@ -335,6 +335,8 @@ def test_befehle_des_dienstes(client, slug, service, monkeypatch, capsys, tmp_pa
     service.dienst.main()
     assert "Karte geschrieben." in capsys.readouterr().out
 
+    with service.dienst.closing(service.dienst.sqlite3.connect(tmp_path / "start.db")) as old, old:
+        old.execute("CREATE TABLE zettel (person TEXT PRIMARY KEY, text TEXT NOT NULL)")
     env = {**os.environ, "CLUBFORGE_URL": API, "CLUBFORGE_SECRET": done["webhook_secret"], "PORT": "18080",
            "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1", "DATENBANK": str(tmp_path / "start.db")}
     with subprocess.Popen([sys.executable, str(SERVICE / "dienst.py"), "start"], env=env, cwd=tmp_path, text=True,
@@ -350,6 +352,8 @@ def test_befehle_des_dienstes(client, slug, service, monkeypatch, capsys, tmp_pa
             else:
                 pytest.fail("Der Dienst nimmt keine Verbindung an")
             assert httpx.post("http://127.0.0.1:18080/webhook").status_code == 401
+            with service.dienst.closing(service.dienst.sqlite3.connect(tmp_path / "start.db")) as db:
+                assert "ausgestellt" in [c[1] for c in db.execute("PRAGMA table_info(zettel)")], "ergänzt beim Start"
         finally:
             p.kill()
 
@@ -451,6 +455,40 @@ def test_widerruf_gilt_nach_zeitpunkten(client, owner, slug, service, running, m
             clock.setattr(service.dienst.time, "time", lambda: ahead)
             service.dienst.drop_old_marks()
         assert count() == 0
+
+
+def test_entfernen_gilt_fuer_alle(service):
+    """Nach `PluginUninstalled` speichert ein noch gültiges Token nichts mehr; nach neuer Installation geht es wieder"""
+    dienst = service.dienst
+    at = datetime.now(UTC).replace(microsecond=0)
+    event = {"type": "PluginUninstalled", "data": {}, "occurred_at": at.isoformat()}
+    before, after = at.timestamp() - 60, at.timestamp() + dienst.MARGIN + 1
+    for person in ("eins", "zwei"):
+        assert dienst.write_note(person, "vorher", before)
+    dienst.handle(event)
+    for person in ("eins", "zwei", "neu"):
+        assert dienst.read_note(person) == ""
+        assert not dienst.write_note(person, "aus der offenen Seite", before)
+        assert not dienst.write_note(person, "aus dem Spalt", at.timestamp() + 1)
+        assert dienst.read_note(person) == ""
+    assert dienst.write_note("eins", "danach", after)
+    dienst.handle(event)  # noch einmal zugestellt
+    assert dienst.read_note("eins") == "danach"
+
+
+def test_alte_datenbank_bekommt_die_spalte(service):
+    """`merkzettel.db` aus der ersten Fassung: ohne `ausgestellt`; ihre Zettel löscht der nächste Widerruf"""
+    dienst = service.dienst
+    with dienst.closing(dienst.sqlite3.connect(dienst.DATABASE)) as db, db:
+        db.execute("CREATE TABLE zettel (person TEXT PRIMARY KEY, text TEXT NOT NULL)")
+        db.execute("INSERT INTO zettel VALUES ('eins', 'alt'), ('zwei', 'alt')")
+    for _ in range(2):  # jeder Start
+        dienst.update_database()
+    assert dienst.read_note("eins") == "alt"
+    assert dienst.write_note("zwei", "neu", time.time() + 60)
+    dienst.handle({"type": "ConsentRevoked", "data": {"person": "eins", "kind": None, "scope": None},
+                   "occurred_at": datetime.now(UTC).isoformat()})
+    assert dienst.read_note("eins") == "" and dienst.read_note("zwei") == "neu"
 
 
 def test_buchung_lesen_nur_person_und_rolle(client, owner, slug):  # noqa: F811

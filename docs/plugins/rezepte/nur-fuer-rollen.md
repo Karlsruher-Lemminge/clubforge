@@ -22,7 +22,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "schadensmelder",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Schadensmelder" },
   "description": { "de": "Schäden am Vereinsheim melden. Die Meldungen sehen der Hauswart und Vereins-Admins." },
   "publisher": { "name": "Beispielverein" },

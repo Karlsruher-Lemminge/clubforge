@@ -117,6 +117,17 @@ async function open(browser: Browser, who: Persona, path: string): Promise<{ pag
   return { page: s.page, frame: s.page.getByTestId('plugin-frame').frameLocator('iframe'), close: () => s.page.context().close() };
 }
 
+/** Der nächste neue Datensatz kommt an, die Antwort geht verloren: Die Seite sieht `offline` */
+async function loseAnswer(page: Page, slug: string) {
+  let lost = 0;
+  await page.route(`**/api/v1/plugins/${slug}/records/*`, async (r) => {
+    if (r.request().method() !== 'POST' || lost === 2) return r.fallback();
+    if (lost++ === 0) expect((await r.fetch()).ok()).toBe(true);
+    await r.abort(); // auch die eine Wiederholung, die die App selbst versucht
+  });
+  return () => expect(lost).toBe(2);
+}
+
 const agree = (page: Page) => page.getByRole('button', { name: 'Zustimmen', exact: true }).click();
 const MISSING = 'Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.';
 
@@ -152,6 +163,12 @@ test('Vorlage formular: ausfüllen, ändern, auswerten', async ({ browser }) => 
   await agree(mia.page);
   await mia.frame.getByLabel('Dein Name').fill('Mia Beispiel');
   await mia.frame.getByLabel('Kommst du?').selectOption('Ja');
+  // Die Antwort auf den ersten Versuch geht verloren, danach ändert Mia noch etwas: Es bleibt bei einer
+  const lost = await loseAnswer(mia.page, slug);
+  await mia.frame.getByLabel('Wie viele seid ihr?').fill('2');
+  await mia.frame.getByRole('button', { name: 'Antwort speichern' }).click();
+  await expect(mia.frame.getByText('Keine Verbindung. Bitte später noch einmal versuchen.')).toBeVisible();
+  lost();
   await mia.frame.getByLabel('Wie viele seid ihr?').fill('3');
   await mia.frame.getByRole('button', { name: 'Antwort speichern' }).click();
   await expect(mia.page.getByText('Sommerfest: Gespeichert')).toBeVisible();
@@ -185,8 +202,14 @@ test('Vorlage web-app: eintragen, eigene Einträge löschen; Menüpunkt als Link
   await expect(mia.frame.getByText('Noch kein Eintrag.')).toBeVisible({ timeout: 60_000 });
   await mia.frame.getByLabel('Titel').fill('Suche Fahrrad');
   await mia.frame.getByLabel('Text').fill('<img src=x onerror=alert(1)>');
+  // Die Antwort geht verloren, Mia drückt noch einmal: ein Eintrag, auch ohne Zustimmung
+  const lost = await loseAnswer(mia.page, slug);
+  await mia.frame.getByRole('button', { name: 'Eintragen' }).click();
+  await expect(mia.frame.getByText('Keine Verbindung. Bitte später noch einmal versuchen.')).toBeVisible();
+  lost();
   await mia.frame.getByRole('button', { name: 'Eintragen' }).click();
   await expect(mia.page.getByText('Schwarzes Brett: Eingetragen')).toBeVisible();
+  await expect(mia.frame.getByRole('listitem')).toHaveCount(1);
   await expect(mia.frame.getByText('<img src=x onerror=alert(1)>')).toBeVisible();
   await expect(mia.frame.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
   await mia.page.screenshot({ path: 'reports/vorlage-web-app.png' });
@@ -448,9 +471,22 @@ test('Rezept Buchen mit Belegung: Namen nur für die Rolle, Abbruch und Gleichze
   await ole.page.goto(`/erweiterung/${slug}/verwaltung`);
   await expect(ole.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
 
-  // Die Rolle sieht den Namen, storniert, und das Zelt ist für alle wieder frei
+  // Ole schreibt die `id` von Mias Buchung an der Seite vorbei in eigene Belegungen, an einem anderen und am selben Tag
+  const api = `/api/v1/plugins/${slug}/records/belegung`;
+  const list = async () => (await (await ole.page.request.get(api)).json()).records as { id: string; data: { tag: string; buchung: string } }[];
+  const [real] = await list();
+  for (const tag of ['2030-06-02', day]) {
+    const fake = await ole.page.request.post(api, { headers: { 'X-CF-CSRF': '1' }, data: { owner: { type: 'club' }, data: { tag, buchung: real.data.buchung } } });
+    expect(fake.status(), await fake.text()).toBe(201);
+  }
+  expect(await list()).toHaveLength(3);
+
+  // Die Rolle räumt beim Öffnen die falschen weg, nicht die echte
   const tom = await open(browser, 'tom', `${slug}/verwaltung`);
   await expect(tom.frame.getByRole('listitem')).toHaveCount(1, { timeout: 60_000 });
+  expect((await list()).map((r) => r.id)).toEqual([real.id]);
+
+  // Sie sieht den Namen, storniert, und das Zelt ist für alle wieder frei
   await expect(tom.frame.getByRole('listitem')).toContainText('Mia Muster');
   await tom.frame.getByRole('button', { name: 'Stornieren' }).click();
   await expect(tom.frame.getByRole('listitem')).toHaveCount(0);
@@ -479,8 +515,13 @@ test('Rezept Namen anzeigen: getippt, aus clubforge, nach dem Widerruf', async (
   await expect(name).toHaveValue('');
   await name.fill('Mia vom Kuchenteam');
   await mia.frame.getByLabel('Was bringst du mit?').fill('Käsekuchen');
+  const lost = await loseAnswer(mia.page, typed.slug);
   await mia.frame.getByRole('button', { name: 'Eintragen', exact: true }).click();
-  await expect(mia.frame.getByText('Käsekuchen (Mia vom Kuchenteam)')).toBeVisible();
+  await expect(mia.frame.getByRole('alert')).toHaveText('Das hat nicht geklappt (offline).');
+  lost();
+  await mia.frame.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await expect(mia.frame.getByText('Käsekuchen (Mia vom Kuchenteam)')).toHaveCount(1);
+  await expect(mia.frame.getByRole('listitem')).toHaveCount(1);
 
   await mia.page.goto(`/erweiterung/${known.slug}/start`);
   await start();

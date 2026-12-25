@@ -2,7 +2,7 @@
   "manifest": 1,
   "id": "schwarzes-brett",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Schwarzes Brett", "en": "Notice board" },
   "description": { "de": "Kurze Angebote und Gesuche im Verein: jeder liest mit, jeder kann etwas eintragen.", "en": "Short offers and requests within the club: everyone can read and post." },
   "publisher": { "name": "Beispielverein" },

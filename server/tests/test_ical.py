@@ -155,3 +155,21 @@ def test_feed_all_day_series_moved_and_cancelled(owner, client):
         ev, first = feed[str(o)], day + timedelta(days=7 * i)
         assert (ev["dtstart"].dt, ev["dtend"].dt) == (first, first + timedelta(days=2 if i == 1 else 1))
         assert str(ev["status"]) == ("CANCELLED" if i == 2 else "CONFIRMED")
+
+
+def test_feed_uses_place_and_text_of_the_single_date(owner, client):
+    """Einzeln verlegt: Im Abo stehen Ort und Text dieses Termins, sonst die der Serie."""
+    mia = PERSONAS["mia"]
+    moved, plain = (make_occurrence(owner, None, [mia]) for _ in range(2))
+    with owner.begin() as c:
+        c.execute(text("""UPDATE event SET location = 'Halle Nord', description = 'Wie immer'
+                          WHERE id IN (SELECT event_id FROM occurrence WHERE id = ANY(:o))"""), {"o": [moved, plain]})
+        c.execute(text("""UPDATE occurrence SET location_override = 'Stadion Süd',
+                              description_override = 'Heute draußen'
+                          WHERE id = :o"""), {"o": moved})
+    url = client.post("/api/v1/me/ical-token", json={"mode": "all"},
+                      headers={"Authorization": f"Bearer {token_for(mia)}"}).json()["url"]
+    feed = _uids(client.get(_feed_path(url)).content)
+    for o, place, words in ((moved, "Stadion Süd", "Heute draußen"), (plain, "Halle Nord", "Wie immer")):
+        assert str(feed[str(o)]["location"]) == place
+        assert str(feed[str(o)]["description"]).startswith(words + "\n\n")

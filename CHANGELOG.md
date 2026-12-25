@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.8.2] - 2026-12-25
+
 ### Neu
 - **Plugins für einen Teil des Vereins:** Unter Verwaltung › Plugins legen Vereins-Admins fest, wer ein Plugin nutzen darf: alle,
   Vereins-Admins, Vereinsrollen, Gruppen oder einzelne Personen. Alle anderen sehen es nicht. Installierte Plugins bleiben für
@@ -64,6 +66,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   eine ganze Serie löschen, obwohl schon jemand zugesagt hatte. Alles verschwand ohne Absage und ohne Mitteilung. Jetzt verlangt
   clubforge auch hier eine Absage, und alle mit Zusage erfahren davon. Beim Kürzen einer Serie wird ein Termin mit Zusagen
   abgesagt; bisher scheiterte das Speichern.
+- **Serien teilen:** Wer bei einer Serie, die jemand anderes angelegt hat, „diesen und alle folgenden“ änderte, bekam einen neuen
+  Teil ohne Wiederholung, Ort und Beschreibung; nur der erste Termin zog um. Betroffene Serien bitte einmal bearbeiten und die
+  Wiederholung neu setzen.
 - **Serien:** Ein einzeln gelöschter Termin bleibt gelöscht. Bisher erschien er spätestens nach einer Stunde wieder. Termine, die
   so zurückgekommen sind, bitte einmal erneut löschen.
 - **Ich:** Ein schneller Tipp direkt nach dem Öffnen konnte verloren gehen, weil die eigenen Gruppen erst danach erschienen und
@@ -75,6 +80,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   täglichem Abgleich.
 - **OpenTofu-Vorlagen** (Hetzner, AWS, Google Cloud): `login_host` ist nur noch mit Zitadel nötig. Bisher war die Angabe Pflicht,
   und leer legte die Vorlage für Hetzner mit `dns_zone` einen DNS-Eintrag ohne Namen an.
+- **Kalender-Abo:** Ist ein einzelner Termin einer Serie verlegt oder anders beschrieben, stehen jetzt dessen Ort und Text im
+  abonnierten Kalender, bisher die der Serie.
+- **Termin als Kalenderdatei:** Ganztägige Termine werden als ganze Tage gespeichert, bisher als Termin mit Uhrzeit.
 - **Kalender-Abo:** Ganztägige Termine stehen im abonnierten Kalender als ganze Tage, bisher als Termin mit Uhrzeit.
 - `deploy/check.sh` meldete nach dem Einspielen eines Backups „in Ordnung“, während der Sync-Dienst seinen Speicher noch
   aufbaute und Geräte nicht abgleichen konnten. Jetzt ist das ein Fehler, und mit `--wait` wartet die Prüfung darauf.
@@ -1118,7 +1126,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.1...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.1...v0.7.0

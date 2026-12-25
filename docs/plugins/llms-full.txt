@@ -135,7 +135,7 @@ Drei Dateien in einem Ordner `hallo/`, dazu das SDK als vierte. Die Seite begrü
   "manifest": 1,
   "id": "hallo",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Hallo" },
   "description": { "de": "Zählt, wie oft du diese Seite geöffnet hast." },
   "publisher": { "name": "Beispielverein" },
@@ -1027,7 +1027,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "mitglied-des-jahres",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Mitglied des Jahres" },
   "description": { "de": "Eine Stimme je Person. Die Wahlleitung sieht die Stimmen mit einer Kennung, nicht mit dem Namen." },
   "publisher": { "name": "Beispielverein" },
@@ -1202,7 +1202,7 @@ Datei `clubforge-plugin.json`, ohne ZIP hochladen:
   "manifest": 1,
   "id": "freie-plaetze",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Freie Plätze" },
   "description": { "de": "Zeigt im Termin, wie viele Plätze noch frei sind." },
   "publisher": { "name": "Beispielverein" },
@@ -1298,7 +1298,7 @@ Datei `clubforge-plugin.json`, ohne ZIP hochladen:
   "manifest": 1,
   "id": "hallenalarm",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Hallenalarm" },
   "description": { "de": "Sagt Bescheid, wenn eine Halle kurzfristig gesperrt ist." },
   "publisher": { "name": "Beispielverein" },
@@ -1379,7 +1379,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "zeltausleihe",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Zeltausleihe" },
   "description": { "de": "Vereinszelte für einen Tag buchen. Deinen Namen lesen nur du und der Zeugwart. Alle sehen, wann wie viele Zelte vergeben sind." },
   "publisher": { "name": "Beispielverein" },
@@ -1530,9 +1530,16 @@ async function load() {
 async function tidy() {
   const open = new Map(bookings.map((b) => [b.id, b]));
   let changed = false;
-  for (const t of manage ? taken : taken.filter((x) => x.mine)) {
-    if (open.delete(t.data.buchung)) continue;
-    await remove('belegung', t.id); // Buchung gelöscht, oder diese Belegung gibt es doppelt
+  // Älteste zuerst: Von zwei gleichen bleibt die ursprüngliche
+  for (const t of (manage ? taken : taken.filter((x) => x.mine)).sort(byAge)) {
+    const b = open.get(t.data.buchung);
+    // Die `id` der Buchung lesen alle, also kann jeder sie in eine eigene Belegung schreiben. Es zählt nur die von
+    // derselben Person für denselben Tag, sonst verdrängt eine falsche die echte
+    if (b && b.author === t.author && b.data.tag === t.data.tag) {
+      open.delete(b.id);
+      continue;
+    }
+    await remove('belegung', t.id); // Buchung gelöscht, falsch oder doppelt
     changed = true;
   }
   if (manage) return changed;
@@ -1543,6 +1550,7 @@ async function tidy() {
   return changed;
 }
 
+const byAge = (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
 const on = (tag) => taken.filter((t) => t.data.tag === tag).length;
 
 async function cancel(id) {
@@ -1627,6 +1635,8 @@ run(async () => {
 - **Die Belegung ist nur Anzeige.** Stimmt sie einmal nicht, steht dort eine falsche Zahl, vergeben wird trotzdem richtig.
 - **Reihenfolge:** Beim Buchen erst die Buchung, dann die Belegung, beim Stornieren ebenso. Bricht es dazwischen ab, stimmt nur die Belegung nicht. `tidy()` bringt sie in
   Ordnung, sobald die Person oder der Zeugwart die Seite wieder öffnet.
+- **Nichts glauben, was andere schreiben dürfen:** Die `id` einer Buchung steht in der Belegung, die alle lesen. `tidy()` prüft deshalb auch Person (`author`) und Tag. Sonst könnte jemand mit
+  einer fremden `id` eine zweite Belegung anlegen, und beim Aufräumen verschwände die echte.
 - **Warum die Belegung scheitern kann:** Schreibsperre und unbestätigte Verhaltensregeln prüft clubforge nur, wo andere mitlesen, also erst beim zweiten Schritt. Dann nimmt die
   Seite die Buchung zurück. Löschen geht auch mit Schreibsperre.
 - **Aufräumen:** Vergangene Buchungen bleiben liegen, bis jemand sie löscht. Dafür gibt es auf der Seite „Alle Buchungen“ den Knopf **Vergangene löschen**. Lösche regelmäßig:
@@ -1678,7 +1688,7 @@ Diese Ereignisse bekommt jeder Dienst, auch wenn das Manifest sie nicht nennt un
 | `ConsentRevoked`, `kind` ist `actions` | die Kennung aus Knöpfen und Formularen nicht mehr benutzen |
 | `ConsentRevoked` mit `scope` | nur dieses eine Recht nicht mehr nutzen |
 | `ExtensionDeleted` | deine Kopie des Datensatzes `record_id` löschen |
-| `PluginUninstalled` | alles löschen |
+| `PluginUninstalled` | alles löschen und Tokens von vorher nicht mehr annehmen |
 
 Die [Vorlage `dienst`](../../plugins/vorlagen/dienst/dienst.py) setzt das in `handle()` um. Was leicht schiefgeht:
 
@@ -1692,8 +1702,12 @@ Die [Vorlage `dienst`](../../plugins/vorlagen/dienst/dienst.py) setzt das in `ha
   sofort wieder zustimmt, kann deshalb erst nach fünf Sekunden mit einem neuen Token speichern.
 - **Ein verspäteter Widerruf** kann eintreffen, wenn die Person längst wieder zugestimmt hat. Speichere zu jedem Eintrag das `iat` des Tokens und lösche nur, was nicht jünger ist als
   `occurred_at` plus dieselben fünf Sekunden. Vergleiche nicht mit deiner eigenen Uhr: `iat` und `occurred_at` stammen beide von clubforge, deine geht vielleicht anders.
+- **Auch nach `PluginUninstalled`** gelten Tokens noch bis zu fünf Minuten. Merke dir den Zeitpunkt (wieder plus fünf Sekunden) für alle Personen. Wer nur löscht, auch die Merker, bekommt aus einer
+  offenen Seite sofort wieder Daten, und niemand fordert dich mehr auf, sie zu löschen.
+- **Speicherst du das `iat` erst seit einem Update?** Dann ergänze die Spalte beim Start und trag bei alten Einträgen 0 ein. Ohne Wert (`NULL`) fände der Vergleich sie nie, und ein Widerruf
+  ließe sie stehen.
 
-Beides macht die Vorlage in `write_note()` und `forget()`.
+Das alles macht die Vorlage in `write_note()`, `forget()`, `forget_everyone()` und `update_database()`.
 
 ## Auf der Seite: „Meine Daten löschen“
 
@@ -1704,7 +1718,7 @@ Beides macht die Vorlage in `write_note()` und `forget()`.
   "manifest": 1,
   "id": "trikotgroesse",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Trikotgröße" },
   "description": { "de": "Merkt sich deine Trikotgröße. Löschen kannst du sie jederzeit selbst." },
   "publisher": { "name": "Beispielverein" },
@@ -1810,7 +1824,7 @@ Datei `clubforge-plugin.json`. Das Plugin hat keine eigenen Seiten, du lädst di
   "manifest": 1,
   "id": "hallenplan",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Hallenplan" },
   "description": { "de": "Zeigt auf der Startseite, welche Halle heute frei ist." },
   "publisher": { "name": "Beispielverein" },
@@ -1898,7 +1912,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "kummerkasten",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Kummerkasten" },
   "description": { "de": "Nachricht an das Vertrauensteam, ohne dass jemand erfährt, von wem sie ist." },
   "publisher": { "name": "Beispielverein" },
@@ -2065,7 +2079,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "materialliste",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Materialliste" },
   "description": { "de": "Was der Verein an Material hat. Ändern können es nur die Zeugwarte." },
   "publisher": { "name": "Beispielverein" },
@@ -2239,7 +2253,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "kuchenliste",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Kuchenliste" },
   "description": { "de": "Wer bringt was mit? Alle Mitglieder sehen die Einträge mit Namen." },
   "publisher": { "name": "Beispielverein" },
@@ -2302,6 +2316,13 @@ import { useTheme } from './farben.js';
 const $ = (id) => document.getElementById(id);
 const collection = 'kuchen';
 let bridge;
+let key = crypto.randomUUID(); // für den nächsten neuen Eintrag
+
+function message(e) {
+  if (e.code === 'consent_denied') return 'Ohne deine Zustimmung geht das nicht.';
+  if (e.details?.problem === 'record_key_used') return 'Dein erster Versuch war schon gespeichert und steht in der Liste.';
+  return `Das hat nicht geklappt (${e.details?.problem ?? e.code ?? e.message}).`;
+}
 
 async function run(action) {
   $('meldung').textContent = '';
@@ -2309,7 +2330,7 @@ async function run(action) {
     await action();
   } catch (e) {
     console.error(e);
-    $('meldung').textContent = e.code === 'consent_denied' ? 'Ohne deine Zustimmung geht das nicht.' : `Das hat nicht geklappt (${e.details?.problem ?? e.code ?? e.message}).`;
+    $('meldung').textContent = message(e);
   }
 }
 
@@ -2340,6 +2361,22 @@ async function load() {
   );
 }
 
+/** Legt an, auch bei einer Wiederholung nur einmal: `key` bleibt, bis gespeichert ist */
+async function create(data) {
+  const put = (more) => bridge.call('records.put', { collection, owner: { type: 'club' }, data, ...more });
+  try {
+    await put({ key });
+  } catch (e) {
+    if (e.code === 'invalid_params') await put({}); // ältere App oder älteres clubforge: kennt `key` noch nicht
+    else if (e.details?.problem === 'record_key_used') {
+      key = crypto.randomUUID(); // der erste Versuch kam an, danach wurde der Text geändert
+      await load();
+      throw e;
+    } else if (e.details?.problem !== 'record_id_taken') throw e; // `record_id_taken`: ist schon angelegt
+  }
+  key = crypto.randomUUID();
+}
+
 $('weiter').onclick = () => run(async () => {
   const input = $('formular').elements.name;
   input.value = await ownName();
@@ -2352,7 +2389,7 @@ $('formular').addEventListener('submit', (e) => {
   e.preventDefault();
   run(async () => {
     const { kuchen, name } = Object.fromEntries(new FormData(e.target));
-    await bridge.call('records.put', { collection, owner: { type: 'club' }, data: { kuchen, name } });
+    await create({ kuchen, name });
     e.target.elements.kuchen.value = '';
     await load();
   });
@@ -2406,7 +2443,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "schadensmelder",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Schadensmelder" },
   "description": { "de": "Schäden am Vereinsheim melden. Die Meldungen sehen der Hauswart und Vereins-Admins." },
   "publisher": { "name": "Beispielverein" },
@@ -2495,7 +2532,7 @@ Fassung 1.0.0, `clubforge-plugin.json`:
   "manifest": 1,
   "id": "fahrtenbuch",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Fahrtenbuch" },
   "description": { "de": "Fahrten mit dem Vereinsbus." },
   "publisher": { "name": "Beispielverein" },
@@ -2522,7 +2559,7 @@ Fassung 1.1.0 kennt zusätzlich die Kilometer:
   "manifest": 1,
   "id": "fahrtenbuch",
   "version": "1.1.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Fahrtenbuch" },
   "description": { "de": "Fahrten mit dem Vereinsbus." },
   "publisher": { "name": "Beispielverein" },
@@ -2585,7 +2622,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "naechste-termine",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Nächste Termine" },
   "description": { "de": "Die Termine der nächsten 30 Tage auf einen Blick." },
   "publisher": { "name": "Beispielverein" },
@@ -2679,7 +2716,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "trainingszeiten",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Trainingszeiten" },
   "description": { "de": "Umfrage zu den Trainingszeiten. Deine Antwort sehen nur du und die Sportleitung." },
   "publisher": { "name": "Beispielverein" },
@@ -2763,7 +2800,7 @@ Fassung 1.0.0, `clubforge-plugin.json`:
   "manifest": 1,
   "id": "wochenbericht",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Wochenbericht" },
   "description": { "de": "Fasst die Woche in einer Karte zusammen." },
   "publisher": { "name": "Beispielverein" },
@@ -2779,7 +2816,7 @@ Fassung 1.1.0 möchte zusätzlich Mitteilungen senden:
   "manifest": 1,
   "id": "wochenbericht",
   "version": "1.1.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Wochenbericht" },
   "description": { "de": "Fasst die Woche in einer Karte zusammen und sagt auf Wunsch Bescheid." },
   "publisher": { "name": "Beispielverein" },
@@ -3180,7 +3217,7 @@ Schlägt `save` mit `offline` oder `timeout` fehl, darf die Person den Knopf ein
 
 - Derselbe `key` meint denselben Datensatz nur für dieselbe Person und dieselbe Sammlung. Ob jemand anderes ihn benutzt hat, erfährst du nie.
 - **Mit Zustimmung** gilt er auch nach dem Neuladen der Seite, und du bekommst den vorhandenen Datensatz zurück. **Ohne Zustimmung** gilt er nur, solange die Seite offen ist, und statt des Datensatzes kommt `record_id_taken`. Sonst könntest du die Person daran wiedererkennen.
-- Darf die Person den Datensatz selbst nicht lesen, etwa bei `read: ["role:kasse"]`, kommt bei jeder Wiederholung `record_id_taken`, egal mit welchem Inhalt. Sonst ließe sich erraten, was andere daran geändert haben. Nur solange die Seite offen ist, meldet die App bei anderem Inhalt noch `record_key_used`.
+- Darf die Person den Datensatz selbst nicht lesen, etwa bei `read: ["role:kasse"]`, kommt bei jeder Wiederholung `record_id_taken`, egal mit welchem Inhalt. Sonst ließe sich erraten, was andere daran geändert haben. Nur solange die Seite offen ist, meldet die App bei anderem Inhalt noch `record_key_used`. Dass sich am eigenen Datensatz etwas getan hat, kann die Seite trotzdem merken: `conflict` beim Ändern mit `version` heißt geändert, ein erneutes Anlegen, das klappt, heißt gelöscht. Was sich geändert hat, erfährt sie nicht.
 - Mit anderem Inhalt kommt sonst `record_key_used`, und nichts ändert sich. Der erste Versuch kann also gespeichert sein: neu lesen und den Datensatz mit `id` ändern.
 - Ist der Datensatz gelöscht, legt derselbe `key` einen neuen an. Bei Sammlungen mit `sync: true` kommt 30 Tage lang `record_key_used`.
 - Die ID eines Datensatzes, der mit `key` und Zustimmung angelegt wurde, ist eine UUID der Version 8, sonst Version 7. Wer die ID sieht, erkennt daran, dass die Person beim Anlegen zugestimmt hatte, aber nicht, wer es war.
@@ -3969,7 +4006,7 @@ Das kleinste gültige Manifest:
   "manifest": 1,
   "id": "beispiel",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Beispiel" },
   "description": { "de": "Tut noch nichts." },
   "publisher": { "name": "Beispielverein" }

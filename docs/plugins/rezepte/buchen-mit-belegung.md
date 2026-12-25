@@ -19,7 +19,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "zeltausleihe",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Zeltausleihe" },
   "description": { "de": "Vereinszelte für einen Tag buchen. Deinen Namen lesen nur du und der Zeugwart. Alle sehen, wann wie viele Zelte vergeben sind." },
   "publisher": { "name": "Beispielverein" },
@@ -170,9 +170,16 @@ async function load() {
 async function tidy() {
   const open = new Map(bookings.map((b) => [b.id, b]));
   let changed = false;
-  for (const t of manage ? taken : taken.filter((x) => x.mine)) {
-    if (open.delete(t.data.buchung)) continue;
-    await remove('belegung', t.id); // Buchung gelöscht, oder diese Belegung gibt es doppelt
+  // Älteste zuerst: Von zwei gleichen bleibt die ursprüngliche
+  for (const t of (manage ? taken : taken.filter((x) => x.mine)).sort(byAge)) {
+    const b = open.get(t.data.buchung);
+    // Die `id` der Buchung lesen alle, also kann jeder sie in eine eigene Belegung schreiben. Es zählt nur die von
+    // derselben Person für denselben Tag, sonst verdrängt eine falsche die echte
+    if (b && b.author === t.author && b.data.tag === t.data.tag) {
+      open.delete(b.id);
+      continue;
+    }
+    await remove('belegung', t.id); // Buchung gelöscht, falsch oder doppelt
     changed = true;
   }
   if (manage) return changed;
@@ -183,6 +190,7 @@ async function tidy() {
   return changed;
 }
 
+const byAge = (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
 const on = (tag) => taken.filter((t) => t.data.tag === tag).length;
 
 async function cancel(id) {
@@ -267,6 +275,8 @@ run(async () => {
 - **Die Belegung ist nur Anzeige.** Stimmt sie einmal nicht, steht dort eine falsche Zahl, vergeben wird trotzdem richtig.
 - **Reihenfolge:** Beim Buchen erst die Buchung, dann die Belegung, beim Stornieren ebenso. Bricht es dazwischen ab, stimmt nur die Belegung nicht. `tidy()` bringt sie in
   Ordnung, sobald die Person oder der Zeugwart die Seite wieder öffnet.
+- **Nichts glauben, was andere schreiben dürfen:** Die `id` einer Buchung steht in der Belegung, die alle lesen. `tidy()` prüft deshalb auch Person (`author`) und Tag. Sonst könnte jemand mit
+  einer fremden `id` eine zweite Belegung anlegen, und beim Aufräumen verschwände die echte.
 - **Warum die Belegung scheitern kann:** Schreibsperre und unbestätigte Verhaltensregeln prüft clubforge nur, wo andere mitlesen, also erst beim zweiten Schritt. Dann nimmt die
   Seite die Buchung zurück. Löschen geht auch mit Schreibsperre.
 - **Aufräumen:** Vergangene Buchungen bleiben liegen, bis jemand sie löscht. Dafür gibt es auf der Seite „Alle Buchungen“ den Knopf **Vergangene löschen**. Lösche regelmäßig:

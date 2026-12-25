@@ -147,6 +147,22 @@ def test_seite_ohne_zustimmung_mit_rolle(client, slug, pages):  # noqa: F811
             assert r["mine"] is None and ok(call(client, TOM, "DELETE", slug, f"{n}/{r['id']}")) == {}
 
 
+def test_dienst_wiederholt_put_ohne_leserecht(client, owner, slug):  # noqa: F811
+    """Ging die Antwort verloren, gilt dieselbe Anfrage noch einmal, auch wenn der Dienst nur schreiben darf."""
+    pid, aid = insert(owner, manifest(slug, {"meldung": coll("club", ["role:kasse"], ["plugin"])}), [],
+                      roles=(("kasse", None, TOM),))
+    raw, rid = token(owner, aid), uuid7()
+
+    def put(words: str):
+        return api(client, raw, "PUT", f"/plugin/records/meldung/{rid}", json={"owner": CLUB, "data": {"text": words}})
+
+    first, again = put("x"), put("x")
+    assert (first.status_code, again.status_code) == (200, 200), again.text
+    assert again.json()["id"] == str(rid)
+    assert problem(put("y")) == (409, "record_id_taken")
+    assert one(owner, "SELECT count(*) FROM plugin_record WHERE plugin_id = :p", p=pid)[0] == 1
+
+
 def test_dienst_kann_die_person_nicht_ueber_ihre_seite_finden(client, owner, slug, pages):  # noqa: F811
     """Was der Dienst an eine Person hängt, deren Kennung er aus einem Formular hat, sieht ihre Seite nicht."""
     pid, aid = pages

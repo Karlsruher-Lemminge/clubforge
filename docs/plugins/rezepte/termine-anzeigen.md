@@ -11,7 +11,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "naechste-termine",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Nächste Termine" },
   "description": { "de": "Die Termine der nächsten 30 Tage auf einen Blick." },
   "publisher": { "name": "Beispielverein" },

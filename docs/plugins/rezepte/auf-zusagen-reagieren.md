@@ -12,7 +12,7 @@ Datei `clubforge-plugin.json`, ohne ZIP hochladen:
   "manifest": 1,
   "id": "freie-plaetze",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Freie Plätze" },
   "description": { "de": "Zeigt im Termin, wie viele Plätze noch frei sind." },
   "publisher": { "name": "Beispielverein" },

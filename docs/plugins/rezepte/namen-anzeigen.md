@@ -22,7 +22,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "kuchenliste",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Kuchenliste" },
   "description": { "de": "Wer bringt was mit? Alle Mitglieder sehen die Einträge mit Namen." },
   "publisher": { "name": "Beispielverein" },
@@ -85,6 +85,13 @@ import { useTheme } from './farben.js';
 const $ = (id) => document.getElementById(id);
 const collection = 'kuchen';
 let bridge;
+let key = crypto.randomUUID(); // für den nächsten neuen Eintrag
+
+function message(e) {
+  if (e.code === 'consent_denied') return 'Ohne deine Zustimmung geht das nicht.';
+  if (e.details?.problem === 'record_key_used') return 'Dein erster Versuch war schon gespeichert und steht in der Liste.';
+  return `Das hat nicht geklappt (${e.details?.problem ?? e.code ?? e.message}).`;
+}
 
 async function run(action) {
   $('meldung').textContent = '';
@@ -92,7 +99,7 @@ async function run(action) {
     await action();
   } catch (e) {
     console.error(e);
-    $('meldung').textContent = e.code === 'consent_denied' ? 'Ohne deine Zustimmung geht das nicht.' : `Das hat nicht geklappt (${e.details?.problem ?? e.code ?? e.message}).`;
+    $('meldung').textContent = message(e);
   }
 }
 
@@ -123,6 +130,22 @@ async function load() {
   );
 }
 
+/** Legt an, auch bei einer Wiederholung nur einmal: `key` bleibt, bis gespeichert ist */
+async function create(data) {
+  const put = (more) => bridge.call('records.put', { collection, owner: { type: 'club' }, data, ...more });
+  try {
+    await put({ key });
+  } catch (e) {
+    if (e.code === 'invalid_params') await put({}); // ältere App oder älteres clubforge: kennt `key` noch nicht
+    else if (e.details?.problem === 'record_key_used') {
+      key = crypto.randomUUID(); // der erste Versuch kam an, danach wurde der Text geändert
+      await load();
+      throw e;
+    } else if (e.details?.problem !== 'record_id_taken') throw e; // `record_id_taken`: ist schon angelegt
+  }
+  key = crypto.randomUUID();
+}
+
 $('weiter').onclick = () => run(async () => {
   const input = $('formular').elements.name;
   input.value = await ownName();
@@ -135,7 +158,7 @@ $('formular').addEventListener('submit', (e) => {
   e.preventDefault();
   run(async () => {
     const { kuchen, name } = Object.fromEntries(new FormData(e.target));
-    await bridge.call('records.put', { collection, owner: { type: 'club' }, data: { kuchen, name } });
+    await create({ kuchen, name });
     e.target.elements.kuchen.value = '';
     await load();
   });

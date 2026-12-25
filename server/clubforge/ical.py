@@ -136,8 +136,10 @@ def _occurrences(member_id: UUID, scope: Scope) -> tuple[list, str]:
         loc = member_locale(conn, member_id)
         rows = conn.execute(text(f"""
             SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason, o.updated_at,
-                   coalesce(o.title_override, e.title) AS title, e.location, e.description, e.all_day,
-                   e.tzid, c.status AS my_status
+                   coalesce(o.title_override, e.title) AS title,
+                   coalesce(o.location_override, e.location) AS location,
+                   coalesce(o.description_override, e.description) AS description, e.all_day, e.tzid,
+                   c.status AS my_status
             FROM occurrence o JOIN event e ON e.id = o.event_id
             LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = :m
             WHERE e.deleted_at IS NULL AND o.start_at >= :from AND o.start_at < :to AND {filt}

@@ -2,7 +2,7 @@
   "manifest": 1,
   "id": "merkzettel",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Merkzettel", "en": "Notepad" },
   "description": { "de": "Karte mit den nächsten Terminen auf der Startseite und ein eigener Merkzettel je Person. Die Merkzettel liegen beim Dienst des Plugins.", "en": "A card with the next events on the home page and a personal notepad. The notes are stored by the plugin's service." },
   "publisher": { "name": "Beispielverein" },
