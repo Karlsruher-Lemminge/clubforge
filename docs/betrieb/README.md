@@ -4,7 +4,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 (SSH, Texteditor, DNS-Einträge setzen) genügt. Der Ablauf in Kürze:
 
 1. Einen kleinen Server mieten (ab etwa 5 € im Monat), z. B. bei Hetzner.
-2. Bei der Domain des Vereins drei DNS-Namen auf den Server zeigen lassen: `app.`, `sync.`, `login.`.
+2. Bei der Domain des Vereins zwei DNS-Namen auf den Server zeigen lassen: `app.` und `sync.` (mit Zitadel auch `login.`).
 3. Einen Befehl ausführen (Installer) oder eine Vorlage für den Anbieter nutzen.
 4. Erste Admin-Person anlegen, anmelden, fertig. Zertifikat (Let's Encrypt), Backups und Sicherheitsupdates laufen von allein.
 
@@ -14,7 +14,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 |---|---|
 | [**Vom leeren Konto zum Vereinsserver**](vom-konto-zum-verein.md) | Schritt für Schritt bei Hetzner: Konto, DNS, Vereinsdesign, Server, Admin, Backup |
 | [Voraussetzungen und Kosten](voraussetzungen.md) | Was ihr braucht und was es kostet, optionale Dienste |
-| [DNS](dns.md) | Die drei Namen, typische Fehler |
+| [DNS](dns.md) | Die Namen, typische Fehler |
 | [Installation](installation.md) | Installer, cloud-init, manuell, Vorlagen je Anbieter |
 | [Vereinsmarke](vereinsmarke.md) | Name, Logo, Farben und Begriffe beim Installieren und später ändern |
 | [Erster Login und Admin](erster-login.md) | Erste Person anlegen, Notzugang, Zitadel-Verwaltung |
@@ -52,7 +52,7 @@ keinen Zugang zum Server.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/architektur-dunkel.svg">
-    <img src="../assets/architektur-hell.svg" alt="Architektur: Die App spricht über Caddy mit API, PowerSync und Zitadel; PostgreSQL und Worker liegen auf dem Vereinsserver." width="100%">
+    <img src="../assets/architektur-hell.svg" alt="Architektur: Die App spricht über Caddy mit API und PowerSync; PostgreSQL, Worker und auf Wunsch Zitadel laufen auf dem Vereinsserver." width="100%">
   </picture>
 </p>
 
@@ -63,20 +63,20 @@ Alles läuft in Docker-Containern auf **einem** Server, gesteuert von `deploy/co
 | `caddy` | Webserver und Reverse Proxy, holt und erneuert das Zertifikat, liefert Web-App und Kartenkacheln aus | Port 80 und 443 |
 | `api`, `worker` | Server der App (Befehle, Suche, Benachrichtigungen) | nur über Caddy |
 | `powersync` | Synchronisation zwischen Server und Geräten | nur über Caddy |
-| `zitadel-api`, `zitadel-login` | Anmeldung (OIDC) | nur über Caddy |
+| `zitadel-api`, `zitadel-login` (Profil `zitadel`, optional) | Eigener Anmeldedienst (OIDC) | nur über Caddy |
 | `s3` (nur Testsystem, Profil `s3`) | VaultS3 als Object Storage für Anhänge, siehe [Anhänge](anhaenge.md); produktiv ein Bucket beim Anbieter | nein |
 | `pdfrender` | PDF-Vorschau, abgeschottet: ohne Netz, ohne Zugangsdaten, schreibgeschützt (siehe [Anhänge](anhaenge.md)) | nein |
 | `video` (Profil `video`, optional) | Videos im Chat umwandeln, abgeschottet wie `pdfrender` (siehe [Anhänge](anhaenge.md#videos-im-chat-dienst-video)) | nein |
-| `postgres` | Datenbanken `clubforge` und `zitadel` (ParadeDB, PostgreSQL 17) | nein |
-| `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App aus dem Image ins Volume kopieren, Datenbank aktualisieren, Zitadel einrichten | nein |
+| `postgres` | Datenbank `clubforge`, mit Zitadel auch `zitadel` (ParadeDB, PostgreSQL 17) | nein |
+| `web`, `migrate`, `zitadel-bootstrap` | Einmalige Aufgaben: Web-App aus dem Image ins Volume kopieren, Datenbank aktualisieren, Zitadel einrichten (nur mit Zitadel) | nein |
 
-Von außen sind nur die Ports 22 (SSH), 80 und 443 offen. Drei Namen laufen über dieselbe IP-Adresse:
+Von außen sind nur die Ports 22 (SSH), 80 und 443 offen. Alle Namen laufen über dieselbe IP-Adresse:
 
 | Name (Beispiel) | Inhalt |
 |---|---|
 | `app.mein-verein.example` | Web-App und API |
 | `sync.mein-verein.example` | Synchronisation (PowerSync) |
-| `login.mein-verein.example` | Anmeldung (Zitadel) |
+| `login.mein-verein.example` | Nur mit Zitadel: dessen Anmeldung |
 
 Die Namen sind frei wählbar. Ein späterer Wechsel meldet alle Geräte ab (siehe
 [Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)); deshalb vorher festlegen.
@@ -106,4 +106,4 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 | `embeddings.sh` | Semantische Suche einrichten oder entfernen ([Suche](suche.md)) |
 
 Der bisherige **Testmodus** (feste Ports 8443 bis 8445, vorhandenes Zertifikat, fiktive Testpersonen) bleibt unverändert
-erhalten; er ist im [README](../../README.md#schnellstart) beschrieben und gehört nicht in den Vereinsbetrieb.
+erhalten; er ist im [README](../../README.md#testmodus) beschrieben und gehört nicht in den Vereinsbetrieb.
