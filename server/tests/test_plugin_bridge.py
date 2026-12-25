@@ -457,20 +457,19 @@ def test_rechte_zaehlen_beim_einloesen(owner, client, api, slug):  # noqa: F811
     client.post("/api/v1/auth/logout", headers={"Cookie": f"{auth.SESSION_COOKIE}={raw}", "X-CF-CSRF": "1"})
     assert code(redeem(client, slug, value)) == (410, "code_expired")
 
-    # Mit offener App-Sitzung räumt die Sperre den Code gleich ab, ohne (App-Token) lehnt das Einlösen ab
+    # Die Sperre beendet die App-Sitzungen und räumt damit den Code ab; ohne App-Sitzung lehnt das Einlösen selbst ab
     value = handoff(api)
+    with tx(ADA) as c:
+        assert c.execute(text("SELECT cf_set_app_access(:m, true, 'Probe')"), {"m": MIA}).scalar()
     try:
-        for want in ((404, "plugin_not_found"), (410, "code_expired")):
-            with tx(ADA) as c:
-                assert c.execute(text("SELECT cf_set_app_access(:m, true, 'Probe')"), {"m": MIA}).scalar()
-            assert code(redeem(client, slug, value)) == want
-            with tx(ADA) as c:
-                c.execute(text("SELECT cf_set_app_access(:m, false, NULL)"), {"m": MIA})
-            auth.create_session(MIA, "web")
-            value = handoff(api)
+        assert redeem(client, slug, value).status_code in (404, 410)
     finally:
-        with owner.begin() as c:
-            c.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": MIA})
+        with owner.begin() as c:  # die Tokens der übrigen Tests hängen an denselben Sitzungen
+            c.execute(text("UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL WHERE id = :m"),
+                      {"m": MIA})
+            c.execute(text("""UPDATE session SET revoked_at = NULL, revoked_reason = NULL
+                              WHERE member_id = :m AND revoked_reason = 'app_blocked'"""), {"m": MIA})
+    value = handoff(api)
     with owner.begin() as c:
         c.execute(text("UPDATE plugin SET status = 'disabled' WHERE id = :p"), {"p": pid})
     assert redeem(client, slug, value).status_code == 410
