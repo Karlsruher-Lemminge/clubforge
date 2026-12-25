@@ -183,6 +183,14 @@
     "unread": {
       "one": "1 ungelesene Nachricht",
       "other": "{count} ungelesene Nachrichten"
+    },
+    "headToday": "Heute",
+    "headTomorrow": "Morgen",
+    "answerIs": "Deine Antwort:",
+    "changeUntil": "änderbar bis {day}, {time}",
+    "namesMore": {
+      "one": "{names} und {count} weitere Person",
+      "other": "{names} und {count} weitere"
     }
   },
   "ofCapacity": " von {capacity}",
@@ -225,7 +233,7 @@
   "request": "Anfragen",
   "previewSync": "{theNom} erscheint mit allen Details, sobald dein Gerät synchronisiert hat.",
   "offlineJoin": "Du bist offline: Der Beitritt wird gesendet, sobald du wieder online bist.",
-  "previewHint": "Gestrichelt stehen Vorschauen anderer {groups}: nur Titel und Zeit, Ort und Details nach dem Beitritt.",
+  "previewHint": "Mit „Vorschau“ stehen Termine anderer {groups}: nur Titel und Zeit, Ort und Details nach dem Beitritt.",
   "noneInGroup": "Du bist noch in {noneDat}. Du siehst {events} des Vereins",
   "noneJoin": "; {events} {aGen} erscheinen, sobald du beitrittst.",
   "yourGroups": "Du siehst {events} des Vereins und deiner {groups} ({count}).",
@@ -245,6 +253,9 @@
   "seeAllGroups": "Alle {groups} ansehen",
   "notVisible": "{thisAcc} gibt es (für dich) nicht. {events} {aGen} sehen nur ihre {members}; nach dem Beitritt erscheinen sie hier.",
   "weekNav": {
+    "weekLong": "Kalenderwoche {week}",
+    "showList": "Zurück zur Liste",
+    "titleHint": "Der Pfeil oben öffnet den ganzen Monat.",
     "jump": "Zu einem Datum springen",
     "kw": "KW {week}",
     "kwShort": "KW",
@@ -285,7 +296,7 @@
     "forTheseGroups": "Für diese {other}",
     "forThisGroup": "Für {thisAcc}",
     "requested": "Anfrage gesendet. Die Admins entscheiden, du bekommst Bescheid in der Glocke.",
-    "footer": "Gestrichelt stehen im Kalender Vorschauen anderer {groups}. Du kannst sie dort unter der Liste ausblenden."
+    "footer": "Vorschauen anderer {groups} stehen im Kalender mit „Vorschau“. Du kannst sie dort unter den Terminen ausblenden."
   },
   "form": {
     "what": "Was steht an?",

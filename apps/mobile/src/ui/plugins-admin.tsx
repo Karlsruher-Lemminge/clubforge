@@ -39,8 +39,8 @@ import { MemberPicker } from './event-form';
 import { FS } from './fonts';
 import { ChevronDown, Plus, TriangleAlert } from './icons';
 import { SecretBox, whenText } from './integrations-admin';
-import { Button, Chip, ConfirmButton, EmptyState, Section, SwitchRow, Tag, Text, TextField } from './kit';
-import { RADIUS, useTheme } from './theme';
+import { Button, Chip, ConfirmButton, EmptyState, Section, Segmented, SwitchRow, Tag, Text, TextField } from './kit';
+import { CARD_RADIUS, useTheme } from './theme';
 
 const BASE = '/api/v1/admin/plugins';
 
@@ -474,10 +474,16 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
         <View style={{ gap: 8 }}>
           <SubHead>{g.other}</SubHead>
           {fixed ? null : (
-            <View style={styles.row}>
-              <Chip testID={`plugin-bound-${slug}`} label={tr('admin.plugins.groupsBound', { groups: g.other })} selected={bound === true} onPress={() => onChange({ ...choice, groups_bound: true })} />
-              <Chip testID={`plugin-unbound-${slug}`} label={tr('admin.plugins.groupsUnbound')} selected={bound === false} onPress={() => onChange({ ...choice, groups_bound: false, group_ids: [] })} />
-            </View>
+            <Segmented
+              radio
+              label={g.other}
+              value={String(bound)}
+              onChange={(k) => onChange(k === 'true' ? { ...choice, groups_bound: true } : { ...choice, groups_bound: false, group_ids: [] })}
+              options={[
+                { key: 'true', label: tr('admin.plugins.groupsBound', { groups: g.other }), testID: `plugin-bound-${slug}` },
+                { key: 'false', label: tr('admin.plugins.groupsUnbound'), testID: `plugin-unbound-${slug}` },
+              ]}
+            />
           )}
           {hints.map((h) => (
             <Hint key={h} testID={`plugin-groups-${h}-${slug}`}>
@@ -709,11 +715,11 @@ function PublicSwitch({ p, busy, onChange }: { p: AdminPlugin; busy: boolean; on
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  forward: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1 },
-  card: { borderRadius: RADIUS, overflow: 'hidden' },
+  forward: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
+  card: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
   body: { borderTopWidth: 1, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16, gap: 18 },
-  box: { borderWidth: 1, borderRadius: RADIUS, padding: 14, gap: 14 },
+  box: { borderWidth: 1, borderRadius: CARD_RADIUS, padding: 14, gap: 14 },
   fold: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   footer: { borderTopWidth: 1, paddingTop: 12, gap: 12 },
 });

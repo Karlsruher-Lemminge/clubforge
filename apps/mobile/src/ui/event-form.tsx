@@ -28,7 +28,7 @@ import { Button, CHROME_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, SwitchRow,
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
 import { ChoiceLine } from './select-line';
-import { choiceLook, focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
+import { CARD_RADIUS, choiceLook, focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
 
 export type Visibility = 'club' | 'rudel' | 'private';
 const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
@@ -317,7 +317,7 @@ export function RadioCard({
           gap: 12,
           paddingVertical: 12,
           paddingHorizontal: 14,
-          borderRadius: RADIUS,
+          borderRadius: CARD_RADIUS,
           borderWidth: 1,
           backgroundColor: selected ? t.surface2 : t.surface,
           borderColor: selected ? on : t.dark ? 'transparent' : t.divider,
@@ -385,7 +385,7 @@ function Stepper({ label, help, value, onChange, testID, placeholder, minusLabel
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider, flexWrap: 'wrap' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider, flexWrap: 'wrap' }}>
       <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
         <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{label}</Text>
         <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text>
@@ -496,7 +496,7 @@ function TemplateList({ selected, onPick }: { selected: string | null; onPick: (
               aria-checked={on}
               onPress={() => onPick(tp)}
               style={(s) => [
-                { minHeight: 48, maxWidth: 240, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: RADIUS, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: stripe },
+                { minHeight: 48, maxWidth: 240, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: CARD_RADIUS, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: stripe },
                 calm
                   ? { borderColor: 'transparent', borderLeftColor: stripe, borderRadius: 0, backgroundColor: on ? t.surface2 : 'transparent' }
                   : { borderColor: on ? ring(t) : t.border, borderLeftColor: stripe, backgroundColor: on ? t.surface2 : t.surface },

@@ -32,9 +32,9 @@ import { useMe, useSession } from '../session';
 import { FS } from './fonts';
 import { FileText, ImageIcon, Paperclip, RouteIcon, VideoIcon, X } from './icons';
 import { ImageList, ImageListContext, Photo, useOpenViewer } from './image-viewer';
-import { Button, Card, Text, TextField } from './kit';
+import { Button, Card, SwitchFace, Text, TextField } from './kit';
 import { RouteLine, RouteMap } from './route-map';
-import { focusRing, onFill, useTheme } from './theme';
+import { focusRing, useTheme } from './theme';
 import { PlayBadge } from './video';
 
 type Tr = ReturnType<typeof useI18n>['t'];
@@ -519,7 +519,6 @@ function OriginalSwitch({ item, onChange }: { item: Staged; onChange: (on: boole
   const t = useTheme();
   const { t: tr } = useI18n();
   const on = !!item.original;
-  const fill = onFill(t);
   return (
     <Pressable
       testID="staged-original"
@@ -531,9 +530,7 @@ function OriginalSwitch({ item, onChange }: { item: Staged; onChange: (on: boole
       style={({ pressed, ...st }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 4, borderRadius: 8 }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
     >
       <Text style={{ color: t.text, fontSize: FS.sm }}>{tr('attachments.original')}</Text>
-      <View style={{ width: 38, height: 22, borderRadius: 11, backgroundColor: on ? fill.bg : t.switchOff, justifyContent: 'center' }}>
-        <View style={{ position: 'absolute', left: on ? 19 : 3, width: 16, height: 16, borderRadius: 8, backgroundColor: on ? fill.fg : t.switchThumb }} />
-      </View>
+      <SwitchFace value={on} />
     </Pressable>
   );
 }

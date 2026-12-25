@@ -4,7 +4,7 @@ import Svg, { Circle, Path, Rect, SvgUri } from 'react-native-svg';
 
 import { useBranding } from '../clubs/branding';
 import { DESKTOP } from '../config';
-import { RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, useTheme } from './theme';
 
 /**
  * Ein Logo aus einer Adresse (SVG oder Bild); gedacht für dunklen Grund. `SvgUri` holt die Datei per fetch; in der
@@ -34,7 +34,7 @@ export function LogoTile({ size }: { size: number }) {
   const t = useTheme();
   if (!logo || t.dark) return <Logo size={size} />;
   return (
-    <View testID="logo-tile" style={{ width: size, height: size, borderRadius: RADIUS, backgroundColor: colors.light.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <View testID="logo-tile" style={{ width: size, height: size, borderRadius: CARD_RADIUS, backgroundColor: colors.light.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <LogoImage uri={logo} size={Math.round(size * 0.85)} />
     </View>
   );

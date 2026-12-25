@@ -27,6 +27,15 @@ export function useRemembered<T>(key: string, init: T | (() => T)): [T, Dispatch
 /** Scrollstand je Seite (`Screen remember`). */
 export const scrollMemory = new Map<string, number>();
 
+/** Zuletzt geöffnete Unterhaltung dieser Sitzung (`useStored`). */
+export const CHAT_OPENED = 'chats.opened';
+/** Unterhaltung, die am Rechner neben der Liste steht, ohne dass sie jemand gewählt hat; `touched`, sobald man sie anfasst. */
+export const CHAT_RESTING = 'chats.resting';
+export interface RestingChat {
+  id: string;
+  touched: boolean;
+}
+
 const listeners = new Map<string, Set<() => void>>();
 
 /**

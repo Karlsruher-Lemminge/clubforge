@@ -2,6 +2,7 @@
  * Lesende Abfragen auf der lokalen Datenbank. Bildschirme nutzen nur diese (über Domänen-Hooks in der App),
  * nie eigenes SQL (SPEC-v2 § 13.2 Punkt 5).
  */
+import { BELL_DECISIONS } from './bell';
 import { PLUGINS_OFF } from './extensions';
 
 /**
@@ -122,7 +123,7 @@ export const Q_OCCURRENCE = `
          -- Verantwortliche: abweichende des Termins, sonst die des Events (F-EVT-08)
          CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
-         s.going, s.maybe, s.declined, s.waitlist, s.guests,
+         s.going, s.maybe, s.declined, s.waitlist, s.guests, e.waitlist AS waitlist_on,
          coalesce(o.allow_guests_override, e.allow_guests) AS allow_guests, coalesce(o.max_guests_override, e.max_guests) AS max_guests,
          o.allow_guests_override, o.max_guests_override, e.allow_guests AS event_allow_guests, e.max_guests AS event_max_guests,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
@@ -329,6 +330,8 @@ export const Q_CHATS = `
          lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
          lmm.display_name AS last_author,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = lm.author_id) AS last_blocked,
+         mn.body AS mention_body, mnm.display_name AS mention_author,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = mn.author_id) AS mention_blocked,
          (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
@@ -339,6 +342,11 @@ export const Q_CHATS = `
   LEFT JOIN message lm ON lm.id = (SELECT id FROM message WHERE conversation_id = c.id AND ${LIVE('message', '?3')}
                                    ORDER BY created_at DESC LIMIT 1)
   LEFT JOIN member lmm ON lmm.id = lm.author_id
+  -- jüngste ungelesene Nachricht, die mich erwähnt: sie steht in der Zeile statt der letzten
+  LEFT JOIN message mn ON mn.id = (SELECT m.id FROM message m, json_each(m.mention_ids) j WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
+                                     AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')
+                                   ORDER BY m.created_at DESC LIMIT 1)
+  LEFT JOIN member mnm ON mnm.id = mn.author_id
   WHERE coalesce(p.archived, 0) = 0
     AND NOT (c.kind IN ('event', 'ride') AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)
     AND c.kind <> 'news' -- Kommentare zu Neuigkeiten stehen bei der Neuigkeit, nicht in der Chat-Liste
@@ -465,7 +473,12 @@ export const Q_MY_BLOCKS = `
   SELECT b.blocked_member_id AS member_id, m.display_name FROM member_block b LEFT JOIN member m ON m.id = b.blocked_member_id
   WHERE b.member_id = ?1 ORDER BY m.display_name`;
 
-export const Q_NOTIFICATIONS = `SELECT * FROM notification ORDER BY created_at DESC LIMIT 100`;
+/** Die neuesten 100, dazu Älteres, das noch auf eine Entscheidung wartet (siehe `arrangeBell`). */
+export const Q_NOTIFICATIONS = `
+  SELECT * FROM notification
+  WHERE id IN (SELECT id FROM notification ORDER BY created_at DESC LIMIT 100)
+     OR (read_at IS NULL AND type IN (${Object.keys(BELL_DECISIONS).map((k) => `'${k}'`).join(', ')}))
+  ORDER BY created_at DESC`;
 
 /** Ungelesene Einträge der Glocke für das Zeichen am Tab. */
 export const Q_UNREAD_NOTIFICATIONS = `SELECT count(*) AS n FROM notification WHERE read_at IS NULL`;

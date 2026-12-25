@@ -1,6 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { fixtureId, gotoCalendar, openApp, openOccurrence, synced } from './helpers';
+import { fixtureId, gotoCalendar, openApp, openOccurrence as openPage, synced, unfold } from './helpers';
+
+/** Termin öffnen und „Mitfahren“ aufklappen. */
+async function openOccurrence(page: Page, id: string) {
+  await openPage(page, id);
+  await unfold(page, 'rides');
+}
 
 /** ID der einzigen Fahrt im Termin (aus der Belegungsanzeige `ride-occupancy-<id>`). */
 async function rideId(page: Page): Promise<string> {

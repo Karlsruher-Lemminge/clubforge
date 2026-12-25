@@ -15,7 +15,7 @@ import { FS } from './fonts';
 import { X } from './icons';
 import { Button, IconButton, SwitchRow, Text } from './kit';
 import { ReportDialog, type ReportTarget } from './report';
-import { FONT, RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, FONT, RADIUS, useTheme } from './theme';
 
 export interface BlockRequest {
   memberId: string;
@@ -53,7 +53,7 @@ export function BlockDialog({ request, onClose }: { request: BlockRequest; onClo
           <IconButton testID="block-close" icon={X} label={tr('common.close')} onPress={onClose} />
         </View>
         <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>{tr('content.block.help')}</Text>
-        <View style={{ borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface }}>
+        <View style={{ borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface }}>
           <SwitchRow testID="block-report" label={tr('content.block.report')} help={tr('content.block.reportHelp')} value={report} onChange={setReport} />
         </View>
         <Button testID="block-submit" kind="danger" label={report ? tr('content.block.submitReport') : tr('content.block.submit')} onPress={submit} style={{ minHeight: 52 }} />

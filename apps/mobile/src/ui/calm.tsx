@@ -12,6 +12,7 @@ import { useDisplay } from '../display';
 import { useI18n } from '../i18n';
 import { FAMILY, FS } from './fonts';
 import { Check } from './icons';
+import type { useGroupTone } from '../group-tones';
 import { CHROME_TEXT_MAX, Text } from './kit';
 import { currentRow } from './split';
 import { focusRing, type Theme, useTheme } from './theme';
@@ -19,12 +20,12 @@ import { focusRing, type Theme, useTheme } from './theme';
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Farbe eines Termins: seine eigene, sonst die der ersten Gruppe mit Farbe (JSON-Spalte `groups`), sonst keine. */
-export function occurrenceColor(o: { color?: string | null; groups?: string | null }): string | null {
+export function occurrenceColor(o: { color?: string | null; groups?: string | null }, tone: ReturnType<typeof useGroupTone>): string | null {
   if (HEX.test(o.color ?? '')) return o.color as string;
   try {
     const v: unknown = o.groups ? JSON.parse(o.groups) : [];
-    const g = Array.isArray(v) ? (v as { color?: string | null }[]).find((x) => HEX.test(x.color ?? '')) : undefined;
-    return g?.color ?? null;
+    const g = Array.isArray(v) ? (v as { id?: string; color?: string | null }[]).find((x) => HEX.test(x.color ?? '')) : undefined;
+    return g ? tone(g.id, g.color) : null;
   } catch {
     return null;
   }

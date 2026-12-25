@@ -12,7 +12,7 @@ import { FS } from './fonts';
 import { Search } from './icons';
 import { NarrowPane, Text } from './kit';
 import { QuickSearchDialog } from './quick-search-dialog';
-import { focusRing, RADIUS, useTheme } from './theme';
+import { focusRing, INPUT_RADIUS, useTheme } from './theme';
 
 const WEB = Platform.OS === 'web';
 
@@ -95,7 +95,7 @@ export function QuickSearchButton() {
       {...({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': mac ? 'Meta+K' : 'Control+K' } as object)}
       onPress={search.open}
       style={({ pressed, ...s }) => [
-        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 44, minWidth: 44, paddingHorizontal: compact ? 0 : 14, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border },
+        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 44, minWidth: 44, paddingHorizontal: compact ? 0 : 14, borderRadius: INPUT_RADIUS, borderWidth: 1, borderColor: t.border },
         (s as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.8 },
       ]}

@@ -27,7 +27,7 @@ import { Check } from '../src/ui/icons';
 import { Avatar, Button, Screen, Tag, Text, TextField } from '../src/ui/kit';
 import { Markdown } from '../src/ui/markdown';
 import { ProfilePhoto } from '../src/ui/profile-photo';
-import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
+import { accentText, CARD_RADIUS, focusRing, useTheme } from '../src/ui/theme';
 
 /** Offene und „auf Anfrage“-Rudel, in denen ich nicht bin; die aus Abteilungen meiner Rudel zuerst (AK3). */
 const Q_SUGGESTED_RUDEL = `
@@ -149,9 +149,9 @@ const styles = StyleSheet.create({
   bar: { height: 4, borderRadius: 1 },
   footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
   footerInner: { flexDirection: 'row', gap: 8, width: '100%', maxWidth: 560, alignSelf: 'center' },
-  card: { borderRadius: RADIUS, padding: 14, gap: 8 },
-  rudel: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
-  on: { minHeight: 52, borderRadius: RADIUS, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
+  card: { borderRadius: CARD_RADIUS, padding: 14, gap: 8 },
+  rudel: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
+  on: { minHeight: 52, borderRadius: CARD_RADIUS, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
 });
 
 function Title({ children }: { children: string }) {

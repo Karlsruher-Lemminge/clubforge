@@ -15,12 +15,13 @@ import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useMemberSearch, useMyRudel } from '../../src/data';
 import { useCalm } from '../../src/display';
 import { type FrequentContact, useFrequentContacts } from '../../src/frequent-contacts';
+import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Check, Search, X } from '../../src/ui/icons';
 import { Avatar, Button, KeyboardSafe, NavyHeader, readableOn, Screen, Tag, Text, TextField, TextInput } from '../../src/ui/kit';
-import { focusRing, markInk, RADIUS, statusFill, type Theme, useTheme } from '../../src/ui/theme';
+import { focusRing, INPUT_RADIUS, markInk, RADIUS, statusFill, type Theme, useTheme } from '../../src/ui/theme';
 
 const MAX_OTHERS = 9; // zusammen mit mir höchstens 10 Personen
 const FREQUENT_SHOWN = 7;
@@ -52,6 +53,7 @@ const initials = (name: string) =>
 
 export default function NewChat() {
   const t = useTheme();
+  const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -205,7 +207,7 @@ export default function NewChat() {
             <Head t={t}>{searching ? g.other : fmtTerms(tr('chat.new.topicsHead'), g, terms)}</Head>
             {groups.map((r) => {
               const on = rudel?.id === r.id;
-              const color = /^#[0-9a-f]{6}$/i.test(r.color ?? '') ? (r.color as string) : t.primary;
+              const color = tone(r.id, r.color) ?? t.primary;
               return (
                 <PickRow
                   key={r.id}
@@ -349,7 +351,7 @@ function Radio({ t, on }: { t: Theme; on: boolean }) {
 
 const styles = StyleSheet.create({
   band: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, gap: 10 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: INPUT_RADIUS, borderWidth: 1 },
   tokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   token: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 10, borderRadius: RADIUS },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: RADIUS },

@@ -30,7 +30,7 @@ import { useSession } from '../../src/session';
 import { AdminPage, BigNumber } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Chip, Group, ListRow, Loading, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
-import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const BASE = '/api/v1/admin/member-source';
 
@@ -449,7 +449,7 @@ function RunReport({ run }: { run: SyncRun }) {
               ['conflicts', s.conflicts, t.signal],
             ] as const
           ).map(([key, n, color]) => (
-            <View key={key} style={{ flexGrow: 1, flexBasis: 110, gap: 2, padding: 12, borderRadius: RADIUS, backgroundColor: t.surface }}>
+            <View key={key} style={{ flexGrow: 1, flexBasis: 110, gap: 2, padding: 12, borderRadius: CARD_RADIUS, backgroundColor: t.surface }}>
               <BigNumber value={n ?? 0} size={34} color={n ? color : t.muted} />
               <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr(`admin.ms.statLabel.${key}`)}</Text>
             </View>
@@ -570,7 +570,7 @@ function ConflictRow({ c, busy, onResolve }: { c: SyncConflict; busy: boolean; o
   const when = whenUhr(c.first_seen_at, tr, locale);
   const subtitle = names ? tr('admin.ms.sinceMembers', { detail, members: names, when }) : tr('admin.ms.since', { detail, when });
   return (
-    <View style={{ gap: 8, borderRadius: RADIUS, backgroundColor: t.surface, paddingBottom: open ? 14 : 0 }} testID={`ms-conflict-${c.id}`}>
+    <View style={{ gap: 8, borderRadius: CARD_RADIUS, backgroundColor: t.surface, paddingBottom: open ? 14 : 0 }} testID={`ms-conflict-${c.id}`}>
       <ListRow
         chevron={false}
         title={tr(`admin.ms.kindLabel.${c.kind}`)}

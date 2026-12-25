@@ -15,7 +15,7 @@ import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Switch, Text } from '../../src/ui/kit';
-import { RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function AdminModules() {
   const t = useTheme();
@@ -43,7 +43,7 @@ export default function AdminModules() {
           const value = !off && on[m.key];
           const waits = !off && m.key === 'videos' && !on.attachments; // ohne Anhänge wirkt der Schalter nicht
           return (
-            <View key={m.key} testID={`module-row-${m.key}`} style={[{ paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, backgroundColor: t.surface, gap: 10, opacity: off ? 0.85 : 1 }, calm && { backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: t.divider }]}>
+            <View key={m.key} testID={`module-row-${m.key}`} style={[{ paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, gap: 10, opacity: off ? 0.85 : 1 }, calm && { backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: t.divider }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{label}</Text>

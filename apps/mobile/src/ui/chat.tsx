@@ -63,7 +63,7 @@ import { MessageText } from './markdown';
 import { PollCard } from './poll';
 import { BlockDialog, type BlockRequest } from './block';
 import { ReportDialog, type ReportTarget } from './report';
-import { accentText, focusRing, RADIUS, type Theme, useTheme } from './theme';
+import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, type Theme, useTheme } from './theme';
 
 const QUICK = ['👍', '❤️', '😂', '🎉'];
 const READ_DELAY_MS = 1500;
@@ -184,12 +184,12 @@ export function DateSquare({ iso, size = 48, onNavy }: { iso: string; size?: num
 }
 
 /** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. `focusId`: Nachricht, zu der die
- * Liste springt (Treffer der Suche). */
-export function Chat({ conversationId, occurrenceId, rideId, newsPostId, focusId }: { conversationId: string | null; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string }) {
+ * Liste springt (Treffer der Suche). `resting`: nur gezeigt, nicht geöffnet (Chats am Rechner); dann gilt nichts als gelesen. */
+export function Chat({ conversationId, occurrenceId, rideId, newsPostId, focusId, resting }: { conversationId: string | null; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string; resting?: boolean }) {
   const C = useAllTerms().channel;
   const { t: tr } = useI18n();
   return conversationId ? (
-    <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} focusId={focusId} />
+    <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} focusId={focusId} resting={resting} />
   ) : (
     <Loading label={tr('chat.loadingChannel', { channel: C.one })} />
   );
@@ -206,7 +206,7 @@ const JUMP_AFTER = 10;
 /** Höchstens so viele Anfragen, um eine ältere Nachricht zu erreichen (je bis zu 500 Nachrichten, chats.UNTIL_MAX) */
 const JUMP_PAGES = 6;
 
-function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: linkedId }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string }) {
+function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: linkedId, resting }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string; resting?: boolean }) {
   const t = useTheme();
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
@@ -349,7 +349,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const unreadFromOthers = !!conv && local.some((m) => m.author_id !== me && m.created_at > (conv.last_read_at ?? ''));
   useEffect(() => {
     // erst, wenn der Lesestand beim Öffnen festgehalten ist (sonst verschwindet die Markierung „Neu“ sofort)
-    if (!conv || !latest || !unreadFromOthers || !atBottom.current) return;
+    // und nie, solange sie nur gezeigt wird: Gelesen ist erst, was jemand geöffnet oder angefasst hat
+    if (resting || !conv || !latest || !unreadFromOthers || !atBottom.current) return;
     if (!markedOnce.current) {
       markedOnce.current = true;
       void markRead(db, me, conversationId);
@@ -360,7 +361,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       pendingRead.current = null;
       void markRead(db, me, conversationId);
     }, READ_DELAY_MS);
-  }, [db, me, conversationId, conv?.id, latest?.id, unreadFromOthers]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [db, me, conversationId, conv?.id, latest?.id, unreadFromOthers, resting]); // eslint-disable-line react-hooks/exhaustive-deps
   // Beim Verlassen nachholen, was noch aussteht
   useEffect(
     () => () => {
@@ -986,12 +987,12 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
               accessibilityState={{ disabled: !canSend }}
               style={({ pressed, ...st }) => [
                 styles.squareBtn,
-                // „Minimalistisch“: ohne Text grau statt blass in der Vereinsfarbe, die Farbe kommt erst mit der Aktion
-                calm && !canSend ? { backgroundColor: t.divider } : { backgroundColor: t.primary, opacity: !canSend ? 0.4 : pressed ? 0.8 : 1 },
+                // Ohne Text grau wie jeder gesperrte Knopf, die Vereinsfarbe kommt erst mit der Aktion
+                !canSend ? { backgroundColor: calm ? t.divider : t.rail } : { backgroundColor: t.primary, opacity: pressed ? 0.8 : 1 },
                 (st as { focused?: boolean }).focused && focusRing(t),
               ]}
             >
-              <SendHorizontal size={20} color={calm && !canSend ? t.muted : t.onPrimary} strokeWidth={2.2} />
+              <SendHorizontal size={20} color={canSend ? t.onPrimary : t.muted} strokeWidth={2.2} />
             </Pressable>
           </View>
           {refused ? (
@@ -1219,7 +1220,7 @@ const MessageItem = memo(
           {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} />}</View> : null}
           <View style={{ maxWidth: poll ? '92%' : '80%', flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {!mine && (!grouped || mentionsMe) ? (
-              <Text style={{ color: calm && !mentionsMe ? t.text : accentText(t), fontWeight: '700', fontSize: FS.xs + 1, paddingHorizontal: 2 }}>
+              <Text style={{ color: mentionsMe ? accentText(t) : t.text, fontWeight: '700', fontSize: FS.xs + 1, paddingHorizontal: 2 }}>
                 {mentionsMe ? tr('chat.message.mentionsYou', { name: m.display_name ?? tr('chat.message.unknown') }) : m.display_name}
               </Text>
             ) : null}
@@ -1334,22 +1335,22 @@ const styles = StyleSheet.create({
   drop: { alignItems: 'center', justifyContent: 'center', gap: 8, margin: 8, borderWidth: 2, borderStyle: 'dashed', borderRadius: RADIUS, opacity: 0.94 },
   list: { paddingHorizontal: 12, paddingVertical: 8 },
   msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  bubble: { borderRadius: RADIUS, paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
+  bubble: { borderRadius: CARD_RADIUS, paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
   quote: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 4, paddingRight: 8, borderRadius: 4 },
   reactionHit: { minHeight: 44, minWidth: 44, justifyContent: 'center', borderRadius: RADIUS },
   reaction: { minHeight: 32, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
   composerWrap: { borderTopWidth: 1 },
   composer: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, alignItems: 'flex-end' },
   // minWidth 0: ein Eingabefeld ist im Web sonst mindestens so breit wie sein Platzhalter (bei großer Schrift breiter als das Fenster)
-  input: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 12, paddingVertical: 10, fontSize: FS.md, lineHeight: 21, maxHeight: 6 * 21 + 22, textAlignVertical: 'center' },
+  input: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 12, paddingVertical: 10, fontSize: FS.md, lineHeight: 21, maxHeight: 6 * 21 + 22, textAlignVertical: 'center' },
   limit: { fontSize: FS.sm, textAlign: 'right', paddingHorizontal: 12, paddingBottom: 10, fontVariant: ['tabular-nums'] },
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
-  squareBtn: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
+  squareBtn: { width: 44, height: 44, borderRadius: INPUT_RADIUS, alignItems: 'center', justifyContent: 'center' },
   framed: { borderWidth: 1 },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingRight: 4, paddingTop: 6 },
   note: { alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 8, borderTopWidth: 1 },
   formatBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: 12, paddingTop: 8 },
-  options: { marginHorizontal: 12, marginTop: 8, borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
+  options: { marginHorizontal: 12, marginTop: 8, borderWidth: 1, borderRadius: CARD_RADIUS, overflow: 'hidden' },
   option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, minHeight: 44 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   dayBreak: { alignItems: 'center', paddingVertical: 8 },

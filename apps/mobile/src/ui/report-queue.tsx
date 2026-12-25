@@ -11,7 +11,7 @@ import { FAMILY, FS } from './fonts';
 import { ImageIcon, type IconType, MessageCircle, Newspaper, User } from './icons';
 import { Card, Chip, EmptyState, Segmented, StatusPill, Tag, Text } from './kit';
 import { SelectLine } from './select-line';
-import { focusRing, RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, RADIUS, useTheme } from './theme';
 
 export interface ReportGroup {
   id: string;
@@ -305,10 +305,10 @@ export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennza
 
 const styles = StyleSheet.create({
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  stat: { flexGrow: 1, flexShrink: 1, flexBasis: 150, paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, gap: 2 },
+  stat: { flexGrow: 1, flexShrink: 1, flexBasis: 150, paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, gap: 2 },
   item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 14, paddingVertical: 14, paddingHorizontal: 16 },
   itemCalm: { paddingHorizontal: 0, borderBottomWidth: 1 },
   iconCalm: { width: 28, alignItems: 'flex-start' },
   icon: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS },
+  empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS },
 });

@@ -20,12 +20,13 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useContext, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ConversationRow, useConversation, useMemberNames, useMemberSearch, useMyBlocks, useProfile, useRudel } from '../../src/data';
+import { useGroupTone } from '../../src/group-tones';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { runOnline } from '../../src/online';
 import { useMe, useSession } from '../../src/session';
@@ -33,7 +34,8 @@ import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
 import { BlockDialog } from '../../src/ui/block';
-import { Avatar, Body, Button, HeaderExtras, IconButton, KEYBOARD_SCROLL, Muted, Row, Text, TextField, TextInput } from '../../src/ui/kit';
+import { Avatar, Body, Button, HeaderExtras, IconButton, KEYBOARD_SCROLL, Muted, Row, Segmented, Text, TextField, TextInput } from '../../src/ui/kit';
+import { CHAT_OPENED, useStored } from '../../src/ui/remember';
 import { focusRing, FONT, headerBg, PatchTheme, RADIUS, useCalmPatch, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const ids = (raw: string | null): string[] => {
@@ -48,8 +50,25 @@ const NOTIFY_LEVELS: NotifyLevelChoice[] = ['default', 'all', 'mentions', 'muted
 /** Höchstzahl Beteiligter einer Unterhaltung mit mehreren (F-CHAT-06) */
 const MAX_PEOPLE = 10;
 
+interface ConversationParams {
+  id: string;
+  occ?: string;
+  ride?: string;
+  news?: string;
+  m?: string;
+}
+
 export default function Conversation() {
-  const { id, occ, ride, news, m } = useLocalSearchParams<{ id: string; occ?: string; ride?: string; news?: string; m?: string }>();
+  const p = useLocalSearchParams() as unknown as ConversationParams;
+  // Für „zuletzt gelesen“ beim nächsten Öffnen der Chats (chats/index.tsx)
+  const [, setOpened] = useStored<string>(CHAT_OPENED);
+  useEffect(() => setOpened(p.id), [p.id, setOpened]);
+  return <ConversationPage {...p} />;
+}
+
+/** Eine Unterhaltung als Seite. `resting`: steht nur da, weil am Rechner nichts gewählt ist (ohne Zurück, nichts gilt als gelesen). */
+export function ConversationPage({ id, occ, ride, news, m, resting }: ConversationParams & { resting?: boolean }) {
+  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -74,7 +93,7 @@ export default function Conversation() {
     : c && c.kind === 'ride' && c.event_start
       ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one })
       : c ? conversationTitle(c, tr, terms, locale) : occ ? eventChat : ride ? tr('chat.rideChat') : news ? tr('chat.comments') : tr('chat.conversation');
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
+  const back = () => (resting !== undefined ? undefined : router.canGoBack() ? router.back() : router.replace('/chats'));
   const others = names.data.filter((n) => n.id !== me);
 
   const kindText = !c
@@ -101,7 +120,7 @@ export default function Conversation() {
   const h = paper ? ({ ...t, ...paper } as typeof t) : t;
   // Quadrat links im Kopf wie in der Chat-Liste: Gruppe in ihrer Farbe, Termin als Datum, Personen mit Bild
   let mark: ReactNode = null;
-  if (c?.kind === 'channel' || c?.kind === 'topic') mark = <Avatar name={c.rudel_name ?? title} color={rudel?.color ?? t.primary} size={40} />;
+  if (c?.kind === 'channel' || c?.kind === 'topic') mark = <Avatar name={c.rudel_name ?? title} color={tone(c.rudel_id, rudel?.color) ?? t.primary} size={40} />;
   else if ((c?.kind === 'event' || c?.kind === 'ride') && c.event_start) mark = <DateSquare iso={c.event_start} size={40} onNavy />;
   else if (c?.kind === 'news') mark = <Avatar icon={Newspaper} size={40} />;
   else if (other) mark = <Avatar name={title} id={other} size={40} />;
@@ -145,7 +164,8 @@ export default function Conversation() {
       </View>
     </Pressable>
   );
-  const backButton = <IconButton testID="back" icon={ChevronLeft} label={tr('common.back')} onPress={back} onNavy size={24} />;
+  // Ohne eigene Adresse gibt es kein Zurück: links steht die Liste
+  const backButton = resting !== undefined ? <View style={{ width: 8 }} /> : <IconButton testID="back" icon={ChevronLeft} label={tr('common.back')} onPress={back} onNavy size={24} />;
   const menuButton = c ? <IconButton testID="chat-menu" icon={MoreHorizontal} label={tr('chat.menu.more')} onNavy active={menu} onPress={() => setMenu(!menu)} /> : null;
 
   return (
@@ -173,7 +193,7 @@ export default function Conversation() {
       </View>
       </PatchTheme>
       {menu && c ? <Details c={c} people={people} group={group} other={other} folds={folds} setFolds={setFolds} onClose={() => setMenu(false)} onLeave={back} /> : null}
-      <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} focusId={m} />
+      <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} focusId={m} resting={resting} />
     </View>
   );
 }
@@ -424,10 +444,17 @@ function TtlPanel({ conversationId, current }: { conversationId: string; current
   return (
     <View testID="ttl-panel" style={{ gap: 8 }}>
       <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-        <Button testID="ttl-off" kind="toggle" label={tr('chat.menu.off')} active={choice === null && current === null} disabled={busy} onPress={() => (setChoice(null), void apply(null))} />
-        {TTL_DAYS.map((d) => (
-          <Button key={d} testID={`ttl-${d}`} kind="toggle" label={ttlLabel(d, locale)} active={choice === d || (choice === null && current === d)} disabled={busy} onPress={() => (d === current ? setChoice(null) : setChoice(d))} />
-        ))}
+        <Segmented
+          label={tr('chat.menu.ttl')}
+          value={String(choice ?? current ?? 'off')}
+          onChange={(k) => {
+            if (busy) return;
+            const d = TTL_DAYS.find((x) => String(x) === k) ?? null;
+            if (d === null) void apply(null);
+            setChoice(d === current ? null : d);
+          }}
+          options={[{ key: 'off', label: tr('chat.menu.off'), testID: 'ttl-off' }, ...TTL_DAYS.map((d) => ({ key: String(d), label: ttlLabel(d, locale), testID: `ttl-${d}` }))]}
+        />
       </Row>
       <Muted>{tr('chat.ttl.hint')}</Muted>
       {choice ? (

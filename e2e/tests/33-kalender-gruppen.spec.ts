@@ -66,6 +66,9 @@ test('Kalender: Hinweis auf die eigenen Gruppen, Beitreten aus dem Kalender, Weg
     await expect(page.getByTestId('calendar-groups-hint')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('calendar-groups-text')).toContainText(/deiner .+ \(\d+\)/);
     await expect(page.getByTestId(`occ-${g.occ}`)).toHaveCount(0);
+    // erreichbar, aber nie über den Terminen
+    const firstRow = (await page.locator('[data-testid^="occ-"][role="button"]').first().boundingBox())!;
+    expect((await page.getByTestId('calendar-groups-hint').boundingBox())!.y).toBeGreaterThan(firstRow.y);
 
     // geteilter Link auf den Termin: Erklärung statt nur „gibt es nicht“, Beitreten wird angeboten
     await page.goto(`/termin/${g.occ}`);

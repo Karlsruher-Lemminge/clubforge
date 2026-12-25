@@ -1,12 +1,13 @@
 /** Monatsansicht (SPEC-darstellung § 1.2 und § 9). */
-import { addDays, addMonths, dateLocale, fmtMonth, fmtTime, isoWeek, localDate, monthGrid, monthsBetween } from '@clubforge/core';
+import { addDays, addMonths, dateLocale, dayEntries, fmtTime, isoWeek, localDate, monthGrid, monthsBetween } from '@clubforge/core';
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
-import { dayColors, occurrenceColors, type UpcomingRow } from '../../data';
+import { dayColors, occurrenceColors, type UpcomingRow, useNowIso } from '../../data';
 import { useCalm, useDisplay } from '../../display';
+import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
 import { calmFill, occurrenceColor } from '../calm';
 import { dayParts } from '../dates';
@@ -27,18 +28,28 @@ import { ArchiveNote, DAY, type OccurrenceFilter, pressed } from './parts';
  * der Liste. Ein Tipp auf einen Tag klappt den Monat auf dessen Woche zu, die Pfeile blättern dann Wochen; der Griff klappt
  * wieder auf. Ab Tablet: links die Kalenderwochen, im Tag die ersten Titel; Tag und KW öffnen die Woche mit diesem Tag.
  */
+/** Stand der Monatsansicht. Der Kalender hält ihn, weil der Monat im Seitentitel steht. */
+export function useMonthState(todayKey: string) {
+  const [ym, setYm] = useRemembered('calendar.month.ym', todayKey.slice(0, 7));
+  const [selected, setSelected] = useRemembered<string | null>('calendar.month.day', todayKey);
+  const [folded, setFolded] = useRemembered('calendar.month.folded', false);
+  return { ym, setYm, selected, setSelected, folded, setFolded };
+}
+
 export function MonthView({
+  state,
   previews,
   match,
   wide,
   onWeek,
   filter,
 }: {
+  state: ReturnType<typeof useMonthState>;
   previews: boolean;
   match: OccurrenceFilter;
   wide: boolean;
   onWeek: (key: string) => void;
-  /** ab Tablet „Alle | Meine“ in der Titelzeile */
+  /** ab Tablet „Alle | Meine“ in der Zeile der Pfeile */
   filter: ReactNode;
 }) {
   const t = useTheme();
@@ -53,9 +64,9 @@ export function MonthView({
   const thisMonth = todayKey.slice(0, 7);
   const first = calendarStart(todayKey, useEarliestDay()).slice(0, 7);
   const last = localDate(new Date(Date.now() + 365 * DAY).toISOString()).slice(0, 7);
-  const [ym, setYm] = useRemembered('calendar.month.ym', thisMonth);
-  const [selected, setSelected] = useRemembered<string | null>('calendar.month.day', todayKey);
-  const [folded, setFolded] = useRemembered('calendar.month.folded', false);
+  const { ym, setYm, selected, setSelected, folded, setFolded } = state;
+  const now = useNowIso(60_000);
+  const tone = useGroupTone();
   const fold = !wide && folded;
   const days = useMemo(() => monthGrid(ym), [ym]);
   // Grenzen in Gerätezeit wie die Wochenansicht; ein Tag Rand, damit nichts an der Zeitzone hängen bleibt
@@ -120,7 +131,7 @@ export function MonthView({
     let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
     if (today) label = tr('calendar.home.dayA11yToday', { label });
     if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
-    const fg = today ? (calm ? t.primary : t.onPrimary) : inMonth ? t.text : t.faint;
+    const fg = today ? (calm ? t.primary : t.bg) : inMonth ? t.text : t.faint;
     return (
       <Pressable
         key={key}
@@ -139,11 +150,11 @@ export function MonthView({
           // „Minimalistisch“: keine Kästen, nur eine Linie über dem Tag; der gewählte Tag leise hinterlegt
           calm
             ? [styles.monthDayCalm, wide && { alignItems: 'flex-start' }, { borderTopColor: t.divider, backgroundColor: active ? t.surface2 : 'transparent' }]
-            : { borderColor: active ? accentText(t) : t.divider, backgroundColor: active ? t.surface2 : inMonth ? t.surface : 'transparent' },
+            : { borderColor: active ? t.text : t.divider, backgroundColor: active ? t.surface2 : inMonth ? t.surface : 'transparent' },
           ...pressed(t)(s as never),
         ]}
       >
-        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && !calm && { backgroundColor: t.primary }]}>
+        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && !calm && { backgroundColor: t.text }]}>
           <Text style={{ fontSize: FS.sm, fontWeight: today && calm ? '900' : '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
         </View>
         {wide ? (
@@ -151,7 +162,7 @@ export function MonthView({
             {/* Die Titel sind kein eigenes Ziel (als 44 px hohe Knöpfe wäre der Monat höher als das Fenster): ein Klick in den
                 Tag öffnet die Woche, dort steht jeder Termin als Knopf */}
             {items.slice(0, 3).map((o) => {
-              const mark = calm ? calmFill(t, occurrenceColor(o), readable).fill : (occurrenceColors(o)[0] ?? accentText(t));
+              const mark = calm ? calmFill(t, occurrenceColor(o, tone), readable).fill : (occurrenceColors(o, tone)[0] ?? t.muted);
               return (
                 <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.text : t.muted }}>
                   <Text style={{ fontWeight: '700', color: mark }}>{calm ? '▎' : '■'} </Text>
@@ -163,13 +174,13 @@ export function MonthView({
           </View>
         ) : calm ? (
           <View style={styles.bars}>
-            {dayColors(items, t.primary, 4).map((c) => (
+            {dayColors(items, tone, t.muted, 4).map((c) => (
               <View key={c} style={[styles.bar, { backgroundColor: c }]} />
             ))}
           </View>
         ) : (
           <View style={styles.dots}>
-            {dayColors(items, t.primary, 4).map((c) => (
+            {dayColors(items, tone, t.muted, 4).map((c) => (
               <View key={c} style={[styles.dot, { backgroundColor: c }]} />
             ))}
           </View>
@@ -181,17 +192,16 @@ export function MonthView({
   return (
     <View testID="month-view" style={{ gap: wide ? 10 : 6, maxWidth: wide ? undefined : 720 }}>
       <View ref={top} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }}>
-        <View style={{ flex: 1, minWidth: 160 }}>
-          <Text testID="month-title" accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
-            {fmtMonth(ym, fmtLocale)}
-          </Text>
-          {fold ? (
-            <Text testID="month-kw" style={{ fontSize: FS.sm, color: t.muted }}>
-              {tr('calendar.weekNav.kw', { week })}
-            </Text>
-          ) : null}
-        </View>
-        {filter}
+        {/* Der Monat steht im Seitentitel */}
+        {wide ? null : (
+          <View style={{ flex: 1, minWidth: 80 }}>
+            {fold ? (
+              <Text testID="month-kw" style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>
+                {tr('calendar.weekNav.weekLong', { week })}
+              </Text>
+            ) : null}
+          </View>
+        )}
         {fold ? (
           <StepNav
             id="month-week"
@@ -209,6 +219,8 @@ export function MonthView({
             next={{ label: tr('calendar.nextMonth'), disabled: monthsBetween(ym, last) <= 0, onPress: () => go(1) }}
           />
         )}
+        {wide ? <View style={{ flex: 1 }} /> : null}
+        {filter}
       </View>
       <ArchiveNote state={range.archive} />
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.monthRow}>
@@ -256,7 +268,7 @@ export function MonthView({
               <CalmDays days={Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => [k, byDay.get(k) ?? { items: [], previews: [] }])} />
             ) : (
               Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => (
-                <DaySection key={k} dayKey={k} items={byDay.get(k)?.items ?? []} previews={byDay.get(k)?.previews ?? []} selected={k === sel} />
+                <DaySection key={k} dayKey={k} entries={dayEntries(byDay.get(k)?.items ?? [], byDay.get(k)?.previews ?? [])} now={now} selected={k === sel} />
               ))
             )}
           </View>

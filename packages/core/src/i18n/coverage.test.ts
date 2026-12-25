@@ -10,11 +10,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { PERSONAL_RIGHTS } from '../access';
+import { BELL_BUNDLES } from '../bell';
 import { AUTH_EMAIL_SOURCES, AUTH_PROVIDER_REASONS, AUTH_TEMPLATES } from '../auth-flow';
 import { MODULES, TERM_KEYS } from '../club-config';
 import { CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, RUN_STATUSES } from '../member-source';
 import { REPORT_REASONS } from '../moderation';
 import { RANGE_PRESETS } from '../search-filters';
+import { NOTIFICATION_LEVELS } from '../notification-levels';
 import { NOTIFICATION_MATRIX, REMINDER_OPTIONS } from '../notification-matrix';
 import { PLUGIN_AUDIT_ACTIONS } from '../plugins-admin';
 import { DELETION_STATUSES, EXPORT_STATUSES } from '../privacy';
@@ -81,6 +83,8 @@ describe('Katalog deckt den Code ab', () => {
   it('jede Ausprägung der Listen in core', () => {
     const keys = [
       ...NOTIFICATION_MATRIX.flatMap((r) => [`notify.${r.key}`, `notify.group.${r.group}`, ...(r.hint ? [`notify.hint.${r.key}`] : [])]),
+      ...NOTIFICATION_LEVELS.flatMap((l) => [`notify.level.${l}.title`, `notify.level.${l}.body`]),
+      ...Object.keys(BELL_BUNDLES).map((k) => `notify.bundle.${k}`),
       ...REMINDER_OPTIONS.flatMap((r) => [`notify.reminders.${r.min}`, `calendar.reminder.${r.min}`]),
       ...REPORT_REASONS.map((r) => `moderation.reason.${r}`),
       ...PROFILE_FIELDS.flatMap((f) => [`profile.field.${f}`, `admin.profileField.${f}`, `directory.field.${f}`]),

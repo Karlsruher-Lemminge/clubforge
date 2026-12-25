@@ -41,7 +41,7 @@ import { openLink } from './club-links';
 import { FS } from './fonts';
 import { CalendarDays, Car, ChevronRight, ExternalLink, FileText, type IconType, MessageCircle, Newspaper, Plug, Search, Settings, User, Users, X } from './icons';
 import { IconButton, Text, TextInput } from './kit';
-import { RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, useTheme } from './theme';
 
 /** Wartezeit nach dem letzten Buchstaben, bevor die lokale Datenbank gefragt wird. */
 const SETTLE_MS = 80;
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   box: { width: '100%', maxWidth: 640, borderRadius: 10, borderWidth: 1, overflow: 'hidden' },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingLeft: 16, paddingRight: 6, borderBottomWidth: 1 },
   input: { flex: 1, minWidth: 0, minHeight: 54, fontSize: FS.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, paddingVertical: 6, borderRadius: CARD_RADIUS },
   note: { paddingHorizontal: 12, paddingVertical: 12, fontSize: FS.md },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1 },
 });

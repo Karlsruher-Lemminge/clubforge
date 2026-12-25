@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { authFile, expectLayout, gotoCalendar, synced } from './helpers';
+import { openSingle } from './notify-helpers';
 
 /**
  * Darstellung beim ersten Start und Ansicht „Minimalistisch“ (SPEC-darstellung F-DAR-04): Ein Gerät ohne gespeicherte Darstellung
@@ -72,6 +73,8 @@ test('Erster Start: Darstellung wählen, „Minimalistisch“ bleibt und lässt 
     await page.goto('/profil/benachrichtigungen');
     await expect(page.getByTestId('notification-settings-page')).toBeVisible({ timeout: 60_000 });
     await expectLayout(page, 'Benachrichtigungen in der Ansicht „Minimalistisch“');
+    await openSingle(page);
+    await expectLayout(page, 'Einzelne Benachrichtigungen in der Ansicht „Minimalistisch“');
     await page.goto('/kalender');
     await expect(page.getByTestId('calm-days')).toBeVisible({ timeout: 60_000 });
 

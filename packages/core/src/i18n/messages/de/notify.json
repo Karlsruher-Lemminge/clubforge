@@ -20,16 +20,63 @@
     "empty": "Nichts Neues. Neue {events}, Erwähnungen und Antworten erscheinen hier.",
     "unread": "neu",
     "when": "{day} {time}",
-    "unreadCount": {
-      "one": "{count} neu",
-      "other": "{count} neu"
-    },
-    "allRead": "Alles gelesen",
     "today": "Heute",
     "yesterday": "Gestern",
-    "groupTitle": "{count} × {title}",
     "groupShow": "Einzeln zeigen",
-    "groupHide": "Zusammenfassen"
+    "groupHide": "Zusammenfassen",
+    "waiting": "Wartet auf dich",
+    "latest": "Zuletzt {time}: {text}",
+    "someUnread": "davon {count} neu",
+    "reviewReports": "Meldungen prüfen",
+    "markAllShort": "Alle gelesen"
+  },
+  "bundle": {
+    "event_created": "{count} neue {event.other}",
+    "series_new_occurrence": "{count} × {event.new} in deinen Serien",
+    "commitment_set_for_me": "{count} Zusagen für dich gesetzt",
+    "occurrence_changed": "{event.one} {count}-mal geändert",
+    "commitment_removed": "{count} Zusagen entfernt",
+    "track_changed": "{count} Änderungen an der Strecke",
+    "chat_message": "{count} neue Nachrichten",
+    "direct_message": "{count} neue Direktnachrichten",
+    "reaction": "Reaktionen auf {count} deiner Nachrichten",
+    "carpool_new": "{count} neue Mitfahrten",
+    "carpool_joined": "{count} Änderungen in deiner Fahrt",
+    "carpool_changed": "{count} Änderungen an der Fahrt",
+    "problem_report": "{count} Fehlerberichte",
+    "report_new": "{count} neue Meldungen",
+    "report_escalated": "{count} Meldungen seit 24 Stunden offen",
+    "image_pending": "{count} Freigaben für Bilder und Videos",
+    "rudel_join_request": "{count} Beitrittsanfragen",
+    "deletion_request": "{count} Löschanfragen",
+    "sync_conflict": "{count} Hinweise zum Abgleich",
+    "plugin_token_expiring": "{count} Plugin-Zugänge laufen ab"
+  },
+  "level": {
+    "title": "Wie viel soll sich melden?",
+    "default": {
+      "title": "Das Wichtigste",
+      "body": "Änderungen, Absagen, Nachrichten und Neuigkeiten als Push, Dringendes auch per Mail. Neue {event.other} und Reaktionen stehen nur in der Glocke."
+    },
+    "all": {
+      "title": "Alles",
+      "body": "Auch neue {event.other}, Reaktionen und alles Übrige als Push."
+    },
+    "bell": {
+      "title": "Nur Glocke",
+      "body": "Kein Push. Neue Nachrichten zählen bei „Chats“. Wichtige Neuigkeiten und Hinweise zu deinem Konto kommen trotzdem per Mail."
+    },
+    "clubBody": "Die Voreinstellung deines Vereins.",
+    "custom": "Eigene Auswahl",
+    "customBody": "Du hast einzelne Ereignisse selbst eingestellt.",
+    "replaceTitle": "Eigene Auswahl ersetzen?",
+    "replaceBody": "„{level}“ ersetzt, was du einzeln eingestellt hast.",
+    "replace": "Ersetzen",
+    "more": "Dazu",
+    "digest": "Überblick per Mail",
+    "single": "Einzeln anpassen",
+    "singleBody": "Push, Mail und Glocke je Ereignis",
+    "quietHelp": "{from} bis {until} kein Push"
   },
   "screen": {
     "subtitle": "Hervorgehoben ist eingeschaltet. „Standard“ stellt die Voreinstellung wieder her. Pro Unterhaltung stellst du Alles, Nur Erwähnungen oder Stumm in der Unterhaltung ein.",
@@ -37,14 +84,11 @@
     "changed": "geändert",
     "quietTitle": "Ruhezeit",
     "quietBody": "In der Ruhezeit kommt kein Push. Ausnahmen: Nachrücken von der Warteliste und eine Absage, wenn der Termin in den nächsten 12 Stunden beginnt.",
-    "quietOn": "Ruhezeit an",
-    "quietOff": "Ruhezeit aus",
     "from": "Von",
     "until": "Bis",
     "nextMorning": "am nächsten Morgen",
     "quietInvalid": "Bitte beide Uhrzeiten wählen.",
     "matrixTitle": "Was meldet sich wie?",
-    "legend": "Hervorgehoben heißt eingeschaltet.",
     "legendCalm": "Mit Haken heißt eingeschaltet.",
     "changedCount": {
       "one": "{count} Abweichung vom Standard",
@@ -52,7 +96,6 @@
     },
     "allDefault": "Alles im Standard",
     "perChat": "Pro Unterhaltung stellst du Alles, Nur Erwähnungen oder Stumm direkt in der Unterhaltung ein.",
-    "quietLine": "An, {from} bis {until}",
     "quietOffLine": "Aus",
     "areas": "Bereiche"
   },

@@ -1,11 +1,12 @@
 /**
- * Wochenwechsel im Kalender (Entwurf „Wochenwechsel“). Am Handy: Wochenleiste zum Wischen, Kopf „Oktober KW 43“ öffnet
- * ein Monatsblatt zum Springen, „Heute“ nur abseits der laufenden Woche. Am Desktop: Monatsblatt in der Seitenleiste, in
- * dem eine ganze Woche wählbar ist, ← → und T, Wischen mit zwei Fingern. Nach vorn bis +12 Monate (Sync-Fenster,
+ * Wochenwechsel im Kalender (Entwurf „Wochenwechsel“, 0.8.3). Am Handy: Wochenleiste zum Wischen, darunter in einer Reihe
+ * Filter und Pfeile, „Heute“ nur abseits der laufenden Woche; den Monat öffnet der Seitentitel. In der Liste ab Tablet
+ * öffnet „Oktober KW 43“ ein Monatsblatt zum Springen. Woche am Desktop: Monatsblatt aus dem Titel, in dem eine ganze
+ * Woche wählbar ist, ← → und T, Wischen mit zwei Fingern. Nach vorn bis +12 Monate (Sync-Fenster,
  * SPEC-v2 § 2.3), zurück bis −30 Tage und online bis zum frühesten Termin (archive.ts).
  */
-import { addDays, addMonths, dateLocale, fmtMonth, isoWeek, localDate, mondayOf, monthGrid, monthsBetween, weeksBetween } from '@clubforge/core';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { addDays, addMonths, dateLocale, fmtMonth, isoWeek, localDate, mondayOf, monthGrid, monthsBetween, weekRange, weeksBetween } from '@clubforge/core';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,13 +14,14 @@ import { useAllTerms } from '../club-config';
 import { useCalm } from '../display';
 import { useCalendarRange, useEarliestDay } from '../archive';
 import { dayColors, type UpcomingRow } from '../data';
+import { useGroupTone } from '../group-tones';
 import { useI18n } from '../i18n';
 import type { OccurrenceFilter } from './calendar/parts';
 import { dayParts } from './dates';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, X } from './icons';
-import { CHROME_TEXT_MAX, Chip, IconButton, Text, useReduceMotion } from './kit';
-import { accentText, focusRing, FONT, RADIUS, type Theme, useTheme } from './theme';
+import { Button, CHROME_TEXT_MAX, Chip, IconButton, Text, useReduceMotion } from './kit';
+import { accentText, ACTION_RADIUS, CARD_RADIUS, focusRing, FONT, RADIUS, type Theme, useTheme } from './theme';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const NATIVE = Platform.OS !== 'web';
@@ -77,6 +79,7 @@ export function WeekStrip({
   onOffset,
   onDay,
   onJump,
+  filter,
 }: {
   offset: number;
   bounds: WeekBounds;
@@ -85,9 +88,13 @@ export function WeekStrip({
   selected: string | null;
   onOffset: (offset: number) => void;
   onDay: (key: string) => void;
-  onJump: () => void;
+  /** Monatsblatt zum Springen; am Handy übernimmt das der Seitentitel */
+  onJump?: () => void;
+  /** Handy: steht unter der Leiste in einer Reihe mit den Pfeilen */
+  filter?: ReactNode;
 }) {
   const t = useTheme();
+  const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const E = useAllTerms().event;
@@ -145,8 +152,9 @@ export function WeekStrip({
           const past = o === 0 && key < todayKey;
           const active = selected === key;
           const items = days.get(key) ?? [];
-          const colors = dayColors(items, t.primary, 4);
-          const fg = today ? t.onPrimary : past ? t.faint : t.text;
+          const colors = dayColors(items, tone, t.muted, 4);
+          // Heute dunkel statt in der Vereinsfarbe: die gehört den Aktionen
+          const fg = today ? t.bg : past ? t.faint : t.text;
           let label = tr('calendar.home.dayA11y', { weekday: p.weekdayShort, day: p.day, month: p.month });
           if (today) label = tr('calendar.home.dayA11yToday', { label });
           if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
@@ -162,7 +170,7 @@ export function WeekStrip({
               onPress={() => onDay(key)}
               style={(s) => [
                 styles.stripDay,
-                { backgroundColor: today ? t.primary : active ? t.surface2 : 'transparent', borderColor: active ? accentText(t) : 'transparent' },
+                { backgroundColor: today ? t.text : active ? t.surface2 : 'transparent', borderColor: active ? t.text : 'transparent' },
                 ...pressed(t)(s as never),
               ]}
             >
@@ -171,7 +179,7 @@ export function WeekStrip({
               <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
               <View style={styles.dots}>
                 {colors.map((c) => (
-                  <View key={c} style={[styles.dot, { backgroundColor: today ? t.onPrimary : c }]} />
+                  <View key={c} style={[styles.dot, { backgroundColor: today ? t.bg : c }]} />
                 ))}
               </View>
             </Pressable>
@@ -181,28 +189,36 @@ export function WeekStrip({
     );
   };
 
+  const arrows = (
+    <>
+      <IconButton testID="week-prev" icon={ChevronLeft} size={20} label={tr('calendar.previousWeek')} disabled={atMin} onPress={() => slide(-1)} />
+      <IconButton testID="week-next" icon={ChevronRight} size={20} label={tr('calendar.nextWeek')} disabled={atMax} onPress={() => slide(1)} />
+    </>
+  );
+
   return (
     <View testID="week-strip" style={{ maxWidth: 720, gap: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Pressable
-          testID="week-jump"
-          accessibilityRole="button"
-          accessibilityLabel={tr('calendar.weekNav.jump')}
-          onPress={onJump}
-          hitSlop={6}
-          style={(s) => [styles.jump, ...pressed(t)(s as never)]}
-        >
-          <Text testID="week-title" style={{ fontFamily: FAMILY.display, fontSize: FS.xl - 2, lineHeight: 24, color: t.text }}>
-            {title}
-          </Text>
-          <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: accentText(t) }}>{tr('calendar.weekNav.kw', { week: kw })}</Text>
-          <ChevronDown size={16} color={t.muted} strokeWidth={2.4} />
-        </Pressable>
-        <View style={{ flex: 1 }} />
-        {offset !== 0 ? <Chip testID="week-today" label={tr('calendar.today')} onPress={() => onOffset(0)} /> : null}
-        <IconButton testID="week-prev" icon={ChevronLeft} size={20} label={tr('calendar.previousWeek')} disabled={atMin} onPress={() => slide(-1)} />
-        <IconButton testID="week-next" icon={ChevronRight} size={20} label={tr('calendar.nextWeek')} disabled={atMax} onPress={() => slide(1)} />
-      </View>
+      {onJump ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Pressable
+            testID="week-jump"
+            accessibilityRole="button"
+            accessibilityLabel={tr('calendar.weekNav.jump')}
+            onPress={onJump}
+            hitSlop={6}
+            style={(s) => [styles.jump, ...pressed(t)(s as never)]}
+          >
+            <Text testID="week-title" style={{ fontFamily: FAMILY.display, fontSize: FS.xl - 2, lineHeight: 24, color: t.text }}>
+              {title}
+            </Text>
+            <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>{tr('calendar.weekNav.kw', { week: kw })}</Text>
+            <ChevronDown size={16} color={t.muted} strokeWidth={2.4} />
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          {offset !== 0 ? <Chip testID="week-today" label={tr('calendar.today')} onPress={() => onOffset(0)} /> : null}
+          {arrows}
+        </View>
+      ) : null}
       <View
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         style={{ overflow: 'hidden' }}
@@ -222,6 +238,22 @@ export function WeekStrip({
           week(offset)
         )}
       </View>
+      {onJump ? null : (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <View style={{ flex: 1, minWidth: 0, flexDirection: 'row' }}>{filter}</View>
+            {arrows}
+          </View>
+          {offset !== 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text testID="week-range" style={{ flex: 1, fontSize: FS.sm, fontWeight: '700', color: t.text }}>
+                {weekRange(monday, fmtLocale)}
+              </Text>
+              <Button testID="week-today" kind="secondary" label={tr('calendar.today')} onPress={() => onOffset(0)} />
+            </View>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }
@@ -256,6 +288,7 @@ function MonthSheetGrid({
   plain?: boolean;
 }) {
   const t = useTheme();
+  const tone = useGroupTone();
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
@@ -299,13 +332,13 @@ function MonthSheetGrid({
           const today = key === todayKey;
           const off = key < first || key > last;
           const items = days.get(key) ?? [];
-          const colors = plain ? [] : dayColors(items, t.primary, 3);
+          const colors = plain ? [] : dayColors(items, tone, t.muted, 3);
           // „Minimalistisch“: heute ohne Fläche, nur in der Farbe für Text auf Grund
-          const fg = today ? (calm ? accentText(t) : t.onPrimary) : off ? t.faint : inMonth ? t.text : t.muted;
+          const fg = today ? (calm ? accentText(t) : t.bg) : off ? t.faint : inMonth ? t.text : t.muted;
           const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
           const body = (
             <>
-              <View style={[styles.num, { width: num, height: compact ? 22 : 28 }, today && !calm && { backgroundColor: t.primary }]}>
+              <View style={[styles.num, { width: num, height: compact ? 22 : 28 }, today && !calm && { backgroundColor: t.text }]}>
                 <Text style={{ fontSize: compact ? FS.sm - 1 : FS.md - 1, fontWeight: today ? (calm ? '900' : '700') : '500', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
               </View>
               <View style={styles.dots}>
@@ -335,8 +368,8 @@ function MonthSheetGrid({
             </Pressable>
           );
         });
-        const kw = <Text style={[styles.kwHead, { color: shown ? (calm ? t.text : accentText(t)) : t.faint, fontWeight: '700' }]}>{isoWeek(monday).week}</Text>;
-        const rowStyle = [styles.gridRow, styles.weekRow, shown && { backgroundColor: t.surface2, borderColor: calm ? 'transparent' : accentText(t) }];
+        const kw = <Text style={[styles.kwHead, { color: shown ? t.text : t.faint, fontWeight: '700' }]}>{isoWeek(monday).week}</Text>;
+        const rowStyle = [styles.gridRow, styles.weekRow, shown && { backgroundColor: t.surface2, borderColor: calm ? 'transparent' : t.text }];
         if (onPickWeek)
           return (
             <Pressable
@@ -365,7 +398,7 @@ function MonthSheetGrid({
   );
 }
 
-/** Blatt zum Springen (Handy): Monat mit Kalenderwochen und Abkürzungen. Die Wahl schließt das Blatt. */
+/** Blatt zum Springen (Liste ab Tablet): Monat mit Kalenderwochen und Abkürzungen. Die Wahl schließt das Blatt. */
 export function JumpSheet({ todayKey, monday, match, onPick, onClose }: { todayKey: string; monday: string; match: OccurrenceFilter; onPick: (key: string) => void; onClose: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -405,12 +438,55 @@ export function JumpSheet({ todayKey, monday, match, onPick, onClose }: { todayK
 
 // ------------------------------------------------------------------------------------------------- Desktop
 
-/** Monatsblatt der Seitenleiste: folgt der gezeigten Woche, eine Zeile wählt ihre Woche. */
+/** Monatsblatt der Woche: folgt der gezeigten Woche, eine Zeile wählt ihre Woche. */
 export function MiniMonth({ todayKey, monday, match, onPickWeek }: { todayKey: string; monday: string; match: OccurrenceFilter; onPickWeek: (monday: string) => void }) {
   const [ym, setYm] = useState(weekMonth(monday));
   useEffect(() => setYm(weekMonth(monday)), [monday]);
   const calm = useCalm();
   return <MonthSheetGrid compact plain={calm} ym={ym} todayKey={todayKey} week={monday} match={match} onYm={setYm} onPickWeek={onPickWeek} />;
+}
+
+/**
+ * Aus dem Titel der Woche aufgeklappt (Entwurf 0.8.3): Monatsblatt und die Farben der Gruppen über den Tagen, statt ihnen
+ * dauernd Breite zu nehmen. Schließt mit der Wahl einer Woche, einem Tipp daneben oder Escape; der Fokus geht hinein und
+ * danach zurück auf den Titel.
+ */
+export function WeekPanel({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const box = useRef<View>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const before = document.activeElement as HTMLElement | null;
+    (box.current as unknown as HTMLElement | null)?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      close.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <>
+      <Pressable testID="week-panel-close" accessibilityRole="button" accessibilityLabel={tr('common.close')} onPress={onClose} style={styles.panelBehind} {...({ tabIndex: -1 } as object)} />
+      <View
+        ref={box}
+        testID="week-panel"
+        role="dialog"
+        aria-label={tr('calendar.weekNav.jump')}
+        {...({ tabIndex: -1 } as object)}
+        style={[styles.panel, { backgroundColor: t.surface, borderColor: t.border }, { outlineStyle: 'none' as never }]}
+      >
+        {children}
+      </View>
+    </>
+  );
 }
 
 /**
@@ -513,16 +589,17 @@ export function StepNav({
   );
 }
 
-/** Gruppen der Woche mit ihrer Farbe; `horizontal` als Zeile über den Tagen (Tablet, ohne Seitenspalte). */
-export function Legend({ rows, horizontal }: { rows: { id: string; name: string; color: string | null }[]; horizontal?: boolean }) {
+/** Gruppen der gezeigten Wochen mit ihrer Farbe. */
+export function Legend({ rows }: { rows: { id: string; name: string; color: string | null }[] }) {
   const t = useTheme();
+  const tone = useGroupTone();
   if (!rows.length) return null;
   return (
-    <View testID="week-legend" style={horizontal ? { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 } : { gap: 6 }}>
+    <View testID="week-legend" style={{ gap: 6 }}>
       {rows.map((g) => (
         <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' }}>
-          <View style={[styles.legendSq, { backgroundColor: HEX.test(g.color ?? '') ? (g.color as string) : t.primary }]} />
-          <Text numberOfLines={1} style={[{ fontSize: FS.sm, color: t.text }, horizontal ? { flexShrink: 1 } : { flex: 1 }]}>
+          <View style={[styles.legendSq, { backgroundColor: HEX.test(tone(g.id, g.color) ?? '') ? (tone(g.id, g.color) as string) : t.muted }]} />
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.text }}>
             {g.name}
           </Text>
         </View>
@@ -535,7 +612,7 @@ const styles = StyleSheet.create({
   jump: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: 44, paddingVertical: 6, paddingRight: 6, borderRadius: RADIUS },
   // Abstand 3: bei 360 px Breite bleibt jeder Tag mindestens 44 px breit
   stripWeek: { flexDirection: 'row', gap: 3 },
-  stripDay: { flex: 1, minWidth: 0, minHeight: 64, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  stripDay: { flex: 1, minWidth: 0, minHeight: 64, borderRadius: ACTION_RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
   dots: { flexDirection: 'row', gap: 3, height: 6, justifyContent: 'center' },
   dot: { width: 6, height: 6, borderRadius: 1 },
   dotSmall: { width: 4, height: 4, borderRadius: 1 },
@@ -547,6 +624,9 @@ const styles = StyleSheet.create({
   cell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: RADIUS, paddingVertical: 2 },
   num: { alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS },
   legendSq: { width: 10, height: 10, borderRadius: 2 },
+  // Im Web am Fenster ausgerichtet: ein großes Feld in der Seite verlängerte sie
+  panelBehind: Platform.OS === 'web' ? { position: 'fixed' as never, top: 0, left: 0, right: 0, bottom: 0, zIndex: 19 } : { position: 'absolute', top: -2000, left: -2000, right: -2000, bottom: -2000, zIndex: 19 },
+  panel: { position: 'absolute', top: 0, left: 0, zIndex: 20, flexDirection: 'row', gap: 24, padding: 16, borderWidth: 1, borderRadius: CARD_RADIUS, maxWidth: '100%', boxShadow: '0 8px 28px rgba(0,0,0,0.22)' },
   btnGroup: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
   btnToday: { minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1 },
 });

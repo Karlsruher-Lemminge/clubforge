@@ -12,7 +12,7 @@ import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { FAMILY } from '../../src/ui/fonts';
 import { Button, DetailScreen, Muted, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
-import { RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 import { VideoPlayer } from '../../src/ui/video';
 
 interface ContextMsg {
@@ -515,7 +515,7 @@ function Measure({ on, danger, children }: { on: boolean; danger?: boolean; chil
 }
 
 const styles = StyleSheet.create({
-  box: { borderRadius: RADIUS, padding: 12 },
-  bubble: { borderRadius: RADIUS, paddingVertical: 8, paddingHorizontal: 12, alignSelf: 'flex-start', maxWidth: '100%' },
-  measure: { borderRadius: RADIUS, borderWidth: 1, paddingBottom: 4, gap: 4, overflow: 'hidden' },
+  box: { borderRadius: CARD_RADIUS, padding: 12 },
+  bubble: { borderRadius: CARD_RADIUS, paddingVertical: 8, paddingHorizontal: 12, alignSelf: 'flex-start', maxWidth: '100%' },
+  measure: { borderRadius: CARD_RADIUS, borderWidth: 1, paddingBottom: 4, gap: 4, overflow: 'hidden' },
 });

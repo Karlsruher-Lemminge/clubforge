@@ -38,7 +38,7 @@ import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Check, ChevronDown, ChevronUp, ListChecks } from './icons';
 import { Avatar, Button, Group, ListRow, Muted, readableOn, Row, Section, Tag, Text, TextInput } from './kit';
-import { focusRing, RADIUS, RAIL_RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, INPUT_RADIUS, RAIL_RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
 
 const ANSWERS: PollAnswer[] = ['yes', 'maybe', 'no'];
 const ANSWER_STATUS: Record<PollAnswer, 'going' | 'maybe' | 'declined'> = { yes: 'going', maybe: 'maybe', no: 'declined' };
@@ -518,17 +518,17 @@ export function OpenPolls({ line }: { line?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: RADIUS, paddingVertical: 10, paddingHorizontal: 12, gap: 8, width: 340, maxWidth: '100%' },
-  option: { borderWidth: 1, borderRadius: RADIUS, paddingVertical: 8, paddingHorizontal: 10, gap: 6, minHeight: 44, justifyContent: 'center' },
+  card: { borderRadius: CARD_RADIUS, paddingVertical: 10, paddingHorizontal: 12, gap: 8, width: 340, maxWidth: '100%' },
+  option: { borderWidth: 1, borderRadius: INPUT_RADIUS, paddingVertical: 8, paddingHorizontal: 10, gap: 6, minHeight: 44, justifyContent: 'center' },
   track: { height: 6, borderRadius: 1, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 1 },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   box: { width: 18, height: 18, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  answer: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  answer: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   answerDot: { width: 8, height: 8, borderRadius: 2 },
   matrixRow: { flexDirection: 'row', alignItems: 'center' },
   nameCell: { width: 110, paddingVertical: 4, paddingRight: 6 },
   cell: { width: 92, paddingVertical: 4, paddingHorizontal: 4, textAlign: 'center' },
   lineToggle: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 10, fontSize: FS.md },
+  input: { minHeight: 44, borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 10, fontSize: FS.md },
 });

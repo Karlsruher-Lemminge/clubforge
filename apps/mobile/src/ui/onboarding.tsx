@@ -13,7 +13,7 @@ import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
 import { Text } from './kit';
-import { accentText, RADIUS, useTheme } from './theme';
+import { accentText, CARD_RADIUS, useTheme } from './theme';
 
 export function OnboardingGate({ children, redirect = true }: { children: ReactNode; /** aus: nur den ersten Sync abwarten (neben einem geöffneten Termin) */ redirect?: boolean }) {
   const status = useStatus();
@@ -47,7 +47,7 @@ function FirstSync({ fraction }: { fraction?: number }) {
   const percent = fraction ? ` ${Math.floor(fraction * 100)} %` : '';
   return (
     <View testID="first-sync" accessibilityLiveRegion="polite" style={{ paddingVertical: 48, paddingHorizontal: 16, alignItems: 'center' }}>
-      <View style={{ width: '100%', maxWidth: 420, gap: 10, padding: 14, borderRadius: RADIUS, backgroundColor: t.surface }}>
+      <View style={{ width: '100%', maxWidth: 420, gap: 10, padding: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <ActivityIndicator color={accentText(t)} />
           <Text testID="first-sync-text" style={{ flex: 1, color: t.text, fontSize: FS.md }}>

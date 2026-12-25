@@ -315,7 +315,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 - AK6: **Terminvorschau (opt-in je Rudel):** Rudel-Admins und Vereins-Admins können bei offenen und „auf Anfrage“-Rudeln die Vorschau einschalten (Standard: aus; bei privaten Rudeln nicht möglich, wird ein Rudel privat, geht sie aus). Dann sehen alle aktiven Mitglieder, die nicht im Rudel sind, dessen Termine mit Sichtbarkeit **Rudel**:
   - nur Titel, Beginn, Ende, ganztägig, Absage und das Rudel (Name, Farbe, Sichtbarkeit); **kein** Ort, keine Beschreibung, Zusagen, Zähler, Personen, Anhänge, Strecken, Chat oder Mitfahrten;
   - nur Termine ab heute (Vereinszeit) bis 90 Tage voraus; was aus dem Fenster fällt oder dessen Vorschau ausgeht, verschwindet vom Gerät;
-  - im Kalender gestrichelt und gedämpft mit „Vorschau“ und Rudel-Chip, ausblendbar über „Termine anderer Rudel zeigen“ (Standard an, je Gerät gemerkt);
+  - im Kalender nach der Uhrzeit zwischen den Terminen, gedämpft mit „Vorschau“ und Rudel, ausblendbar über „Termine anderer Rudel zeigen“ (Standard an, je Gerät gemerkt);
   - ein Tipp öffnet eine schmale Seite (Titel, Zeit, Rudel, „Nur Mitglieder sehen Ort und Details“) mit „Beitreten“ bzw. „Anfragen“; nach dem Beitritt ersetzt der echte Termin die Vorschau ohne Dublette.
   - Keine Benachrichtigungen, kein Digest, kein Kalender-Abo und kein Google-Kalender für Vorschauen.
   - Umsetzung: eigene Tabelle `event_preview` (per Trigger gepflegt), ein gemeinsamer Sync-Stream `events_open_preview` für alle Mitglieder; eigene Rudel und schon bekannte Termine blendet die App aus.
@@ -666,18 +666,20 @@ Stand 2026-12-22. Die Seite heißt „Heute“ und
 beantwortet: Was steht als Nächstes an, und wo fehlt meine Antwort? Leere Abschnitte erscheinen nicht; alles kommt aus der
 lokalen Datenbank.
 
-- AK1: **Hinweise** ganz oben: Verhaltensregeln, abgesagte Termine mit meiner Zusage in den nächsten 48 Stunden, eine wichtige
-  Neuigkeit (14 Tage, ausblendbar) und einmalig, wo Kalender, Gruppen und Mitglieder stehen.
-- AK2: **Als Nächstes**: der nächste Termin mit meiner Zusage „Dabei“, darunter weitere Zusagen am selben Tag.
-- AK3: **Antworten**: höchstens drei Termine der nächsten 14 Tage ohne meine Antwort, bei denen ich vermutlich gemeint bin:
+- AK1: **Hinweise** ganz oben: Verhaltensregeln, eine wichtige Neuigkeit (14 Tage, bis sie auf diesem
+  Gerät gelesen oder ausgeblendet ist, danach als Zeile unter „Neu im Verein“) und einmalig, wo Kalender, Gruppen und Mitglieder stehen.
+- AK2: **Tage**: Heute, Morgen, diese und nächste Woche der Reihe nach, zugesagte und offene Termine gemeinsam, höchstens acht;
+  eigene von heute und morgen fallen nie weg. Nur der nächste Termin trägt die große Uhrzeit, nur der nächste offene das
+  große Antwortfeld. Abgesagte Termine mit meiner Zusage bleiben durchgestrichen an ihrer Stelle.
+- AK3: **Offene Antworten**: Termine der nächsten 14 Tage ohne meine Antwort, bei denen ich vermutlich gemeint bin:
   Einzeltermine meiner Gruppen, Serien mit einer Zusage in den letzten acht Wochen, private Einladungen und Termine, für die ich
-  verantwortlich bin. Bald endende Anmeldungen stehen oben. Zusagen und Absagen geht in der Zeile, „Rückgängig“ acht
+  verantwortlich bin. Bald endende Anmeldungen gehen bei der Auswahl vor. Zusagen und Absagen geht in der Zeile, „Rückgängig“ acht
   Sekunden lang, auch ohne Netz. Geht die App vorher in den Hintergrund, wird die Seite verborgen oder gewechselt, gilt die
   Antwort sofort, ebenso beim Vereinswechsel und beim Abmelden. Abmelden sendet zuerst; geht das nicht, fragt die App nach,
   bevor sie Ungesendetes verwirft. Ist der Termin voll und hat eine Warteliste, heißt der Knopf „Warteliste“. „Alle offenen“ öffnet den Kalender mit dem Filter „Ohne Antwort“.
 - AK4: **Neu im Verein**: höchstens drei Neuigkeiten als Zeilen, angeheftete zuerst, sonst aus den letzten 30 Tagen.
 - AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten.
-- AK6: **Apps**: höchstens drei Karten aus Integrationen, die übrigen unter „Verein“ › Apps.
+- AK6: **Apps**: höchstens drei Karten aus Integrationen, und nur solche mit Knopf oder an mich persönlich; die übrigen unter „Verein“ › Apps.
 - AK7: Am Desktop (ab 1200 px Fensterbreite) zwei Spalten unter den Hinweisen: links AK2, AK3 und AK5, rechts AK4 und AK6; der Titel grüßt mit dem
   Anzeigenamen.
 - AK8: Steht nichts an, führt ein Knopf zum Kalender, ohne eigene Gruppe zusätzlich „Gruppen entdecken“.

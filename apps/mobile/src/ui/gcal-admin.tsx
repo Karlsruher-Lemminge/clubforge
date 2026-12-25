@@ -16,7 +16,7 @@ import { useSession } from '../session';
 import { FAMILY, FS, MONO } from './fonts';
 import { TriangleAlert } from './icons';
 import { Button, Chip, ConfirmButton, Group, Section, SwitchRow, Tag, Text, TextField } from './kit';
-import { RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, useTheme } from './theme';
 
 interface Status {
   configured: boolean;
@@ -331,11 +331,11 @@ function lastSync(iso: string, tr: Tr, locale: Locale): string {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  stat: { flexGrow: 1, flexShrink: 1, flexBasis: 160, paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, gap: 2 },
-  alert: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: RADIUS },
-  box: { padding: 16, borderWidth: 1, borderRadius: RADIUS },
-  ask: { padding: 14, borderWidth: 2, borderRadius: RADIUS, gap: 10 },
-  table: { borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
+  stat: { flexGrow: 1, flexShrink: 1, flexBasis: 160, paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, gap: 2 },
+  alert: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderWidth: 1, borderRadius: CARD_RADIUS },
+  box: { padding: 16, borderWidth: 1, borderRadius: CARD_RADIUS },
+  ask: { padding: 14, borderWidth: 2, borderRadius: CARD_RADIUS, gap: 10 },
+  table: { borderWidth: 1, borderRadius: CARD_RADIUS, overflow: 'hidden' },
   target: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
-  dashed: { padding: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS, gap: 10 },
+  dashed: { padding: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS, gap: 10 },
 });

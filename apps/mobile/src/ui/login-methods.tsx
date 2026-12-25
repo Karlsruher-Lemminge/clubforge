@@ -12,7 +12,7 @@ import { FS } from './fonts';
 import { TermsConsent, useTermsConsent } from './publisher';
 import { type IconType, KeyRound, Mail } from './icons';
 import { Button, Text } from './kit';
-import { RADIUS, useTheme } from './theme';
+import { INPUT_RADIUS, useTheme } from './theme';
 
 /** Wege aus dem Manifest, gleich danach frisch vom Server (gespeicherte Manifeste sind alt oder kennen keine Wege). */
 export function useLoginMethods(apiBase: string, manifest: ClubManifest | null): AuthMethod[] | null {
@@ -208,7 +208,7 @@ export function LoginMethods({
 
 const styles = StyleSheet.create({
   list: { gap: 12 },
-  input: { borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 14, paddingVertical: 12, fontSize: FS.md, minHeight: 48 },
+  input: { borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 14, paddingVertical: 12, fontSize: FS.md, minHeight: 48 },
   code: { fontSize: FS.xl, letterSpacing: 6, textAlign: 'center' },
   sentTitle: { fontSize: FS.lg - 1, fontWeight: '700', lineHeight: 22 },
   sent: { fontSize: FS.md - 1, lineHeight: 21 },

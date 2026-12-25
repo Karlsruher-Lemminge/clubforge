@@ -72,7 +72,7 @@ import { Avatar, Button, EmptyState, GroupChips, Loading, NarrowPane, RsvpBar, S
 import { RideHint } from '../src/ui/rides';
 import { RouteLine } from '../src/ui/route-map';
 import { FilterChip, GroupSheet, PersonSheet, RangeSheet } from '../src/ui/search-sheets';
-import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
+import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useTheme } from '../src/ui/theme';
 import { PlayBadge } from '../src/ui/video';
 
 type Kind = 'event' | 'message' | 'news' | 'ride' | 'file' | 'person' | 'rudel';
@@ -1085,29 +1085,29 @@ export default function Search() {
 
 const styles = StyleSheet.create({
   wrap: { maxWidth: 720, width: '100%', gap: 12 },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 14, paddingRight: 6, borderRadius: RADIUS, borderWidth: 1 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingLeft: 14, paddingRight: 6, borderRadius: INPUT_RADIUS, borderWidth: 1 },
   input: { flex: 1, minWidth: 0, fontSize: FS.lg, minHeight: 46 },
   clear: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
-  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1 },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 8 },
-  suggest: { borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
+  suggest: { borderRadius: CARD_RADIUS, borderWidth: 1, overflow: 'hidden' },
   suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   shead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, marginTop: 18 },
   ghead: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 12, marginBottom: 4 },
-  widen: { marginTop: 16, padding: 14, borderRadius: RADIUS, borderWidth: 1, gap: 10 },
+  widen: { marginTop: 16, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1, gap: 10 },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 24, marginTop: 8 },
   aside: { width: 232, gap: 8 },
   asideHead: { fontSize: FS.sm, fontWeight: '700', marginTop: 12 },
-  asideRow: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: RADIUS },
+  asideRow: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: INPUT_RADIUS },
   preview: { width: 380, borderLeftWidth: 1, paddingLeft: 24, gap: 12 },
-  hit: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 11, paddingHorizontal: 4, borderBottomWidth: 1, borderRadius: RADIUS },
+  hit: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 11, paddingHorizontal: 4, borderBottomWidth: 1, borderRadius: CARD_RADIUS },
   main: { flex: 1, minWidth: 0, gap: 3 },
   iconBox: { width: 40, height: 40, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   thumb: { width: 48, height: 48, borderRadius: RADIUS, overflow: 'hidden', flexShrink: 0 },
   square: { width: 10, height: 10, borderRadius: 2 },
   tile: { width: 48, paddingVertical: 4, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', flexShrink: 0 },
   seat: { width: 11, height: 11, borderRadius: 3, borderWidth: 1.5 },
-  best: { borderRadius: RADIUS, overflow: 'hidden', marginBottom: 6 },
+  best: { borderRadius: CARD_RADIUS, overflow: 'hidden', marginBottom: 6 },
   band: { minHeight: 104, paddingHorizontal: 14, paddingTop: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 12, overflow: 'hidden' },
 });

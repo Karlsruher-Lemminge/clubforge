@@ -37,8 +37,9 @@ import { TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Car, MessageCircle, Plus, X } from './icons';
 import { Avatar, Body, Button, Chip, IconButton, KEYBOARD_SCROLL, SwitchRow, Tag, Text, TextField } from './kit';
+import { FoldRow } from './occurrence/rows';
 import { PlaceMap } from './route-map';
-import { FONT, onFill, RADIUS, statusFill, useSectionSurface, useTheme } from './theme';
+import { FONT, onFill, RADIUS, useTheme } from './theme';
 
 /** Hinweis in der Terminliste (F-RIDE-02 AK5/AK6): eigene Mitfahrt, eigene Fahrt oder freie Plätze. */
 export function RideHint({ o }: { o: RideSummary & { id: string } }) {
@@ -49,8 +50,10 @@ export function RideHint({ o }: { o: RideSummary & { id: string } }) {
   const { text, mine } = hint;
   return (
     <View testID={`occ-ride-${o.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Car size={14} color={mine ? onFill(t).bg : t.muted} strokeWidth={2} />
-      <Text style={{ fontSize: FS.sm, color: mine ? t.text : t.muted, fontWeight: mine ? '700' : '400' }}>{text}</Text>
+      <View style={{ flexShrink: 0 }}>
+        <Car size={14} color={mine ? onFill(t).bg : t.muted} strokeWidth={2} />
+      </View>
+      <Text style={{ flexShrink: 1, fontSize: FS.sm, color: mine ? t.text : t.muted, fontWeight: mine ? '700' : '400' }}>{text}</Text>
     </View>
   );
 }
@@ -60,11 +63,11 @@ type Sheet = { mode: 'offer' } | { mode: 'edit'; ride: RideRow } | { mode: 'canc
 /** So viele Fahrten stehen ohne „Alle ansehen“ in der Fläche. */
 const SHOWN = 3;
 
-export function RidesSection({ o }: { o: OccurrenceRow }) {
+/** „Mitfahren“ am Termin: eine Zeile mit der eigenen Fahrt oder den freien Plätzen, aufgeklappt alle Fahrten mit ihren Knöpfen. */
+export function RidesSection({ o, open: startOpen }: { o: OccurrenceRow; open: boolean }) {
   const t = useTheme();
   // „Minimalistisch“: ohne Erklärsatz bei leerer Liste, „Mitfahrt anbieten“ so breit wie der Text
   const calm = useCalm();
-  const surface = useSectionSurface();
   const { t: tr, locale } = useI18n();
   const me = useMe();
   const db = usePowerSync();
@@ -80,17 +83,20 @@ export function RidesSection({ o }: { o: OccurrenceRow }) {
   const shown = all ? sorted : sorted.slice(0, SHOWN);
   const hint = rideHint(o, locale);
 
+  const free = active.reduce((n, r) => n + Math.max(0, r.seats - r.taken), 0);
+  const summary = hint?.mine ? hint.text : !active.length ? tr('rides.none') : free ? tr('rides.freeSeats', { count: free }) : tr('rides.hint.full');
+
   return (
-    <View testID="rides" style={[styles.card, surface]}>
-      <View style={styles.head}>
-        <Text accessibilityRole="header" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text, flex: 1 }}>
-          {active.length ? tr('rides.titleCount', { count: active.length }) : tr('rides.title')}
-        </Text>
-        {rides.length > SHOWN ? <Button testID="rides-all" kind="ghost" label={all ? tr('rides.seeLess') : tr('rides.seeAll')} onPress={() => setAll(!all)} /> : null}
-      </View>
-      {hint?.mine ? (
-        <View testID="ride-status" style={{ padding: 12, borderRadius: RADIUS, backgroundColor: statusFill(t).bg }}>
-          <Text style={{ fontSize: FS.md, fontWeight: '700', color: statusFill(t).fg }}>{hint.text}</Text>
+    <FoldRow
+      testID="rides"
+      icon={Car}
+      title={active.length ? tr('rides.titleCount', { count: active.length }) : tr('rides.title')}
+      subtitle={<Text testID={hint?.mine ? 'ride-status' : undefined} style={{ fontSize: FS.sm, fontWeight: hint?.mine ? '700' : '400', color: hint?.mine ? t.text : t.muted }}>{summary}</Text>}
+      startOpen={startOpen}
+    >
+      {rides.length > SHOWN ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button testID="rides-all" kind="ghost" label={all ? tr('rides.seeLess') : tr('rides.seeAll')} onPress={() => setAll(!all)} />
         </View>
       ) : null}
       {isLoading ? null : rides.length === 0 ? (
@@ -118,7 +124,7 @@ export function RidesSection({ o }: { o: OccurrenceRow }) {
         <Button testID="ride-offer" kind="secondary" icon={Plus} label={tr('rides.offer')} onPress={() => setSheet({ mode: 'offer' })} style={{ alignSelf: calm ? 'flex-start' : 'stretch' }} />
       ) : null}
       {sheet ? <RideSheet o={o} sheet={sheet} onClose={() => setSheet(null)} /> : null}
-    </View>
+    </FoldRow>
   );
 }
 
@@ -423,8 +429,6 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: RADIUS, padding: 14, gap: 10 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '94%' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, paddingRight: 12, paddingBottom: 6, paddingLeft: 4 },

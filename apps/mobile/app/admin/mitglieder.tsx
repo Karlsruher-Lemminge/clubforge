@@ -14,7 +14,7 @@ import { useMe, useSession } from '../../src/session';
 import { AdminPage, Hint, SingleAdminWarning, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Avatar, Button, Chip, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
-import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
 
 interface AdminMember {
   id: string;
@@ -108,7 +108,7 @@ export default function AdminMembers() {
         ) : null}
       </View>
       {list?.members.length ? (
-        <View style={{ borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
+        <View style={{ borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
           {wide ? (
             <TableHead
               cols={[
@@ -202,7 +202,7 @@ export default function AdminMembers() {
                       )}
                     </View>
                     {ending?.id === m.id ? (
-                      <View testID="member-end-confirm" style={{ gap: 8, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
+                      <View testID="member-end-confirm" style={{ gap: 8, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
                         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.members.endTitle')}</Text>
                         <Text style={{ fontSize: FS.sm, color: t.muted }}>
                           {[tr('admin.members.endBody'), m.keys ? tr('admin.members.endKeys', { count: m.keys }) : '', m.assistants ? tr('admin.members.endAssistants', { count: m.assistants }) : '', tr('admin.members.endCalendar')].filter(Boolean).join(' ')}
@@ -243,7 +243,7 @@ export default function AdminMembers() {
                       </View>
                     ) : null}
                     {m.id === me ? null : m.app_blocked_at || m.blocks.length ? (
-                      <View testID="member-blocked" style={{ gap: 8, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal }}>
+                      <View testID="member-blocked" style={{ gap: 8, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.signal }}>
                         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.signal }}>
                           {m.app_blocked_at
                             ? m.app_blocked_reason
@@ -252,7 +252,7 @@ export default function AdminMembers() {
                             : tr('admin.members.blockIdle')}
                         </Text>
                         {confirm === m.id ? (
-                          <View testID="member-unblock-confirm" style={{ gap: 6, padding: 10, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
+                          <View testID="member-unblock-confirm" style={{ gap: 6, padding: 10, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
                             <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>
                               {m.blocks.length === 1 ? tr('admin.members.liftOne') : tr('admin.members.liftMany', { count: m.blocks.length })}
                             </Text>

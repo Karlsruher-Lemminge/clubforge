@@ -15,7 +15,7 @@ import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronDown } from '../../src/ui/icons';
 import { Button, Chip, IconButton, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
-import { RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Dept {
   id: string;
@@ -67,7 +67,7 @@ export default function AdminStructure() {
   };
   const D = terms.department;
 
-  const panel = { borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
+  const panel = { borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
   const sq = (c: string | null) => ({ width: 10, height: 10, borderRadius: 2, backgroundColor: c && /^#[0-9a-f]{6}$/i.test(c) ? c : t.muted });
 
   return (
@@ -160,7 +160,7 @@ export default function AdminStructure() {
                 <View
                   key={r.id}
                   testID={`role-${r.id}`}
-                  style={{ flexGrow: 1, flexBasis: isOpen ? '100%' : 280, minWidth: 0, gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: isOpen ? t.text : t.dark ? t.surface : t.divider }}
+                  style={{ flexGrow: 1, flexBasis: isOpen ? '100%' : 280, minWidth: 0, gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: isOpen ? t.text : t.dark ? t.surface : t.divider }}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <View style={{ flex: 1, gap: 2 }}>
@@ -177,7 +177,7 @@ export default function AdminStructure() {
                     <View testID="role-edit" style={{ gap: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.divider }}>
                       <TextField testID="role-edit-name" label={tr('admin.name')} value={roleEdit.name} onChangeText={(v) => setRoleEdit({ ...roleEdit, name: v })} maxLength={80} />
                       <TextField label={tr('admin.description')} value={roleEdit.description ?? ''} onChangeText={(v) => setRoleEdit({ ...roleEdit, description: v })} maxLength={500} multiline />
-                      <View style={{ borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider }}>
+                      <View style={{ borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider }}>
                         <SwitchRow label={tr('admin.structure.showInProfile')} value={!!roleEdit.show_in_profile} onChange={(v) => setRoleEdit({ ...roleEdit, show_in_profile: v ? 1 : 0 })} />
                         <View style={{ height: 1, backgroundColor: t.divider }} />
                         <SwitchRow label={tr('admin.structure.maySend')} help={tr('admin.structure.maySendHelp')} value={!!roleEdit.may_send_important} onChange={(v) => setRoleEdit({ ...roleEdit, may_send_important: v ? 1 : 0 })} />

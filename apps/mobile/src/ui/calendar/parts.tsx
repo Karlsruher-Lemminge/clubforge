@@ -1,5 +1,5 @@
 /** Gemeinsames der Kalenderansichten und der Startseite: Zeitwörter, eigene Antwort, Hinweis auf Tage vor dem Sync-Fenster. */
-import { fmtDayLong, localDate, statusLabel } from '@clubforge/core';
+import { answerWord, fmtDayLong, localDate } from '@clubforge/core';
 
 import { type ArchiveState } from '../../archive';
 import { useAllTerms } from '../../club-config';
@@ -7,7 +7,7 @@ import { type UpcomingRow } from '../../data';
 import { useI18n } from '../../i18n';
 import { dayParts, daysBetween, untilStart } from '../dates';
 import { FS } from '../fonts';
-import { Tag, Text } from '../kit';
+import { AnswerMark, Text } from '../kit';
 import { focusRing, type Theme, useTheme } from '../theme';
 
 export const DAY = 86_400_000;
@@ -46,20 +46,23 @@ export function attendanceLabel(tr: Tr, o: UpcomingRow): string {
   return tr('calendar.goingWithWaitlist', { going, waitlist: o.waitlist });
 }
 
-/** Eigene Antwort im Ton des Entwurfs: dabei ruhig, vielleicht gedämpft, Warteliste gestrichelt, nicht dabei mit Rahmen. */
-export function StatusTag({ o, plain }: { o: UpcomingRow; /** ohne testID (Karte des nächsten Starts, die Zeile hat sie) */ plain?: boolean }) {
-  const { t: tr, locale } = useI18n();
-  if (!o.my_status) return null;
-  const label = o.my_status === 'waitlist' ? tr('calendar.waitlistPos', { pos: o.my_waitlist_pos ?? '' }) : statusLabel(o.my_status, locale);
-  const tone = o.my_status === 'going' ? 'chip' : o.my_status === 'maybe' ? 'muted' : o.my_status === 'waitlist' ? 'dashed' : 'outline';
-  return <Tag testID={plain ? undefined : `pill-${o.my_status}`} tone={tone} label={label} />;
-}
-
-export function MyStatus({ o }: { o: UpcomingRow }) {
+/**
+ * Rechts in der Zeile und unten in der Wochenkachel: die eigene Antwort in Worten, „Antworten“, solange eine fehlt und noch
+ * möglich ist, sonst Absage oder ausstehendes Senden.
+ */
+export function MyStatus({ o, now, size = FS.sm }: { o: UpcomingRow; now: string; size?: number }) {
+  const t = useTheme();
   const { t: tr } = useI18n();
-  if (o.pending > 0) return <Tag testID="pill-pending" tone="outline" label={tr('calendar.sending')} />;
-  if (o.cancelled_at) return <Tag testID="pill-cancelled" tone="signal" label={tr('calendar.cancelled')} />;
-  return <StatusTag o={o} />;
+  const word = (testID: string, label: string, color: string) => (
+    <Text testID={testID} style={{ fontSize: size, fontWeight: '700', color }}>
+      {label}
+    </Text>
+  );
+  if (o.pending > 0) return word('pill-pending', tr('calendar.sending'), t.muted);
+  if (o.cancelled_at) return word('pill-cancelled', tr('calendar.cancelled'), t.danger);
+  const answer = o.archived ? (o.my_status ?? 'none') : answerWord(o, now);
+  if (answer === 'none') return null;
+  return <AnswerMark testID={`pill-${answer}`} status={o.my_status} waitlistPos={o.my_waitlist_pos} ask={answer === 'open'} size={size} />;
 }
 
 /** Zeile über Termintagen vor dem Sync-Fenster: lädt, nur mit Verbindung oder Fehler; geladen nichts. */

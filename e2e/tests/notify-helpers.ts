@@ -16,6 +16,32 @@ export const gotoSettings = async (page: Page) => {
   await expect(page.getByTestId('notification-settings-page')).toBeVisible();
 };
 
+/** Tabelle der Ereignisse unter „Einzeln anpassen“ öffnen. */
+export const openSingle = async (page: Page) => {
+  await page.getByTestId('pref-single-toggle').click();
+  await expect(page.getByTestId('pref-single')).toBeVisible();
+};
+
+/** Alle Bündel der Glocke öffnen: Jeder Eintrag steht danach als eigene Zeile (`notification`) da. */
+export async function openBundles(page: Page) {
+  const closed = page.locator('[data-testid="notification-group-toggle"][aria-expanded="false"]');
+  while (await closed.count()) await closed.first().click();
+}
+
+/** Eintrag der Glocke mit diesem Text, auch wenn er in einem Bündel steckt oder erst noch ankommt. */
+export async function expectInBell(page: Page, text: string, timeout = 60_000) {
+  await expect(async () => {
+    await openBundles(page);
+    await expect(page.getByTestId('notification').filter({ hasText: text })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout });
+}
+
+/** Kein Eintrag mit diesem Text, auch nicht in einem Bündel. */
+export async function expectNotInBell(page: Page, text: string) {
+  await openBundles(page);
+  await expect(page.getByTestId('notification').filter({ hasText: text })).toHaveCount(0);
+}
+
 /** Einzeltermin im Rudel „Schwimmen“ anlegen (Tom darf das); danach ist der Kalender offen. */
 export async function createEvent(page: Page, title: string, weekly = false) {
   await gotoCalendar(page);

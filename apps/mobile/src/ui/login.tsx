@@ -14,7 +14,7 @@ import { ClubSwitcher } from './club-switcher';
 import { TriangleAlert } from './icons';
 import { Button, Text } from './kit';
 import { LoginMethods, useLoginMethods } from './login-methods';
-import { accentText, FONT, headerBg, RADIUS, useTheme } from './theme';
+import { accentText, CARD_RADIUS, FONT, headerBg, useTheme } from './theme';
 
 /** Web: Der Server leitet bei Login-Fehlern auf /anmelden?fehler=<code> (server/clubforge/auth.py); nur der Code steht in der URL. */
 function errorCodeFromUrl(): string | null {
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   brand: { fontSize: FS.xxxl, lineHeight: 44, textAlign: 'center' },
   sub: { fontSize: FS.lg, textAlign: 'center', lineHeight: 24, maxWidth: 280 },
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
-  problem: { flexDirection: 'row', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, borderWidth: 1 },
+  problem: { flexDirection: 'row', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, borderWidth: 1 },
   problemTitle: { fontSize: FS.lg - 1, fontWeight: '700', lineHeight: 22 },
   problemHint: { fontSize: FS.md - 1, lineHeight: 21 },
   where: { fontSize: FS.sm, textAlign: 'center', lineHeight: 20 },

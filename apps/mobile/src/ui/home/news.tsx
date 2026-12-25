@@ -15,7 +15,7 @@ const NEWS_ROWS = 3;
 
 const since = (nowIso: string, days: number) => new Date(Date.parse(nowIso) - days * DAY).toISOString();
 
-/** Merker für eine weggeklickte wichtige Neuigkeit (lokal); sie steht danach im Abschnitt. */
+/** Merker für eine gelesene oder weggeklickte wichtige Neuigkeit (lokal); sie steht danach im Abschnitt. */
 export const newsHintKey = (id: string) => `home-news:${id}`;
 
 /** Wichtige Neuigkeit für die Hinweise ganz oben und die übrigen für „Neu im Verein“. */

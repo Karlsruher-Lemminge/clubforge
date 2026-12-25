@@ -38,6 +38,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   14 Tage ab der Veröffentlichung. Danach steht sie wie jede andere unter den Neuigkeiten. Das Ende lässt sich auch später ändern.
 
 ### Geändert
+- **Neue Oberfläche:** Jede Art von Bedienung hat jetzt ihre eigene Form: Aktionen sind Knöpfe, Auswahlen eine Schiene, Zu- und Absagen ein breites
+  Antwortfeld und Einstellungen Schalter. Die Vereinsfarbe zeigt nur noch, wo man etwas tun kann oder etwas fehlt. „Minimalistisch“ behält sein
+  Aussehen.
+- **Gruppenfarben**, die sich kaum unterscheiden, zeigt die App in deutlich verschiedenen Tönen. Die eingestellte Farbe ändert sich dadurch nicht.
+- **Lange Wörter** werden im Web, in der Desktop-App und auf Android an der Silbe getrennt.
 - Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.
 - **Integrations-API, Fehler:** Passt eine Anfrage oder ein Baustein nicht, kommt immer ein Fehler mit `code`, einem Satz in `detail` und den Stellen in `issues`. Bisher stand in `detail` eine Liste ohne `code`; Programme, die sie auswerten, brauchen eine Anpassung.
 - **Integrations-API, Erweiterungsdaten:** `GET /ext/{namespace}` sagt mit `next_cursor`, wenn Einträge fehlen, und blättert mit `cursor` weiter.

@@ -12,7 +12,7 @@ import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction, Warning } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Chip, ConfirmButton, Group, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
-import { RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const SOURCES = AUTH_EMAIL_SOURCES;
 const TEMPLATES = AUTH_TEMPLATES;
@@ -316,5 +316,5 @@ const styles = StyleSheet.create({
   meta: { fontSize: FS.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  box: { gap: 12, padding: 14, borderWidth: 1, borderRadius: RADIUS },
+  box: { gap: 12, padding: 14, borderWidth: 1, borderRadius: CARD_RADIUS },
 });

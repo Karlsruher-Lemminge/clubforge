@@ -49,7 +49,7 @@ import { useGroupTone } from '../group-tones';
 import { useI18n } from '../i18n';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus, X } from './icons';
-import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, markInk, onFill, PatchTheme, RADIUS, RAIL_RADIUS, statusColor, type Theme, useCalmPatch, useTheme } from './theme';
+import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, INPUT_RADIUS, markInk, onFill, PatchTheme, RADIUS, RAIL_RADIUS, statusColor, type Theme, useCalmPatch, useTheme } from './theme';
 import { scrollMemory } from './remember';
 
 // ------------------------------------------------------------------------------------------------- Schrift
@@ -797,6 +797,7 @@ export function Segmented<K extends string>({
   compact,
   stretch,
   label,
+  radio,
 }: {
   options: { key: K; label: string; testID?: string }[];
   value: K;
@@ -805,8 +806,12 @@ export function Segmented<K extends string>({
   stretch?: boolean;
   /** Wofür die Auswahl steht (Screenreader). */
   label?: string;
+  /** Eine Einstellung statt eines Filters oder einer Ansicht: Screenreader hören Optionsfelder, keine Reiter. */
+  radio?: boolean;
 }) {
   const t = useTheme();
+  const role = radio ? ('radio' as const) : ('tab' as const);
+  const chosen = (on: boolean) => (radio ? { accessibilityState: { checked: on }, 'aria-checked': on } : { accessibilityState: { selected: on }, 'aria-selected': on });
   const calm = useCalm();
   const scroller = useRef<ScrollView>(null);
   const width = useRef(0);
@@ -820,7 +825,7 @@ export function Segmented<K extends string>({
   useEffect(() => reveal(value, !still), [value, still, reveal]);
   if (calm)
     return (
-      <View accessibilityRole="tablist" accessibilityLabel={label} style={[styles.tabsCalm, { borderColor: t.divider }]}>
+      <View accessibilityRole={radio ? 'radiogroup' : 'tablist'} accessibilityLabel={label} style={[styles.tabsCalm, { borderColor: t.divider }]}>
         {options.map((o) => {
           const on = o.key === value;
           return (
@@ -828,9 +833,8 @@ export function Segmented<K extends string>({
               key={o.key}
               testID={o.testID}
               onPress={() => onChange(o.key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              aria-selected={on}
+              accessibilityRole={role}
+              {...chosen(on)}
               style={(s) => [styles.tabCalm, { borderBottomColor: on ? t.text : 'transparent' }, (s as { focused?: boolean }).focused && focusRing(t), (s as { pressed?: boolean }).pressed && { opacity: 0.7 }]}
             >
               <Text style={{ fontSize: compact ? FS.sm + 1 : FS.md - 1, fontWeight: on ? '900' : '400', color: on ? t.text : t.muted }}>{o.label}</Text>
@@ -845,7 +849,7 @@ export function Segmented<K extends string>({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      accessibilityRole="tablist"
+      accessibilityRole={radio ? 'radiogroup' : 'tablist'}
       accessibilityLabel={label}
       onLayout={(e) => {
         width.current = e.nativeEvent.layout.width;
@@ -866,10 +870,9 @@ export function Segmented<K extends string>({
               spots.current.set(o.key, { x, width: w });
               if (on) reveal(o.key, false);
             }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            // react-native-web gibt accessibilityState nicht als aria-selected aus; Screenreader im Browser brauchen es
-            aria-selected={on}
+            accessibilityRole={role}
+            // react-native-web gibt accessibilityState nicht als aria-* aus; Screenreader im Browser brauchen es
+            {...chosen(on)}
             style={(s) => [styles.segment, compact && { paddingHorizontal: 12 }, stretch && { flexGrow: 1, flexBasis: 0 }, (s as { pressed?: boolean }).pressed && { opacity: 0.8 }, { outlineStyle: 'none' as never }]}
           >
             {(s) => (
@@ -1382,7 +1385,7 @@ const styles = StyleSheet.create({
   switch: { width: 52, height: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   switchTrack: { width: 46, height: 27, borderRadius: 14 },
   switchThumb: { position: 'absolute', top: 3, width: 21, height: 21, borderRadius: 11 },
-  input: { minHeight: 48, borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },
+  input: { minHeight: 48, borderRadius: INPUT_RADIUS, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },
   empty: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 48, paddingHorizontal: 24 },
   card: { borderRadius: CARD_RADIUS, padding: 14, gap: 8 },
   pill: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 9, borderRadius: RADIUS, alignSelf: 'flex-start' },

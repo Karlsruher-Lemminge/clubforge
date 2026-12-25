@@ -36,7 +36,7 @@ import type { IconType } from '../../src/ui/icons';
 import { Button, Chip, DetailScreen, Loading, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
 import { ProfilePhoto } from '../../src/ui/profile-photo';
 import { ChoiceGrid, Panel } from '../../src/ui/profile-kit';
-import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
 
 const Lock = L.Lock as unknown as IconType;
 
@@ -206,7 +206,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
             style={[
               {
                 minHeight: 46,
-                borderRadius: RADIUS,
+                borderRadius: INPUT_RADIUS,
                 borderWidth: 1,
                 borderColor: error ? t.danger : focused ? t.text : t.border,
                 backgroundColor: t.bg,
