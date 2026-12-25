@@ -4,6 +4,7 @@ import { $, element, run, start } from './gemeinsam.js';
 let bridge;
 let form;
 let mine = null; // die eigene Antwort, falls es schon eine gibt
+const key = crypto.randomUUID(); // damit ein wiederholter Versuch keine zweite Antwort anlegt
 
 function input(f) {
   const props = { name: f.field, required: form.required.includes(f.field) && f.kind !== 'boolean' };
@@ -44,17 +45,34 @@ function values() {
   return data;
 }
 
-async function open() {
+async function read() {
   const { records } = await bridge.call('records.list', { collection: form.collection, mine: true, limit: 1 });
   mine = records[0] ?? null;
+}
+
+async function open() {
+  await read();
   draw();
+}
+
+async function save(data) {
+  const put = (more) => bridge.call('records.put', { collection: form.collection, owner: mine?.owner ?? { type: 'member' }, data, ...more });
+  const change = () => put(mine ? { id: mine.id, version: mine.version } : {});
+  if (mine) return change();
+  try {
+    return await put({ key });
+  } catch (e) {
+    if (e.code === 'invalid_params') return put({}); // ältere App oder älteres clubforge: kennt `key` noch nicht
+    if (!['record_key_used', 'record_id_taken'].includes(e.details?.problem)) throw e;
+    await read(); // der erste Versuch kam doch an: jetzt diese Antwort ändern
+    return change();
+  }
 }
 
 $('formular').addEventListener('submit', (e) => {
   e.preventDefault();
   run(async () => {
-    const change = mine ? { id: mine.id, version: mine.version } : {};
-    mine = await bridge.call('records.put', { collection: form.collection, owner: mine?.owner ?? { type: 'member' }, data: values(), ...change });
+    mine = await save(values());
     await bridge.call('ui.toast', { text: 'Gespeichert', kind: 'success' });
   });
 });
