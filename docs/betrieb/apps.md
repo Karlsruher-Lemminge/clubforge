@@ -38,6 +38,8 @@ ersten Öffnen sieht jede Person, was hinausgeht, und erneut, wenn eine Angabe d
 | Austritt, App-Sperre, gelöschtes App-Konto, Freigabe entzogen, App ausgeschaltet | keine neue Anmeldung, und clubforge meldet die Person binnen Sekunden bei der App ab |
 | Rolle in der App entzogen | ebenso; die nächste Anmeldung gilt ohne die Rolle |
 | Abgemeldet bei clubforge oder „Alle Sitzungen beenden“ | Anmeldungen aus dieser Sitzung enden auch in den Apps |
+| Gruppe oder Vereinsrolle verlassen, über die Freigabe oder Rolle in der App lief | wie entzogen: clubforge meldet die Person ab |
+| Gruppe, Vereinsrolle, Name oder Mailadresse geändert, Freigabe bleibt | keine Abmeldung; die App erfährt es bei der nächsten Anmeldung |
 | Rolle dazubekommen | gilt ab der nächsten Anmeldung |
 
 Das Abmelden klappt nur, wenn die App eine **Abmeldeadresse** hat. Fragt danach, besonders bei Apps mit Geld- oder

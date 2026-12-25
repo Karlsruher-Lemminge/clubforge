@@ -94,6 +94,10 @@ Nach der Anmeldung führt deine App ihre eigene Sitzung. Zwei Dinge sind wichtig
    mehr gilt: Austritt, App-Sperre, gelöschtes Konto, Freigabe oder Rolle entzogen, bei clubforge abgemeldet. Ohne sie bleibt
    jemand nach dem Austritt in deiner App, bis die Sitzung endet.
 
+**Rechte in deiner App:** Benutze dafür die Rollen der App (`roles`), nicht `groups`. Verliert jemand eine Rolle
+der App, meldet clubforge die Person ab. Ändern sich nur Gruppen oder andere Angaben, bleibt sie angemeldet, und deine App
+kennt bis zur nächsten Anmeldung den alten Stand.
+
 clubforge schickt ein `POST` mit dem Formularfeld `logout_token`, einem signierten JWT. Prüfe:
 
 - Signatur mit den Schlüsseln aus `jwks_uri`, nur `RS256`
