@@ -209,7 +209,7 @@ sha256sum install.sh     <span class="c"># must match the checksum shown</span><
     <h3>4. Watch and collect the credentials</h3>
     <pre>ssh root@&lt;ipv4&gt; tail -f /var/log/clubforge-install.log     <span class="c"># until the check.sh report</span></pre>
     <pre id="o-cred-console"></pre>
-    <p data-if="link">The link signs in the first admin and works once, for 15 minutes. The same command gives you a new one at any time.</p>
+    <p data-if="link">The link signs in the first admin and works once, for 15 minutes. You get a new one at any time with <code>admin.sh --link</code> and the email address.</p>
     <p>If the installation stops because of DNS: fix the records, then run <code>ssh root@&lt;ipv4&gt; /root/clubforge-install.sh</code>.</p>
     <div id="after-console" hidden>
       <h3>5. After the installation: passwords into the settings</h3>
@@ -239,7 +239,7 @@ tofu apply
 $(tofu output -raw installationsprotokoll)    <span class="c"># progress until the check.sh report</span></pre>
     <h3>5. Collect the credentials</h3>
     <pre id="o-cred-tofu"></pre>
-    <p data-if="link">The link signs in the first admin and works once, for 15 minutes. The same command gives you a new one at any time.</p>
+    <p data-if="link">The link signs in the first admin and works once, for 15 minutes. You get a new one at any time with <code>admin.sh --link</code> and the email address.</p>
     <div id="after-tofu" hidden>
       <h3>6. After the installation: passwords into the settings</h3>
       <p>Add mail and the attachment secret key to <code>/opt/clubforge/deploy/.env</code>, replacing the placeholders:</p>
