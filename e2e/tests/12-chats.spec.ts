@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { chatByTitle, chatRow, fixtureId, openApp, openChannel, openChat, openChats, openOccurrence, ownerSql, PERSONAS, say } from './helpers';
+import { expectNotInBell } from './notify-helpers';
 
 const stamp = () => String(Date.now());
 const toast = (page: Page, text: string | RegExp) => page.getByTestId('toast').filter({ hasText: text });
@@ -84,7 +85,7 @@ test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird 
     .toBe(1);
   await pia.page.getByTestId('nav-glocke').click();
   await expect(pia.page.getByTestId('bell')).toBeVisible();
-  await expect(pia.page.getByTestId('notification').filter({ hasText: text })).toHaveCount(0);
+  await expectNotInBell(pia.page, text);
   await openChats(pia.page);
   await expect(chatRow(pia.page, text).getByTestId('chat-unread')).toHaveCount(0, { timeout: 30_000 });
 

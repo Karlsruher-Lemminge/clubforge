@@ -2,6 +2,7 @@
  * Lesende Abfragen auf der lokalen Datenbank. Bildschirme nutzen nur diese (über Domänen-Hooks in der App),
  * nie eigenes SQL (SPEC-v2 § 13.2 Punkt 5).
  */
+import { BELL_DECISIONS } from './bell';
 import { PLUGINS_OFF } from './extensions';
 
 /**
@@ -472,7 +473,12 @@ export const Q_MY_BLOCKS = `
   SELECT b.blocked_member_id AS member_id, m.display_name FROM member_block b LEFT JOIN member m ON m.id = b.blocked_member_id
   WHERE b.member_id = ?1 ORDER BY m.display_name`;
 
-export const Q_NOTIFICATIONS = `SELECT * FROM notification ORDER BY created_at DESC LIMIT 100`;
+/** Die neuesten 100, dazu Älteres, das noch auf eine Entscheidung wartet (siehe `arrangeBell`). */
+export const Q_NOTIFICATIONS = `
+  SELECT * FROM notification
+  WHERE id IN (SELECT id FROM notification ORDER BY created_at DESC LIMIT 100)
+     OR (read_at IS NULL AND type IN (${Object.keys(BELL_DECISIONS).map((k) => `'${k}'`).join(', ')}))
+  ORDER BY created_at DESC`;
 
 /** Ungelesene Einträge der Glocke für das Zeichen am Tab. */
 export const Q_UNREAD_NOTIFICATIONS = `SELECT count(*) AS n FROM notification WHERE read_at IS NULL`;

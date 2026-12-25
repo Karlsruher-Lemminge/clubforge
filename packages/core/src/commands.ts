@@ -1,6 +1,6 @@
 /**
  * Schreiben über die Command-Queue (SPEC-v2 § 2.5): Eine lokale Transaktion schreibt die optimistische Änderung
- * und genau einen Command. Der Connector schickt nur den Command an den Server.
+ * und genau einen Command (bei mehreren Änderungen auf einmal je Änderung einen). Der Connector schickt nur den Command an den Server.
  */
 import type { AbstractPowerSyncDatabase, Transaction } from '@powersync/common';
 
@@ -8,6 +8,8 @@ import type { AttachmentOwner, UploadResult } from './attachments';
 import { stableId, uuid7 } from './ids';
 import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, type PollResultsVisibility } from './polls';
 import { reportId, type ReportReason, type ReportTargetType, rulesAcceptanceId } from './moderation';
+import { type ChannelPref, levelChanges, type NotificationLevel } from './notification-levels';
+import type { MatrixRow, PrefRow } from './notification-matrix';
 import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
 import { type FormValues, type PluginOwnerType, readPluginDraft, writePluginDraft } from './plugin-blocks';
 
@@ -908,8 +910,6 @@ export async function setDisplayName(db: AbstractPowerSyncDatabase, me: string, 
 
 const flag = (v: boolean | null): number | null => (v === null ? null : v ? 1 : 0);
 
-type ChannelPref = { push: boolean | null; mail: boolean | null; bell: boolean | null };
-
 /** Schreibt die Zeile je Ereignistyp (nur Abweichungen; alles null = Zeile weg) und den Command dazu. */
 async function writeNotificationPref(tx: Transaction, me: string, eventType: string, pref: ChannelPref) {
   const id = stableId('notification_pref', me, eventType);
@@ -956,6 +956,23 @@ export async function toggleNotificationChannel(
     const next = !(pref[channel] ?? rule[channel]);
     pref[channel] = next === rule[channel] ? null : next;
     await writeNotificationPref(tx, me, rule.key, pref);
+  });
+}
+
+/**
+ * Stufe wählen: ersetzt die Abweichungen aller Regeln in `matrix` in einer Transaktion, ein Command je geänderter Regel.
+ * Der Stand wird in der Transaktion gelesen, wie bei `toggleNotificationChannel`. Rückgabe: Zahl der Änderungen.
+ */
+export async function setNotificationLevel(db: AbstractPowerSyncDatabase, me: string, matrix: MatrixRow[], level: NotificationLevel): Promise<number> {
+  return db.writeTransaction(async (tx) => {
+    const prefs: PrefRow[] = [];
+    for (const r of matrix) {
+      const row = await tx.getOptional<PrefRow>('SELECT event_type, push, mail, bell FROM notification_pref WHERE id = ?', [stableId('notification_pref', me, r.key)]);
+      if (row) prefs.push(row);
+    }
+    const changes = levelChanges(matrix, prefs, level);
+    for (const c of changes) await writeNotificationPref(tx, me, c.key, c.pref);
+    return changes.length;
   });
 }
 
@@ -1038,14 +1055,17 @@ export async function setEventNotificationPref(
   });
 }
 
-/** Einen Glocken-Eintrag als gelesen markieren; ohne Wirkung (und ohne Command), wenn er schon gelesen ist. */
-export async function markNotificationRead(db: AbstractPowerSyncDatabase, id: string): Promise<boolean> {
+/** Glocken-Einträge (einen oder ein Bündel) als gelesen markieren; schon gelesene bleiben ohne Command. */
+export async function markNotificationsRead(db: AbstractPowerSyncDatabase, ids: readonly string[]): Promise<number> {
   return db.writeTransaction(async (tx) => {
-    const row = await tx.getOptional<{ id: string }>('SELECT id FROM notification WHERE id = ? AND read_at IS NULL', [id]);
-    if (!row) return false;
-    await tx.execute('UPDATE notification SET read_at = ? WHERE id = ?', [nowIso(), id]);
-    await enqueue(tx, 'notification.mark_read', { notification_id: id }, id);
-    return true;
+    let n = 0;
+    for (const id of ids) {
+      if (!(await tx.getOptional('SELECT id FROM notification WHERE id = ? AND read_at IS NULL', [id]))) continue;
+      await tx.execute('UPDATE notification SET read_at = ? WHERE id = ?', [nowIso(), id]);
+      await enqueue(tx, 'notification.mark_read', { notification_id: id }, id);
+      n += 1;
+    }
+    return n;
   });
 }
 

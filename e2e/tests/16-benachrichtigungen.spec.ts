@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { chatByTitle, gotoCalendar, openApp, openChannel, openChats, ownerSql, say, synced } from './helpers';
-import { count, createEvent, EMAIL, gotoSettings, stamp } from './notify-helpers';
+import { count, createEvent, EMAIL, expectInBell, expectNotInBell, gotoSettings, openSingle, stamp } from './notify-helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -56,6 +56,7 @@ test('Einstellungen: Ole stellt die Glocke für „Neuer Termin“ ab, Mia bekom
   const tom = await openApp(browser, 'tom');
 
   await gotoSettings(ole.page);
+  await openSingle(ole.page);
   await expect(ole.page.getByTestId('pref-event_created-bell')).toBeVisible();
   await expect(ole.page.getByTestId('pref-event_created-changed')).toHaveCount(0); // Standard: Glocke an, nichts geändert
   await ole.page.getByTestId('pref-event_created-bell').click();
@@ -70,14 +71,14 @@ test('Einstellungen: Ole stellt die Glocke für „Neuer Termin“ ab, Mia bekom
 
   // Mia (Rudel „Schwimmen“) bekommt den Eintrag; Tom als Urheber nie
   await mia.page.getByTestId('nav-glocke').click();
-  await expect(mia.page.getByTestId('notification').filter({ hasText: title })).toBeVisible({ timeout: 60_000 });
+  await expectInBell(mia.page, title);
   await tom.page.getByTestId('nav-glocke').click();
-  await expect(tom.page.getByTestId('notification').filter({ hasText: title })).toHaveCount(0);
+  await expectNotInBell(tom.page, title);
 
   // Ole hat die Glocke abgestellt: auch nach dem Sync kein Eintrag, weder lokal noch auf dem Server
   await ole.page.getByTestId('nav-glocke').click();
   await synced(ole.page);
-  await expect(ole.page.getByTestId('notification').filter({ hasText: title })).toHaveCount(0);
+  await expectNotInBell(ole.page, title);
   // bei einem Fehlschlag zeigt die Ausgabe Art und Zeitpunkt des Eintrags (und die Einstellung zu dem Zeitpunkt)
   expect(await ownerSql(`SELECT n.type, n.created_at FROM notification n JOIN member m ON m.id = n.member_id
                          WHERE m.email = $1 AND n.body LIKE $2`, [EMAIL.ole, `${title}%`])).toEqual([]);
@@ -89,6 +90,7 @@ test('Einstellungen: Ole stellt die Glocke für „Neuer Termin“ ab, Mia bekom
 
   // Zurück auf Standard: die Abweichung verschwindet
   await gotoSettings(ole.page);
+  await openSingle(ole.page);
   await ole.page.getByTestId('pref-event_created-reset').click();
   await expect(ole.page.getByTestId('pref-event_created-changed')).toHaveCount(0);
   await expect
@@ -96,6 +98,74 @@ test('Einstellungen: Ole stellt die Glocke für „Neuer Termin“ ab, Mia bekom
                        WHERE m.email = $1 AND p.event_type = 'event_created'`, 'ole'), { timeout: 30_000 })
     .toBe(0);
   for (const s of [ole, mia, tom]) await s.ctx.close();
+});
+
+test('Stufen: „Nur Glocke“ auch offline, einzelne Abweichung heißt „Eigene Auswahl“ und wird erst nach Hinweis ersetzt', async ({ browser }) => {
+  const wipe = () => ownerSql(`DELETE FROM notification_pref WHERE member_id = (SELECT id FROM member WHERE email = $1)`, [EMAIL.ole]);
+  const rows = (where: string) => count(`SELECT 1 FROM notification_pref p JOIN member m ON m.id = p.member_id WHERE m.email = $1 AND ${where}`, 'ole');
+  await wipe();
+  const { ctx, page, setOffline } = await openApp(browser, 'ole', undefined, true);
+  const level = (key: string) => page.getByTestId(`level-${key}`);
+  try {
+    await gotoSettings(page);
+    await expect(level('default')).toHaveAttribute('aria-checked', 'true');
+    await expect(level('custom')).toHaveCount(0);
+
+    await setOffline!(true);
+    await level('bell').click();
+    await expect(level('bell')).toHaveAttribute('aria-checked', 'true');
+    await setOffline!(false);
+    await expect.poll(() => rows(`p.event_type = 'direct_message' AND p.push = false`), { timeout: 60_000 }).toBe(1);
+    await expect.poll(() => rows(`p.event_type = 'reminder' AND p.push = false AND p.bell = true`), { timeout: 30_000 }).toBe(1);
+    expect(await rows(`p.event_type = 'news_important' AND p.mail IS NOT NULL`)).toBe(0); // Pflichtmail
+
+    await openSingle(page);
+    await page.getByTestId('pref-event_created-bell').click();
+    await expect(level('custom')).toHaveAttribute('aria-checked', 'true');
+    await level('default').click();
+    await expect(page.getByTestId('level-confirm')).toBeVisible();
+    await page.getByTestId('level-cancel').click();
+    await expect(level('custom')).toHaveAttribute('aria-checked', 'true');
+    await level('default').click();
+    await page.getByTestId('level-replace').click();
+    await expect(level('default')).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => rows('true'), { timeout: 60_000 }).toBe(0);
+  } finally {
+    await ctx.close();
+    await wipe();
+  }
+});
+
+test('Glocke: Entscheidungen stehen oben, Gleiches ist gebündelt und lässt sich öffnen', async ({ browser }) => {
+  const n = stamp();
+  const add = (type: string, body: string) =>
+    ownerSql(`INSERT INTO notification (id, member_id, type, title, body, target_url)
+              SELECT gen_random_uuid(), id, $2, 'Probe', $3, '/kalender?probe=' || $3 FROM member WHERE email = $1`, [EMAIL.ole, type, `${body} ${n}`]);
+  try {
+    await add('event_created', 'Erster');
+    await add('event_created', 'Zweiter');
+    await add('occurrence_cancelled', 'Absage A');
+    await add('occurrence_cancelled', 'Absage B');
+    await add('news_not_published', 'Entwurf');
+    const { ctx, page } = await openApp(browser, 'ole');
+    await page.getByTestId('nav-glocke').click();
+    const row = (text: string) => page.getByTestId('notification').filter({ hasText: `${text} ${n}` });
+    const waiting = page.getByTestId('bell-waiting');
+    await expect(waiting.getByTestId('notification').filter({ hasText: `Entwurf ${n}` })).toBeVisible({ timeout: 60_000 });
+    for (const t of ['Absage A', 'Absage B']) await expect(row(t)).toBeVisible(); // Absagen nie im Bündel
+    await expect(row('Erster')).toHaveCount(0);
+    await expect(page.getByTestId('notification-group').filter({ hasText: /\d+ neue / }).first()).toBeVisible();
+    await expectInBell(page, `Erster ${n}`);
+    await expect(row('Zweiter')).toBeVisible();
+
+    // Gelesen rückt die Entscheidung an ihren Tag, sie verschwindet nicht
+    await page.getByTestId('notifications-read-all').click();
+    await expect(waiting).toHaveCount(0);
+    await expect(row('Entwurf')).toBeVisible();
+    await ctx.close();
+  } finally {
+    await ownerSql(`DELETE FROM notification WHERE title = 'Probe' AND member_id = (SELECT id FROM member WHERE email = $1)`, [EMAIL.ole]);
+  }
 });
 
 test('Stumm: die Erwähnung kommt trotzdem, die gewöhnliche Nachricht nicht; „Alle als gelesen“ bleibt (F-CHAT-03 AK4, F-NOT-01)', async ({ browser }) => {
@@ -131,7 +201,7 @@ test('Stumm: die Erwähnung kommt trotzdem, die gewöhnliche Nachricht nicht; �
   const entry = ole.page.getByTestId('notification').filter({ hasText: mention });
   await expect(entry).toBeVisible({ timeout: 60_000 });
   await expect(entry).toContainText('Mia hat dich erwähnt');
-  await expect(ole.page.getByTestId('notification').filter({ hasText: `Ganz normale Nachricht ${n}` })).toHaveCount(0);
+  await expectNotInBell(ole.page, `Ganz normale Nachricht ${n}`);
   const pushes = () =>
     ownerSql<{ body: string }>(
       `SELECT d.body FROM notification_delivery d JOIN member m ON m.id = d.member_id
