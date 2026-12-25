@@ -70,6 +70,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   täglichem Abgleich.
 - **OpenTofu-Vorlagen** (Hetzner, AWS, Google Cloud): `login_host` ist nur noch mit Zitadel nötig. Bisher war die Angabe Pflicht,
   und leer legte die Vorlage für Hetzner mit `dns_zone` einen DNS-Eintrag ohne Namen an.
+- **Kalender-Abo:** Ist ein einzelner Termin einer Serie verlegt oder anders beschrieben, stehen jetzt dessen Ort und Text im
+  abonnierten Kalender, bisher die der Serie.
+- **Termin als Kalenderdatei:** Ganztägige Termine werden als ganze Tage gespeichert, bisher als Termin mit Uhrzeit.
 - **Kalender-Abo:** Ganztägige Termine stehen im abonnierten Kalender als ganze Tage, bisher als Termin mit Uhrzeit.
 - `deploy/check.sh` meldete nach dem Einspielen eines Backups „in Ordnung“, während der Sync-Dienst seinen Speicher noch
   aufbaute und Geräte nicht abgleichen konnten. Jetzt ist das ein Fehler, und mit `--wait` wartet die Prüfung darauf.

@@ -113,7 +113,7 @@ export const Q_EVENT_PREVIEW = `
   GROUP BY p.occurrence_id`;
 
 export const Q_OCCURRENCE = `
-  SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
+  SELECT o.id, o.start_at, o.end_at, e.all_day, o.cancelled_at, o.cancel_reason,
          coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description) AS description,
          coalesce(o.location_override, e.location) AS location, coalesce(o.capacity_override, e.capacity) AS capacity,
          e.allow_maybe, e.rsvp_deadline_min, e.participants_visibility, e.rrule, e.id AS event_id, o.modified, e.min_participants,
