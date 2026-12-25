@@ -89,7 +89,7 @@ test('Termine: Zusagen erst ab einem Zeitpunkt, absagen geht vorher', async ({ b
   // ein Beginn nach dem Termin geht nicht
   await t.getByTestId('ev-opens-days').fill('0');
   await t.getByTestId('ev-opens-time').fill('20:00');
-  await expect(t.getByTestId('event-form')).toContainText('vor dem Anmeldeschluss');
+  await expect(t.getByTestId('ev-block')).toContainText('vor dem Anmeldeschluss');
   await t.getByTestId('ev-opens-days').fill('1');
   await expect(t.getByTestId('ev-opens-hint')).toContainText('20:00');
   await t.getByTestId('ev-submit').click();

@@ -23,11 +23,11 @@ test('Wochenwechsel am Handy: Pfeile, Heute, Tag antippen, leerer Tag, Monat im 
   await page.getByTestId('week-next').click();
   await expect.poll(() => shown(page)).toBe(plus(monday, 7));
   await expect(page.getByTestId('week-today')).toBeVisible();
-  // Die Liste beginnt in der Woche mit dem ersten Tag, der etwas hat; ein Tipp auf den Sonntag scrollt dorthin
+  // Die Liste beginnt in der Woche mit dem ersten Tag, der etwas hat (am Sonntag davor nur, was über Mitternacht läuft); ein Tipp auf den Sonntag scrollt dorthin
   const sunday = plus(monday, 13);
   const firstDay = async () => ((await page.locator('[data-testid^="day-2"]').first().getAttribute('data-testid')) ?? '').slice('day-'.length);
   await expect.poll(firstDay, { timeout: 30_000 }).toMatch(/^2/);
-  await expect.poll(async () => (await firstDay()) >= plus(monday, 7) && (await firstDay()) <= sunday, { timeout: 30_000 }).toBe(true);
+  await expect.poll(async () => (await firstDay()) >= plus(monday, 6) && (await firstDay()) <= sunday, { timeout: 30_000 }).toBe(true);
   await page.getByTestId(`week-day-${sunday}`).click();
   await expect(page.locator('[data-testid^="week-day-"][aria-pressed="true"]')).toHaveCount(1);
   await expect(page.getByTestId(`week-day-${sunday}`)).toHaveAttribute('aria-pressed', 'true');

@@ -592,8 +592,9 @@ export function EventForm({
   const opens = v.rsvp_opens ?? OPENS_NOW;
   const opensRule = toRsvpOpens(opens, v.duration_min);
   const setOpens = (patch: Partial<OpensChoice>) => set('rsvp_opens', { ...opens, ...patch });
+  let opensError: string | null = null;
   if (!blockReason && opens.kind === 'day' && !isTime(opens.time)) blockReason = tr('calendar.form.opensTime');
-  else if (!blockReason && opensTooLate(opensRule, v.date, v.time, v.rsvp_deadline_min ?? 0)) blockReason = tr('calendar.form.opensTooLate');
+  else if (!blockReason && opensTooLate(opensRule, v.date, v.time, v.rsvp_deadline_min ?? 0)) blockReason = opensError = tr('calendar.form.opensTooLate');
   const valid = blockReason == null;
 
   useEffect(() => {
@@ -729,7 +730,7 @@ export function EventForm({
   const footer = (
     <>
       {blockReason ? (
-        <Text testID="ev-block" style={{ fontSize: FS.sm, color: endError || untilError ? t.danger : t.muted }}>
+        <Text testID="ev-block" style={{ fontSize: FS.sm, color: endError || untilError || opensError ? t.danger : t.muted }}>
           {blockReason}
         </Text>
       ) : (
@@ -751,7 +752,7 @@ export function EventForm({
   useEffect(() => {
     if (setFooter) setFooter(footer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- der Fuß hängt nur an diesen Werten, Aufrufe gehen über Refs
-  }, [setFooter, blockReason, endError, untilError, valid, titleText, summaryText, summaryColor, submitLabel, calm, t]);
+  }, [setFooter, blockReason, endError, untilError, opensError, valid, titleText, summaryText, summaryColor, submitLabel, calm, t]);
   useEffect(() => (setFooter ? () => setFooter(null) : undefined), [setFooter]);
 
   const titleBlock = (
