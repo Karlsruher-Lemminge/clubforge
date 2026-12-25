@@ -80,7 +80,7 @@ try {
 ## So hängt es zusammen
 
 - `events:read` erteilt der Vereins-Admin bei der Freigabe. Die einzelne Person muss dafür nicht zustimmen.
-- Jede Person sieht nur Termine, die sie auch in clubforge sieht. Eine Rolle im Plugin ändert daran nichts. Private Termine und Termine nur an private Gruppen fehlen immer.
+- Jede Person sieht nur Termine, die sie auch in clubforge sieht. Eine Rolle im Plugin ändert daran nichts; Termine aller Gruppen gibt es nur mit [`club: true`](../referenz/bruecke.md#eventslist). Private Termine und Termine nur an private Gruppen fehlen immer.
 - Speichere die Liste nicht in einer Sammlung, die alle lesen: Darin stünden auch Termine, die nur manche sehen dürfen ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - `from` und `to` brauchen eine Zeitzone, wie sie `toISOString()` liefert, und liegen höchstens 400 Tage auseinander.
 - `id` gehört zum einzelnen Tag, `event_id` zur Serie. Nach „ab hier alle“ hat der hintere Teil eine neue `event_id` ([Einzelheiten](../referenz/bruecke.md#eventslist)).

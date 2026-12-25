@@ -127,6 +127,7 @@ API_MAY_EXECUTE = {
     "cf_integration_occurrence_details(timestamp with time zone,timestamp with time zone)",
     "cf_integration_commitments(timestamp with time zone,timestamp with time zone)",
     "cf_integration_logged(text)",  # 0066
+    "cf_plugin_reads_club(uuid)",  # 0069
     # Freigabe (0055)
     "cf_may_use(text,uuid,uuid)",
     # Persönliche Keys (0057)

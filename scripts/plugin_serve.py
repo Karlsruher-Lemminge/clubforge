@@ -723,7 +723,9 @@ class Club:
             after = tuple(p["cursor"].split("|"))
             if len(after) != 2:
                 raise rejected("invalid_query", "Diese Fortsetzung gibt es nicht")
-        rows = sorted((e for e in self.events if self.sees(me, e["rudel_ids"])
+        if p.get("club") and "events:read:club" not in self.scopes():
+            raise Fail("missing_scope")
+        rows = sorted((e for e in self.events if (p.get("club") or self.sees(me, e["rudel_ids"]))
                        and start <= datetime.fromisoformat(e["start_at"].replace("Z", "+00:00")) < end
                        and (after is None or (e["start_at"], e["id"]) > after)), key=lambda e: (e["start_at"], e["id"]))
         page = rows[:EVENTS_PAGE]

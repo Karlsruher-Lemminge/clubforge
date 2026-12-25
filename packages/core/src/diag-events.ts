@@ -97,7 +97,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'member_blocked', 'member_conflict', 'member_inactive', 'member_is_admin', 'message_deleted', 'message_moderated', 'message_not_found',
   'method_unavailable', 'missing_scope', 'moderated', 'module_disabled', 'muted', 'name_taken', 'namespace_full', 'network',
   'no_occurrences', 'not_a_group', 'not_configured', 'not_found', 'not_in_audience', 'not_member', 'not_resolvable', 'not_scheduled',
-  'notice_removed', 'occurrence_cancelled', 'occurrence_past', 'oidc_error', 'option_mismatch', 'own_ride', 'place_in_use', 'poll_closed',
+  'notice_removed', 'occurrence_cancelled', 'occurrence_past', 'oidc_error', 'open_to_everyone', 'option_mismatch', 'own_ride', 'place_in_use', 'poll_closed',
   'poll_open', 'problem_report_limit', 'rate_limited', 'recipients_changed', 'report_limit', 'report_wrong_member', 'retention_expired', 'ride_cancelled',
   'ride_full', 'ride_unavailable', 'route_too_large', 'rsvp_closed', 'rudel_archived', 'rules_not_accepted', 'rules_outdated',
   'run_pending', 'seats_below_passengers', 'secret_key_missing', 'server_error', 'server_unavailable', 'session_expired',

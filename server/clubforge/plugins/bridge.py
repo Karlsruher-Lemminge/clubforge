@@ -397,10 +397,12 @@ def _as_account(conn: Connection, p: Plugin) -> None:
 @router.get("/events", summary="Termine, die Plugin und Person sehen (events.list)",
             response_model_exclude_unset=True)
 def events(u: CurrentPluginUser, from_: Annotated[datetime, Query(alias="from")], to: datetime,
-           cursor: Annotated[str | None, Query(max_length=500)] = None, responsibles: bool = False) -> OccurrencePage:
+           cursor: Annotated[str | None, Query(max_length=500)] = None, responsibles: bool = False,
+           club: bool = False) -> OccurrencePage:
     """Mit `responsibles` auch die Verantwortlichen, unter denselben Bedingungen wie `members.search`. Nur auf Wunsch:
-    Ohne Zustimmung der Person gäbe es sonst gar keine Termine mehr."""
-    u.plugin.need("events:read", *(["members:read"] if responsibles else []))
+    Ohne Zustimmung der Person gäbe es sonst gar keine Termine mehr.
+    Mit `club` alles, was das Plugin sieht, auch wenn die Person nicht in der Gruppe ist (`cf_plugin_reads_club`)."""
+    u.plugin.need("events:read", *(["members:read"] if responsibles else []), *(["events:read:club"] if club else []))
     if from_.tzinfo is None or to.tzinfo is None:
         raise Problem(422, "invalid_query", "from und to brauchen eine Zeitzone")
     if not timedelta(0) < to - from_ <= timedelta(days=400):
@@ -409,15 +411,20 @@ def events(u: CurrentPluginUser, from_: Annotated[datetime, Query(alias="from")]
     with plugin_tx(u) as conn:
         if responsibles and not consent.granted(conn, u.plugin.id, u.member_id, consent.IDENTITY):
             raise Problem(403, "consent_required", "Dafür fehlt noch deine Zustimmung", missing=[consent.IDENTITY])
+        if club and not conn.execute(text("SELECT cf_plugin_reads_club(:p)"), {"p": u.plugin.id}).scalar():
+            raise Problem(403, "open_to_everyone", "Dieses Plugin ist für alle freigegeben. Termine des ganzen Vereins "
+                          "zeigt es nur, wenn die Freigabe auf eine Auswahl beschränkt ist")
         _as_account(conn, u.plugin)
         details = {r.id: r.responsibles or [] for r in conn.execute(
             text("SELECT id, responsibles FROM cf_integration_occurrence_details(:f, :t)"), {"f": from_, "t": to})
                    } if responsibles else {}
-        rows = conn.execute(text("""
+        # `occurrence` begrenzt per RLS auf die Person, `cf_integration_occurrence_details` nur auf das Plugin
+        source = "cf_integration_occurrence_details(:f, :t)" if club else "occurrence"
+        rows = conn.execute(text(f"""
             SELECT x.id, x.event_id, left(x.title, 200) AS title, x.start_at, x.end_at, x.all_day,
                    left(x.location, 200) AS location, x.cancelled_at, left(o.cancel_reason, 1000) AS cancel_reason,
                    x.rudel_ids, x.capacity, x.going, x.maybe, x.waitlist
-            FROM cf_integration_occurrences(:f, :t) x JOIN occurrence o ON o.id = x.id
+            FROM cf_integration_occurrences(:f, :t) x JOIN {source} o ON o.id = x.id
             WHERE (x.start_at, x.id) > (:a, :i) ORDER BY x.start_at, x.id LIMIT :n"""),
             {"f": from_, "t": to, "a": after[0], "i": after[1], "n": EVENTS_LIMIT + 1}).all()
     more = len(rows) > EVENTS_LIMIT

@@ -148,6 +148,7 @@ BRIDGE = {
     "records.delete:version": "Zuletzt gelesene Version; weicht sie ab, kommt `conflict`",
     "events.list:from": "Beginn, eingeschlossen",
     "events.list:to": "Ende, ausgeschlossen; höchstens 400 Tage nach `from`",
+    "events.list:club": "`true`: auch Termine von Gruppen, in denen die Person nicht ist; braucht `events:read:club`",
     "events.list:responsibles": "`true`: auch die Verantwortlichen; braucht `members:read` und die Zustimmung der Person",
     "responsibles": "Verantwortliche des Termins oder seiner Serie, nur auf Wunsch",
     "notify.send:notice": "`id` einer Vorlage aus `notices`",

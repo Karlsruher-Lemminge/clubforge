@@ -263,7 +263,7 @@ export const PLUGIN_GROUP_HINTS = ['choose', 'scopes', 'records', 'recordsAll', 
 export type PluginGroupHint = (typeof PLUGIN_GROUP_HINTS)[number];
 
 /** Diese Rechte lesen im ganzen Verein, egal welche Gruppen ausgewählt sind. */
-const CLUB_WIDE = ['events:read', 'members:read', 'news:read'];
+const CLUB_WIDE = ['events:read', 'events:read:club', 'members:read', 'news:read'];
 
 /**
  * Was die Beschränkung auf Gruppen bewirkt (Regel: `cf_plugin_groups` und `cf_plugin_may`), Schlüssel unter

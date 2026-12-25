@@ -22,6 +22,28 @@
       "in_manifest": true
     },
     {
+      "key": "events:read:club",
+      "kind": "read",
+      "label": {
+        "de": "Termine des ganzen Vereins zeigen",
+        "en": "Show events of the whole club"
+      },
+      "allows": {
+        "de": "Wer das Plugin nutzen darf, sieht darin auch Termine nicht privater {other}, zu denen die Person nicht gehört. Gilt nur, solange das Plugin nicht für alle freigegeben ist.",
+        "en": "People who may use the plugin also see events of non-private {other} they do not belong to. Only works while the plugin is not open to everyone."
+      },
+      "requires": [
+        "events:read"
+      ],
+      "excludes": [],
+      "identity": false,
+      "service": false,
+      "module": null,
+      "groups": false,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
       "key": "commitments:read",
       "kind": "read",
       "label": {

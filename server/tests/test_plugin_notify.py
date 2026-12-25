@@ -582,3 +582,46 @@ def test_zusagen_brauchen_recht_und_zeitraum(owner, plugin, service, zusagen, te
     execute(owner, "UPDATE service_account SET scopes = array_remove(scopes, 'commitments:read') WHERE id = :a",
             a=plugin.account)
     assert code(service("GET", "/commitments")) == (403, "missing_scope")
+
+
+# ---------------------------------------------------------------- Termine des ganzen Vereins (`events:read:club`)
+
+
+def test_seite_liest_termine_fremder_gruppen(owner, api, slug):  # noqa: F811
+    club = ["events:read", "events:read:club"]
+    pid, _ = insert(owner, example("auslagen", slug, scopes=club, optional_scopes=[], webhooks=[]), club)
+    params = {"from": "2020-01-01T00:00:00Z", "to": "2021-01-01T00:00:00Z"}
+    made = {v: (uuid7(), uuid7(), uuid7()) for v in ("open", "private")}  # Gruppe, Termin, Einzeltermin
+
+    def seen(member, **q) -> set[str]:
+        r = api("GET", "/events", member, params={**params, **q})
+        assert r.status_code == 200, r.text
+        return {o["id"] for o in r.json()["occurrences"]}
+
+    try:
+        with owner.begin() as c:
+            for v, (g, e, o) in made.items():
+                p = {"g": g, "e": e, "o": o, "v": v, "s": f"probe-{g}", "m": ADA}
+                c.execute(text("INSERT INTO rudel (id, slug, name, visibility) VALUES (:g, :s, :s, :v)"), p)
+                c.execute(text("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by)
+                                  VALUES (:e, 'Probe', '2020-05-01 10:00', 60, 'rudel', :m)"""), p)
+                c.execute(text("""INSERT INTO event_rudel (id, event_id, rudel_id)
+                                  VALUES (gen_random_uuid(), :e, :g)"""), p)
+                c.execute(text("""INSERT INTO occurrence (id, event_id, original_local_date, start_at, end_at)
+                                  VALUES (:o, :e, '2020-05-01', '2020-05-01T08:00Z', '2020-05-01T09:00Z')"""), p)
+        offen, privat = str(made["open"][2]), str(made["private"][2])
+        # Für alle freigegeben: Sonst sähe jedes Mitglied fremde Gruppen
+        assert code(api("GET", "/events", OLE, params={**params, "club": True})) == (403, "open_to_everyone")
+        restrict(owner, pid, OLE)
+        assert offen not in seen(OLE)  # nur auf Wunsch der Seite
+        got = seen(OLE, club=True)
+        assert offen in got and privat not in got
+        # Wer das Plugin nicht nutzen darf, kommt gar nicht so weit
+        assert api("GET", "/events", MIA, params={**params, "club": True}).status_code in (403, 404)
+        execute(owner, "UPDATE plugin SET scopes = array_remove(scopes, 'events:read:club') WHERE id = :p", p=pid)
+        assert code(api("GET", "/events", OLE, params={**params, "club": True})) == (403, "missing_scope")
+    finally:
+        with owner.begin() as c:
+            for g, e, _ in made.values():
+                c.execute(text("DELETE FROM event WHERE id = :e"), {"e": e})
+                c.execute(text("DELETE FROM rudel WHERE id = :g"), {"g": g})

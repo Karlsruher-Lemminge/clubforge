@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 280.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 290.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -1042,7 +1042,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "mitglied-des-jahres",
   "version": "1.0.0",
-  "min_clubforge": "0.8.2",
+  "min_clubforge": "0.8.3",
   "name": { "de": "Mitglied des Jahres" },
   "description": { "de": "Eine Stimme je Person. Die Wahlleitung sieht die Stimmen mit einer Kennung, nicht mit dem Namen." },
   "publisher": { "name": "Beispielverein" },
@@ -1395,7 +1395,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "zeltausleihe",
   "version": "1.0.0",
-  "min_clubforge": "0.8.2",
+  "min_clubforge": "0.8.3",
   "name": { "de": "Zeltausleihe" },
   "description": { "de": "Vereinszelte für einen Tag buchen. Deinen Namen lesen nur du und der Zeugwart. Alle sehen, wann wie viele Zelte vergeben sind." },
   "publisher": { "name": "Beispielverein" },
@@ -2708,7 +2708,7 @@ try {
 ## So hängt es zusammen
 
 - `events:read` erteilt der Vereins-Admin bei der Freigabe. Die einzelne Person muss dafür nicht zustimmen.
-- Jede Person sieht nur Termine, die sie auch in clubforge sieht. Eine Rolle im Plugin ändert daran nichts. Private Termine und Termine nur an private Gruppen fehlen immer.
+- Jede Person sieht nur Termine, die sie auch in clubforge sieht. Eine Rolle im Plugin ändert daran nichts; Termine aller Gruppen gibt es nur mit [`club: true`](referenz/bruecke.md#eventslist). Private Termine und Termine nur an private Gruppen fehlen immer.
 - Speichere die Liste nicht in einer Sammlung, die alle lesen: Darin stünden auch Termine, die nur manche sehen dürfen ([warum](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - `from` und `to` brauchen eine Zeitzone, wie sie `toISOString()` liefert, und liegen höchstens 400 Tage auseinander.
 - `id` gehört zum einzelnen Tag, `event_id` zur Serie. Nach „ab hier alle“ hat der hintere Teil eine neue `event_id` ([Einzelheiten](referenz/bruecke.md#eventslist)).
@@ -3294,7 +3294,7 @@ await bridge.call('records.delete', { collection: 'antworten', id: '01990000-000
 
 Liest Einzeltermine in einem Zeitraum: vereinsweite und solche nicht privater Gruppen, soweit die Person sie sieht. Wer zugesagt hat, steht nicht dabei, nur die Zahlen.
 
-**Eine Rolle im Plugin zeigt keine weiteren Termine.** Die Person sieht vereinsweite Termine, die ihrer eigenen Gruppen und solche, an denen sie beteiligt ist (angelegt, verantwortlich, Zu- oder Absage, Mitfahrt). Wer nicht in der Schwimmgruppe ist, bekommt deren Termine nicht, auch nicht als Kasse. Wertet deine Seite Termine mehrerer Gruppen aus, muss die Person in diesen Gruppen sein. Fehlt etwas, schreib „nicht zu sehen“ statt „gibt es nicht“.
+**Eine Rolle im Plugin zeigt keine weiteren Termine.** Ohne `club` sieht die Person vereinsweite Termine, die ihrer eigenen Gruppen und solche, an denen sie beteiligt ist (angelegt, verantwortlich, Zu- oder Absage, Mitfahrt). Wer nicht in der Schwimmgruppe ist, bekommt deren Termine nicht, auch nicht als Kasse. Wertet deine Seite Termine mehrerer Gruppen aus, muss die Person in diesen Gruppen sein. Fehlt etwas, schreib „nicht zu sehen“ statt „gibt es nicht“.
 
 Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 
@@ -3306,6 +3306,7 @@ Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 | `to` | ja | Zeitpunkt mit Zeitzone | Ende, ausgeschlossen; höchstens 400 Tage nach `from` |
 | `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
 | `responsibles` | nein | `true` \| `false` | `true`: auch die Verantwortlichen; braucht `members:read` und die Zustimmung der Person |
+| `club` | nein | `true` \| `false` | `true`: auch Termine von Gruppen, in denen die Person nicht ist; braucht `events:read:club` |
 
 **Ergebnis**:
 
@@ -3347,7 +3348,9 @@ Verlass dich nicht auf Mitternacht: clubforge erzwingt sie bei ganztägigen Term
 
 **Verantwortliche** kommen nur mit `responsibles: true`. Dann gilt dasselbe wie bei [`members.search`](#memberssearch): Das Plugin braucht `members:read`, und die Person, die die Seite benutzt, muss zugestimmt haben. Der Name steht immer da, die Kennung nur bei Verantwortlichen, die selbst zugestimmt haben.
 
-Besondere Fehler: `missing_scope`; `consent_required` nur mit `responsibles`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
+**Termine des ganzen Vereins** kommen mit `club: true`, etwa wenn die Kasse eine Rechnung gegen die Termine aller Gruppen prüft. Dafür braucht das Plugin `events:read:club`, und der Vereins-Admin muss es auf eine Auswahl beschränken, zum Beispiel auf eine Vereinsrolle. Ist es für alle freigegeben, kommt `rejected` mit `open_to_everyone`: Sonst sähe jedes Mitglied darüber Termine fremder Gruppen. Termine nur an private Gruppen fehlen immer. Gibt es seit 0.8.3; setz `min_clubforge` entsprechend, ältere Fassungen melden `invalid_params`.
+
+Besondere Fehler: `missing_scope`; `consent_required` nur mit `responsibles`; `rejected` mit `open_to_everyone` nur mit `club`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
 
 ```js
 const from = new Date();
@@ -3866,6 +3869,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `limited_to_groups` | 403 | `rejected` mit `details.problem` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | `missing_scope` | 403 | `missing_scope` | „Dem Plugin fehlt das Recht …“ |
 | `muted` | 403 | `rejected` mit `details.problem` | „In dieser Gruppe hast du bis … eine Schreibsperre oder Im Verein hast du bis … eine Schreibsperre“ |
+| `open_to_everyone` | 403 | `rejected` mit `details.problem` | „Dieses Plugin ist für alle freigegeben. Termine des ganzen Vereins zeigt es nur, wenn die Freigabe auf eine Auswahl beschränkt ist“ |
 | `plugin_forbidden` | 403 | `forbidden` | „Dieses Plugin ist für dich nicht freigegeben“ |
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
@@ -4413,6 +4417,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | Recht | Bezeichnung in der App | Was es erlaubt | Braucht |
 | --- | --- | --- | --- |
 | `events:read` | Termine lesen | Termine an den Verein und an nicht private Gruppen mit Zusagezahlen und Absagegrund, dazu Ereignisse zu Terminen und Zusagen. Verantwortliche nur zusammen mit „Mitglieder lesen“. | – |
+| `events:read:club` | Termine des ganzen Vereins zeigen | Wer das Plugin nutzen darf, sieht darin auch Termine nicht privater Gruppen, zu denen die Person nicht gehört. Gilt nur, solange das Plugin nicht für alle freigegeben ist. | `events:read` |
 | `commitments:read` | Lesen, wer zu- oder abgesagt hat | Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener Gruppen, die dem Plugin eine dauerhafte Nutzung erlaubt haben. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | `events:read`, Dienst, `identity: required` |
 | `members:read` | Mitglieder lesen | Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen. | – |
 | `members:external_id` | Kennung aus der Mitgliederverwaltung lesen | Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen. | `identity: required` |
@@ -4431,6 +4436,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | Recht | Brücke | Dienst | Plugin-Token |
 |---|---|---|---|
 | `events:read` | [`events.list`](referenz/bruecke.md#eventslist) | `GET /events`, Webhooks zu Terminen und Zusagen | – |
+| `events:read:club` | [`events.list`](referenz/bruecke.md#eventslist) mit `club: true` | – | – |
 | `commitments:read` | – | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) | – |
 | `members:read` | [`members.search`](referenz/bruecke.md#memberssearch), Verantwortliche in [`events.list`](referenz/bruecke.md#eventslist) | `GET /members`, Verantwortliche in `GET /events`, Webhooks zu Gruppen | `member_id` |
 | `members:external_id` | – | – | `external_id` |
@@ -5487,7 +5493,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
 | Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |
 
-| Termine einer Gruppe fehlen in `events.list` | die Person ist nicht in der Gruppe; eine Rolle im Plugin hilft nicht | [welche Termine kommen](referenz/bruecke.md#eventslist) |
+| Termine einer Gruppe fehlen in `events.list` | die Person ist nicht in der Gruppe; eine Rolle im Plugin hilft nicht, `club: true` schon | [welche Termine kommen](referenz/bruecke.md#eventslist) |
 | nur ein Teil der Termine oder Einträge | `next_cursor` nicht beachtet | [blättern](rezepte/termine-anzeigen.md) |
 | Konsole: „focus-without-user-activation“ | Fokus beim Laden der Seite gesetzt | erst nach einer Bedienung, siehe [Abschottung](konzepte.md#abschottung) |
 | „Worker“ oder `worker-src` in der Konsole | Bibliothek startet einen Web Worker | [ohne Worker betreiben](konzepte.md#abschottung) |

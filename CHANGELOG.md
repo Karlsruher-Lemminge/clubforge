@@ -23,6 +23,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   ohne neue Anmeldung. Der Link gilt einmal und zwei Minuten lang.
 - **Hinweise für Vereins-Admins:** Fehlt einem aktiven Plugin eine Pflichtangabe, steht das an seiner Karte und auf der Übersicht der
   Verwaltung. Bei „Öffentlich“ steht der Link zum Weitergeben oder dass das Plugin keine eigene Seite hat.
+- **Plugins zeigen Termine des ganzen Vereins**, etwa der Kasse beim Prüfen einer Rechnung: mit dem Recht `events:read:club` und nur,
+  solange das Plugin nicht für alle freigegeben ist. Termine privater Gruppen bleiben außen vor.
 - **Plugins, feste Obergrenzen:** Mit `limits` im Manifest hält clubforge selbst ein, dass es höchstens zehn Plätze je Schicht, ein Boot nur einmal
   je Zeit oder eine Stimme je Person gibt, auch wenn mehrere im selben Moment speichern
   ([Anleitung](docs/plugins/referenz/sammlungen.md#grenzen)).

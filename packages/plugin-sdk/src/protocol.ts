@@ -244,7 +244,9 @@ export const METHODS = {
   'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
   // Mit `responsibles: true` auch die Verantwortlichen, dann wie `members.search`: Recht `members:read` und Zustimmung der
   // fragenden Person
-  'events.list': method(s.object({ from: iso, to: iso }, { cursor, responsibles: s.boolean() }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
+  // Mit `club: true` auch Termine nicht privater Gruppen, in denen die Person nicht ist: Recht `events:read:club`; `rejected`
+  // mit `open_to_everyone`, wenn das Plugin für alle freigegeben ist. Ältere clubforge melden `invalid_params`
+  'events.list': method(s.object({ from: iso, to: iso }, { cursor, responsibles: s.boolean(), club: s.boolean() }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
     scope: 'events:read',
   }),
   // Nur, wenn die fragende Person selbst zugestimmt hat, sonst `consent_required`: vorher `identity.token` aufrufen. Der Name

@@ -409,7 +409,7 @@ await bridge.call('records.delete', { collection: 'antworten', id: '01990000-000
 
 Liest Einzeltermine in einem Zeitraum: vereinsweite und solche nicht privater Gruppen, soweit die Person sie sieht. Wer zugesagt hat, steht nicht dabei, nur die Zahlen.
 
-**Eine Rolle im Plugin zeigt keine weiteren Termine.** Die Person sieht vereinsweite Termine, die ihrer eigenen Gruppen und solche, an denen sie beteiligt ist (angelegt, verantwortlich, Zu- oder Absage, Mitfahrt). Wer nicht in der Schwimmgruppe ist, bekommt deren Termine nicht, auch nicht als Kasse. Wertet deine Seite Termine mehrerer Gruppen aus, muss die Person in diesen Gruppen sein. Fehlt etwas, schreib „nicht zu sehen“ statt „gibt es nicht“.
+**Eine Rolle im Plugin zeigt keine weiteren Termine.** Ohne `club` sieht die Person vereinsweite Termine, die ihrer eigenen Gruppen und solche, an denen sie beteiligt ist (angelegt, verantwortlich, Zu- oder Absage, Mitfahrt). Wer nicht in der Schwimmgruppe ist, bekommt deren Termine nicht, auch nicht als Kasse. Wertet deine Seite Termine mehrerer Gruppen aus, muss die Person in diesen Gruppen sein. Fehlt etwas, schreib „nicht zu sehen“ statt „gibt es nicht“.
 
 <!-- erzeugt: methode events.list -->
 Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
@@ -422,6 +422,7 @@ Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 | `to` | ja | Zeitpunkt mit Zeitzone | Ende, ausgeschlossen; höchstens 400 Tage nach `from` |
 | `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
 | `responsibles` | nein | `true` \| `false` | `true`: auch die Verantwortlichen; braucht `members:read` und die Zustimmung der Person |
+| `club` | nein | `true` \| `false` | `true`: auch Termine von Gruppen, in denen die Person nicht ist; braucht `events:read:club` |
 
 **Ergebnis**:
 
@@ -464,7 +465,9 @@ Verlass dich nicht auf Mitternacht: clubforge erzwingt sie bei ganztägigen Term
 
 **Verantwortliche** kommen nur mit `responsibles: true`. Dann gilt dasselbe wie bei [`members.search`](#memberssearch): Das Plugin braucht `members:read`, und die Person, die die Seite benutzt, muss zugestimmt haben. Der Name steht immer da, die Kennung nur bei Verantwortlichen, die selbst zugestimmt haben.
 
-Besondere Fehler: `missing_scope`; `consent_required` nur mit `responsibles`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
+**Termine des ganzen Vereins** kommen mit `club: true`, etwa wenn die Kasse eine Rechnung gegen die Termine aller Gruppen prüft. Dafür braucht das Plugin `events:read:club`, und der Vereins-Admin muss es auf eine Auswahl beschränken, zum Beispiel auf eine Vereinsrolle. Ist es für alle freigegeben, kommt `rejected` mit `open_to_everyone`: Sonst sähe jedes Mitglied darüber Termine fremder Gruppen. Termine nur an private Gruppen fehlen immer. Gibt es seit 0.8.3; setz `min_clubforge` entsprechend, ältere Fassungen melden `invalid_params`.
+
+Besondere Fehler: `missing_scope`; `consent_required` nur mit `responsibles`; `rejected` mit `open_to_everyone` nur mit `club`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
 
 ```js
 const from = new Date();

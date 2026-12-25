@@ -641,6 +641,13 @@
       },
       {
         "status": 403,
+        "code": "open_to_everyone",
+        "texts": [
+          "Dieses Plugin ist für alle freigegeben. Termine des ganzen Vereins zeigt es nur, wenn die Freigabe auf eine Auswahl beschränkt ist"
+        ]
+      },
+      {
+        "status": 403,
         "code": "plugin_forbidden",
         "texts": [
           "Dieses Plugin ist für dich nicht freigegeben"

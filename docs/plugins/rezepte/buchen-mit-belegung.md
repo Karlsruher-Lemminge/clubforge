@@ -19,7 +19,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "zeltausleihe",
   "version": "1.0.0",
-  "min_clubforge": "0.8.2",
+  "min_clubforge": "0.8.3",
   "name": { "de": "Zeltausleihe" },
   "description": { "de": "Vereinszelte für einen Tag buchen. Deinen Namen lesen nur du und der Zeugwart. Alle sehen, wann wie viele Zelte vergeben sind." },
   "publisher": { "name": "Beispielverein" },

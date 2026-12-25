@@ -78,7 +78,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
 | Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |
 
-| Termine einer Gruppe fehlen in `events.list` | die Person ist nicht in der Gruppe; eine Rolle im Plugin hilft nicht | [welche Termine kommen](referenz/bruecke.md#eventslist) |
+| Termine einer Gruppe fehlen in `events.list` | die Person ist nicht in der Gruppe; eine Rolle im Plugin hilft nicht, `club: true` schon | [welche Termine kommen](referenz/bruecke.md#eventslist) |
 | nur ein Teil der Termine oder Einträge | `next_cursor` nicht beachtet | [blättern](rezepte/termine-anzeigen.md) |
 | Konsole: „focus-without-user-activation“ | Fokus beim Laden der Seite gesetzt | erst nach einer Bedienung, siehe [Abschottung](konzepte.md#abschottung) |
 | „Worker“ oder `worker-src` in der Konsole | Bibliothek startet einen Web Worker | [ohne Worker betreiben](konzepte.md#abschottung) |

@@ -127,7 +127,7 @@ describe('Lesewege und Datensätze', () => {
     const { h, ui, calls } = setup();
     const id = '0190f8a0-0000-7000-8000-000000000001';
     await h['events.list']!({ from: '2026-12-22T00:00:00+01:00', to: '2027-01-01T00:00:00Z' }, ui);
-    await h['events.list']!({ from: '2026-12-22T00:00:00Z', to: '2027-01-01T00:00:00Z', responsibles: true }, ui);
+    await h['events.list']!({ from: '2026-12-22T00:00:00Z', to: '2027-01-01T00:00:00Z', responsibles: true, club: true }, ui);
     expect(await h['notify.send']!({ notice: 'eingereicht', target: 'b-17' }, ui)).toEqual({});
     await h['members.search']!({ query: 'a&limit=50#', limit: 3 }, ui);
     await h['records.list']!({ collection: 'belege', owner: { type: 'event', id }, mine: true }, ui);
@@ -137,7 +137,7 @@ describe('Lesewege und Datensätze', () => {
     const base = '/api/v1/plugins/auslagen';
     expect(calls).toEqual([
       `GET ${base}/events?from=2026-12-22T00%3A00%3A00%2B01%3A00&to=2027-01-01T00%3A00%3A00Z`,
-      `GET ${base}/events?from=2026-12-22T00%3A00%3A00Z&to=2027-01-01T00%3A00%3A00Z&responsibles=true`,
+      `GET ${base}/events?from=2026-12-22T00%3A00%3A00Z&to=2027-01-01T00%3A00%3A00Z&responsibles=true&club=true`,
       `POST ${base}/notify {"notice":"eingereicht","target":"b-17"}`,
       `GET ${base}/members?query=a%26limit%3D50%23&limit=3`,
       `GET ${base}/records/belege?owner_type=event&owner_id=${id}&mine=true`,
@@ -324,6 +324,7 @@ describe('Fehler der API', () => {
     [409, 'record_id_taken', 'rejected'],
     [409, 'record_key_used', 'rejected'],
     [403, 'limited_to_groups', 'rejected'],
+    [403, 'open_to_everyone', 'rejected'],
     [409, 'limit_reached', 'rejected'],
     [422, 'blocked_word', 'rejected'],
     [403, 'muted', 'rejected'],

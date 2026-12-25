@@ -123,10 +123,10 @@ class Verein(unittest.TestCase):
         (Path(tmp.name) / ".geheim").write_text("x", encoding="utf-8")
         return nachbau.Club(Path(tmp.name), tool)
 
-    def call(self, club, me, name, **params):
+    def call(self, club, me, name, /, **params):
         return club.call(me, name, params, "http://127.0.0.1:1")
 
-    def fails(self, code, club, me, name, problem=None, **params):
+    def fails(self, code, club, me, name, problem=None, /, **params):
         with self.assertRaises(nachbau.Fail) as e:
             self.call(club, me, name, **params)
         got = e.exception
@@ -304,6 +304,9 @@ class Verein(unittest.TestCase):
         self.assertEqual(seen[0]["event_id"], seen[1]["event_id"])
         self.assertNotEqual(seen[0]["id"], seen[1]["id"])
         self.assertNotIn(seen[1], self.call(own, "mia", "events.list", **span)["occurrences"])
+        self.fails("missing_scope", own, "mia", "events.list", **span, club=True)
+        own.m["scopes"].append("events:read:club")
+        self.assertIn(seen[1], self.call(own, "mia", "events.list", **span, club=True)["occurrences"])
         self.fails("rejected", own, "mia", "events.list", "invalid_query", **span, cursor="x")
         path.write_text(json.dumps(rows[:1]), encoding="utf-8")
         own.load()  # wie beim Neuladen der Seite

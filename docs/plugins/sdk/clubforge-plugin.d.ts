@@ -339,6 +339,7 @@ export declare const METHODS: {
     } & Partial<{
         cursor: string;
         responsibles: boolean;
+        club: boolean;
     }>, {
         occurrences: ({
             id: string;

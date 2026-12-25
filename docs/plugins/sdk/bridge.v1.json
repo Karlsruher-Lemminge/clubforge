@@ -755,6 +755,9 @@
           },
           "responsibles": {
             "type": "boolean"
+          },
+          "club": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1668,6 +1671,11 @@
     {
       "status": 403,
       "problem": "muted",
+      "code": "rejected"
+    },
+    {
+      "status": 403,
+      "problem": "open_to_everyone",
       "code": "rejected"
     },
     {

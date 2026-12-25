@@ -66,6 +66,14 @@ _TABLE = (
                 "zu Terminen und Zusagen. Verantwortliche nur zusammen mit „Mitglieder lesen“.",
                 "Events for the club and for non-private {other} with response counts and cancellation reason, plus "
                 "webhooks about events and responses. Responsible people only together with “Read members”.")),
+    # Seiten sehen sonst nur, was auch die Person sieht; Dienste lesen mit events:read ohnehin alle diese Termine
+    Scope("events:read:club", "read",
+          Label("Termine des ganzen Vereins zeigen", "Show events of the whole club"),
+          Label("Wer das Plugin nutzen darf, sieht darin auch Termine nicht privater {other}, zu denen die Person "
+                "nicht gehört. Gilt nur, solange das Plugin nicht für alle freigegeben ist.",
+                "People who may use the plugin also see events of non-private {other} they do not belong to. Only "
+                "works while the plugin is not open to everyone."),
+          requires=("events:read",)),
     # Vorschlag nach der Freigabe des Entwurfs (Schnittstellen § 8.1): Anfangsstand für Dienste, die je Person handeln
     Scope("commitments:read", "read",
           Label("Lesen, wer zu- oder abgesagt hat", "Read who responded to events"),
