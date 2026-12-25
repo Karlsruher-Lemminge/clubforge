@@ -70,7 +70,7 @@ class Both:
             elif not before:
                 sent.discard(content)
             if r.status_code == 409 and r.json()["code"] == "record_id_taken" and others:
-                return "rejected", "record_key_used"
+                return "rejected", ("record_key_used", None)
         else:
             r = call(self.client, WHO[who], "GET" if method == "records.get" else "DELETE", self.slug, path,
                      params={"version": p["version"]} if "version" in p else {})
