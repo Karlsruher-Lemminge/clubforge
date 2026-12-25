@@ -185,8 +185,8 @@ function DayColumn({ day, todayKey, now, items, previews, focused }: { day: stri
         past && { opacity: 0.62 },
       ]}
     >
-      {/* Schmale Spalten (Tablet, große Schrift): „+“ rutscht unter den Tag statt über den Rand */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 44 }}>
+      {/* Sehr schmale Spalten (große Schrift): „+“ rutscht unter den Tag statt über den Rand */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', minHeight: 44, marginRight: calm ? 0 : -8 }}>
         {calm ? (
           // Heute ohne Fläche: Ziffer und Wochentag in der Vereinsfarbe wie im Kopf der Liste
           <View style={styles.weekHeadCalm}>
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   day: { flex: 1, minWidth: 0, minHeight: 240, borderWidth: 1, borderRadius: CARD_RADIUS, padding: 8, gap: 8 },
   // Der dickere Rahmen nimmt sich den Platz vom Abstand, sonst wären die Kacheln des Tages schmaler
   dayMarked: { borderWidth: 2, padding: 7 },
-  weekHead: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: 2 },
+  weekHead: { flexDirection: 'row', alignItems: 'baseline', gap: 5, paddingLeft: 2 },
   dayCalm: { flex: 1, minHeight: 320, borderTopWidth: 2, paddingTop: 8, gap: 6 },
   weekHeadCalm: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: 36 },
   weekItem: { minHeight: 44, borderRadius: RADIUS, borderLeftWidth: 5, padding: 8, gap: 3 },

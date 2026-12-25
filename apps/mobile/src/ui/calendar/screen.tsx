@@ -273,7 +273,7 @@ export function CalendarScreen() {
             />
           ) : null}
           {wide || month || !settled || !titleHint.shown ? null : (
-            <View testID="calendar-title-hint" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 720 }}>
+            <View testID="calendar-title-hint" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 720, marginVertical: -10 }}>
               <Text style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{tr('calendar.weekNav.titleHint', { month: header.title })}</Text>
               <IconButton testID="calendar-title-hint-close" icon={X} size={16} label={tr('calendar.hideHint')} onPress={titleHint.done} />
             </View>
