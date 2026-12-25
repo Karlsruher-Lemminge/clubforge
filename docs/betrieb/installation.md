@@ -1,7 +1,7 @@
 # Installation
 
 Es gibt drei Wege, alle führen zum selben Ergebnis. Vorher erledigt sein müssen die [Voraussetzungen](voraussetzungen.md)
-und der [DNS](dns.md)-Teil: Server gemietet, drei Namen zeigen auf seine IP.
+und der [DNS](dns.md)-Teil: Server gemietet, die Namen zeigen auf seine IP.
 
 | Weg | Wann |
 |---|---|

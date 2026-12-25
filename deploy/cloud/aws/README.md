@@ -35,7 +35,7 @@ Gesamt grob 25 bis 35 € im Monat. `t4g.small` (2 GB) reicht für den Bau der W
    tofu output ipv4
    ```
 
-6. **DNS:** A-Einträge für `app.`, `sync.`, `login.` auf die Elastic IP setzen und mit `dig` prüfen
+6. **DNS:** A-Einträge für `app.` und `sync.` (mit Zitadel auch `login.`) auf die Elastic IP setzen und mit `dig` prüfen
    ([DNS](../../../docs/betrieb/dns.md)). Route 53 lässt sich ergänzen, die Vorlage legt keine Einträge an. Dann den Rest anlegen:
    `tofu plan` genau lesen, `tofu apply`. Bricht die Installation trotzdem wegen DNS ab, nach dem Setzen der Einträge
    `ssh ubuntu@<ipv4> sudo /root/clubforge-install.sh`.

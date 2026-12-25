@@ -1,11 +1,11 @@
 # Kopieren nach terraform.tfvars und anpassen. Das Token nicht hier eintragen: export TF_VAR_hcloud_token=…
 app_host       = "app.mein-verein.example"
 sync_host      = "sync.mein-verein.example"
-login_host     = "login.mein-verein.example"
 admin_email    = "admin@mein-verein.example"
 club_name      = "Mein Verein"
 ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 
+# login_host        = "login.mein-verein.example"   # nur mit eigenem Anmeldedienst Zitadel
 # ssh_allowed_cidrs = ["203.0.113.7/32"]
 # server_type       = "cax11"
 # location          = "fsn1"
@@ -26,7 +26,7 @@ ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 # group_one     = "Team"
 # group_other   = "Teams"
 # group_gender  = "n"
-# Erste Admin-Person gleich anlegen (E-Mail = admin_email; Einmalpasswort in /root/clubforge-erste-anmeldung.txt)
+# Erste Admin-Person gleich anlegen (E-Mail = admin_email; Anmelde-Link, mit Zitadel Einmalpasswort, in /root/clubforge-erste-anmeldung.txt)
 # admin_first   = "Vera"
 # admin_last    = "Vorstand"
 

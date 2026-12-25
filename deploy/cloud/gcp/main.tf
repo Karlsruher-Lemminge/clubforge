@@ -5,6 +5,8 @@ provider "google" {
 }
 
 locals {
+  # Adressen mit DNS-Eintrag; login_host ist leer, wenn Zitadel nicht dabei ist
+  hosts = compact([var.app_host, var.sync_host, var.login_host])
   brand_args = { for k, v in {
     "--short-name"   = var.short_name
     "--logo"         = var.logo

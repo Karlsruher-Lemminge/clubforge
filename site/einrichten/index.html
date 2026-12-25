@@ -161,7 +161,7 @@
       <div class="field"><label for="ssh_key">Öffentlicher SSH-Schlüssel</label><input id="ssh_key" spellcheck="false" autocomplete="off" placeholder="ssh-ed25519 AAAA… name@rechner"><small class="field-err" id="ssh_key_err"></small></div>
       <div class="cols2">
         <div class="field"><label for="ssh_cidrs">SSH nur von (leer = überall)</label><input id="ssh_cidrs" spellcheck="false" placeholder="203.0.113.7/32"><small class="field-err" id="ssh_cidrs_err"></small></div>
-        <div class="field"><label for="dns_zone">Zone in Hetzner DNS (nur mit Zitadel)</label><input id="dns_zone" spellcheck="false" placeholder="mein-verein.example"><small class="field-err" id="dns_zone_err"></small></div>
+        <div class="field"><label for="dns_zone">Zone in Hetzner DNS (optional)</label><input id="dns_zone" spellcheck="false" placeholder="mein-verein.example"><small class="field-err" id="dns_zone_err"></small></div>
       </div>
     </div>
   </fieldset>
@@ -257,7 +257,7 @@ $(tofu output -raw installationsprotokoll)    <span class="c"># Fortschritt bis 
     <nav class="foot" id="seiten" aria-label="Alle Seiten">
       <div><p class="foot-h">Kennenlernen</p><ul><li><a href="../">Übersicht</a></li><li><a href="../#tour">Ansehen</a></li><li><a href="../#funktionen">Funktionen</a></li><li><a href="../#stand">Stand</a></li></ul></div>
       <div><p class="foot-h">Entscheiden</p><ul><li><a href="../fragen/">Fragen</a></li><li><a href="../umstieg/">Umstieg</a></li><li><a href="../vergleich/">Vergleich</a></li><li><a href="../datenschutz-hilfe/">Datenschutz-Hilfen</a></li></ul></div>
-      <div><p class="foot-h">Betreiben</p><ul><li><a href="../#anfangen">Loslegen</a></li><li><a href="../betrieb/">Betrieb</a></li><li><a href="../anleitung/">Anleitung</a></li><li><a href="../einrichten/" aria-current="page">Assistent</a></li><li><a href="../versionen/">Versionen</a></li><li><span data-repo="" data-label="Quellcode">Quellcode folgt</span></li></ul></div>
+      <div><p class="foot-h">Betreiben</p><ul><li><a href="../#anfangen">Loslegen</a></li><li><a href="../betrieb/">Betrieb</a></li><li><a href="../anleitung/">Anleitung</a></li><li><a href="../einrichten/" aria-current="page">Assistent</a></li><li><a href="../programme/">Programme und Plugins</a></li><li><a href="../versionen/">Versionen</a></li><li><span data-repo="" data-label="Quellcode">Quellcode folgt</span></li></ul></div>
       <div><p class="foot-h">Für Mitglieder</p><ul><li><a href="../join/">Einladungsseite</a></li><li><a href="../konto-loeschen/">Konto löschen</a></li></ul></div>
     </nav>
     <span class="foot-meta">clubforge · AGPL-3.0-or-later</span>

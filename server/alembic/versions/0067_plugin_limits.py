@@ -9,13 +9,13 @@ es gibt nur Plätze frei.
 Nur neue Funktionen: Ein älterer Server läuft damit weiter.
 
 Revision ID: 0067
-Revises: 0062
+Revises: 0068
 """
 
 from alembic import op
 
 revision = "0067"
-down_revision = "0062"
+down_revision = "0068"
 branch_labels = None
 depends_on = None
 

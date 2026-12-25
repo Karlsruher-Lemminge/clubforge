@@ -23,12 +23,16 @@ describe('Mitgliederquelle', () => {
       id: 'r', source: 'easyverein', dry_run: false, trigger: 'schedule', status: 'ok', stats: {}, error: null,
       created_at: '2026-10-15T11:58:00Z', started_at: null, finished_at: '2026-10-15T12:00:00Z', can_apply: false, ...over,
     });
-    expect(sourceStatus({ kind: 'none', enabled: false, runs: [], open_conflicts: 0 })).toBe('Nicht eingerichtet: Mitglieder werden von Hand angelegt');
-    expect(sourceStatus({ kind: 'easyverein', enabled: false, runs: [run({ dry_run: true })], open_conflicts: 0 })).toBe('easyVerein, nicht eingeschaltet · noch kein Abgleich');
-    expect(sourceStatus({ kind: 'easyverein', enabled: true, runs: [run({ status: 'running' }), run({})], open_conflicts: 2 })).toBe(
+    const config = { departments: {} };
+    expect(sourceStatus({ kind: 'none', enabled: false, config, runs: [], open_conflicts: 0 })).toBe('Nicht eingerichtet: Mitglieder werden von Hand angelegt');
+    expect(sourceStatus({ kind: 'easyverein', enabled: false, config, runs: [run({ dry_run: true })], open_conflicts: 0 })).toBe('easyVerein, nicht eingeschaltet · noch kein Abgleich');
+    expect(sourceStatus({ kind: 'easyverein', enabled: true, config: { departments: {}, interval_hours: 1 }, runs: [run({ status: 'running' }), run({})], open_conflicts: 2 })).toBe(
       'easyVerein, stündlich · letzter Abgleich Do., 15.10., 14:00 Uhr · 2 offene Konflikte',
     );
-    expect(sourceStatus({ kind: 'csv', enabled: false, runs: [run({ source: 'csv', status: 'failed' })], open_conflicts: 1 })).toBe(
+    const easy = { kind: 'easyverein' as const, enabled: true, runs: [] as SyncRun[], open_conflicts: 0 };
+    expect(sourceStatus({ ...easy, config })).toBe('easyVerein, täglich · noch kein Abgleich');
+    expect(sourceStatus({ ...easy, config: { departments: {}, interval_hours: 6 } }, 'en')).toBe('easyVerein, every 6 hours · no sync yet');
+    expect(sourceStatus({ kind: 'csv', enabled: false, config, runs: [run({ source: 'csv', status: 'failed' })], open_conflicts: 1 })).toBe(
       'CSV-Datei · letzter Abgleich Do., 15.10., 14:00 Uhr (fehlgeschlagen) · 1 offener Konflikt',
     );
   });

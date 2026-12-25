@@ -45,7 +45,7 @@ AMD-Cloud: dort einen AMD-Typ nehmen, nicht `cax11` (`server_type`).
    tofu output ipv4
    ```
 
-   Danach die A-Einträge für `app.`, `sync.`, `login.` auf diese IP setzen (oder `dns_zone` setzen, dann legt Schritt 7 sie an)
+   Danach die A-Einträge für `app.` und `sync.` (mit Zitadel auch `login.`) auf diese IP setzen (oder `dns_zone` setzen, dann legt Schritt 7 sie an)
    und mit `dig +short app.mein-verein.example` prüfen ([DNS](../../../docs/betrieb/dns.md)).
 
 7. **Den Rest anlegen**:

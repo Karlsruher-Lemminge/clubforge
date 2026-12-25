@@ -60,11 +60,21 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   hinterlegt) und kein anderer nutzbarer Weg bleibt.
 
 ### Behoben
+- **Termine mit verdeckter Teilnehmerliste:** Wer bearbeiten darf, ohne selbst verantwortlich zu sein, konnte einen Termin oder
+  eine ganze Serie löschen, obwohl schon jemand zugesagt hatte. Alles verschwand ohne Absage und ohne Mitteilung. Jetzt verlangt
+  clubforge auch hier eine Absage, und alle mit Zusage erfahren davon. Beim Kürzen einer Serie wird ein Termin mit Zusagen
+  abgesagt; bisher scheiterte das Speichern.
+- **Serien:** Ein einzeln gelöschter Termin bleibt gelöscht. Bisher erschien er spätestens nach einer Stunde wieder. Termine, die
+  so zurückgekommen sind, bitte einmal erneut löschen.
 - **Ich:** Ein schneller Tipp direkt nach dem Öffnen konnte verloren gehen, weil die eigenen Gruppen erst danach erschienen und
   die Zeilen nach unten schoben. Die Seite erscheint jetzt erst, wenn Gruppen und Menü geladen sind.
   Die Zeile „Plugins“ steht jetzt am Ende der Einstellungen, das Kalender-Abo ganz unten; beide verschieben nichts mehr.
 - **Abmelden** funktioniert auch, wenn die Datenbank auf dem Gerät nicht mehr antwortet. Die App fragt dann nach, weil sie
   nicht weiß, ob noch etwas zu senden ist.
+- **Mitgliederquelle:** Die Übersicht der Verwaltung nennt den eingestellten Takt. Bisher stand dort immer „stündlich“, auch bei
+  täglichem Abgleich.
+- **OpenTofu-Vorlagen** (Hetzner, AWS, Google Cloud): `login_host` ist nur noch mit Zitadel nötig. Bisher war die Angabe Pflicht,
+  und leer legte die Vorlage für Hetzner mit `dns_zone` einen DNS-Eintrag ohne Namen an.
 - **Kalender-Abo:** Ganztägige Termine stehen im abonnierten Kalender als ganze Tage, bisher als Termin mit Uhrzeit.
 - `deploy/check.sh` meldete nach dem Einspielen eines Backups „in Ordnung“, während der Sync-Dienst seinen Speicher noch
   aufbaute und Geräte nicht abgleichen konnten. Jetzt ist das ein Fehler, und mit `--wait` wartet die Prüfung darauf.

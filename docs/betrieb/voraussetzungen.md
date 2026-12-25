@@ -4,11 +4,11 @@
 
 | Voraussetzung | Details |
 |---|---|
-| **Server** | Linux, Debian 12 oder 13 oder Ubuntu 24.04. x86_64 oder arm64. **Mindestens 2 vCPU und 4 GB RAM**, 40 GB Platte. Der Server baut nichts, die Datenbank, Zitadel und PowerSync brauchen aber ihren Platz. |
+| **Server** | Linux, Debian 12 oder 13 oder Ubuntu 24.04. x86_64 oder arm64. **Mindestens 2 vCPU und 4 GB RAM**, 40 GB Platte. Der Server baut nichts, die Datenbank und PowerSync brauchen aber ihren Platz. |
 | **Öffentliche IPv4-Adresse** | Fest (nicht wechselnd). IPv6 ist möglich, siehe [DNS](dns.md#ipv6). |
-| **Domain** | Ihr müsst drei Einträge setzen können (z. B. `app.`, `sync.`, `login.` unter der Vereins-Domain). |
+| **Domain** | Ihr müsst zwei Einträge setzen können (z. B. `app.` und `sync.` unter der Vereins-Domain), mit Zitadel einen dritten (`login.`). |
 | **Offene Ports** | 22 (SSH, am besten nur von eurer Adresse), **80** und **443** aus dem Internet. Port 80 braucht Let's Encrypt zur Prüfung, auch wenn danach alles über 443 läuft. |
-| **Mail-Zugang (SMTP)** | Optional, aber empfohlen: ohne ihn gibt es keine E-Mail-Benachrichtigungen. Siehe [Mail](mail.md). |
+| **Mail-Zugang (SMTP)** | Nötig für die Anmeldung per Link aus der Mail und für E-Mail-Benachrichtigungen. Ohne ihn kommen Mitglieder nur über Google, Microsoft, einen eigenen Anbieter oder Zitadel hinein. Siehe [Mail](mail.md). |
 | **Speicher für Backups** | Optional: S3-kompatibler Objektspeicher (Hetzner, AWS, Google) für Kopien außerhalb des Servers. Ohne ihn liegen Backups nur auf dem Server selbst. |
 | **Object Storage für Anhänge** | Optional: S3-kompatibler Speicher (Hetzner, AWS, Google) für Fotos, Dokumente und GPX-Strecken. Ohne ihn läuft alles, nur ohne Anhänge. Eigener Bucket, getrennt von den Backups. Siehe [Anhänge](anhaenge.md). |
 | **Platz für Karten** | Optional: Die Kartenkacheln der Region liegen auf dem Server (etwa 1 GB für Baden-Württemberg, 7,4 GB für Deutschland). Ohne sie zeigt die App Strecken als Linie ohne Karte. Siehe [Karten](karten.md). |
@@ -16,7 +16,7 @@
 | **Google Workspace** | Optional: nur, wenn Termine automatisch in Google-Kalender des Vereins sollen. Siehe [Google-Kalender](google-kalender.md). |
 | **Zugang zur Image-Registry** | Docker Hub (`docker.io/clubforgeapp/clubforge`) oder GHCR (`ghcr.io/karlsruher-lemminge/clubforge`) müssen vom Server erreichbar sein. Die Images sind öffentlich, ein Konto braucht es nicht. |
 | **Passwortmanager** | Für den Backup-Schlüssel und die `.env`, mit Zugriff für **zwei** Personen. |
-| **Zeit** | Etwa 1 Stunde, davon einige Minuten Wartezeit beim ersten Start (Image laden, Zertifikat, Zitadel). |
+| **Zeit** | Etwa 1 Stunde, davon einige Minuten Wartezeit beim ersten Start (Image laden, Zertifikat). |
 
 Auf eurem Rechner: ein SSH-Client. Für die Vorlagen unter `deploy/cloud/` zusätzlich [OpenTofu](https://opentofu.org/)
 oder Terraform.
@@ -64,7 +64,7 @@ Mit Karten für Deutschland reicht die 40-GB-Platte weiterhin (ein frischer Serv
 
 ## Bevor es losgeht: Entscheidungen
 
-- **Namen** festlegen (`app.`, `sync.`, `login.`). Später nicht änderbar.
+- **Namen** festlegen (`app.`, `sync.`, mit Zitadel `login.`). Ein späterer Wechsel meldet alle Geräte ab ([DNS](dns.md#namen-später-ändern)).
 - **Wer** verwaltet den Server (SSH-Zugang), **wer** hat den Backup-Schlüssel (zwei Personen)?
 - **Standort** in der EU wählen (Datenschutz, siehe [Datenschutz](datenschutz.md)). Hetzner hat auch Standorte in den USA und in Singapur (nur AMD-Cloud, ohne CAX11 und ohne Object Storage); für den Datenschutz bleiben die EU-Standorte die Empfehlung.
-- **Mail**: Welches Postfach bzw. welcher Dienst versendet die Benachrichtigungen?
+- **Mail**: Welches Postfach bzw. welcher Dienst versendet Anmelde-Links und Benachrichtigungen?

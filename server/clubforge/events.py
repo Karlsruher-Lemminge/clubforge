@@ -301,9 +301,7 @@ def existing(conn: Connection, event_id: UUID) -> list[Existing]:
     rows = conn.execute(text("""
         SELECT o.id, o.original_local_date, o.start_at, o.end_at, o.start_overridden,
                o.cancelled_at IS NOT NULL AS cancelled, o.cancel_reason,
-               EXISTS (SELECT 1 FROM commitment c WHERE c.occurrence_id = o.id)
-                 OR EXISTS (SELECT 1 FROM ride r WHERE r.occurrence_id = o.id)
-                 OR cf_occurrence_has_attendance(o.id) AS deps
+               cf_occurrence_has_deps(o.id) AS deps  -- am RLS vorbei: Nicht jede:r sieht hier die Zusagen
         FROM occurrence o WHERE o.event_id = :e ORDER BY o.original_local_date"""), {"e": event_id}).all()
     return [Existing(r.id, r.original_local_date, r.start_at, r.end_at, r.start_overridden, r.deps, r.cancelled,
                      r.cancel_reason) for r in rows]
@@ -346,9 +344,19 @@ def apply_plan(conn: Connection, event_id: UUID, plan: Plan, actor: UUID | None)
               "first_occurrence_id": str(stable("occurrence", event_id, first.original_local_date))})
 
 
+def _reconcile(conn: Connection, event_id: UUID, rule: Rule, current: list[Existing], today: date) -> Plan:
+    """Soll/Ist-Abgleich ohne die einzeln gelöschten Termine, die sonst der nächste Lauf wieder anlegte"""
+    plan = reconcile(rule, current, today)
+    if plan.insert:
+        gone = set(conn.execute(text("SELECT unnest(removed_dates) FROM event WHERE id = :e"),
+                                {"e": event_id}).scalars())
+        plan.insert = [o for o in plan.insert if o.original_local_date not in gone]
+    return plan
+
+
 def materialize(conn: Connection, event_id: UUID, actor: UUID | None = None, today: date | None = None) -> Plan:
     ev = _event(conn, event_id)
-    plan = reconcile(_rule_of(ev), existing(conn, event_id), today or berlin_today())
+    plan = _reconcile(conn, event_id, _rule_of(ev), existing(conn, event_id), today or berlin_today())
     apply_plan(conn, event_id, plan, actor)
     return plan
 
@@ -462,11 +470,12 @@ def _plans_for_update(conn: Connection, ev, cmd: EventUpdate, today: date) -> tu
         if at <= max(first, today):
             at = None  # ab dem ersten künftigen Termin: entspricht „alle“
     if at is None:
-        return "all", [(ev.id, reconcile(cmd.fields.rule(), current, today))]
+        return "all", [(ev.id, _reconcile(conn, ev.id, cmd.fields.rule(), current, today))]
     old, new = split_rules(_rule_of(ev), at, cmd.fields.rule())
     return "split", [
-        (ev.id, reconcile(old, [e for e in current if e.original_local_date < at], today)),
-        (stable("event-split", ev.id, at), reconcile(new, [e for e in current if e.original_local_date >= at], today)),
+        (ev.id, _reconcile(conn, ev.id, old, [e for e in current if e.original_local_date < at], today)),
+        (stable("event-split", ev.id, at),
+         _reconcile(conn, ev.id, new, [e for e in current if e.original_local_date >= at], today)),
     ]
 
 
@@ -539,6 +548,8 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
                  {"n": new_id, "e": ev.id, "at": at})
     conn.execute(text("UPDATE event SET until_local = :u, generation = generation + 1, updated_at = now() WHERE id = :e"),  # noqa: E501
                  {"u": old_rule.until_local, "e": ev.id})
+    conn.execute(text("""UPDATE event n SET removed_dates = o.removed_dates FROM event o
+                         WHERE n.id = :n AND o.id = :e AND o.removed_dates <> '{}'"""), {"n": new_id, "e": ev.id})
     p_old = materialize(conn, ev.id, actor, today)
     p_new = materialize(conn, new_id, actor, today)
     emit(conn, "EventSplit", "event", ev.id, actor, {"new_event_id": str(new_id), "at": at.isoformat()})
@@ -639,11 +650,13 @@ def occurrence_delete(conn: Connection, actor: UUID, cmd: OccurrenceRef) -> dict
     occ = _occurrence(conn, cmd.occurrence_id, lock=True)
     if not can_edit_occurrence(conn, actor, _event(conn, occ.event_id), occ.id):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht löschen")
-    if conn.execute(text("""SELECT 1 FROM commitment WHERE occurrence_id = :o
-                            UNION ALL SELECT 1 FROM ride WHERE occurrence_id = :o LIMIT 1"""), {"o": occ.id}).first():
-        raise Problem(409, "has_dependencies", "Es gibt schon Zusagen oder Mitfahrten – stattdessen absagen")
     if conn.execute(text("SELECT cf_occurrence_has_attendance(:o)"), {"o": occ.id}).scalar():
         raise Problem(409, "has_dependencies", "Anwesenheit ist schon eingetragen – stattdessen absagen")
+    if conn.execute(text("SELECT cf_occurrence_has_deps(:o)"), {"o": occ.id}).scalar():
+        raise Problem(409, "has_dependencies", "Es gibt schon Zusagen oder Mitfahrten – stattdessen absagen")
+    # Vor dem Löschen: Wer nur für diesen Termin verantwortlich ist, sieht das Event danach vielleicht nicht mehr (RLS)
+    conn.execute(text("UPDATE event SET removed_dates = removed_dates || CAST(:d AS date) WHERE id = :e"),
+                 {"d": occ.original_local_date, "e": occ.event_id})
     conn.execute(text("DELETE FROM occurrence_stats WHERE id = :o"), {"o": occ.id})
     conn.execute(text("DELETE FROM occurrence WHERE id = :o"), {"o": occ.id})
     emit(conn, "OccurrenceDeleted", "occurrence", occ.id, actor, {"event_id": str(occ.event_id)})
