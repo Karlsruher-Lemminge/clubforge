@@ -1507,9 +1507,16 @@ async function load() {
 async function tidy() {
   const open = new Map(bookings.map((b) => [b.id, b]));
   let changed = false;
-  for (const t of manage ? taken : taken.filter((x) => x.mine)) {
-    if (open.delete(t.data.buchung)) continue;
-    await remove('belegung', t.id); // Buchung gelöscht, oder diese Belegung gibt es doppelt
+  // Älteste zuerst: Von zwei gleichen bleibt die ursprüngliche
+  for (const t of (manage ? taken : taken.filter((x) => x.mine)).sort(byAge)) {
+    const b = open.get(t.data.buchung);
+    // Die `id` der Buchung lesen alle, also kann jeder sie in eine eigene Belegung schreiben. Es zählt nur die von
+    // derselben Person für denselben Tag, sonst verdrängt eine falsche die echte
+    if (b && b.author === t.author && b.data.tag === t.data.tag) {
+      open.delete(b.id);
+      continue;
+    }
+    await remove('belegung', t.id); // Buchung gelöscht, falsch oder doppelt
     changed = true;
   }
   if (manage) return changed;
@@ -1520,7 +1527,8 @@ async function tidy() {
   return changed;
 }
 
-const on = (tag) => taken.filter((t) => t.data.tag === tag).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+const byAge = (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
+const on = (tag) => taken.filter((t) => t.data.tag === tag).sort(byAge);
 
 async function cancel(id) {
   await remove('buchungen', id); // zuerst die maßgebliche, load() räumt die Belegung weg
@@ -1597,6 +1605,8 @@ run(async () => {
 
 - **Reihenfolge:** Beim Buchen erst die Buchung, dann die Belegung, beim Stornieren ebenso. Bricht es dazwischen ab, stimmt nur die Belegung nicht. `tidy()` bringt sie in
   Ordnung, sobald die Person oder der Zeugwart die Seite wieder öffnet.
+- **Nichts glauben, was andere schreiben dürfen:** Die `id` einer Buchung steht in der Belegung, die alle lesen. `tidy()` prüft deshalb auch Person (`author`) und Tag. Sonst könnte jemand mit
+  einer fremden `id` eine zweite Belegung anlegen, und beim Aufräumen verschwände die echte.
 - **Warum die Belegung scheitern kann:** Schreibsperre und unbestätigte Verhaltensregeln prüft clubforge nur, wo andere mitlesen, also erst beim zweiten Schritt. Dann nimmt die
   Seite die Buchung zurück. Löschen geht auch mit Schreibsperre.
 - **Aufräumen:** Vergangene Buchungen bleiben liegen, bis jemand sie löscht. Dafür gibt es auf der Seite „Alle Buchungen“ den Knopf **Vergangene löschen**. Lösche regelmäßig:
@@ -1648,7 +1658,7 @@ Diese Ereignisse bekommt jeder Dienst, auch wenn das Manifest sie nicht nennt un
 | `ConsentRevoked`, `kind` ist `actions` | die Kennung aus Knöpfen und Formularen nicht mehr benutzen |
 | `ConsentRevoked` mit `scope` | nur dieses eine Recht nicht mehr nutzen |
 | `ExtensionDeleted` | deine Kopie des Datensatzes `record_id` löschen |
-| `PluginUninstalled` | alles löschen |
+| `PluginUninstalled` | alles löschen und Tokens von vorher nicht mehr annehmen |
 
 Die [Vorlage `dienst`](../../plugins/vorlagen/dienst/dienst.py) setzt das in `handle()` um. Was leicht schiefgeht:
 
@@ -1662,8 +1672,12 @@ Die [Vorlage `dienst`](../../plugins/vorlagen/dienst/dienst.py) setzt das in `ha
   sofort wieder zustimmt, kann deshalb erst nach fünf Sekunden mit einem neuen Token speichern.
 - **Ein verspäteter Widerruf** kann eintreffen, wenn die Person längst wieder zugestimmt hat. Speichere zu jedem Eintrag das `iat` des Tokens und lösche nur, was nicht jünger ist als
   `occurred_at` plus dieselben fünf Sekunden. Vergleiche nicht mit deiner eigenen Uhr: `iat` und `occurred_at` stammen beide von clubforge, deine geht vielleicht anders.
+- **Auch nach `PluginUninstalled`** gelten Tokens noch bis zu fünf Minuten. Merke dir den Zeitpunkt (wieder plus fünf Sekunden) für alle Personen. Wer nur löscht, auch die Merker, bekommt aus einer
+  offenen Seite sofort wieder Daten, und niemand fordert dich mehr auf, sie zu löschen.
+- **Speicherst du das `iat` erst seit einem Update?** Dann ergänze die Spalte beim Start und trag bei alten Einträgen 0 ein. Ohne Wert (`NULL`) fände der Vergleich sie nie, und ein Widerruf
+  ließe sie stehen.
 
-Beides macht die Vorlage in `write_note()` und `forget()`.
+Das alles macht die Vorlage in `write_note()`, `forget()`, `forget_everyone()` und `update_database()`.
 
 ## Auf der Seite: „Meine Daten löschen“
 
@@ -2272,6 +2286,13 @@ import { useTheme } from './farben.js';
 const $ = (id) => document.getElementById(id);
 const collection = 'kuchen';
 let bridge;
+let key = crypto.randomUUID(); // für den nächsten neuen Eintrag
+
+function message(e) {
+  if (e.code === 'consent_denied') return 'Ohne deine Zustimmung geht das nicht.';
+  if (e.details?.problem === 'record_key_used') return 'Dein erster Versuch war schon gespeichert und steht in der Liste.';
+  return `Das hat nicht geklappt (${e.details?.problem ?? e.code ?? e.message}).`;
+}
 
 async function run(action) {
   $('meldung').textContent = '';
@@ -2279,7 +2300,7 @@ async function run(action) {
     await action();
   } catch (e) {
     console.error(e);
-    $('meldung').textContent = e.code === 'consent_denied' ? 'Ohne deine Zustimmung geht das nicht.' : `Das hat nicht geklappt (${e.details?.problem ?? e.code ?? e.message}).`;
+    $('meldung').textContent = message(e);
   }
 }
 
@@ -2310,6 +2331,22 @@ async function load() {
   );
 }
 
+/** Legt an, auch bei einer Wiederholung nur einmal: `key` bleibt, bis gespeichert ist */
+async function create(data) {
+  const put = (more) => bridge.call('records.put', { collection, owner: { type: 'club' }, data, ...more });
+  try {
+    await put({ key });
+  } catch (e) {
+    if (e.code === 'invalid_params') await put({}); // ältere App oder älteres clubforge: kennt `key` noch nicht
+    else if (e.details?.problem === 'record_key_used') {
+      key = crypto.randomUUID(); // der erste Versuch kam an, danach wurde der Text geändert
+      await load();
+      throw e;
+    } else if (e.details?.problem !== 'record_id_taken') throw e; // `record_id_taken`: ist schon angelegt
+  }
+  key = crypto.randomUUID();
+}
+
 $('weiter').onclick = () => run(async () => {
   const input = $('formular').elements.name;
   input.value = await ownName();
@@ -2322,7 +2359,7 @@ $('formular').addEventListener('submit', (e) => {
   e.preventDefault();
   run(async () => {
     const { kuchen, name } = Object.fromEntries(new FormData(e.target));
-    await bridge.call('records.put', { collection, owner: { type: 'club' }, data: { kuchen, name } });
+    await create({ kuchen, name });
     e.target.elements.kuchen.value = '';
     await load();
   });

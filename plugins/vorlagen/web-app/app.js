@@ -5,6 +5,7 @@ const COLLECTION = 'eintraege'; // wie im Manifest unter "collections"
 const $ = (id) => document.getElementById(id);
 let bridge;
 let cursor = null;
+let key = crypto.randomUUID(); // für den nächsten neuen Eintrag
 
 /** Was die Person bei einem Fehler liest. Die Codes stehen in docs/plugins/fehlersuche.md. */
 const MESSAGES = {
@@ -16,6 +17,7 @@ const MESSAGES = {
 };
 function message(e) {
   if (e.details?.problem === 'blocked_word') return 'Der Text enthält ein Wort, das hier nicht erlaubt ist.';
+  if (e.details?.problem === 'record_key_used') return 'Dein erster Versuch war schon gespeichert und steht in der Liste.';
   return MESSAGES[e.code] ?? `Das hat nicht geklappt (${e.details?.problem ?? e.code ?? e.message}).`;
 }
 
@@ -63,12 +65,28 @@ async function load(more = false) {
   $('meine').hidden = !page.records.some((r) => r.mine === null);
 }
 
+/** Legt an, auch bei einer Wiederholung nur einmal: `key` bleibt, bis gespeichert ist */
+async function create(data) {
+  const put = (more) => bridge.call('records.put', { collection: COLLECTION, owner: { type: 'club' }, data, ...more });
+  try {
+    await put({ key });
+  } catch (e) {
+    if (e.code === 'invalid_params') await put({}); // ältere App oder älteres clubforge: kennt `key` noch nicht
+    else if (e.details?.problem === 'record_key_used') {
+      key = crypto.randomUUID(); // der erste Versuch kam an, danach wurde der Text geändert
+      await load();
+      throw e;
+    } else if (e.details?.problem !== 'record_id_taken') throw e; // `record_id_taken`: ist schon angelegt
+  }
+  key = crypto.randomUUID();
+}
+
 $('neu').addEventListener('submit', (e) => {
   e.preventDefault();
   const form = e.target;
   run(async () => {
     const { titel, text } = Object.fromEntries(new FormData(form));
-    await bridge.call('records.put', { collection: COLLECTION, owner: { type: 'club' }, data: text ? { titel, text } : { titel } });
+    await create(text ? { titel, text } : { titel });
     form.reset();
     await bridge.call('ui.toast', { text: 'Eingetragen', kind: 'success' });
     await load();
