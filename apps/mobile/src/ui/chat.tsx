@@ -184,12 +184,12 @@ export function DateSquare({ iso, size = 48, onNavy }: { iso: string; size?: num
 }
 
 /** `conversationId` fehlt kurz nach dem Beitritt, bis der Kanal über den Sync ankommt. `focusId`: Nachricht, zu der die
- * Liste springt (Treffer der Suche). */
-export function Chat({ conversationId, occurrenceId, rideId, newsPostId, focusId }: { conversationId: string | null; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string }) {
+ * Liste springt (Treffer der Suche). `resting`: nur gezeigt, nicht geöffnet (Chats am Rechner); dann gilt nichts als gelesen. */
+export function Chat({ conversationId, occurrenceId, rideId, newsPostId, focusId, resting }: { conversationId: string | null; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string; resting?: boolean }) {
   const C = useAllTerms().channel;
   const { t: tr } = useI18n();
   return conversationId ? (
-    <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} focusId={focusId} />
+    <ChatView conversationId={conversationId} occurrenceId={occurrenceId} rideId={rideId} newsPostId={newsPostId} focusId={focusId} resting={resting} />
   ) : (
     <Loading label={tr('chat.loadingChannel', { channel: C.one })} />
   );
@@ -206,7 +206,7 @@ const JUMP_AFTER = 10;
 /** Höchstens so viele Anfragen, um eine ältere Nachricht zu erreichen (je bis zu 500 Nachrichten, chats.UNTIL_MAX) */
 const JUMP_PAGES = 6;
 
-function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: linkedId }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string }) {
+function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: linkedId, resting }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string; resting?: boolean }) {
   const t = useTheme();
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
@@ -349,7 +349,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const unreadFromOthers = !!conv && local.some((m) => m.author_id !== me && m.created_at > (conv.last_read_at ?? ''));
   useEffect(() => {
     // erst, wenn der Lesestand beim Öffnen festgehalten ist (sonst verschwindet die Markierung „Neu“ sofort)
-    if (!conv || !latest || !unreadFromOthers || !atBottom.current) return;
+    // und nie, solange sie nur gezeigt wird: Gelesen ist erst, was jemand geöffnet oder angefasst hat
+    if (resting || !conv || !latest || !unreadFromOthers || !atBottom.current) return;
     if (!markedOnce.current) {
       markedOnce.current = true;
       void markRead(db, me, conversationId);
@@ -360,7 +361,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       pendingRead.current = null;
       void markRead(db, me, conversationId);
     }, READ_DELAY_MS);
-  }, [db, me, conversationId, conv?.id, latest?.id, unreadFromOthers]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [db, me, conversationId, conv?.id, latest?.id, unreadFromOthers, resting]); // eslint-disable-line react-hooks/exhaustive-deps
   // Beim Verlassen nachholen, was noch aussteht
   useEffect(
     () => () => {

@@ -125,7 +125,8 @@ for (const width of [390, 900])
   test(`${width} px: Termin als ganze Seite`, async ({ browser }) => {
     const { ctx, page } = await openApp(browser, 'mia', { width, height: 800 });
     await page.goto('/kalender');
-    await page.getByTestId('mode-list').click();
+    // Am Handy ist die Liste die Startansicht
+    if (width >= 600) await page.getByTestId('mode-list').click();
     await expect(page.getByTestId('split-list')).toHaveCount(0);
     await page.locator('[data-testid^="occ-"][role="button"]').first().click();
     await expect(page.getByTestId('occurrence')).toBeVisible();

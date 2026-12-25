@@ -1,0 +1,46 @@
+/**
+ * Chat-Liste (Entwurf 0.8.3): Ungelesenes als eigener Abschnitt oben, und am Rechner die Unterhaltung, die sich beim Öffnen
+ * der Chats von selbst zeigt.
+ */
+
+export interface ChatPlaces {
+  unread: string[];
+  read: string[];
+}
+
+interface ChatPlaceRow {
+  id: string;
+  unread: number;
+}
+
+/**
+ * Welche Unterhaltung in welchem Abschnitt an welcher Stelle steht; `rows` in der Reihenfolge der Abfrage (neueste zuerst).
+ *
+ * Ohne `hold` zählt nur der aktuelle Stand. Mit `hold` (rechts steht eine Unterhaltung) bleibt alles an seinem Platz, auch
+ * was inzwischen gelesen ist: Die Liste soll nicht unter dem Zeiger wegspringen. Nur was neu dazukommt oder neu ungelesen
+ * ist, steht oben in seinem Abschnitt. `reading`, die gerade gelesene Unterhaltung, rückt auch mit neuen Nachrichten nicht.
+ */
+export function placeChats(prev: ChatPlaces | null, rows: readonly ChatPlaceRow[], hold: boolean, reading: string | null = null): ChatPlaces {
+  const split = (list: readonly ChatPlaceRow[]): ChatPlaces => ({
+    unread: list.filter((r) => r.unread > 0).map((r) => r.id),
+    read: list.filter((r) => r.unread <= 0).map((r) => r.id),
+  });
+  if (!prev || !hold) return split(rows);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const unread = prev.unread.filter((id) => byId.has(id));
+  const read = prev.read.filter((id) => byId.has(id) && (id === reading || byId.get(id)!.unread <= 0));
+  const placed = new Set([...unread, ...read]);
+  const fresh = split(rows.filter((r) => !placed.has(r.id)));
+  return { unread: [...fresh.unread, ...unread], read: [...fresh.read, ...read] };
+}
+
+/**
+ * Zuletzt gelesene Unterhaltung: die in dieser Sitzung zuletzt geöffnete, sonst die mit dem jüngsten Lesestand (Zeit der
+ * letzten gelesenen Nachricht). `null`, wenn noch nichts gelesen ist.
+ */
+export function lastReadChat(rows: readonly { id: string; last_read_at: string | null }[], opened: string | null = null): string | null {
+  if (opened && rows.some((r) => r.id === opened)) return opened;
+  let best: { id: string; last_read_at: string | null } | null = null;
+  for (const r of rows) if (r.last_read_at && (!best || r.last_read_at > best.last_read_at!)) best = r;
+  return best?.id ?? null;
+}

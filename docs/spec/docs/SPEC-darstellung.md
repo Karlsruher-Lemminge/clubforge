@@ -46,10 +46,18 @@ Es gibt weiterhin nur eine App und ein Server-Image.
 - Kalender: Karte „Dein nächster Start“, Wochenleiste, Liste nach Tagen; Termin anlegen mit Vorlagen aus den
   **eigenen** früheren Terminen; Neuer Chat mit den Personen, mit denen man am häufigsten schreibt.
 - Wochenwechsel (Entwurf „Wochenwechsel“): Die Wochenleiste lässt sich wischen (und mit Pfeilen blättern), Grenzen wie
-  das Sync-Fenster (−30 Tage … +12 Monate). „Monat KW“ öffnet ein Blatt zum Springen mit Abkürzungen, „Heute“ erscheint
-  nur abseits der laufenden Woche. Ein Tipp auf einen Tag scrollt die Liste dorthin statt zu filtern; Tage der Woche
-  ohne Termin stehen als „Nichts geplant“ da. Am Desktop: Zeitraum als Titel mit KW, Pfeile und „Heute“ als Gruppe,
-  Monatsblatt mit wählbaren Wochen, ← → und T, Wischen mit zwei Fingern.
+  das Sync-Fenster (−30 Tage … +12 Monate). Am Handy steht der Monat mit der KW als Seitentitel und öffnet die
+  Monatsansicht (§ 1.2), in der Liste ab Tablet öffnet „Monat KW“ ein Blatt zum Springen mit Abkürzungen; „Heute“
+  erscheint nur abseits der laufenden Woche. Ein Tipp auf einen Tag scrollt die Liste dorthin statt zu filtern. Tage ohne
+  Eintrag entfallen, nur ein angetippter leerer Tag steht als „Nichts geplant“ da. Woche am Desktop: Zeitraum als
+  Seitentitel mit KW, Pfeile und „Heute“ als Gruppe, Monatsblatt mit wählbaren Wochen aus dem Titel, ← → und T, Wischen
+  mit zwei Fingern.
+- Zeile eines Termins: Beginn, Titel, eine Zeile mit Gruppe und Zusagen, rechts die eigene Antwort in Worten; ohne Antwort
+  „Antworten“, solange es noch geht. Vorschauen anderer Gruppen stehen nach der Uhrzeit dazwischen. Der Hinweis zu den
+  Gruppen und der Schalter für Vorschauen stehen in jeder Ansicht unter den Terminen, nie darüber.
+- Chats: Ungelesenes als eigener Abschnitt über den gelesenen; was man gerade gelesen hat, behält bis zum nächsten Öffnen
+  der Liste seinen Platz. Zweispaltig steht rechts die zuletzt gelesene Unterhaltung. Sie gilt erst als gelesen, wenn man
+  sie anfasst (Tipp, Fokus), nicht durch das Öffnen der Chats. Gesucht wird über die Lupe im Kopf.
 
 ### 1.1 Breitenstufen
 
@@ -59,7 +67,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
 
 | Stufe | Breite | Rahmen | Inhalt |
 |---|---|---|---|
-| Handy | unter 700 px | Reiterleiste unten (Heute, Kalender, Chats, Verein, Ich), Kopfzeile mit Logo, Sync, Suche, Glocke | eine Spalte; „Termin anlegen“ schwebt über der Reiterleiste (im Kalender rund); Kalender als „Liste | Kalender“ über den Tagen, der Kalender ist der Monat, der auf eine Woche zuklappt |
+| Handy | unter 700 px | Reiterleiste unten (Heute, Kalender, Chats, Verein, Ich), Kopfzeile mit Logo, Sync, Suche, Glocke | eine Spalte; im Kalender legt „+“ im Kopf an; Kalender als Liste, der Seitentitel öffnet den Monat, der auf eine Woche zuklappt |
 | Tablet | ab 700 px | wie Handy | Chats, Gruppen und Mitglieder zweispaltig; Kalender mit Liste, Woche (Standard) und Monat; Formulare zweispaltig |
 | Desktop | ab 900 px | Seitenleiste (276 px) statt Reiterleiste | wie Tablet, gemessen am Platz neben der Seitenleiste |
 
@@ -74,8 +82,8 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   ein Knopf mit dem Kürzel im Kopf der Reiter-Seiten, in der Liste einer zweispaltigen Seite nur das Symbol. Sie findet Seiten,
   Personen, Gruppen, Termine, Apps, Nachrichten und Neuigkeiten, für Vereins-Admins auch die Verwaltung, offline vom Gerät.
 - **Kalender:** ab Tablet die Wochenansicht als Standard (SPEC.md F-EVT-01 AK2), Liste und Monat als weitere Ansichten.
-  Monatsblatt und Legende links neben der Woche erst ab 1000 px neben der Seitenleiste, schmaler die Legende als Zeile
-  über den Tagen.
+  Die Woche nutzt die ganze Breite und zeigt die nächste Woche gleich darunter; Monatsblatt, Legende und Tastenhinweis
+  klappen aus dem Titel auf. „Minimalistisch“ behält eine Woche, das Monatsblatt steht dort ab 1000 px links daneben.
 - **Kalender ohne fremde Blöcke:** Nächster Start, Neuigkeiten, offene Umfragen und Integrationen stehen auf „Heute“
   (SPEC.md F-HOME); im Kalender bleibt unter den Tagen der Hinweis zu den Gruppen. „Heute“ und „Verein“ sind
   einspaltig, höchstens 720 px breit; ab 1200 px Fensterbreite hat „Heute“ zwei Spalten.
@@ -86,15 +94,16 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
 
 ### 1.2 Monat
 
-- **Handy:** „Liste | Kalender“ steht über den Tagen, darunter der Filter. Der Kalender ist der Monat mit
-  kompakten Tagen (44 px hoch, Punkte in den Gruppenfarben), darunter die Woche des gewählten Tages wie in der Liste, der
-  Tag hervorgehoben. Ein Tipp auf einen Tag klappt den Monat auf dessen Woche zu (Titel mit KW, die Pfeile blättern
+- **Handy:** Der Seitentitel („Dezember“) öffnet den Monat und führt zurück zur Liste; ein einmaliger Hinweis sagt das.
+  Der Monat hat die gezeigte Woche der Liste im Blick, darüber steht der Filter. Er zeigt
+  kompakte Tage (44 px hoch, Punkte in den Gruppenfarben), darunter die Woche des gewählten Tages wie in der Liste, der
+  Tag hervorgehoben. Ein Tipp auf einen Tag klappt den Monat auf dessen Woche zu (mit KW, die Pfeile blättern
   Wochen); der Griff unter dem Raster klappt wieder auf, dann blättern die Pfeile Monate. Ein anderer Monat wählt seinen
-  ersten Tag mit Terminen. „Termin anlegen“ ist im Kalender ein runder Knopf, damit er keine Tage verdeckt.
+  ersten Tag mit Terminen.
 - **Ab Tablet:** links die Kalenderwochen, im Tag bis zu drei Titel. Ein Klick in den Tag und die KW öffnen die Woche mit
   diesem Tag, der dort hervorgehoben ist; dort steht jeder Termin als Knopf. Die Titel sind kein eigenes Ziel, weil
   Tippflächen 44 px hoch sind (NF-A11Y-01). Eine Tagesliste unter dem Raster gibt es hier nicht. Der Filter „Alle | Meine | Ohne Antwort“
-  steht in Woche und Monat in der Titelzeile.
+  steht in Woche und Monat in der Zeile der Pfeile.
 
 ### 1.3 Termin anlegen und bearbeiten
 
@@ -228,7 +237,7 @@ Verein selbst; ihre Dateien liegen nur auf dessen Server, nie im Repo oder im ge
   „Termin anlegen“); über jedem Tag eine Linie, heute dunkel, Ziffer und Wochentag von heute in der Primärfarbe ohne
   Fläche. Termine sind Flächen in der kräftigen Gruppenfarbe wie in der Liste (AK3), gestapelt: Uhrzeit mit Marke
   (Haken, „?“, Platz auf der Warteliste), Titel, Ort; „Nicht dabei“ und Absage als Rahmen, ausgeschrieben im
-  Screenreader-Text. Die Seitenleiste zeigt nur das Monatsblatt ohne Punkte, ohne Legende und Tastenhinweis (die Tasten
+  Screenreader-Text. Links steht nur das Monatsblatt ohne Punkte, ohne Legende und Tastenhinweis (die Tasten
   bleiben). Der Monat hat keine Kästen, nur eine Linie über jedem Tag; Termine stehen mit einem kleinen Balken in der
   Gruppenfarbe vor Uhrzeit und Titel, schmal als kurze Balken statt Punkten. Offene Umfragen stehen als eine
   aufklappbare Zeile („3 offene Umfragen“) unter den Tagen, der Schalter für Vorschauen ohne Erklärung.

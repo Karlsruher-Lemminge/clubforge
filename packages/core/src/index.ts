@@ -3,6 +3,8 @@ export * from './attachments';
 export * from './attendance';
 export * from './auth-flow';
 export * from './calendar-groups';
+export * from './calendar-list';
+export * from './chat-list';
 export * from './club-config';
 export * from './clubs';
 export * from './color';

@@ -64,16 +64,15 @@ export function isoWeek(key: string): { week: number; year: number } {
 }
 
 /**
- * Zeitraum einer Woche als Titel: „19. – 25. Oktober“, über die Monatsgrenze „28. September – 4. Oktober“, über den
- * Jahreswechsel mit Jahr; englisch „October 19 – 25“. Ohne `formatRange`, das Hermes nicht kennt.
+ * Zeitraum einer Woche als Titel: „19. bis 25. Oktober“, über die Monatsgrenze „28. September bis 4. Oktober“; englisch
+ * „October 19 – 25“. Ohne Jahr, das steht daneben bei der Kalenderwoche. Ohne `formatRange`, das Hermes nicht kennt.
  */
 export function weekRange(monday: string, locale = 'de-DE'): string {
   const sunday = addDays(monday, 6);
+  const de = locale.startsWith('de');
   const fmt = (k: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...o, timeZone: 'UTC' }).format(new Date(utc(k) + DAY / 2));
+  const long: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' };
   if (monday.slice(0, 7) === sunday.slice(0, 7))
-    return locale.startsWith('de')
-      ? `${fmt(monday, { day: 'numeric' })}. – ${fmt(sunday, { day: 'numeric', month: 'long' })}`
-      : `${fmt(monday, { day: 'numeric', month: 'long' })} – ${fmt(sunday, { day: 'numeric' })}`;
-  const o: Intl.DateTimeFormatOptions = monday.slice(0, 4) === sunday.slice(0, 4) ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' };
-  return `${fmt(monday, o)} – ${fmt(sunday, o)}`;
+    return de ? `${fmt(monday, { day: 'numeric' })}. bis ${fmt(sunday, long)}` : `${fmt(monday, long)} – ${fmt(sunday, { day: 'numeric' })}`;
+  return `${fmt(monday, long)} ${de ? 'bis' : '–'} ${fmt(sunday, long)}`;
 }
