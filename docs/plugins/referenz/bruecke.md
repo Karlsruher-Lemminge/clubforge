@@ -39,12 +39,28 @@ python3 scripts/plugin.py serve mein-plugin
 
 Darunter steht jeder Aufruf mit seinem Ergebnis. Bei `invalid_record` nennt die Liste auch das Feld. Änderungen an Dateien und Manifest wirken nach dem Neuladen.
 
+**Eigene Termine**, etwa für vergangene Monate, Absagen oder geteilte Serien, liest `serve` aus einer JSON-Datei; die eingebauten fallen dann weg:
+
+```sh
+python3 scripts/plugin.py serve mein-plugin --termine termine.json
+```
+
+```json
+[
+  { "title": "Schwimmen", "start_at": "2026-10-05T18:00", "end_at": "2026-10-05T19:30", "location": "Musterbad", "rudel_ids": ["Schwimmen"] },
+  { "title": "Schwimmen", "start_at": "2026-10-12T18:00", "end_at": "2026-10-12T19:30", "cancelled_at": "2026-10-10T09:00", "cancel_reason": "Technik defekt" }
+]
+```
+
+Die Felder heißen wie bei [`events.list`](#eventslist), Pflicht sind `title`, `start_at` und `end_at`. Zeiten ohne Zeitzone gelten in `Europe/Berlin`. In `rudel_ids` stehen `Laufen` oder `Schwimmen`. Gleicher Titel heißt gleiche `event_id`, wenn du keine angibst. Leg die Datei nicht in den Ordner des Plugins, sonst landet sie im Paket.
+
 **Endgültig zählt nur der Testverein.** Kopfzeilen, Rahmen, Schemaprüfung und die Rechte an Datensätzen gleicht clubforge mit dem Server ab. Personen, Termine und Dialoge sind nachgebaut. Das fehlt oder ist anders:
 
 | Im Nachbau | In clubforge |
 |---|---|
 | Wortfilter, Schreibsperre und Speichergrenzen gibt es nur als ausgelösten Fehler | gelten immer |
 | Der Dienst fehlt: keine Webhooks, keine Karten. Tokens tragen keine gültige Unterschrift, dein Dienst muss sie ablehnen | echte Tokens |
+| `events.list` liefert höchstens 3 Termine je Seite, damit fehlendes Blättern auffällt | höchstens 500 |
 | `sync: true` verhält sich wie der Zugriff über die Brücke | Datensätze liegen auch auf den Geräten |
 | Freigabe für einzelne Personen, private Gruppen und Updates fehlen | siehe [Konzepte](../konzepte.md) |
 | Das Manifest prüft nur `--quick` | voller Prüfer |
@@ -350,6 +366,7 @@ Besondere Fehler:
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
 | `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung oder ohne Leserecht: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
+| `rejected`, `limited_to_groups` | Plugin nur für Gruppen freigegeben und die Sammlung hat `owner: club`: [niemand darf schreiben](../konzepte.md#beschränkung-auf-gruppen). Ältere clubforge melden `forbidden` |
 | `rejected`, `blocked_word`, `muted`, `rules_not_accepted` | Wortfilter, Schreibsperre oder unbestätigte Verhaltensregeln, nur wo andere Mitglieder mitlesen |
 
 ```js
@@ -389,6 +406,8 @@ await bridge.call('records.delete', { collection: 'antworten', id: '01990000-000
 ## `events.list`
 
 Liest Einzeltermine in einem Zeitraum: vereinsweite und solche nicht privater Gruppen, soweit die Person sie sieht. Wer zugesagt hat, steht nicht dabei, nur die Zahlen.
+
+**Eine Rolle im Plugin zeigt keine weiteren Termine.** Die Person sieht vereinsweite Termine, die ihrer eigenen Gruppen und solche, an denen sie beteiligt ist (angelegt, verantwortlich, Zu- oder Absage, Mitfahrt). Wer nicht in der Schwimmgruppe ist, bekommt deren Termine nicht, auch nicht als Kasse. Wertet deine Seite Termine mehrerer Gruppen aus, muss die Person in diesen Gruppen sein. Fehlt etwas, schreib „nicht zu sehen“ statt „gibt es nicht“.
 
 <!-- erzeugt: methode events.list -->
 Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
@@ -431,6 +450,10 @@ const firstDay = (o) => day(o.start_at);
 const lastDay = (o) => day(Math.max(Date.parse(o.start_at), Date.parse(o.end_at) - 1000));
 ```
 
+**Welche Termine da sind:** Vergangene und abgesagte bleiben ohne Frist erhalten, `cancelled_at` und `cancel_reason` nennen die Absage. Gelöschte fehlen ganz, einzeln oder mit ihrer Serie. Serien rechnet clubforge 18 Monate voraus.
+
+**Woran du eine Serie erkennst:** an `event_id`, nicht am Titel; er darf sich ändern. Ändert jemand eine Serie mit „ab hier alle“, teilt clubforge sie: Die Termine ab dort behalten ihre `id`, bekommen aber eine neue `event_id`. Speicherst du eine Serie, lass mehrere `event_id` zu und weise auf neue Serien mit gleichem Titel hin, statt sie still zu übergehen.
+
 Verlass dich nicht auf Mitternacht: clubforge erzwingt sie bei ganztägigen Terminen nicht. Zeige dort nur Tage an, keine Uhrzeiten.
 
 Besondere Fehler: `missing_scope`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
@@ -438,8 +461,12 @@ Besondere Fehler: `missing_scope`; `rejected` mit `invalid_query` bei einem Zeit
 ```js
 const from = new Date();
 const to = new Date(from.getTime() + 30 * 86_400_000);
-const { occurrences } = await bridge.call('events.list', { from: from.toISOString(), to: to.toISOString() });
-for (const o of occurrences) if (!o.cancelled_at) console.log(o.start_at, o.title, o.going);
+let cursor;
+do {
+  const page = await bridge.call('events.list', { from: from.toISOString(), to: to.toISOString(), ...(cursor ? { cursor } : {}) });
+  for (const o of page.occurrences) if (!o.cancelled_at) console.log(o.start_at, o.title, o.going);
+  cursor = page.next_cursor;
+} while (cursor);
 ```
 
 ## `members.search`

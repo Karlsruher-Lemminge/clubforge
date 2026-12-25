@@ -112,7 +112,7 @@ dort anlegen und ändern, wo eine ausgewählte Gruppe beteiligt ist:
 
 | Besitzer | Erlaubt bei Beschränkung |
 |---|---|
-| `club` | nie |
+| `club` | nie, auch nicht mit Rolle; die Seite bekommt `rejected` mit `limited_to_groups` |
 | `rudel` | ausgewählte Gruppen |
 | `event`, `occurrence` | Termine mit mindestens einer ausgewählten Gruppe; vereinsweite Termine, sobald irgendeine Gruppe ausgewählt ist |
 | `member` | an sich selbst: Mitglieder ausgewählter Gruppen, außerdem wer über eine Rolle schreibt. Der Dienst: an Mitgliedern ausgewählter Gruppen |
@@ -142,6 +142,7 @@ Der Rahmen einer Plugin-Seite hat keinen eigenen Ursprung (`sandbox` ohne `allow
 | Formular an eine Adresse abschicken | `submit` im Skript abfangen und die Brücke benutzen |
 | `alert()`, `confirm()`, `prompt()`: tun nichts, `confirm()` liefert immer `false` | Hinweis und Rückfrage auf der Seite selbst, etwa mit `<dialog>`; kurze Meldung mit [`ui.toast`](referenz/bruecke.md#uitoast) |
 | Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate) |
+| `focus()`, bevor jemand auf der Seite getippt oder geklickt hat: Chrome übergeht es mit einer Meldung in der Konsole | nur nach einer Bedienung, `if (navigator.userActivation?.hasBeenActive ?? true) …` |
 | zu einer anderen Seite des Pakets weiterleiten | `ui.navigate` auf `/erweiterung/<id>/<seite>`; ein zweites Dokument im Rahmen beendet die Brücke |
 
 Genau gilt für den Rahmen `sandbox="allow-scripts allow-forms allow-downloads"` und für jede Datei diese Policy. `<paket>` ist die Adresse deines Pakets, `<hosts>` sind Dienst und bestätigte `connect_hosts`:
@@ -155,6 +156,22 @@ form-action 'none'; base-uri 'none'
 Ob deine Seite damit zurechtkommt, zeigt [`plugin.py serve`](referenz/bruecke.md#ohne-testverein-ausprobieren) schon ohne Testverein.
 
 ES-Module, Stylesheets (auch `style="…"`), Bilder, Schriften und Downloads aus dem eigenen Paket funktionieren. Verwende relative Adressen, denn der Pfad enthält die Version.
+
+**Selbst erzeugte Dateien herunterladen** (CSV, Bericht) geht nach einem Klick auch, geprüft in Chrome und WebKit:
+
+```js
+function download(name, text, type) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+```
+
+Beginnt eine Zelle einer CSV mit `=`, `+`, `-` oder `@`, rechnet Excel damit. Setz vor fremden Text ein `'`.
+
+**Bibliotheken, die einen Web Worker starten,** laufen nur, wenn sie auch ohne auskommen. PDF.js etwa liest Text im Hauptthread, wenn du seinen Worker-Teil vorher als Modul lädst: `await import('./pdfjs/pdf.worker.min.mjs')`, dann `getDocument({ data, useWorkerFetch: false, useWasm: false })`.
 
 Ein Dienst, den die Seite mit `fetch` erreicht, muss CORS erlauben: `Access-Control-Allow-Origin: *`, denn der Rahmen schickt `Origin: null`. Cookies kommen nie mit; weise die Person über das Plugin-Token nach.
 
