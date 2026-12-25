@@ -17,8 +17,8 @@
     "full": "voll",
     "free": "{free} von {seats} frei"
   },
-  "title": "Mitfahrten",
-  "titleCount": "Mitfahrten ({count})",
+  "title": "Mitfahren",
+  "titleCount": "Mitfahren ({count})",
   "offer": "Mitfahrt anbieten",
   "empty": "Noch keine Fahrten. Wenn du mit dem Auto kommst, biete Plätze an.",
   "cancelled": "Abgesagt",
@@ -72,5 +72,10 @@
   "offerHeading": "Wann und wo fährst du los?",
   "offerHint": "Wenn du mit dem Auto kommst, biete freie Plätze an. Mitfahrende sehen deinen Treffpunkt und schreiben im Fahrt-Chat.",
   "seatLess": "Ein Platz weniger",
-  "seatMore": "Ein Platz mehr"
+  "seatMore": "Ein Platz mehr",
+  "none": "Noch keine Fahrten",
+  "freeSeats": {
+    "one": "{count} Platz frei",
+    "other": "{count} Plätze frei"
+  }
 }

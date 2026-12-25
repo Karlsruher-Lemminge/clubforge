@@ -5,16 +5,15 @@
 import { setGuests, statusLabel } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { type ReactNode, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { useCalm } from '../display';
 import { type OccurrenceRow, useGuests } from '../data';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
-import { X } from './icons';
+import { Plus, X } from './icons';
 import { Avatar, Button, IconButton, Tag, Text, TextField } from './kit';
-import { focusRing, RADIUS, useTheme } from './theme';
+import { useTheme } from './theme';
 
 /**
  * Zeile der Teilnehmerliste (Entwurf „Startblock“): quadratischer Avatar, Name, Zusatz, Marke rechts; Trenner unten.
@@ -40,13 +39,9 @@ export function PersonRow({ avatar, name, note, trailing, testID }: { avatar: Re
   );
 }
 
-/**
- * Eigene Gäste: nur mit „Dabei“ bzw. Warteliste, wenn der Termin Gäste erlaubt. `aside` (Anmeldefrist) steht in einer
- * Zeile mit „Gast mitbringen“ und erscheint auch, wenn keine Gäste möglich sind.
- */
-export function MyGuests({ o, aside }: { o: OccurrenceRow; aside?: ReactNode }) {
+/** Eigene Gäste: nur mit „Dabei“ bzw. Warteliste, wenn der Termin Gäste erlaubt. */
+export function MyGuests({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr } = useI18n();
   const db = usePowerSync();
   const me = useMe();
@@ -56,8 +51,7 @@ export function MyGuests({ o, aside }: { o: OccurrenceRow; aside?: ReactNode }) 
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const max = o.max_guests ?? 1;
-  const asideRow = aside ? <View style={{ flex: 1, minWidth: 140 }}>{aside}</View> : null;
-  if (!o.allow_guests || o.cancelled_at || (o.my_status !== 'going' && o.my_status !== 'waitlist')) return asideRow;
+  if (!o.allow_guests || o.cancelled_at || (o.my_status !== 'going' && o.my_status !== 'waitlist')) return null;
   const list = mine.map((g) => ({ name: g.name, note: g.note }));
   const add = () => {
     if (!name.trim()) return;
@@ -77,23 +71,9 @@ export function MyGuests({ o, aside }: { o: OccurrenceRow; aside?: ReactNode }) 
           <IconButton testID={`my-guest-remove-${i}`} icon={X} size={16} label={tr('guests.remove', { name: g.name })} onPress={() => void setGuests(db, me, o.id, list.filter((_, j) => j !== i))} />
         </View>
       ))}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        {asideRow}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         {open ? null : mine.length < max ? (
-          <Pressable
-            testID="guest-open"
-            accessibilityRole="button"
-            onPress={() => setOpen(true)}
-            style={({ pressed, ...st }) => [
-              { minHeight: 44, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, alignItems: 'center', justifyContent: 'center' },
-              // „Minimalistisch“: Textknopf ohne Kasten
-              calm && { borderColor: 'transparent', paddingHorizontal: 4 },
-              (st as { focused?: boolean }).focused && focusRing(t),
-              pressed && { opacity: 0.8 },
-            ]}
-          >
-            <Text style={{ fontSize: FS.md - 1, color: t.text, fontWeight: calm ? '700' : '400' }}>{tr('guests.addShort')}</Text>
-          </Pressable>
+          <Button testID="guest-open" kind="secondary" icon={Plus} label={tr('guests.addShort')} onPress={() => setOpen(true)} />
         ) : (
           <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('guests.limit', { count: max })}</Text>
         )}

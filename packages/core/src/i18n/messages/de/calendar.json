@@ -183,6 +183,14 @@
     "unread": {
       "one": "1 ungelesene Nachricht",
       "other": "{count} ungelesene Nachrichten"
+    },
+    "headToday": "Heute",
+    "headTomorrow": "Morgen",
+    "answerIs": "Deine Antwort:",
+    "changeUntil": "änderbar bis {day}, {time}",
+    "namesMore": {
+      "one": "{names} und {count} weitere Person",
+      "other": "{names} und {count} weitere"
     }
   },
   "ofCapacity": " von {capacity}",
