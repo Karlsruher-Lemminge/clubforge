@@ -36,9 +36,9 @@ MANIFEST = {
     "Manifest.settings": "Einstellungen für die Verwaltung",
     "Manifest.roles": "Eigene Rollen des Plugins",
     "Manifest.collections": "Name der Sammlung → ihr Aufbau: [Sammlungen](sammlungen.md)",
-    "Manifest.blocks": "Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt sie noch nicht an",
+    "Manifest.blocks": "Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten",
     "Manifest.pages": "Seiten des Plugins",
-    "Manifest.slots": "Wo Seiten und Blöcke in der App erscheinen sollen; noch nicht verfügbar: "
+    "Manifest.slots": "Wo Seiten und feste Karten in der App erscheinen: "
     "[Stellen und Blöcke](stellen-und-bloecke.md)",
     "Manifest.stats": "Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar",
     "Manifest.connect_hosts": "Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden",
@@ -94,7 +94,7 @@ MANIFEST = {
     "Slot.slot": "Stelle in der App",
     "Slot.page": "Seite aus `pages`, statt `block`",
     "Slot.block": "Block aus `blocks`, statt `page`",
-    "Slot.icon": "Name eines Symbols; die App wertet ihn noch nicht aus",
+    "Slot.icon": "Symbol am Menüeintrag, siehe [Symbole](stellen-und-bloecke.md#symbole); andere Namen zeigen das allgemeine",
     "Slot.visible_to": "Nur für diese Rollen zeigen",
     "Stats.visible_to": "Rollen, die Statistik im Web-Paket sehen",
     "Service.mode": f"`external`: eigener Server. `proxied`: {NO}",

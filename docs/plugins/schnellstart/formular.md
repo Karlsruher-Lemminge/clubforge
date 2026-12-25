@@ -66,26 +66,24 @@ python3 scripts/plugin.py pack ~/mein-formular
 
 ## 6. Ausprobieren
 
-Einen Menüpunkt legt clubforge nicht von selbst an. Öffne die Seiten über ihre Adresse, `app.example.org` ersetzt du durch deine:
+Lade clubforge neu. Unter **Apps** steht jetzt „Sommerfest“: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und im Profil.
 
-1. Mit dem zweiten Konto: `https://app.example.org/erweiterung/sommerfest/start`
+1. Mit dem zweiten Konto: **Apps › Sommerfest**. In der Handy-App tippst du dort auf **Im Browser öffnen**.
 2. **Weiter zum Formular**. clubforge fragt „Sommerfest möchte wissen, wer du bist“. **Zustimmen**. Das Plugin bekommt nur eine Kennung, nicht den
    Namen.
 3. Ausfüllen und **Antwort speichern**.
 
 **Erwartet:** Kurz erscheint „Sommerfest: Gespeichert“. Lädst du neu, steht deine Antwort wieder da, und du kannst sie ändern.
 
-4. Als Festteam: `https://app.example.org/erweiterung/sommerfest/auswertung`
+4. Als Festteam: **Apps › Antworten**
 
-**Erwartet:** Oben die Zählung, etwa „Ja: 1 · Nein: 0 · Weiß ich noch nicht: 0“, darunter eine Tabelle. Öffnet das zweite Konto diese Adresse, liest es
+**Erwartet:** Oben die Zählung, etwa „Ja: 1 · Nein: 0 · Weiß ich noch nicht: 0“, darunter eine Tabelle. Beim zweiten Konto fehlt der Eintrag. Öffnet es die Adresse `/erweiterung/sommerfest/auswertung` trotzdem, liest es
 „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 
 ## 7. Mitgliedern den Weg zeigen
 
-**Verwaltung › Info-Seiten und Links**, unter **Links** auf **Link hinzufügen**: Titel „Sommerfest“ und die Adresse aus Schritt 6, dann
-**Links speichern**.
-
-**Erwartet:** Alle Mitglieder sehen den Link unter **Ich** und am großen Bildschirm in der Seitenleiste.
+Der Menüeintrag kommt aus `slots` im Manifest und ist bei allen da, die die Seite öffnen dürfen. Willst du zusätzlich in einer Neuigkeit darauf hinweisen, verlinke
+`https://app.example.org/erweiterung/sommerfest/start` (mit deiner Adresse).
 
 ## Wie weiter?
 

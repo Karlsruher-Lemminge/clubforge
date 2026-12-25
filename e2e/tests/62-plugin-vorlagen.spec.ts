@@ -602,7 +602,7 @@ test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser 
   const claims = JSON.parse(Buffer.from(got.token!.split('.')[1], 'base64url').toString());
   expect(Object.keys(claims).sort()).toEqual(['aud', 'exp']);
 
-  // „Öffentlich“ öffnet nur die Schnittstelle: Ohne Anmeldung zeigt die App die Seite heute nicht (betrieb.md)
+  // „Öffentlich“ (betrieb.md): Der gezeigte Link führt ohne Anmeldung zur Seite, die Adresse in der App weiter zur Anmeldung
   await box.card.getByRole('switch', { name: /^Öffentlich/ }).click();
   await box.card.getByRole('button', { name: 'Öffentlich machen' }).click();
   await expect(ada.page.getByText('Gespeichert.').first()).toBeVisible();
@@ -611,13 +611,36 @@ test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser 
   await visitor.goto(new URL(`/erweiterung/${box.slug}/start`, ada.page.url()).href);
   await expect(visitor.getByRole('button', { name: 'Mit Vereinskonto anmelden' })).toBeVisible({ timeout: 60_000 });
   await expect(visitor.getByTestId('plugin-frame')).toHaveCount(0);
+  const link = /https:\S+/.exec((await box.card.getByTestId(`plugin-public-link-${box.slug}`).textContent())!)![0];
+  got = {};
+  await visitor.route(`${SERVICE}/**`, async (route) => {
+    const r = route.request();
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type' };
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    got = { text: r.postDataJSON().text, token: r.headers().authorization };
+    return route.fulfill({ status: 200, headers, json: {} });
+  });
+  await visitor.goto(link);
+  await visitor.getByTestId('open-continue').click({ timeout: 60_000 });
+  const page = visitor.getByTestId('plugin-frame').frameLocator('iframe');
+  await page.getByLabel('Deine Nachricht').fill('Von draußen.', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Abschicken' }).click();
+  await expect(page.getByText('Danke, deine Nachricht ist angekommen.')).toBeVisible();
+  expect(got.text).toBe('Von draußen.');
+  expect(got.token).toMatch(/^Bearer /);
+  await expect(visitor.getByTestId('open-back')).toHaveCount(0);
+  // Abgeschaltet führt derselbe Link nirgendwohin
+  await box.card.getByRole('switch', { name: /^Öffentlich/ }).click();
+  await expect(box.card.getByTestId(`plugin-public-link-${box.slug}`)).toHaveCount(0);
+  await visitor.reload();
+  await expect(visitor.getByTestId('open-ended')).toBeVisible({ timeout: 60_000 });
   await guest.close();
   await mia.close();
   await ada.page.context().close();
 });
 
 /** Hält fest, was die App heute nicht kann und was die Anleitungen deshalb sagen. Schlägt das fehl, sind sie veraltet. */
-test('Seiten aus Bausteinen zeigt die App noch nicht', async ({ browser }) => {
+test('Seiten aus Bausteinen zeigt die App noch nicht, feste Karten schon', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
   const doc = {
     ...JSON.parse(template('web-app')[MANIFEST]),
@@ -628,8 +651,7 @@ test('Seiten aus Bausteinen zeigt die App noch nicht', async ({ browser }) => {
   const { slug } = await install(ada.page, { [MANIFEST]: JSON.stringify(doc) });
   await ada.page.goto(`/erweiterung/${slug}/start`);
   await expect(ada.page.getByText('Diese Seite kann die App noch nicht anzeigen.')).toBeVisible({ timeout: 60_000 });
-  await ada.page.goto('/');
-  await expect(ada.page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });
-  await expect(ada.page.getByText('Hallo aus dem Manifest')).toHaveCount(0);
+  await ada.page.goto('/verein');
+  await expect(ada.page.getByTestId(`ext-card-${slug}-karte`)).toContainText('Hallo aus dem Manifest', { timeout: 60_000 });
   await ada.page.context().close();
 });

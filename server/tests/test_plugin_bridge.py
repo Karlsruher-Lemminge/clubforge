@@ -389,6 +389,111 @@ def test_einmal_code_meldet_nicht_an(owner, client, api, slug):  # noqa: F811
     assert one(owner, "SELECT used_at FROM login_ticket WHERE token_hash = :h", h=token_hash(value))[0] is None
 
 
+def handoff(api, member=MIA, **body) -> str:
+    r = api("POST", "/open", member, json={"page": "start", **body})
+    assert r.status_code == 200, r.text
+    return r.json()["url"].partition("#")[2]
+
+
+def redeem(client, slug: str, value: str, **headers) -> httpx.Response:  # noqa: F811
+    return client.post(f"/api/v1/plugins/{slug}/session", json={"code": value}, headers=headers)
+
+
+def test_code_einloesen(owner, client, api, web, slug):  # noqa: F811
+    insert(owner, example("auslagen", slug), NAMES)
+    value = handoff(api, target="beleg-7")
+    r = redeem(client, slug, value, **web(OLE))  # wer im Browser sonst angemeldet ist, zählt nicht
+    assert r.status_code == 200 and "set-cookie" not in r.headers and r.headers["cache-control"] == "no-store"
+    out = r.json()
+    name = one(owner, "SELECT display_name FROM member WHERE id = :m", m=MIA)[0]
+    assert (out["display_name"], out["slug"], out["page"], out["target"]) == (name, slug, "start", "beleg-7")
+    assert [p["id"] for p in out["pages"]] == ["start"]  # `pruefen` sieht nur die Kasse
+    assert out["scopes"] == sorted(NAMES) and str(MIA) not in r.text
+    assert 3500 < (datetime.fromisoformat(out["expires_at"]) - datetime.now(UTC)).total_seconds() <= 3600
+    # Die Sitzung öffnet dieses Plugin und sonst nichts, auch keinen weiteren Code
+    h = bearer(out["token"])
+    assert client.get(f"/api/v1/plugins/{slug}/consent", headers=h).status_code == 200
+    assert client.get("/api/v1/me", headers=h).status_code == 401
+    assert client.get("/api/v1/plugins", headers=h).status_code == 401
+    assert code(client.post(f"/api/v1/plugins/{slug}/open", headers=h, json={"page": "start"})) == (403, "app_required")
+    # Nur einmal
+    assert code(redeem(client, slug, value)) == (410, "code_expired")
+    assert one(owner, "SELECT count(*) FROM plugin_session WHERE member_id = :m AND token_hash = :h", m=MIA,
+               h=token_hash(out["token"]))[0] == 1
+
+
+def test_code_gilt_nur_unveraendert_und_kurz(owner, client, api, slug):  # noqa: F811
+    pid, _ = insert(owner, example("auslagen", slug), [], roles=(("kasse", None, MIA),))
+    value = handoff(api, target="beleg-7")
+    for other in (value.replace(".start.", ".pruefen."), value.replace("beleg-7", "beleg-8"), value + "x", "x", ""):
+        assert code(redeem(client, slug, other)) == (410, "code_expired"), other
+    assert redeem(client, slug, "x" * 301).status_code == 422
+    with owner.begin() as c:
+        c.execute(text("UPDATE login_ticket SET expires_at = now() WHERE plugin_id = :p"), {"p": pid})
+    assert code(redeem(client, slug, value)) == (410, "code_expired")
+    assert one(owner, "SELECT count(*) FROM plugin_session WHERE plugin_id = :p", p=pid)[0] == 0
+
+
+def test_code_eines_anderen_plugins(owner, client, api, slug):  # noqa: F811
+    insert(owner, example("auslagen", slug), [])
+    insert(owner, example("auslagen", f"{slug}-b"), [])
+    value = handoff(api)
+    assert code(redeem(client, f"{slug}-b", value)) == (410, "code_expired")
+    assert redeem(client, slug, value).status_code == 200  # der Fehlversuch verbraucht ihn nicht
+
+
+def test_rechte_zaehlen_beim_einloesen(owner, client, api, slug):  # noqa: F811
+    """Zwischen Tippen und Einlösen kann sich alles ändern: Rolle weg, abgemeldet, abgeschaltet, gesperrt."""
+    from clubforge.db import tx
+
+    pid, _ = insert(owner, example("auslagen", slug), [], roles=(("kasse", None, MIA),))
+    value = handoff(api, page="pruefen")
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM plugin_role WHERE plugin_id = :p"), {"p": pid})
+    assert code(redeem(client, slug, value)) == (404, "page_not_found")
+
+    value = handoff(api, OLE)
+    raw = auth.create_session(OLE, "web")[1]
+    client.post("/api/v1/auth/logout", headers={"Cookie": f"{auth.SESSION_COOKIE}={raw}", "X-CF-CSRF": "1"})
+    assert code(redeem(client, slug, value)) == (410, "code_expired")
+
+    # Die Sperre beendet die App-Sitzungen und räumt damit den Code ab; ohne App-Sitzung lehnt das Einlösen selbst ab
+    value = handoff(api)
+    with tx(ADA) as c:
+        assert c.execute(text("SELECT cf_set_app_access(:m, true, 'Probe')"), {"m": MIA}).scalar()
+    try:
+        assert redeem(client, slug, value).status_code in (404, 410)
+    finally:
+        with owner.begin() as c:  # die Tokens der übrigen Tests hängen an denselben Sitzungen
+            c.execute(text("UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL WHERE id = :m"),
+                      {"m": MIA})
+            c.execute(text("""UPDATE session SET revoked_at = NULL, revoked_reason = NULL
+                              WHERE member_id = :m AND revoked_reason = 'app_blocked'"""), {"m": MIA})
+    value = handoff(api)
+    with owner.begin() as c:
+        c.execute(text("UPDATE plugin SET status = 'disabled' WHERE id = :p"), {"p": pid})
+    assert redeem(client, slug, value).status_code == 410
+    assert one(owner, "SELECT count(*) FROM plugin_session WHERE plugin_id = :p", p=pid)[0] == 0
+
+
+def test_seite_im_browser(client):
+    """Eigene Kopfzeilen: Caddy setzt unter /plugins/ keine, und `'self'` erlaubte die Skripte der Pakete."""
+    app = settings.public_url.rstrip("/")
+    r = client.get("/plugins/open", headers={"Sec-Fetch-Dest": "document"})
+    assert r.status_code == 200 and r.headers["content-type"] == "text/html; charset=utf-8"
+    csp = dict(p.split(" ", 1) for p in r.headers["content-security-policy"].split("; "))
+    assert (csp["script-src"], csp["frame-src"], csp["frame-ancestors"]) == (
+        f"{app}/plugins/open.js", f"{app}/plugins/", "'none'")
+    assert csp["default-src"] == csp["base-uri"] == csp["form-action"] == "'none'"
+    assert (r.headers["referrer-policy"], r.headers["x-content-type-options"], r.headers["x-frame-options"]) == (
+        "no-referrer", "nosniff", "DENY")
+    assert 'src="/plugins/open.js"' in r.text and r.text.count("<script") == 1 and "set-cookie" not in r.headers
+    assert client.get("/plugins/open", headers={"If-None-Match": r.headers["etag"]}).status_code == 304
+    # Das Skript baut nur das Laufzeit-Image; im Test-Image fehlt es, die Richtlinie steht trotzdem da
+    js = client.get("/plugins/open.js")
+    assert js.status_code in (200, 404) and "script-src" in js.headers["content-security-policy"]
+
+
 # ---------------------------------------------------------------- Zugang ohne Person
 
 
@@ -462,6 +567,7 @@ def test_oeffentliche_seite_nur_mit_zugang(owner, anon, client, web, slug):  # n
     r = client.get(url, headers=bearer(good))
     assert r.status_code == 200 and "set-cookie" not in r.headers
     assert r.json() == {"slug": slug, "version": "1.0.0", "name": {"de": "Kummerkasten", "en": "Confidential contact"},
+                        "publisher": r.json()["publisher"], "scopes": [],
                         "page": {"title": {"de": "Kummerkasten", "en": "Confidential contact"}, "path": "index.html"},
                         "settings": {"hinweis": "Hallo"}}
     header, _, signature = good.split(".")

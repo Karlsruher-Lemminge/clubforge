@@ -18,6 +18,10 @@ export interface InstalledPlugin {
   identity: 'required' | 'none';
   scopes: string[];
   pages: PluginPage[];
+  /** Rohfassung aus dem Manifest; was davon erscheint, sagt `pluginEntries` */
+  slots?: unknown[];
+  blocks?: unknown[];
+  group_ids?: string[] | null;
   /** Nur Werte mit `page: true` */
   settings: Record<string, unknown>;
 }

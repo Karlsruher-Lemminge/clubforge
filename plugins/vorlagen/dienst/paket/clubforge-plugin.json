@@ -15,6 +15,7 @@
   "pages": [
     { "id": "start", "title": { "de": "Merkzettel", "en": "Notepad" }, "kind": "app", "path": "index.html" }
   ],
+  "slots": [{ "slot": "nav.more", "page": "start", "icon": "file" }],
   "service": { "mode": "external" },
   "webhooks": ["CommitmentChanged", "OccurrenceChanged", "OccurrenceRescheduled", "OccurrenceCancelled", "OccurrenceUncancelled", "OccurrenceDeleted", "EventCreated", "EventUpdated", "EventDeleted"]
 }

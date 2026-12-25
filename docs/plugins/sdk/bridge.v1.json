@@ -1675,6 +1675,11 @@
       "code": "conflict"
     },
     {
+      "status": 410,
+      "problem": "code_expired",
+      "code": "rejected"
+    },
+    {
       "status": 422,
       "problem": "blocked_word",
       "code": "rejected"

@@ -46,7 +46,7 @@ def _group_ids(conn: Connection, x: registry.Plugin) -> list[str] | None:
 def installed(p: CurrentPrincipal) -> list[dict]:
     """Eingeschaltete Plugins, die die Person nutzen darf, mit den Blöcken und den Seiten und Stellen, die sie sieht.
     Ist das Modul aus, eine leere Liste statt eines Fehlers: Die App fragt bei jedem Start. Stellen auszublenden ist
-    nur Anzeige, Daten schützt der Server."""
+    nur Anzeige, Daten schützt der Server. `slots` ist leer, wenn der Admin die Einträge ausgeblendet hat."""
     out = []
     with tx(p.member_id) as conn:
         for x in registry.load_all(conn):
@@ -54,6 +54,7 @@ def installed(p: CurrentPrincipal) -> list[dict]:
                 continue
             m = x.manifest
             roles = registry.roles(conn, x.id, p.member_id)
+            shown = registry.shows_entries(conn, x.id)
             out.append({
                 "slug": x.slug, "version": x.version, "name": m.name.model_dump(exclude_none=True),
                 "publisher": m.publisher.name,
@@ -61,7 +62,7 @@ def installed(p: CurrentPrincipal) -> list[dict]:
                 "pages": [i.model_dump(mode="json", exclude_none=True) for i in registry.visible_pages(m, roles)],
                 "blocks": [i.model_dump(mode="json", exclude_none=True) for i in m.blocks],
                 "slots": [i.model_dump(mode="json", exclude_none=True, exclude={"visible_to"}) for i in m.slots
-                          if i.visible_to is None or roles & set(i.visible_to)],
+                          if shown and (i.visible_to is None or roles & set(i.visible_to))],
                 "collections": _collections(m, roles), "group_ids": _group_ids(conn, x),
                 "consent": consent.valid(conn, x.id),
                 "settings": registry.page_settings(conn, x.id)})

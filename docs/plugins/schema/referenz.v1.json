@@ -715,6 +715,13 @@
         ]
       },
       {
+        "status": 410,
+        "code": "code_expired",
+        "texts": [
+          "Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App"
+        ]
+      },
+      {
         "status": 422,
         "code": "blocked_word",
         "texts": [

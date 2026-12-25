@@ -3,7 +3,8 @@
 **Ergebnis:** Auf „Heute“ steht eine Karte des Plugins, auf allen Geräten und auch offline.
 
 Eine Karte mit Inhalt schreibt der **Dienst** des Plugins. Dauerhaft laufen muss er dafür nicht: Ein Skript, das zum Beispiel jede
-Nacht läuft, genügt. Karten, die im Manifest unter `blocks` stehen, zeigt die App noch nicht.
+Nacht läuft, genügt. Bleibt der Text immer gleich, brauchst du keinen Dienst: Nimm eine
+[feste Karte](../referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection) im Manifest.
 
 **Grundlage:** [Vorlage `dienst`](../../../plugins/vorlagen/dienst). Du brauchst daraus `clubforge_api.py` und `ed25519.py`.
 

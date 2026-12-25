@@ -157,6 +157,12 @@ def roles(conn: Connection, plugin: UUID, member: UUID) -> frozenset[str]:
                                   {"p": plugin, "m": member}).scalar() or [])
 
 
+def shows_entries(conn: Connection, plugin: UUID) -> bool:
+    """Zeigt die App die `slots`? Der Admin kann sie ausblenden (Migration 0065). Kein Zugriffsschutz: Welche
+    Seiten jemand öffnen darf, sagt allein `visible_pages`."""
+    return bool(conn.execute(text("SELECT cf_plugin_entries(:p)"), {"p": plugin}).scalar())
+
+
 def page_settings(conn: Connection, plugin: UUID) -> dict:
     """Einstellungen mit `page: true`; Geheimnisse nie."""
     return conn.execute(text("SELECT cf_plugin_page_settings(:p)"), {"p": plugin}).scalar_one()

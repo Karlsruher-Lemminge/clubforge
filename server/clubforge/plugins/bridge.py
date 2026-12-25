@@ -16,16 +16,16 @@ from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, text
 
-from .. import auth
+from .. import auth, login_broker
 from ..auth import CurrentPrincipal
 from ..config import settings
 from ..db import tx
 from ..errors import Problem
 from ..ids import uuid7
 from . import anonymous, consent, records, registry, tokens
-from .manifest import AppPage, Manifest, Name
+from .manifest import AppPage, Manifest, Name, Text
 from .registry import Plugin
-from .session import CurrentPluginUser, identity_none, plugin_tx, token_hash
+from .session import CurrentPluginUser, create_session, identity_none, plugin_tx, token_hash
 
 router = APIRouter(prefix="/api/v1/plugins/{slug}", tags=["plugins"])
 me_router = APIRouter(prefix="/api/v1/me/plugins", tags=["plugins"])
@@ -194,6 +194,75 @@ def open_page(u: CurrentPluginUser, body: OpenIn) -> dict[str, str]:
     return {"url": f"{settings.public_url.rstrip('/')}/plugins/open#{code}"}
 
 
+class SessionIn(_In):
+    code: str = Field(max_length=300)
+
+
+class PageOut(BaseModel):
+    id: str
+    title: Text
+    path: str
+
+
+class SessionOut(BaseModel):
+    """Alles, was die Host-Seite im Browser braucht: `GET /plugins` darf sie mit der Plugin-Sitzung nicht lesen."""
+
+    token: str
+    expires_at: datetime
+    display_name: str
+    slug: str
+    version: str
+    name: Name
+    publisher: str
+    scopes: list[str]
+    page: str
+    target: str | None
+    pages: list[PageOut]
+    settings: dict
+
+
+def _code_expired() -> Problem:
+    return Problem(410, "code_expired",
+                   "Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App")
+
+
+@router.post("/session", summary="Einmal-Code gegen eine Plugin-Sitzung tauschen")
+def redeem(slug: str, body: SessionIn, response: Response) -> SessionOut:
+    """Ohne Anmeldung, das Cookie bleibt unbeachtet: Der Code allein sagt, wer die Seite geöffnet hat. Rechte gelten
+    nach dem Stand von jetzt, nicht von `/open`. Reihenfolge der Sperren wie beim Einlösen einer Anmeldung
+    (`login_broker.check_member_may_login`), damit „Alle Sitzungen beenden“ auch die neue Sitzung trifft."""
+    response.headers["Cache-Control"] = "no-store"
+    with tx() as conn:
+        t = conn.execute(text("""SELECT id, member_id, plugin_id, page FROM login_ticket
+                                 WHERE token_hash = :h AND kind = 'plugin' AND used_at IS NULL
+                                   AND expires_at > now()"""),
+                         {"h": token_hash(body.code)}).one_or_none()
+        if t is None:
+            raise _code_expired()
+        login_broker.check_member_may_login(conn, t.member_id)
+        if not login_broker.use_ticket(conn, t.id):
+            raise _code_expired()
+        conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(t.member_id)})
+        plugin = registry.require_for(conn, slug, t.member_id)
+        if plugin.id != t.plugin_id:
+            raise _code_expired()
+        roles = registry.roles(conn, plugin.id, t.member_id)
+        page = _page(plugin, t.page, roles)
+        value, expires = create_session(conn, plugin, t.member_id, page.id)
+        # App-Sperre und Bedenkzeit vor dem Löschen des Kontos prüft dieselbe Funktion wie jeder spätere Aufruf
+        if conn.execute(text("SELECT 1 FROM cf_plugin_session(:h)"), {"h": token_hash(value)}).scalar() is None:
+            raise _code_expired()
+        who = conn.execute(text("SELECT display_name FROM member WHERE id = :m"), {"m": t.member_id}).scalar_one()
+        parts = body.code.split(".")
+        return SessionOut(
+            token=value, expires_at=expires, display_name=who, slug=plugin.slug, version=plugin.version,
+            name=plugin.name, publisher=plugin.manifest.publisher.name, scopes=sorted(plugin.scopes), page=page.id,
+            target=parts[3] if len(parts) == 4 else None,
+            pages=[PageOut(id=x.id, title=x.title, path=x.path)
+                   for x in registry.visible_pages(plugin.manifest, roles) if isinstance(x, AppPage)],
+            settings=registry.page_settings(conn, plugin.id))
+
+
 # ---------------------------------------------------------------- Zugang ohne Person
 
 
@@ -225,6 +294,7 @@ def public(slug: str, page: Annotated[str, Query(max_length=40)], response: Resp
             raise Problem(401, "access_required", "Bitte öffne das Plugin noch einmal aus der App")
         found = _page(plugin, page)
         out = {"slug": plugin.slug, "version": plugin.version, "name": plugin.name.model_dump(exclude_none=True),
+               "publisher": plugin.manifest.publisher.name, "scopes": sorted(plugin.scopes),
                "page": {"title": found.title.model_dump(exclude_none=True), "path": found.path},
                "settings": registry.page_settings(conn, plugin.id)}
     if not admitted:

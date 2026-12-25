@@ -402,6 +402,7 @@ class PatchIn(BaseModel):
     groups_bound: bool | None = None  # nur `false` hebt die Beschränkung auf Gruppen auf, nie eine leere Auswahl
     service_url: str | None = None
     public: bool | None = None
+    show_entries: bool | None = None
     access: Access | None = None
 
 
@@ -544,6 +545,7 @@ def _check_choice(body: ApproveIn, m: Manifest) -> None:
 def _snapshot(conn: Connection, plugin: UUID) -> dict:
     """Stand fürs Audit-Log: alles, was der Admin entscheidet, keine Geheimnisse"""
     r = conn.execute(text("""SELECT p.status, p.scopes, p.connect_hosts, p.service_url, p.public, p.groups_bound,
+                               p.show_entries,
                                ARRAY(SELECT rudel_id FROM plugin_group g WHERE g.plugin_id = p.id ORDER BY 1)
                                  AS group_ids
                              FROM plugin p WHERE p.id = :p"""), {"p": plugin}).mappings().one()
@@ -644,6 +646,9 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
             audit.write(conn, p.member_id, "plugin.public", "plugin", row.id, note=slug,
                         before={"public": row.public}, after={"public": body.public})
         _set_access(conn, p.member_id, row.id, body.access, m)
+        if body.show_entries is not None:
+            conn.execute(text("UPDATE plugin SET show_entries = :v WHERE id = :p"),
+                         {"v": body.show_entries, "p": row.id})
         if body.status is not None and body.status != row.status:
             conn.execute(text("UPDATE plugin SET status = :s WHERE id = :p"), {"s": body.status, "p": row.id})
             audit.write(conn, p.member_id, f"plugin.{'enable' if body.status == 'enabled' else 'disable'}", "plugin",
@@ -840,7 +845,8 @@ def _out(conn: Connection, r, roles: dict) -> dict:
                     "widened": widened(active, pending) if active else []} if pending else None,
         "scopes": r.scopes, "effective_scopes": sorted(effective_scopes(r.scopes, active)) if active else [],
         "connect_hosts": sorted(effective_hosts(r.connect_hosts, active)) if active else [],
-        "service_url": r.service_url, "public": r.public, "roles": roles, "group_ids": [str(g) for g in r.group_ids],
+        "service_url": r.service_url, "public": r.public, "show_entries": r.show_entries,
+        "roles": roles, "group_ids": [str(g) for g in r.group_ids],
         "groups_bound": r.groups_bound,
         "access": access.read(conn, access.PLUGIN, r.id).model_dump(mode="json"),
         "settings_missing": [s["key"] for s in _settings(conn, r.id, active) if s.get("required") and not s["set"]]

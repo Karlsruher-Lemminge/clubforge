@@ -10,6 +10,7 @@
   "pages": [
     { "id": "start", "title": { "de": "Schwarzes Brett", "en": "Notice board" }, "kind": "app", "path": "index.html" }
   ],
+  "slots": [{ "slot": "nav.more", "page": "start", "icon": "message" }],
   "collections": {
     "eintraege": {
       "schema": {

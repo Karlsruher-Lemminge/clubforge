@@ -86,12 +86,12 @@ const manifest = (slug: string) => ({
 });
 
 /** Paket hochladen und als Admin freigeben */
-async function install(p: Page, slug: string): Promise<Locator> {
+async function install(p: Page, slug: string, more: object = {}): Promise<Locator> {
   await p.goto('/admin/plugins');
   await expect(p.getByTestId('plugins-panel')).toBeVisible({ timeout: 60_000 });
   const chooser = p.waitForEvent('filechooser');
   await p.getByTestId('plugin-upload').click();
-  const files = { 'clubforge-plugin.json': JSON.stringify(manifest(slug)), 'index.html': page(), 'app.js': APP_JS };
+  const files = { 'clubforge-plugin.json': JSON.stringify({ ...manifest(slug), ...more }), 'index.html': page(), 'app.js': APP_JS };
   await (await chooser).setFiles({ name: 'probe.zip', mimeType: 'application/zip', buffer: zip(files) });
   const card = p.getByTestId(`plugin-${slug}`);
   await card.getByTestId(`plugin-url-${slug}`).fill('https://dienst.example.org');
@@ -206,6 +206,130 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser, bro
   await card.getByTestId(`plugin-remove-${slug}-confirm`).click();
   await expect(card).toHaveCount(0);
   await b.ctx.close();
+  await ada.ctx.close();
+});
+
+/** Was die Handy-App beim Tippen auf „Im Browser öffnen“ holt */
+const handoff = (p: Page, slug: string) =>
+  p.evaluate(async (s) => {
+    const r = await fetch(`/api/v1/plugins/${s}/open`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1' }, body: JSON.stringify({ page: 'start', target: 'beleg_7' }) });
+    return ((await r.json()) as { url: string }).url;
+  }, slug);
+
+test('Plugin finden: Menü, Karte, Browser des Handys, offline, ausgeblendet', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const ada = await openApp(browser, 'ada');
+  const slug = `menue-${Date.now()}`;
+  const card = await install(ada.page, slug, {
+    blocks: [{ id: 'hinweis', type: 'ui.card', title: { de: 'Größe eintragen' }, text: { de: 'Trag **deine** Größe ein.' }, link: { label: { de: 'Zur Seite' }, page: 'start' } }],
+    slots: [
+      { slot: 'nav.sidebar', page: 'start', icon: 'clipboard' },
+      { slot: 'nav.more', page: 'start' },
+      { slot: 'home.card', block: 'hinweis' },
+      { slot: 'event.section', block: 'hinweis' },
+    ],
+    settings: [{ key: 'gruss', type: 'text', page: true, required: true, label: { de: 'Gruß' } }],
+  });
+  // Fehlende Pflichtangabe: an der Karte und auf der Übersicht der Verwaltung
+  await expect(ada.page.getByTestId(`plugin-incomplete-${slug}`)).toBeVisible();
+  await ada.page.goto('/admin');
+  await expect(ada.page.getByTestId('admin-home')).toContainText(/Plugins? ohne Pflichtangaben/, { timeout: 60_000 });
+
+  // Mitglied: Karte und ein Eintrag, beide führen auf die Seite. „Heute“ zeigt nur drei Karten, und die belegt der Seed;
+  // unter „Verein“ stehen alle.
+  const mia = await openApp(browser, 'mia', undefined, true);
+  const p = mia.page;
+  await p.goto('/verein');
+  const home = p.getByTestId(`ext-card-${slug}-hinweis`);
+  await expect(home).toContainText('Größe eintragen', { timeout: 60_000 });
+  await expect(home).toContainText('**deine**');
+  const entry = p.getByTestId(`ext-menu-${slug}-start`);
+  await p.goto('/profil');
+  await expect(entry).toHaveCount(1, { timeout: 60_000 });
+  await expectLayout(p, 'Profil mit Plugin-Seite');
+  await p.screenshot({ path: 'reports/plugin-menue.png', fullPage: true });
+  await entry.click();
+  await expect(p).toHaveURL(new RegExp(`/erweiterung/${slug}/start$`));
+  await expect(p.getByTestId('plugin-frame').frameLocator('iframe').locator('#context')).toBeVisible({ timeout: 60_000 });
+
+  // Am Termin reicht die Karte den Termin weiter
+  await p.goto('/');
+  await p.getByTestId('nav-kalender').click();
+  await p.locator('[data-testid^="occ-"]').first().click();
+  const section = p.getByTestId(`ext-section-${slug}-hinweis`);
+  await expect(section).toBeVisible({ timeout: 60_000 });
+  const occurrence = /\/termin\/([0-9a-f-]{36})/.exec(p.url())![1];
+  await section.getByTestId(`ext-section-${slug}-hinweis-link`).click();
+  await expect(p).toHaveURL(new RegExp(`/erweiterung/${slug}/start\\?ziel=${occurrence}$`));
+
+  // Breites Fenster: „Apps“ in der Seitenleiste
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await expect(p.getByTestId(`nav-app-${slug}-start`)).toContainText('Startseite');
+  await p.setViewportSize({ width: 390, height: 844 });
+
+  // Browser des Handys: eigener Kontext, nicht angemeldet
+  const phone = await browser.newContext({ baseURL: process.env.CF_BASE_URL, ignoreHTTPSErrors: true, locale: 'de-DE', viewport: { width: 390, height: 844 } });
+  const q = await phone.newPage();
+  const errors: string[] = [];
+  q.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const url = await handoff(p, slug);
+  await q.goto(url);
+  await expect(q.getByTestId('open-confirm')).toContainText('Mia', { timeout: 30_000 });
+  expect(q.url(), 'Code nicht in der Adresszeile').not.toContain('#');
+  await expectLayout(q, 'Übergabe im Browser');
+  await q.screenshot({ path: 'reports/plugin-uebergabe.png' });
+  await q.getByTestId('open-continue').click();
+  const frame = q.getByTestId('plugin-frame').frameLocator('iframe');
+  await expect(frame.locator('#context')).toContainText('"target":"beleg_7"', { timeout: 30_000 });
+  await expect(q.getByTestId('open-person')).toContainText('Mia');
+  await frame.locator('#token').click();
+  await expect(q.getByTestId('plugin-consent')).toContainText('Deinen Namen');
+  await expect(q.getByTestId('plugin-consent-yes')).toBeDisabled();
+  await q.screenshot({ path: 'reports/plugin-uebergabe-zustimmung.png' });
+  await q.getByTestId('plugin-consent-yes').click();
+  await expect(frame.locator('#token-out')).toContainText(`"aud":"plugin:${slug}"`);
+  await frame.locator('#anlegen').click();
+  await expect(frame.locator('#anlegen-out')).toHaveText('[true,false,false]');
+  await frame.locator('#toast').click();
+  await expect(q.getByTestId('plugin-toast')).toContainText('Gespeichert');
+  expect(await phone.cookies()).toEqual([]);
+  expect(errors.filter((e) => /Content Security Policy|Refused/.test(e))).toEqual([]);
+  // Derselbe Link noch einmal: verständliche Meldung und Weg zurück in die App
+  const again = await phone.newPage();
+  await again.goto(url);
+  await expect(again.getByTestId('open-ended')).toContainText('Dieser Link gilt nicht mehr', { timeout: 30_000 });
+  await expect(again.getByTestId('open-back')).toHaveAttribute('href', new RegExp(`^org\\.clubforge\\.app:/.*${slug}/start`));
+  await again.screenshot({ path: 'reports/plugin-uebergabe-verbraucht.png' });
+  await phone.close();
+
+  // Offline steht der Eintrag noch da, die Seite sagt es
+  await p.goto('/profil');
+  await expect(entry).toBeVisible({ timeout: 60_000 });
+  await mia.setOffline!(true);
+  await entry.click();
+  await expect(p.getByTestId('plugin-offline')).toBeVisible({ timeout: 30_000 });
+  await mia.setOffline!(false);
+  await expect(p.getByTestId('plugin-frame')).toBeVisible({ timeout: 60_000 });
+
+  // Ausgeblendet: Eintrag und Karte weg, die Adresse geht weiter
+  await ada.page.goto('/admin/plugins');
+  await ada.page.getByTestId(`plugin-expand-${slug}`).click({ timeout: 60_000 });
+  const shown = card.getByTestId(`plugin-entries-${slug}`).getByRole('switch');
+  await shown.click();
+  await expect(shown).not.toBeChecked();
+  await p.goto('/profil');
+  await expect(p.getByTestId('profile-plugins-open')).toBeVisible({ timeout: 60_000 });
+  await expect(entry).toHaveCount(0);
+  await p.goto('/verein');
+  await expect(p.getByTestId('ext-cards')).toBeVisible({ timeout: 60_000 });
+  await expect(home).toHaveCount(0);
+  await p.goto(`/erweiterung/${slug}/start`);
+  await expect(p.getByTestId('plugin-frame')).toBeVisible({ timeout: 60_000 });
+
+  await card.getByTestId(`plugin-remove-${slug}`).click();
+  await card.getByTestId(`plugin-remove-${slug}-confirm`).click();
+  await expect(card).toHaveCount(0);
+  await mia.ctx.close();
   await ada.ctx.close();
 });
 

@@ -47,7 +47,7 @@ def test_datei_mit_genau_den_kopfzeilen(owner, client, slug):  # noqa: F811
 
 @pytest.mark.parametrize("path", ["{s}/1.0.0/fehlt.js", "{s}/9.9.9/index.html", "{s}/1.0.0/", "{s}/1.0.0", "{s}",
                                   "gibt-es-nicht/1.0.0/index.html", "", "A;script-src%20*/1.0.0/x", "{s}/1.0.0;x/y",
-                                  "{s}/1.0.0/clubforge-plugin.json", "open"])
+                                  "{s}/1.0.0/clubforge-plugin.json", "open/"])
 def test_unbekanntes_mit_denselben_kopfzeilen(owner, client, slug, path):  # noqa: F811
     install(owner, slug)
     r = client.get("/plugins/" + path.format(s=slug))

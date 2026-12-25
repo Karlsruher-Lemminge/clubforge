@@ -57,6 +57,10 @@
       "conflicts": {
         "one": "Konflikt in der Quelle",
         "other": "Konflikte in der Quelle"
+      },
+      "plugins": {
+        "one": "Plugin ohne Pflichtangaben",
+        "other": "Plugins ohne Pflichtangaben"
       }
     },
     "subtitle": "Nur für Vereins-Admins. Änderungen gelten sofort auf allen Geräten.",
@@ -1390,7 +1394,12 @@
     "serviceUrlCurrent": "Bisherige: {url}",
     "serviceUrlSuggested": "Neue: {url}",
     "groupsBound": "Nur für ausgewählte {groups}",
-    "groupsUnbound": "Im ganzen Verein"
+    "groupsUnbound": "Im ganzen Verein",
+    "incomplete": "Pflichtangaben fehlen",
+    "entries": "Einträge in der App zeigen",
+    "entriesHelp": "Menüeinträge und feste Karten dieses Plugins. Ausgeblendet bleiben seine Seiten über ihre Adresse erreichbar.",
+    "publicNoPage": "Dieses Plugin hat keine eigene Seite. „Öffentlich“ bewirkt deshalb in clubforge nichts.",
+    "publicLink": "Link zum Weitergeben: {url}"
   },
   "access": {
     "target": {

@@ -5,11 +5,12 @@
  * Aufbau nach dem Entwurf „Startblock“: oben, was wartet (Meldungen, Löschanfragen, Konflikte der Quelle), darunter der
  * Stand der Mitgliederquelle, alle Bereiche als Kacheln und die letzten Einträge im Protokoll.
  */
-import { dateLocale, fmtDay, fmtTime, sourceStatus, type SourceState } from '@clubforge/core';
+import { dateLocale, fmtDay, fmtTime, needsSettings, type PluginOverview, sourceStatus, type SourceState } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useModule } from '../../src/club-config';
 import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
@@ -41,6 +42,8 @@ export default function AdminHome() {
   const [source, setSource] = useState<SourceState | null>(null);
   const [openDeletions, setOpenDeletions] = useState<number | null>(null);
   const [openReports, setOpenReports] = useState<number | null>(null);
+  const integrations = useModule('integrations');
+  const [incomplete, setIncomplete] = useState(0);
   const [log, setLog] = useState<AuditEntry[] | null>(null);
   const areas = useAdminAreas(openDeletions);
   useFocusEffect(
@@ -61,11 +64,16 @@ export default function AdminHome() {
         .apiGet<{ reports: unknown[] }>('/api/v1/reports?status=pending')
         .then((r) => setOpenReports(r.reports.length))
         .catch(() => undefined);
+      if (integrations)
+        void auth
+          .apiGet<PluginOverview>('/api/v1/admin/plugins')
+          .then((r) => setIncomplete(r.plugins.filter(needsSettings).length))
+          .catch(() => undefined);
       void auth
         .apiGet<{ entries: AuditEntry[] }>('/api/v1/admin/audit?limit=4')
         .then((r) => setLog(r.entries))
         .catch(() => undefined);
-    }, [auth]),
+    }, [auth, integrations]),
   );
 
   const stats = [
@@ -74,6 +82,8 @@ export default function AdminHome() {
     source && source.kind !== 'none'
       ? { key: 'conflicts', n: source.open_conflicts, label: tr('admin.home.stat.conflicts', { count: source.open_conflicts }), href: '/admin/mitgliederquelle', signal: false }
       : null,
+    // Nur, wenn etwas fehlt: Die meisten Vereine haben keine Plugins
+    integrations && incomplete ? { key: 'plugins', n: incomplete, label: tr('admin.home.stat.plugins', { count: incomplete }), href: '/admin/plugins', signal: true } : null,
   ].filter((s) => s !== null);
   const dl = dateLocale(locale);
 

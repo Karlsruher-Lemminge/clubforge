@@ -2,8 +2,11 @@
  * Anzeige-Bausteine aus Integrationen (SPEC-plattform § 4.4): Karten auf der Startseite, Abschnitte im Termin und
  * Menüeinträge im Profil. Die Daten kommen per Sync und stehen offline bereit; was nicht ins feste Schema passt, blendet
  * `@clubforge/core` aus. Ein Knopf geht als Command in die Queue (auch offline), der Server leitet ihn als Webhook weiter.
+ *
+ * Dazu, was ein Plugin im Manifest an Stellen setzt (`slots`): Seiten als Einträge, feste Karten mit einem Link auf eine
+ * Seite. Sie kommen aus der gemerkten Antwort von `GET /plugins` (`plugins-off.ts`).
  */
-import { type ExtBlock, extAction, extBlocks, extMenus, type ExtRecordRow, markdownToPlain, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS } from '@clubforge/core';
+import { type ExtBlock, extAction, extBlocks, extMenus, type ExtRecordRow, type Locale, manifestText, markdownToPlain, type PluginCard, type PluginEntry, type PluginIcon, pluginPagePath, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS, Q_PLUGIN_ENTRIES, Q_PLUGIN_OWNER, readPluginEntries } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -14,12 +17,43 @@ import { useI18n } from '../i18n';
 import { usePluginsOff } from '../plugins-off';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { ChevronDown, ChevronRight, ChevronUp, Plug } from './icons';
+import { CalendarDays, ChartColumn, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, FileText, Flag, type IconType, ImageIcon, Info, KeyRound, ListIcon, Mail, MapPin, MessageCircle, Plug, Receipt, Settings, Shield, Users, Wrench } from './icons';
 import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
 import { accentText, focusRing, RADIUS, useTheme } from './theme';
 
-type Shown = ExtBlock & { id: string; namespace: string; source: string; namesSender: boolean };
+type Shown = ExtBlock & {
+  id: string;
+  namespace: string;
+  source: string;
+  namesSender: boolean;
+  /** Feste Karte aus einem Manifest: Text ohne Auszeichnung, der Link führt auf eine Seite in der App */
+  fixed?: { page: string | null };
+};
+
+const ICONS: Record<PluginIcon, IconType> = {
+  calendar: CalendarDays, chart: ChartColumn, clipboard: ClipboardList, clock: Clock, file: FileText, flag: Flag, image: ImageIcon, info: Info, key: KeyRound,
+  list: ListIcon, mail: Mail, map: MapPin, message: MessageCircle, receipt: Receipt, settings: Settings, shield: Shield, users: Users, wrench: Wrench,
+};
+
+function usePluginEntries() {
+  const { data } = useQuery<{ id: string; body: string | null }>(Q_PLUGIN_ENTRIES);
+  return useMemo(() => readPluginEntries(data), [data]);
+}
+
+const openEntry = (e: PluginEntry) => (e.url ? void Linking.openURL(e.url) : router.push(pluginPagePath(e.slug, e.page) as never));
+
+/** `target`: Termin, an dem die Karte steht */
+function fixedCard(c: PluginCard, locale: Locale, target?: string): Shown {
+  const page = c.link?.page ?? null;
+  return {
+    v: 1, id: `${c.slug}-${c.block}`, namespace: c.slug, source: manifestText(c.name, locale), namesSender: false, order: 100, metrics: [], items: [],
+    title: manifestText(c.title, locale),
+    ...(c.text ? { text: manifestText(c.text, locale) } : {}),
+    ...(c.link ? { link: { label: manifestText(c.link.label, locale), url: c.link.url ?? '' } } : {}),
+    fixed: { page: page && pluginPagePath(c.slug, page, c.anonymous ? undefined : target) },
+  };
+}
 
 function Block({ b, testID }: { b: Shown; testID: string }) {
   const t = useTheme();
@@ -39,7 +73,7 @@ function BlockBody({ b, testID }: { b: Shown; testID: string }) {
   const [sent, setSent] = useState(false);
   return (
     <>
-      {b.text ? <Markdown source={b.text} external /> : null}
+      {b.text && b.fixed ? <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>{b.text}</Text> : b.text ? <Markdown source={b.text} external /> : null}
       {b.metrics.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
           {b.metrics.map((m, i) => (
@@ -78,7 +112,7 @@ function BlockBody({ b, testID }: { b: Shown; testID: string }) {
               }}
             />
           ) : null}
-          {b.link ? <Button testID={`${testID}-link`} kind="secondary" label={b.link.label} onPress={() => void Linking.openURL(b.link!.url)} /> : null}
+          {b.link ? <Button testID={`${testID}-link`} kind="secondary" label={b.link.label} onPress={() => (b.fixed?.page ? router.push(b.fixed.page as never) : void Linking.openURL(b.link!.url))} /> : null}
         </View>
       ) : null}
       <Text style={{ fontSize: FS.xs, color: t.muted }}>{tr('profile.ext.source', { source: b.source })}</Text>
@@ -88,7 +122,7 @@ function BlockBody({ b, testID }: { b: Shown; testID: string }) {
 
 /** Das Wichtigste eines Bausteins in einer Zeile: erste Zeile des Texts und die Kennzahlen. */
 function blockSummary(b: Shown): string {
-  const first = b.text ? markdownToPlain(b.text).split('\n').find((l) => l.trim()) : '';
+  const first = b.text ? (b.fixed ? b.text : markdownToPlain(b.text)).split('\n').find((l) => l.trim()) : '';
   return [first?.trim().replace(/[.:;]+$/, ''), ...b.metrics.map((m) => `${m.value} ${m.label}`)].filter(Boolean).join(', ');
 }
 
@@ -131,11 +165,12 @@ export function ExtCards({ limit, title }: { limit?: number; title?: string }) {
   const me = useMe();
   usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]);
-  const all = useMemo(() => extBlocks(data, 'ui.card'), [data]);
+  const { t: tr, locale } = useI18n();
+  const plugins = usePluginEntries();
+  const all = useMemo<Shown[]>(() => [...extBlocks(data, 'ui.card'), ...plugins.cards.filter((c) => c.slot === 'home.card').map((c) => fixedCard(c, locale))], [data, plugins, locale]);
   const cards = limit ? all.slice(0, limit) : all;
   const calm = useCalm();
   const t = useTheme();
-  const { t: tr } = useI18n();
   if (!cards.length) return null;
   const more =
     all.length > cards.length ? (
@@ -171,31 +206,80 @@ export function ExtSections({ occurrenceId }: { occurrenceId: string }) {
   usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_SECTIONS, [occurrenceId]);
   const sections = useMemo(() => extBlocks(data, 'ui.section'), [data]);
-  if (!sections.length) return null;
+  const fixed = usePluginEntries().cards.filter((c) => c.slot === 'event.section');
+  if (!sections.length && !fixed.length) return null;
   return (
-    <Section testID="ext-sections">
-      {sections.map((b) => (
-        <Block key={b.id} b={b} testID={`ext-section-${b.id}`} />
+    <>
+      {sections.length ? (
+        <Section testID="ext-sections">
+          {sections.map((b) => (
+            <Block key={b.id} b={b} testID={`ext-section-${b.id}`} />
+          ))}
+        </Section>
+      ) : null}
+      {fixed.map((c) => (
+        <FixedSection key={`${c.slug}-${c.block}`} c={c} occurrenceId={occurrenceId} />
       ))}
+    </>
+  );
+}
+
+/** Feste Karte am Termin: nie an einem privaten, und nur, wo der Admin das Plugin freigegeben hat (`Q_PLUGIN_OWNER`) */
+function FixedSection({ c, occurrenceId }: { c: PluginCard; occurrenceId: string }) {
+  const me = useMe();
+  const { locale } = useI18n();
+  const { data } = useQuery<{ approved: number }>(Q_PLUGIN_OWNER, ['occurrence', occurrenceId, c.groupIds && JSON.stringify(c.groupIds), me, 0, 0]);
+  if (!data[0]?.approved) return null;
+  const b = fixedCard(c, locale, occurrenceId);
+  return (
+    <Section>
+      <Block b={b} testID={`ext-section-${b.id}`} />
     </Section>
   );
 }
 
-/** Hat der Verein Karten oder Menüeinträge aus Integrationen? */
+/** Hat der Verein Karten oder Menüeinträge aus Integrationen oder Plugins? */
 export function useHasApps(): boolean {
   const me = useMe();
+  usePluginsOff();
+  const plugins = usePluginEntries();
   const cards = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]).data;
   const menu = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]).data;
-  return extBlocks(cards, 'ui.card').length + extMenus(menu).length > 0;
+  return extBlocks(cards, 'ui.card').length + extMenus(menu).length + plugins.entries.length + plugins.cards.filter((c) => c.slot === 'home.card').length > 0;
+}
+
+interface MenuItem {
+  key: string;
+  title: string;
+  subtitle: string;
+  icon: IconType;
+  open: () => void;
+}
+
+/** Menüeinträge aus Integrationen (öffnen einen Link) und Seiten von Plugins (öffnen in der App) */
+function useMenuItems(): MenuItem[] {
+  const me = useMe();
+  const { t: tr, locale } = useI18n();
+  usePluginsOff();
+  const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
+  const { entries } = usePluginEntries();
+  return useMemo(() => {
+    const link = (source: string, url: string) => tr('profile.ext.menu', { source, host: hostOf(url) });
+    return [
+      ...entries.map((e) => {
+        const name = manifestText(e.name, locale);
+        return { key: `${e.slug}-${e.page}`, title: manifestText(e.title, locale), subtitle: e.url ? link(name, e.url) : name, icon: (e.icon && ICONS[e.icon]) || Plug, open: () => openEntry(e) };
+      }),
+      ...extMenus(data).map((m) => ({ key: m.id, title: m.title, subtitle: link(m.source, m.url), icon: Plug, open: () => void Linking.openURL(m.url) })),
+    ];
+  }, [entries, data, tr, locale]);
 }
 
 /** Menüeinträge als „Apps“ in der Seitenleiste (Desktop). */
 export function SidebarApps() {
-  const me = useMe();
   const t = useTheme();
   const { t: tr } = useI18n();
-  const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
-  const items = useMemo(() => extMenus(data), [data]);
+  const items = useMenuItems();
   if (!items.length) return null;
   return (
     <View testID="nav-apps" style={{ gap: 2, paddingTop: 10 }}>
@@ -204,17 +288,17 @@ export function SidebarApps() {
       </Text>
       {items.map((m) => (
         <Pressable
-          key={m.id}
-          testID={`nav-app-${m.id}`}
+          key={m.key}
+          testID={`nav-app-${m.key}`}
           accessibilityRole="link"
-          onPress={() => void Linking.openURL(m.url)}
+          onPress={m.open}
           style={(s) => [
             { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: RADIUS },
             (s as { focused?: boolean }).focused && focusRing(t, true),
             s.pressed && { opacity: 0.7 },
           ]}
         >
-          <Plug size={20} color={t.mutedOnNavy} strokeWidth={1.8} />
+          <m.icon size={20} color={t.mutedOnNavy} strokeWidth={1.8} />
           <Text numberOfLines={1} style={{ flex: 1, color: t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>
             {m.title}
           </Text>
@@ -224,26 +308,23 @@ export function SidebarApps() {
   );
 }
 
-/** Menüeinträge im Profil und unter „Verein“ › Apps; öffnen den Link im System-Browser. */
+/** Menüeinträge im Profil und unter „Verein“ › Apps. */
 export function ExtMenu() {
-  const me = useMe();
   const t = useTheme();
-  const { t: tr } = useI18n();
-  usePluginsOff();
-  const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
-  const items = useMemo(() => extMenus(data), [data]);
+  const items = useMenuItems();
   if (!items.length) return null;
   return (
     <Group testID="ext-menu">
       {items.map((m) => (
         <ListRow
-          key={m.id}
-          testID={`ext-menu-${m.id}`}
+          key={m.key}
+          testID={`ext-menu-${m.key}`}
+          icon={m.icon}
           title={m.title}
-          subtitle={tr('profile.ext.menu', { source: m.source, host: hostOf(m.url) })}
+          subtitle={m.subtitle}
           chevron={false}
           trailing={<ChevronRight size={18} color={t.muted} strokeWidth={1.8} />}
-          onPress={() => void Linking.openURL(m.url)}
+          onPress={m.open}
         />
       ))}
     </Group>

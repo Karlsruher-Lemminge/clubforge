@@ -15,7 +15,8 @@
     { "id": "auswertung", "title": { "de": "Antworten", "en": "Replies" }, "kind": "app", "path": "auswertung.html" }
   ],
   "slots": [
-    { "slot": "nav.more", "page": "auswertung", "visible_to": ["auswertung"] }
+    { "slot": "nav.more", "page": "start", "icon": "clipboard" },
+    { "slot": "nav.more", "page": "auswertung", "icon": "chart", "visible_to": ["auswertung"] }
   ],
   "collections": {
     "antworten": {

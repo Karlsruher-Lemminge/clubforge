@@ -909,6 +909,34 @@ def test_app_sieht_nur_ihre_stellen(client, owner, slug):
     assert ok(client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(MIA)}"})) == []
 
 
+def test_eintraege_ausblenden(client, owner, slug):
+    """Weg sind nur Menü und Karten; die Seite bleibt über ihre Adresse erreichbar."""
+    doc = example("trikotgroesse", slug)
+    block = doc["blocks"][0]
+    slot = {"member": "profile.section", "club": "home.card"}[doc["collections"][block["collection"]]["owner"]]
+    install(client, {**doc, "slots": [{"slot": slot, "block": block["id"]}]})
+    pid = one(owner, "SELECT id FROM plugin WHERE slug = :s", s=slug)[0]
+
+    def seen() -> dict:
+        r = client.get("/api/v1/plugins", headers={"Authorization": f"Bearer {token_for(MIA)}"})
+        return next(p for p in ok(r) if p["slug"] == slug)
+
+    before = seen()
+    assert len(before["slots"]) == 1 and entry(client, slug)["show_entries"] is True
+    ok(call(client, "PATCH", f"/{slug}", json={"show_entries": False}))
+    after = seen()
+    assert after["slots"] == [] and after["pages"] == before["pages"] and entry(client, slug)["show_entries"] is False
+    log = one(owner, """SELECT before, after FROM audit_log WHERE action = 'plugin.update' AND target_id = :p
+                        ORDER BY at DESC LIMIT 1""", p=pid)
+    assert (log[0]["show_entries"], log[1]["show_entries"]) == (True, False)
+    ok(call(client, "PATCH", f"/{slug}", json={"show_entries": True}))
+    assert len(seen()["slots"]) == 1
+    # Nur Vereins-Admins
+    r = client.patch(f"/api/v1/admin/plugins/{slug}", json={"show_entries": False},
+                     headers={"Authorization": f"Bearer {token_for(MIA)}"})
+    assert r.status_code in (403, 404)
+
+
 RIGHTS = json.loads((Path(__file__).parent / "plugin_records" / "rights.json").read_text())["cases"]
 
 

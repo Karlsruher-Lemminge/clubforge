@@ -34,10 +34,12 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 
 | Du willst … | Geht | Womit |
 |---|---|---|
-| eigene Seiten in der Web-App | ja | [Web-Paket](#bauarten) |
+| eigene Seiten, in den Apps über den Browser des Geräts | ja | [Web-Paket](#bauarten) |
+| Menüeintrag, der eine Seite öffnet, auf allen Geräten | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
+| feste Karte auf der Startseite oder am Termin, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
 | Eingaben speichern und wieder anzeigen, mit Rechten je Rolle | ja | [Sammlungen](referenz/sammlungen.md) |
 | Termine, Gruppen und Mitglieder lesen | ja | [Brücke](referenz/bruecke.md) oder [Dienst](referenz/dienst.md) |
-| eine Karte auf der Startseite oder am Termin, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
+| eine Karte mit eigenem, veränderlichem Inhalt, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
 | auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
 | anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
@@ -51,24 +53,25 @@ Was davon in welcher App ankommt:
 | Baustein | Server nimmt an | Web | iOS, Android | Desktop |
 |---|---|---|---|---|
 | Karten und Menüeinträge des Dienstes (`PUT /ext`: `ui.card`, `ui.section`, `ui.menu`) | ja | ja | ja | ja |
-| Seite `kind: app` | ja | ja | nur Hinweis | nur Hinweis |
+| Seite `kind: app` | ja | ja | ja, Knopf zum Browser | ja, Knopf zum Browser |
 | Seite `kind: link` | ja | ja, als Knopf | ja, als Knopf | ja, als Knopf |
 | Seite `kind: blocks` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
 | Seite `kind: external_app` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
-| `slots` (Menü, Startseite, Termin …) | ja | nein | nein | nein |
-| Blöcke `ui.form`, `ui.table`, `ui.card`, `ui.section` im Manifest | ja | nein | nein | nein |
+| `slots`: `nav.sidebar`, `nav.more`, `admin.page` | ja | ja | ja | ja |
+| `slots`: `home.card`, `event.section` mit fester Karte (`ui.card`, `ui.section`) | ja | ja | ja | ja |
+| `slots`: `event.aside`, `event.form`, `group.section`, `profile.section` | ja | nein | nein | nein |
+| Blöcke `ui.form`, `ui.table` im Manifest | ja | nein | nein | nein |
 
-„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben `slots` und `ui.form` trotzdem:
+„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben auch die übrigen Stellen und `ui.form`:
 [`visible_to`](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken) sperrt Seiten, und ein Formular sagt, welche Felder
 [Personen](referenz/sammlungen.md#schema) nennen.
 
-- **Einträge in der App:** Keine Stelle aus `slots` wird angezeigt, auch kein Menüpunkt. Mitglieder öffnen eine Seite über ihre
-  [Adresse](#so-kommen-mitglieder-auf-die-seite).
-- **Seiten in den Apps für iOS, Android und Desktop:** Dort steht nur der Hinweis, die Seite im Browser zu öffnen.
-- **Blöcke aus dem Manifest** (`ui.form`, `ui.table`, `ui.card`, `ui.section` unter `blocks`) und Seiten mit `kind: blocks` oder
+- **Seiten direkt in den Apps für iOS, Android und Desktop:** Dort öffnet ein Knopf die Seite im [Browser des Geräts](#am-handy).
+- **Einträge in Gruppen, im Profil, neben dem Termin und im Terminformular** (`group.section`, `profile.section`, `event.aside`, `event.form`).
+- **Formulare und Tabellen aus dem Manifest** (`ui.form`, `ui.table`) und Seiten mit `kind: blocks` oder
   `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
-- **Plugin-Seiten für Menschen ohne Konto** im Verein.
+- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich).
 - **Handeln im Namen einer Person**, eigene Termine und Neuigkeiten, Chat, Statistik, Benachrichtigung einzelner Personen oder Rollen.
 - **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
 
@@ -142,6 +145,7 @@ Drei Dateien in einem Ordner `hallo/`, dazu das SDK als vierte. Die Seite begrü
   "pages": [
     { "id": "start", "title": { "de": "Hallo" }, "kind": "app", "path": "index.html" }
   ],
+  "slots": [{ "slot": "nav.more", "page": "start" }],
   "collections": {
     "besuche": {
       "schema": {
@@ -223,9 +227,22 @@ Paket. Sie sind nach dem Hochladen öffentlich: Tokens und Passwörter gehören 
 
 ## So kommen Mitglieder auf die Seite
 
-Jede Seite hat eine feste Adresse, `https://verein.example.org/erweiterung/<id>/<seite>`, hier `/erweiterung/hallo/start`. Verlinke sie zum
+Nenne die Seite unter `slots`, dann hat sie einen Menüeintrag: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein › Apps** und im
+Profil. Ihn sieht nur, wer die Seite öffnen darf. Alle Stellen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md#stellen).
+
+Jede Seite hat außerdem eine feste Adresse, `https://verein.example.org/erweiterung/<id>/<seite>`, hier `/erweiterung/hallo/start`. Verlinke sie zum
 Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?ziel=…` öffnest du etwas Bestimmtes; die Seite liest
 den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
+
+### Am Handy
+
+Die Apps für iOS, Android und Desktop führen keinen fremden Code aus. Statt der Seite steht dort **Im Browser öffnen**. Der Knopf öffnet sie im
+Browser des Geräts, ohne dass sich jemand noch einmal anmeldet: Der Link gilt einmal und zwei Minuten lang. Im Browser steht zuerst, für wen
+die Seite geöffnet wird, dann startet sie mit derselben Brücke und demselben `target`. Für dein Plugin ändert sich nichts, außer:
+
+- Nach 60 Minuten, nach dem Neuladen oder wenn sich die Person in der App abmeldet, ist Schluss. Die Meldung führt zurück in die App.
+- `ui.navigate` wechselt nur zwischen Seiten deines Plugins. Andere Seiten von clubforge gibt es dort nicht.
+- Ohne Netz bleibt der Menüeintrag stehen, die Seite öffnet sich nicht.
 
 ## Was du brauchst
 
@@ -585,8 +602,9 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 
 | Falsch | Richtig |
 |---|---|
-| Formular über `blocks` und `slots` bauen | Formular als eigene Seite; die App zeigt Blöcke noch nicht |
-| Menüpunkt über `slots` erwarten | Adresse `/erweiterung/<id>/<seite>` verlinken |
+| Formular über `blocks` und `slots` bauen | Formular als eigene Seite; die App zeigt `ui.form` und `ui.table` noch nicht |
+| Seite ohne Weg dorthin | `"slots": [{ "slot": "nav.more", "page": "start" }]` ergibt einen Menüeintrag |
+| Feste Karte an `group.section` oder `profile.section` | nur `home.card` und `event.section` werden angezeigt |
 | `records.put` mit `owner: { type: 'member', id: null }` beim Anlegen | `owner: { type: 'member' }` |
 | `rejected` mit `record_id_taken` als Fehler zeigen | Der Datensatz ist angelegt |
 | `act.run` oder `stats.series` benutzen | antworten mit `unavailable` |
@@ -621,7 +639,7 @@ Fang mit dem Formular an, wenn du unsicher bist.
 
 - **Einen Testverein**, also ein clubforge, in dem du **Vereins-Admin** bist. Noch keiner da? Frag, wer clubforge bei euch betreibt, nach einer Testinstanz.
   Probiere Plugins nicht zuerst im echten Verein aus.
-- **Einen Browser.** Seiten von Plugins öffnen sich heute nur im Browser, nicht in der Handy- und Desktop-App.
+- **Einen Browser.** Seiten von Plugins laufen im Browser; die Handy- und Desktop-App öffnen ihn mit einem Knopf.
 - **Dieses Repo** auf deinem Rechner und **Python 3.9** oder neuer (für den Dienst 3.10).
 - Ein **zweites Konto** ohne Admin-Rechte, damit du siehst, was Mitglieder sehen.
 
@@ -742,7 +760,7 @@ Damit hast du ein vollständiges Plugin. Soll die Karte aktuell bleiben, starte 
 
 4. Unter **Einstellungen** bei **Adresse des Dienstes für die Seite** dieselbe Adresse eintragen, **Einstellungen speichern**.
 
-5. Öffne `https://app.example.org/erweiterung/merkzettel/start`, dann **Meinen Merkzettel öffnen** und **Zustimmen**. Schreibe etwas und tippe auf
+5. Lade clubforge neu und öffne **Merkzettel** unter **Apps** (Seitenleiste, am Handy unter **Verein**), dann **Meinen Merkzettel öffnen** und **Zustimmen**. Schreibe etwas und tippe auf
    **Speichern**.
    **Erwartet:** „Merkzettel: Gespeichert“. Nach dem Neuladen ist der Text noch da, ein anderes Konto sieht ihn nicht.
 
@@ -843,26 +861,24 @@ python3 scripts/plugin.py pack ~/mein-formular
 
 ## 6. Ausprobieren
 
-Einen Menüpunkt legt clubforge nicht von selbst an. Öffne die Seiten über ihre Adresse, `app.example.org` ersetzt du durch deine:
+Lade clubforge neu. Unter **Apps** steht jetzt „Sommerfest“: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und im Profil.
 
-1. Mit dem zweiten Konto: `https://app.example.org/erweiterung/sommerfest/start`
+1. Mit dem zweiten Konto: **Apps › Sommerfest**. In der Handy-App tippst du dort auf **Im Browser öffnen**.
 2. **Weiter zum Formular**. clubforge fragt „Sommerfest möchte wissen, wer du bist“. **Zustimmen**. Das Plugin bekommt nur eine Kennung, nicht den
    Namen.
 3. Ausfüllen und **Antwort speichern**.
 
 **Erwartet:** Kurz erscheint „Sommerfest: Gespeichert“. Lädst du neu, steht deine Antwort wieder da, und du kannst sie ändern.
 
-4. Als Festteam: `https://app.example.org/erweiterung/sommerfest/auswertung`
+4. Als Festteam: **Apps › Antworten**
 
-**Erwartet:** Oben die Zählung, etwa „Ja: 1 · Nein: 0 · Weiß ich noch nicht: 0“, darunter eine Tabelle. Öffnet das zweite Konto diese Adresse, liest es
+**Erwartet:** Oben die Zählung, etwa „Ja: 1 · Nein: 0 · Weiß ich noch nicht: 0“, darunter eine Tabelle. Beim zweiten Konto fehlt der Eintrag. Öffnet es die Adresse `/erweiterung/sommerfest/auswertung` trotzdem, liest es
 „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 
 ## 7. Mitgliedern den Weg zeigen
 
-**Verwaltung › Info-Seiten und Links**, unter **Links** auf **Link hinzufügen**: Titel „Sommerfest“ und die Adresse aus Schritt 6, dann
-**Links speichern**.
-
-**Erwartet:** Alle Mitglieder sehen den Link unter **Ich** und am großen Bildschirm in der Seitenleiste.
+Der Menüeintrag kommt aus `slots` im Manifest und ist bei allen da, die die Seite öffnen dürfen. Willst du zusätzlich in einer Neuigkeit darauf hinweisen, verlinke
+`https://app.example.org/erweiterung/sommerfest/start` (mit deiner Adresse).
 
 ## Wie weiter?
 
@@ -941,7 +957,7 @@ python3 scripts/plugin.py pack ~/mein-brett
 
 ## 5. Ausprobieren
 
-1. Öffne `https://app.example.org/erweiterung/schwarzes-brett/start` (mit deiner Adresse).
+1. Lade clubforge neu und öffne **Schwarzes Brett** unter **Apps**: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und im Profil.
    **Erwartet:** „Noch kein Eintrag.“ und ein leeres Formular in den Farben deines Vereins.
 2. Titel eingeben und **Eintragen**.
    **Erwartet:** „Schwarzes Brett: Eingetragen“, der Eintrag steht in der Liste. Einen Knopf zum Löschen gibt es noch nicht: Die Seite weiß nicht, dass
@@ -950,7 +966,7 @@ python3 scripts/plugin.py pack ~/mein-brett
    **Erwartet:** An deinem Eintrag steht **Löschen**.
 4. Öffne die Seite mit dem zweiten Konto. **Erwartet:** Der Eintrag ist da, aber ohne **Löschen**.
 
-So führst du Mitglieder zur Seite: **Verwaltung › Info-Seiten und Links › Link hinzufügen**.
+Denselben Eintrag sehen alle, die das Plugin nutzen dürfen. Er kommt aus `slots` im Manifest.
 
 ## 6. Etwas ändern und neu hochladen
 
@@ -1813,7 +1829,8 @@ Datei: docs/plugins/rezepte/karte-startseite.md
 **Ergebnis:** Auf „Heute“ steht eine Karte des Plugins, auf allen Geräten und auch offline.
 
 Eine Karte mit Inhalt schreibt der **Dienst** des Plugins. Dauerhaft laufen muss er dafür nicht: Ein Skript, das zum Beispiel jede
-Nacht läuft, genügt. Karten, die im Manifest unter `blocks` stehen, zeigt die App noch nicht.
+Nacht läuft, genügt. Bleibt der Text immer gleich, brauchst du keinen Dienst: Nimm eine
+[feste Karte](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection) im Manifest.
 
 **Grundlage:** [Vorlage `dienst`](../../plugins/vorlagen/dienst). Du brauchst daraus `clubforge_api.py` und `ed25519.py`.
 
@@ -2489,16 +2506,16 @@ Datei `formular.json`:
 
 - `club_admin` gibt es immer, ohne Eintrag unter `roles`. Ohne `role:club_admin` in `read` sehen auch Vereins-Admins die Daten nicht.
 - Hat eine Seite mindestens einen Eintrag unter `slots`, kann sie nur öffnen, wer an einem davon unter `visible_to` steht (oder der Eintrag
-  hat kein `visible_to`). Eine Seite ohne Eintrag steht allen offen, die das Plugin nutzen dürfen. Einen Menüpunkt erzeugen `slots` heute noch
-  nicht; wie Mitglieder zur Seite kommen, steht unter [Betrieb](betrieb.md#mitgliedern-den-weg-zeigen).
+  hat kein `visible_to`). Eine Seite ohne Eintrag steht allen offen, die das Plugin nutzen dürfen. Der
+  Menüeintrag richtet sich danach: Er erscheint nur bei denen, die die Seite öffnen können.
 - Wer die Seite nicht sehen darf, liest dort „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 - Karten und Sammlungen mit `"sync": true` liegen auf allen Geräten. Dort blendet die App nur aus. Vertrauliches gehört in eine Sammlung
   ohne `sync`.
 
 ## So findet die Rolle ihre Seite
 
-Einen Menüpunkt gibt es nicht, und ein Link unter **Info-Seiten und Links** stünde bei allen. **Empfohlen:** Der Vereins-Admin schickt die Adresse
-`https://app.example.org/erweiterung/<plugin>/<seite>` den Leuten persönlich, am besten in einer Direktnachricht. Geheim ist sie nicht: Wer die Rolle nicht hat, kommt auch mit ihr nicht hinein.
+Der Eintrag `nav.more` mit `visible_to` steht bei der Rolle unter **Apps**, bei allen anderen nicht. Ein Link unter **Info-Seiten und Links** stünde
+dagegen bei allen. Die Adresse `https://app.example.org/erweiterung/<plugin>/<seite>` ist nicht geheim: Wer die Rolle nicht hat, kommt auch mit ihr nicht hinein.
 
 ## So erfährt eine Seite, welche Rolle jemand hat
 
@@ -2776,8 +2793,8 @@ Datei `formular.json`:
 
 - `read` nennt, wer Antworten lesen darf: wer sie geschrieben hat (`author`) und wer die Rolle `auswertung` hat. Das setzt der
   Server durch, nicht die Seite.
-- Der Eintrag unter `slots` mit `visible_to` sorgt dafür, dass andere die Seite „Antworten“ nicht öffnen können. Einen Menüpunkt
-  erzeugt er heute nicht.
+- Der Eintrag unter `slots` mit `visible_to` sorgt dafür, dass andere die Seite „Antworten“ nicht öffnen können. Bei
+  der Rolle steht sie unter **Apps**, bei allen anderen nicht.
 - Wer zur Rolle gehört, legt ein Vereins-Admin bei der Freigabe unter **Rollen** fest, über Vereinsrollen oder einzelne Personen.
 - `count` in `formular.json` nennt das Auswahlfeld, das über der Tabelle gezählt wird.
 - In der Tabelle steht kein Name, solange du nicht danach fragst. Brauchst du ihn, nimm wie in der Vorlage ein Feld „Dein Name“ auf. Mehr dazu unter [Namen anzeigen](rezepte/namen-anzeigen.md).
@@ -3767,6 +3784,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
+| `code_expired` | 410 | `rejected` mit `details.problem` | „Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
@@ -4033,9 +4051,9 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `settings` | nein | Liste aus [Setting](referenz/manifest.md#setting), höchstens 40 | Einstellungen für die Verwaltung |
 | `roles` | nein | Liste aus [Role](referenz/manifest.md#role), höchstens 20 | Eigene Rollen des Plugins |
 | `collections` | nein | Objekt: Name → [Collection](referenz/manifest.md#collection), höchstens 20 | Name der Sammlung → ihr Aufbau: [Sammlungen](referenz/sammlungen.md) |
-| `blocks` | nein | Liste aus [FormBlock](referenz/stellen-und-bloecke.md#formular-uiform) oder [TableBlock](referenz/stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt sie noch nicht an |
+| `blocks` | nein | Liste aus [FormBlock](referenz/stellen-und-bloecke.md#formular-uiform) oder [TableBlock](referenz/stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten |
 | `pages` | nein | Liste aus [AppPage](referenz/manifest.md#apppage) oder [BlocksPage](referenz/manifest.md#blockspage) oder [ExternalPage](referenz/manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
-| `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und Blöcke in der App erscheinen sollen; noch nicht verfügbar: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
+| `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
 | `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](referenz/manifest.md#service) | Eigener Dienst: [Dienst](referenz/dienst.md) |
@@ -4106,7 +4124,7 @@ Eine Seite ist über `/erweiterung/<id des Plugins>/<id der Seite>` erreichbar.
 
 ### AppPage
 
-Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App im Browser. Die Apps für iOS, Android und Desktop zeigen nur den Hinweis, sie im Browser zu öffnen: [Übersicht](README.md#noch-nicht-verfügbar).
+Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Android und Desktop öffnen sie im [Browser des Geräts](README.md#am-handy).
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
@@ -4139,19 +4157,19 @@ Noch nicht verfügbar.
 
 ## Slot
 
-Genau eines von `page` und `block`. Die App zeigt noch keine Stelle an; [`visible_to`](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken) wirkt trotzdem.
+Genau eines von `page` und `block`. Welche Stelle wo erscheint und was `visible_to` sperrt: [Was Stellen heute bewirken](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken).
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
 | `slot` | ja | `home.card` \| `event.section` \| `event.aside` \| `event.form` \| `group.section` \| `profile.section` \| `nav.sidebar` \| `nav.more` \| `admin.page` | Stelle in der App |
 | `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite aus `pages`, statt `block` |
 | `block` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Block aus `blocks`, statt `page` |
-| `icon` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name eines Symbols; die App wertet ihn noch nicht aus |
+| `icon` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Symbol am Menüeintrag, siehe [Symbole](referenz/stellen-und-bloecke.md#symbole); andere Namen zeigen das allgemeine |
 | `visible_to` | nein | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 20 | Nur für diese Rollen zeigen |
 
 ## Blöcke
 
-Die App zeigt Blöcke aus dem Manifest noch nicht an. Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](referenz/stellen-und-bloecke.md#blöcke-im-manifest).
+`ui.card` und `ui.section` zeigt die App als feste Karten, `ui.form` und `ui.table` noch nicht. Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](referenz/stellen-und-bloecke.md#blöcke-im-manifest).
 
 ## Option
 
@@ -4606,7 +4624,8 @@ Es gibt zwei Arten von Bausteinen, die leicht zu verwechseln sind:
 | | Beschrieben in | Inhalt | Heute sichtbar |
 |---|---|---|---|
 | [Anzeige-Bausteine](#anzeige-bausteine-des-dienstes) | Daten, die der Dienst schreibt | veränderlich | ja, in allen Apps |
-| [Blöcke im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | fest oder aus einer Sammlung | **noch nicht** |
+| [Feste Karten](#feste-karte-uicard-und-uisection) und Menüeinträge im Manifest | `blocks` und `slots` | fest | ja, in allen Apps |
+| [Formulare und Tabellen im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | aus einer Sammlung | **noch nicht** |
 
 ## Anzeige-Bausteine des Dienstes
 
@@ -4690,7 +4709,23 @@ Besitzer: `club`, `rudel`, `member`
 
 ### Was Stellen heute bewirken
 
-**Die App zeigt noch keine dieser Stellen an.** Eine Wirkung haben sie trotzdem: Steht eine Seite nur an Stellen mit `visible_to`, öffnen sie allein Personen mit einer der genannten Rollen. So sperrst du
+| Stelle | Erscheint |
+|---|---|
+| `nav.sidebar`, `nav.more`, `admin.page` | als Eintrag unter **Apps**: am großen Bildschirm in der Seitenleiste, sonst unter **Verein** und im Profil. Eine Seite steht dort nur einmal, auch wenn mehrere Stellen sie nennen |
+| `home.card` | auf der Startseite, höchstens drei Karten zusammen mit denen der Dienste; alle unter **Verein › Apps** |
+| `event.section` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten |
+| `event.aside`, `event.form`, `group.section`, `profile.section` | noch nirgends |
+
+An `home.card` und `event.section` zeigt die App nur [feste Karten](#feste-karte-uicard-und-uisection), noch keine Formulare und Tabellen.
+
+- Führt der Link einer Karte am Termin auf eine eigene Seite, bekommt diese die ID des Termins als `target`. Bei `identity: none` nicht: Sie
+  könnte verraten, wer schreibt.
+- Einträge sieht nur, wer das Plugin nutzen und die Seite öffnen darf. Wird das entzogen, öffnet sich die Seite sofort nicht mehr; der Eintrag
+  verschwindet, sobald die App das nächste Mal nachfragt, bei offener App spätestens nach einer Minute beim nächsten Seitenwechsel.
+- Vereins-Admins können Menüeinträge und Karten eines Plugins [ausblenden](betrieb.md#mitgliedern-den-weg-zeigen).
+- Ohne Netz zeigt die App die Einträge vom letzten Mal.
+
+Steht eine Seite nur an Stellen mit `visible_to`, sehen und öffnen sie allein Personen mit einer der genannten Rollen, egal an welcher Stelle. So sperrst du
 eine Auswertung für alle anderen:
 
 ```json
@@ -4701,9 +4736,14 @@ eine Auswertung für alle anderen:
 
 Die Dateien der Seite bleiben öffentlich. Die Daten schützt `read` der Sammlung.
 
+### Symbole
+
+`icon` ist einer dieser Namen: `calendar`, `chart`, `clipboard`, `clock`, `file`, `flag`, `image`, `info`, `key`, `list`, `mail`, `map`, `message`,
+`receipt`, `settings`, `shield`, `users`, `wrench`. Ohne `icon` oder mit einem anderen Namen steht dort das allgemeine Symbol für Plugins.
+
 ## Blöcke im Manifest
 
-Noch nicht verfügbar. Der Prüfer kontrolliert sie bereits, die App zeigt sie nicht. Baue Formulare und Tabellen im Web-Paket; die [Vorlage `formular`](../../plugins/vorlagen/formular) ist ein guter Anfang.
+`ui.card` und `ui.section` zeigt die App an `home.card` und `event.section`. `ui.form` und `ui.table` sind noch nicht verfügbar: Der Prüfer kontrolliert sie bereits, die App zeigt sie nicht. Baue Formulare und Tabellen im Web-Paket; die [Vorlage `formular`](../../plugins/vorlagen/formular) ist ein guter Anfang.
 
 ### Formular: `ui.form`
 
@@ -4750,7 +4790,7 @@ Zeigt Datensätze einer Sammlung, soweit die Person sie lesen darf.
 
 ### Feste Karte: `ui.card` und `ui.section`
 
-Fester Text aus dem Manifest. Nicht zu verwechseln mit den gleichnamigen Bausteinen des Dienstes.
+Fester Text aus dem Manifest, ohne Formatierung (kein Markdown). Der Link öffnet eine Seite des Plugins oder eine Adresse im Browser; auf eine Seite, die die Person nicht öffnen darf, erscheint er nicht. Nicht zu verwechseln mit den gleichnamigen Bausteinen des Dienstes.
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
@@ -4987,7 +5027,13 @@ Eine Ausnahme: Karten und offline verfügbare Daten liegen auf den Geräten **al
 
 ## Mitgliedern den Weg zeigen
 
-Einen Menüpunkt legt ein Plugin heute nicht von selbst an. Jede Seite hat eine Adresse:
+Bringt ein Plugin Menüeinträge mit, stehen seine Seiten unter **Apps**: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und
+im Profil. Manche Plugins zeigen dazu eine Karte auf der Startseite oder im Termin. Zu sehen bekommt das nur, wer die Seite öffnen darf.
+
+Stört ein Eintrag, schalte am Plugin **Einträge in der App zeigen** aus. Die Seiten bleiben über ihre Adresse erreichbar. Karten, die der Dienst des
+Plugins schreibt, sind davon nicht betroffen.
+
+Ohne Menüeintrag führst du über die Adresse zur Seite:
 
 `https://app.example.org/erweiterung/<plugin>/<seite>`
 
@@ -4996,11 +5042,12 @@ Einen Menüpunkt legt ein Plugin heute nicht von selbst an. Jede Seite hat eine 
 nutzen dürfen. Alternativ setzt du ihn in eine Neuigkeit. Hat das
 Plugin einen Dienst, kann er selbst einen [Menüpunkt](referenz/stellen-und-bloecke.md#uimenu) oder eine Karte mit Link anlegen.
 
-Seiten von Plugins laufen im **Browser**. In der Handy- und Desktop-App zeigt clubforge stattdessen einen Hinweis.
+Seiten von Plugins laufen im **Browser**. In der Handy- und Desktop-App steht deshalb **Im Browser öffnen**. Der Knopf öffnet die Seite im Browser des
+Geräts, eine neue Anmeldung ist nicht nötig. Der Link dahinter gilt einmal und zwei Minuten lang und gehört der Person, die getippt hat: nicht weitergeben.
 
 ## Einstellungen
 
-Viele Plugins haben **Einstellungen**. Steht dort „Es fehlen noch Pflichtangaben.“, fülle sie aus und wähle **Einstellungen speichern**.
+Viele Plugins haben **Einstellungen**. Fehlt etwas Nötiges, steht am Plugin „Pflichtangaben fehlen“ und unter **Verwaltung** ein Hinweis unter „Wartet auf dich“. Trage die Angaben ein und wähle **Einstellungen speichern**.
 
 - „Auch für alle sichtbar, die das Plugin öffnen.“ heißt: Nichts Vertrauliches eintragen.
 - Geheimnisse zeigt clubforge nie wieder an. Lass das Feld leer, wenn du nichts ändern willst.
@@ -5056,8 +5103,9 @@ Steht am Plugin „… Löschhinweis kam nicht an und wird nicht mehr zugestellt
 
 ## Öffentlich
 
-Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **Lass ihn aus.** Er öffnet heute nur die Schnittstelle: Jede Person, die sie kennt, bekommt dann
-ohne Anmeldung einen Zugang und kann dem Dienst schreiben. Die Seite des Plugins zeigt clubforge Menschen ohne Konto trotzdem nicht, sie landen bei der Anmeldung.
+Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **Lass ihn aus,** wenn nur Mitglieder das Plugin nutzen sollen. Ist er an, öffnet
+jede Person mit dem Link die Seite ohne Anmeldung und kann dem Dienst schreiben, auch wer kein Mitglied ist. Den Link zum Weitergeben zeigt clubforge unter dem Schalter.
+Hat das Plugin keine eigene Seite, steht dort ein Hinweis: Der Schalter öffnet dann nur die Schnittstelle.
 
 ---
 
@@ -5267,9 +5315,10 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 |---|---|---|
 | „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“ | Tippfehler in der Adresse; Plugin abgeschaltet; Person nicht unter **Wer darf es nutzen?**; Seite nur für eine Rolle (`visible_to`) | der Reihe nach prüfen. Auch Vereins-Admins brauchen die Rolle, wenn `club_admin` nicht genannt ist |
 | „Diese Seite kann die App noch nicht anzeigen.“ | Seite mit `"kind": "blocks"` oder `"external_app"` | Seite mit `"kind": "app"` bauen, siehe [Vorlage `formular`](../../plugins/vorlagen/formular) |
-| „Diese Seite gibt es nur im Browser. …“ | in der Handy- oder Desktop-App geöffnet | im Browser öffnen |
+| Statt der Seite steht **Im Browser öffnen** | Handy- oder Desktop-App | Knopf tippen, siehe [Am Handy](README.md#am-handy) |
+| Im Browser: „Dieser Link gilt nicht mehr. …“ | älter als zwei Minuten, ein zweites Mal geöffnet oder neu geladen | in der App noch einmal auf **Im Browser öffnen** tippen |
 | „Das Plugin hat seine Seite verlassen und wurde deshalb geschlossen.“ | Link oder Weiterleitung im Rahmen | `ui.navigate` oder `ui.openExternal` verwenden |
-| Kein Menüpunkt | `slots` erzeugt heute keinen | [Mitgliedern den Weg zeigen](betrieb.md#mitgliedern-den-weg-zeigen) |
+| Kein Menüeintrag | Seite nicht unter `slots` oder nur an einer [Stelle ohne Anzeige](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken); `visible_to` nennt eine Rolle, die du nicht hast; **Einträge in der App zeigen** ist aus | der Reihe nach prüfen, danach die App neu laden |
 | Datei des Pakets im eigenen Tab geöffnet: 404 | Seiten gibt es nur im Rahmen | über `/erweiterung/<plugin>/<seite>` öffnen |
 | Seite bleibt leer, Konsole nennt „Content Security Policy“ | Skript im HTML, `onclick="…"`, oder ein nicht genannter Host | Skript in eine Datei; Host unter `connect_hosts` und freigeben |
 | Konsole nennt `localStorage` und „SecurityError“ | der Rahmen hat keinen Speicher | Daten in einer Sammlung speichern |

@@ -42,9 +42,9 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `settings` | nein | Liste aus [Setting](manifest.md#setting), höchstens 40 | Einstellungen für die Verwaltung |
 | `roles` | nein | Liste aus [Role](manifest.md#role), höchstens 20 | Eigene Rollen des Plugins |
 | `collections` | nein | Objekt: Name → [Collection](manifest.md#collection), höchstens 20 | Name der Sammlung → ihr Aufbau: [Sammlungen](sammlungen.md) |
-| `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt sie noch nicht an |
+| `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten |
 | `pages` | nein | Liste aus [AppPage](manifest.md#apppage) oder [BlocksPage](manifest.md#blockspage) oder [ExternalPage](manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
-| `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und Blöcke in der App erscheinen sollen; noch nicht verfügbar: [Stellen und Blöcke](stellen-und-bloecke.md) |
+| `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
 | `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](manifest.md#service) | Eigener Dienst: [Dienst](dienst.md) |
@@ -126,7 +126,7 @@ Eine Seite ist über `/erweiterung/<id des Plugins>/<id der Seite>` erreichbar.
 
 ### AppPage
 
-Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App im Browser. Die Apps für iOS, Android und Desktop zeigen nur den Hinweis, sie im Browser zu öffnen: [Übersicht](../README.md#noch-nicht-verfügbar).
+Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Android und Desktop öffnen sie im [Browser des Geräts](../README.md#am-handy).
 
 <!-- erzeugt: manifest AppPage -->
 | Feld | Pflicht | Wert | Bedeutung |
@@ -165,7 +165,7 @@ Noch nicht verfügbar.
 
 ## Slot
 
-Genau eines von `page` und `block`. Die App zeigt noch keine Stelle an; [`visible_to`](stellen-und-bloecke.md#was-stellen-heute-bewirken) wirkt trotzdem.
+Genau eines von `page` und `block`. Welche Stelle wo erscheint und was `visible_to` sperrt: [Was Stellen heute bewirken](stellen-und-bloecke.md#was-stellen-heute-bewirken).
 
 <!-- erzeugt: manifest Slot -->
 | Feld | Pflicht | Wert | Bedeutung |
@@ -173,13 +173,13 @@ Genau eines von `page` und `block`. Die App zeigt noch keine Stelle an; [`visibl
 | `slot` | ja | `home.card` \| `event.section` \| `event.aside` \| `event.form` \| `group.section` \| `profile.section` \| `nav.sidebar` \| `nav.more` \| `admin.page` | Stelle in der App |
 | `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite aus `pages`, statt `block` |
 | `block` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Block aus `blocks`, statt `page` |
-| `icon` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name eines Symbols; die App wertet ihn noch nicht aus |
+| `icon` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Symbol am Menüeintrag, siehe [Symbole](stellen-und-bloecke.md#symbole); andere Namen zeigen das allgemeine |
 | `visible_to` | nein | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 20 | Nur für diese Rollen zeigen |
 <!-- Ende erzeugt -->
 
 ## Blöcke
 
-Die App zeigt Blöcke aus dem Manifest noch nicht an. Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](stellen-und-bloecke.md#blöcke-im-manifest).
+`ui.card` und `ui.section` zeigt die App als feste Karten, `ui.form` und `ui.table` noch nicht. Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](stellen-und-bloecke.md#blöcke-im-manifest).
 
 ## Option
 

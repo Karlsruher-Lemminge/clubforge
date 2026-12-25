@@ -56,7 +56,13 @@ Eine Ausnahme: Karten und offline verfügbare Daten liegen auf den Geräten **al
 
 ## Mitgliedern den Weg zeigen
 
-Einen Menüpunkt legt ein Plugin heute nicht von selbst an. Jede Seite hat eine Adresse:
+Bringt ein Plugin Menüeinträge mit, stehen seine Seiten unter **Apps**: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und
+im Profil. Manche Plugins zeigen dazu eine Karte auf der Startseite oder im Termin. Zu sehen bekommt das nur, wer die Seite öffnen darf.
+
+Stört ein Eintrag, schalte am Plugin **Einträge in der App zeigen** aus. Die Seiten bleiben über ihre Adresse erreichbar. Karten, die der Dienst des
+Plugins schreibt, sind davon nicht betroffen.
+
+Ohne Menüeintrag führst du über die Adresse zur Seite:
 
 `https://app.example.org/erweiterung/<plugin>/<seite>`
 
@@ -65,11 +71,12 @@ Einen Menüpunkt legt ein Plugin heute nicht von selbst an. Jede Seite hat eine 
 nutzen dürfen. Alternativ setzt du ihn in eine Neuigkeit. Hat das
 Plugin einen Dienst, kann er selbst einen [Menüpunkt](referenz/stellen-und-bloecke.md#uimenu) oder eine Karte mit Link anlegen.
 
-Seiten von Plugins laufen im **Browser**. In der Handy- und Desktop-App zeigt clubforge stattdessen einen Hinweis.
+Seiten von Plugins laufen im **Browser**. In der Handy- und Desktop-App steht deshalb **Im Browser öffnen**. Der Knopf öffnet die Seite im Browser des
+Geräts, eine neue Anmeldung ist nicht nötig. Der Link dahinter gilt einmal und zwei Minuten lang und gehört der Person, die getippt hat: nicht weitergeben.
 
 ## Einstellungen
 
-Viele Plugins haben **Einstellungen**. Steht dort „Es fehlen noch Pflichtangaben.“, fülle sie aus und wähle **Einstellungen speichern**.
+Viele Plugins haben **Einstellungen**. Fehlt etwas Nötiges, steht am Plugin „Pflichtangaben fehlen“ und unter **Verwaltung** ein Hinweis unter „Wartet auf dich“. Trage die Angaben ein und wähle **Einstellungen speichern**.
 
 - „Auch für alle sichtbar, die das Plugin öffnen.“ heißt: Nichts Vertrauliches eintragen.
 - Geheimnisse zeigt clubforge nie wieder an. Lass das Feld leer, wenn du nichts ändern willst.
@@ -125,8 +132,9 @@ Steht am Plugin „… Löschhinweis kam nicht an und wird nicht mehr zugestellt
 
 ## Öffentlich
 
-Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **Lass ihn aus.** Er öffnet heute nur die Schnittstelle: Jede Person, die sie kennt, bekommt dann
-ohne Anmeldung einen Zugang und kann dem Dienst schreiben. Die Seite des Plugins zeigt clubforge Menschen ohne Konto trotzdem nicht, sie landen bei der Anmeldung.
+Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **Lass ihn aus,** wenn nur Mitglieder das Plugin nutzen sollen. Ist er an, öffnet
+jede Person mit dem Link die Seite ohne Anmeldung und kann dem Dienst schreiben, auch wer kein Mitglied ist. Den Link zum Weitergeben zeigt clubforge unter dem Schalter.
+Hat das Plugin keine eigene Seite, steht dort ein Hinweis: Der Schalter öffnet dann nur die Schnittstelle.
 
 ---
 
