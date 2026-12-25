@@ -137,7 +137,7 @@ export function WeekView({
         <ArchiveNote state={week.archive} />
         <Animated.View style={[{ gap: 12 }, slide.style]}>
           {blocks.map((days, i) => (
-            <View key={i} testID={i ? 'week-next' : undefined} style={{ gap: 12 }}>
+            <View key={i} testID={i ? 'week-following' : undefined} style={{ gap: 12 }}>
               {i ? (
                 <Text testID="week-next-title" accessibilityRole="header" style={{ marginTop: 8, fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 28, color: t.text }}>
                   {weekRange(days[0], fmtLocale)}
