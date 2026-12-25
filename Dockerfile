@@ -26,6 +26,8 @@ WORKDIR /repo/apps/mobile
 ARG CF_BUILD=
 ENV EXPO_PUBLIC_BUILD=$CF_BUILD EXPO_NO_TELEMETRY=1 CI=1
 RUN pnpm run export:web
+# Skript der Seite /plugins/open, die der Server ausliefert (clubforge/plugins/handoff.py)
+RUN node scripts/build-plugin-open.mjs /repo/plugin-open.js
 
 FROM ghcr.io/astral-sh/uv:0.8.22@sha256:9874eb7afe5ca16c363fe80b294fe700e460df29a55532bbfea234a0f12eddb1 AS uv
 
@@ -76,5 +78,6 @@ USER clubforge
 # Laufzeit-Image (Standardziel): Server, Web-Export, Betriebsdateien
 FROM server AS runtime
 COPY --from=web /repo/apps/mobile/dist /opt/clubforge/web
+COPY --from=web /repo/plugin-open.js clubforge/plugins/open.js
 COPY deploy /opt/clubforge/deploy
 COPY VERSION /opt/clubforge/deploy/VERSION

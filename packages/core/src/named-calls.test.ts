@@ -21,6 +21,7 @@ const OPEN = [
   'src/clubs/context.tsx: SAME_ORIGIN ? MANIFEST_PATH : manifestUrl(host)',
   "src/files.ts: file.uri ?? ''",
   'src/image-prepare.native.ts: saved.uri',
+  'src/plugins/open/main.ts: path', // Host-Seite im Browser: ohne Cookie, die Sitzung gehört dem Plugin
   'src/push.native.ts: url',
   'src/ui/fonts.ts: file.woff2',
   'src/ui/login-methods.tsx: `${apiBase}/api/v1/auth/config`',

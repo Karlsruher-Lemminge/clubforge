@@ -57,6 +57,10 @@
       "conflicts": {
         "one": "Conflict in the source",
         "other": "Conflicts in the source"
+      },
+      "plugins": {
+        "one": "Plugin missing required settings",
+        "other": "Plugins missing required settings"
       }
     },
     "subtitle": "Only for club admins. Changes apply immediately on every device.",
@@ -1390,7 +1394,12 @@
     "serviceUrlCurrent": "Current: {url}",
     "serviceUrlSuggested": "New: {url}",
     "groupsBound": "Only for selected {groups}",
-    "groupsUnbound": "In the whole club"
+    "groupsUnbound": "In the whole club",
+    "incomplete": "Required settings missing",
+    "entries": "Show entries in the app",
+    "entriesHelp": "Menu entries and fixed cards of this plugin. When hidden, its pages can still be reached by their address.",
+    "publicNoPage": "This plugin has no page of its own, so “Public” has no effect in clubforge.",
+    "publicLink": "Link to share: {url}"
   },
   "access": {
     "target": {

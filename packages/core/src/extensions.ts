@@ -53,13 +53,17 @@ export const PLUGINS_OFF = '/api/v1/plugins/off';
 export async function storePluginsOff(db: AbstractPowerSyncDatabase, answer: unknown): Promise<void> {
   const slugs = isObj(answer) ? answer.slugs : null;
   if (!Array.isArray(slugs) || !slugs.every((s) => typeof s === 'string')) return;
-  const body = JSON.stringify([...slugs].sort());
+  await storeAnswer(db, PLUGINS_OFF, JSON.stringify([...slugs].sort()));
+}
+
+/** Eine Antwort des Servers auf dem Gerät merken; Gleiches schreibt nichts, sonst liefen alle Abfragen darauf neu. */
+export async function storeAnswer(db: AbstractPowerSyncDatabase, id: string, body: string): Promise<void> {
   await db.writeTransaction(async (tx) => {
-    const old = await tx.getOptional<{ body: string }>('SELECT body FROM server_answer WHERE id = ?', [PLUGINS_OFF]);
+    const old = await tx.getOptional<{ body: string }>('SELECT body FROM server_answer WHERE id = ?', [id]);
     if (old?.body === body) return;
     const at = new Date().toISOString();
-    if (old) await tx.execute('UPDATE server_answer SET body = ?, updated_at = ? WHERE id = ?', [body, at, PLUGINS_OFF]);
-    else await tx.execute('INSERT INTO server_answer (id, body, updated_at) VALUES (?, ?, ?)', [PLUGINS_OFF, body, at]);
+    if (old) await tx.execute('UPDATE server_answer SET body = ?, updated_at = ? WHERE id = ?', [body, at, id]);
+    else await tx.execute('INSERT INTO server_answer (id, body, updated_at) VALUES (?, ?, ?)', [id, body, at]);
   });
 }
 

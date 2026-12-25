@@ -27,6 +27,8 @@ export * from './native-push';
 export * from './notification-matrix';
 export * from './open-answers';
 export * from './plugin-blocks';
+export * from './plugin-entries';
+export * from './plugin-handoff';
 export * from './plugins';
 export * from './plugins-admin';
 export * from './polls';

@@ -578,7 +578,7 @@ test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser 
 });
 
 /** Hält fest, was die App heute nicht kann und was die Anleitungen deshalb sagen. Schlägt das fehl, sind sie veraltet. */
-test('Seiten aus Bausteinen zeigt die App noch nicht', async ({ browser }) => {
+test('Seiten aus Bausteinen zeigt die App noch nicht, feste Karten schon', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
   const doc = {
     ...JSON.parse(template('web-app')[MANIFEST]),
@@ -589,8 +589,7 @@ test('Seiten aus Bausteinen zeigt die App noch nicht', async ({ browser }) => {
   const { slug } = await install(ada.page, { [MANIFEST]: JSON.stringify(doc) });
   await ada.page.goto(`/erweiterung/${slug}/start`);
   await expect(ada.page.getByText('Diese Seite kann die App noch nicht anzeigen.')).toBeVisible({ timeout: 60_000 });
-  await ada.page.goto('/');
-  await expect(ada.page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });
-  await expect(ada.page.getByText('Hallo aus dem Manifest')).toHaveCount(0);
+  await ada.page.goto('/verein');
+  await expect(ada.page.getByTestId(`ext-card-${slug}-karte`)).toContainText('Hallo aus dem Manifest', { timeout: 60_000 });
   await ada.page.context().close();
 });

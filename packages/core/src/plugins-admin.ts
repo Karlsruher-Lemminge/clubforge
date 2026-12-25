@@ -36,6 +36,8 @@ export interface PluginManifest {
   roles: { id: string; label: ManifestText }[];
   collections: Record<string, { owner: string; read: string[]; write: string[]; sync?: boolean }>;
   pages: { id: string; title: ManifestText; kind: 'app' | 'blocks' | 'external_app' | 'link'; url?: string }[];
+  slots?: { slot: string; page?: string; block?: string; icon?: string; visible_to?: string[] }[];
+  blocks?: unknown[];
   stats?: { visible_to: string[] };
   connect_hosts: string[];
   service?: { mode: 'external' | 'proxied'; url?: string; egress_hosts?: string[] };
@@ -55,6 +57,8 @@ export interface AdminPlugin {
   connect_hosts: string[];
   service_url: string | null;
   public: boolean;
+  /** Menüeinträge und Karten aus `slots` zeigen; ältere Server kennen das nicht und zeigen keine */
+  show_entries?: boolean;
   roles: PluginRoles;
   group_ids: string[];
   /** Auf Gruppen beschränkt; ohne ausgewählte Gruppe heißt das nirgends. Endet nur, wenn ein Admin es aufhebt. */
@@ -108,6 +112,12 @@ export const PLUGIN_AUDIT_ACTIONS = [
 ] as const;
 
 export const manifestText = (text: ManifestText | undefined, locale: Locale): string => (text ? ((locale === 'en' && text.en) || text.de) : '');
+
+/** Seite, die ein Link ohne Anmeldung öffnet; ohne eine bewirkt „öffentlich“ in der App nichts */
+export const publicPage = (m: PluginManifest): string | null => (m.identity === 'none' ? (m.pages.find((p) => p.kind === 'app')?.id ?? null) : null);
+
+/** Eingeschaltet, aber ohne eine Pflichteinstellung: läuft vermutlich nicht richtig */
+export const needsSettings = (p: AdminPlugin): boolean => p.status === 'enabled' && !!p.version && p.settings_missing.length > 0;
 
 const host = (url: string | undefined): string => (url ?? '').replace(/^https?:\/\//, '').split('/')[0];
 

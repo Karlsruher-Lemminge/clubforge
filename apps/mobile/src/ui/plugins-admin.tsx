@@ -5,9 +5,12 @@
  */
 import {
   type AdminPlugin,
+  anonymousPluginUrl,
   dateLocale,
   fmtDayLong,
+  hasPluginEntries,
   manifestText,
+  needsSettings,
   pluginAccessHints,
   pluginChoice,
   type PluginChoice,
@@ -22,6 +25,7 @@ import {
   type PluginSetting,
   pluginSettingInput,
   pluginWidened,
+  publicPage,
   toggleScope,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
@@ -218,6 +222,7 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
           </Text>
         </View>
         {p.pending ? <Tag testID={`plugin-review-${p.slug}`} label={tr('admin.plugins.review')} tone="signal" /> : null}
+        {needsSettings(p) ? <Tag testID={`plugin-incomplete-${p.slug}`} label={tr('admin.plugins.incomplete')} tone="signal" /> : null}
         {p.version ? <Tag label={tr(p.status === 'enabled' ? 'admin.plugins.on' : 'admin.plugins.off')} tone={p.status === 'enabled' ? 'chip' : 'outline'} /> : null}
         <View style={expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
           <ChevronDown size={20} color={t.muted} strokeWidth={2.2} />
@@ -264,6 +269,9 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
               ) : null}
               <SettingsForm p={p} busy={busy} send={send} />
               {p.token ? <ServiceBox p={p} busy={busy} send={send} keep={keep} /> : <Deletions p={p} />}
+              {p.show_entries !== undefined && hasPluginEntries(p.manifest) ? (
+                <SwitchRow testID={`plugin-entries-${p.slug}`} label={tr('admin.plugins.entries')} help={tr('admin.plugins.entriesHelp')} value={p.show_entries} onChange={(v) => (busy ? undefined : void patch({ show_entries: v }))} />
+              ) : null}
               {p.manifest.identity === 'none' ? <PublicSwitch p={p} busy={busy} onChange={(v) => void patch({ public: v })} /> : null}
               <Configure key={`active-${p.updated_at}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!, data.scopes))} />
             </>
@@ -689,10 +697,18 @@ function ServiceBox({ p, busy, send, keep }: { p: AdminPlugin; busy: boolean; se
 function PublicSwitch({ p, busy, onChange }: { p: AdminPlugin; busy: boolean; onChange: (v: boolean) => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
+  const { auth } = useSession();
   const [asking, setAsking] = useState(false);
+  const page = p.manifest && publicPage(p.manifest);
   return (
     <View style={{ gap: 8 }}>
       <SwitchRow testID={`plugin-public-${p.slug}`} label={tr('admin.plugins.public')} help={tr('admin.plugins.publicHelp')} value={p.public || asking} onChange={(v) => (busy ? undefined : v ? setAsking(true) : asking ? setAsking(false) : onChange(false))} />
+      {!page ? <Text testID={`plugin-public-nopage-${p.slug}`} style={{ fontSize: FS.sm + 1, color: t.signal }}>{tr('admin.plugins.publicNoPage')}</Text> : null}
+      {page && p.public ? (
+        <Text testID={`plugin-public-link-${p.slug}`} selectable style={{ fontSize: FS.sm + 1, color: t.text }}>
+          {tr('admin.plugins.publicLink', { url: anonymousPluginUrl(auth.apiBase || window.location.origin, p.slug, page) })}
+        </Text>
+      ) : null}
       <Hint testID={`plugin-public-late-${p.slug}`}>{tr('admin.plugins.publicLate')}</Hint>
       {asking && !p.public ? (
         <View accessibilityRole="alert" style={{ gap: 8 }}>
