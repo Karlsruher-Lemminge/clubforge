@@ -7,6 +7,7 @@ export * from './club-config';
 export * from './clubs';
 export * from './color';
 export * from './commands';
+export * from './day-list';
 export * from './connector';
 export * from './diag-events';
 export * from './diag-log';

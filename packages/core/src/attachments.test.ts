@@ -4,6 +4,7 @@ import {
   ACCEPT_IMAGES,
   attachmentPreview,
   boundsOf,
+  boundsWithPlace,
   checkUploadSize,
   checkUploadType,
   checkVideo,
@@ -221,6 +222,14 @@ describe('Anhänge: Karte', () => {
     expect(boundsOf(line)).toEqual([8.4, 49.0, 8.41, 49.01]);
     expect(boundsOf([[8.4, 49.0]])).toEqual([8.4, 49.0, 8.4, 49.0]);
     expect(boundsOf([])).toBeNull();
+  });
+
+  it('nimmt den Treffpunkt in den Ausschnitt der Strecke, wenn er in der Nähe liegt', () => {
+    expect(boundsWithPlace(line, [8.39, 49.02])).toEqual([8.39, 49.0, 8.41, 49.02]);
+    expect(boundsWithPlace(line, [8.405, 49.005])).toEqual(boundsOf(line));
+    // Rund 110 km entfernt: zwei eigene Karten
+    expect(boundsWithPlace(line, [8.4, 50.0])).toBeNull();
+    expect(boundsWithPlace([], [8.4, 49.0])).toBeNull();
   });
 
   it('misst Abstände wie der Server (Haversine)', () => {
