@@ -227,7 +227,10 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       const before = known.sent.has(content);
       known.sent.add(content);
       return call(
-        create({ id: known.id, key, owner, data }).catch((e: unknown) => {
+        create({ id: known.id, key, owner, data }).then((r) => {
+          known.sent = new Set([content]);
+          return r;
+        }, (e: unknown) => {
           const { status, code } = (e ?? {}) as { status?: unknown; code?: unknown };
           const others = known.sent.size > 1;
           if (typeof status === 'number' && status >= 400 && status < 500 && !before) known.sent.delete(content);

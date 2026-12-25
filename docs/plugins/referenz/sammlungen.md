@@ -225,7 +225,7 @@ Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfähr
 - **Felder in `by`** und `overlap` müssen in `required` stehen und genau einen Wert haben, nie `null`. Texte vergleicht clubforge Zeichen für Zeichen: „Vierer“ und „vierer“ sind zwei Boote. Nimm ein `enum` oder eine ID.
 - **Ändern** prüft eine Regel nur, wenn sich ihre Felder ändern. `version` wirkt wie sonst.
 - **Neue oder strengere Regel:** Vorhandene Einträge bleiben, auch wenn sie sie schon verletzen. Neue kommen erst dazu, wenn wieder Platz ist.
-- **Wiederholen** mit demselben [`key`](bruecke.md#anlegen-ohne-doppel) liefert den vorhandenen Eintrag, nicht `limit_reached`.
+- **Wiederholen** mit demselben [`key`](bruecke.md#anlegen-ohne-doppel) meldet nie `limit_reached`, solange es den Eintrag gibt: Er kommt zurück, ohne Leserecht `record_id_taken`.
 - **Mit `sync: true`** gelten Grenzen auch, aber erst, wenn der Eintrag beim Server ankommt. Wer offline speichert, erfährt also später, dass nichts mehr frei war. Für knappe Plätze nimm `sync: false`.
 - **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` passend.
 

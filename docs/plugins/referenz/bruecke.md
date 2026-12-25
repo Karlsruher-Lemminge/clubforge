@@ -331,8 +331,10 @@ Schlägt `save` mit `offline` oder `timeout` fehl, darf die Person den Knopf ein
 
 - Derselbe `key` meint denselben Datensatz nur für dieselbe Person und dieselbe Sammlung. Ob jemand anderes ihn benutzt hat, erfährst du nie.
 - **Mit Zustimmung** gilt er auch nach dem Neuladen der Seite, und du bekommst den vorhandenen Datensatz zurück. **Ohne Zustimmung** gilt er nur, solange die Seite offen ist, und statt des Datensatzes kommt `record_id_taken`. Sonst könntest du die Person daran wiedererkennen.
-- Mit anderem Inhalt kommt `record_key_used`, und nichts ändert sich. Der erste Versuch kann also gespeichert sein: neu lesen und den Datensatz mit `id` ändern.
+- Darf die Person den Datensatz selbst nicht lesen, etwa bei `read: ["role:kasse"]`, kommt bei jeder Wiederholung `record_id_taken`, egal mit welchem Inhalt. Sonst ließe sich erraten, was andere daran geändert haben. Nur solange die Seite offen ist, meldet die App bei anderem Inhalt noch `record_key_used`.
+- Mit anderem Inhalt kommt sonst `record_key_used`, und nichts ändert sich. Der erste Versuch kann also gespeichert sein: neu lesen und den Datensatz mit `id` ändern.
 - Ist der Datensatz gelöscht, legt derselbe `key` einen neuen an. Bei Sammlungen mit `sync: true` kommt 30 Tage lang `record_key_used`.
+- Die ID eines Datensatzes, der mit `key` und Zustimmung angelegt wurde, ist eine UUID der Version 8, sonst Version 7. Wer die ID sieht, erkennt daran, dass die Person beim Anlegen zugestimmt hatte, aber nicht, wer es war.
 - Mit `id` zusammen kommt `invalid_params`: Beim Ändern schützt `version`.
 - Eine ältere App oder ein älteres clubforge kennt `key` nicht und antwortet mit `invalid_params`. Gespeichert ist dann nichts; versuche es ohne `key`.
 
@@ -346,8 +348,8 @@ Besondere Fehler:
 | `quota_exceeded` | [Speichergrenze](grenzwerte.md) erreicht |
 | `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): mit demselben `key` wiederholen |
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
-| `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `limit_reached` | eine [Grenze](sammlungen.md#wenn-nichts-mehr-frei-ist) der Sammlung ist erreicht; `details.limit` nennt sie |
+| `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung oder ohne Leserecht: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
 | `rejected`, `blocked_word`, `muted`, `rules_not_accepted` | Wortfilter, Schreibsperre oder unbestätigte Verhaltensregeln, nur wo andere Mitglieder mitlesen |
 

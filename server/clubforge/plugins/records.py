@@ -499,6 +499,9 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
             id = _key_id(who, collection, key)  # noqa: A001
             r = _own(conn, who, id)
     if r is not None:
+        if _find(conn, who, collection, id) is None:
+            # Der Vergleich verriete sonst, ob jemand mit Leserecht den Datensatz geändert hat und wie
+            raise _taken()
         if (r.collection, r.owner, r.data) != (collection, owner, data):
             raise taken()
         return r, False
@@ -515,8 +518,8 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
         out = _ext_submit(conn, who, collection, id, owner, body, None, from_form)
         if out == "forbidden":  # seit der Prüfung oben ist z. B. der Termin weggefallen
             raise _refused(conn, who, collection, owner)
-        if out == "exists":
-            raise taken()
+        if out == "exists":  # gelöscht; wer nicht lesen darf, erfährt das nicht
+            raise taken() if _may(conn, who, collection, "read", owner, who.member_id) else _taken()
     else:
         try:
             with conn.begin_nested():
