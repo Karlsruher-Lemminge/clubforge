@@ -791,7 +791,8 @@ def put_settings(slug: str, body: SettingsIn, p: CurrentPrincipal) -> dict:
         if body.values:
             keys = sorted(body.values)
             audit.write(conn, p.member_id, "plugin.settings", "plugin", row.id, note=slug, after={"keys": keys})
-            emit(conn, "PluginSettingsChanged", "plugin", row.id, p.member_id, {"account_id": row.account_id})
+            emit(conn, "PluginSettingsChanged", "plugin", row.id, p.member_id,
+                 {"slug": slug, "account_id": row.account_id})  # nie Werte, auch keine Namen
         return {"settings": _settings(conn, row.id, m)}
 
 

@@ -9,6 +9,7 @@ import json
 import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
@@ -630,7 +631,12 @@ def test_einstellungen_geheimnis_nur_schreibend(client, owner, slug):
                                    UNION ALL SELECT concat(value, secret_enc) FROM plugin_setting
                                    WHERE plugin_id = :p"""),
                            {"p": pid}).scalars().all()
+        ev = c.execute(text("SELECT * FROM domain_event WHERE aggregate_id = :p AND type = 'PluginSettingsChanged'"),
+                       {"p": pid}).one()
+        account = SimpleNamespace(id=UUID(ev.payload["account_id"]))
+        data = webhooks.PLUGIN_CATALOG["PluginSettingsChanged"].build(c, ev, account)
     assert traces and not any(secret in t for t in traces)
+    assert data == {"slug": slug}  # welches Plugin, aber nie Namen oder Werte der Einstellungen
     ok(call(client, "PUT", f"/{slug}/settings", json={"values": {"zugang": None}}))
     assert ok(api(client, token, "GET", "/plugin"))["settings"]["zugang"] is None
 

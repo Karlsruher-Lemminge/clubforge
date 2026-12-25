@@ -48,7 +48,7 @@ clubforge meldet deinem [Dienst](dienst.md), wenn etwas geschieht. Dazu schickt 
 | `MemberDeactivated` | Mitglied ausgetreten | – | ja | `person` |
 | `MemberAnonymized` | Mitglied gelöscht | – | ja | `person` |
 | `ConsentRevoked` | Zustimmung zum Plugin entzogen | – | ja | `person`, `kind`, `scope` |
-| `PluginSettingsChanged` | Einstellungen des Plugins geändert | – | ja | leer |
+| `PluginSettingsChanged` | Einstellungen des Plugins geändert | – | ja | `slug` |
 | `PluginUninstalled` | Plugin entfernt | – | ja | `slug` |
 <!-- Ende erzeugt -->
 
@@ -93,7 +93,7 @@ Kommt etwas anderes, lösche alles über die Person.
 
 ### `PluginSettingsChanged`
 
-Der Admin hat Einstellungen geändert. `data` ist leer; lies [`GET /plugin`](dienst.md#eigenes-plugin) neu.
+Der Admin hat Einstellungen geändert. Welche und worauf, steht nicht dabei; lies [`GET /plugin`](dienst.md#eigenes-plugin) neu.
 
 ### `PluginUninstalled`
 

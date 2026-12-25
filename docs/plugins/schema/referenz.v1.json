@@ -318,7 +318,9 @@
       "label": "Einstellungen des Plugins geändert",
       "sent": true,
       "always": true,
-      "data": []
+      "data": [
+        "slug"
+      ]
     },
     {
       "type": "PluginUninstalled",

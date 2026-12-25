@@ -28,7 +28,7 @@ WEBHOOK_DATA = {
     **dict.fromkeys(("ExtensionSubmitted", "ExtensionDeleted"), ("record_id", "collection", "person")),
     **dict.fromkeys(("MemberDeactivated", "MemberAnonymized"), ("person",)),
     "ConsentRevoked": ("person", "kind", "scope"),
-    "PluginSettingsChanged": (),  # das Ereignis nennt nur das Konto, `webhooks._own_plugin` gäbe `slug` weiter
+    "PluginSettingsChanged": ("slug",),
     "PluginUninstalled": ("slug",),
 }
 

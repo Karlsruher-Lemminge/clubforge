@@ -60,8 +60,6 @@ def test_felder_der_webhooks():
     parameters = {"p", "m", "e", "o", "r", "n", "acted", "going", "maybe", "waitlist"}  # Abfragen, Inhalt von `counts`
     for event, entry in sent.items():
         have = _keys(entry.build.__name__) - only_accounts - parameters
-        if event == "PluginSettingsChanged":
-            have.discard("slug")
         assert have == set(reference.WEBHOOK_DATA[event]), event
 
 
