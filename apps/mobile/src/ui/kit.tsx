@@ -45,10 +45,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFileUrl, useMemberPhoto } from '../attachment-context';
 import { useBranding } from '../clubs/branding';
 import { READABLE_SCALE, useCalm, useDisplay } from '../display';
+import { useGroupTone } from '../group-tones';
 import { useI18n } from '../i18n';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus, X } from './icons';
-import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, markInk, PatchTheme, RADIUS, RAIL_RADIUS, statusColor, type Theme, useCalmPatch, useTheme } from './theme';
+import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, markInk, onFill, PatchTheme, RADIUS, RAIL_RADIUS, statusColor, type Theme, useCalmPatch, useTheme } from './theme';
 import { scrollMemory } from './remember';
 
 // ------------------------------------------------------------------------------------------------- Schrift
@@ -94,7 +95,8 @@ function fontStyle(style: StyleProp<TextStyle>, nested: boolean, fonts: ReturnTy
   const flat = StyleSheet.flatten(style) ?? {};
   const system = max && max >= 1 ? Math.min(fonts.system, max) : fonts.system;
   const resolved = resolveFont(flat as never, fonts.faces, fonts.scale * system, nested);
-  if (!resolved) return flat;
+  // Fremde Familien sind Code und Schlüssel: nie trennen
+  if (!resolved) return Platform.OS === 'web' ? ({ ...flat, hyphens: 'manual' } as TextStyle) : flat;
   const { fontWeight: _w, fontFamily: _f, ...rest } = flat;
   const out: TextStyle = { ...rest };
   if (resolved.fontFamily) out.fontFamily = resolved.fontFamily;
@@ -108,7 +110,8 @@ export function Text({ style, ...props }: TextProps) {
   const fonts = useTextFonts();
   return (
     <InText.Provider value>
-      <RNText {...props} style={fontStyle(style, nested, fonts, props.maxFontSizeMultiplier)} />
+      {/* Silbentrennung: im Web über `hyphens` (public/index.html), iOS bietet React Native keine */}
+      <RNText {...(Platform.OS === 'android' ? { android_hyphenationFrequency: 'normal' as const } : {})} {...props} style={fontStyle(style, nested, fonts, props.maxFontSizeMultiplier)} />
     </InText.Provider>
   );
 }
@@ -1034,20 +1037,25 @@ export function AnswerMark({ status, waitlistPos, ask, size = FS.sm, testID }: {
  * in „Minimalistisch“ in Textfarbe. Neben einem Text lieber `SwitchRow`, dort ist die ganze Zeile antippbar.
  */
 export function Switch({ value, onChange, label, disabled, testID }: { value: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; testID?: string }) {
-  const t = useTheme();
-  const calm = useCalm();
-  const on = calm ? t.text : t.switchOn;
   const toggle = () => onChange(!value);
   // react-native-web löst die Leertaste nur bei der Rolle „button“ aus, ein Schalter braucht sie auch
   const keys = Platform.OS === 'web' ? { onKeyDown: (e: { key: string; preventDefault: () => void }) => e.key === ' ' && !disabled && (e.preventDefault(), toggle()) } : {};
   return (
     <Pressable testID={testID} role="switch" aria-checked={value} aria-label={label} aria-disabled={!!disabled} disabled={disabled} onPress={toggle} {...(keys as object)} style={[styles.switch, disabled && { opacity: 0.5 }, { outlineStyle: 'none' as never }]}>
       {(s) => (
-        <View style={[styles.switchTrack, { backgroundColor: value ? on : t.switchOff }, (s as { focused?: boolean }).focused && focusRing(t)]}>
-          <View style={[styles.switchThumb, { backgroundColor: calm && value ? t.bg : t.switchThumb, left: value ? 22 : 3 }]} />
-        </View>
+        <SwitchFace value={value} focused={(s as { focused?: boolean }).focused} />
       )}
     </Pressable>
+  );
+}
+
+/** Nur das Bild des Schalters, für Flächen, die als Ganzes die Rolle `switch` tragen. */
+export function SwitchFace({ value, focused }: { value: boolean; focused?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.switchTrack, { backgroundColor: value ? onFill(t).bg : t.switchOff }, focused && focusRing(t)]}>
+      <View style={[styles.switchThumb, { backgroundColor: value ? onFill(t).fg : t.switchThumb, left: value ? 22 : 3 }]} />
+    </View>
   );
 }
 
@@ -1192,11 +1200,13 @@ export function Tag({ label, tone = 'chip', testID }: { label: string; tone?: 'c
  */
 export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; name: string; color: string | null }[]; onNavy?: boolean; testID?: string }) {
   const t = useTheme();
+  const tone = useGroupTone();
   if (!groups.length) return null;
   return (
     <View testID={testID} style={{ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, columnGap: 12, rowGap: 4 }}>
       {groups.map((g) => {
-        const color = /^#[0-9a-f]{6}$/i.test(g.color ?? '') ? (g.color as string) : t.primary;
+        const shown = tone(g.id, g.color) ?? '';
+        const color = /^#[0-9a-f]{6}$/i.test(shown) ? shown : t.muted;
         return (
           <View key={g.id} testID={`${testID ?? 'group-chip'}-${g.id}`} style={styles.groupChip}>
             <View style={[styles.groupDot, { backgroundColor: color }]} />

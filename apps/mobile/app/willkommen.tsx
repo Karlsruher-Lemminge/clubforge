@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useGroupTone } from '../src/group-tones';
 import { useAttachmentsEnabled } from '../src/attachment-context';
 import { useAllTerms } from '../src/club-config';
 import { useTerms } from '../src/clubs/branding';
@@ -220,6 +221,7 @@ function PhotoStep() {
 
 /** AK3: Rudel passend zu meinen Abteilungen; offenen trete ich mit einem Tipp bei, sonst Anfrage. */
 function RudelStep() {
+  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr } = useI18n();
   const db = usePowerSync();
@@ -254,11 +256,11 @@ function RudelStep() {
             const sub = [r.matches ? match : r.department_name, r.description].filter(Boolean).join(' · ');
             return (
               <View key={r.id} testID={`onboarding-rudel-${r.id}`} style={[styles.rudel, { backgroundColor: t.surface }]}>
-                <Avatar name={r.name} color={r.color} size={44} />
+                <Avatar name={r.name} color={tone(r.id, r.color)} size={44} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
                   {sub ? (
-                    <Text numberOfLines={2} style={{ fontSize: FS.sm, color: r.matches ? accentText(t) : t.muted }}>
+                    <Text numberOfLines={2} style={{ fontSize: FS.sm, color: r.matches ? t.text : t.muted }}>
                       {sub}
                     </Text>
                   ) : null}

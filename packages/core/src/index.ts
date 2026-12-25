@@ -45,6 +45,7 @@ export * from './store';
 export * from './sync-confirm';
 export * from './terms';
 export * from './text-format';
+export * from './group-tones';
 export * from './theme';
 export * from './wallclock';
 export * from './within';

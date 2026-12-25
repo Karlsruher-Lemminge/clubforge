@@ -80,7 +80,7 @@ export function OptionCard({ label, desc, selected, onPress, testID }: { label: 
   const t = useTheme();
   // „Minimalistisch“: gewählt mit dunklem, kräftigerem Rahmen statt in der Vereinsfarbe
   const calm = useCalm();
-  const ring = calm ? t.text : accentText(t);
+  const ring = t.text;
   return (
     <Pressable
       testID={testID}

@@ -7,7 +7,7 @@ import { useSession } from '../session';
 import { useAdminAction } from './admin';
 import { FS } from './fonts';
 import { Button, Chip, Section, SwitchRow, Text, TextField } from './kit';
-import { accentText, useTheme } from './theme';
+import { useTheme } from './theme';
 
 interface WordFilter {
   enabled: boolean;
@@ -72,7 +72,7 @@ export function WordFilterCard() {
           </>
         ) : null}
         {a.error ? <Text testID="filter-error" style={{ fontSize: FS.sm, color: t.danger }}>{a.error}</Text> : null}
-        {a.done ? <Text testID="filter-saved" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: accentText(t) }}>{a.done}</Text> : null}
+        {a.done ? <Text testID="filter-saved" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: t.goingInk }}>{a.done}</Text> : null}
       </View>
     </Section>
   );

@@ -11,7 +11,7 @@ import { FAMILY, FS } from './fonts';
 import { ImageIcon, type IconType, MessageCircle, Newspaper, User } from './icons';
 import { Card, Chip, EmptyState, Segmented, StatusPill, Tag, Text } from './kit';
 import { SelectLine } from './select-line';
-import { accentText, focusRing, RADIUS, useTheme } from './theme';
+import { focusRing, RADIUS, useTheme } from './theme';
 
 export interface ReportGroup {
   id: string;
@@ -161,7 +161,7 @@ function Summary({ rudelId }: { rudelId?: string }) {
     );
   return (
     <View testID="report-summary" style={styles.stats}>
-      <Stat testID="report-summary-pending" value={String(pending.length)} label={tr('admin.reports.statPending', { count: pending.length })} color={calm ? t.text : accentText(t)} />
+      <Stat testID="report-summary-pending" value={String(pending.length)} label={tr('admin.reports.statPending', { count: pending.length })} color={calm ? t.text : t.text} />
       <Stat testID="report-summary-escalated" value={String(escalated)} label={tr('admin.reports.statEscalated', { count: escalated })} color={escalated && !calm ? t.signal : t.text} />
       <Stat testID="report-summary-oldest" value={oldest ? ageShort(oldest, tr) : '–'} label={tr('admin.reports.statOldest')} color={t.text} />
     </View>

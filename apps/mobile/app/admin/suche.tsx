@@ -16,7 +16,7 @@ import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
-import { accentText, useTheme } from '../../src/ui/theme';
+import { useTheme } from '../../src/ui/theme';
 
 interface Job {
   action: string;
@@ -161,7 +161,7 @@ export default function AdminSearch() {
                 {running ? (
                   <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: 3 }}>
                     {[1, 0.6, 0.3].map((o) => (
-                      <View key={o} style={{ width: 6, height: 6, borderRadius: 1, backgroundColor: accentText(t), opacity: o }} />
+                      <View key={o} style={{ width: 6, height: 6, borderRadius: 1, backgroundColor: t.text, opacity: o }} />
                     ))}
                   </View>
                 ) : null}

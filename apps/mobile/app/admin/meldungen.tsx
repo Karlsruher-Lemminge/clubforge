@@ -14,7 +14,7 @@ import { AdminPage, useAdminAction } from '../../src/ui/admin';
 import { Button, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { ImageApprovals } from '../../src/ui/image-approvals';
 import { ReportQueue } from '../../src/ui/report-queue';
-import { accentText, useTheme } from '../../src/ui/theme';
+import { useTheme } from '../../src/ui/theme';
 import { WordFilterCard } from '../../src/ui/word-filter';
 
 export default function AdminReports() {
@@ -110,7 +110,7 @@ export default function AdminReports() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
               <Button testID="rules-save" label={tr('common.save')} disabled={busy || !body.trim()} onPress={() => void save()} />
               {savedText ? (
-                <Text testID="rules-saved" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: saved?.changed ? accentText(t) : t.muted, flexShrink: 1 }}>
+                <Text testID="rules-saved" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: saved?.changed ? t.goingInk : t.muted, flexShrink: 1 }}>
                   {savedText}
                 </Text>
               ) : null}
@@ -128,7 +128,7 @@ export default function AdminReports() {
                 onChange={(on) => void images.save('moderation', { image_approval: on }, on ? tr('content.approval.on') : tr('content.approval.off'))}
               />
               {images.error || images.done ? (
-                <Text accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: images.error ? t.danger : accentText(t) }}>
+                <Text accessibilityLiveRegion="polite" style={{ fontSize: FS.sm + 1, color: images.error ? t.danger : t.goingInk }}>
                   {images.error ?? images.done}
                 </Text>
               ) : null}

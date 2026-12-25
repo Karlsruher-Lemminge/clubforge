@@ -7,13 +7,14 @@ import { type ReactNode, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useGroupTone } from '../group-tones';
 import { useAllTerms } from '../club-config';
 import { useDirectory, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { ChevronLeft, ChevronRight, type IconType, X } from './icons';
-import { Avatar, Button, COMPACT_TARGET, CompactFace, Group, IconButton, ListRow, Text, TextInput } from './kit';
-import { accentText, FONT, focusRing, RADIUS, useTheme } from './theme';
+import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, ListRow, Text, TextInput } from './kit';
+import { FONT, focusRing, RADIUS, useTheme } from './theme';
 
 /** Ein Filter in der Leiste; `value` gesetzt = gefüllt, mit eigenem Knopf zum Entfernen. */
 export function FilterChip({ icon: Icon, label, value, onPress, onClear, testID }: { icon: IconType; label: string; value?: string | null; onPress: () => void; onClear: () => void; testID: string }) {
@@ -23,7 +24,7 @@ export function FilterChip({ icon: Icon, label, value, onPress, onClear, testID 
   const fg = on ? t.onChip : t.text;
   return (
     <View style={styles.chip}>
-      <CompactFace style={[{ borderRadius: 17 }, on ? { backgroundColor: t.chip, borderColor: accentText(t) } : { borderColor: t.border, borderStyle: 'dashed' }]} />
+      <CompactFace style={[{ borderRadius: 17 }, on ? { backgroundColor: t.chip, borderColor: t.text } : { borderColor: t.border, borderStyle: 'dashed' }]} />
       <Pressable
         testID={testID}
         accessibilityRole="button"
@@ -106,7 +107,7 @@ export function RangeSheet({ value, onApply, onClose }: { value: Range; onApply:
         {RANGE_PRESETS.map((p) => {
           const r = presetRange(p, today);
           const on = draft.from === r.from && draft.to === r.to;
-          return <Button key={p} testID={`range-preset-${p}`} kind="toggle" active={on} label={tr(`search.preset.${p}`)} onPress={() => setDraft(r)} />;
+          return <Chip key={p} testID={`range-preset-${p}`} selected={on} label={tr(`search.preset.${p}`)} onPress={() => setDraft(r)} />;
         })}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -136,7 +137,7 @@ export function RangeSheet({ value, onApply, onClose }: { value: Range; onApply:
               style={(s) => [
                 styles.cell,
                 inRange(day) && { backgroundColor: t.chip },
-                on && { backgroundColor: accentText(t), borderRadius: RADIUS },
+                on && { backgroundColor: t.text, borderRadius: RADIUS },
                 (s as { focused?: boolean }).focused && focusRing(t),
               ]}
             >
@@ -196,6 +197,7 @@ export function PersonSheet({ onPick, onClose }: { onPick: (id: string | null) =
 
 /** In welcher Gruppe: die eigenen (die Suche findet ohnehin nur, was man sehen darf). */
 export function GroupSheet({ onPick, onClose }: { onPick: (id: string | null) => void; onClose: () => void }) {
+  const tone = useGroupTone();
   const { t: tr } = useI18n();
   const terms = useAllTerms();
   const groups = useMyRudel().data.filter((r) => r.kind !== 'all_members' && !r.archived_at);
@@ -203,7 +205,7 @@ export function GroupSheet({ onPick, onClose }: { onPick: (id: string | null) =>
     <Sheet title={terms.group.one} testID="group-sheet" onClose={onClose}>
       <Group>
         {groups.map((r) => (
-          <ListRow key={r.id} testID={`group-${r.id}`} chevron={false} leading={<Avatar name={r.name} color={r.color} size={36} />} title={r.name} onPress={() => onPick(r.id)} />
+          <ListRow key={r.id} testID={`group-${r.id}`} chevron={false} leading={<Avatar name={r.name} color={tone(r.id, r.color)} size={36} />} title={r.name} onPress={() => onPick(r.id)} />
         ))}
       </Group>
       <View style={{ flexDirection: 'row' }}>

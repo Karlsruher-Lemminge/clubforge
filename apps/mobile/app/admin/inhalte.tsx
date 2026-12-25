@@ -12,7 +12,7 @@ import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Section, Text, TextField } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
-import { accentText, FONT, RADIUS, useTheme } from '../../src/ui/theme';
+import { FONT, RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function AdminContent() {
   const t = useTheme();
@@ -85,7 +85,7 @@ export default function AdminContent() {
                       onPress={() => setSel(i)}
                       accessibilityRole="tab"
                       accessibilityState={{ selected: on }}
-                      style={[styles.pick, { backgroundColor: on ? t.surface2 : t.surface, borderColor: on ? accentText(t) : t.dark ? 'transparent' : t.divider }]}
+                      style={[styles.pick, { backgroundColor: on ? t.surface2 : t.surface, borderColor: on ? t.text : t.dark ? 'transparent' : t.divider }]}
                     >
                       <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
                         {p.title.trim() || tr('admin.content.untitled')}

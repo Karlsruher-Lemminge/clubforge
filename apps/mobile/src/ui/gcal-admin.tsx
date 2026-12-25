@@ -16,7 +16,7 @@ import { useSession } from '../session';
 import { FAMILY, FS, MONO } from './fonts';
 import { TriangleAlert } from './icons';
 import { Button, Chip, ConfirmButton, Group, Section, SwitchRow, Tag, Text, TextField } from './kit';
-import { accentText, RADIUS, useTheme } from './theme';
+import { RADIUS, useTheme } from './theme';
 
 interface Status {
   configured: boolean;
@@ -105,11 +105,11 @@ export function GcalPanel() {
         {tr('admin.gcal.intro', { events: E.other, groups: g.other, groupGen: g.the.gen, deptGen: D.the.gen })}
       </Text>
       {error ? <Text testID="admin-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
-      {done ? <Text testID="admin-done" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm, color: accentText(t) }}>{done}</Text> : null}
+      {done ? <Text testID="admin-done" accessibilityLiveRegion="polite" style={{ fontSize: FS.sm, color: t.goingInk }}>{done}</Text> : null}
 
       <View testID="gcal-state" accessibilityLabel={tr('admin.gcal.state', { when: whenText(s.last_sync_at, tr, locale), events: n(s.mapped), count: s.queue })} style={styles.stats}>
         <Stat label={tr('admin.gcal.statLast')} value={s.last_sync_at ? lastSync(s.last_sync_at, tr, locale) : '–'} color={t.text} />
-        <Stat label={tr('admin.gcal.statMapped', { events: E.other })} value={String(s.mapped)} color={accentText(t)} />
+        <Stat label={tr('admin.gcal.statMapped', { events: E.other })} value={String(s.mapped)} color={t.text} />
         <Stat label={tr('admin.gcal.statQueue')} value={String(s.queue)} color={t.text} />
       </View>
 

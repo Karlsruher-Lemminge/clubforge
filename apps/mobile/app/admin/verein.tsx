@@ -316,7 +316,7 @@ function FontOption({ id, custom, selected, onPress }: { id: BrandFont; custom: 
   const t = useTheme();
   const { t: tr } = useI18n();
   const faces = useFaces(id, custom);
-  const ring = accentText(t);
+  const ring = t.text;
   const names = fontNames(id, custom);
   const name = id === CUSTOM_FONT ? tr('admin.club.fontCustom', { name: names.heading }) : tr('admin.club.fontPair', names);
   return (
@@ -337,7 +337,7 @@ function FontOption({ id, custom, selected, onPress }: { id: BrandFont; custom: 
         </Text>
         {selected ? <Check size={16} color={ring} strokeWidth={2.6} /> : null}
       </View>
-      <Text style={{ fontFamily: faces.display, fontSize: Math.round(36 * faces.displayScale), lineHeight: Math.round(40 * faces.displayScale), color: accentText(t), textTransform: 'uppercase' }}>
+      <Text style={{ fontFamily: faces.display, fontSize: Math.round(36 * faces.displayScale), lineHeight: Math.round(40 * faces.displayScale), color: t.text }}>
         {tr('admin.club.fontSampleTitle')}
       </Text>
       <Text style={{ fontFamily: faces.w400, fontSize: Math.round(16 * faces.bodyScale * 10) / 10, color: t.text }}>{tr('admin.club.fontSampleText')}</Text>
@@ -357,7 +357,7 @@ function Preview({ theme: p, font, testID }: { theme: Theme; font: BrandFont; te
       <Text style={[FONT.title, { fontFamily: faces.display, fontSize: d(24), color: p.text }]}>{tr('nav.calendar')}</Text>
       <View style={{ gap: 10, padding: 12, borderRadius: RADIUS, backgroundColor: p.surface }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-          <Text style={{ fontFamily: faces.display, fontSize: d(48), lineHeight: d(50), color: accent }}>18:30</Text>
+          <Text style={{ fontFamily: faces.display, fontSize: d(48), lineHeight: d(50), color: p.text }}>18:30</Text>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ fontFamily: faces.w700, fontSize: b(18), color: p.text }}>{tr('admin.club.previewEvent')}</Text>
             <Text style={{ fontFamily: faces.w400, fontSize: b(14), color: p.muted }}>{tr('admin.club.previewPlace')}</Text>

@@ -36,7 +36,7 @@ import type { IconType } from '../../src/ui/icons';
 import { Button, Chip, DetailScreen, Loading, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
 import { ProfilePhoto } from '../../src/ui/profile-photo';
 import { ChoiceGrid, Panel } from '../../src/ui/profile-kit';
-import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 const Lock = L.Lock as unknown as IconType;
 
@@ -155,7 +155,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
     <Panel testID={`pf-${field}`} style={{ paddingTop: 12, paddingBottom: 14, paddingHorizontal: 14, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
         <Text style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>{label}</Text>
-        <Text testID={`pf-${field}-vis-tag`} style={{ fontSize: FS.sm - 1, fontWeight: '700', color: visibility === 'nobody' ? t.muted : accentText(t) }}>
+        <Text testID={`pf-${field}-vis-tag`} style={{ fontSize: FS.sm - 1, fontWeight: '700', color: visibility === 'nobody' ? t.muted : t.text }}>
           {fmtTerms(tr(`profile.visibilityShort.${visibility}`), g)}
         </Text>
       </View>
@@ -208,7 +208,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
                 minHeight: 46,
                 borderRadius: RADIUS,
                 borderWidth: 1,
-                borderColor: error ? t.danger : focused ? accentText(t) : t.border,
+                borderColor: error ? t.danger : focused ? t.text : t.border,
                 backgroundColor: t.bg,
                 color: t.text,
                 paddingHorizontal: 12,

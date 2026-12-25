@@ -14,7 +14,7 @@ import type { ClubEntry } from '@clubforge/core';
 import { forgetReportDropped, reportDropped, setReportDraft } from '../lost';
 import { FAMILY, FS } from './fonts';
 import { Button, Loading, SwitchRow, Text, TextField } from './kit';
-import { accentText, RADIUS, useTheme } from './theme';
+import { RADIUS, useTheme } from './theme';
 
 const MONO = Platform.select({ web: 'ui-monospace, Menlo, monospace', ios: 'Menlo', default: 'monospace' });
 
@@ -156,7 +156,7 @@ function Form({ session, onRestart }: { session?: ReportSession; onRestart: () =
       <View testID="report-sent" accessibilityRole="alert" style={{ gap: 10 }}>
         <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{tr('diag.sent_title')}</Text>
         <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('diag.sent_ref')}</Text>
-        <Text testID="report-ref" selectable style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, color: accentText(t) }}>
+        <Text testID="report-ref" selectable style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, color: t.text }}>
           {reportRef(sent.id)}
         </Text>
         <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 22 }}>{tr('diag.sent_hint')}</Text>

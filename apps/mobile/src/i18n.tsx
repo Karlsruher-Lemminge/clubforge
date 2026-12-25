@@ -4,6 +4,7 @@
  */
 import { type Locale, translate, type TranslateVars } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { errorText } from './online';
 import { activeLocale, deviceLocale, localeDirty, markLocaleDirty, persistLocale, setActiveLocale } from './locale-active';
@@ -42,6 +43,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       cancel = true;
     };
   }, []);
+
+  // Sprache der Seite für Silbentrennung und Screenreader
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.documentElement.lang = locale;
+  }, [locale]);
 
   const chooseLocale = useCallback((next: Locale) => {
     markLocaleDirty(true);

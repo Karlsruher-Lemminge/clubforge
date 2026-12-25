@@ -16,7 +16,7 @@ import { FS } from '../../src/ui/fonts';
 import { ChevronDown } from '../../src/ui/icons';
 import { Button, Chip, Segmented, Tag, Text } from '../../src/ui/kit';
 import { SelectLine } from '../../src/ui/select-line';
-import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Entry {
   id: string;
@@ -205,7 +205,7 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
                 <View key={c.key} testID={`audit-change-${c.key}`} style={[styles.diffRow, { borderTopWidth: 1, borderTopColor: t.divider }]}>
                   <Text style={[styles.field, { color: t.muted, fontSize: FS.sm + 1 }]}>{c.label}</Text>
                   <Text style={[styles.value, { color: t.muted, fontSize: FS.sm + 1, textDecorationLine: c.from === '–' ? 'none' : 'line-through' }]}>{c.from}</Text>
-                  <Text style={[styles.value, { color: calm ? t.text : accentText(t), fontSize: FS.sm + 1, fontWeight: '700' }]}>{c.to}</Text>
+                  <Text style={[styles.value, { color: calm ? t.text : t.text, fontSize: FS.sm + 1, fontWeight: '700' }]}>{c.to}</Text>
                 </View>
               ))}
             </View>

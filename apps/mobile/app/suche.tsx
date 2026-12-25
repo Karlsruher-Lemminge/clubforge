@@ -43,6 +43,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, type TextStyle, useWindowDimensions, View } from 'react-native';
 
+import { useGroupTone } from '../src/group-tones';
 import type { AttachmentRow } from '../src/attachments';
 import { useAllTerms } from '../src/club-config';
 import {
@@ -151,7 +152,7 @@ function IconBox({ icon: Icon }: { icon: IconType }) {
   const calm = useCalm();
   return (
     <View style={[styles.iconBox, { backgroundColor: t.surface }]}>
-      <Icon size={20} color={calm ? t.muted : accentText(t)} strokeWidth={2} />
+      <Icon size={20} color={calm ? t.muted : t.text} strokeWidth={2} />
     </View>
   );
 }
@@ -198,7 +199,7 @@ function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: strin
   const options: CommitmentStatus[] = o.allow_maybe ? ['going', 'maybe', 'declined'] : ['going', 'declined'];
   // Im Hellen trägt der Kopf die Kopffarbe; im Dunkeln ist die so dunkel wie der Grund, dort die zweite Fläche
   const band = t.dark
-    ? { bg: t.surface2, text: t.text, muted: t.muted, time: accentText(t) }
+    ? { bg: t.surface2, text: t.text, muted: t.muted, time: t.text }
     : { bg: t.navy, text: t.onNavy, muted: t.mutedOnNavy, time: t.accent };
   return (
     <View testID="search-best" style={[styles.best, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
@@ -257,7 +258,7 @@ function DateTile({ iso }: { iso: string }) {
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.tile, { borderColor: t.border }]}>
       <Text style={small}>{part({ weekday: 'short' })}</Text>
-      <Text style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 27, color: accentText(t), fontVariant: ['tabular-nums'] }}>{part({ day: 'numeric' })}</Text>
+      <Text style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 27, color: t.text, fontVariant: ['tabular-nums'] }}>{part({ day: 'numeric' })}</Text>
       <Text style={small}>{part({ month: 'short' })}</Text>
       {year !== todayValue().slice(0, 4) ? <Text style={small}>{year}</Text> : null}
     </View>
@@ -436,7 +437,7 @@ function FileThumb({ h, a }: { h: Hit; a?: AttachmentRow }) {
   return (
     <View style={[styles.thumb, { backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' }]}>
       <FileText size={18} color={t.muted} strokeWidth={1.8} />
-      <Text style={{ fontSize: 11, fontWeight: '700', color: accentText(t) }}>{ext}</Text>
+      <Text style={{ fontSize: 11, fontWeight: '700', color: t.text }}>{ext}</Text>
     </View>
   );
 }
@@ -498,11 +499,13 @@ function PersonHit({ p, words }: { p: DirectoryRow; words: string[] }) {
 }
 
 function GroupHit({ r, words }: { r: RudelRow; words: string[] }) {
+  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr } = useI18n();
   const terms = useAllTerms();
   const s = useTextStyles();
-  const color = HEX.test(r.color ?? '') ? (r.color as string) : t.primary;
+  const shown = tone(r.id, r.color) ?? '';
+  const color = HEX.test(shown) ? shown : t.primary;
   return (
     <HitRow testID="search-hit-rudel" to={`/rudel/${r.id}`}>
       <Avatar name={r.name} color={color} size={40} />
@@ -905,7 +908,7 @@ export default function Search() {
   );
 
   const field = (
-    <View style={[styles.field, { backgroundColor: t.surface, borderColor: focused ? accentText(t) : t.dark ? t.surface : t.border }, focused && focusRing(t)]}>
+    <View style={[styles.field, { backgroundColor: t.surface, borderColor: focused ? t.text : t.dark ? t.surface : t.border }, focused && focusRing(t)]}>
       <SearchIcon size={20} color={t.muted} strokeWidth={2} />
       <TextInput
         testID="search-input"
@@ -946,7 +949,7 @@ export default function Search() {
             onPress={() => applySuggestion(s)}
             style={(st) => [styles.suggestRow, { borderTopColor: t.divider }, (st as { focused?: boolean }).focused && focusRing(t), st.pressed && { opacity: 0.75 }]}
           >
-            <Icon size={18} color={accentText(t)} strokeWidth={2} />
+            <Icon size={18} color={t.text} strokeWidth={2} />
             <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>{text}</Text>
           </Pressable>
         );

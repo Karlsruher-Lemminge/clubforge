@@ -38,7 +38,7 @@ import { FAMILY, FS } from './fonts';
 import { Car, MessageCircle, Plus, X } from './icons';
 import { Avatar, Body, Button, Chip, IconButton, KEYBOARD_SCROLL, SwitchRow, Tag, Text, TextField } from './kit';
 import { PlaceMap } from './route-map';
-import { accentText, FONT, onFill, RADIUS, statusFill, useSectionSurface, useTheme } from './theme';
+import { FONT, onFill, RADIUS, statusFill, useSectionSurface, useTheme } from './theme';
 
 /** Hinweis in der Terminliste (F-RIDE-02 AK5/AK6): eigene Mitfahrt, eigene Fahrt oder freie Plätze. */
 export function RideHint({ o }: { o: RideSummary & { id: string } }) {
@@ -125,7 +125,7 @@ export function RidesSection({ o }: { o: OccurrenceRow }) {
 /** Belegung als Quadrate (Entwurf „Mitfahrt“): gefüllt besetzt, umrandet frei; nur Bild, der Text steht daneben. */
 function Seats({ seats, taken }: { seats: number; taken: number }) {
   const t = useTheme();
-  const c = accentText(t);
+  const c = t.text;
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: 4 }}>
       {Array.from({ length: Math.min(seats, 8) }, (_, i) => (
@@ -192,7 +192,7 @@ function RideItem(props: {
         {r.pending > 0 ? (
           <Tag testID={`ride-pending-${r.id}`} tone="muted" label={tr('rides.pending')} />
         ) : active ? (
-          <Text testID={`ride-occupancy-${r.id}`} style={{ fontSize: FS.sm, fontWeight: full ? '400' : '700', color: full ? t.muted : accentText(t), paddingTop: 4 }}>
+          <Text testID={`ride-occupancy-${r.id}`} style={{ fontSize: FS.sm, fontWeight: full ? '400' : '700', color: full ? t.muted : t.text, paddingTop: 4 }}>
             {full ? tr('rides.full') : tr('rides.occupancy.free', { free: r.seats - r.taken, seats: r.seats })}
           </Text>
         ) : null}
@@ -314,7 +314,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
         <View style={[surface, { marginHorizontal: 16, paddingVertical: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
           <View style={{ width: 56, alignItems: 'center' }}>
             <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{fmtDay(o.start_at, dl)}</Text>
-            <Text style={{ fontFamily: FAMILY.display, fontSize: 26, lineHeight: 28, color: accentText(t), fontVariant: ['tabular-nums'] }}>{fmtTime(o.start_at, dl)}</Text>
+            <Text style={{ fontFamily: FAMILY.display, fontSize: 26, lineHeight: 28, color: t.text, fontVariant: ['tabular-nums'] }}>{fmtTime(o.start_at, dl)}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>

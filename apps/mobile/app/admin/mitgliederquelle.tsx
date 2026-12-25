@@ -442,7 +442,7 @@ function RunReport({ run }: { run: SyncRun }) {
         <View testID="ms-report-stats" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {(
             [
-              ['new', s.new, accentText(t)],
+              ['new', s.new, t.text],
               ['updated', s.updated, t.text],
               ['deactivated', s.deactivated, t.signal],
               ['reactivated', s.reactivated, t.muted],

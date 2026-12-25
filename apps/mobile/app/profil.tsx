@@ -9,6 +9,7 @@ import * as L from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Share, View } from 'react-native';
 
+import { useGroupTone } from '../src/group-tones';
 import { useAllTerms, useClubConfig, useModule } from '../src/club-config';
 import { useBranding, useTerms } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
@@ -61,6 +62,7 @@ interface MemberRow {
 
 /** Kopf des Profils: Avatar, Name, Abteilungen, eigene Gruppen und „Profil bearbeiten“ als Hauptaktion. */
 function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<typeof useProfile> }) {
+  const tone = useGroupTone();
   const t = useTheme();
   const calm = useCalm();
   const { t: tr } = useI18n();
@@ -89,7 +91,7 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
         <View testID="profile-my-rudel" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {mine.map((r) => (
             <View key={r.id} style={{ minHeight: 30, paddingHorizontal: calm ? 0 : 10, marginRight: calm ? 8 : 0, borderRadius: RADIUS, backgroundColor: calm ? 'transparent' : t.chip, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: r.color && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : t.primary }} />
+              <View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: tone(r.id, r.color) ?? t.muted }} />
               <Text numberOfLines={1} style={{ fontSize: FS.sm, color: calm ? t.text : t.onChip }}>
                 {r.name}
               </Text>

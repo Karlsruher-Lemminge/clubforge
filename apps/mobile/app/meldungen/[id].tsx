@@ -12,7 +12,7 @@ import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { FAMILY } from '../../src/ui/fonts';
 import { Button, DetailScreen, Muted, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
-import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { RADIUS, useTheme } from '../../src/ui/theme';
 import { VideoPlayer } from '../../src/ui/video';
 
 interface ContextMsg {
@@ -307,7 +307,7 @@ export default function ReviewPage() {
         <Block quiet title={contentSection(tr, d.target_type)}>
           {before.map(ctx)}
           {isAttachment ? (
-            <Box testID="review-content" style={{ gap: 8, borderWidth: 2, borderColor: accentText(t), backgroundColor: t.surface2 }}>
+            <Box testID="review-content" style={{ gap: 8, borderWidth: 2, borderColor: t.text, backgroundColor: t.surface2 }}>
               <Text style={small}>
                 {d.target_author_name ?? d.snapshot.author_name ?? tr('moderation.unknown')}
                 {reportedAt ? ` · ${whenText(reportedAt, locale)}` : ''}
@@ -326,7 +326,7 @@ export default function ReviewPage() {
               )}
             </Box>
           ) : (
-          <Box testID="review-content" style={{ gap: 6, borderWidth: 2, borderColor: accentText(t), backgroundColor: t.surface2 }}>
+          <Box testID="review-content" style={{ gap: 6, borderWidth: 2, borderColor: t.text, backgroundColor: t.surface2 }}>
             <Text style={small}>
               {d.target_author_name ?? d.snapshot.author_name ?? tr('moderation.unknown')}
               {reportedAt ? ` · ${whenText(reportedAt, locale)}` : ''}
@@ -410,7 +410,7 @@ export default function ReviewPage() {
 
         {result ? (
           <Box style={{ gap: 10, padding: 16 }}>
-            <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl - 4, color: t.text, textTransform: 'uppercase' }}>
+            <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl - 4, color: t.text }}>
               {tr('moderation.decided')}
             </Text>
             <Text testID="review-result" style={body}>

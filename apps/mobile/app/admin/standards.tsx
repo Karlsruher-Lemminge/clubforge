@@ -11,7 +11,7 @@ import { useTerms } from '../../src/clubs/branding';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, SaveBar, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Chip, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, Chip, Section, Switch, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { RADIUS, useTheme } from '../../src/ui/theme';
 
 const DEADLINE_MIN = [null, 60, 180, 1440] as const;
@@ -129,16 +129,10 @@ export default function AdminDefaults() {
                               <Tag tone="dashed" label={wide ? tr('admin.defaults.always') : tr('notify.alwaysChip', { label: chLabel(ch) })} />
                             </View>
                           ) : (
-                            <Button
-                              key={ch}
-                              testID={`def-${r.key}-${ch}`}
-                              kind="toggle"
-                              active={r[ch]}
-                              label={wide ? (r[ch] ? tr('admin.defaults.on') : tr('admin.defaults.off')) : chLabel(ch)}
-                              a11yLabel={`${label}, ${chLabel(ch)}`}
-                              onPress={() => flip(r.key, ch)}
-                              style={wide ? { width: 72, minHeight: 44, paddingHorizontal: 4 } : { minHeight: 44 }}
-                            />
+                            <View key={ch} style={{ width: wide ? 72 : undefined, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                              {wide ? null : <Text style={{ fontSize: FS.sm, color: t.muted }}>{chLabel(ch)}</Text>}
+                              <Switch testID={`def-${r.key}-${ch}`} label={`${label}, ${chLabel(ch)}`} value={!!r[ch]} onChange={() => flip(r.key, ch)} />
+                            </View>
                           ),
                         )}
                       </View>

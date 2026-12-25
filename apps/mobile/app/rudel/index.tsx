@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../../src/data';
@@ -94,6 +95,7 @@ function Groups({ rows, render }: { rows: RudelRow[]; render: (r: RudelRow) => R
  * eines Knopfs im Knopf (im Web wären das verschachtelte `<button>`).
  */
 function DiscoverRow({ r, action, selected }: { r: RudelRow; action: ReactNode; selected?: boolean }) {
+  const tone = useGroupTone();
   const t = useTheme();
   const M = useAllTerms().member;
   return (
@@ -108,7 +110,7 @@ function DiscoverRow({ r, action, selected }: { r: RudelRow; action: ReactNode; 
           s.pressed && { opacity: 0.8 },
         ]}
       >
-        <Avatar name={r.name} color={r.color} size={44} />
+        <Avatar name={r.name} color={tone(r.id, r.color)} size={44} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text style={{ fontSize: 17, fontWeight: '700', color: t.text }}>{r.name}</Text>
           <Text style={{ fontSize: FS.sm, color: t.muted }}>
@@ -130,6 +132,7 @@ export default function RudelIndex() {
 }
 
 export function RudelList() {
+  const tone = useGroupTone();
   const t = useTheme();
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
@@ -156,7 +159,7 @@ export function RudelList() {
         onPress={() => router.push(`/rudel/${r.id}`)}
         selected={selected === r.id}
         chevron={false}
-        leading={<Avatar name={r.name} color={r.color} size={44} />}
+        leading={<Avatar name={r.name} color={tone(r.id, r.color)} size={44} />}
         title={r.name}
         subtitle={`${members(r)}${last}`}
         trailing={r.my_role === 'admin' ? <Tag label={tr('rudel.admin')} /> : undefined}

@@ -17,7 +17,7 @@ import { AdminPage, BigNumber, NAV_MIN_WIDTH, SingleAdminWarning, useAdminAreas 
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronRight, Repeat } from '../../src/ui/icons';
 import { Button, Section, Text } from '../../src/ui/kit';
-import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface AuditEntry {
   id: string;
@@ -30,7 +30,7 @@ export default function AdminHome() {
   const t = useTheme();
   // „Minimalistisch“: Zahlen und Symbole in Textfarbe, die Vereinsfarbe bleibt der Hauptaktion
   const calm = useCalm();
-  const icon = calm ? t.muted : accentText(t);
+  const icon = calm ? t.muted : t.text;
   const wide = useWindowDimensions().width >= NAV_MIN_WIDTH;
   const { t: tr, locale } = useI18n();
   const go = (path: string) => () => router.push(path as never);
@@ -109,7 +109,7 @@ export default function AdminHome() {
                   </>
                 ) : (
                   <>
-                    <BigNumber value={s.n} color={s.n === 0 ? t.muted : s.signal ? t.signal : accentText(t)} />
+                    <BigNumber value={s.n} color={s.n === 0 ? t.muted : s.signal ? t.signal : t.text} />
                     <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{s.label}</Text>
                   </>
                 )}

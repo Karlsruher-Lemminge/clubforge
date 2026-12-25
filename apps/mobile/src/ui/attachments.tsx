@@ -253,7 +253,7 @@ export function FileRow({ att, testID, canEdit }: { att: AttachmentRow; testID?:
               <Photo att={att} variant="preview" style={{ width: 60, height: 80, backgroundColor: '#fff' }} resizeMode="contain" />
             </View>
           ) : (
-            <FileText size={20} color={onFill(t).bg} strokeWidth={1.8} />
+            <FileText size={20} color={t.text} strokeWidth={1.8} />
           )}
           <View style={{ flexShrink: 1 }}>
             <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.md, fontWeight: '700' }}>
@@ -359,7 +359,7 @@ export function RouteView({ att, canEdit, testID = 'route-view' }: { att: Attach
   return (
     <Card testID={testID} style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <RouteIcon size={20} color={onFill(t).bg} strokeWidth={1.8} />
+        <RouteIcon size={20} color={t.text} strokeWidth={1.8} />
         <Text testID="route-name-text" numberOfLines={2} accessibilityRole="header" style={{ flex: 1, color: t.text, fontSize: FS.lg, fontWeight: '700' }}>
           {title}
         </Text>
@@ -531,8 +531,8 @@ function OriginalSwitch({ item, onChange }: { item: Staged; onChange: (on: boole
       style={({ pressed, ...st }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 4, borderRadius: 8 }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
     >
       <Text style={{ color: t.text, fontSize: FS.sm }}>{tr('attachments.original')}</Text>
-      <View style={{ width: 38, height: 22, borderRadius: 11, backgroundColor: on ? fill.bg : t.border, justifyContent: 'center' }}>
-        <View style={{ position: 'absolute', left: on ? 19 : 3, width: 16, height: 16, borderRadius: 8, backgroundColor: on ? fill.fg : t.text }} />
+      <View style={{ width: 38, height: 22, borderRadius: 11, backgroundColor: on ? fill.bg : t.switchOff, justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', left: on ? 19 : 3, width: 16, height: 16, borderRadius: 8, backgroundColor: on ? fill.fg : t.switchThumb }} />
       </View>
     </Pressable>
   );

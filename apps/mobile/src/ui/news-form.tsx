@@ -10,6 +10,7 @@ import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, dateLocale, fm
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { useGroupTone } from '../group-tones';
 import { useAttachmentsEnabled } from '../attachment-context';
 import { useOwnerAttachments, useUploads } from '../attachments';
 import { useMyRudel } from '../data';
@@ -114,7 +115,8 @@ export function NewsForm({
   const errorText = useErrorText();
   const g = useTerms();
   const myRudel = useMyRudel().data;
-  const colors = useMemo(() => new Map(myRudel.filter((r) => /^#[0-9a-f]{6}$/i.test(r.color ?? '')).map((r) => [r.id, r.color as string])), [myRudel]);
+  const tone = useGroupTone();
+  const colors = useMemo(() => new Map(myRudel.filter((r) => /^#[0-9a-f]{6}$/i.test(r.color ?? '')).map((r) => [r.id, tone(r.id, r.color) as string])), [myRudel, tone]);
   const { auth } = useSession();
   const targets = useNewsTargets();
   const mayImportant = useMaySendImportant();

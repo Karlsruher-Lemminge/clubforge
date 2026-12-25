@@ -41,7 +41,7 @@ import { openLink } from './club-links';
 import { FS } from './fonts';
 import { CalendarDays, Car, ChevronRight, ExternalLink, FileText, type IconType, MessageCircle, Newspaper, Plug, Search, Settings, User, Users, X } from './icons';
 import { IconButton, Text, TextInput } from './kit';
-import { accentText, RADIUS, useTheme } from './theme';
+import { RADIUS, useTheme } from './theme';
 
 /** Wartezeit nach dem letzten Buchstaben, bevor die lokale Datenbank gefragt wird. */
 const SETTLE_MS = 80;
@@ -257,7 +257,7 @@ export function QuickSearchDialog({ onClose }: { onClose: () => void }) {
         onPress={() => go(r)}
         style={(s) => [styles.row, on && { backgroundColor: t.surface2 }, s.pressed && { opacity: 0.8 }]}
       >
-        <Icon size={20} color={on ? accentText(t) : t.muted} strokeWidth={1.8} />
+        <Icon size={20} color={on ? t.text : t.muted} strokeWidth={1.8} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
             {r.title}

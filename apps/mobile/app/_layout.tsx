@@ -14,6 +14,7 @@ import { ClubProvider, launchBackground, useClubs } from '../src/clubs/context';
 import { DesktopLinks, DesktopSession } from '../src/desktop-shell';
 import { startDiagnostics } from '../src/diagnostics';
 import { DisplayProvider } from '../src/display';
+import { GroupTonesProvider } from '../src/group-tones';
 import { I18nProvider, useI18n } from '../src/i18n';
 import { LocaleFromAccount } from '../src/locale-sync';
 import { AttachmentsProvider } from '../src/attachments-provider';
@@ -70,6 +71,7 @@ function Gate() {
     <LocaleFromAccount />
     {/* Einmal je Gerät vor der App: Darstellung wählen (F-DAR-04) */}
     <DisplayChoiceGate>
+    <GroupTonesProvider>
     <AttachmentsProvider>
       <ImageViewerHost>
         <QuickSearchProvider>
@@ -83,6 +85,7 @@ function Gate() {
         </QuickSearchProvider>
       </ImageViewerHost>
     </AttachmentsProvider>
+    </GroupTonesProvider>
     </DisplayChoiceGate>
     </ClubConfigProvider>
   );

@@ -17,7 +17,7 @@ import { Avatar, Button, DetailScreen, EmptyState, Loading, NavyHeader, Screen, 
 import { Markdown } from '../../src/ui/markdown';
 import { BlockedNews, NewsReactions } from '../../src/ui/news';
 import { ReportDialog } from '../../src/ui/report';
-import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 const whenText = (iso: string, loc: string) => `${fmtDay(iso, loc)}, ${fmtTime(iso, loc)}`;
 
@@ -120,7 +120,7 @@ export default function NewsDetail() {
                 <Avatar name={m.display_name} size={32} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text style={{ fontSize: FS.sm }}>
-                    <Text style={{ fontWeight: '700', color: accentText(t) }}>{m.display_name ?? ''}</Text>
+                    <Text style={{ fontWeight: '700', color: t.text }}>{m.display_name ?? ''}</Text>
                     <Text style={{ color: t.muted }}>{`  ${whenText(m.created_at, loc)}`}</Text>
                   </Text>
                   <Text numberOfLines={3} style={{ fontSize: FS.md, lineHeight: 22, color: m.deleted_at ? t.muted : t.text }}>
@@ -135,7 +135,7 @@ export default function NewsDetail() {
               onPress={() => router.push(`/chats/${newsChatId(post.id)}?news=${post.id}`)}
               style={(s) => [styles.commentBar, { backgroundColor: t.surface }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
             >
-              <MessageCircle size={20} color={accentText(t)} strokeWidth={2} />
+              <MessageCircle size={20} color={t.text} strokeWidth={2} />
               <Text style={{ flex: 1, fontSize: FS.md, color: preview.data.length ? t.text : t.muted }}>
                 {preview.data.length ? tr('news.openComments') : tr('news.firstComment')}
               </Text>

@@ -31,7 +31,7 @@ import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { Check, Flag, Shield, X } from './icons';
 import { Button, IconButton, KEYBOARD_SCROLL, SwitchRow, Text, TextField } from './kit';
-import { accentText, focusRing, FONT, RADIUS, statusFill, type Theme, useTheme } from './theme';
+import { focusRing, FONT, RADIUS, statusFill, type Theme, useTheme } from './theme';
 
 export interface ReportTarget {
   type: ReportTargetType;
@@ -156,7 +156,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
           ) : phase === 'sending' ? (
             <>
               <View testID="report-sending" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
-                <ActivityIndicator color={accentText(t)} />
+                <ActivityIndicator color={t.text} />
                 <Text style={{ fontSize: FS.md, color: t.text }}>{tr('moderation.sending')}</Text>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
@@ -210,7 +210,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
           ) : (
             <>
               <View style={[styles.target, { backgroundColor: t.surface }]}>
-                <Flag size={18} color={accentText(t)} strokeWidth={2} />
+                <Flag size={18} color={t.text} strokeWidth={2} />
                 <Text style={{ flex: 1, fontSize: FS.md, color: t.text }}>{target.label}</Text>
               </View>
               <Text style={styles.lead(t)}>{tr('moderation.why')}</Text>
@@ -226,11 +226,11 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
                       onPress={() => setReason(r)}
                       style={(st) => [
                         styles.reason,
-                        on ? { backgroundColor: t.surface2, borderColor: accentText(t) } : { borderColor: 'transparent' },
+                        on ? { backgroundColor: t.surface2, borderColor: t.text } : { borderColor: 'transparent' },
                         (st as { focused?: boolean }).focused && focusRing(t),
                       ]}
                     >
-                      <View style={[styles.radio, on ? { borderWidth: 6, borderColor: accentText(t) } : { borderWidth: 2, borderColor: t.faint }]} />
+                      <View style={[styles.radio, on ? { borderWidth: 6, borderColor: t.text } : { borderWidth: 2, borderColor: t.faint }]} />
                       <Text style={{ flex: 1, fontSize: FS.lg - 1, color: t.text }}>{tr(`moderation.reason.${r}`)}</Text>
                     </Pressable>
                   );

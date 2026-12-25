@@ -12,7 +12,7 @@ import { FS } from './fonts';
 import { Check } from './icons';
 import { Avatar, Button, Chip, readableOn, Text, TextField } from './kit';
 import { ICONS, PALETTE, VISIBILITY } from './rudel-meta';
-import { focusRing, markInk, RADIUS, useTheme } from './theme';
+import { focusRing, RADIUS, useTheme } from './theme';
 
 export interface RudelFormValues {
   name: string;
@@ -80,7 +80,7 @@ export function RudelForm({
   const { data: departments } = useDepartments();
   const set = <K extends keyof RudelFormValues>(k: K, x: RudelFormValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const valid = v.name.trim().length >= 2;
-  const ring = markInk(t);
+  const ring = t.text;
   const department = v.department_id ? departments.find((d) => d.id === v.department_id)?.name : forAll(D);
   const previewMeta = [department, VISIBILITY[v.visibility].label, `${memberCount} ${memberCount === 1 ? M.one : M.other}`].filter(Boolean).join(', ');
   return (

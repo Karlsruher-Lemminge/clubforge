@@ -11,6 +11,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useGroupTone } from '../group-tones';
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useCalm } from '../display';
@@ -22,7 +23,7 @@ import { FAMILY, FS } from './fonts';
 import { Info } from './icons';
 import { Avatar, Button, GroupChips, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
 import { currentRow } from './split';
-import { accentText, focusRing, RADIUS, statusFill, useTheme } from './theme';
+import { focusRing, RADIUS, statusFill, useTheme } from './theme';
 
 export interface PreviewRow {
   id: string;
@@ -124,6 +125,7 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/kalend
  * Details, darunter die Gruppen mit „Beitreten“ bzw. „Anfragen“ und nach dem Tippen die Bestätigung.
  */
 export function PreviewScreen({ id }: { id: string }) {
+  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
@@ -150,7 +152,7 @@ export function PreviewScreen({ id }: { id: string }) {
 
   const groups = eventGroups(p) as PreviewGroup[];
   const join = (r: PreviewGroup) => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined((j) => [...j, r.id]));
-  const accent = accentText(t);
+  const accent = t.text;
   // Bestätigung: beigetreten (offen) sagt, dass der Termin per Sync kommt; nur angefragt, dass die Admins entscheiden
   const joinedOpen = groups.some((r) => joined.includes(r.id) && r.visibility === 'open');
   const done = !joined.length
@@ -205,7 +207,7 @@ export function PreviewScreen({ id }: { id: string }) {
               const pending = !!r.requested || (joined.includes(r.id) && r.visibility === 'request');
               return (
                 <View key={r.id} testID={`preview-rudel-${r.id}`} style={[styles.group, { backgroundColor: t.surface }]}>
-                  <Avatar name={r.name} color={r.color} size={40} />
+                  <Avatar name={r.name} color={tone(r.id, r.color)} size={40} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
                     <Text style={{ fontSize: FS.sm, color: t.muted }}>{r.visibility === 'open' ? tr('calendar.openJoin') : tr('calendar.requestJoin')}</Text>

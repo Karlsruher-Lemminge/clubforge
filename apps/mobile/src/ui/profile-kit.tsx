@@ -11,17 +11,17 @@ import { FS } from './fonts';
 import { Check, ChevronRight, type IconType } from './icons';
 import { Text } from './kit';
 import { ChoiceLine } from './select-line';
-import { accentText, focusRing, RADIUS, useChoiceLook, useSectionSurface, useTheme } from './theme';
+import { focusRing, RADIUS, useChoiceLook, useSectionSurface, useTheme } from './theme';
 
 type PressState = { pressed: boolean; focused?: boolean };
 
-/** Quadrat mit Symbol in der Akzentfarbe (Entwurf: 36 px auf der Fläche). */
+/** Quadrat mit Symbol in Textfarbe (Entwurf: 36 px auf der Fläche). */
 export function IconTile({ icon: Icon, size = 36, filled }: { icon: IconType; size?: number; filled?: boolean }) {
   const t = useTheme();
   // „Minimalistisch“: Symbole in Textfarbe, die Vereinsfarbe bleibt der Hauptaktion
   const calm = useCalm();
   const bg = filled ? (calm ? t.text : t.primary) : t.surface;
-  const ink = filled ? (calm ? t.bg : t.onPrimary) : calm ? t.text : accentText(t);
+  const ink = filled ? (calm ? t.bg : t.onPrimary) : t.text;
   return (
     <View style={[styles.tile, { width: size, height: size, backgroundColor: bg }]}>
       <Icon size={Math.round(size * 0.55)} color={ink} strokeWidth={2} />

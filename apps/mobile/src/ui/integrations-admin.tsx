@@ -16,7 +16,7 @@ import { useSession } from '../session';
 import { FS, MONO } from './fonts';
 import { ChevronDown } from './icons';
 import { Button, Chip, ConfirmButton, EmptyState, Section, StatusPill, Tag, Text, TextField } from './kit';
-import { accentText, RADIUS, useTheme } from './theme';
+import { RADIUS, useTheme } from './theme';
 
 interface TokenInfo {
   id: string;
@@ -98,7 +98,7 @@ export function SecretBox({ s, onDone, body }: { s: Pick<Secret, 'kind' | 'value
     <View
       testID={s.kind === 'token' ? 'token-shown' : 'secret-shown'}
       accessibilityRole="alert"
-      style={[styles.secret, { borderColor: accentText(t), backgroundColor: t.surface2 }]}
+      style={[styles.secret, { borderColor: t.text, backgroundColor: t.surface2 }]}
     >
       <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{body ?? tr('admin.integrations.secretBody', { title })}</Text>
       <Text

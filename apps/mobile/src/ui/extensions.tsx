@@ -17,7 +17,7 @@ import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronRight, ChevronUp, Plug } from './icons';
 import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
-import { accentText, focusRing, RADIUS, useTheme } from './theme';
+import { focusRing, RADIUS, useTheme } from './theme';
 
 type Shown = ExtBlock & { id: string; namespace: string; source: string; namesSender: boolean };
 
@@ -44,7 +44,7 @@ function BlockBody({ b, testID }: { b: Shown; testID: string }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
           {b.metrics.map((m, i) => (
             <View key={i} style={{ minWidth: 64 }}>
-              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: accentText(t), fontVariant: ['tabular-nums'] }}>{m.value}</Text>
+              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text, fontVariant: ['tabular-nums'] }}>{m.value}</Text>
               <Text style={{ fontSize: FS.xs, color: t.muted }}>{m.label}</Text>
             </View>
           ))}

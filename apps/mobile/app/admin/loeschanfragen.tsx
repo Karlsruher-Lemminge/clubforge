@@ -15,7 +15,7 @@ import { useSession } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { AdminPage } from '../../src/ui/admin';
 import { Avatar, Button, Loading, Segmented, Tag, Text, TextField } from '../../src/ui/kit';
-import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function DeletionRequests() {
   const t = useTheme();
@@ -54,7 +54,7 @@ export default function DeletionRequests() {
       <View accessibilityRole="list" accessibilityLabel={tr('admin.deletion.steps.label')} style={styles.steps}>
         {steps.map((s, i) => (
           <View key={i} accessibilityRole={'listitem' as never} style={[styles.step, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
-            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 26, color: accentText(t) }}>{i + 1}</Text>
+            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 26, color: t.text }}>{i + 1}</Text>
             <Text style={{ fontSize: FS.sm + 1, color: t.text, lineHeight: 20 }}>{s}</Text>
           </View>
         ))}

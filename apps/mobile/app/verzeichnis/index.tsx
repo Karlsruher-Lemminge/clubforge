@@ -16,7 +16,7 @@ import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
 import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Tag, Text, TextInput } from '../../src/ui/kit';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
-import { accentText, choiceLook, focusRing, markInk, RADIUS, useTheme } from '../../src/ui/theme';
+import { choiceLook, focusRing, markInk, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Option {
   id: string;
@@ -51,7 +51,7 @@ function SearchField({ value, onChange, label, placeholder }: { value: string; o
   );
 }
 
-/** Filterknopf mit aktuellem Wert; gesetzt in der Primärfarbe, aufgeklappt mit Ring. */
+/** Filterknopf mit aktuellem Wert; gesetzt getönt, aufgeklappt mit Ring. */
 function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }: { id: string; label: string; options: Option[]; value: string; emptyLabel: string; open: boolean; onToggle: () => void }) {
   const t = useTheme();
   const current = options.find((o) => o.id === value);
@@ -67,7 +67,7 @@ function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }:
       accessibilityState={{ selected: on, expanded: open }}
       style={(s) => [
         { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 10, borderRadius: RADIUS, borderWidth: 1 },
-        on ? look.box : open ? { backgroundColor: t.surface2, borderColor: calm ? t.text : t.dark ? t.accent : t.primary } : { borderColor: t.border },
+        on ? look.box : open ? { backgroundColor: t.surface2, borderColor: t.text } : { borderColor: t.border },
         (s as { focused?: boolean }).focused && focusRing(t),
         s.pressed && { opacity: 0.8 },
       ]}
@@ -105,7 +105,7 @@ export function Directory() {
   const roles = useProfileRoles();
   const filtered = !!(search.trim() || rudel || department || role);
   const allLabel = tr('directory.all');
-  const accent = accentText(t);
+  const accent = t.text;
 
   const pickers = [
     { id: 'rudel', label: g.one, options: rudelOptions.data, value: rudel, set: setRudel },

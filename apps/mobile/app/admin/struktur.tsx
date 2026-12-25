@@ -15,7 +15,7 @@ import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronDown } from '../../src/ui/icons';
 import { Button, Chip, IconButton, Section, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
-import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Dept {
   id: string;
@@ -160,7 +160,7 @@ export default function AdminStructure() {
                 <View
                   key={r.id}
                   testID={`role-${r.id}`}
-                  style={{ flexGrow: 1, flexBasis: isOpen ? '100%' : 280, minWidth: 0, gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: isOpen ? accentText(t) : t.dark ? t.surface : t.divider }}
+                  style={{ flexGrow: 1, flexBasis: isOpen ? '100%' : 280, minWidth: 0, gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: isOpen ? t.text : t.dark ? t.surface : t.divider }}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <View style={{ flex: 1, gap: 2 }}>
