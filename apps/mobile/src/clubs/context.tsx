@@ -26,6 +26,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { Appearance, Platform, View } from 'react-native';
 
 import { APP_VERSION, MULTI_CLUB, SAME_ORIGIN } from '../config';
+import { wipes } from '../db/wipes';
 import { useI18n } from '../i18n';
 import { type Branding, BrandingContext, brandingOf, clubforgeBranding, DEFAULT_BRANDING } from './branding';
 import { forgetClub, launchColor, loadClubs, saveClubs } from './store';
@@ -102,6 +103,7 @@ export function ClubProvider({ children }: { children: ReactNode }) {
   const saving = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
+    void wipes.sweep(); // was beim letzten Abmelden liegen blieb, gleich von welchem Verein
     void loadClubs()
       .then(setList)
       .catch(() => setList(emptyClubList()));

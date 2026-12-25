@@ -76,7 +76,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   die Zeilen nach unten schoben. Die Seite erscheint jetzt erst, wenn Gruppen und Menü geladen sind.
   Die Zeile „Plugins“ steht jetzt am Ende der Einstellungen, das Kalender-Abo ganz unten; beide verschieben nichts mehr.
 - **Abmelden** funktioniert auch, wenn die Datenbank auf dem Gerät nicht mehr antwortet. Die App fragt dann nach, weil sie
-  nicht weiß, ob noch etwas zu senden ist.
+  nicht weiß, ob noch etwas zu senden ist. Was sie dabei nicht löschen kann, löscht sie beim nächsten Start.
 - **Kalender-Abo:** Ganztägige Termine stehen im abonnierten Kalender als ganze Tage, bisher als Termin mit Uhrzeit.
 - `deploy/check.sh` meldete nach dem Einspielen eines Backups „in Ordnung“, während der Sync-Dienst seinen Speicher noch
   aufbaute und Geräte nicht abgleichen konnten. Jetzt ist das ein Fehler, und mit `--wait` wartet die Prüfung darauf.

@@ -87,6 +87,20 @@ test('Abmelden geht auch, wenn die lokale Datenbank nicht mehr antwortet', async
     await page.getByTestId('logout-discard').click({ timeout: 15_000 });
     await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 30_000 });
     expect((await ctx.request.get('/api/v1/auth/token')).status()).toBe(401);
+
+    // Das Löschen blieb liegen: Die Datei ist vorgemerkt, der nächste Start leert sie
+    const marked = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('cf-wipe.')));
+    expect(await marked()).toHaveLength(1);
+    await page.reload();
+    await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 30_000 });
+    await expect.poll(marked, { timeout: 30_000 }).toEqual([]);
+
+    // Dieselbe Person lädt neu; danach ist nichts mehr vorgemerkt
+    await login(page, 'mia');
+    await gotoHome(page);
+    await page.reload();
+    await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
+    expect(await marked()).toEqual([]);
   } finally {
     await ctx.close();
   }
