@@ -245,7 +245,7 @@ function FileTile({ att, canEdit, testID = 'att-file' }: { att: AttachmentRow; c
   );
 }
 
-/** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceRoutes`) mit „Datei anhängen“. */
+/** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceMaps`) mit „Datei anhängen“. */
 export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occurrenceId: string; eventId: string; canEdit: boolean }) {
   const t = useTheme();
   // „Minimalistisch“: ohne Satz „Noch keine …“, wenn nichts angehängt ist
