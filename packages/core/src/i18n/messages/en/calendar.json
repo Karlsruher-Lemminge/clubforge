@@ -225,7 +225,7 @@
   "request": "Request",
   "previewSync": "{theNom} shows up with all the details once your device has synced.",
   "offlineJoin": "You are offline: the request to join is sent once you are back online.",
-  "previewHint": "Dashed entries are previews from other {groups}: only title and time, place and details after you join.",
+  "previewHint": "Entries marked “Preview” are events of other {groups}: only title and time, place and details after you join.",
   "noneInGroup": "You are in {noneDat} so far. You see {events} of the club",
   "noneJoin": "; {events} of {aGen} show up once you join.",
   "yourGroups": "You see {events} of the club and your {groups} ({count}).",
@@ -245,6 +245,9 @@
   "seeAllGroups": "View all {groups}",
   "notVisible": "{thisAcc} does not exist (for you). {events} of {aGen} are visible only to their {members}; after you join they show up here.",
   "weekNav": {
+    "weekLong": "Week {week}",
+    "showList": "Back to the list",
+    "titleHint": "Tap “{month}” above to see the whole month.",
     "jump": "Jump to a date",
     "kw": "Week {week}",
     "kwShort": "Wk",
@@ -285,7 +288,7 @@
     "forTheseGroups": "For these {other}",
     "forThisGroup": "For {thisAcc}",
     "requested": "Request sent. The admins decide, and you will hear back in the bell.",
-    "footer": "Dashed entries in the calendar are previews of other {groups}. You can hide them there, below the list."
+    "footer": "Previews of other {groups} are marked “Preview” in the calendar. You can hide them there, below the events."
   },
   "form": {
     "what": "What's on?",
