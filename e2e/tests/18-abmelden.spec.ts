@@ -72,7 +72,15 @@ test('Abmelden ohne Verbindung zum Server: bleibt abgemeldet, wird nachgeholt un
 test('Abmelden geht auch, wenn die lokale Datenbank nicht mehr antwortet', async ({ browser }) => {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', baseURL: process.env.CF_BASE_URL });
   const page = await ctx.newPage();
-  await page.addInitScript(() => ((window as unknown as { __CF_DEBUG: boolean }).__CF_DEBUG = true));
+  await page.addInitScript(() => {
+    (window as unknown as { __CF_DEBUG: boolean }).__CF_DEBUG = true;
+    // Nach dem Abmelden lädt die Seite neu, und dieser Start löscht schon: Die Vormerkung selbst ist dann nicht mehr zu sehen
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (k.startsWith('cf-wipe.')) set.call(sessionStorage, 'e2e-wipe', k);
+      set.call(this, k, v);
+    };
+  });
   try {
     await login(page, 'mia');
     await gotoHome(page);
@@ -90,7 +98,7 @@ test('Abmelden geht auch, wenn die lokale Datenbank nicht mehr antwortet', async
 
     // Das Löschen blieb liegen: Die Datei ist vorgemerkt, der nächste Start leert sie
     const marked = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('cf-wipe.')));
-    expect(await marked()).toHaveLength(1);
+    expect(await page.evaluate(() => sessionStorage.getItem('e2e-wipe'))).toMatch(/^cf-wipe\./);
     await page.reload();
     await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 30_000 });
     await expect.poll(marked, { timeout: 30_000 }).toEqual([]);
