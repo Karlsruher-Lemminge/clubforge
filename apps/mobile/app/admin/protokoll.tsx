@@ -16,7 +16,7 @@ import { FS } from '../../src/ui/fonts';
 import { ChevronDown } from '../../src/ui/icons';
 import { Button, Chip, Segmented, Tag, Text } from '../../src/ui/kit';
 import { SelectLine } from '../../src/ui/select-line';
-import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 interface Entry {
   id: string;
@@ -175,7 +175,7 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open }} aria-expanded={open}
         style={({ pressed }) => [styles.head, calm && { paddingHorizontal: 0 }, pressed && { backgroundColor: t.surface2 }]}
       >
         <View style={{ width: 96, flexShrink: 0 }}>
@@ -205,7 +205,7 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
                 <View key={c.key} testID={`audit-change-${c.key}`} style={[styles.diffRow, { borderTopWidth: 1, borderTopColor: t.divider }]}>
                   <Text style={[styles.field, { color: t.muted, fontSize: FS.sm + 1 }]}>{c.label}</Text>
                   <Text style={[styles.value, { color: t.muted, fontSize: FS.sm + 1, textDecorationLine: c.from === '–' ? 'none' : 'line-through' }]}>{c.from}</Text>
-                  <Text style={[styles.value, { color: calm ? t.text : accentText(t), fontSize: FS.sm + 1, fontWeight: '700' }]}>{c.to}</Text>
+                  <Text style={[styles.value, { color: calm ? t.text : t.text, fontSize: FS.sm + 1, fontWeight: '700' }]}>{c.to}</Text>
                 </View>
               ))}
             </View>
@@ -219,10 +219,10 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
 }
 
 const styles = StyleSheet.create({
-  entry: { borderRadius: RADIUS, overflow: 'hidden' },
+  entry: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, paddingVertical: 12, paddingHorizontal: 14, minHeight: 56 },
   diffRow: { flexDirection: 'row', gap: 10, paddingVertical: 8 },
   field: { width: '30%', flexShrink: 0 },
   value: { flex: 1, minWidth: 0 },
-  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS },
+  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS },
 });

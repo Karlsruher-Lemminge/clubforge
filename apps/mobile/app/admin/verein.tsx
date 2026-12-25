@@ -44,7 +44,7 @@ import { AdminPage, Hint, SaveBar, TableHead, useAdminAction, useAdminWide, useU
 import { FS, useFaces } from '../../src/ui/fonts';
 import { Check } from '../../src/ui/icons';
 import { Button, Section, Segmented, Tag, Text, TextField } from '../../src/ui/kit';
-import { accentText, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, ACTION_RADIUS, CARD_RADIUS, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
 
 const COLOR_KEYS = ['primary', 'dark', 'accent', 'signal'] as const;
 const LOGO_KEYS = ['logo', 'logo_light', 'favicon'] as const;
@@ -152,7 +152,7 @@ export default function AdminClub() {
                 const shown = shownColor(c);
                 const label = tr(`admin.club.color.${c}`);
                 return (
-                  <View key={c} testID={`brand-color-${c}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS, backgroundColor: t.surface }}>
+                  <View key={c} testID={`brand-color-${c}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface }}>
                     {Platform.OS === 'web' ? (
                       // Farbauswahl des Browsers statt nur Hex-Code tippen; das Feld daneben bleibt für genaue Werte
                       createElement('input', {
@@ -259,7 +259,7 @@ export default function AdminClub() {
         <View style={{ gap: 12 }}>
           <Hint>{tr('admin.club.termsHint')}</Hint>
           {draft ? (
-            <View style={{ borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider }}>
+            <View style={{ borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider }}>
               {wide ? <TableHead cols={[{ label: tr('admin.club.termWhat'), width: 150 }, { label: tr('admin.club.one') }, { label: tr('admin.club.other') }, { label: tr('admin.club.genderTitle'), width: 200 }]} /> : null}
               {TERM_KEYS.map((k) => {
                 // Vorschau bleibt deutsch: das Geschlecht steuert die deutschen Beugungen, nicht die Oberflächensprache.
@@ -316,7 +316,7 @@ function FontOption({ id, custom, selected, onPress }: { id: BrandFont; custom: 
   const t = useTheme();
   const { t: tr } = useI18n();
   const faces = useFaces(id, custom);
-  const ring = accentText(t);
+  const ring = t.text;
   const names = fontNames(id, custom);
   const name = id === CUSTOM_FONT ? tr('admin.club.fontCustom', { name: names.heading }) : tr('admin.club.fontPair', names);
   return (
@@ -327,7 +327,7 @@ function FontOption({ id, custom, selected, onPress }: { id: BrandFont; custom: 
       accessibilityState={{ checked: selected }}
       accessibilityLabel={id === DEFAULT_FONT_SET ? tr('admin.club.fontDefault', { name }) : name}
       style={(s) => [
-        { flexGrow: 1, flexBasis: 280, minWidth: 0, gap: 6, padding: 16, borderRadius: RADIUS, borderWidth: 1, borderColor: selected ? ring : t.divider, backgroundColor: selected ? t.surface2 : t.surface, opacity: s.pressed ? 0.8 : 1 },
+        { flexGrow: 1, flexBasis: 280, minWidth: 0, gap: 6, padding: 16, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: selected ? ring : t.divider, backgroundColor: selected ? t.surface2 : t.surface, opacity: s.pressed ? 0.8 : 1 },
         (s as { focused?: boolean }).focused ? focusRing(t) : null,
       ]}
     >
@@ -337,7 +337,7 @@ function FontOption({ id, custom, selected, onPress }: { id: BrandFont; custom: 
         </Text>
         {selected ? <Check size={16} color={ring} strokeWidth={2.6} /> : null}
       </View>
-      <Text style={{ fontFamily: faces.display, fontSize: Math.round(36 * faces.displayScale), lineHeight: Math.round(40 * faces.displayScale), color: accentText(t), textTransform: 'uppercase' }}>
+      <Text style={{ fontFamily: faces.display, fontSize: Math.round(36 * faces.displayScale), lineHeight: Math.round(40 * faces.displayScale), color: t.text }}>
         {tr('admin.club.fontSampleTitle')}
       </Text>
       <Text style={{ fontFamily: faces.w400, fontSize: Math.round(16 * faces.bodyScale * 10) / 10, color: t.text }}>{tr('admin.club.fontSampleText')}</Text>
@@ -353,18 +353,18 @@ function Preview({ theme: p, font, testID }: { theme: Theme; font: BrandFont; te
   const b = (n: number) => Math.round(n * faces.bodyScale * 10) / 10;
   const accent = accentText(p);
   return (
-    <View testID={testID} style={{ gap: 12, padding: 16, borderRadius: RADIUS, backgroundColor: p.bg, borderWidth: 1, borderColor: p.divider }}>
+    <View testID={testID} style={{ gap: 12, padding: 16, borderRadius: CARD_RADIUS, backgroundColor: p.bg, borderWidth: 1, borderColor: p.divider }}>
       <Text style={[FONT.title, { fontFamily: faces.display, fontSize: d(24), color: p.text }]}>{tr('nav.calendar')}</Text>
-      <View style={{ gap: 10, padding: 12, borderRadius: RADIUS, backgroundColor: p.surface }}>
+      <View style={{ gap: 10, padding: 12, borderRadius: CARD_RADIUS, backgroundColor: p.surface }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-          <Text style={{ fontFamily: faces.display, fontSize: d(48), lineHeight: d(50), color: accent }}>18:30</Text>
+          <Text style={{ fontFamily: faces.display, fontSize: d(48), lineHeight: d(50), color: p.text }}>18:30</Text>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ fontFamily: faces.w700, fontSize: b(18), color: p.text }}>{tr('admin.club.previewEvent')}</Text>
             <Text style={{ fontFamily: faces.w400, fontSize: b(14), color: p.muted }}>{tr('admin.club.previewPlace')}</Text>
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: RADIUS, justifyContent: 'center', backgroundColor: p.primary }}>
+          <View style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: ACTION_RADIUS, justifyContent: 'center', backgroundColor: p.primary }}>
             <Text style={{ fontFamily: faces.w700, fontSize: b(15), color: p.onPrimary }}>{tr('admin.club.previewRsvp')}</Text>
           </View>
           <Text style={{ flex: 1, fontFamily: faces.w700, fontSize: b(14), color: accent, textDecorationLine: 'underline' }}>{tr('admin.club.previewSpots')}</Text>
@@ -383,14 +383,14 @@ function LogoCard({ k, sha, url, ground, onFile }: { k: (typeof LOGO_KEYS)[numbe
   const { t: tr } = useI18n();
   const input = useRef<{ click: () => void } | null>(null);
   return (
-    <View style={{ flexGrow: 1, flexBasis: 240, minWidth: 0, gap: 10, padding: 14, borderRadius: RADIUS, backgroundColor: t.surface }}>
+    <View style={{ flexGrow: 1, flexBasis: 240, minWidth: 0, gap: 10, padding: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface }}>
       <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr(`admin.club.logo.${k}`)}</Text>
       {sha && url ? (
-        <View style={{ height: 120, borderRadius: RADIUS, backgroundColor: ground, alignItems: 'center', justifyContent: 'center', padding: 10 }}>
+        <View style={{ height: 120, borderRadius: CARD_RADIUS, backgroundColor: ground, alignItems: 'center', justifyContent: 'center', padding: 10 }}>
           <Image source={{ uri: url }} style={{ width: '100%', height: 100 }} resizeMode="contain" alt={tr(`admin.club.logo.${k}`)} />
         </View>
       ) : (
-        <View style={{ height: 120, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
+        <View style={{ height: 120, borderRadius: CARD_RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
           <Text style={{ fontSize: FS.sm, color: t.muted, textAlign: 'center' }}>{tr('admin.club.noFile')}</Text>
         </View>
       )}

@@ -18,7 +18,7 @@ import { AdminPage, BigNumber, NAV_MIN_WIDTH, SingleAdminWarning, useAdminAreas 
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronRight, Repeat } from '../../src/ui/icons';
 import { Button, Section, Text } from '../../src/ui/kit';
-import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { ACTION_RADIUS, CARD_RADIUS, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface AuditEntry {
   id: string;
@@ -31,7 +31,7 @@ export default function AdminHome() {
   const t = useTheme();
   // „Minimalistisch“: Zahlen und Symbole in Textfarbe, die Vereinsfarbe bleibt der Hauptaktion
   const calm = useCalm();
-  const icon = calm ? t.muted : accentText(t);
+  const icon = calm ? t.muted : t.text;
   const wide = useWindowDimensions().width >= NAV_MIN_WIDTH;
   const { t: tr, locale } = useI18n();
   const go = (path: string) => () => router.push(path as never);
@@ -104,7 +104,7 @@ export default function AdminHome() {
                 style={(st) => [
                   calm
                     ? styles.calmRow
-                    : { flexGrow: 1, flexBasis: 180, gap: 4, padding: 16, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: t.divider },
+                    : { flexGrow: 1, flexBasis: 180, gap: 4, padding: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: t.divider },
                   calm && { borderBottomColor: t.divider },
                   { opacity: st.pressed ? 0.8 : 1 },
                   (st as { focused?: boolean }).focused ? focusRing(t) : null,
@@ -119,7 +119,7 @@ export default function AdminHome() {
                   </>
                 ) : (
                   <>
-                    <BigNumber value={s.n} color={s.n === 0 ? t.muted : s.signal ? t.signal : accentText(t)} />
+                    <BigNumber value={s.n} color={s.n === 0 ? t.muted : s.signal ? t.signal : t.text} />
                     <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{s.label}</Text>
                   </>
                 )}
@@ -134,7 +134,7 @@ export default function AdminHome() {
         onPress={go('/admin/mitgliederquelle')}
         accessibilityRole="button"
         style={(st) => [
-          { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, paddingVertical: 16, paddingHorizontal: 18, borderRadius: RADIUS, backgroundColor: t.surface, opacity: st.pressed ? 0.8 : 1 },
+          { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, paddingVertical: 16, paddingHorizontal: 18, borderRadius: CARD_RADIUS, backgroundColor: t.surface, opacity: st.pressed ? 0.8 : 1 },
           calm && { backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.divider },
           (st as { focused?: boolean }).focused ? focusRing(t) : null,
         ]}
@@ -146,7 +146,7 @@ export default function AdminHome() {
           <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{tr('admin.home.source')}</Text>
           <Text style={{ fontSize: FS.md, color: t.muted }}>{source ? sourceStatus(source, locale) : tr('admin.home.sourceSub')}</Text>
         </View>
-        <View style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: RADIUS, justifyContent: 'center', backgroundColor: source?.open_conflicts && !calm ? t.primary : 'transparent', borderWidth: 1, borderColor: source?.open_conflicts && !calm ? t.primary : t.border }}>
+        <View style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: ACTION_RADIUS, justifyContent: 'center', backgroundColor: source?.open_conflicts && !calm ? t.primary : 'transparent', borderWidth: 1, borderColor: source?.open_conflicts && !calm ? t.primary : t.border }}>
           <Text style={{ fontSize: FS.md, fontWeight: '700', color: source?.open_conflicts && !calm ? t.onPrimary : t.text }}>
             {source?.open_conflicts ? tr('admin.home.sourceConflictsOpen') : tr('admin.home.sourceOpen')}
           </Text>
@@ -172,7 +172,7 @@ export default function AdminHome() {
                     style={(st) => [
                       calm
                         ? [styles.calmRow, { alignItems: 'flex-start', borderBottomColor: t.divider }]
-                        : { flexGrow: 1, flexBasis: 260, minHeight: 72, flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider },
+                        : { flexGrow: 1, flexBasis: 260, minHeight: 72, flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider },
                       { opacity: st.pressed ? 0.8 : 1 },
                       (st as { focused?: boolean }).focused ? focusRing(t) : null,
                     ]}

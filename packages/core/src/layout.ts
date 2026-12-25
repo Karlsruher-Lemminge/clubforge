@@ -50,3 +50,12 @@ export function textScaleFromRootPx(px: number): number {
   return Math.min(3, Math.max(1, Math.round((px / 16) * 100) / 100));
 }
 
+
+/** Ab so viel Fensterhöhe (px bei Standardschrift) bleibt die Antwort am Termin am unteren Rand stehen. */
+export const STICKY_ANSWER_MIN = 600;
+
+/**
+ * Antwort am Termin fest am unteren Rand? Bei großer Schrift und im Querformat nähme sie dem Inhalt den Platz und
+ * scrollt mit. `textScale`: Vergrößerung der Schrift insgesamt (System, Browser, „Gut lesbar“).
+ */
+export const answerSticks = (height: number, textScale: number): boolean => height / Math.max(1, textScale) >= STICKY_ANSWER_MIN;

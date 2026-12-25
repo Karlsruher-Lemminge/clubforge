@@ -1,7 +1,7 @@
 /**
  * Terminvorschau offener Gruppen (Migration 0032): Gruppen können Titel und Zeit ihrer Termine für alle Mitglieder des
  * Vereins zeigen. Das Gerät kennt davon nur Titel, Zeit, Absage und Gruppe (eigene Tabelle `event_preview`), nie Ort,
- * Beschreibung oder Zusagen. Im Kalender stehen Vorschauen gestrichelt und mit „Vorschau“ unter den echten Terminen; der
+ * Beschreibung oder Zusagen. Im Kalender stehen Vorschauen nach der Uhrzeit zwischen den echten Terminen, gedämpft und mit „Vorschau“; der
  * Tipp führt zu einer schmalen Seite mit „Beitreten“ bzw. „Anfragen“. Nach dem Beitritt kommt der echte Termin per Sync,
  * dann verschwindet die Vorschau (Q_EVENT_PREVIEWS).
  */
@@ -11,6 +11,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useGroupTone } from '../group-tones';
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useCalm } from '../display';
@@ -22,7 +23,7 @@ import { FAMILY, FS } from './fonts';
 import { Info } from './icons';
 import { Avatar, Button, GroupChips, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
 import { currentRow } from './split';
-import { accentText, focusRing, RADIUS, statusFill, useTheme } from './theme';
+import { focusRing, RADIUS, statusFill, useTheme } from './theme';
 
 export interface PreviewRow {
   id: string;
@@ -73,50 +74,6 @@ export function PreviewToggle({ shown, onChange }: { shown: boolean; onChange: (
   );
 }
 
-/** Vorschau in der Terminliste: aufgebaut wie die Terminzeile, gestrichelt und gedämpft, mit „Vorschau“ und den Gruppen. */
-export function PreviewCard({ p, opened }: { p: PreviewRow; /** steht rechts daneben offen */ opened?: boolean }) {
-  const t = useTheme();
-  const { t: tr, locale } = useI18n();
-  const fmtLocale = dateLocale(locale);
-  const cancelled = !!p.cancelled_at;
-  const time = p.all_day ? tr('calendar.allDay') : tr('calendar.timeRange', { start: fmtTime(p.start_at, fmtLocale), end: fmtTime(p.end_at, fmtLocale) });
-  const a11y = cancelled ? tr('calendar.previewTitleTimeCancelled', { title: p.title, time }) : tr('calendar.previewTitleTime', { title: p.title, time });
-  return (
-    <Pressable
-      testID={`preview-${p.id}`}
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      {...currentRow(opened)}
-      onPress={() => router.push(`/vorschau/${p.id}`)}
-      style={({ pressed, focused }: { pressed: boolean; focused?: boolean }) => [
-        styles.card,
-        { borderColor: t.border },
-        opened && { backgroundColor: t.surface2 },
-        focused ? focusRing(t) : null,
-        pressed && { opacity: 0.8 },
-      ]}
-    >
-      <View style={styles.time}>
-        {p.all_day ? (
-          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.muted }}>{tr('calendar.allDay')}</Text>
-        ) : (
-          <>
-            <Text numberOfLines={1} style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(p.start_at, fmtLocale)}</Text>
-            <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('calendar.home.until', { time: fmtTime(p.end_at, fmtLocale) })}</Text>
-          </>
-        )}
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Text style={{ fontSize: FS.lg, fontWeight: '700', lineHeight: 21, color: t.muted, textDecorationLine: cancelled ? 'line-through' : 'none' }}>{p.title}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <Tag testID="preview-badge" tone="muted" label={cancelled ? tr('calendar.previewCancelled') : tr('calendar.preview')} />
-          <GroupChips testID={`preview-groups-${p.id}`} groups={eventGroups(p)} />
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
 const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
 /**
@@ -124,6 +81,7 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/kalend
  * Details, darunter die Gruppen mit „Beitreten“ bzw. „Anfragen“ und nach dem Tippen die Bestätigung.
  */
 export function PreviewScreen({ id }: { id: string }) {
+  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
@@ -150,7 +108,7 @@ export function PreviewScreen({ id }: { id: string }) {
 
   const groups = eventGroups(p) as PreviewGroup[];
   const join = (r: PreviewGroup) => void joinRudel(db, me, r.id, r.visibility).then(() => setJoined((j) => [...j, r.id]));
-  const accent = accentText(t);
+  const accent = t.text;
   // Bestätigung: beigetreten (offen) sagt, dass der Termin per Sync kommt; nur angefragt, dass die Admins entscheiden
   const joinedOpen = groups.some((r) => joined.includes(r.id) && r.visibility === 'open');
   const done = !joined.length
@@ -205,7 +163,7 @@ export function PreviewScreen({ id }: { id: string }) {
               const pending = !!r.requested || (joined.includes(r.id) && r.visibility === 'request');
               return (
                 <View key={r.id} testID={`preview-rudel-${r.id}`} style={[styles.group, { backgroundColor: t.surface }]}>
-                  <Avatar name={r.name} color={r.color} size={40} />
+                  <Avatar name={r.name} color={tone(r.id, r.color)} size={40} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
                     <Text style={{ fontSize: FS.sm, color: t.muted }}>{r.visibility === 'open' ? tr('calendar.openJoin') : tr('calendar.requestJoin')}</Text>

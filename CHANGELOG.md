@@ -57,6 +57,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   einem nachgebauten clubforge mit erfundenen Personen. Eigene Termine liest es mit `--termine <datei.json>`.
 
 ### Geändert
+- **Neue Oberfläche:** Jede Art von Bedienung hat jetzt ihre eigene Form: Aktionen sind Knöpfe, Auswahlen eine Schiene, Zu- und Absagen ein breites
+  Antwortfeld und Einstellungen Schalter. Die Vereinsfarbe zeigt nur noch, wo man etwas tun kann oder etwas fehlt. „Minimalistisch“ behält sein
+  Aussehen.
+- **Gruppenfarben**, die sich kaum unterscheiden, zeigt die App in deutlich verschiedenen Tönen. Die eingestellte Farbe ändert sich dadurch nicht.
+- **Lange Wörter** werden im Web, in der Desktop-App und auf Android an der Silbe getrennt.
 - **Plugins:** Ist ein Plugin nur für Gruppen freigegeben und seine Seite will etwas für den ganzen Verein speichern, meldet clubforge jetzt genau das
   (`limited_to_groups`) statt „nicht erlaubt“.
 - Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.

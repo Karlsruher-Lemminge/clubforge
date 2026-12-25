@@ -17,7 +17,7 @@ import { useSession } from '../session';
 import { FAMILY, FS } from './fonts';
 import { CalendarDays, Contact, FileText, Flag, History, type IconType, KeyRound, MapPin, Plug, Search, Settings, Shield, Trash2, TriangleAlert, Users, Wrench } from './icons';
 import { DetailScreen, EmptyState, Text } from './kit';
-import { accentText, focusRing, RADIUS, useTheme } from './theme';
+import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, useTheme } from './theme';
 
 export interface AdminAction {
   busy: boolean;
@@ -191,7 +191,7 @@ function AdminNav() {
         accessibilityRole="link"
         accessibilityState={{ selected: cur }}
         style={(s) => [
-          { minHeight: 44, paddingHorizontal: 12, borderRadius: RADIUS, justifyContent: 'center', backgroundColor: cur ? t.surface2 : 'transparent', opacity: s.pressed ? 0.8 : 1 },
+          { minHeight: 44, paddingHorizontal: 12, borderRadius: INPUT_RADIUS, justifyContent: 'center', backgroundColor: cur ? t.surface2 : 'transparent', opacity: s.pressed ? 0.8 : 1 },
           (s as { focused?: boolean }).focused ? focusRing(t) : null,
         ]}
       >
@@ -323,7 +323,7 @@ export function SingleAdminWarning({ activeAdmins }: { activeAdmins: number | nu
     <View
       testID="single-admin-warning"
       accessibilityRole="alert"
-      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal, backgroundColor: t.surface }}
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.signal, backgroundColor: t.surface }}
     >
       <TriangleAlert size={18} color={t.signal} strokeWidth={1.8} />
       <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{tr('admin.singleAdmin')}</Text>
@@ -338,7 +338,7 @@ export function Warning({ children, testID }: { children: ReactNode; testID?: st
     <View
       testID={testID}
       accessibilityRole="alert"
-      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal, backgroundColor: t.surface }}
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.signal, backgroundColor: t.surface }}
     >
       <TriangleAlert size={18} color={t.signal} strokeWidth={1.8} />
       <Text style={{ flex: 1, fontSize: FS.sm, color: t.text, lineHeight: 20 }}>{children}</Text>

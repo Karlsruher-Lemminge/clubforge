@@ -35,7 +35,8 @@ import { LogoutGuard } from './logout-guard';
 import { useClaimedResults } from './report';
 import { QuickSearchButton } from './quick-search';
 import { useSplitSection } from './split';
-import { brandText, focusRing, headerBg, navBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
+import { brandText, CARD_RADIUS, focusRing, headerBg, INPUT_RADIUS, navBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
+import { useToastSpace } from './toast-space';
 
 interface NavItem {
   href: '/' | '/kalender' | '/chats' | '/verein' | '/rudel' | '/verzeichnis' | '/profil' | '/admin';
@@ -254,7 +255,7 @@ function Brand({ t, size, compact }: { t: Theme; size: number; compact?: boolean
         accessibilityRole="button"
         accessibilityLabel={tr('nav.switchClub', { name: brand.name })}
         onPress={() => setOpen(true)}
-        style={({ pressed, ...s }) => [{ minHeight: 44, justifyContent: 'center', borderRadius: RADIUS, flexShrink: 1 }, (s as { focused?: boolean }).focused && focusRing(t, !compact), pressed && { opacity: 0.7 }]}
+        style={({ pressed, ...s }) => [{ minHeight: 44, justifyContent: 'center', borderRadius: INPUT_RADIUS, flexShrink: 1 }, (s as { focused?: boolean }).focused && focusRing(t, !compact), pressed && { opacity: 0.7 }]}
       >
         {content}
       </Pressable>
@@ -458,6 +459,7 @@ function ResultToasts() {
   const terms = useAllTerms();
   const db = usePowerSync();
   const { data: all } = useQuery<ResultRow>(Q_UNSEEN_RESULTS);
+  const space = useToastSpace();
   // Was ein offener Melde-Dialog selbst zeigt, erst nach dem Schließen
   const claimed = useClaimedResults();
   const data = useMemo(() => all.filter((r) => !claimed.has(r.id)), [all, claimed]);
@@ -507,7 +509,7 @@ function ResultToasts() {
 
   if (!messages.length) return null;
   return (
-    <View style={styles.toasts} pointerEvents="box-none">
+    <View style={[styles.toasts, { bottom: 16 + space }]} pointerEvents="box-none">
       {messages.map((m) => (
         <Pressable
           key={m.id}
@@ -535,7 +537,7 @@ const styles = StyleSheet.create({
   sidebar: { width: 276, paddingBottom: 16, gap: 8 },
   sideBrand: { padding: 20, paddingBottom: 12 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
-  sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: RADIUS },
+  sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: INPUT_RADIUS },
   mark: { borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   activeBar: { position: 'absolute', left: -12, top: 8, bottom: 8, width: 4, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   tabbar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 8 },
@@ -546,5 +548,5 @@ const styles = StyleSheet.create({
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   offline: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 16 },
   toasts: { position: 'absolute', left: 16, right: 16, bottom: 16, gap: 8, alignItems: 'center' },
-  toast: { padding: 12, borderRadius: RADIUS, maxWidth: 520, width: '100%', gap: 2 },
+  toast: { padding: 12, borderRadius: CARD_RADIUS, maxWidth: 520, width: '100%', gap: 2 },
 });

@@ -33,6 +33,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import {
@@ -53,30 +54,13 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import {
-  KEYBOARD_SCROLL,
-  Avatar,
-  Badge,
-  Button,
-  Chip,
-  ConfirmButton,
-  EmptyState,
-  Group,
-  ListRow,
-  Loading,
-  NavyHeader,
-  readableOn,
-  SwitchRow,
-  Tag,
-  Text,
-  TextField,
-} from '../../src/ui/kit';
+import { Avatar, Badge, Button, Chip, ConfirmButton, EmptyState, Group, KEYBOARD_SCROLL, ListRow, Loading, NavyHeader, readableOn, SwitchFace, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { ImageApprovals } from '../../src/ui/image-approvals';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
-import { accentText, focusRing, FONT, onFill, RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, CARD_RADIUS, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
 
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
 type Tr = ReturnType<typeof useI18n>['t'];
@@ -85,6 +69,7 @@ const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8,
 const isHex = (c: string | null | undefined): c is string => /^#[0-9a-f]{6}$/i.test(c ?? '');
 
 export default function RudelPage() {
+  const tone = useGroupTone();
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -124,8 +109,8 @@ export default function RudelPage() {
     <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
       {/* Leiste mit Zurück sowie (Handy) Sync, Suche und Glocke vom Rahmen; darunter der Kopf in der Gruppenfarbe
           („Minimalistisch“: beides eine Fläche in der kräftigen Gruppenfarbe) */}
-      <NavyHeader onBack={back} tint={calm ? (isHex(rudel.color) ? rudel.color : null) : undefined} />
-      <GroupBand rudel={rudel} archived={archived} member={member} />
+      <NavyHeader onBack={back} tint={calm ? (isHex(rudel.color) ? tone(rudel.id, rudel.color) : null) : undefined} />
+      <GroupBand rudel={{ ...rudel, color: tone(rudel.id, rudel.color) }} archived={archived} member={member} />
       <TabBar value={active} onChange={setTab} options={tabs} />
 
       {active === 'kanal' && member ? <ChannelNews rudelId={rudel.id} /> : null}
@@ -166,7 +151,7 @@ function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boo
             <Text style={{ fontSize: 30, lineHeight: 36 }}>{iconEmoji(rudel.icon)}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text accessibilityRole="header" style={[calm ? FONT.heading : FONT.title, { fontSize: 32, lineHeight: 34, color: fg }]}>
+            <Text accessibilityRole="header" style={[FONT.title, { fontSize: 32, lineHeight: 34, color: fg }]}>
               {rudel.name}
             </Text>
             <Text testID="rudel-meta" style={{ fontSize: 15, color: fg }}>
@@ -263,7 +248,7 @@ function SwitchCard({ title, help, value, onPress, testID }: { title: string; he
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
       style={(s) => [
-        { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider },
+        { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider },
         (s as { focused?: boolean }).focused && focusRing(t),
         s.pressed && { opacity: 0.8 },
       ]}
@@ -272,9 +257,7 @@ function SwitchCard({ title, help, value, onPress, testID }: { title: string; he
         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{title}</Text>
         <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text>
       </View>
-      <View style={{ width: 48, height: 28, borderRadius: 14, backgroundColor: value ? onFill(t).bg : t.border, justifyContent: 'center' }}>
-        <View style={{ position: 'absolute', left: value ? 23 : 3, width: 22, height: 22, borderRadius: 11, backgroundColor: value ? onFill(t).fg : t.text }} />
-      </View>
+      <SwitchFace value={value} />
     </Pressable>
   );
 }
@@ -305,10 +288,10 @@ function TopicsTab({ rudel, archived }: { rudel: RudelRow; archived: boolean }) 
     <Scroll testID="topics-tab">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Heading>{T.other}</Heading>
-        {!archived ? <Button testID="topic-new" kind="toggle" label={T.new} active={open} onPress={() => setOpen(!open)} /> : null}
+        {!archived ? <Button testID="topic-new" kind="secondary" label={T.new} active={open} onPress={() => setOpen(!open)} /> : null}
       </View>
       {open ? (
-        <View testID="topic-form" style={{ gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: accentText(t) }}>
+        <View testID="topic-form" style={{ gap: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.text }}>
           <TextField testID="topic-subject" label={tr('rudel.topics.subject')} value={subject} onChangeText={setSubject} maxLength={120} />
           <SwitchRow testID="topic-admins-only" label={tr('rudel.topics.adminsOnly')} value={adminsOnly} onChange={setAdminsOnly} />
           <Button testID="topic-create" label={tr('rudel.create', { one: T.one })} disabled={!subject.trim()} onPress={() => void create()} />
@@ -486,7 +469,7 @@ function PreviewSetting({ rudel }: { rudel: RudelRow }) {
           {fmtTerms(tr('rudel.preview.private'), g)}
         </Text>
       ) : (
-        <View style={{ borderRadius: RADIUS, borderWidth: 1, borderColor: t.border }}>
+        <View style={{ borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.border }}>
           <SwitchRow
             testID="preview-setting-toggle"
             label={tr('rudel.preview.toggle', { events: E.other, members: M.other })}

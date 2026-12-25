@@ -14,7 +14,7 @@ import { AdminPage, Hint, SaveBar, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, X } from '../../src/ui/icons';
 import { Avatar, Button, IconButton, Section, SwitchRow, Text, TextField } from '../../src/ui/kit';
-import { RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function AdminProfile() {
   const t = useTheme();
@@ -50,7 +50,7 @@ export default function AdminProfile() {
   };
   const save = () => void a.save('profile', { disciplines: list, ...(fields.length === PROFILE_FIELDS.length ? {} : { fields }) }, tr('admin.saved'));
 
-  const panel = { borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
+  const panel = { borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
   const toggleField = (f: ProfileField) => setFields(fields.includes(f) ? fields.filter((x) => x !== f) : PROFILE_FIELDS.filter((x) => x === f || fields.includes(x)));
   // „Disziplinen“ zeigt die App nur mit Sportarten; die Vorschau folgt dem
   const shown = fields.filter((f) => f !== 'disciplines' || list.length > 0);
@@ -106,7 +106,7 @@ export default function AdminProfile() {
           </Section>
 
           <Section title={tr('admin.profile.preview')} testID="profile-preview">
-            <View style={{ gap: 10, padding: 16, borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider }}>
+            <View style={{ gap: 10, padding: 16, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Avatar id={me} name={meName} size={44} />
                 <Text style={{ flex: 1, fontSize: FS.lg, fontWeight: '700', color: t.text }}>{meName}</Text>

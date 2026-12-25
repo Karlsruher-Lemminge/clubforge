@@ -465,6 +465,15 @@ export function boundsOf(line: LonLat[]): Bounds | null {
   return [w, s, e, n];
 }
 
+/** Weiter darf der Treffpunkt von der Strecke nicht weg sein, sonst wäre auf der gemeinsamen Karte keines von beiden zu erkennen. */
+const SHARED_MAP_M = 10_000;
+
+/** Ausschnitt für Strecke und Treffpunkt in einer Karte; null, wenn beide besser eigene Karten haben. */
+export function boundsWithPlace(line: LonLat[], place: LonLat): Bounds | null {
+  if (!line.length || Math.min(...line.map((p) => haversine(p, place))) > SHARED_MAP_M) return null;
+  return boundsOf([...line, place]);
+}
+
 const EARTH_M = 6371008.8;
 const rad = (d: number) => (d * Math.PI) / 180;
 

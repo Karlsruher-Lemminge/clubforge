@@ -12,6 +12,9 @@ export const CALENDAR_GROUPS_HINT = 'hint:calendar-groups';
 /** Ebenda: Terminvorschau anderer Gruppen im Kalender ausgeblendet (Standard: gezeigt). */
 export const CALENDAR_PREVIEWS_OFF = 'pref:calendar-previews-off';
 
+/** Ebenda: Der Hinweis am Handy, dass der Pfeil im Kopf den Monat öffnet, ist erledigt. */
+export const CALENDAR_TITLE_HINT = 'hint:calendar-title';
+
 export interface CalendarGroupsInput {
   /** eigene Gruppen (wie in der Liste „Meine“), ohne archivierte */
   myGroups: number;

@@ -6,7 +6,7 @@
 import { expect, request, test } from '@playwright/test';
 
 import { openApp, ownerSql } from './helpers';
-import { count, createEvent, EMAIL, gotoSettings, stamp } from './notify-helpers';
+import { count, createEvent, EMAIL, gotoSettings, openSingle, stamp } from './notify-helpers';
 
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
@@ -69,6 +69,7 @@ test('Mail: Ole schaltet Mail für „Neuer Termin“ ein, die Mail kommt, „ab
   const tom = await openApp(browser, 'tom');
   try {
     await gotoSettings(ole.page);
+    await openSingle(ole.page);
     await expect(ole.page.getByTestId('pref-event_created-mail')).toBeVisible();
     await ole.page.getByTestId('pref-event_created-mail').click();
     const chip = ole.page.getByTestId('pref-event_created-mail');

@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useGroupTone } from '../src/group-tones';
 import { useAttachmentsEnabled } from '../src/attachment-context';
 import { useAllTerms } from '../src/club-config';
 import { useTerms } from '../src/clubs/branding';
@@ -26,7 +27,7 @@ import { Check } from '../src/ui/icons';
 import { Avatar, Button, Screen, Tag, Text, TextField } from '../src/ui/kit';
 import { Markdown } from '../src/ui/markdown';
 import { ProfilePhoto } from '../src/ui/profile-photo';
-import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
+import { accentText, CARD_RADIUS, focusRing, useTheme } from '../src/ui/theme';
 
 /** Offene und „auf Anfrage“-Rudel, in denen ich nicht bin; die aus Abteilungen meiner Rudel zuerst (AK3). */
 const Q_SUGGESTED_RUDEL = `
@@ -148,9 +149,9 @@ const styles = StyleSheet.create({
   bar: { height: 4, borderRadius: 1 },
   footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
   footerInner: { flexDirection: 'row', gap: 8, width: '100%', maxWidth: 560, alignSelf: 'center' },
-  card: { borderRadius: RADIUS, padding: 14, gap: 8 },
-  rudel: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
-  on: { minHeight: 52, borderRadius: RADIUS, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
+  card: { borderRadius: CARD_RADIUS, padding: 14, gap: 8 },
+  rudel: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
+  on: { minHeight: 52, borderRadius: CARD_RADIUS, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
 });
 
 function Title({ children }: { children: string }) {
@@ -220,6 +221,7 @@ function PhotoStep() {
 
 /** AK3: Rudel passend zu meinen Abteilungen; offenen trete ich mit einem Tipp bei, sonst Anfrage. */
 function RudelStep() {
+  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr } = useI18n();
   const db = usePowerSync();
@@ -254,11 +256,11 @@ function RudelStep() {
             const sub = [r.matches ? match : r.department_name, r.description].filter(Boolean).join(' · ');
             return (
               <View key={r.id} testID={`onboarding-rudel-${r.id}`} style={[styles.rudel, { backgroundColor: t.surface }]}>
-                <Avatar name={r.name} color={r.color} size={44} />
+                <Avatar name={r.name} color={tone(r.id, r.color)} size={44} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{r.name}</Text>
                   {sub ? (
-                    <Text numberOfLines={2} style={{ fontSize: FS.sm, color: r.matches ? accentText(t) : t.muted }}>
+                    <Text numberOfLines={2} style={{ fontSize: FS.sm, color: r.matches ? t.text : t.muted }}>
                       {sub}
                     </Text>
                   ) : null}

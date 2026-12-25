@@ -176,6 +176,15 @@ export function extBlocks(rows: ExtRecordRow[], type: 'ui.card' | 'ui.section'):
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'de'));
 }
 
+/**
+ * Karten für „Heute“: nur was gerade gebraucht wird, also etwas zu tun hat (Knopf) oder an die Person selbst gerichtet
+ * ist. Alle Karten stehen unter „Verein“ › Apps.
+ */
+export function extCardsNow(rows: ExtRecordRow[]): ReturnType<typeof extBlocks> {
+  const personal = new Set(rows.filter((r) => r.owner_type === 'member').map((r) => r.id));
+  return extBlocks(rows, 'ui.card').filter((b) => !!b.button || personal.has(b.id));
+}
+
 export function extMenus(rows: ExtRecordRow[]): (ExtMenu & { id: string; namespace: string; source: string })[] {
   return rows
     .filter((r) => r.type === 'ui.menu')

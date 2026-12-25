@@ -28,7 +28,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 - [Benachrichtigung senden](rezepte/benachrichtigung-senden.md): Mitglieder bekommen eine Mitteilung unter der Glocke und als Push, mit dem Namen des Plugins als Absender.
 - [Buchen mit Belegung](rezepte/buchen-mit-belegung.md): Mitglieder buchen für einen Tag ein Vereinszelt.
 - [Daten bei Widerruf und Austritt löschen](rezepte/daten-loeschen.md): Wer dem Plugin nicht mehr vertraut oder den Verein verlässt, hinterlässt keine Daten.
-- [Karte auf der Startseite](rezepte/karte-startseite.md): Auf „Heute“ steht eine Karte des Plugins, auf allen Geräten und auch offline.
+- [Karte in der App](rezepte/karte-startseite.md): Unter Verein › Apps steht eine Karte des Plugins, auf allen Geräten und auch offline.
 - [Anonymer Kummerkasten](rezepte/kummerkasten.md): Mitglieder schicken eine Nachricht an das Vertrauensteam.
 - [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md): Alle sehen eine Materialliste.
 - [Namen anzeigen](rezepte/namen-anzeigen.md): In einer Liste steht bei jedem Eintrag, von wem er ist, etwa wer welchen Kuchen mitbringt.

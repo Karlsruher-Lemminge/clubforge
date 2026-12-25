@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { extBlocks, extHttpsUrl, extMenus, extRecordId, parseExtBlock, parseExtMenu, storePluginsOff, type ExtRecordRow } from './extensions';
+import { extBlocks, extCardsNow, extHttpsUrl, extMenus, extRecordId, parseExtBlock, parseExtMenu, storePluginsOff, type ExtRecordRow } from './extensions';
 import { Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS } from './queries';
 import { testDb } from './test-db';
 
@@ -36,6 +36,12 @@ describe('Anzeige-Bausteine', () => {
       button: { label: 'Ich komme', action: 'join' },
       order: 10,
     });
+  });
+
+  it('„Heute“ bekommt nur Karten mit einer Aktion oder an die Person selbst', () => {
+    const card = (title: string, extra: object = {}, owner_type = 'club') => ({ ...row('ui.card', { v: 1, title, ...extra }), owner_type });
+    const cards = [card('Belegung'), card('Fragen', { button: { label: 'Ich komme', action: 'join' } }), card('Merkzettel', {}, 'member'), card('Gruppe', {}, 'rudel')];
+    expect(extCardsNow(cards).map((b) => b.title)).toEqual(['Fragen', 'Merkzettel']);
   });
 
   it('blendet fremde Versionen und Kaputtes aus', () => {

@@ -142,22 +142,25 @@ export function eventGroups(row: { groups: string | null }): EventGroup[] {
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
+/** Angezeigte Farbe einer Gruppe, siehe `group-tones.tsx`. */
+export type ToneOf = (id: string | null | undefined, color: string | null | undefined) => string | null;
+
 /**
  * Farben eines Termins für Punkte und Streifen im Kalender: die seiner Gruppen (so wie die Legende), sonst die eigene
- * des Termins; ohne gültige Farbe leer (die Aufrufer nehmen dann die Vereinsfarbe).
+ * des Termins; ohne gültige Farbe leer (die Aufrufer nehmen dann ein Grau). `tone` ist `useGroupTone()`.
  */
-export function occurrenceColors(o: { groups: string | null; color: string | null }): string[] {
+export function occurrenceColors(o: { groups: string | null; color: string | null }, tone: ToneOf): string[] {
   const groups = eventGroups(o)
-    .map((g) => g.color ?? '')
+    .map((g) => tone(g.id, g.color) ?? '')
     .filter((c) => HEX_COLOR.test(c));
   if (groups.length) return [...new Set(groups)];
   return HEX_COLOR.test(o.color ?? '') ? [o.color as string] : [];
 }
 
 /** Punkte eines Tages: die Farben aller Termine, jede einmal, höchstens `max`. */
-export function dayColors(rows: { groups: string | null; color: string | null }[], fallback: string, max: number): string[] {
+export function dayColors(rows: { groups: string | null; color: string | null }[], tone: ToneOf, fallback: string, max: number): string[] {
   const all = rows.flatMap((o) => {
-    const c = occurrenceColors(o);
+    const c = occurrenceColors(o, tone);
     return c.length ? c : [fallback];
   });
   return [...new Set(all)].slice(0, max);
@@ -352,6 +355,10 @@ export interface ChatRow {
   last_author_id: string | null;
   last_author: string | null;
   last_blocked: number;
+  /** jüngste ungelesene Nachricht, die mich erwähnt */
+  mention_body: string | null;
+  mention_author: string | null;
+  mention_blocked: number;
   /** Arten der Anhänge der letzten Nachricht (Komma-Liste), für die Vorschau ohne Text */
   last_attachment_kinds: string | null;
   /** Kommentare zu einer Neuigkeit: deren Titel */

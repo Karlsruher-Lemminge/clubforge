@@ -12,7 +12,7 @@ import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Info, TriangleAlert, Wrench, X } from './icons';
 import { IconButton, Text } from './kit';
-import { accentText, useTheme } from './theme';
+import { useTheme } from './theme';
 
 /** Wartungszustand jetzt; alle 15 s neu bewertet, damit Beginn und Ende ohne Sync-Änderung greifen. */
 export function useMaintenance(): MaintenanceState & { now: number } {
@@ -45,7 +45,7 @@ export function NoticeBanners() {
           accessibilityLiveRegion="polite"
           style={[styles.banner, strong ? { backgroundColor: t.surface2, borderColor: t.signal } : { backgroundColor: t.surface, borderColor: t.divider }]}
         >
-          <Wrench size={18} color={strong ? t.signal : accentText(t)} strokeWidth={2} />
+          <Wrench size={18} color={strong ? t.signal : t.text} strokeWidth={2} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text testID="maintenance-title" style={{ color: t.text, fontSize: FS.md - 1, fontWeight: '700' }}>
               {text.title}
@@ -59,7 +59,7 @@ export function NoticeBanners() {
       ) : null}
       {visible.map((n) => (
         <View key={n.id} testID={`notice-${n.id}`} accessibilityRole="alert" style={[styles.banner, { backgroundColor: t.surface, borderColor: n.level === 'warning' ? t.signal : t.divider }]}>
-          {n.level === 'warning' ? <TriangleAlert size={18} color={t.signal} strokeWidth={2} /> : <Info size={18} color={accentText(t)} strokeWidth={2} />}
+          {n.level === 'warning' ? <TriangleAlert size={18} color={t.signal} strokeWidth={2} /> : <Info size={18} color={t.text} strokeWidth={2} />}
           <Text style={{ color: t.text, fontSize: FS.md - 1, flex: 1 }}>{n.message}</Text>
           <IconButton testID={`notice-dismiss-${n.id}`} icon={X} size={18} label={tr('maintenance.hide')} onPress={() => dismiss(n.id)} />
         </View>

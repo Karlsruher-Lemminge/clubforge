@@ -5,7 +5,7 @@ import { useI18n } from '../i18n';
 import { useSession } from '../session';
 import { FS } from './fonts';
 import { Button, Text } from './kit';
-import { FONT, RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, FONT, useTheme } from './theme';
 
 export function LogoutGuard() {
   const t = useTheme();
@@ -30,5 +30,5 @@ export function LogoutGuard() {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: 'rgba(0,0,0,0.45)' },
-  box: { width: '100%', maxWidth: 420, padding: 20, gap: 14, borderRadius: RADIUS },
+  box: { width: '100%', maxWidth: 420, padding: 20, gap: 14, borderRadius: CARD_RADIUS },
 });

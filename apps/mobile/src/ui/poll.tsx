@@ -38,7 +38,7 @@ import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Check, ChevronDown, ChevronUp, ListChecks } from './icons';
 import { Avatar, Button, Group, ListRow, Muted, readableOn, Row, Section, Tag, Text, TextInput } from './kit';
-import { focusRing, markInk, RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, INPUT_RADIUS, RAIL_RADIUS, statusColor, statusDot, type Theme, useTheme } from './theme';
 
 const ANSWERS: PollAnswer[] = ['yes', 'maybe', 'no'];
 const ANSWER_STATUS: Record<PollAnswer, 'going' | 'maybe' | 'declined'> = { yes: 'going', maybe: 'maybe', no: 'declined' };
@@ -253,8 +253,8 @@ function ChoiceOption({
   );
 }
 
-/** Akzent für Ring, Haken und eigenen Balken (`markInk`: in „Minimalistisch“ die Textfarbe). */
-const ring = markInk;
+/** Ring, Haken und eigener Balken in Textfarbe: Auswahl, keine Aktion. */
+const ring = (t: Theme) => t.text;
 
 function SchedulingOption({
   o,
@@ -282,6 +282,7 @@ function SchedulingOption({
   creator: boolean;
 }) {
   const c = counts[o.id] ?? { yes: 0, maybe: 0, no: 0 };
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const E = useAllTerms().event;
   const createEvent = () => {
@@ -315,7 +316,8 @@ function SchedulingOption({
         <Text style={{ flex: 1, color: t.text, fontSize: FS.md - 1, fontWeight: '700' }}>{optionLabel(o, locale)}</Text>
         {best ? <Tag testID="poll-best" label={tr('polls.best')} tone="chip" /> : null}
       </Row>
-      <Row style={{ gap: 6 }}>
+      {/* Gleiche Form wie die Antwort am Termin (`AnswerBar`); „Minimalistisch“ behält die gerahmten Knöpfe */}
+      <Row style={calm ? { gap: 6 } : { gap: 2, padding: 4, borderRadius: RAIL_RADIUS, backgroundColor: t.rail }}>
         {ANSWERS.map((a) => {
           const on = mine === a;
           const color = statusColor(t, ANSWER_STATUS[a]);
@@ -329,7 +331,8 @@ function SchedulingOption({
               onPress={() => onAnswer(o.id, a)}
               style={({ pressed, ...st }) => [
                 styles.answer,
-                on ? { borderColor: color, backgroundColor: color } : { borderColor: t.border, backgroundColor: 'transparent' },
+                calm ? { borderColor: t.border } : { borderColor: 'transparent', borderRadius: RAIL_RADIUS - 3, backgroundColor: t.thumb },
+                on && { borderColor: color, backgroundColor: color },
                 (st as { focused?: boolean }).focused && focusRing(t),
                 pressed && { opacity: 0.8 },
                 closed && { opacity: 0.5 },
@@ -497,7 +500,7 @@ export function OpenPolls({ line }: { line?: boolean }) {
         <Pressable
           testID="open-polls-toggle"
           accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
+          accessibilityState={{ expanded: open }} aria-expanded={open}
           onPress={() => setOpen((o) => !o)}
           style={(s) => [styles.lineToggle, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
         >
@@ -515,17 +518,17 @@ export function OpenPolls({ line }: { line?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: RADIUS, paddingVertical: 10, paddingHorizontal: 12, gap: 8, width: 340, maxWidth: '100%' },
-  option: { borderWidth: 1, borderRadius: RADIUS, paddingVertical: 8, paddingHorizontal: 10, gap: 6, minHeight: 44, justifyContent: 'center' },
+  card: { borderRadius: CARD_RADIUS, paddingVertical: 10, paddingHorizontal: 12, gap: 8, width: 340, maxWidth: '100%' },
+  option: { borderWidth: 1, borderRadius: INPUT_RADIUS, paddingVertical: 8, paddingHorizontal: 10, gap: 6, minHeight: 44, justifyContent: 'center' },
   track: { height: 6, borderRadius: 1, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 1 },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   box: { width: 18, height: 18, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  answer: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  answer: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   answerDot: { width: 8, height: 8, borderRadius: 2 },
   matrixRow: { flexDirection: 'row', alignItems: 'center' },
   nameCell: { width: 110, paddingVertical: 4, paddingRight: 6 },
   cell: { width: 92, paddingVertical: 4, paddingHorizontal: 4, textAlign: 'center' },
   lineToggle: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 10, fontSize: FS.md },
+  input: { minHeight: 44, borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 10, fontSize: FS.md },
 });

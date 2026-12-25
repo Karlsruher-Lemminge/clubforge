@@ -2,18 +2,21 @@
  * Strecken und Anhänge im Termin-Detail (F-EVT-10/11): Anhänge des Events und des Termins, eigene Strecken des Termins
  * ersetzen die des Events. Wer den Termin bearbeiten darf, hängt Dateien an den Termin (owner `occurrence`).
  *
- * Entwurf „Startblock“: Die Strecke steht als eigene Fläche unter der Antwort (Karte oben, Kennzahlen groß in der
- * Titel-Schrift, Höhenprofil), die übrigen Dateien weiter unten als Kacheln. Die Strecke baut deshalb hier auf denselben
+ * Entwurf „Startblock“: Die Strecke steht als eigene Fläche (Karte oben, Kennzahlen groß in der
+ * Titel-Schrift, Höhenprofil), mit dem Treffpunkt in derselben Karte, die übrigen Dateien weiter unten als Kacheln. Die Strecke baut deshalb hier auf denselben
  * Bausteinen wie `RouteView` (attachments.tsx) auf, mit denselben testIDs.
  */
 import {
   addAttachments,
   ATTACH_LIMITS,
+  boundsWithPlace,
   dateLocale,
   dropAttachmentLocal,
   fmtBytes,
   fmtDistance,
+  type LonLat,
   msg,
+  parseLine,
   parseProfile,
   routeSummary,
   type UploadResult,
@@ -35,7 +38,7 @@ import { FAMILY, FS } from './fonts';
 import { FileText, RouteIcon } from './icons';
 import { Photo } from './image-viewer';
 import { Button, Card, Tag, Text, TextField } from './kit';
-import { RouteMap } from './route-map';
+import { PlaceMap, RouteMap } from './route-map';
 import { focusRing, RADIUS, useTheme } from './theme';
 
 /** API-Fehler erst beim Anzeigen übersetzen; selbst gesetzte Texte sind schon in der Sprache. */
@@ -64,15 +67,26 @@ function RemoveButton({ att, onError, testID = 'attachment-remove' }: { att: Att
   );
 }
 
-/** Strecken des Termins (eigene ersetzen die des Events), je eine Fläche. */
-export function OccurrenceRoutes({ occurrenceId, eventId, canEdit }: { occurrenceId: string; eventId: string; canEdit: boolean }) {
+/** Treffpunkt des Termins mit Koordinaten. */
+export interface MeetingPlace {
+  name: string;
+  at: LonLat;
+}
+
+/**
+ * Karte des Termins: Strecken (eigene ersetzen die des Events), je eine Fläche. Der Treffpunkt steht mit in der Karte der
+ * ersten Strecke, wenn er in deren Nähe liegt, sonst in einer eigenen.
+ */
+export function OccurrenceMaps({ occurrenceId, eventId, canEdit, place }: { occurrenceId: string; eventId: string; canEdit: boolean; place: MeetingPlace | null }) {
   const { data } = useOccurrenceAttachments(occurrenceId, eventId);
   const routes = data.filter((r) => r.kind === 'gpx');
-  if (routes.length === 0) return null;
+  const host = place ? routes.find((r) => r.route_id && r.route_status !== 'failed' && boundsWithPlace(parseLine(r.line), place.at)) : undefined;
+  if (routes.length === 0 && !place) return null;
   return (
     <View style={{ gap: 14 }}>
+      {place && !host ? <PlaceMap testID="occurrence-map" plan={false} name={place.name} lat={place.at[1]} lon={place.at[0]} /> : null}
       {routes.map((r) => (
-        <RouteCard key={r.id} att={r} canEdit={canEdit} />
+        <RouteCard key={r.id} att={r} canEdit={canEdit} place={r === host ? place : null} />
       ))}
     </View>
   );
@@ -89,7 +103,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 /** Strecke: Karte oben, Name, Kennzahlen, Höhenprofil mit Punkt auf der Karte; für Bearbeitende Name, Enden, Entfernen. */
-function RouteCard({ att, canEdit }: { att: AttachmentRow; canEdit: boolean }) {
+function RouteCard({ att, canEdit, place }: { att: AttachmentRow; canEdit: boolean; place: MeetingPlace | null }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
@@ -124,7 +138,7 @@ function RouteCard({ att, canEdit }: { att: AttachmentRow; canEdit: boolean }) {
 
   return (
     <View testID="route-view" style={{ borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }}>
-      {failed ? null : <RouteMap line={att.line} profile={att.profile} trimmed={!!att.trimmed_m} title={title} cursorM={cursorM} height={150} bare />}
+      {failed ? null : <RouteMap line={att.line} profile={att.profile} trimmed={!!att.trimmed_m} title={title} cursorM={cursorM} height={190} place={place?.at} bare />}
       <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 12, gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <RouteIcon size={18} color={t.muted} strokeWidth={2} />
@@ -231,7 +245,7 @@ function FileTile({ att, canEdit, testID = 'att-file' }: { att: AttachmentRow; c
   );
 }
 
-/** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceRoutes`) mit „Datei anhängen“. */
+/** Bilder und Dateien des Termins (ohne Strecken, die stehen in `OccurrenceMaps`) mit „Datei anhängen“. */
 export function OccurrenceAttachments({ occurrenceId, eventId, canEdit }: { occurrenceId: string; eventId: string; canEdit: boolean }) {
   const t = useTheme();
   // „Minimalistisch“: ohne Satz „Noch keine …“, wenn nichts angehängt ist

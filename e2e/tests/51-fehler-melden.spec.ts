@@ -143,7 +143,7 @@ for (const senden of [true, false])
         await openOccurrence(page, await fixtureId(page, 'Vereinsabend'));
         await page.route(COMMANDS, (r) => r.abort());
         const maybe = page.getByTestId('rsvp-maybe');
-        await ((await maybe.getAttribute('aria-selected')) === 'true' ? page.getByTestId('rsvp-going') : maybe).click();
+        await ((await maybe.getAttribute('aria-pressed')) === 'true' ? page.getByTestId('rsvp-going') : maybe).click();
         await expect(page.getByTestId('pending')).toBeVisible();
       }
       await page.goto('/profil/fehler-melden');

@@ -31,7 +31,7 @@ EVERYONE = "*"  # Widerruf für alle; die Kennung einer Person sieht nie so aus
 card_due = threading.Event()  # die Karte ist veraltet
 
 
-# ---------------------------------------------------------------- Karte auf der Startseite
+# ---------------------------------------------------------------- Karte unter „Verein“
 
 
 def day(iso: str) -> str:
@@ -232,7 +232,7 @@ def main() -> None:
         sys.exit(f"In der Umgebung fehlt: {', '.join(missing)}")
     if command == "karte":
         write_card()
-        print("Karte geschrieben. In clubforge steht sie auf „Heute“.")
+        print("Karte geschrieben. In clubforge steht sie unter „Verein“.")
         return
     update_database()
     threading.Thread(target=keep_card_fresh, daemon=True).start()

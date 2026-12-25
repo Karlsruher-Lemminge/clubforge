@@ -8,7 +8,7 @@ import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { browserTextScale } from './kit';
-import { markInk, RADIUS, useTheme } from './theme';
+import { INPUT_RADIUS, markInk, useTheme } from './theme';
 
 export type { DateFieldProps, TimeFieldProps };
 
@@ -40,7 +40,7 @@ function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: T
         boxSizing: 'border-box',
         width: '100%',
         minHeight: 48,
-        borderRadius: RADIUS,
+        borderRadius: INPUT_RADIUS,
         borderWidth: 1,
         borderStyle: 'solid',
         // wie TextField: im Dunkeln ohne sichtbaren Rahmen, Fokus im Akzent

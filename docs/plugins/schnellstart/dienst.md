@@ -1,7 +1,7 @@
 # Schnellstart Dienst
 
-Ein **Dienst** ist ein Programm auf deinem Server, das zu einem Plugin gehört. Dieser hier schreibt eine Karte „Nächste Termine“ auf die
-Startseite und speichert für jede Person einen eigenen Merkzettel. Er braucht nur Python, keine weiteren Pakete.
+Ein **Dienst** ist ein Programm auf deinem Server, das zu einem Plugin gehört. Dieser hier schreibt eine Karte „Nächste Termine“ unter
+„Verein“ und speichert für jede Person einen eigenen Merkzettel. Er braucht nur Python, keine weiteren Pakete.
 
 **Dauer:** etwa 15 Minuten für die Karte, mit öffentlichem Server etwa 30. **Vorher:**
 [Integrationen einschalten](README.md#einmal-vorbereiten-integrationen-einschalten).
@@ -68,8 +68,8 @@ set -a; . ./dienst.env; set +a
 python3 dienst.py karte
 ```
 
-**Erwartet:** „Karte geschrieben. In clubforge steht sie auf „Heute“.“ Öffne die Startseite: Dort steht „Nächste Termine“, auch auf dem Handy. „Heute“ zeigt
-höchstens drei Karten; gibt es mehr, führt ein Knopf zu allen unter **Verein**. Auf der Karte stehen nur Termine für den ganzen Verein, nicht die einzelner Gruppen: Die Karte
+**Erwartet:** „Karte geschrieben. In clubforge steht sie unter „Verein“.“ Öffne **Verein › Apps**: Dort steht „Nächste Termine“, auch auf dem
+Handy. Auf „Heute“ erscheinen nur Karten mit Knopf oder für eine einzelne Person. Auf der Karte stehen nur Termine für den ganzen Verein, nicht die einzelner Gruppen: Die Karte
 sehen alle. Gibt es keine solchen, steht dort „Gerade steht nichts an.“
 
 Damit hast du ein vollständiges Plugin. Soll die Karte aktuell bleiben, starte den Befehl regelmäßig, etwa mit cron.

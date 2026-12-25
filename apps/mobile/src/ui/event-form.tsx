@@ -13,6 +13,7 @@ import { useQuery } from '@powersync/react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
 
+import { useGroupTone } from '../group-tones';
 import { useTerms } from '../clubs/branding';
 import { useMyRudel, usePlaces } from '../data';
 import { useCalm } from '../display';
@@ -27,7 +28,7 @@ import { Button, CHROME_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, SwitchRow,
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
 import { ChoiceLine } from './select-line';
-import { accentText, choiceLook, focusRing, markInk, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
+import { CARD_RADIUS, choiceLook, focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
 
 export type Visibility = 'club' | 'rudel' | 'private';
 const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
@@ -155,7 +156,7 @@ export function toFields(v: EventValues) {
 
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 6, alignItems: 'center' as const };
 const HEX = /^#[0-9a-f]{6}$/i;
-const ring = markInk;
+const ring = (t: Theme) => t.text;
 // Wandzeit-Tag als Mittag UTC formatieren, damit weder Zeitzone noch Umstellung ihn verschieben
 const noon = (date: string) => new Date(`${date}T12:00:00Z`);
 const weekdayLabel = (date: string, locale: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(noon(date));
@@ -182,7 +183,7 @@ export function SubLabel({ children }: { children: ReactNode }) {
 }
 
 /**
- * Große Auswahl-Kachel des Entwurfs: gewählt in der Primärfarbe (in der Ansicht „Minimalistisch“ hell mit dunklem Rahmen,
+ * Große Auswahl-Kachel des Entwurfs: gewählt getönt mit Rahmen in Textfarbe (in der Ansicht „Minimalistisch“ hell mit dunklem Rahmen,
  * `choiceLook`), sonst mit Rahmen. `cols` verteilt sie im Raster.
  */
 export function Pick({
@@ -221,7 +222,7 @@ export function Pick({
         {
           minHeight: 44,
           maxWidth: '100%',
-          borderRadius: RADIUS,
+          borderRadius: calm ? RADIUS : 10,
           borderWidth: 1,
           paddingHorizontal: 10,
           flexDirection: 'row',
@@ -238,7 +239,7 @@ export function Pick({
         style,
       ]}
     >
-      {square ? <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: selected && !calm ? t.onPrimary : square }} /> : null}
+      {square ? <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: square }} /> : null}
       {children ?? (
         // Kacheln im Raster (Uhrzeiten, Fristen): große Schrift nur begrenzt, sonst würde „18:30“ zu „18:…“
         <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : undefined} style={{ flexShrink: 1, fontSize: FS.md, fontWeight: look.weight === '400' ? '700' : look.weight, color: look.ink, fontVariant: ['tabular-nums'] }}>
@@ -316,7 +317,7 @@ export function RadioCard({
           gap: 12,
           paddingVertical: 12,
           paddingHorizontal: 14,
-          borderRadius: RADIUS,
+          borderRadius: CARD_RADIUS,
           borderWidth: 1,
           backgroundColor: selected ? t.surface2 : t.surface,
           borderColor: selected ? on : t.dark ? 'transparent' : t.divider,
@@ -384,7 +385,7 @@ function Stepper({ label, help, value, onChange, testID, placeholder, minusLabel
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider, flexWrap: 'wrap' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider, flexWrap: 'wrap' }}>
       <View style={{ flex: 1, minWidth: 140, gap: 2 }}>
         <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{label}</Text>
         <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text>
@@ -495,7 +496,7 @@ function TemplateList({ selected, onPick }: { selected: string | null; onPick: (
               aria-checked={on}
               onPress={() => onPick(tp)}
               style={(s) => [
-                { minHeight: 48, maxWidth: 240, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: RADIUS, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: stripe },
+                { minHeight: 48, maxWidth: 240, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: CARD_RADIUS, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: stripe },
                 calm
                   ? { borderColor: 'transparent', borderLeftColor: stripe, borderRadius: 0, backgroundColor: on ? t.surface2 : 'transparent' }
                   : { borderColor: on ? ring(t) : t.border, borderLeftColor: stripe, backgroundColor: on ? t.surface2 : t.surface },
@@ -555,6 +556,7 @@ export function EventForm({
   const [tpl, setTpl] = useState<string | null>(null);
   const [dateTouched, setDateTouched] = useState(!!datePinned);
   const [today] = useState(() => todayValue());
+  const tone = useGroupTone();
   const [customDeadline, setCustomDeadline] = useState(!isChipDeadline(initial.rsvp_deadline_min));
   const set = <K extends keyof EventValues>(k: K, x: EventValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const rep = (patch: Partial<Repeat>) => setV((p) => ({ ...p, repeat: { ...p.repeat, ...patch } }));
@@ -854,7 +856,7 @@ export function EventForm({
                 key={r.id}
                 testID={`ev-rudel-${r.id}`}
                 label={r.name}
-                square={HEX.test(r.color ?? '') ? (r.color as string) : t.muted}
+                square={HEX.test(r.color ?? '') ? (tone(r.id, r.color) as string) : t.muted}
                 selected={v.rudel_ids.includes(r.id)}
                 onPress={() => set('rudel_ids', v.rudel_ids.includes(r.id) ? v.rudel_ids.filter((x) => x !== r.id) : [...v.rudel_ids, r.id])}
               />
@@ -920,7 +922,7 @@ export function EventForm({
             </View>
           ) : null}
           {preview.length ? (
-            <Text testID="ev-preview" style={{ fontSize: FS.sm + 1, color: accentText(t) }}>
+            <Text testID="ev-preview" style={{ fontSize: FS.sm + 1, color: t.text }}>
               {tr('calendar.nextDates', {
                 dates: preview
                   .map((x) => new Intl.DateTimeFormat(dl, { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(x)))

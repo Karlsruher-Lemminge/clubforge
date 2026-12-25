@@ -40,7 +40,7 @@ export function SelectLine<K extends string>({
       <Pressable
         testID={testID}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open }} aria-expanded={open}
         onPress={() => setOpen((o) => !o)}
         style={(s) => [styles.line, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
       >

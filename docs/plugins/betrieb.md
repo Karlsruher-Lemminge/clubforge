@@ -57,7 +57,7 @@ Eine Ausnahme: Karten und offline verfügbare Daten liegen auf den Geräten **al
 ## Mitgliedern den Weg zeigen
 
 Bringt ein Plugin Menüeinträge mit, stehen seine Seiten unter **Apps**: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und
-im Profil. Manche Plugins zeigen dazu eine Karte auf der Startseite oder im Termin. Zu sehen bekommt das nur, wer die Seite öffnen darf.
+im Profil. Manche Plugins zeigen dazu eine Karte unter „Verein“ oder im Termin. Zu sehen bekommt das nur, wer die Seite öffnen darf.
 
 Stört ein Eintrag, schalte am Plugin **Einträge in der App zeigen** aus. Die Seiten bleiben über ihre Adresse erreichbar. Karten, die der Dienst des
 Plugins schreibt, sind davon nicht betroffen.

@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { useGroupTone } from '../group-tones';
 import { useAllTerms, useModules } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useIsClubAdmin, useMyRudel } from '../data';
@@ -76,6 +77,7 @@ export function ClubPage() {
 
 /** Eigene Gruppen ohne ausgeblendete und archivierte, darunter der Weg zu allen. */
 function MyGroups({ navId }: { navId: string | undefined }) {
+  const tone = useGroupTone();
   const { t: tr } = useI18n();
   const g = useTerms();
   const M = useAllTerms().member;
@@ -92,7 +94,7 @@ function MyGroups({ navId }: { navId: string | undefined }) {
           <ListRow
             key={r.id}
             testID={`club-rudel-${r.id}`}
-            leading={<Avatar name={r.name} color={r.color} size={36} />}
+            leading={<Avatar name={r.name} color={tone(r.id, r.color)} size={36} />}
             title={r.name}
             subtitle={`${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
             onPress={() => router.push(`/rudel/${r.id}`)}

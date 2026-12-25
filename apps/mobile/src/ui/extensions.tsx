@@ -6,7 +6,7 @@
  * Dazu, was ein Plugin im Manifest an Stellen setzt (`slots`): Seiten als Einträge, feste Karten mit einem Link auf eine
  * Seite. Sie kommen aus der gemerkten Antwort von `GET /plugins` (`plugins-off.ts`).
  */
-import { type ExtBlock, extAction, extBlocks, extMenus, type ExtRecordRow, type Locale, manifestText, markdownToPlain, type PluginCard, type PluginEntry, type PluginIcon, pluginPagePath, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS, Q_PLUGIN_ENTRIES, Q_PLUGIN_OWNER, readPluginEntries } from '@clubforge/core';
+import { type ExtBlock, extAction, extBlocks, extCardsNow, extMenus, type ExtRecordRow, type Locale, manifestText, markdownToPlain, type PluginCard, type PluginEntry, type PluginIcon, pluginPagePath, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS, Q_PLUGIN_ENTRIES, Q_PLUGIN_OWNER, readPluginEntries } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -20,7 +20,7 @@ import { FAMILY, FS } from './fonts';
 import { CalendarDays, ChartColumn, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Clock, FileText, Flag, type IconType, ImageIcon, Info, KeyRound, ListIcon, Mail, MapPin, MessageCircle, Plug, Receipt, Settings, Shield, Users, Wrench } from './icons';
 import { Button, Card, Group, ListRow, Section, Text } from './kit';
 import { Markdown } from './markdown';
-import { accentText, focusRing, RADIUS, useTheme } from './theme';
+import { focusRing, RADIUS, useTheme } from './theme';
 
 type Shown = ExtBlock & {
   id: string;
@@ -78,7 +78,7 @@ function BlockBody({ b, testID }: { b: Shown; testID: string }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
           {b.metrics.map((m, i) => (
             <View key={i} style={{ minWidth: 64 }}>
-              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: accentText(t), fontVariant: ['tabular-nums'] }}>{m.value}</Text>
+              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text, fontVariant: ['tabular-nums'] }}>{m.value}</Text>
               <Text style={{ fontSize: FS.xs, color: t.muted }}>{m.label}</Text>
             </View>
           ))}
@@ -139,7 +139,7 @@ function CalmBlock({ b, testID }: { b: Shown; testID: string }) {
       <Pressable
         testID={`${testID}-toggle`}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open }} aria-expanded={open}
         onPress={() => setOpen((o) => !o)}
         style={(s) => [{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
       >
@@ -159,16 +159,19 @@ function CalmBlock({ b, testID }: { b: Shown; testID: string }) {
 }
 
 /**
- * Karten am Verein, an meinen Rudeln und an mir: auf „Heute“ höchstens `limit`, alle unter „Verein“ › Apps.
+ * Karten am Verein, an meinen Rudeln und an mir: alle unter „Verein“ › Apps, auf „Heute“ (`now`) nur, was gerade gebraucht
+ * wird (`extCardsNow`), und davon höchstens `limit`.
  */
-export function ExtCards({ limit, title }: { limit?: number; title?: string }) {
+export function ExtCards({ limit, title, now }: { limit?: number; title?: string; now?: boolean }) {
   const me = useMe();
   usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]);
   const { t: tr, locale } = useI18n();
   const plugins = usePluginEntries();
   const all = useMemo<Shown[]>(() => [...extBlocks(data, 'ui.card'), ...plugins.cards.filter((c) => c.slot === 'home.card').map((c) => fixedCard(c, locale))], [data, plugins, locale]);
-  const cards = limit ? all.slice(0, limit) : all;
+  // Feste Karten aus einem Manifest bitten um nichts und stehen deshalb nur unter „Verein“
+  const wanted = useMemo(() => (now ? extCardsNow(data) : all), [now, data, all]);
+  const cards = limit ? wanted.slice(0, limit) : wanted;
   const calm = useCalm();
   const t = useTheme();
   if (!cards.length) return null;

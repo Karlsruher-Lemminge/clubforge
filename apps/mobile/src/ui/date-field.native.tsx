@@ -12,7 +12,7 @@ import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
 import { FAMILY, FS } from './fonts';
 import { Button, Text } from './kit';
-import { markInk, RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, markInk, useTheme } from './theme';
 
 export type { DateFieldProps, TimeFieldProps };
 
@@ -52,7 +52,7 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
         accessibilityHint={tr('calendar.opensPicker')}
         aria-describedby={describedBy}
         onPress={press}
-        style={{ minHeight: 48, borderRadius: RADIUS, borderWidth: 1, borderColor: p.error ? t.danger : open ? markInk(t) : t.dark ? t.surface : t.border, backgroundColor: t.surface, paddingHorizontal: 14, justifyContent: 'center' }}
+        style={{ minHeight: 48, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: p.error ? t.danger : open ? markInk(t) : t.dark ? t.surface : t.border, backgroundColor: t.surface, paddingHorizontal: 14, justifyContent: 'center' }}
       >
         <Text style={[{ fontSize: FS.md, color: shown ? t.text : t.muted }, mode === 'time' && shown ? { fontFamily: FAMILY.display, fontSize: FS.xl, fontVariant: ['tabular-nums'] } : null]}>{shown || (mode === 'date' ? tr('calendar.chooseDate') : tr('calendar.chooseTime'))}</Text>
       </Pressable>

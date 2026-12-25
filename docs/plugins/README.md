@@ -26,7 +26,7 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 |---|---|---|
 | eigene Seiten, in den Apps über den Browser des Geräts | ja | [Web-Paket](#bauarten) |
 | Menüeintrag, der eine Seite öffnet, auf allen Geräten | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
-| feste Karte auf der Startseite oder am Termin, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
+| feste Karte unter „Verein“ oder am Termin, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
 | Eingaben speichern und wieder anzeigen, mit Rechten je Rolle | ja | [Sammlungen](referenz/sammlungen.md) |
 | Termine, Gruppen und Mitglieder lesen | ja | [Brücke](referenz/bruecke.md) oder [Dienst](referenz/dienst.md) |
 | eine Karte mit eigenem, veränderlichem Inhalt, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |

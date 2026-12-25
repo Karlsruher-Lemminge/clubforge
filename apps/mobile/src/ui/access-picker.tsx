@@ -11,7 +11,7 @@ import { useI18n } from '../i18n';
 import { Hint } from './admin';
 import { MemberPicker } from './event-form';
 import { FS } from './fonts';
-import { Button, Chip, Text } from './kit';
+import { Button, Chip, Segmented, Text } from './kit';
 import { useTheme } from './theme';
 
 /** Gruppen, die sich freigeben lassen; der Server lehnt private und archivierte ab */
@@ -34,11 +34,13 @@ export function AccessPicker({ value, onChange, testID, closed }: { value: Acces
   return (
     <View testID={testID} style={{ gap: 12 }}>
       {closed ? null : (
-        <View style={styles.row}>
-          {/* die Auswahl bleibt stehen, falls „Alle“ ein Versehen war; der Server verwirft sie beim Speichern */}
-          <Chip testID={`${testID}-everyone`} label={tr('admin.access.everyone')} selected={value.everyone} onPress={() => onChange({ ...value, everyone: true })} />
-          <Chip testID={`${testID}-selection`} label={tr('admin.access.selection')} selected={!value.everyone} onPress={() => onChange({ ...value, everyone: false })} />
-        </View>
+        // die Auswahl bleibt stehen, falls „Alle“ ein Versehen war; der Server verwirft sie beim Speichern
+        <Segmented
+          radio
+          value={value.everyone ? 'everyone' : 'selection'}
+          onChange={(k) => onChange({ ...value, everyone: k === 'everyone' })}
+          options={(['everyone', 'selection'] as const).map((k) => ({ key: k, label: tr(`admin.access.${k}`), testID: `${testID}-${k}` }))}
+        />
       )}
       {closed || value.everyone ? null : (
         <>

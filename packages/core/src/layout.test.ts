@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contentWidth, formColumns, listPaneWidth, mainWidth, splitAvailable, textScaleFromRootPx, weekSide, widthClass } from './layout';
+import { answerSticks, contentWidth, formColumns, listPaneWidth, mainWidth, splitAvailable, textScaleFromRootPx, weekSide, widthClass } from './layout';
 
 describe('Breitenstufen', () => {
   it('Handy, Tablet und Desktop nach der Fensterbreite', () => {
@@ -40,6 +40,12 @@ describe('Breitenstufen', () => {
     expect(weekSide(768)).toBe(false);
     expect(weekSide(1180)).toBe(false);
     expect(weekSide(1280)).toBe(true);
+  });
+
+  it('Antwort am Termin steht fest, außer im Querformat, auf sehr kleinen Schirmen und bei großer Schrift', () => {
+    expect([[844, 1], [640, 1], [844, 1.18], [900, 1]].map(([h, s]) => answerSticks(h, s))).toEqual([true, true, true, true]);
+    expect([[390, 1], [568, 1], [844, 2], [400, 1], [667, 1.18]].map(([h, s]) => answerSticks(h, s))).toEqual([false, false, false, false, false]);
+    expect(answerSticks(844, 0.8)).toBe(true);
   });
 
   it('Textgröße aus der Basis-Schriftgröße des Browsers', () => {

@@ -14,7 +14,7 @@ Der Dienst schreibt sie mit [`PUT /ext/<id>/<Baustein>/<Schlüssel>`](dienst.md#
 
 | Baustein | Erscheint |
 |---|---|
-| `ui.card` | auf der Startseite, höchstens drei; alle unter **Verein › Apps** |
+| `ui.card` | unter **Verein › Apps**. Auf „Heute“ nur mit Knopf oder wenn die Karte einer Person gehört, höchstens drei |
 | `ui.section` | im Termin |
 | `ui.menu` | als Menüeintrag unter **Verein › Apps**, der einen Link im Browser öffnet |
 
@@ -99,7 +99,7 @@ Besitzer: `club`, `rudel`, `member`
 | Stelle | Erscheint |
 |---|---|
 | `nav.sidebar`, `nav.more`, `admin.page` | als Eintrag unter **Apps**: am großen Bildschirm in der Seitenleiste, sonst unter **Verein** und im Profil. Eine Seite steht dort nur einmal, auch wenn mehrere Stellen sie nennen |
-| `home.card` | auf der Startseite, höchstens drei Karten zusammen mit denen der Dienste; alle unter **Verein › Apps** |
+| `home.card` | unter **Verein › Apps**. Auf „Heute“ stehen nur Karten von Diensten, die etwas zu tun geben oder an die Person selbst gehen |
 | `event.section` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten |
 | `event.aside`, `event.form`, `group.section`, `profile.section` | noch nirgends |
 

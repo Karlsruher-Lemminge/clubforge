@@ -6,17 +6,19 @@
   "newMessage": "New message",
   "filters": {
     "all": "All",
-    "unread": "Unread",
     "dm": "Direct",
-    "rides": "Rides",
-    "withUnread": "{label}, {count} unread"
+    "rides": "Rides"
   },
   "empty": {
-    "unread": "Nothing unread.",
     "all": "No conversations yet. Send someone a message.",
     "filtered": "No conversations in this view."
   },
+  "sections": {
+    "unread": "Unread",
+    "read": "Read"
+  },
   "preview": {
+    "mention": "{name} mentioned you:",
     "deleted": "Message deleted",
     "none": "No messages yet",
     "you": "You",
@@ -225,7 +227,6 @@
     "ttlOffYou": "You have turned off disappearing messages."
   },
   "newChat": "New chat",
-  "search": "Search messages",
   "day": {
     "today": "Today",
     "yesterday": "Yesterday"

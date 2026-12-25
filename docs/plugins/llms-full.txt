@@ -36,7 +36,7 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 |---|---|---|
 | eigene Seiten, in den Apps über den Browser des Geräts | ja | [Web-Paket](#bauarten) |
 | Menüeintrag, der eine Seite öffnet, auf allen Geräten | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
-| feste Karte auf der Startseite oder am Termin, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
+| feste Karte unter „Verein“ oder am Termin, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
 | Eingaben speichern und wieder anzeigen, mit Rechten je Rolle | ja | [Sammlungen](referenz/sammlungen.md) |
 | Termine, Gruppen und Mitglieder lesen | ja | [Brücke](referenz/bruecke.md) oder [Dienst](referenz/dienst.md) |
 | eine Karte mit eigenem, veränderlichem Inhalt, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
@@ -630,7 +630,7 @@ Drei Wege vom leeren Ordner zum laufenden Plugin im eigenen Testverein. Jeder da
 |---|---|---|
 | [Formular](schnellstart/formular.md) | Mitglieder antworten, ein Team wertet aus | JSON-Dateien bearbeiten |
 | [Web-App](schnellstart/web-app.md) | eigene Seite mit gemeinsamer Liste | etwas HTML und JavaScript |
-| [Dienst](schnellstart/dienst.md) | Karte auf der Startseite, eigener Server, Ereignisse | dazu Python und die Kommandozeile |
+| [Dienst](schnellstart/dienst.md) | Karte in der App, eigener Server, Ereignisse | dazu Python und die Kommandozeile |
 
 Fang mit dem Formular an, wenn du unsicher bist.
 
@@ -655,8 +655,8 @@ Datei: docs/plugins/schnellstart/dienst.md
 
 # Schnellstart Dienst
 
-Ein **Dienst** ist ein Programm auf deinem Server, das zu einem Plugin gehört. Dieser hier schreibt eine Karte „Nächste Termine“ auf die
-Startseite und speichert für jede Person einen eigenen Merkzettel. Er braucht nur Python, keine weiteren Pakete.
+Ein **Dienst** ist ein Programm auf deinem Server, das zu einem Plugin gehört. Dieser hier schreibt eine Karte „Nächste Termine“ unter
+„Verein“ und speichert für jede Person einen eigenen Merkzettel. Er braucht nur Python, keine weiteren Pakete.
 
 **Dauer:** etwa 15 Minuten für die Karte, mit öffentlichem Server etwa 30. **Vorher:**
 [Integrationen einschalten](schnellstart/README.md#einmal-vorbereiten-integrationen-einschalten).
@@ -723,8 +723,8 @@ set -a; . ./dienst.env; set +a
 python3 dienst.py karte
 ```
 
-**Erwartet:** „Karte geschrieben. In clubforge steht sie auf „Heute“.“ Öffne die Startseite: Dort steht „Nächste Termine“, auch auf dem Handy. „Heute“ zeigt
-höchstens drei Karten; gibt es mehr, führt ein Knopf zu allen unter **Verein**. Auf der Karte stehen nur Termine für den ganzen Verein, nicht die einzelner Gruppen: Die Karte
+**Erwartet:** „Karte geschrieben. In clubforge steht sie unter „Verein“.“ Öffne **Verein › Apps**: Dort steht „Nächste Termine“, auch auf dem
+Handy. Auf „Heute“ erscheinen nur Karten mit Knopf oder für eine einzelne Person. Auf der Karte stehen nur Termine für den ganzen Verein, nicht die einzelner Gruppen: Die Karte
 sehen alle. Gibt es keine solchen, steht dort „Gerade steht nichts an.“
 
 Damit hast du ein vollständiges Plugin. Soll die Karte aktuell bleiben, starte den Befehl regelmäßig, etwa mit cron.
@@ -1017,7 +1017,7 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](referenz/R
 | [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md) | nein |
 | [Termine anzeigen](rezepte/termine-anzeigen.md) | nein |
 | [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md) | nein |
-| [Karte auf der Startseite](rezepte/karte-startseite.md) | ein Skript genügt |
+| [Karte in der App](rezepte/karte-startseite.md) | ein Skript genügt |
 | [Benachrichtigung senden](rezepte/benachrichtigung-senden.md) | ein Skript genügt |
 | [Der Dienst reagiert auf Zusagen](rezepte/auf-zusagen-reagieren.md) | ja, öffentlich erreichbar |
 | [Anonymer Kummerkasten](rezepte/kummerkasten.md) | ja, öffentlich erreichbar |
@@ -1824,9 +1824,9 @@ dann widerrufen**. Nach dem Widerruf erkennt die Seite die eigenen Einträge nic
 
 Datei: docs/plugins/rezepte/karte-startseite.md
 
-# Karte auf der Startseite
+# Karte in der App
 
-**Ergebnis:** Auf „Heute“ steht eine Karte des Plugins, auf allen Geräten und auch offline.
+**Ergebnis:** Unter **Verein › Apps** steht eine Karte des Plugins, auf allen Geräten und auch offline.
 
 Eine Karte mit Inhalt schreibt der **Dienst** des Plugins. Dauerhaft laufen muss er dafür nicht: Ein Skript, das zum Beispiel jede
 Nacht läuft, genügt. Bleibt der Text immer gleich, brauchst du keinen Dienst: Nimm eine
@@ -1843,7 +1843,7 @@ Datei `clubforge-plugin.json`. Das Plugin hat keine eigenen Seiten, du lädst di
   "version": "1.0.0",
   "min_clubforge": "0.8.2",
   "name": { "de": "Hallenplan" },
-  "description": { "de": "Zeigt auf der Startseite, welche Halle heute frei ist." },
+  "description": { "de": "Zeigt unter Verein, welche Halle heute frei ist." },
   "publisher": { "name": "Beispielverein" },
   "service": { "mode": "external" }
 }
@@ -1898,7 +1898,7 @@ python3 karte.py
 | eine ganze Serie | `event` | `event_id` aus `GET /events` | `ui.section` |
 
 - Derselbe Schlüssel (hier `heute`) ersetzt die Karte. Ein neuer Schlüssel legt eine weitere an.
-- „Heute“ zeigt höchstens drei Karten, alle stehen unter **Verein**. Eine kleinere Zahl in `order` kommt weiter nach vorn.
+- Auf „Heute“ erscheint eine Karte nur, wenn sie einen Knopf hat oder einer Person gehört (`owner` ist `member`), höchstens drei. Alle stehen unter **Verein › Apps**. Eine kleinere Zahl in `order` kommt weiter nach vorn.
 - Unbekannte Felder in `data` lehnt der Server ab. Alle Felder und Längen stehen in der
   [Referenz](referenz/stellen-und-bloecke.md).
 - Karten am Verein liegen auf den Geräten **aller** Mitglieder, auch wenn du das Plugin nur für wenige freigibst. Nichts Vertrauliches
@@ -4766,7 +4766,7 @@ Der Dienst schreibt sie mit [`PUT /ext/<id>/<Baustein>/<Schlüssel>`](referenz/d
 
 | Baustein | Erscheint |
 |---|---|
-| `ui.card` | auf der Startseite, höchstens drei; alle unter **Verein › Apps** |
+| `ui.card` | unter **Verein › Apps**. Auf „Heute“ nur mit Knopf oder wenn die Karte einer Person gehört, höchstens drei |
 | `ui.section` | im Termin |
 | `ui.menu` | als Menüeintrag unter **Verein › Apps**, der einen Link im Browser öffnet |
 
@@ -4845,7 +4845,7 @@ Besitzer: `club`, `rudel`, `member`
 | Stelle | Erscheint |
 |---|---|
 | `nav.sidebar`, `nav.more`, `admin.page` | als Eintrag unter **Apps**: am großen Bildschirm in der Seitenleiste, sonst unter **Verein** und im Profil. Eine Seite steht dort nur einmal, auch wenn mehrere Stellen sie nennen |
-| `home.card` | auf der Startseite, höchstens drei Karten zusammen mit denen der Dienste; alle unter **Verein › Apps** |
+| `home.card` | unter **Verein › Apps**. Auf „Heute“ stehen nur Karten von Diensten, die etwas zu tun geben oder an die Person selbst gehen |
 | `event.section` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten |
 | `event.aside`, `event.form`, `group.section`, `profile.section` | noch nirgends |
 
@@ -5161,7 +5161,7 @@ Eine Ausnahme: Karten und offline verfügbare Daten liegen auf den Geräten **al
 ## Mitgliedern den Weg zeigen
 
 Bringt ein Plugin Menüeinträge mit, stehen seine Seiten unter **Apps**: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und
-im Profil. Manche Plugins zeigen dazu eine Karte auf der Startseite oder im Termin. Zu sehen bekommt das nur, wer die Seite öffnen darf.
+im Profil. Manche Plugins zeigen dazu eine Karte unter „Verein“ oder im Termin. Zu sehen bekommt das nur, wer die Seite öffnen darf.
 
 Stört ein Eintrag, schalte am Plugin **Einträge in der App zeigen** aus. Die Seiten bleiben über ihre Adresse erreichbar. Karten, die der Dienst des
 Plugins schreibt, sind davon nicht betroffen.
@@ -5540,7 +5540,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | Vereins-Admin sieht eine Sammlung nicht | `read` nennt `role:club_admin` nicht. So gewollt |
 | Jemand hat eine Rolle und sieht trotzdem nichts | unter **Rechte und Zuordnung** nicht gespeichert, oder die Vereinsrolle wurde entzogen |
 | Einträge einer Person verschwunden | ausgetreten und anonymisiert, Termin oder Gruppe gelöscht, oder selbst gelöscht |
-| Karte fehlt auf „Heute“ | dort stehen höchstens drei; oder das Plugin ist für die Person nicht freigegeben |
+| Karte fehlt auf „Heute“ | dort stehen nur Karten mit Knopf oder für die Person selbst, höchstens drei; alle anderen unter **Verein › Apps**. Oder das Plugin ist für die Person nicht freigegeben |
 | Alte Einträge ohne neues Feld | [Sammlungsschema ändern](rezepte/schema-aendern.md) |
 
 ---

@@ -4,7 +4,7 @@ import { openApp, ownerSql, PERSONAS } from './helpers';
 
 /**
  * Terminvorschau offener Gruppen (Migration 0032): Eine eigene offene Gruppe mit Vorschau und einem Termin mit Ort.
- * Eva sieht ihn gestrichelt als „Vorschau“, die Detailseite nennt keinen Ort; der Schalter im Kalender blendet aus und
+ * Eva sieht ihn nach der Uhrzeit zwischen den Terminen als „Vorschau“, die Detailseite nennt keinen Ort; der Schalter im Kalender blendet aus und
  * bleibt nach dem Neuladen. Mia tritt aus der Vorschau bei und hat danach den echten Termin, ohne Dublette. Schaltet
  * Tom (Admin der Gruppe) die Vorschau aus, verschwindet sie bei Eva.
  */
@@ -68,6 +68,10 @@ test('Vorschau: gekennzeichnet, Detail ohne Ort, Schalter blendet aus und bleibt
     await expect(card(page, g.occ)).not.toContainText(PLACE);
     await expect(page.getByTestId(`occ-${g.occ}`)).toHaveCount(0);
     await expect(page.getByTestId('calendar-groups-text')).toContainText('Vorschau');
+    // Zeilen eines Tages nach der Uhrzeit, Vorschauen eingereiht (8 Uhr steht vor den Trainings am Abend)
+    const day = page.locator('[data-testid^="day-2"]').filter({ has: card(page, g.occ) });
+    const times = (await day.locator('[role="button"]').allInnerTexts()).map((x) => x.match(/\d{2}:\d{2}/)?.[0]).filter((x): x is string => !!x);
+    expect(times).toEqual([...times].sort());
 
     // Detail: Titel, Zeit, Gruppe, der Hinweis auf Ort und Details, Beitreten; kein Ort
     await card(page, g.occ).click();

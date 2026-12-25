@@ -12,7 +12,7 @@ import { FS } from './fonts';
 import { Check } from './icons';
 import { Avatar, Button, Chip, readableOn, Text, TextField } from './kit';
 import { ICONS, PALETTE, VISIBILITY } from './rudel-meta';
-import { focusRing, markInk, RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, RADIUS, useTheme } from './theme';
 
 export interface RudelFormValues {
   name: string;
@@ -80,7 +80,7 @@ export function RudelForm({
   const { data: departments } = useDepartments();
   const set = <K extends keyof RudelFormValues>(k: K, x: RudelFormValues[K]) => setV((p) => ({ ...p, [k]: x }));
   const valid = v.name.trim().length >= 2;
-  const ring = markInk(t);
+  const ring = t.text;
   const department = v.department_id ? departments.find((d) => d.id === v.department_id)?.name : forAll(D);
   const previewMeta = [department, VISIBILITY[v.visibility].label, `${memberCount} ${memberCount === 1 ? M.one : M.other}`].filter(Boolean).join(', ');
   return (
@@ -193,8 +193,8 @@ export function RudelForm({
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   block: { gap: 8 },
-  preview: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS },
+  preview: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS },
   swatch: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS, borderWidth: 1 },
   radio: { width: 20, height: 20, borderRadius: 10 },
 });

@@ -11,7 +11,7 @@ import { useI18n } from '../i18n';
 import { useMe, useSession } from '../session';
 import { FS } from '../ui/fonts';
 import { EmptyState, Text } from '../ui/kit';
-import { RADIUS, useTheme } from '../ui/theme';
+import { CARD_RADIUS, useTheme } from '../ui/theme';
 import { pluginApi } from './data';
 import { ConsentDialog, ExternalDialog } from './dialogs';
 import type { PluginFrameProps } from './types';
@@ -122,7 +122,7 @@ export function PluginFrame({ plugin, page, name, title, target }: PluginFramePr
           testID="plugin-toast"
           accessibilityRole="alert"
           onPress={() => setToast(null)}
-          style={{ position: 'absolute', left: 16, right: 16, bottom: 16, maxWidth: 520, alignSelf: 'center', padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: toast.kind === 'error' ? t.danger : t.border, backgroundColor: t.surface }}
+          style={{ position: 'absolute', left: 16, right: 16, bottom: 16, maxWidth: 520, alignSelf: 'center', padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: toast.kind === 'error' ? t.danger : t.border, backgroundColor: t.surface }}
         >
           {/* Der Name steht davor: Der Hinweis kommt vom Plugin, nicht von clubforge */}
           <Text style={{ fontSize: FS.md, color: toast.kind === 'error' ? t.danger : t.text }}>{tr('plugins.page.toast', { name, text: toast.text })}</Text>

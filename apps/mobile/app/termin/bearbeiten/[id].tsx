@@ -16,7 +16,7 @@ import { Choice, DurationChips, EndsAtLabel, EventForm, type EventValues, fromRR
 import { Button, Chip, ConfirmButton, DetailScreen, EmptyState, Loading, Tag, Text } from '../../../src/ui/kit';
 import { FS } from '../../../src/ui/fonts';
 import { ChevronRight } from '../../../src/ui/icons';
-import { RADIUS, useTheme } from '../../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../../src/ui/theme';
 import { Field } from '../../../src/ui/rudel-form';
 import { DateField, TimeField } from '../../../src/ui/date-field';
 
@@ -77,7 +77,7 @@ function EventSummary({ title, start, end, series, cancelled, color }: { title: 
   const dl = dateLocale(locale);
   const line = [`${fmtDay(start, dl)}, ${fmtTime(start, dl)}–${fmtTime(end, dl)}`, series ? tr('calendar.form.partOfSeries') : null].filter(Boolean).join(', ');
   return (
-    <View testID="edit-summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider, maxWidth: 720 }}>
+    <View testID="edit-summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider, maxWidth: 720 }}>
       <View style={{ width: 10, height: 36, borderRadius: 2, flexShrink: 0, backgroundColor: HEX.test(color ?? '') ? (color as string) : t.border }} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{title}</Text>
@@ -248,7 +248,7 @@ export default function EditOccurrence() {
 function Effect({ children, warn }: { children: React.ReactNode; warn?: boolean }) {
   const t = useTheme();
   return (
-    <View style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS, backgroundColor: warn ? 'transparent' : t.surface, borderWidth: 1, borderColor: warn ? t.signal : t.dark ? 'transparent' : t.divider }}>
+    <View style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS, backgroundColor: warn ? 'transparent' : t.surface, borderWidth: 1, borderColor: warn ? t.signal : t.dark ? 'transparent' : t.divider }}>
       <Text style={{ fontSize: FS.md, lineHeight: 22, color: t.text }}>{children}</Text>
     </View>
   );

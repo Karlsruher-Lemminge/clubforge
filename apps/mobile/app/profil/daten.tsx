@@ -12,7 +12,7 @@ import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Button, DetailScreen, Loading, Tag, Text } from '../../src/ui/kit';
-import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
@@ -95,15 +95,15 @@ export default function MyData() {
         <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{tr('profile.export.body')}</Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {stats.map(([big, small]) => (
-            <View key={small} style={{ flex: 1, padding: 10, gap: 2, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
-              <Text style={{ fontFamily: FAMILY.display, fontSize: 26, lineHeight: 28, color: accentText(t) }}>{big}</Text>
+            <View key={small} style={{ flex: 1, padding: 10, gap: 2, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
+              <Text style={{ fontFamily: FAMILY.display, fontSize: 26, lineHeight: 28, color: t.text }}>{big}</Text>
               <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{small}</Text>
             </View>
           ))}
         </View>
 
         <Button testID="export-start" style={{ minHeight: 52 }} label={tr('profile.export.start')} disabled={busy || pending} onPress={() => void start()} />
-        {pending ? <Text style={{ fontSize: FS.md - 1, color: accentText(t), lineHeight: 21 }}>{tr('profile.export.pending')}</Text> : null}
+        {pending ? <Text style={{ fontSize: FS.md - 1, color: t.text, lineHeight: 21 }}>{tr('profile.export.pending')}</Text> : null}
         {error ? (
           <Text testID="export-error" accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>
             {showError(error)}

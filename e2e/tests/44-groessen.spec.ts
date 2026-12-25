@@ -72,7 +72,8 @@ test('@darstellung Start, Kalender, Chats, Gruppen, Mitglieder und Profil passen
   }
 
   await openChats(page);
-  if (split(width)) await expect(page.getByTestId('split-empty')).toBeVisible();
+  // Rechts steht die zuletzt gelesene Unterhaltung
+  if (split(width)) await expect(page.getByTestId('chat-resting')).toBeVisible();
   await check('Chats');
 
   await viaClub(page, 'nav-rudel');

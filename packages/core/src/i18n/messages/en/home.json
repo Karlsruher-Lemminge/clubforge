@@ -1,6 +1,21 @@
 {
+  "days": {
+    "today": "Today",
+    "tomorrow": "Tomorrow, {weekday}",
+    "week": "This week",
+    "nextWeek": "Next week",
+    "later": "Later",
+    "nobody": "nobody in yet",
+    "since": "since {day}",
+    "until": "until {day}",
+    "more": {
+      "one": "{count} more in the calendar",
+      "other": "{count} more in the calendar"
+    },
+    "answerFor": "Your reply: {title}",
+    "fullWait": "All places taken, waiting list open"
+  },
   "answers": {
-    "title": "Your reply",
     "all": "All open ones",
     "going": "I’m in",
     "declined": "Not going",
@@ -15,10 +30,6 @@
     "until": "Sign up by {day}, {time}",
     "full": "All places taken",
     "saidWaitlist": "You’ll be put on the waiting list"
-  },
-  "cancelled": {
-    "label": "Cancelled",
-    "text": "{title}, {when}"
   },
   "news": {
     "title": "New in the club",
@@ -49,9 +60,6 @@
     "members": "All {members} with search",
     "news": "News",
     "newsHint": "Read and write"
-  },
-  "next": {
-    "title": "Up next"
   },
   "hello": "Hello {name}"
 }

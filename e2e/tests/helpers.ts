@@ -257,6 +257,13 @@ export async function openOccurrence(page: Page, id: string) {
   await expect(page.getByTestId('occurrence')).toBeVisible();
 }
 
+/** Zeile der Terminseite aufklappen: `occ-people` („Wer kommt“) oder `rides` („Mitfahren“); am Rechner steht sie schon offen. */
+export async function unfold(page: Page, row: 'occ-people' | 'rides') {
+  const toggle = page.getByTestId(`${row}-toggle`);
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 export async function openChannel(page: Page, rudelName: string) {
   await viaClub(page, 'nav-rudel');
   await page.getByTestId('rudel-list').getByText(rudelName, { exact: true }).click();

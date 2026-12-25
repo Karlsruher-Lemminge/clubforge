@@ -8,6 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
+import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useMyBlocks, useMyRudel, useProfile, useReportedTargets } from '../../src/data';
@@ -61,6 +62,7 @@ function Label({ children }: { children: string }) {
 }
 
 export default function MemberProfile() {
+  const tone = useGroupTone();
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const calm = useCalm();
@@ -150,7 +152,7 @@ export default function MemberProfile() {
                     testID={`profile-rudel-${r.id}`}
                     onPress={() => router.push(`/rudel/${r.id}`)}
                     chevron={false}
-                    leading={<Avatar name={r.name} color={r.color} size={36} />}
+                    leading={<Avatar name={r.name} color={tone(r.id, r.color)} size={36} />}
                     title={r.name}
                     titleStyle={{ fontWeight: '400' }}
                     trailing={

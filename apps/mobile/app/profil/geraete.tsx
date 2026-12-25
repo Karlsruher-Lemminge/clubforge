@@ -26,7 +26,7 @@ import { FS } from '../../src/ui/fonts';
 import { type IconType, Smartphone } from '../../src/ui/icons';
 import { Button, DetailScreen, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
-import { accentText, useTheme } from '../../src/ui/theme';
+import { useTheme } from '../../src/ui/theme';
 
 const Monitor = L.Monitor as unknown as IconType;
 
@@ -115,7 +115,7 @@ export default function Devices() {
             </View>
             {pushable ? (
               <>
-                <Text testID="push-status" style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 22, color: thisOne ? accentText(t) : denied ? t.signal : t.muted }}>
+                <Text testID="push-status" style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 22, color: thisOne ? t.goingInk : denied ? t.signal : t.muted }}>
                   {pushStatus(tr, !!thisOne, denied)}
                 </Text>
                 {thisOne ? (
@@ -188,7 +188,7 @@ export default function Devices() {
                     <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{name}</Text>
                     <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.devices.setup', { when, delivered })}</Text>
                     {d.endpoint === mine ? (
-                      <Text testID="push-device-this" style={{ fontSize: FS.sm - 1, fontWeight: '700', color: accentText(t) }}>
+                      <Text testID="push-device-this" style={{ fontSize: FS.sm - 1, fontWeight: '700', color: t.goingInk }}>
                         {tr('profile.devices.thisDevice')}
                       </Text>
                     ) : null}

@@ -15,8 +15,8 @@ import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
 import { FS, MONO } from './fonts';
 import { ChevronDown } from './icons';
-import { Button, Chip, ConfirmButton, EmptyState, Section, StatusPill, Tag, Text, TextField } from './kit';
-import { accentText, RADIUS, useTheme } from './theme';
+import { Button, Chip, ConfirmButton, EmptyState, Section, Segmented, StatusPill, Tag, Text, TextField } from './kit';
+import { CARD_RADIUS, useTheme } from './theme';
 
 interface TokenInfo {
   id: string;
@@ -98,7 +98,7 @@ export function SecretBox({ s, onDone, body }: { s: Pick<Secret, 'kind' | 'value
     <View
       testID={s.kind === 'token' ? 'token-shown' : 'secret-shown'}
       accessibilityRole="alert"
-      style={[styles.secret, { borderColor: accentText(t), backgroundColor: t.surface2 }]}
+      style={[styles.secret, { borderColor: t.text, backgroundColor: t.surface2 }]}
     >
       <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{body ?? tr('admin.integrations.secretBody', { title })}</Text>
       <Text
@@ -418,7 +418,7 @@ function AccountCard({
         testID={`account-expand-${a.id}`}
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open }} aria-expanded={open}
         style={({ pressed }) => [styles.cardHead, pressed && { backgroundColor: t.surface2 }]}
       >
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, gap: 2 }}>
@@ -452,9 +452,14 @@ function AccountCard({
             ))}
             <View style={[styles.row, { gap: 6, alignItems: 'center' }]}>
               <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.validFor')}</Text>
-              {([30, 90, 365] as const).map((d) => (
-                <Chip key={d} label={tr('admin.integrations.days', { count: d })} selected={days === d} onPress={() => setDays(d)} />
-              ))}
+              <Segmented
+                radio
+                compact
+                label={tr('admin.integrations.validFor')}
+                value={String(days)}
+                onChange={(k) => setDays(Number(k) as 30 | 90 | 365)}
+                options={([30, 90, 365] as const).map((d) => ({ key: String(d), label: tr('admin.integrations.days', { count: d }) }))}
+              />
               <Button
                 testID={`token-create-${a.id}`}
                 label={live.length ? tr('admin.integrations.anotherToken') : tr('admin.integrations.newToken')}
@@ -537,17 +542,17 @@ function AccountCard({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  secret: { padding: 16, borderRadius: RADIUS, borderWidth: 2, gap: 10 },
-  code: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
-  card: { borderRadius: RADIUS, overflow: 'hidden' },
+  secret: { padding: 16, borderRadius: CARD_RADIUS, borderWidth: 2, gap: 10 },
+  code: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
+  card: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
   cardHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
   cardBody: { borderTopWidth: 1, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16, gap: 18 },
-  inner: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
-  dashed: { padding: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS, gap: 10 },
+  inner: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
+  dashed: { padding: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS, gap: 10 },
   footer: { borderTopWidth: 1, paddingTop: 12 },
-  box: { padding: 16, borderWidth: 1, borderRadius: RADIUS, maxWidth: 760 },
-  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS },
-  table: { borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
+  box: { padding: 16, borderWidth: 1, borderRadius: CARD_RADIUS, maxWidth: 760 },
+  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS },
+  table: { borderWidth: 1, borderRadius: CARD_RADIUS, overflow: 'hidden' },
   tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
   colMain: { flex: 3, minWidth: 0 },
   colWhen: { flex: 2, minWidth: 0 },

@@ -6,7 +6,7 @@ Drei Wege vom leeren Ordner zum laufenden Plugin im eigenen Testverein. Jeder da
 |---|---|---|
 | [Formular](formular.md) | Mitglieder antworten, ein Team wertet aus | JSON-Dateien bearbeiten |
 | [Web-App](web-app.md) | eigene Seite mit gemeinsamer Liste | etwas HTML und JavaScript |
-| [Dienst](dienst.md) | Karte auf der Startseite, eigener Server, Ereignisse | dazu Python und die Kommandozeile |
+| [Dienst](dienst.md) | Karte in der App, eigener Server, Ereignisse | dazu Python und die Kommandozeile |
 
 Fang mit dem Formular an, wenn du unsicher bist.
 

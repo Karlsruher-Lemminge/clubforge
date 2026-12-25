@@ -7,7 +7,7 @@ Drei kleine, vollständige Plugins zum Kopieren. Alle laufen so, wie sie hier st
 |---|---|---|---|
 | [`formular`](formular) | „Sommerfest“: Rückmeldung einsammeln und auswerten | nur JSON | [Schnellstart Formular](../../docs/plugins/schnellstart/formular.md) |
 | [`web-app`](web-app) | „Schwarzes Brett“: eigene Seite mit Liste und Eintragen | HTML und JavaScript | [Schnellstart Web-App](../../docs/plugins/schnellstart/web-app.md) |
-| [`dienst`](dienst) | „Merkzettel“: Karte auf der Startseite, eigene Datenbank, Ereignisse | dazu Python | [Schnellstart Dienst](../../docs/plugins/schnellstart/dienst.md) |
+| [`dienst`](dienst) | „Merkzettel“: Karte in der App, eigene Datenbank, Ereignisse | dazu Python | [Schnellstart Dienst](../../docs/plugins/schnellstart/dienst.md) |
 
 **Welche nehmen?** Willst du nur Angaben einsammeln, `formular`. Brauchst du eine eigene Oberfläche, `web-app`. Einen Dienst brauchst du
 erst, wenn etwas ohne offene Seite geschehen soll (auf Ereignisse reagieren, nachts etwas abgleichen, Mitteilungen senden) oder wenn Daten

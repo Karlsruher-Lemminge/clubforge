@@ -62,10 +62,15 @@ export function useCalmPatch(tint?: string | null): ThemePatchValue | null {
 export { buildTheme, type Theme };
 
 /**
- * Ecken des Entwurfs „Startblock“: eine Rundung für Flächen, Knöpfe, Felder und Marken. Nur Avatare und
- * Zähler-Punkte sind rund.
+ * Ecken für Marken, Zähler und alles in „Minimalistisch“ (Entwurf „Startblock“). Karten, Aktionen und Schienen haben im
+ * Standard ihre eigene, weichere Rundung (unten).
  */
 export const RADIUS = 6;
+/** Eigene Rundungen je Art (Umbau 0.8.3): Karten und Gruppen, Aktionen, gemeinsame Schiene von Auswahl und Antwort. */
+export const CARD_RADIUS = 12;
+export const INPUT_RADIUS = 10;
+export const ACTION_RADIUS = 13;
+export const RAIL_RADIUS = 14;
 
 /**
  * Kopfzeilen der Detailseiten und der Rahmen: im Dunkeln der Seitenhintergrund (Entwurf „Startblock“), im Hellen die
@@ -91,8 +96,8 @@ export const accentText = (t: Theme) => (t as { calmInk?: string }).calmInk ?? b
  */
 export const statusFill = (t: Theme) => ((t as { calmInk?: string }).calmInk ? { bg: t.surface2, fg: t.text } : { bg: t.primary, fg: t.onPrimary });
 
-/** Eingeschaltet bzw. angehakt (Schalter, Kästchen, erledigter Schritt): Primärfarbe, in „Minimalistisch“ Textfarbe. */
-export const onFill = (t: Theme) => ((t as { calmInk?: string }).calmInk ? { bg: t.text, fg: t.bg } : { bg: t.primary, fg: t.onPrimary });
+/** Eingeschaltet bzw. angehakt (Schalter, Kästchen, erledigter Schritt): grün wie der Schalter, in „Minimalistisch“ Textfarbe. */
+export const onFill = (t: Theme) => ((t as { calmInk?: string }).calmInk ? { bg: t.text, fg: t.bg } : { bg: t.switchOn, fg: t.switchThumb });
 
 /** Leiste der Reiter unten (Handy) und Seitenleiste (Desktop): die Kopffarbe des Vereins. */
 export const navBg = (t: Theme) => t.navy;
@@ -123,8 +128,8 @@ export const focusRing = (t: Theme, onNavy = false) =>
 export const FONT = {
   display: { fontFamily: FAMILY.display },
   heading: { fontFamily: FAMILY.display, letterSpacing: 0.2 },
-  /** Seitentitel des Entwurfs: Großbuchstaben nur über die Darstellung, der Text bleibt für Screenreader und Tests gleich. */
-  title: { fontFamily: FAMILY.display, textTransform: 'uppercase', letterSpacing: 0.5 } as const,
+  /** Seitentitel, normal geschrieben (Umbau 0.8.3): liest sich schneller, lange Wörter passen besser. */
+  title: { fontFamily: FAMILY.display, letterSpacing: 0.2 },
 };
 
 /**
@@ -138,7 +143,7 @@ export function useSectionSurface(): ViewStyle {
     () =>
       calm
         ? { paddingHorizontal: 0, paddingBottom: 0, paddingTop: 14, borderRadius: 0, borderTopWidth: 1, borderColor: t.divider }
-        : { padding: 14, borderRadius: RADIUS, backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 },
+        : { padding: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 },
     [calm, t],
   );
 }
@@ -151,15 +156,15 @@ export interface ChoiceLook {
 }
 
 /**
- * Gewählter Wahl-Knopf (Kanäle, Häufigkeit, Tage und Uhrzeiten, Antwort, Filter): im Standard gefüllt in der
- * Primärfarbe, in der Ansicht „Minimalistisch“ hell mit dunklem Rahmen und Haken, nicht gewählte leise (SPEC-darstellung
+ * Gewählter Wahl-Knopf (Häufigkeit, Tage und Uhrzeiten, Filter): im Standard getönt mit Rahmen in Textfarbe, nie in der
+ * Vereinsfarbe (die bleibt den Aktionen, Umbau 0.8.3), in der Ansicht „Minimalistisch“ hell mit dunklem Rahmen und Haken, nicht gewählte leise (SPEC-darstellung
  * F-DAR-04 AK6: Vereinsfarbe nur für die Hauptaktion). Der dickere Rahmen wächst über einen negativen Rand nach außen,
  * damit beim Umschalten nichts springt. `offInk`: Schrift nicht gewählter Knöpfe im Standard.
  */
 export function choiceLook(t: Theme, on: boolean, calm: boolean, offInk: string = t.text): ChoiceLook {
   if (!calm)
     return on
-      ? { box: { backgroundColor: t.primary, borderColor: t.primary }, ink: t.onPrimary, weight: '700' }
+      ? { box: { backgroundColor: t.chip, borderColor: t.text }, ink: t.onChip, weight: '700' }
       : { box: { backgroundColor: 'transparent', borderColor: t.border }, ink: offInk, weight: '700' };
   return on
     ? { box: { backgroundColor: t.surface, borderColor: t.text, borderWidth: 2, margin: -1 }, ink: t.text, weight: '900' }

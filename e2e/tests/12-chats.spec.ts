@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { chatByTitle, chatRow, fixtureId, openApp, openChannel, openChat, openChats, openOccurrence, ownerSql, PERSONAS, say } from './helpers';
+import { expectNotInBell } from './notify-helpers';
 
 const stamp = () => String(Date.now());
 const toast = (page: Page, text: string | RegExp) => page.getByTestId('toast').filter({ hasText: text });
@@ -84,7 +85,7 @@ test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird 
     .toBe(1);
   await pia.page.getByTestId('nav-glocke').click();
   await expect(pia.page.getByTestId('bell')).toBeVisible();
-  await expect(pia.page.getByTestId('notification').filter({ hasText: text })).toHaveCount(0);
+  await expectNotInBell(pia.page, text);
   await openChats(pia.page);
   await expect(chatRow(pia.page, text).getByTestId('chat-unread')).toHaveCount(0, { timeout: 30_000 });
 
@@ -148,8 +149,8 @@ test('Event-Chat: entsteht mit der ersten Nachricht, Vorschau am Termin, Filter 
   await expect(row).toBeVisible({ timeout: 60_000 });
   await expect(row.getByTestId('chat-title')).toContainText('E2E Latenz');
   await expect(row.getByTestId('chat-unread')).toBeVisible();
-  await ole.page.getByTestId('chip-unread').click();
-  await expect(row).toBeVisible();
+  // Ungelesenes steht im eigenen Abschnitt oben
+  await expect(ole.page.getByTestId('chats-unread').locator('[data-testid^="chat-"]').filter({ has: ole.page.getByTestId('chat-title') }).filter({ hasText: text })).toHaveCount(1);
   await ole.page.getByTestId('chip-dm').click();
   await expect(row).toHaveCount(0);
 
@@ -162,6 +163,53 @@ test('Event-Chat: entsteht mit der ersten Nachricht, Vorschau am Termin, Filter 
   await say(ole.page, reply);
   await expect(bubble(mia.page, reply)).toBeVisible({ timeout: 30_000 });
   for (const s of [mia, ole]) await s.ctx.close();
+});
+
+test('Desktop: Chats öffnen markiert nichts als gelesen, die Liste springt nicht', async ({ browser }) => {
+  const tom = await openApp(browser, 'tom');
+  const first = await openApp(browser, 'mia');
+  const group = 'Schwimmen Frühgruppe';
+  // Mia liest den Kanal zuletzt, danach schreibt Tom noch einmal hinein
+  await openChannel(tom.page, group);
+  const seen = `Gelesen ${stamp()}`;
+  await say(tom.page, seen);
+  await openChats(first.page);
+  await chatRow(first.page, seen).click();
+  await expect(bubble(first.page, seen)).toBeVisible();
+  const lastRead = async () =>
+    (
+      await ownerSql<{ at: Date | null }>(
+        `SELECT p.last_read_at AS at FROM conversation_participant p JOIN conversation c ON c.id = p.conversation_id
+         JOIN rudel r ON r.id = c.rudel_id JOIN member m ON m.id = p.member_id
+         WHERE c.kind = 'channel' AND r.name = $1 AND m.email = $2`,
+        [group, PERSONAS.mia],
+      )
+    )[0]?.at?.toISOString();
+  const [{ at }] = await ownerSql<{ at: Date }>('SELECT created_at AS at FROM message WHERE body = $1', [seen]);
+  await expect.poll(async () => ((await lastRead()) ?? '') >= at.toISOString(), { timeout: 30_000 }).toBe(true);
+  await first.ctx.close();
+  const news = `Neu ${stamp()}`;
+  await say(tom.page, news);
+
+  const mia = await openApp(browser, 'mia', { width: 1280, height: 800 });
+  const before = await lastRead();
+  await openChats(mia.page);
+  const rest = mia.page.getByTestId('chat-resting');
+  await expect(bubble(rest as unknown as Page, news)).toBeVisible({ timeout: 60_000 });
+  const row = mia.page.getByTestId('chats-unread').locator('[data-testid^="chat-"]').filter({ has: mia.page.getByTestId('chat-title') }).filter({ hasText: news });
+  await expect(row.getByTestId('chat-unread')).toBeVisible();
+  await mia.page.waitForTimeout(4000);
+  await expect(row.getByTestId('chat-unread')).toBeVisible();
+  expect(await lastRead()).toBe(before);
+
+  // Erst wer die Unterhaltung anfasst, liest sie; ihre Zeile bleibt dabei an ihrem Platz
+  const order = () => mia.page.getByTestId('chats').getByTestId('chat-title').allInnerTexts();
+  const rows = await order();
+  await rest.getByTestId('composer').click();
+  await expect(row.getByTestId('chat-unread')).toHaveCount(0, { timeout: 30_000 });
+  await expect.poll(lastRead, { timeout: 30_000 }).not.toBe(before);
+  expect(await order()).toEqual(rows);
+  for (const s of [tom, mia]) await s.ctx.close();
 });
 
 test('Nachrichten: Erwähnung, Antwort, Bearbeiten, Löschen', async ({ browser }) => {

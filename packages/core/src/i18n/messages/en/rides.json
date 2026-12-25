@@ -72,5 +72,10 @@
   "offerHeading": "When and where do you leave?",
   "offerHint": "If you come by car, offer your free seats. Passengers see your meeting point and write in the ride chat.",
   "seatLess": "One seat less",
-  "seatMore": "One seat more"
+  "seatMore": "One seat more",
+  "none": "No rides yet",
+  "freeSeats": {
+    "one": "{count} seat free",
+    "other": "{count} seats free"
+  }
 }

@@ -1,7 +1,8 @@
 /** Eine Neuigkeit (F-NEWS-02): Text, Reaktionen, Kommentare (als Unterhaltung), für die verfassende Person Bearbeiten und Löschen. */
-import { dateLocale, fmtDay, fmtTime, markdownToPlain, newsChatId } from '@clubforge/core';
+import { dateLocale, dismissBanner, fmtDay, fmtTime, markdownToPlain, newsChatId } from '@clubforge/core';
+import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useOwnerAttachments } from '../../src/attachments';
@@ -15,9 +16,10 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronRight, Flag, MessageCircle, Pencil } from '../../src/ui/icons';
 import { Avatar, Button, DetailScreen, EmptyState, Loading, NavyHeader, Screen, StatusPill, Tag, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
+import { newsHintKey } from '../../src/ui/home/news';
 import { BlockedNews, NewsReactions } from '../../src/ui/news';
 import { ReportDialog } from '../../src/ui/report';
-import { accentText, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
 
 const whenText = (iso: string, loc: string) => `${fmtDay(iso, loc)}, ${fmtTime(iso, loc)}`;
 
@@ -43,6 +45,12 @@ export default function NewsDetail() {
   const [reporting, setReporting] = useState(false);
   const reported = useReportedTargets('news_post').has(id);
   const loc = dateLocale(locale);
+  // Gelesen: „Wichtig“ steht auf „Heute“ dann nicht mehr oben, sondern unter „Neu im Verein“
+  const db = usePowerSync();
+  const read = !!post?.important && !!post.published && (!post.blocked || revealed);
+  useEffect(() => {
+    if (read) void dismissBanner(db, newsHintKey(id));
+  }, [db, id, read]);
 
   if (!post)
     return (
@@ -120,7 +128,7 @@ export default function NewsDetail() {
                 <Avatar name={m.display_name} size={32} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text style={{ fontSize: FS.sm }}>
-                    <Text style={{ fontWeight: '700', color: accentText(t) }}>{m.display_name ?? ''}</Text>
+                    <Text style={{ fontWeight: '700', color: t.text }}>{m.display_name ?? ''}</Text>
                     <Text style={{ color: t.muted }}>{`  ${whenText(m.created_at, loc)}`}</Text>
                   </Text>
                   <Text numberOfLines={3} style={{ fontSize: FS.md, lineHeight: 22, color: m.deleted_at ? t.muted : t.text }}>
@@ -135,7 +143,7 @@ export default function NewsDetail() {
               onPress={() => router.push(`/chats/${newsChatId(post.id)}?news=${post.id}`)}
               style={(s) => [styles.commentBar, { backgroundColor: t.surface }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
             >
-              <MessageCircle size={20} color={accentText(t)} strokeWidth={2} />
+              <MessageCircle size={20} color={t.text} strokeWidth={2} />
               <Text style={{ flex: 1, fontSize: FS.md, color: preview.data.length ? t.text : t.muted }}>
                 {preview.data.length ? tr('news.openComments') : tr('news.firstComment')}
               </Text>
@@ -177,5 +185,5 @@ export default function NewsDetail() {
 }
 
 const styles = StyleSheet.create({
-  commentBar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: RADIUS },
+  commentBar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: INPUT_RADIUS },
 });

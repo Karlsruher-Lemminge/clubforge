@@ -131,5 +131,5 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | Vereins-Admin sieht eine Sammlung nicht | `read` nennt `role:club_admin` nicht. So gewollt |
 | Jemand hat eine Rolle und sieht trotzdem nichts | unter **Rechte und Zuordnung** nicht gespeichert, oder die Vereinsrolle wurde entzogen |
 | Einträge einer Person verschwunden | ausgetreten und anonymisiert, Termin oder Gruppe gelöscht, oder selbst gelöscht |
-| Karte fehlt auf „Heute“ | dort stehen höchstens drei; oder das Plugin ist für die Person nicht freigegeben |
+| Karte fehlt auf „Heute“ | dort stehen nur Karten mit Knopf oder für die Person selbst, höchstens drei; alle anderen unter **Verein › Apps**. Oder das Plugin ist für die Person nicht freigegeben |
 | Alte Einträge ohne neues Feld | [Sammlungsschema ändern](rezepte/schema-aendern.md) |

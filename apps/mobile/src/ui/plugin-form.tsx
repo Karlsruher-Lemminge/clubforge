@@ -10,7 +10,7 @@ import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Button, ScreenScroll, Text } from './kit';
 import { focusWithin, type MemberLookup, PluginField, PluginFrame } from './plugin-fields';
-import { RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, useTheme } from './theme';
 
 /** `sent`: beim Server angekommen; `saved`: in der Warteschlange; `queued`: ebenso, aber gerade ohne Verbindung */
 export type SubmitOutcome = 'sent' | 'saved' | 'queued';
@@ -118,7 +118,7 @@ export function PluginFormView({ pluginName, block, collection, initial, notice,
     <PluginFrame testID={id} title={pluginText(block.title, locale)} maxWidth={640}>
       {block.text ? <Text style={{ fontSize: FS.md, color: t.text }}>{pluginText(block.text, locale)}</Text> : null}
       {hint ? (
-        <View testID={`${id}-notice`} style={{ gap: 4, alignItems: 'flex-start', borderWidth: 1, borderRadius: RADIUS, borderColor: hint.error ? t.danger : t.border, paddingHorizontal: 14, paddingTop: 10 }}>
+        <View testID={`${id}-notice`} style={{ gap: 4, alignItems: 'flex-start', borderWidth: 1, borderRadius: CARD_RADIUS, borderColor: hint.error ? t.danger : t.border, paddingHorizontal: 14, paddingTop: 10 }}>
           <Text accessibilityRole={hint.error ? 'alert' : undefined} style={{ fontSize: FS.sm, color: hint.error ? t.danger : t.text }}>
             {hint.text}
           </Text>

@@ -1,6 +1,6 @@
-# Karte auf der Startseite
+# Karte in der App
 
-**Ergebnis:** Auf „Heute“ steht eine Karte des Plugins, auf allen Geräten und auch offline.
+**Ergebnis:** Unter **Verein › Apps** steht eine Karte des Plugins, auf allen Geräten und auch offline.
 
 Eine Karte mit Inhalt schreibt der **Dienst** des Plugins. Dauerhaft laufen muss er dafür nicht: Ein Skript, das zum Beispiel jede
 Nacht läuft, genügt. Bleibt der Text immer gleich, brauchst du keinen Dienst: Nimm eine
@@ -17,7 +17,7 @@ Datei `clubforge-plugin.json`. Das Plugin hat keine eigenen Seiten, du lädst di
   "version": "1.0.0",
   "min_clubforge": "0.8.2",
   "name": { "de": "Hallenplan" },
-  "description": { "de": "Zeigt auf der Startseite, welche Halle heute frei ist." },
+  "description": { "de": "Zeigt unter Verein, welche Halle heute frei ist." },
   "publisher": { "name": "Beispielverein" },
   "service": { "mode": "external" }
 }
@@ -72,7 +72,7 @@ python3 karte.py
 | eine ganze Serie | `event` | `event_id` aus `GET /events` | `ui.section` |
 
 - Derselbe Schlüssel (hier `heute`) ersetzt die Karte. Ein neuer Schlüssel legt eine weitere an.
-- „Heute“ zeigt höchstens drei Karten, alle stehen unter **Verein**. Eine kleinere Zahl in `order` kommt weiter nach vorn.
+- Auf „Heute“ erscheint eine Karte nur, wenn sie einen Knopf hat oder einer Person gehört (`owner` ist `member`), höchstens drei. Alle stehen unter **Verein › Apps**. Eine kleinere Zahl in `order` kommt weiter nach vorn.
 - Unbekannte Felder in `data` lehnt der Server ab. Alle Felder und Längen stehen in der
   [Referenz](../referenz/stellen-und-bloecke.md).
 - Karten am Verein liegen auf den Geräten **aller** Mitglieder, auch wenn du das Plugin nur für wenige freigibst. Nichts Vertrauliches

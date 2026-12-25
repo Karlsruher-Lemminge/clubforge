@@ -10,7 +10,7 @@ import { useMe } from '../session';
 import { FS } from './fonts';
 import { Text } from './kit';
 import { ChoiceGrid } from './profile-kit';
-import { accentText, useTheme } from './theme';
+import { useTheme } from './theme';
 
 /** Eigene Einstellungen aus `member_setting`; ohne Zeile die Standardwerte des Servers. */
 export function useMySetting(): { digest: DigestFrequency; onboardedAt: string | null; loaded: boolean } {
@@ -41,7 +41,7 @@ export function DigestChoice({ title }: { title?: string }) {
         onChange={(k) => void setDigest(db, me, k)}
         options={(['daily', 'weekly', 'off'] as const).map((k) => ({ key: k, label: tr(`profile.digest.${k}`), testID: `digest-${k}` }))}
       />
-      <Text testID="digest-note" style={{ fontSize: FS.sm, color: calm ? t.muted : accentText(t) }}>
+      <Text testID="digest-note" style={{ fontSize: FS.sm, color: calm ? t.muted : t.text }}>
         {tr(`profile.digest.note.${digest}`)}
       </Text>
     </View>

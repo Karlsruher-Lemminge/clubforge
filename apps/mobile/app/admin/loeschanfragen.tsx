@@ -15,7 +15,7 @@ import { useSession } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { AdminPage } from '../../src/ui/admin';
 import { Avatar, Button, Loading, Segmented, Tag, Text, TextField } from '../../src/ui/kit';
-import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function DeletionRequests() {
   const t = useTheme();
@@ -54,7 +54,7 @@ export default function DeletionRequests() {
       <View accessibilityRole="list" accessibilityLabel={tr('admin.deletion.steps.label')} style={styles.steps}>
         {steps.map((s, i) => (
           <View key={i} accessibilityRole={'listitem' as never} style={[styles.step, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
-            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 26, color: accentText(t) }}>{i + 1}</Text>
+            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 26, color: t.text }}>{i + 1}</Text>
             <Text style={{ fontSize: FS.sm + 1, color: t.text, lineHeight: 20 }}>{s}</Text>
           </View>
         ))}
@@ -225,9 +225,9 @@ function RequestCard({ r, onDone }: { r: AdminDeletionRequest; onDone: () => voi
 
 const styles = StyleSheet.create({
   steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  step: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 130, padding: 12, borderRadius: RADIUS, gap: 4 },
-  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS },
-  card: { padding: 16, borderRadius: RADIUS, gap: 10 },
+  step: { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 130, padding: 12, borderRadius: CARD_RADIUS, gap: 4 },
+  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS },
+  card: { padding: 16, borderRadius: CARD_RADIUS, gap: 10 },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10, borderTopWidth: 1, paddingTop: 12 },
 });

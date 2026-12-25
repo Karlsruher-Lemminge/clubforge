@@ -6,7 +6,7 @@
  * gesendeten Stand um, nicht den des Syncs (`useAdminAction`, `markSent`).
  */
 import { MODULES, type ModuleKey } from '@clubforge/core';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useClubConfig, useModules } from '../../src/club-config';
 import { useClubs } from '../../src/clubs/context';
@@ -14,8 +14,8 @@ import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Text } from '../../src/ui/kit';
-import { onFill, RADIUS, useTheme } from '../../src/ui/theme';
+import { Switch, Text } from '../../src/ui/kit';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function AdminModules() {
   const t = useTheme();
@@ -43,7 +43,7 @@ export default function AdminModules() {
           const value = !off && on[m.key];
           const waits = !off && m.key === 'videos' && !on.attachments; // ohne Anhänge wirkt der Schalter nicht
           return (
-            <View key={m.key} testID={`module-row-${m.key}`} style={[{ paddingVertical: 14, paddingHorizontal: 16, borderRadius: RADIUS, backgroundColor: t.surface, gap: 10, opacity: off ? 0.85 : 1 }, calm && { backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: t.divider }]}>
+            <View key={m.key} testID={`module-row-${m.key}`} style={[{ paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, gap: 10, opacity: off ? 0.85 : 1 }, calm && { backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: t.divider }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{label}</Text>
@@ -54,17 +54,7 @@ export default function AdminModules() {
                     {off ? tr('admin.modules.stateUnavailable') : value ? tr('admin.modules.stateOn') : tr('admin.modules.stateOff')}
                   </Text>
                 )}
-                <Switch
-                  testID={`module-${m.key}`}
-                  accessibilityLabel={label}
-                  value={value}
-                  disabled={off || waits}
-                  onValueChange={(v) => (off || waits || a.busy ? undefined : toggle(m.key, v))}
-                  trackColor={{ true: onFill(t).bg, false: t.border }}
-                  thumbColor={t.dark ? (value ? t.bg : t.text) : t.surface}
-                  // react-native-web nimmt für „an“ einen eigenen Knopf (Vorgabe Türkis, nicht aus dem Theme)
-                  {...({ activeThumbColor: t.dark ? t.bg : t.surface } as object)}
-                />
+                <Switch testID={`module-${m.key}`} label={label} value={value} disabled={off || waits} onChange={(v) => (off || waits || a.busy ? undefined : toggle(m.key, v))} />
               </View>
               {off ? (
                 <Text style={{ fontSize: FS.sm, color: t.signal, lineHeight: 20 }}>{note(m.key)}</Text>

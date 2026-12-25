@@ -16,7 +16,7 @@ import { AdminPage, Hint, SaveBar, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Section, Segmented, Text, TextField } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
-import { RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 type Lang = 'de' | 'en';
 const URL_KEYS = ['privacy_url', 'imprint_url', 'account_deletion_url'] as const;
@@ -36,7 +36,7 @@ export default function AdminLegal() {
   const clean = cleanLegal(form);
   const valid = legalUrlsValid(clean);
   const body = form.privacy_text[lang];
-  const panel = { gap: 12, padding: 16, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
+  const panel = { gap: 12, padding: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
 
   return (
     <AdminPage testID="admin-legal" title={tr('admin.home.legal')} subtitle={tr('admin.legal.subtitle')} action={a}>
@@ -121,7 +121,7 @@ export default function AdminLegal() {
             <View
               testID="legal-preview"
               accessibilityLabel={tr('admin.content.preview')}
-              style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, padding: 16, borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider, gap: 8 }}
+              style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, padding: 16, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider, gap: 8 }}
             >
               <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('admin.content.preview')}</Text>
               {body.trim() ? <Markdown source={body} /> : <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.legal.noText')}</Text>}

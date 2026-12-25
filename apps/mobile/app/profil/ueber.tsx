@@ -14,7 +14,7 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { Button, DetailScreen, SwitchRow, Text } from '../../src/ui/kit';
 import { MenuRow, MenuSection } from '../../src/ui/profile-kit';
 import { hasPublisherLinks, PublisherLinks } from '../../src/ui/publisher';
-import { accentText, RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, RADIUS, useTheme } from '../../src/ui/theme';
 
 interface ServerVersion {
   version: string;
@@ -51,7 +51,7 @@ export default function About() {
   const serverHint = unreachable ? (cached ? tr('profile.about.unreachableCached') : tr('profile.about.unreachable')) : active?.host;
 
   const club = active?.manifest?.club.name ?? null;
-  const versionText = { fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: accentText(t) } as const;
+  const versionText = { fontFamily: FAMILY.display, fontSize: 24, lineHeight: 26, color: t.text } as const;
 
   return (
     <DetailScreen testID="about-page" title={tr('profile.aboutOpen')} back="/profil">
@@ -73,7 +73,7 @@ export default function About() {
         </View>
 
         {needUpdate ? (
-          <View testID="about-update" accessibilityRole="alert" style={{ padding: 12, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal }}>
+          <View testID="about-update" accessibilityRole="alert" style={{ padding: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.signal }}>
             <Text style={{ fontSize: FS.md - 1, color: t.text, lineHeight: 21 }}>{tr('profile.about.update', { min: needUpdate })}</Text>
           </View>
         ) : null}
