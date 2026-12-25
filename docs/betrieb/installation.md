@@ -14,7 +14,7 @@ und der [DNS](dns.md)-Teil: Server gemietet, drei Namen zeigen auf seine IP.
 
 Der Server **baut nichts und braucht kein Git**. Der Installer holt ein fertiges Image aus einer Registry
 (`docker.io/clubforgeapp/clubforge`, alternativ `ghcr.io/karlsruher-lemminge/clubforge`; `--image` wählt) und entpackt daraus die
-Betriebsdateien nach `/opt/clubforge/deploy`. Es braucht keinen Zugang zum GitHub-Repository, auch wenn es noch privat ist.
+Betriebsdateien nach `/opt/clubforge/deploy`. Es braucht keinen Zugang zum GitHub-Repository.
 
 Versionen sind Image-Tags (`0.1.0`, `0.2.0`, ...). Ohne `--version` nimmt der Installer die neueste (`latest`) und trägt die
 **konkrete Nummer** in die `.env` ein, nie „latest“. Für den Vereinsbetrieb die Version festlegen: `--version 0.2.1`.
@@ -53,12 +53,12 @@ Per SSH als root (oder mit `sudo`) auf dem frischen Server, nachdem `install.sh`
 
 ```bash
 sudo bash install.sh \
-  --app app.mein-verein.de --sync sync.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --smtp-host smtp.example.org --version 0.7.0
+  --app app.mein-verein.example --sync sync.mein-verein.example \
+  --email vorstand@mein-verein.example --club "Mein Verein" --smtp-host smtp.example.org --version 0.8.0
 ```
 
 Angemeldet wird ab Werk per **Link aus der Mail** (dafür `--smtp-host` und die übrigen `--smtp-*`, siehe [Mail](mail.md));
-Google & Co. richten Vereins-Admins danach in der Verwaltung ein ([Anmeldung](anmeldung.md)). `--login login.mein-verein.de`
+Google & Co. richten Vereins-Admins danach in der Verwaltung ein ([Anmeldung](anmeldung.md)). `--login login.mein-verein.example`
 installiert zusätzlich **Zitadel** als eigenen Anmeldedienst unter diesem Namen (Passwort, Passkey); dann braucht es
 drei DNS-Namen, und die Namen lassen sich später nicht mehr ändern.
 
@@ -121,7 +121,7 @@ So entsteht in einem Befehl ein laufender Vereinsserver im Vereinsdesign mit Adm
 
 ```bash
 sudo -u clubforge /opt/clubforge/deploy/check.sh        # alles grün?
-sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand
+sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.example Vera Vorstand
 ```
 
 Weiter mit [Erster Login und Admin](erster-login.md).
@@ -190,21 +190,21 @@ cid=$(docker create docker.io/clubforgeapp/clubforge:0.2.1)
 mkdir -p /opt/clubforge && docker cp "$cid:/opt/clubforge/deploy" /opt/clubforge/deploy && docker rm "$cid"
 
 cd /opt/clubforge/deploy
-CLUBFORGE_VERSION=0.2.1 ./gen-env.sh --public --app app.mein-verein.de --sync sync.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --age-recipient age1...      # mit Zitadel: --login login.mein-verein.de
+CLUBFORGE_VERSION=0.2.1 ./gen-env.sh --public --app app.mein-verein.example --sync sync.mein-verein.example \
+  --email vorstand@mein-verein.example --club "Mein Verein" --age-recipient age1...      # mit Zitadel: --login login.mein-verein.example
 docker compose up -d                   # liest COMPOSE_FILE=compose.yaml:compose.public.yaml:compose.registry.yaml aus .env
 ./check.sh --wait 600
-./admin.sh vorstand@mein-verein.de Vera Vorstand
+./admin.sh vorstand@mein-verein.example Vera Vorstand
 ```
 
-Für Entwickler (Image aus dem Quelltext bauen): Repository klonen (bei privatem Repository mit Zugang), Tag auswählen und
+Für Entwickler (Image aus dem Quelltext bauen): Repository klonen, Tag auswählen und
 ohne `CLUBFORGE_VERSION` arbeiten; Compose baut dann das Image selbst. `install.sh --ref v0.2.1 [--repo URL]` macht das
 auf einem frischen Server.
 
 ```bash
 git clone https://github.com/Karlsruher-Lemminge/clubforge.git /opt/clubforge && cd /opt/clubforge && git checkout v0.2.1
-deploy/gen-env.sh --public --app app.mein-verein.de --sync sync.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --age-recipient age1...
+deploy/gen-env.sh --public --app app.mein-verein.example --sync sync.mein-verein.example \
+  --email vorstand@mein-verein.example --club "Mein Verein" --age-recipient age1...
 cd deploy && docker compose up -d --build
 ```
 

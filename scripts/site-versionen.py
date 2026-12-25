@@ -6,7 +6,7 @@ Schreibt <Ziel>/versionen/index.html und <Ziel>/versionen/feed.xml (eingecheckt)
 sondern nur geprüft, ob die Dateien zum CHANGELOG passen (scripts/check-version.sh, CI, site/publish.sh).
 
 Nur Nutzersicht: „Unveröffentlicht“ und die Abschnitte für den Serverbetrieb („Betrieb“, „Erprobt“) fallen weg; Verweise
-in das (noch private) Repository werden zu reinem Text. Nur die Standardbibliothek, damit es überall läuft.
+in das Repository werden zu reinem Text. Nur die Standardbibliothek, damit es überall läuft.
 """
 
 import html

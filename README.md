@@ -73,9 +73,9 @@ Für Vorstand und Admins (Web):
 - **Integrationen von außen**: Dienstkonten mit begrenzten Tokens, Erweiterungsdaten mit festen Anzeige-Bausteinen,
   signierte Webhooks ([docs/api](docs/api/README.md))
 
-**Eine App, ein Image**: Jeder Verein betreibt dasselbe zentrale Image; es gibt keine vereinseigenen Builds und keine
-Plugins im Server oder in der App. Was ein Verein anders haben will, ist Konfiguration (Admin-Bereich), ein Modul im
-Hauptprojekt oder eine Integration von außen ([SPEC-plattform § 4](docs/spec/docs/SPEC-plattform.md#4-erweiterungen)).
+**Eine App, ein Image**: Jeder Verein betreibt dasselbe zentrale Image; es gibt keine vereinseigenen Builds. Was
+ein Verein anders haben will, ist Konfiguration (Admin-Bereich), ein Modul im Hauptprojekt, ein abgeschottetes
+[Plugin](docs/plugins/README.md) oder eine Integration von außen ([SPEC-plattform § 4](docs/spec/docs/SPEC-plattform.md#4-erweiterungen)).
 
 ## Status
 
@@ -86,7 +86,6 @@ stehen in [docs/spec/](docs/spec/) und werden im Code als „SPEC-v2 § x.y" zit
 Noch nicht da:
 
 - native Apps in App Store und Google Play (heute: Web-App im Browser, auch als installierbare PWA)
-- Oberfläche auf Englisch (heute nur Deutsch)
 - weitere Grenzen der aktuellen Version: [CHANGELOG, Bekannte Einschränkungen](CHANGELOG.md)
 
 ## Versionen
@@ -188,9 +187,9 @@ Firewall, Sicherheitsupdates und verschlüsselte tägliche Backups richtet der I
 ```bash
 curl -fsSLO https://karlsruher-lemminge.github.io/clubforge-site/install.sh
 curl -fsSL  https://karlsruher-lemminge.github.io/clubforge-site/install.sh.sha256 ; sha256sum install.sh    # Summen vergleichen
-sudo bash install.sh --app app.mein-verein.de --sync sync.mein-verein.de \
-  --email vorstand@mein-verein.de --club "Mein Verein" --smtp-host smtp.example.org --version 0.7.0
-sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand      # erste Admin-Person
+sudo bash install.sh --app app.mein-verein.example --sync sync.mein-verein.example \
+  --email vorstand@mein-verein.example --club "Mein Verein" --smtp-host smtp.example.org --version 0.8.0
+sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.example Vera Vorstand      # erste Admin-Person
 ```
 
 - **Vereinsmarke**: Name, Logo, Farben, Begriffe und die erste Admin-Person lassen sich gleich mitgeben

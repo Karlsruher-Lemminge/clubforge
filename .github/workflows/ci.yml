@@ -1,6 +1,6 @@
 name: ci
 
-# Actions-Minuten sind knapp (privates Repo): Hier laufen nur die schnellen Prüfungen. Die Server-Tests startet das Label
+# Actions-Minuten sparen: Hier laufen nur die schnellen Prüfungen. Die Server-Tests startet das Label
 # `server-tests` (server.yml), alles zusammen läuft vor einem Release (full.yml). Der App-Job läuft nur im Pull Request
 # und nur, wenn sein Bereich sich geändert hat (.github/ci/changes.sh); nichts läuft für reine Doku, Webseite und E2E-Specs
 on:

@@ -20,7 +20,7 @@ Runner wird nichts installiert (Docker, `curl`, `openssl` und `python3` bringt `
 
 ### Wann läuft was?
 
-Actions-Minuten sind im privaten Repo begrenzt. Schnelle Prüfungen laufen deshalb immer, teure nur einmal je Anlass:
+Actions-Minuten sind in privaten Repos und Forks begrenzt. Schnelle Prüfungen laufen deshalb immer, teure nur einmal je Anlass:
 
 | Anlass | Was läuft | Minuten, etwa |
 |---|---|---|
