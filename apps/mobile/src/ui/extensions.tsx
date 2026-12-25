@@ -37,8 +37,8 @@ const ICONS: Record<PluginIcon, IconType> = {
 };
 
 function usePluginEntries() {
-  const { data } = useQuery<{ id: string; body: string | null }>(Q_PLUGIN_ENTRIES);
-  return useMemo(() => readPluginEntries(data), [data]);
+  const { data, isLoading } = useQuery<{ id: string; body: string | null }>(Q_PLUGIN_ENTRIES);
+  return useMemo(() => ({ ...readPluginEntries(data), isLoading }), [data, isLoading]);
 }
 
 const openEntry = (e: PluginEntry) => (e.url ? void Linking.openURL(e.url) : router.push(pluginPagePath(e.slug, e.page) as never));
@@ -260,13 +260,14 @@ interface MenuItem {
 }
 
 /** Menüeinträge aus Integrationen (öffnen einen Link) und Seiten von Plugins (öffnen in der App) */
-function useMenuItems(): MenuItem[] {
+/** `isLoading` für Seiten, die warten, bevor sie etwas zeigen: Kämen die Einträge nach, rutschte alles darunter. */
+export function useMenuItems(): { items: MenuItem[]; isLoading: boolean } {
   const me = useMe();
   const { t: tr, locale } = useI18n();
   usePluginsOff();
-  const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
-  const { entries } = usePluginEntries();
-  return useMemo(() => {
+  const { data, isLoading } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
+  const { entries, isLoading: waiting } = usePluginEntries();
+  const items = useMemo(() => {
     const link = (source: string, url: string) => tr('profile.ext.menu', { source, host: hostOf(url) });
     return [
       ...entries.map((e) => {
@@ -276,13 +277,14 @@ function useMenuItems(): MenuItem[] {
       ...extMenus(data).map((m) => ({ key: m.id, title: m.title, subtitle: link(m.source, m.url), icon: Plug, open: () => void Linking.openURL(m.url) })),
     ];
   }, [entries, data, tr, locale]);
+  return { items, isLoading: isLoading || waiting };
 }
 
 /** Menüeinträge als „Apps“ in der Seitenleiste (Desktop). */
 export function SidebarApps() {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const items = useMenuItems();
+  const { items } = useMenuItems();
   if (!items.length) return null;
   return (
     <View testID="nav-apps" style={{ gap: 2, paddingTop: 10 }}>
@@ -311,10 +313,13 @@ export function SidebarApps() {
   );
 }
 
-/** Menüeinträge im Profil und unter „Verein“ › Apps. */
+/** Menüeinträge unter „Verein“ › Apps */
 export function ExtMenu() {
+  return <MenuItems items={useMenuItems().items} />;
+}
+
+export function MenuItems({ items }: { items: MenuItem[] }) {
   const t = useTheme();
-  const items = useMenuItems();
   if (!items.length) return null;
   return (
     <Group testID="ext-menu">

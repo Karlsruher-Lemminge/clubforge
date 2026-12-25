@@ -5,7 +5,7 @@ Gruppen prüft, ist selten in jeder Gruppe. Mit dem Recht gilt allein, was das D
 private Gruppen gehen.
 
 `cf_plugin_reads_club` verlangt dazu eine Freigabe, die nicht für alle gilt: Sonst sähe jedes Mitglied über das Plugin
-Termine fremder Gruppen. Geprüft wird bei jeder Anfrage; wer die Freigabe später öffnet, nimmt dem Plugin das Lesen.
+Termine fremder Gruppen. Die Gruppe „Alle Mitglieder“ zählt wie alle. Geprüft wird bei jeder Anfrage; wer die Freigabe später öffnet, nimmt dem Plugin das Lesen.
 
 Revision ID: 0069
 Revises: 0075
@@ -26,8 +26,9 @@ $$
     SELECT 1 FROM plugin p JOIN service_account a ON a.id = p.account_id AND a.disabled_at IS NULL
     WHERE p.id = p_plugin AND p.status = 'enabled' AND NOT p.public
       AND 'events:read:club' = ANY (p.scopes) AND cf_may_use('plugin', p.id, cf_member())
-      AND NOT EXISTS (SELECT 1 FROM access_grant g WHERE g.target = 'plugin' AND g.plugin_id = p.id
-                      AND g.subject_type = 'everyone'))
+      AND NOT EXISTS (SELECT 1 FROM access_grant g LEFT JOIN rudel r ON r.id = g.rudel_id
+                      WHERE g.target = 'plugin' AND g.plugin_id = p.id
+                        AND (g.subject_type = 'everyone' OR r.kind = 'all_members')))
 $$;
 REVOKE ALL ON FUNCTION cf_plugin_reads_club(uuid) FROM PUBLIC, cf_api, cf_worker;
 GRANT EXECUTE ON FUNCTION cf_plugin_reads_club(uuid) TO cf_api;
