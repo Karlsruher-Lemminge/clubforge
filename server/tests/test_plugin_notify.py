@@ -626,6 +626,10 @@ def test_seite_liest_termine_fremder_gruppen(owner, api, slug):  # noqa: F811
         offen, privat = str(made["open"][2]), str(made["private"][2])
         # Für alle freigegeben: Sonst sähe jedes Mitglied fremde Gruppen
         assert code(api("GET", "/events", OLE, params={**params, "club": True})) == (403, "open_to_everyone")
+        with owner.begin() as c:
+            c.execute(text("""UPDATE access_grant SET subject_type = 'rudel', rudel_id = r.id FROM rudel r
+                              WHERE plugin_id = :p AND r.kind = 'all_members'"""), {"p": pid})
+        assert code(api("GET", "/events", OLE, params={**params, "club": True})) == (403, "open_to_everyone")
         restrict(owner, pid, OLE)
         assert offen not in seen(OLE)  # nur auf Wunsch der Seite
         got = seen(OLE, club=True)
