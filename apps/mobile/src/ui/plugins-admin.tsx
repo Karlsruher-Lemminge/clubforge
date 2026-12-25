@@ -39,7 +39,7 @@ import { MemberPicker } from './event-form';
 import { FS } from './fonts';
 import { ChevronDown, Plus, TriangleAlert } from './icons';
 import { SecretBox, whenText } from './integrations-admin';
-import { Button, Chip, ConfirmButton, EmptyState, Section, SwitchRow, Tag, Text, TextField } from './kit';
+import { Button, Chip, ConfirmButton, EmptyState, Section, Segmented, SwitchRow, Tag, Text, TextField } from './kit';
 import { CARD_RADIUS, useTheme } from './theme';
 
 const BASE = '/api/v1/admin/plugins';
@@ -474,10 +474,16 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
         <View style={{ gap: 8 }}>
           <SubHead>{g.other}</SubHead>
           {fixed ? null : (
-            <View style={styles.row}>
-              <Chip testID={`plugin-bound-${slug}`} label={tr('admin.plugins.groupsBound', { groups: g.other })} selected={bound === true} onPress={() => onChange({ ...choice, groups_bound: true })} />
-              <Chip testID={`plugin-unbound-${slug}`} label={tr('admin.plugins.groupsUnbound')} selected={bound === false} onPress={() => onChange({ ...choice, groups_bound: false, group_ids: [] })} />
-            </View>
+            <Segmented
+              radio
+              label={g.other}
+              value={String(bound)}
+              onChange={(k) => onChange(k === 'true' ? { ...choice, groups_bound: true } : { ...choice, groups_bound: false, group_ids: [] })}
+              options={[
+                { key: 'true', label: tr('admin.plugins.groupsBound', { groups: g.other }), testID: `plugin-bound-${slug}` },
+                { key: 'false', label: tr('admin.plugins.groupsUnbound'), testID: `plugin-unbound-${slug}` },
+              ]}
+            />
           )}
           {hints.map((h) => (
             <Hint key={h} testID={`plugin-groups-${h}-${slug}`}>

@@ -19,7 +19,7 @@ import { Markdown } from '../../src/ui/markdown';
 import { newsHintKey } from '../../src/ui/home/news';
 import { BlockedNews, NewsReactions } from '../../src/ui/news';
 import { ReportDialog } from '../../src/ui/report';
-import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
 
 const whenText = (iso: string, loc: string) => `${fmtDay(iso, loc)}, ${fmtTime(iso, loc)}`;
 
@@ -185,5 +185,5 @@ export default function NewsDetail() {
 }
 
 const styles = StyleSheet.create({
-  commentBar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: RADIUS },
+  commentBar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: INPUT_RADIUS },
 });

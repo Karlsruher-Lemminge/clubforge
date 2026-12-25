@@ -50,8 +50,10 @@ export function RideHint({ o }: { o: RideSummary & { id: string } }) {
   const { text, mine } = hint;
   return (
     <View testID={`occ-ride-${o.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Car size={14} color={mine ? onFill(t).bg : t.muted} strokeWidth={2} />
-      <Text style={{ fontSize: FS.sm, color: mine ? t.text : t.muted, fontWeight: mine ? '700' : '400' }}>{text}</Text>
+      <View style={{ flexShrink: 0 }}>
+        <Car size={14} color={mine ? onFill(t).bg : t.muted} strokeWidth={2} />
+      </View>
+      <Text style={{ flexShrink: 1, fontSize: FS.sm, color: mine ? t.text : t.muted, fontWeight: mine ? '700' : '400' }}>{text}</Text>
     </View>
   );
 }

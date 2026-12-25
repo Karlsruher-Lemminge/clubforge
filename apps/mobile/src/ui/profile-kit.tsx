@@ -8,8 +8,8 @@ import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useCalm } from '../display';
 import { FS } from './fonts';
-import { Check, ChevronRight, type IconType } from './icons';
-import { Text } from './kit';
+import { ChevronRight, type IconType } from './icons';
+import { Segmented, Text } from './kit';
 import { ChoiceLine } from './select-line';
 import { CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useChoiceLook, useSectionSurface, useTheme } from './theme';
 
@@ -131,38 +131,7 @@ export function ChoiceGrid<K extends string>({
   const choice = useChoiceLook();
   // „Minimalistisch“: Wörter mit Unterstrich statt gerahmter Knöpfe
   if (useCalm()) return <ChoiceLine value={value} options={options} onChange={onChange} label={label} />;
-  return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.grid}>
-      {options.map((o) => {
-        const on = o.key === value;
-        const look = choice(on);
-        return (
-          <Pressable
-            key={o.key}
-            testID={o.testID}
-            onPress={() => onChange(o.key)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: on, selected: on }}
-            style={(s) => {
-              const st = s as PressState;
-              return [
-                styles.choice,
-                compact && { minHeight: 44 },
-                look.box,
-                st.focused ? focusRing(t) : null,
-                { opacity: st.pressed ? 0.8 : 1 },
-              ];
-            }}
-          >
-            {on ? <Check size={14} color={look.ink} strokeWidth={3} /> : null}
-            <Text numberOfLines={2} style={{ fontSize: compact ? FS.sm : FS.md - 1, fontWeight: look.weight, textAlign: 'center', color: look.ink, flexShrink: 1 }}>
-              {o.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+  return <Segmented radio stretch compact={compact} label={label} options={options} value={value ?? ('' as K)} onChange={onChange} />;
 }
 
 const styles = StyleSheet.create({

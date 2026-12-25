@@ -48,7 +48,7 @@ import { OccurrenceHero } from '../../src/ui/occurrence/hero';
 import { PeopleSection, responsibleIds } from '../../src/ui/occurrence/people';
 import { PlaceRow } from '../../src/ui/occurrence/rows';
 import { useDetailWidth } from '../../src/ui/split';
-import { focusRing, markInk, useSectionSurface, useTheme } from '../../src/ui/theme';
+import { focusRing, useSectionSurface, useTheme } from '../../src/ui/theme';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
@@ -254,7 +254,7 @@ function EventChat({ o }: { o: OccurrenceRow }) {
         pressed && { opacity: 0.85 },
       ]}
     >
-      <MessageCircle size={22} color={markInk(t)} strokeWidth={2} />
+      <MessageCircle size={22} color={t.text} strokeWidth={2} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{fmtTerms(tr('calendar.eventChat'), E)}</Text>
         {lines.length ? (

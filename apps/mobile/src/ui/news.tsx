@@ -26,7 +26,7 @@ import { Photo } from './image-viewer';
 import { FS } from './fonts';
 import { type IconType, MessageCircle, Newspaper, X } from './icons';
 import { Button, EmptyState, IconButton, Section, Text } from './kit';
-import { accentText, focusRing, RADIUS, useTheme } from './theme';
+import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useTheme } from './theme';
 
 const Pin = L.Pin as unknown as IconType;
 const Heart = L.Heart as unknown as IconType;
@@ -420,7 +420,7 @@ export function NewsReactions({ newsId, raw, disabled }: { newsId: string; raw: 
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 8, padding: 14, borderRadius: RADIUS, borderWidth: 1 },
+  card: { gap: 8, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1 },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   mark: { height: 24, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, borderRadius: RADIUS, maxWidth: '100%' },
   square: { width: 8, height: 8, borderRadius: 2 },
@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
   thumb: { width: 68, height: 68, borderRadius: 8 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  draft: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed' },
-  channel: { flexDirection: 'row', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1 },
-  reaction: { minHeight: 44, minWidth: 52, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  draft: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderStyle: 'dashed' },
+  channel: { flexDirection: 'row', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
+  reaction: { minHeight: 44, minWidth: 52, paddingHorizontal: 12, borderRadius: INPUT_RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

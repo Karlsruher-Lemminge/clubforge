@@ -39,7 +39,7 @@ import { useMySetting } from '../../src/ui/digest';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, ChevronUp } from '../../src/ui/icons';
 import { Button, DetailScreen, Group, Section, Segmented, SwitchRow, Tag, Text } from '../../src/ui/kit';
-import { focusRing, markInk, RADIUS, useChoiceLook, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, focusRing, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const CHANNELS: NotificationChannel[] = ['push', 'mail', 'bell'];
 type PressState = { pressed: boolean; focused?: boolean };
@@ -53,7 +53,7 @@ const CHANNEL_BOX: ViewStyle = {
   justifyContent: 'center',
   gap: 6,
   paddingHorizontal: 6,
-  borderRadius: RADIUS,
+  borderRadius: CARD_RADIUS,
   borderWidth: 1,
 };
 
@@ -182,7 +182,7 @@ function Levels({ me, matrix, all, prefs, ready }: { me: string; matrix: MatrixR
         return [{ flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 44 }, st.focused ? { ...focusRing(t), outlineOffset: -2 } : null, { opacity: st.pressed ? 0.8 : 1 }];
       }}
     >
-      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? markInk(t) : t.muted, flexShrink: 0 }} />
+      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? t.text : t.muted, flexShrink: 0 }} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{title}</Text>
         <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{body}</Text>
@@ -201,7 +201,7 @@ function Levels({ me, matrix, all, prefs, ready }: { me: string; matrix: MatrixR
         </Group>
       </View>
       {asked ? (
-        <View testID="level-confirm" role="alert" style={{ gap: 10, padding: 14, borderRadius: RADIUS, backgroundColor: t.surface2 }}>
+        <View testID="level-confirm" role="alert" style={{ gap: 10, padding: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface2 }}>
           <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('notify.level.replaceTitle')}</Text>
           <Text style={{ fontSize: FS.md - 1, color: t.text }}>{tr('notify.level.replaceBody', { level: tr(`notify.level.${asked}.title`) })}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

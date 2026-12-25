@@ -34,7 +34,7 @@ import { DateField, TimeField } from '../../src/ui/date-field';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Plus, X } from '../../src/ui/icons';
 import { Button, IconButton, NavyHeader, Screen, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
-import { focusRing, markInk, RADIUS, type Theme, useChoiceLook, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, focusRing, INPUT_RADIUS, markInk, type Theme, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VISIBILITIES: PollResultsVisibility[] = ['immediate', 'after_vote', 'after_close'];
@@ -341,7 +341,7 @@ function ChoiceLabel({ on, children }: { t: Theme; on: boolean; children: ReactN
 }
 
 function Setting({ t, children }: { t: Theme; children: ReactNode }) {
-  return <View style={{ backgroundColor: t.surface, borderRadius: RADIUS, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>{children}</View>;
+  return <View style={{ backgroundColor: t.surface, borderRadius: CARD_RADIUS, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>{children}</View>;
 }
 
 function OptionInput({
@@ -425,12 +425,12 @@ function DateBlock({ t, date, dl }: { t: Theme; date: string; dl: string }) {
 const styles = StyleSheet.create({
   band: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  choice: { minHeight: 44, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  choice: { minHeight: 44, borderRadius: INPUT_RADIUS, borderWidth: 1, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   kind: { flexBasis: '45%', flexGrow: 1, minHeight: 56, alignItems: 'flex-start', paddingHorizontal: 12, paddingVertical: 6 },
   third: { flexBasis: '30%', flexGrow: 1 },
   half: { flexBasis: '45%', flexGrow: 1 },
-  dateCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: RADIUS },
-  input: { flex: 1, minHeight: 48, borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: 12, fontSize: FS.md + 1 },
-  add: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: RADIUS, borderWidth: 1 },
+  dateCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: CARD_RADIUS },
+  input: { flex: 1, minHeight: 48, borderRadius: INPUT_RADIUS, borderWidth: 1, paddingHorizontal: 12, fontSize: FS.md + 1 },
+  add: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: INPUT_RADIUS, borderWidth: 1 },
   footer: { borderTopWidth: 1, paddingTop: 12, paddingBottom: 16, paddingHorizontal: 16 },
 });

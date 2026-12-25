@@ -14,7 +14,7 @@ import { useSession } from '../../src/session';
 import { DateField, TimeField } from '../../src/ui/date-field';
 import { FS } from '../../src/ui/fonts';
 import { AdminPage } from '../../src/ui/admin';
-import { Button, Chip, ConfirmButton, Group, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, ConfirmButton, Group, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const HOUR = 3_600_000;
@@ -175,11 +175,12 @@ export default function MaintenanceAdmin() {
                   { key: 'warning', label: tr('admin.warning'), testID: 'notice-level-warning' },
                 ]}
               />
-              <View style={styles.buttons}>
-                {([0, 1, 7] as const).map((d) => (
-                  <Chip key={d} testID={`notice-expiry-${d}`} label={expiryLabel(d, tr)} selected={expiry === d} onPress={() => setExpiry(d)} />
-                ))}
-              </View>
+              <Segmented
+                radio
+                value={String(expiry)}
+                onChange={(k) => setExpiry(Number(k) as 0 | 1 | 7)}
+                options={([0, 1, 7] as const).map((d) => ({ key: String(d), label: expiryLabel(d, tr), testID: `notice-expiry-${d}` }))}
+              />
               <View style={{ alignSelf: 'flex-start' }}>
                 <Button
                   testID="notice-create"

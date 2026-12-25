@@ -26,7 +26,7 @@ import { FAMILY, FS } from './fonts';
 import { Button, Chip, Group, Segmented, SwitchRow, Text, TextField } from './kit';
 import { useFormColumns } from './layout';
 import { Markdown } from './markdown';
-import { RADIUS, type Theme, useTheme } from './theme';
+import { CARD_RADIUS, type Theme, useTheme } from './theme';
 
 export interface NewsValues {
   title: string;
@@ -58,8 +58,8 @@ const TIME = /^\d{2}:\d{2}$/;
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, alignItems: 'center' as const };
 const styles = {
   label: (t: Theme) => ({ fontSize: FS.md - 1, fontWeight: '500' as const, color: t.muted }),
-  preview: { borderWidth: 1, borderStyle: 'dashed' as const, borderRadius: RADIUS, paddingVertical: 12, paddingHorizontal: 14, minHeight: 120 },
-  box: { borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' as const },
+  preview: { borderWidth: 1, borderStyle: 'dashed' as const, borderRadius: CARD_RADIUS, paddingVertical: 12, paddingHorizontal: 14, minHeight: 120 },
+  box: { borderWidth: 1, borderRadius: CARD_RADIUS, overflow: 'hidden' as const },
   footer: { gap: 10, borderTopWidth: 1, paddingTop: 14 },
 };
 
@@ -263,10 +263,13 @@ export function NewsForm({
           {published ? null : (
             <View style={{ gap: 8 }}>
               {label(tr('news.form.audience'))}
-              <View style={wrap}>
-                {targets.club ? <Chip testID="news-audience-club" label={tr('news.form.wholeClub')} selected={v.audience === 'club'} onPress={() => set('audience', 'club')} /> : null}
-                <Chip testID="news-audience-rudel" label={g.other} selected={v.audience === 'rudel'} onPress={() => set('audience', 'rudel')} />
-              </View>
+              <Segmented
+                radio
+                label={tr('news.form.audience')}
+                value={v.audience}
+                onChange={(k) => set('audience', k)}
+                options={[...(targets.club ? [{ key: 'club' as const, label: tr('news.form.wholeClub'), testID: 'news-audience-club' }] : []), { key: 'rudel' as const, label: g.other, testID: 'news-audience-rudel' }]}
+              />
               {v.audience === 'rudel' ? (
                 targets.rudel.length ? (
                   <View style={wrap}>

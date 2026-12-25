@@ -15,7 +15,7 @@ import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
 import { FS, MONO } from './fonts';
 import { ChevronDown } from './icons';
-import { Button, Chip, ConfirmButton, EmptyState, Section, StatusPill, Tag, Text, TextField } from './kit';
+import { Button, Chip, ConfirmButton, EmptyState, Section, Segmented, StatusPill, Tag, Text, TextField } from './kit';
 import { CARD_RADIUS, useTheme } from './theme';
 
 interface TokenInfo {
@@ -452,9 +452,14 @@ function AccountCard({
             ))}
             <View style={[styles.row, { gap: 6, alignItems: 'center' }]}>
               <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.validFor')}</Text>
-              {([30, 90, 365] as const).map((d) => (
-                <Chip key={d} label={tr('admin.integrations.days', { count: d })} selected={days === d} onPress={() => setDays(d)} />
-              ))}
+              <Segmented
+                radio
+                compact
+                label={tr('admin.integrations.validFor')}
+                value={String(days)}
+                onChange={(k) => setDays(Number(k) as 30 | 90 | 365)}
+                options={([30, 90, 365] as const).map((d) => ({ key: String(d), label: tr('admin.integrations.days', { count: d }) }))}
+              />
               <Button
                 testID={`token-create-${a.id}`}
                 label={live.length ? tr('admin.integrations.anotherToken') : tr('admin.integrations.newToken')}

@@ -11,7 +11,7 @@ import { useTerms } from '../../src/clubs/branding';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, SaveBar, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
-import { Button, Chip, Section, Switch, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Button, Section, Segmented, Switch, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const DEADLINE_MIN = [null, 60, 180, 1440] as const;
@@ -77,20 +77,24 @@ export default function AdminDefaults() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
             <View style={{ flexGrow: 1, flexBasis: 280, gap: 8 }}>
               <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.defaults.deadlineTitle')}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {DEADLINE_MIN.map((min) => (
-                  <Chip key={String(min)} testID={`def-deadline-${min ?? 'none'}`} label={deadlineLabel(min, tr)} selected={ev.rsvp_deadline_min === min} onPress={() => setEv({ ...ev, rsvp_deadline_min: min })} />
-                ))}
-              </View>
+              <Segmented
+                radio
+                label={tr('admin.defaults.deadlineTitle')}
+                value={String(ev.rsvp_deadline_min ?? 'none')}
+                onChange={(k) => setEv({ ...ev, rsvp_deadline_min: DEADLINE_MIN.find((m) => String(m) === k) ?? null })}
+                options={DEADLINE_MIN.map((min) => ({ key: String(min ?? 'none'), label: deadlineLabel(min, tr), testID: `def-deadline-${min ?? 'none'}` }))}
+              />
             </View>
             <View style={{ flexGrow: 1, flexBasis: 280, gap: 8 }}>
               <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('admin.defaults.reminder', { eventDat: terms.event.the.dat })}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {/* notify.reminder ist der Matrix-Satz; die Minuten stehen deshalb unter notify.reminders */}
-                {REMINDER_OPTIONS.map((r) => (
-                  <Chip key={r.min} testID={`def-reminder-${r.min}`} label={tr(`notify.reminders.${r.min}`)} selected={ev.reminder_min === r.min} onPress={() => setEv({ ...ev, reminder_min: r.min })} />
-                ))}
-              </View>
+              {/* notify.reminder ist der Matrix-Satz; die Minuten stehen deshalb unter notify.reminders */}
+              <Segmented
+                radio
+                label={tr('admin.defaults.reminder', { eventDat: terms.event.the.dat })}
+                value={String(ev.reminder_min)}
+                onChange={(k) => setEv({ ...ev, reminder_min: Number(k) })}
+                options={REMINDER_OPTIONS.map((r) => ({ key: String(r.min), label: tr(`notify.reminders.${r.min}`), testID: `def-reminder-${r.min}` }))}
+              />
             </View>
           </View>
           <SaveBar>
