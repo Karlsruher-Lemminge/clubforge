@@ -21,11 +21,12 @@ from urllib.request import urlopen
 import httpx
 import jwt
 import pytest
+from sqlalchemy import text
+
 from clubforge import db, keys
 from clubforge.config import settings
 from clubforge.plugins import anonymous, registry, tokens
 from clubforge.plugins.session import PluginUser
-from sqlalchemy import text
 
 from .conftest import API, PERSONAS, token_for
 from .test_integrations import api, deliveries, enqueue, go, one, stored_event

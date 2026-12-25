@@ -724,7 +724,7 @@ Antwort `400`:
 | 400 | `invalid_client` | `client_id` ist keine gültige Adresse | Client berichtigen |
 | 400 | `invalid_target` | `resource` passt nicht | Client berichtigen |
 | 400 | `invalid_request`, `unsupported_grant_type` | Anfrage falsch aufgebaut | Client berichtigen |
-| 429 | `temporarily_unavailable` | Zu viele Versuche | `Retry-After` abwarten |
+| 429 | `temporarily_unavailable` | Zu viele Anfragen mit unbekannten Codes oder Tokens oder mit Fehlern. Wer einen echten Code oder ein echtes Token vorlegt, wird nicht gebremst und bekommt bei beendeter Verbindung `invalid_grant` | `Retry-After` abwarten |
 | 503 | `temporarily_unavailable` | Der Verein hat Assistenten gerade ausgeschaltet; die Verbindung ruht nur | `Retry-After` abwarten, Token behalten |
 
 ## Fehler an /mcp
