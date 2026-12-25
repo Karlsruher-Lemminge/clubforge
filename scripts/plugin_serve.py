@@ -556,7 +556,7 @@ class Club:
             raise rejected("invalid_record", "; ".join(f"{path or '/'}: {why}" for path, why in issues))
 
     def places(self, wanted, data: dict) -> int:
-        """`max` einer Grenze: Zahl, Einstellung oder Feld eines Datensatzes; einer, den es nicht gibt, hat keinen Platz"""
+        """`max` einer Grenze: Zahl, Einstellung oder Feld eines Datensatzes; ohne ihn gibt es keinen Platz"""
         if isinstance(wanted, dict) and "setting" in wanted:
             wanted = self.settings.get(wanted["setting"], wanted["default"])
         elif isinstance(wanted, dict):
