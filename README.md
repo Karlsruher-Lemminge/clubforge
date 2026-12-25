@@ -71,7 +71,7 @@ Für Vorstand und Admins (Web):
   Microsoft, Authentik, Keycloak oder Zitadel, je Verein in der Verwaltung einstellbar ([Anmeldung](docs/betrieb/anmeldung.md))
 - **Google-Kalender**: Vereinstermine automatisch in Google-Kalender übertragen (optionales Modul)
 - **Integrationen von außen**: Dienstkonten mit begrenzten Tokens, Erweiterungsdaten mit festen Anzeige-Bausteinen,
-  signierte Webhooks ([docs/integrationen.md](docs/integrationen.md))
+  signierte Webhooks ([docs/api](docs/api/README.md))
 
 **Eine App, ein Image**: Jeder Verein betreibt dasselbe zentrale Image; es gibt keine vereinseigenen Builds und keine
 Plugins im Server oder in der App. Was ein Verein anders haben will, ist Konfiguration (Admin-Bereich), ein Modul im
@@ -138,8 +138,8 @@ Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere u
 | Kartenkacheln (Volume `maps-data`, `basemap-<Build>.pmtiles`, Caddy unter `/maps/`) | Karten zu Strecken und Orten, nur vom eigenen Server | [docs/betrieb/karten.md](docs/betrieb/karten.md) |
 | Anmeldung | Link per Mail, Google Workspace, weitere Anbieter, Notzugang | [docs/betrieb/anmeldung.md](docs/betrieb/anmeldung.md) |
 | Mitgliederquelle (easyVerein oder CSV) | Mitglieder abgleichen, Konten in Zitadel anlegen | [docs/betrieb/mitgliederquelle.md](docs/betrieb/mitgliederquelle.md) |
-| Zugriff für Programme | persönliche Keys und verbundene Assistenten (MCP), im Namen der Person | [docs/programme.md](docs/programme.md) |
-| Integrationen von außen | Dienstkonten, Erweiterungsdaten, Webhooks | [docs/integrationen.md](docs/integrationen.md) |
+| Zugriff für Programme | persönliche Keys und verbundene Assistenten (MCP), im Namen der Person | [docs/api](docs/api/README.md), [docs/mcp](docs/mcp/README.md) |
+| Integrationen von außen | Dienstkonten, Erweiterungsdaten, Webhooks | [docs/api/integration.md](docs/api/integration.md) |
 | Google-Kalender (Modul `gcal`) | Termine in Google-Kalender des Vereins übertragen | [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md) |
 
 ## Repo-Layout
@@ -151,7 +151,7 @@ Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere u
 | `server/` | FastAPI-API und Worker (`clubforge/`), Alembic-Migrationen, pytest-Tests (`tests/`) |
 | `packages/core/` | `@clubforge/core`: lokales Schema, Commands, Connector, IDs, Formatierung (TypeScript) |
 | `apps/mobile/` | Expo-App (Routen in `app/`, Code in `src/`), Web-Export (wird im Image gebaut) |
-| `docs/` | Betrieb für Vereine (`docs/betrieb/`), Integrationen (`docs/integrationen.md`, Beispiel in `docs/beispiele/`), Versionen (`docs/versionen.md`), Architecture Decision Records (`docs/adr/`), CI-Beschreibung (`docs/ci.md`) |
+| `docs/` | Betrieb für Vereine (`docs/betrieb/`), Schnittstellen für Programme (`docs/api/`, Beispiele in `docs/api/beispiele/` und `docs/beispiele/`), Assistenten (`docs/mcp/`), Versionen (`docs/versionen.md`), Architecture Decision Records (`docs/adr/`), CI-Beschreibung (`docs/ci.md`) |
 | `docs/spec/` | Spezifikation: Anforderungen, Architektur, Umsetzungsplan (siehe [docs/spec/README.md](docs/spec/README.md)) |
 | `site/` | Projektwebseite und Einladungsseite (statisch), `site/publish.sh` veröffentlicht sie |
 | `e2e/` | Playwright-Ende-zu-Ende-Tests |

@@ -653,8 +653,8 @@ services:
       - ../server/tests:/app/tests:ro
       # Der Contract-Test prüft die Stream-Abfragen auf die App-Sperre (test_contract.py)
       - ./powersync/sync-config.yaml:/app/sync-config.yaml:ro
-      # Tabelle der Funktionen für Programme (test_personal_api.py)
-      - ../docs/programme.md:/app/docs/programme.md:ro
+      # Doku der Schnittstellen: passt sie zum Code? (test_api_docs.py, test_api_examples.py)
+      - ../docs:/app/docs:ro
       # Werkzeug für Plugin-Entwickelnde (test_plugin_tool.py)
       - ../scripts/plugin.py:/app/scripts/plugin.py:ro
       # Provisionierungstest gegen den Zitadel des Stacks (test_member_source.py)

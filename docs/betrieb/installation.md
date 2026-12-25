@@ -140,7 +140,7 @@ Dienst `pdfrender` (ohne Netz, ohne Zugangsdaten, schreibgeschützt, eigener Ben
 | Semantische Suche | – | `./embeddings.sh` ([Suche](suche.md)) | Arbeitsspeicher: rund 550 MB beim Nachrechnen (Grenze 1 GB); Platte: Modell 130 MB, Vektoren etwa 3 KB je Inhalt |
 | Mitgliederquelle | – | in der Web-App ([Mitgliederquelle](mitgliederquelle.md)) | API-Schlüssel von easyVerein oder eine CSV-Datei; SMTP für die Einladungs-Mails |
 | Google-Kalender | – | in der Web-App ([Google-Kalender](google-kalender.md)) | Google Workspace mit einem Service Account |
-| Integrationen | – | in der Web-App ([Integrationen](../integrationen.md)) | ein eigener Dienst des Vereins außerhalb des Servers |
+| Integrationen | – | in der Web-App ([Integrationen](../api/integration.md)) | ein eigener Dienst des Vereins außerhalb des Servers |
 
 Im Testmodus (siehe [README](../../README.md#testmodus)) läuft für Anhänge VaultS3 als Dienst `s3` im selben Stack mit
 (Profil `s3`). Für den Vereinsbetrieb ist das nicht gedacht: Dateien gehören in einen Object Storage beim Anbieter, getrennt

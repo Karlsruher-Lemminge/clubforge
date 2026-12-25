@@ -1,0 +1,693 @@
+{
+  "list_groups": {
+    "title": "Beispiel, gekürzt",
+    "method": "GET",
+    "path": "/api/v1/personal/list_groups",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 200,
+    "response": {
+      "groups": [
+        {
+          "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+          "name": "Lauftreff am See",
+          "members": 2,
+          "mine": true,
+          "joining": "open",
+          "content": {
+            "description": "Lockere Runden, jedes Tempo"
+          }
+        },
+        {
+          "id": "59b09d06-62fc-597e-8949-47f67d9b3e5b",
+          "name": "Freiwasser Ausdauer",
+          "members": 16,
+          "mine": false,
+          "joining": "open",
+          "content": {
+            "description": "Freiwasser Ausdauer – fiktive Gruppe im Testverein"
+          }
+        }
+      ]
+    }
+  },
+  "create_event": {
+    "title": "Erster Aufruf: Vorschau",
+    "method": "POST",
+    "path": "/api/v1/personal/create_event",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "group_ids": [
+        "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+      ],
+      "title": "Tempotraining",
+      "start_at": "2027-01-05T18:30:00",
+      "duration_min": 90,
+      "location": "Seerundweg, Parkplatz Nord",
+      "capacity": 20
+    },
+    "status": 200,
+    "response": {
+      "done": false,
+      "preview": {
+        "summary": "Legt einen Termin am 05.01.2027, 18:30 für 2 Personen an",
+        "events": 1,
+        "people": 2,
+        "changes": [],
+        "removes": [],
+        "content": {
+          "title": "Tempotraining",
+          "text": null
+        }
+      },
+      "confirm": "sX3ZdyPynru40rAR",
+      "confirm_until": "2026-12-25T11:49:08.115487Z",
+      "id": null,
+      "event_id": null
+    }
+  },
+  "create_event#bestaetigt": {
+    "title": "Zweiter Aufruf: dieselbe Eingabe, dazu der Code",
+    "method": "POST",
+    "path": "/api/v1/personal/create_event",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "confirm": "sX3ZdyPynru40rAR",
+      "group_ids": [
+        "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+      ],
+      "title": "Tempotraining",
+      "start_at": "2027-01-05T18:30:00",
+      "duration_min": 90,
+      "location": "Seerundweg, Parkplatz Nord",
+      "capacity": 20
+    },
+    "status": 200,
+    "response": {
+      "done": true,
+      "preview": null,
+      "confirm": null,
+      "confirm_until": null,
+      "id": null,
+      "event_id": "01a2ad03-f75b-700a-9f68-2f50903fefba"
+    }
+  },
+  "create_event#fehler": {
+    "title": "Fehler: Otto darf in dieser Gruppe keine Termine anlegen",
+    "method": "POST",
+    "path": "/api/v1/personal/create_event",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "group_ids": [
+        "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+      ],
+      "title": "Eigener Lauf",
+      "start_at": "2027-01-05T18:30:00",
+      "duration_min": 60
+    },
+    "status": 403,
+    "response": {
+      "type": "about:blank#forbidden",
+      "title": "forbidden",
+      "status": 403,
+      "code": "forbidden",
+      "detail": "Du darfst hier keine Termine anlegen"
+    }
+  },
+  "list_events": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/personal/list_events?start=2027-01-05&end=2027-01-05&group_id=01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 200,
+    "response": {
+      "start": "2027-01-05",
+      "end": "2027-01-05",
+      "events": [
+        {
+          "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+          "event_id": "01a2ad03-f75b-700a-9f68-2f50903fefba",
+          "start_at": "2027-01-05T18:30:00+01:00",
+          "end_at": "2027-01-05T20:00:00+01:00",
+          "all_day": false,
+          "recurring": false,
+          "cancelled": false,
+          "audience": "groups",
+          "groups": [
+            {
+              "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+              "name": "Lauftreff am See"
+            }
+          ],
+          "going": 0,
+          "maybe": 0,
+          "waitlist": 0,
+          "guests": 0,
+          "capacity": 20,
+          "answer_until": "2027-01-05T18:30:00+01:00",
+          "my_answer": null,
+          "responsible": false,
+          "content": {
+            "title": "Tempotraining",
+            "location": "Seerundweg, Parkplatz Nord",
+            "cancel_reason": null
+          }
+        }
+      ],
+      "more": false
+    }
+  },
+  "respond_to_event": {
+    "title": "Beispiel",
+    "method": "POST",
+    "path": "/api/v1/personal/respond_to_event",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "answer": "going",
+      "request_id": "lauf-am-dienstag"
+    },
+    "status": 200,
+    "response": {
+      "answer": "going",
+      "waitlist_pos": null
+    }
+  },
+  "respond_to_event#fehler": {
+    "title": "Fehler: derselbe Schlüssel mit anderer Eingabe",
+    "method": "POST",
+    "path": "/api/v1/personal/respond_to_event",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "answer": "declined",
+      "request_id": "lauf-am-dienstag"
+    },
+    "status": 409,
+    "response": {
+      "type": "about:blank#idempotency_conflict",
+      "title": "idempotency_conflict",
+      "status": 409,
+      "code": "idempotency_conflict",
+      "detail": "Dieser Schlüssel wurde schon für eine andere Änderung verwendet"
+    }
+  },
+  "get_event": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/personal/get_event?id=58422e86-110a-5eb6-b62f-879673a318c7",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 200,
+    "response": {
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "event_id": "01a2ad03-f75b-700a-9f68-2f50903fefba",
+      "start_at": "2027-01-05T18:30:00+01:00",
+      "end_at": "2027-01-05T20:00:00+01:00",
+      "all_day": false,
+      "recurring": false,
+      "cancelled": false,
+      "audience": "groups",
+      "groups": [
+        {
+          "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+          "name": "Lauftreff am See"
+        }
+      ],
+      "going": 1,
+      "maybe": 0,
+      "waitlist": 0,
+      "guests": 0,
+      "capacity": 20,
+      "answer_until": "2027-01-05T18:30:00+01:00",
+      "my_answer": null,
+      "responsible": false,
+      "content": {
+        "title": "Tempotraining",
+        "location": "Seerundweg, Parkplatz Nord",
+        "cancel_reason": null,
+        "description": null
+      }
+    }
+  },
+  "get_event#fehler": {
+    "title": "Fehler: unbekannt, nicht sichtbar oder privat",
+    "method": "GET",
+    "path": "/api/v1/personal/get_event?id=01890000-0000-7000-8000-000000000000",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 404,
+    "response": {
+      "type": "about:blank#not_found",
+      "title": "not_found",
+      "status": 404,
+      "code": "not_found",
+      "detail": "Diesen Termin gibt es hier nicht. Private Termine stehen nur in der App."
+    }
+  },
+  "my_agenda": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/personal/my_agenda?days=14",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 200,
+    "response": {
+      "until": "2027-01-08",
+      "events": [
+        {
+          "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+          "event_id": "01a2ad03-f75b-700a-9f68-2f50903fefba",
+          "start_at": "2027-01-05T18:30:00+01:00",
+          "end_at": "2027-01-05T20:00:00+01:00",
+          "all_day": false,
+          "recurring": false,
+          "cancelled": false,
+          "audience": "groups",
+          "groups": [
+            {
+              "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+              "name": "Lauftreff am See"
+            }
+          ],
+          "going": 1,
+          "maybe": 0,
+          "waitlist": 0,
+          "guests": 0,
+          "capacity": 20,
+          "answer_until": "2027-01-05T18:30:00+01:00",
+          "my_answer": "going",
+          "responsible": false,
+          "content": {
+            "title": "Tempotraining",
+            "location": "Seerundweg, Parkplatz Nord",
+            "cancel_reason": null
+          }
+        }
+      ],
+      "unanswered": [],
+      "hidden_private": 0
+    }
+  },
+  "my_agenda#fehler": {
+    "title": "Fehler: zu viele Tage",
+    "method": "GET",
+    "path": "/api/v1/personal/my_agenda?days=61",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 422,
+    "response": {
+      "type": "about:blank#invalid_input",
+      "title": "invalid_input",
+      "status": 422,
+      "code": "invalid_input",
+      "detail": "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben."
+    }
+  },
+  "list_participants": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/personal/list_participants?id=58422e86-110a-5eb6-b62f-879673a318c7",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 200,
+    "response": {
+      "participants": [
+        {
+          "name": "Otto Beispiel",
+          "answer": "going"
+        }
+      ],
+      "unnamed": 0,
+      "guests": 0
+    }
+  },
+  "search_members": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/personal/search_members?query=Otto+Beisp",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 200,
+    "response": {
+      "members": [
+        {
+          "name": "Otto Beispiel",
+          "groups": [
+            "Lauftreff am See"
+          ]
+        }
+      ],
+      "more": false
+    }
+  },
+  "update_event": {
+    "title": "Erster Aufruf: Vorschau",
+    "method": "POST",
+    "path": "/api/v1/personal/update_event",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "location": "Seerundweg, Parkplatz Süd",
+      "duration_min": 75
+    },
+    "status": 200,
+    "response": {
+      "done": false,
+      "preview": {
+        "summary": "Ändert den Termin am 05.01.2027, 18:30 (Antworten: 1)",
+        "events": 1,
+        "people": 1,
+        "changes": [
+          "duration_min",
+          "location"
+        ],
+        "removes": [],
+        "content": {
+          "title": "Tempotraining",
+          "text": null
+        }
+      },
+      "confirm": "cDpHVWnh5mdwrp72",
+      "confirm_until": "2026-12-25T11:49:08.522941Z",
+      "id": null,
+      "event_id": null
+    }
+  },
+  "update_event#bestaetigt": {
+    "title": "Zweiter Aufruf: dieselbe Eingabe, dazu der Code",
+    "method": "POST",
+    "path": "/api/v1/personal/update_event",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "confirm": "cDpHVWnh5mdwrp72",
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "location": "Seerundweg, Parkplatz Süd",
+      "duration_min": 75
+    },
+    "status": 200,
+    "response": {
+      "done": true,
+      "preview": null,
+      "confirm": null,
+      "confirm_until": null,
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "event_id": null
+    }
+  },
+  "list_participants#fehler": {
+    "title": "Fehler: Diese Liste sehen nur Verantwortliche",
+    "method": "GET",
+    "path": "/api/v1/personal/list_participants?id=58422e86-110a-5eb6-b62f-879673a318c7",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 403,
+    "response": {
+      "type": "about:blank#participants_hidden",
+      "title": "participants_hidden",
+      "status": 403,
+      "code": "participants_hidden",
+      "detail": "Die Teilnehmerliste sehen bei diesem Termin nur Verantwortliche."
+    }
+  },
+  "cancel_occurrence": {
+    "title": "Erster Aufruf: Vorschau",
+    "method": "POST",
+    "path": "/api/v1/personal/cancel_occurrence",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "reason": "Weg gesperrt"
+    },
+    "status": 200,
+    "response": {
+      "done": false,
+      "preview": {
+        "summary": "Sagt den Termin am 05.01.2027, 18:30 für 1 Person ab",
+        "events": 1,
+        "people": 1,
+        "changes": [],
+        "removes": [],
+        "content": {
+          "title": "Tempotraining",
+          "text": null
+        }
+      },
+      "confirm": "WxABllnscqx4agg3",
+      "confirm_until": "2026-12-25T11:49:08.647995Z",
+      "id": null,
+      "event_id": null
+    }
+  },
+  "cancel_occurrence#bestaetigt": {
+    "title": "Zweiter Aufruf: dieselbe Eingabe, dazu der Code",
+    "method": "POST",
+    "path": "/api/v1/personal/cancel_occurrence",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "confirm": "WxABllnscqx4agg3",
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "reason": "Weg gesperrt"
+    },
+    "status": 200,
+    "response": {
+      "done": true,
+      "preview": null,
+      "confirm": null,
+      "confirm_until": null,
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "event_id": null
+    }
+  },
+  "cancel_occurrence#fehler": {
+    "title": "Fehler: Der Termin ist schon abgesagt",
+    "method": "POST",
+    "path": "/api/v1/personal/cancel_occurrence",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+      "reason": "Weg gesperrt"
+    },
+    "status": 409,
+    "response": {
+      "type": "about:blank#occurrence_cancelled",
+      "title": "occurrence_cancelled",
+      "status": 409,
+      "code": "occurrence_cancelled",
+      "detail": "Der Termin ist abgesagt"
+    }
+  },
+  "update_event#fehler": {
+    "title": "Fehler: Den Beginn einer ganzen Serie ändert nur die App",
+    "method": "POST",
+    "path": "/api/v1/personal/update_event",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "id": "c679595c-5813-5972-be8d-2aabe337f3db",
+      "scope": "all",
+      "start_at": "2027-01-12T19:30:00"
+    },
+    "status": 422,
+    "response": {
+      "type": "about:blank#series_time",
+      "title": "series_time",
+      "status": 422,
+      "code": "series_time",
+      "detail": "Den Beginn einer ganzen Serie änderst du in der App. Hier geht es nur für einen einzelnen Termin (scope=one)."
+    }
+  },
+  "create_news_draft": {
+    "title": "Beispiel",
+    "method": "POST",
+    "path": "/api/v1/personal/create_news_draft",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "group_ids": [
+        "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+      ],
+      "title": "Neue Startzeit",
+      "request_id": "news-startzeit",
+      "body": "Ab **März** starten wir um 18:30 Uhr."
+    },
+    "status": 200,
+    "response": {
+      "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1"
+    }
+  },
+  "publish_news": {
+    "title": "Erster Aufruf: Vorschau",
+    "method": "POST",
+    "path": "/api/v1/personal/publish_news",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1"
+    },
+    "status": 200,
+    "response": {
+      "done": false,
+      "preview": {
+        "summary": "Veröffentlicht die Neuigkeit für 1 Person",
+        "events": null,
+        "people": 1,
+        "changes": [],
+        "removes": [],
+        "content": {
+          "title": "Neue Startzeit",
+          "text": "Ab **März** starten wir um 18:30 Uhr."
+        }
+      },
+      "confirm": "HpFTLJsa9aGU0SGT",
+      "confirm_until": "2026-12-25T11:49:08.877781Z",
+      "id": null,
+      "event_id": null
+    }
+  },
+  "publish_news#bestaetigt": {
+    "title": "Zweiter Aufruf: dieselbe Eingabe, dazu der Code",
+    "method": "POST",
+    "path": "/api/v1/personal/publish_news",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "confirm": "HpFTLJsa9aGU0SGT",
+      "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1"
+    },
+    "status": 200,
+    "response": {
+      "done": true,
+      "preview": null,
+      "confirm": null,
+      "confirm_until": null,
+      "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1",
+      "event_id": null
+    }
+  },
+  "publish_news#fehler": {
+    "title": "Fehler: Der Code ist schon benutzt",
+    "method": "POST",
+    "path": "/api/v1/personal/publish_news",
+    "headers": {
+      "Authorization": "Bearer cfk_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1",
+      "confirm": "HpFTLJsa9aGU0SGT"
+    },
+    "status": 409,
+    "response": {
+      "type": "about:blank#confirmation_used",
+      "title": "confirmation_used",
+      "status": 409,
+      "code": "confirmation_used",
+      "detail": "Dieser Bestätigungscode ist schon benutzt. Prüfe, ob die Änderung angekommen ist, bevor du sie wiederholst."
+    }
+  },
+  "list_news": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/personal/list_news?limit=1",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 200,
+    "response": {
+      "news": [
+        {
+          "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1",
+          "published_at": "2026-12-25T12:44:08.894254+01:00",
+          "important": false,
+          "audience": "groups",
+          "groups": [
+            {
+              "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+              "name": "Lauftreff am See"
+            }
+          ],
+          "content": {
+            "title": "Neue Startzeit",
+            "excerpt": "Ab März starten wir um 18:30 Uhr."
+          }
+        }
+      ],
+      "more": true,
+      "hidden_blocked": 0
+    }
+  },
+  "get_news": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/personal/get_news?id=01a2ad03-fa83-7f91-a141-56dc7dcd79d1",
+    "headers": {
+      "Authorization": "Bearer cfk_…"
+    },
+    "status": 200,
+    "response": {
+      "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1",
+      "published_at": "2026-12-25T12:44:08.894254+01:00",
+      "important": false,
+      "audience": "groups",
+      "groups": [
+        {
+          "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+          "name": "Lauftreff am See"
+        }
+      ],
+      "content": {
+        "title": "Neue Startzeit",
+        "body": "Ab **März** starten wir um 18:30 Uhr."
+      }
+    }
+  }
+}

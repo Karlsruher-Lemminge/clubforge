@@ -3,7 +3,7 @@
 Fremder Code läuft nur außerhalb der Instanz und spricht über diese Schnittstellen mit ihr:
 
 - **Integrations-API** unter `/api/v1/integration` (eigene FastAPI-Anwendung mit eigener OpenAPI-Beschreibung,
-  `docs/integrationen.md`). Anmeldung mit `Authorization: Bearer cfi_…`; gespeichert ist nur der SHA-256 des Tokens.
+  `docs/api/integration.md`). Anmeldung mit `Authorization: Bearer cfi_…`; gespeichert ist nur der SHA-256 des Tokens.
   Ein Dienstkonto ist kein Mitglied: Die Mitglieder-API und ihre RLS (`cf_member()`) passen nicht, weil jede Regel dort
   von einer Person ausgeht (eigene Zusagen, eigene Rudel). Deshalb ein eigener Kontext `app.integration_id`; RLS lässt
   damit nur das Schreiben in die eigenen Namespaces zu, gelesen wird über DEFINER-Funktionen, die Recht und Rudel prüfen
@@ -270,7 +270,7 @@ def itx(i: Integration) -> Iterator[Connection]:
 
 api = FastAPI(title="Clubforge Integrations-API", version="1", docs_url="/docs", openapi_url="/openapi.json",
               description="Schnittstelle für Integrationen von außen (SPEC-plattform § 4.4). Siehe "
-                          "docs/integrationen.md.", dependencies=[Depends(require_module)])
+                          "docs/api/integration.md.", dependencies=[Depends(require_module)])
 api.add_exception_handler(Problem, problem_handler)
 
 

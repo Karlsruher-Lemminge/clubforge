@@ -1,0 +1,378 @@
+{
+  "EventCreated": {
+    "title": "Termin oder Serie angelegt",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "EventCreated",
+      "X-Clubforge-Delivery": "8392b929-71f0-5cd5-8071-033cf4e7feb5",
+      "X-Clubforge-Signature": "t=1798199050,v1=db727dc239c0ce4b7d237f4688f20cf268effa7a0fbec5f5e0e5d64b6ccdbe72"
+    },
+    "body": {
+      "id": "01a2ad03-fd12-767e-b904-c04dc312260f",
+      "data": {
+        "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6"
+      },
+      "type": "EventCreated",
+      "delivery_id": "8392b929-71f0-5cd5-8071-033cf4e7feb5",
+      "created_at": "2026-12-25T11:44:10.227018+00:00"
+    },
+    "status": 204
+  },
+  "EventUpdated": {
+    "title": "Termin oder Serie geändert",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "EventUpdated",
+      "X-Clubforge-Delivery": "5c741ccf-6a31-5387-b7ad-df5762a1303e",
+      "X-Clubforge-Signature": "t=1798199050,v1=b1922b7c44c039e26208f8180cb613c409738ceb0753c178befd2fd2737f62e8"
+    },
+    "body": {
+      "id": "01a2ad03-fd52-7c6e-8b55-389f22fd3d55",
+      "data": {
+        "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6"
+      },
+      "type": "EventUpdated",
+      "delivery_id": "5c741ccf-6a31-5387-b7ad-df5762a1303e",
+      "created_at": "2026-12-25T11:44:10.247663+00:00"
+    },
+    "status": 204
+  },
+  "OccurrenceChanged": {
+    "title": "Einzeltermin geändert",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "OccurrenceChanged",
+      "X-Clubforge-Delivery": "aae5fe90-cb14-5fea-b957-147203e47940",
+      "X-Clubforge-Signature": "t=1798199050,v1=bb869ee407e6728cb631a8fb59f8b75e636f7d2c3f772cfcae623b9532c631c8"
+    },
+    "body": {
+      "id": "01a2ad03-fd6f-7749-a9d5-b9a843653004",
+      "data": {
+        "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
+        "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+      },
+      "type": "OccurrenceChanged",
+      "delivery_id": "aae5fe90-cb14-5fea-b957-147203e47940",
+      "created_at": "2026-12-25T11:44:10.268813+00:00"
+    },
+    "status": 204
+  },
+  "OccurrenceRescheduled": {
+    "title": "Einzeltermin verschoben",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "OccurrenceRescheduled",
+      "X-Clubforge-Delivery": "3aef7959-2b7e-5aaa-82e1-9923b196abcc",
+      "X-Clubforge-Signature": "t=1798199050,v1=5d68c93f022b53ac6e446c510a7b07b3259343a4cfba68cddbbbd6690f6497f0"
+    },
+    "body": {
+      "id": "01a2ad03-fd51-7894-9c40-0e3407cdc799",
+      "data": {
+        "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
+        "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+      },
+      "type": "OccurrenceRescheduled",
+      "delivery_id": "3aef7959-2b7e-5aaa-82e1-9923b196abcc",
+      "created_at": "2026-12-25T11:44:10.285802+00:00"
+    },
+    "status": 204
+  },
+  "CommitmentChanged": {
+    "title": "Zusage, mit Person",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "CommitmentChanged",
+      "X-Clubforge-Delivery": "106e8c63-cf86-5724-95fd-dbc07bf4fb8b",
+      "X-Clubforge-Signature": "t=1798199050,v1=86edbc51e4970d7c261b61e31118d538a8402294a037c72f2a43d1fcc4845e7a"
+    },
+    "body": {
+      "id": "01a2ad03-fdae-7772-9800-3b74d5e7d373",
+      "data": {
+        "guests": 0,
+        "status": "going",
+        "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
+        "previous": null,
+        "member_id": "01a2ad03-f5f9-7ff9-a708-1906fb10859f",
+        "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+      },
+      "type": "CommitmentChanged",
+      "delivery_id": "106e8c63-cf86-5724-95fd-dbc07bf4fb8b",
+      "created_at": "2026-12-25T11:44:10.301036+00:00"
+    },
+    "status": 204
+  },
+  "CommitmentChanged#gezaehlt": {
+    "title": "Zusage bei einem Termin, dessen Teilnehmerliste nur Verantwortliche sehen",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "CommitmentChanged",
+      "X-Clubforge-Delivery": "d49c678c-f89e-5f6d-bed9-5daa27b02aeb",
+      "X-Clubforge-Signature": "t=1798199050,v1=428d143b0eef4d436bb3f8b7438220b67d8849308500298c27d5d38474179671"
+    },
+    "body": {
+      "id": "01a2ad03-fdf4-76fb-9247-575c8100bdc1",
+      "data": {
+        "counts": {
+          "going": 0,
+          "maybe": 1,
+          "guests": 0,
+          "waitlist": 0
+        },
+        "event_id": "01a2ad03-fdb9-7b68-bb96-ab377e1bfc32",
+        "occurrence_id": "87859b5d-cd84-52c4-b5a5-0b4deaa278d0"
+      },
+      "type": "CommitmentChanged",
+      "delivery_id": "d49c678c-f89e-5f6d-bed9-5daa27b02aeb",
+      "created_at": "2026-12-25T11:44:10.313902+00:00"
+    },
+    "status": 204
+  },
+  "OccurrenceCancelled": {
+    "title": "Einzeltermin abgesagt",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "OccurrenceCancelled",
+      "X-Clubforge-Delivery": "5b061418-1b59-5d7f-b4b7-ca5356cf99ba",
+      "X-Clubforge-Signature": "t=1798199050,v1=8864369723b4b3d2f8ee71614ae1e6c6fd2904b4163cd714da73a95327442c19"
+    },
+    "body": {
+      "id": "01a2ad03-fe19-7abf-be1f-6f142867e374",
+      "data": {
+        "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
+        "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+      },
+      "type": "OccurrenceCancelled",
+      "delivery_id": "5b061418-1b59-5d7f-b4b7-ca5356cf99ba",
+      "created_at": "2026-12-25T11:44:10.329646+00:00"
+    },
+    "status": 204
+  },
+  "OccurrenceUncancelled": {
+    "title": "Absage zurückgenommen",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "OccurrenceUncancelled",
+      "X-Clubforge-Delivery": "9ef85dbb-fd32-5ead-ba93-8316b8e91f69",
+      "X-Clubforge-Signature": "t=1798199050,v1=1ab5eb22476a77ed7bc9d037c39444764a4ec06f1e0aa420c8bab7fe32cdecc2"
+    },
+    "body": {
+      "id": "01a2ad03-fe33-784b-a109-e4ebaea9bc68",
+      "data": {
+        "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
+        "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+      },
+      "type": "OccurrenceUncancelled",
+      "delivery_id": "9ef85dbb-fd32-5ead-ba93-8316b8e91f69",
+      "created_at": "2026-12-25T11:44:10.345221+00:00"
+    },
+    "status": 204
+  },
+  "OccurrenceDeleted": {
+    "title": "Einzeltermin gelöscht",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "OccurrenceDeleted",
+      "X-Clubforge-Delivery": "427094e8-f86c-5de3-94b4-d9aa8d7b86dc",
+      "X-Clubforge-Signature": "t=1798199050,v1=7609cb4d260a02eaa8fc767cdfe2e0c3ab8dcce3705de83e7414e760ed1c19c2"
+    },
+    "body": {
+      "id": "01a2ad03-fe72-73d7-bf27-e8ca5812a30b",
+      "data": {
+        "event_id": "01a2ad03-fe36-7d1d-8e0b-92658a59c4b9",
+        "occurrence_id": "96029baf-d68b-53bb-a1d2-e8fbee06ce97"
+      },
+      "type": "OccurrenceDeleted",
+      "delivery_id": "427094e8-f86c-5de3-94b4-d9aa8d7b86dc",
+      "created_at": "2026-12-25T11:44:10.363086+00:00"
+    },
+    "status": 204
+  },
+  "EventDeleted": {
+    "title": "Termin oder Serie gelöscht",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "EventDeleted",
+      "X-Clubforge-Delivery": "6d701436-05c5-509f-8a01-5b09107b039c",
+      "X-Clubforge-Signature": "t=1798199050,v1=967fa6fe7d7e13db4631fd902c848a7ee761f123991bda838856d7a3c12166ce"
+    },
+    "body": {
+      "id": "01a2ad03-feab-7cc4-8c18-a7042887d291",
+      "data": {
+        "event_id": "01a2ad03-fe75-7d7c-ac62-31242df58ecd"
+      },
+      "type": "EventDeleted",
+      "delivery_id": "6d701436-05c5-509f-8a01-5b09107b039c",
+      "created_at": "2026-12-25T11:44:10.384503+00:00"
+    },
+    "status": 204
+  },
+  "NewsPublished": {
+    "title": "Neuigkeit veröffentlicht",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "NewsPublished",
+      "X-Clubforge-Delivery": "e45d2fe9-a926-5f25-a573-0e0e943dc765",
+      "X-Clubforge-Signature": "t=1798199050,v1=ead0c4c26cca7918a9cc82541b901ec8c6c9ff5ba5e4398e3cad065fe5993199"
+    },
+    "body": {
+      "id": "01a2ad03-febb-73c8-8c48-8f3b38753f8f",
+      "data": {
+        "audience": "rudel",
+        "rudel_ids": [
+          "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+        ],
+        "news_post_id": "01a2ad03-feae-7935-b087-2d5c5ba639a1"
+      },
+      "type": "NewsPublished",
+      "delivery_id": "e45d2fe9-a926-5f25-a573-0e0e943dc765",
+      "created_at": "2026-12-25T11:44:10.412693+00:00"
+    },
+    "status": 204
+  },
+  "RudelMemberJoined": {
+    "title": "Kim tritt der Gruppe bei",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "RudelMemberJoined",
+      "X-Clubforge-Delivery": "0b7442e6-a98b-55a0-bc9f-ddf309638935",
+      "X-Clubforge-Signature": "t=1798199050,v1=5f22a99ed14614581bd911681694c397bcc26adf5053678af9b0b0c787eff115"
+    },
+    "body": {
+      "id": "01a2ad03-fecd-7694-887d-862aadd8f09f",
+      "data": {
+        "rudel_id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+        "member_id": "01a2ad03-f60a-7646-bad0-244f7d6b983b"
+      },
+      "type": "RudelMemberJoined",
+      "delivery_id": "0b7442e6-a98b-55a0-bc9f-ddf309638935",
+      "created_at": "2026-12-25T11:44:10.447307+00:00"
+    },
+    "status": 204
+  },
+  "RudelMemberLeft": {
+    "title": "Kim verlässt die Gruppe",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "RudelMemberLeft",
+      "X-Clubforge-Delivery": "e458f7fb-4f6e-540e-a518-65641aebb5b2",
+      "X-Clubforge-Signature": "t=1798199050,v1=3bdc1f157e6f54a9314b2e1e939e94e8653e28a6e014429a42e57e8010471cc9"
+    },
+    "body": {
+      "id": "01a2ad03-fedb-74d3-80e1-f8f4303be0d4",
+      "data": {
+        "rudel_id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+        "member_id": "01a2ad03-f60a-7646-bad0-244f7d6b983b"
+      },
+      "type": "RudelMemberLeft",
+      "delivery_id": "e458f7fb-4f6e-540e-a518-65641aebb5b2",
+      "created_at": "2026-12-25T11:44:10.472274+00:00"
+    },
+    "status": 204
+  },
+  "RudelMemberAdded": {
+    "title": "Paula nimmt Kim auf",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "RudelMemberAdded",
+      "X-Clubforge-Delivery": "28b3bc12-25a2-553c-ada0-07e5a3ef6947",
+      "X-Clubforge-Signature": "t=1798199050,v1=23cb3cc686faaae3aee6b3c70d5f1dc7710212af250c308e22160dda77ff6680"
+    },
+    "body": {
+      "id": "01a2ad03-feef-7248-b75e-dd47b196ef4a",
+      "data": {
+        "rudel_id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+        "member_id": "01a2ad03-f60a-7646-bad0-244f7d6b983b"
+      },
+      "type": "RudelMemberAdded",
+      "delivery_id": "28b3bc12-25a2-553c-ada0-07e5a3ef6947",
+      "created_at": "2026-12-25T11:44:10.491979+00:00"
+    },
+    "status": 204
+  },
+  "ExtensionAction": {
+    "title": "Otto drückt den Knopf in der Karte",
+    "method": "POST",
+    "path": "/clubforge",
+    "headers": {
+      "Host": "werkzeug.example.org",
+      "Content-Type": "application/json",
+      "User-Agent": "clubforge-webhooks/1",
+      "X-Clubforge-Event": "ExtensionAction",
+      "X-Clubforge-Delivery": "853b372c-ff08-584d-824c-4b9e18a8de34",
+      "X-Clubforge-Signature": "t=1798199050,v1=ef4905e2eada31d6c498e45a78b7b703b1107840fb78259139dddbdbf4b9e967"
+    },
+    "body": {
+      "id": "01a2ad03-ff18-7523-8f5e-5826cc27b69f",
+      "data": {
+        "key": "heute",
+        "type": "ui.card",
+        "action": "kommt",
+        "owner_id": null,
+        "member_id": "01a2ad03-f5f9-7ff9-a708-1906fb10859f",
+        "namespace": "hallenplan",
+        "record_id": "c279f931-8efa-5de5-9dfc-a10e054305a0",
+        "owner_type": "club"
+      },
+      "type": "ExtensionAction",
+      "delivery_id": "853b372c-ff08-584d-824c-4b9e18a8de34",
+      "created_at": "2026-12-25T11:44:10.510618+00:00"
+    },
+    "status": 204
+  }
+}

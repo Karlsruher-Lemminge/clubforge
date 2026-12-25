@@ -1,5 +1,5 @@
 """Was Programme und Assistenten im Namen einer Person tun können (Entwurf 0.9 § 5). `OPERATIONS` ist die einzige
-Quelle: REST (`api.py`), später MCP und die Tabelle in `docs/programme.md` (`docs.py`) entstehen daraus.
+Quelle: REST (`api.py`), MCP (`mcp.py`) und die Doku (`api_docs.py`) entstehen daraus.
 
 - Gelesen wird im Kontext der Person, also unter RLS. Zusätzlich bleibt alles draußen, was nur an private Gruppen oder
   einzelne Personen geht, auch wenn die Person es sieht: Es gehört auch den anderen dort (`EVENT_PUBLIC`,

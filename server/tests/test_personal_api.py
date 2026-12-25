@@ -12,7 +12,7 @@ from clubforge import club_config
 from clubforge.authz import Dataset, Visibility
 from clubforge.ids import uuid7
 from clubforge.notify_model import TZ
-from clubforge.personal import RIGHTS, docs
+from clubforge.personal import RIGHTS
 from clubforge.personal.operations import MAX_ROWS, OPERATIONS, AgendaIn, my_agenda
 from clubforge.personal.principal import PER_MINUTE, Personal
 
@@ -25,7 +25,6 @@ from .test_privacy import q
 _cleanup = keys._cleanup
 _module = keys._module
 BASE = "/api/v1/personal"
-DOC = Path("/app/docs/programme.md")
 WEEK = timedelta(days=7)
 
 
@@ -545,10 +544,3 @@ def test_member_texts_are_marked_as_content():
             free = set(m["properties"]) & {"title", "body", "description", "location", "cancel_reason", "excerpt"}
             assert not free or name in ("EventContent", "EventText", "GroupContent", "NewsTeaser", "NewsText",
                                          "ChangeContent"), name
-
-
-def test_the_table_in_the_docs_is_current():
-    """Neu erzeugen: scripts/personal-docs.sh"""
-    doc = DOC.read_text(encoding="utf-8")
-    assert docs.replaced(doc) == doc
-    assert all(f"| `{o}` |" in doc for o in OPERATIONS)

@@ -1,0 +1,128 @@
+{
+  "ressource": {
+    "title": "Beschreibung der Ressource",
+    "method": "GET",
+    "path": "/.well-known/oauth-protected-resource/mcp",
+    "status": 200,
+    "response": {
+      "resource": "https://verein.example.org/mcp",
+      "authorization_servers": [
+        "https://verein.example.org"
+      ],
+      "scopes_supported": [
+        "read",
+        "write",
+        "people",
+        "publish"
+      ],
+      "bearer_methods_supported": [
+        "header"
+      ]
+    }
+  },
+  "server": {
+    "title": "Beschreibung des Anmeldeservers",
+    "method": "GET",
+    "path": "/.well-known/oauth-authorization-server",
+    "status": 200,
+    "response": {
+      "issuer": "https://verein.example.org",
+      "authorization_endpoint": "https://verein.example.org/api/v1/oauth/authorize",
+      "token_endpoint": "https://verein.example.org/api/v1/oauth/token",
+      "response_types_supported": [
+        "code"
+      ],
+      "response_modes_supported": [
+        "query"
+      ],
+      "grant_types_supported": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "code_challenge_methods_supported": [
+        "S256"
+      ],
+      "token_endpoint_auth_methods_supported": [
+        "none"
+      ],
+      "scopes_supported": [
+        "read",
+        "write",
+        "people",
+        "publish"
+      ],
+      "client_id_metadata_document_supported": true,
+      "authorization_response_iss_parameter_supported": true
+    }
+  },
+  "client": {
+    "title": "Beschreibung des Assistenten auf seinem eigenen Server",
+    "method": "GET",
+    "path": "/client.json",
+    "headers": {
+      "Host": "assistent.example.org"
+    },
+    "status": 200,
+    "response": {
+      "client_id": "https://assistent.example.org/client.json",
+      "client_name": "Testassistent",
+      "redirect_uris": [
+        "https://assistent.example.org/callback"
+      ],
+      "token_endpoint_auth_method": "none"
+    }
+  },
+  "authorize": {
+    "title": "Anmeldeseite öffnen",
+    "method": "GET",
+    "path": "/api/v1/oauth/authorize?response_type=code&client_id=https%3A%2F%2Fassistent.example.org%2Fclient.json&redirect_uri=https%3A%2F%2Fassistent.example.org%2Fcallback&state=s-1&code_challenge=7w_YNF9DSfIdPf_pRjSq646_kPr-2-o9NAl16JGghdM&code_challenge_method=S256&resource=https%3A%2F%2Fverein.example.org%2Fmcp&scope=read+write+people+publish",
+    "status": 200
+  },
+  "token": {
+    "title": "Einmal-Code gegen Token tauschen",
+    "method": "POST",
+    "path": "/api/v1/oauth/token",
+    "headers": {
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    "body": "grant_type=authorization_code&code=einmal-code&client_id=https://assistent.example.org/client.json&redirect_uri=https://assistent.example.org/callback&code_verifier=vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv&resource=https://verein.example.org/mcp",
+    "status": 200,
+    "response": {
+      "access_token": "cfo_…",
+      "token_type": "Bearer",
+      "expires_in": 3600,
+      "refresh_token": "cfr_…",
+      "scope": "read write"
+    }
+  },
+  "erneuern": {
+    "title": "Erneuern",
+    "method": "POST",
+    "path": "/api/v1/oauth/token",
+    "headers": {
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    "body": "grant_type=refresh_token&refresh_token=cfr_…&client_id=https://assistent.example.org/client.json",
+    "status": 200,
+    "response": {
+      "access_token": "cfo_…",
+      "token_type": "Bearer",
+      "expires_in": 3600,
+      "refresh_token": "cfr_…",
+      "scope": "read write"
+    }
+  },
+  "abgelehnt": {
+    "title": "Fehler: Der Code gilt nur einmal",
+    "method": "POST",
+    "path": "/api/v1/oauth/token",
+    "headers": {
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    "body": "grant_type=authorization_code&code=einmal-code&client_id=https://assistent.example.org/client.json&redirect_uri=https://assistent.example.org/callback&code_verifier=vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv&resource=https://verein.example.org/mcp",
+    "status": 400,
+    "response": {
+      "error": "invalid_grant"
+    }
+  }
+}

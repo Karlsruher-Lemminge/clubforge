@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Beispiel: Hallenbelegung als Karte auf der Startseite (docs/integrationen.md). Fiktive Daten, nur Standardbibliothek.
+"""Beispiel: Hallenbelegung als Karte auf der Startseite (docs/api/integration.md). Fiktive Daten, nur Standardbibliothek.
 
 Vorbereitung unter Verwaltung › Integrationen: Dienstkonto „Hallenbelegung“ mit dem Recht `ext:write:halle` anlegen, Token
 erzeugen. Für den Knopf zusätzlich ein Webhook-Abo auf „Knopf in einem eigenen Anzeige-Baustein gedrückt“ an die
@@ -22,7 +22,7 @@ import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-NAMESPACE = "halle"
+NAMESPACE = os.environ.get("NAMESPACE", "halle")
 
 # Fiktive Belegung; in echt käme das aus dem Buchungssystem der Halle
 BELEGUNG = [

@@ -22,7 +22,7 @@
   Teredo) zählen nicht als öffentlich, bei NAT64 zählt die eingebettete IPv4. Tests dürfen über
   `CF_WEBHOOK_EXTRA_HOSTS` einen eigenen Empfänger erlauben (nie in Produktion setzen).
 - **Signatur**: `X-Clubforge-Signature: t=<Unix-Zeit>,v1=<hex(HMAC-SHA256(Geheimnis, "<t>.<Body>"))>`, dazu
-  `X-Clubforge-Event` und `X-Clubforge-Delivery`. Prüfen: docs/integrationen.md.
+  `X-Clubforge-Event` und `X-Clubforge-Delivery`. Prüfen: docs/api/webhooks.md.
 """
 
 import hashlib

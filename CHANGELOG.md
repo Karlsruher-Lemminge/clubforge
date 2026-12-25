@@ -15,11 +15,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   und lässt sich jederzeit widerrufen; über jeden neuen kommt eine Mail. Vereins-Admins legen unter Verwaltung › Zugriff
   für Programme je Recht fest, wer das darf, und können Keys widerrufen. Am Anfang dürfen nur sie lesen. Abrufen lassen
   sich eigene Termine, Termine, Gruppen, Neuigkeiten, Teilnehmende und Mitglieder, nie etwas aus privaten Bereichen
-  ([docs/programme.md](docs/programme.md)). Mit eigenem Recht können Programme auch zu- und absagen, Termine anlegen, ändern
+  ([docs/api](docs/api/README.md)). Mit eigenem Recht können Programme auch zu- und absagen, Termine anlegen, ändern
   und absagen und Neuigkeiten entwerfen und veröffentlichen: höchstens 30 Änderungen und 60 Vorschauen pro Stunde, und was andere betrifft,
   erst nach Vorschau und Bestätigung. Jede Änderung steht mit dem Namen des Keys im Audit-Log.
 - Wer für einen neuen Key eine neue Anmeldung braucht, wird vom Anbieter nach Möglichkeit wirklich neu gefragt. Nennt der
   Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der.
+- **Dokumentation der Schnittstellen** mit echten Beispielen: [docs/api](docs/api/README.md) für eigene Programme, Dienstkonten und
+  Webhooks, [docs/mcp](docs/mcp/README.md) für Assistenten.
 - **Assistenten verbinden (MCP):** Mit einem solchen Key nutzen Assistenten wie Claude Code dieselben Funktionen unter `/mcp`. Sie
   bekommen nur angeboten, was der Key gerade darf. Vereins-Admins können Assistenten getrennt von den Keys abschalten.
 - **Assistenten ohne Key verbinden:** Claude lässt sich auch über eine Anmeldeseite verbinden. Man meldet sich beim Verein an,
