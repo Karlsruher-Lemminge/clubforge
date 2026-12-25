@@ -25,14 +25,15 @@ from urllib.request import urlopen
 import httpx
 import jwt
 import pytest
-from clubforge import db, keys
-from clubforge.config import settings
-from clubforge.plugins import anonymous, registry, tokens
-from clubforge.plugins.session import PluginUser
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import text
+
+from clubforge import db, keys
+from clubforge.config import settings
+from clubforge.plugins import anonymous, registry, tokens
+from clubforge.plugins.session import PluginUser
 
 from .conftest import API, PERSONAS, token_for
 from .test_integrations import api, deliveries, enqueue, go, one, stored_event
