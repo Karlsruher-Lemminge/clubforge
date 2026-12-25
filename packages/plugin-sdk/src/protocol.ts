@@ -7,7 +7,7 @@
  * Alles Weitere läuft nur über diesen Port. Je Rahmen gibt es genau ein Dokument: Ein zweites beendet die Brücke, sonst
  * bekäme eine Seite, zu der das Plugin selbst weiterleitet, dessen Zugang.
  *
- * Innerhalb von Version 1 kommen nur Methoden, Ereignisse, optionale Felder und Fehlercodes hinzu.
+ * Das Protokoll kann sich mit einer neuen Version von clubforge ändern. Übergehe Ereignisse und Felder, die du nicht kennst.
  */
 import { s, type Infer, type Schema } from './schema.ts';
 
