@@ -911,7 +911,7 @@ export default function Search() {
   );
 
   const field = (
-    <View style={[styles.field, { backgroundColor: t.surface, borderColor: focused ? t.text : t.dark ? t.surface : t.border }, focused && focusRing(t)]}>
+    <View style={[styles.field, { backgroundColor: t.surface, borderColor: focused ? t.text : t.border }, focused && focusRing(t)]}>
       <SearchIcon size={20} color={t.muted} strokeWidth={2} />
       <TextInput
         testID="search-input"

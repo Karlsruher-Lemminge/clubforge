@@ -94,7 +94,7 @@ async function install(page: Page, files: Files, { wide = true, role, rights = [
   const approve = card.getByRole('button', { name: 'Freigeben und aktivieren' });
   if (wide) {
     await expect(approve).toBeDisabled();
-    await card.getByRole('button', { name: 'Im ganzen Verein' }).click();
+    await card.getByRole('radio', { name: 'Im ganzen Verein' }).click();
   }
   await approve.click();
   await expect(page.getByText(`${doc.name.de} ist aktiv.`)).toBeVisible();

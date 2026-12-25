@@ -273,7 +273,7 @@ export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennza
                 <View style={[styles.icon, calm ? styles.iconCalm : { backgroundColor: t.divider }]}>
                   <Icon size={22} color={calm ? t.muted : t.text} strokeWidth={2} />
                 </View>
-                <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, gap: 4 }}>
+                <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0, gap: 4 }}>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 }}>
                     <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{targetTitle(r, tr)}</Text>
                     <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{where}</Text>
@@ -288,11 +288,11 @@ export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennza
                       <Tag key={k} tone="muted" label={`${reasonLabel(tr, k)}${n > 1 ? ` (${n})` : ''}`} />
                     ))}
                   </View>
-                </View>
-                <View style={{ alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-                  <StatusMark r={r} />
-                  {when ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('moderation.waitingFor', { since: when })}</Text> : null}
-                  <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('moderation.reportCount', { count: r.count })}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4, marginTop: 2 }}>
+                    <StatusMark r={r} />
+                    {when ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('moderation.waitingFor', { since: when })}</Text> : null}
+                    <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('moderation.reportCount', { count: r.count })}</Text>
+                  </View>
                 </View>
               </Item>
             );

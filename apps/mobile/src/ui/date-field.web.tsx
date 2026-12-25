@@ -44,7 +44,7 @@ function Input({ type, p, min, max, describedBy }: { type: 'date' | 'time'; p: T
         borderWidth: 1,
         borderStyle: 'solid',
         // wie TextField: im Dunkeln ohne sichtbaren Rahmen, Fokus im Akzent
-        borderColor: p.error ? t.danger : focused ? markInk(t) : t.dark ? t.surface : t.border,
+        borderColor: p.error ? t.danger : focused ? markInk(t) : t.border,
         backgroundColor: t.surface,
         color: t.text,
         paddingLeft: 14,

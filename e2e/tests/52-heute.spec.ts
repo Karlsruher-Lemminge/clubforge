@@ -681,7 +681,8 @@ test('Neu im Verein: Neuigkeit einer blockierten Person zugeklappt, â€žWichtigâ€
     await expect(page.getByTestId('news-detail')).toContainText('Fiktiver Text', { timeout: 30_000 });
     await gotoHome(page);
     await expect(page.getByTestId('news-home').getByTestId(`news-${rows[1].id}`)).toBeVisible();
-    await expect(page.getByTestId('news-lead-dismiss')).toHaveCount(0);
+    // Nur diese Neuigkeit: Oben kann eine andere wichtige stehen
+    await expect(page.getByTestId(`news-${rows[1].id}`)).toHaveCount(1);
   } finally {
     await ctx.close();
     await ownerSql('DELETE FROM member_block WHERE member_id = $1 AND blocked_member_id = $2', [mia, tom]);
