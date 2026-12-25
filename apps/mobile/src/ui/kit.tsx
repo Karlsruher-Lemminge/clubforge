@@ -49,7 +49,7 @@ import { useGroupTone } from '../group-tones';
 import { useI18n } from '../i18n';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus, X } from './icons';
-import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, markInk, onFill, PatchTheme, RADIUS, RAIL_RADIUS, statusColor, type Theme, useCalmPatch, useTheme } from './theme';
+import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, INPUT_RADIUS, markInk, onFill, PatchTheme, RADIUS, RAIL_RADIUS, statusColor, type Theme, useCalmPatch, useTheme } from './theme';
 import { scrollMemory } from './remember';
 
 // ------------------------------------------------------------------------------------------------- Schrift
@@ -1382,7 +1382,7 @@ const styles = StyleSheet.create({
   switch: { width: 52, height: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   switchTrack: { width: 46, height: 27, borderRadius: 14 },
   switchThumb: { position: 'absolute', top: 3, width: 21, height: 21, borderRadius: 11 },
-  input: { minHeight: 48, borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },
+  input: { minHeight: 48, borderRadius: INPUT_RADIUS, borderWidth: 1, paddingHorizontal: 14, fontSize: FS.md },
   empty: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 48, paddingHorizontal: 24 },
   card: { borderRadius: CARD_RADIUS, padding: 14, gap: 8 },
   pill: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 9, borderRadius: RADIUS, alignSelf: 'flex-start' },

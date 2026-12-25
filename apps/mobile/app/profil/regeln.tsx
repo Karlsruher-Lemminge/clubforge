@@ -11,7 +11,7 @@ import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Button, DetailScreen, Loading, Muted, Text } from '../../src/ui/kit';
 import { Panel } from '../../src/ui/profile-kit';
-import { RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function Rules() {
   const t = useTheme();
@@ -31,7 +31,7 @@ export default function Rules() {
         ) : (
           <>
             {needsAcceptance ? (
-              <View testID="rules-pending" accessibilityRole="alert" style={{ padding: 12, paddingHorizontal: 14, borderRadius: RADIUS, borderWidth: 1, borderColor: t.signal }}>
+              <View testID="rules-pending" accessibilityRole="alert" style={{ padding: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.signal }}>
                 <Text style={{ fontSize: FS.md - 1, color: t.text, lineHeight: 21 }}>
                   <Text style={{ fontWeight: '700', color: t.signal }}>{tr('profile.rules.newVersion')}</Text> {tr('profile.rules.pendingBody')}
                 </Text>

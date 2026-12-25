@@ -15,7 +15,7 @@ import { DateField, TimeField } from '../../src/ui/date-field';
 import { FS } from '../../src/ui/fonts';
 import { AdminPage } from '../../src/ui/admin';
 import { Button, Chip, ConfirmButton, Group, Section, Segmented, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
-import { RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const HOUR = 3_600_000;
 
@@ -231,5 +231,5 @@ const styles = StyleSheet.create({
   column: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 24 },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS },
+  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS },
 });

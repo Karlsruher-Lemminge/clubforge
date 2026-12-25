@@ -12,7 +12,7 @@ import { DateField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Check, ChevronDown, ChevronUp, X } from './icons';
 import { IconButton, Text, TextField } from './kit';
-import { choiceLook, focusRing, markInk, PatchTheme, RADIUS, type Theme, useSectionSurface, useTheme } from './theme';
+import { CARD_RADIUS, choiceLook, focusRing, INPUT_RADIUS, markInk, PatchTheme, type Theme, useSectionSurface, useTheme } from './theme';
 
 /** Personen aus der lokalen Datenbank; als Schnittstelle, damit die Bausteine ohne Sitzung laufen. */
 export interface MemberLookup {
@@ -188,7 +188,7 @@ function ChoiceField({
             onPress={() => pick(o.value)}
             style={(s) => [
               { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
-              collapsed ? { borderBottomWidth: 1, borderColor: t.divider } : [{ paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderRadius: RADIUS }, look.box, error && !on ? { borderColor: t.danger } : null],
+              collapsed ? { borderBottomWidth: 1, borderColor: t.divider } : [{ paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderRadius: CARD_RADIUS }, look.box, error && !on ? { borderColor: t.danger } : null],
               pressed(t)(s),
             ]}
           >
@@ -215,7 +215,7 @@ function ChoiceField({
               {...({ 'aria-describedby': noteId } as object)}
               onPress={() => setOpen((o) => !o)}
               style={(s) => [
-                { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderRadius: RADIUS, backgroundColor: t.surface },
+                { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderRadius: CARD_RADIUS, backgroundColor: t.surface },
                 { borderColor: error ? t.danger : open ? markInk(t) : t.dark ? t.surface : t.border },
                 pressed(t)(s),
               ]}
@@ -272,7 +272,7 @@ function MemberField({ label, help, error, value, onChange, members, testID }: {
     return (
       <Labelled label={label} help={help} error={error} testID={testID}>
         {() => (
-          <View ref={box} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingLeft: 14, borderWidth: 1, borderRadius: RADIUS, borderColor: error ? t.danger : t.border, backgroundColor: t.surface }}>
+          <View ref={box} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingLeft: 14, borderWidth: 1, borderRadius: INPUT_RADIUS, borderColor: error ? t.danger : t.border, backgroundColor: t.surface }}>
             <Text testID={`${testID}-selected`} accessibilityLabel={tr('pluginBlocks.member.selected', { name: name ?? '' })} style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>
               {name ?? tr('common.loading')}
             </Text>

@@ -42,7 +42,7 @@ import {
 import { Avatar, Button, Loading, Screen, ScreenHeader, Text } from '../src/ui/kit';
 import { LanguageSwitch } from '../src/ui/language';
 import { ChoiceGrid, MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
-import { RADIUS, useTheme } from '../src/ui/theme';
+import { CARD_RADIUS, RADIUS, useTheme } from '../src/ui/theme';
 
 const Eye = L.Eye as unknown as IconType;
 const CircleHelp = L.CircleHelp as unknown as IconType;
@@ -219,7 +219,7 @@ function ClubBlock() {
       <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
         {tr('profile.clubSection')}
       </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider }}>
         <View style={{ width: 40, height: 40, borderRadius: RADIUS, backgroundColor: t.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           {brand.logo ? (
             <LogoImage uri={brand.logo} size={34} />

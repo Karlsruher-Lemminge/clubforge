@@ -14,7 +14,7 @@ import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { ChevronLeft, ChevronRight, type IconType, X } from './icons';
 import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, ListRow, Text, TextInput } from './kit';
-import { FONT, focusRing, RADIUS, useTheme } from './theme';
+import { focusRing, FONT, INPUT_RADIUS, RADIUS, useTheme } from './theme';
 
 /** Ein Filter in der Leiste; `value` gesetzt = gefüllt, mit eigenem Knopf zum Entfernen. */
 export function FilterChip({ icon: Icon, label, value, onPress, onClear, testID }: { icon: IconType; label: string; value?: string | null; onPress: () => void; onClear: () => void; testID: string }) {
@@ -223,5 +223,5 @@ const styles = StyleSheet.create({
   sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '90%' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, minHeight: 44, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: 14, fontSize: FS.lg },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 14, fontSize: FS.lg },
 });

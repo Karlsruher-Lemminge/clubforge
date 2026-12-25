@@ -31,7 +31,7 @@ import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { Check, Flag, Shield, X } from './icons';
 import { Button, IconButton, KEYBOARD_SCROLL, SwitchRow, Text, TextField } from './kit';
-import { focusRing, FONT, RADIUS, statusFill, type Theme, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, FONT, RADIUS, statusFill, type Theme, useTheme } from './theme';
 
 export interface ReportTarget {
   type: ReportTargetType;
@@ -344,13 +344,13 @@ const styles = {
     handleWrap: { alignItems: 'center', paddingTop: 8 },
     handle: { width: 40, height: 4, borderRadius: 2 },
     head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16, paddingRight: 8, paddingVertical: 4 },
-    target: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
-    reason: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1 },
+    target: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
+    reason: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
     radio: { width: 20, height: 20, borderRadius: 10 },
-    blockCard: { borderRadius: RADIUS, overflow: 'hidden' },
+    blockCard: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
     footer: { gap: 4, borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
     okBox: { width: 64, height: 64, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
-    prompt: { gap: 12, maxWidth: 720, padding: 14, borderRadius: RADIUS, borderWidth: 1 },
+    prompt: { gap: 12, maxWidth: 720, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1 },
   }),
   lead: (t: Theme) => ({ fontSize: FS.md, lineHeight: 22, color: t.text }),
 };

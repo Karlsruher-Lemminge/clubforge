@@ -16,7 +16,7 @@ import { useSession } from '../session';
 import { FS, MONO } from './fonts';
 import { ChevronDown } from './icons';
 import { Button, Chip, ConfirmButton, EmptyState, Section, StatusPill, Tag, Text, TextField } from './kit';
-import { RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, useTheme } from './theme';
 
 interface TokenInfo {
   id: string;
@@ -537,17 +537,17 @@ function AccountCard({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  secret: { padding: 16, borderRadius: RADIUS, borderWidth: 2, gap: 10 },
-  code: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
-  card: { borderRadius: RADIUS, overflow: 'hidden' },
+  secret: { padding: 16, borderRadius: CARD_RADIUS, borderWidth: 2, gap: 10 },
+  code: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
+  card: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
   cardHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
   cardBody: { borderTopWidth: 1, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16, gap: 18 },
-  inner: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS },
-  dashed: { padding: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS, gap: 10 },
+  inner: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS },
+  dashed: { padding: 12, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS, gap: 10 },
   footer: { borderTopWidth: 1, paddingTop: 12 },
-  box: { padding: 16, borderWidth: 1, borderRadius: RADIUS, maxWidth: 760 },
-  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS },
-  table: { borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
+  box: { padding: 16, borderWidth: 1, borderRadius: CARD_RADIUS, maxWidth: 760 },
+  item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS },
+  table: { borderWidth: 1, borderRadius: CARD_RADIUS, overflow: 'hidden' },
   tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
   colMain: { flex: 3, minWidth: 0 },
   colWhen: { flex: 2, minWidth: 0 },

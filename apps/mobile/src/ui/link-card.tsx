@@ -10,7 +10,7 @@ import { useLinkImage } from '../attachment-context';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { Text } from './kit';
-import { focusRing, RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, useTheme } from './theme';
 import { PlayBadge } from './video';
 
 /**
@@ -37,7 +37,7 @@ export function LinkCard({ messageId, preview: p }: { messageId: string; preview
       accessibilityLabel={tr('chat.message.openPreview', { title: p.title, domain: p.domain })}
       {...linkProps(p.url)}
       style={({ pressed, ...st }) => [
-        { width: 280, maxWidth: '100%', borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider, backgroundColor: t.surface2, overflow: 'hidden' },
+        { width: 280, maxWidth: '100%', borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider, backgroundColor: t.surface2, overflow: 'hidden' },
         (st as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.85 },
       ]}

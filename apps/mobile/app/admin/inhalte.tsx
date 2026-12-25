@@ -12,7 +12,7 @@ import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Section, Text, TextField } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
-import { FONT, RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, FONT, useTheme } from '../../src/ui/theme';
 
 export default function AdminContent() {
   const t = useTheme();
@@ -186,9 +186,9 @@ export default function AdminContent() {
 
 const styles = StyleSheet.create({
   split: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'stretch' },
-  pick: { minHeight: 52, paddingVertical: 6, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, justifyContent: 'center', gap: 2 },
-  editor: { flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0, padding: 16, borderRadius: RADIUS, gap: 10 },
-  preview: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, padding: 16, borderRadius: RADIUS, borderWidth: 1, gap: 8 },
-  link: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: RADIUS },
-  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS },
+  pick: { minHeight: 52, paddingVertical: 6, paddingHorizontal: 12, borderRadius: CARD_RADIUS, borderWidth: 1, justifyContent: 'center', gap: 2 },
+  editor: { flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0, padding: 16, borderRadius: CARD_RADIUS, gap: 10 },
+  preview: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, padding: 16, borderRadius: CARD_RADIUS, borderWidth: 1, gap: 8 },
+  link: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: CARD_RADIUS },
+  empty: { padding: 20, borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS },
 });

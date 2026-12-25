@@ -12,7 +12,7 @@ import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, SaveBar, TableHead, useAdminAction, useAdminWide } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { Button, Chip, Section, Switch, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
-import { RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 const DEADLINE_MIN = [null, 60, 180, 1440] as const;
 const CHANNELS: NotificationChannel[] = ['push', 'mail', 'bell'];
@@ -56,7 +56,7 @@ export default function AdminDefaults() {
   };
 
   const wide = useAdminWide(820);
-  const panel = { borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
+  const panel = { borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider } as const;
   const groups = [...new Set(rows.map((r) => r.group))];
   const changed = Object.values(rules).reduce((n, c) => n + Object.keys(c).length, 0);
   const chLabel = (ch: NotificationChannel) => tr(`notify.channel.${ch}`);

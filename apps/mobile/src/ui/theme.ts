@@ -68,6 +68,7 @@ export { buildTheme, type Theme };
 export const RADIUS = 6;
 /** Eigene Rundungen je Art (Umbau 0.8.3): Karten und Gruppen, Aktionen, gemeinsame Schiene von Auswahl und Antwort. */
 export const CARD_RADIUS = 12;
+export const INPUT_RADIUS = 10;
 export const ACTION_RADIUS = 13;
 export const RAIL_RADIUS = 14;
 

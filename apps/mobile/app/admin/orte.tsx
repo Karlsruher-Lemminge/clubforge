@@ -13,7 +13,7 @@ import { AdminPage, Hint, TableHead, useAdminAction, useAdminWide } from '../../
 import { FS } from '../../src/ui/fonts';
 import { Plus } from '../../src/ui/icons';
 import { Button, ConfirmButton, EmptyState, Segmented, Tag, Text, TextField } from '../../src/ui/kit';
-import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
+import { CARD_RADIUS, focusRing, useTheme } from '../../src/ui/theme';
 
 interface Place {
   id: string;
@@ -65,7 +65,7 @@ export default function AdminPlaces() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
         <View style={{ flexGrow: 3, flexBasis: 380, minWidth: 0 }}>
           {shown.length ? (
-            <View style={{ borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
+            <View style={{ borderRadius: CARD_RADIUS, overflow: 'hidden', backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider }}>
               {wide ? <TableHead cols={[{ label: tr('admin.places.colName') }, { label: tr('admin.places.colMap'), width: 150 }]} /> : null}
               {shown.map((p, i) => (
                 <Pressable
@@ -98,7 +98,7 @@ export default function AdminPlaces() {
           )}
         </View>
         {draft ? (
-          <View testID="place-edit" style={{ flexGrow: 2, flexBasis: 300, minWidth: 0, gap: 12, padding: 16, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: t.text }}>
+          <View testID="place-edit" style={{ flexGrow: 2, flexBasis: 300, minWidth: 0, gap: 12, padding: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: t.text }}>
             <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
               {draft.fresh ? tr('admin.places.newTitle') : tr('admin.places.editTitle')}
             </Text>

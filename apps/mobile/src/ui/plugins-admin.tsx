@@ -40,7 +40,7 @@ import { FS } from './fonts';
 import { ChevronDown, Plus, TriangleAlert } from './icons';
 import { SecretBox, whenText } from './integrations-admin';
 import { Button, Chip, ConfirmButton, EmptyState, Section, SwitchRow, Tag, Text, TextField } from './kit';
-import { RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, useTheme } from './theme';
 
 const BASE = '/api/v1/admin/plugins';
 
@@ -709,11 +709,11 @@ function PublicSwitch({ p, busy, onChange }: { p: AdminPlugin; busy: boolean; on
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  forward: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1 },
-  card: { borderRadius: RADIUS, overflow: 'hidden' },
+  forward: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
+  card: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
   body: { borderTopWidth: 1, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 16, gap: 18 },
-  box: { borderWidth: 1, borderRadius: RADIUS, padding: 14, gap: 14 },
+  box: { borderWidth: 1, borderRadius: CARD_RADIUS, padding: 14, gap: 14 },
   fold: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   footer: { borderTopWidth: 1, paddingTop: 12, gap: 12 },
 });

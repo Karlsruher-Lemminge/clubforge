@@ -11,7 +11,7 @@ import { FS } from './fonts';
 import { Check, ChevronRight, type IconType } from './icons';
 import { Text } from './kit';
 import { ChoiceLine } from './select-line';
-import { focusRing, RADIUS, useChoiceLook, useSectionSurface, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useChoiceLook, useSectionSurface, useTheme } from './theme';
 
 type PressState = { pressed: boolean; focused?: boolean };
 
@@ -168,7 +168,7 @@ export function ChoiceGrid<K extends string>({
 const styles = StyleSheet.create({
   tile: { borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1 },
-  panel: { borderRadius: RADIUS, padding: 16, gap: 12 },
+  panel: { borderRadius: CARD_RADIUS, padding: 16, gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   choice: {
     flexGrow: 1,
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 8,
     paddingVertical: 6,
-    borderRadius: RADIUS,
+    borderRadius: INPUT_RADIUS,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

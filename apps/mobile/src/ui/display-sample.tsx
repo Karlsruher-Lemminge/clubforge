@@ -12,7 +12,7 @@ import { CalmDayHead, CalmLine, CalmMark } from './calm';
 import { dayParts } from './dates';
 import { FAMILY, FS } from './fonts';
 import { Text } from './kit';
-import { accentText, focusRing, FONT, RADIUS, useTheme } from './theme';
+import { accentText, ACTION_RADIUS, CARD_RADIUS, focusRing, FONT, useTheme } from './theme';
 
 export function DisplaySample({ testID }: { testID?: string }) {
   const t = useTheme();
@@ -24,7 +24,7 @@ export function DisplaySample({ testID }: { testID?: string }) {
   if (calm) {
     const { day, weekday } = dayParts(new Date().toISOString(), dateLocale(locale));
     return (
-      <View testID={testID} style={{ gap: 10, padding: 14, borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider, backgroundColor: t.bg }}>
+      <View testID={testID} style={{ gap: 10, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider, backgroundColor: t.bg }}>
         <CalmDayHead day={day} line1={tr('calendar.today')} line2={weekday} today />
         <View style={{ gap: 6 }}>
           {/* Zwei beliebige Gruppenfarben: Gruppen haben eigene Farben, unabhängig von der Marke */}
@@ -41,7 +41,7 @@ export function DisplaySample({ testID }: { testID?: string }) {
     );
   }
   return (
-    <View testID={testID} style={{ borderRadius: RADIUS, overflow: 'hidden', borderWidth: 1, borderColor: t.divider, backgroundColor: t.bg }}>
+    <View testID={testID} style={{ borderRadius: CARD_RADIUS, overflow: 'hidden', borderWidth: 1, borderColor: t.divider, backgroundColor: t.bg }}>
       <View style={{ paddingVertical: 8, paddingHorizontal: 14, borderTopWidth: 4, borderTopColor: accentText(t), borderBottomWidth: 1, borderBottomColor: t.divider }}>
         <Text style={[FONT.title, { fontSize: 20, lineHeight: 22, color: t.text }]}>{tr('nav.calendar')}</Text>
       </View>
@@ -56,17 +56,17 @@ export function DisplaySample({ testID }: { testID?: string }) {
           </Text>
         </View>
         {readable ? null : (
-          <View style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: RADIUS, backgroundColor: t.primary, justifyContent: 'center' }}>
+          <View style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: ACTION_RADIUS, backgroundColor: t.primary, justifyContent: 'center' }}>
             <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.onPrimary }}>{going}</Text>
           </View>
         )}
       </View>
       {readable ? (
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 16 }}>
-          <View style={{ flex: 1, minHeight: 60, borderRadius: RADIUS, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ flex: 1, minHeight: 60, borderRadius: ACTION_RADIUS, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.onPrimary }}>{going}</Text>
           </View>
-          <View style={{ flex: 1, minHeight: 60, borderRadius: RADIUS, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ flex: 1, minHeight: 60, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.border, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{declined}</Text>
           </View>
         </View>
@@ -99,7 +99,7 @@ export function OptionCard({ label, desc, selected, onPress, testID }: { label: 
             minHeight: 56,
             paddingVertical: 10,
             paddingHorizontal: 14,
-            borderRadius: RADIUS,
+            borderRadius: CARD_RADIUS,
             borderWidth: 1,
             backgroundColor: selected ? t.surface2 : t.surface,
             borderColor: selected ? ring : t.dark ? 'transparent' : t.divider,

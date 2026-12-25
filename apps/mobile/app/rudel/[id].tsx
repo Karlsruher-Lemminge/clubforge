@@ -60,7 +60,7 @@ import { ImageApprovals } from '../../src/ui/image-approvals';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
-import { accentText, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, CARD_RADIUS, focusRing, FONT, RADIUS, useTheme } from '../../src/ui/theme';
 
 type Tab = 'kanal' | 'themen' | 'mitglieder' | 'info';
 type Tr = ReturnType<typeof useI18n>['t'];
@@ -248,7 +248,7 @@ function SwitchCard({ title, help, value, onPress, testID }: { title: string; he
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
       style={(s) => [
-        { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider },
+        { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider },
         (s as { focused?: boolean }).focused && focusRing(t),
         s.pressed && { opacity: 0.8 },
       ]}
@@ -291,7 +291,7 @@ function TopicsTab({ rudel, archived }: { rudel: RudelRow; archived: boolean }) 
         {!archived ? <Button testID="topic-new" kind="secondary" label={T.new} active={open} onPress={() => setOpen(!open)} /> : null}
       </View>
       {open ? (
-        <View testID="topic-form" style={{ gap: 10, padding: 12, borderRadius: RADIUS, borderWidth: 1, borderColor: t.text }}>
+        <View testID="topic-form" style={{ gap: 10, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.text }}>
           <TextField testID="topic-subject" label={tr('rudel.topics.subject')} value={subject} onChangeText={setSubject} maxLength={120} />
           <SwitchRow testID="topic-admins-only" label={tr('rudel.topics.adminsOnly')} value={adminsOnly} onChange={setAdminsOnly} />
           <Button testID="topic-create" label={tr('rudel.create', { one: T.one })} disabled={!subject.trim()} onPress={() => void create()} />
@@ -469,7 +469,7 @@ function PreviewSetting({ rudel }: { rudel: RudelRow }) {
           {fmtTerms(tr('rudel.preview.private'), g)}
         </Text>
       ) : (
-        <View style={{ borderRadius: RADIUS, borderWidth: 1, borderColor: t.border }}>
+        <View style={{ borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.border }}>
           <SwitchRow
             testID="preview-setting-toggle"
             label={tr('rudel.preview.toggle', { events: E.other, members: M.other })}
