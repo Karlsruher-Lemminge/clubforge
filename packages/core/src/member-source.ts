@@ -158,9 +158,11 @@ export function runSummary(s: SyncStats, locale: Locale = 'de'): string {
 }
 
 /** Kurzstand für die Admin-Übersicht: Quelle, letzter übernommener Abgleich (Probeläufe zählen nicht), offene Konflikte. */
-export function sourceStatus(s: Pick<SourceState, 'kind' | 'enabled' | 'runs' | 'open_conflicts'>, locale: Locale = 'de'): string {
+export function sourceStatus(s: Pick<SourceState, 'kind' | 'enabled' | 'config' | 'runs' | 'open_conflicts'>, locale: Locale = 'de'): string {
   if (s.kind === 'none') return translate(locale, 'admin.home.sourceNone');
-  const parts = [translate(locale, s.kind === 'csv' ? 'admin.home.sourceCsv' : s.enabled ? 'admin.home.sourceEasyOn' : 'admin.home.sourceEasyOff')];
+  // Ohne Angabe gilt der Standard des Servers (`SourceConfig.interval_hours`)
+  const interval = translate(locale, `admin.ms.interval${s.config.interval_hours ?? 24}`);
+  const parts = [translate(locale, s.kind === 'csv' ? 'admin.home.sourceCsv' : s.enabled ? 'admin.home.sourceEasyOn' : 'admin.home.sourceEasyOff', { interval })];
   const last = s.runs.find((r) => !r.dry_run && r.status !== 'queued' && r.status !== 'running');
   const at = last && (last.finished_at ?? last.created_at);
   if (!last || !at) parts.push(translate(locale, 'admin.home.sourceNoRun'));

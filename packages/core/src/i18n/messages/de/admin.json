@@ -93,7 +93,7 @@
     "sourceSub": "Abgleich mit easyVerein oder CSV, Probelauf, Bericht und Konflikte",
     "sourceNone": "Nicht eingerichtet: Mitglieder werden von Hand angelegt",
     "sourceCsv": "CSV-Datei",
-    "sourceEasyOn": "easyVerein, stündlich",
+    "sourceEasyOn": "easyVerein, {interval}",
     "sourceEasyOff": "easyVerein, nicht eingeschaltet",
     "sourceNoRun": "noch kein Abgleich",
     "sourceWhen": "letzter Abgleich {day}, {time} Uhr",
@@ -1011,7 +1011,7 @@
       "setup": "Einrichten",
       "dry": "Probelauf",
       "apply": "Übernehmen",
-      "hourly": "Stündlich"
+      "hourly": "Regelmäßig"
     },
     "statLabel": {
       "new": "neu",
@@ -1052,7 +1052,7 @@
     "csvHelp": "Spalten: externe_id; vorname; nachname; status; eintrittsjahr; email; email_2; abteilungen (mit | getrennt)",
     "dry": "Probelauf",
     "apply": "Probelauf vom {when} übernehmen",
-    "hourly": "Stündlich abgleichen",
+    "hourly": "Regelmäßig abgleichen",
     "hourlyOn": "Läuft im Hintergrund; Konflikte und Fehler melden sich in der Glocke.",
     "hourlyOff": "Erst nach einem erfolgreichen Probelauf mit dieser Konfiguration.",
     "syncNow": "Jetzt abgleichen",
@@ -1068,7 +1068,7 @@
     "runs": "Letzte Läufe",
     "runTitle": {
       "dry": "Probelauf · {when}",
-      "scheduled": "Abgleich (stündlich) · {when}",
+      "scheduled": "Abgleich (automatisch) · {when}",
       "manual": "Abgleich · {when}"
     },
     "conflicts": "Konflikte",

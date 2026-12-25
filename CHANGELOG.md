@@ -60,6 +60,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Die Zeile „Plugins“ steht jetzt am Ende der Einstellungen, das Kalender-Abo ganz unten; beide verschieben nichts mehr.
 - **Abmelden** funktioniert auch, wenn die Datenbank auf dem Gerät nicht mehr antwortet. Die App fragt dann nach, weil sie
   nicht weiß, ob noch etwas zu senden ist.
+- **Mitgliederquelle:** Die Übersicht der Verwaltung nennt den eingestellten Takt. Bisher stand dort immer „stündlich“, auch bei
+  täglichem Abgleich.
 - **OpenTofu-Vorlagen** (Hetzner, AWS, Google Cloud): `login_host` ist nur noch mit Zitadel nötig. Bisher war die Angabe Pflicht,
   und leer legte die Vorlage für Hetzner mit `dns_zone` einen DNS-Eintrag ohne Namen an.
 - **Kalender-Abo:** Ganztägige Termine stehen im abonnierten Kalender als ganze Tage, bisher als Termin mit Uhrzeit.

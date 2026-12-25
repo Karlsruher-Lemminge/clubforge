@@ -93,7 +93,7 @@
     "sourceSub": "Sync with easyVerein or CSV, dry run, report, and conflicts",
     "sourceNone": "Not set up: members are added by hand",
     "sourceCsv": "CSV file",
-    "sourceEasyOn": "easyVerein, hourly",
+    "sourceEasyOn": "easyVerein, {interval}",
     "sourceEasyOff": "easyVerein, not turned on",
     "sourceNoRun": "no sync yet",
     "sourceWhen": "last sync {day}, {time}",
@@ -1011,7 +1011,7 @@
       "setup": "Set up",
       "dry": "Dry run",
       "apply": "Apply",
-      "hourly": "Hourly"
+      "hourly": "Regularly"
     },
     "statLabel": {
       "new": "new",
@@ -1052,7 +1052,7 @@
     "csvHelp": "Columns: externe_id; vorname; nachname; status; eintrittsjahr; email; email_2; abteilungen (separated by |)",
     "dry": "Dry run",
     "apply": "Apply dry run from {when}",
-    "hourly": "Sync hourly",
+    "hourly": "Sync regularly",
     "hourlyOn": "Runs in the background; conflicts and errors show up in the bell.",
     "hourlyOff": "Only after a successful dry run with this configuration.",
     "syncNow": "Sync now",
@@ -1068,7 +1068,7 @@
     "runs": "Recent runs",
     "runTitle": {
       "dry": "Dry run · {when}",
-      "scheduled": "Sync (hourly) · {when}",
+      "scheduled": "Sync (automatic) · {when}",
       "manual": "Sync · {when}"
     },
     "conflicts": "Conflicts",
