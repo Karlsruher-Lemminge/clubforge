@@ -81,5 +81,6 @@ try {
 
 - `events:read` erteilt der Vereins-Admin bei der Freigabe. Die einzelne Person muss dafür nicht zustimmen.
 - Jede Person sieht nur Termine, die sie auch in clubforge sieht. Private Termine und Termine nur an private Gruppen fehlen immer.
+- Speichere die Liste nicht in einer Sammlung, die alle lesen: Darin stünden auch Termine, die nur manche sehen dürfen ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - `from` und `to` brauchen eine Zeitzone, wie sie `toISOString()` liefert, und liegen höchstens 400 Tage auseinander.
 - `id` gehört zum einzelnen Tag, `event_id` zur ganzen Serie.

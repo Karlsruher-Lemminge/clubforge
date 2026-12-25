@@ -3,12 +3,16 @@ Dienste laufen gegen ihn. Die Seiten selbst bedient `e2e/tests/62-plugin-vorlage
 
 In einem Rezept trägt jeder Codeblock, der eine Datei ist, deren Namen hinter der Sprache (```json formular.json)."""
 
+import base64
 import hashlib
 import hmac
 import importlib
 import json
 import os
 import re
+import smtplib
+import socket
+import ssl
 import subprocess
 import sys
 import threading
@@ -21,12 +25,14 @@ from urllib.request import urlopen
 import httpx
 import jwt
 import pytest
-from sqlalchemy import text
-
 from clubforge import db, keys
 from clubforge.config import settings
 from clubforge.plugins import anonymous, registry, tokens
 from clubforge.plugins.session import PluginUser
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from sqlalchemy import text
 
 from .conftest import API, PERSONAS, token_for
 from .test_integrations import api, deliveries, enqueue, go, one, stored_event
@@ -209,7 +215,8 @@ def test_dienst_prueft_plugin_token(client, owner, slug, service, monkeypatch): 
     assert check(signed(good, kid="unbekannt"), slug) is None
     symmetric = jwt.encode(good, "geheim" * 8, algorithm="HS256", headers={"kid": keys.signing_key()[1]})
     assert check(symmetric, slug) is None
-    for junk in ("", "a.b.c", "x", token + ".x", "é.é.é", f"W10.{payload}.{signature}"):
+    for junk in ("", "a.b.c", "x", token + ".x", "é.é.é", f"W10.{payload}.{signature}", f"{head}.{payload}.AA",
+                 base64.urlsafe_b64encode(b"[" * 40_000).decode() + ".a.b"):
         assert check(junk, slug) is None, junk
     # Zugang ohne Person
     access = anonymous.issue(slug)[0]
@@ -232,6 +239,74 @@ def test_dienst_schreibt_karte(client, owner, slug, service, monkeypatch):  # no
     ok(call(client, "PUT", f"/{slug}/settings", json={"values": {"tage": 365}}))
     service.dienst.write_card()
     assert one(owner, "SELECT data FROM extension_record WHERE namespace = :s", s=slug).data["items"]
+
+
+def test_karte_zeigt_nur_termine_fuer_alle(client, owner, slug, service, monkeypatch):  # noqa: F811
+    """`/events` nennt auch Termine einzelner Gruppen; auf der Karte am Verein läsen sie alle"""
+    use(monkeypatch, service, install(client, slug, folder(SERVICE / "paket")), slug)
+    cf = service.clubforge_api
+    now = datetime.now(UTC)
+    found = cf.api("GET", "/events?" + str(httpx.QueryParams({"from": now.isoformat(),
+                                                              "to": (now + timedelta(days=14)).isoformat()})))
+    some = found["occurrences"]
+    assert any(o["rudel_ids"] for o in some), "Der Seed hat Termine einzelner Gruppen"
+    mine = {o["id"]: f"{o['id']} {bool(o['rudel_ids'])}" for o in some}
+    real = cf.api
+
+    def named(method, path, body=None):  # eindeutige Titel, sonst sagt die Karte nicht, welcher Termin es ist
+        answer = real(method, path, body)
+        for o in answer.get("occurrences", []):
+            o["title"] = mine.get(o["id"], o["title"])
+        return answer
+
+    monkeypatch.setattr(cf, "api", named)
+    service.dienst.write_card()
+    data = one(owner, "SELECT data FROM extension_record WHERE namespace = :s", s=slug).data
+    shown = {i["label"].split()[0] for i in data.get("items", [])}
+    club = set(one(owner, """SELECT array_agg(o.id::text) AS ids FROM occurrence o JOIN event e ON e.id = o.event_id
+                             WHERE e.visibility = 'club'""").ids)
+    assert shown <= club
+    assert len(shown) == min(5, sum(o["id"] in club and not o["cancelled_at"] for o in some))
+
+
+def test_dienst_haelt_kaputte_anfragen_aus(service, running, monkeypatch, capfd):
+    """Halb, zu groß, unlesbar: eine Absage, nichts gespeichert, kein Absturz"""
+    monkeypatch.setattr(service.clubforge_api, "SECRET", "whsec_test")
+    monkeypatch.setattr(service.dienst.cf, "person", lambda token, _: {"sub": "p"} if token == "gut" else None)
+    url = running(service.dienst.Handler)
+    port = int(url.rsplit(":", 1)[1])
+
+    def raw(head: str, body: bytes = b"") -> bytes:
+        """Schickt die Bytes und schließt danach die eigene Richtung, wie eine abgerissene Verbindung"""
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+            s.sendall(head.replace("\n", "\r\n").encode() + b"\r\n\r\n" + body)
+            s.shutdown(socket.SHUT_WR)
+            return b"".join(iter(lambda: s.recv(4096), b""))
+
+    good = "Authorization: Bearer gut"
+    put = f"PUT /zettel HTTP/1.1\n{good}\nContent-Length: "
+    whole = json.dumps({"text": "x"}).encode()
+    assert b" 200 " in raw(f"{put}{len(whole)}", whole)
+    for length, body in ((len(whole) + 5, whole), (len(whole), whole[:4]), (100_001, b""), ("9" * 5000, b""), (-1, b""),
+                         ("x", b""), (6, b"\xff\xfe{}{}"), (90_000, b"[" * 90_000), (17, b'{"text":"\\ud800"}')):
+        assert b" 422 " in raw(f"{put}{length}", body), (length, body[:20])
+    assert b" 422 " in raw(f"PUT /zettel HTTP/1.1\n{good}")
+    assert httpx.get(f"{url}/zettel", headers={"Authorization": "Bearer gut"}).json() == {"text": "x"}
+
+    now = int(time.time())
+    event = b'{"type": "PluginUninstalled", "data": {}}'
+    sign = lambda t: hmac.new(b"whsec_test", f"{t}.".encode() + event, hashlib.sha256).hexdigest()  # noqa: E731
+    post = "POST /webhook HTTP/1.1\nX-Clubforge-Signature: "
+    for header, length in ((f"t={now},v1={sign(now)}", len(event) + 1), (f"t={now},v1={sign(now)}", 100_001),
+                           (f"t={now - 301},v1={sign(now - 301)}", len(event)), (f"t={now}", len(event)),
+                           (f"t={'9' * 400},v1={sign('9' * 400)}", len(event)), ("", len(event)), ("é", len(event))):
+        assert b" 401 " in raw(f"{post}{header}\nContent-Length: {length}", event), header[:40]
+    assert service.dienst.read_note("p") == "x"
+    for _ in range(2):  # doppelt zugestellt
+        assert b" 204 " in raw(f"{post}t={now},v1={sign(now)}\nContent-Length: {len(event)}", event)
+    assert service.dienst.read_note("p") == ""
+    err = capfd.readouterr().err
+    assert "Traceback" not in err, err[err.index("Traceback"):][:3000]
 
 
 def test_befehle_des_dienstes(client, slug, service, monkeypatch, capsys, tmp_path):  # noqa: F811
@@ -365,19 +440,21 @@ def test_rezept_benachrichtigung(client, owner, slug, service, monkeypatch):  # 
                 c.execute(text(sql), {"s": since})
 
 
-def test_rezept_kummerkasten(client, owner, slug, service, running, monkeypatch):  # noqa: F811
+def test_rezept_kummerkasten(client, owner, slug, service, running, relay, monkeypatch):  # noqa: F811
     use(monkeypatch, service, install(client, slug, RECIPES["kummerkasten"]), slug)
     ok(call(client, "PUT", f"/{slug}/settings", json={"values": {
         "dienst": "https://dienst.example.org", "empfaenger": f"{slug}@example.org"}}))
     monkeypatch.setenv("MAIL_VON", "kummerkasten@example.org")
-    monkeypatch.setenv("SMTP_HOST", settings.smtp_host)
-    monkeypatch.setenv("SMTP_PORT", "1025")
+    # Mailpit spricht kein TLS: Erreichbar ist es hier nur über eine Weiterleitung auf diesem Rechner
+    monkeypatch.setenv("SMTP_HOST", "127.0.0.1")
+    monkeypatch.setenv("SMTP_PORT", str(relay(settings.smtp_host, 1025)))
     url = running(service.kummerkasten.Kummerkasten)
     good = {"Authorization": f"Bearer {anonymous.issue(slug)[0]}"}
     send = lambda body, headers: httpx.post(f"{url}/nachricht", json=body, headers=headers).status_code  # noqa: E731
     assert send({"text": "Hallo"}, {}) == 401
     assert send({"text": "Hallo"}, {"Authorization": f"Bearer {anonymous.issue('anderes')[0]}"}) == 401
     assert send({"text": "  "}, good) == 422
+    assert send({"text": "x" * 4001}, good) == 422 and send({"text": 1}, good) == 422
     assert httpx.get(f"{url}/zettel", headers=good).status_code == 404
     assert send({"text": "Die Dusche ist kalt, größer wäre schön."}, good) == 200
     mail = os.environ["CF_MAILPIT_URL"]
@@ -386,6 +463,118 @@ def test_rezept_kummerkasten(client, owner, slug, service, running, monkeypatch)
     assert "größer wäre schön" in httpx.get(f"{mail}/api/v1/message/{found[0]['ID']}").json()["Text"]
     monkeypatch.setattr(service.kummerkasten, "PER_HOUR", 1)
     assert send({"text": "Noch etwas"}, good) == 429
+
+
+@pytest.fixture
+def relay():
+    """Leitet einen Port auf 127.0.0.1 an einen anderen Rechner weiter"""
+    listeners = []
+
+    def pump(a, b) -> None:
+        while chunk := a.recv(4096):
+            b.sendall(chunk)
+        b.shutdown(socket.SHUT_WR)
+
+    def accept(listener, target) -> None:
+        while True:
+            try:
+                here = listener.accept()[0]
+            except OSError:
+                return
+            there = socket.create_connection(target)
+            for pair in ((here, there), (there, here)):
+                threading.Thread(target=pump, args=pair, daemon=True).start()
+
+    def start(host: str, port: int) -> int:
+        listeners.append(socket.create_server(("127.0.0.1", 0)))
+        threading.Thread(target=accept, args=(listeners[-1], (host, port)), daemon=True).start()
+        return listeners[-1].getsockname()[1]
+
+    yield start
+    for listener in listeners:
+        listener.close()
+
+
+def self_signed(folder: Path, name: str) -> tuple[Path, Path]:
+    key = ec.generate_private_key(ec.SECP256R1())
+    who = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, name)])
+    now = datetime.now(UTC)
+    cert = (x509.CertificateBuilder().subject_name(who).issuer_name(who).public_key(key.public_key())
+            .serial_number(1).not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(key, hashes.SHA256()))
+    files = folder / "cert.pem", folder / "key.pem"
+    files[0].write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    files[1].write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                           serialization.NoEncryption()))
+    return files
+
+
+@pytest.mark.parametrize("user", [None, "kummerkasten"])
+@pytest.mark.parametrize("server", ["ohne TLS", "fremdes Zertifikat", "falscher Name", "geprüft"])
+def test_kummerkasten_mailt_nur_verschluesselt(service, monkeypatch, tmp_path, server, user):
+    """Vor dem geprüften TLS verlässt weder Passwort noch Nachricht den Dienst, auch nicht ohne Anmeldung"""
+    host = "mail.example.org"
+    cert, key = self_signed(tmp_path, "anders.example.org" if server == "falscher Name" else host)
+    plain, secret = [], []  # was der Mailserver vor und nach STARTTLS liest
+
+    def serve(listener) -> None:
+        conn = listener.accept()[0]
+        try:
+            f, seen, data = conn.makefile("rwb"), plain, False
+            f.write(b"220 bereit\r\n")
+            f.flush()
+            while line := f.readline():
+                seen.append(line)
+                word = line.split()[0].upper() if line.split() else b""
+                if data:
+                    data = line != b".\r\n"
+                    reply = b"" if data else b"250 ok\r\n"
+                elif word == b"EHLO":
+                    offer = b"AUTH PLAIN" if seen is secret or server == "ohne TLS" else b"STARTTLS"
+                    reply = b"250-mail\r\n250 " + offer + b"\r\n"
+                elif word == b"STARTTLS":
+                    f.write(b"220 los\r\n")
+                    f.flush()
+                    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                    tls.load_cert_chain(cert, key)
+                    conn = tls.wrap_socket(conn, server_side=True)
+                    f, seen, reply = conn.makefile("rwb"), secret, b""
+                elif word == b"DATA":
+                    data, reply = True, b"354 los\r\n"
+                else:
+                    reply = b"235 ok\r\n" if word == b"AUTH" else b"221 ok\r\n" if word == b"QUIT" else b"250 ok\r\n"
+                f.write(reply)
+                f.flush()
+        except OSError:
+            pass  # der Dienst hat aufgelegt
+        finally:
+            conn.close()
+
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        thread = threading.Thread(target=serve, args=(listener,), daemon=True)
+        thread.start()
+        port = listener.getsockname()[1]
+        connect = socket.create_connection
+        monkeypatch.setattr(socket, "create_connection", lambda to, *a, **k: connect(("127.0.0.1", port), *a, **k))
+        for k, v in {"MAIL_VON": "von@example.org", "SMTP_HOST": host, "SMTP_PASSWORT": "geheim"}.items():
+            monkeypatch.setenv(k, v)
+        if user:
+            monkeypatch.setenv("SMTP_BENUTZER", user)
+        else:
+            monkeypatch.delenv("SMTP_BENUTZER", raising=False)
+        if server in ("falscher Name", "geprüft"):  # dem Aussteller vertrauen
+            monkeypatch.setenv("SSL_CERT_FILE", str(cert))
+        monkeypatch.setattr(service.kummerkasten.cf, "api", lambda *a: {"settings": {"empfaenger": "an@example.org"}})
+        if server == "geprüft":
+            service.kummerkasten.forward("Vertraulich")
+        else:
+            with pytest.raises(smtplib.SMTPNotSupportedError if server == "ohne TLS" else ssl.SSLCertVerificationError):
+                service.kummerkasten.forward("Vertraulich")
+        thread.join(5)
+    assert not any(w in line for line in plain for w in (b"AUTH", b"MAIL", b"Vertraulich"))
+    assert any(b"Vertraulich" in line for line in secret) == (server == "geprüft")
 
 
 # ---------------------------------------------------------------- Rezepte zum Aktualisieren

@@ -74,5 +74,7 @@ python3 karte.py
 - „Heute“ zeigt höchstens drei Karten, alle stehen unter **Verein**. Eine kleinere Zahl in `order` kommt weiter nach vorn.
 - Unbekannte Felder in `data` lehnt der Server ab. Alle Felder und Längen stehen in der
   [Referenz](../referenz/stellen-und-bloecke.md).
-- Karten liegen auf den Geräten **aller** Mitglieder, auch wenn du das Plugin nur für wenige freigibst. Nichts Vertrauliches
+- Karten am Verein liegen auf den Geräten **aller** Mitglieder, auch wenn du das Plugin nur für wenige freigibst. Nichts Vertrauliches
   hineinschreiben.
+- **Termine auf der Karte?** `GET /events` liefert auch Termine einzelner Gruppen. Auf eine Karte für den ganzen Verein gehören nur die mit leerem
+  `rudel_ids`, auf die Karte einer Gruppe dazu die, in deren `rudel_ids` diese Gruppe steht ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).

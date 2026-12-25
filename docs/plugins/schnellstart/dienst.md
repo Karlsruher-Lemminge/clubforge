@@ -69,7 +69,8 @@ python3 dienst.py karte
 ```
 
 **Erwartet:** „Karte geschrieben. In clubforge steht sie auf „Heute“.“ Öffne die Startseite: Dort steht „Nächste Termine“, auch auf dem Handy. „Heute“ zeigt
-höchstens drei Karten; gibt es mehr, führt ein Knopf zu allen unter **Verein**.
+höchstens drei Karten; gibt es mehr, führt ein Knopf zu allen unter **Verein**. Auf der Karte stehen nur Termine für den ganzen Verein, nicht die einzelner Gruppen: Die Karte
+sehen alle. Gibt es keine solchen, steht dort „Gerade steht nichts an.“
 
 Damit hast du ein vollständiges Plugin. Soll die Karte aktuell bleiben, starte den Befehl regelmäßig, etwa mit cron.
 
@@ -107,7 +108,7 @@ Damit hast du ein vollständiges Plugin. Soll die Karte aktuell bleiben, starte 
    **Speichern**.
    **Erwartet:** „Merkzettel: Gespeichert“. Nach dem Neuladen ist der Text noch da, ein anderes Konto sieht ihn nicht.
 
-6. Sage bei einem Termin der nächsten 14 Tage zu.
+6. Sage bei einem Termin zu, der auf der Karte steht.
    **Erwartet:** Nach wenigen Sekunden steht auf der Karte eine Zusage mehr.
 
 7. Widerrufe unter **Ich › Plugins** mit **Alles widerrufen**.

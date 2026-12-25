@@ -66,4 +66,6 @@ python3 melden.py "Halle 2 gesperrt" "Das Training heute fällt aus." "Schwimmen
   Seite deines Plugins: `/erweiterung/<plugin>/<seite>`.
 - Höchstens 6 Mitteilungen je Stunde, davon an den ganzen Verein 2 am Tag. Danach kommt `429 notify_limit` mit der Kopfzeile `Retry-After`.
 - Derselbe Text binnen einer Stunde geht nur einmal hinaus. Die Antwort enthält dann `"duplicate": true`.
+- **Geht es um einen Termin?** Steht in `rudel_ids` etwas, sag es nur diesen Gruppen. An den ganzen Verein erfahren sonst Leute davon, die den Termin in
+  der App nicht sehen ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - Jede Person kann Mitteilungen in ihren Einstellungen abschalten. Verlass dich bei Wichtigem nicht allein darauf.

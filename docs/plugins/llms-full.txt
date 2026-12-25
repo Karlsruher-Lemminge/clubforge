@@ -661,7 +661,8 @@ python3 dienst.py karte
 ```
 
 **Erwartet:** „Karte geschrieben. In clubforge steht sie auf „Heute“.“ Öffne die Startseite: Dort steht „Nächste Termine“, auch auf dem Handy. „Heute“ zeigt
-höchstens drei Karten; gibt es mehr, führt ein Knopf zu allen unter **Verein**.
+höchstens drei Karten; gibt es mehr, führt ein Knopf zu allen unter **Verein**. Auf der Karte stehen nur Termine für den ganzen Verein, nicht die einzelner Gruppen: Die Karte
+sehen alle. Gibt es keine solchen, steht dort „Gerade steht nichts an.“
 
 Damit hast du ein vollständiges Plugin. Soll die Karte aktuell bleiben, starte den Befehl regelmäßig, etwa mit cron.
 
@@ -699,7 +700,7 @@ Damit hast du ein vollständiges Plugin. Soll die Karte aktuell bleiben, starte 
    **Speichern**.
    **Erwartet:** „Merkzettel: Gespeichert“. Nach dem Neuladen ist der Text noch da, ein anderes Konto sieht ihn nicht.
 
-6. Sage bei einem Termin der nächsten 14 Tage zu.
+6. Sage bei einem Termin zu, der auf der Karte steht.
    **Erwartet:** Nach wenigen Sekunden steht auf der Karte eine Zusage mehr.
 
 7. Widerrufe unter **Ich › Plugins** mit **Alles widerrufen**.
@@ -1216,6 +1217,8 @@ if __name__ == "__main__":
 ## Was du wissen musst
 
 - Der Dienst erfährt **nicht, wer** zu- oder abgesagt hat, nur `occurrence_id`, `event_id` und die Zahlen in `counts`.
+- Der Abschnitt hängt am Termin (`owner_type: occurrence`). Ihn sieht nur, wer den Termin sieht. Schreibst du dieselben Zahlen auf eine Karte für den ganzen
+  Verein, nimm nur Termine mit leerem `rudel_ids` ([warum](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - Sehen nur Verantwortliche die Teilnehmerliste eines Termins, kommt gar kein Ereignis.
 - Ereignisse können mehrfach und in anderer Reihenfolge ankommen. Hier schadet das kaum: Derselbe Schlüssel ersetzt den Abschnitt. Wer
   es ganz genau braucht, holt die Zahlen frisch über `GET /events`, statt `counts` zu nehmen.
@@ -1295,6 +1298,8 @@ python3 melden.py "Halle 2 gesperrt" "Das Training heute fällt aus." "Schwimmen
   Seite deines Plugins: `/erweiterung/<plugin>/<seite>`.
 - Höchstens 6 Mitteilungen je Stunde, davon an den ganzen Verein 2 am Tag. Danach kommt `429 notify_limit` mit der Kopfzeile `Retry-After`.
 - Derselbe Text binnen einer Stunde geht nur einmal hinaus. Die Antwort enthält dann `"duplicate": true`.
+- **Geht es um einen Termin?** Steht in `rudel_ids` etwas, sag es nur diesen Gruppen. An den ganzen Verein erfahren sonst Leute davon, die den Termin in
+  der App nicht sehen ([warum](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - Jede Person kann Mitteilungen in ihren Einstellungen abschalten. Verlass dich bei Wichtigem nicht allein darauf.
 
 ---
@@ -1328,12 +1333,15 @@ Diese Ereignisse bekommt jeder Dienst, auch wenn das Manifest sie nicht nennt un
 | `ExtensionDeleted` | deine Kopie des Datensatzes `record_id` löschen |
 | `PluginUninstalled` | alles löschen |
 
-Die [Vorlage `dienst`](../../plugins/vorlagen/dienst/dienst.py) setzt das in `handle()` um. Drei Dinge, die leicht schiefgehen:
+Die [Vorlage `dienst`](../../plugins/vorlagen/dienst/dienst.py) setzt das in `handle()` um. Was leicht schiefgeht:
 
 - **Erst löschen, dann mit 2xx antworten.** Antwortest du vorher und stürzt ab, kommt das Ereignis nicht wieder.
 - **Backups und Protokolle** gehören dazu. Halte sie kurz oder lass sie ohne Kennungen.
 - Ist dein Dienst nicht erreichbar, versucht es clubforge bei `MemberAnonymized` und `ConsentRevoked` rund sieben Tage. Danach steht in der
   Verwaltung, dass ein Löschhinweis nicht ankam, und jemand muss dich anschreiben.
+- **Ein Token gilt nach dem Widerruf noch bis zu fünf Minuten.** Ist die Seite noch offen, kann sie in dieser Zeit neu speichern, und dafür kommt kein zweiter
+  Hinweis. Die Vorlage fängt das nicht ab. Speicherst du Vertrauliches, lösche nach zehn Minuten noch einmal, sofern die Person nicht neu zugestimmt hat.
+- **Ein verspäteter Widerruf** kann eintreffen, wenn die Person längst wieder zugestimmt hat. Die Vorlage löscht dann trotzdem, auch Neues.
 
 ## Auf der Seite: „Meine Daten löschen“
 
@@ -1510,8 +1518,10 @@ python3 karte.py
 - „Heute“ zeigt höchstens drei Karten, alle stehen unter **Verein**. Eine kleinere Zahl in `order` kommt weiter nach vorn.
 - Unbekannte Felder in `data` lehnt der Server ab. Alle Felder und Längen stehen in der
   [Referenz](referenz/stellen-und-bloecke.md).
-- Karten liegen auf den Geräten **aller** Mitglieder, auch wenn du das Plugin nur für wenige freigibst. Nichts Vertrauliches
+- Karten am Verein liegen auf den Geräten **aller** Mitglieder, auch wenn du das Plugin nur für wenige freigibst. Nichts Vertrauliches
   hineinschreiben.
+- **Termine auf der Karte?** `GET /events` liefert auch Termine einzelner Gruppen. Auf eine Karte für den ganzen Verein gehören nur die mit leerem
+  `rudel_ids`, auf die Karte einer Gruppe dazu die, in deren `rudel_ids` diese Gruppe steht ([warum](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 
 ---
 
@@ -1609,9 +1619,9 @@ document.getElementById('formular').addEventListener('submit', async (e) => {
 Datei `kummerkasten.py`, neben `dienst.py`, `clubforge_api.py` und `ed25519.py`:
 
 ```python kummerkasten.py
-import json
 import os
 import smtplib
+import ssl
 import time
 from email.message import EmailMessage
 from http.server import ThreadingHTTPServer
@@ -1630,9 +1640,11 @@ def forward(text: str) -> None:
     mail["From"] = os.environ["MAIL_VON"]
     mail["To"] = cf.api("GET", "/plugin")["settings"]["empfaenger"]
     mail.set_content(text)
-    with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "587")), timeout=10) as smtp:
+    host = os.environ["SMTP_HOST"]
+    with smtplib.SMTP(host, int(os.environ.get("SMTP_PORT", "587")), timeout=10) as smtp:
+        if host not in ("localhost", "127.0.0.1", "::1"):  # sonst immer verschlüsselt und mit geprüftem Zertifikat
+            smtp.starttls(context=ssl.create_default_context())
         if os.environ.get("SMTP_BENUTZER"):
-            smtp.starttls()
             smtp.login(os.environ["SMTP_BENUTZER"], os.environ["SMTP_PASSWORT"])
         smtp.send_message(mail)
 
@@ -1655,11 +1667,8 @@ class Kummerkasten(Handler):
             return self.answer(404)
         if not cf.anonymous_ok(self.headers.get("Authorization", "").removeprefix("Bearer "), SLUG):
             return self.answer(401)
-        try:
-            text = json.loads(raw or b"")["text"]
-        except (ValueError, KeyError, TypeError):
-            return self.answer(422)
-        if not isinstance(text, str) or not 0 < len(text.strip()) <= 4000:
+        text = self.text(raw, 4000)
+        if text is None or not text.strip():
             return self.answer(422)
         sent[:] = [t for t in sent if t > time.time() - 3600]
         if len(sent) >= PER_HOUR:
@@ -1672,6 +1681,10 @@ class Kummerkasten(Handler):
 if __name__ == "__main__":
     ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("PORT", "8080"))), Kummerkasten).serve_forever()
 ```
+
+**Umgebung:** neben `CLUBFORGE_URL`, `CLUBFORGE_TOKEN` und `CLUBFORGE_SECRET` noch `MAIL_VON` und `SMTP_HOST`, bei Bedarf `SMTP_PORT` (sonst 587),
+`SMTP_BENUTZER` und `SMTP_PASSWORT`. Der Mailserver muss STARTTLS und ein gültiges Zertifikat haben, sonst geht keine Mail hinaus: Die Nachricht liefe sonst
+lesbar durchs Netz. Nur ein Mailserver auf demselben Rechner (`localhost`) darf ohne auskommen.
 
 ## Was „anonym“ hier heißt und was nicht
 
@@ -2105,6 +2118,7 @@ try {
 
 - `events:read` erteilt der Vereins-Admin bei der Freigabe. Die einzelne Person muss dafür nicht zustimmen.
 - Jede Person sieht nur Termine, die sie auch in clubforge sieht. Private Termine und Termine nur an private Gruppen fehlen immer.
+- Speichere die Liste nicht in einer Sammlung, die alle lesen: Darin stünden auch Termine, die nur manche sehen dürfen ([warum](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - `from` und `to` brauchen eine Zeitzone, wie sie `toISOString()` liefert, und liegen höchstens 400 Tage auseinander.
 - `id` gehört zum einzelnen Tag, `event_id` zur ganzen Serie.
 
@@ -4099,6 +4113,9 @@ Die Wahl begrenzt, wo das Plugin etwas **anlegt oder ändert**. Heißen Gruppen 
 Beim **Lesen** hilft die Auswahl kaum: Termine und Mitglieder, für die es ein Recht hat, sieht das Plugin im ganzen Verein. Private Gruppen und Termine nur für sie sieht
 es nie.
 
+Sieh dir nach der Freigabe die Karten und Mitteilungen des Plugins an: Steht auf einer Karte für alle ein Termin, der nur für eine Gruppe gedacht ist, melde es den Autor:innen und schalte
+das Plugin so lange ab. clubforge kann das nicht verhindern ([Regel](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
+
 ### Wer darf es nutzen?
 
 Wer nicht dazugehört, kann keine Seite des Plugins öffnen und liest „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
@@ -4268,6 +4285,22 @@ Die Kennung ist ein **Pseudonym**, keine Anonymität: Sie bleibt gleich, und mit
 Kennung kann jemand erkennbar sein, etwa an einer seltenen Rolle.
 
 Die technische Adresse (IP) sieht jeder Server, den der Browser anspricht, also auch der Dienst des Plugins.
+
+## Nicht mehr zeigen als die App
+
+Ein Dienst sieht mit `events:read` auch Termine, die nur für einzelne Gruppen sind. Was er daraus macht, sehen vielleicht andere: Eine Karte am ganzen Verein lesen alle. clubforge
+kann das nicht verhindern, darauf achtet das Plugin.
+
+**Die Regel:** Wer etwas sieht, muss auch die Quelle in der App sehen dürfen.
+
+| Wohin | Welche Termine |
+|---|---|
+| Karte, Benachrichtigung oder Sammlung für den ganzen Verein | nur mit leerem `rudel_ids` |
+| Karte oder Benachrichtigung für eine Gruppe | mit leerem `rudel_ids` oder mit dieser Gruppe darin |
+| Abschnitt am Termin selbst (`owner_type` `occurrence` oder `event`) | jeder; ihn sieht nur, wer den Termin sieht |
+| Seite, die `events.list` aufruft | jeder; clubforge liefert nur, was diese Person sieht |
+
+Dasselbe gilt für Neuigkeiten aus `NewsPublished` und für alles, was der Dienst auf eigenen Seiten, in Mails oder Kalendern ausgibt.
 
 ## Plugins ohne Identität
 

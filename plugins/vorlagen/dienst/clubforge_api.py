@@ -66,7 +66,7 @@ def webhook_ok(header: str, body: bytes, now: float | None = None) -> bool:
     except (ValueError, KeyError):
         return False
     mac = hmac.new(SECRET.encode(), f"{t}.".encode() + body, hashlib.sha256).hexdigest()
-    return abs((now or time.time()) - t) <= 300 and hmac.compare_digest(mac.encode(), parts.get("v1", "").encode())
+    return abs(int(now or time.time()) - t) <= 300 and hmac.compare_digest(mac.encode(), parts.get("v1", "").encode())
 
 
 def _b64(v: str) -> bytes:
@@ -93,7 +93,7 @@ def _claims(token: str, audience: str) -> dict | None:
         key = _key(str(h["kid"]))
         good = key is not None and ed25519.verify(key, f"{head}.{payload}".encode(), s)
         return c if good and c["aud"] == audience and c["exp"] > time.time() else None
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         return None
 
 

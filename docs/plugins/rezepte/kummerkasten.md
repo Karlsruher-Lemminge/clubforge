@@ -90,9 +90,9 @@ document.getElementById('formular').addEventListener('submit', async (e) => {
 Datei `kummerkasten.py`, neben `dienst.py`, `clubforge_api.py` und `ed25519.py`:
 
 ```python kummerkasten.py
-import json
 import os
 import smtplib
+import ssl
 import time
 from email.message import EmailMessage
 from http.server import ThreadingHTTPServer
@@ -111,9 +111,11 @@ def forward(text: str) -> None:
     mail["From"] = os.environ["MAIL_VON"]
     mail["To"] = cf.api("GET", "/plugin")["settings"]["empfaenger"]
     mail.set_content(text)
-    with smtplib.SMTP(os.environ["SMTP_HOST"], int(os.environ.get("SMTP_PORT", "587")), timeout=10) as smtp:
+    host = os.environ["SMTP_HOST"]
+    with smtplib.SMTP(host, int(os.environ.get("SMTP_PORT", "587")), timeout=10) as smtp:
+        if host not in ("localhost", "127.0.0.1", "::1"):  # sonst immer verschlüsselt und mit geprüftem Zertifikat
+            smtp.starttls(context=ssl.create_default_context())
         if os.environ.get("SMTP_BENUTZER"):
-            smtp.starttls()
             smtp.login(os.environ["SMTP_BENUTZER"], os.environ["SMTP_PASSWORT"])
         smtp.send_message(mail)
 
@@ -136,11 +138,8 @@ class Kummerkasten(Handler):
             return self.answer(404)
         if not cf.anonymous_ok(self.headers.get("Authorization", "").removeprefix("Bearer "), SLUG):
             return self.answer(401)
-        try:
-            text = json.loads(raw or b"")["text"]
-        except (ValueError, KeyError, TypeError):
-            return self.answer(422)
-        if not isinstance(text, str) or not 0 < len(text.strip()) <= 4000:
+        text = self.text(raw, 4000)
+        if text is None or not text.strip():
             return self.answer(422)
         sent[:] = [t for t in sent if t > time.time() - 3600]
         if len(sent) >= PER_HOUR:
@@ -153,6 +152,10 @@ class Kummerkasten(Handler):
 if __name__ == "__main__":
     ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("PORT", "8080"))), Kummerkasten).serve_forever()
 ```
+
+**Umgebung:** neben `CLUBFORGE_URL`, `CLUBFORGE_TOKEN` und `CLUBFORGE_SECRET` noch `MAIL_VON` und `SMTP_HOST`, bei Bedarf `SMTP_PORT` (sonst 587),
+`SMTP_BENUTZER` und `SMTP_PASSWORT`. Der Mailserver muss STARTTLS und ein gültiges Zertifikat haben, sonst geht keine Mail hinaus: Die Nachricht liefe sonst
+lesbar durchs Netz. Nur ein Mailserver auf demselben Rechner (`localhost`) darf ohne auskommen.
 
 ## Was „anonym“ hier heißt und was nicht
 

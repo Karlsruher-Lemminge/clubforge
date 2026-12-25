@@ -34,6 +34,22 @@ Kennung kann jemand erkennbar sein, etwa an einer seltenen Rolle.
 
 Die technische Adresse (IP) sieht jeder Server, den der Browser anspricht, also auch der Dienst des Plugins.
 
+## Nicht mehr zeigen als die App
+
+Ein Dienst sieht mit `events:read` auch Termine, die nur für einzelne Gruppen sind. Was er daraus macht, sehen vielleicht andere: Eine Karte am ganzen Verein lesen alle. clubforge
+kann das nicht verhindern, darauf achtet das Plugin.
+
+**Die Regel:** Wer etwas sieht, muss auch die Quelle in der App sehen dürfen.
+
+| Wohin | Welche Termine |
+|---|---|
+| Karte, Benachrichtigung oder Sammlung für den ganzen Verein | nur mit leerem `rudel_ids` |
+| Karte oder Benachrichtigung für eine Gruppe | mit leerem `rudel_ids` oder mit dieser Gruppe darin |
+| Abschnitt am Termin selbst (`owner_type` `occurrence` oder `event`) | jeder; ihn sieht nur, wer den Termin sieht |
+| Seite, die `events.list` aufruft | jeder; clubforge liefert nur, was diese Person sieht |
+
+Dasselbe gilt für Neuigkeiten aus `NewsPublished` und für alles, was der Dienst auf eigenen Seiten, in Mails oder Kalendern ausgibt.
+
 ## Plugins ohne Identität
 
 Steht im Manifest `"identity": "none"`, erfährt das Plugin nie, wer es benutzt. Das gilt gegenüber dem Plugin, **nicht** gegenüber dem Betrieb: Protokolle der Webserver können zeigen, welche

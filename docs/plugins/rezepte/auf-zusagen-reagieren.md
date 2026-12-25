@@ -79,6 +79,8 @@ if __name__ == "__main__":
 ## Was du wissen musst
 
 - Der Dienst erfährt **nicht, wer** zu- oder abgesagt hat, nur `occurrence_id`, `event_id` und die Zahlen in `counts`.
+- Der Abschnitt hängt am Termin (`owner_type: occurrence`). Ihn sieht nur, wer den Termin sieht. Schreibst du dieselben Zahlen auf eine Karte für den ganzen
+  Verein, nimm nur Termine mit leerem `rudel_ids` ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - Sehen nur Verantwortliche die Teilnehmerliste eines Termins, kommt gar kein Ereignis.
 - Ereignisse können mehrfach und in anderer Reihenfolge ankommen. Hier schadet das kaum: Derselbe Schlüssel ersetzt den Abschnitt. Wer
   es ganz genau braucht, holt die Zahlen frisch über `GET /events`, statt `counts` zu nehmen.

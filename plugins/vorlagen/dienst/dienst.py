@@ -40,7 +40,10 @@ def write_card() -> None:
     now = datetime.now(timezone.utc)
     end = now + timedelta(days=min(max(settings["tage"] or 14, 1), 365))
     found = cf.api("GET", f"/events?from={quote(now.isoformat())}&to={quote(end.isoformat())}")["occurrences"]
-    coming = sorted((o for o in found if not o["cancelled_at"]), key=lambda o: o["start_at"])[:5]
+    # Nur Termine für alle: clubforge nennt dem Dienst auch die einzelner Gruppen (`rudel_ids`). Eine Karte am ganzen
+    # Verein sehen alle, auch wer nicht in der Gruppe ist und den Termin in der App nicht findet
+    public = [o for o in found if not o["cancelled_at"] and not o["rudel_ids"]]
+    coming = sorted(public, key=lambda o: o["start_at"])[:5]
     items = [{"label": o["title"][:80], "value": f"{day(o['start_at'])}, {o['going']} dabei"} for o in coming]
     cf.api("PUT", f"/ext/{SLUG}/ui.card/termine", {"owner_type": "club", "data": {
         "v": 1, "title": "Nächste Termine", "items": items, **({} if items else {"text": "Gerade steht nichts an."}),
@@ -127,8 +130,21 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def body(self) -> bytes | None:
+        """None: ohne Längenangabe, zu groß, oder die Verbindung brach mittendrin ab"""
         size = self.headers.get("Content-Length", "")
-        return self.rfile.read(int(size)) if size.isdecimal() and int(size) <= MAX_BODY else None
+        if not size.isdecimal() or len(size) > 9 or int(size) > MAX_BODY:
+            return None
+        raw = self.rfile.read(int(size))
+        return raw if len(raw) == int(size) else None
+
+    def text(self, raw: bytes | None, longest: int) -> str | None:
+        """`text` aus dem JSON einer Anfrage, None bei allem, was sich nicht speichern lässt"""
+        try:
+            value = json.loads(raw or b"")["text"]
+            value.encode()  # ein halbes Zeichen ("\ud800") ist gültiges JSON, aber kein Text
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            return None
+        return value if len(value) <= longest else None
 
     def who(self) -> str | None:
         scheme, _, token = self.headers.get("Authorization", "").partition(" ")
@@ -153,11 +169,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(404)
         if person is None:
             return self.answer(401)
-        try:
-            text = json.loads(raw or b"")["text"]
-        except (ValueError, KeyError, TypeError):
-            return self.answer(422)
-        if not isinstance(text, str) or len(text) > 2000:
+        text = self.text(raw, 2000)
+        if text is None:
             return self.answer(422)
         write_note(person, text)
         self.answer(200, {"text": text})

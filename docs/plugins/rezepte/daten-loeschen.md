@@ -25,12 +25,15 @@ Diese Ereignisse bekommt jeder Dienst, auch wenn das Manifest sie nicht nennt un
 | `ExtensionDeleted` | deine Kopie des Datensatzes `record_id` löschen |
 | `PluginUninstalled` | alles löschen |
 
-Die [Vorlage `dienst`](../../../plugins/vorlagen/dienst/dienst.py) setzt das in `handle()` um. Drei Dinge, die leicht schiefgehen:
+Die [Vorlage `dienst`](../../../plugins/vorlagen/dienst/dienst.py) setzt das in `handle()` um. Was leicht schiefgeht:
 
 - **Erst löschen, dann mit 2xx antworten.** Antwortest du vorher und stürzt ab, kommt das Ereignis nicht wieder.
 - **Backups und Protokolle** gehören dazu. Halte sie kurz oder lass sie ohne Kennungen.
 - Ist dein Dienst nicht erreichbar, versucht es clubforge bei `MemberAnonymized` und `ConsentRevoked` rund sieben Tage. Danach steht in der
   Verwaltung, dass ein Löschhinweis nicht ankam, und jemand muss dich anschreiben.
+- **Ein Token gilt nach dem Widerruf noch bis zu fünf Minuten.** Ist die Seite noch offen, kann sie in dieser Zeit neu speichern, und dafür kommt kein zweiter
+  Hinweis. Die Vorlage fängt das nicht ab. Speicherst du Vertrauliches, lösche nach zehn Minuten noch einmal, sofern die Person nicht neu zugestimmt hat.
+- **Ein verspäteter Widerruf** kann eintreffen, wenn die Person längst wieder zugestimmt hat. Die Vorlage löscht dann trotzdem, auch Neues.
 
 ## Auf der Seite: „Meine Daten löschen“
 
