@@ -570,7 +570,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                                         ORDER BY r.depart_at""", **m),
     }
     files["neuigkeiten.json"] = _rows(conn, """
-        SELECT id, title, body, audience, important, published, published_at, created_at, edited_at
+        SELECT id, title, body, audience, important, important_until, published, published_at, created_at, edited_at
         FROM news_post WHERE author_id = :member_id ORDER BY created_at""", **m)
     files["termine.json"] = _rows(conn, """SELECT id, title, description, created_at, deleted_at FROM event
                                            WHERE created_by = :member_id ORDER BY created_at""", **m)

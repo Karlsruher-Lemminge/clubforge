@@ -126,7 +126,8 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
   const thumb = useNewsThumb(n.id);
   const whereColor = useWhereColor(n);
   const where = newsWhere(n, locale);
-  const important = !!n.important;
+  // Nach dem Ende von „Wichtig“ eine Neuigkeit wie jede andere; Entwürfe zeigen, was eingestellt ist
+  const important = !!(n.published ? n.important_now : n.important);
   const [revealed, setRevealed] = useState(false);
   if (n.blocked && !revealed) return <BlockedNews testID={testID ?? `news-${n.id}`} onShow={() => setRevealed(true)} />;
   const counts = (
@@ -313,14 +314,14 @@ export function ChannelNews({ rudelId }: { rudelId: string }) {
   const preview = markdownToPlain(n.body);
   const hide = () => void dismissBanner(db, `news:${n.id}`);
   return (
-    <View testID="channel-news" style={[styles.channel, { backgroundColor: t.surface, borderColor: n.important ? t.signal : t.divider }]}>
+    <View testID="channel-news" style={[styles.channel, { backgroundColor: t.surface, borderColor: n.important_now ? t.signal : t.divider }]}>
       <Pressable
         testID={`channel-news-${n.id}`}
         accessibilityRole="button"
         onPress={() => router.push(`/neuigkeiten/${n.id}`)}
         style={(s) => [{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 10 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
       >
-        <Newspaper size={18} color={n.important ? t.signal : t.text} strokeWidth={2} />
+        <Newspaper size={18} color={n.important_now ? t.signal : t.text} strokeWidth={2} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
             {n.pinned ? `${tr('news.pinned')}, ` : ''}

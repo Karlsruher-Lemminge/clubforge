@@ -317,7 +317,7 @@ streams:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, moderated_at, created_at, updated_at FROM news_post WHERE aud_club = true AND auth.user_id() IN me_ok
+      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, important_until, comments_enabled, publish_at, published, published_at, author_id, edited_at, moderated_at, created_at, updated_at FROM news_post WHERE aud_club = true AND auth.user_id() IN me_ok
       - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE aud_club = true AND auth.user_id() IN me_ok
       - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND aud_club = true AND auth.user_id() IN me_ok
 
@@ -325,7 +325,7 @@ streams:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, moderated_at, created_at, updated_at FROM news_post WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
+      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, important_until, comments_enabled, publish_at, published, published_at, author_id, edited_at, moderated_at, created_at, updated_at FROM news_post WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
       - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
       - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND aud_rudel && (SELECT rudel_id FROM rudel_membership WHERE member_id = auth.user_id()) AND auth.user_id() IN me_ok
 
@@ -334,6 +334,6 @@ streams:
     auto_subscribe: true
     priority: 1
     queries:
-      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, comments_enabled, publish_at, published, published_at, author_id, edited_at, moderated_at, created_at, updated_at FROM news_post WHERE author_id = auth.user_id() AND auth.user_id() IN me_ok
+      - SELECT id, title, body, audience, rudel_ids, pinned_until, important, important_until, comments_enabled, publish_at, published, published_at, author_id, edited_at, moderated_at, created_at, updated_at FROM news_post WHERE author_id = auth.user_id() AND auth.user_id() IN me_ok
       - SELECT id, news_post_id, member_id, emoji, created_at FROM news_reaction WHERE auth.user_id() IN aud_members AND auth.user_id() IN me_ok
       - SELECT id, kind, rudel_id, occurrence_id, news_post_id, subject, locked, admins_only_post, created_by, participant_ids, last_message_at, message_ttl, created_at, updated_at FROM conversation WHERE kind = 'news' AND auth.user_id() IN aud_members AND auth.user_id() IN me_ok

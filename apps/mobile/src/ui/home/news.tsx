@@ -9,8 +9,7 @@ import { Newspaper } from '../icons';
 import { Button, Group, ListRow, Section, StatusPill, Tag } from '../kit';
 import { useTheme } from '../theme';
 
-/** „Wichtig“ steht so lange bei den Hinweisen, andere Neuigkeiten so lange im Abschnitt; angeheftete, solange angeheftet. */
-const NEWS_IMPORTANT_DAYS = 14;
+/** So lange stehen Neuigkeiten im Abschnitt; angeheftete, solange angeheftet. „Wichtig“ endet mit `important_now`. */
 const NEWS_HOME_DAYS = 30;
 const NEWS_ROWS = 3;
 
@@ -22,7 +21,7 @@ export const newsHintKey = (id: string) => `home-news:${id}`;
 /** Wichtige Neuigkeit für die Hinweise ganz oben und die übrigen für „Neu im Verein“. */
 export function useHomeNews(nowIso: string, dismissed: ReadonlySet<string>): { lead: NewsRow | undefined; rows: NewsRow[] } {
   const { data } = useNewsHome();
-  const lead = data.find((n) => n.important && (n.published_at ?? '') > since(nowIso, NEWS_IMPORTANT_DAYS) && !dismissed.has(newsHintKey(n.id)));
+  const lead = data.find((n) => n.important_now && !dismissed.has(newsHintKey(n.id)));
   const rows = data.filter((n) => n !== lead && (n.pinned || (n.published_at ?? '') > since(nowIso, NEWS_HOME_DAYS))).slice(0, NEWS_ROWS);
   return { lead, rows };
 }
@@ -49,7 +48,7 @@ export function HomeNews({ rows }: { rows: NewsRow[] }) {
             title={n.blocked ? tr('content.news.blocked') : n.title}
             subtitle={n.blocked ? undefined : [n.author_name, n.published_at ? fmtDay(n.published_at, dateLocale(locale)) : null].filter(Boolean).join(', ')}
             trailing={
-              n.blocked ? undefined : n.important ? <StatusPill testID="news-important" label={tr('news.important')} color={t.signal} /> : n.pinned ? <Tag testID="news-pinned" tone="muted" label={tr('news.pinned')} /> : undefined
+              n.blocked ? undefined : n.important_now ? <StatusPill testID="news-important" label={tr('news.important')} color={t.signal} /> : n.pinned ? <Tag testID="news-pinned" tone="muted" label={tr('news.pinned')} /> : undefined
             }
             onPress={() => router.push(`/neuigkeiten/${n.id}`)}
           />

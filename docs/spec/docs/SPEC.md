@@ -920,7 +920,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `poll` | `id`, `kind` (`choice`/`scheduling`), `question`, `multi`, `allow_add_options`, `anonymous`, `results_visibility`, `deadline`, `closed_at`, `remind_before_deadline` |
 | `poll_option` | `id`, `poll_id`, `label`, `starts_at`, `ends_at`, `sort`, `added_by` |
 | `poll_vote` | `poll_id`, `option_id`, `member_id`, `answer` (`yes`/`maybe`/`no` bzw. `yes` bei `choice`) |
-| `news_post` | `id`, `title`, `body`, `audience` (`club`/`rudel`), `pinned_until`, `important`, `comments_enabled`, `publish_at`, `published_at`, `author_id` |
+| `news_post` | `id`, `title`, `body`, `audience` (`club`/`rudel`), `pinned_until`, `important`, `important_until`, `comments_enabled`, `publish_at`, `published_at`, `author_id` |
 | `news_post_rudel` | `news_post_id`, `rudel_id` |
 | `news_reaction` | `news_post_id`, `member_id`, `emoji` |
 

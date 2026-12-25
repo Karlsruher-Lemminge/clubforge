@@ -257,6 +257,8 @@
   "nur https-Links": "https links only",
   "owner_id genau dann, wenn owner_type nicht club ist": "owner_id is required exactly when owner_type is not club",
   "pinned_until braucht eine Zeitzone": "pinned_until needs a time zone",
+  "important_until braucht eine Zeitzone": "important_until needs a time zone",
+  "„Wichtig“ endet vor dem Veröffentlichen": "“Important” ends before the news is published",
   "rudel_ids genau bei audience = rudel": "rudel_ids only when audience = rudel",
   "unbekannter Ereignistyp": "unknown event type",
   "Gäste sind hier nicht erlaubt": "Guests are not allowed here",

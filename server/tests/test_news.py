@@ -145,6 +145,42 @@ def test_important_needs_role_and_confirmed_count(client, owner):
     assert r.status_code == 409 and code(r) == "important_fixed"
 
 
+def test_important_until_optional_and_kept(client, owner):
+    until = datetime.now(UTC).replace(microsecond=0) + timedelta(days=3)
+    past = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
+    n = client.post("/api/v1/news/recipients", json={"audience": "rudel", "rudel_ids": [str(KASSE)]},
+                    headers={"Authorization": f"Bearer {token_for(ADA)}"}).json()["recipients"]
+    imp = {"rudel_ids": (KASSE,), "important": True, "confirm_recipients": n}
+    # Ohne Feld (ältere App): leer, die App rechnet 14 Tage ab Veröffentlichung
+    nid, r = create(ADA, client, publish="now", **imp)
+    ok(r)
+    assert row(owner, nid).important_until is None
+    nid, r = create(ADA, client, publish="now", important_until=until.isoformat(), **imp)
+    ok(r)
+    assert row(owner, nid).important_until == until
+    # Bearbeiten ohne Feld behält das Ende, null setzt es zurück; nach dem Veröffentlichen darf es zurückliegen
+    upd = {"news_post_id": str(nid), "title": "Pytest-x", "audience": "rudel", "rudel_ids": [str(KASSE)],
+           "important": True}
+    ok(cmd(client, ADA, "news.update", upd))
+    assert row(owner, nid).important_until == until
+    ok(cmd(client, ADA, "news.update", {**upd, "important_until": past}))
+    ok(cmd(client, ADA, "news.update", {**upd, "important_until": None}))
+    assert row(owner, nid).important_until is None
+    # Ende vor dem Erscheinen: sofort, geplant und beim Veröffentlichen eines Entwurfs abgelehnt
+    assert create(ADA, client, publish="now", important_until=past, **imp)[1].status_code == 422
+    assert create(ADA, client, publish="scheduled", publish_at=(until + timedelta(days=1)).isoformat(),
+                  important_until=until.isoformat(), **imp)[1].status_code == 422
+    nid, r = create(ADA, client, important_until=past, **imp)
+    ok(r)
+    assert cmd(client, ADA, "news.publish", {"news_post_id": str(nid), "confirm_recipients": n}).status_code == 422
+    assert cmd(client, ADA, "news.update", {**upd, "news_post_id": str(nid), "publish": "now",
+                                            "confirm_recipients": n}).status_code == 422
+    # Ohne „Wichtig“ kein Ende, ohne Zeitzone kein gültiger Wert
+    ok(cmd(client, ADA, "news.update", {**upd, "news_post_id": str(nid), "important": False}))
+    assert row(owner, nid).important_until is None
+    assert create(ADA, client, important_until="2030-01-01T00:00:00", **imp)[1].status_code == 422
+
+
 # ---------------------------------------------------------------- Entwurf, Bearbeiten, Löschen
 
 

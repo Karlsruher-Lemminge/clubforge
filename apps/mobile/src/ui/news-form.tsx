@@ -6,7 +6,7 @@
  * schickt sie den Command mit genau dieser Zahl. Hat sich die Zahl inzwischen geändert, lehnt der Server ab und die
  * App fragt mit der neuen Zahl erneut.
  */
-import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, dateLocale, fmtDateValue, fmtTerms, fmtTime, isDateValue, localDate, looksLikeImage, type NewsInput, nextFullHour, type NewsPublishMode, todayValue, translate, type UploadResult } from '@clubforge/core';
+import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, dateLocale, fmtDateValue, fmtTerms, fmtTime, isDateValue, localDate, looksLikeImage, NEWS_IMPORTANT_DAYS, type NewsInput, nextFullHour, type NewsPublishMode, todayValue, translate, type UploadResult } from '@clubforge/core';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
@@ -35,6 +35,7 @@ export interface NewsValues {
   rudel_ids: string[];
   pinned: string; // JJJJ-MM-TT oder leer
   important: boolean;
+  important_until: string; // JJJJ-MM-TT oder leer (14 Tage ab Veröffentlichung)
   comments_enabled: boolean;
   publish: NewsPublishMode;
   publish_date: string; // JJJJ-MM-TT
@@ -81,6 +82,7 @@ export function toNewsInput(v: NewsValues): NewsInput {
     rudel_ids: v.audience === 'rudel' ? v.rudel_ids : [],
     pinned_until: isDateValue(v.pinned) ? localIso(v.pinned, '23:59') : null,
     important: v.important,
+    important_until: v.important && isDateValue(v.important_until) ? localIso(v.important_until, '23:59') : null,
     comments_enabled: v.comments_enabled,
   };
 }
@@ -139,12 +141,15 @@ export function NewsForm({
 
   const scheduledPast = v.publish === 'scheduled' && isDateValue(v.publish_date) && TIME.test(v.publish_time) && (publishAt(v) ?? '') <= new Date().toISOString();
   const scheduledOk = v.publish !== 'scheduled' || (isDateValue(v.publish_date) && TIME.test(v.publish_time) && !scheduledPast);
+  // Ein Ende vor dem Erscheinen lehnt der Server ab; nach dem Veröffentlichen darf es auch zurückliegen
+  const endTooEarly = v.important && !published && v.publish !== 'draft' && isDateValue(v.important_until) && v.important_until < (v.publish === 'scheduled' && isDateValue(v.publish_date) ? v.publish_date : todayValue());
   const valid =
     v.title.trim().length > 0 &&
     v.title.length <= TITLE_MAX &&
     v.body.length <= BODY_MAX &&
     (v.audience === 'club' || v.rudel_ids.length > 0) &&
     (!v.pinned || isDateValue(v.pinned)) &&
+    !endTooEarly &&
     scheduledOk;
   const needsConfirm = v.important && !published && v.publish !== 'draft';
 
@@ -297,6 +302,20 @@ export function NewsForm({
                 value={v.important}
                 onChange={(x) => (published ? undefined : set('important', x))}
               />
+              {v.important ? (
+                <View style={{ paddingHorizontal: 12, paddingBottom: 12, gap: 6 }}>
+                  <DateField
+                    testID="news-important-until"
+                    label={tr('news.form.importantUntil')}
+                    emptyText={tr('news.form.importantDefault', { count: NEWS_IMPORTANT_DAYS })}
+                    clearLabel={tr('news.form.importantDefault', { count: NEWS_IMPORTANT_DAYS })}
+                    min={todayValue()}
+                    value={v.important_until}
+                    onChange={(x) => set('important_until', x)}
+                  />
+                  {endTooEarly ? <Text testID="news-important-until-early" style={{ fontSize: FS.sm, color: t.text }}>{tr('news.form.importantEndEarly')}</Text> : null}
+                </View>
+              ) : null}
             </View>
           ) : null}
 

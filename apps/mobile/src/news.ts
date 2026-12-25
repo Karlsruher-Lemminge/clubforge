@@ -17,6 +17,9 @@ export interface NewsRow {
   rudel_ids: string | null;
   pinned_until: string | null;
   important: number;
+  important_until: string | null;
+  /** 1: „Wichtig“ und das Ende noch nicht erreicht */
+  important_now: number;
   comments_enabled: number;
   publish_at: string | null;
   published: number;

@@ -648,10 +648,16 @@ export const Q_MY_SANCTIONS = `SELECT id, kind, rudel_id, until, reason, created
 
 // ---------------------------------------------------------------- Neuigkeiten (F-NEWS)
 
+/** So lange steht „Wichtig“ oben auf „Heute“, wenn niemand ein Ende gewählt hat. */
+export const NEWS_IMPORTANT_DAYS = 14;
+/** Ende von „Wichtig“ im Format der übrigen Zeitstempel (Millisekunden, Z), damit der Textvergleich stimmt. */
+const newsImportantEnd = (n: string) => `coalesce(${n}.important_until, strftime('%Y-%m-%dT%H:%M:%fZ', ${n}.published_at, '+${NEWS_IMPORTANT_DAYS} days'))`;
+
 /** `me`: Parameter der eigenen ID; Neuigkeiten blockierter Personen klappt die App zu, außer „Wichtig“ */
-const newsColumns = (me: string) => `n.id, n.title, n.body, n.audience, (SELECT json_group_array(value) FROM ${newsTargets('n')}) AS rudel_ids, n.pinned_until, n.important, n.comments_enabled, n.publish_at,
+const newsColumns = (me: string) => `n.id, n.title, n.body, n.audience, (SELECT json_group_array(value) FROM ${newsTargets('n')}) AS rudel_ids, n.pinned_until, n.important, n.important_until, n.comments_enabled, n.publish_at,
   n.published, n.published_at, n.author_id, n.edited_at, n.moderated_at, n.created_at, a.display_name AS author_name, a.avatar_color AS author_color,
   (n.published = 1 AND n.pinned_until > ?2) AS pinned,
+  (n.published = 1 AND n.important = 1 AND ${newsImportantEnd('n')} > ?2) AS important_now,
   (SELECT group_concat(r.name, ', ') FROM ${newsTargets('n')} j JOIN rudel r ON r.id = j.value) AS rudel_names,
   (SELECT count(*) FROM news_reaction x WHERE x.news_post_id = n.id) AS reaction_count,
   (SELECT count(*) FROM message m JOIN conversation c ON c.id = m.conversation_id
@@ -659,13 +665,13 @@ const newsColumns = (me: string) => `n.id, n.title, n.body, n.audience, (SELECT 
   (n.important = 0 AND EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = ${me} AND b.blocked_member_id = n.author_id)) AS blocked`;
 
 /**
- * Startseite (F-HOME AK4, F-NEWS-02 AK1): angeheftete und dazu die neuesten drei nicht angehefteten. „Angeheftet bis“ wertet
+ * Startseite (F-HOME AK4, F-NEWS-02 AK1): angeheftete, wichtige bis zu ihrem Ende und dazu die neuesten drei nicht angehefteten. „Angeheftet bis“ wertet
  * das Gerät mit ?2 = jetzt aus (reine Anzeige, ohne Folgen für Rechte). ?1 = ich.
  */
 export const Q_NEWS_HOME = `
   SELECT ${newsColumns('?1')}
   FROM news_post n LEFT JOIN member a ON a.id = n.author_id
-  WHERE n.published = 1 AND (n.pinned_until > ?2
+  WHERE n.published = 1 AND (n.pinned_until > ?2 OR (n.important = 1 AND ${newsImportantEnd('n')} > ?2)
     OR n.id IN (SELECT id FROM news_post WHERE published = 1 AND (pinned_until IS NULL OR pinned_until <= ?2)
       ORDER BY published_at DESC LIMIT 3))
   ORDER BY pinned DESC, n.published_at DESC`;
