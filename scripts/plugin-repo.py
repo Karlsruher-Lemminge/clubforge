@@ -89,7 +89,7 @@ SECRETS = (
     ("Zugang", re.compile(r"\b(?:cf[a-z]_|whsec_|gh[a-z]_|github_pat_|dckr_pat_|sk-|xox[a-z]-|AKIA)[A-Za-z0-9_-]{12,}")),
     ("JWT", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.")),
     ("privater Schlüssel", re.compile(r"-----BEGIN [A-Z ]*(?:KEY|CERTIFICATE)")),
-    ("langer Schlüssel", re.compile(r"(?<![\w+#.-])(?=[\w+-]*\d)(?=[\w+-]*[A-Za-z])[A-Za-z0-9+_-]{40,}={0,2}(?!\w)")),
+    ("langer Schlüssel", re.compile(r"(?<![\w+#.-])(?=[\w+-]*\d)(?=[\w+-]*[A-Za-z])[\w+-]{40,}(?!\w)", re.A)),
 )
 SIGNATURE = re.compile(r"\bv1=[0-9a-f]{64}\b")  # Beispiel mit einem Geheimnis, das es nur im Test gab
 NAME_FIELD = re.compile(r'"(?:display_name|first_name|last_name)"\s*:\s*"([^"]*)"')
@@ -189,7 +189,7 @@ def allowed(host: str) -> bool:
         return True
     host = host.lower().rpartition("@")[2]
     host = host.partition(":")[0].strip(".")
-    return not re.search(r"[a-z0-9]", host) or host in HOSTS_OK or host == "example.org" or host.endswith(".example.org")
+    return not re.search(r"[a-z0-9]", host) or host in HOSTS_OK or f".{host}".endswith(".example.org")
 
 
 def leaks(files: dict[str, str], words: set[str]) -> list[str]:
