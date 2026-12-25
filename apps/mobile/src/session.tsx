@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, renewConfirmation, settleAnswers, unsentCount, watchConfirmation } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, renewConfirmation, settleAnswers, unsentCount, watchConfirmation, within } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -83,6 +83,8 @@ const closing = new Map<string, Promise<void>>();
 
 /** So lange warten Abmelden und Vereinswechsel höchstens auf das Senden. */
 const SEND_WAIT_MS = 3000;
+/** Antwortet die Datenbank nicht, wartet Abmelden höchstens so lange auf sie: erst beim Senden, dann beim Löschen. */
+const DB_WAIT_MS = { send: SEND_WAIT_MS + 2000, clear: 8000 };
 
 export function SessionProvider({ club, children }: { club: ClubEntry; children: ReactNode }) {
   const clubs = useClubs();
@@ -147,7 +149,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         diag.log(reason ? 'auth.ended' : 'auth.logout');
       } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
       const who = meRef.current;
-      await release(how);
+      // Löscht die Datenbank zu langsam oder gar nicht, läuft das im Hintergrund weiter (`closing`)
+      const closed = await within(release(how).then(() => true), DB_WAIT_MS.clear, false);
+      if (!closed && alive.current) diag.log('db.failed', { error: 'TimeoutError' });
       setUnsent(false); // sonst bekäme die nächste Person die Rückfrage und löschte mit ihr das eigene Ungesendete
       clubsRef.current.rememberMember(clubRef.current.host, null);
       shownRef.current = null;
@@ -407,7 +411,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         // Es gilt nur für die Person, die getippt hat: Im selben Browser kann sich inzwischen jemand anderes angemeldet haben
         const db = dbRef.current;
         const who = 'me' in state ? state.me : undefined;
-        const done = discard || (await sendAll().catch(() => false));
+        const done = discard || (await within(sendAll(), DB_WAIT_MS.send, false).catch(() => false));
         if (dbRef.current !== db) return;
         const t = await auth.getToken().catch(() => null);
         if (dbRef.current !== db) return;
