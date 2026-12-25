@@ -5,7 +5,8 @@ Es gibt zwei Arten von Bausteinen, die leicht zu verwechseln sind:
 | | Beschrieben in | Inhalt | Heute sichtbar |
 |---|---|---|---|
 | [Anzeige-Bausteine](#anzeige-bausteine-des-dienstes) | Daten, die der Dienst schreibt | veränderlich | ja, in allen Apps |
-| [Blöcke im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | fest oder aus einer Sammlung | **noch nicht** |
+| [Feste Karten](#feste-karte-uicard-und-uisection) und Menüeinträge im Manifest | `blocks` und `slots` | fest | ja, in allen Apps |
+| [Formulare und Tabellen im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | aus einer Sammlung | **noch nicht** |
 
 ## Anzeige-Bausteine des Dienstes
 
@@ -95,7 +96,23 @@ Besitzer: `club`, `rudel`, `member`
 
 ### Was Stellen heute bewirken
 
-**Die App zeigt noch keine dieser Stellen an.** Eine Wirkung haben sie trotzdem: Steht eine Seite nur an Stellen mit `visible_to`, öffnen sie allein Personen mit einer der genannten Rollen. So sperrst du
+| Stelle | Erscheint |
+|---|---|
+| `nav.sidebar`, `nav.more`, `admin.page` | als Eintrag unter **Apps**: am großen Bildschirm in der Seitenleiste, sonst unter **Verein** und im Profil. Eine Seite steht dort nur einmal, auch wenn mehrere Stellen sie nennen |
+| `home.card` | auf der Startseite, höchstens drei Karten zusammen mit denen der Dienste; alle unter **Verein › Apps** |
+| `event.section` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten |
+| `event.aside`, `event.form`, `group.section`, `profile.section` | noch nirgends |
+
+An `home.card` und `event.section` zeigt die App nur [feste Karten](#feste-karte-uicard-und-uisection), noch keine Formulare und Tabellen.
+
+- Führt der Link einer Karte am Termin auf eine eigene Seite, bekommt diese die ID des Termins als `target`. Bei `identity: none` nicht: Sie
+  könnte verraten, wer schreibt.
+- Einträge sieht nur, wer das Plugin nutzen und die Seite öffnen darf. Wird das entzogen, öffnet sich die Seite sofort nicht mehr; der Eintrag
+  verschwindet, sobald die App das nächste Mal nachfragt, bei offener App spätestens nach einer Minute beim nächsten Seitenwechsel.
+- Vereins-Admins können Menüeinträge und Karten eines Plugins [ausblenden](../betrieb.md#mitgliedern-den-weg-zeigen).
+- Ohne Netz zeigt die App die Einträge vom letzten Mal.
+
+Steht eine Seite nur an Stellen mit `visible_to`, sehen und öffnen sie allein Personen mit einer der genannten Rollen, egal an welcher Stelle. So sperrst du
 eine Auswertung für alle anderen:
 
 ```json
@@ -106,9 +123,14 @@ eine Auswertung für alle anderen:
 
 Die Dateien der Seite bleiben öffentlich. Die Daten schützt `read` der Sammlung.
 
+### Symbole
+
+`icon` ist einer dieser Namen: `calendar`, `chart`, `clipboard`, `clock`, `file`, `flag`, `image`, `info`, `key`, `list`, `mail`, `map`, `message`,
+`receipt`, `settings`, `shield`, `users`, `wrench`. Ohne `icon` oder mit einem anderen Namen steht dort das allgemeine Symbol für Plugins.
+
 ## Blöcke im Manifest
 
-Noch nicht verfügbar. Der Prüfer kontrolliert sie bereits, die App zeigt sie nicht. Baue Formulare und Tabellen im Web-Paket; die [Vorlage `formular`](../../../plugins/vorlagen/formular) ist ein guter Anfang.
+`ui.card` und `ui.section` zeigt die App an `home.card` und `event.section`. `ui.form` und `ui.table` sind noch nicht verfügbar: Der Prüfer kontrolliert sie bereits, die App zeigt sie nicht. Baue Formulare und Tabellen im Web-Paket; die [Vorlage `formular`](../../../plugins/vorlagen/formular) ist ein guter Anfang.
 
 ### Formular: `ui.form`
 
@@ -163,7 +185,7 @@ Zeigt Datensätze einer Sammlung, soweit die Person sie lesen darf.
 
 ### Feste Karte: `ui.card` und `ui.section`
 
-Fester Text aus dem Manifest. Nicht zu verwechseln mit den gleichnamigen Bausteinen des Dienstes.
+Fester Text aus dem Manifest, ohne Formatierung (kein Markdown). Der Link öffnet eine Seite des Plugins oder eine Adresse im Browser; auf eine Seite, die die Person nicht öffnen darf, erscheint er nicht. Nicht zu verwechseln mit den gleichnamigen Bausteinen des Dienstes.
 
 <!-- erzeugt: manifest CardBlock -->
 | Feld | Pflicht | Wert | Bedeutung |

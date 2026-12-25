@@ -42,9 +42,10 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 |---|---|---|
 | „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“ | Tippfehler in der Adresse; Plugin abgeschaltet; Person nicht unter **Wer darf es nutzen?**; Seite nur für eine Rolle (`visible_to`) | der Reihe nach prüfen. Auch Vereins-Admins brauchen die Rolle, wenn `club_admin` nicht genannt ist |
 | „Diese Seite kann die App noch nicht anzeigen.“ | Seite mit `"kind": "blocks"` oder `"external_app"` | Seite mit `"kind": "app"` bauen, siehe [Vorlage `formular`](../../plugins/vorlagen/formular) |
-| „Diese Seite gibt es nur im Browser. …“ | in der Handy- oder Desktop-App geöffnet | im Browser öffnen |
+| Statt der Seite steht **Im Browser öffnen** | Handy- oder Desktop-App | Knopf tippen, siehe [Am Handy](README.md#am-handy) |
+| Im Browser: „Dieser Link gilt nicht mehr. …“ | älter als zwei Minuten, ein zweites Mal geöffnet oder neu geladen | in der App noch einmal auf **Im Browser öffnen** tippen |
 | „Das Plugin hat seine Seite verlassen und wurde deshalb geschlossen.“ | Link oder Weiterleitung im Rahmen | `ui.navigate` oder `ui.openExternal` verwenden |
-| Kein Menüpunkt | `slots` erzeugt heute keinen | [Mitgliedern den Weg zeigen](betrieb.md#mitgliedern-den-weg-zeigen) |
+| Kein Menüeintrag | Seite nicht unter `slots` oder nur an einer [Stelle ohne Anzeige](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken); `visible_to` nennt eine Rolle, die du nicht hast; **Einträge in der App zeigen** ist aus | der Reihe nach prüfen, danach die App neu laden |
 | Datei des Pakets im eigenen Tab geöffnet: 404 | Seiten gibt es nur im Rahmen | über `/erweiterung/<plugin>/<seite>` öffnen |
 | Seite bleibt leer, Konsole nennt „Content Security Policy“ | Skript im HTML, `onclick="…"`, oder ein nicht genannter Host | Skript in eine Datei; Host unter `connect_hosts` und freigeben |
 | Konsole nennt `localStorage` und „SecurityError“ | der Rahmen hat keinen Speicher | Daten in einer Sammlung speichern |

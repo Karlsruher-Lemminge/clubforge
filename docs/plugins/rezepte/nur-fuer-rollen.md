@@ -68,16 +68,16 @@ Datei `formular.json`:
 
 - `club_admin` gibt es immer, ohne Eintrag unter `roles`. Ohne `role:club_admin` in `read` sehen auch Vereins-Admins die Daten nicht.
 - Hat eine Seite mindestens einen Eintrag unter `slots`, kann sie nur öffnen, wer an einem davon unter `visible_to` steht (oder der Eintrag
-  hat kein `visible_to`). Eine Seite ohne Eintrag steht allen offen, die das Plugin nutzen dürfen. Einen Menüpunkt erzeugen `slots` heute noch
-  nicht; wie Mitglieder zur Seite kommen, steht unter [Betrieb](../betrieb.md#mitgliedern-den-weg-zeigen).
+  hat kein `visible_to`). Eine Seite ohne Eintrag steht allen offen, die das Plugin nutzen dürfen. Der
+  Menüeintrag richtet sich danach: Er erscheint nur bei denen, die die Seite öffnen können.
 - Wer die Seite nicht sehen darf, liest dort „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 - Karten und Sammlungen mit `"sync": true` liegen auf allen Geräten. Dort blendet die App nur aus. Vertrauliches gehört in eine Sammlung
   ohne `sync`.
 
 ## So findet die Rolle ihre Seite
 
-Einen Menüpunkt gibt es nicht, und ein Link unter **Info-Seiten und Links** stünde bei allen. **Empfohlen:** Der Vereins-Admin schickt die Adresse
-`https://app.example.org/erweiterung/<plugin>/<seite>` den Leuten persönlich, am besten in einer Direktnachricht. Geheim ist sie nicht: Wer die Rolle nicht hat, kommt auch mit ihr nicht hinein.
+Der Eintrag `nav.more` mit `visible_to` steht bei der Rolle unter **Apps**, bei allen anderen nicht. Ein Link unter **Info-Seiten und Links** stünde
+dagegen bei allen. Die Adresse `https://app.example.org/erweiterung/<plugin>/<seite>` ist nicht geheim: Wer die Rolle nicht hat, kommt auch mit ihr nicht hinein.
 
 ## So erfährt eine Seite, welche Rolle jemand hat
 

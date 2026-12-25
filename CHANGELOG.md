@@ -10,6 +10,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Plugins für einen Teil des Vereins:** Unter Verwaltung › Plugins legen Vereins-Admins fest, wer ein Plugin nutzen darf: alle,
   Vereins-Admins, Vereinsrollen, Gruppen oder einzelne Personen. Alle anderen sehen es nicht. Installierte Plugins bleiben für
   alle offen, bis jemand das ändert.
+- **Plugin-Seiten im Menü:** Seiten eines Plugins stehen unter „Apps“ in der Seitenleiste, unter „Verein“ und im Profil, dazu feste
+  Karten auf der Startseite und am Termin. Zu sehen bekommt sie nur, wer die Seite öffnen darf; ohne Netz bleiben die Einträge stehen.
+  Vereins-Admins blenden sie je Plugin aus („Einträge in der App zeigen“).
+- **Plugin-Seiten vom Handy aus:** Die Apps für iOS, Android und Desktop öffnen eine Plugin-Seite mit einem Knopf im Browser des Geräts,
+  ohne neue Anmeldung. Der Link gilt einmal und zwei Minuten lang.
+- **Hinweise für Vereins-Admins:** Fehlt einem aktiven Plugin eine Pflichtangabe, steht das an seiner Karte und auf der Übersicht der
+  Verwaltung. Bei „Öffentlich“ steht der Link zum Weitergeben oder dass das Plugin keine eigene Seite hat.
 - **Zugriff für Programme** (Modul, standardmäßig aus): Mitglieder legen unter Ich › Zugriff für Programme Keys an, mit
   denen eigene Programme in ihrem Namen auf den Verein zugreifen. Ein Key gilt 30, 90 oder 365 Tage, erscheint nur einmal
   und lässt sich jederzeit widerrufen; über jeden neuen kommt eine Mail. Vereins-Admins legen unter Verwaltung › Zugriff

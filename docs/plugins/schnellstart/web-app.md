@@ -63,7 +63,7 @@ python3 scripts/plugin.py pack ~/mein-brett
 
 ## 5. Ausprobieren
 
-1. Öffne `https://app.example.org/erweiterung/schwarzes-brett/start` (mit deiner Adresse).
+1. Lade clubforge neu und öffne **Schwarzes Brett** unter **Apps**: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein** und im Profil.
    **Erwartet:** „Noch kein Eintrag.“ und ein leeres Formular in den Farben deines Vereins.
 2. Titel eingeben und **Eintragen**.
    **Erwartet:** „Schwarzes Brett: Eingetragen“, der Eintrag steht in der Liste. Einen Knopf zum Löschen gibt es noch nicht: Die Seite weiß nicht, dass
@@ -72,7 +72,7 @@ python3 scripts/plugin.py pack ~/mein-brett
    **Erwartet:** An deinem Eintrag steht **Löschen**.
 4. Öffne die Seite mit dem zweiten Konto. **Erwartet:** Der Eintrag ist da, aber ohne **Löschen**.
 
-So führst du Mitglieder zur Seite: **Verwaltung › Info-Seiten und Links › Link hinzufügen**.
+Denselben Eintrag sehen alle, die das Plugin nutzen dürfen. Er kommt aus `slots` im Manifest.
 
 ## 6. Etwas ändern und neu hochladen
 

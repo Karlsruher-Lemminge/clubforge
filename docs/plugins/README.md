@@ -24,10 +24,12 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 
 | Du willst … | Geht | Womit |
 |---|---|---|
-| eigene Seiten in der Web-App | ja | [Web-Paket](#bauarten) |
+| eigene Seiten, in den Apps über den Browser des Geräts | ja | [Web-Paket](#bauarten) |
+| Menüeintrag, der eine Seite öffnet, auf allen Geräten | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
+| feste Karte auf der Startseite oder am Termin, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
 | Eingaben speichern und wieder anzeigen, mit Rechten je Rolle | ja | [Sammlungen](referenz/sammlungen.md) |
 | Termine, Gruppen und Mitglieder lesen | ja | [Brücke](referenz/bruecke.md) oder [Dienst](referenz/dienst.md) |
-| eine Karte auf der Startseite oder am Termin, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
+| eine Karte mit eigenem, veränderlichem Inhalt, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
 | auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
 | anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
@@ -41,24 +43,25 @@ Was davon in welcher App ankommt:
 | Baustein | Server nimmt an | Web | iOS, Android | Desktop |
 |---|---|---|---|---|
 | Karten und Menüeinträge des Dienstes (`PUT /ext`: `ui.card`, `ui.section`, `ui.menu`) | ja | ja | ja | ja |
-| Seite `kind: app` | ja | ja | nur Hinweis | nur Hinweis |
+| Seite `kind: app` | ja | ja | ja, Knopf zum Browser | ja, Knopf zum Browser |
 | Seite `kind: link` | ja | ja, als Knopf | ja, als Knopf | ja, als Knopf |
 | Seite `kind: blocks` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
 | Seite `kind: external_app` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
-| `slots` (Menü, Startseite, Termin …) | ja | nein | nein | nein |
-| Blöcke `ui.form`, `ui.table`, `ui.card`, `ui.section` im Manifest | ja | nein | nein | nein |
+| `slots`: `nav.sidebar`, `nav.more`, `admin.page` | ja | ja | ja | ja |
+| `slots`: `home.card`, `event.section` mit fester Karte (`ui.card`, `ui.section`) | ja | ja | ja | ja |
+| `slots`: `event.aside`, `event.form`, `group.section`, `profile.section` | ja | nein | nein | nein |
+| Blöcke `ui.form`, `ui.table` im Manifest | ja | nein | nein | nein |
 
-„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben `slots` und `ui.form` trotzdem:
+„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben auch die übrigen Stellen und `ui.form`:
 [`visible_to`](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken) sperrt Seiten, und ein Formular sagt, welche Felder
 [Personen](referenz/sammlungen.md#schema) nennen.
 
-- **Einträge in der App:** Keine Stelle aus `slots` wird angezeigt, auch kein Menüpunkt. Mitglieder öffnen eine Seite über ihre
-  [Adresse](#so-kommen-mitglieder-auf-die-seite).
-- **Seiten in den Apps für iOS, Android und Desktop:** Dort steht nur der Hinweis, die Seite im Browser zu öffnen.
-- **Blöcke aus dem Manifest** (`ui.form`, `ui.table`, `ui.card`, `ui.section` unter `blocks`) und Seiten mit `kind: blocks` oder
+- **Seiten direkt in den Apps für iOS, Android und Desktop:** Dort öffnet ein Knopf die Seite im [Browser des Geräts](#am-handy).
+- **Einträge in Gruppen, im Profil, neben dem Termin und im Terminformular** (`group.section`, `profile.section`, `event.aside`, `event.form`).
+- **Formulare und Tabellen aus dem Manifest** (`ui.form`, `ui.table`) und Seiten mit `kind: blocks` oder
   `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
-- **Plugin-Seiten für Menschen ohne Konto** im Verein.
+- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich).
 - **Handeln im Namen einer Person**, eigene Termine und Neuigkeiten, Chat, Statistik, Benachrichtigung einzelner Personen oder Rollen.
 - **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
 
@@ -138,6 +141,7 @@ Drei Dateien in einem Ordner `hallo/`, dazu das SDK als vierte. Die Seite begrü
   "pages": [
     { "id": "start", "title": { "de": "Hallo" }, "kind": "app", "path": "index.html" }
   ],
+  "slots": [{ "slot": "nav.more", "page": "start" }],
   "collections": {
     "besuche": {
       "schema": {
@@ -219,9 +223,22 @@ Paket. Sie sind nach dem Hochladen öffentlich: Tokens und Passwörter gehören 
 
 ## So kommen Mitglieder auf die Seite
 
-Jede Seite hat eine feste Adresse, `https://verein.example.org/erweiterung/<id>/<seite>`, hier `/erweiterung/hallo/start`. Verlinke sie zum
+Nenne die Seite unter `slots`, dann hat sie einen Menüeintrag: am großen Bildschirm in der Seitenleiste, am Handy unter **Verein › Apps** und im
+Profil. Ihn sieht nur, wer die Seite öffnen darf. Alle Stellen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md#stellen).
+
+Jede Seite hat außerdem eine feste Adresse, `https://verein.example.org/erweiterung/<id>/<seite>`, hier `/erweiterung/hallo/start`. Verlinke sie zum
 Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?ziel=…` öffnest du etwas Bestimmtes; die Seite liest
 den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
+
+### Am Handy
+
+Die Apps für iOS, Android und Desktop führen keinen fremden Code aus. Statt der Seite steht dort **Im Browser öffnen**. Der Knopf öffnet sie im
+Browser des Geräts, ohne dass sich jemand noch einmal anmeldet: Der Link gilt einmal und zwei Minuten lang. Im Browser steht zuerst, für wen
+die Seite geöffnet wird, dann startet sie mit derselben Brücke und demselben `target`. Für dein Plugin ändert sich nichts, außer:
+
+- Nach 60 Minuten, nach dem Neuladen oder wenn sich die Person in der App abmeldet, ist Schluss. Die Meldung führt zurück in die App.
+- `ui.navigate` wechselt nur zwischen Seiten deines Plugins. Andere Seiten von clubforge gibt es dort nicht.
+- Ohne Netz bleibt der Menüeintrag stehen, die Seite öffnet sich nicht.
 
 ## Was du brauchst
 

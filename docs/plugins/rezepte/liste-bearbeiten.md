@@ -142,8 +142,8 @@ run(async () => {
   bridge = await connect();
   const context = await useTheme(bridge);
   editable = context.page === 'bearbeiten';
+  await load(); // leert das Formular, deshalb erst danach zeigen
   $('formular').hidden = !editable;
-  await load();
 });
 ```
 

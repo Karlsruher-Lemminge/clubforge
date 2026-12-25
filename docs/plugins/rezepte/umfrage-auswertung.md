@@ -73,8 +73,8 @@ Datei `formular.json`:
 
 - `read` nennt, wer Antworten lesen darf: wer sie geschrieben hat (`author`) und wer die Rolle `auswertung` hat. Das setzt der
   Server durch, nicht die Seite.
-- Der Eintrag unter `slots` mit `visible_to` sorgt dafür, dass andere die Seite „Antworten“ nicht öffnen können. Einen Menüpunkt
-  erzeugt er heute nicht.
+- Der Eintrag unter `slots` mit `visible_to` sorgt dafür, dass andere die Seite „Antworten“ nicht öffnen können. Bei
+  der Rolle steht sie unter **Apps**, bei allen anderen nicht.
 - Wer zur Rolle gehört, legt ein Vereins-Admin bei der Freigabe unter **Rollen** fest, über Vereinsrollen oder einzelne Personen.
 - `count` in `formular.json` nennt das Auswahlfeld, das über der Tabelle gezählt wird.
 - In der Tabelle steht kein Name, solange du nicht danach fragst. Brauchst du ihn, nimm wie in der Vorlage ein Feld „Dein Name“ auf. Mehr dazu unter [Namen anzeigen](namen-anzeigen.md).

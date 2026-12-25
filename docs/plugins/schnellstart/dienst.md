@@ -104,7 +104,7 @@ Damit hast du ein vollständiges Plugin. Soll die Karte aktuell bleiben, starte 
 
 4. Unter **Einstellungen** bei **Adresse des Dienstes für die Seite** dieselbe Adresse eintragen, **Einstellungen speichern**.
 
-5. Öffne `https://app.example.org/erweiterung/merkzettel/start`, dann **Meinen Merkzettel öffnen** und **Zustimmen**. Schreibe etwas und tippe auf
+5. Lade clubforge neu und öffne **Merkzettel** unter **Apps** (Seitenleiste, am Handy unter **Verein**), dann **Meinen Merkzettel öffnen** und **Zustimmen**. Schreibe etwas und tippe auf
    **Speichern**.
    **Erwartet:** „Merkzettel: Gespeichert“. Nach dem Neuladen ist der Text noch da, ein anderes Konto sieht ihn nicht.
 
