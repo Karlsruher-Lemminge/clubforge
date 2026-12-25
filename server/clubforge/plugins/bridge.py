@@ -234,6 +234,7 @@ class SessionOut(BaseModel):
     token: str
     expires_at: datetime
     display_name: str
+    listed_as: str | None  # Vor- und Nachname der Mitgliederliste, wenn der selbst gewählte Anzeigename anders lautet
     slug: str
     version: str
     name: Name
@@ -276,10 +277,14 @@ def redeem(slug: str, body: SessionIn, response: Response) -> SessionOut:
         # App-Sperre und Bedenkzeit vor dem Löschen des Kontos prüft dieselbe Funktion wie jeder spätere Aufruf
         if conn.execute(text("SELECT 1 FROM cf_plugin_session(:h)"), {"h": token_hash(value)}).scalar() is None:
             raise _code_expired()
-        who = conn.execute(text("SELECT display_name FROM member WHERE id = :m"), {"m": t.member_id}).scalar_one()
+        # Den Anzeigenamen wählt jede Person selbst: Sonst sähe ein fremder Link nach dem eigenen Konto aus
+        who = conn.execute(text("""SELECT display_name,
+                                          nullif(btrim(concat_ws(' ', first_name, last_name)), '') AS listed
+                                   FROM member WHERE id = :m"""), {"m": t.member_id}).one()
         parts = body.code.split(".")
         return SessionOut(
-            token=value, expires_at=expires, display_name=who, slug=plugin.slug, version=plugin.version,
+            token=value, expires_at=expires, display_name=who.display_name,
+            listed_as=who.listed if who.listed != who.display_name else None, slug=plugin.slug, version=plugin.version,
             name=plugin.name, publisher=plugin.manifest.publisher.name, scopes=sorted(plugin.scopes), page=page.id,
             target=parts[3] if len(parts) == 4 else None,
             pages=[PageOut(id=x.id, title=x.title, path=x.path)

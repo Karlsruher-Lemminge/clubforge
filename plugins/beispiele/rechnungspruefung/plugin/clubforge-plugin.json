@@ -1,8 +1,8 @@
 {
   "manifest": 1,
   "id": "rechnungspruefung",
-  "version": "1.1.0",
-  "min_clubforge": "0.8.0",
+  "version": "1.2.0",
+  "min_clubforge": "0.8.3",
   "name": {
     "de": "Rechnungsprüfung"
   },
@@ -13,7 +13,8 @@
     "name": "Beispielverein"
   },
   "scopes": [
-    "events:read"
+    "events:read",
+    "events:read:club"
   ],
   "roles": [
     {

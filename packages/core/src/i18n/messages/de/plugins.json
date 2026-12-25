@@ -84,6 +84,7 @@
     "invalid": "Hier fehlt etwas im Link, oder du hast die Seite neu geladen. Öffne sie noch einmal aus der App.",
     "confirmTitle": "Bist du {name}?",
     "confirmText": "„{name}“ öffnet hier im Browser mit deinem Konto im Verein. Das gilt eine Stunde und nur für dieses Plugin.",
+    "confirmListed": "In der Mitgliederliste: {name}",
     "confirmWarn": "Steht hier ein fremder Name, hat dir jemand seinen eigenen Link geschickt. Schließe die Seite dann.",
     "confirmGo": "Weiter als {name}",
     "anonymousTitle": "Du benutzt „{name}“ ohne Namen",

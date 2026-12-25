@@ -422,6 +422,23 @@ def test_code_einloesen(owner, client, api, web, slug):  # noqa: F811
                h=token_hash(out["token"]))[0] == 1
 
 
+def test_seite_nennt_den_namen_der_mitgliederliste(owner, client, api, slug):  # noqa: F811
+    """Den Anzeigenamen wählt jede Person selbst; ein fremder Link soll nicht nach dem eigenen Konto aussehen."""
+    insert(owner, example("auslagen", slug), NAMES)
+    before = one(owner, "SELECT display_name, first_name, last_name FROM member WHERE id = :m", m=MIA)
+    listed = f"{before.first_name} {before.last_name}"
+    try:
+        for shown, want in ((listed, None), ("Jemand Anderes", listed)):
+            with owner.begin() as c:
+                c.execute(text("UPDATE member SET display_name = :n WHERE id = :m"), {"n": shown, "m": MIA})
+            value = api("POST", "/open", json={"page": "start"}).json()["url"].partition("#")[2]
+            out = redeem(client, slug, value).json()
+            assert (out["display_name"], out["listed_as"]) == (shown, want)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET display_name = :n WHERE id = :m"), {"n": before.display_name, "m": MIA})
+
+
 def test_code_gilt_nur_unveraendert_und_kurz(owner, client, api, slug):  # noqa: F811
     pid, _ = insert(owner, example("auslagen", slug), [], roles=(("kasse", None, MIA),))
     value = handoff(api, target="beleg-7")

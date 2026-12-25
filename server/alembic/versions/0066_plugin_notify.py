@@ -52,11 +52,13 @@ CREATE TABLE plugin_notice_to (
   event_id uuid NOT NULL,
   member_id uuid NOT NULL REFERENCES member(id),
   plugin_id uuid NOT NULL REFERENCES plugin(id) ON DELETE CASCADE,
+  notice_id uuid REFERENCES plugin_notice(id) ON DELETE CASCADE,  -- daran hängt, wer sie ausgelöst hat
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (event_id, member_id)
 );
 CREATE INDEX ON plugin_notice_to (plugin_id, member_id, created_at);
 CREATE INDEX ON plugin_notice_to (member_id);
+CREATE INDEX ON plugin_notice_to (notice_id);
 ALTER TABLE plugin_notice ENABLE ROW LEVEL SECURITY;
 ALTER TABLE plugin_notice_to ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON plugin_notice, plugin_notice_to FROM cf_api, cf_powersync;

@@ -1,4 +1,4 @@
-// node test/bedienung.mjs <repo mit scripts/plugin.py> <port> [plugin-ordner]   TEST_BROWSER=chrome|webkit, PLAYWRIGHT=<ordner von playwright-core>
+// node test/bedienung.mjs <repo mit scripts/plugin.py> <port> [plugin-ordner]   TEST_BROWSER=chrome|webkit, PLAYWRIGHT=<ordner von playwright-core, passend zum installierten Chrome>
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -159,10 +159,13 @@ await step('Serie geteilt: Hinweis statt „kein Termin“, mit einem Tipp dazug
   await s.b('Zuordnung').click(); await s.b('Zuordnung').click(); await has(s.f.locator('#slots'), 'ab hier alle'); await s.b('Schwimmen Erwachsene dazunehmen').click(); await until('Hinweis bleibt', async () => !(await s.f.locator('#slots').textContent()).includes('ab hier alle'));
   await s.b('Prüfen').click(); const b = await lies(); assert.ok(b.includes('Preis je Einheit weicht ab') && !b.includes('Nicht prüfbar') && !b.includes('Neue Reihe mit gleichem Namen'), b.join());
 });
-await step('Kasse ohne Gruppe: fehlende Reihe ist „nicht prüfbar“, mit Rat', async () => {
+await step('Kasse ohne Gruppe: Termine fremder Gruppen zählen, eine fehlende Reihe ist „nicht prüfbar“', async () => {
   writeFileSync(termine, JSON.stringify(JSON.parse(original).map((t) => (t.event_id.endsWith('1') ? { ...t, rudel_ids: ['Schwimmen'] } : t)))); await s.p.close(); s = await open('mia'); await bereit();
-  await s.f.locator('#datei').setInputFiles(rechnung); await s.b('Einlesen').click(); await vergleiche(); const a = await arten();
-  assert.ok(a.includes('Nicht prüfbar') && a.includes('Terminreihe nicht zu sehen') && !a.includes('Berechnet, aber kein Termin'), a.join()); await has(s.f.locator('#hinweise'), 'nicht in dieser Gruppe');
+  const lies = async () => { await s.f.locator('#datei').setInputFiles(rechnung); await s.b('Einlesen').click(); await vergleiche(); return arten(); };
+  assert.ok(!(await lies()).includes('Nicht prüfbar'));
+  writeFileSync(termine, JSON.stringify(JSON.parse(original).filter((t) => !t.event_id.endsWith('1')))); await s.p.close(); s = await open('mia'); await bereit();
+  const a = await lies();
+  assert.ok(a.includes('Nicht prüfbar') && a.includes('Terminreihe nicht zu sehen') && !a.includes('Berechnet, aber kein Termin'), a.join()); await has(s.f.locator('#hinweise'), 'privaten Gruppe');
   writeFileSync(termine, original);
 });
 await step('Schmal und dunkel: nichts läuft quer, Bedienelemente mindestens 44 px', async () => {

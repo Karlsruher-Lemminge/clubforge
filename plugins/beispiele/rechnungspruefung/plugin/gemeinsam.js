@@ -21,6 +21,7 @@ const MESSAGES = {
   closed: 'Die Verbindung zu clubforge ist beendet. Bitte lade die Seite neu.',
 };
 const REJECTED = {
+  open_to_everyone: 'Das Plugin ist für alle Mitglieder freigegeben. Dann zeigt clubforge ihm nicht die Termine aller Gruppen. Ein Vereins-Admin muss es unter Verwaltung › Plugins auf Personen oder Rollen beschränken, zum Beispiel auf die Kasse.',
   limited_to_groups: 'Das Plugin ist nur für einzelne Gruppen freigegeben. Zum Speichern muss ein Vereins-Admin es im ganzen Verein freigeben.',
   blocked_word: 'Der Text enthält ein Wort, das hier nicht erlaubt ist.',
   muted: 'Du hast gerade eine Schreibsperre.',
@@ -108,7 +109,7 @@ export const all = (collection) => pages('records.list', { collection, limit: 20
 const unsure = new Set();
 /**
  * Legt an (ohne `old`) oder ändert. Nach `offline` und `timeout` kann ein neuer Datensatz trotzdem gespeichert sein. Beim nächsten Versuch
- * suchen wir ihn deshalb an seiner `kennung`, statt ihn doppelt anzulegen. Neuere clubforge können das mit `key` selbst; so geht es ab 0.8.0.
+ * suchen wir ihn deshalb an seiner `kennung`, statt ihn doppelt anzulegen.
  */
 export async function save(collection, data, old) {
   if (!old && unsure.has(data.kennung)) old = (await all(collection)).find((r) => r.data.kennung === data.kennung);
@@ -124,11 +125,11 @@ export async function save(collection, data, old) {
 export const remove = (collection, record) => bridge.call('records.delete', { collection, id: record.id, version: record.version });
 export const toast = (text) => bridge.call('ui.toast', { text, kind: 'success' }).catch(console.error);
 
-/** Einzeltermine zwischen zwei Tagen. Ganztägige belegen keine Bahn. */
+/** Einzeltermine aller nicht privaten Gruppen zwischen zwei Tagen (`club`). Ganztägige belegen keine Bahn. */
 export async function loadEvents(von, bis) {
   const found = new Map();
   for (const [start, end] of stuecke(von, bis)) {
-    for (const t of await pages('events.list', { from: `${start}T00:00:00.000Z`, to: `${end}T00:00:00.000Z` }, 'occurrences')) if (!t.all_day) found.set(t.id, t);
+    for (const t of await pages('events.list', { from: `${start}T00:00:00.000Z`, to: `${end}T00:00:00.000Z`, club: true }, 'occurrences')) if (!t.all_day) found.set(t.id, t);
   }
   return [...found.values()];
 }

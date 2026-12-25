@@ -33,6 +33,8 @@ interface Opened {
   pages: Page[];
   /** `null`: ohne Identität */
   person: string | null;
+  /** Name in der Mitgliederliste, wenn die Person sich selbst anders nennt */
+  listed_as?: string | null;
 }
 type Session = Omit<Opened, 'person'> & { token: string; display_name: string; page: string; target?: string };
 type Public = Omit<Opened, 'person' | 'pages'> & { page: Omit<Page, 'id'>; access?: { token: string } };
@@ -313,6 +315,7 @@ function confirm(p: Opened, page: Page, target?: string) {
     'open-confirm',
     p.person === null ? t('plugins.open.anonymousTitle', { name }) : t('plugins.open.confirmTitle', { name: p.person }),
     el('p', {}, p.person === null ? t('plugins.open.anonymousText') : t('plugins.open.confirmText', { name })),
+    p.person !== null && p.listed_as ? el('p', { 'data-testid': 'open-listed' }, t('plugins.open.confirmListed', { name: p.listed_as })) : null,
     p.person === null ? null : el('p', { class: 'muted' }, t('plugins.open.confirmWarn')),
     button('open-continue', p.person === null ? t('plugins.open.anonymousGo') : t('plugins.open.confirmGo', { name: p.person }), () => run(p, page, target)),
     back(),

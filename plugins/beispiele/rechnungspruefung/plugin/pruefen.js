@@ -106,7 +106,7 @@ export function pruefe({ positionen, slots, termine, von, bis, jetzt, land = nul
   // Reihen, die gar nicht vorkommen: Dann wäre „kein Termin“ eine falsche Beschuldigung
   for (const s of slots) for (const r of s.reihen) {
     if (sichtbar.has(r.event_id) || (r.ab && r.ab > bis) || (r.bis && r.bis < von) || (s.ab && s.ab > bis) || (s.bis_datum && s.bis_datum < von)) continue;
-    melde('hinweis', 'reihe_fehlt', `${s.id}|${r.event_id}`, `Von „${r.titel}“ ist im Zeitraum kein Termin zu sehen. Entweder gab es keinen, oder du bist in clubforge nicht in dieser Gruppe. Dann lass dich dort aufnehmen und prüfe noch einmal.`, { ort: slotName(s) });
+    melde('hinweis', 'reihe_fehlt', `${s.id}|${r.event_id}`, `Von „${r.titel}“ ist im Zeitraum kein Termin zu sehen. Entweder gab es keinen, oder die Reihe gehört jetzt zu einer privaten Gruppe. Deren Termine zeigt clubforge dem Plugin nicht.`, { ort: slotName(s) });
   }
 
   // Geteilte Serien: Ohne diesen Hinweis sähe jeder Termin ab der Änderung aus wie „kein Termin“

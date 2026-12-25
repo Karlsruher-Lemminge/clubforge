@@ -100,7 +100,7 @@ function bearbeite(r, s) {
   $('reihen').replaceChildren();
   for (const p of s.preise?.length ? s.preise : [{}]) preisZeile(p);
   for (const x of s.reihen?.length ? s.reihen : [{}]) reihenZeile(x);
-  $('reihen-hinweis').textContent = bekannt.length ? 'Teilen sich zwei Gruppen die Zeit, wähle beide Reihen. Löst eine neue Reihe eine alte ab, setze bei der alten „bis“ und bei der neuen „ab“.' : 'Du siehst zurzeit keine Termine in clubforge. Ohne Terminreihe lässt sich nichts vergleichen. Lass dich in die Gruppen aufnehmen, deren Bahnen du prüfst.';
+  $('reihen-hinweis').textContent = bekannt.length ? 'Teilen sich zwei Gruppen die Zeit, wähle beide Reihen. Löst eine neue Reihe eine alte ab, setze bei der alten „bis“ und bei der neuen „ab“.' : 'In clubforge stehen zurzeit keine Termine. Ohne Terminreihe lässt sich nichts vergleichen. Private Gruppen erscheinen hier nicht.';
   form.hidden = false;
   form.querySelector('h2').focus();
 }

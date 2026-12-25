@@ -4113,7 +4113,8 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Was | Grenze |
 | --- | --- |
 | Je Person, die die Seite benutzt | 5 je Stunde, 10 am Tag |
-| Was eine Person von einem Plugin bekommt, Seite und Dienst zusammen | 10 am Tag, weitere entfallen still |
+| Was eine Person von einem Plugin bekommt, Seite und Dienst je für sich | 10 am Tag, weitere entfallen still |
+| Davon ausgelöst von derselben anderen Person | 5 am Tag, weitere entfallen still |
 
 ### Webhooks
 
