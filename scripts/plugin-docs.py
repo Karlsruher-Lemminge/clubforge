@@ -576,7 +576,7 @@ FIRST = (
     "datenschutz.md",
     "fehlersuche.md",
 )
-OTHER = (  # scripts/plugin-repo.py setzt hier nur ein, was es im öffentlichen Repo gibt
+OTHER = (
     "- [Schnittstellen im Überblick](../api/README.md): persönliche API, Integrations-API, Webhooks\n",
     "- [MCP-Server](../mcp/README.md): clubforge für Assistenten\n",
 )
