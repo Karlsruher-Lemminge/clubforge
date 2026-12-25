@@ -68,9 +68,11 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 
 - **Anlegen mit `author` in `write`:** alle, die den Besitzer sehen; bei `member` also jede Person nur an sich selbst.
 - **`viewers` in `write`** erlaubt allen, die den Besitzer sehen, auch fremde Einträge zu ändern.
+- **Wer liest, kann Einträge verknüpfen:** `author` enthält die Kennung, sobald die Person zugestimmt hat. Alle Lesenden sehen also, welche Einträge von derselben Person stammen, und erkennt sie jemand an einem, kennt er alle. Nur bei `sync: true` erfahren andere sie nicht.
 - **Vereins-Admins** lesen nicht von selbst mit. Sollen sie es, schreibe `role:club_admin` hinein.
 - **Eigenes löschen** geht immer, auch ohne Schreibrecht.
 - **Private Gruppen** und Termine nur für sie nehmen nie Datensätze an. An archivierten Gruppen entsteht nichts Neues.
+- **`author` zusammen mit einer Rolle** in `read`, etwa `["author", "role:auswertung"]`: Wer die Rolle hat, liest alles, auch ohne Zustimmung. Alle anderen lesen nach ihrer Zustimmung nur Eigenes; vorher kommt `consent_required` statt einer leeren Liste.
 - Eine [Beschränkung auf Gruppen](../konzepte.md#beschränkung-auf-gruppen) durch den Admin engt Anlegen und Ändern weiter ein.
 
 ### Häufige Muster
@@ -82,6 +84,15 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 | Gemeinsame Liste, Pflege durch eine Rolle | `club` | `["viewers"]` | `["role:pflege"]` |
 | Abfrage zu einem Termin | `occurrence` | `["author", "editors"]` | `["author"]` |
 | Vom Dienst berechnete Werte für alle | `club` | `["viewers", "plugin"]` | `["plugin"]` |
+
+## Was Sammlungen nicht können
+
+- **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
+- **Doppeltes verhindern:** clubforge kennt keine eindeutigen Felder. „Eine Antwort je Person“ muss die Seite selbst einhalten: erst mit `mine: true` lesen, dann ändern statt anlegen.
+- **Plätze begrenzen:** Eine Obergrenze wie „höchstens 20 Anmeldungen“ gibt es nicht. Zwei Personen können gleichzeitig den letzten Platz nehmen.
+- **Zählen und rechnen:** Summen, Filter nach Feldern und Sortierung macht die Seite, nachdem sie alle Seiten der Liste gelesen hat. Sie zählt dabei nur, was die Person lesen darf.
+
+`version` schützt nur davor, eine fremde Änderung am selben Datensatz zu überschreiben. Muss eine Regel sicher gelten, braucht es einen [Dienst](dienst.md), der als Einziger schreibt.
 
 ## Schema
 
@@ -122,4 +133,4 @@ Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer
 
 ## Wortfilter und Schreibsperre
 
-Lesen andere Mitglieder mit (`viewers` in `read`, Besitzer keine Person), gelten die Regeln des Vereins wie im Chat: Wortfilter (`blocked_word`), Schreibsperre (`muted`) und bestätigte Verhaltensregeln (`rules_not_accepted`). Vertrauliche Sammlungen betrifft das nicht. Was der Dienst schreibt, prüft clubforge nie; dafür bist du verantwortlich.
+Lesen andere Mitglieder mit (`viewers` in `read`, Besitzer keine Person), gelten die Regeln des Vereins wie im Chat: Wortfilter (`blocked_word`), Schreibsperre (`muted`) und bestätigte Verhaltensregeln (`rules_not_accepted`). Vertrauliche Sammlungen betrifft das nicht. Geprüft wird beim Anlegen und Ändern. Löschen darf auch, wer eine Schreibsperre hat. Was der Dienst schreibt, prüft clubforge nie; dafür bist du verantwortlich.

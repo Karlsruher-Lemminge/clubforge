@@ -99,4 +99,7 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Wartezeit auf eine Antwort im Dialog | 10 Minuten |
 <!-- Ende erzeugt -->
 
+- **„An derselben Stelle“** meint denselben Besitzer: Am selben Termin, an derselben Gruppe, an derselben Person oder am Verein liegen höchstens 50, alle Sammlungen mit `sync: true` und alle Karten des Plugins **zusammengezählt**, nicht 50 je Sammlung. Eine vereinsweite Liste mit `sync: true` ist also bei 50 Einträgen voll.
+- **„Gelöschtes zählt noch mit“** betrifft nur Datensätze mit `sync: true`, die Mitglieder gelöscht haben: Sie belegen 30 Tage lang weiter Platz je Plugin und je Person, an ihrem Besitzer aber nicht mehr. Bei `sync: false` ist der Platz sofort frei.
+
 Grenzen einzelner Felder stehen beim [Manifest](manifest.md), bei den Methoden der [Brücke](bruecke.md) und bei den [Bausteinen](stellen-und-bloecke.md#anzeige-bausteine-des-dienstes).

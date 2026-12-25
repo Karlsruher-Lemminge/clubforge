@@ -5,7 +5,7 @@ Suche das Symptom, dann Ursache und Abhilfe. Codes wie `invalid_record` stehen i
 
 Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlercodes.md).
 
-**Wo nachsehen?** Fehler einer Seite: Entwicklerwerkzeuge des Browsers, Konsole; dort den Rahmen des Plugins auswählen. Fehler eines Dienstes: dessen eigene Ausgabe. Fehler beim Hochladen: direkt auf der Seite, oder vorher mit
+**Wo nachsehen?** Fehler einer Seite: Entwicklerwerkzeuge des Browsers, Konsole; dort den Rahmen des Plugins auswählen. Vieles zeigt schon `python3 scripts/plugin.py serve <ordner>` auf deinem Rechner, [ohne Testverein](referenz/bruecke.md#ohne-testverein-ausprobieren). Fehler eines Dienstes: dessen eigene Ausgabe. Fehler beim Hochladen: direkt auf der Seite, oder vorher mit
 `python3 scripts/plugin.py check <ordner>`.
 
 ## Hochladen
@@ -48,6 +48,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | Datei des Pakets im eigenen Tab geöffnet: 404 | Seiten gibt es nur im Rahmen | über `/erweiterung/<plugin>/<seite>` öffnen |
 | Seite bleibt leer, Konsole nennt „Content Security Policy“ | Skript im HTML, `onclick="…"`, oder ein nicht genannter Host | Skript in eine Datei; Host unter `connect_hosts` und freigeben |
 | Konsole nennt `localStorage` und „SecurityError“ | der Rahmen hat keinen Speicher | Daten in einer Sammlung speichern |
+| `confirm()` fragt nicht, `alert()` erscheint nicht | der Rahmen erlaubt keine Browserdialoge | Rückfrage auf der Seite selbst, [Abschottung](konzepte.md#abschottung) |
 | Formular lädt die Seite neu | `submit` nicht abgefangen | `event.preventDefault()` |
 
 ## Brücke
@@ -62,7 +63,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `forbidden` | die Person darf das nicht; oder Einträge am Verein bei einer Beschränkung auf Gruppen | `read`, `write` und die Zuordnung der Rolle prüfen; **Im ganzen Verein** wählen |
 | `not_found` | gelöscht oder für diese Person nicht sichtbar | Liste neu laden |
 | `conflict` | jemand hat den Datensatz inzwischen geändert | neu laden, Person entscheiden lassen, [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md) |
-| `rejected` mit `invalid_record` | Daten passen nicht zum `schema` | `details` ansehen; häufig Zahl als Text, leeres Feld statt weggelassen, unbekanntes Feld |
+| `rejected` mit `invalid_record` | Daten passen nicht zum `schema` | Das Feld nennt die Brücke nicht. [`plugin.py serve`](referenz/bruecke.md#ohne-testverein-ausprobieren) zeigt es unter „Aufrufe“; häufig Zahl als Text, leeres Feld statt weggelassen, unbekanntes Feld |
 | `rejected` mit `invalid_owner` | `owner` hat eine andere Art als die Sammlung | `{ type: 'member' }`, `{ type: 'club' }` oder `{ type: 'occurrence', id }` passend zu `owner` im Manifest |
 | `rejected` mit `blocked_word` | Wortfilter des Vereins | Text ändern lassen |
 | `rejected` mit `muted`, `rules_not_accepted` | Schreibsperre; Verhaltensregeln nicht bestätigt | die Person klärt das in clubforge |
@@ -70,7 +71,8 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |
 | `unavailable` | Methode ist noch nicht eingebaut (`act.run`, `stats.*`) | weglassen |
-| `offline` | keine Verbindung | später erneut |
+| `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | erst neu lesen, dann wiederholen, siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
+| Einträge doppelt | nach `offline` oder `timeout` blind wiederholt, oder doppelt geklickt | wie oben; Knopf sperren, solange der Aufruf läuft |
 
 `mine` und `author` sind `null`: Die Person hat nicht zugestimmt. Das ist kein Fehler.
 

@@ -172,6 +172,12 @@ UI = {
 }
 
 
+# Statt der Texte des Servers, wo sie zu viele sind
+ANLASS = {
+    "quota_exceeded": "[Grenze](grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung",
+}
+
+
 def load(name: str) -> dict:
     return json.loads((DOCS / name).read_text(encoding="utf-8"))
 
@@ -471,7 +477,7 @@ class Blocks:
                     f"`{p['problem']}`",
                     str(p["status"]),
                     f"`{p['code']}`" + (" mit `details.problem`" if p["code"] == "rejected" else ""),
-                    quoted(text[p["status"], p["problem"]]),
+                    ANLASS.get(p["problem"]) or quoted(text[p["status"], p["problem"]]),
                 ]
                 for p in self.bridge["problems"]
             ],

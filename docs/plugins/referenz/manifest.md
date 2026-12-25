@@ -53,7 +53,8 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 
 ## Text
 
-Texte für Menschen stehen immer als Objekt mit Sprachen da, auch `name` und `description`. Sie haben eine Zeile und keine Formatierung.
+Texte für Menschen stehen immer als Objekt mit Sprachen da, auch `name` und `description`. Sie haben eine Zeile und keine Formatierung. Die 80 Zeichen unten sind die Vorgabe. Nennt das Feld selbst eine andere
+Länge, gilt diese, etwa bei `name` und `description` in der Tabelle oben.
 
 <!-- erzeugt: manifest Text -->
 | Feld | Pflicht | Wert | Bedeutung |
@@ -273,7 +274,7 @@ Diese Endungen liefert der Server mit passendem Typ aus, alle anderen als `appli
 `.html`, `.js`, `.mjs`, `.css`, `.json`, `.map`, `.txt`, `.csv`, `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.ico`, `.woff`, `.woff2`, `.ttf`, `.otf`, `.mp3`, `.mp4`, `.webm`, `.wasm`, `.pdf`
 <!-- Ende erzeugt -->
 
-`python3 scripts/plugin.py pack <ordner>` hält das alles ein und lässt versteckte Dateien, `node_modules` und `__MACOSX` weg. Alles andere im Ordner landet im Paket und ist
+`python3 scripts/plugin.py pack <ordner>` schreibt `<id>-<version>.zip` in den Ordner, in dem du gerade bist; einen anderen Ort nennst du mit `-o <datei.zip>`. Es hält das alles ein und lässt versteckte Dateien, `node_modules` und `__MACOSX` weg. Alles andere im Ordner landet im Paket und ist
 danach öffentlich lesbar. `pack` listet diese Dateien auf; sieh die Liste vor dem Hochladen durch. Findet es ein Token (`cfi_…`, `cfk_…`), ein
 Webhook-Geheimnis (`whsec_…`) oder einen privaten Schlüssel, bricht es ab, ebenso `check`. Andere Passwörter erkennt es nicht.
 

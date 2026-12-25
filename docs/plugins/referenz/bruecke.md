@@ -24,6 +24,31 @@ Das SDK ist eine Datei zum Hineinkopieren: [Das SDK](../README.md#das-sdk). Meth
 
 `connect()` funktioniert nur im Rahmen der App. Öffnest du die HTML-Datei direkt, kommt nach 10 Sekunden `timeout`.
 
+### Ohne Testverein ausprobieren
+
+```sh
+python3 scripts/plugin.py serve mein-plugin
+```
+
+`serve` zeigt die Seiten deines Plugins unter `http://127.0.0.1:8400/` in einem nachgebauten clubforge. Es braucht nur Python, ist nur auf deinem Rechner erreichbar und vergisst beim Beenden alles. Rechts neben der Seite wählst du:
+
+- eine von drei erfundenen Personen (Vereins-Admin, Mitglied mit allen Rollen, Mitglied ohne Rolle), ihre Rollen und ihre Zustimmung,
+- dunkel oder hell, schmal oder breit, Deutsch oder Englisch,
+- freiwillige Rechte, die Beschränkung auf eine Gruppe und Einstellungen mit `page: true`,
+- einen Fehler für den nächsten Aufruf, etwa `offline`, `timeout` oder `conflict`.
+
+Darunter steht jeder Aufruf mit seinem Ergebnis. Bei `invalid_record` nennt die Liste auch das Feld. Änderungen an Dateien und Manifest wirken nach dem Neuladen.
+
+**Endgültig zählt nur der Testverein.** Kopfzeilen, Rahmen und Schemaprüfung sind dieselben wie im Server, Rechte und Dialoge sind nachgebaut. Das fehlt oder ist anders:
+
+| Im Nachbau | In clubforge |
+|---|---|
+| Wortfilter, Schreibsperre und Speichergrenzen gibt es nur als ausgelösten Fehler | gelten immer |
+| Der Dienst fehlt: keine Webhooks, keine Karten. Tokens tragen keine gültige Unterschrift, dein Dienst muss sie ablehnen | echte Tokens |
+| `sync: true` verhält sich wie der Zugriff über die Brücke | Datensätze liegen auch auf den Geräten |
+| Freigabe für einzelne Personen, private Gruppen und Updates fehlen | siehe [Konzepte](../konzepte.md) |
+| Das Manifest prüft nur `--quick` | voller Prüfer |
+
 ## Fehler behandeln
 
 Jeder Fehler ist ein `BridgeError` mit `code`. Der Text in `message` ist für dich gedacht, nicht für Mitglieder.
@@ -39,6 +64,12 @@ try {
   else throw e;
 }
 ```
+
+**Nach `offline` und `timeout` ist offen, ob gespeichert wurde.** Vielleicht ging nur die Antwort verloren. Beim Anlegen entsteht dann mit einem zweiten `records.put` ein zweiter Datensatz, denn die Seite kann keine eigene ID vorgeben. (Bricht die Verbindung ab, wiederholt die App den Aufruf einmal selbst; das erzeugt kein Doppel.) Deshalb:
+
+- **Angelegt:** erst neu lesen, am besten mit `mine: true`, und nur wiederholen, wenn der Eintrag fehlt. Ohne Zustimmung lässt sich das nicht sicher erkennen; frage dann die Person, statt von selbst zu wiederholen.
+- **Geändert:** mit `version` wiederholen. War die Änderung schon gespeichert, kommt `conflict`; dann neu lesen und vergleichen.
+- **Gelöscht:** wiederholen. `not_found` heißt, dass der Datensatz weg ist.
 
 Alle Codes und was jeweils zu tun ist, stehen unter [Fehlercodes](fehlercodes.md#brücke). Bei jeder Methode möglich sind `invalid_params`, `offline`, `timeout`, `rate_limited`, `unavailable` (Plugin oder Modul
 abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
@@ -286,7 +317,8 @@ Besondere Fehler:
 | `consent_required` | „an mir selbst“ ohne Zustimmung |
 | `forbidden` | die Person darf hier nicht schreiben |
 | `quota_exceeded` | [Speichergrenze](grenzwerte.md) erreicht |
-| `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst |
+| `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): erst neu lesen, dann wiederholen |
+| `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
 | `rejected`, `record_id_taken` | nach einer unterbrochenen Verbindung ohne Zustimmung: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `blocked_word`, `muted`, `rules_not_accepted` | Wortfilter, Schreibsperre oder unbestätigte Verhaltensregeln, nur wo andere Mitglieder mitlesen |
 
@@ -360,6 +392,16 @@ Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 | `occurrences[].waitlist` | ja | Ganzzahl, höchstens 1.000.000 | Personen auf der Warteliste |
 | `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
 <!-- Ende erzeugt -->
+
+`end_at` ist immer ausgeschlossen. Ein ganztägiger Termin (`all_day`), der um 0 Uhr beginnt, endet um 0 Uhr des Folgetags. Der letzte Tag ist deshalb der Tag eine Sekunde vor `end_at`, gerechnet in der Zeitzone des Vereins (`Europe/Berlin`):
+
+```js
+const day = (time) => new Date(time).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' });
+const firstDay = (o) => day(o.start_at);
+const lastDay = (o) => day(Math.max(Date.parse(o.start_at), Date.parse(o.end_at) - 1000));
+```
+
+Verlass dich nicht auf Mitternacht: clubforge erzwingt sie bei ganztägigen Terminen nicht. Zeige dort nur Tage an, keine Uhrzeiten.
 
 Besondere Fehler: `missing_scope`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
 
@@ -464,6 +506,23 @@ Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
 
 **Ergebnis**: `{}`.
 <!-- Ende erzeugt -->
+
+Diese Adressen gibt es:
+
+| Adresse | Seite |
+|---|---|
+| `/` | Startseite |
+| `/kalender`, `/termin/<id>` | Kalender; ein Einzeltermin, `id` aus `events.list` |
+| `/neuigkeiten`, `/neuigkeiten/<id>` | Neuigkeiten |
+| `/rudel`, `/rudel/<id>` | Gruppen, `id` aus `groups.list` |
+| `/chats`, `/chats/<id>` | Unterhaltungen |
+| `/verzeichnis`, `/verzeichnis/<id>` | Mitglieder. `id` ist die Mitglieds-ID, nicht die Kennung |
+| `/verein`, `/info/<id>` | Verein und seine Info-Seiten |
+| `/glocke`, `/suche` | Mitteilungen, Suche |
+| `/profil`, `/profil/plugins` | eigenes Profil; dort widerruft die Person ihre Zustimmung |
+| `/erweiterung/<plugin>/<seite>` | Seite eines Plugins, mit `?ziel=…` für etwas Bestimmtes |
+
+Ob die Person dort etwas sehen darf und das Modul eingeschaltet ist, erfährt deine Seite nicht.
 
 ```js
 await bridge.call('ui.navigate', { path: '/erweiterung/beispiel/auswertung?ziel=mai' });

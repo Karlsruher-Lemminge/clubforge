@@ -8,6 +8,9 @@ aktive Fassung verlangt.
 "optional_scopes": ["members:read"]
 ```
 
+Freiwillige Rechte sind bei der Freigabe **nicht** angehakt. Rechne damit, dass der Admin sie übersieht: Bitte in der Übergabe ausdrücklich darum, und zeige auf der Seite, was ohne sie fehlt. Die Seite
+merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
+
 ## Verfügbare Rechte
 
 <!-- erzeugt: rechte -->

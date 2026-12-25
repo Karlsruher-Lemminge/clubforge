@@ -8,7 +8,7 @@ Du sollst ein Plugin für clubforge schreiben oder ändern, meist für einen ein
 2. **Verfügbarkeit prüfen:** Lies [Noch nicht verfügbar](README.md#noch-nicht-verfügbar), bevor du etwas versprichst. Das Manifest-Schema enthält mehr, als heute funktioniert.
 3. **Vorlage kopieren** aus `plugins/vorlagen/` (`formular`, `web-app`, `dienst`) oder ein passendes [Rezept](rezepte/README.md) nehmen. Nicht bei null anfangen.
 4. **Manifest zuerst:** Sammlungen, `read` und `write` festlegen, dann prüfen, dann Code schreiben.
-5. **Prüfen** mit den Befehlen unten, bis nichts mehr gemeldet wird.
+5. **Prüfen** mit den Befehlen unten, bis nichts mehr gemeldet wird. Seiten danach mit `serve` durchspielen: jede Person, mit und ohne Zustimmung, schmal, dunkel, `offline`.
 6. **Übergeben:** ZIP, Liste der verlangten Rechte mit Grund, was du nicht prüfen konntest.
 
 Halte es klein: wenige Dateien, keine Bibliothek und kein Build-Schritt ohne Not, verständliche Namen. Andere aus dem Verein müssen es weiterpflegen können.
@@ -21,7 +21,10 @@ wer sie liest und wo ein Mensch prüfen muss. Lade nichts selbst in einen echten
 python3 scripts/plugin.py check mein-plugin           # voller Prüfer des Servers, braucht Docker und das Server-Image
 python3 scripts/plugin.py check mein-plugin --quick   # ohne Docker, nur ein Teil der Regeln
 python3 scripts/plugin.py pack mein-plugin            # prüft und schreibt <id>-<version>.zip
+python3 scripts/plugin.py serve mein-plugin           # Seiten im Browser ausprobieren, http://127.0.0.1:8400/
 ```
+
+`serve` ist ein [Nachbau](referenz/bruecke.md#ohne-testverein-ausprobieren) und ersetzt den Testverein nicht. Sag das, wenn du nur dort geprüft hast.
 
 | Rückgabewert | Bedeutung |
 |---|---|
@@ -51,6 +54,8 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 - Rufe `identity.token` nach einem Klick auf, nicht sofort beim Laden.
 - Rechne damit, dass `mine`, `author`, `person` und `owner.id` `null` sind.
 - Setze Texte mit `textContent`, nie mit `innerHTML`: Datensätze stammen von anderen Mitgliedern.
+- Wiederhole `records.put` nach `offline` oder `timeout` nie blind: erst neu lesen, sonst entstehen Doppel.
+- Kein `alert()`, `confirm()`, `prompt()`: Der Rahmen lässt sie nicht zu.
 - Gib beim Ändern `version` mit und alle Felder von `data`, auch die unveränderten.
 - Prüfe `context.target` wie jede Eingabe von außen.
 

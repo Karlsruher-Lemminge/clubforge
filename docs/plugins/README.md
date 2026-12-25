@@ -208,6 +208,7 @@ Dann das SDK dazulegen, prüfen und packen:
 
 ```sh
 cp docs/plugins/sdk/clubforge-plugin.js hallo/
+python3 scripts/plugin.py serve hallo       # ausprobieren unter http://127.0.0.1:8400/
 python3 scripts/plugin.py check hallo
 python3 scripts/plugin.py pack hallo        # schreibt hallo-1.0.0.zip
 ```
@@ -224,12 +225,13 @@ den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
 
 ## Was du brauchst
 
-Den Quellcode von clubforge brauchst du nicht. Es genügen `docs/plugins/` mit dem SDK, `scripts/plugin.py`, eine Vorlage aus `plugins/vorlagen/` und Python ab 3.9.
+Den Quellcode von clubforge brauchst du nicht. Es genügen `docs/plugins/` mit dem SDK, `scripts/plugin.py` mit `plugin_serve.py` und `plugin_serve.html`, eine Vorlage aus `plugins/vorlagen/` und Python ab 3.9.
 
 | Prüfung | Braucht | Sagt |
 |---|---|---|
 | `check` und `pack` | Docker und das Server-Image `clubforgeapp/clubforge`, einmal mit `docker pull` geladen; `check` nennt den genauen Namen | ob der Server das Paket annimmt, mit jeder Fehlerstelle |
 | `check --quick` und `pack --quick` | nur Python | die häufigsten Fehler; ein Plugin mit falschem Schema fällt erst beim Hochladen auf |
+| `serve` | nur Python und einen Browser | wie die Seiten aussehen und sich verhalten, in einem [Nachbau](referenz/bruecke.md#ohne-testverein-ausprobieren); endgültig zählt der Testverein |
 
 Fehlt Docker oder das Image, endet die volle Prüfung mit Rückgabewert 3 und packt nichts. Nimm dann `--quick`: Beim Hochladen prüft der Server ohnehin noch einmal
 und nennt jeden Fehler.

@@ -38,7 +38,7 @@ Private Gruppen und Termine nur für sie sieht kein Plugin, auch nicht, wenn die
 
 ### Rechte
 
-`scopes` sind Pflicht: Lehnt der Admin eines ab, lässt sich das Plugin nicht freigeben. `optional_scopes` darf er einzeln weglassen. Fehlt der Seite ein
+`scopes` sind Pflicht: Lehnt der Admin eines ab, lässt sich das Plugin nicht freigeben. `optional_scopes` darf er einzeln weglassen; angehakt sind sie zunächst nicht. Fehlt der Seite ein
 Recht, antwortet die Brücke mit `missing_scope`; dein Plugin soll dann ohne diese Funktion weiterlaufen.
 
 Verlange nur, was du brauchst. Der Admin liest jede Zeile vor der Freigabe, und ein Update mit neuen Rechten wartet wieder auf ihn. Für eigene
@@ -140,8 +140,19 @@ Der Rahmen einer Plugin-Seite hat keinen eigenen Ursprung (`sandbox` ohne `allow
 | `fetch` irgendwohin | nur zum eigenen Dienst und zu bestätigten `connect_hosts` |
 | Cookies, `localStorage`, IndexedDB | Sammlungen |
 | Formular an eine Adresse abschicken | `submit` im Skript abfangen und die Brücke benutzen |
+| `alert()`, `confirm()`, `prompt()`: tun nichts, `confirm()` liefert immer `false` | Hinweis und Rückfrage auf der Seite selbst, etwa mit `<dialog>`; kurze Meldung mit [`ui.toast`](referenz/bruecke.md#uitoast) |
 | Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate) |
 | zu einer anderen Seite des Pakets weiterleiten | `ui.navigate` auf `/erweiterung/<id>/<seite>`; ein zweites Dokument im Rahmen beendet die Brücke |
+
+Genau gilt für den Rahmen `sandbox="allow-scripts allow-forms allow-downloads"` und für jede Datei diese Policy. `<paket>` ist die Adresse deines Pakets, `<hosts>` sind Dienst und bestätigte `connect_hosts`:
+
+```text
+default-src 'none'; script-src <paket>; style-src <paket> 'unsafe-inline'; img-src <paket> data: blob:;
+font-src <paket> data:; media-src <paket> blob:; connect-src <paket> <hosts>; worker-src 'none';
+form-action 'none'; base-uri 'none'
+```
+
+Ob deine Seite damit zurechtkommt, zeigt [`plugin.py serve`](referenz/bruecke.md#ohne-testverein-ausprobieren) schon ohne Testverein.
 
 ES-Module, Stylesheets (auch `style="…"`), Bilder, Schriften und Downloads aus dem eigenen Paket funktionieren. Verwende relative Adressen, denn der Pfad enthält die Version.
 

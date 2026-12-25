@@ -38,7 +38,8 @@ Was deine Seite tun soll:
 |---|---|
 | `consent_required` | `identity.token` aufrufen, am besten nach einem Klick, und wiederholen |
 | `consent_denied`, `cancelled` | nicht wieder fragen; sagen, was ohne Zustimmung nicht geht |
-| `offline`, `timeout` | Eingabe behalten und einen Knopf zum Wiederholen anbieten |
+| `offline`, `timeout` | Eingabe behalten. Nach dem Schreiben [erst neu lesen, dann wiederholen](bruecke.md#fehler-behandeln): Es kann schon gespeichert sein |
+| `quota_exceeded` | sagen, dass kein Platz mehr ist, und Löschen anbieten: [Grenzwerte](grenzwerte.md) |
 | `conflict` | neu lesen und die Änderung noch einmal anwenden |
 | `busy` | warten, bis der andere Dialog zu ist |
 | `rate_limited` | seltener aufrufen, etwa Seiten mit `limit: 200` statt einzelner Datensätze |
@@ -73,7 +74,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
-| `quota_exceeded` | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“, „Über Seiten dieses Plugins geht ohne Zustimmung gerade nichts Neues mehr. Stimme zu, dass das Plugin dich kennt, oder benutze ein Formular in der App.“, „Deine Einträge in diesem Plugin belegen zu viel Platz, mehr als … KB gehen je Person nicht. Kürze oder lösche Einträge, die du nicht mehr brauchst.“, „Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit), oder bitte einen Vereins-Admin um eine Rolle im Plugin.“, „Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit).“ |
+| `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
 <!-- Ende erzeugt -->
 
