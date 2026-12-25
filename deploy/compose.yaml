@@ -657,6 +657,8 @@ services:
       - ../docs:/app/docs:ro
       # Werkzeug für Plugin-Entwickelnde (test_plugin_tool.py)
       - ../scripts/plugin.py:/app/scripts/plugin.py:ro
+      # Vorlagen und Rezepte für Plugins (test_plugin_docs.py)
+      - ../plugins:/app/plugins:ro
       # Provisionierungstest gegen den Zitadel des Stacks (test_member_source.py)
       - zitadel-bootstrap:/zitadel/bootstrap:ro
       # Messwerte für das Messprotokoll (Verzeichnis muss für uid 10001 beschreibbar sein)
@@ -700,6 +702,9 @@ services:
       CF_MAILPIT_URL: http://mailpit:8025
     volumes:
       - ../e2e/reports:/e2e/reports
+      # Vorlagen und Rezepte für Plugins (62-plugin-vorlagen.spec.ts)
+      - ../plugins:/e2e/plugins:ro
+      - ../docs/plugins:/e2e/docs/plugins:ro
 
 networks:
   default:

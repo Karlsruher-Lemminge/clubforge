@@ -1,0 +1,417 @@
+/**
+ * Vorlagen (`plugins/vorlagen`) und Rezepte (`docs/plugins/rezepte`) im Browser: so installiert und bedient, wie es die
+ * Anleitungen beschreiben, mit den Beschriftungen aus der App statt mit Test-Kennungen. Ändert sich hier eine
+ * Beschriftung, ändert sie sich auch in `docs/plugins`. Die Dienste prüft `server/tests/test_plugin_docs.py`.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { crc32 } from 'node:zlib';
+
+import { type Browser, expect, type FrameLocator, type Locator, type Page, test } from '@playwright/test';
+
+import { expectLayout, openApp, type Persona } from './helpers';
+
+type Files = Record<string, string>;
+const MANIFEST = 'clubforge-plugin.json';
+const SERVICE = 'https://dienst.example.org';
+
+const template = (name: string): Files =>
+  Object.fromEntries(readdirSync(`plugins/vorlagen/${name}`, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => [f.name, readFileSync(`plugins/vorlagen/${name}/${f.name}`, 'utf8')]));
+
+/** Vorlage, in der die Dateien aus dem Rezept die gleichnamigen ersetzen */
+function recipe(name: string, base: string): Files {
+  const source = readFileSync(`docs/plugins/rezepte/${name}.md`, 'utf8');
+  const blocks = [...source.matchAll(/^```\w+ (\S+)\n(.*?)^```$/gms)].map((m) => [m[1], m[2]]);
+  expect(blocks.length).toBeGreaterThan(1);
+  return { ...template(base), ...Object.fromEntries(blocks) };
+}
+
+/** ZIP ohne Kompression, wie `scripts/plugin.py pack` */
+function zip(files: Files): Buffer {
+  const parts: Buffer[] = [];
+  const index: Buffer[] = [];
+  let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const [n, d] = [Buffer.from(name), Buffer.from(text)];
+    const meta = Buffer.alloc(26);
+    meta.writeUInt16LE(20, 0);
+    meta.writeUInt16LE(0x21, 8);
+    meta.writeUInt32LE(crc32(d), 10);
+    meta.writeUInt32LE(d.length, 14);
+    meta.writeUInt32LE(d.length, 18);
+    meta.writeUInt16LE(n.length, 22);
+    const offset = Buffer.alloc(14);
+    offset.writeUInt32LE(at, 10);
+    index.push(Buffer.from('PK\x01\x02\x14\x00', 'latin1'), meta, offset, n);
+    parts.push(Buffer.from('PK\x03\x04', 'latin1'), meta, n, d);
+    at += 4 + meta.length + n.length + d.length;
+  }
+  const dir = Buffer.concat(index);
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1');
+  end.writeUInt16LE(parts.length / 4, 8);
+  end.writeUInt16LE(parts.length / 4, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(at, 16);
+  return Buffer.concat([...parts, dir, end]);
+}
+
+let count = 0;
+const installed: string[] = [];
+
+interface Options {
+  /** „Im ganzen Verein“ fragt die Freigabe nur bei Datensätzen oder einem Dienst */
+  wide?: boolean;
+  /** Rolle des Plugins → Name der Person, die sie bekommt */
+  role?: [string, string];
+}
+
+/** Hochladen und freigeben, Schritt für Schritt wie im Schnellstart */
+async function install(page: Page, files: Files, { wide = true, role }: Options = {}): Promise<{ slug: string; card: Locator }> {
+  const doc = JSON.parse(files[MANIFEST]);
+  const slug = `${doc.id.slice(0, 18)}-${Date.now().toString(36)}${count++}`;
+  await page.goto('/admin/plugins');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Plugin hochladen' }).click({ timeout: 60_000 });
+  const manifest = JSON.stringify({ ...doc, id: slug });
+  await (await chooser).setFiles(
+    Object.keys(files).length > 1
+      ? { name: 'plugin.zip', mimeType: 'application/zip', buffer: zip({ ...files, [MANIFEST]: manifest }) }
+      : { name: MANIFEST, mimeType: 'application/json', buffer: Buffer.from(manifest) },
+  );
+  await expect(page.getByText(`${doc.name.de} ${doc.version} hochgeladen. Es wartet auf deine Freigabe.`)).toBeVisible();
+  installed.push(slug);
+  const card = page.getByTestId(`plugin-${slug}`);
+  await expect(card.getByText('Vor der Installation prüfen')).toBeVisible();
+  if (role) {
+    await card.getByLabel(`Person für „${role[0]}“ suchen`).fill(role[1]);
+    await card.getByRole('button', { name: new RegExp(role[1]) }).first().click();
+  }
+  if (doc.service) await card.getByLabel('Adresse des Dienstes').fill(SERVICE);
+  const approve = card.getByRole('button', { name: 'Freigeben und aktivieren' });
+  if (wide) {
+    await expect(approve).toBeDisabled();
+    await card.getByRole('button', { name: 'Im ganzen Verein' }).click();
+  }
+  await approve.click();
+  await expect(page.getByText(`${doc.name.de} ist aktiv.`)).toBeVisible();
+  // Ohne neues Token klappt die Karte nach der Freigabe zu; die Anleitungen sagen, dass man darauf tippt
+  if (!doc.service) await card.getByRole('button', { name: new RegExp(`^${doc.name.de} Fassung`) }).click();
+  return { slug, card };
+}
+
+/** Neue Fassung derselben Dateien hochladen */
+async function update(page: Page, slug: string, version: string, files: Files) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Plugin hochladen' }).click();
+  const manifest = JSON.stringify({ ...JSON.parse(files[MANIFEST]), id: slug, version });
+  await (await chooser).setFiles({ name: 'plugin.zip', mimeType: 'application/zip', buffer: zip({ ...files, [MANIFEST]: manifest }) });
+}
+
+async function open(browser: Browser, who: Persona, path: string): Promise<{ page: Page; frame: FrameLocator; close: () => Promise<void> }> {
+  const s = await openApp(browser, who);
+  await s.page.goto(`/erweiterung/${path}`);
+  return { page: s.page, frame: s.page.getByTestId('plugin-frame').frameLocator('iframe'), close: () => s.page.context().close() };
+}
+
+const agree = (page: Page) => page.getByRole('button', { name: 'Zustimmen', exact: true }).click();
+const MISSING = 'Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.';
+
+test.afterAll(async ({ browser }) => {
+  const { page } = await openApp(browser, 'ada');
+  await page.goto('/admin/plugins');
+  for (const slug of installed) {
+    const card = page.getByTestId(`plugin-${slug}`);
+    await page.getByTestId(`plugin-expand-${slug}`).click({ timeout: 30_000 });
+    await card.getByRole('button', { name: 'Entfernen', exact: true }).click();
+    await card.getByRole('button', { name: 'Samt allen Daten entfernen' }).click();
+    await expect(card).toHaveCount(0);
+  }
+  await page.context().close();
+});
+
+test('Vorlage formular: ausfüllen, ändern, auswerten', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug } = await install(ada.page, template('formular'), { role: ['Festteam', 'Tom'] });
+
+  const mia = await open(browser, 'mia', `${slug}/start`);
+  await mia.frame.getByRole('button', { name: 'Weiter zum Formular' }).click();
+  await expect(mia.page.getByText('Sommerfest möchte wissen, wer du bist')).toBeVisible();
+  await agree(mia.page);
+  await mia.frame.getByLabel('Dein Name').fill('Mia Beispiel');
+  await mia.frame.getByLabel('Kommst du?').selectOption('Ja');
+  await mia.frame.getByLabel('Wie viele seid ihr?').fill('3');
+  await mia.frame.getByRole('button', { name: 'Antwort speichern' }).click();
+  await expect(mia.page.getByText('Sommerfest: Gespeichert')).toBeVisible();
+  await expectLayout(mia.page, 'Vorlage formular');
+  await mia.page.screenshot({ path: 'reports/vorlage-formular.png' });
+  // Neu geladen steht die Antwort wieder da und wird geändert, nicht verdoppelt
+  await mia.page.reload();
+  await expect(mia.frame.getByLabel('Dein Name')).toHaveValue('Mia Beispiel', { timeout: 60_000 });
+  await mia.frame.getByLabel('Wie viele seid ihr?').fill('4');
+  await mia.frame.getByRole('button', { name: 'Antwort speichern' }).click();
+  await expect(mia.page.getByText('Sommerfest: Gespeichert')).toBeVisible();
+  await mia.page.goto(`/erweiterung/${slug}/auswertung`);
+  await expect(mia.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
+
+  const tom = await open(browser, 'tom', `${slug}/auswertung`);
+  await expect(tom.frame.getByText('Ja: 1 · Nein: 0 · Weiß ich noch nicht: 0')).toBeVisible({ timeout: 60_000 });
+  await expect(tom.frame.getByRole('row')).toHaveCount(2);
+  await expect(tom.frame.getByRole('cell', { name: '4', exact: true })).toBeVisible();
+  await tom.page.screenshot({ path: 'reports/vorlage-auswertung.png' });
+  // Auch Vereins-Admins sehen die Antworten nur mit der Rolle
+  await ada.page.goto(`/erweiterung/${slug}/auswertung`);
+  await expect(ada.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
+  for (const s of [mia, tom]) await s.close();
+  await ada.page.context().close();
+});
+
+test('Vorlage web-app: eintragen, eigene Einträge löschen; Menüpunkt als Link', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug } = await install(ada.page, template('web-app'));
+  const mia = await open(browser, 'mia', `${slug}/start`);
+  await expect(mia.frame.getByText('Noch kein Eintrag.')).toBeVisible({ timeout: 60_000 });
+  await mia.frame.getByLabel('Titel').fill('Suche Fahrrad');
+  await mia.frame.getByLabel('Text').fill('<img src=x onerror=alert(1)>');
+  await mia.frame.getByRole('button', { name: 'Eintragen' }).click();
+  await expect(mia.page.getByText('Schwarzes Brett: Eingetragen')).toBeVisible();
+  await expect(mia.frame.getByText('<img src=x onerror=alert(1)>')).toBeVisible();
+  await expect(mia.frame.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+  await mia.page.screenshot({ path: 'reports/vorlage-web-app.png' });
+  await mia.frame.getByRole('button', { name: 'Meine Einträge bearbeiten' }).click();
+  await agree(mia.page);
+  await expect(mia.frame.getByRole('button', { name: 'Löschen' })).toBeVisible();
+
+  const ole = await open(browser, 'ole', `${slug}/start`);
+  await expect(ole.frame.getByText('Suche Fahrrad')).toBeVisible({ timeout: 60_000 });
+  await ole.frame.getByRole('button', { name: 'Meine Einträge bearbeiten' }).click();
+  await agree(ole.page);
+  await expect(ole.frame.getByRole('button', { name: 'Meine Einträge bearbeiten' })).toBeHidden();
+  await expect(ole.frame.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+
+  // Schritt 6 der Anleitung: ändern, dieselbe Nummer wird abgelehnt, die nächste ist sofort aktiv
+  const changed = { ...template('web-app'), 'index.html': template('web-app')['index.html'].replace('Neuer Eintrag', 'Was möchtest du anbieten?') };
+  await update(ada.page, slug, '1.0.0', changed);
+  await expect(ada.page.getByRole('alert').filter({ hasText: 'anderem Inhalt' }).first()).toBeVisible();
+  await update(ada.page, slug, '1.0.1', changed);
+  await expect(ada.page.getByText('Schwarzes Brett 1.0.1 ist aktiv.')).toBeVisible();
+  await mia.page.reload();
+  await expect(mia.frame.getByText('Was möchtest du anbieten?')).toBeVisible({ timeout: 60_000 });
+  await mia.frame.getByRole('button', { name: 'Löschen' }).click();
+  await expect(mia.frame.getByText('Noch kein Eintrag.')).toBeVisible();
+
+  // Mitgliedern den Weg zeigen: Verwaltung › Info-Seiten und Links
+  await ada.page.goto('/admin/inhalte');
+  await ada.page.getByRole('button', { name: 'Link hinzufügen' }).click({ timeout: 60_000 });
+  const row = ada.page.locator('[data-testid^="menu-link-"]').last();
+  await row.locator('[data-testid^="link-title-"]').fill('Brett im Test');
+  await row.locator('[data-testid^="link-url-"]').fill(new URL(`/erweiterung/${slug}/start`, ada.page.url()).href);
+  await ada.page.getByRole('button', { name: 'Links speichern' }).click();
+  await expect(ada.page.getByText('Links gespeichert.')).toBeVisible();
+  await ole.page.goto('/profil');
+  await expect(ole.page.getByText('Brett im Test')).toBeVisible({ timeout: 60_000 });
+  const popup = ole.page.waitForEvent('popup', { timeout: 10_000 }).catch(() => null);
+  await ole.page.getByText('Brett im Test').click();
+  const target = (await popup) ?? ole.page;
+  await expect(target).toHaveURL(new RegExp(`/erweiterung/${slug}/start`));
+  await ada.page.getByRole('button', { name: 'Brett im Test entfernen' }).click();
+  await ada.page.getByRole('button', { name: 'Links speichern' }).click();
+  await expect(ada.page.getByText('Links gespeichert.')).toBeVisible();
+  for (const s of [mia, ole]) await s.close();
+  await ada.page.context().close();
+});
+
+test('Vorlage dienst: Seite spricht mit dem Dienst; Token, Einstellungen', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  await ada.page.goto('/admin/module');
+  await expect(ada.page.getByTestId('module-integrations')).toBeVisible({ timeout: 60_000 });
+  await ada.page.screenshot({ path: 'reports/vorlage-module.png' });
+  const { slug, card } = await install(ada.page, template('dienst/paket'));
+  await ada.page.screenshot({ path: 'reports/vorlage-dienst.png', fullPage: true });
+  await expect(card.getByText('Neues Token des Dienstes: nur jetzt sichtbar. Trage es beim Dienst ein.')).toBeVisible();
+  await expect(card.getByText('Neues Geheimnis für Webhooks: nur jetzt sichtbar. Trage es beim Dienst ein.')).toBeVisible();
+  const token = /cfi_[\w-]+/.exec((await card.getByTestId('token-value').textContent()) ?? '')?.[0];
+  await card.getByLabel('Adresse des Dienstes für die Seite').fill(SERVICE);
+  await card.getByRole('button', { name: 'Einstellungen speichern' }).click();
+  await expect(ada.page.getByText('Gespeichert.').first()).toBeVisible();
+
+  // Karte, wie `dienst.py karte` sie schreibt
+  const wrote = await ada.page.request.put(`/api/v1/integration/ext/${slug}/ui.card/termine`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { owner_type: 'club', data: { v: 1, title: `Nächste Termine ${slug}`, text: 'Gerade steht nichts an.' } },
+  });
+  expect(wrote.status(), await wrote.text()).toBeLessThan(300);
+
+  const s = await openApp(browser, 'mia');
+  let note = '';
+  await s.page.route(`${SERVICE}/**`, async (route) => {
+    const r = route.request();
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Allow-Methods': 'GET, PUT' };
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    expect(r.headers().authorization).toMatch(/^Bearer ey/);
+    if (r.method() === 'PUT') note = r.postDataJSON().text;
+    return route.fulfill({ status: 200, headers, json: { text: note } });
+  });
+  await s.page.goto(`/erweiterung/${slug}/start`);
+  const frame = s.page.getByTestId('plugin-frame').frameLocator('iframe');
+  await frame.getByRole('button', { name: 'Meinen Merkzettel öffnen' }).click({ timeout: 60_000 });
+  await agree(s.page);
+  await frame.getByLabel('Mein Merkzettel').fill('Badekappe einpacken');
+  await frame.getByRole('button', { name: 'Speichern' }).click();
+  await expect(s.page.getByText('Merkzettel: Gespeichert')).toBeVisible();
+  expect(note).toBe('Badekappe einpacken');
+  await s.page.goto('/');
+  await expect(s.page.getByText(`Nächste Termine ${slug}`).or(s.page.getByTestId('ext-cards-more')).first()).toBeVisible({ timeout: 60_000 });
+  await s.page.context().close();
+  await ada.page.context().close();
+});
+
+test('Rezepte mit Formular: Umfrage und Schadensmelder', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const survey = await install(ada.page, recipe('umfrage-auswertung', 'formular'), { role: ['Sportleitung', 'Tom'] });
+  const damage = await install(ada.page, recipe('nur-fuer-rollen', 'formular'), { role: ['Hauswart', 'Tom'] });
+  const mia = await open(browser, 'mia', `${survey.slug}/start`);
+  await mia.frame.getByRole('button', { name: 'Weiter zum Formular' }).click({ timeout: 60_000 });
+  await agree(mia.page);
+  await mia.frame.getByLabel('Lieblingstag').selectOption('Mittwoch');
+  await mia.frame.getByLabel('Ab wann?').fill('2030-09-01');
+  await mia.frame.getByRole('button', { name: 'Antwort speichern' }).click();
+  await expect(mia.page.getByText('Trainingszeiten: Gespeichert')).toBeVisible();
+  await mia.page.goto(`/erweiterung/${damage.slug}/start`);
+  await mia.frame.getByRole('button', { name: 'Weiter zum Formular' }).click({ timeout: 60_000 });
+  await agree(mia.page);
+  await mia.frame.getByLabel('Was ist kaputt?').fill('Die Tür klemmt');
+  await mia.frame.getByRole('button', { name: 'Meldung speichern' }).click();
+  await expect(mia.page.getByText('Schadensmelder: Gespeichert')).toBeVisible();
+  await mia.page.goto(`/erweiterung/${damage.slug}/meldungen`);
+  await expect(mia.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
+
+  const tom = await open(browser, 'tom', `${survey.slug}/auswertung`);
+  await expect(tom.frame.getByText('Montag: 0 · Mittwoch: 1 · Samstag: 0')).toBeVisible({ timeout: 60_000 });
+  // Beim Schadensmelder reicht auch „Vereins-Admins“
+  for (const p of [tom.page, ada.page]) {
+    await p.goto(`/erweiterung/${damage.slug}/meldungen`);
+    await expect(p.getByTestId('plugin-frame').frameLocator('iframe').getByText('Die Tür klemmt')).toBeVisible({ timeout: 60_000 });
+  }
+  for (const s of [mia, tom]) await s.close();
+  await ada.page.context().close();
+});
+
+test('Rezept Liste mit Bearbeiten: gleichzeitige Änderung fällt auf', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug } = await install(ada.page, recipe('liste-bearbeiten', 'web-app'), { role: ['Zeugwart', 'Tom'] });
+  const tom = await open(browser, 'tom', `${slug}/bearbeiten`);
+  await tom.frame.getByLabel('Name').fill('Wasserball');
+  await tom.frame.getByLabel('Anzahl').fill('12');
+  await tom.frame.getByRole('button', { name: 'Speichern' }).click();
+  await expect(tom.frame.getByText('12 × Wasserball')).toBeVisible();
+
+  const second = await open(browser, 'tom', `${slug}/bearbeiten`);
+  await second.frame.getByRole('button', { name: 'Ändern' }).click({ timeout: 60_000 });
+  await tom.frame.getByRole('button', { name: 'Ändern' }).click();
+  await tom.frame.getByLabel('Anzahl').fill('11');
+  await tom.frame.getByRole('button', { name: 'Speichern' }).click();
+  await expect(tom.frame.getByText('11 × Wasserball')).toBeVisible();
+  await second.frame.getByLabel('Anzahl').fill('5');
+  await second.frame.getByRole('button', { name: 'Speichern' }).click();
+  await expect(second.frame.getByRole('alert')).toContainText('Jemand war schneller.');
+  await expect(second.frame.getByText('11 × Wasserball')).toBeVisible();
+
+  const mia = await open(browser, 'mia', `${slug}/start`);
+  await expect(mia.frame.getByText('11 × Wasserball')).toBeVisible({ timeout: 60_000 });
+  await expect(mia.frame.getByRole('button')).toHaveCount(0);
+  await tom.frame.getByRole('button', { name: 'Löschen' }).click();
+  await expect(tom.frame.getByText('Wasserball')).toHaveCount(0);
+  for (const s of [tom, second, mia]) await s.close();
+  await ada.page.context().close();
+});
+
+test('Rezept Abstimmung: eine Stimme je Person', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug, card } = await install(ada.page, recipe('abstimmung', 'web-app'), { role: ['Wahlleitung', 'Tom'] });
+  await card.getByLabel('Vorschläge, mit Komma getrennt').fill('Person A, Person B');
+  await card.getByRole('button', { name: 'Einstellungen speichern' }).click();
+  await expect(ada.page.getByText('Gespeichert.').first()).toBeVisible();
+  for (const [who, votes] of [['mia', ['Person A', 'Person B']], ['ole', ['Person B']]] as [Persona, string[]][]) {
+    const s = await open(browser, who, `${slug}/start`);
+    await s.frame.getByRole('button', { name: 'Abstimmen' }).click({ timeout: 60_000 });
+    await agree(s.page);
+    for (const v of votes) {
+      await s.frame.getByRole('button', { name: `Für ${v} stimmen` }).click();
+      await expect(s.frame.getByText(`Deine Stimme: ${v}`)).toBeVisible();
+    }
+    await s.close();
+  }
+  const tom = await open(browser, 'tom', `${slug}/ergebnis`);
+  await expect(tom.frame.getByText('Gültige Stimmen: 2, ohne Kennung: 0')).toBeVisible({ timeout: 60_000 });
+  await expect(tom.frame.getByText('Person B: 2')).toBeVisible();
+
+  // Wer widerruft, dessen Stimme hat keine Kennung mehr
+  const mia = await openApp(browser, 'mia');
+  await mia.page.goto('/profil');
+  await mia.page.getByTestId('profile-plugins-open').click({ timeout: 60_000 });
+  await mia.page.getByTestId(`my-plugin-${slug}-revoke-all`).click();
+  await mia.page.getByTestId(`my-plugin-${slug}-revoke-all-confirm`).click();
+  await expect(mia.page.getByTestId(`my-plugin-${slug}-revoke-all-confirm`)).toHaveCount(0);
+  await tom.page.reload();
+  await expect(tom.frame.getByText('Gültige Stimmen: 1, ohne Kennung: 1')).toBeVisible({ timeout: 60_000 });
+  for (const p of [tom.page, mia.page, ada.page]) await p.context().close();
+});
+
+test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const events = await install(ada.page, recipe('termine-anzeigen', 'web-app'), { wide: false });
+  const size = await install(ada.page, recipe('daten-loeschen', 'web-app'));
+  const box = await install(ada.page, recipe('kummerkasten', 'dienst/paket'));
+  await box.card.getByLabel('Adresse des Dienstes für die Seite').fill(SERVICE);
+  await box.card.getByLabel('Mailadresse des Vertrauensteams').fill('vertrauen@example.org');
+  await box.card.getByRole('button', { name: 'Einstellungen speichern' }).click();
+  await expect(ada.page.getByText('Gespeichert.').first()).toBeVisible();
+
+  const mia = await open(browser, 'mia', `${events.slug}/start`);
+  await expect(mia.frame.getByText(/\d+ dabei/).first()).toBeVisible({ timeout: 60_000 });
+  await mia.frame.getByRole('listitem').first().getByRole('button').click();
+  await expect(mia.page).toHaveURL(/\/termin\/[0-9a-f-]{36}/);
+
+  await mia.page.goto(`/erweiterung/${size.slug}/start`);
+  await mia.frame.getByRole('button', { name: 'Größe M eintragen' }).click({ timeout: 60_000 });
+  await agree(mia.page);
+  await expect(mia.frame.getByText('Eingetragen.')).toBeVisible();
+  await mia.frame.getByRole('button', { name: 'Meine Daten löschen' }).click();
+  await expect(mia.frame.getByText('Gelöscht: 1')).toBeVisible();
+
+  let got: { text?: string; token?: string } = {};
+  await mia.page.route(`${SERVICE}/**`, async (route) => {
+    const r = route.request();
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type' };
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    got = { text: r.postDataJSON().text, token: r.headers().authorization };
+    return route.fulfill({ status: 200, headers, json: {} });
+  });
+  await mia.page.goto(`/erweiterung/${box.slug}/start`);
+  await mia.frame.getByLabel('Deine Nachricht').fill('Die Dusche ist kalt.');
+  await mia.frame.getByRole('button', { name: 'Abschicken' }).click();
+  await expect(mia.frame.getByText('Danke, deine Nachricht ist angekommen.')).toBeVisible();
+  expect(got.text).toBe('Die Dusche ist kalt.');
+  const claims = JSON.parse(Buffer.from(got.token!.split('.')[1], 'base64url').toString());
+  expect(Object.keys(claims).sort()).toEqual(['aud', 'exp']);
+  await mia.close();
+  await ada.page.context().close();
+});
+
+/** Hält fest, was die App heute nicht kann und was die Anleitungen deshalb sagen. Schlägt das fehl, sind sie veraltet. */
+test('Seiten aus Bausteinen zeigt die App noch nicht', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const doc = {
+    ...JSON.parse(template('web-app')[MANIFEST]),
+    blocks: [{ id: 'karte', type: 'ui.card', title: { de: 'Hallo aus dem Manifest' } }],
+    pages: [{ id: 'start', title: { de: 'Bausteine' }, kind: 'blocks', blocks: ['karte'] }],
+    slots: [{ slot: 'home.card', block: 'karte' }],
+  };
+  const { slug } = await install(ada.page, { [MANIFEST]: JSON.stringify(doc) });
+  await ada.page.goto(`/erweiterung/${slug}/start`);
+  await expect(ada.page.getByText('Diese Seite kann die App noch nicht anzeigen.')).toBeVisible({ timeout: 60_000 });
+  await ada.page.goto('/');
+  await expect(ada.page.getByTestId('sync-status')).toContainText('aktuell', { timeout: 90_000 });
+  await expect(ada.page.getByText('Hallo aus dem Manifest')).toHaveCount(0);
+  await ada.page.context().close();
+});

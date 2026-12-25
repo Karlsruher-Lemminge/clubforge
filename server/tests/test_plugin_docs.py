@@ -1,0 +1,434 @@
+"""Vorlagen (`plugins/vorlagen`) und Rezepte (`docs/plugins/rezepte`): Was dort steht, nimmt der Server an, und die
+Dienste laufen gegen ihn. Die Seiten selbst bedient `e2e/tests/62-plugin-vorlagen.spec.ts` im Browser.
+
+In einem Rezept trägt jeder Codeblock, der eine Datei ist, deren Namen hinter der Sprache (```json formular.json)."""
+
+import hashlib
+import hmac
+import importlib
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.request import urlopen
+
+import httpx
+import jwt
+import pytest
+from clubforge import db, keys
+from clubforge.config import settings
+from clubforge.plugins import anonymous, registry, tokens
+from clubforge.plugins.session import PluginUser
+from sqlalchemy import text
+
+from .conftest import API, PERSONAS
+from .test_integrations import api, deliveries, enqueue, go, one, stored_event
+from .test_plugin_records_db import consent
+from .test_plugins_admin import SCHWIMMEN, call, entry, ok, problem, slug, upload, upload_zip  # noqa: F401
+
+HERE = Path(__file__).resolve().parent
+# im Test-Container unter /app eingehängt, im Repo eine Ebene höher; fehlt beides, bricht das Laden ab
+ROOT = next(p for p in (HERE.parent, HERE.parents[1]) if (p / "plugins/vorlagen").is_dir())
+TEMPLATES, DOCS = ROOT / "plugins/vorlagen", ROOT / "docs/plugins"
+MANIFEST = "clubforge-plugin.json"
+SERVICE = TEMPLATES / "dienst"
+OLE, MIA = PERSONAS["ole"], PERSONAS["mia"]
+
+
+def folder(path: Path) -> dict[str, str]:
+    return {p.name: p.read_text() for p in path.iterdir() if p.is_file()}
+
+
+def recipe(name: str) -> dict[str, str]:
+    source = (DOCS / f"rezepte/{name}.md").read_text()
+    return {n: body for n, body in re.findall(r"^```\w+ (\S+)\n(.*?)^```$", source, re.M | re.S)}
+
+
+RECIPES = {p.stem: recipe(p.stem) for p in sorted((DOCS / "rezepte").glob("*.md")) if p.stem != "README"}
+# Vorlage, deren Dateien das Rezept ersetzt; `None`: nur das Manifest wird hochgeladen
+BASE = {"umfrage-auswertung": "formular", "nur-fuer-rollen": "formular", "liste-bearbeiten": "web-app",
+        "abstimmung": "web-app", "termine-anzeigen": "web-app", "daten-loeschen": "web-app",
+        "kummerkasten": "dienst/paket", "karte-startseite": None, "auf-zusagen-reagieren": None,
+        "benachrichtigung-senden": None, "update-neue-rechte": None, "schema-aendern": None}
+
+
+def install(client, slug: str, files: dict[str, str], **body) -> dict:  # noqa: F811
+    """Wie in den Anleitungen: hochladen, „Im ganzen Verein“, alle Pflichtrechte"""
+    doc = json.loads(files[MANIFEST]) | {"id": slug}
+    rest = {n: c for n, c in files.items() if n != MANIFEST and not n.endswith(".py")}
+    first = ok(upload_zip(client, doc, rest) if doc.get("pages") else upload(client, doc), 201)
+    assert first["state"] == "review"
+    service = {"service_url": "https://dienst.example.org"} if "service" in doc else {}
+    bound = {"groups_bound": False} if doc.get("collections") or service else {}
+    return ok(call(client, "POST", f"/{slug}/approve", json={"scopes": doc.get("scopes", []), **service, **bound,
+                                                             **body}))
+
+
+def test_jedes_rezept_ist_eingeordnet():
+    assert set(RECIPES) == set(BASE)
+    index = (DOCS / "rezepte/README.md").read_text()
+    assert set(re.findall(r"\]\(([a-z-]+)\.md\)", index)) == set(BASE)
+
+
+@pytest.mark.parametrize("name", ["formular", "web-app", "dienst/paket"])
+def test_vorlage_laesst_sich_installieren(client, slug, name):  # noqa: F811
+    files = folder(TEMPLATES / name)
+    assert install(client, slug, files)["state"] == "active"
+    assert files["clubforge-plugin.js"] == (DOCS / "sdk/clubforge-plugin.js").read_text(), "SDK neu hineinkopieren"
+    for other in ("formular", "web-app"):
+        assert {n: files[n] for n in ("farben.js", "style.css")}.items() <= folder(TEMPLATES / other).items()
+
+
+@pytest.mark.parametrize("name", [n for n, b in BASE.items() if MANIFEST in RECIPES[n]])
+def test_rezept_laesst_sich_installieren(client, slug, name):  # noqa: F811
+    base = folder(TEMPLATES / BASE[name]) if BASE[name] else {}
+    assert set(RECIPES[name]) - {MANIFEST, "formular.json"} <= set(base) | {n for n in RECIPES[name]
+                                                                          if n.endswith(".py")}
+    assert install(client, slug, base | RECIPES[name])["state"] == "active"
+
+
+@pytest.mark.parametrize("files", [folder(TEMPLATES / "formular"), RECIPES["umfrage-auswertung"],
+                                   RECIPES["nur-fuer-rollen"]], ids=["vorlage", "umfrage", "rollen"])
+def test_formular_passt_zur_sammlung(files):
+    """`formular.json` und das Schema im Manifest beschreiben dieselben Felder"""
+    form = json.loads(files["formular.json"])
+    schema = json.loads(files[MANIFEST])["collections"][form["collection"]]["schema"]
+    fields = {f["field"]: f for f in form["fields"]}
+    assert set(fields) == set(schema["properties"]) and set(form["required"]) == set(schema["required"])
+    kinds = {"select": "string", "text": "string", "multiline": "string", "date": "string", "number": "integer",
+             "boolean": "boolean"}
+    for name, prop in schema["properties"].items():
+        f = fields[name]
+        assert kinds[f["kind"]] == prop["type"], name
+        assert [o["value"] for o in f.get("options", [])] == prop.get("enum", []), name
+        assert (f["kind"] == "date") == (prop.get("format") == "date"), name
+
+
+# ---------------------------------------------------------------- Dienst
+
+
+@pytest.fixture
+def service(monkeypatch, tmp_path):
+    """Die Dateien der Vorlage `dienst` als Module, dazu die Python-Dateien aller Rezepte"""
+    names = ["ed25519", "clubforge_api", "dienst"]
+    for files in RECIPES.values():
+        for n in files:
+            if n.endswith(".py"):
+                (tmp_path / n).write_text(files[n])
+                names.append(n[:-3])
+    monkeypatch.syspath_prepend(str(SERVICE))
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setenv("DATENBANK", str(tmp_path / "merkzettel.db"))
+    mods = SimpleNamespace(**{n: importlib.import_module(n) for n in names})
+    # Mitglieder und Tokens kennen die öffentliche Adresse, im Test-Container ist die API nur intern erreichbar
+    monkeypatch.setattr(mods.clubforge_api, "URL", settings.public_url)
+
+    def inside(req, timeout):
+        req.full_url = req.full_url.replace(settings.public_url, API, 1)
+        return urlopen(req, timeout=timeout)
+
+    monkeypatch.setattr(mods.clubforge_api.urllib.request, "urlopen", inside)
+    yield mods
+    for n in names:
+        del sys.modules[n]
+
+
+def use(monkeypatch, service, done: dict, slug: str) -> None:  # noqa: F811
+    monkeypatch.setattr(service.clubforge_api, "TOKEN", done["token"])
+    monkeypatch.setattr(service.clubforge_api, "SECRET", done["webhook_secret"])
+    for m in vars(service).values():
+        if hasattr(m, "SLUG"):
+            monkeypatch.setattr(m, "SLUG", slug)
+
+
+@pytest.fixture
+def running():
+    """Startet einen Handler auf einem freien Port und liefert seine Adresse"""
+    from http.server import ThreadingHTTPServer
+    servers = []
+
+    def start(handler) -> str:
+        servers.append(ThreadingHTTPServer(("127.0.0.1", 0), handler))
+        threading.Thread(target=servers[-1].serve_forever, daemon=True).start()
+        return f"http://127.0.0.1:{servers[-1].server_address[1]}"
+
+    yield start
+    for s in servers:
+        s.shutdown()
+        s.server_close()
+
+
+def person_token(slug: str, who) -> str:  # noqa: F811
+    with db.tx(who) as c:
+        return tokens.issue(c, PluginUser(plugin=registry.require(c, slug), member_id=who, via="app"))[0]
+
+
+def signed(claims: dict, **header) -> str:
+    key, kid = keys.signing_key()
+    return jwt.encode(claims, key, algorithm="EdDSA", headers={"kid": kid, **header})
+
+
+def bend(owner, slug: str, url: str):  # noqa: F811
+    """Abo auf den Dienst im Test umbiegen; die Verwaltung nimmt http und 127.0.0.1 nicht an"""
+    with owner.begin() as c:
+        return c.execute(text("""UPDATE webhook_subscription s SET url = :u FROM plugin p
+                                 WHERE p.slug = :s AND s.account_id = p.account_id RETURNING s.id"""),
+                         {"u": f"{url}/webhook", "s": slug}).scalar_one()
+
+
+def deliver(owner, sid, url: str, type_: str, aggregate, payload: dict) -> str:
+    """Ereignis wie vom Worker zustellen; Ergebnis: Stand des Auftrags"""
+    ev = stored_event(owner, type_, aggregate, payload)
+    enqueue(owner, ev)
+    row = next(d for d in deliveries(owner, sid) if d.event_id == ev.id)
+    go(SimpleNamespace(port=int(url.rsplit(":", 1)[1])), row.id)
+    return next(d for d in deliveries(owner, sid) if d.id == row.id).status
+
+
+def test_dienst_prueft_plugin_token(client, owner, slug, service, monkeypatch):  # noqa: F811
+    use(monkeypatch, service, install(client, slug, folder(SERVICE / "paket")), slug)
+    consent(owner, entry_id(owner, slug), OLE)
+    check = service.clubforge_api.person
+    token = person_token(slug, OLE)
+    good = jwt.decode(token, options={"verify_signature": False})
+    assert check(token, slug)["sub"] == good["sub"]
+    assert check(token, "anderes") is None
+    head, payload, signature = token.split(".")
+    assert check(f"{head}.{payload}.{signature[:-8]}AAAAAAAA", slug) is None
+    assert check(signed(good), slug)["sub"] == good["sub"]
+    for wrong in ({"exp": int(time.time()) - 1}, {"iss": "https://fremd.example.org"}, {"aud": f"plugin-anonym:{slug}"},
+                  {"sub": None}):
+        assert check(signed({k: v for k, v in (good | wrong).items() if v is not None}), slug) is None, wrong
+    assert check(signed(good, kid="unbekannt"), slug) is None
+    symmetric = jwt.encode(good, "geheim" * 8, algorithm="HS256", headers={"kid": keys.signing_key()[1]})
+    assert check(symmetric, slug) is None
+    for junk in ("", "a.b.c", "x", token + ".x", "é.é.é", f"W10.{payload}.{signature}"):
+        assert check(junk, slug) is None, junk
+    # Zugang ohne Person
+    access = anonymous.issue(slug)[0]
+    assert service.clubforge_api.anonymous_ok(access, slug) and not service.clubforge_api.anonymous_ok(token, slug)
+    assert check(access, slug) is None
+
+
+def entry_id(owner, slug: str):  # noqa: F811
+    return one(owner, "SELECT id FROM plugin WHERE slug = :s", s=slug).id
+
+
+def test_dienst_schreibt_karte(client, owner, slug, service, monkeypatch):  # noqa: F811
+    use(monkeypatch, service, install(client, slug, folder(SERVICE / "paket")), slug)
+    service.dienst.write_card()
+    data = one(owner, "SELECT data FROM extension_record WHERE namespace = :s", s=slug).data
+    assert data["title"] == "Nächste Termine" and data["link"]["url"].endswith(f"/erweiterung/{slug}/start")
+    assert data.get("items") or data.get("text")
+    # die Einstellung wirkt
+    ok(call(client, "PUT", f"/{slug}/settings", json={"values": {"tage": 365}}))
+    service.dienst.write_card()
+    assert one(owner, "SELECT data FROM extension_record WHERE namespace = :s", s=slug).data["items"]
+
+
+def test_befehle_des_dienstes(client, slug, service, monkeypatch, capsys, tmp_path):  # noqa: F811
+    """`dienst.py karte` und `dienst.py start`, wie sie im Schnellstart stehen"""
+    done = install(client, slug, folder(SERVICE / "paket"))
+    use(monkeypatch, service, done, slug)
+    monkeypatch.setattr(sys, "argv", ["dienst.py", "karte"])
+    monkeypatch.delenv("CLUBFORGE_TOKEN", raising=False)
+    monkeypatch.setenv("CLUBFORGE_URL", settings.public_url)
+    with pytest.raises(SystemExit, match="In der Umgebung fehlt: CLUBFORGE_TOKEN"):
+        service.dienst.main()
+    monkeypatch.setenv("CLUBFORGE_TOKEN", done["token"])
+    service.dienst.main()
+    assert "Karte geschrieben." in capsys.readouterr().out
+
+    env = {**os.environ, "CLUBFORGE_URL": API, "CLUBFORGE_SECRET": done["webhook_secret"], "PORT": "18080",
+           "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1", "DATENBANK": str(tmp_path / "start.db")}
+    with subprocess.Popen([sys.executable, str(SERVICE / "dienst.py"), "start"], env=env, cwd=tmp_path, text=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
+        try:
+            assert p.stdout.readline() == "Dienst läuft auf http://127.0.0.1:18080\n"
+            for _ in range(50):
+                try:
+                    assert httpx.get("http://127.0.0.1:18080/zettel").status_code == 401
+                    break
+                except httpx.ConnectError:
+                    time.sleep(0.1)
+            else:
+                pytest.fail("Der Dienst nimmt keine Verbindung an")
+            assert httpx.post("http://127.0.0.1:18080/webhook").status_code == 401
+        finally:
+            p.kill()
+
+
+def test_merkzettel_und_loeschen(client, owner, slug, service, running, monkeypatch):  # noqa: F811
+    """Der Weg der Seite (CORS, Token) und die Ereignisse, nach denen der Dienst löscht"""
+    use(monkeypatch, service, install(client, slug, folder(SERVICE / "paket")), slug)
+    pid = entry_id(owner, slug)
+    for m in (OLE, MIA):
+        consent(owner, pid, m)
+    url = running(service.dienst.Handler)
+    sid = bend(owner, slug, url)
+    auth = {m: {"Authorization": f"Bearer {person_token(slug, m)}"} for m in (OLE, MIA)}
+
+    pre = httpx.options(f"{url}/zettel")
+    assert pre.status_code == 204 and pre.headers["access-control-allow-origin"] == "*"
+    assert "authorization" in pre.headers["access-control-allow-headers"]
+    assert httpx.get(f"{url}/zettel").status_code == 401
+    assert httpx.put(f"{url}/zettel", json={"text": "x"}).status_code == 401
+    for bad in ({"text": 1}, {"text": "x" * 2001}, [], {}):
+        assert httpx.put(f"{url}/zettel", json=bad, headers=auth[OLE]).status_code == 422
+    for m in (OLE, MIA):
+        assert httpx.put(f"{url}/zettel", json={"text": f"Zettel {m}"}, headers=auth[m]).status_code == 200
+    note = lambda m: httpx.get(f"{url}/zettel", headers=auth[m]).json()["text"]  # noqa: E731
+    assert note(OLE) == f"Zettel {OLE}"
+
+    # Gefälschtes, Altes und Fremdes lehnt der Dienst ab
+    assert httpx.post(f"{url}/webhook", json={"type": "PluginUninstalled", "data": {}}).status_code == 401
+    with monkeypatch.context() as empty:
+        empty.setattr(service.clubforge_api, "SECRET", "")
+        mac = hmac.new(b"", f"{int(time.time())}.{{}}".encode(), hashlib.sha256).hexdigest()
+        assert not service.clubforge_api.webhook_ok(f"t={int(time.time())},v1={mac}", b"{}")
+    assert deliver(owner, sid, url, "ConsentRevoked", OLE,
+                   {"plugin_id": str(pid), "member_id": str(OLE), "kind": "actions", "scope": None}) == "sent"
+    assert note(OLE)
+    assert deliver(owner, sid, url, "ConsentRevoked", OLE,
+                   {"plugin_id": str(pid), "member_id": str(OLE), "kind": None, "scope": None}) == "sent"
+    assert note(OLE) == "" and note(MIA)
+    assert deliver(owner, sid, url, "MemberAnonymized", MIA, {"member_id": str(MIA)}) == "sent"
+    assert note(MIA) == ""
+
+
+# ---------------------------------------------------------------- Rezepte mit Dienst
+
+
+def test_rezept_karte(client, owner, slug, service, monkeypatch):  # noqa: F811
+    Path(service.karte.__file__).write_text(
+        RECIPES["karte-startseite"]["karte.py"].replace("/ext/hallenplan/", f"/ext/{slug}/"))
+    importlib.reload(service.karte)
+    use(monkeypatch, service, install(client, slug, RECIPES["karte-startseite"]), slug)
+    assert service.karte.schreiben()["id"]
+    assert one(owner, "SELECT data FROM extension_record WHERE namespace = :s", s=slug).data["title"] == "Hallen heute"
+    service.karte.loeschen()
+    assert one(owner, "SELECT 1 FROM extension_record WHERE namespace = :s AND deleted_at IS NULL", s=slug) is None
+
+
+def test_rezept_zusagen(client, owner, slug, service, running, monkeypatch):  # noqa: F811
+    Path(service.plaetze.__file__).write_text(
+        RECIPES["auf-zusagen-reagieren"]["plaetze.py"].replace("/ext/freie-plaetze/", f"/ext/{slug}/"))
+    importlib.reload(service.plaetze)
+    use(monkeypatch, service, install(client, slug, RECIPES["auf-zusagen-reagieren"]), slug)
+    url = running(service.plaetze.Plaetze)
+    sid = bend(owner, slug, url)
+    found = api(client, service.clubforge_api.TOKEN, "GET", "/events", params={
+        "from": datetime.now(UTC).isoformat(), "to": (datetime.now(UTC) + timedelta(days=60)).isoformat()}).json()
+    limited = [o for o in found["occurrences"] if o["capacity"] and not o["cancelled_at"]]
+    assert limited, "Der Seed hat Termine mit Platzgrenze"
+    states = {}
+    for o in limited:  # bei „Teilnehmerliste nur für Verantwortliche“ kommt nichts
+        ev = stored_event(owner, "CommitmentChanged", o["id"], {"member_id": str(MIA), "status": "going"})
+        enqueue(owner, ev)
+        for d in deliveries(owner, sid):
+            if d.event_id == ev.id:
+                go(SimpleNamespace(port=int(url.rsplit(":", 1)[1])), d.id)
+                states[o["id"]] = o
+        if states:
+            break
+    assert states
+    occurrence, o = states.popitem()
+    row = one(owner, "SELECT owner_id, data FROM extension_record WHERE namespace = :s", s=slug)
+    assert str(row.owner_id) == occurrence
+    assert 0 <= int(row.data["metrics"][0]["value"]) <= o["capacity"]
+    assert httpx.post(f"{url}/webhook", json={}).status_code == 401
+
+
+def test_rezept_benachrichtigung(client, owner, slug, service, monkeypatch):  # noqa: F811
+    use(monkeypatch, service, install(client, slug, RECIPES["benachrichtigung-senden"]), slug)
+    since = datetime.now(UTC)
+    group = one(owner, "SELECT name FROM rudel WHERE id = :i", i=SCHWIMMEN).name
+    try:
+        assert service.melden.send("Halle 2 gesperrt", f"Prüflauf {slug}", group)
+        with pytest.raises(SystemExit, match="Unbekannte Gruppe: Gibt es nicht"):
+            service.melden.send("x", "y", "Gibt es nicht")
+        got = [service.melden.send(f"Nummer {i}", slug, group) for i in range(6)]
+        assert got == [True] * 5 + [False]
+    finally:
+        with owner.begin() as c:
+            for sql in ("DELETE FROM notification WHERE type = 'integration_notice' AND created_at >= :s",
+                        "DELETE FROM notification_delivery WHERE rule_key = 'integration_notice' AND created_at >= :s",
+                        "DELETE FROM domain_event WHERE occurred_at >= :s AND type = 'IntegrationNotice'"):
+                c.execute(text(sql), {"s": since})
+
+
+def test_rezept_kummerkasten(client, owner, slug, service, running, monkeypatch):  # noqa: F811
+    use(monkeypatch, service, install(client, slug, RECIPES["kummerkasten"]), slug)
+    ok(call(client, "PUT", f"/{slug}/settings", json={"values": {
+        "dienst": "https://dienst.example.org", "empfaenger": f"{slug}@example.org"}}))
+    monkeypatch.setenv("MAIL_VON", "kummerkasten@example.org")
+    monkeypatch.setenv("SMTP_HOST", settings.smtp_host)
+    monkeypatch.setenv("SMTP_PORT", "1025")
+    url = running(service.kummerkasten.Kummerkasten)
+    good = {"Authorization": f"Bearer {anonymous.issue(slug)[0]}"}
+    send = lambda body, headers: httpx.post(f"{url}/nachricht", json=body, headers=headers).status_code  # noqa: E731
+    assert send({"text": "Hallo"}, {}) == 401
+    assert send({"text": "Hallo"}, {"Authorization": f"Bearer {anonymous.issue('anderes')[0]}"}) == 401
+    assert send({"text": "  "}, good) == 422
+    assert httpx.get(f"{url}/zettel", headers=good).status_code == 404
+    assert send({"text": "Die Dusche ist kalt, größer wäre schön."}, good) == 200
+    mail = os.environ["CF_MAILPIT_URL"]
+    found = httpx.get(f"{mail}/api/v1/search", params={"query": f"to:{slug}@example.org"}).json()["messages"]
+    assert len(found) == 1
+    assert "größer wäre schön" in httpx.get(f"{mail}/api/v1/message/{found[0]['ID']}").json()["Text"]
+    monkeypatch.setattr(service.kummerkasten, "PER_HOUR", 1)
+    assert send({"text": "Noch etwas"}, good) == 429
+
+
+# ---------------------------------------------------------------- Rezepte zum Aktualisieren
+
+
+def two(name: str, slug: str) -> list[dict]:  # noqa: F811
+    return [json.loads(RECIPES[name][f"{i}/{MANIFEST}"]) | {"id": slug} for i in (1, 2)]
+
+
+def test_rezept_update(client, slug):  # noqa: F811
+    old, new = two("update-neue-rechte", slug)
+    install(client, slug, {MANIFEST: json.dumps(old)})
+    assert problem(upload(client, old | {"description": {"de": "anders"}})) == (409, "version_exists")
+    assert ok(upload(client, new), 201)["state"] == "review"
+    e = entry(client, slug)
+    assert (e["version"], e["pending"]["version"]) == ("1.0.0", "1.1.0")
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": ["events:read"], "version": "1.1.0"}))
+    e = entry(client, slug)
+    assert (e["version"], e["scopes"]) == ("1.1.0", ["events:read"])
+
+
+def test_rezept_schema(client, slug):  # noqa: F811
+    """Ein geändertes Schema fragt niemanden und lässt alte Datensätze, wie sie sind"""
+    old, new = two("schema-aendern", slug)
+    install(client, slug, {MANIFEST: json.dumps(old)})
+    assert ok(upload(client, new), 201)["state"] == "active"
+    assert entry(client, slug)["version"] == "1.1.0"
+    wider = json.loads(json.dumps(new)) | {"version": "1.2.0"}
+    wider["collections"]["fahrten"]["owner"] = "member"
+    assert ok(upload(client, wider), 201)["state"] == "review"
+
+
+def test_links_in_der_anleitung_stimmen():
+    """Relative Verweise in den eingehängten Ordnern; was außerhalb liegt, prüft nur ein Lauf im Repo"""
+    broken = []
+    own = [DOCS / f"{n}.md" for n in ("betrieb", "datenschutz", "fehlersuche")]
+    for p in [*own, *(DOCS / "rezepte").glob("*.md"), *(DOCS / "schnellstart").glob("*.md"), *TEMPLATES.rglob("*.md")]:
+        for target in re.findall(r"\]\((?!https?:|#|mailto:)([^)\s]+)\)", p.read_text()):
+            path, _, anchor = target.partition("#")
+            goal = (p.parent / path).resolve()
+            inside = any(goal.is_relative_to(r) for r in (DOCS, TEMPLATES))
+            if not goal.exists():
+                broken += [f"{p.name}: {target}"] if inside or (ROOT / "server").is_dir() else []
+            elif anchor and goal.suffix == ".md":
+                heads = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-")
+                         for h in re.findall(r"^#+ (.+)$", goal.read_text(), re.M)}
+                broken += [] if anchor in heads else [f"{p.name}: {target}"]
+    assert not broken
