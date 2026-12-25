@@ -27,6 +27,7 @@ import {
   useOccurrence,
 } from '../../src/data';
 import { useCalm } from '../../src/display';
+import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { occurrenceColor } from '../../src/ui/calm';
 import { useMe } from '../../src/session';
@@ -52,6 +53,7 @@ import { focusRing, markInk, useSectionSurface, useTheme } from '../../src/ui/th
 const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
 export default function OccurrenceScreen() {
+  const tone = useGroupTone();
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -77,7 +79,7 @@ export default function OccurrenceScreen() {
       <NavyHeader
         onBack={back}
         backLabel={tr('common.back')}
-        tint={calm ? occurrenceColor(o) : undefined}
+        tint={calm ? occurrenceColor(o, tone) : undefined}
         actions={
           <>
             {canEdit && narrow ? (

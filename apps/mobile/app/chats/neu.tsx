@@ -15,6 +15,7 @@ import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useMemberSearch, useMyRudel } from '../../src/data';
 import { useCalm } from '../../src/display';
 import { type FrequentContact, useFrequentContacts } from '../../src/frequent-contacts';
+import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -52,6 +53,7 @@ const initials = (name: string) =>
 
 export default function NewChat() {
   const t = useTheme();
+  const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -205,7 +207,7 @@ export default function NewChat() {
             <Head t={t}>{searching ? g.other : fmtTerms(tr('chat.new.topicsHead'), g, terms)}</Head>
             {groups.map((r) => {
               const on = rudel?.id === r.id;
-              const color = /^#[0-9a-f]{6}$/i.test(r.color ?? '') ? (r.color as string) : t.primary;
+              const color = tone(r.id, r.color) ?? t.primary;
               return (
                 <PickRow
                   key={r.id}

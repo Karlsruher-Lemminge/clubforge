@@ -13,6 +13,7 @@ import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ChatRow, useChats } from '../../src/data';
 import { useCalm } from '../../src/display';
+import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { conversationTitle, DateSquare } from '../../src/ui/chat';
@@ -179,6 +180,7 @@ function ChatSection({ testID, title, rows, selected }: { testID: string; title:
 }
 
 function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
+  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -227,10 +229,10 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
     ) : c.kind === 'ride' ? (
       <Avatar icon={Car} size={size} />
     ) : c.kind === 'channel' ? (
-      <Avatar name={c.rudel_name ?? title} color={c.rudel_color ?? t.primary} size={size} />
+      <Avatar name={c.rudel_name ?? title} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />
     ) : c.kind === 'topic' ? (
       // Thema: in der Farbe seiner Gruppe, mit Raute statt der Initiale der Gruppe
-      <Avatar icon={Hash} color={c.rudel_color ?? t.primary} size={size} />
+      <Avatar icon={Hash} color={tone(c.rudel_id, c.rudel_color) ?? t.primary} size={size} />
     ) : c.kind === 'news' ? (
       <Avatar icon={Newspaper} size={size} />
     ) : group ? (

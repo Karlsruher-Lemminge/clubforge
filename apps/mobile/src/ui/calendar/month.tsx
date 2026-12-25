@@ -162,7 +162,7 @@ export function MonthView({
             {/* Die Titel sind kein eigenes Ziel (als 44 px hohe Knöpfe wäre der Monat höher als das Fenster): ein Klick in den
                 Tag öffnet die Woche, dort steht jeder Termin als Knopf */}
             {items.slice(0, 3).map((o) => {
-              const mark = calm ? calmFill(t, occurrenceColor(o), readable).fill : (occurrenceColors(o, tone)[0] ?? t.muted);
+              const mark = calm ? calmFill(t, occurrenceColor(o, tone), readable).fill : (occurrenceColors(o, tone)[0] ?? t.muted);
               return (
                 <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.text : t.muted }}>
                   <Text style={{ fontWeight: '700', color: mark }}>{calm ? '▎' : '■'} </Text>
