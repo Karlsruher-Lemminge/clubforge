@@ -26,10 +26,12 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 - [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md): Jede Person stimmt einmal ab und kann ihre Stimme ändern.
 - [Der Dienst reagiert auf Zusagen](rezepte/auf-zusagen-reagieren.md): Sagt jemand zu oder ab, steht kurz danach im Termin, wie viele Plätze noch frei sind.
 - [Benachrichtigung senden](rezepte/benachrichtigung-senden.md): Mitglieder bekommen eine Mitteilung unter der Glocke und als Push, mit dem Namen des Plugins als Absender.
+- [Buchen mit Belegung](rezepte/buchen-mit-belegung.md): Mitglieder buchen für einen Tag ein Vereinszelt.
 - [Daten bei Widerruf und Austritt löschen](rezepte/daten-loeschen.md): Wer dem Plugin nicht mehr vertraut oder den Verein verlässt, hinterlässt keine Daten.
 - [Karte auf der Startseite](rezepte/karte-startseite.md): Auf „Heute“ steht eine Karte des Plugins, auf allen Geräten und auch offline.
 - [Anonymer Kummerkasten](rezepte/kummerkasten.md): Mitglieder schicken eine Nachricht an das Vertrauensteam.
 - [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md): Alle sehen eine Materialliste.
+- [Namen anzeigen](rezepte/namen-anzeigen.md): In einer Liste steht bei jedem Eintrag, von wem er ist, etwa wer welchen Kuchen mitbringt.
 - [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md): Es gibt drei Stufen.
 - [Sammlungsschema ändern](rezepte/schema-aendern.md): Eine Sammlung bekommt neue Felder, und die alten Einträge funktionieren weiter.
 - [Termine anzeigen](rezepte/termine-anzeigen.md): Eine Seite listet die Termine der nächsten 30 Tage.

@@ -7,7 +7,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
 
-import { type Browser, expect, type FrameLocator, type Locator, type Page, test } from '@playwright/test';
+import { type Browser, expect, type FrameLocator, type Locator, type Page, test, webkit } from '@playwright/test';
 
 import { expectLayout, openApp, type Persona } from './helpers';
 
@@ -64,10 +64,12 @@ interface Options {
   wide?: boolean;
   /** Rolle des Plugins → Name der Person, die sie bekommt */
   role?: [string, string];
+  /** Freiwillige Rechte, die der Verein erteilt, mit ihrer Beschriftung */
+  rights?: string[];
 }
 
 /** Hochladen und freigeben, Schritt für Schritt wie im Schnellstart */
-async function install(page: Page, files: Files, { wide = true, role }: Options = {}): Promise<{ slug: string; card: Locator }> {
+async function install(page: Page, files: Files, { wide = true, role, rights = [] }: Options = {}): Promise<{ slug: string; card: Locator }> {
   const doc = JSON.parse(files[MANIFEST]);
   const slug = `${doc.id.slice(0, 18)}-${Date.now().toString(36)}${count++}`;
   await page.goto('/admin/plugins');
@@ -87,6 +89,7 @@ async function install(page: Page, files: Files, { wide = true, role }: Options 
     await card.getByLabel(`Person für „${role[0]}“ suchen`).fill(role[1]);
     await card.getByRole('button', { name: new RegExp(role[1]) }).first().click();
   }
+  for (const r of rights) await card.getByRole('switch', { name: new RegExp(`^${r}`) }).click();
   if (doc.service) await card.getByLabel('Adresse des Dienstes').fill(SERVICE);
   const approve = card.getByRole('button', { name: 'Freigeben und aktivieren' });
   if (wide) {
@@ -380,6 +383,146 @@ test('Rezept Abstimmung: eine Stimme je Person', async ({ browser }) => {
   await tom.page.reload();
   await expect(tom.frame.getByText('Gültige Stimmen: 1, ohne Kennung: 1')).toBeVisible({ timeout: 60_000 });
   for (const p of [tom.page, mia.page, ada.page]) await p.context().close();
+});
+
+test('Rezept Buchen mit Belegung: Namen nur für die Rolle, Abbruch und Gleichzeitigkeit', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug } = await install(ada.page, recipe('buchen-mit-belegung', 'web-app'), { role: ['Zeugwart', 'Tom'] });
+  const day = '2030-06-01';
+  const records = `**/api/v1/plugins/${slug}/records`;
+  const free = (f: FrameLocator, n: number) => expect(f.getByText(`Frei an diesem Tag: ${n} von 1`)).toBeVisible({ timeout: 60_000 });
+  const pick = async (f: FrameLocator) => {
+    await f.getByLabel('Tag').fill(day, { timeout: 60_000 });
+    await f.getByLabel('Dein Name').fill('Mia Muster');
+  };
+  const book = (f: FrameLocator) => f.getByRole('button', { name: 'Buchen' }).click();
+  const denied = { status: 403, contentType: 'application/problem+json', json: { code: 'muted', status: 403, title: 'x', detail: 'x' } };
+
+  const mia = await open(browser, 'mia', `${slug}/start`);
+  const ole = await open(browser, 'ole', `${slug}/start`);
+  await pick(mia.frame);
+  await expectLayout(mia.page);
+
+  // Lehnt clubforge den zweiten Schritt ab, nimmt die Seite den ersten zurück
+  await mia.page.route(`${records}/belegung*`, (r) => (r.request().method() === 'GET' ? r.fallback() : r.fulfill(denied)));
+  await book(mia.frame);
+  await agree(mia.page);
+  await expect(mia.frame.getByRole('alert')).toHaveText('Das hat nicht geklappt (muted).');
+  await mia.page.unrouteAll();
+  await mia.page.reload();
+  await pick(mia.frame);
+  await free(mia.frame, 1);
+  await expect(mia.frame.getByRole('listitem')).toHaveCount(0);
+
+  // Bricht alles dazwischen ab, holt das nächste Öffnen die Belegung nach
+  await mia.page.route(`${records}/belegung*`, (r) => (r.request().method() === 'GET' ? r.fallback() : r.fulfill(denied)));
+  await mia.page.route(`${records}/buchungen/*`, (r) => r.fulfill(denied));
+  await book(mia.frame);
+  await expect(mia.frame.getByRole('alert')).toHaveText('Das hat nicht geklappt (muted).');
+  await pick(ole.frame);
+  await free(ole.frame, 1);
+  await mia.page.unrouteAll();
+  await mia.page.reload();
+  await pick(mia.frame);
+  await free(mia.frame, 0);
+  await expect(mia.frame.getByRole('listitem')).toHaveCount(1);
+  await mia.page.screenshot({ path: 'reports/rezept-buchen.png' });
+
+  // Ole sieht „belegt“, aber nicht von wem; ausgebucht heißt ausgebucht
+  await ole.page.reload();
+  await pick(ole.frame);
+  await free(ole.frame, 0);
+  await expect(ole.frame.getByText('Mia Muster')).toHaveCount(0);
+  await book(ole.frame);
+  await agree(ole.page);
+  await expect(ole.frame.getByRole('alert')).toHaveText('An diesem Tag ist nichts mehr frei.');
+  // Im selben Moment: Ole sieht Mias Belegung erst, nachdem er selbst geschrieben hat, und tritt zurück
+  let wrote = false;
+  await ole.page.route(`${records}/belegung*`, async (r) => {
+    if (r.request().method() !== 'GET') wrote = true;
+    if (wrote) return r.fallback();
+    return r.fulfill({ json: { records: [], next_cursor: null } });
+  });
+  await book(ole.frame);
+  await expect(ole.frame.getByRole('alert')).toHaveText('Gerade war jemand schneller, an diesem Tag ist nichts mehr frei.');
+  expect(wrote).toBe(true);
+  await expect(ole.frame.getByRole('listitem')).toHaveCount(0);
+  await ole.page.goto(`/erweiterung/${slug}/verwaltung`);
+  await expect(ole.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
+
+  // Die Rolle sieht den Namen, storniert, und das Zelt ist für alle wieder frei
+  const tom = await open(browser, 'tom', `${slug}/verwaltung`);
+  await expect(tom.frame.getByRole('listitem')).toHaveCount(1, { timeout: 60_000 });
+  await expect(tom.frame.getByRole('listitem')).toContainText('Mia Muster');
+  await tom.frame.getByRole('button', { name: 'Stornieren' }).click();
+  await expect(tom.frame.getByRole('listitem')).toHaveCount(0);
+  await mia.page.reload();
+  await pick(mia.frame);
+  await free(mia.frame, 1);
+  await book(mia.frame);
+  await expect(mia.page.getByText('Zeltausleihe: Gebucht')).toBeVisible();
+  await mia.frame.getByRole('button', { name: 'Stornieren' }).click();
+  await free(mia.frame, 1);
+  for (const s of [mia, ole, tom]) await s.close();
+  await ada.page.context().close();
+});
+
+test('Rezept Namen anzeigen: getippt, aus clubforge, nach dem Widerruf', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const typed = await install(ada.page, recipe('namen-anzeigen', 'web-app'));
+  const known = await install(ada.page, recipe('namen-anzeigen', 'web-app'), { rights: ['Den Namen der Person erfahren'] });
+  const mia = await open(browser, 'mia', `${typed.slug}/start`);
+  const start = async () => {
+    await mia.frame.getByRole('button', { name: 'Etwas eintragen' }).click({ timeout: 60_000 });
+    await agree(mia.page);
+  };
+  const name = mia.frame.getByLabel('Dein Name, für alle sichtbar');
+  await start();
+  await expect(name).toHaveValue('');
+  await name.fill('Mia vom Kuchenteam');
+  await mia.frame.getByLabel('Was bringst du mit?').fill('Käsekuchen');
+  await mia.frame.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await expect(mia.frame.getByText('Käsekuchen (Mia vom Kuchenteam)')).toBeVisible();
+
+  await mia.page.goto(`/erweiterung/${known.slug}/start`);
+  await start();
+  await expect(name).toHaveValue('Mia');
+  await expect(name).not.toBeEditable();
+  const real = await name.inputValue();
+  await mia.frame.getByLabel('Was bringst du mit?').fill('Apfelkuchen');
+  await mia.frame.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await expect(mia.frame.getByText(`Apfelkuchen (${real})`)).toBeVisible();
+  await expect(mia.frame.getByRole('button', { name: 'Löschen' })).toBeVisible();
+  await mia.page.goto('/profil');
+  await mia.page.getByTestId('profile-plugins-open').click({ timeout: 60_000 });
+  await mia.page.getByTestId(`my-plugin-${known.slug}-revoke-all`).click();
+  await mia.page.getByTestId(`my-plugin-${known.slug}-revoke-all-confirm`).click();
+  await expect(mia.page.getByTestId(`my-plugin-${known.slug}-revoke-all-confirm`)).toHaveCount(0);
+
+  // Ausgeblendet, aber noch gespeichert, wie im Rezept beschrieben
+  const ole = await openApp(browser, 'ole');
+  const answer = ole.page.waitForResponse((r) => r.url().includes(`/plugins/${known.slug}/records/kuchen`));
+  await ole.page.goto(`/erweiterung/${known.slug}/start`);
+  await expect(ole.page.getByTestId('plugin-frame').frameLocator('iframe').getByText('Apfelkuchen (ohne Namen)')).toBeVisible({ timeout: 60_000 });
+  expect((await (await answer).json()).records[0]).toMatchObject({ author: null, data: { name: real } });
+  await mia.close();
+  for (const p of [ole.page, ada.page]) await p.context().close();
+});
+
+test('Vorlagen in Safari: Auswahlfelder sind hoch genug', async () => {
+  const safari = await webkit.launch({ args: [] }); // ohne die Chromium-Schalter aus der Konfiguration
+  const page = await safari.newPage({ viewport: { width: 390, height: 300 } });
+  for (const name of ['formular', 'web-app', 'dienst/paket']) {
+    await page.setContent(`<style>${template(name)['style.css']}</style><label>Tag <select><option>Montag</option></select></label><label>Text <input></label><label>Datum <input type="date"></label>`);
+    // Zu niedrig (23 px) ist nur das Bedienelement von macOS, das der Browser hier im Container nicht hat
+    await expect(page.locator('select')).toHaveCSS('appearance', 'none');
+    for (const field of await page.locator('select, input').all()) {
+      const box = (await field.boundingBox())!;
+      expect(box.height, `${name}: ${await field.evaluate((e) => e.outerHTML)}`).toBeGreaterThanOrEqual(44);
+    }
+    await page.screenshot({ path: 'reports/vorlage-safari.png' });
+  }
+  await safari.close();
 });
 
 test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser }) => {

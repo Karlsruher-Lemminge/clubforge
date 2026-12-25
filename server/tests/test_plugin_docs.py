@@ -61,7 +61,8 @@ def recipe(name: str) -> dict[str, str]:
 RECIPES = {p.stem: recipe(p.stem) for p in sorted((DOCS / "rezepte").glob("*.md")) if p.stem != "README"}
 # Vorlage, deren Dateien das Rezept ersetzt; `None`: nur das Manifest wird hochgeladen
 BASE = {"umfrage-auswertung": "formular", "nur-fuer-rollen": "formular", "liste-bearbeiten": "web-app",
-        "abstimmung": "web-app", "termine-anzeigen": "web-app", "daten-loeschen": "web-app",
+        "abstimmung": "web-app", "buchen-mit-belegung": "web-app",
+        "namen-anzeigen": "web-app", "termine-anzeigen": "web-app", "daten-loeschen": "web-app",
         "kummerkasten": "dienst/paket", "karte-startseite": None, "auf-zusagen-reagieren": None,
         "benachrichtigung-senden": None, "update-neue-rechte": None, "schema-aendern": None}
 
@@ -211,7 +212,7 @@ def test_dienst_prueft_plugin_token(client, owner, slug, service, monkeypatch): 
     assert check(f"{head}.{payload}.{signature[:-8]}AAAAAAAA", slug) is None
     assert check(signed(good), slug)["sub"] == good["sub"]
     for wrong in ({"exp": int(time.time()) - 1}, {"iss": "https://fremd.example.org"}, {"aud": f"plugin-anonym:{slug}"},
-                  {"sub": None}):
+                  {"sub": None}, {"iat": None}):
         assert check(signed({k: v for k, v in (good | wrong).items() if v is not None}), slug) is None, wrong
     assert check(signed(good, kid="unbekannt"), slug) is None
     symmetric = jwt.encode(good, "geheim" * 8, algorithm="HS256", headers={"kid": keys.signing_key()[1]})
@@ -270,10 +271,13 @@ def test_karte_zeigt_nur_termine_fuer_alle(client, owner, slug, service, monkeyp
     assert len(shown) == min(5, sum(o["id"] in club and not o["cancelled_at"] for o in some))
 
 
+GOOD = {"sub": "p", "iat": 1.0}
+
+
 def test_dienst_haelt_kaputte_anfragen_aus(service, running, monkeypatch, capfd):
     """Halb, zu groß, unlesbar: eine Absage, nichts gespeichert, kein Absturz"""
     monkeypatch.setattr(service.clubforge_api, "SECRET", "whsec_test")
-    monkeypatch.setattr(service.dienst.cf, "person", lambda token, _: {"sub": "p"} if token == "gut" else None)
+    monkeypatch.setattr(service.dienst.cf, "person", lambda token, _: GOOD if token == "gut" else None)
     url = running(service.dienst.Handler)
     port = int(url.rsplit(":", 1)[1])
 
@@ -295,7 +299,7 @@ def test_dienst_haelt_kaputte_anfragen_aus(service, running, monkeypatch, capfd)
     assert httpx.get(f"{url}/zettel", headers={"Authorization": "Bearer gut"}).json() == {"text": "x"}
 
     now = int(time.time())
-    event = b'{"type": "PluginUninstalled", "data": {}}'
+    event = b'{"type": "PluginUninstalled", "data": {}, "occurred_at": "2026-10-15T09:00:00.123+00:00"}'
     sign = lambda t: hmac.new(b"whsec_test", f"{t}.".encode() + event, hashlib.sha256).hexdigest()  # noqa: E731
     post = "POST /webhook HTTP/1.1\nX-Clubforge-Signature: "
     for header, length in ((f"t={now},v1={sign(now)}", len(event) + 1), (f"t={now},v1={sign(now)}", 100_001),
@@ -378,6 +382,89 @@ def test_merkzettel_und_loeschen(client, owner, slug, service, running, monkeypa
     assert note(OLE) == "" and note(MIA)
     assert deliver(owner, sid, url, "MemberAnonymized", MIA, {"member_id": str(MIA)}) == "sent"
     assert note(MIA) == ""
+
+
+def test_widerruf_gilt_nach_zeitpunkten(client, owner, slug, service, running, monkeypatch):  # noqa: F811
+    """Ein Token von vor dem Widerruf speichert nichts mehr, ein neues sofort; ein später Hinweis trifft nur Altes"""
+    use(monkeypatch, service, install(client, slug, folder(SERVICE / "paket")), slug)
+    pid = entry_id(owner, slug)
+    consent(owner, pid, OLE)
+    url = running(service.dienst.Handler)
+    sid = bend(owner, slug, url)
+
+    def put(token: str, note: str) -> int:
+        return httpx.put(f"{url}/zettel", json={"text": note}, headers={"Authorization": f"Bearer {token}"}).status_code
+
+    def note(token: str) -> str:
+        return httpx.get(f"{url}/zettel", headers={"Authorization": f"Bearer {token}"}).json()["text"]
+
+    def revoked() -> SimpleNamespace:
+        return stored_event(owner, "ConsentRevoked", OLE,
+                            {"plugin_id": str(pid), "member_id": str(OLE), "kind": None, "scope": None})
+
+    def send(ev) -> None:
+        enqueue(owner, ev)
+        row = next(d for d in deliveries(owner, sid) if d.event_id == ev.id)
+        go(SimpleNamespace(port=int(url.rsplit(":", 1)[1])), row.id)
+        assert next(d for d in deliveries(owner, sid) if d.id == row.id).status == "sent"
+
+    def later() -> str:
+        time.sleep(0.02)  # `iat` und `occurred_at` zählen Millisekunden
+        return person_token(slug, OLE)
+
+    old = person_token(slug, OLE)
+    assert put(old, "vorher") == 200
+    time.sleep(0.02)
+    first = revoked()
+    send(first)
+    assert note(old) == "" and put(old, "aus der offenen Seite") == 401 and note(old) == ""
+    new = later()  # neue Zustimmung, neues Token: geht sofort
+    assert put(new, "danach") == 200
+
+    # Der Hinweis kommt noch einmal oder viel später an: Neues bleibt
+    body = {"type": "ConsentRevoked", "data": {"person": jwt.decode(old, options={"verify_signature": False})["sub"],
+                                               "kind": None, "scope": None}}
+    service.dienst.handle(body | {"occurred_at": first.occurred_at.isoformat()})
+    assert note(new) == "danach"
+    # ein älterer Hinweis hebt den neueren nicht auf
+    service.dienst.handle(body | {"occurred_at": "2026-01-01T00:00:00.000Z"})
+    assert put(old, "noch einmal") == 401 and note(new) == "danach"
+    # Hinweise von vor dem Update tragen nur `created_at`
+    service.dienst.handle(body | {"created_at": datetime.now(UTC).isoformat()})
+    assert note(new) == ""
+
+    with service.dienst.closing(service.dienst.database()) as marks:
+        count = lambda: marks.execute("SELECT count(*) FROM widerruf").fetchone()[0]  # noqa: E731
+        service.dienst.drop_old_marks()
+        assert count() == 1
+        ahead = time.time() + 3700
+        with monkeypatch.context() as clock:
+            clock.setattr(service.dienst.time, "time", lambda: ahead)
+            service.dienst.drop_old_marks()
+        assert count() == 0
+
+
+def test_buchung_lesen_nur_person_und_rolle(client, owner, slug):  # noqa: F811
+    """Belegung für alle, Name nur für die Person und die Rolle; beide räumen auf"""
+    install(client, slug, folder(TEMPLATES / "web-app") | RECIPES["buchen-mit-belegung"],
+            roles={"zeugwart": {"member_ids": [str(ADA)]}})
+    pid = entry_id(owner, slug)
+    for m in (OLE, MIA):
+        consent(owner, pid, m)
+    head = {m: {"Authorization": f"Bearer {token_for(m)}"} for m in (ADA, OLE, MIA)}
+    base = f"/api/v1/plugins/{slug}/records"
+    add = lambda m, name, kind, data: ok(client.post(f"{base}/{name}", headers=head[m], json={  # noqa: E731
+        "owner": {"type": kind}, "data": data}), 201)["id"]
+    seen = lambda m, name: [r["data"] for r in ok(client.get(f"{base}/{name}", headers=head[m]))["records"]]  # noqa: E731
+    booking = {"tag": "2030-06-01", "name": "Mia Muster"}
+    first = add(MIA, "buchungen", "member", booking)
+    second = add(MIA, "belegung", "club", {"tag": "2030-06-01", "buchung": first})
+    for m in (OLE, ADA, MIA):
+        assert seen(m, "belegung") == [{"tag": "2030-06-01", "buchung": first}]
+    assert seen(OLE, "buchungen") == [] and seen(ADA, "buchungen") == seen(MIA, "buchungen") == [booking]
+    for name, i in (("buchungen", first), ("belegung", second)):
+        assert client.delete(f"{base}/{name}/{i}", headers=head[OLE]).status_code in (403, 404)
+        assert client.delete(f"{base}/{name}/{i}", headers=head[ADA]).is_success
 
 
 # ---------------------------------------------------------------- Rezepte mit Dienst

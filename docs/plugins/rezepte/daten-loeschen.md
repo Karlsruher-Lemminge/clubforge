@@ -31,9 +31,12 @@ Die [Vorlage `dienst`](../../../plugins/vorlagen/dienst/dienst.py) setzt das in 
 - **Backups und Protokolle** gehören dazu. Halte sie kurz oder lass sie ohne Kennungen.
 - Ist dein Dienst nicht erreichbar, versucht es clubforge bei `MemberAnonymized` und `ConsentRevoked` rund sieben Tage. Danach steht in der
   Verwaltung, dass ein Löschhinweis nicht ankam, und jemand muss dich anschreiben.
-- **Ein Token gilt nach dem Widerruf noch bis zu fünf Minuten.** Ist die Seite noch offen, kann sie in dieser Zeit neu speichern, und dafür kommt kein zweiter
-  Hinweis. Die Vorlage fängt das nicht ab. Speicherst du Vertrauliches, lösche nach zehn Minuten noch einmal, sofern die Person nicht neu zugestimmt hat.
-- **Ein verspäteter Widerruf** kann eintreffen, wenn die Person längst wieder zugestimmt hat. Die Vorlage löscht dann trotzdem, auch Neues.
+- **Ein Token gilt nach dem Widerruf noch bis zu fünf Minuten.** Eine offene Seite könnte damit neu speichern, und dafür käme kein zweiter Hinweis. Merke dir deshalb je Kennung
+  `occurred_at` des Widerrufs und nimm Tokens, deren `iat` nicht danach liegt, nicht mehr zum Speichern an. Nach einer Stunde kann der Merker weg.
+- **Ein verspäteter Widerruf** kann eintreffen, wenn die Person längst wieder zugestimmt hat. Speichere zu jedem Eintrag das `iat` des Tokens und lösche nur, was nicht jünger ist als
+  `occurred_at`. Vergleiche nicht mit deiner eigenen Uhr: `iat` und `occurred_at` stammen beide von clubforge, deine geht vielleicht anders.
+
+Beides macht die Vorlage in `write_note()` und `forget()`.
 
 ## Auf der Seite: „Meine Daten löschen“
 

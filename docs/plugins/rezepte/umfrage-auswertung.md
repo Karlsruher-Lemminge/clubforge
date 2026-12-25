@@ -77,7 +77,7 @@ Datei `formular.json`:
   erzeugt er heute nicht.
 - Wer zur Rolle gehört, legt ein Vereins-Admin bei der Freigabe unter **Rollen** fest, über Vereinsrollen oder einzelne Personen.
 - `count` in `formular.json` nennt das Auswahlfeld, das über der Tabelle gezählt wird.
-- In der Tabelle steht kein Name, solange du nicht danach fragst. Brauchst du ihn, nimm wie in der Vorlage ein Feld „Dein Name“ auf.
+- In der Tabelle steht kein Name, solange du nicht danach fragst. Brauchst du ihn, nimm wie in der Vorlage ein Feld „Dein Name“ auf. Mehr dazu unter [Namen anzeigen](namen-anzeigen.md).
 
 **Anonym ist das nicht:** Wer das Plugin öffnet und zustimmt, bekommt eine Kennung, und die steht an der Antwort. Für wirklich
 namenlose Rückmeldungen nimm den [Kummerkasten](kummerkasten.md).

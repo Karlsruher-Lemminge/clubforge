@@ -20,6 +20,8 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](../referen
 |---|---|
 | [Umfrage mit Auswertung für ausgewählte Rollen](umfrage-auswertung.md) | nein |
 | [Liste mit Bearbeiten](liste-bearbeiten.md) | nein |
+| [Buchen mit Belegung](buchen-mit-belegung.md) | nein |
+| [Namen anzeigen](namen-anzeigen.md) | nein |
 | [Abstimmung „Mitglied des Jahres“](abstimmung.md) | nein |
 | [Termine anzeigen](termine-anzeigen.md) | nein |
 | [Nur für bestimmte Vereinsrollen](nur-fuer-rollen.md) | nein |

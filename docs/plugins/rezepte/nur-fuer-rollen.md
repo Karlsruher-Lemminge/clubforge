@@ -73,3 +73,20 @@ Datei `formular.json`:
 - Wer die Seite nicht sehen darf, liest dort „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
 - Karten und Sammlungen mit `"sync": true` liegen auf allen Geräten. Dort blendet die App nur aus. Vertrauliches gehört in eine Sammlung
   ohne `sync`.
+
+## So findet die Rolle ihre Seite
+
+Einen Menüpunkt gibt es nicht, und ein Link unter **Info-Seiten und Links** stünde bei allen. **Empfohlen:** Der Vereins-Admin schickt die Adresse
+`https://app.example.org/erweiterung/<plugin>/<seite>` den Leuten persönlich, am besten in einer Direktnachricht. Geheim ist sie nicht: Wer die Rolle nicht hat, kommt auch mit ihr nicht hinein.
+
+## So erfährt eine Seite, welche Rolle jemand hat
+
+`context.get` nennt keine Rollen. Es gibt zwei Wege:
+
+1. **Empfohlen: eine eigene Seite je Rolle**, wie oben mit `visible_to`. Wer sie öffnen kann, hat die Rolle, und in `context.page` steht, welche Seite offen ist. Zwei Seiten dürfen
+   dieselbe HTML-Datei nennen, siehe [Liste mit Bearbeiten](liste-bearbeiten.md). Die Person muss dafür nichts zustimmen.
+2. **Aus dem Plugin-Token.** Mit dem Recht `identity:roles` stehen im Token unter `roles` die Rollen der Person im Plugin. Lesen lässt es sich wie der Name in
+   [Namen anzeigen](namen-anzeigen.md). Dafür erfährt das Plugin auch die nicht privaten Gruppen, und jede Person muss dem zustimmen, auch ohne Rolle. Nimm das nur, wenn der Dienst die
+   Rollen ohnehin braucht.
+
+Beides steuert nur die Anzeige. Ob jemand lesen oder schreiben darf, entscheiden `read` und `write` der Sammlung.
