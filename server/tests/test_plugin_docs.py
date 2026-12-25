@@ -27,7 +27,7 @@ from clubforge.plugins import anonymous, registry, tokens
 from clubforge.plugins.session import PluginUser
 from sqlalchemy import text
 
-from .conftest import API, PERSONAS
+from .conftest import API, PERSONAS, token_for
 from .test_integrations import api, deliveries, enqueue, go, one, stored_event
 from .test_plugin_records_db import consent
 from .test_plugins_admin import SCHWIMMEN, call, entry, ok, problem, slug, upload, upload_zip  # noqa: F401
@@ -38,7 +38,7 @@ ROOT = next(p for p in (HERE.parent, HERE.parents[1]) if (p / "plugins/vorlagen"
 TEMPLATES, DOCS = ROOT / "plugins/vorlagen", ROOT / "docs/plugins"
 MANIFEST = "clubforge-plugin.json"
 SERVICE = TEMPLATES / "dienst"
-OLE, MIA = PERSONAS["ole"], PERSONAS["mia"]
+ADA, OLE, MIA = PERSONAS["ada"], PERSONAS["ole"], PERSONAS["mia"]
 
 
 def folder(path: Path) -> dict[str, str]:
@@ -222,6 +222,7 @@ def entry_id(owner, slug: str):  # noqa: F811
 
 def test_dienst_schreibt_karte(client, owner, slug, service, monkeypatch):  # noqa: F811
     use(monkeypatch, service, install(client, slug, folder(SERVICE / "paket")), slug)
+    assert service.dienst.day("2030-06-01T12:00:00Z") == service.dienst.day("2030-06-01T14:00:00+02:00") == "01.06."
     service.dienst.write_card()
     data = one(owner, "SELECT data FROM extension_record WHERE namespace = :s", s=slug).data
     assert data["title"] == "Nächste Termine" and data["link"]["url"].endswith(f"/erweiterung/{slug}/start")
@@ -405,15 +406,54 @@ def test_rezept_update(client, slug):  # noqa: F811
     assert (e["version"], e["scopes"]) == ("1.1.0", ["events:read"])
 
 
-def test_rezept_schema(client, slug):  # noqa: F811
-    """Ein geändertes Schema fragt niemanden und lässt alte Datensätze, wie sie sind"""
+def test_rezept_schema(client, owner, slug):  # noqa: F811
+    """Ein neues Schema fragt niemanden und lässt alte Datensätze, wie sie sind; geprüft wird erst beim Schreiben"""
     old, new = two("schema-aendern", slug)
     install(client, slug, {MANIFEST: json.dumps(old)})
+    head = {"Authorization": f"Bearer {token_for(ADA)}"}
+    path = f"/api/v1/plugins/{slug}/records/fahrten"
+
+    consent(owner, entry_id(owner, slug), ADA)  # nur wer erkannt wird, ändert Eigenes
+
+    def new_record(data: dict):
+        return client.post(path, headers=head, json={"data": data, "owner": {"type": "club"}})
+
+    def put(rid, data: dict, **more):
+        return client.put(f"{path}/{rid}", headers=head, json={"data": data, **more})
+
+    def listed() -> list[dict]:
+        return ok(client.get(path, headers=head))["records"]
+
+    rid = ok(new_record({"ziel": "Halle"}), 201)["id"]
+    assert problem(new_record({"ziel": "x", "kilometer": 5})) == (422, "invalid_record")
+
     assert ok(upload(client, new), 201)["state"] == "active"
     assert entry(client, slug)["version"] == "1.1.0"
-    wider = json.loads(json.dumps(new)) | {"version": "1.2.0"}
-    wider["collections"]["fahrten"]["owner"] = "member"
-    assert ok(upload(client, wider), 201)["state"] == "review"
+    assert [r["data"] for r in listed()] == [{"ziel": "Halle"}]
+    assert put(rid, {"ziel": "Halle", "kilometer": 5}, version=1).is_success
+
+    # Zurück: lesbar, aber mit dem Feld nicht mehr zu speichern. Neues Pflichtfeld: ebenso ohne das Feld
+    ok(call(client, "POST", f"/{slug}/rollback", json={}))
+    assert [r["data"] for r in listed()] == [{"ziel": "Halle", "kilometer": 5}]
+    assert problem(put(rid, {"ziel": "Bad", "kilometer": 5}, version=2)) == (422, "invalid_record")
+    strict = json.loads(json.dumps(new)) | {"version": "1.2.0"}
+    strict["collections"]["fahrten"]["schema"]["required"].append("kilometer")
+    assert ok(upload(client, strict), 201)["state"] == "active"
+    assert problem(put(rid, {"ziel": "Bad"}, version=2)) == (422, "invalid_record")
+
+    # Anderer Besitzer: wartet auf die Freigabe, danach sind alte Einträge nicht mehr lesbar
+    moved = json.loads(json.dumps(strict)) | {"version": "1.3.0"}
+    moved["collections"]["fahrten"]["owner"] = "member"
+    assert ok(upload(client, moved), 201)["state"] == "review"
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": [], "groups_bound": False}))
+    assert listed() == []
+    # `read` und `write` prüft der Server auch bei `sync`: von true auf false geht nicht
+    trips = new["collections"]["fahrten"]
+    ok(upload(client, moved | {"version": "1.4.0", "collections": {**moved["collections"],
+                                                                   "karten": {**trips, "sync": True}}}), 201)
+    ok(call(client, "POST", f"/{slug}/approve", json={"scopes": [], "groups_bound": False}))
+    offline = moved | {"version": "1.5.0", "collections": {**moved["collections"], "karten": trips}}
+    assert problem(upload(client, offline)) == (409, "sync_fixed")
 
 
 def test_links_in_der_anleitung_stimmen():

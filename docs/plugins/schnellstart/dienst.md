@@ -22,11 +22,11 @@ nicht zum Testen.
 Im Ordner dieses Repos:
 
 ```sh
-cp -R plugins/vorlagen/dienst mein-dienst
-python3 scripts/plugin.py pack mein-dienst/paket
+cp -R plugins/vorlagen/dienst ~/mein-dienst
+python3 scripts/plugin.py pack ~/mein-dienst/paket
 ```
 
-**Erwartet:** `Gepackt: …merkzettel-1.0.0.zip`. Darin ist nur `paket/`. Der Rest von `mein-dienst` läuft bei dir und wird nie hochgeladen.
+**Erwartet:** `Gepackt: …merkzettel-1.0.0.zip`, im aktuellen Ordner. Darin ist nur `paket/`. Der Rest von `mein-dienst` läuft bei dir und wird nie hochgeladen.
 
 ## 2. Hochladen und freigeben
 
@@ -42,7 +42,7 @@ du nur jetzt.
 
 ## 3. Zugang eintragen
 
-Lege `mein-dienst/dienst.env` an:
+Lege `~/mein-dienst/dienst.env` an:
 
 ```sh
 CLUBFORGE_URL=https://app.example.org
@@ -53,7 +53,7 @@ CLUBFORGE_SECRET=whsec_…
 `CLUBFORGE_URL` ist die Adresse, unter der Mitglieder clubforge öffnen, ohne Schrägstrich am Ende.
 
 ```sh
-cd mein-dienst
+cd ~/mein-dienst
 chmod 600 dienst.env
 ```
 

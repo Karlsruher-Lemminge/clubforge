@@ -12,7 +12,7 @@ Fang mit dem Formular an, wenn du unsicher bist.
 
 ## Was du für alle Wege brauchst
 
-- **Einen Testverein**, also ein clubforge ab Fassung 0.8.0, in dem du **Vereins-Admin** bist. Noch keiner da? Den startest du mit Docker auf
+- **Einen Testverein**, also ein clubforge, in dem du **Vereins-Admin** bist, auf dem Stand dieses Repos. Noch keiner da? Den startest du mit Docker auf
   deinem Rechner, siehe [README des Projekts](../../../README.md). Probiere Plugins nicht zuerst im echten Verein aus.
 - **Einen Browser.** Seiten von Plugins öffnen sich heute nur im Browser, nicht in der Handy- und Desktop-App.
 - **Dieses Repo** auf deinem Rechner und **Python 3.9** oder neuer (für den Dienst 3.10).

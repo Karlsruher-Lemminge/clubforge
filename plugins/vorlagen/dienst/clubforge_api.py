@@ -23,7 +23,7 @@ TOKEN = os.environ.get("CLUBFORGE_TOKEN", "")
 SECRET = os.environ.get("CLUBFORGE_SECRET", "")
 WAIT = 60  # Sekunden zwischen zwei Abrufen der Schlüssel, höchstens
 _keys: dict[str, bytes] = {}
-_fetched = 0.0
+_fetched = float("-inf")  # nicht 0: Kurz nach dem Start des Rechners ist die Uhr von `monotonic` noch jünger
 
 
 class ApiError(Exception):

@@ -3,7 +3,8 @@
  * Anleitungen beschreiben, mit den Beschriftungen aus der App statt mit Test-Kennungen. Ändert sich hier eine
  * Beschriftung, ändert sie sich auch in `docs/plugins`. Die Dienste prüft `server/tests/test_plugin_docs.py`.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
 
 import { type Browser, expect, type FrameLocator, type Locator, type Page, test } from '@playwright/test';
@@ -129,6 +130,15 @@ test.afterAll(async ({ browser }) => {
   await page.context().close();
 });
 
+/** `python3 dienst.py <Befehl>` im E2E-Container; nur die Prüfung des Testzertifikats ist abgeschaltet */
+function runService(cwd: string, command: string, env: Record<string, string>): { child: ChildProcess; line: (text: string) => Promise<void> } {
+  const code = 'import runpy, ssl, sys; ssl._create_default_https_context = ssl._create_unverified_context; sys.path.insert(0, "."); sys.argv = ["dienst.py", sys.argv[1]]; runpy.run_path("dienst.py", run_name="__main__")';
+  const child = spawn('python3', ['-u', '-B', '-c', code, command], { cwd, env: { ...process.env, ...env } });
+  let out = '';
+  for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (out += d));
+  return { child, line: (text) => expect.poll(() => out, { timeout: 30_000 }).toContain(text) };
+}
+
 test('Vorlage formular: ausfüllen, ändern, auswerten', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
   const { slug } = await install(ada.page, template('formular'), { role: ['Festteam', 'Tom'] });
@@ -229,38 +239,53 @@ test('Vorlage dienst: Seite spricht mit dem Dienst; Token, Einstellungen', async
   await ada.page.screenshot({ path: 'reports/vorlage-dienst.png', fullPage: true });
   await expect(card.getByText('Neues Token des Dienstes: nur jetzt sichtbar. Trage es beim Dienst ein.')).toBeVisible();
   await expect(card.getByText('Neues Geheimnis für Webhooks: nur jetzt sichtbar. Trage es beim Dienst ein.')).toBeVisible();
-  const token = /cfi_[\w-]+/.exec((await card.getByTestId('token-value').textContent()) ?? '')?.[0];
-  await card.getByLabel('Adresse des Dienstes für die Seite').fill(SERVICE);
+  const secret = async (id: string, re: RegExp) => re.exec((await card.getByTestId(id).textContent()) ?? '')?.[0] ?? '';
+  const first = await secret('token-value', /cfi_[\w-]+/);
+
+  // Erst das Beispiel eingetragen, später die echte Adresse: neuer Host, neuer Zugang, der alte gilt sofort nicht mehr
+  const real = 'https://merkzettel.example.org';
+  await card.getByRole('button', { name: 'Rechte und Zuordnung', exact: true }).click();
+  await card.getByRole('textbox', { name: 'Adresse des Dienstes', exact: true }).fill(real);
+  await card.getByRole('button', { name: 'Rechte und Zuordnung speichern' }).click();
+  await expect(card.getByTestId('token-value')).not.toContainText(first);
+  const env = { CLUBFORGE_URL: new URL(ada.page.url()).origin, CLUBFORGE_TOKEN: await secret('token-value', /cfi_[\w-]+/), CLUBFORGE_SECRET: await secret('secret-value', /whsec_[\w-]+/), DATENBANK: `/tmp/${slug}.db` };
+  const me = (token: string) => ada.page.request.get('/api/v1/integration/me', { headers: { Authorization: `Bearer ${token}` } });
+  expect((await me(first)).status()).toBe(401);
+  expect((await me(env.CLUBFORGE_TOKEN)).status()).toBe(200);
+  await card.getByLabel('Adresse des Dienstes für die Seite').fill(real);
   await card.getByRole('button', { name: 'Einstellungen speichern' }).click();
   await expect(ada.page.getByText('Gespeichert.').first()).toBeVisible();
 
-  // Karte, wie `dienst.py karte` sie schreibt
-  const wrote = await ada.page.request.put(`/api/v1/integration/ext/${slug}/ui.card/termine`, {
-    headers: { Authorization: `Bearer ${token}` },
-    data: { owner_type: 'club', data: { v: 1, title: `Nächste Termine ${slug}`, text: 'Gerade steht nichts an.' } },
-  });
-  expect(wrote.status(), await wrote.text()).toBeLessThan(300);
+  // Der echte Dienst läuft hier im Container; dienst.py kennt das Plugin unter seiner `id`, deshalb die Kopie mit der eigenen
+  const dir = `/tmp/${slug}`;
+  cpSync('plugins/vorlagen/dienst', dir, { recursive: true });
+  writeFileSync(`${dir}/dienst.py`, readFileSync(`${dir}/dienst.py`, 'utf8').replace('SLUG = "merkzettel"', `SLUG = "${slug}"`));
+  await runService(dir, 'karte', env).line('Karte geschrieben. In clubforge steht sie auf „Heute“.');
+  const service = runService(dir, 'start', { ...env, PORT: '18080' });
+  await service.line('Dienst läuft auf http://127.0.0.1:18080');
 
+  // Die Seite ruft ihn aus dem Browser auf: mit den CORS-Antworten und der Token-Prüfung des Dienstes
   const s = await openApp(browser, 'mia');
-  let note = '';
-  await s.page.route(`${SERVICE}/**`, async (route) => {
-    const r = route.request();
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Allow-Methods': 'GET, PUT' };
-    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    expect(r.headers().authorization).toMatch(/^Bearer ey/);
-    if (r.method() === 'PUT') note = r.postDataJSON().text;
-    return route.fulfill({ status: 200, headers, json: { text: note } });
-  });
-  await s.page.goto(`/erweiterung/${slug}/start`);
-  const frame = s.page.getByTestId('plugin-frame').frameLocator('iframe');
-  await frame.getByRole('button', { name: 'Meinen Merkzettel öffnen' }).click({ timeout: 60_000 });
-  await agree(s.page);
-  await frame.getByLabel('Mein Merkzettel').fill('Badekappe einpacken');
-  await frame.getByRole('button', { name: 'Speichern' }).click();
-  await expect(s.page.getByText('Merkzettel: Gespeichert')).toBeVisible();
-  expect(note).toBe('Badekappe einpacken');
-  await s.page.goto('/');
-  await expect(s.page.getByText(`Nächste Termine ${slug}`).or(s.page.getByTestId('ext-cards-more')).first()).toBeVisible({ timeout: 60_000 });
+  try {
+    await s.page.route(`${real}/**`, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(real, 'http://127.0.0.1:18080') }) }));
+    await s.page.goto(`/erweiterung/${slug}/start`);
+    const frame = s.page.getByTestId('plugin-frame').frameLocator('iframe');
+    await frame.getByRole('button', { name: 'Meinen Merkzettel öffnen' }).click({ timeout: 60_000 });
+    await agree(s.page);
+    await frame.getByLabel('Mein Merkzettel').fill('Badekappe einpacken');
+    await frame.getByRole('button', { name: 'Speichern' }).click();
+    await expect(s.page.getByText('Merkzettel: Gespeichert')).toBeVisible();
+    await s.page.reload();
+    await frame.getByRole('button', { name: 'Meinen Merkzettel öffnen' }).click({ timeout: 60_000 });
+    await expect(frame.getByLabel('Mein Merkzettel')).toHaveValue('Badekappe einpacken');
+    // „Heute“ zeigt nur drei Karten, und der Testverein hat schon welche; unter „Verein“ stehen alle
+    await s.page.goto('/verein');
+    const shown = s.page.locator('[data-testid^="ext-card-"]', { hasText: 'Mein Merkzettel' }).first();
+    await expect(shown).toContainText('Nächste Termine', { timeout: 60_000 });
+    await shown.screenshot({ path: 'reports/vorlage-karte.png' });
+  } finally {
+    service.child.kill();
+  }
   await s.page.context().close();
   await ada.page.context().close();
 });
@@ -394,6 +419,17 @@ test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser 
   expect(got.text).toBe('Die Dusche ist kalt.');
   const claims = JSON.parse(Buffer.from(got.token!.split('.')[1], 'base64url').toString());
   expect(Object.keys(claims).sort()).toEqual(['aud', 'exp']);
+
+  // „Öffentlich“ öffnet nur die Schnittstelle: Ohne Anmeldung zeigt die App die Seite heute nicht (betrieb.md)
+  await box.card.getByRole('switch', { name: /^Öffentlich/ }).click();
+  await box.card.getByRole('button', { name: 'Öffentlich machen' }).click();
+  await expect(ada.page.getByText('Gespeichert.').first()).toBeVisible();
+  const guest = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE' });
+  const visitor = await guest.newPage();
+  await visitor.goto(new URL(`/erweiterung/${box.slug}/start`, ada.page.url()).href);
+  await expect(visitor.getByRole('button', { name: 'Mit Vereinskonto anmelden' })).toBeVisible({ timeout: 60_000 });
+  await expect(visitor.getByTestId('plugin-frame')).toHaveCount(0);
+  await guest.close();
   await mia.close();
   await ada.page.context().close();
 });

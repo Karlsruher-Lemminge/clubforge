@@ -10,7 +10,7 @@ brauchst du nicht.
 Im Ordner dieses Repos:
 
 ```sh
-cp -R plugins/vorlagen/web-app mein-brett
+cp -R plugins/vorlagen/web-app ~/mein-brett
 ```
 
 | Datei | Inhalt |
@@ -44,10 +44,10 @@ Drei Regeln, die viel Sucherei sparen:
 ## 3. Packen
 
 ```sh
-python3 scripts/plugin.py pack mein-brett
+python3 scripts/plugin.py pack ~/mein-brett
 ```
 
-**Erwartet:** `Gepackt: …schwarzes-brett-1.0.0.zip`. Ohne Docker auf deinem Rechner hänge `--quick` an.
+**Erwartet:** `Gepackt: …schwarzes-brett-1.0.0.zip`. Die Datei liegt im aktuellen Ordner. Ohne Docker auf deinem Rechner hänge `--quick` an.
 
 ## 4. Hochladen und freigeben
 
@@ -74,7 +74,7 @@ So führst du Mitglieder zur Seite: **Verwaltung › Info-Seiten und Links › L
 
 ## 6. Etwas ändern und neu hochladen
 
-1. Ändere in `mein-brett/index.html` die Überschrift „Neuer Eintrag“ in „Was möchtest du anbieten?“.
+1. Ändere in `~/mein-brett/index.html` die Überschrift „Neuer Eintrag“ in „Was möchtest du anbieten?“.
 2. Setze im Manifest `"version": "1.0.1"`.
 3. Packen und hochladen wie oben.
 

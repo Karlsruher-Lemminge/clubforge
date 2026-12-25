@@ -114,8 +114,8 @@ Steht am Plugin „… Löschhinweis kam nicht an und wird nicht mehr zugestellt
 
 ## Öffentlich
 
-Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. Eingeschaltet ist das Plugin ohne Anmeldung erreichbar, und jede Person mit dem Link kann schreiben.
-Schalte es nur ein, wenn genau das gewollt ist.
+Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **Lass ihn aus.** Er öffnet heute nur die Schnittstelle: Jede Person, die sie kennt, bekommt dann
+ohne Anmeldung einen Zugang und kann dem Dienst schreiben. Die Seite des Plugins zeigt clubforge Menschen ohne Konto trotzdem nicht, sie landen bei der Anmeldung.
 
 ---
 

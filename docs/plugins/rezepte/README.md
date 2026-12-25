@@ -7,9 +7,9 @@ hier prüft ein Test gegen einen laufenden Server; die Seiten laufen dabei in ei
 Dateien aus dem Rezept und packe den Ordner:
 
 ```sh
-cp -R plugins/vorlagen/web-app mein-plugin
-# Dateien aus dem Rezept in mein-plugin/ speichern
-python3 scripts/plugin.py pack mein-plugin
+cp -R plugins/vorlagen/web-app ~/mein-plugin
+# Dateien aus dem Rezept in ~/mein-plugin/ speichern
+python3 scripts/plugin.py pack ~/mein-plugin
 ```
 
 Hochladen und freigeben zeigen die [Schnellstarts](../schnellstart/README.md). `id`, Name und Herausgeber im Manifest passt du an.

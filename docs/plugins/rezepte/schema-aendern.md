@@ -79,7 +79,7 @@ const km = record.data.kilometer ?? 'unbekannt';
 | Feld entfernen | das Feld steht weiter in den Daten; beim Ändern muss es weg (`invalid_record`) | nur bekannte Felder zurückschicken |
 | Feld umbenennen | wie entfernen plus neu | neues Feld dazunehmen, beim Lesen beide kennen |
 | Text kürzer, Auswahl kleiner | lesbar; ändern nur mit passenden Werten | vorher aufräumen |
-| `owner` ändern | die alten Einträge hängen weiter am alten Besitzer | neue Sammlung anlegen |
+| `owner` ändern | **nicht mehr lesbar**, sie bleiben aber gespeichert | neue Sammlung anlegen |
 | `sync` von `true` auf `false` | nicht möglich (`sync_fixed`) | neue Sammlung anlegen |
 
 Neue Sammlungen, ein geänderter `owner` und ein größerer Kreis in `read` oder `write` warten auf die Freigabe, siehe

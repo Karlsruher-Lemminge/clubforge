@@ -9,10 +9,10 @@ Du baust eine Rückmeldung zum Sommerfest: Mitglieder füllen ein Formular aus, 
 Im Ordner dieses Repos:
 
 ```sh
-cp -R plugins/vorlagen/formular mein-formular
+cp -R plugins/vorlagen/formular ~/mein-formular
 ```
 
-**Erwartet:** In `mein-formular` liegen unter anderem `clubforge-plugin.json` (das Manifest) und `formular.json` (die Fragen).
+**Erwartet:** In `mein-formular` in deinem Benutzerordner liegen unter anderem `clubforge-plugin.json` (das Manifest) und `formular.json` (die Fragen).
 
 ## 2. Anpassen
 
@@ -38,10 +38,10 @@ Fehlt ein Feld im Schema, antwortet das Formular später mit `invalid_record`.
 ## 3. Packen
 
 ```sh
-python3 scripts/plugin.py pack mein-formular
+python3 scripts/plugin.py pack ~/mein-formular
 ```
 
-**Erwartet:** `Gepackt: …sommerfest-1.0.0.zip`. Fehler nennt das Werkzeug mit der Stelle im Manifest. Läuft auf deinem Rechner kein Docker, hänge
+**Erwartet:** `Gepackt: …sommerfest-1.0.0.zip`. Die Datei liegt im aktuellen Ordner. Fehler nennt das Werkzeug mit der Stelle im Manifest. Läuft auf deinem Rechner kein Docker, hänge
 `--quick` an; dann prüft erst clubforge beim Hochladen alles.
 
 ## 4. Hochladen

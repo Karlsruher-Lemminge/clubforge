@@ -30,14 +30,18 @@ card_due = threading.Event()  # die Karte ist veraltet
 # ---------------------------------------------------------------- Karte auf der Startseite
 
 
+def day(iso: str) -> str:
+    """Tag in der Zeitzone dieses Rechners; clubforge schickt UTC mit `Z`, das Python 3.10 noch nicht liest"""
+    return f"{datetime.fromisoformat(iso.replace('Z', '+00:00')).astimezone():%d.%m.}"
+
+
 def write_card() -> None:
     settings = cf.api("GET", "/plugin")["settings"]
     now = datetime.now(timezone.utc)
     end = now + timedelta(days=min(max(settings["tage"] or 14, 1), 365))
     found = cf.api("GET", f"/events?from={quote(now.isoformat())}&to={quote(end.isoformat())}")["occurrences"]
     coming = sorted((o for o in found if not o["cancelled_at"]), key=lambda o: o["start_at"])[:5]
-    items = [{"label": o["title"][:80], "value": f"{datetime.fromisoformat(o['start_at']):%d.%m.}, {o['going']} dabei"}
-             for o in coming]
+    items = [{"label": o["title"][:80], "value": f"{day(o['start_at'])}, {o['going']} dabei"} for o in coming]
     cf.api("PUT", f"/ext/{SLUG}/ui.card/termine", {"owner_type": "club", "data": {
         "v": 1, "title": "Nächste Termine", "items": items, **({} if items else {"text": "Gerade steht nichts an."}),
         "link": {"label": "Mein Merkzettel", "url": f"{cf.URL}/erweiterung/{SLUG}/start"}}})
