@@ -1,5 +1,5 @@
 /**
- * Kalender (Entwurf 0.8.3). Am Handy: Monat und Kalenderwoche als Seitentitel (er öffnet die Monatsansicht), die Woche als
+ * Kalender (Entwurf 0.8.3). Am Handy: Monat und Kalenderwoche als Seitentitel (der Pfeil daneben öffnet die Monatsansicht), die Woche als
  * Leiste, eine Reihe Filter, darunter die Termine nach Tagen; „+“ im Kopf legt an. Ab Tablet-Breite Woche, Monat und Liste
  * zur Wahl, die Woche als Standard. Hinweis und Schalter zu Terminen anderer Gruppen stehen immer unter den Terminen.
  * Was als Nächstes ansteht, Neuigkeiten, Umfragen und Karten zeigt „Heute“ (`ui/home`).
@@ -7,8 +7,8 @@
 import { addDays, CALENDAR_MINE, CALENDAR_TITLE_HINT, type CalendarMode, canAnswer, dateLocale, dismissBanner, fmtMonth, isMyOccurrence, isoWeek, localDate, weekRange } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router, useGlobalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { type ComponentProps, useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { useArchiveCut, useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
@@ -19,18 +19,18 @@ import { CalendarGroupsHint, useGroupsHint } from '../calendar-groups';
 import { dayParts, daysBetween } from '../dates';
 import { PreviewToggle, usePreviews, usePreviewsShown } from '../event-preview';
 import { FS } from '../fonts';
-import { Plus, X } from '../icons';
+import { ChevronDown, ChevronUp, Plus, X } from '../icons';
 import { Button, IconButton, Screen, ScreenHeader, Segmented, Text } from '../kit';
 import { useWidthClass } from '../layout';
 import { OnboardingGate } from '../onboarding';
 import { useRemembered } from '../remember';
 import { useCompactPane, useSelectedOccurrence } from '../split';
-import { useTheme } from '../theme';
+import { ACTION_RADIUS, useTheme } from '../theme';
 import { dayStartIso, JumpSheet, weekBounds, weekMonday, weekMonth, WeekStrip } from '../week-nav';
 import { ListView } from './list';
 import { useCalendarMode } from './mode';
 import { MonthView, useMonthState } from './month';
-import { ArchiveNote, type CalendarOnly, DAY, type OccurrenceFilter } from './parts';
+import { ArchiveNote, type CalendarOnly, DAY, type OccurrenceFilter, pressed } from './parts';
 import { useWeekSub, WeekView } from './week';
 
 /** „Meine Termine“ je Gerät und Verein merken (lokale Tabelle `dismissed_banner` wie die Vorschau-Einstellung). */
@@ -41,12 +41,30 @@ function useCalendarMine(): [boolean, (mine: boolean) => void] {
   return [mine, set];
 }
 
-/** Einmaliger Hinweis am Handy, dass der Seitentitel den Monat öffnet; weg nach dem ersten Mal oder über das Kreuz. */
+/** Einmaliger Hinweis am Handy, dass der Pfeil im Kopf den Monat öffnet; weg nach dem ersten Mal oder über das Kreuz. */
 function useTitleHint(): { loading: boolean; shown: boolean; done: () => void } {
   const db = usePowerSync();
   const q = useQuery('SELECT id FROM dismissed_banner WHERE id = ?', [CALENDAR_TITLE_HINT]);
   const shown = !q.isLoading && !q.data.length;
   return { loading: q.isLoading, shown, done: () => void (shown && dismissBanner(db, CALENDAR_TITLE_HINT)) };
+}
+
+/** Pfeil im Kopf neben dem Titel: klappt den Monat auf und zu. Rückt an den Titel heran, damit der Kopf ab 360 px einzeilig bleibt. */
+function Unfold({ testID, label, open, onPress }: { testID: string; label: string; open: boolean; onPress: () => void }) {
+  const t = useTheme();
+  const Icon = open ? ChevronUp : ChevronDown;
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-expanded={open}
+      onPress={onPress}
+      style={(s) => [{ width: 44, height: 44, marginLeft: -12, borderRadius: ACTION_RADIUS, alignItems: 'center', justifyContent: 'center' }, ...pressed(t)(s as never)]}
+    >
+      <Icon size={22} color={t.text} />
+    </Pressable>
+  );
 }
 
 export function CalendarScreen() {
@@ -150,7 +168,7 @@ export function CalendarScreen() {
     // Woche und Monat brauchen die ganze Breite: der rechts geöffnete Termin stünde sonst allein da
     if (opened && m !== 'list') router.navigate('/kalender');
   };
-  // Am Handy: der Titel öffnet den Monat der gezeigten Woche und führt zurück zur Liste
+  // Am Handy: der Pfeil neben dem Titel öffnet den Monat der gezeigten Woche und führt zurück zur Liste
   const toggleMonth = () => {
     titleHint.done();
     if (month) return changeMode('list');
@@ -203,29 +221,23 @@ export function CalendarScreen() {
   const monthName = (ym: string) => dayParts(`${ym}-15T12:00:00.000Z`, fmtLocale).month;
   const kwLong = (m: string) => tr('calendar.weekNav.weekLong', { week: isoWeek(m).week });
   // Der Titel sagt, was man sieht: am Handy den Monat, am Rechner den Zeitraum der Woche bzw. den Monat
-  const header = !wide
+  const header: ComponentProps<typeof ScreenHeader> = !wide
     ? {
         title: monthName(month ? months.ym : weekMonth(monday)),
         testID: month ? 'month-title' : 'week-title',
         subtitle: month ? months.ym.slice(0, 4) : kwLong(monday),
-        titlePress: {
-          onPress: toggleMonth,
-          label: tr(month ? 'calendar.weekNav.showList' : 'calendar.showMonth'),
-          expanded: month,
-          testID: month ? 'mode-list' : 'mode-month',
-        },
       }
     : month
       ? { title: fmtMonth(months.ym, fmtLocale), testID: 'month-title' }
       : week && !calm
-        ? {
-            title: weekRange(weekStart, fmtLocale),
-            testID: 'week-title',
-            subtitle: weekSub,
-            subtitleTestID: 'week-sub',
-            titlePress: { onPress: () => setPanel((p) => !p), label: tr('calendar.weekNav.jump'), expanded: panel, testID: 'week-month' },
-          }
+        ? { title: weekRange(weekStart, fmtLocale), testID: 'week-title', subtitle: weekSub }
         : { title: tr('nav.calendar') };
+  // Neben dem Titel: am Handy der ganze Monat, in der Woche das Monatsblatt
+  const unfold = !wide ? (
+    <Unfold testID={month ? 'mode-list' : 'mode-month'} label={tr(month ? 'calendar.weekNav.showList' : 'calendar.showMonth')} open={month} onPress={toggleMonth} />
+  ) : week && !calm ? (
+    <Unfold testID="week-month" label={tr('calendar.weekNav.jump')} open={panel} onPress={() => setPanel((p) => !p)} />
+  ) : null;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <Screen testID="calendar" remember={`calendar.${mode}`} wide={wide && mode !== 'list'}>
@@ -233,6 +245,7 @@ export function CalendarScreen() {
           {...header}
           actions={
             <>
+              {unfold}
               {wide && !compact ? modes : null}
               {!canCreate ? null : size === 'desktop' && !compact ? (
                 <Button testID="event-new-btn" label={E.one} a11yLabel={createLabel} icon={Plus} onPress={create} />
@@ -274,7 +287,7 @@ export function CalendarScreen() {
           ) : null}
           {wide || month || !settled || !titleHint.shown ? null : (
             <View testID="calendar-title-hint" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 720, marginVertical: -10 }}>
-              <Text style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{tr('calendar.weekNav.titleHint', { month: header.title })}</Text>
+              <Text style={{ flex: 1, fontSize: FS.sm, color: t.muted }}>{tr('calendar.weekNav.titleHint')}</Text>
               <IconButton testID="calendar-title-hint-close" icon={X} size={16} label={tr('calendar.hideHint')} onPress={titleHint.done} />
             </View>
           )}

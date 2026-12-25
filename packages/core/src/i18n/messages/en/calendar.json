@@ -255,7 +255,7 @@
   "weekNav": {
     "weekLong": "Week {week}",
     "showList": "Back to the list",
-    "titleHint": "Tap “{month}” above to see the whole month.",
+    "titleHint": "The arrow at the top opens the whole month.",
     "jump": "Jump to a date",
     "kw": "Week {week}",
     "kwShort": "Wk",

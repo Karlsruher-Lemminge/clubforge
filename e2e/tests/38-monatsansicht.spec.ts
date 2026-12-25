@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { openApp } from './helpers';
 
 /**
- * Monat am Handy (SPEC-darstellung § 1.2, Entwurf 0.8.3): Der Seitentitel öffnet ihn und führt zurück. Ein Tipp auf einen Tag klappt ihn auf dessen Woche zu, darunter stehen die Termine dieser Woche wie in der Liste. Zugeklappt blättern
+ * Monat am Handy (SPEC-darstellung § 1.2, Entwurf 0.8.3): Der Pfeil am Seitentitel öffnet ihn und führt zurück. Ein Tipp auf einen Tag klappt ihn auf dessen Woche zu, darunter stehen die Termine dieser Woche wie in der Liste. Zugeklappt blättern
  * die Pfeile Wochen, aufgeklappt Monate; „Heute“ führt zurück, zurück endet beim frühesten Termin. Aus einem Termin zurück
  * steht derselbe Stand da.
  */

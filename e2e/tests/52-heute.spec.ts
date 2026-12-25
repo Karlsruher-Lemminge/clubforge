@@ -535,11 +535,13 @@ test('Kalender: „Ohne Antwort“ zeigt nur offene Termine; die alte Adresse ö
     await page.goto('/kalender?filter=offen');
     await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'true', { timeout: 60_000 });
     await expect(page.getByTestId(`occ-${f.occ}`)).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-testid^="occ-"] [data-testid^="pill-"]')).toHaveCount(0);
+    // Offene tragen „Antworten“, eine gegebene Antwort hat keine Zeile hier
+    await expect(page.getByTestId(`occ-${f.occ}`).getByTestId('pill-open')).toHaveText('Antworten');
+    await expect(page.locator('[data-testid^="occ-"] [data-testid^="pill-"]:not([data-testid="pill-open"])')).toHaveCount(0);
     // Die Auswahl steht nicht dauerhaft in der Adresse
     await expect.poll(() => new URL(page.url()).search).toBe('');
     await page.getByTestId('filter-all').click();
-    await expect(page.locator('[data-testid^="occ-"] [data-testid^="pill-"]').first()).toBeVisible();
+    await expect(page.locator('[data-testid^="occ-"] [data-testid^="pill-"]:not([data-testid="pill-open"])').first()).toBeVisible();
 
     await page.goto('/');
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 60_000 });
