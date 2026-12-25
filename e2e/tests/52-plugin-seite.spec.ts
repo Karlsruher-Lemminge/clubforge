@@ -187,7 +187,7 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser, bro
   await expect
     .poll(() => ownerSql('SELECT title, target_url FROM notification WHERE target_url LIKE $1', [`/erweiterung/${slug}/%`]), { timeout: 30_000 })
     .toEqual([{ title: 'Probe: Beleg fehlt', target_url: `/erweiterung/${slug}/start?ziel=beleg_7` }]);
-  const bell = mine.getByTestId(`my-plugin-${slug}-notify`).getByRole('switch');
+  const bell = mine.getByTestId(`my-plugin-${slug}-notify`);
   await expect(bell).toBeChecked();
   await bell.click();
   await expect(bell).not.toBeChecked();
@@ -328,7 +328,7 @@ test('Plugin finden: Menü, Karte, Browser des Handys, offline, ausgeblendet', a
   // Ausgeblendet: Eintrag und Karte weg, die Adresse geht weiter
   await ada.page.goto('/admin/plugins');
   await ada.page.getByTestId(`plugin-expand-${slug}`).click({ timeout: 60_000 });
-  const shown = card.getByTestId(`plugin-entries-${slug}`).getByRole('switch');
+  const shown = card.getByTestId(`plugin-entries-${slug}`);
   await shown.click();
   await expect(shown).not.toBeChecked();
   await p.goto('/profil');
