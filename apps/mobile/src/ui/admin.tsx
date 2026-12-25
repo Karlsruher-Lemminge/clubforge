@@ -182,7 +182,7 @@ function AdminNav() {
   const path = usePathname();
   const groups = useAdminAreas();
   const item = (href: string, label: string, testID: string) => {
-    const cur = href === '/admin' ? path === '/admin' : path.startsWith(href);
+    const cur = href === '/admin' ? path === '/admin' : path === href || path.startsWith(`${href}/`);
     return (
       <Pressable
         key={href}

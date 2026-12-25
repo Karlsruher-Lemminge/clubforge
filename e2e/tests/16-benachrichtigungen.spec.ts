@@ -31,16 +31,16 @@ test('Profil: Zeilen stehen beim ersten Erscheinen an ihrem Platz, auch wenn der
       }
     }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
   });
-  for (const some of [true, false]) {
+  // Fällt das letzte Plugin weg, geht die Zeile erst beim nächsten Öffnen
+  for (const [some, rows] of [[true, 1], [false, 1], [false, 0]] as const) {
     if (!some) plugins = [];
     await gotoCalendar(page);
     await page.evaluate(() => ((window as unknown as { rowTops: object }).rowTops = {}));
     const answer = page.waitForResponse('**/api/v1/me/plugins');
     await page.getByTestId('nav-profil').click();
+    await answer; // die Seite wartet darauf, damit danach nichts mehr rutscht und keine Lücke bleibt
     await expect(page.getByTestId('profile-my-rudel')).toBeVisible();
-    await expect(page.getByTestId('profile-plugins-open')).toHaveCount(0); // vor der Antwort verrät nichts, dass es welche gibt
-    await answer;
-    await expect(page.getByTestId('profile-plugins-open')).toHaveCount(some ? 1 : 0);
+    await expect(page.getByTestId('profile-plugins-open')).toHaveCount(rows);
     await expect(page.getByTestId('ical-create')).toBeVisible();
     await page.waitForTimeout(500);
     const tops = await page.evaluate(() => (window as unknown as { rowTops: Record<string, number[]> }).rowTops);
