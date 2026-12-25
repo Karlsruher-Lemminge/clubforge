@@ -47,6 +47,16 @@ jobs:
       # Nur Python ohne Pakete; ob docs/plugins/sdk zum Code passt, prüft Vitest im App-Job (plugin-docs.test.mjs)
       - name: Tabellen, llms.txt und Links der Plugin-Doku sind aktuell
         run: python3 scripts/plugin-docs.py --check
+      # Ohne Datenbank, rund 30 s. Kommt der Job damit über eine Minute, gehört der Schritt nach server.yml
+      - name: docs/api und docs/mcp passen zum Code
+        run: |
+          image() { sed -n "s/^FROM \([^ ]*\) AS $1\$/\1/p" Dockerfile; }
+          id=$(docker create "$(image uv)" uv)
+          docker cp -q "$id:/uv" "$RUNNER_TEMP/uv"
+          docker run --rm -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/uv:/usr/bin/uv:ro" -w /repo/server -e PYTHONPATH=. \
+            -e PYTHONDONTWRITEBYTECODE=1 -e UV_PROJECT_ENVIRONMENT=/tmp/venv "$(image server)" \
+            sh -c 'uv sync -q --frozen --no-install-project &&
+              /tmp/venv/bin/pytest -q -p no:cacheprovider --noconftest tests/test_api_docs.py'
       - name: Plugin-Weg beider Caddyfiles mit echtem Caddy
         if: steps.changes.outputs.server == 'true'
         run: scripts/check-caddy.sh
