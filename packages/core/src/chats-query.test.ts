@@ -1,0 +1,53 @@
+import { DatabaseSync } from 'node:sqlite';
+
+import { describe, expect, it } from 'vitest';
+
+import { Q_CHATS } from './queries';
+import { AppSchema } from './schema';
+
+const ME = 'ich';
+const NOW = '2026-12-25T12:00:00.000Z';
+
+function setup() {
+  const db = new DatabaseSync(':memory:');
+  for (const t of AppSchema.tables) db.exec(`CREATE TABLE ${t.name} (id TEXT PRIMARY KEY, ${t.columns.map((c) => `"${c.name}" ${c.type}`).join(', ')})`);
+  const add = (table: string, row: Record<string, string | number | null>) =>
+    db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).run(...Object.values(row));
+  add('member', { id: ME, display_name: 'Ich' });
+  add('member', { id: 'tom', display_name: 'Tom' });
+  add('member', { id: 'ada', display_name: 'Ada' });
+  add('conversation', { id: 'c', kind: 'channel', created_at: '2026-12-01T00:00:00.000Z', last_message_at: '2026-12-25T10:03:00.000Z' });
+  add('conversation_participant', { id: 'p', conversation_id: 'c', member_id: ME, last_read_at: '2026-12-25T10:00:00.000Z' });
+  const say = (id: string, author: string, minute: number, body: string, mentions: string[] = [], more = {}) =>
+    add('message', { id, conversation_id: 'c', author_id: author, body, created_at: `2026-12-25T10:0${minute}:00.000Z`, mention_ids: JSON.stringify(mentions), ...more });
+  const row = () => db.prepare(Q_CHATS).all(...([ME, '2026-12-18T00:00:00.000Z', NOW] as never[]))[0] as Record<string, unknown>;
+  return { add, say, row };
+}
+
+describe('Q_CHATS: wer mich erwähnt', () => {
+  it('nennt die jüngste ungelesene Erwähnung, auch wenn danach andere schreiben', () => {
+    const { say, row } = setup();
+    say('m0', 'ada', 0, 'schon gelesen', [ME]);
+    say('m1', 'tom', 1, 'Denkst du an die Meldung?', [ME]);
+    say('m2', 'ada', 2, 'Ich bringe Kuchen');
+    expect(row()).toMatchObject({ unread: 2, mentioned: 1, last_body: 'Ich bringe Kuchen', mention_author: 'Tom', mention_body: 'Denkst du an die Meldung?', mention_blocked: 0 });
+  });
+
+  it('„@alle“ zählt, eigene, gelöschte und gelesene Nachrichten nicht', () => {
+    const a = setup();
+    a.say('m1', 'tom', 1, 'an alle', ['*']);
+    expect(a.row().mention_author).toBe('Tom');
+    const b = setup();
+    b.say('m0', 'ada', 0, 'gelesen', [ME]);
+    b.say('m1', 'tom', 1, 'gelöscht', [ME], { deleted_at: NOW });
+    b.say('m2', ME, 2, 'von mir', [ME]);
+    expect(b.row()).toMatchObject({ mentioned: 0, mention_author: null, mention_body: null });
+  });
+
+  it('meldet, wenn die Person blockiert ist', () => {
+    const { add, say, row } = setup();
+    add('member_block', { id: 'b', member_id: ME, blocked_member_id: 'tom' });
+    say('m1', 'tom', 1, 'hallo', [ME]);
+    expect(row().mention_blocked).toBe(1);
+  });
+});

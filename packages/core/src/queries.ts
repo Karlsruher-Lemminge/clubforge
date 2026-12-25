@@ -329,6 +329,8 @@ export const Q_CHATS = `
          lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
          lmm.display_name AS last_author,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = lm.author_id) AS last_blocked,
+         mn.body AS mention_body, mnm.display_name AS mention_author,
+         (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = mn.author_id) AS mention_blocked,
          (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
   FROM conversation c
   LEFT JOIN rudel r ON r.id = c.rudel_id
@@ -339,6 +341,11 @@ export const Q_CHATS = `
   LEFT JOIN message lm ON lm.id = (SELECT id FROM message WHERE conversation_id = c.id AND ${LIVE('message', '?3')}
                                    ORDER BY created_at DESC LIMIT 1)
   LEFT JOIN member lmm ON lmm.id = lm.author_id
+  -- jüngste ungelesene Nachricht, die mich erwähnt: sie steht in der Zeile statt der letzten
+  LEFT JOIN message mn ON mn.id = (SELECT m.id FROM message m, json_each(m.mention_ids) j WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
+                                     AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')
+                                   ORDER BY m.created_at DESC LIMIT 1)
+  LEFT JOIN member mnm ON mnm.id = mn.author_id
   WHERE coalesce(p.archived, 0) = 0
     AND NOT (c.kind IN ('event', 'ride') AND coalesce(o.end_at, '9') < ?2 AND coalesce(c.last_message_at, '') < ?2)
     AND c.kind <> 'news' -- Kommentare zu Neuigkeiten stehen bei der Neuigkeit, nicht in der Chat-Liste

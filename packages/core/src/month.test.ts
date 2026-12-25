@@ -57,9 +57,9 @@ describe('Wochenwechsel', () => {
   });
 
   it('beschriftet den Zeitraum', () => {
-    expect(weekRange('2026-10-19')).toBe('19. – 25. Oktober');
-    expect(weekRange('2026-09-28')).toBe('28. September – 4. Oktober');
-    expect(weekRange('2026-12-28')).toBe('28. Dezember 2026 – 3. Januar 2027');
+    expect(weekRange('2026-10-19')).toBe('19. bis 25. Oktober');
+    expect(weekRange('2026-09-28')).toBe('28. September bis 4. Oktober');
+    expect(weekRange('2026-12-28')).toBe('28. Dezember bis 3. Januar');
     expect(weekRange('2026-10-19', 'en')).toBe('October 19 – 25');
     expect(weekRange('2026-09-28', 'en')).toBe('September 28 – October 4');
   });
