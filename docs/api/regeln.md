@@ -165,6 +165,9 @@ Integrations-API:
 | Einträge je Namespace und Besitzer | 50 | `422 too_many_records` |
 | Einträge je Namespace | 5000, zusammen 2 MB | `422 namespace_full` |
 | Benachrichtigungen je Konto | 6 je Stunde, davon an den ganzen Verein 2 am Tag | `429 notify_limit` |
+| Änderungen an eigenen Terminen | 60 je Minute und Konto | `429 event_limit` |
+| Neue Termine | 200 am Tag, höchstens 500 künftige | `429 event_limit` |
+| Notbremse für Termine | 30 je Stunde | `429 bulk_change` |
 | Knopfdrücke je Person und Baustein | 10 je Minute | lehnt die App ab |
 | Gültigkeit eines Tokens | höchstens 730 Tage | – |
 

@@ -40,6 +40,10 @@ Basis ist `https://verein.example.org/api/v1/integration`. Die Beschreibung als 
 | [`DELETE /ext/{namespace}/{type}/{key}`](#delete-extnamespacetypekey) | `ext:write:<namespace>` | Erweiterungsdaten löschen |
 | [`GET /ext/{namespace}`](#get-extnamespace) | `ext:write:<namespace>` | Eigene Erweiterungsdaten eines Namespace |
 | [`POST /notify`](#post-notify) | `notify:send` | Benachrichtigung an Mitglieder |
+| [`GET /events/own`](#get-eventsown) | `events:write` | Eigene Termine mit Schlüssel und Änderungen von Hand |
+| [`PUT /events/{key}`](#put-eventskey) | `events:write` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen |
+| [`DELETE /events/{key}`](#delete-eventskey) | `events:write` | Eigenen Termin zurückziehen |
+| [`PUT /events/{key}/dates/{day}`](#put-eventskeydatesday) | `events:write` | Einen Termin der eigenen Serie ändern oder absagen |
 
 <!-- Ende erzeugt -->
 
@@ -75,7 +79,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "01a2ad03-fb03-785f-b52a-7367f061192f",
+  "id": "01a2af48-554c-7462-ab62-6f1d45ef13e2",
   "name": "Hallenplan",
   "scopes": [
     "events:read",
@@ -157,8 +161,8 @@ Antwort `200`:
 {
   "occurrences": [
     {
-      "id": "9edfc953-dc39-5416-912c-511b47bcd656",
-      "event_id": "01a2ad03-fb49-7628-912b-09b65d09f4b0",
+      "id": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
+      "event_id": "01a2af48-5568-711a-84f2-797a6cb3f5ca",
       "title": "Tempotraining",
       "start_at": "2027-01-03T17:00:00Z",
       "end_at": "2027-01-03T18:00:00Z",
@@ -166,13 +170,13 @@ Antwort `200`:
       "location": "Seerundweg, Parkplatz Nord",
       "cancelled_at": null,
       "rudel_ids": [
-        "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
       ],
       "capacity": null,
       "going": 0,
       "maybe": 0,
       "waitlist": 0,
-      "updated_at": "2026-12-25T11:44:09.090439Z",
+      "updated_at": "2026-12-25T22:18:03.018604Z",
       "cancel_reason": null,
       "responsibles": []
     }
@@ -233,7 +237,7 @@ Antwort `200`:
 {
   "members": [
     {
-      "id": "01a2ad03-f5f9-7ff9-a708-1906fb10859f",
+      "id": "01a2af48-52bc-771f-8b2f-029fba9f8e90",
       "display_name": "Otto Beispiel",
       "first_name": "Otto",
       "last_name": "Beispiel",
@@ -340,6 +344,175 @@ Mitteilung. Brich dann ab und melde es, statt es weiter zu versuchen. Prüfe gr�
 
 <!-- erzeugt: endpunkt PUT /events/{key} -->
 
+Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen. Recht: `events:write`.
+
+| Eingabe in der Adresse | Typ | Bedeutung |
+|---|---|---|
+| `dry_run` | `true`/`false` | Nichts schreiben, nur die Antwort |
+
+| Eingabe als JSON | Typ | Pflicht | Bedeutung |
+|---|---|---|---|
+| `title` | Text | ja | Titel. Höchstens 120 Zeichen |
+| `description` | Text oder `null` |  | Beschreibung. Höchstens 10000 Zeichen |
+| `location` | Text oder `null` |  | Ort. Höchstens 200 Zeichen |
+| `all_day` | `true`/`false` |  | Ganztägig |
+| `local_start` | Zeitpunkt | ja | Beginn in Ortszeit (Europe/Berlin), ohne Zeitzone |
+| `duration_min` | Zahl | ja | Dauer in Minuten. 1.0 bis 20160.0 |
+| `rrule` | Text oder `null` |  | Wiederholung nach RFC 5545; ohne: ein Termin. Höchstens 200 Zeichen |
+| `until_local` | Datum oder `null` |  | Letzter Tag der Serie; Pflicht, wenn `rrule` kein `COUNT` hat |
+| `visibility` | `club`, `rudel` | ja | `club`: ganzer Verein (`events:write:club`), `rudel`: die Gruppen in `rudel_ids` |
+| `rudel_ids` | Liste: UUID |  | Gruppen, genau bei `visibility: rudel`; keine privaten. Höchstens 20 Einträge |
+| `responsible_ids` | Liste: UUID |  | Dienstkonto: Mitglieds-IDs (members:read), Plugin: Kennungen. Höchstens 20 Einträge |
+| `capacity` | Zahl oder `null` |  | Höchstzahl der Personen, `null` ohne Grenze. 1.0 bis 10000.0 |
+| `min_participants` | Zahl oder `null` |  | Mindestzahl, nur als Hinweis am Termin. 1.0 bis 10000.0 |
+| `waitlist` | `true`/`false` |  | Warteliste, wenn voll. Standard `True` |
+| `allow_maybe` | `true`/`false` |  | Antwort „vielleicht“ erlaubt. Standard `True` |
+| `rsvp_deadline_min` | Zahl oder `null` |  | Anmeldeschluss in Minuten vor Beginn; `null`: wie im Verein. 0.0 bis 86400.0 |
+| `rsvp_opens` | Objekt oder `null` |  | Zusagen erst ab: `minutes_before` oder `days_before` mit `time` |
+| `rsvp_opens.minutes_before` | Zahl oder `null` |  | Minuten vor Beginn. 1.0 bis 129600.0 |
+| `rsvp_opens.days_before` | Zahl oder `null` |  | Tage vor dem Termin. 0.0 bis 90.0 |
+| `rsvp_opens.time` | Text oder `null` |  | Uhrzeit dazu, Ortszeit. Muster `^([01][0-9]\|2[0-3]):[0-5][0-9]$` |
+| `allow_decline_after_deadline` | `true`/`false` |  | Absagen auch nach Anmeldeschluss. Standard `True` |
+| `participants_visibility` | `all`, `responsible` |  | Wer die Teilnehmerliste sieht: `all` oder `responsible`. Standard `all` |
+| `color` | Text oder `null` |  | Farbe `#rrggbb`. Muster `^#[0-9a-fA-F]{6}$` |
+| `allow_guests` | `true`/`false` |  | Gäste erlaubt |
+| `max_guests` | Zahl |  | Gäste je Person. 1.0 bis 10.0. Standard `1` |
+| `quiet` | `true`/`false` |  | Nur beim Anlegen: keine Mitteilungen, für den ersten Import |
+
+**Antwort**
+
+| Feld | Typ | Bedeutung |
+|---|---|---|
+| `event_id` | UUID | Termin oder Serie, zu der er gehört |
+| `result` | `created`, `updated`, `unchanged`, `cancelled`, `deleted` | Was geschah |
+| `skipped_fields` | Liste: Text | Von Hand geändert, deshalb nicht übernommen |
+| `unknown_people` | Liste: UUID | Aus `responsible_ids`, aber nicht eingetragen |
+| `occurrences` | Zahl | Künftige, nicht abgesagte Termine |
+| `changes` | Objekt | Künftige Termine: new, moved, removed, cancelled, restored |
+| `heavy` | Zahl | Zählt so viel für die Notbremse |
+
+**Neuer Termin**
+
+```http
+PUT /api/v1/integration/events/verband-4711
+Authorization: Bearer cfi_…
+Content-Type: application/json
+
+{
+  "title": "Seelauf Musterstadt",
+  "location": "Seepark",
+  "local_start": "2027-01-26T18:30:00",
+  "duration_min": 240,
+  "visibility": "rudel",
+  "rudel_ids": [
+    "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+  ]
+}
+```
+
+Antwort `200`:
+
+```json
+{
+  "event_id": "01a2af48-55d8-727b-ab61-3f787052895d",
+  "result": "created",
+  "skipped_fields": [],
+  "unknown_people": [],
+  "occurrences": 1,
+  "changes": {
+    "new": 1,
+    "moved": 0,
+    "removed": 0,
+    "cancelled": 0,
+    "restored": 0
+  },
+  "heavy": 0
+}
+```
+
+**Derselbe Stand noch einmal**
+
+```http
+PUT /api/v1/integration/events/verband-4711
+Authorization: Bearer cfi_…
+Content-Type: application/json
+
+{
+  "title": "Seelauf Musterstadt",
+  "location": "Seepark",
+  "local_start": "2027-01-26T18:30:00",
+  "duration_min": 240,
+  "visibility": "rudel",
+  "rudel_ids": [
+    "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+  ]
+}
+```
+
+Antwort `200`:
+
+```json
+{
+  "event_id": "01a2af48-55d8-727b-ab61-3f787052895d",
+  "result": "unchanged",
+  "skipped_fields": [],
+  "unknown_people": [],
+  "occurrences": 1,
+  "changes": {
+    "new": 0,
+    "moved": 0,
+    "removed": 0,
+    "cancelled": 0,
+    "restored": 0
+  },
+  "heavy": 0
+}
+```
+
+**Serie mit Verantwortlichen**
+
+```http
+PUT /api/v1/integration/events/training-dienstag
+Authorization: Bearer cfi_…
+Content-Type: application/json
+
+{
+  "title": "Schwimmtraining",
+  "location": "Seepark",
+  "local_start": "2027-01-26T18:30:00",
+  "duration_min": 90,
+  "visibility": "rudel",
+  "rudel_ids": [
+    "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+  ],
+  "rrule": "FREQ=WEEKLY;BYDAY=TU",
+  "until_local": "2027-03-02",
+  "responsible_ids": [
+    "01a2af48-52bc-771f-8b2f-029fba9f8e90"
+  ]
+}
+```
+
+Antwort `200`:
+
+```json
+{
+  "event_id": "01a2af48-5608-7d59-add0-ccf9cfd3cb64",
+  "result": "created",
+  "skipped_fields": [],
+  "unknown_people": [],
+  "occurrences": 6,
+  "changes": {
+    "new": 6,
+    "moved": 0,
+    "removed": 0,
+    "cancelled": 0,
+    "restored": 0
+  },
+  "heavy": 0
+}
+```
+
 <!-- Ende erzeugt -->
 
 Was du weglässt, bekommt seinen Standard, nicht den bisherigen Wert.
@@ -347,6 +520,85 @@ Was du weglässt, bekommt seinen Standard, nicht den bisherigen Wert.
 ### PUT /events/{key}/dates/{day}
 
 <!-- erzeugt: endpunkt PUT /events/{key}/dates/{day} -->
+
+Einen Termin der eigenen Serie ändern oder absagen. Recht: `events:write`.
+
+| Eingabe in der Adresse | Typ | Bedeutung |
+|---|---|---|
+| `dry_run` | `true`/`false` | Nichts schreiben, nur die Antwort |
+
+| Eingabe als JSON | Typ | Pflicht | Bedeutung |
+|---|---|---|---|
+| `title` | Text oder `null` |  | Titel. Höchstens 120 Zeichen |
+| `location` | Text oder `null` |  | Ort. Höchstens 200 Zeichen |
+| `description` | Text oder `null` |  | Beschreibung. Höchstens 10000 Zeichen |
+| `capacity` | Zahl oder `null` |  | Höchstzahl der Personen, `null` ohne Grenze. 1.0 bis 10000.0 |
+| `local_start` | Zeitpunkt oder `null` |  | Neuer Beginn in Ortszeit, ohne Zeitzone |
+| `duration_min` | Zahl oder `null` |  | Dauer in Minuten. 1.0 bis 20160.0 |
+| `responsible_ids` | Liste: UUID |  | Verantwortlich nur für diesen Termin. Höchstens 20 Einträge |
+| `cancelled` | `true`/`false` |  | Fällt aus |
+| `reason` | Text oder `null` |  | Grund der Absage, genau bei `cancelled: true`. Höchstens 200 Zeichen |
+
+**Antwort**
+
+| Feld | Typ | Bedeutung |
+|---|---|---|
+| `event_id` | UUID | Termin oder Serie, zu der er gehört |
+| `occurrence_id` | UUID | Einzeltermin |
+| `result` | `updated`, `unchanged` | Was geschah |
+| `skipped_fields` | Liste: Text | Von Hand geändert, deshalb nicht übernommen |
+| `unknown_people` | Liste: UUID | Aus `responsible_ids`, aber nicht eingetragen |
+
+**Ein Tag mit eigenem Beginn**
+
+```http
+PUT /api/v1/integration/events/training-dienstag/dates/2027-02-02
+Authorization: Bearer cfi_…
+Content-Type: application/json
+
+{
+  "title": "Schwimmtraining: Technik",
+  "local_start": "2027-02-02T18:30:00",
+  "duration_min": 60
+}
+```
+
+Antwort `200`:
+
+```json
+{
+  "event_id": "01a2af48-5608-7d59-add0-ccf9cfd3cb64",
+  "occurrence_id": "6a55b50a-b729-5793-9092-3ea1b6f5001f",
+  "result": "updated",
+  "skipped_fields": [],
+  "unknown_people": []
+}
+```
+
+**Ein Tag fällt aus**
+
+```http
+PUT /api/v1/integration/events/training-dienstag/dates/2027-02-09
+Authorization: Bearer cfi_…
+Content-Type: application/json
+
+{
+  "cancelled": true,
+  "reason": "Bad geschlossen"
+}
+```
+
+Antwort `200`:
+
+```json
+{
+  "event_id": "01a2af48-5608-7d59-add0-ccf9cfd3cb64",
+  "occurrence_id": "9d7aa772-bb1a-5a9f-9332-7753d407cf16",
+  "result": "updated",
+  "skipped_fields": [],
+  "unknown_people": []
+}
+```
 
 <!-- Ende erzeugt -->
 
@@ -357,6 +609,70 @@ heißt „folgt der Serie“ und nimmt deine eigene Absage zurück, nie die des 
 
 <!-- erzeugt: endpunkt DELETE /events/{key} -->
 
+Eigenen Termin zurückziehen. Recht: `events:write`.
+
+| Eingabe in der Adresse | Typ | Bedeutung |
+|---|---|---|
+| `dry_run` | `true`/`false` | Nichts schreiben, nur die Antwort |
+
+**Antwort**
+
+| Feld | Typ | Bedeutung |
+|---|---|---|
+| `event_id` | UUID | Termin oder Serie, zu der er gehört |
+| `result` | `created`, `updated`, `unchanged`, `cancelled`, `deleted` | Was geschah |
+| `skipped_fields` | Liste: Text | Von Hand geändert, deshalb nicht übernommen |
+| `unknown_people` | Liste: UUID | Aus `responsible_ids`, aber nicht eingetragen |
+| `occurrences` | Zahl | Künftige, nicht abgesagte Termine |
+| `changes` | Objekt | Künftige Termine: new, moved, removed, cancelled, restored |
+| `heavy` | Zahl | Zählt so viel für die Notbremse |
+
+**Beispiel**
+
+```http
+DELETE /api/v1/integration/events/verband-4711
+Authorization: Bearer cfi_…
+```
+
+Antwort `200`:
+
+```json
+{
+  "event_id": "01a2af48-55d8-727b-ab61-3f787052895d",
+  "result": "deleted",
+  "skipped_fields": [],
+  "unknown_people": [],
+  "occurrences": 1,
+  "changes": {
+    "new": 0,
+    "moved": 0,
+    "removed": 1,
+    "cancelled": 0,
+    "restored": 0
+  },
+  "heavy": 1
+}
+```
+
+**Fehler: Unbekannter Schlüssel**
+
+```http
+DELETE /api/v1/integration/events/verband-9999
+Authorization: Bearer cfi_…
+```
+
+Antwort `404`:
+
+```json
+{
+  "type": "about:blank#not_found",
+  "title": "not_found",
+  "status": 404,
+  "code": "not_found",
+  "detail": "Termin nicht gefunden"
+}
+```
+
 <!-- Ende erzeugt -->
 
 Hat niemand geantwortet und noch nichts begonnen, verschwindet der Termin. Sonst sagt clubforge die künftigen ab, Vergangenes bleibt stehen.
@@ -365,6 +681,68 @@ Eine Serie endet damit. Ein späteres `PUT` mit demselben Schlüssel nimmt das z
 ### GET /events/own
 
 <!-- erzeugt: endpunkt GET /events/own -->
+
+Eigene Termine mit Schlüssel und Änderungen von Hand. Recht: `events:write`.
+
+| Eingabe in der Adresse | Typ | Bedeutung |
+|---|---|---|
+| `cursor` | UUID oder `null` | `next_cursor` der vorigen Antwort, für die nächste Seite |
+| `limit` | Zahl | Höchstens so viele. 1 bis 500. Standard `100` |
+
+**Antwort**
+
+| Feld | Typ | Bedeutung |
+|---|---|---|
+| `events` | Liste: Objekt | Eigene Termine und Serien |
+| `events[].key` | Text | Schlüssel |
+| `events[].event_id` | UUID | Termin oder Serie, zu der er gehört |
+| `events[].from_date` | Datum oder `null` | Teil einer geteilten Serie ab diesem Tag |
+| `events[].title` | Text | Titel |
+| `events[].state` | `active`, `withdrawn`, `removed_by_club` | `active`, `withdrawn` (zurückgezogen) oder `removed_by_club` |
+| `events[].hand` | Liste: Text | Von Hand geänderte Felder |
+| `events[].dates` | Liste: Objekt | Einzelne Termine mit von Hand geänderten Feldern |
+| `events[].dates[].date` | Datum | Ursprünglicher Tag in der Serie |
+| `events[].dates[].occurrence_id` | UUID | Einzeltermin |
+| `events[].dates[].hand` | Liste: Text | Von Hand geänderte Felder |
+| `events[].removed_dates` | Liste: Datum | Einzeln gelöscht |
+| `next_cursor` | UUID oder `null` | Es fehlen Einträge: damit als `cursor` weiterblättern; sonst `null` |
+
+**Beispiel**
+
+```http
+GET /api/v1/integration/events/own
+Authorization: Bearer cfi_…
+```
+
+Antwort `200`:
+
+```json
+{
+  "events": [
+    {
+      "key": "verband-4711",
+      "event_id": "01a2af48-55d8-727b-ab61-3f787052895d",
+      "from_date": null,
+      "title": "Seelauf Musterstadt",
+      "state": "active",
+      "hand": [],
+      "dates": [],
+      "removed_dates": []
+    },
+    {
+      "key": "training-dienstag",
+      "event_id": "01a2af48-5608-7d59-add0-ccf9cfd3cb64",
+      "from_date": null,
+      "title": "Schwimmtraining",
+      "state": "active",
+      "hand": [],
+      "dates": [],
+      "removed_dates": []
+    }
+  ],
+  "next_cursor": null
+}
+```
 
 <!-- Ende erzeugt -->
 
@@ -375,11 +753,185 @@ oder die künftigen entfallen.
 
 <!-- erzeugt: quelltext wettkampf_abgleich.py -->
 
+```python
+#!/usr/bin/env python3
+"""Beispiel „Wettkampf-Abgleich“: Wettkämpfe eines Verbands als Termine im Verein. Erfundene Daten,
+nur Standardbibliothek.
+
+Vorbereitung unter Verwaltung › Integrationen: Dienstkonto „Wettkampfkalender“ mit dem Recht `events:write`, Token.
+
+    export CLUBFORGE_URL=https://verein.example.org CLUBFORGE_TOKEN=cfi_... GRUPPE=<ID der Gruppe>
+    python3 wettkampf_abgleich.py --vorschau   # zeigt nur, was geschähe
+    python3 wettkampf_abgleich.py              # täglich per cron
+
+Jeder Lauf schickt den ganzen Stand. Was sich nicht geändert hat, löst im Verein nichts aus.
+"""
+
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import date, timedelta
+from urllib.parse import quote
+
+PREFIX = "wettkampf-"  # eigene Schlüssel erkennen, falls dasselbe Konto noch anderes anlegt
+
+
+def wettkaempfe() -> list[dict]:
+    """In echt käme das aus dem Kalender des Verbands. Ändert sich dort eine `id`, entsteht ein neuer Termin."""
+    tag = date.today() + timedelta(days=30)
+    return [{"id": "4711", "name": "Seelauf Musterstadt", "tag": tag, "ort": "Seepark"},
+            {"id": "4712", "name": "Stadtlauf Beispielheim", "tag": tag + timedelta(days=14), "ort": "Marktplatz"}]
+
+
+def api(method: str, path: str, body: dict | None = None) -> dict:
+    req = urllib.request.Request(
+        f"{os.environ['CLUBFORGE_URL'].rstrip('/')}/api/v1/integration{path}", method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {os.environ['CLUBFORGE_TOKEN']}", "Content-Type": "application/json"})
+    while True:
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            problem = json.loads(e.read() or b"{}")
+            if problem.get("code") in ("event_limit", "rate_limited") and int(e.headers.get("Retry-After", 0)) <= 60:
+                time.sleep(int(e.headers.get("Retry-After", 60)))
+                continue
+            if problem.get("code") == "removed_by_club":  # der Verein will ihn nicht: dabei bleibt es
+                return {"result": "removed_by_club"}
+            # auch bulk_change: Wer dann weiter probiert, hält nur die Sperre am Leben
+            sys.exit(f"{method} {path}: {e.code} {problem.get('code')} {problem.get('detail')}")
+
+
+def eigene() -> dict[str, dict]:
+    found, cursor = {}, ""
+    while True:
+        page = api("GET", f"/events/own?limit=500{cursor}")
+        found |= {e["key"]: e for e in page["events"] if e["key"].startswith(PREFIX) and e["state"] == "active"}
+        if page["next_cursor"] is None:
+            return found
+        cursor = f"&cursor={page['next_cursor']}"
+
+
+def main() -> None:
+    dry = "?dry_run=true" if "--vorschau" in sys.argv else ""
+    vorher = eigene()
+    # beim allerersten Import ohne Mitteilungen, sonst meldet sich die Glocke für jeden Wettkampf der Saison
+    leise = not vorher
+    neu = {PREFIX + w["id"]: w for w in wettkaempfe()}
+    if not neu:
+        sys.exit("Keine Wettkämpfe bekommen. Abbruch, damit ein Fehler der Quelle nicht alles absagt.")
+    for key, w in neu.items():
+        r = api("PUT", f"/events/{quote(key, safe='')}{dry}", {
+            "title": w["name"], "location": w["ort"], "local_start": f"{w['tag']}T09:00:00", "duration_min": 240,
+            "visibility": "rudel", "rudel_ids": [os.environ["GRUPPE"]], "quiet": leise})
+        print(f"{w['name']}: {r['result']}", *(["bleibt, wie der Verein es geändert hat:", *r["skipped_fields"]]
+                                                if r.get("skipped_fields") else []))
+    for key in vorher.keys() - neu.keys():
+        r = api("DELETE", f"/events/{quote(key, safe='')}{dry}")
+        print(f"{vorher[key]['title']}: {r['result']}")
+
+
+if __name__ == "__main__":
+    main()
+```
+
 <!-- Ende erzeugt -->
 
 ### Vollständiges Beispiel: Trainingsplan übertragen
 
 <!-- erzeugt: quelltext trainingsplan_uebertragen.py -->
+
+```python
+#!/usr/bin/env python3
+"""Beispiel „Trainingsplan übertragen“: Eine Trainingszeit als Serie, einzelne Tage mit eigenem Inhalt und Trainer:in.
+Erfundene Daten, nur Standardbibliothek.
+
+Vorbereitung unter Verwaltung › Integrationen: Dienstkonto „Trainingsplan“ mit den Rechten `events:write` und
+`members:read`, Token.
+
+    export CLUBFORGE_URL=https://verein.example.org CLUBFORGE_TOKEN=cfi_... GRUPPE=<ID der Gruppe>
+    python3 trainingsplan_uebertragen.py
+
+Wer als Verantwortliche:r eingetragen wird, darf den Termin bearbeiten und sieht, wer teilnimmt.
+"""
+
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import date, timedelta
+
+KEY = "training-mittwoch"
+WOCHEN = 12
+
+
+def plan(start: date) -> dict[date, dict]:
+    """In echt käme das aus der Trainingsplanung. Nur Tage mit Besonderheit; alle übrigen folgen der Serie."""
+    return {start + timedelta(weeks=1): {"title": "Training: Technik", "trainer": "Tom"},
+            start + timedelta(weeks=2): {"title": "Training: Ausdauer", "beginn": "18:00", "dauer": 120},
+            start + timedelta(weeks=3): {"faellt_aus": "Halle gesperrt"}}
+
+
+def api(method: str, path: str, body: dict | None = None) -> dict:
+    req = urllib.request.Request(
+        f"{os.environ['CLUBFORGE_URL'].rstrip('/')}/api/v1/integration{path}", method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {os.environ['CLUBFORGE_TOKEN']}", "Content-Type": "application/json"})
+    while True:
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            problem = json.loads(e.read() or b"{}")
+            if problem.get("code") in ("event_limit", "rate_limited") and int(e.headers.get("Retry-After", 0)) <= 60:
+                time.sleep(int(e.headers.get("Retry-After", 60)))
+                continue
+            if problem.get("code") == "removed_by_club":  # diesen Tag hat der Verein gelöscht
+                return {"result": "removed_by_club"}
+            sys.exit(f"{method} {path}: {e.code} {problem.get('code')} {problem.get('detail')}")
+
+
+def main() -> None:
+    heute = date.today()
+    # fester Beginn: Rückte er mit jedem Lauf weiter, wäre es jede Woche eine andere Serie
+    start = date.fromisoformat(os.environ.get("BEGINN") or str(heute + timedelta(days=(2 - heute.weekday()) % 7 or 7)))
+    ende = start + timedelta(weeks=WOCHEN - 1)
+    r = api("PUT", f"/events/{KEY}", {
+        "title": "Training", "location": "Halle 1", "local_start": f"{start}T19:00:00", "duration_min": 90,
+        "rrule": "FREQ=WEEKLY;BYDAY=WE", "until_local": str(ende), "visibility": "rudel",
+        "rudel_ids": [os.environ["GRUPPE"]], "rsvp_opens": {"days_before": 6, "time": "20:00"},
+        "rsvp_deadline_min": 60})
+    print("Serie:", r["result"], f"({r['occurrences']} Termine)")
+    namen = {m["display_name"]: m["id"] for m in api("GET", "/members")["members"]}
+    besonders = plan(start)
+    for woche in range(WOCHEN):
+        tag = start + timedelta(weeks=woche)
+        if tag <= heute:  # Vergangenes ändert clubforge nicht mehr
+            continue
+        p = besonders.get(tag, {})
+        stand: dict = {}  # leer heißt: folgt der Serie, auch wenn der Tag gestern noch besonders war
+        if "title" in p:
+            stand["title"] = p["title"]
+        if "beginn" in p:
+            stand |= {"local_start": f"{tag}T{p['beginn']}:00", "duration_min": p["dauer"]}
+        if p.get("trainer") in namen:
+            stand["responsible_ids"] = [namen[p["trainer"]]]
+        if "faellt_aus" in p:
+            stand |= {"cancelled": True, "reason": p["faellt_aus"]}
+        r = api("PUT", f"/events/{KEY}/dates/{tag}", stand)
+        if r["result"] != "unchanged" or r.get("skipped_fields"):
+            print(tag, r["result"], *r.get("skipped_fields", []))
+
+
+if __name__ == "__main__":
+    main()
+```
 
 <!-- Ende erzeugt -->
 
@@ -506,20 +1058,20 @@ Antwort `200`:
       }
     ]
   },
-  "updated_at": "2026-12-25T11:44:09.298835Z"
+  "updated_at": "2026-12-25T22:18:03.360297Z"
 }
 ```
 
 **Eigene Daten an einem Einzeltermin**
 
 ```http
-PUT /api/v1/integration/ext/hallenplan/belegung/9edfc953-dc39-5416-912c-511b47bcd656
+PUT /api/v1/integration/ext/hallenplan/belegung/73388a73-23a6-5a1d-a951-24dfb8b7e9a4
 Authorization: Bearer cfi_…
 Content-Type: application/json
 
 {
   "owner_type": "occurrence",
-  "owner_id": "9edfc953-dc39-5416-912c-511b47bcd656",
+  "owner_id": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
   "data": {
     "halle": 1,
     "schluessel": "Kasten"
@@ -531,17 +1083,17 @@ Antwort `200`:
 
 ```json
 {
-  "id": "80418638-4a23-5c4f-8389-e308ac1eabc7",
+  "id": "c65e659d-981e-58bd-bec1-8f4af8448032",
   "namespace": "hallenplan",
   "type": "belegung",
-  "key": "9edfc953-dc39-5416-912c-511b47bcd656",
+  "key": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
   "owner_type": "occurrence",
-  "owner_id": "9edfc953-dc39-5416-912c-511b47bcd656",
+  "owner_id": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
   "data": {
     "halle": 1,
     "schluessel": "Kasten"
   },
-  "updated_at": "2026-12-25T11:44:09.338592Z"
+  "updated_at": "2026-12-25T22:18:03.390168Z"
 }
 ```
 
@@ -650,17 +1202,17 @@ Antwort `200`:
 {
   "records": [
     {
-      "id": "80418638-4a23-5c4f-8389-e308ac1eabc7",
+      "id": "c65e659d-981e-58bd-bec1-8f4af8448032",
       "namespace": "hallenplan",
       "type": "belegung",
-      "key": "9edfc953-dc39-5416-912c-511b47bcd656",
+      "key": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
       "owner_type": "occurrence",
-      "owner_id": "9edfc953-dc39-5416-912c-511b47bcd656",
+      "owner_id": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
       "data": {
         "halle": 1,
         "schluessel": "Kasten"
       },
-      "updated_at": "2026-12-25T11:44:09.338592Z"
+      "updated_at": "2026-12-25T22:18:03.390168Z"
     }
   ],
   "next_cursor": null
@@ -683,7 +1235,7 @@ Erweiterungsdaten löschen. Recht: `ext:write:<namespace>`.
 **Beispiel**
 
 ```http
-DELETE /api/v1/integration/ext/hallenplan/belegung/9edfc953-dc39-5416-912c-511b47bcd656
+DELETE /api/v1/integration/ext/hallenplan/belegung/73388a73-23a6-5a1d-a951-24dfb8b7e9a4
 Authorization: Bearer cfi_…
 ```
 
@@ -691,7 +1243,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "80418638-4a23-5c4f-8389-e308ac1eabc7",
+  "id": "c65e659d-981e-58bd-bec1-8f4af8448032",
   "deleted": true
 }
 ```
@@ -795,7 +1347,7 @@ Content-Type: application/json
   "body": "Wasserschaden, Training in Halle 2",
   "audience": "rudel",
   "rudel_ids": [
-    "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+    "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
   ],
   "url": "/rudel"
 }
@@ -805,7 +1357,7 @@ Antwort `202`:
 
 ```json
 {
-  "id": "01a2ad03-fccc-7a23-93af-4d2dbdad9fd4"
+  "id": "01a2af48-572c-7d6d-aae6-58e73ab0bf7d"
 }
 ```
 
@@ -821,7 +1373,7 @@ Content-Type: application/json
   "body": "Wasserschaden, Training in Halle 2",
   "audience": "rudel",
   "rudel_ids": [
-    "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+    "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
   ],
   "url": "/rudel"
 }
@@ -831,7 +1383,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "01a2ad03-fccc-7a23-93af-4d2dbdad9fd4",
+  "id": "01a2af48-572c-7d6d-aae6-58e73ab0bf7d",
   "duplicate": true
 }
 ```
@@ -912,6 +1464,9 @@ Menschen und folgt der Sprache. Prüfe im Programm nur `code` und `path`.
 | Einträge je Namespace und Besitzer | 50 | `422 too_many_records` |
 | Einträge je Namespace | 5000, zusammen 2 MB | `422 namespace_full` |
 | Benachrichtigungen je Konto | 6 je Stunde, davon an den ganzen Verein 2 am Tag | `429 notify_limit` |
+| Änderungen an eigenen Terminen | 60 je Minute und Konto | `429 event_limit` |
+| Neue Termine | 200 am Tag, höchstens 500 künftige | `429 event_limit` |
+| Notbremse für Termine | 30 je Stunde | `429 bulk_change` |
 | Knopfdrücke je Person und Baustein | 10 je Minute | lehnt die App ab |
 | Gültigkeit eines Tokens | höchstens 730 Tage | – |
 

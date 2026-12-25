@@ -54,7 +54,7 @@ MCP-Protocol-Version: 2025-11-25
   "params": {
     "name": "cancel_occurrence",
     "arguments": {
-      "id": "80882bef-f39f-5464-b57f-cc2d905d3118",
+      "id": "52483ccd-03e3-53b4-808f-ea2e5c3d1bf5",
       "reason": "Gewitter"
     }
   },
@@ -71,7 +71,7 @@ Antwort `200`:
   "result": {
     "content": [
       {
-        "text": "{\"done\": false, \"preview\": {\"summary\": \"Sagt den Termin am 06.01.2027, 18:00 für 1 Person ab\", \"events\": 1, \"people\": 1, \"changes\": [], \"removes\": [], \"content\": {\"title\": \"Hügelläufe\", \"text\": null}}, \"confirm\": \"EmgrBTpOdrEN-1XE\", \"confirm_until\": \"2026-12-25T12:49:10.942564+01:00\", \"id\": null, \"event_id\": null}",
+        "text": "{\"done\": false, \"preview\": {\"summary\": \"Sagt den Termin am 06.01.2027, 18:00 für 1 Person ab\", \"events\": 1, \"people\": 1, \"changes\": [], \"removes\": [], \"content\": {\"title\": \"Hügelläufe\", \"text\": null}}, \"confirm\": \"oVNW-xb9OPb-jPTd\", \"confirm_until\": \"2026-12-25T23:23:04.776495+01:00\", \"id\": null, \"event_id\": null}",
         "type": "text"
       }
     ],
@@ -89,8 +89,8 @@ Antwort `200`:
           "text": null
         }
       },
-      "confirm": "EmgrBTpOdrEN-1XE",
-      "confirm_until": "2026-12-25T12:49:10.942564+01:00",
+      "confirm": "oVNW-xb9OPb-jPTd",
+      "confirm_until": "2026-12-25T23:23:04.776495+01:00",
       "id": null,
       "event_id": null
     }

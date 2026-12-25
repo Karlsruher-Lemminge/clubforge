@@ -113,8 +113,8 @@ Antwort `200`:
   "until": "2027-01-08",
   "events": [
     {
-      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
-      "event_id": "01a2ad03-f75b-700a-9f68-2f50903fefba",
+      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "event_id": "01a2af48-532d-78e2-8717-dafd8f8a29e2",
       "start_at": "2027-01-05T18:30:00+01:00",
       "end_at": "2027-01-05T20:00:00+01:00",
       "all_day": false,
@@ -123,7 +123,7 @@ Antwort `200`:
       "audience": "groups",
       "groups": [
         {
-          "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+          "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
           "name": "Lauftreff am See"
         }
       ],
@@ -198,7 +198,7 @@ Termine in einem Zeitraum mit den Zahlen der Zusagen, ohne private.
 **Beispiel**
 
 ```http
-GET /api/v1/personal/list_events?start=2027-01-05&end=2027-01-05&group_id=01a2ad03-f61e-7e60-be1d-3c82dde8d744
+GET /api/v1/personal/list_events?start=2027-01-05&end=2027-01-05&group_id=01a2af48-52c7-73d7-8e3b-7e03a3c229bb
 Authorization: Bearer cfk_…
 ```
 
@@ -210,8 +210,8 @@ Antwort `200`:
   "end": "2027-01-05",
   "events": [
     {
-      "id": "58422e86-110a-5eb6-b62f-879673a318c7",
-      "event_id": "01a2ad03-f75b-700a-9f68-2f50903fefba",
+      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "event_id": "01a2af48-532d-78e2-8717-dafd8f8a29e2",
       "start_at": "2027-01-05T18:30:00+01:00",
       "end_at": "2027-01-05T20:00:00+01:00",
       "all_day": false,
@@ -220,7 +220,7 @@ Antwort `200`:
       "audience": "groups",
       "groups": [
         {
-          "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+          "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
           "name": "Lauftreff am See"
         }
       ],
@@ -269,7 +269,7 @@ Wie [`Event`](#event), dazu:
 **Beispiel**
 
 ```http
-GET /api/v1/personal/get_event?id=58422e86-110a-5eb6-b62f-879673a318c7
+GET /api/v1/personal/get_event?id=f2ecb78e-d847-5afd-babe-81c7f2bccbb2
 Authorization: Bearer cfk_…
 ```
 
@@ -277,8 +277,8 @@ Antwort `200`:
 
 ```json
 {
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
-  "event_id": "01a2ad03-f75b-700a-9f68-2f50903fefba",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+  "event_id": "01a2af48-532d-78e2-8717-dafd8f8a29e2",
   "start_at": "2027-01-05T18:30:00+01:00",
   "end_at": "2027-01-05T20:00:00+01:00",
   "all_day": false,
@@ -287,7 +287,7 @@ Antwort `200`:
   "audience": "groups",
   "groups": [
     {
-      "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+      "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
       "name": "Lauftreff am See"
     }
   ],
@@ -366,7 +366,7 @@ Antwort `200`:
 {
   "groups": [
     {
-      "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+      "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
       "name": "Lauftreff am See",
       "members": 2,
       "mine": true,
@@ -424,13 +424,13 @@ Antwort `200`:
 {
   "news": [
     {
-      "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1",
-      "published_at": "2026-12-25T12:44:08.894254+01:00",
+      "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4",
+      "published_at": "2026-12-25T23:18:02.909295+01:00",
       "important": false,
       "audience": "groups",
       "groups": [
         {
-          "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+          "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
           "name": "Lauftreff am See"
         }
       ],
@@ -472,7 +472,7 @@ Wie [`News`](#news), dazu:
 **Beispiel**
 
 ```http
-GET /api/v1/personal/get_news?id=01a2ad03-fa83-7f91-a141-56dc7dcd79d1
+GET /api/v1/personal/get_news?id=01a2af48-54f6-71b5-a5b5-38798d6565c4
 Authorization: Bearer cfk_…
 ```
 
@@ -480,13 +480,13 @@ Antwort `200`:
 
 ```json
 {
-  "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1",
-  "published_at": "2026-12-25T12:44:08.894254+01:00",
+  "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4",
+  "published_at": "2026-12-25T23:18:02.909295+01:00",
   "important": false,
   "audience": "groups",
   "groups": [
     {
-      "id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
+      "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
       "name": "Lauftreff am See"
     }
   ],
@@ -524,7 +524,7 @@ Namen der Personen, die bei einem Termin zugesagt haben, wenn die Person die Tei
 **Beispiel**
 
 ```http
-GET /api/v1/personal/list_participants?id=58422e86-110a-5eb6-b62f-879673a318c7
+GET /api/v1/personal/list_participants?id=f2ecb78e-d847-5afd-babe-81c7f2bccbb2
 Authorization: Bearer cfk_…
 ```
 
@@ -546,7 +546,7 @@ Antwort `200`:
 **Fehler: Diese Liste sehen nur Verantwortliche**
 
 ```http
-GET /api/v1/personal/list_participants?id=58422e86-110a-5eb6-b62f-879673a318c7
+GET /api/v1/personal/list_participants?id=f2ecb78e-d847-5afd-babe-81c7f2bccbb2
 Authorization: Bearer cfk_…
 ```
 
@@ -643,7 +643,7 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
   "answer": "going",
   "request_id": "lauf-am-dienstag"
 }
@@ -666,7 +666,7 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
   "answer": "declined",
   "request_id": "lauf-am-dienstag"
 }
@@ -728,7 +728,7 @@ Content-Type: application/json
 
 {
   "group_ids": [
-    "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+    "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
   ],
   "title": "Tempotraining",
   "start_at": "2027-01-05T18:30:00",
@@ -754,8 +754,8 @@ Antwort `200`:
       "text": null
     }
   },
-  "confirm": "sX3ZdyPynru40rAR",
-  "confirm_until": "2026-12-25T12:49:08.115487+01:00",
+  "confirm": "l8klspF7GJt2mpVQ",
+  "confirm_until": "2026-12-25T23:23:02.443726+01:00",
   "id": null,
   "event_id": null
 }
@@ -769,9 +769,9 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "confirm": "sX3ZdyPynru40rAR",
+  "confirm": "l8klspF7GJt2mpVQ",
   "group_ids": [
-    "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+    "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
   ],
   "title": "Tempotraining",
   "start_at": "2027-01-05T18:30:00",
@@ -790,7 +790,7 @@ Antwort `200`:
   "confirm": null,
   "confirm_until": null,
   "id": null,
-  "event_id": "01a2ad03-f75b-700a-9f68-2f50903fefba"
+  "event_id": "01a2af48-532d-78e2-8717-dafd8f8a29e2"
 }
 ```
 
@@ -803,7 +803,7 @@ Content-Type: application/json
 
 {
   "group_ids": [
-    "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+    "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
   ],
   "title": "Eigener Lauf",
   "start_at": "2027-01-05T18:30:00",
@@ -859,7 +859,7 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
   "location": "Seerundweg, Parkplatz Süd",
   "duration_min": 75
 }
@@ -884,8 +884,8 @@ Antwort `200`:
       "text": null
     }
   },
-  "confirm": "cDpHVWnh5mdwrp72",
-  "confirm_until": "2026-12-25T12:49:08.522941+01:00",
+  "confirm": "MKprdS5rL54KzHOP",
+  "confirm_until": "2026-12-25T23:23:02.634036+01:00",
   "id": null,
   "event_id": null
 }
@@ -899,8 +899,8 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "confirm": "cDpHVWnh5mdwrp72",
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+  "confirm": "MKprdS5rL54KzHOP",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
   "location": "Seerundweg, Parkplatz Süd",
   "duration_min": 75
 }
@@ -914,7 +914,7 @@ Antwort `200`:
   "preview": null,
   "confirm": null,
   "confirm_until": null,
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
   "event_id": null
 }
 ```
@@ -927,7 +927,7 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "id": "c679595c-5813-5972-be8d-2aabe337f3db",
+  "id": "c02c90b1-83e9-5747-9ccd-c9be0d96204d",
   "scope": "all",
   "start_at": "2027-01-12T19:30:00"
 }
@@ -975,7 +975,7 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
   "reason": "Weg gesperrt"
 }
 ```
@@ -996,8 +996,8 @@ Antwort `200`:
       "text": null
     }
   },
-  "confirm": "WxABllnscqx4agg3",
-  "confirm_until": "2026-12-25T12:49:08.647995+01:00",
+  "confirm": "LEjMn4TlVj2GKLXa",
+  "confirm_until": "2026-12-25T23:23:02.731095+01:00",
   "id": null,
   "event_id": null
 }
@@ -1011,8 +1011,8 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "confirm": "WxABllnscqx4agg3",
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+  "confirm": "LEjMn4TlVj2GKLXa",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
   "reason": "Weg gesperrt"
 }
 ```
@@ -1025,7 +1025,7 @@ Antwort `200`:
   "preview": null,
   "confirm": null,
   "confirm_until": null,
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
   "event_id": null
 }
 ```
@@ -1038,7 +1038,7 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "id": "58422e86-110a-5eb6-b62f-879673a318c7",
+  "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
   "reason": "Weg gesperrt"
 }
 ```
@@ -1089,7 +1089,7 @@ Content-Type: application/json
 
 {
   "group_ids": [
-    "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+    "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
   ],
   "title": "Neue Startzeit",
   "request_id": "news-startzeit",
@@ -1101,7 +1101,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1"
+  "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4"
 }
 ```
 
@@ -1134,7 +1134,7 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1"
+  "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4"
 }
 ```
 
@@ -1154,8 +1154,8 @@ Antwort `200`:
       "text": "Ab **März** starten wir um 18:30 Uhr."
     }
   },
-  "confirm": "HpFTLJsa9aGU0SGT",
-  "confirm_until": "2026-12-25T12:49:08.877781+01:00",
+  "confirm": "tNyzsUgvrslz0OcY",
+  "confirm_until": "2026-12-25T23:23:02.896895+01:00",
   "id": null,
   "event_id": null
 }
@@ -1169,8 +1169,8 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "confirm": "HpFTLJsa9aGU0SGT",
-  "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1"
+  "confirm": "tNyzsUgvrslz0OcY",
+  "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4"
 }
 ```
 
@@ -1182,7 +1182,7 @@ Antwort `200`:
   "preview": null,
   "confirm": null,
   "confirm_until": null,
-  "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1",
+  "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4",
   "event_id": null
 }
 ```
@@ -1195,8 +1195,8 @@ Authorization: Bearer cfk_…
 Content-Type: application/json
 
 {
-  "id": "01a2ad03-fa83-7f91-a141-56dc7dcd79d1",
-  "confirm": "HpFTLJsa9aGU0SGT"
+  "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4",
+  "confirm": "tNyzsUgvrslz0OcY"
 }
 ```
 
