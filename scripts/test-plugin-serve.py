@@ -5,6 +5,8 @@ sich wie in docs/plugins/referenz/sammlungen.md beschrieben. Nur Standardbibliot
 import ast
 import importlib.util
 import json
+import os
+import re
 import sys
 import tempfile
 import threading
@@ -91,6 +93,21 @@ class WieDerServer(unittest.TestCase):
                      or f"'{m['name']}'" in page
                      or hasattr(nachbau.Club, m["name"].replace(".", "_")))
             self.assertTrue(known or not m["identities"], m["name"])
+
+
+    def test_fehlercodes(self):
+        """Codes und Gründe, die der Nachbau wirft oder zum Auslösen anbietet, gibt es in der Brücke"""
+        bridge = json.loads(nachbau.BRIDGE.read_text(encoding="utf-8"))
+        problems = {p["problem"] for p in bridge["problems"] if p["code"] == "rejected"}
+        source = (ROOT / "scripts/plugin_serve.py").read_text(encoding="utf-8")
+        page = nachbau.HOST_PAGE.read_text(encoding="utf-8")
+        offered = [v.replace(" saved", "").split() for v in re.findall(r'<option value="([^"]+)"', page)]
+        codes = {*re.findall(r'Fail\("(\w+)"', source), *re.findall(r"bad\('(\w+)'", page), *(v[0] for v in offered)}
+        self.assertGreater(len(codes), 12)
+        self.assertEqual(codes - set(bridge["errors"]), set())
+        reasons = {*re.findall(r'rejected\("(\w+)"', source), *(v[1] for v in offered if len(v) > 1)}
+        self.assertGreater(len(reasons), 6)
+        self.assertEqual(reasons - problems, set())
 
 
 class Verein(unittest.TestCase):
@@ -254,6 +271,12 @@ class Http(unittest.TestCase):
         club_test = Verein()
         club = club_test.club()
         self.addCleanup(club_test.doCleanups)
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        (Path(outside.name) / "fremd.txt").write_text("geheim", encoding="utf-8")
+        os.symlink(Path(outside.name) / "fremd.txt", club.folder / "datei.txt")
+        os.symlink(outside.name, club.folder / "ordner")
+        os.symlink(club.folder / ".geheim", club.folder / "innen.txt")
         server = nachbau.serve(club.folder, 0, tool)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
@@ -276,12 +299,16 @@ class Http(unittest.TestCase):
         self.assertTrue(headers["Content-Security-Policy"].startswith("sandbox allow-scripts "))
         for path in ("/plugins/probe/1.0.0/.geheim", "/plugins/probe/1.0.0/../../../etc/hosts",
                      "/plugins/probe/2.0.0/index.html", "/plugins/probe/1.0.0/%2e%2e/index.html",
-                     "/plugins/probe/1.0.0//index.html"):
+                     "/plugins/probe/1.0.0//index.html",
+                     "/plugins/probe/1.0.0/datei.txt", "/plugins/probe/1.0.0/ordner/fremd.txt",
+                     "/plugins/probe/1.0.0/innen.txt"):
             code, headers = status(path)
             self.assertEqual(code, 404, path)
             self.assertIn("sandbox", headers["Content-Security-Policy"])
         self.assertEqual(status("/plugins/probe/1.0.0/index.html", Sec_Fetch_Dest="document")[0], 404)
-        self.assertEqual(status("/", Host="fremd.example.org")[0], 421)
+        for path in ("/", "/_nachbau/stand", "/plugins/probe/1.0.0/index.html"):
+            self.assertEqual(status(path, Host="fremd.example.org")[0], 421)
+        self.assertEqual(status("/_nachbau/stand", b"{}", Origin=base, Host="fremd.example.org")[0], 403)
         self.assertEqual(status("/_nachbau/stand", Sec_Fetch_Site="cross-site")[0], 403)
         for origin in ("null", "https://fremd.example.org"):
             self.assertEqual(status("/_nachbau/stand", b"{}", Origin=origin)[0], 403)

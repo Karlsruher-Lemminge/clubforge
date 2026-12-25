@@ -2,8 +2,8 @@
 
 Hier läuft kein clubforge, sondern ein Nachbau mit erfundenen Personen, Gruppen und Terminen. Kopfzeilen und Werte des
 Rahmens sind die echten, Methoden und Parameter kommen aus docs/plugins/sdk/bridge.v1.json, das Schema der Sammlungen
-prüft dieselbe Logik wie der Server; ein Test bei clubforge vergleicht beides. Die Rechte sind nachgebaut. Endgültig
-zählt nur der Testverein.
+prüft dieselbe Logik wie der Server. Rechte und Fehler der Sammlungen sind nachgebaut; Tests bei clubforge vergleichen
+alles davon mit dem Server. Endgültig zählt nur der Testverein.
 
 Alles liegt im Speicher und ist nach dem Beenden weg. Der Server hört nur auf 127.0.0.1."""
 
@@ -273,6 +273,7 @@ class Club:
         self.optional: set[str] = set()
         self.bound = False  # Beschränkung auf die Gruppe Laufen
         self.fail: dict | None = None
+        self.count = 0
         self.settings: dict = {}
         self.load()
         self.roles = {p: {r["id"] for r in self.m.get("roles", [])} if p == "mia" else set() for p in PEOPLE}
@@ -330,7 +331,7 @@ class Club:
     def sees_owner(self, me: str, kind: str, owner: str | None) -> bool:
         if kind == "member" or not self.owner_ok(kind, owner, False):
             return kind == "member" and owner == me
-        return self.sees(me, [owner] if kind == "rudel" else self.target(kind, owner)["rudel_ids"])
+        return kind == "rudel" or self.sees(me, self.target(kind, owner)["rudel_ids"])
 
     def owner_ok(self, kind: str, owner: str | None, bound: bool) -> bool:
         bound = bound and self.bound
@@ -410,7 +411,7 @@ class Club:
     def by_subject(self, v) -> str | None:
         return next((p for p in PEOPLE if self.subject(p) == v), None)
 
-    def owner(self, me: str, c: dict, o: dict) -> str | None:
+    def owner(self, me: str, o: dict) -> str | None:
         if o["type"] == "member" and o.get("id") is None:
             if not self.consent[me]:
                 raise Fail("consent_required")
@@ -421,28 +422,36 @@ class Club:
                 raise rejected("invalid_owner", "Diese Kennung gibt es nicht, oder die Person hat nicht zugestimmt")
         else:
             person = o.get("id")
-        if o["type"] != c["owner"] or (o["type"] == "club") != (person is None):
-            raise rejected("invalid_owner", f"Die Sammlung verlangt owner.type = {c['owner']}")
         return person
+
+    @staticmethod
+    def fits(kind: str, owner: str | None, wanted: str) -> None:
+        if kind != wanted or (kind == "club") != (owner is None):
+            raise rejected("invalid_owner", f"Hier gehört ein Besitzer der Art {wanted} hin, außer bei club mit id")
 
     def records_list(self, me: str, p: dict) -> dict:
         c = self.collection(p["collection"])
-        owner = self.owner(me, c, p["owner"]) if "owner" in p else None
+        kind, owner = c["owner"], None
+        if "owner" in p:
+            kind, owner = p["owner"]["type"], self.owner(me, p["owner"])
+            self.fits(kind, owner, kind)
         if p.get("mine") and not self.consent[me]:
             raise Fail("consent_required")
         self.need_name(me, c)
-        rows = [r for r in self.readable(me, p["collection"]) if ("owner" not in p or r["owner"] == owner)
+        if kind != c["owner"]:
+            raise rejected("invalid_owner", f"Die Sammlung hat owner = {c['owner']}")
+        rows = [r for r in self.readable(me, p["collection"])
+                if ("owner" not in p or r["owner"] == owner)
                 and (not p.get("mine") or r["author"] == me)]
         rows.reverse()
-        start = 0
         if "cursor" in p:
-            start = next((i + 1 for i, r in enumerate(rows) if r["id"] == p["cursor"]), -1)
-            if start < 0:
+            if not re.fullmatch("[0-9]{1,9}", p["cursor"]):
                 raise rejected("invalid_cursor")
+            rows = [r for r in rows if r["nr"] < int(p["cursor"])]
         limit = p.get("limit", 50)
-        page = rows[start:start + limit]
+        page = rows[:limit]
         return {"records": [self.out(me, r) for r in page],
-                "next_cursor": page[-1]["id"] if start + limit < len(rows) else None}
+                "next_cursor": str(page[-1]["nr"]) if limit < len(rows) else None}
 
     def find(self, me: str, p: dict, own: bool) -> dict:
         """`own`: auch Eigenes ohne Leserecht, für eine Seite ohne Zustimmung nicht"""
@@ -461,9 +470,10 @@ class Club:
         c, old = self.collection(p["collection"]), None
         unnamed = p["owner"].get("id", "") is None
         if "id" in p:
-            owner = None if unnamed else self.owner(me, c, p["owner"])
+            owner = None if unnamed else self.owner(me, p["owner"])
             old = self.find(me, p, bool(c.get("sync")))
-            if not unnamed and owner != old["owner"]:
+            data = self.with_people(me, c, p, old)
+            if not unnamed and (p["owner"]["type"], owner) != (c["owner"], old["owner"]):
                 raise rejected("invalid_owner", "Der Besitzer lässt sich nicht ändern")
             if not self.may(me, c, "write", old["owner"], old["author"]):
                 raise Fail("forbidden")
@@ -472,28 +482,41 @@ class Club:
         else:
             if unnamed:
                 raise Fail("invalid_params", hint="owner.id ist null; „an mir selbst“ ist { type: 'member' } ohne id")
-            owner = self.owner(me, c, p["owner"])
+            owner = self.owner(me, p["owner"])
+            data = self.with_people(me, c, p, None)
+            self.fits(p["owner"]["type"], owner, c["owner"])
             if not self.may(me, c, "create", owner, me):
                 general = c["owner"] != "club" and self.may(me, c, "write", None, me)
                 if general and not self.sees_owner(me, c["owner"], owner):
                     raise rejected("invalid_owner", "Diesen Besitzer gibt es nicht, oder die Person sieht ihn nicht")
                 raise Fail("forbidden")
-        data = dict(p["data"])
-        for f in self.person_fields(p["collection"]) & set(data):
-            if data[f] is None and old and self.by_subject(old["data"].get(f)) and self.out(me, old)["data"][f] is None:
-                data[f] = old["data"][f]  # die Person, die wir nicht nennen durften
-            elif isinstance(data[f], str) and (not old or old["data"].get(f) != data[f]) and not self.known(data[f]):
-                raise rejected("unknown_person", f"/{f}: Kennung unbekannt oder ohne Zustimmung")
-        if issues := validate(c["schema"], data, SYNC_BYTES if c.get("sync") else ONLINE_BYTES):
-            raise rejected("invalid_record", "; ".join(f"{path or '/'}: {why}" for path, why in issues))
+        self.check(c, data)
         now = iso(datetime.now(UTC))
         if old:
             old.update(data=data, version=old["version"] + 1, updated_at=now)
             return self.out(me, old)
-        new = {"id": str(uuid.uuid4()), "collection": p["collection"], "owner": owner, "author": me, "data": data,
+        self.count += 1
+        new = {"nr": self.count, "id": str(uuid.uuid4()), "collection": p["collection"],
+               "owner": owner, "author": me, "data": data,
                "version": 1, "created_at": now, "updated_at": now}
         self.records.append(new)
         return self.out(me, new)
+
+    @staticmethod
+    def check(c: dict, data: dict) -> None:
+        if issues := validate(c["schema"], data, SYNC_BYTES if c.get("sync") else ONLINE_BYTES):
+            raise rejected("invalid_record", "; ".join(f"{path or '/'}: {why}" for path, why in issues))
+
+    def with_people(self, me: str, c: dict, p: dict, old: dict | None) -> dict:
+        """Personenfelder: Nur bekannte Kennungen; ein `null` für eine nicht genannte Person lässt sie stehen"""
+        data = dict(p["data"])
+        for f in self.person_fields(p["collection"]) & set(data):
+            if data[f] is None and old and self.by_subject(old["data"].get(f)) and self.out(me, old)["data"][f] is None:
+                data[f] = old["data"][f]
+            elif isinstance(data[f], str) and _format_ok("uuid", data[f]) and not self.known(data[f]):
+                self.check(c, p["data"])
+                raise rejected("unknown_person", f"/{f}: Kennung unbekannt oder ohne Zustimmung")
+        return data
 
     def records_delete(self, me: str, p: dict) -> dict:
         c, r = self.collection(p["collection"]), self.find(me, p, True)

@@ -657,6 +657,8 @@ services:
       - ../docs:/app/docs:ro
       # Werkzeug für Plugin-Entwickelnde (test_plugin_tool.py)
       - ../scripts/plugin.py:/app/scripts/plugin.py:ro
+      # Nachbau zum Ausprobieren: gleiche Rechte und Fehler wie die API? (test_plugin_preview.py)
+      - ../scripts/plugin_serve.py:/app/scripts/plugin_serve.py:ro
       # Vorlagen und Rezepte für Plugins (test_plugin_docs.py)
       - ../plugins:/app/plugins:ro
       # Provisionierungstest gegen den Zitadel des Stacks (test_member_source.py)
