@@ -3,14 +3,13 @@ import { expect, test } from '@playwright/test';
 import { openApp } from './helpers';
 
 /**
- * Kalender am Handy (SPEC-darstellung § 1.2): „Liste | Kalender“ über den Tagen. Der Kalender ist der Monat; ein Tipp auf
- * einen Tag klappt ihn auf dessen Woche zu, darunter stehen die Termine dieser Woche wie in der Liste. Zugeklappt blättern
+ * Monat am Handy (SPEC-darstellung § 1.2, Entwurf 0.8.3): Der Seitentitel öffnet ihn und führt zurück. Ein Tipp auf einen Tag klappt ihn auf dessen Woche zu, darunter stehen die Termine dieser Woche wie in der Liste. Zugeklappt blättern
  * die Pfeile Wochen, aufgeklappt Monate; „Heute“ führt zurück, zurück endet beim frühesten Termin. Aus einem Termin zurück
  * steht derselbe Stand da.
  */
 test('Kalender: Monat klappt auf die Woche zu und blättert', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'mia');
-  // erster Tag mit Terminen aus der Liste (Tage der Woche ohne Termin stehen dort als „Nichts geplant“)
+  // erster Tag mit Terminen aus der Liste
   await expect(page.locator('[data-testid^="occ-"]').first()).toBeVisible();
   const ids = await page
     .locator('[data-testid^="day-"]')
@@ -20,10 +19,10 @@ test('Kalender: Monat klappt auf die Woche zu und blättert', async ({ browser }
 
   await page.getByTestId('mode-month').click();
   await expect(page.getByTestId('month-view')).toBeVisible();
-  await expect(page.getByTestId('mode-month')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('mode-list')).toHaveAttribute('aria-expanded', 'true');
   const title = await page.getByTestId('month-title').innerText();
   await expect(page.getByTestId('week-strip')).toHaveCount(0);
-  // aufgeklappt: Raster und schon die Woche darunter, der runde Knopf verdeckt keinen Tag
+  // aufgeklappt: Raster und schon die Woche darunter
   await expect(page.getByTestId('month-fold')).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('month-day-list')).toBeVisible();
 
