@@ -325,7 +325,8 @@ def unlink_own(conn: Connection, actor: UUID, member_id: UUID) -> int:
     und Mail je Weg. Für „Alle Sitzungen beenden“: erst danach aufrufen, dann ist kein Verknüpfen mehr unterwegs."""
     if not conn.execute(text(f"SELECT {keeps_login('CAST(:m AS uuid)', "i.origin = 'login'")}"),
                         {"m": member_id, **login_ways()}).scalar():
-        raise Problem(409, "last_method", "Ohne diese Wege könnte sich die Person nicht mehr anmelden")
+        raise Problem(409, "last_method", "Ohne diese Wege könnte sich die Person nicht mehr anmelden. "
+                      "Es wurde nichts beendet, auch die Sitzungen nicht")
     rows = conn.execute(text("""DELETE FROM member_identity i USING auth_provider a
                                 WHERE a.id = i.provider AND i.member_id = :m AND i.origin = 'login'
                                 RETURNING i.provider, a.label"""), {"m": member_id}).all()

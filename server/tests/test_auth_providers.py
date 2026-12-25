@@ -335,7 +335,11 @@ def test_unlinking_never_locks_the_person_out(client, owner, cleanup, left, bloc
         tries.append(client.delete(f"/api/v1/me/identities/{own}", headers=auth(paula)))
     for r in tries:
         assert r.status_code == 409 and code(r) == "last_method"
-    # abgelehnt heißt: nichts davon ist passiert
+    # abgelehnt heißt: nichts davon ist passiert, und die Verwaltung liest es so
+    assert "nichts beendet, auch die Sitzungen nicht" in tries[0].json()["detail"]
+    en = client.post("/api/v1/commands/member.end_sessions", json={"member_id": str(paula), "unlink_identities": True},
+                     headers={**auth(ADA), "Idempotency-Key": str(uuid7()), "Accept-Language": "en"})
+    assert "Nothing was ended, not even the sessions" in en.json()["detail"]
     assert identities(owner, paula) == before
     assert q(owner, "SELECT revoked_at FROM session WHERE id = :s", s=sid) == [(None,)]
     ok(end(client, paula))
