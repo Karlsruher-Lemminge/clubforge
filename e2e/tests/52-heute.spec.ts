@@ -688,3 +688,31 @@ test('Neu im Verein: Neuigkeit einer blockierten Person zugeklappt, „Wichtig�
     await ownerSql('DELETE FROM news_post WHERE id = ANY($1)', [rows.map((r) => r.id)]);
   }
 });
+
+test('„Wichtig“ mit Ende: bis dahin oben auf „Heute“, danach eine Zeile ohne Marke', async ({ browser }) => {
+  const ada = await memberId(PERSONAS.ada);
+  const stamp = Date.now();
+  // Älter als die üblichen 14 Tage, aber mit späterem Ende
+  const [post] = await ownerSql<{ id: string }>(
+    `INSERT INTO news_post (id, title, body, audience, published, published_at, author_id, important, important_until, pinned_until)
+     VALUES (gen_random_uuid(), $2, 'Fiktiver Text', 'club', true, now() - interval '20 days', $1, true, now() + interval '1 day', now() + interval '1 day') RETURNING id`,
+    [ada, `E2E Ende ${stamp}`],
+  );
+  // Andere wichtige Neuigkeiten des Testvereins ausblenden, damit diese die oberste ist
+  const others = await ownerSql<{ id: string }>(`UPDATE news_post SET important = false WHERE important AND id <> $1 RETURNING id`, [post.id]);
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await gotoHome(page);
+    const row = page.getByTestId(`news-${post.id}`);
+    await expect(row).toContainText('Wichtig', { timeout: 60_000 });
+    await expect(page.getByTestId('news-lead-dismiss')).toBeVisible();
+    await ownerSql(`UPDATE news_post SET important_until = now() - interval '1 minute' WHERE id = $1`, [post.id]);
+    await expect(page.getByTestId('news-lead-dismiss')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId('news-home').getByTestId(`news-${post.id}`)).toContainText(`E2E Ende ${stamp}`);
+    await expect(row).not.toContainText('Wichtig');
+  } finally {
+    await ctx.close();
+    await ownerSql('DELETE FROM news_post WHERE id = $1', [post.id]);
+    await ownerSql('UPDATE news_post SET important = true WHERE id = ANY($1)', [others.map((o) => o.id)]);
+  }
+});

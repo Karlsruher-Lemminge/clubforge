@@ -286,7 +286,7 @@ test('Vorlage dienst: Seite spricht mit dem Dienst; Token, Einstellungen', async
   const dir = `/tmp/${slug}`;
   cpSync('plugins/vorlagen/dienst', dir, { recursive: true });
   writeFileSync(`${dir}/dienst.py`, readFileSync(`${dir}/dienst.py`, 'utf8').replace('SLUG = "merkzettel"', `SLUG = "${slug}"`));
-  await runService(dir, 'karte', env).line('Karte geschrieben. In clubforge steht sie auf „Heute“.');
+  await runService(dir, 'karte', env).line('Karte geschrieben. In clubforge steht sie unter „Verein“.');
   const service = runService(dir, 'start', { ...env, PORT: '18080' });
   await service.line('Dienst läuft auf http://127.0.0.1:18080');
 

@@ -210,6 +210,8 @@ export interface NewsInput {
   rudel_ids: string[];
   pinned_until: string | null;
   important: boolean;
+  /** Bis wann „Wichtig“ oben auf „Heute“ steht; null = 14 Tage ab Veröffentlichung */
+  important_until: string | null;
   comments_enabled: boolean;
 }
 

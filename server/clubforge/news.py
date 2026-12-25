@@ -41,6 +41,7 @@ class NewsFields(BaseModel):
     rudel_ids: list[UUID] = Field(default_factory=list, max_length=20)
     pinned_until: datetime | None = None
     important: bool = False
+    important_until: datetime | None = None  # None = 14 Tage ab Veröffentlichung (rechnet die App)
     comments_enabled: bool = True
 
     @field_validator("title")
@@ -58,6 +59,10 @@ class NewsFields(BaseModel):
             self.rudel_ids = []
         if self.pinned_until is not None and self.pinned_until.tzinfo is None:
             raise ValueError("pinned_until braucht eine Zeitzone")
+        if self.important_until is not None and self.important_until.tzinfo is None:
+            raise ValueError("important_until braucht eine Zeitzone")
+        if not self.important:
+            self.important_until = None
         return self
 
 
@@ -147,8 +152,8 @@ def _check_important(conn: Connection, actor: UUID, audience: str, rudel_ids: li
 
 
 def _post(conn: Connection, nid: UUID, lock: bool = False):
-    row = conn.execute(text(f"""SELECT id, title, audience, important, published, publish_at, author_id,
-                                       comments_enabled, moderated_at
+    row = conn.execute(text(f"""SELECT id, title, audience, important, important_until, published, publish_at,
+                                       author_id, comments_enabled, moderated_at
                                 FROM news_post WHERE id = :n {'FOR UPDATE' if lock else ''}"""),
                        {"n": nid}).one_or_none()
     if row is None:
@@ -179,6 +184,11 @@ def _set_rudel(conn: Connection, nid: UUID, ids: list[UUID]) -> None:
                          {"id": stable("news_post_rudel", nid, r), "n": nid, "r": r})
 
 
+def _check_important_end(until: datetime | None, start: datetime) -> None:
+    if until is not None and until <= start:
+        raise Problem(422, "invalid_command", "„Wichtig“ endet vor dem Veröffentlichen")
+
+
 def _publish(conn: Connection, actor: UUID, nid: UUID, mode: PublishMode, at: datetime | None) -> None:
     if mode == "now":
         conn.execute(text("""UPDATE news_post SET published = true, published_at = now(), publish_at = NULL,
@@ -206,11 +216,13 @@ def news_create(conn: Connection, actor: UUID, cmd: NewsCreate) -> dict:
         _check_important(conn, actor, cmd.audience, cmd.rudel_ids, cmd.confirm_recipients)
     elif cmd.important and not may_send_important(conn, actor):
         raise Problem(403, "forbidden", "„Wichtig“ dürfen nur bestimmte Vereinsrollen verschicken")
-    conn.execute(text("""INSERT INTO news_post (id, title, body, audience, pinned_until, important, comments_enabled,
-                                                author_id)
-                         VALUES (:id, :t, :b, :a, :pin, :imp, :com, :by)"""),
+    if cmd.publish != "draft":
+        _check_important_end(cmd.important_until, cmd.publish_at or datetime.now(UTC))
+    conn.execute(text("""INSERT INTO news_post (id, title, body, audience, pinned_until, important, important_until,
+                                                comments_enabled, author_id)
+                         VALUES (:id, :t, :b, :a, :pin, :imp, :until, :com, :by)"""),
                  {"id": cmd.id, "t": cmd.title, "b": cmd.body, "a": cmd.audience, "pin": cmd.pinned_until,
-                  "imp": cmd.important, "com": cmd.comments_enabled, "by": actor})
+                  "imp": cmd.important, "until": cmd.important_until, "com": cmd.comments_enabled, "by": actor})
     _set_rudel(conn, cmd.id, cmd.rudel_ids)
     _publish(conn, actor, cmd.id, cmd.publish, cmd.publish_at)
     return {"id": str(cmd.id), "published": cmd.publish == "now"}
@@ -243,12 +255,18 @@ def news_update(conn: Connection, actor: UUID, cmd: NewsUpdate) -> dict:
         raise Problem(403, "forbidden", "„Wichtig“ dürfen nur bestimmte Vereinsrollen verschicken")
     if mode == "scheduled" and (cmd.publish_at is None or cmd.publish_at.tzinfo is None):
         raise Problem(422, "invalid_command", "publish_at mit Zeitzone fehlt")
+    # Ältere Apps kennen das Feld nicht: weggelassen heißt unverändert, nicht gelöscht
+    until = cmd.important_until if "important_until" in cmd.model_fields_set else post.important_until
+    if not cmd.important:
+        until = None
+    if mode == "now" or scheduled:
+        _check_important_end(until, datetime.now(UTC) if mode == "now" else (cmd.publish_at or post.publish_at))
     conn.execute(text("""UPDATE news_post SET title = :t, body = :b, audience = :a, pinned_until = :pin,
-                           important = :imp, comments_enabled = :com, updated_at = now(),
+                           important = :imp, important_until = :until, comments_enabled = :com, updated_at = now(),
                            edited_at = CASE WHEN published THEN now() ELSE edited_at END
                          WHERE id = :n"""),
                  {"n": post.id, "t": cmd.title, "b": cmd.body, "a": cmd.audience, "pin": cmd.pinned_until,
-                  "imp": cmd.important, "com": cmd.comments_enabled})
+                  "imp": cmd.important, "until": until, "com": cmd.comments_enabled})
     _set_rudel(conn, post.id, cmd.rudel_ids)
     if post.published:
         emit(conn, "NewsUpdated", "news_post", post.id, actor, {})
@@ -272,6 +290,7 @@ def news_publish(conn: Connection, actor: UUID, cmd: NewsPublish) -> dict:
     conduct.check_can_write_in(conn, actor, rudel_ids)
     if post.important:
         _check_important(conn, actor, post.audience, rudel_ids, cmd.confirm_recipients)
+        _check_important_end(post.important_until, cmd.publish_at or datetime.now(UTC))
     mode: PublishMode = "now" if cmd.publish_at is None else "scheduled"
     _publish(conn, actor, post.id, mode, cmd.publish_at)
     return {"id": str(post.id), "published": mode == "now"}
@@ -339,8 +358,8 @@ def recipients(p: CurrentPrincipal, body: RecipientsIn) -> dict:
 def get_news(news_post_id: UUID, p: CurrentPrincipal) -> dict:
     """Stammdaten zum Bearbeiten (die Ziel-Rudel stehen auf dem Gerät nur als Anzeige-Kopie)."""
     with tx(p.member_id) as conn:
-        row = conn.execute(text("""SELECT id, title, body, audience, pinned_until, important, comments_enabled,
-                                          publish_at, published, published_at, author_id
+        row = conn.execute(text("""SELECT id, title, body, audience, pinned_until, important, important_until,
+                                          comments_enabled, publish_at, published, published_at, author_id
                                    FROM news_post WHERE id = :n"""), {"n": news_post_id}).one_or_none()
         if row is None:
             raise Problem(404, "not_found", "Neuigkeit nicht gefunden")

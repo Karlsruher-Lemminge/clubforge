@@ -403,6 +403,8 @@ const news_post = new Table(
     rudel_ids: column.text,
     pinned_until: column.text,
     important: column.integer,
+    /** Ende von „Wichtig“ auf „Heute“; leer = 14 Tage ab Veröffentlichung */
+    important_until: column.text,
     comments_enabled: column.integer,
     publish_at: column.text,
     published: column.integer,

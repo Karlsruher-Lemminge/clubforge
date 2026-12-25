@@ -60,6 +60,7 @@ export default function NewsEdit() {
     rudel_ids: [...new Set([...parseRudelIds(post.rudel_ids), ...(targets ?? [])])],
     pinned: splitIso(post.pinned_until).date,
     important: post.important === 1,
+    important_until: splitIso(post.important_until).date,
     comments_enabled: post.comments_enabled === 1,
     publish: post.publish_at ? 'scheduled' : 'draft',
     publish_date: scheduled.date,

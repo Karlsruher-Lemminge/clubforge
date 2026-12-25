@@ -55,6 +55,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   ([Anleitung](docs/plugins/referenz/sammlungen.md#grenzen)).
 - **Plugins ohne Testverein ausprobieren:** `python3 scripts/plugin.py serve <ordner>` zeigt die Seiten eines Plugins im Browser, in
   einem nachgebauten clubforge mit erfundenen Personen. Eigene Termine liest es mit `--termine <datei.json>`.
+- **„Wichtig“ mit Ende:** Wer eine wichtige Neuigkeit schreibt, kann festlegen, bis wann sie oben auf „Heute“ steht. Ohne Datum sind es
+  14 Tage ab der Veröffentlichung. Danach steht sie wie jede andere unter den Neuigkeiten. Das Ende lässt sich auch später ändern.
 
 ### Geändert
 - **Neue Oberfläche:** Jede Art von Bedienung hat jetzt ihre eigene Form: Aktionen sind Knöpfe, Auswahlen eine Schiene, Zu- und Absagen ein breites

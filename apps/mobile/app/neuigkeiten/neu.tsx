@@ -26,6 +26,7 @@ export default function NewsNew() {
     rudel_ids: rudel ? [rudel] : [],
     pinned: '',
     important: false,
+    important_until: '',
     comments_enabled: true,
     publish: 'now',
     publish_date: '',

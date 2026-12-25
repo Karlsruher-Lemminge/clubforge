@@ -586,7 +586,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 - AK1: Titel (≤ 120 Zeichen), Text (Markdown-light wie im Chat, F-CHAT-03 AK1, dazu Überschriften mit `# ` und Links mit eigenem Text `[Text](Adresse)`; ≤ 10.000 Zeichen), bis zu 10 Bilder, Anhänge, Zielgruppe (Verein oder ein bzw. mehrere Rudel).
 - AK2: Optionen:
   - „Oben anheften bis Datum“;
-  - „Wichtig“: wird zusätzlich per Mail sofort an die Zielgruppe verschickt, auch an Personen, die Sofort-Mails abgeschaltet haben; nur für Vereinsrollen mit Freigabe und mit eigener Bestätigung „an 380 Personen senden?“;
+  - „Wichtig“: wird zusätzlich per Mail sofort an die Zielgruppe verschickt, auch an Personen, die Sofort-Mails abgeschaltet haben; nur für Vereinsrollen mit Freigabe und mit eigener Bestätigung „an 380 Personen senden?“. Ein optionales Ende (`important_until`, ohne Angabe 14 Tage ab Veröffentlichung) legt fest, bis wann sie oben auf „Heute“ steht und als wichtig hervorgehoben ist; es lässt sich auch danach noch ändern;
   - „Kommentare erlaubt“.
 - AK3: Neuigkeiten lassen sich als Entwurf speichern und zeitgesteuert veröffentlichen.
 
@@ -666,7 +666,7 @@ Stand 2026-12-22. Die Seite heißt „Heute“ und
 beantwortet: Was steht als Nächstes an, und wo fehlt meine Antwort? Leere Abschnitte erscheinen nicht; alles kommt aus der
 lokalen Datenbank.
 
-- AK1: **Hinweise** ganz oben: Verhaltensregeln, eine wichtige Neuigkeit (14 Tage, bis sie auf diesem
+- AK1: **Hinweise** ganz oben: Verhaltensregeln, eine wichtige Neuigkeit (bis zu ihrem Ende, F-NEWS-01 AK2, oder bis sie auf diesem
   Gerät gelesen oder ausgeblendet ist, danach als Zeile unter „Neu im Verein“) und einmalig, wo Kalender, Gruppen und Mitglieder stehen.
 - AK2: **Tage**: Heute, Morgen, diese und nächste Woche der Reihe nach, zugesagte und offene Termine gemeinsam, höchstens acht;
   eigene von heute und morgen fallen nie weg. Nur der nächste Termin trägt die große Uhrzeit, nur der nächste offene das
@@ -922,7 +922,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 | `poll` | `id`, `kind` (`choice`/`scheduling`), `question`, `multi`, `allow_add_options`, `anonymous`, `results_visibility`, `deadline`, `closed_at`, `remind_before_deadline` |
 | `poll_option` | `id`, `poll_id`, `label`, `starts_at`, `ends_at`, `sort`, `added_by` |
 | `poll_vote` | `poll_id`, `option_id`, `member_id`, `answer` (`yes`/`maybe`/`no` bzw. `yes` bei `choice`) |
-| `news_post` | `id`, `title`, `body`, `audience` (`club`/`rudel`), `pinned_until`, `important`, `comments_enabled`, `publish_at`, `published_at`, `author_id` |
+| `news_post` | `id`, `title`, `body`, `audience` (`club`/`rudel`), `pinned_until`, `important`, `important_until`, `comments_enabled`, `publish_at`, `published_at`, `author_id` |
 | `news_post_rudel` | `news_post_id`, `rudel_id` |
 | `news_reaction` | `news_post_id`, `member_id`, `emoji` |
 
