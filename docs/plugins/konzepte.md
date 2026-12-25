@@ -120,6 +120,15 @@ dort anlegen und ändern, wo eine ausgewählte Gruppe beteiligt ist:
 Lesen und Löschen beschränkt das nicht, ebenso wenig Benachrichtigungen: Termine, Mitglieder und Webhooks bekommt der Dienst im Rahmen seiner Rechte aus dem
 ganzen Verein. Wird eine ausgewählte Gruppe privat, bleibt die Beschränkung bestehen. Was erlaubt ist, liest der Dienst in `groups` von `GET /plugin`: `null` heißt ohne Beschränkung.
 
+**Zeig nicht mehr als die App.** Mit `events:read` bekommt der Dienst auch Termine, die nur für einzelne, nicht private Gruppen sind; `rudel_ids` nennt sie. Schreibt er so
+einen Termin in eine Karte für den ganzen Verein, lesen ihn alle. clubforge verhindert das nicht, der Dienst muss filtern:
+
+- **Für den ganzen Verein** (Karte, Benachrichtigung, Sammlung): nur Termine mit leerem `rudel_ids`.
+- **Für eine Gruppe:** dazu Termine, bei denen diese Gruppe in `rudel_ids` steht.
+
+Unproblematisch sind Abschnitte am Termin selbst und `events.list` auf einer Seite: Dort sieht jede Person nur ihre Termine. Mehr dazu unter
+[Datenschutz](datenschutz.md#nicht-mehr-zeigen-als-die-app).
+
 ## Abschottung
 
 Der Rahmen einer Plugin-Seite hat keinen eigenen Ursprung (`sandbox` ohne `allow-same-origin`), und eine strenge Content-Security-Policy gilt für jede Datei. Für dich heißt das:

@@ -41,6 +41,8 @@ In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
 
 - **Personen sind Kennungen.** Wer nicht zugestimmt hat, steht als `null` da. Ausnahme ist `GET /members` mit `members:read`: Dort stehen Mitglieds-IDs und Namen.
 - **Private Gruppen** kommen nirgends vor. `GET /groups` antwortet mit `{ "groups": [{ "id": "…", "name": "Laufen" }] }`.
+- **`GET /events` nennt auch Termine einzelner Gruppen.** Sie stehen in `rudel_ids`; ist es leer, ist der Termin für alle. Was der ganze Verein liest, darf nur Termine
+  mit leerem `rudel_ids` nennen ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - Ist das Plugin abgeschaltet, antwortet jeder Aufruf mit `token_revoked`.
 
 ## Eigenes Plugin
