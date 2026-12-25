@@ -54,7 +54,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 - Rufe `identity.token` nach einem Klick auf, nicht sofort beim Laden.
 - Rechne damit, dass `mine`, `author`, `person` und `owner.id` `null` sind.
 - Setze Texte mit `textContent`, nie mit `innerHTML`: Datensätze stammen von anderen Mitgliedern.
-- Wiederhole `records.put` nach `offline` oder `timeout` nie blind: erst neu lesen, sonst entstehen Doppel.
+- Gib beim Anlegen mit `records.put` einen `key` mit und wiederhole nach `offline` oder `timeout` mit demselben, sonst entstehen Doppel. Für jeden neuen Datensatz ein neuer `key`, beim Ändern keiner.
 - Kein `alert()`, `confirm()`, `prompt()`: Der Rahmen lässt sie nicht zu.
 - Gib beim Ändern `version` mit und alle Felder von `data`, auch die unveränderten.
 - Prüfe `context.target` wie jede Eingabe von außen.
