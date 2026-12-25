@@ -269,7 +269,8 @@ class Club:
         self.bridge = json.loads(BRIDGE.read_text(encoding="utf-8"))
         self.methods = {m["name"]: m for m in self.bridge["methods"]}
         self.events, self.records, self.log = sample_events(), [], []
-        self.gone: set[tuple] = set()  # Schlüssel gelöschter Datensätze mit `sync`
+        self.gone: set[tuple] = set()  # `named` gelöschter Datensätze mit `sync`
+        self.sent: dict[tuple, set[str]] = {}  # je Seite und `key`: Inhalte, die gespeichert sein können (handlers.ts)
         self.page = ""  # die geöffnete Seite, von der ein Aufruf kommt
         self.consent = {p: False for p in PEOPLE}
         self.optional: set[str] = set()
@@ -469,9 +470,23 @@ class Club:
         return self.out(me, self.find(me, p, False))
 
     def records_put(self, me: str, p: dict) -> dict:
-        c, old = self.collection(p["collection"]), None
-        if "id" in p and "key" in p:
+        if "key" not in p:
+            return self.put(me, p)
+        if "id" in p:
             raise Fail("invalid_params", hint="key gibt es nur beim Anlegen, also ohne id")
+        at, content = (self.page, p["collection"], p["key"]), json.dumps([p["owner"], p["data"]])
+        sent = self.sent.get(at, set()) if self.page else set()
+        try:
+            r = self.put(me, p)
+        except Fail as e:
+            if (e.details or {}).get("problem") == "record_id_taken" and sent - {content}:
+                raise rejected("record_key_used", "von dieser Seite schon mit anderem Inhalt geschickt") from None
+            raise
+        self.sent[at] = {content}
+        return r
+
+    def put(self, me: str, p: dict) -> dict:
+        c, old = self.collection(p["collection"]), None
         unnamed = p["owner"].get("id", "") is None
         if "id" in p:
             owner = None if unnamed else self.owner(me, p["owner"])
@@ -504,25 +519,33 @@ class Club:
         self.count += 1
         new = {"nr": self.count, "id": str(uuid.uuid4()), "collection": p["collection"],
                "owner": owner, "author": me, "data": data,
-               "version": 1, "created_at": now, "updated_at": now, "keys": self.keys(me, p)}
+               "version": 1, "created_at": now, "updated_at": now, "named": self.named(me, p)}
         self.records.append(new)
         return self.out(me, new)
 
-    def keys(self, me: str, p: dict) -> set[tuple]:
-        """Woran ein Anlegen mit `key` wiederzuerkennen ist: an der Person, wenn sie zugestimmt hat, und an der Seite,
-        solange sie offen ist"""
-        if "key" not in p:
-            return set()
-        return {(p["collection"], p["key"], *x) for x in (("person", me), ("seite", self.page))
-                if (self.consent[me] if x[0] == "person" else self.page)}
+    def named(self, me: str, p: dict) -> tuple | None:
+        """Woran der Server ein Anlegen mit `key` wiedererkennt (dort die ID): an der Person, wenn sie zugestimmt hat,
+        sonst an der offenen Seite"""
+        if "key" not in p or not (self.consent[me] or self.page):
+            return None
+        return (p["collection"], p["key"], *(("person", me) if self.consent[me] else ("seite", self.page)))
 
     def by_key(self, me: str, p: dict, owner: str | None, data: dict) -> dict | None:
-        keys = self.keys(me, p)
-        r = next((r for r in self.records if r["author"] == me and r["keys"] & keys), None)
-        if (r and (r["owner"], r["data"]) != (owner, data)) or (r is None and keys & self.gone):
-            raise rejected("record_key_used", "mit anderem Inhalt oder für einen gelöschten Datensatz")
-        if r and not self.consent[me]:
-            raise rejected("record_id_taken", "schon angelegt")
+        c, named = self.collection(p["collection"]), self.named(me, p)
+        made = {r["named"]: r for r in self.records if r["named"]}
+        if not self.consent[me]:
+            if named in made or named in self.gone:
+                raise rejected("record_id_taken", "schon angelegt")
+            return None
+        # die Zustimmung kam vielleicht erst nach dem Anlegen
+        r = made.get((p["collection"], p["key"], "seite", self.page))
+        r = r if r and r["author"] == me else made.get(named)
+        if r and r not in self.readable(me, p["collection"]):
+            raise rejected("record_id_taken", "schon angelegt; die Person darf ihn nicht lesen")
+        if r and (r["owner"], r["data"]) != (owner, data):
+            raise rejected("record_key_used", "mit anderem Inhalt")
+        if r is None and named in self.gone:
+            raise rejected("record_key_used" if self.may(me, c, "read", owner, me) else "record_id_taken", "gelöscht")
         return r
 
     @staticmethod
@@ -549,7 +572,7 @@ class Club:
             raise Fail("conflict")
         self.records.remove(r)
         if c.get("sync"):
-            self.gone |= r["keys"]
+            self.gone.add(r["named"])
         return {}
 
     def events_list(self, me: str, p: dict) -> dict:
@@ -666,6 +689,7 @@ class Club:
         if b.get("clear"):
             self.records.clear()
             self.gone.clear()
+            self.sent.clear()
 
     def note(self, me: str, method: str, code: str, hint: str) -> None:
         self.log = [*self.log[-49:], {"person": PEOPLE[me]["name"], "method": method, "code": code, "hint": hint[:500]}]
