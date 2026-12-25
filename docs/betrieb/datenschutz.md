@@ -51,7 +51,7 @@ das laufende System oder Personen mit Server-Zugang.
 
 - SSH nur mit Schlüsseln, am besten nur von bekannten Adressen (`ssh_allowed_cidrs` in den Vorlagen, `ufw`).
 - Zugang zum Server **nur für wenige Personen**, mit persönlichen Konten und Protokoll in einer Liste.
-- Zitadel-Verwaltung mit `CONSOLE_ALLOW` einschränken ([Erster Login](erster-login.md#die-zitadel-verwaltung)).
+- Zitadel-Verwaltung mit `CONSOLE_ALLOW` einschränken ([Erster Login](erster-login.md#die-zitadel-verwaltung-nur-mit-zitadel)).
 - Sicherheitsupdates laufen automatisch; Neustarts nach Kernel-Updates nicht ([Updates](updates.md)).
 - **Verwaltung › System** zeigt Vereins-Admins, wie viele Sitzungen welche Version, Plattform und Hauptversion des
   Betriebssystems nutzen, ohne Namen. Unter 5 steht keine Zahl da, alle anderen sind auf Fünferstufen abgerundet
