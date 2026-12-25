@@ -46,6 +46,7 @@ test('Wochenwechsel am Handy: Pfeile, Heute, Tag antippen, leerer Tag, Monat im 
   await page.getByTestId('week-next').click();
   await expect.poll(() => shown(page)).toBe(plus(monday, 7));
   await expect(page.locator('[data-testid^="day-free-"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="week-day-"][aria-label*=", "]').first()).toBeVisible();
   const empty = page.locator('[data-testid^="week-day-"]:not([aria-label*=", "])').first();
   const key = (await empty.getAttribute('data-testid'))!.slice('week-day-'.length);
   await page.getByTestId(`week-day-${key}`).click();

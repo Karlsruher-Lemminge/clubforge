@@ -72,7 +72,7 @@ export function CalendarScreen() {
     return { from: from.toISOString(), to: new Date(from.getTime() + 90 * DAY).toISOString(), today: localDate(from.toISOString()) };
   });
   const upcoming = useUpcoming(range.from, range.to);
-  // Terminvorschau anderer Gruppen (Migration 0032): unter den echten Terminen des Tages, abschaltbar je Gerät
+  // Terminvorschau anderer Gruppen (Migration 0032): nach der Uhrzeit zwischen den Terminen, abschaltbar je Gerät
   const previews = usePreviews(range.from, range.to);
   const [showPreviews, setShowPreviews] = usePreviewsShown();
   const [mine, setMine] = useCalendarMine();

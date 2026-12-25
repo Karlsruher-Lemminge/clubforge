@@ -315,7 +315,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 - AK6: **Terminvorschau (opt-in je Rudel):** Rudel-Admins und Vereins-Admins können bei offenen und „auf Anfrage“-Rudeln die Vorschau einschalten (Standard: aus; bei privaten Rudeln nicht möglich, wird ein Rudel privat, geht sie aus). Dann sehen alle aktiven Mitglieder, die nicht im Rudel sind, dessen Termine mit Sichtbarkeit **Rudel**:
   - nur Titel, Beginn, Ende, ganztägig, Absage und das Rudel (Name, Farbe, Sichtbarkeit); **kein** Ort, keine Beschreibung, Zusagen, Zähler, Personen, Anhänge, Strecken, Chat oder Mitfahrten;
   - nur Termine ab heute (Vereinszeit) bis 90 Tage voraus; was aus dem Fenster fällt oder dessen Vorschau ausgeht, verschwindet vom Gerät;
-  - im Kalender gestrichelt und gedämpft mit „Vorschau“ und Rudel-Chip, ausblendbar über „Termine anderer Rudel zeigen“ (Standard an, je Gerät gemerkt);
+  - im Kalender nach der Uhrzeit zwischen den Terminen, gedämpft mit „Vorschau“ und Rudel, ausblendbar über „Termine anderer Rudel zeigen“ (Standard an, je Gerät gemerkt);
   - ein Tipp öffnet eine schmale Seite (Titel, Zeit, Rudel, „Nur Mitglieder sehen Ort und Details“) mit „Beitreten“ bzw. „Anfragen“; nach dem Beitritt ersetzt der echte Termin die Vorschau ohne Dublette.
   - Keine Benachrichtigungen, kein Digest, kein Kalender-Abo und kein Google-Kalender für Vorschauen.
   - Umsetzung: eigene Tabelle `event_preview` (per Trigger gepflegt), ein gemeinsamer Sync-Stream `events_open_preview` für alle Mitglieder; eigene Rudel und schon bekannte Termine blendet die App aus.
