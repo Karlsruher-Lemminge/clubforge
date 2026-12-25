@@ -175,6 +175,50 @@ def test_key_legt_nur_einmal_an(client, owner, slug, plugin, name):  # noqa: F81
     assert problem(add(key="k-3", text_="y", body={"id": rid})) == (409, "record_key_used")
 
 
+@pytest.fixture
+def kasten(owner, slug):  # noqa: F811
+    """Was die Person nur schreibt: am Verein liest die Kasse, an der Gruppe (auf den Geräten) nur, wer dabei ist"""
+    doc = manifest(slug, {"kasten": coll("club", ["role:kasse"], ["author", "role:kasse"]),
+                          "aushang": coll("rudel", ["viewers"], ["role:kasse"], True)})
+    pid, _ = insert(owner, doc, [], roles=(("kasse", None, TOM), ("kasse", None, ADA)))
+    for m in (MIA, TOM, ADA):
+        consent(owner, pid, m)
+    return pid
+
+
+@pytest.mark.parametrize("by", [{}, {"key": "k"}], ids=["id", "key"])
+def test_wiederholen_verraet_nichts_ueber_unlesbares(client, owner, slug, kasten, by):  # noqa: F811
+    """Sonst fragte die Seite mit geratenem Inhalt ab, was die Rolle inzwischen eingetragen hat"""
+    rid = str(uuid7())
+
+    def add(data: dict):
+        # mit `key` nach dem Neuladen, also unter einer neuen `id`
+        return call(client, MIA, "POST", slug, "kasten",
+                    json={"id": str(uuid7()) if by else rid, **by, "owner": CLUB, "data": data})
+
+    made = ok(add({"text": "offen"}), 201)
+    guess = ({"text": "offen"}, {"text": "bezahlt"}, {"text": "abgelehnt"})
+    before = [add(d) for d in guess]
+    ok(call(client, TOM, "PUT", slug, f"kasten/{made['id']}", json={"data": {"text": "bezahlt"}}))
+    got = before + [add(d) for d in guess]
+    assert {(r.status_code, r.text) for r in got} == {(409, got[0].text)}
+    assert problem(got[0]) == (409, "record_id_taken")
+
+
+def test_geloeschtes_klingt_wie_unlesbares(client, owner, slug, kasten):  # noqa: F811
+    """Mit `sync` bleibt die Zeile stehen: Auch das Löschen durch andere erfährt nicht, wer nicht lesen darf"""
+    with owner.connect() as c:
+        group = c.execute(text("""SELECT r.id FROM rudel r WHERE r.visibility <> 'private' AND r.archived_at IS NULL
+                                  AND r.kind <> 'all_members' AND NOT EXISTS (SELECT 1 FROM rudel_membership m
+                                    WHERE m.rudel_id = r.id AND m.member_id = :t) LIMIT 1"""), {"t": TOM}).scalar_one()
+    body = {"key": "k", "owner": {"type": "rudel", "id": str(group)}, "data": {"text": "x"}}
+    r = ok(call(client, TOM, "POST", slug, "aushang", json=body), 201)
+    assert problem(call(client, TOM, "GET", slug, f"aushang/{r['id']}")) == (404, "not_found")
+    assert problem(call(client, TOM, "POST", slug, "aushang", json=body)) == (409, "record_id_taken")
+    execute(owner, "UPDATE extension_record SET deleted_at = now() WHERE id = :i", i=r["id"])
+    assert problem(call(client, TOM, "POST", slug, "aushang", json=body)) == (409, "record_id_taken")
+
+
 def test_key_und_geloeschtes(client, owner, slug, plugin):  # noqa: F811
     """Ohne `sync` ist der Schlüssel danach wieder frei; mit `sync` bleibt die gelöschte Zeile 30 Tage stehen."""
     consent(owner, plugin[0], MIA)

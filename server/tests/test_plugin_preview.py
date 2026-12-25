@@ -26,6 +26,7 @@ RIGHTS = {"eigen": (["author"], ["author"]), "offen": (["viewers"], ["author"]),
 KINDS = {f"{t}-{n}": (t, *r) for t in ("club", "rudel", "event", "occurrence", "member")
          for n, r in RIGHTS.items()
          if not (n == "leitung" and t in ("club", "member")) and not (n == "alle" and t in ("event", "rudel"))}
+KINDS["kasten"] = ("club", ["role:kasse"], ["author", "role:kasse"])
 KINDS["geraet"] = ("club", ["viewers"], ["author"], True)
 
 
@@ -44,9 +45,10 @@ class Both:
         self.ids = ids  # Kennung im Nachbau -> Kennung auf dem Server
         self.records: list[tuple[str, str, str]] = []  # Sammlung, ID auf dem Server, ID im Nachbau
         self.codes: dict[str, int] = {}
+        self.pages: dict[tuple, tuple[str, set]] = {}  # wie `keys` in handlers.ts, je geöffneter Seite
         self.table = {(p["status"], p["problem"]): p["code"] for p in club.bridge["problems"]}
 
-    def server(self, who: str, method: str, p: dict) -> tuple:
+    def server(self, who: str, method: str, p: dict, page: str) -> tuple:
         o, path = p.get("owner"), p["collection"] + (f"/{p['id']}" if "id" in p else "")
         if method == "records.list":
             q = {"owner_type": o and o["type"], "owner_id": o and o.get("id"), "mine": p.get("mine")}
@@ -54,7 +56,19 @@ class Both:
                      params={k: v for k, v in q.items() if v is not None})
         elif method == "records.put":
             body = {"owner": o, "data": p["data"], **{k: p[k] for k in ("version", "key") if k in p}}
+            sent, content = set(), json.dumps([o, p["data"]])
+            if "key" in p:
+                body["id"], sent = self.pages.setdefault((page or uuid4(), path, p["key"]), (str(uuid7()), set()))
+            before = content in sent
+            sent.add(content)
             r = call(self.client, WHO[who], "PUT" if "id" in p else "POST", self.slug, path, json=body)
+            others = len(sent) > 1
+            if r.status_code < 300:
+                sent.intersection_update({content})
+            elif not before:
+                sent.discard(content)
+            if r.status_code == 409 and r.json()["code"] == "record_id_taken" and others:
+                return "rejected", "record_key_used"
         else:
             r = call(self.client, WHO[who], "GET" if method == "records.get" else "DELETE", self.slug, path,
                      params={"version": p["version"]} if "version" in p else {})
@@ -63,19 +77,19 @@ class Both:
         code = self.table[r.status_code, r.json()["code"]]
         return code, r.json()["code"] if code == "rejected" else None
 
-    def local(self, who: str, method: str, p: dict) -> tuple:
+    def local(self, who: str, method: str, p: dict, page: str) -> tuple:
         try:
-            return "ok", self.club.call(who, method, p, "http://127.0.0.1:1")
+            return "ok", self.club.call(who, method, p, "http://127.0.0.1:1", page)
         except self.fail as e:
             return e.code, (e.details or {}).get("problem")
 
-    def __call__(self, who: str, method: str, p: dict, rec: tuple | None = None):
+    def __call__(self, who: str, method: str, p: dict, rec: tuple | None = None, page: str = ""):
         """`p` mit den Kennungen des Nachbaus; `rec` ist ein Datensatz aus `records`"""
         there = json.loads(json.dumps(p), object_hook=lambda d: {k: self.ids.get(v, v) if isinstance(v, str) else v
                                                                  for k, v in d.items()})
         if rec:
             p, there = {**p, "id": rec[2]}, {**there, "id": rec[1]}
-        a, b = self.server(who, method, there), self.local(who, method, p)
+        a, b = self.server(who, method, there, page), self.local(who, method, p, page)
         self.codes[a[0]] = self.codes.get(a[0], 0) + 1
         at = (who, self.club.consent[who], method, p)
         assert a[0] == b[0], (at, a, b)
@@ -216,6 +230,39 @@ def test_key_wie_die_api(both, name):
     b("mia", "records.delete", {"collection": name}, b.records[6])
     del b.records[6]
     b("mia", "records.put", base)
+    look(b, name)
+
+
+@pytest.mark.parametrize("name", ["club-offen", "geraet", "kasten"])
+def test_key_bei_offener_seite_wie_die_api(both, name):
+    """Zustimmung und Widerruf, während die Seite offen bleibt, dazu Neuladen, Ändern und Löschen"""
+    b, base = both, {"collection": name, "owner": {"type": "club"}, "key": "k"}
+    if b.club.bound:
+        pytest.skip("am Verein geht mit Beschränkung nichts")
+    agree(b, "tom", True)
+
+    def tries(who, page):
+        for t in ("x", "y", "x", "y"):
+            b(who, "records.put", {**base, "data": {"text": t}}, page=page)
+
+    for who, order in (("mia", (True, False, True, False)), ("ole", (False, True, False))):
+        for n, named in enumerate(order):
+            agree(b, who, named)
+            tries(who, f"{who}-1")
+            tries(who, f"{who}-{n + 2}")
+            if n == 1 and name == "kasten":  # die Rolle ändert, was die Person nicht lesen darf
+                for r in b.records:
+                    b("tom", "records.put", {"collection": name, "owner": {"type": "club"}, "data": {"text": "y"}}, r)
+                tries(who, f"{who}-1")
+    for who in ("mia", "ole"):
+        agree(b, who, True)
+        for r in list(b.records):
+            b(who, "records.delete", {"collection": name}, r)
+            b.records = [x for x in b.records if x[2] in {y["id"] for y in b.club.records}]
+        for named in (False, True):
+            agree(b, who, named)
+            tries(who, f"{who}-1")
+            tries(who, f"{who}-neu")
     look(b, name)
 
 

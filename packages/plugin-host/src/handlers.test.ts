@@ -222,6 +222,11 @@ describe('Anlegen mit key', () => {
     const fixed = page(fail(422, 'invalid_record'), fail(503), taken);
     expect([await fixed.put({ a: '1' }), await fixed.put({ a: '2' }), await fixed.put({ a: '2' })]).toEqual(['invalid_record', 'offline', 'record_id_taken']);
   });
+  it('nach einem Erfolg zählt nur noch dessen Inhalt', async () => {
+    // mit Zustimmung angelegt, dann widerrufen: Der Server legt unter der gemerkten ID einen zweiten an
+    const { put } = page(ok, ok, fail(409, 'record_id_taken'));
+    expect([await put({ a: '1' }), await put({ a: '2' }), await put({ a: '2' })]).toEqual(['ok', 'ok', 'record_id_taken']);
+  });
   it('nur beim Anlegen; ein älterer Server kennt ihn nicht', async () => {
     const { put, sent } = page(fail(422, 'invalid_input'));
     expect(await put({}, { key: 'k', id: '0190f8a0-0000-7000-8000-000000000001' })).toBe('invalid_params');
