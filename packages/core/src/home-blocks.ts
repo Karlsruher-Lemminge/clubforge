@@ -18,8 +18,8 @@ export interface BlockLayout {
 
 export const HOME_BLOCKS = [
   { id: 'hints', fixed: true, required: true },
-  { id: 'next', fixed: true, required: true },
-  { id: 'answers', required: true },
+  { id: 'days', fixed: true, required: true },
+  { id: 'polls', required: true },
   { id: 'news' },
   { id: 'apps' },
 ] as const satisfies readonly LayoutBlock[];

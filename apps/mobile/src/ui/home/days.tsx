@@ -1,0 +1,227 @@
+/**
+ * „Heute“ nach Tagen: zugesagte Termine und solche, bei denen die Antwort fehlt, in einer Reihenfolge (Auswahl in core,
+ * `day-list.ts`). Der nächste Beginn trägt die große Uhrzeit, der nächste offene das große Antwortfeld, alle weiteren das
+ * kleine. Nach dem Tippen bleibt die Zeile an ihrem Platz und bietet „Rückgängig“ an.
+ */
+import {
+  addDays,
+  answerDeadline,
+  type CommitmentStatus,
+  dateLocale,
+  type DayItem,
+  type DayList,
+  type DaySectionKind,
+  fmtDay,
+  fmtTime,
+  HOME_ANSWERS,
+  holdAnswer,
+  isFull,
+  localDate,
+  undoAnswer,
+} from '@clubforge/core';
+import { usePowerSync } from '@powersync/react';
+import { router } from 'expo-router';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+
+import { eventGroups, type UpcomingRow } from '../../data';
+import { useI18n } from '../../i18n';
+import { attendanceLabel, DAY, pressed, untilText } from '../calendar/parts';
+import { dayParts } from '../dates';
+import { FAMILY, FS } from '../fonts';
+import { AnswerBar, AnswerMark, Button, Group, Section, Tag, Text } from '../kit';
+import { useTheme } from '../theme';
+
+type Item = DayItem<UpcomingRow>;
+type Held = ReadonlyMap<string, CommitmentStatus>;
+
+/**
+ * Übernommene Antworten schon zeigen, bevor die Abfrage der Termine nachkommt: Sie meldet sich etwas später als die der
+ * gehaltenen, und bis dahin stünde die Zeile noch einmal offen da. Lehnt der Server die Zusage später ab, ist sie
+ * wieder offen.
+ */
+export function useAnswered(rows: UpcomingRow[], held: Held): { rows: UpcomingRow[]; release: (id: string) => void } {
+  const [said, setSaid] = useState<Held>(new Map());
+  useEffect(() => {
+    if (held.size) setSaid((prev) => ([...held].every(([id, s]) => prev.get(id) === s) ? prev : new Map([...prev, ...held])));
+  }, [held]);
+  useEffect(() => {
+    const open = new Set(rows.filter((o) => !o.my_status).map((o) => o.id));
+    const keep = (id: string) => open.has(id) || held.has(id);
+    setSaid((prev) => ([...prev.keys()].every(keep) ? prev : new Map([...prev].filter(([id]) => keep(id)))));
+  }, [rows, held]);
+  const shown = useMemo(() => rows.map((o) => (!o.my_status && !held.has(o.id) && said.has(o.id) ? { ...o, my_status: said.get(o.id) as string } : o)), [rows, held, said]);
+  return { rows: shown, release: (id) => setSaid((prev) => new Map([...prev].filter(([x]) => x !== id))) };
+}
+
+export function HomeDays({ list, held, nowIso, onUndo }: { list: DayList<UpcomingRow>; held: Held; nowIso: string; onUndo: (id: string) => void }) {
+  const { t: tr, locale } = useI18n();
+  const title = (kind: DaySectionKind) => {
+    if (kind === 'today') return tr('home.days.today');
+    if (kind === 'tomorrow') return tr('home.days.tomorrow', { weekday: dayParts(`${addDays(localDate(nowIso), 1)}T12:00:00.000Z`, dateLocale(locale)).weekday });
+    if (kind === 'week') return tr('home.days.week');
+    return kind === 'nextWeek' ? tr('home.days.nextWeek') : tr('home.days.later');
+  };
+  if (!list.sections.length) return null;
+  const all = list.open > HOME_ANSWERS ? <Button testID="answers-all" kind="ghost" label={tr('home.answers.all')} onPress={() => router.push('/kalender?filter=offen' as never)} /> : undefined;
+  return (
+    <View testID="home-days" style={{ gap: 20 }}>
+      {list.sections.map((s, i) => (
+        <Section key={s.kind} testID={`home-days-${s.kind}`} title={title(s.kind)} action={i === 0 ? all : undefined}>
+          <Group>
+            {s.items.map((item) => (
+              <DayRowItem key={item.row.id} item={item} kind={s.kind} held={held.get(item.row.id)} nowIso={nowIso} onUndo={() => onUndo(item.row.id)} />
+            ))}
+          </Group>
+        </Section>
+      ))}
+      {list.more ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Button testID="home-days-more" kind="secondary" label={tr('home.days.more', { count: list.more })} onPress={() => router.navigate('/kalender')} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: DaySectionKind; held: CommitmentStatus | undefined; nowIso: string; onUndo: () => void }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const db = usePowerSync();
+  const loc = dateLocale(locale);
+  const { row: o, mark, next, big } = item;
+  const when = `${fmtDay(o.start_at, loc)}, ${fmtTime(o.start_at, loc)}`;
+  const a11y = { title: o.title, when };
+  const full = isFull(o);
+  // Der getippte Knopf verschwindet: Fokus auf die Zeile, sonst beginnt die Tastatur wieder oben auf der Seite
+  const box = useRef<View>(null);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!touched.current) return;
+    touched.current = false;
+    if (Platform.OS === 'web') (box.current as unknown as HTMLElement | null)?.focus({ preventScroll: true });
+  }, [held]);
+  const answer = (status: CommitmentStatus) => {
+    touched.current = true;
+    void holdAnswer(db, o.id, status);
+  };
+  const undo = () => {
+    touched.current = true;
+    onUndo();
+    void undoAnswer(db, o.id);
+  };
+
+  const asking = mark === 'open';
+  const deadline = answerDeadline(o);
+  const soon = !!o.rsvp_deadline_min && Date.parse(deadline) - Date.parse(nowIso) < 3 * DAY;
+  const note = !asking ? '' : full ? tr('home.days.fullWait') : soon ? tr('home.answers.until', { day: fmtDay(deadline, loc), time: fmtTime(deadline, loc) }) : '';
+  const day = kind === 'today' || kind === 'tomorrow' ? null : kind === 'later' ? fmtDay(o.start_at, loc) : new Intl.DateTimeFormat(loc, { weekday: 'short', timeZone: 'Europe/Berlin' }).format(new Date(o.start_at));
+  const facts = [
+    item.running ? tr('calendar.home.running') : next ? untilText(tr, o, nowIso) : null,
+    day,
+    // Begonnen an einem anderen Tag: Die Uhrzeit links allein führte in die Irre
+    kind === 'today' && localDate(o.start_at) < localDate(nowIso) ? tr('home.days.since', { day: fmtDay(o.start_at, loc) }) : null,
+    item.lastDay ? tr('home.days.until', { day: fmtDay(o.end_at, loc) }) : null,
+    next ? o.location : null,
+  ].filter((x): x is string => !!x);
+  const count = (o.going ?? 0) + (o.guests ?? 0);
+  const bar = asking ? (
+    <AnswerBar
+      size={big ? 'large' : 'small'}
+      // Voll: Der Server setzt aus „Dabei“ die Warteliste, wie auf der Terminseite
+      options={[full ? 'waitlist' : 'going', 'declined']}
+      onSelect={(s) => answer(s === 'declined' ? 'declined' : 'going')}
+      testIDPrefix={`answer-${o.id}`}
+      label={tr('home.days.answerFor', { title: o.title })}
+      a11yLabels={{ going: tr('home.answers.goingA11y', a11y), waitlist: tr('home.answers.waitlistA11y', a11y), declined: tr('home.answers.declinedA11y', a11y) }}
+    />
+  ) : null;
+  const side = held ? (
+    <Button testID={`answer-${o.id}-undo`} kind="ghost" label={tr('home.answers.undo')} a11yLabel={tr('home.answers.undoA11y', a11y)} onPress={undo} />
+  ) : asking ? (
+    big ? null : bar
+  ) : (
+    <Mark item={item} />
+  );
+  return (
+    <View testID={`home-occ-${o.id}`}>
+      <View testID={next ? 'home-next' : undefined}>
+        <View
+          ref={box}
+          tabIndex={-1}
+          testID={asking || held ? `answer-${o.id}` : undefined}
+          accessibilityLiveRegion={held ? 'polite' : undefined}
+          style={styles.box}
+        >
+          <View style={styles.row}>
+            <Pressable testID={asking ? `answer-${o.id}-open` : undefined} accessibilityRole="button" onPress={() => router.push(`/termin/${o.id}`)} style={(s) => [styles.main, ...pressed(t)(s as never)]}>
+              <Text
+                style={[
+                  styles.time,
+                  next ? { fontSize: 40, lineHeight: 42 } : { fontSize: 23, lineHeight: 26, minWidth: 56 },
+                  { color: mark === 'cancelled' ? t.muted : t.text, textDecorationLine: mark === 'cancelled' ? 'line-through' : 'none' },
+                ]}
+              >
+                {fmtTime(o.start_at, loc)}
+              </Text>
+              <View style={styles.text}>
+                <Text style={{ fontSize: next ? FS.xl - 1 : FS.md + 1, lineHeight: next ? 24 : 21, fontWeight: '700', color: t.text }}>{o.title}</Text>
+                {held ? (
+                  <Text testID={`answer-${o.id}-said`} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
+                    {held !== 'going' ? tr('home.answers.saidDeclined') : full ? tr('home.answers.saidWaitlist') : tr('home.answers.saidGoing')}
+                  </Text>
+                ) : (
+                  <Facts o={o} facts={facts} tail={mark === 'cancelled' ? null : count ? attendanceLabel(tr, o) : tr('home.days.nobody')} />
+                )}
+                {note ? <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{note}</Text> : null}
+              </View>
+            </Pressable>
+            {side}
+          </View>
+          {big && !held ? bar : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Farbpunkte und Namen der Gruppen mit dem Übrigen in einer Zeile, die umbricht. */
+function Facts({ o, facts, tail }: { o: UpcomingRow; facts: string[]; tail: string | null }) {
+  const t = useTheme();
+  const groups = eventGroups(o);
+  const names = groups.slice(0, 2).map((g) => g.name);
+  if (groups.length > 2) names.push(`+${groups.length - 2}`);
+  const colors = [...new Set(groups.map((g) => g.color).filter((c): c is string => /^#[0-9a-f]{6}$/i.test(c ?? '')))].slice(0, 3);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+      {colors.map((c) => (
+        <View key={c} style={[styles.dot, { backgroundColor: c }]} />
+      ))}
+      <Text style={{ flexShrink: 1, fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{[...facts, ...names, tail].filter(Boolean).join(', ')}</Text>
+    </View>
+  );
+}
+
+/** Eigene Antwort rechts in der Zeile, in Worten; „Dabei“ grün mit Haken. */
+function Mark({ item }: { item: Item }): ReactNode {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const { row: o, mark } = item;
+  if (mark === 'cancelled') return <Tag testID={`home-cancelled-${o.id}`} tone="signal" label={tr('calendar.cancelled')} />;
+  return (
+    <View style={{ alignItems: 'flex-end' }}>
+      <AnswerMark testID={`home-status-${o.id}`} status={mark} waitlistPos={o.my_waitlist_pos} size={FS.md - 1} />
+      {o.pending > 0 ? <Text style={{ fontSize: FS.xs, color: t.muted }}>{tr('calendar.sending')}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { paddingVertical: 10, paddingHorizontal: 14, gap: 10, outlineStyle: 'none' as never },
+  // Schmal oder mit großer Schrift rutscht die Antwort unter den Text
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 12, rowGap: 8 },
+  main: { flexGrow: 1, flexShrink: 1, flexBasis: 190, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  time: { fontFamily: FAMILY.display, fontVariant: ['tabular-nums'] },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  dot: { width: 9, height: 9, borderRadius: 2 },
+});

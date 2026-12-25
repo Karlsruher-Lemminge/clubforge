@@ -3,7 +3,7 @@
  * Menüeinträge im Profil. Die Daten kommen per Sync und stehen offline bereit; was nicht ins feste Schema passt, blendet
  * `@clubforge/core` aus. Ein Knopf geht als Command in die Queue (auch offline), der Server leitet ihn als Webhook weiter.
  */
-import { type ExtBlock, extAction, extBlocks, extMenus, type ExtRecordRow, markdownToPlain, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS } from '@clubforge/core';
+import { type ExtBlock, extAction, extBlocks, extCardsNow, extMenus, type ExtRecordRow, markdownToPlain, Q_EXT_HOME_CARDS, Q_EXT_MENU, Q_EXT_SECTIONS } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -125,14 +125,16 @@ function CalmBlock({ b, testID }: { b: Shown; testID: string }) {
 }
 
 /**
- * Karten am Verein, an meinen Rudeln und an mir: auf „Heute“ höchstens `limit`, alle unter „Verein“ › Apps.
+ * Karten am Verein, an meinen Rudeln und an mir: alle unter „Verein“ › Apps, auf „Heute“ (`now`) nur, was gerade gebraucht
+ * wird (`extCardsNow`), und davon höchstens `limit`.
  */
-export function ExtCards({ limit, title }: { limit?: number; title?: string }) {
+export function ExtCards({ limit, title, now }: { limit?: number; title?: string; now?: boolean }) {
   const me = useMe();
   usePluginsOff();
   const { data } = useQuery<ExtRecordRow>(Q_EXT_HOME_CARDS, [me]);
   const all = useMemo(() => extBlocks(data, 'ui.card'), [data]);
-  const cards = limit ? all.slice(0, limit) : all;
+  const wanted = useMemo(() => (now ? extCardsNow(data) : all), [now, data, all]);
+  const cards = limit ? wanted.slice(0, limit) : wanted;
   const calm = useCalm();
   const t = useTheme();
   const { t: tr } = useI18n();

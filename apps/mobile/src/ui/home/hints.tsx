@@ -1,5 +1,5 @@
 /** Hinweise ganz oben auf „Heute“: was nicht warten kann, dazu einmalig, wo Kalender, Gruppen und Mitglieder stehen. */
-import { dateLocale, dismissBanner, dismissHint, fmtDay, fmtTime, HOME_NAV_HINT } from '@clubforge/core';
+import { dismissBanner, dismissHint, HOME_NAV_HINT } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../../club-config';
 import { useTerms } from '../../clubs/branding';
-import { type UpcomingRow, useDismissed, useDismissedHints } from '../../data';
+import { useDismissed, useDismissedHints } from '../../data';
 import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
 import type { NewsRow } from '../../news';
@@ -36,22 +36,12 @@ function AlertRow({ testID, label, text, onPress, dismiss }: { testID: string; l
   );
 }
 
-export function HomeHints({ cancelled, lead }: { cancelled: UpcomingRow[]; lead: NewsRow | undefined }) {
+export function HomeHints({ lead }: { lead: NewsRow | undefined }) {
   const db = usePowerSync();
-  const { t: tr, locale } = useI18n();
-  const loc = dateLocale(locale);
+  const { t: tr } = useI18n();
   return (
     <>
       <RulesPrompt />
-      {cancelled.map((o) => (
-        <AlertRow
-          key={o.id}
-          testID={`home-cancelled-${o.id}`}
-          label={tr('home.cancelled.label')}
-          text={tr('home.cancelled.text', { title: o.title, when: `${fmtDay(o.start_at, loc)}, ${fmtTime(o.start_at, loc)}` })}
-          onPress={() => router.push(`/termin/${o.id}`)}
-        />
-      ))}
       {lead ? (
         <AlertRow
           testID={`news-${lead.id}`}
