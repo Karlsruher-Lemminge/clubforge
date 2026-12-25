@@ -455,9 +455,12 @@ def _update(run: Run, ev, body: ServiceEvent, want: events.EventFields, *, first
     if merged.rrule is None and "local_start" in changed and to_utc(merged.local_start, TZ) <= now:
         raise Problem(422, "event_past", "Der Termin liegt in der Vergangenheit")
     if ev.rrule is None:  # `merged` enthält schon, was am Einzeltermin steht; dort überdeckte es das Neue
+        # Auch der Tag folgt dem Einzeltermin, sonst meldete der Abgleich eine Verlegung, die keine ist
         conn.execute(text("""UPDATE occurrence SET title_override = NULL, location_override = NULL,
-                               description_override = NULL, capacity_override = NULL, start_overridden = false
-                             WHERE event_id = :e"""), {"e": ev.id})
+                               description_override = NULL, capacity_override = NULL, start_overridden = false,
+                               original_local_date = CASE WHEN start_overridden
+                                 THEN (start_at AT TIME ZONE :tz)::date ELSE original_local_date END
+                             WHERE event_id = :e"""), {"e": ev.id, "tz": TZ.key})
     plan = events.apply_fields(conn, None, ev, merged, cur, run.today)
     run.count(plan, {e.id: e for e in had})
     for e in revive:

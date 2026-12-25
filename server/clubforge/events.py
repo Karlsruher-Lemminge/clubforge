@@ -459,32 +459,8 @@ def _emit_location_change(conn: Connection, actor: UUID | None, event_id: UUID, 
         emit(conn, "EventLocationChanged", "event", event_id, actor, {"old": old, "new": new})
 
 
-def write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]:
-    """Schreibt die Stammdaten; Rückgabe: neu eingetragene Verantwortliche."""
-    if f.place_id is not None and conn.execute(text("SELECT 1 FROM place WHERE id = :p"),
-                                               {"p": f.place_id}).first() is None:
-        raise Problem(422, "invalid_command", "Unbekannter Vereinsort")
-    deadline = f.rsvp_deadline_min
-    if deadline is None:  # ältere Apps schicken null, wenn das Formular keinen Wert hatte
-        deadline = club_config.rsvp_deadline_min(club_config.load(conn))
-    if f.rsvp_opens is not None and f.rsvp_opens.lead_min(f.local_start) <= deadline:
-        raise Problem(422, "invalid_command", "Der Zusagebeginn muss vor dem Anmeldeschluss liegen")
-    conn.execute(text("""
-        UPDATE event SET title = :title, description = :description, location = :location, place_id = :place_id,
-          all_day = :all_day, local_start = :local_start, duration_min = :duration_min, rrule = :rrule,
-          until_local = :until_local, visibility = :visibility, capacity = :capacity,
-          min_participants = :min_participants, waitlist = :waitlist,
-          allow_maybe = :allow_maybe, rsvp_deadline_min = :rsvp_deadline_min,
-          allow_decline_after_deadline = :allow_decline_after_deadline,
-          participants_visibility = :participants_visibility, color = :color,
-          allow_guests = :allow_guests, max_guests = :max_guests, updated_at = now()
-        WHERE id = :id"""), {**f.model_dump(exclude={"rudel_ids", "invitee_ids", "responsible_ids", "rsvp_opens"}),
-                             "id": event_id, "rsvp_deadline_min": deadline})
-    if "rsvp_opens" in f.model_fields_set:
-        o = f.rsvp_opens or RsvpOpens.model_construct(minutes_before=None, days_before=None, time=None)
-        conn.execute(text("""UPDATE event SET rsvp_open_min = :m, rsvp_open_days = :d, rsvp_open_time = :t
-                             WHERE id = :id"""),
-                     {"m": o.minutes_before, "d": o.days_before, "t": o.time, "id": event_id})
+def _write_links(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]:
+    """Gruppen, Eingeladene und Verantwortliche; Rückgabe: neu eingetragene Verantwortliche"""
     added: list[UUID] = []
     for table, col, ids in (("event_rudel", "rudel_id", f.rudel_ids if f.visibility == "rudel" else []),
                             ("event_invitee", "member_id", f.invitee_ids if f.visibility == "private" else []),
@@ -495,6 +471,37 @@ def write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]
         if table == "event_responsible":
             added = new
     return added
+
+
+def write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]:
+    """Schreibt die Stammdaten; Rückgabe: neu eingetragene Verantwortliche."""
+    if f.place_id is not None and conn.execute(text("SELECT 1 FROM place WHERE id = :p"),
+                                               {"p": f.place_id}).first() is None:
+        raise Problem(422, "invalid_command", "Unbekannter Vereinsort")
+    deadline = f.rsvp_deadline_min
+    if deadline is None:  # ältere Apps schicken null, wenn das Formular keinen Wert hatte
+        deadline = club_config.rsvp_deadline_min(club_config.load(conn))
+    if f.rsvp_opens is not None and f.rsvp_opens.lead_min(f.local_start) <= deadline:
+        raise Problem(422, "invalid_command", "Der Zusagebeginn muss vor dem Anmeldeschluss liegen")
+    done = conn.execute(text("""
+        UPDATE event SET title = :title, description = :description, location = :location, place_id = :place_id,
+          all_day = :all_day, local_start = :local_start, duration_min = :duration_min, rrule = :rrule,
+          until_local = :until_local, visibility = :visibility, capacity = :capacity,
+          min_participants = :min_participants, waitlist = :waitlist,
+          allow_maybe = :allow_maybe, rsvp_deadline_min = :rsvp_deadline_min,
+          allow_decline_after_deadline = :allow_decline_after_deadline,
+          participants_visibility = :participants_visibility, color = :color,
+          allow_guests = :allow_guests, max_guests = :max_guests, updated_at = now()
+        WHERE id = :id"""), {**f.model_dump(exclude={"rudel_ids", "invitee_ids", "responsible_ids", "rsvp_opens"}),
+                             "id": event_id, "rsvp_deadline_min": deadline})
+    if done.rowcount != 1:  # unter RLS unsichtbar: lieber ablehnen als still nichts schreiben
+        raise Problem(404, "not_found", "Termin nicht gefunden")
+    if "rsvp_opens" in f.model_fields_set:
+        o = f.rsvp_opens or RsvpOpens.model_construct(minutes_before=None, days_before=None, time=None)
+        conn.execute(text("""UPDATE event SET rsvp_open_min = :m, rsvp_open_days = :d, rsvp_open_time = :t
+                             WHERE id = :id"""),
+                     {"m": o.minutes_before, "d": o.days_before, "t": o.time, "id": event_id})
+    return _write_links(conn, event_id, f)
 
 
 def event_create(conn: Connection, actor: UUID, cmd: EventCreate) -> dict:
@@ -657,7 +664,9 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
                   "v": cmd.fields.visibility, "by": ev.created_by, "parent": ev.series_parent_id or ev.id, "e": ev.id})
     before = set(conn.execute(text("SELECT member_id FROM event_responsible WHERE event_id = :e"),
                               {"e": ev.id}).scalars())
-    responsible = write_fields(conn, new_id, cmd.fields.model_copy(update={"local_start": new_rule.local_start}))
+    # Erst die Verknüpfungen: Hat jemand anderes die Serie angelegt, ist der neue Teil unter RLS vorher nicht sichtbar
+    responsible = _write_links(conn, new_id, cmd.fields)
+    write_fields(conn, new_id, cmd.fields.model_copy(update={"local_start": new_rule.local_start}))
     conn.execute(text("UPDATE occurrence SET event_id = :n WHERE event_id = :e AND original_local_date >= :at"),
                  {"n": new_id, "e": ev.id, "at": at})
     conn.execute(text("UPDATE event SET until_local = :u, generation = generation + 1, updated_at = now() WHERE id = :e"),  # noqa: E501

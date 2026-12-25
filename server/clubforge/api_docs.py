@@ -64,6 +64,29 @@ NOTES = {
     "next_cursor": "Es fehlen Einträge: damit als `cursor` weiterblättern; sonst `null`",
     "NotifyIn.title": "Überschrift", "NotifyIn.body": "Text", "NotifyIn.url": "Pfad in der App, der sich öffnet",
     "NotifyIn.audience": "Ganzer Verein oder Gruppen", "NotifyIn.rudel_ids": "Gruppen, genau bei `audience: rudel`",
+    # Eigene Termine (service_events)
+    "local_start": "Beginn in Ortszeit (Europe/Berlin), ohne Zeitzone",
+    "rrule": "Wiederholung nach RFC 5545; ohne: ein Termin",
+    "until_local": "Letzter Tag der Serie; Pflicht, wenn `rrule` kein `COUNT` hat",
+    "visibility": "`club`: ganzer Verein (`events:write:club`), `rudel`: die Gruppen in `rudel_ids`",
+    "ServiceEvent.rudel_ids": "Gruppen, genau bei `visibility: rudel`; keine privaten",
+    "min_participants": "Mindestzahl, nur als Hinweis am Termin", "ServiceEvent.waitlist": "Warteliste, wenn voll",
+    "allow_maybe": "Antwort „vielleicht“ erlaubt",
+    "rsvp_deadline_min": "Anmeldeschluss in Minuten vor Beginn; `null`: wie im Verein",
+    "rsvp_opens": "Zusagen erst ab: `minutes_before` oder `days_before` mit `time`",
+    "minutes_before": "Minuten vor Beginn", "days_before": "Tage vor dem Termin", "time": "Uhrzeit dazu, Ortszeit",
+    "allow_decline_after_deadline": "Absagen auch nach Anmeldeschluss",
+    "participants_visibility": "Wer die Teilnehmerliste sieht: `all` oder `responsible`",
+    "color": "Farbe `#rrggbb`", "allow_guests": "Gäste erlaubt", "max_guests": "Gäste je Person",
+    "ServiceDate.local_start": "Neuer Beginn in Ortszeit, ohne Zeitzone",
+    "ServiceDate.responsible_ids": "Verantwortlich nur für diesen Termin", "ServiceDate.cancelled": "Fällt aus",
+    "reason": "Grund der Absage, genau bei `cancelled: true`", "occurrence_id": "Einzeltermin",
+    "DateResult.result": "Was geschah", "EventResult.result": "Was geschah",
+    "skipped_fields": "Von Hand geändert, deshalb nicht übernommen",
+    "unknown_people": "Aus `responsible_ids`, aber nicht eingetragen",
+    "OwnEvents.events": "Eigene Termine und Serien", "OwnDate.date": "Ursprünglicher Tag in der Serie",
+    "OwnDate.hand": "Von Hand geänderte Felder",
+    "state": "`active`, `withdrawn` (zurückgezogen) oder `removed_by_club`",
     # Anzeige-Bausteine
     "v": "Version des Schemas", "metrics": "Kennzahlen, groß dargestellt", "items": "Kurze Liste",
     "link": "Link unter dem Baustein", "button": "Knopf, siehe unten", "order": "Reihenfolge, kleinere zuerst",
@@ -339,7 +362,7 @@ def endpoint(rec: Recordings, name: str) -> str:
     if query:
         rows = []
         for p in query:
-            note = NOTES.get(f"{name}.{p['name']}") or NOTES[p["name"]]
+            note = NOTES.get(f"{name}.{p['name']}") or p.get("description") or NOTES[p["name"]]
             rows.append([f"`{p['name']}`", s.kind(p["schema"]), ". ".join([note, *s.limits(p["schema"])])])
         parts.append(table(["Eingabe in der Adresse", "Typ", "Bedeutung"], rows))
     if "requestBody" in op:

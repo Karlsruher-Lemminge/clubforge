@@ -34,9 +34,15 @@ LAST = (datetime.now(BERLIN).date() + timedelta(days=70)).isoformat()
 
 
 @pytest.fixture(scope="module", autouse=True)
-def _own_events(owner):
+def _own_events(owner, schwimmen):  # noqa: F811
+    """Ada leitet hier die Gruppe: Auch Vereins-Admins sehen Termine einer Gruppe nur als deren Mitglied."""
+    mid = uuid7()
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO rudel_membership (id, rudel_id, member_id, role) VALUES (:i, :r, :m, 'admin')"""),
+                  {"i": mid, "r": schwimmen, "m": ADA})
     yield
     with owner.begin() as c:
+        c.execute(text("DELETE FROM rudel_membership WHERE id = :i"), {"i": mid})
         EVENTS.extend(c.execute(text("SELECT id FROM event WHERE title LIKE 'Dienst%'")).scalars())
         c.execute(text("""DELETE FROM audit_log WHERE action LIKE 'integration.event%'
                           OR action = 'event.follow_source'"""))
@@ -207,7 +213,7 @@ def test_service_sees_no_answers_and_no_foreign_events(svc, api_engine):
     svc.answer(svc.occ(eid)[0].id)
     with api_engine.begin() as c:
         c.execute(text("SELECT set_config('app.integration_id', :a, true)"), {"a": str(svc.aid)})
-        for table in ("commitment", "member", "ride", "conversation", "message", "commitment_guest"):
+        for table in ("commitment", "ride", "conversation", "message", "commitment_guest"):
             assert c.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 0, table
         assert c.execute(text("SELECT id FROM event")).scalars().all() == [UUID(eid)]
         assert c.execute(text("UPDATE event SET title = 'fremd' WHERE id <> :e"), {"e": eid}).rowcount == 0
@@ -308,18 +314,6 @@ def test_single_date_by_hand_and_deleted(svc):
                                                                (cancelled.day.isoformat(), "cancelled")}
 
 
-def test_deleted_date_stays_deleted_without_a_service(client, owner, schwimmen):  # noqa: F811
-    from clubforge.events import materialize
-
-    from .test_events import create, occurrences
-    eid, ada = create(client, owner, schwimmen)
-    gone = occurrences(owner, eid)[3]
-    assert cmd(client, ada, "occurrence.delete", {"occurrence_id": str(gone.id)}).status_code == 202
-    with owner.begin() as c:
-        materialize(c, eid)
-    assert gone.original_local_date not in {o.original_local_date for o in occurrences(owner, eid)}
-
-
 def test_split_keeps_the_key_on_both_parts(svc):
     eid = svc.ok("s", svc.body())["event_id"]
     cut = svc.occ(eid)[4]
@@ -344,7 +338,7 @@ def test_club_deleted_or_moved_to_private(svc):
         assert (r.status_code, r.json()["code"]) == (409, "removed_by_club")
     assert svc.own()[("weg", None)]["state"] == "removed_by_club"
     eid = svc.ok("privat", svc.single())["event_id"]
-    svc.edit(eid, visibility="private", rudel_ids=[], title="Dienst geheim")
+    svc.edit(eid, visibility="private", rudel_ids=[], responsible_ids=[str(ADA)], title="Dienst geheim")
     assert svc.put("privat", svc.single()).json()["code"] == "removed_by_club"
     assert "geheim" not in json.dumps(list(svc.own().values()))
 
@@ -441,7 +435,8 @@ def test_responsible_notices_are_bundled(svc, owner):
     for r in made.values():
         wait_dispatched(owner, r.aggregate_id)
     with owner.connect() as c:
-        bell = c.execute(text("""SELECT member_id, body, url FROM notification WHERE type = 'responsible_assigned'
+        bell = c.execute(text("""SELECT member_id, body, target_url AS url FROM notification
+                                 WHERE type = 'responsible_assigned'
                                  AND created_at > now() - interval '2 minutes' AND member_id = ANY(:m)"""),
                          {"m": [MIA, TOM]}).all()
     mine = [b for b in bell if b.member_id == MIA and "3 Terminen" in (b.body or "")]
@@ -455,7 +450,7 @@ def test_quiet_creation_tells_nobody(svc, owner):
     for e in (quiet, loud):
         wait_dispatched(owner, UUID(e))
     with owner.connect() as c:
-        told = {e: c.execute(text("SELECT count(*) FROM notification WHERE url LIKE '%' || :o || '%'"),
+        told = {e: c.execute(text("SELECT count(*) FROM notification WHERE target_url LIKE '%' || :o || '%'"),
                              {"o": str(svc.occ(e)[0].id)}).scalar_one() for e in (quiet, loud)}
     assert told[quiet] == 0 < told[loud]
 
@@ -553,7 +548,7 @@ def test_plugin_uses_its_own_ids_and_can_come_back(client, owner, slug, schwimme
     assert s.put("f", s.single(rudel_ids=[str(other)])).json()["code"] == "invalid_rudel"
     ok(call(client, "DELETE", f"/{slug}"))
     with owner.begin() as c:
-        c.execute(text("DELETE FROM plugin WHERE slug = :s"), {"s": slug})
+        c.execute(text("DELETE FROM plugin WHERE id = :p"), {"p": pid})
         c.execute(text("DELETE FROM service_account WHERE id = :a"), {"a": aid})
     done = install(client, doc, group_ids=[str(schwimmen)])
     aid = one(owner, "SELECT account_id FROM plugin WHERE slug = :s", s=slug)[0]

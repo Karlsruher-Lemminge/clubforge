@@ -99,6 +99,8 @@ Integrationen** an: Name, Rechte und auf Wunsch die Beschränkung auf eine Grupp
 | `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; Webhooks zu Gruppen-Mitgliedschaften |
 | `news:read` | Webhook, dass eine Neuigkeit veröffentlicht wurde, ohne ihren Text |
 | `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden |
+| `events:write` | Eigene Termine in nicht privaten Gruppen anlegen und pflegen; Verantwortliche nur zusammen mit `members:read` |
+| `events:write:club` | Eigene Termine auch an den ganzen Verein richten; braucht `events:write` |
 | `ext:write:<namespace>` | Erweiterungsdaten im eigenen Namespace schreiben, lesen und löschen |
 
 <!-- Ende erzeugt -->

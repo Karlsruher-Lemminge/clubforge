@@ -24,6 +24,8 @@ SCHEMA = """
 ALTER TABLE event
   ADD COLUMN source_name text,
   ADD COLUMN hand text[] NOT NULL DEFAULT '{}';
+-- Das Event eines Dienstes hat niemand angelegt: Es gehört dem Verein
+ALTER TABLE event ALTER COLUMN created_by DROP NOT NULL;
 ALTER TABLE occurrence ADD COLUMN hand text[] NOT NULL DEFAULT '{}';
 ALTER TABLE service_account
   ADD COLUMN events_blocked_at timestamptz,
@@ -281,5 +283,7 @@ DROP TABLE responsible_pending, event_source_write, event_source;
     op.execute("""
 ALTER TABLE service_account DROP COLUMN events_blocked_at, DROP COLUMN events_released_until;
 ALTER TABLE occurrence DROP COLUMN hand;
+UPDATE event SET created_by = (SELECT id FROM member ORDER BY created_at, id LIMIT 1) WHERE created_by IS NULL;
+ALTER TABLE event ALTER COLUMN created_by SET NOT NULL;
 ALTER TABLE event DROP COLUMN source_name, DROP COLUMN hand;
 """)
