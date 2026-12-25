@@ -968,6 +968,15 @@ def s3(client):
     return Client(timeout=10)
 
 
+def wait_gone(s3, keys: list[str], timeout: float = 15) -> None:
+    """Räumt der Worker des Stacks dieselbe Datei gerade weg, überspringt `purge_files` sie (SKIP LOCKED) und kehrt
+    zurück, bevor die Objekte weg sind."""
+    end = time.time() + timeout
+    while left := [k for k in keys if s3.exists(k)]:
+        assert time.time() < end, f"nach {timeout:.0f} s noch in S3: {left}"
+        time.sleep(0.2)
+
+
 def upload(client, who: UUID | None, data: bytes, name: str, purpose: str = "attachment", **params):
     h = {"Authorization": f"Bearer {token_for(who)}"} if who else {}
     r = client.post("/api/v1/files", params={"name": name, "purpose": purpose, **params}, content=data, headers=h)
@@ -1041,9 +1050,8 @@ def test_purge_removes_objects(client, owner, rudel, s3):
     with owner.begin() as c:
         c.execute(text("UPDATE file SET created_at = now() - interval '8 days' WHERE id = :f"), {"f": orphan})
     files.purge_files()  # der Worker des Stacks kann schneller sein: geprüft wird nur das Ergebnis
-    assert one(owner, "SELECT count(*) AS n FROM file WHERE id = ANY(:f)", f=[fid, orphan]).n == 0
-    for key in (files.object_key(fid, "full"), files.object_key(fid, "preview"), files.object_key(orphan, "full")):
-        assert not s3.exists(key), key
+    wait_gone(s3, [files.object_key(fid, "full"), files.object_key(fid, "preview"), files.object_key(orphan, "full")])
+    wait_for(owner, "SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM file WHERE id = ANY(:f))", f=[fid, orphan])
 
 
 def test_original_is_download_only(client, owner, rudel, s3):
@@ -1107,7 +1115,7 @@ def test_original_goes_with_the_image(client, owner, rudel, s3, reporter, way):
         files.purge_files(datetime.now(UTC) + timedelta(days=31), only=[fid])
     else:
         files.purge_files(only=[fid])  # oder der Worker des Stacks war schneller
-    assert not any(s3.exists(k) for k in keys)
+    wait_gone(s3, keys)
 
 
 @pytest.mark.parametrize("kind", ["news_post", "occurrence"])
@@ -1131,7 +1139,7 @@ def test_original_at_news_and_events(client, owner, rudel, s3, kind):
             c.execute(text("UPDATE event SET deleted_at = now() WHERE id = :e"), {"e": eid})
     assert file_url(client, TOM, aid, download="true").status_code == 404
     files.purge_files(datetime.now(UTC) + timedelta(days=31), only=[fid])
-    assert not any(s3.exists(files.object_key(fid, v)) for v in ("full", "preview", "original"))
+    wait_gone(s3, [files.object_key(fid, v) for v in ("full", "preview", "original")])
 
 
 @pytest.fixture

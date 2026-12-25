@@ -26,6 +26,7 @@ from clubforge.storage import Client
 from clubforge.zitadel import Zitadel, ZitadelError, ZitadelMissing
 
 from .conftest import PERSONAS, token_for
+from .test_attachments import wait_gone
 from .test_attendance import lock, race
 from .test_chats import cmd, code, ok, one, wait_dispatched
 
@@ -430,7 +431,7 @@ def test_anonymize_with_erase_request_removes_original_images(owner, monkeypatch
         lifecycle.anonymize_member(c, mid)
     assert q(owner, "SELECT count(*) FROM attachment WHERE id = :a", a=aid)[0][0] == 0
     files.purge_files(only=[fid])  # oder der Worker des Stacks war schneller
-    assert not any(s3.exists(files.object_key(fid, v)) for v in ("full", "original", "preview"))
+    wait_gone(s3, [files.object_key(fid, v) for v in ("full", "original", "preview")])
 
 
 def test_anonymize_with_erase_request_removes_poll_texts(owner, monkeypatch):
