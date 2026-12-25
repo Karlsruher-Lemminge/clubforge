@@ -103,9 +103,10 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
+| 422 | `invalid_input` | – |
 | 422 | `invalid_owner` | „Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt“, „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“ |
-| 422 | `invalid_record` | „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Namespace, Typ oder Schlüssel ungültig“, „Der Datensatz passt nicht zur Sammlung“ |
+| 422 | `invalid_record` | „Der Datensatz ist kein gültiges JSON“, „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Der Baustein passt nicht zu seinem Schema“, „Namespace, Typ oder Schlüssel ungültig“, „Die Daten sind zu groß“, „Der Datensatz passt nicht zur Sammlung“ |
 | 422 | `invalid_rudel` | „Gruppe unbekannt oder für dieses Dienstkonto nicht erlaubt“ |
 | 422 | `namespace_full` | „Höchstens … Zeilen und … MB je Namespace“ |
 | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |
@@ -116,7 +117,13 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 429 | `rate_limited` | „Höchstens … Anfragen pro Minute“ |
 <!-- Ende erzeugt -->
 
-Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt `422` ohne `code`; dann ist `detail` eine Liste mit Feld und Grund. Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
+Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt `422 invalid_input`. Dort und bei `invalid_record` nennt `issues` meist die Stellen, höchstens 20:
+
+```json
+{ "status": 422, "code": "invalid_record", "detail": "Der Baustein passt nicht zu seinem Schema", "issues": [{ "path": "/title", "message": "Dieses Feld ist Pflicht" }] }
+```
+
+Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
 
 ## Knöpfe in Karten
 

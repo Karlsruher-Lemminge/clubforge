@@ -851,6 +851,11 @@
       },
       {
         "status": 422,
+        "code": "invalid_input",
+        "texts": []
+      },
+      {
+        "status": 422,
         "code": "invalid_owner",
         "texts": [
           "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt",
@@ -869,9 +874,12 @@
         "status": 422,
         "code": "invalid_record",
         "texts": [
+          "Der Datensatz ist kein gültiges JSON",
           "Unbekannter Anzeige-Baustein …",
           "… passt nicht zu Besitzer …",
+          "Der Baustein passt nicht zu seinem Schema",
           "Namespace, Typ oder Schlüssel ungültig",
+          "Die Daten sind zu groß",
           "Der Datensatz passt nicht zur Sammlung"
         ]
       },

@@ -45,20 +45,22 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, FastAPI, Header, Query, Response
+from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 from sqlalchemy import Connection, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 
 from . import audit, authz, club_config, webhooks
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
-from .errors import Problem, problem_handler, say, say_group
+from .errors import Problem, issues, problem_handler, readable, say, say_group
 from .ids import stable, uuid7
 from .outbox import emit
 from .plugins import records, registry
+from .plugins.record_schema import json_bytes
 from .plugins.records import CollectionId, RecordId
 from .terms import fmt
 
@@ -180,6 +182,8 @@ UI_SCHEMAS: dict[str, type[BaseModel]] = {"ui.card": UiBlock, "ui.section": UiBl
 
 def validate_record(type_: str, owner_type: str, data: dict) -> dict:
     """Anzeige-Bausteine gegen ihr Schema prüfen (unbekannte Felder abgelehnt); andere Typen nur in der Größe."""
+    if json_bytes(data) is None:  # NaN und halbe Unicode-Zeichen
+        raise Problem(422, "invalid_record", "Der Datensatz ist kein gültiges JSON")
     if type_.startswith("ui.") and type_ not in UI_SCHEMAS:
         raise Problem(422, "invalid_record",
                       say("detail.unknown_block", "Unbekannter Anzeige-Baustein {type}", type=type_))
@@ -191,7 +195,8 @@ def validate_record(type_: str, owner_type: str, data: dict) -> dict:
         try:
             return UI_SCHEMAS[type_].model_validate(data).model_dump(exclude_none=True, exclude_defaults=False)
         except ValidationError as e:
-            raise Problem(422, "invalid_record", str(e.errors(include_url=False))[:500]) from None
+            raise Problem(422, "invalid_record", "Der Baustein passt nicht zu seinem Schema",
+                          issues=issues(list(e.errors(include_url=False)))) from None
     return data
 
 
@@ -272,6 +277,14 @@ api = FastAPI(title="Clubforge Integrations-API", version="1", docs_url="/docs",
               description="Schnittstelle für Integrationen von außen (SPEC-plattform § 4.4). Siehe "
                           "docs/api/integration.md.", dependencies=[Depends(require_module)])
 api.add_exception_handler(Problem, problem_handler)
+
+
+@api.exception_handler(RequestValidationError)
+async def _invalid_input(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Wie in der Haupt-API, dazu die Stellen: Hier liest ein Programm mit, das den Fehler finden muss."""
+    errors = list(exc.errors())
+    return await problem_handler(request, Problem(422, "invalid_input", readable(errors),
+                                                  issues=issues(errors, skip=1)))
 
 
 async def _rate_limited(_, exc: Exception) -> JSONResponse:
@@ -463,8 +476,10 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
                         RETURNING id, namespace, type, key, owner_type, owner_id, data, updated_at"""),
                 {"id": rid, "a": i.account_id, "ns": namespace, "ty": type_, "k": key, "t": body.owner_type,
                  "o": body.owner_id, "d": webhooks.dumps(data)}).mappings().one()
-        except IntegrityError as e:
-            raise Problem(422, "invalid_record", str(e.orig).splitlines()[0][:200]) from None
+        except IntegrityError:  # alles andere ist oben geprüft, es bleibt der CHECK auf die Größe
+            raise Problem(422, "invalid_record", "Die Daten sind zu groß") from None
+        except DataError:  # NUL im Schlüssel oder in den Daten
+            raise Problem(422, "invalid_record", "Der Datensatz ist kein gültiges JSON") from None
         audit.write(conn, None, "integration.ext.put", "extension_record", rid,
                     after={"account_id": i.account_id, "namespace": namespace, "type": type_, "key": key,
                            "owner_type": body.owner_type, "owner_id": body.owner_id}, note=i.label)

@@ -295,6 +295,56 @@ def test_record_validation_and_limits(client, owner):
         c.execute(text("DELETE FROM extension_record WHERE namespace = :ns AND key LIKE 'voll-%'"), {"ns": NS})
 
 
+def test_malformed_requests_are_problems(client):
+    """Jeder Fehler hat `code`, einen Satz und die Stellen; nie die Liste von FastAPI oder Python-Text"""
+    _, token = account(client, ["events:read", "notify:send", f"ext:write:{NS}"])
+    path = f"/ext/{NS}/ui.card/form"
+
+    def wrong(method: str, path: str, code: str, places: dict[str, str], lang: str = "de", **kw) -> str:
+        r = client.request(method, f"/api/v1/integration{path}",
+                           headers={"Authorization": f"Bearer {token}", "Accept-Language": lang,
+                                    "Content-Type": "application/json"}, **kw)
+        out = r.json()
+        assert (r.status_code, out.get("code")) == (422, code), out
+        assert r.headers["content-type"] == "application/problem+json"
+        assert {i["path"]: i["message"] for i in out["issues"]} == places
+        assert isinstance(out["detail"], str) and not any(c in out["detail"] for c in "[{'")
+        return out["detail"]
+
+    assert wrong("PUT", path, "invalid_input", {"/data": "Dieses Feld ist Pflicht"}, json={"owner_type": "club"}) \
+        == "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben."
+    assert "Please" in wrong("PUT", path, "invalid_input", {"/data": "This field is required"}, "en",
+                             json={"owner_type": "club"})
+    wrong("PUT", path, "invalid_input", {"/owner_type": "Der Wert steht nicht zur Auswahl",
+                                         "/fremd": "Dieses Feld gibt es nicht"},
+          json={"owner_type": "verein", "data": {}, "fremd": 1})
+    rule = "owner_id genau dann, wenn owner_type nicht club ist"
+    assert wrong("PUT", path, "invalid_input", {"": rule}, json={"owner_type": "member", "data": {}}) == rule
+    wrong("PUT", path, "invalid_input", {"": "Kein gültiges JSON"}, content=b"{")
+    wrong("GET", f"/ext/{NS}?limit=x", "invalid_input", {"/limit": "Hier fehlt eine ganze Zahl"})
+    wrong("GET", "/events?from=morgen", "invalid_input", {"/from": "Der Text hat nicht das verlangte Format"})
+    wrong("POST", "/notify", "invalid_input", {"/title": "Dieses Feld ist Pflicht"}, json={"audience": "club"})
+
+    block = "Der Baustein passt nicht zu seinem Schema"
+    assert wrong("PUT", path, "invalid_record", {"/title": "Dieses Feld ist Pflicht"},
+                 json={"owner_type": "club", "data": {"v": 1}}) == block
+    bad = card(link={"label": "x", "url": "http://example.org"}, unknown=1, metrics=[{"label": "a"}])
+    wrong("PUT", path, "invalid_record", {"/link": "nur https-Links", "/unknown": "Dieses Feld gibt es nicht",
+                                          "/metrics/0/value": "Dieses Feld ist Pflicht"},
+          json={"owner_type": "club", "data": bad})
+    many = put(client, token, "form", data=card(**{f"x{i}": 1 for i in range(100)})).json()
+    assert len(many["issues"]) == 20
+    # was erst die Datenbank merkt
+    r = put(client, token, "gross", type_="daten", data={"text": "x" * 17000})
+    assert (r.status_code, r.json()["code"], r.json()["detail"]) == (422, "invalid_record", "Die Daten sind zu groß")
+    for raw in (rb'"a\u0000b"', rb'"\ud800"', b"NaN"):
+        r = client.put(f"/api/v1/integration/ext/{NS}/daten/zeichen",
+                       headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                       content=b'{"owner_type": "club", "data": {"text": ' + raw + b"}}")
+        assert (r.status_code, r.headers["content-type"]) == (422, "application/problem+json"), (raw, r.text)
+        assert r.json()["code"] == "invalid_record"
+
+
 def test_rudel_restriction(client, owner):
     schwimmen, kasse = stable("rudel", "schwimmen"), stable("rudel", "kasse")
     _, token = account(client, [f"ext:write:{NS}", "events:read", "notify:send"], rudel_id=schwimmen)

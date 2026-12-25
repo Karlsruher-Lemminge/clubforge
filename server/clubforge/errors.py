@@ -90,6 +90,36 @@ def readable(errors: list[dict], locale: str | None = None) -> str:
     return t(loc, "errors.readable", _READABLE)
 
 
+_KINDS = {
+    "missing": "Dieses Feld ist Pflicht", "extra_forbidden": "Dieses Feld gibt es nicht",
+    "json_invalid": "Kein gültiges JSON", "literal_error": "Der Wert steht nicht zur Auswahl",
+    "string_type": "Hier fehlt ein Text", "list_type": "Hier fehlt eine Liste",
+    **dict.fromkeys(("string_too_short", "string_too_long"), "Der Text ist zu kurz oder zu lang"),
+    **dict.fromkeys(("too_short", "too_long"), "Die Liste hat zu wenige oder zu viele Einträge"),
+    **dict.fromkeys(("dict_type", "model_type", "model_attributes_type"), "Hier fehlt ein Objekt"),
+    **dict.fromkeys(("int_type", "int_parsing", "int_from_float"), "Hier fehlt eine ganze Zahl"),
+    **dict.fromkeys(("greater_than", "greater_than_equal", "less_than", "less_than_equal"),
+                    "Die Zahl liegt außerhalb des erlaubten Bereichs"),
+    **dict.fromkeys(("string_pattern_mismatch", "uuid_parsing", "uuid_type", "datetime_type", "datetime_parsing",
+                     "datetime_from_date_parsing", "datetime_object_invalid"),
+                    "Der Text hat nicht das verlangte Format"),
+}
+
+
+def issues(errors: list[dict], skip: int = 0) -> list[dict]:
+    """Pydantic-Fehler wie `issues` eines Datensatzes: Stelle als Pfad und ein fester Satz. `skip` lässt Teile des
+    Pfads weg, die nur FastAPI kennt (`body`, `query`)."""
+    out = []
+    for x in errors[:20]:
+        kind = x.get("type", "")
+        # der Name kommt aus der Eingabe, deshalb nur gekürzt zurückgeben; bei kaputtem JSON steht dort nur die Stelle
+        at = [] if kind == "json_invalid" else [str(p)[:60] for p in x["loc"][skip:]]
+        text = x["msg"].removeprefix("Value error, ") if kind == "value_error" else \
+            _KINDS.get(kind, "Der Wert passt nicht")
+        out.append({"path": "".join(f"/{p}" for p in at), "message": phrase(text)})
+    return out
+
+
 async def problem_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, Problem)
     token = push_locale(request_locale(request))

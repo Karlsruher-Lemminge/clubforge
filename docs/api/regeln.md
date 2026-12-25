@@ -43,10 +43,8 @@ Antwort `404`:
 - **`code`** ist für Programme: stabil und in jeder Sprache gleich. Prüfe ihn, nicht den Satz.
 - **`detail`** ist für Menschen. Zeige ihn an, werte ihn nicht aus. Er kann sich jederzeit ändern.
 - Manche Fehler tragen weitere Felder, `missing_right` etwa `right`.
-
-**Ausnahme in der Integrations-API:** Passt schon der Aufbau der Anfrage nicht (Pflichtfeld fehlt, falscher Typ, unbekanntes
-Feld), antwortet sie mit `422` und einer Liste in `detail`, ohne `code`. Ein Beispiel steht bei
-[Fehler der Integrations-API](integration.md#fehler).
+- Die Integrations-API nennt bei falsch aufgebauten Anfragen in `issues` jede Stelle, siehe
+  [dort](integration.md#fehler).
 
 ### Codes der persönlichen API und des MCP-Servers
 

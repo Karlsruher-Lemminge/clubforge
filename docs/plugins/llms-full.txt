@@ -570,8 +570,8 @@ Fang mit dem Formular an, wenn du unsicher bist.
 
 ## Was du für alle Wege brauchst
 
-- **Einen Testverein**, also ein clubforge, in dem du **Vereins-Admin** bist, auf dem Stand dieses Repos. Noch keiner da? Den startest du mit Docker auf
-  deinem Rechner, siehe [README des Projekts](../../README.md). Probiere Plugins nicht zuerst im echten Verein aus.
+- **Einen Testverein**, also ein clubforge, in dem du **Vereins-Admin** bist. Noch keiner da? Frag, wer clubforge bei euch betreibt, nach einer Testinstanz.
+  Probiere Plugins nicht zuerst im echten Verein aus.
 - **Einen Browser.** Seiten von Plugins öffnen sich heute nur im Browser, nicht in der Handy- und Desktop-App.
 - **Dieses Repo** auf deinem Rechner und **Python 3.9** oder neuer (für den Dienst 3.10).
 - Ein **zweites Konto** ohne Admin-Rechte, damit du siehst, was Mitglieder sehen.
@@ -2868,7 +2868,6 @@ curl -X PUT -H "Authorization: Bearer $CLUBFORGE_TOKEN" -H "Content-Type: applic
 - `owner_id` fehlt genau bei `club`. Bei `member` ist es die Kennung.
 - Hat der Admin das Plugin auf Gruppen beschränkt, geht `club` nicht (`invalid_owner`).
 - Der Name einer Sammlung ist als `type` gesperrt (`use_records`).
-- `GET /ext/{namespace}` listet, was du geschrieben hast, auf Wunsch nur einen `type`. Steht in der Antwort ein `next_cursor`, geht es mit `cursor=<next_cursor>` weiter.
 
 ## Datensätze einer Sammlung
 
@@ -3079,9 +3078,10 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
+| 422 | `invalid_input` | – |
 | 422 | `invalid_owner` | „Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt“, „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“ |
-| 422 | `invalid_record` | „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Namespace, Typ oder Schlüssel ungültig“, „Der Datensatz passt nicht zur Sammlung“ |
+| 422 | `invalid_record` | „Der Datensatz ist kein gültiges JSON“, „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Der Baustein passt nicht zu seinem Schema“, „Namespace, Typ oder Schlüssel ungültig“, „Die Daten sind zu groß“, „Der Datensatz passt nicht zur Sammlung“ |
 | 422 | `invalid_rudel` | „Gruppe unbekannt oder für dieses Dienstkonto nicht erlaubt“ |
 | 422 | `namespace_full` | „Höchstens … Zeilen und … MB je Namespace“ |
 | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |
@@ -4056,12 +4056,15 @@ unter **Verwaltung › Module** das Modul **Integrationen** ein.
 
 ## Vor dem Hochladen
 
-Ein Plugin ist fremder Code. Kläre drei Fragen:
+Für ein Plugin, seine Pflege, Sicherheit und den Datenschutz sind die **Autor:innen und euer Verein** verantwortlich, nicht clubforge. Meist schreiben es ein paar Leute aus dem
+eigenen Verein, und wer es freigibt, kennt sie oder gehört selbst dazu. Kläre vorher:
 
-1. **Von wem ist es?** Den Namen des Herausgebers trägt der Autor selbst ein, clubforge prüft ihn nicht. Nimm die Datei nur aus einer Quelle, der du vertraust.
+1. **Wer pflegt es?** Wer behebt Fehler, und wer übernimmt Code, Server und Zugänge, wenn jemand aufhört? Findet sich niemand mehr, schaltet das Plugin ab.
 2. **Läuft ein Dienst außerhalb?** Dann verlassen Daten euren Server. Wer betreibt ihn, wo, und braucht ihr einen Vertrag dafür? Siehe
    [Datenschutz](datenschutz.md).
 3. **Gibt es einen Testverein?** Probiere es dort zuerst.
+
+Kommt ein Plugin ausnahmsweise von außerhalb: Den Namen des Herausgebers trägt der Autor selbst ein, clubforge prüft ihn nicht. Nimm die Datei nur aus einer Quelle, der du vertraust.
 
 ## Hochladen und freigeben
 
@@ -4127,6 +4130,9 @@ Lade die neue Fassung genauso hoch wie die erste.
 - **Darf sie nicht mehr als vorher,** ist sie sofort aktiv.
 - **Darf sie mehr,** steht am Plugin **Freigabe nötig** und darunter, was neu ist. Die bisherige Fassung läuft weiter, bis du **Freigeben und aktivieren** wählst. Mit
   **Nicht übernehmen** und **Wartende Fassung verwerfen** bleibt alles beim Alten.
+- **Adresse des Dienstes:** Hast du sie geändert, bleibt deine beim Update. Nennt das neue Manifest eine andere als das bisherige, fragt die Freigabe.
+- **Kein Dienst mehr:** Der bisherige bekommt noch offene Löschhinweise, danach keine Ereignisse mehr. Seine Daten behält er; bitte den Betreiber, sie zu löschen. Kommt vorher wieder
+  ein Dienst unter derselben Adresse, erhält er die Hinweise noch. Unter einer anderen zeigt die Verwaltung sie als gescheitert.
 
 ## Zurückdrehen
 
@@ -4143,10 +4149,12 @@ Unter **Dienst**:
 | **Neues Webhook-Geheimnis** | das alte gilt sofort nicht mehr; Ereignisse kommen verspätet, bis das neue eingetragen ist | wie oben |
 | **Ereignisse wieder senden** | nimmt die Zustellung wieder auf | erscheint nach 20 Fehlversuchen in Folge. Erst den Dienst reparieren |
 
+Das Dienstkonto eines Plugins steht auch unter **Integrationen**, ändern lässt es sich aber nur hier beim Plugin.
+
 ## Abschalten
 
 **Abschalten** hält das Plugin sofort an, Daten und Einstellungen bleiben. **Einschalten** macht weiter. Bei einem Plugin, das niemanden erkennt, gilt ein bereits ausgegebener
-Zugang beim Dienst noch bis zu zwei Stunden. Löschhinweise bekommt der Dienst auch, solange das Plugin abgeschaltet ist.
+Zugang beim Dienst noch bis zu zwei Stunden. Die App blendet Karten des Plugins aus; wer dort noch einen Knopf erwischt, bekommt eine Ablehnung (`409 plugin_disabled`). Löschhinweise bekommt der Dienst auch, solange das Plugin abgeschaltet ist.
 
 ## Entfernen
 
@@ -4224,6 +4232,9 @@ Datei: docs/plugins/datenschutz.md
 
 Was ein Plugin über Mitglieder erfährt, wer wofür zuständig ist und wie Daten wieder verschwinden. Das ist eine technische Beschreibung und **keine Rechtsberatung**. Was clubforge selbst
 speichert, steht unter [Datenschutz im Betrieb](../betrieb/datenschutz.md).
+
+**Verantwortlich für ein Plugin sind seine Autor:innen und euer Verein**, nicht clubforge. Das gilt auch, wenn ein paar Leute aus dem Verein es für euch schreiben. Legt fest, wer Fragen und
+Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 
 ## Drei Wege, auf denen Daten fließen
 

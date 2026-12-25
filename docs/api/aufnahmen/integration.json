@@ -262,7 +262,13 @@
       "title": "invalid_record",
       "status": 422,
       "code": "invalid_record",
-      "detail": "[{'type': 'missing', 'loc': ('title',), 'msg': 'Field required', 'input': {'v': 1}}]"
+      "detail": "Der Baustein passt nicht zu seinem Schema",
+      "issues": [
+        {
+          "path": "/title",
+          "message": "Dieses Feld ist Pflicht"
+        }
+      ]
     }
   },
   "PUT /ext/{namespace}/{type}/{key}#form": {
@@ -278,17 +284,15 @@
     },
     "status": 422,
     "response": {
-      "detail": [
+      "type": "about:blank#invalid_input",
+      "title": "invalid_input",
+      "status": 422,
+      "code": "invalid_input",
+      "detail": "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben.",
+      "issues": [
         {
-          "type": "missing",
-          "loc": [
-            "body",
-            "data"
-          ],
-          "msg": "Field required",
-          "input": {
-            "owner_type": "club"
-          }
+          "path": "/data",
+          "message": "Dieses Feld ist Pflicht"
         }
       ]
     }

@@ -462,7 +462,13 @@ Antwort `422`:
   "title": "invalid_record",
   "status": 422,
   "code": "invalid_record",
-  "detail": "[{'type': 'missing', 'loc': ('title',), 'msg': 'Field required', 'input': {'v': 1}}]"
+  "detail": "Der Baustein passt nicht zu seinem Schema",
+  "issues": [
+    {
+      "path": "/title",
+      "message": "Dieses Feld ist Pflicht"
+    }
+  ]
 }
 ```
 
@@ -482,17 +488,15 @@ Antwort `422`:
 
 ```json
 {
-  "detail": [
+  "type": "about:blank#invalid_input",
+  "title": "invalid_input",
+  "status": 422,
+  "code": "invalid_input",
+  "detail": "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben.",
+  "issues": [
     {
-      "type": "missing",
-      "loc": [
-        "body",
-        "data"
-      ],
-      "msg": "Field required",
-      "input": {
-        "owner_type": "club"
-      }
+      "path": "/data",
+      "message": "Dieses Feld ist Pflicht"
     }
   ]
 }
@@ -731,13 +735,14 @@ Dublette kommt `200` mit der ID der ersten Nachricht. An den ganzen Verein (`aud
 | 403 | `namespace_taken` | Der Namespace gehört einem anderen Konto |
 | 403 | `forbidden` | Ein beschränktes Konto wollte nicht nur seine Gruppe benachrichtigen |
 | 404 | `not_found` | Das Modul **Integrationen** ist aus |
+| 422 | `invalid_input` | Ein Feld fehlt, ist unbekannt oder hat den falschen Typ; `issues` nennt die Stellen |
 | 422 | `invalid_query` | `from` oder `to` ohne Zeitzone, verdreht oder zu weit auseinander |
 | 422 | `invalid_record`, `invalid_owner` | Daten passen nicht zum Schema oder sind zu groß; der Besitzer passt nicht oder ist nicht erreichbar |
 | 422 | `too_many_records`, `namespace_full` | Zu viele Einträge am Besitzer oder im Namespace |
 | 422 | `invalid_rudel` | Unbekannte oder private Gruppe |
 | 429 | `rate_limited`, `notify_limit` | Zu viele Anfragen oder Benachrichtigungen; `Retry-After` abwarten |
 
-So sieht ein Fehler aus, wenn schon der **Aufbau der Anfrage** falsch ist. Er hat keinen `code`:
+Passt der Aufbau der Anfrage oder eines Bausteins nicht, nennt `issues` jede Stelle, höchstens 20:
 
 <!-- erzeugt: aufnahme integration PUT /ext/{namespace}/{type}/{key}#form -->
 
@@ -755,17 +760,15 @@ Antwort `422`:
 
 ```json
 {
-  "detail": [
+  "type": "about:blank#invalid_input",
+  "title": "invalid_input",
+  "status": 422,
+  "code": "invalid_input",
+  "detail": "Eine Angabe fehlt oder passt nicht. Bitte prüfe die Eingaben.",
+  "issues": [
     {
-      "type": "missing",
-      "loc": [
-        "body",
-        "data"
-      ],
-      "msg": "Field required",
-      "input": {
-        "owner_type": "club"
-      }
+      "path": "/data",
+      "message": "Dieses Feld ist Pflicht"
     }
   ]
 }
@@ -773,8 +776,8 @@ Antwort `422`:
 
 <!-- Ende erzeugt -->
 
-Prüfe in einem Programm also zuerst den Status und nimm `code` nur, wenn er da ist. Bei `invalid_record` steht in `detail` der Befund
-der Prüfung in technischer Form, wie im Beispiel oben; er ist zum Suchen des Fehlers gedacht, nicht zum Anzeigen.
+`path` ist die Stelle in der Eingabe, bei `invalid_record` innerhalb von `data`; leer heißt: das Ganze. `message` ist wie `detail` für
+Menschen und folgt der Sprache. Prüfe im Programm nur `code` und `path`.
 
 ## Grenzen
 
