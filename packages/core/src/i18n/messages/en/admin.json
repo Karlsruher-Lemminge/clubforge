@@ -1031,7 +1031,7 @@
     "kindHelp": {
       "none": "{members} are added only through admin (an invitation or by the operators).",
       "csv": "The file lists all {members}. Anyone missing is deactivated; more than 5% only after you confirm.",
-      "easy": "Hourly sync with easyVerein. The server renews the token itself before it expires."
+      "easy": "Regular sync with easyVerein. The server renews the token itself before it expires."
     },
     "token": "API token",
     "tokenKeep": "Stored since {when}; leave empty to keep it.",

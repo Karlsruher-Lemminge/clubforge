@@ -3,7 +3,7 @@
 Nur Vereins-Admins, nur online über REST (wie die Meldungs-Warteschlange): Die Daten enthalten Namen und Adressen aller
 Mitglieder und gehen nie an Geräte. Die API legt Läufe nur an; ausgeführt werden sie im Worker (member_sync), der die
 Rechte für Sitzungen, Push-Abos und iCal-Tokens hat. Schutz: Ohne Probelauf mit der aktuellen Konfiguration kein
-stündlicher Abgleich; ein CSV wird nur übernommen, wenn genau diese Datei vorher als Probelauf lief.
+regelmäßiger Abgleich; ein CSV wird nur übernommen, wenn genau diese Datei vorher als Probelauf lief.
 """
 
 from typing import Literal

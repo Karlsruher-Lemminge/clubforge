@@ -1031,7 +1031,7 @@
     "kindHelp": {
       "none": "{members} kommen nur über die Verwaltung (Einladung oder durch die Technik).",
       "csv": "Die Datei enthält alle {members}. Wer fehlt, wird deaktiviert; mehr als 5 % nur nach Bestätigung.",
-      "easy": "Stündlicher Abgleich mit easyVerein. Das Token erneuert der Server selbst, bevor es abläuft."
+      "easy": "Regelmäßiger Abgleich mit easyVerein. Das Token erneuert der Server selbst, bevor es abläuft."
     },
     "token": "API-Token",
     "tokenKeep": "Gespeichert seit {when}; leer lassen, um es zu behalten.",
