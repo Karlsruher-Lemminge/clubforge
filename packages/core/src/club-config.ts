@@ -50,13 +50,13 @@ export type AllTerms = Record<TermKey, GroupTerms>;
 
 // ---------------------------------------------------------------- Module
 
-export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'attendance' | 'videos' | 'personal_api';
+export type ModuleKey = 'rides' | 'polls' | 'news' | 'attachments' | 'guests' | 'direct_messages' | 'directory' | 'ical' | 'integrations' | 'gcal' | 'link_previews' | 'attendance' | 'videos' | 'personal_api' | 'apps';
 /** Reihenfolge der Verwaltung; Name und Erklärung `admin.modules.item.<key>.label|help` im Katalog. */
 export const MODULES: { key: ModuleKey }[] = (
-  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance', 'videos', 'personal_api'] as const
+  ['rides', 'polls', 'news', 'attachments', 'guests', 'direct_messages', 'directory', 'ical', 'integrations', 'gcal', 'link_previews', 'attendance', 'videos', 'personal_api', 'apps'] as const
 ).map((key) => ({ key }));
 /** Standardmäßig aus, bis ein Admin sie einschaltet (wie `club_config.DEFAULT_OFF` auf dem Server). */
-export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance', 'videos', 'personal_api'];
+export const DEFAULT_OFF: ModuleKey[] = ['integrations', 'gcal', 'attendance', 'videos', 'personal_api', 'apps'];
 export const MODULE_KEYS = MODULES.map((m) => m.key);
 export type Modules = Record<ModuleKey, boolean>;
 

@@ -1,4 +1,5 @@
 export * from './access';
+export * from './apps';
 export * from './attachments';
 export * from './attendance';
 export * from './auth-flow';

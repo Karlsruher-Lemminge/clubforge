@@ -54,8 +54,8 @@ export default function AdminStructure() {
   const [inUse, setInUse] = useState<{ id: string; names: string[] } | null>(null);
   const editRole = (r: Role | null) => (setInUse(null), setRoleEdit(r));
   const askDelete = async (id: string) => {
-    const r = await a.wrap(() => auth.apiGet<{ plugins: { name: ManifestText }[]; personal: string[] }>(`/api/v1/admin/club-roles/${id}/access`));
-    if (r) setInUse({ id, names: [...r.plugins.map((p) => manifestText(p.name, locale)), ...r.personal.map((x) => tr(`admin.access.target.${x.replace('personal:', '')}`))] });
+    const r = await a.wrap(() => auth.apiGet<{ plugins: { name: ManifestText }[]; personal: string[]; apps: string[] }>(`/api/v1/admin/club-roles/${id}/access`));
+    if (r) setInUse({ id, names: [...r.plugins.map((p) => manifestText(p.name, locale)), ...r.apps, ...r.personal.map((x) => tr(`admin.access.target.${x.replace('personal:', '')}`))] });
   };
 
   const move = (i: number, d: -1 | 1) => {

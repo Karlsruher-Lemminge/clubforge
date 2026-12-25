@@ -15,7 +15,7 @@ import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useSession } from '../session';
 import { FAMILY, FS } from './fonts';
-import { CalendarDays, Contact, FileText, Flag, History, type IconType, KeyRound, MapPin, Plug, Search, Settings, Shield, Trash2, TriangleAlert, Users, Wrench } from './icons';
+import { AppWindow, CalendarDays, Contact, FileText, Flag, History, type IconType, KeyRound, MapPin, Plug, Search, Settings, Shield, Trash2, TriangleAlert, Users, Wrench } from './icons';
 import { DetailScreen, EmptyState, Text } from './kit';
 import { accentText, focusRing, RADIUS, useTheme } from './theme';
 
@@ -112,6 +112,7 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
   const integrations = useModule('integrations');
   const gcal = useModule('gcal');
   const programs = useModule('personal_api');
+  const apps = useModule('apps');
   const events = terms.event.other;
   return [
     {
@@ -161,6 +162,7 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
             ]
           : []),
         ...(programs ? [{ href: '/admin/programme', testID: 'admin-programs', icon: KeyRound, label: tr('personal.title'), help: tr('personal.admin.sub') }] : []),
+        ...(apps ? [{ href: '/admin/apps', testID: 'admin-apps', icon: AppWindow, label: tr('apps.title'), help: tr('apps.admin.sub') }] : []),
         ...(gcal ? [{ href: '/admin/google-kalender', testID: 'admin-gcal', icon: CalendarDays, label: tr('admin.home.gcal'), help: tr('admin.home.gcalSub', { events }) }] : []),
         { href: '/admin/fehlerberichte', testID: 'admin-problem-reports', icon: TriangleAlert, label: tr('diag.admin.title'), help: tr('diag.admin.help') },
         { href: '/admin/system', testID: 'admin-system', icon: Settings, label: tr('diag.system.title'), help: tr('diag.system.help') },

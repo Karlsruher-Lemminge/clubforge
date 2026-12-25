@@ -106,7 +106,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'too_many_routes', 'unauthenticated', 'unknown_command', 'unreachable', 'unsupported_schema', 'unsupported_type', 'upload_aborted', 'upload_busy',
   'upload_quota', 'value_missing', 'video_not_ready', 'video_too_large', 'wrong_member',
   // Keys für Programme
-  'key_not_found', 'login_required', 'right_not_granted', 'too_many_keys',
+  'app_not_found', 'app_role_exists', 'app_role_not_found', 'key_not_found', 'login_required', 'right_not_granted', 'too_many_roles', 'too_many_apps', 'too_many_keys',
   // Plugins
   'access_required', 'app_required', 'clubforge_too_old', 'collection_not_found', 'consent_required', 'foreign_context', 'identity_none',
   'identity_required', 'invalid_cursor', 'invalid_restriction', 'invalid_role', 'invalid_scope', 'invalid_setting', 'namespace_taken',
@@ -120,11 +120,11 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
 export const ROUTES: ReadonlySet<string> = new Set([
   '/', '/admin', '/admin/anmeldung', '/admin/datenschutz', '/admin/fehlerberichte', '/admin/google-kalender', '/admin/inhalte',
   '/admin/integrationen', '/admin/loeschanfragen', '/admin/meldungen', '/admin/mitglieder', '/admin/mitgliederquelle', '/admin/module',
-  '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/programme', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system',
+  '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/apps', '/admin/programme', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system',
   '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/neu', '/chats/umfrage', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
   '/join', '/kalender', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
   '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',
-  '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/plugins', '/profil/programme', '/profil/regeln', '/profil/ueber', '/rudel',
+  '/profil/fehler-melden', '/profil/geraete', '/profil/konto-loeschen', '/profil/meldungen', '/profil/plugins', '/profil/apps', '/profil/programme', '/profil/regeln', '/profil/ueber', '/rudel',
   '/rudel/[id]', '/rudel/neu', '/suche', '/termin/[id]', '/termin/bearbeiten/[id]', '/termin/neu', '/verein', '/verzeichnis', '/verzeichnis/[id]',
   '/vorschau/[id]', '/willkommen',
 ]);
