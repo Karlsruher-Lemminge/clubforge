@@ -43,6 +43,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Behoben
 - **Abmelden:** Was die App dabei nicht vom Gerät löschen kann, löscht sie beim nächsten Start.
+- **Neue Termine** schlagen spätabends und nachts den nächsten Abend um 18 Uhr vor statt Mitternacht. Was beim Anlegen noch fehlt,
+  steht nicht mehr in Rot da.
+- **Verwaltung:** „Orte“ und „Protokoll“ passen auf schmale Bildschirme, und im Menü ist nur noch der offene Bereich markiert.
 
 ## [0.8.2] - 2026-12-25
 
