@@ -423,9 +423,10 @@ export default function Profile() {
           </View>
         </MenuSection>
 
-        {ical ? <IcalCard /> : null}
-
         <ClubBlock />
+
+        {/* Zuletzt: Die Karte wächst mit der Antwort des Servers, je nach Link verschieden weit, und schöbe „Abmelden“ weg */}
+        {ical ? <IcalCard /> : null}
       </View>
     </Screen>
   );

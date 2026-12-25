@@ -74,7 +74,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Behoben
 - **Ich:** Ein schneller Tipp direkt nach dem Öffnen konnte verloren gehen, weil die eigenen Gruppen erst danach erschienen und
   die Zeilen nach unten schoben. Die Seite erscheint jetzt erst, wenn Gruppen und Menü geladen sind.
-  Die Zeile „Plugins“ steht jetzt am Ende der Einstellungen und verschiebt nichts mehr.
+  Die Zeile „Plugins“ steht jetzt am Ende der Einstellungen, das Kalender-Abo ganz unten; beide verschieben nichts mehr.
 - **Abmelden** funktioniert auch, wenn die Datenbank auf dem Gerät nicht mehr antwortet. Die App fragt dann nach, weil sie
   nicht weiß, ob noch etwas zu senden ist.
 - **Kalender-Abo:** Ganztägige Termine stehen im abonnierten Kalender als ganze Tage, bisher als Termin mit Uhrzeit.
