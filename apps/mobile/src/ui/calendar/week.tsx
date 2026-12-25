@@ -7,6 +7,7 @@ import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useCalendarRange } from '../../archive';
 import { eventGroups, occurrenceColors, type UpcomingRow, useCanCreateEvent, useNowIso } from '../../data';
 import { useCalm } from '../../display';
+import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
 import { CalmTile } from '../calm';
 import { dayParts, daysBetween } from '../dates';
@@ -227,13 +228,14 @@ function DayColumn({ day, todayKey, now, items, previews, focused }: { day: stri
 function Tile({ o, now }: { o: UpcomingRow; now: string }) {
   const t = useTheme();
   const { locale } = useI18n();
+  const tone = useGroupTone();
   const cancelled = !!o.cancelled_at;
   return (
     <Pressable
       testID={`week-item-${o.id}`}
       accessibilityRole="button"
       onPress={() => router.push(`/termin/${o.id}`)}
-      style={(s) => [styles.weekItem, { backgroundColor: t.surface2, borderLeftColor: occurrenceColors(o)[0] ?? t.primary }, ...pressed(t)(s as never)]}
+      style={(s) => [styles.weekItem, { backgroundColor: t.surface2, borderLeftColor: occurrenceColors(o, tone)[0] ?? t.muted }, ...pressed(t)(s as never)]}
     >
       <Text style={{ fontFamily: FAMILY.display, fontSize: FS.md, lineHeight: 20, color: cancelled ? t.muted : t.text }}>{fmtTime(o.start_at, dateLocale(locale))}</Text>
       <Text numberOfLines={4} style={{ color: cancelled ? t.muted : t.text, fontSize: FS.sm, lineHeight: 18, fontWeight: '700', textDecorationLine: cancelled ? 'line-through' : 'none' }}>

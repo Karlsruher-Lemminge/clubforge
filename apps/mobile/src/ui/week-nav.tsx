@@ -14,6 +14,7 @@ import { useAllTerms } from '../club-config';
 import { useCalm } from '../display';
 import { useCalendarRange, useEarliestDay } from '../archive';
 import { dayColors, type UpcomingRow } from '../data';
+import { useGroupTone } from '../group-tones';
 import { useI18n } from '../i18n';
 import type { OccurrenceFilter } from './calendar/parts';
 import { dayParts } from './dates';
@@ -93,6 +94,7 @@ export function WeekStrip({
   filter?: ReactNode;
 }) {
   const t = useTheme();
+  const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const E = useAllTerms().event;
@@ -150,7 +152,7 @@ export function WeekStrip({
           const past = o === 0 && key < todayKey;
           const active = selected === key;
           const items = days.get(key) ?? [];
-          const colors = dayColors(items, t.primary, 4);
+          const colors = dayColors(items, tone, t.muted, 4);
           // Heute dunkel statt in der Vereinsfarbe: die gehört den Aktionen
           const fg = today ? t.bg : past ? t.faint : t.text;
           let label = tr('calendar.home.dayA11y', { weekday: p.weekdayShort, day: p.day, month: p.month });
@@ -286,6 +288,7 @@ function MonthSheetGrid({
   plain?: boolean;
 }) {
   const t = useTheme();
+  const tone = useGroupTone();
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
@@ -329,7 +332,7 @@ function MonthSheetGrid({
           const today = key === todayKey;
           const off = key < first || key > last;
           const items = days.get(key) ?? [];
-          const colors = plain ? [] : dayColors(items, t.primary, 3);
+          const colors = plain ? [] : dayColors(items, tone, t.muted, 3);
           // „Minimalistisch“: heute ohne Fläche, nur in der Farbe für Text auf Grund
           const fg = today ? (calm ? accentText(t) : t.bg) : off ? t.faint : inMonth ? t.text : t.muted;
           const p = dayParts(`${key}T12:00:00.000Z`, fmtLocale);
@@ -589,12 +592,13 @@ export function StepNav({
 /** Gruppen der gezeigten Wochen mit ihrer Farbe. */
 export function Legend({ rows }: { rows: { id: string; name: string; color: string | null }[] }) {
   const t = useTheme();
+  const tone = useGroupTone();
   if (!rows.length) return null;
   return (
     <View testID="week-legend" style={{ gap: 6 }}>
       {rows.map((g) => (
         <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' }}>
-          <View style={[styles.legendSq, { backgroundColor: HEX.test(g.color ?? '') ? (g.color as string) : t.primary }]} />
+          <View style={[styles.legendSq, { backgroundColor: HEX.test(tone(g.id, g.color) ?? '') ? (tone(g.id, g.color) as string) : t.muted }]} />
           <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm, color: t.text }}>
             {g.name}
           </Text>

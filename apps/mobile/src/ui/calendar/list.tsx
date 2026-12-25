@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms, useModule } from '../../club-config';
 import { type EventGroup, eventGroups, type UpcomingRow, useNowIso } from '../../data';
+import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
 import { daysBetween } from '../dates';
 import { type PreviewRow } from '../event-preview';
@@ -167,7 +168,8 @@ function Line({
   trailing: ReactNode;
 }) {
   const t = useTheme();
-  const colors = groups.length ? [...new Set(groups.map((g) => (HEX.test(g.color ?? '') ? (g.color as string) : t.primary)))].slice(0, 3) : fallback ? [fallback] : [];
+  const tone = useGroupTone();
+  const colors = groups.length ? [...new Set(groups.map((g) => tone(g.id, g.color) ?? '').map((c) => (HEX.test(c) ? c : t.muted)))].slice(0, 3) : fallback ? [fallback] : [];
   const text = [groups.map((g) => g.name).join(', '), meta].filter(Boolean).join(', ');
   return (
     <Pressable
@@ -234,7 +236,7 @@ export function OccurrenceRow({ o, now, prefix = 'occ', opened }: { o: UpcomingR
       quiet={cancelled}
       struck={cancelled}
       groups={groups}
-      fallback={HEX.test(o.color ?? '') ? (o.color as string) : t.primary}
+      fallback={HEX.test(o.color ?? '') ? (o.color as string) : t.muted}
       meta={meta}
       below={
         cancelled ? null : (

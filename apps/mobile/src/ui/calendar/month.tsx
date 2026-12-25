@@ -7,6 +7,7 @@ import { useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
 import { dayColors, occurrenceColors, type UpcomingRow, useNowIso } from '../../data';
 import { useCalm, useDisplay } from '../../display';
+import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
 import { calmFill, occurrenceColor } from '../calm';
 import { dayParts } from '../dates';
@@ -65,6 +66,7 @@ export function MonthView({
   const last = localDate(new Date(Date.now() + 365 * DAY).toISOString()).slice(0, 7);
   const { ym, setYm, selected, setSelected, folded, setFolded } = state;
   const now = useNowIso(60_000);
+  const tone = useGroupTone();
   const fold = !wide && folded;
   const days = useMemo(() => monthGrid(ym), [ym]);
   // Grenzen in Gerätezeit wie die Wochenansicht; ein Tag Rand, damit nichts an der Zeitzone hängen bleibt
@@ -160,7 +162,7 @@ export function MonthView({
             {/* Die Titel sind kein eigenes Ziel (als 44 px hohe Knöpfe wäre der Monat höher als das Fenster): ein Klick in den
                 Tag öffnet die Woche, dort steht jeder Termin als Knopf */}
             {items.slice(0, 3).map((o) => {
-              const mark = calm ? calmFill(t, occurrenceColor(o), readable).fill : (occurrenceColors(o)[0] ?? accentText(t));
+              const mark = calm ? calmFill(t, occurrenceColor(o), readable).fill : (occurrenceColors(o, tone)[0] ?? t.muted);
               return (
                 <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.text : t.muted }}>
                   <Text style={{ fontWeight: '700', color: mark }}>{calm ? '▎' : '■'} </Text>
@@ -172,13 +174,13 @@ export function MonthView({
           </View>
         ) : calm ? (
           <View style={styles.bars}>
-            {dayColors(items, t.primary, 4).map((c) => (
+            {dayColors(items, tone, t.muted, 4).map((c) => (
               <View key={c} style={[styles.bar, { backgroundColor: c }]} />
             ))}
           </View>
         ) : (
           <View style={styles.dots}>
-            {dayColors(items, t.primary, 4).map((c) => (
+            {dayColors(items, tone, t.muted, 4).map((c) => (
               <View key={c} style={[styles.dot, { backgroundColor: c }]} />
             ))}
           </View>
