@@ -68,7 +68,10 @@ class Prüfung(unittest.TestCase):
                      "ghp_" + "a1B2" * 9):
             with self.subTest(line):
                 self.assertEqual(len(repo.leaks({"server/x.py": line}, {"quellwasser"})), 1)
-        text = "https://fonts.googleapis.com pnpm@10.18.0 mia@mein-verein.example /srv/verein karlsruher-lemminge/clubforge"
+        # Der Name der Organisation ist öffentlich, die Adresse des Vereins nicht
+        for host in ("app.karlsruher-lemminge.de", "login.karlsruher-lemminge.de/x"):
+            self.assertEqual(len(repo.leaks({"server/x.py": host}, {"lemminge.de"})), 1)
+        text = "https://fonts.googleapis.com pnpm@10.18.0 mia@mein-verein.example /srv/verein karlsruher-lemminge/clubforge karlsruher-lemminge.github.io"
         self.assertEqual(repo.leaks({"server/x.py": text}, {"lemminge", "karlsruhe"}), [])
 
     def test_binaerdatei(self):

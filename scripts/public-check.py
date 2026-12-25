@@ -43,7 +43,7 @@ STRICT = (
 SKIP = {"scripts/public-check.py", "scripts/test-public-check.py", "pnpm-lock.yaml"}
 INTERNAL = "docs/superpowers/"  # kommt nicht in den Export
 # Öffentliche Konten und die Organisation auf GitHub und Docker Hub; stehen in Adressen, Signaturen und Images
-PUBLIC_NAMES = re.compile(r"karlsruher-{1,2}lemminge|cygnusbn?(?![\w])", re.I)
+PUBLIC_NAMES = re.compile(r"karlsruher-{1,2}lemminge(?!\.(?!github\.io\b)\w)|\bcygnusbn?(?![\w.])", re.I)
 
 # Hosts: Jede zweibuchstabige Endung gilt als Land, dazu übliche lange. Ausgenommen sind Endungen, die hier Dateien
 # oder Felder im Code sind (`app.js`, `owner.id`). In Adressen und nach einem @ zählt nur die Erlaubnisliste

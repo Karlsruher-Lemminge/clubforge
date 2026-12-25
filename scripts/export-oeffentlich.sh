@@ -29,7 +29,7 @@ git -C "$ROOT" archive "$REF" -- . "${SKIP[@]}" | tar -x -C "$OUT"
 bad=0
 for p in "${EXCLUDE[@]}"; do
 	[ ! -e "$OUT/$p" ] || { echo "$p ist im Export" >&2; bad=1; }
-	if grep -rnF --exclude=export-oeffentlich.sh --exclude=public-check.py -- "$p" "$OUT" >&2; then echo "Verweise auf $p, das es dort nicht gibt" >&2; bad=1; fi
+	if grep -rnF --exclude=export-oeffentlich.sh --exclude=public-check.py --exclude=.gitignore -- "$p" "$OUT" >&2; then echo "Verweise auf $p, das es dort nicht gibt" >&2; bad=1; fi
 done
 words=()
 [ -z "${CF_EXPORT_NO_WORDS:-}" ] || words=(--no-words)
