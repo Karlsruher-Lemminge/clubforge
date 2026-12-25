@@ -175,7 +175,7 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open }} aria-expanded={open}
         style={({ pressed }) => [styles.head, calm && { paddingHorizontal: 0 }, pressed && { backgroundColor: t.surface2 }]}
       >
         <View style={{ width: 96, flexShrink: 0 }}>

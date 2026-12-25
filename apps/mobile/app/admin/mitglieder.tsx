@@ -129,7 +129,7 @@ export default function AdminMembers() {
                 <Pressable
                   onPress={() => setOpen(open === m.id ? null : m.id)}
                   accessibilityRole="button"
-                  accessibilityState={{ expanded: open === m.id }}
+                  accessibilityState={{ expanded: open === m.id }} aria-expanded={open === m.id}
                   style={(st) => [
                     { flexDirection: 'row', flexWrap: wide ? 'nowrap' : 'wrap', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, minHeight: 56, opacity: st.pressed ? 0.8 : 1 },
                     (st as { focused?: boolean }).focused ? focusRing(t) : null,

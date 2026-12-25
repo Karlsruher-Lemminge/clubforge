@@ -36,6 +36,7 @@ import { useClaimedResults } from './report';
 import { QuickSearchButton } from './quick-search';
 import { useSplitSection } from './split';
 import { brandText, CARD_RADIUS, focusRing, headerBg, INPUT_RADIUS, navBg, PatchTheme, RADIUS, type Theme, useCalmPatch, useTheme } from './theme';
+import { useToastSpace } from './toast-space';
 
 interface NavItem {
   href: '/' | '/kalender' | '/chats' | '/verein' | '/rudel' | '/verzeichnis' | '/profil' | '/admin';
@@ -458,6 +459,7 @@ function ResultToasts() {
   const terms = useAllTerms();
   const db = usePowerSync();
   const { data: all } = useQuery<ResultRow>(Q_UNSEEN_RESULTS);
+  const space = useToastSpace();
   // Was ein offener Melde-Dialog selbst zeigt, erst nach dem Schließen
   const claimed = useClaimedResults();
   const data = useMemo(() => all.filter((r) => !claimed.has(r.id)), [all, claimed]);
@@ -507,7 +509,7 @@ function ResultToasts() {
 
   if (!messages.length) return null;
   return (
-    <View style={styles.toasts} pointerEvents="box-none">
+    <View style={[styles.toasts, { bottom: 16 + space }]} pointerEvents="box-none">
       {messages.map((m) => (
         <Pressable
           key={m.id}

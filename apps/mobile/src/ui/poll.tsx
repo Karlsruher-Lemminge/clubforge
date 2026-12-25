@@ -500,7 +500,7 @@ export function OpenPolls({ line }: { line?: boolean }) {
         <Pressable
           testID="open-polls-toggle"
           accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
+          accessibilityState={{ expanded: open }} aria-expanded={open}
           onPress={() => setOpen((o) => !o)}
           style={(s) => [styles.lineToggle, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
         >

@@ -418,7 +418,7 @@ function AccountCard({
         testID={`account-expand-${a.id}`}
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open }} aria-expanded={open}
         style={({ pressed }) => [styles.cardHead, pressed && { backgroundColor: t.surface2 }]}
       >
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, gap: 2 }}>

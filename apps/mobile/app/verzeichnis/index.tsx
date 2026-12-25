@@ -64,7 +64,7 @@ function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }:
       testID={`dir-filter-${id}`}
       onPress={onToggle}
       accessibilityRole="button"
-      accessibilityState={{ selected: on, expanded: open }}
+      accessibilityState={{ selected: on, expanded: open }} aria-expanded={open}
       style={(s) => [
         { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 10, borderRadius: INPUT_RADIUS, borderWidth: 1 },
         on ? look.box : open ? { backgroundColor: t.surface2, borderColor: t.text } : { borderColor: t.border },

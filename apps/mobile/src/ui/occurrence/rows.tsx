@@ -47,7 +47,7 @@ export function FoldRow({
         <Pressable
           testID={`${testID}-toggle`}
           accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
+          accessibilityState={{ expanded: open }} aria-expanded={open}
           onPress={() => setOpen(!open)}
           style={(s) => [styles.head, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
         >

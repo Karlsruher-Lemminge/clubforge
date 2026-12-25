@@ -225,7 +225,7 @@ function Fold({ testID, title, value, open, onToggle, children }: { testID: stri
         testID={testID}
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open }} aria-expanded={open}
         style={({ pressed, ...st }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.8 }]}
       >
         <View style={{ flex: 1 }}>

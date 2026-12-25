@@ -15,6 +15,7 @@ import { FS } from '../fonts';
 import { AnswerBar, Tag, Text, useTextScale } from '../kit';
 import { useDetailWidth } from '../split';
 import { useSectionSurface, useTheme } from '../theme';
+import { useReserveToastSpace } from '../toast-space';
 
 /** Steht die Antwort fest am Rand? Abgesagt oder vorbei gibt es nichts mehr zu antworten, dann scrollt sie mit. */
 export function useStickyAnswer(o: OccurrenceRow): boolean {
@@ -37,6 +38,7 @@ export function OccurrenceAnswer({ o, sticky }: { o: OccurrenceRow; sticky: bool
   const me = useMe();
   const now = useNowIso(30_000);
   const wide = useDetailWidth() >= 760;
+  const reserve = useReserveToastSpace(sticky);
   const state = answerState(o, now);
   const deadline = answerDeadline(o);
   const day = localDate(deadline) === localDate(now) ? tr('calendar.detail.today') : localDate(deadline) === addDays(localDate(now), 1) ? tr('calendar.detail.tomorrow') : fmtDay(deadline, dl);
@@ -89,7 +91,7 @@ export function OccurrenceAnswer({ o, sticky }: { o: OccurrenceRow; sticky: bool
       </View>
     );
   return (
-    <View testID="occ-answer" style={{ backgroundColor: calm ? t.bg : t.surface, borderTopWidth: 1, borderTopColor: t.border }}>
+    <View testID="occ-answer" onLayout={reserve} style={{ backgroundColor: calm ? t.bg : t.surface, borderTopWidth: 1, borderTopColor: t.border }}>
       <View style={[styles.sticky, wide && { flexDirection: 'row', alignItems: 'center', gap: 24 }]}>
         {head}
         {wide ? <View style={{ flex: 1, maxWidth: 480 }}>{bar}</View> : bar}

@@ -105,7 +105,7 @@ function CalmBlock({ b, testID }: { b: Shown; testID: string }) {
       <Pressable
         testID={`${testID}-toggle`}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open }} aria-expanded={open}
         onPress={() => setOpen((o) => !o)}
         style={(s) => [{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
       >

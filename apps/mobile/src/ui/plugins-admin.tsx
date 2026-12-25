@@ -373,7 +373,7 @@ function Configure({ p, m, data, busy, onSave }: { p: AdminPlugin; m: PluginMani
   const [choice, setChoice] = useState(() => ({ ...pluginChoice(p, m), service_url: p.service_url ?? '' }));
   return (
     <View style={{ gap: 12 }}>
-      <Pressable testID={`plugin-configure-${p.slug}`} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.fold}>
+      <Pressable testID={`plugin-configure-${p.slug}`} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} style={styles.fold}>
         <SubHead>{tr('admin.plugins.configure')}</SubHead>
         <View style={open ? { transform: [{ rotate: '180deg' }] } : undefined}>
           <ChevronDown size={18} color={t.muted} strokeWidth={2.2} />
