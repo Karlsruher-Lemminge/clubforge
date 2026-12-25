@@ -45,7 +45,7 @@
     "title": "{name} möchte wissen, wer du bist",
     "intro": "Das Plugin erfährt:",
     "optional": "Freiwillig",
-    "revocable": "Du kannst das jederzeit unter Profil › Plugins widerrufen. Lehnst du ab, fragt das Plugin erst nach dem Neuladen wieder.",
+    "revocable": "Du kannst das jederzeit unter Ich › Plugins widerrufen. Lehnst du ab, fragt das Plugin erst nach dem Neuladen wieder.",
     "allow": "Zustimmen",
     "deny": "Nicht zustimmen"
   },
