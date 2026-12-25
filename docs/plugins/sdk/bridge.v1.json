@@ -1646,6 +1646,11 @@
     },
     {
       "status": 409,
+      "problem": "limit_reached",
+      "code": "rejected"
+    },
+    {
+      "status": 409,
       "problem": "no_subject",
       "code": "conflict"
     },

@@ -67,6 +67,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `rejected` mit `invalid_owner` | `owner` hat eine andere Art als die Sammlung | `{ type: 'member' }`, `{ type: 'club' }` oder `{ type: 'occurrence', id }` passend zu `owner` im Manifest |
 | `rejected` mit `blocked_word` | Wortfilter des Vereins | Text ändern lassen |
 | `rejected` mit `muted`, `rules_not_accepted` | Schreibsperre; Verhaltensregeln nicht bestätigt | die Person klärt das in clubforge |
+| `rejected` mit `limit_reached` | eine [Grenze](referenz/sammlungen.md#grenzen) der Sammlung ist erreicht; `details.limit` nennt sie | der Person sagen, dass nichts mehr frei ist. Kommt es sofort: Einstellung auf 0, oder der Datensatz mit der Zahl fehlt |
 | `quota_exceeded` | Plugin, Person oder Besitzer hat zu viele Einträge | Altes löschen; ein Eintrag statt vieler kleiner |
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |

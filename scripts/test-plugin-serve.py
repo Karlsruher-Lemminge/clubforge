@@ -13,6 +13,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -179,6 +180,55 @@ class Verein(unittest.TestCase):
         for c, again in (("c", None), ("s", "record_key_used")):
             club.call("mia", "records.delete", {"collection": c, "id": put(c=c)["id"]}, "http://127.0.0.1:1")
             self.assertEqual(problem(c=c) if again else put(c=c) and None, again)
+
+    def test_grenzen(self):
+        def coll(fields, limits, **more):
+            return {"owner": "club", "read": ["author"], "write": ["author"], "limits": limits, "schema": {
+                "type": "object", "required": list(fields), "properties": {**fields, "notiz": {"type": "string"}}}, **more}
+
+        day, time, ref, whole = ({"type": "string", "format": "date"}, {"type": "string", "format": "date-time"},
+                                 {"type": "string", "format": "uuid"}, {"type": "integer"})
+        rule = {"id": "voll", "within": "collection", "max": 1}
+        span = {"overlap": {"from": "von", "to": "bis"}}
+        club = self.club(
+            settings=[{"key": "zelte", "type": "number", "label": {"de": "Zelte"}}],
+            collections={
+                "schicht": coll({"plaetze": whole}, []),
+                "helfer": coll({"schicht": ref}, [
+                    {**rule, "id": "einmal", "by": ["schicht"], "author": True},
+                    {**rule, "by": ["schicht"], "max": {"collection": "schicht", "id": "schicht", "field": "plaetze"}}]),
+                "zelt": coll({"von": day, "bis": day}, [{**rule, **span, "max": {"setting": "zelte", "default": 2}}]),
+                "platz": coll({"von": time, "bis": time}, [{**rule, **span}])})
+
+        def put(who, c, data, **more):
+            try:
+                return self.call(club, who, "records.put", collection=c, owner={"type": "club"}, data=data, **more)
+            except nachbau.Fail as e:
+                return (e.details or {}).get("limit") or (e.details or {}).get("problem") or e.code
+
+        shift = put("ada", "schicht", {"plaetze": 1})["id"]
+        self.assertEqual(put("mia", "helfer", {"schicht": str(uuid.uuid4())}), "consent_required")
+        club.consent.update(mia=True, otto=True)
+        first = put("mia", "helfer", {"schicht": shift})
+        self.assertEqual(put("mia", "helfer", {"schicht": shift.upper()}), "einmal")
+        self.assertEqual(put("otto", "helfer", {"schicht": shift}), "voll")
+        self.assertEqual(put("otto", "helfer", {"schicht": str(uuid.uuid4())}), "voll")
+        self.assertEqual(put("mia", "helfer", {"schicht": shift, "notiz": "x"}, id=first["id"])["version"], 2)
+        self.call(club, "mia", "records.delete", collection="helfer", id=first["id"])
+        self.assertIn("id", put("otto", "helfer", {"schicht": shift}))
+
+        def tent(a, b):
+            out = put("mia", "zelt", {"von": f"2027-05-0{a}", "bis": f"2027-05-0{b}"})
+            return "ok" if isinstance(out, dict) else out
+
+        self.assertEqual([tent(1, 3), tent(5, 7), tent(2, 6), tent(3, 3), tent(4, 4), tent(9, 8)],
+                         ["ok", "ok", "ok", "voll", "ok", "invalid_record"])
+        club.change({"settings": {"zelte": 0}})
+        self.assertEqual(tent(9, 9), "voll")
+        self.assertEqual([(f["key"], f["page"]) for f in club.state()["fields"]], [("zelte", False)])
+        self.assertIn("id", put("mia", "platz", {"von": "2027-05-01T10:00:00Z", "bis": "2027-05-01T11:00:00Z"}))
+        self.assertEqual(put("otto", "platz", {"von": "2027-05-01T12:30+02:00", "bis": "2027-05-01T14:00+02:00"}), "voll")
+        self.assertIn("id", put("otto", "platz", {"von": "2027-05-01T11:00:00Z", "bis": "2027-05-01T12:00:00Z"}))
 
     def test_vertraulich_mit_rolle(self):
         club = self.club(collections={"c": collection("member", ["author", "role:kasse"], ["author"])})

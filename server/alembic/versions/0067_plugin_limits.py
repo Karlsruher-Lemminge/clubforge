@@ -2,14 +2,14 @@
 
 `cf_plugin_limit` zählt über alle Datensätze einer Sammlung, auch über die, die die handelnde Person nicht lesen darf,
 und nennt nur die verletzte Regel. Eine Abfrage statt eines Index: Eine neue Fassung mit einer strengeren Regel lässt
-sich so auch über Daten installieren, die sie schon verletzen. Verbindlich ist sie durch den Lock, den jeder Schreibweg für
-Datensätze nimmt (`records._lock`); hier noch einmal, damit kein Aufruf ohne ihn auskommt. Löschen braucht keinen, es
-gibt nur Plätze frei.
+sich so auch über Daten installieren, die sie schon verletzen. Verbindlich ist sie durch den Lock, den jeder Schreibweg
+für Datensätze nimmt (`records._lock`); hier noch einmal, damit kein Aufruf ohne ihn auskommt. Löschen braucht keinen,
+es gibt nur Plätze frei.
 
 Nur neue Funktionen: Ein älterer Server läuft damit weiter.
 
 Revision ID: 0067
-Revises: 0064
+Revises: 0062
 """
 
 from alembic import op

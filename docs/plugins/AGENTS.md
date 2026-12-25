@@ -43,6 +43,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 
 - Nur Felder aus der [Manifest-Referenz](referenz/manifest.md). Unbekannte Felder sind Fehler.
 - Verlange nur Rechte, die der Code benutzt, und keines ohne Funktion.
+- Obergrenzen und „nur einmal“ gehören als [`limits`](referenz/sammlungen.md#grenzen) in die Sammlung, nie nur in die Seite: Zwei können gleichzeitig speichern. Behandle dann `rejected` mit `limit_reached`.
 - `id` und Namen von Sammlungen ändern sich nie: Daten hängen daran.
 - Erhöhe `version` bei jeder Änderung des Pakets.
 

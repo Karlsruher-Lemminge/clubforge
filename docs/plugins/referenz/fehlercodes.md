@@ -44,12 +44,12 @@ Was deine Seite tun soll:
 | `busy` | warten, bis der andere Dialog zu ist |
 | `rate_limited` | seltener aufrufen, etwa Seiten mit `limit: 200` statt einzelner Datensätze |
 | `missing_scope`, `unavailable`, `unknown_method` | Funktion ausblenden |
-| `rejected` | `details.problem` auswerten |
+| `rejected` | `details.problem` auswerten. Bei `limit_reached` nennt `details.limit` die erreichte [Grenze](sammlungen.md#wenn-nichts-mehr-frei-ist) |
 | `invalid_params`, `invalid_message`, `internal` | Fehler im Programm |
 
 ### Fehler des Servers in der Brücke
 
-Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt die Seite ihn in `details.problem`. Nach einem Nein der Person wird aus `consent_required` ein `consent_denied`.
+Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt die Seite ihn in `details.problem`, bei `limit_reached` dazu die `id` der Regel in `details.limit`. Nach einem Nein der Person wird aus `consent_required` ein `consent_denied`.
 
 <!-- erzeugt: serverfehler -->
 | Code des Servers | Status | Bei der Seite kommt an | Anlass |
@@ -66,6 +66,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | `identity_none` | 409 | `identity_none` | „Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt“ |
 | `identity_required` | 409 | `unavailable` | „Dieses Plugin arbeitet mit deiner Anmeldung“ |
+| `limit_reached` | 409 | `rejected` mit `details.problem` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
 | `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
@@ -102,6 +103,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
 | 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Datensatz nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
+| 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |

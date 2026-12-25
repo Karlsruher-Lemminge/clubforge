@@ -42,6 +42,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Stelle im Chat. In Neuigkeiten und Terminen sind es deren Bilder.
 - **Plugins, `records.put`:** Mit einem `key` kann eine Seite nach einer unterbrochenen Verbindung noch einmal speichern, ohne dass ein
   zweiter Eintrag entsteht.
+- **Plugins, feste Obergrenzen:** Mit `limits` im Manifest hält clubforge selbst ein, dass es höchstens zehn Plätze je Schicht, ein Boot nur einmal
+  je Zeit oder eine Stimme je Person gibt, auch wenn mehrere im selben Moment speichern
+  ([Anleitung](docs/plugins/referenz/sammlungen.md#grenzen)).
 - **Plugins ohne Testverein ausprobieren:** `python3 scripts/plugin.py serve <ordner>` zeigt die Seiten eines Plugins im Browser, in
   einem nachgebauten clubforge mit erfundenen Personen.
 - **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.

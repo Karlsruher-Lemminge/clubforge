@@ -223,6 +223,28 @@ def rejected(problem: str, hint: str = "") -> Fail:
     return Fail("rejected", {"problem": problem}, hint)
 
 
+# wie der Server: Er nimmt in Grenzen nur, was auch seine Datenbank liest
+INSTANT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,6})?)?(Z|[+-](0\d|1[0-4]):[0-5]\d)")
+
+
+def moment(v) -> datetime | None:
+    """Zeitpunkt aus `date` (Mitternacht) oder `date-time`"""
+    try:
+        t = datetime.fromisoformat(re.sub("Z$", "+00:00", v))
+    except (TypeError, ValueError):
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def busiest(spans: list[tuple[datetime, datetime]]) -> int:
+    """Wie viele Zeiträume höchstens gleichzeitig laufen; das Ende zählt nicht mit"""
+    now = most = 0
+    for _, step in sorted([(a, 1) for a, _ in spans] + [(b, -1) for _, b in spans]):
+        now += step
+        most = max(most, now)
+    return most
+
+
 def fixed(name: str) -> str:
     """Gleiche ID bei jedem Start"""
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"plugin-serve/{name}"))
@@ -496,7 +518,10 @@ class Club:
                 if general and not self.sees_owner(me, c["owner"], owner):
                     raise rejected("invalid_owner", "Diesen Besitzer gibt es nicht, oder die Person sieht ihn nicht")
                 raise Fail("forbidden")
+        if any(x.get("author") for x in c.get("limits", [])) and not self.consent[me]:
+            raise Fail("consent_required")
         self.check(c, data)
+        self.check_limits(p["collection"], c, old["owner"] if old else owner, old["author"] if old else me, data, old)
         now = iso(datetime.now(UTC))
         if old:
             old.update(data=data, version=old["version"] + 1, updated_at=now)
@@ -529,6 +554,53 @@ class Club:
     def check(c: dict, data: dict) -> None:
         if issues := validate(c["schema"], data, SYNC_BYTES if c.get("sync") else ONLINE_BYTES):
             raise rejected("invalid_record", "; ".join(f"{path or '/'}: {why}" for path, why in issues))
+
+    def places(self, wanted, data: dict) -> int:
+        """`max` einer Grenze: Zahl, Einstellung oder Feld eines Datensatzes; einer, den es nicht gibt, hat keinen Platz"""
+        if isinstance(wanted, dict) and "setting" in wanted:
+            wanted = self.settings.get(wanted["setting"], wanted["default"])
+        elif isinstance(wanted, dict):
+            wanted = next((r["data"].get(wanted["field"]) for r in self.records
+                           if (r["collection"], r["id"]) == (wanted["collection"], data[wanted["id"]].lower())), 0)
+        return math.floor(wanted) if isinstance(wanted, (int, float)) and not isinstance(wanted, bool) else 0
+
+    def check_limits(self, name: str, c: dict, owner: str | None, author: str, data: dict, old: dict | None) -> None:
+        fields = c["schema"]["properties"]
+
+        def value(d: dict, f: str):
+            v, kind = d.get(f), fields[f].get("format")
+            return moment(v) if kind == "date-time" else v.lower() if kind == "uuid" and isinstance(v, str) else v
+
+        def span(d: dict, x: dict) -> tuple | None:
+            a, b = moment(d.get(x["from"])), moment(d.get(x["to"]))
+            if a and b and fields[x["from"]]["format"] == "date":
+                b += timedelta(days=1)  # der Endtag zählt mit
+            return (a, b) if a and b and a < b else None
+
+        todo = []
+        for x in c.get("limits", []):
+            by, ends = x.get("by", []), x.get("overlap")
+            used = [*by, *([ends["from"], ends["to"]] if ends else [])]
+            if old and all(old["data"].get(f) == data[f] for f in used):
+                continue
+            if wrong := [f for f in used if fields[f].get("format") == "date-time" and not INSTANT.fullmatch(data[f])]:
+                raise rejected("invalid_record", f"/{wrong[0]}: braucht die Form 2027-05-01T18:00:00Z")
+            if ends and not span(data, ends):
+                raise rejected("invalid_record", f"/{ends['to']}: liegt vor dem Beginn")
+            todo.append((x, by, ends))
+        for x, by, ends in todo:
+            same = [r["data"] for r in self.records
+                    if r["collection"] == name and r is not old and (x["within"] == "collection" or r["owner"] == owner)
+                    and (not x.get("author") or r["author"] == author)
+                    and all(value(r["data"], f) == value(data, f) for f in by)]
+            if ends:
+                a, b = span(data, ends)
+                taken = busiest([s for s in (span(d, ends) for d in same) if s and s[0] < b and s[1] > a])
+            else:
+                taken = len(same)
+            if taken >= (most := self.places(x["max"], data)):
+                raise Fail("rejected", {"problem": "limit_reached", "limit": x["id"]},
+                           f"Grenze {x['id']}: {taken} von {most} belegt")
 
     def with_people(self, me: str, c: dict, p: dict, old: dict | None) -> dict:
         """Personenfelder: Nur bekannte Kennungen; ein `null` für eine nicht genannte Person lässt sie stehen"""
@@ -609,7 +681,11 @@ class Club:
         if fail:
             self.fail = None
             if not fail["saved"]:
-                raise Fail(fail["code"], {"problem": fail["problem"]} if fail["problem"] else None, "ausgelöst")
+                details = {"problem": fail["problem"]} if fail["problem"] else None
+                rules = [x["id"] for c in self.m.get("collections", {}).values() for x in c.get("limits", [])]
+                if fail["problem"] == "limit_reached" and rules:
+                    details["limit"] = rules[0]
+                raise Fail(fail["code"], details, "ausgelöst")
         result = self.answer(me, name, params, origin)
         if fail:
             raise Fail(fail["code"], hint="ausgelöst; der Aufruf wurde trotzdem ausgeführt")
@@ -630,6 +706,8 @@ class Club:
     # -------------------------------------------------------- Bedienung
 
     def state(self) -> dict:
+        counted = {x["max"]["setting"] for c in self.m.get("collections", {}).values() for x in c.get("limits", [])
+                   if isinstance(x.get("max"), dict) and "setting" in x["max"]}
         return {
             "plugin": {"id": self.m["id"], "version": self.m["version"], "name": self.m["name"]["de"]},
             "identity": self.m.get("identity", "required"), "frame": FRAME, "limits": self.bridge["limits"],
@@ -641,8 +719,10 @@ class Club:
             "optional": [{"scope": s, "granted": s in self.optional} for s in self.m.get("optional_scopes", [])],
             "scopes": self.scopes(), "bound": self.bound, "fail": self.fail,
             "fields": [{"key": s["key"], "type": s["type"], "label": s["label"]["de"],
+                        "page": bool(s.get("page")),  # nur diese bekommt die Seite; andere wirken in `limits`
                         "options": [o["value"] for o in s.get("options") or []]}
-                       for s in self.m.get("settings", []) if s.get("page") and s["type"] != "secret"],
+                       for s in self.m.get("settings", [])
+                       if (s.get("page") or s["key"] in counted) and s["type"] != "secret"],
             "settings": self.settings, "methods": [m for m, d in self.methods.items() if d["identities"]],
             "records": len(self.records), "log": self.log[-50:],
         }

@@ -65,15 +65,18 @@ const CODES: Record<string, ErrorCode> = {
   conflict: 'conflict',
 };
 /** Gründe, die das Plugin kennen soll, obwohl ihr Status sonst etwas Allgemeineres hieße (409, 403) */
-const REJECTED = new Set(['record_id_taken', 'record_key_used', 'muted', 'rules_not_accepted']);
+const REJECTED = new Set(['record_id_taken', 'record_key_used', 'limit_reached', 'muted', 'rules_not_accepted']);
 const STATUS: Record<number, ErrorCode> = { 0: 'offline', 401: 'forbidden', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 429: 'rate_limited', 502: 'offline', 503: 'offline', 504: 'offline' };
 
 /** Fehler der API → Fehler der Brücke. Vom Text der API sieht das Plugin nichts, nur bei `rejected` deren Code. */
 export function toBridgeError(e: unknown): unknown {
   if (e instanceof BridgeError) return e;
-  const { status, code } = (e ?? {}) as { status?: unknown; code?: unknown };
+  const { status, code, problem: body } = (e ?? {}) as { status?: unknown; code?: unknown; problem?: { limit?: unknown } };
   if (typeof status !== 'number') return e;
   const problem = typeof code === 'string' ? code : undefined;
+  // Name der Regel aus dem Manifest, damit die Seite „Schicht voll“ von „schon angemeldet“ unterscheiden kann
+  const limit = body?.limit;
+  if (problem === 'limit_reached' && typeof limit === 'string') return new BridgeError('rejected', undefined, { problem, limit });
   if (problem !== undefined && REJECTED.has(problem)) return new BridgeError('rejected', undefined, { problem });
   const known = (problem !== undefined && Object.hasOwn(CODES, problem) ? CODES[problem] : undefined) ?? STATUS[status];
   if (known) return new BridgeError(known);

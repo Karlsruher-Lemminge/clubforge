@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 250.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 260.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -532,6 +532,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 
 - Nur Felder aus der [Manifest-Referenz](referenz/manifest.md). Unbekannte Felder sind Fehler.
 - Verlange nur Rechte, die der Code benutzt, und keines ohne Funktion.
+- Obergrenzen und „nur einmal“ gehören als [`limits`](referenz/sammlungen.md#grenzen) in die Sammlung, nie nur in die Seite: Zwei können gleichzeitig speichern. Behandle dann `rejected` mit `limit_reached`.
 - `id` und Namen von Sammlungen ändern sich nie: Daten hängen daran.
 - Erhöhe `version` bei jeder Änderung des Pakets.
 
@@ -997,7 +998,7 @@ Datei: docs/plugins/rezepte/abstimmung.md
 
 # Abstimmung „Mitglied des Jahres“
 
-**Ergebnis:** Jede Person stimmt einmal ab und kann ihre Stimme ändern. Das Ergebnis sieht nur die Wahlleitung.
+**Ergebnis:** Jede Person hat genau eine Stimme und kann sie ändern. Das Ergebnis sieht nur die Wahlleitung.
 
 **Grundlage:** [Vorlage `web-app`](../../plugins/vorlagen/web-app). Kopiere den Ordner und ersetze drei Dateien.
 
@@ -1035,7 +1036,10 @@ Datei `clubforge-plugin.json`:
       },
       "owner": "member",
       "read": ["author", "role:wahlleitung"],
-      "write": ["author"]
+      "write": ["author"],
+      "limits": [
+        { "id": "eine-stimme", "within": "collection", "author": true, "max": 1 }
+      ]
     }
   }
 }
@@ -1090,14 +1094,15 @@ async function vote() {
       ...names.map((wahl) => {
         const b = Object.assign(document.createElement('button'), { textContent: `Für ${wahl} stimmen`, disabled: mine?.data.wahl === wahl });
         b.onclick = async () => {
-          for (const x of $('liste').querySelectorAll('button')) x.disabled = true; // ein Doppelklick wären zwei Stimmen
+          for (const x of $('liste').querySelectorAll('button')) x.disabled = true;
           try {
             const change = mine ? { id: mine.id, version: mine.version } : {};
             mine = await bridge.call('records.put', { collection, owner: mine?.owner ?? { type: 'member' }, data: { wahl }, ...change });
             draw();
           } catch (e) {
             draw();
-            say(`Das hat nicht geklappt (${e.details?.problem ?? e.code}).`);
+            const problem = e.details?.problem ?? e.code;
+            say(problem === 'limit_reached' ? 'Du hast schon abgestimmt, vielleicht in einem anderen Fenster. Lade die Seite neu.' : `Das hat nicht geklappt (${problem}).`);
           }
         };
         return item('', b);
@@ -1107,21 +1112,16 @@ async function vote() {
   draw();
 }
 
-/** Zählt je Person nur die neueste Stimme. Wessen Kennung fehlt, der hat die Zustimmung zurückgezogen. */
+/** Jeder Datensatz ist eine Person: Dafür sorgt die Regel `eine-stimme` im Manifest. */
 async function count() {
-  const last = new Map();
-  let unknown = 0;
+  const votes = [];
   let cursor;
   do {
     const page = await bridge.call('records.list', { collection, limit: 200, ...(cursor ? { cursor } : {}) });
-    for (const r of page.records) {
-      if (r.author === null) unknown++;
-      else if (!last.has(r.author)) last.set(r.author, r.data.wahl); // neueste zuerst
-    }
+    votes.push(...page.records.map((r) => r.data.wahl));
     cursor = page.next_cursor;
   } while (cursor);
-  const votes = [...last.values()];
-  say(`Gültige Stimmen: ${votes.filter((v) => names.includes(v)).length}, ohne Kennung: ${unknown}`);
+  say(`Gültige Stimmen: ${votes.filter((v) => names.includes(v)).length} von ${votes.length}`);
   $('liste').replaceChildren(...names.map((n) => item(`${n}: ${votes.filter((v) => v === n).length}`)));
 }
 
@@ -1157,8 +1157,9 @@ Die Vorschläge trägst du nach der Freigabe ein: unter **Verwaltung › Plugins
 
 ## Was du wissen musst
 
-- **Eine Stimme je Person** entsteht beim Zählen: clubforge selbst verhindert nicht, dass jemand mit etwas Technikwissen mehrere
-  Datensätze anlegt. Gezählt wird je Kennung nur der neueste, mehr als eine Stimme bringt das also nicht.
+- **Eine Stimme je Person** hält clubforge ein: Die Regel `eine-stimme` unter [`limits`](referenz/sammlungen.md#grenzen) lässt je Person nur einen Datensatz zu,
+  auch in zwei Fenstern oder an der Seite vorbei. Zieht jemand die Zustimmung zurück, zählt die Stimme weiter, nur ohne Kennung. Eine zweite entsteht auch nach neuer Zustimmung nicht.
+- **Ungültig** ist eine Stimme für einen Vorschlag, der nicht (mehr) in den Einstellungen steht.
 - **Geheim ist die Wahl nicht ganz.** Die Wahlleitung sieht Kennungen statt Namen. Kennt das Plugin über ein anderes Recht auch Namen
   (etwa `members:read`), lässt sich beides verbinden. Für eine Wahl nach Satzung ist das nichts.
 - **Eine Frist** setzt der Server nicht durch. Zum Ende schaltest du das Plugin nicht ab, sondern lädst eine neue Fassung hoch, in der
@@ -1342,7 +1343,7 @@ Datei: docs/plugins/rezepte/buchen-mit-belegung.md
 # Buchen mit Belegung
 
 **Ergebnis:** Mitglieder buchen für einen Tag ein Vereinszelt. Alle sehen, wie viele noch frei sind. Wer gebucht hat, liest nur die Zeugwartin oder der Zeugwart. Dasselbe
-Muster passt für Vereinsbus, Bootsplätze oder Schlüssel.
+Muster passt für Vereinsbus, Bootsplätze oder Schlüssel. Mehr als vorhanden vergibt clubforge nie, auch wenn zwei im selben Moment buchen.
 
 `read` gilt immer für die **ganze** Sammlung, einzelne Felder verbergen geht nicht. Deshalb besteht jede Buchung aus zwei Datensätzen:
 
@@ -1390,7 +1391,10 @@ Datei `clubforge-plugin.json`:
       },
       "owner": "member",
       "read": ["author", "role:zeugwart"],
-      "write": ["author", "role:zeugwart"]
+      "write": ["author", "role:zeugwart"],
+      "limits": [
+        { "id": "ausgebucht", "within": "collection", "by": ["tag"], "max": { "setting": "anzahl", "default": 1 } }
+      ]
     },
     "belegung": {
       "schema": {
@@ -1455,11 +1459,12 @@ let bridge;
 let total; // so viele Zelte gibt es
 let manage; // Seite „Alle Buchungen“
 let taken = []; // Belegung, für alle lesbar
+let key = crypto.randomUUID(); // dieselbe Buchung noch einmal geschickt bleibt eine
 let bookings = null; // null: Die Person hat nicht zugestimmt, wir kennen ihre Buchungen nicht
 
 async function run(action) {
   say('');
-  form.querySelector('button').disabled = true; // ein Doppelklick wären zwei Buchungen
+  form.querySelector('button').disabled = true;
   try {
     await action();
   } catch (e) {
@@ -1480,7 +1485,7 @@ async function all(collection, filter = {}) {
   return records;
 }
 
-const add = (collection, type, data) => bridge.call('records.put', { collection, owner: { type }, data });
+const add = (collection, type, data, more = {}) => bridge.call('records.put', { collection, owner: { type }, data, ...more });
 
 async function remove(collection, id) {
   try {
@@ -1520,7 +1525,7 @@ async function tidy() {
   return changed;
 }
 
-const on = (tag) => taken.filter((t) => t.data.tag === tag).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+const on = (tag) => taken.filter((t) => t.data.tag === tag).length;
 
 async function cancel(id) {
   await remove('buchungen', id); // zuerst die maßgebliche, load() räumt die Belegung weg
@@ -1530,21 +1535,22 @@ async function cancel(id) {
 async function book() {
   const { tag, name } = Object.fromEntries(new FormData(form));
   await bridge.call('identity.token', {}); // fragt beim ersten Mal nach der Zustimmung
-  await load();
-  if (on(tag).length >= total) throw new Error('An diesem Tag ist nichts mehr frei.');
-  const booking = await add('buchungen', 'member', { tag, name });
+  let booking;
+  try {
+    booking = await add('buchungen', 'member', { tag, name }, { key });
+  } catch (e) {
+    if (e.details?.problem !== 'limit_reached') throw e;
+    await load();
+    throw new Error('An diesem Tag ist nichts mehr frei.');
+  }
   try {
     await add('belegung', 'club', { tag, buchung: booking.id });
   } catch (e) {
     await remove('buchungen', booking.id).catch(() => {}); // geht auch das nicht, holt load() die Belegung später nach
     throw e;
   }
+  key = crypto.randomUUID();
   await load();
-  // Zwei können im selben Moment das letzte Zelt buchen. Wer später kam, tritt zurück
-  if (on(tag).findIndex((t) => t.data.buchung === booking.id) >= total) {
-    await cancel(booking.id);
-    throw new Error('Gerade war jemand schneller, an diesem Tag ist nichts mehr frei.');
-  }
   await bridge.call('ui.toast', { text: 'Gebucht', kind: 'success' });
 }
 
@@ -1552,7 +1558,7 @@ const show = (tag) => new Date(`${tag}T12:00`).toLocaleDateString(document.docum
 
 function draw() {
   const tag = form.elements.tag.value;
-  $('frei').textContent = tag ? `Frei an diesem Tag: ${Math.max(0, total - on(tag).length)} von ${total}` : '';
+  $('frei').textContent = tag ? `Frei an diesem Tag: ${Math.max(0, total - on(tag))} von ${total}` : '';
   $('meine').hidden = bookings !== null;
   $('alt').hidden = !manage || !bookings.some((b) => b.data.tag < today);
   $('liste').replaceChildren(
@@ -1570,7 +1576,10 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   run(book);
 });
-form.elements.tag.addEventListener('input', draw);
+form.addEventListener('input', () => {
+  key = crypto.randomUUID(); // andere Angaben, andere Buchung
+  draw();
+});
 $('meine').onclick = () => run(async () => {
   await bridge.call('identity.token', {});
   await load();
@@ -1595,6 +1604,9 @@ run(async () => {
 
 ## So hängt es zusammen
 
+- **Die Grenze** steht im Manifest unter [`limits`](referenz/sammlungen.md#grenzen): je `tag` höchstens so viele Buchungen, wie der Admin bei **Anzahl der Zelte** einträgt.
+  clubforge zählt die Buchungen selbst, auch die, die niemand außer der Person lesen darf. Die Seite muss nur `limit_reached` behandeln.
+- **Die Belegung ist nur Anzeige.** Stimmt sie einmal nicht, steht dort eine falsche Zahl, vergeben wird trotzdem richtig.
 - **Reihenfolge:** Beim Buchen erst die Buchung, dann die Belegung, beim Stornieren ebenso. Bricht es dazwischen ab, stimmt nur die Belegung nicht. `tidy()` bringt sie in
   Ordnung, sobald die Person oder der Zeugwart die Seite wieder öffnet.
 - **Warum die Belegung scheitern kann:** Schreibsperre und unbestätigte Verhaltensregeln prüft clubforge nur, wo andere mitlesen, also erst beim zweiten Schritt. Dann nimmt die
@@ -1608,16 +1620,16 @@ run(async () => {
 
 - **Keine gemeinsame Speicherung.** clubforge speichert jeden Datensatz für sich. Zwei zusammen, ganz oder gar nicht, geht nicht. Mehr dazu:
   [Was Sammlungen nicht können](referenz/sammlungen.md#was-sammlungen-nicht-können).
-- **Doppelt nach einem Abbruch.** Meldet die Seite `offline` oder `timeout`, kann die Buchung trotzdem gespeichert sein. Erst neu laden, dann noch einmal buchen:
-  [Fehler behandeln](referenz/bruecke.md#fehler-behandeln).
-- **Keine Obergrenze.** clubforge zählt nicht mit. Die Seite prüft vor und nach dem Buchen, trotzdem können in seltenen Fällen zwei Personen das letzte Zelt bekommen. Und wer sich
-  auskennt, kann an der Seite vorbei eine Belegung ohne Buchung eintragen.
+- **Die Anzeige lässt sich fälschen.** Wer sich auskennt, kann an der Seite vorbei eine Belegung ohne Buchung eintragen. Der Tag sieht dann voll aus, buchen lässt er sich
+  trotzdem.
 - **Die Belegung ist nicht anonym.** Alle, die sie lesen, bekommen in `author` die Kennung dazu. Die Seite zeigt sie nicht, wer nachsieht, erkennt aber, welche Belegungen von
   **derselben** Person sind. Weiß jemand von einer Buchung, wem sie gehört, kennt er auch die übrigen.
 - **Der Name ist nur getippt.** Mehr dazu unter [Namen anzeigen](rezepte/namen-anzeigen.md).
 
-**Du brauchst einen eigenen [Dienst](schnellstart/dienst.md),** wenn eine Doppelbuchung teuer wäre, wenn es um Geld geht oder wenn niemand Buchungen derselben Person verbinden darf.
-Er führt die Buchungen in seiner eigenen Datenbank, prüft die Grenze dort in einem Schritt und nennt der Seite nur Zahlen.
+**Für mehrere Tage** nimm zwei Felder `von` und `bis` und in der Regel [`overlap`](referenz/sammlungen.md#zeiträume) statt `by`.
+
+**Du brauchst einen eigenen [Dienst](schnellstart/dienst.md),** wenn es um Geld geht, wenn es eine Warteliste geben soll oder wenn niemand Buchungen derselben Person verbinden darf.
+Er führt die Buchungen in seiner eigenen Datenbank und nennt der Seite nur Zahlen.
 
 ---
 
@@ -2530,6 +2542,7 @@ const km = record.data.kilometer ?? 'unbekannt';
 | Feld entfernen | das Feld steht weiter in den Daten; beim Ändern muss es weg (`invalid_record`) | nur bekannte Felder zurückschicken |
 | Feld umbenennen | wie entfernen plus neu | neues Feld dazunehmen, beim Lesen beide kennen |
 | Text kürzer, Auswahl kleiner | lesbar; ändern nur mit passenden Werten | vorher aufräumen |
+| [Grenze](referenz/sammlungen.md#grenzen) dazunehmen oder verschärfen | bleiben, auch über der Grenze; Neues geht erst, wenn wieder Platz ist | vorher aufräumen, falls die Grenze sofort stimmen soll |
 | `owner` ändern | **nicht mehr lesbar**, sie bleiben aber gespeichert | neue Sammlung anlegen |
 | `sync` von `true` auf `false` | nicht möglich (`sync_fixed`) | neue Sammlung anlegen |
 
@@ -3148,6 +3161,7 @@ Besondere Fehler:
 | `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): mit demselben `key` wiederholen |
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
 | `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
+| `rejected`, `limit_reached` | eine [Grenze](referenz/sammlungen.md#wenn-nichts-mehr-frei-ist) der Sammlung ist erreicht; `details.limit` nennt sie |
 | `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
 | `rejected`, `blocked_word`, `muted`, `rules_not_accepted` | Wortfilter, Schreibsperre oder unbestätigte Verhaltensregeln, nur wo andere Mitglieder mitlesen |
 
@@ -3506,6 +3520,8 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 { "data": { "stand": 13 }, "version": 1 }
 ```
 
+**Grenzen:** Hat die Sammlung [`limits`](referenz/sammlungen.md#grenzen), gelten sie auch für den Dienst, außer Regeln mit `author: true`. Ist nichts mehr frei, kommt `409 limit_reached` mit der `id` der Regel in `limit`. Wiederholen hilft erst, wenn etwas gelöscht wurde.
+
 **Personen in Datensätzen:** Statt einer Person ohne Zustimmung steht `null`. Schickst du dieses `null` in einem [Personenfeld](referenz/sammlungen.md#schema) zurück, bleibt die Person gespeichert; leer wird das Feld, wenn du es weglässt.
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 
@@ -3639,12 +3655,12 @@ Was deine Seite tun soll:
 | `busy` | warten, bis der andere Dialog zu ist |
 | `rate_limited` | seltener aufrufen, etwa Seiten mit `limit: 200` statt einzelner Datensätze |
 | `missing_scope`, `unavailable`, `unknown_method` | Funktion ausblenden |
-| `rejected` | `details.problem` auswerten |
+| `rejected` | `details.problem` auswerten. Bei `limit_reached` nennt `details.limit` die erreichte [Grenze](referenz/sammlungen.md#wenn-nichts-mehr-frei-ist) |
 | `invalid_params`, `invalid_message`, `internal` | Fehler im Programm |
 
 ### Fehler des Servers in der Brücke
 
-Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt die Seite ihn in `details.problem`. Nach einem Nein der Person wird aus `consent_required` ein `consent_denied`.
+Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt die Seite ihn in `details.problem`, bei `limit_reached` dazu die `id` der Regel in `details.limit`. Nach einem Nein der Person wird aus `consent_required` ein `consent_denied`.
 
 | Code des Servers | Status | Bei der Seite kommt an | Anlass |
 | --- | --- | --- | --- |
@@ -3660,6 +3676,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | `identity_none` | 409 | `identity_none` | „Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt“ |
 | `identity_required` | 409 | `unavailable` | „Dieses Plugin arbeitet mit deiner Anmeldung“ |
+| `limit_reached` | 409 | `rejected` mit `details.problem` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
 | `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
@@ -3694,6 +3711,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
 | 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Datensatz nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
+| 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
@@ -3993,6 +4011,7 @@ Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu 
 | `read` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer liest |
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
+| `limits` | nein | Liste aus [Limit](referenz/sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
 
 ## Seiten
 
@@ -4259,6 +4278,7 @@ Seiten greifen über die [Brücke](referenz/bruecke.md#recordslist) zu, der Dien
 | `read` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer liest |
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
+| `limits` | nein | Liste aus [Limit](referenz/sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
 
 ## Besitzer
 
@@ -4309,14 +4329,139 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 
 Ausgearbeitet: [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md), [Buchen mit Belegung](rezepte/buchen-mit-belegung.md), [Namen anzeigen](rezepte/namen-anzeigen.md).
 
+## Grenzen
+
+Mit `limits` hält der Server eine Obergrenze ein: zehn Plätze je Schicht, ein Boot nur einmal je Tag, eine Stimme je Person. Das gilt auch, wenn mehrere im selben Moment speichern, und braucht keinen eigenen Dienst.
+
+```json
+"schichten": {
+  "schema": {
+    "type": "object",
+    "required": ["name", "plaetze"],
+    "properties": {
+      "name": { "type": "string", "maxLength": 80 },
+      "plaetze": { "type": "integer", "minimum": 0, "maximum": 100 }
+    }
+  },
+  "owner": "club",
+  "read": ["viewers"],
+  "write": ["role:leitung"]
+},
+"helfer": {
+  "schema": {
+    "type": "object",
+    "required": ["schicht"],
+    "properties": { "schicht": { "type": "string", "format": "uuid" } }
+  },
+  "owner": "club",
+  "read": ["author", "role:leitung"],
+  "write": ["author"],
+  "limits": [
+    {
+      "id": "einmal",
+      "within": "collection",
+      "by": ["schicht"],
+      "author": true,
+      "max": 1
+    },
+    {
+      "id": "schicht-voll",
+      "within": "collection",
+      "by": ["schicht"],
+      "max": { "collection": "schichten", "id": "schicht", "field": "plaetze" }
+    }
+  ]
+}
+```
+
+Jede Person trägt sich höchstens einmal je Schicht ein, und jede Schicht nimmt nur so viele auf, wie in ihrem Datensatz unter `plaetze` steht.
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name der Regel; die Seite bekommt ihn mit `limit_reached` |
+| `within` | ja | `owner` \| `collection` | `owner`: je Besitzer, etwa je Termin. `collection`: über die ganze Sammlung |
+| `by` | nein | Liste aus Text, 1 bis 60 Zeichen, höchstens 5 | Je gleichem Wert dieser Pflichtfelder wird für sich gezählt |
+| `author` | nein, sonst `false` | `true` \| `false` | `true`: zusätzlich je Person, die den Datensatz angelegt hat |
+| `overlap` | nein | [Overlap](referenz/sammlungen.md#zeiträume) | Nur zählen, was sich zeitlich überschneidet |
+| `max` | ja | Ganzzahl, 1 bis 50.000 oder [LimitSetting](referenz/sammlungen.md#einstellung-als-grenze) oder [LimitRecord](referenz/sammlungen.md#zahl-aus-einem-datensatz) | So viele Datensätze sind erlaubt: Zahl, Einstellung oder Feld eines anderen Datensatzes |
+
+Eine Sammlung hat höchstens zehn Regeln. Sie gelten alle; die Antwort nennt die erste verletzte in der Reihenfolge des Manifests.
+
+| Du willst | Regel |
+|---|---|
+| jedes Boot nur einmal je Tag | `"within": "collection", "by": ["boot", "tag"], "max": 1` |
+| eine Stimme je Person | `"within": "collection", "author": true, "max": 1` |
+| eine Anmeldung je Person und Termin | `"within": "owner", "author": true, "max": 1` mit `owner: "occurrence"` |
+| höchstens 20 Anmeldungen je Termin | `"within": "owner", "max": 20` mit `owner: "occurrence"` |
+| ein Platz nie doppelt zur selben Zeit | `"within": "collection", "by": ["platz"], "overlap": { "from": "von", "to": "bis" }, "max": 1` |
+
+### Einstellung als Grenze
+
+So legt der Admin die Zahl fest, etwa `"max": { "setting": "anzahl", "default": 1 }`. Nachkommastellen fallen weg.
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `setting` | ja | Text, Muster `^[a-z][a-z0-9_]{0,39}$` | Einstellung vom Typ `number` |
+| `default` | ja | Ganzzahl, höchstens 50.000 | Gilt, solange der Admin nichts eingetragen hat |
+
+### Zahl aus einem Datensatz
+
+So hat jede Schicht ihre eigene Zahl. Gibt es den Datensatz nicht oder nicht mehr, ist dort kein Platz.
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung, in der die Zahl steht |
+| `id` | ja | Text, 1 bis 60 Zeichen | Feld aus `by` mit der ID jenes Datensatzes, Format `uuid` |
+| `field` | ja | Text, 1 bis 60 Zeichen | Pflichtfeld jenes Datensatzes mit einer ganzen Zahl |
+
+Wer die andere Sammlung schreiben darf, legt die Grenze fest. Gib das Recht also nur denen, die es dürfen sollen.
+
+### Zeiträume
+
+Mit `overlap` zählt, wie viele Einträge höchstens **gleichzeitig** laufen.
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `from` | ja | Text, 1 bis 60 Zeichen | Pflichtfeld mit dem Beginn, `date` oder `date-time` |
+| `to` | ja | Text, 1 bis 60 Zeichen | Pflichtfeld mit dem Ende, gleiches Format; bei `date` zählt der Endtag mit |
+
+- Mit `date` gehört der Endtag dazu: 1. bis 3. Mai und 3. bis 5. Mai überschneiden sich.
+- Mit `date-time` gehört das Ende nicht dazu: Auf 10 bis 11 Uhr darf 11 bis 12 Uhr folgen. Verlangt ist die Form `2027-05-01T18:00:00Z`, auch mit `+02:00` statt `Z`.
+- Liegt das Ende vor dem Beginn, kommt `invalid_record`.
+
+### Wenn nichts mehr frei ist
+
+Die Brücke meldet `rejected`, der Dienst bekommt `409`, beide mit `limit_reached` und der `id` der Regel:
+
+```js
+try {
+  await bridge.call('records.put', { collection: 'helfer', owner: { type: 'club' }, data: { schicht } });
+} catch (e) {
+  if (e.details?.problem !== 'limit_reached') throw e;
+  say(e.details.limit === 'einmal' ? 'Du bist schon eingetragen.' : 'Diese Schicht ist voll.');
+}
+```
+
+Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfährt aber jede Person, die schreiben darf, auch ohne Leserecht. Enthält `by` ein Feld, das jemanden nennt, lässt sich so abfragen, ob es zu dieser Person einen Eintrag gibt.
+
+### Was du wissen musst
+
+- **Gezählt wird alles** in der Sammlung, auch was die Person nicht lesen darf und was der Dienst anlegt. Gelöschtes zählt nicht.
+- **Regeln gelten für alle**, auch für Rollen und den Dienst. Nur `author: true` betrifft den Dienst nicht, denn er ist keine Person.
+- **`author: true` braucht die Zustimmung** der Person. Ohne sie meldet Anlegen und Ändern immer `consent_required`; rufe vorher `identity.token` auf.
+- **Felder in `by`** und `overlap` müssen in `required` stehen und genau einen Wert haben, nie `null`. Texte vergleicht clubforge Zeichen für Zeichen: „Vierer“ und „vierer“ sind zwei Boote. Nimm ein `enum` oder eine ID.
+- **Ändern** prüft eine Regel nur, wenn sich ihre Felder ändern. `version` wirkt wie sonst.
+- **Neue oder strengere Regel:** Vorhandene Einträge bleiben, auch wenn sie sie schon verletzen. Neue kommen erst dazu, wenn wieder Platz ist.
+- **Wiederholen** mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) liefert den vorhandenen Eintrag, nicht `limit_reached`.
+- **Mit `sync: true`** gelten Grenzen auch, aber erst, wenn der Eintrag beim Server ankommt. Wer offline speichert, erfährt also später, dass nichts mehr frei war. Für knappe Plätze nimm `sync: false`.
+- **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` passend.
+
 ## Was Sammlungen nicht können
 
 - **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
-- **Doppeltes verhindern:** clubforge kennt keine eindeutigen Felder. „Eine Antwort je Person“ muss die Seite selbst einhalten: erst mit `mine: true` lesen, dann ändern statt anlegen.
-- **Plätze begrenzen:** Eine Obergrenze wie „höchstens 20 Anmeldungen“ gibt es nicht. Zwei Personen können gleichzeitig den letzten Platz nehmen. Wie du damit umgehst: [Buchen mit Belegung](rezepte/buchen-mit-belegung.md).
 - **Zählen und rechnen:** Summen, Filter nach Feldern und Sortierung macht die Seite, nachdem sie alle Seiten der Liste gelesen hat. Sie zählt dabei nur, was die Person lesen darf.
 
-`version` schützt nur davor, eine fremde Änderung am selben Datensatz zu überschreiben. Muss eine Regel sicher gelten, braucht es einen [Dienst](referenz/dienst.md), der als Einziger schreibt.
+`version` schützt nur davor, eine fremde Änderung am selben Datensatz zu überschreiben. Obergrenzen und Einmaligkeit hält clubforge mit [`limits`](#grenzen) ein. Muss eine andere Regel sicher gelten, etwa eine Frist oder eine Warteliste, braucht es einen [Dienst](referenz/dienst.md), der als Einziger schreibt.
 
 ## Schema
 
@@ -5054,6 +5199,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `rejected` mit `invalid_owner` | `owner` hat eine andere Art als die Sammlung | `{ type: 'member' }`, `{ type: 'club' }` oder `{ type: 'occurrence', id }` passend zu `owner` im Manifest |
 | `rejected` mit `blocked_word` | Wortfilter des Vereins | Text ändern lassen |
 | `rejected` mit `muted`, `rules_not_accepted` | Schreibsperre; Verhaltensregeln nicht bestätigt | die Person klärt das in clubforge |
+| `rejected` mit `limit_reached` | eine [Grenze](referenz/sammlungen.md#grenzen) der Sammlung ist erreicht; `details.limit` nennt sie | der Person sagen, dass nichts mehr frei ist. Kommt es sofort: Einstellung auf 0, oder der Datensatz mit der Zahl fehlt |
 | `quota_exceeded` | Plugin, Person oder Besitzer hat zu viele Einträge | Altes löschen; ein Eintrag statt vieler kleiner |
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |

@@ -460,6 +460,9 @@ def test_buchung_lesen_nur_person_und_rolle(client, owner, slug):  # noqa: F811
     booking = {"tag": "2030-06-01", "name": "Mia Muster"}
     first = add(MIA, "buchungen", "member", booking)
     second = add(MIA, "belegung", "club", {"tag": "2030-06-01", "buchung": first})
+    late = client.post(f"{base}/buchungen", headers=head[OLE],
+                       json={"owner": {"type": "member"}, "data": {**booking, "name": "Ole Muster"}})
+    assert late.status_code == 409 and late.json()["limit"] == "ausgebucht"
     for m in (OLE, ADA, MIA):
         assert seen(m, "belegung") == [{"tag": "2030-06-01", "buchung": first}]
     assert seen(OLE, "buchungen") == [] and seen(ADA, "buchungen") == seen(MIA, "buchungen") == [booking]
