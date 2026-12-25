@@ -226,12 +226,16 @@ export function SidebarApps() {
 
 /** Menüeinträge im Profil und unter „Verein“ › Apps; öffnen den Link im System-Browser. */
 export function ExtMenu() {
-  const me = useMe();
+  const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [useMe()]);
+  return <ExtMenuRows rows={data} />;
+}
+
+/** Für Seiten, die auf die Daten warten, bevor sie etwas zeigen: Eine eigene Abfrage hier käme einen Moment später. */
+export function ExtMenuRows({ rows }: { rows: readonly ExtRecordRow[] }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   usePluginsOff();
-  const { data } = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
-  const items = useMemo(() => extMenus(data), [data]);
+  const items = useMemo(() => extMenus([...rows]), [rows]);
   if (!items.length) return null;
   return (
     <Group testID="ext-menu">

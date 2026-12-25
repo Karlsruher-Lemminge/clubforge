@@ -2,7 +2,7 @@
  * Profil: eigenes Konto, Einstellungen, Hilfe, Kalender-Abo (SPEC.md F-CAL-01) und Verein. Aufbau nach dem
  * Entwurf „Startblock“; das Abo braucht eine Verbindung.
  */
-import { fmtTerms, Q_EXT_MENU } from '@clubforge/core';
+import { type ExtRecordRow, fmtTerms, Q_EXT_MENU } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
@@ -22,7 +22,7 @@ import { useMe, useSession } from '../src/session';
 import { LogoImage } from '../src/ui/brand';
 import { openLink } from '../src/ui/club-links';
 import { ClubSwitcher } from '../src/ui/club-switcher';
-import { ExtMenu } from '../src/ui/extensions';
+import { ExtMenuRows } from '../src/ui/extensions';
 import { FAMILY, FS } from '../src/ui/fonts';
 import {
   Bell,
@@ -281,7 +281,7 @@ export default function Profile() {
   const me = useMe();
   const member = useQuery<MemberRow>('SELECT display_name, avatar_color FROM member WHERE id = ?', [me]);
   const profile = useProfile(me);
-  const menu = useQuery(Q_EXT_MENU, [me]);
+  const menu = useQuery<ExtRecordRow>(Q_EXT_MENU, [me]);
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), DB_WAIT_MS);
@@ -360,7 +360,7 @@ export default function Profile() {
         </MenuSection>
 
         <FromClub />
-        {integrations ? <ExtMenu /> : null}
+        {integrations ? <ExtMenuRows rows={menu.data} /> : null}
 
         {/* F-CHAT-08 AK10: Verhaltensregeln und Kontakt jederzeit erreichbar; eigene Meldungen mit Stand (AK7) */}
         <MenuSection title={tr('profile.helpSection')}>
