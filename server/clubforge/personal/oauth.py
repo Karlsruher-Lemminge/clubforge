@@ -506,11 +506,12 @@ def _decide(request: Request, body: str) -> Response:
 
 
 class TokenError(Exception):
-    """Antwort nach RFC 6749 § 5.2; `invalid_grant` heißt für den Assistenten: neu verbinden"""
+    """Antwort nach RFC 6749 § 5.2; `invalid_grant` heißt für den Assistenten: neu verbinden. `known`: Der Code oder das
+    Token ist echt, nur nicht mehr brauchbar; das ist kein Rateversuch und wird nie gebremst."""
 
-    def __init__(self, error: str, status: int = 400, retry_after: int | None = None) -> None:
+    def __init__(self, error: str, status: int = 400, retry_after: int | None = None, *, known: bool = False) -> None:
         super().__init__(error)
-        self.error, self.status, self.retry_after = error, status, retry_after
+        self.error, self.status, self.retry_after, self.known = error, status, retry_after, known
 
 
 @router.post(TOKEN)
@@ -533,9 +534,11 @@ def _token(request: Request, body: str) -> dict:
     try:
         return _exchange(cfg, _single(body, MAX_FORM))
     except (TokenError, ValueError) as e:
-        # Gebremst wird nur, was ohnehin scheitert: Hinter einer Adresse stehen bei Anbietern viele Personen. Einen Code
-        # oder ein Token zu prüfen kostet einen Hash und einen Griff in den Index.
-        if getattr(e, "status", 400) == 400:  # sonst Grenze oder Pause: der Assistent hat nichts falsch gemacht
+        # Gebremst wird nur, was geraten sein kann: Hinter einer Adresse stehen bei Anbietern viele Personen. Einen Code
+        # oder ein Token zu prüfen kostet einen Hash und einen Griff in den Index. Wessen Verbindung beendet ist, der
+        # muss das auch dann erfahren, wenn andere die Grenze gefüllt haben: Bei 429 versuchte es der Assistent weiter,
+        # statt zum Neuverbinden aufzufordern. Andere Status sind Grenze oder Pause, kein Fehler des Assistenten.
+        if getattr(e, "status", 400) == 400 and not getattr(e, "known", False):
             ip = _client_ip(request)
             with tx() as conn:
                 limited = over_limit(conn, "oauth_denied", ip, record=False)
@@ -552,12 +555,14 @@ def _exchange(cfg: dict[str, dict], f: dict[str, str]) -> dict:
         raise TokenError("unsupported_grant_type" if kind else "invalid_request")
     client_id = f.get("client_id", "")
     try:
-        _check_allowed(cfg, client_host(client_id))
-    except Refused as e:
-        # Beim Erneuern `invalid_grant`: Mit dem Server endete auch die Verbindung, der Assistent soll neu verbinden
-        gone = "invalid_grant" if kind == "refresh_token" else "unauthorized_client"
-        raise TokenError(gone if e.kind == "not_listed" else "invalid_client") from None
-    return _first(f, client_id) if kind == "authorization_code" else _renew(cfg, f, client_id)
+        host = client_host(client_id)
+    except Refused:
+        raise TokenError("invalid_client") from None
+    # Ob der Server noch zugelassen ist, prüfen beide erst nach dem Nachschlagen: Mit ihm endeten seine Verbindungen,
+    # und wer eine hatte, soll das erfahren
+    if kind == "refresh_token":
+        return _renew(cfg, f, client_id)
+    return _first(f, client_id, listed=host in club_config.assistants(cfg))
 
 
 def _pair() -> tuple[str, str]:
@@ -574,33 +579,35 @@ def _note_reuse(conn: Connection, connection: UUID, name: str, member: UUID) -> 
                 before={"name": name, "member_id": member})
 
 
-def _first(f: dict[str, str], client_id: str) -> dict:
+def _first(f: dict[str, str], client_id: str, *, listed: bool) -> dict:
     # Eigene Transaktion: Verbraucht ist der Code auch dann, wenn danach etwas nicht stimmt
     with tx() as conn:
         c = conn.execute(text("SELECT * FROM cf_oauth_take_code(:h)"),
                          {"h": token_hash(f.get("code", ""))}).one_or_none()
         if c is not None and c.ended:
             _note_reuse(conn, c.ended, c.client_name, c.member_id)
+    if c is None:
+        raise TokenError("invalid_grant" if listed else "unauthorized_client")
     verifier = f.get("code_verifier", "")
-    if c is None or c.state != "ok" or c.client_id != client_id or c.redirect_uri != f.get("redirect_uri") \
+    if c.state != "ok" or c.client_id != client_id or c.redirect_uri != f.get("redirect_uri") \
             or not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier):
-        raise TokenError("invalid_grant")
+        raise TokenError("invalid_grant", known=True)
     proof = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     if not hmac.compare_digest(proof, c.challenge):
-        raise TokenError("invalid_grant")
+        raise TokenError("invalid_grant", known=True)
     if c.resource != resource() or f.get("resource") != c.resource:
-        raise TokenError("invalid_target")
+        raise TokenError("invalid_target", known=True)
     (new, renew), cid = _pair(), uuid7()
     with tx() as conn:
         try:
             _still_allowed(conn, client_host(client_id), c.redirect_uri)
         except Refused:
-            raise TokenError("unauthorized_client") from None
+            raise TokenError("unauthorized_client", known=True) from None
         made = conn.execute(text("SELECT * FROM cf_oauth_connect(:c, :i, :a, :r, :at, :rt, :n)"),
                             {"c": c.code_id, "i": cid, "a": token_hash(new), "r": token_hash(renew), "at": ACCESS_TTL,
                              "rt": REFRESH_TTL, "n": MAX_CONNECTIONS}).one_or_none()
         if made is None:
-            raise TokenError("invalid_grant")
+            raise TokenError("invalid_grant", known=True)
         # der Assistent handelt für die Person, die zugestimmt hat
         conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(made.member_id)})
         audit.write(conn, made.member_id, "assistant.connect", "oauth_connection", cid,
@@ -625,11 +632,11 @@ def _renew(cfg: dict[str, dict], f: dict[str, str], client_id: str) -> dict:
             try:
                 _check_allowed(cfg, client_host(client_id), t.redirect_host)
             except Refused:
-                raise TokenError("invalid_grant") from None
+                raise TokenError("invalid_grant", known=True) from None
         elif t is not None and t.state == "reused":
             _note_reuse(conn, t.connection_id, t.client_name, t.member_id)
     if t is None or t.state != "ok":
-        raise TokenError("invalid_grant")
+        raise TokenError("invalid_grant", known=t is not None)
     return _answer(new, renew, t.rights)
 
 

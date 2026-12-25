@@ -1403,6 +1403,40 @@ def test_wrong_guesses_do_not_stop_the_others(owner, site, paula, monkeypatch):
     assert q(owner, "SELECT count(*) FROM login_attempt WHERE kind = 'oauth_denied'") == [(2,)]
 
 
+def test_who_was_connected_always_learns_that_it_is_over(client, owner, site, paula, monkeypatch):
+    """Andere hinter derselben Adresse haben die Grenze gefüllt: Bei 429 bliebe der Assistent dabei, statt zum
+    Neuverbinden aufzufordern. Wer nur rät, erfährt weiterhin nichts."""
+    b = Browser(paula)
+    code = b.code(site)
+    t, other, unused = b.redeem(site, code).json(), b.connect(site), b.code(site)
+    ok(cmd(client, ADA, "member.end_sessions", {"member_id": str(paula)}))
+    few(monkeypatch, "oauth_denied", 1)
+    guesses = [lambda: b.redeem(site, "geraten"), lambda: b.refresh(site, "cfr_geraten"),
+               lambda: b.redeem(site, unused),  # mit den Sitzungen gelöscht, also unbekannt
+               lambda: b.refresh(site, t["access_token"]),  # kein Erneuerungstoken
+               lambda: b.refresh(site, t["refresh_token"], client_id=site.id + "x")]  # echt, aber fremd: wie geraten
+    assert error(guesses[0]()) == (400, "invalid_grant")
+    for _ in range(2):
+        assert [error(g()) for g in guesses] == [(429, "temporarily_unavailable")] * len(guesses)
+        assert error(b.redeem(site, code)) == (400, "invalid_grant")
+        for raw in (t["refresh_token"], other["refresh_token"]):
+            assert error(b.refresh(site, raw)) == (400, "invalid_grant")
+    assert q(owner, "SELECT count(*) FROM login_attempt WHERE kind = 'oauth_denied'") == [(1,)]
+
+
+def test_removing_the_server_is_told_despite_the_limit(client, owner, site, config, paula, monkeypatch):
+    b = Browser(paula)
+    code = b.code(site)
+    t = b.redeem(site, code).json()
+    ok(cmd(client, ADA, "config.set", {"key": "personal_api", "value": {"assistants": ["claude.ai"]}}))
+    few(monkeypatch, "oauth_denied", 2)
+    # solange nichts gebremst ist, klingt Geratenes wie vorher
+    assert error(b.redeem(site, "geraten")) == (400, "unauthorized_client")
+    assert error(b.refresh(site, "cfr_geraten")) == (400, "invalid_grant")
+    assert error(b.redeem(site, "geraten")) == error(b.refresh(site, "cfr_geraten")) == (429, "temporarily_unavailable")
+    assert error(b.refresh(site, t["refresh_token"])) == error(b.redeem(site, code)) == (400, "invalid_grant")
+
+
 @pytest.mark.parametrize("bad", ["\x00", "\x1f", "\x7f", "\n", "ü", "\ud7ff", "\uffff", "%00", "'"])
 def test_strange_characters_are_no_server_error(site, paula, bad):
     b = Browser(paula)
