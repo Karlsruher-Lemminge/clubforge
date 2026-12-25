@@ -15,6 +15,7 @@ import { useClubs } from './clubs/context';
 import { reopenAs } from './clubs/store';
 import { SAME_ORIGIN } from './config';
 import { openDatabase } from './db/powersync';
+import { wipes } from './db/wipes';
 import { watchSync } from './diagnostics';
 import { forgetLost, noteLost, noteReportDropped, wasLost } from './lost';
 import { leavePush } from './push';
@@ -83,8 +84,8 @@ const closing = new Map<string, Promise<void>>();
 
 /** So lange warten Abmelden und Vereinswechsel höchstens auf das Senden. */
 const SEND_WAIT_MS = 3000;
-/** Antwortet die Datenbank nicht, wartet Abmelden höchstens so lange auf sie: erst beim Senden, dann beim Löschen. */
-const DB_WAIT_MS = { send: SEND_WAIT_MS + 2000, clear: 8000 };
+/** So lange warten Senden, Schließen (samt Löschen) und erneutes Öffnen höchstens auf eine Datenbank, die nicht antwortet. */
+const DB_WAIT_MS = { send: SEND_WAIT_MS + 2000, close: 8000, open: 15_000 };
 
 export function SessionProvider({ club, children }: { club: ClubEntry; children: ReactNode }) {
   const clubs = useClubs();
@@ -117,6 +118,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
    * Trennt und schließt die Datenbank. `clear` löscht die lokalen Daten, `drop` ebenso und merkt sich, ob Ungesendetes
    * dabei war (nicht die Person, der Server hat die Sitzung beendet), `send` schickt vorher noch offene Antworten,
    * `keep` lässt alles liegen: Die Sitzung gehört jemand anderem, Ungesendetes wartet auf die nächste dieser Person.
+   * Antwortet die Datenbank nicht, läuft das nach der Frist im Hintergrund weiter; was zu löschen ist, bleibt vorgemerkt.
    */
   const release = useCallback((how: 'clear' | 'drop' | 'send' | 'keep'): Promise<void> => {
     const db = dbRef.current;
@@ -127,10 +129,11 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     confirmedRef.current = false;
     unwatchRef.current();
     if (!db || !file) return Promise.resolve();
+    if (how === 'clear' || how === 'drop') wipes.mark(file); // gleich, auch falls die App jetzt endet
     // Synchron eintragen: ein sofort folgendes Öffnen derselben Datei sieht den Eintrag
     const done = (async () => {
       if (how === 'drop' && me && (await unsentCount(db).catch(() => 0))) noteLost(me);
-      if (how === 'clear' || how === 'drop') await db.disconnectAndClear().catch(() => undefined);
+      if (how === 'clear' || how === 'drop') await wipes.clear(file, db);
       // Eine Antwort mit offenem „Rückgängig“ noch übernehmen und senden; ohne Netz geht sie beim nächsten Öffnen raus
       else if (how === 'send' && me && mine) await settleAnswers(db, me, SEND_WAIT_MS);
       await db.close().catch(() => undefined);
@@ -138,7 +141,9 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       if (closing.get(file) === done) closing.delete(file);
     });
     closing.set(file, done);
-    return done;
+    return within(done.then(() => true), DB_WAIT_MS.close, false).then((closed) => {
+      if (!closed && alive.current) diag.log('db.failed', { error: 'TimeoutError' });
+    });
   }, []);
 
   const wipe = useCallback(
@@ -149,9 +154,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         diag.log(reason ? 'auth.ended' : 'auth.logout');
       } // sonst ist schon ein anderer Verein offen, dem das Protokoll jetzt gehört
       const who = meRef.current;
-      // Löscht die Datenbank zu langsam oder gar nicht, läuft das im Hintergrund weiter (`closing`)
-      const closed = await within(release(how).then(() => true), DB_WAIT_MS.clear, false);
-      if (!closed && alive.current) diag.log('db.failed', { error: 'TimeoutError' });
+      await release(how);
       setUnsent(false); // sonst bekäme die nächste Person die Rückfrage und löschte mit ihr das eigene Ungesendete
       clubsRef.current.rememberMember(clubRef.current.host, null);
       shownRef.current = null;
@@ -191,15 +194,10 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     const file = clubDbFilename(clubRef.current, member);
     await closing.get(file);
     if (fileRef.current === file && dbRef.current) return; // inzwischen wieder angemeldet
-    const db = openDatabase(file);
-    await db
-      .init()
-      .then(async () => {
-        if (await unsentCount(db)) noteLost(member);
-        await db.disconnectAndClear();
-      })
-      .catch(() => undefined);
-    await db.close().catch(() => undefined);
+    wipes.mark(file);
+    await wipes.resume(file, async (db) => {
+      if (await unsentCount(db)) noteLost(member);
+    });
   };
 
   const authRef = useRef<AuthClient | null>(null);
@@ -248,8 +246,15 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       diag.setOwner(logOwner(clubRef.current.host, me));
       // Eine Datei pro Verein und Mitglied: Wer sich auf einem geteilten Gerät anmeldet, sieht nie fremde Daten
       const file = clubDbFilename(clubRef.current, me);
-      await closing.get(file); // eine eben geschlossene Sitzung derselben Datei zuerst fertig schließen
+      // Eine eben geschlossene Sitzung derselben Datei zuerst fertig schließen, dann löschen, was vom Abmelden übrig ist
+      const free = await within(Promise.resolve(closing.get(file)).then(() => wipes.resume(file)), DB_WAIT_MS.open, false);
       if (!alive.current) return; // währenddessen gewechselt
+      if (!free) {
+        // Nicht trotzdem öffnen: Das alte Löschen könnte noch kommen und träfe dann die neuen Daten
+        diag.log('db.failed', { error: 'TimeoutError' });
+        setState({ status: 'anonymous', reason: msg('auth.login.dataBusy') });
+        return;
+      }
       if (dbRef.current === null) {
         fileRef.current = file;
         meRef.current = me;
@@ -364,8 +369,8 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const sendAll = async () => {
     const db = dbRef.current;
     if (!db || !meRef.current) return true;
-    await commitAnswers(db, meRef.current);
-    return queueSent(db, SEND_WAIT_MS);
+    const me = meRef.current;
+    return within(commitAnswers(db, me).then(() => queueSent(db, SEND_WAIT_MS)), DB_WAIT_MS.send, false);
   };
 
   const value: Session = {
@@ -382,7 +387,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       const db = dbRef.current;
       if (db && !discard && !(await sendAll().catch(() => false))) {
         if (dbRef.current !== db) return 0; // inzwischen gehört der Tab jemand anderem
-        return Math.max(1, await unsentCount(db).catch(() => 1));
+        return Math.max(1, await within(unsentCount(db), DB_WAIT_MS.send, 1).catch(() => 1));
       }
       if (dbRef.current !== db) return 0;
       const r = await auth.apiSend<{ delete_at: string }>('POST', '/api/v1/me/app-deletion', { erase_messages: eraseMessages });
@@ -411,7 +416,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
         // Es gilt nur für die Person, die getippt hat: Im selben Browser kann sich inzwischen jemand anderes angemeldet haben
         const db = dbRef.current;
         const who = 'me' in state ? state.me : undefined;
-        const done = discard || (await within(sendAll(), DB_WAIT_MS.send, false).catch(() => false));
+        const done = discard || (await sendAll().catch(() => false));
         if (dbRef.current !== db) return;
         const t = await auth.getToken().catch(() => null);
         if (dbRef.current !== db) return;

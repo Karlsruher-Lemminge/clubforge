@@ -57,3 +57,4 @@ export * from './group-tones';
 export * from './theme';
 export * from './wallclock';
 export * from './within';
+export * from './wipe';

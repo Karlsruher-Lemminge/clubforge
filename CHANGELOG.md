@@ -6,8 +6,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
-## [0.8.2] - 2026-12-25
-
 ### Neu
 - **Plugins benachrichtigen Personen und Rollen:** Ein Plugin kann einzelne Personen benachrichtigen, die ihm zugestimmt haben,
   und alle mit einer seiner Rollen, etwa „Neuer Beleg“ an die Kasse. Es steht immer als Absender davor. Aus einer Seite
@@ -18,16 +16,38 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **`url` bei Benachrichtigungen von Integrationen** nimmt nur noch Pfade zu Seiten der App an, nichts unter `/api` und `/plugins`.
 - **Plugins lesen Zu- und Absagen**, aber nur von Mitgliedern freigegebener Gruppen, die dem eigens zugestimmt haben. Termine,
   deren Teilnehmerliste nur Verantwortliche sehen oder die auch an eine private Gruppe gehen, bleiben außen vor.
-- **Plugins für einen Teil des Vereins:** Unter Verwaltung › Plugins legen Vereins-Admins fest, wer ein Plugin nutzen darf: alle,
-  Vereins-Admins, Vereinsrollen, Gruppen oder einzelne Personen. Alle anderen sehen es nicht. Installierte Plugins bleiben für
-  alle offen, bis jemand das ändert.
 - **Plugin-Seiten im Menü:** Seiten eines Plugins stehen unter „Apps“ in der Seitenleiste, unter „Verein“ und im Profil, dazu feste
-  Karten auf der Startseite und am Termin. Zu sehen bekommt sie nur, wer die Seite öffnen darf; ohne Netz bleiben die Einträge stehen.
+  Karten unter „Verein“ und am Termin. Zu sehen bekommt sie nur, wer die Seite öffnen darf; ohne Netz bleiben die Einträge stehen.
   Vereins-Admins blenden sie je Plugin aus („Einträge in der App zeigen“).
 - **Plugin-Seiten vom Handy aus:** Die Apps für iOS, Android und Desktop öffnen eine Plugin-Seite mit einem Knopf im Browser des Geräts,
   ohne neue Anmeldung. Der Link gilt einmal und zwei Minuten lang.
 - **Hinweise für Vereins-Admins:** Fehlt einem aktiven Plugin eine Pflichtangabe, steht das an seiner Karte und auf der Übersicht der
   Verwaltung. Bei „Öffentlich“ steht der Link zum Weitergeben oder dass das Plugin keine eigene Seite hat.
+- **Plugins, feste Obergrenzen:** Mit `limits` im Manifest hält clubforge selbst ein, dass es höchstens zehn Plätze je Schicht, ein Boot nur einmal
+  je Zeit oder eine Stimme je Person gibt, auch wenn mehrere im selben Moment speichern
+  ([Anleitung](docs/plugins/referenz/sammlungen.md#grenzen)).
+- **Plugins ausprobieren:** `python3 scripts/plugin.py serve <ordner>` liest mit `--termine <datei.json>` eigene Termine.
+- **„Wichtig“ mit Ende:** Wer eine wichtige Neuigkeit schreibt, kann festlegen, bis wann sie oben auf „Heute“ steht. Ohne Datum sind es
+  14 Tage ab der Veröffentlichung. Danach steht sie wie jede andere unter den Neuigkeiten. Das Ende lässt sich auch später ändern.
+
+### Geändert
+- **Neue Oberfläche:** Jede Art von Bedienung hat jetzt ihre eigene Form: Aktionen sind Knöpfe, Auswahlen eine Schiene, Zu- und Absagen ein breites
+  Antwortfeld und Einstellungen Schalter. Die Vereinsfarbe zeigt nur noch, wo man etwas tun kann oder etwas fehlt. „Minimalistisch“ behält sein
+  Aussehen.
+- **Gruppenfarben**, die sich kaum unterscheiden, zeigt die App in deutlich verschiedenen Tönen. Die eingestellte Farbe ändert sich dadurch nicht.
+- **Lange Wörter** werden im Web, in der Desktop-App und auf Android an der Silbe getrennt.
+- **Plugins:** Ist ein Plugin nur für Gruppen freigegeben und seine Seite will etwas für den ganzen Verein speichern, meldet clubforge jetzt genau das
+  (`limited_to_groups`) statt „nicht erlaubt“.
+
+### Behoben
+- **Abmelden:** Was die App dabei nicht vom Gerät löschen kann, löscht sie beim nächsten Start.
+
+## [0.8.2] - 2026-12-25
+
+### Neu
+- **Plugins für einen Teil des Vereins:** Unter Verwaltung › Plugins legen Vereins-Admins fest, wer ein Plugin nutzen darf: alle,
+  Vereins-Admins, Vereinsrollen, Gruppen oder einzelne Personen. Alle anderen sehen es nicht. Installierte Plugins bleiben für
+  alle offen, bis jemand das ändert.
 - **Zugriff für Programme** (Modul, standardmäßig aus): Mitglieder legen unter Ich › Zugriff für Programme Keys an, mit
   denen eigene Programme in ihrem Namen auf den Verein zugreifen. Ein Key gilt 30, 90 oder 365 Tage, erscheint nur einmal
   und lässt sich jederzeit widerrufen; über jeden neuen kommt eine Mail. Vereins-Admins legen unter Verwaltung › Zugriff
@@ -50,22 +70,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Caddyfile nutzt, muss die Adressen `/.well-known/oauth-*` und `/.well-known/openid-configuration` übernehmen.
 - **Plugins, `records.put`:** Mit einem `key` kann eine Seite nach einer unterbrochenen Verbindung noch einmal speichern, ohne dass ein
   zweiter Eintrag entsteht.
-- **Plugins, feste Obergrenzen:** Mit `limits` im Manifest hält clubforge selbst ein, dass es höchstens zehn Plätze je Schicht, ein Boot nur einmal
-  je Zeit oder eine Stimme je Person gibt, auch wenn mehrere im selben Moment speichern
-  ([Anleitung](docs/plugins/referenz/sammlungen.md#grenzen)).
 - **Plugins ohne Testverein ausprobieren:** `python3 scripts/plugin.py serve <ordner>` zeigt die Seiten eines Plugins im Browser, in
-  einem nachgebauten clubforge mit erfundenen Personen. Eigene Termine liest es mit `--termine <datei.json>`.
-- **„Wichtig“ mit Ende:** Wer eine wichtige Neuigkeit schreibt, kann festlegen, bis wann sie oben auf „Heute“ steht. Ohne Datum sind es
-  14 Tage ab der Veröffentlichung. Danach steht sie wie jede andere unter den Neuigkeiten. Das Ende lässt sich auch später ändern.
+  einem nachgebauten clubforge mit erfundenen Personen.
 
 ### Geändert
-- **Neue Oberfläche:** Jede Art von Bedienung hat jetzt ihre eigene Form: Aktionen sind Knöpfe, Auswahlen eine Schiene, Zu- und Absagen ein breites
-  Antwortfeld und Einstellungen Schalter. Die Vereinsfarbe zeigt nur noch, wo man etwas tun kann oder etwas fehlt. „Minimalistisch“ behält sein
-  Aussehen.
-- **Gruppenfarben**, die sich kaum unterscheiden, zeigt die App in deutlich verschiedenen Tönen. Die eingestellte Farbe ändert sich dadurch nicht.
-- **Lange Wörter** werden im Web, in der Desktop-App und auf Android an der Silbe getrennt.
-- **Plugins:** Ist ein Plugin nur für Gruppen freigegeben und seine Seite will etwas für den ganzen Verein speichern, meldet clubforge jetzt genau das
-  (`limited_to_groups`) statt „nicht erlaubt“.
 - Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.
 - **Integrations-API, Fehler:** Passt eine Anfrage oder ein Baustein nicht, kommt immer ein Fehler mit `code`, einem Satz in `detail` und den Stellen in `issues`. Bisher stand in `detail` eine Liste ohne `code`; Programme, die sie auswerten, brauchen eine Anpassung.
 - **Integrations-API, Erweiterungsdaten:** `GET /ext/{namespace}` sagt mit `next_cursor`, wenn Einträge fehlen, und blättert mit `cursor` weiter.
