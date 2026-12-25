@@ -125,7 +125,7 @@ def _message_snippet(conn: Connection, message_id: UUID, body: str | None, local
 
 def occurrence_info(conn: Connection, occ_id: UUID):
     return conn.execute(
-        text("""SELECT o.id, o.event_id, o.start_at, o.cancelled_at,
+        text("""SELECT o.id, o.event_id, o.start_at, o.cancelled_at, o.rsvp_opens_at,
                        coalesce(o.title_override, e.title) AS title,
                        coalesce(o.location_override, e.location) AS location
                 FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o"""), {"o": occ_id}).one_or_none()
@@ -297,6 +297,12 @@ def commitment_rejected(ctx: Ctx) -> Iterable[Notice]:
     elif outcome == "rsvp_closed":
         body = _L(loc, "notify.rejected_closed",
                   "{head}: Die Anmeldefrist ist abgelaufen, deine Antwort wurde nicht übernommen.", head=head)
+    elif outcome == "rsvp_not_open":
+        if occ is None or occ.rsvp_opens_at is None:
+            return
+        body = _L(loc, "notify.rejected_not_open",
+                  "{head}: Zusagen sind erst ab {opens} möglich, deine Antwort wurde nicht übernommen.", head=head,
+                  opens=_when(occ.rsvp_opens_at, loc))
     elif outcome == "occurrence_cancelled":
         body = _L(loc, "notify.rejected_cancelled",
                   "{head}: Der Termin ist abgesagt, deine Antwort wurde nicht übernommen.", head=head)

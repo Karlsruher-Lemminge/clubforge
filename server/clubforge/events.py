@@ -5,14 +5,14 @@ verlangt die `generation` aus der Vorschau; hat sich das Event inzwischen geänd
 """
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from dateutil.rrule import rrulestr
 from fastapi import APIRouter
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
 from . import authz, club_config
@@ -116,6 +116,31 @@ def wall_time(v: datetime) -> datetime:
     return v.replace(second=0, microsecond=0)
 
 
+class RsvpOpens(BaseModel):
+    """Zusagebeginn (Migration 0073) in einer von zwei Formen: Minuten vor dem Beginn, oder ein Tag davor mit Uhrzeit
+    in Ortszeit. Nur die zweite trifft „Sonntag 20:00“ auch über die Zeitumstellung hinweg."""
+
+    model_config = ConfigDict(extra="forbid")
+    minutes_before: int | None = Field(default=None, ge=1, le=60 * 24 * 90)
+    days_before: int | None = Field(default=None, ge=0, le=90)
+    time: str | None = Field(default=None, pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+    @model_validator(mode="after")
+    def _one_form(self) -> "RsvpOpens":
+        by_day = self.days_before is not None
+        if by_day != (self.time is not None) or by_day == (self.minutes_before is not None):
+            raise ValueError("Zusagebeginn: entweder minutes_before oder days_before mit time")
+        return self
+
+    def lead_min(self, local_start: datetime) -> int:
+        """Vorlauf vor dem Beginn in Minuten, in Wandzeit gerechnet"""
+        if self.minutes_before is not None:
+            return self.minutes_before
+        assert self.days_before is not None and self.time is not None
+        day = datetime.combine(local_start.date() - timedelta(days=self.days_before), time.fromisoformat(self.time))
+        return int((local_start - day).total_seconds() // 60)
+
+
 class EventFields(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=10_000)
@@ -135,6 +160,8 @@ class EventFields(BaseModel):
     waitlist: bool = True
     allow_maybe: bool = True
     rsvp_deadline_min: int | None = Field(default=0, ge=0, le=60 * 24 * 60)  # None: Vereinsstandard, sonst 0
+    # Fehlt das Feld, bleibt die Regel: Apps vor 0.8.4 kennen sie nicht und löschten sie sonst bei jedem Bearbeiten
+    rsvp_opens: RsvpOpens | None = None
     allow_decline_after_deadline: bool = True
     participants_visibility: Literal["all", "responsible"] = "all"
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
@@ -249,6 +276,13 @@ def _is_target_rudel_admin(conn: Connection, actor: UUID, event_id: UUID) -> boo
     return bool(conn.execute(text("""SELECT 1 FROM event_rudel er JOIN rudel_membership rm ON rm.rudel_id = er.rudel_id
                                      WHERE er.event_id = :e AND rm.member_id = :m AND rm.role = 'admin' LIMIT 1"""),
                              {"e": event_id, "m": actor}).first())
+
+
+def rsvp_opens_of(row) -> dict | None:
+    """Regel aus den Spalten eines Events, wie sie `rsvp_opens` annimmt"""
+    if row.rsvp_open_min is not None:
+        return {"minutes_before": row.rsvp_open_min}
+    return None if row.rsvp_open_days is None else {"days_before": row.rsvp_open_days, "time": row.rsvp_open_time}
 
 
 def event_row(conn: Connection, event_id: UUID):
@@ -410,6 +444,8 @@ def _write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID
     deadline = f.rsvp_deadline_min
     if deadline is None:  # ältere Apps schicken null, wenn das Formular keinen Wert hatte
         deadline = club_config.rsvp_deadline_min(club_config.load(conn))
+    if f.rsvp_opens is not None and f.rsvp_opens.lead_min(f.local_start) <= deadline:
+        raise Problem(422, "invalid_command", "Der Zusagebeginn muss vor dem Anmeldeschluss liegen")
     conn.execute(text("""
         UPDATE event SET title = :title, description = :description, location = :location, place_id = :place_id,
           all_day = :all_day, local_start = :local_start, duration_min = :duration_min, rrule = :rrule,
@@ -419,8 +455,13 @@ def _write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID
           allow_decline_after_deadline = :allow_decline_after_deadline,
           participants_visibility = :participants_visibility, color = :color,
           allow_guests = :allow_guests, max_guests = :max_guests, updated_at = now()
-        WHERE id = :id"""), {**f.model_dump(exclude={"rudel_ids", "invitee_ids", "responsible_ids"}), "id": event_id,
-                             "rsvp_deadline_min": deadline})
+        WHERE id = :id"""), {**f.model_dump(exclude={"rudel_ids", "invitee_ids", "responsible_ids", "rsvp_opens"}),
+                             "id": event_id, "rsvp_deadline_min": deadline})
+    if "rsvp_opens" in f.model_fields_set:
+        o = f.rsvp_opens or RsvpOpens.model_construct(minutes_before=None, days_before=None, time=None)
+        conn.execute(text("""UPDATE event SET rsvp_open_min = :m, rsvp_open_days = :d, rsvp_open_time = :t
+                             WHERE id = :id"""),
+                     {"m": o.minutes_before, "d": o.days_before, "t": o.time, "id": event_id})
     added: list[UUID] = []
     for table, col, ids in (("event_rudel", "rudel_id", f.rudel_ids if f.visibility == "rudel" else []),
                             ("event_invitee", "member_id", f.invitee_ids if f.visibility == "private" else []),
@@ -537,10 +578,12 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
     old_rule, new_rule = split_rules(_rule_of(ev), at, cmd.fields.rule())
     # Neue Serie anlegen, bestehende Termine ab `at` wechseln dorthin (Identität bleibt, F-EVT-05 AK3)
     conn.execute(text("""INSERT INTO event
-                             (id, title, local_start, duration_min, visibility, created_by, series_parent_id)
-                         VALUES (:id, :t, :s, :d, :v, :by, :parent)"""),
+                             (id, title, local_start, duration_min, visibility, created_by, series_parent_id,
+                              rsvp_open_min, rsvp_open_days, rsvp_open_time)
+                         SELECT :id, :t, :s, :d, :v, :by, :parent, rsvp_open_min, rsvp_open_days, rsvp_open_time
+                         FROM event WHERE id = :e"""),
                  {"id": new_id, "t": cmd.fields.title, "s": new_rule.local_start, "d": cmd.fields.duration_min,
-                  "v": cmd.fields.visibility, "by": ev.created_by, "parent": ev.series_parent_id or ev.id})
+                  "v": cmd.fields.visibility, "by": ev.created_by, "parent": ev.series_parent_id or ev.id, "e": ev.id})
     before = set(conn.execute(text("SELECT member_id FROM event_responsible WHERE event_id = :e"),
                               {"e": ev.id}).scalars())
     responsible = _write_fields(conn, new_id, cmd.fields.model_copy(update={"local_start": new_rule.local_start}))
@@ -701,7 +744,7 @@ def get_event(event_id: UUID, p: CurrentPrincipal) -> dict:
                                          rrule, until_local, visibility, capacity, waitlist, allow_maybe,
                                          rsvp_deadline_min, allow_decline_after_deadline, participants_visibility,
                                          min_participants, color, generation, created_by, series_parent_id,
-                                         allow_guests, max_guests
+                                         allow_guests, max_guests, rsvp_open_min, rsvp_open_days, rsvp_open_time
                                   FROM event WHERE id = :e AND deleted_at IS NULL"""), {"e": event_id}).one_or_none()
         if ev is None:
             raise Problem(404, "not_found", "Termin nicht gefunden")
@@ -712,7 +755,7 @@ def get_event(event_id: UUID, p: CurrentPrincipal) -> dict:
         can_edit = can_edit_event(conn, p.member_id, ev)
     out = {k: (str(v) if isinstance(v, UUID) else v.isoformat() if hasattr(v, "isoformat") else v)
            for k, v in ev._mapping.items()}
-    return {**out, **rel, "can_edit": can_edit}
+    return {**out, **rel, "rsvp_opens": rsvp_opens_of(ev), "can_edit": can_edit}
 
 
 class RulePreviewIn(BaseModel):

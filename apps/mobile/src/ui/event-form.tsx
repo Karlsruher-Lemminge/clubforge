@@ -8,7 +8,7 @@
  * Beginn und Dauer als Schnellwahl, die Felder des Systems erst über „Anderer Tag“, „Andere Zeit“, „Ende wählen“.
  * Zusammenfassung und „Anlegen“ stehen im festen Fuß der Seite (`ScreenFooter`).
  */
-import { dateLocale, fmtDateValue, fmtDuration, fmtTime, isDateValue, isTime, localDate, minutesBetween, shiftWall, todayValue } from '@clubforge/core';
+import { dateLocale, fmtDateValue, fmtDuration, fmtTime, isDateValue, isTime, localDate, MAX_OPEN_DAYS, minutesBetween, OPENS_NOW, opensChoice, type OpensChoice, opensTooLate, opensWall, rsvpOpensOf, shiftWall, todayValue, toRsvpOpens } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
@@ -76,6 +76,8 @@ export interface EventValues {
   max_guests?: number;
   /** Anmeldeschluss in Minuten vor Beginn; ohne Wert (null) nicht gesendet, der Server nimmt dann 0 */
   rsvp_deadline_min?: number | null;
+  /** Zusagebeginn; ohne Wert nicht gesendet, dann bleibt er beim Bearbeiten, wie er ist */
+  rsvp_opens?: OpensChoice;
   /** Werte ohne eigenes Feld: beim Bearbeiten mitschicken, sonst setzt `event.update` sie auf den Standard zurück */
   color?: string | null;
   allow_decline_after_deadline?: boolean;
@@ -146,6 +148,7 @@ export function toFields(v: EventValues) {
     allow_guests: v.allow_guests ?? false,
     max_guests: v.max_guests ?? 1,
     ...(v.rsvp_deadline_min != null ? { rsvp_deadline_min: v.rsvp_deadline_min } : {}),
+    ...(v.rsvp_opens ? { rsvp_opens: toRsvpOpens(v.rsvp_opens, v.duration_min) } : {}),
     ...(v.color !== undefined ? { color: v.color } : {}),
     ...(v.allow_decline_after_deadline !== undefined ? { allow_decline_after_deadline: v.allow_decline_after_deadline } : {}),
   };
@@ -584,6 +587,11 @@ export function EventForm({
   else if (v.visibility === 'rudel' && v.rudel_ids.length === 0) {
     blockReason = myRudel.length === 0 ? tr('calendar.groupsPending', { other: g.other }) : tr('calendar.needGroup', { group: g.a.acc });
   }
+  const opens = v.rsvp_opens ?? OPENS_NOW;
+  const opensRule = toRsvpOpens(opens, v.duration_min);
+  const setOpens = (patch: Partial<OpensChoice>) => set('rsvp_opens', { ...opens, ...patch });
+  if (!blockReason && opens.kind === 'day' && !isTime(opens.time)) blockReason = tr('calendar.form.opensTime');
+  else if (!blockReason && opensTooLate(opensRule, v.date, v.time, v.rsvp_deadline_min ?? 0)) blockReason = tr('calendar.form.opensTooLate');
   const valid = blockReason == null;
 
   useEffect(() => {
@@ -643,6 +651,7 @@ export function EventForm({
       allow_guests: tp.allow_guests == null ? p.allow_guests : !!tp.allow_guests,
       max_guests: tp.max_guests ?? p.max_guests,
       rsvp_deadline_min: tp.rsvp_deadline_min ?? p.rsvp_deadline_min,
+      rsvp_opens: opensChoice(rsvpOpensOf(tp), tp.duration_min, repeat.kind === 'weekly'),
       color: tp.color,
     }));
   };
@@ -685,6 +694,17 @@ export function EventForm({
   const placeName = places.find((p) => p.id === v.place_id)?.name;
   const seats = v.capacity ? tr('calendar.form.seatsN', { count: Number(v.capacity) }) : tr('calendar.form.noLimit');
   const deadlineText = isChipDeadline(deadline) && !customDeadline ? deadlineLabel[deadline as 0 | 120 | 1440] : tr('calendar.form.deadlineBefore', { duration: fmtDuration(deadline, locale) });
+  // Tag und Uhrzeit am ersten Termin: So sieht man, was „3 Tage vorher um 20:00“ bedeutet
+  const opensAt = startOk && !(opens.kind === 'day' && !isTime(opens.time)) ? opensWall(opensRule, v.date, v.time) : null;
+  const opensText = opensAt ? tr('calendar.form.opensFrom', { day: shortDate(opensAt.date, dl), time: opensAt.time }) : null;
+  const opensOptions: { key: OpensChoice['kind']; label: string }[] = [
+    { key: 'now', label: tr('calendar.form.opensNow') },
+    { key: 'week', label: tr('calendar.form.opensWeek') },
+    // nur wöchentlich gibt es einen Termin der Vorwoche
+    ...(v.repeat.kind === 'weekly' || opens.kind === 'prev' ? [{ key: 'prev' as const, label: tr('calendar.form.opensPrev', { the: E.the.nom, one: E.one }) }] : []),
+    { key: 'day', label: tr('calendar.form.opensDay') },
+    { key: 'hours', label: tr('calendar.form.opensHours') },
+  ];
   const more = [
     v.allow_maybe ? tr('calendar.form.maybeOn') : tr('calendar.form.maybeOff'),
     v.participants_visibility === 'responsible' ? tr('calendar.form.listOwn') : null,
@@ -931,7 +951,7 @@ export function EventForm({
         </FormRow>
       ) : null}
 
-      <FormRow id="rsvp" label={tr('calendar.form.rowRsvp')} value={`${seats} · ${deadlineText}`} quiet={!v.capacity && deadline === 0} open={!!open.rsvp} onToggle={() => toggle('rsvp')}>
+      <FormRow id="rsvp" label={tr('calendar.form.rowRsvp')} value={[seats, opensText, deadlineText].filter(Boolean).join(' · ')} quiet={!v.capacity && deadline === 0 && !opensText} open={!!open.rsvp} onToggle={() => toggle('rsvp')}>
         <View style={sub}>
           <SubLabel>{tr('calendar.form.seats')}</SubLabel>
           <View style={wrap}>
@@ -944,6 +964,49 @@ export function EventForm({
           {otherSeats ? <Field label={tr('calendar.form.seats')} value={v.capacity} onChange={(x) => set('capacity', x.replace(/\D/g, ''))} testID="ev-capacity" numeric /> : null}
           {v.capacity ? (
             <SwitchRow testID="ev-waitlist" label={tr('calendar.waitlist')} help={tr('calendar.form.waitlistHelp')} value={v.waitlist} onChange={(x) => set('waitlist', x)} />
+          ) : null}
+        </View>
+        <View style={sub}>
+          <SubLabel>{tr('calendar.form.opens')}</SubLabel>
+          {calm ? (
+            <ChoiceLine value={opens.kind} onChange={(k) => setOpens({ kind: k as OpensChoice['kind'] })} options={opensOptions.map((x) => ({ ...x, testID: `ev-opens-${x.key}` }))} />
+          ) : (
+            <View style={wrap}>
+              {opensOptions.map((x) => (
+                <Pick key={x.key} testID={`ev-opens-${x.key}`} label={x.label} selected={opens.kind === x.key} onPress={() => setOpens({ kind: x.key })} />
+              ))}
+            </View>
+          )}
+          {opens.kind === 'day' ? (
+            <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
+              <View style={{ flex: 1, minWidth: 120 }}>
+                <TextField
+                  testID="ev-opens-days"
+                  label={tr('calendar.form.opensDays')}
+                  value={String(opens.days)}
+                  onChangeText={(x) => setOpens({ days: Math.min(MAX_OPEN_DAYS, Number(x.replace(/\D/g, '')) || 0) })}
+                  {...NUMERIC}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 120 }}>
+                <TimeField label={tr('calendar.form.opensClock')} value={opens.time} onChange={(x) => setOpens({ time: x })} testID="ev-opens-time" error={isTime(opens.time) ? null : tr('calendar.pickTime')} />
+              </View>
+            </View>
+          ) : null}
+          {opens.kind === 'hours' ? (
+            <TextField
+              testID="ev-opens-hours-field"
+              label={tr('calendar.form.deadlineHours')}
+              help={tr('calendar.form.deadlineBefore', { duration: fmtDuration(opens.minutes, locale) })}
+              value={String(Math.round(opens.minutes / 60))}
+              onChangeText={(x) => setOpens({ minutes: Math.max(1, Math.min(MAX_OPEN_DAYS * 1440, (Number(x.replace(/\D/g, '')) || 0) * 60)) })}
+              {...NUMERIC}
+            />
+          ) : null}
+          {opensText ? (
+            <Text testID="ev-opens-hint" style={{ fontSize: FS.sm, color: t.muted }}>
+              {v.repeat.kind === 'none' ? opensText : tr('calendar.form.opensFirst', { from: opensText })}
+            </Text>
           ) : null}
         </View>
         <View style={sub}>

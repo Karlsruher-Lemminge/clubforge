@@ -70,6 +70,50 @@ test('Termine: Serie anlegen, einen Termin absagen, Uhrzeit für alle ändern (F
   await mia.ctx.close();
 });
 
+test('Termine: Zusagen erst ab einem Zeitpunkt, absagen geht vorher', async ({ browser }) => {
+  const tom = await openApp(browser, 'tom');
+  const mia = await openApp(browser, 'mia');
+  const title = `E2E Zusagebeginn ${Date.now()}`;
+  const date = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+
+  const t = tom.page;
+  await gotoCalendar(t);
+  await t.getByTestId('event-new-btn').click();
+  await t.getByTestId('ev-title').fill(title);
+  await t.getByTestId('ev-timechip-other').click();
+  await t.getByTestId('ev-date').fill(date);
+  await t.getByTestId('ev-time').fill('18:30');
+  await t.locator('[data-testid^="ev-rudel-"]', { hasText: 'Schwimmen' }).first().click();
+  await t.getByTestId('ev-row-rsvp-toggle').click();
+  await t.getByTestId('ev-opens-day').click();
+  // ein Beginn nach dem Termin geht nicht
+  await t.getByTestId('ev-opens-days').fill('0');
+  await t.getByTestId('ev-opens-time').fill('20:00');
+  await expect(t.getByTestId('event-form')).toContainText('vor dem Anmeldeschluss');
+  await t.getByTestId('ev-opens-days').fill('1');
+  await expect(t.getByTestId('ev-opens-hint')).toContainText('20:00');
+  await t.getByTestId('ev-submit').click();
+
+  await gotoCalendar(mia.page);
+  await mia.page.getByTestId(`occ-${await firstOccurrence(mia.page, title)}`).click();
+  await expect(mia.page.getByTestId('rsvp-opens')).toContainText('20:00');
+  await expect(mia.page.getByTestId('rsvp-going')).toBeDisabled();
+  await mia.page.getByTestId('rsvp-declined').click();
+  await expect(mia.page.getByTestId('rsvp-declined')).toHaveAttribute('aria-selected', 'true');
+
+  // ab sofort: Der Knopf geht auf, ohne die Seite neu zu laden
+  await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();
+  await t.getByTestId('occ-edit').click();
+  await t.getByTestId('ev-row-rsvp-toggle').click();
+  await t.getByTestId('ev-opens-now').click();
+  await t.getByTestId('ev-submit').click();
+  await expect(mia.page.getByTestId('rsvp-opens')).toHaveCount(0, { timeout: 30_000 });
+  await expect(mia.page.getByTestId('rsvp-going')).toBeEnabled();
+
+  await tom.ctx.close();
+  await mia.ctx.close();
+});
+
 test('Termine: ohne EVENT_CREATE gibt es keinen Anlegen-Knopf (F-EVT-07 AK4)', async ({ browser }) => {
   const { ctx, page } = await openApp(browser, 'eva');
   await gotoCalendar(page);

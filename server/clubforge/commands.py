@@ -35,8 +35,9 @@ from . import wordfilter as wordfilter_cmds
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import engine, tx
-from .errors import Problem, readable, say
+from .errors import Problem, current_locale, readable, say
 from .ids import stable, uuid7
+from .notify_model import fmt_when
 from .outbox import Via, emit
 from .outbox import via as outbox_via
 from .plugins import records as record_cmds
@@ -136,7 +137,7 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     occ = conn.execute(
         text("""SELECT o.id, o.start_at, o.end_at, o.cancelled_at, e.id AS event_id,
                        coalesce(o.capacity_override, e.capacity) AS capacity, e.waitlist, e.allow_maybe,
-                       e.rsvp_deadline_min, e.allow_decline_after_deadline,
+                       e.rsvp_deadline_min, e.allow_decline_after_deadline, o.rsvp_opens_at,
                        coalesce(o.allow_guests_override, e.allow_guests) AS allow_guests,
                        coalesce(o.max_guests_override, e.max_guests) AS max_guests
                 FROM occurrence o JOIN event e ON e.id = o.event_id
@@ -169,6 +170,12 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
     after_deadline = datetime.now(UTC) >= deadline
     if after_deadline and target == actor and not (cmd.status == "declined" and occ.allow_decline_after_deadline):
         raise Problem(409, "rsvp_closed", "Die Anmeldefrist ist abgelaufen")
+    # Es zählt die Ankunft hier, wie beim Anmeldeschluss; absagen geht immer
+    if (occ.rsvp_opens_at is not None and datetime.now(UTC) < occ.rsvp_opens_at and target == actor
+            and cmd.status != "declined"):
+        raise Problem(409, "rsvp_not_open", say("detail.rsvp_not_open", "Zusagen sind erst ab {when} möglich",
+                                                when=fmt_when(occ.rsvp_opens_at, current_locale())),
+                      opens_at=occ.rsvp_opens_at.astimezone(UTC).isoformat())
 
     prev = conn.execute(text("""SELECT id, status, waitlist_pos, comment FROM commitment
                                 WHERE occurrence_id = :o AND member_id = :m"""),
@@ -233,7 +240,7 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
 
 
 # Ablehnungen, von denen die Person auch erfährt, wenn sie beim Senden nicht hinschaut (Issue #7, SPEC.md § 5)
-REJECTION_NOTICE = ("capacity_full", "rsvp_closed", "occurrence_cancelled")
+REJECTION_NOTICE = ("capacity_full", "rsvp_closed", "rsvp_not_open", "occurrence_cancelled")
 
 
 def commitment_outcome(conn: Connection, actor: UUID, cmd: CommitmentSet, key: UUID, result: dict | None,

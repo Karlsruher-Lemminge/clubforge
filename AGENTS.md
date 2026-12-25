@@ -537,6 +537,10 @@ Verantwortliche“ nur die eigene Zusage. Dafür gibt es `cf_occurrence_counts` 
 Migration `0020`); nie selbst über `commitment` zählen. Vereinsweite Tabellen, die nur Admins schreiben (Wartungsfenster,
 Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Command mit `authz.db_is_club_admin`.
 
+Zusagebeginn (Migration `0073`): Die Regel steht am Event (`rsvp_open_min` oder `rsvp_open_days` + `rsvp_open_time` in Ortszeit),
+der Zeitpunkt `occurrence.rsvp_opens_at` nur über Trigger; App und `commitment.set` vergleichen denselben Wert. Fehlt
+`rsvp_opens` in einem Command, bleibt die Regel, `null` entfernt sie. `cf_wall_time` rechnet wie `recurrence.to_utc`.
+
 ### Zielgruppen-Spalten (`aud_*`)
 
 - `aud_club`, `aud_rudel`, `aud_members`, `aud_always` auf `event`, `occurrence`, `occurrence_stats` und

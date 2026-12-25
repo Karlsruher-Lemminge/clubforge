@@ -19,6 +19,7 @@
   "commitment_body": "{title}: {status}",
   "rejected": "Your response did not go through",
   "rejected_full": "{head}: Sorry, the event is full.",
+  "rejected_not_open": "{head}: Responses open on {opens}, your response was not saved.",
   "rejected_closed": "{head}: The response deadline has passed, your response was not saved.",
   "rejected_cancelled": "{head}: The event is cancelled, your response was not saved.",
   "rejected_waitlist": "On the waitlist",

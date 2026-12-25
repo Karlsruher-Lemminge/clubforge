@@ -61,6 +61,7 @@ import {
   Q_SEARCH_OCCURRENCES,
   Q_SEARCH_RIDES,
   mergeFields,
+  notYetOpen,
   type PollAnswer,
   type PollKind,
   type PrefRow,
@@ -119,9 +120,26 @@ export interface UpcomingRow extends RideSummary {
   /** Warteliste erlaubt, Anmeldeschluss und Verantwortliche: für offene Antworten (core `open-answers.ts`) */
   waitlist_on?: number | null;
   rsvp_deadline_min?: number | null;
+  rsvp_opens_at?: string | null;
   responsible_ids?: string | null;
   /** online nachgeladen, älter als das Sync-Fenster (archive.ts): nur lesen, ohne Zahlen */
   archived?: boolean;
+}
+
+/**
+ * Zusagen für diesen Termin sind noch nicht möglich. Rechnet zum Zeitpunkt selbst neu: Wer auf „Sonntag 20:00“ wartet, hat
+ * die Seite schon offen.
+ */
+export function useNotYetOpen(opensAt: string | null | undefined): boolean {
+  const [now, setNow] = useState(() => Date.now());
+  const early = notYetOpen({ rsvp_opens_at: opensAt }, now);
+  useEffect(() => {
+    if (!early || !opensAt) return;
+    // längere Zeiten kann setTimeout nicht; spätestens nach zwölf Stunden noch einmal
+    const id = setTimeout(() => setNow(Date.now()), Math.min(Math.max(Date.parse(opensAt) - Date.now(), 0) + 50, 12 * 3_600_000));
+    return () => clearTimeout(id);
+  }, [early, opensAt, now]);
+  return early;
 }
 
 export interface EventGroup {

@@ -25,6 +25,9 @@ export interface EventTemplate {
   waitlist: number | null;
   allow_maybe: number | null;
   rsvp_deadline_min: number | null;
+  rsvp_open_min: number | null;
+  rsvp_open_days: number | null;
+  rsvp_open_time: string | null;
   color: string | null;
   /** JSON-Arrays wie im lokalen Schema */
   rudel_ids: string | null;
@@ -43,6 +46,7 @@ export interface EventTemplate {
 const Q_MY_EVENT_TEMPLATES = `
   SELECT e.id, e.title, e.description, e.location, e.place_id, e.local_start, e.duration_min, e.rrule, e.visibility,
          e.participants_visibility, e.capacity, e.min_participants, e.waitlist, e.allow_maybe, e.rsvp_deadline_min,
+         e.rsvp_open_min, e.rsvp_open_days, e.rsvp_open_time,
          e.color, (SELECT json_group_array(value) FROM ${eventTargets('e')}) AS rudel_ids, e.responsible_ids, e.allow_guests, e.max_guests,
          l.start_at AS last_at, s.going, s.guests, coalesce(l.capacity_override, e.capacity) AS last_capacity,
          (SELECT min(n.start_at) FROM occurrence n WHERE n.event_id = e.id AND n.start_at > ?2) AS next_at

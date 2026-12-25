@@ -37,6 +37,7 @@ import {
   useNowIso,
   useOccurrence,
   useParticipants,
+  useNotYetOpen,
 } from '../../src/data';
 import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
@@ -319,12 +320,20 @@ function Answer({ o, guests, attendance }: { o: OccurrenceRow; guests: boolean; 
   const me = useMe();
   const deadline = new Date(new Date(o.start_at).getTime() - o.rsvp_deadline_min * 60_000);
   const closed = Date.now() >= deadline.getTime();
+  const early = useNotYetOpen(o.rsvp_opens_at);
   const answer = (s: CommitmentStatus) => void setCommitment(db, me, o.id, s);
   const options: CommitmentStatus[] = o.allow_maybe ? ['going', 'maybe', 'declined'] : ['going', 'declined'];
   const due = closed ? (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Clock size={15} color={t.muted} strokeWidth={1.8} />
       <Text style={{ fontSize: FS.sm, color: t.muted, flexShrink: 1 }}>{tr('errors.rsvp_closed')}</Text>
+    </View>
+  ) : early && o.rsvp_opens_at ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Clock size={15} color={t.muted} strokeWidth={1.8} />
+      <Text testID="rsvp-opens" style={{ fontSize: FS.sm, color: t.muted, flexShrink: 1 }}>
+        {tr('calendar.signupFrom', { day: fmtDay(o.rsvp_opens_at, dl), time: fmtTime(o.rsvp_opens_at, dl) })}
+      </Text>
     </View>
   ) : (
     <Text style={{ fontSize: FS.sm, color: t.muted }}>
@@ -348,7 +357,7 @@ function Answer({ o, guests, attendance }: { o: OccurrenceRow; guests: boolean; 
           />
         ) : null}
       </View>
-      <RsvpBar options={options} value={o.my_status} onSelect={answer} disabled={!!o.cancelled_at} isDisabled={(s) => closed && s !== 'declined'} />
+      <RsvpBar options={options} value={o.my_status} onSelect={answer} disabled={!!o.cancelled_at} isDisabled={(s) => (closed || early) && s !== 'declined'} />
       <Text testID="capacity" style={{ fontSize: FS.md - 1, color: t.muted }}>
         <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text, fontVariant: ['tabular-nums'] }}>{occupancy(o.going, o.guests).taken}</Text>
         {o.capacity ? tr('calendar.ofCapacity', { capacity: o.capacity }) : ''}

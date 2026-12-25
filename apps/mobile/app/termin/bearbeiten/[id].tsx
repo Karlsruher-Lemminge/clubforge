@@ -2,7 +2,7 @@
  * Termin bearbeiten (F-EVT-04/05): „Nur dieser Termin“, „Dieser und alle folgenden“ oder „Alle Termine“.
  * Vor dem Speichern einer Serienänderung zeigt der Dialog die Folgen, die der Server berechnet (AK4).
  */
-import { cap, dateLocale, fmtDay, fmtDuration, fmtTime, isDateValue, isTime, minutesBetween, shiftWall } from '@clubforge/core';
+import { cap, dateLocale, fmtDay, fmtDuration, fmtTime, isDateValue, isTime, minutesBetween, opensChoice, type RsvpOpens, shiftWall } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -39,6 +39,8 @@ interface EventFull {
   allow_guests: boolean;
   max_guests: number;
   rsvp_deadline_min: number | null;
+  /** fehlt bei Servern vor 0.8.4 */
+  rsvp_opens?: RsvpOpens | null;
   allow_decline_after_deadline: boolean;
   color: string | null;
   generation: number;
@@ -181,6 +183,7 @@ export default function EditOccurrence() {
     max_guests: ev.max_guests,
     // ohne diese Werte setzte event.update Frist, Farbe und Absage nach Frist auf den Standard zurück
     rsvp_deadline_min: ev.rsvp_deadline_min ?? 0,
+    rsvp_opens: ev.rsvp_opens === undefined ? undefined : opensChoice(ev.rsvp_opens, ev.duration_min, ev.rrule?.startsWith('FREQ=WEEKLY') ?? false),
     color: ev.color,
     allow_decline_after_deadline: ev.allow_decline_after_deadline,
   };

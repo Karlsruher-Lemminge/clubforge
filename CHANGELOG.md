@@ -34,6 +34,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   zweiter Eintrag entsteht.
 - **Plugins ohne Testverein ausprobieren:** `python3 scripts/plugin.py serve <ordner>` zeigt die Seiten eines Plugins im Browser, in
   einem nachgebauten clubforge mit erfundenen Personen.
+- **Zusagen erst ab einem Zeitpunkt:** Im Formular lässt sich unter „Teilnahme“ festlegen, ab wann Zusagen möglich sind: 7 Tage
+  vorher, sobald der Termin der Vorwoche endet, an einem Tag davor zu fester Uhrzeit (z. B. Sonntag 20:00, auch über die
+  Zeitumstellung) oder Stunden vorher. Bis dahin steht am Termin „Zusagen möglich ab …“; absagen geht immer, und Verantwortliche
+  tragen andere schon ein. Ältere Apps zeigen den Knopf weiter und nennen nach dem Antippen den Zeitpunkt. Wer eine eigene
+  Sync-Konfiguration nutzt, muss die neuen Spalten an `event` und `occurrence` übernehmen.
 
 ### Geändert
 - Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.

@@ -119,6 +119,10 @@ const event = new Table({
   waitlist: column.integer,
   allow_maybe: column.integer,
   rsvp_deadline_min: column.integer,
+  /** Regel für den Zusagebeginn, nur für Vorlagen im Formular; es gilt `occurrence.rsvp_opens_at` */
+  rsvp_open_min: column.integer,
+  rsvp_open_days: column.integer,
+  rsvp_open_time: column.text,
   color: column.text,
   place_id: column.text,
   /** JSON-Array der Verantwortlichen (nur Anzeige; Rechte prüft der Server) */
@@ -143,6 +147,8 @@ const occurrence = new Table(
     original_local_date: column.text,
     start_at: column.text,
     end_at: column.text,
+    /** ab wann Zusagen möglich sind, vom Server ausgerechnet (Migration 0073); leer: sofort */
+    rsvp_opens_at: column.text,
     title_override: column.text,
     cancelled_at: column.text,
     cancel_reason: column.text,

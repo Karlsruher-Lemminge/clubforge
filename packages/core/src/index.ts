@@ -37,6 +37,7 @@ export * from './queries';
 export * from './quick-search';
 export * from './record-schema';
 export * from './rides';
+export * from './rsvp-opens';
 export * from './schema';
 export * from './search';
 export * from './search-filters';

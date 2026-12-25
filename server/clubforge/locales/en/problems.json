@@ -60,6 +60,8 @@
   "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.": "Access to the app is blocked. Please contact the club.",
   "Dich selbst kannst du nicht sperren": "You cannot block yourself",
   "Die Anfrage ist schon entschieden": "The request has already been decided",
+  "Der Zusagebeginn muss vor dem Anmeldeschluss liegen": "Responses must open before the signup deadline",
+  "Zusagebeginn: entweder minutes_before oder days_before mit time": "Response start: either minutes_before, or days_before with time",
   "Die Anmeldefrist ist abgelaufen": "The signup deadline has passed",
   "Die Antwort gehört nicht zu dieser Unterhaltung": "The reply does not belong to this conversation",
   "Die Datei darf höchstens 512 KB groß sein": "The file may be at most 512 KB",

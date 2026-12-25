@@ -17,6 +17,7 @@
   "group_not_found": "{^one} not found",
   "group_unknown": "Unknown {one}",
   "guests_max": "At most {max} guests per response",
+  "rsvp_not_open": "Responses open on {when}",
   "image_pixels": "The image has more than {max} megapixels",
   "integration_group_only": "This service account is limited to {a.acc}; notifications only go there",
   "integration_group_unknown": "{^one} unknown or not allowed for this service account",

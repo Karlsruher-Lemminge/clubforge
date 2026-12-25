@@ -99,7 +99,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'no_occurrences', 'not_a_group', 'not_configured', 'not_found', 'not_in_audience', 'not_member', 'not_resolvable', 'not_scheduled',
   'notice_removed', 'occurrence_cancelled', 'occurrence_past', 'oidc_error', 'option_mismatch', 'own_ride', 'place_in_use', 'poll_closed',
   'poll_open', 'problem_report_limit', 'rate_limited', 'recipients_changed', 'report_limit', 'report_wrong_member', 'retention_expired', 'ride_cancelled',
-  'ride_full', 'ride_unavailable', 'route_too_large', 'rsvp_closed', 'rudel_archived', 'rules_not_accepted', 'rules_outdated',
+  'ride_full', 'ride_unavailable', 'route_too_large', 'rsvp_closed', 'rsvp_not_open', 'rudel_archived', 'rules_not_accepted', 'rules_outdated',
   'run_pending', 'seats_below_passengers', 'secret_key_missing', 'server_error', 'server_unavailable', 'session_expired',
   'session_revoked', 'single_choice', 'source_none', 'storage_error', 'token_exchange_failed', 'token_expired', 'token_missing',
   'token_reused', 'too_large', 'too_many_attachments', 'too_many_images', 'too_many_options', 'too_many_participants', 'too_many_records',

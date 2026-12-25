@@ -384,7 +384,7 @@ Weitere Streckenformate (FIT, TCX) und Trainingseinheiten mit Struktur: [`SPEC-s
 | Mindestteilnehmer (nur Anzeige: „noch 2 bis zur Mindestzahl“) | – |
 | Teilnehmerlimit | – (unbegrenzt) |
 | Warteliste bei Limit | an |
-| Anmeldung öffnet (relativ zum Beginn, z. B. 7 Tage vorher) | sofort |
+| Anmeldung öffnet (relativ zum Beginn, z. B. 7 Tage vorher, oder Tage davor zu fester Uhrzeit); absagen geht immer | sofort |
 | Anmeldeschluss (relativ zum Beginn, z. B. 2 h vorher) | Beginn |
 | Absage nach Schluss erlaubt | an |
 | Gäste erlaubt; max. Gäste pro Zusage | aus; 1 |
@@ -958,7 +958,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 - Authentifizierung: Session-Cookie (Web, BFF) **oder** `Authorization: Bearer` mit Zitadel-Access-Token (für spätere native Apps). Beide führen zum selben `member`-Kontext.
 - CSRF-Schutz für die Cookie-Variante: `SameSite=Lax` plus ein Double-Submit-Token-Header (`X-CSRF-Token`) bei schreibenden Anfragen.
 - Listen werden per Cursor geblättert: `?cursor=…&limit=…` → `{items, next_cursor}`.
-- Fehler nach RFC 9457 (`application/problem+json`) mit stabilen `code`-Werten (`not_member`, `forbidden`, `capacity_full`, `rsvp_closed`, `conflict` …).
+- Fehler nach RFC 9457 (`application/problem+json`) mit stabilen `code`-Werten (`not_member`, `forbidden`, `capacity_full`, `rsvp_closed`, `rsvp_not_open`, `conflict` …).
 - `PATCH` mit JSON Merge Patch.
 - Zeitangaben: ISO 8601 mit Offset; Serien-Regeln als strukturierte Objekte (nicht als roher RRULE-String) im API, intern als RRULE gespeichert.
 - Idempotenz für schreibende Chat- und Zusage-Anfragen über `Idempotency-Key` (wichtig bei Offline-Wiederholungen).
