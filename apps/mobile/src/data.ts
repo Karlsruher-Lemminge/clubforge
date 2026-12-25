@@ -351,6 +351,10 @@ export interface ChatRow {
   last_author_id: string | null;
   last_author: string | null;
   last_blocked: number;
+  /** jüngste ungelesene Nachricht, die mich erwähnt */
+  mention_body: string | null;
+  mention_author: string | null;
+  mention_blocked: number;
   /** Arten der Anhänge der letzten Nachricht (Komma-Liste), für die Vorschau ohne Text */
   last_attachment_kinds: string | null;
   /** Kommentare zu einer Neuigkeit: deren Titel */

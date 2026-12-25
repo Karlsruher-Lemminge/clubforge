@@ -6,17 +6,19 @@
   "newMessage": "Neue Nachricht",
   "filters": {
     "all": "Alle",
-    "unread": "Ungelesen",
     "dm": "Direkt",
-    "rides": "Fahrten",
-    "withUnread": "{label}, {count} ungelesen"
+    "rides": "Fahrten"
   },
   "empty": {
-    "unread": "Nichts Ungelesenes.",
     "all": "Noch keine Unterhaltungen. Schreib jemandem eine Nachricht.",
     "filtered": "Keine Unterhaltungen in dieser Auswahl."
   },
+  "sections": {
+    "unread": "Ungelesen",
+    "read": "Gelesen"
+  },
   "preview": {
+    "mention": "{name} erwähnt dich:",
     "deleted": "Nachricht gelöscht",
     "none": "Noch keine Nachrichten",
     "you": "Du",
@@ -225,7 +227,6 @@
     "ttlOffYou": "Du hast selbstlöschende Nachrichten ausgeschaltet."
   },
   "newChat": "Neuer Chat",
-  "search": "Nachrichten durchsuchen",
   "day": {
     "today": "Heute",
     "yesterday": "Gestern"

@@ -20,7 +20,7 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useContext, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
@@ -34,6 +34,7 @@ import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
 import { BlockDialog } from '../../src/ui/block';
 import { Avatar, Body, Button, HeaderExtras, IconButton, KEYBOARD_SCROLL, Muted, Row, Text, TextField, TextInput } from '../../src/ui/kit';
+import { CHAT_OPENED, useStored } from '../../src/ui/remember';
 import { focusRing, FONT, headerBg, PatchTheme, RADIUS, useCalmPatch, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const ids = (raw: string | null): string[] => {
@@ -48,8 +49,24 @@ const NOTIFY_LEVELS: NotifyLevelChoice[] = ['default', 'all', 'mentions', 'muted
 /** Höchstzahl Beteiligter einer Unterhaltung mit mehreren (F-CHAT-06) */
 const MAX_PEOPLE = 10;
 
+interface ConversationParams {
+  id: string;
+  occ?: string;
+  ride?: string;
+  news?: string;
+  m?: string;
+}
+
 export default function Conversation() {
-  const { id, occ, ride, news, m } = useLocalSearchParams<{ id: string; occ?: string; ride?: string; news?: string; m?: string }>();
+  const p = useLocalSearchParams() as unknown as ConversationParams;
+  // Für „zuletzt gelesen“ beim nächsten Öffnen der Chats (chats/index.tsx)
+  const [, setOpened] = useStored<string>(CHAT_OPENED);
+  useEffect(() => setOpened(p.id), [p.id, setOpened]);
+  return <ConversationPage {...p} />;
+}
+
+/** Eine Unterhaltung als Seite. `resting`: steht nur da, weil am Rechner nichts gewählt ist (ohne Zurück, nichts gilt als gelesen). */
+export function ConversationPage({ id, occ, ride, news, m, resting }: ConversationParams & { resting?: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
@@ -74,7 +91,7 @@ export default function Conversation() {
     : c && c.kind === 'ride' && c.event_start
       ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one })
       : c ? conversationTitle(c, tr, terms, locale) : occ ? eventChat : ride ? tr('chat.rideChat') : news ? tr('chat.comments') : tr('chat.conversation');
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
+  const back = () => (resting !== undefined ? undefined : router.canGoBack() ? router.back() : router.replace('/chats'));
   const others = names.data.filter((n) => n.id !== me);
 
   const kindText = !c
@@ -145,7 +162,8 @@ export default function Conversation() {
       </View>
     </Pressable>
   );
-  const backButton = <IconButton testID="back" icon={ChevronLeft} label={tr('common.back')} onPress={back} onNavy size={24} />;
+  // Ohne eigene Adresse gibt es kein Zurück: links steht die Liste
+  const backButton = resting !== undefined ? <View style={{ width: 8 }} /> : <IconButton testID="back" icon={ChevronLeft} label={tr('common.back')} onPress={back} onNavy size={24} />;
   const menuButton = c ? <IconButton testID="chat-menu" icon={MoreHorizontal} label={tr('chat.menu.more')} onNavy active={menu} onPress={() => setMenu(!menu)} /> : null;
 
   return (
@@ -173,7 +191,7 @@ export default function Conversation() {
       </View>
       </PatchTheme>
       {menu && c ? <Details c={c} people={people} group={group} other={other} folds={folds} setFolds={setFolds} onClose={() => setMenu(false)} onLeave={back} /> : null}
-      <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} focusId={m} />
+      <Chat conversationId={id} occurrenceId={occ} rideId={ride} newsPostId={news} focusId={m} resting={resting} />
     </View>
   );
 }
