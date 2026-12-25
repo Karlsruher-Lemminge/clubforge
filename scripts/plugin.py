@@ -5,7 +5,8 @@
     scripts/plugin.py pack  <ordner> [-o datei.zip]
 
 Zuerst kommt eine schnelle eigene Prüfung, danach der Prüfer des Servers im Image (`docker run`, ohne Netz). Nur er
-entscheidet wie beim Hochladen; `--quick` lässt ihn weg. Im Repo gilt der Code aus `server/`, sonst der im Image.
+entscheidet wie beim Hochladen; `--quick` lässt ihn weg. Das Image lädst du einmal mit `docker pull`; welches, sagt das
+Skript. Ein anderes nennt CF_IMAGE. Liegt der Code von clubforge daneben, gilt dieser statt des Codes im Image.
 
 Rückgabe: 0 in Ordnung, 1 Fehler gefunden, 2 falscher Aufruf, 3 die volle Prüfung lief nicht.
 
@@ -174,8 +175,22 @@ def hints(files: dict[str, bytes]) -> list[str]:
     return out
 
 
+def with_code() -> bool:
+    return (REPO / "server/clubforge/plugins/package.py").is_file()
+
+
+def default_image() -> str:
+    if with_code():
+        return "clubforge:dev"
+    try:
+        version = (REPO / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:  # nur das Skript kopiert
+        version = "latest"
+    return f"clubforgeapp/clubforge:{version}"
+
+
 def docker_check(raw: bytes, kind: str) -> list[str]:
-    image = os.environ.get("CF_IMAGE") or "clubforge:dev"
+    image = os.environ.get("CF_IMAGE") or default_image()
     not_run = "Die volle Prüfung lief nicht"
     try:
         known = subprocess.run(["docker", "image", "inspect", image], capture_output=True, text=True)
@@ -184,10 +199,11 @@ def docker_check(raw: bytes, kind: str) -> list[str]:
     if known.returncode:
         if "no such image" in known.stderr.lower():
             raise Stop(INCOMPLETE, f"{not_run}: Das Image {image} gibt es auf diesem Rechner nicht.",
+                       *([] if image == "clubforge:dev" else [f"Einmal laden: docker pull {image}"]),
                        "Mit CF_IMAGE=<image> ein vorhandenes Server-Image nennen oder nur schnell prüfen: --quick")
         raise Stop(INCOMPLETE, f"{not_run}: Docker antwortet nicht: {known.stderr.strip()[:300]}")
     mount = []
-    if (REPO / "server/clubforge/plugins/package.py").is_file():
+    if with_code():
         mount = ["-v", f"{REPO / 'server'}:/repo:ro", "-w", "/repo", "-e", "PYTHONPATH=/repo", "-e",
                  "PYTHONDONTWRITEBYTECODE=1"]
     run = subprocess.run(["docker", "run", "--rm", "-i", "--pull=never", "--network=none", *mount, "--entrypoint",
@@ -275,7 +291,8 @@ def pack(folder: Path, out: Path | None, fast: bool) -> None:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="plugin.py", description="clubforge-Plugin prüfen und packen",
                                 epilog="Rückgabe: 0 in Ordnung, 1 Fehler gefunden, 2 falscher Aufruf, 3 volle Prüfung "
-                                       "lief nicht. CF_IMAGE nennt das Server-Image (Vorgabe clubforge:dev).")
+                                       "lief nicht. CF_IMAGE nennt das Server-Image (Vorgabe "
+                                       f"{default_image()}).")
     sub = p.add_subparsers(dest="command", required=True)
     c = sub.add_parser("check", help="Manifest, Ordner oder ZIP prüfen")
     c.add_argument("target", type=Path)

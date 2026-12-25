@@ -150,6 +150,22 @@ def test_ohne_volle_pruefung_kein_erfolg(tmp_path, monkeypatch, capsys):
     assert "fehlt der Prüfer" in capsys.readouterr().err
 
 
+def test_image_je_nach_ablageort(tmp_path, monkeypatch, capsys):
+    """Neben dem Code das Image des Entwicklungs-Stacks, im öffentlichen Repo das veröffentlichte zur Version"""
+    monkeypatch.delenv("CF_IMAGE", raising=False)
+    monkeypatch.setattr(tool, "REPO", tmp_path)
+    assert tool.default_image() == "clubforgeapp/clubforge:latest"
+    (tmp_path / "VERSION").write_text("1.2.3\n")
+    monkeypatch.setattr(tool.subprocess, "run", lambda cmd, **_: subprocess.CompletedProcess(
+        cmd, 1, "", "Error response from daemon: No such image: x"))
+    assert tool.main(["check", str(folder(tmp_path / "a"))]) == 3
+    assert "docker pull clubforgeapp/clubforge:1.2.3" in capsys.readouterr().err
+    code = tmp_path / "server/clubforge/plugins"
+    code.mkdir(parents=True)
+    (code / "package.py").touch()
+    assert tool.default_image() == "clubforge:dev"
+
+
 def test_falscher_aufruf():
     assert tool.main(["check", "gibt-es-nicht"]) == 2
     with pytest.raises(SystemExit) as e:

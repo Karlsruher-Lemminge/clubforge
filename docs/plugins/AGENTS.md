@@ -1,6 +1,6 @@
 # Regeln für Coding-Agenten
 
-Du sollst ein Plugin für clubforge schreiben oder ändern. Diese Seite sagt, wie du vorgehst, womit du prüfst und welche Fehler am häufigsten sind. Alles in einer Datei: [llms-full.txt](llms-full.txt).
+Du sollst ein Plugin für clubforge schreiben oder ändern, meist für einen einzelnen Verein und gepflegt von wenigen Leuten. Diese Seite sagt, wie du vorgehst, womit du prüfst und welche Fehler am häufigsten sind. Alles in einer Datei: [llms-full.txt](llms-full.txt).
 
 ## Ablauf
 
@@ -11,10 +11,14 @@ Du sollst ein Plugin für clubforge schreiben oder ändern. Diese Seite sagt, wi
 5. **Prüfen** mit den Befehlen unten, bis nichts mehr gemeldet wird.
 6. **Übergeben:** ZIP, Liste der verlangten Rechte mit Grund, was du nicht prüfen konntest.
 
+Halte es klein: wenige Dateien, keine Bibliothek und kein Build-Schritt ohne Not, verständliche Namen. Andere aus dem Verein müssen es weiterpflegen können.
+Verantwortlich für Sicherheit und Datenschutz sind die Menschen, die es einsetzen, nicht clubforge und nicht du. Sag ihnen deshalb deutlich, welche Daten das Plugin speichert,
+wer sie liest und wo ein Mensch prüfen muss. Lade nichts selbst in einen echten Verein hoch.
+
 ## Prüfbefehle
 
 ```sh
-python3 scripts/plugin.py check mein-plugin           # voller Prüfer des Servers, braucht Docker und das Image clubforge:dev
+python3 scripts/plugin.py check mein-plugin           # voller Prüfer des Servers, braucht Docker und das Server-Image
 python3 scripts/plugin.py check mein-plugin --quick   # ohne Docker, nur ein Teil der Regeln
 python3 scripts/plugin.py pack mein-plugin            # prüft und schreibt <id>-<version>.zip
 ```
@@ -26,7 +30,7 @@ python3 scripts/plugin.py pack mein-plugin            # prüft und schreibt <id>
 | 2 | falscher Aufruf |
 | 3 | voller Prüfer lief nicht, etwa weil Docker oder das Image fehlt. Das ist **kein** bestandener Lauf |
 
-Ein anderes Image wählst du mit `CF_IMAGE=…`. Für TypeScript und Prüfung im Editor lege `clubforge-plugin.d.ts` neben die `.js`. Nicht geprüft werden Verhalten der Seite und Fragen des Zielservers: ob `min_clubforge` passt und ob `id` oder Version schon vergeben sind.
+Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit `CF_IMAGE=…`. Für TypeScript und Prüfung im Editor lege `clubforge-plugin.d.ts` neben die `.js`. Nicht geprüft werden Verhalten der Seite und Fragen des Zielservers: ob `min_clubforge` passt und ob `id` oder Version schon vergeben sind.
 
 ## Regeln
 

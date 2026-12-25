@@ -569,6 +569,10 @@ FIRST = (
     "datenschutz.md",
     "fehlersuche.md",
 )
+OTHER = (  # scripts/plugin-repo.py setzt hier nur ein, was es im öffentlichen Repo gibt
+    "- [Schnittstellen im Überblick](../api/README.md): persönliche API, Integrations-API, Webhooks\n",
+    "- [MCP-Server](../mcp/README.md): clubforge für Assistenten\n",
+)
 SECTIONS = {"schnellstart": "Schnellstart", "rezepte": "Rezepte", "referenz": "Referenz", ".": "Überblick"}
 
 
@@ -645,8 +649,7 @@ def llms(texts: dict[Path, str]) -> dict[str, str]:
         "- [Methoden der Brücke](sdk/bridge.v1.json)\n",
         "- [SDK als eine Datei](sdk/clubforge-plugin.js), [Typen dazu](sdk/clubforge-plugin.d.ts)\n",
         "\n## Andere Schnittstellen\n\n",
-        "- [Schnittstellen im Überblick](../api/README.md): persönliche API, Integrations-API, Webhooks\n",
-        "- [MCP-Server](../mcp/README.md): clubforge für Assistenten\n",
+        *OTHER,
     ]
     # gerundet, damit nicht jede kleine Änderung auch diese Zeile ändert
     size = round(sum(map(len, full)), -4) // 1000

@@ -193,4 +193,6 @@ Die Abschottung hält ein Plugin von Sitzung, Daten und Oberfläche der App fern
 - **Eine Kennung ist kein anonymer Datensatz.** Wer eine Person an ihren Antworten erkennt, kennt danach alle ihre Einträge.
 - **Kleine Gruppen verraten sich.** Ein Datensatz mit Uhrzeit in einer Gruppe aus drei Personen ist auch ohne Namen zuzuordnen.
 
-Installiere nur Plugins, deren Herausgeber du traust, oder lies den Code. Er steht lesbar im ZIP, sofern er nicht gebündelt ist.
+Was die Abschottung nicht leistet, müssen Autor:innen und Verein leisten: [Wer verantwortlich ist](README.md#wer-verantwortlich-ist). Beim Plugin aus dem eigenen Verein
+heißt das vor allem, dass eine zweite Person den Code liest. Kommt es von außen, installiere es nur, wenn du dem Herausgeber traust, oder lies den Code: Er steht lesbar im ZIP,
+sofern er nicht gebündelt ist.

@@ -47,6 +47,8 @@ jobs:
       # Nur Python ohne Pakete; ob docs/plugins/sdk zum Code passt, prüft Vitest im App-Job (plugin-docs.test.mjs)
       - name: Tabellen, llms.txt und Links der Plugin-Doku sind aktuell
         run: python3 scripts/plugin-docs.py --check
+      - name: Öffentliches Repo für Plugins lässt sich erzeugen und enthält nichts Privates
+        run: python3 scripts/test-plugin-repo.py
       # Ohne Datenbank, rund 30 s. Kommt der Job damit über eine Minute, gehört der Schritt nach server.yml
       - name: docs/api und docs/mcp passen zum Code
         run: |

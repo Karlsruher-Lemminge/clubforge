@@ -8,7 +8,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 
 - [Plugins für clubforge](README.md): Ein Plugin erweitert clubforge für einen Verein, ohne dass jemand clubforge selbst ändert: eine Umfrage mit Auswertung, eine Materialliste, ein Kummerkasten, eine Karte mit dem Hallenplan.
 - [Konzepte](konzepte.md): Wie die Teile eines Plugins zusammenspielen, wer was darf und was der Schutz nicht leistet.
-- [Regeln für Coding-Agenten](AGENTS.md): Du sollst ein Plugin für clubforge schreiben oder ändern.
+- [Regeln für Coding-Agenten](AGENTS.md): Du sollst ein Plugin für clubforge schreiben oder ändern, meist für einen einzelnen Verein und gepflegt von wenigen Leuten.
 - [Plugins betreiben](betrieb.md): Für Vereins-Admins: Plugins hochladen, prüfen, freigeben, aktualisieren und entfernen.
 - [Plugins und Datenschutz](datenschutz.md): Was ein Plugin über Mitglieder erfährt, wer wofür zuständig ist und wie Daten wieder verschwinden.
 - [Fehlersuche](fehlersuche.md): Suche das Symptom, dann Ursache und Abhilfe.

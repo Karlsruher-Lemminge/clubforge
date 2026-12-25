@@ -5,7 +5,20 @@ Materialliste, ein Kummerkasten, eine Karte mit dem Hallenplan. Es besteht aus e
 eigenen Webseiten und auf Wunsch einem eigenen Server. Ein Vereins-Admin schaltet
 einmal **Verwaltung › Module › Integrationen** ein, lädt das Plugin unter **Verwaltung › Plugins** hoch, sieht dort, was es darf, und gibt es frei.
 
+Meist gehört ein Plugin genau einem Verein: Ein paar Leute schreiben, was ihnen fehlt, und laden es im eigenen Verein hoch. Einen Marktplatz gibt es nicht,
+und du musst nichts veröffentlichen.
+
 Diese Seite hilft bei der Entscheidung, zeigt das kleinste vollständige Plugin und sagt, wo was steht.
+
+## Wer verantwortlich ist
+
+Für ein Plugin sind die verantwortlich, die es schreiben, und der Verein, der es einsetzt, nicht clubforge. Das betrifft Pflege, Sicherheit und Datenschutz.
+clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was es mit Daten macht. Klärt deshalb vor dem Einsatz:
+
+- **Wer pflegt es?** Mindestens zwei Personen sollten an Code und Zugänge kommen, auch wenn jemand aufhört.
+- **Wer probiert es nach einem Update** von clubforge im Testverein aus?
+- **Wer betreibt den Dienst,** falls es einen gibt, und sichert und löscht dessen Daten?
+- **Wer beantwortet Fragen zum Datenschutz?** Siehe [Datenschutz](datenschutz.md).
 
 ## Was heute geht
 
@@ -105,7 +118,7 @@ Drei Fragen genügen meist:
 2. **Brauchst du einen Schlüssel, den niemand sehen darf?** Ja: Dienst. Alles im Web-Paket ist öffentlich lesbar.
 3. **Sollen Eingaben anonym sein?** Ja: `identity: none` und Dienst. Sammlungen gibt es dann nicht.
 
-Reicht eine Karte oder ein Skript für einen einzelnen Verein, kommt auch ein [Dienstkonto ohne Plugin](../api/README.md) in Frage.
+Reicht eine Karte oder ein Skript ohne eigene Seite, Rollen und Einstellungen, genügt auch ein [Dienstkonto ohne Plugin](../api/integration.md).
 
 ## Kleinstes vollständiges Plugin
 
@@ -199,7 +212,7 @@ python3 scripts/plugin.py check hallo
 python3 scripts/plugin.py pack hallo        # schreibt hallo-1.0.0.zip
 ```
 
-`check` braucht Docker und das Image von clubforge; ohne geht `--quick` mit weniger Prüfungen. Hochladen und freigeben zeigt der
+`check` braucht Docker und das [Server-Image](#was-du-brauchst); ohne geht `--quick` mit weniger Prüfungen. Hochladen und freigeben zeigt der
 [Schnellstart](schnellstart/README.md).
 
 ## So kommen Mitglieder auf die Seite
@@ -208,16 +221,17 @@ Jede Seite hat eine feste Adresse, `https://verein.example.org/erweiterung/<id>/
 Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?ziel=…` öffnest du etwas Bestimmtes; die Seite liest
 den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
 
-## Was du ohne das Repo brauchst
+## Was du brauchst
 
-Das Repo von clubforge ist nicht öffentlich. Hast du keinen Zugang, lass dir vom Verein diese Teile geben:
+Den Quellcode von clubforge brauchst du nicht. Es genügen `docs/plugins/` mit dem SDK, `scripts/plugin.py`, eine Vorlage aus `plugins/vorlagen/` und Python ab 3.9.
 
-- `docs/plugins/` mit dem SDK,
-- `scripts/plugin.py`,
-- die passende Vorlage aus `plugins/vorlagen/`.
+| Prüfung | Braucht | Sagt |
+|---|---|---|
+| `check` und `pack` | Docker und das Server-Image `clubforgeapp/clubforge`, einmal mit `docker pull` geladen; `check` nennt den genauen Namen | ob der Server das Paket annimmt, mit jeder Fehlerstelle |
+| `check --quick` und `pack --quick` | nur Python | die häufigsten Fehler; ein Plugin mit falschem Schema fällt erst beim Hochladen auf |
 
-Damit kannst du ein Plugin schreiben, mit `check --quick` grob prüfen und mit `pack --quick` packen. Der volle Prüfer steckt im Server-Image und braucht eine
-Fassung, die Plugins kennt; ohne ihn prüft der Server beim Hochladen und nennt jeden Fehler.
+Fehlt Docker oder das Image, endet die volle Prüfung mit Rückgabewert 3 und packt nichts. Nimm dann `--quick`: Beim Hochladen prüft der Server ohnehin noch einmal
+und nennt jeden Fehler.
 
 ## Das SDK
 
@@ -237,4 +251,4 @@ Abhängigkeiten. Kopiere sie in dein Paket und importiere sie mit `./clubforge-p
 | Was Verein und Herausgeber beachten müssen | [Datenschutz](datenschutz.md) |
 | Fehlermeldungen und ihre Ursachen | [Fehlersuche](fehlersuche.md) |
 | Regeln für Coding-Agenten | [AGENTS.md](AGENTS.md), dazu [llms.txt](llms.txt) und [llms-full.txt](llms-full.txt) |
-| Andere Schnittstellen ohne Plugin | [API](../api/README.md), [MCP-Server](../mcp/README.md) |
+| Werkzeug ohne Plugin, nur mit Dienstkonto | [Integrations-API](../api/integration.md), [Webhooks](../api/webhooks.md) |

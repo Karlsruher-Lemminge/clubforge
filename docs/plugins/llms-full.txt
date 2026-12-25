@@ -15,7 +15,20 @@ Materialliste, ein Kummerkasten, eine Karte mit dem Hallenplan. Es besteht aus e
 eigenen Webseiten und auf Wunsch einem eigenen Server. Ein Vereins-Admin schaltet
 einmal **Verwaltung › Module › Integrationen** ein, lädt das Plugin unter **Verwaltung › Plugins** hoch, sieht dort, was es darf, und gibt es frei.
 
+Meist gehört ein Plugin genau einem Verein: Ein paar Leute schreiben, was ihnen fehlt, und laden es im eigenen Verein hoch. Einen Marktplatz gibt es nicht,
+und du musst nichts veröffentlichen.
+
 Diese Seite hilft bei der Entscheidung, zeigt das kleinste vollständige Plugin und sagt, wo was steht.
+
+## Wer verantwortlich ist
+
+Für ein Plugin sind die verantwortlich, die es schreiben, und der Verein, der es einsetzt, nicht clubforge. Das betrifft Pflege, Sicherheit und Datenschutz.
+clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was es mit Daten macht. Klärt deshalb vor dem Einsatz:
+
+- **Wer pflegt es?** Mindestens zwei Personen sollten an Code und Zugänge kommen, auch wenn jemand aufhört.
+- **Wer probiert es nach einem Update** von clubforge im Testverein aus?
+- **Wer betreibt den Dienst,** falls es einen gibt, und sichert und löscht dessen Daten?
+- **Wer beantwortet Fragen zum Datenschutz?** Siehe [Datenschutz](datenschutz.md).
 
 ## Was heute geht
 
@@ -109,7 +122,7 @@ Drei Fragen genügen meist:
 2. **Brauchst du einen Schlüssel, den niemand sehen darf?** Ja: Dienst. Alles im Web-Paket ist öffentlich lesbar.
 3. **Sollen Eingaben anonym sein?** Ja: `identity: none` und Dienst. Sammlungen gibt es dann nicht.
 
-Reicht eine Karte oder ein Skript für einen einzelnen Verein, kommt auch ein [Dienstkonto ohne Plugin](../api/README.md) in Frage.
+Reicht eine Karte oder ein Skript ohne eigene Seite, Rollen und Einstellungen, genügt auch ein [Dienstkonto ohne Plugin](../api/integration.md).
 
 ## Kleinstes vollständiges Plugin
 
@@ -203,7 +216,7 @@ python3 scripts/plugin.py check hallo
 python3 scripts/plugin.py pack hallo        # schreibt hallo-1.0.0.zip
 ```
 
-`check` braucht Docker und das Image von clubforge; ohne geht `--quick` mit weniger Prüfungen. Hochladen und freigeben zeigt der
+`check` braucht Docker und das [Server-Image](#was-du-brauchst); ohne geht `--quick` mit weniger Prüfungen. Hochladen und freigeben zeigt der
 [Schnellstart](schnellstart/README.md).
 
 ## So kommen Mitglieder auf die Seite
@@ -212,16 +225,17 @@ Jede Seite hat eine feste Adresse, `https://verein.example.org/erweiterung/<id>/
 Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?ziel=…` öffnest du etwas Bestimmtes; die Seite liest
 den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
 
-## Was du ohne das Repo brauchst
+## Was du brauchst
 
-Das Repo von clubforge ist nicht öffentlich. Hast du keinen Zugang, lass dir vom Verein diese Teile geben:
+Den Quellcode von clubforge brauchst du nicht. Es genügen `docs/plugins/` mit dem SDK, `scripts/plugin.py`, eine Vorlage aus `plugins/vorlagen/` und Python ab 3.9.
 
-- `docs/plugins/` mit dem SDK,
-- `scripts/plugin.py`,
-- die passende Vorlage aus `plugins/vorlagen/`.
+| Prüfung | Braucht | Sagt |
+|---|---|---|
+| `check` und `pack` | Docker und das Server-Image `clubforgeapp/clubforge`, einmal mit `docker pull` geladen; `check` nennt den genauen Namen | ob der Server das Paket annimmt, mit jeder Fehlerstelle |
+| `check --quick` und `pack --quick` | nur Python | die häufigsten Fehler; ein Plugin mit falschem Schema fällt erst beim Hochladen auf |
 
-Damit kannst du ein Plugin schreiben, mit `check --quick` grob prüfen und mit `pack --quick` packen. Der volle Prüfer steckt im Server-Image und braucht eine
-Fassung, die Plugins kennt; ohne ihn prüft der Server beim Hochladen und nennt jeden Fehler.
+Fehlt Docker oder das Image, endet die volle Prüfung mit Rückgabewert 3 und packt nichts. Nimm dann `--quick`: Beim Hochladen prüft der Server ohnehin noch einmal
+und nennt jeden Fehler.
 
 ## Das SDK
 
@@ -241,7 +255,7 @@ Abhängigkeiten. Kopiere sie in dein Paket und importiere sie mit `./clubforge-p
 | Was Verein und Herausgeber beachten müssen | [Datenschutz](datenschutz.md) |
 | Fehlermeldungen und ihre Ursachen | [Fehlersuche](fehlersuche.md) |
 | Regeln für Coding-Agenten | [AGENTS.md](AGENTS.md), dazu [llms.txt](llms.txt) und [llms-full.txt](llms-full.txt) |
-| Andere Schnittstellen ohne Plugin | [API](../api/README.md), [MCP-Server](../mcp/README.md) |
+| Werkzeug ohne Plugin, nur mit Dienstkonto | [Integrations-API](../api/integration.md), [Webhooks](../api/webhooks.md) |
 
 ---
 
@@ -442,7 +456,9 @@ Die Abschottung hält ein Plugin von Sitzung, Daten und Oberfläche der App fern
 - **Eine Kennung ist kein anonymer Datensatz.** Wer eine Person an ihren Antworten erkennt, kennt danach alle ihre Einträge.
 - **Kleine Gruppen verraten sich.** Ein Datensatz mit Uhrzeit in einer Gruppe aus drei Personen ist auch ohne Namen zuzuordnen.
 
-Installiere nur Plugins, deren Herausgeber du traust, oder lies den Code. Er steht lesbar im ZIP, sofern er nicht gebündelt ist.
+Was die Abschottung nicht leistet, müssen Autor:innen und Verein leisten: [Wer verantwortlich ist](README.md#wer-verantwortlich-ist). Beim Plugin aus dem eigenen Verein
+heißt das vor allem, dass eine zweite Person den Code liest. Kommt es von außen, installiere es nur, wenn du dem Herausgeber traust, oder lies den Code: Er steht lesbar im ZIP,
+sofern er nicht gebündelt ist.
 
 ---
 
@@ -450,7 +466,7 @@ Datei: docs/plugins/AGENTS.md
 
 # Regeln für Coding-Agenten
 
-Du sollst ein Plugin für clubforge schreiben oder ändern. Diese Seite sagt, wie du vorgehst, womit du prüfst und welche Fehler am häufigsten sind. Alles in einer Datei: [llms-full.txt](llms-full.txt).
+Du sollst ein Plugin für clubforge schreiben oder ändern, meist für einen einzelnen Verein und gepflegt von wenigen Leuten. Diese Seite sagt, wie du vorgehst, womit du prüfst und welche Fehler am häufigsten sind. Alles in einer Datei: [llms-full.txt](llms-full.txt).
 
 ## Ablauf
 
@@ -461,10 +477,14 @@ Du sollst ein Plugin für clubforge schreiben oder ändern. Diese Seite sagt, wi
 5. **Prüfen** mit den Befehlen unten, bis nichts mehr gemeldet wird.
 6. **Übergeben:** ZIP, Liste der verlangten Rechte mit Grund, was du nicht prüfen konntest.
 
+Halte es klein: wenige Dateien, keine Bibliothek und kein Build-Schritt ohne Not, verständliche Namen. Andere aus dem Verein müssen es weiterpflegen können.
+Verantwortlich für Sicherheit und Datenschutz sind die Menschen, die es einsetzen, nicht clubforge und nicht du. Sag ihnen deshalb deutlich, welche Daten das Plugin speichert,
+wer sie liest und wo ein Mensch prüfen muss. Lade nichts selbst in einen echten Verein hoch.
+
 ## Prüfbefehle
 
 ```sh
-python3 scripts/plugin.py check mein-plugin           # voller Prüfer des Servers, braucht Docker und das Image clubforge:dev
+python3 scripts/plugin.py check mein-plugin           # voller Prüfer des Servers, braucht Docker und das Server-Image
 python3 scripts/plugin.py check mein-plugin --quick   # ohne Docker, nur ein Teil der Regeln
 python3 scripts/plugin.py pack mein-plugin            # prüft und schreibt <id>-<version>.zip
 ```
@@ -476,7 +496,7 @@ python3 scripts/plugin.py pack mein-plugin            # prüft und schreibt <id>
 | 2 | falscher Aufruf |
 | 3 | voller Prüfer lief nicht, etwa weil Docker oder das Image fehlt. Das ist **kein** bestandener Lauf |
 
-Ein anderes Image wählst du mit `CF_IMAGE=…`. Für TypeScript und Prüfung im Editor lege `clubforge-plugin.d.ts` neben die `.js`. Nicht geprüft werden Verhalten der Seite und Fragen des Zielservers: ob `min_clubforge` passt und ob `id` oder Version schon vergeben sind.
+Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit `CF_IMAGE=…`. Für TypeScript und Prüfung im Editor lege `clubforge-plugin.d.ts` neben die `.js`. Nicht geprüft werden Verhalten der Seite und Fragen des Zielservers: ob `min_clubforge` passt und ob `id` oder Version schon vergeben sind.
 
 ## Regeln
 
@@ -2848,6 +2868,7 @@ curl -X PUT -H "Authorization: Bearer $CLUBFORGE_TOKEN" -H "Content-Type: applic
 - `owner_id` fehlt genau bei `club`. Bei `member` ist es die Kennung.
 - Hat der Admin das Plugin auf Gruppen beschränkt, geht `club` nicht (`invalid_owner`).
 - Der Name einer Sammlung ist als `type` gesperrt (`use_records`).
+- `GET /ext/{namespace}` listet, was du geschrieben hast, auf Wunsch nur einen `type`. Steht in der Antwort ein `next_cursor`, geht es mit `cursor=<next_cursor>` weiter.
 
 ## Datensätze einer Sammlung
 
@@ -3070,7 +3091,13 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 429 | `notify_limit` | – |
 | 429 | `rate_limited` | „Höchstens … Anfragen pro Minute“ |
 
-Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt `422` ohne `code`; dann ist `detail` eine Liste mit Feld und Grund. Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
+Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt `422 invalid_input`. Dort und bei `invalid_record` nennt `issues` meist die Stellen, höchstens 20:
+
+```json
+{ "status": 422, "code": "invalid_record", "detail": "Der Baustein passt nicht zu seinem Schema", "issues": [{ "path": "/title", "message": "Dieses Feld ist Pflicht" }] }
+```
+
+Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
 
 ## Knöpfe in Karten
 
