@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Merkzettel</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main>
+      <p id="fehler" role="alert"></p>
+      <button id="oeffnen">Meinen Merkzettel öffnen</button>
+      <form id="zettel" hidden>
+        <label>Mein Merkzettel <textarea name="text" rows="8" maxlength="2000"></textarea></label>
+        <button>Speichern</button>
+      </form>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

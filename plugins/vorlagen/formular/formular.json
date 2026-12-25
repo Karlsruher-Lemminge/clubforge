@@ -1,0 +1,19 @@
+{
+  "collection": "antworten",
+  "title": "Kommst du zum Sommerfest?",
+  "text": "Bitte antworte bis zum 1. Juni. Deine Antwort kannst du später ändern.",
+  "submit": "Antwort speichern",
+  "fields": [
+    { "field": "name", "label": "Dein Name", "kind": "text" },
+    { "field": "kommt", "label": "Kommst du?", "kind": "select", "options": [
+      { "value": "ja", "label": "Ja" },
+      { "value": "nein", "label": "Nein" },
+      { "value": "vielleicht", "label": "Weiß ich noch nicht" }
+    ] },
+    { "field": "personen", "label": "Wie viele seid ihr?", "kind": "number" },
+    { "field": "vegetarisch", "label": "Vegetarisches Essen", "kind": "boolean" },
+    { "field": "bemerkung", "label": "Bemerkung", "kind": "multiline" }
+  ],
+  "required": ["name", "kommt"],
+  "count": "kommt"
+}

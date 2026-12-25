@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Schwarzes Brett</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main>
+      <p id="fehler" role="alert"></p>
+      <form id="neu">
+        <h1>Neuer Eintrag</h1>
+        <label>Titel <input name="titel" required maxlength="80"></label>
+        <label>Text <textarea name="text" rows="3" maxlength="500"></textarea></label>
+        <button>Eintragen</button>
+      </form>
+      <h2>Einträge</h2>
+      <button id="meine" class="leise" hidden>Meine Einträge bearbeiten</button>
+      <ul id="liste"></ul>
+      <p id="leer" class="hinweis" hidden>Noch kein Eintrag.</p>
+      <button id="mehr" class="leise" hidden>Mehr laden</button>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "manifest": 1,
+  "id": "sommerfest",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.0",
+  "name": { "de": "Sommerfest", "en": "Summer party" },
+  "description": { "de": "Rückmeldung zum Sommerfest. Die Antworten sehen nur du selbst und das Festteam.", "en": "Replies for the summer party. Only you and the party team see your answers." },
+  "publisher": { "name": "Beispielverein" },
+  "identity": "required",
+  "roles": [
+    { "id": "auswertung", "label": { "de": "Festteam", "en": "Party team" } }
+  ],
+  "pages": [
+    { "id": "start", "title": { "de": "Sommerfest", "en": "Summer party" }, "kind": "app", "path": "index.html" },
+    { "id": "auswertung", "title": { "de": "Antworten", "en": "Replies" }, "kind": "app", "path": "auswertung.html" }
+  ],
+  "slots": [
+    { "slot": "nav.more", "page": "auswertung", "visible_to": ["auswertung"] }
+  ],
+  "collections": {
+    "antworten": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kommt"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "kommt": { "type": "string", "enum": ["ja", "nein", "vielleicht"] },
+          "personen": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "vegetarisch": { "type": "boolean" },
+          "bemerkung": { "type": "string", "maxLength": 500 }
+        }
+      },
+      "owner": "member",
+      "read": ["author", "role:auswertung"],
+      "write": ["author"]
+    }
+  }
+}

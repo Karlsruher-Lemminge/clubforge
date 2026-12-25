@@ -1,0 +1,17 @@
+body { margin: 0; padding: 16px; background: var(--bg, #fff); color: var(--text, #222); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; }
+h1 { font-size: 22px; }
+h2 { font-size: 18px; }
+label { display: block; margin: 12px 0; }
+input, textarea, select { box-sizing: border-box; display: block; width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--border, #888); border-radius: 6px; background: var(--surface, #fff); color: inherit; font: inherit; }
+input[type="checkbox"] { width: 24px; min-height: 24px; }
+button { min-height: 44px; margin: 4px 8px 4px 0; padding: 0 16px; border: 1px solid var(--primary, #225); border-radius: 6px; background: var(--primary, #225); color: var(--onPrimary, #fff); font: inherit; cursor: pointer; }
+button.leise { background: transparent; color: inherit; border-color: var(--border, #888); }
+ul { padding: 0; list-style: none; }
+li { margin: 8px 0; padding: 12px; border: 1px solid var(--border, #888); border-radius: 6px; background: var(--surface, #fff); overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 8px; border-bottom: 1px solid var(--border, #888); text-align: left; overflow-wrap: anywhere; }
+small, .hinweis { color: var(--muted, #666); }
+[role="alert"]:empty { display: none; }
+[role="alert"] { color: var(--danger, #a00); }
+[hidden] { display: none !important; }

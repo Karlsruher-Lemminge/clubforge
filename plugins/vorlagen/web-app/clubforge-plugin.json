@@ -1,0 +1,29 @@
+{
+  "manifest": 1,
+  "id": "schwarzes-brett",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.0",
+  "name": { "de": "Schwarzes Brett", "en": "Notice board" },
+  "description": { "de": "Kurze Angebote und Gesuche im Verein: jeder liest mit, jeder kann etwas eintragen.", "en": "Short offers and requests within the club: everyone can read and post." },
+  "publisher": { "name": "Beispielverein" },
+  "identity": "required",
+  "pages": [
+    { "id": "start", "title": { "de": "Schwarzes Brett", "en": "Notice board" }, "kind": "app", "path": "index.html" }
+  ],
+  "collections": {
+    "eintraege": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["titel"],
+        "properties": {
+          "titel": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "text": { "type": "string", "maxLength": 500 }
+        }
+      },
+      "owner": "club",
+      "read": ["viewers"],
+      "write": ["author"]
+    }
+  }
+}
