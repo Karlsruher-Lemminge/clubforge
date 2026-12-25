@@ -422,7 +422,7 @@ def test_vereinsrolle_nennt_vorher_was_daran_haengt(client, owner, slug, plugin)
         return client.get(f"/api/v1/admin/club-roles/{rid}/access", headers=bearer(who))
 
     try:
-        assert ok(uses()) == {"plugins": [], "personal": []}
+        assert ok(uses()) == {"plugins": [], "personal": [], "apps": []}
         for target, p in (("plugin", plugin[0]), ("personal:write", None), ("personal:read", None)):
             execute(owner, """INSERT INTO access_grant (id, target, plugin_id, subject_type, club_role)
                               VALUES (gen_random_uuid(), :t, :p, 'club_role', :r)""", t=target, p=p, r=rid)
