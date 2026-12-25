@@ -102,7 +102,7 @@ class Rule:
     only_if_unread: bool = False  # verzögerte Mail wird verworfen, wenn die Unterhaltung inzwischen gelesen ist
     mail_forced: bool = False  # Mail auch bei abgeschalteter Mail (Neuigkeit „Wichtig“, SPEC.md § 5 „✓ (immer)“)
     hint: str = ""  # Zusatz für die Einstellungsseite, z. B. „Mail nur bei Beginn in weniger als 48 h“
-    # Die Meldung geht an die handelnde Person selbst (Ergebnis ihres eigenen Commands); sonst nie an sie
+    # Die Meldung darf an die handelnde Person selbst gehen (Ergebnis ihres eigenen Commands); sonst nie an sie
     to_actor: bool = False
 
 
