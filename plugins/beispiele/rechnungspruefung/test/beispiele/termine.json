@@ -1,0 +1,12 @@
+[
+  {"event_id": "00000000-0000-4000-8000-000000000001", "title": "Schwimmen Montag", "start_at": "2026-10-05T18:00", "end_at": "2026-10-05T19:30", "location": "Musterbad"},
+  {"event_id": "00000000-0000-4000-8000-000000000001", "title": "Schwimmen Montag", "start_at": "2026-10-12T18:00", "end_at": "2026-10-12T19:30", "location": "Musterbad", "cancelled_at": "2026-10-11T09:00", "cancel_reason": "Technik <b>defekt</b>"},
+  {"event_id": "00000000-0000-4000-8000-000000000001", "title": "Schwimmen Erwachsene", "start_at": "2026-10-19T18:00", "end_at": "2026-10-19T19:30", "location": "Musterbad"},
+  {"event_id": "00000000-0000-4000-8000-000000000001", "title": "Schwimmen Erwachsene", "start_at": "2026-10-26T18:00", "end_at": "2026-10-26T19:30", "location": "Musterbad"},
+  {"event_id": "00000000-0000-4000-8000-000000000002", "title": "Anfängerkurs", "start_at": "2026-10-01T17:00", "end_at": "2026-10-01T18:00", "location": "Musterbad"},
+  {"event_id": "00000000-0000-4000-8000-000000000002", "title": "Anfängerkurs", "start_at": "2026-10-08T17:00", "end_at": "2026-10-08T18:00", "location": "Musterbad"},
+  {"event_id": "00000000-0000-4000-8000-000000000003", "title": "Anfängerkurs Herbst", "start_at": "2026-10-15T17:00", "end_at": "2026-10-15T18:00", "location": "Musterbad"},
+  {"event_id": "00000000-0000-4000-8000-000000000003", "title": "Anfängerkurs Herbst", "start_at": "2026-10-22T17:20", "end_at": "2026-10-22T18:20", "location": "Musterbad"},
+  {"event_id": "00000000-0000-4000-8000-000000000003", "title": "Anfängerkurs Herbst", "start_at": "2026-10-29T17:00", "end_at": "2026-10-29T18:00", "location": "Musterbad"},
+  {"event_id": "00000000-0000-4000-8000-000000000004", "title": "Lauftreff", "start_at": "2026-10-07T18:00", "end_at": "2026-10-07T19:00", "location": "Stadtpark", "rudel_ids": ["Laufen"]}
+]

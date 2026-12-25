@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rechnungsprüfung</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main>
+      <p id="fehler" role="alert"></p>
+      <button id="nochmal" hidden>Noch einmal versuchen</button>
+      <div id="inhalt" hidden>
+        <nav aria-label="Bereiche">
+          <button type="button" class="leise" data-ansicht="pruefung">Prüfen</button>
+          <button type="button" class="leise" data-ansicht="zuordnung">Zuordnung</button>
+          <button type="button" class="leise" data-ansicht="ablage">Frühere Prüfungen</button>
+        </nav>
+
+        <section id="pruefung" hidden>
+          <h1 tabindex="-1">Rechnung prüfen</h1>
+          <p id="ohne-slots" hidden>Leg zuerst unter „Zuordnung“ fest, welche Zeiten ihr gemietet habt und welche Termine dazugehören.</p>
+          <form id="eingabe">
+            <label>Datei wählen (<span id="arten">CSV</span>) <input id="datei" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+            <label>oder Tabelle einfügen, zum Beispiel aus Excel oder aus der PDF kopiert <textarea id="text" spellcheck="false"></textarea></label>
+            <p class="hinweis">Datei und Text bleiben in deinem Browser. Gespeichert wird erst das Ergebnis, wenn du es ablegst.</p>
+            <button>Einlesen</button>
+          </form>
+          <form id="gelesen" hidden>
+            <h2 tabindex="-1">Stimmt das so?</h2>
+            <p id="gezaehlt" role="status"></p>
+            <div id="spalten" class="zeile"></div>
+            <details id="offen-zeilen" hidden><summary></summary><ul></ul></details>
+            <div class="breit" tabindex="0" role="group" aria-label="Gelesene Positionen"><table id="tabelle"></table></div>
+            <label>Name der Prüfung <input name="titel" required maxlength="120"></label>
+            <div class="zeile">
+              <label>Zeitraum von <input name="von" type="date" required></label>
+              <label>bis <input name="bis" type="date" required></label>
+              <label>Rechnungssumme in € (freiwillig) <input name="gesamt" inputmode="decimal"></label>
+            </div>
+            <button>Mit den Terminen vergleichen</button>
+          </form>
+        </section>
+
+        <section id="zuordnung" hidden>
+          <h1 tabindex="-1">Zuordnung</h1>
+          <p>Ein Slot ist eine gemietete Zeit, so wie sie auf der Rechnung steht. Jedem Slot ordnest du die Terminreihen aus clubforge zu.</p>
+          <p class="hinweis">Hier stehen nur Termine, die du auch in clubforge siehst: die des ganzen Vereins und die deiner Gruppen. Die Rolle Kasse ändert daran nichts. Fehlt eine Reihe, lass dich in die Gruppe aufnehmen.</p>
+          <button id="neuer-slot" type="button">Slot anlegen</button>
+          <form id="slot-formular" hidden>
+            <h2 tabindex="-1"></h2>
+            <div class="zeile">
+              <label>Bad <input name="bad" required maxlength="80"></label>
+              <label>Becken <input name="becken" maxlength="80"></label>
+            </div>
+            <label>So steht es auf der Rechnung (nur wenn Bad und Becken dort anders heißen) <input name="rechnungsname" maxlength="120"></label>
+            <div class="zeile">
+              <label>Wochentag <select name="wochentag"></select></label>
+              <label>Beginn <input name="von" type="time" required></label>
+              <label>Ende <input name="bis" type="time" required></label>
+            </div>
+            <div class="zeile">
+              <label>Bahnen <input name="bahnen" type="number" inputmode="numeric" min="1" max="50" required></label>
+              <label>Eine Einheit sind … Minuten je Bahn <input name="einheit_min" type="number" inputmode="numeric" min="5" max="600"></label>
+            </div>
+            <p class="hinweis">Zwei Bahnen von 18:00 bis 19:30 bei 60 Minuten je Einheit sind 3 Einheiten. Bleibt das Feld leer, wird die Anzahl nicht geprüft.</p>
+            <fieldset><legend>Preis je Einheit</legend><div id="preise"></div><button id="neuer-preis" type="button" class="leise">Weiterer Preis ab einem Datum</button></fieldset>
+            <fieldset><legend>Terminreihen</legend><p id="reihen-hinweis" class="hinweis"></p><div id="reihen"></div><button id="neue-reihe" type="button" class="leise">Terminreihe hinzufügen</button></fieldset>
+            <details><summary>Slot gilt nur in einem Zeitraum</summary><div class="zeile"><label>Gemietet ab <input name="ab" type="date"></label><label>Gemietet bis <input name="bis_datum" type="date"></label></div></details>
+            <button>Slot speichern</button> <button id="slot-abbrechen" type="button" class="leise">Abbrechen</button>
+          </form>
+          <ul id="slots"></ul>
+          <p id="keine-slots" class="hinweis">Noch kein Slot angelegt.</p>
+          <details><summary>Bahnen und Becken an Terminen pflegen</summary>
+            <p>Termine in clubforge haben kein Feld für Becken oder Bahnen. Beides steht deshalb hier am Slot. Weicht ein einzelner Termin ab, schreibt es in seinen Ort, zum Beispiel „Musterbad, Sportbecken, 3 Bahnen“. Diese Zahl gilt dann an dem Tag statt der Bahnen des Slots.</p>
+          </details>
+        </section>
+
+        <section id="ablage" hidden>
+          <h1 tabindex="-1">Frühere Prüfungen</h1>
+          <p class="hinweis">Lesen kann sie nur, wer die Rolle Kasse hat.</p>
+          <ul id="liste"></ul>
+          <p id="keine-ablage" class="hinweis">Noch nichts abgelegt.</p>
+        </section>
+
+        <section id="ergebnis" hidden>
+          <h1 tabindex="-1"></h1>
+          <p id="kurz" role="status"></p>
+          <button id="ablegen" type="button">Ablegen</button>
+          <button id="bericht" type="button" class="leise">Bericht herunterladen</button>
+          <button id="csv" type="button" class="leise">Als CSV herunterladen</button>
+          <p id="stand" class="hinweis" role="status"></p>
+          <label class="haken"><input id="nur-offen" type="checkbox"> Nur Offenes zeigen</label>
+          <h2 id="klaeren-titel"></h2><ul id="klaeren"></ul>
+          <h2 id="hinweis-titel"></h2><ul id="hinweise"></ul>
+          <details id="stimmt" hidden><summary></summary><ul></ul></details>
+          <p class="hinweis">„Im Kalender“ heißt: in clubforge eingetragen und nicht abgesagt. Ob jemand da war, weiß clubforge nicht.</p>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

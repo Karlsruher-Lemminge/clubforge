@@ -71,8 +71,8 @@ class Lauf(unittest.TestCase):
             for _ in range(2):  # der zweite Lauf ersetzt den ersten
                 r = run(HERE / "plugin-repo.py", "--no-words", out)
                 self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-            for template in ("web-app", "formular", "dienst/paket"):
-                r = run("scripts/plugin.py", "pack", f"plugins/vorlagen/{template}", "--quick", "-o", Path(tmp) / "x.zip",
+            for path in ("vorlagen/web-app", "vorlagen/formular", "vorlagen/dienst/paket", "beispiele/rechnungspruefung/plugin"):
+                r = run("scripts/plugin.py", "pack", f"plugins/{path}", "--quick", "-o", Path(tmp) / "x.zip",
                         cwd=out)
                 self.assertEqual(r.returncode, 0, r.stderr)
             env = {**os.environ, "CF_IMAGE": ""}

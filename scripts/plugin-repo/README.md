@@ -34,6 +34,7 @@ Ohne Docker oder Image endet sie mit Rückgabewert 3. Dann prüft erst der Serve
 | [`docs/plugins/sdk`](docs/plugins/README.md#das-sdk) | SDK als eine JavaScript-Datei, dazu Typen |
 | [`docs/api`](docs/api/integration.md) | Schnittstelle und Webhooks für Programme mit Dienstkonto |
 | [`plugins/vorlagen`](plugins/vorlagen/README.md) | drei kleine Plugins zum Kopieren |
+| [`plugins/beispiele`](plugins/beispiele/README.md) | ein größeres Plugin mit Tests |
 | `scripts/plugin.py` | prüft, packt und zeigt Seiten zum Ausprobieren (`plugin_serve.*`), nur Python-Standardbibliothek |
 
 Coding-Agenten beginnen mit [docs/plugins/AGENTS.md](docs/plugins/AGENTS.md); alles in einer Datei steht in [llms-full.txt](docs/plugins/llms-full.txt).

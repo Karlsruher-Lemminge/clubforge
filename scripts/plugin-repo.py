@@ -40,6 +40,7 @@ SOURCES = (
     "docs/api/regeln.md",
     "docs/api/webhooks.md",
     "docs/beispiele/hallenbelegung.py",
+    "plugins/beispiele",
     "plugins/vorlagen",
     "scripts/plugin.py",
     "scripts/plugin_serve.py",
@@ -83,7 +84,7 @@ MAY_NAME_PRIVATE = {"scripts/plugin.py"}  # sucht den Code neben sich und kommt 
 
 # Hosts: Jede zweibuchstabige Endung gilt als Land, dazu übliche lange. Ausgenommen sind Endungen, die hier Dateien
 # oder Felder im Code sind (`app.js`, `owner.id`). In Adressen und nach einem @ zählt nur die Erlaubnisliste
-CODE_ENDINGS = "js|ts|py|md|db|id|ok|bg|v1"
+CODE_ENDINGS = "js|ts|py|md|db|id|ok|bg|ab|v1"
 HOST = re.compile(
     rf"(?<![\w.@])(?:\w(?:[\w-]*\w)?\.)+(?!(?:{CODE_ENDINGS})\b)"
     r"(?:[a-z]{2}|xn--[a-z0-9-]+|com|net|org|info|biz|edu|gov|app|dev|cloud|email|club|team|sport|social|online|site|shop|"

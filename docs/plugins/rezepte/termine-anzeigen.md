@@ -84,3 +84,4 @@ try {
 - Speichere die Liste nicht in einer Sammlung, die alle lesen: Darin stünden auch Termine, die nur manche sehen dürfen ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - `from` und `to` brauchen eine Zeitzone, wie sie `toISOString()` liefert, und liegen höchstens 400 Tage auseinander.
 - `id` gehört zum einzelnen Tag, `event_id` zur Serie. Nach „ab hier alle“ hat der hintere Teil eine neue `event_id` ([Einzelheiten](../referenz/bruecke.md#eventslist)).
+- Ein größeres Beispiel vergleicht Termine mit einer Rechnung: [`rechnungspruefung`](../../../plugins/beispiele/rechnungspruefung/README.md).

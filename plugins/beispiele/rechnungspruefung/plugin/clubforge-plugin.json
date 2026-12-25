@@ -1,0 +1,415 @@
+{
+  "manifest": 1,
+  "id": "rechnungspruefung",
+  "version": "1.1.0",
+  "min_clubforge": "0.8.0",
+  "name": {
+    "de": "Rechnungsprüfung"
+  },
+  "description": {
+    "de": "Vergleicht Rechnungen für gemietete Bahnen mit den Terminen im Kalender. Nur die Rolle Kasse öffnet die Seite und liest die abgelegten Prüfungen. Die Rechnungsdatei bleibt im Browser; gespeichert werden die Zuordnung der Zeiten und das Ergebnis mit Beträgen, Absagegründen und Notizen."
+  },
+  "publisher": {
+    "name": "Beispielverein"
+  },
+  "scopes": [
+    "events:read"
+  ],
+  "roles": [
+    {
+      "id": "kasse",
+      "label": {
+        "de": "Kasse"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "key": "bundesland",
+      "type": "select",
+      "page": true,
+      "label": {
+        "de": "Bundesland"
+      },
+      "help": {
+        "de": "Für die Feiertage. Ohne Angabe gelten nur die bundesweiten."
+      },
+      "options": [
+        {
+          "value": "BW",
+          "label": {
+            "de": "Baden-Württemberg"
+          }
+        },
+        {
+          "value": "BY",
+          "label": {
+            "de": "Bayern"
+          }
+        },
+        {
+          "value": "BE",
+          "label": {
+            "de": "Berlin"
+          }
+        },
+        {
+          "value": "BB",
+          "label": {
+            "de": "Brandenburg"
+          }
+        },
+        {
+          "value": "HB",
+          "label": {
+            "de": "Bremen"
+          }
+        },
+        {
+          "value": "HH",
+          "label": {
+            "de": "Hamburg"
+          }
+        },
+        {
+          "value": "HE",
+          "label": {
+            "de": "Hessen"
+          }
+        },
+        {
+          "value": "MV",
+          "label": {
+            "de": "Mecklenburg-Vorpommern"
+          }
+        },
+        {
+          "value": "NI",
+          "label": {
+            "de": "Niedersachsen"
+          }
+        },
+        {
+          "value": "NW",
+          "label": {
+            "de": "Nordrhein-Westfalen"
+          }
+        },
+        {
+          "value": "RP",
+          "label": {
+            "de": "Rheinland-Pfalz"
+          }
+        },
+        {
+          "value": "SL",
+          "label": {
+            "de": "Saarland"
+          }
+        },
+        {
+          "value": "SN",
+          "label": {
+            "de": "Sachsen"
+          }
+        },
+        {
+          "value": "ST",
+          "label": {
+            "de": "Sachsen-Anhalt"
+          }
+        },
+        {
+          "value": "SH",
+          "label": {
+            "de": "Schleswig-Holstein"
+          }
+        },
+        {
+          "value": "TH",
+          "label": {
+            "de": "Thüringen"
+          }
+        }
+      ]
+    },
+    {
+      "key": "toleranz",
+      "type": "number",
+      "page": true,
+      "label": {
+        "de": "Erlaubte Abweichung in Minuten"
+      },
+      "help": {
+        "de": "Kleinere Verschiebungen gelten als richtig. Ohne Angabe 5."
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "start",
+      "title": {
+        "de": "Rechnungsprüfung"
+      },
+      "kind": "app",
+      "path": "index.html"
+    }
+  ],
+  "slots": [
+    {
+      "slot": "nav.more",
+      "page": "start",
+      "visible_to": [
+        "kasse"
+      ]
+    }
+  ],
+  "collections": {
+    "slots": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bad",
+          "becken",
+          "wochentag",
+          "von",
+          "bis",
+          "bahnen",
+          "preise",
+          "reihen",
+          "kennung"
+        ],
+        "properties": {
+          "bad": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "becken": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "rechnungsname": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "wochentag": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "von": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 5
+          },
+          "bis": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 5
+          },
+          "bahnen": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "einheit_min": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600
+          },
+          "preise": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cent"
+              ],
+              "properties": {
+                "cent": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000000
+                },
+                "ab": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          },
+          "reihen": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "event_id",
+                "titel"
+              ],
+              "properties": {
+                "event_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "titel": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "ab": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "bis": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          },
+          "ab": {
+            "type": "string",
+            "format": "date"
+          },
+          "bis_datum": {
+            "type": "string",
+            "format": "date"
+          },
+          "kennung": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "owner": "club",
+      "read": [
+        "role:kasse"
+      ],
+      "write": [
+        "role:kasse"
+      ]
+    },
+    "pruefungen": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "titel",
+          "erstellt",
+          "von",
+          "bis",
+          "summe_cent",
+          "positionen",
+          "stimmt",
+          "befunde",
+          "kennung"
+        ],
+        "properties": {
+          "titel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "erstellt": {
+            "type": "string",
+            "format": "date"
+          },
+          "von": {
+            "type": "string",
+            "format": "date"
+          },
+          "bis": {
+            "type": "string",
+            "format": "date"
+          },
+          "summe_cent": {
+            "type": "integer",
+            "minimum": -1000000000000,
+            "maximum": 1000000000000
+          },
+          "gesamt_cent": {
+            "type": "integer",
+            "minimum": -1000000000000,
+            "maximum": 1000000000000
+          },
+          "positionen": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "stimmt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "befunde": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "stufe",
+                "art",
+                "text"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "stufe": {
+                  "type": "string",
+                  "enum": [
+                    "klaeren",
+                    "hinweis"
+                  ]
+                },
+                "art": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "datum": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ort": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 900
+                },
+                "erledigt": {
+                  "type": "boolean"
+                },
+                "notiz": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              }
+            }
+          },
+          "kennung": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "owner": "club",
+      "read": [
+        "role:kasse"
+      ],
+      "write": [
+        "role:kasse"
+      ]
+    }
+  }
+}
