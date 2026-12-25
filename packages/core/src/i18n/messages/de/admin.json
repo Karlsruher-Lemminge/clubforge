@@ -624,6 +624,7 @@
       "integration_ext_delete": "Erweiterungsdaten gelöscht",
       "integration_namespace_delete": "Erweiterungsdaten einer Integration gelöscht",
       "integration_notify": "Hinweis einer Integration verschickt",
+      "integration_notify_to": "Nachricht eines Plugins an Personen oder eine Rolle verschickt",
       "member_source_enable": "Mitgliederquelle eingerichtet",
       "member_source_update": "Mitgliederquelle geändert",
       "member_source_run": "Abgleich mit der Mitgliederquelle",

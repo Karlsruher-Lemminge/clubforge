@@ -78,6 +78,7 @@ class Notice:
     mail_body: str | None = None  # eigener, längerer Text nur für die Mail („Wichtig“: der ganze Text), sonst `body`
     command_id: UUID | None = None  # Ergebnis dieses Commands: Push und Mail entfallen, wenn das Gerät es gesehen hat
     plugin_id: UUID | None = None  # Absender ist ein Plugin: Der Versand prüft die Freigabe der Person erneut
+    plugin_to: str | None = None  # `person`, `self` oder `role:<rolle>`: Der Versand prüft auch das erneut
     read: bool = False  # Glocke gleich als gelesen anlegen (Ergebnis schon auf dem Gerät gesehen)
 
 

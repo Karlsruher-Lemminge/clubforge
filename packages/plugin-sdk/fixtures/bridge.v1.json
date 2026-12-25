@@ -216,6 +216,14 @@
    }
   },
   {
+   "method": "notify.send",
+   "params": {
+    "notice": "eingereicht",
+    "target": "b-17"
+   },
+   "result": {}
+  },
+  {
    "method": "groups.list",
    "params": {},
    "result": {

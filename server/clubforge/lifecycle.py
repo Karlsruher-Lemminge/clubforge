@@ -58,7 +58,8 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "rudel_join_request", "notification", "notification_delivery", "push_subscription", "ical_token",
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
             "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
-            "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection"]
+            "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection",
+            "plugin_mute", "plugin_notice", "plugin_notice_to"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -442,6 +443,9 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     # Plugin-Seiten im System-Browser gelten eine Stunde; abgelaufene Zustimmungen fragt die App neu
     out["plugin_sessions"] = conn.execute(text("DELETE FROM plugin_session WHERE expires_at < :t"),
                                           {"t": now - timedelta(days=1)}).rowcount
+    # Grenzen der Plugin-Benachrichtigungen zählen höchstens einen Tag zurück
+    for table in ("plugin_notice", "plugin_notice_to"):
+        conn.execute(text(f"DELETE FROM {table} WHERE created_at < :t"), {"t": now - timedelta(days=2)})
     # Persönliche Keys: beendete noch 90 Tage, damit sich ein Missbrauch zuordnen lässt
     out["personal_keys"] = conn.execute(text("""DELETE FROM personal_key
                                                 WHERE least(coalesce(revoked_at, 'infinity'), expires_at) < :t"""),
@@ -634,6 +638,9 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         "freigaben": _rows(conn, """SELECT g.target AS ziel, p.slug AS plugin FROM access_grant g
                                     LEFT JOIN plugin p ON p.id = g.plugin_id
                                     WHERE g.member_id = :member_id ORDER BY 1, 2""", **m),
+        "stummgeschaltet": _rows(conn, """SELECT p.slug AS plugin, x.created_at AS seit FROM plugin_mute x
+                                          JOIN plugin p ON p.id = x.plugin_id
+                                          WHERE x.member_id = :member_id ORDER BY 1""", **m),
         "zustimmungen": _rows(conn, """SELECT p.slug AS plugin, c.scope AS recht, c.background AS im_hintergrund,
                                               c.granted_at, c.expires_at FROM plugin_consent c
                                        JOIN plugin p ON p.id = c.plugin_id

@@ -752,6 +752,9 @@
             "type": "string",
             "maxLength": 500,
             "minLength": 1
+          },
+          "responsibles": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -848,6 +851,31 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 1000000
+                },
+                "responsibles": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "person": {
+                        "type": "string",
+                        "maxLength": 36,
+                        "minLength": 36,
+                        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                        "nullable": true
+                      },
+                      "display_name": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "minLength": 0
+                      }
+                    },
+                    "required": [
+                      "person",
+                      "display_name"
+                    ]
+                  },
+                  "maxItems": 200
                 }
               },
               "required": [
@@ -939,6 +967,39 @@
         "required": [
           "members"
         ]
+      }
+    },
+    {
+      "name": "notify.send",
+      "identities": [
+        "required"
+      ],
+      "scope": null,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "notice": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        },
+        "required": [
+          "notice"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": []
       }
     },
     {
@@ -1626,6 +1687,11 @@
     },
     {
       "status": 404,
+      "problem": "notice_not_found",
+      "code": "not_found"
+    },
+    {
+      "status": 404,
       "problem": "page_not_found",
       "code": "unavailable"
     },
@@ -1671,6 +1737,11 @@
     },
     {
       "status": 422,
+      "problem": "empty_role",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
       "problem": "invalid_cursor",
       "code": "rejected"
     },
@@ -1691,6 +1762,11 @@
     },
     {
       "status": 422,
+      "problem": "invalid_target",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
       "problem": "quota_exceeded",
       "code": "quota_exceeded"
     },
@@ -1698,6 +1774,11 @@
       "status": 422,
       "problem": "unknown_person",
       "code": "rejected"
+    },
+    {
+      "status": 429,
+      "problem": "notify_limit",
+      "code": "rate_limited"
     }
   ],
   "limits": {

@@ -29,6 +29,9 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | Nummer aus der Mitgliederverwaltung | Recht `members:external_id` und Zustimmung |
 | wer zu- oder absagt | heute gar nicht: Der Dienst bekommt nur Zahlen |
 
+**Benachrichtigungen:** Einzelne Personen erreicht ein Plugin nur nach ihrer Zustimmung, eine Rolle auch ohne. Wer etwas bekommen hat, erfährt es nicht. Jede Person kann ein
+Plugin unter „Ich › Plugins“ stummschalten; auch das erfährt es nicht. Wen ein Plugin benachrichtigt hat, merkt sich clubforge zwei Tage lang, um die Grenzen zu zählen.
+
 Die Kennung ist ein **Pseudonym**, keine Anonymität: Sie bleibt gleich, und mit einem weiteren Recht oder aus dem Inhalt eines Formulars lässt sie sich oft einer Person zuordnen. Auch ohne
 Kennung kann jemand erkennbar sein, etwa an einer seltenen Rolle.
 

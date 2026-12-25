@@ -71,9 +71,18 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | --- | --- |
 | Anfragen je Token | 120 je Minute (Vorgabe) |
 | Benachrichtigungen | 6 je Stunde, davon an den Verein 2 am Tag |
+| Benachrichtigungen an einzelne Personen | 30 Personen je Stunde, 20 je Anfrage |
+| Benachrichtigungen an eine Rolle | 6 je Stunde und Rolle |
 | Zeitraum bei `GET /events` | 400 Tage |
 | Termine je Seite in der Brücke | 500 |
 | Knopfdrücke je Person und Karte | 10 je Minute |
+
+### Benachrichtigungen von einer Seite
+
+| Was | Grenze |
+| --- | --- |
+| Je Person, die die Seite benutzt | 5 je Stunde, 10 am Tag |
+| Was eine Person von einem Plugin bekommt, Seite und Dienst zusammen | 10 am Tag, weitere entfallen still |
 
 ### Webhooks
 

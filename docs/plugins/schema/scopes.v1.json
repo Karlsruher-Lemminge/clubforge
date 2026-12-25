@@ -154,13 +154,13 @@
         "en": "Notify individual people"
       },
       "allows": {
-        "de": "Glocke und Push an Personen, die das Plugin nutzen; eigenes Kontingent, je Person abschaltbar.",
-        "en": "In-app notice and push to people using the plugin; separate quota, can be turned off per person."
+        "de": "Glocke und Push an Personen, die dem Plugin zugestimmt haben, oder an die Person, die es gerade benutzt; eigenes Kontingent, je Person abschaltbar.",
+        "en": "In-app notice and push to people who agreed to the plugin, or to the person using it; separate quota, can be turned off per person."
       },
       "requires": [],
       "excludes": [],
       "identity": true,
-      "service": true,
+      "service": false,
       "module": null,
       "groups": false,
       "warning": null,
@@ -180,7 +180,7 @@
       "requires": [],
       "excludes": [],
       "identity": false,
-      "service": true,
+      "service": false,
       "module": null,
       "groups": false,
       "warning": null,

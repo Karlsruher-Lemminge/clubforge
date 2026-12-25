@@ -59,7 +59,7 @@ Was davon in welcher App ankommt:
   `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
 - **Plugin-Seiten für Menschen ohne Konto** im Verein.
-- **Handeln im Namen einer Person**, eigene Termine und Neuigkeiten, Chat, Statistik, Benachrichtigung einzelner Personen oder Rollen.
+- **Handeln im Namen einer Person**, eigene Termine und Neuigkeiten, Chat, Statistik.
 - **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:
@@ -68,8 +68,6 @@ Rechte ohne Funktion:
 | Recht | Vorgesehen für |
 | --- | --- |
 | `commitments:read` | Lesen, wer zu- oder abgesagt hat |
-| `notify:member` | Einzelne Personen benachrichtigen |
-| `notify:roles` | Rollen des Plugins benachrichtigen |
 | `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |

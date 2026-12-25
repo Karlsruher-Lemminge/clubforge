@@ -7,13 +7,13 @@ import ast
 import re
 from pathlib import Path
 
-from .. import integrations, webhooks
+from .. import integrations, notify_recipients, webhooks
 from ..terms import Group, fmt
-from . import admin, anonymous, bridge, manifest, package, record_schema, records, scopes, tokens
+from . import admin, anonymous, bridge, manifest, notices, package, record_schema, records, scopes, tokens
 
 # Im Manifest erlaubt, aber ohne Endpunkt dahinter. `test_plugin_reference.py` schlägt an, sobald eines geprüft wird
 UNWIRED_SCOPES = frozenset({
-    "commitments:read", "notify:member", "notify:roles", "events:write", "news:write", "chat:write", "chat:mentions",
+    "commitments:read", "events:write", "news:write", "chat:write", "chat:mentions",
     "stats:read", "stats:pseudonymous", *(f"act:{c}" for c in scopes.ACT_COMMANDS)})
 
 # Felder in `data` eines Webhooks an ein Plugin
@@ -36,16 +36,17 @@ _HERE = Path(__file__).parent
 GROUP = Group("Gruppe", "Gruppen", "f")  # nicht der Begriff der Instanz, auf der erzeugt wird
 # Wer die Antwort bekommt → wo die Fehler entstehen
 _SURFACES = {
-    "seite": ("bridge.py", "records.py", "session.py", "registry.py", "consent.py", "tokens.py", "../conduct.py"),
-    "dienst": ("../integrations.py", "records.py", "registry.py"),
+    "seite": ("bridge.py", "records.py", "session.py", "registry.py", "consent.py", "tokens.py", "notices.py",
+              "../conduct.py"),
+    "dienst": ("../integrations.py", "records.py", "registry.py", "notices.py"),
     "verwaltung": ("admin.py",),
 }
 # `records.py` und `registry.py` bedienen Seiten, App und Dienst; das hier bekommt ein Dienst nie, weil niemand handelt
 _NOT_SERVICE = {"plugin_forbidden", "consent_required", "identity_none", "no_subject", "online_only", "blocked_word",
-                "record_key_used"}
+                "record_key_used", "notice_not_found", "invalid_target"}
 # Diese gehören zur App, zum Übergang aus der App und zur öffentlichen Seite; über die Brücke kommen sie nicht vor
-_NOT_PAGE = {"access_required", "app_required", "invalid_session", "invalid_scope", "online_only"}
-_ONLY_PERSON = ("Eine Plugin-Seite", "Über Seiten", "Deine Einträge", "Du hast")
+_NOT_PAGE = {"access_required", "app_required", "invalid_session", "invalid_scope", "online_only", "invalid_role"}
+_ONLY_PERSON = ("Eine Plugin-Seite", "Über Seiten", "Deine Einträge", "Du hast", "Das darfst")
 
 
 def _text(node: ast.expr) -> str | None:
@@ -121,7 +122,7 @@ def _span(seconds: float) -> str:
 
 
 def limits() -> dict[str, list[list[str]]]:
-    i, r, s, w, p = integrations, records, record_schema, webhooks, package
+    i, r, s, w, p, n = integrations, records, record_schema, webhooks, package, notices
     # die Vorgabe, nicht was auf dieser Instanz eingestellt ist
     rate = re.search(r'"CF_INTEGRATION_RATE_LIMIT", "(\d+)"', (_HERE / "../config.py").read_text(encoding="utf-8"))[1]
     return {
@@ -161,8 +162,15 @@ def limits() -> dict[str, list[list[str]]]:
             ["Anfragen je Token", f"{rate} je Minute (Vorgabe)"],
             ["Benachrichtigungen",
              f"{i.NOTIFY_PER_HOUR} je Stunde, davon an den Verein {i.NOTIFY_CLUB_PER_DAY} am Tag"],
+            ["Benachrichtigungen an einzelne Personen", f"{n.PERSONS_PER_HOUR} Personen je Stunde, {n.MAX_PERSONS} je "
+             "Anfrage"],
+            ["Benachrichtigungen an eine Rolle", f"{n.ROLE_PER_HOUR} je Stunde und Rolle"],
             ["Zeitraum bei `GET /events`", "400 Tage"], ["Termine je Seite in der Brücke", str(bridge.EVENTS_LIMIT)],
             ["Knopfdrücke je Person und Karte", f"{i.ACTION_PER_MINUTE} je Minute"]],
+        "Benachrichtigungen von einer Seite": [
+            ["Je Person, die die Seite benutzt", f"{n.PAGE_PER_HOUR} je Stunde, {n.PAGE_PER_DAY} am Tag"],
+            ["Was eine Person von einem Plugin bekommt, Seite und Dienst zusammen",
+             f"{notify_recipients.PLUGIN_PER_PERSON} am Tag, weitere entfallen still"]],
         "Webhooks": [
             ["Zeit für eine Zustellung, alles zusammen", _span(w.TOTAL)],
             ["Versuche", str(w.MAX_ATTEMPTS)],

@@ -308,6 +308,18 @@ class Service(_Strict):
         description="nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei")
 
 
+class NoticeTemplate(_Strict):
+    """Benachrichtigung, die eine Seite des Plugins auslösen darf (`notify.send`). Der Text steht fest, damit niemand
+    über ein Plugin beliebige Nachrichten verschickt."""
+
+    id: Id
+    to: Annotated[str, StringConstraints(pattern=r"^(self|role:[a-z][a-z0-9_-]{0,39})$")] = Field(
+        description="`self`: die Person selbst; `role:<rolle>`: alle mit dieser Rolle des Plugins")
+    title: Text
+    body: LongText | None = None
+    page: Id | None = Field(default=None, description="diese Seite des Plugins öffnet sich beim Antippen")
+
+
 # ---------------------------------------------------------------- Manifest
 
 
@@ -334,6 +346,9 @@ class Manifest(_Strict):
     blocks: list[Block] = Field(default_factory=list, max_length=40)
     pages: list[Page] = Field(default_factory=list, max_length=20)
     slots: list[Slot] = Field(default_factory=list, max_length=40)
+    notices: list[NoticeTemplate] = Field(
+        default_factory=list, max_length=20,
+        description="Benachrichtigungen, die eine Seite auslösen darf; braucht `notify:member` oder `notify:roles`")
     stats: Stats | None = None
     connect_hosts: Annotated[list[Host], AfterValidator(_unique)] = Field(
         default_factory=list, max_length=10,
@@ -354,6 +369,10 @@ class Manifest(_Strict):
         return self
 
 
+# Empfänger einer Vorlage → Recht
+NOTIFY = {"self": "notify:member", "role": "notify:roles"}
+
+
 def _cross(m: Manifest) -> list[Issue]:
     out: list[Issue] = []
 
@@ -365,7 +384,8 @@ def _cross(m: Manifest) -> list[Issue]:
     anonymous = m.identity == "none"
 
     for part, ids in (("settings", [s.key for s in m.settings]), ("roles", [r.id for r in m.roles]),
-                      ("blocks", [b.id for b in m.blocks]), ("pages", [p.id for p in m.pages])):
+                      ("blocks", [b.id for b in m.blocks]), ("pages", [p.id for p in m.pages]),
+                      ("notices", [n.id for n in m.notices])):
         if len(set(ids)) != len(ids):
             bad(f"/{part}", "Eine ID kommt mehrfach vor")
     for i, s in enumerate(m.settings):
@@ -395,6 +415,8 @@ def _cross(m: Manifest) -> list[Issue]:
                     bad(path, "Ohne Identität ist dieses Recht nicht möglich")
                 if scope.service and m.service is None:
                     bad(path, "Dieses Recht kann nur ein Dienst nutzen")
+                if key in NOTIFY.values() and m.service is None and not m.notices:
+                    bad(path, "Dieses Recht braucht einen Dienst oder eine Vorlage unter notices")
                 if not set(scope.requires) <= wanted:
                     bad(path, "Dieses Recht wirkt nur zusammen mit einem weiteren")
                 if wanted & set(scope.excludes):
@@ -409,6 +431,20 @@ def _cross(m: Manifest) -> list[Issue]:
     for i, r in enumerate(m.stats.visible_to if m.stats else []):
         if r not in roles:
             bad(f"/stats/visible_to/{i}", "Diese Rolle gibt es im Manifest nicht")
+
+    # Vorlagen für Benachrichtigungen
+    if m.notices and anonymous:
+        bad("/notices", "Ohne Identität kann eine Seite niemanden benachrichtigen")
+    if m.notices and not m.has_package:
+        bad("/notices", "notices gilt nur für ein Web-Paket")
+    for i, n in enumerate(m.notices):
+        kind, _, role = n.to.partition(":")
+        if role and role not in roles - {CLUB_ADMIN}:
+            bad(f"/notices/{i}/to", "Diese Rolle gibt es im Manifest nicht")
+        if NOTIFY[kind] not in wanted:
+            bad(f"/notices/{i}/to", "Dafür fehlt das Recht")
+        if n.page is not None and not any(p.id == n.page and p.kind == "app" for p in m.pages):
+            bad(f"/notices/{i}/page", "Diese Seite gibt es im Manifest nicht")
 
     # Dienst und Ereignisse
     if m.service is not None and m.service.mode == "proxied" and m.service.url is not None:

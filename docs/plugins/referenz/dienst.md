@@ -138,12 +138,38 @@ Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur f�
 | `title` | ja | höchstens 80 Zeichen |
 | `body` | nein | höchstens 300 Zeichen |
 | `url` | nein | Pfad in der App, beginnt mit `/` |
-| `audience` | ja | `club` oder `rudel` |
+| `audience` | statt `to` | `club` oder `rudel` |
 | `rudel_ids` | genau bei `rudel` | 1 bis 20 nicht private Gruppen |
 
 Antwort `202` mit `id`; `200` mit `duplicate: true`, wenn derselbe Text in der letzten Stunde schon hinausging. Ist das [Kontingent](grenzwerte.md#dienst) verbraucht, kommt `429 notify_limit` mit `Retry-After`.
 
 Nur Personen, die das Plugin nutzen dürfen, bekommen sie. Die Beschränkung auf Gruppen gilt hier **nicht**: Mit `notify:send` erreicht das Plugin alle nicht privaten Gruppen.
+
+### An Personen oder eine Rolle
+
+Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
+
+```json
+{ "title": "Beleg erstattet", "url": "/erweiterung/beispiel/start?ziel=b-17", "to": { "persons": ["01990000-0000-7000-8000-00000000000c"] } }
+```
+
+```json
+{ "title": "Drei Belege warten", "url": "/erweiterung/beispiel/pruefen", "to": { "role": "kasse" } }
+```
+
+| `to` | Recht | Wer |
+|---|---|---|
+| `persons` | `notify:member` | 1 bis 20 Kennungen. Jede Person muss zugestimmt haben und das Plugin nutzen dürfen. Trifft das auf eine nicht zu, kommt `422 unknown_person`, und niemand bekommt etwas |
+| `role` | `notify:roles` | Alle mit dieser Rolle des Plugins. Du erfährst nicht, wer und wie viele; hat sie niemand, kommt `422 empty_role` |
+
+- Eine Kennung aus einem Formular oder Knopf ohne Zustimmung reicht hier nicht.
+- `202` heißt angenommen, nicht zugestellt: Wer das Plugin [stummgeschaltet](../datenschutz.md) hat, bekommt nichts. Das erfährst du nicht.
+- Die [Grenzen](grenzwerte.md#dienst) zählen getrennt von `notify:send`.
+- clubforge prüft deinen Text nicht. Schreib nichts Vertrauliches hinein: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+## Verantwortliche eines Termins
+
+`GET /events` nennt sie unter `responsibles`, aber nur mit `members:read`; sonst ist das Feld `null`. `id` ist die Mitglieds-ID wie in `GET /members`, `person` die Kennung für dein Plugin und `null`, solange die Person nicht zugestimmt hat. App-gesperrte Personen fehlen.
 
 ## Plugin-Token prüfen
 

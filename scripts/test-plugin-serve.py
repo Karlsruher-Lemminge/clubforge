@@ -270,6 +270,39 @@ class Verein(unittest.TestCase):
         club = self.club(slots=[{"slot": "nav.more", "page": "start", "visible_to": ["kasse"]}])
         self.assertEqual([len(club.pages(p)) for p in ("ada", "mia", "otto")], [0, 1, 0])
 
+    def test_benachrichtigen(self):
+        club = self.club(scopes=["notify:member", "notify:roles"], roles=[{"id": "kasse", "label": {"de": "Kasse"}}],
+                         notices=[{"id": "neu", "to": "role:kasse", "title": {"de": "Neu"}, "page": "start"},
+                                  {"id": "ich", "to": "self", "title": {"de": "Fehlt noch"}}])
+        self.assertEqual(self.call(club, "otto", "notify.send", notice="neu", target="b-1"), {})
+        self.assertIn("Neu“ an Mia Beispiel", club.hint)
+        self.call(club, "otto", "notify.send", notice="neu", target="b-1")
+        self.assertIn("schon verschickt", club.hint)
+        self.call(club, "mia", "notify.send", notice="neu")
+        self.assertIn("niemanden außer dir", club.hint)
+        self.fails("not_found", club, "mia", "notify.send", notice="fehlt")
+        self.fails("rejected", club, "mia", "notify.send", "invalid_target", notice="ich", target="x")
+        self.fails("invalid_params", club, "mia", "notify.send", notice="neu", text="Eigener Text")
+        for i in range(4):
+            self.call(club, "otto", "notify.send", notice="neu", target=f"c-{i}")
+        self.fails("rate_limited", club, "otto", "notify.send", notice="ich")
+        club.roles["mia"] = set()
+        self.fails("rejected", club, "mia", "notify.send", "empty_role", notice="neu")
+        club.m["scopes"] = ["notify:member"]
+        self.fails("missing_scope", club, "mia", "notify.send", notice="neu")
+
+    def test_verantwortliche_nur_mit_zustimmung(self):
+        club = self.club(scopes=["events:read", "members:read"])
+        start = nachbau.datetime.now(nachbau.timezone.utc)
+        wide = {"from": nachbau.iso(start - nachbau.timedelta(30)), "to": nachbau.iso(start + nachbau.timedelta(60))}
+        self.assertNotIn("responsibles", self.call(club, "mia", "events.list", **wide)["occurrences"][0])
+        self.fails("consent_required", club, "mia", "events.list", **wide, responsibles=True)
+        club.consent["mia"] = True
+        rows = self.call(club, "mia", "events.list", **wide, responsibles=True)["occurrences"]
+        self.assertIsNone(result_problem(club.methods["events.list"]["result"], {"occurrences": rows, "next_cursor": None}))
+        who = {r["person"] is None for e in rows for r in e["responsibles"]}
+        self.assertEqual(who, {True, False})  # nur Mia hat zugestimmt
+
     def test_antworten_passen_zum_protokoll(self):
         club = self.club(scopes=["events:read", "members:read", "groups:read"],
                          collections={"c": collection("club", ["viewers"], ["author"])})

@@ -536,5 +536,16 @@
   "Dieser Zugang ist abgelaufen": "This access has expired",
   "Diese Verbindung wurde getrennt": "This connection was ended",
   "Diese Verbindung gibt es nicht": "This connection does not exist",
-  "Der Verein lässt diesen Assistenten nicht mehr zu. Wende dich an die Vereins-Admins.": "The club no longer allows this assistant. Contact the club admins."
+  "Der Verein lässt diesen Assistenten nicht mehr zu. Wende dich an die Vereins-Admins.": "The club no longer allows this assistant. Contact the club admins.",
+  "Diese Rolle hat das Plugin nicht": "The plugin has no such role",
+  "Diese Rolle hat gerade niemand": "Nobody has this role at the moment",
+  "Diese Vorlage gibt es im Plugin nicht": "The plugin has no such notice template",
+  "Ein Ziel braucht eine Vorlage mit page": "A target needs a template with page",
+  "Von hier gingen gerade schon viele Benachrichtigungen hinaus": "Many notifications have just been sent from here",
+  "genau eins von audience und to": "exactly one of audience and to",
+  "genau eins von persons und role": "exactly one of persons and role",
+  "url zeigt nicht auf eine Seite der App": "url does not point to a page of the app",
+  "Dieses Recht braucht einen Dienst oder eine Vorlage unter notices": "This scope needs a service or a template under notices",
+  "Ohne Identität kann eine Seite niemanden benachrichtigen": "Without identity a page cannot notify anyone",
+  "notices gilt nur für ein Web-Paket": "notices only applies to a web package"
 }

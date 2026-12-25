@@ -121,6 +121,8 @@ API_MAY_EXECUTE = {
     "cf_plugin_may(uuid,text,text,text,uuid,uuid)", "cf_plugin_own_record(uuid,uuid)", "cf_plugin_owners(uuid,text)",
     "cf_plugin_roles(uuid)", "cf_plugin_service_owner(uuid,text,uuid)", "cf_plugin_unnamed(uuid)",
     "cf_plugin_subjects(uuid,uuid[],uuid[])", "cf_plugin_usage(uuid,boolean,text,text,uuid,uuid)",
+    "cf_plugin_notices(uuid)", "cf_plugin_notice_add(uuid,uuid,text,text,integer)", "cf_plugin_role_filled(uuid,text)",
+    "cf_integration_occurrence_details(timestamp with time zone,timestamp with time zone)",  # 0066
     # Freigabe (0055)
     "cf_may_use(text,uuid,uuid)",
     # Persönliche Keys (0057)

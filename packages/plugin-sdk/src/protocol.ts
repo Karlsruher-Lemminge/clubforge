@@ -86,6 +86,7 @@ const record = s.object({
   created_at: iso,
   updated_at: iso,
 });
+const someone = s.object({ person: s.nullable(uuid), display_name: s.string(200) });
 const occurrence = s.object({
   id: uuid,
   event_id: uuid,
@@ -101,6 +102,8 @@ const occurrence = s.object({
   going: s.integer(0, 1_000_000),
   maybe: s.integer(0, 1_000_000),
   waitlist: s.integer(0, 1_000_000),
+}, {
+  responsibles: s.array(someone, 200),
 });
 /**
  * Statistik ohne Personen. Ein Wert aus weniger als fünf Personen ist `null` und fehlt auch in jeder größeren Zahl
@@ -237,16 +240,22 @@ export const METHODS = {
   // `record_key_used`: mit anderem Inhalt schon benutzt. Ältere clubforge kennen `key` nicht und melden `invalid_params`
   'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, key: s.string(64, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }), version: s.integer(1, 2_147_483_647) }), record),
   'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
-  'events.list': method(s.object({ from: iso, to: iso }, { cursor }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
+  // Mit `responsibles: true` auch die Verantwortlichen, dann wie `members.search`: Recht `members:read` und Zustimmung der
+  // fragenden Person
+  'events.list': method(s.object({ from: iso, to: iso }, { cursor, responsibles: s.boolean() }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
     scope: 'events:read',
   }),
   // Nur, wenn die fragende Person selbst zugestimmt hat, sonst `consent_required`: vorher `identity.token` aufrufen. Der Name
   // steht immer da, denn `members:read` erteilt der Admin; `person` ist `null` ohne Zustimmung der gefundenen Person
   'members.search': method(
     s.object({ query: s.string(100, { min: 2 }) }, { limit: s.integer(1, 50) }),
-    s.object({ members: s.array(s.object({ person: s.nullable(uuid), display_name: s.string(200) }), 50) }),
+    s.object({ members: s.array(someone, 50) }),
     { scope: 'members:read' },
   ),
+  // Verschickt eine Vorlage aus `notices` im Manifest, nie eigenen Text; `target` landet in `?ziel=` ihrer Seite. Braucht
+  // `notify:member` (Vorlage an `self`) oder `notify:roles`. Wer etwas bekommt, erfährt die Seite nicht. Dieselbe Vorlage mit
+  // demselben Ziel geht binnen einer Stunde nur einmal hinaus; `rejected` mit `empty_role`: Die Rolle hat gerade niemand
+  'notify.send': method(s.object({ notice: slug }, { target: s.string(100, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }) }), none),
   'groups.list': method(none, s.object({ groups: s.array(s.object({ id: uuid, name: s.string(200) }), 1000) }), { scope: 'groups:read' }),
   // Fehlt im Entwurf § 7.2, ohne sie kommt ein Plugin ohne Dienst nicht an die Statistik (ADR 0004)
   'stats.series': method(

@@ -36,6 +36,9 @@ export interface MyPlugin {
   /** Wozu die Person zustimmen kann; leer, wenn das Plugin abgeschaltet ist */
   possible: string[];
   grants: PluginGrant[];
+  /** Kann Personen oder Rollen benachrichtigen; ein älterer Server nennt beides nicht */
+  notifies?: boolean;
+  muted?: boolean;
 }
 
 /** Server: `consent.SERVICE_ONLY`; gilt immer auch ohne offene Seite */

@@ -62,7 +62,14 @@ NOTES = {
     "records": "Einträge, nach Typ und Schlüssel geordnet",
     "next_cursor": "Es fehlen Einträge: damit als `cursor` weiterblättern; sonst `null`",
     "NotifyIn.title": "Überschrift", "NotifyIn.body": "Text", "NotifyIn.url": "Pfad in der App, der sich öffnet",
-    "NotifyIn.audience": "Ganzer Verein oder Gruppen", "NotifyIn.rudel_ids": "Gruppen, genau bei `audience: rudel`",
+    "NotifyIn.audience": "Ganzer Verein oder Gruppen; genau eins von `audience` und `to`",
+    "NotifyIn.to": "Nur für Plugins: [Personen oder eine Rolle]"
+                   "(../plugins/referenz/dienst.md#an-personen-oder-eine-rolle)",
+    "NotifyTo.persons": "Kennungen, nur mit Zustimmung", "NotifyTo.role": "Rolle des Plugins",
+    "ResponsibleOut.id": "Mitglieds-ID", "ResponsibleOut.person": "Kennung beim Plugin, nur mit Zustimmung",
+    "OccurrenceOut.cancel_reason": "Grund der Absage",
+    "OccurrenceOut.responsibles": "Verantwortliche des Termins und seiner Reihe; `null` ohne das Recht `members:read`",
+    "NotifyIn.rudel_ids": "Gruppen, genau bei `audience: rudel`",
     # Anzeige-Bausteine
     "v": "Version des Schemas", "metrics": "Kennzahlen, groß dargestellt", "items": "Kurze Liste",
     "link": "Link unter dem Baustein", "button": "Knopf, siehe unten", "order": "Reihenfolge, kleinere zuerst",

@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 250.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 260.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -69,7 +69,7 @@ Was davon in welcher App ankommt:
   `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
 - **Plugin-Seiten für Menschen ohne Konto** im Verein.
-- **Handeln im Namen einer Person**, eigene Termine und Neuigkeiten, Chat, Statistik, Benachrichtigung einzelner Personen oder Rollen.
+- **Handeln im Namen einer Person**, eigene Termine und Neuigkeiten, Chat, Statistik.
 - **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:
@@ -77,8 +77,6 @@ Rechte ohne Funktion:
 | Recht | Vorgesehen für |
 | --- | --- |
 | `commitments:read` | Lesen, wer zu- oder abgesagt hat |
-| `notify:member` | Einzelne Personen benachrichtigen |
-| `notify:roles` | Rollen des Plugins benachrichtigen |
 | `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
@@ -1267,8 +1265,9 @@ Datei: docs/plugins/rezepte/benachrichtigung-senden.md
 
 **Ergebnis:** Mitglieder bekommen eine Mitteilung unter der Glocke und als Push, mit dem Namen des Plugins als Absender.
 
-Das kann nur ein Dienst oder ein Skript mit dem Token des Plugins. Empfänger sind der ganze Verein oder ganze Gruppen. An einzelne Personen
-oder Rollen geht es noch nicht: Die Rechte `notify:member` und `notify:roles` gibt es zwar schon, es steckt aber noch nichts dahinter.
+Dieses Rezept schickt sie aus einem Dienst oder Skript mit dem Token des Plugins, an den ganzen Verein oder an ganze Gruppen. An einzelne
+Personen oder eine Rolle geht es mit [`to`](referenz/dienst.md#an-personen-oder-eine-rolle), aus einer Seite ohne Dienst mit
+[`notify.send`](referenz/bruecke.md#notifysend) und festem Text.
 
 **Grundlage:** [Vorlage `dienst`](../../plugins/vorlagen/dienst). Du brauchst daraus `clubforge_api.py` und `ed25519.py`.
 
@@ -1333,7 +1332,7 @@ python3 melden.py "Halle 2 gesperrt" "Das Training heute fällt aus." "Schwimmen
 - Derselbe Text binnen einer Stunde geht nur einmal hinaus. Die Antwort enthält dann `"duplicate": true`.
 - **Geht es um einen Termin?** Steht in `rudel_ids` etwas, sag es nur diesen Gruppen. An den ganzen Verein erfahren sonst Leute davon, die den Termin in
   der App nicht sehen ([warum](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
-- Jede Person kann Mitteilungen in ihren Einstellungen abschalten. Verlass dich bei Wichtigem nicht allein darauf.
+- Jede Person kann Mitteilungen in ihren Einstellungen abschalten, auch für ein einzelnes Plugin. Verlass dich bei Wichtigem nicht allein darauf.
 
 ---
 
@@ -2904,6 +2903,7 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`records.delete`](#recordsdelete) | – | nein | nein |
 | [`events.list`](#eventslist) | `events:read` | nein | nein |
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
+| [`notify.send`](#notifysend) | – | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
 | [`ui.toast`](#uitoast) | – | ja | nein |
 | [`ui.resize`](#uiresize) | – | ja | nein |
@@ -3196,6 +3196,7 @@ Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 | `from` | ja | Zeitpunkt mit Zeitzone | Beginn, eingeschlossen |
 | `to` | ja | Zeitpunkt mit Zeitzone | Ende, ausgeschlossen; höchstens 400 Tage nach `from` |
 | `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
+| `responsibles` | nein | `true` \| `false` | `true`: auch die Verantwortlichen; braucht `members:read` und die Zustimmung der Person |
 
 **Ergebnis**:
 
@@ -3216,6 +3217,9 @@ Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 | `occurrences[].going` | ja | Ganzzahl, höchstens 1.000.000 | Zusagen |
 | `occurrences[].maybe` | ja | Ganzzahl, höchstens 1.000.000 | Antworten „vielleicht“ |
 | `occurrences[].waitlist` | ja | Ganzzahl, höchstens 1.000.000 | Personen auf der Warteliste |
+| `occurrences[].responsibles` | nein | Liste, höchstens 200 | Verantwortliche des Termins oder seiner Serie, nur auf Wunsch |
+| `occurrences[].responsibles[].person` | ja | UUID oder `null` | Kennung; `null`, solange die gefundene Person nicht zugestimmt hat |
+| `occurrences[].responsibles[].display_name` | ja | Text, höchstens 200 Zeichen | Anzeigename |
 | `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
 
 `end_at` ist immer ausgeschlossen. Ein ganztägiger Termin (`all_day`), der um 0 Uhr beginnt, endet um 0 Uhr des Folgetags. Der letzte Tag ist deshalb der Tag eine Sekunde vor `end_at`, gerechnet in der Zeitzone des Vereins (`Europe/Berlin`):
@@ -3228,7 +3232,9 @@ const lastDay = (o) => day(Math.max(Date.parse(o.start_at), Date.parse(o.end_at)
 
 Verlass dich nicht auf Mitternacht: clubforge erzwingt sie bei ganztägigen Terminen nicht. Zeige dort nur Tage an, keine Uhrzeiten.
 
-Besondere Fehler: `missing_scope`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
+**Verantwortliche** kommen nur mit `responsibles: true`. Dann gilt dasselbe wie bei [`members.search`](#memberssearch): Das Plugin braucht `members:read`, und die Person, die die Seite benutzt, muss zugestimmt haben. Der Name steht immer da, die Kennung nur bei Verantwortlichen, die selbst zugestimmt haben.
+
+Besondere Fehler: `missing_scope`; `consent_required` nur mit `responsibles`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
 
 ```js
 const from = new Date();
@@ -3290,6 +3296,41 @@ Besondere Fehler: `missing_scope`.
 const { groups } = await bridge.call('groups.list', {});
 console.log(groups.map((g) => g.name));
 ```
+
+## `notify.send`
+
+Verschickt eine Benachrichtigung, deren Text im Manifest steht. Glocke und Push nennen dein Plugin als Absender.
+
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `notice` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` einer Vorlage aus `notices` |
+| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Landet als `?ziel=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat |
+
+**Ergebnis**: `{}`.
+
+```json
+"scopes": ["notify:roles"],
+"roles": [{ "id": "kasse", "label": { "de": "Kasse" } }],
+"notices": [
+  { "id": "eingereicht", "to": "role:kasse", "title": { "de": "Neuer Beleg" }, "page": "pruefen" }
+]
+```
+
+```js
+await bridge.call('notify.send', { notice: 'eingereicht', target: record.id });
+```
+
+- **Eigenen Text kann die Seite nicht mitgeben.** Sonst könnte jedes Mitglied über dein Plugin beliebige Nachrichten verschicken. Was wechselt, gehört auf die Seite, die sich öffnet: `target` kommt dort als [`context.target`](#contextget) an.
+- **Recht:** `notify:member` für Vorlagen an `self`, `notify:roles` für Vorlagen an eine Rolle. Eine Zustimmung der Person ist nicht nötig.
+- **Wer etwas bekommt, erfährt die Seite nicht.** Bei einer Rolle bekommt die Person, die die Seite benutzt, selbst nichts, auch wenn sie die Rolle hat.
+- **Wiederholen ist gefahrlos:** Dieselbe Vorlage mit demselben `target` geht binnen einer Stunde nur einmal hinaus, die Antwort ist trotzdem `{}`.
+- Schreib nichts Vertrauliches in `title` und `body`: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+Besondere Fehler: `not_found`, wenn es die Vorlage nicht gibt; `missing_scope`; `rate_limited` über den [Grenzen](referenz/grenzwerte.md#benachrichtigungen-von-einer-seite); `rejected` mit `empty_role`, wenn niemand die Rolle hat, und mit `invalid_target`, wenn die Vorlage kein `page` hat.
 
 ## `ui.toast`
 
@@ -3530,12 +3571,38 @@ Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur f�
 | `title` | ja | höchstens 80 Zeichen |
 | `body` | nein | höchstens 300 Zeichen |
 | `url` | nein | Pfad in der App, beginnt mit `/` |
-| `audience` | ja | `club` oder `rudel` |
+| `audience` | statt `to` | `club` oder `rudel` |
 | `rudel_ids` | genau bei `rudel` | 1 bis 20 nicht private Gruppen |
 
 Antwort `202` mit `id`; `200` mit `duplicate: true`, wenn derselbe Text in der letzten Stunde schon hinausging. Ist das [Kontingent](referenz/grenzwerte.md#dienst) verbraucht, kommt `429 notify_limit` mit `Retry-After`.
 
 Nur Personen, die das Plugin nutzen dürfen, bekommen sie. Die Beschränkung auf Gruppen gilt hier **nicht**: Mit `notify:send` erreicht das Plugin alle nicht privaten Gruppen.
+
+### An Personen oder eine Rolle
+
+Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
+
+```json
+{ "title": "Beleg erstattet", "url": "/erweiterung/beispiel/start?ziel=b-17", "to": { "persons": ["01990000-0000-7000-8000-00000000000c"] } }
+```
+
+```json
+{ "title": "Drei Belege warten", "url": "/erweiterung/beispiel/pruefen", "to": { "role": "kasse" } }
+```
+
+| `to` | Recht | Wer |
+|---|---|---|
+| `persons` | `notify:member` | 1 bis 20 Kennungen. Jede Person muss zugestimmt haben und das Plugin nutzen dürfen. Trifft das auf eine nicht zu, kommt `422 unknown_person`, und niemand bekommt etwas |
+| `role` | `notify:roles` | Alle mit dieser Rolle des Plugins. Du erfährst nicht, wer und wie viele; hat sie niemand, kommt `422 empty_role` |
+
+- Eine Kennung aus einem Formular oder Knopf ohne Zustimmung reicht hier nicht.
+- `202` heißt angenommen, nicht zugestellt: Wer das Plugin [stummgeschaltet](datenschutz.md) hat, bekommt nichts. Das erfährst du nicht.
+- Die [Grenzen](referenz/grenzwerte.md#dienst) zählen getrennt von `notify:send`.
+- clubforge prüft deinen Text nicht. Schreib nichts Vertrauliches hinein: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+## Verantwortliche eines Termins
+
+`GET /events` nennt sie unter `responsibles`, aber nur mit `members:read`; sonst ist das Feld `null`. `id` ist die Mitglieds-ID wie in `GET /members`, `person` die Kennung für dein Plugin und `null`, solange die Person nicht zugestimmt hat. App-gesperrte Personen fehlen.
 
 ## Plugin-Token prüfen
 
@@ -3649,13 +3716,14 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | Code des Servers | Status | Bei der Seite kommt an | Anlass |
 | --- | --- | --- | --- |
 | `consent_required` | 403 | `consent_required` | „Dafür fehlt noch deine Zustimmung“ |
-| `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“ |
+| `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“, „Das darfst du hier nicht“ |
 | `missing_scope` | 403 | `missing_scope` | „Dem Plugin fehlt das Recht …“ |
 | `muted` | 403 | `rejected` mit `details.problem` | „In dieser Gruppe hast du bis … eine Schreibsperre oder Im Verein hast du bis … eine Schreibsperre“ |
 | `plugin_forbidden` | 403 | `forbidden` | „Dieses Plugin ist für dich nicht freigegeben“ |
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
 | `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“ |
+| `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
 | `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | `identity_none` | 409 | `identity_none` | „Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt“ |
@@ -3665,12 +3733,15 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
+| `empty_role` | 422 | `rejected` mit `details.problem` | „Diese Rolle hat gerade niemand“ |
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
+| `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
 | `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](referenz/grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
+| `notify_limit` | 429 | `rate_limited` | – |
 
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
 
@@ -3696,11 +3767,13 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
+| 422 | `empty_role` | „Diese Rolle hat gerade niemand“ |
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
 | 422 | `invalid_input` | – |
 | 422 | `invalid_owner` | „Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt“, „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“ |
 | 422 | `invalid_record` | „Der Datensatz ist kein gültiges JSON“, „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Der Baustein passt nicht zu seinem Schema“, „Namespace, Typ oder Schlüssel ungültig“, „Die Daten sind zu groß“, „Der Datensatz passt nicht zur Sammlung“ |
+| 422 | `invalid_role` | „Diese Rolle hat das Plugin nicht“ |
 | 422 | `invalid_rudel` | „Gruppe unbekannt oder für dieses Dienstkonto nicht erlaubt“ |
 | 422 | `namespace_full` | „Höchstens … Zeilen und … MB je Namespace“ |
 | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |
@@ -3849,9 +3922,18 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | --- | --- |
 | Anfragen je Token | 120 je Minute (Vorgabe) |
 | Benachrichtigungen | 6 je Stunde, davon an den Verein 2 am Tag |
+| Benachrichtigungen an einzelne Personen | 30 Personen je Stunde, 20 je Anfrage |
+| Benachrichtigungen an eine Rolle | 6 je Stunde und Rolle |
 | Zeitraum bei `GET /events` | 400 Tage |
 | Termine je Seite in der Brücke | 500 |
 | Knopfdrücke je Person und Karte | 10 je Minute |
+
+### Benachrichtigungen von einer Seite
+
+| Was | Grenze |
+| --- | --- |
+| Je Person, die die Seite benutzt | 5 je Stunde, 10 am Tag |
+| Was eine Person von einem Plugin bekommt, Seite und Dienst zusammen | 10 am Tag, weitere entfallen still |
 
 ### Webhooks
 
@@ -3931,6 +4013,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `blocks` | nein | Liste aus [FormBlock](referenz/stellen-und-bloecke.md#formular-uiform) oder [TableBlock](referenz/stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt sie noch nicht an |
 | `pages` | nein | Liste aus [AppPage](referenz/manifest.md#apppage) oder [BlocksPage](referenz/manifest.md#blockspage) oder [ExternalPage](referenz/manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
 | `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und Blöcke in der App erscheinen sollen; noch nicht verfügbar: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
+| `notices` | nein | Liste aus [NoticeTemplate](referenz/manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](referenz/bruecke.md#notifysend) auslösen darf |
 | `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](referenz/manifest.md#service) | Eigener Dienst: [Dienst](referenz/dienst.md) |
@@ -4066,6 +4149,18 @@ Für `settings` und Formularfelder mit Auswahl.
 
 Adressen brauchen `https`, einen öffentlichen Namen und Port 443, ohne Zugangsdaten. IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` lehnt der Prüfer ab.
 
+## NoticeTemplate
+
+Eine Vorlage für [`notify.send`](referenz/bruecke.md#notifysend).
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Eindeutiger Name im Manifest |
+| `to` | ja | Text, Muster `^(self\|role:[a-z][a-z0-9_-]{0,39})$` | `self`: die Person, die die Seite benutzt; `role:<id>`: alle mit dieser Rolle des Plugins |
+| `title` | ja | [Text](referenz/manifest.md#text), höchstens 80 Zeichen | Überschrift; davor setzt clubforge den Namen des Plugins |
+| `body` | nein | [Text](referenz/manifest.md#text), höchstens 1.000 Zeichen | Text darunter |
+| `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite des Plugins mit `kind: app`, die sich beim Antippen öffnet |
+
 ## Stats
 
 Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
@@ -4091,6 +4186,13 @@ Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
 - Setzt ein Recht ein anderes voraus, stehen beide im Manifest.
 - Rechte, die eine Kennung oder einen Dienst brauchen, verlangen `identity: required` beziehungsweise `service`. Welche das sind, steht unter [Rechte](referenz/rechte.md).
 - `ext:write:<id>` für den eigenen Namespace gehört automatisch dazu. Trage kein `ext:write:…` ein.
+
+- `notify:member` und `notify:roles` brauchen einen Dienst oder eine Vorlage unter `notices`.
+
+**Benachrichtigungen**
+
+- `notices` braucht ein Web-Paket und `identity: required`.
+- Eine Vorlage an `self` verlangt das Recht `notify:member`, eine an `role:<id>` das Recht `notify:roles`. Die Rolle steht in `roles`; `role:club_admin` geht nicht.
 
 **`identity: none`**
 
@@ -4164,6 +4266,8 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `groups:read` | Gruppen lesen | Namen und IDs der nicht privaten Gruppen, ohne deren Mitglieder. | – |
 | `news:read` | Ereignisse zu Neuigkeiten empfangen | Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text. | Dienst, Modul `news` |
 | `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden | Glocke und Push mit dem Namen des Plugins; höchstens 6 je Stunde, an den ganzen Verein 2 je Tag. | Dienst |
+| `notify:member` | Einzelne Personen benachrichtigen | Glocke und Push an Personen, die dem Plugin zugestimmt haben, oder an die Person, die es gerade benutzt; eigenes Kontingent, je Person abschaltbar. | `identity: required` |
+| `notify:roles` | Rollen des Plugins benachrichtigen | Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar. | – |
 | `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
 | `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
 
@@ -4174,11 +4278,13 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | Recht | Brücke | Dienst | Plugin-Token |
 |---|---|---|---|
 | `events:read` | [`events.list`](referenz/bruecke.md#eventslist) | `GET /events`, Webhooks zu Terminen und Zusagen | – |
-| `members:read` | [`members.search`](referenz/bruecke.md#memberssearch) | `GET /members`, Webhooks zu Gruppen | `member_id` |
+| `members:read` | [`members.search`](referenz/bruecke.md#memberssearch), Verantwortliche in [`events.list`](referenz/bruecke.md#eventslist) | `GET /members`, Verantwortliche in `GET /events`, Webhooks zu Gruppen | `member_id` |
 | `members:external_id` | – | – | `external_id` |
 | `groups:read` | [`groups.list`](referenz/bruecke.md#groupslist) | `GET /groups` | – |
 | `news:read` | – | Webhook `NewsPublished` | – |
 | `notify:send` | – | `POST /notify` | – |
+| `notify:member` | [`notify.send`](referenz/bruecke.md#notifysend) an die Person selbst | `POST /notify` mit `to.persons` | – |
+| `notify:roles` | [`notify.send`](referenz/bruecke.md#notifysend) an eine Rolle | `POST /notify` mit `to.role` | – |
 | `identity:name` | – | – | `name` |
 | `identity:roles` | – | – | `roles`, `groups` |
 
@@ -4201,8 +4307,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 | Recht | Vorgesehen für |
 | --- | --- |
 | `commitments:read` | Lesen, wer zu- oder abgesagt hat |
-| `notify:member` | Einzelne Personen benachrichtigen |
-| `notify:roles` | Rollen des Plugins benachrichtigen |
 | `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
@@ -4906,6 +5010,9 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | Adressen für die Anmeldung | gibt clubforge Plugins nicht |
 | Nummer aus der Mitgliederverwaltung | Recht `members:external_id` und Zustimmung |
 | wer zu- oder absagt | heute gar nicht: Der Dienst bekommt nur Zahlen |
+
+**Benachrichtigungen:** Einzelne Personen erreicht ein Plugin nur nach ihrer Zustimmung, eine Rolle auch ohne. Wer etwas bekommen hat, erfährt es nicht. Jede Person kann ein
+Plugin unter „Ich › Plugins“ stummschalten; auch das erfährt es nicht. Wen ein Plugin benachrichtigt hat, merkt sich clubforge zwei Tage lang, um die Grenzen zu zählen.
 
 Die Kennung ist ein **Pseudonym**, keine Anonymität: Sie bleibt gleich, und mit einem weiteren Recht oder aus dem Inhalt eines Formulars lässt sie sich oft einer Person zuordnen. Auch ohne
 Kennung kann jemand erkennbar sein, etwa an einer seltenen Rolle.

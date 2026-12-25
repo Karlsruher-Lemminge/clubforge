@@ -12,7 +12,7 @@ import { useConsentTerms, useMyPlugins } from '../../src/plugins/data';
 import { useSession } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Plug } from '../../src/ui/icons';
-import { Button, ConfirmButton, DetailScreen, EmptyState, Loading, Text } from '../../src/ui/kit';
+import { Button, ConfirmButton, DetailScreen, EmptyState, Loading, SwitchRow, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -53,6 +53,8 @@ export default function MyPlugins() {
       const { ended } = (await auth.apiSend('DELETE', `/api/v1/plugins/${encodeURIComponent(p.slug)}/actions`)) as { ended: boolean };
       setForgot({ slug: p.slug, ended });
     });
+
+  const mute = (p: MyPlugin, on: boolean) => act(() => auth.apiSend('PUT', `/api/v1/plugins/${encodeURIComponent(p.slug)}/mute`, { muted: on }));
 
   const muted = { fontSize: FS.md - 1, color: t.muted, lineHeight: 21 };
   const strong = { fontSize: FS.md, color: t.text, lineHeight: 22 };
@@ -115,6 +117,9 @@ export default function MyPlugins() {
                   </View>
                 </>
               )}
+              {p.notifies || p.muted ? (
+                <SwitchRow testID={`${id}-notify`} label={tr('plugins.notify')} help={tr('plugins.notifyHelp')} value={!p.muted} disabled={busy} onChange={(on) => void mute(p, !on)} />
+              ) : null}
               <View style={{ gap: 4, alignItems: 'flex-start' }}>
                 <Text style={muted}>{tr('plugins.forgetHelp')}</Text>
                 <ConfirmButton testID={`${id}-forget`} label={tr('plugins.forget')} confirm={tr('plugins.forgetConfirm')} disabled={busy} onPress={() => void forget(p)} />

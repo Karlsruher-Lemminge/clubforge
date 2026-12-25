@@ -2,8 +2,6 @@
   "$comment": "Erzeugt aus server/clubforge/plugins/reference.py, nicht von Hand ändern",
   "unwired_scopes": [
     "commitments:read",
-    "notify:member",
-    "notify:roles",
     "events:write",
     "news:write",
     "chat:write",
@@ -547,6 +545,14 @@
         "6 je Stunde, davon an den Verein 2 am Tag"
       ],
       [
+        "Benachrichtigungen an einzelne Personen",
+        "30 Personen je Stunde, 20 je Anfrage"
+      ],
+      [
+        "Benachrichtigungen an eine Rolle",
+        "6 je Stunde und Rolle"
+      ],
+      [
         "Zeitraum bei `GET /events`",
         "400 Tage"
       ],
@@ -557,6 +563,16 @@
       [
         "Knopfdrücke je Person und Karte",
         "10 je Minute"
+      ]
+    ],
+    "Benachrichtigungen von einer Seite": [
+      [
+        "Je Person, die die Seite benutzt",
+        "5 je Stunde, 10 am Tag"
+      ],
+      [
+        "Was eine Person von einem Plugin bekommt, Seite und Dienst zusammen",
+        "10 am Tag, weitere entfallen still"
       ]
     ],
     "Webhooks": [
@@ -599,7 +615,8 @@
         "status": 403,
         "code": "forbidden",
         "texts": [
-          "In diese Sammlung darfst du hier nicht schreiben"
+          "In diese Sammlung darfst du hier nicht schreiben",
+          "Das darfst du hier nicht"
         ]
       },
       {
@@ -642,6 +659,13 @@
         "code": "not_found",
         "texts": [
           "Datensatz nicht gefunden"
+        ]
+      },
+      {
+        "status": 404,
+        "code": "notice_not_found",
+        "texts": [
+          "Diese Vorlage gibt es im Plugin nicht"
         ]
       },
       {
@@ -709,6 +733,13 @@
       },
       {
         "status": 422,
+        "code": "empty_role",
+        "texts": [
+          "Diese Rolle hat gerade niemand"
+        ]
+      },
+      {
+        "status": 422,
         "code": "invalid_cursor",
         "texts": [
           "Diese Fortsetzung gilt hier nicht"
@@ -740,6 +771,13 @@
       },
       {
         "status": 422,
+        "code": "invalid_target",
+        "texts": [
+          "Ein Ziel braucht eine Vorlage mit page"
+        ]
+      },
+      {
+        "status": 422,
         "code": "quota_exceeded",
         "texts": [
           "Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit",
@@ -757,6 +795,11 @@
         "texts": [
           "Eine genannte Person gibt es nicht"
         ]
+      },
+      {
+        "status": 429,
+        "code": "notify_limit",
+        "texts": []
       }
     ],
     "dienst": [
@@ -851,6 +894,13 @@
       },
       {
         "status": 422,
+        "code": "empty_role",
+        "texts": [
+          "Diese Rolle hat gerade niemand"
+        ]
+      },
+      {
+        "status": 422,
         "code": "invalid_cursor",
         "texts": [
           "Diese Fortsetzung gilt hier nicht"
@@ -888,6 +938,13 @@
           "Namespace, Typ oder Schlüssel ungültig",
           "Die Daten sind zu groß",
           "Der Datensatz passt nicht zur Sammlung"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_role",
+        "texts": [
+          "Diese Rolle hat das Plugin nicht"
         ]
       },
       {

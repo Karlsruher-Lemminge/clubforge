@@ -61,7 +61,9 @@ from .db import engine, tx
 from .errors import INVALID, Problem, issues, problem_handler, readable, say, say_group
 from .ids import stable, uuid7
 from .outbox import emit
-from .plugins import records, registry
+from .plugins import consent, notices, records, registry
+from .plugins.manifest import Id
+from .plugins.notices import Limited as NotifyLimited
 from .plugins.record_schema import json_bytes
 from .plugins.records import CollectionId, RecordId
 from .terms import fmt
@@ -299,19 +301,13 @@ async def _rate_limited(_, exc: Exception) -> JSONResponse:
 api.add_exception_handler(RateLimited, _rate_limited)
 
 
-class NotifyLimited(Problem):
-    def __init__(self, detail: str, retry_after: int) -> None:
-        super().__init__(429, "notify_limit", detail)
-        self.retry_after = retry_after
-
-
-async def _notify_limited(_, exc: Exception) -> JSONResponse:
+async def notify_limited(_, exc: Exception) -> JSONResponse:
     assert isinstance(exc, NotifyLimited)
     return JSONResponse(exc.body(), status_code=429, media_type="application/problem+json",
                         headers={"Retry-After": str(exc.retry_after)})
 
 
-api.add_exception_handler(NotifyLimited, _notify_limited)
+api.add_exception_handler(NotifyLimited, notify_limited)
 
 
 class AccountOut(BaseModel):
@@ -324,6 +320,12 @@ class AccountOut(BaseModel):
 @api.get("/me", summary="Eigenes Dienstkonto")
 def me(i: CurrentIntegration) -> AccountOut:
     return AccountOut(id=i.account_id, name=i.name, scopes=list(i.scopes), rudel_id=i.rudel_id)
+
+
+class ResponsibleOut(BaseModel):
+    id: UUID
+    display_name: str
+    person: UUID | None
 
 
 class OccurrenceOut(BaseModel):
@@ -341,6 +343,9 @@ class OccurrenceOut(BaseModel):
     maybe: int
     waitlist: int
     updated_at: datetime
+    cancel_reason: str | None
+    # nur mit `members:read`, sonst null; `person` ist die Kennung für das Plugin, wenn die Person zugestimmt hat
+    responsibles: list[ResponsibleOut] | None
 
 
 @api.get("/events", summary="Termine in einem Zeitraum (events:read)")
@@ -354,8 +359,24 @@ def events(i: CurrentIntegration, from_: Annotated[datetime | None, Query(alias=
     if not timedelta(0) < end - start <= timedelta(days=400):
         raise Problem(422, "invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
     with itx(i) as conn:
-        rows = conn.execute(text("SELECT * FROM cf_integration_occurrences(:f, :t)"), {"f": start, "t": end}).mappings()
-        return {"occurrences": [OccurrenceOut.model_validate(dict(r)) for r in rows]}
+        rows = conn.execute(text("SELECT * FROM cf_integration_occurrences(:f, :t)"),
+                            {"f": start, "t": end}).mappings().all()
+        details = {r.id: r for r in conn.execute(text("SELECT * FROM cf_integration_occurrence_details(:f, :t)"),
+                                                 {"f": start, "t": end})}
+        plugin = registry.by_account(conn, i.account_id)
+        named: dict[str, str] = {}
+        if plugin is not None and plugin.manifest.identity != "none":
+            people = {x["id"] for d in details.values() for x in d.responsibles or ()}
+            named = {m: str(registry.subject(conn, plugin.id, UUID(m))) for m in sorted(people)
+                     if consent.granted(conn, plugin.id, UUID(m), consent.IDENTITY)}
+        out = []
+        for r in rows:
+            d = details.get(r["id"])
+            if d is None:  # zwischen beiden Abfragen verschwunden
+                continue
+            who = None if d.responsibles is None else [{**x, "person": named.get(x["id"])} for x in d.responsibles]
+            out.append(OccurrenceOut.model_validate({**r, "cancel_reason": d.cancel_reason, "responsibles": who}))
+        return {"occurrences": out}
 
 
 class MemberOut(BaseModel):
@@ -609,19 +630,43 @@ def service_delete_record(collection: CollectionId, id_: RecordId, i: CurrentInt
     return {}
 
 
+# Wie `APP_PATH` in packages/plugin-sdk/src/protocol.ts: kein `//host`, kein `/.//host`, nichts unter /plugins und /api.
+# Ohne Vorausschau, die kennt die Regex von pydantic nicht: `_app_path` schließt die beiden aus
+APP_PATH = r"^/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\?[A-Za-z0-9_=&.-]*)?$"
+
+
+class NotifyTo(BaseModel):
+    """Nur für Plugins: einzelne Personen (Kennungen, `notify:member`) oder eine Rolle des Plugins (`notify:roles`)"""
+
+    model_config = ConfigDict(extra="forbid")
+    persons: list[UUID] | None = Field(default=None, min_length=1, max_length=notices.MAX_PERSONS)
+    role: Id | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> "NotifyTo":
+        if (self.persons is None) == (self.role is None):
+            raise ValueError("genau eins von persons und role")
+        return self
+
+
 class NotifyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: Label
     body: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
     # Ziel in der App: ein Pfad, nie `//host` (protokollrelativ, führte aus der App hinaus)
-    url: Annotated[str, StringConstraints(pattern=r"^/(?:[A-Za-z0-9_?=&.-][A-Za-z0-9/_?=&.-]{0,199})?$")] | None = None
-    audience: Literal["club", "rudel"]
+    url: Annotated[str, StringConstraints(max_length=200, pattern=APP_PATH)] | None = None
+    audience: Literal["club", "rudel"] | None = None
     rudel_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    to: NotifyTo | None = None
 
     @model_validator(mode="after")
     def _targets(self) -> "NotifyIn":
+        if (self.audience is None) == (self.to is None):
+            raise ValueError("genau eins von audience und to")
         if (self.audience == "rudel") != bool(self.rudel_ids):
             raise ValueError("rudel_ids genau bei audience = rudel")
+        if self.url and re.match(r"/(plugins|api)([/?]|$)", self.url, re.I):
+            raise ValueError("url zeigt nicht auf eine Seite der App")
         return self
 
 
@@ -673,10 +718,31 @@ def own_plugin(i: CurrentIntegration) -> dict:
             "token_expires_at": _iso(datetime.fromisoformat(own["token_expires_at"]))}
 
 
-@api.post("/notify", summary="Benachrichtigung an Mitglieder (notify:send)", status_code=202,
+def _notify_to(body: NotifyIn, i: Integration):
+    assert body.to is not None
+    i.need("notify:roles" if body.to.role is not None else "notify:member")
+    with itx(i) as conn:
+        p = registry.by_account(conn, i.account_id)
+        if p is None:
+            raise Problem(404, "plugin_not_found", "Dieses Dienstkonto gehört zu keinem Plugin")
+        nid, duplicate = notices.from_service(conn, p, title=body.title, body=body.body, url=body.url,
+                                              persons=body.to.persons, role=body.to.role)
+        if duplicate:
+            return JSONResponse({"id": str(nid), "duplicate": True}, status_code=200)
+        # ohne Personen: Das Protokoll liest jeder Vereins-Admin
+        audit.write(conn, None, "integration.notify_to", "service_account", i.account_id,
+                    after={"title": body.title, "notice_id": nid,
+                           "to": body.to.role or f"{len(body.to.persons or [])} Personen"}, note=i.label)
+    return {"id": str(nid)}
+
+
+@api.post("/notify", summary="Benachrichtigung an Mitglieder (notify:send)",
+          status_code=202,
           responses={200: {"description": "Dublette: dieselbe Benachrichtigung ging binnen einer Stunde schon hinaus"},
                      429: {"description": "Kontingent erschöpft (notify_limit), mit Retry-After"}})
 def notify(body: NotifyIn, i: CurrentIntegration):
+    if body.to is not None:
+        return _notify_to(body, i)
     i.need("notify:send")
     if i.rudel_id is not None and (body.audience == "club" or set(body.rudel_ids) != {i.rudel_id}):
         raise Problem(403, "forbidden",
