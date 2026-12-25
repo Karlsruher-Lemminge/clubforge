@@ -6,6 +6,7 @@
 
 ## Kontext
 
+Vereine sollen clubforge am Rechner als eigene App nutzen können, wie bei anderen Vereins-Apps, mit Benachrichtigungen. Die
 Web-Version läuft am Desktop schon (Layout ab 900 px). Die native Expo-App gibt es für iOS und Android; macOS und Windows
 deckt Expo nicht ab.
 

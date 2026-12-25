@@ -2,8 +2,6 @@
 
 > Status: **Entwurf v0.12** · Stand: 2026-10-24 · Ergänzt [`SPEC.md`](SPEC.md)
 >
-> Mockup: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>
->
 > Plattform-Aspekte (eine gemeinsame App „clubforge“ für alle Vereine, Vereinswahl, Erweiterungen, Push-Gateway): [`SPEC-plattform.md`](SPEC-plattform.md)
 >
 > Umsetzungsplan mit Spike-Aufgaben und Reihenfolge: [`UMSETZUNG-B.md`](UMSETZUNG-B.md)
@@ -14,7 +12,7 @@
 
 Dieses Dokument beschreibt die **Variante B**. Sie ist besser für die Nutzer:innen und robuster im Betrieb, aber nicht größer dimensioniert: 300–400 Mitglieder bleiben wenig Last. „Besser“ heißt hier:
 
-1. **Sofort und offline**: Die App arbeitet auf einer lokalen Datenbank im Gerät. Zusagen, Nachrichten und Kalender reagieren ohne Wartezeit und funktionieren auch an der Loipe in Kaltenbronn, in der Wechselzone oder im Keller des Hallenbads.
+1. **Sofort und offline**: Die App arbeitet auf einer lokalen Datenbank im Gerät. Zusagen, Nachrichten und Kalender reagieren ohne Wartezeit und funktionieren auch an der Loipe in Waldau, in der Wechselzone oder im Keller des Hallenbads.
 2. **Echte native Apps** für iOS und Android, nicht nur eine verpackte Web-App.
 3. **Robuste Datenhaltung**: Jede Änderung wird als Ereignis festgehalten (Outbox), und die Datenbank lässt sich minutengenau wiederherstellen (PITR).
 4. **Berechtigungen, die nachweisbar stimmen**: Sie werden in drei Schichten geprüft (Python, Datenbank, Sync), und automatische Tests vergleichen die Schichten miteinander.
@@ -277,6 +275,7 @@ Die Instanzen senden verschlüsselten Web Push über das Push-Gateway (SPEC-plat
   - Consumer:
     - `notifications`: Regeln aus SPEC.md § 5, Bündelung, Ruhezeiten, Digest-Sammlung
     - `history`: Änderungsverlauf je Event bzw. Termin und Audit-Log
+    - `timeline`: optionaler Aktivitäts-Feed pro Rudel, wie die Timeline mancher Vereins-Apps, aber abschaltbar
     - `embeddings`: Vektoren für die semantische Suche (umgesetzt als Trigger-Schlange statt als Consumer, § 6.2)
     - `gcal`: Google-Kalender-Abgleich
     - `zitadel`: Provisionierung, § 7
@@ -464,7 +463,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 
 - BM25-Indizes auf Titel, Betreff, Text, Ort und Dateiname mit deutschem Stemmer, unscharfer Suche (Tippfehler, Editierdistanz 1–2 je nach Wortlänge) und Präfixsuche für das letzte Wort.
 - `pg_search` braucht den Suchbegriff beim Planen als Konstante. Treiber mit serverseitig vorbereiteten Anweisungen (psycopg ab der fünften Ausführung) bekommen sonst einen generischen Plan und einen Fehler; die Suche setzt deshalb `SET LOCAL plan_cache_mode = force_custom_plan`.
-- Synonyme (Rad = Radsport = Soffi …) als Erweiterung der Anfrage im Backend, gepflegt über `search_synonym` (SPEC.md F-ADM-08).
+- Synonyme (Rad = Radsport = Velo …) als Erweiterung der Anfrage im Backend, gepflegt über `search_synonym` (SPEC.md F-ADM-08).
 - **Semantik** (umgesetzt nach 0.2.3, Migration `0038`, optional):
   - Embeddings über ein mehrsprachiges Modell (`multilingual-e5-small`, 384 Dimensionen), **lokal** im Dienst `embeddings` (CPU). Es werden keine Chatinhalte an Dritte geschickt. Der Dienst ist kein `text-embeddings-inference`-Container, sondern ein eigener mit derselben Schnittstelle (ONNX Runtime im clubforge-Image), weil es TEI für die CPU nur für amd64 gibt. Eingerichtet wird er mit `deploy/embeddings.sh` (Modell in einem Volume, mit Prüfsumme).
   - Die Vektoren rechnet der Worker aus einer **Trigger-Schlange** (`embedding_queue`), nicht als Outbox-Consumer: Auch Änderungen ohne Domain Event (Bearbeiten, Moderation, Ablauf, Absage) ändern den Text. Die Vektoren liegen in eigenen Tabellen (`*_vector`, nicht im Sync); die API liest sie nur über `cf_semantic_candidates` und verbindet das Ergebnis unter RLS mit der jeweiligen Tabelle, die Rechte prüft also dieselbe Stelle wie bei der Stichwortsuche.
@@ -485,7 +484,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 - **Austritt** (Status inaktiv) führt sofort zu `DeactivateUser` in Zitadel und widerruft alle Sitzungen. **Wiedereintritt** führt zu `ReactivateUser`.
 - **Selbstregistrierung aus**: Wer nicht in easyVerein steht, kann sich gar nicht erst anmelden. Das ist eine klarere Botschaft als die Seite „Kein aktives Mitglied“. Die App-Prüfung aus SPEC.md F-AUTH-02 bleibt als zweite Prüfung bestehen.
 - **Google-Login**:
-  - Automatische Verknüpfung über die E-Mail, wenn das Google-Konto dieselbe Adresse hat. Das betrifft insbesondere die Workspace-Konten `@karlsruher-lemminge.de`, deren Adresse der Abgleich als Workspace-Adresse kennt.
+  - Automatische Verknüpfung über die E-Mail, wenn das Google-Konto dieselbe Adresse hat. Das betrifft insbesondere die Workspace-Konten `@verein.example.org`, deren Adresse der Abgleich als Workspace-Adresse kennt.
   - Weicht die Adresse des Google-Kontos ab, meldet man sich einmal per Mail-Code an und verknüpft Google dann im Zitadel-Konto („Konto verknüpfen“).
 - **Willkommens-Mail**: Neue Mitglieder bekommen eine Einladung mit Einmal-Link zum Einrichten (Passkey, Google, Passwort), versandt über das Workspace-Relay.
 - **Änderung der E-Mail in easyVerein** aktualisiert die Login-E-Mail in Zitadel, als bestätigt markiert, weil easyVerein die führende Quelle ist. Die Person bekommt eine Info-Mail an die alte und die neue Adresse.
@@ -547,7 +546,7 @@ Schwarm-Tests: 50 gleichzeitige Commands `commitment.set` auf einen Termin mit L
 - **App und Web senden nichts von selbst.** Kein Sentry-SDK im Client: Fehler hält ein Protokoll auf dem Gerät fest, das nur
   feste Ereigniscodes kennt; es verlässt das Gerät nur mit einem Bericht, den die Person unter „Fehler melden“ vollständig
   sieht und selbst abschickt, an die Vereins-Admins und nicht an Dritte (Entwurf 2026-12-22 § 3.2/3.3).
-- Damit lässt sich verfolgen: „Jana tippt auf Zusagen am iPhone → Command → Transaktion → Outbox → Push an Tobi“.
+- Damit lässt sich verfolgen: „Mia tippt auf Zusagen am iPhone → Command → Transaktion → Outbox → Push an Tom“.
 - **Dashboards**: Länge der Upload-Queue und Sync-Rückstand (PowerSync-Metriken), Rückstand der Outbox-Consumer, Push-Fehlerquote, Abgleich-Heartbeat, Backup-Alter.
 - **Alarme** per Mail an die Admins; externer Uptime-Check wie in SPEC.md § 11.4.
 - **Datenschutz**: Telemetrie ohne Inhalte (keine Nachrichtentexte, keine Namen); Mitglieds-IDs sind pseudonymisiert; Aufbewahrung 14 Tage.
@@ -611,7 +610,7 @@ clubforge/
 └─ docs/                 # SPEC.md, SPEC-v2-architektur.md, mockup/, adr/, ops/
 ```
 
-Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (mit `server/` statt `backend/` und `deploy/` statt `infra/`) und Instanz-Repo der Lemminge (z. B. `Karlsruher-Lemminge/lemminge-instanz`) nach SPEC-plattform § 8.
+Mit der Plattform-Entscheidung gilt die Aufteilung in Produkt-Repo `clubforge` (mit `server/` statt `backend/` und `deploy/` statt `infra/`) und Instanz-Repo des Vereins (z. B. `<org>/beispiel-instanz`) nach SPEC-plattform § 8.
 
 ---
 
@@ -731,4 +730,5 @@ Jeder Schritt bringt für sich einen Nutzen und lässt sich einzeln entscheiden.
 | 0.5 | 2026-10-12 | Befunde aus dem Spike: Zielgruppen-Spalten für Sync Streams (§ 2.3, B8 entschieden), lückenloser Outbox-Dispatcher über `txid` (§ 4.2), mengenbasierte RLS und fail closed (§ 4.4), `pg_search` mit individuellen Abfrageplänen (§ 6.2) |
 | 0.4 | 2026-10-12 | Lücken für die Umsetzung geschlossen: Sync-Regeln vollständig inkl. Strecken, Meldungen, Sanktionen, Grenzen von PowerSync und lokalem Schema (§ 2.3); Command-Queue und stabile IDs (§ 2.5, § 2.6); Login und Sitzungen in der App (§ 3.5); Push-Entschlüsselung (§ 3.6); Store-Vorgaben (§ 3.7); Mindestversionen und Entwicklung (§ 3.8); Command-Katalog mit Offline-Regeln (§ 4.5); Ereignis-Katalog (§ 4.6); Versionen und Release-Ablauf (§ 9.5); offene Entscheidungen B6–B9; Umsetzungsplan [`UMSETZUNG-B.md`](UMSETZUNG-B.md) |
 | 0.3 | 2026-10-11 | Strecken und Karten in Variante B (MapLibre, PMTiles); Tabelle in § 13.4 vereinfacht |
+| 0.2 | 2026-10-10 | § 13 Umstiegspfad A → B (Aufwand, verbindliche B-Vorbereitung für A, Reihenfolge A → A+ → B, Einordnung der bisherigen App) |
 | 0.1 | 2026-10-08 | Erster Entwurf Variante B (local-first mit PowerSync, Expo, Outbox, RLS, pg_search/pgvector, Zitadel-Provisionierung, tus/imgproxy, WAL-G/PITR, OpenTelemetry); ohne k3s/GitOps und ReBAC |

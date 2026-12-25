@@ -7,6 +7,7 @@
 
 | Thema | Entscheidung |
 |---|---|
+| Ziel | Desktop-App für **macOS und Windows**, eine App für alle Vereine (wie die Mehrvereins-App am Handy), Parität mit der bisherigen App am Desktop |
 | Technik | **Tauri 2** um den Web-Export der Expo-App (`apps/mobile`), Build-Variante `EXPO_PUBLIC_DESKTOP=1` |
 | Benachrichtigungen | **Pflicht**. Über das zentrale **Push-Gateway** (SPEC-plattform § 7.1), das jetzt mitgebaut wird. Zustellung, solange die App läuft (Tray/Menüleiste, Autostart). Bei beendeter App erst mit APNs (macOS) bzw. später |
 | Signierung | **später** (Apple Developer Account, Windows-Zertifikat). Bis dahin warnen Gatekeeper und SmartScreen beim ersten Start |
@@ -103,7 +104,7 @@ unabhängig davon, ob das Fenster sichtbar ist. Gerätedaten und Endpunkt-Schlü
 
 ## 3. Push-Gateway
 
-Ein kleiner Dienst (FastAPI, SQLite), zunächst auf dem Server der Lemminge-Instanz (SPEC-plattform § 7.1). Er hält
+Ein kleiner Dienst (FastAPI, SQLite), zunächst auf dem Server der Beispiel-Instanz (SPEC-plattform § 7.1). Er hält
 **keine Inhalte im Klartext**: Die Nachricht ist Ende-zu-Ende verschlüsselt (RFC 8291), das Gateway speichert sie nur,
 bis das Gerät sie abholt.
 

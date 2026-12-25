@@ -1,5 +1,7 @@
 # clubforge – Spezifikation
 
+clubforge ist eine Vereins-App. Die Spezifikation entstand für einen Sportverein, der damit eine gekaufte App ersetzt;
+Verein, Personen und Orte in den Beispielen sind erfunden.
 
 Sie organisiert:
 
@@ -13,7 +15,7 @@ Sie organisiert:
 
 Die Mitgliederdaten kommen aus easyVerein.
 
-Die Lemminge betreiben eine eigene **Instanz** von clubforge. clubforge selbst ist ein Open-Source-Projekt (Arbeitstitel, AGPL-3.0) und wird eine generische Vereins-App: eine gemeinsame App für alle Vereine, Konfiguration pro Server, Deutsch und Englisch, Erweiterungen. Siehe [`docs/SPEC-plattform.md`](docs/SPEC-plattform.md).
+Jeder Verein betreibt eine eigene **Instanz** von clubforge. clubforge selbst ist ein Open-Source-Projekt (Arbeitstitel, AGPL-3.0) und wird eine generische Vereins-App: eine gemeinsame App für alle Vereine, Konfiguration pro Server, Deutsch und Englisch, Erweiterungen. Siehe [`docs/SPEC-plattform.md`](docs/SPEC-plattform.md).
 
 > Status: **in Umsetzung** im Repo `clubforge`, Version 0.2.3 (2026-10-23). Phase 2 und 3 sind im Web weitgehend
 > umgesetzt; es fehlen vor allem Store-Builds und nativer Push, der Pilot steht aus. Was offen ist:
@@ -30,8 +32,4 @@ Die Lemminge betreiben eine eigene **Instanz** von clubforge. clubforge selbst i
 | [`docs/SPEC-desktop.md`](docs/SPEC-desktop.md) | Desktop-App für macOS und Windows (Tauri-Hülle um den Web-Export) und Push-Gateway mit WebSocket-Zustellung für die Desktop-App |
 | [`docs/SPEC-darstellung.md`](docs/SPEC-darstellung.md) | Darstellung: Aufbau „Startblock“, Vereinsmarke mit Schriftpaar und Farbschema, „Gut lesbar“ als persönliche Einstellung |
 | [`docs/SPEC-sportdateien.md`](docs/SPEC-sportdateien.md) | Entwurf: Strecken aus FIT und TCX, Download in mehreren Formaten, Trainingseinheiten mit Export und Import |
-| **Mockup** | <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>: klickbares Design-Mockup mit 13 Bildschirmen; die Quelldateien liegen in [`docs/mockup/project/`](docs/mockup/project/) |
-| [`docs/assets/`](docs/assets/) | Vereinslogo (Signet als PNG, Wortmarke als SVG in Weiß und Navy) |
-
-## Verwandte Repositories
-
+| [`docs/mockup/project/`](docs/mockup/project/) | Quelldateien des Design-Mockups mit 13 Bildschirmen |

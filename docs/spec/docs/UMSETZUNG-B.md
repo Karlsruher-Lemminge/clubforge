@@ -17,6 +17,7 @@ Dieses Dokument sagt, **in welcher Reihenfolge** Variante B gebaut wird, **was v
 | **1 – Fundament** | Repo, CI, Datenmodell, Rechte in drei Schichten, Outbox, Login, Medien, Betrieb, Push-Gateway (§ 4) | **M1**: Ein echtes Mitglied meldet sich auf iPhone, Android und im Web an |
 | **2 – Pilot-Kern** | zwölf fachliche Scheiben (§ 5) | **M2**: Pilot-Rudel startet mit TestFlight, internem Test in Google Play und Web |
 | **3 – Ausbau** | Mitfahrten, Umfragen, Neuigkeiten, Strecken, Moderation vollständig … (§ 6) | **M3**: alle Funktionen der ersten Version |
+| **4 – Veröffentlichung und Umstieg** | Store-Freigabe, Onboarding des Vereins (§ 7) | **M4**: bisherige App abgeschaltet |
 
 Die **Kalenderzeit** hängt davon ab, wie viele Freiwillige wie viel Zeit haben. Deshalb stehen hier Größen statt Termine. Nach dem Spike wird aus der dort gemessenen Geschwindigkeit eine Terminplanung für Phase 1 und 2 (Aufgabe S15).
 
@@ -40,7 +41,7 @@ Einige Konten haben Wochen Vorlauf und blockieren sonst den Spike. Anders als in
 | V8 | **GitHub-Organisation** für das Produkt mit zwei Owner:innen (SPEC-plattform § 8) | Owner | sofort | S1 |
 | V9 | **Geräte**: mindestens ein Mac im Team; Projekt-Testgeräte: älteres iPhone mit iOS 16.4, günstiges Android-Gerät mit Android 10–12 | Team | – | S8, S13, S14 |
 | V10 | Google-Workspace-Admin: OAuth-Client für den Google-Login in Zitadel (SPEC.md offener Punkt 5) | GWS-Admin | Tage | Phase 1 (im Spike reichen Testnutzer mit Passwort) |
-| V11 | easyVerein-Lese-Token für die Lemminge-Instanz (SPEC.md offener Punkt 6) | Mitgliederverwaltung | Tage | Phase 1 |
+| V11 | easyVerein-Lese-Token für die Beispiel-Instanz (SPEC.md offener Punkt 6) | Mitgliederverwaltung | Tage | Phase 1 |
 
 ---
 
@@ -158,7 +159,7 @@ Reihenfolge so, dass jede Scheibe auf der vorigen aufbaut und früh etwas Benutz
 Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ seitdem erledigt hat, steht das in einem
 **Nachtrag 0.2.3**; was heute noch offen ist, fasst die Liste unter der Tabelle zusammen.
 
-> **Stand 2026-10-12** (Repo `clubforge`): P2, P3 und P9 sind im Web umgesetzt und durch Server-, Contract- und E2E-Tests abgedeckt. Noch offen sind bei allen dreien die Prüfung auf iOS und Android, i18n (Englisch) und die Maestro-Flows. Die Testinstanz läuft auf einem Raspberry Pi (arm64) im Docker-Stack; die Host-Firewall gibt die Ports 8443–8445 nur im Site-LAN frei. **Nachtrag 0.2.3**: Englisch gibt es seit 0.2.2. Die Testinstanzen (ein fiktiver Verein und die Lemminge) laufen inzwischen auf einem Server im Internet und werden mit jedem Release aktualisiert. iOS, Android und Maestro: siehe die Liste unter der Tabelle.
+> **Stand 2026-10-12** (Repo `clubforge`): P2, P3 und P9 sind im Web umgesetzt und durch Server-, Contract- und E2E-Tests abgedeckt. Noch offen sind bei allen dreien die Prüfung auf iOS und Android, i18n (Englisch) und die Maestro-Flows. **Nachtrag 0.2.3**: Englisch gibt es seit 0.2.2. iOS, Android und Maestro: siehe die Liste unter der Tabelle.
 >
 > **Stand 2026-10-15**: Aus Phase 3 ist A1 (Mitfahrten mit Fahrt-Chat, F-RIDE-01…04) im Web umgesetzt: Anbieten, Zusteigen und Aussteigen offline über die Command-Queue, Plätze serverseitig unter Sperre geprüft, Fahrt-Chat mit Lesegrenze für Ausgestiegene, Benachrichtigungen nach der Matrix, Hinweis in der Terminliste; abgedeckt durch Server-, Contract- und E2E-Tests (`20-mitfahrten`). Offen: Mitfahrten in der Suche (F-SRCH-01), iOS/Android, i18n, Maestro. **Nachtrag 0.2.3**: i18n erledigt (0.2.2); Mitfahrten in der Suche weiter offen.
 >
@@ -219,6 +220,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 - **Einzelpunkte**:
   - Anmeldung nur per Mail-Code.
 
+**M2**: Das Pilot-Rudel startet parallel zur bisherigen App. Pilot-Kriterien wie SPEC.md § 13.2, mit einer Änderung: Statt „PWA installiert“ zählt „App installiert und Push aktiviert“ (≥ 60 % der Pilot-Mitglieder).
 
 ---
 
@@ -234,7 +236,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 | A6 | Google-Kalender-Abgleich | F-CAL-02 | umgesetzt in 0.2.0 (optionales Modul, gegen gemocktes Google getestet) |
 | A7 | Strecken (GPX) mit Karte und Höhenprofil, PMTiles | F-EVT-11, SPEC.md § 8.8, SPEC-v2 § 8 | umgesetzt in 0.2.0; Kacheln im Volume statt im Object Storage |
 | A8 | Moderation vollständig: Eskalation, vorläufiges Zuklappen, Schreibsperren | F-CHAT-08 AK8, AK9, AK11 | umgesetzt in 0.2.0 (mit P6) |
-| A9 | Semantische Suche und Widget „Nächster Termin“ | F-SRCH-02, SPEC-v2 § 11 | Semantische Suche umgesetzt nach 0.2.3 (unveröffentlicht, Migration 0038, optional über `deploy/embeddings.sh`, je Verein abschaltbar). Abweichend von SPEC-v2 § 6.2: Vektoren über eine Trigger-Schlange (`embedding_queue`) statt über den Outbox-Consumer, weil auch Änderungen ohne Domain Event (Bearbeiten, Moderation, Ablauf) den Vektor ändern; statt eines TEI-Containers ein eigener Dienst mit derselben Schnittstelle (ONNX Runtime im clubforge-Image), weil es TEI für die CPU nur für amd64 gibt. Das Beispiel aus F-SRCH-02 („Langlauf“ ↔ „Kaltenbronn“/„Loipe“) schafft multilingual-e5-small nicht, dafür bleiben die Synonyme ([Betrieb: Suche](../../betrieb/suche.md)). Ergebnisansicht nach dem Entwurf „Suchergebnisse“: bester Treffer mit Antwort, Ausschnitt um die Fundstelle, „ähnlich“ für Treffer nur nach Bedeutung; Anzahl je Art zählt, was geliefert wurde (höchstens `limit`), keine eigene Zählung über pg_search. Widget offen |
+| A9 | Semantische Suche und Widget „Nächster Termin“ | F-SRCH-02, SPEC-v2 § 11 | Semantische Suche umgesetzt nach 0.2.3 (unveröffentlicht, Migration 0038, optional über `deploy/embeddings.sh`, je Verein abschaltbar). Abweichend von SPEC-v2 § 6.2: Vektoren über eine Trigger-Schlange (`embedding_queue`) statt über den Outbox-Consumer, weil auch Änderungen ohne Domain Event (Bearbeiten, Moderation, Ablauf) den Vektor ändern; statt eines TEI-Containers ein eigener Dienst mit derselben Schnittstelle (ONNX Runtime im clubforge-Image), weil es TEI für die CPU nur für amd64 gibt. Das Beispiel aus F-SRCH-02 („Langlauf“ ↔ „Waldau“/„Loipe“) schafft multilingual-e5-small nicht, dafür bleiben die Synonyme ([Betrieb: Suche](../../betrieb/suche.md)). Ergebnisansicht nach dem Entwurf „Suchergebnisse“: bester Treffer mit Antwort, Ausschnitt um die Fundstelle, „ähnlich“ für Treffer nur nach Bedeutung; Anzahl je Art zählt, was geliefert wurde (höchstens `limit`), keine eigene Zählung über pg_search. Widget offen |
 | A10 | Verbesserungen aus dem Pilot | – | offen; der Pilot hat noch nicht begonnen |
 | A11 | Darstellung: Aufbau „Startblock“, Schriftpaar und Farbschema in der Marke, „Gut lesbar“ | [SPEC-darstellung](SPEC-darstellung.md) | umgesetzt in 0.2.2; Start des Farbschemas je Verein („Wie der Verein“, F-DAR-02 AK4) nach 0.2.3 (unveröffentlicht); Ansicht „Ruhig“ (auch „Ruhig und gut lesbar“) für alle Bildschirme mit Wahl beim ersten Start (F-DAR-04) in 0.5.0; umbenannt in „Minimalistisch“ und weiter reduziert (Vereinsfarbe nur für die Hauptaktion, Listen statt Karten, ruhigere Chats, Kalender zuerst, Woche und Monat am Desktop, F-DAR-04 AK6 bis AK14) nach 0.5.0 (unveröffentlicht). Schrift der Instanz aus `deploy/branding` in der Verwaltung wählbar (F-DAR-01 AK5) nach 0.6.1 (unveröffentlicht). Offen: eigene Schrift hochladen (F-DAR-01 AK4, nach dem Pilot) |
 | A12 | Sportdateien: Strecken aus FIT und TCX, Download als GPX, FIT oder TCX, Trainingseinheiten | [SPEC-sportdateien](SPEC-sportdateien.md) (Entwurf) | offen; noch nicht begonnen, offene Fragen in deren Teil D |
@@ -249,6 +251,7 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
 2. **Store-Prüfung** mit Testzugang zur Demo-Instanz; Zeitpuffer für Rückfragen einplanen (bei Apple oft mehrere Runden).
 3. **Markenrecherche** zum Namen vor der ersten öffentlichen Veröffentlichung (SPEC-plattform P1).
 4. **Onboarding des Vereins** wie SPEC.md § 13.1 Phase 4: Einladungs-Mail mit Store-Links und Einladungslink, Hilfeseiten, Sprechstunde.
+5. **Bisherige App** erst nur lesend, dann gekündigt; bisherigen Abgleich stilllegen.
 
 ---
 

@@ -64,8 +64,8 @@ a{color:#095291}a:hover{color:#021934}
           </sc-if>
           <sc-if value="{{ r.isGroup }}" hint-placeholder-val="{{ false }}">
             <span style="width: 46px; height: 46px; position: relative;">
-              <span style="position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 15px; background: #2A8DB5; color: #FFFFFF; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF;">SV</span>
-              <span style="position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; border-radius: 15px; background: #021934; color: #FFFFFF; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF;">KA</span>
+              <span style="position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 15px; background: #2A8DB5; color: #FFFFFF; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF;">EV</span>
+              <span style="position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; border-radius: 15px; background: #021934; color: #FFFFFF; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid #FFFFFF;">BE</span>
             </span>
           </sc-if>
         </span>
@@ -93,7 +93,7 @@ a{color:#095291}a:hover{color:#021934}
       </a>
     </sc-for>
     <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
-      <p style="margin: 40px 24px; text-align: center; color: #5A6B7D; font-size: 15px;">Hier ist gerade nichts. Zeit für eine Runde um den Turmberg.</p>
+      <p style="margin: 40px 24px; text-align: center; color: #5A6B7D; font-size: 15px;">Hier ist gerade nichts. Zeit für eine Runde um den Hausberg.</p>
     </sc-if>
     <p style="margin: 14px 16px 0; font-size: 12px; color: #5A6B7D; text-align: center;">Tipp: Zeile nach links wischen zum Stummschalten oder Archivieren.</p>
   </main>
@@ -123,15 +123,15 @@ class Component extends DCLogic {
     const f = this.state.filter;
     // t = Minuten seit Mitternacht heute (negativ = frühere Tage), für die Sortierung nach Aktivität
     const DATA = [
-      { kind: 'topic', group: 'rudel', title: 'Sammelbestellung Vereinstrikots 2027', context: 'Thema · Alle Lemminge', author: 'Svenja:', last: 'Umfrage zur Größe ist offen bis Freitag', time: '9:58', t: 598, unread: 4, href: 'Chat.dc.html' },
-      { kind: 'channel', group: 'rudel', title: 'Soffi Rennrad · Kanal', context: 'Radsport', author: 'Tobi M.:', last: '@Jana bringst du die Pumpe mit?', time: '9:05', t: 545, unread: 2, mention: true, href: 'RudelSeite.dc.html' },
-      { kind: 'ride', group: 'fahrten', title: 'Fahrt Kaltenbronn · Tobi M.', context: 'Mitfahrt · Sa 17.10., 8:45 ab Durlach Bf', author: 'Tobi M.:', last: 'Treffpunkt bleibt Durlach Bf, Gleis 1 Seite', time: '8:51', t: 531, unread: 1, href: 'Termin.dc.html' },
-      { kind: 'group', group: 'direkt', title: 'Svenja, Kai, Rudi', context: 'Gruppe · 4 Personen', author: 'Kai:', last: 'Staffel für den Baden-Marathon steht!', time: 'gestern', t: -200, unread: 0, href: 'Chat.dc.html' },
-      { kind: 'channel', group: 'rudel', title: 'Laufrudel Durlach · Kanal', context: 'Triathlon', author: 'Kai:', last: 'Morgen 6:30 Frühlauf am Schloss, wer kommt?', time: '7:12', t: 432, unread: 12, muted: true, href: 'RudelSeite.dc.html' },
-      { kind: 'event', group: 'termine', title: 'Schwimmtraining · Mi 14.10.', context: 'Termin-Chat · Schwimmtraining Fächerbad', author: 'Svenja:', last: 'Bahn 6 ist heute Technik-Bahn, Paddles mitbringen', time: 'gestern', t: -300, unread: 0, href: 'Termin.dc.html' },
-      { kind: 'dm', group: 'direkt', title: 'Tobi M.', context: 'Direktnachricht', author: 'Du:', last: 'Danke dir, bis Samstag!', time: 'gestern', t: -420, unread: 0, ini: 'TM', color: '#1B7F4B', href: 'Chat.dc.html' },
-      { kind: 'event', group: 'termine', title: 'Rollski-Techniktraining · Sa 17.10.', context: 'Termin-Chat · Skilanglauf Nordschwarzwald', author: 'Tobi M.:', last: 'Hab noch Leih-Rollski in Größe 42 im Kofferraum', time: 'Mo', t: -2000, unread: 0, href: 'Termin.dc.html' },
-      { kind: 'topic', group: 'rudel', title: 'Winterpokal 2026/27 – wer macht mit?', context: 'Thema · Soffi Rennrad-Ausfahrt', author: 'Rudi:', last: 'Team-Anmeldung bis 31.10., wir sind schon 9', time: 'So', t: -3500, unread: 0, href: 'Chat.dc.html' }
+      { kind: 'topic', group: 'rudel', title: 'Sammelbestellung Vereinstrikots 2027', context: 'Thema · Alle Mitglieder', author: 'Eva:', last: 'Umfrage zur Größe ist offen bis Freitag', time: '9:58', t: 598, unread: 4, href: 'Chat.dc.html' },
+      { kind: 'channel', group: 'rudel', title: 'Rennrad · Kanal', context: 'Radsport', author: 'Tom M.:', last: '@Mia bringst du die Pumpe mit?', time: '9:05', t: 545, unread: 2, mention: true, href: 'RudelSeite.dc.html' },
+      { kind: 'ride', group: 'fahrten', title: 'Fahrt Waldau · Tom M.', context: 'Mitfahrt · Sa 17.10., 8:45 ab Bahnhof', author: 'Tom M.:', last: 'Treffpunkt bleibt Bahnhof, Gleis 1 Seite', time: '8:51', t: 531, unread: 1, href: 'Termin.dc.html' },
+      { kind: 'group', group: 'direkt', title: 'Eva, Ben, Ole', context: 'Gruppe · 4 Personen', author: 'Ben:', last: 'Staffel für den Stadtmarathon steht!', time: 'gestern', t: -200, unread: 0, href: 'Chat.dc.html' },
+      { kind: 'channel', group: 'rudel', title: 'Laufrudel Stadtpark · Kanal', context: 'Triathlon', author: 'Ben:', last: 'Morgen 6:30 Frühlauf am Park, wer kommt?', time: '7:12', t: 432, unread: 12, muted: true, href: 'RudelSeite.dc.html' },
+      { kind: 'event', group: 'termine', title: 'Schwimmtraining · Mi 14.10.', context: 'Termin-Chat · Schwimmtraining Hallenbad', author: 'Eva:', last: 'Bahn 6 ist heute Technik-Bahn, Paddles mitbringen', time: 'gestern', t: -300, unread: 0, href: 'Termin.dc.html' },
+      { kind: 'dm', group: 'direkt', title: 'Tom M.', context: 'Direktnachricht', author: 'Du:', last: 'Danke dir, bis Samstag!', time: 'gestern', t: -420, unread: 0, ini: 'TM', color: '#1B7F4B', href: 'Chat.dc.html' },
+      { kind: 'event', group: 'termine', title: 'Rollski-Techniktraining · Sa 17.10.', context: 'Termin-Chat · Skilanglauf Nordwald', author: 'Tom M.:', last: 'Hab noch Leih-Rollski in Größe 42 im Kofferraum', time: 'Mo', t: -2000, unread: 0, href: 'Termin.dc.html' },
+      { kind: 'topic', group: 'rudel', title: 'Winterpokal 2026/27 – wer macht mit?', context: 'Thema · Rennrad-Ausfahrt', author: 'Ole:', last: 'Team-Anmeldung bis 31.10., wir sind schon 9', time: 'So', t: -3500, unread: 0, href: 'Chat.dc.html' }
     ];
     const isUnread = (d) => d.unread > 0 && !d.muted;
     const match = (d) => f === 'alle' || (f === 'ungelesen' ? isUnread(d) : d.group === f);

@@ -123,7 +123,7 @@ class Component extends DCLogic {
   renderVals() {
     const RUDEL = {
       tri: { label: 'Triathlon', dot: '#095291' },
-      rad: { label: 'Soffi', dot: '#1B7F4B' },
+      rad: { label: 'Radsport', dot: '#1B7F4B' },
       ski: { label: 'Skilanglauf', dot: '#3AA0C8' },
       lauf: { label: 'Laufrudel', dot: '#6B4FBF' }
     };
@@ -135,13 +135,13 @@ class Component extends DCLogic {
     };
     const raw = [
       { day: 'mo', events: [] },
-      { day: 'di', events: [{ r: 'lauf', time: '18:30', end: '19:45', title: 'Laufrudel Durlach: Turmberg-Intervalle', short: 'Turmberg-Intervalle', sub: 'Turmberg-Parkplatz', series: true }] },
-      { day: 'mi', events: [{ r: 'tri', time: '19:30', end: '21:00', title: 'Schwimmtraining Fächerbad', short: 'Schwimmen', sub: 'Fächerbad · Bahn 5–6', series: true, st: 'yes' }] },
-      { day: 'do', events: [{ r: 'ski', time: '18:00', end: '19:30', title: 'Lemming Loppet Helferbesprechung', short: 'Loppet Helfer', sub: 'Vereinsheim', st: 'open' }] },
+      { day: 'di', events: [{ r: 'lauf', time: '18:30', end: '19:45', title: 'Laufrudel Stadtpark: Berg-Intervalle', short: 'Berg-Intervalle', sub: 'Waldparkplatz', series: true }] },
+      { day: 'mi', events: [{ r: 'tri', time: '19:30', end: '21:00', title: 'Schwimmtraining Hallenbad', short: 'Schwimmen', sub: 'Hallenbad · Bahn 5–6', series: true, st: 'yes' }] },
+      { day: 'do', events: [{ r: 'ski', time: '18:00', end: '19:30', title: 'Volkslauf Helferbesprechung', short: 'Volkslauf Helfer', sub: 'Vereinsheim', st: 'open' }] },
       { day: 'fr', events: [] },
-      { day: 'sa', events: [{ r: 'ski', time: '10:00', end: '12:30', title: 'Rollski-Techniktraining', short: 'Rollski', sub: 'Kaltenbronn · 2 Mitfahrten', series: true, st: 'yes' }] },
-      { day: 'so', events: [{ r: 'rad', time: '9:00', end: '13:00', title: 'Ausfahrt Kraichgau', short: 'Ausfahrt Kraichgau', sub: 'Durlach Schloss · 85 km', series: true, st: 'maybe' }] },
-      { day: 'mi2', events: [{ r: 'tri', time: '19:30', end: '21:00', title: 'Schwimmtraining Fächerbad', short: 'Schwimmen', sub: 'Fällt aus: Bahnen belegt (Schulwettkampf)', series: true, cancelled: true }] }
+      { day: 'sa', events: [{ r: 'ski', time: '10:00', end: '12:30', title: 'Rollski-Techniktraining', short: 'Rollski', sub: 'Waldau · 2 Mitfahrten', series: true, st: 'yes' }] },
+      { day: 'so', events: [{ r: 'rad', time: '9:00', end: '13:00', title: 'Ausfahrt Hügelland', short: 'Ausfahrt Hügelland', sub: 'Marktplatz · 85 km', series: true, st: 'maybe' }] },
+      { day: 'mi2', events: [{ r: 'tri', time: '19:30', end: '21:00', title: 'Schwimmtraining Hallenbad', short: 'Schwimmen', sub: 'Fällt aus: Bahnen belegt (Schulwettkampf)', series: true, cancelled: true }] }
     ];
     const LABEL = { mo: 'Mo 12. Okt', di: 'Di 13. Okt', mi: 'Mi 14. Okt · heute', do: 'Do 15. Okt', fr: 'Fr 16. Okt', sa: 'Sa 17. Okt', so: 'So 18. Okt', mi2: 'Mi 21. Okt' };
     const WEEK = [['mo', 'Mo', '12'], ['di', 'Di', '13'], ['mi', 'Mi', '14'], ['do', 'Do', '15'], ['fr', 'Fr', '16'], ['sa', 'Sa', '17'], ['so', 'So', '18']];
