@@ -347,12 +347,19 @@ def resolve_member(p: ProviderCfg, claims: dict) -> UUID:
             m = rows[0]
             conn.execute(text("SELECT cf_link_identity(:p, :s, :m, :e, 'login')"),
                          {"p": p.id, "s": sub, "m": m.id, "e": email or None})
+            if p.link_by_email and verified:
+                confirm_email(conn, m.id, email)
             return m.id
     with tx() as conn:
         conn.execute(text("SELECT cf_note_login_rejection(:s, :e, :r, CAST(:m AS uuid[]))"),
                      {"s": rejection_key(p, sub), "e": email or None, "r": problem.code,
                       "m": [str(r.id) for r in rows]})
     raise problem
+
+
+def confirm_email(conn: Connection, member_id: UUID, email: str) -> None:
+    """Die Adresse gehört der Person: Nur solche gehen als bestätigt an Apps (oidc/)."""
+    conn.execute(text("SELECT cf_confirm_email(:m, :e)"), {"m": member_id, "e": email})
 
 
 # ---------------------------------------------------------------- Abschluss
@@ -453,8 +460,10 @@ def fail(code: str, client: Client | None, link: bool = False) -> Response:
     elif client is not None and link:
         resp = RedirectResponse(_with_query(client.next, {"fehler": code}), status_code=303)
     else:
-        # die wartende Seite überlebt auch einen gescheiterten Versuch (Zustimmung für einen Assistenten)
-        back = {"next": client.next} if client is not None and client.next.startswith("/api/v1/oauth/") else {}
+        # die wartende Seite überlebt auch einen gescheiterten Versuch (Zustimmung für einen Assistenten,
+        # Anmeldung an einer App des Vereins)
+        waits = ("/api/v1/oauth/", "/api/v1/oidc/")
+        back = {"next": client.next} if client is not None and client.next.startswith(waits) else {}
         resp = RedirectResponse(f"/anmelden?{urlencode({'fehler': code, **back}, safe='/')}", status_code=303)
     resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
     return resp

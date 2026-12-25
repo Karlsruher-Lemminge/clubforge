@@ -304,11 +304,14 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
 
 
 def _set_emails(conn: Connection, member_id: UUID, emails: tuple[tuple[str, str], ...]) -> None:
-    conn.execute(text("DELETE FROM member_email WHERE member_id = :m"), {"m": member_id})
+    # Eine bestätigte Adresse bleibt es, auch mit anderer Reihenfolge oder Herkunft (Migration 0070)
+    confirmed = dict(conn.execute(text("DELETE FROM member_email WHERE member_id = :m "
+                                       "RETURNING email_normalized, confirmed_at"), {"m": member_id}).tuples().all())
     for prio, (kind, addr) in enumerate(emails, start=1):
-        conn.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
-                             VALUES (:id, :m, :e, :s, :p)"""),
-                     {"id": stable("member_email", member_id, addr), "m": member_id, "e": addr, "s": kind, "p": prio})
+        conn.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority, confirmed_at)
+                             VALUES (:id, :m, :e, :s, :p, :c)"""),
+                     {"id": stable("member_email", member_id, addr), "m": member_id, "e": addr, "s": kind, "p": prio,
+                      "c": confirmed.get(addr)})
 
 
 def _set_departments(conn: Connection, member_id: UUID, departments: frozenset[UUID]) -> None:

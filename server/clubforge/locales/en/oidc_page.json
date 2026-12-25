@@ -1,0 +1,74 @@
+{
+  "notice": {
+    "title": "Sign in with your club account",
+    "body": "",
+    "button": "Continue",
+    "intro": "This is your first sign-in to “{name}”. It will receive the following:",
+    "intro_bare": "You are signing in to “{name}” for the first time. Your name, address and other details are not sent there.",
+    "intro_more": "“{name}” now receives more than before. From now on it gets:",
+    "subject": "It also gets a random ID that only “{name}” knows. “{name}” does not get access to your data in the club app.",
+    "subject_bare": "The app only receives a random identifier that only “{name}” knows. “{name}” does not get access to your data in the club app.",
+    "target": "Next you go to {host}.",
+    "signed_in": "Signed in as {member}",
+    "cancel": "Cancel",
+    "name": "Name",
+    "email": "Email address",
+    "roles": "Your roles in this app",
+    "external_id": "Member ID from the membership system",
+    "no_name": "none on file",
+    "no_email": "none: you have not yet confirmed an address that belongs only to you",
+    "no_roles": "none",
+    "no_groups": "none",
+    "no_external_id": "none on file"
+  },
+  "logout": {
+    "title": "Signed out",
+    "body": "You are still signed in to the club app.",
+    "button": "Sign out of the club app too",
+    "intro": "Your sign-in to “{name}” has ended.",
+    "back": "Back to “{name}”"
+  },
+  "logout_ask": {
+    "title": "Sign out",
+    "body": "You are signed in to the club app. Signing out here also signs you out of the apps you opened from it.",
+    "button": "Sign out of the club app"
+  },
+  "logout_none": {
+    "title": "Signed out",
+    "body": "You are not signed in to the club app."
+  },
+  "off": {
+    "title": "Apps are switched off",
+    "body": "This club currently does not let you sign in to other apps with clubforge. Contact the club admins if you need it."
+  },
+  "client": {
+    "title": "That did not work",
+    "body": "The app sent an incomplete request, or the club does not know this app. Start the sign-in again there. If that does not help, tell the club admins."
+  },
+  "redirect": {
+    "title": "Sign-in refused",
+    "body": "The app wants to send you to an address the club has not registered. For your safety, this stops here.",
+    "detail": "Club admins add the address for “{name}” under Administration › Apps."
+  },
+  "not_granted": {
+    "title": "Not available to you",
+    "body": "The club has not given you access to this app. Contact the club admins if you need it.",
+    "detail": "App: {name}"
+  },
+  "no_access": {
+    "title": "No access",
+    "body": "Your app account is blocked or deleted, so you cannot sign in to the club's other apps either."
+  },
+  "too_often": {
+    "title": "Too many attempts",
+    "body": "Wait a few minutes, then start the sign-in again in the app."
+  },
+  "expired": {
+    "title": "This page is no longer valid",
+    "body": "Too much time has passed since you opened this page, or your sign-in has changed. Start again in the app."
+  },
+  "start_again": {
+    "title": "Almost there",
+    "body": "You are signed in. Now start the sign-in again in the app."
+  }
+}

@@ -32,6 +32,7 @@ from .login_branding import consume as login_branding
 from .moderation import moderation_once
 from .news import publish_due
 from .notify import notifications, reminders_once
+from .oidc import logout as oidc_logout
 from .outbox import emit
 from .plugins.jobs import housekeeping as plugin_housekeeping
 from .polls import polls_once
@@ -317,6 +318,8 @@ def main() -> None:
     for i in range(link_preview.THREADS):  # wartet auf fremde Seiten
         threading.Thread(target=link_preview.loop, args=(lambda: stop,), name=f"link-preview-{i}", daemon=True).start()
     videos.start_threads(lambda: stop)  # ein 4K-Video dauert Minuten
+    # Wer den Zugang verliert, fliegt auch aus den Apps des Vereins; wartet auf fremde Server
+    threading.Thread(target=oidc_logout.loop, args=(lambda: stop,), name="oidc", daemon=True).start()
     # Vektoren der semantischen Suche (F-SRCH-02): eigener Faden, der Dienst darf langsam sein oder fehlen
     threading.Thread(target=embeddings.loop, args=(lambda: stop,), name="embeddings", daemon=True).start()
     # Abgleich mit der Mitgliederquelle in eigenem Faden: easyVerein kann dauern, Zustellung und Verteiler laufen weiter

@@ -18,7 +18,6 @@ stimmt zu, und `token` tauscht den Einmal-Code gegen ein Paar Token.
   schaltet er Programme auf dem eigenen Gerät ab, endet sie (`club_config.end_unlisted`)."""
 
 import base64
-import hashlib
 import hmac
 import json
 import re
@@ -28,7 +27,7 @@ import time
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Annotated, Literal
-from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from uuid import UUID
 
 import httpcore
@@ -44,6 +43,7 @@ from .. import access, audit, auth, club_config, keys, netguard
 from ..config import oauth_extra_hosts, settings
 from ..db import tx
 from ..errors import Problem, say
+from ..forms import MAX_FORM, Refused, own_origin, proves, read_form, single
 from ..i18n import request_locale
 from ..i18n import t as tr
 from ..ids import uuid7
@@ -59,7 +59,7 @@ ACCESS_TTL, REFRESH_TTL, CODE_TTL = timedelta(hours=1), timedelta(days=90), time
 CONSENT_TTL_S, CONSENT_WAIT_S = 600, 1.0  # so lange gilt die Seite; so lange muss sie mindestens zu sehen sein
 MAX_CONNECTIONS = 10
 MAX_DOCUMENT, FETCH_S = 16_384, 5.0
-MAX_QUERY, MAX_FORM = 3000, 8000
+MAX_QUERY = 3000
 AUTHORIZE = "/api/v1/oauth/authorize"
 TOKEN = "/api/v1/oauth/token"
 PENDING = "__Host-cf_oauth"  # Anfrage, die auf die Anmeldung wartet
@@ -116,14 +116,6 @@ def authorization_server() -> JSONResponse:
 
 
 # ---------------------------------------------------------------- Der Assistent und seine Rückleitung
-
-
-class Refused(Exception):
-    """Anfrage, die nirgendwohin zurückgeleitet wird: `kind` ist die Seite aus dem Katalog `oauth_page`."""
-
-    def __init__(self, kind: str, status: int = 400, **values: str) -> None:
-        super().__init__(kind)
-        self.kind, self.status, self.values = kind, status, values
 
 
 class Document(BaseModel):
@@ -293,18 +285,6 @@ def _session(request: Request) -> auth.Principal | None:
         raise Refused("no_access", 403) from None
 
 
-def _single(query: str, limit: int) -> dict[str, str]:
-    """Felder einer Anfrage; doppelte sind ungültig (OAuth 2.1 § 3.1)."""
-    if len(query) > limit:
-        raise ValueError
-    pairs = parse_qsl(query, keep_blank_values=True, max_num_fields=40)
-    out = dict(pairs)
-    # Steuerzeichen erlaubt kein Feld (RFC 6749 Anhang A), ein Nullzeichen nähme die Datenbank nicht
-    if len(out) != len(pairs) or any(re.search(r"[\x00-\x1f\x7f]", x) for pair in pairs for x in pair):
-        raise ValueError
-    return out
-
-
 def _allowed(conn: Connection, member: UUID) -> list[Right]:
     return [r for r in RIGHTS if access.may_use(conn, target(r), member)]
 
@@ -373,7 +353,7 @@ def _authorize(request: Request) -> Response:
             raise Refused("start_again")
         return RedirectResponse(f"{AUTHORIZE}?{query}", status_code=303, headers={"Cache-Control": "no-store"})
     try:
-        a = _single(query, MAX_QUERY)
+        a = single(query, MAX_QUERY)
     except ValueError:
         raise Refused("client") from None
     host = client_host(a.get("client_id", ""))
@@ -423,19 +403,9 @@ def authorize(request: Request) -> Response:
         return _refused(request, e)
 
 
-async def _form(request: Request) -> str:
-    """Formular selbst lesen, höchstens `MAX_FORM` Bytes."""
-    data = b""
-    async for chunk in request.stream():
-        data += chunk
-        if len(data) > MAX_FORM:
-            return ""
-    return data.decode("ascii", "replace")
-
-
 @router.post(AUTHORIZE)
 async def decide(request: Request) -> Response:
-    body = await _form(request)
+    body = await read_form(request)
     try:
         return await run_in_threadpool(_decide, request, body)
     except Refused as e:
@@ -443,9 +413,7 @@ async def decide(request: Request) -> Response:
 
 
 def _decide(request: Request, body: str) -> Response:
-    u = urlsplit(settings.public_url)
-    if request.headers.get("origin", "").lower() != f"{u.scheme}://{u.netloc}".lower() \
-            or request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+    if not own_origin(request):
         raise Refused("expired", 403)
     p = _session(request)
     form = parse_qs(body)
@@ -516,7 +484,7 @@ class TokenError(Exception):
 
 @router.post(TOKEN)
 async def token(request: Request) -> Response:
-    body = await _form(request)
+    body = await read_form(request)
     headers = {"Cache-Control": "no-store", "Pragma": "no-cache"}
     try:
         return JSONResponse(await run_in_threadpool(_token, request, body), headers=headers)
@@ -532,7 +500,7 @@ def _token(request: Request, body: str) -> dict:
     if cfg is None:  # ruht nur: das Token bleibt gültig, bis der Verein wieder einschaltet
         raise TokenError("temporarily_unavailable", 503, 3600)
     try:
-        return _exchange(cfg, _single(body, MAX_FORM))
+        return _exchange(cfg, single(body, MAX_FORM))
     except (TokenError, ValueError) as e:
         # Gebremst wird nur, was geraten sein kann: Hinter einer Adresse stehen bei Anbietern viele Personen. Einen Code
         # oder ein Token zu prüfen kostet einen Hash und einen Griff in den Index. Wessen Verbindung beendet ist, der
@@ -588,12 +556,8 @@ def _first(f: dict[str, str], client_id: str, *, listed: bool) -> dict:
             _note_reuse(conn, c.ended, c.client_name, c.member_id)
     if c is None:
         raise TokenError("invalid_grant" if listed else "unauthorized_client")
-    verifier = f.get("code_verifier", "")
     if c.state != "ok" or c.client_id != client_id or c.redirect_uri != f.get("redirect_uri") \
-            or not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier):
-        raise TokenError("invalid_grant", known=True)
-    proof = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    if not hmac.compare_digest(proof, c.challenge):
+            or not proves(f.get("code_verifier", ""), c.challenge):
         raise TokenError("invalid_grant", known=True)
     if c.resource != resource() or f.get("resource") != c.resource:
         raise TokenError("invalid_target", known=True)

@@ -1,0 +1,46 @@
+{% extends "login_page.html" %}
+{% block style %}
+  dl { margin: 0 0 16px; border-top: 1px solid var(--line); }
+  dl div { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  dt { color: var(--muted); font-size: 0.9rem; }
+  dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-direction: column; gap: 10px; }
+  .plain { background: none; color: var(--text); border: 1px solid var(--line); }
+{% endblock %}
+{% block content %}
+{% if kind == 'notice' %}
+<p>{{ intro }}</p>
+{% if facts %}
+<dl id="oidc-facts">
+{% for name, value in facts %}
+<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>
+{% endfor %}
+</dl>
+{% endif %}
+<p id="oidc-subject">{{ subject }}</p>
+<p>{{ target }}</p>
+<p class="hint" id="oidc-member">{{ signed_in }}</p>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="request" value="{{ sealed }}">
+  <div class="actions">
+  <button class="button" type="submit" name="decision" value="continue" id="oidc-continue">{{ texts.button }}</button>
+  <button class="button plain" type="submit" name="decision" value="cancel" id="oidc-cancel">{{ cancel }}</button>
+  </div>
+</form>
+{% elif kind in ('logout', 'logout_ask') %}
+{% if intro %}<p>{{ intro }}</p>{% endif %}
+<p>{{ texts.body if sealed else '' }}</p>
+<div class="actions">
+{% if back %}<a class="button" href="{{ back }}" id="oidc-back">{{ back_text }}</a>{% endif %}
+{% if sealed %}
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="request" value="{{ sealed }}">
+  <button class="button plain" type="submit" id="oidc-logout">{{ texts.button }}</button>
+</form>
+{% endif %}
+</div>
+{% else %}
+<p>{{ texts.body }}</p>
+{% if detail %}<p>{{ detail }}</p>{% endif %}
+{% endif %}
+{% endblock %}

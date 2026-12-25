@@ -39,6 +39,7 @@ from .login_broker import (
     Client,
     ProviderCfg,
     check_member_may_login,
+    confirm_email,
     make_client,
     native_return_url,
     native_session_out,
@@ -63,6 +64,9 @@ LIMITS = {
     "oauth_authorize": [(timedelta(minutes=15), 30)],
     "oauth_denied": [(timedelta(minutes=15), 100)],
     "oauth_refresh": [(timedelta(hours=1), 60)],
+    # clubforge als Anmeldedienst (oidc/provider.py): Anmeldungen je Person, abgelehnte Anfragen je IP
+    "oidc_authorize": [(timedelta(minutes=15), 60)],
+    "oidc_denied": [(timedelta(minutes=15), 100)],
 }
 PAGE_CSP = ("default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; "
             "form-action 'self'; frame-ancestors 'none'")
@@ -102,7 +106,7 @@ def email_sources(p: ProviderCfg) -> list[str] | None:
     return [str(x) for x in s] if isinstance(s, list) and s else None
 
 
-def issue_ticket(conn: Connection, email: str, member_id: UUID, client: Client) -> tuple[str, str]:
+def issue_ticket(conn: Connection, email: str | None, member_id: UUID, client: Client) -> tuple[str, str]:
     """Link-Token und Code einer Anfrage; ältere offene Anfragen bleiben gültig (sonst könnte jede:r fremde Links
     entwerten). Hält die Person fest, damit „Alle Sitzungen beenden“ auch eine gerade entstehende Anfrage trifft."""
     check_member_may_login(conn, member_id)
@@ -220,6 +224,8 @@ def email_link_use(request: Request, t: str) -> Response:
             return page(request, "expired", 403)
         if not use_ticket(conn, ticket.id):
             return page(request, "expired", 410)
+        if ticket.email:
+            confirm_email(conn, ticket.member_id, ticket.email)
         if ticket.client == "native":
             client = Client(kind="native", challenge=ticket.challenge, state=ticket.state,
                             redirect_uri=ticket.redirect_uri)
@@ -259,6 +265,7 @@ def redeem_code[T](email_raw: str, code: str, done: Callable[[Connection, UUID],
         if hit is not None:
             check_member_may_login(conn, hit.member_id)
             if use_ticket(conn, hit.id):
+                confirm_email(conn, hit.member_id, email)
                 return done(conn, hit.member_id)
     with tx() as conn:  # Fehlversuch in eigener Transaktion, damit er auch bei der Ablehnung zählt
         over_limit(conn, "code", email)
@@ -290,5 +297,5 @@ def emergency_link(email_raw: str) -> str | None:
         member = conn.execute(text("SELECT cf_email_login_member(:e, NULL)"), {"e": email}).scalar()
         if member is None:
             return None
-        token, _ = issue_ticket(conn, email, member, Client())
+        token, _ = issue_ticket(conn, None, member, Client())  # ohne Mail beweist der Link die Adresse nicht
     return link_url(token)

@@ -37,6 +37,10 @@ dev = [
   "pytest>=9.0.3,<10",
   "hypothesis>=6.140,<7",
   "ruff>=0.13,<1",
+  # fremder Client für clubforge als Anmeldedienst (test_oidc_provider.py); 1.10 war beim Sperren vier Tage alt
+  "authlib>=1.9,<1.10",
+  # Sitzung der Beispiel-App (docs/apps/beispiele/fastapi), sie läuft im Test-Image
+  "itsdangerous>=2.2,<3",
 ]
 
 [tool.uv]
