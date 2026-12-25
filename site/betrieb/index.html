@@ -196,7 +196,7 @@ sudo --preserve-env=CF_SMTP_PASSWORD bash install.sh \
     <figure>
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="../img/architektur-dunkel.svg">
-        <img class="arch" src="../img/architektur-hell.svg" width="1300" height="570" alt="Architektur: Die Expo-App mit lokaler SQLite-Datenbank spricht über Caddy mit FastAPI-API und PowerSync, optional auch mit Zitadel; Worker und PostgreSQL liegen auf dem Vereinsserver, Mail, Web Push und das Push-Gateway sind externe Dienste." loading="lazy" decoding="async">
+        <img class="arch" src="../img/architektur-hell.svg" width="1300" height="570" alt="Architektur: Die Expo-App mit lokaler SQLite-Datenbank spricht über Caddy mit FastAPI-API und PowerSync; Worker, PostgreSQL und auf Wunsch Zitadel laufen auf dem Vereinsserver. Mail, Web Push und Push-Gateway sind extern, Programme und Plugins greifen über die API zu." loading="lazy" decoding="async">
       </picture>
       <figcaption>Gerät, Vereinsserver und externe Dienste. Zitadel ist seit 0.7.0 optional. Gestrichelt: das Push-Gateway des Projekts für die Apps, erst mit den Store-Apps im Einsatz.</figcaption>
     </figure>

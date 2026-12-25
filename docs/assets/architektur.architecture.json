@@ -28,7 +28,7 @@
      "label": "Login"
     },
     "external": {
-     "label": "extern / später"
+     "label": "extern"
     },
     "messagebus": {
      "visible": false
@@ -83,7 +83,7 @@
    "id": "api",
    "type": "backend",
    "label": "FastAPI-API",
-   "sublabel": "Commands, Auth, Suche",
+   "sublabel": "Commands, Anmeldung, Suche",
    "pos": [
     600,
     110
@@ -110,8 +110,8 @@
   {
    "id": "zitadel",
    "type": "security",
-   "label": "Zitadel v4",
-   "sublabel": "Login v2, OIDC",
+   "label": "Zitadel (optional)",
+   "sublabel": "eigener Anmeldedienst",
    "pos": [
     600,
     400
@@ -181,10 +181,24 @@
    "id": "gateway",
    "type": "external",
    "label": "Push-Gateway",
-   "sublabel": "APNs / FCM (später)",
+   "sublabel": "Apple, Google, Desktop",
    "pos": [
     1080,
     250
+   ],
+   "size": [
+    160,
+    60
+   ]
+  },
+  {
+   "id": "programme",
+   "type": "external",
+   "label": "Programme, Plugins",
+   "sublabel": "API, MCP, Plugin-Dienste",
+   "pos": [
+    45,
+    402
    ],
    "size": [
     160,
@@ -248,7 +262,8 @@
    "to": "zitadel",
    "label": "Login",
    "fromSide": "right",
-   "toSide": "left"
+   "toSide": "left",
+   "variant": "dashed"
   },
   {
    "id": "api-pg",
@@ -274,7 +289,8 @@
    "from": "zitadel",
    "to": "pg",
    "fromSide": "right",
-   "toSide": "bottom"
+   "toSide": "bottom",
+   "variant": "dashed"
   },
   {
    "id": "worker-pg",
@@ -311,6 +327,13 @@
    "label": "/.well-known/clubforge.json",
    "fromSide": "bottom",
    "toSide": "top"
+  },
+  {
+   "id": "prog-caddy",
+   "from": "programme",
+   "to": "caddy",
+   "fromSide": "right",
+   "toSide": "left"
   }
  ]
 }
