@@ -38,7 +38,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from urllib.parse import quote
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 import httpx
 import jwt
@@ -53,6 +52,7 @@ from .config import settings
 from .db import engine, tx
 from .errors import Problem, say_group
 from .ids import stable
+from .recurrence import day_range
 
 log = logging.getLogger("clubforge.gcal")
 
@@ -246,9 +246,7 @@ def payload(o: Any) -> dict:
     parts = [p for p in (desc, f"Abgesagt: {o.cancel_reason}" if o.cancelled_at and o.cancel_reason else None,
                          f"In der App: {link}", NOTICE) if p]
     if o.all_day:
-        start = {"date": o.start_at.astimezone(ZoneInfo(o.tzid)).date().isoformat()}
-        end_day = (o.end_at - timedelta(seconds=1)).astimezone(ZoneInfo(o.tzid)).date() + timedelta(days=1)
-        end = {"date": end_day.isoformat()}
+        start, end = ({"date": d.isoformat()} for d in day_range(o.start_at, o.end_at, o.tzid))
     else:
         start = {"dateTime": o.start_at.astimezone(UTC).isoformat(), "timeZone": o.tzid}
         end = {"dateTime": o.end_at.astimezone(UTC).isoformat(), "timeZone": o.tzid}

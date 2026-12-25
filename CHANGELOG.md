@@ -68,6 +68,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   hinterlegt) und kein anderer nutzbarer Weg bleibt.
 
 ### Behoben
+- **Kalender-Abo:** Ganztägige Termine stehen im abonnierten Kalender als ganze Tage, bisher als Termin mit Uhrzeit.
 - Ändert ein Vereins-Admin die Einstellungen eines Plugins, nennt der Webhook `PluginSettingsChanged` jetzt das Plugin (`slug`).
 - **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.
 

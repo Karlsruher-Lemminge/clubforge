@@ -26,6 +26,14 @@ def to_utc(local: datetime, tz: ZoneInfo) -> datetime:
     return local.replace(tzinfo=tz, fold=0).astimezone(UTC)
 
 
+def day_range(start_at: datetime, end_at: datetime, tzid: str) -> tuple[date, date]:
+    """Ganztägiger Termin als Tage in der Zeitzone des Termins, der zweite ausgeschlossen (so wollen es iCalendar und
+    Google). Ein Ende um 0 Uhr zählt nicht als weiterer Tag."""
+    tz = ZoneInfo(tzid)
+    last = (end_at - timedelta(seconds=1)).astimezone(tz).date()
+    return start_at.astimezone(tz).date(), last + timedelta(days=1)
+
+
 def expand(local_start: datetime, duration_min: int, rrule: str | None, tzid: str, window_from: date,
            window_to: date, until_local: date | None = None) -> list[Occ]:
     tz = ZoneInfo(tzid)

@@ -1,7 +1,14 @@
 """iCal-Abo (SPEC.md F-CAL-01, Prüfschritt 7 aus SPEC.md § 13)."""
 
+from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
 from icalendar import Calendar
 from sqlalchemy import text
+
+from clubforge import gcal, ical
+from clubforge.recurrence import expand
 
 from .conftest import PERSONAS, token_for
 from .test_commands import commit, make_occurrence
@@ -85,3 +92,66 @@ def test_unknown_feed_is_plain_text_404(client):
     assert r.status_code == 404
     assert r.headers["content-type"].startswith("text/plain")  # ein Mensch im Browser liest einen Satz, kein JSON
     assert "Kalender-Abo" in r.text
+
+
+# ---------------------------------------------------------------- Ganztägig
+
+
+def _row(start: datetime, end: datetime, **kw) -> SimpleNamespace:
+    return SimpleNamespace(**{"id": "o", "title": "T", "start_at": start, "end_at": end, "cancelled_at": None,
+                              "cancel_reason": None, "updated_at": start, "location": None, "description": None,
+                              "all_day": True, "tzid": "Europe/Berlin", "my_status": None, **kw})
+
+
+def _event(row: SimpleNamespace):
+    (ev,) = Calendar.from_ical(ical.render([row], ical.Scope())).walk("VEVENT")
+    return ev
+
+
+@pytest.mark.parametrize(("local", "minutes", "first", "until"), [
+    (datetime(2027, 7, 10), 1440, date(2027, 7, 10), date(2027, 7, 11)),  # Mitternacht in Berlin ist 22 Uhr UTC
+    (datetime(2027, 1, 10), 1439, date(2027, 1, 10), date(2027, 1, 11)),
+    (datetime(2027, 7, 10), 3 * 1440, date(2027, 7, 10), date(2027, 7, 13)),
+    (datetime(2027, 3, 27), 2 * 1440, date(2027, 3, 27), date(2027, 3, 29)),  # Beginn der Sommerzeit
+    (datetime(2027, 10, 30), 2 * 1440, date(2027, 10, 30), date(2027, 11, 1)),  # und ihr Ende
+    (datetime(2027, 7, 10, 18), 60, date(2027, 7, 10), date(2027, 7, 11)),  # Mitternacht ist nicht erzwungen
+])
+def test_all_day_as_dates_like_google(local, minutes, first, until):
+    (occ,) = expand(local, minutes, None, "Europe/Berlin", local.date(), local.date())
+    row = _row(occ.start_at, occ.end_at)
+    ev = _event(row)
+    for name, day in (("dtstart", first), ("dtend", until)):
+        assert type(ev[name].dt) is date and ev[name].dt == day and ev[name].params["VALUE"] == "DATE"
+    body = gcal.payload(row)
+    assert (body["start"], body["end"]) == ({"date": first.isoformat()}, {"date": until.isoformat()})
+
+
+def test_timed_events_keep_their_time():
+    start = datetime(2027, 7, 10, 16, tzinfo=UTC)
+    ev = _event(_row(start, start + timedelta(hours=1), all_day=False))
+    assert (ev["dtstart"].dt, ev["dtend"].dt) == (start, start + timedelta(hours=1))
+
+
+def test_feed_all_day_series_moved_and_cancelled(owner, client):
+    """Ganztägige Termine einer Serie über den echten Feed: Jeder steht an seinem Tag, auch verschoben (hier
+    auf zwei Tage) und abgesagt."""
+    mia = PERSONAS["mia"]
+    ids = [make_occurrence(owner, None, [mia]) for _ in range(3)]
+    day = datetime.now(UTC).date() + timedelta(days=10)
+    midnight = "(CAST(:d AS date) + make_interval(days => {})) AT TIME ZONE 'Europe/Berlin'"
+    with owner.begin() as c:
+        eid = c.execute(text("SELECT event_id FROM occurrence WHERE id = :o"), {"o": ids[0]}).scalar_one()
+        c.execute(text("UPDATE event SET all_day = true WHERE id = :e"), {"e": eid})
+        for i, o in enumerate(ids):
+            c.execute(text(f"""UPDATE occurrence SET event_id = :e, original_local_date = :d,
+                                 start_at = {midnight.format(0)}, end_at = {midnight.format(2 if i == 1 else 1)},
+                                 start_overridden = :moved, cancelled_at = CASE WHEN :gone THEN now() END
+                               WHERE id = :o"""),
+                      {"e": eid, "o": o, "d": day + timedelta(days=7 * i), "moved": i == 1, "gone": i == 2})
+    url = client.post("/api/v1/me/ical-token", json={"mode": "all"},
+                      headers={"Authorization": f"Bearer {token_for(mia)}"}).json()["url"]
+    feed = _uids(client.get(_feed_path(url)).content)
+    for i, o in enumerate(ids):
+        ev, first = feed[str(o)], day + timedelta(days=7 * i)
+        assert (ev["dtstart"].dt, ev["dtend"].dt) == (first, first + timedelta(days=2 if i == 1 else 1))
+        assert str(ev["status"]) == ("CANCELLED" if i == 2 else "CONFIRMED")

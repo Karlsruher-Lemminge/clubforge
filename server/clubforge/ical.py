@@ -25,6 +25,7 @@ from .db import tx
 from .errors import Problem
 from .i18n import member_locale, t
 from .ids import uuid7
+from .recurrence import day_range
 
 router = APIRouter(prefix="/api/v1")
 
@@ -136,7 +137,7 @@ def _occurrences(member_id: UUID, scope: Scope) -> tuple[list, str]:
         rows = conn.execute(text(f"""
             SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason, o.updated_at,
                    coalesce(o.title_override, e.title) AS title, e.location, e.description, e.all_day,
-                   c.status AS my_status
+                   e.tzid, c.status AS my_status
             FROM occurrence o JOIN event e ON e.id = o.event_id
             LEFT JOIN commitment c ON c.occurrence_id = o.id AND c.member_id = :m
             WHERE e.deleted_at IS NULL AND o.start_at >= :from AND o.start_at < :to AND {filt}
@@ -169,8 +170,9 @@ def render(rows: list, scope: Scope, locale: str | None = None) -> bytes:
             desc = desc[:500].rstrip() + " …"
         ev.add("uid", f"{r.id}@clubforge")
         ev.add("summary", title)
-        ev.add("dtstart", r.start_at)
-        ev.add("dtend", r.end_at)
+        start, end = day_range(r.start_at, r.end_at, r.tzid) if r.all_day else (r.start_at, r.end_at)
+        ev.add("dtstart", start)  # ein `date` schreibt icalendar als VALUE=DATE
+        ev.add("dtend", end)
         ev.add("dtstamp", r.updated_at)
         ev.add("last-modified", r.updated_at)
         if r.location:
