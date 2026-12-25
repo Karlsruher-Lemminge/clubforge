@@ -13,10 +13,11 @@ from sqlalchemy import text
 from clubforge import integrations, notify_recipients
 from clubforge.delivery import _precheck
 from clubforge.ids import uuid7
-from clubforge.notify import deliver
+from clubforge.notify import deliver, notifications
 from clubforge.notify_recipients import Ctx, integration_notice, plugin_message
 from clubforge.notify_rules import BY_KEY
 from clubforge.plugins import notices
+from clubforge.plugins.bridge import make_cursor
 from clubforge.plugins.manifest import parse_manifest
 
 from .test_integrations import one
@@ -123,7 +124,7 @@ def test_manifest_prueft_vorlagen(slug, change, path):  # noqa: F811
 def test_vorlage_genuegt_ohne_dienst(slug):  # noqa: F811
     doc = example("auslagen", slug, notices=NOTICES, scopes=["notify:member", "notify:roles"], optional_scopes=[],
                   webhooks=[])
-    del doc["service"]
+    del doc["service"], doc["settings"]
     assert parse_manifest(json.dumps(doc).encode()).service is None
 
 
@@ -131,18 +132,19 @@ def test_vorlage_genuegt_ohne_dienst(slug):  # noqa: F811
 
 
 def test_dienst_an_eine_person_bis_zur_glocke(owner, plugin, service, person):
-    r = service("POST", "/notify", json={"title": "Beleg erstattet", "url": "/kalender",
+    title = f"Beleg {uuid7()} erstattet"
+    r = service("POST", "/notify", json={"title": title, "url": "/kalender",
                                          "to": {"persons": [person(MIA)]}})
     assert r.status_code == 202, r.text
     for _ in range(40):
         with owner.connect() as c:
             rows = c.execute(text("""SELECT member_id, title, target_url FROM notification
-                                     WHERE type = 'plugin_message' AND title LIKE '%Beleg erstattet'
-                                       AND created_at > now() - interval '2 minutes'""")).all()
+                                     WHERE type = 'plugin_message' AND title LIKE '%' || :t"""), {"t": title}).all()
         if rows:
             break
         time.sleep(0.5)
-    assert [(r.member_id, r.title, r.target_url) for r in rows] == [(MIA, "Auslagen: Beleg erstattet", "/kalender")]
+    assert [(r.member_id, r.title, r.target_url) for r in rows] == [(MIA, f"Auslagen: {title}", "/kalender")]
+    execute(owner, "DELETE FROM notification WHERE type = 'plugin_message' AND title LIKE '%' || :t", t=title)
     assert one(owner, "SELECT count(*) AS n FROM plugin_notice_to WHERE plugin_id = :p AND member_id = :m",
                p=plugin.id, m=MIA).n == 1
     log = one(owner, "SELECT after FROM audit_log WHERE action = 'integration.notify_to' AND target_id = :a",
@@ -219,7 +221,7 @@ def test_seite_an_eine_rolle(owner, api, plugin, slug):  # noqa: F811
     ev = events(owner, plugin)[0]
     got = notes(owner, ev)
     assert set(got) == {OLE}
-    assert (got[OLE].title, got[OLE].target_url) == ("Auslagen: Neuer Beleg", f"/erweiterung/{slug}/pruefen?ziel=b-17")
+    assert (got[OLE].title, got[OLE].url) == ("Auslagen: Neuer Beleg", f"/erweiterung/{slug}/pruefen?ziel=b-17")
     assert api("POST", "/notify", json={"notice": "eingereicht", "target": "b-17"}).status_code == 200
     assert len(events(owner, plugin)) == 1  # Wiederholung
     assert api("POST", "/notify", json={"notice": "eingereicht", "target": "b-18"}).status_code == 200
@@ -230,6 +232,22 @@ def test_seite_an_sich_selbst(owner, api, plugin):  # noqa: F811
     assert api("POST", "/notify", json={"notice": "erinnerung"}).status_code == 200
     got = notes(owner, events(owner, plugin)[0])
     assert set(got) == {MIA} and got[MIA].body == "Bitte nachreichen."
+
+
+def test_verteiler_laesst_die_person_selbst_zu(owner, plugin):
+    """Der ganze Weg: Sonst streicht der Verteiler, wer ein Ereignis auslöst. An eine Rolle bleibt es dabei."""
+    def bell(**payload) -> set:
+        ev = event(plugin, MIA, **payload)
+        ev.type, ev.aggregate_type = "PluginNotice", "plugin"
+        with owner.connect() as c, c.begin() as tx:
+            notifications(c, ev)
+            out = c.execute(text("""SELECT member_id FROM notification WHERE type = 'plugin_message'
+                                      AND target_url = :u"""), {"u": payload["url"]}).scalars().all()
+            tx.rollback()
+        return set(out)
+
+    assert bell(to="self", members=[str(MIA)], url=f"/x/{uuid7()}") == {MIA}
+    assert bell(role="kasse", url=f"/x/{uuid7()}") == {OLE}
 
 
 def test_seite_nur_vorlagen(api, plugin):  # noqa: F811
@@ -299,10 +317,10 @@ def test_nachbau_wie_die_api(api, plugin, slug, tmp_path):  # noqa: F811
 # ---------------------------------------------------------------- Empfänger
 
 
-def test_stummgeschaltet_gilt_fuer_alles_vom_plugin(client, web, owner, api, plugin):  # noqa: F811
+def test_stummgeschaltet_gilt_fuer_alles_vom_plugin(client, web, owner, api, plugin, slug):  # noqa: F811
     assert api("PUT", "/mute", json={"muted": True}).json() == {"muted": True}
     assert api("PUT", "/mute", json={"muted": True}).status_code == 200
-    mine = next(p for p in client.get("/api/v1/me/plugins", headers=web(MIA)).json() if p["id"] == str(plugin.id))
+    mine = next(p for p in client.get("/api/v1/me/plugins", headers=web(MIA)).json() if p["slug"] == slug)
     assert mine["muted"] and mine["notifies"]
     assert set(notes(owner, event(plugin, role="kasse"))) == {OLE}
     club = SimpleNamespace(aggregate_id=plugin.account, payload={"audience": "club", "rudel_ids": [], "name": "x",
@@ -444,3 +462,123 @@ def test_seite_liest_verantwortliche_auf_wunsch(api, plugin, person, termin):  #
     got = found(api("GET", "/events", ADA, params={**q, "responsibles": True}), termin)["responsibles"]
     assert sorted(x["person"] or "" for x in got) == ["", mia]
     assert all(set(x) == {"person", "display_name"} for x in got)
+
+
+# ---------------------------------------------------------------- Zu- und Absagen
+
+
+@pytest.fixture
+def zusagen(owner, api, plugin, person, termin):  # noqa: F811
+    """Mia und Ole haben zum Termin geantwortet; Mia ist in der freigegebenen Gruppe und hat allem zugestimmt"""
+    group = one(owner, """SELECT rm.rudel_id FROM rudel_membership rm JOIN rudel r ON r.id = rm.rudel_id
+                          WHERE rm.member_id = :m AND r.visibility <> 'private' AND r.archived_at IS NULL
+                            AND r.kind <> 'all_members' LIMIT 1""", m=MIA).rudel_id
+    scopes = [*SCOPES, "commitments:read"]
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO plugin_group VALUES (:p, :g)"), {"p": plugin.id, "g": group})
+        c.execute(text("""UPDATE plugin_version SET manifest = jsonb_set(manifest, '{scopes}', CAST(:s AS jsonb))
+                          WHERE plugin_id = :p"""), {"p": plugin.id, "s": json.dumps(scopes)})
+        c.execute(text("UPDATE plugin SET scopes = :s, scopes_ever = :s WHERE id = :p"), {"p": plugin.id, "s": scopes})
+        c.execute(text("UPDATE service_account SET scopes = :s WHERE id = :a"), {"a": plugin.account, "s": scopes})
+        old = c.execute(text("SELECT * FROM commitment WHERE occurrence_id = :o AND member_id = ANY (:m)"),
+                        {"o": termin.id, "m": [MIA, OLE]}).mappings().all()
+        c.execute(text("DELETE FROM commitment WHERE occurrence_id = :o AND member_id = ANY (:m)"),
+                  {"o": termin.id, "m": [MIA, OLE]})
+        for m in (MIA, OLE):
+            c.execute(text("""INSERT INTO commitment (id, occurrence_id, member_id, status, comment, set_by)
+                              VALUES (:i, :o, :m, 'declined', 'Vertraulich', :m)"""),
+                      {"i": uuid7(), "o": termin.id, "m": m})
+    mia, ole = person(MIA), person(OLE)
+    agree(api, "commitments:read")
+    yield SimpleNamespace(mia=mia, ole=ole, group=group)
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM commitment WHERE occurrence_id = :o AND member_id = ANY (:m)"),
+                  {"o": termin.id, "m": [MIA, OLE]})
+        for r in old:
+            cols = ("id", "occurrence_id", "member_id", "status", "waitlist_pos", "comment", "set_by", "created_at",
+                    "updated_at")
+            c.execute(text(f"INSERT INTO commitment ({', '.join(cols)}) VALUES ({', '.join(':' + k for k in cols)})"),
+                      {k: r[k] for k in cols})
+
+
+def who(service, termin, **q) -> tuple[list, bool]:
+    r = service("GET", "/commitments", params={"from": termin.start_at.isoformat(), **q})
+    assert r.status_code == 200, r.text
+    assert "Vertraulich" not in r.text and str(MIA) not in r.text
+    d = r.json()
+    return ([(x["person"], x["status"]) for x in d["commitments"] if x["occurrence_id"] == str(termin.id)],
+            str(termin.id) in d["restricted"])
+
+
+def test_dienst_liest_zusagen_nur_mit_zustimmung(owner, api, plugin, service, zusagen, termin):  # noqa: F811
+    seen = ([(zusagen.mia, "declined")], False)
+    assert who(service, termin) == seen == who(service, termin, occurrence_id=str(termin.id))
+    assert who(service, termin, occurrence_id=str(uuid7())) == ([], False)
+    mine = one(owner, "SELECT id, :s AS start_at FROM commitment WHERE occurrence_id = :o AND member_id = :m",
+               o=termin.id, m=MIA, s=termin.start_at)
+    assert who(service, termin, cursor=make_cursor(mine)) == ([], False)  # nach der letzten Zeile geht es weiter
+    log = "SELECT count(*) AS n FROM audit_log WHERE action = 'integration.commitments_read' AND target_id = :a"
+    assert one(owner, log, a=plugin.account).n == 1  # höchstens einmal je Stunde
+    agree(api, "commitments:read", member=OLE)
+    both = {x[0] for x in who(service, termin)[0]}
+    in_group = one(owner, "SELECT count(*) AS n FROM rudel_membership WHERE rudel_id = :g AND member_id = :m",
+                   g=zusagen.group, m=OLE).n
+    assert both == ({zusagen.mia, zusagen.ole} if in_group else {zusagen.mia})
+    assert api("DELETE", "/consent", params={"scope": "commitments:read"}).status_code < 300
+    assert zusagen.mia not in {x[0] for x in who(service, termin)[0]}
+
+
+@pytest.mark.parametrize("sql", [
+    "DELETE FROM plugin_group WHERE plugin_id = :p",
+    "UPDATE plugin_consent SET background = false WHERE plugin_id = :p AND scope = 'commitments:read'",
+    "UPDATE plugin_consent SET expires_at = now() - interval '1 day' WHERE plugin_id = :p AND background",
+    "DELETE FROM access_grant WHERE plugin_id = :p",
+])
+def test_zusagen_enden_mit_jeder_voraussetzung(owner, plugin, service, zusagen, termin, sql):
+    assert who(service, termin)[0]
+    execute(owner, sql, p=plugin.id)
+    assert who(service, termin) == ([], False)
+
+
+def test_eingeschraenkte_teilnehmerliste_nur_als_termin(owner, service, zusagen, termin):
+    before = one(owner, "SELECT participants_visibility AS v FROM event WHERE id = :e", e=termin.event_id).v
+    execute(owner, "UPDATE event SET participants_visibility = 'responsible' WHERE id = :e", e=termin.event_id)
+    try:
+        assert who(service, termin) == ([], True)
+    finally:
+        execute(owner, "UPDATE event SET participants_visibility = :v WHERE id = :e", e=termin.event_id, v=before)
+    assert who(service, termin)[0]
+
+
+def test_private_gruppe_nur_als_termin_oder_gar_nicht(owner, service, zusagen, termin):
+    """Auch an eine private Gruppe: Die Antwort verriete, wer dort ist. Nur an sie: Es gibt ihn nicht."""
+    before = one(owner, "SELECT visibility AS v FROM event WHERE id = :e", e=termin.event_id).v
+    links = {"e": termin.event_id}
+    with owner.begin() as c:
+        old = c.execute(text("SELECT id, rudel_id FROM event_rudel WHERE event_id = :e"), links).all()
+        c.execute(text("""INSERT INTO event_rudel (id, event_id, rudel_id)
+                          SELECT gen_random_uuid(), :e, id FROM rudel WHERE visibility = 'private' LIMIT 1"""), links)
+    try:
+        assert who(service, termin) == ([], True)
+        execute(owner, "UPDATE event SET visibility = 'rudel' WHERE id = :e", **links)
+        execute(owner, """DELETE FROM event_rudel er USING rudel r
+                          WHERE r.id = er.rudel_id AND r.visibility <> 'private' AND er.event_id = :e""", **links)
+        assert who(service, termin) == ([], False)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE event SET visibility = :v WHERE id = :e"), {**links, "v": before})
+            c.execute(text("DELETE FROM event_rudel WHERE event_id = :e"), links)
+            for r in old:
+                c.execute(text("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :r)"),
+                          {**links, "i": r.id, "r": r.rudel_id})
+    assert who(service, termin)[0]
+
+
+def test_zusagen_brauchen_recht_und_zeitraum(owner, plugin, service, zusagen, termin):
+    start = termin.start_at.isoformat()
+    far = termin.start_at.replace(year=termin.start_at.year + 1).isoformat()
+    assert code(service("GET", "/commitments", params={"from": start, "to": far})) == (422, "invalid_query")
+    assert code(service("GET", "/commitments", params={"cursor": "x"})) == (422, "invalid_query")
+    execute(owner, "UPDATE service_account SET scopes = array_remove(scopes, 'commitments:read') WHERE id = :a",
+            a=plugin.account)
+    assert code(service("GET", "/commitments")) == (403, "missing_scope")

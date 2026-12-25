@@ -527,6 +527,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 ```json
 "scopes": ["notify:roles"],
 "roles": [{ "id": "kasse", "label": { "de": "Kasse" } }],
+"pages": [{ "id": "pruefen", "title": { "de": "Belege prüfen" }, "kind": "app", "path": "index.html" }],
 "notices": [
   { "id": "eingereicht", "to": "role:kasse", "title": { "de": "Neuer Beleg" }, "page": "pruefen" }
 ]
@@ -540,6 +541,7 @@ await bridge.call('notify.send', { notice: 'eingereicht', target: record.id });
 - **Recht:** `notify:member` für Vorlagen an `self`, `notify:roles` für Vorlagen an eine Rolle. Eine Zustimmung der Person ist nicht nötig.
 - **Wer etwas bekommt, erfährt die Seite nicht.** Bei einer Rolle bekommt die Person, die die Seite benutzt, selbst nichts, auch wenn sie die Rolle hat.
 - **Wiederholen ist gefahrlos:** Dieselbe Vorlage mit demselben `target` geht binnen einer Stunde nur einmal hinaus, die Antwort ist trotzdem `{}`.
+- Ältere clubforge kennen die Methode nicht (`unknown_method`) und lehnen ein Manifest mit `notices` ab. Setze `min_clubforge` entsprechend.
 - Schreib nichts Vertrauliches in `title` und `body`: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
 
 Besondere Fehler: `not_found`, wenn es die Vorlage nicht gibt; `missing_scope`; `rate_limited` über den [Grenzen](grenzwerte.md#benachrichtigungen-von-einer-seite); `rejected` mit `empty_role`, wenn niemand die Rolle hat, und mit `invalid_target`, wenn die Vorlage kein `page` hat.

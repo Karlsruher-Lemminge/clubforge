@@ -9,6 +9,10 @@
 - `notification_delivery.plugin_to`: an wen das Plugin wollte. Der Versand prüft Rolle und Zustimmung erneut.
 - `cf_integration_occurrence_details`: Absagegrund und Verantwortliche zu Terminen, die das Konto lesen darf. Eigene
   Funktion, damit `cf_integration_occurrences` ihren Rückgabetyp behält.
+- `cf_integration_commitments`: der Stand der Zusagen für den Dienst eines Plugins (`commitments:read`, § 8.1). Alle
+  Regeln stehen in der Funktion. Keine Zeile liefern Termine, deren Teilnehmerliste nur Verantwortliche sehen
+  oder die auch an eine private Gruppe gehen (die Antwort verriete, wer dort ist); welche das sind, sagt `restricted` in
+  `cf_integration_occurrence_details`, ohne den Grund.
 
 Revision ID: 0066
 Revises: 0062
@@ -105,12 +109,15 @@ $$ SELECT cf_plugin_acting(p_plugin) AND EXISTS (SELECT 1 FROM cf_plugin_role_me
 -- Verantwortliche des Termins und seiner Reihe, wie die App sie zeigt; nur Personen, die das Konto mit `members:read`
 -- ohnehin liest. Ohne das Recht NULL statt einer leeren Liste.
 CREATE FUNCTION cf_integration_occurrence_details(p_from timestamptz, p_to timestamptz)
-RETURNS TABLE (id uuid, cancel_reason text, responsibles jsonb)
+RETURNS TABLE (id uuid, cancel_reason text, restricted boolean, responsibles jsonb)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
 $$
   WITH seen AS MATERIALIZED (SELECT m.id, m.display_name FROM cf_integration_members() m
                              JOIN member x ON x.id = m.id AND x.listed)
   SELECT o.id, o.cancel_reason,
+         e.participants_visibility = 'responsible' OR EXISTS (
+           SELECT 1 FROM event_rudel er JOIN rudel r ON r.id = er.rudel_id
+           WHERE er.event_id = e.id AND r.visibility = 'private'),
     CASE WHEN EXISTS (SELECT 1 FROM service_account a WHERE a.id = cf_integration() AND a.disabled_at IS NULL
                       AND 'members:read' = ANY (a.scopes))
     THEN coalesce((SELECT jsonb_agg(jsonb_build_object('id', s.id, 'display_name', s.display_name)
@@ -118,7 +125,37 @@ $$
                    WHERE s.id IN (SELECT member_id FROM event_responsible WHERE event_id = o.event_id
                                   UNION SELECT member_id FROM occurrence_responsible WHERE occurrence_id = o.id)), '[]')
     END
-  FROM cf_integration_occurrences(p_from, p_to) x JOIN occurrence o ON o.id = x.id
+  FROM cf_integration_occurrences(p_from, p_to) x JOIN occurrence o ON o.id = x.id JOIN event e ON e.id = o.event_id
+$$;
+
+-- Nur Personen, die jetzt in einer freigegebenen Gruppe sind (auch bei Terminen des Vereins), das Plugin nutzen dürfen
+-- und der Nutzung ohne offene Seite zugestimmt haben
+CREATE FUNCTION cf_integration_commitments(p_from timestamptz, p_to timestamptz)
+RETURNS TABLE (id uuid, occurrence_id uuid, event_id uuid, start_at timestamptz, member_id uuid, status text,
+               updated_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  WITH who AS MATERIALIZED (
+    SELECT m.id FROM plugin p JOIN service_account a ON a.id = p.account_id
+    JOIN member m ON m.listed AND cf_may_use('plugin', p.id, m.id)
+     AND cf_plugin_consent(p.id, m.id, 'identity', false) AND cf_plugin_consent(p.id, m.id, 'commitments:read', true)
+    WHERE a.id = cf_integration() AND a.disabled_at IS NULL AND p.status = 'enabled'
+      AND 'commitments:read' = ANY (a.scopes) AND 'commitments:read' = ANY (p.scopes)
+      AND EXISTS (SELECT 1 FROM plugin_group g JOIN rudel r ON r.id = g.rudel_id
+                  JOIN rudel_membership rm ON rm.rudel_id = r.id AND rm.member_id = m.id
+                  WHERE g.plugin_id = p.id AND r.visibility <> 'private' AND r.archived_at IS NULL))
+  SELECT c.id, c.occurrence_id, x.event_id, x.start_at, c.member_id, c.status, c.updated_at
+  FROM cf_integration_occurrences(p_from, p_to) x
+  JOIN cf_integration_occurrence_details(p_from, p_to) d ON d.id = x.id AND NOT d.restricted
+  JOIN commitment c ON c.occurrence_id = x.id JOIN who ON who.id = c.member_id
+$$;
+
+-- Steht der Abruf in der letzten Stunde schon im Protokoll?
+CREATE FUNCTION cf_integration_logged(p_action text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT EXISTS (SELECT 1 FROM audit_log WHERE action = p_action AND target_id = cf_integration()
+                 AND at > now() - interval '1 hour')
 $$;
 """
 
@@ -129,6 +166,8 @@ GRANTS = {
     "cf_plugin_role_members(uuid, text)": "cf_worker",
     "cf_plugin_role_filled(uuid, text)": "cf_api",
     "cf_integration_occurrence_details(timestamptz, timestamptz)": "cf_api",
+    "cf_integration_commitments(timestamptz, timestamptz)": "cf_api",
+    "cf_integration_logged(text)": "cf_api",
 }
 
 

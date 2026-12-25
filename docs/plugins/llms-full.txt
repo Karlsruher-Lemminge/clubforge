@@ -40,6 +40,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | eine Karte auf der Startseite oder am Termin, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
 | auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
+| einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
+| lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
 | anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
 
 ## Noch nicht verfügbar
@@ -76,7 +78,6 @@ Rechte ohne Funktion:
 
 | Recht | Vorgesehen für |
 | --- | --- |
-| `commitments:read` | Lesen, wer zu- oder abgesagt hat |
 | `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
@@ -3317,6 +3318,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 ```json
 "scopes": ["notify:roles"],
 "roles": [{ "id": "kasse", "label": { "de": "Kasse" } }],
+"pages": [{ "id": "pruefen", "title": { "de": "Belege prüfen" }, "kind": "app", "path": "index.html" }],
 "notices": [
   { "id": "eingereicht", "to": "role:kasse", "title": { "de": "Neuer Beleg" }, "page": "pruefen" }
 ]
@@ -3330,6 +3332,7 @@ await bridge.call('notify.send', { notice: 'eingereicht', target: record.id });
 - **Recht:** `notify:member` für Vorlagen an `self`, `notify:roles` für Vorlagen an eine Rolle. Eine Zustimmung der Person ist nicht nötig.
 - **Wer etwas bekommt, erfährt die Seite nicht.** Bei einer Rolle bekommt die Person, die die Seite benutzt, selbst nichts, auch wenn sie die Rolle hat.
 - **Wiederholen ist gefahrlos:** Dieselbe Vorlage mit demselben `target` geht binnen einer Stunde nur einmal hinaus, die Antwort ist trotzdem `{}`.
+- Ältere clubforge kennen die Methode nicht (`unknown_method`) und lehnen ein Manifest mit `notices` ab. Setze `min_clubforge` entsprechend.
 - Schreib nichts Vertrauliches in `title` und `body`: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
 
 Besondere Fehler: `not_found`, wenn es die Vorlage nicht gibt; `missing_scope`; `rate_limited` über den [Grenzen](referenz/grenzwerte.md#benachrichtigungen-von-einer-seite); `rejected` mit `empty_role`, wenn niemand die Rolle hat, und mit `invalid_target`, wenn die Vorlage kein `page` hat.
@@ -3460,6 +3463,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | --- | --- | --- | --- |
 | GET | `/me` | Eigenes Dienstkonto | – |
 | GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
+| GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
 | GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
 | PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
 | DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
@@ -3601,6 +3605,29 @@ Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
 - `202` heißt angenommen, nicht zugestellt: Wer das Plugin [stummgeschaltet](datenschutz.md) hat, bekommt nichts. Das erfährst du nicht.
 - Die [Grenzen](referenz/grenzwerte.md#dienst) zählen getrennt von `notify:send`.
 - clubforge prüft deinen Text nicht. Schreib nichts Vertrauliches hinein: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+## Zusagen lesen
+
+`GET /commitments` mit dem Recht `commitments:read` (dazu `events:read`) nennt, wer zu einem Termin geantwortet hat, als Kennung und ohne Namen.
+
+```json
+{
+  "commitments": [
+    { "occurrence_id": "01990000-0000-7000-8000-00000000000d", "event_id": "01990000-0000-7000-8000-00000000000e", "person": "01990000-0000-7000-8000-00000000000c", "status": "going", "updated_at": "2026-12-22T18:00:00Z" }
+  ],
+  "restricted": [],
+  "next_cursor": null
+}
+```
+
+- `status` ist `going`, `maybe`, `declined` oder `waitlist`. Notiz und Gäste stehen nicht dabei.
+- **Es fehlen Personen, ohne dass es dasteht.** Dabei ist nur, wer in einer freigegebenen Gruppe ist, das Plugin nutzen darf und den Zu- und Absagen eigens zugestimmt hat, beim ersten Öffnen oder unter „Ich › Plugins“. Für Summen nimm die Zahlen aus `GET /events`.
+- **Ersetze bei dir immer den ganzen Zeitraum.** Wer widerruft oder die Gruppe verlässt, fehlt beim nächsten Abruf; lösche dann, was du gespeichert hast.
+- `restricted` nennt Termine, zu denen du keine Antworten bekommst: Ihre Teilnehmerliste sehen nur Verantwortliche, oder sie gehen auch an eine private Gruppe. Welcher Grund es ist, steht nicht dabei.
+- Höchstens 62 Tage je Anfrage, ohne Angabe die nächsten 30. Mit `occurrence_id` fragst du nur einen Termin ab.
+- Einmal je Stunde steht der Abruf im Protokoll des Vereins.
+
+Der Webhook [`CommitmentChanged`](referenz/webhooks.md#commitmentchanged) nennt auch mit diesem Recht keine Person. Er sagt dir, wann sich ein Abruf lohnt.
 
 ## Verantwortliche eines Termins
 
@@ -3773,7 +3800,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
 | 422 | `invalid_input` | – |
 | 422 | `invalid_owner` | „Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt“, „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
-| 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“ |
+| 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Zeitraum zwischen 0 und … Tagen“ |
 | 422 | `invalid_record` | „Der Datensatz ist kein gültiges JSON“, „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Der Baustein passt nicht zu seinem Schema“, „Namespace, Typ oder Schlüssel ungültig“, „Die Daten sind zu groß“, „Der Datensatz passt nicht zur Sammlung“ |
 | 422 | `invalid_role` | „Diese Rolle hat das Plugin nicht“ |
 | 422 | `invalid_rudel` | „Gruppe unbekannt oder für dieses Dienstkonto nicht erlaubt“ |
@@ -4263,6 +4290,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | Recht | Bezeichnung in der App | Was es erlaubt | Braucht |
 | --- | --- | --- | --- |
 | `events:read` | Termine lesen | Termine an den Verein und an nicht private Gruppen mit Zusagezahlen und Absagegrund, dazu Ereignisse zu Terminen und Zusagen. Verantwortliche nur zusammen mit „Mitglieder lesen“. | – |
+| `commitments:read` | Lesen, wer zu- oder abgesagt hat | Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener Gruppen, die dem Plugin eine dauerhafte Nutzung erlaubt haben. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | `events:read`, Dienst, `identity: required` |
 | `members:read` | Mitglieder lesen | Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen. | – |
 | `members:external_id` | Kennung aus der Mitgliederverwaltung lesen | Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen. | `identity: required` |
 | `groups:read` | Gruppen lesen | Namen und IDs der nicht privaten Gruppen, ohne deren Mitglieder. | – |
@@ -4280,6 +4308,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | Recht | Brücke | Dienst | Plugin-Token |
 |---|---|---|---|
 | `events:read` | [`events.list`](referenz/bruecke.md#eventslist) | `GET /events`, Webhooks zu Terminen und Zusagen | – |
+| `commitments:read` | – | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) | – |
 | `members:read` | [`members.search`](referenz/bruecke.md#memberssearch), Verantwortliche in [`events.list`](referenz/bruecke.md#eventslist) | `GET /members`, Verantwortliche in `GET /events`, Webhooks zu Gruppen | `member_id` |
 | `members:external_id` | – | – | `external_id` |
 | `groups:read` | [`groups.list`](referenz/bruecke.md#groupslist) | `GET /groups` | – |
@@ -4308,7 +4337,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 
 | Recht | Vorgesehen für |
 | --- | --- |
-| `commitments:read` | Lesen, wer zu- oder abgesagt hat |
 | `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
@@ -5011,7 +5039,7 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | Mitgliederliste: Namen, Mitglieds-ID, Eintrittsjahr und Profilfelder, die jemand für „alle Mitglieder“ freigegeben hat | Recht `members:read`. Der **Dienst** liest sie nach der Freigabe durch den Verein **ohne** Zustimmung der einzelnen Personen |
 | Adressen für die Anmeldung | gibt clubforge Plugins nicht |
 | Nummer aus der Mitgliederverwaltung | Recht `members:external_id` und Zustimmung |
-| wer zu- oder absagt | heute gar nicht: Der Dienst bekommt nur Zahlen |
+| wer zu- oder absagt | Recht `commitments:read`, eine freigegebene Gruppe und eine eigene Zustimmung der Person, die höchstens ein Jahr gilt. Nur der Dienst; nie bei Terminen, deren Teilnehmerliste nur Verantwortliche sehen oder die auch an eine private Gruppe gehen |
 
 **Benachrichtigungen:** Einzelne Personen erreicht ein Plugin nur nach ihrer Zustimmung, eine Rolle auch ohne. Wer etwas bekommen hat, erfährt es nicht. Jede Person kann ein
 Plugin unter „Ich › Plugins“ stummschalten; auch das erfährt es nicht. Wen ein Plugin benachrichtigt hat, merkt sich clubforge zwei Tage lang, um die Grenzen zu zählen.

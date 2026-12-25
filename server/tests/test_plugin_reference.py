@@ -37,7 +37,7 @@ def test_rechte_ohne_funktion_prueft_niemand():
         for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(n, ast.Constant) and n.value in reference.UNWIRED_SCOPES:
                 used.add((path.name, n.value))
-    assert used == {("consent.py", "commitments:read")}  # nur die Zustimmung dazu, gelesen wird noch nichts
+    assert used == set()
 
 
 def _keys(name: str) -> set[str]:
@@ -109,7 +109,10 @@ def test_beispiel_bausteine():
 def test_beispiel_benachrichtigung():
     from clubforge.integrations import NotifyIn
 
-    NotifyIn.model_validate(next(json.loads(b) for b in blocks(DOCS / "referenz/dienst.md", "json") if "audience" in b))
+    found = [b for b in blocks(DOCS / "referenz/dienst.md", "json") if '"audience"' in b or '"to"' in b]
+    assert len(found) == 3
+    for b in found:
+        NotifyIn.model_validate_json(b)
 
 
 def test_beispiel_signatur():

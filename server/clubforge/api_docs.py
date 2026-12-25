@@ -316,7 +316,8 @@ def endpoints() -> dict[str, APIRoute]:
 def only_plugins(name: str) -> bool:
     """`groups:read` bekommt kein einfaches Dienstkonto (`integrations.FIXED_SCOPES`)"""
     path = name.split(" ")[1]
-    return path.startswith("/plugin") or path == "/groups" and "groups:read" not in integrations.FIXED_SCOPES
+    return (path.startswith(("/plugin", "/commitments"))
+            or path == "/groups" and "groups:read" not in integrations.FIXED_SCOPES)
 
 
 def _summary(r: APIRoute) -> tuple[str, str]:

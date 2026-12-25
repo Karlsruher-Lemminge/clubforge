@@ -13,7 +13,7 @@ from . import admin, anonymous, bridge, manifest, notices, package, record_schem
 
 # Im Manifest erlaubt, aber ohne Endpunkt dahinter. `test_plugin_reference.py` schlägt an, sobald eines geprüft wird
 UNWIRED_SCOPES = frozenset({
-    "commitments:read", "events:write", "news:write", "chat:write", "chat:mentions",
+    "events:write", "news:write", "chat:write", "chat:mentions",
     "stats:read", "stats:pseudonymous", *(f"act:{c}" for c in scopes.ACT_COMMANDS)})
 
 # Felder in `data` eines Webhooks an ein Plugin

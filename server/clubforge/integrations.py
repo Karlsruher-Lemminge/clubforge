@@ -62,6 +62,7 @@ from .errors import INVALID, Problem, issues, problem_handler, readable, say, sa
 from .ids import stable, uuid7
 from .outbox import emit
 from .plugins import consent, notices, records, registry
+from .plugins.bridge import make_cursor, parse_cursor
 from .plugins.manifest import Id
 from .plugins.notices import Limited as NotifyLimited
 from .plugins.record_schema import json_bytes
@@ -377,6 +378,63 @@ def events(i: CurrentIntegration, from_: Annotated[datetime | None, Query(alias=
             who = None if d.responsibles is None else [{**x, "person": named.get(x["id"])} for x in d.responsibles]
             out.append(OccurrenceOut.model_validate({**r, "cancel_reason": d.cancel_reason, "responsibles": who}))
         return {"occurrences": out}
+
+
+COMMITMENTS_DAYS = 62
+COMMITMENTS_LIMIT = 500
+
+
+class CommitmentOut(BaseModel):
+    occurrence_id: UUID
+    event_id: UUID
+    person: UUID
+    status: Literal["going", "maybe", "declined", "waitlist"]
+    updated_at: datetime
+
+
+class CommitmentPage(BaseModel):
+    commitments: list[CommitmentOut]
+    restricted: list[UUID]
+    next_cursor: str | None
+
+
+@api.get("/commitments", summary="Zu- und Absagen von Personen, die zugestimmt haben (commitments:read)")
+def commitments(i: CurrentIntegration, from_: Annotated[datetime | None, Query(alias="from")] = None,
+                to: Annotated[datetime | None, Query()] = None, occurrence_id: UUID | None = None,
+                cursor: Annotated[str | None, Query(max_length=500)] = None) -> CommitmentPage:
+    """Der heutige Stand, nie nur das Neue: Wer widerruft, die Gruppe verlässt oder gesperrt wird, fehlt einfach. Wessen
+    Zusagen fehlen, sagt die Antwort nicht."""
+    i.need("commitments:read")
+    i.need("events:read")
+    start = from_ or datetime.now(UTC)
+    end = to or start + timedelta(days=30)
+    if start.tzinfo is None or end.tzinfo is None:
+        raise Problem(422, "invalid_query", "from und to brauchen eine Zeitzone")
+    if not timedelta(0) < end - start <= timedelta(days=COMMITMENTS_DAYS):
+        raise Problem(422, "invalid_query", say("detail.query_days", "Zeitraum zwischen 0 und {n} Tagen",
+                                                n=COMMITMENTS_DAYS))
+    after = parse_cursor(cursor) if cursor else (start, UUID(int=0))
+    with itx(i) as conn:
+        plugin = registry.by_account(conn, i.account_id)
+        if plugin is None:
+            raise Problem(404, "plugin_not_found", "Dieses Dienstkonto gehört zu keinem Plugin")
+        p = {"f": start, "t": end, "o": occurrence_id}
+        rows = conn.execute(text("""
+            SELECT * FROM cf_integration_commitments(:f, :t)
+            WHERE (start_at, id) > (:a, :i) AND (CAST(:o AS uuid) IS NULL OR occurrence_id = :o)
+            ORDER BY start_at, id LIMIT :n"""),
+            {**p, "a": after[0], "i": after[1], "n": COMMITMENTS_LIMIT + 1}).all()
+        restricted = conn.execute(text("""
+            SELECT id FROM cf_integration_occurrence_details(:f, :t)
+            WHERE restricted AND (CAST(:o AS uuid) IS NULL OR id = :o) ORDER BY id"""), p).scalars().all()
+        more = len(rows) > COMMITMENTS_LIMIT
+        rows = rows[:COMMITMENTS_LIMIT]
+        person = {m: registry.subject(conn, plugin.id, m) for m in sorted({r.member_id for r in rows}, key=str)}
+        if not conn.execute(text("SELECT cf_integration_logged('integration.commitments_read')")).scalar():
+            audit.write(conn, None, "integration.commitments_read", "service_account", i.account_id,
+                        after={"from": start, "to": end}, note=i.label)
+    return CommitmentPage(commitments=[CommitmentOut(**{**r._mapping, "person": person[r.member_id]}) for r in rows],
+                          restricted=list(restricted), next_cursor=make_cursor(rows[-1]) if more else None)
 
 
 class MemberOut(BaseModel):

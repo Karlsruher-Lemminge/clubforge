@@ -30,6 +30,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | eine Karte auf der Startseite oder am Termin, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
 | auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
+| einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
+| lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
 | anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
 
 ## Noch nicht verfügbar
@@ -67,7 +69,6 @@ Rechte ohne Funktion:
 <!-- erzeugt: rechte-ohne-funktion -->
 | Recht | Vorgesehen für |
 | --- | --- |
-| `commitments:read` | Lesen, wer zu- oder abgesagt hat |
 | `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |

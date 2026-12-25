@@ -24,6 +24,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | --- | --- | --- | --- |
 | GET | `/me` | Eigenes Dienstkonto | – |
 | GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
+| GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
 | GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
 | PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
 | DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
@@ -166,6 +167,29 @@ Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
 - `202` heißt angenommen, nicht zugestellt: Wer das Plugin [stummgeschaltet](../datenschutz.md) hat, bekommt nichts. Das erfährst du nicht.
 - Die [Grenzen](grenzwerte.md#dienst) zählen getrennt von `notify:send`.
 - clubforge prüft deinen Text nicht. Schreib nichts Vertrauliches hinein: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+## Zusagen lesen
+
+`GET /commitments` mit dem Recht `commitments:read` (dazu `events:read`) nennt, wer zu einem Termin geantwortet hat, als Kennung und ohne Namen.
+
+```json
+{
+  "commitments": [
+    { "occurrence_id": "01990000-0000-7000-8000-00000000000d", "event_id": "01990000-0000-7000-8000-00000000000e", "person": "01990000-0000-7000-8000-00000000000c", "status": "going", "updated_at": "2026-12-22T18:00:00Z" }
+  ],
+  "restricted": [],
+  "next_cursor": null
+}
+```
+
+- `status` ist `going`, `maybe`, `declined` oder `waitlist`. Notiz und Gäste stehen nicht dabei.
+- **Es fehlen Personen, ohne dass es dasteht.** Dabei ist nur, wer in einer freigegebenen Gruppe ist, das Plugin nutzen darf und den Zu- und Absagen eigens zugestimmt hat, beim ersten Öffnen oder unter „Ich › Plugins“. Für Summen nimm die Zahlen aus `GET /events`.
+- **Ersetze bei dir immer den ganzen Zeitraum.** Wer widerruft oder die Gruppe verlässt, fehlt beim nächsten Abruf; lösche dann, was du gespeichert hast.
+- `restricted` nennt Termine, zu denen du keine Antworten bekommst: Ihre Teilnehmerliste sehen nur Verantwortliche, oder sie gehen auch an eine private Gruppe. Welcher Grund es ist, steht nicht dabei.
+- Höchstens 62 Tage je Anfrage, ohne Angabe die nächsten 30. Mit `occurrence_id` fragst du nur einen Termin ab.
+- Einmal je Stunde steht der Abruf im Protokoll des Vereins.
+
+Der Webhook [`CommitmentChanged`](webhooks.md#commitmentchanged) nennt auch mit diesem Recht keine Person. Er sagt dir, wann sich ein Abruf lohnt.
 
 ## Verantwortliche eines Termins
 

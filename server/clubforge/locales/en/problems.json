@@ -547,5 +547,7 @@
   "url zeigt nicht auf eine Seite der App": "url does not point to a page of the app",
   "Dieses Recht braucht einen Dienst oder eine Vorlage unter notices": "This scope needs a service or a template under notices",
   "Ohne Identität kann eine Seite niemanden benachrichtigen": "Without identity a page cannot notify anyone",
-  "notices gilt nur für ein Web-Paket": "notices only applies to a web package"
+  "notices gilt nur für ein Web-Paket": "notices only applies to a web package",
+  "Dafür fehlt das Recht": "The scope for this is missing",
+  "Das darfst du hier nicht": "You are not allowed to do this here"
 }

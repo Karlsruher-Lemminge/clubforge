@@ -17,6 +17,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | Recht | Bezeichnung in der App | Was es erlaubt | Braucht |
 | --- | --- | --- | --- |
 | `events:read` | Termine lesen | Termine an den Verein und an nicht private Gruppen mit Zusagezahlen und Absagegrund, dazu Ereignisse zu Terminen und Zusagen. Verantwortliche nur zusammen mit „Mitglieder lesen“. | – |
+| `commitments:read` | Lesen, wer zu- oder abgesagt hat | Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener Gruppen, die dem Plugin eine dauerhafte Nutzung erlaubt haben. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | `events:read`, Dienst, `identity: required` |
 | `members:read` | Mitglieder lesen | Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen. | – |
 | `members:external_id` | Kennung aus der Mitgliederverwaltung lesen | Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen. | `identity: required` |
 | `groups:read` | Gruppen lesen | Namen und IDs der nicht privaten Gruppen, ohne deren Mitglieder. | – |
@@ -35,6 +36,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | Recht | Brücke | Dienst | Plugin-Token |
 |---|---|---|---|
 | `events:read` | [`events.list`](bruecke.md#eventslist) | `GET /events`, Webhooks zu Terminen und Zusagen | – |
+| `commitments:read` | – | [`GET /commitments`](dienst.md#zusagen-lesen) | – |
 | `members:read` | [`members.search`](bruecke.md#memberssearch), Verantwortliche in [`events.list`](bruecke.md#eventslist) | `GET /members`, Verantwortliche in `GET /events`, Webhooks zu Gruppen | `member_id` |
 | `members:external_id` | – | – | `external_id` |
 | `groups:read` | [`groups.list`](bruecke.md#groupslist) | `GET /groups` | – |
@@ -64,7 +66,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 <!-- erzeugt: rechte-ohne-funktion -->
 | Recht | Vorgesehen für |
 | --- | --- |
-| `commitments:read` | Lesen, wer zu- oder abgesagt hat |
 | `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |

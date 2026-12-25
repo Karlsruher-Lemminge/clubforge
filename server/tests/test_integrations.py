@@ -913,10 +913,11 @@ def test_notify_club_audience_twice_a_day(client, owner):
 
 def test_notify_url_only_inside_the_app(client):
     _, token = account(client, ["notify:send"])
-    for url in ("//evil.example/x", "/", "/rudel"):
+    good = ("/", "/rudel", "/termin/a-1?ziel=b")
+    for url in (*good, "//evil.example/x", "/.//evil.example", "/api/v1/me", "/Plugins/x"):
         r = api(client, token, "POST", "/notify", json={"title": f"Pytest-Ziel {url}", "audience": "rudel",
                                                         "rudel_ids": [str(SCHWIMMEN)], "url": url})
-        assert r.status_code == (422 if url.startswith("//") else 202), (url, r.text)
+        assert r.status_code == (202 if url in good else 422), (url, r.text)
     r = api(client, token, "POST", "/notify", json={"title": "x", "audience": "rudel", "rudel_ids": [str(KASSE)]})
     assert (r.status_code, r.json()["code"]) == (422, "invalid_rudel")  # privates Rudel
 

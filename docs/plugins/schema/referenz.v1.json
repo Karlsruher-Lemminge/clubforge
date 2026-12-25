@@ -1,7 +1,6 @@
 {
   "$comment": "Erzeugt aus server/clubforge/plugins/reference.py, nicht von Hand ändern",
   "unwired_scopes": [
-    "commitments:read",
     "events:write",
     "news:write",
     "chat:write",
@@ -924,7 +923,8 @@
         "code": "invalid_query",
         "texts": [
           "from und to brauchen eine Zeitzone",
-          "Zeitraum zwischen 0 und 400 Tagen"
+          "Zeitraum zwischen 0 und 400 Tagen",
+          "Zeitraum zwischen 0 und … Tagen"
         ]
       },
       {
@@ -1261,6 +1261,29 @@
         },
         {
           "name": "to",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/commitments",
+      "summary": "Zu- und Absagen von Personen, die zugestimmt haben (commitments:read)",
+      "query": [
+        {
+          "name": "from",
+          "required": false
+        },
+        {
+          "name": "to",
+          "required": false
+        },
+        {
+          "name": "occurrence_id",
+          "required": false
+        },
+        {
+          "name": "cursor",
           "required": false
         }
       ]

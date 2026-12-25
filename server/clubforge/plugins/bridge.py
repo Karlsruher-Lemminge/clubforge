@@ -303,11 +303,11 @@ class OccurrencePage(BaseModel):
     next_cursor: str | None
 
 
-def _cursor(row) -> str:
+def make_cursor(row) -> str:
     return base64.urlsafe_b64encode(json.dumps([row.start_at.isoformat(), str(row.id)]).encode()).decode()
 
 
-def _parse_cursor(value: str) -> tuple[datetime, UUID]:
+def parse_cursor(value: str) -> tuple[datetime, UUID]:
     try:
         at, i = json.loads(base64.urlsafe_b64decode(value.encode()))
         start = datetime.fromisoformat(at)
@@ -335,7 +335,7 @@ def events(u: CurrentPluginUser, from_: Annotated[datetime, Query(alias="from")]
         raise Problem(422, "invalid_query", "from und to brauchen eine Zeitzone")
     if not timedelta(0) < to - from_ <= timedelta(days=400):
         raise Problem(422, "invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
-    after = _parse_cursor(cursor) if cursor else (from_, UUID(int=0))
+    after = parse_cursor(cursor) if cursor else (from_, UUID(int=0))
     with plugin_tx(u) as conn:
         if responsibles and not consent.granted(conn, u.plugin.id, u.member_id, consent.IDENTITY):
             raise Problem(403, "consent_required", "Dafür fehlt noch deine Zustimmung", missing=[consent.IDENTITY])
@@ -362,7 +362,7 @@ def events(u: CurrentPluginUser, from_: Annotated[datetime, Query(alias="from")]
             o["responsibles"] = [{"person": known.get(x["id"]), "display_name": x["display_name"][:200]}
                                  for x in details.get(o["id"], ())]
     return OccurrencePage(occurrences=[OccurrenceOut.model_validate(o) for o in out],
-                          next_cursor=_cursor(rows[-1]) if more else None)
+                          next_cursor=make_cursor(rows[-1]) if more else None)
 
 
 @router.get("/members", summary="Mitglieder nach Namen suchen (members.search)")
