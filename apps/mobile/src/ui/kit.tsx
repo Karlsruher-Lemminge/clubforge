@@ -1369,7 +1369,7 @@ const styles = StyleSheet.create({
   groupChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 20, maxWidth: 260, flexShrink: 1 },
   groupDot: { width: 9, height: 9, borderRadius: 2 },
   badge: { minWidth: 20, minHeight: 20, borderRadius: RADIUS, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1 },
+  chip: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1 },
   dot: { width: 9, height: 9, borderRadius: 2 },
   rail: { flexGrow: 0, flexShrink: 1, maxWidth: '100%', alignSelf: 'flex-start', borderRadius: RAIL_RADIUS },
   segment: { minHeight: 44, minWidth: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },

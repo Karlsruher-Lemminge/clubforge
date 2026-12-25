@@ -250,36 +250,11 @@ function ClubBlock() {
   );
 }
 
-/** So lange wartet die Seite höchstens auf die lokale Datenbank. Danach zeigt sie, was da ist: „Abmelden“ ist dann der Ausweg. */
+/** So lange wartet die Seite höchstens auf lokale Datenbank und Plugins. Danach zeigt sie, was da ist: „Abmelden“ ist dann der Ausweg. */
 const DB_WAIT_MS = 2500;
 
-/** Wer keine Plugins hat, je Person bis zum Neustart: dann bleibt beim nächsten Öffnen kein Platz frei. */
-const withoutPlugins = new Set<string>();
-
-/** Welche Plugins es für die Person gibt, weiß nur der Server. Bis zur Antwort hält die unsichtbare Zeile ihren Platz. */
-function PluginsRow() {
-  const { t: tr } = useI18n();
-  const me = useMe();
-  const { data } = useMyPlugins();
-  const [reserve] = useState(() => !withoutPlugins.has(me));
-  const none = data && !data.length;
-  useEffect(() => {
-    if (none) withoutPlugins.add(me);
-    else if (data) withoutPlugins.delete(me);
-  }, [none, data, me]);
-  const shown = !!data?.length;
-  if (!shown && !reserve) return null;
-  return (
-    <View
-      style={shown ? null : ({ opacity: 0, visibility: 'hidden' } as object)}
-      pointerEvents={shown ? 'auto' : 'none'}
-      accessibilityElementsHidden={!shown}
-      importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
-    >
-      <MenuRow testID={shown ? 'profile-plugins-open' : undefined} icon={Plug} title={tr('plugins.title')} hint={tr('plugins.hint')} onPress={() => router.push('/profil/plugins' as never)} />
-    </View>
-  );
-}
+/** Hat die Person Plugins? Je Person bis zum Neustart gemerkt: Beim nächsten Öffnen wartet die Seite nicht mehr darauf. */
+const hasPlugins = new Map<string, boolean>();
 
 export default function Profile() {
   const { t: tr } = useI18n();
@@ -287,6 +262,13 @@ export default function Profile() {
   const member = useQuery<MemberRow>('SELECT display_name, avatar_color FROM member WHERE id = ?', [me]);
   const profile = useProfile(me);
   const menu = useMenuItems();
+  // Welche Plugins es für die Person gibt, weiß nur der Server; ohne Verbindung kommt sofort ein Fehler
+  const plugins = useMyPlugins();
+  const [before] = useState(() => hasPlugins.get(me));
+  if (plugins.data) hasPlugins.set(me, plugins.data.length > 0);
+  const pluginsPending = !plugins.data && !plugins.error && before === undefined;
+  // Ist das letzte Plugin weg, bleibt die Zeile bis zum nächsten Öffnen, statt unter dem Finger zu verschwinden
+  const showPlugins = before || !!plugins.data?.length;
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), DB_WAIT_MS);
@@ -315,9 +297,9 @@ export default function Profile() {
       ? tr('profile.devices.app.listHint')
       : tr('profile.devices.app.openHint');
 
-  // Erst zeigen, wenn die lokalen Daten da sind: Kämen Gruppen oder Menü nach, rutschte eine Zeile zwischen Drücken und
+  // Erst zeigen, wenn alles da ist: Kämen Gruppen, Menü oder „Plugins“ nach, rutschte eine Zeile zwischen Drücken und
   // Loslassen unter dem Finger weg, und der Browser meldet dann keinen Klick auf ihr
-  if (!waited && (member.isLoading || profile.isLoading || menu.isLoading))
+  if (!waited && (member.isLoading || profile.isLoading || menu.isLoading || pluginsPending))
     return (
       <Screen testID="profile">
         <ScreenHeader title={tr('nav.me')} />
@@ -361,7 +343,9 @@ export default function Profile() {
           <MenuRow testID="profile-display-open" icon={Eye} title={tr('profile.displayOpen')} hint={displayHint} onPress={() => router.push('/profil/darstellung' as never)} />
           {/* Sprache: LanguageSwitch, nicht entfernen */}
           <LanguageSwitch />
-          <PluginsRow />
+          {showPlugins ? (
+            <MenuRow testID="profile-plugins-open" icon={Plug} title={tr('plugins.title')} hint={tr('plugins.hint')} onPress={() => router.push('/profil/plugins' as never)} />
+          ) : null}
         </MenuSection>
 
         <FromClub />
