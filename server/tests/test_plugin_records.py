@@ -806,16 +806,18 @@ def test_freigabe_begrenzt_anlegen_und_aendern(client, owner, slug):  # noqa: F8
     assert problem(post(outsider, "liste")) == (403, "forbidden")
     ok(post(outsider, "beleg"), 201)
     execute(owner, "INSERT INTO plugin_group VALUES (:p, :g)", p=pid, g=other)
+    # Am Verein geht mit Auswahl nichts, auch nicht mit Rolle; das soll die Seite sagen können
+    why = {"verein": "limited_to_groups", "liste": "forbidden", "beleg": "forbidden"}
     for who in (m, TOM):
         for n in ("verein", "liste"):
-            assert problem(post(who, n)) == (403, "forbidden"), (who, n)
+            assert problem(post(who, n)) == (403, why[n]), (who, n)
     assert problem(post(m, "beleg")) == (403, "forbidden")
     ok(post(TOM, "beleg"), 201)  # die Rolle ersetzt die Mitgliedschaft
     for n in ("verein", "liste", "beleg"):
         assert ok(call(client, m, "GET", slug, f"{n}/{old[n]}", params=app))["mine"] is True
         assert old[n] in [r["id"] for r in ok(call(client, m, "GET", slug, n, params=app))["records"]]
         r = call(client, m, "PUT", slug, f"{n}/{old[n]}", params=app, json={"data": {}})
-        assert problem(r) == (403, "forbidden")
+        assert problem(r) == (403, why[n])
     ok(call(client, TOM, "PUT", slug, f"beleg/{old['beleg']}", json={"data": {"text": "erledigt"}}))
     assert problem(call(client, outsider, "DELETE", slug, f"still/{old['still']}")) == (404, "not_found")
     for n, i in old.items():  # auch, was sie selbst nicht lesen darf
@@ -823,7 +825,7 @@ def test_freigabe_begrenzt_anlegen_und_aendern(client, owner, slug):  # noqa: F8
     execute(owner, "INSERT INTO plugin_group VALUES (:p, :g)", p=pid, g=SCHWIMMEN)
     for n in ("liste", "still", "beleg"):
         ok(post(m, n), 201)
-    assert problem(post(m, "verein")) == (403, "forbidden")
+    assert problem(post(m, "verein")) == (403, "limited_to_groups")
     assert problem(post(outsider, "beleg")) == (403, "forbidden")
 
 
@@ -853,7 +855,7 @@ def test_dienst_an_freigegebenen_gruppen(client, owner, slug):  # noqa: F811
     stranger = {"type": "member", "id": person(owner, pid, outside)}
     assert problem(put("member", stranger, uuid7())) == (422, "invalid_owner")
     assert problem(put("club", CLUB, uuid7())) == (422, "invalid_owner")
-    assert problem(put("club", CLUB, old["club"])) == (403, "forbidden")
+    assert problem(put("club", CLUB, old["club"])) == (403, "limited_to_groups")
     assert len(ok(api(client, raw, "GET", "/plugin/records/club"))["records"]) == 1
     assert ok(api(client, raw, "DELETE", f"/plugin/records/club/{old['club']}")) == {}
 

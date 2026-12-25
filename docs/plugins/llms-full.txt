@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 250.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 260.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -378,7 +378,7 @@ dort anlegen und ändern, wo eine ausgewählte Gruppe beteiligt ist:
 
 | Besitzer | Erlaubt bei Beschränkung |
 |---|---|
-| `club` | nie |
+| `club` | nie, auch nicht mit Rolle; die Seite bekommt `rejected` mit `limited_to_groups` |
 | `rudel` | ausgewählte Gruppen |
 | `event`, `occurrence` | Termine mit mindestens einer ausgewählten Gruppe; vereinsweite Termine, sobald irgendeine Gruppe ausgewählt ist |
 | `member` | an sich selbst: Mitglieder ausgewählter Gruppen, außerdem wer über eine Rolle schreibt. Der Dienst: an Mitgliedern ausgewählter Gruppen |
@@ -408,6 +408,7 @@ Der Rahmen einer Plugin-Seite hat keinen eigenen Ursprung (`sandbox` ohne `allow
 | Formular an eine Adresse abschicken | `submit` im Skript abfangen und die Brücke benutzen |
 | `alert()`, `confirm()`, `prompt()`: tun nichts, `confirm()` liefert immer `false` | Hinweis und Rückfrage auf der Seite selbst, etwa mit `<dialog>`; kurze Meldung mit [`ui.toast`](referenz/bruecke.md#uitoast) |
 | Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate) |
+| `focus()`, bevor jemand auf der Seite getippt oder geklickt hat: Chrome übergeht es mit einer Meldung in der Konsole | nur nach einer Bedienung, `if (navigator.userActivation?.hasBeenActive ?? true) …` |
 | zu einer anderen Seite des Pakets weiterleiten | `ui.navigate` auf `/erweiterung/<id>/<seite>`; ein zweites Dokument im Rahmen beendet die Brücke |
 
 Genau gilt für den Rahmen `sandbox="allow-scripts allow-forms allow-downloads"` und für jede Datei diese Policy. `<paket>` ist die Adresse deines Pakets, `<hosts>` sind Dienst und bestätigte `connect_hosts`:
@@ -421,6 +422,22 @@ form-action 'none'; base-uri 'none'
 Ob deine Seite damit zurechtkommt, zeigt [`plugin.py serve`](referenz/bruecke.md#ohne-testverein-ausprobieren) schon ohne Testverein.
 
 ES-Module, Stylesheets (auch `style="…"`), Bilder, Schriften und Downloads aus dem eigenen Paket funktionieren. Verwende relative Adressen, denn der Pfad enthält die Version.
+
+**Selbst erzeugte Dateien herunterladen** (CSV, Bericht) geht nach einem Klick auch, geprüft in Chrome und WebKit:
+
+```js
+function download(name, text, type) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+```
+
+Beginnt eine Zelle einer CSV mit `=`, `+`, `-` oder `@`, rechnet Excel damit. Setz vor fremden Text ein `'`.
+
+**Bibliotheken, die einen Web Worker starten,** laufen nur, wenn sie auch ohne auskommen. PDF.js etwa liest Text im Hauptthread, wenn du seinen Worker-Teil vorher als Modul lädst: `await import('./pdfjs/pdf.worker.min.mjs')`, dann `getDocument({ data, useWorkerFetch: false, useWasm: false })`.
 
 Ein Dienst, den die Seite mit `fetch` erreicht, muss CORS erlauben: `Access-Control-Allow-Origin: *`, denn der Rahmen schickt `Origin: null`. Cookies kommen nie mit; weise die Person über das Plugin-Token nach.
 
@@ -511,6 +528,7 @@ python3 scripts/plugin.py check mein-plugin           # voller Prüfer des Serve
 python3 scripts/plugin.py check mein-plugin --quick   # ohne Docker, nur ein Teil der Regeln
 python3 scripts/plugin.py pack mein-plugin            # prüft und schreibt <id>-<version>.zip
 python3 scripts/plugin.py serve mein-plugin           # Seiten im Browser ausprobieren, http://127.0.0.1:8400/
+python3 scripts/plugin.py serve mein-plugin --termine termine.json   # mit eigenen Terminen
 ```
 
 `serve` ist ein [Nachbau](referenz/bruecke.md#ohne-testverein-ausprobieren) und ersetzt den Testverein nicht. Sag das, wenn du nur dort geprüft hast.
@@ -2623,10 +2641,11 @@ try {
 ## So hängt es zusammen
 
 - `events:read` erteilt der Vereins-Admin bei der Freigabe. Die einzelne Person muss dafür nicht zustimmen.
-- Jede Person sieht nur Termine, die sie auch in clubforge sieht. Private Termine und Termine nur an private Gruppen fehlen immer.
+- Jede Person sieht nur Termine, die sie auch in clubforge sieht. Eine Rolle im Plugin ändert daran nichts. Private Termine und Termine nur an private Gruppen fehlen immer.
 - Speichere die Liste nicht in einer Sammlung, die alle lesen: Darin stünden auch Termine, die nur manche sehen dürfen ([warum](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 - `from` und `to` brauchen eine Zeitzone, wie sie `toISOString()` liefert, und liegen höchstens 400 Tage auseinander.
-- `id` gehört zum einzelnen Tag, `event_id` zur ganzen Serie.
+- `id` gehört zum einzelnen Tag, `event_id` zur Serie. Nach „ab hier alle“ hat der hintere Teil eine neue `event_id` ([Einzelheiten](referenz/bruecke.md#eventslist)).
+- Ein größeres Beispiel vergleicht Termine mit einer Rechnung: [`rechnungspruefung`](../../plugins/beispiele/rechnungspruefung/README.md).
 
 ---
 
@@ -2856,12 +2875,28 @@ python3 scripts/plugin.py serve mein-plugin
 
 Darunter steht jeder Aufruf mit seinem Ergebnis. Bei `invalid_record` nennt die Liste auch das Feld. Änderungen an Dateien und Manifest wirken nach dem Neuladen.
 
+**Eigene Termine**, etwa für vergangene Monate, Absagen oder geteilte Serien, liest `serve` aus einer JSON-Datei; die eingebauten fallen dann weg:
+
+```sh
+python3 scripts/plugin.py serve mein-plugin --termine termine.json
+```
+
+```json
+[
+  { "title": "Schwimmen", "start_at": "2026-10-05T18:00", "end_at": "2026-10-05T19:30", "location": "Musterbad", "rudel_ids": ["Schwimmen"] },
+  { "title": "Schwimmen", "start_at": "2026-10-12T18:00", "end_at": "2026-10-12T19:30", "cancelled_at": "2026-10-10T09:00", "cancel_reason": "Technik defekt" }
+]
+```
+
+Die Felder heißen wie bei [`events.list`](#eventslist), Pflicht sind `title`, `start_at` und `end_at`. Zeiten ohne Zeitzone gelten in `Europe/Berlin`. In `rudel_ids` stehen `Laufen` oder `Schwimmen`. Gleicher Titel heißt gleiche `event_id`, wenn du keine angibst. Leg die Datei nicht in den Ordner des Plugins, sonst landet sie im Paket.
+
 **Endgültig zählt nur der Testverein.** Kopfzeilen, Rahmen, Schemaprüfung und die Rechte an Datensätzen gleicht clubforge mit dem Server ab. Personen, Termine und Dialoge sind nachgebaut. Das fehlt oder ist anders:
 
 | Im Nachbau | In clubforge |
 |---|---|
 | Wortfilter, Schreibsperre und Speichergrenzen gibt es nur als ausgelösten Fehler | gelten immer |
 | Der Dienst fehlt: keine Webhooks, keine Karten. Tokens tragen keine gültige Unterschrift, dein Dienst muss sie ablehnen | echte Tokens |
+| `events.list` liefert höchstens 3 Termine je Seite, damit fehlendes Blättern auffällt | höchstens 500 |
 | `sync: true` verhält sich wie der Zugriff über die Brücke | Datensätze liegen auch auf den Geräten |
 | Freigabe für einzelne Personen, private Gruppen und Updates fehlen | siehe [Konzepte](konzepte.md) |
 | Das Manifest prüft nur `--quick` | voller Prüfer |
@@ -3151,6 +3186,7 @@ Besondere Fehler:
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
 | `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung oder ohne Leserecht: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
+| `rejected`, `limited_to_groups` | Plugin nur für Gruppen freigegeben und die Sammlung hat `owner: club`: [niemand darf schreiben](konzepte.md#beschränkung-auf-gruppen). Ältere clubforge melden `forbidden` |
 | `rejected`, `blocked_word`, `muted`, `rules_not_accepted` | Wortfilter, Schreibsperre oder unbestätigte Verhaltensregeln, nur wo andere Mitglieder mitlesen |
 
 ```js
@@ -3188,6 +3224,8 @@ await bridge.call('records.delete', { collection: 'antworten', id: '01990000-000
 ## `events.list`
 
 Liest Einzeltermine in einem Zeitraum: vereinsweite und solche nicht privater Gruppen, soweit die Person sie sieht. Wer zugesagt hat, steht nicht dabei, nur die Zahlen.
+
+**Eine Rolle im Plugin zeigt keine weiteren Termine.** Die Person sieht vereinsweite Termine, die ihrer eigenen Gruppen und solche, an denen sie beteiligt ist (angelegt, verantwortlich, Zu- oder Absage, Mitfahrt). Wer nicht in der Schwimmgruppe ist, bekommt deren Termine nicht, auch nicht als Kasse. Wertet deine Seite Termine mehrerer Gruppen aus, muss die Person in diesen Gruppen sein. Fehlt etwas, schreib „nicht zu sehen“ statt „gibt es nicht“.
 
 Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 
@@ -3228,6 +3266,10 @@ const firstDay = (o) => day(o.start_at);
 const lastDay = (o) => day(Math.max(Date.parse(o.start_at), Date.parse(o.end_at) - 1000));
 ```
 
+**Welche Termine da sind:** Vergangene und abgesagte bleiben ohne Frist erhalten, `cancelled_at` und `cancel_reason` nennen die Absage. Gelöschte fehlen ganz, einzeln oder mit ihrer Serie. Serien rechnet clubforge 18 Monate voraus.
+
+**Woran du eine Serie erkennst:** an `event_id`, nicht am Titel; er darf sich ändern. Ändert jemand eine Serie mit „ab hier alle“, teilt clubforge sie: Die Termine ab dort behalten ihre `id`, bekommen aber eine neue `event_id`. Speicherst du eine Serie, lass mehrere `event_id` zu und weise auf neue Serien mit gleichem Titel hin, statt sie still zu übergehen.
+
 Verlass dich nicht auf Mitternacht: clubforge erzwingt sie bei ganztägigen Terminen nicht. Zeige dort nur Tage an, keine Uhrzeiten.
 
 Besondere Fehler: `missing_scope`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
@@ -3235,8 +3277,12 @@ Besondere Fehler: `missing_scope`; `rejected` mit `invalid_query` bei einem Zeit
 ```js
 const from = new Date();
 const to = new Date(from.getTime() + 30 * 86_400_000);
-const { occurrences } = await bridge.call('events.list', { from: from.toISOString(), to: to.toISOString() });
-for (const o of occurrences) if (!o.cancelled_at) console.log(o.start_at, o.title, o.going);
+let cursor;
+do {
+  const page = await bridge.call('events.list', { from: from.toISOString(), to: to.toISOString(), ...(cursor ? { cursor } : {}) });
+  for (const o of page.occurrences) if (!o.cancelled_at) console.log(o.start_at, o.title, o.going);
+  cursor = page.next_cursor;
+} while (cursor);
 ```
 
 ## `members.search`
@@ -3652,6 +3698,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | --- | --- | --- | --- |
 | `consent_required` | 403 | `consent_required` | „Dafür fehlt noch deine Zustimmung“ |
 | `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“ |
+| `limited_to_groups` | 403 | `rejected` mit `details.problem` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | `missing_scope` | 403 | `missing_scope` | „Dem Plugin fehlt das Recht …“ |
 | `muted` | 403 | `rejected` mit `details.problem` | „In dieser Gruppe hast du bis … eine Schreibsperre oder Im Verein hast du bis … eine Schreibsperre“ |
 | `plugin_forbidden` | 403 | `forbidden` | „Dieses Plugin ist für dich nicht freigegeben“ |
@@ -3691,6 +3738,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 401 | `token_revoked` | „Token widerrufen“ |
 | 401 | `unauthenticated` | „Token fehlt (Authorization: Bearer cfi_…)“ |
 | 403 | `forbidden` | „Ein Dienst sieht Personen nur als Kennung“, „Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin“, „In diese Sammlung darfst du hier nicht schreiben“ |
+| 403 | `limited_to_groups` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | 403 | `missing_scope` | „Dem Dienstkonto fehlt das Recht …“, „Dem Plugin fehlt das Recht …“ |
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
@@ -5049,7 +5097,8 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `consent_denied` | die Person hat abgelehnt; bis zum Neuladen fragt clubforge nicht wieder | erklären, wofür du es brauchst; ohne auskommen |
 | `missing_scope` | Recht fehlt im Manifest oder ist nicht erteilt | unter `scopes` eintragen, neue Fassung freigeben lassen |
 | `identity_none` | Plugin ohne Identität ruft etwas mit Person auf | `access.token` und ein eigener Dienst, siehe [Kummerkasten](rezepte/kummerkasten.md) |
-| `forbidden` | die Person darf das nicht; oder Einträge am Verein bei einer Beschränkung auf Gruppen | `read`, `write` und die Zuordnung der Rolle prüfen; **Im ganzen Verein** wählen |
+| `forbidden` | die Person darf das nicht | `read`, `write` und die Zuordnung der Rolle prüfen |
+| `rejected` mit `limited_to_groups`, vor 0.8.3 `forbidden` | Einträge am Verein, aber das Plugin ist nur für Gruppen freigegeben | bei der Freigabe **Im ganzen Verein** wählen |
 | `not_found` | gelöscht oder für diese Person nicht sichtbar | Liste neu laden |
 | `conflict` | jemand hat den Datensatz inzwischen geändert | neu laden, Person entscheiden lassen, [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md) |
 | `rejected` mit `invalid_record` | Daten passen nicht zum `schema` | Das Feld nennt die Brücke nicht. [`plugin.py serve`](referenz/bruecke.md#ohne-testverein-ausprobieren) zeigt es unter „Aufrufe“; häufig Zahl als Text, leeres Feld statt weggelassen, unbekanntes Feld |
@@ -5063,6 +5112,11 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | beim Anlegen mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) wiederholen; sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
 | `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
 | Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |
+
+| Termine einer Gruppe fehlen in `events.list` | die Person ist nicht in der Gruppe; eine Rolle im Plugin hilft nicht | [welche Termine kommen](referenz/bruecke.md#eventslist) |
+| nur ein Teil der Termine oder Einträge | `next_cursor` nicht beachtet | [blättern](rezepte/termine-anzeigen.md) |
+| Konsole: „focus-without-user-activation“ | Fokus beim Laden der Seite gesetzt | erst nach einer Bedienung, siehe [Abschottung](konzepte.md#abschottung) |
+| „Worker“ oder `worker-src` in der Konsole | Bibliothek startet einen Web Worker | [ohne Worker betreiben](konzepte.md#abschottung) |
 
 `mine` und `author` sind `null`: Die Person hat nicht zugestimmt. Das ist kein Fehler.
 

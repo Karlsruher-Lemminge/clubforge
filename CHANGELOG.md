@@ -33,9 +33,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Plugins, `records.put`:** Mit einem `key` kann eine Seite nach einer unterbrochenen Verbindung noch einmal speichern, ohne dass ein
   zweiter Eintrag entsteht.
 - **Plugins ohne Testverein ausprobieren:** `python3 scripts/plugin.py serve <ordner>` zeigt die Seiten eines Plugins im Browser, in
-  einem nachgebauten clubforge mit erfundenen Personen.
+  einem nachgebauten clubforge mit erfundenen Personen. Eigene Termine liest es mit `--termine <datei.json>`.
 
 ### Geändert
+- **Plugins:** Ist ein Plugin nur für Gruppen freigegeben und seine Seite will etwas für den ganzen Verein speichern, meldet clubforge jetzt genau das
+  (`limited_to_groups`) statt „nicht erlaubt“.
 - Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.
 - **Integrations-API, Fehler:** Passt eine Anfrage oder ein Baustein nicht, kommt immer ein Fehler mit `code`, einem Satz in `detail` und den Stellen in `issues`. Bisher stand in `detail` eine Liste ohne `code`; Programme, die sie auswerten, brauchen eine Anpassung.
 - **Integrations-API, Erweiterungsdaten:** `GET /ext/{namespace}` sagt mit `next_cursor`, wenn Einträge fehlen, und blättert mit `cursor` weiter.

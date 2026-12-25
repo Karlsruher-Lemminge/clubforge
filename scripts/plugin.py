@@ -3,7 +3,7 @@
 
     scripts/plugin.py check <manifest.json | ordner | paket.zip>
     scripts/plugin.py pack  <ordner> [-o datei.zip]
-    scripts/plugin.py serve <ordner> [--port 8400]
+    scripts/plugin.py serve <ordner> [--port 8400] [--termine <datei.json>]
 
 Zuerst kommt eine schnelle eigene Prüfung, danach der Prüfer des Servers im Image (`docker run`, ohne Netz). Nur er
 entscheidet wie beim Hochladen; `--quick` lässt ihn weg. Das Image lädst du einmal mit `docker pull`; welches, sagt das
@@ -312,7 +312,7 @@ def pack(folder: Path, out: Path | None, fast: bool) -> None:
     print(f"Gepackt: {out} ({len(files)} Dateien, {len(raw)} Bytes)")
 
 
-def serve(folder: Path, port: int) -> None:
+def serve(folder: Path, port: int, events: Path | None = None) -> None:
     if not folder.is_dir():
         raise Stop(USAGE, f"{folder} ist kein Ordner")
     beside = Path(__file__).resolve().with_name("plugin_serve.py")
@@ -328,7 +328,7 @@ def serve(folder: Path, port: int) -> None:
         raise Stop(FAILED, *problems)
     for h in hints(files):
         print(f"Hinweis: {h}")
-    server = module.serve(folder, port, sys.modules[__name__])
+    server = module.serve(folder, port, sys.modules[__name__], events)
     print(f"Ausprobieren: http://127.0.0.1:{server.server_address[1]}/   Beenden mit Strg+C")
     print("Das ist ein Nachbau. Rechte und Freigabe prüft erst dein Testverein, das Manifest erst check.", flush=True)
     try:
@@ -353,6 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("serve", help="Seiten im eigenen Browser ausprobieren, ohne clubforge")
     v.add_argument("target", type=Path)
     v.add_argument("--port", type=int, default=8400)
+    v.add_argument("--termine", type=Path, metavar="DATEI", help="eigene Termine als JSON, Form wie events.list")
     for s in (c, k):
         s.add_argument("--quick", action="store_true", help="ohne den Prüfer des Servers")
     a = p.parse_args(argv)
@@ -360,7 +361,7 @@ def main(argv: list[str] | None = None) -> int:
         if a.command == "check":
             check(a.target, a.quick)
         elif a.command == "serve":
-            serve(a.target, a.port)
+            serve(a.target, a.port, a.termine)
         else:
             pack(a.target, a.output, a.quick)
     except Stop as e:

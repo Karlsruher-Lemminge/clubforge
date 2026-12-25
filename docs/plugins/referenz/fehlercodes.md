@@ -56,6 +56,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | --- | --- | --- | --- |
 | `consent_required` | 403 | `consent_required` | „Dafür fehlt noch deine Zustimmung“ |
 | `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“ |
+| `limited_to_groups` | 403 | `rejected` mit `details.problem` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | `missing_scope` | 403 | `missing_scope` | „Dem Plugin fehlt das Recht …“ |
 | `muted` | 403 | `rejected` mit `details.problem` | „In dieser Gruppe hast du bis … eine Schreibsperre oder Im Verein hast du bis … eine Schreibsperre“ |
 | `plugin_forbidden` | 403 | `forbidden` | „Dieses Plugin ist für dich nicht freigegeben“ |
@@ -97,6 +98,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 401 | `token_revoked` | „Token widerrufen“ |
 | 401 | `unauthenticated` | „Token fehlt (Authorization: Bearer cfi_…)“ |
 | 403 | `forbidden` | „Ein Dienst sieht Personen nur als Kennung“, „Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin“, „In diese Sammlung darfst du hier nicht schreiben“ |
+| 403 | `limited_to_groups` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | 403 | `missing_scope` | „Dem Dienstkonto fehlt das Recht …“, „Dem Plugin fehlt das Recht …“ |
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |

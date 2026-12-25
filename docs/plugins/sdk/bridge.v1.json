@@ -1596,6 +1596,11 @@
     },
     {
       "status": 403,
+      "problem": "limited_to_groups",
+      "code": "rejected"
+    },
+    {
+      "status": 403,
       "problem": "missing_scope",
       "code": "missing_scope"
     },

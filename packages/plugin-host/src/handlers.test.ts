@@ -319,6 +319,7 @@ describe('Fehler der API', () => {
     [404, 'collection_not_found', 'not_found'],
     [409, 'record_id_taken', 'rejected'],
     [409, 'record_key_used', 'rejected'],
+    [403, 'limited_to_groups', 'rejected'],
     [422, 'blocked_word', 'rejected'],
     [403, 'muted', 'rejected'],
     [403, 'rules_not_accepted', 'rejected'],

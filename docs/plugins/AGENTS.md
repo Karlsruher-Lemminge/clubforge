@@ -22,6 +22,7 @@ python3 scripts/plugin.py check mein-plugin           # voller Prüfer des Serve
 python3 scripts/plugin.py check mein-plugin --quick   # ohne Docker, nur ein Teil der Regeln
 python3 scripts/plugin.py pack mein-plugin            # prüft und schreibt <id>-<version>.zip
 python3 scripts/plugin.py serve mein-plugin           # Seiten im Browser ausprobieren, http://127.0.0.1:8400/
+python3 scripts/plugin.py serve mein-plugin --termine termine.json   # mit eigenen Terminen
 ```
 
 `serve` ist ein [Nachbau](referenz/bruecke.md#ohne-testverein-ausprobieren) und ersetzt den Testverein nicht. Sag das, wenn du nur dort geprüft hast.

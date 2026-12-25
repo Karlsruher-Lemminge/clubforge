@@ -239,6 +239,19 @@ def _forbidden() -> Problem:
     return Problem(403, "forbidden", "In diese Sammlung darfst du hier nicht schreiben")
 
 
+def _limited() -> Problem:
+    return Problem(403, "limited_to_groups", "Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen "
+                   "Verein kann hier deshalb niemand etwas speichern")
+
+
+def _no_write(conn: Connection, who: Who, owner: Owner) -> Problem:
+    """Am Verein schreibt mit einer Freigabe nur für Gruppen niemand, auch nicht mit Rolle. Das soll die Seite
+    sagen können, statt die Person nach einem Recht suchen zu lassen."""
+    limited = owner.type == "club" and conn.execute(text("SELECT NOT cf_plugin_owner_ok(:p, 'club', NULL, true)"),
+                                                    {"p": who.plugin.id}).scalar_one()
+    return _limited() if limited else _forbidden()
+
+
 def _taken() -> Problem:
     return Problem(409, "record_id_taken", "Unter dieser Kennung gibt es schon einen anderen Datensatz")
 
@@ -430,7 +443,8 @@ def _refused(conn: Connection, who: Who, collection: str, owner: Owner) -> Probl
     """Warum hier niemand anlegen darf. Ein privater Besitzer klingt wie ein unbekannter."""
     general = "plugin" in _collection(who, collection).write if who.member_id is None else \
         owner.type != "club" and _may(conn, who, collection, "write", Owner(owner.type), who.member_id)
-    return _invalid_owner() if general and not (who.member_id and _known(conn, who, owner)) else _forbidden()
+    return _invalid_owner() if general and not (who.member_id and _known(conn, who, owner)) else \
+        _no_write(conn, who, owner)
 
 
 def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict,
@@ -503,7 +517,7 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
     if owner is not None and owner != old.owner:
         raise _invalid_owner()
     if not _may(conn, who, collection, "write", old.owner, old.author):
-        raise _forbidden()
+        raise _no_write(conn, who, old.owner)
     if version is not None and version != old.version:
         raise _stale()
     _check_conduct(conn, who, c, old.owner)

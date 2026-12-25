@@ -60,7 +60,8 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `consent_denied` | die Person hat abgelehnt; bis zum Neuladen fragt clubforge nicht wieder | erklären, wofür du es brauchst; ohne auskommen |
 | `missing_scope` | Recht fehlt im Manifest oder ist nicht erteilt | unter `scopes` eintragen, neue Fassung freigeben lassen |
 | `identity_none` | Plugin ohne Identität ruft etwas mit Person auf | `access.token` und ein eigener Dienst, siehe [Kummerkasten](rezepte/kummerkasten.md) |
-| `forbidden` | die Person darf das nicht; oder Einträge am Verein bei einer Beschränkung auf Gruppen | `read`, `write` und die Zuordnung der Rolle prüfen; **Im ganzen Verein** wählen |
+| `forbidden` | die Person darf das nicht | `read`, `write` und die Zuordnung der Rolle prüfen |
+| `rejected` mit `limited_to_groups`, vor 0.8.3 `forbidden` | Einträge am Verein, aber das Plugin ist nur für Gruppen freigegeben | bei der Freigabe **Im ganzen Verein** wählen |
 | `not_found` | gelöscht oder für diese Person nicht sichtbar | Liste neu laden |
 | `conflict` | jemand hat den Datensatz inzwischen geändert | neu laden, Person entscheiden lassen, [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md) |
 | `rejected` mit `invalid_record` | Daten passen nicht zum `schema` | Das Feld nennt die Brücke nicht. [`plugin.py serve`](referenz/bruecke.md#ohne-testverein-ausprobieren) zeigt es unter „Aufrufe“; häufig Zahl als Text, leeres Feld statt weggelassen, unbekanntes Feld |
@@ -74,6 +75,11 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | beim Anlegen mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) wiederholen; sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
 | `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
 | Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |
+
+| Termine einer Gruppe fehlen in `events.list` | die Person ist nicht in der Gruppe; eine Rolle im Plugin hilft nicht | [welche Termine kommen](referenz/bruecke.md#eventslist) |
+| nur ein Teil der Termine oder Einträge | `next_cursor` nicht beachtet | [blättern](rezepte/termine-anzeigen.md) |
+| Konsole: „focus-without-user-activation“ | Fokus beim Laden der Seite gesetzt | erst nach einer Bedienung, siehe [Abschottung](konzepte.md#abschottung) |
+| „Worker“ oder `worker-src` in der Konsole | Bibliothek startet einen Web Worker | [ohne Worker betreiben](konzepte.md#abschottung) |
 
 `mine` und `author` sind `null`: Die Person hat nicht zugestimmt. Das ist kein Fehler.
 

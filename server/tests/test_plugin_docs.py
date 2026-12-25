@@ -94,6 +94,14 @@ def test_vorlage_laesst_sich_installieren(client, slug, name):  # noqa: F811
         assert {n: files[n] for n in ("farben.js", "style.css")}.items() <= folder(TEMPLATES / other).items()
 
 
+@pytest.mark.parametrize("path", sorted((ROOT / "plugins/beispiele").glob("*/plugin")), ids=lambda p: p.parent.name)
+def test_beispiel_laesst_sich_installieren(client, slug, path):  # noqa: F811
+    files = folder(path)
+    assert install(client, slug, files)["state"] == "active"
+    assert files["clubforge-plugin.js"] == (DOCS / "sdk/clubforge-plugin.js").read_text(), "SDK neu hineinkopieren"
+    assert files["farben.js"] == (TEMPLATES / "web-app/farben.js").read_text()
+
+
 @pytest.mark.parametrize("name", [n for n, b in BASE.items() if MANIFEST in RECIPES[n]])
 def test_rezept_laesst_sich_installieren(client, slug, name):  # noqa: F811
     base = folder(TEMPLATES / BASE[name]) if BASE[name] else {}

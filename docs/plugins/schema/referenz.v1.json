@@ -604,6 +604,13 @@
       },
       {
         "status": 403,
+        "code": "limited_to_groups",
+        "texts": [
+          "Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern"
+        ]
+      },
+      {
+        "status": 403,
         "code": "missing_scope",
         "texts": [
           "Dem Plugin fehlt das Recht …"
@@ -795,6 +802,13 @@
           "Ein Dienst sieht Personen nur als Kennung",
           "Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin",
           "In diese Sammlung darfst du hier nicht schreiben"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "limited_to_groups",
+        "texts": [
+          "Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern"
         ]
       },
       {

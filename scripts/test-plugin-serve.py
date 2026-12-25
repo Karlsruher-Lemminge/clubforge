@@ -7,9 +7,12 @@ import importlib.util
 import json
 import os
 import re
+import socket
+import struct
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -213,6 +216,55 @@ class Verein(unittest.TestCase):
         club.bound = True
         self.fails("forbidden", club, "otto", "records.put", collection="c", owner=swim, data={"titel": "a"})
 
+    def test_verein_mit_beschraenkung(self):
+        club = self.club(collections={"c": collection("club", ["role:kasse"], ["role:kasse"])})
+        r = self.put(club, "mia", {"type": "club"})
+        club.bound = True
+        change = {"collection": "c", "owner": {"type": "club"}, "data": {"titel": "b"}}
+        self.fails("rejected", club, "mia", "records.put", "limited_to_groups", **change)
+        club.consent["mia"] = True
+        self.fails("rejected", club, "mia", "records.put", "limited_to_groups", id=r["id"], **change)
+        club.bound = False
+        self.fails("forbidden", club, "otto", "records.put", **change)
+
+    def test_eigene_termine(self):
+        club = self.club(scopes=["events:read"])
+        path = club.folder.with_name(f"{club.folder.name}.json")
+        self.addCleanup(lambda: path.unlink(missing_ok=True))
+
+        def load(rows):
+            path.write_text(rows if isinstance(rows, str) else json.dumps(rows), encoding="utf-8")
+            return nachbau.Club(club.folder, tool, path)
+
+        row = {"title": "Schwimmen", "start_at": "2026-10-05T18:00", "end_at": "2026-10-05T19:30"}
+        rows = [row, {**row, "start_at": "2026-10-26T18:00", "end_at": "2026-10-26T19:30", "rudel_ids": ["Schwimmen"]},
+                *({**row, "title": f"T{d}", "start_at": f"2026-11-0{d}T18:00:00Z", "end_at": f"2026-11-0{d}T19:00:00Z"}
+                  for d in range(1, 6))]
+        own = load(rows)
+        span = {"from": "2026-10-01T00:00:00Z", "to": "2026-12-01T00:00:00Z"}
+        seen, cursor, pages = [], {}, 0
+        while cursor is not None:
+            page = self.call(own, "otto", "events.list", **span, **cursor)
+            self.assertIsNone(result_problem(own.methods["events.list"]["result"], page))
+            seen, pages = seen + page["occurrences"], pages + 1
+            cursor = {"cursor": page["next_cursor"]} if page["next_cursor"] else None
+        self.assertEqual((len(seen), pages), (7, 3))
+        # Ortszeit vor und nach der Umstellung, gleiche Serie, Mia ist nicht in der Gruppe
+        self.assertEqual([x["start_at"] for x in seen[:2]], ["2026-10-05T16:00:00.000Z", "2026-10-26T17:00:00.000Z"])
+        self.assertEqual(seen[0]["event_id"], seen[1]["event_id"])
+        self.assertNotEqual(seen[0]["id"], seen[1]["id"])
+        self.assertNotIn(seen[1], self.call(own, "mia", "events.list", **span)["occurrences"])
+        self.fails("rejected", own, "mia", "events.list", "invalid_query", **span, cursor="x")
+        path.write_text(json.dumps(rows[:1]), encoding="utf-8")
+        own.load()  # wie beim Neuladen der Seite
+        self.assertEqual(len(own.events), 1)
+        for wrong in ("{", {}, ["x"], [{"title": "x"}], [{**row, "start_at": "gestern"}], [{**row, "start_at": 5}],
+                      [{**row, "titel": "x"}], [{**row, "rudel_ids": ["Rudern"]}], [{**row, "rudel_ids": 1}],
+                      [{**row, "going": "x"}], [{**row, "id": "x"}], [{**row, "end_at": "2026-10-05T17:00"}],
+                      [{**row, "id": nachbau.fixed("a")}] * 2):
+            with self.subTest(str(wrong)[:80]), self.assertRaises(tool.Stop):
+                load(wrong)
+
     def test_sync_verraet_niemanden(self):
         club = self.club(collections={"c": collection("club", ["viewers"], ["author"], sync=True)})
         club.consent.update(mia=True, otto=True)
@@ -344,6 +396,29 @@ class Http(unittest.TestCase):
             self.assertEqual(status("/_nachbau/stand", b"{}", Origin=origin)[0], 403)
         self.assertEqual(status("/_nachbau/stand", b"{}", Origin=base)[0], 200)
         self.assertEqual(status("/_nachbau/stand", b"kaputt", Origin=base)[0], 400)
+
+
+class Abbruch(unittest.TestCase):
+    def test_abgebrochene_verbindung_ist_still(self):
+        club_test = Verein()
+        club = club_test.club()
+        self.addCleanup(club_test.doCleanups)
+        (club.folder / "gross.js").write_text("x" * 5_000_000, encoding="utf-8")
+        server = nachbau.serve(club.folder, 0, tool)
+        failed = []
+        server.handle_error = lambda *_: failed.append(sys.exc_info()[1])
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_address[1]
+        for _ in range(5):
+            s = socket.create_connection(("127.0.0.1", port))
+            s.sendall(f"GET /plugins/probe/1.0.0/gross.js HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n".encode())
+            s.recv(100)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))  # RST wie beim Neuladen
+            s.close()
+        time.sleep(0.5)
+        server.shutdown()
+        server.server_close()
+        self.assertEqual(failed, [])
 
 
 if __name__ == "__main__":
