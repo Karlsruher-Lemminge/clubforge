@@ -535,5 +535,12 @@
   "Dieser Zugang ist abgelaufen": "This access has expired",
   "Diese Verbindung wurde getrennt": "This connection was ended",
   "Diese Verbindung gibt es nicht": "This connection does not exist",
-  "Der Verein lässt diesen Assistenten nicht mehr zu. Wende dich an die Vereins-Admins.": "The club no longer allows this assistant. Contact the club admins."
+  "Der Verein lässt diesen Assistenten nicht mehr zu. Wende dich an die Vereins-Admins.": "The club no longer allows this assistant. Contact the club admins.",
+  "Eine Grenze braucht ein Pflichtfeld mit einem einzelnen Wert": "A limit needs a required field with a single value",
+  "Ein Zeitraum braucht zwei Pflichtfelder, beide date oder beide date-time": "A period needs two required fields, both date or both date-time",
+  "Eine Einstellung vom Typ number mit diesem Namen gibt es nicht": "There is no setting of type number with this name",
+  "Dort fehlt ein Pflichtfeld mit einer ganzen Zahl": "A required field with a whole number is missing there",
+  "Dieses Feld muss in by stehen und das Format uuid haben": "This field must be listed in by and have the format uuid",
+  "Hier ist nichts mehr frei oder es gibt den Eintrag schon": "There is nothing left here, or the entry already exists",
+  "Der Zeitpunkt braucht die Form 2027-05-01T18:00:00Z": "The time must look like 2027-05-01T18:00:00Z"
 }
