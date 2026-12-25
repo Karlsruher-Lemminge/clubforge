@@ -3325,7 +3325,8 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 ```
 
 ```js
-await bridge.call('notify.send', { notice: 'eingereicht', target: record.id });
+const beleg = '0199a4f0-0000-7000-8000-000000000001'; // die `id` des Datensatzes, um den es geht
+await bridge.call('notify.send', { notice: 'eingereicht', target: beleg });
 ```
 
 - **Eigenen Text kann die Seite nicht mitgeben.** Sonst könnte jedes Mitglied über dein Plugin beliebige Nachrichten verschicken. Was wechselt, gehört auf die Seite, die sich öffnet: `target` kommt dort als [`context.target`](#contextget) an.
