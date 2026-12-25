@@ -16,13 +16,15 @@ import hmac
 import json
 import os
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 NAMESPACE = os.environ.get("NAMESPACE", "halle")
+MAX_BODY = 100_000  # Bytes; Meldungen von clubforge sind viel kleiner
 
 # Fiktive Belegung; in echt käme das aus dem Buchungssystem der Halle
 BELEGUNG = [
@@ -75,25 +77,33 @@ def verify(secret: str, header: str, body: bytes, tolerance: int = 300) -> bool:
     if abs(time.time() - t) > tolerance:
         return False
     mac = hmac.new(secret.encode(), f"{t}.".encode() + body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(mac, parts.get("v1", ""))
+    return hmac.compare_digest(mac.encode(), parts.get("v1", "").encode())
 
 
 class Empfang(BaseHTTPRequestHandler):
-    seen: set[str] = set()
+    timeout = 20  # Sekunden Stille, dann legt der Server auf
+    seen: set[str] = set()  # nach einem Neustart leer: für echte Aufgaben in einer Datenbank aufheben
+    lock = threading.Lock()
 
     def do_POST(self):  # noqa: N802
-        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        size = self.headers.get("Content-Length", "")
+        if not size.isdecimal() or int(size) > MAX_BODY:
+            return self.answer(413)
+        body = self.rfile.read(int(size))
         if not verify(os.environ["WHSEC"], self.headers.get("X-Clubforge-Signature", ""), body):
-            self.send_response(401)
-            self.end_headers()
-            return
-        delivery = self.headers.get("X-Clubforge-Delivery", "")
-        if delivery not in self.seen:  # Wiederholungen derselben Zustellung nur einmal zählen
-            self.seen.add(delivery)
-            ev = json.loads(body)
-            if ev["type"] == "ExtensionAction" and ev["data"]["action"] == "kommt":
-                print(f"Mitglied {ev['data']['member_id']} kommt heute in die Halle")
-        self.send_response(204)
+            return self.answer(401)
+        ev = json.loads(body)
+        # Wiederholungen nur einmal zählen; die ID aus dem unterschriebenen Text, die Kopfzeile kann jeder ändern
+        with self.lock:
+            if ev["delivery_id"] not in self.seen:
+                if ev["type"] == "ExtensionAction" and ev["data"]["action"] == "kommt":
+                    print(f"Mitglied {ev['data']['member_id']} kommt heute in die Halle", flush=True)
+                self.seen.add(ev["delivery_id"])
+        self.answer(204)
+
+    def answer(self, status: int) -> None:
+        self.send_response(status)
+        self.send_header("Content-Length", "0")
         self.end_headers()
 
 
@@ -104,6 +114,9 @@ if __name__ == "__main__":
     elif cmd == "loeschen":
         loeschen()
     elif cmd == "empfang":
-        HTTPServer(("127.0.0.1", int(sys.argv[2]) if len(sys.argv) > 2 else 8080), Empfang).serve_forever()
+        if not os.environ.get("WHSEC", "").strip():
+            sys.exit("WHSEC fehlt: Ohne das Geheimnis des Abos könnte jeder Meldungen fälschen.")
+        port = int(sys.argv[2]) if len(sys.argv) > 2 else 8080
+        ThreadingHTTPServer(("127.0.0.1", port), Empfang).serve_forever()
     else:
         sys.exit(__doc__)

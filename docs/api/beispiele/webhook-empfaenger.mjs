@@ -23,18 +23,35 @@ function handle(event) {
   console.log(event.type, JSON.stringify(event.data));
 }
 
+const MAX_BODY = 100_000; // Bytes; Meldungen von clubforge sind viel kleiner
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const secret = process.env.WHSEC ?? '';
+  if (!secret.trim()) {
+    console.error('WHSEC fehlt: Ohne das Geheimnis des Abos könnte jeder Meldungen fälschen.');
+    process.exit(1);
+  }
   const seen = new Set(); // nach einem Neustart leer: für echte Aufgaben in einer Datenbank aufheben
-  createServer(async (request, response) => {
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    const body = Buffer.concat(chunks); // erst prüfen, dann als JSON lesen
-    if (!verify(process.env.WHSEC, request.headers['x-clubforge-signature'], body)) return response.writeHead(401).end();
-    const event = JSON.parse(body);
-    if (!seen.has(event.id)) {
-      handle(event);
-      seen.add(event.id);
+  // nach 20 Sekunden ohne vollständige Anfrage legt der Server auf
+  createServer({ requestTimeout: 20_000, connectionsCheckingInterval: 5_000 }, async (request, response) => {
+    const answer = (status) => response.writeHead(status, { connection: 'close' }).end();
+    try {
+      if (!(Number(request.headers['content-length']) <= MAX_BODY)) return answer(413); // auch, wenn die Länge fehlt
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const body = Buffer.concat(chunks); // erst prüfen, dann als JSON lesen
+      if (!verify(secret, request.headers['x-clubforge-signature'], body)) return answer(401);
+      const event = JSON.parse(body);
+      // die ID aus dem unterschriebenen Text; die Kopfzeile X-Clubforge-Delivery kann jeder ändern
+      if (!seen.has(event.delivery_id)) {
+        handle(event);
+        seen.add(event.delivery_id);
+      }
+      answer(204);
+    } catch (error) {
+      // abgebrochene Verbindung oder Fehler in `handle`: weiterlaufen, clubforge schickt die Meldung noch einmal
+      console.error(String(error));
+      if (!response.headersSent) answer(500);
     }
-    response.writeHead(204).end();
   }).listen(Number(process.argv[2]), '127.0.0.1');
 }

@@ -14,7 +14,10 @@ import os
 import sqlite3
 import sys
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+MAX_BODY = 100_000  # Bytes; Meldungen von clubforge sind viel kleiner
 
 
 def verify(secret: str, header: str, body: bytes, tolerance: int = 300, now: float | None = None) -> bool:
@@ -36,15 +39,22 @@ def handle(event: dict) -> None:
 
 
 class Receiver(BaseHTTPRequestHandler):
+    timeout = 20  # Sekunden Stille, dann legt der Server auf
+
     def do_POST(self) -> None:
-        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        size = self.headers.get("Content-Length", "")
+        if not size.isdecimal() or int(size) > MAX_BODY:
+            return self.answer(413)
+        body = self.rfile.read(int(size))
         if not verify(os.environ["WHSEC"], self.headers.get("X-Clubforge-Signature", ""), body):
             return self.answer(401)
         event = json.loads(body)
-        with sqlite3.connect("zustellungen.db") as db:  # scheitert `handle`, bleibt die ID ungespeichert
+        # `with db`: Scheitert `handle`, bleibt die ID ungespeichert, und clubforge schickt die Meldung noch einmal
+        with closing(sqlite3.connect("zustellungen.db", timeout=15)) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, at REAL)")
             db.execute("DELETE FROM seen WHERE at < ?", (time.time() - 30 * 86400,))
-            if db.execute("INSERT OR IGNORE INTO seen VALUES (?, ?)", (event["id"], time.time())).rowcount:
+            # die ID aus dem unterschriebenen Text; die Kopfzeile X-Clubforge-Delivery kann jeder ändern
+            if db.execute("INSERT OR IGNORE INTO seen VALUES (?, ?)", (event["delivery_id"], time.time())).rowcount:
                 handle(event)
         self.answer(204)
 
@@ -55,4 +65,6 @@ class Receiver(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTTPServer(("127.0.0.1", int(sys.argv[1])), Receiver).serve_forever()
+    if not os.environ.get("WHSEC", "").strip():
+        sys.exit("WHSEC fehlt: Ohne das Geheimnis des Abos könnte jeder Meldungen fälschen.")
+    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Receiver).serve_forever()

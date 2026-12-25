@@ -49,6 +49,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Zugriff für Programme und MCP:** `confirm_until` trägt wie alle anderen Zeiten den Abstand von Europe/Berlin.
 
 ### Sicherheit
+- **Beispiel `hallenbelegung.py`:** Der Empfänger für Knopfdrücke startet nur mit Geheimnis, begrenzt Größe und Wartezeit und erkennt
+  Wiederholungen am unterschriebenen Inhalt. Wer ihn als Vorlage genommen hat, sollte das übernehmen.
 - **Anmeldewege:** Ein weiteres Konto verknüpfen geht nur noch mit einer Anmeldung, die höchstens 10 Minuten alt ist; die App
   führt durch die neue Anmeldung. Nennt der Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der. Über jeden
   verknüpften oder entfernten Anmeldeweg kommen eine Mail, die sich nicht abbestellen lässt, und ein Eintrag in der

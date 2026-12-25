@@ -49,6 +49,9 @@ X-Clubforge-Signature: t=1798199050,v1=86edbc51e4970d7c261b61e31118d538a8402294a
 
 Antworte mit einem Status `2xx`, sobald du die Meldung gespeichert hast, und arbeite danach weiter.
 
+Dein Empfänger steht im Internet. Begrenze deshalb Größe und Wartezeit einer Anfrage und nimm mehrere gleichzeitig an, damit eine
+hängende Verbindung die anderen nicht aufhält. Starte nie mit leerem Geheimnis. Die Beispiele unten machen das vor.
+
 ## Signatur prüfen
 
 Ohne Prüfung könnte dir jeder Ereignisse unterschieben. Die Signatur ist
@@ -86,7 +89,10 @@ import os
 import sqlite3
 import sys
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+MAX_BODY = 100_000  # Bytes; Meldungen von clubforge sind viel kleiner
 
 
 def verify(secret: str, header: str, body: bytes, tolerance: int = 300, now: float | None = None) -> bool:
@@ -108,15 +114,22 @@ def handle(event: dict) -> None:
 
 
 class Receiver(BaseHTTPRequestHandler):
+    timeout = 20  # Sekunden Stille, dann legt der Server auf
+
     def do_POST(self) -> None:
-        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        size = self.headers.get("Content-Length", "")
+        if not size.isdecimal() or int(size) > MAX_BODY:
+            return self.answer(413)
+        body = self.rfile.read(int(size))
         if not verify(os.environ["WHSEC"], self.headers.get("X-Clubforge-Signature", ""), body):
             return self.answer(401)
         event = json.loads(body)
-        with sqlite3.connect("zustellungen.db") as db:  # scheitert `handle`, bleibt die ID ungespeichert
+        # `with db`: Scheitert `handle`, bleibt die ID ungespeichert, und clubforge schickt die Meldung noch einmal
+        with closing(sqlite3.connect("zustellungen.db", timeout=15)) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, at REAL)")
             db.execute("DELETE FROM seen WHERE at < ?", (time.time() - 30 * 86400,))
-            if db.execute("INSERT OR IGNORE INTO seen VALUES (?, ?)", (event["id"], time.time())).rowcount:
+            # die ID aus dem unterschriebenen Text; die Kopfzeile X-Clubforge-Delivery kann jeder ändern
+            if db.execute("INSERT OR IGNORE INTO seen VALUES (?, ?)", (event["delivery_id"], time.time())).rowcount:
                 handle(event)
         self.answer(204)
 
@@ -127,7 +140,9 @@ class Receiver(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTTPServer(("127.0.0.1", int(sys.argv[1])), Receiver).serve_forever()
+    if not os.environ.get("WHSEC", "").strip():
+        sys.exit("WHSEC fehlt: Ohne das Geheimnis des Abos könnte jeder Meldungen fälschen.")
+    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Receiver).serve_forever()
 ```
 
 <!-- Ende erzeugt -->
@@ -162,19 +177,36 @@ function handle(event) {
   console.log(event.type, JSON.stringify(event.data));
 }
 
+const MAX_BODY = 100_000; // Bytes; Meldungen von clubforge sind viel kleiner
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const secret = process.env.WHSEC ?? '';
+  if (!secret.trim()) {
+    console.error('WHSEC fehlt: Ohne das Geheimnis des Abos könnte jeder Meldungen fälschen.');
+    process.exit(1);
+  }
   const seen = new Set(); // nach einem Neustart leer: für echte Aufgaben in einer Datenbank aufheben
-  createServer(async (request, response) => {
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    const body = Buffer.concat(chunks); // erst prüfen, dann als JSON lesen
-    if (!verify(process.env.WHSEC, request.headers['x-clubforge-signature'], body)) return response.writeHead(401).end();
-    const event = JSON.parse(body);
-    if (!seen.has(event.id)) {
-      handle(event);
-      seen.add(event.id);
+  // nach 20 Sekunden ohne vollständige Anfrage legt der Server auf
+  createServer({ requestTimeout: 20_000, connectionsCheckingInterval: 5_000 }, async (request, response) => {
+    const answer = (status) => response.writeHead(status, { connection: 'close' }).end();
+    try {
+      if (!(Number(request.headers['content-length']) <= MAX_BODY)) return answer(413); // auch, wenn die Länge fehlt
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const body = Buffer.concat(chunks); // erst prüfen, dann als JSON lesen
+      if (!verify(secret, request.headers['x-clubforge-signature'], body)) return answer(401);
+      const event = JSON.parse(body);
+      // die ID aus dem unterschriebenen Text; die Kopfzeile X-Clubforge-Delivery kann jeder ändern
+      if (!seen.has(event.delivery_id)) {
+        handle(event);
+        seen.add(event.delivery_id);
+      }
+      answer(204);
+    } catch (error) {
+      // abgebrochene Verbindung oder Fehler in `handle`: weiterlaufen, clubforge schickt die Meldung noch einmal
+      console.error(String(error));
+      if (!response.headersSent) answer(500);
     }
-    response.writeHead(204).end();
   }).listen(Number(process.argv[2]), '127.0.0.1');
 }
 ```
@@ -235,8 +267,9 @@ Umgebung beachtet es dabei nicht.
 
 ## Doppelte und Reihenfolge
 
-**Dieselbe Meldung kann mehrmals kommen**, zum Beispiel wenn deine Antwort verloren ging. Merke dir die `id` des Ereignisses und
-übergehe, was du schon kennst; die Beispiele oben tun das, allerdings nur bis zum Neustart.
+**Dieselbe Meldung kann mehrmals kommen**, zum Beispiel wenn deine Antwort verloren ging. Merke dir die `delivery_id` und
+übergehe, was du schon kennst. Nimm sie aus dem geprüften Rohtext, nicht aus der Kopfzeile `X-Clubforge-Delivery`: Die Signatur deckt nur
+den Rohtext ab. Die Beispiele oben tun das, das in JavaScript allerdings nur bis zum Neustart.
 
 **Die Reihenfolge ist nicht zugesagt.** Mehrere Zustellungen laufen gleichzeitig, und eine Wiederholung kommt später. Nimm eine Meldung
 als Anstoß und hole den aktuellen Stand über die Integrations-API, statt den Stand aus Meldungen zusammenzurechnen.

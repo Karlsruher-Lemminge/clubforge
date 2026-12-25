@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
@@ -39,6 +40,59 @@ describe('Beispiele der Doku in JavaScript', () => {
       for (const bad of [undefined, '', 't=1', `t=${now},v1=ü`]) expect(verify(SECRET, bad, body, { now })).toBe(false);
     }
   });
+
+  it('nimmt ohne Geheimnis nichts an', async () => {
+    for (const env of [{}, { WHSEC: '' }, { WHSEC: '  ' }] as Record<string, string>[]) {
+      const p = run('webhook-empfaenger.mjs', ['0'], env);
+      const timer = setTimeout(() => p.child.kill(), 3000);
+      expect(await p.done).toBe(1);
+      clearTimeout(timer);
+      expect(p.out.errors).toContain('WHSEC');
+    }
+  });
+
+  it('übersteht abgebrochene und zu große Anfragen und zählt Wiederholungen einmal', async () => {
+    const probe = createServer();
+    await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+    const { port } = probe.address() as AddressInfo;
+    await new Promise((resolve) => probe.close(resolve));
+    const p = run('webhook-empfaenger.mjs', [String(port)], { WHSEC: SECRET });
+    const raw = (text: string, hangUp: boolean) =>
+      new Promise<string>((resolve) => {
+        let answer = '';
+        const s = connect(port, '127.0.0.1', () => {
+          s.write(text);
+          if (hangUp) setTimeout(() => s.destroy(), 100);
+        });
+        s.on('data', (d) => {
+          answer += d;
+          s.destroy();
+        });
+        s.on('error', () => undefined);
+        s.on('close', () => resolve(answer));
+      });
+    const send = async (event: object, delivery: string) => {
+      const body = JSON.stringify(event);
+      const t = Math.floor(Date.now() / 1000);
+      const v1 = createHmac('sha256', SECRET).update(`${t}.${body}`).digest('hex');
+      const headers = { 'x-clubforge-signature': `t=${t},v1=${v1}`, 'x-clubforge-delivery': delivery };
+      return (await fetch(`http://127.0.0.1:${port}/`, { method: 'POST', body, headers })).status;
+    };
+    try {
+      await expect.poll(() => raw('GET / HTTP/1.1\r\nHost: x\r\n\r\n', false), { timeout: 5000 }).toContain('HTTP/1.1');
+      await raw('POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\nhalb', true);
+      const big = 'POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 1000000000\r\n\r\n';
+      expect(await raw(big, false)).toContain(' 413 ');
+      const event = recorded('webhooks').CommitmentChanged.body;
+      expect(await send(event, 'a')).toBe(204);
+      expect(await send(event, 'b')).toBe(204);
+      expect(await send({ ...event, id: 'zwei', delivery_id: 'zwei' }, 'a')).toBe(204);
+      expect(p.child.exitCode, p.out.errors).toBeNull();
+      expect(p.out.text.trim().split('\n')).toHaveLength(2);
+    } finally {
+      p.child.kill();
+    }
+  }, 15_000);
 
   it('zeigt die nächsten Termine', async () => {
     const agenda = recorded('persoenlich').my_agenda.response;
