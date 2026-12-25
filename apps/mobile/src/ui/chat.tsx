@@ -976,7 +976,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
               placeholderTextColor={t.faint}
               onKeyPress={onComposerKey}
               onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
-              style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: tooLong ? t.danger : t.dark ? t.surface : t.border }]}
+              style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: tooLong ? t.danger : t.border }]}
             />
             <Pressable
               testID="send"

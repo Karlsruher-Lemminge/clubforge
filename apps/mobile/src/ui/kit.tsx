@@ -1095,7 +1095,7 @@ export function TextField({
         }}
         style={[
           styles.input,
-          { color: t.text, backgroundColor: t.surface, borderColor: error ? t.danger : focused ? markInk(t) : t.dark ? t.surface : t.border },
+          { color: t.text, backgroundColor: t.surface, borderColor: error ? t.danger : focused ? markInk(t) : t.border },
           // Ring über dem Rahmen statt daneben: sonst zwei Linien
           focused && { ...focusRing(t), outlineOffset: -1 },
           input.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: 12 },

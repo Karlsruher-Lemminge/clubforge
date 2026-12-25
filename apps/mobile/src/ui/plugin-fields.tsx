@@ -216,7 +216,7 @@ function ChoiceField({
               onPress={() => setOpen((o) => !o)}
               style={(s) => [
                 { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderRadius: CARD_RADIUS, backgroundColor: t.surface },
-                { borderColor: error ? t.danger : open ? markInk(t) : t.dark ? t.surface : t.border },
+                { borderColor: error ? t.danger : open ? markInk(t) : t.border },
                 pressed(t)(s),
               ]}
             >
