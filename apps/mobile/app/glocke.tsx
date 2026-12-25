@@ -2,7 +2,7 @@
  * Glocke: Benachrichtigungen in der App (Mockup Bildschirm 9, F-NOT-01), nach Tagen gruppiert (Entwurf „Startblock“).
  * Ungelesenes liegt auf der Fläche und trägt das Quadrat in der Akzentfarbe; Antippen markiert gelesen und öffnet das Ziel.
  */
-import { dateLocale, fmtDayLong, fmtTime, localDate, markAllNotificationsRead, markNotificationRead } from '@clubforge/core';
+import { dateLocale, fmtDayLong, fmtTime, localDate, markAllNotificationsRead, markNotificationsRead } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
@@ -116,7 +116,7 @@ export default function Bell() {
         testID="notification"
         accessibilityRole="button"
         onPress={() => {
-          void markNotificationRead(db, n.id);
+          void markNotificationsRead(db, [n.id]);
           if (n.target_url) router.push(n.target_url as never);
         }}
         style={(s) => [

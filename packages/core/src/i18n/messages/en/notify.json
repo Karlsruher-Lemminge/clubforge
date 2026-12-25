@@ -29,7 +29,59 @@
     "yesterday": "Yesterday",
     "groupTitle": "{count} × {title}",
     "groupShow": "Show each",
-    "groupHide": "Group"
+    "groupHide": "Group",
+    "waiting": "Waiting for you",
+    "latest": "Latest {time}: {text}",
+    "someUnread": "{count} of them new",
+    "reviewReports": "Review reports",
+    "markAllShort": "Mark all read"
+  },
+  "bundle": {
+    "event_created": "{count} new {event.other}",
+    "series_new_occurrence": "{count} × {event.new} in your series",
+    "commitment_set_for_me": "{count} RSVPs set for you",
+    "occurrence_changed": "{event.one} changed {count} times",
+    "commitment_removed": "{count} RSVPs removed",
+    "track_changed": "{count} route changes",
+    "chat_message": "{count} new messages",
+    "direct_message": "{count} new direct messages",
+    "reaction": "Reactions to {count} of your messages",
+    "carpool_new": "{count} new rides",
+    "carpool_joined": "{count} changes in your ride",
+    "carpool_changed": "{count} ride changes",
+    "problem_report": "{count} problem reports",
+    "report_new": "{count} new reports",
+    "report_escalated": "{count} reports open for 24 hours",
+    "image_pending": "{count} approvals for images and videos",
+    "rudel_join_request": "{count} join requests",
+    "deletion_request": "{count} deletion requests",
+    "sync_conflict": "{count} member sync notices",
+    "plugin_token_expiring": "{count} plugin tokens expiring"
+  },
+  "level": {
+    "title": "How much should notify you?",
+    "default": {
+      "title": "The essentials",
+      "body": "Changes, cancellations, messages, and news as push, urgent things by email too. New {event.other} and reactions show up in the bell only."
+    },
+    "all": {
+      "title": "Everything",
+      "body": "New {event.other}, reactions, and everything else as push too."
+    },
+    "bell": {
+      "title": "Bell only",
+      "body": "No push. New messages are counted under “Chats”. Important news and notices about your account still arrive by email."
+    },
+    "clubBody": "Your club’s preset.",
+    "custom": "Your own selection",
+    "customBody": "You have set individual events yourself.",
+    "replaceTitle": "Replace your own selection?",
+    "replaceBody": "“{level}” replaces what you set individually.",
+    "replace": "Replace",
+    "more": "Also",
+    "digest": "Summary by email",
+    "single": "Adjust individually",
+    "singleBody": "Push, email, and bell for each event"
   },
   "screen": {
     "subtitle": "Highlighted means on. “Default” restores the preset. For each conversation you choose Everything, Mentions only, or Muted inside the conversation.",
