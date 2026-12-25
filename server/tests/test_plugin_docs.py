@@ -385,7 +385,7 @@ def test_merkzettel_und_loeschen(client, owner, slug, service, running, monkeypa
 
 
 def test_widerruf_gilt_nach_zeitpunkten(client, owner, slug, service, running, monkeypatch):  # noqa: F811
-    """Ein Token von vor dem Widerruf speichert nichts mehr, ein neues sofort; ein später Hinweis trifft nur Altes"""
+    """Ein Token von vor dem Widerruf speichert nichts mehr, ein neues nach 5 s; ein später Hinweis trifft nur Altes"""
     use(monkeypatch, service, install(client, slug, folder(SERVICE / "paket")), slug)
     pid = entry_id(owner, slug)
     consent(owner, pid, OLE)
@@ -408,17 +408,18 @@ def test_widerruf_gilt_nach_zeitpunkten(client, owner, slug, service, running, m
         go(SimpleNamespace(port=int(url.rsplit(":", 1)[1])), row.id)
         assert next(d for d in deliveries(owner, sid) if d.id == row.id).status == "sent"
 
-    def later() -> str:
-        time.sleep(0.02)  # `iat` und `occurred_at` zählen Millisekunden
-        return person_token(slug, OLE)
-
     old = person_token(slug, OLE)
     assert put(old, "vorher") == 200
     time.sleep(0.02)
     first = revoked()
     send(first)
     assert note(old) == "" and put(old, "aus der offenen Seite") == 401 and note(old) == ""
-    new = later()  # neue Zustimmung, neues Token: geht sofort
+    # `iat` knapp nach `occurred_at`: könnte noch mit der alten Zustimmung ausgestellt sein
+    gap = person_token(slug, OLE)
+    assert jwt.decode(gap, options={"verify_signature": False})["iat"] > first.occurred_at.timestamp()
+    assert put(gap, "aus dem Spalt") == 401 and note(gap) == ""
+    time.sleep(service.dienst.MARGIN)
+    new = person_token(slug, OLE)
     assert put(new, "danach") == 200
 
     # Der Hinweis kommt noch einmal oder viel später an: Neues bleibt

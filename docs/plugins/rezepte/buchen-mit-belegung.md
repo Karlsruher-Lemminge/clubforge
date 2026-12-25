@@ -265,7 +265,10 @@ run(async () => {
 
 ## Was dieses Rezept nicht kann
 
-- **Keine gemeinsame Speicherung.** clubforge speichert jeden Datensatz für sich. Zwei zusammen, ganz oder gar nicht, geht nicht.
+- **Keine gemeinsame Speicherung.** clubforge speichert jeden Datensatz für sich. Zwei zusammen, ganz oder gar nicht, geht nicht. Mehr dazu:
+  [Was Sammlungen nicht können](../referenz/sammlungen.md#was-sammlungen-nicht-können).
+- **Doppelt nach einem Abbruch.** Meldet die Seite `offline` oder `timeout`, kann die Buchung trotzdem gespeichert sein. Erst neu laden, dann noch einmal buchen:
+  [Fehler behandeln](../referenz/bruecke.md#fehler-behandeln).
 - **Keine Obergrenze.** clubforge zählt nicht mit. Die Seite prüft vor und nach dem Buchen, trotzdem können in seltenen Fällen zwei Personen das letzte Zelt bekommen. Und wer sich
   auskennt, kann an der Seite vorbei eine Belegung ohne Buchung eintragen.
 - **Die Belegung ist nicht anonym.** Alle, die sie lesen, bekommen in `author` die Kennung dazu. Die Seite zeigt sie nicht, wer nachsieht, erkennt aber, welche Belegungen von

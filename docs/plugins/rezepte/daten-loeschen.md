@@ -32,9 +32,11 @@ Die [Vorlage `dienst`](../../../plugins/vorlagen/dienst/dienst.py) setzt das in 
 - Ist dein Dienst nicht erreichbar, versucht es clubforge bei `MemberAnonymized` und `ConsentRevoked` rund sieben Tage. Danach steht in der
   Verwaltung, dass ein Löschhinweis nicht ankam, und jemand muss dich anschreiben.
 - **Ein Token gilt nach dem Widerruf noch bis zu fünf Minuten.** Eine offene Seite könnte damit neu speichern, und dafür käme kein zweiter Hinweis. Merke dir deshalb je Kennung
-  `occurred_at` des Widerrufs und nimm Tokens, deren `iat` nicht danach liegt, nicht mehr zum Speichern an. Nach einer Stunde kann der Merker weg.
+  `occurred_at` des Widerrufs plus fünf Sekunden und nimm Tokens, deren `iat` nicht danach liegt, nicht mehr zum Speichern an. Nach einer Stunde kann der Merker weg.
+- **Warum fünf Sekunden?** `occurred_at` ist der Beginn des Widerrufs, wirksam wird er einen Moment später. Ein Token von dazwischen hat noch die alte Zustimmung. Wer
+  sofort wieder zustimmt, kann deshalb erst nach fünf Sekunden mit einem neuen Token speichern.
 - **Ein verspäteter Widerruf** kann eintreffen, wenn die Person längst wieder zugestimmt hat. Speichere zu jedem Eintrag das `iat` des Tokens und lösche nur, was nicht jünger ist als
-  `occurred_at`. Vergleiche nicht mit deiner eigenen Uhr: `iat` und `occurred_at` stammen beide von clubforge, deine geht vielleicht anders.
+  `occurred_at` plus dieselben fünf Sekunden. Vergleiche nicht mit deiner eigenen Uhr: `iat` und `occurred_at` stammen beide von clubforge, deine geht vielleicht anders.
 
 Beides macht die Vorlage in `write_note()` und `forget()`.
 

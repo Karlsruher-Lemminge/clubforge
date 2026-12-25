@@ -27,7 +27,7 @@ Bis du es freigibst, läuft nichts.
 |---|---|
 | **Was das Plugin tut** | Erkennt es Mitglieder? Schickt es Daten nach draußen? Was speichert es, und wer liest das? |
 | **Wer darf es nutzen?** | **Alle** oder **Auswahl**: Vereins-Admins, Vereinsrollen, Gruppen, einzelne Personen |
-| **Rechte** | **Pflicht** gehört dazu, sonst läuft es nicht. **Freiwillig** kannst du weglassen und später ergänzen. Was es lesen darf, kann es auch weitergeben |
+| **Rechte** | **Pflicht** gehört dazu, sonst läuft es nicht. **Freiwillig** ist bei der ersten Freigabe nicht angehakt: Hake an, was du erlauben willst, oder ergänze es später. Was es lesen darf, kann es auch weitergeben |
 | **Nur für ausgewählte Gruppen** oder **Im ganzen Verein** | siehe unten. Ohne Wahl bleibt der Knopf gesperrt |
 | **Verbindungen der Plugin-Seiten** | fremde Server, die die Seiten ansprechen möchten |
 | **Rollen** | wer im Plugin welche Aufgabe hat, etwa „Auswertung“. Ohne Zuordnung sieht diese Daten oft niemand |

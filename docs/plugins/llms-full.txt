@@ -795,6 +795,8 @@ Fehlt ein Feld im Schema, antwortet das Formular später mit `invalid_record`.
 
 ## 3. Packen
 
+Vorher kannst du die Seiten ohne Testverein ansehen: `python3 scripts/plugin.py serve ~/mein-formular` zeigt sie [im Browser](referenz/bruecke.md#ohne-testverein-ausprobieren). Das ist ein Nachbau, endgültig zählt der Testverein.
+
 ```sh
 python3 scripts/plugin.py pack ~/mein-formular
 ```
@@ -899,6 +901,8 @@ Drei Regeln, die viel Sucherei sparen:
 - **Fremde Texte immer über `textContent`**, nie über `innerHTML`.
 
 ## 3. Packen
+
+Vorher kannst du die Seite ohne Testverein ansehen: `python3 scripts/plugin.py serve ~/mein-brett` zeigt sie [im Browser](referenz/bruecke.md#ohne-testverein-ausprobieren). Das ist ein Nachbau, endgültig zählt der Testverein.
 
 ```sh
 python3 scripts/plugin.py pack ~/mein-brett
@@ -1602,7 +1606,10 @@ run(async () => {
 
 ## Was dieses Rezept nicht kann
 
-- **Keine gemeinsame Speicherung.** clubforge speichert jeden Datensatz für sich. Zwei zusammen, ganz oder gar nicht, geht nicht.
+- **Keine gemeinsame Speicherung.** clubforge speichert jeden Datensatz für sich. Zwei zusammen, ganz oder gar nicht, geht nicht. Mehr dazu:
+  [Was Sammlungen nicht können](referenz/sammlungen.md#was-sammlungen-nicht-können).
+- **Doppelt nach einem Abbruch.** Meldet die Seite `offline` oder `timeout`, kann die Buchung trotzdem gespeichert sein. Erst neu laden, dann noch einmal buchen:
+  [Fehler behandeln](referenz/bruecke.md#fehler-behandeln).
 - **Keine Obergrenze.** clubforge zählt nicht mit. Die Seite prüft vor und nach dem Buchen, trotzdem können in seltenen Fällen zwei Personen das letzte Zelt bekommen. Und wer sich
   auskennt, kann an der Seite vorbei eine Belegung ohne Buchung eintragen.
 - **Die Belegung ist nicht anonym.** Alle, die sie lesen, bekommen in `author` die Kennung dazu. Die Seite zeigt sie nicht, wer nachsieht, erkennt aber, welche Belegungen von
@@ -1650,9 +1657,11 @@ Die [Vorlage `dienst`](../../plugins/vorlagen/dienst/dienst.py) setzt das in `ha
 - Ist dein Dienst nicht erreichbar, versucht es clubforge bei `MemberAnonymized` und `ConsentRevoked` rund sieben Tage. Danach steht in der
   Verwaltung, dass ein Löschhinweis nicht ankam, und jemand muss dich anschreiben.
 - **Ein Token gilt nach dem Widerruf noch bis zu fünf Minuten.** Eine offene Seite könnte damit neu speichern, und dafür käme kein zweiter Hinweis. Merke dir deshalb je Kennung
-  `occurred_at` des Widerrufs und nimm Tokens, deren `iat` nicht danach liegt, nicht mehr zum Speichern an. Nach einer Stunde kann der Merker weg.
+  `occurred_at` des Widerrufs plus fünf Sekunden und nimm Tokens, deren `iat` nicht danach liegt, nicht mehr zum Speichern an. Nach einer Stunde kann der Merker weg.
+- **Warum fünf Sekunden?** `occurred_at` ist der Beginn des Widerrufs, wirksam wird er einen Moment später. Ein Token von dazwischen hat noch die alte Zustimmung. Wer
+  sofort wieder zustimmt, kann deshalb erst nach fünf Sekunden mit einem neuen Token speichern.
 - **Ein verspäteter Widerruf** kann eintreffen, wenn die Person längst wieder zugestimmt hat. Speichere zu jedem Eintrag das `iat` des Tokens und lösche nur, was nicht jünger ist als
-  `occurred_at`. Vergleiche nicht mit deiner eigenen Uhr: `iat` und `occurred_at` stammen beide von clubforge, deine geht vielleicht anders.
+  `occurred_at` plus dieselben fünf Sekunden. Vergleiche nicht mit deiner eigenen Uhr: `iat` und `occurred_at` stammen beide von clubforge, deine geht vielleicht anders.
 
 Beides macht die Vorlage in `write_note()` und `forget()`.
 
@@ -4678,7 +4687,7 @@ Bis du es freigibst, läuft nichts.
 |---|---|
 | **Was das Plugin tut** | Erkennt es Mitglieder? Schickt es Daten nach draußen? Was speichert es, und wer liest das? |
 | **Wer darf es nutzen?** | **Alle** oder **Auswahl**: Vereins-Admins, Vereinsrollen, Gruppen, einzelne Personen |
-| **Rechte** | **Pflicht** gehört dazu, sonst läuft es nicht. **Freiwillig** kannst du weglassen und später ergänzen. Was es lesen darf, kann es auch weitergeben |
+| **Rechte** | **Pflicht** gehört dazu, sonst läuft es nicht. **Freiwillig** ist bei der ersten Freigabe nicht angehakt: Hake an, was du erlauben willst, oder ergänze es später. Was es lesen darf, kann es auch weitergeben |
 | **Nur für ausgewählte Gruppen** oder **Im ganzen Verein** | siehe unten. Ohne Wahl bleibt der Knopf gesperrt |
 | **Verbindungen der Plugin-Seiten** | fremde Server, die die Seiten ansprechen möchten |
 | **Rollen** | wer im Plugin welche Aufgabe hat, etwa „Auswertung“. Ohne Zuordnung sieht diese Daten oft niemand |

@@ -37,6 +37,8 @@ Fehlt ein Feld im Schema, antwortet das Formular später mit `invalid_record`.
 
 ## 3. Packen
 
+Vorher kannst du die Seiten ohne Testverein ansehen: `python3 scripts/plugin.py serve ~/mein-formular` zeigt sie [im Browser](../referenz/bruecke.md#ohne-testverein-ausprobieren). Das ist ein Nachbau, endgültig zählt der Testverein.
+
 ```sh
 python3 scripts/plugin.py pack ~/mein-formular
 ```

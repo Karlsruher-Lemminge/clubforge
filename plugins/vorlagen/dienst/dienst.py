@@ -24,6 +24,9 @@ import clubforge_api as cf
 SLUG = "merkzettel"  # die `id` aus dem Manifest
 DATABASE = os.environ.get("DATENBANK", "merkzettel.db")
 MAX_BODY = 100_000
+# Sekunden. `occurred_at` ist der Beginn des Widerrufs, wirksam ist er einen Moment später. Ein Token von dazwischen hat
+# noch die alte Zustimmung, sein `iat` liegt aber schon danach
+MARGIN = 5
 card_due = threading.Event()  # die Karte ist veraltet
 
 
@@ -69,8 +72,8 @@ def keep_card_fresh() -> None:
 
 def database() -> sqlite3.Connection:
     db = sqlite3.connect(DATABASE, timeout=10)
-    # `ausgestellt`: `iat` des Tokens, mit dem gespeichert wurde; `bis`: Zeitpunkt des Widerrufs. Beides von clubforge,
-    # damit es nicht darauf ankommt, wie genau die Uhr dieses Rechners geht
+    # `ausgestellt`: `iat` des Tokens, mit dem gespeichert wurde; `bis`: Zeitpunkt des Widerrufs plus `MARGIN`. Beides
+    # von clubforge, damit es nicht darauf ankommt, wie genau die Uhr dieses Rechners geht
     db.execute("CREATE TABLE IF NOT EXISTS zettel (person TEXT PRIMARY KEY, text TEXT NOT NULL, ausgestellt REAL)")
     db.execute("CREATE TABLE IF NOT EXISTS widerruf (person TEXT PRIMARY KEY, bis REAL)")
     return db
@@ -83,7 +86,7 @@ def read_note(person: str) -> str:
 
 
 def write_note(person: str, text: str, issued: float) -> bool:
-    """False: Das Token stammt aus der Zeit vor dem Widerruf. Es gilt noch bis zu fünf Minuten, speichert aber nichts"""
+    """False: Das Token stammt von vor dem Widerruf oder kurz danach. Es gilt bis zu fünf Minuten, speichert aber nichts"""
     with closing(database()) as db, db:
         return db.execute("""
             INSERT INTO zettel SELECT :person, :text, :issued
@@ -120,6 +123,7 @@ def handle(event: dict) -> None:
     kind, data = event["type"], event["data"]
     # `occurred_at` fehlt Hinweisen, die schon vor dem Update von clubforge unterwegs waren
     at = datetime.fromisoformat((event.get("occurred_at") or event["created_at"]).replace("Z", "+00:00")).timestamp()
+    at += MARGIN
     if kind == "MemberAnonymized":
         forget(data["person"], at)
     elif kind == "ConsentRevoked":
