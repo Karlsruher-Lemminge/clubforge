@@ -150,5 +150,6 @@ legt den PowerSync-Speicher neu an und startet alles. Alles seit dem Backup Gesc
    lesbar. Der Installer richtet Docker, Firewall, Updates und den Backup-Timer ein, spielt das Backup ein, startet den Stack und
    führt `deploy/check.sh` aus. Das Zertifikat holt der neue Server selbst, sobald der DNS stimmt.
 4. Ist die Version neuer als das Backup, aktualisiert der Start die Datenbank selbst (Dienst `migrate`).
-5. Geräte synchronisieren sich neu, sobald PowerSync den Speicher aufgebaut hat (je nach Datenmenge Minuten). Geräte, die zwischen
+5. Geräte synchronisieren sich neu, sobald PowerSync den Speicher aufgebaut hat (je nach Datenmenge Minuten);
+   `deploy/check.sh --wait 600` wartet darauf und meldet bis dahin einen Fehler. Geräte, die zwischen
    Backup und Ausfall Änderungen gemacht haben, können diese nicht mehr hochladen, wenn der Server sie nicht kennt.

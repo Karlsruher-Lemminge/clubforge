@@ -60,6 +60,27 @@ probe() { # probe <Beschriftung> <URL> <erwarteter Code-Bereich: Regex>
 	return 1
 }
 
+# Der Sync-Dienst antwortet schon, während er seinen Speicher noch aufbaut (nach restore.sh, nach der Installation).
+# Geräte bekommen bis dahin „No sync config available“; erst eine Sync-Konfiguration im Stand ACTIVE bedient sie.
+probe_sync_config() {
+	local n=0 st
+	case "$(envget COMPOSE_FILE)" in *compose.mongo.yaml*) return 0 ;; esac # Lasttest: Speicher liegt in MongoDB
+	while :; do
+		st="$(dc exec -T postgres psql -U postgres -d powersync_storage -Atc \
+			"SELECT DISTINCT state FROM powersync.sync_rules WHERE state IN ('ACTIVE', 'ERRORED', 'PROCESSING')" </dev/null 2>/dev/null | tr '\n' ' ')"
+		case " $st" in *" ACTIVE "*) ok "Sync-Konfiguration aktiv, Geräte können abgleichen"; return 0 ;; esac
+		n=$((n + 5))
+		[ "$n" -le "$wait_s" ] || break
+		sleep 5
+	done
+	case " $st" in
+	*" ERRORED "*) bad "Sync: PowerSync übernimmt keine Änderungen mehr (docker compose logs powersync)" ;;
+	*" PROCESSING "*) bad "Sync: PowerSync baut den Sync-Speicher noch auf, Geräte gleichen bis dahin nicht ab (später erneut prüfen oder --wait 600)" ;;
+	*) bad "Sync: keine Sync-Konfiguration aktiv (docker compose logs powersync)" ;;
+	esac
+	return 1
+}
+
 section "Image und Version"
 if image_mode; then
 	ok "Image $(image_name):$(envget CLUBFORGE_VERSION)"
@@ -157,6 +178,7 @@ case "$code" in
 *) bad "Version: Antwort $code" ;;
 esac
 probe "Sync (${sync})" "$sync/probes/liveness" '2[0-9][0-9]|404'
+probe_sync_config
 if [ -n "$login" ]; then
 	probe "Anmeldung (${login}/ui/v2/login/)" "$login/ui/v2/login/" '200|30[0-9]'
 	if probe "OIDC-Konfiguration" "$login/.well-known/openid-configuration" '200'; then
