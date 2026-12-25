@@ -11,7 +11,7 @@ Der kleine ARM-Server (CAX11) nur in Deutschland und Finnland.
 | Firewall | 22 (einschränkbar), 80, 443 | 0 € |
 | Server-Backups (optional) | `server_backups = true` | +20 % |
 | Volume (optional) | `volume_size_gb = 20` | ca. 0,05 € je GB / Monat |
-| DNS (optional) | `dns_zone = "mein-verein.de"` | 0 € |
+| DNS (optional) | `dns_zone = "mein-verein.example"` | 0 € |
 
 Verfügbarkeit der Typen und Preise stehen in der Konsole; die Servertypen ändern sich. `cax11` ist ARM und nur in
 Falkenstein, Nürnberg und Helsinki bestellbar, dort auch Intel (`cx22`). In Ashburn, Hillsboro und Singapur gibt es nur
@@ -46,7 +46,7 @@ AMD-Cloud: dort einen AMD-Typ nehmen, nicht `cax11` (`server_type`).
    ```
 
    Danach die A-Einträge für `app.`, `sync.`, `login.` auf diese IP setzen (oder `dns_zone` setzen, dann legt Schritt 7 sie an)
-   und mit `dig +short app.mein-verein.de` prüfen ([DNS](../../../docs/betrieb/dns.md)).
+   und mit `dig +short app.mein-verein.example` prüfen ([DNS](../../../docs/betrieb/dns.md)).
 
 7. **Den Rest anlegen**:
 
@@ -67,7 +67,7 @@ AMD-Cloud: dort einen AMD-Typ nehmen, nicht `cax11` (`server_type`).
 9. **Admin-Person und Backup-Schlüssel** (Ausgabe `tofu output naechste_schritte`):
 
    ```bash
-   ssh root@<ipv4> sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand
+   ssh root@<ipv4> sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.example Vera Vorstand
    ssh root@<ipv4> cat /root/clubforge-backup-key.txt     # in den Passwortmanager, dann die Datei auf dem Server löschen
    ```
 

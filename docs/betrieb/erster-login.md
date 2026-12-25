@@ -11,23 +11,23 @@ Zitadel (`--login` beim Installieren).
 
 ```bash
 cd /opt/clubforge/deploy
-sudo -u clubforge ./admin.sh vorstand@mein-verein.de Vera Vorstand
+sudo -u clubforge ./admin.sh vorstand@mein-verein.example Vera Vorstand
 ```
 
 Ausgabe ohne Zitadel (gekürzt):
 
 ```
-Fertig. Anmeldung unter https://app.mein-verein.de mit „Link per Mail“ und der Adresse vorstand@mein-verein.de.
+Fertig. Anmeldung unter https://app.mein-verein.example mit „Link per Mail“ und der Adresse vorstand@mein-verein.example.
 Ohne Mailversand oder für den ersten Zugang dieser Link (15 Minuten gültig, einmal):
-  https://app.mein-verein.de/api/v1/auth/email/link?t=…
+  https://app.mein-verein.example/api/v1/auth/email/link?t=…
 ```
 
-1. Den Link öffnen und „Anmelden“ drücken, oder `https://app.mein-verein.de` öffnen, „Link per Mail“ wählen und die
+1. Den Link öffnen und „Anmelden“ drücken, oder `https://app.mein-verein.example` öffnen, „Link per Mail“ wählen und die
    Adresse eingeben (braucht [Mailversand](mail.md)).
 2. Die Person ist **Vereinsadmin** (`is_club_admin`): sie kann Gruppen anlegen, Mitglieder einsortieren, Anmeldewege
    einrichten (Verwaltung › Anmeldung) und alles verwalten, was die Rolle erlaubt.
 
-Abgelaufen oder verloren? `./admin.sh --link vorstand@mein-verein.de` gibt jederzeit einen neuen Link aus, ohne Mail
+Abgelaufen oder verloren? `./admin.sh --link vorstand@mein-verein.example` gibt jederzeit einen neuen Link aus, ohne Mail
 (Notzugang, z. B. wenn der Mailversand nicht geht).
 
 Mit Zitadel legt der Befehl zusätzlich ein Zitadel-Konto mit **Einmalpasswort** an, das beim ersten Login geändert
@@ -42,7 +42,7 @@ Eine Oberfläche zum Anlegen von Mitgliedern gibt es noch nicht, die Anbindung a
 [Mitglieder](mitglieder.md)). Bis dahin:
 
 ```bash
-sudo -u clubforge ./admin.sh --member tom@mein-verein.de Tom Trainer
+sudo -u clubforge ./admin.sh --member tom@mein-verein.example Tom Trainer
 ```
 
 legt ein normales Mitglied an (mit Zitadel ebenfalls mit Einmalpasswort). Die Person tritt Gruppen selbst bei oder wird von einem
@@ -53,8 +53,8 @@ Admin hinzugefügt.
 Zitadel hat eine eigene Verwaltungsoberfläche, die ihr für Passwort-Zurücksetzen, Mail-Vorlagen der Anmeldung und
 Sperren braucht:
 
-- Adresse: `https://login.mein-verein.de/ui/console`
-- Benutzer: `zitadel-admin` (falls die Anmeldeseite einen Zusatz wie `@zitadel.login.mein-verein.de` verlangt, den sie
+- Adresse: `https://login.mein-verein.example/ui/console`
+- Benutzer: `zitadel-admin` (falls die Anmeldeseite einen Zusatz wie `@zitadel.login.mein-verein.example` verlangt, den sie
   anzeigt, diesen anhängen)
 - Passwort: `ZITADEL_ADMIN_PASSWORD` aus `/opt/clubforge/deploy/.env`
 
@@ -87,6 +87,6 @@ docker compose run --rm zitadel-bootstrap && docker compose restart zitadel-logi
 
 ## Die App auf dem Handy
 
-Die mobile App (iOS und Android) findet den Verein über die Adresse `https://app.mein-verein.de` (Instanz-Manifest
+Die mobile App (iOS und Android) findet den Verein über die Adresse `https://app.mein-verein.example` (Instanz-Manifest
 `/.well-known/clubforge.json`). Das Handy braucht nur diese Adresse bzw. einen Einladungslink bzw. QR-Code der
 [Einladungsseite](../../site/join/index.html).

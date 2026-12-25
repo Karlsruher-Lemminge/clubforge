@@ -26,15 +26,15 @@ Der Exit-Code ist 0 bei Erfolg (Warnungen erlaubt) und 1 bei mindestens einem Fe
 ## Alarm bei Ausfall (empfohlen)
 
 1. **Externer Check** von außerhalb: Uptime Kuma, healthchecks.io, UptimeRobot o. ä. ruft alle fünf Minuten
-   `https://app.mein-verein.de/api/v1/readyz` auf (Antwort 200, `{"ok":true}`) und zusätzlich
-   `https://login.mein-verein.de/ui/v2/login/`. Bei Ausfall eine Mail an zwei Personen.
+   `https://app.mein-verein.example/api/v1/readyz` auf (Antwort 200, `{"ok":true}`) und zusätzlich
+   `https://login.mein-verein.example/ui/v2/login/`. Bei Ausfall eine Mail an zwei Personen.
 2. **Backup-Herzschlag**: `BACKUP_HEARTBEAT_URL` in der `.env` auf die Ping-Adresse eines Checks setzen. Bleibt der Ping aus,
    gibt es Alarm. So fällt ein stilles Backup-Ende auf.
 3. **Prüfung regelmäßig** per Cron/systemd-Timer mit Mail bei Fehler, falls kein externer Dienst genutzt wird, z. B.
    `/etc/cron.d/clubforge-check`:
 
    ```
-   MAILTO=vorstand@mein-verein.de
+   MAILTO=vorstand@mein-verein.example
    17 7 * * * clubforge /opt/clubforge/deploy/check.sh --no-dns >/dev/null || /opt/clubforge/deploy/check.sh --no-dns
    ```
 

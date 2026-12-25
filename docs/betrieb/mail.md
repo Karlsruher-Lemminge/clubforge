@@ -13,10 +13,10 @@ In `/opt/clubforge/deploy/.env` (der Installer schreibt die Platzhalter; `instal
 ```
 CF_SMTP_HOST=smtp.beispiel-mailanbieter.de
 CF_SMTP_PORT=587
-CF_SMTP_USER=benachrichtigung@mein-verein.de
+CF_SMTP_USER=benachrichtigung@mein-verein.example
 CF_SMTP_PASSWORD='geheim'
 CF_SMTP_SECURITY=starttls            # none | starttls | ssl
-CF_MAIL_FROM="Mein Verein <noreply@mein-verein.de>"
+CF_MAIL_FROM="Mein Verein <noreply@mein-verein.example>"
 ```
 
 Dann übernehmen:
@@ -35,14 +35,14 @@ Hinweise:
 
 ## Absender: SPF, DKIM, DMARC
 
-Damit die Mails nicht im Spam landen, muss die **Absender-Domain** (`mein-verein.de` in `CF_MAIL_FROM`) den Versand
+Damit die Mails nicht im Spam landen, muss die **Absender-Domain** (`mein-verein.example` in `CF_MAIL_FROM`) den Versand
 erlauben:
 
 | Eintrag | Zweck | Wo er herkommt |
 |---|---|---|
 | **SPF** (TXT auf der Domain) | Welche Server dürfen für die Domain senden | Der Mailanbieter nennt den `include:...`-Eintrag |
 | **DKIM** (TXT bzw. CNAME unter `selektor._domainkey`) | Mails sind signiert | Der Mailanbieter erzeugt den Schlüssel; Einträge übernehmen |
-| **DMARC** (TXT auf `_dmarc`) | Was mit Mails ohne gültiges SPF/DKIM passiert | Anfangs `v=DMARC1; p=none; rua=mailto:postmaster@mein-verein.de`, später strenger |
+| **DMARC** (TXT auf `_dmarc`) | Was mit Mails ohne gültiges SPF/DKIM passiert | Anfangs `v=DMARC1; p=none; rua=mailto:postmaster@mein-verein.example`, später strenger |
 
 Prüfen lässt sich das mit einer Testmail an ein Postfach bei einem großen Anbieter (Kopfzeilen „SPF: pass“, „DKIM: pass“)
 oder mit einem der frei verfügbaren Prüfdienste für Mailzustellung.

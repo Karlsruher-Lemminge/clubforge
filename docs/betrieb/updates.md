@@ -191,7 +191,7 @@ Ein normales `update.sh --version 0.2.2`. Vorher lesen:
   Sync-Konfiguration überträgt sie, PowerSync startet dafür neu.
 
 - **Neue Standardfarben**: Ohne eigene Farben trägt die App jetzt die clubforge-Farben (Tinte und Ember). Bisher waren
-  die Lemminge-Farben der Standard. Wer `CLUB_PRIMARY`, `CLUB_DARK`, `CLUB_ACCENT`, `CLUB_SIGNAL`, `CLUB_HEADER_DARK` oder
+  blaue Farben der Standard. Wer `CLUB_PRIMARY`, `CLUB_DARK`, `CLUB_ACCENT`, `CLUB_SIGNAL`, `CLUB_HEADER_DARK` oder
   `CLUB_SIGNAL_DARK` nicht gesetzt hat und weder in Verwaltung › Verein › Marke Farben eingetragen hat, sieht nach dem Update
   andere Farben. Die alten Standardwerte zum Übernehmen in `.env`:
 
@@ -314,7 +314,7 @@ auf dem Server gebaut, der Rückweg geht über das gesicherte Image `clubforge:r
 ## Versionsnummer prüfen
 
 `deploy/check.sh` zeigt Image und Version (Abschnitte „Image und Version“ und „Endpunkte“). Die App zeigt sie unter
-„Über die App“. Auf dem Server: `grep CLUBFORGE_VERSION /opt/clubforge/deploy/.env` oder `curl https://app.mein-verein.de/api/v1/version`.
+„Über die App“. Auf dem Server: `grep CLUBFORGE_VERSION /opt/clubforge/deploy/.env` oder `curl https://app.mein-verein.example/api/v1/version`.
 
 ## Gepinnte Fremdsoftware
 

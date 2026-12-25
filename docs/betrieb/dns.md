@@ -2,13 +2,13 @@
 
 clubforge braucht **zwei Namen** (mit Zitadel als eigenem Anmeldedienst drei), die auf dieselbe IP-Adresse des Servers
 zeigen. Die Namen sind frei wählbar; die
-Beispiele nutzen die Domain `mein-verein.de`.
+Beispiele nutzen die Domain `mein-verein.example`.
 
 | Name | Typ | Wert |
 |---|---|---|
-| `app.mein-verein.de` | A | IPv4-Adresse des Servers |
-| `sync.mein-verein.de` | A | IPv4-Adresse des Servers |
-| `login.mein-verein.de` | A | IPv4-Adresse des Servers (nur mit Zitadel, `--login`) |
+| `app.mein-verein.example` | A | IPv4-Adresse des Servers |
+| `sync.mein-verein.example` | A | IPv4-Adresse des Servers |
+| `login.mein-verein.example` | A | IPv4-Adresse des Servers (nur mit Zitadel, `--login`) |
 
 Empfohlen: TTL 300 Sekunden (5 Minuten) während der Einrichtung, später gern höher.
 
@@ -20,12 +20,12 @@ nutzt, kann `dns_zone` setzen; OpenTofu legt die Einträge dann selbst an.
 Vom eigenen Rechner:
 
 ```bash
-dig +short app.mein-verein.de
-dig +short sync.mein-verein.de
-dig +short login.mein-verein.de      # nur mit Zitadel
+dig +short app.mein-verein.example
+dig +short sync.mein-verein.example
+dig +short login.mein-verein.example      # nur mit Zitadel
 ```
 
-Jede Zeile muss die Server-IP zeigen. Ohne `dig`: `nslookup app.mein-verein.de`. Auf dem Server prüft
+Jede Zeile muss die Server-IP zeigen. Ohne `dig`: `nslookup app.mein-verein.example`. Auf dem Server prüft
 `deploy/check.sh` dasselbe (Abschnitt „DNS“) und vergleicht mit der eigenen öffentlichen Adresse.
 
 Neue Einträge brauchen je nach TTL einige Minuten, manchmal bis zu einer Stunde. Der Installer wartet nicht darauf:
@@ -40,7 +40,7 @@ aus der Konsole des Anbieters (bei Hetzner die erste Adresse des /64-Netzes, `..
 
 ## Vorhandene Einträge
 
-- Gibt es zu den Namen schon einen CNAME oder Wildcard-Eintrag (`*.mein-verein.de`), prüfen, dass er nicht auf einen
+- Gibt es zu den Namen schon einen CNAME oder Wildcard-Eintrag (`*.mein-verein.example`), prüfen, dass er nicht auf einen
   anderen Server zeigt.
 - Ein **CAA-Eintrag** auf der Domain muss Let's Encrypt erlauben (`0 issue "letsencrypt.org"`), falls vorhanden.
 - Hinter einem Proxy/CDN (z. B. Cloudflare mit orangener Wolke) funktioniert die automatische Zertifikatsausstellung

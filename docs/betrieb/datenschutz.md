@@ -266,11 +266,11 @@ Was dort leer ist, kommt aus den Startwerten in `deploy/.env` (wie bei der Marke
 dorthin zurück):
 
 ```
-CF_PRIVACY_CONTACT=datenschutz@mein-verein.de     # Kontakt für Datenschutzfragen
+CF_PRIVACY_CONTACT=datenschutz@mein-verein.example     # Kontakt für Datenschutzfragen
 CF_CLUB_ADDRESS="Mein Verein e. V., Musterstraße 1, 12345 Musterstadt"
 # Eigene Seiten des Vereins; /datenschutz bzw. /konto-loeschen leiten dorthin weiter:
-CF_LEGAL_PRIVACY_URL=https://mein-verein.de/datenschutz
-CF_LEGAL_IMPRINT_URL=https://mein-verein.de/impressum
+CF_LEGAL_PRIVACY_URL=https://mein-verein.example/datenschutz
+CF_LEGAL_IMPRINT_URL=https://mein-verein.example/impressum
 CF_LEGAL_ACCOUNT_DELETION_URL=
 ```
 

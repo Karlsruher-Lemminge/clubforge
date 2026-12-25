@@ -74,9 +74,9 @@ Von außen sind nur die Ports 22 (SSH), 80 und 443 offen. Drei Namen laufen übe
 
 | Name (Beispiel) | Inhalt |
 |---|---|
-| `app.mein-verein.de` | Web-App und API |
-| `sync.mein-verein.de` | Synchronisation (PowerSync) |
-| `login.mein-verein.de` | Anmeldung (Zitadel) |
+| `app.mein-verein.example` | Web-App und API |
+| `sync.mein-verein.example` | Synchronisation (PowerSync) |
+| `login.mein-verein.example` | Anmeldung (Zitadel) |
 
 Die Namen sind frei wählbar. Ein späterer Wechsel meldet alle Geräte ab (siehe
 [Fehlerbehebung](fehlerbehebung.md#hostnamen-nachträglich-ändern)); deshalb vorher festlegen.

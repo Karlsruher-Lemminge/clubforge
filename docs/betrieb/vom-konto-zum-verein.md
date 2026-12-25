@@ -8,8 +8,8 @@ Dauer: etwa eine Stunde, davon die meiste Zeit Konto, DNS und Warten auf die DNS
 
 ## Was ihr vorher braucht
 
-- Eine Domain, bei der ihr DNS-Einträge setzen könnt, und drei Namen dafür, z. B. `app.mein-verein.de`, `sync.mein-verein.de`,
-  `login.mein-verein.de` ([DNS](dns.md)).
+- Eine Domain, bei der ihr DNS-Einträge setzen könnt, und drei Namen dafür, z. B. `app.mein-verein.example`, `sync.mein-verein.example`,
+  `login.mein-verein.example` ([DNS](dns.md)).
 - Einen Rechner mit Terminal, SSH-Schlüssel (`ssh-keygen -t ed25519`, falls ihr keinen habt) und [OpenTofu](https://opentofu.org/docs/intro/install/)
   (`brew install opentofu`).
 - Ein Logo als SVG oder PNG unter einer https-Adresse (z. B. auf der Vereinswebseite) oder als Datei, dazu zwei bis drei Farben (`#rrggbb`).
@@ -41,10 +41,10 @@ $EDITOR terraform.tfvars
 Ein ausgefülltes Beispiel mit Vereinsdesign und erster Admin-Person:
 
 ```hcl
-app_host       = "app.mein-verein.de"
-sync_host      = "sync.mein-verein.de"
-login_host     = "login.mein-verein.de"
-admin_email    = "vorstand@mein-verein.de"
+app_host       = "app.mein-verein.example"
+sync_host      = "sync.mein-verein.example"
+login_host     = "login.mein-verein.example"
+admin_email    = "vorstand@mein-verein.example"
 club_name      = "Radtreff Beispiel"
 ssh_public_key = "ssh-ed25519 AAAA… name@rechner"
 ssh_allowed_cidrs = ["203.0.113.7/32"]          # nur eure Adresse darf per SSH
@@ -52,8 +52,8 @@ ssh_allowed_cidrs = ["203.0.113.7/32"]          # nur eure Adresse darf per SSH
 clubforge_version = "0.2.0"
 
 short_name     = "Radtreff"
-logo           = "https://mein-verein.de/logo-weiss.svg"    # für dunklen Grund
-logo_light     = "https://mein-verein.de/logo-dunkel.svg"   # für hellen Grund
+logo           = "https://mein-verein.example/logo-weiss.svg"    # für dunklen Grund
+logo_light     = "https://mein-verein.example/logo-dunkel.svg"   # für hellen Grund
 color_primary  = "#117733"
 color_dark     = "#0a2a14"
 color_accent   = "#88ccaa"
@@ -80,7 +80,7 @@ tofu output ipv4
 Bei der Domain die A-Einträge für die drei Namen auf diese IP setzen (oder `dns_zone` in Hetzner DNS nutzen) und prüfen:
 
 ```bash
-dig +short app.mein-verein.de        # muss die IP zeigen
+dig +short app.mein-verein.example        # muss die IP zeigen
 ```
 
 Setzt **keinen** AAAA-Eintrag, solange ihr nicht sicher seid ([DNS](dns.md#ipv6)).
@@ -104,7 +104,7 @@ Installation wegen DNS ab, nach dem Setzen der Einträge auf dem Server `sudo /r
 
 ## 5. Anmelden
 
-1. `https://app.mein-verein.de` öffnen: Name, Farben und Logo des Vereins sind schon da.
+1. `https://app.mein-verein.example` öffnen: Name, Farben und Logo des Vereins sind schon da.
 2. Das Einmalpasswort der ersten Admin-Person holen (wenn `admin_first/admin_last` gesetzt waren):
 
    ```bash
@@ -112,7 +112,7 @@ Installation wegen DNS ab, nach dem Setzen der Einträge auf dem Server `sudo /r
    ssh root@<ipv4> rm /root/clubforge-erste-anmeldung.txt     # nach dem Weitergeben
    ```
 
-   Ohne die Angabe: `ssh root@<ipv4> sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.de Vera Vorstand`.
+   Ohne die Angabe: `ssh root@<ipv4> sudo -u clubforge /opt/clubforge/deploy/admin.sh vorstand@mein-verein.example Vera Vorstand`.
 3. Mit E-Mail-Adresse und Einmalpasswort anmelden und ein neues Passwort setzen ([Erster Login](erster-login.md)).
 
 ## 6. Backup-Schlüssel sichern
