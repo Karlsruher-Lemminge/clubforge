@@ -86,6 +86,17 @@ Stand vor dem Release, aus einer lokalen Registry.
 | `--rollback --downgrade` | zurück auf 0.8.1 in 41 Sekunden, alle Daten erhalten, danach erneutes Update auf 0.8.2 |
 | `--rollback --with-backup`, `restore.sh` | `--verify` bestanden; danach genau der Stand vor dem Update |
 
+## 26.12.2026: Update von 0.8.2 auf 0.8.3, zurück und Wiederherstellung (lokal, abgeschottete Installation)
+
+Beide Versionen waren der Stand vor dem Release, aus einer lokalen Registry; Aufbau, Testverein und Vergleiche wie beim vorigen Lauf.
+
+| | |
+|---|---|
+| `update.sh` | 0.8.3 läuft, `check.sh` in Ordnung, Mitglieder, Nachrichten, Zusagen und Anhänge unverändert (nur zwei abgelaufene selbstlöschende Nachrichten sind weg). 61 bis 64 Sekunden mit Backup |
+| `--rollback` ohne Angabe | bricht ab und nennt beide Wege, nichts verändert |
+| `--rollback --downgrade` | zurück auf 0.8.2 in 46 Sekunden, alle Daten erhalten, danach erneutes Update auf 0.8.3 |
+| `--rollback --with-backup`, `restore.sh` | `--verify` bestanden; danach genau der Stand vor dem Update |
+
 ## Noch nicht auf echter Hardware erprobt
 
 - `update.sh` auf einem Hetzner-Server (folgt mit dem nächsten Release, für ein Update braucht es eine zweite veröffentlichte Version).

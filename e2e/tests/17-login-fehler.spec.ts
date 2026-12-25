@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { openApp } from './helpers';
+
 /** Fehler beim Web-Login zeigen eine verständliche Seite statt rohem JSON (Callback leitet auf /anmelden?fehler=<code>). */
 
 test('Callback mit falschem state: verständliche Seite mit „Erneut anmelden“', async ({ browser }) => {
@@ -35,4 +37,13 @@ test('Unbekannter Kalender-Feed: Klartext mit Status 404', async ({ request }) =
   expect(r.status()).toBe(404);
   expect(r.headers()['content-type']).toContain('text/plain');
   expect(await r.text()).toContain('Kalender-Abo');
+});
+
+test('Unbekannte Adresse: Hinweis und Weg zurück statt der Fehlerseite von Expo Router', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  await page.goto('/gibt-es-nicht/42');
+  await expect(page.getByTestId('not-found')).toContainText('Diese Seite gibt es nicht', { timeout: 60_000 });
+  await page.getByTestId('not-found-home').click();
+  await expect(page.getByTestId('home')).toBeVisible();
+  await ctx.close();
 });

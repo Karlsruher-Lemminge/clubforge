@@ -34,5 +34,10 @@
     "rudel": "Choose {a.acc} on the left.",
     "directory": "Choose {member.a.acc} on the left to see their profile.",
     "calendar": "Choose {acc} on the left."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "This page does not exist. The link may be old or incomplete.",
+    "home": "Go to “Today”"
   }
 }
