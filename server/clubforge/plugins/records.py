@@ -455,8 +455,9 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
             id = _key_id(who, collection, key)  # noqa: A001
             r = _own(conn, who, id)
     if r is not None:
-        if _find(conn, who, collection, id) is None:
-            # Der Vergleich verriete sonst, ob jemand mit Leserecht den Datensatz geändert hat und wie
+        if who.member_id is not None and _find(conn, who, collection, id) is None:
+            # Der Vergleich verriete sonst, ob jemand mit Leserecht den Datensatz geändert hat und wie.
+            # Ein Dienst, den der Verein eingerichtet hat, wiederholt dagegen nur seine eigene Anfrage
             raise _taken()
         if (r.collection, r.owner, r.data) != (collection, owner, data):
             raise taken()
