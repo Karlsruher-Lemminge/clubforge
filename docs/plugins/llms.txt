@@ -41,7 +41,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 - [Referenz](referenz/README.md): Zum Nachschlagen.
 - [Brücke](referenz/bruecke.md): Über die Brücke spricht eine Plugin-Seite mit clubforge.
 - [Dienst](referenz/dienst.md): Ein Dienst ist ein eigener Server, der zum Plugin gehört.
-- [Fehlercodes](referenz/fehlercodes.md): Codes sind stabil, Texte nicht: Werte im Programm immer `code` aus.
+- [Fehlercodes](referenz/fehlercodes.md): Werte im Programm immer `code` aus, nie den Text.
 - [Grenzwerte](referenz/grenzwerte.md): Was darüber liegt, lehnt clubforge ab; den Code nennen die Fehlercodes.
 - [Manifest](referenz/manifest.md): `clubforge-plugin.json` beschreibt das Plugin: UTF-8, höchstens 256 KiB.
 - [Rechte](referenz/rechte.md): Rechte stehen im Manifest unter `scopes` (ohne sie läuft das Plugin nicht) oder `optional_scopes` (der Admin darf sie ablehnen).

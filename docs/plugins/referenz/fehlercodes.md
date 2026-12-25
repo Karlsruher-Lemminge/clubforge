@@ -1,6 +1,6 @@
 # Fehlercodes
 
-Codes sind stabil, Texte nicht: Werte im Programm immer `code` aus. Ursachen und Abhilfe zu häufigen Fällen beschreibt die [Fehlersuche](../fehlersuche.md).
+Werte im Programm immer `code` aus, nie den Text. Rechne mit neuen Codes. Ursachen und Abhilfe zu häufigen Fällen beschreibt die [Fehlersuche](../fehlersuche.md).
 
 ## Brücke
 

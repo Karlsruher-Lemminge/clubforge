@@ -513,5 +513,5 @@ await bridge.call('ui.resize', { height: 400 });
 
 ## Ohne SDK
 
-Das Protokoll ist offen und in Version 1 stabil: Es kommen nur Methoden, Ereignisse, freiwillige Felder und Fehlercodes hinzu. Wer das SDK nicht verwenden will, findet den Ablauf
+Das Protokoll ist offen, kann sich aber mit einer neuen Version von clubforge ändern. Übergehe Ereignisse und Felder, die du nicht kennst. Wer das SDK nicht verwenden will, findet den Ablauf
 in [`clubforge-plugin.js`](../sdk/clubforge-plugin.js).
