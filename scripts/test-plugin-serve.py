@@ -150,6 +150,36 @@ class Verein(unittest.TestCase):
         self.assertEqual(self.call(club, "mia", "records.delete", collection="c", id=r["id"], version=2), {})
         self.fails("not_found", club, "mia", "records.get", collection="c", id=r["id"])
 
+    def test_wiederholen_mit_key(self):
+        club = self.club(collections={"c": collection("club", ["viewers"], ["author"]),
+                                      "s": collection("club", ["viewers"], ["author"], sync=True)})
+        club.consent["mia"] = True
+
+        def put(me="mia", titel="a", c="c", page="eins", **more):
+            return club.call(me, "records.put", {"collection": c, "owner": {"type": "club"}, "data": {"titel": titel},
+                                                 "key": "k", **more}, "http://127.0.0.1:1", page)
+
+        def problem(**more):
+            with self.assertRaises(nachbau.Fail) as e:
+                put(**more)
+            return (e.exception.details or {}).get("problem") or e.exception.code
+
+        club.fail = {"method": "records.put", "code": "timeout", "problem": "", "saved": True}
+        self.assertEqual(problem(), "timeout")
+        first = put(page="zwei")
+        self.assertEqual((len(club.records), "keys" in first), (1, False))
+        self.assertEqual(problem(titel="b"), "record_key_used")
+        self.assertEqual(problem(id=first["id"]), "invalid_params")
+        # ohne Zustimmung nur, solange die Seite offen ist
+        put("otto")
+        self.assertEqual(problem(me="otto"), "record_id_taken")
+        self.assertEqual(problem(me="otto", titel="b"), "record_key_used")
+        put("otto", page="zwei")
+        self.assertEqual(len(club.records), 3)
+        for c, again in (("c", None), ("s", "record_key_used")):
+            club.call("mia", "records.delete", {"collection": c, "id": put(c=c)["id"]}, "http://127.0.0.1:1")
+            self.assertEqual(problem(c=c) if again else put(c=c) and None, again)
+
     def test_vertraulich_mit_rolle(self):
         club = self.club(collections={"c": collection("member", ["author", "role:kasse"], ["author"])})
         self.fails("consent_required", club, "otto", "records.put", collection="c", owner={"type": "member"},

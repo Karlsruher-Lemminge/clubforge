@@ -174,6 +174,32 @@ def test_wiederholtes_anlegen_verraet_nichts(client, owner, slug, pages, name): 
     assert ok(call(client, MIA, "POST", slug, name, json=body), 200)["mine"] is True
 
 
+@pytest.mark.parametrize("name", ["nur", "offen", "geraet"])
+def test_key_ist_ohne_zustimmung_keine_markierung(client, owner, slug, pages, name):  # noqa: F811
+    """Ohne Zustimmung zählt nur die `id`, die der Host je Öffnen vergibt: Sonst fragte die Seite mit einem Schlüssel
+    ab, ob dieselbe Person schon da war."""
+    def add(who, **kw):
+        return call(client, who, "POST", slug, name,
+                    json={"id": str(uuid7()), "key": "warst-du-schon-da", "owner": CLUB, "data": {}, **kw})
+
+    consent(owner, pages[0], MIA)
+    known = ok(add(MIA), 201)
+    revoke(owner, pages[0], MIA)
+    got = [add(who) for who in (MIA, MIA, OLE, handoff(slug))]
+    assert {r.status_code for r in got} == {201}
+    assert len({known["id"], *(r.json()["id"] for r in got)}) == 5
+    assert {UUID(r.json()["id"]).version for r in got} == {7}
+    # beim selben Öffnen: angelegt ist er, mehr sagt der Server nicht
+    rid = got[0].json()["id"]
+    again = [add(MIA, id=rid), add(MIA, id=rid, data={"text": "y"}), add(OLE, id=rid)]
+    assert {(r.status_code, r.text) for r in again} == {(409, again[0].text)}
+    assert problem(again[0]) == (409, "record_id_taken")
+    # stimmt die Person inzwischen zu, findet die Wiederholung den Datensatz über die `id`
+    consent(owner, pages[0], MIA)
+    assert ok(add(MIA, id=rid), 200)["id"] == rid
+    assert ok(add(MIA), 200)["id"] == known["id"]
+
+
 def test_weiterblaettern_verraet_keine_ausgelassenen(client, slug, pages):  # noqa: F811
     """Ausgelassene Zeilen verkürzen keine Seite und hinterlassen keine Fortsetzung."""
     group = {"owner": OWNER["gruppe"], "data": {}}

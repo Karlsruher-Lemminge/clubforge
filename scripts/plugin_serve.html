@@ -233,7 +233,7 @@ async function request(it, m) {
   if (!state.error) draw();
 }
 
-const server = (method, params) => post('/_nachbau/aufruf', { person: who().id, method, params });
+const server = (method, params) => post('/_nachbau/aufruf', { person: who().id, method, params, page: open?.nonce });
 
 async function run(it, method, params) {
   if (method === 'identity.token') return (tokenCall ??= token().finally(() => (tokenCall = null)));

@@ -53,7 +53,7 @@ class Both:
             r = call(self.client, WHO[who], "GET", self.slug, path,
                      params={k: v for k, v in q.items() if v is not None})
         elif method == "records.put":
-            body = {"owner": o, "data": p["data"], **({"version": p["version"]} if "version" in p else {})}
+            body = {"owner": o, "data": p["data"], **{k: p[k] for k in ("version", "key") if k in p}}
             r = call(self.client, WHO[who], "PUT" if "id" in p else "POST", self.slug, path, json=body)
         else:
             r = call(self.client, WHO[who], "GET" if method == "records.get" else "DELETE", self.slug, path,
@@ -82,7 +82,7 @@ class Both:
         if a[0] != "ok":
             assert a == b, at
             return
-        if method == "records.put" and rec is None:
+        if method == "records.put" and rec is None and a[1]["id"] not in {r[1] for r in self.records}:
             self.records.append((p["collection"], a[1]["id"], b[1]["id"]))
         assert self.plain(a[1], 1) == self.plain(b[1], 2), at
 
@@ -200,6 +200,23 @@ def test_dieselben_antworten_wie_die_api(both, name):
                 b.records = [x for x in b.records if x != r or x[2] in {y["id"] for y in b.club.records}]
     look(b, name)
     assert b.codes["ok"] > 20 and len(b.codes) > 2, b.codes
+
+
+@pytest.mark.parametrize("name", ["club-offen", "geraet"])
+def test_key_wie_die_api(both, name):
+    b, base = both, {"collection": name, "owner": {"type": "club"}, "data": {"text": "x"}, "key": "k"}
+    if b.club.bound:
+        pytest.skip("am Verein geht mit Beschränkung nichts")
+    for named in (False, True, False, True):  # ohne Zustimmung jedes Mal ein neuer Datensatz
+        for who in ("mia", "ole"):
+            agree(b, who, named)
+            for p in (base, base, {**base, "data": {"text": "y"}}):
+                b(who, "records.put", p)
+    assert len(b.records) == 2 * (3 + 1 + 3)
+    b("mia", "records.delete", {"collection": name}, b.records[6])
+    del b.records[6]
+    b("mia", "records.put", base)
+    look(b, name)
 
 
 def test_personenfeld_wie_die_api(both):

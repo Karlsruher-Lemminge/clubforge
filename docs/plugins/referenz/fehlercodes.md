@@ -38,7 +38,7 @@ Was deine Seite tun soll:
 |---|---|
 | `consent_required` | `identity.token` aufrufen, am besten nach einem Klick, und wiederholen |
 | `consent_denied`, `cancelled` | nicht wieder fragen; sagen, was ohne Zustimmung nicht geht |
-| `offline`, `timeout` | Eingabe behalten. Nach dem Schreiben [erst neu lesen, dann wiederholen](bruecke.md#fehler-behandeln): Es kann schon gespeichert sein |
+| `offline`, `timeout` | Eingabe behalten. Es kann schon gespeichert sein: beim Anlegen [mit demselben `key` wiederholen](bruecke.md#anlegen-ohne-doppel), sonst siehe [Fehler behandeln](bruecke.md#fehler-behandeln) |
 | `quota_exceeded` | sagen, dass kein Platz mehr ist, und Löschen anbieten: [Grenzwerte](grenzwerte.md) |
 | `conflict` | neu lesen und die Änderung noch einmal anwenden |
 | `busy` | warten, bis der andere Dialog zu ist |
@@ -68,6 +68,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `identity_required` | 409 | `unavailable` | „Dieses Plugin arbeitet mit deiner Anmeldung“ |
 | `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
+| `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |

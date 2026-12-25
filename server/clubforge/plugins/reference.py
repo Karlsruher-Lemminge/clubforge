@@ -41,7 +41,8 @@ _SURFACES = {
     "verwaltung": ("admin.py",),
 }
 # `records.py` und `registry.py` bedienen Seiten, App und Dienst; das hier bekommt ein Dienst nie, weil niemand handelt
-_NOT_SERVICE = {"plugin_forbidden", "consent_required", "identity_none", "no_subject", "online_only", "blocked_word"}
+_NOT_SERVICE = {"plugin_forbidden", "consent_required", "identity_none", "no_subject", "online_only", "blocked_word",
+                "record_key_used"}
 # Diese gehören zur App, zum Übergang aus der App und zur öffentlichen Seite; über die Brücke kommen sie nicht vor
 _NOT_PAGE = {"access_required", "app_required", "invalid_session", "invalid_scope", "online_only"}
 _ONLY_PERSON = ("Eine Plugin-Seite", "Über Seiten", "Deine Einträge", "Du hast")

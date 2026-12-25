@@ -144,6 +144,59 @@ def test_sync_sammlung_liegt_in_extension_record(client, owner, slug, plugin):  
 
 
 @pytest.mark.parametrize("name", ["beleg", "notiz"])
+def test_key_legt_nur_einmal_an(client, owner, slug, plugin, name):  # noqa: F811
+    """Auch nach dem Neuladen (andere `id` der Brücke) und gleichzeitig; ohne Zustimmung: test_plugin_records_page.py"""
+    for m in (MIA, OLE):
+        consent(owner, plugin[0], m)
+    own = ME if name == "beleg" else CLUB
+
+    def add(who=MIA, text_: str = "x", key: str = "k-1", to: str = name, body: dict | None = None):
+        return call(client, who, "POST", slug, to,
+                    json={"id": str(uuid7()), "key": key, "owner": own, "data": {"text": text_}, **(body or {})})
+
+    with ThreadPoolExecutor(4) as pool:
+        got = list(pool.map(lambda _: add(), range(4)))
+    assert sorted(r.status_code for r in got) == [200, 200, 200, 201]
+    first = got[0].json()
+    assert all(r.json() == first for r in got) and UUID(first["id"]).version == 8
+    # ein anderer Inhalt ändert nichts, und die Seite erfährt es
+    assert problem(add(text_="y")) == (409, "record_key_used")
+    assert ok(call(client, MIA, "GET", slug, f"{name}/{first['id']}"))["data"] == {"text": "x"}
+    # andere Person, anderer Schlüssel: eigene Datensätze, niemand erfährt vom Schlüssel der anderen
+    others = [ok(add(OLE), 201), ok(add(OLE, key="k-2", text_="y"), 201), ok(add(key="k-2"), 201)]
+    assert len({first["id"], *(r["id"] for r in others)}) == 4
+    n = one(owner, """SELECT count(*) FROM domain_event WHERE type = 'ExtensionSubmitted'
+                      AND payload->>'record_id' = :i""", i=first["id"])[0]
+    assert n == 1
+    # die erste Antwort ging verloren, als es den Schlüssel noch nicht gab: zählt über die `id`
+    rid = str(uuid7())
+    ok(call(client, MIA, "POST", slug, name, json={"id": rid, "owner": own, "data": {"text": "x"}}), 201)
+    assert ok(add(key="k-3", body={"id": rid}), 200)["id"] == rid
+    assert problem(add(key="k-3", text_="y", body={"id": rid})) == (409, "record_key_used")
+
+
+def test_key_und_geloeschtes(client, owner, slug, plugin):  # noqa: F811
+    """Ohne `sync` ist der Schlüssel danach wieder frei; mit `sync` bleibt die gelöschte Zeile 30 Tage stehen."""
+    consent(owner, plugin[0], MIA)
+    for name, own in (("beleg", ME), ("notiz", CLUB)):
+        body = {"key": "k", "owner": own, "data": {"text": "x"}}
+        r = ok(call(client, MIA, "POST", slug, name, json=body), 201)
+        ok(call(client, MIA, "DELETE", slug, f"{name}/{r['id']}"))
+        again = call(client, MIA, "POST", slug, name, json=body)
+        if name == "beleg":
+            assert ok(again, 201)["version"] == 1
+        else:
+            assert problem(again) == (409, "record_key_used")
+            assert ok(call(client, MIA, "GET", slug, name))["records"] == []
+
+
+@pytest.mark.parametrize("key", ["", "a b", "ä", "a/b", "x" * 65, 1, "a\n"])
+def test_unzulaessiger_key(client, slug, plugin, key):  # noqa: F811
+    body = {"key": key, "owner": CLUB, "data": {"text": "x"}}
+    assert problem(call(client, MIA, "POST", slug, "notiz", json=body)) == (422, "invalid_input")
+
+
+@pytest.mark.parametrize("name", ["beleg", "notiz"])
 def test_wiederholen_ist_gefahrlos_und_verraet_nichts(client, owner, slug, plugin, name):  # noqa: F811
     """Ohne Zustimmung: test_plugin_records_page.py"""
     for m in (MIA, OLE):

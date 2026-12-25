@@ -11,6 +11,8 @@ Die Brücke benutzt dieselben Endpunkte mit derselben Anmeldung, deshalb sind Ke
 
 import base64
 import binascii
+import hashlib
+import hmac
 import json
 import re
 from collections.abc import Iterator
@@ -26,6 +28,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
 from .. import audit, conduct, wordfilter
+from ..config import settings
 from ..errors import Problem, phrase, say
 from ..ids import uuid7
 from ..outbox import emit
@@ -240,6 +243,21 @@ def _taken() -> Problem:
     return Problem(409, "record_id_taken", "Unter dieser Kennung gibt es schon einen anderen Datensatz")
 
 
+def _key_used() -> Problem:
+    return Problem(409, "record_key_used",
+                   "Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt")
+
+
+def _key_id(who: PluginUser, collection: str, key: str) -> UUID:
+    """ID eines Datensatzes, den die Person unter `key` anlegt: dieselbe bei jeder Wiederholung. Mit Geheimnis, denn
+    andere sehen die ID: Sonst ließe sich mit Mitglieds-ID und erratenem Schlüssel nachrechnen, wer ihn angelegt hat.
+    UUIDv8, damit sie niemand über `id` (nur UUIDv7) vorher belegt."""
+    what = _dump([str(who.plugin.id), str(who.member_id), collection, key]).encode()
+    raw = bytearray(hmac.new(settings.secret_key.encode(), b"plugin-record-key|" + what, hashlib.sha256).digest()[:16])
+    raw[6], raw[8] = raw[6] & 0x0F | 0x80, raw[8] & 0x3F | 0x80
+    return UUID(bytes=bytes(raw))
+
+
 def _stale() -> Problem:
     return Problem(409, "version_conflict", "Der Datensatz wurde inzwischen geändert")
 
@@ -416,8 +434,11 @@ def _refused(conn: Connection, who: Who, collection: str, owner: Owner) -> Probl
 
 
 def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict,
-           *, id: UUID | None = None, from_form: bool = False) -> tuple[Record, bool]:  # noqa: A002
-    """Neuer Datensatz; `False`, wenn es genau diesen schon gab (die Antwort war verloren gegangen)."""
+           *, id: UUID | None = None, key: str | None = None,  # noqa: A002
+           from_form: bool = False) -> tuple[Record, bool]:
+    """Neuer Datensatz; `False`, wenn es genau diesen schon gab (die Antwort war verloren gegangen). Mit `key` findet
+    ihn die Person auch unter einer neuen `id` wieder. Auf einer Seite ohne Zustimmung zählt allein die `id`, sonst
+    fragte die Seite mit einem Schlüssel ab, ob dieselbe Person schon einmal da war."""
     c = _collection(who, collection)
     if id is not None and id.version != 7:
         # auch wegen extension_record: Dort sind die IDs aus `PUT /ext/…` vorhersagbar (UUIDv5)
@@ -427,9 +448,15 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
     _lock(conn, who)
     id = id or uuid7()  # noqa: A001
     r = _own(conn, who, id)
+    taken = _taken
+    if key is not None and who.member_id is not None and not _unnamed_page(conn, who):
+        taken = _key_used
+        if r is None:
+            id = _key_id(who, collection, key)  # noqa: A001
+            r = _own(conn, who, id)
     if r is not None:
         if (r.collection, r.owner, r.data) != (collection, owner, data):
-            raise _taken()
+            raise taken()
         return r, False
     if not _may(conn, who, collection, "create", owner, who.member_id):
         raise _refused(conn, who, collection, owner)
@@ -443,7 +470,7 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
         if out == "forbidden":  # seit der Prüfung oben ist z. B. der Termin weggefallen
             raise _refused(conn, who, collection, owner)
         if out == "exists":
-            raise _taken()
+            raise taken()
     else:
         try:
             with conn.begin_nested():
@@ -453,7 +480,7 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
                              {"i": id, "p": who.plugin.id, "c": collection, "t": owner.type, "o": owner.id,
                               "a": who.member_id, "d": body, "b": size, "f": from_form})
         except IntegrityError:
-            raise _taken() from None
+            raise taken() from None
         except ProgrammingError as e:
             if getattr(e.orig, "sqlstate", None) != "42501":  # RLS: seit der Prüfung oben weggefallen
                 raise
@@ -682,6 +709,8 @@ Version = Annotated[int | None, Query(ge=1, le=2**31 - 1)]
 class RecordNew(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: UUID | None = None
+    # dieselbe Person, Sammlung und derselbe `key`: derselbe Datensatz
+    key: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")] | None = None
     owner: OwnerIn
     data: dict
 
@@ -760,7 +789,8 @@ def create_endpoint(collection: CollectionId, body: RecordNew, u: CurrentPluginU
     with _tx(u, names) as conn:
         _need_self(conn, u, body.owner)
         r, new = create(conn, u, collection, incoming_owner(conn, u, body.owner, names),
-                        incoming(conn, u, collection, body.data, names), id=body.id, from_form=names == "member")
+                        incoming(conn, u, collection, body.data, names), id=body.id, key=body.key,
+                        from_form=names == "member")
         if not new:
             response.status_code = 200
         return outgoing(conn, u, [r], names)[0]

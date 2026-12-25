@@ -688,6 +688,13 @@
       },
       {
         "status": 409,
+        "code": "record_key_used",
+        "texts": [
+          "Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt"
+        ]
+      },
+      {
+        "status": 409,
         "code": "version_conflict",
         "texts": [
           "Der Datensatz wurde inzwischen geändert"

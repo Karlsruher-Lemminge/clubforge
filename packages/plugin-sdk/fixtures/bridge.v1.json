@@ -354,6 +354,18 @@
  ],
  "rejected": [
   {
+   "code": "invalid_params",
+   "method": "records.put",
+   "params": {
+    "collection": "groesse",
+    "owner": {
+     "type": "club"
+    },
+    "data": {},
+    "key": "mit Leerzeichen"
+   }
+  },
+  {
    "code": "unknown_method",
    "method": "db.query",
    "params": {}
