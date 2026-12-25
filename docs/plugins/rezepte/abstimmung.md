@@ -11,7 +11,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "mitglied-des-jahres",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Mitglied des Jahres" },
   "description": { "de": "Eine Stimme je Person. Die Wahlleitung sieht die Stimmen mit einer Kennung, nicht mit dem Namen." },
   "publisher": { "name": "Beispielverein" },

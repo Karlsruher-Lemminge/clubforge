@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.8.2] - 2026-12-25
+
 ### Neu
 - **Plugins für einen Teil des Vereins:** Unter Verwaltung › Plugins legen Vereins-Admins fest, wer ein Plugin nutzen darf: alle,
   Vereins-Admins, Vereinsrollen, Gruppen oder einzelne Personen. Alle anderen sehen es nicht. Installierte Plugins bleiben für
@@ -1119,7 +1121,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.1...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.1...v0.7.0

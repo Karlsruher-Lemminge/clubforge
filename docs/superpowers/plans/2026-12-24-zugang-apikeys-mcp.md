@@ -11,7 +11,7 @@
 - Neue DEFINER-Funktionen: `SET search_path = public, pg_temp`, `REVOKE … FROM PUBLIC, cf_api, cf_worker`, Eintrag in `API_MAY_EXECUTE`.
 - Neue Tabellen mit `member_id` in `lifecycle.OWN_ROWS` und `build_export` (ohne Hash). Keine der neuen Tabellen geht in den Sync.
 - Texte in beiden Katalogen, Fehler als `Problem`. Nutzersichtbares ins CHANGELOG unter „Unveröffentlicht“.
-- Migrationen linear gekettet: `0054` → `0063` (Videos, #28) → `0055` Z0 → `0056` Z1 → `0057` K2 → `0062` M2 (`0058` bis `0061` sind vergeben
+- Migrationen linear gekettet: `0054` → `0063` (Videos, #28) → `0055` Z0 → `0056` Z1 → `0057` K2 → `0062` M2 → `0068` Serien (`0058` bis `0061` sind vergeben
   und liegen in der Kette vor `0054`). Teil 2 der Plugins nimmt `0064` und folgende und hängt sich dahinter.
 - Vor jedem Abschluss: ruff, `pnpm typecheck`, `pnpm -r test`, betroffene Servertests; pytest und E2E nie gleichzeitig.
 

@@ -131,7 +131,7 @@ Drei Dateien in einem Ordner `hallo/`, dazu das SDK als vierte. Die Seite begrü
   "manifest": 1,
   "id": "hallo",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Hallo" },
   "description": { "de": "Zählt, wie oft du diese Seite geöffnet hast." },
   "publisher": { "name": "Beispielverein" },

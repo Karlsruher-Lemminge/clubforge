@@ -14,7 +14,7 @@ Datei `clubforge-plugin.json`. Das Plugin hat keine eigenen Seiten, du lädst di
   "manifest": 1,
   "id": "hallenplan",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Hallenplan" },
   "description": { "de": "Zeigt auf der Startseite, welche Halle heute frei ist." },
   "publisher": { "name": "Beispielverein" },

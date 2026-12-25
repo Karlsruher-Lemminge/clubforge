@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 # `__Host-`: Der Browser nimmt das Cookie nur mit Secure, Path=/ und ohne Domain an. Ein Geschwister-Host (anderer
 # Dienst des Vereins unter derselben Domain) kann es damit nicht setzen und niemandem eine Sitzung unterschieben.
 SESSION_COOKIE = "__Host-cf_session"
-# Name bis 0.7. 0.8 liest es und schreibt es um, 0.9 nimmt es nicht mehr an; bis dahin gilt der Schutz nur halb.
+# Name bis 0.7. Wird noch gelesen und umgeschrieben; solange das so ist, gilt der Schutz nur halb.
 LEGACY_SESSION_COOKIE = "cf_session"
 OIDC_COOKIE = "cf_oidc"
 FRESH_LOGIN = timedelta(minutes=10)

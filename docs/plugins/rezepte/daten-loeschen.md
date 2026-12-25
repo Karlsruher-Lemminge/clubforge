@@ -53,7 +53,7 @@ Das alles macht die Vorlage in `write_note()`, `forget()`, `forget_everyone()` u
   "manifest": 1,
   "id": "trikotgroesse",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Trikotgröße" },
   "description": { "de": "Merkt sich deine Trikotgröße. Löschen kannst du sie jederzeit selbst." },
   "publisher": { "name": "Beispielverein" },

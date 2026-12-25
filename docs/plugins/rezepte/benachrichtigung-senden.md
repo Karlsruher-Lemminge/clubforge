@@ -14,7 +14,7 @@ Datei `clubforge-plugin.json`, ohne ZIP hochladen:
   "manifest": 1,
   "id": "hallenalarm",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Hallenalarm" },
   "description": { "de": "Sagt Bescheid, wenn eine Halle kurzfristig gesperrt ist." },
   "publisher": { "name": "Beispielverein" },

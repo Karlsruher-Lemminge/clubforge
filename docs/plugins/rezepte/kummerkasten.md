@@ -17,7 +17,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "kummerkasten",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Kummerkasten" },
   "description": { "de": "Nachricht an das Vertrauensteam, ohne dass jemand erfährt, von wem sie ist." },
   "publisher": { "name": "Beispielverein" },

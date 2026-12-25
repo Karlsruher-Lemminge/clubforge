@@ -22,7 +22,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "kuchenliste",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Kuchenliste" },
   "description": { "de": "Wer bringt was mit? Alle Mitglieder sehen die Einträge mit Namen." },
   "publisher": { "name": "Beispielverein" },

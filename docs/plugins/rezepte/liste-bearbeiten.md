@@ -12,7 +12,7 @@ Datei `clubforge-plugin.json`:
   "manifest": 1,
   "id": "materialliste",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Materialliste" },
   "description": { "de": "Was der Verein an Material hat. Ändern können es nur die Zeugwarte." },
   "publisher": { "name": "Beispielverein" },

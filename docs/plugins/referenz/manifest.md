@@ -14,7 +14,7 @@ Das kleinste gültige Manifest:
   "manifest": 1,
   "id": "beispiel",
   "version": "1.0.0",
-  "min_clubforge": "0.8.0",
+  "min_clubforge": "0.8.2",
   "name": { "de": "Beispiel" },
   "description": { "de": "Tut noch nichts." },
   "publisher": { "name": "Beispielverein" }
