@@ -25,6 +25,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { eventGroups, type UpcomingRow } from '../../data';
+import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
 import { attendanceLabel, DAY, pressed, untilText } from '../calendar/parts';
 import { dayParts } from '../dates';
@@ -188,10 +189,11 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
 /** Farbpunkte und Namen der Gruppen mit dem Übrigen in einer Zeile, die umbricht. */
 function Facts({ o, facts, tail }: { o: UpcomingRow; facts: string[]; tail: string | null }) {
   const t = useTheme();
+  const tone = useGroupTone();
   const groups = eventGroups(o);
   const names = groups.slice(0, 2).map((g) => g.name);
   if (groups.length > 2) names.push(`+${groups.length - 2}`);
-  const colors = [...new Set(groups.map((g) => g.color).filter((c): c is string => /^#[0-9a-f]{6}$/i.test(c ?? '')))].slice(0, 3);
+  const colors = [...new Set(groups.map((g) => tone(g.id, g.color)).filter((c): c is string => /^#[0-9a-f]{6}$/i.test(c ?? '')))].slice(0, 3);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
       {colors.map((c) => (
