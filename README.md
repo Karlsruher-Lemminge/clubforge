@@ -139,6 +139,7 @@ Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere u
 | Anmeldung | Link per Mail, Google Workspace, weitere Anbieter, Notzugang | [docs/betrieb/anmeldung.md](docs/betrieb/anmeldung.md) |
 | Mitgliederquelle (easyVerein oder CSV) | Mitglieder abgleichen, Konten in Zitadel anlegen | [docs/betrieb/mitgliederquelle.md](docs/betrieb/mitgliederquelle.md) |
 | Zugriff für Programme | persönliche Keys und verbundene Assistenten (MCP), im Namen der Person | [docs/api](docs/api/README.md), [docs/mcp](docs/mcp/README.md) |
+| Eigene Apps | Anmeldung mit dem Vereinskonto (OpenID Connect) | [docs/apps](docs/apps/README.md) |
 | Integrationen von außen | Dienstkonten, Erweiterungsdaten, Webhooks | [docs/api/integration.md](docs/api/integration.md) |
 | Google-Kalender (Modul `gcal`) | Termine in Google-Kalender des Vereins übertragen | [docs/betrieb/google-kalender.md](docs/betrieb/google-kalender.md) |
 
@@ -151,7 +152,7 @@ Optionale Bausteine, jeder für sich abschaltbar; ohne sie läuft alles andere u
 | `server/` | FastAPI-API und Worker (`clubforge/`), Alembic-Migrationen, pytest-Tests (`tests/`) |
 | `packages/core/` | `@clubforge/core`: lokales Schema, Commands, Connector, IDs, Formatierung (TypeScript) |
 | `apps/mobile/` | Expo-App (Routen in `app/`, Code in `src/`), Web-Export (wird im Image gebaut) |
-| `docs/` | Betrieb für Vereine (`docs/betrieb/`), Schnittstellen für Programme (`docs/api/`, Beispiele in `docs/api/beispiele/` und `docs/beispiele/`), Assistenten (`docs/mcp/`), Versionen (`docs/versionen.md`), Architecture Decision Records (`docs/adr/`), CI-Beschreibung (`docs/ci.md`) |
+| `docs/` | Betrieb für Vereine (`docs/betrieb/`), Schnittstellen für Programme (`docs/api/`, Beispiele in `docs/api/beispiele/` und `docs/beispiele/`), Assistenten (`docs/mcp/`), eigene Apps mit clubforge-Anmeldung (`docs/apps/`), Versionen (`docs/versionen.md`), Architecture Decision Records (`docs/adr/`), CI-Beschreibung (`docs/ci.md`) |
 | `docs/spec/` | Spezifikation: Anforderungen, Architektur, Umsetzungsplan (siehe [docs/spec/README.md](docs/spec/README.md)) |
 | `site/` | Projektwebseite und Einladungsseite (statisch), `site/publish.sh` veröffentlicht sie |
 | `e2e/` | Playwright-Ende-zu-Ende-Tests |

@@ -28,6 +28,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Suche](suche.md) | Volltext und Synonyme; optional semantische Suche mit lokalem Modell |
 | [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
 | [Zugriff für Programme](../mcp/verwalten.md) | Optional: Mitglieder verbinden eigene Programme und Assistenten, mit persönlichen Keys oder über eine Anmeldeseite |
+| [Apps](apps.md) | Optional: eigene Apps des Vereins, bei denen sich Mitglieder mit ihrem Vereinskonto anmelden |
 | [Integrationen](../api/integration.md) | Optional: Dienstkonten, Erweiterungsdaten und Webhooks für eigene Werkzeuge des Vereins |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
 | [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg, Hinweise zu 0.2.0 |

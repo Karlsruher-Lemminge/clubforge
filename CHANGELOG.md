@@ -22,6 +22,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der.
 - **Dokumentation der Schnittstellen** mit echten Beispielen: [docs/api](docs/api/README.md) für eigene Programme, Dienstkonten und
   Webhooks, [docs/mcp](docs/mcp/README.md) für Assistenten.
+- **Apps des Vereins mit clubforge-Anmeldung** (Modul, standardmäßig aus): Eigene Apps, etwa eine Kasse, überlassen die Anmeldung
+  clubforge (OpenID Connect). Vereins-Admins tragen sie unter Verwaltung › Apps ein, geben sie für alle, Rollen, Gruppen oder
+  einzelne Personen frei, legen Rollen in der App fest und bestimmen, was die App erfährt. Mitglieder finden sie unter
+  Ich › Apps und sehen beim ersten Öffnen, was hinausgeht. Wer austritt oder die Freigabe verliert, wird auch in der App
+  abgemeldet. Anleitung mit Beispielen: [docs/apps](docs/apps/README.md).
 - **Assistenten verbinden (MCP):** Mit einem solchen Key nutzen Assistenten wie Claude Code dieselben Funktionen unter `/mcp`. Sie
   bekommen nur angeboten, was der Key gerade darf. Vereins-Admins können Assistenten getrennt von den Keys abschalten.
 - **Assistenten ohne Key verbinden:** Claude lässt sich auch über eine Anmeldeseite verbinden. Man meldet sich beim Verein an,
