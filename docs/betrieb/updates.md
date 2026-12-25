@@ -280,6 +280,8 @@ startet neu. Die **Datenbank** ist davon getrennt zu betrachten:
   - `update.sh --rollback --downgrade` nimmt die Migrationen per `alembic downgrade` zurück (nur, wenn sie eine Rückführung haben).
     Scheitert das auf halbem Weg, bleibt die neue Version, aber ein Teil der Migrationen kann schon zurückgenommen sein. Wieder
     nach vorn geht es mit `docker compose run --rm migrate` (in `deploy/`).
+    **Von 0.8.1 auf 0.8.0 oder älter löscht dieser Weg alle Videos im Chat endgültig**, auch im Objektspeicher; die Nachrichten
+    bleiben. Das Skript nennt die Zahl vorher und lässt im Terminal zehn Sekunden zum Abbrechen.
   - `update.sh --rollback --with-backup` schaltet nur um. Danach das **Backup von vor dem Update zurückspielen**
     ([Wiederherstellen](backups.md#wiederherstellen), das Skript nennt den Befehl); erst das startet die alte Version. Alles seit dem
     Backup geht verloren. Fehlt das Backup vom letzten Update, warnt das Skript; dann nur mit einem anderen von vorher weitermachen.

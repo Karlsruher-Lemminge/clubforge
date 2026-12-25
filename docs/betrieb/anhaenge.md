@@ -185,3 +185,4 @@ nicht einschalten, die Verwaltung nennt den Grund.
 - **Ausfall**: Läuft der Dienst nicht, bietet die App keine Videos an, wartende wandelt er nach dem Start um. `check.sh`
   meldet es im Abschnitt „Anhänge“; starten mit `docker compose up -d video`.
 - **Wieder abschalten**: `./videos.sh --remove`. Vorhandene Videos bleiben abspielbar.
+- **Zurück auf 0.8.0**: `update.sh --rollback --downgrade` löscht alle Videos endgültig ([Rückweg](updates.md#rückweg)).

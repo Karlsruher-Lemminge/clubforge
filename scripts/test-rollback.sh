@@ -24,6 +24,7 @@ case "$*" in
 "compose config --services") [ "$SERVICES" = kaputt ] && exit 1; printf '%s\n' $SERVICES ;;
 *"alembic current"*) [ -z "$NOW" ] || echo "$NOW (head)" ;;
 *"alembic downgrade"*) [ "$NOW" != "" ] ;;
+*"psql "*"kind = 'video'"*) [ "$VIDEOS" = kaputt ] && exit 1; echo "$VIDEOS" ;;
 *end-web-sessions*) [ "${FAIL:-0}" = 0 ] && echo 7 ;;
 create*) echo cid ;;
 "cp "*) for d; do :; done; cp -R "$DEPLOY_SRC/." "$d" ;;
@@ -44,12 +45,13 @@ now=0058 # Stand der Datenbank, den alembic meldet; leer: nicht feststellbar
 before=0058 # Stand vor dem Update in .update-state
 backup="$tmp/backup" # Backup in .update-state
 image=registry.example.org/clubforge
+videos=0 # Zahl der Videos in der Datenbank
 break="" # Teil eines docker-Aufrufs, der scheitert; env: das Schreiben der .env, tar: das Entpacken
 update() { # update <deploy-Ordner> <Optionen …>: Ausgabe in $tmp/out, Aufrufe in $tmp/calls
 	local dir="$1"
 	shift
 	rc=0
-	PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DEPLOY="$dir" DEPLOY_SRC="$tmp/src" FAIL="${fail:-0}" SERVICES="$services" NOW="$now" BREAK="$break" \
+	PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" DEPLOY="$dir" DEPLOY_SRC="$tmp/src" FAIL="${fail:-0}" SERVICES="$services" NOW="$now" VIDEOS="$videos" BREAK="$break" \
 		bash "$dir/update.sh" "$@" </dev/null >"$tmp/out" 2>&1 || rc=$?
 }
 run() { # run <jetzt> <zurück auf> [FAIL] [Optionen …]: in einer frischen Kopie, ohne Optionen --rollback
@@ -187,6 +189,25 @@ run 0.8.0 "" 0 --version 0.9.0 --no-backup
 check "Compose nennt keine Dienste: Update bricht ab statt still nichts neu zu starten" '[ $rc != 0 ] && ! has "Update abgeschlossen" out'
 services="postgres migrate api worker pdfrender web powersync caddy"
 
+# Videos (ab 0063) löscht das Zurücksetzen
+before=0054 now=0064 videos=4
+run 0.8.1 0.8.0
+check "Videos: der Abbruch sagt schon bei --downgrade, dass sie verloren gehen" '[ $rc != 0 ] && has "Videos im Chat werden dabei endgültig gelöscht" out && untouched'
+run 0.8.1 0.8.0 0 --rollback --downgrade
+check "… --downgrade nennt die Zahl, bevor es zurücksetzt" '[ $rc = 0 ] && has "Videos im Chat: 4." out && [ "$(line "kind = ")" -lt "$(line "alembic downgrade 0054")" ]'
+run 0.8.1 0.8.0 0 --rollback --with-backup
+check "… --with-backup setzt nichts zurück und warnt nicht" '[ $rc = 0 ] && ! has "Videos im Chat:" out'
+videos=kaputt
+run 0.8.1 0.8.0 0 --rollback --downgrade
+check "… Zahl nicht feststellbar: warnt allgemein und geht zurück" '[ $rc = 0 ] && has "Falls es Videos im Chat gibt" out'
+videos=0
+run 0.8.1 0.8.0 0 --rollback --downgrade
+check "… ohne Videos kein Hinweis" '[ $rc = 0 ] && ! has "endgültig" out'
+before=0063 videos=4
+run 0.8.2 0.8.1 0 --rollback --downgrade
+check "… bleibt die Datenbank bei Videos, kein Hinweis" '[ $rc = 0 ] && ! has "endgültig" out'
+before=0058 now=0058 videos=0
+
 # Entwickler-Installation per Git
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 g() { git -C "$tmp/origin" -c user.name=Test -c user.email=test@example.org "$@"; }
@@ -213,6 +234,11 @@ break="--no-deps web"
 update "$tmp/klon/deploy" --rollback --downgrade
 check "Git: Fehler nach dem Umschalten nennt die Handgriffe samt Image" '[ $rc != 0 ] && steps "api worker pdfrender powersync caddy" && has "docker tag clubforge:rollback clubforge:dev" out'
 break=""
+git -C "$tmp/klon" checkout -q "$head"
+now=0064 videos=4
+update "$tmp/klon/deploy" --rollback --downgrade
+check "Git: warnt ebenso vor dem Verlust der Videos" '[ $rc = 0 ] && has "Videos im Chat: 4." out'
+now=0058 videos=0
 git -C "$tmp/klon" checkout -q "$head"
 : >"$tmp/calls"
 update "$tmp/klon/deploy" --rollback --downgrade
