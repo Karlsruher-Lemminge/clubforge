@@ -123,6 +123,26 @@ def test_unlesbares(raw, capsys):
     assert capsys.readouterr().err.startswith("Fehler: ")
 
 
+@pytest.mark.parametrize("secret", [
+    b"cfi_" + b"a1B2" * 10, b"cfk_" + b"a1B2" * 10, b"whsec_" + b"a1B2" * 10, ("cfi_" + "a1B2" * 10).encode("utf-16"),
+    b"-----BEGIN " + b"PRIVATE KEY-----\n" + b"a1B2" * 10, b"-----BEGIN " + b"RSA PRIVATE KEY-----\\n" + b"a1B2" * 10])
+def test_geheimnis_wird_nicht_gepackt(tmp_path, capsys, secret):
+    src = folder(tmp_path / "a", **{"js/app.js": b"const x = '" + secret + b"'"})
+    for command in ("pack", "check"):
+        assert tool.main([command, str(src), "--quick"]) == 1
+        err = capsys.readouterr().err
+        assert "js/app.js: enthält" in err and "a1B2" not in err
+    assert not list(tmp_path.glob("*.zip"))
+
+
+def test_platzhalter_werden_gepackt_und_alle_dateien_genannt(tmp_path, capsys):
+    text = "cfi_… cfk_... whsec_… cfi_DEIN_TOKEN '-----BEGIN PRIVATE KEY-----'"
+    src = folder(tmp_path / "a", **{"js/app.js": text.encode(), "notiz.txt": b"x"})
+    assert tool.main(["pack", str(src), "--quick"]) == 0
+    out = capsys.readouterr().out
+    assert all(f"\n  {n}\n" in out for n in (FILENAME, "index.html", "js/app.js", "notiz.txt"))
+
+
 def test_hinweise(tmp_path, capsys):
     html = (b'<script>alert(1)</script><p onclick="x()"><script src="https://cdn.example.org/a.js"></script>'
             b'<script type="module" src="app.js"></script><!-- <script>egal</script> -->')

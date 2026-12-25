@@ -30,6 +30,8 @@ python3 scripts/plugin.py pack mein-plugin            # prüft und schreibt <id>
 | 2 | falscher Aufruf |
 | 3 | voller Prüfer lief nicht, etwa weil Docker oder das Image fehlt. Das ist **kein** bestandener Lauf |
 
+`pack` listet alle gepackten Dateien auf. Prüfe die Liste, denn alles darin ist öffentlich. Bei Tokens, Webhook-Geheimnissen und privaten Schlüsseln brechen `pack` und `check` mit 1 ab.
+
 Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit `CF_IMAGE=…`. Für TypeScript und Prüfung im Editor lege `clubforge-plugin.d.ts` neben die `.js`. Nicht geprüft werden Verhalten der Seite und Fragen des Zielservers: ob `min_clubforge` passt und ob `id` oder Version schon vergeben sind.
 
 ## Regeln

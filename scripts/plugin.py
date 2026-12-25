@@ -39,6 +39,14 @@ KNOWN_TYPES = frozenset("html js mjs css json map txt csv svg png jpg jpeg gif w
                         "mp4 webm wasm pdf".split())
 JUNK = {"__MACOSX", "node_modules", "__pycache__", "Thumbs.db", "desktop.ini"}
 
+# Echte Werte, keine Platzhalter wie `cfi_…`; beim Schlüssel müssen Daten folgen, Bibliotheken nennen nur die Kopfzeile
+SECRETS = (
+    ("ein Token von clubforge", re.compile(rb"(?<![A-Za-z0-9])cf[a-z]_[A-Za-z0-9_-]{20,}")),
+    ("ein Webhook-Geheimnis", re.compile(rb"(?<![A-Za-z0-9])whsec_[A-Za-z0-9_-]{20,}")),
+    ("einen privaten Schlüssel", re.compile(rb"BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
+                                            rb"(?:\s|\\[nr])*[A-Za-z0-9+/:-]{16}")),
+)
+
 OK, FAILED, USAGE, INCOMPLETE = 0, 1, 2, 3
 
 # Läuft im Server-Image: dieselben Schritte wie `_upload` in plugins/admin.py, soweit sie ohne Datenbank gehen
@@ -175,6 +183,13 @@ def hints(files: dict[str, bytes]) -> list[str]:
     return out
 
 
+def secrets(files: dict[str, bytes]) -> list[str]:
+    """Der Wert selbst steht nicht in der Meldung: Sie landet in Protokollen und Chats"""
+    return [f"{name}: enthält {what}. Alles im Paket ist öffentlich. Nimm den Wert heraus und erneuere ihn, falls er "
+            "schon jemandem vorlag" for name, content in sorted(files.items()) for what, pattern in SECRETS
+            if pattern.search(content.replace(b"\0", b""))]  # ohne Nullbytes, sonst bliebe UTF-16 unbemerkt
+
+
 def with_code() -> bool:
     return (REPO / "server/clubforge/plugins/package.py").is_file()
 
@@ -222,6 +237,8 @@ def docker_check(raw: bytes, kind: str) -> list[str]:
 
 
 def verify(raw: bytes, kind: str, source: bytes, files: dict[str, bytes] | None, fast: bool) -> dict:
+    if found := secrets(files or {FILENAME: source}):
+        raise Stop(FAILED, *found)
     m, problems = quick(source, files)
     for h in hints(files or {}):
         print(f"Hinweis: {h}")
@@ -285,6 +302,9 @@ def pack(folder: Path, out: Path | None, fast: bool) -> None:
         out.write_bytes(raw)
     except OSError as e:
         raise Stop(USAGE, f"{out} lässt sich nicht schreiben: {e.strerror}") from None
+    print("Im Paket und damit öffentlich:")
+    for name in sorted(files):
+        print(f"  {name}")
     print(f"Gepackt: {out} ({len(files)} Dateien, {len(raw)} Bytes)")
 
 

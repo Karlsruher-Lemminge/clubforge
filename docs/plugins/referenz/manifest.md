@@ -274,6 +274,7 @@ Diese Endungen liefert der Server mit passendem Typ aus, alle anderen als `appli
 <!-- Ende erzeugt -->
 
 `python3 scripts/plugin.py pack <ordner>` hält das alles ein und lässt versteckte Dateien, `node_modules` und `__MACOSX` weg. Alles andere im Ordner landet im Paket und ist
-danach öffentlich lesbar.
+danach öffentlich lesbar. `pack` listet diese Dateien auf; sieh die Liste vor dem Hochladen durch. Findet es ein Token (`cfi_…`, `cfk_…`), ein
+Webhook-Geheimnis (`whsec_…`) oder einen privaten Schlüssel, bricht es ab, ebenso `check`. Andere Passwörter erkennt es nicht.
 
 Ein Plugin ohne Seite mit `kind: app` lädst du auch als einzelne JSON-Datei hoch.

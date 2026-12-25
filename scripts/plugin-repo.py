@@ -7,7 +7,8 @@ gerade sind. Veröffentlicht wird hier nichts.
 
 Geprüft wird das Ergebnis, nicht die Quelle: Links nur auf Dateien im Ziel, keine Verweise auf privaten Code, keine
 fremden Hosts, Mailadressen, Schlüssel oder echten Namen. Welche Namen verboten sind, steht absichtlich nicht hier: Sie
-kommen aus der Git-Historie (Autor:innen, Organisation) und aus der Datei in CF_PRIVATE_WORDS (ein Wort je Zeile).
+kommen aus der Git-Historie (Autor:innen, Organisation) und aus der Datei in CF_PRIVATE_WORDS (ein Wort je Zeile). Ohne
+diese Datei bricht der Lauf ab; `--no-words` ist nur für Tests und CI.
 
 Rückgabe: 0 in Ordnung, 1 Funde (der Ordner bleibt zum Ansehen liegen), 2 falscher Aufruf."""
 
@@ -16,12 +17,14 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import io
+import ipaddress
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tarfile
+import unicodedata
 import urllib.parse
 from pathlib import Path
 
@@ -76,27 +79,71 @@ PRIVATE = re.compile(
 )
 MAY_NAME_PRIVATE = {"scripts/plugin.py"}  # sucht den Code neben sich und kommt ohne ihn aus
 
+# Hosts: Jede zweibuchstabige Endung gilt als Land, dazu übliche lange. Ausgenommen sind Endungen, die hier Dateien
+# oder Felder im Code sind (`app.js`, `owner.id`). In Adressen und nach einem @ zählt nur die Erlaubnisliste
+CODE_ENDINGS = "js|ts|py|md|db|id|ok|bg|v1"
 HOST = re.compile(
-    r"(?<![\w.@/-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+"
-    r"(?:de|com|net|org|io|dev|eu|email|app|cloud|me|info|local|lan|internal|home)\b(?!\()",
+    rf"(?<![\w.@])(?:\w(?:[\w-]*\w)?\.)+(?!(?:{CODE_ENDINGS})\b)"
+    r"(?:[a-z]{2}|xn--[a-z0-9-]+|com|net|org|info|biz|edu|gov|app|dev|cloud|email|club|team|sport|social|online|site|shop|"
+    r"store|tech|digital|network|systems|host|blog|xyz|eus|berlin|bayern|hamburg|koeln|cologne|ruhr|saarland|nrw|wien|"
+    r"tirol|swiss|local|lan|internal|intranet|home|corp|box|arpa|onion)\b(?![\w(-]|\.\w)",
     re.I,
 )
-URL = re.compile(r"\b(?:https?|wss?|ssh|git)://([^\s/\"'`<>)\\,;]*)", re.I)
+URL = re.compile(r"\b[a-z][a-z0-9+.-]*://([^\s/\"'`<>)\\,;]*)", re.I)
 HOSTS_OK = {"json-schema.org", "caddyserver.com", "127.0.0.1", "localhost"}
 MAIL = re.compile(r"[\w.%+-]+@([\w-]+(?:\.[\w-]+)+)")
-IP = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
+IP = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?!\w|\.\d)")
+IP6 = re.compile(r"(?<![\w:.])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![\w:])", re.I)
+# Übergangsnetze, die der Dienst ablehnt, und das Netz für Beispiele (RFC 3849)
+IP6_OK = {"64:ff9b::", "64:ff9b:1::", "2001::", "2002::"}
+IP6_EXAMPLES = ipaddress.ip_network("2001:db8::/32")
+UUID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.I)
+PHONE = re.compile(
+    r"(?<![\w.:/-])(?:(?:\+|00)[1-9][\d ()/.-]{7,}\d|"
+    r"\(?0[1-9]\d{1,4}\)?(?: ?[/-] ?| )\d[\d -]{3,}\d|0[1-9]\d{8,11})(?![\w-])"
+)
+FOLDER = re.compile(
+    r"(?<![\w.])/(?:Users|home|srv|root|Volumes|private|mnt)/[\w.-]+|\b[A-Z]:\\+Users\b|~/(?:git/|\.)[\w.-]*"
+)
 SECRETS = (
     (
         "Zugang",
-        re.compile(r"\b(?:cf[a-z]_|whsec_|gh[a-z]_|github_pat_|dckr_pat_|sk-|xox[a-z]-|AKIA)[A-Za-z0-9_-]{12,}"),
+        re.compile(
+            r"(?<![A-Za-z0-9])(?:cf[a-z]{1,2}_|whsec_|gh[a-z]_|github_pat_|gl[a-z]{2,6}-|dckr_pat_|sk-|sk_|xox[a-z]-|AKIA|"
+            r"AIza|ya29\.|GOCSPX-)[A-Za-z0-9_-]{12,}"
+        ),
     ),
+    ("Zugang in Adresse", re.compile(r"://[^\s/@\"'`<>]*:[^\s@\"'`<>]+@")),
     ("JWT", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.")),
     ("privater Schlüssel", re.compile(r"-----BEGIN [A-Z ]*(?:KEY|CERTIFICATE)")),
-    ("langer Schlüssel", re.compile(r"(?<![\w+#.-])(?=[\w+-]*\d)(?=[\w+-]*[A-Za-z])[\w+-]{40,}(?!\w)", re.A)),
+    (
+        "langer Schlüssel",
+        re.compile(
+            r"(?<![A-Za-z0-9])(?:(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{32,}(?![A-Za-z0-9])|"
+            r"(?=[\w+/-]*\d)(?=[\w+/-]*[a-z])(?=[\w+/-]*[A-Z])[\w+/-]{32,}|"
+            r"(?<![+#.-])(?=[\w+-]*\d)(?=[\w+-]*[A-Za-z])[\w+-]{40,}(?!\w))",
+            re.A,
+        ),
+    ),
 )
+# Zuweisungen an Umgebungsvariablen und Texte in Anführungszeichen; Platzhalter beginnen mit … < $ { oder enden auf …
+PASSWORD = re.compile(
+    r"\b(?:[A-Z][A-Z0-9_]*(?:PASS|PWD|SECRET|TOKEN|KEY)[A-Z0-9_]*=[\"']?|"
+    r"(?i:[\w-]*(?:passwor[dt]|passwd|secret|geheimnis|token|api_?key))[\"']?\s*[:=]\s*[\"']|"
+    r"(?i:passwor[dt]|passwd)\s*[:=]\s*(?=\S*[^\sA-Za-zäöüß]\S))([^\s\"',;)`]{4,})"
+)
+PLACEHOLDER = re.compile(r"[…<${]|\w*(?:…|\.\.\.)|\d{4}-\d\d-\d\dT")
 SIGNATURE = re.compile(r"\bv1=[0-9a-f]{64}\b")  # Beispiel mit einem Geheimnis, das es nur im Test gab
-NAME_FIELD = re.compile(r'"(?:display_name|first_name|last_name)"\s*:\s*"([^"]*)"')
-NAMES_OK = {"", "Ada", "Admin", "Otto", "Beispiel", "Mia"}
+NAME_FIELD = re.compile(
+    r"[\"']?\b(?:display_?name|first_?name|last_?name|vorname|nachname)[\"']?\s*[:=]\s*[\"']([^\"']*)", re.I
+)
+# Bei `name` und Ähnlichem zählt, was wie Vor- und Nachname aussieht, beim Herausgeber jeder Name
+FULL_NAME = re.compile(
+    r"[\"']?\b(?:name|author|autorin|autor|contact|kontakt|owner|person|from|to)[\"']?\s*[:=]\s*[\"']"
+    r"([A-ZÄÖÜ][\w'’-]+(?: (?:von|van|de|der|zu|[A-ZÄÖÜ]\.))*(?: [A-ZÄÖÜ][\w'’-]+)+)[\"']"
+)
+PUBLISHER = re.compile(r"\"publisher\"\s*:\s*\{\s*\"name\"\s*:\s*\"([^\"]*)")
+NAMES_OK = {"", "Ada", "Admin", "Otto", "Beispiel", "Mia", "Beispielverein"}
 
 
 def git(*args: str) -> bytes:
@@ -174,60 +221,86 @@ def links(tool, target: Path, files: dict[str, str]) -> list[str]:
     return out
 
 
-def private_words() -> set[str]:
-    """Namen der Autor:innen und der Organisation, dazu eigene Wörter. „clubforge“ ist der Name des Produkts."""
+def private_words(extra: Path | None) -> set[str]:
+    """Namen der Autor:innen und der Organisation, dazu eigene Wörter. „clubforge“ ist der Name des Produkts.
+    Aus der Historie zählen Wörter ab vier Zeichen, eigene Zeilen in jeder Länge."""
     raw = git("log", "--format=%an%n%cn").decode().splitlines()
     raw += [m.partition("@")[2].rsplit(".", 1)[0] for m in git("log", "--format=%ae").decode().splitlines()]
     raw += re.findall(r"[:/]([\w.-]+)/[\w.-]+$", git("remote", "-v").decode().replace(" (fetch)", ""), re.M)
-    if extra := os.environ.get("CF_PRIVATE_WORDS"):
-        raw += Path(extra).read_text(encoding="utf-8").splitlines()
-    words = {w.lower() for line in {*raw} for w in re.split(r"[^\w]+", line)} | {r.strip().lower() for r in raw}
+    own = {w for x in extra.read_text(encoding="utf-8").splitlines() if (w := x.strip().lower())} if extra else set()
+    words = {w.lower() for line in {*raw, *own} for w in re.split(r"[^\w]+", line)} | {r.strip().lower() for r in raw}
     common = {"clubforge", "github", "users", "noreply", "dependabot", "web-flow", "actions", "anthropic", "claude"}
-    return {w for w in words if len(w) >= 4 and w not in common and not w.isdigit() and "[bot]" not in w
-            and "noreply" not in w}
+    return own | {w for w in words if len(w) >= 4 and w not in common and not w.isdigit() and "[bot]" not in w
+                  and "noreply" not in w}
 
 
 def allowed(host: str) -> bool:
-    if "[" in host:  # Muster in einem Schema, keine Adresse
+    if "[" in host:  # Muster in einem Schema; eine IPv6-Adresse findet IP6
         return True
     host = host.lower().rpartition("@")[2]
     host = host.partition(":")[0].strip(".")
-    return not re.search(r"[a-z0-9]", host) or host in HOSTS_OK or f".{host}".endswith(".example.org")
+    return not re.search(r"\w", host) or host in HOSTS_OK or f".{host}".endswith(".example.org")
+
+
+def foreign_ip6(value: str) -> bool:
+    try:
+        ip = ipaddress.IPv6Address(value)
+    except ValueError:  # Uhrzeit, CSS
+        return False
+    return str(ip) not in IP6_OK and int(ip) > 0xFFFF and ip not in IP6_EXAMPLES  # kleine Werte: `[::2]` in Python
 
 
 def leaks(files: dict[str, str], words: set[str]) -> list[str]:
+    """Funde als `datei:zeile: was: wert`; Zeile 0 ist der Dateiname"""
     out = []
-    names = re.compile("|".join(sorted(map(re.escape, words), key=len, reverse=True)), re.I) if words else None
-    for name, text in files.items():
-        for n, line in enumerate(text.splitlines(), 1):
-            def found(what: str, value: str, at: int = n, file: str = name) -> None:
-                out.append(f"{file}:{at}: {what}: {value[:80]}")
 
-            plain = urllib.parse.unquote(line)
-            if name not in MAY_NAME_PRIVATE and (m := PRIVATE.search(line)):
-                found("Verweis auf Privates", m[0])
-            for text_ in {line, plain}:
-                for m in URL.finditer(text_):
-                    if not allowed(m[1]):
-                        found("fremde Adresse", m[0])
-                for m in HOST.finditer(text_):
+    def pattern(w: str) -> str:  # kurze Wörter nur für sich, sonst träfen sie überall
+        w = re.escape(unicodedata.normalize("NFC", w))
+        return rf"(?<![^\W_]){w}(?![^\W_])" if len(w) < 4 else w
+
+    names = re.compile("|".join(map(pattern, sorted(words, key=len, reverse=True))), re.I) if words else None
+    for name, text in files.items():
+        for n, raw in enumerate([name, *text.splitlines()]):
+            line = unicodedata.normalize("NFC", raw)
+            hits: dict[tuple[str, str], None] = {}
+
+            def found(what: str, value: str, into: dict = hits) -> None:
+                into[what, value[:80]] = None
+
+            for x in dict.fromkeys((line, urllib.parse.unquote(line))):
+                if name not in MAY_NAME_PRIVATE and (m := PRIVATE.search(x)):
+                    found("Verweis auf Privates", m[0])
+                for what, rx in (("fremde Adresse", URL), ("Mailadresse", MAIL)):
+                    for m in rx.finditer(x):
+                        if not allowed(m[1]):
+                            found(what, m[0])
+                for m in HOST.finditer(x):
                     if not allowed(m[0]):
                         found("fremder Host", m[0])
-                for m in MAIL.finditer(text_):
-                    if not allowed(m[1]):
-                        found("Mailadresse", m[0])
-            for m in IP.finditer(line):
-                if m[0] not in HOSTS_OK:
-                    found("IP-Adresse", m[0])
-            rest = SIGNATURE.sub("", line)
-            for what, pattern in SECRETS:
-                if m := pattern.search(rest):
-                    found(what, m[0])
-            for m in NAME_FIELD.finditer(line):
-                if not set(m[1].split()) <= NAMES_OK:
-                    found("Personenname, bitte ansehen", m[1])
-            if names and (m := names.search(line)):
-                found("verbotenes Wort", m[0])
+                for m in IP.finditer(x):
+                    if m[0] not in HOSTS_OK:
+                        found("IP-Adresse", m[0])
+                for m in IP6.finditer(x):
+                    if foreign_ip6(m[0]):
+                        found("IP-Adresse", m[0])
+                if m := PHONE.search(UUID.sub("", x)):
+                    found("Telefonnummer", m[0])
+                if m := FOLDER.search(x):
+                    found("Ordner eines Rechners", m[0])
+                rest = SIGNATURE.sub("", x)
+                for what, rx in SECRETS:
+                    if m := rx.search(rest):
+                        found(what, m[0])
+                for m in PASSWORD.finditer(x):
+                    if not PLACEHOLDER.match(m[1]):
+                        found("Passwort oder Schlüssel", m[0])
+                for rx in (NAME_FIELD, FULL_NAME, PUBLISHER):
+                    for m in rx.finditer(x):
+                        if not set(m[1].split()) <= NAMES_OK:
+                            found("Name, bitte ansehen", m[1])
+                if names and (m := names.search(x)):
+                    found("verbotenes Wort", m[0])
+            out += [f"{name}:{n}: {what}: {value}" for what, value in hits]
     return out
 
 
@@ -235,7 +308,11 @@ def main() -> int:
     p = argparse.ArgumentParser(prog="plugin-repo.sh", description=__doc__.split("\n\n")[0])
     p.add_argument("target", type=Path)
     p.add_argument("--worktree", action="store_true", help="Dateien, wie sie gerade sind, statt HEAD")
+    p.add_argument("--no-words", action="store_true", help="ohne CF_PRIVATE_WORDS, nur für Tests und CI")
     a = p.parse_args()
+    extra = Path(w) if (w := os.environ.get("CF_PRIVATE_WORDS")) else None
+    if not a.no_words and not (extra and extra.is_file() and extra.read_text(encoding="utf-8").strip()):
+        p.error("CF_PRIVATE_WORDS muss eine Datei mit Wörtern nennen, die nicht hinausdürfen (eines je Zeile)")
     target = a.target.resolve()
     if target.is_relative_to(ROOT):
         p.error("Der Zielordner muss außerhalb dieses Repos liegen")
@@ -249,10 +326,12 @@ def main() -> int:
     files.update({f"docs/plugins/{n}": t for n, t in built.items()})
     write(target, files)
 
-    problems = links(tool, target, files) + leaks(files, private_words())
+    problems = links(tool, target, files) + leaks(files, private_words(None if a.no_words else extra))
     for x in problems:
         print(x, file=sys.stderr)
     print(f"{len(files)} Dateien in {target}, Stand clubforge {version}")
+    if a.no_words:
+        print("Hinweis: --no-words hat eigene verbotene Wörter nicht geprüft. So nicht veröffentlichen")
     if a.worktree:
         print("Hinweis: --worktree enthält nicht committete Dateien und ist nicht zum Veröffentlichen gedacht")
     tagged = subprocess.run(["git", "-C", str(ROOT), "diff", "--quiet", f"v{version}", "HEAD", "--", "server/clubforge",

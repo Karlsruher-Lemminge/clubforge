@@ -212,7 +212,8 @@ python3 scripts/plugin.py check hallo
 python3 scripts/plugin.py pack hallo        # schreibt hallo-1.0.0.zip
 ```
 
-`check` braucht Docker und das [Server-Image](#was-du-brauchst); ohne geht `--quick` mit weniger Prüfungen. Hochladen und freigeben zeigt der
+`check` braucht Docker und das [Server-Image](#was-du-brauchst); ohne geht `--quick` mit weniger Prüfungen. `pack` nennt alle Dateien im
+Paket. Sie sind nach dem Hochladen öffentlich: Tokens und Passwörter gehören nicht hinein. Hochladen und freigeben zeigt der
 [Schnellstart](schnellstart/README.md).
 
 ## So kommen Mitglieder auf die Seite
