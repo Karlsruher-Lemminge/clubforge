@@ -61,6 +61,19 @@ Prüfsummen über die Inhalte, laufende Images, Datenbankversion, Sync-Regeln un
 Dazu eine Testinstanz auf einem Raspberry Pi (arm64, 8 GB RAM, eigene `compose.yaml`, 80 fiktive Mitglieder) von 0.6.1 auf 0.8 gebracht:
 Migrationen 0046 bis 0054 liefen durch, Inhalte gleich, der Sync war nach etwa 10 Sekunden neu aufgebaut.
 
+## 25.12.2026: Update von 0.8.0 auf 0.8.1, zurück, Wiederherstellung und Videos (lokal, abgeschottete Installation)
+
+Das veröffentlichte 0.8.0 im Betrieb mit öffentlichen Adressen (Docker in Docker, arm64, ohne Zitadel), Testverein mit 400 Mitgliedern
+und 100.000 Nachrichten. 0.8.1 war der Stand kurz vor dem Release, aus einer lokalen Registry. Nach jedem Schritt verglichen: Zahl der
+Mitglieder, Nachrichten und Zusagen, Prüfsummen über die Inhalte, laufende Images, Datenbankversion, Sync-Regeln und Caddyfile im Dienst.
+
+| | |
+|---|---|
+| `update.sh` | 0.8.1 läuft, `check.sh` in Ordnung, keine Daten verloren (nur abgelaufene selbstlöschende Nachrichten sind weg). Sitzungen gelten weiter, Anmeldung per Mail und Sync gehen. 47 bis 81 Sekunden mit Backup. Ohne eingerichtete Videos kommt kein neuer Dienst dazu |
+| `--rollback --downgrade` | zurück auf 0.8.0 in 45 Sekunden, danach erneutes Update auf 0.8.1. Vorhandene Videos löscht dieser Weg endgültig, auch im Objektspeicher; alles andere bleibt. Die Warnung davor kam erst nach diesem Lauf ins Skript und ist nur mit nachgestelltem Docker geprüft |
+| `--rollback --with-backup`, `restore.sh` | `--verify` bestanden; danach der Stand vor dem Update. Einer von drei Browsern zeigte weiter den alten Stand, bis die Person selbst etwas schrieb |
+| Videos | `videos.sh`, Modul eingeschaltet, Testvideo 1080p mit 60 Bildern je Sekunde: nach 3 Sekunden MP4 (H.264, 720p, 30 Bilder), Aufnahmeort und Gerätedaten entfernt. Spielt und springt in Chrome mit `CF_S3_PRESIGN=false` und `true` (VaultS3). Nach `--remove` bleiben vorhandene abspielbar |
+
 ## Noch nicht auf echter Hardware erprobt
 
 - `update.sh` auf einem Hetzner-Server (folgt mit dem nächsten Release, für ein Update braucht es eine zweite veröffentlichte Version).

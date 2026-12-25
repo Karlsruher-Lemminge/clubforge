@@ -30,21 +30,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   für Programme und lassen sich dort trennen, über jede neue kommt eine Mail. Vereins-Admins legen fest, welche Anbieter sich verbinden dürfen
   (am Anfang nur Claude) und ob das auch Programme auf dem eigenen Gerät dürfen (am Anfang nicht); was sie wieder streichen, endet sofort und endgültig. Wer eine eigene
   Caddyfile nutzt, muss die Adressen `/.well-known/oauth-*` und `/.well-known/openid-configuration` übernehmen.
-- **Chat: Videos** bis 30 Sekunden. Der Vereinsserver wandelt sie um, sodass jedes Gerät sie abspielt, und entfernt den
-  Aufnahmeort; bis dahin steht „Video wird umgewandelt“ an der Nachricht. **Standardmäßig aus**: Die Technik richtet
-  erst den Dienst dafür ein ([Anleitung](docs/betrieb/anhaenge.md#videos-im-chat-dienst-video)), dann schalten
-  Vereins-Admins „Videos“ unter Verwaltung › Module ein. Höchstdauer (bis 5 Minuten) und wie viele Videos der Server
-  gleichzeitig umwandelt, stehen unter Verwaltung › Standardwerte. Gemeldete Videos sind wie Bilder ausgeblendet, bis die
-  Moderation entscheidet; auch „erst nach Freigabe zeigen“ gilt für sie. In den Apps für Android und iOS öffnet das Abspielen
-  den Player des Geräts. Wer eine eigene Sync-Konfiguration nutzt, muss die geänderten Abfragen für Anhänge übernehmen.
-- **Bilder durchblättern:** Die Großansicht geht zum nächsten und vorigen Bild, mit Pfeilen, Wischen oder den Pfeiltasten.
-  Im Chat gehören alle Bilder der Unterhaltung dazu, auch ältere als 90 Tage; „Zur Nachricht springen“ führt zurück zur
-  Stelle im Chat. In Neuigkeiten und Terminen sind es deren Bilder.
 - **Plugins, `records.put`:** Mit einem `key` kann eine Seite nach einer unterbrochenen Verbindung noch einmal speichern, ohne dass ein
   zweiter Eintrag entsteht.
 - **Plugins ohne Testverein ausprobieren:** `python3 scripts/plugin.py serve <ordner>` zeigt die Seiten eines Plugins im Browser, in
   einem nachgebauten clubforge mit erfundenen Personen.
-- **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.
 
 ### Geändert
 - Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.
@@ -57,12 +46,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Sicherheit
 - **Beispiel `hallenbelegung.py`:** Der Empfänger für Knopfdrücke startet nur mit Geheimnis, begrenzt Größe und Wartezeit und erkennt
   Wiederholungen am unterschriebenen Inhalt. Wer ihn als Vorlage genommen hat, sollte das übernehmen.
-- **Anmeldewege:** Ein weiteres Konto verknüpfen geht nur noch mit einer Anmeldung, die höchstens 10 Minuten alt ist; die App
-  führt durch die neue Anmeldung. Nennt der Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der. Über jeden
-  verknüpften oder entfernten Anmeldeweg kommen eine Mail, die sich nicht abbestellen lässt, und ein Eintrag in der
-  Glocke. Das betrifft auch 0.8.0 und älter: Bitte den Server aktualisieren. In Apps bis 0.8.0 erscheint beim Verknüpfen
-  höchstens kurz ein Hinweis. Dort hilft es, die App zu aktualisieren oder sich ab- und mit dem Link per Mail wieder
-  anzumelden; eine neue Anmeldung beim Anbieter reicht dort oft nicht.
 - **Alle Sitzungen beenden** in der Verwaltung widerruft auch die Keys der Person für Programme
   und trennt ihre Assistenten. Die Rückfrage nennt ihre Zahl und die selbst verknüpften Anmeldewege; auf Wunsch werden
   die mit gelöst, sofern die Person danach noch hineinkommt. Der Kalender-Link bleibt gültig.
@@ -84,6 +67,31 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   selbst etwas schrieb. Die App gleicht jetzt beim Öffnen wieder ab, eine offene nach ein bis zwei Minuten. Noch nicht Gesendetes
   bleibt dabei erhalten.
 - Ändert ein Vereins-Admin die Einstellungen eines Plugins, nennt der Webhook `PluginSettingsChanged` jetzt das Plugin (`slug`).
+
+## [0.8.1] - 2026-12-25
+
+### Neu
+- **Chat: Videos** bis 30 Sekunden. Der Vereinsserver wandelt sie um, sodass jedes Gerät sie abspielt, und entfernt den
+  Aufnahmeort; bis dahin steht „Video wird umgewandelt“ an der Nachricht. **Standardmäßig aus**: Die Technik richtet
+  erst den Dienst dafür ein ([Anleitung](docs/betrieb/anhaenge.md#videos-im-chat-dienst-video)), dann schalten
+  Vereins-Admins „Videos“ unter Verwaltung › Module ein. Höchstdauer (bis 5 Minuten) und wie viele Videos der Server
+  gleichzeitig umwandelt, stehen unter Verwaltung › Standardwerte. Gemeldete Videos sind wie Bilder ausgeblendet, bis die
+  Moderation entscheidet; auch „erst nach Freigabe zeigen“ gilt für sie. In den Apps für Android und iOS öffnet das Abspielen
+  den Player des Geräts. Wer eine eigene Sync-Konfiguration nutzt, muss die geänderten Abfragen für Anhänge übernehmen.
+- **Bilder durchblättern:** Die Großansicht geht zum nächsten und vorigen Bild, mit Pfeilen, Wischen oder den Pfeiltasten.
+  Im Chat gehören alle Bilder der Unterhaltung dazu, auch ältere als 90 Tage; „Zur Nachricht springen“ führt zurück zur
+  Stelle im Chat. In Neuigkeiten und Terminen sind es deren Bilder.
+- **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.
+
+### Sicherheit
+- **Anmeldewege:** Ein weiteres Konto verknüpfen geht nur noch mit einer Anmeldung, die höchstens 10 Minuten alt ist; die App
+  führt durch die neue Anmeldung. Nennt der Anbieter den Zeitpunkt seiner letzten Anmeldung, zählt auch der. Über jeden
+  verknüpften oder entfernten Anmeldeweg kommen eine Mail, die sich nicht abbestellen lässt, und ein Eintrag in der
+  Glocke. Das betrifft auch 0.8.0 und älter: Bitte den Server aktualisieren. In Apps bis 0.8.0 erscheint beim Verknüpfen
+  höchstens kurz ein Hinweis. Dort hilft es, die App zu aktualisieren oder sich ab- und mit dem Link per Mail wieder
+  anzumelden; eine neue Anmeldung beim Anbieter reicht dort oft nicht.
+
+### Behoben
 - **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.
 
 ## [0.8.0] - 2026-12-24
@@ -1095,7 +1103,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.0...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.6.0...v0.6.1

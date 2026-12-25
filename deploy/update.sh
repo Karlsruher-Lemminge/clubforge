@@ -91,9 +91,26 @@ db_guard() {
 	[ "$downgrade$with_backup" = 00 ] || return 0
 	warn "Das Update hat die Datenbank verändert ($prev_alembic → $now_alembic), die alte Version startet damit nicht. Zwei Wege (in deploy/):"
 	warn "  ./update.sh --rollback --downgrade      Migrationen zurücknehmen, neuere Daten bleiben so weit wie möglich"
+	! loses_videos || warn "                                               (Videos im Chat werden dabei endgültig gelöscht)"
 	warn "  ./update.sh --rollback --with-backup    umschalten, danach $(restore_cmd)"
 	warn "                                               (alles seit dem Backup geht verloren)"
 	die "Rollback abgebrochen, nichts verändert"
+}
+
+# Vor 0063 (0.8.1) gibt es keine Videos: Das Zurücksetzen löscht sie, kurz danach räumt der Worker auch die Dateien ab.
+loses_videos() { [ -n "$prev_alembic" ] && [ -n "$now_alembic" ] && older "$prev_alembic" 0063 && ! older "$now_alembic" 0063; }
+
+warn_videos() {
+	local n
+	[ "$downgrade" = 1 ] && loses_videos || return 0
+	n="$(dc exec -T postgres psql -U postgres -d clubforge -Atc "SELECT count(*) FROM attachment WHERE kind = 'video'" 2>/dev/null </dev/null || true)"
+	case "$n" in
+	0) return 0 ;;
+	'' | *[!0-9]*) warn "Falls es Videos im Chat gibt: Der Rückweg löscht sie endgültig, auch im Objektspeicher." ;;
+	*) warn "Videos im Chat: $n. Der Rückweg löscht sie endgültig, auch im Objektspeicher." ;;
+	esac
+	warn "Ein späteres Update bringt sie nicht zurück, die Nachrichten selbst bleiben."
+	pause
 }
 
 # waits_for_backup: --with-backup gilt immer, außer die Datenbank steht sicher noch auf dem Stand der alten Version
@@ -291,6 +308,7 @@ if image_mode; then
 		now_alembic="$(alembic_now || true)"
 		log "Rollback auf $prev (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
 		db_guard
+		warn_videos
 		warn_web_sessions "$cur" "$prev"
 		pimg="$(image_for "$img" "$prev")"
 		docker image inspect "$pimg:$prev" >/dev/null 2>&1 || docker pull -q "$pimg:$prev" >/dev/null || die "Image $pimg:$prev nicht verfügbar"
@@ -386,6 +404,7 @@ if [ "$rollback" = 1 ]; then
 	now_alembic="$(alembic_now || true)"
 	log "Rollback auf $(git_ describe --tags --always "$prev_ref") (Datenbank vorher: ${prev_alembic:-?}, jetzt: ${now_alembic:-?})"
 	db_guard
+	warn_videos
 	cur="$(cat "$REPO_DIR/VERSION" 2>/dev/null || true)" prev="$(git_ show "$prev_ref:VERSION" 2>/dev/null || true)"
 	warn_web_sessions "$cur" "$prev"
 	db_downgrade
