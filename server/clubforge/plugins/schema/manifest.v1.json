@@ -208,6 +208,15 @@
           "description": "offline verfügbar; nur mit `read: [\"viewers\"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen",
           "title": "Sync",
           "type": "boolean"
+        },
+        "limits": {
+          "description": "Obergrenzen, die der Server einhält",
+          "items": {
+            "$ref": "#/$defs/Limit"
+          },
+          "maxItems": 10,
+          "title": "Limits",
+          "type": "array"
         }
       },
       "required": [
@@ -401,6 +410,131 @@
       "title": "FormField",
       "type": "object"
     },
+    "Limit": {
+      "additionalProperties": false,
+      "description": "Höchstens `max` Datensätze mit gleichen Werten in `by`. Der Server hält das auch ein, wenn mehrere gleichzeitig\nspeichern, und zählt mit, was die Person nicht lesen darf.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "within": {
+          "description": "je Besitzer (etwa je Termin) oder über die ganze Sammlung",
+          "enum": [
+            "owner",
+            "collection"
+          ],
+          "title": "Within",
+          "type": "string"
+        },
+        "by": {
+          "items": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "By",
+          "type": "array"
+        },
+        "author": {
+          "default": false,
+          "description": "zusätzlich je Person, die den Datensatz angelegt hat",
+          "title": "Author",
+          "type": "boolean"
+        },
+        "overlap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Overlap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max": {
+          "oneOf": [
+            {
+              "maximum": 50000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/LimitSetting"
+            },
+            {
+              "$ref": "#/$defs/LimitRecord"
+            }
+          ],
+          "title": "Max"
+        }
+      },
+      "required": [
+        "id",
+        "within",
+        "max"
+      ],
+      "title": "Limit",
+      "type": "object"
+    },
+    "LimitRecord": {
+      "additionalProperties": false,
+      "description": "Obergrenze aus einem Datensatz einer anderen Sammlung, etwa der Schicht mit ihrer Zahl der Plätze",
+      "properties": {
+        "collection": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Collection",
+          "type": "string"
+        },
+        "id": {
+          "description": "Feld in `by`, in dem die `id` jenes Datensatzes steht",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "field": {
+          "description": "Feld jenes Datensatzes mit der Zahl",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        }
+      },
+      "required": [
+        "collection",
+        "id",
+        "field"
+      ],
+      "title": "LimitRecord",
+      "type": "object"
+    },
+    "LimitSetting": {
+      "additionalProperties": false,
+      "description": "Obergrenze aus einer Einstellung vom Typ `number`; ohne Wert gilt `default`",
+      "properties": {
+        "setting": {
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "title": "Setting",
+          "type": "string"
+        },
+        "default": {
+          "type": "integer",
+          "maximum": 50000,
+          "minimum": 0,
+          "title": "Default"
+        }
+      },
+      "required": [
+        "setting",
+        "default"
+      ],
+      "title": "LimitSetting",
+      "type": "object"
+    },
     "LongText": {
       "additionalProperties": false,
       "description": "Längerer Text in einer Zeile, ohne Auszeichnung",
@@ -486,6 +620,30 @@
         "label"
       ],
       "title": "Option",
+      "type": "object"
+    },
+    "Overlap": {
+      "additionalProperties": false,
+      "description": "Zeitraum aus zwei Feldern mit `format` `date` (Endtag zählt mit) oder `date-time` (Ende zählt nicht mit)",
+      "properties": {
+        "from": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "title": "Overlap",
       "type": "object"
     },
     "Publisher": {

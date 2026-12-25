@@ -68,6 +68,7 @@
       <option value="rate_limited">rate_limited</option>
       <option value="unavailable">unavailable</option>
       <option value="rejected blocked_word">rejected: blocked_word</option>
+      <option value="rejected limit_reached">rejected: limit_reached</option>
       <option value="rejected muted">rejected: muted</option>
       <option value="rejected rules_not_accepted">rejected: rules_not_accepted</option>
     </select></label>
@@ -161,7 +162,7 @@ async function change(body, reload = false) {
 function makeContext() {
   const target = new URLSearchParams(location.search).get('ziel');
   const dark = $('dark').checked;
-  const all = { plugin: { id: state.plugin.id, version: state.plugin.version }, locale: $('en').checked ? 'en' : 'de', theme: { dark, colors: COLORS[dark ? 'dark' : 'light'] }, settings: state.settings };
+  const all = { plugin: { id: state.plugin.id, version: state.plugin.version }, locale: $('en').checked ? 'en' : 'de', theme: { dark, colors: COLORS[dark ? 'dark' : 'light'] }, settings: Object.fromEntries(state.fields.filter((f) => f.page && f.key in state.settings).map((f) => [f.key, state.settings[f.key]])) };
   if (state.identity === 'none') return all;
   return { ...all, page: $('page').value, ...(target && /^[A-Za-z0-9_-]{1,100}$/.test(target) ? { target } : {}) };
 }

@@ -114,6 +114,8 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 { "data": { "stand": 13 }, "version": 1 }
 ```
 
+**Grenzen:** Hat die Sammlung [`limits`](sammlungen.md#grenzen), gelten sie auch für den Dienst, außer Regeln mit `author: true`. Ist nichts mehr frei, kommt `409 limit_reached` mit der `id` der Regel in `limit`. Wiederholen hilft erst, wenn etwas gelöscht wurde.
+
 **Personen in Datensätzen:** Statt einer Person ohne Zustimmung steht `null`. Schickst du dieses `null` in einem [Personenfeld](sammlungen.md#schema) zurück, bleibt die Person gespeichert; leer wird das Feld, wenn du es weglässt.
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 

@@ -364,6 +364,7 @@ Besondere Fehler:
 | `quota_exceeded` | [Speichergrenze](grenzwerte.md) erreicht |
 | `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): mit demselben `key` wiederholen |
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
+| `rejected`, `limit_reached` | eine [Grenze](sammlungen.md#wenn-nichts-mehr-frei-ist) der Sammlung ist erreicht; `details.limit` nennt sie |
 | `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung oder ohne Leserecht: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
 | `rejected`, `limited_to_groups` | Plugin nur für Gruppen freigegeben und die Sammlung hat `owner: club`: [niemand darf schreiben](../konzepte.md#beschränkung-auf-gruppen). Ältere clubforge melden `forbidden` |

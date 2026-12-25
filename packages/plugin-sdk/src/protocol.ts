@@ -236,6 +236,7 @@ export const METHODS = {
   // `offline` oder `timeout` wiederholt; ohne ihre Zustimmung nur, solange die Seite offen bleibt. `rejected` mit
   // `record_key_used`: mit anderem Inhalt schon benutzt. Ältere clubforge kennen `key` nicht und melden `invalid_params`
   // `limited_to_groups`: Das Plugin ist nur für Gruppen freigegeben, am Verein schreibt dann niemand; ältere melden `forbidden`
+  // `rejected` mit `limit_reached`: Eine Grenze der Sammlung (`limits`) ist erreicht, `details.limit` nennt ihre `id`
   'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, key: s.string(64, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }), version: s.integer(1, 2_147_483_647) }), record),
   'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
   'events.list': method(s.object({ from: iso, to: iso }, { cursor }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {

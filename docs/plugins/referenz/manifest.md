@@ -117,6 +117,7 @@ Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu 
 | `read` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer liest |
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
+| `limits` | nein | Liste aus [Limit](sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
 <!-- Ende erzeugt -->
 
 ## Seiten

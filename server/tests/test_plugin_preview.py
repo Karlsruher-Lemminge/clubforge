@@ -4,6 +4,7 @@ Datenbank scripts/test-plugin-serve.py."""
 
 import importlib.util
 import json
+import random
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,6 +14,7 @@ from sqlalchemy import text
 from clubforge.ids import uuid7
 
 from .conftest import PERSONAS
+from .test_plugin_limits import COLLECTIONS as LIMITED
 from .test_plugin_records import FORM, call, person, revoke
 from .test_plugin_records_db import coll, consent, manifest
 from .test_plugins_registry import ADA, MIA, OLE, SCHWIMMEN, TOM, _clean, insert, slug  # noqa: F401
@@ -68,20 +70,20 @@ class Both:
             elif not before:
                 sent.discard(content)
             if r.status_code == 409 and r.json()["code"] == "record_id_taken" and others:
-                return "rejected", "record_key_used"
+                return "rejected", ("record_key_used", None)
         else:
             r = call(self.client, WHO[who], "GET" if method == "records.get" else "DELETE", self.slug, path,
                      params={"version": p["version"]} if "version" in p else {})
         if r.status_code < 300:
             return "ok", r.json()
         code = self.table[r.status_code, r.json()["code"]]
-        return code, r.json()["code"] if code == "rejected" else None
+        return code, (r.json()["code"], r.json().get("limit")) if code == "rejected" else None
 
     def local(self, who: str, method: str, p: dict, page: str) -> tuple:
         try:
             return "ok", self.club.call(who, method, p, "http://127.0.0.1:1", page)
         except self.fail as e:
-            return e.code, (e.details or {}).get("problem")
+            return e.code, (e.details["problem"], e.details.get("limit")) if e.code == "rejected" else None
 
     def __call__(self, who: str, method: str, p: dict, rec: tuple | None = None, page: str = ""):
         """`p` mit den Kennungen des Nachbaus; `rec` ist ein Datensatz aus `records`"""
@@ -115,7 +117,10 @@ class Both:
 @pytest.fixture(params=[False, True], ids=["ganzer Verein", "eine Gruppe"])
 def both(request, client, owner, slug, tmp_path):  # noqa: F811
     name = request.node.callspec.params.get("name", "club-offen")
-    doc = manifest(slug, {name: coll(*KINDS[name])}, blocks=[{**FORM, "id": "f", "collection": name}])
+    if name == "grenzen":
+        doc = manifest(slug, LIMITED, settings=[{"key": "anzahl", "type": "number", "label": {"de": "Anzahl"}}])
+    else:
+        doc = manifest(slug, {name: coll(*KINDS[name])}, blocks=[{**FORM, "id": "f", "collection": name}])
     pid, _ = insert(owner, doc, [], roles=(("kasse", None, TOM),), groups=(SCHWIMMEN,) if request.param else ())
     tool, nachbau = module("plugin"), module("plugin_serve")
     (tmp_path / tool.FILENAME).write_text(json.dumps(doc), encoding="utf-8")
@@ -231,6 +236,42 @@ def test_key_wie_die_api(both, name):
     del b.records[6]
     b("mia", "records.put", base)
     look(b, name)
+
+
+@pytest.mark.parametrize("name", ["grenzen"])
+def test_grenzen_wie_die_api(both, name):
+    b, rng = both, random.Random(83)
+    if b.club.bound:
+        pytest.skip("am Verein geht mit Beschränkung nichts")
+
+    def put(who, collection, data, rec=None):
+        b(who, "records.put", {"collection": collection, "owner": {"type": "club"}, "data": data}, rec)
+
+    put("ole", "helfer", {"schicht": str(uuid4())})  # ohne Zustimmung
+    for who in WHO:
+        agree(b, who, True)
+    for places in (1, 2):
+        put("ada", "schicht", {"name": "Grill", "plaetze": places})
+        shift = b.records[-1][2]
+        b.ids[shift] = b.records[-1][1]
+        for who in ("mia", "mia", "ole", "tom"):
+            put(who, "helfer", {"schicht": shift})
+    for _ in range(250):
+        who, kind = rng.choice(list(WHO)), rng.choice(["boot", "zelt", "platz", "start", "liste"])
+        a, z = rng.randint(1, 9), rng.randint(1, 9)
+        times = [rng.choice([f"2027-05-01T{h + 10}:00:00Z", f"2027-05-01T{h + 12}:00+02:00"]) for h in (a, z)]
+        data = {"boot": {"boot": rng.choice("ab"), "tag": f"2027-05-0{a}"},
+                "zelt": {"von": f"2027-05-0{a}", "bis": f"2027-05-0{z}"},
+                "platz": {"platz": rng.randint(1, 2), "von": times[0], "bis": times[1]},
+                "start": {"um": times[0]}, "liste": {"platz": a}}[kind]
+        old = [r for r in b.records if r[0] == kind]
+        rec = rng.choice(old) if old and rng.random() < 0.5 else None
+        if rec and rng.random() < 0.5:
+            b(who, "records.delete", {"collection": kind}, rec)
+            b.records = [r for r in b.records if r != rec or r[2] in {x["id"] for x in b.club.records}]
+        else:
+            put(who, kind, data, rec)
+    assert b.codes["ok"] > 50 and b.codes["rejected"] > 50, b.codes
 
 
 @pytest.mark.parametrize("name", ["club-offen", "geraet", "kasten"])

@@ -370,10 +370,10 @@ test('Rezept Abstimmung: eine Stimme je Person', async ({ browser }) => {
     await s.close();
   }
   const tom = await open(browser, 'tom', `${slug}/ergebnis`);
-  await expect(tom.frame.getByText('Gültige Stimmen: 2, ohne Kennung: 0')).toBeVisible({ timeout: 60_000 });
+  await expect(tom.frame.getByText('Gültige Stimmen: 2 von 2')).toBeVisible({ timeout: 60_000 });
   await expect(tom.frame.getByText('Person B: 2')).toBeVisible();
 
-  // Wer widerruft, dessen Stimme hat keine Kennung mehr
+  // Wer widerruft, dessen Stimme zählt weiter, nur ohne Kennung
   const mia = await openApp(browser, 'mia');
   await mia.page.goto('/profil');
   await mia.page.getByTestId('profile-plugins-open').click({ timeout: 60_000 });
@@ -381,7 +381,7 @@ test('Rezept Abstimmung: eine Stimme je Person', async ({ browser }) => {
   await mia.page.getByTestId(`my-plugin-${slug}-revoke-all-confirm`).click();
   await expect(mia.page.getByTestId(`my-plugin-${slug}-revoke-all-confirm`)).toHaveCount(0);
   await tom.page.reload();
-  await expect(tom.frame.getByText('Gültige Stimmen: 1, ohne Kennung: 1')).toBeVisible({ timeout: 60_000 });
+  await expect(tom.frame.getByText('Gültige Stimmen: 2 von 2')).toBeVisible({ timeout: 60_000 });
   for (const p of [tom.page, mia.page, ada.page]) await p.context().close();
 });
 
@@ -436,17 +436,15 @@ test('Rezept Buchen mit Belegung: Namen nur für die Rolle, Abbruch und Gleichze
   await book(ole.frame);
   await agree(ole.page);
   await expect(ole.frame.getByRole('alert')).toHaveText('An diesem Tag ist nichts mehr frei.');
-  // Im selben Moment: Ole sieht Mias Belegung erst, nachdem er selbst geschrieben hat, und tritt zurück
-  let wrote = false;
-  await ole.page.route(`${records}/belegung*`, async (r) => {
-    if (r.request().method() !== 'GET') wrote = true;
-    if (wrote) return r.fallback();
-    return r.fulfill({ json: { records: [], next_cursor: null } });
-  });
+  // Im selben Moment: Ole sieht noch „frei“, clubforge vergibt das Zelt trotzdem nicht zweimal
+  await ole.page.route(`${records}/belegung*`, (r) => r.fulfill({ json: { records: [], next_cursor: null } }));
+  await ole.page.reload();
+  await pick(ole.frame);
+  await free(ole.frame, 1);
   await book(ole.frame);
-  await expect(ole.frame.getByRole('alert')).toHaveText('Gerade war jemand schneller, an diesem Tag ist nichts mehr frei.');
-  expect(wrote).toBe(true);
+  await expect(ole.frame.getByRole('alert')).toHaveText('An diesem Tag ist nichts mehr frei.');
   await expect(ole.frame.getByRole('listitem')).toHaveCount(0);
+  await ole.page.unrouteAll();
   await ole.page.goto(`/erweiterung/${slug}/verwaltung`);
   await expect(ole.page.getByText(MISSING)).toBeVisible({ timeout: 60_000 });
 

@@ -34,6 +34,51 @@ def issues(data: dict) -> dict[str, str]:
 # ---------------------------------------------------------------- Manifest
 
 
+def _with_limits(*limits: dict) -> dict:
+    d = example("auslagen")
+    d["settings"] = [{"key": "anzahl", "type": "number", "label": {"de": "Anzahl"}},
+                     {"key": "name", "type": "text", "label": {"de": "Name"}}]
+    date, uuid = {"type": "string", "format": "date"}, {"type": "string", "format": "uuid"}
+    d["collections"] = {**d.get("collections", {}), "schichten": {
+        "schema": {"type": "object", "properties": {"plaetze": {"type": "integer"}, "frei": {"type": "integer"}},
+                   "required": ["plaetze"]}, "owner": "club", "read": ["viewers"], "write": ["author"]}, "helfer": {
+        "schema": {"type": "object", "properties": {
+            "schicht": uuid, "von": date, "bis": date, "um": {"type": "string", "format": "date-time"},
+            "notiz": {"type": "string"}, "leer": {"type": ["string", "null"]},
+            "liste": {"type": "array", "items": {"type": "string"}}},
+            "required": ["schicht", "von", "bis", "um", "leer", "liste"]},
+        "owner": "club", "read": ["author"], "write": ["author"], "limits": list(limits)}}
+    return d
+
+
+def test_grenzen_im_manifest():
+    base = {"id": "a", "within": "owner"}
+    shift = {"collection": "schichten", "id": "schicht", "field": "plaetze"}
+    period = {"from": "von", "to": "bis"}
+    good = [{**base, "max": 1}, {**base, "id": "b", "max": {"setting": "anzahl", "default": 0}, "author": True},
+            {**base, "id": "c", "by": ["schicht"], "max": shift, "overlap": period}]
+    m = parse_manifest(json.dumps(_with_limits(*good)).encode())
+    again = json.loads(m.model_dump_json(by_alias=True, exclude_none=True))["collections"]["helfer"]["limits"]
+    assert again[2]["overlap"] == period and again[2]["max"] == shift and again[0]["max"] == 1
+    at = "/collections/helfer/limits"
+    for bad, where in (
+            ({"max": 0}, "/0/max/number"), ({"max": 1.5}, "/0/max/number"), ({"max": True}, "/0/max/number"),
+            ({"max": {"setting": "anzahl"}}, "/0/max/setting/default"), ({}, "/0/max"),
+            ({"max": {"setting": "name", "default": 1}}, "/0/max/setting"),
+            ({"max": {"setting": "fehlt", "default": 1}}, "/0/max/setting"),
+            ({"max": 1, "by": ["notiz"]}, "/0/by/0"), ({"max": 1, "by": ["leer"]}, "/0/by/0"),
+            ({"max": 1, "by": ["liste"]}, "/0/by/0"), ({"max": 1, "by": ["fehlt"]}, "/0/by/0"),
+            ({"max": 1, "overlap": {"from": "von", "to": "um"}}, "/0/overlap"),
+            ({"max": 1, "overlap": {"from": "von", "to": "von"}}, "/0/overlap"),
+            ({"max": 1, "overlap": {"from": "schicht", "to": "leer"}}, "/0/overlap"),
+            ({"max": shift}, "/0/max/id"), ({"by": ["um"], "max": {**shift, "id": "um"}}, "/0/max/id"),
+            ({"by": ["schicht"], "max": {**shift, "collection": "fehlt"}}, "/0/max/collection"),
+            ({"by": ["schicht"], "max": {**shift, "field": "frei"}}, "/0/max/field")):
+        assert list(issues(_with_limits({**base, **bad}))) == [at + where], bad
+    assert list(issues(_with_limits({"id": "a", "max": 1}))) == [f"{at}/0/within"]
+    assert list(issues(_with_limits({**base, "max": 1}, {**base, "max": 2}))) == [at]
+
+
 @pytest.mark.parametrize("name", EXAMPLES)
 def test_gueltige_manifeste(name):
     """Eingefroren mit Version 1: Diese Dateien bleiben für immer gültig (Entwurf § 9)."""

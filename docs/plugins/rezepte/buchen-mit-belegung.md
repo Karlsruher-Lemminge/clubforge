@@ -1,7 +1,7 @@
 # Buchen mit Belegung
 
 **Ergebnis:** Mitglieder buchen für einen Tag ein Vereinszelt. Alle sehen, wie viele noch frei sind. Wer gebucht hat, liest nur die Zeugwartin oder der Zeugwart. Dasselbe
-Muster passt für Vereinsbus, Bootsplätze oder Schlüssel.
+Muster passt für Vereinsbus, Bootsplätze oder Schlüssel. Mehr als vorhanden vergibt clubforge nie, auch wenn zwei im selben Moment buchen.
 
 `read` gilt immer für die **ganze** Sammlung, einzelne Felder verbergen geht nicht. Deshalb besteht jede Buchung aus zwei Datensätzen:
 
@@ -49,7 +49,10 @@ Datei `clubforge-plugin.json`:
       },
       "owner": "member",
       "read": ["author", "role:zeugwart"],
-      "write": ["author", "role:zeugwart"]
+      "write": ["author", "role:zeugwart"],
+      "limits": [
+        { "id": "ausgebucht", "within": "collection", "by": ["tag"], "max": { "setting": "anzahl", "default": 1 } }
+      ]
     },
     "belegung": {
       "schema": {
@@ -114,11 +117,12 @@ let bridge;
 let total; // so viele Zelte gibt es
 let manage; // Seite „Alle Buchungen“
 let taken = []; // Belegung, für alle lesbar
+let key = crypto.randomUUID(); // dieselbe Buchung noch einmal geschickt bleibt eine
 let bookings = null; // null: Die Person hat nicht zugestimmt, wir kennen ihre Buchungen nicht
 
 async function run(action) {
   say('');
-  form.querySelector('button').disabled = true; // ein Doppelklick wären zwei Buchungen
+  form.querySelector('button').disabled = true;
   try {
     await action();
   } catch (e) {
@@ -139,7 +143,7 @@ async function all(collection, filter = {}) {
   return records;
 }
 
-const add = (collection, type, data) => bridge.call('records.put', { collection, owner: { type }, data });
+const add = (collection, type, data, more = {}) => bridge.call('records.put', { collection, owner: { type }, data, ...more });
 
 async function remove(collection, id) {
   try {
@@ -179,7 +183,7 @@ async function tidy() {
   return changed;
 }
 
-const on = (tag) => taken.filter((t) => t.data.tag === tag).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+const on = (tag) => taken.filter((t) => t.data.tag === tag).length;
 
 async function cancel(id) {
   await remove('buchungen', id); // zuerst die maßgebliche, load() räumt die Belegung weg
@@ -189,21 +193,22 @@ async function cancel(id) {
 async function book() {
   const { tag, name } = Object.fromEntries(new FormData(form));
   await bridge.call('identity.token', {}); // fragt beim ersten Mal nach der Zustimmung
-  await load();
-  if (on(tag).length >= total) throw new Error('An diesem Tag ist nichts mehr frei.');
-  const booking = await add('buchungen', 'member', { tag, name });
+  let booking;
+  try {
+    booking = await add('buchungen', 'member', { tag, name }, { key });
+  } catch (e) {
+    if (e.details?.problem !== 'limit_reached') throw e;
+    await load();
+    throw new Error('An diesem Tag ist nichts mehr frei.');
+  }
   try {
     await add('belegung', 'club', { tag, buchung: booking.id });
   } catch (e) {
     await remove('buchungen', booking.id).catch(() => {}); // geht auch das nicht, holt load() die Belegung später nach
     throw e;
   }
+  key = crypto.randomUUID();
   await load();
-  // Zwei können im selben Moment das letzte Zelt buchen. Wer später kam, tritt zurück
-  if (on(tag).findIndex((t) => t.data.buchung === booking.id) >= total) {
-    await cancel(booking.id);
-    throw new Error('Gerade war jemand schneller, an diesem Tag ist nichts mehr frei.');
-  }
   await bridge.call('ui.toast', { text: 'Gebucht', kind: 'success' });
 }
 
@@ -211,7 +216,7 @@ const show = (tag) => new Date(`${tag}T12:00`).toLocaleDateString(document.docum
 
 function draw() {
   const tag = form.elements.tag.value;
-  $('frei').textContent = tag ? `Frei an diesem Tag: ${Math.max(0, total - on(tag).length)} von ${total}` : '';
+  $('frei').textContent = tag ? `Frei an diesem Tag: ${Math.max(0, total - on(tag))} von ${total}` : '';
   $('meine').hidden = bookings !== null;
   $('alt').hidden = !manage || !bookings.some((b) => b.data.tag < today);
   $('liste').replaceChildren(
@@ -229,7 +234,10 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   run(book);
 });
-form.elements.tag.addEventListener('input', draw);
+form.addEventListener('input', () => {
+  key = crypto.randomUUID(); // andere Angaben, andere Buchung
+  draw();
+});
 $('meine').onclick = () => run(async () => {
   await bridge.call('identity.token', {});
   await load();
@@ -254,6 +262,9 @@ run(async () => {
 
 ## So hängt es zusammen
 
+- **Die Grenze** steht im Manifest unter [`limits`](../referenz/sammlungen.md#grenzen): je `tag` höchstens so viele Buchungen, wie der Admin bei **Anzahl der Zelte** einträgt.
+  clubforge zählt die Buchungen selbst, auch die, die niemand außer der Person lesen darf. Die Seite muss nur `limit_reached` behandeln.
+- **Die Belegung ist nur Anzeige.** Stimmt sie einmal nicht, steht dort eine falsche Zahl, vergeben wird trotzdem richtig.
 - **Reihenfolge:** Beim Buchen erst die Buchung, dann die Belegung, beim Stornieren ebenso. Bricht es dazwischen ab, stimmt nur die Belegung nicht. `tidy()` bringt sie in
   Ordnung, sobald die Person oder der Zeugwart die Seite wieder öffnet.
 - **Warum die Belegung scheitern kann:** Schreibsperre und unbestätigte Verhaltensregeln prüft clubforge nur, wo andere mitlesen, also erst beim zweiten Schritt. Dann nimmt die
@@ -267,13 +278,13 @@ run(async () => {
 
 - **Keine gemeinsame Speicherung.** clubforge speichert jeden Datensatz für sich. Zwei zusammen, ganz oder gar nicht, geht nicht. Mehr dazu:
   [Was Sammlungen nicht können](../referenz/sammlungen.md#was-sammlungen-nicht-können).
-- **Doppelt nach einem Abbruch.** Meldet die Seite `offline` oder `timeout`, kann die Buchung trotzdem gespeichert sein. Erst neu laden, dann noch einmal buchen:
-  [Fehler behandeln](../referenz/bruecke.md#fehler-behandeln).
-- **Keine Obergrenze.** clubforge zählt nicht mit. Die Seite prüft vor und nach dem Buchen, trotzdem können in seltenen Fällen zwei Personen das letzte Zelt bekommen. Und wer sich
-  auskennt, kann an der Seite vorbei eine Belegung ohne Buchung eintragen.
+- **Die Anzeige lässt sich fälschen.** Wer sich auskennt, kann an der Seite vorbei eine Belegung ohne Buchung eintragen. Der Tag sieht dann voll aus, buchen lässt er sich
+  trotzdem.
 - **Die Belegung ist nicht anonym.** Alle, die sie lesen, bekommen in `author` die Kennung dazu. Die Seite zeigt sie nicht, wer nachsieht, erkennt aber, welche Belegungen von
   **derselben** Person sind. Weiß jemand von einer Buchung, wem sie gehört, kennt er auch die übrigen.
 - **Der Name ist nur getippt.** Mehr dazu unter [Namen anzeigen](namen-anzeigen.md).
 
-**Du brauchst einen eigenen [Dienst](../schnellstart/dienst.md),** wenn eine Doppelbuchung teuer wäre, wenn es um Geld geht oder wenn niemand Buchungen derselben Person verbinden darf.
-Er führt die Buchungen in seiner eigenen Datenbank, prüft die Grenze dort in einem Schritt und nennt der Seite nur Zahlen.
+**Für mehrere Tage** nimm zwei Felder `von` und `bis` und in der Regel [`overlap`](../referenz/sammlungen.md#zeiträume) statt `by`.
+
+**Du brauchst einen eigenen [Dienst](../schnellstart/dienst.md),** wenn es um Geld geht, wenn es eine Warteliste geben soll oder wenn niemand Buchungen derselben Person verbinden darf.
+Er führt die Buchungen in seiner eigenen Datenbank und nennt der Seite nur Zahlen.

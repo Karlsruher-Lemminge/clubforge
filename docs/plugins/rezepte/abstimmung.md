@@ -1,6 +1,6 @@
 # Abstimmung „Mitglied des Jahres“
 
-**Ergebnis:** Jede Person stimmt einmal ab und kann ihre Stimme ändern. Das Ergebnis sieht nur die Wahlleitung.
+**Ergebnis:** Jede Person hat genau eine Stimme und kann sie ändern. Das Ergebnis sieht nur die Wahlleitung.
 
 **Grundlage:** [Vorlage `web-app`](../../../plugins/vorlagen/web-app). Kopiere den Ordner und ersetze drei Dateien.
 
@@ -38,7 +38,10 @@ Datei `clubforge-plugin.json`:
       },
       "owner": "member",
       "read": ["author", "role:wahlleitung"],
-      "write": ["author"]
+      "write": ["author"],
+      "limits": [
+        { "id": "eine-stimme", "within": "collection", "author": true, "max": 1 }
+      ]
     }
   }
 }
@@ -93,14 +96,15 @@ async function vote() {
       ...names.map((wahl) => {
         const b = Object.assign(document.createElement('button'), { textContent: `Für ${wahl} stimmen`, disabled: mine?.data.wahl === wahl });
         b.onclick = async () => {
-          for (const x of $('liste').querySelectorAll('button')) x.disabled = true; // ein Doppelklick wären zwei Stimmen
+          for (const x of $('liste').querySelectorAll('button')) x.disabled = true;
           try {
             const change = mine ? { id: mine.id, version: mine.version } : {};
             mine = await bridge.call('records.put', { collection, owner: mine?.owner ?? { type: 'member' }, data: { wahl }, ...change });
             draw();
           } catch (e) {
             draw();
-            say(`Das hat nicht geklappt (${e.details?.problem ?? e.code}).`);
+            const problem = e.details?.problem ?? e.code;
+            say(problem === 'limit_reached' ? 'Du hast schon abgestimmt, vielleicht in einem anderen Fenster. Lade die Seite neu.' : `Das hat nicht geklappt (${problem}).`);
           }
         };
         return item('', b);
@@ -110,21 +114,16 @@ async function vote() {
   draw();
 }
 
-/** Zählt je Person nur die neueste Stimme. Wessen Kennung fehlt, der hat die Zustimmung zurückgezogen. */
+/** Jeder Datensatz ist eine Person: Dafür sorgt die Regel `eine-stimme` im Manifest. */
 async function count() {
-  const last = new Map();
-  let unknown = 0;
+  const votes = [];
   let cursor;
   do {
     const page = await bridge.call('records.list', { collection, limit: 200, ...(cursor ? { cursor } : {}) });
-    for (const r of page.records) {
-      if (r.author === null) unknown++;
-      else if (!last.has(r.author)) last.set(r.author, r.data.wahl); // neueste zuerst
-    }
+    votes.push(...page.records.map((r) => r.data.wahl));
     cursor = page.next_cursor;
   } while (cursor);
-  const votes = [...last.values()];
-  say(`Gültige Stimmen: ${votes.filter((v) => names.includes(v)).length}, ohne Kennung: ${unknown}`);
+  say(`Gültige Stimmen: ${votes.filter((v) => names.includes(v)).length} von ${votes.length}`);
   $('liste').replaceChildren(...names.map((n) => item(`${n}: ${votes.filter((v) => v === n).length}`)));
 }
 
@@ -160,8 +159,9 @@ Die Vorschläge trägst du nach der Freigabe ein: unter **Verwaltung › Plugins
 
 ## Was du wissen musst
 
-- **Eine Stimme je Person** entsteht beim Zählen: clubforge selbst verhindert nicht, dass jemand mit etwas Technikwissen mehrere
-  Datensätze anlegt. Gezählt wird je Kennung nur der neueste, mehr als eine Stimme bringt das also nicht.
+- **Eine Stimme je Person** hält clubforge ein: Die Regel `eine-stimme` unter [`limits`](../referenz/sammlungen.md#grenzen) lässt je Person nur einen Datensatz zu,
+  auch in zwei Fenstern oder an der Seite vorbei. Zieht jemand die Zustimmung zurück, zählt die Stimme weiter, nur ohne Kennung. Eine zweite entsteht auch nach neuer Zustimmung nicht.
+- **Ungültig** ist eine Stimme für einen Vorschlag, der nicht (mehr) in den Einstellungen steht.
 - **Geheim ist die Wahl nicht ganz.** Die Wahlleitung sieht Kennungen statt Namen. Kennt das Plugin über ein anderes Recht auch Namen
   (etwa `members:read`), lässt sich beides verbinden. Für eine Wahl nach Satzung ist das nichts.
 - **Eine Frist** setzt der Server nicht durch. Zum Ende schaltest du das Plugin nicht ab, sondern lädst eine neue Fassung hoch, in der

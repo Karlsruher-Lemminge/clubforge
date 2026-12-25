@@ -12,6 +12,7 @@ import ipaddress
 import json
 import re
 import unicodedata
+from collections.abc import Iterator
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
@@ -19,8 +20,10 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
+    Discriminator,
     Field,
     StringConstraints,
+    Tag,
     ValidationError,
     model_validator,
 )
@@ -166,6 +169,50 @@ class Role(_Strict):
 Owner = Literal["club", "rudel", "event", "occurrence", "member"]
 
 
+class LimitSetting(_Strict):
+    """Obergrenze aus einer Einstellung vom Typ `number`; ohne Wert gilt `default`"""
+
+    setting: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
+    default: int = Field(ge=0, le=50_000)
+
+
+class LimitRecord(_Strict):
+    """Obergrenze aus einem Datensatz einer anderen Sammlung, etwa der Schicht mit ihrer Zahl der Plätze"""
+
+    collection: Id
+    id: Field_ = Field(description="Feld in `by`, in dem die `id` jenes Datensatzes steht")
+    field: Field_ = Field(description="Feld jenes Datensatzes mit der Zahl")
+
+
+class Overlap(_Strict):
+    """Zeitraum aus zwei Feldern mit `format` `date` (Endtag zählt mit) oder `date-time` (Ende zählt nicht mit)"""
+
+    from_: Field_ = Field(alias="from")
+    to: Field_
+
+
+def _max_kind(v: Any) -> str:
+    """Nur eine der drei Formen prüfen, sonst nennt die Fehlerliste alle"""
+    if isinstance(v, LimitSetting) or (isinstance(v, dict) and "setting" in v):
+        return "setting"
+    return "collection" if isinstance(v, dict | LimitRecord) else "number"
+
+
+class Limit(_Strict):
+    """Höchstens `max` Datensätze mit gleichen Werten in `by`. Der Server hält das auch ein, wenn mehrere gleichzeitig
+    speichern, und zählt mit, was die Person nicht lesen darf."""
+
+    id: Id
+    within: Literal["owner", "collection"] = Field(
+        description="je Besitzer (etwa je Termin) oder über die ganze Sammlung")
+    by: Annotated[list[Field_], AfterValidator(_unique)] = Field(default_factory=list, max_length=5)
+    author: bool = Field(default=False, description="zusätzlich je Person, die den Datensatz angelegt hat")
+    overlap: Overlap | None = None
+    max: Annotated[Annotated[Annotated[int, Field(strict=True, ge=1, le=50_000)], Tag("number")]
+                   | Annotated[LimitSetting, Tag("setting")] | Annotated[LimitRecord, Tag("collection")],
+                   Discriminator(_max_kind)]
+
+
 class Collection(_Strict):
     """Datensätze des Plugins. `read` und `write` nennen, wer sie sieht und schreibt: `author`, `viewers` (wer den
     Besitzer sieht), `editors` (wer ihn bearbeiten darf), `role:<rolle>`, `plugin` (der Dienst)."""
@@ -177,6 +224,7 @@ class Collection(_Strict):
     sync: bool = Field(default=False, description=(
         "offline verfügbar; nur mit `read: [\"viewers\"]`. Von true auf false geht es nicht mehr, dafür eine neue "
         "Sammlung anlegen"))
+    limits: list[Limit] = Field(default_factory=list, max_length=10, description="Obergrenzen, die der Server einhält")
 
 
 # ---------------------------------------------------------------- Blöcke und Seiten
@@ -354,6 +402,42 @@ class Manifest(_Strict):
         return self
 
 
+def _single(c: Collection, field: str) -> dict | None:
+    """Schema eines Pflichtfelds der obersten Ebene mit genau einem Wert, nie null; sonst None. Ohne diese Bedingung
+    müsste eine Grenze entscheiden, was „fehlt“ bedeutet."""
+    fields, required = c.schema_.get("properties"), c.schema_.get("required")
+    sub = fields.get(field) if isinstance(fields, dict) else None
+    if not isinstance(sub, dict) or not isinstance(required, list) or field not in required:
+        return None
+    kind, nullable = split_type(sub)
+    return None if nullable or kind in (None, "object", "array") else sub
+
+
+def _limits(m: Manifest, c: Collection) -> Iterator[tuple[str, str]]:
+    """Fehler in `limits` als (Pfad, Meldung)"""
+    if len({x.id for x in c.limits}) != len(c.limits):
+        yield "", "Eine ID kommt mehrfach vor"
+    for i, x in enumerate(c.limits):
+        for j, f in enumerate(x.by):
+            if _single(c, f) is None:
+                yield f"/{i}/by/{j}", "Eine Grenze braucht ein Pflichtfeld mit einem einzelnen Wert"
+        if x.overlap is not None:
+            ends = [(_single(c, f) or {}).get("format") for f in (x.overlap.from_, x.overlap.to)]
+            if ends[0] != ends[1] or ends[0] not in ("date", "date-time") or x.overlap.from_ == x.overlap.to:
+                yield f"/{i}/overlap", "Ein Zeitraum braucht zwei Pflichtfelder, beide date oder beide date-time"
+        if isinstance(x.max, LimitSetting):
+            if not any(s.key == x.max.setting and s.type == "number" for s in m.settings):
+                yield f"/{i}/max/setting", "Eine Einstellung vom Typ number mit diesem Namen gibt es nicht"
+        elif isinstance(x.max, LimitRecord):
+            other = m.collections.get(x.max.collection)
+            if other is None:
+                yield f"/{i}/max/collection", "Diese Sammlung gibt es im Manifest nicht"
+            elif split_type(_single(other, x.max.field) or {})[0] != "integer":
+                yield f"/{i}/max/field", "Dort fehlt ein Pflichtfeld mit einer ganzen Zahl"
+            if x.max.id not in x.by or (_single(c, x.max.id) or {}).get("format") != "uuid":
+                yield f"/{i}/max/id", "Dieses Feld muss in by stehen und das Format uuid haben"
+
+
 def _cross(m: Manifest) -> list[Issue]:
     out: list[Issue] = []
 
@@ -446,6 +530,8 @@ def _cross(m: Manifest) -> list[Issue]:
                     bad(f"{path}/{part}/{i}", "plugin meint den Dienst, das Manifest nennt keinen")
         if c.sync and c.read != ["viewers"]:
             bad(f"{path}/read", "Offline verfügbar geht nur mit read: viewers")
+        for at, message in _limits(m, c):
+            bad(f"{path}/limits{at}", message)
 
     # Blöcke
     blocks = {b.id: b for b in m.blocks}

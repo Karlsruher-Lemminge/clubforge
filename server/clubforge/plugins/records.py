@@ -314,6 +314,50 @@ def _unknown_person() -> Problem:
     return Problem(422, "unknown_person", "Eine genannte Person gibt es nicht")
 
 
+# Python nimmt mehr Schreibweisen als Postgres (Wochendatum, ohne Trenner); was dort nicht lesbar ist, zählte nicht mit
+_INSTANT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,6})?)?(Z|[+-](0\d|1[0-4]):[0-5]\d)")
+
+
+def _limit_issues(c: Collection, data: dict, old: dict | None) -> list[Issue]:
+    """Was das Schema an Zeitfeldern einer Grenze nicht prüft. Unverändertes aus einer früheren Fassung bleibt."""
+    out, fields = [], c.schema_["properties"]
+    for x in c.limits:
+        ends = [] if x.overlap is None else [x.overlap.from_, x.overlap.to]
+        used = [f for f in [*x.by, *ends] if fields[f].get("format") in ("date", "date-time")]
+        if not used or (old is not None and all(old.get(f) == data[f] for f in used)):
+            continue
+        wrong = [f for f in used if fields[f]["format"] == "date-time" and not _INSTANT.fullmatch(data[f])]
+        out += [Issue(f"/{f}", "Der Zeitpunkt braucht die Form 2027-05-01T18:00:00Z") for f in wrong]
+        if ends and not wrong:
+            start, end = (datetime.fromisoformat(data[f]) for f in ends)
+            if end < start or (end == start and fields[ends[0]]["format"] == "date-time"):
+                out.append(Issue(f"/{ends[1]}", "Das Ende liegt vor dem Beginn"))
+    return list(dict.fromkeys(out))
+
+
+def _need_name_for_limits(conn: Connection, who: Who, c: Collection) -> None:
+    """Eine Grenze je Person sagte der Seite ohne Zustimmung, dass diese Person schon etwas angelegt hat. Deshalb immer,
+    nicht erst, wenn die Grenze erreicht ist."""
+    if any(x.author for x in c.limits) and _unnamed_page(conn, who):
+        raise _consent_required()
+
+
+def _check_limits(conn: Connection, who: Who, collection: str, id_: UUID, owner: Owner, author: UUID | None,
+                  data: dict, old: Record | None) -> None:
+    """`limits` der Sammlung, unter dem Lock aus `create` und `update` (Migration 0067). Die Antwort nennt nur die
+    Regel: Wer oder was den Platz belegt, darf die Person vielleicht nicht lesen."""
+    c = _collection(who, collection)
+    if not c.limits:
+        return
+    if issues := _limit_issues(c, data, old and old.data):
+        raise _invalid(issues)
+    broken = conn.execute(text("SELECT cf_plugin_limit(:p, :c, :i, :o, :a, CAST(:d AS jsonb), CAST(:old AS jsonb))"),
+                          {"p": who.plugin.id, "c": collection, "i": id_, "o": owner.id, "a": author, "d": _dump(data),
+                           "old": None if old is None else _dump(old.data)}).scalar_one()
+    if broken is not None:
+        raise Problem(409, "limit_reached", "Hier ist nichts mehr frei oder es gibt den Eintrag schon", limit=broken)
+
+
 def _quota(conn: Connection, who: Who, collection: str, owner: Owner, bytes_: int, old: Record | None) -> None:
     """Grenzen je Plugin und Person, unter dem Lock aus `create` und `update`. Kürzen geht immer."""
     from ..integrations import MAX_PER_OWNER, NS_MAX_BYTES, NS_MAX_ROWS  # importiert dieses Modul
@@ -477,9 +521,11 @@ def create(conn: Connection, who: Who, collection: str, owner: Owner, data: dict
         return r, False
     if not _may(conn, who, collection, "create", owner, who.member_id):
         raise _refused(conn, who, collection, owner)
+    _need_name_for_limits(conn, who, c)
     _check_conduct(conn, who, c, owner)
     size = _check(conn, who, collection, c, data, None)
     _check_words(conn, who, c, owner, data, None, from_form)
+    _check_limits(conn, who, collection, id, owner, who.member_id, data, None)
     _quota(conn, who, collection, owner, size, None)
     body = _dump(data)
     if c.sync:
@@ -520,9 +566,11 @@ def update(conn: Connection, who: Who, collection: str, id_: UUID, data: dict, *
         raise _no_write(conn, who, old.owner)
     if version is not None and version != old.version:
         raise _stale()
+    _need_name_for_limits(conn, who, c)
     _check_conduct(conn, who, c, old.owner)
     size = _check(conn, who, collection, c, data, old)
     _check_words(conn, who, c, old.owner, data, old, from_form)
+    _check_limits(conn, who, collection, id_, old.owner, old.author, data, old)
     _quota(conn, who, collection, old.owner, size, old)
     body = _dump(data)
     form = from_form and who.member_id == old.author  # nur die verfassende Person nennt sich selbst

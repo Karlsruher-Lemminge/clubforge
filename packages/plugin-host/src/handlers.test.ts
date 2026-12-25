@@ -320,6 +320,7 @@ describe('Fehler der API', () => {
     [409, 'record_id_taken', 'rejected'],
     [409, 'record_key_used', 'rejected'],
     [403, 'limited_to_groups', 'rejected'],
+    [409, 'limit_reached', 'rejected'],
     [422, 'blocked_word', 'rejected'],
     [403, 'muted', 'rejected'],
     [403, 'rules_not_accepted', 'rejected'],
@@ -331,6 +332,7 @@ describe('Fehler der API', () => {
 
   it('nennt bei rejected den Code und lässt Unerwartetes roh, damit das Plugin nur `internal` sieht', () => {
     expect((toBridgeError(problem(422, 'invalid_record')) as BridgeError).details).toEqual({ problem: 'invalid_record' });
+    expect((toBridgeError({ ...problem(409, 'limit_reached'), problem: { limit: 'schicht-voll', detail: 'geheim' } }) as BridgeError).details).toEqual({ problem: 'limit_reached', limit: 'schicht-voll' });
     expect(toBridgeError(problem(500))).not.toBeInstanceOf(BridgeError);
     expect(toBridgeError(new TypeError('x'))).toBeInstanceOf(TypeError);
   });

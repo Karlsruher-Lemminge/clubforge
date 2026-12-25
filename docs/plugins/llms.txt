@@ -23,7 +23,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 ## Rezepte
 
 - [Rezepte](rezepte/README.md): Kurze Lösungen für häufige Aufgaben.
-- [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md): Jede Person stimmt einmal ab und kann ihre Stimme ändern.
+- [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md): Jede Person hat genau eine Stimme und kann sie ändern.
 - [Der Dienst reagiert auf Zusagen](rezepte/auf-zusagen-reagieren.md): Sagt jemand zu oder ab, steht kurz danach im Termin, wie viele Plätze noch frei sind.
 - [Benachrichtigung senden](rezepte/benachrichtigung-senden.md): Mitglieder bekommen eine Mitteilung unter der Glocke und als Push, mit dem Namen des Plugins als Absender.
 - [Buchen mit Belegung](rezepte/buchen-mit-belegung.md): Mitglieder buchen für einen Tag ein Vereinszelt.

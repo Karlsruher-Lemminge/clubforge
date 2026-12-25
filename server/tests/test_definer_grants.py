@@ -121,6 +121,7 @@ API_MAY_EXECUTE = {
     "cf_plugin_may(uuid,text,text,text,uuid,uuid)", "cf_plugin_own_record(uuid,uuid)", "cf_plugin_owners(uuid,text)",
     "cf_plugin_roles(uuid)", "cf_plugin_service_owner(uuid,text,uuid)", "cf_plugin_unnamed(uuid)",
     "cf_plugin_subjects(uuid,uuid[],uuid[])", "cf_plugin_usage(uuid,boolean,text,text,uuid,uuid)",
+    "cf_plugin_limit(uuid,text,uuid,uuid,uuid,jsonb,jsonb)",
     # Freigabe (0055)
     "cf_may_use(text,uuid,uuid)",
     # Persönliche Keys (0057)

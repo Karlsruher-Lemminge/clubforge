@@ -681,6 +681,13 @@
       },
       {
         "status": 409,
+        "code": "limit_reached",
+        "texts": [
+          "Hier ist nichts mehr frei oder es gibt den Eintrag schon"
+        ]
+      },
+      {
+        "status": 409,
         "code": "no_subject",
         "texts": [
           "Für diese Person gibt es bei diesem Plugin keine Kennung"
@@ -847,6 +854,13 @@
         "texts": [
           "Dieses Dienstkonto gehört zu keinem Plugin",
           "Dieses Plugin gibt es nicht oder es ist abgeschaltet"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "limit_reached",
+        "texts": [
+          "Hier ist nichts mehr frei oder es gibt den Eintrag schon"
         ]
       },
       {

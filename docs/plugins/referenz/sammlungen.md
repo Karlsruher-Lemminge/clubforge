@@ -36,6 +36,7 @@ Seiten greifen über die [Brücke](bruecke.md#recordslist) zu, der Dienst über 
 | `read` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer liest |
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
+| `limits` | nein | Liste aus [Limit](sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
 <!-- Ende erzeugt -->
 
 ## Besitzer
@@ -87,14 +88,153 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 
 Ausgearbeitet: [Nur für bestimmte Vereinsrollen](../rezepte/nur-fuer-rollen.md), [Buchen mit Belegung](../rezepte/buchen-mit-belegung.md), [Namen anzeigen](../rezepte/namen-anzeigen.md).
 
+## Grenzen
+
+Mit `limits` hält der Server eine Obergrenze ein: zehn Plätze je Schicht, ein Boot nur einmal je Tag, eine Stimme je Person. Das gilt auch, wenn mehrere im selben Moment speichern, und braucht keinen eigenen Dienst.
+
+```json
+"collections": {
+  "schichten": {
+    "schema": {
+      "type": "object",
+      "required": ["name", "plaetze"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "plaetze": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "owner": "club",
+    "read": ["viewers"],
+    "write": ["role:leitung"]
+  },
+  "helfer": {
+    "schema": {
+      "type": "object",
+      "required": ["schicht"],
+      "properties": { "schicht": { "type": "string", "format": "uuid" } }
+    },
+    "owner": "club",
+    "read": ["author", "role:leitung"],
+    "write": ["author"],
+    "limits": [
+      {
+        "id": "einmal",
+        "within": "collection",
+        "by": ["schicht"],
+        "author": true,
+        "max": 1
+      },
+      {
+        "id": "schicht-voll",
+        "within": "collection",
+        "by": ["schicht"],
+        "max": { "collection": "schichten", "id": "schicht", "field": "plaetze" }
+      }
+    ]
+  }
+}
+```
+
+Jede Person trägt sich höchstens einmal je Schicht ein, und jede Schicht nimmt nur so viele auf, wie in ihrem Datensatz unter `plaetze` steht.
+
+<!-- erzeugt: manifest Limit -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name der Regel; die Seite bekommt ihn mit `limit_reached` |
+| `within` | ja | `owner` \| `collection` | `owner`: je Besitzer, etwa je Termin. `collection`: über die ganze Sammlung |
+| `by` | nein | Liste aus Text, 1 bis 60 Zeichen, höchstens 5 | Je gleichem Wert dieser Pflichtfelder wird für sich gezählt |
+| `author` | nein, sonst `false` | `true` \| `false` | `true`: zusätzlich je Person, die den Datensatz angelegt hat |
+| `overlap` | nein | [Overlap](sammlungen.md#zeiträume) | Nur zählen, was sich zeitlich überschneidet |
+| `max` | ja | Ganzzahl, 1 bis 50.000 oder [LimitSetting](sammlungen.md#einstellung-als-grenze) oder [LimitRecord](sammlungen.md#zahl-aus-einem-datensatz) | So viele Datensätze sind erlaubt: Zahl, Einstellung oder Feld eines anderen Datensatzes |
+<!-- Ende erzeugt -->
+
+Eine Sammlung hat höchstens zehn Regeln. Sie gelten alle; die Antwort nennt die erste verletzte in der Reihenfolge des Manifests.
+
+| Du willst | Regel |
+|---|---|
+| jedes Boot nur einmal je Tag | `"within": "collection", "by": ["boot", "tag"], "max": 1` |
+| eine Stimme je Person | `"within": "collection", "author": true, "max": 1` |
+| eine Anmeldung je Person und Termin | `"within": "owner", "author": true, "max": 1` mit `owner: "occurrence"` |
+| höchstens 20 Anmeldungen je Termin | `"within": "owner", "max": 20` mit `owner: "occurrence"` |
+| ein Platz nie doppelt zur selben Zeit | `"within": "collection", "by": ["platz"], "overlap": { "from": "von", "to": "bis" }, "max": 1` |
+
+### Einstellung als Grenze
+
+So legt der Admin die Zahl fest, etwa `"max": { "setting": "anzahl", "default": 1 }`. Nachkommastellen fallen weg.
+
+<!-- erzeugt: manifest LimitSetting -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `setting` | ja | Text, Muster `^[a-z][a-z0-9_]{0,39}$` | Einstellung vom Typ `number` |
+| `default` | ja | Ganzzahl, höchstens 50.000 | Gilt, solange der Admin nichts eingetragen hat |
+<!-- Ende erzeugt -->
+
+### Zahl aus einem Datensatz
+
+So hat jede Schicht ihre eigene Zahl. Gibt es den Datensatz nicht oder nicht mehr, ist dort kein Platz.
+
+<!-- erzeugt: manifest LimitRecord -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung, in der die Zahl steht |
+| `id` | ja | Text, 1 bis 60 Zeichen | Feld aus `by` mit der ID jenes Datensatzes, Format `uuid` |
+| `field` | ja | Text, 1 bis 60 Zeichen | Pflichtfeld jenes Datensatzes mit einer ganzen Zahl |
+<!-- Ende erzeugt -->
+
+Wer die andere Sammlung schreiben darf, legt die Grenze fest. Gib das Recht also nur denen, die es dürfen sollen.
+
+### Zeiträume
+
+Mit `overlap` zählt, wie viele Einträge höchstens **gleichzeitig** laufen.
+
+<!-- erzeugt: manifest Overlap -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `from` | ja | Text, 1 bis 60 Zeichen | Pflichtfeld mit dem Beginn, `date` oder `date-time` |
+| `to` | ja | Text, 1 bis 60 Zeichen | Pflichtfeld mit dem Ende, gleiches Format; bei `date` zählt der Endtag mit |
+<!-- Ende erzeugt -->
+
+- Mit `date` gehört der Endtag dazu: 1. bis 3. Mai und 3. bis 5. Mai überschneiden sich.
+- Mit `date-time` gehört das Ende nicht dazu: Auf 10 bis 11 Uhr darf 11 bis 12 Uhr folgen. Verlangt ist die Form `2027-05-01T18:00:00Z`, auch mit `+02:00` statt `Z`.
+- Liegt das Ende vor dem Beginn, kommt `invalid_record`.
+
+### Wenn nichts mehr frei ist
+
+Die Brücke meldet `rejected`, der Dienst bekommt `409`, beide mit `limit_reached` und der `id` der Regel:
+
+```js
+/** `schicht` ist die `id` der Schicht; das Ergebnis ist ein Satz für die Person */
+async function helfen(schicht) {
+  try {
+    await bridge.call('records.put', { collection: 'helfer', owner: { type: 'club' }, data: { schicht } });
+    return 'Du bist eingetragen.';
+  } catch (e) {
+    if (e.details?.problem !== 'limit_reached') throw e;
+    return e.details.limit === 'einmal' ? 'Du bist schon eingetragen.' : 'Diese Schicht ist voll.';
+  }
+}
+```
+
+Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfährt aber jede Person, die schreiben darf, auch ohne Leserecht. Enthält `by` ein Feld, das jemanden nennt, lässt sich so abfragen, ob es zu dieser Person einen Eintrag gibt.
+
+### Was du wissen musst
+
+- **Gezählt wird alles** in der Sammlung, auch was die Person nicht lesen darf und was der Dienst anlegt. Gelöschtes zählt nicht.
+- **Regeln gelten für alle**, auch für Rollen und den Dienst. Nur `author: true` betrifft den Dienst nicht, denn er ist keine Person.
+- **`author: true` braucht die Zustimmung** der Person. Ohne sie meldet Anlegen und Ändern immer `consent_required`; rufe vorher `identity.token` auf.
+- **Felder in `by`** und `overlap` müssen in `required` stehen und genau einen Wert haben, nie `null`. Texte vergleicht clubforge Zeichen für Zeichen: „Vierer“ und „vierer“ sind zwei Boote. Nimm ein `enum` oder eine ID.
+- **Ändern** prüft eine Regel nur, wenn sich ihre Felder ändern. `version` wirkt wie sonst.
+- **Neue oder strengere Regel:** Vorhandene Einträge bleiben, auch wenn sie sie schon verletzen. Neue kommen erst dazu, wenn wieder Platz ist.
+- **Wiederholen** mit demselben [`key`](bruecke.md#anlegen-ohne-doppel) meldet nie `limit_reached`, solange es den Eintrag gibt: Er kommt zurück, ohne Leserecht `record_id_taken`.
+- **Mit `sync: true`** gelten Grenzen auch, aber erst, wenn der Eintrag beim Server ankommt. Wer offline speichert, erfährt also später, dass nichts mehr frei war. Für knappe Plätze nimm `sync: false`.
+- **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` passend.
+
 ## Was Sammlungen nicht können
 
 - **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
-- **Doppeltes verhindern:** clubforge kennt keine eindeutigen Felder. „Eine Antwort je Person“ muss die Seite selbst einhalten: erst mit `mine: true` lesen, dann ändern statt anlegen.
-- **Plätze begrenzen:** Eine Obergrenze wie „höchstens 20 Anmeldungen“ gibt es nicht. Zwei Personen können gleichzeitig den letzten Platz nehmen. Wie du damit umgehst: [Buchen mit Belegung](../rezepte/buchen-mit-belegung.md).
 - **Zählen und rechnen:** Summen, Filter nach Feldern und Sortierung macht die Seite, nachdem sie alle Seiten der Liste gelesen hat. Sie zählt dabei nur, was die Person lesen darf.
 
-`version` schützt nur davor, eine fremde Änderung am selben Datensatz zu überschreiben. Muss eine Regel sicher gelten, braucht es einen [Dienst](dienst.md), der als Einziger schreibt.
+`version` schützt nur davor, eine fremde Änderung am selben Datensatz zu überschreiben. Obergrenzen und Einmaligkeit hält clubforge mit [`limits`](#grenzen) ein. Muss eine andere Regel sicher gelten, etwa eine Frist oder eine Warteliste, braucht es einen [Dienst](dienst.md), der als Einziger schreibt.
 
 ## Schema
 
