@@ -1,0 +1,733 @@
+"""`scripts/plugin.py serve`: Plugin-Seiten im eigenen Browser ausprobieren, ohne clubforge. Nur Standardbibliothek.
+
+Hier läuft kein clubforge, sondern ein Nachbau mit erfundenen Personen, Gruppen und Terminen. Kopfzeilen und Werte des
+Rahmens sind die echten, Methoden und Parameter kommen aus docs/plugins/sdk/bridge.v1.json, das Schema der Sammlungen
+prüft dieselbe Logik wie der Server; ein Test bei clubforge vergleicht beides. Die Rechte sind nachgebaut. Endgültig
+zählt nur der Testverein.
+
+Alles liegt im Speicher und ist nach dem Beenden weg. Der Server hört nur auf 127.0.0.1."""
+
+from __future__ import annotations
+
+import base64
+import json
+import math
+import re
+import threading
+import time
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+UTC = timezone.utc  # noqa: UP017 – datetime.UTC gibt es erst ab Python 3.11
+HERE = Path(__file__).resolve().parent
+HOST_PAGE = HERE / "plugin_serve.html"
+BRIDGE = HERE.parent / "docs/plugins/sdk/bridge.v1.json"
+
+# Gleich wie auf dem Server, geprüft von test-plugin-serve.py bei clubforge
+HEADERS = {
+    "Content-Security-Policy": [
+        "sandbox allow-scripts allow-forms allow-downloads",
+        "default-src 'none'",
+        "script-src {package}",
+        "style-src {package} 'unsafe-inline'",
+        "img-src {package} data: blob:",
+        "font-src {package} data:",
+        "media-src {package} blob:",
+        "connect-src {package} {connect}",
+        "worker-src 'none'",
+        "form-action 'none'",
+        "base-uri 'none'",
+        "frame-ancestors {app}",
+    ],
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Access-Control-Allow-Origin": "*",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()",
+}
+FRAME = {"sandbox": "allow-scripts allow-forms allow-downloads", "referrerpolicy": "no-referrer", "allow": ""}
+MIME = {
+    "html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8",
+    "mjs": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8",
+    "json": "application/json; charset=utf-8", "map": "application/json; charset=utf-8",
+    "txt": "text/plain; charset=utf-8", "csv": "text/csv; charset=utf-8", "svg": "image/svg+xml", "png": "image/png",
+    "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "avif": "image/avif",
+    "ico": "image/x-icon", "woff": "font/woff", "woff2": "font/woff2", "ttf": "font/ttf", "otf": "font/otf",
+    "mp3": "audio/mpeg", "mp4": "video/mp4", "webm": "video/webm", "wasm": "application/wasm",
+    "pdf": "application/pdf",
+}
+
+# Ebenso Grenzen und Prüfung des Schemas
+MAX_TEXT, MAX_ITEMS, MAX_NUMBER, MAX_ISSUES = 10_000, 500, 2**53 - 1, 20
+SYNC_BYTES, ONLINE_BYTES = 16_384, 65_536
+
+
+def package_headers(origin: str, slug: str, version: str, hosts=()) -> dict[str, str]:
+    values = {"app": origin, "package": f"{origin}/plugins/{slug}/{version}/",
+              "connect": " ".join("https://" + h for h in sorted(hosts))}
+
+    def fill(v) -> str:
+        return "; ".join(re.sub(r"\{(\w+)\}", lambda m: values[m[1]], p).strip()
+                         for p in (v if isinstance(v, list) else [v]))
+
+    return {k: fill(v) for k, v in HEADERS.items()}
+
+
+# ---------------------------------------------------------------- Schema der Sammlungen
+
+
+def json_bytes(value) -> int | None:
+    try:
+        return len(json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode())
+    except (TypeError, ValueError, RecursionError):
+        return None
+
+
+def split_type(schema: dict) -> tuple:
+    t = schema.get("type", "string" if "enum" in schema else None)
+    if isinstance(t, list):
+        return next((x for x in t if x != "null"), None), "null" in t
+    return t, False
+
+
+def validate(schema: dict, value, max_bytes: int = ONLINE_BYTES) -> list[tuple[str, str]]:
+    """Fehler als (Pfad, Meldung), mit denselben Sätzen wie der Server"""
+    size = json_bytes(value)
+    if size is None:
+        return [("", "Der Datensatz ist kein gültiges JSON")]
+    if size > max_bytes:
+        return [("", "Der Datensatz ist zu groß")]
+    issues: list[tuple[str, str]] = []
+    _value(schema, value, "", issues)
+    return issues[:MAX_ISSUES]
+
+
+def _clean(s: str) -> bool:
+    return "\x00" not in s and not any("\ud800" <= c <= "\udfff" for c in s)
+
+
+def _format_ok(fmt: str, v: str) -> bool:
+    try:
+        if fmt == "date":
+            return date.fromisoformat(v).isoformat() == v
+        if fmt == "date-time":  # `Z` liest Python erst ab 3.11
+            return "T" in v and datetime.fromisoformat(re.sub("Z$", "+00:00", v)).tzinfo is not None
+        if fmt == "uuid":
+            return str(uuid.UUID(v)) == v.lower()
+        u = urlsplit(v)
+        return (u.scheme == "https" and bool(u.hostname) and not u.username and not u.password
+                and not any(c.isspace() for c in v))
+    except ValueError:
+        return False
+
+
+def _value(schema: dict, v, path: str, issues: list) -> None:
+    kind, nullable = split_type(schema)
+    if len(issues) >= MAX_ISSUES or (v is None and nullable):
+        return
+
+    def bad(message: str, at: str = "") -> None:
+        issues.append((path + at, message))
+
+    if kind == "string":
+        if not isinstance(v, str):
+            bad("Hier fehlt ein Text")
+        elif not _clean(v):
+            bad("Der Text enthält unzulässige Zeichen")
+        elif not schema.get("minLength", 0) <= len(v) <= schema.get("maxLength", MAX_TEXT):
+            bad("Der Text ist zu kurz oder zu lang")
+        elif "format" in schema and not _format_ok(schema["format"], v):
+            bad("Der Text hat nicht das verlangte Format")
+        elif "enum" in schema and v not in schema["enum"]:
+            bad("Der Wert steht nicht zur Auswahl")
+    elif kind in ("number", "integer"):
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or (isinstance(v, float) and not math.isfinite(v)):
+            bad("Hier fehlt eine Zahl")
+        elif kind == "integer" and v != int(v):
+            bad("Hier fehlt eine ganze Zahl")
+        elif not max(schema.get("minimum", -MAX_NUMBER), -MAX_NUMBER) <= v <= schema.get("maximum", MAX_NUMBER):
+            bad("Die Zahl liegt außerhalb des erlaubten Bereichs")
+        elif "enum" in schema and v not in schema["enum"]:
+            bad("Der Wert steht nicht zur Auswahl")
+    elif kind == "boolean":
+        if not isinstance(v, bool):
+            bad("Hier fehlt Ja oder Nein")
+    elif kind == "array":
+        if not isinstance(v, list):
+            bad("Hier fehlt eine Liste")
+        elif not schema.get("minItems", 0) <= len(v) <= schema.get("maxItems", MAX_ITEMS):
+            bad("Die Liste hat zu wenige oder zu viele Einträge")
+        else:
+            for i, x in enumerate(v):
+                _value(schema["items"], x, f"{path}/{i}", issues)
+    elif not isinstance(v, dict):
+        bad("Hier fehlt ein Objekt")
+    else:
+        fields = schema["properties"]
+        for name in schema.get("required", []):
+            if name not in v:
+                bad("Dieses Feld ist Pflicht", f"/{name}")
+        for name, x in v.items():
+            if name not in fields:
+                bad("Dieses Feld gibt es nicht", f"/{str(name)[:60]}")
+            else:
+                _value(fields[name], x, f"{path}/{name}", issues)
+
+
+def param_problem(schema: dict, v, path: str = "") -> str | None:
+    """Parameter einer Methode, wie `schemaProblem` im SDK"""
+    kind = schema.get("type")
+    if v is None:
+        return None if schema.get("nullable") else f"{path or '/'}: fehlt"
+    ok = {"string": isinstance(v, str), "object": isinstance(v, dict), "boolean": isinstance(v, bool),
+          "integer": isinstance(v, (int, float)) and not isinstance(v, bool) and v == int(v)}.get(kind, True)
+    if not ok:
+        return f"{path or '/'}: falscher Typ"
+    if kind == "string":
+        if "enum" in schema and v not in schema["enum"]:
+            return f"{path}: unbekannter Wert"
+        if not schema.get("minLength", 0) <= len(v) <= schema.get("maxLength", math.inf):
+            return f"{path}: Länge"
+        if "pattern" in schema and not re.fullmatch(schema["pattern"], v, re.ASCII):
+            return f"{path}: Form"
+    if kind == "integer" and not schema.get("minimum", -math.inf) <= v <= schema.get("maximum", math.inf):
+        return f"{path}: Bereich"
+    if kind == "object" and "properties" in schema:
+        for name in schema.get("required", []):
+            if name not in v:
+                return f"{path}/{name}: fehlt"
+        for name, x in v.items():
+            if name not in schema["properties"]:
+                return f"{path}/{name}: unbekanntes Feld"
+            if problem := param_problem(schema["properties"][name], x, f"{path}/{name}"):
+                return problem
+    return None
+
+
+# ---------------------------------------------------------------- Erfundener Verein
+
+
+class Fail(Exception):
+    """Fehler, wie ihn die Seite bekommt; `hint` steht nur im Protokoll des Nachbaus"""
+
+    def __init__(self, code: str, details: dict | None = None, hint: str = ""):
+        super().__init__(code)
+        self.code, self.details, self.hint = code, details, hint
+
+
+def rejected(problem: str, hint: str = "") -> Fail:
+    return Fail("rejected", {"problem": problem}, hint)
+
+
+def fixed(name: str) -> str:
+    """Gleiche ID bei jedem Start"""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"plugin-serve/{name}"))
+
+
+GROUPS = {fixed("laufen"): "Laufen", fixed("schwimmen"): "Schwimmen"}
+LAUFEN, SCHWIMMEN = GROUPS
+PEOPLE = {
+    "ada": {"name": "Ada Admin", "admin": True, "groups": {LAUFEN, SCHWIMMEN}, "leads": set()},
+    "mia": {"name": "Mia Beispiel", "admin": False, "groups": {LAUFEN}, "leads": {LAUFEN}},
+    "otto": {"name": "Otto Beispiel", "admin": False, "groups": {SCHWIMMEN}, "leads": set()},
+}
+
+
+def iso(t: datetime) -> str:
+    return t.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def sample_events() -> list[dict]:
+    """Um den Start herum, damit immer etwas bevorsteht"""
+    midnight = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def event(name: str, day: int, hour: int, hours: int, **more) -> dict:
+        start = midnight + timedelta(days=day, hours=hour)
+        return {"id": fixed(f"termin/{name}"), "event_id": fixed(f"serie/{name}"), "title": name,
+                "start_at": iso(start), "end_at": iso(start + timedelta(hours=hours)), "all_day": False,
+                "location": "Sporthalle", "cancelled_at": None, "cancel_reason": None, "rudel_ids": [],
+                "capacity": None, "going": 7, "maybe": 2, "waitlist": 0, **more}
+
+    return [
+        event("Letztes Training", -3, 18, 2),
+        event("Lauftreff", 1, 18, 1, rudel_ids=[LAUFEN], location="Stadtpark"),
+        event("Schwimmtraining", 2, 19, 2, rudel_ids=[SCHWIMMEN], location="Hallenbad", capacity=12, going=12,
+              waitlist=3),
+        event("Vereinsabend", 5, 19, 3, cancelled_at=iso(midnight), cancel_reason="Halle gesperrt"),
+        event("Sommerfest", 9, 0, 48, all_day=True, location=None),
+        event("Mitgliederversammlung", 20, 19, 2, capacity=80),
+    ]
+
+
+class Club:
+    def __init__(self, folder: Path, tool):
+        self.folder, self.tool, self.lock = folder.resolve(), tool, threading.RLock()
+        self.bridge = json.loads(BRIDGE.read_text(encoding="utf-8"))
+        self.methods = {m["name"]: m for m in self.bridge["methods"]}
+        self.events, self.records, self.log = sample_events(), [], []
+        self.consent = {p: False for p in PEOPLE}
+        self.optional: set[str] = set()
+        self.bound = False  # Beschränkung auf die Gruppe Laufen
+        self.fail: dict | None = None
+        self.settings: dict = {}
+        self.load()
+        self.roles = {p: {r["id"] for r in self.m.get("roles", [])} if p == "mia" else set() for p in PEOPLE}
+
+    def load(self) -> None:
+        """Bei jedem Neuladen: So wirkt eine Änderung am Manifest ohne Neustart, die Datensätze bleiben"""
+        path = self.folder / self.tool.FILENAME
+        if not path.is_file():
+            raise self.tool.Stop(self.tool.FAILED, f"{self.tool.FILENAME} fehlt in {self.folder}")
+        m, problems = self.tool.quick(path.read_bytes(), None)
+        if problems:
+            raise self.tool.Stop(self.tool.FAILED, *problems)
+        self.m = m
+
+    # -------------------------------------------------------- Personen
+
+    def subject(self, person: str) -> str:
+        return fixed(f"kennung/{self.m['id']}/{person}")
+
+    def known(self, subject: str) -> str | None:
+        """Ohne Zustimmung gilt eine Kennung als unbekannt"""
+        return next((p for p in PEOPLE if self.consent[p] and self.subject(p) == subject), None)
+
+    def shown(self, person: str | None) -> str | None:
+        return self.subject(person) if person and self.consent[person] else None
+
+    def plugin_roles(self, me: str) -> set[str]:
+        own = {r["id"] for r in self.m.get("roles", [])} & self.roles[me]
+        return own | {"club_admin"} if PEOPLE[me]["admin"] else own
+
+    def scopes(self) -> list[str]:
+        return [*self.m.get("scopes", []), *(s for s in self.m.get("optional_scopes", []) if s in self.optional)]
+
+    def pages(self, me: str) -> list[dict]:
+        placed = [s for s in self.m.get("slots", []) if s.get("page")]
+        roles = self.plugin_roles(me)
+        shown = {s["page"] for s in placed if s.get("visible_to") is None or roles & set(s["visible_to"])}
+        return [p for p in self.m.get("pages", []) if p["id"] in shown or p["id"] not in {s["page"] for s in placed}]
+
+    def hosts(self) -> set[str]:
+        hosts = set(self.m.get("connect_hosts", []))
+        if url := (self.m.get("service") or {}).get("url"):
+            hosts.add(urlsplit(url).hostname or "")
+        return {h for h in hosts if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)*", h)}
+
+    # -------------------------------------------------------- Rechte an Datensätzen
+
+    def target(self, kind: str, owner: str | None) -> dict | None:
+        key = {"event": "event_id", "occurrence": "id"}[kind]
+        return next((e for e in self.events if e[key] == owner), None)
+
+    def sees(self, me: str, groups: list[str]) -> bool:
+        return not groups or bool(PEOPLE[me]["groups"] & set(groups))
+
+    def sees_owner(self, me: str, kind: str, owner: str | None) -> bool:
+        if kind == "member" or not self.owner_ok(kind, owner, False):
+            return kind == "member" and owner == me
+        return self.sees(me, [owner] if kind == "rudel" else self.target(kind, owner)["rudel_ids"])
+
+    def owner_ok(self, kind: str, owner: str | None, bound: bool) -> bool:
+        bound = bound and self.bound
+        if kind == "club":
+            return owner is None and not bound
+        if kind == "member":
+            return owner in PEOPLE
+        if kind == "rudel":
+            return owner in GROUPS and (not bound or owner == LAUFEN)
+        t = self.target(kind, owner)
+        return t is not None and (not bound or not t["rudel_ids"] or LAUFEN in t["rudel_ids"])
+
+    def may(self, me: str, c: dict, right: str, owner: str | None, author: str | None) -> bool:
+        """`right`: read, write, create, delete. Personen und Autor:innen als Name aus PEOPLE"""
+        kind, rights = c["owner"], c["read" if right == "read" else "write"]
+        by_role = any(f"role:{r}" in rights for r in self.plugin_roles(me))
+        unnamed = not self.consent[me] and (owner == me or (right != "create" and (author == me or owner is None)))
+        if owner is None and kind != "club":
+            if unnamed and right == "read":
+                return by_role or "editors" in rights or ("viewers" in rights and kind != "member")
+            return by_role or bool({"author", "viewers", "editors"} & set(rights))
+        if not self.owner_ok(kind, owner, right in ("write", "create")):
+            return False
+        if right == "delete" and author == me and not unnamed:
+            return True
+        editor = False
+        if kind == "club":
+            viewer = True
+        elif kind == "member":
+            if right in ("write", "create") and self.bound and not by_role and LAUFEN not in PEOPLE[me]["groups"]:
+                return False
+            viewer = owner == me and not unnamed
+        else:
+            groups = [owner] if kind == "rudel" else self.target(kind, owner)["rudel_ids"]
+            viewer = self.sees(me, groups)
+            editor = "editors" in rights and (kind == "rudel" or viewer) and bool(
+                PEOPLE[me]["admin"] or PEOPLE[me]["leads"] & set(groups))
+        return (by_role or editor or ("viewers" in rights and viewer)
+                or ("author" in rights and author == me and not unnamed
+                    and (right == "read" or kind != "member" or viewer) and (right != "create" or viewer)))
+
+    # -------------------------------------------------------- Methoden
+
+    def collection(self, name: str) -> dict:
+        c = self.m.get("collections", {}).get(name)
+        if c is None:
+            raise Fail("not_found", hint=f"Sammlung {name} steht nicht im Manifest")
+        return c
+
+    def need_name(self, me: str, c: dict) -> None:
+        personal = "author" in c["read"] or (c["owner"] == "member" and "viewers" in c["read"])
+        if personal and not self.consent[me] and not self.may(me, c, "read", None, None):
+            raise Fail("consent_required")
+
+    def readable(self, me: str, name: str) -> list[dict]:
+        c = self.collection(name)
+        return [r for r in self.records if r["collection"] == name and self.may(me, c, "read", r["owner"], r["author"])]
+
+    def person_fields(self, name: str) -> set[str]:
+        forms = [b for b in self.m.get("blocks", []) if b.get("type") == "ui.form" and b.get("collection") == name]
+        return {f["field"] for b in forms for f in b.get("fields", []) if f.get("kind") == "member"}
+
+    def out(self, me: str, r: dict) -> dict:
+        c = self.collection(r["collection"])
+        owner = {"type": c["owner"]}
+        if c["owner"] != "club":
+            owner["id"] = self.shown(r["owner"]) if c["owner"] == "member" else r["owner"]
+        data = dict(r["data"])
+        for f in self.person_fields(r["collection"]) & set(data):
+            if person := self.by_subject(data[f]):
+                data[f] = self.shown(person)
+        author = r["author"] if r["author"] == me or not c.get("sync") else None
+        return {"id": r["id"], "collection": r["collection"], "owner": owner, "author": self.shown(author),
+                "mine": r["author"] == me if self.consent[me] else None, "data": data, "version": r["version"],
+                "created_at": r["created_at"], "updated_at": r["updated_at"]}
+
+    def by_subject(self, v) -> str | None:
+        return next((p for p in PEOPLE if self.subject(p) == v), None)
+
+    def owner(self, me: str, c: dict, o: dict) -> str | None:
+        if o["type"] == "member" and o.get("id") is None:
+            if not self.consent[me]:
+                raise Fail("consent_required")
+            person = me
+        elif o["type"] == "member":
+            person = self.known(o["id"])
+            if person is None:
+                raise rejected("invalid_owner", "Diese Kennung gibt es nicht, oder die Person hat nicht zugestimmt")
+        else:
+            person = o.get("id")
+        if o["type"] != c["owner"] or (o["type"] == "club") != (person is None):
+            raise rejected("invalid_owner", f"Die Sammlung verlangt owner.type = {c['owner']}")
+        return person
+
+    def records_list(self, me: str, p: dict) -> dict:
+        c = self.collection(p["collection"])
+        owner = self.owner(me, c, p["owner"]) if "owner" in p else None
+        if p.get("mine") and not self.consent[me]:
+            raise Fail("consent_required")
+        self.need_name(me, c)
+        rows = [r for r in self.readable(me, p["collection"]) if ("owner" not in p or r["owner"] == owner)
+                and (not p.get("mine") or r["author"] == me)]
+        rows.reverse()
+        start = 0
+        if "cursor" in p:
+            start = next((i + 1 for i, r in enumerate(rows) if r["id"] == p["cursor"]), -1)
+            if start < 0:
+                raise rejected("invalid_cursor")
+        limit = p.get("limit", 50)
+        page = rows[start:start + limit]
+        return {"records": [self.out(me, r) for r in page],
+                "next_cursor": page[-1]["id"] if start + limit < len(rows) else None}
+
+    def find(self, me: str, p: dict, own: bool) -> dict:
+        """`own`: auch Eigenes ohne Leserecht, für eine Seite ohne Zustimmung nicht"""
+        self.collection(p["collection"])
+        for r in self.records:
+            if r["id"] == p["id"] and r["collection"] == p["collection"] and (
+                    r in self.readable(me, p["collection"]) or (own and r["author"] == me and self.consent[me])):
+                return r
+        raise Fail("not_found")
+
+    def records_get(self, me: str, p: dict) -> dict:
+        self.need_name(me, self.collection(p["collection"]))
+        return self.out(me, self.find(me, p, False))
+
+    def records_put(self, me: str, p: dict) -> dict:
+        c, old = self.collection(p["collection"]), None
+        unnamed = p["owner"].get("id", "") is None
+        if "id" in p:
+            owner = None if unnamed else self.owner(me, c, p["owner"])
+            old = self.find(me, p, bool(c.get("sync")))
+            if not unnamed and owner != old["owner"]:
+                raise rejected("invalid_owner", "Der Besitzer lässt sich nicht ändern")
+            if not self.may(me, c, "write", old["owner"], old["author"]):
+                raise Fail("forbidden")
+            if p.get("version", old["version"]) != old["version"]:
+                raise Fail("conflict")
+        else:
+            if unnamed:
+                raise Fail("invalid_params", hint="owner.id ist null; „an mir selbst“ ist { type: 'member' } ohne id")
+            owner = self.owner(me, c, p["owner"])
+            if not self.may(me, c, "create", owner, me):
+                general = c["owner"] != "club" and self.may(me, c, "write", None, me)
+                if general and not self.sees_owner(me, c["owner"], owner):
+                    raise rejected("invalid_owner", "Diesen Besitzer gibt es nicht, oder die Person sieht ihn nicht")
+                raise Fail("forbidden")
+        data = dict(p["data"])
+        for f in self.person_fields(p["collection"]) & set(data):
+            if data[f] is None and old and self.by_subject(old["data"].get(f)) and self.out(me, old)["data"][f] is None:
+                data[f] = old["data"][f]  # die Person, die wir nicht nennen durften
+            elif isinstance(data[f], str) and (not old or old["data"].get(f) != data[f]) and not self.known(data[f]):
+                raise rejected("unknown_person", f"/{f}: Kennung unbekannt oder ohne Zustimmung")
+        if issues := validate(c["schema"], data, SYNC_BYTES if c.get("sync") else ONLINE_BYTES):
+            raise rejected("invalid_record", "; ".join(f"{path or '/'}: {why}" for path, why in issues))
+        now = iso(datetime.now(UTC))
+        if old:
+            old.update(data=data, version=old["version"] + 1, updated_at=now)
+            return self.out(me, old)
+        new = {"id": str(uuid.uuid4()), "collection": p["collection"], "owner": owner, "author": me, "data": data,
+               "version": 1, "created_at": now, "updated_at": now}
+        self.records.append(new)
+        return self.out(me, new)
+
+    def records_delete(self, me: str, p: dict) -> dict:
+        c, r = self.collection(p["collection"]), self.find(me, p, True)
+        if not self.may(me, c, "delete", r["owner"], r["author"]):
+            raise Fail("forbidden")
+        if p.get("version", r["version"]) != r["version"]:
+            raise Fail("conflict")
+        self.records.remove(r)
+        return {}
+
+    def events_list(self, me: str, p: dict) -> dict:
+        start, end = (datetime.fromisoformat(re.sub("Z$", "+00:00", p[k])) for k in ("from", "to"))
+        if not timedelta(0) < end - start <= timedelta(days=400):
+            raise rejected("invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
+        rows = [e for e in self.events if self.sees(me, e["rudel_ids"])
+                and start <= datetime.fromisoformat(e["start_at"].replace("Z", "+00:00")) < end]
+        return {"occurrences": sorted(rows, key=lambda e: (e["start_at"], e["id"])), "next_cursor": None}
+
+    def members_search(self, me: str, p: dict) -> dict:
+        if len(p["query"].strip()) < 2:
+            raise rejected("invalid_query", "Mindestens zwei Zeichen")
+        if not self.consent[me]:
+            raise Fail("consent_required")
+        found = [k for k, v in PEOPLE.items() if p["query"].strip().lower() in v["name"].lower()]
+        return {"members": [{"person": self.shown(k), "display_name": PEOPLE[k]["name"]}
+                            for k in found[:p.get("limit", 20)]]}
+
+    def token(self, me: str | None, origin: str) -> dict:
+        """Aufbau wie echt, aber ohne gültige Unterschrift: Ein Dienst muss es ablehnen"""
+        now, slug = time.time(), self.m["id"]
+        if me is None:
+            exp = int(now // 3600) * 3600 + 7200
+            claims: dict = {"aud": f"plugin-anonym:{slug}", "exp": exp}
+        else:
+            exp, scopes = int(now) + 300, self.scopes()
+            claims = {"iss": origin, "aud": f"plugin:{slug}", "sub": self.subject(me), "iat": round(now, 3), "exp": exp,
+                      "ver": self.m["version"]}
+            if "identity:name" in scopes:
+                claims["name"] = PEOPLE[me]["name"]
+            if "identity:roles" in scopes:
+                claims.update(roles=sorted(self.plugin_roles(me)), groups=sorted(PEOPLE[me]["groups"]))
+            if "members:read" in scopes:
+                claims["member_id"] = fixed(f"mitglied/{me}")
+        parts = (base64.urlsafe_b64encode(json.dumps(x).encode()).decode().rstrip("=")
+                 for x in ({"alg": "EdDSA", "kid": "nachbau", "typ": "JWT"}, claims))
+        return {"token": ".".join([*parts, "nachbau"]), "expires_at": iso(datetime.fromtimestamp(exp, UTC))}
+
+    def call(self, me: str, name: str, params: dict, origin: str) -> dict:
+        """Reihenfolge wie im Host: Methode, Identität, Parameter, Recht, dann erst die Sache selbst"""
+        method = self.methods.get(name)
+        if method is None:
+            raise Fail("unknown_method")
+        anonymous = self.m.get("identity") == "none"
+        if anonymous and method["identities"] == ["required"]:
+            raise Fail("identity_none")
+        if problem := param_problem(method["params"], params):
+            raise Fail("invalid_params", hint=problem)
+        scope = method["scope"] and method["scope"].replace("<command>", str(params.get("command")))
+        if scope and scope not in self.scopes():
+            raise Fail("missing_scope", {"scope": scope}, f"{scope} steht nicht im Manifest oder ist nicht erteilt")
+        if not method["identities"] or (name == "access.token" and not anonymous):
+            raise Fail("unavailable")
+        fail = self.fail if self.fail and self.fail["method"] in ("", name) else None
+        if fail:
+            self.fail = None
+            if not fail["saved"]:
+                raise Fail(fail["code"], {"problem": fail["problem"]} if fail["problem"] else None, "ausgelöst")
+        result = self.answer(me, name, params, origin)
+        if fail:
+            raise Fail(fail["code"], hint="ausgelöst; der Aufruf wurde trotzdem ausgeführt")
+        return result
+
+    def answer(self, me: str, name: str, p: dict, origin: str) -> dict:
+        if name == "identity.token":
+            if not self.consent[me]:
+                raise Fail("consent_required")
+            return self.token(me, origin)
+        if name == "access.token":
+            return self.token(None, origin)
+        if name == "groups.list":
+            return {"groups": [{"id": k, "name": v} for k, v in sorted(GROUPS.items(), key=lambda x: x[1])]}
+        run = getattr(self, name.replace(".", "_"), None)
+        return run(me, p) if run else {}  # ui.*: zeigt die Seite des Nachbaus selbst
+
+    # -------------------------------------------------------- Bedienung
+
+    def state(self) -> dict:
+        return {
+            "plugin": {"id": self.m["id"], "version": self.m["version"], "name": self.m["name"]["de"]},
+            "identity": self.m.get("identity", "required"), "frame": FRAME, "limits": self.bridge["limits"],
+            "people": [{"id": k, "name": v["name"], "consent": self.consent[k], "roles": sorted(self.roles[k]),
+                        "groups": [GROUPS[g] for g in sorted(v["groups"], key=GROUPS.get)],
+                        "pages": [{"id": p["id"], "title": p["title"]["de"], "kind": p["kind"], "path": p.get("path")}
+                                  for p in self.pages(k)]} for k, v in PEOPLE.items()],
+            "roles": [{"id": r["id"], "label": r["label"]["de"]} for r in self.m.get("roles", [])],
+            "optional": [{"scope": s, "granted": s in self.optional} for s in self.m.get("optional_scopes", [])],
+            "scopes": self.scopes(), "bound": self.bound, "fail": self.fail,
+            "fields": [{"key": s["key"], "type": s["type"], "label": s["label"]["de"],
+                        "options": [o["value"] for o in s.get("options") or []]}
+                       for s in self.m.get("settings", []) if s.get("page") and s["type"] != "secret"],
+            "settings": self.settings, "methods": [m for m, d in self.methods.items() if d["identities"]],
+            "records": len(self.records), "log": self.log[-50:],
+        }
+
+    def change(self, b: dict) -> None:
+        if b.get("person") in PEOPLE:
+            if "consent" in b:
+                self.consent[b["person"]] = bool(b["consent"])
+            if "roles" in b:
+                self.roles[b["person"]] = {str(r) for r in b["roles"]}
+        if "optional" in b:
+            self.optional = {str(s) for s in b["optional"]}
+        if "bound" in b:
+            self.bound = bool(b["bound"])
+        if "settings" in b:
+            self.settings = dict(b["settings"])
+        if "fail" in b:
+            f = b["fail"]
+            self.fail = f and {"code": str(f["code"]), "problem": f.get("problem") or "",
+                               "method": f.get("method") or "", "saved": bool(f.get("saved"))}
+        if b.get("clear"):
+            self.records.clear()
+
+    def note(self, me: str, method: str, code: str, hint: str) -> None:
+        self.log = [*self.log[-49:], {"person": PEOPLE[me]["name"], "method": method, "code": code, "hint": hint[:500]}]
+
+    def file(self, name: str) -> Path | None:
+        """Nur, was `pack` auch einpacken würde"""
+        parts = name.split("/")
+        if not re.fullmatch(r"[A-Za-z0-9._/-]+", name) or any(not x or self.tool.skipped(x) for x in parts):
+            return None
+        p = self.folder.joinpath(*parts)
+        return p if p.is_file() and p.resolve() == p else None
+
+
+# ---------------------------------------------------------------- HTTP
+
+
+def handler(club: Club, port: int):
+    origin = f"http://127.0.0.1:{port}"
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *_) -> None:
+            pass
+
+        def send(self, status: int, body: bytes, headers: dict[str, str]) -> None:
+            self.send_response(status)
+            for k, v in {**headers, "Content-Length": str(len(body))}.items():
+                self.send_header(k, v)
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+
+        def json(self, status: int, body: dict) -> None:
+            self.send(status, json.dumps(body, ensure_ascii=False).encode(),
+                      {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"})
+
+        def do_GET(self) -> None:
+            if self.headers.get("Host") != f"127.0.0.1:{port}":  # DNS-Rebinding
+                return self.send(302 if self.headers.get("Host") == f"localhost:{port}" else 421, b"",
+                                 {"Location": origin + "/"})
+            path = unquote(urlsplit(self.path).path)
+            if path.startswith("/plugins/"):
+                return self.package(path)
+            if path == "/" or path.startswith("/erweiterung/"):
+                return self.send(200, HOST_PAGE.read_bytes(), {
+                    "Content-Type": MIME["html"], "Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+            if path == "/_nachbau/stand":
+                if self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+                    return self.send(403, b"", {})
+                with club.lock:
+                    try:
+                        club.load()
+                    except club.tool.Stop as e:
+                        return self.json(200, {"error": " ".join(e.lines)})
+                    return self.json(200, club.state())
+            self.send(404, b"Nicht gefunden", {"Content-Type": MIME["txt"]})
+
+        do_HEAD = do_GET
+
+        def package(self, path: str) -> None:
+            with club.lock:
+                prefix = f"/plugins/{club.m['id']}/{club.m['version']}/"
+                headers = package_headers(origin, club.m["id"], club.m["version"], club.hosts())
+            found = club.file(path[len(prefix):]) if path.startswith(prefix) else None
+            if found is None or self.headers.get("Sec-Fetch-Dest") == "document":
+                return self.send(404, b"Nicht gefunden", {**headers, "Content-Type": MIME["txt"]})
+            ext = found.name.rpartition(".")[2].lower()
+            self.send(200, found.read_bytes(), {**headers, "Content-Type": MIME.get(ext, "application/octet-stream")})
+
+        def do_POST(self) -> None:
+            size = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(size) if 0 <= size <= 2_000_000 else b""
+            # Nur die eigene Seite: Der abgeschottete Rahmen schickt `Origin: null`, andere Webseiten ihre Adresse
+            if self.headers.get("Host") != f"127.0.0.1:{port}" or self.headers.get("Origin") != origin:
+                return self.send(403, b"", {"Connection": "close"})
+            try:
+                b = json.loads(raw)
+                with club.lock:
+                    if self.path == "/_nachbau/stand":
+                        club.change(b)
+                        return self.json(200, club.state())
+                    if self.path == "/_nachbau/aufruf" and b["person"] in PEOPLE:
+                        return self.json(200, self.bridge(b["person"], b["method"], b["params"]))
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                return self.json(400, {"error": f"{type(e).__name__}: {e}"})
+            self.send(404, b"", {})
+
+        def bridge(self, me: str, name: str, params: dict) -> dict:
+            try:
+                result = club.call(me, name, params, origin)
+            except Fail as e:
+                club.note(me, name, e.code, " ".join(filter(None, [(e.details or {}).get("problem"), e.hint])))
+                return {"ok": False, "error": {"code": e.code, **({"details": e.details} if e.details else {})}}
+            club.note(me, name, "ok", "")
+            return {"ok": True, "result": result}
+
+    return Handler
+
+
+def serve(folder: Path, port: int, tool) -> ThreadingHTTPServer:
+    """Fertiger Server; `serve_forever` ruft auf, wer ihn haben will"""
+    for needed in (HOST_PAGE, BRIDGE):
+        if not needed.is_file():
+            raise tool.Stop(tool.USAGE, f"{needed} fehlt. serve braucht den ganzen Ordner des Repos")
+    club = Club(folder, tool)
+    if not any(p.get("kind") == "app" for p in club.m.get("pages", [])):
+        raise tool.Stop(tool.FAILED, "Das Plugin hat keine Seite mit \"kind\": \"app\", hier gibt es nichts zu zeigen")
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", port), BaseHTTPRequestHandler)
+    except OSError as e:
+        raise tool.Stop(tool.USAGE, f"Port {port} geht nicht: {e.strerror}. Einen anderen nennt --port") from None
+    server.daemon_threads = True
+    server.RequestHandlerClass = handler(club, server.server_address[1])
+    return server

@@ -11,6 +11,7 @@ Pflege, Sicherheit und Datenschutz, sind die Autor:innen und der Verein, nicht c
 
 ```sh
 cp -R plugins/vorlagen/web-app ~/mein-plugin
+python3 scripts/plugin.py serve ~/mein-plugin          # im Browser ausprobieren, ohne clubforge
 python3 scripts/plugin.py pack ~/mein-plugin --quick
 ```
 
@@ -33,7 +34,7 @@ Ohne Docker oder Image endet sie mit Rückgabewert 3. Dann prüft erst der Serve
 | [`docs/plugins/sdk`](docs/plugins/README.md#das-sdk) | SDK als eine JavaScript-Datei, dazu Typen |
 | [`docs/api`](docs/api/integration.md) | Schnittstelle und Webhooks für Programme mit Dienstkonto |
 | [`plugins/vorlagen`](plugins/vorlagen/README.md) | drei kleine Plugins zum Kopieren |
-| `scripts/plugin.py` | prüft und packt, nur Python-Standardbibliothek |
+| `scripts/plugin.py` | prüft, packt und zeigt Seiten zum Ausprobieren (`plugin_serve.*`), nur Python-Standardbibliothek |
 
 Coding-Agenten beginnen mit [docs/plugins/AGENTS.md](docs/plugins/AGENTS.md); alles in einer Datei steht in [llms-full.txt](docs/plugins/llms-full.txt).
 

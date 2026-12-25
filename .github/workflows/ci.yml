@@ -49,6 +49,8 @@ jobs:
         run: python3 scripts/plugin-docs.py --check
       - name: Öffentliches Repo für Plugins lässt sich erzeugen und enthält nichts Privates
         run: python3 scripts/test-plugin-repo.py
+      - name: plugin.py serve verhält sich wie der Server
+        run: python3 scripts/test-plugin-serve.py
       # Ohne Datenbank, rund 30 s. Kommt der Job damit über eine Minute, gehört der Schritt nach server.yml
       - name: docs/api und docs/mcp passen zum Code
         run: |

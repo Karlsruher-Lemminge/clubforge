@@ -3,10 +3,13 @@
 
     scripts/plugin.py check <manifest.json | ordner | paket.zip>
     scripts/plugin.py pack  <ordner> [-o datei.zip]
+    scripts/plugin.py serve <ordner> [--port 8400]
 
 Zuerst kommt eine schnelle eigene Prüfung, danach der Prüfer des Servers im Image (`docker run`, ohne Netz). Nur er
 entscheidet wie beim Hochladen; `--quick` lässt ihn weg. Das Image lädst du einmal mit `docker pull`; welches, sagt das
 Skript. Ein anderes nennt CF_IMAGE. Liegt der Code von clubforge daneben, gilt dieser statt des Codes im Image.
+
+`serve` zeigt die Seiten des Plugins in einem nachgebauten clubforge (plugin_serve.py), nur auf diesem Rechner.
 
 Rückgabe: 0 in Ordnung, 1 Fehler gefunden, 2 falscher Aufruf, 3 die volle Prüfung lief nicht.
 
@@ -17,6 +20,7 @@ deren Ergebnis von der zlib abhinge."""
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import io
 import json
 import os
@@ -308,8 +312,35 @@ def pack(folder: Path, out: Path | None, fast: bool) -> None:
     print(f"Gepackt: {out} ({len(files)} Dateien, {len(raw)} Bytes)")
 
 
+def serve(folder: Path, port: int) -> None:
+    if not folder.is_dir():
+        raise Stop(USAGE, f"{folder} ist kein Ordner")
+    beside = Path(__file__).resolve().with_name("plugin_serve.py")
+    if not beside.is_file():
+        raise Stop(USAGE, f"{beside} fehlt. serve braucht den ganzen Ordner des Repos, nicht nur dieses Skript")
+    spec = importlib.util.spec_from_file_location("plugin_serve", beside)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    files, left = read_folder(folder)
+    note(left)
+    _, problems = quick(files[FILENAME], files)
+    if problems:
+        raise Stop(FAILED, *problems)
+    for h in hints(files):
+        print(f"Hinweis: {h}")
+    server = module.serve(folder, port, sys.modules[__name__])
+    print(f"Ausprobieren: http://127.0.0.1:{server.server_address[1]}/   Beenden mit Strg+C")
+    print("Das ist ein Nachbau. Rechte und Freigabe prüft erst dein Testverein, das Manifest erst check.", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        server.server_close()
+
+
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="plugin.py", description="clubforge-Plugin prüfen und packen",
+    p = argparse.ArgumentParser(prog="plugin.py", description="clubforge-Plugin prüfen, packen und ausprobieren",
                                 epilog="Rückgabe: 0 in Ordnung, 1 Fehler gefunden, 2 falscher Aufruf, 3 volle Prüfung "
                                        "lief nicht. CF_IMAGE nennt das Server-Image (Vorgabe "
                                        f"{default_image()}).")
@@ -319,12 +350,17 @@ def main(argv: list[str] | None = None) -> int:
     k = sub.add_parser("pack", help="Ordner prüfen und als ZIP packen")
     k.add_argument("target", type=Path)
     k.add_argument("-o", "--output", type=Path)
+    v = sub.add_parser("serve", help="Seiten im eigenen Browser ausprobieren, ohne clubforge")
+    v.add_argument("target", type=Path)
+    v.add_argument("--port", type=int, default=8400)
     for s in (c, k):
         s.add_argument("--quick", action="store_true", help="ohne den Prüfer des Servers")
     a = p.parse_args(argv)
     try:
         if a.command == "check":
             check(a.target, a.quick)
+        elif a.command == "serve":
+            serve(a.target, a.port)
         else:
             pack(a.target, a.output, a.quick)
     except Stop as e:

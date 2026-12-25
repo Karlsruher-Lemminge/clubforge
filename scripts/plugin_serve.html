@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plugin ausprobieren</title>
+<!-- Gehört zu scripts/plugin_serve.py: der nachgebaute Host. Links die Plugin-Seite, rechts die Bedienung -->
+<style>
+  :root { color-scheme: light; font: 15px/1.45 system-ui, sans-serif; color: #1c1c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 1fr 340px; }
+  header { grid-column: 1 / -1; padding: 8px 16px; background: #fff3c4; border-bottom: 1px solid #b58a00; }
+  main { position: relative; overflow: auto; background: #d8dade; }
+  #frame { height: 100%; margin: 0 auto; background: #fff; }
+  #frame.narrow { width: 375px; }
+  #frame iframe { border: 0; width: 100%; height: 100%; display: block; }
+  #ended { display: none; padding: 32px; text-align: center; background: #fff; }
+  aside { overflow: auto; padding: 12px 16px; border-left: 1px solid #b9bcc2; background: #f6f6f4; }
+  fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+  legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+  label { display: block; margin: 6px 0; }
+  select, input:not([type=checkbox]), button { font: inherit; min-height: 34px; max-width: 100%; }
+  small { color: #555; display: block; }
+  #log { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  #log li { padding: 4px 0; border-top: 1px solid #d5d7db; overflow-wrap: anywhere; }
+  #log .bad { color: #a3171f; }
+  #toast { position: absolute; left: 16px; right: 16px; bottom: 16px; max-width: 520px; margin: auto; padding: 12px; background: #fff; border: 1px solid #555; border-radius: 8px; }
+  dialog { max-width: 480px; border-radius: 8px; border: 1px solid #555; }
+  @media (max-width: 800px) { body { height: auto; grid-template: auto 80vh auto / 1fr; } aside { border-left: 0; } }
+</style>
+</head>
+<body>
+<header><strong>Nachbau, kein clubforge.</strong> Personen, Termine und Rechte sind erfunden, gespeichert wird nur im Arbeitsspeicher. Ob dein Plugin läuft, zeigt erst der Testverein.</header>
+<main>
+  <div id="frame"></div>
+  <div id="ended"><p></p><button type="button">Neu laden</button></div>
+  <div id="toast" role="status" hidden></div>
+</main>
+<aside>
+  <fieldset><legend>Ansicht</legend>
+    <label>Person <select id="person"></select></label><small id="who"></small>
+    <label>Seite <select id="page"></select></label>
+    <label><input type="checkbox" id="dark"> Dunkle Darstellung</label>
+    <label><input type="checkbox" id="narrow"> Schmal wie ein Handy (375 Pixel)</label>
+    <label><input type="checkbox" id="en"> Englisch</label>
+    <button type="button" id="reload">Seite neu laden</button>
+    <small>Lädt auch Manifest und Dateien neu.</small>
+  </fieldset>
+  <fieldset><legend>Diese Person</legend>
+    <label><input type="checkbox" id="consent"> hat zugestimmt, dass das Plugin sie kennt</label>
+    <div id="roles"></div>
+  </fieldset>
+  <fieldset><legend>Freigabe durch den Admin</legend>
+    <div id="optional"></div>
+    <label><input type="checkbox" id="bound"> Nur für die Gruppe Laufen statt im ganzen Verein</label>
+  </fieldset>
+  <fieldset id="settings"><legend>Einstellungen</legend></fieldset>
+  <fieldset><legend>Fehler beim nächsten Aufruf</legend>
+    <label>Fehler <select id="fail">
+      <option value="">keiner</option>
+      <option value="offline">offline, nichts gespeichert</option>
+      <option value="offline saved">offline, aber gespeichert</option>
+      <option value="timeout saved">timeout, aber gespeichert</option>
+      <option value="conflict">conflict</option>
+      <option value="forbidden">forbidden</option>
+      <option value="not_found">not_found</option>
+      <option value="quota_exceeded">quota_exceeded</option>
+      <option value="rate_limited">rate_limited</option>
+      <option value="unavailable">unavailable</option>
+      <option value="rejected blocked_word">rejected: blocked_word</option>
+      <option value="rejected muted">rejected: muted</option>
+      <option value="rejected rules_not_accepted">rejected: rules_not_accepted</option>
+    </select></label>
+    <label>bei <select id="method"></select></label>
+  </fieldset>
+  <fieldset><legend>Aufrufe</legend>
+    <p><span id="count"></span> <button type="button" id="clear">Alle löschen</button></p>
+    <ol id="log" reversed></ol>
+  </fieldset>
+</aside>
+<dialog id="ask"><h2></h2><p></p><button type="button" value="no">Nicht zustimmen</button> <button type="button" value="yes">Zustimmen</button></dialog>
+<script>
+const $ = (id) => document.getElementById(id);
+const COLORS = {
+  light: { bg: '#ffffff', surface: '#f4f5f7', text: '#1a1c20', muted: '#565b66', border: '#868c98', primary: '#1f4f8f', onPrimary: '#ffffff', danger: '#a3171f' },
+  dark: { bg: '#12161c', surface: '#1c222b', text: '#eceff3', muted: '#a9b2bd', border: '#6b7683', primary: '#8ab8f0', onPrimary: '#0d1a2b', danger: '#ff9a9a' },
+};
+let state, open = null, toastTimer, dialogOpen = false, tokenCall = null;
+const refused = new Set(); // ein Nein gilt bis zum Neuladen, je Person, auch auf anderen Seiten des Plugins
+
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const out = await r.json();
+  if (out.error && r.status === 400) throw new Error(out.error);
+  return out;
+}
+const who = () => state.people.find((p) => p.id === $('person').value) ?? state.people[1];
+const route = () => /^\/erweiterung\/([^/]+)\/([^/]+)\/?$/.exec(location.pathname);
+
+function el(tag, props = {}, ...children) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...children);
+  return e;
+}
+const fill = (select, options, value) => {
+  select.replaceChildren(...options.map(([v, text]) => el('option', { value: v, textContent: text })));
+  if (options.some(([v]) => v === value)) select.value = value;
+};
+const check = (text, checked, onchange) => el('label', {}, el('input', { type: 'checkbox', checked, onchange }), ` ${text}`);
+
+function draw() {
+  const me = who();
+  document.title = `${state.plugin.name} ausprobieren`;
+  fill($('person'), state.people.map((p) => [p.id, p.name]), me.id);
+  $('who').textContent = `${me.id === 'ada' ? 'Vereins-Admin, ' : ''}Gruppen: ${me.groups.join(', ')}${me.id === 'mia' ? ' (leitet Laufen)' : ''}`;
+  fill($('page'), me.pages.map((p) => [p.id, p.title]), route()?.[2]);
+  $('consent').checked = me.consent;
+  $('consent').disabled = state.identity === 'none';
+  $('roles').replaceChildren(...state.roles.map((r) => check(`Rolle „${r.label}“ (${r.id})`, me.roles.includes(r.id), (e) => {
+    const roles = e.target.checked ? [...who().roles, r.id] : who().roles.filter((x) => x !== r.id);
+    void change({ person: who().id, roles }, true);
+  })));
+  $('optional').replaceChildren(...state.optional.map((o) => check(`Freiwilliges Recht ${o.scope}`, o.granted, (e) => {
+    void change({ optional: state.optional.filter((x) => (x.scope === o.scope ? e.target.checked : x.granted)).map((x) => x.scope) }, true);
+  })));
+  $('bound').checked = state.bound;
+  $('fail').value = state.fail ? [state.fail.code, state.fail.problem, state.fail.saved ? 'saved' : ''].filter(Boolean).join(' ') : '';
+  $('count').textContent = `Datensätze: ${state.records}`;
+  $('log').replaceChildren(...[...state.log].reverse().map((x) => el('li', { className: x.code === 'ok' ? '' : 'bad', textContent: `${x.person}: ${x.method} → ${x.code}${x.hint ? ` (${x.hint})` : ''}` })));
+}
+
+function drawSettings() {
+  $('settings').hidden = !state.fields.length;
+  $('settings').replaceChildren($('settings').firstElementChild, ...state.fields.map((f) => {
+    const set = (value) => {
+      const settings = { ...state.settings };
+      if (value === '' || value === null) delete settings[f.key];
+      else settings[f.key] = value;
+      void change({ settings }).then(context);
+    };
+    const old = state.settings[f.key];
+    if (f.type === 'boolean') return check(f.label, old === true, (e) => set(e.target.checked));
+    if (f.type === 'select') {
+      const s = el('select', { onchange: (e) => set(e.target.value) });
+      fill(s, [['', '–'], ...f.options.map((o) => [o, o])], old);
+      return el('label', {}, `${f.label} `, s);
+    }
+    const number = f.type === 'number';
+    return el('label', {}, `${f.label} `, el('input', { type: number ? 'number' : 'text', value: old ?? '', onchange: (e) => set(number && e.target.value !== '' ? Number(e.target.value) : e.target.value) }));
+  }));
+}
+
+async function change(body, reload = false) {
+  state = await post('/_nachbau/stand', body);
+  draw();
+  if (reload) show();
+}
+
+// ---------------------------------------------------------------- Rahmen und Brücke
+
+function makeContext() {
+  const target = new URLSearchParams(location.search).get('ziel');
+  const dark = $('dark').checked;
+  const all = { plugin: { id: state.plugin.id, version: state.plugin.version }, locale: $('en').checked ? 'en' : 'de', theme: { dark, colors: COLORS[dark ? 'dark' : 'light'] }, settings: state.settings };
+  if (state.identity === 'none') return all;
+  return { ...all, page: $('page').value, ...(target && /^[A-Za-z0-9_-]{1,100}$/.test(target) ? { target } : {}) };
+}
+const context = () => open?.port?.postMessage({ v: 1, event: 'context.changed', data: makeContext() });
+
+function close(message) {
+  if (open) {
+    removeEventListener('message', open.listen);
+    open.port?.postMessage({ v: 1, closed: true });
+    open.port?.close();
+    const { frame } = open;
+    setTimeout(() => frame.remove());
+  }
+  open = null;
+  if ($('ask').open) $('ask').dispatchEvent(new Event('cancel'));
+  $('toast').hidden = true;
+  $('frame').style.display = message ? 'none' : '';
+  $('ended').style.display = message ? 'block' : 'none';
+  $('ended').firstElementChild.textContent = message ?? '';
+}
+
+function show() {
+  close();
+  const me = who();
+  const [, slug, id] = route() ?? [];
+  const page = slug === state.plugin.id ? me.pages.find((p) => p.id === id) : undefined;
+  if (!page) return close('Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.');
+  if (page.kind !== 'app') return close(`Seiten mit "kind": "${page.kind}" zeigt der Nachbau nicht.`);
+  const frame = document.createElement('iframe');
+  for (const [k, v] of Object.entries(state.frame)) frame.setAttribute(k, v);
+  frame.title = page.title;
+  frame.src = `/plugins/${state.plugin.id}/${state.plugin.version}/${page.path}`;
+  const it = { frame, port: null, nonce: null, loads: 0, recent: [], running: 0, listen: null };
+  const left = () => open === it && close('Das Plugin hat seine Seite verlassen und wurde deshalb geschlossen.');
+  it.listen = (e) => {
+    const d = e.data;
+    if (e.source !== frame.contentWindow || d?.clubforge !== 'plugin' || d.type !== 'hello') return;
+    if (it.nonce !== null) return d.nonce === it.nonce ? undefined : left();
+    if (!d.versions?.includes(1)) return close('Seite und Nachbau haben keine gemeinsame Version der Brücke.');
+    it.nonce = d.nonce;
+    const channel = new MessageChannel();
+    it.port = channel.port1;
+    it.port.onmessage = (m) => void request(it, m.data);
+    frame.contentWindow.postMessage({ clubforge: 'host', type: 'welcome', version: 1, plugin: { id: state.plugin.id, version: state.plugin.version } }, '*', [channel.port2]);
+  };
+  frame.addEventListener('load', () => ++it.loads > 1 && left());
+  addEventListener('message', it.listen);
+  open = it;
+  $('frame').append(frame);
+}
+
+const bad = (code, details) => ({ ok: false, error: { code, ...(details ? { details } : {}) } });
+
+async function request(it, m) {
+  if (m?.v !== 1 || !Number.isSafeInteger(m.id)) return;
+  const { MAX_CALLS, MAX_IN_FLIGHT, CALL_WINDOW_MS } = state.limits;
+  it.recent = it.recent.filter((t) => t > Date.now() - CALL_WINDOW_MS);
+  let answer;
+  if (it.recent.length >= MAX_CALLS || it.running >= MAX_IN_FLIGHT) answer = bad('rate_limited');
+  else {
+    it.recent.push(Date.now());
+    it.running++;
+    answer = await run(it, m.method, m.params).catch((e) => (console.error(e), bad(e instanceof TypeError ? 'offline' : 'internal')));
+    it.running--;
+  }
+  const { code } = answer.error ?? {};
+  if (open === it) it.port.postMessage({ v: 1, id: m.id, ok: answer.ok, ...(answer.ok ? { result: answer.result } : { error: { message: code, ...answer.error } }) });
+  state = await (await fetch('/_nachbau/stand')).json();
+  if (!state.error) draw();
+}
+
+const server = (method, params) => post('/_nachbau/aufruf', { person: who().id, method, params });
+
+async function run(it, method, params) {
+  if (method === 'identity.token') return (tokenCall ??= token().finally(() => (tokenCall = null)));
+  const a = await server(method, params);
+  if (!a.ok) return a.error.code === 'consent_required' && refused.has(`consent ${who().id}`) ? bad('consent_denied') : a;
+  if (method === 'context.get') return { ok: true, result: makeContext() };
+  if (method === 'ui.toast') toast(params);
+  if (method === 'ui.navigate') setTimeout(() => navigate(params.path));
+  if (method === 'ui.openExternal') return external(params.url);
+  return a;
+}
+
+async function token() {
+  const person = who().id;
+  const a = await server('identity.token', {});
+  if (a.ok || a.error.code !== 'consent_required') return a;
+  if (refused.has(`consent ${person}`)) return bad('consent_denied');
+  const extra = [['identity:name', 'deinen Namen'], ['identity:roles', 'deine Rollen und Gruppen'], ['members:read', 'Namen von Mitgliedern']].filter(([s]) => state.scopes.includes(s)).map(([, t]) => t);
+  const yes = await question(`Darf „${state.plugin.name}“ dich wiedererkennen?`, `Das Plugin erfährt eine Kennung${extra.length ? `, dazu ${extra.join(', ')}` : ''}.`, 'Zustimmen');
+  if (yes === null) return bad('busy');
+  if (!yes) return refused.add(`consent ${person}`), bad('consent_denied');
+  await change({ person, consent: true });
+  return server('identity.token', {});
+}
+
+async function external(url) {
+  if (new URL(url).hostname === location.hostname) return bad('invalid_params');
+  const key = `link ${who().id}`;
+  if (refused.has(key)) return bad('cancelled');
+  const yes = await question('Diese Adresse öffnen?', url, 'Öffnen');
+  if (yes === null) return bad('busy');
+  if (!yes) return refused.add(key), bad('cancelled');
+  window.open(url, '_blank', 'noopener');
+  return { ok: true, result: {} };
+}
+
+/** true, false oder null, wenn schon ein Dialog offen ist */
+function question(title, text, yes) {
+  if (dialogOpen) return Promise.resolve(null);
+  dialogOpen = true;
+  const d = $('ask');
+  const [h, p, no, ok] = d.children;
+  h.textContent = title;
+  p.textContent = text;
+  ok.textContent = yes;
+  no.textContent = yes === 'Zustimmen' ? 'Nicht zustimmen' : 'Abbrechen';
+  d.showModal();
+  return new Promise((resolve) => {
+    const done = (v) => () => (d.close(), (dialogOpen = false), resolve(v));
+    no.onclick = d.oncancel = done(false);
+    ok.onclick = done(true);
+  });
+}
+
+function toast({ text, kind = 'info' }) {
+  clearTimeout(toastTimer);
+  $('toast').textContent = `${state.plugin.name}: ${text}`;
+  $('toast').style.color = kind === 'error' ? '#a3171f' : '';
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 6000);
+}
+
+function navigate(path) {
+  history.pushState(null, '', path);
+  if (!path.startsWith(`/erweiterung/${state.plugin.id}/`)) return close(`Hier öffnet clubforge ${path}. Diese Seite gibt es im Nachbau nicht.`);
+  draw();
+  show();
+}
+
+// ---------------------------------------------------------------- Bedienung
+
+async function start() {
+  state = await (await fetch('/_nachbau/stand')).json();
+  if (state.error) return close(`Fehler im Manifest: ${state.error}`);
+  $('person').append(el('option', { value: sessionStorage.person ?? 'mia' }));
+  $('person').value = sessionStorage.person ?? 'mia';
+  if (!route()) history.replaceState(null, '', `/erweiterung/${state.plugin.id}/${who().pages.find((p) => p.kind === 'app')?.id ?? 'start'}`);
+  fill($('method'), [['', 'jeder Methode'], ...state.methods.map((m) => [m, m])]);
+  draw();
+  drawSettings();
+  show();
+}
+$('person').onchange = (e) => ((sessionStorage.person = e.target.value), draw(), show());
+$('page').onchange = (e) => navigate(`/erweiterung/${state.plugin.id}/${e.target.value}`);
+$('dark').onchange = $('en').onchange = context;
+$('narrow').onchange = (e) => $('frame').classList.toggle('narrow', e.target.checked);
+$('consent').onchange = (e) => (refused.delete(`consent ${who().id}`), change({ person: who().id, consent: e.target.checked }, true));
+$('bound').onchange = (e) => change({ bound: e.target.checked }, true);
+$('fail').onchange = $('method').onchange = () => {
+  const [code, extra] = $('fail').value.split(' ');
+  void change({ fail: code ? { code, method: $('method').value, saved: extra === 'saved', problem: extra === 'saved' ? '' : extra } : null });
+};
+$('clear').onclick = () => change({ clear: true }, true);
+$('reload').onclick = () => location.reload();
+$('ended').lastElementChild.onclick = () => location.reload();
+addEventListener('popstate', () => (draw(), show()));
+$('dark').checked = matchMedia('(prefers-color-scheme: dark)').matches;
+void start();
+</script>
+</body>
+</html>

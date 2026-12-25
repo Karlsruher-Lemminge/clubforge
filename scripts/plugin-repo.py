@@ -42,6 +42,8 @@ SOURCES = (
     "docs/beispiele/hallenbelegung.py",
     "plugins/vorlagen",
     "scripts/plugin.py",
+    "scripts/plugin_serve.py",
+    "scripts/plugin_serve.html",
     TEMPLATES,
 )
 
@@ -74,7 +76,7 @@ OTHER = (
 
 PRIVATE = re.compile(
     r"server/(?:clubforge|tests|alembic)|packages/|\b(?:apps|deploy|e2e)/|docs/(?:adr|betrieb|spec|superpowers|mcp)\b|"
-    r"scripts/(?!plugin\.py)[\w-]+\.\w+|\bADR[ -]?\d|\bSPEC(?:-\w+)?\b|\bEntwurf\b[^\n]{0,30}§|CLAUDE\.md|"
+    r"scripts/(?!plugin(?:\.py|_serve\.(?:py|html)))[\w-]+\.\w+|\bADR[ -]?\d|\bSPEC(?:-\w+)?\b|\bEntwurf\b[^\n]{0,30}§|CLAUDE\.md|"
     r"clubforge:dev|ghcr\.io"
 )
 MAY_NAME_PRIVATE = {"scripts/plugin.py"}  # sucht den Code neben sich und kommt ohne ihn aus
