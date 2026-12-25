@@ -8,12 +8,15 @@ unter **Verwaltung › Module** das Modul **Integrationen** ein.
 
 ## Vor dem Hochladen
 
-Ein Plugin ist fremder Code. Kläre drei Fragen:
+Für ein Plugin, seine Pflege, Sicherheit und den Datenschutz sind die **Autor:innen und euer Verein** verantwortlich, nicht clubforge. Meist schreiben es ein paar Leute aus dem
+eigenen Verein, und wer es freigibt, kennt sie oder gehört selbst dazu. Kläre vorher:
 
-1. **Von wem ist es?** Den Namen des Herausgebers trägt der Autor selbst ein, clubforge prüft ihn nicht. Nimm die Datei nur aus einer Quelle, der du vertraust.
+1. **Wer pflegt es?** Wer behebt Fehler, und wer übernimmt Code, Server und Zugänge, wenn jemand aufhört? Findet sich niemand mehr, schaltet das Plugin ab.
 2. **Läuft ein Dienst außerhalb?** Dann verlassen Daten euren Server. Wer betreibt ihn, wo, und braucht ihr einen Vertrag dafür? Siehe
    [Datenschutz](datenschutz.md).
 3. **Gibt es einen Testverein?** Probiere es dort zuerst.
+
+Kommt ein Plugin ausnahmsweise von außerhalb: Den Namen des Herausgebers trägt der Autor selbst ein, clubforge prüft ihn nicht. Nimm die Datei nur aus einer Quelle, der du vertraust.
 
 ## Hochladen und freigeben
 
@@ -79,6 +82,9 @@ Lade die neue Fassung genauso hoch wie die erste.
 - **Darf sie nicht mehr als vorher,** ist sie sofort aktiv.
 - **Darf sie mehr,** steht am Plugin **Freigabe nötig** und darunter, was neu ist. Die bisherige Fassung läuft weiter, bis du **Freigeben und aktivieren** wählst. Mit
   **Nicht übernehmen** und **Wartende Fassung verwerfen** bleibt alles beim Alten.
+- **Adresse des Dienstes:** Hast du sie geändert, bleibt deine beim Update. Nennt das neue Manifest eine andere als das bisherige, fragt die Freigabe.
+- **Kein Dienst mehr:** Der bisherige bekommt noch offene Löschhinweise, danach keine Ereignisse mehr. Seine Daten behält er; bitte den Betreiber, sie zu löschen. Kommt vorher wieder
+  ein Dienst unter derselben Adresse, erhält er die Hinweise noch. Unter einer anderen zeigt die Verwaltung sie als gescheitert.
 
 ## Zurückdrehen
 
@@ -95,10 +101,12 @@ Unter **Dienst**:
 | **Neues Webhook-Geheimnis** | das alte gilt sofort nicht mehr; Ereignisse kommen verspätet, bis das neue eingetragen ist | wie oben |
 | **Ereignisse wieder senden** | nimmt die Zustellung wieder auf | erscheint nach 20 Fehlversuchen in Folge. Erst den Dienst reparieren |
 
+Das Dienstkonto eines Plugins steht auch unter **Integrationen**, ändern lässt es sich aber nur hier beim Plugin.
+
 ## Abschalten
 
 **Abschalten** hält das Plugin sofort an, Daten und Einstellungen bleiben. **Einschalten** macht weiter. Bei einem Plugin, das niemanden erkennt, gilt ein bereits ausgegebener
-Zugang beim Dienst noch bis zu zwei Stunden. Löschhinweise bekommt der Dienst auch, solange das Plugin abgeschaltet ist.
+Zugang beim Dienst noch bis zu zwei Stunden. Die App blendet Karten des Plugins aus; wer dort noch einen Knopf erwischt, bekommt eine Ablehnung (`409 plugin_disabled`). Löschhinweise bekommt der Dienst auch, solange das Plugin abgeschaltet ist.
 
 ## Entfernen
 

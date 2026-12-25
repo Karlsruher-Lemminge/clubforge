@@ -3,6 +3,9 @@
 Was ein Plugin über Mitglieder erfährt, wer wofür zuständig ist und wie Daten wieder verschwinden. Das ist eine technische Beschreibung und **keine Rechtsberatung**. Was clubforge selbst
 speichert, steht unter [Datenschutz im Betrieb](../betrieb/datenschutz.md).
 
+**Verantwortlich für ein Plugin sind seine Autor:innen und euer Verein**, nicht clubforge. Das gilt auch, wenn ein paar Leute aus dem Verein es für euch schreiben. Legt fest, wer Fragen und
+Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
+
 ## Drei Wege, auf denen Daten fließen
 
 | Weg | Wer entscheidet | Was fließt |
