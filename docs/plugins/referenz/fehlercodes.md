@@ -118,6 +118,19 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 
 Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt `422` ohne `code`; dann ist `detail` eine Liste mit Feld und Grund. Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
 
+## Knöpfe in Karten
+
+Drückt jemand den Knopf einer [Karte](stellen-und-bloecke.md#anzeige-bausteine-des-dienstes), spricht die App selbst mit dem Server. Diese Fehler sieht nur die Person; dein Dienst bekommt dann keinen Webhook.
+
+| Status | Code | Anlass |
+|---|---|---|
+| 403 | `module_disabled` | Das Modul **Integrationen** ist aus |
+| 403 | `plugin_forbidden` | Die Person darf das Plugin nicht nutzen |
+| 404 | `not_found` | Die Karte gibt es nicht mehr |
+| 409 | `plugin_disabled` | Das Plugin ist abgeschaltet |
+| 422 | `invalid_command` | Die Karte hat inzwischen keinen Knopf mit dieser `action` |
+| 429 | `rate_limited` | Mehr als zehnmal in einer Minute gedrückt |
+
 ## Verwaltung
 
 Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.

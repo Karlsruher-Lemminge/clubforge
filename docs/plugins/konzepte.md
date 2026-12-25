@@ -78,7 +78,7 @@ Ohne Zustimmung gilt:
 Sagt die Person Nein, kommt `consent_denied`, und bis zum Neuladen der App fragt sie nicht wieder. Frage deshalb erst, wenn die Person etwas tut, das die Kennung braucht, und
 erkläre vorher, wofür.
 
-Unter **Profil › Plugins** widerruft jede Person ihre Zustimmung. Der Dienst bekommt dann [`ConsentRevoked`](referenz/webhooks.md#consentrevoked) und muss löschen, was er über
+Unter **Ich › Plugins** widerruft jede Person ihre Zustimmung. Der Dienst bekommt dann [`ConsentRevoked`](referenz/webhooks.md#consentrevoked) und muss löschen, was er über
 sie gespeichert hat. Datensätze in Sammlungen bleiben, nennen sie aber nicht mehr.
 
 ## Freigabe: wer darf es nutzen
