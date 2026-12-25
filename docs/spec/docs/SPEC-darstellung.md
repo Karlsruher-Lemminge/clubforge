@@ -35,7 +35,7 @@ Es gibt weiterhin nur eine App und ein Server-Image.
 
 ## 1. Aufbau „Startblock“ (Produkt)
 
-- Seitentitel in der Titel-Schrift, Großbuchstaben über die Darstellung (`textTransform`), nicht im Text.
+- Seitentitel in der Titel-Schrift, in normaler Groß- und Kleinschreibung.
 - Am Handy eine Kopfzeile je Reiter-Seite: Logo des Vereins, Titel, Hauptaktion, Sync-Status, Suche, Glocke.
 - Flache Flächen ohne Schatten, eine Rundung von 6 px für Flächen, Knöpfe, Felder, Marken und Avatare.
 - Große Zahlen in der Titel-Schrift: Uhrzeiten im Kalender, „Dein nächster Start“, Kennzahlen von Strecken.
@@ -110,6 +110,20 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
 - **Fester Fuß:** Zusammenfassung (oder der Grund, warum noch nicht angelegt werden kann) und „Anlegen“ bleiben beim
   Scrollen stehen; gesperrt ist „Anlegen“ grau, auch im Standard.
 - „Minimalistisch“: Auswahl wie sonst ohne Vereinsfarbe, „Andere Zeit“ usw. als unterstrichener Text.
+
+### 1.4 Bedienelemente
+
+Jede Art von Bedienung hat ihre eigene Form, in allen Ansichten dieselbe (`apps/mobile/src/ui/kit.tsx`, Farben in `core/theme.ts`):
+
+- **Aktion** (`Button`): die wichtigste gefüllt in der Vereinsfarbe, weitere in deren heller Tönung. Gesperrt grau, der Grund steht dabei.
+- **Auswahl** (`Segmented`): eine Schiene, das Gewählte hebt sich hell ab. Mehrere zugleich: runde Marken mit Haken (`Chip`).
+- **Antwort** (`AnswerBar`): ein Feld mit drei Teilen; die Farbe steht für die Antwort und ist in jedem Verein gleich.
+- **An/Aus** (`Switch`, `SwitchRow`): an ist grün, nie die Vereinsfarbe.
+- Die Vereinsfarbe tragen nur Aktionen, der aktive Reiter und „hier fehlt etwas“; Symbole und Verweise stehen in Textfarbe.
+- **Gruppenfarben:** Liegen die Farben zweier Gruppen zu nah beieinander, zeigt die App abgeleitete Töne (`groupTones`). Die gespeicherte Farbe
+  bleibt; gerechnet wird aus den Gruppen auf dem Gerät, bei privaten Gruppen kann ein Ton deshalb je Person abweichen.
+- **Silbentrennung** im Web, in der Desktop-App und auf Android; iOS bietet React Native keine an.
+- „Minimalistisch“ behält seine eigenen Formen (§ 3.1).
 
 ## 2. Vereinsseite (Verwaltung › Verein › Marke)
 
