@@ -201,7 +201,7 @@ function QuietHours({ me }: { me: string }) {
 }
 
 const GROUP_MODULE: Partial<Record<MatrixGroup, ModuleKey>> = { rides: 'rides', polls: 'polls', news: 'news' };
-const RULE_MODULE: Record<string, ModuleKey> = { integration_notice: 'integrations' };
+const RULE_MODULE: Record<string, ModuleKey> = { integration_notice: 'integrations', plugin_message: 'integrations' };
 
 export default function NotificationSettings() {
   const me = useMe();

@@ -55,7 +55,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | Code des Servers | Status | Bei der Seite kommt an | Anlass |
 | --- | --- | --- | --- |
 | `consent_required` | 403 | `consent_required` | „Dafür fehlt noch deine Zustimmung“ |
-| `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“ |
+| `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“, „Das darfst du hier nicht“ |
 | `limited_to_groups` | 403 | `rejected` mit `details.problem` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | `missing_scope` | 403 | `missing_scope` | „Dem Plugin fehlt das Recht …“ |
 | `muted` | 403 | `rejected` mit `details.problem` | „In dieser Gruppe hast du bis … eine Schreibsperre oder Im Verein hast du bis … eine Schreibsperre“ |
@@ -63,6 +63,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
 | `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“ |
+| `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
 | `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | `identity_none` | 409 | `identity_none` | „Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt“ |
@@ -74,12 +75,15 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `code_expired` | 410 | `rejected` mit `details.problem` | „Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
+| `empty_role` | 422 | `rejected` mit `details.problem` | „Diese Rolle hat gerade niemand“ |
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
+| `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
 | `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
+| `notify_limit` | 429 | `rate_limited` | – |
 <!-- Ende erzeugt -->
 
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
@@ -109,11 +113,13 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
+| 422 | `empty_role` | „Diese Rolle hat gerade niemand“ |
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
 | 422 | `invalid_input` | – |
 | 422 | `invalid_owner` | „Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt“, „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
-| 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“ |
+| 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Zeitraum zwischen 0 und … Tagen“ |
 | 422 | `invalid_record` | „Der Datensatz ist kein gültiges JSON“, „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Der Baustein passt nicht zu seinem Schema“, „Namespace, Typ oder Schlüssel ungültig“, „Die Daten sind zu groß“, „Der Datensatz passt nicht zur Sammlung“ |
+| 422 | `invalid_role` | „Diese Rolle hat das Plugin nicht“ |
 | 422 | `invalid_rudel` | „Gruppe unbekannt oder für dieses Dienstkonto nicht erlaubt“ |
 | 422 | `namespace_full` | „Höchstens … Zeilen und … MB je Namespace“ |
 | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |

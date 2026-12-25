@@ -139,6 +139,15 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
             return "plugin_off"
         if not conn.execute(text("SELECT cf_may_use('plugin', :p, :m)"), {"p": d.plugin_id, "m": d.member_id}).scalar():
             return "plugin_access"
+        if conn.execute(text("SELECT 1 FROM plugin_mute WHERE plugin_id = :p AND member_id = :m"),
+                        {"p": d.plugin_id, "m": d.member_id}).first():
+            return "plugin_muted"
+        kind, _, role = (d.plugin_to or "").partition(":")
+        if (kind == "person" and not conn.execute(text("SELECT cf_plugin_consent(:p, :m, 'identity', false)"),
+                                                  {"p": d.plugin_id, "m": d.member_id}).scalar()) or (
+                role and not conn.execute(text("SELECT :r = ANY (cf_plugin_member_roles(:p, :m))"),
+                                          {"r": role, "p": d.plugin_id, "m": d.member_id}).scalar()):
+            return "plugin_access"
     if d.rule_key in NEWS_RULES and d.target_url and d.target_url.startswith("/neuigkeiten/"):
         # gelöscht (oder nicht mehr veröffentlicht): nichts mehr zu melden; der Schlüssel steht nur im Ziel-Link
         nid = d.target_url.removeprefix("/neuigkeiten/")

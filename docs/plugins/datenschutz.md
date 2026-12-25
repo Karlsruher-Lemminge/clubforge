@@ -27,7 +27,10 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | Mitgliederliste: Namen, Mitglieds-ID, Eintrittsjahr und Profilfelder, die jemand für „alle Mitglieder“ freigegeben hat | Recht `members:read`. Der **Dienst** liest sie nach der Freigabe durch den Verein **ohne** Zustimmung der einzelnen Personen |
 | Adressen für die Anmeldung | gibt clubforge Plugins nicht |
 | Nummer aus der Mitgliederverwaltung | Recht `members:external_id` und Zustimmung |
-| wer zu- oder absagt | heute gar nicht: Der Dienst bekommt nur Zahlen |
+| wer zu- oder absagt | Recht `commitments:read`, eine freigegebene Gruppe und eine eigene Zustimmung der Person, die höchstens ein Jahr gilt. Nur der Dienst; nie bei Terminen, deren Teilnehmerliste nur Verantwortliche sehen oder die auch an eine private Gruppe gehen |
+
+**Benachrichtigungen:** Einzelne Personen erreicht ein Plugin nur nach ihrer Zustimmung, eine Rolle auch ohne. Wer etwas bekommen hat, erfährt es nicht. Jede Person kann ein
+Plugin unter „Ich › Plugins“ stummschalten; auch das erfährt es nicht. Wen ein Plugin benachrichtigt hat, merkt sich clubforge zwei Tage lang, um die Grenzen zu zählen.
 
 Die Kennung ist ein **Pseudonym**, keine Anonymität: Sie bleibt gleich, und mit einem weiteren Recht oder aus dem Inhalt eines Formulars lässt sie sich oft einer Person zuordnen. Auch ohne
 Kennung kann jemand erkennbar sein, etwa an einer seltenen Rolle.

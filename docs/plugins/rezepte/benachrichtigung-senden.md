@@ -2,8 +2,9 @@
 
 **Ergebnis:** Mitglieder bekommen eine Mitteilung unter der Glocke und als Push, mit dem Namen des Plugins als Absender.
 
-Das kann nur ein Dienst oder ein Skript mit dem Token des Plugins. Empfänger sind der ganze Verein oder ganze Gruppen. An einzelne Personen
-oder Rollen geht es noch nicht: Die Rechte `notify:member` und `notify:roles` gibt es zwar schon, es steckt aber noch nichts dahinter.
+Dieses Rezept schickt sie aus einem Dienst oder Skript mit dem Token des Plugins, an den ganzen Verein oder an ganze Gruppen. An einzelne
+Personen oder eine Rolle geht es mit [`to`](../referenz/dienst.md#an-personen-oder-eine-rolle), aus einer Seite ohne Dienst mit
+[`notify.send`](../referenz/bruecke.md#notifysend) und festem Text.
 
 **Grundlage:** [Vorlage `dienst`](../../../plugins/vorlagen/dienst). Du brauchst daraus `clubforge_api.py` und `ed25519.py`.
 
@@ -68,4 +69,4 @@ python3 melden.py "Halle 2 gesperrt" "Das Training heute fällt aus." "Schwimmen
 - Derselbe Text binnen einer Stunde geht nur einmal hinaus. Die Antwort enthält dann `"duplicate": true`.
 - **Geht es um einen Termin?** Steht in `rudel_ids` etwas, sag es nur diesen Gruppen. An den ganzen Verein erfahren sonst Leute davon, die den Termin in
   der App nicht sehen ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).
-- Jede Person kann Mitteilungen in ihren Einstellungen abschalten. Verlass dich bei Wichtigem nicht allein darauf.
+- Jede Person kann Mitteilungen in ihren Einstellungen abschalten, auch für ein einzelnes Plugin. Verlass dich bei Wichtigem nicht allein darauf.

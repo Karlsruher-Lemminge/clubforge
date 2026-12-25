@@ -6,7 +6,7 @@ Seiten, Rechte und Daten bleiben, wie sie sind; wer die Adresse einer Seite kenn
 `cf_plugin_entries` statt einer Spalte mehr in `cf_plugins`: Ein älterer Server liest dessen Ergebnis weiter.
 
 Revision ID: 0065
-Revises: 0062
+Revises: 0067
 """
 
 from alembic import op

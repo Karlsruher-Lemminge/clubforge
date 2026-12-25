@@ -17,11 +17,14 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | Recht | Bezeichnung in der App | Was es erlaubt | Braucht |
 | --- | --- | --- | --- |
 | `events:read` | Termine lesen | Termine an den Verein und an nicht private Gruppen mit Zusagezahlen und Absagegrund, dazu Ereignisse zu Terminen und Zusagen. Verantwortliche nur zusammen mit „Mitglieder lesen“. | – |
+| `commitments:read` | Lesen, wer zu- oder abgesagt hat | Aktueller Stand je Person und Termin mit einer Kennung je Plugin statt des Namens, nur für Mitglieder freigegebener Gruppen, die dem Plugin eine dauerhafte Nutzung erlaubt haben. Ohne private Termine und ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | `events:read`, Dienst, `identity: required` |
 | `members:read` | Mitglieder lesen | Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen. | – |
 | `members:external_id` | Kennung aus der Mitgliederverwaltung lesen | Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen. | `identity: required` |
 | `groups:read` | Gruppen lesen | Namen und IDs der nicht privaten Gruppen, ohne deren Mitglieder. | – |
 | `news:read` | Ereignisse zu Neuigkeiten empfangen | Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text. | Dienst, Modul `news` |
 | `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden | Glocke und Push mit dem Namen des Plugins; höchstens 6 je Stunde, an den ganzen Verein 2 je Tag. | Dienst |
+| `notify:member` | Einzelne Personen benachrichtigen | Glocke und Push an Personen, die dem Plugin zugestimmt haben, oder an die Person, die es gerade benutzt; eigenes Kontingent, je Person abschaltbar. | `identity: required` |
+| `notify:roles` | Rollen des Plugins benachrichtigen | Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar. | – |
 | `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
 | `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
 <!-- Ende erzeugt -->
@@ -33,11 +36,14 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | Recht | Brücke | Dienst | Plugin-Token |
 |---|---|---|---|
 | `events:read` | [`events.list`](bruecke.md#eventslist) | `GET /events`, Webhooks zu Terminen und Zusagen | – |
-| `members:read` | [`members.search`](bruecke.md#memberssearch) | `GET /members`, Webhooks zu Gruppen | `member_id` |
+| `commitments:read` | – | [`GET /commitments`](dienst.md#zusagen-lesen) | – |
+| `members:read` | [`members.search`](bruecke.md#memberssearch), Verantwortliche in [`events.list`](bruecke.md#eventslist) | `GET /members`, Verantwortliche in `GET /events`, Webhooks zu Gruppen | `member_id` |
 | `members:external_id` | – | – | `external_id` |
 | `groups:read` | [`groups.list`](bruecke.md#groupslist) | `GET /groups` | – |
 | `news:read` | – | Webhook `NewsPublished` | – |
 | `notify:send` | – | `POST /notify` | – |
+| `notify:member` | [`notify.send`](bruecke.md#notifysend) an die Person selbst | `POST /notify` mit `to.persons` | – |
+| `notify:roles` | [`notify.send`](bruecke.md#notifysend) an eine Rolle | `POST /notify` mit `to.role` | – |
 | `identity:name` | – | – | `name` |
 | `identity:roles` | – | – | `roles`, `groups` |
 
@@ -60,9 +66,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 <!-- erzeugt: rechte-ohne-funktion -->
 | Recht | Vorgesehen für |
 | --- | --- |
-| `commitments:read` | Lesen, wer zu- oder abgesagt hat |
-| `notify:member` | Einzelne Personen benachrichtigen |
-| `notify:roles` | Rollen des Plugins benachrichtigen |
 | `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |

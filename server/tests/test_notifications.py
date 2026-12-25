@@ -91,9 +91,10 @@ def test_commitment_rejected_rule():
     r = BY_KEY["commitment_rejected"]
     assert r.to_actor and r.group == "Zusagen" and r.events == ("CommitmentRejected",)
     assert r.push_delay == r.mail_delay == SEEN_GRACE == timedelta(minutes=2)
-    # sonst nur, was den Zugang zum Konto erweitert: Wer es nicht selbst war, soll es merken
+    # sonst nur, was den Zugang zum Konto erweitert (wer es nicht selbst war, soll es merken), und die Erinnerung, die
+    # sich jemand über ein Plugin selbst schickt
     assert {x.key for x in RULES if x.to_actor} == {"commitment_rejected", "personal_key_created",
-                                                       "identity_changed", "assistant_connected"}
+                                                       "identity_changed", "assistant_connected", "plugin_message"}
     p = decide(r, notice(starts_at=DAY + timedelta(hours=47)), None, None, DAY)
     assert [(d.channel, d.not_before) for d in p.deliveries] == [("push", DAY + SEEN_GRACE),
                                                                   ("mail", DAY + SEEN_GRACE)]

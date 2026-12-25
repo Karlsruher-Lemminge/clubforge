@@ -24,6 +24,7 @@
   "rudel_join_decided": "Join approved, declined, or added {into}",
   "maintenance_announced": "Maintenance announced",
   "integration_notice": "Notice from an integration",
+  "plugin_message": "Message from a plugin to me or my role",
   "poll_new": "New poll in a conversation I follow",
   "poll_reminder": "Poll reminder (24 h before the deadline)",
   "report_new": "New report",

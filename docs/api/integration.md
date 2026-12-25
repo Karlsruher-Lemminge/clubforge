@@ -138,6 +138,11 @@ Termine in einem Zeitraum. Recht: `events:read`.
 | `occurrences[].maybe` | Zahl | Zahl der Antworten „vielleicht“ |
 | `occurrences[].waitlist` | Zahl | Personen auf der Warteliste |
 | `occurrences[].updated_at` | Zeitpunkt | Zuletzt geändert |
+| `occurrences[].cancel_reason` | Text oder `null` | Grund der Absage |
+| `occurrences[].responsibles` | Liste: Objekt oder `null` | Verantwortliche des Termins und seiner Reihe; `null` ohne das Recht `members:read` |
+| `occurrences[].responsibles[].id` | UUID | Mitglieds-ID |
+| `occurrences[].responsibles[].display_name` | Text | Anzeigename |
+| `occurrences[].responsibles[].person` | UUID oder `null` | Kennung beim Plugin, nur mit Zustimmung |
 
 **Beispiel, gekürzt**
 
@@ -167,7 +172,9 @@ Antwort `200`:
       "going": 0,
       "maybe": 0,
       "waitlist": 0,
-      "updated_at": "2026-12-25T11:44:09.090439Z"
+      "updated_at": "2026-12-25T11:44:09.090439Z",
+      "cancel_reason": null,
+      "responsibles": []
     }
   ]
 }
@@ -671,9 +678,12 @@ Benachrichtigung an Mitglieder. Recht: `notify:send`.
 |---|---|---|---|
 | `title` | Text | ja | Überschrift. Höchstens 80 Zeichen |
 | `body` | Text oder `null` |  | Text. Höchstens 300 Zeichen |
-| `url` | Text oder `null` |  | Pfad in der App, der sich öffnet. Muster `^/(?:[A-Za-z0-9_?=&.-][A-Za-z0-9/_?=&.-]{0,199})?$` |
-| `audience` | `club`, `rudel` | ja | Ganzer Verein oder Gruppen |
+| `url` | Text oder `null` |  | Pfad in der App, der sich öffnet. Höchstens 200 Zeichen. Muster `^/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\?[A-Za-z0-9_=&.-]*)?$` |
+| `audience` | `club`, `rudel` oder `null` |  | Ganzer Verein oder Gruppen; genau eins von `audience` und `to` |
 | `rudel_ids` | Liste: UUID |  | Gruppen, genau bei `audience: rudel`. Höchstens 20 Einträge |
+| `to` | Objekt oder `null` |  | Nur für Plugins: [Personen oder eine Rolle](../plugins/referenz/dienst.md#an-personen-oder-eine-rolle) |
+| `to.persons` | Liste: UUID oder `null` |  | Kennungen, nur mit Zustimmung. Höchstens 20 Einträge |
+| `to.role` | Text oder `null` |  | Rolle des Plugins. Muster `^[a-z][a-z0-9_-]{0,39}$` |
 
 **Beispiel**
 

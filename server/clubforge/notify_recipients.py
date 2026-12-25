@@ -1039,12 +1039,56 @@ def integration_notice(ctx: Ctx) -> Iterable[Notice]:
     p = ctx.payload
     plugin = ctx.conn.execute(text("SELECT id FROM plugin WHERE account_id = :i"), {"i": ctx.aggregate_id}).scalar()
     to = ctx.conn.execute(text("""SELECT m FROM cf_news_audience(:a, CAST(:r AS uuid[])) m
-                                  WHERE CAST(:p AS uuid) IS NULL OR cf_may_use('plugin', :p, m)"""),
+                                  WHERE CAST(:p AS uuid) IS NULL OR (cf_may_use('plugin', :p, m) AND NOT EXISTS (
+                                    SELECT 1 FROM plugin_mute x WHERE x.plugin_id = :p AND x.member_id = m))"""),
                           {"a": p["audience"], "r": p.get("rudel_ids") or [], "p": plugin}).scalars()
     for m in sorted(to, key=str):
         loc = _loc(ctx, m)
         yield Notice(m, _L(loc, "notify.integration", "Integration {name}: {title}", name=p["name"], title=p["title"]),
                      p.get("body"), p.get("url") or "/", plugin_id=plugin)
+
+
+PLUGIN_PER_PERSON = 10  # Benachrichtigungen eines Plugins je Person am Tag, darüber still verworfen
+
+
+def plugin_message(ctx: Ctx) -> Iterable[Notice]:
+    """Von einem Plugin an einzelne Personen oder an eine seiner Rollen (`PluginNotice`), aus dem Dienst oder von einer
+    Seite. Absender im Titel ist immer das Plugin; wer die Seite benutzt hat, steht nirgends. Wer diese Person blockiert
+    hat, bekommt nichts von ihr."""
+    p, plugin = ctx.payload, ctx.aggregate_id
+    if ctx.conn.execute(text("SELECT status FROM plugin WHERE id = :p"), {"p": plugin}).scalar() != "enabled":
+        return
+    if p.get("role"):
+        to, found = f"role:{p['role']}", ctx.conn.execute(
+            text("SELECT * FROM cf_plugin_role_members(:p, :r)"), {"p": plugin, "r": p["role"]}).scalars()
+    else:
+        to, found = p["to"], ctx.conn.execute(text("""
+            SELECT m FROM unnest(CAST(:m AS uuid[])) m
+            WHERE cf_may_use('plugin', :p, m) AND (:own OR cf_plugin_consent(:p, m, 'identity', false))"""),
+            {"m": p["members"], "p": plugin, "own": p["to"] == "self"}).scalars()
+    actor = getattr(ctx.ev, "actor_id", None)
+    allowed = ctx.conn.execute(text("""
+        SELECT m FROM unnest(CAST(:m AS uuid[])) m
+        WHERE NOT EXISTS (SELECT 1 FROM plugin_mute x WHERE x.plugin_id = :p AND x.member_id = m)
+          AND NOT EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = m AND b.blocked_member_id = :a)
+          AND (SELECT count(*) FROM plugin_notice_to t WHERE t.plugin_id = :p AND t.member_id = m AND t.event_id <> :e
+                 AND t.created_at > now() - interval '1 day') < :n"""),
+        {"m": list(found), "p": plugin, "a": actor, "e": ctx.ev.id, "n": PLUGIN_PER_PERSON}).scalars().all()
+    if to != "self":
+        allowed = [m for m in allowed if m != actor]
+    if not allowed:
+        return
+    ctx.conn.execute(text("""INSERT INTO plugin_notice_to (event_id, member_id, plugin_id)
+                             SELECT :e, m, :p FROM unnest(CAST(:m AS uuid[])) m ON CONFLICT DO NOTHING"""),
+                     {"e": ctx.ev.id, "p": plugin, "m": allowed})
+    for m in sorted(allowed, key=str):
+        loc = _loc(ctx, m)
+
+        def own(v: dict | str | None, loc: str = loc) -> str | None:  # Vorlagen aus dem Manifest gibt es je Sprache
+            return (v.get(loc) or v["de"]) if isinstance(v, dict) else v
+
+        yield Notice(m, f"{own(p['name'])}: {own(p['title'])}", own(p.get("body")), p.get("url") or "/",
+                     plugin_id=plugin, plugin_to=to)
 
 
 def plugin_token_expiring(ctx: Ctx) -> Iterable[Notice]:

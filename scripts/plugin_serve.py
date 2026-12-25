@@ -255,6 +255,7 @@ def fixed(name: str) -> str:
 
 GROUPS = {fixed("laufen"): "Laufen", fixed("schwimmen"): "Schwimmen"}
 LAUFEN, SCHWIMMEN = GROUPS
+NOTICES_PER_HOUR = 5  # wie `notices.PAGE_PER_HOUR`
 PEOPLE = {
     "ada": {"name": "Ada Admin", "admin": True, "groups": {LAUFEN, SCHWIMMEN}, "leads": set()},
     "mia": {"name": "Mia Beispiel", "admin": False, "groups": {LAUFEN}, "leads": {LAUFEN}},
@@ -347,6 +348,8 @@ class Club:
         self.events, self.records, self.log = sample_events(), [], []
         self.gone: set[tuple] = set()  # `named` gelöschter Datensätze mit `sync`
         self.sent: dict[tuple, set[str]] = {}  # je Seite und `key`: Inhalte, die gespeichert sein können (handlers.ts)
+        self.notified: list[tuple] = []  # Benachrichtigungen der letzten Stunde
+        self.hint = ""  # Zusatz im Protokoll zum letzten Aufruf
         self.page = ""  # die geöffnete Seite, von der ein Aufruf kommt
         self.consent = {p: False for p in PEOPLE}
         self.optional: set[str] = set()
@@ -724,8 +727,41 @@ class Club:
                        and start <= datetime.fromisoformat(e["start_at"].replace("Z", "+00:00")) < end
                        and (after is None or (e["start_at"], e["id"]) > after)), key=lambda e: (e["start_at"], e["id"]))
         page = rows[:EVENTS_PAGE]
+        if p.get("responsibles"):
+            if "members:read" not in self.scopes():
+                raise Fail("missing_scope")
+            if not self.consent[me]:
+                raise Fail("consent_required")
+            page = [{**e, "responsibles": [{"person": self.shown(k), "display_name": PEOPLE[k]["name"]}
+                                           for k in ("mia" if LAUFEN in e["rudel_ids"] else "ada",)]} for e in page]
         return {"occurrences": page,
                 "next_cursor": f"{page[-1]['start_at']}|{page[-1]['id']}" if len(rows) > EVENTS_PAGE else None}
+
+    def notify_send(self, me: str, p: dict) -> dict:
+        """Verschickt nichts; im Protokoll steht, wer was bekäme. Schreibsperre und die Grenze je Tag kennt der
+        Nachbau nicht"""
+        n = next((x for x in self.m.get("notices", []) if x["id"] == p["notice"]), None)
+        if n is None:
+            raise Fail("not_found", hint=f"{p['notice']} steht nicht unter notices")
+        if "target" in p and not n.get("page"):
+            raise rejected("invalid_target", "Ein Ziel braucht eine Vorlage mit page")
+        role = n["to"].removeprefix("role:") if n["to"] != "self" else None
+        if (scope := "notify:roles" if role else "notify:member") not in self.scopes():
+            raise Fail("missing_scope", hint=f"{scope} steht nicht im Manifest oder ist nicht erteilt")
+        holders = [k for k in PEOPLE if role in self.plugin_roles(k)]
+        if role and not holders:
+            raise rejected("empty_role", f"Die Rolle {role} hat gerade niemand")
+        now = time.time()
+        self.notified = [s for s in self.notified if s[0] > now - 3600]
+        if (me, n["id"], p.get("target")) in [s[1:] for s in self.notified]:
+            self.hint = "vor weniger als einer Stunde schon verschickt, geht nicht noch einmal hinaus"
+            return {}
+        if sum(s[1] == me for s in self.notified) >= NOTICES_PER_HOUR:
+            raise Fail("rate_limited")
+        self.notified.append((now, me, n["id"], p.get("target")))
+        to = [PEOPLE[k]["name"] for k in holders if k != me] if role else [PEOPLE[me]["name"]]
+        self.hint = f"„{self.m['name']['de']}: {n['title']['de']}“ an {', '.join(to) or 'niemanden außer dir'}"
+        return {}
 
     def members_search(self, me: str, p: dict) -> dict:
         if len(p["query"].strip()) < 2:
@@ -758,7 +794,7 @@ class Club:
 
     def call(self, me: str, name: str, params: dict, origin: str, page: str = "") -> dict:
         """Reihenfolge wie im Host: Methode, Identität, Parameter, Recht, dann erst die Sache selbst"""
-        self.page = page
+        self.page, self.hint = page, ""
         method = self.methods.get(name)
         if method is None:
             raise Fail("unknown_method")
@@ -943,7 +979,7 @@ def handler(club: Club, port: int):
             except Fail as e:
                 club.note(me, name, e.code, " ".join(filter(None, [(e.details or {}).get("problem"), e.hint])))
                 return {"ok": False, "error": {"code": e.code, **({"details": e.details} if e.details else {})}}
-            club.note(me, name, "ok", "")
+            club.note(me, name, "ok", club.hint)
             return {"ok": True, "result": result}
 
     return Handler

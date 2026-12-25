@@ -62,7 +62,9 @@
           "going": 0,
           "maybe": 0,
           "waitlist": 0,
-          "updated_at": "2026-12-25T11:44:09.090439Z"
+          "updated_at": "2026-12-25T11:44:09.090439Z",
+          "cancel_reason": null,
+          "responsibles": []
         }
       ]
     }

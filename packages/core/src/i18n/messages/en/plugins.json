@@ -12,6 +12,8 @@
   "until": "even when the page is closed, until {day}",
   "revoke": "Revoke",
   "revokeConfirm": "Really revoke?",
+  "notify": "Notifications from this plugin",
+  "notifyHelp": "Covers everything the plugin sends you in the app or as push. The plugin is not told that you turned them off.",
   "forget": "Forget forms and buttons",
   "forgetConfirm": "Really end this?",
   "forgetHelp": "If you submit a form of this plugin or press one of its buttons, its service knows you afterwards, even without permission. You can end this. Your entries stay.",

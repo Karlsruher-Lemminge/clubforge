@@ -197,6 +197,10 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     'events.list': (p) => get(`/events${query(p)}`),
     'members.search': (p) => get(`/members${query(p)}`),
     'groups.list': () => get('/groups'),
+    'notify.send': async ({ notice, target }) => {
+      await call(api.send('POST', `${base}/notify`, { notice, target }));
+      return {};
+    },
     // Jede Angabe einzeln, nie `...p`: `ids=member` gäbe dem Plugin Mitglieds-IDs statt Kennungen (nur für die App)
     'records.list': async (p) =>
       get(records(p.collection) + query({ owner_type: p.owner?.type, owner_id: p.owner?.id, mine: p.mine, cursor: p.cursor, limit: p.limit })),

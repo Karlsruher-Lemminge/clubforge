@@ -107,9 +107,11 @@ _TABLE = (
           service=True),
     Scope("notify:member", "write",
           Label("Einzelne Personen benachrichtigen", "Notify individual people"),
-          Label("Glocke und Push an Personen, die das Plugin nutzen; eigenes Kontingent, je Person abschaltbar.",
-                "In-app notice and push to people using the plugin; separate quota, can be turned off per person."),
-          identity=True, service=True),
+          Label("Glocke und Push an Personen, die dem Plugin zugestimmt haben, oder an die Person, die es gerade "
+                "benutzt; eigenes Kontingent, je Person abschaltbar.",
+                "In-app notice and push to people who agreed to the plugin, or to the person using it; separate "
+                "quota, can be turned off per person."),
+          identity=True),
     # Eigenes Recht statt eines Teils von notify:member: Auch ein Plugin ohne Identität darf es, weil es nur die Rolle
     # nennt und nie erfährt, wer dahintersteht
     Scope("notify:roles", "write",
@@ -117,8 +119,7 @@ _TABLE = (
           Label("Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer "
                 "das ist; eigenes Kontingent, je Person abschaltbar.",
                 "In-app notice and push to everyone with a role the admin assigned. The plugin does not learn who they "
-                "are; separate quota, can be turned off per person."),
-          service=True),
+                "are; separate quota, can be turned off per person.")),
     Scope("events:write", "write",
           Label("Eigene Termine anlegen und ändern", "Create and change its own events"),
           Label("Unter dem Namen des Plugins, nur in freigegebenen {other} und nur selbst angelegte Termine.",

@@ -60,6 +60,7 @@ from .plugins import bridge as plugin_bridge
 from .plugins import handoff as plugin_handoff
 from .plugins import records as plugin_records
 from .plugins import serve as plugin_serve
+from .plugins.notices import Limited as NotifyLimited
 
 
 class RedactTokens(logging.Filter):
@@ -127,6 +128,7 @@ app.add_middleware(
 
 app.add_exception_handler(Problem, problem_handler)
 app.add_exception_handler(PersonalRateLimited, personal_api.rate_limited)
+app.add_exception_handler(NotifyLimited, integrations.notify_limited)
 
 
 @app.exception_handler(RequestValidationError)

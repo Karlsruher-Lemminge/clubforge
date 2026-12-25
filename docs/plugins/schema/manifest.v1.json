@@ -601,6 +601,58 @@
       "title": "Name",
       "type": "object"
     },
+    "NoticeTemplate": {
+      "additionalProperties": false,
+      "description": "Benachrichtigung, die eine Seite des Plugins auslösen darf (`notify.send`). Der Text steht fest, damit niemand\nüber ein Plugin beliebige Nachrichten verschickt.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "to": {
+          "description": "`self`: die Person selbst; `role:<rolle>`: alle mit dieser Rolle des Plugins",
+          "pattern": "^(self|role:[a-z][a-z0-9_-]{0,39})$",
+          "title": "To",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "body": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LongText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "page": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "diese Seite des Plugins öffnet sich beim Antippen",
+          "title": "Page"
+        }
+      },
+      "required": [
+        "id",
+        "to",
+        "title"
+      ],
+      "title": "NoticeTemplate",
+      "type": "object"
+    },
     "Option": {
       "additionalProperties": false,
       "properties": {
@@ -1157,6 +1209,15 @@
       },
       "maxItems": 40,
       "title": "Slots",
+      "type": "array"
+    },
+    "notices": {
+      "description": "Benachrichtigungen, die eine Seite auslösen darf; braucht `notify:member` oder `notify:roles`",
+      "items": {
+        "$ref": "#/$defs/NoticeTemplate"
+      },
+      "maxItems": 20,
+      "title": "Notices",
       "type": "array"
     },
     "stats": {

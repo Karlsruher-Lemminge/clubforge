@@ -24,6 +24,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | --- | --- | --- | --- |
 | GET | `/me` | Eigenes Dienstkonto | – |
 | GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
+| GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
 | GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
 | PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
 | DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
@@ -140,12 +141,61 @@ Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur f�
 | `title` | ja | höchstens 80 Zeichen |
 | `body` | nein | höchstens 300 Zeichen |
 | `url` | nein | Pfad in der App, beginnt mit `/` |
-| `audience` | ja | `club` oder `rudel` |
+| `audience` | statt `to` | `club` oder `rudel` |
 | `rudel_ids` | genau bei `rudel` | 1 bis 20 nicht private Gruppen |
 
 Antwort `202` mit `id`; `200` mit `duplicate: true`, wenn derselbe Text in der letzten Stunde schon hinausging. Ist das [Kontingent](grenzwerte.md#dienst) verbraucht, kommt `429 notify_limit` mit `Retry-After`.
 
 Nur Personen, die das Plugin nutzen dürfen, bekommen sie. Die Beschränkung auf Gruppen gilt hier **nicht**: Mit `notify:send` erreicht das Plugin alle nicht privaten Gruppen.
+
+### An Personen oder eine Rolle
+
+Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
+
+```json
+{ "title": "Beleg erstattet", "url": "/erweiterung/beispiel/start?ziel=b-17", "to": { "persons": ["01990000-0000-7000-8000-00000000000c"] } }
+```
+
+```json
+{ "title": "Drei Belege warten", "url": "/erweiterung/beispiel/pruefen", "to": { "role": "kasse" } }
+```
+
+| `to` | Recht | Wer |
+|---|---|---|
+| `persons` | `notify:member` | 1 bis 20 Kennungen. Jede Person muss zugestimmt haben und das Plugin nutzen dürfen. Trifft das auf eine nicht zu, kommt `422 unknown_person`, und niemand bekommt etwas |
+| `role` | `notify:roles` | Alle mit dieser Rolle des Plugins. Du erfährst nicht, wer und wie viele; hat sie niemand, kommt `422 empty_role` |
+
+- Eine Kennung aus einem Formular oder Knopf ohne Zustimmung reicht hier nicht.
+- `202` heißt angenommen, nicht zugestellt: Wer das Plugin [stummgeschaltet](../datenschutz.md) hat, bekommt nichts. Das erfährst du nicht.
+- Die [Grenzen](grenzwerte.md#dienst) zählen getrennt von `notify:send`.
+- clubforge prüft deinen Text nicht. Schreib nichts Vertrauliches hinein: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+## Zusagen lesen
+
+`GET /commitments` mit dem Recht `commitments:read` (dazu `events:read`) nennt, wer zu einem Termin geantwortet hat, als Kennung und ohne Namen.
+
+```json
+{
+  "commitments": [
+    { "occurrence_id": "01990000-0000-7000-8000-00000000000d", "event_id": "01990000-0000-7000-8000-00000000000e", "person": "01990000-0000-7000-8000-00000000000c", "status": "going", "updated_at": "2026-12-22T18:00:00Z" }
+  ],
+  "restricted": [],
+  "next_cursor": null
+}
+```
+
+- `status` ist `going`, `maybe`, `declined` oder `waitlist`. Notiz und Gäste stehen nicht dabei.
+- **Es fehlen Personen, ohne dass es dasteht.** Dabei ist nur, wer in einer freigegebenen Gruppe ist, das Plugin nutzen darf und den Zu- und Absagen eigens zugestimmt hat, beim ersten Öffnen oder unter „Ich › Plugins“. Für Summen nimm die Zahlen aus `GET /events`.
+- **Ersetze bei dir immer den ganzen Zeitraum.** Wer widerruft oder die Gruppe verlässt, fehlt beim nächsten Abruf; lösche dann, was du gespeichert hast.
+- `restricted` nennt Termine, zu denen du keine Antworten bekommst: Ihre Teilnehmerliste sehen nur Verantwortliche, oder sie gehen auch an eine private Gruppe. Welcher Grund es ist, steht nicht dabei.
+- Höchstens 62 Tage je Anfrage, ohne Angabe die nächsten 30. Mit `occurrence_id` fragst du nur einen Termin ab.
+- Einmal je Stunde steht der Abruf im Protokoll des Vereins.
+
+Der Webhook [`CommitmentChanged`](webhooks.md#commitmentchanged) nennt auch mit diesem Recht keine Person. Er sagt dir, wann sich ein Abruf lohnt.
+
+## Verantwortliche eines Termins
+
+`GET /events` nennt sie unter `responsibles`, aber nur mit `members:read`; sonst ist das Feld `null`. `id` ist die Mitglieds-ID wie in `GET /members`, `person` die Kennung für dein Plugin und `null`, solange die Person nicht zugestimmt hat. App-gesperrte Personen fehlen.
 
 ## Plugin-Token prüfen
 

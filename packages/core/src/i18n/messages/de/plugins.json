@@ -12,6 +12,8 @@
   "until": "auch ohne offene Seite, bis {day}",
   "revoke": "Widerrufen",
   "revokeConfirm": "Wirklich widerrufen?",
+  "notify": "Benachrichtigungen dieses Plugins",
+  "notifyHelp": "Betrifft alles, was das Plugin dir über die Glocke oder als Push schickt. Das Plugin erfährt nicht, dass du sie abgeschaltet hast.",
   "forget": "Formulare und Knöpfe vergessen",
   "forgetConfirm": "Wirklich beenden?",
   "forgetHelp": "Wer ein Formular dieses Plugins abschickt oder einen seiner Knöpfe drückt, ist dem Dienst danach bekannt, auch ohne Freigabe. Das kannst du beenden. Deine Einträge bleiben.",

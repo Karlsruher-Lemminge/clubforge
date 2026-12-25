@@ -63,18 +63,20 @@ on('zwei-links', async () => { for (const n of [1, 2]) await call('ui.openExtern
 on('anlegen', async () => { const r = await call('records.put', { collection: 'groesse', owner: { type: 'member' }, data: { wert: 'M' } }); return [r.mine, r.author === null, r.owner.id === null]; });
 on('eigene', async () => (await call('records.list', { collection: 'groesse', mine: true })).records.map((r) => [r.mine, r.data.wert]));
 on('toast', () => call('ui.toast', { text: 'Gespeichert' }));
+on('melden', () => call('notify.send', { notice: 'erinnerung', target: 'beleg_7' }));
 on('weiter', () => call('ui.navigate', { path: '/profil' }));
 on('api', async () => (await fetch('/api/v1/auth/token', { credentials: 'include' })).text());
 parent.postMessage({ clubforge: 'plugin', type: 'hello', versions: [1], nonce: crypto.randomUUID() }, '*');
 `;
 
 const page = (extra = '') =>
-  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'weiter', 'api', 'eigen', 'falle-token', 'falle-link', 'zwei-links', 'dieb', 'block-token', 'block-link', 'anlegen', 'eigene'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
+  `<!doctype html><html lang="de"><meta charset="utf-8"><title>Probe</title><style>button{display:block;min-height:44px}</style>${['token', 'link', 'toast', 'melden', 'weiter', 'api', 'eigen', 'falle-token', 'falle-link', 'zwei-links', 'dieb', 'block-token', 'block-link', 'anlegen', 'eigene'].map((b) => `<button id="${b}">${b}</button>`).join('')}<div id="out"></div>${extra}<script type="module" src="app.js"></script></html>`;
 
 const manifest = (slug: string) => ({
   manifest: 1, id: slug, version: '1.0.0', min_clubforge: '0.1.0', name: { de: 'Probe', en: 'Probe' },
   description: { de: 'Prüft die Seite eines Plugins' }, publisher: { name: 'Beispielverein' }, identity: 'required',
-  scopes: ['identity:name', 'events:read', 'commitments:read'],
+  scopes: ['identity:name', 'events:read', 'commitments:read', 'notify:member'],
+  notices: [{ id: 'erinnerung', to: 'self', title: { de: 'Beleg fehlt' }, page: 'start' }],
   settings: [
     { key: 'gruss', type: 'text', page: true, label: { de: 'Gruß' } },
     { key: 'intern', type: 'text', label: { de: 'Intern' } },
@@ -168,6 +170,8 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser, bro
   await expect(frame.locator('#link-out')).toHaveText('Fehler cancelled');
   await frame.locator('#toast').click();
   await expect(p.getByTestId('plugin-toast')).toHaveText('Probe: Gespeichert');
+  await frame.locator('#melden').click();
+  await expect(frame.locator('#melden-out')).toHaveText('{}');
   await p.screenshot({ path: 'reports/plugin-seite.png' });
   await frame.locator('#weiter').click();
   await expect(p).toHaveURL(/\/profil$/);
@@ -179,6 +183,16 @@ test('Plugin-Seite: Kontext, Zustimmung, Token, Widerruf', async ({ browser, bro
   await p.getByTestId('profile-plugins-open').click();
   const mine = p.getByTestId(`my-plugin-${slug}`);
   await expect(mine.getByTestId(`my-plugin-${slug}-identity:name`)).toBeVisible();
+  // Die Benachrichtigung der Seite steht unter der Glocke; stummschalten geht je Plugin und bleibt nach dem Neuladen
+  await expect
+    .poll(() => ownerSql('SELECT title, target_url FROM notification WHERE target_url LIKE $1', [`/erweiterung/${slug}/%`]), { timeout: 30_000 })
+    .toEqual([{ title: 'Probe: Beleg fehlt', target_url: `/erweiterung/${slug}/start?ziel=beleg_7` }]);
+  const bell = mine.getByTestId(`my-plugin-${slug}-notify`).getByRole('switch');
+  await expect(bell).toBeChecked();
+  await bell.click();
+  await expect(bell).not.toBeChecked();
+  await p.reload();
+  await expect(bell).not.toBeChecked({ timeout: 60_000 });
   await mine.getByTestId(`my-plugin-${slug}-commitments:read-allow`).click();
   await expect(mine.getByTestId(`my-plugin-${slug}-commitments:read`)).toContainText('auch ohne offene Seite, bis');
   await expectLayout(p, 'Profil › Plugins');

@@ -45,6 +45,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten |
 | `pages` | nein | Liste aus [AppPage](manifest.md#apppage) oder [BlocksPage](manifest.md#blockspage) oder [ExternalPage](manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
 | `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
+| `notices` | nein | Liste aus [NoticeTemplate](manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](bruecke.md#notifysend) auslösen darf |
 | `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](manifest.md#service) | Eigener Dienst: [Dienst](dienst.md) |
@@ -204,6 +205,20 @@ Für `settings` und Formularfelder mit Auswahl.
 
 Adressen brauchen `https`, einen öffentlichen Namen und Port 443, ohne Zugangsdaten. IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` lehnt der Prüfer ab.
 
+## NoticeTemplate
+
+Eine Vorlage für [`notify.send`](bruecke.md#notifysend).
+
+<!-- erzeugt: manifest NoticeTemplate -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Eindeutiger Name im Manifest |
+| `to` | ja | Text, Muster `^(self\|role:[a-z][a-z0-9_-]{0,39})$` | `self`: die Person, die die Seite benutzt; `role:<id>`: alle mit dieser Rolle des Plugins |
+| `title` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Überschrift; davor setzt clubforge den Namen des Plugins |
+| `body` | nein | [Text](manifest.md#text), höchstens 1.000 Zeichen | Text darunter |
+| `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite des Plugins mit `kind: app`, die sich beim Antippen öffnet |
+<!-- Ende erzeugt -->
+
 ## Stats
 
 Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
@@ -233,6 +248,13 @@ Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
 - Setzt ein Recht ein anderes voraus, stehen beide im Manifest.
 - Rechte, die eine Kennung oder einen Dienst brauchen, verlangen `identity: required` beziehungsweise `service`. Welche das sind, steht unter [Rechte](rechte.md).
 - `ext:write:<id>` für den eigenen Namespace gehört automatisch dazu. Trage kein `ext:write:…` ein.
+
+- `notify:member` und `notify:roles` brauchen einen Dienst oder eine Vorlage unter `notices`.
+
+**Benachrichtigungen**
+
+- `notices` braucht ein Web-Paket und `identity: required`.
+- Eine Vorlage an `self` verlangt das Recht `notify:member`, eine an `role:<id>` das Recht `notify:roles`. Die Rolle steht in `roles`; `role:club_admin` geht nicht.
 
 **`identity: none`**
 

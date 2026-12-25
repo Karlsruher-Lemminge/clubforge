@@ -338,6 +338,7 @@ export declare const METHODS: {
         to: string;
     } & Partial<{
         cursor: string;
+        responsibles: boolean;
     }>, {
         occurrences: ({
             id: string;
@@ -354,7 +355,12 @@ export declare const METHODS: {
             going: number;
             maybe: number;
             waitlist: number;
-        } & Partial<{}>)[];
+        } & Partial<{
+            responsibles: ({
+                person: string | null;
+                display_name: string;
+            } & Partial<{}>)[];
+        }>)[];
         next_cursor: string | null;
     } & Partial<{}>>;
     'members.search': Method<{
@@ -367,6 +373,11 @@ export declare const METHODS: {
             display_name: string;
         } & Partial<{}>)[];
     } & Partial<{}>>;
+    'notify.send': Method<{
+        notice: string;
+    } & Partial<{
+        target: string;
+    }>, {} & Partial<{}>>;
     'groups.list': Method<{} & Partial<{}>, {
         groups: ({
             id: string;

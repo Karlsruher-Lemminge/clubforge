@@ -104,6 +104,7 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`records.delete`](#recordsdelete) | – | nein | nein |
 | [`events.list`](#eventslist) | `events:read` | nein | nein |
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
+| [`notify.send`](#notifysend) | – | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
 | [`ui.toast`](#uitoast) | – | ja | nein |
 | [`ui.resize`](#uiresize) | – | ja | nein |
@@ -420,6 +421,7 @@ Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 | `from` | ja | Zeitpunkt mit Zeitzone | Beginn, eingeschlossen |
 | `to` | ja | Zeitpunkt mit Zeitzone | Ende, ausgeschlossen; höchstens 400 Tage nach `from` |
 | `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
+| `responsibles` | nein | `true` \| `false` | `true`: auch die Verantwortlichen; braucht `members:read` und die Zustimmung der Person |
 
 **Ergebnis**:
 
@@ -440,6 +442,9 @@ Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 | `occurrences[].going` | ja | Ganzzahl, höchstens 1.000.000 | Zusagen |
 | `occurrences[].maybe` | ja | Ganzzahl, höchstens 1.000.000 | Antworten „vielleicht“ |
 | `occurrences[].waitlist` | ja | Ganzzahl, höchstens 1.000.000 | Personen auf der Warteliste |
+| `occurrences[].responsibles` | nein | Liste, höchstens 200 | Verantwortliche des Termins oder seiner Serie, nur auf Wunsch |
+| `occurrences[].responsibles[].person` | ja | UUID oder `null` | Kennung; `null`, solange die gefundene Person nicht zugestimmt hat |
+| `occurrences[].responsibles[].display_name` | ja | Text, höchstens 200 Zeichen | Anzeigename |
 | `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
 <!-- Ende erzeugt -->
 
@@ -457,7 +462,9 @@ const lastDay = (o) => day(Math.max(Date.parse(o.start_at), Date.parse(o.end_at)
 
 Verlass dich nicht auf Mitternacht: clubforge erzwingt sie bei ganztägigen Terminen nicht. Zeige dort nur Tage an, keine Uhrzeiten.
 
-Besondere Fehler: `missing_scope`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
+**Verantwortliche** kommen nur mit `responsibles: true`. Dann gilt dasselbe wie bei [`members.search`](#memberssearch): Das Plugin braucht `members:read`, und die Person, die die Seite benutzt, muss zugestimmt haben. Der Name steht immer da, die Kennung nur bei Verantwortlichen, die selbst zugestimmt haben.
+
+Besondere Fehler: `missing_scope`; `consent_required` nur mit `responsibles`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
 
 ```js
 const from = new Date();
@@ -527,6 +534,46 @@ Besondere Fehler: `missing_scope`.
 const { groups } = await bridge.call('groups.list', {});
 console.log(groups.map((g) => g.name));
 ```
+
+## `notify.send`
+
+Verschickt eine Benachrichtigung, deren Text im Manifest steht. Glocke und Push nennen dein Plugin als Absender.
+
+<!-- erzeugt: methode notify.send -->
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `notice` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` einer Vorlage aus `notices` |
+| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Landet als `?ziel=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat |
+
+**Ergebnis**: `{}`.
+<!-- Ende erzeugt -->
+
+```json
+"scopes": ["notify:roles"],
+"roles": [{ "id": "kasse", "label": { "de": "Kasse" } }],
+"pages": [{ "id": "pruefen", "title": { "de": "Belege prüfen" }, "kind": "app", "path": "index.html" }],
+"notices": [
+  { "id": "eingereicht", "to": "role:kasse", "title": { "de": "Neuer Beleg" }, "page": "pruefen" }
+]
+```
+
+```js
+const beleg = '0199a4f0-0000-7000-8000-000000000001'; // die `id` des Datensatzes, um den es geht
+await bridge.call('notify.send', { notice: 'eingereicht', target: beleg });
+```
+
+- **Eigenen Text kann die Seite nicht mitgeben.** Sonst könnte jedes Mitglied über dein Plugin beliebige Nachrichten verschicken. Was wechselt, gehört auf die Seite, die sich öffnet: `target` kommt dort als [`context.target`](#contextget) an.
+- **Recht:** `notify:member` für Vorlagen an `self`, `notify:roles` für Vorlagen an eine Rolle. Eine Zustimmung der Person ist nicht nötig.
+- **Wer etwas bekommt, erfährt die Seite nicht.** Bei einer Rolle bekommt die Person, die die Seite benutzt, selbst nichts, auch wenn sie die Rolle hat.
+- **Wiederholen ist gefahrlos:** Dieselbe Vorlage mit demselben `target` geht binnen einer Stunde nur einmal hinaus, die Antwort ist trotzdem `{}`.
+- Ältere clubforge kennen die Methode nicht (`unknown_method`) und lehnen ein Manifest mit `notices` ab. Setze `min_clubforge` entsprechend.
+- Schreib nichts Vertrauliches in `title` und `body`: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+Besondere Fehler: `not_found`, wenn es die Vorlage nicht gibt; `missing_scope`; `rate_limited` über den [Grenzen](grenzwerte.md#benachrichtigungen-von-einer-seite); `rejected` mit `empty_role`, wenn niemand die Rolle hat, und mit `invalid_target`, wenn die Vorlage kein `page` hat.
 
 ## `ui.toast`
 

@@ -628,6 +628,8 @@
       "integration_ext_delete": "Extension data deleted",
       "integration_namespace_delete": "Extension data of an integration deleted",
       "integration_notify": "Notice from an integration sent",
+      "integration_commitments_read": "Responses read",
+      "integration_notify_to": "Message from a plugin to people or a role sent",
       "member_source_enable": "Member source set up",
       "member_source_update": "Member source changed",
       "member_source_run": "Sync with the member source",

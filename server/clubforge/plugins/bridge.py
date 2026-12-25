@@ -22,7 +22,7 @@ from ..config import settings
 from ..db import tx
 from ..errors import Problem
 from ..ids import uuid7
-from . import anonymous, consent, records, registry, tokens
+from . import anonymous, consent, notices, records, registry, tokens
 from .manifest import AppPage, Manifest, Name, Text
 from .registry import Plugin
 from .session import CurrentPluginUser, create_session, identity_none, plugin_tx, token_hash
@@ -153,6 +153,8 @@ class MyPlugin(BaseModel):
     identity: Literal["required", "none"]
     possible: list[str]
     grants: list[GrantOut]
+    notifies: bool  # darf Personen oder Rollen benachrichtigen
+    muted: bool  # die Person will keine
 
 
 @me_router.get("", summary="Plugins und Zustimmungen für Profil › Plugins")
@@ -160,13 +162,35 @@ def my_plugins(p: CurrentPrincipal) -> list[MyPlugin]:
     with tx(p.member_id) as conn:
         on = {x.id: x for x in registry.load_all(conn) if registry.may_use(conn, x, p.member_id)}
         grants = conn.execute(text(GRANTS)).mappings().all()
+        muted = set(conn.execute(text("SELECT plugin_id FROM plugin_mute")).scalars())
         out = []
         for r in conn.execute(text("SELECT id, slug, manifest FROM cf_my_plugins()")).all():
             own = [GrantOut.model_validate(dict(g)) for g in grants if g["plugin_id"] == r.id]
             m, active = Manifest.model_validate(r.manifest), on.get(r.id)
             out.append(MyPlugin(slug=r.slug, name=m.name, enabled=active is not None, identity=m.identity,
-                                possible=consent.possible(active) if active else [], grants=own))
+                                possible=consent.possible(active) if active else [], grants=own,
+                                notifies=active is not None and any(s.startswith("notify:") for s in active.scopes),
+                                muted=r.id in muted))
         return out
+
+
+class MuteIn(_In):
+    muted: bool
+
+
+@router.put("/mute", summary="Benachrichtigungen dieses Plugins ab- oder anschalten")
+def mute(slug: str, p: CurrentPrincipal, body: MuteIn) -> dict[str, bool]:
+    """Geht wie der Widerruf auch bei einem abgeschalteten Plugin. Das Plugin erfährt nichts davon."""
+    with tx(p.member_id) as conn:
+        plugin = conn.execute(text("SELECT id FROM cf_my_plugins() WHERE slug = :s"), {"s": slug}).scalar()
+        if plugin is None:
+            raise registry.not_found()
+        if body.muted:
+            conn.execute(text("""INSERT INTO plugin_mute (plugin_id, member_id) VALUES (:p, cf_member())
+                                 ON CONFLICT DO NOTHING"""), {"p": plugin})
+        else:
+            conn.execute(text("DELETE FROM plugin_mute WHERE plugin_id = :p"), {"p": plugin})
+    return {"muted": body.muted}
 
 
 # ---------------------------------------------------------------- Übergabe an den System-Browser
@@ -303,7 +327,27 @@ def public(slug: str, page: Annotated[str, Query(max_length=40)], response: Resp
     return out
 
 
+# ---------------------------------------------------------------- Benachrichtigen
+
+
+class NoticeIn(_In):
+    notice: str = Field(max_length=40)
+    target: Annotated[str | None, Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")] = None
+
+
+@router.post("/notify", summary="Vorlage aus dem Manifest verschicken (notify.send)")
+def notify(u: CurrentPluginUser, body: NoticeIn) -> dict:
+    with plugin_tx(u) as conn:
+        notices.from_page(conn, u, body.notice, body.target)
+    return {}
+
+
 # ---------------------------------------------------------------- Lesewege
+
+
+class ResponsibleOut(BaseModel):
+    person: UUID | None
+    display_name: str
 
 
 class OccurrenceOut(BaseModel):
@@ -321,6 +365,7 @@ class OccurrenceOut(BaseModel):
     going: int
     maybe: int
     waitlist: int
+    responsibles: list[ResponsibleOut] | None = None  # nur auf Wunsch der Seite
 
 
 class OccurrencePage(BaseModel):
@@ -328,11 +373,11 @@ class OccurrencePage(BaseModel):
     next_cursor: str | None
 
 
-def _cursor(row) -> str:
+def make_cursor(row) -> str:
     return base64.urlsafe_b64encode(json.dumps([row.start_at.isoformat(), str(row.id)]).encode()).decode()
 
 
-def _parse_cursor(value: str) -> tuple[datetime, UUID]:
+def parse_cursor(value: str) -> tuple[datetime, UUID]:
     try:
         at, i = json.loads(base64.urlsafe_b64decode(value.encode()))
         start = datetime.fromisoformat(at)
@@ -349,17 +394,25 @@ def _as_account(conn: Connection, p: Plugin) -> None:
     conn.execute(text("SELECT set_config('app.integration_id', :a, true)"), {"a": str(p.account_id)})
 
 
-@router.get("/events", summary="Termine, die Plugin und Person sehen (events.list)")
+@router.get("/events", summary="Termine, die Plugin und Person sehen (events.list)",
+            response_model_exclude_unset=True)
 def events(u: CurrentPluginUser, from_: Annotated[datetime, Query(alias="from")], to: datetime,
-           cursor: Annotated[str | None, Query(max_length=500)] = None) -> OccurrencePage:
-    u.plugin.need("events:read")
+           cursor: Annotated[str | None, Query(max_length=500)] = None, responsibles: bool = False) -> OccurrencePage:
+    """Mit `responsibles` auch die Verantwortlichen, unter denselben Bedingungen wie `members.search`. Nur auf Wunsch:
+    Ohne Zustimmung der Person gäbe es sonst gar keine Termine mehr."""
+    u.plugin.need("events:read", *(["members:read"] if responsibles else []))
     if from_.tzinfo is None or to.tzinfo is None:
         raise Problem(422, "invalid_query", "from und to brauchen eine Zeitzone")
     if not timedelta(0) < to - from_ <= timedelta(days=400):
         raise Problem(422, "invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
-    after = _parse_cursor(cursor) if cursor else (from_, UUID(int=0))
+    after = parse_cursor(cursor) if cursor else (from_, UUID(int=0))
     with plugin_tx(u) as conn:
+        if responsibles and not consent.granted(conn, u.plugin.id, u.member_id, consent.IDENTITY):
+            raise Problem(403, "consent_required", "Dafür fehlt noch deine Zustimmung", missing=[consent.IDENTITY])
         _as_account(conn, u.plugin)
+        details = {r.id: r.responsibles or [] for r in conn.execute(
+            text("SELECT id, responsibles FROM cf_integration_occurrence_details(:f, :t)"), {"f": from_, "t": to})
+                   } if responsibles else {}
         rows = conn.execute(text("""
             SELECT x.id, x.event_id, left(x.title, 200) AS title, x.start_at, x.end_at, x.all_day,
                    left(x.location, 200) AS location, x.cancelled_at, left(o.cancel_reason, 1000) AS cancel_reason,
@@ -369,8 +422,17 @@ def events(u: CurrentPluginUser, from_: Annotated[datetime, Query(alias="from")]
             {"f": from_, "t": to, "a": after[0], "i": after[1], "n": EVENTS_LIMIT + 1}).all()
     more = len(rows) > EVENTS_LIMIT
     rows = rows[:EVENTS_LIMIT]
-    return OccurrencePage(occurrences=[OccurrenceOut.model_validate(dict(r._mapping)) for r in rows],
-                          next_cursor=_cursor(rows[-1]) if more else None)
+    out = [dict(r._mapping) for r in rows]
+    if responsibles:
+        people = {UUID(x["id"]) for r in rows for x in details.get(r.id, ())}
+        with plugin_tx(u) as conn:
+            known = {str(m): registry.subject(conn, u.plugin.id, m) for m in sorted(people, key=str)
+                     if consent.granted(conn, u.plugin.id, m, consent.IDENTITY)}
+        for o in out:
+            o["responsibles"] = [{"person": known.get(x["id"]), "display_name": x["display_name"][:200]}
+                                 for x in details.get(o["id"], ())]
+    return OccurrencePage(occurrences=[OccurrenceOut.model_validate(o) for o in out],
+                          next_cursor=make_cursor(rows[-1]) if more else None)
 
 
 @router.get("/members", summary="Mitglieder nach Namen suchen (members.search)")

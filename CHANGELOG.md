@@ -9,6 +9,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [0.8.2] - 2026-12-25
 
 ### Neu
+- **Plugins benachrichtigen Personen und Rollen:** Ein Plugin kann einzelne Personen benachrichtigen, die ihm zugestimmt haben,
+  und alle mit einer seiner Rollen, etwa „Neuer Beleg“ an die Kasse. Es steht immer als Absender davor. Aus einer Seite
+  heraus geht das nur mit festem Text aus dem Plugin. Wer von einem Plugin nichts hören will,
+  schaltet es unter Ich › Plugins stumm; die Art „Nachricht eines Plugins“ steht auch in den Benachrichtigungen.
+- **Plugins und Dienste lesen Verantwortliche:** Mit den Rechten für Termine und Mitglieder steht bei jedem Termin, wer ihn
+  verantwortet, für Dienste auch der Grund einer Absage.
+- **`url` bei Benachrichtigungen von Integrationen** nimmt nur noch Pfade zu Seiten der App an, nichts unter `/api` und `/plugins`.
+- **Plugins lesen Zu- und Absagen**, aber nur von Mitgliedern freigegebener Gruppen, die dem eigens zugestimmt haben. Termine,
+  deren Teilnehmerliste nur Verantwortliche sehen oder die auch an eine private Gruppe gehen, bleiben außen vor.
 - **Plugins für einen Teil des Vereins:** Unter Verwaltung › Plugins legen Vereins-Admins fest, wer ein Plugin nutzen darf: alle,
   Vereins-Admins, Vereinsrollen, Gruppen oder einzelne Personen. Alle anderen sehen es nicht. Installierte Plugins bleiben für
   alle offen, bis jemand das ändert.

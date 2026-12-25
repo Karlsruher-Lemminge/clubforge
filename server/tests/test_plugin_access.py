@@ -38,6 +38,8 @@ EVERYONE = {**NOBODY, "everyone": True}
 CARD = {"owner_type": "club", "data": {"v": 1, "title": "Karte", "button": {"label": "Los", "action": "los"}}}
 # Gültige Angaben, damit nie ein 422 an der Stelle des 404 steht. Eine neue Route ohne Eintrag fällt damit auf
 SENT = {
+    ("POST", "notify"): {"json": {"notice": "x"}},
+    ("PUT", "mute"): {"json": {"muted": True}},
     ("PUT", "consent"): {"json": {"grants": [{"scope": "identity"}]}},
     ("POST", "open"): {"json": {"page": "start"}},
     ("GET", "events"): {"params": {"from": datetime.now(UTC).isoformat(),
