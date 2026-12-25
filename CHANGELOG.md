@@ -55,6 +55,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   hinterlegt) und kein anderer nutzbarer Weg bleibt.
 
 ### Behoben
+- **Termine mit verdeckter Teilnehmerliste:** Wer bearbeiten darf, ohne selbst verantwortlich zu sein, konnte einen Termin oder
+  eine ganze Serie löschen, obwohl schon jemand zugesagt hatte. Alles verschwand ohne Absage und ohne Mitteilung. Jetzt verlangt
+  clubforge auch hier eine Absage, und alle mit Zusage erfahren davon. Beim Kürzen einer Serie wird ein Termin mit Zusagen
+  abgesagt; bisher scheiterte das Speichern.
+- **Serien:** Ein einzeln gelöschter Termin bleibt gelöscht. Bisher erschien er spätestens nach einer Stunde wieder. Termine, die
+  so zurückgekommen sind, bitte einmal erneut löschen.
 - **Ich:** Ein schneller Tipp direkt nach dem Öffnen konnte verloren gehen, weil die eigenen Gruppen erst danach erschienen und
   die Zeilen nach unten schoben. Die Seite erscheint jetzt erst, wenn Gruppen und Menü geladen sind.
   Die Zeile „Plugins“ steht jetzt am Ende der Einstellungen, das Kalender-Abo ganz unten; beide verschieben nichts mehr.
