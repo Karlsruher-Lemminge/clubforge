@@ -194,6 +194,17 @@ Jede Seite hat eine feste Adresse, `https://verein.example.org/erweiterung/<id>/
 Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?ziel=…` öffnest du etwas Bestimmtes; die Seite liest
 den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
 
+## Was du ohne das Repo brauchst
+
+Das Repo von clubforge ist nicht öffentlich. Hast du keinen Zugang, lass dir vom Verein diese Teile geben:
+
+- `docs/plugins/` mit dem SDK,
+- `scripts/plugin.py`,
+- die passende Vorlage aus `plugins/vorlagen/`.
+
+Damit kannst du ein Plugin schreiben, mit `check --quick` grob prüfen und mit `pack --quick` packen. Der volle Prüfer steckt im Server-Image und braucht eine
+Fassung, die Plugins kennt; ohne ihn prüft der Server beim Hochladen und nennt jeden Fehler.
+
 ## Das SDK
 
 Das SDK liegt auf keiner Paket-Registry. Du brauchst nur eine Datei: [`sdk/clubforge-plugin.js`](sdk/clubforge-plugin.js), ein ES-Modul ohne
@@ -2767,7 +2778,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
 
 - **Personen sind Kennungen.** Wer nicht zugestimmt hat, steht als `null` da. Ausnahme ist `GET /members` mit `members:read`: Dort stehen Mitglieds-IDs und Namen.
-- **Private Gruppen** kommen nirgends vor.
+- **Private Gruppen** kommen nirgends vor. `GET /groups` antwortet mit `{ "groups": [{ "id": "…", "name": "Laufen" }] }`.
 - Ist das Plugin abgeschaltet, antwortet jeder Aufruf mit `token_revoked`.
 
 ## Eigenes Plugin
@@ -2894,7 +2905,7 @@ KEYS = jwt.PyJWKClient(f"{CLUB}/api/v1/auth/jwks.json")
 
 
 def person(token: str) -> dict:
-    key = KEYS.get_signing_key_from_jwt(token)
+    key = KEYS.get_signing_key_from_jwt(token).key
     return jwt.decode(token, key, algorithms=["EdDSA"], audience="plugin:beispiel", issuer=CLUB)
 ```
 
@@ -3227,10 +3238,10 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `settings` | nein | Liste aus [Setting](referenz/manifest.md#setting), höchstens 40 | Einstellungen für die Verwaltung |
 | `roles` | nein | Liste aus [Role](referenz/manifest.md#role), höchstens 20 | Eigene Rollen des Plugins |
 | `collections` | nein | Objekt: Name → [Collection](referenz/manifest.md#collection), höchstens 20 | Name der Sammlung → ihr Aufbau: [Sammlungen](referenz/sammlungen.md) |
-| `blocks` | nein | Liste aus [FormBlock](referenz/stellen-und-bloecke.md#formular-uiform) oder [TableBlock](referenz/stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML |
+| `blocks` | nein | Liste aus [FormBlock](referenz/stellen-und-bloecke.md#formular-uiform) oder [TableBlock](referenz/stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt sie noch nicht an |
 | `pages` | nein | Liste aus [AppPage](referenz/manifest.md#apppage) oder [BlocksPage](referenz/manifest.md#blockspage) oder [ExternalPage](referenz/manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
-| `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und Blöcke in der App erscheinen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
-| `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
+| `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und Blöcke in der App erscheinen sollen; noch nicht verfügbar: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
+| `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](referenz/manifest.md#service) | Eigener Dienst: [Dienst](referenz/dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](referenz/webhooks.md) |
@@ -3554,8 +3565,8 @@ Seiten greifen über die [Brücke](referenz/bruecke.md#recordslist) zu, der Dien
 
 ## Besitzer
 
-Jeder Datensatz hängt an genau einem Objekt, dem Besitzer. Er bestimmt, wen `viewers` und `editors` meinen, und lässt sich später nicht ändern. Verschwindet der Besitzer, verschwinden
-seine Datensätze.
+Jeder Datensatz hängt an genau einem Objekt, dem Besitzer. Er bestimmt, wen `viewers` und `editors` meinen, und lässt sich später nicht ändern. Wird ein
+Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze daran.
 
 | `owner` | Der Datensatz hängt an | `owner` beim Schreiben |
 |---|---|---|

@@ -40,8 +40,8 @@ Seiten greifen über die [Brücke](bruecke.md#recordslist) zu, der Dienst über 
 
 ## Besitzer
 
-Jeder Datensatz hängt an genau einem Objekt, dem Besitzer. Er bestimmt, wen `viewers` und `editors` meinen, und lässt sich später nicht ändern. Verschwindet der Besitzer, verschwinden
-seine Datensätze.
+Jeder Datensatz hängt an genau einem Objekt, dem Besitzer. Er bestimmt, wen `viewers` und `editors` meinen, und lässt sich später nicht ändern. Wird ein
+Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze daran.
 
 | `owner` | Der Datensatz hängt an | `owner` beim Schreiben |
 |---|---|---|

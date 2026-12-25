@@ -42,10 +42,10 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `settings` | nein | Liste aus [Setting](manifest.md#setting), höchstens 40 | Einstellungen für die Verwaltung |
 | `roles` | nein | Liste aus [Role](manifest.md#role), höchstens 20 | Eigene Rollen des Plugins |
 | `collections` | nein | Objekt: Name → [Collection](manifest.md#collection), höchstens 20 | Name der Sammlung → ihr Aufbau: [Sammlungen](sammlungen.md) |
-| `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML |
+| `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt sie noch nicht an |
 | `pages` | nein | Liste aus [AppPage](manifest.md#apppage) oder [BlocksPage](manifest.md#blockspage) oder [ExternalPage](manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
-| `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und Blöcke in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
-| `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
+| `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und Blöcke in der App erscheinen sollen; noch nicht verfügbar: [Stellen und Blöcke](stellen-und-bloecke.md) |
+| `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](manifest.md#service) | Eigener Dienst: [Dienst](dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](webhooks.md) |

@@ -40,7 +40,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
 
 - **Personen sind Kennungen.** Wer nicht zugestimmt hat, steht als `null` da. Ausnahme ist `GET /members` mit `members:read`: Dort stehen Mitglieds-IDs und Namen.
-- **Private Gruppen** kommen nirgends vor.
+- **Private Gruppen** kommen nirgends vor. `GET /groups` antwortet mit `{ "groups": [{ "id": "…", "name": "Laufen" }] }`.
 - Ist das Plugin abgeschaltet, antwortet jeder Aufruf mit `token_revoked`.
 
 ## Eigenes Plugin
@@ -167,7 +167,7 @@ KEYS = jwt.PyJWKClient(f"{CLUB}/api/v1/auth/jwks.json")
 
 
 def person(token: str) -> dict:
-    key = KEYS.get_signing_key_from_jwt(token)
+    key = KEYS.get_signing_key_from_jwt(token).key
     return jwt.decode(token, key, algorithms=["EdDSA"], audience="plugin:beispiel", issuer=CLUB)
 ```
 

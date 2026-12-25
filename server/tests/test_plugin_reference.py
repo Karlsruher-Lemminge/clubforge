@@ -131,8 +131,10 @@ def test_beispiel_token(monkeypatch):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     key, scope = Ed25519PrivateKey.generate(), {}
+    jwk = jwt.algorithms.OKPAlgorithm.to_jwk(key.public_key(), as_dict=True)
+    signing_key = jwt.PyJWK({**jwk, "alg": "EdDSA"})
     exec(blocks(DOCS / "referenz/dienst.md", "python")[0], scope)
-    monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda self, token: key.public_key())
+    monkeypatch.setattr(jwt.PyJWKClient, "get_signing_key_from_jwt", lambda self, token: signing_key)
     claims = {"iss": "https://verein.example.org", "aud": "plugin:beispiel", "sub": "x", "exp": int(time.time()) + 60}
     assert scope["person"](jwt.encode(claims, key, algorithm="EdDSA"))["sub"] == "x"
     for wrong in ({"aud": "plugin:anderes"}, {"iss": "https://fremd.example.org"}, {"exp": 1}):

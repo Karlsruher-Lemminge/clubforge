@@ -192,6 +192,17 @@ Jede Seite hat eine feste Adresse, `https://verein.example.org/erweiterung/<id>/
 Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?ziel=…` öffnest du etwas Bestimmtes; die Seite liest
 den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
 
+## Was du ohne das Repo brauchst
+
+Das Repo von clubforge ist nicht öffentlich. Hast du keinen Zugang, lass dir vom Verein diese Teile geben:
+
+- `docs/plugins/` mit dem SDK,
+- `scripts/plugin.py`,
+- die passende Vorlage aus `plugins/vorlagen/`.
+
+Damit kannst du ein Plugin schreiben, mit `check --quick` grob prüfen und mit `pack --quick` packen. Der volle Prüfer steckt im Server-Image und braucht eine
+Fassung, die Plugins kennt; ohne ihn prüft der Server beim Hochladen und nennt jeden Fehler.
+
 ## Das SDK
 
 Das SDK liegt auf keiner Paket-Registry. Du brauchst nur eine Datei: [`sdk/clubforge-plugin.js`](sdk/clubforge-plugin.js), ein ES-Modul ohne
