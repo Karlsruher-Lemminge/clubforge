@@ -1,4 +1,4 @@
-"""Diagnose (docs/superpowers/specs/2026-12-22-push-diagnose-store-design.md § 3): Versionen im Einsatz, Fehlerberichte.
+"""Diagnose (Entwurf 2026-12-22 § 3): Versionen im Einsatz, Fehlerberichte.
 
 - session.os_major: Hauptversion des Betriebssystems, wie `platform` und `app_version` bei Anmeldung und jedem Refresh
   aktualisiert. Ein Wert je Sitzung, kein Verlauf, kein Gerätemodell. Browser melden sie nicht verlässlich: im Web leer.

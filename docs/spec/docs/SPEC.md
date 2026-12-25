@@ -662,7 +662,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-A
 
 ### 3.13 Startseite (`F-HOME`)
 
-Stand 2026-12-22, Entwurf `docs/superpowers/specs/2026-12-22-startseite-navigation-design.md`. Die Seite heißt „Heute“ und
+Stand 2026-12-22. Die Seite heißt „Heute“ und
 beantwortet: Was steht als Nächstes an, und wo fehlt meine Antwort? Leere Abschnitte erscheinen nicht; alles kommt aus der
 lokalen Datenbank.
 

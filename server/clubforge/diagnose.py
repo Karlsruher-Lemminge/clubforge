@@ -1,4 +1,4 @@
-"""Diagnose (Entwurf docs/superpowers/specs/2026-12-22-push-diagnose-store-design.md § 3): Versionen im Einsatz und
+"""Diagnose (Entwurf 2026-12-22 § 3): Versionen im Einsatz und
 Fehlerberichte.
 
 - Verwaltung › System zählt die aktiven Sitzungen je Version und Plattform, ohne Namen, abgerundet und unter 5 ohne Zahl

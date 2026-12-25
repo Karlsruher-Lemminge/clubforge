@@ -71,7 +71,7 @@ server/clubforge/pushgw/      Push-Gateway (eigener Dienst im selben Image, eige
 
 Plugins: `single-instance` (zuerst registriert; Windows liefert Deep Links an die laufende Instanz), `deep-link`,
 `opener`, `notification` (Klick über `on_action` in Rust), `autostart`, `updater` (nur wenn beim Build
-`CF_DESKTOP_UPDATE_URL` gesetzt ist; solange das Repo privat ist, gibt es keinen öffentlichen Ort für `latest.json`).
+`CF_DESKTOP_UPDATE_URL` gesetzt ist; einen festen öffentlichen Ort für `latest.json` gibt es noch nicht).
 
 Befehle an die Oberfläche (`invoke`):
 
@@ -169,8 +169,12 @@ eine Verbindung; eine neue löst die alte ab.
 
 ### 3.4 Handys (APNs und FCM)
 
-Formen der Nachrichten: [Koordination, „Nahtstelle“](../../superpowers/plans/2026-12-22-koordination.md). Die Schnittstelle zu
-den Instanzen bleibt gleich, mit diesen Unterschieden:
+Formen der Nachrichten (`e` ist die `endpoint_id`, `b` der unveränderte `aes128gcm`-Inhalt):
+
+- **APNs:** `{"aps": {"alert": {"title": "clubforge", "body": "Neue Mitteilung"}, "mutable-content": 1}, "cf": {"v": 1, "e": "…", "b": "…"}}`
+- **FCM:** nur Daten, keine `notification`: `{"cf_v": "1", "cf_e": "…", "cf_b": "…"}`, `android.priority = HIGH`
+
+Die Schnittstelle zu den Instanzen bleibt gleich, mit diesen Unterschieden:
 
 - **Anlegen:** `{platform: "ios"|"android", transport, target, target_kind, environment, app_id}`. `ios` gehört zu `apns` (nur
   `token`), `android` zu `fcm` (`token` oder `fid`). Fremde `app_id` → `422 unknown_app`, Transport nicht eingerichtet →
