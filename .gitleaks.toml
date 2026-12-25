@@ -1,0 +1,29 @@
+# Ausnahmen für `gitleaks dir . -c .gitleaks.toml`: nur Testwerte, Beispiel-Kennungen und Prüfsummen, je Datei und Muster
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Testvektoren für die Push-Verschlüsselung, Schlüssel nur für diesen Test"
+targetRules = ["generic-api-key"]
+paths = ['''^(.*/)?apps/mobile/modules/push-crypto/vectors\.json$''']
+
+[[allowlists]]
+description = "Prüfsumme des Tokenizers"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^(.*/)?deploy/embeddings\.sh$''']
+regexes = ['''0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39''']
+
+[[allowlists]]
+description = "Beispiele: Kennung eines Eintrags, Schlüssel eines Seed-Termins"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^(.*/)?docs/(api|beispiele)/''']
+regexes = ['''9edfc953-dc39-5416-912c-511b47bcd656''', '''eigener-triathlon-2027''']
+
+[[allowlists]]
+description = "Tests: Wert aus dem Alphabet, Adresse eines Dienstes im Testnetz"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^(.*/)?server/tests/''']
+regexes = ['''QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWY=''', '''8000/api/v1/healthz''']
