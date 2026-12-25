@@ -1,16 +1,16 @@
 # Rechnungsprüfung
 
 Ein Plugin für Vereine, die Bahnen in Bädern mieten. Die Kasse liest die Rechnung ein und sieht, welche Positionen nicht zu den Terminen in clubforge passen.
-Es kommt ohne Dienst aus: eine Seite, zwei Sammlungen, das Recht `events:read`. Alle Beispiele sind erfunden.
+Es kommt ohne Dienst aus: eine Seite, zwei Sammlungen, die Rechte `events:read` und `events:read:club`. Alle Beispiele sind erfunden.
 
 ## Einrichten
 
-1. `python3 scripts/plugin.py pack plugins/beispiele/rechnungspruefung/plugin -o rechnungspruefung.zip`, dann in clubforge unter Verwaltung › Plugins hochladen und das Recht „Termine lesen“ freigeben. Gib es im ganzen Verein frei, nicht nur für einzelne Gruppen.
-2. Gib die Rolle **Kasse** den Personen, die Rechnungen prüfen. Nur sie öffnen die Seite und lesen die abgelegten Prüfungen. Schick ihnen die Adresse `/erweiterung/rechnungspruefung/start`, solange die App keinen Menüpunkt zeigt.
+1. `python3 scripts/plugin.py pack plugins/beispiele/rechnungspruefung/plugin -o rechnungspruefung.zip`, dann in clubforge unter Verwaltung › Plugins hochladen und die Rechte freigeben. Beschränke es auf die Personen oder die Vereinsrolle, die Rechnungen prüfen; für alle freigegeben zeigt clubforge ihm die Termine fremder Gruppen nicht. Lass es dabei im ganzen Verein gelten, nicht nur für einzelne Gruppen.
+2. Gib die Rolle **Kasse** den Personen, die Rechnungen prüfen. Nur sie öffnen die Seite und lesen die abgelegten Prüfungen. Sie finden die Seite im Menü.
 3. Stell das Bundesland ein (für Feiertage) und die erlaubte Abweichung in Minuten (ohne Angabe 5).
 4. Leg unter „Zuordnung“ je gemieteter Zeit einen Slot an: Bad, Becken, Wochentag, Zeit, Bahnen, Preis, dazu die Terminreihen. Zwei Reihen in einem Slot sind möglich. Löst eine Reihe eine andere ab, bekommt die alte ein „bis“ und die neue ein „ab“.
 
-**Wer prüft, muss in den Gruppen sein.** Das Plugin sieht nur Termine, die auch die Person an der Kasse in clubforge sieht: die des ganzen Vereins und die ihrer Gruppen, nie die privater Gruppen. Die Rolle Kasse ändert daran nichts. Ist die Kasse nicht in der Schwimmgruppe, fehlen deren Termine. Nimm sie dann in die Gruppe auf. Bis dahin meldet das Plugin für diese Reihe „nicht prüfbar“, nicht „kein Termin“.
+**Wer prüft, muss nicht in den Gruppen sein.** Das Plugin liest die Termine aller Gruppen (`events.list` mit `club: true`), nur die privater Gruppen nicht. Fehlt eine zugeordnete Reihe ganz, meldet es „nicht prüfbar“, nicht „kein Termin“.
 
 **Geänderte Serien:** Ändert jemand eine Serie mit „ab hier alle“, führt clubforge die Termine ab diesem Tag als neue Reihe. Heißt sie wie die alte, weist das Plugin im Ergebnis und unter „Zuordnung“ darauf hin; ein Tipp nimmt sie dazu. Bekam sie zugleich einen anderen Namen, ordnest du sie selbst zu. Eine umbenannte Serie bleibt zugeordnet.
 
