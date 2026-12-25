@@ -460,7 +460,7 @@ function AccountCard({
         accessibilityState={{ expanded: open }} aria-expanded={open}
         style={({ pressed }) => [styles.cardHead, pressed && { backgroundColor: t.surface2 }]}
       >
-        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, minWidth: 0, gap: 2 }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0, gap: 2 }}>
           <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{a.name}</Text>
           <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{rights + scope}</Text>
         </View>

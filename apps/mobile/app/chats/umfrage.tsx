@@ -294,7 +294,7 @@ export default function PollNew() {
       <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.bg }]}>
         <View style={styles.band}>
           {problems.length ? (
-            <Text testID="poll-new-problems" accessibilityLiveRegion="polite" style={{ color: t.signal, fontSize: FS.md - 1 }}>
+            <Text testID="poll-new-problems" accessibilityLiveRegion="polite" style={{ color: t.muted, fontSize: FS.md - 1 }}>
               {problems.join(' · ')}
             </Text>
           ) : null}

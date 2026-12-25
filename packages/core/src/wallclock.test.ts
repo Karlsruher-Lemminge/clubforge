@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fmtDateValue, fmtDuration, fmtTimeValue, isDateValue, minutesBetween, nextFullHour, shiftWall, todayValue } from './wallclock';
+import { fmtDateValue, fmtDuration, fmtTimeValue, isDateValue, minutesBetween, nextFullHour, shiftWall, suggestedStart, todayValue } from './wallclock';
 
 describe('Datum und Uhrzeit in Formularen', () => {
   it('zeigt den Tag mit Wochentag auf Deutsch', () => {
@@ -51,5 +51,15 @@ describe('Datum und Uhrzeit in Formularen', () => {
     expect(fmtDuration(2 * 1440)).toBe('2 Tage');
     expect(fmtDuration(0)).toBe('');
     expect(fmtDuration(1530, 'en')).toBe('1 day 1 h 30 min');
+  });
+});
+
+describe('suggestedStart', () => {
+  it('schlägt tagsüber die nächste volle Stunde vor, nachts den nächsten Abend', () => {
+    expect(suggestedStart(new Date('2026-12-01T10:15:00Z'))).toEqual({ date: '2026-12-01', time: '12:00' });
+    expect(suggestedStart(new Date('2026-12-01T19:59:00Z'))).toEqual({ date: '2026-12-01', time: '21:00' });
+    expect(suggestedStart(new Date('2026-12-31T20:15:00Z'))).toEqual({ date: '2027-01-01', time: '18:00' }); // 21:15
+    expect(suggestedStart(new Date('2026-10-17T21:30:00Z'))).toEqual({ date: '2026-10-18', time: '18:00' }); // 23:30
+    expect(suggestedStart(new Date('2026-12-02T01:15:00Z'))).toEqual({ date: '2026-12-02', time: '18:00' }); // 02:15
   });
 });

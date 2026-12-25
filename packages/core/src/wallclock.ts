@@ -38,6 +38,13 @@ export function nextFullHour(now: Date = new Date()): WallTime {
   return { date: localDate(iso), time: fmtTime(iso) };
 }
 
+/** Vorschlag für einen neuen Termin: die nächste volle Stunde, spätabends und nachts der nächste Abend um 18 Uhr. */
+export function suggestedStart(now: Date = new Date()): WallTime {
+  const soon = nextFullHour(now);
+  if (soon.time >= '06:00' && soon.time < '22:00') return soon;
+  return { date: soon.time < '06:00' ? soon.date : shiftWall(soon.date, '12:00', 24 * 60).date, time: '18:00' };
+}
+
 /** Wandzeit um `minutes` verschieben (als echte Zeitspanne, also auch über die Zeitumstellung). */
 export function shiftWall(date: string, time: string, minutes: number): WallTime {
   const iso = new Date(Date.parse(berlinToIso(date, time)) + minutes * 60_000).toISOString();
