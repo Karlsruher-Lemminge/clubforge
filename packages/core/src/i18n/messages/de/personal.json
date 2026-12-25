@@ -86,7 +86,7 @@
     "how": "Trage beim Assistenten diese Adresse als eigenen Connector ein. Danach meldest du dich hier an und wählst, was er darf.",
     "from": "Programm von {host}",
     "retry": "Noch einmal versuchen",
-    "login": "Ein Assistent möchte sich mit deinem Konto verbinden. Dafür muss deine Anmeldung höchstens 10 Minuten alt sein. Danach siehst du, wer es ist, und entscheidest, was er darf.",
+    "login": "Ein Assistent möchte sich mit deinem Konto verbinden. Melde dich dafür bitte noch einmal an. Danach siehst du, wer es ist, und entscheidest, was er darf.",
     "disconnect": "Trennen",
     "disconnectConfirm": "Wirklich trennen?"
   }

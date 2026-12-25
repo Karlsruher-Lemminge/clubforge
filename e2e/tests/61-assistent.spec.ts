@@ -157,7 +157,7 @@ test('Assistent: anmelden, zustimmen, benutzen und trennen', async ({ browser })
     // Alte Anmeldung: neu anmelden (hier bei einem fremden Anbieter), danach steht dieselbe Anfrage wieder da
     await ageLogin();
     await page.goto(authorizeUrl(CALLBACK));
-    await expect(page.getByTestId('consent-sign-in')).toContainText('höchstens 10 Minuten alt');
+    await expect(page.getByTestId('consent-sign-in')).toContainText('Melde dich dafür bitte noch einmal an');
     await expectLayout(page, 'Neu anmelden vor der Zustimmung');
     await page.screenshot({ path: 'reports/oauth-neu-anmelden.png', fullPage: true });
     await signInAgain(page, 'consent-sign-in', page.locator('#oauth-allow'));

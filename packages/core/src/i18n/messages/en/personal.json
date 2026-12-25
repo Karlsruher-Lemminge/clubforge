@@ -86,7 +86,7 @@
     "how": "Enter this address in the assistant as a custom connector. You then sign in here and choose what it may do.",
     "from": "Program from {host}",
     "retry": "Try again",
-    "login": "An assistant wants to connect to your account. For this, your sign-in must be at most 10 minutes old. Afterwards you see who it is and decide what it may do.",
+    "login": "An assistant wants to connect to your account. Please sign in again for this. Afterwards you see who it is and decide what it may do.",
     "disconnect": "Disconnect",
     "disconnectConfirm": "Really disconnect?"
   }

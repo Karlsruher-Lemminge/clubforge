@@ -45,7 +45,7 @@ Assistenten, die das Model Context Protocol sprechen, erreichen dieselben Funkti
 
 In Claude (Web, Desktop, Handy) die Adresse `https://<Adresse des Vereins>/mcp` als eigenen Connector eintragen. Claude öffnet dann
 clubforge: anmelden wie immer, prüfen, wer zugreifen will, und auswählen, was er darf. Vorausgewählt ist nur **Lesen**; der
-Knopf erscheint nach einer Sekunde. Ist die Anmeldung älter als 10 Minuten, fragt clubforge vorher neu, wie bei einem Key. Über jede neue Verbindung kommen eine Mail und ein Eintrag in der Glocke.
+Knopf erscheint nach einer Sekunde. Reicht die Anmeldung nicht, fragt clubforge vorher neu, nach denselben Regeln wie bei einem Key. Über jede neue Verbindung kommen eine Mail und ein Eintrag in der Glocke.
 
 - **Wer sich verbinden darf**, legen Vereins-Admins unter **Verwaltung › Zugriff für Programme** als Liste von Servern fest.
   Am Anfang steht dort nur `claude.ai`. Wer einen Server entfernt, beendet dessen Verbindungen endgültig; die Seite nennt
