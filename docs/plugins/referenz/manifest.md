@@ -1,0 +1,279 @@
+# Manifest
+
+`clubforge-plugin.json` beschreibt das Plugin: UTF-8, höchstens 256 KiB. Unbekannte Felder sind ein Fehler, doppelte Schlüssel auch. Der Prüfer
+nennt bis zu 50 Fehler auf einmal, jeweils mit dem Pfad zum Feld:
+
+```sh
+python3 scripts/plugin.py check mein-plugin
+```
+
+Das kleinste gültige Manifest:
+
+```json
+{
+  "manifest": 1,
+  "id": "beispiel",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.0",
+  "name": { "de": "Beispiel" },
+  "description": { "de": "Tut noch nichts." },
+  "publisher": { "name": "Beispielverein" }
+}
+```
+
+Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`](../schema/manifest.v1.json).
+
+## Oberste Ebene
+
+<!-- erzeugt: manifest -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `$schema` | nein | Text, höchstens 300 Zeichen | Für die Hilfe im Editor, ohne Wirkung |
+| `manifest` | ja | `1` | Version des Formats, immer `1` |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9-]{1,39}$` | Name des Plugins in Adressen und Namespace seiner Daten; ändert sich nie |
+| `version` | ja | drei Zahlen, `1.2.3` | Version des Plugins, bei jedem geänderten Paket höher |
+| `min_clubforge` | ja | drei Zahlen, `1.2.3` | Älteste clubforge-Version, auf der das Plugin läuft |
+| `name` | ja | [Text](manifest.md#text), höchstens 60 Zeichen | Name in der App und in der Verwaltung |
+| `description` | ja | [Text](manifest.md#text), höchstens 1.000 Zeichen | Was das Plugin tut, in ein bis zwei Sätzen |
+| `publisher` | ja | [Publisher](manifest.md#publisher) | Wer das Plugin herausgibt |
+| `identity` | nein, sonst `"required"` | `required` \| `none` | `required`: Das Plugin erkennt Personen nach ihrer Zustimmung an einer Kennung. `none`: nie |
+| `scopes` | nein | Liste aus Text, höchstens 80 Zeichen, höchstens 40 | Rechte, ohne die das Plugin nicht läuft: [Rechte](rechte.md) |
+| `optional_scopes` | nein | Liste aus Text, höchstens 80 Zeichen, höchstens 40 | Rechte, die der Admin auch ablehnen darf; das Plugin muss ohne sie auskommen |
+| `settings` | nein | Liste aus [Setting](manifest.md#setting), höchstens 40 | Einstellungen für die Verwaltung |
+| `roles` | nein | Liste aus [Role](manifest.md#role), höchstens 20 | Eigene Rollen des Plugins |
+| `collections` | nein | Objekt: Name → [Collection](manifest.md#collection), höchstens 20 | Name der Sammlung → ihr Aufbau: [Sammlungen](sammlungen.md) |
+| `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML |
+| `pages` | nein | Liste aus [AppPage](manifest.md#apppage) oder [BlocksPage](manifest.md#blockspage) oder [ExternalPage](manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
+| `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und Blöcke in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
+| `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
+| `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
+| `service` | nein | [Service](manifest.md#service) | Eigener Dienst: [Dienst](dienst.md) |
+| `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](webhooks.md) |
+<!-- Ende erzeugt -->
+
+## Text
+
+Texte für Menschen stehen immer als Objekt mit Sprachen da, auch `name` und `description`. Sie haben eine Zeile und keine Formatierung.
+
+<!-- erzeugt: manifest Text -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `de` | ja | Text, 1 bis 80 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Deutsch, Pflicht |
+| `en` | nein | Text, 1 bis 80 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Englisch; ohne Angabe zeigt die App den deutschen Text |
+<!-- Ende erzeugt -->
+
+## Publisher
+
+<!-- erzeugt: manifest Publisher -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `name` | ja | Text, 1 bis 80 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Verein, Firma oder Person |
+| `url` | nein | Text, höchstens 500 Zeichen | Webseite, nur `https` |
+<!-- Ende erzeugt -->
+
+## Role
+
+<!-- erzeugt: manifest Role -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name der Rolle, im Manifest als `role:<id>` |
+| `label` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Beschriftung für den Admin |
+<!-- Ende erzeugt -->
+
+## Setting
+
+Der Admin füllt die Felder in der Verwaltung. Die Seite liest Werte mit `page: true` aus [`context.get`](bruecke.md#contextget), der Dienst alle
+über [`GET /plugin`](dienst.md#eigenes-plugin).
+
+<!-- erzeugt: manifest Setting -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `key` | ja | Text, Muster `^[a-z][a-z0-9_]{0,39}$` | Name, unter dem Seite und Dienst den Wert lesen |
+| `type` | ja | `text` \| `number` \| `boolean` \| `select` \| `secret` | Art; `secret` sieht nur der Dienst |
+| `label` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Beschriftung |
+| `help` | nein | [Text](manifest.md#text), höchstens 1.000 Zeichen | Hinweis unter dem Feld |
+| `required` | nein, sonst `false` | `true` \| `false` | Ohne Wert lässt sich das Plugin nicht freigeben |
+| `options` | nein | Liste aus [Option](manifest.md#option), 1 bis 50 | nur bei `select` |
+| `page` | nein, sonst `false` | `true` \| `false` | auch das Web-Paket bekommt den Wert, also jeder, der es öffnet |
+<!-- Ende erzeugt -->
+
+```json
+"settings": [
+  { "key": "ansprechpartner", "type": "text", "label": { "de": "Ansprechpartner" }, "page": true },
+  { "key": "api_key", "type": "secret", "label": { "de": "Schlüssel des Buchungssystems" }, "required": true }
+]
+```
+
+## Collection
+
+Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu unter [Sammlungen](sammlungen.md).
+
+<!-- erzeugt: manifest Collection -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `schema` | ja | Objekt | Teilmenge von JSON-Schema, oberste Ebene ein Objekt |
+| `owner` | ja | `club` \| `rudel` \| `event` \| `occurrence` \| `member` | Woran jeder Datensatz hängt |
+| `read` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer liest |
+| `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
+| `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
+<!-- Ende erzeugt -->
+
+## Seiten
+
+Eine Seite ist über `/erweiterung/<id des Plugins>/<id der Seite>` erreichbar.
+
+### AppPage
+
+Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App im Browser.
+
+<!-- erzeugt: manifest AppPage -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Eindeutiger Name im Manifest |
+| `title` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Überschrift |
+| `kind` | ja | `"app"` | Art der Seite |
+| `path` | ja | Text, höchstens 200 Zeichen, Muster `^[A-Za-z0-9._/-]+\.html$` | HTML-Datei im ZIP |
+<!-- Ende erzeugt -->
+
+### ExternalPage
+
+`kind: link` zeigt die Adresse als Knopf und öffnet sie im Browser. `kind: external_app` ist noch nicht verfügbar.
+
+<!-- erzeugt: manifest ExternalPage -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Eindeutiger Name im Manifest |
+| `title` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Überschrift |
+| `kind` | ja | `external_app` \| `link` | Art der Seite |
+| `url` | ja | Text, höchstens 500 Zeichen | Adresse mit `https` |
+<!-- Ende erzeugt -->
+
+### BlocksPage
+
+Noch nicht verfügbar.
+
+<!-- erzeugt: manifest BlocksPage -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Eindeutiger Name im Manifest |
+| `title` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Überschrift |
+| `kind` | ja | `"blocks"` | Art der Seite |
+| `blocks` | ja | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 20 | Blöcke aus `blocks`, von oben nach unten |
+<!-- Ende erzeugt -->
+
+## Slot
+
+Genau eines von `page` und `block`. Die App zeigt noch keine Stelle an; [`visible_to`](stellen-und-bloecke.md#was-stellen-heute-bewirken) wirkt trotzdem.
+
+<!-- erzeugt: manifest Slot -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `slot` | ja | `home.card` \| `event.section` \| `event.aside` \| `event.form` \| `group.section` \| `profile.section` \| `nav.sidebar` \| `nav.more` \| `admin.page` | Stelle in der App |
+| `page` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Seite aus `pages`, statt `block` |
+| `block` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Block aus `blocks`, statt `page` |
+| `icon` | nein | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name eines Symbols; die App wertet ihn noch nicht aus |
+| `visible_to` | nein | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 20 | Nur für diese Rollen zeigen |
+<!-- Ende erzeugt -->
+
+## Blöcke
+
+Die App zeigt Blöcke aus dem Manifest noch nicht an. Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](stellen-und-bloecke.md#blöcke-im-manifest).
+
+## Option
+
+Für `settings` und Formularfelder mit Auswahl.
+
+<!-- erzeugt: manifest Option -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `value` | ja | Text, 1 bis 60 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Gespeicherter Wert |
+| `label` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Beschriftung |
+<!-- Ende erzeugt -->
+
+## Service
+
+<!-- erzeugt: manifest Service -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `mode` | ja | `external` \| `proxied` | `external`: eigener Server. `proxied`: noch nicht verfügbar |
+| `url` | nein | Text, höchstens 500 Zeichen | Vorschlag für die Adresse; der Admin darf eine andere eintragen |
+| `egress_hosts` | nein | Liste aus Hostname, höchstens 10 | nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei |
+<!-- Ende erzeugt -->
+
+Adressen brauchen `https`, einen öffentlichen Namen und Port 443, ohne Zugangsdaten. IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` lehnt der Prüfer ab.
+
+## Stats
+
+Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
+
+<!-- erzeugt: manifest Stats -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `visible_to` | ja | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 20 | Rollen, die Statistik im Web-Paket sehen |
+<!-- Ende erzeugt -->
+
+## Regeln zwischen Feldern
+
+**Namen**
+
+- `id`, Namen und Herausgeber dürfen nicht nach clubforge selbst klingen, auch nicht mit ähnlich aussehenden Zeichen.
+- Jede `id` einer Seite, eines Blocks, einer Rolle und jeder `key` einer Einstellung ist in ihrer Liste eindeutig.
+- Vergeben und nicht erlaubt:
+
+<!-- erzeugt: reserviert -->
+- Plugin-`id`: `admin`, `api`, `clubforge`, `open`, `return`, `ui`
+- Rollen-`id`: `author`, `club_admin`, `editors`, `plugin`, `viewers`
+<!-- Ende erzeugt -->
+
+**Rechte**
+
+- Jedes Recht muss es geben, und es steht entweder in `scopes` oder in `optional_scopes`.
+- Setzt ein Recht ein anderes voraus, stehen beide im Manifest.
+- Rechte, die eine Kennung oder einen Dienst brauchen, verlangen `identity: required` beziehungsweise `service`. Welche das sind, steht unter [Rechte](rechte.md).
+- `ext:write:<id>` für den eigenen Namespace gehört automatisch dazu. Trage kein `ext:write:…` ein.
+
+**`identity: none`**
+
+- Nicht zusammen mit `collections`, mit Rechten auf Personen oder Statistik und mit den Ereignissen `ExtensionAction`, `ExtensionSubmitted` und `ExtensionDeleted`.
+
+**Einstellungen**
+
+- `options` steht genau bei `type: select`.
+- `type: secret` braucht einen Dienst und verträgt kein `page: true`.
+
+**Sammlungen**
+
+- `role:<id>` nennt eine Rolle aus `roles` oder `role:club_admin`.
+- `editors` gibt es nur bei `owner` `rudel`, `event` und `occurrence`.
+- `plugin` in `read` oder `write` braucht einen Dienst.
+- `sync: true` geht nur mit genau `"read": ["viewers"]`.
+
+**Dienst und Hosts**
+
+- `webhooks` braucht einen Dienst und das Recht zum Ereignis.
+- `connect_hosts` braucht ein Web-Paket, also eine Seite mit `kind: app`.
+- `url` gibt es nur bei `mode: external`, `egress_hosts` nur bei `proxied`.
+
+**Blöcke und Stellen**
+
+- Ein Formular nennt alle Pflichtfelder der Sammlung, und jede Art passt zum Typ: `date` zu `format: date`, `member` zu `format: uuid`, `select` nur mit Werten, die das Schema erlaubt.
+- Hängt ein Block an einer Stelle, muss `owner` seiner Sammlung zu dieser [Stelle](stellen-und-bloecke.md#stellen) passen.
+
+## Aufbau des ZIP
+
+- `clubforge-plugin.json` liegt ganz oben, nicht in einem Unterordner.
+- Namen bestehen aus Buchstaben ohne Umlaute, Ziffern, `.`, `_`, `-` und `/`. Kein Teil beginnt mit einem Punkt.
+- Verschlüsselte Archive, Verknüpfungen, ZIP64 und Kommentare lehnt der Server ab.
+- Jede `path` einer Seite muss es im ZIP geben.
+- Größen stehen unter [Grenzwerte](grenzwerte.md#paket-und-manifest).
+
+Diese Endungen liefert der Server mit passendem Typ aus, alle anderen als `application/octet-stream`. Skripte und Stylesheets lädt der Browser dann nicht:
+
+<!-- erzeugt: dateitypen -->
+`.html`, `.js`, `.mjs`, `.css`, `.json`, `.map`, `.txt`, `.csv`, `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.ico`, `.woff`, `.woff2`, `.ttf`, `.otf`, `.mp3`, `.mp4`, `.webm`, `.wasm`, `.pdf`
+<!-- Ende erzeugt -->
+
+`python3 scripts/plugin.py pack <ordner>` hält das alles ein und lässt versteckte Dateien, `node_modules` und `__MACOSX` weg. Alles andere im Ordner landet im Paket und ist
+danach öffentlich lesbar.
+
+Ein Plugin ohne Seite mit `kind: app` lädst du auch als einzelne JSON-Datei hoch.

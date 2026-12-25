@@ -6,9 +6,11 @@
   "methods": [
     {
       "name": "context.get",
-      "available": true,
+      "identities": [
+        "required",
+        "none"
+      ],
       "scope": null,
-      "anonymous": true,
       "interactive": false,
       "params": {
         "type": "object",
@@ -193,9 +195,10 @@
     },
     {
       "name": "identity.token",
-      "available": true,
+      "identities": [
+        "required"
+      ],
       "scope": null,
-      "anonymous": false,
       "interactive": true,
       "params": {
         "type": "object",
@@ -225,9 +228,10 @@
     },
     {
       "name": "access.token",
-      "available": true,
+      "identities": [
+        "none"
+      ],
       "scope": null,
-      "anonymous": true,
       "interactive": false,
       "params": {
         "type": "object",
@@ -257,9 +261,10 @@
     },
     {
       "name": "records.list",
-      "available": true,
+      "identities": [
+        "required"
+      ],
       "scope": null,
-      "anonymous": false,
       "interactive": false,
       "params": {
         "type": "object",
@@ -418,9 +423,10 @@
     },
     {
       "name": "records.get",
-      "available": true,
+      "identities": [
+        "required"
+      ],
       "scope": null,
-      "anonymous": false,
       "interactive": false,
       "params": {
         "type": "object",
@@ -530,9 +536,10 @@
     },
     {
       "name": "records.put",
-      "available": true,
+      "identities": [
+        "required"
+      ],
       "scope": null,
-      "anonymous": false,
       "interactive": false,
       "params": {
         "type": "object",
@@ -676,9 +683,10 @@
     },
     {
       "name": "records.delete",
-      "available": true,
+      "identities": [
+        "required"
+      ],
       "scope": null,
-      "anonymous": false,
       "interactive": false,
       "params": {
         "type": "object",
@@ -714,9 +722,10 @@
     },
     {
       "name": "events.list",
-      "available": true,
+      "identities": [
+        "required"
+      ],
       "scope": "events:read",
-      "anonymous": false,
       "interactive": false,
       "params": {
         "type": "object",
@@ -869,9 +878,10 @@
     },
     {
       "name": "members.search",
-      "available": true,
+      "identities": [
+        "required"
+      ],
       "scope": "members:read",
-      "anonymous": false,
       "interactive": false,
       "params": {
         "type": "object",
@@ -927,9 +937,10 @@
     },
     {
       "name": "groups.list",
-      "available": true,
+      "identities": [
+        "required"
+      ],
       "scope": "groups:read",
-      "anonymous": false,
       "interactive": false,
       "params": {
         "type": "object",
@@ -971,9 +982,8 @@
     },
     {
       "name": "stats.series",
-      "available": false,
+      "identities": [],
       "scope": "stats:read",
-      "anonymous": false,
       "interactive": false,
       "params": {
         "type": "object",
@@ -1250,9 +1260,8 @@
     },
     {
       "name": "stats.commitments",
-      "available": false,
+      "identities": [],
       "scope": "stats:pseudonymous",
-      "anonymous": false,
       "interactive": false,
       "params": {
         "type": "object",
@@ -1366,9 +1375,8 @@
     },
     {
       "name": "act.run",
-      "available": false,
+      "identities": [],
       "scope": "act:<command>",
-      "anonymous": false,
       "interactive": true,
       "params": {
         "type": "object",
@@ -1415,9 +1423,11 @@
     },
     {
       "name": "ui.toast",
-      "available": true,
+      "identities": [
+        "required",
+        "none"
+      ],
       "scope": null,
-      "anonymous": true,
       "interactive": false,
       "params": {
         "type": "object",
@@ -1449,9 +1459,11 @@
     },
     {
       "name": "ui.resize",
-      "available": true,
+      "identities": [
+        "required",
+        "none"
+      ],
       "scope": null,
-      "anonymous": true,
       "interactive": false,
       "params": {
         "type": "object",
@@ -1474,9 +1486,11 @@
     },
     {
       "name": "ui.navigate",
-      "available": true,
+      "identities": [
+        "required",
+        "none"
+      ],
       "scope": null,
-      "anonymous": true,
       "interactive": false,
       "params": {
         "type": "object",
@@ -1500,9 +1514,11 @@
     },
     {
       "name": "ui.openExternal",
-      "available": true,
+      "identities": [
+        "required",
+        "none"
+      ],
       "scope": null,
-      "anonymous": true,
       "interactive": true,
       "params": {
         "type": "object",
@@ -1561,6 +1577,118 @@
     "closed": "Die Brücke ist geschlossen",
     "internal": "Unerwarteter Fehler"
   },
+  "problems": [
+    {
+      "status": 403,
+      "problem": "consent_required",
+      "code": "consent_required"
+    },
+    {
+      "status": 403,
+      "problem": "forbidden",
+      "code": "forbidden"
+    },
+    {
+      "status": 403,
+      "problem": "missing_scope",
+      "code": "missing_scope"
+    },
+    {
+      "status": 403,
+      "problem": "muted",
+      "code": "rejected"
+    },
+    {
+      "status": 403,
+      "problem": "plugin_forbidden",
+      "code": "forbidden"
+    },
+    {
+      "status": 403,
+      "problem": "rules_not_accepted",
+      "code": "rejected"
+    },
+    {
+      "status": 404,
+      "problem": "collection_not_found",
+      "code": "not_found"
+    },
+    {
+      "status": 404,
+      "problem": "not_found",
+      "code": "not_found"
+    },
+    {
+      "status": 404,
+      "problem": "page_not_found",
+      "code": "unavailable"
+    },
+    {
+      "status": 404,
+      "problem": "plugin_not_found",
+      "code": "unavailable"
+    },
+    {
+      "status": 409,
+      "problem": "identity_none",
+      "code": "identity_none"
+    },
+    {
+      "status": 409,
+      "problem": "identity_required",
+      "code": "unavailable"
+    },
+    {
+      "status": 409,
+      "problem": "no_subject",
+      "code": "conflict"
+    },
+    {
+      "status": 409,
+      "problem": "record_id_taken",
+      "code": "rejected"
+    },
+    {
+      "status": 409,
+      "problem": "version_conflict",
+      "code": "conflict"
+    },
+    {
+      "status": 422,
+      "problem": "blocked_word",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
+      "problem": "invalid_cursor",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
+      "problem": "invalid_owner",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
+      "problem": "invalid_query",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
+      "problem": "invalid_record",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
+      "problem": "quota_exceeded",
+      "code": "quota_exceeded"
+    },
+    {
+      "status": 422,
+      "problem": "unknown_person",
+      "code": "rejected"
+    }
+  ],
   "limits": {
     "MAX_IN_FLIGHT": 16,
     "MAX_CALLS": 100,

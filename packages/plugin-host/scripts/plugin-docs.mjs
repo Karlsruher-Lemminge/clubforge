@@ -15,7 +15,7 @@ import ts from 'typescript';
 
 import { ACT_COMMANDS, BRIDGE_VERSIONS, ERROR_CODES, EVENTS, METHODS } from '../../plugin-sdk/src/protocol.ts';
 import { MAX_CHARS, MAX_DEPTH, MAX_NODES } from '../../plugin-sdk/src/schema.ts';
-import { pluginHandlers } from '../src/handlers.ts';
+import { pluginHandlers, toBridgeError } from '../src/handlers.ts';
 import { CALL_WINDOW_MS, CONSENT_TIMEOUT_MS, MAX_CALLS, MAX_IN_FLIGHT, TOKEN_TIMEOUT_MS } from '../src/host.ts';
 
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -70,21 +70,27 @@ function types() {
 }
 
 /** Hinter welchen Methoden heute etwas steht: gefragt wird der Host-Teil selbst, `context.get` beantwortet er ohne Handler */
-function available() {
+function available(identity) {
   const nothing = {};
-  return new Set(['context.get', ...['required', 'none'].flatMap((identity) => Object.keys(pluginHandlers('beispiel', identity, nothing, nothing)))]);
+  return new Set(['context.get', ...Object.keys(pluginHandlers('beispiel', identity, nothing, nothing))]);
+}
+
+/** Was aus den Fehlercodes des Servers in der Brücke wird: gefragt wird die Übersetzung selbst. Die Codes liefert
+ * `scripts/plugin-schema.sh`, das deshalb vorher läuft. */
+function problems() {
+  const { errors } = JSON.parse(readFileSync(join(REPO, 'server/clubforge/plugins/schema/referenz.v1.json'), 'utf8'));
+  return errors.seite.map(({ status, code }) => ({ status, problem: code, code: toBridgeError({ status, code }).code }));
 }
 
 function bridge() {
-  const works = available();
+  const works = { required: available('required'), none: available('none') };
   return {
     $comment: 'Erzeugt aus packages/plugin-sdk und packages/plugin-host, nicht von Hand ändern',
     versions: [...BRIDGE_VERSIONS],
     methods: Object.entries(METHODS).map(([name, m]) => ({
       name,
-      available: works.has(name),
+      identities: Object.keys(works).filter((i) => works[i].has(name)), // leer: noch nicht verfügbar
       scope: typeof m.scope === 'function' ? 'act:<command>' : m.scope,
-      anonymous: m.anonymous,
       interactive: m.interactive,
       params: m.params.json,
       result: m.result.json,
@@ -92,6 +98,7 @@ function bridge() {
     act_commands: [...ACT_COMMANDS],
     events: Object.keys(EVENTS),
     errors: ERROR_CODES,
+    problems: problems(),
     limits: { MAX_IN_FLIGHT, MAX_CALLS, CALL_WINDOW_MS, TOKEN_TIMEOUT_MS, CONSENT_TIMEOUT_MS, MAX_CHARS, MAX_DEPTH, MAX_NODES },
   };
 }

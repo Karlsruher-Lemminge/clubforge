@@ -1,0 +1,190 @@
+# Dienst
+
+Ein Dienst ist ein eigener Server, der zum Plugin gehört. Du brauchst ihn für Karten, Benachrichtigungen, Webhooks, Geheimnisse und alles, was ohne offene Seite laufen soll. Im Manifest steht:
+
+```json
+"service": { "mode": "external", "url": "https://dienst.example.org" }
+```
+
+Die Adresse ist ein Vorschlag, der Admin darf eine andere eintragen. Bei der Freigabe erscheinen **einmalig** ein Token (`cfi_…`) und ein Geheimnis für Webhooks (`whsec_…`). Beide gehören in die Umgebung des Dienstes, nie ins Paket.
+
+Den Weg bis zum laufenden Dienst zeigt der [Schnellstart](../schnellstart/dienst.md). Diese Seite beschreibt, was für Plugins gilt; Anfragen, Antworten und Grenzen der gemeinsamen Schnittstelle stehen in der
+[Integrations-API](../../api/integration.md).
+
+## Aufruf
+
+```sh
+curl -H "Authorization: Bearer $CLUBFORGE_TOKEN" https://verein.example.org/api/v1/integration/plugin
+```
+
+Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das Format `application/problem+json` mit `code` und `detail`.
+
+<!-- erzeugt: endpunkte -->
+| Methode | Pfad | Zweck | Abfrage |
+| --- | --- | --- | --- |
+| GET | `/me` | Eigenes Dienstkonto | – |
+| GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
+| GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
+| PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
+| DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
+| GET | `/ext/{namespace}` | Eigene Erweiterungsdaten eines Namespace (`ext:write:<namespace>`) | `type`, `limit` |
+| GET | `/plugin/records/{collection}` | Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`) | `owner_type`, `owner_id`, `cursor`, `limit` |
+| GET | `/plugin/records/{collection}/{id}` | Ein Datensatz (`plugin` in `read`) | – |
+| PUT | `/plugin/records/{collection}/{id}` | Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`) | – |
+| DELETE | `/plugin/records/{collection}/{id}` | Datensatz löschen (`plugin` in `write`) | `version` |
+| GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
+| GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
+| POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
+<!-- Ende erzeugt -->
+
+In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
+
+- **Personen sind Kennungen.** Wer nicht zugestimmt hat, steht als `null` da. Ausnahme ist `GET /members` mit `members:read`: Dort stehen Mitglieds-IDs und Namen.
+- **Private Gruppen** kommen nirgends vor.
+- Ist das Plugin abgeschaltet, antwortet jeder Aufruf mit `token_revoked`.
+
+## Eigenes Plugin
+
+`GET /plugin` liefert, was der Admin eingestellt hat. Rufe es beim Start auf und nach jedem Webhook [`PluginSettingsChanged`](webhooks.md#pluginsettingschanged).
+
+```json
+{
+  "slug": "beispiel",
+  "version": "1.0.0",
+  "identity": "required",
+  "scopes": ["events:read", "ext:write:beispiel"],
+  "roles": [
+    { "role": "club_admin", "occupied": true, "unnamed": null, "persons": [] },
+    { "role": "kasse", "occupied": true, "unnamed": 0, "persons": ["01990000-0000-7000-8000-00000000000a"] }
+  ],
+  "settings": { "ansprechpartner": "Mia Beispiel", "api_key": "…" },
+  "groups": null,
+  "token_expires_at": "2027-10-15T09:00:00.000Z"
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `roles[].occupied` | Hat jemand diese Rolle? |
+| `roles[].persons` | Kennungen der Personen mit Zustimmung; fehlt bei `identity: none` |
+| `roles[].unnamed` | wie viele weitere es gibt; `null`, wenn es ein bis vier sind |
+| `settings` | alle Einstellungen, Geheimnisse im Klartext; `null`, solange nicht gesetzt |
+| `groups` | `null`: nicht beschränkt. Liste mit `id` und `name`: nur dort darf das Plugin anlegen. Leere Liste: nirgends |
+| `token_expires_at` | Ende des Tokens. Erinnere rechtzeitig daran |
+
+## Karten und eigene Daten
+
+`PUT /ext/{namespace}/{type}/{key}` legt an oder ersetzt. `namespace` ist die `id` des Plugins, `key` ein eigener Name mit 1 bis 100 Zeichen. Das Recht dazu hat jedes Plugin mit Dienst.
+
+```sh
+curl -X PUT -H "Authorization: Bearer $CLUBFORGE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"owner_type":"club","data":{"v":1,"title":"Hallen heute","text":"Halle 1 ist frei."}}' \
+  https://verein.example.org/api/v1/integration/ext/beispiel/ui.card/heute
+```
+
+- `type` ist einer der [Anzeige-Bausteine](stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) oder ein eigener Name für Daten, die nur du auswertest. Beides liegt auf den Geräten aller, die den Besitzer sehen: nichts Vertrauliches hineinschreiben.
+- `owner_id` fehlt genau bei `club`. Bei `member` ist es die Kennung.
+- Hat der Admin das Plugin auf Gruppen beschränkt, geht `club` nicht (`invalid_owner`).
+- Der Name einer Sammlung ist als `type` gesperrt (`use_records`).
+
+## Datensätze einer Sammlung
+
+Zum Lesen muss `plugin` in `read` stehen, zum Schreiben in `write`.
+
+| Aufruf | Zweck |
+|---|---|
+| `GET /plugin/records/antworten?limit=200` | neueste zuerst; mit `cursor=<next_cursor>` weiter |
+| `GET /plugin/records/antworten?owner_type=occurrence&owner_id=…` | nur an einem Besitzer |
+| `GET /plugin/records/antworten/{id}` | einer |
+| `PUT /plugin/records/antworten/{id}` | anlegen oder ersetzen |
+| `DELETE /plugin/records/antworten/{id}?version=3` | löschen; `version` ist freiwillig |
+
+Die Datensätze sehen aus wie in der [Brücke](bruecke.md#recordsget). `mine` heißt hier: vom Dienst angelegt.
+
+Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wiederholst du dieselbe Anfrage, entsteht kein zweiter Datensatz. Zum **Ersetzen** genügen `data` und auf Wunsch `version`:
+
+```json
+{ "owner": { "type": "club" }, "data": { "stand": 12 } }
+```
+
+```json
+{ "data": { "stand": 13 }, "version": 1 }
+```
+
+Sammlungen mit `sync: true` kann der Dienst nicht lesen, eigene Datensätze darin aber ersetzen und löschen. Was der Dienst schreibt, löst keinen Webhook aus.
+
+## Benachrichtigung senden
+
+`POST /notify` mit dem Recht `notify:send` schickt Glocke und Push unter dem Namen des Plugins.
+
+```json
+{
+  "title": "Halle 1 gesperrt",
+  "body": "Das Training heute ist in Halle 2.",
+  "url": "/erweiterung/beispiel/start?ziel=heute",
+  "audience": "rudel",
+  "rudel_ids": ["01990000-0000-7000-8000-00000000000b"]
+}
+```
+
+| Feld | Pflicht | Wert |
+|---|---|---|
+| `title` | ja | höchstens 80 Zeichen |
+| `body` | nein | höchstens 300 Zeichen |
+| `url` | nein | Pfad in der App, beginnt mit `/` |
+| `audience` | ja | `club` oder `rudel` |
+| `rudel_ids` | genau bei `rudel` | 1 bis 20 nicht private Gruppen |
+
+Antwort `202` mit `id`; `200` mit `duplicate: true`, wenn derselbe Text in der letzten Stunde schon hinausging. Ist das [Kontingent](grenzwerte.md#dienst) verbraucht, kommt `429 notify_limit` mit `Retry-After`.
+
+Nur Personen, die das Plugin nutzen dürfen, bekommen sie. Die Beschränkung auf Gruppen gilt hier **nicht**: Mit `notify:send` erreicht das Plugin alle nicht privaten Gruppen.
+
+## Plugin-Token prüfen
+
+Die Seite holt mit [`identity.token`](bruecke.md#identitytoken) ein Token und schickt es deinem Dienst. Es ist ein JWT, unterschrieben mit EdDSA (Ed25519). Prüfe bei **jeder** Anfrage:
+
+1. Verfahren ist `EdDSA`, nie das, was das Token selbst vorschlägt.
+2. Unterschrift passt zum Schlüssel mit derselben `kid` aus `https://verein.example.org/api/v1/auth/jwks.json`.
+3. `aud` ist `plugin:<id>`, `iss` die Adresse des Vereins, `exp` liegt in der Zukunft.
+
+| Angabe | Inhalt | Nur mit |
+|---|---|---|
+| `sub` | Kennung der Person | – |
+| `ver` | Version des Plugins | – |
+| `name` | Anzeigename | `identity:name` |
+| `roles` | Rollen im Plugin, auch `club_admin` | `identity:roles` |
+| `groups` | IDs der nicht privaten Gruppen | `identity:roles` |
+| `member_id` | Mitglieds-ID | `members:read` |
+| `external_id` | Kennung aus der Mitgliederverwaltung oder `null` | `members:external_id` |
+
+Mit PyJWT:
+
+```python
+import jwt
+
+CLUB = "https://verein.example.org"
+KEYS = jwt.PyJWKClient(f"{CLUB}/api/v1/auth/jwks.json")
+
+
+def person(token: str) -> dict:
+    key = KEYS.get_signing_key_from_jwt(token)
+    return jwt.decode(token, key, algorithms=["EdDSA"], audience="plugin:beispiel", issuer=CLUB)
+```
+
+Ohne fremde Pakete geht es mit [`clubforge_api.py`](../../../plugins/vorlagen/dienst/clubforge_api.py) aus der Vorlage.
+
+**Zugang ohne Person:** Das Token aus [`access.token`](bruecke.md#accesstoken) prüfst du genauso, aber mit `aud` = `plugin-anonym:<id>`. Es enthält nur `aud` und `exp`, also kein `iss` und kein `sub`. Weil alle dasselbe
+bekommen, kannst du damit niemanden zählen oder sperren.
+
+Der Dienst muss Anfragen aus dem Rahmen erlauben: auf `OPTIONS` antworten und `Access-Control-Allow-Origin: *` sowie `Access-Control-Allow-Headers: Authorization, Content-Type` setzen.
+
+## Zugang wechseln
+
+- Unter **Verwaltung › Plugins** erzeugt der Admin ein neues Token. Das alte gilt noch 24 Stunden, auf Wunsch endet es sofort.
+- Zieht der Dienst auf einen anderen Host um, entstehen neues Token und neues Geheimnis; die alten enden sofort.
+- 30 Tage vor dem Ablauf erinnert clubforge die Vereins-Admins.
+
+## Daten löschen
+
+Der Dienst speichert Daten über Mitglieder des Vereins und muss sie wieder löschen, wenn es Zeit ist. Dafür bekommt er immer, auch ohne Eintrag unter `webhooks`: `MemberDeactivated`, `MemberAnonymized`, `ConsentRevoked`, `ExtensionDeleted`
+und `PluginUninstalled`. Was wann zu löschen ist, steht unter [Webhooks](webhooks.md#löschhinweise) und im Rezept [Daten löschen](../rezepte/daten-loeschen.md).

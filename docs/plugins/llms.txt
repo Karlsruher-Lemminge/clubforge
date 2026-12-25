@@ -1,0 +1,63 @@
+# clubforge-Plugins
+
+> Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
+
+Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten: [AGENTS.md](AGENTS.md).
+
+## Überblick
+
+- [Plugins für clubforge](README.md): Ein Plugin erweitert clubforge für einen Verein, ohne dass jemand clubforge selbst ändert: eine Umfrage mit Auswertung, eine Materialliste, ein Kummerkasten, eine Karte mit dem Hallenplan.
+- [Konzepte](konzepte.md): Wie die Teile eines Plugins zusammenspielen, wer was darf und was der Schutz nicht leistet.
+- [Regeln für Coding-Agenten](AGENTS.md): Du sollst ein Plugin für clubforge schreiben oder ändern.
+- [Plugins betreiben](betrieb.md): Für Vereins-Admins: Plugins hochladen, prüfen, freigeben, aktualisieren und entfernen.
+- [Plugins und Datenschutz](datenschutz.md): Was ein Plugin über Mitglieder erfährt, wer wofür zuständig ist und wie Daten wieder verschwinden.
+- [Fehlersuche](fehlersuche.md): Suche das Symptom, dann Ursache und Abhilfe.
+
+## Schnellstart
+
+- [Schnellstart](schnellstart/README.md): Drei Wege vom leeren Ordner zum laufenden Plugin im eigenen Testverein.
+- [Schnellstart Dienst](schnellstart/dienst.md): Ein Dienst ist ein Programm auf deinem Server, das zu einem Plugin gehört.
+- [Schnellstart Formular](schnellstart/formular.md): Du baust eine Rückmeldung zum Sommerfest: Mitglieder füllen ein Formular aus, das Festteam sieht die Antworten.
+- [Schnellstart Web-App](schnellstart/web-app.md): Du baust ein Schwarzes Brett: eine eigene Seite, auf der alle im Verein lesen und etwas eintragen.
+
+## Rezepte
+
+- [Rezepte](rezepte/README.md): Kurze Lösungen für häufige Aufgaben.
+- [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md): Jede Person stimmt einmal ab und kann ihre Stimme ändern.
+- [Der Dienst reagiert auf Zusagen](rezepte/auf-zusagen-reagieren.md): Sagt jemand zu oder ab, steht kurz danach im Termin, wie viele Plätze noch frei sind.
+- [Benachrichtigung senden](rezepte/benachrichtigung-senden.md): Mitglieder bekommen eine Mitteilung unter der Glocke und als Push, mit dem Namen des Plugins als Absender.
+- [Daten bei Widerruf und Austritt löschen](rezepte/daten-loeschen.md): Wer dem Plugin nicht mehr vertraut oder den Verein verlässt, hinterlässt keine Daten.
+- [Karte auf der Startseite](rezepte/karte-startseite.md): Auf „Heute“ steht eine Karte des Plugins, auf allen Geräten und auch offline.
+- [Anonymer Kummerkasten](rezepte/kummerkasten.md): Mitglieder schicken eine Nachricht an das Vertrauensteam.
+- [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md): Alle sehen eine Materialliste.
+- [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md): Es gibt drei Stufen.
+- [Sammlungsschema ändern](rezepte/schema-aendern.md): Eine Sammlung bekommt neue Felder, und die alten Einträge funktionieren weiter.
+- [Termine anzeigen](rezepte/termine-anzeigen.md): Eine Seite listet die Termine der nächsten 30 Tage.
+- [Umfrage mit Auswertung für ausgewählte Rollen](rezepte/umfrage-auswertung.md): Alle Mitglieder füllen ein Formular aus.
+- [Update mit neuen Rechten](rezepte/update-neue-rechte.md): Eine neue Fassung verlangt mehr als die alte.
+
+## Referenz
+
+- [Referenz](referenz/README.md): Zum Nachschlagen.
+- [Brücke](referenz/bruecke.md): Über die Brücke spricht eine Plugin-Seite mit clubforge.
+- [Dienst](referenz/dienst.md): Ein Dienst ist ein eigener Server, der zum Plugin gehört.
+- [Fehlercodes](referenz/fehlercodes.md): Codes sind stabil, Texte nicht: Werte im Programm immer `code` aus.
+- [Grenzwerte](referenz/grenzwerte.md): Was darüber liegt, lehnt clubforge ab; den Code nennen die Fehlercodes.
+- [Manifest](referenz/manifest.md): `clubforge-plugin.json` beschreibt das Plugin: UTF-8, höchstens 256 KiB.
+- [Rechte](referenz/rechte.md): Rechte stehen im Manifest unter `scopes` (ohne sie läuft das Plugin nicht) oder `optional_scopes` (der Admin darf sie ablehnen).
+- [Sammlungen](referenz/sammlungen.md): Eine Sammlung speichert gleichartige Datensätze deines Plugins bei clubforge: Antworten einer Umfrage, Einträge einer Liste, Buchungen.
+- [Stellen und Blöcke](referenz/stellen-und-bloecke.md): Es gibt zwei Arten von Bausteinen, die leicht zu verwechseln sind
+- [Webhooks](referenz/webhooks.md): clubforge meldet deinem Dienst, wenn etwas geschieht.
+
+## Maschinenlesbar
+
+- [Manifest als JSON-Schema](schema/manifest.v1.json)
+- [Rechte und Ereignisse](schema/scopes.v1.json)
+- [Grenzen, Fehlercodes, Endpunkte](schema/referenz.v1.json)
+- [Methoden der Brücke](sdk/bridge.v1.json)
+- [SDK als eine Datei](sdk/clubforge-plugin.js), [Typen dazu](sdk/clubforge-plugin.d.ts)
+
+## Andere Schnittstellen
+
+- [Schnittstellen im Überblick](../api/README.md): persönliche API, Integrations-API, Webhooks
+- [MCP-Server](../mcp/README.md): clubforge für Assistenten

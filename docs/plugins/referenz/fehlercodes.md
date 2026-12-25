@@ -1,0 +1,163 @@
+# Fehlercodes
+
+Codes sind stabil, Texte nicht: Werte im Programm immer `code` aus. Ursachen und Abhilfe zu häufigen Fällen beschreibt die [Fehlersuche](../fehlersuche.md).
+
+## Brücke
+
+Eine Seite bekommt einen `BridgeError` mit einem dieser Codes:
+
+<!-- erzeugt: brueckenfehler -->
+| Code | Bedeutung |
+| --- | --- |
+| `version_unsupported` | Host und Plugin haben keine gemeinsame Version der Brücke |
+| `invalid_message` | Nachricht hat nicht die Form einer Anfrage oder ist zu groß |
+| `invalid_params` | Parameter passen nicht zum Schema der Methode |
+| `unknown_method` | Diese Methode kennt der Host nicht (älteres clubforge) |
+| `missing_scope` | Dem Plugin fehlt das nötige Recht |
+| `identity_none` | Das Plugin ist ohne Identität installiert; diese Methode gibt es dann nicht |
+| `consent_required` | Dafür fehlt die Zustimmung der Person, und sie wurde noch nicht gefragt; `identity.token` fragt sie |
+| `consent_denied` | Die Person hat der Weitergabe oder dem Handeln in ihrem Namen nicht zugestimmt; bis zum Neuladen fragt die App nicht wieder |
+| `cancelled` | Die Person hat den Dialog abgebrochen; für Links gilt das bis zum Neuladen |
+| `forbidden` | Die Person darf das nicht |
+| `not_found` | Nicht vorhanden oder für Plugin oder Person nicht sichtbar |
+| `conflict` | Der Datensatz wurde inzwischen geändert |
+| `rejected` | Der Server hat die Eingabe fachlich abgelehnt; `details.problem` nennt dessen Code |
+| `quota_exceeded` | Speichergrenze des Plugins erreicht |
+| `rate_limited` | Zu viele Anfragen; später erneut versuchen |
+| `busy` | Es ist schon ein Dialog der App offen |
+| `offline` | Keine Verbindung zum Server |
+| `unavailable` | Funktion oder Modul ist hier nicht eingeschaltet |
+| `timeout` | Keine Antwort in der vorgesehenen Zeit |
+| `closed` | Die Brücke ist geschlossen |
+| `internal` | Unerwarteter Fehler |
+<!-- Ende erzeugt -->
+
+Was deine Seite tun soll:
+
+| Code | Reaktion |
+|---|---|
+| `consent_required` | `identity.token` aufrufen, am besten nach einem Klick, und wiederholen |
+| `consent_denied`, `cancelled` | nicht wieder fragen; sagen, was ohne Zustimmung nicht geht |
+| `offline`, `timeout` | Eingabe behalten und einen Knopf zum Wiederholen anbieten |
+| `conflict` | neu lesen und die Änderung noch einmal anwenden |
+| `busy` | warten, bis der andere Dialog zu ist |
+| `rate_limited` | seltener aufrufen, etwa Seiten mit `limit: 200` statt einzelner Datensätze |
+| `missing_scope`, `unavailable`, `unknown_method` | Funktion ausblenden |
+| `rejected` | `details.problem` auswerten |
+| `invalid_params`, `invalid_message`, `internal` | Fehler im Programm |
+
+### Fehler des Servers in der Brücke
+
+Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt die Seite ihn in `details.problem`. Nach einem Nein der Person wird aus `consent_required` ein `consent_denied`.
+
+<!-- erzeugt: serverfehler -->
+| Code des Servers | Status | Bei der Seite kommt an | Anlass |
+| --- | --- | --- | --- |
+| `consent_required` | 403 | `consent_required` | „Dafür fehlt noch deine Zustimmung“ |
+| `forbidden` | 403 | `forbidden` | „In diese Sammlung darfst du hier nicht schreiben“ |
+| `missing_scope` | 403 | `missing_scope` | „Dem Plugin fehlt das Recht …“ |
+| `muted` | 403 | `rejected` mit `details.problem` | „In dieser Gruppe hast du bis … eine Schreibsperre oder Im Verein hast du bis … eine Schreibsperre“ |
+| `plugin_forbidden` | 403 | `forbidden` | „Dieses Plugin ist für dich nicht freigegeben“ |
+| `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
+| `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
+| `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“ |
+| `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
+| `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
+| `identity_none` | 409 | `identity_none` | „Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt“ |
+| `identity_required` | 409 | `unavailable` | „Dieses Plugin arbeitet mit deiner Anmeldung“ |
+| `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
+| `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
+| `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
+| `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
+| `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
+| `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
+| `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“ |
+| `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
+| `quota_exceeded` | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“, „Über Seiten dieses Plugins geht ohne Zustimmung gerade nichts Neues mehr. Stimme zu, dass das Plugin dich kennt, oder benutze ein Formular in der App.“, „Deine Einträge in diesem Plugin belegen zu viel Platz, mehr als … KB gehen je Person nicht. Kürze oder lösche Einträge, die du nicht mehr brauchst.“, „Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit), oder bitte einen Vereins-Admin um eine Rolle im Plugin.“, „Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit).“ |
+| `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
+<!-- Ende erzeugt -->
+
+Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
+
+## REST-API des Dienstes
+
+Antworten mit Fehler haben den Typ `application/problem+json`:
+
+```json
+{ "type": "about:blank#missing_scope", "title": "missing_scope", "status": 403, "code": "missing_scope", "detail": "Dem Dienstkonto fehlt das Recht events:read", "scope": "events:read" }
+```
+
+<!-- erzeugt: fehler dienst -->
+| Status | Code | Text |
+| --- | --- | --- |
+| 401 | `invalid_token` | „Unbekanntes Token“ |
+| 401 | `token_expired` | „Token abgelaufen“ |
+| 401 | `token_revoked` | „Token widerrufen“ |
+| 401 | `unauthenticated` | „Token fehlt (Authorization: Bearer cfi_…)“ |
+| 403 | `forbidden` | „Ein Dienst sieht Personen nur als Kennung“, „Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin“, „In diese Sammlung darfst du hier nicht schreiben“ |
+| 403 | `missing_scope` | „Dem Dienstkonto fehlt das Recht …“, „Dem Plugin fehlt das Recht …“ |
+| 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
+| 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Datensatz nicht gefunden“ |
+| 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
+| 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
+| 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
+| 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
+| 422 | `invalid_owner` | „Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt“, „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
+| 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“ |
+| 422 | `invalid_record` | „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Namespace, Typ oder Schlüssel ungültig“, „Der Datensatz passt nicht zur Sammlung“ |
+| 422 | `invalid_rudel` | „Gruppe unbekannt oder für dieses Dienstkonto nicht erlaubt“ |
+| 422 | `namespace_full` | „Höchstens … Zeilen und … MB je Namespace“ |
+| 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |
+| 422 | `too_many_records` | „Höchstens … Zeilen je Namespace und Besitzer“ |
+| 422 | `unknown_person` | „Eine genannte Person gibt es nicht“ |
+| 422 | `use_records` | „Für eine Sammlung gibt es /plugin/records“ |
+| 429 | `notify_limit` | – |
+| 429 | `rate_limited` | „Höchstens … Anfragen pro Minute“ |
+<!-- Ende erzeugt -->
+
+Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt `422` ohne `code`; dann ist `detail` eine Liste mit Feld und Grund. Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
+
+## Verwaltung
+
+Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
+
+<!-- erzeugt: fehler verwaltung -->
+| Status | Code | Text |
+| --- | --- | --- |
+| 404 | `plugin_not_found` | „Dieses Plugin ist nicht installiert“ |
+| 409 | `namespace_taken` | „Dieser Name gehört schon einem Dienstkonto“, „Unter diesem Namen liegen noch Daten einer früheren Integration“ |
+| 409 | `no_previous` | „Es gibt keine vorherige Fassung“ |
+| 409 | `no_service` | „Dieses Plugin hat keinen Dienst“ |
+| 409 | `not_approved` | „Bitte das Plugin zuerst freigeben“ |
+| 409 | `nothing_to_approve` | „Es wartet keine Fassung auf eine Freigabe“ |
+| 409 | `scope_conflict` | „Diese Rechte schließen sich mit früher erteilten aus: …“ |
+| 409 | `stale` | „Das Plugin wurde inzwischen geändert. Bitte neu ansehen“ |
+| 409 | `sync_fixed` | „Diese Sammlungen sind schon auf den Geräten der Mitglieder und lassen sich nicht auf sync: false umstellen: …. Bitte dafür eine neue Sammlung anlegen“ |
+| 409 | `version_changed` | „Inzwischen wartet eine andere Fassung. Bitte neu ansehen“ |
+| 409 | `version_exists` | „Diese Fassung gibt es schon mit anderem Inhalt. Bitte die Versionsnummer erhöhen“ |
+| 413 | `too_large` | „Die Datei ist zu groß“ |
+| 415 | `unsupported_type` | „Bitte das Manifest als JSON-Datei oder das Paket als ZIP hochladen“ |
+| 422 | `clubforge_too_old` | „Dieses Plugin braucht clubforge … oder neuer“ |
+| 422 | `identity_required` | „Öffentlich geht nur ein Plugin, das niemanden erkennt“ |
+| 422 | `invalid_host` | „Das Manifest nennt diesen Host nicht“ |
+| 422 | `invalid_manifest` | „Das Manifest ist ungültig“ |
+| 422 | `invalid_restriction` | „Eine Auswahl gibt es nur mit Beschränkung“ |
+| 422 | `invalid_role` | „Diese Rolle gibt es im Plugin nicht“, „Eine Vereinsrolle oder Person gibt es nicht mehr“ |
+| 422 | `invalid_rudel` | „Private und archivierte Gruppen lassen sich nicht freigeben“ |
+| 422 | `invalid_scope` | „Das Manifest verlangt diese Rechte nicht: …“ |
+| 422 | `invalid_setting` | „Diese Einstellung gibt es nicht“, „Der Wert passt nicht zu dieser Einstellung“ |
+| 422 | `invalid_url` | „Ein Container neben clubforge hat keine eigene Adresse“, „Ungültige Adresse“ |
+| 422 | `no_service` | „Dieses Plugin hat keinen Dienst“ |
+| 422 | `own_host` | „Die eigene Adresse von clubforge ist als Ziel nicht erlaubt“ |
+| 422 | `package_required` | „Dieses Plugin hat eigene Seiten und muss als ZIP-Datei hochgeladen werden“ |
+| 422 | `public_restricted` | „Öffentlich und nur für ausgewählte Personen geht nicht zusammen“ |
+| 422 | `restriction_choice` | „Bitte wählen: Das Plugin darf im ganzen Verein etwas anlegen und ändern oder nur für ausgewählte Gruppen“ |
+| 422 | `restriction_required` | „Mit den erteilten Rechten geht es nicht ohne Beschränkung“ |
+| 422 | `scope_required` | „Ohne diese Rechte läuft das Plugin nicht: …“, „Diese Rechte wirken nur zusammen mit einem weiteren: …“ |
+| 422 | `service_url_choice` | „Das Plugin nennt eine neue Adresse für den Dienst. Bitte die bisherige oder die neue wählen“ |
+| 422 | `service_url_required` | „Bitte die Adresse des Dienstes angeben“ |
+| 422 | `setting_required` | „Diese Einstellung ist Pflicht“ |
+<!-- Ende erzeugt -->
+
+`invalid_manifest` bringt eine Liste mit Pfad und Meldung je Fehler mit. Dieselben Meldungen zeigt `python3 scripts/plugin.py check` schon vor dem Hochladen.

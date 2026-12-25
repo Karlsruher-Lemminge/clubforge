@@ -13,5 +13,5 @@ files=$(git diff --name-only "$base" HEAD)
 has() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
 # Das Server-Image kopiert das Markenzeichen aus apps/mobile/assets/brand (test_webapp)
 echo "server=$(has '^(server/|deploy/|scripts/|Dockerfile|\.dockerignore|VERSION|\.github/|apps/mobile/assets/brand/)')"
-# Die Tests der Plugin-Pakete vergleichen mit der erzeugten Rechteliste und der Kopfzeilen-Vorlage
-echo "app=$(has '^(apps/|packages/|docs/plugins/schema/|server/clubforge/plugins/|pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json|Dockerfile|\.dockerignore|\.github/)')"
+# Die Tests der Plugin-Pakete vergleichen mit der erzeugten Rechteliste, dem SDK in docs/ und der Kopfzeilen-Vorlage
+echo "app=$(has '^(apps/|packages/|docs/plugins/(schema|sdk)/|server/clubforge/plugins/|pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json|Dockerfile|\.dockerignore|\.github/)')"

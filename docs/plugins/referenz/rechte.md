@@ -1,0 +1,75 @@
+# Rechte
+
+Rechte stehen im Manifest unter `scopes` (ohne sie läuft das Plugin nicht) oder `optional_scopes` (der Admin darf sie ablehnen). Es gilt nur, was der Admin erteilt hat **und** die
+aktive Fassung verlangt.
+
+```json
+"scopes": ["events:read"],
+"optional_scopes": ["members:read"]
+```
+
+## Verfügbare Rechte
+
+<!-- erzeugt: rechte -->
+| Recht | Bezeichnung in der App | Was es erlaubt | Braucht |
+| --- | --- | --- | --- |
+| `events:read` | Termine lesen | Termine an den Verein und an nicht private Gruppen mit Zusagezahlen und Absagegrund, dazu Ereignisse zu Terminen und Zusagen. Verantwortliche nur zusammen mit „Mitglieder lesen“. | – |
+| `members:read` | Mitglieder lesen | Das Plugin kann die Namen aus dem Mitgliederverzeichnis lesen, dazu Felder mit Freigabe „alle Mitglieder“ und die Mitglieds-ID, ohne App-gesperrte Personen. | – |
+| `members:external_id` | Kennung aus der Mitgliederverwaltung lesen | Die ID der Person in der Mitgliederquelle, um sie dort eindeutig zuzuordnen. | `identity: required` |
+| `groups:read` | Gruppen lesen | Namen und IDs der nicht privaten Gruppen, ohne deren Mitglieder. | – |
+| `news:read` | Ereignisse zu Neuigkeiten empfangen | Meldung, dass eine Neuigkeit veröffentlicht wurde, ohne deren Text. | Dienst, Modul `news` |
+| `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden | Glocke und Push mit dem Namen des Plugins; höchstens 6 je Stunde, an den ganzen Verein 2 je Tag. | Dienst |
+| `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
+| `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
+<!-- Ende erzeugt -->
+
+„Dienst“ heißt: Das Recht nützt nur mit `service`. Rechte ohne diesen Vermerk gelten für Seite und Dienst gemeinsam.
+
+## Wo ein Recht wirkt
+
+| Recht | Brücke | Dienst | Plugin-Token |
+|---|---|---|---|
+| `events:read` | [`events.list`](bruecke.md#eventslist) | `GET /events`, Webhooks zu Terminen und Zusagen | – |
+| `members:read` | [`members.search`](bruecke.md#memberssearch) | `GET /members`, Webhooks zu Gruppen | `member_id` |
+| `members:external_id` | – | – | `external_id` |
+| `groups:read` | [`groups.list`](bruecke.md#groupslist) | `GET /groups` | – |
+| `news:read` | – | Webhook `NewsPublished` | – |
+| `notify:send` | – | `POST /notify` | – |
+| `identity:name` | – | – | `name` |
+| `identity:roles` | – | – | `roles`, `groups` |
+
+Was ins Plugin-Token kommt, erfährt nur dein Dienst sicher: Die Seite kann das Token lesen, aber nur der Dienst prüft die Unterschrift. Jede dieser Angaben nennt der Dialog, dem die Person zustimmt.
+
+`members:read` hebt den Schutz durch die Kennung auf, denn der Dienst bekommt damit Mitglieds-IDs und Namen. Verlange es nur, wenn das Plugin ohne Namensliste nicht funktioniert.
+
+## Ohne eigenes Recht
+
+- Eigene [Sammlungen](sammlungen.md): Es gelten `read` und `write`.
+- Karten und eigene Daten unter [`/ext/<id>/…`](dienst.md#karten-und-eigene-daten): Das Recht `ext:write:<id>` hat jeder Dienst eines Plugins.
+- `identity.token`: braucht statt eines Rechts die Zustimmung der Person.
+
+## Noch nicht verfügbar
+
+Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nicht: Der Admin müsste über etwas entscheiden, das keine Wirkung hat.
+
+<!-- erzeugt: rechte-ohne-funktion -->
+| Recht | Vorgesehen für |
+| --- | --- |
+| `commitments:read` | Lesen, wer zu- oder abgesagt hat |
+| `notify:member` | Einzelne Personen benachrichtigen |
+| `notify:roles` | Rollen des Plugins benachrichtigen |
+| `events:write` | Eigene Termine anlegen und ändern |
+| `news:write` | Eigene Neuigkeiten veröffentlichen |
+| `chat:write` | In Kanälen schreiben |
+| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
+| `stats:read` | Zusammengefasste Statistik lesen |
+| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen |
+| `act:commitment.set` | Im Namen der Person zu- oder absagen |
+| `act:event.create` | Im Namen der Person Termine anlegen |
+| `act:event.update` | Im Namen der Person Termine ändern |
+| `act:occurrence.update` | Im Namen der Person Einzeltermine ändern |
+| `act:occurrence.cancel` | Im Namen der Person Einzeltermine absagen |
+| `act:occurrence.set_responsibles` | Im Namen der Person Verantwortliche festlegen |
+| `act:news.create` | Im Namen der Person Neuigkeiten anlegen |
+| `act:news.publish` | Im Namen der Person Neuigkeiten veröffentlichen |
+<!-- Ende erzeugt -->

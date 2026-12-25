@@ -1,0 +1,1705 @@
+{
+  "$comment": "Erzeugt aus server/clubforge/plugins/reference.py, nicht von Hand ändern",
+  "unwired_scopes": [
+    "commitments:read",
+    "notify:member",
+    "notify:roles",
+    "events:write",
+    "news:write",
+    "chat:write",
+    "chat:mentions",
+    "stats:read",
+    "stats:pseudonymous",
+    "act:commitment.set",
+    "act:event.create",
+    "act:event.update",
+    "act:occurrence.update",
+    "act:occurrence.cancel",
+    "act:occurrence.set_responsibles",
+    "act:news.create",
+    "act:news.publish"
+  ],
+  "slots": {
+    "home.card": [
+      "club",
+      "member"
+    ],
+    "event.section": [
+      "event",
+      "occurrence"
+    ],
+    "event.aside": [
+      "event",
+      "occurrence"
+    ],
+    "event.form": [
+      "event",
+      "occurrence"
+    ],
+    "group.section": [
+      "rudel"
+    ],
+    "profile.section": [
+      "member"
+    ],
+    "nav.sidebar": null,
+    "nav.more": null,
+    "admin.page": null
+  },
+  "reserved_ids": [
+    "admin",
+    "api",
+    "clubforge",
+    "open",
+    "return",
+    "ui"
+  ],
+  "reserved_roles": [
+    "author",
+    "club_admin",
+    "editors",
+    "plugin",
+    "viewers"
+  ],
+  "mime": {
+    "html": "text/html; charset=utf-8",
+    "js": "text/javascript; charset=utf-8",
+    "mjs": "text/javascript; charset=utf-8",
+    "css": "text/css; charset=utf-8",
+    "json": "application/json; charset=utf-8",
+    "map": "application/json; charset=utf-8",
+    "txt": "text/plain; charset=utf-8",
+    "csv": "text/csv; charset=utf-8",
+    "svg": "image/svg+xml",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "webp": "image/webp",
+    "avif": "image/avif",
+    "ico": "image/x-icon",
+    "woff": "font/woff",
+    "woff2": "font/woff2",
+    "ttf": "font/ttf",
+    "otf": "font/otf",
+    "mp3": "audio/mpeg",
+    "mp4": "video/mp4",
+    "webm": "video/webm",
+    "wasm": "application/wasm",
+    "pdf": "application/pdf"
+  },
+  "webhooks": [
+    {
+      "type": "EventCreated",
+      "scope": "events:read",
+      "label": "Termin angelegt",
+      "sent": true,
+      "always": false,
+      "data": [
+        "event_id"
+      ]
+    },
+    {
+      "type": "EventUpdated",
+      "scope": "events:read",
+      "label": "Termin geändert",
+      "sent": true,
+      "always": false,
+      "data": [
+        "event_id"
+      ]
+    },
+    {
+      "type": "EventDeleted",
+      "scope": "events:read",
+      "label": "Termin gelöscht",
+      "sent": true,
+      "always": false,
+      "data": [
+        "event_id"
+      ]
+    },
+    {
+      "type": "OccurrenceChanged",
+      "scope": "events:read",
+      "label": "einzelner Termin einer Serie geändert",
+      "sent": true,
+      "always": false,
+      "data": [
+        "occurrence_id",
+        "event_id"
+      ]
+    },
+    {
+      "type": "OccurrenceRescheduled",
+      "scope": "events:read",
+      "label": "einzelner Termin verschoben",
+      "sent": true,
+      "always": false,
+      "data": [
+        "occurrence_id",
+        "event_id"
+      ]
+    },
+    {
+      "type": "OccurrenceCancelled",
+      "scope": "events:read",
+      "label": "einzelner Termin abgesagt",
+      "sent": true,
+      "always": false,
+      "data": [
+        "occurrence_id",
+        "event_id"
+      ]
+    },
+    {
+      "type": "OccurrenceUncancelled",
+      "scope": "events:read",
+      "label": "Absage zurückgenommen",
+      "sent": true,
+      "always": false,
+      "data": [
+        "occurrence_id",
+        "event_id"
+      ]
+    },
+    {
+      "type": "OccurrenceDeleted",
+      "scope": "events:read",
+      "label": "einzelner Termin gelöscht",
+      "sent": true,
+      "always": false,
+      "data": [
+        "occurrence_id",
+        "event_id"
+      ]
+    },
+    {
+      "type": "CommitmentChanged",
+      "scope": "events:read",
+      "label": "Zusage oder Absage zu einem Termin",
+      "sent": true,
+      "always": false,
+      "data": [
+        "occurrence_id",
+        "event_id",
+        "counts"
+      ]
+    },
+    {
+      "type": "NewsPublished",
+      "scope": "news:read",
+      "label": "Neuigkeit veröffentlicht",
+      "sent": true,
+      "always": false,
+      "data": [
+        "news_post_id",
+        "audience",
+        "rudel_ids"
+      ]
+    },
+    {
+      "type": "RudelMemberJoined",
+      "scope": "members:read",
+      "label": "Mitglied einer Gruppe beigetreten",
+      "sent": true,
+      "always": false,
+      "data": [
+        "rudel_id",
+        "person"
+      ]
+    },
+    {
+      "type": "RudelMemberAdded",
+      "scope": "members:read",
+      "label": "Mitglied zu einer Gruppe hinzugefügt",
+      "sent": true,
+      "always": false,
+      "data": [
+        "rudel_id",
+        "person"
+      ]
+    },
+    {
+      "type": "RudelMemberLeft",
+      "scope": "members:read",
+      "label": "Mitglied hat eine Gruppe verlassen",
+      "sent": true,
+      "always": false,
+      "data": [
+        "rudel_id",
+        "person"
+      ]
+    },
+    {
+      "type": "ExtensionAction",
+      "scope": null,
+      "label": "Knopf in einer Karte des Plugins gedrückt",
+      "sent": true,
+      "always": false,
+      "data": [
+        "record_id",
+        "namespace",
+        "type",
+        "key",
+        "owner_type",
+        "owner_id",
+        "action",
+        "person"
+      ]
+    },
+    {
+      "type": "ExtensionSubmitted",
+      "scope": null,
+      "label": "Eintrag im Plugin angelegt oder geändert",
+      "sent": true,
+      "always": false,
+      "data": [
+        "record_id",
+        "collection",
+        "person"
+      ]
+    },
+    {
+      "type": "ExtensionDeleted",
+      "scope": null,
+      "label": "Eintrag im Plugin gelöscht",
+      "sent": true,
+      "always": true,
+      "data": [
+        "record_id",
+        "collection",
+        "person"
+      ]
+    },
+    {
+      "type": "BotMentioned",
+      "scope": "chat:mentions",
+      "label": "Plugin im Chat erwähnt",
+      "sent": false,
+      "always": false,
+      "data": null
+    },
+    {
+      "type": "MemberDeactivated",
+      "scope": null,
+      "label": "Mitglied ausgetreten",
+      "sent": true,
+      "always": true,
+      "data": [
+        "person"
+      ]
+    },
+    {
+      "type": "MemberAnonymized",
+      "scope": null,
+      "label": "Mitglied gelöscht",
+      "sent": true,
+      "always": true,
+      "data": [
+        "person"
+      ]
+    },
+    {
+      "type": "ConsentRevoked",
+      "scope": null,
+      "label": "Zustimmung zum Plugin entzogen",
+      "sent": true,
+      "always": true,
+      "data": [
+        "person",
+        "kind",
+        "scope"
+      ]
+    },
+    {
+      "type": "PluginSettingsChanged",
+      "scope": null,
+      "label": "Einstellungen des Plugins geändert",
+      "sent": true,
+      "always": true,
+      "data": []
+    },
+    {
+      "type": "PluginUninstalled",
+      "scope": null,
+      "label": "Plugin entfernt",
+      "sent": true,
+      "always": true,
+      "data": [
+        "slug"
+      ]
+    }
+  ],
+  "keywords": {
+    "object": [
+      "additionalProperties",
+      "description",
+      "enum",
+      "properties",
+      "required",
+      "title",
+      "type"
+    ],
+    "array": [
+      "description",
+      "enum",
+      "items",
+      "maxItems",
+      "minItems",
+      "title",
+      "type"
+    ],
+    "string": [
+      "description",
+      "enum",
+      "format",
+      "maxLength",
+      "minLength",
+      "title",
+      "type"
+    ],
+    "number": [
+      "description",
+      "enum",
+      "maximum",
+      "minimum",
+      "title",
+      "type"
+    ],
+    "integer": [
+      "description",
+      "enum",
+      "maximum",
+      "minimum",
+      "title",
+      "type"
+    ],
+    "boolean": [
+      "description",
+      "enum",
+      "title",
+      "type"
+    ]
+  },
+  "formats": [
+    "date",
+    "date-time",
+    "uuid",
+    "uri"
+  ],
+  "limits": {
+    "Paket und Manifest": [
+      [
+        "Manifest",
+        "256 KiB"
+      ],
+      [
+        "ZIP",
+        "12 MB"
+      ],
+      [
+        "ZIP entpackt",
+        "10 MiB"
+      ],
+      [
+        "Dateien im ZIP",
+        "500"
+      ],
+      [
+        "Einträge im ZIP mit Ordnern",
+        "1.000"
+      ],
+      [
+        "Länge eines Pfads im ZIP",
+        "200 Zeichen"
+      ],
+      [
+        "Wert einer Einstellung",
+        "4.000 Zeichen"
+      ]
+    ],
+    "Schema einer Sammlung": [
+      [
+        "Schema als JSON",
+        "16 KiB"
+      ],
+      [
+        "Ebenen aus Objekten und Listen",
+        "5"
+      ],
+      [
+        "Felder über alle Ebenen",
+        "100"
+      ],
+      [
+        "Werte in `enum`",
+        "200"
+      ],
+      [
+        "Länge eines Textes, auch ohne `maxLength`",
+        "10.000 Zeichen"
+      ],
+      [
+        "Einträge einer Liste, auch ohne `maxItems`",
+        "500"
+      ],
+      [
+        "Betrag einer Zahl",
+        "2^53 − 1"
+      ],
+      [
+        "Gemeldete Fehler je Datensatz",
+        "20"
+      ]
+    ],
+    "Datensätze mit `sync: false`": [
+      [
+        "Ein Datensatz",
+        "64 KiB"
+      ],
+      [
+        "Datensätze je Plugin",
+        "50.000"
+      ],
+      [
+        "Daten je Plugin",
+        "100 MB"
+      ],
+      [
+        "Datensätze je Person",
+        "500"
+      ],
+      [
+        "Daten je Person",
+        "25 MB"
+      ],
+      [
+        "Alle Seiten ohne Zustimmung zusammen",
+        "25.000 Datensätze, 50 MB"
+      ]
+    ],
+    "Datensätze mit `sync: true` und Karten (`/ext`), gemeinsam": [
+      [
+        "Ein Datensatz",
+        "16 KiB"
+      ],
+      [
+        "Datensätze je Plugin",
+        "5.000"
+      ],
+      [
+        "Daten je Plugin",
+        "2 MB"
+      ],
+      [
+        "Datensätze an derselben Stelle",
+        "50"
+      ],
+      [
+        "Datensätze je Person",
+        "500"
+      ],
+      [
+        "Daten je Person",
+        "500 KB"
+      ],
+      [
+        "Alle Seiten ohne Zustimmung zusammen",
+        "2.500 Datensätze, 1 MB"
+      ],
+      [
+        "Gelöschtes zählt noch mit",
+        "30 Tage"
+      ]
+    ],
+    "Zugänge": [
+      [
+        "Plugin-Token (`identity.token`)",
+        "5 Minuten"
+      ],
+      [
+        "Zugang ohne Person (`access.token`)",
+        "1 Stunde bis 2 Stunden"
+      ],
+      [
+        "Token des Dienstes (`cfi_…`)",
+        "365 Tage"
+      ],
+      [
+        "Altes Token nach einem Wechsel",
+        "1 Tag"
+      ],
+      [
+        "Erinnerung vor dem Ablauf",
+        "30 Tage"
+      ]
+    ],
+    "Dienst": [
+      [
+        "Anfragen je Token",
+        "120 je Minute (Vorgabe)"
+      ],
+      [
+        "Benachrichtigungen",
+        "6 je Stunde, davon an den Verein 2 am Tag"
+      ],
+      [
+        "Zeitraum bei `GET /events`",
+        "400 Tage"
+      ],
+      [
+        "Termine je Seite in der Brücke",
+        "500"
+      ],
+      [
+        "Knopfdrücke je Person und Karte",
+        "10 je Minute"
+      ]
+    ],
+    "Webhooks": [
+      [
+        "Zeit für eine Zustellung, alles zusammen",
+        "15 Sekunden"
+      ],
+      [
+        "Versuche",
+        "7"
+      ],
+      [
+        "Abstände der Versuche",
+        "1 Minute, 5 Minuten, 30 Minuten, 2 Stunden, 6 Stunden, 12 Stunden"
+      ],
+      [
+        "Versuche bei `MemberAnonymized` und `ConsentRevoked`",
+        "13, die späteren täglich"
+      ],
+      [
+        "Fehlversuche in Folge bis zum Abschalten",
+        "20"
+      ],
+      [
+        "Gelesene Antwort",
+        "4 KiB"
+      ]
+    ]
+  },
+  "errors": {
+    "seite": [
+      {
+        "status": 403,
+        "code": "consent_required",
+        "texts": [
+          "Dafür fehlt noch deine Zustimmung"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "forbidden",
+        "texts": [
+          "In diese Sammlung darfst du hier nicht schreiben"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "missing_scope",
+        "texts": [
+          "Dem Plugin fehlt das Recht …"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "muted",
+        "texts": [
+          "In dieser Gruppe hast du bis … eine Schreibsperre oder Im Verein hast du bis … eine Schreibsperre"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "plugin_forbidden",
+        "texts": [
+          "Dieses Plugin ist für dich nicht freigegeben"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "rules_not_accepted",
+        "texts": [
+          "Bitte bestätige zuerst die Verhaltensregeln"
+        ]
+      },
+      {
+        "status": 404,
+        "code": "collection_not_found",
+        "texts": [
+          "Diese Sammlung gibt es im Plugin nicht"
+        ]
+      },
+      {
+        "status": 404,
+        "code": "not_found",
+        "texts": [
+          "Datensatz nicht gefunden"
+        ]
+      },
+      {
+        "status": 404,
+        "code": "page_not_found",
+        "texts": [
+          "Diese Seite gibt es im Plugin nicht"
+        ]
+      },
+      {
+        "status": 404,
+        "code": "plugin_not_found",
+        "texts": [
+          "Dieses Plugin gibt es nicht oder es ist abgeschaltet"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "identity_none",
+        "texts": [
+          "Dieses Plugin läuft ohne Identität und erfährt nie, wer es benutzt"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "identity_required",
+        "texts": [
+          "Dieses Plugin arbeitet mit deiner Anmeldung"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "no_subject",
+        "texts": [
+          "Für diese Person gibt es bei diesem Plugin keine Kennung"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "record_id_taken",
+        "texts": [
+          "Unter dieser Kennung gibt es schon einen anderen Datensatz"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "version_conflict",
+        "texts": [
+          "Der Datensatz wurde inzwischen geändert"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "blocked_word",
+        "texts": [
+          "Der Text enthält ein Wort, das hier nicht erlaubt ist"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_cursor",
+        "texts": [
+          "Diese Fortsetzung gilt hier nicht"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_owner",
+        "texts": [
+          "Dieser Besitzer ist unbekannt oder hier nicht erlaubt"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_query",
+        "texts": [
+          "Diese Fortsetzung gibt es nicht",
+          "from und to brauchen eine Zeitzone",
+          "Zeitraum zwischen 0 und 400 Tagen",
+          "Mindestens zwei Zeichen"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_record",
+        "texts": [
+          "Der Datensatz passt nicht zur Sammlung"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "quota_exceeded",
+        "texts": [
+          "Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit",
+          "Höchstens … Datensätze und … MB je Plugin",
+          "Höchstens … Datensätze an derselben Stelle",
+          "Über Seiten dieses Plugins geht ohne Zustimmung gerade nichts Neues mehr. Stimme zu, dass das Plugin dich kennt, oder benutze ein Formular in der App.",
+          "Deine Einträge in diesem Plugin belegen zu viel Platz, mehr als … KB gehen je Person nicht. Kürze oder lösche Einträge, die du nicht mehr brauchst.",
+          "Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit), oder bitte einen Vereins-Admin um eine Rolle im Plugin.",
+          "Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit)."
+        ]
+      },
+      {
+        "status": 422,
+        "code": "unknown_person",
+        "texts": [
+          "Eine genannte Person gibt es nicht"
+        ]
+      }
+    ],
+    "dienst": [
+      {
+        "status": 401,
+        "code": "invalid_token",
+        "texts": [
+          "Unbekanntes Token"
+        ]
+      },
+      {
+        "status": 401,
+        "code": "token_expired",
+        "texts": [
+          "Token abgelaufen"
+        ]
+      },
+      {
+        "status": 401,
+        "code": "token_revoked",
+        "texts": [
+          "Token widerrufen"
+        ]
+      },
+      {
+        "status": 401,
+        "code": "unauthenticated",
+        "texts": [
+          "Token fehlt (Authorization: Bearer cfi_…)"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "forbidden",
+        "texts": [
+          "Ein Dienst sieht Personen nur als Kennung",
+          "Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin",
+          "In diese Sammlung darfst du hier nicht schreiben"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "missing_scope",
+        "texts": [
+          "Dem Dienstkonto fehlt das Recht …",
+          "Dem Plugin fehlt das Recht …"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "namespace_taken",
+        "texts": [
+          "Dieser Namespace gehört einem anderen Dienstkonto oder Plugin"
+        ]
+      },
+      {
+        "status": 404,
+        "code": "collection_not_found",
+        "texts": [
+          "Diese Sammlung gibt es im Plugin nicht"
+        ]
+      },
+      {
+        "status": 404,
+        "code": "not_found",
+        "texts": [
+          "Integrationen sind nicht eingeschaltet",
+          "Datensatz nicht gefunden"
+        ]
+      },
+      {
+        "status": 404,
+        "code": "plugin_not_found",
+        "texts": [
+          "Dieses Dienstkonto gehört zu keinem Plugin",
+          "Dieses Plugin gibt es nicht oder es ist abgeschaltet"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "record_id_taken",
+        "texts": [
+          "Unter dieser Kennung gibt es schon einen anderen Datensatz"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "version_conflict",
+        "texts": [
+          "Der Datensatz wurde inzwischen geändert"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_cursor",
+        "texts": [
+          "Diese Fortsetzung gilt hier nicht"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_owner",
+        "texts": [
+          "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt",
+          "Dieser Besitzer ist unbekannt oder hier nicht erlaubt"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_query",
+        "texts": [
+          "from und to brauchen eine Zeitzone",
+          "Zeitraum zwischen 0 und 400 Tagen"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_record",
+        "texts": [
+          "Unbekannter Anzeige-Baustein …",
+          "… passt nicht zu Besitzer …",
+          "Namespace, Typ oder Schlüssel ungültig",
+          "Der Datensatz passt nicht zur Sammlung"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_rudel",
+        "texts": [
+          "Gruppe unbekannt oder für dieses Dienstkonto nicht erlaubt"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "namespace_full",
+        "texts": [
+          "Höchstens … Zeilen und … MB je Namespace"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "quota_exceeded",
+        "texts": [
+          "Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit",
+          "Höchstens … Datensätze und … MB je Plugin",
+          "Höchstens … Datensätze an derselben Stelle"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "too_many_records",
+        "texts": [
+          "Höchstens … Zeilen je Namespace und Besitzer"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "unknown_person",
+        "texts": [
+          "Eine genannte Person gibt es nicht"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "use_records",
+        "texts": [
+          "Für eine Sammlung gibt es /plugin/records"
+        ]
+      },
+      {
+        "status": 429,
+        "code": "notify_limit",
+        "texts": []
+      },
+      {
+        "status": 429,
+        "code": "rate_limited",
+        "texts": [
+          "Höchstens … Anfragen pro Minute"
+        ]
+      }
+    ],
+    "verwaltung": [
+      {
+        "status": 404,
+        "code": "plugin_not_found",
+        "texts": [
+          "Dieses Plugin ist nicht installiert"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "namespace_taken",
+        "texts": [
+          "Dieser Name gehört schon einem Dienstkonto",
+          "Unter diesem Namen liegen noch Daten einer früheren Integration"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "no_previous",
+        "texts": [
+          "Es gibt keine vorherige Fassung"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "no_service",
+        "texts": [
+          "Dieses Plugin hat keinen Dienst"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "not_approved",
+        "texts": [
+          "Bitte das Plugin zuerst freigeben"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "nothing_to_approve",
+        "texts": [
+          "Es wartet keine Fassung auf eine Freigabe"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "scope_conflict",
+        "texts": [
+          "Diese Rechte schließen sich mit früher erteilten aus: …"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "stale",
+        "texts": [
+          "Das Plugin wurde inzwischen geändert. Bitte neu ansehen"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "sync_fixed",
+        "texts": [
+          "Diese Sammlungen sind schon auf den Geräten der Mitglieder und lassen sich nicht auf sync: false umstellen: …. Bitte dafür eine neue Sammlung anlegen"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "version_changed",
+        "texts": [
+          "Inzwischen wartet eine andere Fassung. Bitte neu ansehen"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "version_exists",
+        "texts": [
+          "Diese Fassung gibt es schon mit anderem Inhalt. Bitte die Versionsnummer erhöhen"
+        ]
+      },
+      {
+        "status": 413,
+        "code": "too_large",
+        "texts": [
+          "Die Datei ist zu groß"
+        ]
+      },
+      {
+        "status": 415,
+        "code": "unsupported_type",
+        "texts": [
+          "Bitte das Manifest als JSON-Datei oder das Paket als ZIP hochladen"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "clubforge_too_old",
+        "texts": [
+          "Dieses Plugin braucht clubforge … oder neuer"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "identity_required",
+        "texts": [
+          "Öffentlich geht nur ein Plugin, das niemanden erkennt"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_host",
+        "texts": [
+          "Das Manifest nennt diesen Host nicht"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_manifest",
+        "texts": [
+          "Das Manifest ist ungültig"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_restriction",
+        "texts": [
+          "Eine Auswahl gibt es nur mit Beschränkung"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_role",
+        "texts": [
+          "Diese Rolle gibt es im Plugin nicht",
+          "Eine Vereinsrolle oder Person gibt es nicht mehr"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_rudel",
+        "texts": [
+          "Private und archivierte Gruppen lassen sich nicht freigeben"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_scope",
+        "texts": [
+          "Das Manifest verlangt diese Rechte nicht: …"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_setting",
+        "texts": [
+          "Diese Einstellung gibt es nicht",
+          "Der Wert passt nicht zu dieser Einstellung"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_url",
+        "texts": [
+          "Ein Container neben clubforge hat keine eigene Adresse",
+          "Ungültige Adresse"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "no_service",
+        "texts": [
+          "Dieses Plugin hat keinen Dienst"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "own_host",
+        "texts": [
+          "Die eigene Adresse von clubforge ist als Ziel nicht erlaubt"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "package_required",
+        "texts": [
+          "Dieses Plugin hat eigene Seiten und muss als ZIP-Datei hochgeladen werden"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "public_restricted",
+        "texts": [
+          "Öffentlich und nur für ausgewählte Personen geht nicht zusammen"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "restriction_choice",
+        "texts": [
+          "Bitte wählen: Das Plugin darf im ganzen Verein etwas anlegen und ändern oder nur für ausgewählte Gruppen"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "restriction_required",
+        "texts": [
+          "Mit den erteilten Rechten geht es nicht ohne Beschränkung"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "scope_required",
+        "texts": [
+          "Ohne diese Rechte läuft das Plugin nicht: …",
+          "Diese Rechte wirken nur zusammen mit einem weiteren: …"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "service_url_choice",
+        "texts": [
+          "Das Plugin nennt eine neue Adresse für den Dienst. Bitte die bisherige oder die neue wählen"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "service_url_required",
+        "texts": [
+          "Bitte die Adresse des Dienstes angeben"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "setting_required",
+        "texts": [
+          "Diese Einstellung ist Pflicht"
+        ]
+      }
+    ]
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/me",
+      "summary": "Eigenes Dienstkonto",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/events",
+      "summary": "Termine in einem Zeitraum (events:read)",
+      "query": [
+        {
+          "name": "from",
+          "required": false
+        },
+        {
+          "name": "to",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/members",
+      "summary": "Mitglieder mit den Feldern für alle Mitglieder (members:read)",
+      "query": []
+    },
+    {
+      "method": "PUT",
+      "path": "/ext/{namespace}/{type}/{key}",
+      "summary": "Erweiterungsdaten anlegen oder ersetzen (ext:write:<namespace>)",
+      "query": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/ext/{namespace}/{type}/{key}",
+      "summary": "Erweiterungsdaten löschen (ext:write:<namespace>)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/ext/{namespace}",
+      "summary": "Eigene Erweiterungsdaten eines Namespace (ext:write:<namespace>)",
+      "query": [
+        {
+          "name": "type",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/plugin/records/{collection}",
+      "summary": "Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`)",
+      "query": [
+        {
+          "name": "owner_type",
+          "required": false
+        },
+        {
+          "name": "owner_id",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/plugin/records/{collection}/{id}",
+      "summary": "Ein Datensatz (`plugin` in `read`)",
+      "query": []
+    },
+    {
+      "method": "PUT",
+      "path": "/plugin/records/{collection}/{id}",
+      "summary": "Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`)",
+      "query": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/plugin/records/{collection}/{id}",
+      "summary": "Datensatz löschen (`plugin` in `write`)",
+      "query": [
+        {
+          "name": "version",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/groups",
+      "summary": "Nicht private Gruppen (groups:read)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/plugin",
+      "summary": "Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen",
+      "query": []
+    },
+    {
+      "method": "POST",
+      "path": "/notify",
+      "summary": "Benachrichtigung an Mitglieder (notify:send)",
+      "query": []
+    }
+  ],
+  "ui": {
+    "ui.card": {
+      "owners": [
+        "club",
+        "rudel",
+        "member"
+      ],
+      "schema": {
+        "$defs": {
+          "Button": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 40,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "action": {
+                "pattern": "^[a-z0-9_-]{1,40}$",
+                "title": "Action",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "action"
+            ],
+            "title": "Button",
+            "type": "object"
+          },
+          "Item": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 80,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "required": [
+              "label"
+            ],
+            "title": "Item",
+            "type": "object"
+          },
+          "Link": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 40,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "url": {
+                "title": "Url",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "url"
+            ],
+            "title": "Link",
+            "type": "object"
+          },
+          "Metric": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 40,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "value": {
+                "maxLength": 20,
+                "minLength": 1,
+                "title": "Value",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "value"
+            ],
+            "title": "Metric",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "`ui.card` (Startseite) und `ui.section` (Termin): Titel, Markdown-light, Kennzahlen, Liste, Link, Knopf.",
+        "properties": {
+          "v": {
+            "const": 1,
+            "title": "V",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/$defs/Metric"
+            },
+            "maxItems": 4,
+            "title": "Metrics",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/$defs/Item"
+            },
+            "maxItems": 10,
+            "title": "Items",
+            "type": "array"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Link"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Button"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "order": {
+            "default": 100,
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "v",
+          "title"
+        ],
+        "title": "UiBlock",
+        "type": "object"
+      }
+    },
+    "ui.section": {
+      "owners": [
+        "event",
+        "occurrence"
+      ],
+      "schema": {
+        "$defs": {
+          "Button": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 40,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "action": {
+                "pattern": "^[a-z0-9_-]{1,40}$",
+                "title": "Action",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "action"
+            ],
+            "title": "Button",
+            "type": "object"
+          },
+          "Item": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 80,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Value"
+              }
+            },
+            "required": [
+              "label"
+            ],
+            "title": "Item",
+            "type": "object"
+          },
+          "Link": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 40,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "url": {
+                "title": "Url",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "url"
+            ],
+            "title": "Link",
+            "type": "object"
+          },
+          "Metric": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 40,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "value": {
+                "maxLength": 20,
+                "minLength": 1,
+                "title": "Value",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "value"
+            ],
+            "title": "Metric",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "description": "`ui.card` (Startseite) und `ui.section` (Termin): Titel, Markdown-light, Kennzahlen, Liste, Link, Knopf.",
+        "properties": {
+          "v": {
+            "const": 1,
+            "title": "V",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/$defs/Metric"
+            },
+            "maxItems": 4,
+            "title": "Metrics",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/$defs/Item"
+            },
+            "maxItems": 10,
+            "title": "Items",
+            "type": "array"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Link"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Button"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "order": {
+            "default": 100,
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "v",
+          "title"
+        ],
+        "title": "UiBlock",
+        "type": "object"
+      }
+    },
+    "ui.menu": {
+      "owners": [
+        "club",
+        "rudel",
+        "member"
+      ],
+      "schema": {
+        "additionalProperties": false,
+        "description": "`ui.menu`: Menüeintrag, öffnet einen https-Link im System-Browser.",
+        "properties": {
+          "v": {
+            "const": 1,
+            "title": "V",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "order": {
+            "default": 100,
+            "maximum": 1000,
+            "minimum": 0,
+            "title": "Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "v",
+          "title",
+          "url"
+        ],
+        "title": "UiMenu",
+        "type": "object"
+      }
+    }
+  }
+}

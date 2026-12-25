@@ -30,10 +30,13 @@ def _scopes() -> dict:
 
 
 def files() -> dict[str, str]:
+    from . import reference  # lädt halb clubforge; `manifest` und `scopes` brauchen das nicht
+
     def dump(v: dict) -> str:
         return json.dumps(v, ensure_ascii=False, indent=2) + "\n"
 
-    return {"manifest.v1.json": dump(manifest.json_schema()), "scopes.v1.json": dump(_scopes())}
+    return {"manifest.v1.json": dump(manifest.json_schema()), "scopes.v1.json": dump(_scopes()),
+            "referenz.v1.json": dump(reference.facts())}
 
 
 def main(args: list[str]) -> int:

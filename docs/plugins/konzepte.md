@@ -1,0 +1,191 @@
+# Konzepte
+
+Wie die Teile eines Plugins zusammenspielen, wer was darf und was der Schutz nicht leistet. Einzelne Felder und Methoden stehen in der
+[Referenz](referenz/README.md), was noch keine Funktion hat, in der [Übersicht](README.md#noch-nicht-verfügbar).
+
+## Bausteine und Datenfluss
+
+```text
+ Browser eines Mitglieds                         clubforge                       dein Server
+┌───────────────────────────────┐   HTTPS   ┌──────────────────┐            ┌─────────────────┐
+│ Web-App                       │──────────▶│ prüft Rechte,    │  Webhooks  │                 │
+│  ┌─────────────────────────┐  │           │ speichert        │───────────▶│ Dienst          │
+│  │ Rahmen: Seite des       │  │           │ Sammlungen       │            │ (freiwillig)    │
+│  │ Plugins                 │◀─┼─ Brücke   │                  │◀───────────│                 │
+│  └────────────┬────────────┘  │           └──────────────────┘  REST-API  └────────▲────────┘
+└───────────────┼───────────────┘                                                    │
+                └───────────────── fetch, mit Plugin-Token ──────────────────────────┘
+```
+
+- **Manifest:** die Datei `clubforge-plugin.json`. Sie nennt Name, Seiten, Sammlungen, Rechte und Dienst. Was dort nicht steht, gibt es nicht.
+- **Web-Paket:** HTML, CSS und JavaScript im ZIP. clubforge liefert es aus und zeigt es in einem abgeschotteten Rahmen.
+- **Brücke:** der einzige Weg der Seite zu clubforge, ein Nachrichtenkanal zwischen Rahmen und App. Die App ruft die API mit der Anmeldung des
+  Mitglieds auf; Sitzung und Token der App bekommt die Seite nie zu sehen.
+- **Sammlungen:** Datensätze des Plugins, gespeichert bei clubforge. Für viele Plugins ersetzen sie Server und Datenbank.
+- **Dienst:** dein eigener Server. Er spricht mit der REST-API über ein Token, bekommt Webhooks und prüft Plugin-Token von der Seite.
+
+## Wer etwas darf
+
+Vier Fragen entscheiden nacheinander. Jede prüft der Server.
+
+1. **Hat das Plugin das Recht?** Das Manifest nennt [Rechte](referenz/rechte.md), der Admin erteilt sie.
+2. **Darf die Person das Plugin nutzen?** Das legt der Admin mit der [Freigabe](#freigabe-wer-darf-es-nutzen) fest.
+3. **Hat die Person zugestimmt?** Nötig, sobald das Plugin sie wiedererkennt.
+4. **Darf die Person das selbst?** Über die Brücke sieht eine Seite nie mehr als das Mitglied, das sie geöffnet hat. Bei Sammlungen gelten die
+   [Lese- und Schreibkreise](referenz/sammlungen.md#wer-liest-und-schreibt).
+
+Private Gruppen und Termine nur für sie sieht kein Plugin, auch nicht, wenn die Person Mitglied ist.
+
+### Rechte
+
+`scopes` sind Pflicht: Lehnt der Admin eines ab, lässt sich das Plugin nicht freigeben. `optional_scopes` darf er einzeln weglassen. Fehlt der Seite ein
+Recht, antwortet die Brücke mit `missing_scope`; dein Plugin soll dann ohne diese Funktion weiterlaufen.
+
+Verlange nur, was du brauchst. Der Admin liest jede Zeile vor der Freigabe, und ein Update mit neuen Rechten wartet wieder auf ihn. Für eigene
+Sammlungen und für Karten im eigenen Namespace brauchst du kein Recht zu nennen.
+
+## Identitätsarten
+
+`identity` im Manifest legt fest, ob das Plugin Personen je wiedererkennt.
+
+| | `required` (Vorgabe) | `none` |
+|---|---|---|
+| Das Plugin kennt | eine Kennung je Person, nach Zustimmung | niemanden |
+| Sammlungen | ja | nein |
+| Termine, Mitglieder, Gruppen über die Brücke | mit Recht | nein |
+| Nachweis für den Dienst | `identity.token` | `access.token`: „jemand aus dem Verein“ |
+| Beispiel | Umfrage mit Auswertung je Rolle | Kummerkasten |
+
+**Die Kennung** ist eine UUID, die nur für dieses Plugin gilt. Zwei Plugins können ihre Daten darüber nicht zusammenführen. Sie ist keine Mitglieds-ID: Echte
+IDs und Namen bekommt das Plugin nur mit `members:read`, den Namen der Person selbst mit `identity:name`.
+
+**Wirklich anonym ist nur `none`.** Der Nachweis nennt Plugin und Ablauf, sonst nichts, und ist für alle in derselben Stunde gleich. Dein Server sieht trotzdem
+IP-Adresse und Uhrzeit. Speichere sie nicht, wenn du Anonymität versprichst.
+
+## Zustimmung
+
+Eine Seite mit `identity: required` darf sofort laufen und lesen, was die Person lesen darf, ohne zu erfahren, wer das ist. Wiedererkennen kann
+sie die Person erst nach deren Zustimmung. Die holt [`identity.token`](referenz/bruecke.md#identitytoken): Beim ersten Aufruf zeigt die App einen eigenen Dialog und
+nennt, was das Plugin erfährt.
+
+Ohne Zustimmung gilt:
+
+- `mine` ist überall `null`. Eigene Einträge sehen aus wie fremde.
+- Was die Person nur als sie selbst liest, antwortet mit `consent_required`: der Filter `mine`, Sammlungen mit `read: ["author"]` und „an mir selbst“
+  (`{type: 'member'}` ohne `id`). Rufe dann `identity.token` auf und wiederhole.
+- Andere Personen, die nicht zugestimmt haben, stehen als `null` da, etwa in `author`.
+
+Sagt die Person Nein, kommt `consent_denied`, und bis zum Neuladen der App fragt sie nicht wieder. Frage deshalb erst, wenn die Person etwas tut, das die Kennung braucht, und
+erkläre vorher, wofür.
+
+Unter **Profil › Plugins** widerruft jede Person ihre Zustimmung. Der Dienst bekommt dann [`ConsentRevoked`](referenz/webhooks.md#consentrevoked) und muss löschen, was er über
+sie gespeichert hat. Datensätze in Sammlungen bleiben, nennen sie aber nicht mehr.
+
+## Freigabe: wer darf es nutzen
+
+Bei der Freigabe wählt der Admin, ob alle Mitglieder oder nur bestimmte Vereinsrollen und Personen das Plugin nutzen. Alle anderen sehen es
+nicht in ihrer Liste, können keine Seite öffnen, und die API antwortet, als gäbe es das Plugin nicht. Auch in Webhooks steht für sie keine Kennung.
+
+**Karten sind davon ausgenommen.** Was der Dienst als [Anzeige-Baustein](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) schreibt, und Sammlungen mit `sync: true`
+liegen auf den Geräten aller, die den Besitzer sehen. Schreibe dort nichts hinein, was nur Freigegebene wissen dürfen.
+
+## Rollen des Plugins
+
+Unter `roles` erfindet dein Plugin eigene Rollen, etwa „Kasse“. Wer sie hat, bestimmt der Admin bei der Freigabe über Vereinsrollen oder Personen. Verwenden kannst du sie:
+
+- als `role:<id>` in `read` und `write` einer Sammlung; das setzt der Server durch,
+- in `visible_to` einer Stelle: Eine Seite, die nur an Stellen mit `visible_to` steht, öffnen nur diese Rollen,
+- im Dienst, über `roles` im Plugin-Token (Recht `identity:roles`) oder über [`GET /plugin`](referenz/dienst.md#eigenes-plugin).
+
+`club_admin` gibt es immer und meint die Vereins-Admins. Sie lesen eine Sammlung **nicht** von selbst; dafür muss `role:club_admin` in `read` stehen.
+
+`visible_to` schützt keine Daten. Die Dateien des Pakets sind öffentlich, und wer die Adresse kennt, kann sie lesen. Vertrauliches gehört in eine Sammlung mit passendem `read`.
+
+## Beschränkung auf Gruppen
+
+Kann ein Plugin etwas anlegen, fragt die Verwaltung: **im ganzen Verein** oder **nur für ausgewählte Gruppen**. Mit Beschränkung lassen sich Datensätze und Karten nur noch
+dort anlegen und ändern, wo eine ausgewählte Gruppe beteiligt ist:
+
+| Besitzer | Erlaubt bei Beschränkung |
+|---|---|
+| `club` | nie |
+| `rudel` | ausgewählte Gruppen |
+| `event`, `occurrence` | Termine mit mindestens einer ausgewählten Gruppe; vereinsweite Termine, sobald irgendeine Gruppe ausgewählt ist |
+| `member` | an sich selbst: Mitglieder ausgewählter Gruppen, außerdem wer über eine Rolle schreibt. Der Dienst: an Mitgliedern ausgewählter Gruppen |
+
+Lesen und Löschen beschränkt das nicht, ebenso wenig Benachrichtigungen. Was erlaubt ist, liest der Dienst in `groups` von `GET /plugin`: `null` heißt ohne Beschränkung.
+
+## Abschottung
+
+Der Rahmen einer Plugin-Seite hat keinen eigenen Ursprung (`sandbox` ohne `allow-same-origin`), und eine strenge Content-Security-Policy gilt für jede Datei. Für dich heißt das:
+
+| Geht nicht | Stattdessen |
+|---|---|
+| Skript direkt im HTML, `onclick="…"`, `eval`, Web Worker | eigene `.js`-Dateien, `addEventListener` |
+| Skripte, Schriften, Bilder von fremden Hosts | alles ins Paket legen |
+| `fetch` irgendwohin | nur zum eigenen Dienst und zu bestätigten `connect_hosts` |
+| Cookies, `localStorage`, IndexedDB | Sammlungen |
+| Formular an eine Adresse abschicken | `submit` im Skript abfangen und die Brücke benutzen |
+| Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate) |
+| zu einer anderen Seite des Pakets weiterleiten | `ui.navigate` auf `/erweiterung/<id>/<seite>`; ein zweites Dokument im Rahmen beendet die Brücke |
+
+ES-Module, Stylesheets (auch `style="…"`), Bilder, Schriften und Downloads aus dem eigenen Paket funktionieren. Verwende relative Adressen, denn der Pfad enthält die Version.
+
+Ein Dienst, den die Seite mit `fetch` erreicht, muss CORS erlauben: `Access-Control-Allow-Origin: *`, denn der Rahmen schickt `Origin: null`. Cookies kommen nie mit; weise die Person über das Plugin-Token nach.
+
+## Sammlungen und Sync
+
+Jede Sammlung hat ein Schema, einen Besitzer (woran jeder Datensatz hängt) und zwei Kreise: wer liest, wer schreibt. Mit `sync` entscheidest du, wo die Daten liegen.
+
+| | `sync: false` (Vorgabe) | `sync: true` |
+|---|---|---|
+| Liegt | nur auf dem Server | zusätzlich auf den Geräten aller, die den Besitzer sehen |
+| `read` | frei wählbar | nur `["viewers"]` |
+| Ein Datensatz | bis 64 KiB | bis 16 KiB |
+| Der Dienst liest | mit `plugin` in `read` | nie |
+| Umstellen | auf `true` nach neuer Freigabe | nicht zurück; lege eine neue Sammlung an |
+
+Nimm `sync: false`. Die Brücke liest auch synchronisierte Sammlungen über den Server, und einen Baustein der App, der sie offline zeigt, gibt es noch nicht.
+
+## Fassungen und Updates
+
+`version` besteht aus drei Zahlen. Jedes geänderte Paket braucht eine höhere; dieselbe Version mit anderem Inhalt lehnt der Server mit `version_exists` ab.
+
+Weitet ein Update nichts aus, ist es nach dem Hochladen sofort aktiv. Sonst wartet es auf eine neue Freigabe, und die alte Fassung läuft weiter. Eine Freigabe brauchen:
+
+- neue Rechte, auch ein bisher freiwilliges, das Pflicht wird, und neue Webhooks,
+- `identity` von `none` auf `required`, ein neuer Name oder Herausgeber,
+- das erste Web-Paket, ein neuer, geänderter oder entfernter Dienst, neue `connect_hosts`,
+- neue Sammlungen, ein anderer Besitzer, größere Lese- oder Schreibkreise, `sync` von `false` auf `true`,
+- neue Einstellungen mit `page: true` und neue Rollen in `stats.visible_to`.
+
+clubforge behält die aktive, die vorige und die wartende Fassung. Mit **Zurück zu …** dreht der Admin ein Update zurück; Daten ändert das nicht. Darf die vorige mehr als die aktive, braucht auch das eine Freigabe. Eine schon offene Seite
+arbeitet bis zum Neuladen mit dem alten Code weiter.
+
+**Daten älterer Fassungen bleiben, wie sie sind.** Ein neues Schema gilt erst beim nächsten Schreiben. Lies deshalb fehlertolerant und mache neue Felder freiwillig: [Sammlungsschema ändern](rezepte/schema-aendern.md).
+
+## Lebenszyklus
+
+| Schritt | Was geschieht |
+|---|---|
+| Hochladen | Der Server prüft Manifest und Paket. Beim ersten Mal wartet das Plugin immer auf Freigabe |
+| Freigeben | Admin wählt Rechte, Personen, Rollen, Gruppen, Hosts und Adresse des Dienstes. Mit Dienst erscheinen Token und Webhook-Geheimnis genau einmal |
+| Einstellen | Admin füllt `settings`; der Dienst bekommt `PluginSettingsChanged` |
+| Betrieb | Mitglieder öffnen Seiten und stimmen zu. Das Token des Dienstes gilt ein Jahr |
+| Abschalten | Seiten und API antworten nicht mehr, Daten bleiben |
+| Mitglied tritt aus | Der Dienst bekommt `MemberDeactivated`, nach der Bedenkzeit `MemberAnonymized`, sofern er die Person kennt |
+| Entfernen | Alle Datensätze, Karten, Zustimmungen und Kennungen werden **sofort und endgültig** gelöscht. Der Dienst bekommt `PluginUninstalled` und muss seine Kopien löschen |
+
+## Grenzen des Schutzes
+
+Die Abschottung hält ein Plugin von Sitzung, Daten und Oberfläche der App fern. Sie macht ein unbekanntes Plugin nicht vertrauenswürdig.
+
+- **Was die Seite sieht, kann sie weitergeben.** Die Policy sperrt fremde Hosts für `fetch`, Bilder und Skripte. WebRTC sperrt sie in keinem Browser, `preconnect` nicht in Safari. Ein bösartiges Paket
+  kann darüber Daten hinausschicken.
+- **Eine Seite kann täuschen.** Sie darf aussehen wie die App und nach allem fragen. Name und Herausgeber stehen im Manifest; clubforge prüft nicht, ob sie stimmen.
+- **Das Paket ist öffentlich.** Jede Datei lässt sich ohne Anmeldung laden. Keine Schlüssel, Namen oder internen Texte hineinlegen.
+- **Der Dienst liegt außerhalb.** Was er gelesen hat, hat er. Widerruf und Entfernen lösen eine Meldung aus; ob er löscht, kann clubforge nicht prüfen.
+- **Eine Kennung ist kein anonymer Datensatz.** Wer eine Person an ihren Antworten erkennt, kennt danach alle ihre Einträge.
+- **Kleine Gruppen verraten sich.** Ein Datensatz mit Uhrzeit in einer Gruppe aus drei Personen ist auch ohne Namen zuzuordnen.
+
+Installiere nur Plugins, deren Herausgeber du traust, oder lies den Code. Er steht lesbar im ZIP, sofern er nicht gebündelt ist.

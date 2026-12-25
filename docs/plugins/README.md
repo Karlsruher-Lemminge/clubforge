@@ -1,0 +1,213 @@
+# Plugins für clubforge
+
+Ein Plugin erweitert clubforge für einen Verein, ohne dass jemand clubforge selbst ändert: eine Umfrage mit Auswertung, eine
+Materialliste, ein Kummerkasten, eine Karte mit dem Hallenplan. Es besteht aus einer Beschreibung (dem **Manifest**), auf Wunsch
+eigenen Webseiten und auf Wunsch einem eigenen Server. Ein Vereins-Admin schaltet
+einmal **Verwaltung › Module › Integrationen** ein, lädt das Plugin unter **Verwaltung › Plugins** hoch, sieht dort, was es darf, und gibt es frei.
+
+Diese Seite hilft bei der Entscheidung, zeigt das kleinste vollständige Plugin und sagt, wo was steht.
+
+## Was heute geht
+
+| Du willst … | Geht | Womit |
+|---|---|---|
+| eigene Seiten in der Web-App | ja | [Web-Paket](#bauarten) |
+| Eingaben speichern und wieder anzeigen, mit Rechten je Rolle | ja | [Sammlungen](referenz/sammlungen.md) |
+| Termine, Gruppen und Mitglieder lesen | ja | [Brücke](referenz/bruecke.md) oder [Dienst](referenz/dienst.md) |
+| eine Karte auf der Startseite oder am Termin, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
+| auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
+| den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
+| anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
+
+## Noch nicht verfügbar
+
+Manches steht schon im Manifest-Schema, hat aber noch keine Funktion. Der Prüfer nimmt es an, die App tut damit nichts. Plane damit nicht.
+
+- **Einträge in der App:** Keine Stelle aus `slots` wird angezeigt, auch kein Menüpunkt. Mitglieder öffnen eine Seite über ihre
+  [Adresse](#so-kommen-mitglieder-auf-die-seite).
+- **Seiten in den Apps für iOS, Android und Desktop:** Dort steht nur der Hinweis, die Seite im Browser zu öffnen.
+- **Blöcke aus dem Manifest** (`ui.form`, `ui.table`, `ui.card`, `ui.section` unter `blocks`) und Seiten mit `kind: blocks` oder
+  `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
+- **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
+- **Plugin-Seiten für Menschen ohne Konto** im Verein.
+- **Handeln im Namen einer Person**, eigene Termine und Neuigkeiten, Chat, Statistik, Benachrichtigung einzelner Personen oder Rollen.
+- **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
+
+Rechte ohne Funktion:
+
+<!-- erzeugt: rechte-ohne-funktion -->
+| Recht | Vorgesehen für |
+| --- | --- |
+| `commitments:read` | Lesen, wer zu- oder abgesagt hat |
+| `notify:member` | Einzelne Personen benachrichtigen |
+| `notify:roles` | Rollen des Plugins benachrichtigen |
+| `events:write` | Eigene Termine anlegen und ändern |
+| `news:write` | Eigene Neuigkeiten veröffentlichen |
+| `chat:write` | In Kanälen schreiben |
+| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
+| `stats:read` | Zusammengefasste Statistik lesen |
+| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen |
+| `act:commitment.set` | Im Namen der Person zu- oder absagen |
+| `act:event.create` | Im Namen der Person Termine anlegen |
+| `act:event.update` | Im Namen der Person Termine ändern |
+| `act:occurrence.update` | Im Namen der Person Einzeltermine ändern |
+| `act:occurrence.cancel` | Im Namen der Person Einzeltermine absagen |
+| `act:occurrence.set_responsibles` | Im Namen der Person Verantwortliche festlegen |
+| `act:news.create` | Im Namen der Person Neuigkeiten anlegen |
+| `act:news.publish` | Im Namen der Person Neuigkeiten veröffentlichen |
+<!-- Ende erzeugt -->
+
+Methoden der Brücke, die mit `unavailable` antworten:
+
+<!-- erzeugt: methoden-ohne-funktion -->
+| Methode | Recht |
+| --- | --- |
+| `stats.series` | `stats:read` |
+| `stats.commitments` | `stats:pseudonymous` |
+| `act.run` | `act:<command>` |
+<!-- Ende erzeugt -->
+
+Webhooks, die nie kommen:
+
+<!-- erzeugt: webhooks-ohne-funktion -->
+| Ereignis | Vorgesehen für |
+| --- | --- |
+| `BotMentioned` | Plugin im Chat erwähnt |
+<!-- Ende erzeugt -->
+
+## Bauarten
+
+| Bauart | Was du lieferst | Nimm sie, wenn |
+|---|---|---|
+| **Web-Paket** | ZIP mit Manifest, HTML, CSS und JavaScript | Mitglieder etwas eingeben, ansehen oder auswerten. Kein Server nötig |
+| **Nur Dienst** | Manifest und ein Programm auf deinem Server | du Karten zeigst, benachrichtigst oder auf Ereignisse reagierst, aber keine eigene Seite brauchst |
+| **Web-Paket und Dienst** | beides | Geheimnisse, fremde Schnittstellen, eigene Datenbank oder Arbeit ohne offene Seite dazukommen |
+
+Drei Fragen genügen meist:
+
+1. **Muss etwas geschehen, wenn niemand die Seite offen hat?** Ja: Dienst.
+2. **Brauchst du einen Schlüssel, den niemand sehen darf?** Ja: Dienst. Alles im Web-Paket ist öffentlich lesbar.
+3. **Sollen Eingaben anonym sein?** Ja: `identity: none` und Dienst. Sammlungen gibt es dann nicht.
+
+Reicht eine Karte oder ein Skript für einen einzelnen Verein, kommt auch ein [Dienstkonto ohne Plugin](../api/README.md) in Frage.
+
+## Kleinstes vollständiges Plugin
+
+Drei Dateien in einem Ordner `hallo/`, dazu das SDK als vierte. Die Seite begrüßt die Person und zählt ihre Besuche.
+
+`clubforge-plugin.json`:
+
+```json
+{
+  "manifest": 1,
+  "id": "hallo",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.0",
+  "name": { "de": "Hallo" },
+  "description": { "de": "Zählt, wie oft du diese Seite geöffnet hast." },
+  "publisher": { "name": "Beispielverein" },
+  "pages": [
+    { "id": "start", "title": { "de": "Hallo" }, "kind": "app", "path": "index.html" }
+  ],
+  "collections": {
+    "besuche": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["anzahl"],
+        "properties": { "anzahl": { "type": "integer", "minimum": 1 } }
+      },
+      "owner": "member",
+      "read": ["author"],
+      "write": ["author"]
+    }
+  }
+}
+```
+
+`index.html`:
+
+```html
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8">
+  <title>Hallo</title>
+  <p id="text">Lädt …</p>
+  <button id="ok" hidden>Zählen</button>
+  <script type="module" src="app.js"></script>
+</html>
+```
+
+`app.js`:
+
+```js
+import { BridgeError, connect } from './clubforge-plugin.js';
+
+const text = document.getElementById('text');
+const button = document.getElementById('ok');
+const bridge = await connect();
+
+async function count() {
+  const { records } = await bridge.call('records.list', { collection: 'besuche', mine: true });
+  const old = records[0];
+  const data = { anzahl: old ? Number(old.data.anzahl) + 1 : 1 };
+  if (old) await bridge.call('records.put', { collection: 'besuche', id: old.id, owner: old.owner, version: old.version, data });
+  else await bridge.call('records.put', { collection: 'besuche', owner: { type: 'member' }, data });
+  text.textContent = `Besuche: ${data.anzahl}`;
+}
+
+button.addEventListener('click', async () => {
+  try {
+    await bridge.call('identity.token', {}); // fragt beim ersten Mal nach der Zustimmung
+    button.hidden = true;
+    await count();
+  } catch (e) {
+    text.textContent = e instanceof BridgeError && e.code === 'consent_denied' ? 'Ohne Zustimmung zähle ich nicht.' : 'Das hat nicht geklappt.';
+  }
+});
+
+try {
+  await count();
+} catch (e) {
+  if (!(e instanceof BridgeError) || e.code !== 'consent_required') throw e;
+  text.textContent = 'Darf ich deine Besuche zählen?';
+  button.hidden = false;
+}
+```
+
+Dann das SDK dazulegen, prüfen und packen:
+
+```sh
+cp docs/plugins/sdk/clubforge-plugin.js hallo/
+python3 scripts/plugin.py check hallo
+python3 scripts/plugin.py pack hallo        # schreibt hallo-1.0.0.zip
+```
+
+`check` braucht Docker und das Image von clubforge; ohne geht `--quick` mit weniger Prüfungen. Hochladen und freigeben zeigt der
+[Schnellstart](schnellstart/README.md).
+
+## So kommen Mitglieder auf die Seite
+
+Jede Seite hat eine feste Adresse, `https://verein.example.org/erweiterung/<id>/<seite>`, hier `/erweiterung/hallo/start`. Verlinke sie zum
+Beispiel in einer Neuigkeit, in einer Benachrichtigung des Dienstes (`url`) oder in einer Karte. Mit `?ziel=…` öffnest du etwas Bestimmtes; die Seite liest
+den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
+
+## Das SDK
+
+Das SDK liegt auf keiner Paket-Registry. Du brauchst nur eine Datei: [`sdk/clubforge-plugin.js`](sdk/clubforge-plugin.js), ein ES-Modul ohne
+Abhängigkeiten. Kopiere sie in dein Paket und importiere sie mit `./clubforge-plugin.js`. Für Hilfe im Editor und Prüfung mit TypeScript lege
+[`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) daneben. Ein Bundler ist nicht nötig, stört aber auch nicht.
+
+## Wegweiser
+
+| Du suchst | Hier |
+|---|---|
+| Schritt für Schritt bis zum laufenden Plugin | [Schnellstart](schnellstart/README.md) |
+| Fertige Lösungen für häufige Aufgaben | [Rezepte](rezepte/README.md) |
+| Wie die Teile zusammenspielen: Rechte, Zustimmung, Abschottung, Updates | [Konzepte](konzepte.md) |
+| Jedes Feld, jede Methode, jede Grenze | [Referenz](referenz/README.md) |
+| Installieren, freigeben, aktualisieren, entfernen | [Betrieb](betrieb.md) |
+| Was Verein und Herausgeber beachten müssen | [Datenschutz](datenschutz.md) |
+| Fehlermeldungen und ihre Ursachen | [Fehlersuche](fehlersuche.md) |
+| Regeln für Coding-Agenten | [AGENTS.md](AGENTS.md), dazu [llms.txt](llms.txt) und [llms-full.txt](llms-full.txt) |
+| Andere Schnittstellen ohne Plugin | [API](../api/README.md), [MCP-Server](../mcp/README.md) |

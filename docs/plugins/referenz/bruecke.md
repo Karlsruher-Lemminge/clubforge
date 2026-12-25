@@ -1,0 +1,517 @@
+# Brücke
+
+Über die Brücke spricht eine Plugin-Seite mit clubforge. Sie verbindet sich einmal und ruft dann Methoden auf. Jeder Aufruf handelt mit den Rechten der Person, die die Seite
+geöffnet hat.
+
+```js
+import { BridgeError, connect } from './clubforge-plugin.js';
+
+const bridge = await connect();
+const context = await bridge.call('context.get', {});
+document.documentElement.lang = context.locale;
+```
+
+Das SDK ist eine Datei zum Hineinkopieren: [Das SDK](../README.md#das-sdk). Methoden, Parameter und Ergebnisse gibt es auch als Daten in [`bridge.v1.json`](../sdk/bridge.v1.json).
+
+## Verbinden
+
+| Aufruf | Bedeutung |
+|---|---|
+| `connect({ timeoutMs, callTimeoutMs })` | verbindet; weitere Aufrufe liefern dieselbe Brücke. Ohne Angabe 10 Sekunden für die Verbindung und 30 je Aufruf |
+| `bridge.call(methode, parameter)` | ruft eine Methode auf, Ergebnis als Promise. Parameter sind immer ein Objekt, notfalls `{}` |
+| `bridge.on('context.changed', fn)` | meldet einen neuen Kontext, etwa bei Wechsel zu dunkler Darstellung. Rückgabe: Funktion zum Abmelden |
+| `bridge.close()` | beendet die Brücke; danach scheitert jeder Aufruf mit `closed` |
+
+`connect()` funktioniert nur im Rahmen der App. Öffnest du die HTML-Datei direkt, kommt nach 10 Sekunden `timeout`.
+
+## Fehler behandeln
+
+Jeder Fehler ist ein `BridgeError` mit `code`. Der Text in `message` ist für dich gedacht, nicht für Mitglieder.
+
+```js
+try {
+  await bridge.call('records.put', { collection: 'antworten', owner: { type: 'member' }, data: { kommt: 'ja' } });
+} catch (e) {
+  if (!(e instanceof BridgeError)) throw e;
+  if (e.code === 'consent_required') await bridge.call('identity.token', {}); // danach noch einmal speichern
+  else if (e.code === 'offline') console.log('Später noch einmal versuchen');
+  else if (e.code === 'rejected') console.log('Abgelehnt:', e.details?.problem);
+  else throw e;
+}
+```
+
+Alle Codes und was jeweils zu tun ist, stehen unter [Fehlercodes](fehlercodes.md#brücke). Bei jeder Methode möglich sind `invalid_params`, `offline`, `timeout`, `rate_limited`, `unavailable` (Plugin oder Modul
+abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
+
+## Methoden im Überblick
+
+<!-- erzeugt: methoden -->
+| Methode | Recht | Auch bei `identity: none` | Öffnet einen Dialog |
+| --- | --- | --- | --- |
+| [`context.get`](#contextget) | – | ja | nein |
+| [`identity.token`](#identitytoken) | – | nein | ja |
+| [`access.token`](#accesstoken) | – | nur dort | nein |
+| [`records.list`](#recordslist) | – | nein | nein |
+| [`records.get`](#recordsget) | – | nein | nein |
+| [`records.put`](#recordsput) | – | nein | nein |
+| [`records.delete`](#recordsdelete) | – | nein | nein |
+| [`events.list`](#eventslist) | `events:read` | nein | nein |
+| [`members.search`](#memberssearch) | `members:read` | nein | nein |
+| [`groups.list`](#groupslist) | `groups:read` | nein | nein |
+| [`ui.toast`](#uitoast) | – | ja | nein |
+| [`ui.resize`](#uiresize) | – | ja | nein |
+| [`ui.navigate`](#uinavigate) | – | ja | nein |
+| [`ui.openExternal`](#uiopenexternal) | – | ja | ja |
+<!-- Ende erzeugt -->
+
+Diese kennt das SDK schon, der Host antwortet aber mit `unavailable` (noch nicht verfügbar):
+
+<!-- erzeugt: methoden-ohne-funktion -->
+| Methode | Recht |
+| --- | --- |
+| `stats.series` | `stats:read` |
+| `stats.commitments` | `stats:pseudonymous` |
+| `act.run` | `act:<command>` |
+<!-- Ende erzeugt -->
+
+## `context.get`
+
+Sagt der Seite, in welcher Umgebung sie läuft: Sprache, Farben, Einstellungen. Rufe es als Erstes auf.
+
+<!-- erzeugt: methode context.get -->
+Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
+
+**Parameter**: keine, übergib `{}`.
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `plugin.id` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` aus dem Manifest |
+| `plugin.version` | ja | Text, höchstens 40 Zeichen | Laufende Version des Plugins |
+| `locale` | ja | `de` \| `en` | Sprache der App |
+| `theme.dark` | ja | `true` \| `false` | Dunkle Darstellung |
+| `theme.colors.{bg, surface, text, muted, border, primary, onPrimary, danger}` | ja | Farbe | Farben des Vereins für diese Darstellung, `#rrggbb` |
+| `page` | nein | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | `id` der offenen Seite |
+| `slot` | nein | Text, höchstens 40 Zeichen | Stelle; fehlt heute immer |
+| `viewport` | nein | Objekt | Größe; fehlt heute immer |
+| `subject` | nein | Objekt | Objekt der Stelle; fehlt heute immer |
+| `target` | nein | Text, 1 bis 100 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Wert aus `?ziel=` in der Adresse der Seite |
+| `settings` | nein | Objekt | Einstellungen mit `page: true`, Schlüssel → Wert |
+<!-- Ende erzeugt -->
+
+```js
+const { theme, settings, target } = await bridge.call('context.get', {});
+document.body.style.background = theme.colors.bg;
+document.body.style.color = theme.colors.text;
+if (target) console.log('Gewünschter Eintrag:', target); // kommt aus einem Link, also prüfen
+console.log(settings?.ansprechpartner);
+```
+
+## `identity.token`
+
+Holt ein Plugin-Token, mit dem dein Dienst die Person erkennt. Beim ersten Mal fragt die App nach der Zustimmung. Auch ohne Dienst brauchst du die Methode: Erst nach der Zustimmung
+weiß die Seite, was „meins“ ist.
+
+Das Token gilt fünf Minuten. Hole es vor jeder Anfrage an den Dienst neu, statt es aufzuheben; nach der Zustimmung kommt es ohne Dialog.
+
+<!-- erzeugt: methode identity.token -->
+Recht: keines. Bei `identity: none`: nein. Dialog der App: ja, der Aufruf wartet ohne Frist.
+
+**Parameter**: keine, übergib `{}`.
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `token` | ja | Text, höchstens 4.000 Zeichen | Plugin-Token für deinen Dienst |
+| `expires_at` | ja | Zeitpunkt mit Zeitzone | Ablauf |
+<!-- Ende erzeugt -->
+
+Besondere Fehler: `consent_denied` (Nein; bis zum Neuladen fragt die App nicht wieder), `busy` (ein Dialog ist schon offen).
+
+```js
+const { token } = await bridge.call('identity.token', {});
+const answer = await fetch('https://dienst.example.org/meine-daten', { headers: { Authorization: `Bearer ${token}` } });
+console.log(answer.status);
+```
+
+Inhalt und Prüfung des Tokens: [Plugin-Token prüfen](dienst.md#plugin-token-prüfen).
+
+## `access.token`
+
+Nur bei `identity: none`. Weist gegenüber dem Dienst nach, dass die Anfrage aus dem Verein kommt, ohne zu sagen, von wem. Das Token gilt ein bis zwei Stunden und ist in dieser Zeit für alle gleich.
+Bei `identity: required` antwortet die Brücke mit `unavailable`.
+
+<!-- erzeugt: methode access.token -->
+Recht: keines. Bei `identity: none`: nur dort. Dialog der App: nein.
+
+**Parameter**: keine, übergib `{}`.
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `token` | ja | Text, höchstens 4.000 Zeichen | Nachweis ohne Person für deinen Dienst |
+| `expires_at` | ja | Zeitpunkt mit Zeitzone | Ablauf |
+<!-- Ende erzeugt -->
+
+```js
+const { token } = await bridge.call('access.token', {});
+await fetch('https://dienst.example.org/kummerkasten', {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ text: 'Die Umkleide ist zu kalt.' }),
+});
+```
+
+## `records.list`
+
+Liest eine Sammlung, neueste zuerst. Was die Person nicht lesen darf, fehlt ohne Hinweis.
+
+<!-- erzeugt: methode records.list -->
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `owner` | nein | Objekt | Nur Datensätze an diesem Besitzer; `{type: 'member'}` ohne `id` meint die Person selbst |
+| `owner.type` | ja | `club` \| `rudel` \| `event` \| `occurrence` \| `member` | Art des Besitzers, wie im Manifest |
+| `owner.id` | nein | UUID | ID des Objekts, bei `member` die Kennung; fehlt bei `club` |
+| `mine` | nein | `true` \| `false` | `true`: nur eigene; sonst alle, die die Person lesen darf |
+| `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
+| `limit` | nein | Ganzzahl, 1 bis 200 | Höchstzahl; Vorgabe 50 |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `records` | ja | Liste, höchstens 200 | Neueste zuerst |
+| `records[].id` | ja | UUID | ID |
+| `records[].collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `records[].owner` | ja | Objekt | Woran der Datensatz hängt |
+| `records[].owner.type` | ja | `club` \| `rudel` \| `event` \| `occurrence` \| `member` | Art des Besitzers, wie im Manifest |
+| `records[].owner.id` | nein | UUID oder `null` | ID des Objekts, bei `member` die Kennung; fehlt bei `club` |
+| `records[].author` | ja | UUID oder `null` | Kennung der Person, die angelegt hat; `null` beim Dienst und ohne Zustimmung dieser Person |
+| `records[].mine` | ja | `true` \| `false` oder `null` | Von der Person selbst angelegt; `null` ohne ihre Zustimmung |
+| `records[].data` | ja | Objekt | Inhalt nach dem Schema der Sammlung |
+| `records[].version` | ja | Ganzzahl, 1 bis 2^31 − 1 | Zählt bei jeder Änderung hoch |
+| `records[].created_at` | ja | Zeitpunkt mit Zeitzone | Angelegt |
+| `records[].updated_at` | ja | Zeitpunkt mit Zeitzone | Zuletzt geändert |
+| `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
+<!-- Ende erzeugt -->
+
+Besondere Fehler: `consent_required` beim Filter `mine`, bei `{ type: 'member' }` ohne `id` und bei Sammlungen, die die Person nur als sie selbst liest; `not_found` (Sammlung unbekannt).
+
+```js
+let cursor;
+do {
+  const page = await bridge.call('records.list', { collection: 'antworten', limit: 200, ...(cursor ? { cursor } : {}) });
+  for (const r of page.records) console.log(r.id, r.data);
+  cursor = page.next_cursor;
+} while (cursor);
+```
+
+## `records.get`
+
+Liest einen Datensatz.
+
+<!-- erzeugt: methode records.get -->
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `id` | ja | UUID | Datensatz |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | UUID | ID |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `owner` | ja | Objekt | Woran der Datensatz hängt |
+| `owner.type` | ja | `club` \| `rudel` \| `event` \| `occurrence` \| `member` | Art des Besitzers, wie im Manifest |
+| `owner.id` | nein | UUID oder `null` | ID des Objekts, bei `member` die Kennung; fehlt bei `club` |
+| `author` | ja | UUID oder `null` | Kennung der Person, die angelegt hat; `null` beim Dienst und ohne Zustimmung dieser Person |
+| `mine` | ja | `true` \| `false` oder `null` | Von der Person selbst angelegt; `null` ohne ihre Zustimmung |
+| `data` | ja | Objekt | Inhalt nach dem Schema der Sammlung |
+| `version` | ja | Ganzzahl, 1 bis 2^31 − 1 | Zählt bei jeder Änderung hoch |
+| `created_at` | ja | Zeitpunkt mit Zeitzone | Angelegt |
+| `updated_at` | ja | Zeitpunkt mit Zeitzone | Zuletzt geändert |
+<!-- Ende erzeugt -->
+
+Besondere Fehler: `not_found` (gibt es nicht, oder die Person darf ihn nicht lesen), `consent_required` wie bei `records.list`.
+
+```js
+const r = await bridge.call('records.get', { collection: 'antworten', id: '01990000-0000-7000-8000-000000000001' });
+console.log(r.version, r.data);
+```
+
+## `records.put`
+
+Legt einen Datensatz an (ohne `id`) oder ersetzt einen vorhandenen (mit `id`). `data` ersetzt den ganzen Inhalt: Gib auch Felder mit, die sich nicht ändern.
+
+<!-- erzeugt: methode records.put -->
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `owner` | ja | Objekt | Woran der Datensatz hängt |
+| `owner.type` | ja | `club` \| `rudel` \| `event` \| `occurrence` \| `member` | Art des Besitzers, wie im Manifest |
+| `owner.id` | nein | UUID oder `null` | ID des Objekts, bei `member` die Kennung; fehlt bei `club` |
+| `data` | ja | Objekt | Inhalt nach dem Schema der Sammlung |
+| `id` | nein | UUID | Vorhandener Datensatz; ohne `id` entsteht ein neuer |
+| `version` | nein | Ganzzahl, 1 bis 2^31 − 1 | Zuletzt gelesene Version; weicht sie ab, kommt `conflict` |
+
+**Ergebnis**: der Datensatz wie bei [`records.get`](#recordsget).
+<!-- Ende erzeugt -->
+
+- **Anlegen:** `owner` nennt, woran der Datensatz hängt; die Art muss zur Sammlung passen. „An mir selbst“ ist `{ type: 'member' }` ohne `id` und braucht die Zustimmung.
+- **Ändern:** Gib `owner` so zurück, wie er kam, auch mit `id: null`. Er lässt sich nicht ändern. Mit `version` überschreibst du keine fremde Änderung.
+- Steht in einem Personenfeld `null`, weil die Person nicht genannt werden darf, und du schickst `null` zurück, bleibt die Person gespeichert.
+
+Besondere Fehler:
+
+| Code | Bedeutung |
+|---|---|
+| `conflict` | inzwischen geändert: neu lesen, zusammenführen, noch einmal speichern |
+| `consent_required` | „an mir selbst“ ohne Zustimmung |
+| `forbidden` | die Person darf hier nicht schreiben |
+| `quota_exceeded` | [Speichergrenze](grenzwerte.md) erreicht |
+| `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst |
+| `rejected`, `record_id_taken` | nach einer unterbrochenen Verbindung ohne Zustimmung: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
+| `rejected`, `blocked_word`, `muted`, `rules_not_accepted` | Wortfilter, Schreibsperre oder unbestätigte Verhaltensregeln, nur wo andere Mitglieder mitlesen |
+
+```js
+const { records } = await bridge.call('records.list', { collection: 'antworten', mine: true });
+const [mine] = records;
+if (mine) {
+  await bridge.call('records.put', { collection: 'antworten', id: mine.id, owner: mine.owner, version: mine.version, data: { ...mine.data, kommt: 'nein' } });
+} else {
+  await bridge.call('records.put', { collection: 'antworten', owner: { type: 'member' }, data: { kommt: 'nein' } });
+}
+```
+
+## `records.delete`
+
+Löscht einen Datensatz. Selbst Angelegtes darf die Person immer löschen, sobald sie zugestimmt hat.
+
+<!-- erzeugt: methode records.delete -->
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `id` | ja | UUID | Datensatz |
+| `version` | nein | Ganzzahl, 1 bis 2^31 − 1 | Zuletzt gelesene Version; weicht sie ab, kommt `conflict` |
+
+**Ergebnis**: `{}`.
+<!-- Ende erzeugt -->
+
+Besondere Fehler: `not_found`, `forbidden`, `conflict`.
+
+```js
+await bridge.call('records.delete', { collection: 'antworten', id: '01990000-0000-7000-8000-000000000001' });
+```
+
+## `events.list`
+
+Liest Einzeltermine in einem Zeitraum: vereinsweite und solche nicht privater Gruppen, soweit die Person sie sieht. Wer zugesagt hat, steht nicht dabei, nur die Zahlen.
+
+<!-- erzeugt: methode events.list -->
+Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `from` | ja | Zeitpunkt mit Zeitzone | Beginn, eingeschlossen |
+| `to` | ja | Zeitpunkt mit Zeitzone | Ende, ausgeschlossen; höchstens 400 Tage nach `from` |
+| `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `occurrences` | ja | Liste, höchstens 1.000 | Einzeltermine nach Beginn, höchstens 500 je Antwort |
+| `occurrences[].id` | ja | UUID | ID |
+| `occurrences[].event_id` | ja | UUID | Termin oder Serie, zu der er gehört |
+| `occurrences[].title` | ja | Text, höchstens 200 Zeichen | Titel |
+| `occurrences[].start_at` | ja | Zeitpunkt mit Zeitzone | Beginn |
+| `occurrences[].end_at` | ja | Zeitpunkt mit Zeitzone | Ende |
+| `occurrences[].all_day` | ja | `true` \| `false` | Ganztägig |
+| `occurrences[].location` | ja | Text, höchstens 200 Zeichen oder `null` | Ort |
+| `occurrences[].cancelled_at` | ja | Zeitpunkt mit Zeitzone oder `null` | Abgesagt am |
+| `occurrences[].cancel_reason` | ja | Text, höchstens 1.000 Zeichen oder `null` | Grund der Absage |
+| `occurrences[].rudel_ids` | ja | Liste aus UUID, höchstens 100 | Nicht private Gruppen des Termins |
+| `occurrences[].capacity` | ja | Ganzzahl, höchstens 1.000.000 oder `null` | Plätze; `null` ohne Grenze |
+| `occurrences[].going` | ja | Ganzzahl, höchstens 1.000.000 | Zusagen |
+| `occurrences[].maybe` | ja | Ganzzahl, höchstens 1.000.000 | Antworten „vielleicht“ |
+| `occurrences[].waitlist` | ja | Ganzzahl, höchstens 1.000.000 | Personen auf der Warteliste |
+| `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
+<!-- Ende erzeugt -->
+
+Besondere Fehler: `missing_scope`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
+
+```js
+const from = new Date();
+const to = new Date(from.getTime() + 30 * 86_400_000);
+const { occurrences } = await bridge.call('events.list', { from: from.toISOString(), to: to.toISOString() });
+for (const o of occurrences) if (!o.cancelled_at) console.log(o.start_at, o.title, o.going);
+```
+
+## `members.search`
+
+Sucht Mitglieder nach Namen, etwa um jemanden in ein Feld einzutragen. Die suchende Person muss zugestimmt haben.
+
+<!-- erzeugt: methode members.search -->
+Recht: `members:read`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `query` | ja | Text, 2 bis 100 Zeichen | Teil des Namens |
+| `limit` | nein | Ganzzahl, 1 bis 50 | Höchstzahl; Vorgabe 20 |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `members` | ja | Liste, höchstens 50 | Treffer |
+| `members[].person` | ja | UUID oder `null` | Kennung; `null`, solange die gefundene Person nicht zugestimmt hat |
+| `members[].display_name` | ja | Text, höchstens 200 Zeichen | Anzeigename |
+<!-- Ende erzeugt -->
+
+Der Name steht immer da, die Kennung nur bei Personen, die dem Plugin zugestimmt haben. Ohne Kennung lässt sich niemand in einem Datensatz speichern.
+
+Besondere Fehler: `missing_scope`, `consent_required`.
+
+```js
+const { members } = await bridge.call('members.search', { query: 'Mia', limit: 10 });
+const usable = members.filter((m) => m.person !== null);
+console.log(usable.map((m) => m.display_name));
+```
+
+## `groups.list`
+
+Liest Namen und IDs der nicht privaten Gruppen.
+
+<!-- erzeugt: methode groups.list -->
+Recht: `groups:read`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**: keine, übergib `{}`.
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `groups` | ja | Liste, höchstens 1.000 | Nicht private Gruppen |
+| `groups[].id` | ja | UUID | ID |
+| `groups[].name` | ja | Text, höchstens 200 Zeichen | Name |
+<!-- Ende erzeugt -->
+
+Besondere Fehler: `missing_scope`.
+
+```js
+const { groups } = await bridge.call('groups.list', {});
+console.log(groups.map((g) => g.name));
+```
+
+## `ui.toast`
+
+Zeigt kurz einen Hinweis der App, etwa nach dem Speichern. Er verschwindet nach sechs Sekunden.
+
+<!-- erzeugt: methode ui.toast -->
+Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `text` | ja | Text, 1 bis 200 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Text in einer Zeile |
+| `kind` | nein | `info` \| `success` \| `error` | Art; Vorgabe `info` |
+
+**Ergebnis**: `{}`.
+<!-- Ende erzeugt -->
+
+```js
+await bridge.call('ui.toast', { text: 'Gespeichert', kind: 'success' });
+```
+
+## `ui.navigate`
+
+Öffnet eine Seite der App, auch eine andere Seite deines Plugins. Deine Seite wird dabei geschlossen.
+
+<!-- erzeugt: methode ui.navigate -->
+Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `path` | ja | Text, 1 bis 200 Zeichen, Pfad | Pfad in der App, etwa `/kalender`; nicht unter `/plugins` und `/api` |
+
+**Ergebnis**: `{}`.
+<!-- Ende erzeugt -->
+
+```js
+await bridge.call('ui.navigate', { path: '/erweiterung/beispiel/auswertung?ziel=mai' });
+```
+
+## `ui.openExternal`
+
+Öffnet eine Adresse im Browser. Die App zeigt das vollständige Ziel und fragt nach.
+
+<!-- erzeugt: methode ui.openExternal -->
+Recht: keines. Bei `identity: none`: ja. Dialog der App: ja, der Aufruf wartet ohne Frist.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `url` | ja | Text, 10 bis 500 Zeichen, Adresse mit `https` | Vollständige Adresse mit `https` |
+
+**Ergebnis**: `{}`.
+<!-- Ende erzeugt -->
+
+Besondere Fehler: `cancelled` (Nein; gilt bis zum Neuladen für alle Links des Plugins), `busy`, `invalid_params` bei der Adresse des Vereins selbst. Dafür gibt es `ui.navigate`.
+
+```js
+await bridge.call('ui.openExternal', { url: 'https://halle.example.org/plan' });
+```
+
+## `ui.resize`
+
+Meldet die gewünschte Höhe. Auf einer eigenen Seite hat das heute keine Wirkung: Sie füllt den Platz und scrollt selbst.
+
+<!-- erzeugt: methode ui.resize -->
+Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `height` | ja | Ganzzahl, höchstens 20.000 | Höhe in Pixeln |
+
+**Ergebnis**: `{}`.
+<!-- Ende erzeugt -->
+
+```js
+await bridge.call('ui.resize', { height: 400 });
+```
+
+## Ohne SDK
+
+Das Protokoll ist offen und in Version 1 stabil: Es kommen nur Methoden, Ereignisse, freiwillige Felder und Fehlercodes hinzu. Wer das SDK nicht verwenden will, findet den Ablauf
+in [`clubforge-plugin.js`](../sdk/clubforge-plugin.js).
