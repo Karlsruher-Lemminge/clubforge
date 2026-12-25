@@ -41,6 +41,8 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `identity:name` | – | – | `name` |
 | `identity:roles` | – | – | `roles`, `groups` |
 
+Wie eine Seite Namen zeigt, steht im Rezept [Namen anzeigen](../rezepte/namen-anzeigen.md).
+
 Was ins Plugin-Token kommt, erfährt nur dein Dienst sicher: Die Seite kann das Token lesen, aber nur der Dienst prüft die Unterschrift. Jede dieser Angaben nennt der Dialog, dem die Person zustimmt.
 
 `members:read` hebt den Schutz durch die Kennung auf, denn der Dienst bekommt damit Mitglieds-IDs und Namen. Verlange es nur, wenn das Plugin ohne Namensliste nicht funktioniert.

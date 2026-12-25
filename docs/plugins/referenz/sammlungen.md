@@ -85,6 +85,8 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 | Abfrage zu einem Termin | `occurrence` | `["author", "editors"]` | `["author"]` |
 | Vom Dienst berechnete Werte für alle | `club` | `["viewers", "plugin"]` | `["plugin"]` |
 
+Ausgearbeitet: [Nur für bestimmte Vereinsrollen](../rezepte/nur-fuer-rollen.md), [Buchen mit Belegung](../rezepte/buchen-mit-belegung.md), [Namen anzeigen](../rezepte/namen-anzeigen.md).
+
 ## Was Sammlungen nicht können
 
 - **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
