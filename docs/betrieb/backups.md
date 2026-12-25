@@ -138,7 +138,7 @@ legt den PowerSync-Speicher neu an und startet alles. Alles seit dem Backup Gesc
 
 ### Auf einem neuen Server (Totalausfall, Umzug)
 
-1. Neuen Server mieten, **DNS umstellen** auf die neue IP (dieselben drei Namen!).
+1. Neuen Server mieten, **DNS umstellen** auf die neue IP (dieselben Namen!).
 2. Backup und Schlüssel bereitlegen (Backup auf den neuen Server kopieren).
 3. Installer (`install.sh`, geladen und geprüft wie in der [Installation](installation.md#woher-der-code-kommt) beschrieben) mit Wiederherstellung statt Neuinstallation. Die Version gleich oder neuer als die des Backups wählen (steht in `MANIFEST.txt`):
 
