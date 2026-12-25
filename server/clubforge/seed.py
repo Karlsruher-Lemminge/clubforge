@@ -71,7 +71,7 @@ PALETTE = ["#095291", "#021934", "#76cae5", "#2a7fc1", "#3a9a5b", "#e0662b", "#8
 PHRASES = [
     "Wer ist heute beim {t} dabei?", "Ich komme etwas später, fangt schon an.", "Denkt an die Pull-Buoys!",
     "Treffpunkt wie immer am Eingang.", "Heute {n} × 400 m Intervalle, wer macht mit?",
-    "Hat jemand eine Mitfahrgelegenheit zum Bahnhof?", "Super Einheit gestern, danke an alle!",
+    "Hat jemand eine Mitfahrgelegenheit nach Neudorf?", "Super Einheit gestern, danke an alle!",
     "Die Bahn ist heute nur zur Hälfte frei.", "Wetter sieht gut aus, wir fahren die lange Runde.",
     "Kann jemand meine Schicht beim {t} übernehmen?", "Nicht vergessen: Anmeldeschluss ist morgen.",
     "Ich habe noch zwei Startplätze abzugeben.", "Wer hat Lust auf eine lockere Runde am Sonntag?",
@@ -103,7 +103,7 @@ TEXT = {
     "topic_rad": "Radausfahrt Sonntag",
     "msg_training": "Heute Bahn 3 und 4, bitte Pull-Buoys mitbringen.",
     "about_mia": "Triathletin seit 2019, gern früh im Wasser. (fiktiv)",
-    "dm_fahrt": "Fahrgemeinschaft Bahnhof",
+    "dm_fahrt": "Fahrgemeinschaft Neudorf",
     "ride_point_1": "Parkplatz Hallenbad Nord", "ride_point_2": "Bahnhof Musterstadt", "ride_point_3": "Vereinsheim",
     "archiv_desc": "Nicht mehr aktiv (fiktiv)", "creator_event": "Überraschungsfeier (fiktiv)",
     "preview_desc": "Offene Gruppe mit Terminvorschau (fiktiv)",
