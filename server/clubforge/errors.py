@@ -76,6 +76,17 @@ class Problem(Exception):
                 "code": self.code, "detail": detail, **self.extra}
 
 
+# Statt des Formats von FastAPI, das nie ankommt (`_invalid_input` in main.py und integrations.py)
+_TEXT = {"type": "string"}
+INVALID = {"description": "Eingabe ungültig; `issues` nennt, wo möglich, die Stellen", "content": {
+    "application/problem+json": {"schema": {
+        "title": "Problem", "type": "object", "required": ["type", "title", "status", "code", "detail"],
+        "properties": {
+            "type": _TEXT, "title": _TEXT, "status": {"type": "integer"}, "code": _TEXT, "detail": _TEXT,
+            "issues": {"type": "array", "items": {"type": "object", "required": ["path", "message"],
+                                                  "properties": {"path": _TEXT, "message": _TEXT}}}}}}}}
+
+
 def readable(errors: list[dict], locale: str | None = None) -> str:
     """Meldung für Menschen aus Pydantic-Fehlern: eigene Prüftexte der Validatoren übernehmen, Typfehler und
     fehlende Felder nicht roh zeigen (die App zeigt `detail` an, SPEC.md § 7.1). Ohne Sprache bleibt der deutsche

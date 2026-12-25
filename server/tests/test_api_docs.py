@@ -265,6 +265,12 @@ def test_openapi_describes_the_real_errors():
             schema = op["responses"]["422"]["content"]["application/problem+json"]["schema"]
             assert schema["properties"].keys() == shown.keys(), (method, path)
             assert schema["properties"]["issues"]["items"]["properties"].keys() == shown["issues"][0].keys()
+    # dieselbe Beschreibung in der Haupt-API, `issues` ist dort freiwillig
+    main = importlib.import_module("clubforge.main").app.openapi()
+    assert "HTTPValidationError" not in json.dumps(main)
+    for path, method in (("/api/v1/personal/my_agenda", "get"), ("/api/v1/commands/{name}", "post")):
+        assert main["paths"][path][method]["responses"]["422"] == op["responses"]["422"], path
+    assert "issues" not in schema["required"]
 
 
 def test_no_credentials_and_only_example_hosts():

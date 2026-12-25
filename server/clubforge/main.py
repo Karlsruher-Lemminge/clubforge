@@ -47,7 +47,7 @@ from . import (
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION, settings
 from .db import tx
-from .errors import Problem, problem_handler, push_locale, readable, reset_locale
+from .errors import INVALID, Problem, problem_handler, push_locale, readable, reset_locale
 from .i18n import request_locale
 from .personal import api as personal_api
 from .personal import keys as personal_keys
@@ -100,7 +100,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Clubforge", version=SERVER_VERSION, docs_url="/api/docs", openapi_url="/api/openapi.json",
-              lifespan=lifespan)
+              lifespan=lifespan, responses={422: INVALID})
 
 
 @app.middleware("http")
