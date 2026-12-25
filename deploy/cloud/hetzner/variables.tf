@@ -15,8 +15,9 @@ variable "sync_host" {
 }
 
 variable "login_host" {
-  description = "Adresse der Anmeldung, z. B. login.mein-verein.example"
+  description = "Nur für den eigenen Anmeldedienst Zitadel: seine Adresse, z. B. login.mein-verein.example. Leer = Anmeldung per Link aus der Mail und über Google & Co., ohne dritten DNS-Namen."
   type        = string
+  default     = ""
 }
 
 variable "admin_email" {
@@ -76,7 +77,7 @@ variable "volume_size_gb" {
 }
 
 variable "dns_zone" {
-  description = "Name einer DNS-Zone in Hetzner DNS im selben Projekt (z. B. mein-verein.example); die drei Einträge werden dann automatisch gesetzt. Leer = DNS selbst setzen."
+  description = "Name einer DNS-Zone in Hetzner DNS im selben Projekt (z. B. mein-verein.example); die Einträge für alle Namen werden dann automatisch gesetzt. Leer = DNS selbst setzen."
   type        = string
   default     = ""
 }
@@ -237,7 +238,7 @@ variable "group_gender" {
 }
 
 variable "admin_first" {
-  description = "Vorname der ersten Admin-Person; mit admin_last legt der Installer das Konto gleich an (Einmalpasswort in /root/clubforge-erste-anmeldung.txt auf dem Server)"
+  description = "Vorname der ersten Admin-Person; mit admin_last legt der Installer das Konto gleich an (Anmelde-Link, mit Zitadel ein Einmalpasswort, in /root/clubforge-erste-anmeldung.txt auf dem Server)"
   type        = string
   default     = ""
   validation {

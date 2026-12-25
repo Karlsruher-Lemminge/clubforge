@@ -22,7 +22,7 @@ write_files:
       curl -fsSL -o install.sh.sha256 '${install_url}.sha256'
       echo "$(cut -d' ' -f1 install.sh.sha256)  install.sh" | sha256sum -c -
 %{ endif ~}
-      args=(--yes --app '${app_host}' --sync '${sync_host}' --login '${login_host}' --email '${admin_email}' --club '${club_name}')
+      args=(--yes --app '${app_host}' --sync '${sync_host}'%{ if login_host != "" } --login '${login_host}'%{ endif } --email '${admin_email}' --club '${club_name}')
 %{ if version != "" ~}
       args+=(--version '${version}')
 %{ endif ~}
