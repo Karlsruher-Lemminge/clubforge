@@ -1,0 +1,169 @@
+# Plugins betreiben
+
+Für Vereins-Admins: Plugins hochladen, prüfen, freigeben, aktualisieren und entfernen. Am Ende steht, was du brauchst, wenn du selbst den Dienst eines
+Plugins betreibst.
+
+Alles hier findest du im Browser unter **Verwaltung › Plugins**. Ein installiertes Plugin ist dort eine Zeile; tippe darauf, dann klappen seine Einstellungen und Knöpfe auf. In der Handy-App lassen sich Plugins ansehen, aber nicht hochladen. Fehlt der Punkt, schalte
+unter **Verwaltung › Module** das Modul **Integrationen** ein.
+
+## Vor dem Hochladen
+
+Ein Plugin ist fremder Code. Kläre drei Fragen:
+
+1. **Von wem ist es?** Den Namen des Herausgebers trägt der Autor selbst ein, clubforge prüft ihn nicht. Nimm die Datei nur aus einer Quelle, der du vertraust.
+2. **Läuft ein Dienst außerhalb?** Dann verlassen Daten euren Server. Wer betreibt ihn, wo, und braucht ihr einen Vertrag dafür? Siehe
+   [Datenschutz](datenschutz.md).
+3. **Gibt es einen Testverein?** Probiere es dort zuerst.
+
+## Hochladen und freigeben
+
+**Plugin hochladen** nimmt ein ZIP-Paket oder ein einzelnes Manifest (JSON). Danach steht das Plugin unter **Installiert** mit dem Hinweis **Freigabe nötig**.
+Bis du es freigibst, läuft nichts.
+
+| Abschnitt | Worauf du achtest |
+|---|---|
+| **Was das Plugin tut** | Erkennt es Mitglieder? Schickt es Daten nach draußen? Was speichert es, und wer liest das? |
+| **Wer darf es nutzen?** | **Alle** oder **Auswahl**: Vereins-Admins, Vereinsrollen, Gruppen, einzelne Personen |
+| **Rechte** | **Pflicht** gehört dazu, sonst läuft es nicht. **Freiwillig** kannst du weglassen und später ergänzen. Was es lesen darf, kann es auch weitergeben |
+| **Nur für ausgewählte Gruppen** oder **Im ganzen Verein** | siehe unten. Ohne Wahl bleibt der Knopf gesperrt |
+| **Verbindungen der Plugin-Seiten** | fremde Server, die die Seiten ansprechen möchten |
+| **Rollen** | wer im Plugin welche Aufgabe hat, etwa „Auswertung“. Ohne Zuordnung sieht diese Daten oft niemand |
+| **Adresse des Dienstes** | nur bei einem Dienst außerhalb; nennt dir der Herausgeber |
+
+**Freigeben und aktivieren** schaltet es ein. Bei einem Dienst erscheinen dann einmalig **Neues Token des Dienstes** und **Neues Geheimnis für Webhooks**. Gib
+beides dem Betreiber auf sicherem Weg, nicht per Chat oder Mail.
+
+### Im ganzen Verein oder nur für Gruppen?
+
+Die Wahl begrenzt, wo das Plugin etwas **anlegt oder ändert**. Heißen Gruppen bei euch anders, steht dort euer Wort.
+
+- **Im ganzen Verein:** überall. Nötig, wenn Einträge oder Karten am Verein selbst hängen, etwa ein Schwarzes Brett.
+- **Nur für ausgewählte Gruppen:** nur dort und an deren Terminen. Ohne ausgewählte Gruppe nirgends.
+
+Beim **Lesen** hilft die Auswahl kaum: Termine und Mitglieder, für die es ein Recht hat, sieht das Plugin im ganzen Verein. Private Gruppen und Termine nur für sie sieht
+es nie.
+
+### Wer darf es nutzen?
+
+Wer nicht dazugehört, kann keine Seite des Plugins öffnen und liest „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“
+Eine Ausnahme: Karten und offline verfügbare Daten liegen auf den Geräten **aller** Mitglieder, die App blendet sie nur aus.
+
+## Mitgliedern den Weg zeigen
+
+Einen Menüpunkt legt ein Plugin heute nicht von selbst an. Jede Seite hat eine Adresse:
+
+`https://app.example.org/erweiterung/<plugin>/<seite>`
+
+`<plugin>` und `<seite>` nennt der Herausgeber; im Manifest sind es die `id` und die `id` unter `pages`. Trage sie unter **Verwaltung › Info-Seiten und Links** mit
+**Link hinzufügen** ein und wähle **Links speichern**. Der Link steht dann bei allen unter **Ich** und in der Seitenleiste, auch bei Personen, die das Plugin nicht
+nutzen dürfen. Alternativ setzt du ihn in eine Neuigkeit. Hat das
+Plugin einen Dienst, kann er selbst einen [Menüpunkt](referenz/stellen-und-bloecke.md#uimenu) oder eine Karte mit Link anlegen.
+
+Seiten von Plugins laufen im **Browser**. In der Handy- und Desktop-App zeigt clubforge stattdessen einen Hinweis.
+
+## Einstellungen
+
+Viele Plugins haben **Einstellungen**. Steht dort „Es fehlen noch Pflichtangaben.“, fülle sie aus und wähle **Einstellungen speichern**.
+
+- „Auch für alle sichtbar, die das Plugin öffnen.“ heißt: Nichts Vertrauliches eintragen.
+- Geheimnisse zeigt clubforge nie wieder an. Lass das Feld leer, wenn du nichts ändern willst.
+
+## Rechte und Rollen später ändern
+
+Unter **Rechte und Zuordnung**, dann **Rechte und Zuordnung speichern**. Das wirkt sofort. Pflichtrechte lassen sich nicht einzeln entziehen; schalte das Plugin dann ab.
+
+## Aktualisieren
+
+Lade die neue Fassung genauso hoch wie die erste.
+
+- **Darf sie nicht mehr als vorher,** ist sie sofort aktiv.
+- **Darf sie mehr,** steht am Plugin **Freigabe nötig** und darunter, was neu ist. Die bisherige Fassung läuft weiter, bis du **Freigeben und aktivieren** wählst. Mit
+  **Nicht übernehmen** und **Wartende Fassung verwerfen** bleibt alles beim Alten.
+
+## Zurückdrehen
+
+Macht eine neue Fassung Ärger: **Zurück zu …**, dann **Fassung zurückdrehen**. Daten bleiben, wie sie sind. Darf die alte Fassung mehr als die aktive, fragt clubforge erst.
+
+## Token und Geheimnis erneuern
+
+Unter **Dienst**:
+
+| Knopf | Wirkung | Wann |
+|---|---|---|
+| **Neues Token** | das bisherige gilt noch 24 Stunden | regelmäßig. Ein Token gilt ein Jahr; 30 Tage vorher erinnert dich die Glocke |
+| **Neues Token, altes sofort sperren** | der Dienst steht, bis das neue eingetragen ist | das alte ist in falsche Hände geraten |
+| **Neues Webhook-Geheimnis** | das alte gilt sofort nicht mehr; Ereignisse kommen verspätet, bis das neue eingetragen ist | wie oben |
+| **Ereignisse wieder senden** | nimmt die Zustellung wieder auf | erscheint nach 20 Fehlversuchen in Folge. Erst den Dienst reparieren |
+
+## Abschalten
+
+**Abschalten** hält das Plugin sofort an, Daten und Einstellungen bleiben. **Einschalten** macht weiter. Bei einem Plugin, das niemanden erkennt, gilt ein bereits ausgegebener
+Zugang beim Dienst noch bis zu zwei Stunden. Löschhinweise bekommt der Dienst auch, solange das Plugin abgeschaltet ist.
+
+## Entfernen
+
+**Entfernen**, dann **Samt allen Daten entfernen**. Das lässt sich **nicht rückgängig machen**: Alles, was das Plugin in clubforge gespeichert hat, ist sofort weg. Brauchst du die Daten
+noch, schalte nur ab.
+
+Der Dienst bekommt die Nachricht, dass er seine Daten löschen soll. Ob er es tut, kann clubforge nicht prüfen. Lass es dir vom Betreiber bestätigen. Links unter
+**Info-Seiten und Links** entfernst du selbst.
+
+## Wenn Löschhinweise nicht ankommen
+
+Steht am Plugin „… Löschhinweis kam nicht an und wird nicht mehr zugestellt“, weiß der Dienst nicht, dass er Daten einer Person löschen muss. Schreibe den Betreiber direkt an.
+
+## Öffentlich
+
+Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. Eingeschaltet ist das Plugin ohne Anmeldung erreichbar, und jede Person mit dem Link kann schreiben.
+Schalte es nur ein, wenn genau das gewollt ist.
+
+---
+
+## Dienst betreiben
+
+Dieser Teil ist für alle, die das Programm hinter einem Plugin auf einem eigenen Server laufen lassen. Eine lauffähige Vorlage samt Anleitung:
+[Schnellstart Dienst](schnellstart/dienst.md).
+
+**Voraussetzungen**
+
+- Öffentliche Adresse mit gültigem Zertifikat, `https` auf Port 443. Adressen im Heimnetz, andere Ports und Weiterleitungen lehnt clubforge ab.
+- Ein Webserver davor (Caddy, nginx), der Dienst selbst lauscht nur auf `127.0.0.1`.
+- Token und Geheimnis in einer Datei, die nur der Dienst lesen kann.
+- Die Uhr geht richtig. Ereignisse und Tokens sind nur wenige Minuten gültig.
+
+**Dauerhaft laufen lassen**, Beispiel für systemd, `/etc/systemd/system/merkzettel.service`:
+
+```ini
+[Unit]
+Description=Merkzettel (Plugin fuer clubforge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=merkzettel
+WorkingDirectory=/opt/merkzettel
+EnvironmentFile=/etc/merkzettel.env
+Environment=DATENBANK=/var/lib/merkzettel/merkzettel.db
+ExecStart=/usr/bin/python3 dienst.py start
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```sh
+sudo chmod 600 /etc/merkzettel.env
+sudo systemctl daemon-reload
+sudo systemctl enable --now merkzettel
+systemctl status merkzettel
+```
+
+**Im Betrieb beachten**
+
+- **Token rechtzeitig wechseln.** `GET /api/v1/integration/plugin` nennt es unter `token_expires_at`. Nach dem Wechsel laufen altes und neues 24 Stunden nebeneinander.
+- **Nicht zu viel fragen.** 120 Anfragen je Minute, danach `429` mit `Retry-After`. Viele Ereignisse zusammenfassen, wie es die Vorlage tut.
+- **Schnell antworten.** Nach 15 Sekunden gilt ein Ereignis als nicht zugestellt. clubforge versucht es noch sechsmal, nach 1, 5 und 30 Minuten, dann nach 2, 6 und 12 Stunden.
+- **Sicherungen** der eigenen Datenbank löschen gelöschte Personen nicht mit. Halte sie kurz und schreibe die Dauer in eure Datenschutzhinweise.
+- **Umzug auf einen anderen Host:** Der Vereins-Admin ändert die **Adresse des Dienstes** und bekommt dabei neues Token und Geheimnis. Der alte Server erfährt nichts davon, dort löschst du
+  selbst.

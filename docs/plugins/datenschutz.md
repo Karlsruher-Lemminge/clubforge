@@ -1,0 +1,85 @@
+# Plugins und Datenschutz
+
+Was ein Plugin über Mitglieder erfährt, wer wofür zuständig ist und wie Daten wieder verschwinden. Das ist eine technische Beschreibung und **keine Rechtsberatung**. Was clubforge selbst
+speichert, steht unter [Datenschutz im Betrieb](../betrieb/datenschutz.md).
+
+## Drei Wege, auf denen Daten fließen
+
+| Weg | Wer entscheidet | Was fließt |
+|---|---|---|
+| **Seite** des Plugins im Browser | der Verein (Rechte), für die Kennung auch die Person | was diese Person ohnehin sehen darf, soweit das Plugin das Recht dazu hat |
+| **Dienst** über die Schnittstelle | der Verein bei der Freigabe | was die erteilten Rechte erlauben, auch ohne dass jemand die Seite öffnet |
+| **Dienst** über Ereignisse | der Verein bei der Freigabe | IDs und Zustände, keine Texte |
+
+**Der Merksatz:** Was ein Plugin lesen darf, kann es weitergeben. clubforge sperrt Verbindungen der Seiten zu Servern, die das Manifest nicht nennt, aber nicht lückenlos.
+
+## Was ein Plugin über eine Person weiß
+
+| Angabe | Voraussetzung |
+|---|---|
+| nichts | solange die Person nicht zustimmt und kein Recht etwas anderes sagt |
+| **Kennung**: eine zufällige Nummer, bei jedem Plugin eine andere | Zustimmung der Person, oder sie schickt dem Dienst selbst ein Formular oder drückt einen seiner Knöpfe |
+| Name | Recht `identity:name` und Zustimmung |
+| Rollen im Plugin, nicht private Gruppen | Recht `identity:roles` und Zustimmung |
+| Mitgliederliste: Namen, Mitglieds-ID, Eintrittsjahr und Profilfelder, die jemand für „alle Mitglieder“ freigegeben hat | Recht `members:read`. Der **Dienst** liest sie nach der Freigabe durch den Verein **ohne** Zustimmung der einzelnen Personen |
+| Adressen für die Anmeldung | gibt clubforge Plugins nicht |
+| Nummer aus der Mitgliederverwaltung | Recht `members:external_id` und Zustimmung |
+| wer zu- oder absagt | heute gar nicht: Der Dienst bekommt nur Zahlen |
+
+Die Kennung ist ein **Pseudonym**, keine Anonymität: Sie bleibt gleich, und mit einem weiteren Recht oder aus dem Inhalt eines Formulars lässt sie sich oft einer Person zuordnen. Auch ohne
+Kennung kann jemand erkennbar sein, etwa an einer seltenen Rolle.
+
+Die technische Adresse (IP) sieht jeder Server, den der Browser anspricht, also auch der Dienst des Plugins.
+
+## Plugins ohne Identität
+
+Steht im Manifest `"identity": "none"`, erfährt das Plugin nie, wer es benutzt. Das gilt gegenüber dem Plugin, **nicht** gegenüber dem Betrieb: Protokolle der Webserver können zeigen, welche
+IP-Adresse wann zugegriffen hat. Und dürfen nur wenige das Plugin nutzen, lässt sich leicht raten. Versprich deshalb nicht mehr als: „Das Vertrauensteam erfährt nicht, wer geschrieben hat.“
+
+## Was Autorinnen und Autoren tun
+
+- **So wenig Rechte wie möglich.** Rechte für Zusatzfunktionen unter `optional_scopes`.
+- **`description` ehrlich schreiben:** was gespeichert wird, wo, wer es liest. Diesen Text sieht der Verein vor der Freigabe.
+- **`read` eng halten.** `viewers` heißt: alle, die den Eintrag dazu sehen. Vertrauliches nur mit `author` und einer Rolle, und nie mit `"sync": true`.
+- **Löschen umsetzen,** sobald ein Dienst etwas zu Personen speichert: [Daten bei Widerruf und Austritt löschen](rezepte/daten-loeschen.md).
+- **Keine Kennungen und Inhalte protokollieren.** Protokolle und Sicherungen kurz halten.
+- **Keine fremden Schriften, Bilder oder Zähler einbinden.** Sie verraten Dritten, wer die Seite öffnet.
+- **Auskunft möglich machen:** eine Kontaktadresse nennen und auf Anfrage herausgeben, was zu einer Kennung gespeichert ist.
+
+## Was der Verein tut
+
+- Vor der Freigabe prüfen, ob es das Plugin braucht und wer Herausgeber und Betreiber des Dienstes sind.
+- Betreibt jemand anderes den Dienst, klären, ob ein Vertrag zur Auftragsverarbeitung nötig ist und in welchem Land die Daten liegen.
+- Das Plugin in den eigenen Datenschutzhinweisen und im Verzeichnis der Verarbeitungstätigkeiten nennen.
+- Bei besonders schützenswerten Angaben (Gesundheit, Daten von Kindern, Beschwerden über Personen) vorher fachlichen Rat holen.
+- Von Zeit zu Zeit nachsehen, ob das Plugin noch gebraucht wird und wer die Rollen hat.
+
+## Zustimmen und widerrufen
+
+Braucht eine Seite die Kennung, fragt clubforge die Person selbst: „… möchte wissen, wer du bist“. Wer **Nicht zustimmen** wählt, kann die Seite offen lassen; das Plugin muss damit zurechtkommen.
+
+Unter **Ich › Plugins** sieht jede Person, was sie freigegeben hat, und kann
+
+- einzelne Angaben **Widerrufen**,
+- **Alles widerrufen**: Der Dienst bekommt den Auftrag, ihre Daten zu löschen,
+- **Formulare und Knöpfe vergessen**: Der Dienst kennt sie aus früheren Formularen nicht mehr. Ihre Einträge bleiben.
+
+**Der Widerruf löscht keine Einträge in clubforge.** Eigene Einträge löscht man vorher auf der Seite des Plugins, sofern sie das anbietet.
+
+## Wann Daten verschwinden
+
+| Anlass | In clubforge | Beim Dienst |
+|---|---|---|
+| Alles widerrufen | Einträge bleiben, das Plugin sieht keine Kennung mehr dazu | Hinweis `ConsentRevoked`, er muss löschen |
+| Austritt | 30 Tage später mit der Anonymisierung: Einträge von der Person und zu ihr | Hinweis `MemberAnonymized`, er muss löschen |
+| Termin oder Gruppe gelöscht | Einträge, die daran hängen | je nach Plugin |
+| Plugin entfernt | alles sofort | Hinweis `PluginUninstalled`, er muss löschen |
+
+Ist der Dienst nicht erreichbar, versucht es clubforge rund sieben Tage. Danach steht am Plugin, dass ein Löschhinweis nicht ankam. Sicherungen von clubforge enthalten gelöschte Daten noch bis zu 30 Tage.
+
+**clubforge kann nicht prüfen, ob ein Dienst wirklich löscht.** Das muss der Verein mit dem Betreiber klären.
+
+## Auskunft
+
+Der Datenexport in clubforge enthält auch Plugins: `plugin_daten.json` mit den eigenen Einträgen, `plugins.json` mit Kennungen, Rollen, Freigaben und Zustimmungen. Was ein Dienst selbst gespeichert hat, ist nicht dabei. Dafür
+fragst du dessen Betreiber und nennst die Kennung aus `plugins.json`.
