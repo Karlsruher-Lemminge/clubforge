@@ -1,6 +1,6 @@
 /** Termin oder Serie anlegen (F-EVT-03). Online-only: Die Serie berechnet der Server. Aus einer Terminfindung
  *  (F-POLL-02 AK4) vorbelegt; dann legt `poll.create_event` den Termin an und merkt auf Wunsch alle mit „Ja“ vor. */
-import { eventDefaultsOf, nextFullHour, uuid7 } from '@clubforge/core';
+import { eventDefaultsOf, suggestedStart, uuid7 } from '@clubforge/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
@@ -26,8 +26,8 @@ export default function EventNew() {
   const intent = useIntent();
   const defaults = eventDefaultsOf(useClubConfig());
   const E = useAllTerms().event;
-  // ohne Vorgabe (Terminfindung, Kalendertag): heute zur nächsten vollen Stunde
-  const [soon] = useState(() => nextFullHour());
+  // ohne Vorgabe (Terminfindung, Kalendertag): zur nächsten vollen Stunde, spätabends der nächste Abend
+  const [soon] = useState(() => suggestedStart());
   const initial: EventValues = {
     title: p.title ?? '',
     description: '',

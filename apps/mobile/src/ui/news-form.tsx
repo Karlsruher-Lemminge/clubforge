@@ -268,13 +268,15 @@ export function NewsForm({
           {published ? null : (
             <View style={{ gap: 8 }}>
               {label(tr('news.form.audience'))}
-              <Segmented
-                radio
-                label={tr('news.form.audience')}
-                value={v.audience}
-                onChange={(k) => set('audience', k)}
-                options={[...(targets.club ? [{ key: 'club' as const, label: tr('news.form.wholeClub'), testID: 'news-audience-club' }] : []), { key: 'rudel' as const, label: g.other, testID: 'news-audience-rudel' }]}
-              />
+              {targets.club ? (
+                <Segmented
+                  radio
+                  label={tr('news.form.audience')}
+                  value={v.audience}
+                  onChange={(k) => set('audience', k)}
+                  options={[{ key: 'club' as const, label: tr('news.form.wholeClub'), testID: 'news-audience-club' }, { key: 'rudel' as const, label: g.other, testID: 'news-audience-rudel' }]}
+                />
+              ) : null}
               {v.audience === 'rudel' ? (
                 targets.rudel.length ? (
                   <View style={wrap}>

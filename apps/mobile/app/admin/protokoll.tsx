@@ -186,10 +186,12 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
           <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{actionLabel(e.action, tr)}</Text>
           {e.note ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{e.note}</Text> : null}
         </View>
-        <Tag label={tr(`admin.audit.area.${area}`, undefined, area)} tone="muted" />
-        <Text numberOfLines={1} style={{ fontSize: FS.sm + 1, color: t.text, maxWidth: 160 }}>{actor}</Text>
-        <View style={open ? { transform: [{ rotate: '180deg' }] } : undefined}>
-          <ChevronDown size={18} color={t.muted} strokeWidth={2.2} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+          <Tag label={tr(`admin.audit.area.${area}`, undefined, area)} tone="muted" />
+          <Text numberOfLines={1} style={{ fontSize: FS.sm + 1, color: t.text, maxWidth: 160 }}>{actor}</Text>
+          <View style={open ? { transform: [{ rotate: '180deg' }] } : undefined}>
+            <ChevronDown size={18} color={t.muted} strokeWidth={2.2} />
+          </View>
         </View>
       </Pressable>
       {open ? (
