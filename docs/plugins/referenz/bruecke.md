@@ -65,9 +65,9 @@ try {
 }
 ```
 
-**Nach `offline` und `timeout` ist offen, ob gespeichert wurde.** Vielleicht ging nur die Antwort verloren. Beim Anlegen entsteht dann mit einem zweiten `records.put` ein zweiter Datensatz, denn die Seite kann keine eigene ID vorgeben. (Bricht die Verbindung ab, wiederholt die App den Aufruf einmal selbst; das erzeugt kein Doppel.) Deshalb:
+**Nach `offline` und `timeout` ist offen, ob gespeichert wurde.** Vielleicht ging nur die Antwort verloren. Deshalb:
 
-- **Angelegt:** erst neu lesen, am besten mit `mine: true`, und nur wiederholen, wenn der Eintrag fehlt. Ohne Zustimmung lässt sich das nicht sicher erkennen; frage dann die Person, statt von selbst zu wiederholen.
+- **Angelegt:** Gib beim Anlegen einen [`key`](#anlegen-ohne-doppel) mit und wiederhole mit demselben. Ohne `key` entsteht dabei ein zweiter Datensatz. (Bricht die Verbindung ab, wiederholt die App den Aufruf einmal selbst; das erzeugt nie ein Doppel.)
 - **Geändert:** mit `version` wiederholen. War die Änderung schon gespeichert, kommt `conflict`; dann neu lesen und vergleichen.
 - **Gelöscht:** wiederholen. `not_found` heißt, dass der Datensatz weg ist.
 
@@ -300,6 +300,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `owner.id` | nein | UUID oder `null` | ID des Objekts, bei `member` die Kennung; fehlt bei `club` |
 | `data` | ja | Objekt | Inhalt nach dem Schema der Sammlung |
 | `id` | nein | UUID | Vorhandener Datensatz; ohne `id` entsteht ein neuer |
+| `key` | nein | Text, 1 bis 64 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Nur beim Anlegen: Mit demselben `key` entsteht kein zweiter Datensatz |
 | `version` | nein | Ganzzahl, 1 bis 2^31 − 1 | Zuletzt gelesene Version; weicht sie ab, kommt `conflict` |
 
 **Ergebnis**: der Datensatz wie bei [`records.get`](#recordsget).
@@ -309,6 +310,32 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 - **Ändern:** Gib `owner` so zurück, wie er kam, auch mit `id: null`. Er lässt sich nicht ändern. Mit `version` überschreibst du keine fremde Änderung.
 - Steht in einem Personenfeld `null`, weil die Person nicht genannt werden darf, und du schickst `null` zurück, bleibt die Person gespeichert.
 
+### Anlegen ohne Doppel
+
+Erzeuge `key`, wenn das Formular aufgeht, und behalte ihn, bis gespeichert ist. Für den nächsten Datensatz nimmst du einen neuen.
+
+```js
+let key = crypto.randomUUID();
+
+async function save(data) {
+  try {
+    await bridge.call('records.put', { collection: 'antworten', owner: { type: 'club' }, data, key });
+  } catch (e) {
+    if (e.details?.problem !== 'record_id_taken') throw e; // dieser ist schon angelegt
+  }
+  key = crypto.randomUUID();
+}
+```
+
+Schlägt `save` mit `offline` oder `timeout` fehl, darf die Person den Knopf einfach noch einmal drücken.
+
+- Derselbe `key` meint denselben Datensatz nur für dieselbe Person und dieselbe Sammlung. Ob jemand anderes ihn benutzt hat, erfährst du nie.
+- **Mit Zustimmung** gilt er auch nach dem Neuladen der Seite, und du bekommst den vorhandenen Datensatz zurück. **Ohne Zustimmung** gilt er nur, solange die Seite offen ist, und statt des Datensatzes kommt `record_id_taken`. Sonst könntest du die Person daran wiedererkennen.
+- Mit anderem Inhalt kommt `record_key_used`, und nichts ändert sich. Der erste Versuch kann also gespeichert sein: neu lesen und den Datensatz mit `id` ändern.
+- Ist der Datensatz gelöscht, legt derselbe `key` einen neuen an. Bei Sammlungen mit `sync: true` kommt 30 Tage lang `record_key_used`.
+- Mit `id` zusammen kommt `invalid_params`: Beim Ändern schützt `version`.
+- Eine ältere App oder ein älteres clubforge kennt `key` nicht und antwortet mit `invalid_params`. Gespeichert ist dann nichts; versuche es ohne `key`.
+
 Besondere Fehler:
 
 | Code | Bedeutung |
@@ -317,9 +344,10 @@ Besondere Fehler:
 | `consent_required` | „an mir selbst“ ohne Zustimmung |
 | `forbidden` | die Person darf hier nicht schreiben |
 | `quota_exceeded` | [Speichergrenze](grenzwerte.md) erreicht |
-| `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): erst neu lesen, dann wiederholen |
+| `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): mit demselben `key` wiederholen |
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
-| `rejected`, `record_id_taken` | nach einer unterbrochenen Verbindung ohne Zustimmung: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
+| `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
+| `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
 | `rejected`, `blocked_word`, `muted`, `rules_not_accepted` | Wortfilter, Schreibsperre oder unbestätigte Verhaltensregeln, nur wo andere Mitglieder mitlesen |
 
 ```js

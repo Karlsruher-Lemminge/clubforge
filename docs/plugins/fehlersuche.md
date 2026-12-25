@@ -71,8 +71,9 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |
 | `unavailable` | Methode ist noch nicht eingebaut (`act.run`, `stats.*`) | weglassen |
-| `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | erst neu lesen, dann wiederholen, siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
-| Einträge doppelt | nach `offline` oder `timeout` blind wiederholt, oder doppelt geklickt | wie oben; Knopf sperren, solange der Aufruf läuft |
+| `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | beim Anlegen mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) wiederholen; sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
+| `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
+| Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |
 
 `mine` und `author` sind `null`: Die Person hat nicht zugestimmt. Das ist kein Fehler.
 

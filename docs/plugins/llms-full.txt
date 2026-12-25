@@ -543,7 +543,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 - Rufe `identity.token` nach einem Klick auf, nicht sofort beim Laden.
 - Rechne damit, dass `mine`, `author`, `person` und `owner.id` `null` sind.
 - Setze Texte mit `textContent`, nie mit `innerHTML`: Datensätze stammen von anderen Mitgliedern.
-- Wiederhole `records.put` nach `offline` oder `timeout` nie blind: erst neu lesen, sonst entstehen Doppel.
+- Gib beim Anlegen mit `records.put` einen `key` mit und wiederhole nach `offline` oder `timeout` mit demselben, sonst entstehen Doppel. Für jeden neuen Datensatz ein neuer `key`, beim Ändern keiner.
 - Kein `alert()`, `confirm()`, `prompt()`: Der Rahmen lässt sie nicht zu.
 - Gib beim Ändern `version` mit und alle Felder von `data`, auch die unveränderten.
 - Prüfe `context.target` wie jede Eingabe von außen.
@@ -2882,9 +2882,9 @@ try {
 }
 ```
 
-**Nach `offline` und `timeout` ist offen, ob gespeichert wurde.** Vielleicht ging nur die Antwort verloren. Beim Anlegen entsteht dann mit einem zweiten `records.put` ein zweiter Datensatz, denn die Seite kann keine eigene ID vorgeben. (Bricht die Verbindung ab, wiederholt die App den Aufruf einmal selbst; das erzeugt kein Doppel.) Deshalb:
+**Nach `offline` und `timeout` ist offen, ob gespeichert wurde.** Vielleicht ging nur die Antwort verloren. Deshalb:
 
-- **Angelegt:** erst neu lesen, am besten mit `mine: true`, und nur wiederholen, wenn der Eintrag fehlt. Ohne Zustimmung lässt sich das nicht sicher erkennen; frage dann die Person, statt von selbst zu wiederholen.
+- **Angelegt:** Gib beim Anlegen einen [`key`](#anlegen-ohne-doppel) mit und wiederhole mit demselben. Ohne `key` entsteht dabei ein zweiter Datensatz. (Bricht die Verbindung ab, wiederholt die App den Aufruf einmal selbst; das erzeugt nie ein Doppel.)
 - **Geändert:** mit `version` wiederholen. War die Änderung schon gespeichert, kommt `conflict`; dann neu lesen und vergleichen.
 - **Gelöscht:** wiederholen. `not_found` heißt, dass der Datensatz weg ist.
 
@@ -3102,6 +3102,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `owner.id` | nein | UUID oder `null` | ID des Objekts, bei `member` die Kennung; fehlt bei `club` |
 | `data` | ja | Objekt | Inhalt nach dem Schema der Sammlung |
 | `id` | nein | UUID | Vorhandener Datensatz; ohne `id` entsteht ein neuer |
+| `key` | nein | Text, 1 bis 64 Zeichen, Muster `^[A-Za-z0-9_-]+$` | Nur beim Anlegen: Mit demselben `key` entsteht kein zweiter Datensatz |
 | `version` | nein | Ganzzahl, 1 bis 2^31 − 1 | Zuletzt gelesene Version; weicht sie ab, kommt `conflict` |
 
 **Ergebnis**: der Datensatz wie bei [`records.get`](#recordsget).
@@ -3109,6 +3110,32 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 - **Anlegen:** `owner` nennt, woran der Datensatz hängt; die Art muss zur Sammlung passen. „An mir selbst“ ist `{ type: 'member' }` ohne `id` und braucht die Zustimmung.
 - **Ändern:** Gib `owner` so zurück, wie er kam, auch mit `id: null`. Er lässt sich nicht ändern. Mit `version` überschreibst du keine fremde Änderung.
 - Steht in einem Personenfeld `null`, weil die Person nicht genannt werden darf, und du schickst `null` zurück, bleibt die Person gespeichert.
+
+### Anlegen ohne Doppel
+
+Erzeuge `key`, wenn das Formular aufgeht, und behalte ihn, bis gespeichert ist. Für den nächsten Datensatz nimmst du einen neuen.
+
+```js
+let key = crypto.randomUUID();
+
+async function save(data) {
+  try {
+    await bridge.call('records.put', { collection: 'antworten', owner: { type: 'club' }, data, key });
+  } catch (e) {
+    if (e.details?.problem !== 'record_id_taken') throw e; // dieser ist schon angelegt
+  }
+  key = crypto.randomUUID();
+}
+```
+
+Schlägt `save` mit `offline` oder `timeout` fehl, darf die Person den Knopf einfach noch einmal drücken.
+
+- Derselbe `key` meint denselben Datensatz nur für dieselbe Person und dieselbe Sammlung. Ob jemand anderes ihn benutzt hat, erfährst du nie.
+- **Mit Zustimmung** gilt er auch nach dem Neuladen der Seite, und du bekommst den vorhandenen Datensatz zurück. **Ohne Zustimmung** gilt er nur, solange die Seite offen ist, und statt des Datensatzes kommt `record_id_taken`. Sonst könntest du die Person daran wiedererkennen.
+- Mit anderem Inhalt kommt `record_key_used`, und nichts ändert sich. Der erste Versuch kann also gespeichert sein: neu lesen und den Datensatz mit `id` ändern.
+- Ist der Datensatz gelöscht, legt derselbe `key` einen neuen an. Bei Sammlungen mit `sync: true` kommt 30 Tage lang `record_key_used`.
+- Mit `id` zusammen kommt `invalid_params`: Beim Ändern schützt `version`.
+- Eine ältere App oder ein älteres clubforge kennt `key` nicht und antwortet mit `invalid_params`. Gespeichert ist dann nichts; versuche es ohne `key`.
 
 Besondere Fehler:
 
@@ -3118,9 +3145,10 @@ Besondere Fehler:
 | `consent_required` | „an mir selbst“ ohne Zustimmung |
 | `forbidden` | die Person darf hier nicht schreiben |
 | `quota_exceeded` | [Speichergrenze](referenz/grenzwerte.md) erreicht |
-| `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): erst neu lesen, dann wiederholen |
+| `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): mit demselben `key` wiederholen |
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
-| `rejected`, `record_id_taken` | nach einer unterbrochenen Verbindung ohne Zustimmung: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
+| `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
+| `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
 | `rejected`, `blocked_word`, `muted`, `rules_not_accepted` | Wortfilter, Schreibsperre oder unbestätigte Verhaltensregeln, nur wo andere Mitglieder mitlesen |
 
 ```js
@@ -3605,7 +3633,7 @@ Was deine Seite tun soll:
 |---|---|
 | `consent_required` | `identity.token` aufrufen, am besten nach einem Klick, und wiederholen |
 | `consent_denied`, `cancelled` | nicht wieder fragen; sagen, was ohne Zustimmung nicht geht |
-| `offline`, `timeout` | Eingabe behalten. Nach dem Schreiben [erst neu lesen, dann wiederholen](referenz/bruecke.md#fehler-behandeln): Es kann schon gespeichert sein |
+| `offline`, `timeout` | Eingabe behalten. Es kann schon gespeichert sein: beim Anlegen [mit demselben `key` wiederholen](referenz/bruecke.md#anlegen-ohne-doppel), sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
 | `quota_exceeded` | sagen, dass kein Platz mehr ist, und Löschen anbieten: [Grenzwerte](referenz/grenzwerte.md) |
 | `conflict` | neu lesen und die Änderung noch einmal anwenden |
 | `busy` | warten, bis der andere Dialog zu ist |
@@ -3634,6 +3662,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `identity_required` | 409 | `unavailable` | „Dieses Plugin arbeitet mit deiner Anmeldung“ |
 | `no_subject` | 409 | `conflict` | „Für diese Person gibt es bei diesem Plugin keine Kennung“ |
 | `record_id_taken` | 409 | `rejected` mit `details.problem` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
+| `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
@@ -5029,8 +5058,9 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |
 | `unavailable` | Methode ist noch nicht eingebaut (`act.run`, `stats.*`) | weglassen |
-| `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | erst neu lesen, dann wiederholen, siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
-| Einträge doppelt | nach `offline` oder `timeout` blind wiederholt, oder doppelt geklickt | wie oben; Knopf sperren, solange der Aufruf läuft |
+| `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | beim Anlegen mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) wiederholen; sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
+| `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
+| Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |
 
 `mine` und `author` sind `null`: Die Person hat nicht zugestimmt. Das ist kein Fehler.
 

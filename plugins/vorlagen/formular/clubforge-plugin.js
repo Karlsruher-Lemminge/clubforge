@@ -300,7 +300,7 @@ export const METHODS = {
     'access.token': method(none, s.object({ token: s.string(4000), expires_at: iso }), { anonymous: true }),
     'records.list': method(s.object({ collection: slug }, { owner, mine: s.boolean(), cursor, limit: s.integer(1, 200) }), s.object({ records: s.array(record, 200), next_cursor: s.nullable(cursor) })),
     'records.get': method(s.object({ collection: slug, id: uuid }), record),
-    'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, version: s.integer(1, 2_147_483_647) }), record),
+    'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, key: s.string(64, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }), version: s.integer(1, 2_147_483_647) }), record),
     'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
     'events.list': method(s.object({ from: iso, to: iso }, { cursor }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
         scope: 'events:read',

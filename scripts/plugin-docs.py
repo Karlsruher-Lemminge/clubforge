@@ -125,6 +125,7 @@ BRIDGE = {
     "records.delete:id": "Datensatz",
     "records.put:id": "Vorhandener Datensatz; ohne `id` entsteht ein neuer",
     "id": "ID",
+    "records.put:key": "Nur beim Anlegen: Mit demselben `key` entsteht kein zweiter Datensatz",
     "records.put:version": "Zuletzt gelesene Version; weicht sie ab, kommt `conflict`",
     "records.delete:version": "Zuletzt gelesene Version; weicht sie ab, kommt `conflict`",
     "events.list:from": "Beginn, eingeschlossen",

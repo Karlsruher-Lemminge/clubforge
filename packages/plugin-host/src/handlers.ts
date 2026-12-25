@@ -65,7 +65,7 @@ const CODES: Record<string, ErrorCode> = {
   conflict: 'conflict',
 };
 /** Gründe, die das Plugin kennen soll, obwohl ihr Status sonst etwas Allgemeineres hieße (409, 403) */
-const REJECTED = new Set(['record_id_taken', 'muted', 'rules_not_accepted']);
+const REJECTED = new Set(['record_id_taken', 'record_key_used', 'muted', 'rules_not_accepted']);
 const STATUS: Record<number, ErrorCode> = { 0: 'offline', 401: 'forbidden', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 429: 'rate_limited', 502: 'offline', 503: 'offline', 504: 'offline' };
 
 /** Fehler der API → Fehler der Brücke. Vom Text der API sieht das Plugin nichts, nur bei `rejected` deren Code. */
@@ -127,6 +127,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       throw failed(e);
     }
   };
+  /** Je `key` die ID für dieses Öffnen der Seite und die Inhalte, die schon gespeichert sein können */
+  const keys = new Map<string, { id: string; sent: Set<string> }>();
   const get = <T>(path: string) => call<T>(api.get(base + path));
   const records = (collection: string) => `/records/${part(collection, COLLECTION)}`;
   const record = (p: { collection: string; id: string }) => `${records(p.collection)}/${part(p.id, UUID)}`;
@@ -196,7 +198,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     'records.list': async (p) =>
       get(records(p.collection) + query({ owner_type: p.owner?.type, owner_id: p.owner?.id, mine: p.mine, cursor: p.cursor, limit: p.limit })),
     'records.get': async (p) => get(record(p)),
-    'records.put': async ({ collection, id, owner, data, version }) => {
+    'records.put': async ({ collection, id, key, owner, data, version }) => {
+      if (id && key !== undefined) throw new BridgeError('invalid_params');
       // `null` steht für eine Person, die das Plugin nicht kennt. Für den Server hieße ein Besitzer ohne ID „ich selbst“:
       // beim Ändern deshalb weglassen (er bleibt, wie er ist), beim Anlegen ablehnen
       const unnamed = owner.id === null;
@@ -204,12 +207,30 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
       if (unnamed) throw new BridgeError('invalid_params');
       // Eigene ID: Ging nur die Antwort verloren, findet die Wiederholung den Datensatz, statt einen zweiten anzulegen.
       // Ohne Zustimmung darf der Server ihn der Seite nicht zeigen und meldet `record_id_taken`: angelegt ist er dann
-      const body = { id: uuid7(), owner, data };
-      const create = () => api.send('POST', base + records(collection), body);
-      return call(
-        create().catch((e: unknown) => {
-          if ((e as { status?: unknown } | null)?.status === 0) return create();
+      const path = base + records(collection);
+      const create = (body: unknown) => {
+        const send = () => api.send('POST', path, body);
+        return send().catch((e: unknown) => {
+          if ((e as { status?: unknown } | null)?.status === 0) return send();
           throw e;
+        });
+      };
+      if (key === undefined) return call(create({ id: uuid7(), owner, data }));
+      // Mit Zustimmung findet der Server den Datensatz über `key`. Ohne sie übergeht er ihn, sonst wäre er eine Markierung
+      // der Person; dann hilft die gemerkte ID
+      const known = keys.get(`${collection} ${key}`) ?? { id: uuid7(), sent: new Set<string>() };
+      keys.set(`${collection} ${key}`, known);
+      const content = JSON.stringify([owner, data]);
+      const before = known.sent.has(content);
+      known.sent.add(content);
+      return call(
+        create({ id: known.id, key, owner, data }).catch((e: unknown) => {
+          const { status, code } = (e ?? {}) as { status?: unknown; code?: unknown };
+          const others = known.sent.size > 1;
+          if (typeof status === 'number' && status >= 400 && status < 500 && !before) known.sent.delete(content);
+          if (code === 'record_id_taken' && others) throw Object.assign(new Error(), { status: 409, code: 'record_key_used' });
+          // Der Server lehnt nur ein Feld ab, das er noch nicht kennt: alles andere hat der Host schon geprüft
+          throw code === 'invalid_input' ? new BridgeError('invalid_params') : e;
         }),
       );
     },

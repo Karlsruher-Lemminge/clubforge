@@ -308,6 +308,7 @@ export declare const METHODS: {
         };
     } & Partial<{
         id: string;
+        key: string;
         version: number;
     }>, {
         id: string;

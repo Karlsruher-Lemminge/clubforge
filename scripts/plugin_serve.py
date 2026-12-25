@@ -269,6 +269,8 @@ class Club:
         self.bridge = json.loads(BRIDGE.read_text(encoding="utf-8"))
         self.methods = {m["name"]: m for m in self.bridge["methods"]}
         self.events, self.records, self.log = sample_events(), [], []
+        self.gone: set[tuple] = set()  # Schlüssel gelöschter Datensätze mit `sync`
+        self.page = ""  # die geöffnete Seite, von der ein Aufruf kommt
         self.consent = {p: False for p in PEOPLE}
         self.optional: set[str] = set()
         self.bound = False  # Beschränkung auf die Gruppe Laufen
@@ -468,6 +470,8 @@ class Club:
 
     def records_put(self, me: str, p: dict) -> dict:
         c, old = self.collection(p["collection"]), None
+        if "id" in p and "key" in p:
+            raise Fail("invalid_params", hint="key gibt es nur beim Anlegen, also ohne id")
         unnamed = p["owner"].get("id", "") is None
         if "id" in p:
             owner = None if unnamed else self.owner(me, p["owner"])
@@ -485,6 +489,8 @@ class Club:
             owner = self.owner(me, p["owner"])
             data = self.with_people(me, c, p, None)
             self.fits(p["owner"]["type"], owner, c["owner"])
+            if "key" in p and (known := self.by_key(me, p, owner, data)):
+                return self.out(me, known)
             if not self.may(me, c, "create", owner, me):
                 general = c["owner"] != "club" and self.may(me, c, "write", None, me)
                 if general and not self.sees_owner(me, c["owner"], owner):
@@ -498,9 +504,26 @@ class Club:
         self.count += 1
         new = {"nr": self.count, "id": str(uuid.uuid4()), "collection": p["collection"],
                "owner": owner, "author": me, "data": data,
-               "version": 1, "created_at": now, "updated_at": now}
+               "version": 1, "created_at": now, "updated_at": now, "keys": self.keys(me, p)}
         self.records.append(new)
         return self.out(me, new)
+
+    def keys(self, me: str, p: dict) -> set[tuple]:
+        """Woran ein Anlegen mit `key` wiederzuerkennen ist: an der Person, wenn sie zugestimmt hat, und an der Seite,
+        solange sie offen ist"""
+        if "key" not in p:
+            return set()
+        return {(p["collection"], p["key"], *x) for x in (("person", me), ("seite", self.page))
+                if (self.consent[me] if x[0] == "person" else self.page)}
+
+    def by_key(self, me: str, p: dict, owner: str | None, data: dict) -> dict | None:
+        keys = self.keys(me, p)
+        r = next((r for r in self.records if r["author"] == me and r["keys"] & keys), None)
+        if (r and (r["owner"], r["data"]) != (owner, data)) or (r is None and keys & self.gone):
+            raise rejected("record_key_used", "mit anderem Inhalt oder für einen gelöschten Datensatz")
+        if r and not self.consent[me]:
+            raise rejected("record_id_taken", "schon angelegt")
+        return r
 
     @staticmethod
     def check(c: dict, data: dict) -> None:
@@ -525,6 +548,8 @@ class Club:
         if p.get("version", r["version"]) != r["version"]:
             raise Fail("conflict")
         self.records.remove(r)
+        if c.get("sync"):
+            self.gone |= r["keys"]
         return {}
 
     def events_list(self, me: str, p: dict) -> dict:
@@ -564,8 +589,9 @@ class Club:
                  for x in ({"alg": "EdDSA", "kid": "nachbau", "typ": "JWT"}, claims))
         return {"token": ".".join([*parts, "nachbau"]), "expires_at": iso(datetime.fromtimestamp(exp, UTC))}
 
-    def call(self, me: str, name: str, params: dict, origin: str) -> dict:
+    def call(self, me: str, name: str, params: dict, origin: str, page: str = "") -> dict:
         """Reihenfolge wie im Host: Methode, Identität, Parameter, Recht, dann erst die Sache selbst"""
+        self.page = page
         method = self.methods.get(name)
         if method is None:
             raise Fail("unknown_method")
@@ -639,6 +665,7 @@ class Club:
                                "method": f.get("method") or "", "saved": bool(f.get("saved"))}
         if b.get("clear"):
             self.records.clear()
+            self.gone.clear()
 
     def note(self, me: str, method: str, code: str, hint: str) -> None:
         self.log = [*self.log[-49:], {"person": PEOPLE[me]["name"], "method": method, "code": code, "hint": hint[:500]}]
@@ -722,14 +749,15 @@ def handler(club: Club, port: int):
                         club.change(b)
                         return self.json(200, club.state())
                     if self.path == "/_nachbau/aufruf" and b["person"] in PEOPLE:
-                        return self.json(200, self.bridge(b["person"], b["method"], b["params"]))
+                        return self.json(200, self.bridge(b["person"], b["method"], b["params"],
+                                                             str(b.get("page") or "")))
             except (ValueError, KeyError, TypeError, AttributeError) as e:
                 return self.json(400, {"error": f"{type(e).__name__}: {e}"})
             self.send(404, b"", {})
 
-        def bridge(self, me: str, name: str, params: dict) -> dict:
+        def bridge(self, me: str, name: str, params: dict, page: str) -> dict:
             try:
-                result = club.call(me, name, params, origin)
+                result = club.call(me, name, params, origin, page)
             except Fail as e:
                 club.note(me, name, e.code, " ".join(filter(None, [(e.details or {}).get("problem"), e.hint])))
                 return {"ok": False, "error": {"code": e.code, **({"details": e.details} if e.details else {})}}

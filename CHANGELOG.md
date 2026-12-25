@@ -40,6 +40,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Bilder durchblättern:** Die Großansicht geht zum nächsten und vorigen Bild, mit Pfeilen, Wischen oder den Pfeiltasten.
   Im Chat gehören alle Bilder der Unterhaltung dazu, auch ältere als 90 Tage; „Zur Nachricht springen“ führt zurück zur
   Stelle im Chat. In Neuigkeiten und Terminen sind es deren Bilder.
+- **Plugins, `records.put`:** Mit einem `key` kann eine Seite nach einer unterbrochenen Verbindung noch einmal speichern, ohne dass ein
+  zweiter Eintrag entsteht.
+- **Plugins ohne Testverein ausprobieren:** `python3 scripts/plugin.py serve <ordner>` zeigt die Seiten eines Plugins im Browser, in
+  einem nachgebauten clubforge mit erfundenen Personen.
 - **Chat: Linkvorschau** zeigt bei YouTube, Vimeo und PeerTube ein ▶ auf dem Bild.
 
 ### Geändert
@@ -69,6 +73,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Behoben
 - **Kalender-Abo:** Ganztägige Termine stehen im abonnierten Kalender als ganze Tage, bisher als Termin mit Uhrzeit.
+- `deploy/check.sh` meldete nach dem Einspielen eines Backups „in Ordnung“, während der Sync-Dienst seinen Speicher noch
+  aufbaute und Geräte nicht abgleichen konnten. Jetzt ist das ein Fehler, und mit `--wait` wartet die Prüfung darauf.
+- **Nach dem Einspielen eines Backups** blieben einzelne Geräte auf dem alten Stand und zeigten trotzdem „aktuell“, bis die Person
+  selbst etwas schrieb. Die App gleicht jetzt beim Öffnen wieder ab, eine offene nach ein bis zwei Minuten. Noch nicht Gesendetes
+  bleibt dabei erhalten.
 - Ändert ein Vereins-Admin die Einstellungen eines Plugins, nennt der Webhook `PluginSettingsChanged` jetzt das Plugin (`slug`).
 - **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.
 

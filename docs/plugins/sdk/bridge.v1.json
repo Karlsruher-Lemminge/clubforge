@@ -584,6 +584,12 @@
             "minLength": 36,
             "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
           },
+          "key": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -1646,6 +1652,11 @@
     {
       "status": 409,
       "problem": "record_id_taken",
+      "code": "rejected"
+    },
+    {
+      "status": 409,
+      "problem": "record_key_used",
       "code": "rejected"
     },
     {

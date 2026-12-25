@@ -176,6 +176,60 @@ describe('Anlegen bei schlechter Verbindung', () => {
   });
 });
 
+describe('Anlegen mit key', () => {
+  const fail = (status: number, name?: string) => () => {
+    throw problem(status, name);
+  };
+  const page = (...answers: (() => unknown)[]) => {
+    const { api, host, ui } = setup();
+    const sent: { id: string; key?: string }[] = [];
+    api.send = async (_m, _p, body) => {
+      sent.push(body as { id: string });
+      return answers[sent.length - 1]();
+    };
+    const h = pluginHandlers('auslagen', 'required', api, host);
+    const put = (data: Record<string, string> = {}, more: object = { key: 'k' }) =>
+      h['records.put']!({ collection: 'belege', owner: { type: 'club' }, data, ...more } as never, ui).then(
+        () => 'ok',
+        (e: BridgeError) => String(e.details?.problem ?? e.code),
+      );
+    return { put, sent };
+  };
+  const ok = () => ({});
+
+  it('wiederholt mit derselben ID und nennt dem Server den Schlüssel', async () => {
+    const { put, sent } = page(fail(503), ok, ok, ok);
+    expect([await put(), await put(), await put({}, { key: 'anderer' }), await put({}, {})]).toEqual(['offline', 'ok', 'ok', 'ok']);
+    expect(sent.map((b) => b.key)).toEqual(['k', 'k', 'anderer', undefined]);
+    expect(sent[1].id).toBe(sent[0].id);
+    expect(new Set(sent.map((b) => b.id)).size).toBe(3);
+  });
+  it('eine neu geöffnete Seite fängt mit einer neuen ID an', async () => {
+    const [a, b] = [page(ok), page(ok)];
+    await Promise.all([a.put(), b.put()]);
+    expect(a.sent[0].id).not.toBe(b.sent[0].id);
+  });
+  it('ohne Zustimmung: angelegt mit diesem Inhalt oder vielleicht mit einem anderen', async () => {
+    const taken = fail(409, 'record_id_taken');
+    const same = page(fail(503), taken);
+    expect([await same.put({ a: '1' }), await same.put({ a: '1' })]).toEqual(['offline', 'record_id_taken']);
+    const other = page(fail(503), taken);
+    expect([await other.put({ a: '1' }), await other.put({ a: '2' })]).toEqual(['offline', 'record_key_used']);
+    // zurück zum ersten Inhalt: der ist angelegt, der zweite war es nie
+    const back = page(fail(503), taken, taken);
+    expect([await back.put({ a: '1' }), await back.put({ a: '2' }), await back.put({ a: '1' })]).toEqual(['offline', 'record_key_used', 'record_id_taken']);
+    // was der Server abgelehnt hat, ist sicher nicht gespeichert
+    const fixed = page(fail(422, 'invalid_record'), fail(503), taken);
+    expect([await fixed.put({ a: '1' }), await fixed.put({ a: '2' }), await fixed.put({ a: '2' })]).toEqual(['invalid_record', 'offline', 'record_id_taken']);
+  });
+  it('nur beim Anlegen; ein älterer Server kennt ihn nicht', async () => {
+    const { put, sent } = page(fail(422, 'invalid_input'));
+    expect(await put({}, { key: 'k', id: '0190f8a0-0000-7000-8000-000000000001' })).toBe('invalid_params');
+    expect(sent).toEqual([]);
+    expect(await put()).toBe('invalid_params');
+  });
+});
+
 describe('Personen ohne Zustimmung stehen als null da', () => {
   const id = '0190f8a0-0000-7000-8000-000000000001';
   const owner = { type: 'member' as const, id: null };
@@ -259,6 +313,7 @@ describe('Fehler der API', () => {
     [422, 'quota_exceeded', 'quota_exceeded'],
     [404, 'collection_not_found', 'not_found'],
     [409, 'record_id_taken', 'rejected'],
+    [409, 'record_key_used', 'rejected'],
     [422, 'blocked_word', 'rejected'],
     [403, 'muted', 'rejected'],
     [403, 'rules_not_accepted', 'rejected'],
