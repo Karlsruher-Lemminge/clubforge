@@ -26,6 +26,7 @@
   "goingCount": "{count} dabei",
   "goingOf": "{count}/{capacity} dabei",
   "goingWithWaitlist": "{going}, {waitlist} auf Warteliste",
+  "answerNow": "Antworten",
   "waitlistPos": "Warteliste {pos}",
   "waitlistPlace": "Warteliste, Platz {pos}",
   "preview": "Vorschau",

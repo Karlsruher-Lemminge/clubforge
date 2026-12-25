@@ -44,6 +44,22 @@ describe.each([
   }
 });
 
+describe('Bedienelemente', () => {
+  it('Schalter und Antwort tragen nie die Vereinsfarbe, die Tönung schon', () => {
+    for (const dark of [false, true]) {
+      const [a, b] = [buildTheme(BLAU, dark), buildTheme(RADTREFF, dark)];
+      expect([a.switchOn, a.going, a.maybe, a.declined]).toEqual([b.switchOn, b.going, b.maybe, b.declined]);
+      expect(a.tint).not.toBe(b.tint);
+    }
+  });
+  it('das Gewählte hebt sich von der Schiene ab', () => {
+    for (const c of [BLAU, RADTREFF, BLASS]) for (const dark of [false, true]) {
+      const t = buildTheme(c, dark);
+      expect(contrast(t.thumb, t.rail)).toBeGreaterThan(1.2);
+    }
+  });
+});
+
 describe('Dunkelmodus folgt dem Verein', () => {
   it('Blau bleibt blau, Radtreff wird neutral grau', () => {
     const l = buildTheme(BLAU, true);
@@ -74,6 +90,7 @@ describe('Entwurf „Startblock“', () => {
     const t = buildTheme(BLAU, true);
     expect([d.surface, d.surface2, d.chip, d.text, d.muted, d.faint]).toEqual(['#0a2845', '#0f3152', '#133f6a', '#eef4f9', '#a9bed2', '#7f98b0']);
     expect(t.onPrimary).toBe('#021934');
-    expect(t.onChip).toBe('#76cae5');
+    // Etiketten in Textfarbe, die Vereinsfarbe bleibt den Aktionen (Umbau 0.8.3)
+    expect(t.onChip).toBe(t.text);
   });
 });

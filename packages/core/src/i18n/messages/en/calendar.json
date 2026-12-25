@@ -26,6 +26,7 @@
   "goingCount": "{count} going",
   "goingOf": "{count}/{capacity} going",
   "goingWithWaitlist": "{going}, {waitlist} on the waitlist",
+  "answerNow": "Answer",
   "waitlistPos": "Waitlist {pos}",
   "waitlistPlace": "Waitlist, place {pos}",
   "preview": "Preview",

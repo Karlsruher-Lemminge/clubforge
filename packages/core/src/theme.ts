@@ -2,7 +2,7 @@
  * Farbtöne der App aus den Vereinsfarben des Manifests (Theme-Tokens). Rein und ohne UI-Abhängigkeit, damit die
  * Kontrastregeln in Tests geprüft werden können.
  */
-import { deriveDarkSurfaces, ensureContrast, readableOn } from './color';
+import { deriveDarkSurfaces, ensureContrast, mixHex, readableOn } from './color';
 import type { ThemeColors } from './clubs';
 
 export interface Theme {
@@ -19,13 +19,27 @@ export interface Theme {
   border: string;
   /** Trenner innerhalb einer Gruppe. */
   divider: string;
-  /** Ruhige Marken und Zähler (z. B. „Dabei“, Gruppen-Chips); Schrift darauf: `onChip`. */
+  /** Ruhige Marken und Zähler (z. B. „Dabei“, Gruppen-Chips); Schrift darauf: `onChip` (Textfarbe). */
   chip: string;
   onChip: string;
   /** Leiser als `muted` (Vergangenes, Platzhalter), mit AA auf `bg` und `surface`. */
   faint: string;
   primary: string;
   onPrimary: string;
+  /** Weitere Aktionen (`secondary`): helle Tönung der Primärfarbe; Schrift darauf: `onTint`. */
+  tint: string;
+  onTint: string;
+  /** Gemeinsame Schiene von Auswahl und Antwort, gesperrte Aktionen; Schrift darauf: `text` bzw. `onRail` (gesperrt). */
+  rail: string;
+  onRail: string;
+  /** Das Gewählte in der Schiene und die Felder der Antwort; Schrift darauf: `text`. */
+  thumb: string;
+  /** Schatten unter dem Gewählten (nur hell). */
+  thumbShadow: object;
+  /** Schalter: an (grün, nie die Vereinsfarbe), aus, Knopf. */
+  switchOn: string;
+  switchOff: string;
+  switchThumb: string;
   accent: string;
   /** Kopfleisten der Detailseiten, Seitenleiste. */
   navy: string;
@@ -35,6 +49,8 @@ export interface Theme {
   signal: string;
   onSignal: string;
   going: string;
+  /** „Dabei“ als Wort mit Haken auf Seite und Karte (AA). */
+  goingInk: string;
   maybe: string;
   declined: string;
   /** Heller, für Punkte und Streifen ohne Text. */
@@ -46,6 +62,33 @@ export interface Theme {
   /** Schatten unter Gruppen (nur hell). */
   shadow: object;
 }
+
+type Controls = Pick<Theme, 'goingInk' | 'tint' | 'onTint' | 'rail' | 'onRail' | 'thumb' | 'thumbShadow' | 'switchOn' | 'switchOff' | 'switchThumb'>;
+
+/**
+ * Farben der Bedienelemente aus den Flächen: getönte Aktion, Schiene, Schalter. `min`: Kontrast der Schrift (bei „Gut
+ * lesbar“ 7). Der ausgeschaltete Schalter hebt sich mit 3:1 von jeder Fläche ab (WCAG 1.4.11).
+ */
+function controls(t: Omit<Theme, keyof Controls>, min = 4.5): Controls {
+  const grounds = [t.bg, t.surface, t.surface2];
+  const dir = t.dark ? 1 : -1;
+  const tint = mixHex(t.surface, t.primary, t.dark ? 0.2 : 0.11);
+  const rail = t.dark ? t.surface2 : mixHex(t.surface2, t.text, 0.05);
+  return {
+    goingInk: ensureContrast(t.going, grounds, min, dir),
+    tint,
+    onTint: ensureContrast(t.dark ? t.primary : mixHex(t.primary, '#000000', 0.12), tint, min, dir),
+    rail,
+    onRail: ensureContrast(t.muted, rail, min, dir),
+    thumb: t.dark ? ensureContrast(mixHex(t.surface2, t.text, 0.18), t.text, 4.5, -1) : t.surface,
+    thumbShadow: t.dark ? {} : { boxShadow: '0 1px 3px rgba(18,32,47,0.2)' },
+    switchOn: t.going,
+    switchOff: ensureContrast(t.dark ? t.border : '#c0cbd4', grounds, 3, dir),
+    switchThumb: t.dark ? t.bg : '#ffffff',
+  };
+}
+
+const withControls = (t: Omit<Theme, keyof Controls>): Theme => ({ ...t, ...controls(t) });
 
 /**
  * Farben des Vereins (Primär, Kopfzeile, Akzent, Signal, Dunkel-Hintergrund) in die Töne der App einsetzen. Im hellen
@@ -62,7 +105,7 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
     const onNavy = readableOn(navy);
     const surface2 = '#edf1f5';
     const primary = ensureContrast(c.primary, [surface, bg, surface2], 4.5, -1);
-    return {
+    return withControls({
       dark: false,
       bg,
       surface,
@@ -72,7 +115,7 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
       border: '#c9d5e1',
       divider: '#e3e9ef',
       chip: '#e3ecf5',
-      onChip: ensureContrast(primary, '#e3ecf5', 4.5, -1),
+      onChip: '#0f1e2e',
       faint: '#5f7083',
       primary,
       onPrimary: readableOn(primary),
@@ -90,7 +133,7 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
       onStatus: '#ffffff',
       danger: '#c53030',
       shadow: { boxShadow: '0 1px 2px rgba(2,25,52,0.08)' },
-    };
+    });
   }
   const c = colors.dark;
   const d = deriveDarkSurfaces(c.background ?? colors.light.navy);
@@ -99,7 +142,7 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
   const primary = ensureContrast(c.primary, grounds, 4.5);
   const navy = c.navy;
   const onNavy = readableOn(navy);
-  return {
+  return withControls({
     dark: true,
     bg,
     surface: d.surface,
@@ -109,7 +152,7 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
     border: d.border,
     divider: d.divider,
     chip: d.chip,
-    onChip: ensureContrast(ensureContrast(c.accent, grounds, 3), d.chip, 4.5),
+    onChip: ensureContrast(d.text, d.chip, 4.5),
     faint: d.faint,
     primary,
     onPrimary: readableOn(primary, '#ffffff', bg),
@@ -127,7 +170,7 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
     onStatus: bg,
     danger: ensureContrast('#fc8181', grounds, 4.5),
     shadow: {},
-  };
+  });
 }
 
 /**
@@ -137,7 +180,7 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
 export function withMoreContrast(t: Theme): Theme {
   const dir = t.dark ? 1 : -1;
   const grounds = [t.bg, t.surface, t.surface2];
-  return {
+  const more = {
     ...t,
     text: ensureContrast(t.text, [...grounds, t.chip], 10, dir),
     muted: ensureContrast(t.muted, grounds, 7, dir),
@@ -147,6 +190,7 @@ export function withMoreContrast(t: Theme): Theme {
     primary: ensureContrast(t.primary, grounds, 7, dir),
     onChip: ensureContrast(t.onChip, t.chip, 7, dir),
   };
+  return { ...more, ...controls(more, 7) };
 }
 
 /** Wichtige Paarungen, die buildTheme einhalten muss (Text, Statusfarben, Schrift auf Vereinsfarben). */
@@ -167,6 +211,17 @@ export function themePairs(t: Theme): [name: string, fg: string, bg: string, min
     ['onNavy/navy', t.onNavy, t.navy, 4.5],
     ['mutedOnNavy/navy', t.mutedOnNavy, t.navy, 4.5],
     ['onSignal/signal', t.onSignal, t.signal, 4.5],
+    ['onTint/tint', t.onTint, t.tint, 4.5],
+    ['text/rail', t.text, t.rail, 4.5],
+    ['onRail/rail', t.onRail, t.rail, 4.5],
+    ['text/thumb', t.text, t.thumb, 4.5],
+    // Antwort in Worten („Dabei“ grün mit Haken) auf Seite und Karte
+    ...grounds.map(([n, g]): [string, string, string, number] => [`goingInk/${n}`, t.goingInk, g, 4.5]),
+    // Bedienelemente 3:1 (WCAG 1.4.11)
+    ...grounds.map(([n, g]): [string, string, string, number] => [`switchOff/${n}`, t.switchOff, g, 3]),
+    ...grounds.map(([n, g]): [string, string, string, number] => [`switchOn/${n}`, t.switchOn, g, 3]),
+    ['switchThumb/switchOn', t.switchThumb, t.switchOn, 3],
+    ['switchThumb/switchOff', t.switchThumb, t.switchOff, 3],
     ['onStatus/going', t.onStatus, t.going, 4.5],
     ['onStatus/maybe', t.onStatus, t.maybe, 4.5],
     ['onStatus/declined', t.onStatus, t.declined, 4.5],
@@ -204,7 +259,7 @@ export function buildClubforgeTheme(isDark: boolean): Theme {
     const surface2 = '#ece5d8';
     const primary = ensureContrast(CLUBFORGE.ember, [surface, bg, surface2], 4.5, -1);
     const signal = ensureContrast(CLUBFORGE.ember, '#ffffff', 4.5, -1);
-    return {
+    return withControls({
       dark: false,
       bg,
       surface,
@@ -214,7 +269,7 @@ export function buildClubforgeTheme(isDark: boolean): Theme {
       border: '#d9d0c1',
       divider: '#ece5d8',
       chip: '#efe4d6',
-      onChip: ensureContrast(primary, '#efe4d6', 4.5, -1),
+      onChip: CLUBFORGE.ink,
       faint: '#6e655b',
       primary,
       onPrimary: readableOn(primary),
@@ -232,14 +287,14 @@ export function buildClubforgeTheme(isDark: boolean): Theme {
       onStatus: '#ffffff',
       danger: ensureContrast('#c53030', [surface, bg, surface2], 4.5, -1),
       shadow: { boxShadow: '0 1px 2px rgba(27,23,20,0.08)' },
-    };
+    });
   }
   const bg = CLUBFORGE.night;
   const surface = '#221d19';
   const surface2 = '#2c2621';
   const grounds = [bg, surface, surface2];
   const primary = ensureContrast(CLUBFORGE.glow, grounds, 4.5);
-  return {
+  return withControls({
     dark: true,
     bg,
     surface,
@@ -249,7 +304,7 @@ export function buildClubforgeTheme(isDark: boolean): Theme {
     border: '#4a423b',
     divider: '#2c2621',
     chip: '#3a312a',
-    onChip: ensureContrast(CLUBFORGE.glow, '#3a312a', 4.5),
+    onChip: '#f3ece1',
     faint: '#9a8f81',
     primary,
     onPrimary: readableOn(primary, '#ffffff', CLUBFORGE.ink),
@@ -267,5 +322,5 @@ export function buildClubforgeTheme(isDark: boolean): Theme {
     onStatus: bg,
     danger: ensureContrast('#fc8181', grounds, 4.5),
     shadow: {},
-  };
+  });
 }
