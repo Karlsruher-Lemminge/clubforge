@@ -74,6 +74,18 @@ Mitglieder, Nachrichten und Zusagen, Prüfsummen über die Inhalte, laufende Ima
 | `--rollback --with-backup`, `restore.sh` | `--verify` bestanden; danach der Stand vor dem Update. Einer von drei Browsern zeigte weiter den alten Stand, bis die Person selbst etwas schrieb |
 | Videos | `videos.sh`, Modul eingeschaltet, Testvideo 1080p mit 60 Bildern je Sekunde: nach 3 Sekunden MP4 (H.264, 720p, 30 Bilder), Aufnahmeort und Gerätedaten entfernt. Spielt und springt in Chrome mit `CF_S3_PRESIGN=false` und `true` (VaultS3). Nach `--remove` bleiben vorhandene abspielbar |
 
+## 25.12.2026: Update von 0.8.1 auf 0.8.2, zurück und Wiederherstellung (lokal, abgeschottete Installation)
+
+Das veröffentlichte 0.8.1 im selben Aufbau wie beim vorigen Lauf, mit demselben Testverein und denselben Vergleichen. 0.8.2 war der
+Stand vor dem Release, aus einer lokalen Registry.
+
+| | |
+|---|---|
+| `update.sh` | 0.8.2 läuft, `check.sh` in Ordnung, Mitglieder, Nachrichten, Zusagen und Anhänge unverändert (nur zwei abgelaufene selbstlöschende Nachrichten sind weg). 66 bis 75 Sekunden mit Backup |
+| `--rollback` ohne Angabe | bricht ab und nennt beide Wege, nichts verändert |
+| `--rollback --downgrade` | zurück auf 0.8.1 in 41 Sekunden, alle Daten erhalten, danach erneutes Update auf 0.8.2 |
+| `--rollback --with-backup`, `restore.sh` | `--verify` bestanden; danach genau der Stand vor dem Update |
+
 ## Noch nicht auf echter Hardware erprobt
 
 - `update.sh` auf einem Hetzner-Server (folgt mit dem nächsten Release, für ein Update braucht es eine zweite veröffentlichte Version).
