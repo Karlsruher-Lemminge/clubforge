@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 220.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 230.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -212,6 +212,7 @@ Dann das SDK dazulegen, prüfen und packen:
 
 ```sh
 cp docs/plugins/sdk/clubforge-plugin.js hallo/
+python3 scripts/plugin.py serve hallo       # ausprobieren unter http://127.0.0.1:8400/
 python3 scripts/plugin.py check hallo
 python3 scripts/plugin.py pack hallo        # schreibt hallo-1.0.0.zip
 ```
@@ -228,12 +229,13 @@ den Wert aus [`context.get`](referenz/bruecke.md#contextget) als `target`.
 
 ## Was du brauchst
 
-Den Quellcode von clubforge brauchst du nicht. Es genügen `docs/plugins/` mit dem SDK, `scripts/plugin.py`, eine Vorlage aus `plugins/vorlagen/` und Python ab 3.9.
+Den Quellcode von clubforge brauchst du nicht. Es genügen `docs/plugins/` mit dem SDK, `scripts/plugin.py` mit `plugin_serve.py` und `plugin_serve.html`, eine Vorlage aus `plugins/vorlagen/` und Python ab 3.9.
 
 | Prüfung | Braucht | Sagt |
 |---|---|---|
 | `check` und `pack` | Docker und das Server-Image `clubforgeapp/clubforge`, einmal mit `docker pull` geladen; `check` nennt den genauen Namen | ob der Server das Paket annimmt, mit jeder Fehlerstelle |
 | `check --quick` und `pack --quick` | nur Python | die häufigsten Fehler; ein Plugin mit falschem Schema fällt erst beim Hochladen auf |
+| `serve` | nur Python und einen Browser | wie die Seiten aussehen und sich verhalten, in einem [Nachbau](referenz/bruecke.md#ohne-testverein-ausprobieren); endgültig zählt der Testverein |
 
 Fehlt Docker oder das Image, endet die volle Prüfung mit Rückgabewert 3 und packt nichts. Nimm dann `--quick`: Beim Hochladen prüft der Server ohnehin noch einmal
 und nennt jeden Fehler.
@@ -302,7 +304,7 @@ Private Gruppen und Termine nur für sie sieht kein Plugin, auch nicht, wenn die
 
 ### Rechte
 
-`scopes` sind Pflicht: Lehnt der Admin eines ab, lässt sich das Plugin nicht freigeben. `optional_scopes` darf er einzeln weglassen. Fehlt der Seite ein
+`scopes` sind Pflicht: Lehnt der Admin eines ab, lässt sich das Plugin nicht freigeben. `optional_scopes` darf er einzeln weglassen; angehakt sind sie zunächst nicht. Fehlt der Seite ein
 Recht, antwortet die Brücke mit `missing_scope`; dein Plugin soll dann ohne diese Funktion weiterlaufen.
 
 Verlange nur, was du brauchst. Der Admin liest jede Zeile vor der Freigabe, und ein Update mit neuen Rechten wartet wieder auf ihn. Für eigene
@@ -404,8 +406,19 @@ Der Rahmen einer Plugin-Seite hat keinen eigenen Ursprung (`sandbox` ohne `allow
 | `fetch` irgendwohin | nur zum eigenen Dienst und zu bestätigten `connect_hosts` |
 | Cookies, `localStorage`, IndexedDB | Sammlungen |
 | Formular an eine Adresse abschicken | `submit` im Skript abfangen und die Brücke benutzen |
+| `alert()`, `confirm()`, `prompt()`: tun nichts, `confirm()` liefert immer `false` | Hinweis und Rückfrage auf der Seite selbst, etwa mit `<dialog>`; kurze Meldung mit [`ui.toast`](referenz/bruecke.md#uitoast) |
 | Links und Fenster nach außen | [`ui.openExternal`](referenz/bruecke.md#uiopenexternal), in die App [`ui.navigate`](referenz/bruecke.md#uinavigate) |
 | zu einer anderen Seite des Pakets weiterleiten | `ui.navigate` auf `/erweiterung/<id>/<seite>`; ein zweites Dokument im Rahmen beendet die Brücke |
+
+Genau gilt für den Rahmen `sandbox="allow-scripts allow-forms allow-downloads"` und für jede Datei diese Policy. `<paket>` ist die Adresse deines Pakets, `<hosts>` sind Dienst und bestätigte `connect_hosts`:
+
+```text
+default-src 'none'; script-src <paket>; style-src <paket> 'unsafe-inline'; img-src <paket> data: blob:;
+font-src <paket> data:; media-src <paket> blob:; connect-src <paket> <hosts>; worker-src 'none';
+form-action 'none'; base-uri 'none'
+```
+
+Ob deine Seite damit zurechtkommt, zeigt [`plugin.py serve`](referenz/bruecke.md#ohne-testverein-ausprobieren) schon ohne Testverein.
 
 ES-Module, Stylesheets (auch `style="…"`), Bilder, Schriften und Downloads aus dem eigenen Paket funktionieren. Verwende relative Adressen, denn der Pfad enthält die Version.
 
@@ -484,7 +497,7 @@ Du sollst ein Plugin für clubforge schreiben oder ändern, meist für einen ein
 2. **Verfügbarkeit prüfen:** Lies [Noch nicht verfügbar](README.md#noch-nicht-verfügbar), bevor du etwas versprichst. Das Manifest-Schema enthält mehr, als heute funktioniert.
 3. **Vorlage kopieren** aus `plugins/vorlagen/` (`formular`, `web-app`, `dienst`) oder ein passendes [Rezept](rezepte/README.md) nehmen. Nicht bei null anfangen.
 4. **Manifest zuerst:** Sammlungen, `read` und `write` festlegen, dann prüfen, dann Code schreiben.
-5. **Prüfen** mit den Befehlen unten, bis nichts mehr gemeldet wird.
+5. **Prüfen** mit den Befehlen unten, bis nichts mehr gemeldet wird. Seiten danach mit `serve` durchspielen: jede Person, mit und ohne Zustimmung, schmal, dunkel, `offline`.
 6. **Übergeben:** ZIP, Liste der verlangten Rechte mit Grund, was du nicht prüfen konntest.
 
 Halte es klein: wenige Dateien, keine Bibliothek und kein Build-Schritt ohne Not, verständliche Namen. Andere aus dem Verein müssen es weiterpflegen können.
@@ -497,7 +510,10 @@ wer sie liest und wo ein Mensch prüfen muss. Lade nichts selbst in einen echten
 python3 scripts/plugin.py check mein-plugin           # voller Prüfer des Servers, braucht Docker und das Server-Image
 python3 scripts/plugin.py check mein-plugin --quick   # ohne Docker, nur ein Teil der Regeln
 python3 scripts/plugin.py pack mein-plugin            # prüft und schreibt <id>-<version>.zip
+python3 scripts/plugin.py serve mein-plugin           # Seiten im Browser ausprobieren, http://127.0.0.1:8400/
 ```
+
+`serve` ist ein [Nachbau](referenz/bruecke.md#ohne-testverein-ausprobieren) und ersetzt den Testverein nicht. Sag das, wenn du nur dort geprüft hast.
 
 | Rückgabewert | Bedeutung |
 |---|---|
@@ -527,6 +543,8 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 - Rufe `identity.token` nach einem Klick auf, nicht sofort beim Laden.
 - Rechne damit, dass `mine`, `author`, `person` und `owner.id` `null` sind.
 - Setze Texte mit `textContent`, nie mit `innerHTML`: Datensätze stammen von anderen Mitgliedern.
+- Wiederhole `records.put` nach `offline` oder `timeout` nie blind: erst neu lesen, sonst entstehen Doppel.
+- Kein `alert()`, `confirm()`, `prompt()`: Der Rahmen lässt sie nicht zu.
 - Gib beim Ändern `version` mit und alle Felder von `data`, auch die unveränderten.
 - Prüfe `context.target` wie jede Eingabe von außen.
 
@@ -2344,6 +2362,31 @@ Das SDK ist eine Datei zum Hineinkopieren: [Das SDK](README.md#das-sdk). Methode
 
 `connect()` funktioniert nur im Rahmen der App. Öffnest du die HTML-Datei direkt, kommt nach 10 Sekunden `timeout`.
 
+### Ohne Testverein ausprobieren
+
+```sh
+python3 scripts/plugin.py serve mein-plugin
+```
+
+`serve` zeigt die Seiten deines Plugins unter `http://127.0.0.1:8400/` in einem nachgebauten clubforge. Es braucht nur Python, ist nur auf deinem Rechner erreichbar und vergisst beim Beenden alles. Rechts neben der Seite wählst du:
+
+- eine von drei erfundenen Personen (Vereins-Admin, Mitglied mit allen Rollen, Mitglied ohne Rolle), ihre Rollen und ihre Zustimmung,
+- dunkel oder hell, schmal oder breit, Deutsch oder Englisch,
+- freiwillige Rechte, die Beschränkung auf eine Gruppe und Einstellungen mit `page: true`,
+- einen Fehler für den nächsten Aufruf, etwa `offline`, `timeout` oder `conflict`.
+
+Darunter steht jeder Aufruf mit seinem Ergebnis. Bei `invalid_record` nennt die Liste auch das Feld. Änderungen an Dateien und Manifest wirken nach dem Neuladen.
+
+**Endgültig zählt nur der Testverein.** Kopfzeilen, Rahmen und Schemaprüfung sind dieselben wie im Server, Rechte und Dialoge sind nachgebaut. Das fehlt oder ist anders:
+
+| Im Nachbau | In clubforge |
+|---|---|
+| Wortfilter, Schreibsperre und Speichergrenzen gibt es nur als ausgelösten Fehler | gelten immer |
+| Der Dienst fehlt: keine Webhooks, keine Karten. Tokens tragen keine gültige Unterschrift, dein Dienst muss sie ablehnen | echte Tokens |
+| `sync: true` verhält sich wie der Zugriff über die Brücke | Datensätze liegen auch auf den Geräten |
+| Freigabe für einzelne Personen, private Gruppen und Updates fehlen | siehe [Konzepte](konzepte.md) |
+| Das Manifest prüft nur `--quick` | voller Prüfer |
+
 ## Fehler behandeln
 
 Jeder Fehler ist ein `BridgeError` mit `code`. Der Text in `message` ist für dich gedacht, nicht für Mitglieder.
@@ -2359,6 +2402,12 @@ try {
   else throw e;
 }
 ```
+
+**Nach `offline` und `timeout` ist offen, ob gespeichert wurde.** Vielleicht ging nur die Antwort verloren. Beim Anlegen entsteht dann mit einem zweiten `records.put` ein zweiter Datensatz, denn die Seite kann keine eigene ID vorgeben. (Bricht die Verbindung ab, wiederholt die App den Aufruf einmal selbst; das erzeugt kein Doppel.) Deshalb:
+
+- **Angelegt:** erst neu lesen, am besten mit `mine: true`, und nur wiederholen, wenn der Eintrag fehlt. Ohne Zustimmung lässt sich das nicht sicher erkennen; frage dann die Person, statt von selbst zu wiederholen.
+- **Geändert:** mit `version` wiederholen. War die Änderung schon gespeichert, kommt `conflict`; dann neu lesen und vergleichen.
+- **Gelöscht:** wiederholen. `not_found` heißt, dass der Datensatz weg ist.
 
 Alle Codes und was jeweils zu tun ist, stehen unter [Fehlercodes](referenz/fehlercodes.md#brücke). Bei jeder Methode möglich sind `invalid_params`, `offline`, `timeout`, `rate_limited`, `unavailable` (Plugin oder Modul
 abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
@@ -2590,7 +2639,8 @@ Besondere Fehler:
 | `consent_required` | „an mir selbst“ ohne Zustimmung |
 | `forbidden` | die Person darf hier nicht schreiben |
 | `quota_exceeded` | [Speichergrenze](referenz/grenzwerte.md) erreicht |
-| `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst |
+| `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): erst neu lesen, dann wiederholen |
+| `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
 | `rejected`, `record_id_taken` | nach einer unterbrochenen Verbindung ohne Zustimmung: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `blocked_word`, `muted`, `rules_not_accepted` | Wortfilter, Schreibsperre oder unbestätigte Verhaltensregeln, nur wo andere Mitglieder mitlesen |
 
@@ -2660,6 +2710,16 @@ Recht: `events:read`. Bei `identity: none`: nein. Dialog der App: nein.
 | `occurrences[].maybe` | ja | Ganzzahl, höchstens 1.000.000 | Antworten „vielleicht“ |
 | `occurrences[].waitlist` | ja | Ganzzahl, höchstens 1.000.000 | Personen auf der Warteliste |
 | `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
+
+`end_at` ist immer ausgeschlossen. Ein ganztägiger Termin (`all_day`), der um 0 Uhr beginnt, endet um 0 Uhr des Folgetags. Der letzte Tag ist deshalb der Tag eine Sekunde vor `end_at`, gerechnet in der Zeitzone des Vereins (`Europe/Berlin`):
+
+```js
+const day = (time) => new Date(time).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' });
+const firstDay = (o) => day(o.start_at);
+const lastDay = (o) => day(Math.max(Date.parse(o.start_at), Date.parse(o.end_at) - 1000));
+```
+
+Verlass dich nicht auf Mitternacht: clubforge erzwingt sie bei ganztägigen Terminen nicht. Zeige dort nur Tage an, keine Uhrzeiten.
 
 Besondere Fehler: `missing_scope`; `rejected` mit `invalid_query` bei einem Zeitraum über 400 Tage.
 
@@ -2756,6 +2816,23 @@ Recht: keines. Bei `identity: none`: ja. Dialog der App: nein.
 | `path` | ja | Text, 1 bis 200 Zeichen, Pfad | Pfad in der App, etwa `/kalender`; nicht unter `/plugins` und `/api` |
 
 **Ergebnis**: `{}`.
+
+Diese Adressen gibt es:
+
+| Adresse | Seite |
+|---|---|
+| `/` | Startseite |
+| `/kalender`, `/termin/<id>` | Kalender; ein Einzeltermin, `id` aus `events.list` |
+| `/neuigkeiten`, `/neuigkeiten/<id>` | Neuigkeiten |
+| `/rudel`, `/rudel/<id>` | Gruppen, `id` aus `groups.list` |
+| `/chats`, `/chats/<id>` | Unterhaltungen |
+| `/verzeichnis`, `/verzeichnis/<id>` | Mitglieder. `id` ist die Mitglieds-ID, nicht die Kennung |
+| `/verein`, `/info/<id>` | Verein und seine Info-Seiten |
+| `/glocke`, `/suche` | Mitteilungen, Suche |
+| `/profil`, `/profil/plugins` | eigenes Profil; dort widerruft die Person ihre Zustimmung |
+| `/erweiterung/<plugin>/<seite>` | Seite eines Plugins, mit `?ziel=…` für etwas Bestimmtes |
+
+Ob die Person dort etwas sehen darf und das Modul eingeschaltet ist, erfährt deine Seite nicht.
 
 ```js
 await bridge.call('ui.navigate', { path: '/erweiterung/beispiel/auswertung?ziel=mai' });
@@ -2965,6 +3042,8 @@ Die Seite holt mit [`identity.token`](referenz/bruecke.md#identitytoken) ein Tok
 |---|---|---|
 | `sub` | Kennung der Person | – |
 | `ver` | Version des Plugins | – |
+| `iat` | Ausgestellt, Unix-Zeit mit Millisekunden, z. B. `1792054800.123` | – |
+| `exp` | Gültig bis, Unix-Zeit in ganzen Sekunden, fünf Minuten nach `iat` | – |
 | `name` | Anzeigename | `identity:name` |
 | `roles` | Rollen im Plugin, auch `club_admin` | `identity:roles` |
 | `groups` | IDs der nicht privaten Gruppen | `identity:roles` |
@@ -2982,12 +3061,14 @@ KEYS = jwt.PyJWKClient(f"{CLUB}/api/v1/auth/jwks.json")
 
 def person(token: str) -> dict:
     key = KEYS.get_signing_key_from_jwt(token).key
-    return jwt.decode(token, key, algorithms=["EdDSA"], audience="plugin:beispiel", issuer=CLUB)
+    return jwt.decode(token, key, algorithms=["EdDSA"], audience="plugin:beispiel", issuer=CLUB, leeway=10)
 ```
+
+`leeway` gleicht ungenaue Uhren aus: PyJWT lehnt sonst ein Token ab, dessen `iat` nach der Uhr deines Dienstes in der Zukunft liegt. Bei `jose` für JavaScript heißt es `clockTolerance` und ist nötig, wenn du `maxTokenAge` verwendest.
 
 Ohne fremde Pakete geht es mit [`clubforge_api.py`](../../plugins/vorlagen/dienst/clubforge_api.py) aus der Vorlage.
 
-**Zugang ohne Person:** Das Token aus [`access.token`](referenz/bruecke.md#accesstoken) prüfst du genauso, aber mit `aud` = `plugin-anonym:<id>`. Es enthält nur `aud` und `exp`, also kein `iss` und kein `sub`. Weil alle dasselbe
+**Zugang ohne Person:** Das Token aus [`access.token`](referenz/bruecke.md#accesstoken) prüfst du genauso, aber mit `aud` = `plugin-anonym:<id>`. Es enthält nur `aud` und `exp`, also kein `iss`, kein `sub` und kein `iat`. Weil alle dasselbe
 bekommen, kannst du damit niemanden zählen oder sperren.
 
 Der Dienst muss Anfragen aus dem Rahmen erlauben: auf `OPTIONS` antworten und `Access-Control-Allow-Origin: *` sowie `Access-Control-Allow-Headers: Authorization, Content-Type` setzen.
@@ -3045,7 +3126,8 @@ Was deine Seite tun soll:
 |---|---|
 | `consent_required` | `identity.token` aufrufen, am besten nach einem Klick, und wiederholen |
 | `consent_denied`, `cancelled` | nicht wieder fragen; sagen, was ohne Zustimmung nicht geht |
-| `offline`, `timeout` | Eingabe behalten und einen Knopf zum Wiederholen anbieten |
+| `offline`, `timeout` | Eingabe behalten. Nach dem Schreiben [erst neu lesen, dann wiederholen](referenz/bruecke.md#fehler-behandeln): Es kann schon gespeichert sein |
+| `quota_exceeded` | sagen, dass kein Platz mehr ist, und Löschen anbieten: [Grenzwerte](referenz/grenzwerte.md) |
 | `conflict` | neu lesen und die Änderung noch einmal anwenden |
 | `busy` | warten, bis der andere Dialog zu ist |
 | `rate_limited` | seltener aufrufen, etwa Seiten mit `limit: 200` statt einzelner Datensätze |
@@ -3079,7 +3161,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
-| `quota_exceeded` | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“, „Über Seiten dieses Plugins geht ohne Zustimmung gerade nichts Neues mehr. Stimme zu, dass das Plugin dich kennt, oder benutze ein Formular in der App.“, „Deine Einträge in diesem Plugin belegen zu viel Platz, mehr als … KB gehen je Person nicht. Kürze oder lösche Einträge, die du nicht mehr brauchst.“, „Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit), oder bitte einen Vereins-Admin um eine Rolle im Plugin.“, „Du hast in diesem Plugin schon … Einträge, mehr gehen je Person nicht. Lösche Einträge, die du nicht mehr brauchst (manche zählen danach noch 30 Tage mit).“ |
+| `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](referenz/grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
 
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
@@ -3286,6 +3368,9 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Wartezeit auf ein Token | 15 Sekunden |
 | Wartezeit auf eine Antwort im Dialog | 10 Minuten |
 
+- **„An derselben Stelle“** meint denselben Besitzer: Am selben Termin, an derselben Gruppe, an derselben Person oder am Verein liegen höchstens 50, alle Sammlungen mit `sync: true` und alle Karten des Plugins **zusammengezählt**, nicht 50 je Sammlung. Eine vereinsweite Liste mit `sync: true` ist also bei 50 Einträgen voll.
+- **„Gelöschtes zählt noch mit“** betrifft nur Datensätze mit `sync: true`, die Mitglieder gelöscht haben: Sie belegen 30 Tage lang weiter Platz je Plugin und je Person, an ihrem Besitzer aber nicht mehr. Bei `sync: false` ist der Platz sofort frei.
+
 Grenzen einzelner Felder stehen beim [Manifest](referenz/manifest.md), bei den Methoden der [Brücke](referenz/bruecke.md) und bei den [Bausteinen](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes).
 
 ---
@@ -3345,7 +3430,8 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 
 ## Text
 
-Texte für Menschen stehen immer als Objekt mit Sprachen da, auch `name` und `description`. Sie haben eine Zeile und keine Formatierung.
+Texte für Menschen stehen immer als Objekt mit Sprachen da, auch `name` und `description`. Sie haben eine Zeile und keine Formatierung. Die 80 Zeichen unten sind die Vorgabe. Nennt das Feld selbst eine andere
+Länge, gilt diese, etwa bei `name` und `description` in der Tabelle oben.
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
@@ -3537,7 +3623,7 @@ Diese Endungen liefert der Server mit passendem Typ aus, alle anderen als `appli
 
 `.html`, `.js`, `.mjs`, `.css`, `.json`, `.map`, `.txt`, `.csv`, `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.ico`, `.woff`, `.woff2`, `.ttf`, `.otf`, `.mp3`, `.mp4`, `.webm`, `.wasm`, `.pdf`
 
-`python3 scripts/plugin.py pack <ordner>` hält das alles ein und lässt versteckte Dateien, `node_modules` und `__MACOSX` weg. Alles andere im Ordner landet im Paket und ist
+`python3 scripts/plugin.py pack <ordner>` schreibt `<id>-<version>.zip` in den Ordner, in dem du gerade bist; einen anderen Ort nennst du mit `-o <datei.zip>`. Es hält das alles ein und lässt versteckte Dateien, `node_modules` und `__MACOSX` weg. Alles andere im Ordner landet im Paket und ist
 danach öffentlich lesbar. `pack` listet diese Dateien auf; sieh die Liste vor dem Hochladen durch. Findet es ein Token (`cfi_…`, `cfk_…`), ein
 Webhook-Geheimnis (`whsec_…`) oder einen privaten Schlüssel, bricht es ab, ebenso `check`. Andere Passwörter erkennt es nicht.
 
@@ -3556,6 +3642,9 @@ aktive Fassung verlangt.
 "scopes": ["events:read"],
 "optional_scopes": ["members:read"]
 ```
+
+Freiwillige Rechte sind bei der Freigabe **nicht** angehakt. Rechne damit, dass der Admin sie übersieht: Bitte in der Übergabe ausdrücklich darum, und zeige auf der Seite, was ohne sie fehlt. Die Seite
+merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 
 ## Verfügbare Rechte
 
@@ -3691,9 +3780,11 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 
 - **Anlegen mit `author` in `write`:** alle, die den Besitzer sehen; bei `member` also jede Person nur an sich selbst.
 - **`viewers` in `write`** erlaubt allen, die den Besitzer sehen, auch fremde Einträge zu ändern.
+- **Wer liest, kann Einträge verknüpfen:** `author` enthält die Kennung, sobald die Person zugestimmt hat. Alle Lesenden sehen also, welche Einträge von derselben Person stammen, und erkennt sie jemand an einem, kennt er alle. Nur bei `sync: true` erfahren andere sie nicht.
 - **Vereins-Admins** lesen nicht von selbst mit. Sollen sie es, schreibe `role:club_admin` hinein.
 - **Eigenes löschen** geht immer, auch ohne Schreibrecht.
 - **Private Gruppen** und Termine nur für sie nehmen nie Datensätze an. An archivierten Gruppen entsteht nichts Neues.
+- **`author` zusammen mit einer Rolle** in `read`, etwa `["author", "role:auswertung"]`: Wer die Rolle hat, liest alles, auch ohne Zustimmung. Alle anderen lesen nach ihrer Zustimmung nur Eigenes; vorher kommt `consent_required` statt einer leeren Liste.
 - Eine [Beschränkung auf Gruppen](konzepte.md#beschränkung-auf-gruppen) durch den Admin engt Anlegen und Ändern weiter ein.
 
 ### Häufige Muster
@@ -3705,6 +3796,15 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 | Gemeinsame Liste, Pflege durch eine Rolle | `club` | `["viewers"]` | `["role:pflege"]` |
 | Abfrage zu einem Termin | `occurrence` | `["author", "editors"]` | `["author"]` |
 | Vom Dienst berechnete Werte für alle | `club` | `["viewers", "plugin"]` | `["plugin"]` |
+
+## Was Sammlungen nicht können
+
+- **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
+- **Doppeltes verhindern:** clubforge kennt keine eindeutigen Felder. „Eine Antwort je Person“ muss die Seite selbst einhalten: erst mit `mine: true` lesen, dann ändern statt anlegen.
+- **Plätze begrenzen:** Eine Obergrenze wie „höchstens 20 Anmeldungen“ gibt es nicht. Zwei Personen können gleichzeitig den letzten Platz nehmen.
+- **Zählen und rechnen:** Summen, Filter nach Feldern und Sortierung macht die Seite, nachdem sie alle Seiten der Liste gelesen hat. Sie zählt dabei nur, was die Person lesen darf.
+
+`version` schützt nur davor, eine fremde Änderung am selben Datensatz zu überschreiben. Muss eine Regel sicher gelten, braucht es einen [Dienst](referenz/dienst.md), der als Einziger schreibt.
 
 ## Schema
 
@@ -3743,7 +3843,7 @@ Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer
 
 ## Wortfilter und Schreibsperre
 
-Lesen andere Mitglieder mit (`viewers` in `read`, Besitzer keine Person), gelten die Regeln des Vereins wie im Chat: Wortfilter (`blocked_word`), Schreibsperre (`muted`) und bestätigte Verhaltensregeln (`rules_not_accepted`). Vertrauliche Sammlungen betrifft das nicht. Was der Dienst schreibt, prüft clubforge nie; dafür bist du verantwortlich.
+Lesen andere Mitglieder mit (`viewers` in `read`, Besitzer keine Person), gelten die Regeln des Vereins wie im Chat: Wortfilter (`blocked_word`), Schreibsperre (`muted`) und bestätigte Verhaltensregeln (`rules_not_accepted`). Vertrauliche Sammlungen betrifft das nicht. Geprüft wird beim Anlegen und Ändern. Löschen darf auch, wer eine Schreibsperre hat. Was der Dienst schreibt, prüft clubforge nie; dafür bist du verantwortlich.
 
 ---
 
@@ -3943,10 +4043,13 @@ clubforge meldet deinem [Dienst](referenz/dienst.md), wenn etwas geschieht. Dazu
     "event_id": "01990000-0000-7000-8000-000000000003",
     "counts": { "going": 12, "maybe": 2, "waitlist": 0, "guests": 1 }
   },
+  "occurred_at": "2026-10-15T09:00:00.123+00:00",
   "delivery_id": "01990000-0000-7000-8000-000000000004",
-  "created_at": "2026-10-15T09:00:00+00:00"
+  "created_at": "2026-10-15T09:00:00.345678+00:00"
 }
 ```
+
+`occurred_at` ist der Zeitpunkt des Ereignisses, `created_at` der, an dem clubforge die Zustellung angelegt hat. Beide bleiben bei einer Wiederholung gleich.
 
 `data` enthält nur IDs und Zustände. Einzelheiten holst du über die [REST-API](referenz/dienst.md).
 
@@ -4377,7 +4480,7 @@ Suche das Symptom, dann Ursache und Abhilfe. Codes wie `invalid_record` stehen i
 
 Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlercodes.md).
 
-**Wo nachsehen?** Fehler einer Seite: Entwicklerwerkzeuge des Browsers, Konsole; dort den Rahmen des Plugins auswählen. Fehler eines Dienstes: dessen eigene Ausgabe. Fehler beim Hochladen: direkt auf der Seite, oder vorher mit
+**Wo nachsehen?** Fehler einer Seite: Entwicklerwerkzeuge des Browsers, Konsole; dort den Rahmen des Plugins auswählen. Vieles zeigt schon `python3 scripts/plugin.py serve <ordner>` auf deinem Rechner, [ohne Testverein](referenz/bruecke.md#ohne-testverein-ausprobieren). Fehler eines Dienstes: dessen eigene Ausgabe. Fehler beim Hochladen: direkt auf der Seite, oder vorher mit
 `python3 scripts/plugin.py check <ordner>`.
 
 ## Hochladen
@@ -4420,6 +4523,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | Datei des Pakets im eigenen Tab geöffnet: 404 | Seiten gibt es nur im Rahmen | über `/erweiterung/<plugin>/<seite>` öffnen |
 | Seite bleibt leer, Konsole nennt „Content Security Policy“ | Skript im HTML, `onclick="…"`, oder ein nicht genannter Host | Skript in eine Datei; Host unter `connect_hosts` und freigeben |
 | Konsole nennt `localStorage` und „SecurityError“ | der Rahmen hat keinen Speicher | Daten in einer Sammlung speichern |
+| `confirm()` fragt nicht, `alert()` erscheint nicht | der Rahmen erlaubt keine Browserdialoge | Rückfrage auf der Seite selbst, [Abschottung](konzepte.md#abschottung) |
 | Formular lädt die Seite neu | `submit` nicht abgefangen | `event.preventDefault()` |
 
 ## Brücke
@@ -4434,7 +4538,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `forbidden` | die Person darf das nicht; oder Einträge am Verein bei einer Beschränkung auf Gruppen | `read`, `write` und die Zuordnung der Rolle prüfen; **Im ganzen Verein** wählen |
 | `not_found` | gelöscht oder für diese Person nicht sichtbar | Liste neu laden |
 | `conflict` | jemand hat den Datensatz inzwischen geändert | neu laden, Person entscheiden lassen, [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md) |
-| `rejected` mit `invalid_record` | Daten passen nicht zum `schema` | `details` ansehen; häufig Zahl als Text, leeres Feld statt weggelassen, unbekanntes Feld |
+| `rejected` mit `invalid_record` | Daten passen nicht zum `schema` | Das Feld nennt die Brücke nicht. [`plugin.py serve`](referenz/bruecke.md#ohne-testverein-ausprobieren) zeigt es unter „Aufrufe“; häufig Zahl als Text, leeres Feld statt weggelassen, unbekanntes Feld |
 | `rejected` mit `invalid_owner` | `owner` hat eine andere Art als die Sammlung | `{ type: 'member' }`, `{ type: 'club' }` oder `{ type: 'occurrence', id }` passend zu `owner` im Manifest |
 | `rejected` mit `blocked_word` | Wortfilter des Vereins | Text ändern lassen |
 | `rejected` mit `muted`, `rules_not_accepted` | Schreibsperre; Verhaltensregeln nicht bestätigt | die Person klärt das in clubforge |
@@ -4442,7 +4546,8 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |
 | `unavailable` | Methode ist noch nicht eingebaut (`act.run`, `stats.*`) | weglassen |
-| `offline` | keine Verbindung | später erneut |
+| `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | erst neu lesen, dann wiederholen, siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
+| Einträge doppelt | nach `offline` oder `timeout` blind wiederholt, oder doppelt geklickt | wie oben; Knopf sperren, solange der Aufruf läuft |
 
 `mine` und `author` sind `null`: Die Person hat nicht zugestimmt. Das ist kein Fehler.
 

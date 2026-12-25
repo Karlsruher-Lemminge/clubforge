@@ -5,6 +5,7 @@ import json
 import re
 import time
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import httpx
 import jwt
@@ -13,7 +14,8 @@ from sqlalchemy import text
 
 from clubforge import auth, keys, lifecycle
 from clubforge.config import settings
-from clubforge.plugins import anonymous, consent
+from clubforge.ids import uuid7
+from clubforge.plugins import anonymous, consent, tokens
 from clubforge.plugins.session import token_hash
 
 from .conftest import PERSONAS, POWERSYNC, token_for
@@ -98,7 +100,7 @@ def test_inhalt_des_tokens(owner, api, slug):  # noqa: F811
     r = api("POST", "/token")
     assert r.headers["cache-control"] == "no-store"
     c = claims(r.json()["token"], f"plugin:{slug}")
-    assert set(c) == {"iss", "aud", "sub", "exp", "ver", "name", "roles", "groups", "external_id"}
+    assert set(c) == {"iss", "aud", "sub", "iat", "exp", "ver", "name", "roles", "groups", "external_id"}
     assert c["iss"] == settings.public_url and c["ver"] == "1.0.0" and c["roles"] == ["kasse"]
     assert 290 <= c["exp"] - time.time() <= 300 and str(MIA) not in json.dumps(c)
     subject = one(owner, "SELECT subject FROM plugin_subject WHERE plugin_id = :p AND member_id = :m", p=pid, m=MIA)[0]
@@ -112,7 +114,28 @@ def test_inhalt_des_tokens(owner, api, slug):  # noqa: F811
 def test_ohne_recht_nur_die_kennung(owner, api, slug):  # noqa: F811
     insert(owner, example("auslagen", slug), ["events:read"])
     agree(api, "identity")
-    assert set(claims(api("POST", "/token").json()["token"], f"plugin:{slug}")) == {"iss", "aud", "sub", "exp", "ver"}
+    before = time.time()
+    c = claims(api("POST", "/token").json()["token"], f"plugin:{slug}")
+    assert set(c) == {"iss", "aud", "sub", "iat", "exp", "ver"}
+    # Millisekunden, abgerundet: Der Dienst vergleicht mit `occurred_at` des Widerrufs
+    assert before - 0.001 <= c["iat"] <= time.time() and round(c["iat"] * 1000) / 1000 == c["iat"]
+    assert c["exp"] == int(c["iat"]) + 300
+
+
+def test_ausgestellt_zaehlt_ab_der_pruefung(monkeypatch):
+    """`iat` liegt nie nach der Prüfung der Zustimmung: Sonst sähe ein Token von vor dem Widerruf neuer aus als er."""
+    checked = []
+
+    def missing(*_) -> list:
+        checked.append(time.time())
+        time.sleep(0.05)
+        return []
+
+    monkeypatch.setattr(tokens.consent, "missing", missing)
+    monkeypatch.setattr(tokens.registry, "subject", lambda *_: "x")
+    plugin = SimpleNamespace(id=uuid7(), slug="probe", version="1.0.0", scopes=[])
+    token, _ = tokens.issue(None, SimpleNamespace(plugin=plugin, member_id=MIA))
+    assert claims(token, "plugin:probe")["iat"] <= checked[0]
 
 
 def test_private_gruppe_steht_nicht_im_token(owner, api, slug):  # noqa: F811

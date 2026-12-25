@@ -87,7 +87,8 @@ def _dispatch(name: str, fn: Callable[[Connection, object], None]) -> int:
                          {"c": name})
             return 0
         rows = conn.execute(
-            text("""SELECT id, type, aggregate_type, aggregate_id, actor_id, payload, txid, seq FROM domain_event
+            text("""SELECT id, type, aggregate_type, aggregate_id, actor_id, payload, occurred_at, txid, seq
+                    FROM domain_event
                     WHERE (txid, seq) > (:t, :s) AND txid < pg_snapshot_xmin(pg_current_snapshot())
                     ORDER BY txid, seq LIMIT :n"""),
             {"t": off.last_txid, "s": off.last_seq, "n": BATCH},

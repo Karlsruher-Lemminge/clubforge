@@ -600,7 +600,10 @@ def test_wartende_zustellung_ohne_kennung(owner, slug, plugin, receiver, how):  
     end()
     (d,) = deliveries(owner, sid)
     assert d.status == "pending" and go(receiver, d.id, now=d.not_before) == 1
-    sent = [json.loads(b)["data"] for path, _, b in receiver.got if path.endswith(str(sid))]
+    bodies = [json.loads(b) for path, _, b in receiver.got if path.endswith(str(sid))]
+    at = e.occurred_at.isoformat(timespec="milliseconds")
+    assert [b.get("occurred_at") for b in bodies] == [at, at]  # bleibt trotz neuer Nutzdaten
+    sent = [b["data"] for b in bodies]
     assert [x["person"] for x in sent] == [mia, None]
     if kind == "ExtensionAction":
         assert [x["owner_id"] for x in sent] == [mia, None]

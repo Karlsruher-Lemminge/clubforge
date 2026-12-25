@@ -337,7 +337,9 @@ def consume(conn: Connection, ev) -> None:
                     VALUES (:id, :s, :a, :e, :t, CAST(:p AS jsonb))
                     ON CONFLICT (subscription_id, event_id) DO NOTHING"""),
             {"id": stable("webhook_delivery", s.id, ev.id), "s": s.id, "a": s.account_id, "e": ev.id, "t": ev.type,
-             "p": dumps({"id": str(ev.id), "type": ev.type, "data": data})})
+             # Millisekunden wie in `id` (UUIDv7): Der Zeitpunkt verrät nichts, was nicht schon dort steht
+             "p": dumps({"id": str(ev.id), "type": ev.type, "data": data,
+                         "occurred_at": ev.occurred_at.astimezone(UTC).isoformat(timespec="milliseconds")})})
 
 
 # ---------------------------------------------------------------- Zustellung

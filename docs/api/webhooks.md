@@ -25,10 +25,10 @@ Host: werkzeug.example.org
 Content-Type: application/json
 User-Agent: clubforge-webhooks/1
 X-Clubforge-Event: CommitmentChanged
-X-Clubforge-Delivery: 106e8c63-cf86-5724-95fd-dbc07bf4fb8b
-X-Clubforge-Signature: t=1798199050,v1=86edbc51e4970d7c261b61e31118d538a8402294a037c72f2a43d1fcc4845e7a
+X-Clubforge-Delivery: 1cc48c44-1ed8-5efd-9f6d-d25d977ad96a
+X-Clubforge-Signature: t=1798207035,v1=ccfaecfeb0da5deceaab1f2014c0e816b5800cf47c1e9977e5da1134e00c7a90
 
-{"id":"01a2ad03-fdae-7772-9800-3b74d5e7d373","data":{"guests":0,"status":"going","event_id":"01a2ad03-fcef-7401-a83f-de7f4b5428d6","previous":null,"member_id":"01a2ad03-f5f9-7ff9-a708-1906fb10859f","occurrence_id":"b15c9320-5ba0-537c-9e61-22f109d33a53"},"type":"CommitmentChanged","delivery_id":"106e8c63-cf86-5724-95fd-dbc07bf4fb8b","created_at":"2026-12-25T11:44:10.301036+00:00"}
+{"id":"01a2ad7d-d555-74ca-a938-7a4e7ffbb21d","data":{"guests":0,"status":"going","event_id":"01a2ad7d-d4a9-7d11-b628-d63062011231","previous":null,"member_id":"01a2ad7d-d156-7eef-bb38-f1f69b541261","occurrence_id":"26ce49b4-e9c7-521d-91a3-64904149d6dd"},"type":"CommitmentChanged","occurred_at":"2026-12-25T13:57:14.697+00:00","delivery_id":"1cc48c44-1ed8-5efd-9f6d-d25d977ad96a","created_at":"2026-12-25T13:57:15.275493+00:00"}
 ```
 
 <!-- Ende erzeugt -->
@@ -45,7 +45,8 @@ X-Clubforge-Signature: t=1798199050,v1=86edbc51e4970d7c261b61e31118d538a8402294a
 | `type` | Art des Ereignisses |
 | `data` | IDs und Zustände, je nach Art |
 | `delivery_id` | ID der Zustellung, wie in der Kopfzeile |
-| `created_at` | Wann das Ereignis geschehen ist, in Weltzeit |
+| `occurred_at` | Wann das Ereignis geschehen ist, in Weltzeit mit Millisekunden |
+| `created_at` | Wann clubforge diese Zustellung angelegt hat, in Weltzeit. Meist kurz nach `occurred_at`, bei Rückstand später |
 
 Antworte mit einem Status `2xx`, sobald du die Meldung gespeichert hast, und arbeite danach weiter.
 
@@ -314,13 +315,14 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fd12-767e-b904-c04dc312260f",
+  "id": "01a2ad7d-d4cd-702c-adc8-81dfaf05bbf2",
   "data": {
-    "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6"
+    "event_id": "01a2ad7d-d4a9-7d11-b628-d63062011231"
   },
   "type": "EventCreated",
-  "delivery_id": "8392b929-71f0-5cd5-8071-033cf4e7feb5",
-  "created_at": "2026-12-25T11:44:10.227018+00:00"
+  "occurred_at": "2026-12-25T13:57:14.547+00:00",
+  "delivery_id": "f5245e91-7612-5552-b328-0fe4fb96e95e",
+  "created_at": "2026-12-25T13:57:15.221067+00:00"
 }
 ```
 
@@ -328,13 +330,14 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fd52-7c6e-8b55-389f22fd3d55",
+  "id": "01a2ad7d-d517-7574-8fe0-704a9041975f",
   "data": {
-    "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6"
+    "event_id": "01a2ad7d-d4a9-7d11-b628-d63062011231"
   },
   "type": "EventUpdated",
-  "delivery_id": "5c741ccf-6a31-5387-b7ad-df5762a1303e",
-  "created_at": "2026-12-25T11:44:10.247663+00:00"
+  "occurred_at": "2026-12-25T13:57:14.584+00:00",
+  "delivery_id": "9b65e0e5-cd06-5fab-9b6b-6fac5357cdfa",
+  "created_at": "2026-12-25T13:57:15.234911+00:00"
 }
 ```
 
@@ -342,14 +345,15 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fd6f-7749-a9d5-b9a843653004",
+  "id": "01a2ad7d-d52f-7972-a28f-9abc7769d806",
   "data": {
-    "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
-    "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+    "event_id": "01a2ad7d-d4a9-7d11-b628-d63062011231",
+    "occurrence_id": "26ce49b4-e9c7-521d-91a3-64904149d6dd"
   },
   "type": "OccurrenceChanged",
-  "delivery_id": "aae5fe90-cb14-5fea-b957-147203e47940",
-  "created_at": "2026-12-25T11:44:10.268813+00:00"
+  "occurred_at": "2026-12-25T13:57:14.660+00:00",
+  "delivery_id": "20e04dda-2f6c-50e0-93d3-75cabccfdb20",
+  "created_at": "2026-12-25T13:57:15.252693+00:00"
 }
 ```
 
@@ -357,14 +361,15 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fd51-7894-9c40-0e3407cdc799",
+  "id": "01a2ad7d-d517-7671-8db9-beff2bf1299a",
   "data": {
-    "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
-    "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+    "event_id": "01a2ad7d-d4a9-7d11-b628-d63062011231",
+    "occurrence_id": "26ce49b4-e9c7-521d-91a3-64904149d6dd"
   },
   "type": "OccurrenceRescheduled",
-  "delivery_id": "3aef7959-2b7e-5aaa-82e1-9923b196abcc",
-  "created_at": "2026-12-25T11:44:10.285802+00:00"
+  "occurred_at": "2026-12-25T13:57:14.584+00:00",
+  "delivery_id": "6aba6f5f-9766-5384-b219-dca2662b6823",
+  "created_at": "2026-12-25T13:57:15.264513+00:00"
 }
 ```
 
@@ -372,18 +377,19 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fdae-7772-9800-3b74d5e7d373",
+  "id": "01a2ad7d-d555-74ca-a938-7a4e7ffbb21d",
   "data": {
     "guests": 0,
     "status": "going",
-    "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
+    "event_id": "01a2ad7d-d4a9-7d11-b628-d63062011231",
     "previous": null,
-    "member_id": "01a2ad03-f5f9-7ff9-a708-1906fb10859f",
-    "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+    "member_id": "01a2ad7d-d156-7eef-bb38-f1f69b541261",
+    "occurrence_id": "26ce49b4-e9c7-521d-91a3-64904149d6dd"
   },
   "type": "CommitmentChanged",
-  "delivery_id": "106e8c63-cf86-5724-95fd-dbc07bf4fb8b",
-  "created_at": "2026-12-25T11:44:10.301036+00:00"
+  "occurred_at": "2026-12-25T13:57:14.697+00:00",
+  "delivery_id": "1cc48c44-1ed8-5efd-9f6d-d25d977ad96a",
+  "created_at": "2026-12-25T13:57:15.275493+00:00"
 }
 ```
 
@@ -391,7 +397,7 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fdf4-76fb-9247-575c8100bdc1",
+  "id": "01a2ad7d-d585-7d13-a797-41e167c407dd",
   "data": {
     "counts": {
       "going": 0,
@@ -399,12 +405,13 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
       "guests": 0,
       "waitlist": 0
     },
-    "event_id": "01a2ad03-fdb9-7b68-bb96-ab377e1bfc32",
-    "occurrence_id": "87859b5d-cd84-52c4-b5a5-0b4deaa278d0"
+    "event_id": "01a2ad7d-d55d-7b0d-9080-7c9d214190b6",
+    "occurrence_id": "ee7fdd41-2903-543c-ac48-faa2bbccdf2e"
   },
   "type": "CommitmentChanged",
-  "delivery_id": "d49c678c-f89e-5f6d-bed9-5daa27b02aeb",
-  "created_at": "2026-12-25T11:44:10.313902+00:00"
+  "occurred_at": "2026-12-25T13:57:14.747+00:00",
+  "delivery_id": "6da75d5e-0d3b-5128-8ceb-7054def4eec4",
+  "created_at": "2026-12-25T13:57:15.286757+00:00"
 }
 ```
 
@@ -412,14 +419,15 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fe19-7abf-be1f-6f142867e374",
+  "id": "01a2ad7d-d599-7f93-b4ef-bc202c56a38c",
   "data": {
-    "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
-    "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+    "event_id": "01a2ad7d-d4a9-7d11-b628-d63062011231",
+    "occurrence_id": "26ce49b4-e9c7-521d-91a3-64904149d6dd"
   },
   "type": "OccurrenceCancelled",
-  "delivery_id": "5b061418-1b59-5d7f-b4b7-ca5356cf99ba",
-  "created_at": "2026-12-25T11:44:10.329646+00:00"
+  "occurred_at": "2026-12-25T13:57:14.769+00:00",
+  "delivery_id": "f1876c57-eda3-59b3-9b59-6f2c981df215",
+  "created_at": "2026-12-25T13:57:15.295502+00:00"
 }
 ```
 
@@ -427,14 +435,15 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fe33-784b-a109-e4ebaea9bc68",
+  "id": "01a2ad7d-d5ac-74d0-b825-dff5afc48ca7",
   "data": {
-    "event_id": "01a2ad03-fcef-7401-a83f-de7f4b5428d6",
-    "occurrence_id": "b15c9320-5ba0-537c-9e61-22f109d33a53"
+    "event_id": "01a2ad7d-d4a9-7d11-b628-d63062011231",
+    "occurrence_id": "26ce49b4-e9c7-521d-91a3-64904149d6dd"
   },
   "type": "OccurrenceUncancelled",
-  "delivery_id": "9ef85dbb-fd32-5ead-ba93-8316b8e91f69",
-  "created_at": "2026-12-25T11:44:10.345221+00:00"
+  "occurred_at": "2026-12-25T13:57:14.786+00:00",
+  "delivery_id": "258bf2e2-2706-59fb-8b40-ca2595427b92",
+  "created_at": "2026-12-25T13:57:15.303194+00:00"
 }
 ```
 
@@ -442,14 +451,15 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fe72-73d7-bf27-e8ca5812a30b",
+  "id": "01a2ad7d-d5d9-76b9-88ae-36a7e62de6a2",
   "data": {
-    "event_id": "01a2ad03-fe36-7d1d-8e0b-92658a59c4b9",
-    "occurrence_id": "96029baf-d68b-53bb-a1d2-e8fbee06ce97"
+    "event_id": "01a2ad7d-d5af-7353-a5a0-0227143519f1",
+    "occurrence_id": "860a6af0-ba21-5f7b-8f62-949e3027c3cf"
   },
   "type": "OccurrenceDeleted",
-  "delivery_id": "427094e8-f86c-5de3-94b4-d9aa8d7b86dc",
-  "created_at": "2026-12-25T11:44:10.363086+00:00"
+  "occurred_at": "2026-12-25T13:57:14.828+00:00",
+  "delivery_id": "5e074e60-412f-529d-b760-d9c0e1627ac6",
+  "created_at": "2026-12-25T13:57:15.313036+00:00"
 }
 ```
 
@@ -457,13 +467,14 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-feab-7cc4-8c18-a7042887d291",
+  "id": "01a2ad7d-d60c-711d-9f2e-0de28958de50",
   "data": {
-    "event_id": "01a2ad03-fe75-7d7c-ac62-31242df58ecd"
+    "event_id": "01a2ad7d-d5dd-7d51-a10a-5a01d58cc9c1"
   },
   "type": "EventDeleted",
-  "delivery_id": "6d701436-05c5-509f-8a01-5b09107b039c",
-  "created_at": "2026-12-25T11:44:10.384503+00:00"
+  "occurred_at": "2026-12-25T13:57:14.878+00:00",
+  "delivery_id": "ff076b2e-95bd-58f8-a3fc-bbc171d7f7dc",
+  "created_at": "2026-12-25T13:57:15.320697+00:00"
 }
 ```
 
@@ -471,17 +482,18 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-febb-73c8-8c48-8f3b38753f8f",
+  "id": "01a2ad7d-d623-7598-af9a-b7e2b3cd9948",
   "data": {
     "audience": "rudel",
     "rudel_ids": [
-      "01a2ad03-f61e-7e60-be1d-3c82dde8d744"
+      "01a2ad7d-d164-7e51-a577-7ca75ff630d3"
     ],
-    "news_post_id": "01a2ad03-feae-7935-b087-2d5c5ba639a1"
+    "news_post_id": "01a2ad7d-d60f-7b10-ae27-c5799c72f0a6"
   },
   "type": "NewsPublished",
-  "delivery_id": "e45d2fe9-a926-5f25-a573-0e0e943dc765",
-  "created_at": "2026-12-25T11:44:10.412693+00:00"
+  "occurred_at": "2026-12-25T13:57:14.901+00:00",
+  "delivery_id": "18bca4bd-4c75-5bd8-9f79-1eaefa4e89ec",
+  "created_at": "2026-12-25T13:57:15.332549+00:00"
 }
 ```
 
@@ -489,14 +501,15 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fecd-7694-887d-862aadd8f09f",
+  "id": "01a2ad7d-d63d-7ade-b566-79f196f0d735",
   "data": {
-    "rudel_id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
-    "member_id": "01a2ad03-f60a-7646-bad0-244f7d6b983b"
+    "rudel_id": "01a2ad7d-d164-7e51-a577-7ca75ff630d3",
+    "member_id": "01a2ad7d-d15d-7052-bcb5-33b68520d4cb"
   },
   "type": "RudelMemberJoined",
-  "delivery_id": "0b7442e6-a98b-55a0-bc9f-ddf309638935",
-  "created_at": "2026-12-25T11:44:10.447307+00:00"
+  "occurred_at": "2026-12-25T13:57:14.931+00:00",
+  "delivery_id": "f825c140-9bc2-5512-b9b8-1ab23c1ad63f",
+  "created_at": "2026-12-25T13:57:15.344198+00:00"
 }
 ```
 
@@ -504,14 +517,15 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-fedb-74d3-80e1-f8f4303be0d4",
+  "id": "01a2ad7d-d64d-7839-9fe6-31d033bb6feb",
   "data": {
-    "rudel_id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
-    "member_id": "01a2ad03-f60a-7646-bad0-244f7d6b983b"
+    "rudel_id": "01a2ad7d-d164-7e51-a577-7ca75ff630d3",
+    "member_id": "01a2ad7d-d15d-7052-bcb5-33b68520d4cb"
   },
   "type": "RudelMemberLeft",
-  "delivery_id": "e458f7fb-4f6e-540e-a518-65641aebb5b2",
-  "created_at": "2026-12-25T11:44:10.472274+00:00"
+  "occurred_at": "2026-12-25T13:57:14.950+00:00",
+  "delivery_id": "f1a0493b-197b-551f-8366-22211074bc3a",
+  "created_at": "2026-12-25T13:57:15.355909+00:00"
 }
 ```
 
@@ -519,14 +533,15 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-feef-7248-b75e-dd47b196ef4a",
+  "id": "01a2ad7d-d65f-7d5b-9c58-817894b43c0f",
   "data": {
-    "rudel_id": "01a2ad03-f61e-7e60-be1d-3c82dde8d744",
-    "member_id": "01a2ad03-f60a-7646-bad0-244f7d6b983b"
+    "rudel_id": "01a2ad7d-d164-7e51-a577-7ca75ff630d3",
+    "member_id": "01a2ad7d-d15d-7052-bcb5-33b68520d4cb"
   },
   "type": "RudelMemberAdded",
-  "delivery_id": "28b3bc12-25a2-553c-ada0-07e5a3ef6947",
-  "created_at": "2026-12-25T11:44:10.491979+00:00"
+  "occurred_at": "2026-12-25T13:57:14.967+00:00",
+  "delivery_id": "76accc3b-a45b-5a54-a13b-9cc6dbd061a0",
+  "created_at": "2026-12-25T13:57:15.365542+00:00"
 }
 ```
 
@@ -534,20 +549,21 @@ Der Dienst eines Plugins bekommt weitere Ereignisse und statt `member_id` eine e
 
 ```json
 {
-  "id": "01a2ad03-ff18-7523-8f5e-5826cc27b69f",
+  "id": "01a2ad7d-d67a-73f7-8dcc-1dc5b439db17",
   "data": {
     "key": "heute",
     "type": "ui.card",
     "action": "kommt",
     "owner_id": null,
-    "member_id": "01a2ad03-f5f9-7ff9-a708-1906fb10859f",
+    "member_id": "01a2ad7d-d156-7eef-bb38-f1f69b541261",
     "namespace": "hallenplan",
     "record_id": "c279f931-8efa-5de5-9dfc-a10e054305a0",
     "owner_type": "club"
   },
   "type": "ExtensionAction",
-  "delivery_id": "853b372c-ff08-584d-824c-4b9e18a8de34",
-  "created_at": "2026-12-25T11:44:10.510618+00:00"
+  "occurred_at": "2026-12-25T13:57:14.998+00:00",
+  "delivery_id": "e54272e0-c0d2-56e2-877d-ea0ae49b17da",
+  "created_at": "2026-12-25T13:57:15.372526+00:00"
 }
 ```
 

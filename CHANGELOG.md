@@ -47,6 +47,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Integrations-API, Fehler:** Passt eine Anfrage oder ein Baustein nicht, kommt immer ein Fehler mit `code`, einem Satz in `detail` und den Stellen in `issues`. Bisher stand in `detail` eine Liste ohne `code`; Programme, die sie auswerten, brauchen eine Anpassung.
 - **Integrations-API, Erweiterungsdaten:** `GET /ext/{namespace}` sagt mit `next_cursor`, wenn Einträge fehlen, und blättert mit `cursor` weiter.
 - **Zugriff für Programme und MCP:** `confirm_until` trägt wie alle anderen Zeiten den Abstand von Europe/Berlin.
+- **Webhooks und Plugins:** Jede Meldung nennt mit `occurred_at`, wann das Ereignis geschehen ist, und das Plugin-Token mit `iat`, wann es
+  ausgestellt wurde. Dienste, die `iat` prüfen (z. B. mit PyJWT), sollten ein paar Sekunden Abweichung der Uhren zulassen.
 
 ### Sicherheit
 - **Beispiel `hallenbelegung.py`:** Der Empfänger für Knopfdrücke startet nur mit Geheimnis, begrenzt Größe und Wartezeit und erkennt

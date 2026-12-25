@@ -157,6 +157,8 @@ Die Seite holt mit [`identity.token`](bruecke.md#identitytoken) ein Token und sc
 |---|---|---|
 | `sub` | Kennung der Person | – |
 | `ver` | Version des Plugins | – |
+| `iat` | Ausgestellt, Unix-Zeit mit Millisekunden, z. B. `1792054800.123` | – |
+| `exp` | Gültig bis, Unix-Zeit in ganzen Sekunden, fünf Minuten nach `iat` | – |
 | `name` | Anzeigename | `identity:name` |
 | `roles` | Rollen im Plugin, auch `club_admin` | `identity:roles` |
 | `groups` | IDs der nicht privaten Gruppen | `identity:roles` |
@@ -174,12 +176,14 @@ KEYS = jwt.PyJWKClient(f"{CLUB}/api/v1/auth/jwks.json")
 
 def person(token: str) -> dict:
     key = KEYS.get_signing_key_from_jwt(token).key
-    return jwt.decode(token, key, algorithms=["EdDSA"], audience="plugin:beispiel", issuer=CLUB)
+    return jwt.decode(token, key, algorithms=["EdDSA"], audience="plugin:beispiel", issuer=CLUB, leeway=10)
 ```
+
+`leeway` gleicht ungenaue Uhren aus: PyJWT lehnt sonst ein Token ab, dessen `iat` nach der Uhr deines Dienstes in der Zukunft liegt. Bei `jose` für JavaScript heißt es `clockTolerance` und ist nötig, wenn du `maxTokenAge` verwendest.
 
 Ohne fremde Pakete geht es mit [`clubforge_api.py`](../../../plugins/vorlagen/dienst/clubforge_api.py) aus der Vorlage.
 
-**Zugang ohne Person:** Das Token aus [`access.token`](bruecke.md#accesstoken) prüfst du genauso, aber mit `aud` = `plugin-anonym:<id>`. Es enthält nur `aud` und `exp`, also kein `iss` und kein `sub`. Weil alle dasselbe
+**Zugang ohne Person:** Das Token aus [`access.token`](bruecke.md#accesstoken) prüfst du genauso, aber mit `aud` = `plugin-anonym:<id>`. Es enthält nur `aud` und `exp`, also kein `iss`, kein `sub` und kein `iat`. Weil alle dasselbe
 bekommen, kannst du damit niemanden zählen oder sperren.
 
 Der Dienst muss Anfragen aus dem Rahmen erlauben: auf `OPTIONS` antworten und `Access-Control-Allow-Origin: *` sowie `Access-Control-Allow-Headers: Authorization, Content-Type` setzen.

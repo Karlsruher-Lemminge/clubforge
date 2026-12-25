@@ -25,11 +25,12 @@ def audience(slug: str) -> str:
 def issue(conn: Connection, u: PluginUser) -> tuple[str, datetime]:
     """Token für die Person, im Kontext der Person. Fehlt eine Zustimmung: `403 consent_required` mit `missing`."""
     p, m = u.plugin, u.member_id
+    now = time.time_ns() // 1_000_000  # vor der Prüfung: Ein Widerruf danach darf nicht älter aussehen als das Token
     if missing := consent.missing(conn, p, m):
         raise Problem(403, "consent_required", "Dafür fehlt noch deine Zustimmung", missing=missing)
-    exp = int(time.time()) + TTL_S
+    exp = now // 1000 + TTL_S
     claims: dict = {"iss": settings.public_url, "aud": audience(p.slug), "sub": str(registry.subject(conn, p.id, m)),
-                    "exp": exp, "ver": p.version}
+                    "iat": now / 1000, "exp": exp, "ver": p.version}
     if "identity:name" in p.scopes:
         claims["name"] = conn.execute(text("SELECT display_name FROM member WHERE id = :m"), {"m": m}).scalar_one()
     if "identity:roles" in p.scopes:

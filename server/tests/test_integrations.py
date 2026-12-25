@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from clubforge import netguard, webhooks
+from clubforge import netguard, webhooks, worker
 from clubforge.ids import stable, uuid7
 from clubforge.integrations import MAX_PER_OWNER, new_token, record_id, token_hash
 
@@ -549,7 +549,7 @@ def subscription(owner, client, receiver, status: int, types: list[str], scopes:
 
 def fake_event(type_: str, aggregate_id: UUID, payload: dict) -> SimpleNamespace:
     return SimpleNamespace(id=uuid7(), type=type_, aggregate_type="x", aggregate_id=aggregate_id, actor_id=None,
-                           payload=payload)
+                           payload=payload, occurred_at=datetime.now(UTC))
 
 
 def stored_event(owner, type_: str, aggregate_id: UUID, payload: dict) -> SimpleNamespace:
@@ -557,9 +557,9 @@ def stored_event(owner, type_: str, aggregate_id: UUID, payload: dict) -> Simple
     Der laufende Worker hält es für längst verarbeitet."""
     ev = fake_event(type_, aggregate_id, payload)
     with owner.begin() as c:
-        c.execute(text("""INSERT INTO domain_event (id, txid, type, aggregate_type, aggregate_id, payload)
-                          VALUES (:i, '0'::xid8, :t, 'x', :a, CAST(:p AS jsonb))"""),
-                  {"i": ev.id, "t": type_, "a": aggregate_id, "p": json.dumps(payload)})
+        c.execute(text("""INSERT INTO domain_event (id, txid, type, aggregate_type, aggregate_id, payload, occurred_at)
+                          VALUES (:i, '0'::xid8, :t, 'x', :a, CAST(:p AS jsonb), :o)"""),
+                  {"i": ev.id, "t": type_, "a": aggregate_id, "p": json.dumps(payload), "o": ev.occurred_at})
     return ev
 
 
@@ -671,6 +671,44 @@ def test_retry_backoff_redirect_and_disable(client, owner, receiver):
     assert any(x["id"] == str(d2.id) and x["last_error"] == "Weiterleitung nicht erlaubt" for x in log)
 
 
+def test_occurred_at_survives_delay_and_retry(client, owner, receiver):
+    """`occurred_at` nennt das Ereignis, `created_at` die Zustellung, auch wenn der Worker Stunden später dran ist"""
+    _, sid, _ = subscription(owner, client, receiver, 500, ["EventDeleted"], ["events:read"])
+    with owner.connect() as c:
+        event = c.execute(text("SELECT id FROM event WHERE visibility = 'club' LIMIT 1")).scalar()
+    ev = fake_event("EventDeleted", event, {})
+    ev.occurred_at = datetime(2026, 10, 15, 9, 0, 0, 123987, tzinfo=UTC)
+    enqueue(owner, ev)
+    (d,) = deliveries(owner, sid)
+    for i in range(2):
+        assert go(receiver, d.id, now=LATER + timedelta(days=i)) == 1
+    first, second = (json.loads(g[2]) for g in receiver.got if json.loads(g[2])["delivery_id"] == str(d.id))
+    assert first == second and first["occurred_at"] == "2026-10-15T09:00:00.123+00:00"
+    assert datetime.fromisoformat(first["created_at"]) == d.created_at
+
+
+def test_worker_hands_occurred_at_to_the_consumer(owner):
+    seen = []
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM event_consumer_offset WHERE consumer = 'pytest_occurred'"))
+    try:
+        worker._dispatch("pytest_occurred", lambda c, e: None)  # Startwert „ab jetzt“
+        with owner.begin() as c:
+            i, at = c.execute(text("""INSERT INTO domain_event (id, type, aggregate_type, aggregate_id, payload)
+                                      VALUES (:i, 'PytestOccurred', 'x', :i, '{}') RETURNING id, occurred_at"""),
+                              {"i": uuid7()}).one()
+        for _ in range(50):
+            worker._dispatch("pytest_occurred", lambda c, e: seen.append(e))
+            if any(e.id == i for e in seen):
+                break
+            time.sleep(0.2)
+        assert [e.occurred_at for e in seen if e.id == i] == [at]
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM event_consumer_offset WHERE consumer = 'pytest_occurred'"))
+            c.execute(text("DELETE FROM domain_event WHERE type = 'PytestOccurred'"))
+
+
 def test_rudel_restricted_account_gets_only_its_events(client, owner, receiver):
     schwimmen = stable("rudel", "schwimmen")
     _, sid, _ = subscription(owner, client, receiver, 200, ["EventCreated", "RudelMemberJoined"], ["events:read",
@@ -727,7 +765,8 @@ def test_ext_action_reaches_only_the_owning_account(client, owner, receiver):
     _, sid, secret = subscription(owner, client, receiver, 200, ["ExtensionAction"], [], account_id=aid)
     _, other_sid, _ = subscription(owner, client, receiver, 200, ["ExtensionAction"], [])
     with owner.connect() as c:
-        ev = c.execute(text("""SELECT id, type, aggregate_type, aggregate_id, actor_id, payload FROM domain_event
+        ev = c.execute(text("""SELECT id, type, aggregate_type, aggregate_id, actor_id, payload, occurred_at
+                             FROM domain_event
                                WHERE type = 'ExtensionAction' AND aggregate_id = :r ORDER BY seq DESC LIMIT 1"""),
                        {"r": rec}).one()
     assert ev.payload["member_id"] == str(MIA) and ev.payload["account_id"] == str(aid)

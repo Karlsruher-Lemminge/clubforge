@@ -375,7 +375,8 @@ def test_webhook_payloads(rec, club, owner, client, service, receiver):
     _, sid, _ = integration.subscription(owner, client, receiver, 200, sorted(webhooks.CATALOG), [], account_id=aid)
     update(owner, "UPDATE webhook_subscription SET secret_enc = :s WHERE id = :i", s=webhooks.encrypt(SECRET), i=sid)
     for name, label, type_, aggregate in wanted:
-        ev = q(owner, """SELECT id, type, aggregate_type, aggregate_id, actor_id, payload FROM domain_event
+        ev = q(owner, """SELECT id, type, aggregate_type, aggregate_id, actor_id, payload, occurred_at
+                         FROM domain_event
                          WHERE type = :t AND aggregate_id = :a ORDER BY seq LIMIT 1""", t=type_, a=aggregate)[0]
         integration.enqueue(owner, ev)
         row = next(d for d in integration.deliveries(owner, sid) if d.event_id == ev.id)

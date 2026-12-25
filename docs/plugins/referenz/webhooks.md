@@ -17,10 +17,13 @@ clubforge meldet deinem [Dienst](dienst.md), wenn etwas geschieht. Dazu schickt 
     "event_id": "01990000-0000-7000-8000-000000000003",
     "counts": { "going": 12, "maybe": 2, "waitlist": 0, "guests": 1 }
   },
+  "occurred_at": "2026-10-15T09:00:00.123+00:00",
   "delivery_id": "01990000-0000-7000-8000-000000000004",
-  "created_at": "2026-10-15T09:00:00+00:00"
+  "created_at": "2026-10-15T09:00:00.345678+00:00"
 }
 ```
+
+`occurred_at` ist der Zeitpunkt des Ereignisses, `created_at` der, an dem clubforge die Zustellung angelegt hat. Beide bleiben bei einer Wiederholung gleich.
 
 `data` enthält nur IDs und Zustände. Einzelheiten holst du über die [REST-API](dienst.md).
 
