@@ -275,7 +275,17 @@ def itx(i: Integration) -> Iterator[Connection]:
 
 # ---------------------------------------------------------------- Integrations-API
 
+# Statt des Formats von FastAPI, das hier nie ankommt (`_invalid_input`)
+_TEXT = {"type": "string"}
+_INVALID = {"description": "Eingabe ungültig; `issues` nennt, wo möglich, die Stellen", "content": {
+    "application/problem+json": {"schema": {
+        "title": "Problem", "type": "object", "required": ["type", "title", "status", "code", "detail"],
+        "properties": {
+            "type": _TEXT, "title": _TEXT, "status": {"type": "integer"}, "code": _TEXT, "detail": _TEXT,
+            "issues": {"type": "array", "items": {"type": "object", "required": ["path", "message"],
+                                                  "properties": {"path": _TEXT, "message": _TEXT}}}}}}}}
 api = FastAPI(title="Clubforge Integrations-API", version="1", docs_url="/docs", openapi_url="/openapi.json",
+              responses={422: _INVALID},
               description="Schnittstelle für Integrationen von außen (SPEC-plattform § 4.4). Siehe "
                           "docs/api/integration.md.", dependencies=[Depends(require_module)])
 api.add_exception_handler(Problem, problem_handler)

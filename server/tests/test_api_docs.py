@@ -256,6 +256,17 @@ def test_receivers_hang_up_on_silence(name, handler, _, monkeypatch, tmp_path):
         server.server_close()
 
 
+def test_openapi_describes_the_real_errors():
+    api = integrations.api.openapi()
+    assert "HTTPValidationError" not in json.dumps(api)
+    shown = RECORDED["integration"]["PUT /ext/{namespace}/{type}/{key}#form"]["response"]
+    for path, methods in api["paths"].items():
+        for method, op in methods.items():
+            schema = op["responses"]["422"]["content"]["application/problem+json"]["schema"]
+            assert schema["properties"].keys() == shown.keys(), (method, path)
+            assert schema["properties"]["issues"]["items"]["properties"].keys() == shown["issues"][0].keys()
+
+
 def test_no_credentials_and_only_example_hosts():
     files = [p for d in ("api", "mcp") for p in (DOCS / d).rglob("*") if p.is_file()]
     for p in files:
