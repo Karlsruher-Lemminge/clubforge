@@ -1,6 +1,21 @@
 {
+  "days": {
+    "today": "Heute",
+    "tomorrow": "Morgen, {weekday}",
+    "week": "Diese Woche",
+    "nextWeek": "Nächste Woche",
+    "later": "Später",
+    "nobody": "noch niemand dabei",
+    "since": "seit {day}",
+    "until": "bis {day}",
+    "more": {
+      "one": "{count} weiterer im Kalender",
+      "other": "{count} weitere im Kalender"
+    },
+    "answerFor": "Deine Antwort: {title}",
+    "fullWait": "Alle Plätze belegt, Warteliste möglich"
+  },
   "answers": {
-    "title": "Antworten",
     "all": "Alle offenen",
     "going": "Dabei",
     "declined": "Nicht dabei",
@@ -15,10 +30,6 @@
     "until": "Anmeldung bis {day}, {time}",
     "full": "Alle Plätze belegt",
     "saidWaitlist": "Du kommst auf die Warteliste"
-  },
-  "cancelled": {
-    "label": "Abgesagt",
-    "text": "{title}, {when}"
   },
   "news": {
     "title": "Neu im Verein",
@@ -49,9 +60,6 @@
     "members": "Alle {members} mit Suche",
     "news": "Neuigkeiten",
     "newsHint": "Lesen und schreiben"
-  },
-  "next": {
-    "title": "Als Nächstes"
   },
   "hello": "Hallo {name}"
 }

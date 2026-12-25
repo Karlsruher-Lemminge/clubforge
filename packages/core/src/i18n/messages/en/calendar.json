@@ -183,6 +183,14 @@
     "unread": {
       "one": "1 unread message",
       "other": "{count} unread messages"
+    },
+    "headToday": "Today",
+    "headTomorrow": "Tomorrow",
+    "answerIs": "Your reply:",
+    "changeUntil": "can be changed until {day}, {time}",
+    "namesMore": {
+      "one": "{names} and {count} other",
+      "other": "{names} and {count} others"
     }
   },
   "ofCapacity": " of {capacity}",

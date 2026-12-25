@@ -98,6 +98,33 @@ test('Heute: zusagen in der Zeile, „Rückgängig“ hinterlässt nichts auf de
     await expect(row).toHaveCount(0, { timeout: 20_000 });
     await expect.poll(() => status(f), { timeout: 30_000 }).toEqual(['going']);
     await expect(page.getByTestId('home-next')).toContainText(f.title);
+    await expect(page.getByTestId(`home-occ-${f.occ}`)).toContainText('Dabei');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Heute: ein Tag der Reihe nach, das große Antwortfeld nur beim nächsten offenen Termin', async ({ browser }) => {
+  const [first, second, third] = [await makeEvent(60), await makeEvent(75), await makeEvent(90)];
+  const mia = await memberId(PERSONAS.mia);
+  await ownerSql(`INSERT INTO commitment (id, occurrence_id, member_id, status, set_by) VALUES (gen_random_uuid(), $1, $2, 'going', $2)`, [first.occ, mia]);
+  const { ctx, page } = await openApp(browser, 'mia');
+  try {
+    await gotoHome(page);
+    const top = async (f: Fixture) => (await page.getByTestId(`home-occ-${f.occ}`).boundingBox())!.y;
+    await expect(page.getByTestId(`home-occ-${first.occ}`)).toContainText('Dabei', { timeout: 60_000 });
+    await expect(page.getByTestId(`answer-${third.occ}`)).toBeVisible();
+    expect(await top(first)).toBeLessThan(await top(second));
+    expect(await top(second)).toBeLessThan(await top(third));
+    // Groß ist das Feld mit Wörtern, die kleinen tragen nur Haken und Kreuz
+    await expect(page.locator('[data-testid^="answer-"][data-testid$="-going"]', { hasText: 'Dabei' })).toHaveCount(1);
+    await expect(page.getByTestId(`answer-${third.occ}-going`)).toHaveText('');
+    await expect(page.getByTestId(`answer-${third.occ}-going`)).toHaveAccessibleName(new RegExp(third.title));
+
+    // Abgesagt: bleibt an seiner Stelle stehen und sagt es
+    await ownerSql('UPDATE occurrence SET cancelled_at = now() WHERE id = $1', [first.occ]);
+    await expect(page.getByTestId(`home-cancelled-${first.occ}`)).toHaveText('Abgesagt', { timeout: 30_000 });
+    await expect(page.getByTestId('home-next')).not.toContainText(first.title);
   } finally {
     await ctx.close();
   }
@@ -619,7 +646,7 @@ test('Heute: der Hinweis zur neuen Aufteilung bleibt weggeklickt, auch auf einem
     await first.ctx.close();
     const second = await openApp(browser, 'mia');
     await gotoHome(second.page);
-    await expect(second.page.getByTestId('news-home').or(second.page.getByTestId('home-next')).or(second.page.getByTestId('home-answers')).first()).toBeVisible();
+    await expect(second.page.getByTestId('news-home').or(second.page.getByTestId('home-next')).or(second.page.getByTestId('home-days')).first()).toBeVisible();
     await expect(second.page.getByTestId('home-nav-hint')).toHaveCount(0);
     await second.ctx.close();
   } finally {
@@ -643,6 +670,16 @@ test('Neu im Verein: Neuigkeit einer blockierten Person zugeklappt, „Wichtig�
     await expect(page.getByTestId(`news-${rows[1].id}`)).toContainText(`E2E wichtig ${stamp}`, { timeout: 60_000 });
     await expect(page.getByTestId(`news-${rows[0].id}`)).toHaveText('Neuigkeit einer blockierten Person');
     await expect(page.getByTestId('home')).not.toContainText(`E2E still ${stamp}`);
+
+    // Gelesen (hier erst auf „anzeigen“, Tom ist blockiert): steht nicht mehr oben, sondern unter „Neu im Verein“
+    await expect(page.getByTestId('news-home').getByTestId(`news-${rows[1].id}`)).toHaveCount(0);
+    await page.getByTestId(`news-${rows[1].id}`).click();
+    await expect(page.getByTestId('news-detail')).toBeVisible();
+    await ownerSql('DELETE FROM member_block WHERE member_id = $1 AND blocked_member_id = $2', [mia, tom]);
+    await expect(page.getByTestId('news-detail')).toContainText('Fiktiver Text', { timeout: 30_000 });
+    await gotoHome(page);
+    await expect(page.getByTestId('news-home').getByTestId(`news-${rows[1].id}`)).toBeVisible();
+    await expect(page.getByTestId('news-lead-dismiss')).toHaveCount(0);
   } finally {
     await ctx.close();
     await ownerSql('DELETE FROM member_block WHERE member_id = $1 AND blocked_member_id = $2', [mia, tom]);

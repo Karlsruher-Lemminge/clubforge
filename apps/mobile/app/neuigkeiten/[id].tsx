@@ -1,7 +1,8 @@
 /** Eine Neuigkeit (F-NEWS-02): Text, Reaktionen, Kommentare (als Unterhaltung), für die verfassende Person Bearbeiten und Löschen. */
-import { dateLocale, fmtDay, fmtTime, markdownToPlain, newsChatId } from '@clubforge/core';
+import { dateLocale, dismissBanner, fmtDay, fmtTime, markdownToPlain, newsChatId } from '@clubforge/core';
+import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useOwnerAttachments } from '../../src/attachments';
@@ -15,6 +16,7 @@ import { FAMILY, FS } from '../../src/ui/fonts';
 import { ChevronRight, Flag, MessageCircle, Pencil } from '../../src/ui/icons';
 import { Avatar, Button, DetailScreen, EmptyState, Loading, NavyHeader, Screen, StatusPill, Tag, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
+import { newsHintKey } from '../../src/ui/home/news';
 import { BlockedNews, NewsReactions } from '../../src/ui/news';
 import { ReportDialog } from '../../src/ui/report';
 import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
@@ -43,6 +45,12 @@ export default function NewsDetail() {
   const [reporting, setReporting] = useState(false);
   const reported = useReportedTargets('news_post').has(id);
   const loc = dateLocale(locale);
+  // Gelesen: „Wichtig“ steht auf „Heute“ dann nicht mehr oben, sondern unter „Neu im Verein“
+  const db = usePowerSync();
+  const read = !!post?.important && !!post.published && (!post.blocked || revealed);
+  useEffect(() => {
+    if (read) void dismissBanner(db, newsHintKey(id));
+  }, [db, id, read]);
 
   if (!post)
     return (

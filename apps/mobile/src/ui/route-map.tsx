@@ -3,7 +3,7 @@
  * Höhenprofil, Vollbild; Ort mit Marker und „Route planen“ (Kartenapp des Systems, nichts eingebettet). Ohne Kacheln,
  * ohne Verbindung oder bei einem Fehler der Karte: Linie ohne Hintergrund wie bisher.
  */
-import { boundsOf, type LonLat, lineCumulative, parseLine, parseProfile, positionAtDistance, projectLine, routePlanUrl } from '@clubforge/core';
+import { boundsOf, boundsWithPlace, type LonLat, lineCumulative, parseLine, parseProfile, positionAtDistance, projectLine, routePlanUrl } from '@clubforge/core';
 import { useMemo, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,8 +11,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useI18n } from '../i18n';
 import { useMaps } from '../maps';
-import { FS } from './fonts';
-import { MapPin, Maximize, X } from './icons';
+import { Maximize, X } from './icons';
 import { Button, Text } from './kit';
 import { MapCanvas } from './map-canvas';
 import { focusRing, RADIUS, useTheme } from './theme';
@@ -98,12 +97,14 @@ export interface RouteMapProps {
   cursorM: number | null;
   /** Höhe der Karte (Standard 220) */
   height?: number;
+  /** Treffpunkt des Termins; liegt er in der Nähe, zeigt ihn dieselbe Karte (`boundsWithPlace`). */
+  place?: LonLat | null;
   /** Ohne eigene Rundung, wenn die Karte oben in einer Fläche sitzt, die schon rundet (Termin-Detail). */
   bare?: boolean;
 }
 
 /** Strecke auf der Grundkarte; ohne Karte die Linie ohne Hintergrund. */
-export function RouteMap({ line: raw, profile, trimmed, title, cursorM, height = MAP_H, bare }: RouteMapProps) {
+export function RouteMap({ line: raw, profile, trimmed, title, cursorM, height = MAP_H, bare, place }: RouteMapProps) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const maps = useMaps();
@@ -116,12 +117,15 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM, height =
     const p = parseProfile(profile);
     return p.length >= 2 ? p[p.length - 1][0] - p[0][0] : 0;
   }, [profile]);
-  const bounds = boundsOf(line);
+  const shared = place ? boundsWithPlace(line, place) : null;
+  const bounds = shared ?? boundsOf(line);
   const label = tr('maps.routeOf', { title });
   if (!maps || failed || !bounds) return <RouteLine line={raw} label={label} markers={!trimmed} height={Math.min(LINE_H, height)} />;
 
   const cursor = cursorM === null ? null : positionAtDistance(line, cum, cursorM, totalM);
   const points = trimmed || line.length < 2 ? [] : [{ at: line[line.length - 1], color: t.signal }, { at: line[0], color: t.going }];
+  // Treffpunkt zuletzt und in Textfarbe: oft liegt er genau auf dem Start
+  if (shared && place) points.push({ at: place, color: t.text });
   const canvas = (interactive: boolean) => (
     <MapCanvas
       maps={maps}
@@ -164,25 +168,13 @@ const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'an
 /** Ort: Zoomstufe der kleinen Karte (15 zeigte nur das Gebäude, ohne Straßen zur Orientierung). */
 const PLACE_ZOOM = 13.5;
 
-/**
- * Ort mit Koordinaten (Vereinsort, Treffpunkt): kleine Karte mit Marker und „Route planen“. Mit `label` (Termin-Detail,
- * Entwurf „Startblock“) steht darüber die Zeile mit Pin, Ort und „Route planen“ als Link, sonst der Knopf unter der Karte.
- */
-export function PlaceMap({
-  name,
-  lat,
-  lon,
-  testID = 'place-map',
-  label,
-  address,
-}: {
-  name: string;
-  lat: number;
-  lon: number;
-  testID?: string;
-  label?: string;
-  address?: string | null;
-}) {
+/** „Route planen“ in der Kartenapp des Systems. */
+export function planRoute(name: string, lat: number, lon: number): void {
+  void Linking.openURL(routePlanUrl(platform, lat, lon, name, platform === 'web' && typeof navigator !== 'undefined' ? navigator.userAgent : ''));
+}
+
+/** Ort mit Koordinaten (Vereinsort, Treffpunkt): kleine Karte mit Marker, darunter „Route planen“ (`plan`). */
+export function PlaceMap({ name, lat, lon, testID = 'place-map', plan = true }: { name: string; lat: number; lon: number; testID?: string; plan?: boolean }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const maps = useMaps();
@@ -190,20 +182,10 @@ export function PlaceMap({
   const [failed, setFailed] = useState(false);
   const [full, setFull] = useState(false);
   const at: LonLat = [lon, lat];
-  const url = routePlanUrl(platform, lat, lon, name, platform === 'web' && typeof navigator !== 'undefined' ? navigator.userAgent : '');
-  const plan = () => void Linking.openURL(url);
+  // Ohne Kacheln bleibt sonst eine leere Lücke
+  if (!plan && (!maps || failed)) return null;
   return (
     <View testID={testID} style={{ gap: 8 }}>
-      {label ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <MapPin size={18} color={t.muted} strokeWidth={2} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: FS.md, color: t.text }}>{label}</Text>
-            {address ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{address}</Text> : null}
-          </View>
-          <Button testID="place-route" kind="ghost" label={tr('maps.plan')} onPress={plan} />
-        </View>
-      ) : null}
       {maps && !failed ? (
         <View style={{ borderRadius: RADIUS, overflow: 'hidden', backgroundColor: t.surface2 }}>
           {/* Klein mit Umgebung (Ortsteil, Straßen ringsum); zum Zoomen und Verschieben als Vollbild wie die Strecke */}
@@ -246,11 +228,11 @@ export function PlaceMap({
           </Modal>
         </View>
       ) : null}
-      {label ? null : (
+      {plan ? (
         <View style={{ flexDirection: 'row' }}>
-          <Button testID="place-route" kind="secondary" label={tr('maps.plan')} onPress={plan} />
+          <Button testID="place-route" kind="secondary" label={tr('maps.plan')} onPress={() => planRoute(name, lat, lon)} />
         </View>
-      )}
+      ) : null}
     </View>
   );
 }

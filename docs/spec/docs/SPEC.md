@@ -666,18 +666,20 @@ Stand 2026-12-22. Die Seite heißt „Heute“ und
 beantwortet: Was steht als Nächstes an, und wo fehlt meine Antwort? Leere Abschnitte erscheinen nicht; alles kommt aus der
 lokalen Datenbank.
 
-- AK1: **Hinweise** ganz oben: Verhaltensregeln, abgesagte Termine mit meiner Zusage in den nächsten 48 Stunden, eine wichtige
-  Neuigkeit (14 Tage, ausblendbar) und einmalig, wo Kalender, Gruppen und Mitglieder stehen.
-- AK2: **Als Nächstes**: der nächste Termin mit meiner Zusage „Dabei“, darunter weitere Zusagen am selben Tag.
-- AK3: **Antworten**: höchstens drei Termine der nächsten 14 Tage ohne meine Antwort, bei denen ich vermutlich gemeint bin:
+- AK1: **Hinweise** ganz oben: Verhaltensregeln, eine wichtige Neuigkeit (14 Tage, bis sie auf diesem
+  Gerät gelesen oder ausgeblendet ist, danach als Zeile unter „Neu im Verein“) und einmalig, wo Kalender, Gruppen und Mitglieder stehen.
+- AK2: **Tage**: Heute, Morgen, diese und nächste Woche der Reihe nach, zugesagte und offene Termine gemeinsam, höchstens acht;
+  eigene von heute und morgen fallen nie weg. Nur der nächste Termin trägt die große Uhrzeit, nur der nächste offene das
+  große Antwortfeld. Abgesagte Termine mit meiner Zusage bleiben durchgestrichen an ihrer Stelle.
+- AK3: **Offene Antworten**: Termine der nächsten 14 Tage ohne meine Antwort, bei denen ich vermutlich gemeint bin:
   Einzeltermine meiner Gruppen, Serien mit einer Zusage in den letzten acht Wochen, private Einladungen und Termine, für die ich
-  verantwortlich bin. Bald endende Anmeldungen stehen oben. Zusagen und Absagen geht in der Zeile, „Rückgängig“ acht
+  verantwortlich bin. Bald endende Anmeldungen gehen bei der Auswahl vor. Zusagen und Absagen geht in der Zeile, „Rückgängig“ acht
   Sekunden lang, auch ohne Netz. Geht die App vorher in den Hintergrund, wird die Seite verborgen oder gewechselt, gilt die
   Antwort sofort, ebenso beim Vereinswechsel und beim Abmelden. Abmelden sendet zuerst; geht das nicht, fragt die App nach,
   bevor sie Ungesendetes verwirft. Ist der Termin voll und hat eine Warteliste, heißt der Knopf „Warteliste“. „Alle offenen“ öffnet den Kalender mit dem Filter „Ohne Antwort“.
 - AK4: **Neu im Verein**: höchstens drei Neuigkeiten als Zeilen, angeheftete zuerst, sonst aus den letzten 30 Tagen.
 - AK5: **Offene Umfragen**, bei denen ich noch nicht abgestimmt habe, unter den Antworten.
-- AK6: **Apps**: höchstens drei Karten aus Integrationen, die übrigen unter „Verein“ › Apps.
+- AK6: **Apps**: höchstens drei Karten aus Integrationen, und nur solche mit Knopf oder an mich persönlich; die übrigen unter „Verein“ › Apps.
 - AK7: Am Desktop (ab 1200 px Fensterbreite) zwei Spalten unter den Hinweisen: links AK2, AK3 und AK5, rechts AK4 und AK6; der Titel grüßt mit dem
   Anzeigenamen.
 - AK8: Steht nichts an, führt ein Knopf zum Kalender, ohne eigene Gruppe zusätzlich „Gruppen entdecken“.

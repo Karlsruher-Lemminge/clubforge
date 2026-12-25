@@ -68,7 +68,8 @@ test('Karte am Termin: Strecke mit Grundkarte, Höhenprofil koppelt, Ort mit „
   const place = tom.page.getByTestId('occurrence-place');
   await expect(place).toBeVisible();
   await expect(place.getByTestId('place-route')).toBeVisible();
-  await expect(place.locator('canvas')).toHaveCount(maps ? 1 : 0, { timeout: 30_000 });
+  const placeMap = tom.page.getByTestId('occurrence-map');
+  await expect(placeMap.locator('canvas')).toHaveCount(maps ? 1 : 0, { timeout: 30_000 });
 
   // Strecke hochladen (ohne Zeitstempel: kein Hinweis)
   // Pfad aus dem Manifest: maps.sh legt basemap-<Build>.pmtiles ab, ältere Installationen haben basemap.pmtiles
@@ -79,6 +80,9 @@ test('Karte am Termin: Strecke mit Grundkarte, Höhenprofil koppelt, Ort mit „
   await (await gpxChooser).setFiles({ name: 'Kartenrunde.gpx', mimeType: 'application/gpx+xml', buffer: gpx() });
   const route = tom.page.getByTestId('route-view');
   await expect(route.getByTestId('route-name-text')).toHaveText('E2E Kartenrunde', { timeout: 60_000 });
+
+  // Treffpunkt und Strecke stehen in einer Karte
+  await expect(placeMap).toHaveCount(0);
 
   if (maps) {
     // Grundkarte vom eigenen Server (Range-Requests), Namensnennung sichtbar (ODbL)

@@ -221,7 +221,7 @@ Verein selbst; ihre Dateien liegen nur auf dessen Server, nie im Repo oder im ge
 - AK8: Chats: eigene Nachrichten als hell getönte Blase mit dunkler Schrift, Namen anderer in Textfarbe (Erwähnungen
   weiter im Akzent); in der Liste Art der Unterhaltung grau, Ungelesenes fett mit dunklem Zähler, Datumskästchen ohne
   Vereinsfarbe; Anhang und Umfrage im Eingabefeld ohne Rahmen.
-- AK9: „Heute“: „Als Nächstes“ und die Antworten ohne Fläche und Vereinsfarbe. Integrations-Karten sind je eine
+- AK9: „Heute“: die Tage mit zugesagten und offenen Terminen ohne Fläche und Vereinsfarbe. Integrations-Karten sind je eine
   Zeile mit Titel und dem Wichtigsten (erste Textzeile, Kennzahlen); ein Tipp klappt Inhalt und Knöpfe auf. Im Kalender
   ist der Hinweis zu den Gruppen eine leise Textzeile mit Link am Ende.
 - AK10: Woche und Monat (vor allem am Desktop): Die Woche hat keine Kästen und kein „+“ je Tag (angelegt wird über
