@@ -56,6 +56,7 @@ def keep_card_fresh() -> None:
     while True:
         card_due.clear()
         try:
+            drop_old_marks()
             write_card()
         except Exception:  # der Dienst läuft weiter, der nächste Versuch kommt
             traceback.print_exc()
@@ -68,7 +69,10 @@ def keep_card_fresh() -> None:
 
 def database() -> sqlite3.Connection:
     db = sqlite3.connect(DATABASE, timeout=10)
-    db.execute("CREATE TABLE IF NOT EXISTS zettel (person TEXT PRIMARY KEY, text TEXT NOT NULL)")
+    # `ausgestellt`: `iat` des Tokens, mit dem gespeichert wurde; `bis`: Zeitpunkt des Widerrufs. Beides von clubforge,
+    # damit es nicht darauf ankommt, wie genau die Uhr dieses Rechners geht
+    db.execute("CREATE TABLE IF NOT EXISTS zettel (person TEXT PRIMARY KEY, text TEXT NOT NULL, ausgestellt REAL)")
+    db.execute("CREATE TABLE IF NOT EXISTS widerruf (person TEXT PRIMARY KEY, bis REAL)")
     return db
 
 
@@ -78,20 +82,34 @@ def read_note(person: str) -> str:
         return row[0] if row else ""
 
 
-def write_note(person: str, text: str) -> None:
+def write_note(person: str, text: str, issued: float) -> bool:
+    """False: Das Token stammt aus der Zeit vor dem Widerruf. Es gilt noch bis zu fünf Minuten, speichert aber nichts"""
     with closing(database()) as db, db:
-        db.execute("INSERT INTO zettel VALUES (?, ?) ON CONFLICT (person) DO UPDATE SET text = excluded.text",
-                   (person, text))
+        return db.execute("""
+            INSERT INTO zettel SELECT :person, :text, :issued
+            WHERE NOT EXISTS (SELECT 1 FROM widerruf WHERE person = :person AND bis >= :issued)
+            ON CONFLICT (person) DO UPDATE SET text = excluded.text, ausgestellt = excluded.ausgestellt""",
+            {"person": person, "text": text, "issued": issued}).rowcount > 0
 
 
-def forget(person: str) -> None:
+def forget(person: str, until: float) -> None:
+    """Löscht, was bis dahin gespeichert wurde. Kommt der Hinweis verspätet, bleibt, was nach neuer Zustimmung kam."""
     with closing(database()) as db, db:
-        db.execute("DELETE FROM zettel WHERE person = ?", (person,))
+        db.execute("""INSERT INTO widerruf VALUES (?, ?)
+                      ON CONFLICT (person) DO UPDATE SET bis = max(bis, excluded.bis)""", (person, until))
+        db.execute("DELETE FROM zettel WHERE person = ? AND ausgestellt <= ?", (person, until))
+
+
+def drop_old_marks() -> None:
+    """Nach einer Stunde gilt längst kein Token von vor dem Widerruf mehr; die Kennung soll dann auch hier weg sein"""
+    with closing(database()) as db, db:
+        db.execute("DELETE FROM widerruf WHERE bis < ?", (time.time() - 3600,))
 
 
 def forget_everyone() -> None:
     with closing(database()) as db, db:
         db.execute("DELETE FROM zettel")
+        db.execute("DELETE FROM widerruf")
 
 
 # ---------------------------------------------------------------- Ereignisse von clubforge
@@ -100,12 +118,14 @@ def forget_everyone() -> None:
 def handle(event: dict) -> None:
     """Darf mehrfach dasselbe Ereignis bekommen: Alles hier lässt sich gefahrlos wiederholen."""
     kind, data = event["type"], event["data"]
+    # `occurred_at` fehlt Hinweisen, die schon vor dem Update von clubforge unterwegs waren
+    at = datetime.fromisoformat((event.get("occurred_at") or event["created_at"]).replace("Z", "+00:00")).timestamp()
     if kind == "MemberAnonymized":
-        forget(data["person"])
+        forget(data["person"], at)
     elif kind == "ConsentRevoked":
         # `actions` beendet nur, was aus Formularen und Knöpfen kam; mit `scope` ist nur ein einzelnes Recht weg
         if data["scope"] is None and data["kind"] != "actions":
-            forget(data["person"])
+            forget(data["person"], at)
     elif kind == "PluginUninstalled":
         forget_everyone()
     elif kind != "MemberDeactivated":  # ausgetreten: Gelöscht wird erst mit MemberAnonymized, 30 Tage später
@@ -146,10 +166,9 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return value if len(value) <= longest else None
 
-    def who(self) -> str | None:
+    def who(self) -> dict | None:
         scheme, _, token = self.headers.get("Authorization", "").partition(" ")
-        found = cf.person(token, SLUG) if scheme == "Bearer" else None
-        return found["sub"] if found else None
+        return cf.person(token, SLUG) if scheme == "Bearer" else None
 
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.answer(204)  # der Browser fragt vor jeder Anfrage mit Token
@@ -161,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
         elif person is None:
             self.answer(401)
         else:
-            self.answer(200, {"text": read_note(person)})
+            self.answer(200, {"text": read_note(person["sub"])})
 
     def do_PUT(self) -> None:  # noqa: N802
         raw, person = self.body(), self.who()
@@ -172,7 +191,8 @@ class Handler(BaseHTTPRequestHandler):
         text = self.text(raw, 2000)
         if text is None:
             return self.answer(422)
-        write_note(person, text)
+        if not write_note(person["sub"], text, person["iat"]):
+            return self.answer(401)
         self.answer(200, {"text": text})
 
     def do_POST(self) -> None:  # noqa: N802

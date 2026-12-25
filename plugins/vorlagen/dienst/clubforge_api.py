@@ -1,6 +1,6 @@
 """Was jeder Dienst eines clubforge-Plugins braucht, nur mit der Python-Standardbibliothek (ab 3.10):
 
-    api(…)              Schnittstelle von clubforge aufrufen (docs/integrationen.md)
+    api(…)              Schnittstelle von clubforge aufrufen (docs/api/integration.md)
     webhook_ok(…)       Kommt diese Nachricht wirklich von clubforge?
     person(…)           Wer steht hinter dem Token, das die Plugin-Seite mitschickt?
     anonymous_ok(…)     dasselbe für ein Plugin mit `"identity": "none"`: kommt aus dem Verein, ohne Person
@@ -99,9 +99,11 @@ def _claims(token: str, audience: str) -> dict | None:
 
 def person(token: str, slug: str) -> dict | None:
     """Angaben aus einem Plugin-Token (`identity.token`), None bei einem ungültigen. `sub` ist die Kennung der Person:
-    Sie gilt nur für dieses Plugin und bleibt gleich. `name`, `roles` … stehen nur mit dem passenden Recht darin."""
+    Sie gilt nur für dieses Plugin und bleibt gleich. `iat`: wann es ausgestellt wurde. `name`, `roles` … stehen nur mit
+    dem passenden Recht darin."""
     c = _claims(token, f"plugin:{slug}")
-    return c if c and c.get("iss") == URL and isinstance(c.get("sub"), str) else None
+    return c if c and c.get("iss") == URL and isinstance(c.get("sub"), str) \
+        and isinstance(c.get("iat"), (int, float)) else None
 
 
 def anonymous_ok(token: str, slug: str) -> bool:
