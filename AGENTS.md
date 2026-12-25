@@ -415,8 +415,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 
 - Vertrag (Manifest, Brücke, Endpunkte, bekannte Grenzen): `docs/superpowers/plans/2026-12-22-plugin-schnittstellen.md`. Code und
   Vertrag gemeinsam ändern. Schemas nie von Hand: `scripts/plugin-schema.sh`, die CI vergleicht beide Kopien.
-- `docs/plugins/`: Tabellen zwischen `erzeugt`-Marken, `schema/`, `sdk/` und `llms*.txt` schreibt `scripts/plugin-docs.sh` (`--check` in
-  der CI, auch Links). Was dort „noch nicht verfügbar“ heißt, beim Verdrahten in `plugins/reference.py` und im Text streichen.
+- `docs/plugins/`: Erzeugtes schreibt `scripts/plugin-docs.sh`; vor dem Commit `--check` (auch Links), für reine Doku läuft keine
+  CI. Was dort „noch nicht verfügbar“ heißt, beim Verdrahten in `plugins/reference.py` und im Text streichen.
 - Ein Plugin ist fremder Code. Seine Seite läuft im Rahmen ohne Ursprung; die Kopfzeilen stehen nur in
   `server/clubforge/plugins/headers.v1.json`. Sitzungs-Cookies liest allein `auth.session_cookie`, das fremde Rahmen ablehnt.
 - Neue Endpunkte für Seiten nehmen `CurrentPluginUser` und `plugin_tx`, nie `CurrentPrincipal`. Neue Methoden der Brücke stehen in

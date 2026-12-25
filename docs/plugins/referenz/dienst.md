@@ -114,7 +114,7 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 **Personen in Datensätzen:** Statt einer Person ohne Zustimmung steht `null`. Schickst du dieses `null` in einem [Personenfeld](sammlungen.md#schema) zurück, bleibt die Person gespeichert; leer wird das Feld, wenn du es weglässt.
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 
-Sammlungen mit `sync: true` kann der Dienst nicht lesen, eigene Datensätze darin aber ersetzen und löschen. Was der Dienst schreibt, löst keinen Webhook aus.
+Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur für die Mitglieder](sammlungen.md#sync), die den Besitzer sehen. Eigene Datensätze darin kann er ersetzen und löschen. Soll er lesen, nimm `sync: false`. Was der Dienst schreibt, löst keinen Webhook aus.
 
 ## Benachrichtigung senden
 

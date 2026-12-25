@@ -115,7 +115,7 @@ Kennung ein gewöhnlicher Text.
 
 Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer sehen. Noch zeigt sie dort kein Baustein an, deshalb lohnt es sich heute nicht. Beachte außerdem:
 
-- `read` muss genau `["viewers"]` sein, und der Dienst kann solche Sammlungen nicht lesen, nur eigene Datensätze ersetzen und löschen.
+- `read` muss genau `["viewers"]` sein, denn die Datensätze gehen an alle, die den Besitzer sehen, und an niemanden sonst. `plugin` darf dort nicht stehen: Der Dienst liest solche Sammlungen nie, eigene Datensätze kann er ersetzen und löschen. Soll er lesen, nimm `sync: false` und schreibe `plugin` in `read`.
 - Wer einen Datensatz angelegt hat, erfahren andere Mitglieder nicht (`author` ist `null`).
 - Ein Zurück auf `false` gibt es nicht.
 - Die [Grenzen](grenzwerte.md) sind enger.

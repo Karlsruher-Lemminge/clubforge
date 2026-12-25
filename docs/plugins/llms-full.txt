@@ -2,6 +2,8 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
+Diese Datei enthält alle Seiten, rund 210.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+
 ---
 
 Datei: docs/plugins/README.md
@@ -548,7 +550,7 @@ Fang mit dem Formular an, wenn du unsicher bist.
 
 ## Was du für alle Wege brauchst
 
-- **Einen Testverein**, also ein clubforge ab Fassung 0.8.0, in dem du **Vereins-Admin** bist. Noch keiner da? Den startest du mit Docker auf
+- **Einen Testverein**, also ein clubforge, in dem du **Vereins-Admin** bist, auf dem Stand dieses Repos. Noch keiner da? Den startest du mit Docker auf
   deinem Rechner, siehe [README des Projekts](../../README.md). Probiere Plugins nicht zuerst im echten Verein aus.
 - **Einen Browser.** Seiten von Plugins öffnen sich heute nur im Browser, nicht in der Handy- und Desktop-App.
 - **Dieses Repo** auf deinem Rechner und **Python 3.9** oder neuer (für den Dienst 3.10).
@@ -589,11 +591,11 @@ nicht zum Testen.
 Im Ordner dieses Repos:
 
 ```sh
-cp -R plugins/vorlagen/dienst mein-dienst
-python3 scripts/plugin.py pack mein-dienst/paket
+cp -R plugins/vorlagen/dienst ~/mein-dienst
+python3 scripts/plugin.py pack ~/mein-dienst/paket
 ```
 
-**Erwartet:** `Gepackt: …merkzettel-1.0.0.zip`. Darin ist nur `paket/`. Der Rest von `mein-dienst` läuft bei dir und wird nie hochgeladen.
+**Erwartet:** `Gepackt: …merkzettel-1.0.0.zip`, im aktuellen Ordner. Darin ist nur `paket/`. Der Rest von `mein-dienst` läuft bei dir und wird nie hochgeladen.
 
 ## 2. Hochladen und freigeben
 
@@ -609,7 +611,7 @@ du nur jetzt.
 
 ## 3. Zugang eintragen
 
-Lege `mein-dienst/dienst.env` an:
+Lege `~/mein-dienst/dienst.env` an:
 
 ```sh
 CLUBFORGE_URL=https://app.example.org
@@ -620,7 +622,7 @@ CLUBFORGE_SECRET=whsec_…
 `CLUBFORGE_URL` ist die Adresse, unter der Mitglieder clubforge öffnen, ohne Schrägstrich am Ende.
 
 ```sh
-cd mein-dienst
+cd ~/mein-dienst
 chmod 600 dienst.env
 ```
 
@@ -714,10 +716,10 @@ Du baust eine Rückmeldung zum Sommerfest: Mitglieder füllen ein Formular aus, 
 Im Ordner dieses Repos:
 
 ```sh
-cp -R plugins/vorlagen/formular mein-formular
+cp -R plugins/vorlagen/formular ~/mein-formular
 ```
 
-**Erwartet:** In `mein-formular` liegen unter anderem `clubforge-plugin.json` (das Manifest) und `formular.json` (die Fragen).
+**Erwartet:** In `mein-formular` in deinem Benutzerordner liegen unter anderem `clubforge-plugin.json` (das Manifest) und `formular.json` (die Fragen).
 
 ## 2. Anpassen
 
@@ -743,10 +745,10 @@ Fehlt ein Feld im Schema, antwortet das Formular später mit `invalid_record`.
 ## 3. Packen
 
 ```sh
-python3 scripts/plugin.py pack mein-formular
+python3 scripts/plugin.py pack ~/mein-formular
 ```
 
-**Erwartet:** `Gepackt: …sommerfest-1.0.0.zip`. Fehler nennt das Werkzeug mit der Stelle im Manifest. Läuft auf deinem Rechner kein Docker, hänge
+**Erwartet:** `Gepackt: …sommerfest-1.0.0.zip`. Die Datei liegt im aktuellen Ordner. Fehler nennt das Werkzeug mit der Stelle im Manifest. Läuft auf deinem Rechner kein Docker, hänge
 `--quick` an; dann prüft erst clubforge beim Hochladen alles.
 
 ## 4. Hochladen
@@ -814,7 +816,7 @@ brauchst du nicht.
 Im Ordner dieses Repos:
 
 ```sh
-cp -R plugins/vorlagen/web-app mein-brett
+cp -R plugins/vorlagen/web-app ~/mein-brett
 ```
 
 | Datei | Inhalt |
@@ -848,10 +850,10 @@ Drei Regeln, die viel Sucherei sparen:
 ## 3. Packen
 
 ```sh
-python3 scripts/plugin.py pack mein-brett
+python3 scripts/plugin.py pack ~/mein-brett
 ```
 
-**Erwartet:** `Gepackt: …schwarzes-brett-1.0.0.zip`. Ohne Docker auf deinem Rechner hänge `--quick` an.
+**Erwartet:** `Gepackt: …schwarzes-brett-1.0.0.zip`. Die Datei liegt im aktuellen Ordner. Ohne Docker auf deinem Rechner hänge `--quick` an.
 
 ## 4. Hochladen und freigeben
 
@@ -878,7 +880,7 @@ So führst du Mitglieder zur Seite: **Verwaltung › Info-Seiten und Links › L
 
 ## 6. Etwas ändern und neu hochladen
 
-1. Ändere in `mein-brett/index.html` die Überschrift „Neuer Eintrag“ in „Was möchtest du anbieten?“.
+1. Ändere in `~/mein-brett/index.html` die Überschrift „Neuer Eintrag“ in „Was möchtest du anbieten?“.
 2. Setze im Manifest `"version": "1.0.1"`.
 3. Packen und hochladen wie oben.
 
@@ -908,9 +910,9 @@ hier prüft ein Test gegen einen laufenden Server; die Seiten laufen dabei in ei
 Dateien aus dem Rezept und packe den Ordner:
 
 ```sh
-cp -R plugins/vorlagen/web-app mein-plugin
-# Dateien aus dem Rezept in mein-plugin/ speichern
-python3 scripts/plugin.py pack mein-plugin
+cp -R plugins/vorlagen/web-app ~/mein-plugin
+# Dateien aus dem Rezept in ~/mein-plugin/ speichern
+python3 scripts/plugin.py pack ~/mein-plugin
 ```
 
 Hochladen und freigeben zeigen die [Schnellstarts](schnellstart/README.md). `id`, Name und Herausgeber im Manifest passt du an.
@@ -1103,7 +1105,8 @@ Die Vorschläge trägst du nach der Freigabe ein: unter **Verwaltung › Plugins
 - **Geheim ist die Wahl nicht ganz.** Die Wahlleitung sieht Kennungen statt Namen. Kennt das Plugin über ein anderes Recht auch Namen
   (etwa `members:read`), lässt sich beides verbinden. Für eine Wahl nach Satzung ist das nichts.
 - **Eine Frist** setzt der Server nicht durch. Zum Ende schaltest du das Plugin nicht ab, sondern lädst eine neue Fassung hoch, in der
-  `write` nur noch `["role:wahlleitung"]` enthält. Löschen kann jede Person ihre eigene Stimme danach immer noch.
+  `write` nur noch `["role:wahlleitung"]` enthält. Sie wartet auf deine Freigabe, weil jetzt die
+  Wahlleitung schreiben darf. Löschen kann jede Person ihre eigene Stimme danach immer noch.
 
 ---
 
@@ -1985,7 +1988,7 @@ const km = record.data.kilometer ?? 'unbekannt';
 | Feld entfernen | das Feld steht weiter in den Daten; beim Ändern muss es weg (`invalid_record`) | nur bekannte Felder zurückschicken |
 | Feld umbenennen | wie entfernen plus neu | neues Feld dazunehmen, beim Lesen beide kennen |
 | Text kürzer, Auswahl kleiner | lesbar; ändern nur mit passenden Werten | vorher aufräumen |
-| `owner` ändern | die alten Einträge hängen weiter am alten Besitzer | neue Sammlung anlegen |
+| `owner` ändern | **nicht mehr lesbar**, sie bleiben aber gespeichert | neue Sammlung anlegen |
 | `sync` von `true` auf `false` | nicht möglich (`sync_fixed`) | neue Sammlung anlegen |
 
 Neue Sammlungen, ein geänderter `owner` und ein größerer Kreis in `read` oder `write` warten auf die Freigabe, siehe
@@ -2873,7 +2876,7 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 **Personen in Datensätzen:** Statt einer Person ohne Zustimmung steht `null`. Schickst du dieses `null` in einem [Personenfeld](referenz/sammlungen.md#schema) zurück, bleibt die Person gespeichert; leer wird das Feld, wenn du es weglässt.
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 
-Sammlungen mit `sync: true` kann der Dienst nicht lesen, eigene Datensätze darin aber ersetzen und löschen. Was der Dienst schreibt, löst keinen Webhook aus.
+Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur für die Mitglieder](referenz/sammlungen.md#sync), die den Besitzer sehen. Eigene Datensätze darin kann er ersetzen und löschen. Soll er lesen, nimm `sync: false`. Was der Dienst schreibt, löst keinen Webhook aus.
 
 ## Benachrichtigung senden
 
@@ -3663,7 +3666,7 @@ Kennung ein gewöhnlicher Text.
 
 Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer sehen. Noch zeigt sie dort kein Baustein an, deshalb lohnt es sich heute nicht. Beachte außerdem:
 
-- `read` muss genau `["viewers"]` sein, und der Dienst kann solche Sammlungen nicht lesen, nur eigene Datensätze ersetzen und löschen.
+- `read` muss genau `["viewers"]` sein, denn die Datensätze gehen an alle, die den Besitzer sehen, und an niemanden sonst. `plugin` darf dort nicht stehen: Der Dienst liest solche Sammlungen nie, eigene Datensätze kann er ersetzen und löschen. Soll er lesen, nimm `sync: false` und schreibe `plugin` in `read`.
 - Wer einen Datensatz angelegt hat, erfahren andere Mitglieder nicht (`author` ist `null`).
 - Ein Zurück auf `false` gibt es nicht.
 - Die [Grenzen](referenz/grenzwerte.md) sind enger.
@@ -3900,7 +3903,7 @@ clubforge meldet deinem [Dienst](referenz/dienst.md), wenn etwas geschieht. Dazu
 | `MemberDeactivated` | Mitglied ausgetreten | – | ja | `person` |
 | `MemberAnonymized` | Mitglied gelöscht | – | ja | `person` |
 | `ConsentRevoked` | Zustimmung zum Plugin entzogen | – | ja | `person`, `kind`, `scope` |
-| `PluginSettingsChanged` | Einstellungen des Plugins geändert | – | ja | leer |
+| `PluginSettingsChanged` | Einstellungen des Plugins geändert | – | ja | `slug` |
 | `PluginUninstalled` | Plugin entfernt | – | ja | `slug` |
 
 „Kommt ohne Eintrag“ heißt: Der Dienst bekommt es immer, denn er muss darauf Daten löschen oder neu laden. `person` ist die Kennung oder `null`, wenn die Person nicht zugestimmt hat.
@@ -3942,7 +3945,7 @@ Kommt etwas anderes, lösche alles über die Person.
 
 ### `PluginSettingsChanged`
 
-Der Admin hat Einstellungen geändert. `data` ist leer; lies [`GET /plugin`](referenz/dienst.md#eigenes-plugin) neu.
+Der Admin hat Einstellungen geändert. Welche und worauf, steht nicht dabei; lies [`GET /plugin`](referenz/dienst.md#eigenes-plugin) neu.
 
 ### `PluginUninstalled`
 
@@ -4119,8 +4122,8 @@ Steht am Plugin „… Löschhinweis kam nicht an und wird nicht mehr zugestellt
 
 ## Öffentlich
 
-Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. Eingeschaltet ist das Plugin ohne Anmeldung erreichbar, und jede Person mit dem Link kann schreiben.
-Schalte es nur ein, wenn genau das gewollt ist.
+Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **Lass ihn aus.** Er öffnet heute nur die Schnittstelle: Jede Person, die sie kennt, bekommt dann
+ohne Anmeldung einen Zugang und kann dem Dienst schreiben. Die Seite des Plugins zeigt clubforge Menschen ohne Konto trotzdem nicht, sie landen bei der Anmeldung.
 
 ---
 

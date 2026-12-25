@@ -648,6 +648,13 @@ def llms(texts: dict[Path, str]) -> dict[str, str]:
         "- [Schnittstellen im Überblick](../api/README.md): persönliche API, Integrations-API, Webhooks\n",
         "- [MCP-Server](../mcp/README.md): clubforge für Assistenten\n",
     ]
+    # gerundet, damit nicht jede kleine Änderung auch diese Zeile ändert
+    size = round(sum(map(len, full)), -4) // 1000
+    full[0] += (
+        f"\nDiese Datei enthält alle Seiten, rund {size}.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt "
+        "[llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern "
+        "sind am Ende verlinkt.\n"
+    )
     return {"llms.txt": "".join(index + more), "llms-full.txt": "".join(full + ["\n---\n", *more])}
 
 
