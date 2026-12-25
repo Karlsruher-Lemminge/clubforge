@@ -36,6 +36,10 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
 | GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
 | POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
+| GET | `/events/own` | Eigene Termine mit Schlüssel und Änderungen von Hand (`events:write`) | `cursor`, `limit` |
+| PUT | `/events/{key}` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (`events:write`) | `dry_run` |
+| DELETE | `/events/{key}` | Eigenen Termin zurückziehen (`events:write`) | `dry_run` |
+| PUT | `/events/{key}/dates/{day}` | Einen Termin der eigenen Serie ändern oder absagen (`events:write`) | `dry_run` |
 <!-- Ende erzeugt -->
 
 In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
@@ -121,6 +125,20 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 
 Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur für die Mitglieder](sammlungen.md#sync), die den Besitzer sehen. Eigene Datensätze darin kann er ersetzen und löschen. Soll er lesen, nimm `sync: false`. Was der Dienst schreibt, löst keinen Webhook aus.
+
+## Eigene Termine
+
+Mit `events:write` legt der Dienst Termine und Serien an und hält sie aktuell: `PUT /events/{key}` mit dem ganzen Stand, `DELETE /events/{key}` zum
+Zurückziehen, `PUT /events/{key}/dates/{JJJJ-MM-TT}` für einen Tag einer Serie, `GET /events/own` für die eigenen Schlüssel. Alles dazu steht unter
+[Eigene Termine pflegen](../../api/integration.md#eigene-termine-pflegen), auch zwei vollständige Beispiele.
+
+Für Plugins gilt außerdem:
+
+- **Ziel:** nur Gruppen, für die das Plugin freigegeben ist. Termine an den ganzen Verein brauchen zusätzlich `events:write:club`.
+- **Verantwortliche** nennst du mit der Kennung, die das Plugin von der Person kennt. Wer nicht zugestimmt hat, steht in `unknown_people`. Eine Verantwortung
+  gibt Rechte: Die Person darf den Termin bearbeiten und sieht, wer teilnimmt. Sag ihr das, bevor du sie einträgst.
+- **Neu installiert?** Bis ein Vereins-Admin die Termine der früheren Installation übernimmt, kennt der Dienst sie nicht. Ist `GET /events/own` leer, obwohl du
+  schon Termine angelegt hattest, warte mit dem ersten Abgleich, sonst stehen sie doppelt.
 
 ## Benachrichtigung senden
 

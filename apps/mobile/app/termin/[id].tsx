@@ -200,6 +200,7 @@ function Meta({ o }: { o: OccurrenceRow }) {
             <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.seriesPart')}</Text>
           </View>
         ) : null}
+        {o.source_name ? <Text testID="occ-source" style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.viaSource', { name: o.source_name })}</Text> : null}
       </View>
     </View>
   );

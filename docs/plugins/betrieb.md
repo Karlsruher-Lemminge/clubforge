@@ -49,6 +49,16 @@ es nie.
 Sieh dir nach der Freigabe die Karten und Mitteilungen des Plugins an: Steht auf einer Karte für alle ein Termin, der nur für eine Gruppe gedacht ist, melde es den Autor:innen und schalte
 das Plugin so lange ab. clubforge kann das nicht verhindern ([Regel](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
 
+### Termine des Plugins
+
+Mit dem Recht „Eigene Termine anlegen und ändern“ trägt ein Plugin Termine in den Kalender ein; am Termin steht „über ‹Name›“. Was ihr daran von
+Hand ändert, bleibt. Trägt es Verantwortliche ein, dürfen diese den Termin bearbeiten und sehen, wer teilnimmt.
+
+- **Gesperrt nach zu vielen Änderungen:** Sagt es binnen einer Stunde sehr viele Termine ab oder verlegt sie, hält clubforge es an und meldet
+  es allen Vereins-Admins. Prüft erst, was geschah, dann **Wieder freigeben** (für eine Stunde).
+- **Entfernen:** Ihr wählt, ob die Termine stehen bleiben oder die künftigen entfallen. Installiert ihr dasselbe Plugin später wieder, bietet clubforge
+  an, die früheren Termine zu übernehmen. Ohne das legt es sie ein zweites Mal an.
+
 ### Wer darf es nutzen?
 
 Wer nicht dazugehört, kann keine Seite des Plugins öffnen und liest „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“

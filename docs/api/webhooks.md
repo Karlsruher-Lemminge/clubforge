@@ -266,6 +266,11 @@ Umgebung beachtet es dabei nicht.
 **Für Tests** mit einem eigenen Empfänger erlaubt `CF_WEBHOOK_EXTRA_HOSTS` (`host:port`, durch Komma getrennt) weitere Ziele, auch ohne `https`.
 **Setze das nie im Vereinsbetrieb:** Es hebelt den Schutz interner Ziele aus.
 
+## Eigene Änderungen
+
+Schreibt dein Werkzeug selbst [Termine](integration.md#eigene-termine-pflegen), meldet clubforge ihm auch das, mit `"by_self": true` in `data`.
+Übergehe diese Meldungen, sonst antwortest du endlos auf dich selbst. Bei Änderungen anderer fehlt das Feld.
+
 ## Doppelte und Reihenfolge
 
 **Dieselbe Meldung kann mehrmals kommen**, zum Beispiel wenn deine Antwort verloren ging. Merke dir die `delivery_id` und

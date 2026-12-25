@@ -125,7 +125,7 @@ def _message_snippet(conn: Connection, message_id: UUID, body: str | None, local
 
 def occurrence_info(conn: Connection, occ_id: UUID):
     return conn.execute(
-        text("""SELECT o.id, o.event_id, o.start_at, o.cancelled_at,
+        text("""SELECT o.id, o.event_id, o.start_at, o.cancelled_at, o.rsvp_opens_at,
                        coalesce(o.title_override, e.title) AS title,
                        coalesce(o.location_override, e.location) AS location
                 FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o"""), {"o": occ_id}).one_or_none()
@@ -297,6 +297,12 @@ def commitment_rejected(ctx: Ctx) -> Iterable[Notice]:
     elif outcome == "rsvp_closed":
         body = _L(loc, "notify.rejected_closed",
                   "{head}: Die Anmeldefrist ist abgelaufen, deine Antwort wurde nicht übernommen.", head=head)
+    elif outcome == "rsvp_not_open":
+        if occ is None or occ.rsvp_opens_at is None:
+            return
+        body = _L(loc, "notify.rejected_not_open",
+                  "{head}: Zusagen sind erst ab {opens} möglich, deine Antwort wurde nicht übernommen.", head=head,
+                  opens=_when(occ.rsvp_opens_at, loc))
     elif outcome == "occurrence_cancelled":
         body = _L(loc, "notify.rejected_cancelled",
                   "{head}: Der Termin ist abgesagt, deine Antwort wurde nicht übernommen.", head=head)
@@ -350,6 +356,15 @@ def _event_url(conn: Connection, event_id: UUID, now: datetime) -> str:
 
 def responsible_assigned(ctx: Ctx) -> Iterable[Notice]:
     p = ctx.payload
+    if (p.get("via") or {}).get("kind") == "service":
+        return  # sammelt `service_events.collect_responsible`, gemeldet wird `ResponsiblesBundled`
+    if p.get("count", 1) > 1:
+        member = _uuid(p["member_id"])
+        loc = _loc(ctx, member)
+        yield Notice(member, _L(loc, "notify.responsible", "Du bist als Verantwortliche:r eingetragen"),
+                     _L(loc, "notify.responsible_many", "Bei {count} Terminen, über {name}", count=p["count"],
+                        name=p["name"]), "/kalender")
+        return
     if p.get("occurrence_id"):
         occ = occurrence_info(ctx.conn, _uuid(p["occurrence_id"]))
         if occ is None:
@@ -388,7 +403,7 @@ def event_created(ctx: Ctx) -> Iterable[Notice]:
                           {"e": ctx.aggregate_id}).one_or_none()
     first = ctx.conn.execute(text("SELECT id, start_at FROM occurrence WHERE event_id = :e ORDER BY start_at LIMIT 1"),
                              {"e": ctx.aggregate_id}).one_or_none()
-    if ev is None or first is None or ev.visibility == "private":
+    if ev is None or first is None or ev.visibility == "private" or ctx.payload.get("quiet"):
         return
     series = ctx.payload.get("occurrences", 1) > 1
     targets = []
@@ -1101,6 +1116,19 @@ def plugin_token_expiring(ctx: Ctx) -> Iterable[Notice]:
         yield Notice(m, _L(loc, "notify.plugin_token", "Zugang des Plugins {name} läuft ab", name=name),
                      _L(loc, "notify.plugin_token_body", "Bitte bis {when} in der Verwaltung ein neues Token erzeugen.",
                         when=_when(datetime.fromisoformat(p["expires_at"]), loc)), "/admin/plugins")
+
+
+def service_events_blocked(ctx: Ctx) -> Iterable[Notice]:
+    """Notbremse für `events:write` gezogen: an alle aktiven Vereins-Admins."""
+    p = ctx.payload
+    for m in ctx.conn.execute(text("""SELECT id FROM member WHERE status = 'active' AND is_club_admin
+                                      ORDER BY id""")).scalars():
+        loc = _loc(ctx, m)
+        name = (p["name"].get("en") if loc == "en" else None) or p["name"]["de"]
+        yield Notice(m, _L(loc, "notify.events_blocked", "{name} darf vorerst keine Termine ändern", name=name),
+                     _L(loc, "notify.events_blocked_body", "In einer Stunde kamen zu viele Absagen, Verschiebungen "
+                        "oder Löschungen. Bitte prüfen und in der Verwaltung freigeben."),
+                     "/admin/plugins" if p["plugin"] else "/admin/integrationen")
 
 
 def deletion_request(ctx: Ctx) -> Iterable[Notice]:

@@ -24,7 +24,7 @@ describe('Offene Antworten (§ 4)', () => {
   // dieselben Fälle prüft server/tests/test_personal_api.py gegen `my_agenda` (Zugriff für Programme)
   const cases: {
     name: string; open: boolean; group?: string; responsible?: boolean; series?: boolean; accepted_days?: number; other_accepted_days?: number;
-    answer?: string; cancelled?: boolean; start_days?: number; deadline_min?: number; capacity?: number; going?: number; guests?: number; waitlist?: boolean;
+    answer?: string; cancelled?: boolean; start_days?: number; deadline_min?: number; capacity?: number; going?: number; guests?: number; waitlist?: boolean; opens_min?: number;
   }[] = JSON.parse(readFileSync(fileURLToPath(new URL('../../../server/tests/data/open_answers.json', import.meta.url)), 'utf8'));
   it.each(cases)('wie der Server: $name', (c) => {
     const series = new Map<string, string>();
@@ -34,6 +34,7 @@ describe('Offene Antworten (§ 4)', () => {
       start_at: at(c.start_days ?? 3), visibility: c.group === 'club' ? 'club' : 'rudel', groups: c.group === 'club' ? '[]' : JSON.stringify([{ id: c.group ?? 'g1' }]),
       responsible_ids: JSON.stringify(c.responsible ? [ME] : []), rrule: c.series ? 'FREQ=WEEKLY' : null, my_status: c.answer ?? null,
       cancelled_at: c.cancelled ? NOW : null, rsvp_deadline_min: c.deadline_min ?? 0, capacity: c.capacity ?? null, going: c.going ?? 0,
+      rsvp_opens_at: c.opens_min === undefined ? null : at((c.start_days ?? 3) - c.opens_min / 1440),
       guests: c.guests ?? 0, waitlist_on: c.waitlist === false ? 0 : 1,
     };
     expect(counts(o, { series })).toBe(c.open);

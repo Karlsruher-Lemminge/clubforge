@@ -558,6 +558,18 @@ Verantwortliche“ nur die eigene Zusage. Dafür gibt es `cf_occurrence_counts` 
 Migration `0020`); nie selbst über `commitment` zählen. Vereinsweite Tabellen, die nur Admins schreiben (Wartungsfenster,
 Systemhinweise), prüfen das in der Policy mit `cf_is_club_admin()` und im Command mit `authz.db_is_club_admin`.
 
+Zusagebeginn (Migration `0073`): Die Regel steht am Event (`rsvp_open_min` oder `rsvp_open_days` + `rsvp_open_time` in Ortszeit),
+der Zeitpunkt `occurrence.rsvp_opens_at` nur über Trigger; App und `commitment.set` vergleichen denselben Wert. Fehlt
+`rsvp_opens` in einem Command, bleibt die Regel, `null` entfernt sie. `cf_wall_time` rechnet wie `recurrence.to_utc`.
+
+Termine von Diensten (`events:write`, `service_events.py`, Migration `0074`): derselbe Kern wie für Personen (`apply_fields`,
+`change_occurrence`, `set_cancelled`, `set_responsibles` in `events.py`; Handelnder `None`), aber eigene Policies
+`…_service_…`, nie `cf_visible_event_ids` erweitern: Ein Dienst sieht keine Zusagen. Ob an einem Termin etwas hängt, sagt deshalb
+immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine. Neues Feld am Event: Trigger `cf_trg_event_hand`
+(„Hand gewinnt“), `events._split_source`, `SharedFields` und die Beschriftung `calendar.sourceField` gemeinsam erweitern.
+`event_source`, `hand` und `removed_dates` gehen nie in den Sync, nur `source_name`. Verantwortliche meldet der Worker gebündelt
+(`responsible_pending`, `service_events.bundle_once`). Wer ein Dienstkonto löscht, ruft vorher `service_events.let_go`.
+
 ### Zielgruppen-Spalten (`aud_*`)
 
 - `aud_club`, `aud_rudel`, `aud_members`, `aud_always` auf `event`, `occurrence`, `occurrence_stats` und

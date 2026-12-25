@@ -6,6 +6,7 @@
 import { localDate } from './format';
 import { addDays, mondayOf } from './month';
 import { ANSWER_DAYS, type AnswerContext, answerDeadline, type AnswerRow, isFull, openAnswers } from './open-answers';
+import { notYetOpen } from './rsvp-opens';
 
 /** So viele Termine stehen auf „Heute“; eigene von heute und morgen immer, auch wenn es mehr sind. */
 export const DAY_LIST_MAX = 8;
@@ -123,15 +124,15 @@ export interface AnswerState {
   /** „Dabei“ heißt hier Warteliste */
   waitlist: boolean;
   /** Warum etwas gesperrt ist */
-  reason: 'cancelled' | 'closed' | 'full' | null;
+  reason: 'cancelled' | 'closed' | 'early' | 'full' | null;
 }
 
 /**
- * Antwortfeld am Termin: Nach Anmeldeschluss geht nur noch die Absage, voll ohne Warteliste kein „Dabei“. Wer schon einen
+ * Antwortfeld am Termin: Vor dem Zusagebeginn und nach Anmeldeschluss geht nur die Absage, voll ohne Warteliste kein „Dabei“. Wer schon einen
  * Platz hat, behält ihn. `waitlist_on` fehlt bei online nachgeladenen Terminen, dann entscheidet allein der Server.
  */
 export function answerState(
-  o: Pick<AnswerRow, 'start_at' | 'cancelled_at' | 'my_status' | 'capacity' | 'going' | 'guests' | 'waitlist_on' | 'rsvp_deadline_min'> & { allow_maybe?: number | boolean | null },
+  o: Pick<AnswerRow, 'start_at' | 'cancelled_at' | 'my_status' | 'capacity' | 'going' | 'guests' | 'waitlist_on' | 'rsvp_deadline_min' | 'rsvp_opens_at'> & { allow_maybe?: number | boolean | null },
   now: string,
 ): AnswerState {
   const options: AnswerStatus[] = o.allow_maybe ? ['going', 'maybe', 'declined'] : ['going', 'declined'];
@@ -141,6 +142,7 @@ export function answerState(
   const waitlist = o.my_status === 'waitlist' || (full && !noPlace);
   if (o.cancelled_at) return { options, enabled: new Set(), waitlist, reason: 'cancelled' };
   if (Date.parse(answerDeadline(o)) <= Date.parse(now)) return { options, enabled: new Set(['declined']), waitlist, reason: 'closed' };
+  if (notYetOpen(o, now)) return { options, enabled: new Set(['declined']), waitlist, reason: 'early' };
   if (noPlace) return { options, enabled: new Set(options.filter((s) => s !== 'going')), waitlist, reason: 'full' };
   return { options, enabled: new Set(options), waitlist, reason: null };
 }

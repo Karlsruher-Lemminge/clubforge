@@ -65,6 +65,9 @@ Noch nicht verfügbar, im Manifest aber erlaubt:
 | `BotMentioned` | Plugin im Chat erwähnt |
 <!-- Ende erzeugt -->
 
+Hat der Dienst die Änderung selbst ausgelöst, etwa mit [`PUT /events/{key}`](dienst.md#eigene-termine), steht in `data` zusätzlich `by_self: true`.
+Übergehe diese Meldungen, sonst antwortet er endlos auf sich selbst.
+
 ### `CommitmentChanged`
 
 Jemand hat zu- oder abgesagt. Wer, erfährt der Dienst nicht. Sehen nur Verantwortliche die Teilnehmerliste eines Termins, kommt gar nichts, denn auch Zahlen verrieten mit der Uhrzeit, wer es war.

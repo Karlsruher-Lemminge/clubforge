@@ -104,29 +104,36 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 401 | `token_expired` | „Token abgelaufen“ |
 | 401 | `token_revoked` | „Token widerrufen“ |
 | 401 | `unauthenticated` | „Token fehlt (Authorization: Bearer cfi_…)“ |
-| 403 | `forbidden` | „Ein Dienst sieht Personen nur als Kennung“, „Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin“, „In diese Sammlung darfst du hier nicht schreiben“ |
+| 403 | `forbidden` | „Ein Dienst sieht Personen nur als Kennung“, „Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin“, „Dieses Dienstkonto ist auf eine Gruppe beschränkt“, „In diese Sammlung darfst du hier nicht schreiben“ |
 | 403 | `limited_to_groups` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | 403 | `missing_scope` | „Dem Dienstkonto fehlt das Recht …“, „Dem Plugin fehlt das Recht …“ |
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Datensatz nicht gefunden“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Datensatz nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
+| 409 | `event_past` | „Der Termin ist schon vorbei und lässt sich nicht mehr ändern“ |
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
+| 409 | `removed_by_club` | „Der Verein hat diesen Termin gelöscht oder übernommen“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | 422 | `empty_role` | „Diese Rolle hat gerade niemand“ |
+| 422 | `event_past` | „Der Termin liegt in der Vergangenheit“ |
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
-| 422 | `invalid_input` | – |
+| 422 | `invalid_input` | „Der Zusagebeginn muss vor dem Anmeldeschluss liegen“ |
 | 422 | `invalid_owner` | „Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt“, „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Zeitraum zwischen 0 und … Tagen“ |
 | 422 | `invalid_record` | „Der Datensatz ist kein gültiges JSON“, „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Der Baustein passt nicht zu seinem Schema“, „Namespace, Typ oder Schlüssel ungültig“, „Die Daten sind zu groß“, „Der Datensatz passt nicht zur Sammlung“ |
 | 422 | `invalid_role` | „Diese Rolle hat das Plugin nicht“ |
 | 422 | `invalid_rudel` | „Gruppe unbekannt oder für dieses Dienstkonto nicht erlaubt“ |
 | 422 | `namespace_full` | „Höchstens … Zeilen und … MB je Namespace“ |
+| 422 | `no_occurrences` | „Die Regel erzeugt keinen Termin“ |
 | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |
+| 422 | `single_event` | „Der Termin gehört zu keiner Serie, bitte den Termin selbst ändern“ |
 | 422 | `too_many_records` | „Höchstens … Zeilen je Namespace und Besitzer“ |
 | 422 | `unknown_person` | „Eine genannte Person gibt es nicht“ |
 | 422 | `use_records` | „Für eine Sammlung gibt es /plugin/records“ |
+| 429 | `bulk_change` | „Zu viele Absagen, Verschiebungen oder Löschungen in einer Stunde. Weiter geht es erst, wenn ein Vereins-Admin das freigibt“ |
+| 429 | `event_limit` | – |
 | 429 | `notify_limit` | – |
 | 429 | `rate_limited` | „Höchstens … Anfragen pro Minute“ |
 <!-- Ende erzeugt -->

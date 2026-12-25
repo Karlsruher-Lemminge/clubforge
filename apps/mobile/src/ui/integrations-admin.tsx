@@ -43,6 +43,9 @@ interface AccountInfo {
   disabled_at: string | null;
   tokens: TokenInfo[];
   webhooks: WebhookInfo[];
+  /** Eigene Termine (`events:write`); `events_blocked_at`: Notbremse gezogen */
+  events?: number;
+  events_blocked_at?: string | null;
   /** Konto eines Plugins: verwaltet wird es unter Verwaltung › Plugins */
   plugin?: boolean;
 }
@@ -167,6 +170,41 @@ function DeliveryLog({ log }: { log: Delivery[] }) {
           })}
         </View>
       </ScrollView>
+    </View>
+  );
+}
+
+/** Notbremse für Termine: was geschah und der Knopf, der sie löst (auch in Verwaltung › Plugins) */
+export function EventsBlocked({ id, busy, onRelease }: { id: string; busy: boolean; onRelease: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View testID={`events-blocked-${id}`} style={{ gap: 8, padding: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.signal }}>
+      <Text style={{ fontSize: FS.sm + 1, lineHeight: 21, color: t.text }}>{tr('admin.integrations.eventsBlocked')}</Text>
+      <View style={{ alignSelf: 'flex-start' }}>
+        <ConfirmButton testID={`events-release-${id}`} label={tr('admin.integrations.eventsRelease')} confirm={tr('admin.integrations.eventsReleaseConfirm')} disabled={busy} onPress={onRelease} />
+      </View>
+    </View>
+  );
+}
+
+/** Beim Entfernen eines Kontos oder Plugins mit eigenen Terminen: bleiben sie, oder entfallen die künftigen? */
+export function EventsFate({ id, count, value, onChange }: { id: string; count: number; value: 'keep' | 'cancel'; onChange: (v: 'keep' | 'cancel') => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.eventsFate', { count })}</Text>
+      <Segmented
+        radio
+        label={tr('admin.integrations.eventsFate', { count })}
+        value={value}
+        onChange={(k) => onChange(k === 'cancel' ? 'cancel' : 'keep')}
+        options={[
+          { key: 'keep', label: tr('admin.integrations.eventsKeep'), testID: `events-keep-${id}` },
+          { key: 'cancel', label: tr('admin.integrations.eventsCancel'), testID: `events-cancel-${id}` },
+        ]}
+      />
     </View>
   );
 }
@@ -408,6 +446,7 @@ function AccountCard({
   const [days, setDays] = useState<30 | 90 | 365>(90);
   const [url, setUrl] = useState('');
   const [types, setTypes] = useState<string[]>([]);
+  const [fate, setFate] = useState<'keep' | 'cancel'>('keep');
   const allowed = events.filter((e) => e.scope === null || a.scopes.includes(e.scope));
   const live = a.tokens.filter((k) => !k.revoked_at && (!k.expires_at || k.expires_at > new Date().toISOString()));
   const rights = a.scopes.length ? a.scopes.join(', ') : tr('admin.integrations.noRights');
@@ -434,6 +473,7 @@ function AccountCard({
       {open ? (
         <View style={[styles.cardBody, { borderTopColor: t.divider }]}>
           {secret ? <SecretBox s={secret} onDone={() => onSecret(null)} /> : null}
+          {a.events_blocked_at ? <EventsBlocked id={a.id} busy={busy} onRelease={() => void send('POST', `/accounts/${a.id}/release-events`)} /> : null}
 
           <View style={{ gap: 8 }}>
             <SubHead>{tr('admin.integrations.tokens')}</SubHead>
@@ -524,6 +564,7 @@ function AccountCard({
             </View>
           </View>
 
+          {a.events ? <EventsFate id={a.id} count={a.events} value={fate} onChange={setFate} /> : null}
           <View style={[styles.row, styles.footer, { borderTopColor: t.divider }]}>
             <Button
               testID={`account-toggle-${a.id}`}
@@ -532,7 +573,7 @@ function AccountCard({
               disabled={busy}
               onPress={() => void send('PATCH', `/accounts/${a.id}`, { disabled: !a.disabled_at })}
             />
-            <ConfirmButton testID={`account-delete-${a.id}`} label={tr('admin.integrations.deleteAccount')} confirm={tr('admin.integrations.deleteForever')} disabled={busy} onPress={() => void send('DELETE', `/accounts/${a.id}`)} />
+            <ConfirmButton testID={`account-delete-${a.id}`} label={tr('admin.integrations.deleteAccount')} confirm={tr('admin.integrations.deleteForever')} disabled={busy} onPress={() => void send('DELETE', `/accounts/${a.id}${a.events ? `?events=${fate}` : ''}`)} />
           </View>
         </View>
       ) : null}

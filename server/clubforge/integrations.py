@@ -72,7 +72,7 @@ from .terms import fmt
 TOKEN_PREFIX = "cfi_"
 NAMESPACE = r"^[a-z][a-z0-9-]{1,39}$"
 TYPE = r"^[a-z][a-z0-9_.-]{0,39}$"
-FIXED_SCOPES = ("events:read", "members:read", "news:read", "notify:send")
+FIXED_SCOPES = ("events:read", "members:read", "news:read", "notify:send", "events:write", "events:write:club")
 # Mit Platzhaltern für den Begriff des Vereins (terms.fmt), eingesetzt in der Übersicht
 SCOPE_LABEL = {
     "events:read": "Termine lesen (an den Verein und an nicht private {other}; keine privaten Termine und {other})",
@@ -80,6 +80,10 @@ SCOPE_LABEL = {
     "news:read": "Ereignisse zu Neuigkeiten empfangen",
     "notify:send": "Benachrichtigungen an Mitglieder senden (Glocke und Push, Absender „Integration …“; höchstens 6 je "
                    "Stunde, an den ganzen Verein 2 je Tag)",
+    "events:write": "Eigene Termine anlegen und ändern, in allen nicht privaten {other} oder nur in der gewählten; "
+                    "mit „Mitglieder lesen“ auch Verantwortliche eintragen, die den Termin bearbeiten dürfen und "
+                    "Teilnehmende sehen",
+    "events:write:club": "Eigene Termine auch für den ganzen Verein anlegen",
 }
 MAX_PER_OWNER = 50  # Zeilen je Namespace und Besitzer
 NS_MAX_ROWS = 5000  # Zeilen je Namespace
@@ -946,7 +950,9 @@ def _iso(v: datetime | None) -> str | None:
 def overview(p: CurrentPrincipal) -> dict:
     """Alles für die Admin-Seite: Konten mit Tokens (ohne Hash) und Abos (ohne Geheimnis), Namespaces, Katalog."""
     with admin_tx(p) as conn:
-        accounts = conn.execute(text("""SELECT a.*, r.name AS rudel_name, p.id IS NOT NULL AS is_plugin, p.slug
+        accounts = conn.execute(text("""SELECT a.*, r.name AS rudel_name, p.id IS NOT NULL AS is_plugin, p.slug,
+                                          (SELECT count(*) FROM event_source s WHERE s.account_id = a.id
+                                             AND s.withdrawn_at IS NULL) AS own_events
                                         FROM service_account a LEFT JOIN rudel r ON r.id = a.rudel_id
                                         LEFT JOIN plugin p ON p.account_id = a.id ORDER BY lower(a.name)""")
                                 ).mappings().all()
@@ -964,6 +970,7 @@ def overview(p: CurrentPrincipal) -> dict:
             "rudel_id": a["rudel_id"] and str(a["rudel_id"]),
             "rudel_name": a["rudel_name"], "plugin": a["is_plugin"], "plugin_slug": a["slug"],
             "disabled_at": _iso(a["disabled_at"]), "created_at": _iso(a["created_at"]),
+            "events": a["own_events"], "events_blocked_at": _iso(a["events_blocked_at"]),
             "tokens": [{"id": str(t["id"]), "prefix": t["prefix"], "expires_at": _iso(t["expires_at"]),
                         "revoked_at": _iso(t["revoked_at"]), "last_used_at": _iso(t["last_used_at"]),
                         "use_count": t["use_count"], "created_at": _iso(t["created_at"])}
@@ -1048,14 +1055,33 @@ def update_account(aid: UUID, body: AccountPatch, p: CurrentPrincipal) -> dict:
 
 
 @router.delete("/accounts/{aid}")
-def delete_account(aid: UUID, p: CurrentPrincipal) -> dict:
-    """Konto mit Tokens, Abos und Zustell-Log entfernen; Erweiterungsdaten bleiben (eigener Knopf je Namespace)."""
+def delete_account(aid: UUID, p: CurrentPrincipal, events: Literal["keep", "cancel"] = "keep") -> dict:
+    """Konto mit Tokens, Abos und Zustell-Log entfernen; Erweiterungsdaten bleiben (eigener Knopf je Namespace). Seine
+    Termine bleiben mit seinem Namen stehen (`keep`), oder künftige werden abgesagt bzw. ohne Antworten gelöscht."""
+    from .service_events import let_go  # importiert dieses Modul
+
     with admin_tx(p) as conn:
         a = _account(conn, aid)
+        cancelled = let_go(conn, aid, cancel=events == "cancel")
         conn.execute(text("DELETE FROM service_account WHERE id = :a"), {"a": aid})
         audit.write(conn, p.member_id, "integration.account.delete", "service_account", aid,
-                    before={"name": a.name, "scopes": a.scopes})
+                    before={"name": a.name, "scopes": a.scopes},
+                    after={"events": events, "events_cancelled": cancelled})
     return {"id": str(aid), "deleted": True}
+
+
+@router.post("/accounts/{aid}/release-events")
+def release_events(aid: UUID, p: CurrentPrincipal) -> dict:
+    """Notbremse für Termine lösen, auch beim Konto eines Plugins. Gilt eine Stunde, danach zählt sie wieder."""
+    from .service_events import release
+
+    with admin_tx(p) as conn:
+        a = conn.execute(text("SELECT name FROM service_account WHERE id = :a"), {"a": aid}).one_or_none()
+        if a is None:
+            raise Problem(404, "not_found", "Dienstkonto nicht gefunden")
+        if released := release(conn, aid):
+            audit.write(conn, p.member_id, "integration.events.release", "service_account", aid, note=a.name)
+    return {"id": str(aid), "released": released}
 
 
 class TokenIn(BaseModel):

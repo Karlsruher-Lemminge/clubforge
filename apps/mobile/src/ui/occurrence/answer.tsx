@@ -7,7 +7,7 @@ import { usePowerSync } from '@powersync/react';
 import { useRef } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { type OccurrenceRow, useNowIso } from '../../data';
+import { type OccurrenceRow, useNotYetOpen, useNowIso } from '../../data';
 import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
 import { useMe } from '../../session';
@@ -39,7 +39,10 @@ export function OccurrenceAnswer({ o, sticky }: { o: OccurrenceRow; sticky: bool
   const now = useNowIso(30_000);
   const wide = useDetailWidth() >= 760;
   const reserve = useReserveToastSpace(sticky);
-  const state = answerState(o, now);
+  // Der Beginn soll auf die Sekunde gelten, `now` läuft nur alle 30 s weiter
+  const early = useNotYetOpen(o.rsvp_opens_at);
+  const opens = o.rsvp_opens_at;
+  const state = answerState(o, !early && opens && opens > now ? opens : now);
   const deadline = answerDeadline(o);
   const day = localDate(deadline) === localDate(now) ? tr('calendar.detail.today') : localDate(deadline) === addDays(localDate(now), 1) ? tr('calendar.detail.tomorrow') : fmtDay(deadline, dl);
   const when = { day, time: fmtTime(deadline, dl) };
@@ -48,11 +51,13 @@ export function OccurrenceAnswer({ o, sticky }: { o: OccurrenceRow; sticky: bool
       ? tr('calendar.cancelled')
       : state.reason === 'closed'
         ? tr('errors.rsvp_closed')
-        : state.reason === 'full'
-          ? tr('home.answers.full')
-          : o.my_status
-            ? tr('calendar.detail.changeUntil', when)
-            : tr('calendar.signupUntil', when);
+        : state.reason === 'early' && opens
+          ? tr('calendar.signupFrom', { day: fmtDay(opens, dl), time: fmtTime(opens, dl) })
+          : state.reason === 'full'
+            ? tr('home.answers.full')
+            : o.my_status
+              ? tr('calendar.detail.changeUntil', when)
+              : tr('calendar.signupUntil', when);
   const strong = { fontSize: FS.md, fontWeight: calm ? '900' : '700', color: t.text } as const;
   const head = (
     <View style={[styles.head, wide && sticky && { flex: 1 }]}>

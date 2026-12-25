@@ -370,10 +370,11 @@ def test_unanswered_follows_the_app(owner, case):
         def event(days: float, series: bool, group: UUID | None = None) -> tuple[UUID, UUID]:
             e, at = uuid7(), now + timedelta(days=days)
             run("""INSERT INTO event (id, title, local_start, duration_min, visibility, created_by, rrule, waitlist,
-                                      capacity, rsvp_deadline_min)
-                   VALUES (:e, 'Probe', :s, 60, :v, :by, :r, :w, :cap, :d)""", e=e, s=at.replace(tzinfo=None),
+                                      capacity, rsvp_deadline_min, rsvp_open_min)
+                   VALUES (:e, 'Probe', :s, 60, :v, :by, :r, :w, :cap, :d, :o)""", e=e, s=at.replace(tzinfo=None),
                 v="rudel" if group else "club", by=tom, r="FREQ=WEEKLY" if series else None,
-                w=case.get("waitlist", True), cap=case.get("capacity"), d=case.get("deadline_min", 0))
+                w=case.get("waitlist", True), cap=case.get("capacity"), d=case.get("deadline_min", 0),
+                o=case.get("opens_min"))
             if group:
                 run("INSERT INTO event_rudel (id, event_id, rudel_id) VALUES (:i, :e, :g)", i=uuid7(), e=e, g=group)
             return e, occurrence(e, at)

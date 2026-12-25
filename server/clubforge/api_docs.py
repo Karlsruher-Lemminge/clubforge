@@ -17,6 +17,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
 from . import integrations, webhooks
+from . import service_events as se
 from .config import settings
 from .personal import RIGHT_LABEL, RIGHTS, changes, keys, oauth, principal
 from .personal.operations import MAX_DAYS, MAX_MEMBERS, MAX_ROWS, OPERATIONS, Operation
@@ -70,6 +71,29 @@ NOTES = {
     "OccurrenceOut.cancel_reason": "Grund der Absage",
     "OccurrenceOut.responsibles": "Verantwortliche des Termins und seiner Reihe; `null` ohne das Recht `members:read`",
     "NotifyIn.rudel_ids": "Gruppen, genau bei `audience: rudel`",
+    # Eigene Termine (service_events)
+    "local_start": "Beginn in Ortszeit (Europe/Berlin), ohne Zeitzone",
+    "rrule": "Wiederholung nach RFC 5545; ohne: ein Termin",
+    "until_local": "Letzter Tag der Serie; Pflicht, wenn `rrule` kein `COUNT` hat",
+    "visibility": "`club`: ganzer Verein (`events:write:club`), `rudel`: die Gruppen in `rudel_ids`",
+    "ServiceEvent.rudel_ids": "Gruppen, genau bei `visibility: rudel`; keine privaten",
+    "min_participants": "Mindestzahl, nur als Hinweis am Termin", "ServiceEvent.waitlist": "Warteliste, wenn voll",
+    "allow_maybe": "Antwort „vielleicht“ erlaubt",
+    "rsvp_deadline_min": "Anmeldeschluss in Minuten vor Beginn; `null`: wie im Verein",
+    "rsvp_opens": "Zusagen erst ab: `minutes_before` oder `days_before` mit `time`",
+    "minutes_before": "Minuten vor Beginn", "days_before": "Tage vor dem Termin", "time": "Uhrzeit dazu, Ortszeit",
+    "allow_decline_after_deadline": "Absagen auch nach Anmeldeschluss",
+    "participants_visibility": "Wer die Teilnehmerliste sieht: `all` oder `responsible`",
+    "color": "Farbe `#rrggbb`", "allow_guests": "Gäste erlaubt", "max_guests": "Gäste je Person",
+    "ServiceDate.local_start": "Neuer Beginn in Ortszeit, ohne Zeitzone",
+    "ServiceDate.responsible_ids": "Verantwortlich nur für diesen Termin", "ServiceDate.cancelled": "Fällt aus",
+    "reason": "Grund der Absage, genau bei `cancelled: true`", "occurrence_id": "Einzeltermin",
+    "DateResult.result": "Was geschah", "EventResult.result": "Was geschah",
+    "skipped_fields": "Von Hand geändert, deshalb nicht übernommen",
+    "unknown_people": "Aus `responsible_ids`, aber nicht eingetragen",
+    "OwnEvents.events": "Eigene Termine und Serien", "OwnDate.date": "Ursprünglicher Tag in der Serie",
+    "OwnDate.hand": "Von Hand geänderte Felder",
+    "state": "`active`, `withdrawn` (zurückgezogen) oder `removed_by_club`",
     # Anzeige-Bausteine
     "v": "Version des Schemas", "metrics": "Kennzahlen, groß dargestellt", "items": "Kurze Liste",
     "link": "Link unter dem Baustein", "button": "Knopf, siehe unten", "order": "Reihenfolge, kleinere zuerst",
@@ -346,7 +370,7 @@ def endpoint(rec: Recordings, name: str) -> str:
     if query:
         rows = []
         for p in query:
-            note = NOTES.get(f"{name}.{p['name']}") or NOTES[p["name"]]
+            note = NOTES.get(f"{name}.{p['name']}") or p.get("description") or NOTES[p["name"]]
             rows.append([f"`{p['name']}`", s.kind(p["schema"]), ". ".join([note, *s.limits(p["schema"])])])
         parts.append(table(["Eingabe in der Adresse", "Typ", "Bedeutung"], rows))
     if "requestBody" in op:
@@ -373,6 +397,9 @@ SCOPES = {
                     "Webhooks zu Gruppen-Mitgliedschaften",
     "news:read": "Webhook, dass eine Neuigkeit veröffentlicht wurde, ohne ihren Text",
     "notify:send": "Benachrichtigungen an den Verein oder an Gruppen senden",
+    "events:write": "Eigene Termine in nicht privaten Gruppen anlegen und pflegen; Verantwortliche nur zusammen mit "
+                    "`members:read`",
+    "events:write:club": "Eigene Termine auch an den ganzen Verein richten; braucht `events:write`",
 }
 
 
@@ -466,6 +493,9 @@ def limits(_: Recordings, which: str) -> str:
              "`422 namespace_full`"],
             ["Benachrichtigungen je Konto", f"{i.NOTIFY_PER_HOUR} je Stunde, davon an den ganzen Verein "
              f"{i.NOTIFY_CLUB_PER_DAY} am Tag", "`429 notify_limit`"],
+            ["Änderungen an eigenen Terminen", f"{se.WRITES_PER_MINUTE} je Minute und Konto", "`429 event_limit`"],
+            ["Neue Termine", f"{se.NEW_PER_DAY} am Tag, höchstens {se.MAX_UPCOMING} künftige", "`429 event_limit`"],
+            ["Notbremse für Termine", f"{se.HEAVY_PER_HOUR} je Stunde", "`429 bulk_change`"],
             ["Knopfdrücke je Person und Baustein", f"{i.ACTION_PER_MINUTE} je Minute", "lehnt die App ab"],
             ["Gültigkeit eines Tokens", f"höchstens {i.MAX_TOKEN_DAYS} Tage", "–"]],
         "webhooks": [

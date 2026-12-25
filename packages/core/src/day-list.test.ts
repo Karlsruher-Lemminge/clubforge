@@ -184,6 +184,12 @@ describe('Antwortfeld am Termin', () => {
     expect(state({ rsvp_deadline_min: 60 }, plus(due, -1.01)).reason).toBeNull();
   });
 
+  it('vor dem Zusagebeginn nur absagen, ab dem Zeitpunkt alles', () => {
+    const opens = berlin('2026-06-11', '20:00');
+    expect(state({ rsvp_opens_at: opens }, plus(opens, -0.01))).toMatchObject({ enabled: ['declined'], reason: 'early' });
+    expect(state({ rsvp_opens_at: opens }, opens).reason).toBeNull();
+  });
+
   it('abgesagt: nichts', () => {
     expect(state({ cancelled_at: NOW })).toMatchObject({ enabled: [], reason: 'cancelled' });
   });

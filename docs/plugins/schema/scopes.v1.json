@@ -216,8 +216,8 @@
         "en": "Create and change its own events"
       },
       "allows": {
-        "de": "Unter dem Namen des Plugins, nur in freigegebenen {other} und nur selbst angelegte Termine.",
-        "en": "Under the plugin's name, only in the {other} you allow and only events it created itself."
+        "de": "Unter dem Namen des Plugins, nur in freigegebenen {other} und nur selbst angelegte Termine. Was jemand von Hand ändert, bleibt. Es kann Personen als Verantwortliche eintragen, die ihm ihre Kennung gegeben haben: Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt.",
+        "en": "Under the plugin's name, only in the {other} you allow and only events it created itself. Changes made by hand stay. It can make people responsible who shared their ID with it: they may edit the event and see who takes part."
       },
       "requires": [],
       "excludes": [],
@@ -225,6 +225,28 @@
       "service": true,
       "module": null,
       "groups": true,
+      "warning": null,
+      "in_manifest": true
+    },
+    {
+      "key": "events:write:club",
+      "kind": "write",
+      "label": {
+        "de": "Eigene Termine für den ganzen Verein",
+        "en": "Its own events for the whole club"
+      },
+      "allows": {
+        "de": "Auch Termine an alle Mitglieder statt nur an freigegebene {other}.",
+        "en": "Also events for all members instead of only the {other} you allow."
+      },
+      "requires": [
+        "events:write"
+      ],
+      "excludes": [],
+      "identity": false,
+      "service": true,
+      "module": null,
+      "groups": false,
       "warning": null,
       "in_manifest": true
     },

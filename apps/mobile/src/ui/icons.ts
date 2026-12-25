@@ -74,7 +74,6 @@ export const Shield = i(L.Shield);
 export const Hash = i(L.Hash);
 export const Mail = i(L.Mail);
 export const KeyRound = i(L.KeyRound);
-export const ChartColumn = i(L.ChartColumn);
 export const ClipboardList = i(L.ClipboardList);
 export const Receipt = i(L.Receipt);
 export const ArrowUp = i(L.ArrowUp);

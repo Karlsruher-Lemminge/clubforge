@@ -5,6 +5,7 @@
  */
 import { localDate } from './format';
 import { addDays } from './month';
+import { notYetOpen } from './rsvp-opens';
 
 /** So viele Kalendertage voraus wird gefragt. */
 export const ANSWER_DAYS = 14;
@@ -29,6 +30,8 @@ export interface AnswerRow {
   /** Warteliste erlaubt (`event.waitlist`); fehlt bei online nachgeladenen, vergangenen Terminen */
   waitlist_on?: number | null;
   rsvp_deadline_min?: number | null;
+  /** Zusagebeginn (`rsvp-opens.ts`): vorher fehlt keine Antwort */
+  rsvp_opens_at?: string | null;
   /** JSON-Liste, die des Einzeltermins vor der des Events */
   responsible_ids?: string | null;
   /** JSON `[{id, …}]` */
@@ -62,7 +65,7 @@ export const isFull = (o: Pick<AnswerRow, 'capacity' | 'going' | 'guests'>): boo
 
 /** Ohne eigene Antwort und die Anmeldung ist offen. Voll ohne Warteliste gilt als geschlossen. */
 export const canAnswer = (o: AnswerRow, now: string): boolean =>
-  !o.my_status && !o.cancelled_at && answerDeadline(o) > new Date(now).toISOString() && (!isFull(o) || !!o.waitlist_on);
+  !o.my_status && !o.cancelled_at && answerDeadline(o) > new Date(now).toISOString() && !notYetOpen(o, now) && (!isFull(o) || !!o.waitlist_on);
 
 function concernsMe(o: AnswerRow, c: AnswerContext): boolean {
   // Private Termine bekommt nur, wer eingeladen oder verantwortlich ist; die Eingeladenen selbst sind nicht im Sync

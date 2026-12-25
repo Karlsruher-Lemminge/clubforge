@@ -625,6 +625,14 @@
       "integration_account_create": "Service account created",
       "integration_account_update": "Service account changed",
       "integration_account_delete": "Service account deleted",
+      "integration_event_create": "Event created by a program",
+      "integration_event_update": "Event changed by a program",
+      "integration_event_withdraw": "Event withdrawn by a program",
+      "integration_event_date": "Single date changed by a program",
+      "integration_events_block": "Program blocked from changing events (emergency brake)",
+      "integration_events_release": "Program released for events again",
+      "event_follow_source": "Event handed back to the program",
+      "plugin_adopt_events": "Earlier events of a plugin taken over",
       "integration_token_create": "Token created",
       "integration_token_revoke": "Token revoked",
       "integration_webhook_create": "Webhook created",
@@ -972,6 +980,12 @@
     "today": "today {time}"
   },
   "integrations": {
+    "eventsBlocked": "This program may not change events for now: too many cancellations, moves or deletions within an hour. Check first what it changed.",
+    "eventsRelease": "Release",
+    "eventsReleaseConfirm": "Release for one hour",
+    "eventsFate": "When removing: what happens to its own events ({count})?",
+    "eventsKeep": "Keep them",
+    "eventsCancel": "Cancel upcoming ones",
     "subtitle": "Service accounts, tokens, webhooks, and extension data",
     "off": "Integrations are turned off. Turn them on under Admin › Modules.",
     "intro": "External tools use a token to call the integration API and receive events by webhook. What a service account may do is set by its permissions; limited to {scope}, it only reads and writes there. Docs: /api/v1/integration/docs",
@@ -1256,6 +1270,8 @@
     "create": "Create"
   },
   "plugins": {
+    "earlierEvents": "Events from an earlier installation still exist ({count}). Take them over, otherwise the service creates them again.",
+    "adoptEvents": "Take events over",
     "access": "Who may use it?",
     "accessHelp": {
       "sync": "Cards and offline data of this plugin are also stored on the devices of members without access; the app only hides them there. Confidential data belongs in collections that are not available offline (sync: false).",

@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from .. import access, audit, club_config, webhooks
+from .. import access, audit, club_config, service_events, webhooks
 from ..access import Access
 from ..auth import CurrentPrincipal
 from ..config import SERVER_VERSION, settings
@@ -676,14 +676,26 @@ def rollback(slug: str, p: CurrentPrincipal) -> dict:
 
 
 @router.delete("/{slug}")
-def remove(slug: str, p: CurrentPrincipal) -> dict:
-    """Entfernen samt Daten. Zuletzt erfährt es der Dienst (`PluginUninstalled`), dann löscht der Worker das Konto."""
+def remove(slug: str, p: CurrentPrincipal, events: Literal["keep", "cancel"] = "keep") -> dict:
+    """Entfernen samt Daten. Zuletzt erfährt es der Dienst (`PluginUninstalled`), dann löscht der Worker das Konto.
+    Termine bleiben mit dem Namen des Plugins stehen; mit `cancel` entfallen die künftigen."""
     with _open(p, slug) as (conn, row):
+        cancelled = service_events.let_go(conn, row.account_id, cancel=events == "cancel")
         emit(conn, "PluginUninstalled", "plugin", row.id, p.member_id, {"slug": slug, "account_id": row.account_id})
         audit.write(conn, p.member_id, "plugin.remove", "plugin", row.id, note=slug,
-                    before={**_snapshot(conn, row.id), "slug": slug})
+                    before={**_snapshot(conn, row.id), "slug": slug},
+                    after={"events": events, "events_cancelled": cancelled})
         conn.execute(text("SELECT cf_plugin_remove(:p)"), {"p": row.id})
     return {"slug": slug, "removed": True}
+
+
+@router.post("/{slug}/adopt-events")
+def adopt_events(slug: str, p: CurrentPrincipal) -> dict:
+    """Termine einer früheren Installation übernehmen. Ohne das legte der Dienst sie ein zweites Mal an."""
+    with _open(p, slug) as (conn, row):
+        n = service_events.adopt(conn, slug, row.account_id)
+        audit.write(conn, p.member_id, "plugin.adopt_events", "plugin", row.id, note=slug, after={"events": n})
+    return {"slug": slug, "adopted": n}
 
 
 # ---------------------------------------------------------------- Zugang des Dienstes
@@ -808,7 +820,8 @@ def put_settings(slug: str, body: SettingsIn, p: CurrentPrincipal) -> dict:
 def overview(p: CurrentPrincipal) -> dict:
     with admin_tx(p) as conn:
         rows = conn.execute(text("""
-            SELECT p.*, a.name AS account_name, pv.version AS previous,
+            SELECT p.*, a.name AS account_name, a.events_blocked_at, pv.version AS previous,
+              (SELECT count(*) FROM event_source s WHERE s.account_id = a.id AND s.withdrawn_at IS NULL) AS own_events,
               ARRAY(SELECT rudel_id FROM plugin_group g WHERE g.plugin_id = p.id ORDER BY 1) AS group_ids,
               (SELECT max(t.expires_at) FROM service_token t
                WHERE t.account_id = p.account_id AND t.revoked_at IS NULL) AS token_expires_at,
@@ -856,6 +869,8 @@ def _out(conn: Connection, r, roles: dict) -> dict:
         if service else None,
         "webhook": {"url": r.url, "failures": r.failures, "disabled_at": _iso(r.hook_disabled_at)}
         if service and r.url else None,
+        "events": {"own": r.own_events, "earlier": service_events.unbound(conn, r.slug),
+                   "account_id": str(r.account_id), "blocked_at": _iso(r.events_blocked_at)},
         "deletions": {"open": r.deletions_open, "failed": r.deletions_failed},
         "created_at": _iso(r.created_at), "updated_at": _iso(r.updated_at)}
 

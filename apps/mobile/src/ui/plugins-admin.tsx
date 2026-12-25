@@ -43,6 +43,7 @@ import { type AdminAction, Hint } from './admin';
 import { MemberPicker } from './event-form';
 import { FS } from './fonts';
 import { ChevronDown, Plus, TriangleAlert } from './icons';
+import { EventsBlocked, EventsFate } from './integrations-admin';
 import { SecretBox, whenText } from './integrations-admin';
 import { Button, Chip, ConfirmButton, EmptyState, Section, Segmented, SwitchRow, Tag, Text, TextField } from './kit';
 import { CARD_RADIUS, useTheme } from './theme';
@@ -153,7 +154,8 @@ export function PluginsPanel({ a }: { a: AdminAction }) {
           <View style={{ gap: 10 }}>
             {data.plugins.length === 0 ? <EmptyState testID="plugins-none">{tr('admin.plugins.none')}</EmptyState> : null}
             {data.plugins.map((p) => (
-              <PluginCard key={p.id} p={p} data={data} busy={a.busy} send={send} secrets={secrets?.slug === p.slug ? secrets : null} onSecrets={setSecrets} />
+              <PluginCard key={p.id} p={p} data={data} busy={a.busy} send={send} secrets={secrets?.slug === p.slug ? secrets : null} onSecrets={setSecrets}
+                onRelease={(account) => void a.wrap(() => auth.apiSend('POST', `/api/v1/admin/integrations/accounts/${account}/release-events`).then(load), tr('admin.plugins.saved'))} />
             ))}
           </View>
         </Section>
@@ -194,10 +196,11 @@ function Lines({ lines, testID }: { lines: string[]; testID?: string }) {
   );
 }
 
-function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugin; data: PluginOverview; busy: boolean; send: Send; secrets: Secrets | null; onSecrets: (s: Secrets | null) => void }) {
+function PluginCard({ p, data, busy, send, secrets, onSecrets, onRelease }: { p: AdminPlugin; data: PluginOverview; busy: boolean; send: Send; secrets: Secrets | null; onSecrets: (s: Secrets | null) => void; onRelease: (accountId: string) => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const [open, setOpen] = useState(false);
+  const [fate, setFate] = useState<'keep' | 'cancel'>('keep');
   const shown = p.manifest ?? p.pending!.manifest;
   const name = manifestText(p.name, locale);
   const expanded = open || !!p.pending || !!secrets;
@@ -278,6 +281,19 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
             </>
           ) : null}
 
+          {p.events?.blocked_at ? (
+            <EventsBlocked id={p.slug} busy={busy} onRelease={() => onRelease(p.events!.account_id)} />
+          ) : null}
+          {p.version && p.events?.earlier && p.effective_scopes?.includes('events:write') ? (
+            <View testID={`plugin-earlier-${p.slug}`} style={{ gap: 8 }}>
+              <Hint>{tr('admin.plugins.earlierEvents', { count: p.events.earlier })}</Hint>
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Button testID={`plugin-adopt-${p.slug}`} kind="secondary" label={tr('admin.plugins.adoptEvents')} disabled={busy} onPress={() => void send('POST', `/${p.slug}/adopt-events`, {}, tr('admin.plugins.saved'))} />
+              </View>
+            </View>
+          ) : null}
+          {p.events?.own ? <EventsFate id={p.slug} count={p.events.own} value={fate} onChange={setFate} /> : null}
+
           <View style={[styles.footer, { borderTopColor: t.divider }]}>
             {disabling ? (
               <View testID={`plugin-disable-hint-${p.slug}`} style={{ gap: 8 }}>
@@ -312,7 +328,7 @@ function PluginCard({ p, data, busy, send, secrets, onSecrets }: { p: AdminPlugi
                 label={tr('admin.plugins.remove')}
                 confirm={tr('admin.plugins.removeConfirm')}
                 disabled={busy}
-                onPress={() => void send('DELETE', `/${p.slug}`, undefined, tr(p.token ? 'admin.plugins.removed' : 'admin.plugins.removedNoService'))}
+                onPress={() => void send('DELETE', `/${p.slug}${p.events?.own ? `?events=${fate}` : ''}`, undefined, tr(p.token ? 'admin.plugins.removed' : 'admin.plugins.removedNoService'))}
               />
             </View>
           </View>

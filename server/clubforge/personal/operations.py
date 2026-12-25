@@ -117,6 +117,7 @@ class Event(BaseModel):
     waitlist: int
     guests: int
     capacity: int | None
+    answer_from: datetime | None = Field(description="Zusagen erst ab dann, `null` heißt sofort; absagen geht immer")
     answer_until: datetime = Field(description="Anmeldeschluss")
     my_answer: Literal["going", "maybe", "waitlist", "declined"] | None = Field(description="Eigene Antwort")
     responsible: bool = Field(description="Die Person ist für den Termin verantwortlich")
@@ -267,13 +268,15 @@ EVENT_COLS = f"""
    {EVENT_GROUPS}) AS groups,
   coalesce(s.going, 0) AS going, coalesce(s.maybe, 0) AS maybe, coalesce(s.waitlist, 0) AS waitlist,
   coalesce(s.guests, 0) AS guests, coalesce(o.capacity_override, e.capacity) AS capacity,
-  o.start_at - make_interval(mins => e.rsvp_deadline_min) AS answer_until, c.status AS my_answer,
+  o.start_at - make_interval(mins => e.rsvp_deadline_min) AS answer_until,
+  o.rsvp_opens_at AS answer_from, c.status AS my_answer,
   {RESPONSIBLE} AS responsible, coalesce(o.title_override, e.title) AS title,
   coalesce(o.location_override, e.location) AS location, o.cancel_reason,
   coalesce(o.description_override, e.description) AS description"""
 # Fehlt eine Antwort? Dieselbe Regel wie auf „Heute“ (packages/core/src/open-answers.ts)
 UNANSWERED = f"""(c.status IS NULL AND o.cancelled_at IS NULL
   AND o.start_at - make_interval(mins => e.rsvp_deadline_min) > now()
+  AND (o.rsvp_opens_at IS NULL OR o.rsvp_opens_at <= now())
   AND (coalesce(o.capacity_override, e.capacity) IS NULL OR e.waitlist
        OR coalesce(s.going, 0) + coalesce(s.guests, 0) < coalesce(o.capacity_override, e.capacity))
   AND (e.visibility = 'private' OR {RESPONSIBLE} OR CASE WHEN e.rrule IS NOT NULL
@@ -292,8 +295,8 @@ def midnight(d: date) -> datetime:
 
 def _event(r: Any, model: type[Event] = Event) -> Any:
     x = dict(r)
-    for k in ("start_at", "end_at", "answer_until"):
-        x[k] = x[k].astimezone(TZ)
+    for k in ("start_at", "end_at", "answer_until", "answer_from"):
+        x[k] = x[k] and x[k].astimezone(TZ)
     club = x.pop("visibility") == "club"
     fields = model.model_fields["content"].annotation.model_fields  # type: ignore[union-attr]
     return model(**{**x, "groups": [] if club else x["groups"]}, audience="club" if club else "groups",

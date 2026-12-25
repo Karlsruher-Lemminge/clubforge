@@ -59,6 +59,7 @@ import {
   useMyRudel,
   useNowIso,
   useSearchContext,
+  useNotYetOpen,
 } from '../src/data';
 import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
@@ -196,6 +197,7 @@ function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: strin
   const groups = eventGroups(o);
   const route = routeStats(o.route_badge);
   const closed = Date.now() >= new Date(o.start_at).getTime() - o.rsvp_deadline_min * 60_000;
+  const early = useNotYetOpen(o.rsvp_opens_at);
   const options: CommitmentStatus[] = o.allow_maybe ? ['going', 'maybe', 'declined'] : ['going', 'declined'];
   // Im Hellen trägt der Kopf die Kopffarbe; im Dunkeln ist die so dunkel wie der Grund, dort die zweite Fläche
   const band = t.dark
@@ -234,7 +236,8 @@ function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: strin
         </View>
       </Pressable>
       <View style={{ padding: 14, paddingTop: 10, gap: 10 }}>
-        <RsvpBar options={options} value={o.my_status} onSelect={(st) => void setCommitment(db, me, o.id, st)} isDisabled={(st) => closed && st !== 'declined'} />
+        <RsvpBar options={options} value={o.my_status} onSelect={(st) => void setCommitment(db, me, o.id, st)} isDisabled={(st) => (closed || early) && st !== 'declined'} />
+        {early && o.rsvp_opens_at ? <Text style={s.sub}>{tr('calendar.signupFrom', { day: fmtDay(o.rsvp_opens_at, dl), time: fmtTime(o.rsvp_opens_at, dl) })}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 }}>
           <Text style={s.sub}>{attendance(tr, o)}</Text>
           <RideHint o={o} />

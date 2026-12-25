@@ -1,7 +1,7 @@
 # Integrations-API
 
 Für Werkzeuge des Vereins, die niemandem persönlich gehören: Hallenbelegung, Kassenbuch, Anzeige im Vereinsheim. Sie lesen Termine
-und Mitglieder, zeigen eigene Karten in der App und benachrichtigen Mitglieder, ohne dass jemand die App ändert.
+und Mitglieder, pflegen eigene Termine, zeigen eigene Karten in der App und benachrichtigen Mitglieder, ohne dass jemand die App ändert.
 
 Ein Werkzeug arbeitet mit einem **Dienstkonto**. Geht es dagegen um deine eigenen Termine, nimm die
 [persönliche API](persoenlich.md). Brauchst du eigene Seiten und Formulare in der App, bau ein [Plugin](../plugins/README.md).
@@ -284,6 +284,104 @@ Antwort `403`:
 
 `fields` enthält nur Profilfelder, die die Person für alle Mitglieder freigegeben hat. Dazu kann wie im
 Beispiel eine Kontaktadresse gehören. Die Adresse, mit der sich jemand anmeldet, steht dort nie. Wer für die App gesperrt oder ausgetreten ist, fehlt.
+
+## Eigene Termine pflegen
+
+Ein Werkzeug kann Termine anlegen und aktuell halten: die Wettkämpfe eines Verbands, den Belegungsplan, die Trainingsplanung.
+Du schickst unter einem **eigenen Schlüssel** jedes Mal den ganzen Stand. clubforge vergleicht und ändert nur, was anders ist.
+
+- **Gleicher Stand, keine Wirkung.** Du darfst jede Nacht alles schicken. `unchanged` löst keine Mitteilung aus.
+- **Nur Eigenes.** Termine, die ein Mitglied oder ein anderes Konto angelegt hat, änderst du nicht.
+- **In der App** steht am Termin „über ‹Name des Kontos›“. Zusagen, Warteliste und Erinnerungen laufen wie sonst.
+- **Ziel** sind nicht private Gruppen (`visibility: rudel` mit `rudel_ids`), bei einem beschränkten Konto nur seine. Für Termine
+  an den ganzen Verein braucht das Konto zusätzlich `events:write:club`.
+- **Zeiten** sind Ortszeit des Vereins ohne Zeitzone, etwa `2027-03-03T19:00:00`. Eine Serie bleibt über die Zeitumstellung bei ihrer
+  Uhrzeit. Sie braucht ein Ende: `until_local` oder `COUNT` in der Regel.
+- **`?dry_run=true`** rechnet alles durch und schreibt nichts.
+
+Der Schlüssel hat bis zu 100 Zeichen und steht in der Adresse, also kodiere ihn. Nimm die Kennung aus deinem System und nichts, was
+eine Person verrät.
+
+### Der Verein hat das letzte Wort
+
+Ändert jemand im Verein einen deiner Termine, gilt das **je Feld** und bleibt. Dein nächstes `PUT` ändert die übrigen Felder und nennt
+die ausgelassenen in `skipped_fields`. Das ist kein Fehler: Versuche nicht, sie durchzusetzen. Beginn, Wiederholung und Ende einer
+Serie gehören dabei zusammen.
+
+- Einen **einzelnen Termin**, den jemand verlegt, abgesagt oder gelöscht hat, lässt du ebenso stehen.
+- Hat der Verein den **ganzen Termin** gelöscht oder in einen privaten Bereich verlegt, antwortet jedes `PUT` mit
+  `409 removed_by_club`. Schick ihn dann nicht unter einem neuen Schlüssel.
+- **Teilt** jemand die Serie („dieser und folgende“), behalten beide Teile deinen Schlüssel. `GET /events/own` zeigt sie einzeln, den zweiten mit
+  `from_date`.
+- Im Verein kann, wer den Termin bearbeiten darf, unter „Bearbeiten“ wählen, dass wieder du ihn pflegst. Du bekommst dann `EventUpdated`
+  ohne `by_self`; schick den Stand noch einmal.
+
+### Wen eine Änderung erreicht
+
+Verlegst du einen Termin oder sagst ihn ab, erfahren es alle Betroffenen, wie bei einer Änderung von Hand. Das lässt sich nicht abschalten.
+Nur beim **Anlegen** unterdrückt `quiet: true` die Mitteilungen über neue Termine; nimm das für den ersten Import. In der
+Zusammenfassung per Mail stehen sie trotzdem.
+
+### Verantwortliche eintragen
+
+`responsible_ids` nennt Personen aus der Zielgruppe. **Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt.** Ein Dienstkonto
+braucht dafür `members:read` und nimmt die IDs aus `GET /members`, der Dienst eines Plugins nimmt seine eigenen Kennungen. Wer nicht (mehr) in
+Frage kommt, steht in `unknown_people`, der Termin wird trotzdem geschrieben. Eingetragene erfahren es gesammelt: eine Mitteilung,
+sobald zehn Minuten nichts mehr dazukam.
+
+### Notbremse
+
+Ein Fehler in deiner Quelle soll nicht die Saison absagen. Ein Aufruf, der künftige Termine absagt, verlegt oder löscht, zählt deshalb
+einmal, bei Terminen mit Antworten je Termin (`heavy` in der Antwort). Ab 30 in einer Stunde lehnt clubforge ihn mit `429 bulk_change` ab und
+sperrt das Schreiben, bis ein Vereins-Admin es freigibt; die Freigabe gilt eine Stunde. Alle Vereins-Admins bekommen eine
+Mitteilung. Brich dann ab und melde es, statt es weiter zu versuchen. Prüfe größere Änderungen vorher mit `dry_run`.
+
+### PUT /events/{key}
+
+<!-- erzeugt: endpunkt PUT /events/{key} -->
+
+<!-- Ende erzeugt -->
+
+Was du weglässt, bekommt seinen Standard, nicht den bisherigen Wert.
+
+### PUT /events/{key}/dates/{day}
+
+<!-- erzeugt: endpunkt PUT /events/{key}/dates/{day} -->
+
+<!-- Ende erzeugt -->
+
+`day` ist der Tag aus der Regel der Serie, auch wenn der Termin auf einen anderen verlegt ist. Auch hier gilt der ganze Stand: `{}`
+heißt „folgt der Serie“ und nimmt deine eigene Absage zurück, nie die des Vereins.
+
+### DELETE /events/{key}
+
+<!-- erzeugt: endpunkt DELETE /events/{key} -->
+
+<!-- Ende erzeugt -->
+
+Hat niemand geantwortet und noch nichts begonnen, verschwindet der Termin. Sonst sagt clubforge die künftigen ab, Vergangenes bleibt stehen.
+Eine Serie endet damit. Ein späteres `PUT` mit demselben Schlüssel nimmt das zurück oder legt neu an.
+
+### GET /events/own
+
+<!-- erzeugt: endpunkt GET /events/own -->
+
+<!-- Ende erzeugt -->
+
+Wird das Konto gelöscht, entscheiden die Vereins-Admins: Die Termine bleiben mit dem Namen des Kontos stehen und gehören dann dem Verein,
+oder die künftigen entfallen.
+
+### Vollständiges Beispiel: Wettkampf-Abgleich
+
+<!-- erzeugt: quelltext wettkampf_abgleich.py -->
+
+<!-- Ende erzeugt -->
+
+### Vollständiges Beispiel: Trainingsplan übertragen
+
+<!-- erzeugt: quelltext trainingsplan_uebertragen.py -->
+
+<!-- Ende erzeugt -->
 
 ## Erweiterungsdaten
 
@@ -752,14 +850,18 @@ Dublette kommt `200` mit der ID der ersten Nachricht. An den ganzen Verein (`aud
 | 403 | `missing_scope` | Dem Konto fehlt das Recht; `detail` nennt es |
 | 403 | `namespace_taken` | Der Namespace gehört einem anderen Konto |
 | 403 | `forbidden` | Ein beschränktes Konto wollte nicht nur seine Gruppe benachrichtigen |
-| 404 | `not_found` | Das Modul **Integrationen** ist aus |
+| 404 | `not_found` | Das Modul **Integrationen** ist aus, oder unter diesem Schlüssel gibt es keinen Termin |
+| 409 | `removed_by_club` | Der Verein hat deinen Termin gelöscht oder übernommen; lass es dabei |
+| 409, 422 | `event_past` | Der Termin ist vorbei oder soll in der Vergangenheit beginnen |
 | 422 | `invalid_input` | Ein Feld fehlt, ist unbekannt oder hat den falschen Typ; `issues` nennt die Stellen |
 | 422 | `invalid_cursor` | `cursor` stammt nicht aus `next_cursor` |
 | 422 | `invalid_query` | `from` oder `to` ohne Zeitzone, verdreht oder zu weit auseinander |
 | 422 | `invalid_record`, `invalid_owner` | Daten passen nicht zum Schema oder sind zu groß; der Besitzer passt nicht oder ist nicht erreichbar |
 | 422 | `too_many_records`, `namespace_full` | Zu viele Einträge am Besitzer oder im Namespace |
 | 422 | `invalid_rudel` | Unbekannte oder private Gruppe |
-| 429 | `rate_limited`, `notify_limit` | Zu viele Anfragen oder Benachrichtigungen; `Retry-After` abwarten |
+| 422 | `no_occurrences`, `single_event` | Die Regel ergibt keinen künftigen Termin; Einzelheiten eines Termins ohne Serie gehören an den Termin selbst |
+| 429 | `rate_limited`, `notify_limit`, `event_limit` | Zu viele Anfragen, Benachrichtigungen oder Änderungen; `Retry-After` abwarten |
+| 429 | `bulk_change` | [Notbremse](#notbremse); nicht wiederholen, ein Vereins-Admin muss freigeben |
 
 Passt der Aufbau der Anfrage oder eines Bausteins nicht, nennt `issues` jede Stelle, höchstens 20:
 

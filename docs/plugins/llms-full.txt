@@ -41,6 +41,7 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | Termine, Gruppen und Mitglieder lesen | ja | [Brücke](referenz/bruecke.md) oder [Dienst](referenz/dienst.md) |
 | eine Karte mit eigenem, veränderlichem Inhalt, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
 | auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
+| eigene Termine anlegen und pflegen | ja, mit Dienst | [`PUT /events/{key}`](referenz/dienst.md#eigene-termine) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
 | einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
 | lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
@@ -74,14 +75,13 @@ Was davon in welcher App ankommt:
   `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
 - **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich).
-- **Handeln im Namen einer Person**, eigene Termine und Neuigkeiten, Chat, Statistik.
+- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat, Statistik.
 - **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:
 
 | Recht | Vorgesehen für |
 | --- | --- |
-| `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
 | `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
@@ -3593,6 +3593,10 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
 | GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
 | POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
+| GET | `/events/own` | Eigene Termine mit Schlüssel und Änderungen von Hand (`events:write`) | `cursor`, `limit` |
+| PUT | `/events/{key}` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (`events:write`) | `dry_run` |
+| DELETE | `/events/{key}` | Eigenen Termin zurückziehen (`events:write`) | `dry_run` |
+| PUT | `/events/{key}/dates/{day}` | Einen Termin der eigenen Serie ändern oder absagen (`events:write`) | `dry_run` |
 
 In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
 
@@ -3677,6 +3681,20 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 
 Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur für die Mitglieder](referenz/sammlungen.md#sync), die den Besitzer sehen. Eigene Datensätze darin kann er ersetzen und löschen. Soll er lesen, nimm `sync: false`. Was der Dienst schreibt, löst keinen Webhook aus.
+
+## Eigene Termine
+
+Mit `events:write` legt der Dienst Termine und Serien an und hält sie aktuell: `PUT /events/{key}` mit dem ganzen Stand, `DELETE /events/{key}` zum
+Zurückziehen, `PUT /events/{key}/dates/{JJJJ-MM-TT}` für einen Tag einer Serie, `GET /events/own` für die eigenen Schlüssel. Alles dazu steht unter
+[Eigene Termine pflegen](../api/integration.md#eigene-termine-pflegen), auch zwei vollständige Beispiele.
+
+Für Plugins gilt außerdem:
+
+- **Ziel:** nur Gruppen, für die das Plugin freigegeben ist. Termine an den ganzen Verein brauchen zusätzlich `events:write:club`.
+- **Verantwortliche** nennst du mit der Kennung, die das Plugin von der Person kennt. Wer nicht zugestimmt hat, steht in `unknown_people`. Eine Verantwortung
+  gibt Rechte: Die Person darf den Termin bearbeiten und sieht, wer teilnimmt. Sag ihr das, bevor du sie einträgst.
+- **Neu installiert?** Bis ein Vereins-Admin die Termine der früheren Installation übernimmt, kennt der Dienst sie nicht. Ist `GET /events/own` leer, obwohl du
+  schon Termine angelegt hattest, warte mit dem ersten Abgleich, sonst stehen sie doppelt.
 
 ## Benachrichtigung senden
 
@@ -3912,29 +3930,36 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 401 | `token_expired` | „Token abgelaufen“ |
 | 401 | `token_revoked` | „Token widerrufen“ |
 | 401 | `unauthenticated` | „Token fehlt (Authorization: Bearer cfi_…)“ |
-| 403 | `forbidden` | „Ein Dienst sieht Personen nur als Kennung“, „Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin“, „In diese Sammlung darfst du hier nicht schreiben“ |
+| 403 | `forbidden` | „Ein Dienst sieht Personen nur als Kennung“, „Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin“, „Dieses Dienstkonto ist auf eine Gruppe beschränkt“, „In diese Sammlung darfst du hier nicht schreiben“ |
 | 403 | `limited_to_groups` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | 403 | `missing_scope` | „Dem Dienstkonto fehlt das Recht …“, „Dem Plugin fehlt das Recht …“ |
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Datensatz nicht gefunden“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Datensatz nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
+| 409 | `event_past` | „Der Termin ist schon vorbei und lässt sich nicht mehr ändern“ |
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
+| 409 | `removed_by_club` | „Der Verein hat diesen Termin gelöscht oder übernommen“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | 422 | `empty_role` | „Diese Rolle hat gerade niemand“ |
+| 422 | `event_past` | „Der Termin liegt in der Vergangenheit“ |
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
-| 422 | `invalid_input` | – |
+| 422 | `invalid_input` | „Der Zusagebeginn muss vor dem Anmeldeschluss liegen“ |
 | 422 | `invalid_owner` | „Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt“, „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
 | 422 | `invalid_query` | „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Zeitraum zwischen 0 und … Tagen“ |
 | 422 | `invalid_record` | „Der Datensatz ist kein gültiges JSON“, „Unbekannter Anzeige-Baustein …“, „… passt nicht zu Besitzer …“, „Der Baustein passt nicht zu seinem Schema“, „Namespace, Typ oder Schlüssel ungültig“, „Die Daten sind zu groß“, „Der Datensatz passt nicht zur Sammlung“ |
 | 422 | `invalid_role` | „Diese Rolle hat das Plugin nicht“ |
 | 422 | `invalid_rudel` | „Gruppe unbekannt oder für dieses Dienstkonto nicht erlaubt“ |
 | 422 | `namespace_full` | „Höchstens … Zeilen und … MB je Namespace“ |
+| 422 | `no_occurrences` | „Die Regel erzeugt keinen Termin“ |
 | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |
+| 422 | `single_event` | „Der Termin gehört zu keiner Serie, bitte den Termin selbst ändern“ |
 | 422 | `too_many_records` | „Höchstens … Zeilen je Namespace und Besitzer“ |
 | 422 | `unknown_person` | „Eine genannte Person gibt es nicht“ |
 | 422 | `use_records` | „Für eine Sammlung gibt es /plugin/records“ |
+| 429 | `bulk_change` | „Zu viele Absagen, Verschiebungen oder Löschungen in einer Stunde. Weiter geht es erst, wenn ein Vereins-Admin das freigibt“ |
+| 429 | `event_limit` | – |
 | 429 | `notify_limit` | – |
 | 429 | `rate_limited` | „Höchstens … Anfragen pro Minute“ |
 
@@ -4426,6 +4451,8 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden | Glocke und Push mit dem Namen des Plugins; höchstens 6 je Stunde, an den ganzen Verein 2 je Tag. | Dienst |
 | `notify:member` | Einzelne Personen benachrichtigen | Glocke und Push an Personen, die dem Plugin zugestimmt haben, oder an die Person, die es gerade benutzt; eigenes Kontingent, je Person abschaltbar. | `identity: required` |
 | `notify:roles` | Rollen des Plugins benachrichtigen | Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar. | – |
+| `events:write` | Eigene Termine anlegen und ändern | Unter dem Namen des Plugins, nur in freigegebenen Gruppen und nur selbst angelegte Termine. Was jemand von Hand ändert, bleibt. Es kann Personen als Verantwortliche eintragen, die ihm ihre Kennung gegeben haben: Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt. | Dienst |
+| `events:write:club` | Eigene Termine für den ganzen Verein | Auch Termine an alle Mitglieder statt nur an freigegebene Gruppen. | `events:write`, Dienst |
 | `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
 | `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
 
@@ -4466,7 +4493,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 
 | Recht | Vorgesehen für |
 | --- | --- |
-| `events:write` | Eigene Termine anlegen und ändern |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
 | `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
@@ -5016,6 +5042,9 @@ Noch nicht verfügbar, im Manifest aber erlaubt:
 | --- | --- |
 | `BotMentioned` | Plugin im Chat erwähnt |
 
+Hat der Dienst die Änderung selbst ausgelöst, etwa mit [`PUT /events/{key}`](referenz/dienst.md#eigene-termine), steht in `data` zusätzlich `by_self: true`.
+Übergehe diese Meldungen, sonst antwortet er endlos auf sich selbst.
+
 ### `CommitmentChanged`
 
 Jemand hat zu- oder abgesagt. Wer, erfährt der Dienst nicht. Sehen nur Verantwortliche die Teilnehmerliste eines Termins, kommt gar nichts, denn auch Zahlen verrieten mit der Uhrzeit, wer es war.
@@ -5158,6 +5187,16 @@ es nie.
 
 Sieh dir nach der Freigabe die Karten und Mitteilungen des Plugins an: Steht auf einer Karte für alle ein Termin, der nur für eine Gruppe gedacht ist, melde es den Autor:innen und schalte
 das Plugin so lange ab. clubforge kann das nicht verhindern ([Regel](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
+
+### Termine des Plugins
+
+Mit dem Recht „Eigene Termine anlegen und ändern“ trägt ein Plugin Termine in den Kalender ein; am Termin steht „über ‹Name›“. Was ihr daran von
+Hand ändert, bleibt. Trägt es Verantwortliche ein, dürfen diese den Termin bearbeiten und sehen, wer teilnimmt.
+
+- **Gesperrt nach zu vielen Änderungen:** Sagt es binnen einer Stunde sehr viele Termine ab oder verlegt sie, hält clubforge es an und meldet
+  es allen Vereins-Admins. Prüft erst, was geschah, dann **Wieder freigeben** (für eine Stunde).
+- **Entfernen:** Ihr wählt, ob die Termine stehen bleiben oder die künftigen entfallen. Installiert ihr dasselbe Plugin später wieder, bietet clubforge
+  an, die früheren Termine zu übernehmen. Ohne das legt es sie ein zweites Mal an.
 
 ### Wer darf es nutzen?
 

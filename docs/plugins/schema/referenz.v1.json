@@ -1,7 +1,6 @@
 {
   "$comment": "Erzeugt aus server/clubforge/plugins/reference.py, nicht von Hand ändern",
   "unwired_scopes": [
-    "events:write",
     "news:write",
     "chat:write",
     "chat:mentions",
@@ -864,6 +863,7 @@
         "texts": [
           "Ein Dienst sieht Personen nur als Kennung",
           "Dieses Dienstkonto ist auf eine Gruppe beschränkt; Benachrichtigungen gehen nur dorthin",
+          "Dieses Dienstkonto ist auf eine Gruppe beschränkt",
           "In diese Sammlung darfst du hier nicht schreiben"
         ]
       },
@@ -901,6 +901,7 @@
         "code": "not_found",
         "texts": [
           "Integrationen sind nicht eingeschaltet",
+          "Termin nicht gefunden",
           "Datensatz nicht gefunden"
         ]
       },
@@ -910,6 +911,13 @@
         "texts": [
           "Dieses Dienstkonto gehört zu keinem Plugin",
           "Dieses Plugin gibt es nicht oder es ist abgeschaltet"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "event_past",
+        "texts": [
+          "Der Termin ist schon vorbei und lässt sich nicht mehr ändern"
         ]
       },
       {
@@ -928,6 +936,13 @@
       },
       {
         "status": 409,
+        "code": "removed_by_club",
+        "texts": [
+          "Der Verein hat diesen Termin gelöscht oder übernommen"
+        ]
+      },
+      {
+        "status": 409,
         "code": "version_conflict",
         "texts": [
           "Der Datensatz wurde inzwischen geändert"
@@ -942,6 +957,13 @@
       },
       {
         "status": 422,
+        "code": "event_past",
+        "texts": [
+          "Der Termin liegt in der Vergangenheit"
+        ]
+      },
+      {
+        "status": 422,
         "code": "invalid_cursor",
         "texts": [
           "Diese Fortsetzung gilt hier nicht"
@@ -950,7 +972,9 @@
       {
         "status": 422,
         "code": "invalid_input",
-        "texts": []
+        "texts": [
+          "Der Zusagebeginn muss vor dem Anmeldeschluss liegen"
+        ]
       },
       {
         "status": 422,
@@ -1005,11 +1029,25 @@
       },
       {
         "status": 422,
+        "code": "no_occurrences",
+        "texts": [
+          "Die Regel erzeugt keinen Termin"
+        ]
+      },
+      {
+        "status": 422,
         "code": "quota_exceeded",
         "texts": [
           "Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit",
           "Höchstens … Datensätze und … MB je Plugin",
           "Höchstens … Datensätze an derselben Stelle"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "single_event",
+        "texts": [
+          "Der Termin gehört zu keiner Serie, bitte den Termin selbst ändern"
         ]
       },
       {
@@ -1032,6 +1070,18 @@
         "texts": [
           "Für eine Sammlung gibt es /plugin/records"
         ]
+      },
+      {
+        "status": 429,
+        "code": "bulk_change",
+        "texts": [
+          "Zu viele Absagen, Verschiebungen oder Löschungen in einer Stunde. Weiter geht es erst, wenn ein Vereins-Admin das freigibt"
+        ]
+      },
+      {
+        "status": 429,
+        "code": "event_limit",
+        "texts": []
       },
       {
         "status": 429,
@@ -1430,6 +1480,54 @@
       "path": "/notify",
       "summary": "Benachrichtigung an Mitglieder (notify:send)",
       "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/events/own",
+      "summary": "Eigene Termine mit Schlüssel und Änderungen von Hand (events:write)",
+      "query": [
+        {
+          "name": "cursor",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/events/{key}",
+      "summary": "Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (events:write)",
+      "query": [
+        {
+          "name": "dry_run",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/events/{key}",
+      "summary": "Eigenen Termin zurückziehen (events:write)",
+      "query": [
+        {
+          "name": "dry_run",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/events/{key}/dates/{day}",
+      "summary": "Einen Termin der eigenen Serie ändern oder absagen (events:write)",
+      "query": [
+        {
+          "name": "dry_run",
+          "required": false
+        }
+      ]
     }
   ],
   "ui": {

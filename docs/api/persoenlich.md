@@ -132,6 +132,7 @@ Antwort `200`:
       "waitlist": 0,
       "guests": 0,
       "capacity": 20,
+      "answer_from": null,
       "answer_until": "2027-01-05T18:30:00+01:00",
       "my_answer": "going",
       "responsible": false,
@@ -228,6 +229,7 @@ Antwort `200`:
       "waitlist": 0,
       "guests": 0,
       "capacity": 20,
+      "answer_from": null,
       "answer_until": "2027-01-05T18:30:00+01:00",
       "my_answer": null,
       "responsible": false,
@@ -294,6 +296,7 @@ Antwort `200`:
   "waitlist": 0,
   "guests": 0,
   "capacity": 20,
+  "answer_from": null,
   "answer_until": "2027-01-05T18:30:00+01:00",
   "my_answer": null,
   "responsible": false,
@@ -685,7 +688,8 @@ Antwort `409`:
 
 Wirkt sofort. Ist der Termin voll, landet die Zusage auf der Warteliste (`answer: waitlist`), `waitlist_pos` nennt den Platz.
 
-Weitere Fehler: `409 occurrence_cancelled`, `409 rsvp_closed` (Anmeldeschluss vorbei), `409 capacity_full` (voll und ohne
+Weitere Fehler: `409 occurrence_cancelled`, `409 rsvp_closed` (Anmeldeschluss vorbei), `409 rsvp_not_open` (Zusagen erst
+ab `opens_at`, absagen geht schon), `409 capacity_full` (voll und ohne
 Warteliste), `422 maybe_not_allowed` („vielleicht“ ist bei diesem Termin nicht erlaubt), `422 not_in_audience` (der Termin geht nicht
 an dich).
 
@@ -1234,6 +1238,7 @@ Nach dem Veröffentlichen steht die Zielgruppe fest. „Wichtig“ gibt es nur i
 | `waitlist` | Zahl | Personen auf der Warteliste |
 | `guests` | Zahl | Mitgebrachte Gäste |
 | `capacity` | Zahl oder `null` | Höchstzahl der Personen, `null` ohne Grenze |
+| `answer_from` | Zeitpunkt oder `null` | Zusagen erst ab dann, `null` heißt sofort; absagen geht immer |
 | `answer_until` | Zeitpunkt | Anmeldeschluss |
 | `my_answer` | `going`, `maybe`, `waitlist`, `declined` oder `null` | Eigene Antwort |
 | `responsible` | `true`/`false` | Die Person ist für den Termin verantwortlich |

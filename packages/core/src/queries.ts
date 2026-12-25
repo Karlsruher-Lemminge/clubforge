@@ -53,7 +53,7 @@ export const Q_UPCOMING = `
          coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id,
          e.visibility, e.rrule, o.modified,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
-         s.going, s.maybe, s.waitlist, s.guests, e.waitlist AS waitlist_on, e.rsvp_deadline_min,
+         s.going, s.maybe, s.waitlist, s.guests, e.waitlist AS waitlist_on, e.rsvp_deadline_min, o.rsvp_opens_at,
          CASE WHEN coalesce(o.responsible_ids, '[]') <> '[]' THEN o.responsible_ids ELSE e.responsible_ids END AS responsible_ids,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
          e.color, ${EVENT_GROUPS}, ${RIDE_SUMMARY('?1')}, ${ROUTE_BADGE('o.id', 'e.id')}
@@ -117,7 +117,7 @@ export const Q_OCCURRENCE = `
   SELECT o.id, o.start_at, o.end_at, e.all_day, o.cancelled_at, o.cancel_reason,
          coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description) AS description,
          coalesce(o.location_override, e.location) AS location, coalesce(o.capacity_override, e.capacity) AS capacity,
-         e.allow_maybe, e.rsvp_deadline_min, e.participants_visibility, e.rrule, e.id AS event_id, o.modified, e.min_participants,
+         e.allow_maybe, e.rsvp_deadline_min, o.rsvp_opens_at, e.source_name, e.participants_visibility, e.rrule, e.id AS event_id, o.modified, e.min_participants,
          -- Vereinsort des Events mit Koordinaten für die kleine Karte (F-EVT-09, SPEC.md § 8.8)
          pl.name AS place_name, pl.address AS place_address, pl.lat AS place_lat, pl.lon AS place_lon,
          -- Verantwortliche: abweichende des Termins, sonst die des Events (F-EVT-08)
@@ -882,7 +882,7 @@ export const Q_NEWS_THUMBS = `
 export const Q_SEARCH_OCCURRENCES = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at,
          coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location,
-         coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id, e.allow_maybe, e.rsvp_deadline_min,
+         coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id, e.allow_maybe, e.rsvp_deadline_min, o.rsvp_opens_at,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.waitlist, s.guests,
          (SELECT count(*) FROM pending_command p WHERE p.target_id = o.id) AS pending,
