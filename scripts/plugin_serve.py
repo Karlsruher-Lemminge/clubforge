@@ -20,10 +20,13 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 UTC = timezone.utc  # noqa: UP017 – datetime.UTC gibt es erst ab Python 3.11
 HERE = Path(__file__).resolve().parent
 HOST_PAGE = HERE / "plugin_serve.html"
+BERLIN = "Europe/Berlin"
+EVENTS_PAGE = 3  # clubforge liefert 500; hier so wenige, dass fehlendes Blättern sofort auffällt
 BRIDGE = HERE.parent / "docs/plugins/sdk/bridge.v1.json"
 
 # Gleich wie auf dem Server, geprüft von test-plugin-serve.py bei clubforge
@@ -263,9 +266,60 @@ def sample_events() -> list[dict]:
     ]
 
 
+def read_events(path: Path) -> list[dict]:
+    """Eigene Termine aus einer JSON-Datei, Form wie `events.list`. Pflicht sind `title`, `start_at` und `end_at`; was sonst
+    fehlt, wird ergänzt. Zeiten ohne Zeitzone gelten in Europe/Berlin, `rudel_ids` nimmt auch die Namen der Gruppen."""
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as e:
+        raise ValueError(f"{path} lässt sich nicht lesen: {e.strerror}") from None
+    except ValueError as e:
+        raise ValueError(f"{path} ist kein JSON: {e}") from None
+    if not isinstance(rows, list):
+        raise ValueError(f"{path}: Hier gehört eine Liste von Terminen hin")
+    names = {name: i for i, name in GROUPS.items()}
+    fields = {m["name"]: m for m in json.loads(BRIDGE.read_text(encoding="utf-8"))["methods"]}["events.list"]
+    fields = fields["result"]["properties"]["occurrences"]["items"]["properties"]
+    out = []
+    for n, row in enumerate(rows):
+        where = f"{path}: Termin {n + 1}"
+        if not isinstance(row, dict) or not isinstance(row.get("title"), str):
+            raise ValueError(f"{where} braucht title, start_at und end_at")
+        if unknown := sorted(set(row) - set(fields)):
+            raise ValueError(f"{where}: unbekanntes Feld {unknown[0]}")
+        e = {"id": fixed(f"datei/{n}"), "event_id": fixed(f"reihe/{row['title']}"), "all_day": False, "location": None,
+             "cancelled_at": None, "cancel_reason": None, "rudel_ids": [], "capacity": None, "going": 0, "maybe": 0,
+             "waitlist": 0, **row}
+        for k in ("start_at", "end_at", "cancelled_at"):
+            if e.get(k) is None and k == "cancelled_at":
+                continue
+            try:
+                t = datetime.fromisoformat(re.sub("Z$", "+00:00", e[k]))
+                e[k] = iso(t if t.tzinfo else t.replace(tzinfo=ZoneInfo(BERLIN)))
+            except ZoneInfoNotFoundError:
+                raise ValueError(f"{where}: Dieses Python kennt {BERLIN} nicht. Gib die Zeitzone mit an, etwa "
+                                 "2026-10-05T18:00+02:00") from None
+            except (KeyError, TypeError, ValueError):
+                raise ValueError(f"{where}: {k} braucht die Form 2026-10-05T18:00") from None
+        if not isinstance(e["rudel_ids"], list) or not all(isinstance(g, str) for g in e["rudel_ids"]):
+            raise ValueError(f"{where}: rudel_ids ist eine Liste, möglich sind {', '.join(names)}")
+        e["rudel_ids"] = [names.get(g, g) for g in e["rudel_ids"]]
+        if unknown := [g for g in e["rudel_ids"] if g not in GROUPS]:
+            raise ValueError(f"{where}: Die Gruppe {unknown[0]} gibt es im Nachbau nicht, möglich sind {', '.join(names)}")
+        if wrong := next((k for k, v in e.items() if k != "rudel_ids" and param_problem(fields[k], v)), None):
+            raise ValueError(f"{where}: {wrong} passt nicht, siehe events.list in docs/plugins/referenz/bruecke.md")
+        if e["end_at"] < e["start_at"]:
+            raise ValueError(f"{where} endet vor dem Beginn")
+        out.append(e)
+    if len({e["id"] for e in out}) < len(out):
+        raise ValueError(f"{path}: Zwei Termine haben dieselbe id")
+    return out
+
+
 class Club:
-    def __init__(self, folder: Path, tool):
+    def __init__(self, folder: Path, tool, events: Path | None = None):
         self.folder, self.tool, self.lock = folder.resolve(), tool, threading.RLock()
+        self.events_file = events
         self.bridge = json.loads(BRIDGE.read_text(encoding="utf-8"))
         self.methods = {m["name"]: m for m in self.bridge["methods"]}
         self.events, self.records, self.log = sample_events(), [], []
@@ -282,13 +336,18 @@ class Club:
         self.roles = {p: {r["id"] for r in self.m.get("roles", [])} if p == "mia" else set() for p in PEOPLE}
 
     def load(self) -> None:
-        """Bei jedem Neuladen: So wirkt eine Änderung am Manifest ohne Neustart, die Datensätze bleiben"""
+        """Bei jedem Neuladen: So wirkt eine Änderung an Manifest oder Terminen ohne Neustart, die Datensätze bleiben"""
         path = self.folder / self.tool.FILENAME
         if not path.is_file():
             raise self.tool.Stop(self.tool.FAILED, f"{self.tool.FILENAME} fehlt in {self.folder}")
         m, problems = self.tool.quick(path.read_bytes(), None)
         if problems:
             raise self.tool.Stop(self.tool.FAILED, *problems)
+        if self.events_file:
+            try:
+                self.events = read_events(self.events_file)
+            except ValueError as e:
+                raise self.tool.Stop(self.tool.USAGE, str(e)) from None
         self.m = m
 
     # -------------------------------------------------------- Personen
@@ -335,6 +394,11 @@ class Club:
         if kind == "member" or not self.owner_ok(kind, owner, False):
             return kind == "member" and owner == me
         return kind == "rudel" or self.sees(me, self.target(kind, owner)["rudel_ids"])
+
+    def refused(self, c: dict) -> Fail:
+        if c["owner"] == "club" and self.bound:
+            return rejected("limited_to_groups", "Freigabe nur für Gruppen: am Verein (owner: club) darf dann niemand schreiben")
+        return Fail("forbidden")
 
     def owner_ok(self, kind: str, owner: str | None, bound: bool) -> bool:
         bound = bound and self.bound
@@ -495,7 +559,7 @@ class Club:
             if not unnamed and (p["owner"]["type"], owner) != (c["owner"], old["owner"]):
                 raise rejected("invalid_owner", "Der Besitzer lässt sich nicht ändern")
             if not self.may(me, c, "write", old["owner"], old["author"]):
-                raise Fail("forbidden")
+                raise self.refused(c)
             if p.get("version", old["version"]) != old["version"]:
                 raise Fail("conflict")
         else:
@@ -510,7 +574,7 @@ class Club:
                 general = c["owner"] != "club" and self.may(me, c, "write", None, me)
                 if general and not self.sees_owner(me, c["owner"], owner):
                     raise rejected("invalid_owner", "Diesen Besitzer gibt es nicht, oder die Person sieht ihn nicht")
-                raise Fail("forbidden")
+                raise self.refused(c)
         self.check(c, data)
         now = iso(datetime.now(UTC))
         if old:
@@ -579,9 +643,17 @@ class Club:
         start, end = (datetime.fromisoformat(re.sub("Z$", "+00:00", p[k])) for k in ("from", "to"))
         if not timedelta(0) < end - start <= timedelta(days=400):
             raise rejected("invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
-        rows = [e for e in self.events if self.sees(me, e["rudel_ids"])
-                and start <= datetime.fromisoformat(e["start_at"].replace("Z", "+00:00")) < end]
-        return {"occurrences": sorted(rows, key=lambda e: (e["start_at"], e["id"])), "next_cursor": None}
+        after = None
+        if "cursor" in p:
+            after = tuple(p["cursor"].split("|"))
+            if len(after) != 2:
+                raise rejected("invalid_query", "Diese Fortsetzung gibt es nicht")
+        rows = sorted((e for e in self.events if self.sees(me, e["rudel_ids"])
+                       and start <= datetime.fromisoformat(e["start_at"].replace("Z", "+00:00")) < end
+                       and (after is None or (e["start_at"], e["id"]) > after)), key=lambda e: (e["start_at"], e["id"]))
+        page = rows[:EVENTS_PAGE]
+        return {"occurrences": page,
+                "next_cursor": f"{page[-1]['start_at']}|{page[-1]['id']}" if len(rows) > EVENTS_PAGE else None}
 
     def members_search(self, me: str, p: dict) -> dict:
         if len(p["query"].strip()) < 2:
@@ -715,6 +787,12 @@ def handler(club: Club, port: int):
         def log_message(self, *_) -> None:
             pass
 
+        def handle(self) -> None:
+            try:
+                super().handle()
+            except ConnectionError:  # Neuladen bricht laufende Anfragen ab; das ist kein Fehler des Plugins
+                self.close_connection = True
+
         def send(self, status: int, body: bytes, headers: dict[str, str]) -> None:
             self.send_response(status)
             for k, v in {**headers, "Content-Length": str(len(body))}.items():
@@ -791,12 +869,12 @@ def handler(club: Club, port: int):
     return Handler
 
 
-def serve(folder: Path, port: int, tool) -> ThreadingHTTPServer:
+def serve(folder: Path, port: int, tool, events: Path | None = None) -> ThreadingHTTPServer:
     """Fertiger Server; `serve_forever` ruft auf, wer ihn haben will"""
     for needed in (HOST_PAGE, BRIDGE):
         if not needed.is_file():
             raise tool.Stop(tool.USAGE, f"{needed} fehlt. serve braucht den ganzen Ordner des Repos")
-    club = Club(folder, tool)
+    club = Club(folder, tool, events)
     if not any(p.get("kind") == "app" for p in club.m.get("pages", [])):
         raise tool.Stop(tool.FAILED, "Das Plugin hat keine Seite mit \"kind\": \"app\", hier gibt es nichts zu zeigen")
     try:

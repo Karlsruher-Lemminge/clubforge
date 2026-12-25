@@ -65,7 +65,7 @@ const CODES: Record<string, ErrorCode> = {
   conflict: 'conflict',
 };
 /** Gründe, die das Plugin kennen soll, obwohl ihr Status sonst etwas Allgemeineres hieße (409, 403) */
-const REJECTED = new Set(['record_id_taken', 'record_key_used', 'muted', 'rules_not_accepted']);
+const REJECTED = new Set(['record_id_taken', 'record_key_used', 'limited_to_groups', 'muted', 'rules_not_accepted']);
 const STATUS: Record<number, ErrorCode> = { 0: 'offline', 401: 'forbidden', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 429: 'rate_limited', 502: 'offline', 503: 'offline', 504: 'offline' };
 
 /** Fehler der API → Fehler der Brücke. Vom Text der API sieht das Plugin nichts, nur bei `rejected` deren Code. */
