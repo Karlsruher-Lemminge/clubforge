@@ -641,5 +641,7 @@ def test_seite_liest_termine_fremder_gruppen(owner, api, slug):  # noqa: F811
     finally:
         with owner.begin() as c:
             for g, e, _ in made.values():
+                for table in ("occurrence", "event_rudel"):
+                    c.execute(text(f"DELETE FROM {table} WHERE event_id = :e"), {"e": e})
                 c.execute(text("DELETE FROM event WHERE id = :e"), {"e": e})
                 c.execute(text("DELETE FROM rudel WHERE id = :g"), {"g": g})

@@ -5,7 +5,8 @@ Gruppen prüft, ist selten in jeder Gruppe. Mit dem Recht gilt allein, was das D
 private Gruppen gehen.
 
 `cf_plugin_reads_club` verlangt dazu eine Freigabe, die nicht für alle gilt: Sonst sähe jedes Mitglied über das Plugin
-Termine fremder Gruppen. Die Gruppe „Alle Mitglieder“ zählt wie alle. Geprüft wird bei jeder Anfrage; wer die Freigabe später öffnet, nimmt dem Plugin das Lesen.
+Termine fremder Gruppen. Die Gruppe „Alle Mitglieder“ zählt wie alle.
+Geprüft wird bei jeder Anfrage; wer die Freigabe später öffnet, nimmt dem Plugin das Lesen.
 
 Revision ID: 0069
 Revises: 0075

@@ -88,7 +88,7 @@ def test_json_beispiele(page):
         "role:leitung": {"roles": [{"id": "leitung", "label": {"de": "Leitung"}}]},
         '"secret"': {"service": {"mode": "external"}}}
     for source in blocks(page, "json"):
-        if source.lstrip().startswith("{"):
+        if source.lstrip().startswith(("{", "[")):  # `[` ist die Terminliste für `serve`
             data = json.loads(source)
             if "manifest" in data:
                 parse_manifest(source.encode())

@@ -43,8 +43,6 @@ def initial_sync(base_url: str, token: str, timeout: float = 120,
                             row = op["data"]
                             data.setdefault(op["object_type"], {})[op["object_id"]] = (
                                 json.loads(row) if isinstance(row, str) else row)
-                        elif data is not None:
-                            data.get(op["object_type"], {}).pop(op["object_id"], None)
             elif "checkpoint_complete" in msg:
                 break
     stats["seconds"] = round(time.perf_counter() - t0, 2)
@@ -52,6 +50,10 @@ def initial_sync(base_url: str, token: str, timeout: float = 120,
     for (_, table, oid), op in state.items():
         if op == "PUT":
             rows[table].add(oid)
+    # Erst jetzt aufräumen: Eine Zeile, die den Bucket gewechselt hat, ist im alten entfernt und im neuen da
+    for table, found in (data or {}).items():
+        for oid in set(found) - rows[table]:
+            del found[oid]
     return rows, stats
 
 
