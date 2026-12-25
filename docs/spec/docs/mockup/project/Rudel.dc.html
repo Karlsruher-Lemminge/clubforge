@@ -99,22 +99,22 @@ class Component extends DCLogic {
     const VIS = { open: 'offen', request: 'auf Anfrage', private: 'privat' };
     const DATA = [
       { name: 'Verein', color: '#021934', items: [
-        { id: 'alle', name: 'Alle Lemminge', n: 362, vis: 'open', mine: true, unread: 1 },
+        { id: 'alle', name: 'Alle Mitglieder', n: 362, vis: 'open', mine: true, unread: 1 },
         { id: 'vorstand', name: 'Vorstand', n: 9, vis: 'private', mine: true, unread: 0 }
       ] },
       { name: 'Triathlon', color: '#095291', items: [
-        { id: 'schwimm', name: 'Schwimmtraining Fächerbad', n: 48, vis: 'open', mine: true, unread: 0 },
-        { id: 'lauf', name: 'Laufrudel Durlach', n: 36, vis: 'open', mine: true, unread: 3 },
+        { id: 'schwimm', name: 'Schwimmtraining Hallenbad', n: 48, vis: 'open', mine: true, unread: 0 },
+        { id: 'lauf', name: 'Laufrudel Stadtpark', n: 36, vis: 'open', mine: true, unread: 3 },
         { id: 'liga', name: 'Liga-Team 2027', n: 18, vis: 'request', mine: false },
         { id: 'tri-einsteiger', name: 'Tri-Einsteiger', n: 21, vis: 'open', mine: false }
       ] },
-      { name: 'Radsport · Soffi', color: '#1B7F4B', items: [
-        { id: 'soffi', name: 'Soffi Rennrad-Ausfahrt', n: 62, vis: 'open', mine: true, unread: 2 },
-        { id: 'gravel', name: 'Soffi Gravel', n: 24, vis: 'open', mine: false }
+      { name: 'Radsport', color: '#1B7F4B', items: [
+        { id: 'rennrad', name: 'Rennrad-Ausfahrt', n: 62, vis: 'open', mine: true, unread: 2 },
+        { id: 'gravel', name: 'Gravel-Runde', n: 24, vis: 'open', mine: false }
       ] },
       { name: 'Skilanglauf', color: '#2A8DB5', items: [
-        { id: 'ski', name: 'Skilanglauf Nordschwarzwald', n: 41, vis: 'open', mine: true, unread: 0 },
-        { id: 'loppet', name: 'Lemming Loppet Orga', n: 15, vis: 'request', mine: false }
+        { id: 'ski', name: 'Skilanglauf Nordwald', n: 41, vis: 'open', mine: true, unread: 0 },
+        { id: 'volkslauf', name: 'Volkslauf Orga', n: 15, vis: 'request', mine: false }
       ] }
     ];
     const groups = DATA.map((g) => {

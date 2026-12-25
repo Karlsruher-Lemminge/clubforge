@@ -306,13 +306,13 @@ def test_rls_for_api_role(api_engine, owner, member, receiver):
 
 def test_push_is_encrypted_and_signed(owner, member, receiver):
     dev = Device(owner, member, receiver)
-    did = make_delivery(owner, member, title="Mia in Soffi-Kanal", body="Hallo zusammen", tag=str(uuid4()),
+    did = make_delivery(owner, member, title="Mia in Rennrad-Kanal", body="Hallo zusammen", tag=str(uuid4()),
                         priority="high")
     assert go(did) == 1
     r = row(owner, did)
     assert (r.status, r.attempts, r.reason) == ("sent", 1, None) and r.sent_at == LATER
     (headers, data), = dev.received()
-    assert data == {"id": str(did), "title": "Mia in Soffi-Kanal", "body": "Hallo zusammen", "url": r.target_url,
+    assert data == {"id": str(did), "title": "Mia in Rennrad-Kanal", "body": "Hallo zusammen", "url": r.target_url,
                     "priority": "high", "tag": r.tag, "count": 1}
     assert headers["content-encoding"] == "aes128gcm" and headers["urgency"] == "high"
     assert headers["ttl"] == str(24 * 3600) and len(headers["topic"]) == 32
@@ -369,8 +369,8 @@ def test_push_goes_to_all_devices(owner, member, receiver):
 def test_bundling_within_two_minutes(owner, member, receiver):
     dev = Device(owner, member, receiver)
     tag = str(uuid4())
-    title = "Mia in Soffi-Kanal"
-    bt = "{n} neue Nachrichten in Soffi-Kanal"
+    title = "Mia in Rennrad-Kanal"
+    bt = "{n} neue Nachrichten in Rennrad-Kanal"
     ids = [make_delivery(owner, member, title=title, body=f"Nachricht {i}", tag=tag, bundle_title=bt) for i in range(3)]
     for i, did in enumerate(ids):
         go(did, now=LATER + timedelta(seconds=20 * i))

@@ -80,7 +80,7 @@ jobs:
 
       # arm64 läuft per Emulation. Der Web-Export (Node, Expo) ist für beide Architekturen gleich und wird im Dockerfile
       # auf der Bauplattform (amd64) erzeugt, nur die Python-Schicht wird unter QEMU gebaut. Die kostenlosen
-      # arm64-Runner (ubuntu-24.04-arm) gelten nur für öffentliche Repositories; das Repository ist noch privat.
+      # arm64-Runner (ubuntu-24.04-arm) gibt es nur für öffentliche Repositories; bei Gelegenheit umstellen.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64

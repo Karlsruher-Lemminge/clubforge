@@ -7,6 +7,7 @@
 
 | Thema | Entscheidung |
 |---|---|
+| Ziel | Desktop-App für **macOS und Windows**, eine App für alle Vereine (wie die Mehrvereins-App am Handy), Parität mit der bisherigen App am Desktop |
 | Technik | **Tauri 2** um den Web-Export der Expo-App (`apps/mobile`), Build-Variante `EXPO_PUBLIC_DESKTOP=1` |
 | Benachrichtigungen | **Pflicht**. Über das zentrale **Push-Gateway** (SPEC-plattform § 7.1), das jetzt mitgebaut wird. Zustellung, solange die App läuft (Tray/Menüleiste, Autostart). Bei beendeter App erst mit APNs (macOS) bzw. später |
 | Signierung | **später** (Apple Developer Account, Windows-Zertifikat). Bis dahin warnen Gatekeeper und SmartScreen beim ersten Start |
@@ -70,7 +71,7 @@ server/clubforge/pushgw/      Push-Gateway (eigener Dienst im selben Image, eige
 
 Plugins: `single-instance` (zuerst registriert; Windows liefert Deep Links an die laufende Instanz), `deep-link`,
 `opener`, `notification` (Klick über `on_action` in Rust), `autostart`, `updater` (nur wenn beim Build
-`CF_DESKTOP_UPDATE_URL` gesetzt ist; solange das Repo privat ist, gibt es keinen öffentlichen Ort für `latest.json`).
+`CF_DESKTOP_UPDATE_URL` gesetzt ist; einen festen öffentlichen Ort für `latest.json` gibt es noch nicht).
 
 Befehle an die Oberfläche (`invoke`):
 
@@ -103,7 +104,7 @@ unabhängig davon, ob das Fenster sichtbar ist. Gerätedaten und Endpunkt-Schlü
 
 ## 3. Push-Gateway
 
-Ein kleiner Dienst (FastAPI, SQLite), zunächst auf dem Server der Lemminge-Instanz (SPEC-plattform § 7.1). Er hält
+Ein kleiner Dienst (FastAPI, SQLite), zunächst auf dem Server der Beispiel-Instanz (SPEC-plattform § 7.1). Er hält
 **keine Inhalte im Klartext**: Die Nachricht ist Ende-zu-Ende verschlüsselt (RFC 8291), das Gateway speichert sie nur,
 bis das Gerät sie abholt.
 
@@ -168,8 +169,12 @@ eine Verbindung; eine neue löst die alte ab.
 
 ### 3.4 Handys (APNs und FCM)
 
-Formen der Nachrichten: [Koordination, „Nahtstelle“](../../superpowers/plans/2026-12-22-koordination.md). Die Schnittstelle zu
-den Instanzen bleibt gleich, mit diesen Unterschieden:
+Formen der Nachrichten (`e` ist die `endpoint_id`, `b` der unveränderte `aes128gcm`-Inhalt):
+
+- **APNs:** `{"aps": {"alert": {"title": "clubforge", "body": "Neue Mitteilung"}, "mutable-content": 1}, "cf": {"v": 1, "e": "…", "b": "…"}}`
+- **FCM:** nur Daten, keine `notification`: `{"cf_v": "1", "cf_e": "…", "cf_b": "…"}`, `android.priority = HIGH`
+
+Die Schnittstelle zu den Instanzen bleibt gleich, mit diesen Unterschieden:
 
 - **Anlegen:** `{platform: "ios"|"android", transport, target, target_kind, environment, app_id}`. `ios` gehört zu `apns` (nur
   `token`), `android` zu `fcm` (`token` oder `fid`). Fremde `app_id` → `422 unknown_app`, Transport nicht eingerichtet →

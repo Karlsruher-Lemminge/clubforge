@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Baut das PowerSync-Image mit Änderungsverfolgung je Checkpoint im Postgres-Speicher (docs/betrieb/powersync-patch.md):
-# offizieller Quellstand des Tags plus die Patches dieses Verzeichnisses.
+# offizieller Quellstand des Tags plus die Patches dieses Verzeichnisses. Lizenz: v1.27.2 steht unter FSL-1.1-ALv2 (nur
+# `main` schon unter Apache-2.0), die Patches und das gebaute Image also auch.
 #
 #   scripts/powersync-patch/build.sh                       # v1.27.2 → clubforge/powersync-service:1.27.2-pgcp3
 #   PS_TAG=v1.28.0 scripts/powersync-patch/build.sh        # anderer Stand (Patches müssen sauber passen)

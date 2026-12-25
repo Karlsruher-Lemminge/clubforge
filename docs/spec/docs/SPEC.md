@@ -1,11 +1,12 @@
 # clubforge – Spezifikation
 
+> Vereins-App für einen Sportverein als Ersatz für eine gekaufte App. Verein, Personen und Orte in diesem Dokument sind erfunden
 >
-> Status: **Entwurf v0.9** · Stand: 2026-10-24 · Pflege: Repo `Karlsruher-Lemminge/clubforge`, Datei `docs/spec/docs/SPEC.md`
+> Status: **Entwurf v0.9** · Stand: 2026-10-24 · Pflege: Datei `docs/spec/docs/SPEC.md`
 >
-> **Plattform/Open Source**: Die Lemminge betreiben eine eigene Instanz des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
+> **Plattform/Open Source**: Der Verein betreibt eine eigene Instanz des Open-Source-Projekts **clubforge** (Arbeitstitel). Produkt vs. Instanz, Konfiguration, de/en, Erweiterungen, gemeinsame App und zentrale Dienste: [`docs/SPEC-plattform.md`](SPEC-plattform.md). Wo diese Spec „Rudel“, Vereinsfarben oder easyVerein nennt, ist das Instanz-Konfiguration bzw. ein Adapter.
 >
-> **Mockup (klickbar)**: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT> · Quelldateien in [`docs/mockup/`](mockup/)
+> **Mockup**: Quelldateien in [`docs/mockup/`](mockup/)
 >
 > **Architektur-Variante B** (local-first, native Apps, Outbox …): [`docs/SPEC-v2-architektur.md`](SPEC-v2-architektur.md). Sie ersetzt nur §§ 7, 8, 11 und 12 dieser Spec und lässt die Fachlichkeit (§§ 1–6, 9, 10, 13) unverändert. Der Umstiegspfad „erst A, später B“ steht dort in § 13.
 
@@ -38,15 +39,11 @@ Die Wörter **MUSS**, **SOLL** und **KANN** werden wie in RFC 2119 verwendet.
 
 ### 1.1 Ausgangslage
 
+Ausgangspunkt ist ein Sportverein mit 300–400 Mitgliedern in den Abteilungen **Triathlon**, **Radsport** und **Skilanglauf** (hier „Sportverein Beispiel“), der bisher eine gekaufte Vereins-App nutzt. Gründe für eine eigene:
 
-  - **Plus** kostet 1,80 € (Einführungspreis, regulär 2,00 €).
-  - **Pro** kostet 3,60 € (regulär 4,00 €).
-  - Bei 300–400 aktiven Mitgliedern sind das ca. **540–720 € pro Jahr für Plus** bzw. **1.080–1.440 € pro Jahr für Pro**.
-- **Wichtige Funktionen gibt es nur noch in den bezahlten Plänen**, und die kostenlose Version wurde nach Erfahrung des Vereins schrittweise eingeschränkt. Laut Preisseite gilt aktuell:
-  - Nur in **Plus**: Teilnahme-Optionen bei Terminen (Zusagen, Zeitfenster), Kalender-Import, eigene Farben, Lesebestätigungen.
-  - Nur in **Pro**: Rechte pro Bereich (wer Unterhaltungen, Termine und Umfragen anlegen darf), Datenexporte, erweiterte Umfragen, Admin-Werkzeuge, API.
-  - Eine **Volltextsuche** ist nur für Pro angekündigt.
-- **Design und Bedienung** der bisherigen App werden als unschön empfunden.
+- **Kosten**: Bezahlt wird pro aktivem Nutzer.
+- **Funktionsumfang**: Rechte pro Bereich, Datenexporte und Volltextsuche gibt es nur in teuren Plänen oder gar nicht.
+- **Doppelte Mitgliederpflege**: Die Mitglieder stehen in easyVerein und müssen per eigenem Abgleich in die App übertragen werden. Profiländerungen lassen sich dabei nicht übertragen.
 - **Abhängigkeit**: Preise und Funktionsumfang legt der Anbieter fest.
 
 ### 1.2 Ziel
@@ -76,6 +73,7 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 - Anwesenheitsstatistik je Person oder Rudel (die Anwesenheit selbst ist ein zuschaltbares Modul, F-RSVP-06).
 - Zusagen für Kinder oder Familienmitglieder.
 - Mehrere Vereine auf einer Installation: es gibt genau **einen** Verein.
+- Migration der Daten aus der bisherigen App: zurückgestellt, über Export und API möglich (§ 13.4).
 - Native Apps: kommen in Phase 5, die Architektur ist aber schon darauf vorbereitet.
 - **Ende-zu-Ende-Verschlüsselung** von Unterhaltungen (Entscheidung 2026-10-12):
   - Die Zielgruppen von Kanälen, Themen und Event-Chats entstehen auf dem Server (Abgleich, Rudel-Beitritt, Zusagen).
@@ -91,8 +89,8 @@ easyVerein bleibt die **führende Quelle** dafür, wer Mitglied ist. Den Login �
 |---|---|
 | **Mitglied** | Person mit aktivem Datensatz in easyVerein und Zugang zur App |
 | **Abteilung** | Sparte des Vereins: Triathlon, Radsport, Skilanglauf. Kommt aus easyVerein und ordnet die Rudel |
-| **Rudel** | Gruppe innerhalb einer Abteilung (oder abteilungsübergreifend) mit eigenen Mitgliedern, Kanal, Themen und Terminen, z. B. „Schwimmtraining Fächerbad“ |
-| **„Alle Lemminge“** | System-Rudel, in dem jedes Mitglied automatisch ist |
+| **Rudel** | Gruppe innerhalb einer Abteilung (oder abteilungsübergreifend) mit eigenen Mitgliedern, Kanal, Themen und Terminen, z. B. „Schwimmtraining Hallenbad“ |
+| **„Alle Mitglieder“** | System-Rudel, in dem jedes Mitglied automatisch ist |
 | **Rudel-Admin** | Mitglied mit Verwaltungsrechten in einem Rudel |
 | **Vereinsrolle** | Frei anlegbare Rolle wie Vorstand, Trainer:in oder Jugendwart, an die Rechte geknüpft werden können |
 | **Capability** | Ein Recht innerhalb eines Rudels, z. B. Termine anlegen, das an ein Subjekt vergeben wird |
@@ -129,11 +127,11 @@ Vereins-Admins sind **keine** stillen Mitleser: Private Rudel und Direktnachrich
 
 ### 2.2 Personas
 
-1. **Jana, 34, Triathlon-Mitglied.** Jana nutzt fast nur das Handy und will schnell wissen, wann Schwimmtraining ist und ob noch eine Bahn frei ist. Sie sagt mit einem Tipp zu und will nicht von allen Kanälen zugespammt werden.
-2. **Tobi, 52, Trainer Schwimmen.** Tobi pflegt die Mittwochs-Serie, sagt Termine an Feiertagen ab, vertritt andere Trainer:innen und muss sehen, wer kommt.
-3. **Svenja, 41, Vorstand.** Svenja schreibt Ankündigungen an alle, organisiert die Helfer für Lemming Loppet und Turmbergrennen und braucht Terminfindungen und Umfragen.
-4. **Rudi, 67, Skilanglauf.** Rudi nutzt die App selten, hat kein Google-Konto und liest vor allem den wöchentlichen Mail-Digest. Er fährt mit zum Langlauf-Wochenende.
-5. **Admin (cygnusb).** Betreut den easyVerein-Abgleich, löst Konflikte bei der E-Mail-Zuordnung und betreibt den Server.
+1. **Mia, 34, Triathlon-Mitglied.** Mia nutzt fast nur das Handy und will schnell wissen, wann Schwimmtraining ist und ob noch eine Bahn frei ist. Sie sagt mit einem Tipp zu und will nicht von allen Kanälen zugespammt werden.
+2. **Tom, 52, Trainer Schwimmen.** Tom pflegt die Mittwochs-Serie, sagt Termine an Feiertagen ab, vertritt andere Trainer:innen und muss sehen, wer kommt.
+3. **Eva, 41, Vorstand.** Eva schreibt Ankündigungen an alle, organisiert die Helfer für Volkslauf und Bergrennen und braucht Terminfindungen und Umfragen.
+4. **Ole, 67, Skilanglauf.** Ole nutzt die App selten, hat kein Google-Konto und liest vor allem den wöchentlichen Mail-Digest. Er fährt mit zum Langlauf-Wochenende.
+5. **Admin.** Betreut den easyVerein-Abgleich, löst Konflikte bei der E-Mail-Zuordnung und betreibt den Server.
 
 ---
 
@@ -145,10 +143,10 @@ Jede Anforderung wird als User Story mit Akzeptanzkriterien (AK) beschrieben. �
 
 **F-AUTH-01: Anmelden mit einer frei gewählten Methode**
 Als Mitglied will ich mich mit Google, Passkey, Mail-Link (Einmal-Code) oder Passwort anmelden.
-- AK1: Der Klick auf „Anmelden“ leitet zu Zitadel weiter (`login.karlsruher-lemminge.de`). Die Login-Seite trägt Logo, Farben und Schriften des Vereins.
-- AK2: Google-Login funktioniert mit Konten aus dem Google Workspace des Vereins (`@karlsruher-lemminge.de`) und mit privaten Google-Konten.
+- AK1: Der Klick auf „Anmelden“ leitet zu Zitadel weiter (`login.verein.example.org`). Die Login-Seite trägt Logo, Farben und Schriften des Vereins.
+- AK2: Google-Login funktioniert mit Konten aus dem Google Workspace des Vereins (`@verein.example.org`) und mit privaten Google-Konten.
 - AK3: Nach der ersten Anmeldung bietet Zitadel an, einen Passkey anzulegen.
-- AK4: Mail-Link bzw. Einmal-Code kommen über das Workspace-Relay als `noreply@karlsruher-lemminge.de`.
+- AK4: Mail-Link bzw. Einmal-Code kommen über das Workspace-Relay als `noreply@verein.example.org`.
 - AK5: 2FA (TOTP oder Passkey) ist optional. Für Vereins-Admins ist sie **Pflicht** (eine Zitadel-Policy für die entsprechende Rolle bzw. Gruppe).
 
 **F-AUTH-02: Nur aktive Mitglieder kommen herein**
@@ -174,12 +172,13 @@ Als neues Mitglied will ich in unter zwei Minuten startklar sein.
 - AK6: Jeder Schritt ist überspringbar. Unter „Profil“ kann ich das Onboarding erneut aufrufen.
 
 **F-AUTH-05: PWA installieren**
+- AK1: Die App hat ein Web-App-Manifest mit Icons (Vereinslogo), Theme-Color `#095291` und `display: standalone`.
 - AK2: Auf Android/Chrome erscheint der Installationsdialog, auf iOS eine bebilderte Anleitung (Teilen › Zum Home-Bildschirm).
 
 ### 3.2 Mitgliederverzeichnis und Profil (`F-MEM`)
 
 **F-MEM-01: Verzeichnis durchsuchen**
-Als Mitglied will ich andere Lemminge finden und erkennen.
+Als Mitglied will ich andere Mitglieder finden und erkennen.
 - AK1: Die Liste zeigt alle aktiven Mitglieder mit Foto, Anzeigenamen, Abteilungen und Vereinsrollen und lässt sich nach Namen, Rudel, Abteilung und Rolle filtern.
 - AK2: In jedem Rudel gibt es eine Mitgliederliste dieses Rudels (Admins sind markiert).
 - AK3: Ausgetretene Mitglieder erscheinen nicht.
@@ -235,7 +234,7 @@ Als Mitglied entscheide ich, was andere über mich sehen.
 - AK3: Wird die Sichtbarkeit geändert, wirkt das sofort, auch auf den Suchindex (Neuindizierung binnen 60 s).
 
 **F-RUD-04: Automatische Mitgliedschaft**
-- AK1: Jedes Mitglied ist in „Alle Lemminge“. Austreten kann man dort nicht, aber den Kanal stummschalten.
+- AK1: Jedes Mitglied ist in „Alle Mitglieder“. Austreten kann man dort nicht, aber den Kanal stummschalten.
 - AK2: Ein Rudel kann als **Abteilungs-Rudel** markiert sein, z. B. „Triathlon allgemein“. Mitglieder dieser Abteilung in easyVerein werden dann automatisch aufgenommen und bei Abteilungswechsel automatisch entfernt. Austreten kann man nicht, stummschalten schon.
 - AK3: Alle anderen Rudel verwalten ihre Mitglieder selbst (Entscheidung: easyVerein liefert nur Stammdaten und Abteilung).
 
@@ -311,7 +310,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 - AK1: Drei Modi: **Verein** (alle Mitglieder), **Rudel** (Mitglieder eines oder mehrerer Rudel), **privat** (nur eingeladene Personen plus Verantwortliche).
 - AK2: Ein Event kann **mehreren Rudeln** zugeordnet sein (z. B. „Koppeltraining“ in Rad und Lauf). Es erscheint dann in allen diesen Rudeln.
 - AK3: Die Sichtbarkeit lässt sich nachträglich ändern. Wer nach einer Einschränkung keinen Zugriff mehr hat, verliert seine Zusage nicht stillschweigend: Die Zusage bleibt bestehen, die Person wird informiert und der Termin bleibt für sie lesbar, solange die Zusage besteht.
-- AK4: Für `EVENT_CREATE` genügt die Capability in **einem** der Ziel-Rudel; jedes weitere Ziel-Rudel nur, wenn die Person dort Mitglied ist (keine Termine in fremde Rudel; Entscheidung 2026-10-27). Für „Verein“ ist `EVENT_CREATE` in „Alle Lemminge“ nötig.
+- AK4: Für `EVENT_CREATE` genügt die Capability in **einem** der Ziel-Rudel; jedes weitere Ziel-Rudel nur, wenn die Person dort Mitglied ist (keine Termine in fremde Rudel; Entscheidung 2026-10-27). Für „Verein“ ist `EVENT_CREATE` in „Alle Mitglieder“ nötig.
 - AK5: Wer ein Event angelegt hat, sieht es immer, auch ohne Mitgliedschaft im Ziel-Rudel oder ohne sich bei einem privaten Event selbst einzuladen (Folge aus F-EVT-08 AK3).
 - AK6: **Terminvorschau (opt-in je Rudel):** Rudel-Admins und Vereins-Admins können bei offenen und „auf Anfrage“-Rudeln die Vorschau einschalten (Standard: aus; bei privaten Rudeln nicht möglich, wird ein Rudel privat, geht sie aus). Dann sehen alle aktiven Mitglieder, die nicht im Rudel sind, dessen Termine mit Sichtbarkeit **Rudel**:
   - nur Titel, Beginn, Ende, ganztägig, Absage und das Rudel (Name, Farbe, Sichtbarkeit); **kein** Ort, keine Beschreibung, Zusagen, Zähler, Personen, Anhänge, Strecken, Chat oder Mitfahrten;
@@ -329,7 +328,7 @@ Als Verantwortliche:r ändere ich nur diesen einen Termin.
 **F-EVT-09: Orte**
 - AK1: Ein Ort hat einen Namen, eine Adresse (Straße, PLZ, Ort) und optional Koordinaten.
 - AK2: Eine Ortssuche schlägt vor:
-  - zuerst **vereinseigene Orte**, z. B. Fächerbad, Sonnenbad, Turmberg-Parkplatz, Kaltenbronn Loipenhaus, gepflegt von Vereins-Admins und bei Gelegenheit aus genutzten Orten übernommen;
+  - zuerst **vereinseigene Orte**, z. B. Hallenbad, Freibad, Waldparkplatz, Waldau Loipenhaus, gepflegt von Vereins-Admins und bei Gelegenheit aus genutzten Orten übernommen;
   - danach Adressen über einen Geocoder ohne Google-Pflicht (Photon/Nominatim, § 8.6).
 - AK3: Freitext ohne Adresse ist erlaubt („Treffpunkt wie immer“).
 
@@ -401,11 +400,11 @@ Weitere Streckenformate (FIT, TCX) und Trainingseinheiten mit Struktur: [`SPEC-s
 
 **F-RSVP-04: Gäste**
 - AK1: Ist es erlaubt, kann ich zur Zusage „+ Gast“ wählen, mit Namen (Pflicht) und optionaler Notiz („Probetraining“).
-- AK2: Gäste zählen zum Limit und erscheinen in der Teilnehmerliste als „Gast von Jana“.
+- AK2: Gäste zählen zum Limit und erscheinen in der Teilnehmerliste als „Gast von Mia“.
 - AK3: Nehme ich meine Zusage zurück, entfallen auch meine Gäste.
 
 **F-RSVP-05: Zusagen verwalten (Verantwortliche)**
-- AK1: Verantwortliche können für Mitglieder zusagen und absagen (z. B. bei telefonischer Absage). Die Teilnehmerliste zeigt: „gesetzt von Tobi“.
+- AK1: Verantwortliche können für Mitglieder zusagen und absagen (z. B. bei telefonischer Absage). Die Teilnehmerliste zeigt: „gesetzt von Tom“.
 - AK2: Sie können die Teilnehmerliste exportieren (CSV, Name und Zusage-Status) und eine Nachricht an alle mit Zusage senden (sie geht in den Event-Chat und markiert dabei alle Zugesagten).
 
 **F-RSVP-06: Anwesenheit (Modul `attendance`, standardmäßig aus)**
@@ -434,7 +433,7 @@ Als Mitglied mit Zugriff auf einen Termin biete ich Plätze an.
 - AK2: „Mitfahren“ bucht einen Platz sofort, solange einer frei ist. Der Fahrer wird benachrichtigt.
 - AK3: Ich kann aussteigen; der Fahrer wird benachrichtigt.
 - AK4: Der Fahrer kann Mitfahrende entfernen; diese werden benachrichtigt.
-- AK5: Die Startseite zeigt unter „Meine nächsten Termine“ bei passenden Terminen „Du fährst bei Jana mit, 7:00 ab Durlach Bf“.
+- AK5: Die Startseite zeigt unter „Meine nächsten Termine“ bei passenden Terminen „Du fährst bei Mia mit, 7:00 ab Bahnhof“.
 - AK6: Ein Hinweis-Badge „Mitfahrt gesucht?“ bzw. „3 Plätze frei“ steht auch in der Kalenderliste bei Terminen mit Fahrten.
 
 **F-RIDE-03: Fahrt ändern oder absagen**
@@ -583,7 +582,7 @@ Als Mitglied will ich festlegen können, dass Nachrichten in einer Unterhaltung 
 ### 3.9 Neuigkeiten (`F-NEWS`)
 
 **F-NEWS-01: Neuigkeit schreiben**
-Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Admins im eigenen Rudel) schreibe ich eine Ankündigung.
+Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Mitglieder“, Rudel-Admins im eigenen Rudel) schreibe ich eine Ankündigung.
 - AK1: Titel (≤ 120 Zeichen), Text (Markdown-light wie im Chat, F-CHAT-03 AK1, dazu Überschriften mit `# ` und Links mit eigenem Text `[Text](Adresse)`; ≤ 10.000 Zeichen), bis zu 10 Bilder, Anhänge, Zielgruppe (Verein oder ein bzw. mehrere Rudel).
 - AK2: Optionen:
   - „Oben anheften bis Datum“;
@@ -601,14 +600,14 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 **F-SRCH-01: Globale Suche**
 - AK1: Ein Suchfeld steht oben auf der Startseite, im Chats-Tab und als Lupe in jeder Kopfzeile. Am Desktop öffnet `/` die Suche.
 - AK2: Die Suche läuft schon beim Tippen (ab 2 Zeichen, mit 150 ms Verzögerung). Ergebnisse kommen in < 100 ms serverseitig, gruppiert nach **Termine, Nachrichten, Themen, Personen, Rudel, Mitfahrten, Neuigkeiten, Dateien**. Streckennamen (F-EVT-11) zählen zum Termin.
-- AK3: Sie toleriert Tippfehler („schwimen“ findet „Schwimmen“) und deutsche Wortformen und Komposita, soweit Meilisearch das kann. Synonyme werden von Admins gepflegt (z. B. Rad = Radsport = Soffi, Tri = Triathlon, SLL = Skilanglauf, Loppet = Lemming Loppet).
+- AK3: Sie toleriert Tippfehler („schwimen“ findet „Schwimmen“) und deutsche Wortformen und Komposita, soweit Meilisearch das kann. Synonyme werden von Admins gepflegt (z. B. Rad = Radsport = Velo, Tri = Triathlon, SLL = Skilanglauf).
 - AK4: Facetten bzw. Filter: Typ, Rudel, Zeitraum (kommend, letzte 30 Tage, Jahr), von Person.
 - AK5: Treffer zeigen hervorgehobene Ausschnitte. Ein Tipp springt an die Stelle: zur Nachricht im Verlauf (mit Hervorhebung), zum Termin, ins Profil.
 - AK6: **Berechtigungen:** Es werden **nur** Inhalte gefunden, die die suchende Person auch öffnen dürfte. Das wird serverseitig erzwungen (§ 8.5); Grenzfälle wie Rudelaustritt oder Sichtbarkeitsänderung greifen spätestens nach 60 s.
 - AK7: Die letzten Suchen werden pro Gerät lokal gespeichert und lassen sich löschen.
 
 **F-SRCH-02: Semantische Suche (später, optional)**
-- Hybrid-Suche mit Embeddings („Wer fährt zum Langlauf?“ findet „Mitfahrt Kaltenbronn“), abschaltbar per Konfiguration. Das Embedding-Modell bzw. der Anbieter wird erst bei Einführung festgelegt; Datenschutz siehe § 10.
+- Hybrid-Suche mit Embeddings („Wer fährt zum Langlauf?“ findet „Mitfahrt Waldau“), abschaltbar per Konfiguration. Das Embedding-Modell bzw. der Anbieter wird erst bei Einführung festgelegt; Datenschutz siehe § 10.
 
 ### 3.11 Benachrichtigungen (`F-NOT`)
 
@@ -622,7 +621,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
   - Neuigkeiten;
   - ungelesene Unterhaltungen (Zahl pro Unterhaltung und die erste Zeile);
   - offene Umfragen.
-- Bündelung: Mehrere Push-Nachrichten derselben Unterhaltung innerhalb von 2 Minuten werden zu einer zusammengefasst („3 neue Nachrichten in Soffi-Kanal“).
+- Bündelung: Mehrere Push-Nachrichten derselben Unterhaltung innerhalb von 2 Minuten werden zu einer zusammengefasst („3 neue Nachrichten in Rennrad-Kanal“).
 
 **F-NOT-02: Einstellungen**
 - AK1: Global gibt es pro Ereignistyp die Kanäle Push, Mail sofort und Glocke als Matrix mit den Standardwerten aus § 5.
@@ -632,7 +631,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 
 **F-NOT-03: Mails**
 - AK1: Mails sind mobil gut lesbar und tragen Vereinsdesign. Jede Mail hat einen Link „Einstellungen ändern“ und einen Ein-Klick-Abmeldelink für den jeweiligen Mailtyp (`List-Unsubscribe` + `List-Unsubscribe-Post`).
-- AK2: Absender ist `Karlsruher Lemminge <noreply@karlsruher-lemminge.de>`, `Reply-To` ist nicht gesetzt. Antworten per Mail sind in v1 nicht möglich.
+- AK2: Absender ist `Sportverein Beispiel <noreply@verein.example.org>`, `Reply-To` ist nicht gesetzt. Antworten per Mail sind in v1 nicht möglich.
 - AK3: Unzustellbare Adressen werden nach 3 harten Fehlern pro Adresse pausiert und den Admins gemeldet.
 
 **F-NOT-04: Ruhezeiten**
@@ -645,7 +644,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 ### 3.12 Kalender-Anbindung (`F-CAL`)
 
 **F-CAL-01: Persönliches iCal-Abo**
-- AK1: Unter Ich › Kalender gibt es eine persönliche, geheime URL `webcal://app.karlsruher-lemminge.de/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
+- AK1: Unter Ich › Kalender gibt es eine persönliche, geheime URL `webcal://app.verein.example.org/ical/<token>.ics`, mit Knöpfen „In Apple Kalender öffnen“, „Zu Google Kalender hinzufügen“ und „Link kopieren“.
 - AK2: Inhalt wählbar:
   - „nur meine Zusagen“ (Standard);
   - „alle Termine meiner Rudel“;
@@ -663,7 +662,7 @@ Als Person mit `NEWS_POST` (Standard: Vorstand in „Alle Lemminge“, Rudel-Adm
 
 ### 3.13 Startseite (`F-HOME`)
 
-Stand 2026-12-22, Entwurf `docs/superpowers/specs/2026-12-22-startseite-navigation-design.md`. Die Seite heißt „Heute“ und
+Stand 2026-12-22. Die Seite heißt „Heute“ und
 beantwortet: Was steht als Nächstes an, und wo fehlt meine Antwort? Leere Abschnitte erscheinen nicht; alles kommt aus der
 lokalen Datenbank.
 
@@ -718,7 +717,7 @@ Der Admin-Bereich ist in der App (Route `/admin`) für Vereins-Admins erreichbar
 
 ### 4.2 Capabilities pro Rudel (Standardwerte)
 
-| Capability | „Alle Lemminge“ | Abteilungs-Rudel | normale offene Rudel | private Rudel |
+| Capability | „Alle Mitglieder“ | Abteilungs-Rudel | normale offene Rudel | private Rudel |
 |---|---|---|---|---|
 | `EVENT_CREATE` | Vorstand | Rudel-Admins + Trainer:innen | alle Mitglieder | alle Mitglieder |
 | `TOPIC_CREATE` | Vorstand | alle Mitglieder | alle Mitglieder | alle Mitglieder |
@@ -1011,9 +1010,9 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 > **Abgelöst (0.7.0):** Dieser Abschnitt beschreibt den Stand mit Zitadel als einzigem Anmeldedienst. Anmeldewege, Login-Vermittlung,
 > Link per Mail und optionales Zitadel: [SPEC-anmeldung](SPEC-anmeldung.md). Sitzungen und Mitglieds-Prüfung gelten weiter.
 
-- **Betrieb**: eigener Container, Postgres-Datenbank `zitadel` auf derselben Postgres-Instanz (eigener Benutzer), Domain `login.karlsruher-lemminge.de`.
+- **Betrieb**: eigener Container, Postgres-Datenbank `zitadel` auf derselben Postgres-Instanz (eigener Benutzer), Domain `login.verein.example.org`.
 - **Konfiguration** (als Code in `infra/zitadel/`, angewendet per Terraform-Provider oder Init-Skript):
-  - Eine Organisation „Karlsruher Lemminge“.
+  - Eine Organisation „Sportverein Beispiel“.
   - Ein Projekt „clubforge“ mit zwei Applikationen: **Web** (Confidential Client mit Authorization Code, für das BFF) und **Native** (PKCE, für Phase 5).
   - Identity Provider: **Google**. Ein OAuth-Client im GCP-Projekt des Vereins erlaubt Workspace- und private Konten. **Apple** folgt in Phase 5.
   - Login-Policy: Passwort, Passkey, Mail-Einmalcode bzw. Magic-Link und externe IdPs erlaubt; Selbstregistrierung **an** (wer sich registriert, kommt in der App aber nur mit einer easyVerein-Adresse durch), mit Bestätigung der E-Mail-Adresse.
@@ -1029,27 +1028,27 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 8.2 easyVerein
 
-- **Bibliothek**: `python-easyverein >=2.4,<3`, mit derselben API-Token-Mechanik wie `~/git/sync-easyverein` (`EASY_VEREIN_TOKEN_REFRESH.md` beachten: Das Token muss regelmäßig erneuert werden; der Worker übernimmt das und speichert das neue Token verschlüsselt).
+- **Bibliothek**: `python-easyverein >=2.4,<3` (das API-Token muss regelmäßig erneuert werden; der Worker übernimmt das und speichert das neue Token verschlüsselt).
 - **Abgleich** (`sync.easyverein.run`, stündlich, Procrastinate-Periodic-Job):
   1. Alle Mitglieder samt Kontaktdaten und Gruppen bzw. Abteilungen laden.
   2. Für jedes Mitglied `member` per `easyverein_id` anlegen oder aktualisieren: Name, Status (aktiv/ausgetreten nach Austrittsdatum), Eintrittsjahr.
-  3. Die Zeilen in `member_email` aus `primaryEmail`, `companyEmail`, `companyEmailInvoice` und `privateEmail` (in dieser Priorität) neu aufbauen, dazu die Workspace-Adresse aus dem Custom Field, das `sync-easyverein` pflegt.
+  3. Die Zeilen in `member_email` aus `primaryEmail`, `companyEmail`, `companyEmailInvoice` und `privateEmail` (in dieser Priorität) neu aufbauen, dazu die Workspace-Adresse aus dem Custom Field.
   4. Abteilungen aus den easyVerein-Gruppen bzw. -Abteilungen über eine konfigurierbare Zuordnung in `member_department` übernehmen.
   5. Abteilungs-Rudel aktualisieren (F-RUD-04).
   6. Ein Mitglied, das nicht mehr aktiv ist, wird auf `inactive` gesetzt: Sitzungen widerrufen, Push-Abos entfernen, iCal-Tokens ungültig machen, Anonymisierung einplanen (§ 10.4).
   7. Konflikte erfassen: dieselbe normalisierte Adresse bei mehreren aktiven Mitgliedern, aktive Mitglieder ohne Adresse.
-- **Schutzmechanismen** (aus `sync-easyverein` übernommen):
+- **Schutzmechanismen**:
   - Ein Probelauf ist vor der ersten Aktivierung Pflicht.
   - Ein **Löschschutz**: Würde ein Lauf mehr als 5 % der Mitglieder deaktivieren, bricht er ab und alarmiert die Admins.
   - Mehrdeutigkeiten werden nie automatisch aufgelöst.
-- **E-Mail-Normalisierung**: Die Funktionen aus `sync-easyverein` werden übernommen (Kleinschreibung, Leerzeichen entfernen, Unicode-NFC). Bei Gmail-Adressen werden Punkte **nicht** entfernt (konservativ, gleich wie dort). Vor dem Bau wird geprüft, ob `sync-easyverein` das als Bibliothek bereitstellen kann; sonst wird es kopiert und mit dessen Tests abgesichert.
+- **E-Mail-Normalisierung**: Kleinschreibung, Leerzeichen entfernen, Unicode-NFC. Bei Gmail-Adressen werden Punkte **nicht** entfernt (konservativ).
 - **Kein Zurückschreiben** nach easyVerein in v1.
 
 ### 8.3 Google Workspace
 
 - **SMTP-Relay**: `smtp-relay.gmail.com:587` mit STARTTLS.
   - Authentifizierung entweder per IP-Freigabe des Servers in der Admin-Konsole (bevorzugt) oder per SMTP-AUTH mit einem dedizierten Konto `noreply@`.
-  - Absender `noreply@karlsruher-lemminge.de`; SPF und DKIM laufen über Workspace, DMARC prüfen.
+  - Absender `noreply@verein.example.org`; SPF und DKIM laufen über Workspace, DMARC prüfen.
   - Limit 10.000 Empfänger pro Tag; ein Digest an 400 Personen ist unkritisch. Mails werden über die Worker-Queue verschickt (max. 5 pro Sekunde).
 - **Google Calendar API**:
   - Ein Service Account im Vereins-GCP-Projekt bekommt Schreibrechte „Änderungen an Terminen vornehmen“ auf die Abteilungskalender. Eine domänenweite Delegation ist nicht nötig.
@@ -1090,7 +1089,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 8.6 Geocoding
 
-- Photon (komoot) oder Nominatim über einen öffentlichen Endpunkt mit Rate-Limit und Cache, Ergebnisse nach Region Karlsruhe priorisiert.
+- Photon (komoot) oder Nominatim über einen öffentlichen Endpunkt mit Rate-Limit und Cache, Ergebnisse nach Region des Vereins priorisiert.
 - Alternativ ein eigener Photon-Container, falls das Volumen steigt.
 - Es gibt keine Abhängigkeit von Google Places.
 
@@ -1145,7 +1144,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 10.1 Rollen und Rechtsgrundlagen
 
-- **Verantwortlicher**: Karlsruher Lemminge e.V. (Vorstand). Datenschutzkontakt laut Website bzw. Datenschutzordnung.
+- **Verantwortlicher**: Sportverein Beispiel e.V. (Vorstand). Datenschutzkontakt laut Website bzw. Datenschutzordnung.
 - **Rechtsgrundlagen**:
 
 | Verarbeitung | Rechtsgrundlage |
@@ -1204,15 +1203,15 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 - **Ein VPS**: 4 vCPU, 8 GB RAM, 80+ GB SSD, Debian 13 bzw. Ubuntu 24.04 LTS, Docker Engine und Compose. Hetzner Cloud (z. B. CX32/CPX31, Standort Falkenstein oder Nürnberg). Der Stack ist anbieterneutral und ließe sich auf jeden anderen VPS umziehen.
 - **Domains**:
-  - `app.karlsruher-lemminge.de`: PWA und API (gleiche Herkunft, keine CORS-Probleme)
-  - `login.karlsruher-lemminge.de`: Zitadel
+  - `app.verein.example.org`: PWA und API (gleiche Herkunft, keine CORS-Probleme)
+  - `login.verein.example.org`: Zitadel
   - optional `files.…`: wenn der Object Storage über eigenen CNAME läuft
 - **Compose-Dienste**:
 
 | Dienst | Image | RAM (Richtwert) |
 |---|---|---|
 | `caddy` | caddy:2 (automatisches TLS) | 50 MB |
-| `api` | ghcr.io/karlsruher-lemminge/clubforge, Uvicorn mit 2 Workern | 300 MB |
+| `api` | ghcr.io/<org>/clubforge, Uvicorn mit 2 Workern | 300 MB |
 | `worker` | dasselbe Image, Befehl `procrastinate worker` | 300 MB |
 | `web` | statisches Build, ausgeliefert von Caddy (kein eigener Container nötig) | – |
 | `postgres` | postgres:17 (Datenbanken `clubforge`, `zitadel`) | 1 GB |
@@ -1221,7 +1220,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 ### 11.2 Deployment
 
-- **CI** (GitHub Actions in `Karlsruher-Lemminge/clubforge`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
+- **CI** (GitHub Actions in `<org>/clubforge`): Lint, Tests und Build. Images gehen nach GHCR, getaggt mit dem Git-SHA und Semver bei Releases.
 - **CD**: Ein Release-Tag `v*` deployt per SSH auf den Server: `docker compose pull && docker compose up -d`. Alembic-Migrationen laufen vorher als Einmal-Container (`api alembic upgrade head`).
 - **Staging**: optional eine zweite Compose-Instanz auf demselben Server unter `staging.app.…` mit eigener Datenbank und eigenem Meili-Index. Sie hat eine eigene Zitadel-Applikation (dieselbe Zitadel-Instanz) und einen easyVerein-Mock.
 - **Rollback**: das vorherige Image-Tag erneut deployen. Migrationen müssen rückwärtskompatibel für eine Version sein (Expand-Contract-Muster).
@@ -1254,9 +1253,9 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 ### 12.1 Architektur
 
 ```
-                 Caddy (TLS) ─ app.karlsruher-lemminge.de ─┬─ /            → PWA (statisch)
+                 Caddy (TLS) ─ app.verein.example.org ─┬─ /            → PWA (statisch)
                                                            ├─ /api, /ws    → api (FastAPI)
-                 login.karlsruher-lemminge.de ─────────────┴─ Zitadel
+                 login.verein.example.org ─────────────┴─ Zitadel
                                    │
    api (FastAPI) ──SQLAlchemy──▶ Postgres 17 ◀── worker (Procrastinate)
         │  ▲ LISTEN/NOTIFY           │                 │
@@ -1279,7 +1278,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 
 | Bereich | Wahl | Begründung |
 |---|---|---|
-| Backend | **Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic** | Python-Know-how im Verein (sync-easyverein), automatisches OpenAPI, gute Testbarkeit; easyVerein-Bibliothek direkt nutzbar |
+| Backend | **Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic** | Python-Know-how im Verein, automatisches OpenAPI, gute Testbarkeit; easyVerein-Bibliothek direkt nutzbar |
 | Datenbank | **PostgreSQL 17** | Transaktionen für Plätze und Warteliste, jsonb, LISTEN/NOTIFY, Job-Queue in derselben Datenbank |
 | Jobs | **Procrastinate** | Postgres-basiert, Jobs werden transaktional mit der Fachänderung eingestellt, Periodic Tasks; kein Redis nötig |
 | Echtzeit | **FastAPI-WebSockets + Postgres LISTEN/NOTIFY** | reicht für einen Server und 400 Nutzer:innen; Redis-Pub/Sub ist bei Bedarf nachrüstbar |
@@ -1363,8 +1362,9 @@ Die Kontraste werden gegen WCAG AA geprüft.
 - **Formen**: Radius 12 px (Karten) bzw. 999 px (Chips); Schatten nur sehr dezent; Abstände in 4-px-Schritten.
 - **Icons**: Lucide (Strich-Icons); Sport-Icons für Rudel ergänzt (Schwimmen, Rennrad, Laufen, Langlauf).
 - **Navigation**: am Handy eine Leiste unten (Heute, Kalender, Chats, Verein, Ich) mit Badges; „Verein“ führt zu Gruppen, Mitgliedern, Neuigkeiten, Apps, Vereinsseiten und Verwaltung. Am Desktop eine Seitenleiste mit denselben Zielen einzeln.
-- **Lemming-Charakter**: Logo in der Kopfzeile und auf der Login-Seite; Texte locker und freundlich („Du bist dabei!“), aber ohne Maskottchen-Overkill.
-- Das Mockup ist die visuelle Referenz: <https://claude.ai/artifact/28gh3tr1qv4h3KuCK1R7nT>, Quelldateien in `docs/mockup/project/*.dc.html`.
+- **Vereinscharakter**: Logo in der Kopfzeile und auf der Login-Seite; Texte locker und freundlich („Du bist dabei!“), aber ohne Maskottchen-Overkill.
+- **Logo**: rundes Signet (App-Icon, Avatar, Kopfzeile) und eine Wortmarke für hellen und dunklen Grund. Beides gehört zur Konfiguration der Instanz, nicht ins Repo.
+- Das Mockup ist die visuelle Referenz: `docs/mockup/project/*.dc.html`.
 
 ### 12.5 Konventionen für Mitwirkende
 
@@ -1411,11 +1411,15 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 |---|---|---|
 | **0 – Spec & Mockup** | diese Spezifikation, Design-Mockup, Abstimmung mit dem Vorstand (Datenschutz, Pilot-Rudel, Hosting) | **M0**: Spec v1.0 freigegeben |
 | **1 – Fundament** | Repo, CI, Compose-Stack (dev + prod), Zitadel mit Branding, BFF-Login, easyVerein-Abgleich mit Zugangsprüfung und Admin-Bericht, App-Rahmen (Navigation, Design-Tokens, i18n, PWA-Grundgerüst), Seed-Daten | **M1**: Ein echtes Mitglied kann sich anmelden und sieht ein leeres Gerüst; Ausgetretene kommen nicht hinein |
+| **2 – Pilot-Kern** | Rudel und Abteilungen inkl. Capabilities; Events, Serien, Termin-Detail; Zusagen, Limit, Warteliste, Frist, Verantwortliche; Kanal, Themen, Event-Chat, Direktnachrichten mit Bildern und Dateien, Reaktionen, @Erwähnungen und Antworten; Melden mit Zuständigkeit, Prüfansicht und Verhaltensregeln (F-CHAT-08 AK1–7, AK10); Glocke, Push, Sofort-Mail; Suche; iCal-Abo; Mitgliederverzeichnis und Profil mit Freigaben; Startseite; Onboarding; Admin-Grundfunktionen | **M2**: Pilot-Rudel startet parallel zur bisherigen App |
 | **3 – Ausbau** | Mitfahrten inkl. Fahrt-Chat; Umfragen und Terminfindung; Neuigkeiten; Gäste; Mail-Digest; Google-Kalender-Abgleich; Strecken (GPX) mit Karte und Höhenprofil (F-EVT-11, § 8.8); Moderation vollständig (Eskalation, vorläufiges Zuklappen, Schreibsperren); Offline-Warteschlange; Verbesserungen aus dem Pilot | **M3**: alle Funktionen der ersten Version fertig |
+| **4 – Umstieg** | Einladungs- bzw. Onboarding-Mail an alle, Hilfeseiten bzw. FAQ, Sprechstunde, bisherige App nur noch lesend, dann gekündigt; bisherigen Abgleich stilllegen | **M4**: bisherige App abgeschaltet |
+| **5 – Später** | Capacitor-Apps (iOS/Android) mit nativem Push und Apple-Login; semantische Suche; optional Datenübernahme aus der bisherigen App; ggf. öffentlicher Kalender für die Website | nach Bedarf |
 
 ### 13.2 Pilot
 
 - **Pilot-Rudel**: ein aktives Rudel mit 20–40 Personen, regelmäßiger Serie, Chat-Bedarf und gemischter Technik-Affinität. Vorschlag: ein Schwimm- oder Lauf-Trainingsrudel; Entscheidung durch den Vorstand.
+- **Dauer**: 4 Wochen, parallel zur bisherigen App (Termine werden in clubforge gepflegt; in der bisherigen App nur ein Hinweis).
 - **Erfolgskriterien** für den Umstieg:
   - ≥ 75 % der Pilot-Mitglieder haben sich angemeldet, ≥ 50 % nutzen die App wöchentlich;
   - ≥ 60 % der iOS-Nutzer:innen haben die PWA installiert und Push aktiviert;
@@ -1451,6 +1455,14 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
   7. Der iCal-Feed ist gültig (Validierung mit der `icalendar`-Bibliothek) und enthält den abgesagten Termin mit `STATUS:CANCELLED`.
 - **Manuelle Tests**: PWA-Installation und Push auf iPhone (iOS 17/18/26) und Android; Mail-Zustellung (Gmail, GMX, web.de, Outlook) ohne Spam-Einstufung; Dark Mode; Screenreader-Stichprobe (VoiceOver).
 
+### 13.4 Spätere Datenübernahme aus der bisherigen App (Option)
+
+Die Übernahme ist zurückgestellt. Falls sie beschlossen wird:
+- **Weg**: über die Exporte und die API der bisherigen App. Ob die API auch Unterhaltungen mit Verlauf liefert, ist vorher beim Anbieter zu klären.
+- **Inhalte**: Bereiche → Rudel, Bereichsgruppen → Abteilungen, kommende Termine und Serien, soweit möglich Unterhaltungen der Bereiche mit Verlauf und Anhängen.
+- **Zuordnung** der Personen über die E-Mail-Adresse gegen easyVerein (dieselbe Logik wie § 8.2).
+- **Nicht** übernommen: Direktnachrichten (sie sind nur für Beteiligte sichtbar), Lesestände, Benachrichtigungs-Abos.
+
 ### 13.5 Offene Punkte
 
 | # | Punkt | Wer entscheidet | Bis |
@@ -1458,11 +1470,12 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 | 1 | **Hosting** bei Hetzner Cloud: Projekt und Zahlungsweg auf den Verein, AVV abschließen, wer betreibt | Vorstand + Admin | M0 |
 | 2 | **Pilot-Rudel** auswählen | Vorstand | M1 |
 | 3 | Datenschutz: deckt die Datenschutzordnung bzw. -information die App ab? Ggf. ergänzen; Vorstandsbeschluss | Vorstand | M1 |
-| 4 | Name der App in der Oberfläche („clubforge“? „Lemminge“? „Rudel“?) und App-Icon | Vorstand / Mitglieder | M1 |
+| 4 | Name der App in der Oberfläche („clubforge“? „SV Beispiel“? „Rudel“?) und App-Icon | Vorstand / Mitglieder | M1 |
 | 5 | Google-Workspace-Admin: SMTP-Relay freischalten (IP bzw. Konto), Abteilungskalender anlegen, Service Account, OAuth-Client für Zitadel-Google-Login | GWS-Admin | M1 |
-| 6 | easyVerein: Zuordnung Gruppen → Abteilungen; API-Token mit Leserechten für die Lemminge-Instanz (getrennt vom Sync-Token) | Mitgliederverwaltung | M1 |
+| 6 | easyVerein: Zuordnung Gruppen → Abteilungen; API-Token mit Leserechten für die Beispiel-Instanz | Mitgliederverwaltung | M1 |
 | 7 | Standard-Rudel und Abteilungs-Rudel festlegen (Startstruktur) | Abteilungsleitungen | M2 |
-| 8 | Vereinsorte (Fächerbad, Sonnenbad, Turmberg …) als Startliste | Abteilungsleitungen | M2 |
+| 8 | Vereinsorte (Hallenbad, Freibad, Hausberg …) als Startliste | Abteilungsleitungen | M2 |
+| 9 | Bisherige App: Kündigung auf den Umstieg terminieren | Vorstand | M3 |
 | 10 | Apple Developer Account (99 $/Jahr) und Google-Play-Konto für Phase 5 | Vorstand | Phase 5 |
 | 11 | **Kartenkacheln**: selbst gehostete PMTiles (Empfehlung, rund 5–10 GB im Object Storage) oder ein EU-Kachelanbieter mit AVV | Admin | Phase 3 |
 | 12 | **Verhaltensregeln** für die App (F-CHAT-08 AK10): Text, Ansprechperson für Meldungen, Verhältnis zur Satzung bzw. Vereinsordnung | Vorstand | M2 |
@@ -1480,4 +1493,5 @@ Damit **ersetzt** § 12.6 an zwei Stellen diese Spec:
 | 0.5 | 2026-10-11 | F-EVT-11 Strecken (GPX) mit Karte, Höhenprofil und Bereinigung; § 8.8 Karten (selbst gehostete OSM-Kacheln); F-CHAT-08 Inhalte melden (Zuständigkeit, Eskalation, Entscheidungen, Verhaltensregeln), F-ADM-06 erweitert; Rechte, Benachrichtigungen, Datenmodell, API, Datenschutz, Phasen und offene Punkte 11–12 entsprechend ergänzt |
 | 0.4 | 2026-10-10 | Verweis auf SPEC-plattform (clubforge); NF-I18N-01 auf de+en |
 | 0.3 | 2026-10-10 | § 12.6 Vorbereitung auf Variante B (Verweis auf den Umstiegspfad in SPEC-v2 § 13) |
+| 0.2 | 2026-10-08 | Hosting auf Hetzner Cloud festgelegt; Ausgangslage (§ 1.1) überarbeitet |
 | 0.1 | 2026-10-08 | Erster vollständiger Entwurf auf Basis der Anforderungsrunde (Stack, Login, Rudel, Chat-Modell, Mitfahrten, Benachrichtigungen, Datenschutz-Optionen) |

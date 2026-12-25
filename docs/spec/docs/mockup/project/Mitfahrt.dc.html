@@ -19,19 +19,19 @@ a{color:#095291}a:hover{color:#021934}
 
   <div aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column;">
     <div style="background: #021934; color: #FFFFFF; padding: 60px 18px 18px; display: flex; flex-direction: column; gap: 6px;">
-      <span style="align-self: flex-start; font-size: 12px; font-weight: 700; color: #021934; background: #76cae5; border-radius: 999px; padding: 4px 10px;">Skilanglauf Nordschwarzwald</span>
+      <span style="align-self: flex-start; font-size: 12px; font-weight: 700; color: #021934; background: #76cae5; border-radius: 999px; padding: 4px 10px;">Skilanglauf Nordwald</span>
       <div style="font-family: 'Fjalla One', sans-serif; font-size: 26px;">Rollski-Techniktraining</div>
-      <div style="font-size: 14px; color: #C9DCEB;">Sa 17. Okt · 10:00 · Parkplatz Kaltenbronn</div>
+      <div style="font-size: 14px; color: #C9DCEB;">Sa 17. Okt · 10:00 · Parkplatz Waldau</div>
     </div>
     <div style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
       <div style="font-family: 'Fjalla One', sans-serif; font-size: 15px; letter-spacing: 1px; text-transform: uppercase; color: #021934;">Mitfahrten (2)</div>
       <div style="background: #FFFFFF; border-radius: 12px; padding: 12px; display: flex; gap: 10px; align-items: center;">
         <span style="width: 36px; height: 36px; border-radius: 18px; background: #1B7F4B; color: #FFFFFF; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center;">TM</span>
-        <div style="display: flex; flex-direction: column;"><strong style="font-size: 15px;">Tobi M. · 8:45 Durlach Bf</strong><span style="font-size: 13px; color: #1B7F4B; font-weight: 700;">1 von 3 Plätzen frei</span></div>
+        <div style="display: flex; flex-direction: column;"><strong style="font-size: 15px;">Tom M. · 8:45 Bahnhof</strong><span style="font-size: 13px; color: #1B7F4B; font-weight: 700;">1 von 3 Plätzen frei</span></div>
       </div>
       <div style="background: #FFFFFF; border-radius: 12px; padding: 12px; display: flex; gap: 10px; align-items: center;">
-        <span style="width: 36px; height: 36px; border-radius: 18px; background: #6B4FBF; color: #FFFFFF; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center;">RU</span>
-        <div style="display: flex; flex-direction: column;"><strong style="font-size: 15px;">Rudi · 8:30 KA Hbf Süd</strong><span style="font-size: 13px; color: #5A6B7D;">voll</span></div>
+        <span style="width: 36px; height: 36px; border-radius: 18px; background: #6B4FBF; color: #FFFFFF; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center;">OL</span>
+        <div style="display: flex; flex-direction: column;"><strong style="font-size: 15px;">Ole · 8:30 Hbf Süd</strong><span style="font-size: 13px; color: #5A6B7D;">voll</span></div>
       </div>
     </div>
   </div>
@@ -70,7 +70,7 @@ a{color:#095291}a:hover{color:#021934}
 
         <div style="display: flex; flex-direction: column; gap: 6px;">
           <label for="treffpunkt" style="font-size: 13px; font-weight: 700;">Treffpunkt</label>
-          <input id="treffpunkt" type="text" value="Durlach, Parkplatz Turmbergbahn" style="min-height: 48px; border-radius: 12px; border: 1.5px solid #B9C7D5; padding: 0 12px; font: 16px 'Lato', sans-serif; color: #0F1E2E; box-sizing: border-box;">
+          <input id="treffpunkt" type="text" value="Bahnhof, Parkplatz Hausbergbahn" style="min-height: 48px; border-radius: 12px; border: 1.5px solid #B9C7D5; padding: 0 12px; font: 16px 'Lato', sans-serif; color: #0F1E2E; box-sizing: border-box;">
         </div>
 
         <label style="display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; cursor: pointer;">
@@ -123,7 +123,7 @@ class Component extends DCLogic {
       again: () => this.setState({ done: false }),
       editing: !this.state.done,
       done: this.state.done,
-      doneText: '14 Zugesagte wurden benachrichtigt. ' + (s === 1 ? '1 Platz ist' : s + ' Plätze sind') + ' frei ab Durlach, 8:30.'
+      doneText: '14 Zugesagte wurden benachrichtigt. ' + (s === 1 ? '1 Platz ist' : s + ' Plätze sind') + ' frei ab Bahnhof, 8:30.'
     };
   }
 }

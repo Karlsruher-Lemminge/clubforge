@@ -111,12 +111,12 @@ das Image lokal (für die Architektur des Hosts, ohne Emulation, wenn sie gleich
 - **Docker Hub**: Repository `clubforgeapp/clubforge` (bis 0.6.1 `cygnusbn/clubforge`), Secret `DOCKERHUB_TOKEN` (Zugriffstoken für
   `clubforgeapp`, Benutzername über Secret oder Variable `DOCKERHUB_USERNAME`, Standard `clubforgeapp`)
   im Environment `release` des Repos, nicht als Repository-Secret: Das Environment nimmt nur Tags `v*` an, und die legt
-  per Ruleset nur an, wer Admin ist. `main` nimmt Pushes nur von `cygnusb` an (Branch-Schutz).
+  per Ruleset nur an, wer Admin ist. `main` ist durch Branch-Schutz gesichert.
   Zum Pushen genügt „Read & Write“; die Beschreibung (README) zu ändern verlangt „Read, Write, Delete“. Das Token deshalb mit dieser
   Berechtigung anlegen, oder der Job `dockerhub-readme` schlägt fehl (die Images sind dann trotzdem veröffentlicht).
 - **GHCR**: Das Paket entsteht beim ersten Push und ist zunächst **privat**. Unter Pakete › clubforge › Paket-Einstellungen auf
   „öffentlich“ stellen (Oberfläche, nicht per Workflow möglich). Solange das Paket privat ist, können Vereinsserver nur von
-  Docker Hub ziehen. Das Repository selbst darf privat bleiben.
+  Docker Hub ziehen.
 - **Docker-Hub-Paket** ist öffentlich, wenn das Repository dort öffentlich angelegt wurde.
 
 Vorabversionen (`-rc.1`) gibt es bisher nicht; `check-version.sh` erwartet reines `x.y.z`.

@@ -5,17 +5,17 @@ variable "region" {
 }
 
 variable "app_host" {
-  description = "Adresse der App, z. B. app.mein-verein.de"
+  description = "Adresse der App, z. B. app.mein-verein.example"
   type        = string
 }
 
 variable "sync_host" {
-  description = "Adresse des Sync-Dienstes, z. B. sync.mein-verein.de"
+  description = "Adresse des Sync-Dienstes, z. B. sync.mein-verein.example"
   type        = string
 }
 
 variable "login_host" {
-  description = "Adresse der Anmeldung, z. B. login.mein-verein.de"
+  description = "Adresse der Anmeldung, z. B. login.mein-verein.example"
   type        = string
 }
 

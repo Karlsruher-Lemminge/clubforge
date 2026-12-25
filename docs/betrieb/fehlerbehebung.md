@@ -36,7 +36,7 @@ docker compose logs --tail=200 caddy | grep -i -E "error|challenge|acme|obtain"
 Typische Gründe:
 
 1. **Port 80 ist zu.** Let's Encrypt prüft über Port 80. Die Firewall des Anbieters (Hetzner Firewall, AWS Security Group, Google
-   Firewall-Regel) und `ufw status` müssen 80 **und** 443 erlauben. Test von außen: `curl -I http://app.mein-verein.de`
+   Firewall-Regel) und `ufw status` müssen 80 **und** 443 erlauben. Test von außen: `curl -I http://app.mein-verein.example`
    muss Antwort `308` liefern. `check.sh` zeigt „Port 80“ im Abschnitt „Endpunkte“ (von innen, kann Firewalls davor nicht sehen).
 2. **DNS zeigt woandershin** oder ein **AAAA-Eintrag** stimmt nicht (Let's Encrypt nimmt IPv6, wenn vorhanden). AAAA entfernen oder
    korrigieren ([DNS](dns.md#ipv6)).

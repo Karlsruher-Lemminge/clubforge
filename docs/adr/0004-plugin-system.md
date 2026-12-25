@@ -2,7 +2,7 @@
 
 - Status: **angenommen**
 - Datum: 2026-12-22
-- Bezug: [Entwurf Plugin-System](../superpowers/specs/2026-12-22-plugin-system-design.md), ersetzt
+- Bezug: Entwurf Plugin-System vom 2026-12-22 (nicht im Repo), ersetzt
   [SPEC-plattform § 4](../spec/docs/SPEC-plattform.md) in der Fassung 0.7
 
 ## Kontext
@@ -125,7 +125,7 @@ Der Desktop bleibt deshalb in Version 1 beim System-Browser.
 
 Die vier Zeilen zu Kennung, Zusagen, Widerruf und Netz hat die Koordination am 2026-12-22 nach der Freigabe des Entwurfs entschieden; der Auftraggeber
 hat sie nicht einzeln bestätigt, ebenso wenig `visible_to` ohne Gruppen und die Zeilen zur Statistik. Regeln im Einzelnen:
-[Schnittstellen § 8](../superpowers/plans/2026-12-22-plugin-schnittstellen.md#8-ergänzungen-für-plugins-mit-fremddienst).
+[Referenz der Plugins](../plugins/referenz/README.md).
 
 **Eingeschränkte Teilnehmerliste:** Sehen nur Verantwortliche, wer zugesagt hat, gibt kein Weg eine Person an ein Plugin mit Manifest: weder `commitments:read` noch
 `CommitmentChanged` noch `stats:pseudonymous`. Dienstkonten ohne Manifest behalten ihr Verhalten; auch dort nennt der Webhook dann nur Zahlen.

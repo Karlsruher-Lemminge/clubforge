@@ -42,7 +42,7 @@ const raw = () => ({
   schema: 1,
   server_version: '0.0.1',
   min_app_version: '0.1.0',
-  club: { name: 'Radtreff Beispiel', short_name: 'Radtreff', logo: 'https://rcb.example.org/branding/logo.svg', favicon: 'https://rcb.example.org/branding/favicon.svg', wordmark: { light: null, dark: 'https://rcb.example.org/w.svg' } },
+  club: { name: 'Radtreff Beispiel', short_name: 'Radtreff', logo: 'https://radtreff.example.org/branding/logo.svg', favicon: 'https://radtreff.example.org/branding/favicon.svg', wordmark: { light: null, dark: 'https://radtreff.example.org/w.svg' } },
   theme: {
     light: { primary: '#117733', navy: '#0a2a14', accent: '#88ccaa', signal: '#e8590c' },
     dark: { primary: '#88ccaa', navy: '#05140a', accent: '#88ccaa', signal: '#ff8a4c', background: '#0a2a14' },
@@ -53,9 +53,9 @@ const raw = () => ({
       { id: 'google', type: 'oidc', label: 'Mit Google anmelden', icon: 'google' },
       { id: 'email', type: 'email', label: 'Link per Mail', icon: 'mail' },
     ] as unknown[],
-    redirect_uri_native: 'org.clubforge.app:/oauth/rcb.example.org',
+    redirect_uri_native: 'org.clubforge.app:/oauth/radtreff.example.org',
   },
-  endpoints: { api: 'https://rcb.example.org/api/v1', sync: 'https://sync.rcb.example.org' },
+  endpoints: { api: 'https://radtreff.example.org/api/v1', sync: 'https://sync.radtreff.example.org' },
   modules: ['events', 'chat'],
 });
 
@@ -109,7 +109,7 @@ describe('parseManifest', () => {
     expect(m.theme.dark.background).toBe('#0a2a14');
     expect(m.auth.methods.map((x) => x.id)).toEqual(['google', 'email']);
     expect(m.modules).toEqual(['events', 'chat']);
-    expect(apiBase(m)).toBe('https://rcb.example.org');
+    expect(apiBase(m)).toBe('https://radtreff.example.org');
   });
 
   it('füllt fehlende Farben und Logo mit Standardwerten', () => {
@@ -129,11 +129,11 @@ describe('parseManifest', () => {
   it('liest die Links unter legal und verwirft unsichere', () => {
     const r = raw() as Record<string, unknown>;
     expect(parseManifest(r, '0.1.0').legal).toEqual({ privacy: null, imprint: null, account_deletion: null });
-    r.legal = { privacy: { de: 'https://rcb.example.org/datenschutz' }, imprint: 'http://rcb.example.org/impressum', account_deletion: 'https://rcb.example.org/konto-loeschen' };
+    r.legal = { privacy: { de: 'https://radtreff.example.org/datenschutz' }, imprint: 'http://radtreff.example.org/impressum', account_deletion: 'https://radtreff.example.org/konto-loeschen' };
     expect(parseManifest(r, '0.1.0').legal).toEqual({
-      privacy: 'https://rcb.example.org/datenschutz',
+      privacy: 'https://radtreff.example.org/datenschutz',
       imprint: null,
-      account_deletion: 'https://rcb.example.org/konto-loeschen',
+      account_deletion: 'https://radtreff.example.org/konto-loeschen',
     });
   });
 
@@ -224,7 +224,7 @@ describe('parseManifest', () => {
       { id: 'ms', type: 'oidc', label: 'Microsoft', icon: 'key' },
     ]);
     const old = raw() as Record<string, unknown>;
-    old.auth = { issuer: 'https://login.rcb.example.org', client_id_native: 'abc', redirect_uri_native: null };
+    old.auth = { issuer: 'https://login.radtreff.example.org', client_id_native: 'abc', redirect_uri_native: null };
     expect(parseManifest(old, '0.1.0').auth.methods).toEqual([]);
   });
 
@@ -256,9 +256,9 @@ describe('parseManifest', () => {
 
   it('lehnt alles außer https ab', () => {
     for (const patch of [
-      (r: ReturnType<typeof raw>) => (r.endpoints.api = 'http://rcb.example.org/api/v1'),
-      (r: ReturnType<typeof raw>) => (r.endpoints.sync = 'http://sync.rcb.example.org'),
-      (r: ReturnType<typeof raw>) => (r.club.logo = 'http://rcb.example.org/logo.svg'),
+      (r: ReturnType<typeof raw>) => (r.endpoints.api = 'http://radtreff.example.org/api/v1'),
+      (r: ReturnType<typeof raw>) => (r.endpoints.sync = 'http://sync.radtreff.example.org'),
+      (r: ReturnType<typeof raw>) => (r.club.logo = 'http://radtreff.example.org/logo.svg'),
       (r: ReturnType<typeof raw>) => (r.club.favicon = 'javascript:alert(1)'),
       (r: ReturnType<typeof raw>) => (r.club.wordmark.dark = 'javascript:alert(1)'),
     ]) {
@@ -268,7 +268,7 @@ describe('parseManifest', () => {
       expect(code(() => parseManifest(r, '0.1.0'))).not.toBeNull();
     }
     const r = raw();
-    r.endpoints.api = 'http://rcb.example.org/api/v1';
+    r.endpoints.api = 'http://radtreff.example.org/api/v1';
     expect(code(() => parseManifest(r, '0.1.0'))).toBe('insecure');
   });
 
@@ -279,22 +279,22 @@ describe('parseManifest', () => {
   });
 
   it('bindet API und Rückleitung an den eingegebenen Host', () => {
-    expect(parseManifest(raw(), '0.1.0', 'rcb.example.org').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/rcb.example.org');
-    // Fremdes Manifest mit Issuer, Client und Rückleitung von rcb, die API zeigt auf sich selbst
+    expect(parseManifest(raw(), '0.1.0', 'radtreff.example.org').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/radtreff.example.org');
+    // Fremdes Manifest mit Issuer, Client und Rückleitung von radtreff, die API zeigt auf sich selbst
     const evil = raw();
     evil.endpoints.api = 'https://evil.example.net/api/v1';
     expect(code(() => parseManifest(evil, '0.1.0', 'evil.example.net'))).toBeNull();
     expect(parseManifest(evil, '0.1.0', 'evil.example.net').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/evil.example.net');
     // API an einem anderen Host als dem eingegebenen
-    expect(code(() => parseManifest(evil, '0.1.0', 'rcb.example.org'))).toBe('invalid_manifest');
+    expect(code(() => parseManifest(evil, '0.1.0', 'radtreff.example.org'))).toBe('invalid_manifest');
     const port = raw();
-    port.endpoints.api = 'https://rcb.example.org:8443/api/v1';
-    expect(code(() => parseManifest(port, '0.1.0', 'rcb.example.org'))).toBe('invalid_manifest');
-    expect(parseManifest(port, '0.1.0', 'rcb.example.org:8443').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/rcb.example.org');
+    port.endpoints.api = 'https://radtreff.example.org:8443/api/v1';
+    expect(code(() => parseManifest(port, '0.1.0', 'radtreff.example.org'))).toBe('invalid_manifest');
+    expect(parseManifest(port, '0.1.0', 'radtreff.example.org:8443').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/radtreff.example.org');
     // Eigene Rückleitung des Servers gilt mit Host nicht; die Form mit Host registriert jede Instanz
     const own = raw();
     own.auth.redirect_uri_native = 'org.clubforge.app:/oauth/andere.example.org';
-    expect(parseManifest(own, '0.1.0', 'rcb.example.org').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/rcb.example.org');
+    expect(parseManifest(own, '0.1.0', 'radtreff.example.org').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/radtreff.example.org');
     expect(parseManifest(own, '0.1.0').auth.redirect_uri_native).toBe('org.clubforge.app:/oauth/andere.example.org');
   });
 
@@ -351,7 +351,7 @@ describe('parseManifest', () => {
 
   it('clubApiBase fällt ohne Manifest auf den Host zurück', () => {
     expect(clubApiBase({ host: 'bau.example.org:8443', manifest: null })).toBe('https://bau.example.org:8443');
-    expect(clubApiBase({ host: 'rcb.example.org', manifest: parseManifest(raw(), '0.1.0') })).toBe('https://rcb.example.org');
+    expect(clubApiBase({ host: 'radtreff.example.org', manifest: parseManifest(raw(), '0.1.0') })).toBe('https://radtreff.example.org');
   });
 
   it('apiBase entfernt /api/v1 und Schrägstriche', () => {
@@ -377,15 +377,15 @@ describe('Vereinsliste', () => {
   it('legt Vereine an und aktiviert den neuen', () => {
     let l = addClub(emptyClubList(), { host: 'bau.example.org', manifest: null, member_id: 'm1' }, 100);
     expect(l.active).toBe('bau.example.org');
-    l = addClub(l, { host: 'rcb.example.org', manifest: m() }, 200);
-    expect(l.clubs.map((c) => c.host)).toEqual(['bau.example.org', 'rcb.example.org']);
-    expect(l.active).toBe('rcb.example.org');
+    l = addClub(l, { host: 'radtreff.example.org', manifest: m() }, 200);
+    expect(l.clubs.map((c) => c.host)).toEqual(['bau.example.org', 'radtreff.example.org']);
+    expect(l.active).toBe('radtreff.example.org');
     expect(l.clubs[1]).toMatchObject({ member_id: null, last_used: 200, unread: 0, legacy_db: false, push: null });
   });
 
   it('ein schon verbundener Verein wird nur aktiviert und behält seine Daten', () => {
     let l = addClub(emptyClubList(), { host: 'bau.example.org', manifest: null, member_id: 'm1' }, 100);
-    l = addClub(l, { host: 'rcb.example.org', manifest: m(), member_id: 'm2' }, 200);
+    l = addClub(l, { host: 'radtreff.example.org', manifest: m(), member_id: 'm2' }, 200);
     l = addClub(l, { host: 'bau.example.org', manifest: null }, 300);
     expect(l.clubs).toHaveLength(2);
     expect(l.active).toBe('bau.example.org');
@@ -485,8 +485,8 @@ describe('Dateinamen und Rückleitung', () => {
   });
 
   it('nutzt die Rückleitung des Servers, sonst die Form mit Host', () => {
-    const club = { host: 'rcb.example.org', manifest: parseManifest(raw(), '0.1.0') };
-    expect(nativeRedirectUri(club)).toBe('org.clubforge.app:/oauth/rcb.example.org');
+    const club = { host: 'radtreff.example.org', manifest: parseManifest(raw(), '0.1.0') };
+    expect(nativeRedirectUri(club)).toBe('org.clubforge.app:/oauth/radtreff.example.org');
     expect(nativeRedirectUri({ host: 'bau.example.org:8443', manifest: null })).toBe('org.clubforge.app:/oauth/bau.example.org');
   });
 
@@ -500,7 +500,7 @@ describe('Dateinamen und Rückleitung', () => {
     expect(nativeRedirectMatches('org.clubforge.app://oauth/bau.example.org.evil?code=x', want)).toBe(false);
     expect(nativeRedirectMatches('org.clubforge.app://join?host=bau.example.org', want)).toBe(false);
     expect(nativeRedirectMatches('https://bau.example.org/oauth/bau.example.org', want)).toBe(false);
-    expect(isNativeAuthCallback('org.clubforge.app://oauth/bau.karlsruher-lemminge.de?code=x&state=y')).toBe(true);
+    expect(isNativeAuthCallback('org.clubforge.app://oauth/app.example.org?code=x&state=y')).toBe(true);
     expect(isNativeAuthCallback('org.clubforge.app://join?host=bau.example.org')).toBe(false);
     expect(nativeAuthRoute('org.clubforge.app://oauth/bau.example.org?code=x&state=y', false)).toBeNull();
     expect(nativeAuthRoute('org.clubforge.app://oauth/bau.example.org?code=x', true)).toBe('/');

@@ -68,8 +68,8 @@ if [[ "${1:-}" == --* ]]; then
 		if [ -t 0 ]; then read -r -p "$2: " "$1"; fi
 		[ -n "${!1}" ] || { echo "$2 fehlt (Option oder Eingabe nötig)" >&2; exit 2; }
 	}
-	ask app_host "Adresse der App (z. B. app.mein-verein.de)"
-	ask sync_host "Adresse des Sync-Dienstes (z. B. sync.mein-verein.de)"
+	ask app_host "Adresse der App (z. B. app.mein-verein.example)"
+	ask sync_host "Adresse des Sync-Dienstes (z. B. sync.mein-verein.example)"
 	ask acme_email "E-Mail-Adresse der Administration (für Let's Encrypt und Hinweise)"
 	for h in "$app_host" "$sync_host" ${login_host:+"$login_host"}; do
 		[[ "$h" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] ||
@@ -273,8 +273,8 @@ CLUB_GROUP_COMPOUND=${CLUB_GROUP_COMPOUND:-}
 # eigene Seiten des Vereins ersetzen /datenschutz bzw. /konto-loeschen (Weiterleitung, Manifest „legal“)
 CF_PRIVACY_CONTACT=${CF_PRIVACY_CONTACT:-}
 CF_CLUB_ADDRESS=${CF_CLUB_ADDRESS:-}
-# CF_LEGAL_PRIVACY_URL=https://mein-verein.de/datenschutz
-# CF_LEGAL_IMPRINT_URL=https://mein-verein.de/impressum
+# CF_LEGAL_PRIVACY_URL=https://mein-verein.example/datenschutz
+# CF_LEGAL_IMPRINT_URL=https://mein-verein.example/impressum
 # CF_LEGAL_ACCOUNT_DELETION_URL=
 
 # Schlüssel zum Verschlüsseln von Server-Geheimnissen (Fernet, 32 Byte base64url)

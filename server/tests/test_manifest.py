@@ -187,9 +187,9 @@ def test_manifest_has_no_member_data_or_secrets(http):
 
 def test_auth_config_uses_configured_native_redirect(http, cfg, monkeypatch):
     assert http.get("/api/v1/auth/config").json()["native_redirect_uri"] == "org.clubforge.app:/oauth/bau.example.org"
-    s = dataclasses.replace(cfg, native_redirect_override="org.clubforge.app:/oauth/rcb")
+    s = dataclasses.replace(cfg, native_redirect_override="org.clubforge.app:/oauth/verein")
     monkeypatch.setattr(login_broker, "settings", s)
-    assert http.get("/api/v1/auth/config").json()["native_redirect_uri"] == "org.clubforge.app:/oauth/rcb"
+    assert http.get("/api/v1/auth/config").json()["native_redirect_uri"] == "org.clubforge.app:/oauth/verein"
     assert http.get("/api/v1/auth/config").json()["methods"] == OIDC
 
 

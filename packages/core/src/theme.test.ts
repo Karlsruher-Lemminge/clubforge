@@ -6,7 +6,7 @@ import { contrast } from './color';
 import { buildClubforgeTheme, buildTheme, themePairs, withMoreContrast } from './theme';
 
 // Fiktive blaue Vereinsmarke (Werte wie im Entwurf „Startblock“), nur als Testfall
-const LEMMINGE = {
+const BLAU = {
   light: { primary: '#095291', navy: '#021934', accent: '#76cae5', signal: '#e8590c' },
   dark: { primary: '#76cae5', navy: '#01101f', accent: '#76cae5', signal: '#ff8a4c', background: '#021934' },
 };
@@ -22,7 +22,7 @@ const BLASS: { light: ThemeColors; dark: ThemeColors } = {
 };
 
 describe.each([
-  ['Lemminge', LEMMINGE],
+  ['Blau', BLAU],
   ['Standard (clubforge)', DEFAULT_COLORS],
   ['Radtreff', RADTREFF],
   ['ungünstig', BLASS],
@@ -45,8 +45,8 @@ describe.each([
 });
 
 describe('Dunkelmodus folgt dem Verein', () => {
-  it('Lemminge bleibt blau, Radtreff wird neutral grau', () => {
-    const l = buildTheme(LEMMINGE, true);
+  it('Blau bleibt blau, Radtreff wird neutral grau', () => {
+    const l = buildTheme(BLAU, true);
     const r = buildTheme(RADTREFF, true);
     expect(l.bg).toBe('#021934');
     expect(r.bg).toBe('#222027');
@@ -71,7 +71,7 @@ describe('clubforge-Theme', () => {
 describe('Entwurf „Startblock“', () => {
   it('Hintergrund #021934 ergibt die Töne des Entwurfs', () => {
     const d = deriveDarkSurfaces('#021934');
-    const t = buildTheme(LEMMINGE, true);
+    const t = buildTheme(BLAU, true);
     expect([d.surface, d.surface2, d.chip, d.text, d.muted, d.faint]).toEqual(['#0a2845', '#0f3152', '#133f6a', '#eef4f9', '#a9bed2', '#7f98b0']);
     expect(t.onPrimary).toBe('#021934');
     expect(t.onChip).toBe('#76cae5');

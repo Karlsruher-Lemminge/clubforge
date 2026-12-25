@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Läufe von einer eigenen Lastmaschine: je Konfiguration das Testsystem per SSH vorbereiten, die Geräte über Caddy/TLS
 # im privaten Netz anbinden, danach die Werte des Testsystems abholen.
-#   SERVER=10.20.1.11 PREFIX=cax11 scripts/lasttest/remote/gen.sh 100-pg 100-mongo 250-mongo-nosearch …
+#   SERVER=<IP im privaten Netz> PREFIX=cax11 scripts/lasttest/remote/gen.sh 100-pg 100-mongo 250-mongo-nosearch …
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
 S=${SERVER:?}; P=${PREFIX:?}

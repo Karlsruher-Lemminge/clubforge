@@ -39,7 +39,7 @@ Geändert sind nur `PostgresSyncRulesStorage.ts` und `checkpoints/PostgresWriteC
 liegen auf PowerSync-`main` gesetzt in den Branches `postgres-checkpoint-changes` (0001–0003, PR #886) und
 `postgres-write-checkpoint-batching` (0004, PR #888). **Abweichung:** In den Upstream-Branches ersetzt eine gespeicherte
 Sperre mit Migration die Fassung von 0003 aus diesem Verzeichnis (siehe „Upstream-Beitrag“); die Patches hier bleiben
-ohne Migration. `main` steht inzwischen unter Apache-2.0.
+ohne Migration. `main` steht inzwischen unter Apache-2.0; 1.27.2 und damit das gepatchte Image unter FSL-1.1-ALv2.
 
 ### Vorher
 

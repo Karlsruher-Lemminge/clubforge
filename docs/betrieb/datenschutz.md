@@ -51,7 +51,7 @@ das laufende System oder Personen mit Server-Zugang.
 
 - SSH nur mit Schlüsseln, am besten nur von bekannten Adressen (`ssh_allowed_cidrs` in den Vorlagen, `ufw`).
 - Zugang zum Server **nur für wenige Personen**, mit persönlichen Konten und Protokoll in einer Liste.
-- Zitadel-Verwaltung mit `CONSOLE_ALLOW` einschränken ([Erster Login](erster-login.md#die-zitadel-verwaltung)).
+- Zitadel-Verwaltung mit `CONSOLE_ALLOW` einschränken ([Erster Login](erster-login.md#die-zitadel-verwaltung-nur-mit-zitadel)).
 - Sicherheitsupdates laufen automatisch; Neustarts nach Kernel-Updates nicht ([Updates](updates.md)).
 - **Verwaltung › System** zeigt Vereins-Admins, wie viele Sitzungen welche Version, Plattform und Hauptversion des
   Betriebssystems nutzen, ohne Namen. Unter 5 steht keine Zahl da, alle anderen sind auf Fünferstufen abgerundet
@@ -266,11 +266,11 @@ Was dort leer ist, kommt aus den Startwerten in `deploy/.env` (wie bei der Marke
 dorthin zurück):
 
 ```
-CF_PRIVACY_CONTACT=datenschutz@mein-verein.de     # Kontakt für Datenschutzfragen
+CF_PRIVACY_CONTACT=datenschutz@mein-verein.example     # Kontakt für Datenschutzfragen
 CF_CLUB_ADDRESS="Mein Verein e. V., Musterstraße 1, 12345 Musterstadt"
 # Eigene Seiten des Vereins; /datenschutz bzw. /konto-loeschen leiten dorthin weiter:
-CF_LEGAL_PRIVACY_URL=https://mein-verein.de/datenschutz
-CF_LEGAL_IMPRINT_URL=https://mein-verein.de/impressum
+CF_LEGAL_PRIVACY_URL=https://mein-verein.example/datenschutz
+CF_LEGAL_IMPRINT_URL=https://mein-verein.example/impressum
 CF_LEGAL_ACCOUNT_DELETION_URL=
 ```
 

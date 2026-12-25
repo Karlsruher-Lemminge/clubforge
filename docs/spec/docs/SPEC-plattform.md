@@ -2,23 +2,23 @@
 
 > Status: **Entwurf v0.8** · Stand: 2026-12-22 · Ergänzt [`SPEC.md`](SPEC.md) und [`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)
 >
-> Arbeitstitel des Projekts: **clubforge** (bis ein besserer Name gefunden ist). Die Karlsruher Lemminge betreiben eine eigene Instanz (im Folgenden „Lemminge-Instanz“).
+> Arbeitstitel des Projekts: **clubforge** (bis ein besserer Name gefunden ist). Ein Verein (hier „Sportverein Beispiel“) betreibt eine eigene Instanz (im Folgenden „Beispiel-Instanz“).
 
 ## 0. Entscheidungen
 
 | Thema | Entscheidung |
 |---|---|
 | Produkt | **clubforge**: Open-Source-Vereins-App für beliebige Vereine |
-| Instanz der Lemminge | **Lemminge-Instanz**: nur Konfiguration (Name, Theme, Begriffe wie „Rudel“, Module) |
+| Instanz des Vereins | **Beispiel-Instanz**: nur Konfiguration (Name, Theme, Begriffe wie „Rudel“, Module) |
 | Lizenz | **AGPL-3.0** (Server, App, Push-Gateway); Plugin-SDK und Vorlagen unter MIT (§ 4.4); Dokumentation unter CC BY-SA 4.0 |
-| Herausgeber der App und Betreiber der zentralen Dienste | zunächst **Karlsruher Lemminge e.V.** |
+| Herausgeber der App und Betreiber der zentralen Dienste | zunächst **Sportverein Beispiel e.V.** |
 | Sprachen | **Deutsch und Englisch** von Anfang an |
 | Architektur | Variante B ([`SPEC-v2-architektur.md`](SPEC-v2-architektur.md)) mit **einer** gemeinsamen App für alle Vereine; Variante A bleibt Ausweichweg |
 | Mandanten | **ein Server (Instanz) pro Verein**; ein Server für mehrere Vereine ist nicht Ziel von v1 |
 | Erweiterungen | **eine** App und **ein** zentrales Image für alle Vereine; Vereinsspezifisches nur als Konfiguration, Modul oder Plugin, nie als Code im Kern (§ 4) |
-| Domain des Projekts | Vorschlag `clubforge.org` (am 2026-10-10 noch frei; `.dev` ebenfalls frei; `.app`, `.de`, `.io` und `.eu` vergeben) |
+| Domain des Projekts | Vorschlag `clubforge.org` |
 
-Alles Fachliche aus `SPEC.md` gilt weiter. Wo dort „Rudel“, „Lemminge“, Vereinsfarben oder easyVerein fest genannt sind, gilt: **Das ist die Konfiguration der Lemminge-Instanz**, kein fester Bestandteil des Produkts (§ 2).
+Alles Fachliche aus `SPEC.md` gilt weiter. Wo dort „Rudel“, „SV Beispiel“, Vereinsfarben oder easyVerein fest genannt sind, gilt: **Das ist die Konfiguration der Beispiel-Instanz**, kein fester Bestandteil des Produkts (§ 2).
 
 ---
 
@@ -32,7 +32,7 @@ clubforge (Produkt, AGPL, github.com/<org>/clubforge)
 ├─ Adapter (Mitglieder: easyVerein, CSV, Einladungen, SCIM; Login: Zitadel, beliebiges OIDC) – im Image enthalten
 └─ zentrale Dienste (Push-Gateway, Link-Weiterleitung, Instanz-Verzeichnis, Demo)
 
-Lemminge-Instanz (eigenes Repo z. B. Karlsruher-Lemminge/lemminge-instanz) – kein Code, nur Startwerte und Betrieb
+Beispiel-Instanz (eigenes Repo z. B. <org>/beispiel-instanz) – kein Code, nur Startwerte und Betrieb
 ├─ instance.yaml (Name, Theme, Begriffe, Module, Abteilungen, Rollen, Rechte-Standards)
 ├─ assets/ (Logo, Icon, Schriften)
 └─ deploy/ (Compose-Overrides, .env.example, Backup-Ziele)
@@ -47,15 +47,15 @@ Lemminge-Instanz (eigenes Repo z. B. Karlsruher-Lemminge/lemminge-instanz) – k
 
 Die Konfiguration liegt in der Datenbank und ist in der Admin-Oberfläche bearbeitbar. `instance.yaml` dient als reproduzierbarer Startwert (Import beim ersten Start bzw. per `clubforge config apply`).
 
-| Bereich | Inhalt | Beispiel Lemminge-Instanz |
+| Bereich | Inhalt | Beispiel-Instanz |
 |---|---|---|
-| Identität | Vereinsname, Kurzname, Domain, Kontakt, Impressum, Datenschutzerklärung (pro Sprache) | „Karlsruher Lemminge e.V.“, „Lemminge“ |
+| Identität | Vereinsname, Kurzname, Domain, Kontakt, Impressum, Datenschutzerklärung (pro Sprache) | „Sportverein Beispiel e.V.“, „SV Beispiel“ |
 | Theme | Design-Tokens hell/dunkel (Primär, Akzent, Hintergrund, Kopf, Signal), Schriftpaar für Überschriften und Text (aus einer kuratierten Liste offener Schriften, später auch hochgeladen), Farbschema (Mitglieder wählen hell/dunkel oder für alle festgelegt), Logo (rund bzw. quadratisch, Wortmarke hell/dunkel). Aufbau und Ecken-Radius gehören zum Produkt (Entwurf „Startblock“), nicht zur Marke | `#095291` / `#021934` / `#76CAE5`, Schrift Big Shoulders + Barlow Semi Condensed, Farbschema immer dunkel. Standard des Produkts ohne eigene Marke: clubforge-Farben (Tinte `#1b1714`, Ember `#d9540c`/`#f26a1b`), Fjalla One + Lato, hell/dunkel nach Wahl |
 | **Begriffe** | Überschreibungen der Standardbegriffe pro Sprache: Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema … | Gruppe → „Rudel“ (de) / „Pack“ (en) |
-| Struktur | Abteilungen, System-Gruppe „Alle Mitglieder“ (Name überschreibbar), Vereinsrollen, Standard-Capabilities | Triathlon, Radsport („die Soffi“), Skilanglauf; „Alle Lemminge“ |
+| Struktur | Abteilungen, System-Gruppe „Alle Mitglieder“ (Name überschreibbar), Vereinsrollen, Standard-Capabilities | Triathlon, Radsport, Skilanglauf; „Alle Mitglieder“ |
 | Module | an/aus und Einstellungen je Modul | Mitfahrten an, Umfragen an, Anwesenheit aus |
 | Mitgliederquelle | Adapter und Zuordnungen (§ 6) | easyVerein, Abteilungs-Zuordnung über Gruppen |
-| Login | OIDC-Issuer, Client-IDs (Web/Native), Provisionierung ja/nein | Zitadel unter `login.karlsruher-lemminge.de` |
+| Login | OIDC-Issuer, Client-IDs (Web/Native), Provisionierung ja/nein | Zitadel unter `login.verein.example.org` |
 | Integrationen | SMTP, Google-Kalender, Geocoder, Embeddings; Webhooks und Dienstkonten (§ 4.4) | GWS-Relay, Abteilungskalender |
 | Sprachen | angebotene Sprachen, Standard | de (Standard), en |
 
@@ -236,7 +236,7 @@ Jede Instanz veröffentlicht `https://<host>/.well-known/clubforge.json`:
 
 1. **„Verein verbinden“**, auf einem von drei Wegen:
    - **Einladungslink bzw. QR-Code** (Standard): `https://join.clubforge.org/<host>[/<code>]`.
-   - **Adresse eingeben**: `app.karlsruher-lemminge.de` (Autovervollständigung: `https://` und `/.well-known/…` werden ergänzt).
+   - **Adresse eingeben**: `app.verein.example.org` (Autovervollständigung: `https://` und `/.well-known/…` werden ergänzt).
    - **Verzeichnis durchsuchen**: optional, nur für Instanzen, die sich freiwillig eintragen (Name, Ort, Logo, Host).
 2. **Manifest laden und prüfen**: Prüfung von Schema und `min_app_version`; ist die App zu alt, erscheint „Bitte App aktualisieren“.
 3. **Vorschau**: Logo, Name, Farben und „Verbinden“.
@@ -283,7 +283,7 @@ Mails und Push der Instanzen verwenden diese Links.
 
 ## 7. Zentrale Dienste
 
-Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreiber ist zunächst der **Karlsruher Lemminge e.V.**
+Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreiber ist zunächst der **Sportverein Beispiel e.V.**
 
 | Dienst | Zweck | Pflicht? |
 |---|---|---|
@@ -325,7 +325,7 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 |---|---|
 | APNs (Apple Push) | **kostenlos**; braucht nur einen Schlüssel aus dem Apple-Entwicklerkonto, das für den App Store ohnehin nötig ist |
 | FCM (Firebase Cloud Messaging) | **kostenlos** (Firebase-Projekt im Spark-Tarif) |
-| Server | ein Container mit unter 100 MB RAM; **kann zunächst auf dem Server der Lemminge-Instanz mitlaufen** (0 € extra), später ggf. eigener Klein-Server ca. 4–5 €/Monat |
+| Server | ein Container mit unter 100 MB RAM; **kann zunächst auf dem Server der Beispiel-Instanz mitlaufen** (0 € extra), später ggf. eigener Klein-Server ca. 4–5 €/Monat |
 | Domain `clubforge.org` | ca. 10–15 €/Jahr (auch für Link-Weiterleitung und Demo) |
 
 **Alternative ohne eigenes Gateway**: Expos kostenloser Push-Dienst nimmt dieselbe Rolle ein (dann mit Ende-zu-Ende-verschlüsseltem Inhalt). Der Nachteil ist ein zusätzlicher US-Dienstleister in der Kette und die Abhängigkeit von Expo. Wegen Datenschutz und Unabhängigkeit ist das eigene Gateway empfohlen.
@@ -338,8 +338,8 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 | Google Play Console | 25 $ einmalig | Organisationskonto, Identitätsprüfung |
 | Firebase/FCM, APNs | 0 € | |
 | Domain `clubforge.org` | ca. 10–15 €/Jahr | |
-| Demo-Instanz | ca. 0–10 €/Monat | anfangs als zweite Instanz auf dem Server der Lemminge (eigene DB) bzw. auf kleinem Extra-Server |
-| Push-Gateway und Link-Weiterleitung | ca. 0–5 €/Monat | anfangs auf dem Server der Lemminge |
+| Demo-Instanz | ca. 0–10 €/Monat | anfangs als zweite Instanz auf dem Server des Vereins (eigene DB) bzw. auf kleinem Extra-Server |
+| Push-Gateway und Link-Weiterleitung | ca. 0–5 €/Monat | anfangs auf dem Server des Vereins |
 | **Summe der Projekt-Posten** | **ca. 110–300 €/Jahr** | davon ca. 95 € Apple-Konto, das bei Variante B ohnehin nötig ist; echte Mehrkosten durch Open Source also ca. **15–200 €/Jahr**; mit Apple-Gebührenbefreiung entsprechend weniger |
 
 **Pflichten (ohne Geld)**:
@@ -347,7 +347,7 @@ Weil es **eine** App gibt, braucht das Projekt wenige zentrale Dienste. Betreibe
 - **Verantwortung für die App-Hülle**: Die Inhalte verantworten die jeweiligen Instanzen. Die Nutzungsbedingungen der App stellen klar, dass jeder Verein für seine Instanz verantwortlich ist.
 - **Datenschutz**:
   - Das Push-Gateway verarbeitet Gerätetoken auch von Mitgliedern **anderer** Vereine. Sobald andere Vereine die App nutzen, braucht es eine kurze **Datenschutzerklärung des Gateways** und ggf. eine Vereinbarung mit den Instanzen (Auftragsverarbeitung bzw. gemeinsame Verantwortung prüfen).
-  - Solange nur die Lemminge-Instanz existiert, ist das Teil der Lemminge-eigenen Verarbeitung.
+  - Solange nur die Beispiel-Instanz existiert, ist das Teil der vereinseigenen Verarbeitung.
 - **Verfügbarkeit**: Fällt das Gateway aus, kommen bei **allen** Vereinen keine Push-Nachrichten mehr an; Mail und Glocke funktionieren weiter. Es braucht Überwachung und eine zweite Person mit Zugang.
 - **Übergabe**: Wächst das Projekt, können Store-Konten und Dienste an einen eigenen Trägerverein übertragen werden. Bei Apple ist eine App-Übertragung zwischen Konten möglich.
 
@@ -366,9 +366,9 @@ github.com/<org>/clubforge          # Produkt (AGPL-3.0)
 ├─ deploy/                          # Compose-Referenz, Caddy, PowerSync-Regeln, Zitadel-Init
 └─ docs/                            # Installations-, Admin- und Integrations-Handbuch (de/en)
 
-github.com/Karlsruher-Lemminge/lemminge-instanz # Instanz der Lemminge (privat oder öffentlich ohne Secrets)
+github.com/<org>/beispiel-instanz # Instanz des Vereins (privat oder öffentlich ohne Secrets)
 ├─ instance.yaml, assets/, deploy/  # kein Code
-└─ docs/                            # SPEC*, Mockup (bisheriger Inhalt)
+└─ docs/                            # interne Unterlagen des Vereins
 ```
 
 - **Ein Image**: Aus dem Produkt-Repo entsteht genau ein Server-Image (`ghcr.io/<org>/clubforge-api`) für alle Vereine. Instanz-Repos enthalten keinen Code, nur Startwerte und Betriebsdateien.
@@ -383,7 +383,7 @@ github.com/Karlsruher-Lemminge/lemminge-instanz # Instanz der Lemminge (privat o
 
 | Stelle | Änderung |
 |---|---|
-| SPEC.md § 1–3 | „Rudel“ ist der **Begriff der Lemminge-Instanz** für die generische „Gruppe“; Vereinsfarben, Abteilungen und Orte sind Instanz-Konfiguration |
+| SPEC.md § 1–3 | „Rudel“ ist der **Begriff der Beispiel-Instanz** für die generische „Gruppe“; Vereinsfarben, Abteilungen und Orte sind Instanz-Konfiguration |
 | SPEC.md NF-I18N-01 | **de und en** von Anfang an (statt nur de, aber i18n-fähig) |
 | SPEC.md § 8.2 | easyVerein wird **Adapter** (§ 6); seine Regeln gelten für alle Mitgliederquellen |
 | SPEC.md § 8.4 / SPEC-v2 § 3.3 | Native Push läuft über das **Push-Gateway** (§ 7.1); Instanzen senden einheitlich Web Push |
@@ -394,7 +394,7 @@ github.com/Karlsruher-Lemminge/lemminge-instanz # Instanz der Lemminge (privat o
 
 ### 9.1 Mehraufwand
 
-Gegenüber einer reinen Lemminge-App geschätzt **+15–25 % bis zum Pilot**. Der Aufwand verteilt sich auf:
+Gegenüber einer reinen App für einen Verein geschätzt **+15–25 % bis zum Pilot**. Der Aufwand verteilt sich auf:
 - Theme- und Begriffs-Schicht
 - zweite Sprache
 - Instanz-Manifest und Vereinswahl
@@ -410,39 +410,16 @@ Integrationen von außen (§ 4.4) können **nach** dem Pilot kommen. Die drei An
 | # | Punkt | Vorschlag |
 |---|---|---|
 | P1 | Endgültiger Projektname | „clubforge“ als Arbeitstitel; vor Store-Veröffentlichung Markenrecherche (DPMA/EUIPO) |
-| P2 | Domain | `clubforge.org` registrieren (frei am 2026-10-10) |
+| P2 | Domain | `clubforge.org` registrieren |
 | P3 | GitHub-Organisation | `clubforge` (prüfen), Verwaltung durch den Verein |
 | P4 | Apple-Gebührenbefreiung für Gemeinnützige | prüfen und ggf. beantragen; D-U-N-S-Nummer für den Verein beantragen |
 | P5 | ~~Ausdruckssprache für ui-schema~~ | entfällt mit v0.3: keine Ausdruckssprache, feste Anzeigeblöcke (§ 4.4) |
-| P6 | Instanz-Repo der Lemminge öffentlich? | Startwerte und Assets können öffentlich sein, Secrets nie; Vorstands-Unterlagen ggf. in ein privates Repo auslagern |
+| P6 | Instanz-Repo des Vereins öffentlich? | Startwerte und Assets können öffentlich sein, Secrets nie; interne Unterlagen bleiben privat |
 | P7 | White-Label-Build (bis v0.2 Stufe 6) | offen: wird entfernt oder bleibt reine Entwickleroption (Entscheidung des Projektverantwortlichen, § 4.5) |
 
-### 10.1 Namensvorschläge (alle englisch)
+### 10.1 Namensvorschläge
 
-Domain-Prüfung vom 2026-10-10 über RDAP bzw. DNS. „frei“ heißt, dass die Domain nicht registriert war. **Markenrecht ist nicht geprüft** (vor der Store-Veröffentlichung DPMA/EUIPO/USPTO recherchieren). `.app`-Abfragen waren teils unzuverlässig (Rate-Limit) und sind nur genannt, wo eindeutig frei.
-
-| Name | Idee | .org | .dev | weitere | Anmerkung |
-|---|---|---|---|---|---|
-| **clubforge** (Arbeitstitel) | Werkstatt, in der Vereine ihre App „schmieden“; passt zu Open Source | frei | frei | .com/.app/.de/.io/.eu vergeben | ein ungarisches Gaming-Projekt nutzt „clubforge“ (.eu); drei kleine GitHub-Repos gleichen Namens |
-| **Clubhearth** | Feuerstelle bzw. Herd: der Ort, an dem sich der Verein versammelt | frei | frei | .app frei, .com vermutlich frei | keine GitHub-Treffer; beste Verfügbarkeit |
-| **Clubcommons** | Allmende: gehört allen Vereinen, Open-Source-Gedanke | frei | frei | .app frei | eher lang |
-| **Clubharbor** | Hafen bzw. Heimathafen des Vereins | frei | frei | .app frei | |
-| **Clubhaven** | sicherer Ort für die Vereinsgemeinschaft | frei | frei | .app frei | |
-| **Clubbeacon** | Leuchtfeuer: Termine und Neuigkeiten, die alle sehen | frei | frei | .app frei | |
-| **Clubhive** | Bienenstock: viele Gruppen, ein Verein | frei | frei | | mehrere kleine GitHub-Projekte gleichen Namens |
-| **Clubnest** | Nest: das Zuhause, in dem der Verein zusammenkommt | frei | frei | | mehrere kleine GitHub-Projekte gleichen Namens |
-| **Clubtrail** | Pfad: Sport und Outdoor | frei | frei | | |
-| **Clubyard** | Vereinshof | frei | frei | | |
-| **Teamstead** | Heimstatt für Teams | frei | frei | | weniger „Verein“ |
-
-Bewusst **nicht** vorgeschlagen:
-- „Clubhouse“: bekannte App
-- „Huddle“, „Rallypoint“, „Fieldhouse“: belegt bzw. vergeben
-
-**Empfehlung**:
-- **Clubhearth** wegen Verfügbarkeit, Eigenständigkeit und Bedeutung;
-- **Clubcommons**, wenn der Open-Source-Gedanke im Vordergrund stehen soll;
-- **clubforge** bleibt bis zur Entscheidung Arbeitstitel.
+„clubforge“ bleibt bis zu einer Entscheidung der Arbeitstitel; Markenrecherche siehe P1.
 
 ---
 
@@ -456,5 +433,5 @@ Bewusst **nicht** vorgeschlagen:
 | 0.5 | 2026-10-15 | § 5.1 Manifest-Feld `maps` (Kartenkacheln vom eigenen Server) |
 | 0.4 | 2026-10-15 | § 5.1 Manifest-Feld `attachments` (Object Storage eingerichtet) |
 | 0.3 | 2026-10-15 | § 4 neu nach Vorgabe des Auftraggebers: eine App, ein zentrales Image, kein Fremdcode im Prozess oder in der App. Drei Wege: Konfiguration als synchronisierte Daten, Module im Image, Integrationen von außen (Webhooks, Dienstkonten, Erweiterungstabelle mit `aud_*`, feste Anzeigeblöcke). Server-Plugins, Web-Mini-Apps und Ausdruckssprache entfallen; White-Label offen (P7). Korrektur: Erweiterungstabelle nicht „nach Scope“ synchronisiert (ADR 0001 Befund 2). § 4.6 Stand der Umsetzung. Folgeänderungen in § 0, 1, 2, 3, 5.1, 5.4, 6, 7, 8, 9, 10 |
-| 0.2 | 2026-10-10 | § 10.1 Namensvorschläge mit Domain-Prüfung |
+| 0.2 | 2026-10-10 | § 10.1 Namensvorschläge |
 | 0.1 | 2026-10-10 | Erster Entwurf: Produkt/Instanz, Konfiguration, de/en, Erweiterungsstufen, Vereinswahl in der App, Adapter, Push-Gateway und zentrale Dienste, Kosten für den Verein |

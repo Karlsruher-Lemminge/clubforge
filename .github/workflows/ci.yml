@@ -1,6 +1,6 @@
 name: ci
 
-# Actions-Minuten sind knapp (privates Repo): Hier laufen nur die schnellen Prüfungen. Die Server-Tests startet das Label
+# Actions-Minuten sparen: Hier laufen nur die schnellen Prüfungen. Die Server-Tests startet das Label
 # `server-tests` (server.yml), alles zusammen läuft vor einem Release (full.yml). Der App-Job läuft nur im Pull Request
 # und nur, wenn sein Bereich sich geändert hat (.github/ci/changes.sh); nichts läuft für reine Doku, Webseite und E2E-Specs
 on:
@@ -47,8 +47,8 @@ jobs:
       # Nur Python ohne Pakete; ob docs/plugins/sdk zum Code passt, prüft Vitest im App-Job (plugin-docs.test.mjs)
       - name: Tabellen, llms.txt und Links der Plugin-Doku sind aktuell
         run: python3 scripts/plugin-docs.py --check
-      - name: Öffentliches Repo für Plugins lässt sich erzeugen und enthält nichts Privates
-        run: python3 scripts/test-plugin-repo.py
+      - name: Nichts Privates im Repo, Links in der Doku stimmen
+        run: python3 scripts/test-public-check.py
       - name: plugin.py serve verhält sich wie der Server
         run: python3 scripts/test-plugin-serve.py
       # Ohne Datenbank, rund 30 s. Kommt der Job damit über eine Minute, gehört der Schritt nach server.yml

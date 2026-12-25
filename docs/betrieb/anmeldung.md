@@ -75,13 +75,13 @@ damit niemand ausprobieren kann, wer Mitglied ist.
    `profile`.
 3. **Clients › Client erstellen**, Typ **Webanwendung**. Unter „Autorisierte Weiterleitungs-URIs“ die
    Rückleitungs-Adresse eintragen, die clubforge beim Anlegen anzeigt:
-   `https://app.mein-verein.de/api/v1/auth/oidc/google/callback` (der letzte Teil vor `/callback` ist der Kurzname des
+   `https://app.mein-verein.example/api/v1/auth/oidc/google/callback` (der letzte Teil vor `/callback` ist der Kurzname des
    Wegs). Client-ID und Client-Geheimnis kopieren.
 4. In clubforge: **Verwaltung › Anmeldung › Anmeldeweg hinzufügen**, Vorlage **Google**, Kurzname `google`, Anlegen.
    Dann Client-ID und Geheimnis eintragen und für die Domain
-   - unter „Verlangte Angaben im Token“ `hd=mein-verein.de` (Google setzt `hd` nur bei Workspace-Konten; private
+   - unter „Verlangte Angaben im Token“ `hd=mein-verein.example` (Google setzt `hd` nur bei Workspace-Konten; private
      Gmail-Konten werden damit abgelehnt),
-   - unter „Weitere Parameter“ `hd=mein-verein.de` (Google bietet dann gleich nur Konten dieser Domain an) und
+   - unter „Weitere Parameter“ `hd=mein-verein.example` (Google bietet dann gleich nur Konten dieser Domain an) und
      `prompt=select_account`.
 5. „Verbindung prüfen“, dann „Anmeldeweg anbieten“ einschalten.
 
@@ -141,7 +141,7 @@ Geht der Mailversand nicht oder hat sich ein Admin ausgesperrt:
 
 ```bash
 cd /opt/clubforge/deploy
-sudo -u clubforge ./admin.sh --link vorstand@mein-verein.de
+sudo -u clubforge ./admin.sh --link vorstand@mein-verein.example
 ```
 
 gibt einen Anmelde-Link aus (15 Minuten, einmal), ohne Mail und ohne Grenzen, nur für aktive

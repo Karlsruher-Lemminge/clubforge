@@ -413,7 +413,7 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 
 ### Plugins (Migrationen `0052` bis `0054`, ADR 0004)
 
-- Vertrag (Manifest, Brücke, Endpunkte, bekannte Grenzen): `docs/superpowers/plans/2026-12-22-plugin-schnittstellen.md`. Code und
+- Vertrag (Manifest, Brücke, Endpunkte, Grenzwerte): `docs/plugins/referenz/`, Entscheidungen in ADR 0004. Code und
   Vertrag gemeinsam ändern. Schemas nie von Hand: `scripts/plugin-schema.sh`, die CI vergleicht beide Kopien.
 - `docs/plugins/`: Erzeugtes schreibt `scripts/plugin-docs.sh`; vor dem Commit `--check` (auch Links), für reine Doku läuft keine
   CI. Was dort „noch nicht verfügbar“ heißt, beim Verdrahten in `plugins/reference.py` und im Text streichen.

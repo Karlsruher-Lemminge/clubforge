@@ -34,7 +34,7 @@ Eine Zeile je Weg; was sich je Verein unterscheidet, ist Konfiguration, nie Code
 | `extra_params` | zusätzliche Parameter der Anmeldung (Google: `hd`, `prompt=select_account`) |
 | `link_by_email` | neue Anmeldung darf über eine bestätigte Adresse einem Mitglied zugeordnet werden |
 | `allowed_domains` | erlaubte Domains der Adresse (leer = alle) |
-| `required_claims` | Pflichtangaben im ID-Token, z. B. `{"hd": "verein.de"}` oder `{"groups": "mitglieder"}` (Liste enthält Wert) |
+| `required_claims` | Pflichtangaben im ID-Token, z. B. `{"hd": "verein.example.org"}` oder `{"groups": "mitglieder"}` (Liste enthält Wert) |
 | `settings` | je Art: `email` → `{"sources": [...]}` (welche `member_email.source` einen Link bekommen) |
 | `enabled`, `position` | Reihenfolge der Knöpfe |
 

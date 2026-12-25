@@ -262,7 +262,7 @@ def test_occurrence_responsible_gets_rights(client, owner, schwimmen):
     pia = PERSONAS["pia"]
     assert cmd(client, ada, "occurrence.set_responsibles", {"occurrence_id": str(o.id), "member_ids": [str(pia)]}
                ).status_code == 202
-    assert cmd(client, token_for(pia), "occurrence.update", {"occurrence_id": str(o.id), "location": "Fächerbad"}
+    assert cmd(client, token_for(pia), "occurrence.update", {"occurrence_id": str(o.id), "location": "Hallenbad"}
                ).status_code == 202
     with owner.connect() as c:
         ids = c.execute(text("SELECT responsible_ids FROM occurrence WHERE id = :o"), {"o": o.id}).scalar_one()

@@ -1,0 +1,41 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet / Something is broken
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sicherheitslücken bitte **nicht** hier, sondern vertraulich unter Security › Report a vulnerability.
+        Bitte keine echten Namen, Adressen, Tokens oder Inhalte aus `deploy/.env` einfügen.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert, und was hättest du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Ich › Über die App, auf dem Server `/api/v1/version`
+    validations:
+      required: true
+  - type: dropdown
+    id: wo
+    attributes:
+      label: Wo tritt es auf?
+      multiple: true
+      options: [Web, iOS, Android, Desktop, Server und Betrieb, Plugins und Schnittstellen]
+    validations:
+      required: true
+  - type: textarea
+    id: mehr
+    attributes:
+      label: Weitere Angaben
+      description: Browser, Gerät, Protokollauszug, Bildschirmfoto mit fiktiven Daten

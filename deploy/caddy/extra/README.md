@@ -4,21 +4,21 @@ Das Caddyfile importiert am Ende `extra/*.caddy`. So kann ein zweiter Stack (eig
 Hostnamen vor den Port-Sites ohne Hostnamen (`https://:{$APP_PORT}`), die Weiche greift also zuerst. Beispiel:
 
 ```
-https://rcb.example.org:{$APP_PORT} {
+https://verein2.example.org:{$APP_PORT} {
 	import tls_host
-	reverse_proxy rcb-caddy:8081
+	reverse_proxy verein2-caddy:8081
 }
 
-https://sync.rcb.example.org:{$SYNC_PORT} {
+https://sync.verein2.example.org:{$SYNC_PORT} {
 	import tls_host
-	reverse_proxy rcb-caddy:8082 {
+	reverse_proxy verein2-caddy:8082 {
 		flush_interval -1
 	}
 }
 
-https://login.rcb.example.org:{$LOGIN_PORT} {
+https://login.verein2.example.org:{$LOGIN_PORT} {
 	import tls_host
-	reverse_proxy rcb-caddy:8083
+	reverse_proxy verein2-caddy:8083
 }
 ```
 
@@ -27,7 +27,7 @@ https://login.rcb.example.org:{$LOGIN_PORT} {
 Der zweite Stack bekommt ein eigenes Docker-Netz (eigene Bridge und Zone in der Host-Firewall) und teilt nur ein kleines
 internes Netz `clubforge-edge` mit diesem Caddy: `compose.edge.yaml` zuschalten (`COMPOSE_FILE=compose.yaml:compose.edge.yaml`
 in `deploy/.env`, Subnetz über `CF_EDGE_SUBNET`). Im zweiten Stack ist `clubforge-edge` ein `external: true`-Netz, in dem nur
-sein Caddy hängt (Alias `rcb-caddy` o. ä.). Dessen Dienste sind von diesem Stack aus nicht erreichbar und umgekehrt.
+sein Caddy hängt (Alias `verein2-caddy` o. ä.). Dessen Dienste sind von diesem Stack aus nicht erreichbar und umgekehrt.
 
 Nicht als `handle`/`route` innerhalb der vorhandenen Sites: Caddy sortiert `route` hinter `handle`, und der
 Catch-all-`handle` würde den zweiten Verein schlucken.
