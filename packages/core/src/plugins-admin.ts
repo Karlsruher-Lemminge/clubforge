@@ -39,6 +39,8 @@ export interface PluginManifest {
   slots?: { slot: string; page?: string; block?: string; icon?: string; visible_to?: string[] }[];
   blocks?: unknown[];
   stats?: { visible_to: string[] };
+  /** Feste Benachrichtigungen, die eine Seite auslösen darf; ältere Server kennen sie nicht */
+  notices?: { id: string; to: string; title: ManifestText; body?: ManifestText }[];
   connect_hosts: string[];
   service?: { mode: 'external' | 'proxied'; url?: string; egress_hosts?: string[] };
   webhooks: string[];
@@ -118,6 +120,16 @@ export const publicPage = (m: PluginManifest): string | null => (m.identity === 
 
 /** Eingeschaltet, aber ohne eine Pflichteinstellung: läuft vermutlich nicht richtig */
 export const needsSettings = (p: AdminPlugin): boolean => p.status === 'enabled' && !!p.version && p.settings_missing.length > 0;
+
+/** Benachrichtigungen aus `notices` in Worten: an wen und mit welchem Text */
+export function pluginNotices(m: PluginManifest, locale: Locale): { id: string; to: string; text: string }[] {
+  return (m.notices ?? []).map((n) => {
+    const role = n.to.startsWith('role:') ? n.to.slice(5) : null;
+    const label = manifestText(m.roles.find((r) => r.id === role)?.label, locale) || role;
+    const to = label ? translate(locale, 'admin.plugins.noticeRole', { role: label }) : translate(locale, 'admin.plugins.noticeSelf');
+    return { id: n.id, to, text: [manifestText(n.title, locale), manifestText(n.body, locale)].filter(Boolean).join(': ') };
+  });
+}
 
 const host = (url: string | undefined): string => (url ?? '').replace(/^https?:\/\//, '').split('/')[0];
 

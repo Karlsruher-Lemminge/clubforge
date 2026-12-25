@@ -430,6 +430,14 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   `playwright test -c plugin-browser.config.ts` (echter Dialog).
 - Neue Tabellen eines Plugins hängen mit `ON DELETE CASCADE` an `plugin`, sonst überleben sie das Entfernen
   (`cf_plugin_remove`). Personenbezogenes gehört in Export und Anonymisierung (`lifecycle.py`).
+- Einträge im Menü und feste Karten kommen aus `slots` (`cf_plugin_entries`); der Admin blendet sie je Plugin aus (`show_entries`). Feste
+  Karten und Karten ohne Knopf und Person stehen nur unter „Verein“, nie auf „Heute“.
+- Apps öffnen Plugin-Seiten im Browser des Geräts: `POST …/open` stellt einen Einmal-Code aus (`login_ticket`, zwei Minuten),
+  `/plugins/open` tauscht ihn über `POST …/session`. Die Sitzung gilt nur für dieses Plugin, nie für clubforge selbst.
+- Benachrichtigungen (Migration `0066`): Eine Seite verschickt nur Vorlagen aus `notices`, freien Text nur ein Dienst. Grenzen für
+  Datensätze (`limits`, `0067`) prüft `cf_plugin_limit` unter Sperre, nie die Seite.
+- `events.list` mit `club: true` (`events:read:club`, `0069`) umgeht die RLS der Person; `cf_plugin_reads_club` verlangt deshalb eine
+  Freigabe, die nicht für alle gilt.
 - Neue Commands, Routen und Fehlercodes in `diag-events.ts` eintragen.
 
 ### Zugriff für Programme (Migration `0057`, `server/clubforge/personal/`)

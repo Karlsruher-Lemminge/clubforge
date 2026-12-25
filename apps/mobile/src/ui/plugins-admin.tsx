@@ -17,6 +17,7 @@ import {
   pluginFacts,
   pageRecognizes,
   pluginGroupHints,
+  pluginNotices,
   pluginServiceChoice,
   pluginServiceMove,
   type PluginManifest,
@@ -430,6 +431,7 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
   const { data: groups, isLoading } = useQuery<{ id: string; name: string }>(Q_OPEN_GROUPS);
   const infos = [...m.scopes, ...m.optional_scopes].map((s) => data.scopes.find((i) => i.scope === s)).filter((i): i is PluginScopeInfo => !!i);
   const { hints, club, fixed, bound } = pluginGroupHints(m, choice, data.scopes);
+  const notices = pluginNotices(m, locale);
   const hidden = isLoading ? [] : choice.group_ids.filter((id) => !groups.some((r) => r.id === id));
   const events = useAllTerms().event.other;
   const move = pluginServiceMove(p, m, choice.service_url);
@@ -477,6 +479,19 @@ function ChoiceForm({ p, m, data, choice, onChange, slug }: { p: AdminPlugin; m:
           );
         })}
       </View>
+
+      {notices.length ? (
+        <View testID={`plugin-notices-${slug}`} style={{ gap: 8 }}>
+          <SubHead>{tr('admin.plugins.notices')}</SubHead>
+          <Hint>{tr('admin.plugins.noticesHelp')}</Hint>
+          {notices.map((n) => (
+            <View key={n.id} style={{ gap: 2 }}>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{n.text}</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{n.to}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {hints.length ? (
         <View style={{ gap: 8 }}>

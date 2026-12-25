@@ -1,8 +1,8 @@
 """Plugins: Termine des ganzen Vereins lesen (Recht `events:read:club`)
 
 `events.list` zeigt einer Seite sonst nur, was Plugin **und** Person sehen. Wer Rechnungen gegen die Termine aller
-Gruppen prüft, ist selten in jeder Gruppe. Mit dem Recht gilt allein, was das Dienstkonto liest: nie Termine, die nur an private
-Gruppen gehen.
+Gruppen prüft, ist selten in jeder Gruppe. Mit dem Recht gilt allein, was das Dienstkonto liest: nie Termine, die nur an
+private Gruppen gehen.
 
 `cf_plugin_reads_club` verlangt dazu eine Freigabe, die nicht für alle gilt: Sonst sähe jedes Mitglied über das Plugin
 Termine fremder Gruppen. Geprüft wird bei jeder Anfrage; wer die Freigabe später öffnet, nimmt dem Plugin das Lesen.

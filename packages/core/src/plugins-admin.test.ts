@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { type AdminPlugin, PLUGIN_ACCESS_HINTS, PLUGIN_GROUP_HINTS, pluginAccessHints, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, type PluginEventInfo, pluginServiceChoice, pluginServiceMove, type PluginSetting, pluginSettingInput, manifestText, pageRecognizes, pluginWidened, toggleScope } from './plugins-admin';
+import { type AdminPlugin, PLUGIN_ACCESS_HINTS, PLUGIN_GROUP_HINTS, pluginAccessHints, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, pluginNotices, type PluginEventInfo, pluginServiceChoice, pluginServiceMove, type PluginSetting, pluginSettingInput, manifestText, pageRecognizes, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
   id: 'beispiel', version: '1.0.0', name: { de: 'Beispiel', en: 'Example' }, description: { de: 'Text' }, publisher: { name: 'Beispielverein' },
@@ -44,6 +44,9 @@ describe('Plugins verwalten', () => {
     expect(pluginWidened('collections/beleg/read/role:kasse', manifest, texts, 'de')).toContain('Kasse');
     expect(pluginWidened('pages/karte', manifest, texts, 'de')).toContain('karte.example.org');
     expect(pluginWidened('scopes/events:read', manifest, texts, 'de')).toContain('Text events:read');
+    const notices = [{ id: 'neu', to: 'role:fehlt', title: { de: 'Neuer Beleg', en: 'New receipt' }, body: { de: 'Bitte prüfen' } }, { id: 'ich', to: 'self', title: { de: 'Erledigt' } }];
+    expect(pluginNotices({ ...manifest, notices }, 'de')).toEqual([{ id: 'neu', to: 'An die Rolle „fehlt“', text: 'Neuer Beleg: Bitte prüfen' }, { id: 'ich', to: 'An die Person selbst', text: 'Erledigt' }]);
+    expect(pluginNotices(manifest, 'de')).toEqual([]);
     expect(pluginWidened('neu/etwas', manifest, texts, 'de')).toBe('neu/etwas');
     expect(pluginWidened('webhooks/EventUpdated', manifest, texts, 'de')).toContain('Termin geändert');
   });
