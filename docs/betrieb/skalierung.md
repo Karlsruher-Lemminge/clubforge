@@ -33,7 +33,7 @@ Aus den Vorab-Messungen (Mac, Xeon):
 - **Mit eigenem Patch für PowerSync** verfolgt auch der Postgres-Speicher die Änderungen je Checkpoint
   ([PowerSync-Patch](powersync-patch.md), noch nicht eingeschaltet): 250 Mitglieder 98 ms statt 7,7 s (MongoDB 58 ms),
   500 Mitglieder 3,0 s statt 58 s (MongoDB 0,48 s), ohne Abstriche bei der Sperre.
-- **Auf langsamen Kernen** (docker-virt6, Xeon 1,9 GHz, ebenfalls 2 Kerne) hält kein Aufbau die 50 ständig Schreibenden
+- **Auf langsamen Kernen** (Xeon-VM, 1,9 GHz, ebenfalls 2 Kerne) hält kein Aufbau die 50 ständig Schreibenden
   aus NF-PERF-01, auch nicht bei 100 Mitgliedern: Nachrichten brauchen 28 s (MongoDB) bzw. 51 s (Postgres), die API
   hat bei p95 3,7–4,6 s. Dort begrenzen zusätzlich der Schreibpfad der Commands (RLS), die Suche und der eine
   PowerSync-Prozess. Die Kernleistung zählt mehr als die Vereinsgröße.
@@ -42,7 +42,7 @@ Aus den Vorab-Messungen (Mac, Xeon):
 
 | | |
 |---|---|
-| Rechner | Mac mini M4, OrbStack; separater Stack `clubforge-last` (eigene Volumes und Ports, nicht der Teststack). Zweite Messreihe auf docker-virt6, siehe unten |
+| Rechner | Mac mini M4, OrbStack; separater Stack `clubforge-last` (eigene Volumes und Ports, nicht der Teststack). Zweite Messreihe auf einer Xeon-VM, siehe unten |
 | Begrenzung | alle Serverdienste (Postgres, PowerSync, API, Worker, Zitadel, Caddy …) teilen sich eine Cgroup mit **2 CPU und 4 GB** wie Hetzner CAX11; der Lastgenerator läuft außerhalb |
 | Daten | Standard-Seed mit `CF_SEED_MEMBERS=100/250/500`; Gruppen und Nachrichten wachsen mit (400 : 100 : 100.000), also 25.000 bis 125.000 Nachrichten |
 | Geräte | jedes aktive Mitglied ein Gerät mit offener Verbindung zu `/sync/stream` (wie App/Desktop-App), bei Abweisung neuer Versuch nach 5 s wie das SDK |
@@ -51,8 +51,8 @@ Aus den Vorab-Messungen (Mac, Xeon):
 | Nicht gemessen | Caddy/TLS (Generator spricht API und PowerSync im Docker-Netz direkt an), Push und Mail (kein SMTP, keine Abos), Anhänge |
 
 Die beiden Messreihen klammern den CAX11 ein: Ein M4-Kern ist deutlich schneller als ein Kern des CAX11 (Ampere
-Neoverse N1, 3,0 GHz), dieser schneller als ein Kern von docker-virt6 (Xeon E5-2609 v3, 1,9 GHz ohne Turbo). Der Mac
-ist die günstige Grenze, docker-virt6 die ungünstige. Das Lastmodell ist bewusst ungünstig: alle Mitglieder
+Neoverse N1, 3,0 GHz), dieser schneller als ein Kern der Xeon-VM (Xeon E5-2609 v3, 1,9 GHz ohne Turbo). Der Mac
+ist die günstige Grenze, die Xeon-VM die ungünstige. Das Lastmodell ist bewusst ungünstig: alle Mitglieder
 gleichzeitig verbunden, 50 davon ständig aktiv.
 
 ## Ergebnisse
@@ -137,11 +137,11 @@ nach dem Dauerbetrieb mit MongoDB 0,2–0,6 s bis 250 Mitglieder; mit Postgres 1
   MongoDB. Ohne Swap reicht der CAX11 dafür nicht.
 - **Wiederverbinden** dauert mit MongoDB länger als mit Postgres (CAX31 bei 500: 25 s gegen 16 s), wie schon lokal.
 
-## Zweite Messreihe: docker-virt6 (Xeon, 04.11.2026)
+## Zweite Messreihe: Xeon-VM (04.11.2026)
 
-Gleicher Aufbau auf docker-virt6 (KVM, Xeon E5-2609 v3, 4 × 1,9 GHz, 16 GB), Serverdienste in der systemd-Slice
+Gleicher Aufbau auf der Xeon-VM (KVM, Xeon E5-2609 v3, 4 × 1,9 GHz, 16 GB), Serverdienste in der systemd-Slice
 `cflast.slice` mit 2 CPU / 4 GB, Lastgenerator in `cfgen.slice` (1,5 CPU, genutzt im Mittel 0,1–0,2, in 10 s höchstens 0,7). Beide Slices mit
-niedrigem `CPUWeight`: Die übrigen Dienste des Hosts (Telefonanlage) blieben unbeeinträchtigt (CPU-Druck von Asterisk
+niedrigem `CPUWeight`: Die übrigen Dienste des Hosts blieben unbeeinträchtigt (CPU-Druck
 in Stichproben unter 1 %). Alle Läufe mit Limit 1000.
 
 | | 100 PG | 100 Mongo | 250 PG | 250 Mongo | 250 Mongo ohne Suche | 500 PG | 500 Mongo |
@@ -238,7 +238,7 @@ Vorschläge zum Übernehmen. Sie lagen nur im Worktree (`deploy/powersync/sync-c
   einmal neu. Im Lasttest kamen alle Nachrichten an; andere Funktionen sind mit diesen Varianten nicht geprüft.
 - **Auch mit beidem** bleibt die Arbeit proportional zu Geräten × Schreibvorgängen und ist bei 500 Mitgliedern zwölfmal
   langsamer als MongoDB. Die Konfiguration verschiebt die Grenze, MongoDB beseitigt diesen Engpass. Auf langsamen
-  Kernen kommen danach der eine PowerSync-Prozess und die Suche (siehe docker-virt6).
+  Kernen kommen danach der eine PowerSync-Prozess und die Suche (siehe Xeon-VM).
 - Ein eigener Patch mit `getCheckpointChanges` für Postgres (Vorlage: MongoDB-Speicher) ist umgesetzt und gemessen:
   [PowerSync-Patch](powersync-patch.md). Er beseitigt diesen Engpass ohne Änderung an der Sync-Konfiguration; bei 500
   Mitgliedern bleibt MongoDB schneller (0,48 s gegen 3,0 s), weil dann die 10 Datenabruf-Plätze und die CPU begrenzen.
@@ -273,7 +273,7 @@ nichts geändert. Das betrifft mobile Daten und die Dauer einer Erstanmeldung; a
 Die Nachrichtensuche (ParadeDB) braucht in Postgres im Mittel 76 ms bei 100 Mitgliedern (25.000 Nachrichten), rund
 200 ms bei 500 Mitgliedern mit MongoDB-Speicher und über 500 ms bei 500 Mitgliedern mit Postgres-Speicher (je 125.000
 Nachrichten). Sie wächst mit der Zahl der Nachrichten und leidet am stärksten, wenn Postgres die Kerne mit PowerSync
-teilt. Auf docker-virt6 braucht sie 2–9 s (p50) und ist dort der größte Einzelposten in Postgres: Ohne Suche fällt die
+teilt. Auf der Xeon-VM braucht sie 2–9 s (p50) und ist dort der größte Einzelposten in Postgres: Ohne Suche fällt die
 API-p95 bei 250 Mitgliedern von 4,7 s auf 1,7 s.
 
 Auffällig: Der BM25-Index von `message` hat bei 125.000 Nachrichten nur 11 MB und 3 Segmente, eine Suche nach
@@ -283,7 +283,7 @@ in den Index (`cf_my_conversation_ids()`, siehe 6.). Ursache nicht weiter unters
 
 ### 6. Schreibpfad der Commands: RLS-Funktion je Anweisung neu berechnet
 
-Auf docker-virt6 dauern einfache Anweisungen der Commands Hunderte Millisekunden, z. B. bei 250 Mitgliedern
+Auf der Xeon-VM dauern einfache Anweisungen der Commands Hunderte Millisekunden, z. B. bei 250 Mitgliedern
 `UPDATE conversation SET last_message_at = now() WHERE id = $1` im Mittel 183 ms mit 1.860 Puffer-Seiten, `SELECT … FROM
 conversation WHERE id = $1` 118 ms, `INSERT INTO message` 105 ms (lokal 15–40 ms). Ursache ist die Policy über
 `cf_my_conversation_ids()`: Postgres berechnet die Funktion für jede Anweisung neu (beim UPDATE zweimal, für USING und
@@ -298,7 +298,7 @@ Unterhaltung sichtbar, statt alle sichtbaren aufzählen). Betrifft die RLS, also
 
 ### 7. Ein PowerSync-Prozess und 10 Datenabruf-Plätze
 
-PowerSync läuft als ein Node-Prozess (`-r unified`). Auf docker-virt6 lag er im Kaltstart und beim Rundruf bei einem
+PowerSync läuft als ein Node-Prozess (`-r unified`). Auf der Xeon-VM lag er im Kaltstart und beim Rundruf bei einem
 Kern und darüber. Datenabrufe für alle Geräte teilen sich global 10 Plätze (`api.parameters.max_data_fetch_concurrency`,
 Standard 10). Wer länger als 30 s auf einen Platz wartet, dem bricht PowerSync die Verbindung ab („Timeout while waiting
 for data“, `SyncContext.ts`). Das SDK setzt danach je Bucket fort; der Erstsync aller 493 Geräte gelang so in 472 s.
@@ -350,7 +350,7 @@ Dann auf der Lastmaschine `SERVER=<private-ip> PREFIX=cax21 scripts/lasttest/rem
 `scripts/lasttest/table.py <tags…>` fasst die Läufe zusammen.
 
 Seit dem 04.11.2026 setzen die simulierten Geräte nach einem Abbruch je Bucket fort wie das SDK; vorher fingen sie von vorn
-an und kamen auf docker-virt6 nie durch den Erstsync. Die lokalen Werte oben gelten weiter: Dort brauchte kein Gerät im
+an und kamen auf der Xeon-VM nie durch den Erstsync. Die lokalen Werte oben gelten weiter: Dort brauchte kein Gerät im
 Kaltstart einen zweiten Versuch. Seitdem zählt „Erstsync je Gerät“ die Bytes aller Versuche zusammen, und Wiederverbinden
 nach einem Abbruch schickt die Position je Bucket statt eines gemeinsamen `after`.
 

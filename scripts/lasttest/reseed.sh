@@ -9,7 +9,7 @@ docker compose down -v --remove-orphans 2>&1 | tail -1
 docker compose up -d >/dev/null 2>&1 || { sleep 15; docker compose up -d 2>&1 | tail -1; }
 for i in $(seq 1 60); do
   [ -z "$(docker compose ps --format '{{.Service}} {{.Health}}' | grep -E 'starting|unhealthy')" ] && \
-  # jwks im API-Container abrufen (legt den Signierschlüssel an); auf docker-virt6 sperrt die Firewall Host → Stack-Netz
+  # jwks im API-Container abrufen (legt den Signierschlüssel an); auf manchen Hosts sperrt die Firewall Host → Stack-Netz
   docker compose exec -T api python -c "import urllib.request as u; u.urlopen('http://localhost:8000/api/v1/auth/jwks.json', timeout=5)" 2>/dev/null && break
   sleep 5
 done
