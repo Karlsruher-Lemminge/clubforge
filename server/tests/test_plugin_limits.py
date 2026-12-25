@@ -10,9 +10,11 @@ from sqlalchemy import text
 
 from clubforge import integrations
 from clubforge.ids import uuid7
+from clubforge.plugins.admin import _dump
+from clubforge.plugins.manifest import parse_manifest
 
 from .test_integrations import one
-from .test_plugin_records import CLUB, call, command, ok, problem
+from .test_plugin_records import CLUB, call, command, ok, problem, revoke
 from .test_plugin_records_db import consent, manifest
 from .test_plugin_web import execute
 from .test_plugins_registry import MIA, OLE, PIA, SCHWIMMEN, TOM, _clean, ctx, insert, slug  # noqa: F401
@@ -52,7 +54,8 @@ COLLECTIONS = {
 @pytest.fixture
 def plugin(owner, slug):  # noqa: F811
     doc = manifest(slug, COLLECTIONS, settings=[{"key": "anzahl", "type": "number", "label": {"de": "Anzahl"}}])
-    pid, aid = insert(owner, doc, [])
+    # gespeichert wie nach dem Hochladen: Daraus liest die Datenbank die Regeln
+    pid, aid = insert(owner, json.loads(_dump(parse_manifest(json.dumps(doc).encode()))), [])
     raw, digest, prefix = integrations.new_token()
     execute(owner, """INSERT INTO service_token (id, account_id, token_hash, prefix, expires_at)
                       VALUES (:i, :a, :h, :p, now() + interval '1 day')""", i=uuid7(), a=aid, h=digest, p=prefix)
@@ -89,6 +92,19 @@ def test_wiederholung_liefert_den_eigenen(add):
     first = ok(add(MIA, "boot", a, id=i), 201)
     assert ok(add(MIA, "boot", a, id=i), 200) == first
     assert problem(add(MIA, "boot", a)) == FULL
+    b = {**a, "tag": "2027-05-02"}
+    second = ok(add(MIA, "boot", b, key="k"), 201)
+    assert ok(add(MIA, "boot", b, key="k"), 200) == second
+    assert problem(add(MIA, "boot", b, key="l")) == problem(add(OLE, "boot", b, key="k")) == FULL
+
+
+def test_widerruf_gibt_keinen_zweiten_eintrag(client, owner, slug, plugin, add):  # noqa: F811
+    shift = ok(add(PIA, "schicht", {"name": "Grill", "plaetze": 5}), 201)["id"]
+    ok(add(MIA, "helfer", {"schicht": shift}), 201)
+    revoke(owner, plugin[0], MIA)
+    consent(owner, plugin[0], MIA)
+    again = add(MIA, "helfer", {"schicht": shift})
+    assert problem(again) == FULL and again.json()["limit"] == "einmal"
 
 
 def test_aendern_prueft_nur_was_die_regel_betrifft(client, owner, slug, plugin, add):  # noqa: F811

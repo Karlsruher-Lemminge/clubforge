@@ -238,9 +238,10 @@ def test_grenzen_wie_die_api(both, name):
         agree(b, who, True)
     for places in (1, 2):
         put("ada", "schicht", {"name": "Grill", "plaetze": places})
-        b.ids[b.records[-1][2]] = b.records[-1][1]
+        shift = b.records[-1][2]
+        b.ids[shift] = b.records[-1][1]
         for who in ("mia", "mia", "ole", "tom"):
-            put(who, "helfer", {"schicht": b.records[-1 if b.records[-1][0] == "schicht" else -2][2]})
+            put(who, "helfer", {"schicht": shift})
     for _ in range(250):
         who, kind = rng.choice(list(WHO)), rng.choice(["boot", "zelt", "platz", "start", "liste"])
         a, z = rng.randint(1, 9), rng.randint(1, 9)

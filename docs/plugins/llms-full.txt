@@ -4334,43 +4334,45 @@ Ausgearbeitet: [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md), [
 Mit `limits` hält der Server eine Obergrenze ein: zehn Plätze je Schicht, ein Boot nur einmal je Tag, eine Stimme je Person. Das gilt auch, wenn mehrere im selben Moment speichern, und braucht keinen eigenen Dienst.
 
 ```json
-"schichten": {
-  "schema": {
-    "type": "object",
-    "required": ["name", "plaetze"],
-    "properties": {
-      "name": { "type": "string", "maxLength": 80 },
-      "plaetze": { "type": "integer", "minimum": 0, "maximum": 100 }
-    }
-  },
-  "owner": "club",
-  "read": ["viewers"],
-  "write": ["role:leitung"]
-},
-"helfer": {
-  "schema": {
-    "type": "object",
-    "required": ["schicht"],
-    "properties": { "schicht": { "type": "string", "format": "uuid" } }
-  },
-  "owner": "club",
-  "read": ["author", "role:leitung"],
-  "write": ["author"],
-  "limits": [
-    {
-      "id": "einmal",
-      "within": "collection",
-      "by": ["schicht"],
-      "author": true,
-      "max": 1
+"collections": {
+  "schichten": {
+    "schema": {
+      "type": "object",
+      "required": ["name", "plaetze"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "plaetze": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
     },
-    {
-      "id": "schicht-voll",
-      "within": "collection",
-      "by": ["schicht"],
-      "max": { "collection": "schichten", "id": "schicht", "field": "plaetze" }
-    }
-  ]
+    "owner": "club",
+    "read": ["viewers"],
+    "write": ["role:leitung"]
+  },
+  "helfer": {
+    "schema": {
+      "type": "object",
+      "required": ["schicht"],
+      "properties": { "schicht": { "type": "string", "format": "uuid" } }
+    },
+    "owner": "club",
+    "read": ["author", "role:leitung"],
+    "write": ["author"],
+    "limits": [
+      {
+        "id": "einmal",
+        "within": "collection",
+        "by": ["schicht"],
+        "author": true,
+        "max": 1
+      },
+      {
+        "id": "schicht-voll",
+        "within": "collection",
+        "by": ["schicht"],
+        "max": { "collection": "schichten", "id": "schicht", "field": "plaetze" }
+      }
+    ]
+  }
 }
 ```
 
@@ -4434,11 +4436,15 @@ Mit `overlap` zählt, wie viele Einträge höchstens **gleichzeitig** laufen.
 Die Brücke meldet `rejected`, der Dienst bekommt `409`, beide mit `limit_reached` und der `id` der Regel:
 
 ```js
-try {
-  await bridge.call('records.put', { collection: 'helfer', owner: { type: 'club' }, data: { schicht } });
-} catch (e) {
-  if (e.details?.problem !== 'limit_reached') throw e;
-  say(e.details.limit === 'einmal' ? 'Du bist schon eingetragen.' : 'Diese Schicht ist voll.');
+/** `schicht` ist die `id` der Schicht; das Ergebnis ist ein Satz für die Person */
+async function helfen(schicht) {
+  try {
+    await bridge.call('records.put', { collection: 'helfer', owner: { type: 'club' }, data: { schicht } });
+    return 'Du bist eingetragen.';
+  } catch (e) {
+    if (e.details?.problem !== 'limit_reached') throw e;
+    return e.details.limit === 'einmal' ? 'Du bist schon eingetragen.' : 'Diese Schicht ist voll.';
+  }
 }
 ```
 
