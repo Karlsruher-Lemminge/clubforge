@@ -23,7 +23,7 @@ Diese Ereignisse bekommt jeder Dienst, auch wenn das Manifest sie nicht nennt un
 | `ConsentRevoked`, `kind` ist `actions` | die Kennung aus Knöpfen und Formularen nicht mehr benutzen |
 | `ConsentRevoked` mit `scope` | nur dieses eine Recht nicht mehr nutzen |
 | `ExtensionDeleted` | deine Kopie des Datensatzes `record_id` löschen |
-| `PluginUninstalled` | alles löschen |
+| `PluginUninstalled` | alles löschen und Tokens von vorher nicht mehr annehmen |
 
 Die [Vorlage `dienst`](../../../plugins/vorlagen/dienst/dienst.py) setzt das in `handle()` um. Was leicht schiefgeht:
 
@@ -37,8 +37,12 @@ Die [Vorlage `dienst`](../../../plugins/vorlagen/dienst/dienst.py) setzt das in 
   sofort wieder zustimmt, kann deshalb erst nach fünf Sekunden mit einem neuen Token speichern.
 - **Ein verspäteter Widerruf** kann eintreffen, wenn die Person längst wieder zugestimmt hat. Speichere zu jedem Eintrag das `iat` des Tokens und lösche nur, was nicht jünger ist als
   `occurred_at` plus dieselben fünf Sekunden. Vergleiche nicht mit deiner eigenen Uhr: `iat` und `occurred_at` stammen beide von clubforge, deine geht vielleicht anders.
+- **Auch nach `PluginUninstalled`** gelten Tokens noch bis zu fünf Minuten. Merke dir den Zeitpunkt (wieder plus fünf Sekunden) für alle Personen. Wer nur löscht, auch die Merker, bekommt aus einer
+  offenen Seite sofort wieder Daten, und niemand fordert dich mehr auf, sie zu löschen.
+- **Speicherst du das `iat` erst seit einem Update?** Dann ergänze die Spalte beim Start und trag bei alten Einträgen 0 ein. Ohne Wert (`NULL`) fände der Vergleich sie nie, und ein Widerruf
+  ließe sie stehen.
 
-Beides macht die Vorlage in `write_note()` und `forget()`.
+Das alles macht die Vorlage in `write_note()`, `forget()`, `forget_everyone()` und `update_database()`.
 
 ## Auf der Seite: „Meine Daten löschen“
 

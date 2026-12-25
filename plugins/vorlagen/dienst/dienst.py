@@ -27,6 +27,7 @@ MAX_BODY = 100_000
 # Sekunden. `occurred_at` ist der Beginn des Widerrufs, wirksam ist er einen Moment später. Ein Token von dazwischen hat
 # noch die alte Zustimmung, sein `iat` liegt aber schon danach
 MARGIN = 5
+EVERYONE = "*"  # Widerruf für alle; die Kennung einer Person sieht nie so aus
 card_due = threading.Event()  # die Karte ist veraltet
 
 
@@ -70,6 +71,14 @@ def keep_card_fresh() -> None:
 # ---------------------------------------------------------------- Merkzettel je Person
 
 
+def update_database() -> None:
+    """Eine merkzettel.db aus einer älteren Fassung kennt `ausgestellt` nicht. Mit 0 gilt ein alter Zettel als älter als
+    jeder Widerruf und wird mit dem nächsten gelöscht."""
+    with closing(database()) as db, db:
+        if "ausgestellt" not in [column[1] for column in db.execute("PRAGMA table_info(zettel)")]:
+            db.execute("ALTER TABLE zettel ADD COLUMN ausgestellt REAL NOT NULL DEFAULT 0")
+
+
 def database() -> sqlite3.Connection:
     db = sqlite3.connect(DATABASE, timeout=10)
     # `ausgestellt`: `iat` des Tokens, mit dem gespeichert wurde; `bis`: Zeitpunkt des Widerrufs plus `MARGIN`. Beides
@@ -90,9 +99,9 @@ def write_note(person: str, text: str, issued: float) -> bool:
     with closing(database()) as db, db:
         return db.execute("""
             INSERT INTO zettel SELECT :person, :text, :issued
-            WHERE NOT EXISTS (SELECT 1 FROM widerruf WHERE person = :person AND bis >= :issued)
+            WHERE NOT EXISTS (SELECT 1 FROM widerruf WHERE person IN (:person, :everyone) AND bis >= :issued)
             ON CONFLICT (person) DO UPDATE SET text = excluded.text, ausgestellt = excluded.ausgestellt""",
-            {"person": person, "text": text, "issued": issued}).rowcount > 0
+            {"person": person, "everyone": EVERYONE, "text": text, "issued": issued}).rowcount > 0
 
 
 def forget(person: str, until: float) -> None:
@@ -109,10 +118,11 @@ def drop_old_marks() -> None:
         db.execute("DELETE FROM widerruf WHERE bis < ?", (time.time() - 3600,))
 
 
-def forget_everyone() -> None:
+def forget_everyone(until: float) -> None:
+    """Auch nach dem Entfernen des Plugins gelten Tokens noch bis zu fünf Minuten, deshalb ein Widerruf für alle."""
+    forget(EVERYONE, until)
     with closing(database()) as db, db:
-        db.execute("DELETE FROM zettel")
-        db.execute("DELETE FROM widerruf")
+        db.execute("DELETE FROM zettel WHERE ausgestellt <= ?", (until,))
 
 
 # ---------------------------------------------------------------- Ereignisse von clubforge
@@ -131,7 +141,7 @@ def handle(event: dict) -> None:
         if data["scope"] is None and data["kind"] != "actions":
             forget(data["person"], at)
     elif kind == "PluginUninstalled":
-        forget_everyone()
+        forget_everyone(at)
     elif kind != "MemberDeactivated":  # ausgetreten: Gelöscht wird erst mit MemberAnonymized, 30 Tage später
         card_due.set()
 
@@ -224,6 +234,7 @@ def main() -> None:
         write_card()
         print("Karte geschrieben. In clubforge steht sie auf „Heute“.")
         return
+    update_database()
     threading.Thread(target=keep_card_fresh, daemon=True).start()
     port = int(os.environ.get("PORT", "8080"))
     print(f"Dienst läuft auf http://127.0.0.1:{port}")
