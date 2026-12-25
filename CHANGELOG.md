@@ -34,6 +34,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   zweiter Eintrag entsteht.
 - **Plugins ohne Testverein ausprobieren:** `python3 scripts/plugin.py serve <ordner>` zeigt die Seiten eines Plugins im Browser, in
   einem nachgebauten clubforge mit erfundenen Personen.
+- **Termine aus anderen Programmen:** Dienstkonten und Plugins können mit eigenem Recht Termine und Serien anlegen und pflegen, zum Beispiel
+  die Wettkämpfe eines Verbands oder den Trainingsplan. Am Termin steht „über ‹Name›“. Was jemand im Verein daran ändert, bleibt, bis
+  der Termin dem Programm wieder überlassen wird. Sagt ein Programm binnen einer Stunde sehr viele Termine ab oder verlegt sie, hält clubforge es an und
+  fragt die Vereins-Admins. Beim Entfernen wählen sie, ob die Termine bleiben ([docs/api](docs/api/integration.md#eigene-termine-pflegen)).
+  Wer eine eigene Sync-Konfiguration nutzt, muss die geänderten Abfragen für Termine übernehmen (`source_name`).
 - **Zusagen erst ab einem Zeitpunkt:** Im Formular lässt sich unter „Teilnahme“ festlegen, ab wann Zusagen möglich sind: 7 Tage
   vorher, sobald der Termin der Vorwoche endet, an einem Tag davor zu fester Uhrzeit (z. B. Sonntag 20:00, auch über die
   Zeitumstellung) oder Stunden vorher. Bis dahin steht am Termin „Zusagen möglich ab …“; absagen geht immer, und Verantwortliche

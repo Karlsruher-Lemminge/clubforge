@@ -41,6 +41,8 @@ interface EventFull {
   rsvp_deadline_min: number | null;
   /** fehlt bei Servern vor 0.8.4 */
   rsvp_opens?: RsvpOpens | null;
+  /** Dienst, der den Termin pflegt; `hand`: von Hand geänderte Felder, die er nicht mehr anfasst */
+  source?: { name: string; active: boolean; hand: string[] } | null;
   allow_decline_after_deadline: boolean;
   color: string | null;
   generation: number;
@@ -127,6 +129,7 @@ export default function EditOccurrence() {
   const back = () => router.replace(`/termin/${o.id}`);
   const day = shortDate(berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' }), dateLocale(locale));
   const summary = <EventSummary title={o.title} start={o.start_at} end={o.end_at} series={!!ev.rrule} cancelled={!!o.cancelled_at} color={ev.color} />;
+  const source = ev.source?.active ? <SourceNote source={ev.source} onFollow={() => runOnline(auth, 'event.follow_source', { event_id: ev.id }).then(() => setEv({ ...ev, source: { ...ev.source!, hand: [] } })).catch((e) => setError(errorText(e)))} /> : null;
   const chevron = <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />;
 
   if (!scope)
@@ -134,6 +137,7 @@ export default function EditOccurrence() {
       <DetailScreen testID="edit-scope" title={tr('calendar.editOne', { one: E.one })} back={`/termin/${o.id}`}>
         <View style={{ gap: 10, maxWidth: 720 }}>
           {summary}
+          {source}
           <View style={{ height: 6 }} />
           <StepHeading>{tr('calendar.whatToChange')}</StepHeading>
           <RadioCard testID="scope-this" radio={false} trailing={chevron} title={tr('calendar.onlyThis', { thisAcc: E.this.acc })} help={tr('calendar.form.scopeThisHelp', { day })} selected={false} onPress={() => setScope('this')} />
@@ -158,7 +162,7 @@ export default function EditOccurrence() {
       </DetailScreen>
     );
 
-  if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} occ={o} summary={summary} onDone={back} />;
+  if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} occ={o} summary={<>{summary}{ev.rrule ? null : source}</>} onDone={back} />;
 
   const start = scope === 'all' ? ev.local_start : `${berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' })}T${ev.local_start.slice(11, 16)}`;
   const initial: EventValues = {
@@ -244,6 +248,26 @@ export default function EditOccurrence() {
         }}
       />
     </DetailScreen>
+  );
+}
+
+/** Termin eines Dienstes: Was man hier ändert, bleibt gegen ihn bestehen, bis man es ihm wieder überlässt. */
+function SourceNote({ source, onFollow }: { source: { name: string; hand: string[] }; onFollow: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const fields = [...new Set(source.hand.map((f) => tr(`calendar.sourceField.${f}`)))];
+  return (
+    <View testID="event-source" style={{ gap: 8, padding: 14, borderRadius: RADIUS, borderWidth: 1, borderColor: t.divider, maxWidth: 720 }}>
+      <Text style={{ fontSize: FS.sm + 1, lineHeight: 21, color: t.text }}>{tr('calendar.sourceNote', { name: source.name })}</Text>
+      {fields.length ? (
+        <>
+          <Text testID="event-source-hand" style={{ fontSize: FS.sm + 1, lineHeight: 21, color: t.muted }}>{tr('calendar.sourceHand', { fields: fields.join(', ') })}</Text>
+          <View style={{ alignSelf: 'flex-start' }}>
+            <ConfirmButton testID="event-source-follow" label={tr('calendar.sourceFollow', { name: source.name })} confirm={tr('calendar.sourceFollowConfirm')} onPress={onFollow} />
+          </View>
+        </>
+      ) : null}
+    </View>
   );
 }
 

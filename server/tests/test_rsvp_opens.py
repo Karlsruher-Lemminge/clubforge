@@ -108,7 +108,7 @@ def test_not_open_yet(client, owner, schwimmen):  # noqa: F811
         assert occ.rsvp_opens_at.astimezone(BERLIN).strftime("%d.%m., %H:%M") in r.json()["detail"]
     assert answer(client, MIA, occ.id, "declined").status_code == 202
     assert answer(client, TOM, occ.id, "going", member_id=str(MIA)).status_code == 202
-    assert answer(client, TOM, occ.id, "going").status_code == 409, "auch Verantwortliche sagen für sich erst ab dann zu"
+    assert answer(client, TOM, occ.id, "going").status_code == 409, "für sich gilt es auch"
     with owner.connect() as c:  # die Glocke erfährt es wie bei abgelaufener Frist
         assert c.execute(text("""SELECT count(*) FROM domain_event WHERE type = 'CommitmentRejected'
                                  AND aggregate_id = :o AND payload->>'outcome' = 'rsvp_not_open'"""),

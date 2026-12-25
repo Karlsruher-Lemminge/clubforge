@@ -209,6 +209,16 @@ def _commitment(conn: Connection, ev, acc: Account) -> dict | None:
             "guests": p.get("guests", 0)}
 
 
+def _build(entry: "Entry", conn: Connection, ev, acc: Account) -> dict | None:
+    """Nutzdaten; `by_self` an Folgen eines eigenen Schreibzugriffs (`events:write`), sonst antwortete der Dienst
+    endlos auf sich selbst."""
+    data = entry.build(conn, ev, acc)
+    own = ev.payload.get("via") or {}
+    if data is not None and own.get("kind") == "service" and own.get("id") == str(acc.id):
+        return {**data, "by_self": True}
+    return data
+
+
 def _news(conn: Connection, ev, acc: Account) -> dict | None:
     n = conn.execute(text("SELECT audience, published FROM news_post WHERE id = :n"),
                      {"n": ev.aggregate_id}).one_or_none()
@@ -329,7 +339,7 @@ def consume(conn: Connection, ev) -> None:
         acc = Account(s.account_id, list(s.scopes), s.rudel_id, s.plugin_id)
         if entry.scope is not None and entry.scope not in acc.scopes:
             continue
-        data = entry.build(conn, ev, acc)
+        data = _build(entry, conn, ev, acc)
         if data is None:
             continue
         conn.execute(
@@ -390,7 +400,7 @@ def _rebuild(d, entry: Entry, acc: Account) -> dict | None:
     with engine.begin() as conn:
         ev = conn.execute(text("""SELECT id, type, aggregate_type, aggregate_id, actor_id, payload FROM domain_event
                                   WHERE id = :e"""), {"e": d.event_id}).one_or_none()
-        data = entry.build(conn, ev, acc) if ev else None
+        data = _build(entry, conn, ev, acc) if ev else None
         if data is None:
             return None
         payload = json.loads(dumps({**d.payload, "data": data}))

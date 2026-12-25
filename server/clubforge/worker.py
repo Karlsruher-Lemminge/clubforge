@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 import psycopg
 from sqlalchemy import Connection, text
 
-from . import embeddings, lifecycle, link_preview, member_sync, videos
+from . import embeddings, lifecycle, link_preview, member_sync, service_events, videos
 from .commands import housekeeping as command_housekeeping
 from .db import engine
 from .delivery import deliver_once
@@ -56,6 +56,7 @@ MAX_ATTEMPTS = 3  # Fehlversuche je Ereignis und Consumer, danach überspringen 
 CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"notifications": notifications, "rides": rides,
                                                               "webhooks": webhooks}
 CONSUMERS["link_previews"] = link_preview.consume  # nur vormerken, den Abruf machen eigene Fäden
+CONSUMERS["service_responsible"] = service_events.collect_responsible  # Dienste: gebündelt melden
 CONSUMERS["gcal"] = gcal_consume  # Google-Kalender (F-CAL-02): Einzeltermine vormerken, nur wenn eingerichtet
 SLOW_CONSUMERS: dict[str, Callable[[Connection, object], None]] = {"login_branding": login_branding}
 
@@ -255,6 +256,7 @@ def _housekeeping() -> None:
     with engine.begin() as conn:
         webhook_housekeeping(conn, datetime.now(UTC))
         ext_housekeeping(conn, datetime.now(UTC))  # gelöschte Erweiterungsdaten nach 30 Tagen
+        service_events.housekeeping(conn, datetime.now(UTC))
 
 
 def tick(last: dict[str, float]) -> bool:
@@ -269,6 +271,7 @@ def tick(last: dict[str, float]) -> bool:
         last["window"] = time.time()
     if time.time() - last.get("reminders", 0) > 60:
         _guarded("Fristende oder Erinnerung der Umfragen", polls_once)  # F-POLL-03
+        _guarded("dem Bündeln neuer Verantwortlicher", service_events.bundle_once)
         _guarded("dem Löschen von Dateien", purge_files)  # entfernte Anhänge, nie angehängte Uploads
         _guarded("den Termin-Erinnerungen", reminders_once)
         _guarded("dem Anlegen der Mail-Zusammenfassungen", digest_once)  # täglich bzw. wöchentlich um 07:00 (F-NOT-01)

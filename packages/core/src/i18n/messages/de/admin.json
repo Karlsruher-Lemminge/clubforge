@@ -615,6 +615,14 @@
       "integration_account_create": "Dienstkonto angelegt",
       "integration_account_update": "Dienstkonto geändert",
       "integration_account_delete": "Dienstkonto gelöscht",
+      "integration_event_create": "Termin über ein Programm angelegt",
+      "integration_event_update": "Termin über ein Programm geändert",
+      "integration_event_withdraw": "Termin über ein Programm zurückgezogen",
+      "integration_event_date": "Einzelner Termin über ein Programm geändert",
+      "integration_events_block": "Programm für Termine gesperrt (Notbremse)",
+      "integration_events_release": "Programm für Termine wieder freigegeben",
+      "event_follow_source": "Termin wieder dem Programm überlassen",
+      "plugin_adopt_events": "Frühere Termine eines Plugins übernommen",
       "integration_token_create": "Token erzeugt",
       "integration_token_revoke": "Token widerrufen",
       "integration_webhook_create": "Webhook angelegt",
@@ -940,6 +948,12 @@
     "today": "heute {time}"
   },
   "integrations": {
+    "eventsBlocked": "Dieses Programm darf vorerst keine Termine ändern: In einer Stunde kamen zu viele Absagen, Verschiebungen oder Löschungen. Prüfe erst, was es geändert hat.",
+    "eventsRelease": "Wieder freigeben",
+    "eventsReleaseConfirm": "Für eine Stunde freigeben",
+    "eventsFate": "Beim Entfernen: Was passiert mit den eigenen Terminen ({count})?",
+    "eventsKeep": "Bleiben stehen",
+    "eventsCancel": "Künftige absagen",
     "subtitle": "Dienstkonten, Tokens, Webhooks und Erweiterungsdaten",
     "off": "Integrationen sind ausgeschaltet. Einschalten unter Verwaltung › Module.",
     "intro": "Externe Werkzeuge greifen mit einem Token über die Integrations-API zu und bekommen Ereignisse per Webhook. Was ein Dienstkonto darf, legen seine Rechte fest; auf {scope} beschränkt, sieht und schreibt es nur dort. Doku: /api/v1/integration/docs",
@@ -1224,6 +1238,8 @@
     "create": "Anlegen"
   },
   "plugins": {
+    "earlierEvents": "Aus einer früheren Installation stehen noch Termine ({count}). Übernimm sie, sonst legt der Dienst sie ein zweites Mal an.",
+    "adoptEvents": "Termine übernehmen",
     "access": "Wer darf es nutzen?",
     "accessHelp": {
       "sync": "Karten und offline verfügbare Daten dieses Plugins liegen auch auf den Geräten von Mitgliedern ohne Freigabe; die App blendet sie dort nur aus. Vertrauliches gehört in Sammlungen, die nicht offline verfügbar sind (sync: false).",

@@ -4,13 +4,13 @@
   `rsvp_open_time` („sieben Tage vorher um 20:00“, Ortszeit).
 - `occurrence.rsvp_opens_at`: der ausgerechnete Zeitpunkt je Einzeltermin. Ihn pflegen nur Trigger, damit Serie,
   Verschieben, Teilen, Worker und Seed denselben Wert bekommen; App und Server vergleichen nur noch ihn.
-- Liegt der Beginn nicht vor dem Anmeldeschluss (einzeln verschobener Termin, geänderte Frist einer älteren App), entfällt
-  er für diesen Termin: Sonst ließe sich nie zusagen.
+- Liegt der Beginn nicht vor dem Anmeldeschluss (einzeln verschobener Termin, geänderte Frist einer älteren App),
+  entfällt er für diesen Termin: Sonst ließe sich nie zusagen.
 
 Nur neue Spalten ohne Pflicht: Ein älterer Server läuft damit weiter.
 
 Revision ID: 0073
-Revises: 0062
+Revises: 0068
 """
 
 from alembic import op
@@ -33,8 +33,8 @@ ALTER TABLE occurrence ADD COLUMN rsvp_opens_at timestamptz;
 """
 
 FUNCTIONS = f"""
--- Wandzeit → Zeitpunkt wie recurrence.to_utc: Im Oktober gilt das erste Vorkommen der doppelten Stunde (Postgres nähme das
--- zweite), im März rückt eine fehlende Zeit um die Lücke vor (wie Postgres).
+-- Wandzeit → Zeitpunkt wie recurrence.to_utc: Im Oktober gilt das erste Vorkommen der doppelten Stunde (Postgres nähme
+-- das zweite), im März rückt eine fehlende Zeit um die Lücke vor (wie Postgres).
 CREATE FUNCTION cf_wall_time(p_local timestamp, p_tz text) RETURNS timestamptz
 LANGUAGE sql STABLE SET search_path = {PATH} AS
 $$
@@ -75,7 +75,8 @@ REVOKE ALL ON FUNCTION cf_wall_time(timestamp, text), cf_rsvp_opens_at(uuid, tim
 
 CREATE TRIGGER occurrence_rsvp BEFORE INSERT OR UPDATE OF start_at, event_id ON occurrence
   FOR EACH ROW EXECUTE FUNCTION cf_trg_occurrence_rsvp();
-CREATE TRIGGER event_rsvp AFTER UPDATE OF rsvp_open_min, rsvp_open_days, rsvp_open_time, rsvp_deadline_min, tzid ON event
+CREATE TRIGGER event_rsvp AFTER UPDATE OF rsvp_open_min, rsvp_open_days, rsvp_open_time, rsvp_deadline_min, tzid
+  ON event
   FOR EACH ROW WHEN ((OLD.rsvp_open_min, OLD.rsvp_open_days, OLD.rsvp_open_time, OLD.rsvp_deadline_min, OLD.tzid)
     IS DISTINCT FROM (NEW.rsvp_open_min, NEW.rsvp_open_days, NEW.rsvp_open_time, NEW.rsvp_deadline_min, NEW.tzid))
   EXECUTE FUNCTION cf_trg_event_rsvp();

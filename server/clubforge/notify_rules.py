@@ -41,7 +41,8 @@ RULES: list[Rule] = [
          push_delay=SEEN_GRACE, mail_delay=SEEN_GRACE, mail_when=starts_within(MAIL_SOON_WITHIN),
          hint="Push nur, wenn du den Hinweis in der App nicht gesehen hast; Mail nur, wenn {event.the.nom} in "
               "weniger als 48 Stunden beginnt", recipients=r.commitment_rejected),
-    Rule("responsible_assigned", "Als Verantwortliche:r eingetragen", "{event.other}", ("ResponsibleAssigned",),
+    Rule("responsible_assigned", "Als Verantwortliche:r eingetragen", "{event.other}",
+         ("ResponsibleAssigned", "ResponsiblesBundled"),
          push=True, mail=True, bell=True, recipients=r.responsible_assigned),
     # Erinnerungen (F-NOT-05) legt der periodische Job an (notify.create_reminders), nicht ein Ereignis
     Rule("reminder", "Erinnerung vor {event.the.dat}", "Zusagen", push=True),
@@ -90,6 +91,8 @@ RULES: list[Rule] = [
          recipients=r.integration_notice),
     Rule("plugin_token_expiring", "Zugang eines Plugins läuft ab (Vereins-Admins)", "Verein", ("PluginTokenExpiring",),
          bell=True, recipients=r.plugin_token_expiring),
+    Rule("service_events_blocked", "Programm hat zu viele Termine geändert (Vereins-Admins)", "Verein",
+         ("ServiceEventsBlocked",), push=True, mail=True, bell=True, recipients=r.service_events_blocked),
     # ---- Umfragen (F-POLL); die Erinnerung legt der Worker-Job an (polls.create_poll_reminders)
     Rule("poll_new", "Neue Umfrage in abonnierter Unterhaltung", "Umfragen", ("PollCreated",), push=True, bell=True,
          digest=True, recipients=r.poll_new),

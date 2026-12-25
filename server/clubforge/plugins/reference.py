@@ -13,7 +13,7 @@ from . import admin, anonymous, bridge, manifest, package, record_schema, record
 
 # Im Manifest erlaubt, aber ohne Endpunkt dahinter. `test_plugin_reference.py` schlägt an, sobald eines geprüft wird
 UNWIRED_SCOPES = frozenset({
-    "commitments:read", "notify:member", "notify:roles", "events:write", "news:write", "chat:write", "chat:mentions",
+    "commitments:read", "notify:member", "notify:roles", "news:write", "chat:write", "chat:mentions",
     "stats:read", "stats:pseudonymous", *(f"act:{c}" for c in scopes.ACT_COMMANDS)})
 
 # Felder in `data` eines Webhooks an ein Plugin
@@ -37,7 +37,7 @@ GROUP = Group("Gruppe", "Gruppen", "f")  # nicht der Begriff der Instanz, auf de
 # Wer die Antwort bekommt → wo die Fehler entstehen
 _SURFACES = {
     "seite": ("bridge.py", "records.py", "session.py", "registry.py", "consent.py", "tokens.py", "../conduct.py"),
-    "dienst": ("../integrations.py", "records.py", "registry.py"),
+    "dienst": ("../integrations.py", "../service_events.py", "records.py", "registry.py"),
     "verwaltung": ("admin.py",),
 }
 # `records.py` und `registry.py` bedienen Seiten, App und Dienst; das hier bekommt ein Dienst nie, weil niemand handelt

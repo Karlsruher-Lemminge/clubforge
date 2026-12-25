@@ -62,6 +62,7 @@ Klein, vollständig und ohne fremde Pakete. Die Python-Programme laufen in den T
 | Programm | Zeigt |
 |---|---|
 | [`naechste_termine.py`](beispiele/naechste_termine.py), [`naechste-termine.mjs`](beispiele/naechste-termine.mjs) | Lesen mit einem Key |
+| [`wettkampf_abgleich.py`](beispiele/wettkampf_abgleich.py), [`trainingsplan_uebertragen.py`](beispiele/trainingsplan_uebertragen.py) | Eigene Termine eines Dienstkontos pflegen |
 | [`termin_anlegen.py`](beispiele/termin_anlegen.py) | Ändern in zwei Schritten: Vorschau, dann bestätigen |
 | [`webhook_empfaenger.py`](beispiele/webhook_empfaenger.py), [`webhook-empfaenger.mjs`](beispiele/webhook-empfaenger.mjs) | Webhooks annehmen, Signatur prüfen, Doppelte erkennen |
 | [`mcp_aufruf.py`](beispiele/mcp_aufruf.py) | Den MCP-Server ohne Bibliothek ansprechen |

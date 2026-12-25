@@ -119,6 +119,20 @@ Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: 
 
 Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur für die Mitglieder](sammlungen.md#sync), die den Besitzer sehen. Eigene Datensätze darin kann er ersetzen und löschen. Soll er lesen, nimm `sync: false`. Was der Dienst schreibt, löst keinen Webhook aus.
 
+## Eigene Termine
+
+Mit `events:write` legt der Dienst Termine und Serien an und hält sie aktuell: `PUT /events/{key}` mit dem ganzen Stand, `DELETE /events/{key}` zum
+Zurückziehen, `PUT /events/{key}/dates/{JJJJ-MM-TT}` für einen Tag einer Serie, `GET /events/own` für die eigenen Schlüssel. Alles dazu steht unter
+[Eigene Termine pflegen](../../api/integration.md#eigene-termine-pflegen), auch zwei vollständige Beispiele.
+
+Für Plugins gilt außerdem:
+
+- **Ziel:** nur Gruppen, für die das Plugin freigegeben ist. Termine an den ganzen Verein brauchen zusätzlich `events:write:club`.
+- **Verantwortliche** nennst du mit der Kennung, die das Plugin von der Person kennt. Wer nicht zugestimmt hat, steht in `unknown_people`. Eine Verantwortung
+  gibt Rechte: Die Person darf den Termin bearbeiten und sieht, wer teilnimmt. Sag ihr das, bevor du sie einträgst.
+- **Neu installiert?** Bis ein Vereins-Admin die Termine der früheren Installation übernimmt, kennt der Dienst sie nicht. Ist `GET /events/own` leer, obwohl du
+  schon Termine angelegt hattest, warte mit dem ersten Abgleich, sonst stehen sie doppelt.
+
 ## Benachrichtigung senden
 
 `POST /notify` mit dem Recht `notify:send` schickt Glocke und Push unter dem Namen des Plugins.

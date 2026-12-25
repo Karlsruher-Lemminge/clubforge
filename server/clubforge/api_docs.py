@@ -17,6 +17,7 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
 from . import integrations, webhooks
+from . import service_events as se
 from .config import settings
 from .personal import RIGHT_LABEL, RIGHTS, changes, keys, oauth, principal
 from .personal.operations import MAX_DAYS, MAX_MEMBERS, MAX_ROWS, OPERATIONS, Operation
@@ -365,6 +366,9 @@ SCOPES = {
                     "Webhooks zu Gruppen-Mitgliedschaften",
     "news:read": "Webhook, dass eine Neuigkeit veröffentlicht wurde, ohne ihren Text",
     "notify:send": "Benachrichtigungen an den Verein oder an Gruppen senden",
+    "events:write": "Eigene Termine in nicht privaten Gruppen anlegen und pflegen; Verantwortliche nur zusammen mit "
+                    "`members:read`",
+    "events:write:club": "Eigene Termine auch an den ganzen Verein richten; braucht `events:write`",
 }
 
 
@@ -458,6 +462,9 @@ def limits(_: Recordings, which: str) -> str:
              "`422 namespace_full`"],
             ["Benachrichtigungen je Konto", f"{i.NOTIFY_PER_HOUR} je Stunde, davon an den ganzen Verein "
              f"{i.NOTIFY_CLUB_PER_DAY} am Tag", "`429 notify_limit`"],
+            ["Änderungen an eigenen Terminen", f"{se.WRITES_PER_MINUTE} je Minute und Konto", "`429 event_limit`"],
+            ["Neue Termine", f"{se.NEW_PER_DAY} am Tag, höchstens {se.MAX_UPCOMING} künftige", "`429 event_limit`"],
+            ["Notbremse für Termine", f"{se.HEAVY_PER_HOUR} je Stunde", "`429 bulk_change`"],
             ["Knopfdrücke je Person und Baustein", f"{i.ACTION_PER_MINUTE} je Minute", "lehnt die App ab"],
             ["Gültigkeit eines Tokens", f"höchstens {i.MAX_TOKEN_DAYS} Tage", "–"]],
         "webhooks": [

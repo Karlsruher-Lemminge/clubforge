@@ -103,7 +103,7 @@ def _recount(conn: Connection, occ_id: UUID) -> dict:
     return stats
 
 
-def _promote_waitlist(conn: Connection, occ_id: UUID, capacity: int | None, actor: UUID,
+def _promote_waitlist(conn: Connection, occ_id: UUID, capacity: int | None, actor: UUID | None,
                       promote: bool = True) -> list[UUID]:
     """Rückt von der Warteliste nach, solange Plätze und Gäste passen (F-RSVP-03 AK3); hält die Positionen lückenlos."""
     promoted = list(conn.execute(text("SELECT cf_promote_waitlist(:o, :c, :p)"),

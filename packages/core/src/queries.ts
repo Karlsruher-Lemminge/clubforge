@@ -116,7 +116,7 @@ export const Q_OCCURRENCE = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
          coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description) AS description,
          coalesce(o.location_override, e.location) AS location, coalesce(o.capacity_override, e.capacity) AS capacity,
-         e.allow_maybe, e.rsvp_deadline_min, o.rsvp_opens_at, e.participants_visibility, e.rrule, e.id AS event_id, o.modified, e.min_participants,
+         e.allow_maybe, e.rsvp_deadline_min, o.rsvp_opens_at, e.source_name, e.participants_visibility, e.rrule, e.id AS event_id, o.modified, e.min_participants,
          -- Vereinsort des Events mit Koordinaten für die kleine Karte (F-EVT-09, SPEC.md § 8.8)
          pl.name AS place_name, pl.address AS place_address, pl.lat AS place_lat, pl.lon AS place_lon,
          -- Verantwortliche: abweichende des Termins, sonst die des Events (F-EVT-08)

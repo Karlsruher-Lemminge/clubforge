@@ -123,6 +123,8 @@ const event = new Table({
   rsvp_open_min: column.integer,
   rsvp_open_days: column.integer,
   rsvp_open_time: column.text,
+  /** Dienst oder Plugin, das den Termin angelegt hat („über …“, Migration 0074); bleibt nach dessen Entfernen */
+  source_name: column.text,
   color: column.text,
   place_id: column.text,
   /** JSON-Array der Verantwortlichen (nur Anzeige; Rechte prüft der Server) */

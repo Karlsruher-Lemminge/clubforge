@@ -39,6 +39,7 @@ from . import (
     push,
     push_gateway,
     search,
+    service_events,
     version,
     videos,
     webapp,
@@ -161,7 +162,7 @@ app.include_router(plugin_admin.router)
 app.include_router(plugin_api.router)
 app.include_router(plugin_records.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
-app.mount("/api/v1/integration", integrations.api)
+app.mount("/api/v1/integration", service_events.api)  # mit den Endpunkten aus service_events
 app.include_router(participants.router)
 app.include_router(gcal.router, dependencies=[club_config.module_gate("gcal")])
 app.include_router(news.router, dependencies=[club_config.module_gate("news")])

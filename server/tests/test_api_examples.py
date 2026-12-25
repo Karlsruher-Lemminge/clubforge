@@ -291,6 +291,25 @@ def test_integration_api(rec, club, owner, client, service):
         out["members"] = [*own, next(m for m in out["members"] if m["fields"])]
 
     run("GET /members", "/members", trim=two)
+
+    planner = integration.account(client, ["events:write", "members:read"], name="Wettkampfkalender")[1]
+    race = {"title": "Seelauf Musterstadt", "location": "Seepark", "local_start": tuesday(4).isoformat(),
+            "duration_min": 240, "visibility": "rudel", "rudel_ids": [str(club.open)]}
+    event, date_ = "PUT /events/{key}", "PUT /events/{key}/dates/{day}"
+    run(event, "/events/verband-4711", "Neuer Termin", body=race, raw=planner)
+    run(event, "/events/verband-4711", "Derselbe Stand noch einmal", body=race, tag="gleich", raw=planner)
+    plan = {**race, "title": "Schwimmtraining", "duration_min": 90, "rrule": "FREQ=WEEKLY;BYDAY=TU",
+            "until_local": str(tuesday(9).date()), "responsible_ids": [str(club.otto)]}
+    run(event, "/events/training-dienstag", "Serie mit Verantwortlichen", body=plan,
+        tag="serie", raw=planner)
+    run(date_, f"/events/training-dienstag/dates/{tuesday(5).date()}", "Ein Tag mit eigenem Beginn", raw=planner,
+        body={"title": "Schwimmtraining: Technik", "local_start": tuesday(5).replace(hour=18).isoformat(),
+              "duration_min": 60})
+    run(date_, f"/events/training-dienstag/dates/{tuesday(6).date()}", "Ein Tag fällt aus", tag="absage", raw=planner,
+        body={"cancelled": True, "reason": "Bad geschlossen"})
+    run("GET /events/own", "/events/own", raw=planner)
+    run("DELETE /events/{key}", "/events/verband-4711", raw=planner)
+    run("DELETE /events/{key}", "/events/verband-9999", "Fehler: Unbekannter Schlüssel", 404, tag="fehler", raw=planner)
     _, poor = integration.account(client, [], name="Ohne Rechte")
     run("GET /members", "/members", "Fehler: Dem Konto fehlt das Recht", 403, tag="fehler", raw=poor)
 
@@ -512,6 +531,31 @@ def test_programs_with_a_key(club, owner):
     assert r.returncode == 0 and "respond_to_event: " in r.stdout and "Sommerfest" in r.stdout, r
     r = program("mcp_aufruf.py", "my_agenda", '{"days": 99}', key=key)
     assert r.returncode == 1 and "days" in r.stderr, r
+
+
+def test_programs_keep_events(owner, client, club):
+    aid, token = integration.account(client, ["events:write", "members:read"], name="Abgleich")
+    env = {"CLUBFORGE_TOKEN": token, "GRUPPE": str(club.open)}
+
+    def run(name: str, *args: str) -> str:
+        r = program(name, *args, **env)
+        assert r.returncode == 0, r
+        return r.stdout
+
+    def mine() -> list:
+        return q(owner, """SELECT e.id, e.title FROM event e JOIN event_source s ON s.event_id = e.id
+                           WHERE s.account_id = :a AND e.deleted_at IS NULL ORDER BY e.title""", a=aid)
+
+    assert run("wettkampf_abgleich.py", "--vorschau").count("created") == 2 and not mine()
+    assert run("wettkampf_abgleich.py").count("created") == 2 and len(mine()) == 2
+    assert run("wettkampf_abgleich.py").count("unchanged") == 2
+    r = program("wettkampf_abgleich.py", CLUBFORGE_TOKEN="cfi_erfunden", GRUPPE=str(club.open))
+    assert r.returncode == 1 and "invalid_token" in r.stderr, r
+    out = run("trainingsplan_uebertragen.py")
+    assert "Serie: created (12 Termine)" in out and out.count("updated") == 3, out
+    out = run("trainingsplan_uebertragen.py")
+    assert "Serie: unchanged (11 Termine)" in out and "updated" not in out, out
+    update(owner, "UPDATE event SET deleted_at = now() WHERE id = ANY(:e)", e=[r.id for r in mine()])
 
 
 def test_older_example_writes_its_card(owner, client, service):

@@ -121,6 +121,7 @@ export interface UpcomingRow extends RideSummary {
   waitlist_on?: number | null;
   rsvp_deadline_min?: number | null;
   rsvp_opens_at?: string | null;
+  source_name?: string | null;
   responsible_ids?: string | null;
   /** online nachgeladen, älter als das Sync-Fenster (archive.ts): nur lesen, ohne Zahlen */
   archived?: boolean;

@@ -295,6 +295,7 @@ function Overview({ o }: { o: OccurrenceRow }) {
         </View>
       ) : null}
       {/* Markdown-light wie bei Neuigkeiten: Links (auch nackte Adressen) sind anklickbar, Zeilenumbrüche bleiben */}
+      {o.source_name ? <Text testID="occ-source" style={{ fontSize: FS.sm, color: t.muted }}>{tr('calendar.viaSource', { name: o.source_name })}</Text> : null}
       {o.description ? (
         <View style={{ marginTop: 4 }}>
           <Markdown testID="occ-description" source={o.description} />

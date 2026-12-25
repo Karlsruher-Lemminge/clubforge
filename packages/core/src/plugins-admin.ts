@@ -52,6 +52,8 @@ export interface AdminPlugin {
   manifest: PluginManifest | null;
   pending: { version: string; manifest: PluginManifest; widened: string[] } | null;
   scopes: string[];
+  /** erteilt und in der aktiven Fassung */
+  effective_scopes?: string[];
   connect_hosts: string[];
   service_url: string | null;
   public: boolean;
@@ -67,6 +69,8 @@ export interface AdminPlugin {
   token: { expires_at: string | null; last_used_at: string | null; expires_soon: boolean } | null;
   webhook: { url: string; failures: number; disabled_at: string | null } | null;
   deletions: { open: number; failed: number };
+  /** Eigene Termine; `earlier`: aus einer früheren Installation, `blocked_at`: Notbremse. Fehlt vor 0.8.4 */
+  events?: { own: number; earlier: number; account_id: string; blocked_at: string | null };
 }
 export interface PluginScopeInfo {
   scope: string;

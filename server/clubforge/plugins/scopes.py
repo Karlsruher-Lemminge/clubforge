@@ -121,9 +121,18 @@ _TABLE = (
           service=True),
     Scope("events:write", "write",
           Label("Eigene Termine anlegen und ändern", "Create and change its own events"),
-          Label("Unter dem Namen des Plugins, nur in freigegebenen {other} und nur selbst angelegte Termine.",
-                "Under the plugin's name, only in the {other} you allow and only events it created itself."),
+          Label("Unter dem Namen des Plugins, nur in freigegebenen {other} und nur selbst angelegte Termine. Was "
+                "jemand von Hand ändert, bleibt. Es kann Personen als Verantwortliche eintragen, die ihm ihre "
+                "Kennung gegeben haben: Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt.",
+                "Under the plugin's name, only in the {other} you allow and only events it created itself. Changes "
+                "made by hand stay. It can make people responsible who shared their ID with it: they may edit "
+                "the event and see who takes part."),
           service=True, groups=True),
+    Scope("events:write:club", "write",
+          Label("Eigene Termine für den ganzen Verein", "Its own events for the whole club"),
+          Label("Auch Termine an alle Mitglieder statt nur an freigegebene {other}.",
+                "Also events for all members instead of only the {other} you allow."),
+          requires=("events:write",), service=True),
     Scope("news:write", "write",
           Label("Eigene Neuigkeiten veröffentlichen", "Publish its own news posts"),
           Label("Unter dem Namen des Plugins, nur in freigegebenen {other}.",

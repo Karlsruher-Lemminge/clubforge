@@ -29,6 +29,7 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | Termine, Gruppen und Mitglieder lesen | ja | [Brücke](referenz/bruecke.md) oder [Dienst](referenz/dienst.md) |
 | eine Karte auf der Startseite oder am Termin, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
 | auf Termine, Zusagen und Knöpfe reagieren | ja, mit Dienst | [Webhooks](referenz/webhooks.md) |
+| eigene Termine anlegen und pflegen | ja, mit Dienst | [`PUT /events/{key}`](referenz/dienst.md#eigene-termine) |
 | den Verein oder Gruppen benachrichtigen | ja, mit Dienst | [`POST /notify`](referenz/dienst.md#benachrichtigung-senden) |
 | anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
 
@@ -59,7 +60,7 @@ Was davon in welcher App ankommt:
   `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
 - **Plugin-Seiten für Menschen ohne Konto** im Verein.
-- **Handeln im Namen einer Person**, eigene Termine und Neuigkeiten, Chat, Statistik, Benachrichtigung einzelner Personen oder Rollen.
+- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat, Statistik, Benachrichtigung einzelner Personen oder Rollen.
 - **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:

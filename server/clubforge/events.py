@@ -6,7 +6,7 @@ verlangt die `generation` aus der Vorschau; hat sich das Event inzwischen geänd
 
 import re
 from datetime import date, datetime, time, timedelta
-from typing import Literal
+from typing import Any, Literal, Self
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -15,7 +15,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import Connection, text
 
-from . import authz, club_config
+from . import audit, authz, club_config
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import tx
@@ -116,6 +116,23 @@ def wall_time(v: datetime) -> datetime:
     return v.replace(second=0, microsecond=0)
 
 
+def same_rule(a: str | None, b: str | None, start: datetime) -> bool:
+    """Dieselbe Wiederholung, anders geschrieben. Das Formular baut die Regel neu; ohne den Vergleich gälte die Serie
+    eines Dienstes schon nach einem geänderten Titel als von Hand geändert."""
+    def parts(v: str | None) -> dict[str, Any]:
+        p: dict[str, Any] = dict(x.split("=", 1) for x in (v or "").upper().split(";") if "=" in x)
+        if p.get("INTERVAL") == "1":
+            del p["INTERVAL"]
+        if p.get("FREQ") == "WEEKLY":
+            own = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")[start.weekday()]
+            p["BYDAY"] = frozenset(p.get("BYDAY", own).split(","))
+        elif p.get("FREQ") == "MONTHLY" and "BYDAY" not in p:
+            p.setdefault("BYMONTHDAY", str(start.day))
+        return p
+
+    return parts(a) == parts(b)
+
+
 class RsvpOpens(BaseModel):
     """Zusagebeginn (Migration 0073) in einer von zwei Formen: Minuten vor dem Beginn, oder ein Tag davor mit Uhrzeit
     in Ortszeit. Nur die zweite trifft „Sonntag 20:00“ auch über die Zeitumstellung hinweg."""
@@ -141,11 +158,12 @@ class RsvpOpens(BaseModel):
         return int((local_start - day).total_seconds() // 60)
 
 
-class EventFields(BaseModel):
+class SharedFields(BaseModel):
+    """Stammdaten, die Personen und Dienste (`service_events.py`) nennen"""
+
     title: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=10_000)
     location: str | None = Field(default=None, max_length=200)
-    place_id: UUID | None = None
     all_day: bool = False
     local_start: datetime  # Wandzeit Europe/Berlin, ohne Zeitzone
     duration_min: int = Field(ge=1, le=20_160)  # höchstens 14 Tage (F-EVT-03 AK6)
@@ -153,7 +171,6 @@ class EventFields(BaseModel):
     until_local: date | None = None
     visibility: Literal["club", "rudel", "private"]
     rudel_ids: list[UUID] = Field(default_factory=list, max_length=20)
-    invitee_ids: list[UUID] = Field(default_factory=list, max_length=500)
     responsible_ids: list[UUID] = Field(default_factory=list, max_length=20)
     capacity: int | None = Field(default=None, ge=1, le=10_000)
     min_participants: int | None = Field(default=None, ge=1, le=10_000)
@@ -179,7 +196,7 @@ class EventFields(BaseModel):
         return check_rrule(v)
 
     @model_validator(mode="after")
-    def _targets(self) -> "EventFields":
+    def _targets(self) -> Self:
         if self.visibility == "rudel" and not self.rudel_ids:
             raise ValueError(f"Mindestens {settings.club.group.a['nom']} wählen")
         if self.until_local and self.until_local < self.local_start.date():
@@ -187,6 +204,11 @@ class EventFields(BaseModel):
         if self.until_local and self.until_local.year > YEARS[1]:
             raise ValueError("Das Datum liegt außerhalb des erlaubten Bereichs")
         return self
+
+
+class EventFields(SharedFields):
+    place_id: UUID | None = None
+    invitee_ids: list[UUID] = Field(default_factory=list, max_length=500)
 
     def rule(self) -> Rule:
         return Rule(self.local_start, self.duration_min, self.rrule, TZ, self.until_local)
@@ -327,7 +349,7 @@ def _occurrence(conn: Connection, occurrence_id: UUID, lock: bool = False):
 # ---------------------------------------------------------------- Materialisieren
 
 
-def _rule_of(ev) -> Rule:
+def rule_of(ev) -> Rule:
     return Rule(ev.local_start, ev.duration_min, ev.rrule, ev.tzid, ev.until_local)
 
 
@@ -390,7 +412,7 @@ def _reconcile(conn: Connection, event_id: UUID, rule: Rule, current: list[Exist
 
 def materialize(conn: Connection, event_id: UUID, actor: UUID | None = None, today: date | None = None) -> Plan:
     ev = _event(conn, event_id)
-    plan = _reconcile(conn, event_id, _rule_of(ev), existing(conn, event_id), today or berlin_today())
+    plan = _reconcile(conn, event_id, rule_of(ev), existing(conn, event_id), today or berlin_today())
     apply_plan(conn, event_id, plan, actor)
     return plan
 
@@ -415,12 +437,12 @@ def _set_links(conn: Connection, table: str, parent_col: str, parent: UUID, col:
 def _require_listed(conn: Connection, ids: list[UUID]) -> None:
     """Neu Eingeladene und Verantwortliche müssen für andere sichtbar sein (aktiv und, wenn der Verein es verlangt,
     schon einmal angemeldet; `member.listed`, Migration 0047). Bestehende Einträge bleiben."""
-    if ids and conn.execute(text("SELECT count(*) FROM member WHERE id = ANY(:i) AND listed"),
+    if ids and conn.execute(text("SELECT count(*) FROM cf_plugin_listed(:i)"),
                             {"i": ids}).scalar_one() != len(set(ids)):
         raise Problem(404, "not_found", "Person nicht gefunden")
 
 
-def _emit_responsible(conn: Connection, actor: UUID, event_id: UUID, member_ids: list[UUID],
+def emit_responsible(conn: Connection, actor: UUID | None, event_id: UUID, member_ids: list[UUID],
                       occurrence_id: UUID | None = None) -> None:
     """„Als Verantwortliche:r eingetragen“ (SPEC.md § 5): ein Ereignis je neu eingetragener Person."""
     for m in member_ids:
@@ -429,14 +451,15 @@ def _emit_responsible(conn: Connection, actor: UUID, event_id: UUID, member_ids:
                  {"member_id": m, "event_id": str(event_id), "occurrence_id": occurrence_id and str(occurrence_id)})
 
 
-def _emit_location_change(conn: Connection, actor: UUID, event_id: UUID, old: str | None, new: str | None) -> None:
+def _emit_location_change(conn: Connection, actor: UUID | None, event_id: UUID, old: str | None,
+                          new: str | None) -> None:
     """Neuer Ort für die künftigen Termine einer Serie: ein Ereignis je Änderung, nicht je Termin (gebündelt)."""
     old, new = (old or "").strip() or None, (new or "").strip() or None
     if old != new:
         emit(conn, "EventLocationChanged", "event", event_id, actor, {"old": old, "new": new})
 
 
-def _write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]:
+def write_fields(conn: Connection, event_id: UUID, f: EventFields) -> list[UUID]:
     """Schreibt die Stammdaten; Rückgabe: neu eingetragene Verantwortliche."""
     if f.place_id is not None and conn.execute(text("SELECT 1 FROM place WHERE id = :p"),
                                                {"p": f.place_id}).first() is None:
@@ -483,12 +506,12 @@ def event_create(conn: Connection, actor: UUID, cmd: EventCreate) -> dict:
                          VALUES (:id, :t, :s, :d, :v, :by)"""),
                  {"id": cmd.id, "t": cmd.title, "s": cmd.local_start, "d": cmd.duration_min, "v": cmd.visibility,
                   "by": actor})
-    responsible = _write_fields(conn, cmd.id, cmd)
+    responsible = write_fields(conn, cmd.id, cmd)
     plan = materialize(conn, cmd.id, actor)
     if not plan.insert:
         raise Problem(422, "no_occurrences", "Die Regel erzeugt keinen Termin")
     emit(conn, "EventCreated", "event", cmd.id, actor, {"occurrences": len(plan.insert)})
-    _emit_responsible(conn, actor, cmd.id, responsible)
+    emit_responsible(conn, actor, cmd.id, responsible)
     return {"event_id": str(cmd.id), "occurrences": len(plan.insert)}
 
 
@@ -512,7 +535,7 @@ def _plans_for_update(conn: Connection, ev, cmd: EventUpdate, today: date) -> tu
             at = None  # ab dem ersten künftigen Termin: entspricht „alle“
     if at is None:
         return "all", [(ev.id, _reconcile(conn, ev.id, cmd.fields.rule(), current, today))]
-    old, new = split_rules(_rule_of(ev), at, cmd.fields.rule())
+    old, new = split_rules(rule_of(ev), at, cmd.fields.rule())
     return "split", [
         (ev.id, _reconcile(conn, ev.id, old, [e for e in current if e.original_local_date < at], today)),
         (stable("event-split", ev.id, at),
@@ -520,7 +543,7 @@ def _plans_for_update(conn: Connection, ev, cmd: EventUpdate, today: date) -> tu
     ]
 
 
-def _promote_after_limit(conn: Connection, actor: UUID, *, event_id: UUID | None = None,
+def _promote_after_limit(conn: Connection, actor: UUID | None, *, event_id: UUID | None = None,
                          occurrence_id: UUID | None = None) -> None:
     """F-RSVP-03 AK5: Limit geändert: Wartende rücken nach, so weit es jetzt passt (auch nach dem Anmeldeschluss, die
     Änderung ist ein Schritt der Verantwortlichen). Unter derselben Zeilensperre auf dem Termin wie commitment.set;
@@ -553,29 +576,77 @@ def _check_audience_change(conn: Connection, actor: UUID, ev, f: EventFields) ->
         raise Problem(403, "forbidden", "Für diese Zielgruppe darfst du keine Termine anlegen")
 
 
+def apply_fields(conn: Connection, actor: UUID | None, ev, f: EventFields, old, today: date) -> Plan:
+    """Stammdaten für das ganze Event setzen, mit allen Folgen; die Rechte prüft, wer aufruft. `old`: Ort und Limit
+    vorher."""
+    old_location, old_capacity = old.location, old.capacity
+    responsible = write_fields(conn, ev.id, f)
+    conn.execute(text("UPDATE event SET generation = generation + 1 WHERE id = :e"), {"e": ev.id})
+    plan = materialize(conn, ev.id, actor, today)
+    emit(conn, "EventUpdated", "event", ev.id, actor, {"scope": "all", **plan.summary()})
+    _emit_location_change(conn, actor, ev.id, old_location, f.location)
+    emit_responsible(conn, actor, ev.id, responsible)
+    if f.capacity != old_capacity:
+        _promote_after_limit(conn, actor, event_id=ev.id)
+    return plan
+
+
+def _split_source(conn: Connection, old: UUID, new: UUID, at: date) -> None:
+    """Serie eines Dienstes geteilt: Beide Teile behalten Namen und Schlüssel. Was die Person im neuen Teil anders
+    wollte, gilt als von Hand geändert, dazu Tag, Wiederholung und Ende; `source_name` kommt erst jetzt dazu, sonst
+    hielten die Trigger schon das Anlegen für Handarbeit."""
+    conn.execute(text("""
+        UPDATE event n SET source_name = o.source_name,
+          hand = CASE WHEN o.source_name IS NULL THEN '{}' ELSE ARRAY(
+            SELECT DISTINCT h FROM unnest(o.hand || ARRAY['local_start', 'rrule', 'until_local'] || array_remove(ARRAY[
+              CASE WHEN n.title IS DISTINCT FROM o.title THEN 'title' END,
+              CASE WHEN nullif(n.description, '') IS DISTINCT FROM nullif(o.description, '') THEN 'description' END,
+              CASE WHEN nullif(n.location, '') IS DISTINCT FROM nullif(o.location, '')
+                     OR n.place_id IS DISTINCT FROM o.place_id THEN 'location' END,
+              CASE WHEN n.all_day <> o.all_day THEN 'all_day' END,
+              CASE WHEN n.duration_min <> o.duration_min THEN 'duration_min' END,
+              CASE WHEN n.visibility <> o.visibility OR ARRAY(SELECT rudel_id FROM event_rudel WHERE event_id = n.id
+                     ORDER BY 1) <> ARRAY(SELECT rudel_id FROM event_rudel WHERE event_id = o.id ORDER BY 1)
+                   THEN 'rudel_ids' END,
+              CASE WHEN ARRAY(SELECT member_id FROM event_responsible WHERE event_id = n.id ORDER BY 1)
+                     <> ARRAY(SELECT member_id FROM event_responsible WHERE event_id = o.id ORDER BY 1)
+                   THEN 'responsible_ids' END,
+              CASE WHEN n.capacity IS DISTINCT FROM o.capacity THEN 'capacity' END,
+              CASE WHEN n.min_participants IS DISTINCT FROM o.min_participants THEN 'min_participants' END,
+              CASE WHEN n.waitlist <> o.waitlist THEN 'waitlist' END,
+              CASE WHEN n.allow_maybe <> o.allow_maybe THEN 'allow_maybe' END,
+              CASE WHEN n.rsvp_deadline_min IS DISTINCT FROM o.rsvp_deadline_min THEN 'rsvp_deadline_min' END,
+              CASE WHEN (n.rsvp_open_min, n.rsvp_open_days, n.rsvp_open_time)
+                     IS DISTINCT FROM (o.rsvp_open_min, o.rsvp_open_days, o.rsvp_open_time) THEN 'rsvp_opens' END,
+              CASE WHEN n.allow_decline_after_deadline <> o.allow_decline_after_deadline
+                   THEN 'allow_decline_after_deadline' END,
+              CASE WHEN n.participants_visibility <> o.participants_visibility THEN 'participants_visibility' END,
+              CASE WHEN n.color IS DISTINCT FROM o.color THEN 'color' END,
+              CASE WHEN n.allow_guests <> o.allow_guests THEN 'allow_guests' END,
+              CASE WHEN n.max_guests <> o.max_guests THEN 'max_guests' END], NULL)) h ORDER BY h) END
+        FROM event o WHERE n.id = :n AND o.id = :o"""), {"n": new, "o": old})
+    conn.execute(text("""INSERT INTO event_source (event_id, account_id, key, plugin_slug, from_date)
+                         SELECT :n, account_id, key, plugin_slug, :at FROM event_source WHERE event_id = :o"""),
+                 {"n": new, "o": old, "at": at})
+
+
 def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
     ev = _event(conn, cmd.event_id, lock=True)
     _check_generation(ev, cmd.generation)
     if not can_edit_event(conn, actor, ev):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht bearbeiten")
     _check_audience_change(conn, actor, ev, cmd.fields)
+    if same_rule(cmd.fields.rrule, ev.rrule, ev.local_start):
+        cmd = cmd.model_copy(update={"fields": cmd.fields.model_copy(update={"rrule": ev.rrule})})
     today = berlin_today()
     mode, plans = _plans_for_update(conn, ev, cmd, today)
-    old_location, old_capacity = conn.execute(text("SELECT location, capacity FROM event WHERE id = :e"),
-                                              {"e": ev.id}).one()
+    before_row = conn.execute(text("SELECT location, capacity FROM event WHERE id = :e"), {"e": ev.id}).one()
     if mode == "all":
-        responsible = _write_fields(conn, ev.id, cmd.fields)
-        conn.execute(text("UPDATE event SET generation = generation + 1 WHERE id = :e"), {"e": ev.id})
-        plan = materialize(conn, ev.id, actor, today)
-        emit(conn, "EventUpdated", "event", ev.id, actor, {"scope": "all", **plan.summary()})
-        _emit_location_change(conn, actor, ev.id, old_location, cmd.fields.location)
-        _emit_responsible(conn, actor, ev.id, responsible)
-        if cmd.fields.capacity != old_capacity:
-            _promote_after_limit(conn, actor, event_id=ev.id)
+        plan = apply_fields(conn, actor, ev, cmd.fields, before_row, today)
         return {"event_id": str(ev.id), "mode": mode, **plan.summary()}
     (_, _), (new_id, _) = plans
     at = next(e.original_local_date for e in existing(conn, ev.id) if e.id == cmd.occurrence_id)
-    old_rule, new_rule = split_rules(_rule_of(ev), at, cmd.fields.rule())
+    old_rule, new_rule = split_rules(rule_of(ev), at, cmd.fields.rule())
     # Neue Serie anlegen, bestehende Termine ab `at` wechseln dorthin (Identität bleibt, F-EVT-05 AK3)
     conn.execute(text("""INSERT INTO event
                              (id, title, local_start, duration_min, visibility, created_by, series_parent_id,
@@ -586,19 +657,20 @@ def event_update(conn: Connection, actor: UUID, cmd: EventUpdate) -> dict:
                   "v": cmd.fields.visibility, "by": ev.created_by, "parent": ev.series_parent_id or ev.id, "e": ev.id})
     before = set(conn.execute(text("SELECT member_id FROM event_responsible WHERE event_id = :e"),
                               {"e": ev.id}).scalars())
-    responsible = _write_fields(conn, new_id, cmd.fields.model_copy(update={"local_start": new_rule.local_start}))
+    responsible = write_fields(conn, new_id, cmd.fields.model_copy(update={"local_start": new_rule.local_start}))
     conn.execute(text("UPDATE occurrence SET event_id = :n WHERE event_id = :e AND original_local_date >= :at"),
                  {"n": new_id, "e": ev.id, "at": at})
     conn.execute(text("UPDATE event SET until_local = :u, generation = generation + 1, updated_at = now() WHERE id = :e"),  # noqa: E501
                  {"u": old_rule.until_local, "e": ev.id})
     conn.execute(text("""UPDATE event n SET removed_dates = o.removed_dates FROM event o
                          WHERE n.id = :n AND o.id = :e AND o.removed_dates <> '{}'"""), {"n": new_id, "e": ev.id})
+    _split_source(conn, ev.id, new_id, at)
     p_old = materialize(conn, ev.id, actor, today)
     p_new = materialize(conn, new_id, actor, today)
     emit(conn, "EventSplit", "event", ev.id, actor, {"new_event_id": str(new_id), "at": at.isoformat()})
-    _emit_location_change(conn, actor, new_id, old_location, cmd.fields.location)
-    _emit_responsible(conn, actor, new_id, [m for m in responsible if m not in before])
-    if cmd.fields.capacity != old_capacity:
+    _emit_location_change(conn, actor, new_id, before_row.location, cmd.fields.location)
+    emit_responsible(conn, actor, new_id, [m for m in responsible if m not in before])
+    if cmd.fields.capacity != before_row.capacity:
         _promote_after_limit(conn, actor, event_id=new_id)
     total = {k: p_old.summary()[k] + p_new.summary()[k] for k in p_old.summary()}
     return {"event_id": str(new_id), "mode": mode, **total}
@@ -633,35 +705,70 @@ def event_delete(conn: Connection, actor: UUID, cmd: EventRef) -> dict:
 # ---------------------------------------------------------------- Einzelner Termin (F-EVT-04)
 
 
+OVERRIDES = {"title": "title_override", "location": "location_override", "description": "description_override",
+             "capacity": "capacity_override", "allow_guests": "allow_guests_override",
+             "max_guests": "max_guests_override"}
+
+
+def change_occurrence(conn: Connection, actor: UUID | None, ev, occurrence_id: UUID,
+                      change: dict[str, Any]) -> list[str]:
+    """Abweichungen eines Termins setzen; `time` ist (Beginn, Ende, weicht von der Serie ab). Rechte prüft, wer
+    aufruft."""
+    if not change:
+        return []
+    sets, params = ["modified = true", "updated_at = now()"], {"o": occurrence_id}
+    for f, value in change.items():
+        if f == "time":
+            sets += ["start_at = :s", "end_at = :e", "start_overridden = :ov",
+                     "in_window = (:s >= now() - interval '30 days' AND :s < now() + interval '12 months')"]
+            params |= dict(zip(("s", "e", "ov"), value, strict=True))
+        else:
+            sets.append(f"{OVERRIDES[f]} = :{f}")
+            params[f] = value
+    conn.execute(text(f"UPDATE occurrence SET {', '.join(sets)} WHERE id = :o"), params)
+    changed = list(change)
+    emit(conn, "OccurrenceChanged", "occurrence", occurrence_id, actor, {"fields": changed, "event_id": str(ev.id)})
+    if "capacity" in change:
+        _promote_after_limit(conn, actor, occurrence_id=occurrence_id)
+    return changed
+
+
+def set_cancelled(conn: Connection, actor: UUID | None, occurrence_id: UUID, event_id: UUID,
+                  reason: str | None) -> None:
+    """Termin absagen (mit Grund) oder die Absage zurücknehmen (`None`)"""
+    conn.execute(text("""UPDATE occurrence
+                         SET cancelled_at = CASE WHEN CAST(:r AS text) IS NULL THEN NULL ELSE now() END,
+                           cancel_reason = :r, updated_at = now() WHERE id = :o"""), {"o": occurrence_id, "r": reason})
+    payload = {"event_id": str(event_id)}
+    if reason is None:
+        emit(conn, "OccurrenceUncancelled", "occurrence", occurrence_id, actor, payload)
+    else:
+        emit(conn, "OccurrenceCancelled", "occurrence", occurrence_id, actor, {"reason": reason, **payload})
+
+
+def set_responsibles(conn: Connection, actor: UUID | None, event_id: UUID, occurrence_id: UUID,
+                     member_ids: list[UUID]) -> None:
+    added = _set_links(conn, "occurrence_responsible", "occurrence_id", occurrence_id, "member_id", member_ids)
+    _require_listed(conn, added)
+    emit(conn, "OccurrenceChanged", "occurrence", occurrence_id, actor,
+         {"fields": ["responsibles"], "event_id": str(event_id)})
+    emit_responsible(conn, actor, event_id, added, occurrence_id)
+
+
 def occurrence_update(conn: Connection, actor: UUID, cmd: OccurrenceUpdate) -> dict:
     occ = _occurrence(conn, cmd.occurrence_id, lock=True)
     ev = _event(conn, occ.event_id)
     if not can_edit_occurrence(conn, actor, ev, occ.id):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht bearbeiten")
-    sets, params, changed = ["modified = true", "updated_at = now()"], {"o": occ.id}, []
-    for f, col in (("title", "title_override"), ("location", "location_override"),
-                   ("description", "description_override"), ("capacity", "capacity_override"),
-                   ("allow_guests", "allow_guests_override"), ("max_guests", "max_guests_override")):
-        if f in cmd.model_fields_set:
-            sets.append(f"{col} = :{f}")
-            params[f] = getattr(cmd, f)
-            changed.append(f)
+    change: dict[str, Any] = {f: getattr(cmd, f) for f in OVERRIDES if f in cmd.model_fields_set}
     if cmd.local_start is not None or cmd.duration_min is not None:
         tz = ZoneInfo(ev.tzid)
         local = (cmd.local_start or occ.start_at.astimezone(tz).replace(tzinfo=None)).replace(second=0, microsecond=0)
         minutes = cmd.duration_min or int((occ.end_at - occ.start_at).total_seconds() // 60)
         start = to_utc(local, tz)
-        sets += ["start_at = :s", "end_at = :e", "start_overridden = true",
-                 "in_window = (:s >= now() - interval '30 days' AND :s < now() + interval '12 months')"]
-        params |= {"s": start, "e": max(to_utc(local + timedelta(minutes=minutes), tz), start + timedelta(minutes=1))}
-        changed.append("time")
-    if not changed:
-        return {"changed": []}
-    conn.execute(text(f"UPDATE occurrence SET {', '.join(sets)} WHERE id = :o"), params)
-    emit(conn, "OccurrenceChanged", "occurrence", occ.id, actor, {"fields": changed, "event_id": str(ev.id)})
-    if "capacity" in changed:
-        _promote_after_limit(conn, actor, occurrence_id=occ.id)
-    return {"changed": changed}
+        end = max(to_utc(local + timedelta(minutes=minutes), tz), start + timedelta(minutes=1))
+        change["time"] = (start, end, True)
+    return {"changed": change_occurrence(conn, actor, ev, occ.id, change)}
 
 
 def occurrence_cancel(conn: Connection, actor: UUID, cmd: OccurrenceCancel) -> dict:
@@ -669,12 +776,7 @@ def occurrence_cancel(conn: Connection, actor: UUID, cmd: OccurrenceCancel) -> d
     if not can_edit_occurrence(conn, actor, _event(conn, occ.event_id), occ.id):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht absagen")
     if occ.cancelled_at is None:
-        conn.execute(text("UPDATE occurrence SET cancelled_at = now(), cancel_reason = :r, updated_at = now() WHERE id = :o"),  # noqa: E501
-                     {"o": occ.id, "r": cmd.reason})
-        emit(
-            conn, "OccurrenceCancelled", "occurrence", occ.id, actor,
-            {"reason": cmd.reason, "event_id": str(occ.event_id)}
-        )
+        set_cancelled(conn, actor, occ.id, occ.event_id, cmd.reason)
     return {"cancelled": True}
 
 
@@ -683,9 +785,7 @@ def occurrence_uncancel(conn: Connection, actor: UUID, cmd: OccurrenceRef) -> di
     if not can_edit_occurrence(conn, actor, _event(conn, occ.event_id), occ.id):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht ändern")
     if occ.cancelled_at is not None:
-        conn.execute(text("UPDATE occurrence SET cancelled_at = NULL, cancel_reason = NULL, updated_at = now() WHERE id = :o"),  # noqa: E501
-                     {"o": occ.id})
-        emit(conn, "OccurrenceUncancelled", "occurrence", occ.id, actor, {"event_id": str(occ.event_id)})
+        set_cancelled(conn, actor, occ.id, occ.event_id, None)
     return {"cancelled": False}
 
 
@@ -710,17 +810,32 @@ def occurrence_set_responsibles(conn: Connection, actor: UUID, cmd: OccurrenceSe
     occ = _occurrence(conn, cmd.occurrence_id, lock=True)
     if not can_edit_occurrence(conn, actor, _event(conn, occ.event_id), occ.id):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht bearbeiten")
-    added = _set_links(conn, "occurrence_responsible", "occurrence_id", occ.id, "member_id", cmd.member_ids)
-    _require_listed(conn, added)
-    emit(
-        conn, "OccurrenceChanged", "occurrence", occ.id, actor,
-        {"fields": ["responsibles"], "event_id": str(occ.event_id)}
-    )
-    _emit_responsible(conn, actor, occ.event_id, added, occ.id)
+    set_responsibles(conn, actor, occ.event_id, occ.id, cmd.member_ids)
     return {"responsibles": [str(m) for m in cmd.member_ids]}
 
 
+def event_follow_source(conn: Connection, actor: UUID, cmd: EventRef) -> dict:
+    """„Wieder vom Dienst pflegen lassen“: Änderungen von Hand gelten nicht mehr als solche. Den Stand ändert erst der
+    nächste Abgleich; der Dienst erfährt es über `EventUpdated`. Gelöschte Termine bleiben gelöscht."""
+    ev = _event(conn, cmd.event_id, lock=True)
+    if not can_edit_event(conn, actor, ev):
+        raise Problem(403, "forbidden", "Du darfst diesen Termin nicht bearbeiten")
+    source = conn.execute(text("SELECT source_name, hand FROM event WHERE id = :e"), {"e": ev.id}).one()
+    bound = conn.execute(text("SELECT 1 FROM event_source WHERE event_id = :e AND account_id IS NOT NULL"),
+                         {"e": ev.id}).first()
+    if source.source_name is None or bound is None:
+        raise Problem(409, "no_source", "Diesen Termin pflegt kein Dienst")
+    conn.execute(text("UPDATE event SET hand = '{}' WHERE id = :e"), {"e": ev.id})
+    conn.execute(text("UPDATE occurrence SET hand = '{}' WHERE event_id = :e AND hand <> '{}' AND end_at > now()"),
+                 {"e": ev.id})
+    emit(conn, "EventUpdated", "event", ev.id, actor, {"scope": "source"})
+    audit.write(conn, actor, "event.follow_source", "event", ev.id, before={"hand": source.hand},
+                note=source.source_name)
+    return {"event_id": str(ev.id)}
+
+
 HANDLERS = {
+    "event.follow_source": (EventRef, event_follow_source),
     "event.create": (EventCreate, event_create),
     "event.update": (EventUpdate, event_update),
     "event.end_series": (EventRef, event_end_series),
@@ -752,10 +867,16 @@ def get_event(event_id: UUID, p: CurrentPrincipal) -> dict:
             ("rudel_ids", "SELECT rudel_id FROM event_rudel WHERE event_id = :e"),
             ("invitee_ids", "SELECT member_id FROM event_invitee WHERE event_id = :e"),
             ("responsible_ids", "SELECT member_id FROM event_responsible WHERE event_id = :e"))}
+        src = conn.execute(text("""SELECT e.source_name AS name, s.account_id IS NOT NULL AS active,
+                                            e.hand || ARRAY(SELECT h FROM occurrence o, unnest(o.hand) h
+                                                            WHERE o.event_id = e.id AND o.end_at > now()) AS hand
+                                     FROM event e LEFT JOIN event_source s ON s.event_id = e.id
+                                     WHERE e.id = :e AND e.source_name IS NOT NULL"""), {"e": event_id}).one_or_none()
         can_edit = can_edit_event(conn, p.member_id, ev)
     out = {k: (str(v) if isinstance(v, UUID) else v.isoformat() if hasattr(v, "isoformat") else v)
            for k, v in ev._mapping.items()}
-    return {**out, **rel, "rsvp_opens": rsvp_opens_of(ev), "can_edit": can_edit}
+    source = src and {"name": src.name, "active": src.active, "hand": sorted(set(src.hand))}
+    return {**out, **rel, "rsvp_opens": rsvp_opens_of(ev), "can_edit": can_edit, "source": source}
 
 
 class RulePreviewIn(BaseModel):
