@@ -815,8 +815,9 @@ def occurrence_set_responsibles(conn: Connection, actor: UUID, cmd: OccurrenceSe
 
 
 def event_follow_source(conn: Connection, actor: UUID, cmd: EventRef) -> dict:
-    """„Wieder vom Dienst pflegen lassen“: Änderungen von Hand gelten nicht mehr als solche. Den Stand ändert erst der
-    nächste Abgleich; der Dienst erfährt es über `EventUpdated`. Gelöschte Termine bleiben gelöscht."""
+    """„Wieder vom Dienst pflegen lassen“: Änderungen von Hand gelten nicht mehr als solche. Einzelne Termine folgen
+    gleich wieder der Serie, das Übrige ändert erst der nächste Abgleich; der Dienst erfährt es über `EventUpdated`.
+    Abgesagte und gelöschte Termine bleiben es: Dafür gibt es eigene Knöpfe."""
     ev = _event(conn, cmd.event_id, lock=True)
     if not can_edit_event(conn, actor, ev):
         raise Problem(403, "forbidden", "Du darfst diesen Termin nicht bearbeiten")
@@ -826,8 +827,22 @@ def event_follow_source(conn: Connection, actor: UUID, cmd: EventRef) -> dict:
     if source.source_name is None or bound is None:
         raise Problem(409, "no_source", "Diesen Termin pflegt kein Dienst")
     conn.execute(text("UPDATE event SET hand = '{}' WHERE id = :e"), {"e": ev.id})
-    conn.execute(text("UPDATE occurrence SET hand = '{}' WHERE event_id = :e AND hand <> '{}' AND end_at > now()"),
-                 {"e": ev.id})
+    rows = conn.execute(text("SELECT id, hand FROM occurrence WHERE event_id = :e AND hand <> '{}' AND end_at > now()"),
+                        {"e": ev.id}).all()
+    for o in rows:
+        if ev.rrule is not None:
+            sets = [f"{OVERRIDES[f]} = NULL" for f in o.hand if f in OVERRIDES]
+            sets += ["start_overridden = false"] * ("time" in o.hand)
+            if sets:
+                conn.execute(text(f"UPDATE occurrence SET {', '.join(sets)}, updated_at = now() WHERE id = :o"),
+                             {"o": o.id})
+        if "responsible_ids" in o.hand:
+            conn.execute(text("DELETE FROM occurrence_responsible WHERE occurrence_id = :o"), {"o": o.id})
+    if ev.rrule is not None:
+        materialize(conn, ev.id, actor)
+    # zuletzt: Bis hierher haben die Trigger mitgeschrieben
+    conn.execute(text("""UPDATE occurrence SET hand = array(SELECT 'cancelled'::text WHERE 'cancelled' = ANY (hand))
+                         WHERE id = ANY(:o)"""), {"o": [o.id for o in rows]})
     emit(conn, "EventUpdated", "event", ev.id, actor, {"scope": "source"})
     audit.write(conn, actor, "event.follow_source", "event", ev.id, before={"hand": source.hand},
                 note=source.source_name)
@@ -875,7 +890,7 @@ def get_event(event_id: UUID, p: CurrentPrincipal) -> dict:
         can_edit = can_edit_event(conn, p.member_id, ev)
     out = {k: (str(v) if isinstance(v, UUID) else v.isoformat() if hasattr(v, "isoformat") else v)
            for k, v in ev._mapping.items()}
-    source = src and {"name": src.name, "active": src.active, "hand": sorted(set(src.hand))}
+    source = src and {"name": src.name, "active": src.active, "hand": sorted(set(src.hand) - {"cancelled"})}
     return {**out, **rel, "rsvp_opens": rsvp_opens_of(ev), "can_edit": can_edit, "source": source}
 
 

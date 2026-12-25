@@ -242,6 +242,44 @@ def test_hand_wins_per_field_until_handed_back(svc):
     assert r.status_code == 403
 
 
+def test_single_event_changed_at_its_date(svc):
+    """Ohne Serie schreibt die App Abweichungen an den Einzeltermin; der Abgleich darf sie nicht zurücksetzen."""
+    eid = svc.ok("e1", svc.single())["event_id"]
+    occ = svc.occ(eid)[0]
+    at = (occ.start_at + timedelta(days=1)).astimezone(BERLIN).replace(tzinfo=None)
+    svc.person("occurrence.update", {"occurrence_id": str(occ.id), "title": "Dienst Bus",
+                                      "local_start": at.isoformat()})
+    r = svc.ok("e1", svc.single(location="Bad"))
+    assert (r["result"], r["changes"]["moved"], r["skipped_fields"]) == ("updated", 0, ["local_start", "title"])
+
+    def shown():
+        with svc.owner.connect() as c:
+            return tuple(c.execute(text("""SELECT coalesce(o.title_override, e.title), e.location, o.start_at
+                                           FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o"""),
+                                   {"o": occ.id}).one())
+
+    assert shown() == ("Dienst Bus", "Bad", occ.start_at + timedelta(days=1))
+    svc.person("event.follow_source", {"event_id": eid})
+    assert shown()[0] == "Dienst Bus", "bis zum nächsten Abgleich"
+    assert svc.ok("e1", svc.single(location="Bad"))["skipped_fields"] == []
+    assert shown() == ("Dienst-Serie", "Bad", occ.start_at)
+
+
+def test_handed_back_dates_follow_the_series(svc):
+    eid = svc.ok("hb", svc.body())["event_id"]
+    moved, cancelled = svc.occ(eid)[1:3]
+    at = (moved.start_at + timedelta(hours=2)).astimezone(BERLIN).replace(tzinfo=None)
+    svc.person("occurrence.update", {"occurrence_id": str(moved.id), "title": "Dienst x",
+                                      "local_start": at.isoformat()})
+    svc.person("occurrence.set_responsibles", {"occurrence_id": str(moved.id), "member_ids": [str(TOM)]})
+    svc.person("occurrence.cancel", {"occurrence_id": str(cancelled.id), "reason": "Sturm"})
+    svc.person("event.follow_source", {"event_id": eid})
+    now = {o.id: o for o in svc.occ(eid)}
+    assert (now[moved.id].start_at, now[moved.id].title_override, now[moved.id].hand) == (moved.start_at, None, [])
+    assert one(svc.owner, "SELECT count(*) FROM occurrence_responsible WHERE occurrence_id = :o", o=moved.id)[0] == 0
+    assert (now[cancelled.id].cancel_reason, now[cancelled.id].hand) == ("Sturm", ["cancelled"])
+
+
 def test_series_fields_go_together(svc):
     eid = svc.ok("g", svc.body())["event_id"]
     svc.edit(eid, local_start=next_weekday(2, 18).isoformat())

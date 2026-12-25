@@ -290,6 +290,14 @@ def _fields_of(conn: Connection, ev) -> events.EventFields:
     """Gespeicherter Stand, ungeprüft: Er kann älter sein als heutige Grenzen."""
     raw = {k: getattr(ev, k) for k in events.EventFields.model_fields if hasattr(ev, k)}
     rule = events.rsvp_opens_of(ev)
+    if ev.rrule is None and (o := conn.execute(text("SELECT * FROM occurrence WHERE event_id = :e"),
+                                               {"e": ev.id}).first()) is not None:
+        # Ohne Serie ändert die App am Einzeltermin: Verglichen wird, was man dort sieht
+        raw |= {k: v for k in ("title", "location", "description", "capacity")
+                if (v := getattr(o, f"{k}_override")) is not None}
+        if o.start_overridden:
+            raw |= {"local_start": o.start_at.astimezone(TZ).replace(tzinfo=None),
+                    "duration_min": int((o.end_at - o.start_at).total_seconds() // 60)}
     return events.EventFields.model_construct(
         set(events.EventFields.model_fields),
         **{**raw, "rsvp_opens": rule and events.RsvpOpens(**rule),
@@ -446,6 +454,10 @@ def _update(run: Run, ev, body: ServiceEvent, want: events.EventFields, *, first
         raise Problem(409, "event_past", "Der Termin ist schon vorbei und lässt sich nicht mehr ändern")
     if merged.rrule is None and "local_start" in changed and to_utc(merged.local_start, TZ) <= now:
         raise Problem(422, "event_past", "Der Termin liegt in der Vergangenheit")
+    if ev.rrule is None:  # `merged` enthält schon, was am Einzeltermin steht; dort überdeckte es das Neue
+        conn.execute(text("""UPDATE occurrence SET title_override = NULL, location_override = NULL,
+                               description_override = NULL, capacity_override = NULL, start_overridden = false
+                             WHERE event_id = :e"""), {"e": ev.id})
     plan = events.apply_fields(conn, None, ev, merged, cur, run.today)
     run.count(plan, {e.id: e for e in had})
     for e in revive:

@@ -220,8 +220,7 @@
     "participants_visibility": "participant list",
     "color": "colour",
     "allow_guests": "guests",
-    "max_guests": "guests",
-    "cancelled": "cancellation"
+    "max_guests": "guests"
   },
   "signupFrom": "Responses open {day}, {time}",
   "signupUntil": "Sign up until {day}, {time}",
