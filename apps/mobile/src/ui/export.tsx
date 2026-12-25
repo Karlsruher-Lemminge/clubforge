@@ -5,7 +5,7 @@
  * Dazu „Teilen oder in den Kalender“ im Kopf des Termin-Details (Entwurf „Startblock“): Link auf den Termin teilen und,
  * im Web, den einen Termin als .ics-Datei für den eigenen Kalender. Das Abo aller Termine bleibt im Profil (iCal).
  */
-import { dateLocale, fmtDayLong, fmtTime, Q_CAN_EXPORT_PARTICIPANTS } from '@clubforge/core';
+import { dateLocale, fmtDayLong, fmtTime, type IcsOccurrence, occurrenceIcs, Q_CAN_EXPORT_PARTICIPANTS } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { Share as LucideShare } from 'lucide-react-native';
 import { useState } from 'react';
@@ -74,47 +74,8 @@ function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export interface ShareableOccurrence {
-  id: string;
-  title: string;
-  start_at: string;
-  end_at: string;
-  location: string | null;
-  description: string | null;
-  cancelled_at: string | null;
-}
-
-/** UTC-Zeitstempel für iCalendar: 20261024T080000Z */
-const icsTime = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-
-/** Text nach RFC 5545 maskieren und lange Zeilen falten. */
-const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-const fold = (line: string) => line.match(/.{1,73}/g)?.join('\r\n ') ?? line;
-
-/** Ein Termin als .ics; UID wie im Kalender-Abo (ical.py: Einzeltermin-ID), damit er mit Abo nicht doppelt erscheint. */
-export function occurrenceIcs(o: ShareableOccurrence, link: string): string {
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//clubforge//Termin//DE',
-    'BEGIN:VEVENT',
-    `UID:${o.id}@clubforge`,
-    `DTSTAMP:${icsTime(new Date().toISOString())}`,
-    `DTSTART:${icsTime(o.start_at)}`,
-    `DTEND:${icsTime(o.end_at)}`,
-    `SUMMARY:${icsText(o.title)}`,
-    o.location ? `LOCATION:${icsText(o.location)}` : null,
-    o.description ? `DESCRIPTION:${icsText(o.description)}` : null,
-    `URL:${link}`,
-    o.cancelled_at ? 'STATUS:CANCELLED' : null,
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ];
-  return lines.filter((l): l is string => !!l).map(fold).join('\r\n') + '\r\n';
-}
-
 /** Knopf im Kopf des Termin-Details: Link teilen und (im Web) den Termin als .ics-Datei. */
-export function ShareOccurrence({ o, onNavy }: { o: ShareableOccurrence; onNavy?: boolean }) {
+export function ShareOccurrence({ o, onNavy }: { o: IcsOccurrence; onNavy?: boolean }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const insets = useSafeAreaInsets();

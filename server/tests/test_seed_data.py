@@ -9,7 +9,9 @@ import pytest
 from clubforge import seed_triathlon as tri
 from clubforge.seed_data import SeedDataError, from_env, load, parse
 
-EXAMPLE = Path(__file__).resolve().parents[2] / "docs" / "beispiele" / "seed-data.example.json"
+# Im Container liegt docs/ neben tests/, im Repo eine Ebene höher
+EXAMPLE = next((p for d in Path(__file__).resolve().parents[1:3]
+                if (p := d / "docs" / "beispiele" / "seed-data.example.json").exists()), None)
 MINIMAL = {
     "club": {"name": "Tri-Team Probestadt e. V.", "short_name": "TTP"},
     "terms": {"group": {"one": "Trainingsgruppe", "other": "Trainingsgruppen", "gender": "f"}},
@@ -43,8 +45,8 @@ def test_minimal_file_is_valid():
     assert c.slug() == "probestadter-stadtlauf-2026-09-20"
 
 
-@pytest.mark.skipif(not EXAMPLE.exists(), reason="docs/ nicht im Container")
 def test_example_in_docs_is_valid():
+    assert EXAMPLE, "docs/ fehlt: im Container als /app/docs eingebunden (deploy/compose.yaml)"
     d = load(EXAMPLE)
     assert d.competitions and d.club
 

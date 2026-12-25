@@ -15,6 +15,7 @@ export * from './format';
 export * from './guests';
 export * from './home-blocks';
 export * from './i18n';
+export * from './ics';
 export * from './ids';
 export * from './moderation';
 export * from './layout';

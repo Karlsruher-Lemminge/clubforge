@@ -164,6 +164,7 @@ export function dayColors(rows: { groups: string | null; color: string | null }[
 }
 
 export interface OccurrenceRow extends UpcomingRow {
+  all_day: number | null;
   description: string | null;
   allow_maybe: number;
   rsvp_deadline_min: number;
