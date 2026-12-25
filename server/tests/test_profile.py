@@ -161,7 +161,7 @@ def test_unknown_field_and_empty_command_are_rejected(client):
 
 def test_normalisation(client, owner):
     ok(set_field(client, "a", "strava", "strava.com/athletes/42/"))
-    ok(set_field(client, "a", "instagram", "https://www.instagram.com/lemming.fiktiv/?hl=de"))
+    ok(set_field(client, "a", "instagram", "https://www.instagram.com/mia.fiktiv/?hl=de"))
     ok(set_field(client, "a", "phone", "  +49 170 5550199 "))
     ok(set_field(client, "a", "disciplines", ["rad", "schwimmen", "rad"]))
     ok(set_field(client, "a", "birthday", {"day": 29, "month": 2}))  # ohne Jahr: nur Tag und Monat
@@ -169,7 +169,7 @@ def test_normalisation(client, owner):
         got = {r.field: r.value for r in c.execute(
             text("SELECT field, value FROM member_profile_field WHERE member_id = :m"), {"m": TEST_MEMBERS["a"]})}
     assert got["strava"] == "https://www.strava.com/athletes/42"
-    assert got["instagram"] == "lemming.fiktiv"
+    assert got["instagram"] == "mia.fiktiv"
     assert got["phone"] == "+49 170 5550199"
     assert got["disciplines"] == ["rad", "schwimmen"]
     assert got["birthday"] == {"day": 29, "month": 2, "day_month_only": True}

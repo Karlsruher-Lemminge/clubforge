@@ -500,7 +500,7 @@ describe('Dateinamen und Rückleitung', () => {
     expect(nativeRedirectMatches('org.clubforge.app://oauth/bau.example.org.evil?code=x', want)).toBe(false);
     expect(nativeRedirectMatches('org.clubforge.app://join?host=bau.example.org', want)).toBe(false);
     expect(nativeRedirectMatches('https://bau.example.org/oauth/bau.example.org', want)).toBe(false);
-    expect(isNativeAuthCallback('org.clubforge.app://oauth/bau.karlsruher-lemminge.de?code=x&state=y')).toBe(true);
+    expect(isNativeAuthCallback('org.clubforge.app://oauth/app.example.org?code=x&state=y')).toBe(true);
     expect(isNativeAuthCallback('org.clubforge.app://join?host=bau.example.org')).toBe(false);
     expect(nativeAuthRoute('org.clubforge.app://oauth/bau.example.org?code=x&state=y', false)).toBeNull();
     expect(nativeAuthRoute('org.clubforge.app://oauth/bau.example.org?code=x', true)).toBe('/');

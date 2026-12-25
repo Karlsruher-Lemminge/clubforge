@@ -25,8 +25,8 @@ describe('Prüfung wie auf dem Server', () => {
     expect(validateField('contact_email', 'a@b')).not.toBeNull();
     expect(validateField('strava', 'strava.com/athletes/42')).toBeNull();
     expect(validateField('strava', 'https://example.org/athletes/42')).not.toBeNull();
-    expect(validateField('instagram', '@lemming.fiktiv')).toBeNull();
-    expect(validateField('instagram', 'https://www.instagram.com/lemming.fiktiv/?hl=de')).toBeNull();
+    expect(validateField('instagram', '@mia.fiktiv')).toBeNull();
+    expect(validateField('instagram', 'https://www.instagram.com/mia.fiktiv/?hl=de')).toBeNull();
     expect(validateField('instagram', 'zwei worte')).not.toBeNull();
   });
   it('Über mich höchstens 500 Zeichen', () => {

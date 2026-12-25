@@ -148,7 +148,7 @@ describe('für GitHub', () => {
   });
 
   it('lässt weg, was kein fester Wert ist, auch wenn der Server es angenommen hat', () => {
-    const free = 'Mia Beispiel wohnt in Karlsruhe';
+    const free = 'Mia Beispiel wohnt in Musterstadt';
     const text = githubText(source().id, {
       app: { version: free, build: free, platform: free, os: free, locale: free },
       server: { version: free, modules: ['news', free] },
@@ -156,7 +156,7 @@ describe('für GitHub', () => {
       crash: { at: free, kind: free, type: free, code: free, stack: [free, 'Mia_Beispiel index-0a1b2c3d.js:1:2', 'Mia Mia_Beispiel-00c0ffee.js:3:4', 'Mia_Beispiel verein.example.org:1:2', 'Mia.Beispiel 0721-1234567:1:2', 'f entry-0a1b2c3d.js:1:2\nMia'] },
       log: [free, `2026-12-22T09:59:00.000Z ${free}`, `2026-12-22T09:59:00.000Z nav.open route=${free}`, `2026-12-22T09:59:00.000Z sync.connected ${free}`, '2026-12-22T09:59:00.000Z sync.connected'],
     } as never);
-    expect(text).not.toMatch(/Mia|Karlsruhe|0721|example/);
+    expect(text).not.toMatch(/Mia|Musterstadt|0721|example/);
     for (const kept of ['server.modules.0: news', 'sync.pending: unknown', '\n0a1b2c3d.js:1:2\n00c0ffee.js:3:4\n', 'sync.connected\n']) expect(text).toContain(kept);
     expect(text).toContain('25 values omitted');
   });

@@ -17,7 +17,7 @@ Aufruf:
   python -m clubforge.seed integrations  # Dienstkonto und Erweiterungsdaten an jeder Art von Besitzer (idempotent)
   python -m clubforge.seed attachments  # Bilder, PDFs, Strecke und Profilbilder; Dateien nur mit S3 (idempotent)
 
-Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Lemminge-Datensatzes einen kleinen, rein fiktiven
+Themenvariante: `CF_SEED_THEME=radsport` erzeugt statt des Standard-Datensatzes einen kleinen, rein fiktiven
 Radsport-Verein („Radtreff Beispiel“, 80 Mitglieder). Schlüssel (Slugs, IDs) bleiben gleich, nur Anzeigetexte und
 Größen ändern sich. Ohne Wert bleibt der Standard-Datensatz unverändert. `rcb` gilt als alter Name von `radsport`.
 
@@ -71,7 +71,7 @@ PALETTE = ["#095291", "#021934", "#76cae5", "#2a7fc1", "#3a9a5b", "#e0662b", "#8
 PHRASES = [
     "Wer ist heute beim {t} dabei?", "Ich komme etwas später, fangt schon an.", "Denkt an die Pull-Buoys!",
     "Treffpunkt wie immer am Eingang.", "Heute {n} × 400 m Intervalle, wer macht mit?",
-    "Hat jemand eine Mitfahrgelegenheit nach Durlach?", "Super Einheit gestern, danke an alle!",
+    "Hat jemand eine Mitfahrgelegenheit zum Bahnhof?", "Super Einheit gestern, danke an alle!",
     "Die Bahn ist heute nur zur Hälfte frei.", "Wetter sieht gut aus, wir fahren die lange Runde.",
     "Kann jemand meine Schicht beim {t} übernehmen?", "Nicht vergessen: Anmeldeschluss ist morgen.",
     "Ich habe noch zwei Startplätze abzugeben.", "Wer hat Lust auf eine lockere Runde am Sonntag?",
@@ -103,7 +103,7 @@ TEXT = {
     "topic_rad": "Radausfahrt Sonntag",
     "msg_training": "Heute Bahn 3 und 4, bitte Pull-Buoys mitbringen.",
     "about_mia": "Triathletin seit 2019, gern früh im Wasser. (fiktiv)",
-    "dm_fahrt": "Fahrgemeinschaft Durlach",
+    "dm_fahrt": "Fahrgemeinschaft Bahnhof",
     "ride_point_1": "Parkplatz Hallenbad Nord", "ride_point_2": "Bahnhof Musterstadt", "ride_point_3": "Vereinsheim",
     "archiv_desc": "Nicht mehr aktiv (fiktiv)", "creator_event": "Überraschungsfeier (fiktiv)",
     "preview_desc": "Offene Gruppe mit Terminvorschau (fiktiv)",

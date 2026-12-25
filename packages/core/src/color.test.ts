@@ -48,7 +48,7 @@ describe('ensureContrast', () => {
 });
 
 describe('deriveDarkSurfaces', () => {
-  it('Lemminge-Blau bleibt nahe an den bisherigen festen Tönen', () => {
+  it('Blau bleibt nahe an den bisherigen festen Tönen', () => {
     const d = deriveDarkSurfaces('#021934');
     const near = (a: string, b: string) => {
       const [, , la] = toHsl(a);

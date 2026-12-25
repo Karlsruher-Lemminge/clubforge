@@ -9,12 +9,12 @@ const marked = (text: string, terms: string[]) =>
 
 describe('Markierung der Suchwörter', () => {
   it('markiert am Wortanfang, ohne Groß- und Kleinschreibung, auch mehrfach', () => {
-    expect(marked('Langlauf am Kaltenbronn, Treffpunkt kaltenbronn', ['kaltenbronn'])).toEqual(['Kaltenbronn', 'kaltenbronn']);
+    expect(marked('Langlauf am Kaltenberg, Treffpunkt kaltenberg', ['kaltenberg'])).toEqual(['Kaltenberg', 'kaltenberg']);
     expect(
-      highlightParts('Am Kaltenbronn', ['kalt'])
+      highlightParts('Am Kaltenberg', ['kalt'])
         .map((p) => p.text)
         .join(''),
-    ).toBe('Am Kaltenbronn');
+    ).toBe('Am Kaltenberg');
   });
 
   it('nicht mitten im Wort, längeres Wort zuerst', () => {
@@ -41,7 +41,7 @@ describe('Markierung der Suchwörter', () => {
   });
 
   it('zerlegt die Eingabe in Wörter', () => {
-    expect(searchWords('  Wer fährt zum Kaltenbronn? ')).toEqual(['wer', 'fährt', 'zum', 'kaltenbronn']);
+    expect(searchWords('  Wer fährt zum Kaltenberg? ')).toEqual(['wer', 'fährt', 'zum', 'kaltenberg']);
   });
 });
 

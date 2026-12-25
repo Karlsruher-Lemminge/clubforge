@@ -80,7 +80,7 @@ class Brand(_Strict):
     logo: Sha | None = None  # für dunklen Grund
     logo_light: Sha | None = None  # für hellen Grund
     favicon: Sha | None = None
-    # Schriftpaar aus FONT_SETS und Farbschema (SPEC-darstellung § 0): Lemmingblau, eine Vereinsschrift oder „immer
+    # Schriftpaar aus FONT_SETS und Farbschema (SPEC-darstellung § 0): Vereinsfarben, eine Vereinsschrift oder „immer
     # dunkel“ kommen nur so in die App, nie als Standard des Produkts. `custom` ist die Schrift der Instanz
     # (club_font.py), nur wählbar, wenn der Betrieb sie eingerichtet hat
     font: Literal["fjalla-lato", "bigshoulders-barlow", "custom"] | None = None

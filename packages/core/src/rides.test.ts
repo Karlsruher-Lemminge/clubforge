@@ -17,8 +17,8 @@ describe('Mitfahrten (F-RIDE)', () => {
     expect(rideHint({ ...none, rides: 2, ride_free: 3 })?.text).toBe('Mitfahrt: 3 Plätze frei');
     expect(rideHint({ ...none, rides: 1, ride_free: 0 })?.text).toBe('Mitfahrten voll');
     expect(rideHint({ ...none, rides: 1, my_ride_passengers: 2 })).toEqual({ text: 'Du fährst, 2 Mitfahrende', mine: true });
-    const my = JSON.stringify({ driver: 'Jana', depart_at: '2026-10-17T05:00:00.000Z', point: 'Durlach Bf' });
-    expect(rideHint({ ...none, rides: 1, ride_free: 1, my_ride: my })?.text).toBe('Du fährst bei Jana mit, 07:00 ab Durlach Bf');
+    const my = JSON.stringify({ driver: 'Mia', depart_at: '2026-10-17T05:00:00.000Z', point: 'Bahnhof' });
+    expect(rideHint({ ...none, rides: 1, ride_free: 1, my_ride: my })?.text).toBe('Du fährst bei Mia mit, 07:00 ab Bahnhof');
   });
 
   it('setzt Abfahrt und Rückfahrt als Zeitpunkt, nicht am Tag des Terminbeginns', () => {
