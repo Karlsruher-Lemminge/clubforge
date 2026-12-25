@@ -169,8 +169,10 @@ def limits() -> dict[str, list[list[str]]]:
             ["Knopfdrücke je Person und Karte", f"{i.ACTION_PER_MINUTE} je Minute"]],
         "Benachrichtigungen von einer Seite": [
             ["Je Person, die die Seite benutzt", f"{n.PAGE_PER_HOUR} je Stunde, {n.PAGE_PER_DAY} am Tag"],
-            ["Was eine Person von einem Plugin bekommt, Seite und Dienst zusammen",
-             f"{notify_recipients.PLUGIN_PER_PERSON} am Tag, weitere entfallen still"]],
+            ["Was eine Person von einem Plugin bekommt, Seite und Dienst je für sich",
+             f"{notify_recipients.PLUGIN_PER_PERSON} am Tag, weitere entfallen still"],
+            ["Davon ausgelöst von derselben anderen Person",
+             f"{notify_recipients.PLUGIN_PER_SENDER} am Tag, weitere entfallen still"]],
         "Webhooks": [
             ["Zeit für eine Zustellung, alles zusammen", _span(w.TOTAL)],
             ["Versuche", str(w.MAX_ATTEMPTS)],

@@ -27,6 +27,7 @@ from .test_plugins_registry import (  # noqa: F401
     ADA,
     MIA,
     OLE,
+    TOM,
     _clean,
     ctx,
     example,
@@ -364,6 +365,19 @@ def test_grenze_je_person_am_tag(owner, plugin):
         execute(owner, "INSERT INTO plugin_notice_to (event_id, member_id, plugin_id) VALUES (:e, :m, :p)",
                 e=uuid7(), m=MIA, p=plugin.id)
     assert set(notes(owner, event(plugin, role="kasse"))) == {OLE}
+    assert set(notes(owner, event(plugin, ADA, role="kasse"))) == {MIA, OLE}  # die Seite zählt für sich
+
+
+def test_eine_person_nimmt_der_rolle_nicht_alle_meldungen(owner, plugin):
+    for _ in range(notify_recipients.PLUGIN_PER_SENDER):
+        n = uuid7()
+        execute(owner, """INSERT INTO plugin_notice (id, plugin_id, member_id, target, digest, recipients)
+                          VALUES (:n, :p, :a, 'role:kasse', :d, 1)""", n=n, p=plugin.id, a=ADA, d=str(n))
+        execute(owner, """INSERT INTO plugin_notice_to (event_id, member_id, plugin_id, notice_id)
+                          VALUES (:e, :m, :p, :n)""", e=uuid7(), m=MIA, p=plugin.id, n=n)
+    assert set(notes(owner, event(plugin, ADA, role="kasse"))) == {OLE}
+    assert set(notes(owner, event(plugin, TOM, role="kasse"))) == {MIA, OLE}
+    assert set(notes(owner, event(plugin, role="kasse"))) == {MIA, OLE}
 
 
 def test_versand_prueft_erneut(owner, api, plugin):  # noqa: F811

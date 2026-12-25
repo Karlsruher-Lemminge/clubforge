@@ -1048,7 +1048,9 @@ def integration_notice(ctx: Ctx) -> Iterable[Notice]:
                      p.get("body"), p.get("url") or "/", plugin_id=plugin)
 
 
-PLUGIN_PER_PERSON = 10  # Benachrichtigungen eines Plugins je Person am Tag, darüber still verworfen
+# Benachrichtigungen eines Plugins je Person am Tag, darüber still verworfen. Von der Seite und vom Dienst zählen
+# getrennt, und wer die Seite benutzt, füllt allein nur die Hälfte: Sonst nähme eine Person einer Rolle alle weiteren
+PLUGIN_PER_PERSON, PLUGIN_PER_SENDER = 10, 5
 
 
 def plugin_message(ctx: Ctx) -> Iterable[Notice]:
@@ -1071,16 +1073,21 @@ def plugin_message(ctx: Ctx) -> Iterable[Notice]:
         SELECT m FROM unnest(CAST(:m AS uuid[])) m
         WHERE NOT EXISTS (SELECT 1 FROM plugin_mute x WHERE x.plugin_id = :p AND x.member_id = m)
           AND NOT EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = m AND b.blocked_member_id = :a)
-          AND (SELECT count(*) FROM plugin_notice_to t WHERE t.plugin_id = :p AND t.member_id = m AND t.event_id <> :e
-                 AND t.created_at > now() - interval '1 day') < :n"""),
-        {"m": list(found), "p": plugin, "a": actor, "e": ctx.ev.id, "n": PLUGIN_PER_PERSON}).scalars().all()
+          AND (SELECT count(*) < :n AND (:own OR count(*) FILTER (WHERE s.member_id = :a) < :sender)
+               FROM plugin_notice_to t LEFT JOIN plugin_notice s ON s.id = t.notice_id
+               WHERE t.plugin_id = :p AND t.member_id = m AND t.event_id <> :e
+                 AND t.created_at > now() - interval '1 day'
+                 AND (s.member_id IS NULL) = (CAST(:a AS uuid) IS NULL))"""),
+        {"m": list(found), "p": plugin, "a": actor, "e": ctx.ev.id, "n": PLUGIN_PER_PERSON,
+         "sender": PLUGIN_PER_SENDER, "own": to == "self"}).scalars().all()
     if to != "self":
         allowed = [m for m in allowed if m != actor]
     if not allowed:
         return
-    ctx.conn.execute(text("""INSERT INTO plugin_notice_to (event_id, member_id, plugin_id)
-                             SELECT :e, m, :p FROM unnest(CAST(:m AS uuid[])) m ON CONFLICT DO NOTHING"""),
-                     {"e": ctx.ev.id, "p": plugin, "m": allowed})
+    ctx.conn.execute(text("""INSERT INTO plugin_notice_to (event_id, member_id, plugin_id, notice_id)
+                             SELECT :e, m, :p, (SELECT id FROM plugin_notice WHERE id = CAST(:n AS uuid))
+                             FROM unnest(CAST(:m AS uuid[])) m ON CONFLICT DO NOTHING"""),
+                     {"e": ctx.ev.id, "p": plugin, "m": allowed, "n": p.get("notice_id")})
     for m in sorted(allowed, key=str):
         loc = _loc(ctx, m)
 

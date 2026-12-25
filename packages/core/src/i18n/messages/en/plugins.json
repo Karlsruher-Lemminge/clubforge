@@ -84,6 +84,7 @@
     "invalid": "Something is missing from the link, or you reloaded the page. Open it from the app again.",
     "confirmTitle": "Are you {name}?",
     "confirmText": "“{name}” opens here in the browser with your club account. This lasts one hour and applies to this plugin only.",
+    "confirmListed": "In the member list: {name}",
     "confirmWarn": "If you see someone else’s name here, they sent you their own link. In that case, close this page.",
     "confirmGo": "Continue as {name}",
     "anonymousTitle": "You are using “{name}” without your name",
