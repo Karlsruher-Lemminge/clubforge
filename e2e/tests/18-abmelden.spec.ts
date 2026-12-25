@@ -68,3 +68,26 @@ test('Abmelden ohne Verbindung zum Server: bleibt abgemeldet, wird nachgeholt un
     await ctx.close();
   }
 });
+
+test('Abmelden geht auch, wenn die lokale Datenbank nicht mehr antwortet', async ({ browser }) => {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'de-DE', baseURL: process.env.CF_BASE_URL });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => ((window as unknown as { __CF_DEBUG: boolean }).__CF_DEBUG = true));
+  try {
+    await login(page, 'mia');
+    await gotoHome(page);
+    await page.evaluate(() => {
+      const db = (window as unknown as { __cfdb: Record<string, unknown> }).__cfdb;
+      const never = () => new Promise(() => undefined);
+      for (const fn of ['getAll', 'get', 'getOptional', 'execute', 'readLock', 'writeLock', 'readTransaction', 'writeTransaction', 'getUploadQueueStats', 'disconnectAndClear', 'close']) db[fn] = never;
+    });
+    await page.getByTestId('nav-profil').click();
+    // Nach der Frist kommt die Seite ohne die Daten; ob noch etwas zu senden ist, weiß dann niemand: Die App fragt nach
+    await page.getByTestId('profile-logout').click({ timeout: 10_000 });
+    await page.getByTestId('logout-discard').click({ timeout: 15_000 });
+    await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 30_000 });
+    expect((await ctx.request.get('/api/v1/auth/token')).status()).toBe(401);
+  } finally {
+    await ctx.close();
+  }
+});

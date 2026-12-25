@@ -6,23 +6,42 @@ import { count, createEvent, EMAIL, gotoSettings, stamp } from './notify-helpers
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
 
-test('Profil: Zeilen stehen beim ersten Erscheinen an ihrem Platz', async ({ browser }) => {
+test('Profil: Zeilen stehen beim ersten Erscheinen an ihrem Platz, auch wenn die Plugins spät kommen', async ({ browser }) => {
   // Rutscht eine Zeile zwischen Drücken und Loslassen weg, geht der Tipp verloren. Der Beobachter sieht jeden Zwischenstand.
   const { ctx, page } = await openApp(browser, 'ole');
-  await page.evaluate(() => {
-    const w = window as unknown as { rowTops: number[] };
-    w.rowTops = [];
-    new MutationObserver(() => {
-      const row = document.querySelector('[data-testid="profile-notifications-open"]');
-      const top = row && Math.round(row.getBoundingClientRect().top);
-      if (top != null && w.rowTops.at(-1) !== top) w.rowTops.push(top);
-    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  let plugins: unknown[] = [{ slug: 'probe' }];
+  await page.route('**/api/v1/me/plugins', async (r) => {
+    await new Promise((done) => setTimeout(done, 800));
+    await r.fulfill({ json: plugins });
   });
-  await page.getByTestId('nav-profil').click();
-  await expect(page.getByTestId('profile-my-rudel')).toBeVisible();
-  await expect(page.getByTestId('profile-notifications-open')).toBeVisible();
-  await page.waitForTimeout(500);
-  expect(await page.evaluate(() => (window as unknown as { rowTops: number[] }).rowTops)).toHaveLength(1);
+  await page.evaluate(() => {
+    const w = window as unknown as { rowTops: Record<string, number[]> };
+    w.rowTops = {};
+    new MutationObserver(() => {
+      for (const id of ['profile-notifications-open', 'profile-display-open', 'profile-rules-open']) {
+        const row = document.querySelector(`[data-testid="${id}"]`);
+        if (!row) continue;
+        const tops = (w.rowTops[id] ??= []);
+        const top = Math.round(row.getBoundingClientRect().top);
+        if (tops.at(-1) !== top) tops.push(top);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+  });
+  for (const some of [true, false]) {
+    if (!some) plugins = [];
+    await gotoCalendar(page);
+    await page.evaluate(() => ((window as unknown as { rowTops: object }).rowTops = {}));
+    const answer = page.waitForResponse('**/api/v1/me/plugins');
+    await page.getByTestId('nav-profil').click();
+    await expect(page.getByTestId('profile-my-rudel')).toBeVisible();
+    await expect(page.getByTestId('profile-plugins-open')).toHaveCount(0); // vor der Antwort verrät nichts, dass es welche gibt
+    await answer;
+    await expect(page.getByTestId('profile-plugins-open')).toHaveCount(some ? 1 : 0);
+    await page.waitForTimeout(500);
+    const tops = await page.evaluate(() => (window as unknown as { rowTops: Record<string, number[]> }).rowTops);
+    expect(Object.keys(tops)).toHaveLength(3);
+    for (const [id, seen] of Object.entries(tops)) expect(seen, id).toHaveLength(1);
+  }
   await ctx.close();
 });
 
