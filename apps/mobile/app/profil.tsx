@@ -26,6 +26,7 @@ import { ClubSwitcher } from '../src/ui/club-switcher';
 import { ExtMenu } from '../src/ui/extensions';
 import { FAMILY, FS } from '../src/ui/fonts';
 import {
+  AppWindow,
   Bell,
   Download,
   ExternalLink,
@@ -187,9 +188,11 @@ function FromClub() {
   const cfg = useClubConfig();
   const pages = cfg.info_pages?.pages ?? [];
   const links = cfg.menu_links?.links ?? [];
-  if (!pages.length && !links.length) return null;
+  const apps = useModule('apps');
+  if (!apps && !pages.length && !links.length) return null;
   return (
     <MenuSection title={tr('profile.fromClub')} testID="club-links">
+      {apps ? <MenuRow testID="profile-apps-open" icon={AppWindow} title={tr('apps.title')} hint={tr('apps.hint')} onPress={() => router.push('/profil/apps' as never)} /> : null}
       {pages.map((p) => (
         <MenuRow key={`info-${p.id}`} testID={`info-${p.id}`} icon={FileText} title={p.title} onPress={() => router.navigate(`/info/${p.id}` as never)} />
       ))}

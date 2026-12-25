@@ -1,6 +1,7 @@
 /**
  * Weiter zu der Seite des Servers, die auf die Anmeldung wartet: die Zustimmung für einen Assistenten
- * (server/clubforge/personal/oauth.py). Sie verlangt eine frische Anmeldung wie ein neuer Key. Ob sie es ist, sagt hier
+ * (server/clubforge/personal/oauth.py), die eine frische Anmeldung verlangt wie ein neuer Key, oder die Anmeldung bei
+ * einer App (server/clubforge/oidc), die nur auf deren Wunsch eine neue braucht. Ob es so weitergeht, sagt hier
  * der Server und nicht die Adresse; er prüft beim Öffnen und beim Zustimmen selbst noch einmal.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,6 +9,7 @@ import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { loginErrorText } from '../auth/messages';
+import type { ServerNext } from '../auth/server-next';
 import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
 import { FS } from './fonts';
@@ -20,7 +22,13 @@ interface Age {
   provider_stale: boolean;
 }
 
-export function ServerPage({ url }: { url: string }) {
+/** Wer hier entscheidet, und was über der Anmeldung steht */
+const WAITING: Record<ServerNext, { age: string; login: string }> = {
+  '/api/v1/oauth/authorize': { age: '/api/v1/me/personal-keys', login: 'personal.connections.login' },
+  '/api/v1/oidc/authorize': { age: '/api/v1/oidc/pending', login: 'apps.login' },
+};
+
+export function ServerPage({ url }: { url: ServerNext }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const showError = useErrorText();
@@ -34,7 +42,7 @@ export function ServerPage({ url }: { url: string }) {
     if (leaving.current) return;
     setError(null);
     try {
-      const now = await auth.apiGet<Age>('/api/v1/me/personal-keys');
+      const now = await auth.apiGet<Age>(WAITING[url].age);
       if (now.fresh) {
         leaving.current = true;
         window.location.replace(url);
@@ -60,7 +68,7 @@ export function ServerPage({ url }: { url: string }) {
             <Button testID="consent-retry" kind="secondary" label={tr('personal.connections.retry')} onPress={() => void check()} />
           </>
         ) : null}
-        {age ? <SignInAgain testID="consent-sign-in" body={tr('personal.connections.login')} problem={failed ? loginErrorText(failed) : null} providerStale={age.provider_stale} onDone={check} /> : null}
+        {age ? <SignInAgain testID="consent-sign-in" body={tr(WAITING[url].login)} problem={failed ? loginErrorText(failed) : null} providerStale={age.provider_stale} onDone={check} /> : null}
       </ScrollView>
     </SafeAreaView>
   );

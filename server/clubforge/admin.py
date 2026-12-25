@@ -82,6 +82,18 @@ def end_web_sessions(since: int) -> int:
                             (since,)).rowcount
 
 
+def rotate_oidc_key(at_once: bool) -> str:
+    """Neuer Schlüssel für die Anmeldung an Apps. Läuft im API-Container, nur er darf in `/keys` schreiben."""
+    from . import keys
+
+    keys.drop_old_oidc_keys()
+    new = keys.rotate_oidc_key(at_once=at_once)
+    return (f"Neuer Schlüssel {new.kid}, alle alten sind gelöscht. Jetzt API und Worker neu starten, danach die "
+            "Apps: Bis dahin unterschreibt der alte Schlüssel weiter" if at_once else
+            f"Neuer Schlüssel {new.kid}: Er unterschreibt ab morgen, der alte verschwindet eine Woche danach beim "
+            "nächsten Start der API")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="clubforge.admin", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -94,7 +106,12 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--email", required=True)
     a = sub.add_parser("end-web-sessions", help="seit einem Zeitpunkt benutzte Web-Sitzungen beenden (Rollback)")
     a.add_argument("--since", required=True, type=int, help="Unix-Zeit in Sekunden")
+    a = sub.add_parser("oidc-rotate-key", help="neuer Schlüssel für die Anmeldung an Apps (docs/betrieb/apps.md)")
+    a.add_argument("--now", action="store_true", help="Notfall: sofort wechseln und alle alten löschen")
     args = p.parse_args(argv)
+    if args.cmd == "oidc-rotate-key":
+        print(rotate_oidc_key(args.now))
+        return 0
     if args.cmd == "login-link":
         print(login_link(args.email))
         return 0

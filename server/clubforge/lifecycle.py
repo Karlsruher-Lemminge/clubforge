@@ -59,7 +59,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
             "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
             "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection",
-            "plugin_mute", "plugin_notice", "plugin_notice_to"]
+            "plugin_mute", "plugin_notice", "plugin_notice_to", "oidc_code", "oidc_login", "oidc_subject"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -259,6 +259,9 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     deactivate_access(conn, member_id)
     # Anwesenheit (0051): Einträge der Person weg, die Zahl je Termin bleibt
     attendance.freeze(conn, member_id=member_id)
+    # Apps des Vereins löschen selbst; die Vereins-Admins sehen, um welche Kennung es geht (0071)
+    conn.execute(text("""INSERT INTO oidc_forgotten (app_id, subject) SELECT app_id, subject FROM oidc_subject
+                         WHERE member_id = :m ON CONFLICT DO NOTHING"""), {"m": member_id})
     for table in OWN_ROWS:
         conn.execute(text(f"DELETE FROM {table} WHERE member_id = :m"), {"m": member_id})
     # Moderation (0021): eigene Meldungen bleiben (reporter_id für Auswertung und Frist), aber ohne Kommentar; Meldungen
@@ -457,6 +460,13 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
                                             {"t": now - timedelta(days=90)}).rowcount
     # Verbrauchte Erneuerungstoken bleiben bis zu ihrem Ablauf: Nur so fällt ein zweiter Gebrauch auf
     conn.execute(text("DELETE FROM oauth_token WHERE expires_at < :t"), {"t": now})
+    # Anmeldungen an Apps (0070): Danach kann clubforge sie dort nicht mehr beenden
+    conn.execute(text("DELETE FROM oidc_code WHERE expires_at < :t"), {"t": now - timedelta(days=1)})
+    out["oidc_logins"] = conn.execute(text("DELETE FROM oidc_login WHERE created_at < :t"),
+                                      {"t": now - timedelta(days=30)}).rowcount
+    conn.execute(text("DELETE FROM oidc_logout WHERE status <> 'pending' AND created_at < :t"),
+                 {"t": now - timedelta(days=30)})
+    conn.execute(text("DELETE FROM oidc_forgotten WHERE at < :t"), {"t": now - timedelta(days=90)})
     # so lange erkennt der Server eine wiederholte Änderung (`request_id`), wie die Antwort im `command_log`
     out["personal_changes"] = conn.execute(text("DELETE FROM personal_change WHERE created_at < :t"),
                                            {"t": now - timedelta(days=30)}).rowcount
@@ -519,8 +529,8 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                                           external_id, is_club_admin, created_at, deactivated_at,
                                           app_deletion_at
                                    FROM member WHERE id = :member_id""", **m)[0],
-        "adressen": _rows(conn, "SELECT email_normalized, source, priority FROM member_email WHERE member_id = "
-                                ":member_id ORDER BY priority", **m),
+        "adressen": _rows(conn, "SELECT email_normalized, source, priority, confirmed_at FROM member_email "
+                                "WHERE member_id = :member_id ORDER BY priority", **m),
         # verknüpfte Anmeldekonten (SPEC-anmeldung § 3): Anbieter, Kennung, Adresse, Herkunft, letzte Nutzung
         "anmeldewege": _rows(conn, """SELECT provider, subject, email, origin, created_at, last_used_at
                                      FROM member_identity WHERE member_id = :member_id ORDER BY created_at""", **m),
@@ -637,7 +647,8 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         # nur, wo sie selbst eingetragen ist; für `personal:*` ohne Plugin
         "freigaben": _rows(conn, """SELECT g.target AS ziel, p.slug AS plugin FROM access_grant g
                                     LEFT JOIN plugin p ON p.id = g.plugin_id
-                                    WHERE g.member_id = :member_id ORDER BY 1, 2""", **m),
+                                    WHERE g.member_id = :member_id AND g.target NOT IN ('app', 'app_role')
+                                    ORDER BY 1, 2""", **m),
         "stummgeschaltet": _rows(conn, """SELECT p.slug AS plugin, x.created_at AS seit FROM plugin_mute x
                                           JOIN plugin p ON p.id = x.plugin_id
                                           WHERE x.member_id = :member_id ORDER BY 1""", **m),
@@ -654,6 +665,20 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
             SELECT namespace, type, id FROM extension_record
             WHERE bytes_by = :member_id AND author_id IS DISTINCT FROM :member_id AND deleted_at IS NULL
             ORDER BY 1, 2, 3""", **m)}
+    # Apps des Vereins, an denen sie sich über clubforge anmeldet; was die App selbst speichert, weiß nur die App
+    files["apps.json"] = {
+        "bekannt": _rows(conn, """SELECT a.name AS app, s.subject AS kennung, s.seen_claims AS angaben,
+                                         s.seen_at AS stand
+                                  FROM oidc_subject s JOIN oidc_app a ON a.id = s.app_id
+                                  WHERE s.member_id = :member_id ORDER BY 1""", **m),
+        "anmeldungen": _rows(conn, """SELECT a.name AS app, l.roles AS rollen, l.created_at, l.ended_at,
+                                             l.ended_reason AS beendet_durch
+                                      FROM oidc_login l JOIN oidc_app a ON a.id = l.app_id
+                                      WHERE l.member_id = :member_id ORDER BY l.created_at""", **m),
+        "freigaben": _rows(conn, """SELECT a.name AS app, r.label AS rolle FROM access_grant g
+                                    LEFT JOIN oidc_app_role r ON r.id = g.app_role_id
+                                    JOIN oidc_app a ON a.id = coalesce(g.app_id, r.app_id)
+                                    WHERE g.member_id = :member_id ORDER BY 1, 2 NULLS FIRST""", **m)}
     # Keys für Programme; der Hash bleibt draußen, er taugte nur dazu, einen gefundenen Key zuzuordnen
     files["programme.json"] = _rows(conn, """
         SELECT name, rights AS rechte, created_at, expires_at, last_used_at, use_count AS nutzungen, revoked_at,
@@ -702,6 +727,8 @@ plugin_daten.json   ebenso, was nur auf dem Server liegt (nie auf den Geräten)
 plugins.json        Plugins, die dich kennen, Rollen darin, Freigaben auf deinen Namen (auch für Programme und
                     Assistenten), deine Zustimmungen und Einträge anderer, die du vergrößert hast; was der
                     Dienst eines Plugins selbst gespeichert hat, steht nicht hier
+apps.json           Apps des Vereins, an denen du dich mit clubforge anmeldest: deine Kennung dort, die Angaben, die sie
+                    bekommen, und deine Anmeldungen der letzten 30 Tage; was die App selbst speichert, steht nicht hier
 programme.json      deine Keys für Programme (Name, Rechte, letzte Nutzung), nie der Key selbst
 assistenten.json    Assistenten, denen du Zugriff gegeben hast, auch getrennte (höchstens 90 Tage alt)
 programme-aenderungen.json

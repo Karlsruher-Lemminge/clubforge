@@ -1,4 +1,5 @@
-"""Freigabe: wer ein Plugin, persönliche Keys oder MCP nutzen darf (Entwurf 0.9 § 2, Migration 0055).
+"""Freigabe: wer ein Plugin, eine App, persönliche Keys oder MCP nutzen darf (Entwurf 0.9 § 2, Migrationen 0055 und
+0070). Eine Rolle in einer App ist ebenfalls eine Freigabe.
 
 Geprüft wird nur über `may_use` (`cf_may_use`), bei jeder Anfrage: Wer eine Rolle verliert, ist sofort draußen. Keine
 Zeile heißt niemand, auch kein Vereins-Admin. Lesen und schreiben darf die Freigabe nur ein Vereins-Admin."""
@@ -13,7 +14,9 @@ from . import audit, authz
 from .errors import Problem, say_group
 from .ids import uuid7
 
-PLUGIN = "plugin"
+PLUGIN, APP, APP_ROLE = "plugin", "app", "app_role"
+OBJECT = {PLUGIN: "plugin_id", APP: "app_id", APP_ROLE: "app_role_id"}  # Ziel → Spalte mit dessen Kennung
+_SAME = "target = :t AND coalesce(plugin_id, app_id, app_role_id) IS NOT DISTINCT FROM CAST(:p AS uuid)"
 COLUMN = {"club_roles": ("club_role", "club_role"), "rudel_ids": ("rudel", "rudel_id"),
           "member_ids": ("member", "member_id")}  # Feld → Art des Eintrags, Spalte
 
@@ -32,17 +35,30 @@ class Access(BaseModel):
 EVERYONE = Access(everyone=True, club_admins=False, club_roles=[], rudel_ids=[], member_ids=[])
 
 
-def read(conn: Connection, target: str, plugin: UUID | None = None) -> Access:
+def read(conn: Connection, target: str, obj: UUID | None = None) -> Access:
     """Gespeicherter Stand, nur im Kontext eines Vereins-Admins: Alle anderen sehen unter RLS keine Zeile."""
-    rows = conn.execute(text("""SELECT subject_type, coalesce(club_role, rudel_id, member_id) AS id FROM access_grant
-                                WHERE target = :t AND plugin_id IS NOT DISTINCT FROM CAST(:p AS uuid)
-                                ORDER BY 1, 2"""), {"t": target, "p": plugin}).all()
+    rows = conn.execute(text(f"""SELECT subject_type, coalesce(club_role, rudel_id, member_id) AS id FROM access_grant
+                                 WHERE {_SAME} ORDER BY 1, 2"""), {"t": target, "p": obj}).all()
     kinds = {r.subject_type for r in rows}
     return Access(everyone="everyone" in kinds, club_admins="club_admins" in kinds,
                   **{f: [r.id for r in rows if r.subject_type == kind] for f, (kind, _) in COLUMN.items()})
 
 
-def write(conn: Connection, actor: UUID, target: str, access: Access, plugin: UUID | None = None) -> None:
+def _object_name(conn: Connection, target: str, obj: UUID) -> str:
+    if target == PLUGIN:
+        name = conn.execute(text("SELECT slug FROM plugin WHERE id = :p"), {"p": obj}).scalar()
+        if name is None:  # auch, wenn es gerade entfernt wird
+            raise Problem(404, "plugin_not_found", "Dieses Plugin ist nicht installiert")
+        return name
+    name = conn.execute(text("SELECT name FROM oidc_app WHERE id = :p AND deleted_at IS NULL" if target == APP else
+                             "SELECT a.name || ': ' || r.label FROM oidc_app_role r JOIN oidc_app a ON a.id = r.app_id "
+                             "WHERE r.id = :p AND a.deleted_at IS NULL"), {"p": obj}).scalar()
+    if name is None:
+        raise Problem(404, "app_not_found", "Diese App gibt es nicht mehr")
+    return name
+
+
+def write(conn: Connection, actor: UUID, target: str, access: Access, obj: UUID | None = None) -> None:
     """Freigabe ersetzen. „Alle“ verwirft die übrige Auswahl. Was schon ausgewählt war und inzwischen nicht mehr
     wählbar ist, hält das Speichern nicht auf, denn die Verwaltung kann es nicht mehr zeigen: Ausgetretene fallen
     heraus, private und archivierte Gruppen bleiben ohne Wirkung stehen (wie `plugins.admin._set_groups`)."""
@@ -50,33 +66,27 @@ def write(conn: Connection, actor: UUID, target: str, access: Access, plugin: UU
         raise Problem(403, "forbidden", "Nur Vereins-Admins dürfen das")
     # Zwei Admins zugleich: nacheinander, sonst mischen sich ihre Zeilen
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('cf_access:' || :k, 0))"),
-                 {"k": f"{target}:{plugin}"})
-    slug = None
-    if plugin is not None:
-        slug = conn.execute(text("SELECT slug FROM plugin WHERE id = :p"), {"p": plugin}).scalar()
-        if slug is None:  # auch, wenn es gerade entfernt wird
-            raise Problem(404, "plugin_not_found", "Dieses Plugin ist nicht installiert")
-    before = read(conn, target, plugin)
+                 {"k": f"{target}:{obj}"})
+    name = _object_name(conn, target, obj) if obj is not None else target
+    before = read(conn, target, obj)
     after = EVERYONE if access.everyone else _checked(conn, access, before)
     if after == before:
         return
-    _store(conn, target, after, plugin)
-    audit.write(conn, actor, "access.set", PLUGIN if plugin else "access", plugin, note=slug or target,
+    _store(conn, target, after, obj)
+    audit.write(conn, actor, "access.set", target if obj else "access", obj, note=name,
                 before=before.model_dump(mode="json"), after=after.model_dump(mode="json"))
 
 
-def _store(conn: Connection, target: str, after: Access, plugin: UUID | None) -> None:
-    conn.execute(text("""DELETE FROM access_grant
-                         WHERE target = :t AND plugin_id IS NOT DISTINCT FROM CAST(:p AS uuid)"""),
-                 {"t": target, "p": plugin})
+def _store(conn: Connection, target: str, after: Access, obj: UUID | None) -> None:
+    conn.execute(text(f"DELETE FROM access_grant WHERE {_SAME}"), {"t": target, "p": obj})
     empty = {"club_role": None, "rudel_id": None, "member_id": None}
     rows = [{"s": s, **empty} for s in ("everyone", "club_admins") if getattr(after, s)]
     rows += [{"s": kind, **empty, col: i} for f, (kind, col) in COLUMN.items() for i in getattr(after, f)]
     if rows:
-        conn.execute(text("""INSERT INTO access_grant (id, target, plugin_id, subject_type, club_role, rudel_id,
-                                                       member_id)
-                             VALUES (:id, :t, :p, :s, :club_role, :rudel_id, :member_id)"""),
-                     [{"id": uuid7(), "t": target, "p": plugin, **r} for r in rows])
+        conn.execute(text(f"""INSERT INTO access_grant (id, target, {OBJECT.get(target, "plugin_id")}, subject_type,
+                                                        club_role, rudel_id, member_id)
+                              VALUES (:id, :t, :p, :s, :club_role, :rudel_id, :member_id)"""),
+                     [{"id": uuid7(), "t": target, "p": obj, **r} for r in rows])
 
 
 def count(conn: Connection, access: Access) -> int:
@@ -111,14 +121,22 @@ def _checked(conn: Connection, access: Access, before: Access) -> Access:
                   member_ids=sorted(people & listed))
 
 
-def may_use(conn: Connection, target: str, member: UUID, plugin: UUID | None = None) -> bool:
-    return conn.execute(text("SELECT cf_may_use(:t, :p, :m)"), {"t": target, "p": plugin, "m": member}).scalar_one()
+def may_use(conn: Connection, target: str, member: UUID, obj: UUID | None = None) -> bool:
+    return conn.execute(text("SELECT cf_may_use(:t, :p, :m)"), {"t": target, "p": obj, "m": member}).scalar_one()
 
 
 def personal_of_role(conn: Connection, role: UUID) -> list[str]:
     """Persönliche Freigaben (`personal:*`), die diese Vereinsrolle nennen"""
-    return list(conn.execute(text("""SELECT target FROM access_grant WHERE club_role = :r AND plugin_id IS NULL
+    return list(conn.execute(text("""SELECT target FROM access_grant WHERE club_role = :r AND target LIKE 'personal:%'
                                      ORDER BY 1"""), {"r": role}).scalars())
+
+
+def apps_of_role(conn: Connection, role: UUID) -> list[str]:
+    """Namen der Apps, die diese Vereinsrolle freigibt, für sich oder als Rolle in der App"""
+    return list(conn.execute(text("""
+        SELECT DISTINCT a.name FROM access_grant g LEFT JOIN oidc_app_role r ON r.id = g.app_role_id
+        JOIN oidc_app a ON a.id = coalesce(g.app_id, r.app_id)
+        WHERE g.club_role = :r AND a.deleted_at IS NULL ORDER BY 1"""), {"r": role}).scalars())
 
 
 def plugins_of_role(conn: Connection, role: UUID) -> list[dict]:

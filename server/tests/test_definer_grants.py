@@ -102,6 +102,10 @@ API_MAY_EXECUTE = {
     "cf_semantic_candidates(text,vector,integer)", "cf_set_app_access(uuid,boolean,text)",
     "cf_set_member_roles(uuid,uuid[])", "cf_visible_event_ids()", "cf_visible_news_ids()",
     "cf_visible_occurrence_ids()", "cf_my_attendance_occurrence_ids()", "cf_occurrence_has_attendance(uuid)",
+    # Anmeldedienst für Apps (0070)
+    "cf_confirm_email(uuid,text)", "cf_my_apps()", "cf_oidc_app(text)", "cf_oidc_client(text,text)",
+    "cf_oidc_connect(uuid,uuid,text,interval)", "cf_oidc_logout(uuid,uuid,text)", "cf_oidc_preview(uuid)",
+    "cf_oidc_take_code(uuid,text)", "cf_oidc_userinfo(text)",
     # Nutzerinhalte (0061)
     "cf_word_filter()", "cf_file_open(uuid,uuid)", "cf_held_image(uuid)", "cf_pending_images()",
     "cf_decide_image(uuid,boolean)", "cf_report_decidable(text,uuid,uuid)",

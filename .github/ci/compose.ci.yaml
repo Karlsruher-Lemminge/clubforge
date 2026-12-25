@@ -1,19 +1,23 @@
 # Ergänzung zu deploy/compose.yaml nur für die CI.
 # Das Testzertifikat ist selbstsigniert. Die API ruft Zitadel über die öffentliche HTTPS-Adresse (Caddy) ab;
 # dafür muss sie dem Zertifikat vertrauen (auf dem Testhost ist das Zertifikat öffentlich vertrauenswürdig).
-# Dazu eine Testseite für die Linkvorschau und ein erfundener Assistent für die Anmeldeseite.
+# Dazu eine Testseite für die Linkvorschau, ein erfundener Assistent für die Anmeldeseite und die Beispiel-App aus
+# docs/apps, die sich über clubforge anmeldet.
 services:
   api:
     environment:
       SSL_CERT_FILE: /certs/ca.pem
       # Angaben des Assistenten für E2E 61 (Dienst assistent), nie in Produktion setzen
       CF_OAUTH_EXTRA_HOSTS: assistent.example.org:8080
+      # Beispiel-App (E2E 63, Dienst beispiel-app) ohne https, nie in Produktion setzen
+      CF_OIDC_EXTRA_HOSTS: kasse.example.org:8080
     volumes:
       - ${TLS_CERT}:/certs/ca.pem:ro
   worker:
     environment:
       # Linkvorschau (E2E 12): Testseite ist die Datenschutzseite der API; ohne Internet, nie in Produktion setzen
       CF_LINK_PREVIEW_EXTRA_HOSTS: api:8000
+      CF_OIDC_EXTRA_HOSTS: kasse.example.org:8080
   tests:
     environment:
       SSL_CERT_FILE: /certs/ca.pem
@@ -28,7 +32,34 @@ services:
     networks:
       default:
         aliases: [assistent.example.org]
-  e2e:
-    depends_on: [assistent]
+  beispiel-app:
+    profiles: ["tools"]
+    # Authlib steckt nur im Test-Image
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: test
+      args:
+        CF_VERSION: ${CF_BUILD_VERSION:-}
+        CF_BUILD: ${CF_BUILD_ID:-}
+    image: ${CLUBFORGE_IMAGE:-clubforge}:${CLUBFORGE_VERSION:-dev}-test
+    pull_policy: ${CLUBFORGE_TEST_PULL_POLICY:-build}
+    command: ["uvicorn", "app:app", "--app-dir", "/beispiel", "--host", "0.0.0.0", "--port", "8080"]
     environment:
+      SSL_CERT_FILE: /certs/ca.pem
+      ISSUER: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}/api/v1/oidc
+      # erfunden; der Test trägt dieselben Werte in clubforge ein
+      CLIENT_ID: app-e2e
+      CLIENT_SECRET: cfs_e2e-geheimnis
+      APP_URL: http://kasse.example.org:8080
+    volumes:
+      - ../docs/apps/beispiele/fastapi:/beispiel:ro
+      - ${TLS_CERT}:/certs/ca.pem:ro
+    networks:
+      default:
+        aliases: [kasse.example.org]
+  e2e:
+    depends_on: [assistent, beispiel-app]
+    environment:
+      CF_EXAMPLE_APP_URL: http://kasse.example.org:8080
       CF_ASSISTANT_URL: http://assistent.example.org:8080/client.json

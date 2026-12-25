@@ -25,6 +25,7 @@ import deNews from './messages/de/news.json';
 import deNotify from './messages/de/notify.json';
 import deOnboarding from './messages/de/onboarding.json';
 import dePluginBlocks from './messages/de/plugin-blocks.json';
+import deApps from './messages/de/apps.json';
 import dePersonal from './messages/de/personal.json';
 import dePlugins from './messages/de/plugins.json';
 import dePolls from './messages/de/polls.json';
@@ -56,6 +57,7 @@ import enNews from './messages/en/news.json';
 import enNotify from './messages/en/notify.json';
 import enOnboarding from './messages/en/onboarding.json';
 import enPluginBlocks from './messages/en/plugin-blocks.json';
+import enApps from './messages/en/apps.json';
 import enPersonal from './messages/en/personal.json';
 import enPlugins from './messages/en/plugins.json';
 import enPolls from './messages/en/polls.json';
@@ -99,6 +101,7 @@ const de = {
   appAccount: deAppAccount,
   attendance: deAttendance,
   personal: dePersonal,
+  apps: deApps,
 } as unknown as Record<string, CatalogNode>;
 
 const en = {
@@ -133,6 +136,7 @@ const en = {
   appAccount: enAppAccount,
   attendance: enAttendance,
   personal: enPersonal,
+  apps: enApps,
 } as unknown as Record<string, CatalogNode>;
 
 export const catalogs: Record<Locale, Record<string, CatalogNode>> = { de, en };

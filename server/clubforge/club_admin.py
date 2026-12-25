@@ -443,7 +443,8 @@ def role_access(role_id: UUID, p: CurrentPrincipal) -> dict:
     """Was an dieser Vereinsrolle hängt, für die Rückfrage vor dem Löschen: Danach sind die Zeilen weg."""
     with tx(p.member_id) as conn:
         _admin(conn, p.member_id)
-        return {"plugins": access.plugins_of_role(conn, role_id), "personal": access.personal_of_role(conn, role_id)}
+        return {"plugins": access.plugins_of_role(conn, role_id), "personal": access.personal_of_role(conn, role_id),
+                "apps": access.apps_of_role(conn, role_id)}
 
 
 @router.post("/admin/access/count")

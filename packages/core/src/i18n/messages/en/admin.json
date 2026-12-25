@@ -186,6 +186,11 @@
         "label": "Videos",
         "help": "Short videos in chats. The club server converts them, which takes a lot of computing time and storage (off by default). Set the maximum length under “Defaults”",
         "off": "New videos are not possible. Existing ones can still be played."
+      },
+      "apps": {
+        "label": "Apps",
+        "help": "Members sign in to the club’s apps with their club account. You choose which apps exist and who may use them under Administration › Apps",
+        "off": "Nobody can sign in to an app any more. Anyone already signed in there stays signed in until the app’s session ends."
       }
     },
     "unavailableVideo": "Not available on this server: the video conversion service is not running. Your technical team can set it up.",
@@ -563,7 +568,8 @@
       "access": "Access",
       "personal": "Programs",
       "personal_key": "Keys for programs",
-      "assistant": "Assistants"
+      "assistant": "Assistants",
+      "app": "Apps"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -661,7 +667,15 @@
       "assistant_connect": "Assistant connected",
       "assistant_disconnect": "Assistant disconnected",
       "assistant_end_unlisted": "Connections of assistants no longer allowed ended",
-      "assistant_reuse": "Token used twice, connection ended"
+      "assistant_reuse": "Token used twice, connection ended",
+      "app_create": "App created",
+      "app_update": "App changed",
+      "app_secret": "App secret renewed",
+      "app_delete": "App deleted",
+      "app_role_create": "App role created",
+      "app_role_update": "App role renamed",
+      "app_role_delete": "App role deleted",
+      "app_code_reuse": "App sign-in code used twice"
     },
     "field": {
       "name": "Name",
@@ -701,7 +715,19 @@
       "club_roles": "Club roles",
       "rudel_ids": "{groups}",
       "member_ids": "People",
-      "Wert": "Value"
+      "Wert": "Value",
+      "client_id": "Client ID",
+      "icon": "Icon",
+      "start_url": "Start address",
+      "redirect_uris": "Redirect addresses",
+      "post_logout_redirect_uris": "Redirect addresses after sign-out",
+      "backchannel_logout_uri": "Sign-out address",
+      "require_pkce": "PKCE required",
+      "claims": "Details for the app",
+      "unconfirmed_email": "unconfirmed addresses too",
+      "enabled": "switched on",
+      "key": "Key",
+      "label": "Label"
     },
     "value": {
       "open": "open",

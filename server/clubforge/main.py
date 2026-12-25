@@ -49,6 +49,8 @@ from .config import SERVER_VERSION, settings
 from .db import tx
 from .errors import INVALID, Problem, problem_handler, push_locale, readable, reset_locale
 from .i18n import request_locale
+from .oidc import clients as oidc_clients
+from .oidc import provider as oidc_provider
 from .personal import api as personal_api
 from .personal import keys as personal_keys
 from .personal import mcp as personal_mcp
@@ -65,12 +67,13 @@ from .plugins.notices import Limited as NotifyLimited
 
 class RedactTokens(logging.Filter):
     """Zugriffslog ohne Geheimnisse aus der URL: Export-Link (`token=`), Abmelde-Link (`t=`), signierte Datei-Links
-    (`sig=`), OIDC-Rückkehr (`code=`, `state=`), Kalender-Abo (`/ical/<token>`)."""
+    (`sig=`), OIDC-Rückkehr (`code=`, `state=`), Abmelden aus Apps
+    (`id_token_hint=`), Anmelden an Apps (`login_hint=`, oft die Mailadresse), Kalender-Abo (`/ical/<token>`)."""
 
-    PATTERNS = ((re.compile(r"([?&](?:t|token|sig|code|state)=)[^&#]*"), r"\1***"),
+    PATTERNS = ((re.compile(r"([?&](?:t|token|sig|code|state|id_token_hint|login_hint)=)[^&#]*"), r"\1***"),
                 (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"),
                 # Key oder Token, die nur in die Kopfzeile gehören und trotzdem in der URL stehen
-                (re.compile(r"(cf[kor]_)[\w-]+"), r"\1***"))
+                (re.compile(r"(cf[akors]_)[\w-]+"), r"\1***"))
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
@@ -91,6 +94,7 @@ async def lifespan(app: FastAPI):
     # Schlüssel legt nur die API an; Worker und tests lesen /keys nur
     keys.signing_key()
     keys.vapid_key()
+    keys.drop_old_oidc_keys()  # legt den ersten an
     files.ensure_bucket()  # Anhänge: Bucket anlegen, falls er fehlt (VaultS3); ohne S3 nichts
     if settings.maps.problem:  # Karten nur vom eigenen Server; sonst ohne Karte (Manifest `maps: false`)
         logging.getLogger("clubforge.maps").warning("Karte abgeschaltet: %s", settings.maps.problem)
@@ -191,6 +195,10 @@ app.include_router(personal_keys.admin_router)
 app.include_router(personal_api.router)
 app.include_router(personal_mcp.router)
 app.include_router(personal_oauth.router)
+# clubforge als Anmeldedienst für andere Apps des Vereins (docs/apps)
+app.include_router(oidc_provider.router)
+app.include_router(oidc_clients.router)
+app.include_router(oidc_clients.me_router)
 
 
 @app.get("/api/v1/healthz")

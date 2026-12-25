@@ -438,6 +438,10 @@ PUBLIC = {
     "GET /.well-known/oauth-authorization-server", "GET /.well-known/oauth-protected-resource",
     "GET /.well-known/oauth-protected-resource/mcp", "GET /api/v1/oauth/authorize", "POST /api/v1/oauth/authorize",
     "POST /api/v1/oauth/token",
+    # Anmeldedienst für Apps: die Person über das Cookie, die App über ihr Geheimnis
+    "GET /api/v1/oidc/.well-known/openid-configuration", "GET /api/v1/oidc/jwks.json", "GET /api/v1/oidc/authorize",
+    "POST /api/v1/oidc/authorize", "POST /api/v1/oidc/authorize/confirm",
+    "GET /api/v1/oidc/logout", "POST /api/v1/oidc/logout", "POST /api/v1/oidc/logout/confirm",
 }
 PERSONAL = "/api/v1/personal"
 LOGIN = {auth.current, auth.current_any, current_integration, current_plugin_user}
@@ -479,7 +483,8 @@ def refused_elsewhere(client, key: str, but) -> None:
             else:
                 wrong.append(f"{method} {path}: {with_key.status_code}")
     assert not wrong
-    assert public == PUBLIC, (public - PUBLIC, PUBLIC - public)
+    expected = {x for x in PUBLIC if x.endswith(" /mcp") or not but(x.split(" ", 1)[1])}
+    assert public == expected, (public - expected, expected - public)
     # die Aufzählung hat nichts ausgelassen
     documented = set(main.app.openapi()["paths"])
     documented |= {f"/api/v1/integration{p}" for p in integrations.api.openapi()["paths"]}

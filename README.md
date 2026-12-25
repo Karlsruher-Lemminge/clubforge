@@ -135,7 +135,7 @@ Benachrichtigungen und Webhooks. Zitadel, S3-Speicher, Karten und Videos sind op
 | `packages/plugin-sdk/`, `packages/plugin-host/` | Brücke zwischen Plugin und App: Seite des Plugins, Seite der App |
 | `plugins/vorlagen/` | Vorlagen für Plugins: Formular, Web-App, Dienst |
 | `deploy/` | Compose, Installer, Betriebsskripte, Cloud-Vorlagen; das eine Image baut das `Dockerfile` |
-| `docs/` | Betrieb, Schnittstellen, Plugins, Assistenten, Spezifikation, [CI](docs/ci.md) |
+| `docs/` | Betrieb, Schnittstellen, Plugins, Assistenten, [Anmeldung für eigene Apps](docs/apps/README.md), Spezifikation, [CI](docs/ci.md) |
 | `site/`, `e2e/` | Projektwebseite; Playwright-Tests |
 
 ## Mitmachen

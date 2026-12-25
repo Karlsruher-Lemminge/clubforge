@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { PERSONAL_RIGHTS } from '../access';
+import { APP_CLAIMS, APP_ICONS } from '../apps';
 import { BELL_BUNDLES } from '../bell';
 import { AUTH_EMAIL_SOURCES, AUTH_PROVIDER_REASONS, AUTH_TEMPLATES } from '../auth-flow';
 import { MODULES, TERM_KEYS } from '../club-config';
@@ -110,6 +111,9 @@ describe('Katalog deckt den Code ab', () => {
       ...PERSONAL_RIGHTS.map((k) => `admin.access.target.${k}`),
       ...PERSONAL_RIGHTS.flatMap((r) => [`personal.right.${r}`, `personal.rightHelp.${r}`]),
       ...['action.member_identity_link', 'action.personal_change', 'action.personal_key_create', 'action.personal_key_revoke', 'area.personal', 'area.personal_key', 'action.assistant_connect', 'action.assistant_disconnect', 'action.assistant_end_unlisted', 'action.assistant_reuse', 'area.assistant'].map((k) => `admin.audit.${k}`),
+      ...APP_CLAIMS.flatMap((c) => [`apps.claim.${c}`, `apps.claimHelp.${c}`]),
+      ...APP_ICONS.map((i) => `apps.icon.${i}`),
+      ...['area.app', ...['create', 'update', 'secret', 'delete', 'role_create', 'role_update', 'role_delete', 'code_reuse'].map((k) => `action.app_${k}`)].map((k) => `admin.audit.${k}`),
       ...['action.access_set', 'area.access', ...['everyone', 'club_admins', 'club_roles', 'rudel_ids', 'member_ids'].map((k) => `field.${k}`)].map((k) => `admin.audit.${k}`),
     ];
     expect(missing(keys)).toEqual([]);

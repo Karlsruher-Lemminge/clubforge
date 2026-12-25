@@ -6,7 +6,7 @@ import { type AccessToken, diag, oidcStartUrl } from '@clubforge/core';
 
 import { APP_VERSION } from '../config';
 import { loginErrorText } from './messages';
-import { serverNext } from './server-next';
+import { nextNeedsFresh, serverNext } from './server-next';
 import { ApiError, type AuthClient, type AuthTarget, fetchJson } from './types';
 
 /** Antworten, nach denen die Sitzung des Cookies nicht mehr gilt (gesperrt, abgelaufen, widerrufen). */
@@ -126,8 +126,8 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void, sh
     headers: async (member) => ({ 'X-CF-CSRF': '1', ...own(member) }),
     onSessionRevoked,
     async login(method, fresh) {
-      // Zustimmen verlangt eine frische Anmeldung: gleich so, statt zweimal hintereinander
-      window.location.assign(oidcStartUrl('', method.id, { client: 'web', next: nextPath(), fresh: fresh || serverNext() ? '1' : undefined }));
+      // Zustimmen und manche App verlangen eine frische Anmeldung: gleich so, statt zweimal hintereinander
+      window.location.assign(oidcStartUrl('', method.id, { client: 'web', next: nextPath(), fresh: fresh || nextNeedsFresh() ? '1' : undefined }));
       return null; // die Seite wird verlassen
     },
     async startEmail(email) {

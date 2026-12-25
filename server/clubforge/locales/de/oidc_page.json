@@ -1,0 +1,75 @@
+{
+  "notice": {
+    "title": "Mit deinem Vereinskonto anmelden",
+    "body": "",
+    "button": "Weiter",
+    "intro": "Du meldest dich zum ersten Mal bei „{name}“ an. Diese Angaben gehen dorthin:",
+    "intro_bare": "Du meldest dich zum ersten Mal bei „{name}“ an. Name, Adresse und andere Angaben zu dir gehen nicht dorthin.",
+    "intro_more": "„{name}“ bekommt mehr Angaben als bisher. Ab jetzt gehen diese dorthin:",
+    "intro_moved": "„{name}“ hat eine neue Adresse, sie steht unten. Was dorthin geht:",
+    "subject": "Dazu eine zufällige Kennung, die nur „{name}“ kennt. Zugriff auf deine Daten in der Vereins-App bekommt „{name}“ nicht.",
+    "subject_bare": "Die App bekommt nur eine zufällige Kennung, die nur „{name}“ kennt. Zugriff auf deine Daten in der Vereins-App bekommt „{name}“ nicht.",
+    "target": "Weiter geht es zu {host}.",
+    "signed_in": "Angemeldet als {member}",
+    "cancel": "Abbrechen",
+    "name": "Name",
+    "email": "E-Mail-Adresse",
+    "roles": "Deine Rollen in dieser App",
+    "external_id": "Mitglieds-ID aus der Mitgliederverwaltung",
+    "no_name": "keiner hinterlegt",
+    "no_email": "keine: Du hast noch keine Adresse bestätigt, die nur dir gehört",
+    "no_roles": "keine",
+    "no_groups": "keine",
+    "no_external_id": "keine hinterlegt"
+  },
+  "logout": {
+    "title": "Abgemeldet",
+    "body": "In der Vereins-App bist du noch angemeldet.",
+    "button": "Auch in der Vereins-App abmelden",
+    "intro": "Deine Anmeldung bei „{name}“ ist beendet.",
+    "back": "Zurück zu „{name}“"
+  },
+  "logout_ask": {
+    "title": "Abmelden",
+    "body": "Du bist in der Vereins-App angemeldet. Meldest du dich hier ab, endet das auch in den Apps, in die du von hier aus gegangen bist.",
+    "button": "In der Vereins-App abmelden"
+  },
+  "logout_none": {
+    "title": "Abgemeldet",
+    "body": "Du bist in der Vereins-App nicht angemeldet."
+  },
+  "off": {
+    "title": "Apps sind ausgeschaltet",
+    "body": "In diesem Verein kannst du dich gerade nicht über clubforge bei anderen Apps anmelden. Wende dich an die Vereins-Admins, wenn du das brauchst."
+  },
+  "client": {
+    "title": "Das hat nicht geklappt",
+    "body": "Die Anfrage der App ist unvollständig, oder der Verein kennt die App nicht. Starte die Anmeldung dort neu. Hilft das nicht, sag den Vereins-Admins Bescheid."
+  },
+  "redirect": {
+    "title": "Anmeldung abgelehnt",
+    "body": "Die App will an eine Adresse zurückleiten, die der Verein nicht eingetragen hat. Zu deiner Sicherheit geht es hier nicht weiter.",
+    "detail": "Vereins-Admins tragen die Adresse unter Verwaltung › Apps bei „{name}“ ein."
+  },
+  "not_granted": {
+    "title": "Nicht freigegeben",
+    "body": "Der Verein hat diese App nicht für dich freigegeben. Wende dich an die Vereins-Admins, wenn du sie brauchst.",
+    "detail": "App: {name}"
+  },
+  "no_access": {
+    "title": "Kein Zugang",
+    "body": "Dein App-Konto ist gesperrt oder gelöscht. Damit kannst du dich auch bei anderen Apps des Vereins nicht anmelden."
+  },
+  "too_often": {
+    "title": "Zu viele Versuche",
+    "body": "Warte ein paar Minuten und starte die Anmeldung dann in der App neu."
+  },
+  "expired": {
+    "title": "Seite nicht mehr gültig",
+    "body": "Seit dem Öffnen dieser Seite ist zu viel Zeit vergangen, oder deine Anmeldung hat sich geändert. Starte noch einmal in der App."
+  },
+  "start_again": {
+    "title": "Fast geschafft",
+    "body": "Du bist angemeldet. Starte die Anmeldung jetzt in der App noch einmal."
+  }
+}

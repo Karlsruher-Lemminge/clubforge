@@ -378,6 +378,19 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   (`zitadel.ZitadelMissing`). Der Testmodus hat Zitadel (E2E melden sich dort mit Passwort an, `login-zitadel`); den
   Mail-Weg prüfen `test_login_email.py` und `50-login-mail` über Mailpit.
 
+### Apps mit clubforge-Anmeldung (Migrationen `0070`, `0071`, docs/apps)
+
+- `clubforge/oidc`: `provider.py` (OpenID Connect, Aussteller `<public_url>/api/v1/oidc`), `clients.py` (Verwaltung › Apps, nur
+  REST), `logout.py` (Worker-Faden `oidc`). Eine App erfährt nur, wer da ist; `cfa_`-Token gelten allein an `userinfo`. Neue
+  Zugänge zur API gehören nicht hierher.
+- Was hinausgeht, entscheidet allein `cf_oidc_claims`: vom Admin eingeschaltet **und** im Hinweis gesehen
+  (`oidc_subject.seen_claims`). Eine neue Angabe braucht: `CLAIMS`, die Funktion, `APP_CLAIMS` (core), Texte in `apps.claim` und
+  `oidc_page.notice`. Private Gruppen und geteilte Adressen nie. `member_email.confirmed_at` setzt nur `cf_confirm_email`.
+- Fehler an Client oder Rückleitung zeigt eine eigene Seite, weitergeleitet wird nur an eine zeichengleich eingetragene Adresse.
+- Wer den Zugang verliert: Trigger tragen in `oidc_recheck` ein, der Worker prüft den **Stand** und meldet ab. Was Zugang
+  gewährt oder nimmt und neu dazukommt, braucht dort einen Trigger. Der Worker arbeitet auch bei ausgeschaltetem Modul.
+- Schlüssel: `oidc-rsa-*.pem` legt nur die API an. Das Beispiel in `docs/apps/beispiele/fastapi` läuft in E2E `63-apps`.
+
 ### Karten und PDF-Vorschau (Migration `0025`)
 
 - Kacheln sind optional wie S3: `deploy/maps.sh` füllt das Volume `maps-data` (PMTiles, `fonts/`, `sprites/v4`), Caddy

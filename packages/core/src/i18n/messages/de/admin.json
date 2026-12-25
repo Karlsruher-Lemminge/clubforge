@@ -186,6 +186,11 @@
         "label": "Videos",
         "help": "Kurze Videos im Chat. Der Vereinsserver wandelt sie um, das braucht viel Rechenzeit und Speicher (standardmäßig aus). Höchstdauer unter „Standardwerte“",
         "off": "Neue Videos sind nicht möglich. Vorhandene bleiben abspielbar."
+      },
+      "apps": {
+        "label": "Apps",
+        "help": "Mitglieder melden sich bei Apps des Vereins mit ihrem Vereinskonto an. Welche es gibt und wer sie nutzen darf, legst du unter Verwaltung › Apps fest",
+        "off": "Niemand kann sich mehr bei einer App anmelden. Wer dort schon angemeldet ist, bleibt es, bis die Sitzung der App endet."
       }
     },
     "unavailableVideo": "Auf diesem Server nicht verfügbar: Der Dienst zum Umwandeln von Videos läuft nicht. Die Technik kann ihn einrichten.",
@@ -563,7 +568,8 @@
       "access": "Freigaben",
       "personal": "Programme",
       "personal_key": "Keys für Programme",
-      "assistant": "Assistenten"
+      "assistant": "Assistenten",
+      "app": "Apps"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -661,7 +667,15 @@
       "assistant_connect": "Assistent verbunden",
       "assistant_disconnect": "Assistent getrennt",
       "assistant_end_unlisted": "Verbindungen nicht mehr zugelassener Assistenten beendet",
-      "assistant_reuse": "Token doppelt benutzt, Verbindung getrennt"
+      "assistant_reuse": "Token doppelt benutzt, Verbindung getrennt",
+      "app_create": "App angelegt",
+      "app_update": "App geändert",
+      "app_secret": "Geheimnis einer App erneuert",
+      "app_delete": "App gelöscht",
+      "app_role_create": "Rolle einer App angelegt",
+      "app_role_update": "Rolle einer App umbenannt",
+      "app_role_delete": "Rolle einer App gelöscht",
+      "app_code_reuse": "Anmeldecode einer App doppelt benutzt"
     },
     "field": {
       "name": "Name",
@@ -701,7 +715,19 @@
       "club_roles": "Vereinsrollen",
       "rudel_ids": "{groups}",
       "member_ids": "Personen",
-      "Wert": "Wert"
+      "Wert": "Wert",
+      "client_id": "Client-ID",
+      "icon": "Symbol",
+      "start_url": "Startadresse",
+      "redirect_uris": "Rückleitungen",
+      "post_logout_redirect_uris": "Rückleitungen nach dem Abmelden",
+      "backchannel_logout_uri": "Abmeldeadresse",
+      "require_pkce": "PKCE verlangt",
+      "claims": "Angaben an die App",
+      "unconfirmed_email": "auch unbestätigte Adressen",
+      "enabled": "eingeschaltet",
+      "key": "Schlüssel",
+      "label": "Bezeichnung"
     },
     "value": {
       "open": "offen",

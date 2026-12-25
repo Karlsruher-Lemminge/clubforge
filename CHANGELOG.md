@@ -7,6 +7,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ## [Unveröffentlicht]
 
 ### Neu
+- **Apps des Vereins mit clubforge-Anmeldung** (Modul, standardmäßig aus): Eigene Apps, etwa eine Kasse, überlassen die Anmeldung
+  clubforge (OpenID Connect). Vereins-Admins tragen sie unter Verwaltung › Apps ein, geben sie für alle, Rollen, Gruppen oder
+  einzelne Personen frei, legen Rollen in der App fest und bestimmen, was die App erfährt. Mitglieder finden sie unter
+  Ich › Apps und sehen beim ersten Öffnen, was hinausgeht. Wer austritt oder die Freigabe verliert, wird auch in der App
+  abgemeldet. Anleitung mit Beispielen: [docs/apps](docs/apps/README.md).
 - **Plugins benachrichtigen Personen und Rollen:** Ein Plugin kann einzelne Personen benachrichtigen, die ihm zugestimmt haben,
   und alle mit einer seiner Rollen, etwa „Neuer Beleg“ an die Kasse. Es steht immer als Absender davor. Aus einer Seite
   heraus geht das nur mit festem Text aus dem Plugin. Wer von einem Plugin nichts hören will,
