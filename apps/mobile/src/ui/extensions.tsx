@@ -209,14 +209,18 @@ export function ExtSections({ occurrenceId }: { occurrenceId: string }) {
   const fixed = usePluginEntries().cards.filter((c) => c.slot === 'event.section');
   if (!sections.length && !fixed.length) return null;
   return (
-    <Section testID="ext-sections">
-      {sections.map((b) => (
-        <Block key={b.id} b={b} testID={`ext-section-${b.id}`} />
-      ))}
+    <>
+      {sections.length ? (
+        <Section testID="ext-sections">
+          {sections.map((b) => (
+            <Block key={b.id} b={b} testID={`ext-section-${b.id}`} />
+          ))}
+        </Section>
+      ) : null}
       {fixed.map((c) => (
         <FixedSection key={`${c.slug}-${c.block}`} c={c} occurrenceId={occurrenceId} />
       ))}
-    </Section>
+    </>
   );
 }
 
@@ -227,7 +231,11 @@ function FixedSection({ c, occurrenceId }: { c: PluginCard; occurrenceId: string
   const { data } = useQuery<{ approved: number }>(Q_PLUGIN_OWNER, ['occurrence', occurrenceId, c.groupIds && JSON.stringify(c.groupIds), me, 0, 0]);
   if (!data[0]?.approved) return null;
   const b = fixedCard(c, locale, occurrenceId);
-  return <Block b={b} testID={`ext-section-${b.id}`} />;
+  return (
+    <Section>
+      <Block b={b} testID={`ext-section-${b.id}`} />
+    </Section>
+  );
 }
 
 /** Hat der Verein Karten oder Menüeinträge aus Integrationen oder Plugins? */

@@ -46,8 +46,9 @@ SENT = {
     ("POST", "records/{collection}"): {"json": {"owner": {"type": "club"}, "data": {"text": "a"}}},
     ("PUT", "records/{collection}/{id_}"): {"json": {"data": {"text": "a"}}},
 }
-# Kennt keine Person, nur den Zugang: test_oeffentliche_seite_kennt_keine_person
-WITHOUT_PERSON = {("GET", "public")}
+# Kennt keine Person, nur den Zugang (test_oeffentliche_seite_kennt_keine_person) bzw. nur den Einmal-Code
+# (test_einmal_code_nach_entzug)
+WITHOUT_PERSON = {("GET", "public"), ("POST", "session")}
 
 
 def code(r) -> tuple[int, str]:
@@ -148,6 +149,15 @@ def test_laufende_plugin_sitzung_endet(client, owner, slug, plugin, as_api):  # 
     assert ask(client, raw, "GET", slug, "consent").status_code == 200
     restrict(owner, plugin[0], MIA)
     assert code(ask(client, raw, "GET", slug, "consent")) == (401, "invalid_session")
+
+
+def test_einmal_code_nach_entzug(client, owner, slug, plugin):  # noqa: F811
+    """Zwischen Tippen in der App und dem Öffnen im Browser entzogen"""
+    url = ok(ask(client, OLE, "POST", slug, "open", json={"page": "start"}))["url"]
+    restrict(owner, plugin[0], MIA)
+    r = client.post(f"/api/v1/plugins/{slug}/session", json={"code": url.partition("#")[2]})
+    assert code(r) == (404, "plugin_not_found")
+    assert one(owner, "SELECT count(*) FROM plugin_session WHERE plugin_id = :p", p=plugin[0])[0] == 0
 
 
 # ---------------------------------------------------------------- Commands, auch aus der Offline-Warteschlange

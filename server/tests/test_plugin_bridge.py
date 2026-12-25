@@ -444,6 +444,8 @@ def test_code_eines_anderen_plugins(owner, client, api, slug):  # noqa: F811
 
 def test_rechte_zaehlen_beim_einloesen(owner, client, api, slug):  # noqa: F811
     """Zwischen Tippen und Einlösen kann sich alles ändern: Rolle weg, abgemeldet, abgeschaltet, gesperrt."""
+    from clubforge.db import tx
+
     pid, _ = insert(owner, example("auslagen", slug), [], roles=(("kasse", None, MIA),))
     value = handoff(api, page="pruefen")
     with owner.begin() as c:
@@ -455,12 +457,17 @@ def test_rechte_zaehlen_beim_einloesen(owner, client, api, slug):  # noqa: F811
     client.post("/api/v1/auth/logout", headers={"Cookie": f"{auth.SESSION_COOKIE}={raw}", "X-CF-CSRF": "1"})
     assert code(redeem(client, slug, value)) == (410, "code_expired")
 
+    # Mit offener App-Sitzung räumt die Sperre den Code gleich ab, ohne (App-Token) lehnt das Einlösen ab
     value = handoff(api)
-    with owner.begin() as c:
-        c.execute(text("UPDATE member SET app_blocked_at = now() WHERE id = :m"), {"m": MIA})
     try:
-        # Hier nur die Spalte: Die Sperre selbst (`cf_set_app_access`) räumt den Code schon ab
-        assert code(redeem(client, slug, value)) == (404, "plugin_not_found")
+        for want in ((404, "plugin_not_found"), (410, "code_expired")):
+            with tx(ADA) as c:
+                assert c.execute(text("SELECT cf_set_app_access(:m, true, 'Probe')"), {"m": MIA}).scalar()
+            assert code(redeem(client, slug, value)) == want
+            with tx(ADA) as c:
+                c.execute(text("SELECT cf_set_app_access(:m, false, NULL)"), {"m": MIA})
+            auth.create_session(MIA, "web")
+            value = handoff(api)
     finally:
         with owner.begin() as c:
             c.execute(text("UPDATE member SET app_blocked_at = NULL WHERE id = :m"), {"m": MIA})
