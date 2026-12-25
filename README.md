@@ -229,7 +229,8 @@ Der Testverein nutzt die neutralen Grundbegriffe (Gruppe, Abteilung, Mitglied, T
 
 ## Mitmachen
 
-Issues und Pull Requests sind willkommen. Regeln für Mitwirkende und Coding-Agenten (Docker-only, Commands,
+Issues und Pull Requests sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md); Sicherheitslücken bitte vertraulich
+melden ([SECURITY.md](SECURITY.md)). Regeln für Mitwirkende und Coding-Agenten (Docker-only, Commands,
 Rechte-Dreiklang, Tests) stehen in [AGENTS.md](AGENTS.md). Testdaten sind immer fiktiv (`example.org`).
 
 ## Continuous Integration
@@ -242,4 +243,6 @@ Laufzeiten und die Prüfung des Contract-Tests stehen in [docs/ci.md](docs/ci.md
 ## Lizenz
 
 [GNU Affero General Public License v3.0 oder später](https://www.gnu.org/licenses/agpl-3.0.html)
-(SPDX: `AGPL-3.0-or-later`).
+(SPDX: `AGPL-3.0-or-later`). Ausgenommen sind das Plugin-SDK (`packages/plugin-sdk`, `docs/plugins/sdk`) und die Vorlagen
+(`plugins/vorlagen`): Sie stehen unter MIT, damit Plugins jede Lizenz tragen dürfen. Fremde Bestandteile nennt
+[THIRD-PARTY.md](THIRD-PARTY.md).
