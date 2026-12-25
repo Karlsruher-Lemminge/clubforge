@@ -33,3 +33,26 @@ test('Zusage: wird gesendet, dann bestätigt; bleibt nach Reload und auf frische
   await fresh.ctx.close();
   await ctx.close();
 });
+
+test('Die Antwort bleibt am unteren Rand stehen, im Querformat scrollt sie mit', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  const id = await fixtureId(page, 'Vereinsabend');
+  await openOccurrence(page, id);
+  await expect(page.getByTestId('rsvp-going')).toBeInViewport({ ratio: 1 });
+  const spot = async () => (await page.getByTestId('occ-answer').boundingBox())!;
+  const before = await spot();
+  await page.getByTestId('event-notify').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('rsvp-declined')).toBeInViewport({ ratio: 1 });
+  expect(await spot()).toEqual(before);
+  // Nichts liegt hinter der Leiste: Der letzte Abschnitt endet darüber
+  const last = (await page.getByTestId('event-notify').boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(before.y);
+
+  // Quer: im Inhalt, also vor dem Treffpunkt und mit ihm weg, wenn man nach unten scrollt
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByTestId('event-notify').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('occ-answer')).not.toBeInViewport();
+  await page.getByTestId('rsvp-going').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('rsvp-going')).toBeInViewport({ ratio: 1 });
+  await ctx.close();
+});

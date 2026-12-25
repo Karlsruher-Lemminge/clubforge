@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { answer, fixtureId, openApp, openOccurrence, viaClub } from './helpers';
+import { answer, fixtureId, openApp, openOccurrence, unfold, viaClub } from './helpers';
 
 test('Wartung: Admin kündigt an, Mitglied sieht den Hinweis; Fenster jetzt → „Wartungsarbeiten im Gange“', async ({ browser }) => {
   const a = await openApp(browser, 'ada');
@@ -60,6 +60,7 @@ test('Gäste: Mia bringt einen Gast mit, er zählt zum Limit und steht bei Ole i
 
   // Ole sieht den Gast als „Gast von Mia“ (F-RSVP-04 AK2) und die Belegung mit Gast
   await openOccurrence(b.page, id);
+  await unfold(b.page, 'occ-people');
   await expect(b.page.getByTestId('guests')).toContainText('Gast von Mia', { timeout: 60_000 });
   await expect(b.page.getByTestId('capacity')).toContainText('2 von 3 dabei');
 
