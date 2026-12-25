@@ -151,5 +151,11 @@ legt den PowerSync-Speicher neu an und startet alles. Alles seit dem Backup Gesc
    führt `deploy/check.sh` aus. Das Zertifikat holt der neue Server selbst, sobald der DNS stimmt.
 4. Ist die Version neuer als das Backup, aktualisiert der Start die Datenbank selbst (Dienst `migrate`).
 5. Geräte synchronisieren sich neu, sobald PowerSync den Speicher aufgebaut hat (je nach Datenmenge Minuten);
-   `deploy/check.sh --wait 600` wartet darauf und meldet bis dahin einen Fehler. Geräte, die zwischen
-   Backup und Ausfall Änderungen gemacht haben, können diese nicht mehr hochladen, wenn der Server sie nicht kennt.
+   `deploy/check.sh --wait 600` wartet darauf und meldet bis dahin einen Fehler.
+   Was Geräte nach dem Backup schon gesendet hatten, fehlt auf dem Server und verschwindet beim Abgleich auch vom Gerät.
+   Noch nicht Gesendetes bleibt in der Warteschlange und geht danach raus; bezieht es sich auf etwas, das der Server nicht
+   mehr kennt, lehnt er es ab.
+   War das Gerät beim Einspielen noch nicht fertig mit dem Abgleich seiner letzten Änderung, zeigt es zunächst den alten Stand,
+   auch wenn „aktuell“ dasteht. Die App löst das selbst: beim nächsten Öffnen oder, wenn sie offen bleibt, etwa ein bis
+   zwei Minuten nach dem Verbinden. App-Versionen ohne diese Korrektur (bis 0.8.1) zeigen den alten Stand, bis die Person
+   selbst etwas schreibt oder die App aktualisiert.

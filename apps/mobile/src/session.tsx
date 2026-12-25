@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, settleAnswers, unsentCount } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, renewConfirmation, settleAnswers, unsentCount, watchConfirmation } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -98,6 +98,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
   const [unsent, setUnsent] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const confirmedRef = useRef(false);
+  const unwatchRef = useRef<() => void>(() => undefined);
   const checking = useRef(false);
   const leaving = useRef(false);
   const alive = useRef(true);
@@ -122,6 +123,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     const mine = confirmedRef.current;
     dbRef.current = null;
     confirmedRef.current = false;
+    unwatchRef.current();
     if (!db || !file) return Promise.resolve();
     // Synchron eintragen: ein sofort folgendes Öffnen derselben Datei sieht den Eintrag
     const done = (async () => {
@@ -222,7 +224,17 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     if (!db || !me || confirmedRef.current) return;
     confirmedRef.current = true;
     // Commands sofort senden (Standard bündelt 1 s): Zusagen sollen bei anderen in < 1 s erscheinen
-    db.connect(new ClubforgeConnector(auth, me, () => switchRef.current()), { crudUploadThrottleMs: 0 });
+    const connector = new ClubforgeConnector(auth, me, () => switchRef.current());
+    // `connect` ersetzt eine bestehende Verbindung, auch die gemeinsame mehrerer Tabs; `disconnect` träfe auch die anderen
+    const connect = async () => {
+      await renewConfirmation(db);
+      if (dbRef.current === db) await db.connect(connector, { crudUploadThrottleMs: 0 });
+    };
+    void connect();
+    unwatchRef.current = watchConfirmation(db, () => {
+      diag.log('sync.renewed');
+      void connect();
+    });
     setConfirmed(true);
   }, [auth]);
 

@@ -68,6 +68,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Behoben
 - `deploy/check.sh` meldete nach dem Einspielen eines Backups „in Ordnung“, während der Sync-Dienst seinen Speicher noch
   aufbaute und Geräte nicht abgleichen konnten. Jetzt ist das ein Fehler, und mit `--wait` wartet die Prüfung darauf.
+- **Nach dem Einspielen eines Backups** blieben einzelne Geräte auf dem alten Stand und zeigten trotzdem „aktuell“, bis die Person
+  selbst etwas schrieb. Die App gleicht jetzt beim Öffnen wieder ab, eine offene nach ein bis zwei Minuten. Noch nicht Gesendetes
+  bleibt dabei erhalten.
 - Ändert ein Vereins-Admin die Einstellungen eines Plugins, nennt der Webhook `PluginSettingsChanged` jetzt das Plugin (`slug`).
 - **Chat:** Bilder und Dateien an Nachrichten, die älter als 90 Tage sind, erscheinen wieder, wenn man ältere lädt.
 

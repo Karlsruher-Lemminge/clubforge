@@ -42,6 +42,7 @@ export * from './search';
 export * from './search-filters';
 export * from './split';
 export * from './store';
+export * from './sync-confirm';
 export * from './terms';
 export * from './text-format';
 export * from './theme';

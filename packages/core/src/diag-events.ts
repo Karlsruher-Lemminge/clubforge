@@ -205,6 +205,7 @@ export const EVENTS = {
   'sync.disconnected': e(),
   'sync.download_error': e('error'),
   'sync.first_done': e(),
+  'sync.renewed': e(),
   'sync.upload_error': e('error'),
   'verbose.on': e(),
 } satisfies Record<string, EventDef>;
