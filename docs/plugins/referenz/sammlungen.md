@@ -89,7 +89,7 @@ Termin gelöscht oder eine Person anonymisiert, verschwinden die Datensätze dar
 
 - **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
 - **Doppeltes verhindern:** clubforge kennt keine eindeutigen Felder. „Eine Antwort je Person“ muss die Seite selbst einhalten: erst mit `mine: true` lesen, dann ändern statt anlegen.
-- **Plätze begrenzen:** Eine Obergrenze wie „höchstens 20 Anmeldungen“ gibt es nicht. Zwei Personen können gleichzeitig den letzten Platz nehmen.
+- **Plätze begrenzen:** Eine Obergrenze wie „höchstens 20 Anmeldungen“ gibt es nicht. Zwei Personen können gleichzeitig den letzten Platz nehmen. Wie du damit umgehst: [Buchen mit Belegung](../rezepte/buchen-mit-belegung.md).
 - **Zählen und rechnen:** Summen, Filter nach Feldern und Sortierung macht die Seite, nachdem sie alle Seiten der Liste gelesen hat. Sie zählt dabei nur, was die Person lesen darf.
 
 `version` schützt nur davor, eine fremde Änderung am selben Datensatz zu überschreiben. Muss eine Regel sicher gelten, braucht es einen [Dienst](dienst.md), der als Einziger schreibt.

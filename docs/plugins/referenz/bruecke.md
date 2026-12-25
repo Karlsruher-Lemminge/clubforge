@@ -39,7 +39,7 @@ python3 scripts/plugin.py serve mein-plugin
 
 Darunter steht jeder Aufruf mit seinem Ergebnis. Bei `invalid_record` nennt die Liste auch das Feld. Änderungen an Dateien und Manifest wirken nach dem Neuladen.
 
-**Endgültig zählt nur der Testverein.** Kopfzeilen, Rahmen und Schemaprüfung sind dieselben wie im Server, Rechte und Dialoge sind nachgebaut. Das fehlt oder ist anders:
+**Endgültig zählt nur der Testverein.** Kopfzeilen, Rahmen, Schemaprüfung und die Rechte an Datensätzen gleicht clubforge mit dem Server ab. Personen, Termine und Dialoge sind nachgebaut. Das fehlt oder ist anders:
 
 | Im Nachbau | In clubforge |
 |---|---|
