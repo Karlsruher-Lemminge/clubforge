@@ -9,7 +9,7 @@ Was für alle Schnittstellen gilt, und wo sie sich unterscheiden. Vorausgesetzt 
 - **Persönliche API:** Lesen ist `GET` mit den Eingaben in der Adresse, Ändern ist `POST` mit JSON. Unbekannte Eingaben lehnt
   der Server ab, damit ein Tippfehler nicht unbemerkt bleibt.
 - **Integrations-API:** `GET`, `PUT`, `POST` und `DELETE` wie bei jedem Endpunkt beschrieben.
-- Eine Anfrage darf höchstens 1 MB groß sein.
+- Eine Anfrage darf höchstens 5 MB groß sein, an `/mcp` höchstens 1 MB.
 - **Sprache:** Mit `Accept-Language: en` kommen die Texte in `detail` auf Englisch, sonst auf Deutsch. Codes und Feldnamen sind
   immer gleich.
 - Aus dem Browser einer anderen Webseite gehen diese Anfragen nicht. Rufe die Schnittstellen von einem Programm oder Server

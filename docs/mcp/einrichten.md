@@ -13,12 +13,13 @@ Für Mitglieder. Danach kannst du deinen Assistenten nach Terminen und Neuigkeit
 
 ## Claude im Web, auf dem Rechner und auf dem Handy
 
-Du richtest die Verbindung einmal ein, dann ist sie in allen Claude-Apps mit demselben Konto da. Nimm zum Einrichten den Browser. Die
+Der Connector gehört zu deinem Claude-Konto. Richte ihn im Browser ein. Die
 Schritte stammen aus der [Anleitung von Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 (Stand Dezember 2026); die Bezeichnungen können sich ändern.
 
-1. Öffne in Claude die Einstellungen für **Connectors** und wähle **Add**, dann **Add custom connector**.
-2. Trage die Adresse `https://verein.example.org/mcp` ein. Fragt Claude nach der Art der Anmeldung, nimm **OAuth**.
+1. Öffne in Claude die [Seite der Connectors](https://claude.ai/customize/connectors) und wähle **+ Add**, dann **Add custom connector**.
+2. Trage die Adresse `https://verein.example.org/mcp` ein und wähle **Continue**. Unter **Sign-in method** nimm
+   **OAuth**, dann **Add**.
 3. Claude öffnet clubforge. Melde dich an wie immer. Ist deine letzte Anmeldung älter als 10 Minuten, fragt clubforge noch einmal.
 4. clubforge zeigt, **wer** zugreifen will und **wohin** es zurückgeht. Prüfe beides.
 5. Wähle, was der Assistent darf. Vorausgewählt ist nur **Lesen**. Drücke **Erlauben**.
@@ -61,15 +62,8 @@ nichts verloren. Dort geht eine Variable:
 
 ### Über die Anmeldeseite
 
-Claude Code läuft auf deinem Gerät. Dafür müssen Vereins-Admins zwei Dinge erlauben: den Server, unter dem sich das Programm ausweist, und
-**Programme auf dem eigenen Gerät zulassen**. Dann:
-
-```bash
-claude mcp add --transport http verein https://verein.example.org/mcp
-```
-
-Starte Claude Code, gib `/mcp` ein und wähle den Server zum Anmelden. Fehlt eine Erlaubnis, sagt das die Seite, die sich öffnet; nimm
-dann einen Key.
+Dieser Weg ist mit Claude Code noch nicht erprobt; nimm einen Key. Voraussetzung wäre, dass Vereins-Admins **Programme auf dem eigenen
+Gerät zulassen** und den Server eintragen, unter dem sich das Programm ausweist. Fehlt eines davon, sagt es die Seite, die sich öffnet.
 
 ## Andere Assistenten
 

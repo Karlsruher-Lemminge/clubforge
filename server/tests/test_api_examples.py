@@ -80,7 +80,8 @@ def rec():
 def shape(value):
     """Nur Felder und Arten; `null` und leere Listen sagen nichts, Listen zählen als ihre Einträge zusammen"""
     if isinstance(value, dict):
-        return {k: shape(v) for k, v in value.items()}
+        # `fields`: Was Personen im Profil freigeben, ist kein festes Schema
+        return {k: None if k == "fields" else shape(v) for k, v in value.items()}
     if isinstance(value, list):
         out: object = None
         for x in value:

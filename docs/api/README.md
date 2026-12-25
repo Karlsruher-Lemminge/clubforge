@@ -33,11 +33,11 @@ Programme** für persönliche API und MCP, **Integrationen** für Dienstkonten u
 | Weg | Adresse | Maschinenlesbare Beschreibung |
 |---|---|---|
 | Persönliche API | `/api/v1/personal/<Funktion>` | `/api/openapi.json`, dort alles unter `/api/v1/personal/` |
-| Integrations-API | `/api/v1/integration/…` | `/api/v1/integration/openapi.json`, lesbar unter `/api/v1/integration/docs` |
+| Integrations-API | `/api/v1/integration/…` | `/api/v1/integration/openapi.json` |
 | MCP | `/mcp` | `tools/list` am Server selbst |
 | Anmeldung von Assistenten | `/api/v1/oauth/…` | `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server` |
 
-Die OpenAPI-Beschreibungen brauchen keinen Zugang. Die der Integrations-API gibt es auch, wenn das Modul aus ist, die
+Die OpenAPI-Beschreibungen brauchen keinen Zugang. Lade sie herunter und öffne sie in einem Programm, das OpenAPI kennt. Die der Integrations-API gibt es auch, wenn das Modul aus ist, die
 Aufrufe selbst dann nicht.
 
 ## Nicht für dich gedacht: die interne API

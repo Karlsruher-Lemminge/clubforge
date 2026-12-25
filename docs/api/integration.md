@@ -17,13 +17,16 @@ export CLUBFORGE_TOKEN=cfi_…
 curl -H "Authorization: Bearer $CLUBFORGE_TOKEN" https://verein.example.org/api/v1/integration/me
 ```
 
+Schaltet der Verein das Modul wieder aus, antwortet die API mit `404`, Webhooks gehen nicht mehr hinaus, und die App blendet Karten,
+Abschnitte und Menüeinträge aus. Konten und Daten bleiben gespeichert.
+
 Rechte, die Beschränkung auf eine Gruppe und was mit privaten Gruppen ist, steht unter
 [Dienstkonto und Token](anmeldung.md#dienstkonto-und-token).
 
 ## Alle Endpunkte
 
 Basis ist `https://verein.example.org/api/v1/integration`. Die Beschreibung als OpenAPI liegt unter
-`/api/v1/integration/openapi.json`, lesbar unter `/api/v1/integration/docs`.
+`/api/v1/integration/openapi.json`.
 
 <!-- erzeugt: endpunkte -->
 
@@ -271,8 +274,8 @@ Antwort `403`:
 
 <!-- Ende erzeugt -->
 
-`fields` enthält nur Profilfelder, die die Person für alle Mitglieder freigegeben hat. E-Mail-Adressen aus der Mitgliederliste des
-Vereins stehen dort nie. Wer für die App gesperrt oder ausgetreten ist, fehlt.
+`fields` enthält nur Profilfelder, die die Person für alle Mitglieder freigegeben hat. Dazu kann wie im
+Beispiel eine Kontaktadresse gehören. Die Adresse, mit der sich jemand anmeldet, steht dort nie. Wer für die App gesperrt oder ausgetreten ist, fehlt.
 
 ## Erweiterungsdaten
 

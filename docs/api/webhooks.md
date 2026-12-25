@@ -13,8 +13,7 @@ deines Dienstkontos.
 3. Das **Geheimnis** (`whsec_…`) erscheint einmal. Damit prüft dein Empfänger die Signatur.
 
 Dein Empfänger braucht eine Adresse, die aus dem Internet erreichbar ist: `https` auf Port 443, ohne Zugangsdaten in der Adresse.
-Ziele im eigenen Netz sind gesperrt (`localhost`, private Adressen, Namen ohne Punkt, `.local`, `.internal`). clubforge löst den Namen
-bei jeder Zustellung neu auf, prüft das Ergebnis und verbindet sich genau dorthin.
+Ziele im eigenen Netz sind [gesperrt](#erlaubte-adressen).
 
 ## So kommt eine Meldung an
 
@@ -219,6 +218,20 @@ curl -sS https://werkzeug.example.org/clubforge -H 'Content-Type: application/js
 | Fehlversuche in Folge | 20 | Abo wird abgeschaltet |
 
 <!-- Ende erzeugt -->
+
+## Erlaubte Adressen
+
+Nur `https` auf Port 443. Gesperrt sind
+
+- `localhost`, Namen ohne Punkt, `.local` und `.internal`,
+- private, Loopback-, Link-local-, CGNAT- und Multicast-Adressen, auch als IPv4 in IPv6,
+- `64:ff9b:1::/48`, 6to4 (`2002::/16`) und Teredo (`2001::/32`). Bei NAT64 (`64:ff9b::/96`) zählt die eingebettete IPv4.
+
+clubforge löst den Namen bei jeder Zustellung selbst auf, prüft alle Adressen und verbindet sich mit einer geprüften. Proxy-Variablen der
+Umgebung beachtet es dabei nicht.
+
+**Für Tests** mit einem eigenen Empfänger erlaubt `CF_WEBHOOK_EXTRA_HOSTS` (`host:port`, durch Komma getrennt) weitere Ziele, auch ohne `https`.
+**Setze das nie im Vereinsbetrieb:** Es hebelt den Schutz interner Ziele aus.
 
 ## Doppelte und Reihenfolge
 

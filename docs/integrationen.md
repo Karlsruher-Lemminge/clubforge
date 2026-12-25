@@ -132,3 +132,13 @@ geschickt hat (Formular, Knopf), und nur solange sie das Plugin nutzen darf; son
 
 Sie gehen auch hinaus, wenn das Plugin, sein Abo oder das Modul abgeschaltet ist, und zu Personen nur, wenn das Plugin
 sie kennt. Ein Plugin mit `identity: none` bekommt nie eine Kennung.
+
+- `MemberAnonymized` und `ConsentRevoked` an Plugins versucht clubforge **sieben Tage** lang. Diese Versuche schalten das
+  Abo nicht ab; kommt der Hinweis nie an, zeigt es die Verwaltung beim Plugin.
+
+## Endpunkte nur für Dienste von Plugins
+
+| Methode und Pfad | Recht | Zweck |
+|---|---|---|
+| `GET /groups` | `groups:read` | Namen und IDs der nicht privaten, nicht archivierten Gruppen |
+| `GET /plugin` | – (nur das Konto eines Plugins) | Eigene Fassung, Rechte, Rollen, Einstellungen, freigegebene Gruppen (`groups`: `null` = nicht beschränkt, `[]` = nirgends), Ablauf des Tokens. `persons` je Rolle nennt nur, wer zugestimmt hat; `unnamed` sagt, wie viele fehlen (`null`: 1 bis 4) |
