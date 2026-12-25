@@ -6,6 +6,26 @@ import { count, createEvent, EMAIL, gotoSettings, stamp } from './notify-helpers
 test.describe.configure({ timeout: 240_000 });
 test.use({ actionTimeout: 30_000 });
 
+test('Profil: Zeilen stehen beim ersten Erscheinen an ihrem Platz', async ({ browser }) => {
+  // Rutscht eine Zeile zwischen Drücken und Loslassen weg, geht der Tipp verloren. Der Beobachter sieht jeden Zwischenstand.
+  const { ctx, page } = await openApp(browser, 'ole');
+  await page.evaluate(() => {
+    const w = window as unknown as { rowTops: number[] };
+    w.rowTops = [];
+    new MutationObserver(() => {
+      const row = document.querySelector('[data-testid="profile-notifications-open"]');
+      const top = row && Math.round(row.getBoundingClientRect().top);
+      if (top != null && w.rowTops.at(-1) !== top) w.rowTops.push(top);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  await page.getByTestId('nav-profil').click();
+  await expect(page.getByTestId('profile-my-rudel')).toBeVisible();
+  await expect(page.getByTestId('profile-notifications-open')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as { rowTops: number[] }).rowTops)).toHaveLength(1);
+  await ctx.close();
+});
+
 test('Einstellungen: Ole stellt die Glocke für „Neuer Termin“ ab, Mia bekommt den Eintrag, Ole nicht (F-NOT-02 AK1)', async ({ browser }) => {
   const ole = await openApp(browser, 'ole');
   const mia = await openApp(browser, 'mia');

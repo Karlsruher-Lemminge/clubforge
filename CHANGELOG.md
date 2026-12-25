@@ -72,6 +72,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   hinterlegt) und kein anderer nutzbarer Weg bleibt.
 
 ### Behoben
+- **Ich:** Ein schneller Tipp direkt nach dem Öffnen konnte verloren gehen, weil die eigenen Gruppen erst danach erschienen und
+  die Zeilen nach unten schoben. Die Seite erscheint jetzt erst, wenn Gruppen und Menü geladen sind.
 - **Kalender-Abo:** Ganztägige Termine stehen im abonnierten Kalender als ganze Tage, bisher als Termin mit Uhrzeit.
 - `deploy/check.sh` meldete nach dem Einspielen eines Backups „in Ordnung“, während der Sync-Dienst seinen Speicher noch
   aufbaute und Geräte nicht abgleichen konnten. Jetzt ist das ein Fehler, und mit `--wait` wartet die Prüfung darauf.

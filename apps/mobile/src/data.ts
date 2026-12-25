@@ -646,7 +646,7 @@ export function useProfile(id: string) {
     () => mergeFields(row?.fields, rudelFields.data.map((r) => r.fields)),
     [row?.fields, rudelFields.data],
   );
-  return { row, isLoading: head.isLoading, fields, rudel: rudel.data };
+  return { row, isLoading: head.isLoading || rudelFields.isLoading || rudel.isLoading, fields, rudel: rudel.data };
 }
 
 export function useMyProfileFields() {

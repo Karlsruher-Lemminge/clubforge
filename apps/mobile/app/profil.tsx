@@ -2,7 +2,7 @@
  * Profil: eigenes Konto, Einstellungen, Hilfe, Kalender-Abo (SPEC.md F-CAL-01) und Verein. Aufbau nach dem
  * Entwurf „Startblock“; das Abo braucht eine Verbindung.
  */
-import { fmtTerms } from '@clubforge/core';
+import { fmtTerms, Q_EXT_MENU } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
@@ -38,7 +38,7 @@ import {
   Shield,
   Smartphone,
 } from '../src/ui/icons';
-import { Avatar, Button, Screen, ScreenHeader, Text } from '../src/ui/kit';
+import { Avatar, Button, Loading, Screen, ScreenHeader, Text } from '../src/ui/kit';
 import { LanguageSwitch } from '../src/ui/language';
 import { ChoiceGrid, MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
 import { RADIUS, useTheme } from '../src/ui/theme';
@@ -54,24 +54,28 @@ interface IcalToken {
   scope: { mode: 'mine' | 'all' | 'rudel'; rudel_ids: string[] };
 }
 
+interface MemberRow {
+  display_name: string;
+  avatar_color: string | null;
+}
+
 /** Kopf des Profils: Avatar, Name, Abteilungen, eigene Gruppen und „Profil bearbeiten“ als Hauptaktion. */
-function MeCard() {
+function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<typeof useProfile> }) {
   const t = useTheme();
   const calm = useCalm();
   const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const me = useMe();
-  const { data } = useQuery<{ display_name: string; avatar_color: string | null }>('SELECT display_name, avatar_color FROM member WHERE id = ?', [me]);
-  const { row, rudel } = useProfile(me);
+  const { row, rudel } = profile;
   const mine = rudel.filter((r) => r.role);
   return (
     <Panel testID="profile-card" style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <Avatar id={me} name={data[0]?.display_name} color={data[0]?.avatar_color} size={64} />
+        <Avatar id={me} name={member?.display_name} color={member?.avatar_color} size={64} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text testID="profile-me-name" style={{ fontFamily: FAMILY.display, fontSize: 28, lineHeight: 32, color: t.text }}>
-            {data[0]?.display_name ?? ''}
+            {member?.display_name ?? ''}
           </Text>
           {row?.departments ? (
             <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{fmtTerms(tr('profile.edit.departments', { list: row.departments }), g, terms)}</Text>
@@ -243,6 +247,10 @@ function ClubBlock() {
 
 export default function Profile() {
   const { t: tr } = useI18n();
+  const me = useMe();
+  const member = useQuery<MemberRow>('SELECT display_name, avatar_color FROM member WHERE id = ?', [me]);
+  const profile = useProfile(me);
+  const menu = useQuery(Q_EXT_MENU, [me]);
   const { data: plugins } = useMyPlugins();
   const ical = useModule('ical');
   const integrations = useModule('integrations');
@@ -267,11 +275,21 @@ export default function Profile() {
       ? tr('profile.devices.app.listHint')
       : tr('profile.devices.app.openHint');
 
+  // Erst zeigen, wenn die lokalen Daten da sind: Kämen Gruppen oder Menü nach, rutschte eine Zeile zwischen Drücken und
+  // Loslassen unter dem Finger weg, und der Browser meldet dann keinen Klick auf ihr
+  if (member.isLoading || profile.isLoading || menu.isLoading)
+    return (
+      <Screen testID="profile">
+        <ScreenHeader title={tr('nav.me')} />
+        <Loading />
+      </Screen>
+    );
+
   return (
     <Screen testID="profile">
       <ScreenHeader title={tr('nav.me')} />
       <View style={{ maxWidth: 720, width: '100%', gap: 22 }}>
-        <MeCard />
+        <MeCard member={member.data[0]} profile={profile} />
 
         <MenuSection title={tr('profile.settingsSection')}>
           <View testID="profile-notifications">
