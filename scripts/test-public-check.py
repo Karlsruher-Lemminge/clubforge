@@ -107,6 +107,9 @@ class Export(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
             self.assertFalse((out / "docs" / "superpowers").exists())
             self.assertFalse((out / ".git").exists())
+            log = (out / "CHANGELOG.md").read_text()
+            self.assertNotRegex(log, r"/compare/|/releases/tag/")
+            self.assertRegex(log, r"(?m)^## \[\d+\.\d+\.\d+\] - ")
             self.assertEqual(self.export(out, CF_EXPORT_NO_WORDS="1").returncode, 2)  # nicht leer
 
     def test_verbotenes_wort_bricht_ab(self):

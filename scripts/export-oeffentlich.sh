@@ -25,6 +25,9 @@ case "$OUT/" in "$(cd "$ROOT" && pwd -P)/"*) fail "Der Zielordner muss außerhal
 SKIP=()
 for p in "${EXCLUDE[@]}"; do SKIP+=(":(exclude)$p"); done
 git -C "$ROOT" archive "$REF" -- . "${SKIP[@]}" | tar -x -C "$OUT"
+# Die Vergleichslinks zeigen auf Tags, die es ohne Historie nicht gibt; die Überschriften „## [x.y.z]“ bleiben
+sed -E '/^\[[^]]+\]: .*\/(compare|releases\/tag)\//d' "$OUT/CHANGELOG.md" >"$OUT/CHANGELOG.md.neu"
+mv "$OUT/CHANGELOG.md.neu" "$OUT/CHANGELOG.md"
 
 bad=0
 for p in "${EXCLUDE[@]}"; do
