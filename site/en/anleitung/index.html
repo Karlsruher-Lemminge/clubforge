@@ -133,7 +133,7 @@ less install.sh          <span class="c"># if you like: read it, it's a shell sc
 <p>The <code>.env</code> holds all of the server's secrets. It is part of every backup; never pass it on, never commit it.</p>
 
 <h2 id="hetzner">Or: Hetzner Cloud with OpenTofu</h2>
-<p>Instead of doing steps 2 to 4 by hand, an OpenTofu template creates everything at Hetzner in one go: server, firewall (22, 80, 443), fixed IPv4 and IPv6 addresses, and, if Zitadel is included, optionally the DNS records. The server installs itself on first boot, with the club brand and the first admin. Tried on a CAX11: about 2.5 minutes from <code>tofu apply</code> to a green check. On your own computer you need a terminal, an SSH key (<code>ssh-keygen -t ed25519</code>), <a href="https://opentofu.org/docs/intro/install/">OpenTofu</a>, and Docker to get the template out of the image.</p>
+<p>Instead of doing steps 2 to 4 by hand, an OpenTofu template creates everything at Hetzner in one go: server, firewall (22, 80, 443), fixed IPv4 and IPv6 addresses, and optionally the DNS records. The server installs itself on first boot, with the club brand and the first admin. Tried on a CAX11: about 2.5 minutes from <code>tofu apply</code> to a green check. On your own computer you need a terminal, an SSH key (<code>ssh-keygen -t ed25519</code>), <a href="https://opentofu.org/docs/intro/install/">OpenTofu</a>, and Docker to get the template out of the image.</p>
 <h3>Account, project, API token</h3>
 <ol>
 <li>Create an account at <a href="https://console.hetzner.cloud/">console.hetzner.cloud</a> and a <strong>separate project</strong> for clubforge. Object Storage for backup copies is best kept in a second project later.</li>
@@ -172,7 +172,7 @@ admin_last    = "Board"</pre>
 <pre>tofu init
 tofu apply -target=hcloud_primary_ip.v4
 tofu output ipv4</pre>
-<p>Point the A records at this IP as in <a href="#dns">step 2</a> and check them with <code>dig</code>. With Zitadel and a domain in Hetzner DNS in the same project, set <code>dns_zone</code> instead; the next step then creates the records itself. Without Zitadel, leave <code>dns_zone</code> empty.</p>
+<p>Point the A records at this IP as in <a href="#dns">step 2</a> and check them with <code>dig</code>. If the domain is in Hetzner DNS in the same project, set <code>dns_zone</code> instead; the next step then creates the records itself.</p>
 <h3>Create the server</h3>
 <pre>tofu plan                                 <span class="c"># read it carefully: server, firewall, IPs</span>
 tofu apply
