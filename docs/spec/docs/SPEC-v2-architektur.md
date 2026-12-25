@@ -63,7 +63,7 @@ Beides wäre bei 400 Nutzer:innen Overkill.
 - **Begründung**: PowerSync repliziert aus Postgres (logische Replikation). **Schreibzugriffe laufen weiter über unser eigenes Backend**, das bleibt Python/FastAPI. Es gibt Client-SDKs für Web und React Native/Expo und SQLite im Client mit Live-Queries.
 - **Zero** (Rocicorp) wurde verworfen, weil es Geschäftslogik in TypeScript-Mutatoren erwartet und damit schlechter zu einem Python-Backend passt.
 - **Electric SQL** wurde verworfen, weil es nur liest und Schreiben und Offline-Queue selbst gebaut werden müssten.
-- **Lizenz**: PowerSync Service unter FSL (wird nach 2 Jahren Apache 2.0), Client-SDKs unter Apache 2.0. Der Selbstbetrieb ist kostenlos.
+- **Lizenz**: PowerSync Service 1.27.2 unter FSL-1.1-ALv2 (wird nach 2 Jahren Apache 2.0; `main` steht seit 2026 unter Apache 2.0), Client-SDKs unter Apache 2.0. Der Selbstbetrieb ist kostenlos.
 
 ### 2.2 So funktioniert es
 
