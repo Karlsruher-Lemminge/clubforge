@@ -89,7 +89,6 @@ Während einer Wartung oder eines Neustarts antwortet der Webserver für alle We
 
 Lies Zeiten mit einer Bibliothek für ISO 8601, die beide Schreibweisen (`Z` und `+00:00`) kennt.
 
-- **Eine Ausnahme:** `confirm_until`, das Ende eines Bestätigungscodes, kommt auch in der persönlichen API in Weltzeit (`…Z`).
 - **Eingaben der persönlichen API** dürfen ohne Zeitzone kommen, dann gilt Europe/Berlin. Mit Abstand rechnet der Server um.
 - **`from` und `to` der Integrations-API** brauchen eine Zeitzone. Das `+` in einer Adresse musst du als `%2B` schreiben, sonst
   wird daraus ein Leerzeichen. Mit `Z` passiert das nicht.

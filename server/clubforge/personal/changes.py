@@ -22,6 +22,7 @@ from .. import commands
 from ..errors import Problem, say
 from ..ids import uuid7
 from ..integrations import token_hash
+from ..notify_model import TZ
 from ..outbox import Via
 from .principal import Personal, RateLimited
 
@@ -147,7 +148,7 @@ def propose(conn: Connection, p: Personal, name: str, data: BaseModel, build: Ca
                          VALUES (:i, :m, :c, :o, :h, :k, :e)"""),
                  {"i": key, "m": p.member_id, "c": p.credential_id, "o": name, "h": _same(name, data, cmd),
                   "k": token_hash(code), "e": until})
-    return Change(done=False, preview=shown, confirm=code, confirm_until=until)
+    return Change(done=False, preview=shown, confirm=code, confirm_until=until.astimezone(TZ))
 
 
 def confirmed(conn: Connection, p: Personal, name: str, data: BaseModel,

@@ -332,7 +332,7 @@
       "result": {
         "content": [
           {
-            "text": "{\"done\": false, \"preview\": {\"summary\": \"Sagt den Termin am 06.01.2027, 18:00 für 1 Person ab\", \"events\": 1, \"people\": 1, \"changes\": [], \"removes\": [], \"content\": {\"title\": \"Hügelläufe\", \"text\": null}}, \"confirm\": \"EmgrBTpOdrEN-1XE\", \"confirm_until\": \"2026-12-25T11:49:10.942564Z\", \"id\": null, \"event_id\": null}",
+            "text": "{\"done\": false, \"preview\": {\"summary\": \"Sagt den Termin am 06.01.2027, 18:00 für 1 Person ab\", \"events\": 1, \"people\": 1, \"changes\": [], \"removes\": [], \"content\": {\"title\": \"Hügelläufe\", \"text\": null}}, \"confirm\": \"EmgrBTpOdrEN-1XE\", \"confirm_until\": \"2026-12-25T12:49:10.942564+01:00\", \"id\": null, \"event_id\": null}",
             "type": "text"
           }
         ],
@@ -351,7 +351,7 @@
             }
           },
           "confirm": "EmgrBTpOdrEN-1XE",
-          "confirm_until": "2026-12-25T11:49:10.942564Z",
+          "confirm_until": "2026-12-25T12:49:10.942564+01:00",
           "id": null,
           "event_id": null
         }

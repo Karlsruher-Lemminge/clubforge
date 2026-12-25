@@ -44,6 +44,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Geändert
 - Vor dem Löschen einer Vereinsrolle steht im Dialog, welche Freigaben mit ihr entfallen.
+- **Zugriff für Programme und MCP:** `confirm_until` trägt wie alle anderen Zeiten den Abstand von Europe/Berlin.
 
 ### Sicherheit
 - **Anmeldewege:** Ein weiteres Konto verknüpfen geht nur noch mit einer Anmeldung, die höchstens 10 Minuten alt ist; die App

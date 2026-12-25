@@ -194,7 +194,9 @@ def test_the_code_fits_only_this_input_key_and_function(w):
 def test_the_code_expires_after_five_minutes(w, owner):
     _, (o,) = w.event()
     first = w.call("cancel_occurrence", id=o, reason="Halle zu")
-    left = datetime.fromisoformat(first["confirm_until"]) - datetime.now(UTC)
+    until = datetime.fromisoformat(first["confirm_until"])
+    assert until.utcoffset() == datetime.now(TZ).utcoffset()  # Europe/Berlin wie alle Zeiten hier, nicht Weltzeit
+    left = until - datetime.now(UTC)
     assert timedelta(minutes=4) < left <= timedelta(minutes=5)
     update(owner, "UPDATE personal_change SET expires_at = now() WHERE member_id = :m AND used_at IS NULL", m=w.paula)
     got = w.call("cancel_occurrence", 409, id=o, reason="Halle zu", confirm=first["confirm"])
