@@ -10,5 +10,7 @@ export default defineConfig({
   globalSetup: '../tests/global-setup.ts',
   reporter: [['list']],
   outputDir: '../reports/artifacts-screens',
-  use: { baseURL: process.env.CF_BASE_URL, ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', browserName: 'chromium' },
+  use: { baseURL: process.env.CF_BASE_URL, ignoreHTTPSErrors: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', browserName: 'chromium',
+    // Der SharedWorker von PowerSync beachtet ignoreHTTPSErrors nicht (wie playwright.config.ts)
+    launchOptions: { args: ['--ignore-certificate-errors'] } },
 });
