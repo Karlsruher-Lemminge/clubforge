@@ -222,17 +222,19 @@ test('der Service Worker der App lässt /plugins/ durch', async ({ page }) => {
   expect(JSON.parse(text ?? '{}')).toMatchObject({ modul: 'lib', bild: 'geladen' });
 });
 
-test('SDK und Host verbinden sich; ein zweites Dokument beendet die Brücke', async ({ page }) => {
-  await page.goto(`${APP}/bruecke`);
-  const frame = page.frameLocator('iframe');
-  await expect(frame.locator('#ergebnis')).toHaveText('{"seite":"start","abgelehnt":"missing_scope"}');
-  expect(await page.evaluate('window.aufrufe')).toEqual(['Hallo de']);
-  // Der Download davor zählt nicht als zweites Laden
-  expect(await page.evaluate('window.zu')).toBeNull();
-  await frame.locator('#weg').click();
-  await expect.poll(() => page.evaluate('window.zu')).toBe('second_document');
-  await expect(page.locator('iframe')).toHaveCount(0);
-});
+for (const seite of ['bruecke', 'einzeln']) {
+  test(`SDK (${seite}) und Host verbinden sich; ein zweites Dokument beendet die Brücke`, async ({ page }) => {
+    await page.goto(`${APP}/bruecke?seite=${seite}`);
+    const frame = page.frameLocator('iframe');
+    await expect(frame.locator('#ergebnis')).toHaveText('{"seite":"start","abgelehnt":"missing_scope"}');
+    expect(await page.evaluate('window.aufrufe')).toEqual(['Hallo de']);
+    // Der Download davor zählt nicht als zweites Laden
+    expect(await page.evaluate('window.zu')).toBeNull();
+    await frame.locator('#weg').click();
+    await expect.poll(() => page.evaluate('window.zu')).toBe('second_document');
+    await expect(page.locator('iframe')).toHaveCount(0);
+  });
+}
 
 /** Der Dialog der App in allen drei Browsern: In Firefox und WebKit teilt sich der Rahmen den Thread mit ihr */
 test.describe('Frage eines Plugins', () => {

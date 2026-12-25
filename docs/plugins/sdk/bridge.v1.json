@@ -1,0 +1,1574 @@
+{
+  "$comment": "Erzeugt aus packages/plugin-sdk und packages/plugin-host, nicht von Hand ändern",
+  "versions": [
+    1
+  ],
+  "methods": [
+    {
+      "name": "context.get",
+      "available": true,
+      "scope": null,
+      "anonymous": true,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1,
+                "pattern": "^[a-z][a-z0-9_-]*$"
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 0
+              }
+            },
+            "required": [
+              "id",
+              "version"
+            ]
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "theme": {
+            "type": "object",
+            "properties": {
+              "dark": {
+                "type": "boolean"
+              },
+              "colors": {
+                "type": "object",
+                "properties": {
+                  "bg": {
+                    "type": "string",
+                    "maxLength": 9,
+                    "minLength": 4,
+                    "pattern": "^#[0-9a-fA-F]{3,8}$"
+                  },
+                  "surface": {
+                    "type": "string",
+                    "maxLength": 9,
+                    "minLength": 4,
+                    "pattern": "^#[0-9a-fA-F]{3,8}$"
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 9,
+                    "minLength": 4,
+                    "pattern": "^#[0-9a-fA-F]{3,8}$"
+                  },
+                  "muted": {
+                    "type": "string",
+                    "maxLength": 9,
+                    "minLength": 4,
+                    "pattern": "^#[0-9a-fA-F]{3,8}$"
+                  },
+                  "border": {
+                    "type": "string",
+                    "maxLength": 9,
+                    "minLength": 4,
+                    "pattern": "^#[0-9a-fA-F]{3,8}$"
+                  },
+                  "primary": {
+                    "type": "string",
+                    "maxLength": 9,
+                    "minLength": 4,
+                    "pattern": "^#[0-9a-fA-F]{3,8}$"
+                  },
+                  "onPrimary": {
+                    "type": "string",
+                    "maxLength": 9,
+                    "minLength": 4,
+                    "pattern": "^#[0-9a-fA-F]{3,8}$"
+                  },
+                  "danger": {
+                    "type": "string",
+                    "maxLength": 9,
+                    "minLength": 4,
+                    "pattern": "^#[0-9a-fA-F]{3,8}$"
+                  }
+                },
+                "required": [
+                  "bg",
+                  "surface",
+                  "text",
+                  "muted",
+                  "border",
+                  "primary",
+                  "onPrimary",
+                  "danger"
+                ]
+              }
+            },
+            "required": [
+              "dark",
+              "colors"
+            ]
+          },
+          "page": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "slot": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "viewport": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              }
+            },
+            "required": [
+              "width",
+              "height"
+            ]
+          },
+          "subject": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "club",
+                  "rudel",
+                  "event",
+                  "occurrence",
+                  "member"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 36,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "settings": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "plugin",
+          "locale",
+          "theme"
+        ]
+      }
+    },
+    {
+      "name": "identity.token",
+      "available": true,
+      "scope": null,
+      "anonymous": false,
+      "interactive": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "expires_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ]
+      }
+    },
+    {
+      "name": "access.token",
+      "available": true,
+      "scope": null,
+      "anonymous": true,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "expires_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ]
+      }
+    },
+    {
+      "name": "records.list",
+      "available": true,
+      "scope": null,
+      "anonymous": false,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "club",
+                  "rudel",
+                  "event",
+                  "occurrence",
+                  "member"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 36,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "collection"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "collection": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                "owner": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "club",
+                        "rudel",
+                        "event",
+                        "occurrence",
+                        "member"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "maxLength": 36,
+                      "minLength": 36,
+                      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                },
+                "author": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                  "nullable": true
+                },
+                "mine": {
+                  "type": "boolean",
+                  "nullable": true
+                },
+                "data": {
+                  "type": "object"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "created_at": {
+                  "type": "string",
+                  "maxLength": 35,
+                  "minLength": 20,
+                  "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "maxLength": 35,
+                  "minLength": 20,
+                  "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+                }
+              },
+              "required": [
+                "id",
+                "collection",
+                "owner",
+                "author",
+                "mine",
+                "data",
+                "version",
+                "created_at",
+                "updated_at"
+              ]
+            },
+            "maxItems": 200
+          },
+          "next_cursor": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "records",
+          "next_cursor"
+        ]
+      }
+    },
+    {
+      "name": "records.get",
+      "available": true,
+      "scope": null,
+      "anonymous": false,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "collection",
+          "id"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "collection": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "club",
+                  "rudel",
+                  "event",
+                  "occurrence",
+                  "member"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 36,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                "nullable": true
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "nullable": true
+          },
+          "mine": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "data": {
+            "type": "object"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "created_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          },
+          "updated_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          }
+        },
+        "required": [
+          "id",
+          "collection",
+          "owner",
+          "author",
+          "mine",
+          "data",
+          "version",
+          "created_at",
+          "updated_at"
+        ]
+      }
+    },
+    {
+      "name": "records.put",
+      "available": true,
+      "scope": null,
+      "anonymous": false,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "club",
+                  "rudel",
+                  "event",
+                  "occurrence",
+                  "member"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 36,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                "nullable": true
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "data": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "collection",
+          "owner",
+          "data"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "collection": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "club",
+                  "rudel",
+                  "event",
+                  "occurrence",
+                  "member"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 36,
+                "minLength": 36,
+                "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                "nullable": true
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "nullable": true
+          },
+          "mine": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "data": {
+            "type": "object"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "created_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          },
+          "updated_at": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          }
+        },
+        "required": [
+          "id",
+          "collection",
+          "owner",
+          "author",
+          "mine",
+          "data",
+          "version",
+          "created_at",
+          "updated_at"
+        ]
+      }
+    },
+    {
+      "name": "records.delete",
+      "available": true,
+      "scope": null,
+      "anonymous": false,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "collection": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_-]*$"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "collection",
+          "id"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "events.list",
+      "available": true,
+      "scope": "events:read",
+      "anonymous": false,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "occurrences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "event_id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 0
+                },
+                "start_at": {
+                  "type": "string",
+                  "maxLength": 35,
+                  "minLength": 20,
+                  "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+                },
+                "end_at": {
+                  "type": "string",
+                  "maxLength": 35,
+                  "minLength": 20,
+                  "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+                },
+                "all_day": {
+                  "type": "boolean"
+                },
+                "location": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 0,
+                  "nullable": true
+                },
+                "cancelled_at": {
+                  "type": "string",
+                  "maxLength": 35,
+                  "minLength": 20,
+                  "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$",
+                  "nullable": true
+                },
+                "cancel_reason": {
+                  "type": "string",
+                  "maxLength": 1000,
+                  "minLength": 0,
+                  "nullable": true
+                },
+                "rudel_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 36,
+                    "minLength": 36,
+                    "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  },
+                  "maxItems": 100
+                },
+                "capacity": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "nullable": true
+                },
+                "going": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "maybe": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "waitlist": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                }
+              },
+              "required": [
+                "id",
+                "event_id",
+                "title",
+                "start_at",
+                "end_at",
+                "all_day",
+                "location",
+                "cancelled_at",
+                "cancel_reason",
+                "rudel_ids",
+                "capacity",
+                "going",
+                "maybe",
+                "waitlist"
+              ]
+            },
+            "maxItems": 1000
+          },
+          "next_cursor": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "occurrences",
+          "next_cursor"
+        ]
+      }
+    },
+    {
+      "name": "members.search",
+      "available": true,
+      "scope": "members:read",
+      "anonymous": false,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                  "nullable": true
+                },
+                "display_name": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 0
+                }
+              },
+              "required": [
+                "person",
+                "display_name"
+              ]
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "members"
+        ]
+      }
+    },
+    {
+      "name": "groups.list",
+      "available": true,
+      "scope": "groups:read",
+      "anonymous": false,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 0
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "maxItems": 1000
+          }
+        },
+        "required": [
+          "groups"
+        ]
+      }
+    },
+    {
+      "name": "stats.series",
+      "available": false,
+      "scope": "stats:read",
+      "anonymous": false,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "month",
+              "quarter",
+              "year"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "maxLength": 7,
+            "minLength": 4,
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$"
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 7,
+            "minLength": 4,
+            "pattern": "^\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$"
+          },
+          "rudel_id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "period",
+          "from",
+          "to"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000,
+            "nullable": true
+          },
+          "attendance": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "event_id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 0
+                },
+                "rudel_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 36,
+                    "minLength": 36,
+                    "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  },
+                  "maxItems": 100
+                },
+                "period": {
+                  "type": "string",
+                  "maxLength": 7,
+                  "minLength": 4,
+                  "pattern": "^\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$"
+                },
+                "occurrences": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "cancelled": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "going": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "nullable": true
+                },
+                "people": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "nullable": true
+                },
+                "declined_late": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "nullable": true
+                },
+                "attended": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "nullable": true
+                },
+                "occupancy": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "nullable": true
+                },
+                "decline_rate": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "nullable": true
+                },
+                "attendance_rate": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "nullable": true
+                },
+                "lead_going": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3650,
+                  "nullable": true
+                },
+                "lead_declined": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3650,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "event_id",
+                "title",
+                "rudel_ids",
+                "period",
+                "occurrences",
+                "cancelled",
+                "going",
+                "people",
+                "declined_late",
+                "attended",
+                "occupancy",
+                "decline_rate",
+                "attendance_rate",
+                "lead_going",
+                "lead_declined"
+              ]
+            },
+            "maxItems": 5000
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "period": {
+                  "type": "string",
+                  "maxLength": 7,
+                  "minLength": 4,
+                  "pattern": "^\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$"
+                },
+                "occurrences": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "cancelled": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "going": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "nullable": true
+                },
+                "people": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "nullable": true
+                },
+                "declined_late": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "nullable": true
+                },
+                "attended": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "nullable": true
+                },
+                "occupancy": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "nullable": true
+                },
+                "decline_rate": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "nullable": true
+                },
+                "attendance_rate": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "nullable": true
+                },
+                "lead_going": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3650,
+                  "nullable": true
+                },
+                "lead_declined": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3650,
+                  "nullable": true
+                },
+                "omitted": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                }
+              },
+              "required": [
+                "period",
+                "occurrences",
+                "cancelled",
+                "going",
+                "people",
+                "declined_late",
+                "attended",
+                "occupancy",
+                "decline_rate",
+                "attendance_rate",
+                "lead_going",
+                "lead_declined",
+                "omitted"
+              ]
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "members",
+          "attendance",
+          "rows",
+          "totals"
+        ]
+      }
+    },
+    {
+      "name": "stats.commitments",
+      "available": false,
+      "scope": "stats:pseudonymous",
+      "anonymous": false,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 20,
+            "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "occurrence_id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "event_id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "minLength": 36,
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "going",
+                    "maybe",
+                    "declined",
+                    "waitlist",
+                    "removed"
+                  ]
+                },
+                "previous": {
+                  "type": "string",
+                  "maxLength": 20,
+                  "minLength": 0,
+                  "nullable": true
+                },
+                "at": {
+                  "type": "string",
+                  "maxLength": 35,
+                  "minLength": 20,
+                  "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d{1,6})?(Z|[+-]\\d\\d:\\d\\d)$"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 0
+                }
+              },
+              "required": [
+                "person",
+                "occurrence_id",
+                "event_id",
+                "status",
+                "previous",
+                "at"
+              ]
+            },
+            "maxItems": 5000
+          },
+          "next_cursor": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true
+          },
+          "restricted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "rows",
+          "next_cursor",
+          "restricted"
+        ]
+      }
+    },
+    {
+      "name": "act.run",
+      "available": false,
+      "scope": "act:<command>",
+      "anonymous": false,
+      "interactive": true,
+      "params": {
+        "type": "object",
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "commitment.set",
+              "event.create",
+              "event.update",
+              "occurrence.update",
+              "occurrence.cancel",
+              "occurrence.set_responsibles",
+              "news.create",
+              "news.publish"
+            ]
+          },
+          "payload": {
+            "type": "object"
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 36,
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+          }
+        },
+        "required": [
+          "command",
+          "payload"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      }
+    },
+    {
+      "name": "ui.toast",
+      "available": true,
+      "scope": null,
+      "anonymous": true,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\uDB40-\\uDB43]*$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "info",
+              "success",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "ui.resize",
+      "available": true,
+      "scope": null,
+      "anonymous": true,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "height": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+          }
+        },
+        "required": [
+          "height"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "ui.navigate",
+      "available": true,
+      "scope": null,
+      "anonymous": true,
+      "interactive": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "ui.openExternal",
+      "available": true,
+      "scope": null,
+      "anonymous": true,
+      "interactive": true,
+      "params": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "pattern": "^https://[A-Za-z0-9.-]+(:\\d+)?([/?#][^\\s\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u034F\\u061C\\u115F\\u1160\\u17B4\\u17B5\\u180B-\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u206F\\u2800\\u3164\\uFEFF\\uFFA0\\uFFF9-\\uFFFB\\uDB40-\\uDB43]*)?$"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  ],
+  "act_commands": [
+    "commitment.set",
+    "event.create",
+    "event.update",
+    "occurrence.update",
+    "occurrence.cancel",
+    "occurrence.set_responsibles",
+    "news.create",
+    "news.publish"
+  ],
+  "events": [
+    "context.changed"
+  ],
+  "errors": {
+    "version_unsupported": "Host und Plugin haben keine gemeinsame Version der Brücke",
+    "invalid_message": "Nachricht hat nicht die Form einer Anfrage oder ist zu groß",
+    "invalid_params": "Parameter passen nicht zum Schema der Methode",
+    "unknown_method": "Diese Methode kennt der Host nicht (älteres clubforge)",
+    "missing_scope": "Dem Plugin fehlt das nötige Recht",
+    "identity_none": "Das Plugin ist ohne Identität installiert; diese Methode gibt es dann nicht",
+    "consent_required": "Dafür fehlt die Zustimmung der Person, und sie wurde noch nicht gefragt; `identity.token` fragt sie",
+    "consent_denied": "Die Person hat der Weitergabe oder dem Handeln in ihrem Namen nicht zugestimmt; bis zum Neuladen fragt die App nicht wieder",
+    "cancelled": "Die Person hat den Dialog abgebrochen; für Links gilt das bis zum Neuladen",
+    "forbidden": "Die Person darf das nicht",
+    "not_found": "Nicht vorhanden oder für Plugin oder Person nicht sichtbar",
+    "conflict": "Der Datensatz wurde inzwischen geändert",
+    "rejected": "Der Server hat die Eingabe fachlich abgelehnt; `details.problem` nennt dessen Code",
+    "quota_exceeded": "Speichergrenze des Plugins erreicht",
+    "rate_limited": "Zu viele Anfragen; später erneut versuchen",
+    "busy": "Es ist schon ein Dialog der App offen",
+    "offline": "Keine Verbindung zum Server",
+    "unavailable": "Funktion oder Modul ist hier nicht eingeschaltet",
+    "timeout": "Keine Antwort in der vorgesehenen Zeit",
+    "closed": "Die Brücke ist geschlossen",
+    "internal": "Unerwarteter Fehler"
+  },
+  "limits": {
+    "MAX_IN_FLIGHT": 16,
+    "MAX_CALLS": 100,
+    "CALL_WINDOW_MS": 10000,
+    "TOKEN_TIMEOUT_MS": 15000,
+    "CONSENT_TIMEOUT_MS": 600000,
+    "MAX_CHARS": 256000,
+    "MAX_DEPTH": 16,
+    "MAX_NODES": 20000
+  }
+}

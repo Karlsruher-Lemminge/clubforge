@@ -98,6 +98,10 @@ const FILES: Record<string, [string, () => string | Buffer]> = {
   'frage.html': ['text/html; charset=utf-8', () => `<!doctype html>${['ruhig', 'blockiert', 'dieb', 'einmal'].map((id) => `<button id="${id}">${id}</button>`).join('')}<script type="module" src="frage.js"></script>`],
   'frage.js': ['text/javascript', () => ASKING_JS],
   'bruecke.js': ['text/javascript', () => PLUGIN_JS],
+  // Dasselbe mit der Einzeldatei, die Plugin-Entwickelnde in ihr Paket kopieren
+  'einzeln.html': ['text/html; charset=utf-8', () => '<!doctype html><pre id="ergebnis"></pre><button id="weg">weg</button><script type="module" src="einzeln.js"></script>'],
+  'einzeln.js': ['text/javascript', () => PLUGIN_JS.replace('./sdk/index.js', './clubforge-plugin.js')],
+  'clubforge-plugin.js': ['text/javascript', () => readFileSync(join(REPO, 'docs/plugins/sdk/clubforge-plugin.js'))],
 };
 
 /** SDK und Host ohne Bauschritt: Typen entfernen, Importe auf die ausgelieferten Pfade umschreiben */
@@ -114,7 +118,7 @@ const BRIDGE_JS = `
   window.aufrufe = [];
   window.host = openPlugin({
     container: document.getElementById('ziel'),
-    src: '/plugins/voll/1.0.0/bruecke.html',
+    src: '/plugins/voll/1.0.0/' + (new URLSearchParams(location.search).get('seite') ?? 'bruecke') + '.html',
     title: 'Beispiel',
     plugin: { id: new URLSearchParams(location.search).get('id') ?? 'voll', version: '1.0.0', identity: 'required', scopes: [] },
     context: { plugin: { id: 'voll', version: '1.0.0' }, locale: 'de', theme: { dark: false, colors: farben }, page: 'start' },
@@ -221,7 +225,7 @@ function app(req: IncomingMessage, res: ServerResponse) {
     const inPackage = module[1].startsWith('plugins/');
     return send(200, { ...(inPackage ? packageHeaders('voll') : {}), 'Content-Type': 'text/javascript' }, source(inPackage ? 'plugin-sdk' : (module[1] as 'plugin-sdk' | 'plugin-host'), module[2]));
   }
-  const file = /^\/plugins\/([a-z-]+)\/1\.0\.0\/([a-z.]+)$/.exec(url.pathname);
+  const file = /^\/plugins\/([a-z-]+)\/1\.0\.0\/([a-z.-]+)$/.exec(url.pathname);
   if (file && VARIANTS[file[1]] && FILES[file[2]]) {
     const [type, body] = FILES[file[2]];
     const headers = packageHeaders(file[1]);
