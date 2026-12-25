@@ -141,7 +141,7 @@ dc up -d
 cat <<EOF
 
 Wiederherstellung abgeschlossen. PowerSync verarbeitet die Daten neu; je nach Größe dauert es einige Minuten, bis die
-Geräte wieder synchronisieren. Danach: deploy/check.sh
+Geräte wieder synchronisieren. Darauf wartet: deploy/check.sh --wait 600
 Falls der Code eine neuere Version hat als das Backup (alembic_revision in MANIFEST.txt):
   docker compose run --rm migrate      (in deploy/)
 EOF
