@@ -513,12 +513,14 @@ Eigene Erweiterungsdaten eines Namespace. Recht: `ext:write:<namespace>`.
 | Eingabe in der Adresse | Typ | Bedeutung |
 |---|---|---|
 | `type` | Text oder `null` | Nur dieser Typ |
+| `cursor` | Text oder `null` | `next_cursor` der vorigen Antwort, für die nächste Seite. Höchstens 1000 Zeichen. Muster `^[A-Za-z0-9_-]+$` |
 | `limit` | Zahl | Höchstens so viele. 1 bis 5000. Standard `500` |
 
 **Antwort**
 
 | Feld | Typ | Bedeutung |
 |---|---|---|
+| `records` | Liste: Objekt | Einträge, nach Typ und Schlüssel geordnet |
 | `records[].id` | UUID | Eintrag; folgt aus Namespace, Typ und Schlüssel |
 | `records[].namespace` | Text | Namespace |
 | `records[].type` | Text | Typ |
@@ -527,6 +529,7 @@ Eigene Erweiterungsdaten eines Namespace. Recht: `ext:write:<namespace>`.
 | `records[].owner_id` | UUID oder `null` | ID dazu, bei `club` `null` |
 | `records[].data` | Objekt | Inhalt |
 | `records[].updated_at` | Zeitpunkt | Zuletzt geändert |
+| `next_cursor` | Text oder `null` | Es fehlen Einträge: damit als `cursor` weiterblättern; sonst `null` |
 
 **Beispiel**
 
@@ -553,13 +556,17 @@ Antwort `200`:
       },
       "updated_at": "2026-12-25T11:44:09.338592Z"
     }
-  ]
+  ],
+  "next_cursor": null
 }
 ```
 
 <!-- Ende erzeugt -->
 
 Du bekommst nur die Einträge deines eigenen Kontos.
+
+Steht in `next_cursor` etwas, fehlen Einträge. Frage mit demselben `type` und `limit` und diesem Wert als `cursor` weiter, bis `next_cursor`
+`null` ist. Baue den Wert nicht selbst; sein Aufbau kann sich ändern.
 
 ### DELETE /ext/{namespace}/{type}/{key}
 
@@ -736,6 +743,7 @@ Dublette kommt `200` mit der ID der ersten Nachricht. An den ganzen Verein (`aud
 | 403 | `forbidden` | Ein beschränktes Konto wollte nicht nur seine Gruppe benachrichtigen |
 | 404 | `not_found` | Das Modul **Integrationen** ist aus |
 | 422 | `invalid_input` | Ein Feld fehlt, ist unbekannt oder hat den falschen Typ; `issues` nennt die Stellen |
+| 422 | `invalid_cursor` | `cursor` stammt nicht aus `next_cursor` |
 | 422 | `invalid_query` | `from` oder `to` ohne Zeitzone, verdreht oder zu weit auseinander |
 | 422 | `invalid_record`, `invalid_owner` | Daten passen nicht zum Schema oder sind zu groß; der Besitzer passt nicht oder ist nicht erreichbar |
 | 422 | `too_many_records`, `namespace_full` | Zu viele Einträge am Besitzer oder im Namespace |

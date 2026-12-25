@@ -34,7 +34,9 @@ stellt nichts zu; die App blendet Bausteine und Verwaltung aus. Erweiterungsdate
 synchronisiert.
 """
 
+import base64
 import hashlib
+import json
 import re
 import secrets
 from collections.abc import Iterator
@@ -396,6 +398,31 @@ class RecordOut(BaseModel):
     updated_at: datetime
 
 
+class RecordsOut(BaseModel):
+    records: list[RecordOut]
+    next_cursor: str | None
+
+
+# 100 Zeichen Schlüssel sind bis zu 400 Byte, als JSON mit Maskierung mehr
+ExtCursor = Annotated[str | None, Query(max_length=1000, pattern=r"^[A-Za-z0-9_-]+$")]
+
+
+def _ext_cursor(type_: str, key: str) -> str:
+    raw = json.dumps([type_, key], ensure_ascii=False).encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _read_ext_cursor(raw: str) -> tuple[str, str]:
+    try:
+        type_, key = json.loads(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))
+        if not isinstance(type_, str) or not isinstance(key, str) or "\x00" in type_ + key:
+            raise ValueError
+        (type_ + key).encode()
+        return type_, key
+    except (ValueError, TypeError, RecursionError):  # auch binascii.Error, JSONDecodeError und Unicode-Fehler
+        raise Problem(422, "invalid_cursor", "Diese Fortsetzung gilt hier nicht") from None
+
+
 def _plugin(conn: Connection, i: Integration) -> registry.Plugin | None:
     """Plugin zu diesem Dienstkonto oder None (Konto ohne Manifest)"""
     return registry.by_account(conn, i.account_id)
@@ -504,8 +531,10 @@ def delete_record(namespace: str, type_: str, key: str, i: CurrentIntegration) -
 
 @api.get("/ext/{namespace}", summary="Eigene Erweiterungsdaten eines Namespace (ext:write:<namespace>)")
 def list_records(namespace: str, i: CurrentIntegration, type_: Annotated[str | None, Query(alias="type")] = None,
-                 limit: int = Query(default=500, ge=1, le=5000)) -> dict[str, list[RecordOut]]:
+                 cursor: ExtCursor = None, limit: int = Query(default=500, ge=1, le=5000)) -> RecordsOut:
+    """Nach Typ und Schlüssel geordnet. `next_cursor` steht da, wenn Einträge fehlen."""
     _check_names(namespace, type_ or "x")
+    after = _read_ext_cursor(cursor) if cursor is not None else (None, None)
     i.need(f"ext:write:{namespace}")
     with itx(i) as conn:
         _own_namespace(conn, namespace)
@@ -513,8 +542,12 @@ def list_records(namespace: str, i: CurrentIntegration, type_: Annotated[str | N
             text("""SELECT id, namespace, type, key, owner_type, owner_id, data, updated_at FROM extension_record
                     WHERE namespace = :ns AND deleted_at IS NULL AND (CAST(:t AS text) IS NULL OR type = :t)
                       AND key <> id::text  -- Datensätze aus Sammlungen (Migration 0054) nur über /plugin/records
-                    ORDER BY type, key LIMIT :n"""), {"ns": namespace, "t": type_, "n": limit}).mappings()
-        return {"records": _record_out(conn, _plugin(conn, i), [dict(r) for r in rows])}
+                      AND (CAST(:at AS text) IS NULL OR (type, key) > (:at, :ak))
+                    ORDER BY type, key LIMIT :n"""),
+            {"ns": namespace, "t": type_, "at": after[0], "ak": after[1], "n": limit + 1}).mappings().all()
+        more = _ext_cursor(rows[limit - 1]["type"], rows[limit - 1]["key"]) if len(rows) > limit else None
+        return RecordsOut(records=_record_out(conn, _plugin(conn, i), [dict(r) for r in rows[:limit]]),
+                          next_cursor=more)
 
 
 # ---- Sammlungen des eigenen Plugins (plugins/records.py)

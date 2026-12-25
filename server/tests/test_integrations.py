@@ -345,6 +345,51 @@ def test_malformed_requests_are_problems(client):
         assert r.json()["code"] == "invalid_record"
 
 
+def test_records_can_be_paged(client, owner):
+    aid, token = account(client, [f"ext:write:{NS}"])
+    # Umlaute, Emoji, Zeichen, die JSON maskiert, und die längsten Schlüssel
+    keys = ["a", "ä", "Z", 'x"\\', "\U0001f3ca" * 100, "\x01" * 100, "k/1", "k 2"]
+    rows = [(t, k) for t in ("daten", "notiz") for k in keys]
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM extension_record WHERE namespace = :ns"), {"ns": NS})
+        c.execute(text("UPDATE service_namespace SET account_id = :a WHERE namespace = :ns"), {"a": aid, "ns": NS})
+        for t, k in rows:
+            c.execute(text("""INSERT INTO extension_record (id, account_id, namespace, type, key, owner_type, data)
+                              VALUES (:id, :a, :ns, :t, :k, 'club', '{}')"""),
+                      {"id": uuid7(), "a": aid, "ns": NS, "t": t, "k": k})
+
+    def page(**params) -> dict:
+        r = api(client, token, "GET", f"/ext/{NS}", params=params)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def walk(**params) -> list[tuple[str, str]]:
+        seen, cursor = [], None
+        for _ in range(20):
+            out = page(**params, **({"cursor": cursor} if cursor else {}))
+            assert out["records"], "eine leere Seite am Ende hilft niemandem"
+            seen += [(r["type"], r["key"]) for r in out["records"]]
+            cursor = out["next_cursor"]
+            if cursor is None:
+                return seen
+        raise AssertionError("hört nicht auf")
+
+    full = page()
+    assert full["next_cursor"] is None and len(full["records"]) == len(rows)
+    order = [(r["type"], r["key"]) for r in full["records"]]
+    assert sorted(order) == sorted(rows)
+    short = page(limit=3)  # ohne `cursor` wie bisher, nur dass die Antwort sagt, dass etwas fehlt
+    assert [(r["type"], r["key"]) for r in short["records"]] == order[:3] and short["next_cursor"]
+    for size in (1, 3, len(rows) - 1, len(rows)):
+        assert walk(limit=size) == order, size
+    assert walk(limit=3, type="notiz") == [x for x in order if x[0] == "notiz"]
+    for raw in ("abc", "W10", "bnVsbA", "WzEsMl0", "WyJhIiwiXHUwMDAwIl0", "WyJhIiwiXHVkODAwIl0", "W" * 999):
+        r = api(client, token, "GET", f"/ext/{NS}", params={"cursor": raw})
+        assert (r.status_code, r.json()["code"]) == (422, "invalid_cursor"), raw
+    with owner.begin() as c:
+        c.execute(text("DELETE FROM extension_record WHERE namespace = :ns"), {"ns": NS})
+
+
 def test_rudel_restriction(client, owner):
     schwimmen, kasse = stable("rudel", "schwimmen"), stable("rudel", "kasse")
     _, token = account(client, [f"ext:write:{NS}", "events:read", "notify:send"], rudel_id=schwimmen)

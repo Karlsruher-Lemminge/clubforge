@@ -320,7 +320,8 @@
           },
           "updated_at": "2026-12-25T11:44:09.338592Z"
         }
-      ]
+      ],
+      "next_cursor": null
     }
   },
   "DELETE /ext/{namespace}/{type}/{key}": {

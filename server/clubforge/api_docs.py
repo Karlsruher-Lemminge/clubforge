@@ -58,7 +58,9 @@ NOTES = {
     "RecordOut.id": "Eintrag; folgt aus Namespace, Typ und Schlüssel", "namespace": "Namespace", "type": "Typ",
     "key": "Schlüssel", "from": "Beginn des Zeitraums, mit Zeitzone; sonst jetzt",
     "to": "Ende des Zeitraums, ausschließlich; sonst 30 Tage nach `from`",
-    "GET /ext/{namespace}.type": "Nur dieser Typ",
+    "GET /ext/{namespace}.type": "Nur dieser Typ", "cursor": "`next_cursor` der vorigen Antwort, für die nächste Seite",
+    "records": "Einträge, nach Typ und Schlüssel geordnet",
+    "next_cursor": "Es fehlen Einträge: damit als `cursor` weiterblättern; sonst `null`",
     "NotifyIn.title": "Überschrift", "NotifyIn.body": "Text", "NotifyIn.url": "Pfad in der App, der sich öffnet",
     "NotifyIn.audience": "Ganzer Verein oder Gruppen", "NotifyIn.rudel_ids": "Gruppen, genau bei `audience: rudel`",
     # Anzeige-Bausteine

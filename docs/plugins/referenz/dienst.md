@@ -27,7 +27,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
 | PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
 | DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
-| GET | `/ext/{namespace}` | Eigene Erweiterungsdaten eines Namespace (`ext:write:<namespace>`) | `type`, `limit` |
+| GET | `/ext/{namespace}` | Eigene Erweiterungsdaten eines Namespace (`ext:write:<namespace>`) | `type`, `cursor`, `limit` |
 | GET | `/plugin/records/{collection}` | Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`) | `owner_type`, `owner_id`, `cursor`, `limit` |
 | GET | `/plugin/records/{collection}/{id}` | Ein Datensatz (`plugin` in `read`) | – |
 | PUT | `/plugin/records/{collection}/{id}` | Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`) | – |
@@ -86,6 +86,7 @@ curl -X PUT -H "Authorization: Bearer $CLUBFORGE_TOKEN" -H "Content-Type: applic
 - `owner_id` fehlt genau bei `club`. Bei `member` ist es die Kennung.
 - Hat der Admin das Plugin auf Gruppen beschränkt, geht `club` nicht (`invalid_owner`).
 - Der Name einer Sammlung ist als `type` gesperrt (`use_records`).
+- `GET /ext/{namespace}` listet, was du geschrieben hast, auf Wunsch nur einen `type`. Steht in der Antwort ein `next_cursor`, geht es mit `cursor=<next_cursor>` weiter.
 
 ## Datensätze einer Sammlung
 

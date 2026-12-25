@@ -105,7 +105,7 @@ In der Integrations-API und in Webhooks heißen Gruppen `rudel` (`rudel_id`, `ru
 
 ## Blättern
 
-**Kein Aufruf blättert mit einem Zeiger.** Die Listen der persönlichen API sind begrenzt und sagen mit `more: true`, dass es
+Die Listen der persönlichen API haben keinen Zeiger zum Weiterblättern. Sie sind begrenzt und sagen mit `more: true`, dass es
 weitere Treffer gibt:
 
 - `list_events`: Zeitraum verkürzen oder weiterrücken, auf Wunsch mit `group_id`.
@@ -113,7 +113,8 @@ weitere Treffer gibt:
 - `search_members`: genauer suchen.
 
 `/events` und `/members` der Integrations-API liefern alles auf einmal. Bei `/events` steuerst du die Menge über den Zeitraum.
-`GET /ext/{namespace}` liefert ohne Angabe 500 Einträge, mit `limit` bis zu 5000, sagt aber nicht, ob es mehr gibt.
+`GET /ext/{namespace}` liefert ohne Angabe 500 Einträge, mit `limit` bis zu 5000. Fehlen welche, steht in `next_cursor` der Wert, mit
+dem du als `cursor` weiterblätterst.
 
 ## Wiederholen, ohne doppelt zu ändern
 

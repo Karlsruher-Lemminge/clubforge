@@ -1229,6 +1229,10 @@
           "required": false
         },
         {
+          "name": "cursor",
+          "required": false
+        },
+        {
           "name": "limit",
           "required": false
         }
