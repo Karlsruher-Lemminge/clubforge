@@ -1,7 +1,14 @@
-/** Profil › Benachrichtigungen (F-NOT-02 AK1, F-NOT-04): Ruhezeit, Mail-Zusammenfassung und Matrix pro Ereignistyp. */
+/**
+ * Profil › Benachrichtigungen (F-NOT-02 AK1, F-NOT-04): drei Stufen über der Regel-Matrix, dazu Ruhezeit und
+ * Mail-Überblick. Die Matrix selbst steht unter „Einzeln anpassen“.
+ */
 import {
+  availableLevels,
+  type DigestFrequency,
+  detectLevel,
   effectiveChannel,
   fmtTerms,
+  hasClubDefaults,
   HM,
   isCustom,
   type MatrixGroup,
@@ -9,29 +16,30 @@ import {
   type ModuleKey,
   matrixWithDefaults,
   type NotificationChannel,
+  type NotificationLevel,
   NOTIFICATION_MATRIX,
   type PrefRow,
   resetNotificationPref,
+  setDigest,
+  setNotificationLevel,
   setQuietHours,
   toggleNotificationChannel,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useEffect, useState } from 'react';
-import { Pressable, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, View, type ViewStyle } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useNotificationPrefs, useQuietHours } from '../../src/data';
-import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { TimeField } from '../../src/ui/date-field';
-import { DigestChoice } from '../../src/ui/digest';
+import { useMySetting } from '../../src/ui/digest';
 import { FS } from '../../src/ui/fonts';
-import { Check } from '../../src/ui/icons';
-import { Button, DetailScreen, HScroll, Tag, Text } from '../../src/ui/kit';
-import { Panel } from '../../src/ui/profile-kit';
-import { accentText, focusRing, RADIUS, useChoiceLook, useTheme } from '../../src/ui/theme';
+import { Check, ChevronDown, ChevronUp } from '../../src/ui/icons';
+import { Button, DetailScreen, Group, Section, Segmented, SwitchRow, Tag, Text } from '../../src/ui/kit';
+import { focusRing, markInk, RADIUS, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const CHANNELS: NotificationChannel[] = ['push', 'mail', 'bell'];
 type PressState = { pressed: boolean; focused?: boolean };
@@ -133,11 +141,83 @@ function MatrixLine({ rule, pref, me }: { rule: MatrixRow; pref: PrefRow | undef
   );
 }
 
-/** Ruhezeit als Karte: Schalter oben, darunter die Zeiten, wenn sie an ist. */
+/** Leertaste für Rollen, bei denen react-native-web nur die Eingabetaste kennt. */
+const onSpace = (run: () => void) =>
+  (Platform.OS === 'web' ? { onKeyDown: (e: { key: string; preventDefault: () => void }) => e.key === ' ' && (e.preventDefault(), run()) } : {}) as object;
+
+/**
+ * Drei Stufen. `matrix` bestimmt die angezeigte Stufe (nur Regeln eingeschalteter Module), `all` wird geschrieben: Schaltet
+ * der Verein ein Modul wieder ein, passt es zur gewählten Stufe. Eigenes wird erst nach einem Hinweis ersetzt.
+ */
+function Levels({ me, matrix, all, prefs, ready }: { me: string; matrix: MatrixRow[]; all: MatrixRow[]; prefs: PrefRow[]; ready: boolean }) {
+  const db = usePowerSync();
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const g = useTerms();
+  const terms = useAllTerms();
+  const [asked, setAsked] = useState<NotificationLevel | null>(null);
+  const current = ready ? detectLevel(matrix, prefs) : null;
+  const custom = ready && current === null;
+  const apply = (level: NotificationLevel) => {
+    setAsked(null);
+    void setNotificationLevel(db, me, all, level);
+  };
+  const pick = (level: NotificationLevel) => {
+    if (!ready || level === current) return setAsked(null);
+    if (detectLevel(all, prefs) === null) setAsked(level);
+    else apply(level);
+  };
+  const line = (key: string, title: string, body: string, on: boolean, onPress?: () => void) => (
+    <Pressable
+      key={key}
+      testID={`level-${key}`}
+      role="radio"
+      aria-checked={on}
+      aria-label={`${title}. ${body}`}
+      disabled={!onPress}
+      onPress={onPress}
+      {...(onPress ? onSpace(onPress) : {})}
+      style={(s) => {
+        const st = s as PressState;
+        return [{ flexDirection: 'row', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 44 }, st.focused ? { ...focusRing(t), outlineOffset: -2 } : null, { opacity: st.pressed ? 0.8 : 1 }];
+      }}
+    >
+      <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? markInk(t) : t.muted, flexShrink: 0 }} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{title}</Text>
+        <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{body}</Text>
+      </View>
+    </Pressable>
+  );
+  return (
+    <Section title={tr('notify.level.title')}>
+      <View testID="notification-levels" role="radiogroup" aria-label={tr('notify.level.title')}>
+        <Group>
+          {availableLevels(all).map((level) => {
+            const body = level === 'default' && hasClubDefaults(all) ? tr('notify.level.clubBody') : fmtTerms(tr(`notify.level.${level}.body`), g, terms);
+            return line(level, tr(`notify.level.${level}.title`), body, current === level, () => pick(level));
+          })}
+          {custom ? line('custom', tr('notify.level.custom'), tr('notify.level.customBody'), true) : null}
+        </Group>
+      </View>
+      {asked ? (
+        <View testID="level-confirm" role="alert" style={{ gap: 10, padding: 14, borderRadius: RADIUS, backgroundColor: t.surface2 }}>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('notify.level.replaceTitle')}</Text>
+          <Text style={{ fontSize: FS.md - 1, color: t.text }}>{tr('notify.level.replaceBody', { level: tr(`notify.level.${asked}.title`) })}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Button testID="level-replace" label={tr('notify.level.replace')} onPress={() => apply(asked)} />
+            <Button testID="level-cancel" kind="secondary" label={tr('common.cancel')} onPress={() => setAsked(null)} />
+          </View>
+        </View>
+      ) : null}
+    </Section>
+  );
+}
+
+/** Ruhezeit: Schalter, darunter die Zeiten, wenn sie an ist. */
 function QuietHours({ me }: { me: string }) {
   const db = usePowerSync();
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr } = useI18n();
   const q = useQuietHours();
   const [start, setStart] = useState(q.start);
@@ -147,56 +227,64 @@ function QuietHours({ me }: { me: string }) {
     setEnd(q.end);
   }, [q.start, q.end]);
   const valid = HM.test(start) && HM.test(end);
-  const overnight = HM.test(start) && HM.test(end) && end <= start;
-  const title = tr('notify.screen.quietTitle');
+  const overnight = valid && end <= start;
   return (
-    <Panel testID="quiet-hours" style={{ padding: 14, gap: 10 }}>
-      <Pressable
+    <View testID="quiet-hours">
+      <SwitchRow
         testID="quiet-toggle"
-        onPress={() => void setQuietHours(db, me, !q.enabled, q.start, q.end)}
-        accessibilityRole="switch"
-        accessibilityLabel={q.enabled ? tr('notify.screen.quietOn') : tr('notify.screen.quietOff')}
-        accessibilityState={{ checked: q.enabled }}
-        style={(s) => {
-          const st = s as PressState;
-          return [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }, st.focused ? focusRing(t) : null, { opacity: st.pressed ? 0.8 : 1 }];
-        }}
-      >
-        <View style={{ flex: 1 }}>
-          <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
-            {title}
-          </Text>
-          <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: q.enabled ? (calm ? t.text : accentText(t)) : t.muted }}>
-            {q.enabled ? tr('notify.screen.quietLine', { from: q.start, until: q.end }) : tr('notify.screen.quietOffLine')}
-          </Text>
-        </View>
-        {/* „Minimalistisch“: Schalter an in Textfarbe statt in der Vereinsfarbe */}
-        <View style={{ width: 48, height: 28, borderRadius: 14, backgroundColor: q.enabled ? (calm ? t.text : t.primary) : t.border, justifyContent: 'center' }}>
-          <View style={{ position: 'absolute', left: q.enabled ? 23 : 3, width: 22, height: 22, borderRadius: 11, backgroundColor: q.enabled ? (calm ? t.bg : t.onPrimary) : t.text }} />
-        </View>
-      </Pressable>
+        label={tr('notify.screen.quietTitle')}
+        help={q.enabled ? tr('notify.level.quietHelp', { from: q.start, until: q.end }) : tr('notify.screen.quietOffLine')}
+        value={q.enabled}
+        onChange={(on) => void setQuietHours(db, me, on, q.start, q.end)}
+      />
       {q.enabled ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
-          <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 130 }}>
-            <TimeField testID="quiet-start" label={tr('notify.screen.from')} value={start} onChange={setStart} />
+        <View style={{ gap: 10, paddingHorizontal: 14, paddingBottom: 14 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
+            <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 130 }}>
+              <TimeField testID="quiet-start" label={tr('notify.screen.from')} value={start} onChange={setStart} />
+            </View>
+            <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 130 }}>
+              <TimeField testID="quiet-end" label={tr('notify.screen.until')} value={end} onChange={setEnd} help={overnight ? tr('notify.screen.nextMorning') : undefined} />
+            </View>
           </View>
-          <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 130 }}>
-            <TimeField testID="quiet-end" label={tr('notify.screen.until')} value={end} onChange={setEnd} help={overnight ? tr('notify.screen.nextMorning') : undefined} />
+          {!valid ? (
+            <Text testID="quiet-error" style={{ fontSize: FS.sm, color: t.danger }}>
+              {tr('notify.screen.quietInvalid')}
+            </Text>
+          ) : null}
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button testID="quiet-save" kind="secondary" label={tr('common.save')} disabled={!valid || (start === q.start && end === q.end)} onPress={() => void setQuietHours(db, me, true, start, end)} />
           </View>
+          <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('notify.screen.quietBody')}</Text>
         </View>
       ) : null}
-      {q.enabled ? (
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button testID="quiet-save" kind="secondary" label={tr('common.save')} disabled={!valid || (start === q.start && end === q.end)} onPress={() => void setQuietHours(db, me, true, start, end)} />
+    </View>
+  );
+}
+
+/** Mail-Überblick: an oder aus; täglich oder wöchentlich erst, wenn er an ist. */
+function Digest({ me }: { me: string }) {
+  const db = usePowerSync();
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const terms = useAllTerms();
+  const { digest } = useMySetting();
+  return (
+    <View testID="digest">
+      <SwitchRow testID="digest-toggle" label={tr('notify.level.digest')} help={tr(`profile.digest.note.${digest}`)} value={digest !== 'off'} onChange={(on) => void setDigest(db, me, on ? 'weekly' : 'off')} />
+      {digest !== 'off' ? (
+        <View style={{ gap: 10, paddingHorizontal: 14, paddingBottom: 14 }}>
+          <Segmented<DigestFrequency>
+            stretch
+            label={tr('notify.level.digest')}
+            value={digest}
+            onChange={(k) => void setDigest(db, me, k)}
+            options={(['daily', 'weekly'] as const).map((k) => ({ key: k, label: tr(`profile.digest.${k}`), testID: `digest-${k}` }))}
+          />
+          <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{fmtTerms(tr('profile.digest.body'), terms.group, terms)}</Text>
         </View>
       ) : null}
-      {!valid ? (
-        <Text testID="quiet-error" style={{ fontSize: FS.sm, color: t.danger }}>
-          {tr('notify.screen.quietInvalid')}
-        </Text>
-      ) : null}
-      <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('notify.screen.quietBody')}</Text>
-    </Panel>
+    </View>
   );
 }
 
@@ -206,80 +294,80 @@ const RULE_MODULE: Record<string, ModuleKey> = { integration_notice: 'integratio
 export default function NotificationSettings() {
   const me = useMe();
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr } = useI18n();
-  const { data: prefs } = useNotificationPrefs();
+  const { data: prefs, isLoading } = useNotificationPrefs();
   const byType = new Map(prefs.map((p) => [p.event_type, p]));
   const g = useTerms();
   const terms = useAllTerms();
   const cfg = useClubConfig();
   const modules = useModules();
-  // Standardkanäle des Vereins; Regeln ausgeschalteter Module entfallen
-  const matrix = matrixWithDefaults(NOTIFICATION_MATRIX, cfg).filter((r) => {
+  // Standardkanäle des Vereins; Regeln ausgeschalteter Module entfallen in der Anzeige
+  const all = matrixWithDefaults(NOTIFICATION_MATRIX, cfg);
+  const matrix = all.filter((r) => {
     const m = RULE_MODULE[r.key] ?? GROUP_MODULE[r.group];
     return !m || modules[m];
   });
   const groups = [...new Set(matrix.map((r) => r.group))];
-  // Ein Bereich zur Zeit (Entwurf: Reiter); der erste ist „Termine“
+  const [open, setOpen] = useState(false);
+  // Ein Bereich zur Zeit; der erste ist „Termine“
   const [picked, setPicked] = useState<MatrixGroup | null>(null);
   const grp = picked && groups.includes(picked) ? picked : groups[0];
   const changed = matrix.filter((r) => CHANNELS.some((id) => isCustom(byType.get(r.key), id))).length;
+  const Chevron = open ? ChevronUp : ChevronDown;
   return (
     <DetailScreen testID="notification-settings-page" title={tr('nav.notifications')} back="/profil">
       <View style={{ maxWidth: 720, width: '100%', gap: 20 }}>
-        <QuietHours me={me} />
-        <DigestChoice />
+        <Levels me={me} matrix={matrix} all={all} prefs={prefs} ready={!isLoading} />
+        <Section title={tr('notify.level.more')}>
+          <Group>
+            <QuietHours me={me} />
+            <Digest me={me} />
+          </Group>
+        </Section>
 
-        <View style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-            <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
-              {tr('notify.screen.matrixTitle')}
-            </Text>
-            <Text testID="pref-changed-count" style={{ fontSize: FS.sm, color: t.muted }}>
-              {changed ? tr('notify.screen.changedCount', { count: changed }) : tr('notify.screen.allDefault')}
-            </Text>
-          </View>
-          {/* „Minimalistisch“: Reiter mit Unterstrich wie `Segmented` */}
-          <View accessibilityRole="tablist" accessibilityLabel={tr('notify.screen.areas')} style={calm ? { borderBottomWidth: 1, borderColor: t.divider } : null}>
-            <HScroll contentStyle={calm ? { gap: 18 } : undefined}>
-              {groups.map((key) => {
-                const on = key === grp;
-                return (
-                  <Pressable
-                    key={key}
-                    testID={`pref-tab-${key}`}
-                    onPress={() => setPicked(key)}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: on }}
-                    style={(s) => {
-                      const st = s as PressState;
-                      return [
-                        calm
-                          ? { minHeight: 44, paddingHorizontal: 2, borderBottomWidth: 3, borderBottomColor: on ? t.text : 'transparent', justifyContent: 'center' }
-                          : [{ minHeight: 44, paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, justifyContent: 'center' }, on ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.border }],
-                        st.focused ? focusRing(t) : null,
-                        { opacity: st.pressed ? 0.8 : 1 },
-                      ];
-                    }}
-                  >
-                    <Text numberOfLines={1} style={calm ? { fontSize: FS.md - 1, fontWeight: on ? '900' : '400', color: on ? t.text : t.muted } : { fontSize: FS.md - 1, fontWeight: '700', color: on ? t.bg : t.text }}>
-                      {fmtTerms(tr(`notify.group.${key}`), g, terms)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </HScroll>
-          </View>
-          <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr(calm ? 'notify.screen.legendCalm' : 'notify.screen.legend')}</Text>
-          {grp ? (
+        <Group>
+          <Pressable
+            testID="pref-single-toggle"
+            accessibilityRole="button"
+            aria-expanded={open}
+            onPress={() => setOpen((o) => !o)}
+            style={(s) => {
+              const st = s as PressState;
+              return [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 44 }, st.focused ? { ...focusRing(t), outlineOffset: -2 } : null, { opacity: st.pressed ? 0.8 : 1 }];
+            }}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{tr('notify.level.single')}</Text>
+              <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('notify.level.singleBody')}</Text>
+            </View>
+            <Chevron size={18} color={t.muted} strokeWidth={2.2} />
+          </Pressable>
+        </Group>
+        {open && grp ? (
+          <View testID="pref-single" style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+              <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+                {tr('notify.screen.matrixTitle')}
+              </Text>
+              <Text testID="pref-changed-count" style={{ fontSize: FS.sm, color: t.muted }}>
+                {changed ? tr('notify.screen.changedCount', { count: changed }) : tr('notify.screen.allDefault')}
+              </Text>
+            </View>
+            <Segmented<MatrixGroup>
+              label={tr('notify.screen.areas')}
+              value={grp}
+              onChange={setPicked}
+              options={groups.map((key) => ({ key, label: fmtTerms(tr(`notify.group.${key}`), g, terms), testID: `pref-tab-${key}` }))}
+            />
+            <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('notify.screen.legendCalm')}</Text>
             <View testID={`pref-group-${grp}`}>
               {matrix.filter((r) => r.group === grp).map((r) => (
                 <MatrixLine key={r.key} rule={r} pref={byType.get(r.key)} me={me} />
               ))}
             </View>
-          ) : null}
-          <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('notify.screen.perChat')}</Text>
-        </View>
+            <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('notify.screen.perChat')}</Text>
+          </View>
+        ) : null}
       </View>
     </DetailScreen>
   );

@@ -1,23 +1,23 @@
 /**
- * Glocke: Benachrichtigungen in der App (Mockup Bildschirm 9, F-NOT-01), nach Tagen gruppiert (Entwurf „Startblock“).
- * Ungelesenes liegt auf der Fläche und trägt das Quadrat in der Akzentfarbe; Antippen markiert gelesen und öffnet das Ziel.
+ * Glocke: Benachrichtigungen in der App (F-NOT-01). Oben, was auf eine Entscheidung wartet, darunter die Tage; Gleiches
+ * steht gebündelt mit Anzahl und lässt sich öffnen (`arrangeBell` in core). Antippen markiert gelesen und öffnet das Ziel.
  */
-import { dateLocale, fmtDayLong, fmtTime, localDate, markAllNotificationsRead, markNotificationsRead } from '@clubforge/core';
+import { arrangeBell, type BellBundle, dateLocale, fmtDay, fmtDayLong, fmtTerms, fmtTime, localDate, markAllNotificationsRead, markNotificationsRead } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import * as L from 'lucide-react-native';
-import { type ReactNode, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../src/club-config';
-import { useNotifications, useUnreadNotifications } from '../src/data';
+import { useIsClubAdmin, useNotifications, useUnreadNotifications } from '../src/data';
 import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMe } from '../src/session';
 import { FS } from '../src/ui/fonts';
-import { Bell as BellIcon, CalendarDays, Car, ChevronDown, ChevronUp, Flag, type IconType, ListChecks, MessageCircle, Newspaper, Users, Wrench } from '../src/ui/icons';
-import { Button, EmptyState, IconButton, Screen, ScreenHeader, Text } from '../src/ui/kit';
-import { accentText, focusRing, RADIUS, useTheme } from '../src/ui/theme';
+import { Bell as BellIcon, CalendarDays, Car, ChevronDown, ChevronRight, ChevronUp, Flag, type IconType, ListChecks, MessageCircle, Newspaper, Users, Wrench } from '../src/ui/icons';
+import { Button, EmptyState, IconButton, Screen, ScreenHeader, Section, Text } from '../src/ui/kit';
+import { CARD_RADIUS, focusRing, markInk, RADIUS, useTheme } from '../src/ui/theme';
 
 const Sliders = L.SlidersHorizontal as unknown as IconType;
 const AtSign = L.AtSign as unknown as IconType;
@@ -43,35 +43,24 @@ function iconOf(type: string): IconType {
 /** Was Handlungsbedarf oder besonderes Gewicht hat, trägt das Symbol im Signalton (Entwurf: „Wichtig“, Absage). */
 const SIGNAL = new Set(['news_important', 'occurrence_cancelled', 'commitment_rejected', 'carpool_cancelled', 'report_escalated', 'moderation_action']);
 
+type BellRow = ReturnType<typeof useNotifications>['data'][number];
+type PressState = { pressed: boolean; focused?: boolean };
+
 export default function Bell() {
-  const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const db = usePowerSync();
   const me = useMe();
   const { data, isLoading } = useNotifications();
   const unread = useUnreadNotifications();
-  const E = useAllTerms().event;
+  const clubAdmin = useIsClubAdmin();
+  const terms = useAllTerms();
   const dl = dateLocale(locale);
-
-  // Tage in der Vereinszeit; die Abfrage liefert schon neueste zuerst
-  const days = useMemo(() => {
-    const today = localDate(new Date().toISOString());
-    const yesterday = localDate(new Date(Date.now() - 86_400_000).toISOString());
-    const out: { key: string; label: string; items: typeof data }[] = [];
-    for (const n of data) {
-      const key = localDate(n.created_at);
-      let d = out[out.length - 1];
-      if (!d || d.key !== key) {
-        const label = key === today ? tr('notify.bell.today') : key === yesterday ? tr('notify.bell.yesterday') : fmtDayLong(n.created_at, dl, 'other');
-        d = { key, label, items: [] };
-        out.push(d);
-      }
-      d.items.push(n);
-    }
-    return out;
-  }, [data, dl, tr]);
-
+  const { waiting, days } = useMemo(() => arrangeBell(data, { clubAdmin }), [data, clubAdmin]);
+  const today = localDate(new Date().toISOString());
+  const yesterday = localDate(new Date(Date.now() - 86_400_000).toISOString());
+  const readAll = (
+    <Button testID="notifications-read-all" kind="ghost" label={tr('notify.bell.markAllShort')} a11yLabel={tr('notify.bell.markAll')} disabled={unread === 0} onPress={() => void markAllNotificationsRead(db, me)} />
+  );
   return (
     <Screen testID="bell">
       <ScreenHeader
@@ -79,126 +68,127 @@ export default function Bell() {
         actions={<IconButton testID="notification-settings" icon={Sliders} label={tr('notify.bell.settings')} onPress={() => router.push('/profil/benachrichtigungen')} />}
       />
       <View style={styles.wrap}>
-        {data.length ? (
-          <View style={styles.bar}>
-            <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>
-              {unread ? tr('notify.bell.unreadCount', { count: unread }) : tr('notify.bell.allRead')}
-            </Text>
-            <Button testID="notifications-read-all" kind={calm ? 'ghost' : 'secondary'} label={tr('notify.bell.markAll')} disabled={unread === 0} onPress={() => void markAllNotificationsRead(db, me)} />
-          </View>
+        {!isLoading && data.length === 0 ? <EmptyState>{tr('notify.bell.empty', { events: terms.event.other })}</EmptyState> : null}
+        {waiting.length ? (
+          <Section testID="bell-waiting" title={tr('notify.bell.waiting')} action={days.length ? undefined : readAll}>
+            {waiting.map((b) => (
+              <Bundle key={b.key} bundle={b} waiting />
+            ))}
+          </Section>
         ) : null}
-        {!isLoading && data.length === 0 ? <EmptyState>{tr('notify.bell.empty', { events: E.other })}</EmptyState> : null}
-        {days.map((d) => (
-          <View key={d.key} testID={`bell-day-${d.key}`}>
-            <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted, marginTop: 12, marginBottom: 4 }}>
-              {d.label}
-            </Text>
-            {(calm ? runs(d.items) : d.items.map((n) => [n])).map((run) =>
-              run.length > 1 ? (
-                <BellGroup key={run[0].id} run={run} render={row} />
-              ) : (
-                row(run[0])
-              ),
-            )}
-          </View>
+        {days.map(({ day, bundles }, i) => (
+          <Section
+            key={day}
+            testID={`bell-day-${day}`}
+            title={day === today ? tr('notify.bell.today') : day === yesterday ? tr('notify.bell.yesterday') : fmtDayLong(bundles[0].latest.created_at, dl, 'other')}
+            action={i === 0 ? readAll : undefined}
+          >
+            <View>
+              {bundles.map((b) => (
+                <Bundle key={b.key} bundle={b} />
+              ))}
+            </View>
+          </Section>
         ))}
       </View>
     </Screen>
   );
-
-  function row(n: (typeof data)[number]) {
-    const isUnread = !n.read_at;
-    const Icon = iconOf(n.type);
-    const signal = SIGNAL.has(n.type);
-    return (
-      <Pressable
-        key={n.id}
-        testID="notification"
-        accessibilityRole="button"
-        onPress={() => {
-          void markNotificationsRead(db, [n.id]);
-          if (n.target_url) router.push(n.target_url as never);
-        }}
-        style={(s) => [
-          styles.row,
-          { backgroundColor: isUnread ? t.surface : 'transparent', borderBottomColor: t.divider },
-          // „Minimalistisch“ (F-DAR-04 AK7): flache Zeile mit Trennlinie, Ungelesenes nur fett mit dunklem Punkt
-          calm && styles.rowCalm,
-          (s as { focused?: boolean }).focused && focusRing(t),
-          s.pressed && { opacity: 0.8 },
-        ]}
-      >
-        <View style={[styles.iconBox, calm ? styles.iconCalm : signal ? { borderWidth: 1, borderColor: t.signal } : { backgroundColor: t.divider }]}>
-          <Icon size={18} color={signal ? t.signal : calm ? t.muted : accentText(t)} strokeWidth={2} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: isUnread ? (calm ? '900' : '700') : '500', color: t.text }}>{n.title}</Text>
-          {n.body ? <Text style={{ fontSize: FS.md - 1, lineHeight: 20, color: calm ? t.muted : t.text }}>{n.body}</Text> : null}
-          <Text style={{ fontSize: FS.sm - 1, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(n.created_at, dl)}</Text>
-        </View>
-        {isUnread ? (
-          <View testID="notification-unread" accessibilityLabel={tr('notify.bell.unread')} style={[styles.dot, { backgroundColor: calm ? t.text : accentText(t) }]} />
-        ) : null}
-      </Pressable>
-    );
-  }
-}
-
-type BellRow = ReturnType<typeof useNotifications>['data'][number];
-
-/** Aufeinanderfolgende Einträge gleicher Art und gleichen Titels („Neue Meldung“ fünfmal) als eine Gruppe. */
-function runs(items: BellRow[]): BellRow[][] {
-  const out: BellRow[][] = [];
-  for (const n of items) {
-    const last = out[out.length - 1];
-    if (last && last[0].type === n.type && last[0].title === n.title) last.push(n);
-    else out.push([n]);
-  }
-  return out;
 }
 
 /**
- * „Minimalistisch“: eine Zeile „5 × Neue Meldung“ mit der neuesten Uhrzeit, fett, solange einer ungelesen ist; ein Tipp
- * klappt die einzelnen Einträge auf (sie markieren beim Öffnen wie sonst als gelesen).
+ * Ein Bündel oder ein einzelner Eintrag. Haben alle dasselbe Ziel, führt die Zeile dorthin und der Pfeil daneben öffnet das
+ * Bündel; sonst öffnet es die Zeile selbst. Wartendes (`waiting`) steht als Karte, bei mehreren Meldungen mit Knopf.
  */
-function BellGroup({ run, render }: { run: BellRow[]; render: (n: BellRow) => ReactNode }) {
+function Bundle({ bundle: b, waiting }: { bundle: BellBundle<BellRow>; waiting?: boolean }) {
   const t = useTheme();
+  const calm = useCalm();
   const { t: tr, locale } = useI18n();
+  const db = usePowerSync();
+  const terms = useAllTerms();
   const [open, setOpen] = useState(false);
-  const Icon = iconOf(run[0].type);
-  const unread = run.some((n) => !n.read_at);
+  const many = b.items.length > 1;
+  const dl = dateLocale(locale);
+  const go = () => {
+    void markNotificationsRead(db, b.items.map((n) => n.id));
+    if (b.target) router.push(b.target as never);
+  };
+  const toggle = () => setOpen((o) => !o);
+  const expands = many && !b.target;
+  const time = localDate(b.latest.created_at) === localDate(new Date().toISOString()) || !waiting ? fmtTime(b.latest.created_at, dl) : fmtDay(b.latest.created_at, dl);
+  const review = waiting && many && b.target === '/admin/meldungen';
+  const Icon = iconOf(b.type);
+  const signal = SIGNAL.has(b.type);
+  const Chevron = open ? ChevronUp : ChevronDown;
+  const chevron = <Chevron size={18} color={t.muted} strokeWidth={2} />;
+  const text = many ? tr('notify.bell.latest', { time, text: b.latest.body || b.latest.title }) : b.latest.body;
+  const press = (s: PressState) => [s.focused && focusRing(t), s.pressed && { opacity: 0.8 }];
+  const card = waiting && !calm;
   return (
-    <View testID="notification-group">
-      <Pressable
-        testID="notification-group-toggle"
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityHint={open ? tr('notify.bell.groupHide') : tr('notify.bell.groupShow')}
-        onPress={() => setOpen((o) => !o)}
-        style={(s) => [styles.row, styles.rowCalm, { borderBottomColor: t.divider }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
-      >
-        <View style={[styles.iconBox, styles.iconCalm]}>
-          <Icon size={18} color={SIGNAL.has(run[0].type) ? t.signal : t.muted} strokeWidth={2} />
+    <View
+      testID={many ? 'notification-group' : undefined}
+      style={card ? [styles.card, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }] : { borderBottomWidth: 1, borderBottomColor: t.divider }}
+    >
+      <View style={styles.line}>
+        <Pressable
+          testID={!many ? 'notification' : expands ? 'notification-group-toggle' : 'notification-group-open'}
+          accessibilityRole="button"
+          aria-expanded={expands ? open : undefined}
+          accessibilityHint={expands ? tr(open ? 'notify.bell.groupHide' : 'notify.bell.groupShow') : undefined}
+          onPress={expands ? toggle : go}
+          style={(s) => [styles.row, press(s as PressState)]}
+        >
+          <View style={[styles.iconBox, calm ? styles.iconCalm : { backgroundColor: waiting ? t.tint : t.surface2 }, !calm && signal && !waiting && { borderWidth: 1, borderColor: t.signal }]}>
+            <Icon size={18} color={calm ? (signal ? t.signal : t.muted) : waiting ? t.onTint : signal ? t.signal : t.text} strokeWidth={2} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: b.unread ? (calm ? '900' : '700') : '500', color: t.text }}>
+              {b.title ? fmtTerms(tr(b.title.key, b.title.vars), terms.group, terms) : b.latest.title}
+            </Text>
+            {text ? <Text style={{ fontSize: FS.md - 1, lineHeight: 20, color: t.muted }}>{text}</Text> : null}
+            {many && b.unread > 0 && b.unread < b.items.length ? (
+              <Text style={{ fontSize: FS.sm, color: t.text }}>{tr('notify.bell.someUnread', { count: b.unread })}</Text>
+            ) : null}
+          </View>
+          <View style={styles.side}>
+            {many ? null : <Text style={{ fontSize: FS.sm, color: t.muted, fontVariant: ['tabular-nums'] }}>{time}</Text>}
+            {b.unread ? <View testID="notification-unread" role="img" aria-label={tr('notify.bell.unread')} style={[styles.dot, { backgroundColor: markInk(t) }]} /> : null}
+          </View>
+          {expands ? chevron : card && !many ? <ChevronRight size={18} color={t.muted} strokeWidth={2.2} /> : null}
+        </Pressable>
+        {many && !expands ? (
+          <Pressable
+            testID="notification-group-toggle"
+            accessibilityRole="button"
+            accessibilityLabel={tr(open ? 'notify.bell.groupHide' : 'notify.bell.groupShow')}
+            aria-expanded={open}
+            onPress={toggle}
+            style={(s) => [styles.toggle, press(s as PressState)]}
+          >
+            {chevron}
+          </Pressable>
+        ) : null}
+      </View>
+      {review ? <Button testID="bell-review-reports" label={tr('notify.bell.reviewReports')} onPress={go} style={{ marginBottom: 12 }} /> : null}
+      {open && many ? (
+        <View style={[styles.inner, { borderTopColor: t.divider }]}>
+          {b.items.map((n) => (
+            <Bundle key={n.id} bundle={{ key: n.id, type: n.type, items: [n], latest: n, unread: n.read_at ? 0 : 1, title: null, target: n.target_url }} />
+          ))}
         </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: unread ? '900' : '500', color: t.text }}>
-            {tr('notify.bell.groupTitle', { count: run.length, title: run[0].title })}
-          </Text>
-          <Text style={{ fontSize: FS.sm - 1, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(run[0].created_at, dateLocale(locale))}</Text>
-        </View>
-        {open ? <ChevronUp size={18} color={t.muted} strokeWidth={2} /> : <ChevronDown size={18} color={t.muted} strokeWidth={2} />}
-      </Pressable>
-      {open ? <View style={{ paddingLeft: 36 }}>{run.map(render)}</View> : null}
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { maxWidth: 720, width: '100%' },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, borderRadius: RADIUS, borderBottomWidth: 1 },
-  iconBox: { width: 36, height: 36, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  rowCalm: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 14, borderRadius: 0 },
+  wrap: { maxWidth: 720, width: '100%', gap: 20 },
+  card: { borderRadius: CARD_RADIUS, paddingHorizontal: 14 },
+  line: { flexDirection: 'row', alignItems: 'flex-start' },
+  row: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, borderRadius: RADIUS },
+  side: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 21, flexShrink: 0 },
+  toggle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS, marginRight: -10 },
+  inner: { paddingLeft: 24, borderTopWidth: 1 },
+  iconBox: { width: 36, height: 36, borderRadius: RADIUS + 3, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   iconCalm: { width: 24, height: 24 },
-  dot: { width: 10, height: 10, borderRadius: 2, marginTop: 6, flexShrink: 0 },
+  dot: { width: 10, height: 10, borderRadius: 2, flexShrink: 0 },
 });

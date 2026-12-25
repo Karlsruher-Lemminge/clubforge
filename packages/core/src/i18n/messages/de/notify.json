@@ -20,14 +20,8 @@
     "empty": "Nichts Neues. Neue {events}, Erwähnungen und Antworten erscheinen hier.",
     "unread": "neu",
     "when": "{day} {time}",
-    "unreadCount": {
-      "one": "{count} neu",
-      "other": "{count} neu"
-    },
-    "allRead": "Alles gelesen",
     "today": "Heute",
     "yesterday": "Gestern",
-    "groupTitle": "{count} × {title}",
     "groupShow": "Einzeln zeigen",
     "groupHide": "Zusammenfassen",
     "waiting": "Wartet auf dich",
@@ -81,7 +75,8 @@
     "more": "Dazu",
     "digest": "Überblick per Mail",
     "single": "Einzeln anpassen",
-    "singleBody": "Push, Mail und Glocke je Ereignis"
+    "singleBody": "Push, Mail und Glocke je Ereignis",
+    "quietHelp": "{from} bis {until} kein Push"
   },
   "screen": {
     "subtitle": "Hervorgehoben ist eingeschaltet. „Standard“ stellt die Voreinstellung wieder her. Pro Unterhaltung stellst du Alles, Nur Erwähnungen oder Stumm in der Unterhaltung ein.",
@@ -89,14 +84,11 @@
     "changed": "geändert",
     "quietTitle": "Ruhezeit",
     "quietBody": "In der Ruhezeit kommt kein Push. Ausnahmen: Nachrücken von der Warteliste und eine Absage, wenn der Termin in den nächsten 12 Stunden beginnt.",
-    "quietOn": "Ruhezeit an",
-    "quietOff": "Ruhezeit aus",
     "from": "Von",
     "until": "Bis",
     "nextMorning": "am nächsten Morgen",
     "quietInvalid": "Bitte beide Uhrzeiten wählen.",
     "matrixTitle": "Was meldet sich wie?",
-    "legend": "Hervorgehoben heißt eingeschaltet.",
     "legendCalm": "Mit Haken heißt eingeschaltet.",
     "changedCount": {
       "one": "{count} Abweichung vom Standard",
@@ -104,7 +96,6 @@
     },
     "allDefault": "Alles im Standard",
     "perChat": "Pro Unterhaltung stellst du Alles, Nur Erwähnungen oder Stumm direkt in der Unterhaltung ein.",
-    "quietLine": "An, {from} bis {until}",
     "quietOffLine": "Aus",
     "areas": "Bereiche"
   },

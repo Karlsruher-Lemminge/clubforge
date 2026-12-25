@@ -20,14 +20,8 @@
     "empty": "Nothing new. New {events}, mentions, and replies show up here.",
     "unread": "new",
     "when": "{day} {time}",
-    "unreadCount": {
-      "one": "{count} new",
-      "other": "{count} new"
-    },
-    "allRead": "All caught up",
     "today": "Today",
     "yesterday": "Yesterday",
-    "groupTitle": "{count} × {title}",
     "groupShow": "Show each",
     "groupHide": "Group",
     "waiting": "Waiting for you",
@@ -81,7 +75,8 @@
     "more": "Also",
     "digest": "Summary by email",
     "single": "Adjust individually",
-    "singleBody": "Push, email, and bell for each event"
+    "singleBody": "Push, email, and bell for each event",
+    "quietHelp": "No push from {from} to {until}"
   },
   "screen": {
     "subtitle": "Highlighted means on. “Default” restores the preset. For each conversation you choose Everything, Mentions only, or Muted inside the conversation.",
@@ -89,14 +84,11 @@
     "changed": "changed",
     "quietTitle": "Quiet hours",
     "quietBody": "During quiet hours you get no push notifications. Exceptions: moving up from the waitlist, and a cancellation if the event starts within the next 12 hours.",
-    "quietOn": "Quiet hours on",
-    "quietOff": "Quiet hours off",
     "from": "From",
     "until": "Until",
     "nextMorning": "the next morning",
     "quietInvalid": "Please choose both times.",
     "matrixTitle": "What notifies you how?",
-    "legend": "Highlighted means on.",
     "legendCalm": "A check mark means on.",
     "changedCount": {
       "one": "{count} change from the default",
@@ -104,7 +96,6 @@
     },
     "allDefault": "All at the default",
     "perChat": "For each conversation you choose Everything, Mentions only, or Muted right in the conversation.",
-    "quietLine": "On, {from} to {until}",
     "quietOffLine": "Off",
     "areas": "Areas"
   },
