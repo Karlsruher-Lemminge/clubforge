@@ -59,6 +59,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   eine ganze Serie löschen, obwohl schon jemand zugesagt hatte. Alles verschwand ohne Absage und ohne Mitteilung. Jetzt verlangt
   clubforge auch hier eine Absage, und alle mit Zusage erfahren davon. Beim Kürzen einer Serie wird ein Termin mit Zusagen
   abgesagt; bisher scheiterte das Speichern.
+- **Serien teilen:** Wer bei einer Serie, die jemand anderes angelegt hat, „diesen und alle folgenden“ änderte, bekam einen neuen
+  Teil ohne Wiederholung, Ort und Beschreibung; nur der erste Termin zog um. Betroffene Serien bitte einmal bearbeiten und die
+  Wiederholung neu setzen.
 - **Serien:** Ein einzeln gelöschter Termin bleibt gelöscht. Bisher erschien er spätestens nach einer Stunde wieder. Termine, die
   so zurückgekommen sind, bitte einmal erneut löschen.
 - **Ich:** Ein schneller Tipp direkt nach dem Öffnen konnte verloren gehen, weil die eigenen Gruppen erst danach erschienen und

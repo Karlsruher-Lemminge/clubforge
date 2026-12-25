@@ -158,3 +158,22 @@ def test_cancelling_instead_tells_who_answered(client, owner, leitung, schwimmen
                 return
         time.sleep(0.5)
     pytest.fail("keine Mitteilung über die Absage")
+
+
+def test_splitting_a_series_of_someone_else(client, owner, leitung, schwimmen):  # noqa: F811
+    """Ada hat die Serie angelegt, die Gruppenleitung teilt sie. Der neue Teil ist für sie erst mit seiner Gruppe
+    sichtbar; vorher träfe das Schreiben der Stammdaten unter RLS keine Zeile."""
+    eid, _ = create(client, owner, schwimmen, location="Bad", capacity=12)
+    cut = occurrences(owner, eid)[4]
+    f = fields(schwimmen, datetime.combine(cut.original_local_date, next_weekday(2, 18).time()),
+               location="Halle", capacity=8, description="Neu ab hier")
+    r = cmd(client, token_for(leitung), "event.update", {
+        "event_id": str(eid), "generation": generation(owner, eid), "scope": "this_and_following",
+        "occurrence_id": str(cut.id), "fields": f})
+    assert r.status_code == 202, r.text
+    new = UUID(r.json()["result"]["event_id"])
+    with owner.connect() as c:
+        ev = c.execute(text("SELECT rrule, location, capacity, description FROM event WHERE id = :e"),
+                       {"e": new}).one()
+    assert tuple(ev) == (f["rrule"], "Halle", 8, "Neu ab hier")
+    assert {o.start_at.astimezone(BERLIN).hour for o in occurrences(owner, new)} == {18}
