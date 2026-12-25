@@ -55,6 +55,6 @@ Hauptzweig des Projekts steht inzwischen unter Apache-2.0; das gilt nicht rückw
 | Was | Quelle | Lizenz |
 |---|---|---|
 | Kartendaten (`deploy/maps.sh`) | OpenStreetMap, aufbereitet von Protomaps | ODbL 1.0, Nennung „© OpenStreetMap“ steht in der Karte |
-| Sprachmodell `multilingual-e5-small` (`deploy/embeddings.sh`) | Hugging Face | MIT |
+| Sprachmodell `multilingual-e5-small` (`deploy/embeddings.sh`) | Hugging Face (`intfloat`, quantisierte Fassung von `Xenova`) | MIT |
 
 Marken und Logos gehören ihren Inhabern, das gilt auch für die Namen der Anmeldedienste.

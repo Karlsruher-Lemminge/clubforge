@@ -102,5 +102,4 @@ Der Test darf nie abgeschwächt werden, nur damit er grün wird.
   der CI einige Minuten und gehört in jeden `server`-Lauf. Ein kleinerer Seed für die CI wäre eine Code-Änderung.
 - **Architektur.** Die Messungen laufen auf arm64; die CI läuft auf amd64. Die verwendeten Images sind
   Multi-Arch, ein Lauf muss es erst bestätigen.
-- **Action-Versionen** sind exakte Tags (veränderbar). Vor der Veröffentlichung auf Commit-SHAs umstellen
-  (z. B. mit Dependabot oder `pinact`).
+- **Actions** sind auf Commit-SHAs festgelegt, der Tag steht als Kommentar daneben. Beides zusammen aktualisieren.
