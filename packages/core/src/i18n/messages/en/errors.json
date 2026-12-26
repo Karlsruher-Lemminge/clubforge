@@ -32,6 +32,18 @@
   "not_a_group": "That only works in conversations with several people.",
   "server_error": "The server could not carry this out. Please try again later.",
   "waitlist": "{eventNom} is full – you are on the waitlist (place {pos}).",
+  "answer": {
+    "full": "{eventNom} is now full. Your response came too late, you are not in.",
+    "closed": "The signup deadline has passed. Your response came too late and was not saved.",
+    "cancelled": "{eventNom} was cancelled, your response was not saved.",
+    "gone": "{eventNom} was deleted or is no longer visible to you. Your response was not saved.",
+    "guestsFull": "There is no room for more guests. You are still in, the new guests are not.",
+    "guestsLimit": "Your new guests were not saved, there are more than allowed.",
+    "maybe": "“Maybe” is no longer available here, your response was not saved.",
+    "manyRejected": "{count} responses did not go through.",
+    "manyWaitlist": "You are on the waitlist for {count} responses.",
+    "manyMixed": "{count} responses did not go through or are on the waitlist."
+  },
   "reportPrefix": "Your report was not accepted: {text}",
   "code": {
     "forbidden": "You do not have permission for that.",

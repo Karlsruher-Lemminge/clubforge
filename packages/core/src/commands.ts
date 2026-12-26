@@ -376,7 +376,7 @@ export async function queueSent(db: AbstractPowerSyncDatabase, timeoutMs: number
 
 /** Zahl der Änderungen, die nur auf dem Gerät liegen, auch gehaltene Antworten. */
 export async function unsentCount(db: AbstractPowerSyncDatabase): Promise<number> {
-  return (await db.get<{ n: number }>('SELECT (SELECT count(*) FROM pending_command) + (SELECT count(*) FROM pending_answer) AS n')).n;
+  return (await db.get<{ n: number }>('SELECT (SELECT count(*) FROM pending_command WHERE settled IS NULL) + (SELECT count(*) FROM pending_answer) AS n')).n;
 }
 
 export const attendanceId = (occurrenceId: string, memberId: string): string => stableId('attendance', occurrenceId, memberId);
@@ -1447,7 +1447,7 @@ export async function extSubmit(db: AbstractPowerSyncDatabase, input: ExtSubmit,
  */
 export async function extDelete(db: AbstractPowerSyncDatabase, input: CommandPayloads['ext.delete']): Promise<string> {
   return db.writeTransaction(async (tx) => {
-    const waiting = await tx.getOptional<{ id: string }>("SELECT id FROM pending_command WHERE name = 'ext.submit' AND target_id = ?", [input.id]);
+    const waiting = await tx.getOptional<{ id: string }>("SELECT id FROM pending_command WHERE name = 'ext.submit' AND target_id = ? AND settled IS NULL", [input.id]);
     if (waiting)
       for (const d of await tx.getAll<{ id: string }>('SELECT id FROM draft WHERE instr(body, ?) > 0', [waiting.id])) {
         const { values, sent } = await readPluginDraft(tx, d.id);

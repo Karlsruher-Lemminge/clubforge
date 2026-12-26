@@ -4,7 +4,7 @@
  * geöffnet. Beim Abmelden oder wenn der Server die Sitzung beendet (Austritt, Diebstahlverdacht), werden die lokalen
  * Daten dieses Vereins gelöscht (SPEC-v2 § 3.5).
  */
-import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, renewConfirmation, settleAnswers, unsentCount, watchConfirmation, within } from '@clubforge/core';
+import { type AccessToken, ClubforgeConnector, clubApiBase, clubDbFilename, type ClubEntry, commitAnswers, diag, errorType, logOwner, type Msg, msg, pruneCommandResults, queueSent, renewConfirmation, settleAnswers, unsentCount, watchConfirmation, watchSettled, within } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncContext } from '@powersync/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -280,6 +280,7 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
       if (dbRef.current !== db) return; // währenddessen abgemeldet oder gewechselt
       await pruneCommandResults(db).catch(() => undefined);
       watchSync(db);
+      watchSettled(db);
       // Messhaken für die E2E-Latenzmessung (e2e/tests/13-latenz-kette.spec.ts); nur mit gesetztem Flag
       if (typeof window !== 'undefined' && (window as unknown as { __CF_DEBUG?: boolean }).__CF_DEBUG) (window as unknown as { __cfdb?: unknown }).__cfdb = db;
       setState({ status: 'ready', me, db });

@@ -271,7 +271,7 @@ export async function loadPluginDraft(db: AbstractPowerSyncDatabase, id: string,
     let rejected: PluginDraft['rejected'] = null;
     const sent: StoredPluginDraft['sent'] = [];
     for (const s of stored.sent) {
-      const pending = await tx.getOptional('SELECT id FROM pending_command WHERE id = ?', [s.command]);
+      const pending = await tx.getOptional('SELECT id FROM pending_command WHERE id = ? AND settled IS NULL', [s.command]);
       const result = pending ? null : await tx.getOptional<{ ok: number; code: string | null; detail: string | null }>('SELECT ok, code, detail FROM command_result WHERE id = ?', [s.command]);
       if (!pending && (!result || result.ok)) continue;
       const back = knownValues(block, s.values);

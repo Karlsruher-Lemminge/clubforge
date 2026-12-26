@@ -87,7 +87,7 @@ export async function collectReport(session: { db: AbstractPowerSyncDatabase | n
   const status = db?.currentStatus;
   const all = <T,>(sql: string): Promise<T[] | null> => (db ? orNull(() => db.getAll<T>(sql), 3000) : Promise.resolve(null));
   const [pending, failed] = await Promise.all([
-    all<{ name: string; created_at: string }>('SELECT name, created_at FROM pending_command ORDER BY created_at, id'),
+    all<{ name: string; created_at: string }>('SELECT name, created_at FROM pending_command WHERE settled IS NULL ORDER BY created_at, id'),
     all<{ name: string; code: string | null; created_at: string }>('SELECT name, code, created_at FROM command_result WHERE ok = 0 ORDER BY created_at DESC LIMIT 10'),
   ]);
   const m = session?.manifest;

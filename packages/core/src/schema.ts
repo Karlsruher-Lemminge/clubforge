@@ -504,11 +504,12 @@ const command_queue = new Table({ name: column.text, payload: column.text, creat
 
 /** Lokal: offene Commands (für „wartet auf Verbindung“) und Ergebnisse (für Hinweise). */
 const pending_command = new Table(
-  { name: column.text, target_id: column.text, created_at: column.text },
+  // `settled`: beantwortet, aber lokal steht noch die vorläufige Änderung (sync-confirm.ts, clearSettled)
+  { name: column.text, target_id: column.text, created_at: column.text, settled: column.integer },
   { localOnly: true, indexes: { target: ['target_id'] } },
 );
 const command_result = new Table(
-  { name: column.text, target_id: column.text, ok: column.integer, code: column.text, detail: column.text, result: column.text, created_at: column.text, seen: column.integer },
+  { name: column.text, target_id: column.text, ok: column.integer, code: column.text, detail: column.text, result: column.text, about: column.text, created_at: column.text, seen: column.integer },
   { localOnly: true, indexes: { seen: ['seen', 'created_at'] } },
 );
 

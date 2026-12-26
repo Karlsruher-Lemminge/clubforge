@@ -8,6 +8,7 @@ import type {
   PowerSyncCredentials,
 } from '@powersync/common';
 
+import { answerAbout } from './answer-notice';
 import type { HeldAnswer } from './commands';
 import { diag } from './diag-log';
 
@@ -207,11 +208,14 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
           if (draft && !(await w.getOptional('SELECT id FROM draft WHERE id = ?', [draft.conversation_id])))
             await w.execute('INSERT INTO draft (id, body, updated_at) VALUES (?, ?, ?)', [draft.conversation_id, draft.body, new Date().toISOString()]);
           const pending = await w.getOptional<{ target_id: string }>('SELECT target_id FROM pending_command WHERE id = ?', [op.id]);
-          await w.execute('DELETE FROM pending_command WHERE id = ?', [op.id]);
+          // Anders entschieden als vorläufig eingetragen: bleibt „wird gesendet“, bis der Serverstand da ist (watchSettled)
+          const revoked = !ok || (name === 'commitment.set' && body?.result?.status !== JSON.parse(payload).status);
+          await w.execute(revoked ? 'UPDATE pending_command SET settled = 1 WHERE id = ?' : 'DELETE FROM pending_command WHERE id = ?', [op.id]);
+          const about = name === 'commitment.set' ? await answerAbout(w, this.me, payload) : null;
           await w.execute(
-            'INSERT INTO command_result (id, name, target_id, ok, code, detail, result, created_at, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+            'INSERT INTO command_result (id, name, target_id, ok, code, detail, result, about, created_at, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)',
             [op.id, name, pending?.target_id ?? null, ok ? 1 : 0, code, ok ? null : body?.detail ?? null,
-              JSON.stringify(ok ? body?.result ?? null : draft), new Date().toISOString()],
+              JSON.stringify(ok ? body?.result ?? null : draft), about, new Date().toISOString()],
           );
         });
       }

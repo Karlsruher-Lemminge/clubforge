@@ -13,6 +13,7 @@ export * from './color';
 export * from './commands';
 export * from './day-list';
 export * from './member-list';
+export * from './answer-notice';
 export * from './connector';
 export * from './diag-events';
 export * from './diag-log';

@@ -35,6 +35,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Plugins im Chat:** Ein Schlüssel, der älter als ein Tag ist, gilt weiter als Wiederholung, statt einen Serverfehler auszulösen.
 - **Plugin-Daten in der App:** Sichern und Einlesen steht in den Apps für iOS und Android nicht mehr als Knopf da, der nichts tut, sondern
   mit dem Hinweis auf den Browser.
+- **Offline zugesagt, aber zu spät:** Der Hinweis nennt jetzt den Termin und was aus der Antwort wurde, etwa „Lauftreff, Fr., 08.01., 18:00: Der
+  Termin ist inzwischen voll. Deine Zusage kam zu spät, du bist nicht dabei.“ Antippen öffnet den Termin. Er bleibt stehen, bis du ihn
+  schließt, auch nach einem Neustart.
+- **Ein Hinweis statt eines Stapels:** Haben mehrere Antworten nicht geklappt, steht das in einem Hinweis, der in die Glocke führt. Hinweise
+  haben einen Knopf zum Schließen und verdecken Kopf und Navigation nicht mehr.
+- **Kein falsches „Dabei“ nach einer Ablehnung:** Bis der Stand vom Server da ist, steht an der Antwort weiter „wird gesendet“. Das gilt auch für die
+  Warteliste, Mitfahrten, Umfragen und Nachrichten.
+- **Glocke bei jeder abgelehnten Zusage:** Auch wenn ein Termin inzwischen gelöscht ist, „Vielleicht“ nicht mehr geht oder deine Gäste nicht mehr
+  passen, steht das in der Glocke, und ein Push kommt, falls du den Hinweis nicht gesehen hast.
 - **Pfeile im Kalender:** Nach dem Klick bleibt kein halber Rahmen mehr stehen.
 - **Vereinswechsel in den Apps:** Schnelles Hin- und Herwechseln meldet nicht mehr ab. Bisher konnte die Sitzung enden, und noch nicht Gesendetes ging verloren.
 - **Safari, iPhone im Browser und Mac-App:** Änderungen anderer, neue Nachrichten und abgelehnte Zusagen erscheinen sofort. Bisher

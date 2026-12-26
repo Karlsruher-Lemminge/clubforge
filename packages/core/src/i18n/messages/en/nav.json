@@ -24,6 +24,12 @@
   "unread": "{label}, {count} unread",
   "switchClub": "{name}, switch club",
   "closeHint": "Tap to close",
+  "openEvent": "Tap to open {eventAcc}",
+  "openBell": "See your notifications",
+  "moreNotices": {
+    "one": "{count} more notice",
+    "other": "{count} more notices"
+  },
   "dismissHint": "Dismisses the notice",
   "updateBanner": "Please update the app: this club requires at least version {min}. Not everything works until then.",
   "offlineBanner": "Offline – you are seeing the last saved state. RSVPs and messages will be sent once you are back online.",

@@ -24,6 +24,12 @@
   "unread": "{label}, {count} ungelesen",
   "switchClub": "{name}, Verein wechseln",
   "closeHint": "Tippen zum Schließen",
+  "openEvent": "Tippen öffnet {eventAcc}",
+  "openBell": "Mehr dazu in der Glocke",
+  "moreNotices": {
+    "one": "Noch {count} weiterer Hinweis",
+    "other": "Noch {count} weitere Hinweise"
+  },
   "dismissHint": "Schließt den Hinweis",
   "updateBanner": "Bitte App aktualisieren: Dieser Verein verlangt mindestens Version {min}. Bis dahin funktioniert nicht alles.",
   "offlineBanner": "Offline – du siehst den letzten Stand. Zusagen und Nachrichten werden gesendet, sobald du wieder online bist.",

@@ -32,6 +32,18 @@
   "not_a_group": "Das geht nur in Unterhaltungen mit mehreren Personen.",
   "server_error": "Der Server konnte das nicht ausführen. Bitte versuche es später noch einmal.",
   "waitlist": "{eventNom} ist voll – du stehst auf der Warteliste (Platz {pos}).",
+  "answer": {
+    "full": "{eventNom} ist inzwischen voll. Deine Zusage kam zu spät, du bist nicht dabei.",
+    "closed": "Die Anmeldefrist ist abgelaufen. Deine Antwort kam zu spät und wurde nicht übernommen.",
+    "cancelled": "{eventNom} wurde abgesagt, deine Antwort wurde nicht übernommen.",
+    "gone": "{eventNom} ist gelöscht oder für dich nicht mehr sichtbar. Deine Antwort wurde nicht übernommen.",
+    "guestsFull": "Für weitere Gäste ist kein Platz mehr frei. Du bist weiter dabei, die neuen Gäste nicht.",
+    "guestsLimit": "Deine neuen Gäste wurden nicht übernommen, es sind mehr als erlaubt.",
+    "maybe": "„Vielleicht“ ist hier nicht mehr möglich, deine Antwort wurde nicht übernommen.",
+    "manyRejected": "{count} Antworten haben nicht geklappt.",
+    "manyWaitlist": "Bei {count} Antworten stehst du auf der Warteliste.",
+    "manyMixed": "{count} Antworten haben nicht geklappt oder stehen auf der Warteliste."
+  },
   "reportPrefix": "Deine Meldung wurde nicht angenommen: {text}",
   "code": {
     "forbidden": "Dafür fehlt dir die Berechtigung.",

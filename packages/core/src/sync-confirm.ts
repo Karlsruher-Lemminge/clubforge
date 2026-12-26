@@ -74,3 +74,40 @@ export function watchConfirmation(db: Reader & { readonly connected: boolean }, 
   }, EVERY_MS);
   return stop;
 }
+
+/**
+ * Beantwortete Commands, deren vorläufige Änderung der Serverstand noch ersetzen muss (`pending_command.settled`): Sonst
+ * stünde nach einer Ablehnung bis zum nächsten Abgleich „Dabei“ da wie eine gültige Zusage. PowerSync führt vorläufig
+ * geänderte Zeilen in `ps_updated_rows` und leert die Tabelle, wenn es den Serverstand übernimmt. Gibt true zurück, wenn
+ * nichts mehr aussteht. Fehlt die interne Tabelle nach einem Update, verschwindet die Marke sofort statt nie.
+ */
+export async function clearSettled(db: Pick<AbstractPowerSyncDatabase, 'getOptional' | 'execute'>): Promise<boolean> {
+  if (!(await db.getOptional('SELECT id FROM pending_command WHERE settled = 1 LIMIT 1'))) return true;
+  const known = await db.getOptional('SELECT 1 AS n FROM ps_updated_rows LIMIT 1').then((r) => (r ? 'open' : 'none'), () => 'unknown');
+  if (known === 'open') return false;
+  // In einer Anweisung: Zwischen Abfrage und Löschen kann die nächste Ablehnung eintreffen
+  await db.execute(`DELETE FROM pending_command WHERE settled = 1${known === 'unknown' ? '' : ' AND NOT EXISTS (SELECT 1 FROM ps_updated_rows)'}`);
+  return !(await db.getOptional('SELECT id FROM pending_command WHERE settled = 1 LIMIT 1'));
+}
+
+const SETTLE_EVERY_MS = 1000;
+
+/** Marken abräumen, sobald der Serverstand da ist; auch die, die beim Beenden der App liegen blieben. */
+export function watchSettled(db: Pick<AbstractPowerSyncDatabase, 'getOptional' | 'execute' | 'registerListener'>): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const check = async () => {
+    clearTimeout(timer);
+    const done = await clearSettled(db).catch(() => true); // geschlossen: nichts mehr zu tun
+    clearTimeout(timer);
+    // Ein Abgleich ohne neue Daten ändert den Status womöglich nicht
+    if (!done && !stopped) timer = setTimeout(() => void check(), SETTLE_EVERY_MS);
+  };
+  const off = db.registerListener({ statusChanged: () => void check() });
+  void check();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    off?.();
+  };
+}

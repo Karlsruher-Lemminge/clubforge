@@ -10,8 +10,10 @@ import { pathToFileURL } from 'node:url';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setCommitment } from './commands';
+import { ClubforgeConnector } from './connector';
 import { AppSchema } from './schema';
-import { CONFIRM_WAIT_MS, pendingTarget, renewConfirmation, UNKNOWN_TARGET, watchConfirmation } from './sync-confirm';
+import { clearSettled, CONFIRM_WAIT_MS, pendingTarget, renewConfirmation, UNKNOWN_TARGET, watchConfirmation, watchSettled } from './sync-confirm';
 
 const app = createRequire(new URL('../../../apps/mobile/package.json', import.meta.url));
 const web = createRequire(app.resolve('@powersync/web'));
@@ -48,6 +50,7 @@ async function realDb() {
     executeRaw: async (sql: string, params?: unknown[]) => ({ rawRows: (await raw(sql, params)).rows }),
     get: async (sql: string, params?: unknown[]) => (await all(sql, params))[0],
     getOptional: async (sql: string, params?: unknown[]) => (await all(sql, params))[0] ?? null,
+    getAll: all,
   };
   const transaction = async <T>(fn: (t: typeof tx) => Promise<T>) => {
     await raw('BEGIN');
@@ -159,6 +162,63 @@ describe('renewConfirmation am echten PowerSync-Kern', () => {
     expect(await kv()).toEqual(before);
     await d.raw("UPDATE ps_kv SET key = 'neu' WHERE key = 'target_checkpoint_request_id'");
     expect(await renewConfirmation(d.db)).toBe(false);
+  });
+});
+
+describe('Vorläufige Zusage nach der Antwort des Servers', () => {
+  beforeEach(async () => {
+    d = await realDb();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** „Dabei“ antippen und übertragen; der Serverstand kommt erst mit `checkpoint`. */
+  async function answer(status: number, body: object) {
+    await d.connect();
+    await d.checkpoint();
+    await setCommitment(d.db, 'me', 'o', 'going');
+    const [q] = await d.all("SELECT data FROM ps_crud WHERE data LIKE '%command_queue%'");
+    const { id, data } = JSON.parse(q!.data as string);
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status }));
+    const queue = [{ crud: [{ id, table: 'command_queue', opData: data }], complete: () => d.uploaded() }];
+    const auth = { apiBase: '', getToken: async () => null, headers: async () => ({}), onSessionRevoked: () => undefined };
+    await new ClubforgeConnector(auth, 'me').uploadData({ ...d.db, getNextCrudTransaction: async () => queue.shift() ?? null } as never);
+    await clearSettled(d.db);
+  }
+  /** Was die Karte zeigt: vorläufige Antwort und „wird gesendet“ */
+  const card = async () => [(await d.all('SELECT status FROM commitment'))[0]?.status ?? null, (await d.all("SELECT id FROM pending_command WHERE target_id = 'o'")).length];
+
+  it.each([
+    ['Ablehnung', 409, { code: 'capacity_full' }],
+    ['Warteliste', 202, { result: { status: 'waitlist', waitlist_pos: 1 } }],
+  ])('%s: bleibt unfertig, bis der Serverstand da ist', async (_, status, body) => {
+    await answer(status, body);
+    expect(await d.all('SELECT id FROM command_result'), 'der Hinweis kommt sofort').toHaveLength(1);
+    expect(await card()).toEqual(['going', 1]);
+    expect(await d.checkpoint(), 'Stand von vor der Antwort').toBe(false);
+    await clearSettled(d.db);
+    expect(await card()).toEqual(['going', 1]);
+    await d.fetchNumber('7');
+    expect(await d.checkpoint('7')).toBe(true);
+    expect(await clearSettled(d.db)).toBe(true);
+    expect(await card()).toEqual([null, 0]);
+  });
+
+  it('angenommen: sofort fertig', async () => {
+    await answer(202, { result: { status: 'going' } });
+    expect(await card()).toEqual(['going', 0]);
+  });
+
+  it('räumt nach einem Neustart auf und hält nichts fest, wenn die interne Tabelle fehlt', async () => {
+    await answer(409, { code: 'capacity_full' });
+    const stop = watchSettled(d.db); // Start der App, noch ohne Serverstand
+    await vi.waitFor(async () => expect(await card()).toEqual(['going', 1]));
+    await d.fetchNumber('7');
+    await d.checkpoint('7');
+    await vi.waitFor(async () => expect(await card()).toEqual([null, 0]), 3000);
+    stop();
+    await d.raw("INSERT INTO pending_command (id, settled) VALUES ('k', 1)");
+    const renamed = { ...d.db, getOptional: (q: string) => (q.includes('ps_updated_rows') ? Promise.reject(new Error('no such table')) : d.db.getOptional(q)) };
+    expect(await clearSettled(renamed as never)).toBe(true);
   });
 });
 

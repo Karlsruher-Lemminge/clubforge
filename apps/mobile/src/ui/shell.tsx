@@ -5,11 +5,11 @@
  * Logo, Titel und Knöpfen); der Rahmen liefert sie über `HeaderBrand`/`HeaderExtras`. Dazu der Verbindungsstatus und Hinweise zu
  * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
-import { cap, DESKTOP_MIN, type GroupTerms, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen } from '@clubforge/core';
+import { answerNotice, answerSummary, cap, DESKTOP_MIN, failedAnswers, type GroupTerms, parseAbout, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,7 +26,7 @@ import { Logo, LogoTile } from './brand';
 import { ClubLinks } from './club-links';
 import { ClubSwitcher } from './club-switcher';
 import { NoticeBanners, useMaintenance } from './banners';
-import { Bell, Building, CalendarDays, ChevronDown, Contact, House, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff } from './icons';
+import { Bell, Building, CalendarDays, ChevronDown, Contact, House, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff, X } from './icons';
 import { SidebarApps } from './extensions';
 import { FAMILY, FS } from './fonts';
 import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, HeaderSync, IconButton, KeyboardRoom, Text } from './kit';
@@ -439,6 +439,20 @@ interface ResultRow {
   code: string | null;
   detail: string | null;
   result: string | null;
+  about: string | null;
+}
+
+/** Höchstens so viele Hinweise zugleich; geschlossene machen den nächsten Platz. */
+const MAX_NOTICES = 2;
+
+interface Notice {
+  /** Ergebnisse, die der Hinweis zusammenfasst; Schließen und Antippen erledigen alle */
+  ids: string[];
+  text: string;
+  error: boolean;
+  own: boolean;
+  /** Ziel beim Antippen; ohne Ziel schließt es nur */
+  open?: 'bell' | { occurrence: string };
 }
 
 const inForeground = (s: string | null | undefined): boolean => s !== 'background' && s !== 'inactive';
@@ -452,35 +466,54 @@ function ResultToasts() {
   const db = usePowerSync();
   const { data: all } = useQuery<ResultRow>(Q_UNSEEN_RESULTS);
   const space = useToastSpace();
+  const path = usePathname();
   // Was ein offener Melde-Dialog selbst zeigt, erst nach dem Schließen
   const claimed = useClaimedResults();
   const data = useMemo(() => all.filter((r) => !claimed.has(r.id)), [all, claimed]);
-  const messages = useMemo(
-    () =>
-      data
-        .map((r) => {
-          if (r.name === 'report.create') {
-            const res = reportResult(r, locale);
-            if (res.kind === 'noReviewer') return { id: r.id, text: tr('moderation.noReviewer.toast'), error: false, own: false };
-            return res.kind === 'rejected' ? { id: r.id, text: tr('errors.reportPrefix', { text: res.text }), error: true, own: false } : null;
-          }
-          // Zusagen: der Server meldet das Ergebnis auch per Push, wenn das Gerät es nicht als gesehen meldet
-          const own = r.name === 'commitment.set';
-          if (!r.ok) return { id: r.id, text: rejectionText(tr, r.code, g, terms.event, terms.topic) ?? r.detail ?? tr('errors.failedShort'), error: true, own };
-          const res = r.result ? JSON.parse(r.result) : null;
-          if (own && res?.status === 'waitlist')
-            return { id: r.id, text: tr('errors.waitlist', { eventNom: cap(terms.event.the.nom), pos: res.waitlist_pos }), error: false, own };
-          return null;
-        })
-        .filter((m): m is { id: string; text: string; error: boolean; own: boolean } => m !== null),
-    [data, g, terms, tr, locale],
-  );
+  const messages = useMemo<Notice[]>(() => {
+    const eventNom = cap(terms.event.the.nom);
+    const rejected = (r: ResultRow) => rejectionText(tr, r.code, g, terms.event, terms.topic) ?? r.detail ?? tr('errors.failedShort');
+    const { answers, rest } = failedAnswers(data);
+    const out: Notice[] = [];
+    // Eigene Antworten, die nicht ankamen: ab zweien ein Hinweis, die Einzelheiten stehen in der Glocke
+    if (answers.length > 1) out.push({ ids: answers.flatMap((a) => a.ids), own: true, open: 'bell', ...answerSummary(answers.map((a) => a.last), locale) });
+    else
+      for (const { last, ids } of answers) {
+        const n = answerNotice(last, locale, eventNom, last.ok ? '' : rejected(last));
+        const about = parseAbout(last.about);
+        if (n) out.push({ ids, own: true, open: about?.title && last.code !== 'not_found' ? { occurrence: about.id } : 'bell', ...n });
+      }
+    for (const r of rest) {
+      const ids = [r.id];
+      if (r.name === 'report.create') {
+        const res = reportResult(r, locale);
+        if (res.kind === 'noReviewer') out.push({ ids, text: tr('moderation.noReviewer.toast'), error: false, own: false });
+        else if (res.kind === 'rejected') out.push({ ids, text: tr('errors.reportPrefix', { text: res.text }), error: true, own: false });
+      } else if (r.name === 'commitment.set') {
+        // Zusagen: der Server meldet das Ergebnis auch per Push, wenn das Gerät es nicht als gesehen meldet
+        const n = answerNotice(r, locale, eventNom, r.ok ? '' : rejected(r));
+        if (n) out.push({ ids, own: true, ...n });
+      } else if (!r.ok) out.push({ ids, text: rejected(r), error: true, own: false });
+    }
+    return out;
+  }, [data, g, terms, tr, locale]);
 
+  const markSeen = useCallback((ids: string[]) => db.execute(`UPDATE command_result SET seen = 1 WHERE id IN (${ids.map(() => '?').join(',')})`, ids), [db]);
   // Erfolgreiche Ergebnisse ohne Hinweis sofort als gesehen markieren
   useEffect(() => {
-    const silent = data.filter((r) => !messages.some((m) => m.id === r.id)).map((r) => r.id);
-    if (silent.length) void db.execute(`UPDATE command_result SET seen = 1 WHERE id IN (${silent.map(() => '?').join(',')})`, silent);
-  }, [data, db, messages]);
+    const shown = new Set(messages.flatMap((m) => m.ids));
+    const silent = data.filter((r) => !shown.has(r.id)).map((r) => r.id);
+    if (silent.length) void markSeen(silent);
+  }, [data, markSeen, messages]);
+
+  const press = async (m: Notice) => {
+    await markSeen(m.ids);
+    if (!m.open) return;
+    // Der Termin kann seit dem Hinweis vom Gerät verschwunden sein: Dann weiß nur noch die Glocke davon
+    const there = m.open !== 'bell' && (await db.getOptional('SELECT id FROM occurrence WHERE id = ?', [m.open.occurrence]));
+    const href = m.open !== 'bell' && there ? `/termin/${m.open.occurrence}` : BELL.href;
+    if (path !== href) router.push(href as never);
+  };
 
   // Hinweis zu einer Zusage bei geöffneter App angezeigt: dem Server melden, damit Push und Mail dazu entfallen
   // (Issue #7). Im Hintergrund (Tab verdeckt, Gerät gesperrt) zählt der Toast nicht, erst wenn die App wieder vorn ist.
@@ -493,33 +526,50 @@ function ResultToasts() {
   const reported = useRef(new Set<string>());
   useEffect(() => {
     if (!active) return;
-    const ids = messages.filter((m) => m.own && !reported.current.has(m.id)).map((m) => m.id);
+    const ids = messages.filter((m) => m.own).flatMap((m) => m.ids).filter((id) => !reported.current.has(id));
     if (!ids.length) return;
     for (const id of ids) reported.current.add(id);
     void reportResultsSeen(db, ids);
   }, [active, db, messages]);
 
   if (!messages.length) return null;
+  const more = messages.length - MAX_NOTICES;
+  const ink = t.dark ? t.onStatus : '#fff';
   return (
     <View style={[styles.toasts, { bottom: 16 + space }]} pointerEvents="box-none">
-      {messages.map((m) => (
-        <Pressable
-          key={m.id}
-          testID="toast"
-          accessibilityRole="alert"
-          accessibilityHint={tr('nav.dismissHint')}
-          onPress={() => void db.execute('UPDATE command_result SET seen = 1 WHERE id = ?', [m.id])}
-          style={({ pressed, ...s }) => [
-            styles.toast,
-            { backgroundColor: m.error ? t.danger : t.waitlist },
-            (s as { focused?: boolean }).focused && focusRing(t, true),
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Text style={{ color: t.dark ? t.onStatus : '#fff', fontWeight: '700', fontSize: FS.md }}>{m.text}</Text>
-          <Text style={{ color: t.dark ? t.onStatus : '#fff', fontSize: FS.xs }}>{tr('nav.closeHint')}</Text>
-        </Pressable>
-      ))}
+      <ScrollView style={styles.toastScroll} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+        {messages.slice(0, MAX_NOTICES).map((m, i) => {
+          const hint = !m.open ? tr('nav.closeHint') : m.open === 'bell' ? tr('nav.openBell') : tr('nav.openEvent', { eventAcc: terms.event.the.acc });
+          return (
+            <View key={m.ids[0]} testID="toast" accessibilityRole="alert" style={[styles.toast, { backgroundColor: m.error ? t.danger : t.waitlist }]}>
+              <Pressable
+                testID="toast-open"
+                accessibilityRole="button"
+                onPress={() => void press(m)}
+                style={({ pressed, ...s }) => [styles.toastBody, (s as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.85 }]}
+              >
+                <Text style={{ color: ink, fontWeight: '700', fontSize: FS.md }}>{m.text}</Text>
+                <Text style={{ color: ink, fontSize: FS.xs }}>{hint}</Text>
+                {more > 0 && i === MAX_NOTICES - 1 ? (
+                  <Text testID="toast-more" style={{ color: ink, fontSize: FS.xs }}>
+                    {tr('nav.moreNotices', { count: more })}
+                  </Text>
+                ) : null}
+              </Pressable>
+              <Pressable
+                testID="toast-close"
+                accessibilityRole="button"
+                accessibilityLabel={tr('common.close')}
+                accessibilityHint={tr('nav.dismissHint')}
+                onPress={() => void markSeen(m.ids)}
+                style={({ pressed, ...s }) => [styles.toastClose, (s as { focused?: boolean }).focused && focusRing(t, true), pressed && { opacity: 0.7 }]}
+              >
+                <X size={20} color={ink} strokeWidth={2} />
+              </Pressable>
+            </View>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
@@ -539,6 +589,10 @@ const styles = StyleSheet.create({
   syncDot: { width: 8, height: 8, borderRadius: 4 },
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   offline: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 16 },
-  toasts: { position: 'absolute', left: 16, right: 16, bottom: 16, gap: 8, alignItems: 'center' },
-  toast: { padding: 12, borderRadius: CARD_RADIUS, maxWidth: 520, width: '100%', gap: 2 },
+  // Höchstens die untere Hälfte: Kopf und Navigation bleiben auch mit großer Schrift frei
+  toasts: { position: 'absolute', left: 16, right: 16, bottom: 16, maxHeight: '50%', alignItems: 'center' },
+  toastScroll: { flexGrow: 0, flexShrink: 1, maxWidth: 520, width: '100%' },
+  toast: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: CARD_RADIUS },
+  toastBody: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', gap: 2, paddingVertical: 12, paddingLeft: 12, borderRadius: CARD_RADIUS },
+  toastClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: CARD_RADIUS },
 });
