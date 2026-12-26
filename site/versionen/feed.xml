@@ -5,8 +5,24 @@
   <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/feed.xml</id>
   <link rel="self" type="application/atom+xml" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/feed.xml"/>
   <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/"/>
-  <updated>2026-12-26T12:00:00Z</updated>
+  <updated>2026-12-27T12:00:00Z</updated>
   <author><name>clubforge</name></author>
+  <entry>
+    <title>clubforge 0.8.7</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.7</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.7"/>
+    <updated>2026-12-27T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Plugins ohne Programmieren:&lt;/strong&gt; Formulare und Tabellen aus dem Manifest eines Plugins erscheinen jetzt in der App, am Termin, in der Gruppe, im eigenen Profil, unter „Verein“ und auf eigenen Seiten, auf allen Geräten und auf Wunsch auch ohne Netz (Rezept).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Geheime Wahl:&lt;/strong&gt; Eine Umfrage kann geheim sein. Dann steht auch auf dem Server nicht, wer was gewählt hat; jede Person hat eine endgültige Stimme, und das Ergebnis erscheint am Ende, ab drei Stimmen (Grenzen).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Videotreffen am Termin:&lt;/strong&gt; Link oder ganze Einladung von Google Meet, Teams, Zoom, Jitsi, Webex oder einem eigenen Server einfügen, die App liest Link, Telefonnummer und PIN heraus. Am Termin steht „Teilnehmen“, kurz vor Beginn auch auf „Heute“. Links, die bisher im Feld „Ort“ stehen, erkennt die App von selbst (wer den Link sieht).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Google Meet erstellen:&lt;/strong&gt; Verbindet der Verein ein Konto seines Google Workspace, legt ein Knopf im Formular das Treffen an (Verwaltung › Videotreffen, docs/betrieb).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Statistik in Plugins:&lt;/strong&gt; Ein Plugin wertet mit Recht des Admins Zu- und Absagen je Terminserie, Monat, Quartal oder Jahr aus, nur für ausgewählte Rollen. Werte aus weniger als fünf Personen fehlen (docs/plugins).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Plugins im Gruppenkanal:&lt;/strong&gt; Gibt der Admin eine Gruppe frei, schreibt ein Plugin dort unter seinem Namen und antwortet, wenn jemand es mit &lt;code&gt;@Name&lt;/code&gt; anspricht. Den übrigen Verlauf liest es nicht (docs/plugins).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Dienste neben clubforge:&lt;/strong&gt; Der Dienst eines Plugins kann als Container auf dem Server von clubforge laufen, ohne eigene Adresse und Zertifikat. Er erreicht nur die Schnittstelle für Dienste und Ziele, die der Betrieb freigibt (&lt;code&gt;deploy/plugin.sh&lt;/code&gt;, braucht Docker ab 28, docs/plugins).&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
   <entry>
     <title>clubforge 0.8.6</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.6</id>
@@ -247,40 +263,6 @@
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Desktop-App für macOS und Windows&lt;/strong&gt; (Vorschau, noch ohne Signatur): eine App für alle Vereine wie am Handy, mit Anmeldung im System-Browser, Systemmitteilungen, Zahl am Symbol, Weiterlaufen im Hintergrund und Autostart (SPEC-desktop).&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Push-Gateway&lt;/strong&gt; (&lt;code&gt;push-gateway&lt;/code&gt;, eigener Dienst im Image): nimmt Web Push der Vereinsserver an und reicht ihn Ende-zu-Ende verschlüsselt an die Desktop-App weiter. Vereinsserver melden es über &lt;code&gt;CF_PUSH_GATEWAY&lt;/code&gt; im Manifest.&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.6.0</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.6.0</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.6.0"/>
-    <updated>2026-10-27T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Sicherheit&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Termine:&lt;/strong&gt; Wer einen Termin bearbeitet, braucht für eine weitere Zielgruppe (vereinsweit, andere Gruppen, Eingeladene) dieselben Rechte wie beim Anlegen; Verantwortliche ändern die Zielgruppe nicht mehr.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Schreibsperre und Verhaltensregeln&lt;/strong&gt; gelten jetzt auch für Neuigkeiten, Themen, Umfrage-Optionen, Mitfahrten, Kommentare zur Zusage und Profiltexte; Bearbeiten einer Nachricht prüft dieselben Regeln wie das Schreiben.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Anmeldung:&lt;/strong&gt; Sitzungen enden mit ihrem Ablauf auch für Zugangstoken. In der App gilt ein Anmeldenachweis nur einmal und nur zehn Minuten; die App verbindet nur Vereine, deren Schnittstelle unter der eingegebenen Adresse liegt, und nutzt immer die eigene Rückleitung des Vereins.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Web:&lt;/strong&gt; Endet die Sitzung (Sperre, Austritt, Ablauf), löscht der Browser die lokalen Daten.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Benachrichtigungen:&lt;/strong&gt; Push und Mail zu Nachrichten gehen nicht mehr raus, wenn die Person die Unterhaltung nicht mehr lesen darf, die Nachricht gemeldet, entfernt oder der Autor blockiert ist. Gelöschte und entfernte Nachrichten verschwinden auch aus Glocke und Zustellaufträgen. „Neuer Termin“ nennt private Gruppen nur deren Mitgliedern.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Sync:&lt;/strong&gt; Nach dem Austritt endet die Synchronisierung sofort, nicht erst mit dem Ablauf des Tokens.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Datenbank:&lt;/strong&gt; Login-Adressen und Sperrgründe liest nur die Person selbst und die Vereinsverwaltung; Schreibregeln prüfen auch den Zustand nach der Änderung; interne Funktionen sind für die Schnittstelle gesperrt.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Uploads:&lt;/strong&gt; Speicherobergrenze je Person (2 GB) und Begrenzung abgelehnter Uploads; bei Last kommt „Gerade werden viele Dateien verarbeitet“. Logos werden neu kodiert, SVG-Prüfung strenger. Die PDF-Vorschau folgt keinen Verweisen aus der Sandbox.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Private Gruppen:&lt;/strong&gt; Termine und Neuigkeiten verraten die Kennung privater Ziel-Gruppen nur noch deren Mitgliedern.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Termine für mehrere Gruppen:&lt;/strong&gt; Das Recht, Termine anzulegen, in einer Zielgruppe genügt weiter; weitere Zielgruppen gehen nur noch, wenn man dort Mitglied ist (vorher auch fremde und private Gruppen).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Links ohne Anmeldung:&lt;/strong&gt; Der Download-Link des Datenexports gilt 10 Minuten (die App holt beim Tippen einen neuen, der Export bleibt 48 Stunden abrufbar). Abmelde-Links gelten 13 Monate ab Versand und nur für aktive Mitglieder.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;Geändert&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Gruppen-Direktnachrichten:&lt;/strong&gt; Wer neu hinzukommt, sieht die bisherigen Nachrichten nicht mehr. Die Verwaltung kann das unter „Standardwerte“ wieder einschalten; es gilt für alle, die ab dann hinzukommen. Wer eine Unterhaltung verlässt, verliert wie bisher alle Nachrichten auf dem Gerät.&lt;/li&gt;
-&lt;li&gt;Wiederholungen, die nie einen Termin ergeben, und Termine außerhalb 1970–2100 werden abgelehnt.&lt;/li&gt;
-&lt;li&gt;Terminfindung: Ja-Stimmen werden nur für die Zeit der gewählten Option als Zusage übernommen.&lt;/li&gt;
-&lt;li&gt;Reaktionen sind nur noch Emojis.&lt;/li&gt;
-&lt;li&gt;Dauerhafte Serverfehler halten die Warteschlange der App nicht mehr auf („Der Server konnte das nicht ausführen“).&lt;/li&gt;
-&lt;li&gt;Die Warnung zur Mindestteilnehmerzahl zählt Gäste mit; die Suche auf dem Server blendet gemeldete Nachrichten aus.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;Behoben&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;Der Einladungslink funktioniert auch in Browsern mit anderer Sprache.&lt;/li&gt;
-&lt;li&gt;Ein einzelnes fehlerhaftes Ereignis hält Benachrichtigungen nicht mehr auf (wird nach drei Versuchen übersprungen).&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>

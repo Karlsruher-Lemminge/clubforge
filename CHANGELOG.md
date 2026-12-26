@@ -6,18 +6,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
-## [0.8.6] - 2026-12-26
+## [0.8.7] - 2026-12-27
 
 ### Neu
 
-- **Dateien in Plugins:** Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau,
-  wer den Eintrag liest; Bilder verlieren Aufnahmeort und Kameradaten ([docs/plugins](docs/plugins/referenz/sammlungen.md#dateien)).
-- **Formulare für Leute ohne Konto:** Ein Plugin kann ein öffentliches Formular mitbringen, etwa für ein Probetraining. Vereins-Admins schalten es
-  ein und bekommen einen Link; jede Einsendung wartet, bis jemand sie übernimmt ([docs/plugins](docs/plugins/referenz/oeffentlich.md)).
-- **Eigene Profilfelder:** Der Verein ergänzt Felder wie „Schwimmabzeichen“ oder „Lizenz gültig bis“ als Text, Auswahl oder Datum
-  (Verwaltung › Profil und Sportarten). Jede Person füllt sie selbst aus und entscheidet, wer sie sieht.
-- **Bildschirm im Vereinsheim:** Ein Link zeigt die kommenden Termine auf einem Fernseher oder Tablet, ohne Konto und ohne Namen
-  (Verwaltung › Bildschirme, [docs/betrieb](docs/betrieb/bildschirm.md)).
 - **Plugins ohne Programmieren:** Formulare und Tabellen aus dem Manifest eines Plugins erscheinen jetzt in der App, am Termin, in der Gruppe, im
   eigenen Profil, unter „Verein“ und auf eigenen Seiten, auf allen Geräten und auf Wunsch auch ohne Netz ([Rezept](docs/plugins/rezepte/formular-ohne-code.md)).
 - **Geheime Wahl:** Eine Umfrage kann geheim sein. Dann steht auch auf dem Server nicht, wer was gewählt hat; jede Person hat eine endgültige
@@ -34,6 +26,19 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Dienste neben clubforge:** Der Dienst eines Plugins kann als Container auf dem Server von clubforge laufen, ohne eigene Adresse und Zertifikat.
   Er erreicht nur die Schnittstelle für Dienste und Ziele, die der Betrieb freigibt (`deploy/plugin.sh`, braucht Docker ab 28,
   [docs/plugins](docs/plugins/betrieb.md#dienst-neben-clubforge)).
+
+## [0.8.6] - 2026-12-26
+
+### Neu
+
+- **Dateien in Plugins:** Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau,
+  wer den Eintrag liest; Bilder verlieren Aufnahmeort und Kameradaten ([docs/plugins](docs/plugins/referenz/sammlungen.md#dateien)).
+- **Formulare für Leute ohne Konto:** Ein Plugin kann ein öffentliches Formular mitbringen, etwa für ein Probetraining. Vereins-Admins schalten es
+  ein und bekommen einen Link; jede Einsendung wartet, bis jemand sie übernimmt ([docs/plugins](docs/plugins/referenz/oeffentlich.md)).
+- **Eigene Profilfelder:** Der Verein ergänzt Felder wie „Schwimmabzeichen“ oder „Lizenz gültig bis“ als Text, Auswahl oder Datum
+  (Verwaltung › Profil und Sportarten). Jede Person füllt sie selbst aus und entscheidet, wer sie sieht.
+- **Bildschirm im Vereinsheim:** Ein Link zeigt die kommenden Termine auf einem Fernseher oder Tablet, ohne Konto und ohne Namen
+  (Verwaltung › Bildschirme, [docs/betrieb](docs/betrieb/bildschirm.md)).
 
 ## [0.8.5] - 2026-12-26
 
@@ -1242,7 +1247,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.6...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.7...HEAD
+[0.8.7]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.6...v0.8.7
 [0.8.6]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.3...v0.8.4

@@ -5,7 +5,7 @@
 # clubforge
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.8.6-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.8.7-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilotphase-orange)](#status)
 [![Docker Hub](https://img.shields.io/docker/v/clubforgeapp/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/clubforgeapp/clubforge)
 
@@ -38,7 +38,7 @@ available offline, in German and English. Each club runs its own server. It is i
   [installieren](docs/betrieb/desktop-app.md), mit Offline-Start und Push.
 - Die Apps für iOS und Android sind noch nicht in den Stores. Die Desktop-App für macOS und Windows ist eine Vorschau.
 
-Aktuelle Version: **0.8.6**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md), die Regeln dazu in
+Aktuelle Version: **0.8.7**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md), die Regeln dazu in
 [docs/versionen.md](docs/versionen.md).
 
 ## Funktionen
