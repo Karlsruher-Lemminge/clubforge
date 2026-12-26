@@ -27,6 +27,8 @@
 &lt;h2&gt;Behoben&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Tastatur auf Android:&lt;/strong&gt; Das Eingabefeld im Chat und der Senden-Knopf bleiben über der Tastatur, ebenso die Felder in Formularen und Dialogen (Termin anlegen, Mitfahrt, Melden, Anmeldung …). Bisher verdeckte sie die Tastatur.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Plugin im Chat ansprechen:&lt;/strong&gt; Das Plugin erfährt davon und kann antworten. Bisher kam die Meldung nie an.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Tippen auf einen Termin&lt;/strong&gt; öffnet ihn auch, wenn sich im selben Moment die Zusagen ändern.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Zahl der Zusagen:&lt;/strong&gt; Nach dem Zusagen oder Absagen stimmt „… dabei“ sofort, auch ohne Netz.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Symbol im Browser-Tab:&lt;/strong&gt; Auch Safari zeigt das Symbol des Vereins statt des alten oder gar keinem.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Geplante Neuigkeiten&lt;/strong&gt; erscheinen nicht mehr, wenn die Person inzwischen gesperrt ist oder nicht schreiben darf.&lt;/li&gt;

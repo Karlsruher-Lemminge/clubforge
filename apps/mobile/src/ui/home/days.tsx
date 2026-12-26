@@ -171,7 +171,8 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
               >
                 {fmtTime(o.start_at, loc)}
               </Text>
-              <View style={styles.text}>
+              {/* Der Druck gilt der Karte, auch wenn ein Sync den Text darin austauscht (`calendar/list.tsx`) */}
+              <View pointerEvents="none" style={styles.text}>
                 <Text style={{ fontSize: next ? FS.xl - 1 : FS.md + 1, lineHeight: next ? 24 : 21, fontWeight: '700', color: t.text }}>{o.title}</Text>
                 {held ? (
                   <Text testID={`answer-${o.id}-said`} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>

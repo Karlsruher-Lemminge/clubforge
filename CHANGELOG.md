@@ -27,6 +27,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - **Tastatur auf Android:** Das Eingabefeld im Chat und der Senden-Knopf bleiben über der Tastatur, ebenso die Felder in
   Formularen und Dialogen (Termin anlegen, Mitfahrt, Melden, Anmeldung …). Bisher verdeckte sie die Tastatur.
+- **Plugin im Chat ansprechen:** Das Plugin erfährt davon und kann antworten. Bisher kam die Meldung nie an.
+- **Tippen auf einen Termin** öffnet ihn auch, wenn sich im selben Moment die Zusagen ändern.
 - **Zahl der Zusagen:** Nach dem Zusagen oder Absagen stimmt „… dabei“ sofort, auch ohne Netz.
 - **Symbol im Browser-Tab:** Auch Safari zeigt das Symbol des Vereins statt des alten oder gar keinem.
 - **Geplante Neuigkeiten** erscheinen nicht mehr, wenn die Person inzwischen gesperrt ist oder nicht schreiben darf.

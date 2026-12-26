@@ -165,7 +165,8 @@ API_MAY_EXECUTE = {
 # Der Worker braucht mindestens diese (Zustellung, Glocke, Ablauf von Nachrichten, Terminvorschau)
 WORKER_NEEDS = {"cf_occurrence_has_deps(uuid)",
                 "cf_conversation_readers(uuid)", "cf_occurrence_counts(uuid)", "cf_club_settings()",
-                "cf_integration_login(text)", "cf_before_message_expiry(uuid[])", "cf_refresh_event_preview(uuid[])"}
+                "cf_integration_login(text)", "cf_before_message_expiry(uuid[])", "cf_refresh_event_preview(uuid[])",
+                "cf_plugin_groups(uuid)"}
 
 
 def _may(c, role: str, definer: list) -> set[str]:

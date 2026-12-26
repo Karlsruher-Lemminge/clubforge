@@ -56,6 +56,7 @@ def mentions(owner, mid: UUID) -> list:
 
 def build(owner, bot, ev) -> dict | None:
     with owner.connect() as c:
+        c.execute(text("SET LOCAL ROLE cf_worker"))  # mit den Rechten des Workers, der es im Betrieb baut
         return webhooks.PLUGIN_CATALOG["BotMentioned"].build(c, ev, webhooks.Account(bot.account, SCOPES, None, bot.id))
 
 

@@ -216,8 +216,9 @@ function Line({
       onPress={onPress}
       style={(s) => [styles.row, { borderBottomColor: t.divider }, opened && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
     >
-      <View style={styles.time}>{time}</View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      {/* Der Druck gilt der Zeile: Tauscht ein Sync den Text darin aus, während der Finger liegt, verwirft der Browser den Klick */}
+      <View pointerEvents="none" style={styles.time}>{time}</View>
+      <View pointerEvents="none" style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 21, color: quiet ? t.muted : t.text, textDecorationLine: struck ? 'line-through' : 'none' }}>{title}</Text>
         {text || count ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

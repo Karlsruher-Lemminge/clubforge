@@ -171,7 +171,8 @@ test('Chat: am ältesten Bild lädt die Ansicht weiter zurück, der Verlauf zeig
   await expect(thumb(page, neu)).toBeVisible({ timeout: 60_000 });
   await expect(thumb(page, alt)).toHaveCount(0); // nicht auf dem Gerät
 
-  // Ohne Verbindung: Hinweis statt Bild, später noch einmal
+  // Ohne Verbindung: Hinweis statt Bild, später noch einmal. Die Vorschau muss vorher geladen sein, sonst fehlt sie offline
+  await expect.poll(() => thumb(page, neu).locator('img').first().evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
   mia.setOffline!(true);
   await thumb(page, neu).click();
   await expect(page.getByTestId('image-viewer-offline')).toContainText('Ältere Bilder brauchen eine Verbindung', { timeout: 60_000 });
