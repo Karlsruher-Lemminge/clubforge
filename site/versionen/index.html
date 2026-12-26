@@ -47,11 +47,29 @@
   <div class="wrap">
     <h1>Versionen</h1>
     <p class="lead">Was sich mit jeder Version geändert hat, aus Sicht der Mitglieder und Admins. Hinweise für die Server-Betreuung stehen bei jedem Update in der Betriebsanleitung; welche App zu welchem Server passt, steht unter <a href="../betrieb/#versionen">Betrieb</a>.</p>
-    <p class="meta-row"><a href="#v0.8.7">0.8.7</a> · <a href="#v0.8.6">0.8.6</a> · <a href="#v0.8.5">0.8.5</a> · <a href="#v0.8.4">0.8.4</a> · <a href="#v0.8.3">0.8.3</a> · <a href="#v0.8.2">0.8.2</a> · <a href="#v0.8.1">0.8.1</a> · <a href="#v0.8.0">0.8.0</a> · <a href="#v0.7.0">0.7.0</a> · <a href="#v0.6.1">0.6.1</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
+    <p class="meta-row"><a href="#v0.8.8">0.8.8</a> · <a href="#v0.8.7">0.8.7</a> · <a href="#v0.8.6">0.8.6</a> · <a href="#v0.8.5">0.8.5</a> · <a href="#v0.8.4">0.8.4</a> · <a href="#v0.8.3">0.8.3</a> · <a href="#v0.8.2">0.8.2</a> · <a href="#v0.8.1">0.8.1</a> · <a href="#v0.8.0">0.8.0</a> · <a href="#v0.7.0">0.7.0</a> · <a href="feed.xml">Feed abonnieren (Atom)</a></p>
   </div>
 </section>
 <section class="prose-sec">
   <div class="wrap prose">
+<article class="release" id="v0.8.8">
+<h2>Version 0.8.8 <small>27.12.2026</small></h2>
+<h3>Geändert</h3>
+<ul>
+<li><strong>„Heute“ nach Tagen:</strong> Termine stehen unter „Heute“, „Morgen“ und dem Wochentag statt in einer langen Liste.</li>
+<li><strong>Unterseiten mit einer hellen Kopfzeile:</strong> Zurück und Titel, mehr Platz für den Inhalt. Suche und Glocke stehen am Handy auf den Hauptseiten.</li>
+<li><strong>Gruppen in zwei Reitern:</strong> „Meine“ und „Entdecken“, jeweils mit Anzahl.</li>
+<li><strong>Mitglieder nach Buchstaben:</strong> Die Liste ist vollständig, am Rand springt eine Leiste zum Anfangsbuchstaben.</li>
+<li><strong>Verein übersichtlicher:</strong> Bereiche als Kacheln, Karten von Plugins als Zeilen, die aufklappen.</li>
+<li><strong>Neuigkeit schreiben:</strong> Zuerst steht, an wen sie geht und wie viele Personen das sind. Eine Leiste setzt fett, kursiv, Überschrift, Liste und Link, auch in Chats. „Veröffentlichen“ bleibt immer sichtbar.</li>
+<li><strong>Profil bearbeiten:</strong> je Angabe eine Zeile mit Wert und Freigabe, die beim Antippen aufklappt.</li>
+<li><strong>Suche vor dem Tippen:</strong> zuletzt Gesuchtes (nur auf dem Gerät), Termine dieser Woche, Erwähnungen und Dateien.</li>
+<li><strong>Fehler melden kürzer:</strong> Was gesendet wird, steht in einem Satz und klappt auf Wunsch ganz auf.</li>
+<li><strong>Protokoll und Meldungen</strong> in der Verwaltung stehen nach Tagen und als Zeilen, die Erinnerung am Termin ist eine Zeile.</li>
+<li><strong>Im Dunkeln</strong> sind sehr dunkle Gruppenfarben aufgehellt, damit man sie erkennt.</li>
+<li><strong>Am Rechner</strong> steht neben der Liste der Gruppen und Mitglieder wieder, was zuletzt offen war. Der Kalender zeigt beim Laden Platzhalter.</li>
+</ul>
+</article>
 <article class="release" id="v0.8.7">
 <h2>Version 0.8.7 <small>27.12.2026</small></h2>
 <h3>Neu</h3>
@@ -270,14 +288,6 @@
 <h3>Behoben</h3>
 <ul>
 <li><strong>Desktop-App:</strong> Das Vereinslogo erscheint jetzt auch, wenn es als SVG auf dem Vereinsserver liegt; das Symbol in der macOS-Menüleiste ist einfarbig wie die übrigen Symbole dort.</li>
-</ul>
-</article>
-<article class="release" id="v0.6.1">
-<h2>Version 0.6.1 <small>28.10.2026</small></h2>
-<h3>Neu</h3>
-<ul>
-<li><strong>Desktop-App für macOS und Windows</strong> (Vorschau, noch ohne Signatur): eine App für alle Vereine wie am Handy, mit Anmeldung im System-Browser, Systemmitteilungen, Zahl am Symbol, Weiterlaufen im Hintergrund und Autostart (SPEC-desktop).</li>
-<li><strong>Push-Gateway</strong> (<code>push-gateway</code>, eigener Dienst im Image): nimmt Web Push der Vereinsserver an und reicht ihn Ende-zu-Ende verschlüsselt an die Desktop-App weiter. Vereinsserver melden es über <code>CF_PUSH_GATEWAY</code> im Manifest.</li>
 </ul>
 </article>
   </div>

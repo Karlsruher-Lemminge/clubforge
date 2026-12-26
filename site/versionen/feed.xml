@@ -8,6 +8,27 @@
   <updated>2026-12-27T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.8.8</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.8</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.8"/>
+    <updated>2026-12-27T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Geändert&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;„Heute“ nach Tagen:&lt;/strong&gt; Termine stehen unter „Heute“, „Morgen“ und dem Wochentag statt in einer langen Liste.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Unterseiten mit einer hellen Kopfzeile:&lt;/strong&gt; Zurück und Titel, mehr Platz für den Inhalt. Suche und Glocke stehen am Handy auf den Hauptseiten.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Gruppen in zwei Reitern:&lt;/strong&gt; „Meine“ und „Entdecken“, jeweils mit Anzahl.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Mitglieder nach Buchstaben:&lt;/strong&gt; Die Liste ist vollständig, am Rand springt eine Leiste zum Anfangsbuchstaben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Verein übersichtlicher:&lt;/strong&gt; Bereiche als Kacheln, Karten von Plugins als Zeilen, die aufklappen.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Neuigkeit schreiben:&lt;/strong&gt; Zuerst steht, an wen sie geht und wie viele Personen das sind. Eine Leiste setzt fett, kursiv, Überschrift, Liste und Link, auch in Chats. „Veröffentlichen“ bleibt immer sichtbar.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Profil bearbeiten:&lt;/strong&gt; je Angabe eine Zeile mit Wert und Freigabe, die beim Antippen aufklappt.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Suche vor dem Tippen:&lt;/strong&gt; zuletzt Gesuchtes (nur auf dem Gerät), Termine dieser Woche, Erwähnungen und Dateien.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Fehler melden kürzer:&lt;/strong&gt; Was gesendet wird, steht in einem Satz und klappt auf Wunsch ganz auf.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Protokoll und Meldungen&lt;/strong&gt; in der Verwaltung stehen nach Tagen und als Zeilen, die Erinnerung am Termin ist eine Zeile.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Im Dunkeln&lt;/strong&gt; sind sehr dunkle Gruppenfarben aufgehellt, damit man sie erkennt.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Am Rechner&lt;/strong&gt; steht neben der Liste der Gruppen und Mitglieder wieder, was zuletzt offen war. Der Kalender zeigt beim Laden Platzhalter.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.8.7</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.7</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.7"/>
@@ -252,17 +273,6 @@
 &lt;h2&gt;Behoben&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Desktop-App:&lt;/strong&gt; Das Vereinslogo erscheint jetzt auch, wenn es als SVG auf dem Vereinsserver liegt; das Symbol in der macOS-Menüleiste ist einfarbig wie die übrigen Symbole dort.&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.6.1</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.6.1</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.6.1"/>
-    <updated>2026-10-28T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Desktop-App für macOS und Windows&lt;/strong&gt; (Vorschau, noch ohne Signatur): eine App für alle Vereine wie am Handy, mit Anmeldung im System-Browser, Systemmitteilungen, Zahl am Symbol, Weiterlaufen im Hintergrund und Autostart (SPEC-desktop).&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Push-Gateway&lt;/strong&gt; (&lt;code&gt;push-gateway&lt;/code&gt;, eigener Dienst im Image): nimmt Web Push der Vereinsserver an und reicht ihn Ende-zu-Ende verschlüsselt an die Desktop-App weiter. Vereinsserver melden es über &lt;code&gt;CF_PUSH_GATEWAY&lt;/code&gt; im Manifest.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>
