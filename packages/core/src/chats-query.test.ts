@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { describe, expect, it } from 'vitest';
 
-import { Q_CHATS } from './queries';
+import { Q_CHATS, Q_UNSENT } from './queries';
 import { AppSchema } from './schema';
 
 const ME = 'ich';
@@ -21,7 +21,7 @@ function setup() {
   const say = (id: string, author: string, minute: number, body: string, mentions: string[] = [], more = {}) =>
     add('message', { id, conversation_id: 'c', author_id: author, body, created_at: `2026-12-25T10:0${minute}:00.000Z`, mention_ids: JSON.stringify(mentions), ...more });
   const row = () => db.prepare(Q_CHATS).all(...([ME, '2026-12-18T00:00:00.000Z', NOW] as never[]))[0] as Record<string, unknown>;
-  return { add, say, row };
+  return { add, say, row, db };
 }
 
 describe('Q_CHATS: wer mich erwähnt', () => {
@@ -65,4 +65,12 @@ describe('Q_CHATS: Farbe der Direktnachricht', () => {
     expect(chat([ME, 'ole'])).toMatchObject({ dm_names: 'Ole', dm_color: '#123456' });
     expect(chat([ME, 'ole', 'tom']).dm_color).toBeNull();
   });
+});
+
+it('Q_UNSENT zählt, was jemand eingegeben hat, nicht Gelesenes und schon Beantwortetes', () => {
+  const { add, db } = setup();
+  add('pending_command', { id: '1', name: 'message.send' });
+  add('pending_command', { id: '2', name: 'conversation.mark_read' });
+  add('pending_command', { id: '3', name: 'commitment.set', settled: 1 });
+  expect(db.prepare(Q_UNSENT).get()).toMatchObject({ n: 1 });
 });

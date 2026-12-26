@@ -5,7 +5,7 @@
  * Logo, Titel und Knöpfen); der Rahmen liefert sie über `HeaderBrand`/`HeaderExtras`. Dazu der Verbindungsstatus und Hinweise zu
  * abgelehnten Commands (SPEC-v2 § 2.5: optimistisch, Server entscheidet).
  */
-import { answerNotice, answerSummary, cap, DESKTOP_MIN, failedAnswers, type GroupTerms, parseAbout, Q_UNSEEN_RESULTS, reportResult, reportResultsSeen } from '@clubforge/core';
+import { answerNotice, answerSummary, cap, DESKTOP_MIN, failedAnswers, type GroupTerms, parseAbout, Q_UNSEEN_RESULTS, Q_UNSENT, reportResult, reportResultsSeen } from '@clubforge/core';
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -77,7 +77,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const split = useSplitSection();
   const ownHeader = DARK_HEAD.test(path) && !split;
   const { multi, setCounts } = useClubs();
-  const { data: queue, isLoading: queueLoading } = useQuery<{ n: number }>('SELECT count(*) AS n FROM pending_command WHERE settled IS NULL');
+  const { data: queue, isLoading: queueLoading } = useQuery<{ n: number }>(Q_UNSENT);
   const unsent = queue[0]?.n ?? 0;
   const { club } = useSession();
   const g = useTerms();

@@ -331,6 +331,14 @@ export const Q_MESSAGES = `
   LIMIT ?2`;
 
 /**
+ * Noch nicht gesendete Eingaben, für die Vereinsliste. Was die App nebenbei festhält (gelesen, Hinweis weggeklickt), zählt
+ * nicht: Wer eine Nachricht geschrieben hat, soll „1“ lesen.
+ */
+export const Q_UNSENT = `
+  SELECT count(*) AS n FROM pending_command WHERE settled IS NULL AND name NOT IN
+    ('conversation.mark_read', 'notification.mark_read', 'notification.mark_all_read', 'command.seen', 'hint.dismiss', 'onboarding.done', 'member_locale.set')`;
+
+/**
  * Chat-Liste (F-CHAT-02): alle synchronisierten Unterhaltungen mit letzter Nachricht, Ungelesen-Zähler (Nachrichten
  * anderer nach dem eigenen Lesestand; ohne Lesestand-Zeile ist alles ungelesen) und @-Markierung.
  * ?1 = ich, ?2 = Grenze für alte Event-Chats (ISO): Event- und Fahrt-Chats vergangener Termine ohne Aktivität seit
