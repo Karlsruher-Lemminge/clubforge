@@ -451,6 +451,11 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Datensätze (`limits`, `0067`) prüft `cf_plugin_limit` unter Sperre, nie die Seite.
 - `events.list` mit `club: true` (`events:read:club`, `0069`) umgeht die RLS der Person; `cf_plugin_reads_club` verlangt deshalb eine
   Freigabe, die nicht für alle gilt.
+- Nachrichten eines Plugins (Migration `0086`, `plugins/chat.py`) haben `author_id = NULL` und `source_name`: Vergleiche mit der Person immer
+  `IS DISTINCT FROM`, Namen per `LEFT JOIN` und `coalesce`. Geschrieben wird nur über `cf_plugin_message_add`, nur in Kanäle
+  freigegebener, nicht privater Gruppen; lesen darf ein Plugin allein, was es anspricht. `BotMentioned` trägt nur IDs.
+- Dienste neben clubforge (`deploy/plugin.sh`) richtet nur der Betrieb auf dem Server ein, nie die Verwaltung. Ihr Netz ist
+  `internal`; Caddy (`deploy/caddy/dienste.caddy`) lässt von dort nur die Schnittstelle für Dienste durch, nach außen führt nur `plugins/egress.py`.
 - Neue Commands, Routen und Fehlercodes in `diag-events.ts` eintragen.
 
 ### Zugriff für Programme (Migration `0057`, `server/clubforge/personal/`)

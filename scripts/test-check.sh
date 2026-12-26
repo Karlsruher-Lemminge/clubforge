@@ -21,6 +21,7 @@ case "$*" in
 	[ "$line" != fehlt ] || exit 1 # Tabelle gibt es noch nicht
 	printf '%s\n' $line ;;
 *"--status running --services"*) printf '%s\n' postgres powersync api worker pdfrender caddy ;;
+*compose.project=clubforge-plugin-kasse*) echo "$DIENST" ;;
 *"ps -a --format"*) echo "migrate exited 0" ;;
 esac
 STUB
@@ -66,5 +67,11 @@ run ERRORED
 check "Replikation abgebrochen: Fehler" 'error "keine Änderungen mehr"'
 run fehlt
 check "kein Sync-Speicher: Fehler" 'error "keine Sync-Konfiguration"'
+
+mkdir -p "$tmp/deploy/plugins/kasse" && : >"$tmp/deploy/plugins/kasse/compose.env"
+DIENST=running run ACTIVE
+check "Dienst eines Plugins läuft" 'good && grep -q "\[ OK \].*Plugin kasse" "$tmp/out"'
+DIENST=restarting run ACTIVE
+check "Dienst eines Plugins fällt aus: nur eine Warnung" 'good && grep -q "\[WARNUNG\].*Plugin kasse.*restarting" "$tmp/out"'
 
 [ "$failed" = 0 ] || { echo "--- letzte Ausgabe"; cat "$tmp/out"; exit 1; }

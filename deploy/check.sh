@@ -99,6 +99,13 @@ running="$(dc ps --status running --services 2>/dev/null)"
 for s in $want; do
 	if printf '%s\n' "$running" | grep -qx "$s"; then ok "$s läuft"; else bad "$s läuft nicht (docker compose ps -a in deploy/)"; fi
 done
+# Dienste von Plugins (deploy/plugin.sh): eigene Compose-Projekte. Fällt einer aus, läuft clubforge ohne ihn weiter
+for f in "$DEPLOY_DIR"/plugins/*/compose.env; do
+	[ -e "$f" ] || continue
+	p="$(basename "$(dirname "$f")")"
+	st="$(docker ps -a --filter "label=com.docker.compose.project=$(project)-plugin-$p" --filter label=com.docker.compose.service=dienst --format '{{.State}}' 2>/dev/null)"
+	if [ "$st" = running ]; then ok "Plugin $p: Dienst läuft"; else hint "Plugin $p: Dienst läuft nicht (${st:-kein Container}; deploy/plugin.sh start)"; fi
+done
 once="migrate"
 ! zitadel_on || once="$once prepare zitadel-init zitadel-bootstrap"
 for s in $once; do

@@ -31,6 +31,7 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Zugriff für Programme](../mcp/verwalten.md) | Optional: Mitglieder verbinden eigene Programme und Assistenten, mit persönlichen Keys oder über eine Anmeldeseite |
 | [Apps](apps.md) | Optional: eigene Apps des Vereins, bei denen sich Mitglieder mit ihrem Vereinskonto anmelden |
 | [Integrationen](../api/integration.md) | Optional: Dienstkonten, Erweiterungsdaten und Webhooks für eigene Werkzeuge des Vereins |
+| [Plugins](../plugins/betrieb.md) | Optional: Erweiterungen hochladen, freigeben, aktualisieren; Dienste neben clubforge |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
 | [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg, Hinweise zu 0.2.0 |
 | [Am Computer installieren](desktop-app.md) | Web-App als Programm in Chrome, Edge und Safari; Desktop-App (Vorschau); Offline-Start und Updates |
@@ -105,6 +106,7 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 | `backup.sh`, `restore.sh` | Verschlüsseltes Backup, Wiederherstellung und Restore-Test |
 | `update.sh` | Neue Version einspielen, Rückweg, `--announce` |
 | `maintenance.sh` | Wartungsfenster ankündigen, beenden, absagen ([Wartung](wartung.md)) |
+| `plugin.sh` | Dienst eines Plugins als Container neben clubforge einrichten, aktualisieren, entfernen ([Plugins](../plugins/betrieb.md#dienst-neben-clubforge)) |
 | `maps.sh` | Kartenkacheln einer Region laden, erneuern oder entfernen ([Karten](karten.md)) |
 | `embeddings.sh` | Semantische Suche einrichten oder entfernen ([Suche](suche.md)) |
 
