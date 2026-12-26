@@ -53,7 +53,7 @@ import { FAMILY, FS } from './fonts';
 import { LettersIcon, ListChecks, Paperclip, Plug, SendHorizontal, X } from './icons';
 import { CHAT_FORMATS, type Format, FormatBar, KEEP_FOCUS, typeText } from './format';
 import { ImageList, ImageListContext } from './image-viewer';
-import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
+import { Avatar, Button, CONTROL_TEXT_MAX, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
 import { ChatImages } from './chat-images';
 import { useFileDrop } from './file-drop';
@@ -938,6 +938,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
               onChangeText={changeDraft}
               // Ohne multiline wirft der Browser Zeilenumbrüche beim Einfügen weg (<input> statt <textarea>)
               multiline
+              maxFontSizeMultiplier={CONTROL_TEXT_MAX}
               {...ONE_ROW}
               onLayout={() => fitHeight(composer.current)}
               accessibilityLabel={tr('chat.composer.label')}

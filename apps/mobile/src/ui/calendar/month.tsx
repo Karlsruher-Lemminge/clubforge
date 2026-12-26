@@ -11,7 +11,7 @@ import { useI18n } from '../../i18n';
 import { dayParts } from '../dates';
 import { type PreviewRow, usePreviews } from '../event-preview';
 import { FS } from '../fonts';
-import { ScreenScroll, Text } from '../kit';
+import { CHROME_TEXT_MAX, ScreenScroll, Text } from '../kit';
 import { useRemembered } from '../remember';
 import { RADIUS, useTheme } from '../theme';
 import { calendarStart, StepNav, weekMonday } from '../week-nav';
@@ -147,7 +147,7 @@ export function MonthView({
         ]}
       >
         <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && { backgroundColor: t.text }]}>
-          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+          <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
         </View>
         {wide ? (
           <View style={{ alignSelf: 'stretch' }}>
@@ -156,13 +156,13 @@ export function MonthView({
             {items.slice(0, 3).map((o) => {
               const mark = occurrenceColors(o, tone)[0] ?? t.muted;
               return (
-                <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.text : t.muted }}>
+                <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.text : t.muted }}>
                   <Text style={{ fontWeight: '700', color: mark }}>■ </Text>
                   {`${fmtTime(o.start_at, fmtLocale)} ${o.title}`}
                 </Text>
               );
             })}
-            {count > 3 ? <Text style={{ fontSize: FS.xs, color: t.muted, paddingHorizontal: 3 }}>{tr('calendar.moreCount', { count: count - Math.min(3, items.length) })}</Text> : null}
+            {count > 3 ? <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.xs, color: t.muted, paddingHorizontal: 3 }}>{tr('calendar.moreCount', { count: count - Math.min(3, items.length) })}</Text> : null}
           </View>
         ) : (
           <View style={styles.dots}>
@@ -182,7 +182,7 @@ export function MonthView({
         {wide ? null : (
           <View style={{ flex: 1, minWidth: 80 }}>
             {fold ? (
-              <Text testID="month-kw" style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>
+              <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} testID="month-kw" style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>
                 {tr('calendar.weekNav.weekLong', { week })}
               </Text>
             ) : null}
@@ -211,10 +211,10 @@ export function MonthView({
       <ArchiveNote state={range.archive} />
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.monthRow}>
         {wide ? (
-          <Text style={[styles.kw, { fontSize: FS.xs, fontWeight: '700', color: t.muted, textAlign: 'center' }]}>{tr('calendar.kwShort')}</Text>
+          <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[styles.kw, { fontSize: FS.xs, fontWeight: '700', color: t.muted, textAlign: 'center' }]}>{tr('calendar.kwShort')}</Text>
         ) : null}
         {weekdays.map((w) => (
-          <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: FS.xs, fontWeight: '700', color: t.muted }}>
+          <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} key={w} style={{ flex: 1, textAlign: 'center', fontSize: FS.xs, fontWeight: '700', color: t.muted }}>
             {w}
           </Text>
         ))}
@@ -229,7 +229,7 @@ export function MonthView({
               onPress={() => onWeek(r[0])}
               style={(s) => [styles.kw, styles.kwCell, (s as { hovered?: boolean }).hovered && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
             >
-              <Text style={{ fontSize: FS.xs, color: t.muted, fontVariant: ['tabular-nums'] }}>{isoWeek(r[0]).week}</Text>
+              <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.xs, color: t.muted, fontVariant: ['tabular-nums'] }}>{isoWeek(r[0]).week}</Text>
             </Pressable>
           ) : null}
           {r.map(cell)}
@@ -247,7 +247,7 @@ export function MonthView({
             style={(s) => [styles.grab, ...pressed(t)(s as never)]}
           >
             <View style={[styles.grabBar, { backgroundColor: t.border }]} />
-            <Text style={{ fontSize: FS.xs, fontWeight: '700', color: t.muted }}>{fold ? tr('calendar.month') : tr('calendar.week')}</Text>
+            <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.xs, fontWeight: '700', color: t.muted }}>{fold ? tr('calendar.month') : tr('calendar.week')}</Text>
           </Pressable>
           <View testID="month-day-list" style={{ maxWidth: 720, width: '100%' }}>
             {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => (

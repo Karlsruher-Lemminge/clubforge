@@ -18,7 +18,7 @@ import { useMe } from '../../src/session';
 import { conversationTitle } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { CalendarDays, Car, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
-import { Avatar, Badge, EmptyState, IconButton, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
+import { Avatar, Badge, CONTROL_TEXT_MAX, EmptyState, IconButton, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
 import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
 import { CHAT_OPENED, CHAT_RESTING, type RestingChat, useStored } from '../../src/ui/remember';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
@@ -171,7 +171,7 @@ function ChatSection({ testID, title, rows, selected }: { testID: string; title:
   return (
     <View testID={testID}>
       {title ? (
-        <Text accessibilityRole="header" style={{ fontSize: FS.sm, fontWeight: '700', color: t.muted, marginTop: 4, marginBottom: 2 }}>
+        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} accessibilityRole="header" style={{ fontSize: FS.sm, fontWeight: '700', color: t.muted, marginTop: 4, marginBottom: 2 }}>
           {title}
         </Text>
       ) : null}
@@ -261,15 +261,15 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <Text testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: FS.lg - 1, fontWeight: unread ? '900' : '700', flexShrink: 1 }}>
+            <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: FS.lg - 1, fontWeight: unread ? '900' : '700', flexShrink: 1 }}>
               {title}
             </Text>
-            {dated ? <Text style={{ color: t.muted, fontSize: FS.sm, flexShrink: 0 }}>{day}</Text> : null}
+            {dated ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.sm, flexShrink: 0 }}>{day}</Text> : null}
           </View>
-          <Text style={{ color: t.muted, fontSize: FS.xs + 1, fontWeight: '400', fontVariant: ['tabular-nums'] }}>{when(c.last_at ?? c.last_message_at, locale)}</Text>
+          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.xs + 1, fontWeight: '400', fontVariant: ['tabular-nums'] }}>{when(c.last_at ?? c.last_message_at, locale)}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text numberOfLines={1} testID="chat-preview" style={{ color: unread ? t.text : t.muted, fontSize: FS.md - 1, flex: 1 }}>
+          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={1} testID="chat-preview" style={{ color: unread ? t.text : t.muted, fontSize: FS.md - 1, flex: 1 }}>
             {mention ? (
               <>
                 <Text testID="chat-mention" style={{ fontWeight: '700', color: accentText(t) }}>
@@ -281,7 +281,7 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
               preview
             )}
           </Text>
-          {c.muted ? <Text style={{ color: t.muted, fontSize: FS.xs }}>{tr('chat.preview.muted')}</Text> : null}
+          {c.muted ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: t.muted, fontSize: FS.xs }}>{tr('chat.preview.muted')}</Text> : null}
           {unread ? <Badge testID="chat-unread" count={c.unread} muted={!!c.muted} /> : null}
         </View>
       </View>

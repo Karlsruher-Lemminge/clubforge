@@ -127,10 +127,15 @@ export function TextInput({ style, ...props }: TextInputProps & { ref?: Ref<RNTe
 /**
  * Obergrenze der System- bzw. Browserschrift für Text in Flächen fester Größe (Reiterleiste, Zähler, Wochenleiste) und
  * für Titel und große Zahlen, die schon groß sind: Bei 200 % würden sie abgeschnitten oder ließen dem Inhalt keinen
- * Platz. Fließtext, Beschriftungen und Knöpfe wachsen unbegrenzt mit.
+ * Platz. Fließtext und Beschriftungen wachsen unbegrenzt mit.
  */
 export const CHROME_TEXT_MAX = 1.3;
 
+/**
+ * Obergrenze für Knöpfe, Auswahl, Marken und Zeilentitel: 200 % (WCAG 1.4.4). iOS geht bis 310 %, dann bricht am
+ * schmalen Handy schon „bearbeiten“ mitten im Wort, und die Bedienung verdrängt den Inhalt.
+ */
+export const CONTROL_TEXT_MAX = 2;
 
 /** Dunkle oder weiße Schrift, je nachdem, was auf `bg` besser lesbar ist. */
 export function readableOn(bg: string, t: Theme): string {
@@ -450,7 +455,7 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
         <Text accessibilityRole="header" testID={testID} numberOfLines={1} {...(Platform.OS === 'web' ? null : { adjustsFontSizeToFit: true, minimumFontScale: 0.7 })} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: size, lineHeight: 34, color: t.text }]}>
           {title}
         </Text>
-        {subtitle ? <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 2 }}>{subtitle}</Text> : null}
+        {subtitle ? <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm, color: t.muted, marginTop: 2 }}>{subtitle}</Text> : null}
       </View>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
       {extras ? <View style={styles.extras}>{extras}</View> : null}
@@ -501,7 +506,7 @@ function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, 
       {title}
     </Text>
   ) : null;
-  const sub = subtitle ? <Text style={{ fontSize: dark ? FS.md : FS.sm, color: t.mutedOnNavy }}>{subtitle}</Text> : null;
+  const sub = subtitle ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: dark ? FS.md : FS.sm, color: t.mutedOnNavy }}>{subtitle}</Text> : null;
   const backText = backLabel ?? tr('common.back');
   return (
     <View testID={testID} style={{ backgroundColor: headerBg(t) }}>
@@ -559,15 +564,20 @@ export function DetailScreen({
 }) {
   const t = useTheme();
   const [footer, setFooter] = useState<ReactNode>(null);
+  // Bei großer Schrift nähme der feste Fuß die halbe Seite ein: Dann steht er am Ende des Inhalts
+  const inline = useTextScale() >= 1.5;
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader title={title} subtitle={subtitle} actions={actions} onBack={() => (router.canGoBack() ? router.back() : router.replace(back as never))}>
         {headerChildren}
       </NavyHeader>
       <ScreenFooter.Provider value={setFooter}>
-        <Screen>{children}</Screen>
+        <Screen>
+          {children}
+          {footer && inline ? <View style={{ gap: 8 }}>{footer}</View> : null}
+        </Screen>
       </ScreenFooter.Provider>
-      {footer ? (
+      {footer && !inline ? (
         <View style={[styles.detailFooter, { backgroundColor: t.bg, borderTopColor: t.divider }]}>
           <View style={styles.detailFooterInner}>{footer}</View>
         </View>
@@ -668,11 +678,11 @@ export function ListRow({
       {leading ?? (Icon ? <Icon size={20} color={t.text} strokeWidth={2} /> : null)}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         {typeof title === 'string' ? (
-          <Text style={[{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }, titleStyle]}>{title}</Text>
+          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={[{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }, titleStyle]}>{title}</Text>
         ) : (
           title
         )}
-        {typeof subtitle === 'string' ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{subtitle}</Text> : subtitle}
+        {typeof subtitle === 'string' ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.muted }}>{subtitle}</Text> : subtitle}
       </View>
       {trailing ? <View style={{ alignSelf: 'center' }}>{trailing}</View> : null}
       {chevron ?? !!onPress ? <ChevronRight size={18} color={t.muted} strokeWidth={2.2} /> : null}
@@ -759,7 +769,7 @@ export function Button({
       ]}
     >
       {ButtonIcon ? <ButtonIcon size={18} color={look.fg} strokeWidth={2.5} /> : null}
-      <Text style={{ color: look.fg, fontWeight: chip?.weight ?? '700', fontSize: FS.md, flexShrink: 1, textAlign: 'center' }}>{label}</Text>
+      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: look.fg, fontWeight: chip?.weight ?? '700', fontSize: FS.md, flexShrink: 1, textAlign: 'center' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -905,7 +915,7 @@ export function Chip({
     >
       {selected ? <Check size={15} color={look.ink} strokeWidth={2.8} /> : null}
       {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
-      <Text style={{ fontSize: FS.md - 1, fontWeight: selected ? look.weight : '400', color: look.ink, flexShrink: 1 }}>{label}</Text>
+      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, fontWeight: selected ? look.weight : '400', color: look.ink, flexShrink: 1 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -985,7 +995,7 @@ export function Segmented<K extends string>({
                   pointerEvents="none"
                   style={[styles.segmentFace, on && { backgroundColor: t.thumb }, on && t.thumbShadow, (s as { focused?: boolean }).focused && { ...focusRing(t), outlineOffset: -2 }]}
                 />
-                <Text style={{ fontSize: compact ? FS.sm + 1 : FS.md - 1, fontWeight: '700', color: t.text, textAlign: 'center' }}>{o.label}</Text>
+                <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: compact ? FS.sm + 1 : FS.md - 1, fontWeight: '700', color: t.text, textAlign: 'center' }}>{o.label}</Text>
               </>
             )}
           </Pressable>
@@ -1131,7 +1141,7 @@ export function AnswerMark({ status, waitlistPos, ask, size = FS.sm, testID }: {
   return (
     <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       {going ? <Check size={size + 3} color={t.goingInk} strokeWidth={2.6} /> : null}
-      <Text style={{ fontSize: size, fontWeight: '700', color: going ? t.goingInk : status ? t.muted : markInk(t) }}>{label}</Text>
+      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: size, fontWeight: '700', color: going ? t.goingInk : status ? t.muted : markInk(t) }}>{label}</Text>
     </View>
   );
 }
@@ -1254,7 +1264,7 @@ export function StatusPill({ label, color, testID }: { label: string; color: str
   const t = useTheme();
   return (
     <View testID={testID} style={[styles.pill, { backgroundColor: color }]}>
-      <Text numberOfLines={1} style={{ color: readableOn(color, t), fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
+      <Text numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color: readableOn(color, t), fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
     </View>
   );
 }
@@ -1275,7 +1285,7 @@ export function Tag({ label, tone = 'chip', testID }: { label: string; tone?: 'c
   const color = tone === 'chip' ? t.onChip : tone === 'signal' ? t.signal : tone === 'muted' ? t.text : t.muted;
   return (
     <View testID={testID} style={[styles.pill, look]}>
-      <Text numberOfLines={1} style={{ color, fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
+      <Text numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ color, fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
     </View>
   );
 }
@@ -1296,7 +1306,7 @@ export function GroupChips({ groups, onNavy, testID }: { groups: { id: string; n
         return (
           <View key={g.id} testID={`${testID ?? 'group-chip'}-${g.id}`} style={styles.groupChip}>
             <View style={[styles.groupDot, { backgroundColor: color }]} />
-            <Text numberOfLines={1} style={{ color: onNavy ? t.mutedOnNavy : t.muted, fontSize: FS.sm, flexShrink: 1 }}>
+            <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={1} style={{ color: onNavy ? t.mutedOnNavy : t.muted, fontSize: FS.sm, flexShrink: 1 }}>
               {g.name}
             </Text>
           </View>

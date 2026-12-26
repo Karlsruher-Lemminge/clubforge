@@ -6,7 +6,7 @@ import { type OccurrenceRow, useNowIso } from '../../data';
 import { useI18n } from '../../i18n';
 import { daysBetween } from '../dates';
 import { FAMILY, FS } from '../fonts';
-import { Text } from '../kit';
+import { CHROME_TEXT_MAX, Text } from '../kit';
 import { useTheme } from '../theme';
 
 export function OccurrenceHero({ o }: { o: OccurrenceRow }) {
@@ -26,15 +26,17 @@ export function OccurrenceHero({ o }: { o: OccurrenceRow }) {
     <View testID="occ-hero" style={{ gap: 4, paddingBottom: 4 }}>
       <Text
         accessibilityRole="header"
+        // Der Kopf steht fest: Unbegrenzt füllte er bei der größten Schrift den Bildschirm, die Antwort war nicht erreichbar
+        maxFontSizeMultiplier={CHROME_TEXT_MAX}
         style={{ fontFamily: FAMILY.display, fontSize: 29, lineHeight: 34, color: t.onNavy, textDecorationLine: struck }}
       >
         {o.title}
       </Text>
-      <Text testID="occ-when" style={{ fontSize: FS.lg, color: t.onNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck }}>
-        <Text style={{ fontWeight: '700', color: t.onNavy }}>{`${near ?? date}, ${fmtTime(o.start_at, dl)}`}</Text>
+      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} testID="occ-when" style={{ fontSize: FS.lg, color: t.onNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck }}>
+        <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontWeight: '700', color: t.onNavy }}>{`${near ?? date}, ${fmtTime(o.start_at, dl)}`}</Text>
         {` ${until}`}
       </Text>
-      <Text style={{ fontSize: FS.md - 1, color: t.mutedOnNavy }}>{second}</Text>
+      <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.md - 1, color: t.mutedOnNavy }}>{second}</Text>
     </View>
   );
 }

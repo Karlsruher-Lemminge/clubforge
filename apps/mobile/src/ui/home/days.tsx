@@ -36,7 +36,7 @@ import { DAY, pressed } from '../calendar/parts';
 import { dayParts } from '../dates';
 import { FAMILY, FS } from '../fonts';
 import { openLink } from '../club-links';
-import { AnswerBar, AnswerMark, Button, Group, Section, Tag, Text } from '../kit';
+import { AnswerBar, AnswerMark, Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Group, Section, Tag, Text, useTextScale } from '../kit';
 import { useTheme } from '../theme';
 
 type Item = DayItem<UpcomingRow>;
@@ -143,6 +143,8 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
       a11yLabels={{ going: tr('home.answers.goingA11y', a11y), waitlist: tr('home.answers.waitlistA11y', a11y), declined: tr('home.answers.declinedA11y', a11y) }}
     />
   ) : null;
+  // `flexWrap` bricht unter iOS bei großer Schrift nicht um
+  const stack = useTextScale() >= 1.5;
   const side = held ? (
     <Button testID={`answer-${o.id}-undo`} kind="ghost" label={tr('home.answers.undo')} a11yLabel={tr('home.answers.undoA11y', a11y)} onPress={undo} />
   ) : asking ? (
@@ -160,9 +162,10 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
           accessibilityLiveRegion={held ? 'polite' : undefined}
           style={styles.box}
         >
-          <View style={styles.row}>
-            <Pressable testID={asking ? `answer-${o.id}-open` : undefined} accessibilityRole="button" onPress={() => router.push(`/termin/${o.id}`)} style={(s) => [styles.main, ...pressed(t)(s as never)]}>
+          <View style={[styles.row, stack && styles.rowStacked]}>
+            <Pressable testID={asking ? `answer-${o.id}-open` : undefined} accessibilityRole="button" onPress={() => router.push(`/termin/${o.id}`)} style={(s) => [styles.main, stack && styles.mainStacked, ...pressed(t)(s as never)]}>
               <Text
+                maxFontSizeMultiplier={CHROME_TEXT_MAX}
                 style={[
                   styles.time,
                   next ? { fontSize: 40, lineHeight: 42 } : { fontSize: 23, lineHeight: 26, minWidth: 56 },
@@ -172,20 +175,20 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
                 {fmtTime(o.start_at, loc)}
               </Text>
               {/* Der Druck gilt der Karte, auch wenn ein Sync den Text darin austauscht (`calendar/list.tsx`) */}
-              <View pointerEvents="none" style={styles.text}>
-                <Text style={{ fontSize: next ? FS.xl - 1 : FS.md + 1, lineHeight: next ? 24 : 21, fontWeight: '700', color: t.text }}>{o.title}</Text>
+              <View pointerEvents="none" style={[styles.text, stack && { flex: undefined }]}>
+                <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: next ? FS.xl - 1 : FS.md + 1, lineHeight: next ? 24 : 21, fontWeight: '700', color: t.text }}>{o.title}</Text>
                 {held ? (
-                  <Text testID={`answer-${o.id}-said`} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
+                  <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} testID={`answer-${o.id}-said`} style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>
                     {held !== 'going' ? tr('home.answers.saidDeclined') : full ? tr('home.answers.saidWaitlist') : tr('home.answers.saidGoing')}
                   </Text>
                 ) : (
                   <Facts o={o} facts={facts} tail={going && !going.bar ? going.text : null} />
                 )}
                 <SeatsLine a={going} />
-                {note ? <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{note}</Text> : null}
+                {note ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{note}</Text> : null}
               </View>
             </Pressable>
-            {side}
+            {stack && side ? <View style={{ alignSelf: 'flex-start' }}>{side}</View> : side}
           </View>
           {big && !held ? bar : null}
           {join ? (
@@ -212,7 +215,7 @@ function Facts({ o, facts, tail }: { o: UpcomingRow; facts: string[]; tail: stri
       {colors.map((c) => (
         <View key={c} style={[styles.dot, { backgroundColor: c }]} />
       ))}
-      <Text style={{ flexShrink: 1, fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{[...facts, ...names, tail].filter(Boolean).join(', ')}</Text>
+      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ flexShrink: 1, fontSize: FS.sm, lineHeight: 19, color: t.muted }}>{[...facts, ...names, tail].filter(Boolean).join(', ')}</Text>
     </View>
   );
 }
@@ -236,6 +239,8 @@ const styles = StyleSheet.create({
   // Schmal oder mit großer Schrift rutscht die Antwort unter den Text
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 12, rowGap: 8 },
   main: { flexGrow: 1, flexShrink: 1, flexBasis: 190, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  rowStacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
+  mainStacked: { flexDirection: 'column', alignItems: 'stretch', flexGrow: 0, flexShrink: 0, flexBasis: 'auto', gap: 4 },
   time: { fontFamily: FAMILY.display, fontVariant: ['tabular-nums'] },
   text: { flex: 1, minWidth: 0, gap: 2 },
   dot: { width: 9, height: 9, borderRadius: 2 },

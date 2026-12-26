@@ -40,7 +40,7 @@ import {
   Shield,
   Smartphone,
 } from '../src/ui/icons';
-import { Avatar, Button, Loading, Screen, ScreenHeader, Text } from '../src/ui/kit';
+import { Avatar, Button, CONTROL_TEXT_MAX, Loading, Screen, ScreenHeader, Text, useTextScale } from '../src/ui/kit';
 import { LanguageSwitch } from '../src/ui/language';
 import { ChoiceGrid, MenuRow, MenuSection, Panel } from '../src/ui/profile-kit';
 import { CARD_RADIUS, RADIUS, useTheme } from '../src/ui/theme';
@@ -70,13 +70,14 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
   const terms = useAllTerms();
   const me = useMe();
   const { row, rudel } = profile;
+  const stack = useTextScale() >= 1.5;
   const mine = rudel.filter((r) => r.role);
   return (
     <Panel testID="profile-card" style={{ gap: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={stack ? { gap: 10 } : { flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Avatar id={me} name={member?.display_name} color={member?.avatar_color} size={64} />
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text testID="profile-me-name" style={{ fontFamily: FAMILY.display, fontSize: 28, lineHeight: 32, color: t.text }}>
+        <View style={[{ minWidth: 0, gap: 2 }, !stack && { flex: 1 }]}>
+          <Text testID="profile-me-name" maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 28, lineHeight: 32, color: t.text }}>
             {member?.display_name ?? ''}
           </Text>
           {row?.departments ? (
@@ -92,7 +93,7 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
           {mine.map((r) => (
             <View key={r.id} style={{ minHeight: 30, paddingHorizontal: 10, borderRadius: RADIUS, backgroundColor: t.chip, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: tone(r.id, r.color) ?? t.muted }} />
-              <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.onChip }}>
+              <Text numberOfLines={1} maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.sm, color: t.onChip }}>
                 {r.name}
               </Text>
             </View>

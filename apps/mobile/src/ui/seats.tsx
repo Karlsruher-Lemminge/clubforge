@@ -3,7 +3,7 @@ import { type Seats } from '@clubforge/core';
 import { View } from 'react-native';
 
 import { FS } from './fonts';
-import { Text } from './kit';
+import { CONTROL_TEXT_MAX, Text } from './kit';
 import { useTheme } from './theme';
 
 export function SeatsBar({ a, wide = false }: { a: Seats; wide?: boolean }) {
@@ -26,7 +26,7 @@ export function SeatsLine({ a }: { a: Seats | null }) {
   return (
     <View testID="seats" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 1 }}>
       <SeatsBar a={a} />
-      <Text style={{ flexShrink: 1, fontSize: FS.sm, lineHeight: 19, fontWeight: a.tone === 'plain' ? '400' : '700', color: a.tone === 'short' ? t.maybeInk : t.muted }}>{a.text}</Text>
+      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ flexShrink: 1, fontSize: FS.sm, lineHeight: 19, fontWeight: a.tone === 'plain' ? '400' : '700', color: a.tone === 'short' ? t.maybeInk : t.muted }}>{a.text}</Text>
     </View>
   );
 }

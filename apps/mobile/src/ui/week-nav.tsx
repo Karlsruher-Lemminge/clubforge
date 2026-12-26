@@ -19,7 +19,7 @@ import type { OccurrenceFilter } from './calendar/parts';
 import { dayParts } from './dates';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, X } from './icons';
-import { Button, CHROME_TEXT_MAX, Chip, IconButton, Text, useReduceMotion } from './kit';
+import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Chip, IconButton, Text, useReduceMotion } from './kit';
 import { ACTION_RADIUS, CARD_RADIUS, focusRing, FONT, RADIUS, ringInside, type Theme, useTheme } from './theme';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -575,7 +575,7 @@ export function StepNav({
         onPress={onToday}
         style={(s) => [styles.btnToday, { borderColor: t.border }, ...pressed(t)(s as never)]}
       >
-        <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: atToday ? t.faint : t.text }}>{tr('calendar.today')}</Text>
+        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md - 1, fontWeight: '700', color: atToday ? t.faint : t.text }}>{tr('calendar.today')}</Text>
       </Pressable>
       <IconButton testID={`${id}-next`} icon={ChevronRight} size={20} label={next.label} disabled={next.disabled} onPress={next.onPress} />
     </View>

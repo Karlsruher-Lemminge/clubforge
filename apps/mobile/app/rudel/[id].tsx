@@ -30,7 +30,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms, useModule } from '../../src/club-config';
@@ -52,7 +52,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import { Avatar, Badge, Button, Chip, ConfirmButton, EmptyState, Group, KEYBOARD_SCROLL, ListRow, Loading, NavyHeader, readableOn, SwitchFace, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
+import { Avatar, Badge, Button, Chip, CHROME_TEXT_MAX, ConfirmButton, CONTROL_TEXT_MAX, EmptyState, Group, KEYBOARD_SCROLL, ListRow, Loading, NavyHeader, readableOn, SwitchFace, SwitchRow, Tag, Text, TextField } from '../../src/ui/kit';
 import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { GroupPlugins } from '../../src/ui/extensions';
 import { ImageApprovals } from '../../src/ui/image-approvals';
@@ -151,13 +151,13 @@ function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boo
             importantForAccessibility="no-hide-descendants"
             style={{ width: 56, height: 56, borderRadius: RADIUS, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ fontSize: 30, lineHeight: 36 }}>{iconEmoji(rudel.icon)}</Text>
+            <Text maxFontSizeMultiplier={1} style={{ fontSize: 30, lineHeight: 36 }}>{iconEmoji(rudel.icon)}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text accessibilityRole="header" style={[FONT.title, { fontSize: 32, lineHeight: 34, color: fg }]}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: 32, lineHeight: 34, color: fg }]}>
               {rudel.name}
             </Text>
-            <Text testID="rudel-meta" style={{ fontSize: 15, color: fg }}>
+            <Text testID="rudel-meta" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: 15, color: fg }}>
               {[rudel.department_name, VISIBILITY[rudel.visibility].label, `${rudel.member_count} ${rudel.member_count === 1 ? M.one : M.other}`].filter(Boolean).join(', ')}
             </Text>
           </View>
@@ -199,7 +199,7 @@ function TabBar({ value, onChange, options }: { value: Tab; onChange: (k: Tab) =
                 s.pressed && { opacity: 0.8 },
               ]}
             >
-              <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: on ? accent : t.muted }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit={Platform.OS !== 'web'} minimumFontScale={0.8} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.md, fontWeight: '700', color: on ? accent : t.muted }}>
                 {o.label}
               </Text>
             </Pressable>
@@ -223,7 +223,7 @@ function Scroll({ children, testID }: { children: ReactNode; testID: string }) {
 function Heading({ children }: { children: string }) {
   const t = useTheme();
   return (
-    <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 28, color: t.text, flexShrink: 1 }}>
+    <Text accessibilityRole="header" maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontFamily: FAMILY.display, fontSize: 24, lineHeight: 28, color: t.text, flexShrink: 1 }}>
       {children}
     </Text>
   );

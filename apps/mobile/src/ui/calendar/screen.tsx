@@ -19,7 +19,7 @@ import { dayParts, daysBetween } from '../dates';
 import { PreviewToggle, usePreviews, usePreviewsShown } from '../event-preview';
 import { FS } from '../fonts';
 import { ChevronDown, ChevronUp, Plus, X } from '../icons';
-import { Button, IconButton, Screen, ScreenHeader, Segmented, Text } from '../kit';
+import { Button, IconButton, Screen, ScreenHeader, Segmented, Text, useTextScale } from '../kit';
 import { useWidthClass } from '../layout';
 import { ListPlaceholders, useFirstSync } from '../list-placeholders';
 import { OnboardingGate } from '../onboarding';
@@ -217,7 +217,8 @@ export function CalendarScreen() {
     />
   );
   const monthName = (ym: string) => dayParts(`${ym}-15T12:00:00.000Z`, fmtLocale).month;
-  const kwLong = (m: string) => tr('calendar.weekNav.weekLong', { week: isoWeek(m).week });
+  const large = useTextScale() >= 1.5;
+  const kwLong = (m: string) => (large ? `${tr('calendar.kwShort')} ${isoWeek(m).week}` : tr('calendar.weekNav.weekLong', { week: isoWeek(m).week }));
   // Der Titel sagt, was man sieht: am Handy den Monat, am Rechner den Zeitraum der Woche bzw. den Monat
   const header: ComponentProps<typeof ScreenHeader> = !wide
     ? {

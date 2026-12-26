@@ -35,7 +35,7 @@ import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
 import { BlockDialog } from '../../src/ui/block';
-import { Avatar, Body, Button, HeaderSync, IconButton, KEYBOARD_SCROLL, Muted, Row, Segmented, Text, TextField, TextInput } from '../../src/ui/kit';
+import { Avatar, Body, Button, CHROME_TEXT_MAX, HeaderSync, IconButton, KEYBOARD_SCROLL, Muted, Row, Segmented, Text, TextField, TextInput } from '../../src/ui/kit';
 import { CHAT_OPENED, useStored } from '../../src/ui/remember';
 import { focusRing, FONT, headerBg, PatchTheme, RADIUS, usePaperPatch, useChoiceLook, useTheme } from '../../src/ui/theme';
 
@@ -153,10 +153,10 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
     >
       {mark}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text accessibilityRole="header" numberOfLines={2} style={{ fontSize: FS.lg + 1, lineHeight: 22, fontWeight: '700', color: h.onNavy }}>
+        <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.lg + 1, lineHeight: 22, fontWeight: '700', color: h.onNavy }}>
           {title}
         </Text>
-        <Text testID="conversation-meta" numberOfLines={1} style={{ fontSize: FS.sm, color: h.mutedOnNavy }}>
+        <Text testID="conversation-meta" numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.sm, color: h.mutedOnNavy }}>
           {meta}
         </Text>
         {ttl ? (

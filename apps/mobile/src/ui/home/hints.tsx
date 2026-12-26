@@ -14,7 +14,7 @@ import { useMe } from '../../session';
 import { pressed } from '../calendar/parts';
 import { FS } from '../fonts';
 import { X } from '../icons';
-import { Button, IconButton, StatusPill, Text } from '../kit';
+import { Button, CONTROL_TEXT_MAX, IconButton, StatusPill, Text, useTextScale } from '../kit';
 import { useWidthClass } from '../layout';
 import { RulesPrompt } from '../report';
 import { CARD_RADIUS, useTheme } from '../theme';
@@ -23,11 +23,12 @@ import { newsHintKey } from './news';
 /** Zeile mit Marke in Signalfarbe; rechts optional „ausblenden“. */
 function AlertRow({ testID, label, text, onPress, dismiss }: { testID: string; label: string; text: string; onPress: () => void; dismiss?: ReactNode }) {
   const t = useTheme();
+  const stack = useTextScale() >= 1.5;
   return (
     <View style={[styles.alert, { borderWidth: 1, borderRadius: CARD_RADIUS, borderColor: t.signal, backgroundColor: t.surface, paddingLeft: 12 }]}>
-      <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={(s) => [styles.alertBody, ...pressed(t)(s as never)]}>
+      <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={(s) => [styles.alertBody, stack && { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start' }, ...pressed(t)(s as never)]}>
         <StatusPill label={label} color={t.signal} />
-        <Text style={{ flexGrow: 1, flexShrink: 1, flexBasis: 160, fontSize: FS.md, fontWeight: '700', color: t.text }}>{text}</Text>
+        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ flexGrow: 1, flexShrink: 1, flexBasis: stack ? 'auto' : 160, fontSize: FS.md, fontWeight: '700', color: t.text }}>{text}</Text>
       </Pressable>
       {dismiss}
     </View>

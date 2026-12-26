@@ -12,7 +12,7 @@ import { useI18n } from '../../i18n';
 import { daysBetween } from '../dates';
 import { type PreviewRow } from '../event-preview';
 import { FAMILY, FS } from '../fonts';
-import { Button, CHROME_TEXT_MAX, EmptyState, ScreenScroll, Text } from '../kit';
+import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, EmptyState, ScreenScroll, Text, useTextScale } from '../kit';
 import { useWidthClass } from '../layout';
 import { ListPlaceholders } from '../list-placeholders';
 import { RouteBadge } from '../occurrence-attachments';
@@ -109,7 +109,7 @@ export function DaySection({
   const head = diff === 0 ? tr('calendar.todayWithWeekday', { weekday: long }) : diff === 1 ? tr('calendar.home.tomorrowWithDay', { day: long }) : long;
   return (
     <View ref={onRef} testID={`day-${dayKey}`}>
-      <Text accessibilityRole="header" style={{ marginTop: 14, marginBottom: 2, fontSize: FS.sm, fontWeight: selected ? '900' : '700', color: selected ? t.text : t.muted }}>
+      <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} accessibilityRole="header" style={{ marginTop: 14, marginBottom: 2, fontSize: FS.sm, fontWeight: selected ? '900' : '700', color: selected ? t.text : t.muted }}>
         {head}
       </Text>
       {entries.length ? null : (
@@ -160,6 +160,8 @@ function Line({
   const t = useTheme();
   const tone = useGroupTone();
   const colors = groups.length ? [...new Set(groups.map((g) => tone(g.id, g.color) ?? '').map((c) => (HEX.test(c) ? c : t.muted)))].slice(0, 3) : fallback ? [fallback] : [];
+  // Neben großer Schrift bliebe für den Titel nur eine Spalte: Die Antwort rückt darunter
+  const stack = useTextScale() >= 1.5;
   const text = [groups.map((g) => g.name).join(', '), meta].filter(Boolean).join(', ');
   return (
     <Pressable
@@ -173,21 +175,22 @@ function Line({
       {/* Der Druck gilt der Zeile: Tauscht ein Sync den Text darin aus, während der Finger liegt, verwirft der Browser den Klick */}
       <View pointerEvents="none" style={styles.time}>{time}</View>
       <View pointerEvents="none" style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 21, color: quiet ? t.muted : t.text, textDecorationLine: struck ? 'line-through' : 'none' }}>{title}</Text>
+        <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ fontSize: FS.md, fontWeight: '700', lineHeight: 21, color: quiet ? t.muted : t.text, textDecorationLine: struck ? 'line-through' : 'none' }}>{title}</Text>
         {text || count ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             {colors.map((c) => (
               <View key={c} style={[styles.square, { backgroundColor: c }]} />
             ))}
-            <Text numberOfLines={1} style={{ flexShrink: 1, marginLeft: colors.length ? 2 : 0, fontSize: FS.sm, color: t.muted }}>
+            <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={1} style={{ flexShrink: 1, marginLeft: colors.length ? 2 : 0, fontSize: FS.sm, color: t.muted }}>
               {text}
             </Text>
-            {count ? <Text style={{ flexShrink: 0, marginLeft: -4, fontSize: FS.sm, color: t.muted }}>{text ? `, ${count}` : count}</Text> : null}
+            {count ? <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} style={{ flexShrink: 0, marginLeft: -4, fontSize: FS.sm, color: t.muted }}>{text ? `, ${count}` : count}</Text> : null}
           </View>
         ) : null}
         {below}
+        {stack ? <View style={{ alignItems: 'flex-start' }}>{trailing}</View> : null}
       </View>
-      {trailing}
+      {stack ? null : trailing}
     </Pressable>
   );
 }

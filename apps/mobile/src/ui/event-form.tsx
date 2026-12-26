@@ -23,7 +23,7 @@ import { useAllTerms, useModule } from '../club-config';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { ChevronDown, ChevronUp } from './icons';
-import { Button, CHROME_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, SwitchRow, Text, TextField, TextInput } from './kit';
+import { Button, CHROME_TEXT_MAX, CONTROL_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, SwitchRow, Text, TextField, TextInput, useTextScale } from './kit';
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
 import { CARD_RADIUS, choiceLook, focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
@@ -308,7 +308,7 @@ export function Pick({
       {square ? <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: square }} /> : null}
       {children ?? (
         // Kacheln im Raster (Uhrzeiten, Fristen): große Schrift nur begrenzt, sonst würde „18:30“ zu „18:…“
-        <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : undefined} style={{ flexShrink: 1, fontSize: FS.md, fontWeight: look.weight === '400' ? '700' : look.weight, color: look.ink, fontVariant: ['tabular-nums'] }}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={cols ? CHROME_TEXT_MAX : CONTROL_TEXT_MAX} style={{ flexShrink: 1, fontSize: FS.md, fontWeight: look.weight === '400' ? '700' : look.weight, color: look.ink, fontVariant: ['tabular-nums'] }}>
           {label}
         </Text>
       )}
@@ -558,10 +558,10 @@ function TemplateList({ selected, onPick }: { selected: string | null; onPick: (
                 (s as { pressed?: boolean }).pressed && { opacity: 0.85 },
               ]}
             >
-              <Text numberOfLines={1} style={{ fontSize: FS.sm + 1, fontWeight: on ? '900' : '700', color: t.text }}>
+              <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={1} style={{ fontSize: FS.sm + 1, fontWeight: on ? '900' : '700', color: t.text }}>
                 {tp.title}
               </Text>
-              <Text numberOfLines={1} style={{ fontSize: FS.sm - 1, color: t.muted }}>
+              <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={1} style={{ fontSize: FS.sm - 1, color: t.muted }}>
                 {meta}
               </Text>
             </Pressable>
@@ -789,7 +789,7 @@ export function EventForm({
       ) : (
         <View testID="ev-summary" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 }}>
           <View style={{ width: 10, height: 10, borderRadius: 2, flexShrink: 0, backgroundColor: summaryColor }} />
-          <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.sm + 1, color: t.text }}>
+          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={1} style={{ flex: 1, fontSize: FS.sm + 1, color: t.text }}>
             <Text style={{ fontWeight: '700', color: t.text }}>{titleText}</Text>
             {summaryText}
           </Text>
@@ -1148,6 +1148,8 @@ export function EventForm({
 function FormRow({ id, label, value, quiet, open, onToggle, last, children }: { id: string; label: string; value: string; quiet?: boolean; open: boolean; onToggle: () => void; last?: boolean; children: ReactNode }) {
   const t = useTheme();
   const Chevron = open ? ChevronUp : ChevronDown;
+  // Bei großer Schrift Wert unter Bezeichnung: nebeneinander bliebe „So. 27…“
+  const stack = useTextScale() >= 1.5;
   return (
     <View testID={`ev-row-${id}`} style={[{ borderTopWidth: 1, borderTopColor: t.divider }, last && { borderBottomWidth: 1, borderBottomColor: t.divider }]}>
       <Pressable
@@ -1159,12 +1161,14 @@ function FormRow({ id, label, value, quiet, open, onToggle, last, children }: { 
         onPress={onToggle}
         style={(s) => [{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }, (s as { focused?: boolean }).focused ? focusRing(t) : null, (s as { pressed?: boolean }).pressed && { opacity: 0.8 }]}
       >
-        <Text numberOfLines={2} style={{ width: 112, flexShrink: 0, fontSize: FS.sm + 1, color: t.muted }}>
-          {label}
-        </Text>
-        <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: FS.md, fontWeight: quiet ? '400' : '700', color: quiet ? t.muted : t.text }}>
-          {value}
-        </Text>
+        <View style={stack ? { flex: 1, minWidth: 0 } : { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={2} style={{ width: stack ? undefined : 112, flexShrink: 0, fontSize: FS.sm + 1, color: t.muted }}>
+            {label}
+          </Text>
+          <Text maxFontSizeMultiplier={CONTROL_TEXT_MAX} numberOfLines={stack ? 2 : 1} style={{ flex: stack ? undefined : 1, minWidth: 0, fontSize: FS.md, fontWeight: quiet ? '400' : '700', color: quiet ? t.muted : t.text }}>
+            {value}
+          </Text>
+        </View>
         <Chevron size={18} color={t.muted} strokeWidth={2.2} />
       </Pressable>
       {open ? <View style={{ gap: 14, paddingBottom: 18 }}>{children}</View> : null}

@@ -24,7 +24,7 @@ import { useMe } from '../session';
 import { Photo } from './image-viewer';
 import { FS } from './fonts';
 import { type IconType, MessageCircle, Newspaper, X } from './icons';
-import { Button, EmptyState, IconButton, Section, Text } from './kit';
+import { Button, EmptyState, IconButton, Section, Text, useTextScale } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useTheme } from './theme';
 
 const Pin = L.Pin as unknown as IconType;
@@ -254,8 +254,8 @@ export function ChannelNews({ rudelId }: { rudelId: string }) {
   const since = Date.now() - CHANNEL_CARD_DAYS * 86_400_000;
   const recent = data.filter((n) => !n.blocked).filter((n) => n.pinned || Date.parse(n.published_at ?? '') >= since);
   const n = recent.find((x) => !dismissed.has(`news:${x.id}`));
-  const low = useWindowDimensions().height < CHANNEL_CARD_MIN_HEIGHT;
-  // Bei wenig Höhe hat der Kanal Vorrang; die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe
+  const low = useWindowDimensions().height / Math.max(1, useTextScale()) < CHANNEL_CARD_MIN_HEIGHT;
+  // Bei wenig Höhe oder großer Schrift hat der Kanal Vorrang; die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe
   if (!n || low) return null;
   const preview = markdownToPlain(n.body);
   const hide = () => void dismissBanner(db, `news:${n.id}`);
