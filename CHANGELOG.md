@@ -6,7 +6,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
-## [0.8.8] - 2026-12-27
+## [0.8.8] - 2026-12-26
 
 ### Geändert
 
@@ -24,7 +24,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Im Dunkeln** sind sehr dunkle Gruppenfarben aufgehellt, damit man sie erkennt.
 - **Am Rechner** steht neben der Liste der Gruppen und Mitglieder wieder, was zuletzt offen war. Der Kalender zeigt beim Laden Platzhalter.
 
-## [0.8.7] - 2026-12-27
+## [0.8.7] - 2026-12-26
 
 Nicht einzeln veröffentlicht, enthalten in 0.8.8.
 
