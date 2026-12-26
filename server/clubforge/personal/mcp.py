@@ -43,12 +43,12 @@ from starlette.types import Message, Receive, Scope, Send
 from .. import club_config
 from ..config import SERVER_VERSION, settings
 from ..db import tx
-from ..errors import Problem, current_locale, problem_handler, readable, say
+from ..errors import Problem, RateLimited, current_locale, problem_handler, readable, say
 from ..manifest import club_names
 from . import plugin_tools
 from .oauth import challenge, current_assistant
 from .operations import OPERATIONS, Operation, execute
-from .principal import Personal, RateLimited
+from .principal import Personal
 
 log = logging.getLogger("clubforge.mcp")
 MAX_BODY = 1_000_000  # wie Caddy

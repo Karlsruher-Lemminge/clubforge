@@ -18,7 +18,6 @@ import os
 import re
 import time
 import uuid
-from collections import defaultdict, deque
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal, Self
@@ -30,6 +29,7 @@ from fastapi import BackgroundTasks, FastAPI, Header, Request, WebSocket, WebSoc
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, model_validator
 
+from ..limits import RateLimit
 from .apns import load_apns
 from .fcm import load_fcm
 from .provider import Provider, Push
@@ -69,27 +69,6 @@ def parse_p256(raw: bytes) -> ec.EllipticCurvePublicKey | None:
         return ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw)
     except ValueError:
         return None
-
-
-class RateLimit:
-    """Gleitendes Fenster je Schlüssel, nur im Speicher (ein Prozess)."""
-
-    def __init__(self, limit: int, window: float, clock: Callable[[], float] = time.monotonic) -> None:
-        self.limit, self.window, self.clock = limit, window, clock
-        self.hits: dict[str, deque[float]] = defaultdict(deque)
-
-    def allow(self, key: str) -> bool:
-        now = self.clock()
-        q = self.hits[key]
-        while q and q[0] <= now - self.window:
-            q.popleft()
-        if len(q) >= self.limit:
-            return False
-        q.append(now)
-        if len(self.hits) > 50_000:  # Speicher begrenzen: abgelaufene Fenster wegwerfen
-            for k in [k for k, v in self.hits.items() if not v or v[-1] <= now - self.window]:
-                del self.hits[k]
-        return True
 
 
 def client_key(request: Request) -> str:

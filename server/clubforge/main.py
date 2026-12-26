@@ -50,7 +50,7 @@ from . import (
 from .auth import CurrentPrincipal
 from .config import SERVER_VERSION, settings
 from .db import tx
-from .errors import INVALID, Problem, problem_handler, push_locale, readable, reset_locale
+from .errors import INVALID, Problem, RateLimited, problem_handler, push_locale, readable, reset_locale
 from .i18n import request_locale
 from .oidc import clients as oidc_clients
 from .oidc import provider as oidc_provider
@@ -58,7 +58,6 @@ from .personal import api as personal_api
 from .personal import keys as personal_keys
 from .personal import mcp as personal_mcp
 from .personal import oauth as personal_oauth
-from .personal.principal import RateLimited as PersonalRateLimited
 from .plugins import admin as plugin_admin
 from .plugins import api as plugin_api
 from .plugins import bridge as plugin_bridge
@@ -140,7 +139,7 @@ app.add_middleware(
 )
 
 app.add_exception_handler(Problem, problem_handler)
-app.add_exception_handler(PersonalRateLimited, personal_api.rate_limited)
+app.add_exception_handler(RateLimited, personal_api.rate_limited)
 app.add_exception_handler(NotifyLimited, integrations.notify_limited)
 
 

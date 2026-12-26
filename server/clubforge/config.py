@@ -190,6 +190,8 @@ class Settings:
     # Ab so vielen verschiedenen Meldungen ist ein Inhalt bis zur Entscheidung für alle zugeklappt (F-CHAT-08 AK8);
     # 0 schaltet das ab
     report_review_threshold: int = field(default_factory=lambda: int(_env("CF_REPORT_REVIEW_THRESHOLD", "3")))
+    # Anfragen je angemeldeter Person und Minute, davon 1/5 Suchen und 1/10 Nachrichten (app_limits.py); 0 = aus
+    app_rate_limit: int = field(default_factory=lambda: int(_env("CF_APP_RATE_LIMIT", "600")))
     # Integrationen von außen (SPEC-plattform § 4.4): Anfragen je Token und Minute
     integration_rate_limit: int = field(default_factory=lambda: int(_env("CF_INTEGRATION_RATE_LIMIT", "120")))
 

@@ -380,6 +380,9 @@ CF_S3_PRESIGN=false
 EOF
 		fi
 	fi
+	if [ "$public" = 0 ]; then
+		printf '\n# Tests handeln viel schneller als Menschen: Grenze je Person aus (Standard 600 Anfragen je Minute)\nCF_APP_RATE_LIMIT=0\n'
+	fi
 } >.env
 echo ".env geschrieben"
 # Vereinsmarke (Logo, Farben, Begriffe): prüft die Werte und legt Dateien unter branding/ ab; startet nichts

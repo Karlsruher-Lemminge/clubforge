@@ -19,12 +19,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 
 from .. import commands
-from ..errors import Problem, say
+from ..errors import Problem, RateLimited, say
 from ..ids import uuid7
 from ..integrations import token_hash
 from ..notify_model import TZ
 from ..outbox import Via
-from .principal import Personal, RateLimited
+from .principal import Personal
 
 PER_HOUR = 30
 PREVIEWS_PER_HOUR = 60

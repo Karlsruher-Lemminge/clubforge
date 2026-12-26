@@ -114,6 +114,25 @@ describe('Protokoll des Connectors', () => {
   it('hält einen Aufschub fest', async () => {
     expect(await run(429, { code: 'rate_limited' })).toEqual(['command.retry command=message.send status=429']);
   });
+
+  it('wartet bei 429 so lange, wie der Server sagt, und behält den Command', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', async () => new Response('{"code":"rate_limited"}', { status: 429, headers: { 'Retry-After': '20' } }));
+      let done = 0;
+      let failed = false;
+      const db = { getNextCrudTransaction: async () => ({ crud: [{ id: 'k', table: 'command_queue', opData: { name: 'message.send', payload: '{}' } }], complete: async () => void done++ }) };
+      const auth = { apiBase: '', headers: async () => ({}), getToken: async () => null, onSessionRevoked: () => undefined };
+      const upload = new ClubforgeConnector(auth, 'me').uploadData(db as never).catch(() => void (failed = true));
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(failed).toBe(false);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await upload;
+      expect({ failed, done }).toEqual({ failed: true, done: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('Daten einer anderen Person', () => {

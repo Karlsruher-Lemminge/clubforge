@@ -42,6 +42,8 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   (`python -m clubforge.storage ensure-bucket`), `python -m clubforge.storage check` prüft die Verbindung. Ohne S3
   (`CF_S3=off` beim Erzeugen oder `CF_S3_ENDPOINT` leer) meldet das Manifest `attachments: false`; die S3-Tests in
   `test_attachments.py` werden dann übersprungen, alle anderen laufen. Die Server-Tests müssen in beiden Fällen grün sein.
+- Grenzen je Person in der App (`app_limits.py`, `CF_APP_RATE_LIMIT`, Standard 600/min) sind im Testmodus aus: Die Tests handeln viel
+  schneller als Menschen. Einer bestehenden Test-`.env` fehlt die Zeile `CF_APP_RATE_LIMIT=0`, sonst scheitern Tests mit `429`.
 - Mit Karten testen: `deploy/maps.sh --bbox 8.30,48.95,8.50,49.08 --maxzoom 14` lädt einen kleinen Ausschnitt (7 MB, dort
   liegen die Orte und Strecken des Testvereins). Ohne Karte meldet das Manifest `maps: false`, `test_maps.py` wird
   übersprungen und `28-karten` prüft die Linie ohne Hintergrund; beide Fälle müssen grün sein.

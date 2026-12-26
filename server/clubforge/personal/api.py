@@ -6,9 +6,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Query, Request
 from fastapi.responses import JSONResponse
 
-from ..errors import Problem, problem_handler
+from ..errors import Problem, RateLimited, problem_handler
 from .operations import OPERATIONS, Operation, execute
-from .principal import CurrentPersonal, RateLimited
+from .principal import CurrentPersonal
 
 router = APIRouter(prefix="/api/v1/personal", tags=["Zugriff für Programme"])
 

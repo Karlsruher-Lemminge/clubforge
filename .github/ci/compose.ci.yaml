@@ -7,6 +7,8 @@ services:
   api:
     environment:
       SSL_CERT_FILE: /certs/ca.pem
+      # Die Tests handeln viel schneller als Menschen immer für dieselben Personen (app_limits.py, test_limits.py)
+      CF_APP_RATE_LIMIT: "0"
       # Angaben des Assistenten für E2E 61 (Dienst assistent), nie in Produktion setzen
       CF_OAUTH_EXTRA_HOSTS: assistent.example.org:8080
       # Beispiel-App (E2E 63, Dienst beispiel-app) ohne https, nie in Produktion setzen

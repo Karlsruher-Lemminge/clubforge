@@ -16,8 +16,8 @@ from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import DataError, IntegrityError
 
+from . import app_limits, audit, authz, club_config, conduct, notify_cmds
 from . import attendance as attendance_cmds
-from . import audit, authz, club_config, conduct, notify_cmds
 from . import chats as chat_cmds
 from . import club_admin as club_admin_cmds
 from . import events as event_cmds
@@ -472,6 +472,8 @@ def _run(name: str, actor: UUID, payload: dict, idempotency_key: UUID, via: Via 
 @router.post("/{name}")
 def command(name: str, p: CurrentPrincipal, idempotency_key: Annotated[UUID, Header()],
             payload: Annotated[dict, Body()]) -> JSONResponse:
+    if name == "message.send":
+        app_limits.check("message", p.member_id)
     status, result = run(name, p.member_id, payload, idempotency_key)
     if status == 202:
         return JSONResponse({"ok": True, "result": result}, status_code=202)

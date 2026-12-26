@@ -184,6 +184,9 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
         const failed = res.status >= 500 && !DOWN.has(res.status) ? (this.failures.get(op.id) ?? 0) + 1 : 0;
         if (DOWN.has(res.status) || failed) await this.pause(res.headers.get('Retry-After'));
         if (shouldRetry(res.status, body?.code, failed)) {
+          // Zu viel auf einmal, etwa nach langer Zeit offline: so lange warten, wie der Server sagt, dann geht es weiter
+          const wait = res.status === 429 ? Math.min(MAX_PAUSE_MS, Number(res.headers.get('Retry-After')) * 1000 || 0) : 0;
+          if (wait) await new Promise((r) => setTimeout(r, wait));
           if (failed) this.failures.set(op.id, failed);
           diag.log('command.retry', { command: name, status: res.status });
           if (recheck(res.status, body?.code)) this.onRecheck();

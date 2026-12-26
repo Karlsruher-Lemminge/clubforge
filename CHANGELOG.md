@@ -6,6 +6,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+
+- **Grenze je Person:** höchstens 600 Anfragen, 120 Suchen und 60 Nachrichten pro Minute (`CF_APP_RATE_LIMIT`). Das bremst Skripte und gekaperte
+  Konten. Was offline entstand, sendet die App nach einer kurzen Pause weiter.
+
 ### Geändert
 
 - **Eine Ansicht statt zwei:** „Minimalistisch“ entfällt, weil der Standard inzwischen selbst ruhig ist. Wer sie gewählt hatte, sieht den

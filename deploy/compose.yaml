@@ -325,6 +325,8 @@ services:
       CF_KEY_DIR: /keys
       # Standard-Frist für neue Direktnachrichten in Tagen (1, 7, 30, 90, 365; leer = aus), F-CHAT-09 AK1
       CF_DM_DEFAULT_TTL_DAYS: ${CF_DM_DEFAULT_TTL_DAYS:-}
+      # Anfragen je angemeldeter Person und Minute (clubforge/app_limits.py); 0 = aus, nur für Tests
+      CF_APP_RATE_LIMIT: ${CF_APP_RATE_LIMIT:-600}
       # Kartenkacheln (SPEC.md § 8.8): setzt deploy/maps.sh nach dem Laden einer Region; leer = Strecken ohne Hintergrund
       CF_MAPS_PMTILES: ${CF_MAPS_PMTILES:-}
       CF_MAPS_BUILD: ${CF_MAPS_BUILD:-}

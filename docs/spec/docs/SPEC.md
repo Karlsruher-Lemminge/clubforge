@@ -973,7 +973,7 @@ audit_log, report, place, search_synonym, sync_run, sync_conflict
 - `PATCH` mit JSON Merge Patch.
 - Zeitangaben: ISO 8601 mit Offset; Serien-Regeln als strukturierte Objekte (nicht als roher RRULE-String) im API, intern als RRULE gespeichert.
 - Idempotenz für schreibende Chat- und Zusage-Anfragen über `Idempotency-Key` (wichtig bei Offline-Wiederholungen).
-- Rate-Limits pro Sitzung und IP (z. B. 30 Nachrichten/min, 300 Anfragen/min).
+- Rate-Limits je angemeldeter Person über alle Geräte: 600 Anfragen/min, davon 120 Suchen und 60 Nachrichten (`CF_APP_RATE_LIMIT`, `app_limits.py`), danach `429` mit `Retry-After`. Ohne Anmeldung zählt die IP (SPEC-anmeldung).
 
 ### 7.2 Ressourcen (Übersicht)
 

@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import Connection, text
 
-from . import keys
+from . import app_limits, keys
 from .config import settings
 from .db import tx
 from .errors import Problem
@@ -405,6 +405,7 @@ def current(p: AnyPrincipal) -> Principal:
         raise Problem(403, "app_deletion_pending", "Dein App-Konto ist gelöscht. Du kannst es noch wiederherstellen.")
     if p.app_blocked:
         raise Problem(403, "app_blocked", "Der Zugang zur App ist gesperrt. Bitte wende dich an den Verein.")
+    app_limits.check("any", p.member_id)
     return p
 
 

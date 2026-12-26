@@ -17,7 +17,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from . import club_config, embeddings
+from . import app_limits, club_config, embeddings
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import tx
@@ -467,6 +467,7 @@ def get_search(p: CurrentPrincipal, q: str, limit: int = 20, types: str | None =
                author: UUID | None = None, rudel: UUID | None = None,
                sort: Literal["best", "date"] = "best") -> SearchOut:
     """`from`/`to` sind Kalendertage im Verein (beide eingeschlossen), `author` die Person, `rudel` die Gruppe."""
+    app_limits.check("search", p.member_id)
     t0 = time.perf_counter()
     hits, semantic = search(p.member_id, q, min(limit, MAX_LIMIT), set(types.split(",")) if types else None,
                             filters=Filters.of(start, end, author, rudel, sort))

@@ -15,7 +15,7 @@ from sqlalchemy import text
 
 from .. import club_config
 from ..db import tx
-from ..errors import Problem, current_locale, say
+from ..errors import Problem, RateLimited, current_locale, say
 from ..integrations import token_hash
 from . import MODULE, RIGHT_LABEL
 
@@ -39,14 +39,6 @@ class Personal:
                           say("detail.personal_right", "Dafür fehlt das Recht „{right}“. Entweder hat dieser Zugang es "
                               "nicht, oder der Verein gibt es dir nicht frei. Wende dich an die Vereins-Admins.",
                               right=label.en if current_locale() == "en" else label.de), right=right)
-
-
-class RateLimited(Problem):
-    """429 mit `Retry-After` in Sekunden"""
-
-    def __init__(self, code: str, detail: str, retry_after: int = 60) -> None:
-        super().__init__(429, code, detail)
-        self.retry_after = retry_after
 
 
 def current_app(raw: str) -> Personal:

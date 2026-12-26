@@ -42,7 +42,7 @@ from sqlalchemy import Connection, text
 from .. import access, audit, auth, club_config, keys, netguard
 from ..config import oauth_extra_hosts, settings
 from ..db import tx
-from ..errors import Problem, say
+from ..errors import Problem, RateLimited, say
 from ..forms import MAX_FORM, Refused, own_origin, proves, read_form, single
 from ..i18n import request_locale
 from ..i18n import t as tr
@@ -52,7 +52,7 @@ from ..link_preview import clean
 from ..login_email import _client_ip, over_limit, page
 from ..outbox import emit
 from . import MODULE, RIGHT_LABEL, RIGHTS, Right, target
-from .principal import KEY_PREFIX, PER_MINUTE, Personal, RateLimited, current_personal
+from .principal import KEY_PREFIX, PER_MINUTE, Personal, current_personal
 
 ACCESS_PREFIX, REFRESH_PREFIX = "cfo_", "cfr_"
 ACCESS_TTL, REFRESH_TTL, CODE_TTL = timedelta(hours=1), timedelta(days=90), timedelta(seconds=60)

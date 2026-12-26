@@ -131,6 +131,14 @@ def issues(errors: list[dict], skip: int = 0) -> list[dict]:
     return out
 
 
+class RateLimited(Problem):
+    """429 mit `Retry-After` in Sekunden"""
+
+    def __init__(self, code: str, detail: str, retry_after: int = 60) -> None:
+        super().__init__(429, code, detail)
+        self.retry_after = retry_after
+
+
 async def problem_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, Problem)
     token = push_locale(request_locale(request))
