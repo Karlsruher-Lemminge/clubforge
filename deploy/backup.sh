@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verschlüsseltes Backup: Datenbank clubforge (mit Zitadel auch dessen Datenbank), Schlüsselverzeichnis der API (EdDSA,
-# VAPID), mit Zitadel dessen Bootstrap-Daten, .env und Zusatz-Sites. Alles wird beim Schreiben mit age für den öffentlichen Schlüssel aus
+# VAPID), mit Zitadel dessen Bootstrap-Daten, .env, Zusatz-Sites und die Dienste von Plugins samt Daten. Alles wird beim Schreiben mit age für den öffentlichen Schlüssel aus
 # BACKUP_AGE_RECIPIENT verschlüsselt; es liegen nie Klartextdateien auf der Platte. Der geheime Schlüssel gehört nicht auf
 # diesen Server. Optional Kopie in S3-kompatiblen Speicher (rclone), Aufräumen nach BACKUP_KEEP_DAYS (Standard 30).
 # Danach verdichtet es den Sync-Speicher (powersync-compact.sh); scheitert das, bleibt das Backup gültig.
