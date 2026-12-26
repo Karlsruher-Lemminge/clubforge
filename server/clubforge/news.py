@@ -364,6 +364,8 @@ def get_news(news_post_id: UUID, p: CurrentPrincipal) -> dict:
         if row is None:
             raise Problem(404, "not_found", "Neuigkeit nicht gefunden")
         rudel_ids = _rudel_ids(conn, news_post_id)
+        if row.author_id != p.member_id:  # private Ziele nennt der Server nur, wer dazugehört (0045)
+            rudel_ids = authz.db_visible_rudel(conn, rudel_ids)
     out = {k: (str(v) if isinstance(v, UUID) else v.isoformat() if hasattr(v, "isoformat") else v)
            for k, v in row._mapping.items()}
     return {**out, "rudel_ids": [str(r) for r in rudel_ids], "can_edit": row.author_id == p.member_id}
@@ -374,8 +376,13 @@ def get_news(news_post_id: UUID, p: CurrentPrincipal) -> dict:
 
 def _still_allowed(conn: Connection, post) -> bool:
     """Darf die verfassende Person beim Veröffentlichen noch, was sie beim Planen durfte?"""
-    active = conn.execute(text("SELECT status = 'active' AND app_deletion_at IS NULL FROM member WHERE id = :m"),
+    active = conn.execute(text("SELECT status = 'active' AND app_deletion_at IS NULL AND app_blocked_at IS NULL "
+                               "FROM member WHERE id = :m"),
                           {"m": post.author_id}).scalar()
+    try:
+        conduct.check_can_write_in(conn, post.author_id, _rudel_ids(conn, post.id))
+    except Problem:  # Schreibsperre oder neue Verhaltensregeln seit dem Planen
+        return False
     return bool(active) and can_post(conn, post.author_id, post.audience, _rudel_ids(conn, post.id)) and (
         not post.important or may_send_important(conn, post.author_id))
 

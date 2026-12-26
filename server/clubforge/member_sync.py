@@ -17,6 +17,7 @@ import json
 import logging
 import math
 from collections.abc import Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -575,6 +576,11 @@ def execute(run_id: UUID, transport=None) -> str:
         if run is None:
             return "skipped"
         src = _source_row(conn)
+    if run.source == "service" and not run.dry_run and (
+            src.kind != "service" or not src.enabled
+            or (src.config or {}).get("service_account") != str(run.account_id)):
+        why = "Die Quelle wurde inzwischen geändert oder abgeschaltet: nichts übernommen"
+        return _finish(run, "failed", {}, {"errors": [{"error": why}]}, why)
     try:
         if run.trigger == "inspect":
             return _finish(run, "ok", {}, inspect(src, run, transport), None)
@@ -601,16 +607,29 @@ def execute(run_id: UUID, transport=None) -> str:
             stats |= apply(conn, p, run.id)
             stats["identities"] = sync_identities(conn, records, [f.provider for f in cfg.identity_fields])
             status, error = "ok", None
+        # in derselben Transaktion: Ein übernommener Abgleich ohne Bericht sähe wie ein gescheiterter aus
+        _finish(run, status, stats, rep, error, conn)
     if status == "ok" and not run.dry_run and cfg.provision_zitadel:
         from .zitadel import provision
 
-        rep["provisioning"] = provision(cfg)
-        stats["provisioning_errors"] = len(rep["provisioning"]["errors"])
-    return _finish(run, status, stats, rep, error)
+        try:
+            rep["provisioning"] = provision(cfg)
+        except Exception as e:  # der Abgleich selbst ist übernommen, der Lauf bleibt `ok`
+            log.exception("Provisionierung nach dem Abgleich %s gescheitert", run.id)
+            rep["provisioning"] = {"errors": [{"error": type(e).__name__}]}
+        errors = len(rep["provisioning"]["errors"])
+        with engine.begin() as conn:
+            conn.execute(text("""UPDATE sync_run SET report = CAST(:r AS jsonb), stats = stats || CAST(:s AS jsonb)
+                                 WHERE id = :id"""), {"r": json.dumps(rep, default=str), "id": run.id,
+                                                      "s": json.dumps({"provisioning_errors": errors})})
+            if errors:
+                emit(conn, "MemberSyncConflict", "sync_run", run.id, run.requested_by,
+                     {"new_conflicts": 0, "provisioning_errors": errors})
+    return status
 
 
-def _finish(run, status: str, stats: dict, rep: dict, error: str | None) -> str:
-    with engine.begin() as conn:
+def _finish(run, status: str, stats: dict, rep: dict, error: str | None, conn: Connection | None = None) -> str:
+    with engine.begin() if conn is None else nullcontext(conn) as conn:
         conn.execute(text("""UPDATE sync_run SET status = :s, stats = CAST(:st AS jsonb), report = CAST(:r AS jsonb),
                                                  error = :e, finished_at = now() WHERE id = :id"""),
                      {"s": status, "st": json.dumps(stats, default=str), "r": json.dumps(rep, default=str),
@@ -618,10 +637,9 @@ def _finish(run, status: str, stats: dict, rep: dict, error: str | None) -> str:
         if status in ("failed", "aborted"):
             emit(conn, "MemberSyncFailed", "sync_run", run.id, run.requested_by,
                  {"status": status, "error": error, "dry_run": run.dry_run})
-        elif not run.dry_run and (stats.get("new_conflicts") or stats.get("provisioning_errors")):
+        elif not run.dry_run and stats.get("new_conflicts"):
             emit(conn, "MemberSyncConflict", "sync_run", run.id, run.requested_by,
-                 {"new_conflicts": stats.get("new_conflicts", 0),
-                  "provisioning_errors": stats.get("provisioning_errors", 0)})
+                 {"new_conflicts": stats["new_conflicts"], "provisioning_errors": 0})
     log.info("Abgleich %s (%s): %s", run.id, "Probelauf" if run.dry_run else run.source, status)
     return status
 

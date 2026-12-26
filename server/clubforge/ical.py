@@ -132,7 +132,7 @@ def _occurrences(member_id: UUID, scope: Scope) -> tuple[list, str]:
         case "all":
             filt = "true"
         case "rudel":
-            filt = "EXISTS (SELECT 1 FROM event_rudel er WHERE er.event_id = e.id AND er.rudel_id = ANY(CAST(:rudel AS uuid[])))"  # noqa: E501
+            filt = "EXISTS (SELECT 1 FROM event_rudel er JOIN rudel r ON r.id = er.rudel_id WHERE er.event_id = e.id AND er.rudel_id = ANY(CAST(:rudel AS uuid[])))"  # noqa: E501
     with tx(member_id) as conn:  # RLS: nur, was das Mitglied sehen darf; Sprache aus derselben Transaktion
         loc = member_locale(conn, member_id)
         rows = conn.execute(text(f"""

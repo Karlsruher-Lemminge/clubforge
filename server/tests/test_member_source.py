@@ -920,8 +920,8 @@ def test_rest_setup_helpers(client, restore_source):
     """Spalten einer Datei, Felder der Quelle und wem eine Adresse gehört."""
     assert api(client, ADA, "PUT", "", {"kind": "csv"}).status_code == 200
     cols = api(client, ADA, "POST", "/csv-columns", {"csv": "Nr;Vorname;Name;Mail;Sonst\n"}).json()
-    assert cols["columns"] == {"externe_id": "nr", "vorname": "vorname", "nachname": "name", "email": "mail"}
-    assert cols["header"][-1] == "sonst"
+    assert cols["columns"] == {"externe_id": "Nr", "vorname": "Vorname", "nachname": "Name", "email": "Mail"}
+    assert cols["header"][-1] == "Sonst"
     r = api(client, ADA, "POST", "/runs", {"inspect": True, "csv": csv_rows("T-1;Ada;Admin;;;a@example.org;;Laufen")})
     run = wait_run(client, r.json()["id"])
     assert run["status"] == "ok" and run["report"]["groups"] == [{"name": "Laufen", "count": 1}]
@@ -985,6 +985,15 @@ def test_service_delivers_the_member_list(client, owner, restore_source, service
     assert deliver(other, people).json()["code"] == "source_not_chosen"
     assert deliver(token, people * 2).status_code == 422  # Kennung doppelt
     assert deliver(token, []).status_code == 422
+    for bad in ({"external_id": "S\x001"}, {"last_name": "Ad\x00min"}, {"groups": ["Lau\x07fen"]}):
+        assert deliver(token, [people[0] | bad]).status_code == 422
+    with owner.begin() as c:  # auf eine Gruppe beschränkt: keine Liste des ganzen Vereins
+        c.execute(text("UPDATE service_account SET rudel_id = (SELECT id FROM rudel LIMIT 1) WHERE id = :a"),
+                  {"a": chosen})
+    assert deliver(token, people).json()["code"] == "source_not_chosen"
+    assert str(chosen) not in {s["id"] for s in api(client, ADA, "GET", "").json()["services"]}
+    with owner.begin() as c:
+        c.execute(text("UPDATE service_account SET rudel_id = NULL WHERE id = :a"), {"a": chosen})
     with owner.connect() as c:
         before = c.execute(text("SELECT count(*), max(updated_at) FROM member WHERE status = 'active'")).one()
     first = deliver(token, people)

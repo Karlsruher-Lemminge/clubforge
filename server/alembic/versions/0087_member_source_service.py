@@ -108,9 +108,19 @@ $$
   JOIN service_account a ON a.id = cf_integration() AND a.disabled_at IS NULL AND 'members:sync' = ANY (a.scopes)
   WHERE r.id = p_id AND r.account_id = a.id
 $$;
-REVOKE ALL ON FUNCTION cf_integration_deliver_members(uuid, text, text), cf_integration_member_run(uuid)
-  FROM PUBLIC, cf_api, cf_worker;
-GRANT EXECUTE ON FUNCTION cf_integration_deliver_members(uuid, text, text), cf_integration_member_run(uuid) TO cf_api;
+
+-- Geht der Termin an den ganzen Verein? Für Dienstkonten, die auf eine Gruppe beschränkt sind (`put_record`)
+CREATE FUNCTION cf_integration_club_wide(p_type text, p_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+  SELECT cf_integration_owner_ok(p_type, p_id) AND CASE p_type
+    WHEN 'event' THEN (SELECT aud_club FROM event WHERE id = p_id)
+    WHEN 'occurrence' THEN (SELECT aud_club FROM occurrence WHERE id = p_id) END
+$$;
+REVOKE ALL ON FUNCTION cf_integration_deliver_members(uuid, text, text), cf_integration_member_run(uuid),
+  cf_integration_club_wide(text, uuid) FROM PUBLIC, cf_api, cf_worker;
+GRANT EXECUTE ON FUNCTION cf_integration_deliver_members(uuid, text, text), cf_integration_member_run(uuid),
+  cf_integration_club_wide(text, uuid) TO cf_api;
 """)
 
 
@@ -118,6 +128,7 @@ def downgrade() -> None:
     op.execute(LOGIN.format(match="e.email_normalized = p_email", confirm="email_normalized = p_email"))
     op.execute("""
 DROP FUNCTION cf_integration_deliver_members(uuid, text, text), cf_integration_member_run(uuid);
+DROP FUNCTION IF EXISTS cf_integration_club_wide(text, uuid);
 DROP FUNCTION cf_mail_key(text);
 DELETE FROM sync_run WHERE source = 'service' OR trigger IN ('service', 'inspect');
 UPDATE member_source SET kind = 'none', enabled = false WHERE kind = 'service';

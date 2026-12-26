@@ -910,6 +910,8 @@ def get_event(event_id: UUID, p: CurrentPrincipal) -> dict:
                                      FROM event e LEFT JOIN event_source s ON s.event_id = e.id
                                      WHERE e.id = :e AND e.source_name IS NOT NULL"""), {"e": event_id}).one_or_none()
         can_edit = can_edit_event(conn, p.member_id, ev)
+        if not can_edit:  # private Ziele nennt der Server nur, wer dazugehört (0045)
+            rel["rudel_ids"] = [str(r) for r in authz.db_visible_rudel(conn, [UUID(r) for r in rel["rudel_ids"]])]
     out = {k: (str(v) if isinstance(v, UUID) else v.isoformat() if hasattr(v, "isoformat") else v)
            for k, v in ev._mapping.items()}
     source = src and {"name": src.name, "active": src.active, "hand": sorted(set(src.hand) - {"cancelled"})}

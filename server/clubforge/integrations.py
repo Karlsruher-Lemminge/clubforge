@@ -553,6 +553,8 @@ DELIVERY_STATS = ("records", "new", "updated", "deactivated", "reactivated", "un
 def deliver_members(body: ServiceMembers, i: CurrentIntegration) -> DeliveryOut:
     """Legt einen Abgleich an; ohne Freigabe in der Verwaltung nur als Probelauf."""
     i.need("members:sync")
+    if i.rudel_id is not None:
+        raise Problem(409, "source_not_chosen", "Dieses Konto ist nicht als Mitgliederquelle ausgewählt")
     content = body.model_dump_json()
     rid = uuid7()
     with itx(i) as conn:
@@ -675,6 +677,10 @@ def put_record(namespace: str, type_: str, key: str, body: RecordIn, i: CurrentI
         if not conn.execute(text("""SELECT cf_integration_owner_ok(:t, :o)
                                       AND (CAST(:p AS uuid) IS NULL OR cf_plugin_service_owner(:p, :t, :o))"""),
                             {"t": body.owner_type, "o": body.owner_id, "p": plugin and plugin.id}).scalar_one():
+            raise Problem(422, "invalid_owner", "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt")
+        # lesen darf ein auf eine Gruppe beschränktes Konto auch Vereinstermine, beschriften nicht: Das sähen alle
+        if i.rudel_id is not None and body.owner_type in ("event", "occurrence") and conn.execute(
+                text("SELECT cf_integration_club_wide(:t, :o)"), {"t": body.owner_type, "o": body.owner_id}).scalar():
             raise Problem(422, "invalid_owner", "Besitzer unbekannt oder für dieses Dienstkonto nicht erlaubt")
         _own_namespace(conn, namespace, claim=True)
         # Zählen und Einfügen unter einem Lock je Namespace, damit gleichzeitige Anfragen die Grenzen nicht überholen
@@ -819,8 +825,8 @@ def service_delete_record(collection: CollectionId, id_: RecordId, i: CurrentInt
     return {}
 
 
-# Wie `APP_PATH` in packages/plugin-sdk/src/protocol.ts: kein `//host`, kein `/.//host`, nichts unter /plugins und /api.
-# Ohne Vorausschau, die kennt die Regex von pydantic nicht: `_app_path` schließt die beiden aus
+# Wie `APP_PATH` in packages/plugin-sdk/src/protocol.ts: kein `//host`, kein `/.//host`, nichts unter /plugins, /api
+# und /join. Ohne Vorausschau, die kennt die Regex von pydantic nicht: `_targets` schließt sie aus
 APP_PATH = r"^/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\?[A-Za-z0-9_=&.-]*)?$"
 
 
@@ -854,7 +860,7 @@ class NotifyIn(BaseModel):
             raise ValueError("genau eins von audience und to")
         if (self.audience == "rudel") != bool(self.rudel_ids):
             raise ValueError("rudel_ids genau bei audience = rudel")
-        if self.url and re.match(r"/(plugins|api)([/?]|$)", self.url, re.I):
+        if self.url and re.match(r"/(plugins|api|join)([/?]|$)", self.url, re.I):
             raise ValueError("url zeigt nicht auf eine Seite der App")
         return self
 

@@ -572,6 +572,45 @@ def test_publish_due_rechecks_rights(client, owner):
     assert got[0].title == "Neuigkeit nicht veröffentlicht: Berechtigung fehlt"
 
 
+@pytest.mark.parametrize("change", ["blocked", "muted"])
+def test_publish_due_rechecks_the_person(client, owner, change):
+    """Zugang gesperrt oder Schreibsperre seit dem Planen: bleibt Entwurf."""
+    nid, r = create(ADA, client, audience="club", rudel_ids=(), publish="scheduled", publish_at=TOMORROW.isoformat())
+    ok(r)
+    sid = uuid7()
+    with owner.begin() as c:
+        if change == "blocked":
+            c.execute(text("UPDATE member SET app_blocked_at = now(), app_blocked_reason = 'Test' WHERE id = :m"),
+                      {"m": ADA})
+        else:
+            c.execute(text("""INSERT INTO member_sanction (id, member_id, kind, reason, until, created_by)
+                              VALUES (:i, :m, 'mute', 'Test', now() + interval '2 days', :m)"""), {"i": sid, "m": ADA})
+    try:
+        assert publish_due(TOMORROW + timedelta(minutes=1), only=[nid]) == 0
+    finally:
+        with owner.begin() as c:
+            c.execute(text("UPDATE member SET app_blocked_at = NULL, app_blocked_reason = NULL WHERE id = :m"),
+                      {"m": ADA})
+            c.execute(text("DELETE FROM member_sanction WHERE id = :i"), {"i": sid})
+    assert not row(owner, nid).published
+
+
+def test_private_targets_stay_private(client, owner):
+    """0045: Dass eine Neuigkeit auch an eine private Gruppe geht, erfährt nur, wer dazugehört oder sie bearbeitet."""
+    nid = insert_published(owner, ADA, "rudel", [SCHWIMMEN, KASSE])
+    title = row(owner, nid).title
+
+    def seen(who: UUID) -> tuple[set, set]:
+        h = {"Authorization": f"Bearer {token_for(who)}"}
+        got = client.get(f"/api/v1/news/{nid}", headers=h).json()
+        found = [any(x["id"] == str(nid) for x in client.get("/api/v1/search", headers=h, params={
+            "q": title, "types": "news", "rudel": str(g)}).json()["hits"]) for g in (SCHWIMMEN, KASSE)]
+        return set(got["rudel_ids"]), found
+
+    assert seen(MIA) == ({str(SCHWIMMEN)}, [True, False])
+    assert seen(ADA)[0] == {str(SCHWIMMEN), str(KASSE)}
+
+
 def test_audience_locked_after_publishing(client, owner):
     nid, r = create(ADA, client, rudel_ids=(KASSE,), publish="now")
     ok(r)

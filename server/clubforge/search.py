@@ -209,7 +209,8 @@ def _where(kind: str, f: Filters) -> str:
     if f.author:
         out.append(_BY[kind])
     if f.rudel:
-        out.append(_GROUP[kind])
+        # `rudel` steht unter RLS: Nach einer fremden privaten Gruppe filtern hieße, ihre Ziele zu bestätigen
+        out.append(f"{_GROUP[kind]} AND EXISTS (SELECT 1 FROM rudel r WHERE r.id = CAST(:rudel AS uuid))")
     return "".join(f" AND {c}" for c in out)
 
 

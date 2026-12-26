@@ -9,7 +9,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import text
@@ -359,6 +359,34 @@ def test_dm_one_to_one_is_reused(client, owner):
     assert code(send(client, OLE, cid)[1]) == "forbidden"
     assert client.get(f"/api/v1/conversations/{cid}/messages", headers=auth(OLE)).status_code == 404
     assert len(client.get(f"/api/v1/conversations/{cid}/messages", headers=auth(EVA)).json()["messages"]) == 2
+
+
+def test_nobody_reserves_a_computable_id(client, owner):
+    """Die ID einer Einzelunterhaltung kann jede:r ausrechnen. Als Gruppe vorab angelegt, läse die Person dort mit."""
+    theirs = dm_id(OLE, EVA)
+    for payload in ({"id": str(theirs), "member_ids": [str(OLE), str(EVA)]},
+                    {"id": str(uuid4()), "member_ids": [str(OLE), str(EVA)]}):
+        assert code(cmd(client, MIA, "conversation.create_dm", payload)) == "invalid_command"
+    topic = {"id": str(theirs), "rudel_id": str(stable("rudel", "schwimmen")), "subject": "Pytest"}
+    assert code(cmd(client, MIA, "conversation.create_topic", topic)) == "invalid_command"
+    # Altbestand: eine solche Gruppe gilt nicht als die Einzelunterhaltung
+    if one_or_none(owner, theirs) is None:
+        with owner.begin() as c:
+            c.execute(text("""INSERT INTO conversation (id, kind, created_by, participant_ids)
+                              VALUES (:c, 'dm', :m, CAST(:p AS jsonb))"""),
+                      {"c": theirs, "m": MIA, "p": json.dumps(sorted(map(str, (MIA, OLE, EVA))))})
+        try:
+            r = cmd(client, OLE, "conversation.create_dm", {"id": str(theirs), "member_ids": [str(EVA)]})
+            assert r.status_code == 409 and code(r) == "conflict"
+            assert code(send(client, OLE, theirs, "Nur für dich")[1]) == "conflict"
+        finally:
+            with owner.begin() as c:
+                c.execute(text("DELETE FROM conversation WHERE id = :c"), {"c": theirs})
+
+
+def one_or_none(owner, cid: UUID):
+    with owner.connect() as c:
+        return c.execute(text("SELECT 1 FROM conversation WHERE id = :c"), {"c": cid}).first()
 
 
 def test_dm_validation(client):

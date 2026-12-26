@@ -70,6 +70,13 @@ def dm_id(a: UUID, b: UUID) -> UUID:
     return stable("dm", *sorted((str(a), str(b))))
 
 
+def _own_id(cid: UUID) -> None:
+    """Neue Gruppen und Themen tragen eine zufällige ID. Berechnete (Einzelunterhaltung, Fahrt-Chat, Kommentare) kann
+    jede:r ausrechnen: Wer sie vorab belegt, läse später bei anderen mit."""
+    if cid.version != 7:
+        raise Problem(422, "invalid_command", "Ungültige ID")
+
+
 class MessageAttachment(BaseModel):
     id: UUID
     file_id: UUID
@@ -255,6 +262,8 @@ def _check_can_post(conn: Connection, actor: UUID, conv) -> None:
         ids = _participants(conv)
         if actor not in ids:
             raise Problem(403, "forbidden", "Kein Zugriff auf diese Unterhaltung")
+        if conv.id.version == 5 and len(ids) > 2:  # vor 0.8.9 von Dritten vorab belegt (`_own_id`): sie läsen mit
+            raise Problem(409, "conflict", "ID bereits vergeben")
         if _is_one_to_one(conv) and authz.db_is_blocked_by_any(conn, actor, [i for i in ids if i != actor]):
             raise Problem(403, "blocked", "Du kannst dieser Person keine Nachricht schicken.")  # F-CHAT-06 AK3
     elif conv.kind == "ride" and not _in_ride(conn, actor, conv.ride_id):
@@ -503,6 +512,7 @@ def topic_create(conn: Connection, actor: UUID, cmd: TopicCreate) -> dict:
         raise Problem(403, "forbidden", say_group("detail.topic_create_restricted",
                                                   "Themen anlegen dürfen in {this.dat} nur bestimmte Personen"))
     conduct.check_can_write(conn, actor, cmd.rudel_id)
+    _own_id(cmd.id)
     existing = conn.execute(text("SELECT created_by FROM conversation WHERE id = :c"), {"c": cmd.id}).one_or_none()
     if existing is not None:
         if existing.created_by != actor:
@@ -574,6 +584,8 @@ def set_message_ttl(conn: Connection, actor: UUID, cmd: SetMessageTtl) -> dict:
     club_config.require_conversation(conn, conv.kind)
     if not _can_set_ttl(conn, actor, conv):
         raise Problem(403, "forbidden", "Selbstlöschende Nachrichten darfst du hier nicht einstellen")
+    if conv.kind == "dm":  # die Systemnachricht erreicht sonst auch, wer die Person blockiert hat
+        _check_can_post(conn, actor, conv)
     if conv.kind in ("channel", "topic") and _rudel_archived(conn, conv.rudel_id):
         raise Problem(409, "rudel_archived", say_group("detail.group_archived", "{^the.nom} ist archiviert"))
     current = conn.execute(text("SELECT extract(day FROM message_ttl)::int FROM conversation WHERE id = :c"),
@@ -611,8 +623,12 @@ def dm_create(conn: Connection, actor: UUID, cmd: DmCreate) -> dict:
     if len(others) == 1:
         if cmd.id != dm_id(actor, others[0]):
             raise Problem(422, "invalid_command", "ID passt nicht zur Einzelunterhaltung")
+    else:
+        _own_id(cmd.id)
     existing = _conversation(conn, cmd.id)
     if existing is not None:
+        if existing.kind != "dm" or (len(others) == 1 and set(_participants(existing)) != {actor, *others}):
+            raise Problem(409, "conflict", "ID bereits vergeben")
         return {"id": str(cmd.id), "duplicate": True}
     if conn.execute(text("SELECT 1 FROM conversation WHERE id = :c"), {"c": cmd.id}).first():
         raise Problem(409, "conflict", "ID bereits vergeben")

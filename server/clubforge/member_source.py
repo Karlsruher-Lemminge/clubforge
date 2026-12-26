@@ -23,7 +23,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from .errors import say
 
@@ -282,6 +282,13 @@ class ServiceMember(BaseModel):
         default_factory=list, max_length=10, description="Adressen für die Anmeldung, die wichtigste zuerst")
     groups: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = Field(
         default_factory=list, max_length=50, description="Gruppen der Quelle; ein Admin ordnet sie Abteilungen zu")
+
+    @model_validator(mode="after")
+    def _printable(self) -> "ServiceMember":
+        if any(ord(c) < 32 or ord(c) == 127
+               for v in (self.external_id, self.first_name, self.last_name, *self.emails, *self.groups) for c in v):
+            raise ValueError("Steuerzeichen sind nicht erlaubt")
+        return self
 
 
 class ServiceMembers(BaseModel):

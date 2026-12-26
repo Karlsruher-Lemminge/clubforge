@@ -18,6 +18,12 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import Connection, text
 
 
+def db_visible_rudel(conn: Connection, ids: list[UUID]) -> list[UUID]:
+    """Welche davon die handelnde Person kennen darf (RLS auf `rudel` blendet fremde private aus)."""
+    known = set(conn.execute(text("SELECT id FROM rudel WHERE id = ANY(:i)"), {"i": ids}).scalars())
+    return [i for i in ids if i in known]
+
+
 def db_is_rudel_member(conn: Connection, m: UUID, rudel_id: UUID | None) -> bool:
     if rudel_id is None:
         return False

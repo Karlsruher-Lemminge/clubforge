@@ -81,6 +81,7 @@ def get_source(p: CurrentPrincipal) -> dict:
                             {"k": src.kind, "t": src.secret_set_at}).scalar()
         accounts = conn.execute(text("""
             SELECT id, name FROM service_account WHERE 'members:sync' = ANY (scopes) AND disabled_at IS NULL
+              AND rudel_id IS NULL
             ORDER BY lower(name)""")).all()
         applied = conn.execute(text("""SELECT max(finished_at) FROM sync_run
                                        WHERE NOT dry_run AND status = 'ok' AND source = :k"""),
@@ -143,7 +144,8 @@ def put_source(body: SourceIn, p: CurrentPrincipal) -> dict:
         drop_token = body.token is None and old["easyverein_url"] != cfg["easyverein_url"]
         if body.kind == "service" and (body.config.service_account is None or not conn.execute(
                 text("""SELECT 1 FROM service_account WHERE id = :a AND disabled_at IS NULL
-                          AND 'members:sync' = ANY (scopes)"""), {"a": body.config.service_account}).first()):
+                          AND rudel_id IS NULL AND 'members:sync' = ANY (scopes)"""),
+                {"a": body.config.service_account}).first()):
             raise Problem(422, "service_missing", "Dieser Dienst darf keine Mitglieder liefern")
         if only_interval:
             conn.execute(text("""UPDATE member_source SET config = CAST(:c AS jsonb), updated_by = :m,

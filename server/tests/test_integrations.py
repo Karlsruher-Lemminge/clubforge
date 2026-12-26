@@ -403,6 +403,14 @@ def test_rudel_restriction(client, owner):
         for o in occs["occurrences"]:
             aud = c.execute(text("SELECT aud_club, aud_rudel FROM occurrence WHERE id = :o"), {"o": o["id"]}).one()
             assert aud.aud_club or str(schwimmen) in aud.aud_rudel
+        club, own = (c.execute(text(f"""SELECT o.id, o.event_id FROM occurrence o JOIN event e ON e.id = o.event_id
+                                        WHERE e.deleted_at IS NULL AND {w} LIMIT 1"""), {"r": str(schwimmen)}).one()
+                     for w in ("o.aud_club AND e.aud_club",
+                               "NOT o.aud_club AND o.aud_rudel @> jsonb_build_array(CAST(:r AS text))"))
+    # lesen ja, beschriften nein: Das sähe der ganze Verein
+    for kind, oid in (("occurrence", club.id), ("event", club.event_id)):
+        assert put(client, token, "r4", kind, oid, type_="notiz").json()["code"] == "invalid_owner"
+    assert put(client, token, "r5", "occurrence", own.id, type_="notiz").status_code == 200
     r = api(client, token, "POST", "/notify", json={"title": "x", "audience": "club"})
     assert r.status_code == 403
 
@@ -1104,7 +1112,7 @@ def test_notify_club_audience_twice_a_day(client, owner):
 def test_notify_url_only_inside_the_app(client):
     _, token = account(client, ["notify:send"])
     good = ("/", "/rudel", "/termin/a-1?ziel=b")
-    for url in (*good, "//evil.example/x", "/.//evil.example", "/api/v1/me", "/Plugins/x"):
+    for url in (*good, "//evil.example/x", "/.//evil.example", "/api/v1/me", "/Plugins/x", "/join?host=boese.example"):
         r = api(client, token, "POST", "/notify", json={"title": f"Pytest-Ziel {url}", "audience": "rudel",
                                                         "rudel_ids": [str(SCHWIMMEN)], "url": url})
         assert r.status_code == (202 if url in good else 422), (url, r.text)
