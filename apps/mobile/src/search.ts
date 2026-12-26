@@ -2,12 +2,13 @@
  * Suche, die die Seite „Suche“ und die Schnellsuche teilen (SPEC-v2 § 6): Treffer vom Server und vom Gerät in einem Format und
  * ihr Sprungziel.
  */
-import { filterParams, markdownToPlain, type ModuleKey, type SearchFilters, snippetOf } from '@clubforge/core';
+import { addDays, filterParams, markdownToPlain, type ModuleKey, mondayOf, Q_BROWSE_FILES, Q_BROWSE_MENTIONS, Q_BROWSE_WEEK, rangeIso, type SearchFilters, snippetOf, todayValue } from '@clubforge/core';
+import { useQuery } from '@powersync/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useModules } from './club-config';
-import type { useLocalSearch } from './data';
-import { useSession } from './session';
+import { type useLocalSearch, useNowIso } from './data';
+import { useMe, useSession } from './session';
 
 export interface Hit {
   type: 'event' | 'message' | 'news' | 'ride' | 'file';
@@ -57,6 +58,28 @@ export function deviceHits(local: ReturnType<typeof useLocalSearch>, words: stri
   for (const n of local.news)
     out.push({ type: 'news', id: n.id, title: n.title, snippet: snippetOf(markdownToPlain(n.body), words), news_id: n.id, author_id: n.author_id, at: n.published_at, local: true });
   return out;
+}
+
+/** Was der Schnellzugriff der leeren Suche zeigt, alles vom Gerät. */
+export type Browse = 'week' | 'mentions' | 'files';
+export function useBrowse(what: Browse): Hit[] {
+  const me = useMe();
+  const now = useNowIso(60_000);
+  const news = useModules().news;
+  const monday = mondayOf(todayValue());
+  const { since, until } = rangeIso({ from: monday, to: addDays(monday, 6) });
+  const q = { week: [Q_BROWSE_WEEK, [since, until]], mentions: [Q_BROWSE_MENTIONS, [me, now]], files: [Q_BROWSE_FILES, [now]] }[what] as [string, unknown[]];
+  const { data } = useQuery<Record<string, string | null>>(q[0], q[1]);
+  return useMemo(
+    () =>
+      data.filter((r) => news || !r.news_id).map((r): Hit => {
+        if (what === 'week') return { type: 'event', id: r.event_id!, title: r.title ?? '', snippet: '', occurrence_id: r.occurrence_id, at: r.start_at, local: true };
+        if (what === 'mentions')
+          return { type: 'message', id: r.id!, title: '', snippet: snippetOf(markdownToPlain(r.body ?? '', { chat: true }), []), conversation_id: r.conversation_id, author_id: r.author_id, source_name: r.source_name, at: r.created_at, local: true };
+        return { type: 'file', id: r.id!, title: r.name ?? '', snippet: '', kind: r.kind, occurrence_id: r.occurrence_id, conversation_id: r.conversation_id, news_id: r.news_id, author_id: r.created_by, at: r.created_at, local: true };
+      }),
+    [data, what, news],
+  );
 }
 
 /** Arten, die mit ihrem Modul verschwinden: Der Server lässt sie weg, eine Antwort von vorher kann sie noch enthalten. */

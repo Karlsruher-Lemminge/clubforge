@@ -54,6 +54,7 @@ export const StrikeIcon = i(L.Strikethrough);
 export const QuoteIcon = i(L.TextQuote);
 export const LettersIcon = i(L.CaseSensitive);
 export const Flag = i(L.Flag);
+export const AtSign = i(L.AtSign);
 export const History = i(L.History);
 export const Newspaper = i(L.Newspaper);
 export const Plug = i(L.Plug);

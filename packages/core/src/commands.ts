@@ -626,6 +626,23 @@ export async function saveDraft(db: AbstractPowerSyncDatabase, conversationId: s
   });
 }
 
+export const RECENT_SEARCHES = 6;
+
+/** Suchbegriff auf dem Gerät merken; die ältesten über `RECENT_SEARCHES` fallen weg. */
+export async function noteSearch(db: AbstractPowerSyncDatabase, term: string) {
+  const text = term.trim().slice(0, 80);
+  if (text.length < 2) return;
+  const id = text.toLowerCase();
+  await db.writeTransaction(async (tx) => {
+    const exists = await tx.getOptional('SELECT id FROM recent_search WHERE id = ?', [id]);
+    if (exists) await tx.execute('UPDATE recent_search SET term = ?, searched_at = ? WHERE id = ?', [text, nowIso(), id]);
+    else await tx.execute('INSERT INTO recent_search (id, term, searched_at) VALUES (?, ?, ?)', [id, text, nowIso()]);
+    await tx.execute('DELETE FROM recent_search WHERE id NOT IN (SELECT id FROM recent_search ORDER BY searched_at DESC LIMIT ?)', [RECENT_SEARCHES]);
+  });
+}
+
+export const clearSearches = (db: AbstractPowerSyncDatabase) => db.execute('DELETE FROM recent_search');
+
 /** Hinweis lokal wegklicken bzw. Merker setzen (`dismissed_banner`); als View ohne INSERT OR REPLACE. */
 export async function dismissBanner(db: AbstractPowerSyncDatabase, id: string, on = true) {
   await db.writeTransaction(async (tx) => {

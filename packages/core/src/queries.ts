@@ -978,6 +978,41 @@ export const Q_LOCAL_SEARCH_NEWS = `
   ORDER BY n.published_at DESC
   LIMIT 30`;
 
+export const Q_RECENT_SEARCHES = 'SELECT id, term FROM recent_search ORDER BY searched_at DESC';
+
+/** Schnellzugriff der Suche: Einzeltermine eines Zeitraums auf dem Gerät; ?1/?2 = Zeitraum (ISO, Ende ausschließlich). */
+export const Q_BROWSE_WEEK = `
+  SELECT o.id AS occurrence_id, e.id AS event_id, coalesce(o.title_override, e.title) AS title, '' AS description, o.start_at
+  FROM occurrence o JOIN event e ON e.id = o.event_id
+  WHERE o.start_at >= ?1 AND o.start_at < ?2
+  ORDER BY o.start_at LIMIT 100`;
+
+/** Nachrichten anderer, die mich oder alle erwähnen, neueste zuerst; ?1 = ich, ?2 = jetzt. */
+export const Q_BROWSE_MENTIONS = `
+  SELECT m.id, m.conversation_id, m.body, m.author_id, m.source_name, m.created_at
+  FROM message m
+  WHERE m.deleted_at IS NULL AND m.system_type IS NULL AND (m.expires_at IS NULL OR m.expires_at > ?2)
+    AND coalesce(m.moderation_state, '') NOT IN ('removed', 'hidden', 'under_review')
+    AND m.author_id IS NOT ?1
+    AND EXISTS (SELECT 1 FROM json_each(coalesce(m.mention_ids, '[]')) j WHERE j.value = ?1 OR j.value = '*')
+  ORDER BY m.created_at DESC LIMIT 50`;
+
+/** Dateien und Strecken auf dem Gerät, neueste zuerst, mit dem Ziel zum Öffnen. Profilbilder zählen nicht; ein Anhang am
+ * ganzen Event führt zu dessen nächstem Einzeltermin; ?1 = jetzt. */
+export const Q_BROWSE_FILES = `
+  SELECT a.id, a.name, a.kind, a.created_by, a.created_at,
+         CASE a.owner_type
+           WHEN 'occurrence' THEN a.owner_id
+           WHEN 'event' THEN (SELECT o.id FROM occurrence o WHERE o.event_id = a.owner_id ORDER BY o.end_at < ?1, abs(julianday(o.start_at) - julianday(?1)) LIMIT 1)
+         END AS occurrence_id,
+         CASE a.owner_type WHEN 'message' THEN m.conversation_id END AS conversation_id,
+         CASE a.owner_type WHEN 'news_post' THEN a.owner_id END AS news_id
+  FROM attachment a LEFT JOIN message m ON a.owner_type = 'message' AND m.id = a.owner_id
+  WHERE a.owner_type IN ('event', 'occurrence', 'message', 'news_post')
+    AND (m.id IS NULL OR (m.deleted_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > ?1)
+         AND coalesce(m.moderation_state, '') NOT IN ('removed', 'hidden', 'under_review')))
+  ORDER BY a.created_at DESC LIMIT 50`;
+
 /** Mitfahrten der Treffer: wer fährt, Plätze, Belegung; ?1 = IDs. */
 export const Q_SEARCH_RIDES = `
   SELECT r.id, r.driver_id, m.display_name AS driver, r.depart_at, r.meeting_point, r.seats, r.taken

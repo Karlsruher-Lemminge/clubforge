@@ -561,6 +561,9 @@ const extension_record_own = new Table({ created_at: column.text });
 /** Lokal: Antworten des Servers, die offline weiter gelten (`id` = Pfad, `body` = JSON); verschwinden beim Abmelden. */
 const server_answer = new Table({ body: column.text, updated_at: column.text }, { localOnly: true });
 
+/** Lokal: zuletzt gesuchte Begriffe (`id` = Begriff in Kleinbuchstaben); verschwinden beim Abmelden. */
+const recent_search = new Table({ term: column.text, searched_at: column.text }, { localOnly: true });
+
 /** Lokal: weggeklickte Hinweise (ID des Fensters bzw. Hinweises). */
 const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: true });
 
@@ -629,6 +632,7 @@ export const AppSchema = new Schema({
   extension_record_own,
   server_answer,
   dismissed_banner,
+  recent_search,
   pending_answer,
   club_setting,
 });

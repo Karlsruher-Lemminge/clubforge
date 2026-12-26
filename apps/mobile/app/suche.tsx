@@ -12,6 +12,7 @@
  * am Desktop stehen Filter, Treffer und Vorschau nebeneinander, ↑ ↓ und Enter wählen und öffnen (C2).
  */
 import {
+  clearSearches,
   type CommitmentStatus,
   dateLocale,
   filterParams,
@@ -28,7 +29,9 @@ import {
   highlightParts,
   isHeld,
   localDate,
+  noteSearch,
   placeLabel,
+  Q_RECENT_SEARCHES,
   rangeLabel,
   routeSummary,
   type SearchFilters,
@@ -39,14 +42,14 @@ import {
   type Suggestion,
   todayValue,
 } from '@clubforge/core';
-import { usePowerSync, useStatus } from '@powersync/react';
-import { router, useLocalSearchParams } from 'expo-router';
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { usePowerSync, useQuery, useStatus } from '@powersync/react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, type TextStyle, useWindowDimensions, View } from 'react-native';
 
 import { useGroupTone } from '../src/group-tones';
 import type { AttachmentRow } from '../src/attachments';
-import { useAllTerms } from '../src/club-config';
+import { useAllTerms, useModule } from '../src/club-config';
 import {
   type DirectoryRow,
   eventGroups,
@@ -64,13 +67,14 @@ import {
 } from '../src/data';
 import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
-import { deviceHits, type Hit, hitTarget, SERVER_MAX, SERVER_PAGE, useServerSearch } from '../src/search';
+import { type Browse, deviceHits, type Hit, hitTarget, SERVER_MAX, SERVER_PAGE, useBrowse, useServerSearch } from '../src/search';
 import { useMe } from '../src/session';
 import { conversationTitle } from '../src/ui/chat';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { CalendarDays, Car, FileText, type IconType, ImageIcon, MessageCircle, Newspaper, Plug, RouteIcon, Search as SearchIcon, User, Users, VideoIcon, WifiOff, X } from '../src/ui/icons';
+import { AtSign, CalendarDays, Car, ChevronRight, FileText, History, type IconType, ImageIcon, MessageCircle, Newspaper, Plug, RouteIcon, Search as SearchIcon, User, Users, VideoIcon, WifiOff, X } from '../src/ui/icons';
 import { Photo } from '../src/ui/image-viewer';
 import { Avatar, Button, EmptyState, GroupChips, Loading, NarrowPane, RsvpBar, Screen, ScreenHeader, Segmented, Tag, Text, TextInput } from '../src/ui/kit';
+import { useRemembered } from '../src/ui/remember';
 import { RideHint } from '../src/ui/rides';
 import { RouteLine } from '../src/ui/route-map';
 import { FilterChip, GroupSheet, PersonSheet, RangeSheet } from '../src/ui/search-sheets';
@@ -587,6 +591,90 @@ function Preview({ it, ctx, words, localWords, nowIso }: { it: Item | undefined;
   );
 }
 
+/** Schnellzugriff ohne Suchbegriff: eine Liste vom Gerät. */
+function BrowseList({ what, nowIso }: { what: Browse; nowIso: string }) {
+  const { t: tr } = useI18n();
+  const hits = useBrowse(what);
+  const ids = useMemo(() => {
+    const of = (type: Hit['type'], pick: (h: Hit) => string | null | undefined) => [...new Set(hits.filter((h) => h.type === type).map(pick).filter((x): x is string => !!x))];
+    return { occurrences: of('event', (h) => h.occurrence_id), conversations: of('message', (h) => h.conversation_id), rides: [], files: of('file', (h) => h.id), members: [...new Set(hits.map((h) => h.author_id).filter((x): x is string => !!x))] };
+  }, [hits]);
+  const ctx = useSearchContext(ids);
+  if (!hits.length) return <EmptyState>{tr(`search.browse.${what}Empty`)}</EmptyState>;
+  return (
+    <View testID={`search-browse-${what}-list`}>
+      {hits.map((h) => (
+        <ItemView key={h.occurrence_id && what === 'week' ? h.occurrence_id : h.id} it={{ kind: h.type, key: h.id, hit: h }} ctx={ctx} words={NO_WORDS} localWords={NO_WORDS} nowIso={nowIso} />
+      ))}
+    </View>
+  );
+}
+const NO_WORDS: string[] = [];
+
+/** Vor dem Tippen: zuletzt Gesuchtes (nur auf diesem Gerät) und drei Listen, nach denen oft gesucht wird. */
+function SearchStart({ onPick, nowIso }: { onPick: (term: string) => void; nowIso: string }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const terms = useAllTerms();
+  const db = usePowerSync();
+  const files = useModule('attachments');
+  const recent = useQuery<{ id: string; term: string }>(Q_RECENT_SEARCHES).data;
+  const [what, setWhat] = useRemembered<Browse | null>('search.browse', null);
+  const links: { key: Browse; icon: IconType; label: string }[] = [
+    { key: 'week', icon: CalendarDays, label: tr('search.browse.week', { events: terms.event.other }) },
+    { key: 'mentions', icon: AtSign, label: tr('search.browse.mentions') },
+    ...(files ? [{ key: 'files' as const, icon: FileText, label: tr('search.browse.files') }] : []),
+  ];
+  const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, minHeight: 48, borderBottomWidth: 1, borderBottomColor: t.divider };
+  const press = (s: { pressed: boolean }) => [row, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.75 }];
+  if (what)
+    return (
+      <View testID="search-browse" style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+          <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+            {links.find((l) => l.key === what)?.label}
+          </Text>
+          <Button testID="search-browse-close" kind="ghost" label={tr('search.browse.close')} onPress={() => setWhat(null)} />
+        </View>
+        <BrowseList what={what} nowIso={nowIso} />
+      </View>
+    );
+  return (
+    <View testID="search-start" style={{ gap: 20 }}>
+      {recent.length ? (
+        <View testID="search-recent">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+            <Text accessibilityRole="header" style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.muted }}>
+              {tr('search.recent')}
+            </Text>
+            <Button testID="search-recent-clear" kind="ghost" label={tr('search.recentClear')} onPress={() => void clearSearches(db)} />
+          </View>
+          {recent.map((r) => (
+            <Pressable key={r.id} testID="search-recent-term" accessibilityRole="button" onPress={() => onPick(r.term)} style={press}>
+              <History size={18} color={t.muted} strokeWidth={2} />
+              <Text numberOfLines={1} style={{ flex: 1, fontSize: FS.md, color: t.text }}>
+                {r.term}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <View>
+        <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.muted, paddingBottom: 6 }}>
+          {tr('search.browse.title')}
+        </Text>
+        {links.map((l) => (
+          <Pressable key={l.key} testID={`search-browse-${l.key}`} accessibilityRole="button" onPress={() => setWhat(l.key)} style={press}>
+            <l.icon size={20} color={t.text} strokeWidth={2} />
+            <Text style={{ flex: 1, fontSize: FS.md, fontWeight: '700', color: t.text }}>{l.label}</Text>
+            <ChevronRight size={18} color={t.faint} strokeWidth={2.2} />
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export default function Search() {
   const t = useTheme();
   const calm = useCalm();
@@ -611,6 +699,12 @@ export default function Search() {
   const byDate = filters.sort === 'date';
   const filtered = hasFilters(filters);
   const serverKey = JSON.stringify(filterParams(filters));
+
+  // Beim Verlassen merken, wonach gesucht wurde: Jeder Zwischenstand beim Tippen wäre zu viel
+  const db = usePowerSync();
+  const termRef = useRef(term);
+  termRef.current = term;
+  useFocusEffect(useCallback(() => () => void noteSearch(db, termRef.current).catch(() => undefined), [db]));
 
   // Suchbegriff und Filter in der Adresse: zurück aus einem Treffer und neu laden zeigen dieselbe Suche
   useEffect(() => {
@@ -799,7 +893,9 @@ export default function Search() {
   const widen = active && !searching && (filtered || tab !== 'all') && visible < 3;
   const serverPending = active && searching && !items.length;
 
-  const chips = (
+  // Filter erst, wenn es etwas zu filtern gibt; ein gesetzter bleibt sichtbar, sonst ließe er sich nicht mehr lösen
+  const showFilters = filtered || (active && items.length > 0);
+  const chips = !showFilters ? null : (
     <>
       <FilterChip
         testID="search-filter-range"
@@ -928,7 +1024,10 @@ export default function Search() {
         style={[styles.input, { color: t.text }, { outlineStyle: 'none' } as object]}
       />
       {q ? (
-        <Pressable testID="search-clear" accessibilityRole="button" accessibilityLabel={tr('search.clear')} onPress={() => setQ('')} style={styles.clear}>
+        <Pressable testID="search-clear" accessibilityRole="button" accessibilityLabel={tr('search.clear')} onPress={() => {
+            void noteSearch(db, term).catch(() => undefined);
+            setQ('');
+          }} style={styles.clear}>
           <X size={18} color={t.muted} strokeWidth={2} />
         </Pressable>
       ) : null}
@@ -1021,12 +1120,12 @@ export default function Search() {
         <View style={styles.columns}>
           <View testID="search-aside" style={styles.aside}>
             {/* „Minimalistisch“: Arten erst mit Treffern, Zeitraum ohne doppelte Überschrift */}
-            {calm && !active ? null : (
+            {!active ? null : (
               <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
                 {tr('search.kinds')}
               </Text>
             )}
-            <View accessibilityRole="tablist" style={[{ gap: 2 }, calm && !active && { display: 'none' }]}>
+            <View accessibilityRole="tablist" style={[{ gap: 2 }, !active && { display: 'none' }]}>
               {tabOptions.map((o) => {
                 const on = o.key === tab;
                 return (
@@ -1045,7 +1144,7 @@ export default function Search() {
                 );
               })}
             </View>
-            {calm ? null : (
+            {calm || !showFilters ? null : (
               <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
                 {tr('search.filter.range')}
               </Text>
@@ -1054,7 +1153,7 @@ export default function Search() {
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
             {notices}
-            {!active ? <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('search.hint')}</Text> : null}
+            {!active ? <SearchStart onPick={setQ} nowIso={nowIso} /> : null}
             <Select.Provider value={select}>{results}</Select.Provider>
           </View>
           <View testID="search-preview-pane" style={[styles.preview, { borderColor: t.divider }, Platform.OS === 'web' && ({ position: 'sticky', top: 16 } as object)]}>
@@ -1071,7 +1170,7 @@ export default function Search() {
       <View style={styles.wrap}>
         {field}
         {suggestionList}
-        <View style={styles.chips}>{chips}</View>
+        {chips ? <View style={styles.chips}>{chips}</View> : null}
         {notices}
         {active && items.length ? (
           // Art und Reihenfolge in einer Zeile (bricht schmal um): darüber stehen schon die Filter
@@ -1080,7 +1179,7 @@ export default function Search() {
             {sortToggle}
           </View>
         ) : null}
-        {!active ? <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('search.hint')}</Text> : null}
+        {!active ? <SearchStart onPick={setQ} nowIso={nowIso} /> : null}
         {results}
       </View>
       {sheets}
