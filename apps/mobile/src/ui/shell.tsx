@@ -10,7 +10,7 @@ import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnswerKeeper } from '../answers';
@@ -106,8 +106,10 @@ export function Shell({ children }: { children: ReactNode }) {
       <SideItem key={e.testID} item={e} active={e.match(path)} t={t} count={e.testID === 'nav-chats' ? unread : e.testID === 'nav-glocke' ? bell : 0} />
     );
     return (
-      <View style={[styles.fill, { flexDirection: 'row', backgroundColor: t.bg }]}>
-        <View style={[styles.sidebar, { backgroundColor: navBg(t) }]}>
+      // Tablet und großes Handy quer: Statusleiste auf einem Streifen in der Farbe der Seitenleiste, seitlich Platz für die Aussparung
+      <View style={[styles.fill, { flexDirection: 'row', backgroundColor: navBg(t), paddingTop: insets.top, paddingLeft: insets.left }]}>
+        {/* Scrollt, wenn das Fenster niedriger ist als die Einträge (Handy quer) */}
+        <ScrollView style={styles.sidebar} contentContainerStyle={[styles.sidebarInner, { paddingBottom: Math.max(insets.bottom, 16) }]} alwaysBounceVertical={false}>
           <View style={styles.sideBrand}>
             <Brand t={t} size={44} />
           </View>
@@ -133,8 +135,8 @@ export function Shell({ children }: { children: ReactNode }) {
               <Text style={{ color: t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>{tr('nav.logout')}</Text>
             </Pressable>
           </View>
-        </View>
-        <KeyboardRoom>
+        </ScrollView>
+        <KeyboardRoom style={{ backgroundColor: t.bg, paddingRight: insets.right, paddingBottom: insets.bottom }}>
           <UpdateBanner />
           <ReloadBanner />
           <OfflineBanner />
@@ -164,7 +166,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <HeaderSync.Provider value={<SyncStatus t={t} compact />}>
     <View style={[styles.fill, { backgroundColor: top, paddingTop: insets.top }]}>
       <StatusBar style={lightTop ? 'dark' : 'light'} />
-      <KeyboardRoom style={{ backgroundColor: t.bg }}>
+      <KeyboardRoom style={{ backgroundColor: t.bg, paddingLeft: insets.left, paddingRight: insets.right }}>
         <UpdateBanner />
         <ReloadBanner />
         <OfflineBanner />
@@ -175,7 +177,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <LogoutGuard />
       </KeyboardRoom>
       <View
-        style={[styles.tabbar, { backgroundColor: navBg(t), borderTopColor: t.dark ? t.divider : navBg(t), paddingBottom: Math.max(insets.bottom, 6) }]}
+        style={[styles.tabbar, { backgroundColor: navBg(t), borderTopColor: t.dark ? t.divider : navBg(t), paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: Math.max(insets.bottom, 6) }]}
         accessibilityRole="tablist"
       >
         {nav.map((e) => (
@@ -524,7 +526,8 @@ function ResultToasts() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sidebar: { width: 276, paddingBottom: 16, gap: 8 },
+  sidebar: { flexGrow: 0, flexShrink: 0, width: 276 },
+  sidebarInner: { flexGrow: 1, gap: 8 },
   sideBrand: { padding: 20, paddingBottom: 12 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: INPUT_RADIUS },
