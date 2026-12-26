@@ -1,6 +1,6 @@
 name: server
 
-# Server-Tests mit vollem Stack, rund 20 Actions-Minuten. Sie laufen einmal vor dem Mergen, nicht bei jedem Push: Label
+# Server-Tests mit vollem Stack, rund 50 Actions-Minuten. Sie laufen einmal vor dem Mergen, nicht bei jedem Push: Label
 # `server-tests` am Pull Request setzen. Nach weiteren Pushes das Label entfernen und neu setzen; am neuen Commit fehlt
 # der Check sonst. Vor einem Release ruft full.yml diesen Ablauf auf.
 on:
@@ -23,7 +23,7 @@ jobs:
     # Bei Pull Requests nur für dieses Label, nicht für jedes andere, das jemand setzt
     if: github.event_name != 'pull_request' || github.event.label.name == 'server-tests'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
