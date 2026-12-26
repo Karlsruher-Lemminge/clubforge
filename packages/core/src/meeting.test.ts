@@ -28,7 +28,7 @@ describe('Videotreffen', () => {
     expect(meetingService('https://example.zoom.us/j/1')).toBe('Zoom');
     expect(meetingService('https://zoom.us.example.org/j/1')).toBeNull();
     expect(meetingService('https://example.org/?u=meet.google.com')).toBeNull();
-    for (const bad of ['http://meet.google.com/x', 'javascript:alert(1)', 'https://a@meet.google.com/x', 'https://localhost/x', 'https://x.org/a b']) expect(validMeetingUrl(bad), bad).toBe(false);
+    for (const bad of ['http://meet.google.com/x', 'javascript:alert(1)', 'https://a' + '@meet.google.com/x', 'https://localhost/x', 'https://x.org/a b']) expect(validMeetingUrl(bad), bad).toBe(false);
   });
 
   it('Link im Feld „Ort“ zählt als Treffen, unbekannte Links bleiben ein Ort', () => {

@@ -41,7 +41,7 @@ def update(client, owner, who, eid, new, **kw):
 def test_link_wird_geprueft():
     for good in ("https://meet.google.com/x", "https://video.example.org/b/a?x=1#y"):
         assert meeting.Meeting(url=good).url == good
-    for bad in ("http://meet.google.com/x", "javascript:alert(1)", "https://a@meet.google.com/x", "https://localhost/x",
+    for bad in ("http://meet.google.com/x", "javascript:alert(1)", "https://a" + "@meet.google.com/x", "https://localhost/x",
                 "https://x.example.org/a b", 'https://x.example.org/"><b>', "https://", "meet.google.com/x"):
         with pytest.raises(ValueError):
             meeting.Meeting(url=bad)
