@@ -461,6 +461,7 @@
     "found": "Recognised: {parts}",
     "withPhone": "phone dial-in",
     "withPin": "PIN or passcode",
-    "noLink": "The link to the video meeting is missing. It starts with https://"
+    "noLink": "The link to the video meeting is missing. It starts with https://",
+    "create": "Create Google Meet"
   }
 }

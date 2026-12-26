@@ -97,7 +97,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'invalid_mention', 'invalid_owner', 'invalid_query', 'invalid_range', 'invalid_record', 'invalid_redirect', 'invalid_rudel',
   'invalid_rule', 'invalid_service_account', 'invalid_session', 'invalid_state', 'invalid_target', 'invalid_token', 'invalid_url',
   'invalid_variant', 'is_poll', 'last_admin', 'last_method', 'length_required', 'limited_to_groups', 'link_expired', 'locked', 'login_required', 'maintenance_cancelled', 'maybe_not_allowed',
-  'member_blocked', 'member_conflict', 'member_inactive', 'member_is_admin', 'message_deleted', 'message_moderated', 'message_not_found',
+  'member_blocked', 'meet_client_missing', 'meet_denied', 'meet_disconnected', 'meet_limit', 'meet_refused', 'meet_scope_missing', 'meet_unavailable', 'meet_unreachable', 'member_conflict', 'member_inactive', 'member_is_admin', 'message_deleted', 'message_moderated', 'message_not_found',
   'method_unavailable', 'missing_scope', 'moderated', 'module_disabled', 'muted', 'name_taken', 'namespace_full', 'network',
   'no_occurrences', 'not_a_group', 'not_configured', 'not_found', 'not_in_audience', 'not_member', 'not_resolvable', 'not_scheduled',
   'notice_removed', 'occurrence_cancelled', 'occurrence_past', 'oidc_error', 'open_to_everyone', 'option_mismatch', 'own_ride', 'place_in_use', 'poll_closed',
@@ -123,7 +123,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
 export const ROUTES: ReadonlySet<string> = new Set([
   '/', '/admin', '/admin/anmeldung', '/admin/datenschutz', '/admin/fehlerberichte', '/admin/google-kalender', '/admin/inhalte',
   '/admin/integrationen', '/admin/loeschanfragen', '/admin/meldungen', '/admin/mitglieder', '/admin/mitgliederquelle', '/admin/module',
-  '/admin/bildschirme', '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/apps', '/admin/programme', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system',
+  '/admin/bildschirme', '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/apps', '/admin/programme', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system', '/admin/videotreffen',
   '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/neu', '/chats/umfrage', '/einsendungen/[slug]', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
   '/join', '/kalender', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
   '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',

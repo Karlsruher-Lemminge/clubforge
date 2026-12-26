@@ -461,6 +461,7 @@
     "found": "Erkannt: {parts}",
     "withPhone": "Telefon-Einwahl",
     "withPin": "PIN oder Kenncode",
-    "noLink": "Hier fehlt der Link zum Videotreffen. Er beginnt mit https://"
+    "noLink": "Hier fehlt der Link zum Videotreffen. Er beginnt mit https://",
+    "create": "Google Meet erstellen"
   }
 }

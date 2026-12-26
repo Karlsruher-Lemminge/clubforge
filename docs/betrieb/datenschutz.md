@@ -213,8 +213,11 @@ Der Link zu einem Videotreffen ist der Zugang dazu: Wer ihn hat, kann meist teil
 | Bildschirm im Vereinsheim | nur der Name des Dienstes |
 | Google-Kalender des Vereins | „Videotreffen, Link in der App“; den Link nur, wenn ihr das einschaltet |
 
-Die App bettet kein Video ein und ruft den Dienst nicht ab. Erst „Teilnehmen“ öffnet ihn; ab dann gelten seine Regeln. Wer teilgenommen hat,
+Die App bettet kein Video ein. Erst „Teilnehmen“ öffnet ihn; ab dann gelten seine Regeln. Wer teilgenommen hat,
 erfährt clubforge nicht.
+
+Mit [verbundenem Google-Konto](videotreffen.md) legt der Server Treffen bei Google an. Dabei geht nichts über den Termin oder die Person an
+Google. Wer wann eines angelegt hat, merkt sich der Server zwei Tage lang, für das Tageslimit.
 
 ## Geheime Wahl
 

@@ -635,5 +635,13 @@
   "Das ist keine geheime Wahl": "This is not a secret ballot",
   "Du hast schon abgestimmt. Die Stimme ist endgültig.": "You have already voted. Votes are final.",
   "Eine geheime Wahl lässt sich nicht wieder öffnen": "A secret ballot can't be reopened",
-  "Bei einer geheimen Wahl gibt es genau eine Stimme und feste Optionen": "A secret ballot has exactly one vote per person and fixed options"
+  "Bei einer geheimen Wahl gibt es genau eine Stimme und feste Optionen": "A secret ballot has exactly one vote per person and fixed options",
+  "Client-ID und Client-Geheimnis gehören zusammen": "Client ID and client secret belong together",
+  "Client-ID und Client-Geheimnis von Google fehlen": "The Google client ID and client secret are missing",
+  "Google Meet ist nicht verbunden, oder du darfst keine Termine anlegen": "Google Meet is not connected, or you may not create events",
+  "Heute hast du schon viele Treffen erstellt, bitte morgen wieder": "You have created many meetings today, please try again tomorrow",
+  "Google antwortet gerade nicht. Bitte noch einmal versuchen oder einen Link einfügen.": "Google is not responding right now. Please try again or paste a link.",
+  "Die Verbindung zu Google gilt nicht mehr. Ein Vereins-Admin kann sie erneuern; bis dahin kannst du einen Link einfügen.": "The connection to Google is no longer valid. A club admin can renew it; until then you can paste a link.",
+  "Google hat das Treffen abgelehnt. Den Grund sehen Vereins-Admins unter „Videotreffen“; bis dahin kannst du einen Link einfügen.": "Google rejected the meeting. Club admins see the reason under “Video meetings”; until then you can paste a link.",
+  "Das ist kein gültiger Link für ein Videotreffen (https://…)": "This is not a valid link to a video meeting (https://…)"
 }

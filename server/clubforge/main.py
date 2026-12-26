@@ -30,6 +30,7 @@ from . import (
     login_email,
     mail,
     manifest,
+    meet,
     members_admin,
     moderation,
     news,
@@ -153,6 +154,7 @@ app.include_router(login_broker.router)
 app.include_router(login_email.router)
 app.include_router(auth_providers.router)
 app.include_router(auth_providers.me_router)
+app.include_router(meet.router)
 app.include_router(commands.router)
 app.include_router(search.router)
 app.include_router(screens.router)

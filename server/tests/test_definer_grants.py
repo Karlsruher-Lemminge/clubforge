@@ -81,6 +81,7 @@ API_MAY_EXECUTE = {
     "cf_occurrence_has_deps(uuid)", "cf_service_event_ids()", "cf_service_occurrence_ids()",
     "cf_service_responsible(uuid[],uuid[])", "cf_service_live_groups(uuid[])", "cf_service_event_state()",
     "cf_service_events_block()",
+    "cf_meet_credentials()", "cf_meet_note(text)",
     "cf_admin_member_roles()", "cf_audit(uuid,uuid,text,text,uuid,uuid,jsonb,jsonb,text)",
     "cf_blocked_by_any(uuid,uuid[])", "cf_club_asset(text)", "cf_club_settings()", "cf_consent_log_admin(uuid)",
     "cf_conversation_readers(uuid)", "cf_default_grants(uuid)", "cf_delete_club_role(uuid)",

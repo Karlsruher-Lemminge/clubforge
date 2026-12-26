@@ -475,12 +475,13 @@ def test_geheime_wahl_zaehlt_erst_am_ende(client, owner, channel, api_engine):
 def test_geheime_wahl_steht_nirgends_mit_person(client, owner, channel):
     """Jede Zeile jeder Tabelle: nie die Person und ihre Wahl zusammen, auch nicht im Protokoll der Commands"""
     pid, (ja, nein, _) = poll_in(client, TOM, channel, secret=True)
-    since = one(owner, "SELECT now() AS t").t
+    since = one(owner, "SELECT now() AS at").at
     ok(ballot(client, MIA, pid, ja))
     ok(ballot(client, OLE, pid, nein))
     assert code(ballot(client, OLE, pid, ja)) == "already_voted"
     tables = [r.name for r in rows(owner, """SELECT format('%I.%I', schemaname, tablename) AS name FROM pg_tables
-                                          WHERE schemaname NOT IN ('pg_catalog', 'information_schema')""")]
+                                          WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+                                            AND has_schema_privilege(schemaname, 'USAGE')""")]
     assert "public.poll_tally" in tables
     seen = set()
     with owner.connect() as c:

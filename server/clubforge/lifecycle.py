@@ -60,7 +60,7 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
             "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection",
             "plugin_mute", "plugin_notice", "plugin_notice_to", "oidc_code", "oidc_login", "oidc_subject",
-            "poll_ballot"]
+            "poll_ballot", "meet_space"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -422,6 +422,8 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
                                         {"t": now - timedelta(days=90)}).rowcount
     out["deliveries"] = conn.execute(text("DELETE FROM notification_delivery WHERE created_at < :t"),
                                      {"t": now - timedelta(days=90)}).rowcount
+    out["meet_spaces"] = conn.execute(text("DELETE FROM meet_space WHERE created_at < :t"),
+                                      {"t": now - timedelta(days=2)}).rowcount
     out["sessions"] = conn.execute(text("""DELETE FROM session WHERE least(coalesce(revoked_at, 'infinity'),
                                              expires_at, max_expires_at) < :t"""),
                                    {"t": now - timedelta(days=90)}).rowcount

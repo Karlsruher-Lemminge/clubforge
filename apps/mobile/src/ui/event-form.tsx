@@ -18,7 +18,7 @@ import { useTerms } from '../clubs/branding';
 import { useMyRudel, usePlaces } from '../data';
 import { useCalm } from '../display';
 import { type EventTemplate, jsonIds, useMyEventTemplates } from '../event-templates';
-import { useI18n } from '../i18n';
+import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
 import { useAllTerms, useModule } from '../club-config';
 import { DateField, TimeField } from './date-field';
@@ -177,12 +177,41 @@ const weekdayLabel = (date: string, locale: string) => new Intl.DateTimeFormat(l
 export const shortDate = (date: string, locale: string) =>
   isDateValue(date) ? new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(noon(date)) : '';
 
+function ErrorLine({ text, testID }: { text: string; testID: string }) {
+  const t = useTheme();
+  return <Text testID={testID} accessibilityRole="alert" style={{ fontSize: FS.sm, color: t.danger }}>{text}</Text>;
+}
+
 /** Link oder ganze Einladung; beim Verlassen des Feldes bleibt nur, was erkannt wurde. */
 export function VideoField({ value, onChange, testID }: { value: string; onChange: (v: string) => void; testID: string }) {
   const { t: tr } = useI18n();
+  const { auth } = useSession();
+  const showError = useErrorText();
+  const [meet, setMeet] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Ohne Netz oder bei älteren Servern fehlt nur der Knopf; einen Link einfügen geht immer
+  useEffect(() => {
+    let live = true;
+    auth.apiGet<{ available: boolean }>('/api/v1/meet').then((r) => live && setMeet(r.available)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [auth]);
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange((await auth.apiSend<{ url: string }>('POST', '/api/v1/meet', {})).url);
+    } catch (e) {
+      setError(showError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const found = value.trim() ? readInvitation(value) : null;
   const parts = found ? [meetingService(found.url) ?? tr('calendar.video.name'), found.phone ? tr('calendar.video.withPhone') : null, found.pin ? tr('calendar.video.withPin') : null].filter(Boolean).join(', ') : '';
-  return (
+  const field = (
     <TextField
       testID={testID}
       label={tr('calendar.video.name')}
@@ -195,6 +224,17 @@ export function VideoField({ value, onChange, testID }: { value: string; onChang
       help={found ? tr('calendar.video.found', { parts }) : tr('calendar.video.help')}
       error={value.trim() && !found ? tr('calendar.video.noLink') : undefined}
     />
+  );
+  return (
+    <View style={{ gap: 6 }}>
+      {field}
+      {meet && !value.trim() ? (
+        <View style={{ alignSelf: 'flex-start' }}>
+          <Button testID={`${testID}-create`} kind="secondary" label={tr('calendar.video.create')} disabled={busy} onPress={() => void create()} />
+        </View>
+      ) : null}
+      {error ? <ErrorLine testID={`${testID}-error`} text={error} /> : null}
+    </View>
   );
 }
 

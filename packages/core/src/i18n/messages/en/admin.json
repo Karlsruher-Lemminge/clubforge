@@ -109,7 +109,9 @@
     "auth": "Sign-in",
     "authSub": "Link by email, Google, Microsoft and other identity services",
     "screens": "Screens",
-    "screensSub": "Show {events} at the clubhouse, no account needed"
+    "screensSub": "Show {events} at the clubhouse, no account needed",
+    "meet": "Video meetings",
+    "meetSub": "Create Google Meet links right at the {event}"
   },
   "modules": {
     "stateOn": "On",
@@ -588,7 +590,8 @@
       "personal_key": "Keys for programs",
       "assistant": "Assistants",
       "app": "Apps",
-      "screen": "Screens"
+      "screen": "Screens",
+      "meet": "Video meetings"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -716,7 +719,9 @@
       "screen_create": "Screen created",
       "screen_update": "Screen changed",
       "screen_link": "New link for screen",
-      "screen_delete": "Screen removed"
+      "screen_delete": "Screen removed",
+      "meet_connect": "Google account for video meetings connected",
+      "meet_disconnect": "Google account for video meetings disconnected"
     },
     "field": {
       "name": "Name",
@@ -1575,5 +1580,34 @@
     "removeConfirm": "Really remove?",
     "seen": "Last opened: {when}",
     "never": "Not opened yet"
+  },
+  "meet": {
+    "intro": "Everyone can paste links from Google Meet, Teams, Zoom and others at the {event} without any setup. With a connected Google account the app can create a Google Meet link itself.",
+    "access": "clubforge can only create meetings and see those it created, nothing else in this account. Use an account of the club, not a personal one: it owns the meetings. Anyone with the link gets in without knocking.",
+    "state": "Google account",
+    "connected": "Connected",
+    "connectedAs": "Connected to {email}",
+    "notConnected": "Not connected",
+    "lastError": "Last rejection: {error}",
+    "useLogin": "The client of the Google sign-in is used as well. In the Google console, add this redirect address to it:",
+    "ownClient": "In the Google console, enter this redirect address for the client:",
+    "otherClient": "Use another client",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "connect": "Connect Google account",
+    "reconnect": "Connect again",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect? Existing links stay valid.",
+    "disconnected": "Disconnected.",
+    "done": "Connected. When creating an event there is now “Create Google Meet”.",
+    "webOnly": "Connecting only works in the browser. Open Administration › Video meetings there.",
+    "error": {
+      "invalid_state": "The request expired or was started in another browser. Please connect again.",
+      "meet_denied": "Consent was not given at Google.",
+      "meet_scope_missing": "The consent to create meetings is missing. Please connect again and tick the box.",
+      "meet_refused": "Google rejected the client ID or client secret. Please check them, and the redirect address.",
+      "forbidden": "Only club admins can connect the account.",
+      "meet_unreachable": "Google is not responding right now. Please try again later."
+    }
   }
 }

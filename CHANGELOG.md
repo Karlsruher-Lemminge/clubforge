@@ -25,6 +25,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Videotreffen am Termin:** Link oder ganze Einladung von Google Meet, Teams, Zoom, Jitsi, Webex oder einem eigenen Server einfügen, die App
   liest Link, Telefonnummer und PIN heraus. Am Termin steht „Teilnehmen“, kurz vor Beginn auch auf „Heute“. Links, die bisher im Feld „Ort“
   stehen, erkennt die App von selbst ([wer den Link sieht](docs/betrieb/datenschutz.md#videotreffen)).
+- **Google Meet erstellen:** Verbindet der Verein ein Konto seines Google Workspace, legt ein Knopf im Formular das Treffen an
+  (Verwaltung › Videotreffen, [docs/betrieb](docs/betrieb/videotreffen.md)).
 
 ## [0.8.5] - 2026-12-26
 
