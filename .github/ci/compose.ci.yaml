@@ -50,7 +50,7 @@ services:
       ISSUER: ${APP_ORIGIN:-https://${PUBLIC_HOST}:${APP_PORT}}/api/v1/oidc
       # erfunden; der Test trägt dieselben Werte in clubforge ein
       CLIENT_ID: app-e2e
-      CLIENT_SECRET: cfs_e2e-geheimnis
+      CLIENT_SECRET: cfs_e2e
       APP_URL: http://kasse.example.org:8080
     volumes:
       - ../docs/apps/beispiele/fastapi:/beispiel:ro

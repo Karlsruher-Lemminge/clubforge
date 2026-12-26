@@ -65,7 +65,7 @@ test('App: eintragen, freigeben, anmelden, Rolle geben, Zugang verlieren', async
     await expect(panel).toContainText('für niemanden freigegeben');
     await expect(admin.getByTestId(`admin-app-${id}-issuer`)).toHaveText(`${ORIGIN}/api/v1/oidc`);
     // Die Beispiel-App läuft schon, mit festen Zugangsdaten
-    await ownerSql('UPDATE oidc_app SET client_id = $1, secret_hash = $2 WHERE id = $3', ['app-e2e', createHash('sha256').update('cfs_e2e-geheimnis').digest('hex'), id]);
+    await ownerSql('UPDATE oidc_app SET client_id = $1, secret_hash = $2 WHERE id = $3', ['app-e2e', createHash('sha256').update('cfs_e2e').digest('hex'), id]);
 
     // Noch ohne Freigabe: nicht im Menü
     await m.page.goto('/profil/apps');
