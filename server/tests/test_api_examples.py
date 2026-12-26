@@ -45,7 +45,8 @@ RECORD = os.environ.get("CF_DOCS_RECORD")
 HOST = "https://verein.example.org"
 SECRET = "whsec_beispiel"  # damit stimmt die Signatur in der Doku wirklich
 NS = "hallenplan"
-TOKEN = re.compile(r"\b(cf[kior]_|whsec_)(?!beispiel)[A-Za-z0-9_-]{16,}")
+TOKEN = re.compile(r"\b(cf[akior]_|whsec_)(?!beispiel)[A-Za-z0-9_-]{16,}")
+CURSOR = re.compile(r'("next_cursor": "[\w+/=-]{8})[\w+/=-]{16,}')
 
 
 class Recorder:
@@ -54,11 +55,11 @@ class Recorder:
         self.swap: dict[str, str] = {settings.public_url: HOST, API: HOST}
 
     def clean(self, value):
-        """Eigene Adresse statt der des Teststacks, keine Zugänge"""
+        """Eigene Adresse statt der des Teststacks, keine Zugänge, lange Cursor gekürzt"""
         s = json.dumps(value, ensure_ascii=False)
         for old, new in self.swap.items():
             s = s.replace(old, new)
-        return json.loads(TOKEN.sub(lambda m: f"{m[1]}…", s))
+        return json.loads(CURSOR.sub(r"\1…", TOKEN.sub(lambda m: f"{m[1]}…", s)))
 
     def add(self, file: str, name: str, title: str, method: str, path: str, status: int, response, *, body=None,
             headers=None, answer_headers=None) -> None:

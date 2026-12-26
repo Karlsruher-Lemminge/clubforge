@@ -404,7 +404,7 @@ Antwort `200`:
       "edited_at": null
     }
   ],
-  "next_cursor": "WyIyMDI2LTEyLTI2VDAzOjQwOjE5Ljg4OTQzNCswMDowMCIsICIwMWEyYjA2Zi02NDE4LTcxMDMtYTUyMC1iNjE1NDEyOGQ5MzUiXQ=="
+  "next_cursor": "WyIyMDI2…"
 }
 ```
 
