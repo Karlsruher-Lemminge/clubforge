@@ -341,6 +341,8 @@ def test_club_deleted_or_moved_to_private(svc):
     svc.edit(eid, visibility="private", rudel_ids=[], responsible_ids=[str(ADA)], title="Dienst geheim")
     assert svc.put("privat", svc.single()).json()["code"] == "removed_by_club"
     assert "geheim" not in json.dumps(list(svc.own().values()))
+    svc.person("event.delete", {"event_id": eid})
+    assert "geheim" not in json.dumps(list(svc.own().values())), "auch nach dem Löschen nicht"
 
 
 # ---------------------------------------------------------------- Zurückziehen
@@ -519,7 +521,10 @@ def test_removing_the_account(client, owner, schwimmen):  # noqa: F811
     for how, left in (("keep", True), ("cancel", False)):
         s = Svc(client, owner, schwimmen, *account(client, WRITE))
         eid = s.ok("e", s.single())["event_id"]
+        private = s.ok("privat", s.single())["event_id"]
+        s.edit(private, visibility="private", rudel_ids=[], responsible_ids=[str(ADA)])
         assert admin(client, "DELETE", f"/accounts/{s.aid}?events={how}").status_code == 200
+        assert s.event(private).deleted_at is None, "den hat der Verein übernommen"
         ev = s.event(eid)
         assert (ev.deleted_at is None) is left and ev.source_name
         if left:

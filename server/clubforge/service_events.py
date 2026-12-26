@@ -515,8 +515,9 @@ def own_events(i: CurrentIntegration, cursor: UUID | None = None,
             dates.setdefault(o.event_id, []).append(OwnDate(date=o.day, occurrence_id=o.id, hand=sorted(o.hand)))
     return OwnEvents(
         events=[OwnEvent(key=r.key, event_id=r.event_id, from_date=r.from_date,
-                         # was der Verein in einen privaten Bereich verlegt hat, liest der Dienst nicht mehr
-                         title=r.title if r.live or r.deleted_at else "",
+                         # Was der Verein in einen privaten Bereich verlegt hat, liest der Dienst nicht mehr. Von einem
+                         # gelöschten kennt er den Titel nur, wenn es noch sein eigener ist
+                         title=r.title if r.live or (r.deleted_at and "title" not in r.hand) else "",
                          state="withdrawn" if r.withdrawn_at else "active" if r.live else "removed_by_club",
                          hand=sorted(r.hand), dates=dates.get(r.event_id, []), removed_dates=sorted(r.removed_dates))
                 for r in page],
@@ -702,7 +703,8 @@ def release(conn: Connection, account_id: UUID) -> bool:
 
 def let_go(conn: Connection, account_id: UUID, *, cancel: bool) -> int:
     """Konto oder Plugin wird entfernt: Termine behalten oder künftige zurückziehen, dann die Bindung lösen. Handelt
-    ein Vereins-Admin; der Kontext des Kontos kommt dazu, weil Admins Termine fremder Gruppen sonst nicht sehen."""
+    ein Vereins-Admin; der Kontext des Kontos kommt dazu, weil Admins Termine fremder Gruppen sonst nicht sehen. Was der
+    Verein in einen privaten Bereich verlegt hat, gehört ihm und bleibt."""
     n = 0
     if cancel:
         a = conn.execute(text("SELECT id, name, scopes, rudel_id FROM service_account WHERE id = :a"),
@@ -711,7 +713,11 @@ def let_go(conn: Connection, account_id: UUID, *, cancel: bool) -> int:
         run = Run(conn, Integration(a.id, a.id, a.name, tuple(a.scopes), a.rudel_id),
                   registry.by_account(conn, account_id), events.berlin_today())
         for ev in conn.execute(text("""SELECT e.*, s.withdrawn_at FROM event_source s JOIN event e ON e.id = s.event_id
-                                       WHERE s.account_id = :a AND e.deleted_at IS NULL ORDER BY e.id
+                                       WHERE s.account_id = :a AND e.deleted_at IS NULL
+                                         AND (e.visibility = 'club' OR (e.visibility = 'rudel' AND EXISTS (
+                                           SELECT 1 FROM cf_service_live_groups(ARRAY(
+                                             SELECT rudel_id FROM event_rudel WHERE event_id = e.id)))))
+                                       ORDER BY e.id
                                        FOR UPDATE OF e"""), {"a": account_id}).all():
             n += withdraw(run, ev) is not None
         conn.execute(text("SELECT set_config('app.integration_id', '', true)"))
