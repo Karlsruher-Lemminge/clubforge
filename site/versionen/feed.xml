@@ -8,6 +8,19 @@
   <updated>2026-12-26T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.8.6</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.6</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.6"/>
+    <updated>2026-12-26T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Dateien in Plugins:&lt;/strong&gt; Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau, wer den Eintrag liest; Bilder verlieren Aufnahmeort und Kameradaten (docs/plugins).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Formulare für Leute ohne Konto:&lt;/strong&gt; Ein Plugin kann ein öffentliches Formular mitbringen, etwa für ein Probetraining. Vereins-Admins schalten es ein und bekommen einen Link; jede Einsendung wartet, bis jemand sie übernimmt (docs/plugins).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Eigene Profilfelder:&lt;/strong&gt; Der Verein ergänzt Felder wie „Schwimmabzeichen“ oder „Lizenz gültig bis“ als Text, Auswahl oder Datum (Verwaltung › Profil und Sportarten). Jede Person füllt sie selbst aus und entscheidet, wer sie sieht.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Bildschirm im Vereinsheim:&lt;/strong&gt; Ein Link zeigt die kommenden Termine auf einem Fernseher oder Tablet, ohne Konto und ohne Namen (Verwaltung › Bildschirme, docs/betrieb).&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.8.5</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.5</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.5"/>
@@ -268,18 +281,6 @@
 &lt;ul&gt;
 &lt;li&gt;Der Einladungslink funktioniert auch in Browsern mit anderer Sprache.&lt;/li&gt;
 &lt;li&gt;Ein einzelnes fehlerhaftes Ereignis hält Benachrichtigungen nicht mehr auf (wird nach drei Versuchen übersprungen).&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.5.2</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.2</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.2"/>
-    <updated>2026-10-26T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Geändert&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;„Minimalistisch“: Auswahl ohne Knopfreihen.&lt;/strong&gt; Gründe der Meldungen, Bereiche im Protokoll und die Erinnerung am Termin stehen als eine Zeile „Grund: alle ▾“, die eine Liste aufklappt; kurze Auswahlen (Freigaben, Hell/Dunkel, Zusammenfassung, Wiederholung, Anmeldeschluss, Umfrage-Einstellungen) als Wörter mit Unterstrich. Gleiche Einträge der Glocke („5 × Neue Meldung“) und aufeinanderfolgende Hinweise im Chat sind zusammengefasst und lassen sich aufklappen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Monat im Kalender überarbeitet.&lt;/strong&gt; Am Handy heißt die Umschaltung „Liste | Kalender“ und steht mit dem Filter über den Tagen. Der Monat ist kompakter; ein Tipp auf einen Tag klappt ihn auf dessen Woche zu, darunter stehen gleich die Termine der Woche, die Pfeile blättern dann Wochen. „Termin anlegen“ ist dort ein runder Knopf und verdeckt keine Tage mehr. Am Desktop steht links die Kalenderwoche; ein Klick in einen Tag oder auf die KW öffnet die Woche mit diesem Tag statt nur eine Auswahl zu zeigen. In Woche und Monat steht der Kalender oben, Neuigkeiten (bis auf eine wichtige), Umfragen und Hinweise darunter.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Termin anlegen kürzer.&lt;/strong&gt; Das Formular zeigt oben Titel, Vorlagen und die Zeilen „Wann“, „Wo“ und „Für wen“ mit ihrem Wert; Wiederholung, Zusagen, Verantwortliche, Beschreibung und weitere Einstellungen stehen zugeklappt darunter und zeigen, was gilt. Tag, Beginn und Dauer werden nur noch über die Schnellwahl gesetzt; die Datums- und Zeitfelder erscheinen über „Anderer Tag“, „Andere Zeit“ oder „Ende wählen“. Plätze sind eine Auswahl statt eines Zählers. „Anlegen“ steht am Handy fest unten und ist grau mit Grund, solange etwas fehlt.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>

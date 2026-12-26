@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.8.6] - 2026-12-26
+
 ### Neu
 
 - **Dateien in Plugins:** Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau,
@@ -1224,7 +1226,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.5...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.6...HEAD
+[0.8.6]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.5...v0.8.6
 [0.8.5]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.2...v0.8.3
