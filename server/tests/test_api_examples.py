@@ -303,6 +303,10 @@ def test_integration_api(rec, club, owner, client, service):
     run("GET /groups", "/groups", trim=named)
     run("GET /groups/{rudel_id}/members", f"/groups/{club.open}/members", trim=few)
     run("GET /news", "/news?limit=1")
+    start = run("GET /changes", "/changes")
+    club.cmd(club.otto, "commitment.set", occurrence_id=oid, status="going")
+    integration.wait_webhooks_consumed(owner, oid)
+    run("GET /changes", f"/changes?cursor={start['next_cursor']}", "Nach einer Zusage", tag="spaeter")
 
     planner = integration.account(client, ["events:write", "members:read"], name="Wettkampfkalender")[1]
     race = {"title": "Seelauf Musterstadt", "location": "Seepark", "local_start": tuesday(4).isoformat(),

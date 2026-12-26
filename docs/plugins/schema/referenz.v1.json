@@ -894,6 +894,13 @@
         ]
       },
       {
+        "status": 403,
+        "code": "plugin_account",
+        "texts": [
+          "Plugins bekommen Änderungen als Webhook, nicht als Liste"
+        ]
+      },
+      {
         "status": 404,
         "code": "collection_not_found",
         "texts": [
@@ -951,6 +958,13 @@
         "code": "version_conflict",
         "texts": [
           "Der Datensatz wurde inzwischen geändert"
+        ]
+      },
+      {
+        "status": 410,
+        "code": "cursor_expired",
+        "texts": [
+          "Seit diesem Stand fehlen Änderungen. Lies alles neu und beginne ohne cursor"
         ]
       },
       {
@@ -1513,6 +1527,21 @@
       "method": "GET",
       "path": "/news",
       "summary": "Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text)",
+      "query": [
+        {
+          "name": "limit",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "required": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/changes",
+      "summary": "Was seit dem letzten Abruf geschehen ist, das älteste zuerst",
       "query": [
         {
           "name": "limit",

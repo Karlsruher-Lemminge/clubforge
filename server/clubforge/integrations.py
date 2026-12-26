@@ -866,6 +866,40 @@ def news(i: CurrentIntegration, limit: Annotated[int, Query(ge=1, le=100)] = 20,
                     next_cursor=make_cursor(page[-1].published_at, page[-1].id) if len(rows) > limit else None)
 
 
+class ChangeOut(BaseModel):
+    id: UUID
+    type: str
+    data: dict
+    occurred_at: datetime
+
+
+class ChangesPage(BaseModel):
+    changes: list[ChangeOut]
+    next_cursor: str
+    more: bool
+
+
+@api.get("/changes", summary="Was seit dem letzten Abruf geschehen ist, das älteste zuerst")
+def changes(i: CurrentIntegration, limit: Annotated[int, Query(ge=1, le=500)] = 100,
+            cursor: Annotated[str | None, Query(max_length=40, pattern=r"^c[0-9]{1,18}$")] = None) -> ChangesPage:
+    """Dieselben Meldungen wie die Webhooks, je nach den Rechten des Kontos. Der erste Abruf ohne `cursor` beginnt die
+    Liste und ist leer."""
+    with itx(i) as conn:
+        if registry.by_account(conn, i.account_id) is not None:
+            raise Problem(403, "plugin_account", "Plugins bekommen Änderungen als Webhook, nicht als Liste")
+        rows = conn.execute(text("SELECT * FROM cf_integration_changes(:a, :n)"),
+                            {"a": int(cursor[1:]) if cursor else None, "n": limit + 1}).all()
+    if rows and rows[0].gone:
+        raise Problem(410, "cursor_expired",
+                      "Seit diesem Stand fehlen Änderungen. Lies alles neu und beginne ohne cursor")
+    page = [r for r in rows if r.event_type is not None][:limit]
+    # Recht inzwischen entzogen: überspringen, der Cursor geht trotzdem weiter
+    seen = [r for r in page if (s := webhooks.ACCOUNT_CATALOG[r.event_type].scope) is None or s in i.scopes]
+    last = page[-1].seq if page else rows[0].seq if rows else int((cursor or "c0")[1:])
+    return ChangesPage(changes=[ChangeOut.model_validate(r.payload) for r in seen], next_cursor=f"c{last}",
+                       more=len(rows) > limit)
+
+
 @api.get("/plugin", summary="Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen")
 def own_plugin(i: CurrentIntegration) -> dict:
     """Nur für das Dienstkonto eines Plugins. Enthält die geheimen Einstellungen im Klartext; Personen stehen als

@@ -43,6 +43,7 @@ Basis ist `https://verein.example.org/api/v1/integration`. Die Beschreibung als 
 | [`GET /groups`](#get-groups) | `groups:read` | Nicht private Gruppen |
 | [`GET /groups/{rudel_id}/members`](#get-groupsrudel_idmembers) | `members:read` | Mitglieder einer nicht privaten Gruppe, dazu groups:read |
 | [`GET /news`](#get-news) | `news:read:text` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst |
+| [`GET /changes`](#get-changes) | – | Was seit dem letzten Abruf geschehen ist, das älteste zuerst |
 | [`POST /notify`](#post-notify) | `notify:send` | Benachrichtigung an Mitglieder |
 | [`GET /events/own`](#get-eventsown) | `events:write` | Eigene Termine mit Schlüssel und Änderungen von Hand |
 | [`PUT /events/{key}`](#put-eventskey) | `events:write` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen |
@@ -82,7 +83,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "01a2b00d-0fa1-7635-adbf-cf1cf7d7ae6f",
+  "id": "01a2b032-3a4e-7e35-87cb-2ece7dad2cfe",
   "name": "Hallenplan",
   "scopes": [
     "events:read",
@@ -166,8 +167,8 @@ Antwort `200`:
 {
   "occurrences": [
     {
-      "id": "04cbfafd-66e2-5a30-b639-611de67b04c8",
-      "event_id": "01a2b00d-0fb0-799b-a1a7-a301a914615a",
+      "id": "7523819f-7bd8-51ba-b136-25beeb3b3c7e",
+      "event_id": "01a2b032-3a67-79da-ae98-16adf689eae2",
       "title": "Tempotraining",
       "start_at": "2027-01-04T17:00:00Z",
       "end_at": "2027-01-04T18:00:00Z",
@@ -175,13 +176,13 @@ Antwort `200`:
       "location": "Seerundweg, Parkplatz Nord",
       "cancelled_at": null,
       "rudel_ids": [
-        "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
+        "01a2b032-3843-73dd-a0b0-f2bc9cf37f02"
       ],
       "capacity": null,
       "going": 0,
       "maybe": 0,
       "waitlist": 0,
-      "updated_at": "2026-12-26T01:52:55.847280Z",
+      "updated_at": "2026-12-26T02:33:31.518693Z",
       "cancel_reason": null,
       "responsibles": []
     }
@@ -248,7 +249,7 @@ Ein einzelner Termin. Recht: `events:read`.
 **Beispiel**
 
 ```http
-GET /api/v1/integration/occurrences/04cbfafd-66e2-5a30-b639-611de67b04c8
+GET /api/v1/integration/occurrences/7523819f-7bd8-51ba-b136-25beeb3b3c7e
 Authorization: Bearer cfi_…
 ```
 
@@ -256,8 +257,8 @@ Antwort `200`:
 
 ```json
 {
-  "id": "04cbfafd-66e2-5a30-b639-611de67b04c8",
-  "event_id": "01a2b00d-0fb0-799b-a1a7-a301a914615a",
+  "id": "7523819f-7bd8-51ba-b136-25beeb3b3c7e",
+  "event_id": "01a2b032-3a67-79da-ae98-16adf689eae2",
   "title": "Tempotraining",
   "start_at": "2027-01-04T17:00:00Z",
   "end_at": "2027-01-04T18:00:00Z",
@@ -265,13 +266,13 @@ Antwort `200`:
   "location": "Seerundweg, Parkplatz Nord",
   "cancelled_at": null,
   "rudel_ids": [
-    "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
+    "01a2b032-3843-73dd-a0b0-f2bc9cf37f02"
   ],
   "capacity": null,
   "going": 0,
   "maybe": 0,
   "waitlist": 0,
-  "updated_at": "2026-12-26T01:52:55.847280Z",
+  "updated_at": "2026-12-26T02:33:31.518693Z",
   "cancel_reason": null,
   "responsibles": []
 }
@@ -306,7 +307,7 @@ Antwort `200`:
 {
   "groups": [
     {
-      "id": "01a2b00d-0997-7891-a5c1-42ab5dcacd39",
+      "id": "01a2b032-3843-73dd-a0b0-f2bc9cf37f02",
       "name": "Lauftreff am See"
     }
   ]
@@ -332,7 +333,7 @@ Mitglieder einer nicht privaten Gruppe, dazu groups:read. Recht: `members:read`.
 **Beispiel, gekürzt**
 
 ```http
-GET /api/v1/integration/groups/01a2b00d-0997-7891-a5c1-42ab5dcacd39/members
+GET /api/v1/integration/groups/01a2b032-3843-73dd-a0b0-f2bc9cf37f02/members
 Authorization: Bearer cfi_…
 ```
 
@@ -341,8 +342,8 @@ Antwort `200`:
 ```json
 {
   "member_ids": [
-    "01a2b00d-0981-7ee7-af4c-a73802475f38",
-    "01a2b00d-098e-7cc8-abf4-321899fc211c"
+    "01a2b032-3825-75d9-83f8-85509b330378",
+    "01a2b032-3836-7c21-87b6-ae2c076fe933"
   ]
 }
 ```
@@ -391,19 +392,107 @@ Antwort `200`:
 {
   "news": [
     {
-      "id": "01a2b00d-0f67-742d-b8dc-d014d1604068",
+      "id": "01a2b032-3a08-7f49-8158-d3fd0f2c4f3b",
       "title": "Neue Startzeit",
       "body": "Ab **März** starten wir um 18:30 Uhr.",
       "audience": "rudel",
       "rudel_ids": [
-        "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
+        "01a2b032-3843-73dd-a0b0-f2bc9cf37f02"
       ],
       "important": false,
-      "published_at": "2026-12-26T01:52:55.682420Z",
+      "published_at": "2026-12-26T02:33:31.436178Z",
       "edited_at": null
     }
   ],
-  "next_cursor": "WyIyMDI2LTEyLTI2VDAxOjUyOjU1LjY4MjQyMCswMDowMCIsICIwMWEyYjAwZC0wZjY3LTc0MmQtYjhkYy1kMDE0ZDE2MDQwNjgiXQ=="
+  "next_cursor": "WyIyMDI2LTEyLTI2VDAyOjMzOjMxLjQzNjE3OCswMDowMCIsICIwMWEyYjAzMi0zYTA4LTdmNDktODE1OC1kM2ZkMGYyYzRmM2IiXQ=="
+}
+```
+
+<!-- Ende erzeugt -->
+
+### GET /changes
+
+Was seit dem letzten Abruf geschehen ist, für Programme ohne öffentliche Adresse. Es sind dieselben Meldungen wie bei den
+[Webhooks](webhooks.md#katalog), und auch hier entscheiden die Rechte des Kontos, welche du bekommst.
+
+1. Rufe `/changes` einmal **ohne** `cursor` auf und merke dir `next_cursor`. Die Antwort ist leer, ab jetzt schreibt clubforge mit.
+2. Lies danach den Bestand, zum Beispiel mit `/events` und `/members`.
+3. Rufe `/changes` regelmäßig mit dem letzten `cursor` auf. Speichere den neuen erst, wenn du alles verarbeitet hast. Bei
+   `more: true` geht es gleich weiter.
+
+Eine Meldung nennt nur IDs und Zustände; den aktuellen Stand holst du dir dazu. Beim ersten Mal kann etwas kommen, das du schon
+gelesen hast.
+
+Änderungen bleiben 30 Tage. Wer länger nicht abruft, wessen Konto auf eine andere Gruppe umgestellt wird oder wessen Verein die
+Integrationen zwischendurch ausschaltet, bekommt `410 cursor_expired`: dann wieder bei Schritt 1 beginnen. Der Dienst eines Plugins nutzt
+Webhooks und erhält hier `403 plugin_account`.
+
+<!-- erzeugt: endpunkt GET /changes -->
+
+Was seit dem letzten Abruf geschehen ist, das älteste zuerst. Braucht kein Recht.
+
+| Eingabe in der Adresse | Typ | Bedeutung |
+|---|---|---|
+| `limit` | Zahl | Höchstens so viele. 1 bis 500. Standard `100` |
+| `cursor` | Text oder `null` | `next_cursor` des vorigen Abrufs; ohne beginnt die Liste jetzt. Höchstens 40 Zeichen. Muster `^c[0-9]{1,18}$` |
+
+**Antwort**
+
+| Feld | Typ | Bedeutung |
+|---|---|---|
+| `changes` | Liste: Objekt | Meldungen, die älteste zuerst; leer beim ersten Abruf |
+| `changes[].id` | UUID | ID des Ereignisses, dieselbe wie im Webhook |
+| `changes[].type` | Text | Art, siehe [Katalog](webhooks.md#katalog) |
+| `changes[].data` | Objekt | IDs und Zustände, je nach Art |
+| `changes[].occurred_at` | Zeitpunkt | Wann es geschehen ist |
+| `next_cursor` | Text | Beim nächsten Abruf als `cursor` mitgeben, auch wenn nichts dabei war |
+| `more` | `true`/`false` | `true`: gleich weiterlesen |
+
+**Beispiel**
+
+```http
+GET /api/v1/integration/changes
+Authorization: Bearer cfi_…
+```
+
+Antwort `200`:
+
+```json
+{
+  "changes": [],
+  "next_cursor": "c0",
+  "more": false
+}
+```
+
+**Nach einer Zusage**
+
+```http
+GET /api/v1/integration/changes?cursor=c0
+Authorization: Bearer cfi_…
+```
+
+Antwort `200`:
+
+```json
+{
+  "changes": [
+    {
+      "id": "01a2b032-3acc-737e-9f9a-af10e94b6fb5",
+      "type": "CommitmentChanged",
+      "data": {
+        "guests": 0,
+        "status": "going",
+        "event_id": "01a2b032-3a67-79da-ae98-16adf689eae2",
+        "previous": null,
+        "member_id": "01a2b032-3836-7c21-87b6-ae2c076fe933",
+        "occurrence_id": "7523819f-7bd8-51ba-b136-25beeb3b3c7e"
+      },
+      "occurred_at": "2026-12-26T02:33:31.588000Z"
+    }
+  ],
+  "next_cursor": "c1",
+  "more": false
 }
 ```
 
@@ -439,7 +528,7 @@ Antwort `200`:
 {
   "members": [
     {
-      "id": "01a2b00d-098e-7cc8-abf4-321899fc211c",
+      "id": "01a2b032-3836-7c21-87b6-ae2c076fe933",
       "display_name": "Otto Beispiel",
       "first_name": "Otto",
       "last_name": "Beispiel",
@@ -607,7 +696,7 @@ Content-Type: application/json
   "duration_min": 240,
   "visibility": "rudel",
   "rudel_ids": [
-    "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
+    "01a2b032-3843-73dd-a0b0-f2bc9cf37f02"
   ]
 }
 ```
@@ -616,7 +705,7 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b00d-10cc-7ad4-9d88-d393aa5d35e1",
+  "event_id": "01a2b032-3bbe-7b64-9965-80affe38b62c",
   "result": "created",
   "skipped_fields": [],
   "unknown_people": [],
@@ -646,7 +735,7 @@ Content-Type: application/json
   "duration_min": 240,
   "visibility": "rudel",
   "rudel_ids": [
-    "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
+    "01a2b032-3843-73dd-a0b0-f2bc9cf37f02"
   ]
 }
 ```
@@ -655,7 +744,7 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b00d-10cc-7ad4-9d88-d393aa5d35e1",
+  "event_id": "01a2b032-3bbe-7b64-9965-80affe38b62c",
   "result": "unchanged",
   "skipped_fields": [],
   "unknown_people": [],
@@ -685,12 +774,12 @@ Content-Type: application/json
   "duration_min": 90,
   "visibility": "rudel",
   "rudel_ids": [
-    "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
+    "01a2b032-3843-73dd-a0b0-f2bc9cf37f02"
   ],
   "rrule": "FREQ=WEEKLY;BYDAY=TU",
   "until_local": "2027-03-02",
   "responsible_ids": [
-    "01a2b00d-098e-7cc8-abf4-321899fc211c"
+    "01a2b032-3836-7c21-87b6-ae2c076fe933"
   ]
 }
 ```
@@ -699,7 +788,7 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b00d-10ff-769f-9f29-75c36463139b",
+  "event_id": "01a2b032-3be4-7fe6-bca2-9ffdc5e2d85d",
   "result": "created",
   "skipped_fields": [],
   "unknown_people": [],
@@ -769,8 +858,8 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b00d-10ff-769f-9f29-75c36463139b",
-  "occurrence_id": "ee7b4b24-4a03-5ec5-9b96-7d6f491c5b8f",
+  "event_id": "01a2b032-3be4-7fe6-bca2-9ffdc5e2d85d",
+  "occurrence_id": "4c2f6f0e-15f4-589b-a8b7-7d39ddb10b81",
   "result": "updated",
   "skipped_fields": [],
   "unknown_people": []
@@ -794,8 +883,8 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b00d-10ff-769f-9f29-75c36463139b",
-  "occurrence_id": "d6005c0d-415c-5276-8ab1-5837bef132cd",
+  "event_id": "01a2b032-3be4-7fe6-bca2-9ffdc5e2d85d",
+  "occurrence_id": "0b1e0480-131d-5114-ab17-5485df7eacc0",
   "result": "updated",
   "skipped_fields": [],
   "unknown_people": []
@@ -840,7 +929,7 @@ Antwort `200`:
 
 ```json
 {
-  "event_id": "01a2b00d-10cc-7ad4-9d88-d393aa5d35e1",
+  "event_id": "01a2b032-3bbe-7b64-9965-80affe38b62c",
   "result": "deleted",
   "skipped_fields": [],
   "unknown_people": [],
@@ -923,7 +1012,7 @@ Antwort `200`:
   "events": [
     {
       "key": "verband-4711",
-      "event_id": "01a2b00d-10cc-7ad4-9d88-d393aa5d35e1",
+      "event_id": "01a2b032-3bbe-7b64-9965-80affe38b62c",
       "from_date": null,
       "title": "Seelauf Musterstadt",
       "state": "active",
@@ -933,7 +1022,7 @@ Antwort `200`:
     },
     {
       "key": "training-dienstag",
-      "event_id": "01a2b00d-10ff-769f-9f29-75c36463139b",
+      "event_id": "01a2b032-3be4-7fe6-bca2-9ffdc5e2d85d",
       "from_date": null,
       "title": "Schwimmtraining",
       "state": "active",
@@ -1260,20 +1349,20 @@ Antwort `200`:
       }
     ]
   },
-  "updated_at": "2026-12-26T01:52:56.202892Z"
+  "updated_at": "2026-12-26T02:33:31.990490Z"
 }
 ```
 
 **Eigene Daten an einem Einzeltermin**
 
 ```http
-PUT /api/v1/integration/ext/hallenplan/belegung/04cbfafd-66e2-5a30-b639-611de67b04c8
+PUT /api/v1/integration/ext/hallenplan/belegung/7523819f-7bd8-51ba-b136-25beeb3b3c7e
 Authorization: Bearer cfi_…
 Content-Type: application/json
 
 {
   "owner_type": "occurrence",
-  "owner_id": "04cbfafd-66e2-5a30-b639-611de67b04c8",
+  "owner_id": "7523819f-7bd8-51ba-b136-25beeb3b3c7e",
   "data": {
     "halle": 1,
     "schluessel": "Kasten"
@@ -1285,17 +1374,17 @@ Antwort `200`:
 
 ```json
 {
-  "id": "cd66a25f-be71-5ad8-a664-a4d7e83efaa3",
+  "id": "920f6d73-ac35-5eff-a643-6ca953abe5cc",
   "namespace": "hallenplan",
   "type": "belegung",
-  "key": "04cbfafd-66e2-5a30-b639-611de67b04c8",
+  "key": "7523819f-7bd8-51ba-b136-25beeb3b3c7e",
   "owner_type": "occurrence",
-  "owner_id": "04cbfafd-66e2-5a30-b639-611de67b04c8",
+  "owner_id": "7523819f-7bd8-51ba-b136-25beeb3b3c7e",
   "data": {
     "halle": 1,
     "schluessel": "Kasten"
   },
-  "updated_at": "2026-12-26T01:52:56.210290Z"
+  "updated_at": "2026-12-26T02:33:32.002923Z"
 }
 ```
 
@@ -1404,17 +1493,17 @@ Antwort `200`:
 {
   "records": [
     {
-      "id": "cd66a25f-be71-5ad8-a664-a4d7e83efaa3",
+      "id": "920f6d73-ac35-5eff-a643-6ca953abe5cc",
       "namespace": "hallenplan",
       "type": "belegung",
-      "key": "04cbfafd-66e2-5a30-b639-611de67b04c8",
+      "key": "7523819f-7bd8-51ba-b136-25beeb3b3c7e",
       "owner_type": "occurrence",
-      "owner_id": "04cbfafd-66e2-5a30-b639-611de67b04c8",
+      "owner_id": "7523819f-7bd8-51ba-b136-25beeb3b3c7e",
       "data": {
         "halle": 1,
         "schluessel": "Kasten"
       },
-      "updated_at": "2026-12-26T01:52:56.210290Z"
+      "updated_at": "2026-12-26T02:33:32.002923Z"
     }
   ],
   "next_cursor": null
@@ -1437,7 +1526,7 @@ Erweiterungsdaten löschen. Recht: `ext:write:<namespace>`.
 **Beispiel**
 
 ```http
-DELETE /api/v1/integration/ext/hallenplan/belegung/04cbfafd-66e2-5a30-b639-611de67b04c8
+DELETE /api/v1/integration/ext/hallenplan/belegung/7523819f-7bd8-51ba-b136-25beeb3b3c7e
 Authorization: Bearer cfi_…
 ```
 
@@ -1445,7 +1534,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "cd66a25f-be71-5ad8-a664-a4d7e83efaa3",
+  "id": "920f6d73-ac35-5eff-a643-6ca953abe5cc",
   "deleted": true
 }
 ```
@@ -1549,7 +1638,7 @@ Content-Type: application/json
   "body": "Wasserschaden, Training in Halle 2",
   "audience": "rudel",
   "rudel_ids": [
-    "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
+    "01a2b032-3843-73dd-a0b0-f2bc9cf37f02"
   ],
   "url": "/rudel"
 }
@@ -1559,7 +1648,7 @@ Antwort `202`:
 
 ```json
 {
-  "id": "01a2b00d-11a5-72e3-a739-cbfa2f343384"
+  "id": "01a2b032-3c80-7842-971b-af6c6d62b843"
 }
 ```
 
@@ -1575,7 +1664,7 @@ Content-Type: application/json
   "body": "Wasserschaden, Training in Halle 2",
   "audience": "rudel",
   "rudel_ids": [
-    "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
+    "01a2b032-3843-73dd-a0b0-f2bc9cf37f02"
   ],
   "url": "/rudel"
 }
@@ -1585,7 +1674,7 @@ Antwort `200`:
 
 ```json
 {
-  "id": "01a2b00d-11a5-72e3-a739-cbfa2f343384",
+  "id": "01a2b032-3c80-7842-971b-af6c6d62b843",
   "duplicate": true
 }
 ```
@@ -1607,6 +1696,7 @@ Dublette kommt `200` mit der ID der ersten Nachricht. An den ganzen Verein (`aud
 | 404 | `not_found` | Das Modul **Integrationen** ist aus, oder unter diesem Schlüssel gibt es keinen Termin |
 | 409 | `removed_by_club` | Der Verein hat deinen Termin gelöscht oder übernommen; lass es dabei |
 | 409, 422 | `event_past` | Der Termin ist vorbei oder soll in der Vergangenheit beginnen |
+| 410 | `cursor_expired` | [Änderungsliste](#get-changes): seit diesem Stand fehlt etwas; neu einlesen |
 | 422 | `invalid_input` | Ein Feld fehlt, ist unbekannt oder hat den falschen Typ; `issues` nennt die Stellen |
 | 422 | `invalid_cursor` | `cursor` stammt nicht aus `next_cursor` |
 | 422 | `invalid_query` | `from` oder `to` ohne Zeitzone, verdreht oder zu weit auseinander |

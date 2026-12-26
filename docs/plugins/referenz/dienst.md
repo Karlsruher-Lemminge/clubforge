@@ -38,6 +38,7 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
 | GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
 | GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
+| GET | `/changes` | Was seit dem letzten Abruf geschehen ist, das älteste zuerst | `limit`, `cursor` |
 | GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
 | POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
 | GET | `/events/own` | Eigene Termine mit Schlüssel und Änderungen von Hand (`events:write`) | `cursor`, `limit` |

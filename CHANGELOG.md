@@ -26,6 +26,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Anmeldeschluss und Beginn der Zusagen ändern. Bisher ging das nur bei Serien.
 - **Dienste lesen mehr:** ein einzelner Termin, die Mitglieder einer nicht privaten Gruppe und, mit eigenem Recht, veröffentlichte
   Neuigkeiten mit Text. Auch einfache Dienstkonten bekommen dafür das Recht, Gruppen zu lesen ([docs/api](docs/api/integration.md#lesen)).
+- **Änderungen abholen statt empfangen:** `GET /changes` liefert dieselben Meldungen wie die Webhooks, für Programme ohne öffentliche
+  Adresse ([docs/api](docs/api/integration.md#get-changes)).
 - **Webhooks zur Mitgliederliste:** Dienstkonten erfahren, wenn jemand in der Mitgliederliste erscheint oder daraus verschwindet
   (`MemberListed`, `MemberUnlisted`), etwa für einen Mailverteiler.
 - **Webhooks ausprobieren und nachholen:** Vereins-Admins schicken eine Probemeldung und senden im Zustell-Log einzelne Meldungen

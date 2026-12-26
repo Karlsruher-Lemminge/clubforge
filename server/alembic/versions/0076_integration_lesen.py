@@ -14,6 +14,10 @@
   verschwindet daraus. Ein Trigger schreibt sie, weil der Abgleich, die erste Anmeldung, das gelöschte App-Konto und die
   Einstellung `members.hidden_until_login` die Spalte ändern. `MemberProvisioned` taugt dafür nicht: Es verriete, wer
   sich noch nie angemeldet hat.
+- `service_change`: dieselben Meldungen wie die Webhooks, zum Abholen über `GET /changes`. Geschrieben vom Consumer
+  `webhooks`, weil nur er alle Sichtbarkeitsregeln anwenden kann; `seq` ist lückenlos lesbar, weil er allein schreibt.
+  `service_account.changes_at` ist der letzte Abruf (NULL: es wird nichts mitgeschrieben), `changes_dropped` die Stelle,
+  bis zu der etwas fehlt: Ein älterer Cursor bekommt 410 statt einer stillen Lücke.
 
 Revision ID: 0076
 """
@@ -123,6 +127,65 @@ CREATE TRIGGER member_listed_event AFTER UPDATE ON member
   FOR EACH ROW WHEN (OLD.listed IS DISTINCT FROM NEW.listed) EXECUTE FUNCTION cf_trg_member_listed_event();
 """
 
+CHANGES = """
+ALTER TABLE service_account ADD COLUMN changes_at timestamptz, ADD COLUMN changes_dropped bigint NOT NULL DEFAULT 0;
+CREATE TABLE service_change (
+  seq bigserial PRIMARY KEY,
+  account_id uuid NOT NULL REFERENCES service_account(id) ON DELETE CASCADE,
+  event_id uuid NOT NULL,
+  event_type text NOT NULL,
+  payload jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (account_id, event_id)
+);
+CREATE INDEX ON service_change (account_id, seq);
+CREATE INDEX ON service_change (created_at);
+ALTER TABLE service_change ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON service_change FROM cf_api;
+
+-- Ohne `p_after` beginnt die Liste jetzt. `gone`: Der Cursor liegt vor einer Lücke
+CREATE FUNCTION cf_integration_changes(p_after bigint, p_limit integer)
+RETURNS TABLE (seq bigint, event_type text, payload jsonb, gone boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+DECLARE a service_account; pos bigint;
+BEGIN
+  SELECT * INTO a FROM service_account WHERE id = cf_integration() AND disabled_at IS NULL;
+  IF a.id IS NULL THEN RETURN; END IF;
+  SELECT greatest(a.changes_dropped, coalesce(max(c.seq), 0)) INTO pos FROM service_change c WHERE c.account_id = a.id;
+  IF p_after IS NOT NULL AND (a.changes_at IS NULL OR p_after < a.changes_dropped OR p_after > pos) THEN
+    RETURN QUERY SELECT 0::bigint, NULL::text, NULL::jsonb, true;
+    RETURN;
+  END IF;
+  IF a.changes_at IS NULL OR a.changes_at < now() - interval '1 hour' THEN
+    UPDATE service_account SET changes_at = now() WHERE id = a.id;
+  END IF;
+  IF p_after IS NULL THEN
+    RETURN QUERY SELECT pos, NULL::text, NULL::jsonb, false;
+  ELSE
+    RETURN QUERY SELECT c.seq, c.event_type, c.payload, false FROM service_change c
+                 WHERE c.account_id = a.id AND c.seq > p_after ORDER BY c.seq LIMIT p_limit;
+  END IF;
+END
+$$;
+
+-- Andere Gruppe oder ganzer Verein: Was für den alten Zuschnitt gesammelt wurde, gehört nicht mehr dazu
+CREATE FUNCTION cf_trg_service_changes_reset() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  SELECT greatest(NEW.changes_dropped, coalesce(max(seq), 0)) INTO NEW.changes_dropped
+  FROM service_change WHERE account_id = NEW.id;
+  DELETE FROM service_change WHERE account_id = NEW.id;
+  NEW.changes_at := NULL;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION cf_trg_service_changes_reset() FROM PUBLIC, cf_api, cf_worker;
+CREATE TRIGGER service_changes_reset BEFORE UPDATE ON service_account
+  FOR EACH ROW WHEN (OLD.rudel_id IS DISTINCT FROM NEW.rudel_id) EXECUTE FUNCTION cf_trg_service_changes_reset();
+"""
+
 # Stand 0054: Rechte, mit denen ein Plugin nur in freigegebenen Gruppen arbeitet; neu `attendance:read`
 GROUP_SCOPES = ("commitments:read", "events:write", "news:write", "chat:write", "chat:mentions")
 
@@ -145,12 +208,14 @@ $$;
 
 INTERNAL = "cf_integration_agreed(text)"
 API = ["cf_integration_attendance(timestamptz, timestamptz)", "cf_integration_occurrence_start(uuid)",
-       "cf_integration_group_members(uuid)", "cf_integration_news(timestamptz, uuid, integer)"]
+       "cf_integration_changes(bigint, integer)", "cf_integration_group_members(uuid)",
+       "cf_integration_news(timestamptz, uuid, integer)"]
 
 
 def upgrade() -> None:
     op.execute("ALTER TABLE webhook_delivery ADD COLUMN again boolean NOT NULL DEFAULT false")
     op.execute(LISTED)
+    op.execute(CHANGES)
     op.execute(groups_bound((*GROUP_SCOPES, "attendance:read")))
     op.execute(FUNCTIONS)
     op.execute(AGREED)
@@ -166,5 +231,8 @@ def downgrade() -> None:
     op.execute("""DROP TRIGGER member_listed_event ON member; DROP TRIGGER member_listed_event_new ON member;
                   DROP FUNCTION cf_trg_member_listed_event();""")
     op.execute(commitments(OLD_WHO.format(scope="'commitments:read'")))
-    op.execute("DROP FUNCTION " + ", ".join([*API, INTERNAL]))
+    op.execute("DROP TRIGGER service_changes_reset ON service_account")
+    op.execute("DROP FUNCTION " + ", ".join([*API, INTERNAL, "cf_trg_service_changes_reset()"]))
+    op.execute("DROP TABLE service_change")
+    op.execute("ALTER TABLE service_account DROP COLUMN changes_at, DROP COLUMN changes_dropped")
     op.execute("ALTER TABLE webhook_delivery DROP COLUMN again")

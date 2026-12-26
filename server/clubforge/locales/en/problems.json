@@ -585,5 +585,7 @@
   "Der Webhook ist abgeschaltet. Schalte ihn zuerst wieder ein": "The webhook is turned off. Turn it on again first",
   "Die vorige Probemeldung ist noch unterwegs": "The previous test message is still on its way",
   "Zustellung nicht gefunden": "Delivery not found",
-  "Diese Zustellung läuft noch": "This delivery is still in progress"
+  "Diese Zustellung läuft noch": "This delivery is still in progress",
+  "Plugins bekommen Änderungen als Webhook, nicht als Liste": "Plugins receive changes as webhooks, not as a list",
+  "Seit diesem Stand fehlen Änderungen. Lies alles neu und beginne ohne cursor": "Changes since this position are missing. Read everything again and start without cursor"
 }

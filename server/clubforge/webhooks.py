@@ -340,12 +340,52 @@ PLUGIN_CATALOG: dict[str, Entry] = {
 }
 
 
+def _message(ev, data: dict) -> str:
+    # Millisekunden wie in `id` (UUIDv7): Der Zeitpunkt verrät nichts, was nicht schon dort steht
+    return dumps({"id": str(ev.id), "type": ev.type, "data": data,
+                  "occurred_at": ev.occurred_at.astimezone(UTC).isoformat(timespec="milliseconds")})
+
+
+def _drop_changes(conn: Connection, where: str, p: dict | None = None) -> None:
+    """Änderungslisten der Konten `where` abbrechen: Wer danach mit seinem alten Cursor kommt, erfährt von der Lücke."""
+    conn.execute(text(f"""WITH a AS (SELECT id FROM service_account WHERE changes_at IS NOT NULL AND {where}),
+                               d AS (DELETE FROM service_change c USING a WHERE c.account_id = a.id
+                                     RETURNING c.account_id, c.seq)
+                          UPDATE service_account s SET changes_at = NULL, changes_dropped = greatest(
+                            s.changes_dropped, coalesce((SELECT max(seq) FROM d WHERE d.account_id = s.id), 0))
+                          FROM a WHERE s.id = a.id"""), p or {})
+
+
+def _record_changes(conn: Connection, ev) -> None:
+    """Für `GET /changes` mitschreiben, was ein Webhook gemeldet hätte. Auch für abgeschaltete Konten, damit nach dem
+    Einschalten nichts fehlt; nicht für Plugins, deren Personen von der Zustimmung beim Senden abhängen."""
+    entry = ACCOUNT_CATALOG.get(ev.type)
+    if entry is None:
+        return
+    for a in conn.execute(text("""SELECT id, scopes, rudel_id FROM service_account a WHERE changes_at IS NOT NULL
+                                    AND NOT EXISTS (SELECT 1 FROM plugin p WHERE p.account_id = a.id)
+                                  ORDER BY id""")).all():
+        if entry.scope is not None and entry.scope not in a.scopes:
+            continue
+        data = _build(entry, conn, ev, Account(a.id, list(a.scopes), a.rudel_id))
+        if data is not None:
+            conn.execute(text("""INSERT INTO service_change (account_id, event_id, event_type, payload)
+                                 VALUES (:a, :e, :t, CAST(:p AS jsonb))
+                                 ON CONFLICT (account_id, event_id) DO NOTHING"""),
+                         {"a": a.id, "e": ev.id, "t": ev.type, "p": _message(ev, data)})
+
+
 def consume(conn: Connection, ev) -> None:
     """Consumer `webhooks`: Aufträge für passende Abos anlegen (im Transaktionsrahmen des Verteilers). `ALWAYS_SENT`
     erreicht den Dienst eines Plugins auch, wenn es, sein Abo oder das Modul abgeschaltet ist: Er behält sonst Daten von
     Ausgetretenen."""
+    on = integrations_on(conn)
+    if on:
+        _record_changes(conn, ev)
+    else:
+        _drop_changes(conn, "true")
     entry, always = ACCOUNT_CATALOG.get(ev.type) or PLUGIN_CATALOG.get(ev.type), ev.type in ALWAYS_SENT
-    if entry is None or not (always or integrations_on(conn)):
+    if entry is None or not (always or on):
         return
     subs = conn.execute(
         text("""SELECT s.id, s.account_id, a.scopes, a.rudel_id, p.id AS plugin_id FROM webhook_subscription s
@@ -365,9 +405,7 @@ def consume(conn: Connection, ev) -> None:
                     VALUES (:id, :s, :a, :e, :t, CAST(:p AS jsonb))
                     ON CONFLICT (subscription_id, event_id) DO NOTHING"""),
             {"id": stable("webhook_delivery", s.id, ev.id), "s": s.id, "a": s.account_id, "e": ev.id, "t": ev.type,
-             # Millisekunden wie in `id` (UUIDv7): Der Zeitpunkt verrät nichts, was nicht schon dort steht
-             "p": dumps({"id": str(ev.id), "type": ev.type, "data": data,
-                         "occurred_at": ev.occurred_at.astimezone(UTC).isoformat(timespec="milliseconds")})})
+             "p": _message(ev, data)})
 
 
 # ---------------------------------------------------------------- Zustellung
@@ -527,6 +565,12 @@ def deliver_once() -> int:
 
 
 def housekeeping(conn: Connection, now: datetime) -> None:
-    """Zustell-Log 30 Tage aufheben."""
+    """Zustell-Log und Änderungslisten 30 Tage aufheben; wer so lange nicht abruft, bekommt keine Liste mehr."""
+    old = now - timedelta(days=30)
+    _drop_changes(conn, "changes_at < :t", {"t": old})
+    conn.execute(text("""WITH d AS (DELETE FROM service_change WHERE created_at < :t RETURNING account_id, seq),
+                              m AS (SELECT account_id, max(seq) AS seq FROM d GROUP BY account_id)
+                         UPDATE service_account s SET changes_dropped = greatest(s.changes_dropped, m.seq)
+                         FROM m WHERE m.account_id = s.id"""), {"t": old})
     conn.execute(text("DELETE FROM webhook_delivery WHERE status <> 'pending' AND created_at < :t"),
                  {"t": now - timedelta(days=30)})

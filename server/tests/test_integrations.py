@@ -581,6 +581,80 @@ def go(receiver, *ids: UUID, now: datetime = LATER) -> int:
     return webhooks.deliver_due(now, only=list(ids), extra_hosts=frozenset({f"127.0.0.1:{receiver.port}"}))
 
 
+def test_changes_from_cursor_to_cursor(client, owner):
+    """Dieselben Meldungen wie Webhooks, ohne stille Lücken. Der Verteiler läuft hier im Test in eigener Transaktion;
+    `event_id` ist eindeutig je Konto, der Worker des Stacks stört also nicht."""
+    aid, token = account(client, ["events:read"])
+
+    def get(cursor: str | None = None, **more):
+        return api(client, token, "GET", "/changes", params={**more, **({"cursor": cursor} if cursor else {})})
+
+    def feed(type_: str, aggregate: UUID, payload: dict) -> UUID:
+        ev = fake_event(type_, aggregate, payload)
+        with owner.begin() as c:
+            webhooks.consume(c, ev)
+        return ev.id
+
+    def mine(page: dict, *ids: UUID) -> list[str]:  # anderes am Verein geschieht daneben
+        return [x["id"] for x in page["changes"] if x["id"] in {str(i) for i in ids}]
+
+    with owner.connect() as c:
+        occ = {v: c.execute(text("""SELECT o.id FROM occurrence o JOIN event e ON e.id = o.event_id
+                                    WHERE e.visibility = :v AND e.deleted_at IS NULL LIMIT 1"""), {"v": v}).scalar_one()
+               for v in ("club", "private")}
+    going = {"member_id": str(MIA), "status": "going", "guests": 0, "comment": "privat"}
+    early = feed("CommitmentChanged", occ["club"], going)  # vor dem ersten Abruf: wird nicht mitgeschrieben
+    first = get().json()
+    assert first["changes"] == [] and first["more"] is False
+    cur = first["next_cursor"]
+    ids = [feed("CommitmentChanged", occ["club"], going) for _ in range(3)]
+    hidden = [feed("CommitmentChanged", occ["private"], going),
+              feed("RudelMemberJoined", stable("rudel", "schwimmen"), {"member_id": str(MIA)})]  # ohne members:read
+    page = get(cur, limit=500).json()
+    assert mine(page, *ids, *hidden, early) == [str(i) for i in ids]
+    assert "privat" not in json.dumps(page)
+    assert get(cur, limit=500).json()["changes"][:len(page["changes"])] == page["changes"]  # Wiederholen schadet nicht
+    got, c1, more = [], cur, True
+    while more:
+        p = get(c1, limit=1).json()
+        assert len(p["changes"]) <= 1
+        got, c1, more = got + mine(p, *ids), p["next_cursor"], p["more"]
+    assert got == [str(i) for i in ids]
+    assert mine(get(c1).json(), *ids) == []
+
+    # Recht entzogen: nichts mehr davon, der Cursor geht trotzdem weiter
+    with owner.begin() as c:
+        c.execute(text("UPDATE service_account SET scopes = '{members:read}' WHERE id = :a"), {"a": aid})
+    assert get(cur, limit=500).json()["changes"] == []
+    assert int(get(cur, limit=500).json()["next_cursor"][1:]) >= int(c1[1:])
+
+    def expired(cursor: str) -> bool:
+        r = get(cursor)
+        return (r.status_code, r.json().get("code")) == (410, "cursor_expired")
+
+    assert expired("c999999999999") and get("quatsch").status_code == 422
+    with owner.begin() as c:  # anderer Zuschnitt: von vorn
+        c.execute(text("UPDATE service_account SET rudel_id = :r, scopes = '{events:read}' WHERE id = :a"),
+                  {"a": aid, "r": stable("rudel", "schwimmen")})
+    assert expired(cur) and expired(c1)
+    cur = get().json()["next_cursor"]
+    assert get(cur).status_code == 200
+    with owner.begin() as c:  # 31 Tage alt: weg, und wer davor stehen blieb, erfährt es
+        c.execute(text("""INSERT INTO service_change (account_id, event_id, event_type, payload, created_at)
+                          VALUES (:a, :e, 'CommitmentChanged', '{}', now() - interval '31 days')"""),
+                  {"a": aid, "e": uuid7()})
+        webhooks.housekeeping(c, datetime.now(UTC))
+    assert expired(cur)
+    cur = get().json()["next_cursor"]
+    with owner.begin() as c:  # lange nicht abgerufen: Es wird nicht weiter mitgeschrieben
+        c.execute(text("UPDATE service_account SET changes_at = now() - interval '31 days' WHERE id = :a"), {"a": aid})
+        webhooks.housekeeping(c, datetime.now(UTC))
+    assert expired(cur)
+    lost = feed("CommitmentChanged", occ["club"], going)
+    with owner.connect() as c:
+        assert not c.execute(text("SELECT 1 FROM service_change WHERE event_id = :e"), {"e": lost}).first()
+
+
 def test_webhook_test_and_retry(client, owner, receiver):
     aid, sid, _ = subscription(owner, client, receiver, 200, ["CommitmentChanged"], ["events:read"])
 

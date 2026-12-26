@@ -108,6 +108,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 403 | `limited_to_groups` | „Dieses Plugin ist nur für einzelne Gruppen freigegeben. Für den ganzen Verein kann hier deshalb niemand etwas speichern“ |
 | 403 | `missing_scope` | „Dem Dienstkonto fehlt das Recht …“, „Dem Plugin fehlt das Recht …“ |
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
+| 403 | `plugin_account` | „Plugins bekommen Änderungen als Webhook, nicht als Liste“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
 | 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
@@ -116,6 +117,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | 409 | `removed_by_club` | „Der Verein hat diesen Termin gelöscht oder übernommen“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
+| 410 | `cursor_expired` | „Seit diesem Stand fehlen Änderungen. Lies alles neu und beginne ohne cursor“ |
 | 422 | `empty_role` | „Diese Rolle hat gerade niemand“ |
 | 422 | `event_past` | „Der Termin liegt in der Vergangenheit“ |
 | 422 | `invalid_cursor` | „Diese Fortsetzung gilt hier nicht“ |
