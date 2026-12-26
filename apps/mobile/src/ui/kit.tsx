@@ -58,6 +58,8 @@ const InText = createContext(false);
 
 /** Vom Rahmen (Handy): Sync-Status, Suche und Glocke, die jede Kopfzeile rechts zeigt. */
 export const HeaderExtras = createContext<ReactNode>(null);
+/** Nur der Sync-Status: Unterseiten haben Suche und Glocke nicht, sie stehen auf den Hauptseiten (Handy) */
+export const HeaderSync = createContext<ReactNode>(null);
 /** Such-Knopf im Kopf der Reiter-Seiten am Desktop (Shell); Detailseiten zeigen ihn nicht. */
 export const HeaderSearch = createContext<ReactNode>(null);
 /** Vom Rahmen (Handy): Logo des Vereins links im Kopf der Reiter-Seiten, mit Vereinswechsel bei mehreren Vereinen. */
@@ -347,16 +349,18 @@ interface NavyHeaderProps {
    * (`null`: Primärfarbe). Ohne Angabe liegt der Kopf dort auf dem Seitenhintergrund.
    */
   tint?: string | null;
+  /** Kopffarbe des Vereins mit Titel darunter: nur am Termin, dort trägt der Kopf Titel und Uhrzeit */
+  dark?: boolean;
 }
 
 /**
- * Kopf der Detailseiten: Zurück, Aktionen rechts, darunter Inhalt (Gruppen-Chip, Titel, Hinweise). Im Dunkeln auf dem
- * Seitenhintergrund, im Hellen in der Kopffarbe des Vereins (`headerBg`); Inhalt darauf in `onNavy`. In der Ansicht
- * „Minimalistisch“ auf dem Seitenhintergrund bzw. in der Farbe aus `tint` (`useCalmPatch`).
+ * Kopf der Detailseiten: Zurück, Titel und Aktionen in einer Zeile auf dem Seitenhintergrund, wie der Kopf der Hauptseiten.
+ * Am Termin (`dark`) im Hellen in der Kopffarbe des Vereins (`headerBg`), der Inhalt darunter; Schrift immer in `onNavy`. In
+ * der Ansicht „Minimalistisch“ auf dem Seitenhintergrund bzw. in der Farbe aus `tint` (`useCalmPatch`).
  * Die Statusleiste oben deckt der Rahmen (Shell) ab.
  */
 export function NavyHeader(props: NavyHeaderProps) {
-  const patch = useCalmPatch(props.tint);
+  const patch = useCalmPatch(props.tint, !props.dark);
   return (
     <PatchTheme patch={patch}>
       <NavyHeaderInner {...props} />
@@ -364,30 +368,43 @@ export function NavyHeader(props: NavyHeaderProps) {
   );
 }
 
-function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, subtitle }: NavyHeaderProps) {
+function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, subtitle, dark }: NavyHeaderProps) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const extras = useContext(HeaderExtras);
+  const full = useContext(HeaderExtras);
+  const sync = useContext(HeaderSync);
+  const extras = dark ? full : sync;
+  const pane = useContext(NarrowPane);
+  const narrow = useWindowDimensions().width < 600 || pane;
+  const size = narrow && (title?.length ?? 0) > 18 ? FS.xl - 2 : narrow ? FS.xl + 2 : FS.xxl;
+  const heading = title ? (
+    <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, dark ? { fontSize: FS.xxl, lineHeight: 32 } : { fontSize: size, lineHeight: size + 5 }, { color: t.onNavy }]}>
+      {title}
+    </Text>
+  ) : null;
+  const sub = subtitle ? <Text style={{ fontSize: dark ? FS.md : FS.sm, color: t.mutedOnNavy }}>{subtitle}</Text> : null;
   const backText = backLabel ?? tr('common.back');
   return (
     <View testID={testID} style={{ backgroundColor: headerBg(t) }}>
       <View style={styles.navyInner}>
         <View style={styles.navyBar}>
           {onBack ? <IconButton icon={ChevronLeft} label={backText} onPress={onBack} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
+          {!dark && (heading || sub) ? (
+            <View style={styles.navyTitle}>
+              {heading}
+              {sub}
+            </View>
+          ) : null}
           {/* Mit großer Schrift umbrechen statt aus dem Fenster ragen (rechtsbündig unter die erste Zeile) */}
-          <View style={styles.navyActions}>
+          <View style={[styles.navyActions, !dark && (heading || sub) ? { flex: 0, flexGrow: 0, flexShrink: 1, flexBasis: 'auto' } : null]}>
             {actions}
             {extras}
           </View>
         </View>
-        {title || subtitle || children ? (
+        {(dark && (heading || sub)) || children ? (
           <View style={styles.navyBody}>
-            {title ? (
-              <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: FS.xxl, lineHeight: 32, color: t.onNavy }]}>
-                {title}
-              </Text>
-            ) : null}
-            {subtitle ? <Text style={{ fontSize: FS.md, color: t.mutedOnNavy }}>{subtitle}</Text> : null}
+            {dark ? heading : null}
+            {dark ? sub : null}
             {children}
           </View>
         ) : null}
@@ -1357,6 +1374,7 @@ const styles = StyleSheet.create({
   extras: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },
   navyInner: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 4, paddingBottom: 12 },
   navyBar: { flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 4 },
+  navyTitle: { flex: 1, minWidth: 0, paddingVertical: 6 },
   navyActions: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 4 },
   navyBody: { paddingHorizontal: 12, gap: 8, marginTop: 2 },
   sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, minHeight: 32 },

@@ -15,7 +15,7 @@ import { createContext, type ReactNode, useContext } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import { useCalendarMode } from './calendar/mode';
-import { EmptyState, HeaderBrand, HeaderExtras, NarrowPane } from './kit';
+import { EmptyState, HeaderBrand, HeaderExtras, HeaderSync, NarrowPane } from './kit';
 import { useTheme } from './theme';
 
 /** Bereich der offenen Seite mit Liste daneben, sonst null (zu schmal, anderer Bereich, Kalender als Woche oder Monat). */
@@ -92,7 +92,9 @@ export function SplitFrame({ lists, children }: { lists: Record<SplitSection, Re
         <View testID="split-detail" style={{ flex: 1, minWidth: 0 }}>
           <HeaderBrand.Provider value={null}>
             <HeaderExtras.Provider value={null}>
+            <HeaderSync.Provider value={null}>
               {children}
+            </HeaderSync.Provider>
             </HeaderExtras.Provider>
           </HeaderBrand.Provider>
         </View>

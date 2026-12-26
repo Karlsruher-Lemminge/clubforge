@@ -30,7 +30,7 @@ import { NoticeBanners, useMaintenance } from './banners';
 import { Bell, Building, CalendarDays, ChevronDown, Contact, House, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff } from './icons';
 import { SidebarApps } from './extensions';
 import { FAMILY, FS } from './fonts';
-import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, IconButton, Text } from './kit';
+import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, HeaderSync, IconButton, Text } from './kit';
 import { LogoutGuard } from './logout-guard';
 import { useClaimedResults } from './report';
 import { QuickSearchButton } from './quick-search';
@@ -61,8 +61,8 @@ const BELL = { href: '/glocke' as const, label: 'Benachrichtigungen', icon: Bell
 /** Verwaltung (F-ADM): nur Vereins-Admins, in der Seitenleiste; am Handy über „Verein“ */
 const ADMIN: NavItem = { href: '/admin', label: 'Verwaltung', icon: Settings, testID: 'nav-admin', match: (p) => p.startsWith('/admin') };
 
-/** Alles außer den Reiter-Seiten ist eine Detailseite mit eigener Kopfzeile (NavyHeader); sie färbt den Streifen der Statusleiste. */
-const ROOTS = ['/', '/kalender', '/chats', '/verein', '/rudel', '/verzeichnis', '/profil', '/suche', '/glocke'];
+/** Nur Termin und Vorschau haben einen Kopf in der Kopffarbe (`NavyHeader dark`); er färbt den Streifen der Statusleiste. */
+const DARK_HEAD = /^\/(termin|vorschau)\/(?!neu$)[^/]+$/;
 
 export function Shell({ children }: { children: ReactNode }) {
   const t = useTheme();
@@ -80,7 +80,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const bell = useUnreadNotifications();
   // Zweispaltig (Tablet) steht oben links die Liste mit dem Kopf einer Reiter-Seite, auch wenn rechts eine Detailseite offen ist
   const split = useSplitSection();
-  const ownHeader = !ROOTS.includes(path) && !split;
+  const ownHeader = DARK_HEAD.test(path) && !split;
   const { multi, setUnread } = useClubs();
   const { club } = useSession();
   const g = useTerms();
@@ -164,13 +164,14 @@ export function Shell({ children }: { children: ReactNode }) {
     { ...CLUB, label: tr('nav.club') },
     { ...PROFILE, label: tr('nav.me') },
   ];
-  // Streifen der Statusleiste in der Farbe des Seitenkopfs: Reiter-Seiten auf dem Hintergrund, Detailseiten im Kopf
-  // (in der Ansicht „Minimalistisch“ liegen auch diese auf dem Hintergrund)
+  // Streifen der Statusleiste in der Farbe des Seitenkopfs: nur der Termin in der Kopffarbe
+  // (in der Ansicht „Minimalistisch“ liegt auch er auf dem Hintergrund)
   const top = ownHeader && !calm ? headerBg(t) : t.bg;
   const lightTop = !t.dark && (!ownHeader || calm);
   return (
     <HeaderBrand.Provider value={<Brand t={t} size={40} compact />}>
     <HeaderExtras.Provider value={<MobileHeaderActions t={t} path={path} bell={bell} onNavy={ownHeader} />}>
+    <HeaderSync.Provider value={<SyncStatus t={t} compact />}>
     <View style={[styles.fill, { backgroundColor: top, paddingTop: insets.top }]}>
       <StatusBar style={lightTop ? 'dark' : 'light'} />
       <View style={[styles.fill, { backgroundColor: t.bg }]}>
@@ -192,6 +193,7 @@ export function Shell({ children }: { children: ReactNode }) {
         ))}
       </View>
     </View>
+    </HeaderSync.Provider>
     </HeaderExtras.Provider>
     </HeaderBrand.Provider>
   );

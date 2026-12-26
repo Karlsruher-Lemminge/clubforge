@@ -45,18 +45,18 @@ export function useTheme(): Theme {
  * Inhalts (Paare wie `text/bg`, AA), mit `tint` (Termin, Gruppe) in der kräftigen Farbe mit weißer Schrift
  * (`strongFill`, bei „Gut lesbar“ 7:1).
  */
-export function useCalmPatch(tint?: string | null): ThemePatchValue | null {
+export function useCalmPatch(tint?: string | null, light = false): ThemePatchValue | null {
   const calm = useCalm();
   const t = useTheme();
   const readable = useDisplay().prefs.readable;
   return useMemo(() => {
-    if (!calm) return null;
-    if (tint !== undefined) {
+    if (!calm && !light) return null;
+    if (calm && tint !== undefined) {
       const fill = strongFill(tint, t.primary, readable ? 7 : 4.5);
       return { navy: fill, onNavy: ON_STRONG, mutedOnNavy: ON_STRONG, headerFill: fill };
     }
     return { navy: t.bg, onNavy: t.text, mutedOnNavy: t.muted, headerFill: t.bg };
-  }, [calm, tint, t, readable]);
+  }, [calm, light, tint, t, readable]);
 }
 
 export { buildTheme, type Theme };

@@ -101,7 +101,7 @@ export function PreviewScreen({ id }: { id: string }) {
   if (isLoading || !p)
     return (
       <View testID="preview-screen" style={{ flex: 1, backgroundColor: t.bg }}>
-        <NavyHeader onBack={back} backLabel={tr('common.back')} title={tr('calendar.preview')} />
+        <NavyHeader dark onBack={back} backLabel={tr('common.back')} title={tr('calendar.preview')} />
         {isLoading ? <Loading label={tr('common.loading')} /> : <NotVisibleEvent />}
       </View>
     );
@@ -120,7 +120,7 @@ export function PreviewScreen({ id }: { id: string }) {
         : tr('calendar.previewPage.requested');
   return (
     <View testID="preview-screen" style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader onBack={back} backLabel={tr('common.back')} title={tr('calendar.preview')} />
+      <NavyHeader dark onBack={back} backLabel={tr('common.back')} title={tr('calendar.preview')} />
       <Screen>
         <View style={{ gap: 16, maxWidth: 720, width: '100%' }}>
           <View testID="preview-card" style={[styles.hero, { borderColor: t.border }]}>
