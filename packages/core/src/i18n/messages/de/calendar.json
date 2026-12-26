@@ -24,8 +24,25 @@
   "cancelledReason": "Abgesagt: {reason}",
   "sending": "wird gesendet",
   "goingCount": "{count} dabei",
-  "goingOf": "{count}/{capacity} dabei",
-  "goingWithWaitlist": "{going}, {waitlist} auf Warteliste",
+  "seats": {
+    "full": "Voll",
+    "of": "{count} von {capacity} dabei",
+    "few": "{count} von {capacity}, noch {free} frei",
+    "free": {
+      "one": "{count} Platz frei",
+      "other": "{count} Plätze frei"
+    },
+    "from": {
+      "one": "Ab {count} Zusage",
+      "other": "Ab {count} Zusagen"
+    },
+    "short": "{count} dabei, noch {missing} nötig",
+    "waiting": {
+      "one": ", {count} wartet",
+      "other": ", {count} warten"
+    },
+    "none": "Noch keine Zusagen"
+  },
   "answerNow": "Antworten",
   "waitlistPos": "Warteliste {pos}",
   "waitlistPlace": "Warteliste, Platz {pos}",
@@ -250,7 +267,7 @@
   "participants": "Teilnehmende",
   "participantsCount": "Teilnehmende ({count})",
   "listHidden": "Die Teilnehmerliste sehen nur die Verantwortlichen.",
-  "noRsvps": "Noch keine Zusagen. Sag als Erste oder Erster zu.",
+  "noRsvps": "Sag als Erste oder Erster zu.",
   "formerMember": "Ehemaliges Mitglied",
   "showOtherEvents": "{events} anderer {groups} zeigen",
   "previewHelp": "Als Vorschau, nur Titel und Zeit.",

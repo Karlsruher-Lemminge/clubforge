@@ -49,6 +49,7 @@ test('Manifest: Name unter dem Symbol kommt zur Laufzeit aus der Vereinsmarke', 
   try {
     const club = await (await page.request.get('/.well-known/clubforge.json')).json();
     await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', club.club.short_name || club.club.name);
+    expect(await (await page.request.get('/')).text()).toContain('<link rel="icon" href="/api/v1/webapp/icon-192.png"');
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/api/v1/webapp/manifest.webmanifest');
   } finally {
     await ctx.close();

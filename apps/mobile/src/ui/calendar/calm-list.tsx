@@ -1,5 +1,5 @@
 /** Kalender in der Ansicht „Minimalistisch“ (F-DAR-04): Liste nach Tagen, Zeile, Kachel der Woche und Vorschau. */
-import { dateLocale, fmtTime, isoWeek, localDate, placeLabel, statusLabel } from '@clubforge/core';
+import { seats, dateLocale, fmtTime, isoWeek, localDate, placeLabel, statusLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -16,7 +16,7 @@ import { useWidthClass } from '../layout';
 import { useCompactPane, useSelectedOccurrence } from '../split';
 import { useTheme } from '../theme';
 import { weekMonday } from '../week-nav';
-import { attendanceLabel, untilText } from './parts';
+import { untilText } from './parts';
 
 /**
  * Liste der Ansicht „Minimalistisch“ (F-DAR-04): je Tag ein Kopf mit großer Ziffer, darunter die Termine als farbige Zeilen.
@@ -92,7 +92,7 @@ export function CalmDays({ days }: { days: [string, { items: UpcomingRow[]; prev
   );
 }
 
-/** Zeile eines Termins: Uhrzeit, Titel, darunter nur, was gerade zutrifft (bald, Ort, Plätze knapp oder Warteliste). */
+/** Zeile eines Termins: Uhrzeit, Titel, darunter nur, was gerade zutrifft (bald, Ort, Plätze, Mindestzahl). */
 export function CalmOccurrence({ o, nowIso, prefix = 'occ', opened }: { o: UpcomingRow; nowIso: string; prefix?: string; opened?: boolean }) {
   const tone = useGroupTone();
   const { t: tr, locale } = useI18n();
@@ -104,8 +104,8 @@ export function CalmOccurrence({ o, nowIso, prefix = 'occ', opened }: { o: Upcom
     !cancelled && localDate(o.start_at) === localDate(nowIso) && new Date(o.end_at).getTime() > now && untilStart(o.start_at, o.end_at, now).kind !== 'days'
       ? untilText(tr, o, nowIso)
       : '';
-  const seats = !cancelled && (o.capacity || o.waitlist) ? attendanceLabel(tr, o) : '';
-  const sub = [soon, placeLabel(o, tr('calendar.video.name')) ?? '', seats].filter(Boolean).join(', ');
+  const places = !cancelled && (o.capacity || o.waitlist || o.min_participants) ? (seats(o, locale)?.text ?? '') : '';
+  const sub = [soon, placeLabel(o, tr('calendar.video.name')) ?? '', places].filter(Boolean).join(', ');
   return (
     <CalmLine
       testID={`${prefix}-${o.id}`}

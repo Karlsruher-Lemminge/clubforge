@@ -16,6 +16,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Geändert
 
+- **Belegung auf einen Blick:** Begrenzte Plätze und eine Mindestzahl zeigt ein Balken in Kalender, „Heute“ und Termin, etwa „10 von 12, noch 2 frei“,
+  „Voll, 3 warten“ oder „4 dabei, noch 2 nötig“. „0 dabei“ entfällt.
 - **Mitgliederquelle einrichten in vier Schritten:** clubforge liest Adressfelder und Gruppen aus easyVerein und schlägt sie vor, statt dass
   man Feldnamen abtippt. Die Vorschau zeigt, wie viele sich danach anmelden können.
 - **CSV mit eigenen Überschriften:** übliche Spaltennamen erkennt clubforge, den Rest ordnest du zu.
@@ -26,6 +28,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Tastatur auf Android:** Das Eingabefeld im Chat und der Senden-Knopf bleiben über der Tastatur, ebenso die Felder in
   Formularen und Dialogen (Termin anlegen, Mitfahrt, Melden, Anmeldung …). Bisher verdeckte sie die Tastatur.
 - **Zahl der Zusagen:** Nach dem Zusagen oder Absagen stimmt „… dabei“ sofort, auch ohne Netz.
+- **Symbol im Browser-Tab:** Auch Safari zeigt das Symbol des Vereins statt des alten oder gar keinem.
 - **Geplante Neuigkeiten** erscheinen nicht mehr, wenn die Person inzwischen gesperrt ist oder nicht schreiben darf.
 - **Backup:** Daten eines Plugin-Dienstes, die sich nicht lesen lassen, verhindern das Backup des Vereins nicht mehr. Je Dienst sichert
   es bis 2 GB (`BACKUP_PLUGIN_MAX_MB`); fehlt etwas, meldet es `check.sh`.

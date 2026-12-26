@@ -146,11 +146,11 @@ test('Latenz je Glied: Zusage A → B (Vergleich)', async ({ browser }) => {
   const id = await fixtureId(pa, 'E2E Latenz');
   for (const p of [pa, pb]) await openOccurrence(p, id);
   await answer(pa, 'declined');
-  await expect(pb.getByTestId('capacity')).toContainText('0 dabei');
+  await expect(pb.getByTestId('capacity')).toContainText('Noch keine Zusagen');
   const rows: Record<string, number>[] = [];
   for (let i = 0; i < RUNS; i++) {
     const status = i % 2 === 0 ? 'going' : 'declined';
-    const want = status === 'going' ? '1 dabei' : '0 dabei';
+    const want = status === 'going' ? '1 dabei' : 'Noch keine Zusagen';
     await pa.waitForTimeout(1000);
     await pa.evaluate(() => (window.__t = {}));
     await pb.evaluate(() => (window.__t = {}));

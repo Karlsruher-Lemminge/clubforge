@@ -10,7 +10,7 @@ test('Kapazität 1: genau eine Zusage, die andere Warteliste', async ({ browser 
   // Ausgangslage: beide nicht dabei
   await answer(a.page, 'declined');
   await answer(b.page, 'declined');
-  await expect(a.page.getByTestId('capacity')).toContainText('0 von 1 dabei');
+  await expect(a.page.getByTestId('capacity')).toContainText('1 Platz frei');
 
   await Promise.all([a.page.getByTestId('rsvp-going').click(), b.page.getByTestId('rsvp-going').click()]);
   for (const s of [a, b]) {

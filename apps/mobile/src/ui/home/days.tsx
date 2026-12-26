@@ -4,6 +4,7 @@
  * kleine. Nach dem Tippen bleibt die Zeile an ihrem Platz und bietet „Rückgängig“ an.
  */
 import {
+  seats,
   answerDeadline,
   type CommitmentStatus,
   dateLocale,
@@ -27,10 +28,11 @@ import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { SeatsLine } from '../seats';
 import { eventGroups, type UpcomingRow } from '../../data';
 import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
-import { attendanceLabel, DAY, pressed } from '../calendar/parts';
+import { DAY, pressed } from '../calendar/parts';
 import { dayParts } from '../dates';
 import { FAMILY, FS } from '../fonts';
 import { openLink } from '../club-links';
@@ -129,7 +131,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
     next ? placeLabel(o, tr('calendar.video.name')) : null,
   ].filter((x): x is string => !!x);
   // Mit der gehaltenen Zusage, die erst nach „Rückgängig“ zum Command wird
-  const count = (o.going ?? 0) + (o.guests ?? 0) + (held === 'going' && !full && o.my_status !== 'going' ? 1 : 0);
+  const going = mark === 'cancelled' ? null : seats(held === 'going' && !full && o.my_status !== 'going' ? { ...o, going: (o.going ?? 0) + 1 } : o, locale);
   const bar = asking ? (
     <AnswerBar
       size={big ? 'large' : 'small'}
@@ -176,8 +178,9 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
                     {held !== 'going' ? tr('home.answers.saidDeclined') : full ? tr('home.answers.saidWaitlist') : tr('home.answers.saidGoing')}
                   </Text>
                 ) : (
-                  <Facts o={o} facts={facts} tail={mark === 'cancelled' ? null : count ? attendanceLabel(tr, o) : null} />
+                  <Facts o={o} facts={facts} tail={going && !going.bar ? going.text : null} />
                 )}
+                <SeatsLine a={going} />
                 {note ? <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{note}</Text> : null}
               </View>
             </Pressable>

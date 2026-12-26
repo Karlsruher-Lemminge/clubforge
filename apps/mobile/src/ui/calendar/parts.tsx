@@ -39,13 +39,6 @@ export function untilText(tr: Tr, o: UpcomingRow, nowIso: string): string {
   return tr('calendar.home.inDays', { count: u.count });
 }
 
-export function attendanceLabel(tr: Tr, o: UpcomingRow): string {
-  const count = (o.going ?? 0) + (o.guests ?? 0);
-  const going = o.capacity ? tr('calendar.goingOf', { count, capacity: o.capacity }) : tr('calendar.goingCount', { count });
-  if (!o.waitlist) return going;
-  return tr('calendar.goingWithWaitlist', { going, waitlist: o.waitlist });
-}
-
 /**
  * Rechts in der Zeile und unten in der Wochenkachel: die eigene Antwort in Worten, „Antworten“, solange eine fehlt und noch
  * möglich ist, sonst Absage oder ausstehendes Senden.

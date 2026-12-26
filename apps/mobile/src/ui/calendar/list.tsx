@@ -1,9 +1,10 @@
 /** Terminliste nach Tagen (F-EVT-01, Entwurf 0.8.3): Tagesüberschrift, Zeile eines Termins; „Minimalistisch“ zeigt `CalmDays`. */
-import { addDays, type CalendarDay, dateLocale, type DayEntry, fmtDayLong, fmtTime, listDays, localDate, placeLabel } from '@clubforge/core';
+import { addDays, seats, type CalendarDay, dateLocale, type DayEntry, fmtDayLong, fmtTime, listDays, localDate, placeLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { type DimensionValue, Pressable, StyleSheet, View } from 'react-native';
 
+import { SeatsLine } from '../seats';
 import { useAllTerms, useModule } from '../../club-config';
 import { type EventGroup, eventGroups, type UpcomingRow, useNowIso } from '../../data';
 import { useGroupTone } from '../../group-tones';
@@ -18,7 +19,7 @@ import { RideHint } from '../rides';
 import { currentRow, useCompactPane, useSelectedOccurrence } from '../split';
 import { useTheme } from '../theme';
 import { CalmDays } from './calm-list';
-import { attendanceLabel, type CalendarOnly, MyStatus, pressed } from './parts';
+import { type CalendarOnly, MyStatus, pressed } from './parts';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -255,6 +256,7 @@ export function OccurrenceRow({ o, now, prefix = 'occ', opened }: { o: UpcomingR
   const roomy = useWidthClass() !== 'phone' && !compact;
   const cancelled = !!o.cancelled_at;
   const groups = eventGroups(o);
+  const going = cancelled || o.archived ? null : seats(o, locale);
   const meta = [
     roomy ? tr('calendar.home.until', { time: fmtTime(o.end_at, dateLocale(locale)) }) : '',
     roomy || !groups.length ? (placeLabel(o, tr('calendar.video.name')) ?? '') : '',
@@ -273,10 +275,11 @@ export function OccurrenceRow({ o, now, prefix = 'occ', opened }: { o: UpcomingR
       groups={groups}
       fallback={HEX.test(o.color ?? '') ? (o.color as string) : t.muted}
       meta={meta}
-      count={cancelled || o.archived ? '' : attendanceLabel(tr, o)}
+      count={going && !going.bar ? going.text : ''}
       below={
         cancelled ? null : (
           <>
+            <SeatsLine a={going} />
             {rides ? <RideHint o={o} /> : null}
             {roomy ? <RouteBadge o={o} /> : null}
           </>

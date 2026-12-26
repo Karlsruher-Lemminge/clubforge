@@ -12,6 +12,7 @@
  * am Desktop stehen Filter, Treffer und Vorschau nebeneinander, ↑ ↓ und Enter wählen und öffnen (C2).
  */
 import {
+  seats,
   clearSearches,
   type CommitmentStatus,
   dateLocale,
@@ -172,11 +173,6 @@ function useTextStyles() {
   };
 }
 
-function attendance(tr: ReturnType<typeof useI18n>['t'], o: SearchOccurrenceRow): string {
-  const count = (o.going ?? 0) + (o.guests ?? 0);
-  return o.capacity ? tr('calendar.goingOf', { count, capacity: o.capacity }) : tr('calendar.goingCount', { count });
-}
-
 /** Strecke als „21,4 km · 380 hm“ aus der Abfragespalte `route_badge`. */
 function routeStats(raw: string | null | undefined): { distance_m: number; ascent_m: number; has_profile: number; is_loop: number } | null {
   try {
@@ -245,7 +241,7 @@ function BestHit({ h, o, words }: { h: Hit; o: SearchOccurrenceRow; words: strin
         <RsvpBar options={options} value={o.my_status} onSelect={(st) => void setCommitment(db, me, o.id, st)} isDisabled={(st) => (closed || early) && st !== 'declined'} />
         {early && o.rsvp_opens_at ? <Text style={s.sub}>{tr('calendar.signupFrom', { day: fmtDay(o.rsvp_opens_at, dl), time: fmtTime(o.rsvp_opens_at, dl) })}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 }}>
-          <Text style={s.sub}>{attendance(tr, o)}</Text>
+          <Text style={s.sub}>{seats(o, locale)?.text ?? ''}</Text>
           <RideHint o={o} />
         </View>
       </View>
@@ -302,7 +298,7 @@ function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; wo
   const own = groups[0] ? tone(groups[0].id, groups[0].color) : null;
   const square = [own, tone(null, o.color)].find((c) => HEX.test(c ?? '')) ?? null;
   const where = groups.length ? groups.map((g) => g.name).join(', ') : (placeLabel(o, tr('calendar.video.name')) ?? '');
-  const meta = past ? [tr('search.past'), attendance(tr, o)] : [where, fmtTime(o.start_at, dl)];
+  const meta = past ? [tr('search.past'), seats({ going: o.going, guests: o.guests }, locale)?.text ?? ''] : [where, fmtTime(o.start_at, dl)];
   return (
     <HitRow testID="search-hit" to={`/termin/${o.id}`} dim={past}>
       <DateTile iso={o.start_at} />
@@ -331,7 +327,7 @@ function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; wo
 }
 
 /** Freie Plätze als Kästchen: belegt gefüllt, frei mit Rahmen in der Farbe für „dabei“. */
-function Seats({ seats, taken }: { seats: number; taken: number }) {
+function RideSeats({ seats, taken }: { seats: number; taken: number }) {
   const t = useTheme();
   const { t: tr } = useI18n();
   const free = Math.max(seats - taken, 0);
@@ -366,7 +362,7 @@ function RideHit({ h, r, words }: { h: Hit; r?: SearchRideRow; words: string[] }
         <Text style={s.title}>{title}</Text>
         {where ? <Marked text={where} words={words} style={s.sub} lines={2} /> : null}
         {r && !hasMark(where, words) && hasMark(h.snippet, words) ? <Marked text={h.snippet} words={words} style={s.sub} lines={1} /> : null}
-        {r ? <Seats seats={r.seats} taken={r.taken} /> : null}
+        {r ? <RideSeats seats={r.seats} taken={r.taken} /> : null}
         <Similar h={h} />
       </View>
     </HitRow>

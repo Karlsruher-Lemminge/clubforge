@@ -67,7 +67,7 @@ test('Gäste: Mia bringt einen Gast mit, er zählt zum Limit und steht bei Ole i
   // Absage: der Gast entfällt (AK3)
   await answer(a.page, 'declined');
   await expect(b.page.getByTestId('guests')).toHaveCount(0, { timeout: 30_000 });
-  await expect(b.page.getByTestId('capacity')).toContainText('0 von 3 dabei');
+  await expect(b.page.getByTestId('capacity')).toContainText('3 Plätze frei');
   await a.ctx.close();
   await b.ctx.close();
 });

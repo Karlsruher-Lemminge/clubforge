@@ -52,6 +52,8 @@ export interface Theme {
   /** „Dabei“ als Wort mit Haken auf Seite und Karte (AA). */
   goingInk: string;
   maybe: string;
+  /** „Vielleicht“ und fehlende Mindestzahl als Text (AA). */
+  maybeInk: string;
   declined: string;
   /** Heller, für Punkte und Streifen ohne Text. */
   declinedDot: string;
@@ -63,7 +65,7 @@ export interface Theme {
   shadow: object;
 }
 
-type Controls = Pick<Theme, 'goingInk' | 'tint' | 'onTint' | 'rail' | 'onRail' | 'thumb' | 'thumbShadow' | 'switchOn' | 'switchOff' | 'switchThumb'>;
+type Controls = Pick<Theme, 'goingInk' | 'maybeInk' | 'tint' | 'onTint' | 'rail' | 'onRail' | 'thumb' | 'thumbShadow' | 'switchOn' | 'switchOff' | 'switchThumb'>;
 
 /**
  * Farben der Bedienelemente aus den Flächen: getönte Aktion, Schiene, Schalter. `min`: Kontrast der Schrift (bei „Gut
@@ -76,6 +78,7 @@ function controls(t: Omit<Theme, keyof Controls>, min = 4.5): Controls {
   const rail = t.dark ? t.surface2 : mixHex(t.surface2, t.text, 0.05);
   return {
     goingInk: ensureContrast(t.going, grounds, min, dir),
+    maybeInk: ensureContrast(t.maybe, grounds, min, dir),
     tint,
     onTint: ensureContrast(t.dark ? t.primary : mixHex(t.primary, '#000000', 0.12), tint, min, dir),
     rail,
@@ -217,6 +220,7 @@ export function themePairs(t: Theme): [name: string, fg: string, bg: string, min
     ['text/thumb', t.text, t.thumb, 4.5],
     // Antwort in Worten („Dabei“ grün mit Haken) auf Seite und Karte
     ...grounds.map(([n, g]): [string, string, string, number] => [`goingInk/${n}`, t.goingInk, g, 4.5]),
+    ...grounds.map(([n, g]): [string, string, string, number] => [`maybeInk/${n}`, t.maybeInk, g, 4.5]),
     // Bedienelemente 3:1 (WCAG 1.4.11)
     ...grounds.map(([n, g]): [string, string, string, number] => [`switchOff/${n}`, t.switchOff, g, 3]),
     ...grounds.map(([n, g]): [string, string, string, number] => [`switchOn/${n}`, t.switchOn, g, 3]),

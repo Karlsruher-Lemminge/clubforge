@@ -9,7 +9,7 @@ test('Offline-Ablehnung: Hinweis, Rücknahme, Queue läuft weiter', async ({ bro
   for (const s of [a, b]) await openOccurrence(s.page, id);
   await answer(a.page, 'declined');
   await answer(b.page, 'declined');
-  await expect(a.page.getByTestId('capacity')).toContainText('0 von 1 dabei');
+  await expect(a.page.getByTestId('capacity')).toContainText('1 Platz frei');
 
   await a.setOffline!(true);
   await expect(a.page.getByTestId('sync-status')).toContainText('offline', { timeout: 30_000 });

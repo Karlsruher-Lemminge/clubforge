@@ -1,5 +1,5 @@
 /** „Wer kommt“: Belegung und die ersten Namen als Zeile, aufgeklappt die Liste mit Status, Gästen und Export. */
-import { occupancy, statusLabel } from '@clubforge/core';
+import { seats, statusLabel } from '@clubforge/core';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
@@ -8,7 +8,8 @@ import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
 import { useMe } from '../../session';
 import { ExportParticipants } from '../export';
-import { FS } from '../fonts';
+import { SeatsBar } from '../seats';
+import { FAMILY, FS } from '../fonts';
 import { GuestList, PersonRow } from '../guests';
 import { Users } from '../icons';
 import { Avatar, Button, Tag, Text } from '../kit';
@@ -43,16 +44,18 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
   const [all, setAll] = useState(false);
   const hidden = o.participants_visibility === 'responsible' && !o.i_am_responsible;
   const responsible = useMemo(() => new Set(responsibleIds(o)), [o]);
+  const taken = (o.going ?? 0) + (o.guests ?? 0);
   const label = (p: (typeof people)[number]) => p.display_name ?? tr('calendar.formerMember');
-  const going = people.filter((p) => p.status === 'going');
-  const names = going.slice(0, NAMES_SHOWN).map((p) => (p.member_id === me ? tr('rides.you') : label(p)));
-  const rest = going.length - names.length;
+  const sure = people.filter((p) => p.status === 'going');
+  const names = sure.slice(0, NAMES_SHOWN).map((p) => (p.member_id === me ? tr('rides.you') : label(p)));
+  const rest = sure.length - names.length;
   const joined = rest ? tr('calendar.detail.namesMore', { names: names.join(', '), count: rest }) : names.join(', ');
-  const subtitle = hidden ? tr('calendar.listHidden') : people.length === 0 ? tr('calendar.noRsvps') : joined;
+  const subtitle = hidden ? tr('calendar.listHidden') : people.length === 0 && !taken ? tr('calendar.noRsvps') : joined;
   const shown = all ? people : people.slice(0, PEOPLE_SHOWN);
   // Verantwortliche exportieren auch eine leere Liste
   const foldable = !hidden && (people.length > 0 || !!o.i_am_responsible || !!o.may_edit);
   const missing = o.min_participants ? o.min_participants - (o.going ?? 0) : 0;
+  const going = seats(o, locale);
   return (
     <FoldRow
       testID="occ-people"
@@ -60,9 +63,17 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
       startOpen={open}
       title={
         <Text testID="capacity" style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>
-          {occupancy(o.going, o.guests).taken}
-          {o.capacity ? tr('calendar.ofCapacity', { capacity: o.capacity }) : ''}
-          {tr('calendar.goingWord')}
+          {taken ? (
+            <>
+              <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, fontWeight: '400' }}>{taken}</Text>
+              {o.capacity ? tr('calendar.ofCapacity', { capacity: o.capacity }) : ''}
+              {tr('calendar.goingWord')}
+            </>
+          ) : o.capacity ? (
+            tr('calendar.seats.free', { count: o.capacity })
+          ) : (
+            tr('calendar.seats.none')
+          )}
           {o.guests ? tr('calendar.guestsOf', { count: o.guests }) : ''}
           {o.maybe ? tr('calendar.maybeCount', { count: o.maybe }) : ''}
           {o.waitlist ? tr('calendar.waitlistCount', { count: o.waitlist }) : ''}
@@ -70,9 +81,14 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
       }
       subtitle={
         <>
+          {going?.bar ? (
+            <View style={{ paddingVertical: 6 }}>
+              <SeatsBar a={going} wide />
+            </View>
+          ) : null}
           {subtitle ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{subtitle}</Text> : null}
           {missing > 0 ? (
-            <Text testID="min-participants" style={{ fontSize: FS.sm, color: t.muted }}>
+            <Text testID="min-participants" style={{ fontSize: FS.sm, fontWeight: '700', color: t.maybeInk }}>
               {tr('calendar.minLeft', { left: missing, min: o.min_participants ?? 0 })}
             </Text>
           ) : null}

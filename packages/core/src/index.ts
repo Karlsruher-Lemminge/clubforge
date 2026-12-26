@@ -18,6 +18,7 @@ export * from './diag-events';
 export * from './diag-log';
 export * from './extensions';
 export * from './format';
+export * from './seats';
 export * from './guests';
 export * from './home-blocks';
 export * from './i18n';

@@ -15,7 +15,7 @@ test('Latenz Zusage: Gerät A bis Anzeige auf Gerät B', async ({ browser }) => 
   const id = await fixtureId(a.page, 'E2E Latenz');
   for (const s of [a, b]) await openOccurrence(s.page, id);
   await answer(a.page, 'declined');
-  await expect(b.page.getByTestId('capacity')).toContainText('0 dabei');
+  await expect(b.page.getByTestId('capacity')).toContainText('Noch keine Zusagen');
 
   const ms: number[] = [];
   for (let i = 0; i < RSVP_RUNS; i++) {

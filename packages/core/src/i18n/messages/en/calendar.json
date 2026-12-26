@@ -24,8 +24,25 @@
   "cancelledReason": "Cancelled: {reason}",
   "sending": "sending",
   "goingCount": "{count} going",
-  "goingOf": "{count}/{capacity} going",
-  "goingWithWaitlist": "{going}, {waitlist} on the waitlist",
+  "seats": {
+    "full": "Full",
+    "of": "{count} of {capacity} going",
+    "few": "{count} of {capacity}, {free} left",
+    "free": {
+      "one": "{count} spot free",
+      "other": "{count} spots free"
+    },
+    "from": {
+      "one": "Needs {count} person",
+      "other": "Needs {count} people"
+    },
+    "short": "{count} going, {missing} more needed",
+    "waiting": {
+      "one": ", {count} waiting",
+      "other": ", {count} waiting"
+    },
+    "none": "No RSVPs yet"
+  },
   "answerNow": "Answer",
   "waitlistPos": "Waitlist {pos}",
   "waitlistPlace": "Waitlist, place {pos}",
@@ -250,7 +267,7 @@
   "participants": "Participants",
   "participantsCount": "Participants ({count})",
   "listHidden": "Only the organizers can see the participant list.",
-  "noRsvps": "No RSVPs yet. Be the first to say you are going.",
+  "noRsvps": "Be the first to say you are going.",
   "formerMember": "Former member",
   "showOtherEvents": "Show {events} of other {groups}",
   "previewHelp": "As a preview, only title and time.",

@@ -121,6 +121,8 @@ export interface UpcomingRow extends RideSummary {
   route_badge?: string | null;
   /** Gäste der Zusagen „Dabei“ (F-RSVP-04) */
   guests: number | null;
+  /** Ab so vielen Zusagen findet der Termin statt (Hinweis) */
+  min_participants?: number | null;
   /** Warteliste erlaubt, Anmeldeschluss und Verantwortliche: für offene Antworten (core `open-answers.ts`) */
   waitlist_on?: number | null;
   rsvp_deadline_min?: number | null;
