@@ -89,8 +89,9 @@ export function MenuRow({
 /** Fläche des Entwurfs (Karte), im Hellen mit feinem Rahmen. */
 export function Panel({ children, testID, style, dashed }: { children: ReactNode; testID?: string; style?: ViewStyle; dashed?: boolean }) {
   const t = useTheme();
-  const surface = useSectionSurface();
-  const look: ViewStyle = dashed ? { borderWidth: 1, borderStyle: 'dashed', borderColor: t.border } : { ...surface, padding: undefined, paddingTop: surface.paddingTop };
+  // Innenabstand aus `styles.panel`: Nativ überschreibt auch ein `undefined`, deshalb herausnehmen statt leeren
+  const { padding: _own, ...surface } = useSectionSurface();
+  const look: ViewStyle = dashed ? { borderWidth: 1, borderStyle: 'dashed', borderColor: t.border } : surface;
   return (
     <View testID={testID} style={[styles.panel, look, style]}>
       {children}
