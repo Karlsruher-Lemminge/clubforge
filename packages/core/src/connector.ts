@@ -83,6 +83,22 @@ export function shouldRetry(status: number, code: string | null | undefined, fai
 }
 const MAX_PAUSE_MS = 60_000;
 
+/** So lange wartet eine Anfrage auf ihre Antwort. Browser kennen keine Grenze, die Verbindung stirbt aber oft still (Netzwechsel, Schlaf). */
+export const REQUEST_TIMEOUT_MS = 60_000;
+
+/** Bricht `run` nach `REQUEST_TIMEOUT_MS` über das Signal ab und wirft dann, auch wenn `run` den Abbruch selbst abfängt. */
+export async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const out = await run(ctl.signal);
+    if (ctl.signal.aborted) throw new Error('timeout');
+    return out;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Höchstens so viele Zeichen gehen mit `keepalive` (der Browser erlaubt 64 KB, ein Zeichen braucht bis zu 3 Byte). */
 const KEEPALIVE_MAX = 20_000;
 /** Web: Wird die Seite verborgen, folgt oft das Schließen; mit `keepalive` kommt der Command trotzdem an. */
@@ -170,14 +186,18 @@ export class ClubforgeConnector implements PowerSyncBackendConnector {
           if (e instanceof WrongMemberError) this.onRecheck();
           throw e;
         });
-        const res = await fetch(`${this.auth.apiBase}/api/v1/commands/${name}`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': op.id, ...own },
-          body: payload,
-          ...(outlivesPage(payload) ? { keepalive: true } : {}),
+        // Ohne Grenze hielte eine hängende Anfrage alles Spätere fest; doppelt ausgeführt wird dank Idempotency-Key nichts
+        const { res, body } = await withTimeout(async (signal) => {
+          const r = await fetch(`${this.auth.apiBase}/api/v1/commands/${name}`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Idempotency-Key': op.id, ...own },
+            body: payload,
+            signal,
+            ...(outlivesPage(payload) ? { keepalive: true } : {}),
+          });
+          return { res: r, body: await r.json().catch(() => ({})) };
         });
-        const body = await res.json().catch(() => ({}));
         if (res.status === 401 && body?.code === 'session_revoked') {
           this.auth.onSessionRevoked();
           throw new Error('session_revoked');

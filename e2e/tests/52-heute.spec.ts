@@ -1,6 +1,6 @@
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 
-import { fromHeader, gotoHome, login, loginMail, openApp, ownerSql, PERSONAS, swapSession, synced } from './helpers';
+import { fromHeader, gotoHome, letCommandsPass, login, loginMail, openApp, ownerSql, PERSONAS, swapSession, synced } from './helpers';
 
 /**
  * Startseite „Heute“ und Reiter „Verein“: antworten in der Zeile, „Rückgängig“ ohne Spur auf dem Server, dasselbe ohne Netz
@@ -349,7 +349,7 @@ async function miaAnswers(browser: Browser, f: Fixture) {
   await expect(page.getByTestId(`answer-${f.occ}-undo`)).toBeVisible();
   const take = async () => {
     await swapSession(ctx, 'ole');
-    await page.unroute(COMMANDS);
+    await letCommandsPass(page);
   };
   return { ctx, page, take };
 }
@@ -493,7 +493,7 @@ test('Der Server beendet die Sitzung von Ole, ein Tab zeigt noch Mia: Ihre Antwo
     const token = ((await (await ctx.request.get('/api/v1/auth/token')).json()) as { token: string }).token;
     const { sid } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()) as { sid: string };
     await ownerSql(`UPDATE session SET revoked_at = now(), revoked_reason = 'test' WHERE id = $1`, [sid]);
-    await page.unroute(COMMANDS);
+    await letCommandsPass(page);
     await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 60_000 });
     expect(await given(f)).toEqual({});
     await swapSession(ctx, 'mia');
@@ -521,7 +521,7 @@ test('Heute: die Rückfrage beim Abmelden endet mit der Sitzung, die nächste Pe
     // Der Server beendet Mias Sitzung, während die Rückfrage offen ist
     ended = true;
     await expect(page.getByTestId('login-zitadel')).toBeVisible({ timeout: 60_000 });
-    await page.unroute('**/api/v1/commands/**');
+    await letCommandsPass(page);
     // Ole meldet sich an, ohne dass die Seite neu lädt (Sitzung aus einem anderen Tab)
     await swapSession(ctx, 'ole');
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

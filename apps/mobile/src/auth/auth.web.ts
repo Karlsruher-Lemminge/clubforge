@@ -2,7 +2,7 @@
  * Web: Backend-for-Frontend. Die Sitzung liegt in einem HttpOnly-Cookie der API; JavaScript sieht nur
  * kurzlebige Access-Tokens für PowerSync. Schreibende Aufrufe tragen X-CF-CSRF (SPEC-v2 § 3.5).
  */
-import { type AccessToken, diag, oidcStartUrl } from '@clubforge/core';
+import { type AccessToken, diag, oidcStartUrl, withTimeout } from '@clubforge/core';
 
 import { APP_VERSION } from '../config';
 import { loginErrorText } from './messages';
@@ -94,7 +94,7 @@ export function createAuth(_target: AuthTarget, onSessionRevoked: () => void, sh
   // Das Cookie gilt für alle Tabs: Jeder Aufruf nennt die Person, die dieser Tab zeigt, sonst träfe er jemand anderen
   const own = (member = shown()): Record<string, string> => (member ? { 'X-CF-Member': member } : {});
   const getToken = async (): Promise<AccessToken | null> => {
-    const res = await fetch('/api/v1/auth/token', { credentials: 'include', headers: { 'X-CF-App-Version': APP_VERSION } });
+    const res = await withTimeout((signal) => fetch('/api/v1/auth/token', { credentials: 'include', headers: { 'X-CF-App-Version': APP_VERSION }, signal }));
     if (res.status === 401) {
       // Wie nativ: Eine beendete Sitzung löscht die lokalen Daten (SPEC-v2 § 3.5); ohne Cookie nur abmelden
       const body = (await res.json().catch(() => null)) as { code?: string } | null;

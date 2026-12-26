@@ -481,6 +481,14 @@ export async function holdToken(page: Page): Promise<() => void> {
   return release;
 }
 
+/**
+ * Gibt mit `page.route` gesperrte Commands wieder frei. Nicht mit `page.unroute`: Eine Anfrage, die genau dabei hinausgeht,
+ * bekommt manchmal nie eine Antwort, und die Warteschlange steht bis zum Zeitlimit der App.
+ */
+export async function letCommandsPass(page: Page): Promise<void> {
+  await page.route('**/api/v1/commands/**', (route) => route.continue());
+}
+
 /** Meldet auf der gerade offenen Seite erneut an; Zitadel fragt je nach eigener Sitzung nach Name und Passwort. */
 export async function signInAgain(page: Page, panel: string, next: string | Locator) {
   await page.getByTestId(panel).getByTestId('login-zitadel').click();

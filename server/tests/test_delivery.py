@@ -292,7 +292,7 @@ def test_subscribe_validation(client, member):
     assert post_(sub_body("https://127.0.0.1/x")).status_code == 422
     assert post_(sub_body("https://api:8000/api/v1/healthz")).status_code == 422
     bad_key = sub_body()
-    bad_key["keys"]["p256dh"] = b64(os.urandom(65))  # kein unkomprimierter Punkt (erstes Byte ≠ 4)
+    bad_key["keys"]["p256dh"] = b64(b"\x02" + os.urandom(64))  # kein unkomprimierter Punkt (erstes Byte ≠ 4)
     assert post_(bad_key).json()["code"] == "invalid_keys"
     short_auth = sub_body()
     short_auth["keys"]["auth"] = b64(os.urandom(8))

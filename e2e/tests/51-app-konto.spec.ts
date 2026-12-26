@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
-import { answer, fixtureId, gotoCalendar, holdToken, keepStandardDisplay, openApp, openOccurrence, ownerSql, PERSONAS, swapSession } from './helpers';
+import { answer, fixtureId, gotoCalendar, holdToken, keepStandardDisplay, letCommandsPass, openApp, openOccurrence, ownerSql, PERSONAS, swapSession } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
@@ -121,7 +121,7 @@ test('Auf einem anderen Gerät gelöscht: Der offene Tab zeigt die Rückfrage, n
   release();
   await expect(page.getByTestId('restore-account')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('restore-account')).toContainText(LOST);
-  await page.unroute(COMMANDS);
+  await letCommandsPass(page);
 
   await page.getByTestId('restore-confirm').click();
   await expectHome(page);
@@ -150,7 +150,7 @@ test('Anmeldung in der Bedenkzeit im selben Browser: Ungesendetes der vorigen Pe
     await ownerSql(`UPDATE member SET app_deletion_at = now() WHERE id = '${ID}'`);
     await ctx.clearCookies();
     await ctx.addCookies(await paula.context().cookies());
-    await page.unroute(COMMANDS);
+    await letCommandsPass(page);
     await expect(page.getByTestId('restore-account')).toBeVisible({ timeout: 60_000 });
     expect(await given(occ, PERSONAS.mia)).toBe('declined');
 
@@ -310,7 +310,7 @@ test('Paula löscht ihr App-Konto auf einem anderen Gerät, ihr Cookie steckt in
     await phone.getByTestId('app-account-start').click();
     await phone.getByTestId('app-account-confirm').click();
     await expect(phone.getByTestId('login-email')).toBeVisible({ timeout: 30_000 });
-    await page.unroute(COMMANDS);
+    await letCommandsPass(page);
     await expect(page.getByTestId('login-email')).toBeVisible({ timeout: 60_000 });
     expect(await given(occ, PERSONAS.mia)).toBe('declined');
 
@@ -381,7 +381,7 @@ test('Gesperrt mit Ungesendetem: Der Hinweis sagt einmal, dass es verworfen wurd
     await expectHome(page);
     await unsentAnswer(page);
     await ownerSql(`UPDATE member SET app_blocked_at = now(), app_blocked_reason = 'Test' WHERE id = '${ID}'`);
-    await page.unroute(COMMANDS);
+    await letCommandsPass(page);
     await expect(page.getByText(LOST)).toBeVisible({ timeout: 60_000 }); // die Sperre beendet die Sitzung: Login
     await signIn(page);
     await expect(page.getByTestId('blocked-account')).toContainText(LOST, { timeout: 60_000 });
@@ -402,7 +402,7 @@ test('Sitzung beendet mit Ungesendetem: Der Login sagt es; Mia sieht danach nich
     await expectHome(page);
     await unsentAnswer(page);
     await ownerSql(`UPDATE session SET revoked_at = now(), revoked_reason = 'test' WHERE member_id = '${ID}' AND revoked_at IS NULL`);
-    await page.unroute(COMMANDS);
+    await letCommandsPass(page);
     await expect(page.getByTestId('login-email')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(LOST)).toBeVisible();
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ClubforgeConnector, MAX_SERVER_ERRORS, ownHeaders, rejectedDraft, shouldRetry, WrongMemberError } from './connector';
+import { ClubforgeConnector, MAX_SERVER_ERRORS, ownHeaders, rejectedDraft, REQUEST_TIMEOUT_MS, shouldRetry, WrongMemberError } from './connector';
 import { diag } from './diag-log';
 import { testDb } from './test-db';
 
@@ -132,6 +132,29 @@ describe('Protokoll des Connectors', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Anfrage ohne Antwort', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('bricht nach der Frist ab und behält den Command, statt die Warteschlange festzuhalten', async () => {
+    vi.useFakeTimers();
+    // Wie der Browser: antwortet nie, bis das Signal abbricht
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => new Promise((_ok, fail) => init.signal!.addEventListener('abort', () => fail(new Error('abgebrochen')))));
+    let done = 0;
+    let failed = false;
+    const db = { getNextCrudTransaction: async () => ({ crud: [{ id: 'k', table: 'command_queue', opData: { name: 'message.send', payload: '{}' } }], complete: async () => void done++ }) };
+    const auth = { apiBase: '', headers: async () => ({}), getToken: async () => null, onSessionRevoked: () => undefined };
+    const upload = new ClubforgeConnector(auth, 'me').uploadData(db as never).catch(() => void (failed = true));
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1000);
+    expect(failed).toBe(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    await upload;
+    expect({ failed, done }).toEqual({ failed: true, done: 0 });
   });
 });
 

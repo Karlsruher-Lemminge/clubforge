@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import fs from 'node:fs';
 
-import { authFile, fixtureId, gotoCalendar, holdToken, openApp, openOccurrence, ownerSql, PERSONAS, swapSession, synced } from './helpers';
+import { authFile, fixtureId, gotoCalendar, holdToken, letCommandsPass, openApp, openOccurrence, ownerSql, PERSONAS, swapSession, synced } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
@@ -173,7 +173,7 @@ for (const senden of [true, false])
       if (release) {
         await page.getByTestId('report-send').click();
         release();
-      } else await page.unroute(COMMANDS);
+      } else await letCommandsPass(page);
       await expectFrom(page, 'Tom');
       await expect(page.getByTestId('report-note')).toHaveValue('');
       await expect(page.getByTestId('report-restarted')).toBeVisible();
@@ -280,7 +280,8 @@ test('Fehlerseite: Vom verworfenen Bericht erfährt nach zwei Personenwechseln n
     const [ole] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.ole]);
     await page.goto('/');
     await expect.poll(() => page.evaluate(() => JSON.stringify({ ...localStorage })), { timeout: 90_000 }).toContain(ole!.id);
-    await page.goto('/profil/fehler-melden');
+    // Lädt der Tab nach dem Personenwechsel gerade selbst neu, bricht das den Aufruf ab
+    await expect(() => page.goto('/profil/fehler-melden')).toPass({ timeout: 60_000 });
     await expectFrom(page, 'Ole');
     await expect(page.getByTestId('report-restarted')).toHaveCount(0);
     expect(await ownerSql(`SELECT 1 FROM problem_report WHERE note = '${NOTE}'`)).toHaveLength(0);
