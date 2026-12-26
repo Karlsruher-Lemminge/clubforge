@@ -17,7 +17,7 @@
  */
 import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, ensureContrast, mixHex, statusLabel, textScaleFromRootPx } from '@clubforge/core';
 import { router } from 'expo-router';
-import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -211,32 +211,62 @@ export const KEYBOARD_SCROLL =
   Platform.OS === 'ios' ? ({ keyboardShouldPersistTaps: 'handled', automaticallyAdjustKeyboardInsets: true } as const) : ({ keyboardShouldPersistTaps: 'handled' } as const);
 
 /**
- * Seiten mit festem Bereich unten (Eingabe im Chat, Knopf „Chat öffnen“): lässt unter iOS so viel Platz, wie die
- * Tastatur von dieser Fläche verdeckt. Gemessen in Bildschirmkoordinaten; `KeyboardAvoidingView` rechnet mit der Lage
- * im übergeordneten Element und gibt unter Kopfzeile und über der Reiterleiste zu wenig Platz.
+ * Wie viel die Tastatur von dieser Fläche verdeckt. Gemessen in Bildschirmkoordinaten; `KeyboardAvoidingView` rechnet
+ * mit der Lage im übergeordneten Element und gibt unter Kopfzeile und über der Reiterleiste zu wenig Platz.
  */
-export function KeyboardSafe({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
-  const ref = useRef<View>(null);
+function useKeyboardOverlap(ref: RefObject<View | null>, on: boolean) {
   const [pad, setPad] = useState(0);
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
+    if (!on) return;
+    const ios = Platform.OS === 'ios';
     const apply = (next: number, e: KeyboardEvent) => {
+      // Android meldet keine Dauer
       if (e.duration) LayoutAnimation.configureNext({ duration: e.duration, update: { duration: e.duration, type: LayoutAnimation.Types.keyboard } });
       setPad(next);
     };
-    const change = Keyboard.addListener('keyboardWillChangeFrame', (e) => {
+    let open = false;
+    const show = Keyboard.addListener(ios ? 'keyboardWillChangeFrame' : 'keyboardDidShow', (e) => {
+      open = true;
       // Der eigene Rahmen ändert sich durch das Padding nicht, nur der Inhalt rückt nach oben
-      ref.current?.measureInWindow((_x, y, _w, h) => apply(Math.max(0, Math.round(y + h - e.endCoordinates.screenY)), e));
+      ref.current?.measureInWindow((_x, y, _w, h) => {
+        if (open) apply(Math.max(0, Math.round(y + h - e.endCoordinates.screenY)), e);
+      });
     });
-    const hide = Keyboard.addListener('keyboardWillHide', (e) => apply(0, e));
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => {
+      open = false;
+      apply(0, e);
+    });
     return () => {
-      change.remove();
+      show.remove();
       hide.remove();
     };
-  }, []);
+  }, [ref, on]);
+  return pad;
+}
+
+/** Seiten mit festem Bereich unten (Eingabe im Chat, Knopf „Chat öffnen“): bleibt unter iOS über der Tastatur. */
+export function KeyboardSafe({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const ref = useRef<View>(null);
+  const pad = useKeyboardOverlap(ref, Platform.OS === 'ios');
   return (
     <View ref={ref} testID={testID} style={[styles.fill, style, pad ? { paddingBottom: pad } : null]}>
       {children}
+    </View>
+  );
+}
+
+/**
+ * Rahmen um ganze Seiten und um den Inhalt von Dialogen mit Eingabefeldern: endet unter Android über der Tastatur. Das
+ * Fenster reicht dort bis zum Bildschirmrand (edge-to-edge) und wird deshalb nicht mehr vom System verkleinert.
+ * Scrollflächen holen das aktive Feld selbst ins Bild. Ein `Modal` hat ein eigenes Fenster und braucht einen eigenen Rahmen.
+ */
+export function KeyboardRoom({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const ref = useRef<View>(null);
+  const pad = useKeyboardOverlap(ref, Platform.OS === 'android');
+  return (
+    <View ref={ref} collapsable={false} style={[styles.fill, style, pad ? { paddingBottom: pad } : null]}>
+      {/* Eigene Ebene: absolut platzierte Hinweise (Toasts) beachten das Padding sonst nicht */}
+      <View style={styles.fill}>{children}</View>
     </View>
   );
 }

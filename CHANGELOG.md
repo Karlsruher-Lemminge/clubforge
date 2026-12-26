@@ -19,6 +19,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **CSV mit eigenen Überschriften:** übliche Spaltennamen erkennt clubforge, den Rest ordnest du zu.
 - **Gmail:** `gmail.com` und `googlemail.com` gelten bei der Anmeldung als dasselbe Postfach, mit und ohne Punkte.
 
+### Behoben
+
+- **Tastatur auf Android:** Das Eingabefeld im Chat und der Senden-Knopf bleiben über der Tastatur, ebenso die Felder in
+  Formularen und Dialogen (Termin anlegen, Mitfahrt, Melden, Anmeldung …). Bisher verdeckte sie die Tastatur.
+
 ## [0.8.8] - 2026-12-26
 
 ### Geändert

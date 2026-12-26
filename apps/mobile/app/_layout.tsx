@@ -27,7 +27,7 @@ import { DisplayChoiceGate } from '../src/ui/display-choice';
 import { useAppFonts } from '../src/ui/fonts';
 import { ServerPage } from '../src/ui/server-page';
 import { LoginScreen } from '../src/ui/login';
-import { Loading } from '../src/ui/kit';
+import { KeyboardRoom, Loading } from '../src/ui/kit';
 import { BlockedScreen, RestoreAccountScreen } from '../src/ui/restore-account';
 import { CalendarScreen } from '../src/ui/calendar/screen';
 import { ImageViewerHost } from '../src/ui/image-viewer';
@@ -60,7 +60,13 @@ function Gate() {
   const { state } = useSession();
   const { t: tr } = useI18n();
   if (state.status === 'loading') return <Loading label={tr('common.starting')} />;
-  if (state.status === 'anonymous') return <LoginScreen reason={state.reason} lost={state.lost} />;
+  if (state.status === 'anonymous') {
+    return (
+      <KeyboardRoom>
+        <LoginScreen reason={state.reason} lost={state.lost} />
+      </KeyboardRoom>
+    );
+  }
   if (state.status === 'blocked') return <BlockedScreen lost={state.lost} />;
   if (state.status === 'deleting') return <RestoreAccountScreen deleteAt={state.deleteAt} lost={state.lost} />;
   // Vor der Wahl der Darstellung: Wer nur zustimmen will, kommt erst danach in die App
@@ -125,7 +131,11 @@ function ClubGate() {
   useJoinLink();
   const dark = useColorScheme() === 'dark';
   if (adding || !active) {
-    const connect = <ConnectClubScreen key={adding?.host ?? ''} initialHost={adding?.host} />;
+    const connect = (
+      <KeyboardRoom>
+        <ConnectClubScreen key={adding?.host ?? ''} initialHost={adding?.host} />
+      </KeyboardRoom>
+    );
     // Mehrvereins-App: das Gerüst trägt das clubforge-Design, die Statusleiste folgt dem hellen/dunklen Papier
     if (!multi) return connect;
     return (

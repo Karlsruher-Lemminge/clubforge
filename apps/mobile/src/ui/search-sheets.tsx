@@ -13,7 +13,7 @@ import { useDirectory, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { ChevronLeft, ChevronRight, type IconType, X } from './icons';
-import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, ListRow, Text, TextInput } from './kit';
+import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, KeyboardRoom, ListRow, Text, TextInput } from './kit';
 import { focusRing, FONT, INPUT_RADIUS, RADIUS, useTheme } from './theme';
 
 /** Ein Filter in der Leiste; `value` gesetzt = gefüllt, mit eigenem Knopf zum Entfernen. */
@@ -59,19 +59,21 @@ function Sheet({ title, testID, onClose, children, footer }: { title: string; te
   const insets = useSafeAreaInsets();
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
-      <View testID={testID} accessibilityViewIsModal style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text accessibilityRole="header" style={[FONT.heading, { flex: 1, fontSize: FS.xl, color: t.text }]}>
-              {title}
-            </Text>
-            <IconButton testID={`${testID}-close`} icon={X} label={tr('common.close')} onPress={onClose} />
-          </View>
-          {children}
-        </ScrollView>
-        {footer ? <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>{footer}</View> : null}
-      </View>
+      <KeyboardRoom>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
+        <View testID={testID} accessibilityViewIsModal style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text accessibilityRole="header" style={[FONT.heading, { flex: 1, fontSize: FS.xl, color: t.text }]}>
+                {title}
+              </Text>
+              <IconButton testID={`${testID}-close`} icon={X} label={tr('common.close')} onPress={onClose} />
+            </View>
+            {children}
+          </ScrollView>
+          {footer ? <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>{footer}</View> : null}
+        </View>
+      </KeyboardRoom>
     </Modal>
   );
 }
