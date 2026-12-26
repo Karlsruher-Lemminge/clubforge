@@ -29,7 +29,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from .record_schema import Issue, SchemaError, check_schema, split_type
+from .record_schema import Issue, SchemaError, check_schema, has_files, split_type
 from .scopes import SCOPES, WEBHOOKS
 
 MAX_BYTES = 262_144
@@ -220,6 +220,14 @@ class Limit(_Strict):
                    Discriminator(_max_kind)]
 
 
+class Files(_Strict):
+    """Dateien in Feldern mit `format: file`"""
+
+    max_mb: int = Field(default=10, ge=1, le=20, description="Größe je Datei; Bilder nimmt clubforge nur bis 10 MB")
+    types: Annotated[list[Literal["image", "pdf", "office"]], AfterValidator(_unique)] = Field(
+        default=["image", "pdf"], min_length=1, max_length=3, description="was sich hochladen lässt")
+
+
 class Collection(_Strict):
     """Datensätze des Plugins. `read` und `write` nennen, wer sie sieht und schreibt: `author`, `viewers` (wer den
     Besitzer sieht), `editors` (wer ihn bearbeiten darf), `role:<rolle>`, `plugin` (der Dienst)."""
@@ -232,6 +240,7 @@ class Collection(_Strict):
         "offline verfügbar; nur mit `read: [\"viewers\"]`. Von true auf false geht es nicht mehr, dafür eine neue "
         "Sammlung anlegen"))
     limits: list[Limit] = Field(default_factory=list, max_length=10, description="Obergrenzen, die der Server einhält")
+    files: Files | None = Field(default=None, description="genau dann, wenn ein Feld `format: file` hat; nur online")
 
 
 # ---------------------------------------------------------------- Blöcke und Seiten
@@ -255,6 +264,23 @@ class FormBlock(_Strict):
     collection: Id
     fields: list[FormField] = Field(min_length=1, max_length=30)
     submit: Text | None = None
+
+
+class PublicForm(_Strict):
+    """Formular auf einer eigenen Seite, ohne Anmeldung. Es ist zu, bis ein Vereins-Admin es öffnet; jede Einsendung
+    wartet, bis eine Person mit einer der Rollen sie übernimmt."""
+
+    id: Id
+    title: Text
+    text: LongText | None = None
+    collection: Id = Field(description="mit `owner: \"club\"`")
+    fields: list[FormField] = Field(min_length=1, max_length=30, description="ohne `kind: member` und ohne Dateien")
+    submit: Text | None = Field(default=None, description="Beschriftung des Knopfs")
+    done: LongText | None = Field(default=None, description="steht nach dem Absenden da")
+    review: Annotated[list[RoleRef], AfterValidator(_unique)] = Field(
+        min_length=1, max_length=10,
+        description="wer Einsendungen prüft; jede Rolle muss auch unter `write` der Sammlung stehen (`role:<rolle>`)")
+    keep_days: int = Field(default=30, ge=1, le=90, description="Tage, nach denen eine ungeprüfte Einsendung verfällt")
 
 
 class Column(_Strict):
@@ -425,6 +451,8 @@ class Manifest(_Strict):
     blocks: list[Block] = Field(default_factory=list, max_length=40)
     pages: list[Page] = Field(default_factory=list, max_length=20)
     slots: list[Slot] = Field(default_factory=list, max_length=40)
+    public_forms: list[PublicForm] = Field(default_factory=list, max_length=10,
+                                           description="Formulare für Leute ohne Konto")
     notices: list[NoticeTemplate] = Field(
         default_factory=list, max_length=20,
         description="Benachrichtigungen, die eine Seite auslösen darf; braucht `notify:member` oder `notify:roles`")
@@ -507,6 +535,7 @@ def _cross(m: Manifest) -> list[Issue]:
 
     for part, ids in (("settings", [s.key for s in m.settings]), ("roles", [r.id for r in m.roles]),
                       ("blocks", [b.id for b in m.blocks]), ("pages", [p.id for p in m.pages]),
+                      ("public_forms", [f.id for f in m.public_forms]),
                       ("notices", [n.id for n in m.notices]), ("tools", [t.id for t in m.tools])):
         if len(set(ids)) != len(ids):
             bad(f"/{part}", "Eine ID kommt mehrfach vor")
@@ -625,6 +654,10 @@ def _cross(m: Manifest) -> list[Issue]:
                     bad(f"{path}/{part}/{i}", "plugin meint den Dienst, das Manifest nennt keinen")
         if c.sync and c.read != ["viewers"]:
             bad(f"{path}/read", "Offline verfügbar geht nur mit read: viewers")
+        if (c.files is not None) != has_files(c.schema_):
+            bad(f"{path}/files", "files gehört genau zu Feldern mit format: file")
+        elif c.files is not None and c.sync:
+            bad(f"{path}/files", "Dateien gibt es nur in Sammlungen ohne sync")
         for at, message in _limits(m, c):
             bad(f"{path}/limits{at}", message)
 
@@ -642,6 +675,24 @@ def _cross(m: Manifest) -> list[Issue]:
             bad(f"{path}/collection", "Diese Sammlung gibt es im Manifest nicht")
         else:
             _block_fields(b, m.collections[b.collection], path, bad)
+
+    # Öffentliche Formulare
+    for i, f in enumerate(m.public_forms):
+        path, c = f"/public_forms/{i}", m.collections.get(f.collection)
+        if c is None:
+            bad(f"{path}/collection", "Diese Sammlung gibt es im Manifest nicht")
+            continue
+        if c.owner != "club":
+            bad(f"{path}/collection", "Ein öffentliches Formular schreibt nur in eine Sammlung des Vereins")
+        _block_fields(f, c, path, bad)
+        for j, x in enumerate(f.fields):
+            if x.kind == "member":
+                bad(f"{path}/fields/{j}/kind", "Ein öffentliches Formular nennt keine Mitglieder")
+        for j, r in enumerate(f.review):
+            if r not in roles:
+                bad(f"{path}/review/{j}", "Diese Rolle gibt es im Manifest nicht")
+            elif f"role:{r}" not in c.write:
+                bad(f"{path}/review/{j}", "Diese Rolle darf in der Sammlung nicht schreiben")
 
     # Seiten und Stellen
     for i, p in enumerate(m.pages):
@@ -678,7 +729,7 @@ _KINDS = {"text": ("string",), "multiline": ("string",), "date": ("string",), "m
 _FORMAT = {"date": "date", "member": "uuid"}
 
 
-def _block_fields(b: FormBlock | TableBlock, c: Collection, path: str, bad) -> None:
+def _block_fields(b: FormBlock | TableBlock | PublicForm, c: Collection, path: str, bad) -> None:
     """Felder eines Formulars oder einer Tabelle gegen das Schema der Sammlung. Ein Formular, das nie einen gültigen
     Datensatz liefern kann, fällt so bei der Installation auf und nicht erst beim Absenden."""
     props = c.schema_.get("properties")
@@ -688,6 +739,8 @@ def _block_fields(b: FormBlock | TableBlock, c: Collection, path: str, bad) -> N
         for j, col in enumerate(b.columns):
             if col.field not in props:
                 bad(f"{path}/columns/{j}/field", "Dieses Feld steht nicht im Schema der Sammlung")
+            elif has_files(props[col.field]):
+                bad(f"{path}/columns/{j}/field", "Dateien zeigt nur eine Seite des Plugins")
         return
     names = [f.field for f in b.fields]
     if len(set(names)) != len(names):
@@ -701,6 +754,8 @@ def _block_fields(b: FormBlock | TableBlock, c: Collection, path: str, bad) -> N
             bad(f"{at}/options", "options gehört genau zu select")
         if not isinstance(sub, dict):
             bad(f"{at}/field", "Dieses Feld steht nicht im Schema der Sammlung")
+        elif has_files(sub):
+            bad(f"{at}/field", "Dateien nimmt nur eine Seite des Plugins an")
         elif split_type(sub)[0] not in _KINDS[f.kind] or sub.get("format") != _FORMAT.get(f.kind, sub.get("format")):
             bad(f"{at}/kind", "Die Art des Feldes passt nicht zum Schema der Sammlung")
         elif f.options and isinstance(sub.get("enum"), list) \

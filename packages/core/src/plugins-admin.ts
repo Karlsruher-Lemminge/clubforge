@@ -41,6 +41,8 @@ export interface PluginManifest {
   slots?: { slot: string; page?: string; block?: string; icon?: string; visible_to?: string[] }[];
   blocks?: unknown[];
   stats?: { visible_to: string[] };
+  /** Formulare für Leute ohne Konto */
+  public_forms?: { id: string; title: ManifestText; review: string[]; keep_days: number }[];
   /** Feste Benachrichtigungen, die eine Seite auslösen darf; ältere Server kennen sie nicht */
   notices?: { id: string; to: string; title: ManifestText; body?: ManifestText }[];
   connect_hosts: string[];
@@ -69,11 +71,15 @@ export interface AdminPlugin {
   effective_scopes?: string[];
   connect_hosts: string[];
   service_url: string | null;
+  /** Dienst neben clubforge: `missing`, bis ihn der Betrieb mit deploy/plugin.sh eingerichtet hat; sonst `null` */
+  container?: 'ready' | 'missing' | null;
   public: boolean;
   /** Menüeinträge und Karten aus `slots` zeigen; ältere Server kennen das nicht und zeigen keine */
   show_entries?: boolean;
   /** Assistenten (MCP) dürfen die Werkzeuge des Plugins benutzen */
   assistant?: boolean;
+  /** Offene Formulare für Leute ohne Konto; ändert ein Update eines, ist es wieder zu */
+  public_forms?: string[];
   roles: PluginRoles;
   group_ids: string[];
   /** Auf Gruppen beschränkt; ohne ausgewählte Gruppe heißt das nirgends. Endet nur, wenn ein Admin es aufhebt. */
@@ -134,6 +140,13 @@ export const manifestText = (text: ManifestText | undefined, locale: Locale): st
 
 /** Seite, die ein Link ohne Anmeldung öffnet; ohne eine bewirkt „öffentlich“ in der App nichts */
 export const publicPage = (m: PluginManifest): string | null => (m.identity === 'none' ? (m.pages.find((p) => p.kind === 'app')?.id ?? null) : null);
+
+/** Adresse eines öffentlichen Formulars */
+export const publicFormUrl = (origin: string, slug: string, form: string): string => `${origin.replace(/\/+$/, '')}/formular/${slug}/${form}`;
+
+/** Prüft jemand die Einsendungen? Vereins-Admins zählen nur, wenn das Formular sie nennt. */
+export const formHasReviewer = (p: Pick<AdminPlugin, 'roles'>, review: string[]): boolean =>
+  review.some((r) => r === 'club_admin' || !!(p.roles[r]?.club_roles.length || p.roles[r]?.member_ids.length));
 
 /** Eingeschaltet, aber ohne eine Pflichteinstellung: läuft vermutlich nicht richtig */
 /** Gefundene Fassung, solange sie weder läuft noch auf die Freigabe wartet */

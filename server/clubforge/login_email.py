@@ -67,6 +67,9 @@ LIMITS = {
     # clubforge als Anmeldedienst (oidc/provider.py): Anmeldungen je Person, abgelehnte Anfragen je IP
     "oidc_authorize": [(timedelta(minutes=15), 60)],
     "oidc_denied": [(timedelta(minutes=15), 100)],
+    # Öffentliche Formulare der Plugins (plugins/public_form.py): je Anschluss und je Formular
+    "form_ip": [(timedelta(hours=1), 10), (timedelta(days=1), 30)],
+    "form": [(timedelta(hours=1), 60), (timedelta(days=1), 200)],
 }
 PAGE_CSP = ("default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; "
             "form-action 'self'; frame-ancestors 'none'")

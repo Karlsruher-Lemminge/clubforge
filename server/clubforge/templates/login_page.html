@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
-<title>{{ texts.title }} – {{ club }}</title>
+<title>{% block title %}{{ texts.title }}{% endblock %} – {{ club }}</title>
 <style>
   :root { --bg: #f4f7fb; --card: #ffffff; --text: #021934; --muted: #4a5b73; --line: #dde5ef; --primary: {{ primary }}; }
   @media (prefers-color-scheme: dark) {
@@ -31,7 +31,7 @@
 <main>
 <div class="card" data-kind="{{ kind }}">
 <p class="club">{{ club }}</p>
-<h1>{{ texts.title }}</h1>
+<h1>{% block heading %}{{ texts.title }}{% endblock %}</h1>
 {% block content %}
 <p>{{ texts.body }}</p>
 {% if kind in ('confirm', 'confirm_app') %}

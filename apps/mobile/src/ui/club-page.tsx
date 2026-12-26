@@ -1,29 +1,37 @@
 /**
  * „Verein“ (Entwurf Startseite § 3): am Handy und Tablet der Weg zu Gruppen, Mitgliedern, Neuigkeiten, Apps, Vereinsseiten
- * und Verwaltung. Die eigenen Gruppen stehen vorn. Am Desktop listet die
+ * und Verwaltung. Oben Mitglieder und Neuigkeiten als Kacheln, dann
+ * die eigenen Gruppen mit ihrem nächsten Termin. Am Desktop listet die
  * Seitenleiste dieselben Ziele; die Seite bleibt dort über ihre Adresse erreichbar.
  */
-import { CLUB_BLOCKS, type ClubBlock, fmtTerms, layoutBlocks } from '@clubforge/core';
+import { addDays, CLUB_BLOCKS, type ClubBlock, dateLocale, fmtDay, fmtTerms, fmtTime, layoutBlocks, localDate } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useGroupTone } from '../group-tones';
 import { useAllTerms, useModules } from '../club-config';
 import { useTerms } from '../clubs/branding';
-import { useIsClubAdmin, useMyRudel } from '../data';
+import { useClubCounts, useIsClubAdmin, useMyRudel, useNowIso, useRudelNext } from '../data';
+import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { ClubLinks } from './club-links';
-import { ExtCards, ExtMenu, useHasApps } from './extensions';
-import { Contact, Newspaper, Settings, Users } from './icons';
-import { Avatar, Button, Group, ListRow, Screen, ScreenHeader, Section } from './kit';
+import { ExtCards, ExtMenu, HomeBlocks, useHasApps } from './extensions';
+import { FS } from './fonts';
+import { Contact, type IconType, Newspaper, Settings, Users } from './icons';
+import { Avatar, Button, Group, ListRow, Screen, ScreenHeader, Section, Text } from './kit';
 import { useWidthClass } from './layout';
+import { CARD_RADIUS, focusRing, useTheme } from './theme';
 
-/** Bereiche, die nur aus einer Zeile bestehen. */
+/** Bereiche, die nur aus einer Zeile bestehen; benachbarte teilen sich eine Fläche. */
 const ROWS: ClubBlock[] = ['members', 'news', 'admin'];
+/** Davon Kacheln nebeneinander, außer in „Minimalistisch“ */
+const TILES: ClubBlock[] = ['members', 'news'];
 
 export function ClubPage() {
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
+  const calm = useCalm();
+  const counts = useClubCounts();
   const g = useTerms();
   const terms = useAllTerms();
   const modules = useModules();
@@ -34,19 +42,26 @@ export function ClubPage() {
   // Am Desktop trägt die Seitenleiste die Kennungen `nav-*`
   const side = useWidthClass() === 'desktop';
   const nav = (id: string) => (side ? undefined : id);
+  const Entry = calm ? ListRow : Tile;
+  const news = counts?.unread_news
+    ? tr('home.club.unread', { count: counts.unread_news })
+    : counts?.last_news
+      ? tr('home.club.lastNews', { day: fmtDay(counts.last_news, dateLocale(locale)) })
+      : tr('home.club.noNews');
   const blocks: Record<ClubBlock, ReactNode> = {
     groups: <MyGroups navId={nav('nav-rudel')} />,
     members: modules.directory ? (
-      <ListRow testID={nav('nav-verzeichnis')} icon={Contact} title={terms.member.other} subtitle={tr('home.club.members', { members: terms.member.other })} onPress={() => router.navigate('/verzeichnis')} />
+      <Entry testID={nav('nav-verzeichnis')} icon={Contact} title={terms.member.other} subtitle={counts ? tr('home.club.people', { count: counts.members }) : ' '} onPress={() => router.navigate('/verzeichnis')} />
     ) : null,
     news: modules.news ? (
-      <ListRow testID="club-news" icon={Newspaper} title={tr('home.club.news')} subtitle={tr('home.club.newsHint')} onPress={() => router.navigate('/neuigkeiten')} />
+      <Entry testID="club-news" icon={Newspaper} title={tr('home.club.news')} subtitle={counts ? news : ' '} onPress={() => router.navigate('/neuigkeiten')} />
     ) : null,
     apps:
       modules.integrations && apps ? (
         <Section testID="club-apps" title={tr('home.apps.title')}>
           <ExtMenu />
           <ExtCards />
+          <HomeBlocks />
         </Section>
       ) : null,
     pages: <ClubLinks variant="profile" />,
@@ -54,11 +69,11 @@ export function ClubPage() {
       <ListRow testID="club-admin" icon={Settings} title={tr('nav.admin')} subtitle={fmtTerms(tr('profile.adminHint'), g, terms)} onPress={() => router.navigate('/admin' as never)} />
     ) : null,
   };
-  // Benachbarte einzelne Zeilen teilen sich eine Fläche
+  const tile = (id: ClubBlock) => !calm && TILES.includes(id);
   const sections: ClubBlock[][] = [];
   for (const id of layoutBlocks(CLUB_BLOCKS).filter((x) => blocks[x])) {
     const last = sections[sections.length - 1];
-    if (last && ROWS.includes(id) && ROWS.includes(last[0])) last.push(id);
+    if (last && ROWS.includes(id) && ROWS.includes(last[0]) && tile(id) === tile(last[0])) last.push(id);
     else sections.push([id]);
   }
   return (
@@ -67,7 +82,9 @@ export function ClubPage() {
       <View style={{ gap: 20, maxWidth: 720, width: '100%' }}>
         {loading ? null : sections.map((ids) => (
           <Fragment key={ids[0]}>
-            {ROWS.includes(ids[0]) ? <Group>{ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}</Group> : blocks[ids[0]]}
+            {tile(ids[0]) ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}</View>
+            ) : ROWS.includes(ids[0]) ? <Group>{ids.map((id) => <Fragment key={id}>{blocks[id]}</Fragment>)}</Group> : blocks[ids[0]]}
           </Fragment>
         ))}
       </View>
@@ -75,11 +92,40 @@ export function ClubPage() {
   );
 }
 
+/** Kachel mit Symbol, Titel und Zahl; zwei stehen nebeneinander, mit großer Schrift untereinander. */
+function Tile({ icon: Icon, title, subtitle, onPress, testID }: { icon: IconType; title: string; subtitle: string; onPress: () => void; testID?: string }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={(s) => [
+        { flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0, padding: 14, gap: 10, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: t.dark ? 0 : 1, borderColor: t.divider },
+        (s as { focused?: boolean }).focused && focusRing(t),
+        s.pressed && { opacity: 0.8 },
+      ]}
+    >
+      <Icon size={22} color={t.text} strokeWidth={1.8} />
+      <View style={{ gap: 2 }}>
+        <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{title}</Text>
+        <Text style={{ fontSize: FS.sm, color: t.muted }}>{subtitle}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 /** Eigene Gruppen ohne ausgeblendete und archivierte, darunter der Weg zu allen. */
 function MyGroups({ navId }: { navId: string | undefined }) {
   const tone = useGroupTone();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
+  const loc = dateLocale(locale);
   const g = useTerms();
+  const next = useRudelNext();
+  // In den nächsten sechs Tagen sagt der Wochentag genug, danach das Datum
+  const near = addDays(localDate(useNowIso(60_000)), 6);
+  const when = (iso: string) =>
+    localDate(iso) <= near ? `${new Intl.DateTimeFormat(loc, { weekday: 'short', timeZone: 'Europe/Berlin' }).format(new Date(iso))}, ${fmtTime(iso, loc)}` : fmtDay(iso, loc);
   const M = useAllTerms().member;
   const mine = useMyRudel();
   const rows = mine.data.filter((r) => !r.hidden && !r.archived_at);
@@ -96,7 +142,7 @@ function MyGroups({ navId }: { navId: string | undefined }) {
             testID={`club-rudel-${r.id}`}
             leading={<Avatar name={r.name} color={tone(r.id, r.color)} size={36} />}
             title={r.name}
-            subtitle={`${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
+            subtitle={next.has(r.id) ? tr('home.club.next', { when: when(next.get(r.id)!) }) : `${r.member_count} ${r.member_count === 1 ? M.one : M.other}`}
             onPress={() => router.push(`/rudel/${r.id}`)}
           />
         ))}

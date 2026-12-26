@@ -3,6 +3,9 @@
 deploy/.env
 # Schlüssel des Push-Gateways für Apple und Google (docs/betrieb/push-gateway.md)
 deploy/pushgw-secrets/
+# Dienste von Plugins auf diesem Server (deploy/plugin.sh), mit ihren Zugängen
+deploy/plugins/
+deploy/compose.plugins.yaml
 *.pem
 *.key
 

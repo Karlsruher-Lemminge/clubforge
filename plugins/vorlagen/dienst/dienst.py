@@ -5,7 +5,8 @@
     python3 dienst.py start     dauerhaft laufen, auf 127.0.0.1:8080 (anderer Port: PORT=…)
 
 Zugang aus der Umgebung: CLUBFORGE_URL, CLUBFORGE_TOKEN, für `start` auch CLUBFORGE_SECRET. Die Merkzettel stehen in
-merkzettel.db (anderer Ort: DATENBANK=…). Vor den Dienst gehört ein Webserver, der https spricht."""
+merkzettel.db (anderer Ort: DATENBANK=…). Vor den Dienst gehört ein Webserver, der https spricht; als Container neben
+clubforge (Dockerfile) nicht."""
 
 import json
 import os
@@ -22,7 +23,8 @@ from urllib.parse import quote
 import clubforge_api as cf
 
 SLUG = "merkzettel"  # die `id` aus dem Manifest
-DATABASE = os.environ.get("DATENBANK", "merkzettel.db")
+DATABASE = os.environ.get("DATENBANK") or os.path.join(os.environ.get("DATA_DIR", ""), "merkzettel.db")
+PAGE = ("/zettel", "/api/zettel")  # als Container neben clubforge kommen die Aufrufe der Seite unter /api an
 MAX_BODY = 100_000
 # Sekunden. `occurred_at` ist der Beginn des Widerrufs, wirksam ist er einen Moment später. Ein Token von dazwischen hat
 # noch die alte Zustimmung, sein `iat` liegt aber schon danach
@@ -189,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         person = self.who()
-        if self.path != "/zettel":
+        if self.path not in PAGE:
             self.answer(404)
         elif person is None:
             self.answer(401)
@@ -198,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:  # noqa: N802
         raw, person = self.body(), self.who()
-        if self.path != "/zettel":
+        if self.path not in PAGE:
             return self.answer(404)
         if person is None:
             return self.answer(401)
@@ -220,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def server(port: int) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return ThreadingHTTPServer((os.environ.get("HOST", "127.0.0.1"), port), Handler)
 
 
 def main() -> None:

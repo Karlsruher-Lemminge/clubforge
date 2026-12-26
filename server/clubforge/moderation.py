@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import audit, authz, chats, conduct, default_rules
+from . import audit, authz, chats, club_config, conduct, default_rules
 from .auth import CurrentPrincipal, end_login_tickets
 from .config import settings
 from .db import engine, tx
@@ -96,9 +96,10 @@ class MessageTarget:
         m = conn.execute(
             text("""SELECT x.id, x.author_id, x.body, x.created_at, x.edited_at, x.deleted_at, x.system_type,
                            x.conversation_id, c.kind, c.rudel_id, c.aud_club, c.aud_rudel, c.subject,
-                           a.display_name AS author_name, (SELECT question FROM poll WHERE id = x.id) AS question
+                           coalesce(a.display_name, x.source_name) AS author_name,
+                           (SELECT question FROM poll WHERE id = x.id) AS question
                     FROM message x JOIN conversation c ON c.id = x.conversation_id
-                    JOIN member a ON a.id = x.author_id WHERE x.id = :t"""), {"t": target_id}).one_or_none()
+                    LEFT JOIN member a ON a.id = x.author_id WHERE x.id = :t"""), {"t": target_id}).one_or_none()
         if m is None:
             raise Problem(404, "not_found", "Nachricht nicht gefunden")  # RLS: nur sichtbare
         if m.deleted_at is not None:
@@ -124,8 +125,8 @@ class MessageTarget:
 
 class ProfileTarget:
     """Profile (AK1: Foto und freie Profiltexte). Gemeldet wird, was die meldende Person sieht (Projektionen für alle
-    Mitglieder und für gemeinsame Rudel, beide unter ihrer RLS); entfernt werden der freie Text „Über mich“ und das
-    Profilbild. Zuständig sind die Vereins-Admins."""
+    Mitglieder und für gemeinsame Rudel, beide unter ihrer RLS); entfernt werden „Über mich“, freie eigene
+    Felder des Vereins und das Profilbild. Zuständig sind die Vereins-Admins."""
 
     def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
         p = conn.execute(text("SELECT display_name, fields FROM sync_member_public WHERE id = :t"),
@@ -137,7 +138,19 @@ class ProfileTarget:
             about = conn.execute(text("""SELECT fields -> 'about' FROM sync_member_rudel_field
                                          WHERE member_id = :t AND fields -> 'about' IS NOT NULL LIMIT 1"""),
                                  {"t": target_id}).scalar()
-        return Resolved(target_id, "club", None, None, {"author_name": p.display_name, "about": about})
+        return Resolved(target_id, "club", None, None,
+                        {"author_name": p.display_name,
+                         "about": self._with_own(conn, target_id, p.fields or {}, about)})
+
+    def _with_own(self, conn: Connection, member: UUID, public: dict, about: str | None) -> str | None:
+        """Freie eigene Felder des Vereins stehen mit ihrem Namen unter „Über mich“: So zeigt sie auch eine ältere
+        App."""
+        shared = conn.execute(text("SELECT fields FROM sync_member_rudel_field WHERE member_id = :t LIMIT 1"),
+                              {"t": member}).scalar() or {}
+        seen = {**shared, **public}
+        own = [f"{f['label']}: {seen[k]}" for k, f in club_config.own_fields(club_config.load(conn)).items()
+               if f["kind"] == "text" and k in seen]
+        return "\n".join([*([about] if about else []), *own]) or None
 
     def remove(self, conn: Connection, report: UUID) -> bool:
         return bool(conn.execute(text("SELECT cf_moderate_profile(:r)"), {"r": report}).scalar_one())
@@ -550,17 +563,17 @@ def queue(p: CurrentPrincipal, status: Literal["pending", "open", "escalated", "
 
 def _context(conn: Connection, conversation_id: UUID, at: datetime, mid: UUID) -> list[dict]:
     """Je 5 Nachrichten davor und danach (AK5), nur soweit die prüfende Person die Unterhaltung ohnehin sieht (RLS)."""
-    sql = """SELECT x.id, x.author_id, m.display_name AS author_name,
+    sql = """SELECT x.id, x.author_id, coalesce(m.display_name, x.source_name) AS author_name,
                     CASE WHEN x.deleted_at IS NULL THEN x.body ELSE '' END AS body, x.created_at, x.deleted_at
-             FROM message x JOIN member m ON m.id = x.author_id
+             FROM message x LEFT JOIN member m ON m.id = x.author_id
              WHERE x.conversation_id = :c AND x.id <> :m AND (x.expires_at IS NULL OR x.expires_at > now())
                AND (x.created_at, x.id) {op} (CAST(:at AS timestamptz), CAST(:m AS uuid))
              ORDER BY x.created_at {dir}, x.id {dir} LIMIT :n"""
     p = {"c": conversation_id, "m": mid, "at": at, "n": CONTEXT}
     before = conn.execute(text(sql.format(op="<", dir="DESC")), p).mappings().all()
     after = conn.execute(text(sql.format(op=">", dir="ASC")), p).mappings().all()
-    return [{"id": str(r["id"]), "author_id": str(r["author_id"]), "author_name": r["author_name"], "body": r["body"],
-             "created_at": chats._iso(r["created_at"]), "deleted": r["deleted_at"] is not None}
+    return [{"id": str(r["id"]), "author_id": r["author_id"] and str(r["author_id"]), "author_name": r["author_name"],
+             "body": r["body"], "created_at": chats._iso(r["created_at"]), "deleted": r["deleted_at"] is not None}
             for r in [*reversed(before), *after]]
 
 

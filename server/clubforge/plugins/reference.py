@@ -9,12 +9,26 @@ from pathlib import Path
 
 from .. import integrations, notify_recipients, webhooks
 from ..terms import Group, fmt
-from . import admin, anonymous, bridge, manifest, notices, package, record_schema, records, scopes, tokens
+from . import (
+    admin,
+    anonymous,
+    bridge,
+    chat,
+    files,
+    manifest,
+    notices,
+    package,
+    record_schema,
+    records,
+    scopes,
+    stats,
+    tokens,
+)
 
 # Im Manifest erlaubt, aber ohne Endpunkt dahinter. `test_plugin_reference.py` schlägt an, sobald eines geprüft wird
 UNWIRED_SCOPES = frozenset({
-    "news:write", "chat:write", "chat:mentions",
-    "stats:read", "stats:pseudonymous", *(f"act:{c}" for c in scopes.ACT_COMMANDS)})
+    "news:write",
+    *(f"act:{c}" for c in scopes.ACT_COMMANDS)})
 
 # Felder in `data` eines Webhooks an ein Plugin
 WEBHOOK_DATA = {
@@ -28,6 +42,7 @@ WEBHOOK_DATA = {
     **dict.fromkeys(("ExtensionSubmitted", "ExtensionDeleted"), ("record_id", "collection", "person")),
     **dict.fromkeys(("MemberDeactivated", "MemberAnonymized"), ("person",)),
     "ConsentRevoked": ("person", "kind", "scope"),
+    "BotMentioned": ("message_id", "conversation_id", "rudel_id", "person"),
     "PluginSettingsChanged": ("slug",),
     "PluginScheduled": ("slug", "schedule", "due_at"),
     "PluginUninstalled": ("slug",),
@@ -38,16 +53,20 @@ GROUP = Group("Gruppe", "Gruppen", "f")  # nicht der Begriff der Instanz, auf de
 # Wer die Antwort bekommt → wo die Fehler entstehen
 _SURFACES = {
     "seite": ("bridge.py", "records.py", "session.py", "registry.py", "consent.py", "tokens.py", "notices.py",
-              "../conduct.py"),
-    "dienst": ("../integrations.py", "../service_events.py", "records.py", "registry.py", "notices.py"),
+              "stats.py", "files.py", "../files.py", "../conduct.py"),
+    "dienst": ("../integrations.py", "../service_events.py", "records.py", "registry.py", "notices.py",
+               "files.py", "chat.py"),
     "verwaltung": ("admin.py",),
 }
+# Aus `../files.py` nur, was beim Hochladen und Lesen einer Plugin-Datei vorkommt
+_UPLOAD = {"_need_s3", "process", "_image_variants", "_open_image", "_read_body", "_process_limited", "receive",
+           "store"}
 # `records.py` und `registry.py` bedienen Seiten, App und Dienst; das hier bekommt ein Dienst nie, weil niemand handelt
 _NOT_SERVICE = {"plugin_forbidden", "consent_required", "identity_none", "no_subject", "online_only", "blocked_word",
-                "record_key_used", "notice_not_found", "invalid_target"}
+                "record_key_used", "notice_not_found", "invalid_target", "no_files", "unsupported_type", "too_large"}
 # Diese gehören zur App, zum Übergang aus der App und zur öffentlichen Seite; über die Brücke kommen sie nicht vor
 _NOT_PAGE = {"access_required", "app_required", "invalid_session", "invalid_scope", "online_only", "invalid_role"}
-_ONLY_PERSON = ("Eine Plugin-Seite", "Über Seiten", "Deine Einträge", "Du hast", "Das darfst")
+_ONLY_PERSON = ("Eine Plugin-Seite", "Über Seiten", "Deine Einträge", "Du hast", "Das darfst", "Der Platz für Dateien")
 
 
 def _text(node: ast.expr) -> str | None:
@@ -64,10 +83,12 @@ def _text(node: ast.expr) -> str | None:
     return None
 
 
-def _raised(path: Path) -> list[tuple[int, int, str, str]]:
-    """(Zeile, Status, Code, Text) jeder Stelle, die ein `Problem` baut"""
+def _raised(path: Path, only: set[str] | None = None) -> list[tuple[int, int, str, str]]:
+    """(Zeile, Status, Code, Text) jeder Stelle, die ein `Problem` baut; `only`: nur in diesen Funktionen"""
     out = []
-    for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    roots = [tree] if only is None else [f for f in tree.body if getattr(f, "name", None) in only]
+    for n in (n for r in roots for n in ast.walk(r)):
         if not isinstance(n, ast.Call) or len(n.args) < 2 or not isinstance(n.args[0], ast.Constant):
             continue
         name = getattr(n.func, "id", None) or getattr(n.func, "attr", None)
@@ -87,10 +108,12 @@ def errors() -> dict[str, list[dict]]:
     cut = next(i for i, line in enumerate((_HERE / "../integrations.py").read_text(encoding="utf-8").splitlines(), 1)
                if line.startswith("class ExtAction"))
     out = {}
-    for surface, files in _SURFACES.items():
+    for surface, sources in _SURFACES.items():
         found: dict[tuple[int, str], list[str]] = {}
-        for f in files:
-            for line, status, code, text in _raised(_HERE / f):
+        for f in sources:
+            for line, status, code, text in _raised(_HERE / f, _UPLOAD if f == "../files.py" else None):
+                if f == "../files.py" and text.startswith("Als Profilbild"):
+                    continue
                 if surface == "seite" and (code in _NOT_PAGE or text.startswith("Eine Plugin-Seite")):
                     continue
                 if surface == "dienst" and (code in _NOT_SERVICE or text.startswith(_ONLY_PERSON)
@@ -145,6 +168,11 @@ def limits() -> dict[str, list[list[str]]]:
             ["Daten je Person", _mb(r.MAX_BYTES // r.PERSON_SHARE)],
             ["Alle Seiten ohne Zustimmung zusammen",
              f"{_n(r.MAX_ROWS // r.PAGES_SHARE)} Datensätze, {_mb(r.MAX_BYTES // r.PAGES_SHARE)}"]],
+        "Dateien an Datensätzen": [
+            ["Eine Datei", "20 MB, Bilder 10 MB; das Manifest kann weniger verlangen (`max_mb`)"],
+            ["Dateien je Datensatz", str(r.MAX_FILES)], ["Dateien je Plugin", f"{files.MAX_BYTES // 1_000_000_000} GB"],
+            ["Dateien je Person in einem Plugin", _mb(files.MAX_BYTES // files.PERSON_SHARE)],
+            ["Hochgeladen, aber noch an keinem Datensatz", _span(files.KEEP.total_seconds())]],
         "Datensätze mit `sync: true` und Karten (`/ext`), gemeinsam": [
             ["Ein Datensatz", _kb(s.SYNC_BYTES)], ["Datensätze je Plugin", _n(i.NS_MAX_ROWS)],
             ["Daten je Plugin", _mb(i.NS_MAX_BYTES)], ["Datensätze an derselben Stelle", str(i.MAX_PER_OWNER)],
@@ -166,7 +194,10 @@ def limits() -> dict[str, list[list[str]]]:
             ["Benachrichtigungen an einzelne Personen", f"{n.PERSONS_PER_HOUR} Personen je Stunde, {n.MAX_PERSONS} je "
              "Anfrage"],
             ["Benachrichtigungen an eine Rolle", f"{n.ROLE_PER_HOUR} je Stunde und Rolle"],
+            ["Nachrichten in Kanälen", f"{chat.CHANNEL_PER_HOUR} je Kanal und Stunde, {chat.PLUGIN_PER_DAY} am Tag"],
             ["Zeitraum bei `GET /events`", "400 Tage"], ["Termine je Seite in der Brücke", str(bridge.EVENTS_LIMIT)],
+            ["Zeitraum bei `stats.series`", f"{stats.MAX_MONTHS} Monate"],
+            ["Antworten je Seite bei `stats.commitments`", _n(stats.PAGE)],
             ["Knopfdrücke je Person und Karte", f"{i.ACTION_PER_MINUTE} je Minute"]],
         "Benachrichtigungen von einer Seite": [
             ["Je Person, die die Seite benutzt", f"{n.PAGE_PER_HOUR} je Stunde, {n.PAGE_PER_DAY} am Tag"],
@@ -193,7 +224,8 @@ def _endpoints() -> list[dict]:
                         "summary": op["summary"],
                         "query": [{"name": q["name"], "required": q.get("required", False)}
                                   for q in op.get("parameters", []) if q["in"] == "query"]})
-    return out
+    # Die Reihenfolge der Routen hängt davon ab, welches Modul zuerst geladen wird
+    return sorted(out, key=lambda e: e["path"])
 
 
 def _ui() -> dict:

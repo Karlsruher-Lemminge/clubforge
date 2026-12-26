@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/assets/banner.webp" alt="clubforge: Eure App. Euer Server. Euer Verein." width="100%">
+  <img src="docs/assets/banner.webp" alt="clubforge: Die App für euren Verein, auf eurem Server. Dieselbe App in den Farben dreier Vereine" width="100%">
 </p>
 
 # clubforge
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.8.5-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.8.8-informational)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/Status-Pilotphase-orange)](#status)
 [![Docker Hub](https://img.shields.io/docker/v/clubforgeapp/clubforge?label=Docker%20Hub&logo=docker&logoColor=white)](https://hub.docker.com/r/clubforgeapp/clubforge)
 
@@ -25,7 +25,7 @@ available offline, in German and English. Each club runs its own server. It is i
 | **ein Plugin schreiben oder ein Programm anbinden** | [Plugins](docs/plugins/README.md), [Schnittstellen](docs/api/README.md), [Assistenten (MCP)](docs/mcp/README.md) |
 
 <p align="center">
-  <img src="docs/assets/screens.webp" alt="Die Web-App mit dem Kalender in der Wochenansicht, davor drei Handys: Startseite „Heute“, ein Termin mit Zusage und die Chats" width="100%">
+  <img src="docs/assets/screens.webp" alt="Die Web-App mit dem Kalender in der Wochenansicht, davor drei Handys: Startseite „Heute“, ein Termin mit Radstrecke und eine Umfrage im Chat" width="100%">
 </p>
 
 *Beispieldaten eines erfundenen Vereins.*
@@ -38,7 +38,7 @@ available offline, in German and English. Each club runs its own server. It is i
   [installieren](docs/betrieb/desktop-app.md), mit Offline-Start und Push.
 - Die Apps für iOS und Android sind noch nicht in den Stores. Die Desktop-App für macOS und Windows ist eine Vorschau.
 
-Aktuelle Version: **0.8.5**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md), die Regeln dazu in
+Aktuelle Version: **0.8.8**. Was sich ändert, steht im [CHANGELOG](CHANGELOG.md), die Regeln dazu in
 [docs/versionen.md](docs/versionen.md).
 
 ## Funktionen

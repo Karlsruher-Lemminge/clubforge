@@ -36,6 +36,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
 | lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
 | lesen, wer beim Termin war | ja, mit Dienst und nur mit Zustimmung | [`GET /attendance`](referenz/dienst.md#anwesenheit-lesen) |
+| Fotos und PDFs annehmen | ja | [Dateien](referenz/sammlungen.md#dateien) |
+| ein Formular für Leute ohne Konto | ja, mit Prüfung jeder Einsendung | [Öffentliche Formulare](referenz/oeffentlich.md) |
 | anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
 
 ## Noch nicht verfügbar
@@ -49,25 +51,21 @@ Was davon in welcher App ankommt:
 | Karten und Menüeinträge des Dienstes (`PUT /ext`: `ui.card`, `ui.section`, `ui.menu`) | ja | ja | ja | ja |
 | Seite `kind: app` | ja | ja | ja, Knopf zum Browser | ja, Knopf zum Browser |
 | Seite `kind: link` | ja | ja, als Knopf | ja, als Knopf | ja, als Knopf |
-| Seite `kind: blocks` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
+| Seite `kind: blocks` | ja | ja | ja | ja |
 | Seite `kind: external_app` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
 | `slots`: `nav.sidebar`, `nav.more`, `admin.page` | ja | ja | ja | ja |
-| `slots`: `home.card`, `event.section` mit fester Karte (`ui.card`, `ui.section`) | ja | ja | ja | ja |
-| `slots`: `event.aside`, `event.form`, `group.section`, `profile.section` | ja | nein | nein | nein |
-| Blöcke `ui.form`, `ui.table` im Manifest | ja | nein | nein | nein |
+| `slots`: `home.card`, `event.section`, `event.aside`, `event.form`, `group.section`, `profile.section` | ja | ja | ja | ja |
+| Blöcke im Manifest: feste Karte, `ui.form`, `ui.table` | ja | ja | ja | ja |
 
-„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben auch die übrigen Stellen und `ui.form`:
-[`visible_to`](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken) sperrt Seiten, und ein Formular sagt, welche Felder
-[Personen](referenz/sammlungen.md#schema) nennen.
+„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Formulare und
+Tabellen aus dem Manifest gibt es ab clubforge 0.8.7: [Rezept ohne Programmieren](rezepte/formular-ohne-code.md).
 
 - **Seiten direkt in den Apps für iOS, Android und Desktop:** Dort öffnet ein Knopf die Seite im [Browser des Geräts](#am-handy).
-- **Einträge in Gruppen, im Profil, neben dem Termin und im Terminformular** (`group.section`, `profile.section`, `event.aside`, `event.form`).
-- **Formulare und Tabellen aus dem Manifest** (`ui.form`, `ui.table`) und Seiten mit `kind: blocks` oder
-  `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
-- **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
-- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich).
-- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat, Statistik.
-- **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
+- **Seiten mit `kind: external_app`.**
+- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
+  [öffentlichen Formularen](referenz/oeffentlich.md).
+- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat.
+- **Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:
 
@@ -75,10 +73,6 @@ Rechte ohne Funktion:
 | Recht | Vorgesehen für |
 | --- | --- |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
-| `chat:write` | In Kanälen schreiben |
-| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
-| `stats:read` | Zusammengefasste Statistik lesen |
-| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |
@@ -94,8 +88,6 @@ Methoden der Brücke, die mit `unavailable` antworten:
 <!-- erzeugt: methoden-ohne-funktion -->
 | Methode | Recht |
 | --- | --- |
-| `stats.series` | `stats:read` |
-| `stats.commitments` | `stats:pseudonymous` |
 | `act.run` | `act:<command>` |
 <!-- Ende erzeugt -->
 
@@ -104,7 +96,6 @@ Webhooks, die nie kommen:
 <!-- erzeugt: webhooks-ohne-funktion -->
 | Ereignis | Vorgesehen für |
 | --- | --- |
-| `BotMentioned` | Plugin im Chat erwähnt |
 <!-- Ende erzeugt -->
 
 ## Bauarten

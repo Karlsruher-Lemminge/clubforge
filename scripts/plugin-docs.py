@@ -41,7 +41,7 @@ MANIFEST = {
     "Manifest.slots": "Wo Seiten und feste Karten in der App erscheinen: "
     "[Stellen und Blöcke](stellen-und-bloecke.md)",
     "Manifest.notices": "Benachrichtigungen, die eine Seite mit [`notify.send`](bruecke.md#notifysend) auslösen darf",
-    "Manifest.stats": "Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar",
+    "Manifest.stats": "Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt",
     "Manifest.connect_hosts": "Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden",
     "Manifest.service": "Eigener Dienst: [Dienst](dienst.md)",
     "Manifest.webhooks": "Ereignisse, die der Dienst bekommt: [Webhooks](webhooks.md)",
@@ -63,6 +63,8 @@ MANIFEST = {
     "Collection.owner": "Woran jeder Datensatz hängt",
     "Collection.read": "Wer liest",
     "Collection.write": "Wer anlegt, ändert und löscht",
+    "Files.max_mb": "Größte Datei in MB; Bilder höchstens 10",
+    "Files.types": "Was die Sammlung annimmt, erkannt am Inhalt der Datei",
     "Limit.id": "Name der Regel; die Seite bekommt ihn mit `limit_reached`",
     "Limit.within": "`owner`: je Besitzer, etwa je Termin. `collection`: über die ganze Sammlung",
     "Limit.by": "Je gleichem Wert dieser Pflichtfelder wird für sich gezählt",
@@ -83,6 +85,14 @@ MANIFEST = {
     "collection": "Sammlung aus `collections`",
     "FormBlock.fields": "Felder in der Reihenfolge der Anzeige",
     "FormBlock.submit": "Beschriftung des Knopfs",
+    "PublicForm.id": "Name des Formulars, steht im Link",
+    "PublicForm.collection": "Sammlung aus `collections` mit `owner: \"club\"`",
+    "PublicForm.fields": "Felder in der Reihenfolge der Anzeige, ohne `kind: member` und ohne Dateien",
+    "PublicForm.submit": "Beschriftung des Knopfs",
+    "PublicForm.done": "Text nach dem Absenden",
+    "PublicForm.review": "Rollen, die Einsendungen prüfen; jede steht auch unter `write` der Sammlung",
+    "PublicForm.keep_days": "Tage, nach denen eine ungeprüfte Einsendung verfällt",
+    "Manifest.public_forms": "Formulare für Leute ohne Konto: [Öffentliche Formulare](oeffentlich.md)",
     "TableBlock.columns": "Spalten",
     "field": "Feld der Sammlung auf oberster Ebene",
     "label": "Beschriftung",
@@ -102,7 +112,7 @@ MANIFEST = {
     "Slot.icon": "Symbol am Menüeintrag, siehe [Symbole](stellen-und-bloecke.md#symbole); andere Namen zeigen das allgemeine",
     "Slot.visible_to": "Nur für diese Rollen zeigen",
     "Stats.visible_to": "Rollen, die Statistik im Web-Paket sehen",
-    "Service.mode": f"`external`: eigener Server. `proxied`: {NO}",
+    "Service.mode": "`external`: eigener Server. `proxied`: [Container neben clubforge](../betrieb.md#dienst-neben-clubforge)",
     "Service.url": "Vorschlag für die Adresse; der Admin darf eine andere eintragen",
 }
 
@@ -139,6 +149,21 @@ BRIDGE = {
     "version": "Zählt bei jeder Änderung hoch",
     "created_at": "Angelegt",
     "updated_at": "Zuletzt geändert",
+    "files": "Dateien, die der Datensatz nennt; nur bei Sammlungen mit `files`",
+    "files.id": "Steht so im Feld mit `format: file`",
+    "files.name": "Name beim Hochladen",
+    "kind": "`image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere",
+    "mime": "Typ nach dem Bereinigen; Bilder immer `image/webp`",
+    "size": "Bytes nach dem Bereinigen",
+    "width": "Breite in Pixeln, nur bei Bildern",
+    "height": "Höhe in Pixeln, nur bei Bildern",
+    "files.upload:name": "Name der Datei, wie ihn andere sehen",
+    "files.upload:data": "Inhalt",
+    "files.read:record": "Datensatz, der die Datei nennt",
+    "files.read:id": "`id` der Datei",
+    "files.read:variant": "`preview`: kleine Fassung, nur bei Bildern. Vorgabe `full`",
+    "files.read=data": "Inhalt",
+    "files.read=mime": "Typ, für `new Blob([data], { type: mime })`",
     "records.get:id": "Datensatz",
     "records.delete:id": "Datensatz",
     "records.put:id": "Vorhandener Datensatz; ohne `id` entsteht ein neuer",
@@ -151,6 +176,39 @@ BRIDGE = {
     "events.list:club": "`true`: auch Termine von Gruppen, in denen die Person nicht ist; braucht `events:read:club`",
     "events.list:responsibles": "`true`: auch die Verantwortlichen; braucht `members:read` und die Zustimmung der Person",
     "responsibles": "Verantwortliche des Termins oder seiner Serie, nur auf Wunsch",
+    "stats.series:period": "Länge der Zeiträume",
+    "stats.series:from": "Erster Zeitraum: `2026-10`, `2026-Q4` oder `2026`, passend zu `period`",
+    "stats.series:to": "Letzter Zeitraum, eingeschlossen; muss vorbei sein",
+    "stats.series:rudel_id": "Nur Serien dieser nicht privaten Gruppe",
+    "stats.series=members": "Heutige Zahl der Mitglieder im Verein oder in `rudel_id`",
+    "stats.series=attendance": "Der Verein hakt Anwesenheit ab (Modul „Anwesenheit“)",
+    "stats.series=rows": "Eine Zeile je Serie und Zeitraum",
+    "stats.series=totals": "Alle Serien eines Zeitraums zusammen",
+    "rows.occurrences": "Termine, die stattfanden",
+    "totals.occurrences": "Termine, die stattfanden",
+    "rows.cancelled": "Abgesagte Termine",
+    "totals.cancelled": "Abgesagte Termine",
+    "rows.period": "Zeitraum, in der Form von `from`",
+    "totals.period": "Zeitraum, in der Form von `from`",
+    "omitted": "Termine, deren Zahlen wegen der Fünf-Personen-Grenze fehlen",
+    "people": "Verschiedene Personen mit Zusage, auf Fünfer abgerundet",
+    "declined_late": "Zusagen, die in den letzten 24 Stunden vor Beginn zurückgenommen wurden",
+    "attended": "Als anwesend abgehakt",
+    "occupancy": "Zusagen je Platz in Prozent, nur über Termine mit Platzgrenze, ohne Gäste",
+    "decline_rate": "Absagen an allen Zu- und Absagen, in Prozent",
+    "attendance_rate": "Anwesende an allen abgehakten, in Prozent",
+    "lead_going": "Median der ganzen Tage zwischen Zusage und Beginn",
+    "lead_declined": "Median der ganzen Tage zwischen Absage und Beginn",
+    "stats.commitments:from": "Beginn der Termine, eingeschlossen",
+    "stats.commitments:to": "Beginn der Termine, ausgeschlossen; höchstens 400 Tage nach `from`",
+    "stats.commitments=rows": "Älteste Antwort zuerst",
+    "rows.person": "Kennung nur für die Statistik, nie die aus dem Token",
+    "occurrence_id": "Einzeltermin",
+    "status": "Neuer Stand; `removed`: Antwort entfernt, etwa beim Austritt",
+    "previous": "Stand davor; `null` bei der ersten Antwort",
+    "at": "Zeitpunkt der Antwort",
+    "restricted": "Termine im Zeitraum, die fehlen, weil nur Verantwortliche ihre Teilnehmerliste sehen",
+    "rows.name": "Vorgesehen; fehlt heute immer",
     "notify.send:notice": "`id` einer Vorlage aus `notices`",
     "notify.send:target": "Landet als `?ziel=` in der Adresse der Seite; nur, wenn die Vorlage `page` hat",
     "occurrences": "Einzeltermine nach Beginn, höchstens 500 je Antwort",
@@ -175,7 +233,7 @@ BRIDGE = {
     "name": "Name",
     "ui.toast:text": "Text in einer Zeile",
     "ui.toast:kind": "Art; Vorgabe `info`",
-    "height": "Höhe in Pixeln",
+    "ui.resize:height": "Höhe in Pixeln",
     "path": "Pfad in der App, etwa `/kalender`; nicht unter `/plugins` und `/api`",
     "url": "Vollständige Adresse mit `https`",
 }
@@ -235,6 +293,7 @@ AT = {
     "FormField": BLOCKS + "formfield",
     "Column": BLOCKS + "column",
     "CardLink": BLOCKS + "cardlink",
+    "Files": "sammlungen.md#dateien",
     "Limit": "sammlungen.md#grenzen",
     "LimitSetting": "sammlungen.md#einstellung-als-grenze",
     "LimitRecord": "sammlungen.md#zahl-aus-einem-datensatz",
@@ -255,6 +314,8 @@ PATTERNS = {  # Anfang des Musters → wie es heißt
 
 def kind(s: dict, defs: dict) -> str:
     """Typ und Grenzen in Worten"""
+    if s.get("type") == "binary":
+        return f"`ArrayBuffer`, höchstens {s['maxBytes'] >> 20} MB"
     if "$ref" in s:
         name = s["$ref"].rsplit("/", 1)[1]
         if name in ("Text", "LongText", "Name"):
@@ -334,7 +395,7 @@ class Blocks:
             else:
                 key = f"{model}.{f}"
                 text = MANIFEST.get(key) or p.get("description") or note(MANIFEST, key, f)
-            must = "ja" if f in s["required"] else "nein"
+            must = "ja" if f in s.get("required", []) else "nein"
             if must == "nein" and p.get("default") not in (None, [], {}):
                 must = f"nein, sonst `{json.dumps(p['default'])}`"
             rows.append([f"`{f}`", must, self._kind(p), text])

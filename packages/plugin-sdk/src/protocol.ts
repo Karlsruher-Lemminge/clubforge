@@ -73,6 +73,16 @@ const owner = s.object({ type: ownerType }, { id: uuid });
 /** Eine Kennung bekommt ein Plugin nur von Personen mit gültiger Zustimmung `identity`; für alle anderen steht `null` da,
  * auch nach einem Widerruf: in `owner.id` (bei `member`), in `author`, in den Personenfeldern von `data` und in `person`. */
 const recordOwner = s.object({ type: ownerType }, { id: s.nullable(uuid) });
+/** Datei an einem Datensatz. Bilder kommen neu kodiert als WebP zurück, ohne Aufnahmeort */
+const file = s.object({
+  id: uuid,
+  name: s.string(200),
+  kind: s.oneOf(['image', 'file']),
+  mime: s.string(100),
+  size: s.integer(0, 1_000_000_000),
+  width: s.nullable(s.integer(0, 100_000)),
+  height: s.nullable(s.integer(0, 100_000)),
+});
 const record = s.object({
   id: uuid,
   collection: slug,
@@ -85,6 +95,9 @@ const record = s.object({
   version: s.integer(1, 2_147_483_647),
   created_at: iso,
   updated_at: iso,
+}, {
+  /** Dateien aus den Feldern mit `format: file`; fehlt bei Sammlungen ohne solche Felder */
+  files: s.array(file, 20),
 });
 const someone = s.object({ person: s.nullable(uuid), display_name: s.string(200) });
 const occurrence = s.object({
@@ -200,13 +213,19 @@ export interface Method<P, R> {
   anonymous: boolean;
   /** Öffnet einen Dialog der App: höchstens einer zugleich, der Client wartet ohne Frist */
   interactive: boolean;
+  /** Überträgt Dateien: Der Client wartet `SLOW_MS` statt der üblichen Frist */
+  slow: boolean;
 }
-const method = <P, R>(params: Schema<P>, result: Schema<R>, opts: Partial<Pick<Method<P, R>, 'scope' | 'anonymous' | 'interactive'>> = {}): Method<P, R> => ({
+/** Größte Datei; Bilder nimmt der Server nur bis 10 MB */
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+export const SLOW_MS = 300_000;
+const method = <P, R>(params: Schema<P>, result: Schema<R>, opts: Partial<Pick<Method<P, R>, 'scope' | 'anonymous' | 'interactive' | 'slow'>> = {}): Method<P, R> => ({
   params,
   result,
   scope: null,
   anonymous: false,
   interactive: false,
+  slow: false,
   ...opts,
 });
 
@@ -242,6 +261,21 @@ export const METHODS = {
   // `rejected` mit `limit_reached`: Eine Grenze der Sammlung (`limits`) ist erreicht, `details.limit` nennt ihre `id`
   'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, key: s.string(64, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }), version: s.integer(1, 2_147_483_647) }), record),
   'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
+  // Datei hochladen, nur mit Zustimmung (`consent_required`: vorher `identity.token`). Danach die `id` in ein Feld mit
+  // `format: file` schreiben und den Datensatz binnen 24 Stunden speichern, sonst ist sie weg. Sie hängt an genau einem
+  // Datensatz, und nur wer sie hochgeladen hat, hängt sie an. `rejected` nennt in `details.problem` etwa `too_large`,
+  // `unsupported_type` oder `upload_quota`; `unavailable`: Der Verein hat keinen Dateispeicher
+  'files.upload': method(
+    s.object({ collection: slug, name: s.string(200, { min: 1, pattern: `^[^${HIDDEN}]*$` }), data: s.binary(MAX_FILE_BYTES) }),
+    file,
+    { slow: true },
+  ),
+  // Wer den Datensatz lesen darf, darf auch seine Dateien. `preview`: kleine Fassung eines Bildes, sonst `not_found`
+  'files.read': method(
+    s.object({ collection: slug, record: uuid, id: uuid }, { variant: s.oneOf(['full', 'preview']) }),
+    s.object({ data: s.binary(MAX_FILE_BYTES), mime: s.string(100) }),
+    { slow: true },
+  ),
   // Mit `responsibles: true` auch die Verantwortlichen, dann wie `members.search`: Recht `members:read` und Zustimmung der
   // fragenden Person
   // Mit `club: true` auch Termine nicht privater Gruppen, in denen die Person nicht ist: Recht `events:read:club`; `rejected`
@@ -297,6 +331,7 @@ export type Params<M extends MethodName> = Infer<(typeof METHODS)[M]['params']>;
 export type Result<M extends MethodName> = Infer<(typeof METHODS)[M]['result']>;
 export type Context = Infer<typeof context>;
 export type PluginRecord = Infer<typeof record>;
+export type PluginFile = Infer<typeof file>;
 
 /** Ereignisse vom Host, ohne Antwort */
 export const EVENTS = { 'context.changed': context };

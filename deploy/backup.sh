@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verschlüsseltes Backup: Datenbank clubforge (mit Zitadel auch dessen Datenbank), Schlüsselverzeichnis der API (EdDSA,
-# VAPID), mit Zitadel dessen Bootstrap-Daten, .env und Zusatz-Sites. Alles wird beim Schreiben mit age für den öffentlichen Schlüssel aus
+# VAPID), mit Zitadel dessen Bootstrap-Daten, .env, Zusatz-Sites und die Dienste von Plugins samt Daten. Alles wird beim Schreiben mit age für den öffentlichen Schlüssel aus
 # BACKUP_AGE_RECIPIENT verschlüsselt; es liegen nie Klartextdateien auf der Platte. Der geheime Schlüssel gehört nicht auf
 # diesen Server. Optional Kopie in S3-kompatiblen Speicher (rclone), Aufräumen nach BACKUP_KEEP_DAYS (Standard 30).
 # Danach verdichtet es den Sync-Speicher (powersync-compact.sh); scheitert das, bleibt das Backup gültig.
@@ -52,6 +52,13 @@ for vol in $vols; do
 done
 extra=()
 for f in "$DEPLOY_DIR"/caddy/extra/*.caddy; do [ -e "$f" ] && extra+=("caddy/extra/$(basename "$f")"); done
+# Dienste von Plugins (deploy/plugin.sh): Einrichtung samt Zugang und je ein Volume mit ihren Daten
+for f in compose.plugins.yaml plugins; do [ ! -e "$DEPLOY_DIR/$f" ] || extra+=("$f"); done
+for f in "$DEPLOY_DIR"/plugins/*/compose.env; do
+	[ -e "$f" ] || continue
+	p="$(basename "$(dirname "$f")")"
+	docker run --rm --network none -v "$proj-plugin-${p}_daten:/v:ro" "$TOOLS_IMAGE" tar -C /v -cf - . | age -r "$recipient" -o "$dir/plugin-$p.tar.age"
+done
 (cd "$DEPLOY_DIR" && tar -cf - .env branding "${extra[@]}") | age -r "$recipient" -o "$dir/config.tar.age"
 
 {

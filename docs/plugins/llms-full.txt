@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 300.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 350.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -46,6 +46,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
 | lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
 | lesen, wer beim Termin war | ja, mit Dienst und nur mit Zustimmung | [`GET /attendance`](referenz/dienst.md#anwesenheit-lesen) |
+| Fotos und PDFs annehmen | ja | [Dateien](referenz/sammlungen.md#dateien) |
+| ein Formular für Leute ohne Konto | ja, mit Prüfung jeder Einsendung | [Öffentliche Formulare](referenz/oeffentlich.md) |
 | anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
 
 ## Noch nicht verfügbar
@@ -59,35 +61,27 @@ Was davon in welcher App ankommt:
 | Karten und Menüeinträge des Dienstes (`PUT /ext`: `ui.card`, `ui.section`, `ui.menu`) | ja | ja | ja | ja |
 | Seite `kind: app` | ja | ja | ja, Knopf zum Browser | ja, Knopf zum Browser |
 | Seite `kind: link` | ja | ja, als Knopf | ja, als Knopf | ja, als Knopf |
-| Seite `kind: blocks` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
+| Seite `kind: blocks` | ja | ja | ja | ja |
 | Seite `kind: external_app` | ja | nur Hinweis | nur Hinweis | nur Hinweis |
 | `slots`: `nav.sidebar`, `nav.more`, `admin.page` | ja | ja | ja | ja |
-| `slots`: `home.card`, `event.section` mit fester Karte (`ui.card`, `ui.section`) | ja | ja | ja | ja |
-| `slots`: `event.aside`, `event.form`, `group.section`, `profile.section` | ja | nein | nein | nein |
-| Blöcke `ui.form`, `ui.table` im Manifest | ja | nein | nein | nein |
+| `slots`: `home.card`, `event.section`, `event.aside`, `event.form`, `group.section`, `profile.section` | ja | ja | ja | ja |
+| Blöcke im Manifest: feste Karte, `ui.form`, `ui.table` | ja | ja | ja | ja |
 
-„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Eine Wirkung haben auch die übrigen Stellen und `ui.form`:
-[`visible_to`](referenz/stellen-und-bloecke.md#was-stellen-heute-bewirken) sperrt Seiten, und ein Formular sagt, welche Felder
-[Personen](referenz/sammlungen.md#schema) nennen.
+„Nur Hinweis“: Die Adresse öffnet sich, statt des Inhalts steht dort ein Satz. Formulare und
+Tabellen aus dem Manifest gibt es ab clubforge 0.8.7: [Rezept ohne Programmieren](rezepte/formular-ohne-code.md).
 
 - **Seiten direkt in den Apps für iOS, Android und Desktop:** Dort öffnet ein Knopf die Seite im [Browser des Geräts](#am-handy).
-- **Einträge in Gruppen, im Profil, neben dem Termin und im Terminformular** (`group.section`, `profile.section`, `event.aside`, `event.form`).
-- **Formulare und Tabellen aus dem Manifest** (`ui.form`, `ui.table`) und Seiten mit `kind: blocks` oder
-  `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
-- **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
-- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich).
-- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat, Statistik.
-- **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
+- **Seiten mit `kind: external_app`.**
+- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
+  [öffentlichen Formularen](referenz/oeffentlich.md).
+- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat.
+- **Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:
 
 | Recht | Vorgesehen für |
 | --- | --- |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
-| `chat:write` | In Kanälen schreiben |
-| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
-| `stats:read` | Zusammengefasste Statistik lesen |
-| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |
@@ -101,15 +95,12 @@ Methoden der Brücke, die mit `unavailable` antworten:
 
 | Methode | Recht |
 | --- | --- |
-| `stats.series` | `stats:read` |
-| `stats.commitments` | `stats:pseudonymous` |
 | `act.run` | `act:<command>` |
 
 Webhooks, die nie kommen:
 
 | Ereignis | Vorgesehen für |
 | --- | --- |
-| `BotMentioned` | Plugin im Chat erwähnt |
 
 ## Bauarten
 
@@ -470,7 +461,7 @@ Jede Sammlung hat ein Schema, einen Besitzer (woran jeder Datensatz hängt) und 
 | Der Dienst liest | mit `plugin` in `read` | nie |
 | Umstellen | auf `true` nach neuer Freigabe | nicht zurück; lege eine neue Sammlung an |
 
-Nimm `sync: false`. Die Brücke liest auch synchronisierte Sammlungen über den Server, und einen Baustein der App, der sie offline zeigt, gibt es noch nicht.
+Nimm im Zweifel `sync: false`. `sync: true` lohnt sich für Formulare und Tabellen im Manifest: Die App zeigt sie auch ohne Netz und schickt Einträge später ab. Eigene Seiten lesen über die Brücke immer vom Server.
 
 ## Fassungen und Updates
 
@@ -602,12 +593,13 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 
 | Falsch | Richtig |
 |---|---|
-| Formular über `blocks` und `slots` bauen | Formular als eigene Seite; die App zeigt `ui.form` und `ui.table` noch nicht |
+| Für ein einfaches Formular eine eigene Seite bauen | `ui.form` und `ui.table` im Manifest (`min_clubforge` ab `0.8.7`): laufen in allen Apps, auch offline |
 | Seite ohne Weg dorthin | `"slots": [{ "slot": "nav.more", "page": "start" }]` ergibt einen Menüeintrag |
 | Feste Karte an `group.section` oder `profile.section` | nur `home.card` und `event.section` werden angezeigt |
 | `records.put` mit `owner: { type: 'member', id: null }` beim Anlegen | `owner: { type: 'member' }` |
 | `rejected` mit `record_id_taken` als Fehler zeigen | Der Datensatz ist angelegt |
-| `act.run` oder `stats.series` benutzen | antworten mit `unavailable` |
+| `act.run` benutzen | antworten mit `unavailable` |
+| `null` in `stats.series` als 0 zeigen | „zu wenige Personen“ |
 | `/api/v1/…` mit `fetch` aus der Seite aufrufen | nur über die Brücke |
 | Namen aus der Brücke erwarten | Name nur über `members.search` oder im Token mit `identity:name` |
 
@@ -671,7 +663,8 @@ Ein **Dienst** ist ein Programm auf deinem Server, das zu einem Plugin gehört. 
 | Seite des Plugins spricht mit dem Dienst | nein | ja |
 
 clubforge ruft Dienste nur über `https` auf Port 443 und nur unter öffentlichen Adressen auf. `localhost` und Adressen im Heimnetz gehen nicht, auch
-nicht zum Testen.
+nicht zum Testen. Einzige Ausnahme: Betreibt ihr den Server von clubforge selbst, kann der Dienst als
+[Container daneben](betrieb.md#dienst-neben-clubforge) laufen, ohne eigene Adresse und Zertifikat.
 
 ## 1. Vorlage kopieren
 
@@ -1012,7 +1005,10 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](referenz/R
 | Rezept | Braucht einen Dienst |
 |---|---|
 | [Umfrage mit Auswertung für ausgewählte Rollen](rezepte/umfrage-auswertung.md) | nein |
+| [Formular und Liste ohne Programmieren](rezepte/formular-ohne-code.md) | nein |
 | [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md) | nein |
+| [Belege mit Foto einreichen](rezepte/belege-mit-foto.md) | nein |
+| [Anfragen von außen, ohne Konto](rezepte/anfragen-von-aussen.md) | nein |
 | [Buchen mit Belegung](rezepte/buchen-mit-belegung.md) | nein |
 | [Namen anzeigen](rezepte/namen-anzeigen.md) | nein |
 | [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md) | nein |
@@ -1202,6 +1198,91 @@ Die Vorschläge trägst du nach der Freigabe ein: unter **Verwaltung › Plugins
 
 ---
 
+Datei: docs/plugins/rezepte/anfragen-von-aussen.md
+
+# Anfragen von außen
+
+**Ergebnis:** Ein Link für die Website des Vereins. Wer zum Probetraining kommen möchte, füllt dort ein Formular aus, ganz ohne Konto. Die
+Rolle „Empfang“ sieht die Anfragen in der App und übernimmt sie oder lehnt sie ab.
+
+**Grundlage:** keine Vorlage. Das Plugin besteht nur aus dem Manifest, du lädst die Datei ohne ZIP hoch.
+
+Datei `clubforge-plugin.json`:
+
+```json clubforge-plugin.json
+{
+  "manifest": 1,
+  "id": "probetraining",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.6",
+  "name": { "de": "Probetraining" },
+  "description": { "de": "Anfragen für ein Probetraining über einen öffentlichen Link. Der Empfang prüft jede Anfrage." },
+  "publisher": { "name": "Beispielverein" },
+  "roles": [
+    { "id": "empfang", "label": { "de": "Empfang" } }
+  ],
+  "collections": {
+    "anfragen": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "mail", "sparte"],
+        "properties": {
+          "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+          "mail": { "type": "string", "minLength": 5, "maxLength": 200 },
+          "sparte": { "type": "string", "enum": ["schwimmen", "rad", "laufen"] },
+          "nachricht": { "type": "string", "maxLength": 1000 }
+        }
+      },
+      "owner": "club",
+      "read": ["role:empfang"],
+      "write": ["role:empfang"]
+    }
+  },
+  "public_forms": [
+    {
+      "id": "anfrage",
+      "title": { "de": "Probetraining anfragen" },
+      "text": { "de": "Wir melden uns per Mail mit einem Termin. Deine Angaben nutzen wir nur dafür." },
+      "collection": "anfragen",
+      "fields": [
+        { "field": "name", "label": { "de": "Dein Name" }, "kind": "text" },
+        { "field": "mail", "label": { "de": "Mailadresse" }, "kind": "text" },
+        {
+          "field": "sparte",
+          "label": { "de": "Was interessiert dich?" },
+          "kind": "select",
+          "options": [
+            { "value": "schwimmen", "label": { "de": "Schwimmen" } },
+            { "value": "rad", "label": { "de": "Rad" } },
+            { "value": "laufen", "label": { "de": "Laufen" } }
+          ]
+        },
+        { "field": "nachricht", "label": { "de": "Möchtest du uns noch etwas sagen?" }, "kind": "multiline" }
+      ],
+      "submit": { "de": "Anfrage senden" },
+      "done": { "de": "Danke! Wir melden uns in den nächsten Tagen." },
+      "review": ["empfang"],
+      "keep_days": 30
+    }
+  ]
+}
+```
+
+## Einrichten
+
+1. Lade die Datei unter **Verwaltung › Plugins** hoch und gib das Plugin frei.
+2. Gib mindestens einer Person die Rolle **Empfang**, sonst prüft niemand die Anfragen.
+3. Schalte am Plugin unter **Formulare für Leute ohne Konto** das Formular ein, bestätige mit **Formular öffnen** und kopiere den Link auf die Website.
+4. Kommt eine Anfrage, bekommt der Empfang eine Benachrichtigung. Er findet sie auch im Menü unter **Einsendungen prüfen**.
+
+Übernommene Anfragen zeigt das Plugin noch nirgends an. Dafür nimmst du eine Seite dazu, wie in [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md), oder die
+Verwaltung lädt die Sammlung als CSV herunter.
+
+Regeln, Grenzen und Datenschutz: [Öffentliche Formulare](referenz/oeffentlich.md).
+
+---
+
 Datei: docs/plugins/rezepte/auf-zusagen-reagieren.md
 
 # Der Dienst reagiert auf Zusagen
@@ -1293,6 +1374,206 @@ if __name__ == "__main__":
 - Antworte binnen 15 Sekunden mit einem Status 2xx. Sonst versucht clubforge es bis zu sechsmal wieder und schaltet die Ereignisse
   nach 20 Fehlversuchen in Folge ab. Dauert deine Arbeit länger, erledige sie nach der Antwort.
 - Bei Beschränkung auf Gruppen darf der Dienst nur an deren Terminen etwas anzeigen, sonst antwortet clubforge mit `invalid_owner`.
+
+---
+
+Datei: docs/plugins/rezepte/belege-mit-foto.md
+
+# Belege mit Foto einreichen
+
+**Ergebnis:** Mitglieder reichen einen Beleg ein, als Foto vom Handy oder als PDF. Sie sehen ihre eigenen, die Rolle „Kasse“ sieht alle
+und öffnet sie.
+
+**Grundlage:** [Vorlage `web-app`](../../plugins/vorlagen/web-app). Kopiere den Ordner und ersetze drei Dateien. Der Verein braucht einen
+[Objektspeicher](../betrieb/anhaenge.md).
+
+Datei `clubforge-plugin.json`:
+
+```json clubforge-plugin.json
+{
+  "manifest": 1,
+  "id": "belege",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.6",
+  "name": { "de": "Belege" },
+  "description": { "de": "Belege als Foto oder PDF einreichen. Die Kasse sieht alle, jede Person ihre eigenen." },
+  "publisher": { "name": "Beispielverein" },
+  "roles": [
+    { "id": "kasse", "label": { "de": "Kasse" } }
+  ],
+  "pages": [
+    { "id": "start", "title": { "de": "Belege" }, "kind": "app", "path": "index.html" }
+  ],
+  "collections": {
+    "belege": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zweck", "datei"],
+        "properties": {
+          "zweck": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "datei": { "type": "string", "format": "file" }
+        }
+      },
+      "owner": "club",
+      "read": ["author", "role:kasse"],
+      "write": ["author"],
+      "files": { "types": ["image", "pdf"], "max_mb": 10 }
+    }
+  }
+}
+```
+
+Datei `index.html`:
+
+```html index.html
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Belege</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main>
+      <p id="fehler" role="alert"></p>
+      <button id="anfangen">Belege öffnen</button>
+      <form id="formular" hidden>
+        <label>Wofür <input name="zweck" required maxlength="100"></label>
+        <label>Foto oder PDF <input name="datei" type="file" accept="image/jpeg,image/png,application/pdf" required></label>
+        <button id="senden">Einreichen</button>
+      </form>
+      <ul id="liste"></ul>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
+```
+
+Datei `app.js`:
+
+```js app.js
+import { connect } from './clubforge-plugin.js';
+import { useTheme } from './farben.js';
+
+const $ = (id) => document.getElementById(id);
+const REASONS = {
+  too_large: 'Die Datei ist zu groß. Erlaubt sind 10 MB.',
+  unsupported_type: 'Diese Art Datei geht hier nicht, nur Fotos und PDFs.',
+  upload_quota: 'Du hast gerade sehr viel hochgeladen. Versuche es später noch einmal.',
+  quota_exceeded: 'Der Platz für Belege ist voll. Bitte sag der Kasse Bescheid.',
+  consent_denied: 'Ohne deine Zustimmung geht es nicht: Die Kasse muss wissen, von wem ein Beleg ist.',
+  unavailable: 'Dieser Verein hat keinen Speicher für Dateien eingerichtet.',
+};
+let bridge;
+let previews = []; // Bilder, die noch geladen werden
+
+async function run(action) {
+  $('fehler').textContent = '';
+  try {
+    await action();
+  } catch (e) {
+    const reason = e.details?.problem ?? e.code ?? e.message;
+    $('fehler').textContent = REASONS[reason] ?? `Das hat nicht geklappt (${reason}).`;
+  }
+}
+
+/** Adresse für den Inhalt; wer sie benutzt, gibt sie danach wieder frei */
+async function address(record, variant) {
+  const { data, mime } = await bridge.call('files.read', { collection: 'belege', record: record.id, id: record.files[0].id, variant });
+  return URL.createObjectURL(new Blob([data], { type: mime }));
+}
+
+async function save(record) {
+  const [file] = record.files;
+  // Bilder speichert clubforge als WebP, der Name kommt noch vom Original
+  const name = file.kind === 'image' ? `${file.name.replace(/\.[^.]+$/, '')}.webp` : file.name;
+  const link = Object.assign(document.createElement('a'), { href: await address(record, 'full'), download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+function row(record) {
+  const li = document.createElement('li');
+  const [file] = record.files;
+  if (file.kind === 'image') {
+    const image = Object.assign(document.createElement('img'), { alt: `Beleg: ${record.data.zweck}`, width: 96 });
+    image.onload = () => URL.revokeObjectURL(image.src);
+    li.append(image, ' ');
+    previews.push([record, image]);
+  }
+  const button = (text, action) => {
+    const b = Object.assign(document.createElement('button'), { textContent: text, type: 'button', className: 'leise' });
+    b.onclick = () => run(action);
+    li.append(b);
+  };
+  li.append(`${record.data.zweck} `);
+  button('Speichern', () => save(record));
+  if (record.mine) button('Löschen', async () => {
+    await bridge.call('records.delete', { collection: 'belege', id: record.id });
+    await load();
+  });
+  return li;
+}
+
+async function load() {
+  const { records } = await bridge.call('records.list', { collection: 'belege', limit: 50 });
+  previews = [];
+  $('liste').replaceChildren(...records.map(row));
+  // eins nach dem anderen: Die Brücke nimmt nur wenige Aufrufe zugleich an
+  const mine = previews;
+  run(async () => {
+    for (const [record, image] of mine) {
+      if (mine !== previews) return; // inzwischen neu geladen
+      image.src = await address(record, 'preview');
+    }
+  });
+}
+
+$('formular').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const { zweck, datei } = Object.fromEntries(new FormData(e.target));
+  run(async () => {
+    $('senden').disabled = true;
+    try {
+      const { id } = await bridge.call('files.upload', { collection: 'belege', name: datei.name, data: await datei.arrayBuffer() });
+      await bridge.call('records.put', { collection: 'belege', owner: { type: 'club' }, data: { zweck, datei: id } });
+      e.target.reset();
+      await load();
+    } finally {
+      $('senden').disabled = false;
+    }
+  });
+});
+
+$('anfangen').onclick = () => run(async () => {
+  await bridge.call('identity.token', {}); // fragt nach der Zustimmung
+  await load();
+  $('anfangen').hidden = true;
+  $('formular').hidden = false;
+});
+
+run(async () => {
+  bridge = await connect();
+  await useTheme(bridge);
+});
+```
+
+## So hängt es zusammen
+
+- Hochladen und Speichern sind zwei Schritte. Bricht die Verbindung dazwischen ab, verschwindet die Datei nach 24 Stunden von selbst.
+- Wer den Beleg liest, liest auch die Datei, sonst niemand. Dafür musst du nichts tun.
+- Geprüft wird der Inhalt, nicht die Endung. `accept` im Formular ist nur eine Hilfe beim Auswählen.
+- Mit genau diesem `accept` bieten Handys auch die Kamera an, und iPhones wandeln ihre HEIC-Fotos beim Auswählen in JPEG um. HEIC selbst
+  nimmt clubforge nicht an.
+- Ein Foto wird kleiner und verliert Aufnahmeort und Kameradaten. Ein PDF bleibt, wie es ist.
+- Mehrere Dateien an einem Beleg: Mach aus `datei` eine Liste, `{ "type": "array", "maxItems": 5, "items": { "type": "string", "format": "file" } }`.
+- Bei der Freigabe **Im ganzen Verein** wählen, denn die Einträge hängen am Verein (`"owner": "club"`).
+
+Alles Weitere: [Dateien](referenz/sammlungen.md#dateien).
 
 ---
 
@@ -1820,6 +2101,106 @@ on('loeschen', async () => {
 
 Eigene Einträge darf jede Person immer löschen, auch wenn sie in `write` nicht mehr vorkommt. Wichtig ist die Reihenfolge: **erst löschen,
 dann widerrufen**. Nach dem Widerruf erkennt die Seite die eigenen Einträge nicht mehr.
+
+---
+
+Datei: docs/plugins/rezepte/formular-ohne-code.md
+
+# Formular und Liste ohne Programmieren
+
+Am Termin steht ein kleines Formular „Ich bringe etwas mit“ und darunter, was schon da ist. Dafür genügt das Manifest: keine Seite, kein
+Dienst. Die App zeigt beides selbst, auf allen Geräten und auch ohne Netz. Wer offline etwas einträgt, schickt es ab, sobald wieder
+Verbindung da ist.
+
+**Vorlage:** keine, das Plugin besteht aus dieser einen Datei.
+
+```json clubforge-plugin.json
+{
+  "manifest": 1,
+  "id": "mitbringliste",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.7",
+  "name": { "de": "Mitbringliste", "en": "Bring list" },
+  "description": { "de": "Wer bringt was zum Termin mit?", "en": "Who brings what to the event?" },
+  "publisher": { "name": "Beispielverein" },
+  "collections": {
+    "mitgebracht": {
+      "owner": "occurrence",
+      "sync": true,
+      "read": ["viewers"],
+      "write": ["author"],
+      "schema": {
+        "type": "object",
+        "required": ["was", "portionen"],
+        "properties": {
+          "was": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "portionen": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "art": { "type": "string", "enum": ["kuchen", "herzhaft", "getraenk"] },
+          "vegan": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "blocks": [
+    {
+      "id": "eintragen",
+      "type": "ui.form",
+      "title": { "de": "Ich bringe etwas mit", "en": "I'm bringing something" },
+      "collection": "mitgebracht",
+      "submit": { "de": "Eintragen", "en": "Add" },
+      "fields": [
+        { "field": "was", "label": { "de": "Was?", "en": "What?" }, "kind": "text" },
+        { "field": "portionen", "label": { "de": "Portionen", "en": "Servings" }, "kind": "number" },
+        {
+          "field": "art",
+          "label": { "de": "Art", "en": "Kind" },
+          "kind": "select",
+          "options": [
+            { "value": "kuchen", "label": { "de": "Kuchen", "en": "Cake" } },
+            { "value": "herzhaft", "label": { "de": "Herzhaft", "en": "Savoury" } },
+            { "value": "getraenk", "label": { "de": "Getränk", "en": "Drink" } }
+          ]
+        },
+        { "field": "vegan", "label": { "de": "Vegan", "en": "Vegan" }, "kind": "boolean" }
+      ]
+    },
+    {
+      "id": "liste",
+      "type": "ui.table",
+      "title": { "de": "Das gibt es schon", "en": "Already on the list" },
+      "collection": "mitgebracht",
+      "columns": [
+        { "field": "was", "label": { "de": "Was", "en": "What" } },
+        { "field": "portionen", "label": { "de": "Portionen", "en": "Servings" } },
+        { "field": "art", "label": { "de": "Art", "en": "Kind" } }
+      ]
+    }
+  ],
+  "pages": [{ "id": "alle", "title": { "de": "Alle Mitbringlisten", "en": "All bring lists" }, "kind": "blocks", "blocks": ["liste"] }],
+  "slots": [
+    { "slot": "event.section", "block": "eintragen" },
+    { "slot": "event.section", "block": "liste" },
+    { "slot": "nav.more", "page": "alle", "icon": "list" }
+  ]
+}
+```
+
+## Ausprobieren
+
+1. Lade die Datei unter **Verwaltung › Plugins** hoch und gib sie frei, für den ganzen Verein oder nur für einzelne Gruppen.
+2. Öffne einen Termin. **Erwartet:** Weiter unten stehen das Formular und die Liste.
+3. Trage etwas ein. **Erwartet:** Es steht sofort in der Liste, auch auf den Geräten der anderen. Eigene Einträge kannst du dort löschen.
+4. Schalte das Netz ab und trage noch etwas ein. **Erwartet:** Die App sagt, dass sie es später schickt.
+
+## Gut zu wissen
+
+- **Nichts Vertrauliches:** Mit `sync: true` liegt alles auf den Geräten aller, die den Termin sehen. Für Vertrauliches nimmst du `sync: false`; dann
+  geht das Formular nur mit Verbindung.
+- **Der Name steht nicht dabei.** Die Liste zeigt nur, was im Formular steht. Soll man sehen, wer etwas bringt, nimm ein Feld mit `"kind": "member"`.
+- An privaten Terminen erscheint nichts, und das Formular sieht nur, wer dort schreiben darf.
+- Reicht dir das nicht, etwa weil du rechnen oder Einträge ändern willst, nimm eine eigene Seite: [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md).
+
+Felder und Stellen zum Nachschlagen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md#blöcke-im-manifest).
 
 ---
 
@@ -2881,6 +3262,7 @@ zusammenhängen, steht in den [Konzepten](konzepte.md).
 | [Stellen und Blöcke](referenz/stellen-und-bloecke.md) | wo etwas erscheint, Formulare und Tabellen, Karten des Dienstes |
 | [Brücke](referenz/bruecke.md) | jede Methode für deine Seiten mit Parametern, Ergebnis, Fehlern und Beispiel |
 | [Sammlungen](referenz/sammlungen.md) | Schema, Besitzer, Lese- und Schreibkreise |
+| [Öffentliche Formulare](referenz/oeffentlich.md) | Formulare für Leute ohne Konto: Weg, Regeln, Grenzen |
 | [Dienst](referenz/dienst.md) | REST-API für deinen Server, Token prüfen |
 | [Webhooks](referenz/webhooks.md) | Ereignisse, Inhalt, Signatur, Wiederholung |
 | [Fehlercodes](referenz/fehlercodes.md) | alle Codes von Brücke, REST-API und Verwaltung |
@@ -3005,10 +3387,14 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`records.get`](#recordsget) | – | nein | nein |
 | [`records.put`](#recordsput) | – | nein | nein |
 | [`records.delete`](#recordsdelete) | – | nein | nein |
+| [`files.upload`](#filesupload) | – | nein | nein |
+| [`files.read`](#filesread) | – | nein | nein |
 | [`events.list`](#eventslist) | `events:read` | nein | nein |
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
 | [`notify.send`](#notifysend) | – | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
+| [`stats.series`](#statsseries) | `stats:read` | nein | nein |
+| [`stats.commitments`](#statscommitments) | `stats:pseudonymous` | nein | nein |
 | [`ui.toast`](#uitoast) | – | ja | nein |
 | [`ui.resize`](#uiresize) | – | ja | nein |
 | [`ui.navigate`](#uinavigate) | – | ja | nein |
@@ -3018,8 +3404,6 @@ Diese kennt das SDK schon, der Host antwortet aber mit `unavailable` (noch nicht
 
 | Methode | Recht |
 | --- | --- |
-| `stats.series` | `stats:read` |
-| `stats.commitments` | `stats:pseudonymous` |
 | `act.run` | `act:<command>` |
 
 ## `context.get`
@@ -3141,6 +3525,14 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `records[].version` | ja | Ganzzahl, 1 bis 2^31 − 1 | Zählt bei jeder Änderung hoch |
 | `records[].created_at` | ja | Zeitpunkt mit Zeitzone | Angelegt |
 | `records[].updated_at` | ja | Zeitpunkt mit Zeitzone | Zuletzt geändert |
+| `records[].files` | nein | Liste, höchstens 20 | Dateien, die der Datensatz nennt; nur bei Sammlungen mit `files` |
+| `records[].files[].id` | ja | UUID | Steht so im Feld mit `format: file` |
+| `records[].files[].name` | ja | Text, höchstens 200 Zeichen | Name beim Hochladen |
+| `records[].files[].kind` | ja | `image` \| `file` | `image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere |
+| `records[].files[].mime` | ja | Text, höchstens 100 Zeichen | Typ nach dem Bereinigen; Bilder immer `image/webp` |
+| `records[].files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
+| `records[].files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
+| `records[].files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
 | `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
 
 Besondere Fehler: `consent_required` beim Filter `mine`, bei `{ type: 'member' }` ohne `id` und bei Sammlungen, die die Person nur als sie selbst liest; `not_found` (Sammlung unbekannt).
@@ -3182,6 +3574,14 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `version` | ja | Ganzzahl, 1 bis 2^31 − 1 | Zählt bei jeder Änderung hoch |
 | `created_at` | ja | Zeitpunkt mit Zeitzone | Angelegt |
 | `updated_at` | ja | Zeitpunkt mit Zeitzone | Zuletzt geändert |
+| `files` | nein | Liste, höchstens 20 | Dateien, die der Datensatz nennt; nur bei Sammlungen mit `files` |
+| `files[].id` | ja | UUID | Steht so im Feld mit `format: file` |
+| `files[].name` | ja | Text, höchstens 200 Zeichen | Name beim Hochladen |
+| `files[].kind` | ja | `image` \| `file` | `image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere |
+| `files[].mime` | ja | Text, höchstens 100 Zeichen | Typ nach dem Bereinigen; Bilder immer `image/webp` |
+| `files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
+| `files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
+| `files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
 
 Besondere Fehler: `not_found` (gibt es nicht, oder die Person darf ihn nicht lesen), `consent_required` wie bei `records.list`.
 
@@ -3253,6 +3653,7 @@ Besondere Fehler:
 | `quota_exceeded` | [Speichergrenze](referenz/grenzwerte.md) erreicht |
 | `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): mit demselben `key` wiederholen |
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
+| `rejected`, `unknown_file` | eine [Datei](referenz/sammlungen.md#dateien) ist abgelaufen, hängt an einem anderen Datensatz oder jemand anders hat sie hochgeladen. Gespeichert ist nichts |
 | `rejected`, `limit_reached` | eine [Grenze](referenz/sammlungen.md#wenn-nichts-mehr-frei-ist) der Sammlung ist erreicht; `details.limit` nennt sie |
 | `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung oder ohne Leserecht: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
@@ -3290,6 +3691,89 @@ Besondere Fehler: `not_found`, `forbidden`, `conflict`.
 ```js
 await bridge.call('records.delete', { collection: 'antworten', id: '01990000-0000-7000-8000-000000000001' });
 ```
+
+## `files.upload`
+
+Lädt eine Datei hoch, für ein Feld mit [`format: file`](referenz/sammlungen.md#dateien). Sie gehört erst zu einem Datensatz, wenn `records.put` ihre `id` speichert; sonst verschwindet sie nach 24 Stunden.
+
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `name` | ja | Text, 1 bis 200 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Name der Datei, wie ihn andere sehen |
+| `data` | ja | `ArrayBuffer`, höchstens 20 MB | Inhalt |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | UUID | ID |
+| `name` | ja | Text, höchstens 200 Zeichen | Name |
+| `kind` | ja | `image` \| `file` | `image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere |
+| `mime` | ja | Text, höchstens 100 Zeichen | Typ nach dem Bereinigen; Bilder immer `image/webp` |
+| `size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
+| `width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
+| `height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
+
+`data` ist der Inhalt als `ArrayBuffer`, nicht als `File`, `Blob` oder Text. Der Aufruf hat fünf Minuten Zeit statt der üblichen Frist.
+
+```js
+const [file] = document.querySelector('input').files; // <input type="file">
+await bridge.call('identity.token', {}); // fragt nach der Zustimmung, falls sie fehlt
+const { id } = await bridge.call('files.upload', { collection: 'belege', name: file.name, data: await file.arrayBuffer() });
+await bridge.call('records.put', { collection: 'belege', owner: { type: 'club' }, data: { zweck: 'Bälle', dateien: [id] } });
+```
+
+Besondere Fehler:
+
+| Code | Bedeutung |
+|---|---|
+| `consent_required` | die Person hat nicht zugestimmt |
+| `forbidden` | sie darf in dieser Sammlung nichts schreiben |
+| `quota_exceeded` | der [Platz](referenz/grenzwerte.md#dateien-an-datensätzen) des Plugins oder der Person darin ist voll |
+| `unavailable` | der Verein hat keinen Objektspeicher |
+| `invalid_params` | kein `ArrayBuffer`, leer oder über 20 MB |
+| `rejected`, `unsupported_type` | diese Art nimmt die Sammlung nicht an; es zählt der Inhalt, nicht die Endung |
+| `rejected`, `too_large` | größer als `files.max_mb`, Bilder größer als 10 MB |
+| `rejected`, `no_files` | die Sammlung hat kein `files` |
+| `rejected`, `upload_quota` | die Person hat gerade zu viel hochgeladen, über alle Plugins und Chats: später noch einmal |
+
+## `files.read`
+
+Holt den Inhalt einer Datei, die ein Datensatz nennt.
+
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `record` | ja | UUID | Datensatz, der die Datei nennt |
+| `id` | ja | UUID | `id` der Datei |
+| `variant` | nein | `full` \| `preview` | `preview`: kleine Fassung, nur bei Bildern. Vorgabe `full` |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `data` | ja | `ArrayBuffer`, höchstens 20 MB | Inhalt |
+| `mime` | ja | Text, höchstens 100 Zeichen | Typ, für `new Blob([data], { type: mime })` |
+
+```js
+const { records: [record] } = await bridge.call('records.list', { collection: 'belege', limit: 1 });
+const { data, mime } = await bridge.call('files.read', { collection: 'belege', record: record.id, id: record.files[0].id, variant: 'preview' });
+const url = URL.createObjectURL(new Blob([data], { type: mime }));
+image.src = url;
+image.onload = () => URL.revokeObjectURL(url);
+```
+
+`preview` gibt es nur bei `kind: 'image'`. Ein PDF zeigst du nicht im Rahmen an, sondern bietest es zum Speichern an, siehe [Dateien herunterladen](konzepte.md#abschottung).
+
+Besondere Fehler: `not_found`: den Datensatz gibt es nicht, die Person darf ihn nicht lesen, oder er nennt die Datei nicht.
 
 ## `events.list`
 
@@ -3416,6 +3900,120 @@ Besondere Fehler: `missing_scope`.
 ```js
 const { groups } = await bridge.call('groups.list', {});
 console.log(groups.map((g) => g.name));
+```
+
+## `stats.series`
+
+Zählt Zu- und Absagen je Terminserie und Zeitraum, ab clubforge 0.8.7. Nur für Rollen aus [`stats.visible_to`](referenz/manifest.md#stats).
+
+Recht: `stats:read`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `period` | ja | `month` \| `quarter` \| `year` | Länge der Zeiträume |
+| `from` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Erster Zeitraum: `2026-10`, `2026-Q4` oder `2026`, passend zu `period` |
+| `to` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Letzter Zeitraum, eingeschlossen; muss vorbei sein |
+| `rudel_id` | nein | UUID | Nur Serien dieser nicht privaten Gruppe |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `members` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Heutige Zahl der Mitglieder im Verein oder in `rudel_id` |
+| `attendance` | ja | `true` \| `false` | Der Verein hakt Anwesenheit ab (Modul „Anwesenheit“) |
+| `rows` | ja | Liste, höchstens 5.000 | Eine Zeile je Serie und Zeitraum |
+| `rows[].event_id` | ja | UUID | Termin oder Serie, zu der er gehört |
+| `rows[].title` | ja | Text, höchstens 200 Zeichen | Titel |
+| `rows[].rudel_ids` | ja | Liste aus UUID, höchstens 100 | Nicht private Gruppen des Termins |
+| `rows[].period` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Zeitraum, in der Form von `from` |
+| `rows[].occurrences` | ja | Ganzzahl, höchstens 1.000.000 | Termine, die stattfanden |
+| `rows[].cancelled` | ja | Ganzzahl, höchstens 1.000.000 | Abgesagte Termine |
+| `rows[].going` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen |
+| `rows[].people` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Verschiedene Personen mit Zusage, auf Fünfer abgerundet |
+| `rows[].declined_late` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen, die in den letzten 24 Stunden vor Beginn zurückgenommen wurden |
+| `rows[].attended` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Als anwesend abgehakt |
+| `rows[].occupancy` | ja | Ganzzahl, höchstens 100 oder `null` | Zusagen je Platz in Prozent, nur über Termine mit Platzgrenze, ohne Gäste |
+| `rows[].decline_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Absagen an allen Zu- und Absagen, in Prozent |
+| `rows[].attendance_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Anwesende an allen abgehakten, in Prozent |
+| `rows[].lead_going` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Zusage und Beginn |
+| `rows[].lead_declined` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Absage und Beginn |
+| `totals` | ja | Liste, höchstens 500 | Alle Serien eines Zeitraums zusammen |
+| `totals[].period` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Zeitraum, in der Form von `from` |
+| `totals[].occurrences` | ja | Ganzzahl, höchstens 1.000.000 | Termine, die stattfanden |
+| `totals[].cancelled` | ja | Ganzzahl, höchstens 1.000.000 | Abgesagte Termine |
+| `totals[].going` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen |
+| `totals[].people` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Verschiedene Personen mit Zusage, auf Fünfer abgerundet |
+| `totals[].declined_late` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen, die in den letzten 24 Stunden vor Beginn zurückgenommen wurden |
+| `totals[].attended` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Als anwesend abgehakt |
+| `totals[].occupancy` | ja | Ganzzahl, höchstens 100 oder `null` | Zusagen je Platz in Prozent, nur über Termine mit Platzgrenze, ohne Gäste |
+| `totals[].decline_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Absagen an allen Zu- und Absagen, in Prozent |
+| `totals[].attendance_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Anwesende an allen abgehakten, in Prozent |
+| `totals[].lead_going` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Zusage und Beginn |
+| `totals[].lead_declined` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Absage und Beginn |
+| `totals[].omitted` | ja | Ganzzahl, höchstens 1.000.000 | Termine, deren Zahlen wegen der Fünf-Personen-Grenze fehlen |
+
+Aus den Zahlen lässt sich niemand ablesen, auch nicht durch Vergleichen zweier Abfragen:
+
+- **Nur abgeschlossene Zeiträume** in der Zeitzone des Vereins, höchstens 36 Monate je Aufruf. Der laufende Monat fehlt; sag das auf deiner Seite.
+- **`null` heißt „zu wenige Personen“, nicht 0.** Ein Wert erscheint, wenn in einem Monat mindestens fünf verschiedene Personen einer Serie dahinter
+  stehen. Quartale, Jahre und `totals` enthalten nur die Monate, die auch einzeln zu sehen sind, und können deshalb zu klein sein.
+- **Gerundet:** `people` auf Fünfer nach unten, Quoten auf Zehner. `people` lässt sich nicht addieren, nimm dafür `totals`.
+- Quoten fehlen auch, wenn auf der Gegenseite weniger als fünf Personen stehen, etwa bei drei Absagen.
+- Termine, die nur an private Gruppen gehen, kommen nirgends vor. Zusagen gibt es 24 Monate lang, den Verlauf (`lead_…`, `declined_late`)
+  13 Monate; davor bleiben die Zahlen `null`.
+
+Besondere Fehler: `missing_scope`; `forbidden` ohne passende Rolle; `rejected` mit
+`period_open`, solange der Zeitraum läuft; `rejected` mit `invalid_query` bei einem zu langen oder falsch geschriebenen.
+
+```js
+const { rows, attendance } = await bridge.call('stats.series', { period: 'month', from: '2026-09', to: '2026-10' });
+for (const r of rows) console.log(r.title, r.period, r.going ?? 'zu wenige Personen');
+```
+
+## `stats.commitments`
+
+Liest den Verlauf der einzelnen Zu- und Absagen ohne Namen, ab clubforge 0.8.7. Nur für Rollen aus [`stats.visible_to`](referenz/manifest.md#stats).
+
+Recht: `stats:pseudonymous`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `from` | ja | Zeitpunkt mit Zeitzone | Beginn der Termine, eingeschlossen |
+| `to` | ja | Zeitpunkt mit Zeitzone | Beginn der Termine, ausgeschlossen; höchstens 400 Tage nach `from` |
+| `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `rows` | ja | Liste, höchstens 5.000 | Älteste Antwort zuerst |
+| `rows[].person` | ja | UUID | Kennung nur für die Statistik, nie die aus dem Token |
+| `rows[].occurrence_id` | ja | UUID | Einzeltermin |
+| `rows[].event_id` | ja | UUID | Termin oder Serie, zu der er gehört |
+| `rows[].status` | ja | `going` \| `maybe` \| `declined` \| `waitlist` \| `removed` | Neuer Stand; `removed`: Antwort entfernt, etwa beim Austritt |
+| `rows[].previous` | ja | Text, höchstens 20 Zeichen oder `null` | Stand davor; `null` bei der ersten Antwort |
+| `rows[].at` | ja | Zeitpunkt mit Zeitzone | Zeitpunkt der Antwort |
+| `rows[].name` | nein | Text, höchstens 200 Zeichen | Vorgesehen; fehlt heute immer |
+| `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
+| `restricted` | ja | Ganzzahl, höchstens 1.000.000 | Termine im Zeitraum, die fehlen, weil nur Verantwortliche ihre Teilnehmerliste sehen |
+
+Die Kennung in `person` bleibt bei jedem Aufruf gleich, gilt aber nur hier: Mit `identity.token` oder einem Datensatz lässt sie sich nicht verbinden.
+Darum gibt es dieses Recht nie zusammen mit `commitments:read`. Wer den Verein kennt, erkennt an Uhrzeit und Termin trotzdem manche Person;
+nimm `stats.series`, wenn Zahlen reichen. Anonymisierte Personen fehlen, der Verlauf reicht 13 Monate zurück.
+
+Besondere Fehler: `missing_scope`; `forbidden` ohne passende Rolle.
+
+```js
+let cursor;
+do {
+  const page = await bridge.call('stats.commitments', { from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', ...(cursor ? { cursor } : {}) });
+  console.log(page.rows.length, 'Antworten,', page.restricted, 'Termine ohne Verlauf');
+  cursor = page.next_cursor;
+} while (cursor);
 ```
 
 ## `notify.send`
@@ -3580,29 +4178,34 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 
 | Methode | Pfad | Zweck | Abfrage |
 | --- | --- | --- | --- |
-| GET | `/me` | Eigenes Dienstkonto | – |
-| GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
-| GET | `/occurrences/{occurrence_id}` | Ein einzelner Termin (`events:read`) | – |
-| GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
 | GET | `/attendance` | Anwesenheit von Personen, die zugestimmt haben (`attendance:read`) | `from`, `to`, `occurrence_id`, `cursor` |
-| GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
-| PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
-| DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
-| GET | `/ext/{namespace}` | Eigene Erweiterungsdaten eines Namespace (`ext:write:<namespace>`) | `type`, `cursor`, `limit` |
-| GET | `/plugin/records/{collection}` | Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`) | `owner_type`, `owner_id`, `cursor`, `limit` |
-| GET | `/plugin/records/{collection}/{id}` | Ein Datensatz (`plugin` in `read`) | – |
-| PUT | `/plugin/records/{collection}/{id}` | Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`) | – |
-| DELETE | `/plugin/records/{collection}/{id}` | Datensatz löschen (`plugin` in `write`) | `version` |
-| GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
-| GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
-| GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
 | GET | `/changes` | Was seit dem letzten Abruf geschehen ist, das älteste zuerst | `limit`, `cursor` |
-| GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
-| POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
+| GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
+| GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
 | GET | `/events/own` | Eigene Termine mit Schlüssel und Änderungen von Hand (`events:write`) | `cursor`, `limit` |
 | PUT | `/events/{key}` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (`events:write`) | `dry_run` |
 | DELETE | `/events/{key}` | Eigenen Termin zurückziehen (`events:write`) | `dry_run` |
 | PUT | `/events/{key}/dates/{day}` | Einen Termin der eigenen Serie ändern oder absagen (`events:write`) | `dry_run` |
+| GET | `/ext/{namespace}` | Eigene Erweiterungsdaten eines Namespace (`ext:write:<namespace>`) | `type`, `cursor`, `limit` |
+| PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
+| DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
+| GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
+| GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
+| GET | `/me` | Eigenes Dienstkonto | – |
+| GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
+| GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
+| POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
+| GET | `/occurrences/{occurrence_id}` | Ein einzelner Termin (`events:read`) | – |
+| GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
+| GET | `/plugin/channels` | Kanäle, in denen das Plugin schreiben darf (`chat:write`) | – |
+| POST | `/plugin/messages` | Nachricht in einen Kanal schreiben (`chat:write`) | – |
+| GET | `/plugin/messages/{message_id}` | Nachricht, die das Plugin anspricht (`chat:mentions`) | – |
+| DELETE | `/plugin/messages/{message_id}` | Eigene Nachricht löschen (`chat:write`) | – |
+| GET | `/plugin/records/{collection}` | Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`) | `owner_type`, `owner_id`, `cursor`, `limit` |
+| GET | `/plugin/records/{collection}/{id}` | Ein Datensatz (`plugin` in `read`) | – |
+| PUT | `/plugin/records/{collection}/{id}` | Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`) | – |
+| DELETE | `/plugin/records/{collection}/{id}` | Datensatz löschen (`plugin` in `write`) | `version` |
+| GET | `/plugin/records/{collection}/{id}/files/{file_id}` | Datei an einem Datensatz (`plugin` in `read`) | `variant` |
 
 In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
 
@@ -3666,6 +4269,7 @@ Zum Lesen muss `plugin` in `read` stehen, zum Schreiben in `write`.
 | `GET /plugin/records/antworten?limit=200` | neueste zuerst; mit `cursor=<next_cursor>` weiter |
 | `GET /plugin/records/antworten?owner_type=occurrence&owner_id=…` | nur an einem Besitzer |
 | `GET /plugin/records/antworten/{id}` | einer |
+| `GET /plugin/records/antworten/{id}/files/{file_id}` | Inhalt einer [Datei](#dateien) |
 | `PUT /plugin/records/antworten/{id}` | anlegen oder ersetzen |
 | `DELETE /plugin/records/antworten/{id}?version=3` | löschen; `version` ist freiwillig |
 
@@ -3687,6 +4291,12 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 
 Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur für die Mitglieder](referenz/sammlungen.md#sync), die den Besitzer sehen. Eigene Datensätze darin kann er ersetzen und löschen. Soll er lesen, nimm `sync: false`. Was der Dienst schreibt, löst keinen Webhook aus.
+
+### Dateien
+
+Nimmt die Sammlung [Dateien](referenz/sammlungen.md#dateien) an, nennt jeder Datensatz sie in `files` mit `id`, Name, Typ und Größe. Den Inhalt liefert `GET /plugin/records/belege/{id}/files/{file_id}` als rohe Bytes, bei Bildern mit `?variant=preview` auch klein.
+
+Hochladen kann der Dienst nichts, denn jede Datei gehört der Person, die sie hochgeladen hat. Beim Ersetzen eines Datensatzes lässt du die `id`s in `data` stehen; fehlt eine, löscht clubforge die Datei. Eine neue `id` ergibt `422 unknown_file`.
 
 ## Eigene Termine
 
@@ -3749,6 +4359,47 @@ Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
 - `202` heißt angenommen, nicht zugestellt: Wer das Plugin [stummgeschaltet](datenschutz.md) hat, bekommt nichts. Das erfährst du nicht.
 - Die [Grenzen](referenz/grenzwerte.md#dienst) zählen getrennt von `notify:send`.
 - clubforge prüft deinen Text nicht. Schreib nichts Vertrauliches hinein: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+## Im Kanal einer Gruppe schreiben
+
+Mit `chat:write` schreibt dein Plugin in den Kanal der Gruppen, die der Admin freigibt. Die Nachricht trägt den Namen des Plugins und das Zeichen „Plugin“. Direktnachrichten,
+Themen und Termin-Chats gibt es für Plugins nicht.
+
+`GET /plugin/channels` nennt die Kanäle, `POST /plugin/messages` schreibt:
+
+```json
+{
+  "conversation_id": "01990000-0000-7000-8000-000000000001",
+  "text": "Halle 2 ist am Dienstag **frei**.",
+  "key": "halle-2-2026-10-20"
+}
+```
+
+- `key` ist dein eigener Schlüssel. Dieselbe Anfrage noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`.
+- `text` hat höchstens 4000 Zeichen und kennt dieselbe Auszeichnung wie der Chat. Der Wortfilter des Vereins gilt auch hier (`blocked_word`).
+- Höchstens 30 Nachrichten je Kanal und Stunde und 300 am Tag, danach `429 chat_limit` mit `Retry-After`.
+- `DELETE /plugin/messages/{id}` löscht eine eigene Nachricht. Melden und entfernen können Mitglieder und Admins sie wie jede andere.
+
+### Auf Fragen antworten
+
+Mit `chat:mentions` erfährt der Dienst, wenn ihn jemand im Kanal anspricht: mit `@Name` oder als Antwort auf eine seiner Nachrichten. Den übrigen Verlauf bekommt er nie zu sehen.
+
+1. Der Webhook `BotMentioned` nennt `message_id`, `conversation_id`, `rudel_id` und `person`, aber nicht den Text.
+2. `GET /plugin/messages/{message_id}` liefert den Text, solange die Nachricht noch dasteht. Gelöscht, gemeldet oder abgelaufen: `404`.
+3. Antworte mit `POST /plugin/messages` und `reply_to_id`. Wer gefragt hat, bekommt eine Mitteilung.
+
+```python
+frage = api.get(f"/plugin/messages/{data['message_id']}").json()
+api.post("/plugin/messages", json={
+    "conversation_id": frage["conversation_id"],
+    "reply_to_id": frage["id"],
+    "text": antwort(frage["text"]),
+    "key": f"antwort-{frage['id']}",
+})
+```
+
+Nimm die ID der Frage in den Schlüssel: Kommt der Webhook zweimal, steht die Antwort trotzdem nur einmal da. Personen, für die das Plugin nicht freigegeben ist, können es nicht
+ansprechen. Nachrichten von Plugins lösen nie `BotMentioned` aus, damit sich zwei nicht endlos antworten. Wird das Plugin erst beim Bearbeiten genannt, erfährt es davon nichts.
 
 ## Zusagen lesen
 
@@ -3915,8 +4566,9 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `open_to_everyone` | 403 | `rejected` mit `details.problem` | „Dieses Plugin ist für alle freigegeben. Termine des ganzen Vereins zeigt es nur, wenn die Freigabe auf eine Auswahl beschränkt ist“ |
 | `plugin_forbidden` | 403 | `forbidden` | „Dieses Plugin ist für dich nicht freigegeben“ |
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
+| `stats_forbidden` | 403 | `forbidden` | „Diese Statistik sehen nur bestimmte Rollen des Plugins“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“ |
+| `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
 | `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
 | `page_not_found` | 404 | `unavailable` | „Diese Seite gibt es im Plugin nicht“ |
 | `plugin_not_found` | 404 | `unavailable` | „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
@@ -3928,16 +4580,26 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `record_key_used` | 409 | `rejected` mit `details.problem` | „Diesen Schlüssel hast du schon für einen Eintrag mit anderem Inhalt oder einen gelöschten benutzt“ |
 | `version_conflict` | 409 | `conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | `code_expired` | 410 | `rejected` mit `details.problem` | „Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte öffne die Seite noch einmal aus der App“ |
+| `too_large` | 413 | `rejected` mit `details.problem` | „Hier sind Dateien bis … MB erlaubt“, „Bilder dürfen höchstens 10 MB groß sein“, „Dateien dürfen höchstens 20 MB groß sein“ |
+| `unsupported_type` | 415 | `rejected` mit `details.problem` | „Hier gehen nur: …“, „HEIC-Bilder werden nicht angenommen, bitte als JPEG hochladen“, „Erlaubt sind Bilder, PDF, Office-Dateien, ZIP und GPX“ |
 | `blocked_word` | 422 | `rejected` mit `details.problem` | „Der Text enthält ein Wort, das hier nicht erlaubt ist“ |
 | `empty_role` | 422 | `rejected` mit `details.problem` | „Diese Rolle hat gerade niemand“ |
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
+| `invalid_file` | 422 | `rejected` mit `details.problem` | „Die Datei ist leer“, „Das Bild lässt sich nicht lesen“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
-| `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“ |
+| `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“, „from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026“, „Der Zeitraum darf höchstens 36 Monate lang sein“, „Diese Gruppe gibt es nicht“, „Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
 | `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
+| `no_files` | 422 | `rejected` mit `details.problem` | „Diese Sammlung nimmt keine Dateien an“ |
+| `period_open` | 422 | `rejected` mit `details.problem` | „Statistik gibt es nur für abgeschlossene Zeiträume“ |
 | `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](referenz/grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
+| `unknown_file` | 422 | `rejected` mit `details.problem` | „Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen“ |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
 | `notify_limit` | 429 | `rate_limited` | – |
+| `upload_quota` | 429 | `rejected` mit `details.problem` | „Zu viele abgelehnte Uploads, bitte später noch einmal versuchen“ |
+| `storage_error` | 502 | `offline` | „Die Datei konnte nicht gespeichert werden“ |
+| `attachments_off` | 503 | `unavailable` | „Anhänge sind auf diesem Server nicht eingerichtet“ |
+| `upload_busy` | 503 | `offline` | „Gerade werden zu viele Dateien verarbeitet, bitte gleich noch einmal versuchen“ |
 
 Nicht aufgeführt sind allgemeine Störungen: ohne Verbindung und bei Status 502 bis 504 kommt `offline`, bei 429 `rate_limited`.
 
@@ -3960,8 +4622,10 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 403 | `missing_scope` | „Dem Dienstkonto fehlt das Recht …“, „Dem Plugin fehlt das Recht …“ |
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
 | 403 | `plugin_account` | „Plugins bekommen Änderungen als Webhook, nicht als Liste“ |
+| 404 | `channel_not_found` | „Diesen Kanal oder die Nachricht, auf die du antwortest, gibt es für das Plugin nicht“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“ |
+| 404 | `message_not_found` | „Nachricht nicht gefunden“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“, „Datei nicht gefunden“, „Unterhaltung nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | 409 | `event_past` | „Der Termin ist schon vorbei und lässt sich nicht mehr ändern“ |
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
@@ -3983,6 +4647,7 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 422 | `quota_exceeded` | „Höchstens … Datensätze und … MB je Plugin; von Mitgliedern gelöschte zählen 30 Tage lang mit“, „Höchstens … Datensätze und … MB je Plugin“, „Höchstens … Datensätze an derselben Stelle“ |
 | 422 | `single_event` | „Der Termin gehört zu keiner Serie, bitte den Termin selbst ändern“ |
 | 422 | `too_many_records` | „Höchstens … Zeilen je Namespace und Besitzer“ |
+| 422 | `unknown_file` | „Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen“ |
 | 422 | `unknown_person` | „Eine genannte Person gibt es nicht“ |
 | 422 | `use_records` | „Für eine Sammlung gibt es /plugin/records“ |
 | 429 | `bulk_change` | „Zu viele Absagen, Verschiebungen oder Löschungen in einer Stunde. Weiter geht es erst, wenn ein Vereins-Admin das freigibt“ |
@@ -4032,7 +4697,9 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
 | 413 | `too_large` | „Die Datei ist zu groß“ |
 | 415 | `unsupported_type` | „Bitte das Manifest als JSON-Datei oder das Paket als ZIP hochladen“ |
 | 422 | `clubforge_too_old` | „Dieses Plugin braucht clubforge … oder neuer“ |
+| 422 | `form_restricted` | „Ein öffentliches Formular geht nur, wenn das Plugin nicht auf Gruppen beschränkt ist“ |
 | 422 | `identity_required` | „Öffentlich geht nur ein Plugin, das niemanden erkennt“ |
+| 422 | `invalid_form` | „Dieses Formular gibt es im Plugin nicht“ |
 | 422 | `invalid_host` | „Das Manifest nennt diesen Host nicht“ |
 | 422 | `invalid_manifest` | „Das Manifest ist ungültig“ |
 | 422 | `invalid_restriction` | „Eine Auswahl gibt es nur mit Beschränkung“ |
@@ -4102,6 +4769,16 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Daten je Person | 25 MB |
 | Alle Seiten ohne Zustimmung zusammen | 25.000 Datensätze, 50 MB |
 
+### Dateien an Datensätzen
+
+| Was | Grenze |
+| --- | --- |
+| Eine Datei | 20 MB, Bilder 10 MB; das Manifest kann weniger verlangen (`max_mb`) |
+| Dateien je Datensatz | 20 |
+| Dateien je Plugin | 5 GB |
+| Dateien je Person in einem Plugin | 1250 MB |
+| Hochgeladen, aber noch an keinem Datensatz | 1 Tag |
+
 ### Datensätze mit `sync: true` und Karten (`/ext`), gemeinsam
 
 | Was | Grenze |
@@ -4133,8 +4810,11 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Benachrichtigungen | 6 je Stunde, davon an den Verein 2 am Tag |
 | Benachrichtigungen an einzelne Personen | 30 Personen je Stunde, 20 je Anfrage |
 | Benachrichtigungen an eine Rolle | 6 je Stunde und Rolle |
+| Nachrichten in Kanälen | 30 je Kanal und Stunde, 300 am Tag |
 | Zeitraum bei `GET /events` | 400 Tage |
 | Termine je Seite in der Brücke | 500 |
+| Zeitraum bei `stats.series` | 36 Monate |
+| Antworten je Seite bei `stats.commitments` | 2.000 |
 | Knopfdrücke je Person und Karte | 10 je Minute |
 
 ### Benachrichtigungen von einer Seite
@@ -4223,8 +4903,9 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `blocks` | nein | Liste aus [FormBlock](referenz/stellen-und-bloecke.md#formular-uiform) oder [TableBlock](referenz/stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten |
 | `pages` | nein | Liste aus [AppPage](referenz/manifest.md#apppage) oder [BlocksPage](referenz/manifest.md#blockspage) oder [ExternalPage](referenz/manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
 | `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
+| `public_forms` | nein | Liste aus [PublicForm](referenz/manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](referenz/oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](referenz/manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](referenz/bruecke.md#notifysend) auslösen darf |
-| `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
+| `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](referenz/manifest.md#service) | Eigener Dienst: [Dienst](referenz/dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](referenz/webhooks.md) |
@@ -4290,6 +4971,7 @@ Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu 
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](referenz/sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
+| `files` | nein | [Files](referenz/sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
 
 ## Seiten
 
@@ -4319,7 +5001,7 @@ Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Andro
 
 ### BlocksPage
 
-Noch nicht verfügbar.
+Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?ziel=<ID>`](referenz/bruecke.md).
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
@@ -4342,7 +5024,7 @@ Genau eines von `page` und `block`. Welche Stelle wo erscheint und was `visible_
 
 ## Blöcke
 
-`ui.card` und `ui.section` zeigt die App als feste Karten, `ui.form` und `ui.table` noch nicht. Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](referenz/stellen-und-bloecke.md#blöcke-im-manifest).
+Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](referenz/stellen-und-bloecke.md#blöcke-im-manifest).
 
 ## Option
 
@@ -4357,7 +5039,7 @@ Für `settings` und Formularfelder mit Auswahl.
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
-| `mode` | ja | `external` \| `proxied` | `external`: eigener Server. `proxied`: noch nicht verfügbar |
+| `mode` | ja | `external` \| `proxied` | `external`: eigener Server. `proxied`: [Container neben clubforge](betrieb.md#dienst-neben-clubforge) |
 | `url` | nein | Text, höchstens 500 Zeichen | Vorschlag für die Adresse; der Admin darf eine andere eintragen |
 | `egress_hosts` | nein | Liste aus Hostname, höchstens 10 | nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei |
 
@@ -4428,6 +5110,22 @@ Feste Zeiten in der Ortszeit des Vereins. Der Dienst bekommt dann den Webhook [`
 | `weekday` | nein | Ganzzahl, 1 bis 7 | genau bei `week`: 1 ist Montag, 7 ist Sonntag |
 | `day` | nein | Ganzzahl, 1 bis 28 | genau bei `month`: Tag des Monats, höchstens 28, damit es ihn immer gibt |
 
+## PublicForm
+
+Formular für Leute ohne Konto. Weg, Regeln und Grenzen: [Öffentliche Formulare](referenz/oeffentlich.md).
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name des Formulars, steht im Link |
+| `title` | ja | [Text](referenz/manifest.md#text), höchstens 80 Zeichen | Überschrift |
+| `text` | nein | [Text](referenz/manifest.md#text), höchstens 1.000 Zeichen | Text unter der Überschrift |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung aus `collections` mit `owner: "club"` |
+| `fields` | ja | Liste aus [FormField](referenz/stellen-und-bloecke.md#formfield), 1 bis 30 | Felder in der Reihenfolge der Anzeige, ohne `kind: member` und ohne Dateien |
+| `submit` | nein | [Text](referenz/manifest.md#text), höchstens 80 Zeichen | Beschriftung des Knopfs |
+| `done` | nein | [Text](referenz/manifest.md#text), höchstens 1.000 Zeichen | Text nach dem Absenden |
+| `review` | ja | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 10 | Rollen, die Einsendungen prüfen; jede steht auch unter `write` der Sammlung |
+| `keep_days` | nein, sonst `30` | Ganzzahl, 1 bis 90 | Tage, nach denen eine ungeprüfte Einsendung verfällt |
+
 ## NoticeTemplate
 
 Eine Vorlage für [`notify.send`](referenz/bruecke.md#notifysend).
@@ -4442,7 +5140,8 @@ Eine Vorlage für [`notify.send`](referenz/bruecke.md#notifysend).
 
 ## Stats
 
-Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
+Wer [`stats.series`](referenz/bruecke.md#statsseries) und [`stats.commitments`](referenz/bruecke.md#statscommitments) aufrufen darf. Die Zahlen gehören keiner Person,
+deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-Admins sehen sie nur mit einer davon, etwa `club_admin`.
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
@@ -4489,6 +5188,11 @@ Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
 - `plugin` in `read` oder `write` braucht einen Dienst.
 - `sync: true` geht nur mit genau `"read": ["viewers"]`.
 
+**Öffentliche Formulare**
+
+- `collection` hat `owner: "club"`, und das Formular nennt alle Pflichtfelder. `kind: member` und Felder mit `format: file` gehen nicht.
+- Jede Rolle aus `review` steht in `roles` (oder ist `club_admin`) und als `role:<id>` unter `write` der Sammlung.
+
 **Dienst und Hosts**
 
 - `webhooks` braucht einen Dienst und das Recht zum Ereignis.
@@ -4517,6 +5221,59 @@ danach öffentlich lesbar. `pack` listet diese Dateien auf; sieh die Liste vor d
 Webhook-Geheimnis (`whsec_…`) oder einen privaten Schlüssel, bricht es ab, ebenso `check`. Andere Passwörter erkennt es nicht.
 
 Ein Plugin ohne Seite mit `kind: app` lädst du auch als einzelne JSON-Datei hoch.
+
+---
+
+Datei: docs/plugins/referenz/oeffentlich.md
+
+# Öffentliche Formulare
+
+Ein Formular für Leute ohne Konto: Probetraining anfragen, Halle mieten, Helfer für das Vereinsfest melden. clubforge baut die Seite aus dem
+Manifest, du schreibst dafür kein HTML und brauchst keinen Dienst.
+
+Vollständiges Beispiel: [Anfragen von außen](rezepte/anfragen-von-aussen.md). Die Felder stehen unter [`PublicForm`](referenz/manifest.md#publicform).
+
+## Der Weg einer Einsendung
+
+1. Ein Vereins-Admin öffnet das Formular am Plugin und bekommt den Link, `https://<verein>/formular/<plugin>/<formular>`.
+2. Jemand füllt es aus. clubforge prüft die Angaben gegen das Schema der Sammlung.
+3. Die Einsendung **wartet**. Sie steht noch nicht in der Sammlung: Weder deine Seiten noch dein Dienst, Webhooks, Assistenten oder die Ausfuhr sehen sie.
+4. Wer eine Rolle aus `review` hat, bekommt eine Benachrichtigung ohne Inhalt und findet sie in der App im Menü unter **Einsendungen prüfen**, solange welche warten.
+5. **Übernehmen** legt einen Datensatz an. Er gehört der Person, die übernimmt, mit allen Prüfungen wie bei einem eigenen Eintrag. **Ablehnen** löscht
+   die Einsendung sofort.
+
+Was niemand prüft, verschwindet nach `keep_days` Tagen von selbst. Das steht auch auf der Seite.
+
+## Was gilt
+
+- `owner` der Sammlung ist `club`. Jede Rolle aus `review` steht dort auch unter `write`, als `role:<id>`.
+- Das Formular nennt alle Pflichtfelder der Sammlung.
+- `kind: member` und Dateien gehen nicht: Von außen soll niemand Mitglieder nennen oder etwas hochladen.
+- Übernommen wird als Mitglied: `author` in `read` meint danach die Person, die übernommen hat, nicht die, die geschrieben hat.
+- Bei Plugins, die der Verein auf einzelne Gruppen beschränkt hat, lässt sich kein Formular öffnen. Sie dürfen am ganzen Verein nichts anlegen.
+
+**Ändert sich das Formular oder seine Sammlung in einer neuen Fassung, ist es wieder zu.** Der Admin öffnet eine bestimmte Fassung und entscheidet dann neu.
+Beispiel: Kommt ein Feld für das Geburtsdatum dazu, soll das niemand übersehen.
+
+## Schutz vor Missbrauch
+
+| Grenze | Wert |
+|---|---|
+| Einsendungen von einem Anschluss | 10 je Stunde, 30 am Tag |
+| Einsendungen je Formular | 60 je Stunde, 200 am Tag |
+| Einsendungen, die je Formular warten | 200 |
+| Größe einer Einsendung | 200 KB, der Datensatz wie sonst 64 KB |
+
+Dazu kommen ein unsichtbares Feld für Programme und eine Mindestzeit von drei Sekunden. Ein Rätsel zum Lösen gibt es nicht, und auch kein Skript und kein
+Cookie. Ist eine Grenze erreicht, sagt die Seite das; die Eingaben bleiben stehen.
+
+**Prüfe trotzdem jede Einsendung.** Name und Mailadresse sind Angaben, keine Nachweise. Öffne Links aus Einsendungen nur mit Vorsicht.
+
+## Datenschutz
+
+Frag nur, was ihr wirklich braucht, und sag im `text`, wofür. Bei Kindern fragt ihr die Eltern. Der Link zur Datenschutzerklärung des Vereins steht auf der Seite.
+Eine Anfrage von jemandem ohne Konto taucht in keiner Auskunft und in keinem Austritt auf. **Löscht übernommene Einträge deshalb selbst,** sobald
+ihr sie nicht mehr braucht. Mehr: [Datenschutz](datenschutz.md#anfragen-von-außen).
 
 ---
 
@@ -4553,8 +5310,12 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `notify:roles` | Rollen des Plugins benachrichtigen | Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar. | – |
 | `events:write` | Eigene Termine anlegen und ändern | Unter dem Namen des Plugins, nur in freigegebenen Gruppen und nur selbst angelegte Termine. Was jemand von Hand ändert, bleibt. Es kann Personen als Verantwortliche eintragen, die ihm ihre Kennung gegeben haben: Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt. | Dienst |
 | `events:write:club` | Eigene Termine für den ganzen Verein | Auch Termine an alle Mitglieder statt nur an freigegebene Gruppen. | `events:write`, Dienst |
+| `chat:write` | In Kanälen schreiben | Unter dem Namen des Plugins, nur in Kanälen freigegebener Gruppen, nie in Direktnachrichten. | Dienst |
+| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen | Nur Nachrichten mit @Name oder Antworten auf das Plugin, nicht den übrigen Verlauf. | `chat:write`, Dienst |
 | `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
 | `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
+| `stats:read` | Zusammengefasste Statistik lesen | Zählungen je Terminserie und Zeitraum; Werte aus weniger als fünf Personen fehlen. Keine Namen. | – |
+| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen | Zeitpunkt und Art jeder Zu- und Absage mit einer eigenen Kennung nur für die Statistik statt des Namens. Ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | – |
 
 „Dienst“ heißt: Das Recht nützt nur mit `service`. Rechte ohne diesen Vermerk gelten für Seite und Dienst gemeinsam.
 
@@ -4594,10 +5355,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 | Recht | Vorgesehen für |
 | --- | --- |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
-| `chat:write` | In Kanälen schreiben |
-| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
-| `stats:read` | Zusammengefasste Statistik lesen |
-| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |
@@ -4649,6 +5406,7 @@ Seiten greifen über die [Brücke](referenz/bruecke.md#recordslist) zu, der Dien
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](referenz/sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
+| `files` | nein | [Files](referenz/sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
 
 ## Besitzer
 
@@ -4832,6 +5590,65 @@ Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfähr
 - **Mit `sync: true`** gelten Grenzen auch, aber erst, wenn der Eintrag beim Server ankommt. Wer offline speichert, erfährt also später, dass nichts mehr frei war. Für knappe Plätze nimm `sync: false`.
 - **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` passend.
 
+## Dateien
+
+Fotos, PDFs und Office-Dateien gehören zu einem Datensatz: ein Beleg zur Abrechnung, ein Bild zum Gerät. Zwei Angaben im Manifest genügen, ein Feld mit `"format": "file"` und `files` an der Sammlung:
+
+```json
+"collections": {
+  "belege": {
+    "schema": {
+      "type": "object",
+      "required": ["zweck", "dateien"],
+      "properties": {
+        "zweck": { "type": "string", "maxLength": 200 },
+        "dateien": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": { "type": "string", "format": "file" }
+        }
+      }
+    },
+    "owner": "club",
+    "read": ["author", "role:kasse"],
+    "write": ["author"],
+    "files": { "types": ["image", "pdf"], "max_mb": 10 }
+  }
+}
+```
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `max_mb` | nein, sonst `10` | Ganzzahl, 1 bis 20 | Größte Datei in MB; Bilder höchstens 10 |
+| `types` | nein, sonst `["image", "pdf"]` | Liste aus `image` \| `pdf` \| `office`, 1 bis 3 | Was die Sammlung annimmt, erkannt am Inhalt der Datei |
+
+`files: {}` nimmt die Vorgaben. In der Seite sind es drei Schritte, vollständig im Rezept [Belege mit Foto](rezepte/belege-mit-foto.md):
+
+1. [`files.upload`](referenz/bruecke.md#filesupload) lädt die Datei hoch und liefert ihre `id`.
+2. [`records.put`](referenz/bruecke.md#recordsput) speichert die `id` im Feld. Erst damit hängt die Datei am Datensatz.
+3. [`files.read`](referenz/bruecke.md#filesread) holt den Inhalt. Name, Typ und Größe stehen schon in `files` am Datensatz.
+
+**Wer sie sieht:** genau, wer den Datensatz liest. Eigene Rechte haben Dateien nicht, und es gibt keinen Link, den man weitergeben könnte.
+
+**Was mit ihnen passiert:**
+
+- Bilder speichert clubforge neu als WebP, höchstens 2048 Pixel, ohne Aufnahmeort und Kameradaten. Das Original bleibt nicht erhalten; für `max_mb` zählt die neue Fassung. PDFs und Office-Dateien bleiben, wie sie sind, **mit** ihren Angaben zu Autor und Programm.
+- Eine Datei, die kein Datensatz nennt, verschwindet 24 Stunden nach dem Hochladen.
+- Streichst du ihre `id` beim Ändern aus `data` oder löschst den Datensatz, ist die Datei weg.
+- Anhängen kann eine Datei nur, wer sie hochgeladen hat, und nur an einen Datensatz. Wer einen fremden Datensatz ändern darf, lässt vorhandene `id`s stehen oder streicht sie.
+
+**Was du wissen musst:**
+
+- Hochladen braucht die Zustimmung der Person; rufe vorher `identity.token` auf. Bei `identity: none` gibt es keine Dateien.
+- Der [Dienst](referenz/dienst.md#dateien) liest Dateien, hochladen kann er keine.
+- Nur mit `sync: false`. Blöcke (`ui.form`, `ui.table`) zeigen Dateien nicht.
+- Der Verein braucht einen [Objektspeicher](../betrieb/anhaenge.md). Ohne ihn kommt `unavailable`; sag das der Person, statt den Knopf still scheitern zu lassen.
+- Anhänge in Chat und Terminen kann man melden, Dateien an Datensätzen nicht. Lesen viele mit, sorge selbst dafür, dass eine Rolle Einträge löschen kann.
+- Beim [Export](betrieb.md#daten-sichern-und-einlesen) stehen nur die `id`s in der Datei. Einlesen lassen sich Datensätze mit Dateien nur, solange diese noch daran hängen.
+- Videos, GPX-Strecken und ZIP-Archive nimmt clubforge hier nicht an. Weitere [Grenzen](referenz/grenzwerte.md#dateien-an-datensätzen).
+- Ältere clubforge kennen `files` nicht und lehnen das Manifest ab. Setze `min_clubforge` auf `0.8.6`.
+
 ## Was Sammlungen nicht können
 
 - **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Startdaten liest ein Vereins-Admin als [Datei](betrieb.md#daten-sichern-und-einlesen) ein. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
@@ -4855,12 +5672,12 @@ Eine Teilmenge von JSON-Schema. Die oberste Ebene ist ein Objekt.
 - `type` darf eine Liste aus einem Typ und `"null"` sein, etwa `["string", "null"]`. Ein `enum` ohne `type` meint Texte.
 - Felder, die nicht in `properties` stehen, sind immer verboten, auch ohne `additionalProperties`. Erlaubt ist dort nur `false`.
 - Texte und Listen haben auch ohne `maxLength` und `maxItems` eine [Obergrenze](referenz/grenzwerte.md#schema-einer-sammlung).
-- `format` kennt `date` (`2026-10-15`), `date-time` (mit Zeitzone), `uuid` und `uri` (nur `https`).
+- `format` kennt `date` (`2026-10-15`), `date-time` (mit Zeitzone), `uuid`, `uri` (nur `https`) und `file` ([Datei](#dateien)).
 - `$ref`, `pattern`, `anyOf`, `oneOf`, `allOf`, `default` und alles Übrige lehnt der Prüfer ab.
 - Feldnamen haben 1 bis 60 Zeichen und enthalten kein `/`.
 
-**Personen speichern:** Damit clubforge eine Kennung als Person erkennt, muss das Feld auf oberster Ebene liegen, `"type": "string", "format": "uuid"` haben und in einem Block `ui.form` der Sammlung mit `"kind": "member"` stehen. Der Block wird noch nicht
-angezeigt, sagt clubforge aber, welches Feld Personen nennt. Er muss auch alle Pflichtfelder der Sammlung enthalten. Nur mit ihm prüft clubforge, ob es die Person gibt, und zeigt sie nach einem Widerruf nicht mehr. Ohne ihn bleibt die
+**Personen speichern:** Damit clubforge eine Kennung als Person erkennt, muss das Feld auf oberster Ebene liegen, `"type": "string", "format": "uuid"` haben und in einem Block `ui.form` der Sammlung mit `"kind": "member"` stehen. Du musst den Block
+nirgends anzeigen; er sagt clubforge schon so, welches Feld Personen nennt. Er muss auch alle Pflichtfelder der Sammlung enthalten. Nur mit ihm prüft clubforge, ob es die Person gibt, und zeigt sie nach einem Widerruf nicht mehr. Ohne ihn bleibt die
 Kennung ein gewöhnlicher Text.
 
 **Ändern:** Ein neues Schema gilt ab dem nächsten Schreiben; vorhandene Datensätze bleiben, wie sie sind. Siehe [Sammlungsschema ändern](rezepte/schema-aendern.md).
@@ -4890,7 +5707,7 @@ Es gibt zwei Arten von Bausteinen, die leicht zu verwechseln sind:
 |---|---|---|---|
 | [Anzeige-Bausteine](#anzeige-bausteine-des-dienstes) | Daten, die der Dienst schreibt | veränderlich | ja, in allen Apps |
 | [Feste Karten](#feste-karte-uicard-und-uisection) und Menüeinträge im Manifest | `blocks` und `slots` | fest | ja, in allen Apps |
-| [Formulare und Tabellen im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | aus einer Sammlung | **noch nicht** |
+| [Formulare und Tabellen im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | aus einer Sammlung | ja, in allen Apps ab 0.8.7 |
 
 ## Anzeige-Bausteine des Dienstes
 
@@ -4978,12 +5795,13 @@ Besitzer: `club`, `rudel`, `member`
 |---|---|
 | `nav.sidebar`, `nav.more`, `admin.page` | als Eintrag unter **Apps**: am großen Bildschirm in der Seitenleiste, sonst unter **Verein** und im Profil. Eine Seite steht dort nur einmal, auch wenn mehrere Stellen sie nennen |
 | `home.card` | unter **Verein › Apps**. Auf „Heute“ stehen nur Karten von Diensten, die etwas zu tun geben oder an die Person selbst gehen |
-| `event.section` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten |
-| `event.aside`, `event.form`, `group.section`, `profile.section` | noch nirgends |
+| `event.section`, `event.aside`, `event.form` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten. Alle drei stehen an derselben Stelle |
+| `group.section` | in jeder freigegebenen Gruppe unter „Info“, nie in einer privaten |
+| `profile.section` | im eigenen Profil, nie in dem anderer |
 
-An `home.card` und `event.section` zeigt die App nur [feste Karten](#feste-karte-uicard-und-uisection), noch keine Formulare und Tabellen.
+Vor 0.8.7 zeigte die App an `home.card` und `event.section` nur [feste Karten](#feste-karte-uicard-und-uisection), an den übrigen Stellen nichts.
 
-- Führt der Link einer Karte am Termin auf eine eigene Seite, bekommt diese die ID des Termins als `target`. Bei `identity: none` nicht: Sie
+- Führt der Link einer Karte am Termin oder in einer Gruppe auf eine eigene Seite, bekommt diese deren ID als `target`. Bei `identity: none` nicht: Sie
   könnte verraten, wer schreibt.
 - Einträge sieht nur, wer das Plugin nutzen und die Seite öffnen darf. Wird das entzogen, öffnet sich die Seite sofort nicht mehr; der Eintrag
   verschwindet, sobald die App das nächste Mal nachfragt, bei offener App spätestens nach einer Minute beim nächsten Seitenwechsel.
@@ -5008,7 +5826,13 @@ Die Dateien der Seite bleiben öffentlich. Die Daten schützt `read` der Sammlun
 
 ## Blöcke im Manifest
 
-`ui.card` und `ui.section` zeigt die App an `home.card` und `event.section`. `ui.form` und `ui.table` sind noch nicht verfügbar: Der Prüfer kontrolliert sie bereits, die App zeigt sie nicht. Baue Formulare und Tabellen im Web-Paket; die [Vorlage `formular`](../../plugins/vorlagen/formular) ist ein guter Anfang.
+Ein vollständiges Beispiel: [Formular und Liste ohne Programmieren](rezepte/formular-ohne-code.md).
+
+- **Woran der Eintrag hängt,** sagt die Stelle: am Termin an diesem (oder an der Serie, je nach `owner` der Sammlung), in der Gruppe an ihr, im Profil an der Person selbst.
+- **Mit `sync: true`** gehen Formular und Tabelle auch ohne Netz. **Mit `sync: false`** nur mit Verbindung; die App legt dann nichts auf dem Gerät ab.
+- Ein Formular sieht nur, wer dort schreiben darf, und eine Tabelle nur, wer die Sammlung lesen darf. Eigene Einträge lassen sich in der Tabelle löschen, ändern nicht.
+- Wer abschickt, nennt sich damit deinem Dienst. Plugins mit `identity: none` haben deshalb keine Formulare und Tabellen.
+- Braucht ein Formular eine Feldart, die eine ältere App nicht kennt, zeigt diese den ganzen Block nicht statt eines halben.
 
 ### Formular: `ui.form`
 
@@ -5128,6 +5952,7 @@ clubforge meldet deinem [Dienst](referenz/dienst.md), wenn etwas geschieht. Dazu
 | `ExtensionAction` | Knopf in einer Karte des Plugins gedrückt | – | nein | `record_id`, `namespace`, `type`, `key`, `owner_type`, `owner_id`, `action`, `person` |
 | `ExtensionSubmitted` | Eintrag im Plugin angelegt oder geändert | – | nein | `record_id`, `collection`, `person` |
 | `ExtensionDeleted` | Eintrag im Plugin gelöscht | – | ja | `record_id`, `collection`, `person` |
+| `BotMentioned` | Plugin im Chat erwähnt | `chat:mentions` | nein | `message_id`, `conversation_id`, `rudel_id`, `person` |
 | `MemberDeactivated` | Mitglied ausgetreten | – | ja | `person` |
 | `MemberAnonymized` | Mitglied gelöscht | – | ja | `person` |
 | `ConsentRevoked` | Zustimmung zum Plugin entzogen | – | ja | `person`, `kind`, `scope` |
@@ -5141,7 +5966,6 @@ Noch nicht verfügbar, im Manifest aber erlaubt:
 
 | Ereignis | Vorgesehen für |
 | --- | --- |
-| `BotMentioned` | Plugin im Chat erwähnt |
 
 Hat der Dienst die Änderung selbst ausgelöst, etwa mit [`PUT /events/{key}`](referenz/dienst.md#eigene-termine), steht in `data` zusätzlich `by_self: true`.
 Übergehe diese Meldungen, sonst antwortet er endlos auf sich selbst.
@@ -5284,7 +6108,7 @@ Bis du es freigibst, läuft nichts.
 | **Nur für ausgewählte Gruppen** oder **Im ganzen Verein** | siehe unten. Ohne Wahl bleibt der Knopf gesperrt |
 | **Verbindungen der Plugin-Seiten** | fremde Server, die die Seiten ansprechen möchten |
 | **Rollen** | wer im Plugin welche Aufgabe hat, etwa „Auswertung“. Ohne Zuordnung sieht diese Daten oft niemand |
-| **Adresse des Dienstes** | nur bei einem Dienst außerhalb; nennt dir der Herausgeber |
+| **Adresse des Dienstes** | nur bei einem Dienst außerhalb; nennt dir der Herausgeber. Ein Dienst neben clubforge braucht keine, ihn richtet ein, wer den Server betreibt ([unten](#dienst-neben-clubforge)) |
 
 **Freigeben und aktivieren** schaltet es ein. Bei einem Dienst erscheinen dann einmalig **Neues Token des Dienstes** und **Neues Geheimnis für Webhooks**. Gib
 beides dem Betreiber auf sicherem Weg, nicht per Chat oder Mail.
@@ -5417,6 +6241,17 @@ Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **
 jede Person mit dem Link die Seite ohne Anmeldung und kann dem Dienst schreiben, auch wer kein Mitglied ist. Den Link zum Weitergeben zeigt clubforge unter dem Schalter.
 Hat das Plugin keine eigene Seite, steht dort ein Hinweis: Der Schalter öffnet dann nur die Schnittstelle.
 
+## Öffentliche Formulare
+
+Bringt ein Plugin [Formulare für Leute ohne Konto](referenz/oeffentlich.md) mit, stehen sie am Plugin unter **Formulare für Leute ohne Konto**. Alle sind zu, bis du sie
+einschaltest. Vorher:
+
+- Schau an, welche Angaben das Formular verlangt, und ob ihr sie wirklich braucht.
+- Gib mindestens einer Person eine der Rollen, die prüfen. Ohne sie liest niemand die Einsendungen, und sie verfallen.
+
+Den Link kopierst du unter dem Schalter. Ausschalten wirkt sofort; was schon wartet, bleibt zum Prüfen da. Ändert eine neue Fassung das Formular oder seine
+Sammlung, ist es wieder zu und du entscheidest neu.
+
 ---
 
 ## Dienst betreiben
@@ -5467,6 +6302,85 @@ systemctl status merkzettel
 - **Sicherungen** der eigenen Datenbank löschen gelöschte Personen nicht mit. Halte sie kurz und schreibe die Dauer in eure Datenschutzhinweise.
 - **Umzug auf einen anderen Host:** Der Vereins-Admin ändert die **Adresse des Dienstes** und bekommt dabei neues Token und Geheimnis. Der alte Server erfährt nichts davon, dort löschst du
   selbst.
+
+## Dienst neben clubforge
+
+Mit `"service": { "mode": "proxied" }` im Manifest läuft der Dienst als Container auf dem Server von clubforge. Er braucht keinen eigenen Namen, kein
+Zertifikat und keinen offenen Port. Einrichten kann ihn nur, wer sich auf dem Server anmeldet; in der Verwaltung geht das mit Absicht nicht.
+
+**Voraussetzungen:** Docker ab Version 28 und ein Image des Dienstes, aus einer Registry oder auf dem Server gebaut.
+
+### Einrichten
+
+1. Plugin in **Verwaltung › Plugins** hochladen und freigeben. Token und Geheimnis erscheinen einmalig. Unter **Dienst** steht, dass er auf dem Server noch fehlt.
+2. Auf dem Server, im Verzeichnis der Installation:
+
+   ```sh
+   deploy/plugin.sh add merkzettel --image registry.example.org/merkzettel:1.0.0
+   ```
+
+   Das Skript fragt Token und Geheimnis ab, ohne sie anzuzeigen, und startet den Dienst.
+   **Erwartet:** „Der Dienst von 'merkzettel' läuft.“ Bricht er ab, zeigt das Skript seine letzten Zeilen.
+3. Seite neu laden: Unter **Dienst** steht „Läuft als eigener Dienst neben clubforge auf diesem Server.“
+
+| Befehl | Wirkung |
+|---|---|
+| `deploy/plugin.sh list` | alle Dienste mit Zustand, Image und freigegebenen Zielen |
+| `deploy/plugin.sh update <id> --image …:1.1.0` | neue Fassung |
+| `deploy/plugin.sh update <id> --token` | nach **Neues Token** oder **Neues Geheimnis**: beide neu eingeben |
+| `deploy/plugin.sh update <id> --memory 512m` | mehr Speicher, Standard sind 256 MB |
+| `deploy/plugin.sh remove <id>` | anhalten und abmelden; die Daten bleiben, mit `--delete-data` sind sie weg |
+
+### Ziele außerhalb freigeben
+
+Der Dienst erreicht von sich aus nur clubforge, weder das Internet noch euer Netz: die Schnittstelle für Dienste und die öffentliche
+Adresse, die auch jeder Browser sieht. Braucht er eine fremde Schnittstelle, nennt das Manifest sie unter
+`egress_hosts`, und ihr entscheidet:
+
+```sh
+deploy/plugin.sh update merkzettel --allow-host api.example.org
+```
+
+Es gilt genau dieser Name, nur `https` auf Port 443. `--allow-host` ersetzt die bisherigen Ziele, `--no-hosts` nimmt alle zurück. Die Verbindungen laufen über einen kleinen
+Proxy, der Ziel und Menge ins Log schreibt; was übertragen wird, sieht er nicht. **Ein freigegebenes Ziel kann alles bekommen, was der Dienst weiß.** Verschicken Dienste an
+große Anbieter, unter deren Namen auch Fremde Daten ablegen können, schützt die Liste kaum.
+
+### Was der Container vorfindet
+
+| | |
+|---|---|
+| Lauschen | auf `HOST`:`PORT`, immer `0.0.0.0:8080` |
+| `CLUBFORGE_API` | Adresse für Aufrufe von `/api/v1/integration/…` und `/api/v1/auth/jwks.json` |
+| `CLUBFORGE_URL` | Adresse, unter der Mitglieder clubforge öffnen: für Links und als erwarteter Aussteller (`iss`) der Token |
+| `CLUBFORGE_TOKEN`, `CLUBFORGE_SECRET` | Zugang und Geheimnis für Webhooks |
+| `DATA_DIR` | `/data`, bleibt bei Updates erhalten und ist im Backup von clubforge |
+| `HTTPS_PROXY` | Weg nach draußen, leer ohne freigegebene Ziele. Die meisten Bibliotheken beachten die Variable von selbst, `fetch` in Node erst ab Version 24 mit `NODE_USE_ENV_PROXY=1` |
+
+Der Container läuft als Benutzer 10010 ohne besondere Rechte. Schreiben kann er nur in `/data` und `/tmp`. Weitere Einstellungen trägst du als Zeilen `NAME=Wert` in
+`deploy/plugins/<id>/dienst.env` ein, danach `deploy/plugin.sh update <id>`.
+
+### Seite und Dienst
+
+Die Seite des Plugins ruft den Dienst unter der Adresse von clubforge auf. In einer Datei neben `index.html`:
+
+```js
+const service = new URL('../api', import.meta.url).href; // …/plugins/merkzettel/api
+await fetch(`${service}/zettel`, { headers: { Authorization: `Bearer ${token}` } });
+```
+
+- Beim Dienst kommt das als `/api/zettel` an. Webhooks kommen wie sonst als `POST /webhook`; von außen ist dieser Weg nicht erreichbar.
+- **Wer fragt, sagt nur das [Token](referenz/dienst.md).** Cookie, IP-Adresse und Browser der Person bekommt der Dienst nicht zu sehen.
+- Von den Kopfzeilen der Antwort kommen `Content-Type`, `Content-Disposition` und `Retry-After` durch, alle anderen verwirft clubforge. Antworten werden nie zwischengespeichert.
+- Weiterleitungen (3xx) werden zu `502`, WebSockets gehen nicht. Anfragen sind höchstens 5 MB groß, nach 30 Sekunden ohne Antwort ist Schluss.
+- Als eigene Seite im Browser lässt sich nichts davon öffnen (`403`).
+
+Die Vorlage `plugins/vorlagen/dienst` läuft auch so: Im Manifest `"mode": "proxied"` eintragen, die Einstellung `dienst` streichen, in `app.js` `service` wie oben setzen und das Image mit dem
+beiliegenden `Dockerfile` bauen.
+
+### Updates und Backup
+
+`deploy/update.sh` lässt die Dienste in Ruhe, sie laufen weiter. `deploy/backup.sh` sichert Einrichtung, Zugang und `/data` mit, `deploy/restore.sh` spielt sie zurück und startet sie. Eine Datenbank in
+`/data` sichert es im laufenden Betrieb; wer sicher gehen will, legt dort selbst regelmäßig eine fertige Kopie ab.
 
 ---
 
@@ -5528,10 +6442,24 @@ kann das nicht verhindern, darauf achtet das Plugin.
 
 Dasselbe gilt für Neuigkeiten aus `NewsPublished` und für alles, was der Dienst auf eigenen Seiten, in Mails oder Kalendern ausgibt.
 
+## Im Chat
+
+Ein Plugin mit `chat:mentions` liest nur Nachrichten, die es mit `@Name` ansprechen oder auf seine antworten. Es weiß daraus, was jemand gefragt hat, und kennt die Person nur unter
+ihrer Kennung. Speichere Fragen nicht länger als für die Antwort nötig: Löscht die Person ihre Nachricht, erfährt der Dienst das nicht.
+Was das Plugin antwortet, lesen alle im Kanal. Gib dort nichts Persönliches aus.
+
 ## Plugins ohne Identität
 
 Steht im Manifest `"identity": "none"`, erfährt das Plugin nie, wer es benutzt. Das gilt gegenüber dem Plugin, **nicht** gegenüber dem Betrieb: Protokolle der Webserver können zeigen, welche
 IP-Adresse wann zugegriffen hat. Und dürfen nur wenige das Plugin nutzen, lässt sich leicht raten. Versprich deshalb nicht mehr als: „Das Vertrauensteam erfährt nicht, wer geschrieben hat.“
+
+## Anfragen von außen
+
+Über ein [öffentliches Formular](referenz/oeffentlich.md) schreiben Leute, die kein Konto haben. clubforge speichert ihre Angaben, bis jemand prüft, höchstens die
+Tage aus `keep_days`. Zum Schutz vor Missbrauch zählt es Einsendungen je Anschluss und merkt sich dafür die IP-Adresse nur als Prüfwert.
+
+Übernommene Einträge hängen an der Person, die übernommen hat. Will jemand von außen Auskunft oder Löschung, sucht ihr den Eintrag selbst.
+Legt fest, wer das tut und wann alte Anfragen weg sind.
 
 ## Was Autorinnen und Autoren tun
 
@@ -5569,6 +6497,8 @@ Unter **Ich › Plugins** sieht jede Person, was sie freigegeben hat, und kann
 |---|---|---|
 | Alles widerrufen | Einträge bleiben, das Plugin sieht keine Kennung mehr dazu | Hinweis `ConsentRevoked`, er muss löschen |
 | Austritt | 30 Tage später mit der Anonymisierung: Einträge von der Person und zu ihr | Hinweis `MemberAnonymized`, er muss löschen |
+| Datei gestrichen oder ihr Eintrag gelöscht | die Datei sofort, aus dem Objektspeicher binnen einer Stunde | je nach Plugin |
+| Einsendung abgelehnt oder nicht geprüft | sofort, sonst nach `keep_days` Tagen | erfährt nichts davon |
 | Termin oder Gruppe gelöscht | Einträge, die daran hängen | je nach Plugin |
 | Plugin entfernt | alles sofort | Hinweis `PluginUninstalled`, er muss löschen |
 
@@ -5578,7 +6508,7 @@ Ist der Dienst nicht erreichbar, versucht es clubforge rund sieben Tage. Danach 
 
 ## Auskunft
 
-Der Datenexport in clubforge enthält auch Plugins: `plugin_daten.json` mit den eigenen Einträgen, `plugins.json` mit Kennungen, Rollen, Freigaben und Zustimmungen. Was ein Dienst selbst gespeichert hat, ist nicht dabei. Dafür
+Der Datenexport in clubforge enthält auch Plugins: `plugin_daten.json` mit den eigenen Einträgen, `dateien.json` mit einer Liste der hochgeladenen Dateien, `plugins.json` mit Kennungen, Rollen, Freigaben und Zustimmungen. Was ein Dienst selbst gespeichert hat, ist nicht dabei. Dafür
 fragst du dessen Betreiber und nennst die Kennung aus `plugins.json`.
 
 ---
@@ -5628,7 +6558,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | Symptom | Ursache | Abhilfe |
 |---|---|---|
 | „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“ | Tippfehler in der Adresse; Plugin abgeschaltet; Person nicht unter **Wer darf es nutzen?**; Seite nur für eine Rolle (`visible_to`) | der Reihe nach prüfen. Auch Vereins-Admins brauchen die Rolle, wenn `club_admin` nicht genannt ist |
-| „Diese Seite kann die App noch nicht anzeigen.“ | Seite mit `"kind": "blocks"` oder `"external_app"` | Seite mit `"kind": "app"` bauen, siehe [Vorlage `formular`](../../plugins/vorlagen/formular) |
+| „Diese Seite kann die App noch nicht anzeigen.“ | Seite mit `"kind": "external_app"`; oder `"kind": "blocks"` in einer App vor 0.8.7 oder in einem Plugin mit `identity: none` | App aktualisieren oder Seite mit `"kind": "app"` bauen, siehe [Vorlage `formular`](../../plugins/vorlagen/formular) |
 | Statt der Seite steht **Im Browser öffnen** | Handy- oder Desktop-App | Knopf tippen, siehe [Am Handy](README.md#am-handy) |
 | Im Browser: „Dieser Link gilt nicht mehr. …“ | älter als zwei Minuten, ein zweites Mal geöffnet oder neu geladen | in der App noch einmal auf **Im Browser öffnen** tippen |
 | „Das Plugin hat seine Seite verlassen und wurde deshalb geschlossen.“ | Link oder Weiterleitung im Rahmen | `ui.navigate` oder `ui.openExternal` verwenden |
@@ -5660,7 +6590,9 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `quota_exceeded` | Plugin, Person oder Besitzer hat zu viele Einträge | Altes löschen; ein Eintrag statt vieler kleiner |
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |
-| `unavailable` | Methode ist noch nicht eingebaut (`act.run`, `stats.*`) | weglassen |
+| `unavailable` | Methode ist noch nicht eingebaut (`act.run`) | weglassen |
+| `rejected` mit `period_open` | `stats.series` mit einem Zeitraum, der noch läuft | nur [abgeschlossene Zeiträume](referenz/bruecke.md#statsseries) abfragen |
+| Statistik meldet `forbidden` | die Person hat keine Rolle aus `stats.visible_to`; auch Vereins-Admins brauchen eine, oder `club_admin` steht in der Liste | Rolle zuordnen |
 | `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | beim Anlegen mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) wiederholen; sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
 | `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
 | Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |

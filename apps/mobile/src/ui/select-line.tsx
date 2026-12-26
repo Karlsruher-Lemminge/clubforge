@@ -44,7 +44,7 @@ export function SelectLine<K extends string>({
         onPress={() => setOpen((o) => !o)}
         style={(s) => [styles.line, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
       >
-        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: FS.md, color: t.muted }}>
+        <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: FS.md, color: t.muted }}>
           {`${label}: `}
           <Text style={{ fontWeight: '700', color: t.text }}>{current?.label ?? ''}</Text>
         </Text>

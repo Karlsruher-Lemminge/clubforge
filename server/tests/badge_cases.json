@@ -3,6 +3,7 @@
   "cases": [
     {"name": "nichts", "conversations": [], "bell": [], "expect": 0},
     {"name": "ungelesene Nachrichten ohne Glocke", "conversations": [{"messages": [{"at": -5}, {"at": -4}]}], "bell": [], "expect": 2},
+    {"name": "Nachricht eines Plugins", "conversations": [{"messages": [{"at": -5, "plugin": true}, {"at": -4, "mine": true}]}], "bell": [], "expect": 1},
     {"name": "nur Nachrichten nach dem Lesestand", "conversations": [{"read": -4, "messages": [{"at": -5}, {"at": -3}]}], "bell": [], "expect": 1},
     {"name": "gelesen bis genau zur Nachricht", "conversations": [{"read": -5, "messages": [{"at": -5}]}], "bell": [], "expect": 0},
     {"name": "Nachricht und ihr Glocken-Eintrag zählen einmal", "conversations": [{"messages": [{"at": -5}]}], "bell": [{"at": -5, "type": "direct_message", "conversation": 0}], "expect": 1},

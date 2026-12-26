@@ -28,7 +28,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from . import account_block, attendance, audit
+from . import account_block, attendance, audit, club_config
 from .commands import COMMITMENT_RETENTION, _promote_waitlist, _recount
 from .config import settings
 from .db import engine
@@ -59,7 +59,8 @@ OWN_ROWS = ["member_profile_field", "consent_log", "member_email", "member_setti
             "session", "export_job", "member_mail_state", "member_identity", "login_ticket", "rules_acceptance",
             "command_log", "plugin_role", "plugin_consent", "plugin_session", "problem_report", "attendance_withdrawn",
             "access_grant", "personal_key", "personal_change", "oauth_code", "oauth_connection",
-            "plugin_mute", "plugin_notice", "plugin_notice_to", "oidc_code", "oidc_login", "oidc_subject"]
+            "plugin_mute", "plugin_notice", "plugin_notice_to", "oidc_code", "oidc_login", "oidc_subject",
+            "poll_ballot", "meet_space"]
 
 
 # ---------------------------------------------------------------- Anonymisierung
@@ -272,6 +273,8 @@ def anonymize_member(conn: Connection, member_id: UUID, now: datetime | None = N
     # Datensätze der Plugins von ihr und an ihr (0054).
     conn.execute(text("DELETE FROM plugin_record WHERE author_id = :m OR (owner_type = 'member' AND owner_id = :m)"),
                  {"m": member_id})
+    # hochgeladene Dateien ohne Datensatz (0078); an Einträgen anderer bleiben sie, wie deren Text
+    conn.execute(text("DELETE FROM plugin_record_file WHERE uploaded_by = :m AND record_id IS NULL"), {"m": member_id})
     # Erweiterungsdaten an der Person (Integrationen, 0026) und von ihr (0054): weich löschen wie `ext.delete`, damit
     # Geräte und Integrationen es mitbekommen; der Inhalt geht sofort, die Zeile nach 30 Tagen
     # (`integrations.housekeeping`)
@@ -419,6 +422,8 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
                                         {"t": now - timedelta(days=90)}).rowcount
     out["deliveries"] = conn.execute(text("DELETE FROM notification_delivery WHERE created_at < :t"),
                                      {"t": now - timedelta(days=90)}).rowcount
+    out["meet_spaces"] = conn.execute(text("DELETE FROM meet_space WHERE created_at < :t"),
+                                      {"t": now - timedelta(days=2)}).rowcount
     out["sessions"] = conn.execute(text("""DELETE FROM session WHERE least(coalesce(revoked_at, 'infinity'),
                                              expires_at, max_expires_at) < :t"""),
                                    {"t": now - timedelta(days=90)}).rowcount
@@ -439,6 +444,10 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     # Anwesenheit (0051) mit derselben Frist: Die Zahl bleibt in `attendance_total`, das nicht in den Sync geht
     out["attendance"] = attendance.freeze(conn, before=cut)
     attendance.forget_withdrawals(conn, now)
+    # Eigene Profilfelder, die der Verein gestrichen hat: Ohne Definition sieht sie auch die Person selbst nicht mehr
+    out["profile_fields"] = conn.execute(
+        text("DELETE FROM member_profile_field WHERE field LIKE 'own.%' AND NOT field = ANY(:keep)"),
+        {"keep": list(club_config.own_fields(club_config.load(conn)))}).rowcount
     # Anmeldung (SPEC-anmeldung § 6): Links, Codes und Zählungen der Grenzen höchstens einen Tag
     out["login_tickets"] = conn.execute(text("DELETE FROM login_ticket WHERE expires_at < :t"),
                                         {"t": now - timedelta(days=1)}).rowcount
@@ -575,6 +584,10 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
         SELECT v.poll_id, p.kind, o.label AS option, o.starts_at, v.answer, v.anonymous, v.created_at, v.updated_at
         FROM poll_vote v JOIN poll p ON p.id = v.poll_id JOIN poll_option o ON o.id = v.option_id
         WHERE v.member_id = :member_id ORDER BY v.created_at""", **m)
+    # nur dass, nicht wie: Die Wahl kennt der Server nicht
+    files["geheime-wahlen.json"] = _rows(conn, """
+        SELECT b.poll_id FROM poll_ballot b JOIN poll p ON p.id = b.poll_id
+        WHERE b.member_id = :member_id ORDER BY p.created_at""", **m)
     files["mitfahrten.json"] = {
         "als_fahrer": _rows(conn, """SELECT r.depart_at, r.meeting_point, r.seats, r.note, r.return_at, r.status,
                                             r.cancel_reason, r.created_at FROM ride r WHERE r.driver_id = :member_id
@@ -624,8 +637,10 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
                                         **m)
     files["dateien.json"] = _rows(conn, """
         SELECT f.id, f.kind, f.purpose, f.mime, f.size, f.original_size, f.name, f.created_at, f.purge_after,
-               a.owner_type AS angehaengt_an, a.owner_id AS angehaengt_an_id
+               CASE WHEN x.record_id IS NULL THEN a.owner_type ELSE 'plugin_record' END AS angehaengt_an,
+               coalesce(a.owner_id, x.record_id) AS angehaengt_an_id, p.slug AS plugin
         FROM file f LEFT JOIN attachment a ON a.file_id = f.id
+        LEFT JOIN plugin_record_file x ON x.id = f.id LEFT JOIN plugin p ON p.id = x.plugin_id
         WHERE f.uploaded_by = :member_id ORDER BY f.created_at""", **m)
     # auch, was andere oder der Dienst über sie angelegt haben; wer das war, steht nicht dabei.
     # `im_amt` und `ohne_zustimmung` deshalb nur an eigenen Zeilen: An fremden verriete es die Rolle anderer

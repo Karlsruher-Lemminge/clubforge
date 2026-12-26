@@ -135,3 +135,5 @@ def housekeeping(conn: Connection, now: datetime) -> None:
         log.info("%d entfernte Plugins gelöscht", n)
     end_hooks(conn)
     token_notices(conn, now)
+    # Ungeprüfte Einsendungen aus öffentlichen Formularen, Frist je Formular
+    conn.execute(text("DELETE FROM plugin_submission WHERE expires_at < :t"), {"t": now})

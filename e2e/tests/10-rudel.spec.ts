@@ -1,10 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { openApp, synced, viaClub } from './helpers';
+import { fromHeader, openApp, synced, viaClub } from './helpers';
 
 /** Neuestes Fixture-Rudel (Name endet auf Zeitstempel, siehe seed.py e2e) in der Entdecken-Liste: liefert die ID. */
 async function discoverId(page: Page, prefix: string): Promise<string> {
   // „discover-list“ ist der Container, die Karten heißen „discover-<uuid>“
+  await page.getByTestId('rudel-tab-discover').click();
   const cards = page.locator('[data-testid^="discover-"]', { hasText: prefix }).filter({ hasNotText: 'Keine weiteren' });
   await expect(cards.first()).toBeVisible({ timeout: 60_000 });
   const rows = (
@@ -21,6 +22,7 @@ test('Rudel: offenes Rudel entdecken, beitreten, schreiben, verlassen', async ({
   await viaClub(page, 'nav-rudel');
   const id = await discoverId(page, 'E2E Offen');
   await page.getByTestId(`join-${id}`).click();
+  await page.getByTestId('rudel-tab-mine').click();
   // Beitritt erscheint sofort in „Meine Rudel“, der Kanal kommt per Sync
   await expect(page.getByTestId(`rudel-${id}`)).toBeVisible();
   await expect(page.getByTestId(`discover-${id}`)).toHaveCount(0);
@@ -37,7 +39,9 @@ test('Rudel: offenes Rudel entdecken, beitreten, schreiben, verlassen', async ({
   await page.getByTestId('rudel-leave').click();
   await page.getByTestId('rudel-leave-confirm').click(); // Rückfrage bestätigen
   await expect(page.getByTestId('rudel-list')).toBeVisible();
+  await page.getByTestId('rudel-tab-discover').click();
   await expect(page.getByTestId(`discover-${id}`)).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('rudel-tab-mine').click();
   await expect(page.getByTestId(`rudel-${id}`)).toHaveCount(0);
   await page.waitForTimeout(1500); // die Anzeige „aktuell“ kann kurz veraltet sein
   await synced(page);
@@ -63,12 +67,13 @@ test('Rudel: Beitritt auf Anfrage, Rudel-Admin nimmt an, Kanal erscheint ohne Na
   await expect(tom.page.locator('[data-testid^="member-"]', { hasText: 'Mia' })).toBeVisible();
 
   // Mia: das Rudel wandert von „Entdecken“ nach „Meine Rudel“, der Kanal ist da
+  await mia.page.getByTestId('rudel-tab-mine').click();
   await expect(mia.page.getByTestId(`rudel-${id}`)).toBeVisible({ timeout: 60_000 });
   await expect(mia.page.getByTestId(`discover-${id}`)).toHaveCount(0);
   await mia.page.getByTestId(`rudel-${id}`).click();
   await expect(mia.page.getByTestId('channel')).toBeVisible({ timeout: 30_000 });
   // Mia sieht ihre Bestätigung auch in der Glocke
-  await mia.page.getByTestId('nav-glocke').click();
+  await fromHeader(mia.page, 'nav-glocke');
   await expect(mia.page.getByText('Beitritt bestätigt').first()).toBeVisible({ timeout: 30_000 });
 
   // Mia ist kein Admin: keine Verwaltung
@@ -81,6 +86,7 @@ test('Rudel: Beitritt auf Anfrage, Rudel-Admin nimmt an, Kanal erscheint ohne Na
   await mia.page.getByTestId('tab-info').click();
   await mia.page.getByTestId('rudel-leave').click();
   await mia.page.getByTestId('rudel-leave-confirm').click();
+  await mia.page.getByTestId('rudel-tab-discover').click();
   await expect(mia.page.getByTestId(`discover-${id}`)).toBeVisible({ timeout: 30_000 });
   // Tom sieht Mia nicht mehr in der Mitgliederliste: der Command ist beim Server angekommen
   await expect(tom.page.locator('[data-testid^="member-"]', { hasText: 'Mia' })).toHaveCount(0, { timeout: 30_000 });
@@ -90,10 +96,11 @@ test('Rudel: Beitritt auf Anfrage, Rudel-Admin nimmt an, Kanal erscheint ohne Na
 test('Rudel: private Rudel sind unsichtbar, Anlegen nur für Vereins-Admins', async ({ browser }) => {
   const eva = await openApp(browser, 'eva');
   await viaClub(eva.page, 'nav-rudel');
+  await eva.page.getByTestId('rudel-tab-discover').click();
   await expect(eva.page.getByTestId('discover-list')).toContainText('Schwimmen Frühgruppe', { timeout: 30_000 });
   await expect(eva.page.getByTestId('discover-list')).not.toContainText('Orga Kasse');
   await expect(eva.page.getByTestId('rudel-create')).toHaveCount(0);
-  // Die Abteilungs-Gruppierung steht in der Übersicht
+  // Die Abteilung steht an der Gruppe
   await expect(eva.page.getByTestId('rudel-list')).toContainText('Triathlon');
   await eva.ctx.close();
 });

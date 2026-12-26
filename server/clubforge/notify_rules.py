@@ -94,6 +94,9 @@ RULES: list[Rule] = [
          recipients=r.plugin_message),
     Rule("plugin_token_expiring", "Zugang eines Plugins läuft ab (Vereins-Admins)", "Verein", ("PluginTokenExpiring",),
          bell=True, recipients=r.plugin_token_expiring),
+    Rule("plugin_submission", "Einsendung aus einem öffentlichen Formular, die ich prüfen soll", "Verein",
+         ("PluginSubmitted",), push=True, bell=True,
+         hint="Nur die erste, solange keine andere wartet", recipients=r.plugin_submission),
     Rule("service_events_blocked", "Programm hat zu viele Termine geändert (Vereins-Admins)", "Verein",
          ("ServiceEventsBlocked",), push=True, mail=True, bell=True, recipients=r.service_events_blocked),
     # ---- Umfragen (F-POLL); die Erinnerung legt der Worker-Job an (polls.create_poll_reminders)

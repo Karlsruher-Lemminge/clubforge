@@ -1,12 +1,14 @@
 /**
- * Verzeichnis (F-MEM-01): alle aktiven Mitglieder, Suche nach Namen, Filter nach Gruppe, Abteilung und Rolle.
+ * Verzeichnis (F-MEM-01): alle aktiven Mitglieder mit vollem Namen, nach Anfangsbuchstaben des Nachnamens; am Rand springt ein
+ * Tipp oder Ziehen zu einem Buchstaben. Suche nach Namen, Filter nach Gruppe, Abteilung und Rolle.
  * Aufbau nach dem Entwurf „Startblock“ (A-Mitglieder): Suchfeld mit Lupe, Filterknöpfe mit aufklappender Auswahl.
  */
-import { fmtTerms } from '@clubforge/core';
+import { firstSections, fmtTerms, memberName, memberSections } from '@clubforge/core';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { ProfileView } from './[id]';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
@@ -14,8 +16,8 @@ import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
-import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, Tag, Text, TextInput } from '../../src/ui/kit';
-import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
+import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, ScreenScroll, Tag, Text, TextInput } from '../../src/ui/kit';
+import { RestingPane, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { CARD_RADIUS, choiceLook, focusRing, INPUT_RADIUS, markInk, useTheme } from '../../src/ui/theme';
 
 interface Option {
@@ -78,13 +80,63 @@ function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }:
   );
 }
 
-/** Übersicht `/verzeichnis`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann nur ein Hinweis. */
+/** Übersicht `/verzeichnis`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann die zuletzt geöffnete Person. */
 export default function DirectoryIndex() {
   const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
-  if (useInSplit()) return <SplitEmpty>{fmtTerms(tr('nav.split.directory'), g, terms)}</SplitEmpty>;
+  if (useInSplit())
+    return (
+      <RestingPane section="/verzeichnis" empty={fmtTerms(tr('nav.split.directory'), g, terms)}>
+        {(id) => <ProfileView key={id} id={id} resting />}
+      </RestingPane>
+    );
   return <Directory />;
+}
+
+/** So viele Zeilen stehen sofort da, der Rest folgt kurz darauf: Hunderte auf einmal ließen den Aufruf stocken. */
+const FIRST = 80;
+/** Ab so vielen Personen lohnt der Sprung zum Buchstaben. */
+const RAIL_FROM = 40;
+
+/**
+ * Buchstaben am rechten Rand: Tippen oder Ziehen springt zum Abschnitt. Für Screenreader ausgeblendet, sie springen über die
+ * Überschriften.
+ */
+function LetterRail({ letters, onPick }: { letters: string[]; onPick: (letter: string) => void }) {
+  const t = useTheme();
+  const box = useRef<View>(null);
+  const last = useRef('');
+  const at = (pageY: number) =>
+    box.current?.measureInWindow((_x, y, _w, h) => {
+      const l = letters[Math.min(letters.length - 1, Math.max(0, Math.floor(((pageY - y) / h) * letters.length)))];
+      if (!l || l === last.current) return;
+      last.current = l;
+      onPick(l);
+    });
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, justifyContent: 'center' }}>
+      <View
+        ref={box}
+        testID="dir-letters"
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={(e) => ((last.current = ''), at(e.nativeEvent.pageY))}
+        onResponderMove={(e) => at(e.nativeEvent.pageY)}
+        style={{ width: 26, maxHeight: '92%', flexShrink: 1, alignItems: 'center', borderRadius: 13, backgroundColor: t.bg }}
+      >
+        {letters.map((l) => (
+          <View key={l} testID={`dir-letter-${l}`} style={{ height: 20, flexShrink: 1, width: 26, alignItems: 'center', justifyContent: 'center' }}>
+            <Text maxFontSizeMultiplier={1} style={{ fontSize: 12, lineHeight: 15, fontWeight: '700', color: t.muted }}>{l}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 export function Directory() {
@@ -104,6 +156,18 @@ export function Directory() {
   const departments = useDepartments();
   const roles = useProfileRoles();
   const filtered = !!(search.trim() || rudel || department || role);
+  const sections = useMemo(() => memberSections(list.data), [list.data]);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (list.isLoading) return;
+    const timer = setTimeout(() => setAll(true), 250);
+    return () => clearTimeout(timer);
+  }, [list.isLoading]);
+  const shown = useMemo(() => (all ? sections : firstSections(sections, FIRST)), [all, sections]);
+  const heads = useRef(new Map<string, View>());
+  const scroll = useRef<(node: View | null) => void>(() => undefined);
+  const jump = useCallback((l: string) => scroll.current(heads.current.get(l) ?? null), []);
+  const rail = !search.trim() && all && list.data.length >= RAIL_FROM && sections.length > 3;
   const allLabel = tr('directory.all');
   const accent = t.text;
 
@@ -116,7 +180,9 @@ export function Directory() {
   const memberCount = `${list.data.length} ${list.data.length === 1 ? terms.member.one : terms.member.other}`;
 
   return (
+    <View style={{ flex: 1 }}>
     <Screen testID="directory">
+      <ScreenScroll.Consumer>{(to) => ((scroll.current = to), null)}</ScreenScroll.Consumer>
       <ScreenHeader title={terms.member.other} />
       <View style={{ gap: 10 }}>
         <SearchField value={search} onChange={setSearch} label={tr('directory.searchName')} placeholder={tr('directory.searchPlaceholder')} />
@@ -181,39 +247,48 @@ export function Directory() {
           </View>
         ) : null}
         <Text testID="dir-count" accessibilityLiveRegion="polite" style={{ fontSize: 15, color: t.muted }}>
-          {list.data.length >= 200 ? tr('directory.tooMany') : memberCount}
+          {memberCount}
         </Text>
       </View>
       {!list.isLoading && list.data.length === 0 ? <EmptyState>{tr('directory.none')}</EmptyState> : null}
-      {list.data.length ? (
-        <View style={{ maxWidth: 720 }}>
-          <Group>
-            {list.data.map((m) => (
-              <ListRow
-                key={m.id}
-                testID={`dir-member-${m.id}`}
-                onPress={() => router.push(`/verzeichnis/${m.id}`)}
-                selected={selected === m.id}
-                chevron={false}
-                leading={<Avatar id={m.id} name={m.display_name} color={m.avatar_color} size={44} />}
-                title={
-                  <Text testID="dir-name" style={{ fontSize: 17, fontWeight: '700', color: t.text }}>
-                    {m.display_name}
-                  </Text>
-                }
-                subtitle={m.departments ? <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>{m.departments}</Text> : undefined}
-                trailing={
-                  m.roles ? (
-                    <View style={{ maxWidth: pane ? 110 : 160 }}>
-                      <Tag label={m.roles} />
-                    </View>
-                  ) : undefined
-                }
-              />
-            ))}
-          </Group>
-        </View>
-      ) : null}
+      <View style={{ maxWidth: 720, gap: 14, paddingRight: rail ? 14 : 0 }}>
+        {shown.map((sec) => (
+          <View key={sec.letter} testID={`dir-section-${sec.letter}`} ref={(n) => void (n ? heads.current.set(sec.letter, n) : heads.current.delete(sec.letter))} style={{ gap: 6 }}>
+            <Text accessibilityRole="header" style={{ fontSize: 15, fontWeight: '700', color: t.muted }}>{sec.letter}</Text>
+            <Group>
+              {sec.rows.map((m) => {
+                const { full, nick } = memberName(m);
+                return (
+                  <ListRow
+                    key={m.id}
+                    testID={`dir-member-${m.id}`}
+                    onPress={() => router.push(`/verzeichnis/${m.id}`)}
+                    selected={selected === m.id}
+                    chevron={false}
+                    leading={<Avatar id={m.id} name={full} color={m.avatar_color} size={44} />}
+                    title={
+                      <Text testID="dir-name" style={{ fontSize: 17, fontWeight: '700', color: t.text }}>
+                        {full}
+                        {nick ? <Text style={{ fontWeight: '400', color: t.muted }}>{` (${nick})`}</Text> : null}
+                      </Text>
+                    }
+                    subtitle={m.departments ? <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>{m.departments}</Text> : undefined}
+                    trailing={
+                      m.roles ? (
+                        <View style={{ maxWidth: pane ? 110 : 160 }}>
+                          <Tag label={m.roles} />
+                        </View>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
+            </Group>
+          </View>
+        ))}
+      </View>
     </Screen>
+    {rail ? <LetterRail letters={sections.map((x) => x.letter)} onPick={jump} /> : null}
+    </View>
   );
 }

@@ -1,6 +1,6 @@
 {
   "report": "Fehler melden",
-  "intro": "Beschreibe kurz, was nicht klappt. Der Bericht geht an die Vereins-Admins von {club}, nicht an die Entwicklung von clubforge.",
+  "intro": "Der Bericht geht an die Vereins-Admins von {club}, nicht an die Entwicklung von clubforge.",
   "intro_share": "Ohne Verbindung zum Verein kannst du den Bericht teilen oder kopieren.",
   "note": "Was ist passiert?",
   "note_placeholder": "Zum Beispiel: Nach dem Zusagen bleibt der Kalender leer.",
@@ -9,6 +9,10 @@
   "with_log_hint": "Technische Ereignisse der letzten Zeit, ohne Namen und Inhalte.",
   "contents": "Das wird gesendet",
   "contents_share": "Das steht im Bericht",
+  "contents_short": {
+    "one": "Version {version}, {os} und {count} Angabe",
+    "other": "Version {version}, {os} und {count} Angaben"
+  },
   "contents_hint": "Genau diese Angaben, nichts sonst. Zeiten in UTC.",
   "from": "Absender",
   "to": "Empfänger",

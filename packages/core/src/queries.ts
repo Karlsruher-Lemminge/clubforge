@@ -49,7 +49,7 @@ export const ROUTE_BADGE = (occ: string, ev: string) => `
 /** Kommende Termine mit eigener Zusage, Belegung, Mitfahrten und offenen Commands. */
 export const Q_UPCOMING = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason,
-         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location,
+         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location, coalesce(o.meeting_override, e.meeting) AS meeting,
          coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id,
          e.visibility, e.rrule, o.modified,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
@@ -116,7 +116,7 @@ export const Q_EVENT_PREVIEW = `
 export const Q_OCCURRENCE = `
   SELECT o.id, o.start_at, o.end_at, e.all_day, o.cancelled_at, o.cancel_reason,
          coalesce(o.title_override, e.title) AS title, coalesce(o.description_override, e.description) AS description,
-         coalesce(o.location_override, e.location) AS location, coalesce(o.capacity_override, e.capacity) AS capacity,
+         coalesce(o.location_override, e.location) AS location, coalesce(o.meeting_override, e.meeting) AS meeting, coalesce(o.capacity_override, e.capacity) AS capacity,
          e.allow_maybe, e.rsvp_deadline_min, o.rsvp_opens_at, e.source_name, e.participants_visibility, e.rrule, e.id AS event_id, o.modified, e.min_participants,
          -- Vereinsort des Events mit Koordinaten für die kleine Karte (F-EVT-09, SPEC.md § 8.8)
          pl.name AS place_name, pl.address AS place_address, pl.lat AS place_lat, pl.lon AS place_lon,
@@ -216,6 +216,26 @@ export const Q_MY_RUDEL = `
   LEFT JOIN conversation cv ON cv.rudel_id = r.id AND cv.kind = 'channel'
   ORDER BY r.archived_at IS NOT NULL, r.kind = 'all_members' DESC, cv.last_message_at DESC`;
 
+/**
+ * Nächster Termin je Gruppe für „Verein“, nur was auf dem Gerät steht; ?1 = jetzt. Vereinsweite Termine zählen für „Alle
+ * Mitglieder“.
+ */
+export const Q_RUDEL_NEXT = `
+  WITH up AS (SELECT o.start_at, o.event_id, e.rudel_ids, e.visibility FROM occurrence o JOIN event e ON e.id = o.event_id
+              WHERE o.start_at >= ?1 AND o.cancelled_at IS NULL)
+  SELECT rudel_id, min(start_at) AS start_at FROM (
+    SELECT j.value AS rudel_id, up.start_at FROM up, json_each(coalesce(up.rudel_ids, '[]')) j
+    UNION ALL SELECT er.rudel_id, up.start_at FROM event_rudel er JOIN up ON up.event_id = er.event_id
+    UNION ALL SELECT r.id, up.start_at FROM rudel r JOIN up ON up.visibility = 'club' WHERE r.kind = 'all_members')
+  GROUP BY rudel_id`;
+
+/** Zahlen für die Kacheln unter „Verein“: Mitglieder, ungelesene Neuigkeiten aus der Glocke, letzte Veröffentlichung. */
+export const Q_CLUB_COUNTS = `
+  SELECT (SELECT count(*) FROM sync_member_public) AS members,
+         (SELECT count(*) FROM news_post n WHERE n.published = 1
+            AND EXISTS (SELECT 1 FROM notification b WHERE b.read_at IS NULL AND b.target_url = '/neuigkeiten/' || n.id)) AS unread_news,
+         (SELECT max(published_at) FROM news_post WHERE published = 1) AS last_news`;
+
 /** „Entdecken“: offene und „auf Anfrage“-Rudel, in denen ich nicht bin (private stehen nicht in der Synchronisation). */
 export const Q_DISCOVER_RUDEL = `
   SELECT ${RUDEL_COLS}, q.status AS request_status
@@ -292,9 +312,9 @@ const LIVE = (alias: string, now: string) => `(${alias}.expires_at IS NULL OR ${
 /** ?4 = jetzt (ISO); ändert sich im Takt, damit Nachrichten beim Ablauf ohne Sync verschwinden. */
 export const Q_MESSAGES = `
   SELECT x.id, x.author_id, x.body, x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.moderation_state, x.reply_to_id,
-         x.mention_ids, x.expires_at, x.system_type, x.link_preview, m.display_name, m.avatar_color,
+         x.mention_ids, x.expires_at, x.system_type, x.link_preview, coalesce(m.display_name, x.source_name) AS display_name, m.avatar_color, x.source_name,
          CASE WHEN rp.expires_at <= ?4 THEN NULL ELSE rp.body END AS reply_body, rp.deleted_at AS reply_deleted_at,
-         rpm.display_name AS reply_author,
+         coalesce(rpm.display_name, rp.source_name) AS reply_author,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = rp.author_id) AS reply_blocked,
          -- Ziel abgelaufen oder gelöscht: lokal abgelaufen, oder in einer Unterhaltung mit Frist nicht (mehr) vorhanden
          (x.reply_to_id IS NOT NULL AND (rp.expires_at <= ?4 OR (rp.id IS NULL AND c.message_ttl IS NOT NULL))) AS reply_gone,
@@ -323,14 +343,14 @@ export const Q_CHATS = `
          (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
             JOIN member mm ON mm.id = j.value WHERE j.value <> ?1 AND c.kind = 'dm') AS dm_names,
          coalesce(p.notify_level = 'muted', 0) AS muted, p.notify_level AS notify_level, coalesce(p.archived, 0) AS archived, p.last_read_at,
-         (SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.author_id <> ?1
+         (SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.author_id IS NOT ?1
             AND ${LIVE('m', '?3')} AND m.created_at > coalesce(p.last_read_at, '')) AS unread,
          (SELECT count(*) FROM message m, json_each(m.mention_ids) j WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
-            AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
+            AND ${LIVE('m', '?3')} AND m.author_id IS NOT ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
          lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
-         lmm.display_name AS last_author,
+         coalesce(lmm.display_name, lm.source_name) AS last_author,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = lm.author_id) AS last_blocked,
-         mn.body AS mention_body, mnm.display_name AS mention_author,
+         mn.body AS mention_body, coalesce(mnm.display_name, mn.source_name) AS mention_author,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = mn.author_id) AS mention_blocked,
          (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
   FROM conversation c
@@ -344,7 +364,7 @@ export const Q_CHATS = `
   LEFT JOIN member lmm ON lmm.id = lm.author_id
   -- jüngste ungelesene Nachricht, die mich erwähnt: sie steht in der Zeile statt der letzten
   LEFT JOIN message mn ON mn.id = (SELECT m.id FROM message m, json_each(m.mention_ids) j WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
-                                     AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')
+                                     AND ${LIVE('m', '?3')} AND m.author_id IS NOT ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')
                                    ORDER BY m.created_at DESC LIMIT 1)
   LEFT JOIN member mnm ON mnm.id = mn.author_id
   WHERE coalesce(p.archived, 0) = 0
@@ -360,7 +380,7 @@ export const Q_CHATS = `
  */
 export const Q_UNREAD_TOTAL = `
   SELECT coalesce(sum((SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
-                         AND ${LIVE('m', '?2')} AND m.author_id <> ?1
+                         AND ${LIVE('m', '?2')} AND m.author_id IS NOT ?1
                          AND m.created_at > coalesce(p.last_read_at, ''))), 0) AS n
   FROM conversation c
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
@@ -380,7 +400,7 @@ export const Q_APP_BADGE = `
       JOIN message m ON m.conversation_id = c.id
       WHERE c.id = substr(n.target_url, 8) AND n.target_url LIKE '/chats/%'
         AND coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0 AND c.kind <> 'news'
-        AND m.deleted_at IS NULL AND ${LIVE('m', '?2')} AND m.author_id <> ?1
+        AND m.deleted_at IS NULL AND ${LIVE('m', '?2')} AND m.author_id IS NOT ?1
         AND m.created_at > coalesce(p.last_read_at, '') AND m.created_at <= n.created_at))) AS n`;
 
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
@@ -537,8 +557,7 @@ export const Q_DIRECTORY = `
          OR EXISTS (SELECT 1 FROM rudel_membership rm WHERE rm.rudel_id = ?2 AND rm.member_id = p.id))
     AND (?3 = '' OR EXISTS (SELECT 1 FROM json_each(p.department_ids) j WHERE j.value = ?3))
     AND (?4 = '' OR EXISTS (SELECT 1 FROM json_each(p.role_ids) j WHERE j.value = ?4))
-  ORDER BY p.last_name COLLATE NOCASE, p.first_name COLLATE NOCASE
-  LIMIT 200`;
+  ORDER BY p.last_name COLLATE NOCASE, p.first_name COLLATE NOCASE`;
 
 /** Rudel zum Filtern: alle, die ich kenne (offene und „auf Anfrage“ sowie meine), ohne „Alle Mitglieder“ und Archiviertes. */
 export const Q_DIRECTORY_RUDEL = `SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL ORDER BY name`;
@@ -577,8 +596,9 @@ export const Q_MY_CONSENT_LOG = `
 /** Eine Umfrage mit Zahlen (falls freigegeben) und eigener Stimme; ?2 = ich. */
 export const Q_POLL = `
   SELECT p.id, p.conversation_id, p.created_by, p.kind, p.question, p.multi, p.allow_add_options, p.anonymous, p.results_visibility,
-         p.deadline, p.closed_at, p.remind_before_deadline, r.counts, r.voters, c.kind AS conv_kind, c.rudel_id,
+         p.deadline, p.closed_at, p.remind_before_deadline, p.secret, r.counts, r.voters, c.kind AS conv_kind, c.rudel_id,
          (SELECT count(*) FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?2) AS my_votes,
+         (SELECT count(*) FROM poll_ballot b WHERE b.poll_id = p.id AND b.member_id = ?2) AS my_ballot,
          (SELECT count(*) FROM poll_option o WHERE o.poll_id = p.id) AS option_count,
          (SELECT count(*) FROM pending_command pc WHERE pc.target_id = p.id) AS pending
   FROM poll p LEFT JOIN poll_result r ON r.id = p.id LEFT JOIN conversation c ON c.id = p.conversation_id
@@ -622,6 +642,7 @@ export const Q_OPEN_POLLS = `
     AND (p.deadline IS NOT NULL OR p.created_at > ?3)
     AND coalesce(cp.archived, 0) = 0
     AND NOT EXISTS (SELECT 1 FROM poll_vote v WHERE v.poll_id = p.id AND v.member_id = ?1)
+    AND NOT EXISTS (SELECT 1 FROM poll_ballot b WHERE b.poll_id = p.id AND b.member_id = ?1)
   ORDER BY (p.deadline IS NOT NULL AND p.deadline < ?4) DESC,
            CASE WHEN p.deadline < ?4 THEN p.deadline END, p.created_at DESC
   LIMIT ${OPEN_POLLS_MAX}`;
@@ -881,7 +902,7 @@ export const Q_NEWS_THUMBS = `
 /** Einzeltermine der Treffer wie im Kalender, dazu Antwortregeln und die Linie der Strecke; ?1 = ich, ?2 = IDs. */
 export const Q_SEARCH_OCCURRENCES = `
   SELECT o.id, o.start_at, o.end_at, o.cancelled_at,
-         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location,
+         coalesce(o.title_override, e.title) AS title, coalesce(o.location_override, e.location) AS location, coalesce(o.meeting_override, e.meeting) AS meeting,
          coalesce(o.capacity_override, e.capacity) AS capacity, e.id AS event_id, e.allow_maybe, e.rsvp_deadline_min, o.rsvp_opens_at,
          c.status AS my_status, c.waitlist_pos AS my_waitlist_pos,
          s.going, s.maybe, s.waitlist, s.guests,
@@ -935,7 +956,7 @@ export const Q_LOCAL_SEARCH_OCCURRENCES = `
 /** Nachrichten mit allen Wörtern, neueste zuerst; Parameter wie oben, Gruppe über den Kanal bzw. das Thema. Ohne
  * System-, gelöschte, abgelaufene und von der Moderation verborgene Nachrichten. */
 export const Q_LOCAL_SEARCH_MESSAGES = `
-  SELECT m.id, m.conversation_id, m.body, m.author_id, m.created_at
+  SELECT m.id, m.conversation_id, m.body, m.author_id, m.source_name, m.created_at
   FROM message m LEFT JOIN conversation c ON c.id = m.conversation_id
   WHERE m.deleted_at IS NULL AND m.system_type IS NULL AND (m.expires_at IS NULL OR m.expires_at > ?6)
     AND coalesce(m.moderation_state, '') NOT IN ('removed', 'hidden', 'under_review')
@@ -956,6 +977,41 @@ export const Q_LOCAL_SEARCH_NEWS = `
     AND (?5 IS NULL OR EXISTS (SELECT 1 FROM ${newsTargets('n')} g WHERE g.value = ?5))
   ORDER BY n.published_at DESC
   LIMIT 30`;
+
+export const Q_RECENT_SEARCHES = 'SELECT id, term FROM recent_search ORDER BY searched_at DESC';
+
+/** Schnellzugriff der Suche: Einzeltermine eines Zeitraums auf dem Gerät; ?1/?2 = Zeitraum (ISO, Ende ausschließlich). */
+export const Q_BROWSE_WEEK = `
+  SELECT o.id AS occurrence_id, e.id AS event_id, coalesce(o.title_override, e.title) AS title, '' AS description, o.start_at
+  FROM occurrence o JOIN event e ON e.id = o.event_id
+  WHERE o.start_at >= ?1 AND o.start_at < ?2
+  ORDER BY o.start_at LIMIT 100`;
+
+/** Nachrichten anderer, die mich oder alle erwähnen, neueste zuerst; ?1 = ich, ?2 = jetzt. */
+export const Q_BROWSE_MENTIONS = `
+  SELECT m.id, m.conversation_id, m.body, m.author_id, m.source_name, m.created_at
+  FROM message m
+  WHERE m.deleted_at IS NULL AND m.system_type IS NULL AND (m.expires_at IS NULL OR m.expires_at > ?2)
+    AND coalesce(m.moderation_state, '') NOT IN ('removed', 'hidden', 'under_review')
+    AND m.author_id IS NOT ?1
+    AND EXISTS (SELECT 1 FROM json_each(coalesce(m.mention_ids, '[]')) j WHERE j.value = ?1 OR j.value = '*')
+  ORDER BY m.created_at DESC LIMIT 50`;
+
+/** Dateien und Strecken auf dem Gerät, neueste zuerst, mit dem Ziel zum Öffnen. Profilbilder zählen nicht; ein Anhang am
+ * ganzen Event führt zu dessen nächstem Einzeltermin; ?1 = jetzt. */
+export const Q_BROWSE_FILES = `
+  SELECT a.id, a.name, a.kind, a.created_by, a.created_at,
+         CASE a.owner_type
+           WHEN 'occurrence' THEN a.owner_id
+           WHEN 'event' THEN (SELECT o.id FROM occurrence o WHERE o.event_id = a.owner_id ORDER BY o.end_at < ?1, abs(julianday(o.start_at) - julianday(?1)) LIMIT 1)
+         END AS occurrence_id,
+         CASE a.owner_type WHEN 'message' THEN m.conversation_id END AS conversation_id,
+         CASE a.owner_type WHEN 'news_post' THEN a.owner_id END AS news_id
+  FROM attachment a LEFT JOIN message m ON a.owner_type = 'message' AND m.id = a.owner_id
+  WHERE a.owner_type IN ('event', 'occurrence', 'message', 'news_post')
+    AND (m.id IS NULL OR (m.deleted_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > ?1)
+         AND coalesce(m.moderation_state, '') NOT IN ('removed', 'hidden', 'under_review')))
+  ORDER BY a.created_at DESC LIMIT 50`;
 
 /** Mitfahrten der Treffer: wer fährt, Plätze, Belegung; ?1 = IDs. */
 export const Q_SEARCH_RIDES = `

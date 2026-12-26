@@ -265,6 +265,18 @@
           "maxItems": 10,
           "title": "Limits",
           "type": "array"
+        },
+        "files": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Files"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "genau dann, wenn ein Feld `format: file` hat; nur online"
         }
       },
       "required": [
@@ -329,6 +341,41 @@
         "url"
       ],
       "title": "ExternalPage",
+      "type": "object"
+    },
+    "Files": {
+      "additionalProperties": false,
+      "description": "Dateien in Feldern mit `format: file`",
+      "properties": {
+        "max_mb": {
+          "default": 10,
+          "description": "Größe je Datei; Bilder nimmt clubforge nur bis 10 MB",
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Max Mb",
+          "type": "integer"
+        },
+        "types": {
+          "default": [
+            "image",
+            "pdf"
+          ],
+          "description": "was sich hochladen lässt",
+          "items": {
+            "enum": [
+              "image",
+              "pdf",
+              "office"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Types",
+          "type": "array"
+        }
+      },
+      "title": "Files",
       "type": "object"
     },
     "FormBlock": {
@@ -744,6 +791,100 @@
         "to"
       ],
       "title": "Overlap",
+      "type": "object"
+    },
+    "PublicForm": {
+      "additionalProperties": false,
+      "description": "Formular auf einer eigenen Seite, ohne Anmeldung. Es ist zu, bis ein Vereins-Admin es öffnet; jede Einsendung\nwartet, bis eine Person mit einer der Rollen sie übernimmt.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LongText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "collection": {
+          "description": "mit `owner: \"club\"`",
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Collection",
+          "type": "string"
+        },
+        "fields": {
+          "description": "ohne `kind: member` und ohne Dateien",
+          "items": {
+            "$ref": "#/$defs/FormField"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "submit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Beschriftung des Knopfs"
+        },
+        "done": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LongText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "steht nach dem Absenden da"
+        },
+        "review": {
+          "description": "wer Einsendungen prüft; jede Rolle muss auch unter `write` der Sammlung stehen (`role:<rolle>`)",
+          "items": {
+            "description": "Plugin-Rolle aus `roles` oder `club_admin`",
+            "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "title": "Review",
+          "type": "array"
+        },
+        "keep_days": {
+          "default": 30,
+          "description": "Tage, nach denen eine ungeprüfte Einsendung verfällt",
+          "maximum": 90,
+          "minimum": 1,
+          "title": "Keep Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "collection",
+        "fields",
+        "review"
+      ],
+      "title": "PublicForm",
       "type": "object"
     },
     "Publisher": {
@@ -1357,6 +1498,15 @@
       },
       "maxItems": 40,
       "title": "Slots",
+      "type": "array"
+    },
+    "public_forms": {
+      "description": "Formulare für Leute ohne Konto",
+      "items": {
+        "$ref": "#/$defs/PublicForm"
+      },
+      "maxItems": 10,
+      "title": "Public Forms",
       "type": "array"
     },
     "notices": {

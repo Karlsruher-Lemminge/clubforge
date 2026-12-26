@@ -83,6 +83,7 @@ export default function PollNew() {
   const [multi, setMulti] = useState(false);
   const [allowAdd, setAllowAdd] = useState(false);
   const [anonymous, setAnonymous] = useState(false);
+  const [secretOn, setSecret] = useState(false);
   const [visibility, setVisibility] = useState<PollResultsVisibility>('immediate');
   const [deadlineMode, setDeadlineMode] = useState<DeadlineMode>('none');
   const [deadlineDate, setDeadlineDate] = useState('');
@@ -90,6 +91,7 @@ export default function PollNew() {
   const [remind, setRemind] = useState(false);
 
   const scheduling = kind === 'scheduling';
+  const secret = secretOn && !scheduling;
   const today = todayValue();
   const labels = choices.map((c) => c.trim()).filter(Boolean);
   const parsed = dates.map(toOption);
@@ -129,12 +131,13 @@ export default function PollNew() {
       kind,
       question: question.trim(),
       options: scheduling ? (parsed as NonNullable<(typeof parsed)[number]>[]) : labels.map((label) => ({ label, starts_at: null, ends_at: null, all_day: false })),
-      multi: !scheduling && multi,
-      allow_add_options: allowAdd,
-      anonymous: !scheduling && anonymous,
-      results_visibility: visibility,
+      multi: !scheduling && !secret && multi,
+      allow_add_options: !secret && allowAdd,
+      anonymous: secret || (!scheduling && anonymous),
+      results_visibility: secret ? 'after_close' : visibility,
       deadline,
       remind_before_deadline: !!deadline && remind,
+      ...(secret ? { secret } : {}),
     };
     void createPoll(db, me, conv, input, { occurrenceId: occ, rideId: ride }).then(back);
   };
@@ -224,9 +227,15 @@ export default function PollNew() {
             <Head t={t}>{tr('polls.settings')}</Head>
             {!scheduling ? (
               <Setting t={t}>
+                <SwitchRow testID="poll-new-secret" label={tr('polls.secret')} help={tr('polls.secretHelp')} value={secret} onChange={setSecret} />
+              </Setting>
+            ) : null}
+            {!scheduling && !secret ? (
+              <Setting t={t}>
                 <SwitchRow testID="poll-new-multi" label={tr('polls.multi')} help={tr('polls.multiHelp')} value={multi} onChange={setMulti} />
               </Setting>
             ) : null}
+            {!secret ? (
             <Setting t={t}>
               <SwitchRow
                 testID="poll-new-allow-add"
@@ -236,14 +245,15 @@ export default function PollNew() {
                 onChange={setAllowAdd}
               />
             </Setting>
-            {!scheduling ? (
+            ) : null}
+            {!scheduling && !secret ? (
               <Setting t={t}>
                 <SwitchRow testID="poll-new-anonymous" label={tr('polls.anonymous')} help={tr('polls.anonymousHelp')} value={anonymous} onChange={setAnonymous} />
               </Setting>
             ) : null}
 
-            <Head t={t}>{tr('polls.resultsVisible')}</Head>
-            {calm ? (
+            {!secret ? <Head t={t}>{tr('polls.resultsVisible')}</Head> : null}
+            {secret ? null : calm ? (
               <ChoiceLine value={visibility} onChange={setVisibility} options={VISIBILITIES.map((k) => ({ key: k, label: tr(`polls.visibility.${k}`), testID: `poll-new-vis-${k}` }))} />
             ) : (
               <View accessibilityRole="radiogroup" style={styles.grid}>

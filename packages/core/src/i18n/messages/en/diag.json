@@ -1,6 +1,6 @@
 {
   "report": "Report a problem",
-  "intro": "Briefly describe what is not working. The report goes to the club admins of {club}, not to the clubforge developers.",
+  "intro": "The report goes to the club admins of {club}, not to the clubforge developers.",
   "intro_share": "Without a connection to the club you can share or copy the report.",
   "note": "What happened?",
   "note_placeholder": "For example: the calendar stays empty after I respond.",
@@ -9,6 +9,10 @@
   "with_log_hint": "Recent technical events, without names or content.",
   "contents": "This will be sent",
   "contents_share": "This is in the report",
+  "contents_short": {
+    "one": "Version {version}, {os} and {count} detail",
+    "other": "Version {version}, {os} and {count} details"
+  },
   "contents_hint": "Exactly these details, nothing else. Times in UTC.",
   "from": "From",
   "to": "To",

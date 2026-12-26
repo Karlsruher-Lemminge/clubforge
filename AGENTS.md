@@ -451,6 +451,11 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Datensätze (`limits`, `0067`) prüft `cf_plugin_limit` unter Sperre, nie die Seite.
 - `events.list` mit `club: true` (`events:read:club`, `0069`) umgeht die RLS der Person; `cf_plugin_reads_club` verlangt deshalb eine
   Freigabe, die nicht für alle gilt.
+- Nachrichten eines Plugins (Migration `0086`, `plugins/chat.py`) haben `author_id = NULL` und `source_name`: Vergleiche mit der Person immer
+  `IS DISTINCT FROM`, Namen per `LEFT JOIN` und `coalesce`. Geschrieben wird nur über `cf_plugin_message_add`, nur in Kanäle
+  freigegebener, nicht privater Gruppen; lesen darf ein Plugin allein, was es anspricht. `BotMentioned` trägt nur IDs.
+- Dienste neben clubforge (`deploy/plugin.sh`) richtet nur der Betrieb auf dem Server ein, nie die Verwaltung. Ihr Netz ist
+  `internal`; Caddy (`deploy/caddy/dienste.caddy`) lässt von dort nur die Schnittstelle für Dienste durch, nach außen führt nur `plugins/egress.py`.
 - Neue Commands, Routen und Fehlercodes in `diag-events.ts` eintragen.
 
 ### Zugriff für Programme (Migration `0057`, `server/clubforge/personal/`)
@@ -607,6 +612,9 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   ausgestiegen ist, bekommt bei Umfragen aus seiner Zeit weiter neue Zahlen (`poll_result` trägt die Beteiligten der
   Nachricht), wie neue Reaktionen auf alte Nachrichten (`message_reaction`). Erinnerungen gehen nur an Personen, die die
   Umfrage sehen. `poll.vote` sperrt die Umfrage (`FOR UPDATE`), damit gleichzeitige Stimmen und Beenden richtig zählen.
+- Geheime Wahl (Migration `0082`, `poll.secret`): Person und Wahl stehen nie zusammen, auch nicht in Log, Ereignis, Antwort oder
+  Warteschlange. `poll_ballot` sagt nur, wer abgestimmt hat (ohne Zeit), `poll_tally` hält Summen und ist für keine Rolle lesbar;
+  beides schreibt nur `cf_poll_cast`. Wer nach „hat abgestimmt“ fragt, liest `poll_vote` **und** `poll_ballot`.
 - Gruppen-DMs (Migration `0044`): Jede Nachricht trägt die Beteiligten beim Schreiben (wie im Fahrt-Chat). Wer verlässt,
   verliert alle Nachrichten der DM auf dem Gerät; wer hinzukommt, sieht die bisherigen nur mit der Vereinseinstellung
   `chats.dm_history_for_new` (Standard aus, `cf_dm_history_for_new`). Sie wirkt beim Hinzufügen, nicht rückwirkend.
@@ -694,6 +702,9 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   `/auth/token` prüft nicht), App und Desktop vergleichen selbst (`ownHeaders`). Wer aus lokalen Daten sendet, ruft `auth.headers(me)`, nie ohne Person.
 - Suche und Schnellsuche teilen `src/search.ts` und `foldedHit` (core): Texte blockierter Personen und selbst gemeldete
   Nachrichten bleiben dort wie im Chat zugeklappt; neue Trefferarten dort eintragen.
+- Bildschirm im Vereinsheim (Migration `0081`, `screens.py`): `/anzeige/<token>` ohne Anmeldung. Die Daten wählt allein `cf_screen`
+  (DEFINER, Prüfsumme des Links): Vereinstermine und die ausgesuchter, nicht privater Gruppen, nie Personen oder Texte. Ein neues
+  Feld dort steht öffentlich an der Wand; `test_screens.py` hält die Liste fest. Verwaltet nur über REST, nie als Command.
 - Google-Kalender (`gcal.py`, Migration `0029`): Tabellen `gcal_*` nur für Vereins-Admins (RLS), nicht im Sync. Der Consumer
   `gcal` stellt Einzeltermine in `gcal_queue`, `gcal_once` überträgt sie (Google-ID = Einzeltermin-ID in Hex, idempotent
   über `gcal_mapping`). Die API sieht unter RLS nicht alle Termine; Änderungen an der Konfiguration setzen deshalb

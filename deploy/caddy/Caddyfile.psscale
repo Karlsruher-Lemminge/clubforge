@@ -6,6 +6,9 @@
 	admin off
 }
 
+# Dienste der Plugins: Baustein (plugin_dienst) und der Eingang innerhalb der Docker-Netze
+import /etc/caddy/dienste.caddy
+
 (tls_host) {
 	tls /certs/cert.pem /certs/key.pem
 }
@@ -46,7 +49,7 @@ https://:{$APP_PORT} {
 	handle @kodiert {
 		respond 400
 	}
-	# Uploads (Anhänge bis 20 MB) über /api/v1/files, sonst kleine JSON-Anfragen; der Server prüft zusätzlich selbst
+	# Uploads (Anhänge und Dateien der Plugins bis 20 MB), sonst kleine JSON-Anfragen; der Server prüft zusätzlich selbst
 	# Videos: die Quelle vom Handy, die Grenze je Verein prüft die API (videos.max_bytes)
 	@videos path /api/v1/files/videos
 	handle @videos {
@@ -55,7 +58,7 @@ https://:{$APP_PORT} {
 		}
 		reverse_proxy api:8000
 	}
-	@uploads path /api/v1/files /api/v1/files/*
+	@uploads path /api/v1/files /api/v1/files/* /api/v1/plugins/*/files/*
 	handle @uploads {
 		request_body {
 			max_size 25MB
@@ -72,12 +75,15 @@ https://:{$APP_PORT} {
 	}
 	# Dateien der Plugin-Pakete (ADR 0004): öffentlich, Kopfzeilen setzt die API. Das Sitzungs-Cookie kommt nie so weit
 	handle /plugins/* {
-		request_body {
-			max_size 1MB
+		import plugin_dienst
+		handle {
+			request_body {
+				max_size 1MB
+			}
+			request_header -Cookie
+			header ?Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'"
+			reverse_proxy api:8000
 		}
-		request_header -Cookie
-		header ?Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'"
-		reverse_proxy api:8000
 	}
 	handle /api/* {
 		request_body {
@@ -132,6 +138,22 @@ https://:{$APP_PORT} {
 			max_size 1MB
 		}
 		header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
+	# Öffentliche Formulare der Plugins (plugins/public_form.py): vom Server gerendert, ohne Skript. Das Sitzungs-Cookie
+	# kommt nie so weit; die Seite soll nicht wissen, ob jemand angemeldet ist
+	handle /formular/* {
+		request_body {
+			max_size 1MB
+		}
+		request_header -Cookie
+		header ?Content-Security-Policy "default-src 'none'; form-action 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
+	# Bildschirm im Vereinsheim (screens.py): vom Server gerendert, seine CSP lässt nur das eigene Skript zu
+	handle /anzeige/* {
+		request_header -Cookie
+		header ?Content-Security-Policy "default-src 'none'; form-action 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000
 	}
 	# Logos und Schrift des Vereins: lokal in deploy/branding (nicht im Image), Dateinamen aus CLUB_LOGO/CLUB_FAVICON.

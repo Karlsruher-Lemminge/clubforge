@@ -10,6 +10,7 @@ zusammenhängen, steht in den [Konzepten](../konzepte.md).
 | [Stellen und Blöcke](stellen-und-bloecke.md) | wo etwas erscheint, Formulare und Tabellen, Karten des Dienstes |
 | [Brücke](bruecke.md) | jede Methode für deine Seiten mit Parametern, Ergebnis, Fehlern und Beispiel |
 | [Sammlungen](sammlungen.md) | Schema, Besitzer, Lese- und Schreibkreise |
+| [Öffentliche Formulare](oeffentlich.md) | Formulare für Leute ohne Konto: Weg, Regeln, Grenzen |
 | [Dienst](dienst.md) | REST-API für deinen Server, Token prüfen |
 | [Webhooks](webhooks.md) | Ereignisse, Inhalt, Signatur, Wiederholung |
 | [Fehlercodes](fehlercodes.md) | alle Codes von Brücke, REST-API und Verwaltung |

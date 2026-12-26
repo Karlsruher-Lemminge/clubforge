@@ -42,6 +42,16 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Daten je Person | 25 MB |
 | Alle Seiten ohne Zustimmung zusammen | 25.000 Datensätze, 50 MB |
 
+### Dateien an Datensätzen
+
+| Was | Grenze |
+| --- | --- |
+| Eine Datei | 20 MB, Bilder 10 MB; das Manifest kann weniger verlangen (`max_mb`) |
+| Dateien je Datensatz | 20 |
+| Dateien je Plugin | 5 GB |
+| Dateien je Person in einem Plugin | 1250 MB |
+| Hochgeladen, aber noch an keinem Datensatz | 1 Tag |
+
 ### Datensätze mit `sync: true` und Karten (`/ext`), gemeinsam
 
 | Was | Grenze |
@@ -73,8 +83,11 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Benachrichtigungen | 6 je Stunde, davon an den Verein 2 am Tag |
 | Benachrichtigungen an einzelne Personen | 30 Personen je Stunde, 20 je Anfrage |
 | Benachrichtigungen an eine Rolle | 6 je Stunde und Rolle |
+| Nachrichten in Kanälen | 30 je Kanal und Stunde, 300 am Tag |
 | Zeitraum bei `GET /events` | 400 Tage |
 | Termine je Seite in der Brücke | 500 |
+| Zeitraum bei `stats.series` | 36 Monate |
+| Antworten je Seite bei `stats.commitments` | 2.000 |
 | Knopfdrücke je Person und Karte | 10 je Minute |
 
 ### Benachrichtigungen von einer Seite

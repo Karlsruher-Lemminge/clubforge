@@ -19,6 +19,7 @@ from icalendar import Calendar, Event
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
+from . import meeting
 from .auth import CurrentPrincipal
 from .config import settings
 from .db import tx
@@ -138,6 +139,7 @@ def _occurrences(member_id: UUID, scope: Scope) -> tuple[list, str]:
             SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason, o.updated_at,
                    coalesce(o.title_override, e.title) AS title,
                    coalesce(o.location_override, e.location) AS location,
+                   coalesce(o.meeting_override, e.meeting) AS meeting,
                    coalesce(o.description_override, e.description) AS description, e.all_day, e.tzid,
                    c.status AS my_status
             FROM occurrence o JOIN event e ON e.id = o.event_id
@@ -177,9 +179,12 @@ def render(rows: list, scope: Scope, locale: str | None = None) -> bytes:
         ev.add("dtend", end)
         ev.add("dtstamp", r.updated_at)
         ev.add("last-modified", r.updated_at)
-        if r.location:
-            ev.add("location", r.location)
-        ev.add("description", f"{desc}\n\n{link}".strip())
+        # Ohne Ort steht der Link im Feld „Ort“: Dort suchen Kalender ihn für ihren eigenen Knopf zum Teilnehmen
+        video, place = meeting.split(r.meeting, r.location)
+        if place or video:
+            ev.add("location", place or video["url"])
+        dial = "\n".join(meeting.lines(video)) if video else ""
+        ev.add("description", "\n\n".join(x for x in (desc, dial, link) if x))
         ev.add("url", link)
         cal.add_component(ev)
     return cal.to_ical()

@@ -1,6 +1,6 @@
 /** Eine Neuigkeit (F-NEWS-02): Text, Reaktionen, Kommentare (als Unterhaltung), für die verfassende Person Bearbeiten und Löschen. */
-import { dateLocale, dismissBanner, fmtDay, fmtTime, markdownToPlain, newsChatId } from '@clubforge/core';
-import { usePowerSync } from '@powersync/react';
+import { dateLocale, dismissBanner, fmtDay, fmtTime, markdownToPlain, markNotificationsRead, newsChatId } from '@clubforge/core';
+import { usePowerSync, useQuery } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -51,6 +51,12 @@ export default function NewsDetail() {
   useEffect(() => {
     if (read) void dismissBanner(db, newsHintKey(id));
   }, [db, id, read]);
+  // Wer sie hier liest, muss sie nicht noch in der Glocke abhaken; danach zählt sie unter „Verein“ nicht mehr als ungelesen
+  const shown = !!post?.published && (!post.blocked || revealed);
+  const bell = useQuery<{ id: string }>('SELECT id FROM notification WHERE read_at IS NULL AND target_url = ?', [`/neuigkeiten/${id}`]).data;
+  useEffect(() => {
+    if (shown && bell.length) void markNotificationsRead(db, bell.map((n) => n.id));
+  }, [db, shown, bell]);
 
   if (!post)
     return (

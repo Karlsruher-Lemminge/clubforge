@@ -18,7 +18,7 @@ _BADGE = text("""
         AND p.notify_level IS DISTINCT FROM 'muted' AND NOT coalesce(p.archived, false)
         AND (m.participant_ids = '[]' OR m.participant_ids ? CAST(:m AS text))
         AND m.in_window AND m.deleted_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > :now)
-        AND m.author_id <> :m
+        AND m.author_id IS DISTINCT FROM :m
         AND date_trunc('milliseconds', m.created_at) > coalesce(p.last_read_at, '-infinity')
     )
     SELECT (SELECT count(*) FROM unread) + (

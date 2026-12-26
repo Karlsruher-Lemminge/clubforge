@@ -22,29 +22,34 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 <!-- erzeugt: endpunkte -->
 | Methode | Pfad | Zweck | Abfrage |
 | --- | --- | --- | --- |
-| GET | `/me` | Eigenes Dienstkonto | – |
-| GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
-| GET | `/occurrences/{occurrence_id}` | Ein einzelner Termin (`events:read`) | – |
-| GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
 | GET | `/attendance` | Anwesenheit von Personen, die zugestimmt haben (`attendance:read`) | `from`, `to`, `occurrence_id`, `cursor` |
-| GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
-| PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
-| DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
-| GET | `/ext/{namespace}` | Eigene Erweiterungsdaten eines Namespace (`ext:write:<namespace>`) | `type`, `cursor`, `limit` |
-| GET | `/plugin/records/{collection}` | Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`) | `owner_type`, `owner_id`, `cursor`, `limit` |
-| GET | `/plugin/records/{collection}/{id}` | Ein Datensatz (`plugin` in `read`) | – |
-| PUT | `/plugin/records/{collection}/{id}` | Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`) | – |
-| DELETE | `/plugin/records/{collection}/{id}` | Datensatz löschen (`plugin` in `write`) | `version` |
-| GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
-| GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
-| GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
 | GET | `/changes` | Was seit dem letzten Abruf geschehen ist, das älteste zuerst | `limit`, `cursor` |
-| GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
-| POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
+| GET | `/commitments` | Zu- und Absagen von Personen, die zugestimmt haben (`commitments:read`) | `from`, `to`, `occurrence_id`, `cursor` |
+| GET | `/events` | Termine in einem Zeitraum (`events:read`) | `from`, `to` |
 | GET | `/events/own` | Eigene Termine mit Schlüssel und Änderungen von Hand (`events:write`) | `cursor`, `limit` |
 | PUT | `/events/{key}` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (`events:write`) | `dry_run` |
 | DELETE | `/events/{key}` | Eigenen Termin zurückziehen (`events:write`) | `dry_run` |
 | PUT | `/events/{key}/dates/{day}` | Einen Termin der eigenen Serie ändern oder absagen (`events:write`) | `dry_run` |
+| GET | `/ext/{namespace}` | Eigene Erweiterungsdaten eines Namespace (`ext:write:<namespace>`) | `type`, `cursor`, `limit` |
+| PUT | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten anlegen oder ersetzen (`ext:write:<namespace>`) | – |
+| DELETE | `/ext/{namespace}/{type}/{key}` | Erweiterungsdaten löschen (`ext:write:<namespace>`) | – |
+| GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
+| GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
+| GET | `/me` | Eigenes Dienstkonto | – |
+| GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
+| GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
+| POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
+| GET | `/occurrences/{occurrence_id}` | Ein einzelner Termin (`events:read`) | – |
+| GET | `/plugin` | Eigenes Plugin: Rollen, Einstellungen, freigegebene Gruppen | – |
+| GET | `/plugin/channels` | Kanäle, in denen das Plugin schreiben darf (`chat:write`) | – |
+| POST | `/plugin/messages` | Nachricht in einen Kanal schreiben (`chat:write`) | – |
+| GET | `/plugin/messages/{message_id}` | Nachricht, die das Plugin anspricht (`chat:mentions`) | – |
+| DELETE | `/plugin/messages/{message_id}` | Eigene Nachricht löschen (`chat:write`) | – |
+| GET | `/plugin/records/{collection}` | Datensätze einer Sammlung, neueste zuerst (`plugin` in `read`) | `owner_type`, `owner_id`, `cursor`, `limit` |
+| GET | `/plugin/records/{collection}/{id}` | Ein Datensatz (`plugin` in `read`) | – |
+| PUT | `/plugin/records/{collection}/{id}` | Datensatz anlegen (`id`: UUIDv7) oder ersetzen (`plugin` in `write`) | – |
+| DELETE | `/plugin/records/{collection}/{id}` | Datensatz löschen (`plugin` in `write`) | `version` |
+| GET | `/plugin/records/{collection}/{id}/files/{file_id}` | Datei an einem Datensatz (`plugin` in `read`) | `variant` |
 <!-- Ende erzeugt -->
 
 In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
@@ -109,6 +114,7 @@ Zum Lesen muss `plugin` in `read` stehen, zum Schreiben in `write`.
 | `GET /plugin/records/antworten?limit=200` | neueste zuerst; mit `cursor=<next_cursor>` weiter |
 | `GET /plugin/records/antworten?owner_type=occurrence&owner_id=…` | nur an einem Besitzer |
 | `GET /plugin/records/antworten/{id}` | einer |
+| `GET /plugin/records/antworten/{id}/files/{file_id}` | Inhalt einer [Datei](#dateien) |
 | `PUT /plugin/records/antworten/{id}` | anlegen oder ersetzen |
 | `DELETE /plugin/records/antworten/{id}?version=3` | löschen; `version` ist freiwillig |
 
@@ -130,6 +136,12 @@ Zum **Anlegen** erzeugst du die `id` selbst als UUIDv7 und gibst `owner` mit. Wi
 Eine Kennung nimmt clubforge nur an, solange der Dienst die Person kennen darf: weil sie zugestimmt oder ihm über einen Knopf oder ein Formular der App selbst etwas geschickt hat. Sonst kommt `422`, wie bei einer erfundenen Kennung.
 
 Sammlungen mit `sync: true` liest der Dienst absichtlich nicht: Sie sind [nur für die Mitglieder](sammlungen.md#sync), die den Besitzer sehen. Eigene Datensätze darin kann er ersetzen und löschen. Soll er lesen, nimm `sync: false`. Was der Dienst schreibt, löst keinen Webhook aus.
+
+### Dateien
+
+Nimmt die Sammlung [Dateien](sammlungen.md#dateien) an, nennt jeder Datensatz sie in `files` mit `id`, Name, Typ und Größe. Den Inhalt liefert `GET /plugin/records/belege/{id}/files/{file_id}` als rohe Bytes, bei Bildern mit `?variant=preview` auch klein.
+
+Hochladen kann der Dienst nichts, denn jede Datei gehört der Person, die sie hochgeladen hat. Beim Ersetzen eines Datensatzes lässt du die `id`s in `data` stehen; fehlt eine, löscht clubforge die Datei. Eine neue `id` ergibt `422 unknown_file`.
 
 ## Eigene Termine
 
@@ -192,6 +204,47 @@ Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
 - `202` heißt angenommen, nicht zugestellt: Wer das Plugin [stummgeschaltet](../datenschutz.md) hat, bekommt nichts. Das erfährst du nicht.
 - Die [Grenzen](grenzwerte.md#dienst) zählen getrennt von `notify:send`.
 - clubforge prüft deinen Text nicht. Schreib nichts Vertrauliches hinein: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+## Im Kanal einer Gruppe schreiben
+
+Mit `chat:write` schreibt dein Plugin in den Kanal der Gruppen, die der Admin freigibt. Die Nachricht trägt den Namen des Plugins und das Zeichen „Plugin“. Direktnachrichten,
+Themen und Termin-Chats gibt es für Plugins nicht.
+
+`GET /plugin/channels` nennt die Kanäle, `POST /plugin/messages` schreibt:
+
+```json
+{
+  "conversation_id": "01990000-0000-7000-8000-000000000001",
+  "text": "Halle 2 ist am Dienstag **frei**.",
+  "key": "halle-2-2026-10-20"
+}
+```
+
+- `key` ist dein eigener Schlüssel. Dieselbe Anfrage noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`.
+- `text` hat höchstens 4000 Zeichen und kennt dieselbe Auszeichnung wie der Chat. Der Wortfilter des Vereins gilt auch hier (`blocked_word`).
+- Höchstens 30 Nachrichten je Kanal und Stunde und 300 am Tag, danach `429 chat_limit` mit `Retry-After`.
+- `DELETE /plugin/messages/{id}` löscht eine eigene Nachricht. Melden und entfernen können Mitglieder und Admins sie wie jede andere.
+
+### Auf Fragen antworten
+
+Mit `chat:mentions` erfährt der Dienst, wenn ihn jemand im Kanal anspricht: mit `@Name` oder als Antwort auf eine seiner Nachrichten. Den übrigen Verlauf bekommt er nie zu sehen.
+
+1. Der Webhook `BotMentioned` nennt `message_id`, `conversation_id`, `rudel_id` und `person`, aber nicht den Text.
+2. `GET /plugin/messages/{message_id}` liefert den Text, solange die Nachricht noch dasteht. Gelöscht, gemeldet oder abgelaufen: `404`.
+3. Antworte mit `POST /plugin/messages` und `reply_to_id`. Wer gefragt hat, bekommt eine Mitteilung.
+
+```python
+frage = api.get(f"/plugin/messages/{data['message_id']}").json()
+api.post("/plugin/messages", json={
+    "conversation_id": frage["conversation_id"],
+    "reply_to_id": frage["id"],
+    "text": antwort(frage["text"]),
+    "key": f"antwort-{frage['id']}",
+})
+```
+
+Nimm die ID der Frage in den Schlüssel: Kommt der Webhook zweimal, steht die Antwort trotzdem nur einmal da. Personen, für die das Plugin nicht freigegeben ist, können es nicht
+ansprechen. Nachrichten von Plugins lösen nie `BotMentioned` aus, damit sich zwei nicht endlos antworten. Wird das Plugin erst beim Bearbeiten genannt, erfährt es davon nichts.
 
 ## Zusagen lesen
 

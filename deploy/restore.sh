@@ -136,8 +136,21 @@ for vol in $vols; do
 		sh -c 'find /v -mindepth 1 -delete && tar -C /v -xpf -'
 done
 
+# Daten der Plugin-Dienste; ihre Einrichtung kam mit config.tar.age
+for f in "$DEPLOY_DIR"/plugins/*/compose.env; do
+	[ -e "$f" ] || continue
+	p="$(basename "$(dirname "$f")")" name="$proj-plugin-$(basename "$(dirname "$f")")_daten"
+	[ -f "$backup/plugin-$p.tar.age" ] || { warn "Zum Dienst von '$p' enthält das Backup keine Daten"; continue; }
+	docker ps -q --filter "volume=$name" | xargs -r docker stop >/dev/null
+	docker volume inspect "$name" >/dev/null 2>&1 ||
+		docker volume create --label "com.docker.compose.project=$proj-plugin-$p" --label com.docker.compose.volume=daten "$name" >/dev/null
+	dec "plugin-$p.tar.age" | docker run --rm -i --network none -v "$name:/v" "$TOOLS_IMAGE" \
+		sh -c 'find /v -mindepth 1 -delete && tar -C /v -xpf -'
+done
+
 log "Dienste starten …"
 dc up -d
+"$DEPLOY_DIR/plugin.sh" start || warn "Nicht alle Dienste von Plugins laufen (deploy/plugin.sh list)"
 cat <<EOF
 
 Wiederherstellung abgeschlossen. PowerSync verarbeitet die Daten neu; je nach Größe dauert es einige Minuten, bis die

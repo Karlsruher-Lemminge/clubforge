@@ -79,12 +79,13 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 
 | Falsch | Richtig |
 |---|---|
-| Formular über `blocks` und `slots` bauen | Formular als eigene Seite; die App zeigt `ui.form` und `ui.table` noch nicht |
+| Für ein einfaches Formular eine eigene Seite bauen | `ui.form` und `ui.table` im Manifest (`min_clubforge` ab `0.8.7`): laufen in allen Apps, auch offline |
 | Seite ohne Weg dorthin | `"slots": [{ "slot": "nav.more", "page": "start" }]` ergibt einen Menüeintrag |
 | Feste Karte an `group.section` oder `profile.section` | nur `home.card` und `event.section` werden angezeigt |
 | `records.put` mit `owner: { type: 'member', id: null }` beim Anlegen | `owner: { type: 'member' }` |
 | `rejected` mit `record_id_taken` als Fehler zeigen | Der Datensatz ist angelegt |
-| `act.run` oder `stats.series` benutzen | antworten mit `unavailable` |
+| `act.run` benutzen | antworten mit `unavailable` |
+| `null` in `stats.series` als 0 zeigen | „zu wenige Personen“ |
 | `/api/v1/…` mit `fetch` aus der Seite aufrufen | nur über die Brücke |
 | Namen aus der Brücke erwarten | Name nur über `members.search` oder im Token mit `identity:name` |
 

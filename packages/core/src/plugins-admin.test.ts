@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { translate } from './i18n';
-import { type AdminPlugin, pluginUpdate, PLUGIN_ACCESS_HINTS, PLUGIN_GROUP_HINTS, pluginAccessHints, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, pluginNotices, type PluginEventInfo, pluginServiceChoice, pluginServiceMove, type PluginSetting, pluginSettingInput, manifestText, pageRecognizes, pluginWidened, toggleScope } from './plugins-admin';
+import { type AdminPlugin, pluginUpdate, PLUGIN_ACCESS_HINTS, PLUGIN_GROUP_HINTS, pluginAccessHints, formHasReviewer, publicFormUrl, type PluginManifest, type PluginScopeInfo, pluginChoice, pluginFacts, pluginGroupHints, pluginNotices, type PluginEventInfo, pluginServiceChoice, pluginServiceMove, type PluginSetting, pluginSettingInput, manifestText, pageRecognizes, pluginWidened, toggleScope } from './plugins-admin';
 
 const manifest: PluginManifest = {
   id: 'beispiel', version: '1.0.0', name: { de: 'Beispiel', en: 'Example' }, description: { de: 'Text' }, publisher: { name: 'Beispielverein' },
@@ -189,6 +189,12 @@ describe('Plugins verwalten', () => {
     }
   });
 
+  it('öffentliche Formulare: Link und ob jemand prüft', () => {
+    expect(publicFormUrl('https://verein.example.org/', 'probe', 'anfrage')).toBe('https://verein.example.org/formular/probe/anfrage');
+    expect(formHasReviewer(plugin, ['kasse'])).toBe(true);
+    expect(formHasReviewer(plugin, ['fehlt'])).toBe(false);
+    expect(formHasReviewer(plugin, ['fehlt', 'club_admin'])).toBe(true);
+  });
   it('nimmt Englisch nur, wenn es da ist', () => {
     expect(manifestText(manifest.name, 'en')).toBe('Example');
     expect(manifestText(manifest.description, 'en')).toBe('Text');

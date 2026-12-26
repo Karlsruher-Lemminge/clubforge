@@ -108,6 +108,8 @@ const event = new Table({
   title: column.text,
   description: column.text,
   location: column.text,
+  /** Videotreffen als JSON (`meeting.ts`) */
+  meeting: column.text,
   all_day: column.integer,
   local_start: column.text,
   duration_min: column.integer,
@@ -156,6 +158,8 @@ const occurrence = new Table(
     cancel_reason: column.text,
     /** Abweichungen einzelner Termine (F-EVT-04); leer heißt: Wert des Events */
     location_override: column.text,
+    /** `{}`: dieses Mal kein Videotreffen */
+    meeting_override: column.text,
     description_override: column.text,
     capacity_override: column.integer,
     /** Gäste abweichend vom Event (A4); leer heißt: Wert des Events */
@@ -258,6 +262,8 @@ const message = new Table(
   {
     conversation_id: column.text,
     author_id: column.text,
+    /** Nachricht eines Plugins: sein Name, `author_id` ist dann leer */
+    source_name: column.text,
     body: column.text,
     reply_to_id: column.text,
     /** JSON-Array: erwähnte Mitglieder, `*` heißt @alle */
@@ -344,6 +350,7 @@ const poll = new Table(
     deadline: column.text,
     closed_at: column.text,
     remind_before_deadline: column.integer,
+    secret: column.integer,
     created_at: column.text,
   },
   { indexes: { conv: ['conversation_id'] } },
@@ -360,6 +367,9 @@ const poll_vote = new Table(
   { poll_id: column.text, option_id: column.text, member_id: column.text, answer: column.text, updated_at: column.text },
   { indexes: { poll: ['poll_id', 'member_id'] } },
 );
+
+/** Geheime Wahl: nur die eigene Zeile und nur, dass man abgestimmt hat. Was, steht nirgends (Migration 0082). */
+const poll_ballot = new Table({ poll_id: column.text, member_id: column.text }, { indexes: { poll: ['poll_id'] } });
 
 /** Zahlen je Umfrage, vom Server gepflegt (`id` = Umfrage): counts = JSON {option_id: {yes, maybe, no}}, voters = Personen. */
 const poll_result = new Table({ counts: column.text, voters: column.integer, updated_at: column.text });
@@ -551,6 +561,9 @@ const extension_record_own = new Table({ created_at: column.text });
 /** Lokal: Antworten des Servers, die offline weiter gelten (`id` = Pfad, `body` = JSON); verschwinden beim Abmelden. */
 const server_answer = new Table({ body: column.text, updated_at: column.text }, { localOnly: true });
 
+/** Lokal: zuletzt gesuchte Begriffe (`id` = Begriff in Kleinbuchstaben); verschwinden beim Abmelden. */
+const recent_search = new Table({ term: column.text, searched_at: column.text }, { localOnly: true });
+
 /** Lokal: weggeklickte Hinweise (ID des Fensters bzw. Hinweises). */
 const dismissed_banner = new Table({ dismissed_at: column.text }, { localOnly: true });
 
@@ -598,6 +611,7 @@ export const AppSchema = new Schema({
   poll,
   poll_option,
   poll_vote,
+  poll_ballot,
   poll_result,
   report,
   member_sanction,
@@ -618,6 +632,7 @@ export const AppSchema = new Schema({
   extension_record_own,
   server_answer,
   dismissed_banner,
+  recent_search,
   pending_answer,
   club_setting,
 });

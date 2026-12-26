@@ -4,10 +4,11 @@
  * Weitere. Am Desktop stehen Personen, Anhänge und Erinnerung in einer zweiten Spalte.
  */
 import {
-  eventDefaultsOf,
   eventChatId,
+  eventDefaultsOf,
   fmtTerms,
   markdownToPlain,
+  meetingAndPlace,
   REMINDER_OPTIONS,
   setEventNotificationPref,
 } from '@clubforge/core';
@@ -33,7 +34,7 @@ import { occurrenceColor } from '../../src/ui/calm';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
-import { Badge, Button, GroupChips, IconButton, Loading, NavyHeader, Screen, Segmented, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
+import { Badge, Button, GroupChips, IconButton, Loading, NavyHeader, Screen, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { SelectLine } from '../../src/ui/select-line';
 import { AttendanceSection, MyAttendance } from '../../src/ui/attendance';
@@ -46,7 +47,7 @@ import { MyGuests } from '../../src/ui/guests';
 import { OccurrenceAnswer, useStickyAnswer } from '../../src/ui/occurrence/answer';
 import { OccurrenceHero } from '../../src/ui/occurrence/hero';
 import { PeopleSection, responsibleIds } from '../../src/ui/occurrence/people';
-import { PlaceRow } from '../../src/ui/occurrence/rows';
+import { MeetingRow, PlaceRow } from '../../src/ui/occurrence/rows';
 import { useDetailWidth } from '../../src/ui/split';
 import { focusRing, useSectionSurface, useTheme } from '../../src/ui/theme';
 
@@ -67,7 +68,7 @@ export default function OccurrenceScreen() {
   if (isLoading || !o)
     return (
       <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
-        <NavyHeader onBack={back} backLabel={tr('common.back')} />
+        <NavyHeader dark onBack={back} backLabel={tr('common.back')} />
         {/* Nicht auf dem Gerät: älter als das Sync-Fenster oder nicht sichtbar; online nachlesen (archive.ts) */}
         {isLoading ? <Loading label={tr('common.loading')} /> : <ArchivedOccurrenceView id={id} />}
       </View>
@@ -77,6 +78,7 @@ export default function OccurrenceScreen() {
   return (
     <View testID="occurrence" style={{ flex: 1, backgroundColor: t.bg }}>
       <NavyHeader
+        dark
         onBack={back}
         backLabel={tr('common.back')}
         tint={calm ? occurrenceColor(o, tone) : undefined}
@@ -113,8 +115,8 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
   const sticky = useStickyAnswer(o);
   const answer = <OccurrenceAnswer o={o} sticky={sticky} />;
   const place = useMemo(
-    () => (o.place_lat !== null && o.place_lon !== null ? { name: o.place_name || o.location || o.title, at: [o.place_lon, o.place_lat] as [number, number] } : null),
-    [o.place_lat, o.place_lon, o.place_name, o.location, o.title],
+    () => (o.place_lat !== null && o.place_lon !== null ? { name: o.place_name || meetingAndPlace(o).place || o.title, at: [o.place_lon, o.place_lat] as [number, number] } : null),
+    [o.place_lat, o.place_lon, o.place_name, o.location, o.meeting, o.title],
   );
   const facts = (
     <>
@@ -136,7 +138,7 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
       <OccurrenceMaps occurrenceId={o.id} eventId={o.event_id} canEdit={canEdit} place={place} />
       <About o={o} />
       <EventChat o={o} />
-      {modules.integrations ? <ExtSections occurrenceId={o.id} /> : null}
+      {modules.integrations ? <ExtSections occurrenceId={o.id} eventId={o.event_id} /> : null}
     </>
   );
   const extras = (
@@ -152,6 +154,7 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 28 }}>
             <View style={{ flex: 3, minWidth: 0, gap: 16 }}>
               {facts}
+              <MeetingRow o={o} />
               <PlaceRow o={o} />
               {content}
             </View>
@@ -164,6 +167,7 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
           <>
             {facts}
             <View>
+              <MeetingRow o={o} />
               <PlaceRow o={o} />
               {people}
             </View>
@@ -277,20 +281,9 @@ function EventChat({ o }: { o: OccurrenceRow }) {
   );
 }
 
-function SubHeading({ children }: { children: ReactNode }) {
-  const t = useTheme();
-  return (
-    <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
-      {children}
-    </Text>
-  );
-}
-
 /** Erinnerung (F-NOT-04) und, bei Serien, neue Termine verfolgen. */
 function Reminders({ o }: { o: OccurrenceRow }) {
   const { t: tr } = useI18n();
-  // „Minimalistisch“: Erinnerung als eine Zeile „…: 2 Std. ▾“
-  const calm = useCalm();
   const db = usePowerSync();
   const me = useMe();
   const E = useAllTerms().event;
@@ -308,14 +301,7 @@ function Reminders({ o }: { o: OccurrenceRow }) {
   };
   return (
     <View testID="event-notify" style={{ gap: 8 }}>
-      {calm ? (
-        <SelectLine testID="event-reminder" label={label} value={value} onChange={change} options={options} />
-      ) : (
-        <>
-          <SubHeading>{label}</SubHeading>
-          <Segmented label={label} value={value} onChange={change} options={options} />
-        </>
-      )}
+      <SelectLine testID="event-reminder" label={label} value={value} onChange={change} options={options} />
       {o.rrule ? (
         <SwitchRow
           testID="event-notify-new"

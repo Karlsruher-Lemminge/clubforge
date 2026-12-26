@@ -27,14 +27,17 @@ Diese Anleitung ist für Ehrenamtliche im Verein, die einen kleinen Server miete
 | [Karten](karten.md) | Kartenkacheln der Region laden, optional; Speicherbedarf, Aktualisieren, Namensnennung |
 | [Suche](suche.md) | Volltext und Synonyme; optional semantische Suche mit lokalem Modell |
 | [Google-Kalender](google-kalender.md) | Optional: Termine automatisch in die Google-Kalender des Vereins |
+| [Videotreffen](videotreffen.md) | Optional: Google Meet direkt am Termin erstellen, mit einem Workspace-Konto des Vereins |
 | [Zugriff für Programme](../mcp/verwalten.md) | Optional: Mitglieder verbinden eigene Programme und Assistenten, mit persönlichen Keys oder über eine Anmeldeseite |
 | [Apps](apps.md) | Optional: eigene Apps des Vereins, bei denen sich Mitglieder mit ihrem Vereinskonto anmelden |
 | [Integrationen](../api/integration.md) | Optional: Dienstkonten, Erweiterungsdaten und Webhooks für eigene Werkzeuge des Vereins |
+| [Plugins](../plugins/betrieb.md) | Optional: Erweiterungen hochladen, freigeben, aktualisieren; Dienste neben clubforge |
 | [Backups und Wiederherstellen](backups.md) | Verschlüsselte Backups, Schlüssel, Restore-Test |
 | [Updates und Versionen](updates.md) | Neue Version einspielen, Rückweg, Hinweise zu 0.2.0 |
 | [Am Computer installieren](desktop-app.md) | Web-App als Programm in Chrome, Edge und Safari; Desktop-App (Vorschau); Offline-Start und Updates |
 | [Mitteilungen in der App](app-push.md) | Push auf iPhone und Android über das Push-Gateway, Build-Variablen für Herausgeber |
 | [Push-Gateway](push-gateway.md) | Mitteilungen auf iPhone, Android und in der Desktop-App: was der Verein einträgt, Betrieb des Dienstes |
+| [Bildschirm im Vereinsheim](bildschirm.md) | Kommende Termine auf Fernseher oder Tablet zeigen, ohne Konto |
 | [Wartung und Hinweise](wartung.md) | Wartungsfenster ankündigen, Systemhinweise für alle |
 | [Überwachung](ueberwachung.md) | Gesundheitsprüfung, Alarm bei Ausfall |
 | [Datenschutz](datenschutz.md) | Auftragsverarbeitung, Serverstandort, Verschlüsselung, Löschanfragen und Fristen |
@@ -103,6 +106,7 @@ Wichtige Orte auf dem Server (bei Installation mit dem Installer):
 | `backup.sh`, `restore.sh` | Verschlüsseltes Backup, Wiederherstellung und Restore-Test |
 | `update.sh` | Neue Version einspielen, Rückweg, `--announce` |
 | `maintenance.sh` | Wartungsfenster ankündigen, beenden, absagen ([Wartung](wartung.md)) |
+| `plugin.sh` | Dienst eines Plugins als Container neben clubforge einrichten, aktualisieren, entfernen ([Plugins](../plugins/betrieb.md#dienst-neben-clubforge)) |
 | `maps.sh` | Kartenkacheln einer Region laden, erneuern oder entfernen ([Karten](karten.md)) |
 | `embeddings.sh` | Semantische Suche einrichten oder entfernen ([Suche](suche.md)) |
 

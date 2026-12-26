@@ -2,10 +2,6 @@
   "days": {
     "today": "Heute",
     "tomorrow": "Morgen, {weekday}",
-    "week": "Diese Woche",
-    "nextWeek": "Nächste Woche",
-    "later": "Später",
-    "nobody": "noch niemand dabei",
     "since": "seit {day}",
     "until": "bis {day}",
     "more": {
@@ -57,9 +53,15 @@
     "mine": "Deine {groups}",
     "none": "Du bist noch in {noneDat}.",
     "allGroups": "Alle {groups}",
-    "members": "Alle {members} mit Suche",
     "news": "Neuigkeiten",
-    "newsHint": "Lesen und schreiben"
+    "people": {
+      "one": "{count} Person",
+      "other": "{count} Personen"
+    },
+    "unread": "{count} ungelesen",
+    "lastNews": "zuletzt {day}",
+    "noNews": "noch keine",
+    "next": "Als Nächstes {when}"
   },
   "hello": "Hallo {name}"
 }

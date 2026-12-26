@@ -11,7 +11,65 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Tastatur auf Android:** Das Eingabefeld im Chat und der Senden-Knopf bleiben über der Tastatur, ebenso die Felder in
   Formularen und Dialogen (Termin anlegen, Mitfahrt, Melden, Anmeldung …). Bisher verdeckte sie die Tastatur.
 
+## [0.8.8] - 2026-12-26
+
+### Geändert
+
+- **„Heute“ nach Tagen:** Termine stehen unter „Heute“, „Morgen“ und dem Wochentag statt in einer langen Liste.
+- **Unterseiten mit einer hellen Kopfzeile:** Zurück und Titel, mehr Platz für den Inhalt. Suche und Glocke stehen am Handy auf den Hauptseiten.
+- **Gruppen in zwei Reitern:** „Meine“ und „Entdecken“, jeweils mit Anzahl.
+- **Mitglieder nach Buchstaben:** Die Liste ist vollständig, am Rand springt eine Leiste zum Anfangsbuchstaben.
+- **Verein übersichtlicher:** Bereiche als Kacheln, Karten von Plugins als Zeilen, die aufklappen.
+- **Neuigkeit schreiben:** Zuerst steht, an wen sie geht und wie viele Personen das sind. Eine Leiste setzt fett, kursiv, Überschrift, Liste und Link,
+  auch in Chats. „Veröffentlichen“ bleibt immer sichtbar.
+- **Profil bearbeiten:** je Angabe eine Zeile mit Wert und Freigabe, die beim Antippen aufklappt.
+- **Suche vor dem Tippen:** zuletzt Gesuchtes (nur auf dem Gerät), Termine dieser Woche, Erwähnungen und Dateien.
+- **Fehler melden kürzer:** Was gesendet wird, steht in einem Satz und klappt auf Wunsch ganz auf.
+- **Protokoll und Meldungen** in der Verwaltung stehen nach Tagen und als Zeilen, die Erinnerung am Termin ist eine Zeile.
+- **Im Dunkeln** sind sehr dunkle Gruppenfarben aufgehellt, damit man sie erkennt.
+- **Am Rechner** steht neben der Liste der Gruppen und Mitglieder wieder, was zuletzt offen war. Der Kalender zeigt beim Laden Platzhalter.
+
+## [0.8.7] - 2026-12-26
+
+Nicht einzeln veröffentlicht, enthalten in 0.8.8.
+
+### Neu
+
+- **Plugins ohne Programmieren:** Formulare und Tabellen aus dem Manifest eines Plugins erscheinen jetzt in der App, am Termin, in der Gruppe, im
+  eigenen Profil, unter „Verein“ und auf eigenen Seiten, auf allen Geräten und auf Wunsch auch ohne Netz ([Rezept](docs/plugins/rezepte/formular-ohne-code.md)).
+- **Geheime Wahl:** Eine Umfrage kann geheim sein. Dann steht auch auf dem Server nicht, wer was gewählt hat; jede Person hat eine endgültige
+  Stimme, und das Ergebnis erscheint am Ende, ab drei Stimmen ([Grenzen](docs/betrieb/datenschutz.md#geheime-wahl)).
+- **Videotreffen am Termin:** Link oder ganze Einladung von Google Meet, Teams, Zoom, Jitsi, Webex oder einem eigenen Server einfügen, die App
+  liest Link, Telefonnummer und PIN heraus. Am Termin steht „Teilnehmen“, kurz vor Beginn auch auf „Heute“. Links, die bisher im Feld „Ort“
+  stehen, erkennt die App von selbst ([wer den Link sieht](docs/betrieb/datenschutz.md#videotreffen)).
+- **Google Meet erstellen:** Verbindet der Verein ein Konto seines Google Workspace, legt ein Knopf im Formular das Treffen an
+  (Verwaltung › Videotreffen, [docs/betrieb](docs/betrieb/videotreffen.md)).
+- **Statistik in Plugins:** Ein Plugin wertet mit Recht des Admins Zu- und Absagen je Terminserie, Monat, Quartal oder Jahr aus, nur für
+  ausgewählte Rollen. Werte aus weniger als fünf Personen fehlen ([docs/plugins](docs/plugins/referenz/bruecke.md#statsseries)).
+- **Plugins im Gruppenkanal:** Gibt der Admin eine Gruppe frei, schreibt ein Plugin dort unter seinem Namen und antwortet, wenn jemand es mit
+  `@Name` anspricht. Den übrigen Verlauf liest es nicht ([docs/plugins](docs/plugins/referenz/dienst.md#im-kanal-einer-gruppe-schreiben)).
+- **Dienste neben clubforge:** Der Dienst eines Plugins kann als Container auf dem Server von clubforge laufen, ohne eigene Adresse und Zertifikat.
+  Er erreicht nur die Schnittstelle für Dienste und Ziele, die der Betrieb freigibt (`deploy/plugin.sh`, braucht Docker ab 28,
+  [docs/plugins](docs/plugins/betrieb.md#dienst-neben-clubforge)).
+
+## [0.8.6] - 2026-12-26
+
+Nicht einzeln veröffentlicht, enthalten in 0.8.8.
+
+### Neu
+
+- **Dateien in Plugins:** Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau,
+  wer den Eintrag liest; Bilder verlieren Aufnahmeort und Kameradaten ([docs/plugins](docs/plugins/referenz/sammlungen.md#dateien)).
+- **Formulare für Leute ohne Konto:** Ein Plugin kann ein öffentliches Formular mitbringen, etwa für ein Probetraining. Vereins-Admins schalten es
+  ein und bekommen einen Link; jede Einsendung wartet, bis jemand sie übernimmt ([docs/plugins](docs/plugins/referenz/oeffentlich.md)).
+- **Eigene Profilfelder:** Der Verein ergänzt Felder wie „Schwimmabzeichen“ oder „Lizenz gültig bis“ als Text, Auswahl oder Datum
+  (Verwaltung › Profil und Sportarten). Jede Person füllt sie selbst aus und entscheidet, wer sie sieht.
+- **Bildschirm im Vereinsheim:** Ein Link zeigt die kommenden Termine auf einem Fernseher oder Tablet, ohne Konto und ohne Namen
+  (Verwaltung › Bildschirme, [docs/betrieb](docs/betrieb/bildschirm.md)).
+
 ## [0.8.5] - 2026-12-26
+
+Nicht einzeln veröffentlicht, enthalten in 0.8.8.
 
 ### Neu
 
@@ -1218,8 +1276,11 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.5...HEAD
-[0.8.5]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.5
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.8...HEAD
+[0.8.8]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
+[0.8.7]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
+[0.8.6]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
+[0.8.5]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
 [0.8.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.1...v0.8.2

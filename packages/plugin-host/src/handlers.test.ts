@@ -26,6 +26,8 @@ function setup(answer: string[] | null | HostUi['consent'] = [], identity: 'requ
       if (path.endsWith('/consent')) for (const g of (body as { grants: { scope: string }[] }).grants) missing.delete(g.scope);
       return path.endsWith('/token') ? TOKEN : {};
     },
+    upload: async (path, data) => (calls.push(`UPLOAD ${path} ${data.byteLength}`), {}),
+    download: async (path) => (calls.push(`DOWNLOAD ${path}`), { data: new ArrayBuffer(3), mime: 'image/webp' }),
   };
   const host = {
     person,
@@ -285,12 +287,41 @@ describe('Ein Plugin kann an den Adressen der Datensätze nichts ändern', () =>
     expect(url.searchParams.get('cursor')).toBe(bad);
   });
 
+  it('Dateien: Name bleibt ein Wert, nur gültige Kennungen gehen hinaus', async () => {
+    const { h, ui, calls } = setup();
+    await h['files.upload']!({ collection: 'belege', name: 'a&name=b/../c.pdf', data: new ArrayBuffer(4) }, ui);
+    expect((await h['files.read']!({ collection: 'belege', record: id, id, variant: 'preview' }, ui)).data.byteLength).toBe(3);
+    const base = '/api/v1/plugins/auslagen';
+    expect(calls).toEqual([`UPLOAD ${base}/files/belege?name=a%26name%3Db%2F..%2Fc.pdf 4`, `DOWNLOAD ${base}/records/belege/${id}/files/${id}?variant=preview`]);
+    calls.length = 0;
+    for (const bad of ['../x', 'a/b', '']) {
+      expect(await code(h['files.upload']!({ collection: bad, name: 'a', data: new ArrayBuffer(1) }, ui))).toBe('invalid_params');
+      expect(await code(h['files.read']!({ collection: 'belege', record: bad, id }, ui))).toBe('invalid_params');
+      expect(await code(h['files.read']!({ collection: 'belege', record: id, id: bad }, ui))).toBe('invalid_params');
+    }
+    expect(calls).toEqual([]);
+  });
+
   it('zusätzliche Felder kommen auch beim Schreiben nicht durch', async () => {
     const { h, ui, calls } = setup();
     await h['records.put']!({ collection: 'belege', id, owner: { type: 'club' }, data: {}, ids: 'member' } as never, ui);
     await h['records.delete']!({ collection: 'belege', id, version: '1&ids=member' } as never, ui);
     expect(calls[0]).not.toContain('ids');
     expect([...new URL(calls[1].slice(7), 'https://example.org').searchParams.keys()]).toEqual(['version']);
+  });
+});
+
+describe('Statistik', () => {
+  it('reicht Zeitraum, Gruppe und Fortsetzung weiter', async () => {
+    const { h, ui, calls } = setup();
+    const rudel_id = '0192f0c1-0000-7000-8000-000000000005';
+    await code(h['stats.series']!({ period: 'quarter', from: '2026-Q1', to: '2026-Q2', rudel_id }, ui));
+    await code(h['stats.commitments']!({ from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z', cursor: 'abc' }, ui));
+    const [a, b] = calls.slice(-2).map((c) => new URL(c.split(' ')[1]!, 'https://example.org'));
+    expect(a!.pathname).toMatch(/\/stats\/series$/);
+    expect(Object.fromEntries(a!.searchParams)).toEqual({ period: 'quarter', from: '2026-Q1', to: '2026-Q2', rudel_id });
+    expect(b!.pathname).toMatch(/\/stats\/commitments$/);
+    expect(b!.searchParams.get('cursor')).toBe('abc');
   });
 });
 
@@ -311,6 +342,8 @@ describe('Fehler der API', () => {
     [401, 'session_revoked', 'forbidden'],
     [403, 'missing_scope', 'missing_scope'],
     [403, 'irgendwas', 'forbidden'],
+    [403, 'stats_forbidden', 'forbidden'],
+    [422, 'period_open', 'rejected'],
     [403, 'consent_required', 'consent_required'],
     [404, 'plugin_not_found', 'unavailable'],
     [404, 'not_found', 'not_found'],
@@ -320,6 +353,10 @@ describe('Fehler der API', () => {
     [503, 'maintenance', 'offline'],
     [422, 'constructor', 'rejected'],
     [422, 'quota_exceeded', 'quota_exceeded'],
+    [429, 'upload_quota', 'rejected'],
+    [503, 'attachments_off', 'unavailable'],
+    [415, 'unsupported_type', 'rejected'],
+    [413, 'too_large', 'rejected'],
     [404, 'collection_not_found', 'not_found'],
     [409, 'record_id_taken', 'rejected'],
     [409, 'record_key_used', 'rejected'],

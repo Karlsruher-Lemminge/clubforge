@@ -15,7 +15,7 @@ import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useSession } from '../session';
 import { FAMILY, FS } from './fonts';
-import { AppWindow, CalendarDays, Contact, FileText, Flag, History, type IconType, KeyRound, MapPin, Plug, Search, Settings, Shield, Trash2, TriangleAlert, Users, Wrench } from './icons';
+import { AppWindow, CalendarDays, Contact, FileText, Flag, History, type IconType, KeyRound, MapPin, Monitor, Plug, Search, Settings, Shield, Trash2, TriangleAlert, Users, VideoIcon, Wrench } from './icons';
 import { DetailScreen, EmptyState, Text } from './kit';
 import { accentText, CARD_RADIUS, focusRing, INPUT_RADIUS, useTheme } from './theme';
 
@@ -130,6 +130,8 @@ export function useAdminAreas(openDeletions?: number | null): { title: string; i
         { href: '/admin/profil', testID: 'admin-profil', icon: Contact, label: tr('admin.home.profile'), help: tr('admin.home.profileSub') },
         { href: '/admin/standards', testID: 'admin-standards', icon: CalendarDays, label: tr('admin.home.defaults'), help: tr('admin.home.defaultsSub', { events }) },
         { href: '/admin/orte', testID: 'admin-orte', icon: MapPin, label: tr('admin.home.places'), help: tr('admin.home.placesSub', { events }) },
+        { href: '/admin/bildschirme', testID: 'admin-bildschirme', icon: Monitor, label: tr('admin.home.screens'), help: tr('admin.home.screensSub', { events }) },
+        { href: '/admin/videotreffen', testID: 'admin-videotreffen', icon: VideoIcon, label: tr('admin.home.meet'), help: tr('admin.home.meetSub', { event: terms.event.one }) },
         { href: '/admin/inhalte', testID: 'admin-inhalte', icon: FileText, label: tr('admin.home.content'), help: tr('admin.home.contentSub') },
         { href: '/admin/datenschutz', testID: 'admin-datenschutz', icon: Shield, label: tr('admin.home.legal'), help: tr('admin.home.legalSub') },
       ],

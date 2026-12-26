@@ -36,6 +36,9 @@ export interface RestingChat {
   touched: boolean;
 }
 
+/** Zuletzt geöffnete Gruppe bzw. Person dieser Sitzung; am Rechner steht sie neben der Liste, solange nichts gewählt ist. */
+export const LAST_OPENED = { '/rudel': 'rudel.opened', '/verzeichnis': 'verzeichnis.opened' } as const;
+
 const listeners = new Map<string, Set<() => void>>();
 
 /**

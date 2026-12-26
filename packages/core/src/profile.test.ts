@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { avatarColor, formatBirthday, mergeFields, validateField } from './profile';
+import { avatarColor, formatBirthday, isOwn, mergeFields, type OwnField, ownKey, ownText, validateField, validateOwn } from './profile';
 
 describe('Profilfelder zusammenführen', () => {
   it('Felder für alle Mitglieder plus die aus jedem gemeinsamen Rudel', () => {
@@ -60,5 +60,26 @@ describe('Anzeige', () => {
     expect(avatarColor(id)).toBe(avatarColor(id));
     expect(avatarColor(id, '#123456')).toBe('#123456');
     expect(avatarColor(null)).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
+describe('Eigene Felder des Vereins', () => {
+  const own = (more: Partial<OwnField>): OwnField => ({ id: 'a', label: 'A', kind: 'text', ...more });
+  it('prüft nach Art', () => {
+    expect(validateOwn(own({}), ' x ')).toBeNull();
+    expect(validateOwn(own({}), ' ')?.key).toBe('profile.fieldError.own');
+    expect(validateOwn(own({}), 'x'.repeat(201))?.key).toBe('profile.fieldError.own');
+    expect(validateOwn(own({ kind: 'select', options: ['Silber'] }), 'Silber')).toBeNull();
+    expect(validateOwn(own({ kind: 'select', options: ['Silber'] }), 'Gold')?.key).toBe('profile.fieldError.choose');
+    expect(validateOwn(own({ kind: 'date' }), '')?.key).toBe('profile.fieldError.date');
+  });
+  it('zeigt auch, was nicht mehr zur Definition passt', () => {
+    const fmt = (d: string) => `am ${d}`;
+    expect(ownText(own({ kind: 'date' }), '2027-06-30', fmt)).toBe('am 2027-06-30');
+    expect(ownText(own({ kind: 'date' }), 'früher Text', fmt)).toBe('früher Text');
+    expect(ownText(own({ kind: 'select', options: [] }), 'Bronze', fmt)).toBe('Bronze');
+    expect(ownText(own({}), ['x'], fmt)).toBe('');
+    expect(isOwn('phone')).toBe(false);
+    expect(isOwn(ownKey({ id: 'a' }))).toBe(true);
   });
 });

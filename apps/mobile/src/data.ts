@@ -23,7 +23,9 @@ import {
   Q_MY_CONSENT_LOG,
   Q_MY_PROFILE_FIELDS,
   Q_DEPARTMENTS,
+  Q_CLUB_COUNTS,
   Q_DIRECTORY,
+  Q_RUDEL_NEXT,
   Q_DIRECTORY_RUDEL,
   Q_DISCOVER_RUDEL,
   Q_JOIN_REQUESTS,
@@ -65,7 +67,7 @@ import {
   type PollAnswer,
   type PollKind,
   type PrefRow,
-  type ProfileField,
+  type AnyProfileField,
   type ProfileValues,
   type ProfileVisibility,
   type RideSummary,
@@ -100,6 +102,8 @@ export interface UpcomingRow extends RideSummary {
   cancelled_at: string | null;
   title: string;
   location: string | null;
+  /** Videotreffen als JSON; lesen über `meetingAndPlace` */
+  meeting?: string | null;
   capacity: number | null;
   event_id: string;
   visibility: string;
@@ -315,7 +319,9 @@ export interface GrantRow {
 
 export interface MessageRow {
   id: string;
-  author_id: string;
+  /** leer bei Nachrichten eines Plugins, dann steht sein Name in `source_name` */
+  author_id: string | null;
+  source_name: string | null;
   body: string;
   created_at: string;
   edited_at: string | null;
@@ -490,6 +496,14 @@ export function useMyRudel() {
   return useQuery<RudelRow>(Q_MY_RUDEL, [me]);
 }
 
+/** Nächster Termin je Gruppe (ID → Beginn), minutengenau genug für „Verein“ */
+export function useRudelNext(): ReadonlyMap<string, string> {
+  const { data } = useQuery<{ rudel_id: string; start_at: string }>(Q_RUDEL_NEXT, [useNowIso(60_000)]);
+  return useMemo(() => new Map(data.map((r) => [r.rudel_id, r.start_at])), [data]);
+}
+
+export const useClubCounts = () => useQuery<{ members: number; unread_news: number; last_news: string | null }>(Q_CLUB_COUNTS).data[0];
+
 export function useDiscoverRudel() {
   const me = useMe();
   return useQuery<RudelRow>(Q_DISCOVER_RUDEL, [me]);
@@ -642,7 +656,7 @@ export interface ProfileRudelRow {
 }
 
 export interface MyFieldRow {
-  field: ProfileField;
+  field: AnyProfileField;
   value: string;
   visibility: ProfileVisibility;
   updated_at: string | null;
@@ -724,12 +738,14 @@ export interface PollRow {
   deadline: string | null;
   closed_at: string | null;
   remind_before_deadline: number;
+  secret: number | null;
   /** null, solange das Ergebnis nicht freigegeben ist („nach Ende“) */
   counts: string | null;
   voters: number | null;
   conv_kind: ChatKind | null;
   rudel_id: string | null;
   my_votes: number;
+  my_ballot: number;
   option_count: number;
   pending: number;
 }
@@ -888,6 +904,7 @@ export interface LocalMessageHit {
   conversation_id: string;
   body: string;
   author_id: string | null;
+  source_name: string | null;
   created_at: string;
 }
 export interface LocalNewsHit {

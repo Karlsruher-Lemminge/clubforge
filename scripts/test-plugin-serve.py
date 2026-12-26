@@ -17,6 +17,7 @@ import unittest
 import urllib.error
 import urllib.request
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +37,7 @@ SCHEMA = {"type": "object", "required": ["titel"], "properties": {
     "titel": {"type": "string", "minLength": 1, "maxLength": 5}, "zahl": {"type": ["integer", "null"], "minimum": 1},
     "wert": {"type": "number", "maximum": 9.5}, "wahl": {"enum": ["a", "b"]}, "ja": {"type": "boolean"},
     "tag": {"type": "string", "format": "date"}, "zeit": {"type": "string", "format": "date-time"},
-    "kennung": {"type": "string", "format": "uuid"}, "link": {"type": "string", "format": "uri"},
+    "beleg": {"type": "string", "format": "file"}, "kennung": {"type": "string", "format": "uuid"}, "link": {"type": "string", "format": "uri"},
     "liste": {"type": "array", "maxItems": 2, "items": {"type": "object", "properties": {"x": {"type": "integer"}}}}}}
 
 
@@ -80,6 +81,7 @@ class WieDerServer(unittest.TestCase):
             "zahl": [1, 0, 1.0, 1.5, True, "1", 2**60], "wert": [9.5, 9.6, None], "wahl": ["a", "c", 1],
             "ja": [True, 0], "tag": ["2026-10-15", "20261015", "2026-13-01"],
             "zeit": ["2026-10-15T10:00:00Z", "2026-10-15T10:00:00", "2026-10-15", "2026-10-15T10:00:00+02:00"],
+            "beleg": ["01990000-0000-7000-8000-000000000001", "https://example.org/x"],
             "kennung": ["01990000-0000-7000-8000-000000000001", "0199000000007000800000000000000", "x"],
             "link": ["https://example.org/x", "http://example.org", "https://a:b@example.org", "https://a.org/ x"],
         }.items():
@@ -135,6 +137,27 @@ class Verein(unittest.TestCase):
     def put(self, club, me, owner, titel="a", **more):
         return self.call(club, me, "records.put", collection="c", owner=owner, data={"titel": titel}, **more)
 
+    def test_statistik(self):
+        year = datetime.now().year - 1
+        span = {"period": "quarter", "from": f"{year}-Q1", "to": f"{year}-Q4"}
+        club = self.club(scopes=["stats:read", "stats:pseudonymous"], roles=[{"id": "auswertung", "label": {"de": "Auswertung"}}],
+                         stats={"visible_to": ["auswertung"]})
+        out = self.call(club, "mia", "stats.series", **span)
+        self.assertIsNone(result_problem(club.methods["stats.series"]["result"], out))
+        self.assertEqual([t["period"] for t in out["totals"]], [f"{year}-Q{q}" for q in range(1, 5)])
+        self.assertTrue(any(r["going"] is None for r in out["rows"]))  # fehlende Werte muss eine Seite vertragen
+        self.fails("forbidden", club, "otto", "stats.series", **span)
+        self.fails("rejected", club, "mia", "stats.series", "invalid_query", **{**span, "to": f"{year}-12"})
+        self.fails("rejected", club, "mia", "stats.series", "invalid_query", **{**span, "from": f"{year - 3}-Q1"})
+        self.fails("rejected", club, "mia", "stats.series", "period_open", **{**span, "to": f"{year + 1}-Q4"})
+        self.fails("missing_scope", self.club(), "mia", "stats.series", **span)
+        now = datetime.now(UTC)
+        wide = {"from": nachbau.iso(now - timedelta(days=30)), "to": nachbau.iso(now + timedelta(days=30))}
+        out = self.call(club, "mia", "stats.commitments", **wide)
+        self.assertIsNone(result_problem(club.methods["stats.commitments"]["result"], out))
+        self.assertIn("declined", {r["status"] for r in out["rows"]})
+        self.fails("forbidden", club, "otto", "stats.commitments", **wide)
+
     def test_gemeinsame_liste(self):
         club = self.club(collections={"c": collection("club", ["viewers"], ["author"])})
         r = self.put(club, "mia", {"type": "club"})
@@ -183,6 +206,38 @@ class Verein(unittest.TestCase):
         for c, again in (("c", None), ("s", "record_key_used")):
             club.call("mia", "records.delete", {"collection": c, "id": put(c=c)["id"]}, "http://127.0.0.1:1")
             self.assertEqual(problem(c=c) if again else put(c=c) and None, again)
+
+    def test_dateien(self):
+        schema = {"type": "object", "required": ["belege"], "properties": {
+            "belege": {"type": "array", "items": {"type": "string", "format": "file"}}}}
+        c = {"owner": "club", "read": ["author", "role:kasse"], "write": ["author"], "schema": schema, "files": {}}
+        club = self.club(collections={"c": c, "d": {**c}, "ohne": collection("club", ["viewers"], ["author"])})
+        pdf = b"%PDF-1.4 Probe"
+
+        def up(me="ada", c="c", data=pdf):
+            return self.call(club, me, "files.upload", collection=c, name="beleg.pdf", data=data)
+
+        def put(me, files, **more):
+            return self.call(club, me, "records.put", collection="c", owner={"type": "club"}, data={"belege": files},
+                             **more)
+        self.fails("consent_required", club, "ada", "files.upload", collection="c", name="a", data=pdf)
+        club.consent.update(ada=True, otto=True)
+        self.fails("rejected", club, "ada", "files.upload", "no_files", collection="ohne", name="a", data=pdf)
+        self.fails("rejected", club, "ada", "files.upload", "unsupported_type", collection="c", name="a", data=b"MZ")
+        self.fails("invalid_params", club, "ada", "files.upload", collection="c", name="a", data=b"")
+        a, b, other = up(), up(), up(c="d")
+        self.assertIsNone(result_problem(club.methods["files.upload"]["result"], a))
+        r = put("ada", [a["id"], b["id"]])
+        self.assertEqual({f["id"] for f in r["files"]}, {a["id"], b["id"]})
+        for me, wrong in (("otto", up()["id"]), ("ada", a["id"]), ("ada", other["id"]), ("ada", str(uuid.uuid4()))):
+            self.fails("rejected", club, me, "records.put", "unknown_file", collection="c", owner={"type": "club"},
+                       data={"belege": [wrong]})
+        self.assertEqual(self.call(club, "ada", "files.read", collection="c", record=r["id"], id=a["id"])["data"], pdf)
+        self.fails("not_found", club, "otto", "files.read", collection="c", record=r["id"], id=a["id"])
+        put("ada", [b["id"]], id=r["id"])
+        self.fails("not_found", club, "ada", "files.read", collection="c", record=r["id"], id=a["id"])
+        self.call(club, "ada", "records.delete", collection="c", id=r["id"])
+        self.assertNotIn(b["id"], club.files)
 
     def test_grenzen(self):
         def coll(fields, limits, **more):

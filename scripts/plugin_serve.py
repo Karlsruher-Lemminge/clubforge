@@ -10,6 +10,7 @@ Alles liegt im Speicher und ist nach dem Beenden weg. Der Server hört nur auf 1
 from __future__ import annotations
 
 import base64
+import binascii
 import json
 import math
 import re
@@ -67,6 +68,7 @@ MIME = {
 # Ebenso Grenzen und Prüfung des Schemas
 MAX_TEXT, MAX_ITEMS, MAX_NUMBER, MAX_ISSUES = 10_000, 500, 2**53 - 1, 20
 SYNC_BYTES, ONLINE_BYTES = 16_384, 65_536
+MAX_FILES = 20
 
 
 def package_headers(origin: str, slug: str, version: str, hosts=()) -> dict[str, str]:
@@ -119,13 +121,34 @@ def _format_ok(fmt: str, v: str) -> bool:
             return date.fromisoformat(v).isoformat() == v
         if fmt == "date-time":  # `Z` liest Python erst ab 3.11
             return "T" in v and datetime.fromisoformat(re.sub("Z$", "+00:00", v)).tzinfo is not None
-        if fmt == "uuid":
+        if fmt in ("uuid", "file"):
             return str(uuid.UUID(v)) == v.lower()
         u = urlsplit(v)
         return (u.scheme == "https" and bool(u.hostname) and not u.username and not u.password
                 and not any(c.isspace() for c in v))
     except ValueError:
         return False
+
+
+def file_ids(schema: dict, value) -> set[str]:
+    if isinstance(value, dict):
+        fields = schema.get("properties", {})
+        return {i for k, v in value.items() if k in fields for i in file_ids(fields[k], v)}
+    if isinstance(value, list):
+        return {i for v in value for i in file_ids(schema.get("items", {}), v)}
+    return {value.lower()} if isinstance(value, str) and schema.get("format") == "file" else set()
+
+
+def file_kind(data: bytes) -> tuple[str, str] | None:
+    """(Art im Manifest, MIME) am Inhalt; grob, der Server unterscheidet genauer"""
+    for start, mime in ((b"\xff\xd8\xff", "image/jpeg"), (b"\x89PNG\r\n\x1a\n", "image/png"), (b"GIF8", "image/gif")):
+        if data.startswith(start):
+            return "image", mime
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return "image", "image/webp"
+    if data.startswith(b"%PDF-"):
+        return "pdf", "application/pdf"
+    return ("office", "application/octet-stream") if data.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")) else None
 
 
 def _value(schema: dict, v, path: str, issues: list) -> None:
@@ -197,6 +220,8 @@ def param_problem(schema: dict, v, path: str = "") -> str | None:
             return f"{path}: Länge"
         if "pattern" in schema and not re.fullmatch(schema["pattern"], v, re.ASCII):
             return f"{path}: Form"
+    if kind == "binary" and (not isinstance(v, bytes) or not 0 < len(v) <= schema["maxBytes"]):
+        return f"{path}: ArrayBuffer bis {schema['maxBytes']} Bytes"
     if kind == "integer" and not schema.get("minimum", -math.inf) <= v <= schema.get("maximum", math.inf):
         return f"{path}: Bereich"
     if kind == "object" and "properties" in schema:
@@ -346,6 +371,7 @@ class Club:
         self.bridge = json.loads(BRIDGE.read_text(encoding="utf-8"))
         self.methods = {m["name"]: m for m in self.bridge["methods"]}
         self.events, self.records, self.log = sample_events(), [], []
+        self.files: dict[str, dict] = {}  # `record` ist leer, bis ein Datensatz sie nennt
         self.gone: set[tuple] = set()  # `named` gelöschter Datensätze mit `sync`
         self.sent: dict[tuple, set[str]] = {}  # je Seite und `key`: Inhalte, die gespeichert sein können (handlers.ts)
         self.notified: list[tuple] = []  # Benachrichtigungen der letzten Stunde
@@ -498,7 +524,8 @@ class Club:
         author = r["author"] if r["author"] == me or not c.get("sync") else None
         return {"id": r["id"], "collection": r["collection"], "owner": owner, "author": self.shown(author),
                 "mine": r["author"] == me if self.consent[me] else None, "data": data, "version": r["version"],
-                "created_at": r["created_at"], "updated_at": r["updated_at"]}
+                "created_at": r["created_at"], "updated_at": r["updated_at"],
+                **({"files": [f["info"] for f in self.files.values() if f["record"] == r["id"]]} if "files" in c else {})}
 
     def by_subject(self, v) -> str | None:
         return next((p for p in PEOPLE if self.subject(p) == v), None)
@@ -605,7 +632,16 @@ class Club:
         self.check(c, data)
         self.check_limits(p["collection"], c, old["owner"] if old else owner, old["author"] if old else me, data, old)
         now = iso(datetime.now(UTC))
+        files = file_ids(c["schema"], data)
+        if len(files) > MAX_FILES:
+            raise rejected("invalid_record", f"höchstens {MAX_FILES} Dateien je Datensatz")
+        for i in files:
+            f = self.files.get(i)
+            if f is None or f["collection"] != p["collection"] or (
+                    f["record"] != (old and old["id"]) if f["record"] else f["by"] != me):
+                raise rejected("unknown_file", f"{i}: nicht hochgeladen, von jemand anderem oder an einem anderen Datensatz")
         if old:
+            self.link(old["id"], files)
             old.update(data=data, version=old["version"] + 1, updated_at=now)
             return self.out(me, old)
         self.count += 1
@@ -613,7 +649,42 @@ class Club:
                "owner": owner, "author": me, "data": data,
                "version": 1, "created_at": now, "updated_at": now, "named": self.named(me, p)}
         self.records.append(new)
+        self.link(new["id"], files)
         return self.out(me, new)
+
+    def link(self, record: str, files: set[str]) -> None:
+        """Der Datensatz nennt genau diese Dateien; was er nicht mehr nennt, ist weg"""
+        self.files = {i: f for i, f in self.files.items() if f["record"] != record or i in files}
+        for i in files:
+            self.files[i]["record"] = record
+
+    def files_upload(self, me: str, p: dict) -> dict:
+        """Der Server kodiert Bilder neu als WebP, höchstens 2048 Pixel; hier bleibt die Datei, wie sie ist"""
+        c = self.collection(p["collection"])
+        if (rules := c.get("files")) is None:
+            raise rejected("no_files", "Die Sammlung hat keine Angabe files")
+        if not self.consent[me]:
+            raise Fail("consent_required")
+        if not self.may(me, c, "write", None, me) and c["owner"] != "club":
+            raise Fail("forbidden")
+        found = file_kind(p["data"])
+        if found is None or found[0] not in rules.get("types", ["image", "pdf"]):
+            raise rejected("unsupported_type", "Diese Art Datei nimmt die Sammlung nicht an (files.types)")
+        # Bei Bildern zählt `max_mb` auf dem Server erst die kleinere neue Fassung, die es hier nicht gibt
+        if len(p["data"]) > (10 if found[0] == "image" else rules.get("max_mb", 10)) * 1024 * 1024:
+            raise rejected("too_large", "Die Datei ist größer als files.max_mb")
+        info = {"id": str(uuid.uuid4()), "name": p["name"], "kind": "image" if found[0] == "image" else "file",
+                "mime": found[1], "size": len(p["data"]), "width": None, "height": None}
+        self.files[info["id"]] = {"collection": p["collection"], "by": me, "record": None, "info": info,
+                                  "data": p["data"]}
+        return info
+
+    def files_read(self, me: str, p: dict) -> dict:
+        self.records_get(me, {"collection": p["collection"], "id": p["record"]})
+        f = self.files.get(p["id"])
+        if f is None or f["record"] != p["record"] or (p.get("variant") == "preview" and f["info"]["kind"] != "image"):
+            raise Fail("not_found")
+        return {"data": f["data"], "mime": f["info"]["mime"]}
 
     def named(self, me: str, p: dict) -> tuple | None:
         """Woran der Server ein Anlegen mit `key` wiedererkennt (dort die ID): an der Person, wenn sie zugestimmt hat,
@@ -710,6 +781,7 @@ class Club:
         if p.get("version", r["version"]) != r["version"]:
             raise Fail("conflict")
         self.records.remove(r)
+        self.link(r["id"], set())
         if c.get("sync"):
             self.gone.add(r["named"])
         return {}
@@ -738,6 +810,82 @@ class Club:
                                            for k in ("mia" if LAUFEN in e["rudel_ids"] else "ada",)]} for e in page]
         return {"occurrences": page,
                 "next_cursor": f"{page[-1]['start_at']}|{page[-1]['id']}" if len(rows) > EVENTS_PAGE else None}
+
+    def stats_role(self, me: str) -> None:
+        if not self.plugin_roles(me) & set(self.m.get("stats", {}).get("visible_to", [])):
+            raise Fail("forbidden", hint="Diese Statistik sehen nur die Rollen unter stats.visible_to")
+
+    def stats_series(self, me: str, p: dict) -> dict:
+        """Erfundene, aber je Serie und Zeitraum feste Zahlen; nur Form, Rechte und Zeitraum sind wie bei clubforge"""
+        self.stats_role(me)
+        months = {"month": 1, "quarter": 3, "year": 12}[p["period"]]
+        forms = {"month": r"(\d{4})-(0[1-9]|1[0-2])", "quarter": r"(\d{4})-Q([1-4])", "year": r"(\d{4})()"}
+
+        def index(value: str) -> int:
+            if not (m := re.fullmatch(forms[p["period"]], value)):
+                raise rejected("invalid_query", "from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026")
+            return int(m[1]) * 12 + (int(m[2] or 1) - 1) * months
+
+        a, b = index(p["from"]), index(p["to"]) + months
+        if not a < b <= a + 36:
+            raise rejected("invalid_query", "Der Zeitraum darf höchstens 36 Monate lang sein")
+        today = datetime.now().astimezone().date()
+        if b > today.year * 12 + today.month - 1:
+            raise rejected("period_open", "Statistik gibt es nur für abgeschlossene Zeiträume")
+        if p.get("rudel_id") not in (None, *GROUPS):
+            raise rejected("invalid_query", "Diese Gruppe gibt es nicht")
+        series = {e["event_id"]: e for e in self.events if p.get("rudel_id") in (None, *e["rudel_ids"])}
+        rows, totals = [], []
+        for first in range(a, b, months):
+            y, m = divmod(first, 12)
+            name = {"month": f"{y}-{m + 1:02}", "quarter": f"{y}-Q{m // 3 + 1}", "year": str(y)}[p["period"]]
+            here = []
+            for n, e in enumerate(sorted(series.values(), key=lambda x: (x["title"], x["event_id"]))):
+                k = (first + 5 * n) % 7
+                few = n % 4 == 3  # unter fünf Personen: Die Werte fehlen, damit muss eine Seite umgehen
+                held = 4 * months
+                here.append({"event_id": e["event_id"], "title": e["title"][:200], "rudel_ids": e["rudel_ids"],
+                             "period": name, "occurrences": held, "cancelled": k % 2,
+                             "going": None if few else held * (6 + k), "people": None if few else 10 + k // 3 * 5,
+                             "declined_late": None if few or k < 3 else 5 + k,
+                             "attended": None,
+                             "occupancy": 60 + k // 2 * 10 if e["capacity"] and not few else None,
+                             "decline_rate": None if few else 10 + k // 3 * 10, "attendance_rate": None,
+                             "lead_going": None if few else 3 + k, "lead_declined": None if few else 1})
+            shown = [r for r in here if r["going"] is not None]
+            rows += here
+            if here:
+                late = [r["declined_late"] for r in shown if r["declined_late"] is not None]
+                totals.append({"period": name, "occurrences": sum(r["occurrences"] for r in here),
+                               "cancelled": sum(r["cancelled"] for r in here),
+                               "going": sum(r["going"] for r in shown) or None, "people": 25 if shown else None,
+                               "declined_late": sum(late) if late else None, "attended": None,
+                               "occupancy": 70 if any(r["occupancy"] for r in shown) else None,
+                               "decline_rate": 20 if shown else None, "attendance_rate": None,
+                               "lead_going": 5 if shown else None, "lead_declined": 1 if shown else None,
+                               "omitted": sum(r["occurrences"] for r in here if r["going"] is None)})
+        return {"members": 64, "attendance": False, "rows": rows, "totals": totals}
+
+    def stats_commitments(self, me: str, p: dict) -> dict:
+        self.stats_role(me)
+        start, end = (datetime.fromisoformat(re.sub("Z$", "+00:00", p[k])) for k in ("from", "to"))
+        if not timedelta(0) < end - start <= timedelta(days=400):
+            raise rejected("invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
+        if "cursor" in p:
+            raise rejected("invalid_query", "Diese Fortsetzung gibt es nicht")
+        rows = []
+        for e in self.events:
+            begin = datetime.fromisoformat(e["start_at"].replace("Z", "+00:00"))
+            if not start <= begin < end:
+                continue
+            for i in range(min(e["going"], 50)):
+                first = {"person": fixed(f"statistik/{i}"), "occurrence_id": e["id"], "event_id": e["event_id"],
+                         "status": "going", "previous": None, "at": iso(begin - timedelta(days=5 + i % 3, hours=i))}
+                rows.append(first)
+                if i % 5 == 4:  # sagt am Vortag wieder ab
+                    rows.append({**first, "status": "declined", "previous": "going",
+                                 "at": iso(begin - timedelta(hours=20))})
+        return {"rows": sorted(rows, key=lambda r: (r["at"], r["person"]))[:2000], "next_cursor": None, "restricted": 0}
 
     def notify_send(self, me: str, p: dict) -> dict:
         """Verschickt nichts; im Protokoll steht, wer was bekäme. Schreibsperre und die Grenze je Tag kennt der
@@ -878,6 +1026,7 @@ class Club:
                                "method": f.get("method") or "", "saved": bool(f.get("saved"))}
         if b.get("clear"):
             self.records.clear()
+            self.files.clear()
             self.gone.clear()
             self.sent.clear()
 
@@ -958,7 +1107,7 @@ def handler(club: Club, port: int):
 
         def do_POST(self) -> None:
             size = int(self.headers.get("Content-Length") or 0)
-            raw = self.rfile.read(size) if 0 <= size <= 2_000_000 else b""
+            raw = self.rfile.read(size) if 0 <= size <= 30_000_000 else b""
             # Nur die eigene Seite: Der abgeschottete Rahmen schickt `Origin: null`, andere Webseiten ihre Adresse
             if self.headers.get("Host") != f"127.0.0.1:{port}" or self.headers.get("Origin") != origin:
                 return self.send(403, b"", {"Connection": "close"})
@@ -977,7 +1126,14 @@ def handler(club: Club, port: int):
 
         def bridge(self, me: str, name: str, params: dict, page: str) -> dict:
             try:
+                if name == "files.upload" and isinstance(params, dict) and isinstance(params.get("data"), str):
+                    try:  # die Seite des Nachbaus schickt Bytes als Base64
+                        params = {**params, "data": base64.b64decode(params["data"], validate=True)}
+                    except binascii.Error:
+                        raise Fail("invalid_params", hint="data ist kein ArrayBuffer") from None
                 result = club.call(me, name, params, origin, page)
+                if name == "files.read":
+                    result = {**result, "data": base64.b64encode(result["data"]).decode()}
             except Fail as e:
                 club.note(me, name, e.code, " ".join(filter(None, [(e.details or {}).get("problem"), e.hint])))
                 return {"ok": False, "error": {"code": e.code, **({"details": e.details} if e.details else {})}}

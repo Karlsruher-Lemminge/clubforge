@@ -45,8 +45,12 @@ SENT = {
     ("GET", "events"): {"params": {"from": datetime.now(UTC).isoformat(),
                                    "to": (datetime.now(UTC) + timedelta(days=9)).isoformat()}},
     ("GET", "members"): {"params": {"query": "ab"}},
+    ("GET", "stats/series"): {"params": {"period": "month", "from": "2026-01", "to": "2026-01"}},
+    ("GET", "stats/commitments"): {"params": {"from": datetime.now(UTC).isoformat(),
+                                              "to": (datetime.now(UTC) + timedelta(days=9)).isoformat()}},
     ("POST", "records/{collection}"): {"json": {"owner": {"type": "club"}, "data": {"text": "a"}}},
     ("PUT", "records/{collection}/{id_}"): {"json": {"data": {"text": "a"}}},
+    ("POST", "files/{collection}"): {"params": {"name": "a.png"}, "content": b"x"},
 }
 # Kennt keine Person, nur den Zugang (test_oeffentliche_seite_kennt_keine_person) bzw. nur den Einmal-Code
 # (test_einmal_code_nach_entzug)
@@ -124,10 +128,12 @@ def test_jeder_endpunkt_antwortet_404(request, client, owner, slug, identity, me
         pid = insert(owner, example("kummerkasten", slug), [])[0]
     else:
         pid = request.getfixturevalue("plugin")[0]
-    url = path.format(collection="notiz", id_=uuid7())
+    url = path.format(collection="notiz", id_=uuid7(), file_id=uuid7(), submission=uuid7())
     sent = SENT.get((method, path), {})
     r = ask(client, OLE, method, slug, url, **sent)
-    assert r.status_code != 422 and (r.status_code, r.json().get("code")) != (404, "plugin_not_found"), r.text
+    # `no_files`: Notizen nehmen keine an; das sagt der Server erst, wer das Plugin sieht
+    assert r.status_code != 422 or r.json()["code"] == "no_files", r.text
+    assert (r.status_code < 400 or r.json()["code"] != "plugin_not_found"), r.text
     execute(owner, "DELETE FROM plugin_consent WHERE plugin_id = :p", p=pid)
     execute(owner, "DELETE FROM plugin_subject WHERE plugin_id = :p", p=pid)
     restrict(owner, pid, MIA)

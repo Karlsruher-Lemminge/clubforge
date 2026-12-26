@@ -428,12 +428,16 @@ PUBLIC = {
     "GET /api/v1/auth/oidc/{pid}/start", "POST /api/v1/auth/refresh", "GET /api/v1/branding/font/{file}",
     "GET /api/v1/branding/{sha}", "GET /api/v1/exports/{export_id}/download",
     "GET /api/v1/files/{attachment_id}/raw", "GET /api/v1/healthz", "GET /api/v1/ical/{token}.ics",
+    "GET /api/v1/meet/callback",
     "GET /api/v1/notifications/unsubscribe", "POST /api/v1/notifications/unsubscribe",
     "GET /api/v1/plugins/{slug}/public", "POST /api/v1/plugins/{slug}/session",
     "GET /api/v1/push/vapid-key", "GET /api/v1/readyz", "GET /api/v1/version",
     "GET /api/v1/webapp/manifest.webmanifest", "GET /api/v1/webapp/{file}", "GET /datenschutz",
     "GET /konto-loeschen", "GET /plugins/{path:path}", "GET /plugins/open", "GET /plugins/open.js",
     "GET /mcp", "DELETE /mcp",  # immer 405
+    # öffentliche Formulare der Plugins: kennen keine Anmeldung, nur ein geöffnetes Formular
+    "GET /formular/{slug}/{form}", "POST /formular/{slug}/{form}",
+    "GET /anzeige/{token}",  # Bildschirm im Vereinsheim: der Link ist der Zugang
     # Anmeldeseite für Assistenten: Sitzung nur aus dem Cookie, Token nur gegen Code oder Erneuerungstoken
     "GET /.well-known/oauth-authorization-server", "GET /.well-known/oauth-protected-resource",
     "GET /.well-known/oauth-protected-resource/mcp", "GET /api/v1/oauth/authorize", "POST /api/v1/oauth/authorize",

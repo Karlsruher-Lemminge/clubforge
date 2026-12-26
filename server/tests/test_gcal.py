@@ -240,7 +240,7 @@ def test_payload_without_names(owner, open_rudel):
         c.execute(text("""INSERT INTO commitment (id, occurrence_id, member_id, status, set_by)
                           VALUES (:i, :o, :m, 'going', :m)"""), {"i": uuid7(), "o": occ, "m": MIA})
         o = c.execute(text("""SELECT o.id, o.start_at, o.end_at, o.cancelled_at, o.cancel_reason, e.title,
-                                     e.description, e.location, e.all_day, e.tzid
+                                     e.description, e.location, e.meeting, e.all_day, e.tzid
                               FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o"""), {"o": occ}).one()
         names = [r[0] for r in c.execute(text("SELECT display_name FROM member WHERE id = ANY(:m)"), {"m": [MIA, TOM]})]
     body = gcal.payload(o)

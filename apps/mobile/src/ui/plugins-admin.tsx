@@ -7,6 +7,7 @@ import {
   type AdminPlugin,
   anonymousPluginUrl,
   dateLocale,
+  formHasReviewer,
   fmtDayLong,
   hasPluginEntries,
   manifestText,
@@ -27,6 +28,7 @@ import {
   pluginSettingInput,
   pluginUpdate,
   pluginWidened,
+  publicFormUrl,
   publicPage,
   toggleScope,
 } from '@clubforge/core';
@@ -283,6 +285,7 @@ function PluginCard({ p, a, data, busy, send, secrets, onSecrets, onRelease }: {
               {p.manifest.tools?.length ? (
                 <SwitchRow testID={`plugin-assistant-${p.slug}`} label={tr('admin.plugins.assistant')} help={tr('admin.plugins.assistantHelp')} value={!!p.assistant} onChange={(v) => (busy ? undefined : void patch({ assistant: v }))} />
               ) : null}
+              {p.manifest.public_forms?.length ? <PublicForms p={p} busy={busy} onChange={(ids) => void patch({ public_forms: ids })} /> : null}
               <PluginData p={p} a={a} />
               {p.updates ? <Updates p={p} busy={busy} send={send} onCheck={(v) => void patch({ update_check: v })} /> : null}
               <Configure key={`active-${p.updated_at}`} p={p} m={p.manifest} data={data} busy={busy} onSave={(c) => void patch(choiceBody(p, c, p.manifest!, data.scopes))} />
@@ -750,7 +753,9 @@ function ServiceBox({ p, busy, send, keep }: { p: AdminPlugin; busy: boolean; se
   return (
     <View testID={`plugin-service-${p.slug}`} style={{ gap: 8 }}>
       <SubHead>{tr('admin.plugins.service')}</SubHead>
-      {p.service_url ? <Text selectable style={{ fontSize: FS.sm + 1, color: t.text }}>{p.service_url}</Text> : null}
+      {p.container ? <Text testID={`plugin-container-${p.slug}`} style={p.container === 'missing' ? signal : { fontSize: FS.sm + 1, color: t.text }}>{tr(p.container === 'missing' ? 'admin.plugins.containerMissing' : 'admin.plugins.containerReady')}</Text> : null}
+      {p.container === 'missing' ? <Text selectable style={{ fontSize: FS.sm + 1, color: t.text, fontFamily: 'monospace' }}>{`deploy/plugin.sh add ${p.slug} --image …`}</Text> : null}
+      {p.service_url && !p.container ? <Text selectable style={{ fontSize: FS.sm + 1, color: t.text }}>{p.service_url}</Text> : null}
       <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>
         {tok.expires_at ? tr('admin.plugins.tokenUntil', { until: fmtDayLong(tok.expires_at, dateLocale(locale), 'always'), used: whenText(tok.last_used_at, tr, locale) }) : tr('admin.plugins.tokenNone')}
       </Text>
@@ -799,6 +804,58 @@ function PublicSwitch({ p, busy, onChange }: { p: AdminPlugin; busy: boolean; on
           </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** Formulare für Leute ohne Konto: je eines ein Schalter. Öffnen fragt nach, Schließen geht sofort. */
+function PublicForms({ p, busy, onChange }: { p: AdminPlugin; busy: boolean; onChange: (ids: string[]) => void }) {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const { auth } = useSession();
+  const other = useAllTerms().group.other;
+  const [asking, setAsking] = useState<string | null>(null);
+  const open = p.public_forms ?? [];
+  const small = { fontSize: FS.sm + 1, color: t.signal };
+  return (
+    <View testID={`plugin-forms-${p.slug}`} style={{ gap: 12 }}>
+      <SubHead>{tr('admin.plugins.forms')}</SubHead>
+      <Hint>{tr('admin.plugins.formsHelp')}</Hint>
+      {p.groups_bound ? <Text style={small}>{tr('admin.plugins.formBound', { other })}</Text> : null}
+      {p.manifest!.public_forms!.map((f) => {
+        const on = open.includes(f.id);
+        const ask = asking === f.id && !on;
+        const toggle = (v: boolean) => {
+          if (busy) return;
+          if (v) setAsking(f.id);
+          else if (ask) setAsking(null);
+          else onChange(open.filter((x) => x !== f.id));
+        };
+        return (
+          <View key={f.id} style={{ gap: 8 }}>
+            {on || !p.groups_bound ? <SwitchRow testID={`plugin-form-${p.slug}-${f.id}`} label={tr('admin.plugins.formOpen', { title: manifestText(f.title, locale) })} help={tr('admin.plugins.formKeep', { count: f.keep_days })} value={on || ask} onChange={toggle} /> : null}
+            {!formHasReviewer(p, f.review) ? (
+              <Text testID={`plugin-form-nobody-${p.slug}-${f.id}`} style={small}>
+                {tr('admin.plugins.formNobody', { roles: f.review.map((r) => manifestText(p.manifest!.roles.find((x) => x.id === r)?.label, locale) || r).join(', ') })}
+              </Text>
+            ) : null}
+            {on ? (
+              <Text testID={`plugin-form-link-${p.slug}-${f.id}`} selectable style={{ fontSize: FS.sm + 1, color: t.text }}>
+                {tr('admin.plugins.formLink', { url: publicFormUrl(auth.apiBase || window.location.origin, p.slug, f.id) })}
+              </Text>
+            ) : null}
+            {ask ? (
+              <View accessibilityRole="alert" style={{ gap: 8 }}>
+                <Text style={small}>{tr('admin.plugins.formConfirm')}</Text>
+                <View style={styles.row}>
+                  <Button testID={`plugin-form-confirm-${p.slug}-${f.id}`} label={tr('admin.plugins.formConfirmYes')} disabled={busy} onPress={() => (setAsking(null), onChange([...open, f.id]))} />
+                  <Button kind="ghost" label={tr('common.cancel')} onPress={() => setAsking(null)} />
+                </View>
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
     </View>
   );
 }

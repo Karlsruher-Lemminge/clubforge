@@ -37,6 +37,7 @@ Seiten greifen über die [Brücke](bruecke.md#recordslist) zu, der Dienst über 
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
+| `files` | nein | [Files](sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
 <!-- Ende erzeugt -->
 
 ## Besitzer
@@ -229,6 +230,67 @@ Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfähr
 - **Mit `sync: true`** gelten Grenzen auch, aber erst, wenn der Eintrag beim Server ankommt. Wer offline speichert, erfährt also später, dass nichts mehr frei war. Für knappe Plätze nimm `sync: false`.
 - **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` passend.
 
+## Dateien
+
+Fotos, PDFs und Office-Dateien gehören zu einem Datensatz: ein Beleg zur Abrechnung, ein Bild zum Gerät. Zwei Angaben im Manifest genügen, ein Feld mit `"format": "file"` und `files` an der Sammlung:
+
+```json
+"collections": {
+  "belege": {
+    "schema": {
+      "type": "object",
+      "required": ["zweck", "dateien"],
+      "properties": {
+        "zweck": { "type": "string", "maxLength": 200 },
+        "dateien": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": { "type": "string", "format": "file" }
+        }
+      }
+    },
+    "owner": "club",
+    "read": ["author", "role:kasse"],
+    "write": ["author"],
+    "files": { "types": ["image", "pdf"], "max_mb": 10 }
+  }
+}
+```
+
+<!-- erzeugt: manifest Files -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `max_mb` | nein, sonst `10` | Ganzzahl, 1 bis 20 | Größte Datei in MB; Bilder höchstens 10 |
+| `types` | nein, sonst `["image", "pdf"]` | Liste aus `image` \| `pdf` \| `office`, 1 bis 3 | Was die Sammlung annimmt, erkannt am Inhalt der Datei |
+<!-- Ende erzeugt -->
+
+`files: {}` nimmt die Vorgaben. In der Seite sind es drei Schritte, vollständig im Rezept [Belege mit Foto](../rezepte/belege-mit-foto.md):
+
+1. [`files.upload`](bruecke.md#filesupload) lädt die Datei hoch und liefert ihre `id`.
+2. [`records.put`](bruecke.md#recordsput) speichert die `id` im Feld. Erst damit hängt die Datei am Datensatz.
+3. [`files.read`](bruecke.md#filesread) holt den Inhalt. Name, Typ und Größe stehen schon in `files` am Datensatz.
+
+**Wer sie sieht:** genau, wer den Datensatz liest. Eigene Rechte haben Dateien nicht, und es gibt keinen Link, den man weitergeben könnte.
+
+**Was mit ihnen passiert:**
+
+- Bilder speichert clubforge neu als WebP, höchstens 2048 Pixel, ohne Aufnahmeort und Kameradaten. Das Original bleibt nicht erhalten; für `max_mb` zählt die neue Fassung. PDFs und Office-Dateien bleiben, wie sie sind, **mit** ihren Angaben zu Autor und Programm.
+- Eine Datei, die kein Datensatz nennt, verschwindet 24 Stunden nach dem Hochladen.
+- Streichst du ihre `id` beim Ändern aus `data` oder löschst den Datensatz, ist die Datei weg.
+- Anhängen kann eine Datei nur, wer sie hochgeladen hat, und nur an einen Datensatz. Wer einen fremden Datensatz ändern darf, lässt vorhandene `id`s stehen oder streicht sie.
+
+**Was du wissen musst:**
+
+- Hochladen braucht die Zustimmung der Person; rufe vorher `identity.token` auf. Bei `identity: none` gibt es keine Dateien.
+- Der [Dienst](dienst.md#dateien) liest Dateien, hochladen kann er keine.
+- Nur mit `sync: false`. Blöcke (`ui.form`, `ui.table`) zeigen Dateien nicht.
+- Der Verein braucht einen [Objektspeicher](../../betrieb/anhaenge.md). Ohne ihn kommt `unavailable`; sag das der Person, statt den Knopf still scheitern zu lassen.
+- Anhänge in Chat und Terminen kann man melden, Dateien an Datensätzen nicht. Lesen viele mit, sorge selbst dafür, dass eine Rolle Einträge löschen kann.
+- Beim [Export](../betrieb.md#daten-sichern-und-einlesen) stehen nur die `id`s in der Datei. Einlesen lassen sich Datensätze mit Dateien nur, solange diese noch daran hängen.
+- Videos, GPX-Strecken und ZIP-Archive nimmt clubforge hier nicht an. Weitere [Grenzen](grenzwerte.md#dateien-an-datensätzen).
+- Ältere clubforge kennen `files` nicht und lehnen das Manifest ab. Setze `min_clubforge` auf `0.8.6`.
+
 ## Was Sammlungen nicht können
 
 - **Mehrere Datensätze auf einmal schreiben:** Jeder Aufruf betrifft einen. Startdaten liest ein Vereins-Admin als [Datei](../betrieb.md#daten-sichern-und-einlesen) ein. Bricht deine Seite nach dem ersten ab, fehlt der zweite. Was zusammengehört, gehört in einen Datensatz.
@@ -254,12 +316,12 @@ Eine Teilmenge von JSON-Schema. Die oberste Ebene ist ein Objekt.
 - `type` darf eine Liste aus einem Typ und `"null"` sein, etwa `["string", "null"]`. Ein `enum` ohne `type` meint Texte.
 - Felder, die nicht in `properties` stehen, sind immer verboten, auch ohne `additionalProperties`. Erlaubt ist dort nur `false`.
 - Texte und Listen haben auch ohne `maxLength` und `maxItems` eine [Obergrenze](grenzwerte.md#schema-einer-sammlung).
-- `format` kennt `date` (`2026-10-15`), `date-time` (mit Zeitzone), `uuid` und `uri` (nur `https`).
+- `format` kennt `date` (`2026-10-15`), `date-time` (mit Zeitzone), `uuid`, `uri` (nur `https`) und `file` ([Datei](#dateien)).
 - `$ref`, `pattern`, `anyOf`, `oneOf`, `allOf`, `default` und alles Übrige lehnt der Prüfer ab.
 - Feldnamen haben 1 bis 60 Zeichen und enthalten kein `/`.
 
-**Personen speichern:** Damit clubforge eine Kennung als Person erkennt, muss das Feld auf oberster Ebene liegen, `"type": "string", "format": "uuid"` haben und in einem Block `ui.form` der Sammlung mit `"kind": "member"` stehen. Der Block wird noch nicht
-angezeigt, sagt clubforge aber, welches Feld Personen nennt. Er muss auch alle Pflichtfelder der Sammlung enthalten. Nur mit ihm prüft clubforge, ob es die Person gibt, und zeigt sie nach einem Widerruf nicht mehr. Ohne ihn bleibt die
+**Personen speichern:** Damit clubforge eine Kennung als Person erkennt, muss das Feld auf oberster Ebene liegen, `"type": "string", "format": "uuid"` haben und in einem Block `ui.form` der Sammlung mit `"kind": "member"` stehen. Du musst den Block
+nirgends anzeigen; er sagt clubforge schon so, welches Feld Personen nennt. Er muss auch alle Pflichtfelder der Sammlung enthalten. Nur mit ihm prüft clubforge, ob es die Person gibt, und zeigt sie nach einem Widerruf nicht mehr. Ohne ihn bleibt die
 Kennung ein gewöhnlicher Text.
 
 **Ändern:** Ein neues Schema gilt ab dem nächsten Schreiben; vorhandene Datensätze bleiben, wie sie sind. Siehe [Sammlungsschema ändern](../rezepte/schema-aendern.md).

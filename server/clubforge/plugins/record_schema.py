@@ -28,7 +28,7 @@ SYNC_BYTES = 16_384  # extension_record (Migration 0026)
 ONLINE_BYTES = 65_536  # plugin_record
 
 TYPES = ("object", "array", "string", "number", "integer", "boolean")
-FORMATS = ("date", "date-time", "uuid", "uri")  # uri: nur https
+FORMATS = ("date", "date-time", "uuid", "uri", "file")  # uri: nur https; file: Kennung einer hochgeladenen Datei
 _COMMON = {"type", "title", "description", "enum"}
 _KEYWORDS = {
     "object": _COMMON | {"properties", "required", "additionalProperties"},
@@ -178,7 +178,7 @@ def _format_ok(fmt: str, v: str) -> bool:
                 return date.fromisoformat(v).isoformat() == v
             case "date-time":  # mit Zeitzone, damit der Zeitpunkt eindeutig ist
                 return "T" in v and datetime.fromisoformat(v).tzinfo is not None
-            case "uuid":
+            case "uuid" | "file":
                 return str(UUID(v)) == v.lower()
             case _:
                 u = urlsplit(v)
@@ -241,6 +241,25 @@ def _value(schema: dict, v: object, path: str, issues: list[Issue]) -> list[Issu
             else:
                 _value(fields[name], x, f"{path}/{name}", issues)
     return issues
+
+
+def file_ids(schema: dict, value: object) -> set[UUID]:
+    """Dateien, die ein mit `validate` geprüfter Wert nennt"""
+    if isinstance(value, dict):
+        fields = schema.get("properties", {})
+        return {i for k, v in value.items() if k in fields for i in file_ids(fields[k], v)}
+    if isinstance(value, list):
+        return {i for v in value for i in file_ids(schema.get("items", {}), v)}
+    return {UUID(value)} if isinstance(value, str) and schema.get("format") == "file" else set()
+
+
+def has_files(schema: object, depth: int = 0) -> bool:
+    """Kommt `format: file` irgendwo vor? Auch für ein Schema, das `check_schema` noch nicht gesehen hat."""
+    if not isinstance(schema, dict) or depth > MAX_DEPTH:
+        return False
+    fields = schema.get("properties")
+    return schema.get("format") == "file" or has_files(schema.get("items"), depth + 1) \
+        or (isinstance(fields, dict) and any(has_files(x, depth + 1) for x in fields.values()))
 
 
 def free_texts(schema: dict, value: object) -> list[str]:

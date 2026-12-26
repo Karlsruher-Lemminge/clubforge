@@ -10,7 +10,7 @@ import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, typ
 import { reportId, type ReportReason, type ReportTargetType, rulesAcceptanceId } from './moderation';
 import { type ChannelPref, levelChanges, type NotificationLevel } from './notification-levels';
 import type { MatrixRow, PrefRow } from './notification-matrix';
-import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
+import type { AnyProfileField, FieldInput, ProfileVisibility } from './profile';
 import { type FormValues, type PluginOwnerType, readPluginDraft, writePluginDraft } from './plugin-blocks';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
@@ -92,8 +92,8 @@ export interface CommandPayloads {
   'rudel.set_role': { rudel_id: string; member_id: string; role: RudelRole };
   'rudel.set_capabilities': { rudel_id: string; capability: Capability; subjects: CapabilitySubject[] };
   /** Ohne `value` ändert der Command nur die Freigabe eines vorhandenen Feldes; letzte Änderung gewinnt */
-  'profile.set_field': { field: ProfileField; value?: unknown; visibility?: ProfileVisibility };
-  'profile.clear_field': { field: ProfileField };
+  'profile.set_field': { field: AnyProfileField; value?: unknown; visibility?: ProfileVisibility };
+  'profile.clear_field': { field: AnyProfileField };
   'profile.set_display_name': { display_name: string };
   /** Je Kanal true/false oder null = Standard der Regel-Matrix; alles null löscht die Abweichung */
   'notification_pref.set': { event_type: string; push: boolean | null; mail: boolean | null; bell: boolean | null };
@@ -146,7 +146,11 @@ export interface CommandPayloads {
     results_visibility: PollResultsVisibility;
     deadline: string | null;
     remind_before_deadline: boolean;
+    /** Geheime Wahl; nur mitschicken, wenn an: Server vor 0.8.7 kennen das Feld nicht */
+    secret?: true;
   };
+  /** Online-only: endgültige Stimme einer geheimen Wahl. Nie in die Warteschlange: Dort stünde die Wahl neben der Person. */
+  'poll.ballot': { poll_id: string; option_id: string };
   /** Vollständige Auswahl, ersetzt die bisherige; leer = Stimme zurückziehen */
   'poll.vote': { poll_id: string; choices: { option_id: string; answer: PollAnswer }[] };
   'poll.add_option': { poll_id: string; option: PollOptionInput };
@@ -622,6 +626,23 @@ export async function saveDraft(db: AbstractPowerSyncDatabase, conversationId: s
   });
 }
 
+export const RECENT_SEARCHES = 6;
+
+/** Suchbegriff auf dem Gerät merken; die ältesten über `RECENT_SEARCHES` fallen weg. */
+export async function noteSearch(db: AbstractPowerSyncDatabase, term: string) {
+  const text = term.trim().slice(0, 80);
+  if (text.length < 2) return;
+  const id = text.toLowerCase();
+  await db.writeTransaction(async (tx) => {
+    const exists = await tx.getOptional('SELECT id FROM recent_search WHERE id = ?', [id]);
+    if (exists) await tx.execute('UPDATE recent_search SET term = ?, searched_at = ? WHERE id = ?', [text, nowIso(), id]);
+    else await tx.execute('INSERT INTO recent_search (id, term, searched_at) VALUES (?, ?, ?)', [id, text, nowIso()]);
+    await tx.execute('DELETE FROM recent_search WHERE id NOT IN (SELECT id FROM recent_search ORDER BY searched_at DESC LIMIT ?)', [RECENT_SEARCHES]);
+  });
+}
+
+export const clearSearches = (db: AbstractPowerSyncDatabase) => db.execute('DELETE FROM recent_search');
+
 /** Hinweis lokal wegklicken bzw. Merker setzen (`dismissed_banner`); als View ohne INSERT OR REPLACE. */
 export async function dismissBanner(db: AbstractPowerSyncDatabase, id: string, on = true) {
   await db.writeTransaction(async (tx) => {
@@ -839,7 +860,7 @@ export const setRudelCapabilities = (db: AbstractPowerSyncDatabase, rudelId: str
 // ---------------------------------------------------------------- Profil (F-MEM)
 
 /** Wert in der Form, in der er gespeichert wird (Text getrimmt, Instagram ohne @, Link ohne Parameter). */
-export function profileValue(field: ProfileField, input: FieldInput): unknown {
+export function profileValue(field: AnyProfileField, input: FieldInput): unknown {
   if (typeof input !== 'string') return input;
   const text = input.trim();
   if (field === 'strava') {
@@ -857,7 +878,7 @@ export function profileValue(field: ProfileField, input: FieldInput): unknown {
 export async function setProfileField(
   db: AbstractPowerSyncDatabase,
   me: string,
-  field: ProfileField,
+  field: AnyProfileField,
   input: FieldInput,
   visibility?: ProfileVisibility,
 ) {
@@ -883,7 +904,7 @@ export async function setProfileField(
 }
 
 /** Nur die Freigabe eines vorhandenen Feldes ändern. */
-export async function setProfileVisibility(db: AbstractPowerSyncDatabase, me: string, field: ProfileField, visibility: ProfileVisibility) {
+export async function setProfileVisibility(db: AbstractPowerSyncDatabase, me: string, field: AnyProfileField, visibility: ProfileVisibility) {
   await db.writeTransaction(async (tx) => {
     const id = stableId('profile_field', me, field);
     await tx.execute('UPDATE member_profile_field SET visibility = ?, updated_at = ? WHERE id = ?', [visibility, nowIso(), id]);
@@ -891,7 +912,7 @@ export async function setProfileVisibility(db: AbstractPowerSyncDatabase, me: st
   });
 }
 
-export async function clearProfileField(db: AbstractPowerSyncDatabase, me: string, field: ProfileField) {
+export async function clearProfileField(db: AbstractPowerSyncDatabase, me: string, field: AnyProfileField) {
   await db.writeTransaction(async (tx) => {
     const id = stableId('profile_field', me, field);
     await tx.execute('DELETE FROM member_profile_field WHERE id = ?', [id]);
@@ -1158,8 +1179,8 @@ export async function createPoll(db: AbstractPowerSyncDatabase, me: string, conv
     );
     await tx.execute('UPDATE conversation SET last_message_at = ? WHERE id = ?', [now, conversationId]);
     await tx.execute(
-      'INSERT INTO poll (id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)',
-      [id, conversationId, me, input.kind, question, input.multi ? 1 : 0, input.allow_add_options ? 1 : 0, input.anonymous ? 1 : 0, input.results_visibility, input.deadline, input.remind_before_deadline ? 1 : 0, now],
+      'INSERT INTO poll (id, conversation_id, created_by, kind, question, multi, allow_add_options, anonymous, results_visibility, deadline, closed_at, remind_before_deadline, secret, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+      [id, conversationId, me, input.kind, question, input.multi ? 1 : 0, input.allow_add_options ? 1 : 0, input.anonymous ? 1 : 0, input.results_visibility, input.deadline, input.remind_before_deadline ? 1 : 0, input.secret ? 1 : 0, now],
     );
     for (const [i, o] of options.entries()) await insertOption(tx, id, me, o, i);
     await enqueue(tx, 'poll.create', { ...input, question, options, id, conversation_id: conversationId, ...(occurrenceId ? { occurrence_id: occurrenceId } : {}), ...(rideId ? { ride_id: rideId } : {}) }, id);

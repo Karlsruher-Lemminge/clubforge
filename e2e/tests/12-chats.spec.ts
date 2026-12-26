@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { chatByTitle, chatRow, fixtureId, openApp, openChannel, openChat, openChats, openOccurrence, ownerSql, PERSONAS, say } from './helpers';
+import { chatByTitle, chatRow, fixtureId, fromHeader, openApp, openChannel, openChat, openChats, openOccurrence, ownerSql, PERSONAS, say } from './helpers';
 import { expectNotInBell } from './notify-helpers';
 
 const stamp = () => String(Date.now());
@@ -83,7 +83,7 @@ test('Direktnachricht: Mia schreibt Pia, Pia sieht Zähler und Glocke; Eva wird 
       { timeout: 30_000 },
     )
     .toBe(1);
-  await pia.page.getByTestId('nav-glocke').click();
+  await fromHeader(pia.page, 'nav-glocke');
   await expect(pia.page.getByTestId('bell')).toBeVisible();
   await expectNotInBell(pia.page, text);
   await openChats(pia.page);
@@ -227,7 +227,7 @@ test('Nachrichten: Erwähnung, Antwort, Bearbeiten, Löschen', async ({ browser 
   await mia.page.getByTestId('composer').fill(body);
   await mia.page.getByTestId('send').click();
   await expect(chatRow(ole.page, 'Schwimmen Frühgruppe').getByTestId('chat-mention')).toBeVisible({ timeout: 30_000 });
-  await ole.page.getByTestId('nav-glocke').click();
+  await fromHeader(ole.page, 'nav-glocke');
   await expect(ole.page.getByText('Mia hat dich erwähnt').first()).toBeVisible({ timeout: 30_000 });
 
   // Antwort mit Zitat

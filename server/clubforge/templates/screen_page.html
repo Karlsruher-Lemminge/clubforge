@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ name or texts.title }} – {{ club }}</title>
+<style>
+  body { margin: 0; background: #04162b; color: #f4f7fb;
+         font: clamp(16px, 1.55vw, 34px)/1.35 {% if font_family %}"{{ font_family }}", {% endif %}Lato, "Helvetica Neue", Arial, sans-serif; }
+  main { box-sizing: border-box; min-height: 100vh; padding: 3vh 3vw; display: flex; flex-direction: column; gap: 2.5vh; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 2em; }
+  /* An der Wand scrollt niemand: Was nicht passt, fällt hinten weg, und der Stand bleibt immer sichtbar */
+  @media (min-width: 900px) {
+    main { height: 100vh; }
+    .days { min-height: 0; overflow: hidden; column-fill: auto; }
+  }
+  h1 { font-size: 1.9em; line-height: 1.15; margin: 0; }
+  h2 { font-size: 1.05em; margin: 0 0 0.5em; padding-bottom: 0.3em; border-bottom: 3px solid {{ primary }}; break-after: avoid; }
+  h1, h3, p { overflow-wrap: anywhere; }
+  header p, .where, footer { color: #b4c3d6; margin: 0; }
+  .days { flex: 1; columns: 28em auto; column-gap: 3vw; }
+  section { margin: 0 0 1.6em; }
+  article { display: grid; grid-template-columns: 5em 1fr; gap: 0 0.8em; margin: 0 0 0.7em; break-inside: avoid; }
+  h3 { font-size: 1.15em; line-height: 1.25; margin: 0; }
+  time { font-weight: 700; font-variant-numeric: tabular-nums; }
+  time span { display: block; font-weight: 400; color: #b4c3d6; font-size: 0.8em; }
+  .off h3 { text-decoration: line-through; color: #b4c3d6; }
+  .off strong { color: #ffb4a8; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  .stale footer .fresh, footer .old { display: none; }
+  .stale footer .old { display: inline; color: #ffb4a8; }
+  {% if font_css %}{{ font_css|safe }}{% endif %}
+</style>
+</head>
+<body>
+<main data-kind="{{ kind }}">
+<header><h1>{{ name or texts.title }}</h1><p>{{ club }}</p></header>
+{% if kind == 'missing' %}
+<p>{{ texts.body }}</p>
+{% else %}
+<div class="days">
+{% for d in days %}
+<section>
+<h2>{{ d.label }}</h2>
+{% for e in d.events %}
+<article{% if e.cancelled %} class="off"{% endif %}>
+<time>{{ e.time or labels.all_day }}{% if e.until %}<span>– {{ e.until }}</span>{% endif %}</time>
+<div>
+<h3>{{ e.title }}</h3>
+{% if e.cancelled %}<strong>{{ labels.cancelled }}</strong>{% endif %}
+{% if e.groups or e.location %}<p class="where">{{ (e.groups + ([e.location] if e.location else []))|join(', ') }}</p>{% endif %}
+</div>
+</article>
+{% endfor %}
+</section>
+{% else %}
+<p>{{ texts.body }}</p>
+{% endfor %}
+{% if news %}
+<section class="news">
+<h2>{{ labels.news }}</h2>
+<ul>{% for n in news %}<li><h3>{{ n.title }}</h3></li>{% endfor %}</ul>
+</section>
+{% endif %}
+</div>
+<footer><span class="fresh">{{ as_of }}</span><span class="old">{{ labels.stale }} {{ as_of }}</span></footer>
+{% endif %}
+</main>
+<script>{{ script|safe }}</script>
+</body>
+</html>

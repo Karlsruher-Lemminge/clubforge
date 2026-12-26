@@ -1,0 +1,36 @@
+{
+  "missing": {
+    "title": "Dieses Formular ist nicht offen",
+    "body": "Der Verein nimmt hier gerade nichts entgegen. Vielleicht wurde das Formular geschlossen oder der Link ist unvollständig."
+  },
+  "too_big": {
+    "title": "Das hat nicht geklappt",
+    "body": "Deine Eingaben sind zu groß oder unvollständig angekommen. Geh zurück, kürze den Text und schick das Formular noch einmal ab."
+  },
+  "form": {
+    "title": "",
+    "body": "",
+    "button": "Absenden"
+  },
+  "done": {
+    "title": "Angekommen",
+    "body": "Danke, deine Angaben sind beim Verein. Jemand sieht sie sich an."
+  },
+  "note": {
+    "check": "Bitte prüfe die markierten Felder.",
+    "expired": "Das Formular war zu lange offen. Deine Eingaben stehen noch da, schick sie bitte noch einmal ab.",
+    "too_fast": "Das ging sehr schnell. Bitte sieh kurz über deine Eingaben und schick sie noch einmal ab.",
+    "trap": "Ein verstecktes Feld war ausgefüllt, vermutlich vom Browser. Bitte schick das Formular noch einmal ab.",
+    "limit": "Gerade kommen hier zu viele Einsendungen an. Deine Eingaben stehen noch da, versuch es bitte später noch einmal."
+  },
+  "label": {
+    "optional": "(freiwillig)",
+    "choose": "Bitte wählen",
+    "trap": "Bitte leer lassen",
+    "privacy": "Datenschutz",
+    "keep": {
+      "one": "Deine Angaben gehen an den Verein. Was dort niemand übernimmt, wird nach einem Tag gelöscht.",
+      "other": "Deine Angaben gehen an den Verein. Was dort niemand übernimmt, wird nach {count} Tagen gelöscht."
+    }
+  }
+}

@@ -199,32 +199,44 @@ class HttpError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown, bearer: string | null = token): Promise<T> {
-  let r: Response;
+/** `body`: rohe Bytes oder ein Wert, der als JSON hinausgeht */
+async function fetched(method: string, path: string, body?: unknown, bearer: string | null = token): Promise<Response> {
+  const raw = body instanceof ArrayBuffer;
   try {
-    r = await fetch(path, {
+    return await fetch(path, {
       method,
       credentials: 'omit',
       cache: 'no-store',
-      headers: { 'Accept-Language': locale, ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { 'Accept-Language': locale, ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...(body === undefined ? {} : { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }) },
+      body: body === undefined || raw ? body : JSON.stringify(body),
     });
   } catch {
     throw new HttpError(0);
   }
+}
+
+async function request<T>(method: string, path: string, body?: unknown, bearer: string | null = token): Promise<T> {
+  const r = await fetched(method, path, body, bearer);
   const answer = (await r.json().catch(() => null)) as T | { code?: string } | null;
   if (r.ok) return answer as T;
   throw new HttpError(r.status, (answer as { code?: string } | null)?.code);
 }
 
 /** 401 heißt hier immer: Die Sitzung ist zu Ende (60 Minuten, Abmelden in der App, Plugin abgeschaltet) */
-async function call(method: string, path: string, body?: unknown): Promise<unknown> {
+async function live<T>(answer: Promise<T>): Promise<T> {
   try {
-    return await request(method, path, body);
+    return await answer;
   } catch (e) {
     if (e instanceof HttpError && e.status === 401) end('over');
     throw e;
   }
+}
+const call = (method: string, path: string, body?: unknown): Promise<unknown> => live(request(method, path, body));
+
+async function download(path: string): Promise<{ data: ArrayBuffer; mime: string }> {
+  const r = await fetched('GET', path);
+  if (!r.ok) throw new HttpError(r.status, ((await r.json().catch(() => null)) as { code?: string } | null)?.code);
+  return { data: await r.arrayBuffer(), mime: r.headers.get('content-type') ?? 'application/octet-stream' };
 }
 
 /** Den Zugang ohne Person kann nur die App erneuern, bei einem öffentlichen Plugin auch diese Seite */
@@ -267,6 +279,8 @@ function run(p: Opened, page: Page, target?: string) {
   const api: PluginApi = {
     get: (path) => (p.person === null && path.endsWith('/access') ? access(p, page.id) : call('GET', path)),
     send: call,
+    upload: (path, data) => call('POST', path, data),
+    download: (path) => live(download(path)),
   };
   const h: PluginHost = openPlugin({
     container: box,

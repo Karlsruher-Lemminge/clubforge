@@ -23,6 +23,8 @@ interface Status {
   enabled: boolean;
   client_email: string | null;
   default_calendar_id: string | null;
+  /** fehlt bei Servern vor 0.8.7 */
+  meeting_links?: boolean;
   last_sync_at: string | null;
   last_error: string | null;
   queue: number;
@@ -168,6 +170,15 @@ export function GcalPanel() {
                   !v && s.mapped > 0 ? setAsk('off') : void send('PUT', '', { enabled: v }, v ? tr('admin.gcal.syncEnabled') : tr('admin.gcal.syncDisabled'))
                 }
               />
+              {s.meeting_links === undefined ? null : (
+                <SwitchRow
+                  testID="gcal-meeting-links"
+                  label={tr('admin.gcal.meetingLinks')}
+                  help={tr('admin.gcal.meetingLinksHelp')}
+                  value={s.meeting_links}
+                  onChange={(v) => void send('PUT', '', { meeting_links: v }, tr('admin.gcal.meetingLinksSaved'))}
+                />
+              )}
             </Group>
             {ask ? (
               <View testID="gcal-ask" accessibilityRole="alert" style={[styles.ask, { borderColor: t.signal }]}>

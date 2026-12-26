@@ -142,8 +142,8 @@ def page(releases: list[dict]) -> str:
 <title>Versionen – clubforge</title>
 <meta name="description" content="Was sich in clubforge mit jeder Version geändert hat: neue Funktionen, Änderungen, Fehlerbehebungen und bekannte Einschränkungen.">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f6f1e9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#14110f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161412" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="{SITE_URL}versionen/">
 <link rel="alternate" type="application/atom+xml" title="clubforge: neue Versionen" href="feed.xml">
 <link rel="alternate" hreflang="de" href="{SITE_URL}versionen/">

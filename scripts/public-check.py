@@ -57,7 +57,7 @@ HOST = re.compile(
     re.I,
 )
 URL = re.compile(r"\b[a-z][a-z0-9+.-]*://([^\s/\"'`<>)\\,;]*)", re.I)
-HOSTS_OK = {"json-schema.org", "caddyserver.com", "127.0.0.1", "localhost"}
+HOSTS_OK = {"json-schema.org", "caddyserver.com", "127.0.0.1", "0.0.0.0", "localhost"}
 RESERVED = {"example", "test", "invalid", "localhost", "local"}  # RFC 2606 und 6762
 # Beispiele, Adressen von Diensten und Angaben zu fremder Software
 MAIL_OK = re.compile(
@@ -232,7 +232,8 @@ def leaks(files: dict[str, str], words: set[str], strict: tuple[str, ...] = STRI
                     if not allowed(m[0]):
                         found("fremder Host", m[0])
                 for m in IP.finditer(x):
-                    if m[0] not in HOSTS_OK:
+                    # „1.000.000.000“ ist eine Zahl mit Tausenderpunkten
+                    if m[0] not in HOSTS_OK and not m[0].endswith(".000.000.000"):
                         found("IP-Adresse", m[0])
                 for m in IP6.finditer(x):
                     if foreign_ip6(m[0]):

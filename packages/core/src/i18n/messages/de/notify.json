@@ -124,6 +124,7 @@
     "maintenance_announced": "Nur wenn die Admins beim Anlegen „alle benachrichtigen“ wählen",
     "integration_notice": "Absender „Integration …“; nur wenn der Verein eine Integration eingerichtet hat",
     "plugin_message": "Für ein einzelnes Plugin abschalten: Ich › Plugins",
+    "plugin_submission": "Nur die erste, solange keine andere wartet",
     "report_new": "Nur für Admins, die Meldungen prüfen",
     "report_escalated": "Nur für Vereins-Admins",
     "image_pending": "Nur wenn der Verein Bilder und Videos erst nach Freigabe zeigt",
@@ -176,5 +177,6 @@
   "identity_changed": "Anmeldeweg verknüpft oder entfernt",
   "service_events_blocked": "Programm hat zu viele Termine geändert (Vereins-Admins)",
   "plugin_token_expiring": "Zugang eines Plugins läuft ab (Vereins-Admins)",
+  "plugin_submission": "Einsendung aus einem öffentlichen Formular, die ich prüfen soll",
   "assistant_connected": "Neuer Assistent oder neue App mit Zugriff"
 }

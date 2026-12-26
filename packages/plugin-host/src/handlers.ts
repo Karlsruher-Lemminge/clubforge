@@ -10,6 +10,9 @@ import { CONSENT_TIMEOUT_MS, type Handlers } from './host.ts';
 export interface PluginApi {
   get(path: string): Promise<unknown>;
   send(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<unknown>;
+  /** Rohe Bytes als Body; Antwort wie `send` */
+  upload(path: string, data: ArrayBuffer): Promise<unknown>;
+  download(path: string): Promise<{ data: ArrayBuffer; mime: string }>;
 }
 
 /** Zu- und Absagen für den Dienst: Die Person kann sie im selben Dialog freigeben, das Token hängt nicht daran */
@@ -62,10 +65,11 @@ const CODES: Record<string, ErrorCode> = {
   page_not_found: 'unavailable',
   module_disabled: 'unavailable',
   quota_exceeded: 'quota_exceeded',
+  attachments_off: 'unavailable',
   conflict: 'conflict',
 };
 /** Gründe, die das Plugin kennen soll, obwohl ihr Status sonst etwas Allgemeineres hieße (409, 403) */
-const REJECTED = new Set(['record_id_taken', 'record_key_used', 'limited_to_groups', 'limit_reached', 'muted', 'open_to_everyone', 'rules_not_accepted']);
+const REJECTED = new Set(['record_id_taken', 'record_key_used', 'limited_to_groups', 'limit_reached', 'muted', 'open_to_everyone', 'rules_not_accepted', 'upload_quota']);
 const STATUS: Record<number, ErrorCode> = { 0: 'offline', 401: 'forbidden', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 429: 'rate_limited', 502: 'offline', 503: 'offline', 504: 'offline' };
 
 /** Fehler der API → Fehler der Brücke. Vom Text der API sieht das Plugin nichts, nur bei `rejected` deren Code. */
@@ -197,6 +201,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     'events.list': (p) => get(`/events${query(p)}`),
     'members.search': (p) => get(`/members${query(p)}`),
     'groups.list': () => get('/groups'),
+    'stats.series': (p) => get(`/stats/series${query(p)}`),
+    'stats.commitments': (p) => get(`/stats/commitments${query(p)}`),
     'notify.send': async ({ notice, target }) => {
       await call(api.send('POST', `${base}/notify`, { notice, target }));
       return {};
@@ -244,6 +250,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
         }),
       );
     },
+    'files.upload': async ({ collection, name, data }) => call(api.upload(`${base}/files/${part(collection, COLLECTION)}${query({ name })}`, data)),
+    'files.read': async ({ collection, record: id, id: file, variant }) => call(api.download(`${base}${record({ collection, id })}/files/${part(file, UUID)}${query({ variant })}`)),
     'records.delete': async (p) => {
       await call(api.send('DELETE', `${base}${record(p)}${query({ version: p.version })}`));
       return {};

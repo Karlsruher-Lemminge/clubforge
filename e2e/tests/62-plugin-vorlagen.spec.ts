@@ -9,7 +9,7 @@ import { crc32 } from 'node:zlib';
 
 import { type Browser, expect, type FrameLocator, type Locator, type Page, test, webkit } from '@playwright/test';
 
-import { expectLayout, openApp, type Persona } from './helpers';
+import { expectLayout, fixtureId, openApp, openOccurrence, type Persona, unfoldCard, viaClub } from './helpers';
 
 type Files = Record<string, string>;
 const MANIFEST = 'clubforge-plugin.json';
@@ -19,11 +19,11 @@ const template = (name: string): Files =>
   Object.fromEntries(readdirSync(`plugins/vorlagen/${name}`, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => [f.name, readFileSync(`plugins/vorlagen/${name}/${f.name}`, 'utf8')]));
 
 /** Vorlage, in der die Dateien aus dem Rezept die gleichnamigen ersetzen */
-function recipe(name: string, base: string): Files {
+function recipe(name: string, base?: string): Files {
   const source = readFileSync(`docs/plugins/rezepte/${name}.md`, 'utf8');
   const blocks = [...source.matchAll(/^```\w+ (\S+)\n(.*?)^```$/gms)].map((m) => [m[1], m[2]]);
-  expect(blocks.length).toBeGreaterThan(1);
-  return { ...template(base), ...Object.fromEntries(blocks) };
+  expect(blocks.length).toBeGreaterThan(base ? 1 : 0);
+  return { ...(base ? template(base) : {}), ...Object.fromEntries(blocks) };
 }
 
 /** ZIP ohne Kompression, wie `scripts/plugin.py pack` */
@@ -306,8 +306,9 @@ test('Vorlage dienst: Seite spricht mit dem Dienst; Token, Einstellungen', async
     await expect(frame.getByLabel('Mein Merkzettel')).toHaveValue('Badekappe einpacken');
     // „Heute“ zeigt nur drei Karten, und der Testverein hat schon welche; unter „Verein“ stehen alle
     await s.page.goto('/verein');
-    const shown = s.page.locator('[data-testid^="ext-card-"]', { hasText: 'Mein Merkzettel' }).first();
-    await expect(shown).toContainText('Nächste Termine', { timeout: 60_000 });
+    const shown = s.page.locator('[data-testid^="ext-card-"]', { hasText: 'Nächste Termine' }).first();
+    await unfoldCard(shown);
+    await expect(shown).toContainText('Mein Merkzettel');
     await shown.screenshot({ path: 'reports/vorlage-karte.png' });
   } finally {
     service.child.kill();
@@ -374,6 +375,98 @@ test('Rezept Liste mit Bearbeiten: gleichzeitige Änderung fällt auf', async ({
   await expect(tom.frame.getByText('Wasserball')).toHaveCount(0);
   for (const s of [tom, second, mia]) await s.close();
   await ada.page.context().close();
+});
+
+test('Rezept Belege: Foto und PDF einreichen, die Kasse öffnet sie', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug } = await install(ada.page, recipe('belege-mit-foto', 'web-app'), { role: ['Kasse', 'Tom'] });
+  // ein echtes Bild: Der Server liest und kodiert es neu
+  const photo = Buffer.from(await ada.page.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 60, height: 40 });
+    c.getContext('2d')!.fillRect(0, 0, 60, 40);
+    const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  }));
+  const mia = await open(browser, 'mia', `${slug}/start`);
+  await mia.frame.getByRole('button', { name: 'Belege öffnen' }).click({ timeout: 60_000 });
+  await agree(mia.page);
+  const send = async (zweck: string, file: { name: string; mimeType: string; buffer: Buffer }) => {
+    await mia.frame.getByLabel('Wofür').fill(zweck);
+    await mia.frame.getByLabel('Foto oder PDF').setInputFiles(file);
+    await mia.frame.getByRole('button', { name: 'Einreichen' }).click();
+  };
+  await send('Falsch', { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('kein PDF') });
+  await expect(mia.frame.getByRole('alert')).toContainText('nur Fotos und PDFs');
+  await send('Bälle', { name: 'quittung.png', mimeType: 'image/png', buffer: photo });
+  const shown = (f: FrameLocator) => f.getByRole('img', { name: 'Beleg: Bälle' });
+  await expect.poll(() => shown(mia.frame).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(60);
+  await expectLayout(mia.page);
+  // fast so groß wie erlaubt: Der Proxy davor muss für Dateien mehr durchlassen als für die übrige API (5 MB)
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(9_500_000, 0x20), Buffer.from('\n%%EOF\n')]);
+  await send('Großes PDF', { name: 'gross.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await expect(mia.frame.getByText('Großes PDF')).toBeVisible({ timeout: 60_000 });
+
+  const tom = await open(browser, 'tom', `${slug}/start`);
+  await tom.frame.getByRole('button', { name: 'Belege öffnen' }).click({ timeout: 60_000 });
+  await agree(tom.page);
+  await expect.poll(() => shown(tom.frame).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(60);
+  const download = tom.page.waitForEvent('download');
+  await tom.frame.getByRole('listitem').filter({ hasText: 'Bälle' }).getByRole('button', { name: 'Speichern' }).click();
+  expect((await download).suggestedFilename()).toBe('quittung.webp');
+  await expect(tom.frame.getByRole('button', { name: 'Löschen' })).toHaveCount(0);
+
+  const ole = await open(browser, 'ole', `${slug}/start`);
+  await ole.frame.getByRole('button', { name: 'Belege öffnen' }).click({ timeout: 60_000 });
+  await agree(ole.page);
+  await expect(ole.frame.getByLabel('Wofür')).toBeVisible();
+  await expect(ole.frame.getByText('Bälle')).toHaveCount(0);
+  await mia.frame.getByRole('listitem').filter({ hasText: 'Bälle' }).getByRole('button', { name: 'Löschen' }).click();
+  await expect(mia.frame.getByText('Bälle')).toHaveCount(0);
+  for (const s of [mia, tom, ole]) await s.close();
+  await ada.page.context().close();
+});
+
+test('Rezept Anfragen von außen: ohne Konto ausfüllen, der Empfang übernimmt', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug, card } = await install(ada.page, recipe('anfragen-von-aussen'), { role: ['Empfang', 'Tom'] });
+  await card.getByRole('switch', { name: /Probetraining anfragen/ }).click();
+  await card.getByRole('button', { name: 'Formular öffnen' }).click();
+  const link = (await card.getByText(/^Link zum Weitergeben: /).innerText()).replace(/^.*?: /, '');
+  expect(new URL(link).pathname).toBe(`/formular/${slug}/anfrage`);
+
+  // Jemand ohne Konto, dazu ohne JavaScript
+  const outside = await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false, locale: 'de-DE' });
+  const page = await outside.newPage();
+  await page.goto(link);
+  await expect(page.getByRole('heading', { name: 'Probetraining anfragen' })).toBeVisible();
+  await page.getByLabel('Dein Name').fill('Kim Beispiel');
+  await page.getByLabel('Mailadresse').fill('kim');
+  await page.getByLabel('Was interessiert dich?').selectOption('Rad');
+  await page.waitForTimeout(3_500); // schneller füllt niemand ein Formular aus
+  await page.getByRole('button', { name: 'Anfrage senden' }).click();
+  await expect(page.getByLabel('Mailadresse')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Dein Name')).toHaveValue('Kim Beispiel');
+  await page.getByLabel('Mailadresse').fill('kim@example.org');
+  await page.waitForTimeout(3_500);
+  await page.getByRole('button', { name: 'Anfrage senden' }).click();
+  await expect(page.getByText('Danke! Wir melden uns in den nächsten Tagen.')).toBeVisible();
+  expect(await outside.cookies()).toEqual([]);
+  await outside.close();
+
+  const tom = await openApp(browser, 'tom');
+  await tom.page.goto(`/einsendungen/${slug}`);
+  await expect(tom.page.getByText('kim@example.org')).toBeVisible({ timeout: 60_000 });
+  await expect(tom.page.getByText('Rad', { exact: true })).toBeVisible();
+  await expectLayout(tom.page, 'Einsendungen');
+  await tom.page.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(tom.page.getByText('Übernommen', { exact: true })).toBeVisible();
+  await expect(tom.page.getByText('Gerade wartet nichts.')).toBeVisible();
+
+  // Wer nicht prüft, sieht nichts davon
+  const mia = await openApp(browser, 'mia');
+  await mia.page.goto(`/einsendungen/${slug}`);
+  await expect(mia.page.getByText('Hier gibt es für dich nichts zu prüfen.')).toBeVisible({ timeout: 60_000 });
+  for (const s of [ada, tom, mia]) await s.page.context().close();
 });
 
 test('Rezept Abstimmung: eine Stimme je Person', async ({ browser }) => {
@@ -639,8 +732,8 @@ test('Rezepte Termine anzeigen, Daten löschen, Kummerkasten', async ({ browser 
   await ada.page.context().close();
 });
 
-/** Hält fest, was die App heute nicht kann und was die Anleitungen deshalb sagen. Schlägt das fehl, sind sie veraltet. */
-test('Seiten aus Bausteinen zeigt die App noch nicht, feste Karten schon', async ({ browser }) => {
+/** Ein Block ohne eigene Webseite: auf einer Seite aus Bausteinen und als feste Karte unter „Verein“ */
+test('Feste Karte aus dem Manifest: auf einer Seite aus Bausteinen und unter „Verein“', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
   const doc = {
     ...JSON.parse(template('web-app')[MANIFEST]),
@@ -650,8 +743,66 @@ test('Seiten aus Bausteinen zeigt die App noch nicht, feste Karten schon', async
   };
   const { slug } = await install(ada.page, { [MANIFEST]: JSON.stringify(doc) });
   await ada.page.goto(`/erweiterung/${slug}/start`);
-  await expect(ada.page.getByText('Diese Seite kann die App noch nicht anzeigen.')).toBeVisible({ timeout: 60_000 });
+  await expect(ada.page.getByTestId('plugin-blocks')).toContainText('Hallo aus dem Manifest', { timeout: 60_000 });
   await ada.page.goto('/verein');
   await expect(ada.page.getByTestId(`ext-card-${slug}-karte`)).toContainText('Hallo aus dem Manifest', { timeout: 60_000 });
   await ada.page.context().close();
+});
+
+/** Formular und Liste nur aus dem Manifest: am Termin, offline, auf einer Seite aus Blöcken und im Profil */
+test('Rezept „Formular ohne Programmieren“: eintragen, auch ohne Netz, andere sehen es', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const ada = await openApp(browser, 'ada');
+  const files = recipe('formular-ohne-code');
+  // Dazu ein vertrauliches Formular am Profil: nur mit Verbindung, nie in der Warteschlange
+  const doc = JSON.parse(files[MANIFEST]);
+  const label = { de: 'Größe' };
+  doc.collections.groesse = { owner: 'member', read: ['author'], write: ['author'], schema: { type: 'object', required: ['groesse'], properties: { groesse: { type: 'string', maxLength: 5 } } } };
+  doc.blocks.push({ id: 'trikot', type: 'ui.form', title: { de: 'Trikotgröße' }, collection: 'groesse', fields: [{ field: 'groesse', label, kind: 'text' }] });
+  doc.blocks.push({ id: 'trikots', type: 'ui.table', title: { de: 'Meine Größen' }, collection: 'groesse', columns: [{ field: 'groesse', label }] });
+  doc.slots.push({ slot: 'profile.section', block: 'trikot' }, { slot: 'profile.section', block: 'trikots' });
+  const { slug } = await install(ada.page, { [MANIFEST]: JSON.stringify(doc) });
+  await ada.page.context().close();
+
+  const mia = await openApp(browser, 'mia', undefined, true);
+  const id = await fixtureId(mia.page, 'E2E Latenz');
+  await openOccurrence(mia.page, id);
+  const form = mia.page.getByTestId('plugin-form-eintragen');
+  const list = mia.page.getByTestId('plugin-table-liste');
+  await expect(form).toBeVisible({ timeout: 60_000 });
+  await form.getByRole('button', { name: 'Eintragen' }).click(); // Pflichtfelder fehlen
+  await expect(form.getByTestId('plugin-form-eintragen-was-error')).toBeVisible();
+  await form.getByLabel(/^Was\?/).fill('Apfelkuchen');
+  await form.getByLabel(/^Portionen/).fill('12');
+  await expectLayout(mia.page, 'Formular am Termin');
+  await form.getByRole('button', { name: 'Eintragen' }).click();
+  await expect(form.getByTestId('plugin-form-eintragen-done')).toBeVisible();
+  await expect(list).toContainText('Apfelkuchen');
+
+  await mia.setOffline!(true);
+  await form.getByTestId('plugin-form-eintragen-again').click();
+  await form.getByLabel(/^Was\?/).fill('Limonade');
+  await form.getByLabel(/^Portionen/).fill('6');
+  await form.getByRole('button', { name: 'Eintragen' }).click();
+  await expect(list).toContainText('Limonade');
+  // Die Seite aus Blöcken öffnet auch ohne Netz
+  await viaClub(mia.page, `ext-menu-${slug}-alle`);
+  await expect(mia.page.getByTestId('plugin-blocks').getByTestId('plugin-table-liste')).toContainText('Limonade', { timeout: 60_000 });
+  await mia.setOffline!(false);
+
+  const ole = await openApp(browser, 'ole');
+  await openOccurrence(ole.page, id);
+  await expect(ole.page.getByTestId('plugin-table-liste')).toContainText('Limonade', { timeout: 60_000 });
+  await expect(ole.page.getByTestId('plugin-table-liste')).toContainText('Apfelkuchen');
+  await ole.page.context().close();
+
+  // Vertrauliches Formular im eigenen Profil
+  await mia.page.goto('/profil');
+  const size = mia.page.getByTestId('plugin-form-trikot');
+  await size.getByLabel(/^Größe/).fill('M');
+  await size.getByTestId('plugin-form-trikot-submit').click();
+  await expect(size.getByTestId('plugin-form-trikot-done')).toBeVisible({ timeout: 30_000 });
+  await expect(mia.page.getByTestId('plugin-table-trikots')).toContainText('M');
+  await expectLayout(mia.page, 'Formular im Profil');
+  await mia.page.context().close();
 });

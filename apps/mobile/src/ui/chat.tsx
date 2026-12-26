@@ -30,10 +30,7 @@ import {
   sendMessage,
   setReaction,
   systemMessageText,
-  type TextEdit,
   showsAttachments,
-  toggleLines,
-  toggleMark,
   unblockMember,
   videoSeconds,
 } from '@clubforge/core';
@@ -49,10 +46,12 @@ import { ApiError } from '../auth/types';
 import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
 import { useCalm } from '../display';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
+import { useMentionPlugins } from '../mention-plugins';
 import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { BoldIcon, type IconType, ItalicIcon, LettersIcon, ListChecks, ListIcon, Paperclip, QuoteIcon, SendHorizontal, StrikeIcon, X } from './icons';
+import { type IconType, LettersIcon, ListChecks, Paperclip, Plug, SendHorizontal, X } from './icons';
+import { CHAT_FORMATS, type Format, FormatBar, KEEP_FOCUS, typeText } from './format';
 import { ImageList, ImageListContext } from './image-viewer';
 import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
@@ -79,21 +78,15 @@ type OlderMsg = Msg & { attachments?: AttachmentRow[] };
 /** Text einer Nachricht ohne Formatzeichen, für Zitate. */
 const plainText = (body: string) => markdownToPlain(body, { chat: true });
 
-type Format = (text: string, start: number, end: number) => TextEdit;
-const FORMATS: { id: string; label: string; icon: IconType; apply: Format }[] = [
-  { id: 'bold', label: 'chat.format.bold', icon: BoldIcon, apply: (x, s, e) => toggleMark(x, s, e, '*') },
-  { id: 'italic', label: 'chat.format.italic', icon: ItalicIcon, apply: (x, s, e) => toggleMark(x, s, e, '_') },
-  { id: 'strike', label: 'chat.format.strike', icon: StrikeIcon, apply: (x, s, e) => toggleMark(x, s, e, '~') },
-  { id: 'list', label: 'chat.format.list', icon: ListIcon, apply: (x, s, e) => toggleLines(x, s, e, '- ') },
-  { id: 'quote', label: 'chat.format.quote', icon: QuoteIcon, apply: (x, s, e) => toggleLines(x, s, e, '> ') },
-];
 /** Unter dieser Breite der Eingabezeile teilen sich Umfrage und „Aa“ einen Platz, sonst bliebe am Handy kaum Feld übrig. */
 const COMPOSER_WIDE = 480;
 
 /** Antwort des REST-Verlaufs (server/clubforge/chats.py) in die Form der lokalen Abfrage bringen. */
 interface HistoryMessage {
   id: string;
-  author_id: string;
+  author_id: string | null;
+  /** fehlt bei älteren Servern */
+  source_name?: string | null;
   body: string;
   created_at: string;
   edited_at: string | null;
@@ -389,9 +382,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
 
   const mentionQuery = MENTION_AT_END.exec(draft)?.[1] ?? null;
   const candidates = useMentionCandidates(conversationId, mentionQuery);
+  const bots = useMentionPlugins(conv?.kind === 'channel' ? conversationId : null, mentionQuery, locale);
   const options = [
     // „@alle“ bleibt das Token, das der Versand erkennt (`@alle` im Text); nur die Erklärung daneben wechselt die Sprache
     ...(canMentionAll && mentionQuery !== null && 'alle'.startsWith(mentionQuery.toLowerCase()) ? [{ id: '*', display_name: 'alle', avatar_color: null }] : []),
+    ...bots,
     ...candidates,
   ];
 
@@ -489,7 +484,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     const k = e.nativeEvent as unknown as KeyboardEvent;
     const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
     if ((mac ? k.metaKey && !k.ctrlKey : k.ctrlKey && !k.metaKey) && !k.altKey && !k.shiftKey && !k.isComposing) {
-      const shortcut = { b: FORMATS[0], i: FORMATS[1] }[k.key.toLowerCase()];
+      const shortcut = { b: CHAT_FORMATS[0], i: CHAT_FORMATS[1] }[k.key.toLowerCase()];
       if (shortcut) {
         e.preventDefault();
         format(shortcut.apply);
@@ -565,6 +560,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
 
   const fromServer = (m: HistoryMessage): OlderMsg => ({
     ...m,
+    source_name: m.source_name ?? null,
     reactions: JSON.stringify(m.reactions),
     mention_ids: JSON.stringify(m.mention_ids),
     link_preview: m.link_preview ? JSON.stringify(m.link_preview) : null,
@@ -574,7 +570,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     reply_author: null,
     reply_blocked: 0,
     pending: 0,
-    blocked: blockedIds.has(m.author_id) ? 1 : 0,
+    blocked: m.author_id && blockedIds.has(m.author_id) ? 1 : 0,
     poll_kind: null,
   });
 
@@ -719,15 +715,17 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
         setPicker(null);
         setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) });
       },
-      block: (m, blocked) =>
-        blocked
-          ? (setPicker(null), void unblockMember(db, me, m.author_id))
-          : (setPicker(null),
-            setBlocking({
-              memberId: m.author_id,
-              name: m.display_name,
-              target: { type: 'message', id: m.id, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) },
-            })),
+      block: (m, blocked) => {
+        if (!m.author_id) return; // ein Plugin lässt sich nur melden
+        setPicker(null);
+        if (blocked) void unblockMember(db, me, m.author_id);
+        else
+          setBlocking({
+            memberId: m.author_id,
+            name: m.display_name,
+            target: { type: 'message', id: m.id, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) },
+          });
+      },
     };
   }, [db, me, tr]);
   const ctx = useMemo<ItemCtx>(
@@ -744,7 +742,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       const firstUnread = !!snap && !mine && !m.deleted_at && m.created_at > snap && (!prev || prev.created_at <= snap || prev.author_id === me);
       const sameDay = !!prev && localDate(prev.created_at) === localDate(m.created_at);
       // Aufeinanderfolgende Nachrichten derselben Person laufen zusammen (nur die erste zeigt Namen und Avatar)
-      const grouped = sameDay && prev.author_id === m.author_id && !prev.system_type && !m.system_type && !firstUnread;
+      const grouped = sameDay && prev.author_id === m.author_id && prev.source_name === m.source_name && !prev.system_type && !m.system_type && !firstUnread;
       // „Minimalistisch“: aufeinanderfolgende Systemzeilen eines Tages („selbstlöschend auf 1 Tag“, „ausgeschaltet“) als
       // eine Zeile mit dem neuesten Stand; die älteren klappt „+ n“ auf. Die Liste ist umgedreht: index − 1 ist neuer.
       let systemMore = 0;
@@ -885,28 +883,15 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
                   onPress={() => pickMention(o)}
                   style={({ pressed, ...st }) => [styles.option, (st as { focused?: boolean }).focused && focusRing(t), pressed && { backgroundColor: t.surface2 }]}
                 >
-                  <Avatar name={o.display_name} color={o.avatar_color} size={28} />
+                  <Avatar name={o.display_name} color={o.avatar_color} size={28} icon={'plugin' in o ? Plug : undefined} />
                   <Text style={{ color: t.text, fontSize: FS.md }}>{o.id === '*' ? fmtTerms(tr('chat.composer.mentionAll'), g, terms) : o.display_name}</Text>
+                  {'plugin' in o ? <Muted>{tr('chat.message.plugin')}</Muted> : null}
                 </Pressable>
               ))}
             </View>
           ) : null}
           {formatting ? (
-            <View testID="format-bar" accessibilityRole="toolbar" accessibilityLabel={tr('chat.format.open')} style={styles.formatBar}>
-              {FORMATS.map((f) => (
-                <Pressable
-                  key={f.id}
-                  testID={`format-${f.id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={tr(f.label)}
-                  {...KEEP_FOCUS}
-                  onPress={() => format(f.apply)}
-                  style={({ pressed, ...st }) => [styles.squareBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { backgroundColor: t.surface2 }]}
-                >
-                  <f.icon size={20} color={t.text} strokeWidth={2} />
-                </Pressable>
-              ))}
-            </View>
+            <FormatBar formats={CHAT_FORMATS} onFormat={format} style={styles.formatBar} />
           ) : null}
           <View style={styles.composer} onLayout={(e) => setWide(e.nativeEvent.layout.width >= COMPOSER_WIDE)}>
             {!editing && attachOn && uploads.canPick ? (
@@ -1022,23 +1007,6 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
 /** Web: Eine leere <textarea> hat sonst zwei Zeilen; `rows` kennt nur react-native-web. */
 const ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : {};
 
-/** Web: Der Klick auf einen Format-Knopf nimmt dem Feld nicht den Fokus, sonst klappte am Handy die Tastatur weg. */
-const KEEP_FOCUS = (Platform.OS === 'web' ? { onMouseDown: (e: MouseEvent) => e.preventDefault() } : {}) as object;
-
-/** Web: setzt den Text wie getippt ein, damit Strg+Z ihn zurücknimmt (ein neuer `value` leert den Verlauf des Felds).
- * `false`, wenn der Browser das nicht kann. */
-function typeText(el: HTMLTextAreaElement, text: string): boolean {
-  const old = el.value;
-  let from = 0;
-  while (from < old.length && old[from] === text[from]) from++;
-  let tail = 0;
-  while (tail < Math.min(old.length, text.length) - from && old[old.length - 1 - tail] === text[text.length - 1 - tail]) tail++;
-  el.focus();
-  el.setSelectionRange(from, old.length - tail);
-  const typed = text.slice(from, text.length - tail);
-  return document.execCommand(typed ? 'insertText' : 'delete', false, typed);
-}
-
 /** Web: Eine <textarea> wächst nicht mit dem Text (nativ schon); ab `maxHeight` scrollt sie. */
 function fitHeight(input: RNTextInput | null) {
   if (Platform.OS !== 'web' || !input) return;
@@ -1093,7 +1061,7 @@ interface ItemProps {
 
 const WATCHED: (keyof Msg)[] = [
   'id', 'body', 'edited_at', 'deleted_at', 'deleted_by', 'pending', 'blocked', 'reactions', 'reply_to_id', 'reply_body',
-  'reply_deleted_at', 'reply_gone', 'reply_author', 'reply_blocked', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
+  'reply_deleted_at', 'reply_gone', 'reply_author', 'reply_blocked', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'source_name', 'avatar_color', 'created_at',
   'poll_kind', 'link_preview',
 ];
 
@@ -1188,7 +1156,7 @@ const MessageItem = memo(
       };
       body = <MessageText body={m.body} color={color} accent={accent} codeBg={onMine ? 'rgba(255,255,255,0.18)' : t.surface2} renderText={renderText} />;
     }
-    const alreadyBlocked = ctx.blockedIds.has(m.author_id);
+    const alreadyBlocked = !!m.author_id && ctx.blockedIds.has(m.author_id);
     const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
     const bubbleBg = mine ? (calm ? t.chip : t.primary) : t.surface;
     // Erwähnt mich (oder @alle): Rahmen im Akzent und Hinweis am Namen (Entwurf Gruppenchat)
@@ -1217,11 +1185,12 @@ const MessageItem = memo(
           </View>
         ) : null}
         <View testID="msg-row" style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
-          {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} />}</View> : null}
+          {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} icon={m.source_name ? Plug : undefined} />}</View> : null}
           <View style={{ maxWidth: poll ? '92%' : '80%', flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {!mine && (!grouped || mentionsMe) ? (
               <Text style={{ color: mentionsMe ? accentText(t) : t.text, fontWeight: '700', fontSize: FS.xs + 1, paddingHorizontal: 2 }}>
                 {mentionsMe ? tr('chat.message.mentionsYou', { name: m.display_name ?? tr('chat.message.unknown') }) : m.display_name}
+                {m.source_name ? <Text testID="msg-plugin" style={{ color: t.muted, fontWeight: '400' }}>{`  ${tr('chat.message.plugin')}`}</Text> : null}
               </Text>
             ) : null}
             {poll ? (
@@ -1311,7 +1280,7 @@ const MessageItem = memo(
                   <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? tr('chat.message.confirmDelete') : tr('common.delete')} onPress={() => a.remove(m)} />
                 ) : null}
                 {!mine && m.pending === 0 && !reportedByMe ? <Button testID="msg-report" kind="secondary" label={tr('chat.message.report')} onPress={() => a.report(m)} /> : null}
-                {!mine ? (
+                {!mine && m.author_id ? (
                   <Button
                     testID="msg-block"
                     kind="danger"

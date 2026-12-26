@@ -330,6 +330,7 @@ def module_on(conn: Connection) -> bool:
 
 _MESSAGE = """SELECT m.author_id, m.body, m.link_preview FROM message m
               WHERE m.id = :m AND m.deleted_at IS NULL AND m.moderation_state = 'none' AND m.system_type IS NULL
+                AND m.author_id IS NOT NULL  -- Karten und ihre Bilder gehören einer Person, Plugins bekommen keine
                 AND NOT EXISTS (SELECT 1 FROM poll p WHERE p.id = m.id)"""
 
 

@@ -44,6 +44,7 @@ class Hit(BaseModel):
     # Zeitpunkt (ISO): Abfahrt der Mitfahrt, Nachricht geschrieben, Neuigkeit veröffentlicht
     at: str | None = None
     author_id: str | None = None  # Nachrichten und Neuigkeiten; den Namen kennt die App
+    source_name: str | None = None  # Nachricht eines Plugins: sein Name statt einer Person
     # Woher der Treffer kommt: Wort (Volltext), Bedeutung (Vektor) oder beides; die App kennzeichnet „nur Bedeutung“
     match: Literal["word", "meaning", "both"] = "word"
 
@@ -256,9 +257,9 @@ def _lexical(conn, groups: list[list[str]], fuzzy: bool, limit: int, on: dict[st
     # Systemnachrichten (body = Tage) und abgelaufene Nachrichten vor dem Löschjob (F-CHAT-09 AK5) nicht
     if on["message"]:
         out["message"] = conn.execute(text(f"""
-            SELECT x.id, x.conversation_id, x.body, x.author_id, x.created_at, x.s FROM (
-              SELECT x.id, x.conversation_id, x.body, x.author_id, x.created_at, x.system_type, x.expires_at,
-                     x.moderation_state,
+            SELECT x.id, x.conversation_id, x.body, x.author_id, x.source_name, x.created_at, x.s FROM (
+              SELECT x.id, x.conversation_id, x.body, x.author_id, x.source_name, x.created_at, x.system_type,
+                     x.expires_at, x.moderation_state,
                      pdb.score(x.id) AS s
               FROM message x
               WHERE x.deleted_at IS NULL AND {m("x.body")}{_where("message", f)}
@@ -305,7 +306,7 @@ def _semantic(conn, vec: list[float], limit: int, on: dict[str, bool], f: Filter
             ORDER BY x.distance"""), p).all()
     if on["message"]:
         out["message"] = conn.execute(text(f"""
-            SELECT x.id, x.conversation_id, x.body, x.author_id, x.created_at, c.distance FROM
+            SELECT x.id, x.conversation_id, x.body, x.author_id, x.source_name, x.created_at, c.distance FROM
               {cand.format(kind="message", k=400)} JOIN message x ON x.id = c.id
             WHERE x.deleted_at IS NULL AND {MESSAGE_FILTER} AND c.distance <= :maxd{_where("message", f)}
             ORDER BY c.distance LIMIT :n"""), p).all()
@@ -374,7 +375,8 @@ def _hit(kind: str, r, score: float, words: list[str]) -> Hit:
         case "message":
             return Hit(type="message", id=str(r.id), title="Nachricht", score=score,
                        snippet=snippet(to_plain(r.body, chat=True), words),
-                       conversation_id=str(r.conversation_id), author_id=_id(r.author_id), at=_iso(r.created_at))
+                       conversation_id=str(r.conversation_id), author_id=_id(r.author_id),
+                       source_name=r.source_name, at=_iso(r.created_at))
         case "ride":
             return Hit(type="ride", id=str(r.id), title=r.title or "",
                        snippet=snippet(" · ".join(filter(None, [r.meeting_point, r.note])), words), score=score,

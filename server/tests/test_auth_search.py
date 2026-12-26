@@ -117,7 +117,7 @@ def test_search_snippet_without_marks():
     row = SimpleNamespace(id=1, title="Training", body="# Neu\nWir _laufen_, Läufer*innen und Trainer*innen",
                           d="*Bahn* 3", author_id=None, published_at=None, created_at=None, conversation_id=1,
                           occ=None, occ_at=None, occurrence_id=None, news_id=None, name="plan.pdf", kind="pdf",
-                          owner_type="message", ctx="*Plan* anbei")
+                          owner_type="message", ctx="*Plan* anbei", source_name=None)
     rest = "Wir laufen, Läufer*innen und Trainer*innen"
     assert _hit("news", row, 1, ["laufen"]).snippet == f"Neu {rest}"
     assert _hit("message", row, 1, ["laufen"]).snippet == f"# Neu {rest}"

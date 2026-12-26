@@ -14,6 +14,7 @@ export interface EventTemplate {
   title: string;
   description: string | null;
   location: string | null;
+  meeting: string | null;
   place_id: string | null;
   local_start: string;
   duration_min: number;
@@ -44,7 +45,7 @@ export interface EventTemplate {
 
 // ?1 = ich, ?2 = jetzt (ISO). Zusagen und Plätze des zuletzt vergangenen Einzeltermins.
 const Q_MY_EVENT_TEMPLATES = `
-  SELECT e.id, e.title, e.description, e.location, e.place_id, e.local_start, e.duration_min, e.rrule, e.visibility,
+  SELECT e.id, e.title, e.description, e.location, e.meeting, e.place_id, e.local_start, e.duration_min, e.rrule, e.visibility,
          e.participants_visibility, e.capacity, e.min_participants, e.waitlist, e.allow_maybe, e.rsvp_deadline_min,
          e.rsvp_open_min, e.rsvp_open_days, e.rsvp_open_time,
          e.color, (SELECT json_group_array(value) FROM ${eventTargets('e')}) AS rudel_ids, e.responsible_ids, e.allow_guests, e.max_guests,

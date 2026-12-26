@@ -30,6 +30,7 @@ from . import (
     login_email,
     mail,
     manifest,
+    meet,
     members_admin,
     moderation,
     news,
@@ -38,6 +39,7 @@ from . import (
     profile,
     push,
     push_gateway,
+    screens,
     search,
     service_events,
     version,
@@ -60,9 +62,13 @@ from .personal.principal import RateLimited as PersonalRateLimited
 from .plugins import admin as plugin_admin
 from .plugins import api as plugin_api
 from .plugins import bridge as plugin_bridge
+from .plugins import chat as plugin_chat
+from .plugins import files as plugin_files
 from .plugins import handoff as plugin_handoff
+from .plugins import public_form as plugin_public_form
 from .plugins import records as plugin_records
 from .plugins import serve as plugin_serve
+from .plugins import stats as plugin_stats
 from .plugins import transfer as plugin_transfer
 from .plugins.notices import Limited as NotifyLimited
 
@@ -70,10 +76,11 @@ from .plugins.notices import Limited as NotifyLimited
 class RedactTokens(logging.Filter):
     """Zugriffslog ohne Geheimnisse aus der URL: Export-Link (`token=`), Abmelde-Link (`t=`), signierte Datei-Links
     (`sig=`), OIDC-Rückkehr (`code=`, `state=`), Abmelden aus Apps
-    (`id_token_hint=`), Anmelden an Apps (`login_hint=`, oft die Mailadresse), Kalender-Abo (`/ical/<token>`)."""
+    (`id_token_hint=`), Anmelden an Apps (`login_hint=`, oft die Mailadresse), Kalender-Abo (`/ical/<token>`),
+    Bildschirm (`/anzeige/<token>`)."""
 
     PATTERNS = ((re.compile(r"([?&](?:t|token|sig|code|state|id_token_hint|login_hint)=)[^&#]*"), r"\1***"),
-                (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"),
+                (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"), (re.compile(r"(/anzeige/)[^/?#]+"), r"\1***"),
                 # Key oder Token, die nur in die Kopfzeile gehören und trotzdem in der URL stehen
                 (re.compile(r"(cf[akors]_)[\w-]+"), r"\1***"))
 
@@ -149,8 +156,11 @@ app.include_router(login_broker.router)
 app.include_router(login_email.router)
 app.include_router(auth_providers.router)
 app.include_router(auth_providers.me_router)
+app.include_router(meet.router)
 app.include_router(commands.router)
 app.include_router(search.router)
+app.include_router(screens.router)
+app.include_router(screens.page_router)
 app.include_router(ical.router, dependencies=[club_config.module_gate("ical")])
 app.include_router(events.router)
 app.include_router(archive.router)
@@ -170,6 +180,7 @@ app.include_router(plugin_admin.router)
 app.include_router(plugin_transfer.router)
 app.include_router(plugin_api.router)
 app.include_router(plugin_records.router)
+app.include_router(plugin_files.router)
 # Integrations-API: eigene Anwendung mit eigener OpenAPI-Beschreibung (/api/v1/integration/openapi.json)
 app.mount("/api/v1/integration", service_events.api)  # mit den Endpunkten aus service_events
 app.include_router(participants.router)
@@ -186,7 +197,11 @@ app.include_router(members_admin.router)
 app.include_router(privacy.router)
 # Plugin-System (ADR 0004): Brücke, Profil › Plugins, Dateien der Pakete
 app.include_router(plugin_bridge.router)
+app.include_router(plugin_stats.router)
 app.include_router(plugin_bridge.me_router)
+app.include_router(plugin_chat.router)
+app.include_router(plugin_public_form.router)
+app.include_router(plugin_public_form.page_router)
 app.include_router(plugin_handoff.router)  # vor plugin_serve, das unter /plugins/ alles übrige beantwortet
 app.include_router(plugin_serve.router)
 app.include_router(app_account.router)

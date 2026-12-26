@@ -102,10 +102,14 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`records.get`](#recordsget) | – | nein | nein |
 | [`records.put`](#recordsput) | – | nein | nein |
 | [`records.delete`](#recordsdelete) | – | nein | nein |
+| [`files.upload`](#filesupload) | – | nein | nein |
+| [`files.read`](#filesread) | – | nein | nein |
 | [`events.list`](#eventslist) | `events:read` | nein | nein |
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
 | [`notify.send`](#notifysend) | – | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
+| [`stats.series`](#statsseries) | `stats:read` | nein | nein |
+| [`stats.commitments`](#statscommitments) | `stats:pseudonymous` | nein | nein |
 | [`ui.toast`](#uitoast) | – | ja | nein |
 | [`ui.resize`](#uiresize) | – | ja | nein |
 | [`ui.navigate`](#uinavigate) | – | ja | nein |
@@ -117,8 +121,6 @@ Diese kennt das SDK schon, der Host antwortet aber mit `unavailable` (noch nicht
 <!-- erzeugt: methoden-ohne-funktion -->
 | Methode | Recht |
 | --- | --- |
-| `stats.series` | `stats:read` |
-| `stats.commitments` | `stats:pseudonymous` |
 | `act.run` | `act:<command>` |
 <!-- Ende erzeugt -->
 
@@ -248,6 +250,14 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `records[].version` | ja | Ganzzahl, 1 bis 2^31 − 1 | Zählt bei jeder Änderung hoch |
 | `records[].created_at` | ja | Zeitpunkt mit Zeitzone | Angelegt |
 | `records[].updated_at` | ja | Zeitpunkt mit Zeitzone | Zuletzt geändert |
+| `records[].files` | nein | Liste, höchstens 20 | Dateien, die der Datensatz nennt; nur bei Sammlungen mit `files` |
+| `records[].files[].id` | ja | UUID | Steht so im Feld mit `format: file` |
+| `records[].files[].name` | ja | Text, höchstens 200 Zeichen | Name beim Hochladen |
+| `records[].files[].kind` | ja | `image` \| `file` | `image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere |
+| `records[].files[].mime` | ja | Text, höchstens 100 Zeichen | Typ nach dem Bereinigen; Bilder immer `image/webp` |
+| `records[].files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
+| `records[].files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
+| `records[].files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
 | `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
 <!-- Ende erzeugt -->
 
@@ -291,6 +301,14 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `version` | ja | Ganzzahl, 1 bis 2^31 − 1 | Zählt bei jeder Änderung hoch |
 | `created_at` | ja | Zeitpunkt mit Zeitzone | Angelegt |
 | `updated_at` | ja | Zeitpunkt mit Zeitzone | Zuletzt geändert |
+| `files` | nein | Liste, höchstens 20 | Dateien, die der Datensatz nennt; nur bei Sammlungen mit `files` |
+| `files[].id` | ja | UUID | Steht so im Feld mit `format: file` |
+| `files[].name` | ja | Text, höchstens 200 Zeichen | Name beim Hochladen |
+| `files[].kind` | ja | `image` \| `file` | `image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere |
+| `files[].mime` | ja | Text, höchstens 100 Zeichen | Typ nach dem Bereinigen; Bilder immer `image/webp` |
+| `files[].size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
+| `files[].width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
+| `files[].height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
 <!-- Ende erzeugt -->
 
 Besondere Fehler: `not_found` (gibt es nicht, oder die Person darf ihn nicht lesen), `consent_required` wie bei `records.list`.
@@ -365,6 +383,7 @@ Besondere Fehler:
 | `quota_exceeded` | [Speichergrenze](grenzwerte.md) erreicht |
 | `offline`, `timeout` | [vielleicht trotzdem gespeichert](#fehler-behandeln): mit demselben `key` wiederholen |
 | `rejected`, `details.problem` = `invalid_record` | passt nicht zum Schema. Welches Feld, sagt die Brücke nicht; prüfe Eingaben selbst. Beim Entwickeln nennt es [`serve`](#ohne-testverein-ausprobieren) |
+| `rejected`, `unknown_file` | eine [Datei](sammlungen.md#dateien) ist abgelaufen, hängt an einem anderen Datensatz oder jemand anders hat sie hochgeladen. Gespeichert ist nichts |
 | `rejected`, `limit_reached` | eine [Grenze](sammlungen.md#wenn-nichts-mehr-frei-ist) der Sammlung ist erreicht; `details.limit` nennt sie |
 | `rejected`, `record_id_taken` | bei einer Wiederholung ohne Zustimmung oder ohne Leserecht: Der Datensatz **ist** angelegt. Als Erfolg behandeln |
 | `rejected`, `record_key_used` | [`key`](#anlegen-ohne-doppel) schon mit anderem Inhalt benutzt oder der Datensatz ist gelöscht |
@@ -404,6 +423,93 @@ Besondere Fehler: `not_found`, `forbidden`, `conflict`.
 ```js
 await bridge.call('records.delete', { collection: 'antworten', id: '01990000-0000-7000-8000-000000000001' });
 ```
+
+## `files.upload`
+
+Lädt eine Datei hoch, für ein Feld mit [`format: file`](sammlungen.md#dateien). Sie gehört erst zu einem Datensatz, wenn `records.put` ihre `id` speichert; sonst verschwindet sie nach 24 Stunden.
+
+<!-- erzeugt: methode files.upload -->
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `name` | ja | Text, 1 bis 200 Zeichen, ohne Umbrüche und unsichtbare Zeichen | Name der Datei, wie ihn andere sehen |
+| `data` | ja | `ArrayBuffer`, höchstens 20 MB | Inhalt |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | UUID | ID |
+| `name` | ja | Text, höchstens 200 Zeichen | Name |
+| `kind` | ja | `image` \| `file` | `image`: Bild, mit kleiner Fassung (`preview`). `file`: alles andere |
+| `mime` | ja | Text, höchstens 100 Zeichen | Typ nach dem Bereinigen; Bilder immer `image/webp` |
+| `size` | ja | Ganzzahl, höchstens 1.000.000.000 | Bytes nach dem Bereinigen |
+| `width` | ja | Ganzzahl, höchstens 100.000 oder `null` | Breite in Pixeln, nur bei Bildern |
+| `height` | ja | Ganzzahl, höchstens 100.000 oder `null` | Höhe in Pixeln, nur bei Bildern |
+<!-- Ende erzeugt -->
+
+`data` ist der Inhalt als `ArrayBuffer`, nicht als `File`, `Blob` oder Text. Der Aufruf hat fünf Minuten Zeit statt der üblichen Frist.
+
+```js
+const [file] = document.querySelector('input').files; // <input type="file">
+await bridge.call('identity.token', {}); // fragt nach der Zustimmung, falls sie fehlt
+const { id } = await bridge.call('files.upload', { collection: 'belege', name: file.name, data: await file.arrayBuffer() });
+await bridge.call('records.put', { collection: 'belege', owner: { type: 'club' }, data: { zweck: 'Bälle', dateien: [id] } });
+```
+
+Besondere Fehler:
+
+| Code | Bedeutung |
+|---|---|
+| `consent_required` | die Person hat nicht zugestimmt |
+| `forbidden` | sie darf in dieser Sammlung nichts schreiben |
+| `quota_exceeded` | der [Platz](grenzwerte.md#dateien-an-datensätzen) des Plugins oder der Person darin ist voll |
+| `unavailable` | der Verein hat keinen Objektspeicher |
+| `invalid_params` | kein `ArrayBuffer`, leer oder über 20 MB |
+| `rejected`, `unsupported_type` | diese Art nimmt die Sammlung nicht an; es zählt der Inhalt, nicht die Endung |
+| `rejected`, `too_large` | größer als `files.max_mb`, Bilder größer als 10 MB |
+| `rejected`, `no_files` | die Sammlung hat kein `files` |
+| `rejected`, `upload_quota` | die Person hat gerade zu viel hochgeladen, über alle Plugins und Chats: später noch einmal |
+
+## `files.read`
+
+Holt den Inhalt einer Datei, die ein Datensatz nennt.
+
+<!-- erzeugt: methode files.read -->
+Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `collection` | ja | Text, 1 bis 40 Zeichen, Muster `^[a-z][a-z0-9_-]*$` | Name der Sammlung |
+| `record` | ja | UUID | Datensatz, der die Datei nennt |
+| `id` | ja | UUID | `id` der Datei |
+| `variant` | nein | `full` \| `preview` | `preview`: kleine Fassung, nur bei Bildern. Vorgabe `full` |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `data` | ja | `ArrayBuffer`, höchstens 20 MB | Inhalt |
+| `mime` | ja | Text, höchstens 100 Zeichen | Typ, für `new Blob([data], { type: mime })` |
+<!-- Ende erzeugt -->
+
+```js
+const { records: [record] } = await bridge.call('records.list', { collection: 'belege', limit: 1 });
+const { data, mime } = await bridge.call('files.read', { collection: 'belege', record: record.id, id: record.files[0].id, variant: 'preview' });
+const url = URL.createObjectURL(new Blob([data], { type: mime }));
+image.src = url;
+image.onload = () => URL.revokeObjectURL(url);
+```
+
+`preview` gibt es nur bei `kind: 'image'`. Ein PDF zeigst du nicht im Rahmen an, sondern bietest es zum Speichern an, siehe [Dateien herunterladen](../konzepte.md#abschottung).
+
+Besondere Fehler: `not_found`: den Datensatz gibt es nicht, die Person darf ihn nicht lesen, oder er nennt die Datei nicht.
 
 ## `events.list`
 
@@ -536,6 +642,124 @@ Besondere Fehler: `missing_scope`.
 ```js
 const { groups } = await bridge.call('groups.list', {});
 console.log(groups.map((g) => g.name));
+```
+
+## `stats.series`
+
+Zählt Zu- und Absagen je Terminserie und Zeitraum, ab clubforge 0.8.7. Nur für Rollen aus [`stats.visible_to`](manifest.md#stats).
+
+<!-- erzeugt: methode stats.series -->
+Recht: `stats:read`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `period` | ja | `month` \| `quarter` \| `year` | Länge der Zeiträume |
+| `from` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Erster Zeitraum: `2026-10`, `2026-Q4` oder `2026`, passend zu `period` |
+| `to` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Letzter Zeitraum, eingeschlossen; muss vorbei sein |
+| `rudel_id` | nein | UUID | Nur Serien dieser nicht privaten Gruppe |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `members` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Heutige Zahl der Mitglieder im Verein oder in `rudel_id` |
+| `attendance` | ja | `true` \| `false` | Der Verein hakt Anwesenheit ab (Modul „Anwesenheit“) |
+| `rows` | ja | Liste, höchstens 5.000 | Eine Zeile je Serie und Zeitraum |
+| `rows[].event_id` | ja | UUID | Termin oder Serie, zu der er gehört |
+| `rows[].title` | ja | Text, höchstens 200 Zeichen | Titel |
+| `rows[].rudel_ids` | ja | Liste aus UUID, höchstens 100 | Nicht private Gruppen des Termins |
+| `rows[].period` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Zeitraum, in der Form von `from` |
+| `rows[].occurrences` | ja | Ganzzahl, höchstens 1.000.000 | Termine, die stattfanden |
+| `rows[].cancelled` | ja | Ganzzahl, höchstens 1.000.000 | Abgesagte Termine |
+| `rows[].going` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen |
+| `rows[].people` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Verschiedene Personen mit Zusage, auf Fünfer abgerundet |
+| `rows[].declined_late` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen, die in den letzten 24 Stunden vor Beginn zurückgenommen wurden |
+| `rows[].attended` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Als anwesend abgehakt |
+| `rows[].occupancy` | ja | Ganzzahl, höchstens 100 oder `null` | Zusagen je Platz in Prozent, nur über Termine mit Platzgrenze, ohne Gäste |
+| `rows[].decline_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Absagen an allen Zu- und Absagen, in Prozent |
+| `rows[].attendance_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Anwesende an allen abgehakten, in Prozent |
+| `rows[].lead_going` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Zusage und Beginn |
+| `rows[].lead_declined` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Absage und Beginn |
+| `totals` | ja | Liste, höchstens 500 | Alle Serien eines Zeitraums zusammen |
+| `totals[].period` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Zeitraum, in der Form von `from` |
+| `totals[].occurrences` | ja | Ganzzahl, höchstens 1.000.000 | Termine, die stattfanden |
+| `totals[].cancelled` | ja | Ganzzahl, höchstens 1.000.000 | Abgesagte Termine |
+| `totals[].going` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen |
+| `totals[].people` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Verschiedene Personen mit Zusage, auf Fünfer abgerundet |
+| `totals[].declined_late` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen, die in den letzten 24 Stunden vor Beginn zurückgenommen wurden |
+| `totals[].attended` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Als anwesend abgehakt |
+| `totals[].occupancy` | ja | Ganzzahl, höchstens 100 oder `null` | Zusagen je Platz in Prozent, nur über Termine mit Platzgrenze, ohne Gäste |
+| `totals[].decline_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Absagen an allen Zu- und Absagen, in Prozent |
+| `totals[].attendance_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Anwesende an allen abgehakten, in Prozent |
+| `totals[].lead_going` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Zusage und Beginn |
+| `totals[].lead_declined` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Absage und Beginn |
+| `totals[].omitted` | ja | Ganzzahl, höchstens 1.000.000 | Termine, deren Zahlen wegen der Fünf-Personen-Grenze fehlen |
+<!-- Ende erzeugt -->
+
+Aus den Zahlen lässt sich niemand ablesen, auch nicht durch Vergleichen zweier Abfragen:
+
+- **Nur abgeschlossene Zeiträume** in der Zeitzone des Vereins, höchstens 36 Monate je Aufruf. Der laufende Monat fehlt; sag das auf deiner Seite.
+- **`null` heißt „zu wenige Personen“, nicht 0.** Ein Wert erscheint, wenn in einem Monat mindestens fünf verschiedene Personen einer Serie dahinter
+  stehen. Quartale, Jahre und `totals` enthalten nur die Monate, die auch einzeln zu sehen sind, und können deshalb zu klein sein.
+- **Gerundet:** `people` auf Fünfer nach unten, Quoten auf Zehner. `people` lässt sich nicht addieren, nimm dafür `totals`.
+- Quoten fehlen auch, wenn auf der Gegenseite weniger als fünf Personen stehen, etwa bei drei Absagen.
+- Termine, die nur an private Gruppen gehen, kommen nirgends vor. Zusagen gibt es 24 Monate lang, den Verlauf (`lead_…`, `declined_late`)
+  13 Monate; davor bleiben die Zahlen `null`.
+
+Besondere Fehler: `missing_scope`; `forbidden` ohne passende Rolle; `rejected` mit
+`period_open`, solange der Zeitraum läuft; `rejected` mit `invalid_query` bei einem zu langen oder falsch geschriebenen.
+
+```js
+const { rows, attendance } = await bridge.call('stats.series', { period: 'month', from: '2026-09', to: '2026-10' });
+for (const r of rows) console.log(r.title, r.period, r.going ?? 'zu wenige Personen');
+```
+
+## `stats.commitments`
+
+Liest den Verlauf der einzelnen Zu- und Absagen ohne Namen, ab clubforge 0.8.7. Nur für Rollen aus [`stats.visible_to`](manifest.md#stats).
+
+<!-- erzeugt: methode stats.commitments -->
+Recht: `stats:pseudonymous`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `from` | ja | Zeitpunkt mit Zeitzone | Beginn der Termine, eingeschlossen |
+| `to` | ja | Zeitpunkt mit Zeitzone | Beginn der Termine, ausgeschlossen; höchstens 400 Tage nach `from` |
+| `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `rows` | ja | Liste, höchstens 5.000 | Älteste Antwort zuerst |
+| `rows[].person` | ja | UUID | Kennung nur für die Statistik, nie die aus dem Token |
+| `rows[].occurrence_id` | ja | UUID | Einzeltermin |
+| `rows[].event_id` | ja | UUID | Termin oder Serie, zu der er gehört |
+| `rows[].status` | ja | `going` \| `maybe` \| `declined` \| `waitlist` \| `removed` | Neuer Stand; `removed`: Antwort entfernt, etwa beim Austritt |
+| `rows[].previous` | ja | Text, höchstens 20 Zeichen oder `null` | Stand davor; `null` bei der ersten Antwort |
+| `rows[].at` | ja | Zeitpunkt mit Zeitzone | Zeitpunkt der Antwort |
+| `rows[].name` | nein | Text, höchstens 200 Zeichen | Vorgesehen; fehlt heute immer |
+| `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
+| `restricted` | ja | Ganzzahl, höchstens 1.000.000 | Termine im Zeitraum, die fehlen, weil nur Verantwortliche ihre Teilnehmerliste sehen |
+<!-- Ende erzeugt -->
+
+Die Kennung in `person` bleibt bei jedem Aufruf gleich, gilt aber nur hier: Mit `identity.token` oder einem Datensatz lässt sie sich nicht verbinden.
+Darum gibt es dieses Recht nie zusammen mit `commitments:read`. Wer den Verein kennt, erkennt an Uhrzeit und Termin trotzdem manche Person;
+nimm `stats.series`, wenn Zahlen reichen. Anonymisierte Personen fehlen, der Verlauf reicht 13 Monate zurück.
+
+Besondere Fehler: `missing_scope`; `forbidden` ohne passende Rolle.
+
+```js
+let cursor;
+do {
+  const page = await bridge.call('stats.commitments', { from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', ...(cursor ? { cursor } : {}) });
+  console.log(page.rows.length, 'Antworten,', page.restricted, 'Termine ohne Verlauf');
+  cursor = page.next_cursor;
+} while (cursor);
 ```
 
 ## `notify.send`

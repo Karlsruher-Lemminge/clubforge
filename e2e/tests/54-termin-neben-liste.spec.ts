@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { openApp } from './helpers';
+import { openApp, viaClub } from './helpers';
 
 /**
  * Termin neben der Kalenderliste (SPEC-darstellung § 1.1): nur in der Ansicht „Liste“ und ab derselben Breite wie Chats und
@@ -133,3 +133,24 @@ for (const width of [390, 900])
     await expect(page.getByTestId('split-list')).toHaveCount(0);
     await ctx.close();
   });
+
+test('Gruppen und Mitglieder: zuletzt Geöffnetes steht wieder rechts, der Kanal bleibt dabei ungelesen', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia', { width: 1440, height: 900 });
+  await viaClub(page, 'nav-rudel');
+  await expect(page.getByTestId('split-empty')).toBeVisible();
+  await page.getByTestId('rudel-list').getByText('Triathlon allgemein', { exact: true }).click();
+  await expect(page.getByTestId('rudel-page')).toBeVisible();
+  await viaClub(page, 'nav-verzeichnis');
+  await expect(page.getByTestId('split-empty')).toBeVisible();
+  await page.getByTestId('dir-search').fill('Trainer');
+  await page.locator('[data-testid^="dir-member-"]').first().click();
+  await expect(page.getByTestId('profile-fullname')).toHaveText('Tom Trainer');
+
+  await viaClub(page, 'nav-rudel');
+  await expect(page).toHaveURL(/\/rudel$/);
+  await expect(page.getByTestId('split-resting').getByTestId('rudel-page')).toContainText('Triathlon allgemein');
+  await expect(page.getByTestId('split-resting').getByTestId('back')).toHaveCount(0);
+  await viaClub(page, 'nav-verzeichnis');
+  await expect(page.getByTestId('split-resting').getByTestId('profile-fullname')).toHaveText('Tom Trainer');
+  await ctx.close();
+});

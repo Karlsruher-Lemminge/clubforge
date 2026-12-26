@@ -12,7 +12,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from . import club_config
+from . import club_config, meeting
 from .config import settings
 from .i18n import member_locale, t
 from .markdown import to_plain
@@ -127,7 +127,8 @@ def occurrence_info(conn: Connection, occ_id: UUID):
     return conn.execute(
         text("""SELECT o.id, o.event_id, o.start_at, o.cancelled_at, o.rsvp_opens_at,
                        coalesce(o.title_override, e.title) AS title,
-                       coalesce(o.location_override, e.location) AS location
+                       coalesce(o.location_override, e.location) AS location,
+                       coalesce(o.meeting_override, e.meeting) AS meeting
                 FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = :o"""), {"o": occ_id}).one_or_none()
 
 
@@ -161,13 +162,14 @@ def occurrence_changed(ctx: Ctx) -> Iterable[Notice]:
     occ = occurrence_info(ctx.conn, ctx.aggregate_id)
     if not fields or occ is None or occ.cancelled_at is not None:
         return
+    place = meeting.label(occ.meeting, occ.location)
     for m in attendees(ctx.conn, occ.id):
         loc = _loc(ctx, m)
         parts = []
         if "time" in fields:
             parts.append(_L(loc, "notify.new_time", "neue Zeit {when}", when=_when(occ.start_at, loc)))
         if "location" in fields:
-            parts.append(_L(loc, "notify.place", "Ort: {place}", place=occ.location) if occ.location
+            parts.append(_L(loc, "notify.place", "Ort: {place}", place=place) if place
                          else _L(loc, "notify.place_gone", "Ort entfällt"))
         body = _L(loc, "notify.changed_body", "{title}: {parts}", title=occ.title, parts=", ".join(parts))
         yield Notice(m, _L(loc, "notify.event_changed", "Termin geändert"), body, f"/termin/{occ.id}",
@@ -178,7 +180,8 @@ def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
     """Neuer Ort über `event.update`: gilt für die künftigen Termine ohne eigenen Ort. Eine Meldung je Person, mit dem
     nächsten Termin, für den sie zugesagt hat (nicht eine je Termin)."""
     rows = ctx.conn.execute(
-        text(f"""SELECT o.id, o.start_at, coalesce(o.title_override, e.title) AS title, e.location, c.member_id
+        text(f"""SELECT o.id, o.start_at, coalesce(o.title_override, e.title) AS title, e.location,
+                       coalesce(o.meeting_override, e.meeting) AS meeting, c.member_id
                 FROM occurrence o JOIN event e ON e.id = o.event_id AND e.deleted_at IS NULL
                 JOIN ({ATTENDEES}) c ON c.occurrence_id = o.id
                 WHERE o.event_id = :e AND o.start_at > :now AND o.cancelled_at IS NULL
@@ -190,7 +193,8 @@ def _series_location_changed(ctx: Ctx) -> Iterable[Notice]:
     for m, occs in sorted(per_member.items(), key=lambda kv: str(kv[0])):
         first = occs[0]
         loc = _loc(ctx, m)
-        where = (_L(loc, "notify.place", "Ort: {place}", place=first.location) if first.location
+        place = meeting.label(first.meeting, first.location)
+        where = (_L(loc, "notify.place", "Ort: {place}", place=place) if place
                  else _L(loc, "notify.place_gone", "Ort entfällt"))
         when = _when(first.start_at, loc)
         if len(occs) > 1:
@@ -475,11 +479,11 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     msg = conn.execute(
         text("""SELECT m.id, m.body, m.mention_ids, m.deleted_at, m.reply_to_id, m.author_id, m.system_type,
                        c.id AS conv, c.kind, c.subject, c.created_by, o.id AS occurrence_id,
-                       c.message_ttl IS NOT NULL AS ttl, a.display_name AS author,
-                       r.name AS rudel_name, coalesce(o.title_override, e.title) AS event_title,
+                       c.message_ttl IS NOT NULL AS ttl, coalesce(a.display_name, m.source_name) AS author,
+                       m.source_plugin_id, r.name AS rudel_name, coalesce(o.title_override, e.title) AS event_title,
                        c.news_post_id, np.title AS news_title, np.author_id AS news_author
                 FROM message m JOIN conversation c ON c.id = m.conversation_id
-                JOIN member a ON a.id = m.author_id
+                LEFT JOIN member a ON a.id = m.author_id
                 LEFT JOIN rudel r ON r.id = c.rudel_id
                 LEFT JOIN ride rd ON rd.id = c.ride_id
                 LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
@@ -492,6 +496,9 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         text("SELECT member_id FROM member_block WHERE blocked_member_id = :a"), {"a": msg.author_id})}
     readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": msg.conv})}
     readers -= {msg.author_id} | blocked
+    if msg.source_plugin_id is not None:
+        readers -= set(conn.execute(text("SELECT member_id FROM plugin_mute WHERE plugin_id = :p"),
+                                    {"p": msg.source_plugin_id}).scalars())
     mentioned = readers if "*" in msg.mention_ids else {UUID(x) for x in msg.mention_ids if x != "*"} & readers
     replied = None
     if msg.reply_to_id is not None:
@@ -587,7 +594,7 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
                        c.message_ttl IS NOT NULL OR m.expires_at IS NOT NULL AS ttl
                 FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.id = :m"""),
         {"m": ctx.aggregate_id}).one_or_none()
-    if msg is None or msg.deleted_at is not None:
+    if msg is None or msg.deleted_at is not None or msg.author_id is None:
         return
     names = ctx.conn.execute(
         text("""SELECT m.display_name FROM message_reaction r JOIN member m ON m.id = r.member_id
@@ -1123,6 +1130,26 @@ def plugin_token_expiring(ctx: Ctx) -> Iterable[Notice]:
         yield Notice(m, _L(loc, "notify.plugin_token", "Zugang des Plugins {name} läuft ab", name=name),
                      _L(loc, "notify.plugin_token_body", "Bitte bis {when} in der Verwaltung ein neues Token erzeugen.",
                         when=_when(datetime.fromisoformat(p["expires_at"]), loc)), "/admin/plugins")
+
+
+def plugin_submission(ctx: Ctx) -> Iterable[Notice]:
+    """Einsendung aus einem öffentlichen Formular (plugins/public_form.py): an alle, die sie prüfen. Der Text nennt nur
+    das Plugin, nie den Inhalt: Den schreibt irgendwer aus dem Netz."""
+    p = ctx.payload
+    r = ctx.conn.execute(text("""SELECT p.slug, v.manifest
+                                 FROM plugin p JOIN plugin_version v ON v.id = p.active_version
+                                 WHERE p.id = :p AND p.status = 'enabled'"""), {"p": ctx.aggregate_id}).one_or_none()
+    form = next((f for f in r.manifest.get("public_forms", []) if f["id"] == p["form"]), None) if r else None
+    if form is None:
+        return
+    for m in ctx.conn.execute(text("""SELECT id FROM member
+                                      WHERE status = 'active' AND cf_plugin_member_roles(:p, id) && CAST(:r AS text[])
+                                      ORDER BY id"""), {"p": ctx.aggregate_id, "r": form["review"]}).scalars():
+        loc = _loc(ctx, m)
+        title = (form["title"].get("en") if loc == "en" else None) or form["title"]["de"]
+        yield Notice(m, _L(loc, "notify.plugin_submission", "Neue Einsendung: {form}", form=title),
+                     _L(loc, "notify.plugin_submission_body", "Sie wartet darauf, dass du sie prüfst."),
+                     f"/einsendungen/{r.slug}")
 
 
 def service_events_blocked(ctx: Ctx) -> Iterable[Notice]:

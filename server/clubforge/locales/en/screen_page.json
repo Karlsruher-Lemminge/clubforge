@@ -1,0 +1,41 @@
+{
+  "screen": {
+    "title": "Events",
+    "body": "Nothing is planned for the next few days."
+  },
+  "missing": {
+    "title": "This screen doesn't exist",
+    "body": "The link is no longer valid. You can create a new one under “Screens” in the administration."
+  },
+  "today": "Today",
+  "tomorrow": "Tomorrow",
+  "date": "{weekday}, {day} {month}",
+  "weekday": {
+    "0": "Monday",
+    "1": "Tuesday",
+    "2": "Wednesday",
+    "3": "Thursday",
+    "4": "Friday",
+    "5": "Saturday",
+    "6": "Sunday"
+  },
+  "month": {
+    "1": "January",
+    "2": "February",
+    "3": "March",
+    "4": "April",
+    "5": "May",
+    "6": "June",
+    "7": "July",
+    "8": "August",
+    "9": "September",
+    "10": "October",
+    "11": "November",
+    "12": "December"
+  },
+  "news": "Club news",
+  "cancelled": "Cancelled",
+  "all_day": "all day",
+  "as_of": "As of {time}",
+  "stale": "No connection."
+}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, ownerSql, PERSONAS } from './helpers';
+import { expectLayout, fromHeader, openApp, ownerSql, PERSONAS } from './helpers';
 
 /**
  * Suche verfeinern (Entwurf „Suche verfeinern“): sofort vom Gerät, Älteres vom Server (A1), Vorschläge beim Tippen (B),
@@ -25,7 +25,7 @@ test('Suche: Gerät und Server, Vorschlag „von …“, Zeitraum und Sortierung
   // Treffer mit dem Wort; mit Embedding-Dienst kommen ähnliche Nachrichten nach Bedeutung dazu („ähnlich“)
   const hits = page.getByTestId('search-hit').filter({ hasNot: page.getByTestId('search-similar') });
   try {
-    await page.getByTestId('nav-suche').click();
+    await fromHeader(page, 'nav-suche');
     await page.getByTestId('search-input').fill(word);
     // A1: Die neue Nachricht steht auf dem Gerät, die alte findet nur der Server
     await expect(page.getByTestId('search-local').getByTestId('search-hit').filter({ hasText: 'am Kiosk' })).toBeVisible({ timeout: 30_000 });
@@ -130,4 +130,29 @@ test('Suche am Desktop: Die Auswahl bleibt, wenn der Treffer nachträglich aufs 
     await ctx.close();
     await ownerSql('DELETE FROM message WHERE id = ANY($1)', [ids]);
   }
+});
+
+test('Vor dem Tippen: Schnellzugriff und zuletzt Gesuchtes, nur auf diesem Gerät', async ({ browser }) => {
+  const { ctx, page } = await openApp(browser, 'mia');
+  await fromHeader(page, 'nav-suche');
+  await expect(page.getByTestId('search-start')).toBeVisible();
+  await expect(page.getByTestId('search-recent')).toHaveCount(0);
+  await expect(page.getByTestId('search-filter-range')).toHaveCount(0);
+  for (const what of ['week', 'mentions', 'files']) {
+    await page.getByTestId(`search-browse-${what}`).click();
+    await expect(page.getByTestId('search-browse')).toBeVisible();
+    await expectLayout(page, `Suche: ${what}`);
+    await page.getByTestId('search-browse-close').click();
+  }
+  await page.getByTestId('search-input').fill('schwimmtraining');
+  await expect(page.getByTestId('search-hit').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('search-filter-range')).toBeVisible();
+  await page.getByTestId('search-clear').click();
+  await expect(page.getByTestId('search-recent-term')).toHaveText('schwimmtraining');
+  await page.getByTestId('search-recent-term').click();
+  await expect(page.getByTestId('search-input')).toHaveValue('schwimmtraining');
+  await page.getByTestId('search-clear').click();
+  await page.getByTestId('search-recent-clear').click();
+  await expect(page.getByTestId('search-recent')).toHaveCount(0);
+  await ctx.close();
 });

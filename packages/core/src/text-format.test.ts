@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseMarkdown } from './markdown';
-import { type LineMark, type TextMark, toggleLines, toggleMark } from './text-format';
+import { type LineMark, type TextMark, insertLink, toggleLines, toggleMark } from './text-format';
 
 /** Auswahl als `[…]`, Cursor als `|`. */
 const read = (s: string) => {
@@ -69,5 +69,21 @@ describe('toggleLines', () => {
     expect(lines('- eins|', '> ')).toBe('> eins|');
     expect(lines('3. Januar|')).toBe('- 3. Januar|');
     expect(lines('[eins\n]zwei')).toBe('- [eins\n]zwei');
+  });
+});
+
+describe('lange Texte', () => {
+  it('schaltet eine Überschrift um und ersetzt dabei eine Aufzählung', () => {
+    expect(toggleLines('Treffpunkt', 0, 0, '# ').text).toBe('# Treffpunkt');
+    expect(toggleLines('## Treffpunkt', 0, 0, '# ').text).toBe('Treffpunkt');
+    expect(toggleLines('- Treffpunkt', 0, 0, '# ').text).toBe('# Treffpunkt');
+  });
+  it('macht aus der Auswahl einen Link und stellt den Cursor an die fehlende Stelle', () => {
+    const a = insertLink('Siehe Plan hier', 6, 10);
+    expect(a.text).toBe('Siehe [Plan](https://) hier');
+    expect(a.text.slice(0, a.start)).toBe('Siehe [Plan](https://');
+    const b = insertLink('https://example.org/a', 0, 21);
+    expect(b).toEqual({ text: '[](https://example.org/a)', start: 1, end: 1 });
+    expect(insertLink('', 0, 0)).toEqual({ text: '[](https://)', start: 1, end: 1 });
   });
 });

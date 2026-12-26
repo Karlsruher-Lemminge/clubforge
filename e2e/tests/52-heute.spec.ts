@@ -1,6 +1,6 @@
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 
-import { gotoHome, login, loginMail, openApp, ownerSql, PERSONAS, swapSession, synced } from './helpers';
+import { fromHeader, gotoHome, login, loginMail, openApp, ownerSql, PERSONAS, swapSession, synced } from './helpers';
 
 /**
  * Startseite „Heute“ und Reiter „Verein“: antworten in der Zeile, „Rückgängig“ ohne Spur auf dem Server, dasselbe ohne Netz
@@ -92,12 +92,16 @@ test('Heute: zusagen in der Zeile, „Rückgängig“ hinterlässt nichts auf de
     expect(await status(f)).toEqual([]);
     expect(await commands()).toBe(before);
 
-    // Zusagen: nach der Frist verschwindet die Zeile, der Server hat die Zusage, der Termin ist der nächste Start
+    // Zusagen: nach der Frist verschwindet die Zeile, der Server hat die Zusage, der Termin steht unter „Dabei“
     await page.getByTestId(`answer-${f.occ}-going`).click();
     await expect(page.getByTestId(`answer-${f.occ}-said`)).toHaveText('Du bist dabei');
     await expect(row).toHaveCount(0, { timeout: 20_000 });
     await expect.poll(() => status(f), { timeout: 30_000 }).toEqual(['going']);
-    await expect(page.getByTestId('home-next')).toContainText(f.title);
+    // Je nach Uhrzeit liegt ein Termin des Testvereins mit Mias Zusage noch davor
+    const [next] = await ownerSql<{ title: string }>(
+      `SELECT coalesce(o.title_override, e.title) AS title FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id JOIN event e ON e.id = o.event_id
+       WHERE c.member_id = $1 AND c.status = 'going' AND o.start_at > now() AND o.cancelled_at IS NULL ORDER BY o.start_at LIMIT 1`, [await memberId(PERSONAS.mia)]);
+    await expect(page.getByTestId('home-next')).toContainText(next.title);
     await expect(page.getByTestId(`home-occ-${f.occ}`)).toContainText('Dabei');
   } finally {
     await ctx.close();
@@ -359,7 +363,7 @@ test('Personenwechsel im offenen Tab: Suchtreffer und Suchwort von Mia verschwin
   await ownerSql(`UPDATE rudel SET visibility = 'private' WHERE id = $1`, [f.rudel]);
   const { ctx, page, take } = await miaAnswers(browser, f);
   try {
-    await page.getByTestId('nav-suche').click();
+    await fromHeader(page, 'nav-suche');
     await page.getByTestId('search-input').fill(f.title);
     const hits = page.locator('[data-testid^="search-hit"]').filter({ hasText: f.title });
     await expect(hits.first()).toBeVisible({ timeout: 30_000 });
@@ -390,7 +394,7 @@ test('Personenwechsel im offenen Tab: getippter Text von Mia bleibt nicht im For
   const f = await makeEvent();
   const { ctx, page, take } = await miaAnswers(browser, f);
   try {
-    await page.getByTestId('nav-suche').click();
+    await fromHeader(page, 'nav-suche');
     await page.evaluate(() => { window.history.pushState(null, '', '/termin/neu'); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); });
     await page.getByTestId('ev-title').fill('Text von Mia');
     await take();

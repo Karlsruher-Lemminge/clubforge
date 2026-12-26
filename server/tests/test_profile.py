@@ -4,13 +4,14 @@ Eigene Testmitglieder A (Eigentümerin der Felder), B (gemeinsames privates Rude
 die Datenbank ist geteilt, deshalb räumt das Modul alles wieder auf.
 """
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from uuid import UUID
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from clubforge.ids import uuid7
 
@@ -52,23 +53,32 @@ def world(owner):
                               ON CONFLICT DO NOTHING"""),
                       {"id": uuid7(), "r": rid, "m": TEST_MEMBERS[who]})
     yield
-    ids = list(TEST_MEMBERS.values())
-    with owner.begin() as c:
-        p = {"ids": ids, "rudel": list(RUDEL.values())}
-        for sql in (
-            "DELETE FROM member_profile_field WHERE member_id = ANY(:ids)",
-            "DELETE FROM consent_log WHERE member_id = ANY(:ids)",
-            "DELETE FROM rules_acceptance WHERE member_id = ANY(:ids)",
-            "DELETE FROM rudel_membership WHERE member_id = ANY(:ids)",
-            "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:ids) OR rudel_id = ANY(:rudel)",
-            "DELETE FROM sync_member_public WHERE id = ANY(:ids)",
-            "DELETE FROM session WHERE member_id = ANY(:ids)",
-            "DELETE FROM command_log WHERE member_id = ANY(:ids)",
-            "DELETE FROM domain_event WHERE actor_id = ANY(:ids)",
-            "DELETE FROM rudel WHERE id = ANY(:rudel)",
-            "DELETE FROM member WHERE id = ANY(:ids)",
-        ):
-            c.execute(text(sql), p)
+    p = {"ids": list(TEST_MEMBERS.values()), "rudel": list(RUDEL.values())}
+    cleanup = (
+        "DELETE FROM member_profile_field WHERE member_id = ANY(:ids)",
+        "DELETE FROM consent_log WHERE member_id = ANY(:ids)",
+        "DELETE FROM rules_acceptance WHERE member_id = ANY(:ids)",
+        "DELETE FROM rudel_membership WHERE member_id = ANY(:ids)",
+        "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:ids) OR rudel_id = ANY(:rudel)",
+        "DELETE FROM sync_member_public WHERE id = ANY(:ids)",
+        "DELETE FROM session WHERE member_id = ANY(:ids)",
+        "DELETE FROM notification_delivery WHERE member_id = ANY(:ids)",
+        "DELETE FROM notification WHERE member_id = ANY(:ids)",
+        "DELETE FROM command_log WHERE member_id = ANY(:ids)",
+        "DELETE FROM domain_event WHERE actor_id = ANY(:ids)",
+        "DELETE FROM rudel WHERE id = ANY(:rudel)",
+        "DELETE FROM member WHERE id = ANY(:ids)",
+    )
+    for left in reversed(range(20)):
+        try:
+            with owner.begin() as c:
+                for sql in cleanup:
+                    c.execute(text(sql), p)
+            break
+        except IntegrityError:  # der Worker hat währenddessen noch eine Benachrichtigung geschrieben
+            if not left:
+                raise
+            time.sleep(0.5)
 
 
 @pytest.fixture(autouse=True)
@@ -454,3 +464,76 @@ def test_consent_log_rest_for_self_and_club_admins(client, owner):
         assert [(x["field"], x["old"], x["new"]) for x in e] == [("phone", "nobody", "members")]
         assert e[0]["at"].endswith("Z")
     assert get("b").status_code == 403
+
+
+# ---------------------------------------------------------------- Eigene Felder des Vereins (Migration 0080)
+
+OWN = [{"id": "abzeichen", "label": "Schwimmabzeichen", "kind": "select", "options": ["Bronze", "Silber"]},
+       {"id": "lizenz", "label": "Lizenz gültig bis", "kind": "date"},
+       {"id": "motto", "label": "Motto", "kind": "text"}]
+
+
+@pytest.fixture
+def own_fields(client, owner):
+    def put(items):
+        ok(cmd(client, ADA, "config.set", {"key": "profile_fields", "value": {"items": items}}))
+    put(OWN)
+    yield put
+    ok(cmd(client, ADA, "config.unset", {"key": "profile_fields"}))
+
+
+def test_own_fields_follow_visibility(client, owner, own_fields):
+    ok(set_field(client, "a", "own.abzeichen", "Silber", "members"))
+    ok(set_field(client, "a", "own.lizenz", "2027-06-30", "my_rudel"))
+    ok(set_field(client, "a", "own.motto", " Dranbleiben ", "nobody"))
+    assert public(owner, "a").fields == {"own.abzeichen": "Silber"}
+    rows = rudel_rows(owner, "a")
+    assert set(rows) == {RUDEL["r1"]} and rows[RUDEL["r1"]] == {"own.lizenz": "2027-06-30"}
+    ok(cmd(client, "a", "profile.clear_field", {"field": "own.abzeichen"}))
+    assert public(owner, "a").fields == {}
+
+
+@pytest.mark.parametrize("field, value, code", [
+    ("own.abzeichen", "Gold", "field_invalid"), ("own.abzeichen", ["Silber"], "field_invalid"),
+    ("own.lizenz", "30.06.2027", "field_invalid"), ("own.lizenz", "2027-02-30", "field_invalid"),
+    ("own.motto", "x" * 201, "field_invalid"), ("own.motto", "a\x00b", "invalid_command"),
+    ("own.fremd", "x", "field_disabled"), ("own.A/b", "x", None)])
+def test_own_fields_are_checked(client, own_fields, field, value, code):
+    r = set_field(client, "a", field, value)
+    assert r.status_code == 422 and (code is None or r.json()["code"] == code), r.text
+
+
+def test_removed_definition_deletes_the_values(client, owner, own_fields):
+    from clubforge import lifecycle
+    for f, v in (("own.abzeichen", "Silber"), ("own.motto", "Los"), ("about", "Bleibt")):
+        ok(set_field(client, "a", f, v, "members"))
+    own_fields(OWN[:2])
+    ok(set_field(client, "a", "own.motto", visibility="nobody"))  # die Person kommt weiter an ihre Angabe
+    with owner.begin() as c:
+        lifecycle.retention(c)
+    assert public(owner, "a").fields == {"own.abzeichen": "Silber", "about": "Bleibt"}
+
+
+@pytest.mark.parametrize("items", [
+    [{"id": "a", "label": "A", "kind": "select"}], [{"id": "a", "label": "A", "kind": "text", "options": ["x"]}],
+    [{"id": "a", "label": "A", "kind": "select", "options": ["x", "x"]}],
+    [{"id": "a", "label": "A", "kind": "text"}] * 2, [{"id": "a.b", "label": "A", "kind": "text"}]])
+def test_own_field_definitions_are_checked(client, items):
+    r = cmd(client, ADA, "config.set", {"key": "profile_fields", "value": {"items": items}})
+    assert r.status_code == 422 and r.json()["code"] == "invalid_config", r.text
+
+
+def test_reported_profile_includes_own_text(client, owner, own_fields):
+    """Freier Text ist meldbar und geht mit dem Entfernen; Auswahl und Datum bleiben"""
+    for f, v in (("own.abzeichen", "Silber"), ("own.motto", "Etwas Gemeines"), ("about", "Hallo")):
+        ok(set_field(client, "a", f, v, "members"))
+    target = {"target_type": "member_profile", "target_id": str(TEST_MEMBERS["a"]), "reason": "insult"}
+    rid = UUID(ok(cmd(client, "b", "report.create", target))["id"])
+    try:
+        assert one(owner, "SELECT snapshot FROM report WHERE id = :i", i=rid).snapshot["about"] == \
+            "Hallo\nMotto: Etwas Gemeines"
+        ok(cmd(client, ADA, "report.decide", {"report_id": str(rid), "remove": {"reason": "Test"}}))
+        assert public(owner, "a").fields == {"own.abzeichen": "Silber"}
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM report WHERE id = :i"), {"i": rid})

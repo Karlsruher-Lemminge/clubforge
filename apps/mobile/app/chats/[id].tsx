@@ -34,7 +34,7 @@ import { Chat, conversationTitle, DateSquare } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus, Timer, X } from '../../src/ui/icons';
 import { BlockDialog } from '../../src/ui/block';
-import { Avatar, Body, Button, HeaderExtras, IconButton, KEYBOARD_SCROLL, Muted, Row, Segmented, Text, TextField, TextInput } from '../../src/ui/kit';
+import { Avatar, Body, Button, HeaderSync, IconButton, KEYBOARD_SCROLL, Muted, Row, Segmented, Text, TextField, TextInput } from '../../src/ui/kit';
 import { CHAT_OPENED, useStored } from '../../src/ui/remember';
 import { focusRing, FONT, headerBg, PatchTheme, RADIUS, useCalmPatch, useChoiceLook, useTheme } from '../../src/ui/theme';
 
@@ -74,7 +74,7 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
   const g = useTerms();
   const terms = useAllTerms();
   const me = useMe();
-  const extras = useContext(HeaderExtras);
+  const sync = useContext(HeaderSync);
   const { conversation: c } = useConversation(id);
   const { rudel } = useRudel(c?.rudel_id ?? '');
   const [menu, setMenu] = useState(false);
@@ -115,8 +115,8 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
                 : '';
   const meta = [kindText, c?.locked ? tr('chat.meta.locked') : '', c?.admins_only_post ? tr('chat.meta.adminsOnly') : ''].filter(Boolean).join(', ');
 
-  // Ansicht „Minimalistisch“: Kopf auf dem Papier (wie NavyHeader, `useCalmPatch`)
-  const paper = useCalmPatch();
+  // Kopf auf dem Seitenhintergrund wie jede Unterseite (NavyHeader, `useCalmPatch`)
+  const paper = useCalmPatch(undefined, true);
   const h = paper ? ({ ...t, ...paper } as typeof t) : t;
   // Quadrat links im Kopf wie in der Chat-Liste: Gruppe in ihrer Farbe, Termin als Datum, Personen mit Bild
   let mark: ReactNode = null;
@@ -172,24 +172,12 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
     <View testID="conversation-page" style={{ flex: 1, backgroundColor: t.bg }}>
       <PatchTheme patch={paper}>
       <View style={{ backgroundColor: headerBg(h), borderBottomWidth: 1, borderBottomColor: t.divider }}>
-        {/* Am Handy bringt der Rahmen Sync-Status, Suche und Glocke mit: dann Knöpfe oben, Titel darunter */}
-        {extras ? (
-          <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 4, paddingBottom: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 4 }}>
-              {backButton}
-              <View style={{ flex: 1 }} />
-              {menuButton}
-              {extras}
-            </View>
-            <View style={{ paddingHorizontal: 12 }}>{identity}</View>
-          </View>
-        ) : (
-          <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 8, paddingVertical: 8 }}>
-            {backButton}
-            {identity}
-            {menuButton}
-          </View>
-        )}
+        <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 8, paddingVertical: 8 }}>
+          {backButton}
+          {identity}
+          {menuButton}
+          {sync}
+        </View>
       </View>
       </PatchTheme>
       {menu && c ? <Details c={c} people={people} group={group} other={other} folds={folds} setFolds={setFolds} onClose={() => setMenu(false)} onLeave={back} /> : null}

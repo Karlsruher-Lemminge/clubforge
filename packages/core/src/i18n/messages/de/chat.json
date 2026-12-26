@@ -188,6 +188,8 @@
     "overLimit": "Die Nachricht ist zu lang zum Senden (höchstens {max} Zeichen)."
   },
   "format": {
+    "heading": "Überschrift",
+    "link": "Link",
     "open": "Text formatieren",
     "bold": "Fett",
     "italic": "Kursiv",
@@ -217,7 +219,8 @@
     "pollActions": "Aktionen zur Umfrage",
     "reportOf": "Nachricht von {name}",
     "unknown": "unbekannt",
-    "mentionsYou": "{name}, erwähnt dich"
+    "mentionsYou": "{name}, erwähnt dich",
+    "plugin": "Plugin"
   },
   "system": {
     "someone": "Jemand",

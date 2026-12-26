@@ -15,7 +15,8 @@ Ein **Dienst** ist ein Programm auf deinem Server, das zu einem Plugin gehört. 
 | Seite des Plugins spricht mit dem Dienst | nein | ja |
 
 clubforge ruft Dienste nur über `https` auf Port 443 und nur unter öffentlichen Adressen auf. `localhost` und Adressen im Heimnetz gehen nicht, auch
-nicht zum Testen.
+nicht zum Testen. Einzige Ausnahme: Betreibt ihr den Server von clubforge selbst, kann der Dienst als
+[Container daneben](../betrieb.md#dienst-neben-clubforge) laufen, ohne eigene Adresse und Zertifikat.
 
 ## 1. Vorlage kopieren
 

@@ -87,6 +87,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 |---|---|---|
 | Zugang nach Austritt (Sitzungen, Push, Kalender-Abo) | sofort | Abgleich der Mitgliederquelle (`member_sync.deactivate_access`) |
 | Mitteilungen, Keys und verbundene Assistenten nach „Alle Sitzungen beenden“ (verlorenes Gerät) | sofort; selbst verknüpfte Anmeldewege nur, wenn in der Rückfrage gewählt; der Kalender-Link bleibt gültig | `club_admin.member_end_sessions`, `cf_end_push`, `cf_oauth_end`, `auth_providers.unlink_own` |
+| Eigene Profilfelder des Vereins (`member_profile_field`, `own.<id>`: was die Person selbst einträgt, mit eigener Freigabe) | bis die Person sie löscht; streicht der Verein das Feld, binnen einer Stunde | `lifecycle.retention` |
 | Ehemalige Mitglieder | **anonymisiert 30 Tage nach dem Austritt**: Name „Ehemaliges Mitglied“, Profilfelder, Adressen, Einstellungen, Gruppen, künftige Zusagen und Mitfahrten (mit Benachrichtigung), Geräte, Zitadel-Konto, Profilbild, Erweiterungsdaten von Integrationen, Sanktionen, angenommene Verhaltensregeln und das Protokoll ihrer Commands; Kommentare an früheren Zusagen, Namen und Notizen ihrer Gäste, Treffpunkt und Notiz ihrer Fahrten, Notiz der Löschanfrage; der Name in Glocke, Zustellaufträgen und Zusammenfassungen anderer wird zu „Ehemaliges Mitglied“; eigene Meldungen bleiben ohne Kommentar, Meldungen gegen die Person mit Beleg bis zu ihrer Frist; Nachrichten bleiben ohne Namen, auf Wunsch (Art. 17) ohne Inhalt, ohne Anhänge und ohne eigene Umfragen | `lifecycle.anonymize_due` |
 | Wiedereintritt | innerhalb der 30 Tage: Konto wird reaktiviert, nichts geht verloren | Abgleich bzw. Status `active` |
 | Selbst gelöschte App-Konten (Person bleibt im Verein) | Sitzungen und Push sofort, Kalender-Abo sofort gesperrt, künftige Zusagen und Fahrten binnen Sekunden; 30 Tage wiederherstellbar, dann anonymisiert wie ehemalige Mitglieder, Nachrichten-Inhalte je nach Wahl (vorausgewählt: löschen) | `app_account.py`, `lifecycle.cancel_deleted`, `lifecycle.anonymize_due` |
@@ -97,8 +98,12 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Erweiterungsdaten von Integrationen | weich gelöscht: sofort weg von den Geräten, endgültig 30 Tage danach | `integrations.housekeeping` (Worker, stündlich) |
 | Kennungen der Plugins (`plugin_subject`: Person, zufällige Kennung je Plugin; über die Seiten des Plugins nur für Personen mit gültiger Zustimmung) | bis das Plugin entfernt wird; nach der Anonymisierung, sobald der Dienst davon weiß, spätestens nach rund 7 Tagen vergeblicher Versuche | `lifecycle.retention` |
 | Datensätze der Plugins (`plugin_record`, `extension_record`): was eine Person eingetragen hat oder was an ihr hängt | sofort mit der Anonymisierung (in `extension_record` der Inhalt sofort, die leere Zeile nach 30 Tagen); sonst bis das Plugin, der Besitzer (Termin, Gruppe) oder der Datensatz gelöscht wird. Beides steht im Export | `lifecycle.anonymize_member`, Trigger, `integrations.housekeeping` |
+| Dateien an Datensätzen der Plugins (`plugin_record_file`, Inhalt im Object Storage; nur wer den Datensatz liest, liest auch sie) | mit dem Datensatz oder wenn er sie nicht mehr nennt; hochgeladen, aber nie gespeichert: 24 Stunden. An Einträgen anderer bleiben sie nach der Anonymisierung, wie Text dort auch | Trigger `cf_trg_plugin_record_file_gone` setzt `file.purge_after`, `files.purge_files` löscht |
+| Einsendungen aus öffentlichen Formularen (`plugin_submission`: was jemand ohne Konto geschrieben hat; lesen kann es nur, wer prüft) | mit dem Übernehmen oder Ablehnen, sonst nach der Frist des Formulars, höchstens 90 Tage. Das Übernommene ist ein Datensatz des Plugins | `plugins/public_form.py`, `plugins/jobs.py` |
+| Bildschirme im Vereinsheim (`screen`: Name, Auswahl, Prüfsumme des Links, letzter Abruf; keine Personen) | bis ein Vereins-Admin sie entfernt | – |
 | Zustimmungen zu Plugins (Person, Recht, Zeitpunkt) | bis zum Widerruf unter Ich › Plugins, bis das Plugin entfernt wird, längstens bis zur Anonymisierung; im Hintergrund wirken sie höchstens ein Jahr | `plugins/consent.py`, `lifecycle.OWN_ROWS` |
 | Benachrichtigungen der Plugins (`plugin_notice`, `plugin_notice_to`: welches Plugin wann wen benachrichtigt hat und wer die Seite dabei benutzte, ohne Text), nur um Grenzen zu zählen; Plugins sehen es nicht | 2 Tage | `lifecycle.retention` |
+| Nachrichten von Plugins in Gruppenkanälen (`message.source_name`, ohne Person); was Mitglieder einem Plugin mit `@Name` schreiben, holt dessen Dienst ab und speichert es selbst | wie jede Nachricht im Kanal; sie bleiben, wenn das Plugin entfernt wird | `plugins/chat.py` |
 | Stummgeschaltete Plugins (`plugin_mute`) | bis die Person es ändert oder das Plugin entfernt wird, längstens bis zur Anonymisierung. Steht im Export | `lifecycle.OWN_ROWS` |
 | Freigaben auf den Namen einer Person (`access_grant`: wer ein Plugin, persönliche Keys oder MCP nutzen darf) | bis ein Vereins-Admin sie ändert oder das Plugin entfernt wird, längstens bis zur Anonymisierung. Steht im Export | `access.py`, `lifecycle.OWN_ROWS` |
 | Persönliche Keys für Programme (`personal_key`: Name, Rechte, Hash, letzte Nutzung, Zahl der Anfragen; gelesene Inhalte stehen nirgends) | gültig 30, 90 oder 365 Tage, längstens bis zum Widerruf, zur App-Sperre, zum Austritt oder zum Löschen des App-Kontos; gelöscht 90 Tage danach, bei der Anonymisierung sofort. Steht im Export, ohne den Hash | `personal/keys.py`, `lifecycle.retention`, `lifecycle.OWN_ROWS` |
@@ -117,6 +122,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Zusagen | 24 Monate nach dem Termin aggregiert: Zählungen bleiben, Personenbezug entfällt; danach nimmt der Server keine Zusagen mehr an (`retention_expired`) | `lifecycle.retention`, `commitment.set` |
 | Anwesenheit (`attendance`, nur mit eingeschaltetem Modul: Person, da oder nicht da, wer es wann eingetragen hat) | 24 Monate nach dem Termin gelöscht, bei der Anonymisierung und beim Löschen des ganzen Events sofort; es bleibt eine Zahl je Termin (`attendance_total`), nur für Verantwortliche und Vereins-Admins (nach dem Löschen des Events für niemanden) und nie auf Geräten | `lifecycle.retention`, `lifecycle.anonymize_due`, Trigger `event_attendance` |
 | Zurückgenommene Anwesenheit (`attendance_withdrawn`: Termin, Person, Zeitpunkt; nur auf dem Server) | 21 Tage nach dem Ende des Termins, bei der Anonymisierung sofort | `lifecycle.retention`, `lifecycle.anonymize_due` |
+| Teilnahme an geheimen Wahlen (`poll_ballot`: Person und Umfrage, ohne Zeitpunkt und ohne Wahl; `poll_tally`: Summen je Option) | mit der Nachricht der Umfrage; die Teilnahme auch bei der Anonymisierung, die Summe bleibt. Die Teilnahme steht im Export | `lifecycle.OWN_ROWS` |
 | Gästenamen | 3 Monate nach dem Termin | `worker.refresh_windows` |
 | Gelöschte Nachrichten (vorgehaltener Text) | 30 Tage | `worker.refresh_windows` |
 | Frühere Fassungen bearbeiteter Nachrichten (`message_edit`, nur für Prüfende einer Meldung lesbar) | mit der Nachricht; gelöschte und entfernte Nachrichten 30 Tage; bei der Anonymisierung mit dem Wunsch „ohne Inhalt“ sofort | Fremdschlüssel, `worker.refresh_windows`, `lifecycle.anonymize_due` |
@@ -138,6 +144,7 @@ Die Fristen aus der Spezifikation (§ 10.4) und wo sie umgesetzt sind. Die Jobs 
 | Dateien gelöschter Anhänge (Object Storage) | Anhang sofort weg von den Geräten; die Datei bei gelöschten Nachrichten und von der Moderation entfernten Neuigkeiten 30 Tage danach, sonst (Besitzer gelöscht, Anhang entfernt, Anonymisierung) sofort | Trigger bzw. `cf_drop_attachments` setzen `file.purge_after`, `files.purge_files` (Worker, jede Minute) |
 | Nie angehängte Uploads | 7 Tage | `files.purge_files` |
 | Protokoll der App (nur auf dem Gerät: feste Ereigniscodes, keine Namen, Inhalte, Adressen) | Arbeitsspeicher, die letzten 200 Einträge; ein Absturz-Eintrag höchstens 24 Stunden; das ausführliche Protokoll nur nach Einschalten und höchstens 7 Tage; gelöscht beim Abmelden, bei beendeter Sitzung und beim Wechsel von Person oder Verein | `packages/core/src/diag-log.ts` |
+| Zuletzt gesuchte Wörter (nur auf dem Gerät, gehen nie an den Server) | die letzten 6; jederzeit löschbar, sonst beim Abmelden | lokale Tabelle `recent_search` |
 | Linkvorschau (`message.link_preview`, Bild im Object Storage) | mit der Nachricht: gelöscht, abgelaufen, von der Moderation entfernt, Link entfernt oder Vorschau entfernt, jeweils sofort; das Bild innerhalb einer Minute | Trigger (Migration 0048), `files.purge_files` |
 | Server-Logs | 14 Tage (Container-Logs rotieren nach 10 MB × 5 Dateien) | Docker |
 | Backups | 30 Tage rollierend | [Backups](backups.md) |
@@ -196,6 +203,49 @@ welchen Ort ansieht. Erst „Route planen“ übergibt die Koordinaten des Ziels
 Ohne Object Storage gibt es keine Anhänge, dann entfällt dieser Abschnitt. Die Speicherdauer richtet sich nach dem Beitrag, an dem
 ein Anhang hängt; gelöschte Anhänge bleiben bei aktivierter Versionierung am Bucket bis zum Ablauf der Lebenszyklus-Regel erhalten
 (in die Datenschutzerklärung aufnehmen).
+
+## Videotreffen
+
+Der Link zu einem Videotreffen ist der Zugang dazu: Wer ihn hat, kann meist teilnehmen, je nach Einstellung des Dienstes auch ohne Konto.
+
+| Wo | Was dort steht |
+| --- | --- |
+| Termin in der App, eigenes Kalender-Abo, eigener API-Key | Link, Telefonnummer, Meeting-ID und PIN, für alle, die den Termin sehen |
+| Mitteilungen auf dem Sperrbildschirm und per Mail | nur der Name des Dienstes |
+| Bildschirm im Vereinsheim | nur der Name des Dienstes |
+| Google-Kalender des Vereins | „Videotreffen, Link in der App“; den Link nur, wenn ihr das einschaltet |
+
+Die App bettet kein Video ein. Erst „Teilnehmen“ öffnet ihn; ab dann gelten seine Regeln. Wer teilgenommen hat,
+erfährt clubforge nicht.
+
+Mit [verbundenem Google-Konto](videotreffen.md) legt der Server Treffen bei Google an. Dabei geht nichts über den Termin oder die Person an
+Google. Wer wann eines angelegt hat, merkt sich der Server zwei Tage lang, für das Tageslimit.
+
+## Statistik in Plugins
+
+Nur mit den Rechten `stats:…`, die ein Vereins-Admin dem Plugin erteilt, und nur für Personen mit einer der Rollen, die das Plugin dafür nennt.
+
+- **Zusammengefasst** (`stats:read`): Zahlen je Terminserie und abgeschlossenem Monat. Werte aus weniger als fünf Personen fehlen, auch in Quartalen, Jahren
+  und Summen. Keine Namen.
+- **Einzelne Antworten ohne Namen** (`stats:pseudonymous`): Termin, Uhrzeit und eine Kennung statt des Namens. Das sind weiter personenbezogene Daten, denn wer
+  den Verein kennt, erkennt manche Person. Erteilt das Recht nur, wenn die Zahlen nicht reichen.
+
+Termine privater Gruppen kommen in beiden nicht vor. Gespeichert wird dafür nichts zusätzlich.
+
+## Geheime Wahl
+
+Bei einer anonymen Umfrage sehen andere nur Zahlen, in der Datenbank steht die Stimme aber mit der Person. Bei einer **geheimen
+Wahl** (Umfrage › Einstellungen) gibt es diese Zeile nicht: Der Server merkt sich getrennt, wer abgestimmt hat und wie viele
+Stimmen jede Option hat. Eine Stimme lässt sich deshalb nicht ändern, zurückziehen oder nachträglich zuordnen.
+
+- Zahlen gibt es erst nach dem Ende und nur ab drei Stimmen. Bis dahin sieht niemand etwas, auch nicht die Beteiligung.
+- Beendet ist beendet: Wieder öffnen und neue Optionen gibt es nicht.
+- Abstimmen braucht eine Verbindung und die App ab 0.8.7. Ältere Apps zeigen die Umfrage und bitten um das Update.
+
+**Was sie nicht leistet:** Wer den Server betreibt und während der Wahl die Datenbank, ihre Sicherungen oder den Datenverkehr
+beobachtet, kann Stimmen zuordnen, etwa wenn sich eine Summe genau dann ändert, wenn eine Person abstimmt. Bei einem
+einstimmigen Ergebnis weiß jede Person, wie die anderen gestimmt haben. Und wer dabei zusieht, sieht den Bildschirm. Ob
+eure Satzung für Wahlen und Beschlüsse eine elektronische Abstimmung zulässt, müsst ihr selbst prüfen.
 
 ## Linkvorschau im Chat
 

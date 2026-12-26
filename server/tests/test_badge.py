@@ -67,9 +67,9 @@ def participant(conn, cid, me, read=None, muted=False, archived=False):
 
 def message(conn, cid, author, at, deleted=None, expires=None):
     mid = uuid7()
-    conn.execute(text("""INSERT INTO message (id, conversation_id, author_id, body, created_at)
-                         VALUES (:i, :c, :a, 'x', :t)"""),
-                 {"i": mid, "c": cid, "a": author, "t": at})
+    conn.execute(text("""INSERT INTO message (id, conversation_id, author_id, source_name, body, created_at)
+                         VALUES (:i, :c, :a, :n, 'x', :t)"""),
+                 {"i": mid, "c": cid, "a": author, "n": None if author else "Plugin", "t": at})
     # `expires_at` setzt sonst der Trigger aus der Frist der Unterhaltung
     conn.execute(text("UPDATE message SET deleted_at = :d, expires_at = :e WHERE id = :i"),
                  {"d": deleted, "e": expires, "i": mid})
@@ -99,7 +99,7 @@ def test_shared_cases(conn, case):
         cid = conversation(conn, c.get("kind", "dm"), me, other)
         ids.append(cid)
         for m in c["messages"]:
-            message(conn, cid, me if m.get("mine") else other, at(m["at"]),
+            message(conn, cid, me if m.get("mine") else None if m.get("plugin") else other, at(m["at"]),
                     deleted=now if m.get("deleted") else None, expires=at(m.get("expires")))
         participant(conn, cid, me, at(c.get("read")), c.get("muted", False), c.get("archived", False))
     for n in case["bell"]:

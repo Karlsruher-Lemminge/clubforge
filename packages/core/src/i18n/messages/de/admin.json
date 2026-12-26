@@ -107,7 +107,11 @@
       "other": "{count} offene Konflikte"
     },
     "auth": "Anmeldung",
-    "authSub": "Link per Mail, Google, Microsoft und andere Anmeldedienste"
+    "authSub": "Link per Mail, Google, Microsoft und andere Anmeldedienste",
+    "screens": "Bildschirme",
+    "screensSub": "{events} im Vereinsheim anzeigen, ohne Konto",
+    "meet": "Videotreffen",
+    "meetSub": "Google Meet direkt am {event} erstellen"
   },
   "modules": {
     "stateOn": "An",
@@ -287,7 +291,22 @@
     "sportN": "Sportart {n}",
     "new": "Neue Sportart",
     "placeholder": "z. B. Rudern",
-    "keepSport": "Gespeicherte Angaben der {members} bleiben erhalten, wenn du eine Sportart umbenennst."
+    "keepSport": "Gespeicherte Angaben der {members} bleiben erhalten, wenn du eine Sportart umbenennst.",
+    "own": "Eigene Felder",
+    "ownNew": "Neues Feld",
+    "ownPlaceholder": "z. B. Schwimmabzeichen",
+    "ownN": "Feld {n}",
+    "ownKind": "Art",
+    "ownKinds": {
+      "text": "Text",
+      "select": "Auswahl",
+      "date": "Datum"
+    },
+    "ownOptions": "Möglichkeiten, mit Komma getrennt",
+    "ownOptionsPlaceholder": "z. B. Bronze, Silber, Gold",
+    "ownHint": "Jede Person trägt die Angabe selbst ein und entscheidet, wer sie sieht. Geprüft wird sie nicht.",
+    "ownRemove": "Entfernst du ein Feld und speicherst, löscht clubforge alle Angaben dazu innerhalb einer Stunde.",
+    "ownNeedsOptions": "Eine Auswahl braucht mindestens eine Möglichkeit, jede nur einmal."
   },
   "profileField": {
     "phone": "Telefon",
@@ -534,7 +553,8 @@
       "y1": "1 Jahr",
       "all": "Alles"
     },
-    "allAreas": "Alle Bereiche",
+    "spanLabel": "Zeitraum",
+    "byIn": "{name}, {area}",
     "areaLabel": "Bereich",
     "areaAll": "alle",
     "more": "Weitere laden",
@@ -564,12 +584,15 @@
       "auth_provider": "Anmeldewege",
       "member_identity": "Verknüpfte Konten",
       "plugin": "Plugins",
+      "plugin_submission": "Einsendungen",
       "app_account": "App-Konten",
       "access": "Freigaben",
       "personal": "Programme",
       "personal_key": "Keys für Programme",
       "assistant": "Assistenten",
-      "app": "Apps"
+      "app": "Apps",
+      "screen": "Bildschirme",
+      "meet": "Videotreffen"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -659,6 +682,8 @@
       "plugin_upload": "Plugin hochgeladen",
       "plugin_approve": "Plugin freigegeben",
       "plugin_reject": "Plugin-Fassung nicht übernommen",
+      "plugin_submission_accept": "Einsendung übernommen",
+      "plugin_submission_reject": "Einsendung abgelehnt",
       "plugin_activate": "Plugin-Fassung aktiviert",
       "plugin_update": "Plugin geändert",
       "plugin_public": "Plugin öffentlich oder nicht öffentlich geschaltet",
@@ -691,7 +716,13 @@
       "app_api_allow": "Eine App darf im Namen der Person handeln",
       "app_api_end": "Zugriff einer App beendet",
       "app_api_reuse": "Token einer App doppelt benutzt, Zugriff beendet",
-      "app_code_reuse": "Anmeldecode einer App doppelt benutzt"
+      "app_code_reuse": "Anmeldecode einer App doppelt benutzt",
+      "screen_create": "Bildschirm angelegt",
+      "screen_update": "Bildschirm geändert",
+      "screen_link": "Neuer Link für Bildschirm",
+      "screen_delete": "Bildschirm entfernt",
+      "meet_connect": "Google-Konto für Videotreffen verbunden",
+      "meet_disconnect": "Google-Konto für Videotreffen getrennt"
     },
     "field": {
       "name": "Name",
@@ -986,7 +1017,10 @@
     "statMapped": "{events} in Google",
     "statQueue": "Warten auf Übertragung",
     "serviceAccount": "Service Account:",
-    "today": "heute {time}"
+    "today": "heute {time}",
+    "meetingLinks": "Links zu Videotreffen übertragen",
+    "meetingLinksHelp": "Aus: Im Kalender steht nur „Videotreffen, Link in der App“. An: Wer den Kalender lesen darf, kann auch teilnehmen.",
+    "meetingLinksSaved": "Gespeichert. Der Kalender wird neu abgeglichen."
   },
   "integrations": {
     "eventsBlocked": "Dieses Programm darf vorerst keine Termine ändern: In einer Stunde kamen zu viele Absagen, Verschiebungen oder Löschungen. Prüfe erst, was es geändert hat.",
@@ -1368,8 +1402,14 @@
     "dataHelp": "Du bekommst nur Einträge, die du auch in der App lesen darfst. Bewahre die Dateien sorgfältig auf, sie können persönliche Angaben enthalten.",
     "dataRemoveHelp": "Beim Entfernen gehen alle Daten verloren. Sichere vorher unter „Daten“, was ihr noch braucht.",
     "dataImport": "Einlesen",
-    "dataSaved": {"one": "{count} Eintrag gesichert", "other": "{count} Einträge gesichert"},
-    "dataHidden": {"one": "{count} Eintrag fehlt, weil du ihn nicht lesen darfst.", "other": "{count} Einträge fehlen, weil du sie nicht lesen darfst."},
+    "dataSaved": {
+      "one": "{count} Eintrag gesichert",
+      "other": "{count} Einträge gesichert"
+    },
+    "dataHidden": {
+      "one": "{count} Eintrag fehlt, weil du ihn nicht lesen darfst.",
+      "other": "{count} Einträge fehlen, weil du sie nicht lesen darfst."
+    },
     "dataPreview": "Neu: {created}, geändert: {updated}, unverändert: {unchanged}. Neue Einträge stehen unter deinem Namen.",
     "dataConfirm": "Jetzt einlesen",
     "dataImported": "Eingelesen. Neu: {created}, geändert: {updated}",
@@ -1382,6 +1422,8 @@
     "settingPage": "Auch für alle sichtbar, die das Plugin öffnen.",
     "settingNone": "Keine Angabe",
     "service": "Dienst",
+    "containerMissing": "Der Dienst ist auf dem Server noch nicht eingerichtet. Das macht, wer den Server betreibt, mit diesem Befehl; Token und Geheimnis fragt er ab.",
+    "containerReady": "Läuft als eigener Dienst neben clubforge auf diesem Server.",
     "tokenTitle": "Neues Token des Dienstes",
     "secretTitle": "Neues Geheimnis für Webhooks",
     "secretBody": "{title}: nur jetzt sichtbar. Trage es beim Dienst ein.",
@@ -1485,7 +1527,19 @@
     "entries": "Einträge in der App zeigen",
     "entriesHelp": "Menüeinträge und feste Karten dieses Plugins. Ausgeblendet bleiben seine Seiten über ihre Adresse erreichbar.",
     "publicNoPage": "Dieses Plugin hat keine eigene Seite. „Öffentlich“ bewirkt deshalb in clubforge nichts.",
-    "publicLink": "Link zum Weitergeben: {url}"
+    "publicLink": "Link zum Weitergeben: {url}",
+    "forms": "Formulare für Leute ohne Konto",
+    "formsHelp": "Jede Person mit dem Link kann sie ausfüllen. Einsendungen warten, bis jemand aus dem Verein sie prüft.",
+    "formOpen": "„{title}“ ist offen",
+    "formConfirm": "Jede Person mit dem Link kann dieses Formular ausfüllen. Öffnen?",
+    "formConfirmYes": "Formular öffnen",
+    "formLink": "Link zum Weitergeben: {url}",
+    "formNobody": "Niemand prüft die Einsendungen. Vergib zuerst eine der Rollen: {roles}.",
+    "formKeep": {
+      "one": "Ungeprüftes wird nach einem Tag gelöscht.",
+      "other": "Ungeprüftes wird nach {count} Tagen gelöscht."
+    },
+    "formBound": "Solange das Plugin auf {other} beschränkt ist, lässt sich kein Formular öffnen."
   },
   "access": {
     "target": {
@@ -1502,5 +1556,61 @@
     "people": "Person suchen",
     "groupsHidden": "Weitere ausgewählte sind inzwischen privat oder archiviert: {count}. Sie zählen nicht mehr.",
     "summary": "Nutzen dürfen es: {names}"
+  },
+  "screens": {
+    "intro": "Ein Bildschirm zeigt kommende {events} auf einem Fernseher oder Tablet, zum Beispiel im Vereinsheim. Du öffnest dort nur den Link, eine Anmeldung braucht es nicht.",
+    "who": "Jede Person mit dem Link sieht {events} des ganzen Vereins mit Titel, Zeit und Ort. Namen, Zusagen und Beschreibungen stehen nie dort.",
+    "none": "Noch kein Bildschirm.",
+    "new": "Neuer Bildschirm",
+    "edit": "Bildschirm bearbeiten",
+    "name": "Name",
+    "namePh": "z. B. Vereinsheim",
+    "days": "Zeitraum",
+    "daysN": {
+      "one": "Heute",
+      "other": "{count} Tage"
+    },
+    "groups": "Auch {events} dieser {groups}",
+    "groupsHelp": "Private {groups} stehen nicht zur Wahl.",
+    "location": "Orte zeigen",
+    "news": "Überschriften der letzten Neuigkeiten zeigen",
+    "create": "Link erstellen",
+    "created": "Bildschirm angelegt",
+    "linkBody": "Er steht nur jetzt hier. Öffne ihn auf dem Gerät, das ihn zeigen soll.",
+    "newLink": "Neuer Link",
+    "newLinkConfirm": "Alter Link gilt dann nicht mehr. Erstellen?",
+    "removed": "Bildschirm entfernt",
+    "removeConfirm": "Wirklich entfernen?",
+    "seen": "Zuletzt geöffnet: {when}",
+    "never": "Noch nicht geöffnet"
+  },
+  "meet": {
+    "intro": "Links von Google Meet, Teams, Zoom und anderen kann jede Person ohne Einrichtung am {event} einfügen. Mit einem verbundenen Google-Konto erstellt die App auf Wunsch selbst einen Google-Meet-Link.",
+    "access": "clubforge darf damit nur Treffen anlegen und die selbst angelegten sehen, sonst nichts in diesem Konto. Nimm ein Konto des Vereins, kein persönliches: Ihm gehören die Treffen. Wer den Link hat, kommt ohne Anklopfen hinein.",
+    "state": "Google-Konto",
+    "connected": "Verbunden",
+    "connectedAs": "Verbunden mit {email}",
+    "notConnected": "Nicht verbunden",
+    "lastError": "Zuletzt abgelehnt: {error}",
+    "useLogin": "Der Zugang der Google-Anmeldung wird mitbenutzt. Trag dort in der Google-Konsole diese Rückleitungs-Adresse zusätzlich ein:",
+    "ownClient": "Trag in der Google-Konsole beim Client diese Rückleitungs-Adresse ein:",
+    "otherClient": "Anderen Client verwenden",
+    "clientId": "Client-ID",
+    "clientSecret": "Client-Geheimnis",
+    "connect": "Google-Konto verbinden",
+    "reconnect": "Neu verbinden",
+    "disconnect": "Trennen",
+    "disconnectConfirm": "Verbindung trennen? Vorhandene Links gelten weiter.",
+    "disconnected": "Getrennt.",
+    "done": "Verbunden. Beim Anlegen gibt es jetzt „Google Meet erstellen“.",
+    "webOnly": "Verbinden geht nur im Browser. Öffne dort Verwaltung › Videotreffen.",
+    "error": {
+      "invalid_state": "Der Vorgang ist abgelaufen oder wurde in einem anderen Browser begonnen. Bitte noch einmal verbinden.",
+      "meet_denied": "Bei Google wurde nicht zugestimmt.",
+      "meet_scope_missing": "Die Zustimmung zum Anlegen von Treffen fehlt. Bitte noch einmal verbinden und das Häkchen setzen.",
+      "meet_refused": "Google hat Client-ID oder Client-Geheimnis abgelehnt. Bitte prüfen, auch die Rückleitungs-Adresse.",
+      "forbidden": "Nur Vereins-Admins können das Konto verbinden.",
+      "meet_unreachable": "Google antwortet gerade nicht. Bitte später noch einmal versuchen."
+    }
   }
 }

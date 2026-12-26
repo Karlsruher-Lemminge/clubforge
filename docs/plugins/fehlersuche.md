@@ -41,7 +41,7 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | Symptom | Ursache | Abhilfe |
 |---|---|---|
 | „Diese Seite gibt es nicht, das Plugin ist abgeschaltet oder nicht für dich freigegeben.“ | Tippfehler in der Adresse; Plugin abgeschaltet; Person nicht unter **Wer darf es nutzen?**; Seite nur für eine Rolle (`visible_to`) | der Reihe nach prüfen. Auch Vereins-Admins brauchen die Rolle, wenn `club_admin` nicht genannt ist |
-| „Diese Seite kann die App noch nicht anzeigen.“ | Seite mit `"kind": "blocks"` oder `"external_app"` | Seite mit `"kind": "app"` bauen, siehe [Vorlage `formular`](../../plugins/vorlagen/formular) |
+| „Diese Seite kann die App noch nicht anzeigen.“ | Seite mit `"kind": "external_app"`; oder `"kind": "blocks"` in einer App vor 0.8.7 oder in einem Plugin mit `identity: none` | App aktualisieren oder Seite mit `"kind": "app"` bauen, siehe [Vorlage `formular`](../../plugins/vorlagen/formular) |
 | Statt der Seite steht **Im Browser öffnen** | Handy- oder Desktop-App | Knopf tippen, siehe [Am Handy](README.md#am-handy) |
 | Im Browser: „Dieser Link gilt nicht mehr. …“ | älter als zwei Minuten, ein zweites Mal geöffnet oder neu geladen | in der App noch einmal auf **Im Browser öffnen** tippen |
 | „Das Plugin hat seine Seite verlassen und wurde deshalb geschlossen.“ | Link oder Weiterleitung im Rahmen | `ui.navigate` oder `ui.openExternal` verwenden |
@@ -73,7 +73,9 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `quota_exceeded` | Plugin, Person oder Besitzer hat zu viele Einträge | Altes löschen; ein Eintrag statt vieler kleiner |
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |
-| `unavailable` | Methode ist noch nicht eingebaut (`act.run`, `stats.*`) | weglassen |
+| `unavailable` | Methode ist noch nicht eingebaut (`act.run`) | weglassen |
+| `rejected` mit `period_open` | `stats.series` mit einem Zeitraum, der noch läuft | nur [abgeschlossene Zeiträume](referenz/bruecke.md#statsseries) abfragen |
+| Statistik meldet `forbidden` | die Person hat keine Rolle aus `stats.visible_to`; auch Vereins-Admins brauchen eine, oder `club_admin` steht in der Liste | Rolle zuordnen |
 | `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | beim Anlegen mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) wiederholen; sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
 | `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
 | Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |

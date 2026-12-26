@@ -6,6 +6,33 @@ import { type Msg, msg } from './i18n';
 
 export const PROFILE_FIELDS = ['phone', 'contact_email', 'birthday', 'city', 'strava', 'instagram', 'about', 'disciplines'] as const;
 export type ProfileField = (typeof PROFILE_FIELDS)[number];
+/** Eigenes Feld des Vereins, gespeichert als `own.<id>` (Server `club_config.OwnField`) */
+export type OwnFieldKey = `own.${string}`;
+export type AnyProfileField = ProfileField | OwnFieldKey;
+export interface OwnField {
+  id: string;
+  label: string;
+  kind: 'text' | 'select' | 'date';
+  options?: string[];
+}
+export const OWN_MAX = 200;
+export const ownKey = (f: Pick<OwnField, 'id'>): OwnFieldKey => `own.${f.id}`;
+export const isOwn = (field: string): field is OwnFieldKey => field.startsWith('own.');
+
+/** Wert eines eigenen Felds zum Lesen; der Wert ist immer Text, ein Datum als `YYYY-MM-DD` */
+export function ownText(f: OwnField, value: unknown, fmtDate: (day: string) => string): string {
+  if (typeof value !== 'string') return '';
+  return f.kind === 'date' && /^\d{4}-\d\d-\d\d$/.test(value) ? fmtDate(value) : value;
+}
+
+/** Wie `validateField`, für ein eigenes Feld */
+export function validateOwn(f: OwnField, input: string): Msg | null {
+  const v = input.trim();
+  if (f.kind === 'select') return f.options?.includes(v) ? null : msg('profile.fieldError.choose');
+  if (f.kind === 'date') return v ? null : msg('profile.fieldError.date');
+  return v && v.length <= OWN_MAX ? null : msg('profile.fieldError.own', { max: OWN_MAX });
+}
+
 export type ProfileVisibility = 'nobody' | 'members' | 'my_rudel';
 export const PROFILE_VISIBILITIES: ProfileVisibility[] = ['nobody', 'members', 'my_rudel'];
 
@@ -34,6 +61,7 @@ export interface ProfileValues {
   instagram?: string;
   about?: string;
   disciplines?: string[];
+  [own: OwnFieldKey]: unknown;
 }
 
 /** Gespeicherter Wert eines Feldes in der Form des Bearbeitungsdialogs (Text, Geburtstag oder Auswahl). */

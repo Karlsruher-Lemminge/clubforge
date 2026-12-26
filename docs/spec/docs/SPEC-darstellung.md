@@ -37,6 +37,7 @@ Es gibt weiterhin nur eine App und ein Server-Image.
 
 - Seitentitel in der Titel-Schrift, in normaler Groß- und Kleinschreibung.
 - Am Handy eine Kopfzeile je Reiter-Seite: Logo des Vereins, Titel, Hauptaktion, Sync-Status, Suche, Glocke.
+  Unterseiten haben eine helle Zeile mit Zurück und Titel, ohne Suche und Glocke.
 - Flache Flächen ohne Schatten, eine Rundung von 6 px für Flächen, Knöpfe, Felder, Marken und Avatare.
 - Große Zahlen in der Titel-Schrift: Uhrzeiten im Kalender, „Dein nächster Start“, Kennzahlen von Strecken.
 - Hauptaktion gefüllt in der Primärfarbe, Nebenaktionen mit Rahmen, Links im Akzent.
@@ -58,6 +59,13 @@ Es gibt weiterhin nur eine App und ein Server-Image.
 - Chats: Ungelesenes als eigener Abschnitt über den gelesenen; was man gerade gelesen hat, behält bis zum nächsten Öffnen
   der Liste seinen Platz. Zweispaltig steht rechts die zuletzt gelesene Unterhaltung. Sie gilt erst als gelesen, wenn man
   sie anfasst (Tipp, Fokus), nicht durch das Öffnen der Chats. Gesucht wird über die Lupe im Kopf.
+- „Heute“ und Neuigkeiten, Verzeichnis und Protokoll gliedern sich gleich: eine Überschrift je Tag bzw. Buchstabe, darunter Zeilen ohne
+  eigene Fläche. Lange Mitgliederlisten haben am Rand eine Leiste mit den Anfangsbuchstaben.
+- Gruppen: zwei Reiter „Meine“ und „Entdecken“ mit Anzahl; wer in keiner Gruppe ist, beginnt bei „Entdecken“.
+- Neuigkeit schreiben: zuerst die Zielgruppe mit der Zahl der Personen, dann Titel und Text mit Formatleiste; Kommentare und Anheften
+  zugeklappt, „Veröffentlichen“ im festen Fuß. Profil bearbeiten: je Feld eine Zeile mit Wert und Freigabe, die aufklappt.
+- Suche vor dem Tippen: zuletzt Gesuchtes (nur auf diesem Gerät, löschbar) und drei Schnellzugriffe (Termine dieser Woche, Erwähnungen, Dateien);
+  Filter erst mit Treffern.
 
 ### 1.1 Breitenstufen
 
@@ -76,7 +84,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   Im Kalender ist die Liste breiter: Der Termin rechts nimmt 40 % ein (370–520 px); Woche und Monat bleiben ganzbreit,
   ebenso Anlegen und Bearbeiten.
   Die Adressen bleiben (`/chats/<id>`, `/rudel/<id>`, `/verzeichnis/<id>`, `/termin/<id>`), die Liste bleibt beim Wechsel stehen und
-  markiert die gewählte Zeile. Ohne Auswahl steht rechts ein Hinweis. Sync-Status, Suche und Glocke stehen am Tablet nur im
+  markiert die gewählte Zeile. Ohne Auswahl steht rechts, was in dieser Sitzung zuletzt offen war, sonst ein Hinweis. Sync-Status, Suche und Glocke stehen am Tablet nur im
   Kopf der Liste.
 - **Schnellsuche** am Rechner (Web und Desktop-App): ⌘K am Mac, sonst Strg+K, öffnet sie über der Seite; ab 900 px steht dazu
   ein Knopf mit dem Kürzel im Kopf der Reiter-Seiten, in der Liste einer zweispaltigen Seite nur das Symbol. Sie findet Seiten,
@@ -309,3 +317,4 @@ Verein selbst; ihre Dateien liegen nur auf dessen Server, nie im Repo oder im ge
 | 1.1 | 2026-10-26 | Monat (§ 1.2): am Handy „Liste \| Kalender“, Monat klappt auf die Woche zu, runder „Termin anlegen“; ab Tablet KW-Spalte, Tag und KW öffnen die Woche; in Woche und Monat steht der Kalender oben |
 | 1.2 | 2026-10-26 | Termin anlegen (§ 1.3): eine Seite mit Zeilen und Werten, Schnellwahl statt doppelter Felder, Optionales zugeklappt, fester Fuß mit „Anlegen“ |
 | 1.3 | 2026-12-22 | Startseite „Heute“, Reiter „Verein“, Kalender ohne fremde Blöcke, Filter „Ohne Antwort“ (SPEC.md F-HOME) |
+| 1.4 | 2026-12-26 | Unterseiten mit heller Kopfzeile, Listen nach Tag und Buchstabe, Gruppen in zwei Reitern, Neuigkeit mit Zielgruppe zuerst, Suche vor dem Tippen |

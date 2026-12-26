@@ -33,6 +33,7 @@ const s = {
     oneOf: (values) => ({ json: { type: 'string', enum: values } }),
     nullable: (inner) => ({ json: { ...inner.json, nullable: true } }),
     array: (items, maxItems) => ({ json: { type: 'array', items: items.json, maxItems } }),
+    binary: (maxBytes) => ({ json: { type: 'binary', maxBytes } }),
     data: () => ({ json: { type: 'object' } }),
     object: (required, optional) => ({
         json: {
@@ -73,6 +74,8 @@ export function plainProblem(value) {
             }
             return null;
         }
+        if (depth === 1 && v instanceof ArrayBuffer)
+            return null;
         if (!isPlainObject(v))
             return 'kein reines JSON';
         for (const key of Object.keys(v)) {
@@ -112,6 +115,10 @@ export function schemaProblem(schema, value, strict, path = '') {
             if (value < (schema.minimum ?? -Infinity) || value > (schema.maximum ?? Infinity))
                 return fail('Bereich');
             return null;
+        case 'binary':
+            if (!(value instanceof ArrayBuffer))
+                return fail('kein ArrayBuffer');
+            return value.byteLength === 0 || value.byteLength > (schema.maxBytes ?? 0) ? fail('Länge') : null;
         case 'boolean':
             return typeof value === 'boolean' ? null : fail('kein Ja/Nein');
         case 'array': {
@@ -199,6 +206,15 @@ const color = s.string(9, { min: 4, pattern: '^#[0-9a-fA-F]{3,8}$' });
 const ownerType = s.oneOf(['club', 'rudel', 'event', 'occurrence', 'member']);
 const owner = s.object({ type: ownerType }, { id: uuid });
 const recordOwner = s.object({ type: ownerType }, { id: s.nullable(uuid) });
+const file = s.object({
+    id: uuid,
+    name: s.string(200),
+    kind: s.oneOf(['image', 'file']),
+    mime: s.string(100),
+    size: s.integer(0, 1_000_000_000),
+    width: s.nullable(s.integer(0, 100_000)),
+    height: s.nullable(s.integer(0, 100_000)),
+});
 const record = s.object({
     id: uuid,
     collection: slug,
@@ -209,6 +225,8 @@ const record = s.object({
     version: s.integer(1, 2_147_483_647),
     created_at: iso,
     updated_at: iso,
+}, {
+    files: s.array(file, 20),
 });
 const someone = s.object({ person: s.nullable(uuid), display_name: s.string(200) });
 const occurrence = s.object({
@@ -287,12 +305,15 @@ export const ACT_COMMANDS = [
     'news.create',
     'news.publish',
 ];
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+export const SLOW_MS = 300_000;
 const method = (params, result, opts = {}) => ({
     params,
     result,
     scope: null,
     anonymous: false,
     interactive: false,
+    slow: false,
     ...opts,
 });
 const none = s.object({});
@@ -305,6 +326,8 @@ export const METHODS = {
     'records.get': method(s.object({ collection: slug, id: uuid }), record),
     'records.put': method(s.object({ collection: slug, owner: recordOwner, data: s.data() }, { id: uuid, key: s.string(64, { min: 1, pattern: '^[A-Za-z0-9_-]+$' }), version: s.integer(1, 2_147_483_647) }), record),
     'records.delete': method(s.object({ collection: slug, id: uuid }, { version: s.integer(1, 2_147_483_647) }), none),
+    'files.upload': method(s.object({ collection: slug, name: s.string(200, { min: 1, pattern: `^[^${HIDDEN}]*$` }), data: s.binary(MAX_FILE_BYTES) }), file, { slow: true }),
+    'files.read': method(s.object({ collection: slug, record: uuid, id: uuid }, { variant: s.oneOf(['full', 'preview']) }), s.object({ data: s.binary(MAX_FILE_BYTES), mime: s.string(100) }), { slow: true }),
     'events.list': method(s.object({ from: iso, to: iso }, { cursor, responsibles: s.boolean(), club: s.boolean() }), s.object({ occurrences: s.array(occurrence, 1000), next_cursor: s.nullable(cursor) }), {
         scope: 'events:read',
     }),
@@ -427,7 +450,7 @@ function bridge(port, version, callTimeoutMs) {
                 : setTimeout(() => {
                     waiting.delete(id);
                     reject(new BridgeError('timeout'));
-                }, callTimeoutMs);
+                }, METHODS[method]?.slow ? Math.max(callTimeoutMs, SLOW_MS) : callTimeoutMs);
             waiting.set(id, { resolve, reject, timer });
             try {
                 port.postMessage({ v: 1, id, method, params });

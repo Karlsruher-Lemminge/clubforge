@@ -5,7 +5,7 @@
  */
 import type { ClubManifest } from './clubs';
 import type { MatrixRow } from './notification-matrix';
-import type { ProfileField } from './profile';
+import type { OwnField, ProfileField } from './profile';
 import { DEFAULT_GROUP, type Gender, type GroupTerms, groupTerms, type TermLocale } from './terms';
 
 // ---------------------------------------------------------------- Begriffe
@@ -126,6 +126,7 @@ export interface ClubConfig {
   brand?: Brand;
   modules?: Partial<Modules>;
   profile?: { disciplines?: Discipline[]; fields?: ProfileField[] };
+  profile_fields?: { items?: OwnField[] };
   info_pages?: { pages?: InfoPage[] };
   menu_links?: { links?: MenuLink[] };
   event_defaults?: EventDefaults;
@@ -147,7 +148,7 @@ export interface ClubConfig {
   videos?: { max_seconds?: number; parallel?: number };
 }
 export type ConfigKey = keyof ClubConfig;
-export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'videos', 'personal_api'];
+export const CONFIG_KEYS: ConfigKey[] = ['terms', 'brand', 'modules', 'profile', 'info_pages', 'menu_links', 'event_defaults', 'notify_defaults', 'search', 'legal', 'chats', 'members', 'moderation', 'files', 'videos', 'personal_api', 'profile_fields'];
 
 /** Zeilen aus `club_setting` (Wert als JSON-Text) zu einem Objekt; Unbekanntes und Kaputtes fällt weg. */
 export function parseClubConfig(rows: { key: string | null; value: string | null }[]): ClubConfig {
@@ -281,6 +282,9 @@ export function modulesOf(m: ClubManifest | null, cfg: ClubConfig = {}): Modules
 }
 
 export const disciplinesOf = (cfg: ClubConfig): Discipline[] => cfg.profile?.disciplines ?? [];
+
+/** Eigene Profilfelder des Vereins, in der Reihenfolge der Verwaltung */
+export const ownFieldsOf = (cfg: ClubConfig): OwnField[] => cfg.profile_fields?.items ?? [];
 
 /** Angebotene Profilfelder; ohne Sportarten entfällt „Disziplinen“. */
 export function profileFieldsOf<F extends string>(cfg: ClubConfig, all: readonly F[]): F[] {

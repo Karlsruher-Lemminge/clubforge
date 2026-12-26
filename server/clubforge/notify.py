@@ -12,7 +12,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from . import club_config
+from . import club_config, meeting
 from .chats import news_chat_id
 from .db import engine
 from .i18n import member_locale, t
@@ -159,7 +159,8 @@ def create_reminders(conn: Connection, now: datetime, only: list[UUID] | None = 
     rows = conn.execute(
         text("""SELECT c.member_id, o.id AS occ, o.start_at,
                        coalesce(o.title_override, e.title) AS title,
-                       coalesce(o.location_override, e.location) AS location
+                       coalesce(o.location_override, e.location) AS location,
+                       coalesce(o.meeting_override, e.meeting) AS meeting
                 FROM commitment c JOIN occurrence o ON o.id = c.occurrence_id JOIN event e ON e.id = o.event_id
                 LEFT JOIN event_notification_pref p ON p.member_id = c.member_id AND p.event_id = e.id
                 CROSS JOIN LATERAL (SELECT coalesce(p.reminder_min, :d) AS lead) l
@@ -172,7 +173,8 @@ def create_reminders(conn: Connection, now: datetime, only: list[UUID] | None = 
         {"now": now, "d": club_config.reminder_min(club_config.load(conn)), "all": only is None, "only": scope}).all()
     for r in rows:
         loc = member_locale(conn, r.member_id)
-        body = fmt_when(r.start_at, loc) + (f" · {r.location}" if r.location else "")
+        place = meeting.label(r.meeting, r.location)
+        body = fmt_when(r.start_at, loc) + (f" · {place}" if place else "")
         notice = Notice(r.member_id, t(loc, "notify.reminder", "Erinnerung: {title}", title=r.title), body,
                         f"/termin/{r.occ}", starts_at=r.start_at)
         n += deliver(conn, stable("reminder", r.occ, r.member_id, r.start_at.isoformat()), rule, [notice], now)

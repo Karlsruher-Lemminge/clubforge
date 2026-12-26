@@ -131,6 +131,7 @@ test('Kalender: ohne beitretbare Gruppen kein Hinweis', async ({ browser }) => {
     // erst wenn die Gruppenliste synchronisiert ist, ist das Fehlen des Hinweises aussagekräftig
     await viaClub(s.page, 'nav-rudel');
     await expect(s.page.getByTestId('rudel-list')).toBeVisible();
+    await s.page.getByTestId('rudel-tab-discover').click();
     await expect(s.page.locator('[data-testid^="requested-"]').first()).toBeVisible({ timeout: 60_000 });
     await expect(s.page.locator('[data-testid^="join-"]')).toHaveCount(0);
     await s.page.getByTestId('nav-kalender').click();

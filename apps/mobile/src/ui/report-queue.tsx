@@ -9,7 +9,7 @@ import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
 import { FAMILY, FS } from './fonts';
 import { ImageIcon, type IconType, MessageCircle, Newspaper, User } from './icons';
-import { Card, Chip, EmptyState, Segmented, StatusPill, Tag, Text } from './kit';
+import { Card, EmptyState, Segmented, StatusPill, Tag, Text } from './kit';
 import { SelectLine } from './select-line';
 import { CARD_RADIUS, focusRing, RADIUS, useTheme } from './theme';
 
@@ -232,23 +232,13 @@ export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennza
           { key: 'all', label: tr('moderation.all'), testID: 'report-filter-all' },
         ]}
       />
-      {calm ? (
-        // „Minimalistisch“: eine Zeile „Grund: alle ▾“ statt acht Chips
-        <SelectLine
-          testID="report-reason"
-          label={tr('moderation.reasonLabel')}
-          value={reason ?? ''}
-          onChange={(k) => setReason(k || null)}
-          options={[{ key: '', label: tr('moderation.reasonAll'), testID: 'report-reason-all' }, ...REPORT_REASONS.map((r) => ({ key: r, label: tr(`moderation.reason.${r}`), testID: `report-reason-${r}` }))]}
-        />
-      ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <Chip testID="report-reason-all" label={tr('moderation.allReasons')} selected={reason === null} onPress={() => setReason(null)} />
-          {REPORT_REASONS.map((r) => (
-            <Chip key={r} testID={`report-reason-${r}`} label={tr(`moderation.reason.${r}`)} selected={reason === r} onPress={() => setReason(reason === r ? null : r)} />
-          ))}
-        </View>
-      )}
+      <SelectLine
+        testID="report-reason"
+        label={tr('moderation.reasonLabel')}
+        value={reason ?? ''}
+        onChange={(k) => setReason(k || null)}
+        options={[{ key: '', label: tr('moderation.reasonAll'), testID: 'report-reason-all' }, ...REPORT_REASONS.map((r) => ({ key: r, label: tr(`moderation.reason.${r}`), testID: `report-reason-${r}` }))]}
+      />
 
       {error ? (
         <Text testID="report-queue-error" style={{ fontSize: FS.sm, color: t.danger }}>
@@ -283,15 +273,13 @@ export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennza
                       {tr('admin.reports.quote', { text: r.preview })}
                     </Text>
                   ) : null}
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
-                    {Object.entries(r.reasons).map(([k, n]) => (
-                      <Tag key={k} tone="muted" label={`${reasonLabel(tr, k)}${n > 1 ? ` (${n})` : ''}`} />
-                    ))}
-                  </View>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4, marginTop: 2 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4, marginTop: 2 }}>
                     <StatusMark r={r} />
-                    {when ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('moderation.waitingFor', { since: when })}</Text> : null}
-                    <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('moderation.reportCount', { count: r.count })}</Text>
+                    <Text style={{ flexShrink: 1, fontSize: FS.sm + 1, color: t.muted }}>
+                      {[when ? tr('moderation.waitingFor', { since: when }) : null, tr('moderation.reportCount', { count: r.count }), Object.entries(r.reasons).map(([k, n]) => `${reasonLabel(tr, k)}${n > 1 ? ` (${n})` : ''}`).join(', ')]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </Text>
                   </View>
                 </View>
               </Item>

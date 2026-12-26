@@ -45,8 +45,9 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten |
 | `pages` | nein | Liste aus [AppPage](manifest.md#apppage) oder [BlocksPage](manifest.md#blockspage) oder [ExternalPage](manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
 | `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
+| `public_forms` | nein | Liste aus [PublicForm](manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](bruecke.md#notifysend) auslösen darf |
-| `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
+| `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](manifest.md#service) | Eigener Dienst: [Dienst](dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](webhooks.md) |
@@ -122,6 +123,7 @@ Schlüssel ist der Name der Sammlung, nach demselben Muster wie `id`. Mehr dazu 
 | `write` | ja | Liste aus `author`, `viewers`, `editors`, `plugin` oder `role:<id>`, 1 bis 20 | Wer anlegt, ändert und löscht |
 | `sync` | nein, sonst `false` | `true` \| `false` | offline verfügbar; nur mit `read: ["viewers"]`. Von true auf false geht es nicht mehr, dafür eine neue Sammlung anlegen |
 | `limits` | nein | Liste aus [Limit](sammlungen.md#grenzen), höchstens 10 | Obergrenzen, die der Server einhält |
+| `files` | nein | [Files](sammlungen.md#dateien) | genau dann, wenn ein Feld `format: file` hat; nur online |
 <!-- Ende erzeugt -->
 
 ## Seiten
@@ -156,7 +158,7 @@ Eine HTML-Datei aus dem ZIP. Sie läuft in der Web-App. Die Apps für iOS, Andro
 
 ### BlocksPage
 
-Noch nicht verfügbar.
+Formulare, Tabellen und feste Karten untereinander, in allen Apps und auch offline. Eine Tabelle zeigt hier alles, was die Person lesen darf. Ein Formular, dessen Sammlung an einer Gruppe oder einem Termin hängt, erscheint nur mit [`?ziel=<ID>`](bruecke.md).
 
 <!-- erzeugt: manifest BlocksPage -->
 | Feld | Pflicht | Wert | Bedeutung |
@@ -183,7 +185,7 @@ Genau eines von `page` und `block`. Welche Stelle wo erscheint und was `visible_
 
 ## Blöcke
 
-`ui.card` und `ui.section` zeigt die App als feste Karten, `ui.form` und `ui.table` noch nicht. Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](stellen-und-bloecke.md#blöcke-im-manifest).
+Den Aufbau von `ui.form`, `ui.table`, `ui.card` und `ui.section` beschreibt [Stellen und Blöcke](stellen-und-bloecke.md#blöcke-im-manifest).
 
 ## Option
 
@@ -201,7 +203,7 @@ Für `settings` und Formularfelder mit Auswahl.
 <!-- erzeugt: manifest Service -->
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
-| `mode` | ja | `external` \| `proxied` | `external`: eigener Server. `proxied`: noch nicht verfügbar |
+| `mode` | ja | `external` \| `proxied` | `external`: eigener Server. `proxied`: [Container neben clubforge](../betrieb.md#dienst-neben-clubforge) |
 | `url` | nein | Text, höchstens 500 Zeichen | Vorschlag für die Adresse; der Admin darf eine andere eintragen |
 | `egress_hosts` | nein | Liste aus Hostname, höchstens 10 | nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei |
 <!-- Ende erzeugt -->
@@ -279,6 +281,24 @@ Feste Zeiten in der Ortszeit des Vereins. Der Dienst bekommt dann den Webhook [`
 | `day` | nein | Ganzzahl, 1 bis 28 | genau bei `month`: Tag des Monats, höchstens 28, damit es ihn immer gibt |
 <!-- Ende erzeugt -->
 
+## PublicForm
+
+Formular für Leute ohne Konto. Weg, Regeln und Grenzen: [Öffentliche Formulare](oeffentlich.md).
+
+<!-- erzeugt: manifest PublicForm -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name des Formulars, steht im Link |
+| `title` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Überschrift |
+| `text` | nein | [Text](manifest.md#text), höchstens 1.000 Zeichen | Text unter der Überschrift |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung aus `collections` mit `owner: "club"` |
+| `fields` | ja | Liste aus [FormField](stellen-und-bloecke.md#formfield), 1 bis 30 | Felder in der Reihenfolge der Anzeige, ohne `kind: member` und ohne Dateien |
+| `submit` | nein | [Text](manifest.md#text), höchstens 80 Zeichen | Beschriftung des Knopfs |
+| `done` | nein | [Text](manifest.md#text), höchstens 1.000 Zeichen | Text nach dem Absenden |
+| `review` | ja | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 10 | Rollen, die Einsendungen prüfen; jede steht auch unter `write` der Sammlung |
+| `keep_days` | nein, sonst `30` | Ganzzahl, 1 bis 90 | Tage, nach denen eine ungeprüfte Einsendung verfällt |
+<!-- Ende erzeugt -->
+
 ## NoticeTemplate
 
 Eine Vorlage für [`notify.send`](bruecke.md#notifysend).
@@ -295,7 +315,8 @@ Eine Vorlage für [`notify.send`](bruecke.md#notifysend).
 
 ## Stats
 
-Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
+Wer [`stats.series`](bruecke.md#statsseries) und [`stats.commitments`](bruecke.md#statscommitments) aufrufen darf. Die Zahlen gehören keiner Person,
+deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-Admins sehen sie nur mit einer davon, etwa `club_admin`.
 
 <!-- erzeugt: manifest Stats -->
 | Feld | Pflicht | Wert | Bedeutung |
@@ -345,6 +366,11 @@ Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
 - `editors` gibt es nur bei `owner` `rudel`, `event` und `occurrence`.
 - `plugin` in `read` oder `write` braucht einen Dienst.
 - `sync: true` geht nur mit genau `"read": ["viewers"]`.
+
+**Öffentliche Formulare**
+
+- `collection` hat `owner: "club"`, und das Formular nennt alle Pflichtfelder. `kind: member` und Felder mit `format: file` gehen nicht.
+- Jede Rolle aus `review` steht in `roles` (oder ist `club_admin`) und als `role:<id>` unter `write` der Sammlung.
 
 **Dienst und Hosts**
 

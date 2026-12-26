@@ -11,11 +11,12 @@
  */
 import { calendarDetailId, type SplitSection, splitAvailable, splitSection, splitWidths } from '@clubforge/core';
 import { usePathname } from 'expo-router';
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import { useCalendarMode } from './calendar/mode';
-import { EmptyState, HeaderBrand, HeaderExtras, NarrowPane } from './kit';
+import { EmptyState, HeaderBrand, HeaderExtras, HeaderSync, NarrowPane } from './kit';
+import { LAST_OPENED, useStored } from './remember';
 import { useTheme } from './theme';
 
 /** Bereich der offenen Seite mit Liste daneben, sonst null (zu schmal, anderer Bereich, Kalender als Woche oder Monat). */
@@ -48,11 +49,13 @@ export function useCompactPane(): boolean {
 
 /**
  * Gewählte ID in der Liste: zweiter Teil des Pfads (`/chats/<id>`), nur zweispaltig. Feste Unterseiten wie `neu` zählen
- * nicht.
+ * nicht. In Gruppen und Mitgliedern gilt auf der Übersicht selbst die zuletzt geöffnete, die dann rechts steht (`RestingPane`).
  */
 export function useSelectedId(section: Exclude<SplitSection, '/kalender'>, fixed: readonly string[] = []): string | null {
   const path = usePathname();
   const split = useInListPane();
+  const [last] = useStored<string>(section === '/chats' ? '' : LAST_OPENED[section]);
+  if (split && section !== '/chats' && path === section) return last ?? null;
   if (!split || !path.startsWith(`${section}/`)) return null;
   const id = path.slice(section.length + 1).split('/')[0];
   return id && !fixed.includes(id) ? id : null;
@@ -92,12 +95,38 @@ export function SplitFrame({ lists, children }: { lists: Record<SplitSection, Re
         <View testID="split-detail" style={{ flex: 1, minWidth: 0 }}>
           <HeaderBrand.Provider value={null}>
             <HeaderExtras.Provider value={null}>
+            <HeaderSync.Provider value={null}>
               {children}
+            </HeaderSync.Provider>
             </HeaderExtras.Provider>
           </HeaderBrand.Provider>
         </View>
       </View>
     </InSplit.Provider>
+  );
+}
+
+/**
+ * Zuletzt geöffnete Gruppe oder Person neben der Liste (wie die Unterhaltung in den Chats). Sie steht nur da: Neues im Kanal
+ * bleibt ungelesen, bis jemand rechts etwas antippt oder schreibt.
+ */
+export function RestingPane({ section, empty, children }: { section: keyof typeof LAST_OPENED; empty: string; children: (id: string, resting: boolean) => ReactNode }) {
+  const [last] = useStored<string>(LAST_OPENED[section]);
+  const [touched, setTouched] = useState(false);
+  if (!last) return <SplitEmpty>{empty}</SplitEmpty>;
+  return (
+    <View
+      testID="split-resting"
+      style={{ flex: 1 }}
+      // Nur zusehen, nie übernehmen: der Tipp geht an die Seite
+      onStartShouldSetResponderCapture={() => {
+        setTouched(true);
+        return false;
+      }}
+      {...({ onFocus: () => setTouched(true) } as object)}
+    >
+      {children(last, !touched)}
+    </View>
   );
 }
 

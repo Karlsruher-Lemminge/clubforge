@@ -54,10 +54,24 @@ kann das nicht verhindern, darauf achtet das Plugin.
 
 Dasselbe gilt für Neuigkeiten aus `NewsPublished` und für alles, was der Dienst auf eigenen Seiten, in Mails oder Kalendern ausgibt.
 
+## Im Chat
+
+Ein Plugin mit `chat:mentions` liest nur Nachrichten, die es mit `@Name` ansprechen oder auf seine antworten. Es weiß daraus, was jemand gefragt hat, und kennt die Person nur unter
+ihrer Kennung. Speichere Fragen nicht länger als für die Antwort nötig: Löscht die Person ihre Nachricht, erfährt der Dienst das nicht.
+Was das Plugin antwortet, lesen alle im Kanal. Gib dort nichts Persönliches aus.
+
 ## Plugins ohne Identität
 
 Steht im Manifest `"identity": "none"`, erfährt das Plugin nie, wer es benutzt. Das gilt gegenüber dem Plugin, **nicht** gegenüber dem Betrieb: Protokolle der Webserver können zeigen, welche
 IP-Adresse wann zugegriffen hat. Und dürfen nur wenige das Plugin nutzen, lässt sich leicht raten. Versprich deshalb nicht mehr als: „Das Vertrauensteam erfährt nicht, wer geschrieben hat.“
+
+## Anfragen von außen
+
+Über ein [öffentliches Formular](referenz/oeffentlich.md) schreiben Leute, die kein Konto haben. clubforge speichert ihre Angaben, bis jemand prüft, höchstens die
+Tage aus `keep_days`. Zum Schutz vor Missbrauch zählt es Einsendungen je Anschluss und merkt sich dafür die IP-Adresse nur als Prüfwert.
+
+Übernommene Einträge hängen an der Person, die übernommen hat. Will jemand von außen Auskunft oder Löschung, sucht ihr den Eintrag selbst.
+Legt fest, wer das tut und wann alte Anfragen weg sind.
 
 ## Was Autorinnen und Autoren tun
 
@@ -95,6 +109,8 @@ Unter **Ich › Plugins** sieht jede Person, was sie freigegeben hat, und kann
 |---|---|---|
 | Alles widerrufen | Einträge bleiben, das Plugin sieht keine Kennung mehr dazu | Hinweis `ConsentRevoked`, er muss löschen |
 | Austritt | 30 Tage später mit der Anonymisierung: Einträge von der Person und zu ihr | Hinweis `MemberAnonymized`, er muss löschen |
+| Datei gestrichen oder ihr Eintrag gelöscht | die Datei sofort, aus dem Objektspeicher binnen einer Stunde | je nach Plugin |
+| Einsendung abgelehnt oder nicht geprüft | sofort, sonst nach `keep_days` Tagen | erfährt nichts davon |
 | Termin oder Gruppe gelöscht | Einträge, die daran hängen | je nach Plugin |
 | Plugin entfernt | alles sofort | Hinweis `PluginUninstalled`, er muss löschen |
 
@@ -104,5 +120,5 @@ Ist der Dienst nicht erreichbar, versucht es clubforge rund sieben Tage. Danach 
 
 ## Auskunft
 
-Der Datenexport in clubforge enthält auch Plugins: `plugin_daten.json` mit den eigenen Einträgen, `plugins.json` mit Kennungen, Rollen, Freigaben und Zustimmungen. Was ein Dienst selbst gespeichert hat, ist nicht dabei. Dafür
+Der Datenexport in clubforge enthält auch Plugins: `plugin_daten.json` mit den eigenen Einträgen, `dateien.json` mit einer Liste der hochgeladenen Dateien, `plugins.json` mit Kennungen, Rollen, Freigaben und Zustimmungen. Was ein Dienst selbst gespeichert hat, ist nicht dabei. Dafür
 fragst du dessen Betreiber und nennst die Kennung aus `plugins.json`.

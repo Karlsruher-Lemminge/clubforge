@@ -22,6 +22,8 @@ server/tests
 .env
 deploy/.env
 deploy/pushgw-secrets
+deploy/plugins
+deploy/compose.plugins.yaml
 deploy/.update-state
 deploy/.last-compact
 # Schriften einer Instanz (CLUB_CUSTOM_FONT_*, Lizenz des Vereins) liegen nur auf deren Server

@@ -70,6 +70,18 @@ class LiveStream:
             return True
 
 
+def _connect(token: str) -> LiveStream:
+    """Verbindung mit erstem Checkpoint. Trennt sich ein anderes Gerät mitten im Laden, bricht PowerSync mit
+    Postgres-Speicher manchmal die Abfrage einer fremden Verbindung ab (pgwire 0.8.1, PgError 57014) und schließt sie.
+    Das SDK verbindet sich dann neu, der Test auch. Ein ausbleibender Checkpoint bleibt ein Fehler."""
+    for _ in range(5):
+        s = LiveStream(token)
+        if s.wait(lambda s: s.complete > 0):
+            return s
+        assert s.closed, "kein erster Checkpoint"
+    raise AssertionError("Verbindung fünfmal vor dem ersten Checkpoint geschlossen")
+
+
 def _with(s: LiveStream, rid) -> bool:
     return s.complete > 0 and any(str(rid) in b for b in s.buckets)
 
@@ -80,9 +92,8 @@ def test_live_stream_follows_membership_and_block(owner):
         rid = c.execute(text("""SELECT id FROM rudel r WHERE archived_at IS NULL AND NOT EXISTS
             (SELECT 1 FROM rudel_membership m WHERE m.rudel_id = r.id AND m.member_id = :m) ORDER BY name LIMIT 1"""),
                         {"m": mia}).scalar_one()
-    s = LiveStream(token_for(mia))
+    s = _connect(token_for(mia))
     try:
-        assert s.wait(lambda s: s.complete > 0), "kein erster Checkpoint"
         before = len(s.buckets)
         assert not _with(s, rid)
 
@@ -109,8 +120,7 @@ def test_live_stream_follows_membership_and_block(owner):
 def test_live_stream_returns_after_unblock(owner):
     """Gegenstück: Eine Verbindung, die während der Sperre offen war, bekommt nach dem Entsperren alles zurück."""
     mia = PERSONAS["mia"]
-    s0 = LiveStream(token_for(mia))
-    assert s0.wait(lambda s: s.complete > 0)
+    s0 = _connect(token_for(mia))
     full = len(s0.buckets)
     with owner.begin() as c:
         c.execute(text(BLOCK), {"m": mia})

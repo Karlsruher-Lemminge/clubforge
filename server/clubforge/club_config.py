@@ -16,7 +16,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import Depends
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator, model_validator
 from sqlalchemy import Connection, text
 
 from . import authz, club_font, videoconv
@@ -29,7 +29,8 @@ from .outbox import emit
 from .terms import DEFAULT_TERMS, DEFAULT_TERMS_EN, Group
 
 Key = Literal["terms", "brand", "modules", "profile", "info_pages", "menu_links", "event_defaults", "notify_defaults",
-              "search", "legal", "chats", "members", "moderation", "files", "videos", "personal_api"]
+              "search", "legal", "chats", "members", "moderation", "files", "videos", "personal_api",
+              "profile_fields"]
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_lower=True)]
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -150,6 +151,38 @@ class Profile(_Strict):
     def _unique(cls, v: list[Discipline]) -> list[Discipline]:
         if len({d.id for d in v}) != len(v):
             raise ValueError("Sportarten: jede ID nur einmal")
+        return v
+
+
+class OwnField(_Strict):
+    """Eigenes Profilfeld des Vereins (Migration 0080), gespeichert als `own.<id>`. Der Wert ist immer Text: freier
+    Text, eine der Möglichkeiten oder ein Datum. Eine umbenannte Möglichkeit lässt Gespeichertes stehen."""
+
+    id: Slug
+    label: Name
+    kind: Literal["text", "select", "date"]
+    options: list[Name] | None = Field(default=None, min_length=1, max_length=40)
+
+    @model_validator(mode="after")
+    def _options(self) -> "OwnField":
+        if (self.kind == "select") != (self.options is not None):
+            raise ValueError("Eigene Felder: Möglichkeiten gehören genau zu einer Auswahl")
+        if self.options and len(set(self.options)) != len(self.options):
+            raise ValueError("Eigene Felder: jede Möglichkeit nur einmal")
+        return self
+
+
+class ProfileFields(_Strict):
+    """Eigener Schlüssel statt eines Felds in `profile`: Eine ältere App ersetzt `profile` als Ganzes und nähme die
+    Felder mit, danach löschte der Worker die Angaben."""
+
+    items: list[OwnField] = Field(default_factory=list, max_length=20)
+
+    @field_validator("items")
+    @classmethod
+    def _unique(cls, v: list[OwnField]) -> list[OwnField]:
+        if len({f.id for f in v}) != len(v):
+            raise ValueError("Eigene Felder: jede ID nur einmal")
         return v
 
 
@@ -322,7 +355,7 @@ CATALOG: dict[str, type[BaseModel]] = {
     "menu_links": MenuLinks, "event_defaults": EventDefaults, "notify_defaults": NotifyDefaults, "search": Search,
     "legal": Legal, "chats": Chats, "members": Members, "moderation": Moderation, "files": Files,
     "personal_api": PersonalApi,
-    "videos": Videos,
+    "videos": Videos, "profile_fields": ProfileFields,
 }
 
 
@@ -518,6 +551,14 @@ def disciplines(cfg: dict[str, dict]) -> list[str]:
 def profile_fields(cfg: dict[str, dict]) -> tuple[str, ...]:
     fields = (cfg.get("profile") or {}).get("fields")
     return PROFILE_FIELDS if fields is None else tuple(f for f in PROFILE_FIELDS if f in fields)
+
+
+OWN = "own."  # Vorsilbe in member_profile_field; ein Verein kann so nie den Namen eines festen Felds belegen
+
+
+def own_fields(cfg: dict[str, dict]) -> dict[str, dict]:
+    """Eigene Profilfelder: gespeicherter Name → Feld"""
+    return {OWN + f["id"]: f for f in (cfg.get("profile_fields") or {}).get("items", [])}
 
 
 def reminder_min(cfg: dict[str, dict]) -> int:

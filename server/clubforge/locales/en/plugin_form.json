@@ -1,0 +1,36 @@
+{
+  "missing": {
+    "title": "This form is not open",
+    "body": "The club is not taking anything here right now. The form may have been closed, or the link is incomplete."
+  },
+  "too_big": {
+    "title": "That did not work",
+    "body": "What you entered is too large or did not arrive completely. Go back, shorten the text and send the form again."
+  },
+  "form": {
+    "title": "",
+    "body": "",
+    "button": "Send"
+  },
+  "done": {
+    "title": "Received",
+    "body": "Thank you, the club has your details. Someone will look at them."
+  },
+  "note": {
+    "check": "Please check the marked fields.",
+    "expired": "The form was open for too long. Your entries are still here, please send them again.",
+    "too_fast": "That was very quick. Please look over your entries and send them again.",
+    "trap": "A hidden field was filled in, probably by your browser. Please send the form again.",
+    "limit": "Too many submissions are coming in right now. Your entries are still here, please try again later."
+  },
+  "label": {
+    "optional": "(optional)",
+    "choose": "Please choose",
+    "trap": "Please leave empty",
+    "privacy": "Privacy",
+    "keep": {
+      "one": "Your details go to the club. Anything nobody there takes over is deleted after one day.",
+      "other": "Your details go to the club. Anything nobody there takes over is deleted after {count} days."
+    }
+  }
+}

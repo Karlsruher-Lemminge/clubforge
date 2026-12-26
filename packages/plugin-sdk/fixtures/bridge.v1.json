@@ -171,6 +171,39 @@
    "result": {}
   },
   {
+   "method": "files.upload",
+   "params": {
+    "collection": "belege",
+    "name": "quittung.pdf",
+    "data": {
+     "$bytes": "%PDF-"
+    }
+   },
+   "result": {
+    "id": "0192f0c1-0000-7000-8000-000000000002",
+    "name": "quittung.pdf",
+    "kind": "file",
+    "mime": "application/pdf",
+    "size": 5,
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "method": "files.read",
+   "params": {
+    "collection": "belege",
+    "record": "0192f0c1-0000-7000-8000-000000000001",
+    "id": "0192f0c1-0000-7000-8000-000000000002"
+   },
+   "result": {
+    "data": {
+     "$bytes": "%PDF-"
+    },
+    "mime": "application/pdf"
+   }
+  },
+  {
    "method": "events.list",
    "params": {
     "from": "2026-12-22T18:00:00.000Z",

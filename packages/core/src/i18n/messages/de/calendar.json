@@ -448,5 +448,20 @@
     "news": "Neu",
     "allNews": "Alle",
     "fromClub": "Vom Verein"
+  },
+  "video": {
+    "name": "Videotreffen",
+    "join": "Teilnehmen",
+    "joinA11y": "Am Videotreffen teilnehmen: {title}",
+    "dial": "Per Telefon einwählen",
+    "id": "Meeting-ID {id}",
+    "pin": "PIN {pin}",
+    "code": "Kenncode {pin}",
+    "help": "Link oder die ganze Einladung einfügen, etwa von Google Meet, Teams oder Zoom.",
+    "found": "Erkannt: {parts}",
+    "withPhone": "Telefon-Einwahl",
+    "withPin": "PIN oder Kenncode",
+    "noLink": "Hier fehlt der Link zum Videotreffen. Er beginnt mit https://",
+    "create": "Google Meet erstellen"
   }
 }

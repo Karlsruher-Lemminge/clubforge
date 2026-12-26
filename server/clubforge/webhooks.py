@@ -41,7 +41,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import Connection, text
 
 from . import netguard
-from .config import settings, webhook_extra_hosts
+from .config import plugin_internal_hosts, settings, webhook_extra_hosts
 from .db import engine
 from .ids import stable
 from .netguard import Blocked
@@ -106,12 +106,14 @@ def url_problem(url: str, extra: frozenset[str] | None = None) -> str | None:
 
 
 def proxied_url(slug: str) -> str:
-    """Basisadresse eines Plugin-Containers neben clubforge (Schnittstellen § 1). Zustellen darf sie erst 2d frei."""
+    """Basisadresse eines Plugin-Containers neben clubforge (Schnittstellen § 1). Zugestellt wird nur, wenn
+    deploy/plugin.sh ihn eingerichtet hat, und nur für das Abo des Plugins selbst (`_process`)."""
     return f"http://plugin-{slug}:8080"
 
 
 def client(extra: frozenset[str] | None = None) -> httpx.Client:
-    return netguard.client("clubforge-webhooks/1", TIMEOUT, webhook_extra_hosts() if extra is None else extra,
+    return netguard.client("clubforge-webhooks/1", TIMEOUT,
+                           (webhook_extra_hosts() if extra is None else extra) | plugin_internal_hosts(),
                            max_connections=POOL * 2)
 
 
@@ -334,6 +336,20 @@ def _submitted(conn: Connection, ev, acc: Account) -> dict | None:
             **(_who(conn, acc, p["author"], acted=ev if p.get("from_form") else None) if reads else {"person": None})}
 
 
+def _mentioned(conn: Connection, ev, acc: Account) -> dict | None:
+    """Nur IDs: Den Text holt der Dienst ab (`GET /plugin/messages/{id}`), solange die Nachricht noch dasteht."""
+    if str(ev.payload["plugin_id"]) != str(acc.plugin_id):
+        return None
+    m = conn.execute(text("""SELECT m.id, m.conversation_id, c.rudel_id FROM message m
+                             JOIN conversation c ON c.id = m.conversation_id
+                             WHERE m.id = :m AND m.deleted_at IS NULL AND m.moderation_state = 'none'
+                               AND (m.expires_at IS NULL OR m.expires_at > now())
+                               AND c.rudel_id = ANY (cf_plugin_groups(:p))"""),
+                     {"m": ev.aggregate_id, "p": acc.plugin_id}).one_or_none()
+    return None if m is None else {"message_id": m.id, "conversation_id": m.conversation_id, "rudel_id": m.rudel_id,
+                                   **_who(conn, acc, ev.actor_id, acted=ev)}
+
+
 # Nur für Plugins mit Manifest, deshalb nicht in der Auswahl der Dienstkonten; `ALWAYS_SENT` ist immer abonniert
 PLUGIN_CATALOG: dict[str, Entry] = {
     "MemberDeactivated": Entry(None, "Mitglied ausgetreten", _member_gone),
@@ -341,6 +357,7 @@ PLUGIN_CATALOG: dict[str, Entry] = {
     "ConsentRevoked": Entry(None, "Zustimmung entzogen", _consent),
     "ExtensionSubmitted": Entry(None, "Datensatz angelegt oder geändert", _submitted),
     "ExtensionDeleted": Entry(None, "Datensatz gelöscht, eigene Kopie löschen", _submitted),
+    "BotMentioned": Entry("chat:mentions", "Plugin im Chat angesprochen", _mentioned),
     "PluginSettingsChanged": Entry(None, "Einstellungen geändert", _own_plugin),
     "PluginScheduled": Entry(None, "Feste Zeit aus dem Zeitplan", _scheduled),
     "PluginUninstalled": Entry(None, "Plugin entfernt, alle Daten löschen", _own_plugin),
@@ -492,7 +509,9 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
         entry = PLUGIN_CATALOG.get(d.event_type)
     if not test and (entry is None or (entry.scope is not None and entry.scope not in sub.scopes)):
         return _finish(d, "cancelled", now, reason="missing_scope")
-    reason = url_problem(sub.url, extra)
+    # Nur das Abo eines Plugins darf zu seinem Container; ein Abo von Hand (integrations.create_webhook) nie
+    inside = plugin_internal_hosts() if sub.plugin_id is not None else frozenset()
+    reason = url_problem(sub.url, extra | inside)
     if reason:
         return _finish(d, "failed", now, reason="url_blocked", error=reason)
     payload = d.payload

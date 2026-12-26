@@ -150,7 +150,7 @@ function useQuickResults(typed: string): { sections: QuickSection[]; pending: bo
     const key = `${h.type}-${h.id}`;
     const folded = foldedHit(h, ctx.files.get(h.id), ctx);
     if (folded) return { key, kind: h.type, title: tr(folded), href };
-    const by = h.author_id ? ctx.members.get(h.author_id)?.display_name : undefined;
+    const by = h.author_id ? ctx.members.get(h.author_id)?.display_name : (h.source_name ?? undefined);
     const day = h.at ? (h.type === 'event' ? `${fmtDayLong(h.at, dl, 'other')}, ${fmtTime(h.at, dl)}` : fmtDay(h.at, dl)) : '';
     // Der Server nennt jede Nachricht nur „Nachricht“, der Ausschnitt sagt mehr
     return { key, kind: h.type, title: (h.type === 'message' ? h.snippet : '') || h.title || h.snippet, sub: by && day ? tr('quick.by', { name: by, day }) : by || day || undefined, href };

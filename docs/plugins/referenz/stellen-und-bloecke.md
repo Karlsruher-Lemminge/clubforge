@@ -6,7 +6,7 @@ Es gibt zwei Arten von Bausteinen, die leicht zu verwechseln sind:
 |---|---|---|---|
 | [Anzeige-Bausteine](#anzeige-bausteine-des-dienstes) | Daten, die der Dienst schreibt | veränderlich | ja, in allen Apps |
 | [Feste Karten](#feste-karte-uicard-und-uisection) und Menüeinträge im Manifest | `blocks` und `slots` | fest | ja, in allen Apps |
-| [Formulare und Tabellen im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | aus einer Sammlung | **noch nicht** |
+| [Formulare und Tabellen im Manifest](#blöcke-im-manifest) | `blocks` und `slots` | aus einer Sammlung | ja, in allen Apps ab 0.8.7 |
 
 ## Anzeige-Bausteine des Dienstes
 
@@ -100,12 +100,13 @@ Besitzer: `club`, `rudel`, `member`
 |---|---|
 | `nav.sidebar`, `nav.more`, `admin.page` | als Eintrag unter **Apps**: am großen Bildschirm in der Seitenleiste, sonst unter **Verein** und im Profil. Eine Seite steht dort nur einmal, auch wenn mehrere Stellen sie nennen |
 | `home.card` | unter **Verein › Apps**. Auf „Heute“ stehen nur Karten von Diensten, die etwas zu tun geben oder an die Person selbst gehen |
-| `event.section` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten |
-| `event.aside`, `event.form`, `group.section`, `profile.section` | noch nirgends |
+| `event.section`, `event.aside`, `event.form` | in jedem Termin, für den das Plugin freigegeben ist, nie in einem privaten. Alle drei stehen an derselben Stelle |
+| `group.section` | in jeder freigegebenen Gruppe unter „Info“, nie in einer privaten |
+| `profile.section` | im eigenen Profil, nie in dem anderer |
 
-An `home.card` und `event.section` zeigt die App nur [feste Karten](#feste-karte-uicard-und-uisection), noch keine Formulare und Tabellen.
+Vor 0.8.7 zeigte die App an `home.card` und `event.section` nur [feste Karten](#feste-karte-uicard-und-uisection), an den übrigen Stellen nichts.
 
-- Führt der Link einer Karte am Termin auf eine eigene Seite, bekommt diese die ID des Termins als `target`. Bei `identity: none` nicht: Sie
+- Führt der Link einer Karte am Termin oder in einer Gruppe auf eine eigene Seite, bekommt diese deren ID als `target`. Bei `identity: none` nicht: Sie
   könnte verraten, wer schreibt.
 - Einträge sieht nur, wer das Plugin nutzen und die Seite öffnen darf. Wird das entzogen, öffnet sich die Seite sofort nicht mehr; der Eintrag
   verschwindet, sobald die App das nächste Mal nachfragt, bei offener App spätestens nach einer Minute beim nächsten Seitenwechsel.
@@ -130,7 +131,13 @@ Die Dateien der Seite bleiben öffentlich. Die Daten schützt `read` der Sammlun
 
 ## Blöcke im Manifest
 
-`ui.card` und `ui.section` zeigt die App an `home.card` und `event.section`. `ui.form` und `ui.table` sind noch nicht verfügbar: Der Prüfer kontrolliert sie bereits, die App zeigt sie nicht. Baue Formulare und Tabellen im Web-Paket; die [Vorlage `formular`](../../../plugins/vorlagen/formular) ist ein guter Anfang.
+Ein vollständiges Beispiel: [Formular und Liste ohne Programmieren](../rezepte/formular-ohne-code.md).
+
+- **Woran der Eintrag hängt,** sagt die Stelle: am Termin an diesem (oder an der Serie, je nach `owner` der Sammlung), in der Gruppe an ihr, im Profil an der Person selbst.
+- **Mit `sync: true`** gehen Formular und Tabelle auch ohne Netz. **Mit `sync: false`** nur mit Verbindung; die App legt dann nichts auf dem Gerät ab.
+- Ein Formular sieht nur, wer dort schreiben darf, und eine Tabelle nur, wer die Sammlung lesen darf. Eigene Einträge lassen sich in der Tabelle löschen, ändern nicht.
+- Wer abschickt, nennt sich damit deinem Dienst. Plugins mit `identity: none` haben deshalb keine Formulare und Tabellen.
+- Braucht ein Formular eine Feldart, die eine ältere App nicht kennt, zeigt diese den ganzen Block nicht statt eines halben.
 
 ### Formular: `ui.form`
 

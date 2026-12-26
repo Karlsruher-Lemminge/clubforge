@@ -107,7 +107,11 @@
       "other": "{count} open conflicts"
     },
     "auth": "Sign-in",
-    "authSub": "Link by email, Google, Microsoft and other identity services"
+    "authSub": "Link by email, Google, Microsoft and other identity services",
+    "screens": "Screens",
+    "screensSub": "Show {events} at the clubhouse, no account needed",
+    "meet": "Video meetings",
+    "meetSub": "Create Google Meet links right at the {event}"
   },
   "modules": {
     "stateOn": "On",
@@ -287,7 +291,22 @@
     "sportN": "Sport {n}",
     "new": "New sport",
     "placeholder": "for example rowing",
-    "keepSport": "Saved details of the {members} stay when you rename a sport."
+    "keepSport": "Saved details of the {members} stay when you rename a sport.",
+    "own": "Custom fields",
+    "ownNew": "New field",
+    "ownPlaceholder": "e.g. swimming badge",
+    "ownN": "Field {n}",
+    "ownKind": "Type",
+    "ownKinds": {
+      "text": "Text",
+      "select": "Choice",
+      "date": "Date"
+    },
+    "ownOptions": "Options, separated by commas",
+    "ownOptionsPlaceholder": "e.g. bronze, silver, gold",
+    "ownHint": "Each person enters this themselves and decides who sees it. It isn't verified.",
+    "ownRemove": "If you remove a field and save, clubforge deletes all entries for it within an hour.",
+    "ownNeedsOptions": "A choice needs at least one option, each only once."
   },
   "profileField": {
     "phone": "Phone",
@@ -534,7 +553,8 @@
       "y1": "1 year",
       "all": "Everything"
     },
-    "allAreas": "All areas",
+    "spanLabel": "Period",
+    "byIn": "{name}, {area}",
     "areaLabel": "Area",
     "areaAll": "all",
     "more": "Load more",
@@ -564,12 +584,15 @@
       "auth_provider": "Sign-in methods",
       "member_identity": "Linked accounts",
       "plugin": "Plugins",
+      "plugin_submission": "Submissions",
       "app_account": "App accounts",
       "access": "Access",
       "personal": "Programs",
       "personal_key": "Keys for programs",
       "assistant": "Assistants",
-      "app": "Apps"
+      "app": "Apps",
+      "screen": "Screens",
+      "meet": "Video meetings"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -659,6 +682,8 @@
       "plugin_upload": "Plugin uploaded",
       "plugin_approve": "Plugin approved",
       "plugin_reject": "Plugin version declined",
+      "plugin_submission_accept": "Submission accepted",
+      "plugin_submission_reject": "Submission rejected",
       "plugin_activate": "Plugin version activated",
       "plugin_update": "Plugin changed",
       "plugin_public": "Plugin made public or not public",
@@ -691,7 +716,13 @@
       "app_api_allow": "App allowed to act for the person",
       "app_api_end": "App access ended",
       "app_api_reuse": "App token used twice, access ended",
-      "app_code_reuse": "App sign-in code used twice"
+      "app_code_reuse": "App sign-in code used twice",
+      "screen_create": "Screen created",
+      "screen_update": "Screen changed",
+      "screen_link": "New link for screen",
+      "screen_delete": "Screen removed",
+      "meet_connect": "Google account for video meetings connected",
+      "meet_disconnect": "Google account for video meetings disconnected"
     },
     "field": {
       "name": "Name",
@@ -986,7 +1017,10 @@
     "statMapped": "{events} in Google",
     "statQueue": "Waiting to transfer",
     "serviceAccount": "Service account:",
-    "today": "today {time}"
+    "today": "today {time}",
+    "meetingLinks": "Include links to video meetings",
+    "meetingLinksHelp": "Off: the calendar only says that there is a video meeting and the link is in the app. On: everyone who can read the calendar can also join.",
+    "meetingLinksSaved": "Saved. The calendar is being synced again."
   },
   "integrations": {
     "eventsBlocked": "This program may not change events for now: too many cancellations, moves or deletions within an hour. Check first what it changed.",
@@ -1368,8 +1402,14 @@
     "dataHelp": "You only get entries you may also read in the app. Keep the files safe, they can contain personal details.",
     "dataRemoveHelp": "Removing the plugin deletes all its data. First save what you still need under “Data”.",
     "dataImport": "Import",
-    "dataSaved": {"one": "{count} entry saved", "other": "{count} entries saved"},
-    "dataHidden": {"one": "{count} entry is missing because you may not read it.", "other": "{count} entries are missing because you may not read them."},
+    "dataSaved": {
+      "one": "{count} entry saved",
+      "other": "{count} entries saved"
+    },
+    "dataHidden": {
+      "one": "{count} entry is missing because you may not read it.",
+      "other": "{count} entries are missing because you may not read them."
+    },
     "dataPreview": "New: {created}, changed: {updated}, unchanged: {unchanged}. New entries are created under your name.",
     "dataConfirm": "Import now",
     "dataImported": "Imported. New: {created}, changed: {updated}",
@@ -1382,6 +1422,8 @@
     "settingPage": "Also visible to everyone who opens the plugin.",
     "settingNone": "Not specified",
     "service": "Service",
+    "containerMissing": "The service is not set up on the server yet. Whoever runs the server does this with the command below; it asks for the token and the secret.",
+    "containerReady": "Runs as its own service next to clubforge on this server.",
     "tokenTitle": "New token for the service",
     "secretTitle": "New webhook secret",
     "secretBody": "{title}: visible only now. Enter it in the service.",
@@ -1485,7 +1527,19 @@
     "entries": "Show entries in the app",
     "entriesHelp": "Menu entries and fixed cards of this plugin. When hidden, its pages can still be reached by their address.",
     "publicNoPage": "This plugin has no page of its own, so “Public” has no effect in clubforge.",
-    "publicLink": "Link to share: {url}"
+    "publicLink": "Link to share: {url}",
+    "forms": "Forms for people without an account",
+    "formsHelp": "Anyone with the link can fill them in. Submissions wait until someone from the club reviews them.",
+    "formOpen": "“{title}” is open",
+    "formConfirm": "Anyone with the link can fill in this form. Open it?",
+    "formConfirmYes": "Open form",
+    "formLink": "Link to share: {url}",
+    "formNobody": "Nobody reviews the submissions. Assign one of these roles first: {roles}.",
+    "formKeep": {
+      "one": "Anything not reviewed is deleted after one day.",
+      "other": "Anything not reviewed is deleted after {count} days."
+    },
+    "formBound": "As long as the plugin is limited to {other}, no form can be opened."
   },
   "access": {
     "target": {
@@ -1502,5 +1556,61 @@
     "people": "Search for a person",
     "groupsHidden": "Others you selected are now private or archived: {count}. They no longer count.",
     "summary": "Who can use it: {names}"
+  },
+  "screens": {
+    "intro": "A screen shows upcoming {events} on a TV or tablet, for example at the clubhouse. You only open the link there, no sign-in needed.",
+    "who": "Anyone with the link sees {events} for the whole club with title, time and place. Names, replies and descriptions never appear.",
+    "none": "No screen yet.",
+    "new": "New screen",
+    "edit": "Edit screen",
+    "name": "Name",
+    "namePh": "e.g. clubhouse",
+    "days": "Period",
+    "daysN": {
+      "one": "Today",
+      "other": "{count} days"
+    },
+    "groups": "Also {events} of these {groups}",
+    "groupsHelp": "Private {groups} can't be chosen.",
+    "location": "Show places",
+    "news": "Show headlines of the latest news",
+    "create": "Create link",
+    "created": "Screen created",
+    "linkBody": "It is shown only now. Open it on the device that should show it.",
+    "newLink": "New link",
+    "newLinkConfirm": "The old link will stop working. Create?",
+    "removed": "Screen removed",
+    "removeConfirm": "Really remove?",
+    "seen": "Last opened: {when}",
+    "never": "Not opened yet"
+  },
+  "meet": {
+    "intro": "Everyone can paste links from Google Meet, Teams, Zoom and others at the {event} without any setup. With a connected Google account the app can create a Google Meet link itself.",
+    "access": "clubforge can only create meetings and see those it created, nothing else in this account. Use an account of the club, not a personal one: it owns the meetings. Anyone with the link gets in without knocking.",
+    "state": "Google account",
+    "connected": "Connected",
+    "connectedAs": "Connected to {email}",
+    "notConnected": "Not connected",
+    "lastError": "Last rejection: {error}",
+    "useLogin": "The client of the Google sign-in is used as well. In the Google console, add this redirect address to it:",
+    "ownClient": "In the Google console, enter this redirect address for the client:",
+    "otherClient": "Use another client",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
+    "connect": "Connect Google account",
+    "reconnect": "Connect again",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect? Existing links stay valid.",
+    "disconnected": "Disconnected.",
+    "done": "Connected. When creating an event there is now “Create Google Meet”.",
+    "webOnly": "Connecting only works in the browser. Open Administration › Video meetings there.",
+    "error": {
+      "invalid_state": "The request expired or was started in another browser. Please connect again.",
+      "meet_denied": "Consent was not given at Google.",
+      "meet_scope_missing": "The consent to create meetings is missing. Please connect again and tick the box.",
+      "meet_refused": "Google rejected the client ID or client secret. Please check them, and the redirect address.",
+      "forbidden": "Only club admins can connect the account.",
+      "meet_unreachable": "Google is not responding right now. Please try again later."
+    }
   }
 }

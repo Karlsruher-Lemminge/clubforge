@@ -94,5 +94,11 @@
   "deadlineHead": "Frist, freiwillig",
   "deadlineToday": "Heute, {time}",
   "deadlineCustom": "Eigene Frist",
-  "endsAt": "endet {day}, {time}"
+  "endsAt": "endet {day}, {time}",
+  "secret": "Geheime Wahl",
+  "secretHelp": "Auch auf dem Server steht nicht, wer was gewählt hat. Jede Person hat eine endgültige Stimme, das Ergebnis kommt am Ende und ab drei Stimmen.",
+  "secretFinal": "Deine Stimme ist endgültig. Wen oder was du wählst, wird nirgends mit deinem Namen gespeichert.",
+  "cast": "Stimme abgeben",
+  "castDone": "Du hast abgestimmt.",
+  "tooFew": "Kein Ergebnis: weniger als {count} Stimmen"
 }

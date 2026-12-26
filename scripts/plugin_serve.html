@@ -236,7 +236,24 @@ async function request(it, m) {
 
 const server = (method, params) => post('/_nachbau/aufruf', { person: who().id, method, params, page: open?.nonce });
 
+// Dateien gehen als Base64 zum Nachbau; die Seite sieht wie in clubforge einen ArrayBuffer
+const base64 = (data) => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1));
+  r.onerror = () => no(r.error);
+  r.readAsDataURL(new Blob([data]));
+});
+
 async function run(it, method, params) {
+  if (method === 'files.upload') {
+    if (!(params?.data instanceof ArrayBuffer) || !params.data.byteLength) return bad('invalid_params');
+    if (params.data.byteLength > 20 * 1024 * 1024) return bad('invalid_params');
+    return server(method, { ...params, data: await base64(params.data) });
+  }
+  if (method === 'files.read') {
+    const a = await server(method, params);
+    return a.ok ? { ok: true, result: { ...a.result, data: Uint8Array.from(atob(a.result.data), (c) => c.charCodeAt(0)).buffer } } : a;
+  }
   if (method === 'identity.token') return (tokenCall ??= token().finally(() => (tokenCall = null)));
   const a = await server(method, params);
   if (!a.ok) return a.error.code === 'consent_required' && refused.has(`consent ${who().id}`) ? bad('consent_denied') : a;
