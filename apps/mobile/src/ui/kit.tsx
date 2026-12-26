@@ -579,10 +579,12 @@ export function DetailScreen({
 /** Abschnitt: Überschrift in der Textschrift, halbfett (Entwurf: „Deine Antwort“, „Mit wem?“). */
 export function Section({ title, action, children, testID }: { title?: string; action?: ReactNode; children: ReactNode; testID?: string }) {
   const t = useTheme();
+  // `flexWrap` reicht nicht: Auf iOS bleibt die Zeile bei großer Schrift einzeilig, die Überschrift bricht dann mitten im Wort
+  const stack = useTextScale() >= 1.5 && !!action;
   return (
     <View testID={testID} style={{ gap: 8 }}>
       {title || action ? (
-        <View style={styles.sectionHead}>
+        <View style={[styles.sectionHead, stack && { flexDirection: 'column', alignItems: 'flex-start', gap: 0 }]}>
           {title ? (
             <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text, flexGrow: 1, flexShrink: 1 }}>
               {title}
