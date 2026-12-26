@@ -1,8 +1,8 @@
 /** Terminliste nach Tagen (F-EVT-01, Entwurf 0.8.3): Tagesüberschrift, Zeile eines Termins. */
 import { seats, dateLocale, type DayEntry, fmtDayLong, fmtTime, listDays, localDate, placeLabel } from '@clubforge/core';
 import { router } from 'expo-router';
-import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { type DimensionValue, Pressable, StyleSheet, View } from 'react-native';
+import { type ReactNode, useContext, useEffect, useMemo, useRef } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SeatsLine } from '../seats';
 import { useAllTerms, useModule } from '../../club-config';
@@ -14,6 +14,7 @@ import { type PreviewRow } from '../event-preview';
 import { FAMILY, FS } from '../fonts';
 import { Button, CHROME_TEXT_MAX, EmptyState, ScreenScroll, Text } from '../kit';
 import { useWidthClass } from '../layout';
+import { ListPlaceholders } from '../list-placeholders';
 import { RouteBadge } from '../occurrence-attachments';
 import { RideHint } from '../rides';
 import { currentRow, useCompactPane, useSelectedOccurrence } from '../split';
@@ -57,7 +58,7 @@ export function ListView({
     scrollTo(node);
   }, [focus, days, scrollTo]);
 
-  if (isLoading && days.length === 0) return <Placeholders />;
+  if (isLoading && days.length === 0) return <ListPlaceholders testID="calendar-loading" />;
   if (days.length === 0)
     return only !== 'all' ? (
       <View testID={`calendar-${only}-empty`} style={{ gap: 8, alignItems: 'flex-start', maxWidth: 720 }}>
@@ -80,37 +81,6 @@ export function ListView({
             else refs.current.delete(d.key);
           }}
         />
-      ))}
-    </View>
-  );
-}
-
-/** Graue Zeilen statt „keine Termine“, solange die Abfrage läuft; erst nach einem Moment, sonst flackern sie bei jedem Wechsel. */
-function Placeholders() {
-  const t = useTheme();
-  const { t: tr } = useI18n();
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setShown(true), 150);
-    return () => clearTimeout(timer);
-  }, []);
-  if (!shown) return null;
-  const bar = (width: DimensionValue, height: number) => <View style={{ width, height, borderRadius: 4, backgroundColor: t.surface2 }} />;
-  return (
-    <View testID="calendar-loading" accessibilityLabel={tr('common.loading')} accessibilityState={{ busy: true }} style={{ maxWidth: 720, width: '100%', gap: 24 }}>
-      {[3, 2, 1].map((rows) => (
-        <View key={rows} style={{ gap: 12 }}>
-          {bar(150, 14)}
-          {Array.from({ length: rows }, (_, i) => (
-            <View key={i} style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              {bar(44, 16)}
-              <View style={{ flex: 1, gap: 8 }}>
-                {bar('60%', 16)}
-                {bar('35%', 12)}
-              </View>
-            </View>
-          ))}
-        </View>
       ))}
     </View>
   );

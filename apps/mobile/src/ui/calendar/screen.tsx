@@ -4,7 +4,7 @@
  * zur Wahl, die Woche als Standard. Hinweis und Schalter zu Terminen anderer Gruppen stehen immer unter den Terminen.
  * Was als Nächstes ansteht, Neuigkeiten, Umfragen und Karten zeigt „Heute“ (`ui/home`).
  */
-import { CALENDAR_MINE, CALENDAR_TITLE_HINT, type CalendarMode, canAnswer, dateLocale, dismissBanner, fmtMonth, isMyOccurrence, isoWeek, localDate, weekRange } from '@clubforge/core';
+import { CALENDAR_MINE, CALENDAR_TITLE_HINT, type CalendarMode, canAnswer, cap, dateLocale, dismissBanner, fmtMonth, isMyOccurrence, isoWeek, localDate, weekRange } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { type ComponentProps, useCallback, useEffect, useMemo, useState } from 'react';
@@ -21,6 +21,7 @@ import { FS } from '../fonts';
 import { ChevronDown, ChevronUp, Plus, X } from '../icons';
 import { Button, IconButton, Screen, ScreenHeader, Segmented, Text } from '../kit';
 import { useWidthClass } from '../layout';
+import { ListPlaceholders, useFirstSync } from '../list-placeholders';
 import { OnboardingGate } from '../onboarding';
 import { useRemembered } from '../remember';
 import { useCompactPane, useSelectedOccurrence } from '../split';
@@ -138,6 +139,7 @@ export function CalendarScreen() {
   // unter dem Finger weg. Deshalb alles gemeinsam zeigen; die Abfragen laufen nebeneinander
   const hint = useGroupsHint();
   const titleHint = useTitleHint();
+  const firstSync = useFirstSync();
   const settled = !upcoming.isLoading && !previews.isLoading && !titleHint.loading;
   const toDay = useCallback(
     (key: string) => {
@@ -244,7 +246,7 @@ export function CalendarScreen() {
               {unfold}
               {wide && !compact ? modes : null}
               {!canCreate ? null : size === 'desktop' && !compact ? (
-                <Button testID="event-new-btn" label={E.one} a11yLabel={createLabel} icon={Plus} onPress={create} />
+                <Button testID="event-new-btn" label={cap(E.one)} a11yLabel={createLabel} icon={Plus} onPress={create} />
               ) : (
                 <IconButton testID="event-new-btn" icon={Plus} label={createLabel} filled={wide} onPress={create} />
               )}
@@ -310,12 +312,14 @@ export function CalendarScreen() {
                 <ListView
                   data={rows}
                   previews={listPreviews}
-                  isLoading={source.isLoading}
+                  isLoading={source.isLoading || firstSync}
                   focus={focus}
                   only={only}
                   onShowAll={() => setOnly('all')}
                 />
-              ) : null}
+              ) : (
+                <ListPlaceholders testID="calendar-loading" />
+              )}
             </>
           )}
           {/* Nie über den Terminen (Entwurf 0.8.3), aber in jeder Ansicht erreichbar */}

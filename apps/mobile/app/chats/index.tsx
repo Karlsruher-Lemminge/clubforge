@@ -3,7 +3,7 @@
  * (Gruppe in ihrer Farbe, Personen rund, Termin und Fahrt als Symbol), Titel, letzte Nachricht, Zeit und Zähler; die
  * Vereinsfarbe steht nur dort, wo jemand die Person erwähnt. Gesucht wird über die Lupe im Kopf, sie findet auch Nachrichten.
  */
-import { attachmentPreview, dateLocale, fmtDay, fmtTerms, fmtTime, lastReadChat, markdownToPlain, type ChatPlaces, placeChats, systemMessageText } from '@clubforge/core';
+import { attachmentPreview, cap, type ChatPlaces, dateLocale, fmtDay, fmtTerms, fmtTime, lastReadChat, markdownToPlain, placeChats, systemMessageText } from '@clubforge/core';
 import { useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,6 +19,7 @@ import { conversationTitle } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { CalendarDays, Car, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
 import { Avatar, Badge, EmptyState, IconButton, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
+import { ListPlaceholders, useFirstSync } from '../../src/ui/list-placeholders';
 import { CHAT_OPENED, CHAT_RESTING, type RestingChat, useStored } from '../../src/ui/remember';
 import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { accentText, focusRing, useTheme } from '../../src/ui/theme';
@@ -113,6 +114,8 @@ export function ChatsList() {
   const rides = useModule('rides');
   const { data, isLoading } = useChats();
   const synced = !!useStatus().hasSynced;
+  const firstSync = useFirstSync();
+  const waiting = (isLoading || firstSync) && !data.length;
   const pane = useInListPane();
   const open = useOpenChat();
   const [filter, setFilter] = useState<Filter>('all');
@@ -128,8 +131,8 @@ export function ChatsList() {
   const label: Record<Filter, string> = {
     all: tr('chat.filters.all'),
     dm: tr('chat.filters.dm'),
-    rudel: g.other,
-    event: terms.event.other,
+    rudel: cap(g.other),
+    event: cap(terms.event.other),
     ride: tr('chat.filters.rides'),
   };
   // Fahrten nur, wenn es sie gibt: Modul an oder noch Fahrt-Chats auf dem Gerät
@@ -144,7 +147,8 @@ export function ChatsList() {
       <View style={{ maxWidth: 720 }}>
         <Segmented value={filter} onChange={setFilter} options={filters.map((key) => ({ key, label: label[key], testID: `chip-${key}` }))} />
       </View>
-      {!isLoading && !sections.unread.length && !sections.read.length ? (
+      {waiting ? <ListPlaceholders testID="chats-loading" /> : null}
+      {!waiting && !sections.unread.length && !sections.read.length ? (
         <EmptyState action={dm && (filter === 'all' || filter === 'dm') ? { label: tr('chat.newChat'), onPress: create } : undefined}>
           {filter === 'all' ? tr('chat.empty.all') : tr('chat.empty.filtered')}
         </EmptyState>
@@ -189,7 +193,7 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
   const unread = c.unread > 0;
   const dated = (c.kind === 'event' || c.kind === 'ride') && !!c.event_start;
   const day = c.event_start ? fmtDay(c.event_start, dl) : null;
-  const title = c.kind === 'event' ? (c.event_title ?? terms.event.one) : c.kind === 'ride' ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one }) : conversationTitle(c, tr, terms, locale);
+  const title = c.kind === 'event' ? (c.event_title ?? cap(terms.event.one)) : c.kind === 'ride' ? tr('chat.kind.rideTitle', { event: c.event_title ?? terms.event.one }) : conversationTitle(c, tr, terms, locale);
   const people = peopleOf(c.participant_ids);
   const group = c.kind === 'dm' && people > 2;
   // Art der Unterhaltung: im Bild zu sehen, für Screenreader am Bild benannt
