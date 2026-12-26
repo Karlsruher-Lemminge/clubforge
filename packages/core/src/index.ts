@@ -27,6 +27,7 @@ export * from './ics';
 export * from './ids';
 export * from './moderation';
 export * from './layout';
+export * from './window-controls';
 export * from './maintenance';
 export * from './link-preview';
 export * from './markdown';

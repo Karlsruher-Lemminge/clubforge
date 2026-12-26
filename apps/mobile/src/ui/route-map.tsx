@@ -7,7 +7,7 @@ import { boundsOf, boundsWithPlace, type LonLat, lineCumulative, parseLine, pars
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useI18n } from '../i18n';

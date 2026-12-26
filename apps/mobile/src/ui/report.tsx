@@ -22,7 +22,7 @@ import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 
 import { useClubConfig } from '../club-config';
 import { useRules } from '../data';

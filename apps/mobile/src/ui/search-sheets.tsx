@@ -5,7 +5,7 @@
 import { addMonths, cap, dateLocale, fmtMonth, monthGrid, presetRange, RANGE_PRESETS, type SearchFilters, todayValue } from '@clubforge/core';
 import { type ReactNode, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 
 import { useGroupTone } from '../group-tones';
 import { useAllTerms } from '../club-config';

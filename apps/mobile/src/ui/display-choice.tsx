@@ -7,7 +7,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 
 import { type DisplayLook, DisplayPreview, LOOK_PREFS, LOOKS, useDisplay } from '../display';
 import { useI18n } from '../i18n';

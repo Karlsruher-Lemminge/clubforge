@@ -5,7 +5,7 @@
 import type { ClubEntry } from '@clubforge/core';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 
 import { brandingOf, ClubforgeScope } from '../clubs/branding';
 import { useClubs } from '../clubs/context';

@@ -7,7 +7,7 @@ import { blockMember } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 
 import { useI18n } from '../i18n';
 import { useMe } from '../session';

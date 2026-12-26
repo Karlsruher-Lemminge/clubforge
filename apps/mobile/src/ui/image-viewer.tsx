@@ -7,7 +7,7 @@
 import { dateLocale, fmtDayLong, fmtTime } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, Image, Modal, PanResponder, Platform, Pressable, View, type ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 
 import { useFileUrl, useGetFileUrl } from '../attachment-context';
 import type { AttachmentRow } from '../attachments';

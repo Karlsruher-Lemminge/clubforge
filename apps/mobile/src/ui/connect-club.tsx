@@ -5,7 +5,7 @@
 import { type AccessToken, apiBase, type ClubErrorCode, type ClubManifest, ClubError, diag, findClub, normalizeHost, readableOn } from '@clubforge/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 
 import { createAuth } from '../auth/auth';
 import { useBrandingOf } from '../clubs/branding';

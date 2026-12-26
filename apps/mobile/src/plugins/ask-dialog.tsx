@@ -11,7 +11,7 @@
 import { guardQuestion, READY_MS } from '@clubforge/plugin-host';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from '../ui/insets';
 
 import { useI18n } from '../i18n';
 import { FS } from '../ui/fonts';

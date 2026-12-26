@@ -10,7 +10,7 @@ import { useQuery } from '@powersync/react';
 import { Share as LucideShare } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from './insets';
 
 import { failure } from '../auth/types';
 import { useClubs } from '../clubs/context';
