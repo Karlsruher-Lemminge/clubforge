@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Startet einen Android-Emulator ohne Fenster und wartet, bis er bereit ist. Für Linux mit KVM, auch in WSL2. Danach
+# scripts/app-test.sh. Unter macOS und Windows stattdessen den Emulator aus Android Studio nehmen (docs/app-tests.md).
+#
+#   scripts/app-emulator.sh [--api 34]    starten; das virtuelle Gerät clubforge-<api> entsteht beim ersten Mal
+#   scripts/app-emulator.sh --stop        beenden
+#
+# Braucht ANDROID_HOME mit platform-tools, emulator und dem System-Image google_apis: Es erlaubt Root-Zugriff, ohne den
+# app-test.sh kein Testzertifikat einrichten kann. google_apis_playstore erlaubt ihn nicht.
+set -euo pipefail
+die() { echo "app-emulator: $*" >&2; exit 1; }
+api=34 stop=0
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--api) api="${2:?API-Level fehlt}"; shift ;;
+	--stop) stop=1 ;;
+	-h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	*) die "Unbekannte Option: $1" ;;
+	esac
+	shift
+done
+[[ "$api" =~ ^[0-9]+$ ]] || die "Ungültiges API-Level: $api"
+[ -n "${ANDROID_HOME:-}" ] || die "ANDROID_HOME ist nicht gesetzt (docs/app-tests.md)"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+# Fester Port: So trifft --stop nur diesen Emulator, nie ein angeschlossenes Handy
+port=5580 serial=emulator-5580 avd="clubforge-$api"
+
+if [ "$stop" = 1 ]; then
+	adb -s "$serial" emu kill >/dev/null 2>&1 || die "Kein Emulator auf $serial"
+	exit 0
+fi
+[ "$(uname -s)" = Linux ] || die "Nur für Linux. Hier den Emulator aus Android Studio nehmen (docs/app-tests.md)"
+[ -r /dev/kvm ] && [ -w /dev/kvm ] || die "Kein Zugriff auf /dev/kvm: sudo usermod -aG kvm \$USER, danach neu anmelden"
+! grep -q "^$serial" <<<"$(adb devices)" || die "$serial läuft schon (beenden: scripts/app-emulator.sh --stop)"
+
+image="system-images;android-$api;google_apis;x86_64"
+[ -d "$ANDROID_HOME/${image//;//}" ] || die "System-Image fehlt: sdkmanager \"$image\""
+grep -qx "$avd" <<<"$(emulator -list-avds)" || echo no | avdmanager create avd -n "$avd" -k "$image" -d pixel_6 >/dev/null
+
+log="${TMPDIR:-/tmp}/$avd.log"
+start=$SECONDS
+# Ohne Snapshot: Jeder Start beginnt gleich. Software-Grafik, weil CI-Runner und WSL keine GPU haben
+setsid emulator -avd "$avd" -port "$port" -no-window -no-audio -no-boot-anim -no-snapshot -writable-system \
+	-gpu swiftshader_indirect -memory 2048 -cores 2 >"$log" 2>&1 </dev/null &
+pid=$!
+until [ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+	kill -0 "$pid" 2>/dev/null || { tail -n 20 "$log" >&2; die "Emulator beendet sich, Protokoll: $log"; }
+	[ $((SECONDS - start)) -lt 300 ] || die "Emulator nach 5 Minuten nicht bereit, Protokoll: $log"
+	sleep 2
+done
+# Kurze Hänger auf langsamen Rechnern sollen keinen Dialog über die App legen; Animationen machen Abläufe wacklig
+# shellcheck disable=SC2016 # läuft im Emulator
+adb -s "$serial" shell 'settings put global hide_error_dialogs 1
+	for x in window_animation_scale transition_animation_scale animator_duration_scale; do settings put global $x 0; done'
+echo "$serial bereit nach $((SECONDS - start)) s (Android $(adb -s "$serial" shell getprop ro.build.version.release | tr -d '\r'))"

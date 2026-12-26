@@ -1,0 +1,50 @@
+# Verein HOST verbinden und mit dem Code aus der Mail anmelden, ganz in der App. Beginnt bei „Verein verbinden“ und
+# endet in der App des Vereins. Die Tastatur bleibt absichtlich offen: Kein Feld und kein Knopf darf darunter liegen.
+appId: org.clubforge.app
+---
+- extendedWaitUntil:
+    visible: {id: club-host-input}
+    timeout: 60000
+- tapOn: {id: club-host-input}
+- inputText: ${HOST}
+- tapOn: {id: club-check}
+- extendedWaitUntil:
+    visible: {id: club-preview}
+    timeout: 30000
+- takeScreenshot: verein
+# Mit nur einem Anmeldeweg steht das Mailfeld gleich da
+- extendedWaitUntil:
+    visible: {id: "login-email|login-email-input"}
+    timeout: 30000
+- runFlow:
+    when: {visible: {id: login-email}}
+    commands: [{tapOn: {id: login-email}}]
+- tapOn: {id: login-email-input}
+- inputText: ${MAIL}
+- evalScript: ${output.seit = Date.now()}
+- tapOn: {id: login-email-send}
+- extendedWaitUntil:
+    visible: {id: login-code-input}
+    timeout: 30000
+- runScript: mailcode.js
+- tapOn: {id: login-code-input}
+- inputText: ${output.code}
+- tapOn: {id: login-code-submit}
+# Einmal je Gerät die Darstellung, einmal je Person die Begrüßung, dazwischen der erste Abgleich
+- extendedWaitUntil:
+    visible: {id: "display-choice|onboarding|nav-heute"}
+    timeout: 90000
+- runFlow:
+    when: {visible: {id: display-choice}}
+    commands:
+      - scrollUntilVisible: {element: {id: display-choice-confirm}}
+      - tapOn: {id: display-choice-confirm}
+      - extendedWaitUntil:
+          visible: {id: "onboarding|nav-heute"}
+          timeout: 60000
+- runFlow:
+    when: {visible: {id: onboarding}}
+    commands: [{tapOn: {id: onboarding-skip-all}}]
+- extendedWaitUntil:
+    visible: {id: nav-heute}
+    timeout: 60000

@@ -1,0 +1,62 @@
+# Kernablauf: Verein verbinden, mit dem Code aus der Mail anmelden, absagen und zusagen, App neu starten,
+# Chat-Nachricht. Beginnt mit einer leeren App. Aufruf über scripts/app-test.sh (docs/app-tests.md) oder direkt:
+#   maestro test -e HOST=<host[:port]> -e MAIL=<adresse> -e MAILPIT=<url> apps/mobile/.maestro/kern.yaml
+appId: org.clubforge.app
+# Vorgaben: Ohne „||“ gewänne der Wert hier gegen den beim Aufruf mit -e
+env:
+  MAIL: ${MAIL || "mia.mitglied@example.org"}
+  # Termin aus dem Testverein, für den sich die Person noch anmelden kann
+  TERMIN: ${TERMIN || "Vereinsabend"}
+---
+- launchApp:
+    clearState: true
+- runFlow: bausteine/anmelden.yaml
+- takeScreenshot: heute
+
+# Termin über die Suche öffnen, ab- und wieder zusagen. „pending“ verschwindet erst mit der Antwort des Servers
+- tapOn: {id: nav-suche}
+- extendedWaitUntil:
+    visible: {id: search-input}
+    timeout: 15000
+- tapOn: {id: search-input}
+- inputText: ${TERMIN}
+- extendedWaitUntil:
+    visible: {id: search-hit}
+    timeout: 20000
+- tapOn: {id: search-hit, index: 0}
+- extendedWaitUntil:
+    visible: {id: rsvp-going}
+    timeout: 15000
+- tapOn: {id: rsvp-declined}
+- extendedWaitUntil:
+    visible: {id: my-status, text: "Nicht dabei|Not going"}
+    timeout: 20000
+- tapOn: {id: rsvp-going}
+- extendedWaitUntil:
+    visible: {id: my-status, text: "Dabei|Going"}
+    timeout: 20000
+- takeScreenshot: zusage
+
+# Neustart: Die Sitzung bleibt, die Daten kommen aus der lokalen Datenbank
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: {id: nav-chats}
+    timeout: 60000
+- tapOn: {id: nav-chats}
+- extendedWaitUntil:
+    visible: {id: chat-title}
+    timeout: 20000
+- tapOn: {id: chat-title, index: 0}
+- extendedWaitUntil:
+    visible: {id: composer}
+    timeout: 20000
+- tapOn: {id: composer}
+- evalScript: ${output.text = 'App-Test ' + Date.now()}
+- inputText: ${output.text}
+# Senden bei offener Tastatur: Sie darf den Knopf nicht verdecken
+- tapOn: {id: send}
+- extendedWaitUntil:
+    visible: {text: "${output.text}"}
+    timeout: 20000
+- takeScreenshot: chat

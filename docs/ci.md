@@ -98,6 +98,7 @@ Der Test darf nie abgeschwächt werden, nur damit er grün wird.
 
 ## Bekannte Punkte
 
+- **Native Apps** baut und testet die CI noch nicht. Bis dahin von Hand: [Android-App bauen und testen](app-tests.md).
 - **Laufzeit des Seeds.** Der Seed erzeugt 100.000 Nachrichten; PowerSync repliziert sie mit. Das kostet in
   der CI einige Minuten und gehört in jeden `server`-Lauf. Ein kleinerer Seed für die CI wäre eine Code-Änderung.
 - **Architektur.** Die Messungen laufen auf arm64; die CI läuft auf amd64. Die verwendeten Images sind

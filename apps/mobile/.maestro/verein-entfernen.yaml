@@ -2,6 +2,10 @@
 appId: org.clubforge.app
 ---
 - launchApp
+- extendedWaitUntil:
+    visible:
+      id: nav-profil
+    timeout: 60000
 - tapOn:
     id: nav-profil
 - scrollUntilVisible:
@@ -9,7 +13,7 @@ appId: org.clubforge.app
       id: club-remove
 - tapOn:
     id: club-remove
-- tapOn: "Entfernen"
+- tapOn: "Entfernen|Remove"
 - extendedWaitUntil:
     visible:
       id: nav-heute

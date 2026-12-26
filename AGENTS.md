@@ -69,6 +69,9 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   3. Im PR: Die ganze Server-Suite läuft in der CI und muss vor dem Merge grün sein. Bei größeren Änderungen (z. B.
      Migrationen, Rechte, Sync) schlägt ein Agent vor, Server-Suite und E2E vorher lokal laufen zu lassen, und startet sie
      erst nach Zustimmung.
+- Android-App: `scripts/app-emulator.sh` und `scripts/app-test.sh` fahren die Maestro-Abläufe aus `apps/mobile/.maestro` gegen
+  den Teststack ([docs/app-tests.md](docs/app-tests.md)). Bei Änderungen an Anmeldung, Sync, Navigation, Anhängen und nativen
+  Paketen vor dem Merge laufen lassen; in der CI laufen sie noch nicht.
 - Das Image (`docker compose -f deploy/compose.yaml build web`, enthält den Web-Export)
   muss bauen, wenn `apps/mobile` oder `packages/core` betroffen sind.
 
