@@ -100,8 +100,7 @@ test('Rudel: private Rudel sind unsichtbar, Anlegen nur für Vereins-Admins', as
   await expect(eva.page.getByTestId('discover-list')).toContainText('Schwimmen Frühgruppe', { timeout: 30_000 });
   await expect(eva.page.getByTestId('discover-list')).not.toContainText('Orga Kasse');
   await expect(eva.page.getByTestId('rudel-create')).toHaveCount(0);
-  // Die Abteilungs-Gruppierung steht in der Übersicht
-  await eva.page.getByTestId('rudel-tab-mine').click();
+  // Die Abteilung steht an der Gruppe
   await expect(eva.page.getByTestId('rudel-list')).toContainText('Triathlon');
   await eva.ctx.close();
 });
