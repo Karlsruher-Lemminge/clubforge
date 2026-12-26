@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useTerms } from '../../../src/clubs/branding';
 import { useAllTerms, useModule } from '../../../src/club-config';
 import { type OccurrenceRow, useOccurrence } from '../../../src/data';
 import { useErrorText, useI18n } from '../../../src/i18n';
@@ -162,9 +163,10 @@ export default function EditOccurrence() {
       </DetailScreen>
     );
 
-  if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} occ={o} summary={<>{summary}{ev.rrule ? null : source}</>} onDone={back} />;
+  if (scope === 'this') return <EditSingle id={o.id} start={o.start_at} end={o.end_at} title={o.title} cancelled={!!o.cancelled_at} single={!ev.rrule} occ={o} summary={<>{summary}{ev.rrule ? null : source}</>} onDone={back} onDetails={ev.rrule ? undefined : () => setScope('all')} />;
+  const once = !ev.rrule;
 
-  const start = scope === 'all' ? ev.local_start : `${berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' })}T${ev.local_start.slice(11, 16)}`;
+  const start = scope === 'all' && !once ? ev.local_start : `${berlin(o.start_at, { year: 'numeric', month: '2-digit', day: '2-digit' })}T${once ? berlin(o.start_at, { hour: '2-digit', minute: '2-digit' }) : ev.local_start.slice(11, 16)}`;
   const initial: EventValues = {
     title: ev.title,
     description: ev.description ?? '',
@@ -229,18 +231,30 @@ export default function EditOccurrence() {
   }
 
   return (
-    <DetailScreen testID="edit-series" title={scope === 'all' ? tr('calendar.editAll', { other: E.other }) : tr('calendar.editThisAndFollowing', { thisAcc: cap(E.this.acc) })} back={`/termin/${o.id}`}>
+    <DetailScreen testID="edit-series" title={once ? tr('calendar.form.details') : scope === 'all' ? tr('calendar.editAll', { other: E.other }) : tr('calendar.editThisAndFollowing', { thisAcc: cap(E.this.acc) })} back={`/termin/${o.id}`}>
       {summary}
-      <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21, maxWidth: 720 }}>
-        {scope === 'all' ? tr('calendar.form.seriesAllHelp', { other: E.other }) : tr('calendar.form.seriesFollowingHelp', { day, other: E.other })}
-      </Text>
+      {once ? null : (
+        <Text style={{ fontSize: FS.sm + 1, color: t.muted, lineHeight: 21, maxWidth: 720 }}>
+          {scope === 'all' ? tr('calendar.form.seriesAllHelp', { other: E.other }) : tr('calendar.form.seriesFollowingHelp', { day, other: E.other })}
+        </Text>
+      )}
       {error ? <Text style={{ fontSize: FS.sm, color: t.danger }}>{error}</Text> : null}
       <EventForm
         initial={initial}
-        submitLabel={tr('common.next')}
+        detailsOnly={once}
+        submitLabel={tr(once ? 'common.save' : 'common.next')}
         onCancel={back}
         onSubmit={(v) => {
-          const fields = toFields(v);
+          // Einmalig: Titel und Zeit des Events unverändert mitgeben, sonst gälte eine einzelne Verschiebung doppelt
+          const fields = toFields(once ? { ...v, title: ev.title, date: ev.local_start.slice(0, 10), time: ev.local_start.slice(11, 16), duration_min: ev.duration_min } : v);
+          if (once) {
+            auth
+              .apiSend<Preview>('POST', `/api/v1/events/${ev.id}/preview-change`, body(fields))
+              .then((p) => runOnline(auth, 'event.update', { event_id: ev.id, generation: p.generation, ...body(fields) }, intent))
+              .then(back)
+              .catch((e) => setError(errorText(e)));
+            return;
+          }
           auth
             .apiSend<Preview>('POST', `/api/v1/events/${ev.id}/preview-change`, body(fields))
             .then((preview) => setPending({ fields, preview }))
@@ -291,6 +305,7 @@ function EditSingle({
   occ,
   summary,
   onDone,
+  onDetails,
 }: {
   id: string;
   start: string;
@@ -301,10 +316,13 @@ function EditSingle({
   occ: OccurrenceRow;
   summary: React.ReactNode;
   onDone: () => void;
+  /** Einmaliger Termin: Ort, Gruppen, Plätze und Zusagen im ganzen Formular */
+  onDetails?: () => void;
 }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
+  const groups = useTerms().other;
   const E = useAllTerms().event;
   const { auth } = useSession();
   const [date, setDate] = useState(berlin(start, { year: 'numeric', month: '2-digit', day: '2-digit' }));
@@ -402,6 +420,9 @@ function EditSingle({
             })
           }
         />
+        {onDetails ? (
+          <RadioCard testID="occ-details" radio={false} trailing={<ChevronRight size={18} color={t.muted} strokeWidth={2.2} />} title={tr('calendar.form.details')} help={tr('calendar.form.detailsHelp', { groups })} selected={false} onPress={onDetails} />
+        ) : null}
         <View testID="occ-cancel-section" style={divided}>
           <Text accessibilityRole="header" style={{ fontSize: FS.lg + 1, fontWeight: '700', color: t.text }}>
             {cancelled ? tr('calendar.isCancelled', { theNom: cap(E.the.nom) }) : tr('calendar.cancelOne', { one: E.one })}

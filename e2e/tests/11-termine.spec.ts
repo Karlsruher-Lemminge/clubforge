@@ -104,6 +104,8 @@ test('Termine: Zusagen erst ab einem Zeitpunkt, absagen geht vorher', async ({ b
   // ab sofort: Der Knopf geht auf, ohne die Seite neu zu laden
   await t.getByTestId(`occ-${await firstOccurrence(t, title)}`).click();
   await t.getByTestId('occ-edit').click();
+  await t.getByTestId('occ-details').click();
+  await expect(t.getByTestId('ev-title')).toHaveCount(0);
   await t.getByTestId('ev-row-rsvp-toggle').click();
   await t.getByTestId('ev-opens-now').click();
   await t.getByTestId('ev-submit').click();

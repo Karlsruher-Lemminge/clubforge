@@ -414,7 +414,9 @@
     "maybeOff": "ohne „Vielleicht“",
     "listOwn": "Liste nur für Verantwortliche",
     "guestsShort": "Gäste erlaubt",
-    "minN": "mindestens {count}"
+    "minN": "mindestens {count}",
+    "details": "Weitere Angaben",
+    "detailsHelp": "Ort, {groups}, Plätze und Zusagen. Ungespeichertes auf dieser Seite geht dabei verloren."
   },
   "status": {
     "going": "Dabei",

@@ -414,7 +414,9 @@
     "maybeOff": "no “maybe”",
     "listOwn": "list for organisers only",
     "guestsShort": "guests allowed",
-    "minN": "at least {count}"
+    "minN": "at least {count}",
+    "details": "More details",
+    "detailsHelp": "Place, {groups}, seats and responses. Unsaved changes on this page are lost."
   },
   "status": {
     "going": "Going",

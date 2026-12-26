@@ -528,7 +528,7 @@ export function EventForm({
   submitLabel,
   onSubmit,
   onCancel,
-  lockRepeat,
+  detailsOnly,
   templates,
   datePinned,
   intro,
@@ -537,7 +537,8 @@ export function EventForm({
   submitLabel: string;
   onSubmit: (v: EventValues) => void;
   onCancel: () => void;
-  lockRepeat?: boolean; // Einzeltermin einer Serie: Wiederholung nicht änderbar
+  /** Einmaliger Termin: Titel, Zeit und Wiederholung stehen auf der Seite davor, hier nur alles andere */
+  detailsOnly?: boolean;
   /** Beim Anlegen: frühere eigene Termine als Vorlage anbieten */
   templates?: boolean;
   /** Tag kam von außen (Kalendertag, Terminfindung): Vorlagen lassen ihn stehen */
@@ -642,7 +643,7 @@ export function EventForm({
       date,
       time,
       duration_min: tp.duration_min > 0 ? tp.duration_min : p.duration_min,
-      repeat: lockRepeat ? p.repeat : repeat,
+      repeat,
       visibility: tp.visibility === 'club' ? 'club' : 'rudel',
       rudel_ids: jsonIds(tp.rudel_ids).filter((id) => mine.has(id)),
       responsible_ids: jsonIds(tp.responsible_ids),
@@ -902,7 +903,7 @@ export function EventForm({
         </Text>
         {intro ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{intro}</Text> : null}
       </View>
-      {!lockRepeat ? (
+      {!detailsOnly ? (
         <FormRow id="repeat" label={tr('calendar.repeat')} value={tr(`calendar.repeatKind.${v.repeat.kind}`)} quiet={v.repeat.kind === 'none'} open={!!open.repeat} onToggle={() => toggle('repeat')}>
           <Choice testID="ev-repeat" value={v.repeat.kind} onChange={(k) => rep({ kind: k })} options={repeatKinds} />
           {allRepeat ? null : <MoreChip testID="ev-repeat-more" label={tr('calendar.form.repeatMore')} onPress={() => setAllRepeat(true)} />}
@@ -1090,9 +1091,9 @@ export function EventForm({
     <View testID="event-form" style={[{ gap: 24 }, cols ? null : { maxWidth: 720 }]}>
       <View style={cols ? { flexDirection: 'row', alignItems: 'flex-start', gap: 40 } : { gap: 24 }}>
         <View style={[column, { gap: 16 }]}>
-          {titleBlock}
+          {detailsOnly ? null : titleBlock}
           <View>
-            {whenRow}
+            {detailsOnly ? null : whenRow}
             {whereRow}
             {whoRow}
           </View>
