@@ -56,8 +56,8 @@ nicht nötig und wird nicht gebaut.
 ### `e2e.yml`
 
 Wie `server`, zusätzlich Web-Export und E2E-Image, danach `seed e2e` (Fixture-Termine) und
-`npx playwright test`. Berichte (`results.json`, `measurements.json`, Screenshots, Traces) liegen als Artefakt
-`e2e-reports` am Lauf. `e2e/reports/auth/` (gespeicherte Sitzungen) wird nicht hochgeladen.
+`npx playwright test`. Die Suite läuft in drei gleichzeitigen Teilen (`--shard`, ganze Dateien), jeder mit eigenem Stack.
+Berichte (`results.json`, `measurements.json`, Screenshots, Traces) liegen je Teil als Artefakt `e2e-reports-<Teil>` am Lauf. `e2e/reports/auth/` (gespeicherte Sitzungen) wird nicht hochgeladen.
 
 ### `desktop.yml`
 

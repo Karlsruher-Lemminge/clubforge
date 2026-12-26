@@ -1,6 +1,7 @@
 name: e2e
 
-# Nur vor einem Release (full.yml) oder von Hand: Die Suite braucht über 40 Actions-Minuten.
+# Nur vor einem Release (full.yml) oder von Hand: Die Suite braucht rund 55 Minuten Testzeit. Deshalb läuft sie in drei
+# Teilen (ganze Dateien), jeder gegen einen eigenen Stack. `fail-fast: false`: Jeder Teil läuft zu Ende.
 on:
   workflow_dispatch:
   workflow_call:
@@ -14,9 +15,13 @@ permissions:
 
 jobs:
   playwright:
-    name: Playwright gegen den Stack
+    name: Playwright gegen den Stack (${{ matrix.teil }}/3)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3]
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -32,7 +37,7 @@ jobs:
         run: $COMPOSE --profile tools run --rm -T seed python -m clubforge.seed e2e
 
       - name: Playwright-Suite
-        run: $COMPOSE --profile tools run --rm -T e2e npx playwright test
+        run: $COMPOSE --profile tools run --rm -T e2e npx playwright test --shard=${{ matrix.teil }}/3
 
       - name: Logs bei Fehler
         if: failure()
@@ -45,7 +50,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: e2e-reports
+          name: e2e-reports-${{ matrix.teil }}
           # auth/ enthält gespeicherte Sitzungen der Testpersonen (nur für diesen Wegwerf-Stack gültig)
           path: |
             e2e/reports
