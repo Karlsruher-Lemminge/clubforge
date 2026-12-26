@@ -4,7 +4,7 @@
  * der Uhr als Parameter, Kalendertage immer in Europe/Berlin (`localDate`), nie in 24-Stunden-Schritten.
  */
 import { localDate } from './format';
-import { addDays, mondayOf } from './month';
+import { addDays } from './month';
 import { ANSWER_DAYS, type AnswerContext, answerDeadline, type AnswerRow, isFull, openAnswers } from './open-answers';
 import { notYetOpen } from './rsvp-opens';
 
@@ -37,11 +37,13 @@ export interface DayItem<T> {
   lastDay: string | null;
 }
 
-/** `week`: Rest dieser Kalenderwoche, `nextWeek`: Montag bis Sonntag danach. */
-export type DaySectionKind = 'today' | 'tomorrow' | 'week' | 'nextWeek' | 'later';
+/** Überschrift eines Tags: „Heute“, „Morgen, Samstag“, sonst Wochentag und Datum. */
+export type DaySectionKind = 'today' | 'tomorrow' | 'date';
 
 export interface DaySection<T> {
   kind: DaySectionKind;
+  /** Kalendertag (YYYY-MM-DD); ein laufender Termin von gestern steht unter heute */
+  day: string;
   items: DayItem<T>[];
 }
 
@@ -56,13 +58,10 @@ export interface DayList<T> {
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const MINE = new Set(['going', 'maybe', 'waitlist']);
 
-/** Abschnitt eines Kalendertags; ein laufender Termin von gestern gehört zu heute. */
+/** Art der Überschrift eines Kalendertags; ein laufender Termin von gestern gehört zu heute. */
 export function daySection(day: string, today: string): DaySectionKind {
   if (day <= today) return 'today';
-  if (day === addDays(today, 1)) return 'tomorrow';
-  const nextMonday = addDays(mondayOf(today), 7);
-  if (day < nextMonday) return 'week';
-  return day < addDays(nextMonday, 7) ? 'nextWeek' : 'later';
+  return day === addDays(today, 1) ? 'tomorrow' : 'date';
 }
 
 /** Letzter Kalendertag, sonst null. Ein Ende genau um Mitternacht zählt zum Tag davor. */
@@ -107,8 +106,9 @@ export function dayList<T extends DayRow>(rows: readonly T[], c: DayListContext,
   const big = shown.find((o) => asked.has(o.id));
   const sections: DaySection<T>[] = [];
   for (const o of shown) {
-    const kind = daySection(localDate(o.start_at), today);
-    if (sections[sections.length - 1]?.kind !== kind) sections.push({ kind, items: [] });
+    const start = localDate(o.start_at);
+    const day = start < today ? today : start;
+    if (sections[sections.length - 1]?.day !== day) sections.push({ kind: daySection(day, today), day, items: [] });
     const mark: DayMark = o.cancelled_at ? 'cancelled' : asked.has(o.id) ? (c.held?.has(o.id) ? 'held' : 'open') : (o.my_status as DayMark);
     sections[sections.length - 1].items.push({ row: o, mark, next: o === next, big: o === big, running: running(o), lastDay: lastDayOf(o) });
   }

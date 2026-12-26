@@ -2,10 +2,6 @@
   "days": {
     "today": "Heute",
     "tomorrow": "Morgen, {weekday}",
-    "week": "Diese Woche",
-    "nextWeek": "Nächste Woche",
-    "later": "Später",
-    "nobody": "noch niemand dabei",
     "since": "seit {day}",
     "until": "bis {day}",
     "more": {

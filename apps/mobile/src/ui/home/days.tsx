@@ -4,7 +4,6 @@
  * kleine. Nach dem Tippen bleibt die Zeile an ihrem Platz und bietet „Rückgängig“ an.
  */
 import {
-  addDays,
   answerDeadline,
   type CommitmentStatus,
   dateLocale,
@@ -12,6 +11,7 @@ import {
   type DayList,
   type DaySectionKind,
   fmtDay,
+  fmtDayLong,
   fmtTime,
   holdAnswer,
   HOME_ANSWERS,
@@ -30,7 +30,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { eventGroups, type UpcomingRow } from '../../data';
 import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
-import { attendanceLabel, DAY, pressed, untilText } from '../calendar/parts';
+import { attendanceLabel, DAY, pressed } from '../calendar/parts';
 import { dayParts } from '../dates';
 import { FAMILY, FS } from '../fonts';
 import { openLink } from '../club-links';
@@ -61,18 +61,18 @@ export function useAnswered(rows: UpcomingRow[], held: Held): { rows: UpcomingRo
 
 export function HomeDays({ list, held, nowIso, onUndo }: { list: DayList<UpcomingRow>; held: Held; nowIso: string; onUndo: (id: string) => void }) {
   const { t: tr, locale } = useI18n();
-  const title = (kind: DaySectionKind) => {
+  const title = (kind: DaySectionKind, day: string) => {
+    const noon = `${day}T12:00:00.000Z`;
     if (kind === 'today') return tr('home.days.today');
-    if (kind === 'tomorrow') return tr('home.days.tomorrow', { weekday: dayParts(`${addDays(localDate(nowIso), 1)}T12:00:00.000Z`, dateLocale(locale)).weekday });
-    if (kind === 'week') return tr('home.days.week');
-    return kind === 'nextWeek' ? tr('home.days.nextWeek') : tr('home.days.later');
+    if (kind === 'tomorrow') return tr('home.days.tomorrow', { weekday: dayParts(noon, dateLocale(locale)).weekday });
+    return fmtDayLong(noon, dateLocale(locale), 'other', new Date(nowIso));
   };
   if (!list.sections.length) return null;
   const all = list.open > HOME_ANSWERS ? <Button testID="answers-all" kind="ghost" label={tr('home.answers.all')} onPress={() => router.push('/kalender?filter=offen' as never)} /> : undefined;
   return (
     <View testID="home-days" style={{ gap: 20 }}>
       {list.sections.map((s, i) => (
-        <Section key={s.kind} testID={`home-days-${s.kind}`} title={title(s.kind)} action={i === 0 ? all : undefined}>
+        <Section key={s.day} testID={`home-day-${s.day}`} title={title(s.kind, s.day)} action={i === 0 ? all : undefined}>
           <Group>
             {s.items.map((item) => (
               <DayRowItem key={item.row.id} item={item} kind={s.kind} held={held.get(item.row.id)} nowIso={nowIso} onUndo={() => onUndo(item.row.id)} />
@@ -121,10 +121,8 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
   const deadline = answerDeadline(o);
   const soon = !!o.rsvp_deadline_min && Date.parse(deadline) - Date.parse(nowIso) < 3 * DAY;
   const note = !asking ? '' : full ? tr('home.days.fullWait') : soon ? tr('home.answers.until', { day: fmtDay(deadline, loc), time: fmtTime(deadline, loc) }) : '';
-  const day = kind === 'today' || kind === 'tomorrow' ? null : kind === 'later' ? fmtDay(o.start_at, loc) : new Intl.DateTimeFormat(loc, { weekday: 'short', timeZone: 'Europe/Berlin' }).format(new Date(o.start_at));
   const facts = [
-    item.running ? tr('calendar.home.running') : next ? untilText(tr, o, nowIso) : null,
-    day,
+    item.running ? tr('calendar.home.running') : null,
     // Begonnen an einem anderen Tag: Die Uhrzeit links allein führte in die Irre
     kind === 'today' && localDate(o.start_at) < localDate(nowIso) ? tr('home.days.since', { day: fmtDay(o.start_at, loc) }) : null,
     item.lastDay ? tr('home.days.until', { day: fmtDay(o.end_at, loc) }) : null,
@@ -177,7 +175,7 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
                     {held !== 'going' ? tr('home.answers.saidDeclined') : full ? tr('home.answers.saidWaitlist') : tr('home.answers.saidGoing')}
                   </Text>
                 ) : (
-                  <Facts o={o} facts={facts} tail={mark === 'cancelled' ? null : count ? attendanceLabel(tr, o) : tr('home.days.nobody')} />
+                  <Facts o={o} facts={facts} tail={mark === 'cancelled' ? null : count ? attendanceLabel(tr, o) : null} />
                 )}
                 {note ? <Text style={{ fontSize: FS.sm, fontWeight: '700', color: t.text }}>{note}</Text> : null}
               </View>

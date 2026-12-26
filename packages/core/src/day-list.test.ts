@@ -15,8 +15,8 @@ const row = (id: string, start: string, o: Partial<DayRow> = {}): DayRow => ({
 const berlin = (day: string, time: string) => berlinToIso(day, time);
 const ctx = (o: Partial<DayListContext> = {}): DayListContext => ({ me: 'ich', now: NOW, myGroups: new Set(['g1']), series: new Map(), ...o });
 const going = { my_status: 'going' };
-/** Kurzform: Abschnitt → IDs */
-const shape = (l: ReturnType<typeof dayList<DayRow>>) => l.sections.map((s) => [s.kind, s.items.map((i) => i.row.id).join(' ')]);
+/** Kurzform: Tag → IDs */
+const shape = (l: ReturnType<typeof dayList<DayRow>>) => l.sections.map((s) => [s.kind === 'date' ? s.day.slice(5) : s.kind, s.items.map((i) => i.row.id).join(' ')]);
 const items = (l: ReturnType<typeof dayList<DayRow>>) => l.sections.flatMap((s) => s.items);
 const item = (l: ReturnType<typeof dayList<DayRow>>, id: string) => items(l).find((i) => i.row.id === id)!;
 
@@ -32,13 +32,13 @@ describe('Tagesliste auf „Heute“', () => {
       ],
       ctx(),
     );
-    expect(shape(l)).toEqual([['today', 'heute'], ['tomorrow', 'morgen'], ['week', 'freitag'], ['nextWeek', 'naechste'], ['later', 'spaeter']]);
+    expect(shape(l)).toEqual([['today', 'heute'], ['tomorrow', 'morgen'], ['06-12', 'freitag'], ['06-15', 'naechste'], ['06-22', 'spaeter']]);
     expect(items(l).map((i) => i.mark)).toEqual(['open', 'going', 'maybe', 'open', 'open']);
     expect(l).toMatchObject({ open: 3, more: 0 });
   });
 
-  it('am Sonntag folgt auf morgen gleich die nächste Woche', () => {
-    expect(['2026-06-14', '2026-06-15', '2026-06-16', '2026-06-21', '2026-06-22'].map((d) => daySection(d, '2026-06-14'))).toEqual(['today', 'tomorrow', 'nextWeek', 'nextWeek', 'later']);
+  it('Überschrift: heute und morgen in Worten, sonst das Datum; Laufendes von gestern gehört zu heute', () => {
+    expect(['2026-06-13', '2026-06-14', '2026-06-15', '2026-06-16'].map((d) => daySection(d, '2026-06-14'))).toEqual(['today', 'today', 'tomorrow', 'date']);
   });
 
   it('Absagen, Vergangenes und Termine anderer Gruppen fehlen', () => {
@@ -144,9 +144,9 @@ describe('Umfang', () => {
 
   it('nach 14 Tagen nur noch die nächste Zusage, wenn sonst keine da ist', () => {
     const far = [row('fern', berlin('2026-07-20', '09:00'), going), row('ferner', berlin('2026-07-27', '09:00'), going)];
-    expect(shape(dayList(far, ctx()))).toEqual([['later', 'fern']]);
-    expect(shape(dayList([row('nah', berlin('2026-06-12', '09:00'), going), ...far], ctx()))).toEqual([['week', 'nah']]);
-    expect(shape(dayList([row('aus', berlin('2026-06-12', '09:00'), { ...going, cancelled_at: NOW }), ...far], ctx()))).toEqual([['week', 'aus'], ['later', 'fern']]);
+    expect(shape(dayList(far, ctx()))).toEqual([['07-20', 'fern']]);
+    expect(shape(dayList([row('nah', berlin('2026-06-12', '09:00'), going), ...far], ctx()))).toEqual([['06-12', 'nah']]);
+    expect(shape(dayList([row('aus', berlin('2026-06-12', '09:00'), { ...going, cancelled_at: NOW }), ...far], ctx()))).toEqual([['06-12', 'aus'], ['07-20', 'fern']]);
   });
 });
 
