@@ -5,6 +5,8 @@
 	admin off
 	servers {
 		protocols h1 h2
+		trusted_proxies static {$CF_TRUSTED_PROXIES:127.0.0.1/32}
+		trusted_proxies_strict
 	}
 }
 
@@ -13,6 +15,8 @@ import /etc/caddy/dienste.caddy
 
 # Kopfzeilen für jede Antwort (alle drei Hosts)
 (sicherheit) {
+	# Die API nimmt die erste Adresse: Hier steht die geprüfte, nicht was die Anfrage selbst behauptet
+	request_header X-Forwarded-For {client_ip}
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		-Server

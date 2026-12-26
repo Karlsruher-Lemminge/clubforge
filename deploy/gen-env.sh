@@ -152,6 +152,8 @@ LOGIN_PORT=443
 BOOTSTRAP_TEST_USERS=false
 # Zitadel-Verwaltung (Console, Management-API) nur von diesen Adressen (CIDR, durch Leerzeichen getrennt); Standard: alle
 # CONSOLE_ALLOW="203.0.113.7/32"
+# Steht ein eigener Reverse-Proxy vor Caddy: dessen Adresse, sonst zählen alle Personen als ein Anschluss
+# CF_TRUSTED_PROXIES="172.18.0.1/32"
 # Zum Ausprobieren ohne Ratenlimit: https://acme-staging-v02.api.letsencrypt.org/directory (Zertifikate nicht vertrauenswürdig)
 # ACME_CA=
 EOF

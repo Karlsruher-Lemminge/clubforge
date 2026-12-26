@@ -48,6 +48,21 @@ Typische Gründe:
 Nach der Korrektur holt Caddy das Zertifikat beim nächsten Versuch von selbst (nach Minuten); `docker compose restart caddy`
 beschleunigt das.
 
+## Eigener Reverse-Proxy vor Caddy
+
+Steht vor Caddy ein eigener Proxy (nginx, Traefik), kommt jede Anfrage von dessen Adresse. Die Grenzen je Anschluss
+(Anmelde-Mails, öffentliche Formulare) gälten dann für alle gemeinsam. Deshalb in `.env` die Adresse eintragen, die Caddy
+vom Proxy sieht:
+
+```
+CF_TRUSTED_PROXIES="172.18.0.1/32"
+```
+
+Läuft der Proxy auf demselben Server, ist das die Gateway-Adresse des Docker-Netzes (erste Adresse aus `CF_SUBNET`, sonst
+`172.18.0.1`). Der Proxy muss `X-Forwarded-For` setzen, bei nginx mit
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Danach `docker compose up -d caddy`. Nur Adressen eintragen,
+die euch gehören: Ihnen glaubt Caddy, woher eine Anfrage stammt.
+
 ## Hostnamen nachträglich ändern
 
 Zitadel übernimmt einen neuen `LOGIN_HOST` beim nächsten Start (Setup-Schritt in `start-from-setup`). Danach gleicht

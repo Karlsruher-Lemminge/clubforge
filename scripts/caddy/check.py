@@ -42,6 +42,7 @@ class Api(BaseHTTPRequestHandler):
                      {"Content-Type": "application/json"}).items():
             self.send_header(k, v)
         self.send_header("X-Seen", json.dumps({"path": self.path, "cookie": self.headers.get("Cookie")}))
+        self.send_header("X-Von", self.headers.get("X-Forwarded-For") or "")
         if not fresh:
             self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -175,7 +176,7 @@ def ask(base: str, path: str, method: str = "GET", headers: dict | None = None, 
         c.close()
 
 
-def check(base: str) -> int:
+def check(base: str, proxy: bool) -> int:
     for _ in range(60):
         try:
             ask(base, "/api/v1/healthz")
@@ -192,6 +193,12 @@ def check(base: str) -> int:
 
     def seen(headers: list) -> dict:
         return json.loads(dict(headers).get("X-Seen", "{}"))
+
+    # Woher eine Anfrage kommt, glaubt Caddy nur einem eingetragenen Proxy (CF_TRUSTED_PROXIES), und dem nur die letzte
+    # Adresse; die API nimmt die erste
+    first = dict(ask(base, "/api/v1/me", headers={"X-Forwarded-For": "203.0.113.1, 198.51.100.7"})[1])["X-Von"].split(",")[0]
+    expect("Adresse hinter dem Proxy" if proxy else "erfundene Adresse", first if proxy else first in ("203.0.113.1", "198.51.100.7"),
+           "198.51.100.7" if proxy else False)
 
     # Paketdatei: jede Kopfzeile genau einmal und so, wie die API sie schickt; nichts von `(sicherheit)`
     own = {k.lower() for k in PACKAGE}
@@ -285,4 +292,4 @@ if __name__ == "__main__":
         ThreadingHTTPServer(("", 8080), Dienst).serve_forever()
     if sys.argv[1] == "innen":
         sys.exit(check_innen())
-    sys.exit(check(sys.argv[2]))
+    sys.exit(check(sys.argv[2], sys.argv[3:] == ["proxy"]))

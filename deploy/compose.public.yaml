@@ -30,6 +30,8 @@ services:
       ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
       # Wer die Zitadel-Verwaltung (Console, Management-API) erreichen darf, z. B. "203.0.113.7/32 2001:db8::/48"
       CONSOLE_ALLOW: ${CONSOLE_ALLOW:-0.0.0.0/0 ::/0}
+      # Eigener Reverse-Proxy vor Caddy (CIDR, durch Leerzeichen getrennt); Standard: keiner
+      CF_TRUSTED_PROXIES: ${CF_TRUSTED_PROXIES:-127.0.0.1/32}
     networks:
       default:
         # API und Bootstrap erreichen alle drei öffentlichen Adressen direkt über Caddy (Alias für PUBLIC_HOST steht in compose.yaml)

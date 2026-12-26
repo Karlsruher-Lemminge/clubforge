@@ -43,18 +43,20 @@ missing = [p for p in paths if p not in pages and not p.startswith(tuple(network
 assert len(paths) > 10 and not missing, f"fehlt in sw.js (NETWORK oder SERVER_PAGES): {missing}"
 EOF
 for file in Caddyfile Caddyfile.public Caddyfile.psscale; do
+	proxy="" && [ "$file" = Caddyfile.psscale ] && proxy=proxy
 	docker create --name "$net-caddy" --network "$net" --network-alias app.example.org --network-alias plugin-zettel -e CF_SUBNET="$subnet" \
 		-v "$ROOT/deploy/caddy/$file:/etc/caddy/Caddyfile:ro" -v "$ROOT/deploy/caddy/dienste.caddy:/etc/caddy/dienste.caddy:ro" -v "$work:/certs:ro" -v "$work/web:/srv/web:ro" \
 		-v "$work/login.caddy:/etc/caddy/login.caddy:ro" -v "$work/leer:/etc/caddy/extra:ro" \
 		-e APP_PORT=8443 -e SYNC_PORT=8444 -e LOGIN_PORT=8445 -e CONSOLE_ALLOW=127.0.0.1 -e CSP_SYNC=https://sync.example.org \
 		-e APP_HOST=http://app.example.org:8088 -e SYNC_HOST=http://sync.example.org:8081 -e ACME_EMAIL=admin@example.org \
-		-e ACME_CA=https://acme.example.org/directory "$CADDY" >/dev/null
+		-e ACME_CA=https://acme.example.org/directory \
+		-e CF_TRUSTED_PROXIES="127.0.0.1/32 ${proxy:+$subnet}" "$CADDY" >/dev/null
 	docker network connect --alias clubforge "$net-plugin" "$net-caddy"
 	docker start "$net-caddy" >/dev/null
 	url=https://app.example.org:8443
 	[ "$file" = Caddyfile.public ] && url=http://app.example.org:8088
 	echo "== $file"
-	docker run --rm --network "$net" -v "$ROOT/scripts/caddy:/t:ro" "$PYTHON" python /t/check.py check "$url" || {
+	docker run --rm --network "$net" -v "$ROOT/scripts/caddy:/t:ro" "$PYTHON" python /t/check.py check "$url" $proxy || {
 		fail=1
 		docker logs "$net-caddy" 2>&1 | tail -5
 	}

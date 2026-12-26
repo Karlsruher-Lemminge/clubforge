@@ -302,5 +302,5 @@ beiliegenden `Dockerfile` bauen.
 
 ### Updates und Backup
 
-`deploy/update.sh` lässt die Dienste in Ruhe, sie laufen weiter. `deploy/backup.sh` sichert Einrichtung, Zugang und `/data` mit, `deploy/restore.sh` spielt sie zurück und startet sie. Eine Datenbank in
+`deploy/update.sh` lässt die Dienste in Ruhe, sie laufen weiter. `deploy/backup.sh` sichert Einrichtung, Zugang und `/data` mit (bis 2 GB je Dienst, `BACKUP_PLUGIN_MAX_MB`; Speicher, CPU und Prozesse eines Dienstes sind begrenzt, der Platz für `/data` nicht, also die Platte im Blick behalten), `deploy/restore.sh` spielt sie zurück und startet sie. Eine Datenbank in
 `/data` sichert es im laufenden Betrieb; wer sicher gehen will, legt dort selbst regelmäßig eine fertige Kopie ab.

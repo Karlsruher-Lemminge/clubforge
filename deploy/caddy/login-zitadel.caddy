@@ -10,7 +10,7 @@
 	# v2-Schnittstellen, gRPC/Connect-Pfade, /debug – nur für CONSOLE_ALLOW (CIDR-Liste, Standard: alle).
 	# Empfohlen: auf die eigene Adresse beschränken. Die Anmeldung der Mitglieder ist davon nicht betroffen.
 	@oidc path /.well-known/* /oauth/v2/* /oidc/v1/* /assets/v1/* /idps/callback/*
-	@console remote_ip {$CONSOLE_ALLOW}
+	@console client_ip {$CONSOLE_ALLOW}
 	handle /ui/v2/login* {
 		reverse_proxy zitadel-login:3000
 	}

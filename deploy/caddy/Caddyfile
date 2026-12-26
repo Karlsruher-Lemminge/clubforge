@@ -4,6 +4,11 @@
 	# die Anfragen mit dessen Hostnamen an; der Proxy schickt als SNI den Namen des Zertifikats.
 	auto_https off
 	admin off
+	# Steht ein eigener Reverse-Proxy davor, kommt jede Anfrage von dessen Adresse. Nur ihm glauben wir, woher sie stammt
+	servers {
+		trusted_proxies static {$CF_TRUSTED_PROXIES:127.0.0.1/32}
+		trusted_proxies_strict
+	}
 }
 
 # Dienste der Plugins: Baustein (plugin_dienst) und der Eingang innerhalb der Docker-Netze
@@ -15,6 +20,8 @@ import /etc/caddy/dienste.caddy
 
 # Kopfzeilen für jede Antwort (wie Caddyfile.public, ohne HSTS: der Testmodus läuft auch mit selbstsigniertem Zertifikat)
 (sicherheit) {
+	# Die API nimmt die erste Adresse: Hier steht die geprüfte, nicht was die Anfrage selbst behauptet
+	request_header X-Forwarded-For {client_ip}
 	header {
 		-Server
 	}
@@ -222,7 +229,7 @@ https://:{$LOGIN_PORT} {
 		max_size 5MB
 	}
 	@oidc path /.well-known/* /oauth/v2/* /oidc/v1/* /assets/v1/* /idps/callback/*
-	@console remote_ip {$CONSOLE_ALLOW}
+	@console client_ip {$CONSOLE_ALLOW}
 	handle /ui/v2/login* {
 		reverse_proxy zitadel-login:3000
 	}

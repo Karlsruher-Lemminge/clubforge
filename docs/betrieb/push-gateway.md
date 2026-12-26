@@ -27,6 +27,7 @@ jeder Nachricht Zeitpunkt und Endpunkt (`/v1/push/…`), also ein Gerät und ein
 
 1. DNS und TLS-Proxy für den Host, Weiterleitung auf `BIND_IP:PUSHGW_PORT` (Standard `127.0.0.1:8446`) mit
    WebSocket-Upgrade. Der Proxy muss `X-Forwarded-For` **setzen, nicht ergänzen**: Danach richten sich die Grenzen je Adresse.
+   Anfragen über 16 KB lehnt das Gateway ab.
 2. Schlüssel als Dateien in `deploy/pushgw-secrets/` legen (anderer Ort: `PUSHGW_SECRETS_DIR`). Der Container liest sie unter
    `/run/pushgw` als Benutzer 10001: `chown 10001 deploy/pushgw-secrets/* && chmod 400 deploy/pushgw-secrets/*`. Der Ordner
    steht in `.gitignore` und `.dockerignore`. In die Backups des Vereins gehört er nicht; beide Schlüssel lassen sich neu ausstellen.

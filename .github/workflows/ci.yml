@@ -68,6 +68,8 @@ jobs:
         run: scripts/test-rollback.sh
       - name: check.sh wartet auf die Sync-Konfiguration (nachgestelltes docker, ohne Stack)
         run: scripts/test-check.sh
+      - name: backup.sh trotz unlesbarer Plugin-Daten (nachgestelltes docker, ohne Stack)
+        run: scripts/test-backup.sh
 
   app:
     name: App (tsc, Vitest, Web-Export)

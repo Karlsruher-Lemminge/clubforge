@@ -218,6 +218,9 @@ fi
 if [ -f "$bdir/.last-success" ]; then
 	age_h="$(( ( $(date +%s) - $(date -r "$bdir/.last-success" +%s) ) / 3600 ))"
 	if [ "$age_h" -le 36 ]; then ok "Letztes erfolgreiches Backup vor $age_h h"; else bad "Letztes erfolgreiches Backup vor $age_h h (erwartet täglich)"; fi
+	last="$(find "$bdir" -maxdepth 1 -type d -name 'clubforge-*' | sort | tail -n 1)"
+	lost="$(sed -n 's/^missing_plugin_data=//p' "$last/MANIFEST.txt" 2>/dev/null)"
+	[ -z "$lost" ] || hint "Im letzten Backup fehlen die Daten der Plugin-Dienste: $lost (BACKUP_PLUGIN_MAX_MB, docs/plugins/betrieb.md)"
 else
 	hint "Noch kein Backup gelaufen ($bdir/.last-success fehlt): deploy/backup.sh ausführen"
 fi
@@ -290,6 +293,12 @@ used="$(df -P / | awk 'NR==2 {gsub("%",""); print $5}')"
 if [ "$used" -ge 95 ]; then bad "Wurzeldateisystem zu ${used} % belegt"
 elif [ "$used" -ge 85 ]; then hint "Wurzeldateisystem zu ${used} % belegt"
 else ok "Wurzeldateisystem zu ${used} % belegt"; fi
+for f in "$DEPLOY_DIR"/plugins/*/compose.env; do  # die Volumes haben keine eigene Grenze
+	[ -e "$f" ] || continue
+	p="$(basename "$(dirname "$f")")"
+	mb="$(docker run --rm --network none -v "$(project)-plugin-${p}_daten:/v:ro" "$TOOLS_IMAGE" du -sm /v 2>/dev/null | cut -f1)"
+	if [ "${mb:-0}" -gt "$(envget BACKUP_PLUGIN_MAX_MB 2048)" ]; then hint "Plugin $p: Daten belegen $mb MB (mehr, als das Backup sichert)"; fi
+done
 
 echo
 if [ "$fails" -gt 0 ]; then echo "Ergebnis: $fails Fehler, $warns Warnungen"; exit 1; fi

@@ -54,12 +54,25 @@ extra=()
 for f in "$DEPLOY_DIR"/caddy/extra/*.caddy; do [ -e "$f" ] && extra+=("caddy/extra/$(basename "$f")"); done
 # Dienste von Plugins (deploy/plugin.sh): Einrichtung samt Zugang und je ein Volume mit ihren Daten
 for f in compose.plugins.yaml plugins; do [ ! -e "$DEPLOY_DIR/$f" ] || extra+=("$f"); done
+(cd "$DEPLOY_DIR" && tar -cf - .env branding "${extra[@]}") | age -r "$recipient" -o "$dir/config.tar.age"
+# Daten der Plugin-Dienste zuletzt: Ein Dienst, dessen Daten sich nicht oder nur riesig lesen lassen, soll das Backup des
+# Vereins nicht verhindern. Gemessen wird die Größe der Dateien, nicht der belegte Platz (Dateien mit Lücken).
+plugin_mb="$(envget BACKUP_PLUGIN_MAX_MB 2048)"
+plugin_data() {
+	docker run --rm --network none -v "$proj-plugin-${1}_daten:/v:ro" "$TOOLS_IMAGE" timeout 900 tar -C /v -cf - . |
+		head -c "$((plugin_mb * 1048576 + 1))" | age -r "$recipient" -o "$dir/plugin-$1.tar.age" &&
+		[ "$(wc -c <"$dir/plugin-$1.tar.age")" -le "$((plugin_mb * 1048576))" ]
+}
+missing=()
 for f in "$DEPLOY_DIR"/plugins/*/compose.env; do
 	[ -e "$f" ] || continue
 	p="$(basename "$(dirname "$f")")"
-	docker run --rm --network none -v "$proj-plugin-${p}_daten:/v:ro" "$TOOLS_IMAGE" tar -C /v -cf - . | age -r "$recipient" -o "$dir/plugin-$p.tar.age"
+	if ! plugin_data "$p"; then
+		rm -f "$dir/plugin-$p.tar.age"
+		missing+=("$p")
+		warn "Daten des Plugin-Dienstes '$p' nicht gesichert (nicht lesbar oder größer als $plugin_mb MB, BACKUP_PLUGIN_MAX_MB)"
+	fi
 done
-(cd "$DEPLOY_DIR" && tar -cf - .env branding "${extra[@]}") | age -r "$recipient" -o "$dir/config.tar.age"
 
 {
 	echo "created_utc=$stamp"
@@ -68,6 +81,7 @@ done
 	echo "version=$(installed_version)"
 	echo "image=$(envget CLUBFORGE_IMAGE)"
 	echo "app_host=$(envget APP_HOST "$(envget PUBLIC_HOST)")"
+	echo "missing_plugin_data=${missing[*]:-}"
 	if command -v sha256sum >/dev/null 2>&1; then (cd "$dir" && sha256sum -- *.age); else (cd "$dir" && shasum -a 256 -- *.age); fi
 } >"$dir/MANIFEST.txt"
 size="$(du -sh "$dir" | cut -f1)"

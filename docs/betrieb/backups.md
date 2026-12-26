@@ -24,6 +24,9 @@ nur den aktuellen Stand lädt; ohne das wächst der Speicher mit jeder Änderung
 Es läuft im Betrieb, Geräte merken nichts. Scheitert es, bleibt das Backup gültig; `check.sh` meldet, wenn es länger
 als drei Tage nicht gelaufen ist.
 
+**Dienste von Plugins:** Ihre Daten kommen als `plugin-<id>.tar.age` dazu, je Dienst bis 2 GB (`BACKUP_PLUGIN_MAX_MB`). Lassen
+sie sich nicht lesen oder sind sie größer, meldet `backup.sh` das und sichert alles andere trotzdem. Was fehlt, steht im `MANIFEST.txt`, und `check.sh` weist darauf hin.
+
 Aufbewahrung: **30 Tage** rollierend (`BACKUP_KEEP_DAYS`). Selbstlöschende Nachrichten sind in Backups noch bis zu 30 Tage
 nach ihrem Ablauf enthalten (verschlüsselt); das gehört in die Datenschutzhinweise für die Mitglieder.
 
