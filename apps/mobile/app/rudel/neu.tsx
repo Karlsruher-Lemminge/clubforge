@@ -29,7 +29,7 @@ export default function RudelNew() {
       title={title}
       back="/rudel"
       actions={
-        <View>
+        <View style={{ marginRight: 12 }}>
           <Tag label={tr('rudel.clubAdmin')} />
         </View>
       }
