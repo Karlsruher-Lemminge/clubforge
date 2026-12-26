@@ -113,16 +113,16 @@ export function Shell({ children }: { children: ReactNode }) {
           <View style={styles.sideBrand}>
             <Brand t={t} size={44} />
           </View>
-          <View accessibilityRole="menu" style={{ gap: 2, paddingHorizontal: 12 }}>
-            {main.map(side)}
-            {modules.integrations ? (
-                <SidebarApps />
-            ) : null}
-            <View style={{ height: 10 }} />
-            {own.map(side)}
-          </View>
+          {/* In niedrigen Fenstern scrollt die Mitte; Verein, Abgleich und „Abmelden“ bleiben erreichbar */}
+          <ScrollView testID="nav-scroll" style={{ flex: 1 }} contentContainerStyle={{ gap: 8 }}>
+            <View accessibilityRole="menu" style={{ gap: 2, paddingHorizontal: 12 }}>
+              {main.map(side)}
+              {modules.integrations ? <SidebarApps /> : null}
+              <View style={{ height: 10 }} />
+              {own.map(side)}
+            </View>
             <ClubLinks variant="sidebar" />
-          <View style={{ flex: 1 }} />
+          </ScrollView>
           <SyncStatus t={t} />
           <View style={{ paddingHorizontal: 12 }}>
             <Pressable

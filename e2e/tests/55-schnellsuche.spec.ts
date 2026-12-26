@@ -270,3 +270,13 @@ test('Fehler der Serversuche: ein Hinweis statt „Nichts gefunden“', async ({
   await expect(page.getByTestId('quick-search-failed')).toBeVisible({ timeout: 30_000 });
   await ctx.close();
 });
+
+test('Niedriges Fenster: Die Seitenleiste scrollt, „Abmelden“ bleibt sichtbar', async ({ browser }) => {
+  // Mindestgröße der Desktop-App (900 × 600)
+  const { ctx, page } = await openApp(browser, 'mia', { width: 900, height: 600 });
+  await expect(page.getByTestId('logout')).toBeInViewport({ ratio: 1 });
+  const nav = page.getByTestId('nav-scroll');
+  expect(await nav.evaluate((e) => e.scrollHeight > e.clientHeight && getComputedStyle(e).overflowY)).toBe('auto');
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+  await ctx.close();
+});
