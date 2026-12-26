@@ -42,7 +42,7 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
     if (e.type === 'set' && d) p.onChange(fromDate(mode, d));
   };
   const press = () => {
-    if (Platform.OS === 'android') DateTimePickerAndroid.open({ value: toDate(mode, p.value), mode, is24Hour: true, onChange: pick, ...limits });
+    if (Platform.OS === 'android') DateTimePickerAndroid.open({ value: toDate(mode, p.value), mode, is24Hour: locale !== 'en', onChange: pick, ...limits });
     else setOpen(true);
   };
   const close = () => setOpen(false);
@@ -100,8 +100,8 @@ export function DateField(p: DateFieldProps) {
 }
 
 export function TimeField(p: TimeFieldProps) {
-  const { t: tr } = useI18n();
-  const shown = fmtTimeValue(p.value);
+  const { t: tr, locale } = useI18n();
+  const shown = fmtTimeValue(p.value, dateLocale(locale));
   return (
     <FieldFrame p={p} shown={shown} empty={tr('calendar.noTime')} echo={false}>
       {(id) => <Picker mode="time" p={p} shown={shown} describedBy={id} />}

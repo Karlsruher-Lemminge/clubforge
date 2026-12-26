@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { fmtDateValue, fmtDuration, fmtTimeValue, isDateValue, minutesBetween, nextFullHour, shiftWall, suggestedStart, todayValue } from './wallclock';
+import { fmtDateValue, fmtDuration, fmtTimeValue, fmtWall, isDateValue, minutesBetween, nextFullHour, shiftWall, suggestedStart, todayValue } from './wallclock';
+import { fmtTime } from './format';
 
 describe('Datum und Uhrzeit in Formularen', () => {
   it('zeigt den Tag mit Wochentag auf Deutsch', () => {
@@ -16,6 +17,15 @@ describe('Datum und Uhrzeit in Formularen', () => {
   it('zeigt die Uhrzeit mit „Uhr“, auch Mitternacht', () => {
     expect(fmtTimeValue('19:30')).toBe('19:30 Uhr');
     expect(fmtTimeValue('00:00')).toBe('00:00 Uhr');
+  });
+
+  it('zeigt die Uhrzeit auf Englisch wie fmtTime mit AM/PM', () => {
+    expect(fmtWall('18:30')).toBe('18:30');
+    expect(fmtWall('24:00', 'en')).toBe('');
+    // 2026-10-17T16:30Z = 18:30 in Berlin
+    expect(fmtWall('18:30', 'en')).toBe(fmtTime('2026-10-17T16:30:00.000Z', 'en'));
+    expect(fmtTimeValue('18:30', 'en')).toMatch(/^06:30\sPM$/);
+    expect(fmtTimeValue('00:00', 'en')).toMatch(/^12:00\sAM$/);
   });
 
   it('lässt Ungültiges leer', () => {

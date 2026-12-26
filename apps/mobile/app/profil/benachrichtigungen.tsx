@@ -4,10 +4,12 @@
  */
 import {
   availableLevels,
+  dateLocale,
   type DigestFrequency,
   detectLevel,
   effectiveChannel,
   fmtTerms,
+  fmtWall,
   hasClubDefaults,
   HM,
   isCustom,
@@ -218,7 +220,7 @@ function Levels({ me, matrix, all, prefs, ready }: { me: string; matrix: MatrixR
 function QuietHours({ me }: { me: string }) {
   const db = usePowerSync();
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const q = useQuietHours();
   const [start, setStart] = useState(q.start);
   const [end, setEnd] = useState(q.end);
@@ -233,7 +235,7 @@ function QuietHours({ me }: { me: string }) {
       <SwitchRow
         testID="quiet-toggle"
         label={tr('notify.screen.quietTitle')}
-        help={q.enabled ? tr('notify.level.quietHelp', { from: q.start, until: q.end }) : tr('notify.screen.quietOffLine')}
+        help={q.enabled ? tr('notify.level.quietHelp', { from: fmtWall(q.start, dateLocale(locale)), until: fmtWall(q.end, dateLocale(locale)) }) : tr('notify.screen.quietOffLine')}
         value={q.enabled}
         onChange={(on) => void setQuietHours(db, me, on, q.start, q.end)}
       />

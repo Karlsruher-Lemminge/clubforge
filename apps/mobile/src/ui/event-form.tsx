@@ -8,7 +8,7 @@
  * Beginn und Dauer als Schnellwahl, die Felder des Systems erst über „Anderer Tag“, „Andere Zeit“, „Ende wählen“.
  * Zusammenfassung und „Anlegen“ stehen im festen Fuß der Seite (`ScreenFooter`).
  */
-import { dateLocale, fmtDateValue, fmtDuration, fmtTime, isDateValue, isTime, localDate, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, shiftWall, todayValue, toRsvpOpens } from '@clubforge/core';
+import { cap, dateLocale, fmtDateValue, fmtDuration, fmtTime, fmtWall, isDateValue, isTime, localDate, MAX_OPEN_DAYS, meetingAndPlace, meetingService, meetingText, minutesBetween, OPENS_NOW, type OpensChoice, opensChoice, opensTooLate, opensWall, placeLabel, readInvitation, rsvpOpensOf, shiftWall, todayValue, toRsvpOpens } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, View, type ViewStyle } from 'react-native';
@@ -421,7 +421,7 @@ export function EndsAtLabel({ date, end }: { date: string; end: { date: string; 
   if (!end.time) return <SubLabel>{tr('calendar.end')}</SubLabel>;
   return (
     <SubLabel>
-      {end.date === date ? tr('calendar.form.endsAt', { time: end.time }) : tr('calendar.form.endsAtDay', { day: shortDate(end.date, dateLocale(locale)), time: end.time })}
+      {end.date === date ? tr('calendar.form.endsAt', { time: fmtWall(end.time, dateLocale(locale)) }) : tr('calendar.form.endsAtDay', { day: shortDate(end.date, dateLocale(locale)), time: fmtWall(end.time, dateLocale(locale)) })}
     </SubLabel>
   );
 }
@@ -537,7 +537,7 @@ function TemplateList({ selected, onPick }: { selected: string | null; onPick: (
           const anchor = tp.last_at ?? tp.next_at;
           const time = tp.local_start.slice(11, 16);
           const wd = weekdayLabel(anchor ? localDate(anchor) : tp.local_start.slice(0, 10), dl);
-          const meta = [`${wd} ${time}`, placeLabel(tp, tr('calendar.video.name'))].filter(Boolean).join(' · ');
+          const meta = [`${wd} ${fmtWall(time, dl)}`, placeLabel(tp, tr('calendar.video.name'))].filter(Boolean).join(' · ');
           const firstRudel = jsonIds(tp.rudel_ids)
             .map((id) => myRudel.find((r) => r.id === id)?.color)
             .find((c) => HEX.test(c ?? ''));
@@ -746,13 +746,13 @@ export function EventForm({
   const sub = { gap: 8 };
   const column = cols ? { flex: 1, minWidth: 0 } : null;
   const startTimes = [...new Set([...START_TIMES, ...(isTime(v.time) ? [v.time] : [])])].sort();
-  const when = [shortDate(v.date, dl), startOk && end.time ? `${v.time}–${end.time}${end.date !== v.date ? ` (${shortDate(end.date, dl)})` : ''}` : ''].filter(Boolean).join(' · ');
+  const when = [shortDate(v.date, dl), startOk && end.time ? `${fmtWall(v.time, dl)}–${fmtWall(end.time, dl)}${end.date !== v.date ? ` (${shortDate(end.date, dl)})` : ''}` : ''].filter(Boolean).join(' · ');
   const placeName = places.find((p) => p.id === v.place_id)?.name;
   const seats = v.capacity ? tr('calendar.form.seatsN', { count: Number(v.capacity) }) : tr('calendar.form.noLimit');
   const deadlineText = isChipDeadline(deadline) && !customDeadline ? deadlineLabel[deadline as 0 | 120 | 1440] : tr('calendar.form.deadlineBefore', { duration: fmtDuration(deadline, locale) });
   // Tag und Uhrzeit am ersten Termin: So sieht man, was „3 Tage vorher um 20:00“ bedeutet
   const opensAt = startOk && !(opens.kind === 'day' && !isTime(opens.time)) ? opensWall(opensRule, v.date, v.time) : null;
-  const opensText = opensAt ? tr('calendar.form.opensFrom', { day: shortDate(opensAt.date, dl), time: opensAt.time }) : null;
+  const opensText = opensAt ? tr('calendar.form.opensFrom', { day: shortDate(opensAt.date, dl), time: fmtWall(opensAt.time, dl) }) : null;
   const opensOptions: { key: OpensChoice['kind']; label: string }[] = [
     { key: 'now', label: tr('calendar.form.opensNow') },
     { key: 'week', label: tr('calendar.form.opensWeek') },
@@ -778,7 +778,7 @@ export function EventForm({
   cancelRef.current = onCancel;
   const vRef = useRef(v);
   vRef.current = v;
-  const summaryText = [shortDate(v.date, dl), startOk && end.time ? `${v.time}–${end.time}` : '', who].filter(Boolean).map((x) => `, ${x}`).join('');
+  const summaryText = [shortDate(v.date, dl), startOk && end.time ? `${fmtWall(v.time, dl)}–${fmtWall(end.time, dl)}` : '', who].filter(Boolean).map((x) => `, ${x}`).join('');
   const titleText = v.title.trim() || tr('calendar.form.untitled');
   const footer = (
     <>
@@ -843,7 +843,7 @@ export function EventForm({
         <SubLabel>{tr('calendar.start')}</SubLabel>
         <View style={wrap}>
           {startTimes.map((x) => (
-            <Pick key={x} testID={`ev-timechip-${x.replace(':', '')}`} label={x} selected={v.time === x} onPress={() => set('time', x)} />
+            <Pick key={x} testID={`ev-timechip-${x.replace(':', '')}`} label={fmtWall(x, dl)} selected={v.time === x} onPress={() => set('time', x)} />
           ))}
           <MoreChip testID="ev-timechip-other" label={tr('calendar.form.otherTime')} onPress={() => setExact(true)} />
         </View>
@@ -917,7 +917,7 @@ export function EventForm({
         onChange={(k) => set('visibility', k)}
         cols={3}
         options={[
-          ['rudel', g.one],
+          ['rudel', cap(g.one)],
           ['club', tr('calendar.wholeClub')],
           ['private', tr('calendar.inviteesOnly')],
         ]}

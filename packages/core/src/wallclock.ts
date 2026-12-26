@@ -26,8 +26,12 @@ export const fmtDateValue = (ymd: string, locale = 'de-DE'): string =>
     ? new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd}T12:00:00Z`))
     : '';
 
-/** Uhrzeit wie „19:30 Uhr“. */
-export const fmtTimeValue = (hhmm: string): string => (isTime(hhmm) ? `${hhmm} Uhr` : '');
+/** Wandzeit `HH:MM` wie `fmtTime`: „19:30“, auf Englisch „07:30 PM“. */
+export const fmtWall = (hhmm: string, locale = 'de-DE'): string =>
+  isTime(hhmm) ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(`2026-01-01T${hhmm}:00Z`)) : '';
+
+/** Uhrzeit allein stehend wie „19:30 Uhr“, auf Englisch „07:30 PM“. */
+export const fmtTimeValue = (hhmm: string, locale = 'de-DE'): string => (isTime(hhmm) ? `${fmtWall(hhmm, locale)}${locale.startsWith('de') ? ' Uhr' : ''}` : '');
 
 /** Heute in der Vereinszeit. */
 export const todayValue = (now: Date = new Date()): string => localDate(now.toISOString());

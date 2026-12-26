@@ -6,7 +6,7 @@
  * schickt sie den Command mit genau dieser Zahl. Hat sich die Zahl inzwischen geändert, lehnt der Server ab und die
  * App fragt mit der neuen Zahl erneut.
  */
-import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, dateLocale, fmtDateValue, fmtTerms, fmtTime, isDateValue, localDate, looksLikeImage, NEWS_IMPORTANT_DAYS, type NewsInput, nextFullHour, type NewsPublishMode, todayValue, translate, type UploadResult } from '@clubforge/core';
+import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, cap, dateLocale, fmtDateValue, fmtTerms, fmtTime, fmtWall, isDateValue, localDate, looksLikeImage, NEWS_IMPORTANT_DAYS, type NewsInput, type NewsPublishMode, nextFullHour, todayValue, translate, type UploadResult } from '@clubforge/core';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
@@ -212,7 +212,7 @@ export function NewsForm({
       : mode === 'draft'
         ? tr('news.form.summaryDraft')
         : mode === 'scheduled' && scheduledOk
-          ? tr('news.form.summaryScheduled', { day: fmtDateValue(v.publish_date, dateLocale(locale)), time: v.publish_time })
+          ? tr('news.form.summaryScheduled', { day: fmtDateValue(v.publish_date, dateLocale(locale)), time: fmtWall(v.publish_time, dateLocale(locale)) })
           : mode === 'now'
             ? tr('news.form.summaryNow')
             : null;
@@ -260,7 +260,7 @@ export function NewsForm({
                   label={tr('news.form.audience')}
                   value={v.audience}
                   onChange={(k) => set('audience', k)}
-                  options={[{ key: 'club' as const, label: tr('news.form.wholeClub'), testID: 'news-audience-club' }, { key: 'rudel' as const, label: g.other, testID: 'news-audience-rudel' }]}
+                  options={[{ key: 'club' as const, label: tr('news.form.wholeClub'), testID: 'news-audience-club' }, { key: 'rudel' as const, label: cap(g.other), testID: 'news-audience-rudel' }]}
                 />
               ) : null}
               {v.audience === 'rudel' ? (

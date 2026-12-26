@@ -71,9 +71,9 @@ export function DateField(p: DateFieldProps) {
 }
 
 export function TimeField(p: TimeFieldProps) {
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   return (
-    <FieldFrame p={p} shown={fmtTimeValue(p.value)} empty={tr('calendar.noTime')}>
+    <FieldFrame p={p} shown={fmtTimeValue(p.value, dateLocale(locale))} empty={tr('calendar.noTime')}>
       {(id) => <Input type="time" p={p} describedBy={id} />}
     </FieldFrame>
   );
