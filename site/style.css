@@ -322,3 +322,14 @@ table.compare td.us { background: color-mix(in srgb, var(--ember) 7%, var(--card
 @media (prefers-reduced-motion: reduce) { .stage { transition: none; } }
 .clubs { max-width: 29rem; }
 @media (min-width: 62rem) { .stage .wrap { gap: 4rem; } .stage h1 { font-size: clamp(3rem, 4.3vw, 3.75rem); } .stage-shots { height: 38rem; } .stage-shots .phone { width: 17rem; } }
+
+/* Startseite: was clubforge unterscheidet. Handys ganz zeigen, die Knöpfe unten gehören zur Aussage */
+.high { display: grid; gap: 1.5rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.high article { display: flex; flex-direction: column; background: #1b1714; color: #fff; border-radius: 1.25rem; padding: 1.75rem 1.5rem 1.75rem; }
+.high h3 { font-size: clamp(1.6rem, 2.6vw, 2rem); margin-bottom: .75rem; }
+.high article > p { color: rgb(255 255 255 / .82); margin-bottom: 1.75rem; }
+.high .phone { width: min(100%, 17rem); margin: auto auto 0; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / .22); }
+.facts { display: grid; gap: 1.5rem; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 2.5rem 0 0; padding: 0; color: var(--mute); }
+.facts b { display: block; color: var(--ink); font-size: 1.1875rem; margin-bottom: .25rem; }
+.facts a { display: inline-block; }
+@media (max-width: 56rem) { .high, .facts { grid-template-columns: minmax(0, 1fr); } }
