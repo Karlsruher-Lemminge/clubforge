@@ -139,7 +139,8 @@ def test_neuigkeiten_nur_ueberschriften_an_den_ganzen_verein(client, owner):
         add_news(c, "Schirm-Privat", KASSE)
         add_news(c, "Schirm-Alt", days=20)
         weg = add_news(c, "Schirm-Entfernt")
-        c.execute(text("UPDATE news_post SET published = false WHERE id = :n"), {"n": weg})  # wie die Moderation
+        c.execute(text("UPDATE news_post SET published = false, published_at = NULL WHERE id = :n"),
+                  {"n": weg})  # wie die Moderation
     # auch wer die Gruppe wählt, sieht nur ihre Termine, nicht ihre Neuigkeiten
     html = page(client, make(client, show_news=True, rudel_ids=[str(SCHWIMMEN)])["url"])
     assert "Schirm-Neues" in html and "Geheimer Text" not in html

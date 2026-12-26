@@ -286,8 +286,10 @@ def test_auskunft_und_anonymisierung(client, owner, slug, plugin, erase):  # noq
         execute(owner, "INSERT INTO deletion_request (id, member_id, erase_messages) VALUES (:i, :m, true)",
                 i=uuid7(), m=m)
     with owner.begin() as c:
-        lifecycle.anonymize_member(c, m)
+        c.execute(text("UPDATE member SET status = 'inactive', deactivated_at = now() - interval '31 days' "
+                       "WHERE id = :m"), {"m": m})
+        assert lifecycle.anonymize_member(c, m) is not None
     execute(owner, "DELETE FROM deletion_request WHERE member_id = :m", m=m)
-    # die nie angehängte geht nach ihrer Frist (ein Tag), auf Wunsch sofort; die andere gehört dem Datensatz
-    assert due(owner, loose) is erase and due(owner, kept) is None
+    # die nie angehängte geht immer mit der Person; die andere gehört dem Datensatz
+    assert due(owner, loose) is True and due(owner, kept) is None
     assert [f["id"] for f in ok(call(client, MIA, "GET", slug, f"wand/{r['id']}"))["files"]] == [kept]

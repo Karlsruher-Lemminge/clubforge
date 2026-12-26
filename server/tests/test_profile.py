@@ -63,6 +63,8 @@ def world(owner):
             "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:ids) OR rudel_id = ANY(:rudel)",
             "DELETE FROM sync_member_public WHERE id = ANY(:ids)",
             "DELETE FROM session WHERE member_id = ANY(:ids)",
+            "DELETE FROM notification_delivery WHERE member_id = ANY(:ids)",
+            "DELETE FROM notification WHERE member_id = ANY(:ids)",
             "DELETE FROM command_log WHERE member_id = ANY(:ids)",
             "DELETE FROM domain_event WHERE actor_id = ANY(:ids)",
             "DELETE FROM rudel WHERE id = ANY(:rudel)",
