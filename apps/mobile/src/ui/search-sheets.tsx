@@ -95,6 +95,8 @@ export function RangeSheet({ value, onApply, onClose }: { value: Range; onApply:
   const inRange = (day: string) => !!draft.from && !!draft.to && day >= draft.from && day <= draft.to;
   const edge = (day: string) => day === draft.from || day === draft.to;
   const dl = dateLocale(locale);
+  const grid = monthGrid(ym);
+  const weeks = Array.from({ length: grid.length / 7 }, (_, w) => grid.slice(w * 7, w * 7 + 7));
   const weekdays = Array.from({ length: 7 }, (_, i) =>
     new Intl.DateTimeFormat(dl, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 5 + i))).replace(/\.$/, ''),
   );
@@ -119,36 +121,42 @@ export function RangeSheet({ value, onApply, onClose }: { value: Range; onApply:
         </Text>
         <IconButton testID="range-next" icon={ChevronRight} label={tr('search.rangeSheet.nextMonth')} onPress={() => setYm((m) => addMonths(m, 1))} />
       </View>
-      <View style={styles.grid}>
-        {weekdays.map((w) => (
-          <Text key={w} style={[styles.cell, { fontSize: FS.sm, color: t.muted, minHeight: 0 }]}>
-            {w}
-          </Text>
+      <View>
+        <View style={styles.week}>
+          {weekdays.map((w) => (
+            <Text key={w} style={[styles.cell, { fontSize: FS.sm, color: t.muted, minHeight: 0 }]}>
+              {w}
+            </Text>
+          ))}
+        </View>
+        {weeks.map((week) => (
+          <View key={week[0]} style={styles.week}>
+            {week.map((day) => {
+              const other = day.slice(0, 7) !== ym;
+              const on = edge(day);
+              return (
+                <Pressable
+                  key={day}
+                  testID={`range-day-${day}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on || inRange(day) }}
+                  accessibilityLabel={new Intl.DateTimeFormat(dl, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))}
+                  onPress={() => pick(day)}
+                  style={(s) => [
+                    styles.cell,
+                    inRange(day) && { backgroundColor: t.chip },
+                    on && { backgroundColor: t.text, borderRadius: RADIUS },
+                    (s as { focused?: boolean }).focused && focusRing(t),
+                  ]}
+                >
+                  <Text style={{ fontSize: FS.md, fontWeight: on ? '700' : '500', color: on ? t.bg : other ? t.faint : inRange(day) ? t.onChip : t.text }}>
+                    {Number(day.slice(8))}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         ))}
-        {monthGrid(ym).map((day) => {
-          const other = day.slice(0, 7) !== ym;
-          const on = edge(day);
-          return (
-            <Pressable
-              key={day}
-              testID={`range-day-${day}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on || inRange(day) }}
-              accessibilityLabel={new Intl.DateTimeFormat(dl, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))}
-              onPress={() => pick(day)}
-              style={(s) => [
-                styles.cell,
-                inRange(day) && { backgroundColor: t.chip },
-                on && { backgroundColor: t.text, borderRadius: RADIUS },
-                (s as { focused?: boolean }).focused && focusRing(t),
-              ]}
-            >
-              <Text style={{ fontSize: FS.md, fontWeight: on ? '700' : '500', color: on ? t.bg : other ? t.faint : inRange(day) ? t.onChip : t.text }}>
-                {Number(day.slice(8))}
-              </Text>
-            </Pressable>
-          );
-        })}
       </View>
       <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('search.rangeSheet.hint')}</Text>
       <View style={{ flexDirection: 'row' }}>
@@ -223,7 +231,8 @@ const styles = StyleSheet.create({
   chipClear: { width: 30, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -6 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '90%' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: `${100 / 7}%`, minHeight: 44, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
+  // Feste Zeilen statt Umbruch mit 100/7 %: nativ gerundet passte der Sonntag nicht mehr hinein, alle Tage verrutschten
+  week: { flexDirection: 'row' },
+  cell: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
   input: { minHeight: 48, borderWidth: 1, borderRadius: INPUT_RADIUS, paddingHorizontal: 14, fontSize: FS.lg },
 });
