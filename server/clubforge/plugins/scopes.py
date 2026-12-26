@@ -248,6 +248,7 @@ WEBHOOKS: dict[str, str | None] = {
     "MemberAnonymized": None,
     "ConsentRevoked": None,
     "PluginSettingsChanged": None,
+    "PluginScheduled": None,
     "PluginUninstalled": None,
 }
 # Dieselben Ereignisse in Worten für die Freigabe: „Der Dienst erfährt, wenn …“ (Schlüssel wie in `WEBHOOKS`)
@@ -272,6 +273,7 @@ EVENTS: dict[str, Label] = {
     "MemberDeactivated": Label("Mitglied ausgetreten", "member left the club"),
     "MemberAnonymized": Label("Mitglied gelöscht", "member deleted"),
     "ConsentRevoked": Label("Zustimmung zum Plugin entzogen", "consent to the plugin withdrawn"),
+    "PluginScheduled": Label("Feste Zeit aus dem Zeitplan des Plugins", "fixed time in the plugin's schedule"),
     "PluginSettingsChanged": Label("Einstellungen des Plugins geändert", "plugin settings changed"),
     "PluginUninstalled": Label("Plugin entfernt", "plugin removed"),
 }

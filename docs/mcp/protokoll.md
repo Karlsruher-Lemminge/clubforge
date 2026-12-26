@@ -265,7 +265,7 @@ MCP-Protocol-Version: 2025-11-25
   "params": {
     "name": "respond_to_event",
     "arguments": {
-      "id": "dfbf1045-fd19-5190-af61-e98c6dfbe450",
+      "id": "d34e10e8-256a-5fc5-b18a-6338e13e1255",
       "answer": "going"
     }
   },
@@ -382,7 +382,7 @@ Mcp-Name: respond_to_event
   "params": {
     "name": "respond_to_event",
     "arguments": {
-      "id": "dfbf1045-fd19-5190-af61-e98c6dfbe450",
+      "id": "d34e10e8-256a-5fc5-b18a-6338e13e1255",
       "answer": "going"
     },
     "_meta": {

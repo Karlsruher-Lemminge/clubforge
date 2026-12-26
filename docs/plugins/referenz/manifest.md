@@ -50,6 +50,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](manifest.md#service) | Eigener Dienst: [Dienst](dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](webhooks.md) |
+| `schedule` | nein | Liste aus [Schedule](manifest.md#schedule), höchstens 10 | feste Zeiten, zu denen clubforge den Dienst weckt |
 <!-- Ende erzeugt -->
 
 ## Text
@@ -204,6 +205,20 @@ Für `settings` und Formularfelder mit Auswahl.
 <!-- Ende erzeugt -->
 
 Adressen brauchen `https`, einen öffentlichen Namen und Port 443, ohne Zugangsdaten. IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` lehnt der Prüfer ab.
+
+## Schedule
+
+Feste Zeiten in der Ortszeit des Vereins. Der Dienst bekommt dann den Webhook [`PluginScheduled`](webhooks.md#pluginscheduled).
+
+<!-- erzeugt: manifest Schedule -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Eindeutiger Name im Manifest |
+| `every` | ja | `hour` \| `day` \| `week` \| `month` | stündlich, täglich, wöchentlich oder monatlich |
+| `at` | ja | Text, Muster `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | Uhrzeit `HH:MM`; bei `hour` zählen nur die Minuten |
+| `weekday` | nein | Ganzzahl, 1 bis 7 | genau bei `week`: 1 ist Montag, 7 ist Sonntag |
+| `day` | nein | Ganzzahl, 1 bis 28 | genau bei `month`: Tag des Monats, höchstens 28, damit es ihn immer gibt |
+<!-- Ende erzeugt -->
 
 ## NoticeTemplate
 

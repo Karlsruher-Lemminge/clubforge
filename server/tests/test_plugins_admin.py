@@ -1229,6 +1229,69 @@ def test_ohne_dienst_kommen_offene_loeschhinweise_noch_an(client, owner, slug, r
                                 WHERE (e.txid, e.seq) > (o.last_txid, o.last_seq)"""))
 
 
+def test_zeitplan_rechnet_in_ortszeit():
+    def due(now: str, **s) -> str:
+        return jobs.last_due(s, datetime.fromisoformat(now)).isoformat()
+
+    day = {"every": "day", "at": "06:00"}
+    assert due("2026-12-26T04:59:59+00:00", **day) == "2026-12-25T05:00:00+00:00"
+    assert due("2026-12-26T05:00:00+00:00", **day) == "2026-12-26T05:00:00+00:00"
+    assert due("2026-07-01T04:00:00+00:00", **day) == "2026-07-01T04:00:00+00:00"  # Sommerzeit
+    assert due("2026-12-26T10:00:00+00:00", every="week", at="08:30", weekday=1) == "2026-12-21T07:30:00+00:00"
+    assert due("2026-12-26T10:00:00+00:00", every="month", at="00:15", day=28) == "2026-11-27T23:15:00+00:00"
+    assert due("2026-12-26T10:14:00+00:00", every="hour", at="00:15") == "2026-12-26T09:15:00+00:00"
+    # Umstellung: 02:30 gibt es am 29.03.2026 nicht und am 25.10.2026 zweimal, gezählt wird einmal am Tag
+    for d in ("2026-03-29", "2026-10-25"):
+        hours = [datetime.fromisoformat(f"{d}T00:00:00+00:00") + timedelta(minutes=10 * i) for i in range(144)]
+        assert len({x for h in hours if (x := jobs.last_due({"every": "day", "at": "02:30"}, h)) >= hours[0]}) == 1
+
+
+@pytest.mark.parametrize(("plan", "path"), [
+    ({"every": "week"}, "/schedule/0/weekday"), ({"every": "day", "weekday": 1}, "/schedule/0/weekday"),
+    ({"every": "month"}, "/schedule/0/day"), ({"every": "month", "day": 31}, "/schedule/0/day"),
+    ({"every": "day", "at": "24:00"}, "/schedule/0/at")])
+def test_zeitplan_im_manifest(client, slug, plan, path):
+    r = upload(client, {**reader(slug, "1.0.0"), "schedule": [{"id": "a", "at": "06:00", **plan}]})
+    assert r.status_code == 422 and path in [i["path"] for i in r.json()["issues"]], r.text
+
+
+def test_zeitplan_weckt_den_dienst(client, owner, slug, receiver):
+    plan = [{"id": "morgens", "every": "day", "at": "06:00"}]
+    install(client, {**reader(slug, "1.0.0"), "schedule": plan})
+    sid, _ = point_to(owner, slug, receiver, 200)
+    at = datetime(2031, 5, 5, 3, 0, tzinfo=UTC)  # 05:00 Ortszeit; der Worker des Stacks bleibt in seiner Zeit zurück
+
+    def scheduled() -> list:
+        with owner.connect() as c:
+            return c.execute(text("""SELECT e.* FROM domain_event e JOIN plugin p ON p.id = e.aggregate_id
+                                     WHERE p.slug = :s AND e.type = 'PluginScheduled' ORDER BY e.seq"""),
+                             {"s": slug}).all()
+
+    def run(now: datetime, fresh: bool = False) -> int:
+        before = len(scheduled())
+        with owner.begin() as c:
+            if fresh:  # der Worker des Stacks kann ihn schon gesehen haben
+                c.execute(text("""DELETE FROM plugin_schedule_run r USING plugin p
+                                  WHERE p.id = r.plugin_id AND p.slug = :s"""), {"s": slug})
+            jobs.run_schedules(c, now)
+        return len(scheduled()) - before
+
+    assert run(at, fresh=True) == 0  # neu: beginnt mit der nächsten Zeit
+    assert run(at + timedelta(minutes=59)) == 0
+    assert run(at + timedelta(minutes=60)) == 1
+    assert run(at + timedelta(minutes=61)) == 0
+    assert run(at + timedelta(days=5)) == 1  # nach einem Ausfall nur die letzte
+    assert [e.payload["due_at"] for e in scheduled()] == ["2031-05-05T04:00:00.000+00:00",
+                                                          "2031-05-09T04:00:00.000+00:00"]
+    enqueue(owner, scheduled()[-1])
+    (d,) = [x for x in deliveries(owner, sid) if x.event_id == scheduled()[-1].id]
+    go(receiver, d.id)
+    assert next(x for x in deliveries(owner, sid) if x.id == d.id).payload["data"] == {
+        "slug": slug, "schedule": "morgens", "due_at": "2031-05-09T04:00:00.000+00:00"}
+    ok(call(client, "PATCH", f"/{slug}", json={"status": "disabled"}))
+    assert run(at + timedelta(days=6)) == 0
+
+
 def test_abo_endet_erst_wenn_der_verteiler_so_weit_ist(client, owner, slug):
     install(client, reader(slug, "1.0.0"))
     ok(upload(client, reader(slug, "2.0.0", False)), 201)

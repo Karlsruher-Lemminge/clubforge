@@ -52,6 +52,7 @@ clubforge meldet deinem [Dienst](dienst.md), wenn etwas geschieht. Dazu schickt 
 | `MemberAnonymized` | Mitglied gelöscht | – | ja | `person` |
 | `ConsentRevoked` | Zustimmung zum Plugin entzogen | – | ja | `person`, `kind`, `scope` |
 | `PluginSettingsChanged` | Einstellungen des Plugins geändert | – | ja | `slug` |
+| `PluginScheduled` | Feste Zeit aus dem Zeitplan des Plugins | – | nein | `slug`, `schedule`, `due_at` |
 | `PluginUninstalled` | Plugin entfernt | – | ja | `slug` |
 <!-- Ende erzeugt -->
 
@@ -100,6 +101,19 @@ Kommt etwas anderes, lösche alles über die Person.
 ### `PluginSettingsChanged`
 
 Der Admin hat Einstellungen geändert. Welche und worauf, steht nicht dabei; lies [`GET /plugin`](dienst.md#eigenes-plugin) neu.
+
+### `PluginScheduled`
+
+Eine feste Zeit aus dem [Zeitplan](manifest.md#schedule) des Manifests ist da, zum Beispiel jeden Morgen um sechs:
+
+```json
+"service": { "mode": "external" },
+"schedule": [{"id": "abgleich", "every": "day", "at": "06:00"}]
+```
+
+`schedule` nennt die `id`, `due_at` die vorgesehene Zeit. Du musst das Ereignis nicht unter `webhooks` eintragen. Rechne damit, dass es
+ein bis zwei Minuten später kommt. War clubforge aus, kommt danach nur die letzte versäumte Zeit. Ein neuer oder geänderter Zeitplan
+beginnt mit seiner nächsten Zeit. Antworte sofort mit `2xx` und arbeite danach: Die Zustellung wartet nicht auf lange Aufgaben.
 
 ### `PluginUninstalled`
 

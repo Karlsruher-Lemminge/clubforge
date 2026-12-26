@@ -319,6 +319,18 @@
       ]
     },
     {
+      "type": "PluginScheduled",
+      "scope": null,
+      "label": "Feste Zeit aus dem Zeitplan des Plugins",
+      "sent": true,
+      "always": false,
+      "data": [
+        "slug",
+        "schedule",
+        "due_at"
+      ]
+    },
+    {
       "type": "PluginUninstalled",
       "scope": null,
       "label": "Plugin entfernt",

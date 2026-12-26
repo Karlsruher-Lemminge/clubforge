@@ -315,6 +315,12 @@ def _own_plugin(conn: Connection, ev, acc: Account) -> dict | None:
     return {k: ev.payload[k] for k in ("slug",) if k in ev.payload}
 
 
+def _scheduled(conn: Connection, ev, acc: Account) -> dict | None:
+    if str(ev.payload.get("account_id")) != str(acc.id):
+        return None
+    return {k: ev.payload[k] for k in ("slug", "schedule", "due_at")}
+
+
 def _submitted(conn: Connection, ev, acc: Account) -> dict | None:
     """Datensatz einer Sammlung (0054): Wer ihn geschrieben oder gelöscht hat, erfährt der Dienst nur, wenn er die
     Sammlung liest und die Person ein Formular der App abgeschickt oder der Kennung zugestimmt hat."""
@@ -336,6 +342,7 @@ PLUGIN_CATALOG: dict[str, Entry] = {
     "ExtensionSubmitted": Entry(None, "Datensatz angelegt oder geändert", _submitted),
     "ExtensionDeleted": Entry(None, "Datensatz gelöscht, eigene Kopie löschen", _submitted),
     "PluginSettingsChanged": Entry(None, "Einstellungen geändert", _own_plugin),
+    "PluginScheduled": Entry(None, "Feste Zeit aus dem Zeitplan", _scheduled),
     "PluginUninstalled": Entry(None, "Plugin entfernt, alle Daten löschen", _own_plugin),
 }
 

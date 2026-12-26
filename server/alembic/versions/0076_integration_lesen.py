@@ -18,6 +18,7 @@
   `webhooks`, weil nur er alle Sichtbarkeitsregeln anwenden kann; `seq` ist lückenlos lesbar, weil er allein schreibt.
   `service_account.changes_at` ist der letzte Abruf (NULL: es wird nichts mitgeschrieben), `changes_dropped` die Stelle,
   bis zu der etwas fehlt: Ein älterer Cursor bekommt 410 statt einer stillen Lücke.
+- `plugin_schedule_run`: welche feste Zeit aus dem Manifest (`schedule`) zuletzt dran war, nur für den Worker.
 
 Revision ID: 0076
 """
@@ -186,6 +187,18 @@ CREATE TRIGGER service_changes_reset BEFORE UPDATE ON service_account
   FOR EACH ROW WHEN (OLD.rudel_id IS DISTINCT FROM NEW.rudel_id) EXECUTE FUNCTION cf_trg_service_changes_reset();
 """
 
+SCHEDULE = """
+CREATE TABLE plugin_schedule_run (
+  plugin_id uuid NOT NULL REFERENCES plugin(id) ON DELETE CASCADE,
+  schedule_id text NOT NULL,
+  plan text NOT NULL,
+  due_at timestamptz NOT NULL,
+  PRIMARY KEY (plugin_id, schedule_id)
+);
+ALTER TABLE plugin_schedule_run ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON plugin_schedule_run FROM cf_api;
+"""
+
 # Stand 0054: Rechte, mit denen ein Plugin nur in freigegebenen Gruppen arbeitet; neu `attendance:read`
 GROUP_SCOPES = ("commitments:read", "events:write", "news:write", "chat:write", "chat:mentions")
 
@@ -216,6 +229,7 @@ def upgrade() -> None:
     op.execute("ALTER TABLE webhook_delivery ADD COLUMN again boolean NOT NULL DEFAULT false")
     op.execute(LISTED)
     op.execute(CHANGES)
+    op.execute(SCHEDULE)
     op.execute(groups_bound((*GROUP_SCOPES, "attendance:read")))
     op.execute(FUNCTIONS)
     op.execute(AGREED)
@@ -233,6 +247,6 @@ def downgrade() -> None:
     op.execute(commitments(OLD_WHO.format(scope="'commitments:read'")))
     op.execute("DROP TRIGGER service_changes_reset ON service_account")
     op.execute("DROP FUNCTION " + ", ".join([*API, INTERNAL, "cf_trg_service_changes_reset()"]))
-    op.execute("DROP TABLE service_change")
+    op.execute("DROP TABLE service_change, plugin_schedule_run")
     op.execute("ALTER TABLE service_account DROP COLUMN changes_at, DROP COLUMN changes_dropped")
     op.execute("ALTER TABLE webhook_delivery DROP COLUMN again")

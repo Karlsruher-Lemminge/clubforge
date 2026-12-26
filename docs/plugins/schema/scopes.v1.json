@@ -742,6 +742,11 @@
       "always_sent": true
     },
     {
+      "type": "PluginScheduled",
+      "scope": null,
+      "always_sent": false
+    },
+    {
       "type": "PluginUninstalled",
       "scope": null,
       "always_sent": true

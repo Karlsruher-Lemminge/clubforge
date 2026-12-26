@@ -305,7 +305,7 @@ def _sync(conn: Connection, actor: UUID, slug: str, m: Manifest, before: str | N
                      {"a": row.account_id})
         return {}
     out: dict = {}
-    events = sorted({*m.webhooks, *ALWAYS_SENT})
+    events = sorted({*m.webhooks, *ALWAYS_SENT, *(["PluginScheduled"] if m.schedule else [])})
     if issue:
         out |= _resume(conn, row.account_id, _webhook_url(row.service_url))
     changed = conn.execute(text("""UPDATE webhook_subscription SET url = :u, event_types = :e, updated_at = now()

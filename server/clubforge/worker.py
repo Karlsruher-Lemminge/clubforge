@@ -35,6 +35,7 @@ from .notify import notifications, reminders_once
 from .oidc import logout as oidc_logout
 from .outbox import emit
 from .plugins.jobs import housekeeping as plugin_housekeeping
+from .plugins.jobs import schedules_once
 from .polls import polls_once
 from .reindex import reindex_once
 from .rides import consume as rides
@@ -275,6 +276,7 @@ def tick(last: dict[str, float]) -> bool:
         _guarded("dem Bündeln neuer Verantwortlicher", service_events.bundle_once)
         _guarded("dem Löschen von Dateien", purge_files)  # entfernte Anhänge, nie angehängte Uploads
         _guarded("den Termin-Erinnerungen", reminders_once)
+        _guarded("den Zeitplänen der Plugins", schedules_once)
         _guarded("dem Anlegen der Mail-Zusammenfassungen", digest_once)  # täglich bzw. wöchentlich um 07:00 (F-NOT-01)
         _guarded("Eskalation oder Aufbewahrung der Meldungen", moderation_once)  # nach 24 h (F-CHAT-08)
         last["reminders"] = time.time()

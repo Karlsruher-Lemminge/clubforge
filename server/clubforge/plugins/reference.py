@@ -29,6 +29,7 @@ WEBHOOK_DATA = {
     **dict.fromkeys(("MemberDeactivated", "MemberAnonymized"), ("person",)),
     "ConsentRevoked": ("person", "kind", "scope"),
     "PluginSettingsChanged": ("slug",),
+    "PluginScheduled": ("slug", "schedule", "due_at"),
     "PluginUninstalled": ("slug",),
 }
 

@@ -1,16 +1,19 @@
-"""Stündliche Aufgaben des Workers für Plugins (Schnittstellen § 2 und § 9.1)."""
+"""Aufgaben des Workers für Plugins: stündlich aufräumen (Schnittstellen § 2 und § 9.1), jede Minute der Zeitplan."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Connection, text
 
 from .. import audit, club_config
+from ..db import engine
 from ..outbox import emit
 from .admin import TOKEN_WARN
 from .scopes import ALWAYS_SENT, LAST_SENT
 
 log = logging.getLogger("clubforge.plugins")
+TZ = ZoneInfo("Europe/Berlin")
 GIVE_UP = timedelta(days=8)  # nur falls der Verteiler `PluginUninstalled` nie verarbeitet
 
 
@@ -69,6 +72,62 @@ def token_notices(conn: Connection, now: datetime) -> int:
              {"plugin_id": r.id, "slug": r.slug, "name": r.name, "expires_at": r.expires_at.isoformat()})
         n += 1
     return n
+
+
+def last_due(s: dict, now: datetime) -> datetime:
+    """Letzter Zeitpunkt des Zeitplans `s` (Manifest `schedule`) bis `now`. Gibt es die Uhrzeit an einem Tag wegen der
+    Zeitumstellung nicht, gilt der Augenblick, den zoneinfo daraus macht; doppelte zählen einmal."""
+    hour, minute = map(int, s["at"].split(":"))
+    if s["every"] == "hour":  # in Weltzeit, sonst verschwände bei der Umstellung im Herbst eine Stunde
+        at = now.astimezone(UTC).replace(minute=minute, second=0, microsecond=0)
+        return at if at <= now else at - timedelta(hours=1)
+    day = now.astimezone(TZ).date()
+    while True:
+        fits = {"day": True, "week": day.isoweekday() == s.get("weekday"), "month": day.day == s.get("day")}[s["every"]]
+        at = datetime.combine(day, time(hour, minute), TZ).astimezone(UTC)
+        if fits and at <= now:
+            return at
+        day -= timedelta(days=1)
+
+
+def run_schedules(conn: Connection, now: datetime) -> int:
+    """`PluginScheduled` für fällige Zeiten. Nach einem Ausfall kommt nur die letzte versäumte, und ein neuer Zeitplan
+    beginnt mit seiner nächsten Zeit statt sofort."""
+    on = club_config.modules(club_config.load(conn))
+    if not on["integrations"]:
+        return 0
+    rows = conn.execute(text("""
+        SELECT p.id, p.slug, p.account_id, v.manifest->'schedule' AS schedule FROM plugin p
+        JOIN plugin_version v ON v.id = p.active_version
+        WHERE p.status = 'enabled' AND p.service_url IS NOT NULL AND jsonb_array_length(v.manifest->'schedule') > 0
+        ORDER BY p.id FOR UPDATE OF p SKIP LOCKED""")).all()
+    n = 0
+    for r in rows:
+        ids = [s["id"] for s in r.schedule]
+        conn.execute(text("DELETE FROM plugin_schedule_run WHERE plugin_id = :p AND NOT schedule_id = ANY(:i)"),
+                     {"p": r.id, "i": ids})
+        for s in r.schedule:
+            due = last_due(s, now)
+            plan = "|".join(str(s.get(k)) for k in ("every", "at", "weekday", "day"))  # geändert: wie neu
+            was = conn.execute(text("""SELECT due_at, plan FROM plugin_schedule_run
+                                       WHERE plugin_id = :p AND schedule_id = :i"""), {"p": r.id, "i": s["id"]}).first()
+            if was is not None and was.plan == plan and was.due_at >= due:
+                continue
+            conn.execute(text("""INSERT INTO plugin_schedule_run (plugin_id, schedule_id, plan, due_at)
+                                 VALUES (:p, :i, :pl, :d) ON CONFLICT (plugin_id, schedule_id)
+                                 DO UPDATE SET plan = excluded.plan, due_at = excluded.due_at"""),
+                         {"p": r.id, "i": s["id"], "pl": plan, "d": due})
+            if was is not None and was.plan == plan:
+                emit(conn, "PluginScheduled", "plugin", r.id, None,
+                     {"account_id": r.account_id, "slug": r.slug, "schedule": s["id"],
+                      "due_at": due.isoformat(timespec="milliseconds")})
+                n += 1
+    return n
+
+
+def schedules_once() -> int:
+    with engine.begin() as conn:
+        return run_schedules(conn, datetime.now(UTC))
 
 
 def housekeeping(conn: Connection, now: datetime) -> None:

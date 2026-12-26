@@ -4226,6 +4226,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](referenz/manifest.md#service) | Eigener Dienst: [Dienst](referenz/dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](referenz/webhooks.md) |
+| `schedule` | nein | Liste aus [Schedule](referenz/manifest.md#schedule), höchstens 10 | feste Zeiten, zu denen clubforge den Dienst weckt |
 
 ## Text
 
@@ -4357,6 +4358,18 @@ Für `settings` und Formularfelder mit Auswahl.
 | `egress_hosts` | nein | Liste aus Hostname, höchstens 10 | nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei |
 
 Adressen brauchen `https`, einen öffentlichen Namen und Port 443, ohne Zugangsdaten. IP-Adressen und Namen auf `.local`, `.internal` oder `.localhost` lehnt der Prüfer ab.
+
+## Schedule
+
+Feste Zeiten in der Ortszeit des Vereins. Der Dienst bekommt dann den Webhook [`PluginScheduled`](referenz/webhooks.md#pluginscheduled).
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Eindeutiger Name im Manifest |
+| `every` | ja | `hour` \| `day` \| `week` \| `month` | stündlich, täglich, wöchentlich oder monatlich |
+| `at` | ja | Text, Muster `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | Uhrzeit `HH:MM`; bei `hour` zählen nur die Minuten |
+| `weekday` | nein | Ganzzahl, 1 bis 7 | genau bei `week`: 1 ist Montag, 7 ist Sonntag |
+| `day` | nein | Ganzzahl, 1 bis 28 | genau bei `month`: Tag des Monats, höchstens 28, damit es ihn immer gibt |
 
 ## NoticeTemplate
 
@@ -5062,6 +5075,7 @@ clubforge meldet deinem [Dienst](referenz/dienst.md), wenn etwas geschieht. Dazu
 | `MemberAnonymized` | Mitglied gelöscht | – | ja | `person` |
 | `ConsentRevoked` | Zustimmung zum Plugin entzogen | – | ja | `person`, `kind`, `scope` |
 | `PluginSettingsChanged` | Einstellungen des Plugins geändert | – | ja | `slug` |
+| `PluginScheduled` | Feste Zeit aus dem Zeitplan des Plugins | – | nein | `slug`, `schedule`, `due_at` |
 | `PluginUninstalled` | Plugin entfernt | – | ja | `slug` |
 
 „Kommt ohne Eintrag“ heißt: Der Dienst bekommt es immer, denn er muss darauf Daten löschen oder neu laden. `person` ist die Kennung oder `null`, wenn die Person nicht zugestimmt hat.
@@ -5107,6 +5121,19 @@ Kommt etwas anderes, lösche alles über die Person.
 ### `PluginSettingsChanged`
 
 Der Admin hat Einstellungen geändert. Welche und worauf, steht nicht dabei; lies [`GET /plugin`](referenz/dienst.md#eigenes-plugin) neu.
+
+### `PluginScheduled`
+
+Eine feste Zeit aus dem [Zeitplan](referenz/manifest.md#schedule) des Manifests ist da, zum Beispiel jeden Morgen um sechs:
+
+```json
+"service": { "mode": "external" },
+"schedule": [{"id": "abgleich", "every": "day", "at": "06:00"}]
+```
+
+`schedule` nennt die `id`, `due_at` die vorgesehene Zeit. Du musst das Ereignis nicht unter `webhooks` eintragen. Rechne damit, dass es
+ein bis zwei Minuten später kommt. War clubforge aus, kommt danach nur die letzte versäumte Zeit. Ein neuer oder geänderter Zeitplan
+beginnt mit seiner nächsten Zeit. Antworte sofort mit `2xx` und arbeite danach: Die Zustellung wartet nicht auf lange Aufgaben.
 
 ### `PluginUninstalled`
 

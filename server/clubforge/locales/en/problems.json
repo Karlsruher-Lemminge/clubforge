@@ -587,5 +587,8 @@
   "Zustellung nicht gefunden": "Delivery not found",
   "Diese Zustellung läuft noch": "This delivery is still in progress",
   "Plugins bekommen Änderungen als Webhook, nicht als Liste": "Plugins receive changes as webhooks, not as a list",
-  "Seit diesem Stand fehlen Änderungen. Lies alles neu und beginne ohne cursor": "Changes since this position are missing. Read everything again and start without cursor"
+  "Seit diesem Stand fehlen Änderungen. Lies alles neu und beginne ohne cursor": "Changes since this position are missing. Read everything again and start without cursor",
+  "Ein Zeitplan braucht einen Dienst": "A schedule needs a service",
+  "weekday gehört genau zu every: week": "weekday goes with every: week and only there",
+  "day gehört genau zu every: month": "day goes with every: month and only there"
 }

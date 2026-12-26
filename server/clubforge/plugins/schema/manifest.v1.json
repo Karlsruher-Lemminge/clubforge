@@ -748,6 +748,71 @@
       "title": "Role",
       "type": "object"
     },
+    "Schedule": {
+      "additionalProperties": false,
+      "description": "Zu festen Zeiten bekommt der Dienst den Webhook `PluginScheduled`. Ortszeit des Vereins.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "every": {
+          "description": "stündlich, täglich, wöchentlich oder monatlich",
+          "enum": [
+            "hour",
+            "day",
+            "week",
+            "month"
+          ],
+          "title": "Every",
+          "type": "string"
+        },
+        "at": {
+          "description": "Uhrzeit `HH:MM`; bei `hour` zählen nur die Minuten",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          "title": "At",
+          "type": "string"
+        },
+        "weekday": {
+          "anyOf": [
+            {
+              "maximum": 7,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "genau bei `week`: 1 ist Montag, 7 ist Sonntag",
+          "title": "Weekday"
+        },
+        "day": {
+          "anyOf": [
+            {
+              "maximum": 28,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "genau bei `month`: Tag des Monats, höchstens 28, damit es ihn immer gibt",
+          "title": "Day"
+        }
+      },
+      "required": [
+        "id",
+        "every",
+        "at"
+      ],
+      "title": "Schedule",
+      "type": "object"
+    },
     "Service": {
       "additionalProperties": false,
       "description": "`proxied`: Container neben clubforge; `external`: eigener Server. Ohne `url` trägt sie der Admin ein.",
@@ -1260,6 +1325,15 @@
       },
       "maxItems": 40,
       "title": "Webhooks",
+      "type": "array"
+    },
+    "schedule": {
+      "description": "feste Zeiten, zu denen clubforge den Dienst weckt",
+      "items": {
+        "$ref": "#/$defs/Schedule"
+      },
+      "maxItems": 10,
+      "title": "Schedule",
       "type": "array"
     }
   },

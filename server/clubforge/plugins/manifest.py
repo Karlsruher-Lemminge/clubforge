@@ -356,6 +356,20 @@ class Service(_Strict):
         description="nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei")
 
 
+class Schedule(_Strict):
+    """Zu festen Zeiten bekommt der Dienst den Webhook `PluginScheduled`. Ortszeit des Vereins."""
+
+    id: Id
+    every: Literal["hour", "day", "week", "month"] = Field(
+        description="stündlich, täglich, wöchentlich oder monatlich")
+    at: Annotated[str, StringConstraints(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")] = Field(
+        description="Uhrzeit `HH:MM`; bei `hour` zählen nur die Minuten")
+    weekday: Annotated[int, Field(ge=1, le=7)] | None = Field(
+        default=None, description="genau bei `week`: 1 ist Montag, 7 ist Sonntag")
+    day: Annotated[int, Field(ge=1, le=28)] | None = Field(
+        default=None, description="genau bei `month`: Tag des Monats, höchstens 28, damit es ihn immer gibt")
+
+
 class NoticeTemplate(_Strict):
     """Benachrichtigung, die eine Seite des Plugins auslösen darf (`notify.send`). Der Text steht fest, damit niemand
     über ein Plugin beliebige Nachrichten verschickt."""
@@ -404,6 +418,8 @@ class Manifest(_Strict):
     service: Service | None = None
     webhooks: Annotated[list[Annotated[str, StringConstraints(max_length=60)]], AfterValidator(_unique)] = Field(
         default_factory=list, max_length=40)
+    schedule: list[Schedule] = Field(
+        default_factory=list, max_length=10, description="feste Zeiten, zu denen clubforge den Dienst weckt")
 
     @property
     def has_package(self) -> bool:
@@ -537,6 +553,15 @@ def _cross(m: Manifest) -> list[Issue]:
         bad("/service/egress_hosts", "Ausgehende Ziele gibt es nur für einen Container neben clubforge")
     if m.webhooks and m.service is None:
         bad("/webhooks", "Webhooks brauchen einen Dienst")
+    if m.schedule and m.service is None:
+        bad("/schedule", "Ein Zeitplan braucht einen Dienst")
+    if len({s.id for s in m.schedule}) != len(m.schedule):
+        bad("/schedule", "Eine ID kommt mehrfach vor")
+    for i, s in enumerate(m.schedule):
+        if (s.weekday is not None) != (s.every == "week"):
+            bad(f"/schedule/{i}/weekday", "weekday gehört genau zu every: week")
+        if (s.day is not None) != (s.every == "month"):
+            bad(f"/schedule/{i}/day", "day gehört genau zu every: month")
     for i, name in enumerate(m.webhooks):
         if name not in WEBHOOKS:
             bad(f"/webhooks/{i}", "Dieses Ereignis gibt es nicht")
