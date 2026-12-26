@@ -487,7 +487,7 @@ function PickRow({ title, subtitle, value, empty, warn, options, onChange, testI
         }
       />
       {open ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingBottom: 14 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: 6, paddingBottom: 14 }}>
           {options.map((o) => (
             <Chip key={o.key} testID={`${testID}-${o.key}`} label={o.label} selected={o.key === value} onPress={() => set(o.key)} />
           ))}

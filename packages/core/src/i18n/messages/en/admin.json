@@ -1294,7 +1294,7 @@
     "applied": "Applied.",
     "details": "All changes",
     "again": "Recalculate",
-    "connected": "Connected to {name}.",
+    "connected": "Connected to {name}",
     "paused": "{name} is set up but not syncing at the moment.",
     "csvState": "Members come from a CSV file.",
     "lastSync": "Last applied: {when}",

@@ -1294,7 +1294,7 @@
     "applied": "Übernommen.",
     "details": "Alle Änderungen",
     "again": "Neu rechnen",
-    "connected": "Verbunden mit {name}.",
+    "connected": "Verbunden mit {name}",
     "paused": "{name} ist eingerichtet, gleicht aber gerade nicht ab.",
     "csvState": "Mitglieder kommen aus einer CSV-Datei.",
     "lastSync": "Zuletzt übernommen: {when}",
