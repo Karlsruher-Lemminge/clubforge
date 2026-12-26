@@ -38,6 +38,7 @@ const LOGIN_CODES = [
   'rate_limited',
   'invalid_email',
   'invalid_redirect',
+  'foreign_return',
 ] as const;
 
 export function loginError(code?: string | null): LoginError {

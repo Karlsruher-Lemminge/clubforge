@@ -74,9 +74,10 @@ describe('Anmeldeweg verknüpfen', () => {
 
   it('gibt den Code eines anderen Vereins nicht an diesen Server', async () => {
     const other = await setup({ status: 200, body: { url: 'https://verein.example.org/start' } }, 'code=abc&link_code=abc', 'andere.example.org');
-    expect(await other.b.login({ id: 'google' })).toBeNull();
+    const message = 'Die Anmeldung kam von einem anderen Server zurück und wurde abgebrochen.';
+    await expect(other.b.login({ id: 'google' })).rejects.toThrow(message);
     expect(other.sent).toEqual([]);
-    expect(await other.b.linkIdentity('google', 't')).toBe(false);
+    await expect(other.b.linkIdentity('google', 't')).rejects.toThrow(message);
     expect(other.sent).toHaveLength(1); // nur der Start, kein Einlösen
     const own = await setup({ status: 200, body: {} }, 'code=def');
     await own.b.login({ id: 'google' });

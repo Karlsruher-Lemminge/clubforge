@@ -64,6 +64,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Terminformular, die Datums- und Zeitfelder und die Ruhezeit zeigen Uhrzeiten mit AM/PM wie der Rest der App.
 - **Kalender und Chats beim ersten Öffnen:** Solange die Daten noch kommen, stehen graue Zeilen da statt einer leeren Seite oder „keine Termine“.
 - **Große Schrift:** Kacheln unter „Verein“ stehen untereinander und Überschriften über ihrer Aktion, statt Wörter mitten im Wort umzubrechen.
+- **Anmeldung in der App:** Kommt sie von einem anderen Server zurück als dem deines Vereins, steht das jetzt da, statt dass nichts passiert.
 - **Direktnachrichten:** Liste und Kopf zeigen die Farbe, die die Person gewählt hat, wie im Verlauf. Beim Einschalten selbstlöschender
   Nachrichten rückt die Bestätigung ins Bild, bisher lag sie am Handy unter dem Rand.
 - **Plugins:** Heißt eine Seite wie ihr Plugin, steht der Name nur noch einmal da.

@@ -73,6 +73,14 @@ export function broker(p: BrokerPlatform) {
 
   const device = () => clientInfo(p.platform);
 
+  /** iOS liefert dem Anmeldefenster jede Rückleitung mit dem Schema der App: Die eines anderen Servers bricht ab, mit Meldung. */
+  const refuseForeign = async (url: string): Promise<void> => {
+    if (nativeRedirectMatches(url, p.redirectUri)) return;
+    await p.setPending(null);
+    diag.log('auth.login_failed', { code: 'foreign_return' });
+    throw new Error(loginErrorText('foreign_return'));
+  };
+
   /** Rückleitung auswerten; `null`, wenn sie nicht zu einer laufenden Anmeldung gehört. */
   const complete = async (url: string): Promise<AccessToken | null> => {
     // iOS vergleicht nur das Schema: Ein Server darf nicht den Code eines anderen Vereins bekommen
@@ -105,6 +113,7 @@ export function broker(p: BrokerPlatform) {
       const url = oidcStartUrl(p.apiUrl, method.id, { client: 'native', challenge, state, redirect_uri: p.redirectUri, fresh: fresh ? '1' : undefined });
       const back = await p.openAndWait(url);
       if (!back) return null; // abgebrochen: keine Meldung
+      await refuseForeign(back);
       return complete(back);
     },
     async startEmail(email: string): Promise<void> {
@@ -138,7 +147,8 @@ export function broker(p: BrokerPlatform) {
       const back = await p.openAndWait(url);
       const mine = await pending();
       await p.setPending(null);
-      if (!back || !nativeRedirectMatches(back, p.redirectUri)) return false;
+      if (!back) return false;
+      await refuseForeign(back);
       const r = parseAuthReturn(back);
       if (!mine || r.state !== state || mine.state !== state) return false;
       if (r.error) throw new Error(loginErrorText(r.error));
