@@ -317,7 +317,9 @@ export interface GrantRow {
 
 export interface MessageRow {
   id: string;
-  author_id: string;
+  /** leer bei Nachrichten eines Plugins, dann steht sein Name in `source_name` */
+  author_id: string | null;
+  source_name: string | null;
   body: string;
   created_at: string;
   edited_at: string | null;
@@ -892,6 +894,7 @@ export interface LocalMessageHit {
   conversation_id: string;
   body: string;
   author_id: string | null;
+  source_name: string | null;
   created_at: string;
 }
 export interface LocalNewsHit {

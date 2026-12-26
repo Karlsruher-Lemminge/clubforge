@@ -262,6 +262,8 @@ const message = new Table(
   {
     conversation_id: column.text,
     author_id: column.text,
+    /** Nachricht eines Plugins: sein Name, `author_id` ist dann leer */
+    source_name: column.text,
     body: column.text,
     reply_to_id: column.text,
     /** JSON-Array: erwähnte Mitglieder, `*` heißt @alle */

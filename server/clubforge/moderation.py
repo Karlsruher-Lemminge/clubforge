@@ -96,9 +96,10 @@ class MessageTarget:
         m = conn.execute(
             text("""SELECT x.id, x.author_id, x.body, x.created_at, x.edited_at, x.deleted_at, x.system_type,
                            x.conversation_id, c.kind, c.rudel_id, c.aud_club, c.aud_rudel, c.subject,
-                           a.display_name AS author_name, (SELECT question FROM poll WHERE id = x.id) AS question
+                           coalesce(a.display_name, x.source_name) AS author_name,
+                           (SELECT question FROM poll WHERE id = x.id) AS question
                     FROM message x JOIN conversation c ON c.id = x.conversation_id
-                    JOIN member a ON a.id = x.author_id WHERE x.id = :t"""), {"t": target_id}).one_or_none()
+                    LEFT JOIN member a ON a.id = x.author_id WHERE x.id = :t"""), {"t": target_id}).one_or_none()
         if m is None:
             raise Problem(404, "not_found", "Nachricht nicht gefunden")  # RLS: nur sichtbare
         if m.deleted_at is not None:
@@ -562,17 +563,17 @@ def queue(p: CurrentPrincipal, status: Literal["pending", "open", "escalated", "
 
 def _context(conn: Connection, conversation_id: UUID, at: datetime, mid: UUID) -> list[dict]:
     """Je 5 Nachrichten davor und danach (AK5), nur soweit die prüfende Person die Unterhaltung ohnehin sieht (RLS)."""
-    sql = """SELECT x.id, x.author_id, m.display_name AS author_name,
+    sql = """SELECT x.id, x.author_id, coalesce(m.display_name, x.source_name) AS author_name,
                     CASE WHEN x.deleted_at IS NULL THEN x.body ELSE '' END AS body, x.created_at, x.deleted_at
-             FROM message x JOIN member m ON m.id = x.author_id
+             FROM message x LEFT JOIN member m ON m.id = x.author_id
              WHERE x.conversation_id = :c AND x.id <> :m AND (x.expires_at IS NULL OR x.expires_at > now())
                AND (x.created_at, x.id) {op} (CAST(:at AS timestamptz), CAST(:m AS uuid))
              ORDER BY x.created_at {dir}, x.id {dir} LIMIT :n"""
     p = {"c": conversation_id, "m": mid, "at": at, "n": CONTEXT}
     before = conn.execute(text(sql.format(op="<", dir="DESC")), p).mappings().all()
     after = conn.execute(text(sql.format(op=">", dir="ASC")), p).mappings().all()
-    return [{"id": str(r["id"]), "author_id": str(r["author_id"]), "author_name": r["author_name"], "body": r["body"],
-             "created_at": chats._iso(r["created_at"]), "deleted": r["deleted_at"] is not None}
+    return [{"id": str(r["id"]), "author_id": r["author_id"] and str(r["author_id"]), "author_name": r["author_name"],
+             "body": r["body"], "created_at": chats._iso(r["created_at"]), "deleted": r["deleted_at"] is not None}
             for r in [*reversed(before), *after]]
 
 

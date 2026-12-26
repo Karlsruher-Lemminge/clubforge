@@ -54,6 +54,12 @@ kann das nicht verhindern, darauf achtet das Plugin.
 
 Dasselbe gilt für Neuigkeiten aus `NewsPublished` und für alles, was der Dienst auf eigenen Seiten, in Mails oder Kalendern ausgibt.
 
+## Im Chat
+
+Ein Plugin mit `chat:mentions` liest nur Nachrichten, die es mit `@Name` ansprechen oder auf seine antworten. Es weiß daraus, was jemand gefragt hat, und kennt die Person nur unter
+ihrer Kennung. Speichere Fragen nicht länger als für die Antwort nötig: Löscht die Person ihre Nachricht, erfährt der Dienst das nicht.
+Was das Plugin antwortet, lesen alle im Kanal. Gib dort nichts Persönliches aus.
+
 ## Plugins ohne Identität
 
 Steht im Manifest `"identity": "none"`, erfährt das Plugin nie, wer es benutzt. Das gilt gegenüber dem Plugin, **nicht** gegenüber dem Betrieb: Protokolle der Webserver können zeigen, welche

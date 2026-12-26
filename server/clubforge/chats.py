@@ -276,14 +276,18 @@ def _check_news_comments(conn: Connection, news_post_id: UUID) -> None:
         raise Problem(403, "comments_disabled", "Zu dieser Neuigkeit sind keine Kommentare erlaubt")
 
 
-def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bool) -> list[str]:
-    """Erwähnungen: nur Personen, die die Unterhaltung lesen können; @alle nur mit MENTION_ALL (F-CHAT-03 AK4)."""
+def _mentions(conn: Connection, actor: UUID, conv, ids: list[UUID], everyone: bool,
+              plugins: set[UUID]) -> list[str]:
+    """Erwähnungen: nur Personen, die die Unterhaltung lesen können, und angesprochene Plugins; @alle nur mit
+    MENTION_ALL (F-CHAT-03 AK4)."""
+    ids = [i for i in ids if i not in plugins]
     out: list[str] = []
     if ids:
         readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": conv.id})}
         if any(i not in readers for i in ids):
             raise Problem(422, "invalid_mention", "Erwähnt werden können nur Personen, die die Unterhaltung lesen")
         out = sorted({str(i) for i in ids if i != actor})
+    out += sorted(map(str, plugins))
     if everyone:
         in_rudel = conv.kind in ("channel", "topic")
         if not (in_rudel and authz.db_has_capability(conn, actor, conv.rudel_id, "MENTION_ALL")):
@@ -381,7 +385,11 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
             raise Problem(409, "conflict", "ID bereits vergeben")
         return {"id": str(cmd.id), "conversation_id": str(conv.id), "duplicate": True}
     wordfilter.check(conn, cmd.body)
-    mentions = _mentions(conn, actor, conv, cmd.mention_ids, cmd.mention_all)
+    from .plugins import chat as plugin_chat  # lädt über die Integrations-API auch dieses Modul
+
+    plugins = plugin_chat.listening(conn, conv, actor)
+    called = plugin_chat.addressed(conn, plugins, cmd.body, cmd.mention_ids, cmd.reply_to_id)
+    mentions = _mentions(conn, actor, conv, cmd.mention_ids, cmd.mention_all, called)
     conn.execute(
         text("""INSERT INTO message (id, conversation_id, author_id, body, reply_to_id, mention_ids)
                 VALUES (:id, :c, :a, :b, :r, CAST(:m AS jsonb))"""),
@@ -405,6 +413,8 @@ def message_send(conn: Connection, actor: UUID, cmd: MessageSend) -> dict:
     conn.execute(text("UPDATE conversation SET last_message_at = now(), updated_at = now() WHERE id = :c"),
                  {"c": conv.id})
     emit(conn, "MessagePosted", "conversation", conv.id, actor, {"message_id": cmd.id, "kind": conv.kind})
+    for p in sorted(called, key=str):
+        emit(conn, "BotMentioned", "message", cmd.id, actor, {"plugin_id": p})
     out = {"id": str(cmd.id), "conversation_id": str(conv.id)}
     if skipped:
         out["skipped_attachments"] = skipped  # Hinweis für die App: diese Anhänge fehlen
@@ -438,7 +448,12 @@ def message_edit(conn: Connection, actor: UUID, cmd: MessageEdit) -> dict:
     wordfilter.check(conn, cmd.body)
     sets, params = "body = :b, edited_at = now(), updated_at = now()", {"b": cmd.body, "m": cmd.id}
     if cmd.mention_ids is not None or cmd.mention_all is not None:
-        mentions = _mentions(conn, actor, conv, cmd.mention_ids or [], bool(cmd.mention_all))
+        from .plugins import chat as plugin_chat
+
+        # nur vermerkt: Ein Plugin, das erst beim Bearbeiten genannt wird, erfährt nichts davon
+        plugins = plugin_chat.listening(conn, conv, actor)
+        called = plugin_chat.addressed(conn, plugins, cmd.body, cmd.mention_ids or [], None)
+        mentions = _mentions(conn, actor, conv, cmd.mention_ids or [], bool(cmd.mention_all), called)
         sets += ", mention_ids = CAST(:mn AS jsonb)"
         params["mn"] = json.dumps(mentions)
     if m.link_preview and m.link_preview["url"] not in bare_urls(cmd.body):
@@ -753,10 +768,11 @@ def _iso(v: datetime | None) -> str | None:
 UNTIL_MAX = 500
 _HISTORY = """SELECT x.id, x.author_id, CASE WHEN x.deleted_at IS NULL THEN x.body ELSE '' END AS body,
                      x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.reply_to_id, x.mention_ids,
-                     x.moderation_state, x.expires_at, x.system_type, x.link_preview, m.display_name, m.avatar_color,
+                     x.moderation_state, x.expires_at, x.system_type, x.link_preview,
+                     coalesce(m.display_name, x.source_name) AS display_name, m.avatar_color, x.source_name,
                      coalesce((SELECT jsonb_agg(jsonb_build_object('emoji', r.emoji, 'member_id', r.member_id))
                                FROM message_reaction r WHERE r.message_id = x.id), '[]') AS reactions
-              FROM message x JOIN member m ON m.id = x.author_id
+              FROM message x LEFT JOIN member m ON m.id = x.author_id
               WHERE x.conversation_id = :c
                 AND (CAST(:b AS timestamptz) IS NULL
                      OR (x.created_at, x.id) < (CAST(:b AS timestamptz), CAST(:bi AS uuid)))

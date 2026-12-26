@@ -479,11 +479,11 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     msg = conn.execute(
         text("""SELECT m.id, m.body, m.mention_ids, m.deleted_at, m.reply_to_id, m.author_id, m.system_type,
                        c.id AS conv, c.kind, c.subject, c.created_by, o.id AS occurrence_id,
-                       c.message_ttl IS NOT NULL AS ttl, a.display_name AS author,
-                       r.name AS rudel_name, coalesce(o.title_override, e.title) AS event_title,
+                       c.message_ttl IS NOT NULL AS ttl, coalesce(a.display_name, m.source_name) AS author,
+                       m.source_plugin_id, r.name AS rudel_name, coalesce(o.title_override, e.title) AS event_title,
                        c.news_post_id, np.title AS news_title, np.author_id AS news_author
                 FROM message m JOIN conversation c ON c.id = m.conversation_id
-                JOIN member a ON a.id = m.author_id
+                LEFT JOIN member a ON a.id = m.author_id
                 LEFT JOIN rudel r ON r.id = c.rudel_id
                 LEFT JOIN ride rd ON rd.id = c.ride_id
                 LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
@@ -496,6 +496,9 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
         text("SELECT member_id FROM member_block WHERE blocked_member_id = :a"), {"a": msg.author_id})}
     readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": msg.conv})}
     readers -= {msg.author_id} | blocked
+    if msg.source_plugin_id is not None:
+        readers -= set(conn.execute(text("SELECT member_id FROM plugin_mute WHERE plugin_id = :p"),
+                                    {"p": msg.source_plugin_id}).scalars())
     mentioned = readers if "*" in msg.mention_ids else {UUID(x) for x in msg.mention_ids if x != "*"} & readers
     replied = None
     if msg.reply_to_id is not None:
@@ -591,7 +594,7 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
                        c.message_ttl IS NOT NULL OR m.expires_at IS NOT NULL AS ttl
                 FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.id = :m"""),
         {"m": ctx.aggregate_id}).one_or_none()
-    if msg is None or msg.deleted_at is not None:
+    if msg is None or msg.deleted_at is not None or msg.author_id is None:
         return
     names = ctx.conn.execute(
         text("""SELECT m.display_name FROM message_reaction r JOIN member m ON m.id = r.member_id

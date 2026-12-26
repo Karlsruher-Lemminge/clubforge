@@ -57,7 +57,7 @@ HOST = re.compile(
     re.I,
 )
 URL = re.compile(r"\b[a-z][a-z0-9+.-]*://([^\s/\"'`<>)\\,;]*)", re.I)
-HOSTS_OK = {"json-schema.org", "caddyserver.com", "127.0.0.1", "localhost"}
+HOSTS_OK = {"json-schema.org", "caddyserver.com", "127.0.0.1", "0.0.0.0", "localhost"}
 RESERVED = {"example", "test", "invalid", "localhost", "local"}  # RFC 2606 und 6762
 # Beispiele, Adressen von Diensten und Angaben zu fremder Software
 MAIL_OK = re.compile(

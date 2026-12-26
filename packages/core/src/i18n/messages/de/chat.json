@@ -217,7 +217,8 @@
     "pollActions": "Aktionen zur Umfrage",
     "reportOf": "Nachricht von {name}",
     "unknown": "unbekannt",
-    "mentionsYou": "{name}, erwähnt dich"
+    "mentionsYou": "{name}, erwähnt dich",
+    "plugin": "Plugin"
   },
   "system": {
     "someone": "Jemand",

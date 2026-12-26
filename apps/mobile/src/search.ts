@@ -21,6 +21,8 @@ export interface Hit {
   kind?: string | null;
   at?: string | null;
   author_id?: string | null;
+  /** Nachricht eines Plugins: sein Name */
+  source_name?: string | null;
   match?: 'word' | 'meaning' | 'both';
   /** vom Gerät, nicht vom Server */
   local?: boolean;
@@ -51,7 +53,7 @@ export function deviceHits(local: ReturnType<typeof useLocalSearch>, words: stri
     out.push({ type: 'event', id: o.event_id, title: o.title, snippet: o.description ? snippetOf(markdownToPlain(o.description), words) : '', occurrence_id: o.occurrence_id, at: o.start_at, local: true });
   }
   for (const m of local.messages)
-    out.push({ type: 'message', id: m.id, title: '', snippet: snippetOf(markdownToPlain(m.body, { chat: true }), words), conversation_id: m.conversation_id, author_id: m.author_id, at: m.created_at, local: true });
+    out.push({ type: 'message', id: m.id, title: '', snippet: snippetOf(markdownToPlain(m.body, { chat: true }), words), conversation_id: m.conversation_id, author_id: m.author_id, source_name: m.source_name, at: m.created_at, local: true });
   for (const n of local.news)
     out.push({ type: 'news', id: n.id, title: n.title, snippet: snippetOf(markdownToPlain(n.body), words), news_id: n.id, author_id: n.author_id, at: n.published_at, local: true });
   return out;

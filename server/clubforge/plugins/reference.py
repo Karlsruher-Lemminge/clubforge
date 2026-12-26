@@ -13,6 +13,7 @@ from . import (
     admin,
     anonymous,
     bridge,
+    chat,
     files,
     manifest,
     notices,
@@ -26,7 +27,7 @@ from . import (
 
 # Im Manifest erlaubt, aber ohne Endpunkt dahinter. `test_plugin_reference.py` schlägt an, sobald eines geprüft wird
 UNWIRED_SCOPES = frozenset({
-    "news:write", "chat:write", "chat:mentions",
+    "news:write",
     *(f"act:{c}" for c in scopes.ACT_COMMANDS)})
 
 # Felder in `data` eines Webhooks an ein Plugin
@@ -41,6 +42,7 @@ WEBHOOK_DATA = {
     **dict.fromkeys(("ExtensionSubmitted", "ExtensionDeleted"), ("record_id", "collection", "person")),
     **dict.fromkeys(("MemberDeactivated", "MemberAnonymized"), ("person",)),
     "ConsentRevoked": ("person", "kind", "scope"),
+    "BotMentioned": ("message_id", "conversation_id", "rudel_id", "person"),
     "PluginSettingsChanged": ("slug",),
     "PluginScheduled": ("slug", "schedule", "due_at"),
     "PluginUninstalled": ("slug",),
@@ -53,7 +55,7 @@ _SURFACES = {
     "seite": ("bridge.py", "records.py", "session.py", "registry.py", "consent.py", "tokens.py", "notices.py",
               "stats.py", "files.py", "../files.py", "../conduct.py"),
     "dienst": ("../integrations.py", "../service_events.py", "records.py", "registry.py", "notices.py",
-               "files.py"),
+               "files.py", "chat.py"),
     "verwaltung": ("admin.py",),
 }
 # Aus `../files.py` nur, was beim Hochladen und Lesen einer Plugin-Datei vorkommt
@@ -192,6 +194,7 @@ def limits() -> dict[str, list[list[str]]]:
             ["Benachrichtigungen an einzelne Personen", f"{n.PERSONS_PER_HOUR} Personen je Stunde, {n.MAX_PERSONS} je "
              "Anfrage"],
             ["Benachrichtigungen an eine Rolle", f"{n.ROLE_PER_HOUR} je Stunde und Rolle"],
+            ["Nachrichten in Kanälen", f"{chat.CHANNEL_PER_HOUR} je Kanal und Stunde, {chat.PLUGIN_PER_DAY} am Tag"],
             ["Zeitraum bei `GET /events`", "400 Tage"], ["Termine je Seite in der Brücke", str(bridge.EVENTS_LIMIT)],
             ["Zeitraum bei `stats.series`", f"{stats.MAX_MONTHS} Monate"],
             ["Antworten je Seite bei `stats.commitments`", _n(stats.PAGE)],

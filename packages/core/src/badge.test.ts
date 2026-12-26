@@ -14,7 +14,7 @@ interface Case {
     muted?: boolean;
     archived?: boolean;
     read?: number;
-    messages: { at: number; mine?: boolean; deleted?: boolean; expires?: number }[];
+    messages: { at: number; mine?: boolean; plugin?: boolean; deleted?: boolean; expires?: number }[];
   }[];
   bell: { at: number; type: string; conversation?: number; url?: string; read?: boolean }[];
   expect: number;
@@ -38,7 +38,7 @@ function badge(c: Case): number {
         `c${i}`, 'me', v.read === undefined ? null : iso(v.read), v.muted ? 'muted' : null, v.archived ? 1 : 0);
     for (const m of v.messages)
       db.prepare('INSERT INTO message VALUES (?, ?, ?, ?, ?)').run(
-        `c${i}`, m.mine ? 'me' : 'other', iso(m.at), m.deleted ? iso(0) : null, m.expires === undefined ? null : iso(m.expires));
+        `c${i}`, m.mine ? 'me' : m.plugin ? null : 'other', iso(m.at), m.deleted ? iso(0) : null, m.expires === undefined ? null : iso(m.expires));
   });
   for (const n of c.bell)
     db.prepare('INSERT INTO notification VALUES (?, ?, ?, ?)').run(

@@ -292,9 +292,9 @@ const LIVE = (alias: string, now: string) => `(${alias}.expires_at IS NULL OR ${
 /** ?4 = jetzt (ISO); ändert sich im Takt, damit Nachrichten beim Ablauf ohne Sync verschwinden. */
 export const Q_MESSAGES = `
   SELECT x.id, x.author_id, x.body, x.created_at, x.edited_at, x.deleted_at, x.deleted_by, x.moderation_state, x.reply_to_id,
-         x.mention_ids, x.expires_at, x.system_type, x.link_preview, m.display_name, m.avatar_color,
+         x.mention_ids, x.expires_at, x.system_type, x.link_preview, coalesce(m.display_name, x.source_name) AS display_name, m.avatar_color, x.source_name,
          CASE WHEN rp.expires_at <= ?4 THEN NULL ELSE rp.body END AS reply_body, rp.deleted_at AS reply_deleted_at,
-         rpm.display_name AS reply_author,
+         coalesce(rpm.display_name, rp.source_name) AS reply_author,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?3 AND b.blocked_member_id = rp.author_id) AS reply_blocked,
          -- Ziel abgelaufen oder gelöscht: lokal abgelaufen, oder in einer Unterhaltung mit Frist nicht (mehr) vorhanden
          (x.reply_to_id IS NOT NULL AND (rp.expires_at <= ?4 OR (rp.id IS NULL AND c.message_ttl IS NOT NULL))) AS reply_gone,
@@ -323,14 +323,14 @@ export const Q_CHATS = `
          (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
             JOIN member mm ON mm.id = j.value WHERE j.value <> ?1 AND c.kind = 'dm') AS dm_names,
          coalesce(p.notify_level = 'muted', 0) AS muted, p.notify_level AS notify_level, coalesce(p.archived, 0) AS archived, p.last_read_at,
-         (SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.author_id <> ?1
+         (SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.author_id IS NOT ?1
             AND ${LIVE('m', '?3')} AND m.created_at > coalesce(p.last_read_at, '')) AS unread,
          (SELECT count(*) FROM message m, json_each(m.mention_ids) j WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
-            AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
+            AND ${LIVE('m', '?3')} AND m.author_id IS NOT ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')) AS mentioned,
          lm.body AS last_body, lm.system_type AS last_system_type, lm.created_at AS last_at, lm.deleted_at AS last_deleted_at, lm.author_id AS last_author_id,
-         lmm.display_name AS last_author,
+         coalesce(lmm.display_name, lm.source_name) AS last_author,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = lm.author_id) AS last_blocked,
-         mn.body AS mention_body, mnm.display_name AS mention_author,
+         mn.body AS mention_body, coalesce(mnm.display_name, mn.source_name) AS mention_author,
          (SELECT count(*) FROM member_block b WHERE b.member_id = ?1 AND b.blocked_member_id = mn.author_id) AS mention_blocked,
          (SELECT group_concat(la.kind) FROM attachment la WHERE la.owner_type = 'message' AND la.owner_id = lm.id) AS last_attachment_kinds
   FROM conversation c
@@ -344,7 +344,7 @@ export const Q_CHATS = `
   LEFT JOIN member lmm ON lmm.id = lm.author_id
   -- jüngste ungelesene Nachricht, die mich erwähnt: sie steht in der Zeile statt der letzten
   LEFT JOIN message mn ON mn.id = (SELECT m.id FROM message m, json_each(m.mention_ids) j WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
-                                     AND ${LIVE('m', '?3')} AND m.author_id <> ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')
+                                     AND ${LIVE('m', '?3')} AND m.author_id IS NOT ?1 AND m.created_at > coalesce(p.last_read_at, '') AND (j.value = ?1 OR j.value = '*')
                                    ORDER BY m.created_at DESC LIMIT 1)
   LEFT JOIN member mnm ON mnm.id = mn.author_id
   WHERE coalesce(p.archived, 0) = 0
@@ -360,7 +360,7 @@ export const Q_CHATS = `
  */
 export const Q_UNREAD_TOTAL = `
   SELECT coalesce(sum((SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL
-                         AND ${LIVE('m', '?2')} AND m.author_id <> ?1
+                         AND ${LIVE('m', '?2')} AND m.author_id IS NOT ?1
                          AND m.created_at > coalesce(p.last_read_at, ''))), 0) AS n
   FROM conversation c
   LEFT JOIN conversation_participant p ON p.conversation_id = c.id AND p.member_id = ?1
@@ -380,7 +380,7 @@ export const Q_APP_BADGE = `
       JOIN message m ON m.conversation_id = c.id
       WHERE c.id = substr(n.target_url, 8) AND n.target_url LIKE '/chats/%'
         AND coalesce(p.notify_level, '') <> 'muted' AND coalesce(p.archived, 0) = 0 AND c.kind <> 'news'
-        AND m.deleted_at IS NULL AND ${LIVE('m', '?2')} AND m.author_id <> ?1
+        AND m.deleted_at IS NULL AND ${LIVE('m', '?2')} AND m.author_id IS NOT ?1
         AND m.created_at > coalesce(p.last_read_at, '') AND m.created_at <= n.created_at))) AS n`;
 
 /** Kopf einer Unterhaltung samt Hinweisen, ob ich schreiben darf (verbindlich entscheidet der Server). */
@@ -937,7 +937,7 @@ export const Q_LOCAL_SEARCH_OCCURRENCES = `
 /** Nachrichten mit allen Wörtern, neueste zuerst; Parameter wie oben, Gruppe über den Kanal bzw. das Thema. Ohne
  * System-, gelöschte, abgelaufene und von der Moderation verborgene Nachrichten. */
 export const Q_LOCAL_SEARCH_MESSAGES = `
-  SELECT m.id, m.conversation_id, m.body, m.author_id, m.created_at
+  SELECT m.id, m.conversation_id, m.body, m.author_id, m.source_name, m.created_at
   FROM message m LEFT JOIN conversation c ON c.id = m.conversation_id
   WHERE m.deleted_at IS NULL AND m.system_type IS NULL AND (m.expires_at IS NULL OR m.expires_at > ?6)
     AND coalesce(m.moderation_state, '') NOT IN ('removed', 'hidden', 'under_review')

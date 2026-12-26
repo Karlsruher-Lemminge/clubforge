@@ -83,6 +83,7 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Benachrichtigungen | 6 je Stunde, davon an den Verein 2 am Tag |
 | Benachrichtigungen an einzelne Personen | 30 Personen je Stunde, 20 je Anfrage |
 | Benachrichtigungen an eine Rolle | 6 je Stunde und Rolle |
+| Nachrichten in Kanälen | 30 je Kanal und Stunde, 300 am Tag |
 | Zeitraum bei `GET /events` | 400 Tage |
 | Termine je Seite in der Brücke | 500 |
 | Zeitraum bei `stats.series` | 36 Monate |

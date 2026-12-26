@@ -82,8 +82,6 @@ Rechte ohne Funktion:
 | Recht | Vorgesehen für |
 | --- | --- |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
-| `chat:write` | In Kanälen schreiben |
-| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |
@@ -103,7 +101,6 @@ Webhooks, die nie kommen:
 
 | Ereignis | Vorgesehen für |
 | --- | --- |
-| `BotMentioned` | Plugin im Chat erwähnt |
 
 ## Bauarten
 
@@ -4205,6 +4202,10 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | PUT | `/events/{key}` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (`events:write`) | `dry_run` |
 | DELETE | `/events/{key}` | Eigenen Termin zurückziehen (`events:write`) | `dry_run` |
 | PUT | `/events/{key}/dates/{day}` | Einen Termin der eigenen Serie ändern oder absagen (`events:write`) | `dry_run` |
+| GET | `/plugin/channels` | Kanäle, in denen das Plugin schreiben darf (`chat:write`) | – |
+| GET | `/plugin/messages/{message_id}` | Nachricht, die das Plugin anspricht (`chat:mentions`) | – |
+| DELETE | `/plugin/messages/{message_id}` | Eigene Nachricht löschen (`chat:write`) | – |
+| POST | `/plugin/messages` | Nachricht in einen Kanal schreiben (`chat:write`) | – |
 
 In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
 
@@ -4358,6 +4359,47 @@ Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
 - `202` heißt angenommen, nicht zugestellt: Wer das Plugin [stummgeschaltet](datenschutz.md) hat, bekommt nichts. Das erfährst du nicht.
 - Die [Grenzen](referenz/grenzwerte.md#dienst) zählen getrennt von `notify:send`.
 - clubforge prüft deinen Text nicht. Schreib nichts Vertrauliches hinein: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+## Im Kanal einer Gruppe schreiben
+
+Mit `chat:write` schreibt dein Plugin in den Kanal der Gruppen, die der Admin freigibt. Die Nachricht trägt den Namen des Plugins und das Zeichen „Plugin“. Direktnachrichten,
+Themen und Termin-Chats gibt es für Plugins nicht.
+
+`GET /plugin/channels` nennt die Kanäle, `POST /plugin/messages` schreibt:
+
+```json
+{
+  "conversation_id": "01990000-0000-7000-8000-000000000001",
+  "text": "Halle 2 ist am Dienstag **frei**.",
+  "key": "halle-2-2026-10-20"
+}
+```
+
+- `key` ist dein eigener Schlüssel. Dieselbe Anfrage noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`.
+- `text` hat höchstens 4000 Zeichen und kennt dieselbe Auszeichnung wie der Chat. Der Wortfilter des Vereins gilt auch hier (`blocked_word`).
+- Höchstens 30 Nachrichten je Kanal und Stunde und 300 am Tag, danach `429 chat_limit` mit `Retry-After`.
+- `DELETE /plugin/messages/{id}` löscht eine eigene Nachricht. Melden und entfernen können Mitglieder und Admins sie wie jede andere.
+
+### Auf Fragen antworten
+
+Mit `chat:mentions` erfährt der Dienst, wenn ihn jemand im Kanal anspricht: mit `@Name` oder als Antwort auf eine seiner Nachrichten. Den übrigen Verlauf bekommt er nie zu sehen.
+
+1. Der Webhook `BotMentioned` nennt `message_id`, `conversation_id`, `rudel_id` und `person`, aber nicht den Text.
+2. `GET /plugin/messages/{message_id}` liefert den Text, solange die Nachricht noch dasteht. Gelöscht, gemeldet oder abgelaufen: `404`.
+3. Antworte mit `POST /plugin/messages` und `reply_to_id`. Wer gefragt hat, bekommt eine Mitteilung.
+
+```python
+frage = api.get(f"/plugin/messages/{data['message_id']}").json()
+api.post("/plugin/messages", json={
+    "conversation_id": frage["conversation_id"],
+    "reply_to_id": frage["id"],
+    "text": antwort(frage["text"]),
+    "key": f"antwort-{frage['id']}",
+})
+```
+
+Nimm die ID der Frage in den Schlüssel: Kommt der Webhook zweimal, steht die Antwort trotzdem nur einmal da. Personen, für die das Plugin nicht freigegeben ist, können es nicht
+ansprechen. Nachrichten von Plugins lösen nie `BotMentioned` aus, damit sich zwei nicht endlos antworten. Wird das Plugin erst beim Bearbeiten genannt, erfährt es davon nichts.
 
 ## Zusagen lesen
 
@@ -4580,8 +4622,10 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 403 | `missing_scope` | „Dem Dienstkonto fehlt das Recht …“, „Dem Plugin fehlt das Recht …“ |
 | 403 | `namespace_taken` | „Dieser Namespace gehört einem anderen Dienstkonto oder Plugin“ |
 | 403 | `plugin_account` | „Plugins bekommen Änderungen als Webhook, nicht als Liste“ |
+| 404 | `channel_not_found` | „Diesen Kanal oder die Nachricht, auf die du antwortest, gibt es für das Plugin nicht“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
-| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
+| 404 | `message_not_found` | „Nachricht nicht gefunden“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“, „Datei nicht gefunden“, „Unterhaltung nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | 409 | `event_past` | „Der Termin ist schon vorbei und lässt sich nicht mehr ändern“ |
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
@@ -4766,6 +4810,7 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Benachrichtigungen | 6 je Stunde, davon an den Verein 2 am Tag |
 | Benachrichtigungen an einzelne Personen | 30 Personen je Stunde, 20 je Anfrage |
 | Benachrichtigungen an eine Rolle | 6 je Stunde und Rolle |
+| Nachrichten in Kanälen | 30 je Kanal und Stunde, 300 am Tag |
 | Zeitraum bei `GET /events` | 400 Tage |
 | Termine je Seite in der Brücke | 500 |
 | Zeitraum bei `stats.series` | 36 Monate |
@@ -5265,6 +5310,8 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `notify:roles` | Rollen des Plugins benachrichtigen | Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar. | – |
 | `events:write` | Eigene Termine anlegen und ändern | Unter dem Namen des Plugins, nur in freigegebenen Gruppen und nur selbst angelegte Termine. Was jemand von Hand ändert, bleibt. Es kann Personen als Verantwortliche eintragen, die ihm ihre Kennung gegeben haben: Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt. | Dienst |
 | `events:write:club` | Eigene Termine für den ganzen Verein | Auch Termine an alle Mitglieder statt nur an freigegebene Gruppen. | `events:write`, Dienst |
+| `chat:write` | In Kanälen schreiben | Unter dem Namen des Plugins, nur in Kanälen freigegebener Gruppen, nie in Direktnachrichten. | Dienst |
+| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen | Nur Nachrichten mit @Name oder Antworten auf das Plugin, nicht den übrigen Verlauf. | `chat:write`, Dienst |
 | `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
 | `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
 | `stats:read` | Zusammengefasste Statistik lesen | Zählungen je Terminserie und Zeitraum; Werte aus weniger als fünf Personen fehlen. Keine Namen. | – |
@@ -5308,8 +5355,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 | Recht | Vorgesehen für |
 | --- | --- |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
-| `chat:write` | In Kanälen schreiben |
-| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |
@@ -5907,6 +5952,7 @@ clubforge meldet deinem [Dienst](referenz/dienst.md), wenn etwas geschieht. Dazu
 | `ExtensionAction` | Knopf in einer Karte des Plugins gedrückt | – | nein | `record_id`, `namespace`, `type`, `key`, `owner_type`, `owner_id`, `action`, `person` |
 | `ExtensionSubmitted` | Eintrag im Plugin angelegt oder geändert | – | nein | `record_id`, `collection`, `person` |
 | `ExtensionDeleted` | Eintrag im Plugin gelöscht | – | ja | `record_id`, `collection`, `person` |
+| `BotMentioned` | Plugin im Chat erwähnt | `chat:mentions` | nein | `message_id`, `conversation_id`, `rudel_id`, `person` |
 | `MemberDeactivated` | Mitglied ausgetreten | – | ja | `person` |
 | `MemberAnonymized` | Mitglied gelöscht | – | ja | `person` |
 | `ConsentRevoked` | Zustimmung zum Plugin entzogen | – | ja | `person`, `kind`, `scope` |
@@ -5920,7 +5966,6 @@ Noch nicht verfügbar, im Manifest aber erlaubt:
 
 | Ereignis | Vorgesehen für |
 | --- | --- |
-| `BotMentioned` | Plugin im Chat erwähnt |
 
 Hat der Dienst die Änderung selbst ausgelöst, etwa mit [`PUT /events/{key}`](referenz/dienst.md#eigene-termine), steht in `data` zusätzlich `by_self: true`.
 Übergehe diese Meldungen, sonst antwortet er endlos auf sich selbst.
@@ -6395,6 +6440,12 @@ kann das nicht verhindern, darauf achtet das Plugin.
 | Seite, die `events.list` aufruft | jeder; clubforge liefert nur, was diese Person sieht |
 
 Dasselbe gilt für Neuigkeiten aus `NewsPublished` und für alles, was der Dienst auf eigenen Seiten, in Mails oder Kalendern ausgibt.
+
+## Im Chat
+
+Ein Plugin mit `chat:mentions` liest nur Nachrichten, die es mit `@Name` ansprechen oder auf seine antworten. Es weiß daraus, was jemand gefragt hat, und kennt die Person nur unter
+ihrer Kennung. Speichere Fragen nicht länger als für die Antwort nötig: Löscht die Person ihre Nachricht, erfährt der Dienst das nicht.
+Was das Plugin antwortet, lesen alle im Kanal. Gib dort nichts Persönliches aus.
 
 ## Plugins ohne Identität
 

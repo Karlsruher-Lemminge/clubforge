@@ -336,6 +336,20 @@ def _submitted(conn: Connection, ev, acc: Account) -> dict | None:
             **(_who(conn, acc, p["author"], acted=ev if p.get("from_form") else None) if reads else {"person": None})}
 
 
+def _mentioned(conn: Connection, ev, acc: Account) -> dict | None:
+    """Nur IDs: Den Text holt der Dienst ab (`GET /plugin/messages/{id}`), solange die Nachricht noch dasteht."""
+    if str(ev.payload["plugin_id"]) != str(acc.plugin_id):
+        return None
+    m = conn.execute(text("""SELECT m.id, m.conversation_id, c.rudel_id FROM message m
+                             JOIN conversation c ON c.id = m.conversation_id
+                             WHERE m.id = :m AND m.deleted_at IS NULL AND m.moderation_state = 'none'
+                               AND (m.expires_at IS NULL OR m.expires_at > now())
+                               AND c.rudel_id = ANY (cf_plugin_groups(:p))"""),
+                     {"m": ev.aggregate_id, "p": acc.plugin_id}).one_or_none()
+    return None if m is None else {"message_id": m.id, "conversation_id": m.conversation_id, "rudel_id": m.rudel_id,
+                                   **_who(conn, acc, ev.actor_id, acted=ev)}
+
+
 # Nur für Plugins mit Manifest, deshalb nicht in der Auswahl der Dienstkonten; `ALWAYS_SENT` ist immer abonniert
 PLUGIN_CATALOG: dict[str, Entry] = {
     "MemberDeactivated": Entry(None, "Mitglied ausgetreten", _member_gone),
@@ -343,6 +357,7 @@ PLUGIN_CATALOG: dict[str, Entry] = {
     "ConsentRevoked": Entry(None, "Zustimmung entzogen", _consent),
     "ExtensionSubmitted": Entry(None, "Datensatz angelegt oder geändert", _submitted),
     "ExtensionDeleted": Entry(None, "Datensatz gelöscht, eigene Kopie löschen", _submitted),
+    "BotMentioned": Entry("chat:mentions", "Plugin im Chat angesprochen", _mentioned),
     "PluginSettingsChanged": Entry(None, "Einstellungen geändert", _own_plugin),
     "PluginScheduled": Entry(None, "Feste Zeit aus dem Zeitplan", _scheduled),
     "PluginUninstalled": Entry(None, "Plugin entfernt, alle Daten löschen", _own_plugin),

@@ -30,6 +30,8 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `notify:roles` | Rollen des Plugins benachrichtigen | Glocke und Push an alle mit einer Rolle, die der Admin zugeordnet hat. Das Plugin erfährt nicht, wer das ist; eigenes Kontingent, je Person abschaltbar. | – |
 | `events:write` | Eigene Termine anlegen und ändern | Unter dem Namen des Plugins, nur in freigegebenen Gruppen und nur selbst angelegte Termine. Was jemand von Hand ändert, bleibt. Es kann Personen als Verantwortliche eintragen, die ihm ihre Kennung gegeben haben: Sie dürfen den Termin bearbeiten und sehen, wer teilnimmt. | Dienst |
 | `events:write:club` | Eigene Termine für den ganzen Verein | Auch Termine an alle Mitglieder statt nur an freigegebene Gruppen. | `events:write`, Dienst |
+| `chat:write` | In Kanälen schreiben | Unter dem Namen des Plugins, nur in Kanälen freigegebener Gruppen, nie in Direktnachrichten. | Dienst |
+| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen | Nur Nachrichten mit @Name oder Antworten auf das Plugin, nicht den übrigen Verlauf. | `chat:write`, Dienst |
 | `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
 | `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
 | `stats:read` | Zusammengefasste Statistik lesen | Zählungen je Terminserie und Zeitraum; Werte aus weniger als fünf Personen fehlen. Keine Namen. | – |
@@ -75,8 +77,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 | Recht | Vorgesehen für |
 | --- | --- |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
-| `chat:write` | In Kanälen schreiben |
-| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |

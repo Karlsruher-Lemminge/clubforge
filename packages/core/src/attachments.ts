@@ -568,7 +568,7 @@ export function mergeOccurrenceAttachments<T extends OwnedAttachment>(rows: T[])
 /** Was der Chat von einer Nachricht wissen muss, um ihre Bilder zu zeigen */
 export interface ImageMessage {
   id: string;
-  author_id: string;
+  author_id: string | null;
   display_name: string | null;
   created_at: string;
   deleted_at: string | null;
@@ -606,7 +606,7 @@ export function conversationImages<M extends ImageMessage, A extends { id: strin
       if (seen.has(m.id)) return false;
       seen.add(m.id);
       if (!showsAttachments(m) || (m.expires_at && m.expires_at <= view.now)) return false;
-      return !foldedAs(m, { mine: m.author_id === view.me, blocked: view.blocked.has(m.author_id), reported: view.reported.has(m.id), revealed: !!view.revealed[m.id] });
+      return !foldedAs(m, { mine: m.author_id === view.me, blocked: !!m.author_id && view.blocked.has(m.author_id), reported: view.reported.has(m.id), revealed: !!view.revealed[m.id] });
     })
     .sort((a, b) => (a.created_at === b.created_at ? (a.id < b.id ? -1 : 1) : a.created_at < b.created_at ? -1 : 1))
     .flatMap((message) => (attachmentsOf(message) ?? []).filter((a) => a.kind === 'image' && !view.reportedImages.has(a.id) && !isHeldFor(a, view.me)).map((image) => ({ message, image })));

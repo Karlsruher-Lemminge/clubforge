@@ -48,6 +48,7 @@ clubforge meldet deinem [Dienst](dienst.md), wenn etwas geschieht. Dazu schickt 
 | `ExtensionAction` | Knopf in einer Karte des Plugins gedrückt | – | nein | `record_id`, `namespace`, `type`, `key`, `owner_type`, `owner_id`, `action`, `person` |
 | `ExtensionSubmitted` | Eintrag im Plugin angelegt oder geändert | – | nein | `record_id`, `collection`, `person` |
 | `ExtensionDeleted` | Eintrag im Plugin gelöscht | – | ja | `record_id`, `collection`, `person` |
+| `BotMentioned` | Plugin im Chat erwähnt | `chat:mentions` | nein | `message_id`, `conversation_id`, `rudel_id`, `person` |
 | `MemberDeactivated` | Mitglied ausgetreten | – | ja | `person` |
 | `MemberAnonymized` | Mitglied gelöscht | – | ja | `person` |
 | `ConsentRevoked` | Zustimmung zum Plugin entzogen | – | ja | `person`, `kind`, `scope` |
@@ -63,7 +64,6 @@ Noch nicht verfügbar, im Manifest aber erlaubt:
 <!-- erzeugt: webhooks-ohne-funktion -->
 | Ereignis | Vorgesehen für |
 | --- | --- |
-| `BotMentioned` | Plugin im Chat erwähnt |
 <!-- Ende erzeugt -->
 
 Hat der Dienst die Änderung selbst ausgelöst, etwa mit [`PUT /events/{key}`](dienst.md#eigene-termine), steht in `data` zusätzlich `by_self: true`.

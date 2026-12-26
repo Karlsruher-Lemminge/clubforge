@@ -217,7 +217,8 @@
     "pollActions": "Poll actions",
     "reportOf": "Message from {name}",
     "unknown": "unknown",
-    "mentionsYou": "{name}, mentions you"
+    "mentionsYou": "{name}, mentions you",
+    "plugin": "Plugin"
   },
   "system": {
     "someone": "Someone",

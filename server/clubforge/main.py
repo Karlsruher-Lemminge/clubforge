@@ -62,6 +62,7 @@ from .personal.principal import RateLimited as PersonalRateLimited
 from .plugins import admin as plugin_admin
 from .plugins import api as plugin_api
 from .plugins import bridge as plugin_bridge
+from .plugins import chat as plugin_chat
 from .plugins import files as plugin_files
 from .plugins import handoff as plugin_handoff
 from .plugins import public_form as plugin_public_form
@@ -198,6 +199,7 @@ app.include_router(privacy.router)
 app.include_router(plugin_bridge.router)
 app.include_router(plugin_stats.router)
 app.include_router(plugin_bridge.me_router)
+app.include_router(plugin_chat.router)
 app.include_router(plugin_public_form.router)
 app.include_router(plugin_public_form.page_router)
 app.include_router(plugin_handoff.router)  # vor plugin_serve, das unter /plugins/ alles übrige beantwortet

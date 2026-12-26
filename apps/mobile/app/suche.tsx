@@ -68,7 +68,7 @@ import { deviceHits, type Hit, hitTarget, SERVER_MAX, SERVER_PAGE, useServerSear
 import { useMe } from '../src/session';
 import { conversationTitle } from '../src/ui/chat';
 import { FAMILY, FS } from '../src/ui/fonts';
-import { CalendarDays, Car, FileText, type IconType, ImageIcon, MessageCircle, Newspaper, RouteIcon, Search as SearchIcon, User, Users, VideoIcon, WifiOff, X } from '../src/ui/icons';
+import { CalendarDays, Car, FileText, type IconType, ImageIcon, MessageCircle, Newspaper, Plug, RouteIcon, Search as SearchIcon, User, Users, VideoIcon, WifiOff, X } from '../src/ui/icons';
 import { Photo } from '../src/ui/image-viewer';
 import { Avatar, Button, EmptyState, GroupChips, Loading, NarrowPane, RsvpBar, Screen, ScreenHeader, Segmented, Tag, Text, TextInput } from '../src/ui/kit';
 import { RideHint } from '../src/ui/rides';
@@ -386,10 +386,10 @@ function MessageHit({ h, c, author, words }: { h: Hit; c?: SearchConversationRow
   const head = [place, h.at ? when(h.at, tr, dl) : ''].filter(Boolean).join(', ');
   return (
     <HitRow testID="search-hit" to={hitTarget(h)}>
-      <Avatar id={h.author_id} name={author?.display_name} color={author?.avatar_color} size={40} icon={author ? undefined : MessageCircle} />
+      <Avatar id={h.author_id} name={author?.display_name} color={author?.avatar_color} size={40} icon={author ? undefined : h.source_name ? Plug : MessageCircle} />
       <View style={styles.main}>
         <Text numberOfLines={1} style={s.sub}>
-          <Text style={{ fontWeight: '700', color: t.text }}>{author?.display_name ?? tr('search.message')}</Text>
+          <Text style={{ fontWeight: '700', color: t.text }}>{author?.display_name ?? h.source_name ?? tr('search.message')}</Text>
           {head ? ` ${head}` : ''}
         </Text>
         <Marked text={h.snippet} words={words} style={s.body} lines={2} />

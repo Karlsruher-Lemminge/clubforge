@@ -73,8 +73,6 @@ Rechte ohne Funktion:
 | Recht | Vorgesehen für |
 | --- | --- |
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
-| `chat:write` | In Kanälen schreiben |
-| `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |
@@ -98,7 +96,6 @@ Webhooks, die nie kommen:
 <!-- erzeugt: webhooks-ohne-funktion -->
 | Ereignis | Vorgesehen für |
 | --- | --- |
-| `BotMentioned` | Plugin im Chat erwähnt |
 <!-- Ende erzeugt -->
 
 ## Bauarten

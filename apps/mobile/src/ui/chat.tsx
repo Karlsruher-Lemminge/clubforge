@@ -49,10 +49,11 @@ import { ApiError } from '../auth/types';
 import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
 import { useCalm } from '../display';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
+import { useMentionPlugins } from '../mention-plugins';
 import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { BoldIcon, type IconType, ItalicIcon, LettersIcon, ListChecks, ListIcon, Paperclip, QuoteIcon, SendHorizontal, StrikeIcon, X } from './icons';
+import { BoldIcon, type IconType, ItalicIcon, LettersIcon, ListChecks, ListIcon, Paperclip, Plug, QuoteIcon, SendHorizontal, StrikeIcon, X } from './icons';
 import { ImageList, ImageListContext } from './image-viewer';
 import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
@@ -93,7 +94,9 @@ const COMPOSER_WIDE = 480;
 /** Antwort des REST-Verlaufs (server/clubforge/chats.py) in die Form der lokalen Abfrage bringen. */
 interface HistoryMessage {
   id: string;
-  author_id: string;
+  author_id: string | null;
+  /** fehlt bei älteren Servern */
+  source_name?: string | null;
   body: string;
   created_at: string;
   edited_at: string | null;
@@ -389,9 +392,11 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
 
   const mentionQuery = MENTION_AT_END.exec(draft)?.[1] ?? null;
   const candidates = useMentionCandidates(conversationId, mentionQuery);
+  const bots = useMentionPlugins(conv?.kind === 'channel' ? conversationId : null, mentionQuery, locale);
   const options = [
     // „@alle“ bleibt das Token, das der Versand erkennt (`@alle` im Text); nur die Erklärung daneben wechselt die Sprache
     ...(canMentionAll && mentionQuery !== null && 'alle'.startsWith(mentionQuery.toLowerCase()) ? [{ id: '*', display_name: 'alle', avatar_color: null }] : []),
+    ...bots,
     ...candidates,
   ];
 
@@ -565,6 +570,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
 
   const fromServer = (m: HistoryMessage): OlderMsg => ({
     ...m,
+    source_name: m.source_name ?? null,
     reactions: JSON.stringify(m.reactions),
     mention_ids: JSON.stringify(m.mention_ids),
     link_preview: m.link_preview ? JSON.stringify(m.link_preview) : null,
@@ -574,7 +580,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     reply_author: null,
     reply_blocked: 0,
     pending: 0,
-    blocked: blockedIds.has(m.author_id) ? 1 : 0,
+    blocked: m.author_id && blockedIds.has(m.author_id) ? 1 : 0,
     poll_kind: null,
   });
 
@@ -719,15 +725,17 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
         setPicker(null);
         setReporting({ type: 'message', id: m.id, authorId: m.author_id, authorName: m.display_name, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) });
       },
-      block: (m, blocked) =>
-        blocked
-          ? (setPicker(null), void unblockMember(db, me, m.author_id))
-          : (setPicker(null),
-            setBlocking({
-              memberId: m.author_id,
-              name: m.display_name,
-              target: { type: 'message', id: m.id, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) },
-            })),
+      block: (m, blocked) => {
+        if (!m.author_id) return; // ein Plugin lässt sich nur melden
+        setPicker(null);
+        if (blocked) void unblockMember(db, me, m.author_id);
+        else
+          setBlocking({
+            memberId: m.author_id,
+            name: m.display_name,
+            target: { type: 'message', id: m.id, label: tr('chat.message.reportOf', { name: m.display_name ?? tr('chat.message.unknown') }) },
+          });
+      },
     };
   }, [db, me, tr]);
   const ctx = useMemo<ItemCtx>(
@@ -744,7 +752,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       const firstUnread = !!snap && !mine && !m.deleted_at && m.created_at > snap && (!prev || prev.created_at <= snap || prev.author_id === me);
       const sameDay = !!prev && localDate(prev.created_at) === localDate(m.created_at);
       // Aufeinanderfolgende Nachrichten derselben Person laufen zusammen (nur die erste zeigt Namen und Avatar)
-      const grouped = sameDay && prev.author_id === m.author_id && !prev.system_type && !m.system_type && !firstUnread;
+      const grouped = sameDay && prev.author_id === m.author_id && prev.source_name === m.source_name && !prev.system_type && !m.system_type && !firstUnread;
       // „Minimalistisch“: aufeinanderfolgende Systemzeilen eines Tages („selbstlöschend auf 1 Tag“, „ausgeschaltet“) als
       // eine Zeile mit dem neuesten Stand; die älteren klappt „+ n“ auf. Die Liste ist umgedreht: index − 1 ist neuer.
       let systemMore = 0;
@@ -885,8 +893,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
                   onPress={() => pickMention(o)}
                   style={({ pressed, ...st }) => [styles.option, (st as { focused?: boolean }).focused && focusRing(t), pressed && { backgroundColor: t.surface2 }]}
                 >
-                  <Avatar name={o.display_name} color={o.avatar_color} size={28} />
+                  <Avatar name={o.display_name} color={o.avatar_color} size={28} icon={'plugin' in o ? Plug : undefined} />
                   <Text style={{ color: t.text, fontSize: FS.md }}>{o.id === '*' ? fmtTerms(tr('chat.composer.mentionAll'), g, terms) : o.display_name}</Text>
+                  {'plugin' in o ? <Muted>{tr('chat.message.plugin')}</Muted> : null}
                 </Pressable>
               ))}
             </View>
@@ -1093,7 +1102,7 @@ interface ItemProps {
 
 const WATCHED: (keyof Msg)[] = [
   'id', 'body', 'edited_at', 'deleted_at', 'deleted_by', 'pending', 'blocked', 'reactions', 'reply_to_id', 'reply_body',
-  'reply_deleted_at', 'reply_gone', 'reply_author', 'reply_blocked', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'avatar_color', 'created_at',
+  'reply_deleted_at', 'reply_gone', 'reply_author', 'reply_blocked', 'system_type', 'expires_at', 'mention_ids', 'moderation_state', 'display_name', 'source_name', 'avatar_color', 'created_at',
   'poll_kind', 'link_preview',
 ];
 
@@ -1188,7 +1197,7 @@ const MessageItem = memo(
       };
       body = <MessageText body={m.body} color={color} accent={accent} codeBg={onMine ? 'rgba(255,255,255,0.18)' : t.surface2} renderText={renderText} />;
     }
-    const alreadyBlocked = ctx.blockedIds.has(m.author_id);
+    const alreadyBlocked = !!m.author_id && ctx.blockedIds.has(m.author_id);
     const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
     const bubbleBg = mine ? (calm ? t.chip : t.primary) : t.surface;
     // Erwähnt mich (oder @alle): Rahmen im Akzent und Hinweis am Namen (Entwurf Gruppenchat)
@@ -1217,11 +1226,12 @@ const MessageItem = memo(
           </View>
         ) : null}
         <View testID="msg-row" style={[styles.msgRow, mine && { flexDirection: 'row-reverse' }]}>
-          {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} />}</View> : null}
+          {!mine ? <View style={{ width: 32 }}>{grouped ? null : <Avatar name={m.display_name} color={m.avatar_color} size={32} id={m.author_id} icon={m.source_name ? Plug : undefined} />}</View> : null}
           <View style={{ maxWidth: poll ? '92%' : '80%', flexShrink: 1, gap: 3, alignItems: mine ? 'flex-end' : 'flex-start' }}>
             {!mine && (!grouped || mentionsMe) ? (
               <Text style={{ color: mentionsMe ? accentText(t) : t.text, fontWeight: '700', fontSize: FS.xs + 1, paddingHorizontal: 2 }}>
                 {mentionsMe ? tr('chat.message.mentionsYou', { name: m.display_name ?? tr('chat.message.unknown') }) : m.display_name}
+                {m.source_name ? <Text testID="msg-plugin" style={{ color: t.muted, fontWeight: '400' }}>{`  ${tr('chat.message.plugin')}`}</Text> : null}
               </Text>
             ) : null}
             {poll ? (
@@ -1311,7 +1321,7 @@ const MessageItem = memo(
                   <Button testID="msg-delete" kind="danger" label={armed === `${m.id}:delete` ? tr('chat.message.confirmDelete') : tr('common.delete')} onPress={() => a.remove(m)} />
                 ) : null}
                 {!mine && m.pending === 0 && !reportedByMe ? <Button testID="msg-report" kind="secondary" label={tr('chat.message.report')} onPress={() => a.report(m)} /> : null}
-                {!mine ? (
+                {!mine && m.author_id ? (
                   <Button
                     testID="msg-block"
                     kind="danger"

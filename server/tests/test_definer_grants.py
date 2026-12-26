@@ -133,6 +133,8 @@ API_MAY_EXECUTE = {
     "cf_ext_submit(uuid,text,uuid,text,uuid,jsonb,integer,boolean)",
     "cf_plugin_listed(uuid[])", "cf_plugin_owner_ok(uuid,text,uuid,boolean)", "cf_plugin_record_delete(uuid,uuid)",
     "cf_plugin_may(uuid,text,text,text,uuid,uuid)", "cf_plugin_own_record(uuid,uuid)",
+    "cf_plugin_channels()", "cf_plugin_message(uuid)", "cf_plugin_message_add(uuid,uuid,text,uuid,text)",
+    "cf_plugin_message_drop(uuid)", "cf_plugin_messages_since(timestamp with time zone)",
     "cf_screen(text)",
     "cf_plugin_open_forms(uuid)", "cf_plugin_reviews(uuid,text)", "cf_plugin_submit(uuid,uuid,text,text,jsonb)",
     "cf_plugin_file_bytes(uuid)", "cf_plugin_files_set(uuid,uuid,uuid[])",

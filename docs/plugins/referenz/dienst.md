@@ -46,6 +46,10 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | PUT | `/events/{key}` | Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen (`events:write`) | `dry_run` |
 | DELETE | `/events/{key}` | Eigenen Termin zurückziehen (`events:write`) | `dry_run` |
 | PUT | `/events/{key}/dates/{day}` | Einen Termin der eigenen Serie ändern oder absagen (`events:write`) | `dry_run` |
+| GET | `/plugin/channels` | Kanäle, in denen das Plugin schreiben darf (`chat:write`) | – |
+| GET | `/plugin/messages/{message_id}` | Nachricht, die das Plugin anspricht (`chat:mentions`) | – |
+| DELETE | `/plugin/messages/{message_id}` | Eigene Nachricht löschen (`chat:write`) | – |
+| POST | `/plugin/messages` | Nachricht in einen Kanal schreiben (`chat:write`) | – |
 <!-- Ende erzeugt -->
 
 In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
@@ -200,6 +204,47 @@ Statt `audience` nennst du `to`, mit genau einer der beiden Angaben:
 - `202` heißt angenommen, nicht zugestellt: Wer das Plugin [stummgeschaltet](../datenschutz.md) hat, bekommt nichts. Das erfährst du nicht.
 - Die [Grenzen](grenzwerte.md#dienst) zählen getrennt von `notify:send`.
 - clubforge prüft deinen Text nicht. Schreib nichts Vertrauliches hinein: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
+
+## Im Kanal einer Gruppe schreiben
+
+Mit `chat:write` schreibt dein Plugin in den Kanal der Gruppen, die der Admin freigibt. Die Nachricht trägt den Namen des Plugins und das Zeichen „Plugin“. Direktnachrichten,
+Themen und Termin-Chats gibt es für Plugins nicht.
+
+`GET /plugin/channels` nennt die Kanäle, `POST /plugin/messages` schreibt:
+
+```json
+{
+  "conversation_id": "01990000-0000-7000-8000-000000000001",
+  "text": "Halle 2 ist am Dienstag **frei**.",
+  "key": "halle-2-2026-10-20"
+}
+```
+
+- `key` ist dein eigener Schlüssel. Dieselbe Anfrage noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`.
+- `text` hat höchstens 4000 Zeichen und kennt dieselbe Auszeichnung wie der Chat. Der Wortfilter des Vereins gilt auch hier (`blocked_word`).
+- Höchstens 30 Nachrichten je Kanal und Stunde und 300 am Tag, danach `429 chat_limit` mit `Retry-After`.
+- `DELETE /plugin/messages/{id}` löscht eine eigene Nachricht. Melden und entfernen können Mitglieder und Admins sie wie jede andere.
+
+### Auf Fragen antworten
+
+Mit `chat:mentions` erfährt der Dienst, wenn ihn jemand im Kanal anspricht: mit `@Name` oder als Antwort auf eine seiner Nachrichten. Den übrigen Verlauf bekommt er nie zu sehen.
+
+1. Der Webhook `BotMentioned` nennt `message_id`, `conversation_id`, `rudel_id` und `person`, aber nicht den Text.
+2. `GET /plugin/messages/{message_id}` liefert den Text, solange die Nachricht noch dasteht. Gelöscht, gemeldet oder abgelaufen: `404`.
+3. Antworte mit `POST /plugin/messages` und `reply_to_id`. Wer gefragt hat, bekommt eine Mitteilung.
+
+```python
+frage = api.get(f"/plugin/messages/{data['message_id']}").json()
+api.post("/plugin/messages", json={
+    "conversation_id": frage["conversation_id"],
+    "reply_to_id": frage["id"],
+    "text": antwort(frage["text"]),
+    "key": f"antwort-{frage['id']}",
+})
+```
+
+Nimm die ID der Frage in den Schlüssel: Kommt der Webhook zweimal, steht die Antwort trotzdem nur einmal da. Personen, für die das Plugin nicht freigegeben ist, können es nicht
+ansprechen. Nachrichten von Plugins lösen nie `BotMentioned` aus, damit sich zwei nicht endlos antworten. Wird das Plugin erst beim Bearbeiten genannt, erfährt es davon nichts.
 
 ## Zusagen lesen
 

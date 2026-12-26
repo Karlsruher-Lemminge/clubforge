@@ -2,8 +2,6 @@
   "$comment": "Erzeugt aus server/clubforge/plugins/reference.py, nicht von Hand ändern",
   "unwired_scopes": [
     "news:write",
-    "chat:write",
-    "chat:mentions",
     "act:commitment.set",
     "act:event.create",
     "act:event.update",
@@ -270,9 +268,14 @@
       "type": "BotMentioned",
       "scope": "chat:mentions",
       "label": "Plugin im Chat erwähnt",
-      "sent": false,
+      "sent": true,
       "always": false,
-      "data": null
+      "data": [
+        "message_id",
+        "conversation_id",
+        "rudel_id",
+        "person"
+      ]
     },
     {
       "type": "MemberDeactivated",
@@ -582,6 +585,10 @@
       [
         "Benachrichtigungen an eine Rolle",
         "6 je Stunde und Rolle"
+      ],
+      [
+        "Nachrichten in Kanälen",
+        "30 je Kanal und Stunde, 300 am Tag"
       ],
       [
         "Zeitraum bei `GET /events`",
@@ -1031,9 +1038,23 @@
       },
       {
         "status": 404,
+        "code": "channel_not_found",
+        "texts": [
+          "Diesen Kanal oder die Nachricht, auf die du antwortest, gibt es für das Plugin nicht"
+        ]
+      },
+      {
+        "status": 404,
         "code": "collection_not_found",
         "texts": [
           "Diese Sammlung gibt es im Plugin nicht"
+        ]
+      },
+      {
+        "status": 404,
+        "code": "message_not_found",
+        "texts": [
+          "Nachricht nicht gefunden"
         ]
       },
       {
@@ -1044,7 +1065,8 @@
           "Termin nicht gefunden",
           "Gruppe nicht gefunden",
           "Datensatz nicht gefunden",
-          "Datei nicht gefunden"
+          "Datei nicht gefunden",
+          "Unterhaltung nicht gefunden"
         ]
       },
       {
@@ -1788,6 +1810,30 @@
           "required": false
         }
       ]
+    },
+    {
+      "method": "GET",
+      "path": "/plugin/channels",
+      "summary": "Kanäle, in denen das Plugin schreiben darf (chat:write)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/plugin/messages/{message_id}",
+      "summary": "Nachricht, die das Plugin anspricht (chat:mentions)",
+      "query": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/plugin/messages/{message_id}",
+      "summary": "Eigene Nachricht löschen (chat:write)",
+      "query": []
+    },
+    {
+      "method": "POST",
+      "path": "/plugin/messages",
+      "summary": "Nachricht in einen Kanal schreiben (chat:write)",
+      "query": []
     }
   ],
   "ui": {

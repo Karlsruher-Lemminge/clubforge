@@ -217,11 +217,11 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
         SELECT c.id, c.kind, c.subject, c.news_post_id, c.message_ttl IS NOT NULL AS ttl, r.name AS rudel_name,
                coalesce(o.title_override, e.title) AS event_title, np.title AS news_title,
                count(*) AS n, (array_agg(m.body ORDER BY m.created_at DESC))[1] AS body,
-               (array_agg(a.display_name ORDER BY m.created_at DESC))[1] AS author,
+               (array_agg(coalesce(a.display_name, m.source_name) ORDER BY m.created_at DESC))[1] AS author,
                bool_or(m.expires_at IS NOT NULL) AS expiring, max(m.created_at) AS last_at
         FROM conversation c
         LEFT JOIN conversation_participant cp ON cp.conversation_id = c.id AND cp.member_id = :m
-        JOIN message m ON m.conversation_id = c.id JOIN member a ON a.id = m.author_id
+        JOIN message m ON m.conversation_id = c.id LEFT JOIN member a ON a.id = m.author_id
         LEFT JOIN rudel r ON r.id = c.rudel_id
         LEFT JOIN ride rd ON rd.id = c.ride_id
         LEFT JOIN occurrence o ON o.id = coalesce(c.occurrence_id, rd.occurrence_id)
@@ -232,7 +232,7 @@ def _collect(conn: Connection, p: dict, out: dict[str, list[dict]], on: dict[str
           AND (c.kind <> 'news' OR cp.id IS NOT NULL)  -- Kommentare nur, wenn die Person ihnen folgt
           AND NOT (c.kind = ANY(:off)) AND (:polls OR NOT EXISTS (SELECT 1 FROM poll pl WHERE pl.id = m.id))
           AND m.created_at >= :s AND m.created_at < :e AND m.created_at > coalesce(cp.last_read_at, '-infinity')
-          AND m.author_id <> :m AND m.deleted_at IS NULL AND m.system_type IS NULL
+          AND m.author_id IS DISTINCT FROM :m AND m.deleted_at IS NULL AND m.system_type IS NULL
           AND NOT EXISTS (SELECT 1 FROM member_block b WHERE b.member_id = :m AND b.blocked_member_id = m.author_id)
           AND {VISIBLE_MESSAGE.format(m="m")}
         GROUP BY c.id, r.name, o.title_override, e.title, np.title
