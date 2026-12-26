@@ -15,6 +15,10 @@ Mitglieder leihen sich Kajak, Zelt oder Neoprenanzug mit einem Tipp aus, und nie
 - **Zurückgeben:** unter „Meine Ausleihen“. Danach ist das Stück sofort wieder frei. Der Zeugwart kann das auch, unter „Ausgeliehen“.
 - **Überfällig:** Was niemand zurückgegeben hat, gilt auf der Seite heute weiter als vergeben, auch wenn die Zeit um ist. Eine Erinnerung verschickt das Plugin nicht.
 
+## Grenzen
+
+Jede Person hat höchstens zehn Ausleihen gleichzeitig; die Zahl steht im Manifest unter `limits`. Wie lange eine Ausleihe dauert, begrenzt nur die Seite: Wer die Schnittstelle direkt aufruft, kann ein Stück für Jahre eintragen. Den Namen zu einer Ausleihe schreibt ebenfalls die Seite der Person. Beides sieht der Zeugwart unter „Ausgeliehen“ und kann es dort zurücknehmen.
+
 ## Wer sieht was
 
 | Sammlung | Inhalt | Lesen |

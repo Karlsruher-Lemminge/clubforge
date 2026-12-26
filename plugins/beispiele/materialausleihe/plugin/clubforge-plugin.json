@@ -51,6 +51,7 @@
       "read": ["viewers"],
       "write": ["author", "role:zeugwart"],
       "limits": [
+        { "id": "viele", "within": "collection", "author": true, "max": 10 },
         {
           "id": "vergeben",
           "within": "collection",

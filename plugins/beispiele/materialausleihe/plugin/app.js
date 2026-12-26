@@ -28,7 +28,7 @@ const today = () => isoDay(new Date());
 const wait = (e) => e.code === 'offline' || e.code === 'timeout';
 
 function message(e) {
-  const code = e.details?.problem ?? e.code;
+  const code = e.details?.limit === 'viele' ? 'viele' : e.details?.problem ?? e.code;
   return t.errors[wait(e) ? 'offline' : code] ?? t.failed(code ?? e.message);
 }
 
@@ -143,11 +143,8 @@ function el(tag, props = {}, ...children) {
 }
 
 function picture(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'bild');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.append(document.createElementNS(svg.namespaceURI, 'use'));
-  svg.firstChild.setAttribute('href', `#${name}`);
+  const svg = document.querySelector('svg.bild').cloneNode(true); // das Bild aus dem Leerzustand als Vorlage
+  svg.firstElementChild.setAttribute('href', `#${name}`);
   return svg;
 }
 
