@@ -25,6 +25,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - **Tastatur auf Android:** Das Eingabefeld im Chat und der Senden-Knopf bleiben über der Tastatur, ebenso die Felder in
   Formularen und Dialogen (Termin anlegen, Mitfahrt, Melden, Anmeldung …). Bisher verdeckte sie die Tastatur.
+- **Zahl der Zusagen:** Nach dem Zusagen oder Absagen stimmt „… dabei“ sofort, auch ohne Netz.
 - **Geplante Neuigkeiten** erscheinen nicht mehr, wenn die Person inzwischen gesperrt ist oder nicht schreiben darf.
 - **Backup:** Daten eines Plugin-Dienstes, die sich nicht lesen lassen, verhindern das Backup des Vereins nicht mehr. Je Dienst sichert
   es bis 2 GB (`BACKUP_PLUGIN_MAX_MB`); fehlt etwas, meldet es `check.sh`.

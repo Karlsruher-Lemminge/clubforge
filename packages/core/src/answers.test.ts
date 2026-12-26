@@ -1,12 +1,52 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { commitAnswers, type HeldAnswer, holdAnswer, queueSent, setCommitment, settleAnswers, undoAnswer } from './commands';
+import { commitAnswers, type HeldAnswer, holdAnswer, queueSent, setCommitment, setGuests, settleAnswers, undoAnswer } from './commands';
 import { sendHeld } from './connector';
 import { Q_PENDING_ANSWERS } from './queries';
 import { testDb } from './test-db';
 
 const ME = '0a000000-0000-4000-8000-000000000001';
 const OCC = '0b000000-0000-4000-8000-000000000002';
+
+describe('Belegung zählt sofort mit', () => {
+  let t: ReturnType<typeof testDb>;
+  const stats = () => t.all('SELECT going, maybe, declined, waitlist, guests FROM occurrence_stats WHERE id = ?', [OCC])[0];
+  const event = (capacity: number | null) => {
+    t.db.execute('INSERT INTO event (id, title, capacity) VALUES (?, ?, ?)', ['0c000000-0000-4000-8000-000000000003', 'Training', capacity]);
+    return t.db.execute('INSERT INTO occurrence (id, event_id) VALUES (?, ?)', [OCC, '0c000000-0000-4000-8000-000000000003']);
+  };
+  beforeEach(() => {
+    t = testDb();
+  });
+
+  it('erste Antwort ohne Zähler, Umentscheiden und dieselbe Antwort noch einmal', async () => {
+    await event(null);
+    await setCommitment(t.db, ME, OCC, 'going');
+    expect(stats()).toEqual({ going: 1, maybe: 0, declined: 0, waitlist: 0, guests: 0 });
+    await setCommitment(t.db, ME, OCC, 'going');
+    expect(stats()).toMatchObject({ going: 1 });
+    await setCommitment(t.db, ME, OCC, 'declined');
+    expect(stats()).toEqual({ going: 0, maybe: 0, declined: 1, waitlist: 0, guests: 0 });
+  });
+
+  it('voller Termin: die Zahl geht nicht über die Plätze', async () => {
+    await event(3);
+    await t.db.execute('INSERT INTO occurrence_stats (id, going, maybe, declined, waitlist, guests) VALUES (?, 2, 0, 0, 0, 1)', [OCC]);
+    await setCommitment(t.db, ME, OCC, 'going');
+    expect(stats()).toMatchObject({ going: 2, guests: 1 });
+  });
+
+  it('Gäste zählen mit und gehen mit der Absage', async () => {
+    await event(null);
+    await setCommitment(t.db, ME, OCC, 'going');
+    await setGuests(t.db, ME, OCC, [{ name: 'Gast Eins' }, { name: 'Gast Zwei' }]);
+    expect(stats()).toMatchObject({ going: 1, guests: 2 });
+    await setGuests(t.db, ME, OCC, [{ name: 'Gast Eins' }]);
+    expect(stats()).toMatchObject({ going: 1, guests: 1 });
+    await setCommitment(t.db, ME, OCC, 'declined');
+    expect(stats()).toMatchObject({ going: 0, declined: 1, guests: 0 });
+  });
+});
 
 describe('Antwort mit „Rückgängig“', () => {
   let t: ReturnType<typeof testDb>;

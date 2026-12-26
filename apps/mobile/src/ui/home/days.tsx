@@ -128,7 +128,8 @@ function DayRowItem({ item, kind, held, nowIso, onUndo }: { item: Item; kind: Da
     item.lastDay ? tr('home.days.until', { day: fmtDay(o.end_at, loc) }) : null,
     next ? placeLabel(o, tr('calendar.video.name')) : null,
   ].filter((x): x is string => !!x);
-  const count = (o.going ?? 0) + (o.guests ?? 0);
+  // Mit der gehaltenen Zusage, die erst nach „Rückgängig“ zum Command wird
+  const count = (o.going ?? 0) + (o.guests ?? 0) + (held === 'going' && !full && o.my_status !== 'going' ? 1 : 0);
   const bar = asking ? (
     <AnswerBar
       size={big ? 'large' : 'small'}

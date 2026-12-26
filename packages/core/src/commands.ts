@@ -268,11 +268,34 @@ export async function setCommitment(
   return db.writeTransaction((tx) => writeCommitment(tx, me, occurrenceId, status, forMember));
 }
 
+const COUNTED = ['going', 'maybe', 'declined', 'waitlist'] as const;
+
+/**
+ * Belegung bis zum Sync mitzählen, sonst stünde neben „Dabei“ noch „0 dabei“. Verbindlich zählt der Server
+ * (`occurrence_stats`). Ist kein Platz frei, bleibt die Zahl: Er setzt dann auf die Warteliste oder lehnt ab.
+ */
+async function countAnswer(tx: Transaction, occurrenceId: string, commitmentId: string, before: string | null, after: CommitmentStatus, guests?: number) {
+  const s = await tx.getOptional<Record<(typeof COUNTED)[number] | 'guests', number | null>>('SELECT going, maybe, declined, waitlist, guests FROM occurrence_stats WHERE id = ?', [occurrenceId]);
+  const had = before === 'going' ? (await tx.getAll('SELECT id FROM commitment_guest WHERE commitment_id = ?', [commitmentId])).length : 0;
+  const has = after === 'going' ? (guests ?? had) : 0;
+  if (before === after && had === has) return;
+  const next = { going: s?.going ?? 0, maybe: s?.maybe ?? 0, declined: s?.declined ?? 0, waitlist: s?.waitlist ?? 0, guests: Math.max(0, (s?.guests ?? 0) - had) + has };
+  for (const k of COUNTED) next[k] = Math.max(0, next[k] - (k === before ? 1 : 0)) + (k === after ? 1 : 0);
+  if (after === 'going' && (before !== 'going' || has > had)) {
+    const cap = (await tx.getOptional<{ n: number | null }>('SELECT coalesce(o.capacity_override, e.capacity) AS n FROM occurrence o JOIN event e ON e.id = o.event_id WHERE o.id = ?', [occurrenceId]))?.n;
+    if (cap && next.going + next.guests > cap) return;
+  }
+  const values = [next.going, next.maybe, next.declined, next.waitlist, next.guests, occurrenceId];
+  if (s) await tx.execute('UPDATE occurrence_stats SET going = ?, maybe = ?, declined = ?, waitlist = ?, guests = ? WHERE id = ?', values);
+  else await tx.execute('INSERT INTO occurrence_stats (going, maybe, declined, waitlist, guests, id) VALUES (?, ?, ?, ?, ?, ?)', values);
+}
+
 async function writeCommitment(tx: Transaction, me: string, occurrenceId: string, status: CommitmentStatus, forMember?: string, commandId?: string | null): Promise<string> {
   const target = forMember ?? me;
   // Optimistisch: „Dabei“ bleibt „Dabei“, bis der Server ggf. „Warteliste“ daraus macht
   const id = stableId('commitment', occurrenceId, target);
-  const existing = await tx.getOptional<{ id: string }>('SELECT id FROM commitment WHERE id = ?', [id]);
+  const existing = await tx.getOptional<{ status: string }>('SELECT status FROM commitment WHERE id = ?', [id]);
+  await countAnswer(tx, occurrenceId, id, existing?.status ?? null, status);
   if (existing) {
     await tx.execute('UPDATE commitment SET status = ?, waitlist_pos = NULL, set_by = ?, updated_at = ? WHERE id = ?', [status, me, nowIso(), id]);
   } else {
@@ -1127,6 +1150,9 @@ export const guestId = (occurrenceId: string, hostId: string, pos: number): stri
 export async function setGuests(db: AbstractPowerSyncDatabase, me: string, occurrenceId: string, guests: GuestInput[]): Promise<string> {
   return db.writeTransaction(async (tx) => {
     const commitmentId = stableId('commitment', occurrenceId, me);
+    // Nur zur bestehenden Zusage: Ob die Person selbst dabei ist, ändert sich lokal hier nicht
+    const mine = await tx.getOptional<{ status: string }>('SELECT status FROM commitment WHERE id = ?', [commitmentId]);
+    if (mine?.status === 'going') await countAnswer(tx, occurrenceId, commitmentId, 'going', 'going', guests.length);
     await tx.execute('DELETE FROM commitment_guest WHERE commitment_id = ?', [commitmentId]);
     for (const [pos, g] of guests.entries()) {
       await tx.execute(

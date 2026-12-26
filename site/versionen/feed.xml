@@ -26,6 +26,7 @@
 &lt;h2&gt;Behoben&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Tastatur auf Android:&lt;/strong&gt; Das Eingabefeld im Chat und der Senden-Knopf bleiben über der Tastatur, ebenso die Felder in Formularen und Dialogen (Termin anlegen, Mitfahrt, Melden, Anmeldung …). Bisher verdeckte sie die Tastatur.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Zahl der Zusagen:&lt;/strong&gt; Nach dem Zusagen oder Absagen stimmt „… dabei“ sofort, auch ohne Netz.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Geplante Neuigkeiten&lt;/strong&gt; erscheinen nicht mehr, wenn die Person inzwischen gesperrt ist oder nicht schreiben darf.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Backup:&lt;/strong&gt; Daten eines Plugin-Dienstes, die sich nicht lesen lassen, verhindern das Backup des Vereins nicht mehr. Je Dienst sichert es bis 2 GB (&lt;code&gt;BACKUP_PLUGIN_MAX_MB&lt;/code&gt;); fehlt etwas, meldet es &lt;code&gt;check.sh&lt;/code&gt;.&lt;/li&gt;
 &lt;/ul&gt;
