@@ -62,7 +62,7 @@ RESERVED = {"example", "test", "invalid", "localhost", "local"}  # RFC 2606 und 
 # Beispiele, Adressen von Diensten und Angaben zu fremder Software
 MAIL_OK = re.compile(
     r"@(?:[\w-]+\.)*example\.(?:org|com|net)$|^-?git@github\.com$|^noreply@anthropic\.com$|@users\.noreply\.github\.com$|"
-    r"@group\.calendar\.google\.com$|@verein-fiktiv\.iam\.gserviceaccount\.com$|^vor\.name@gmail\.com$|"
+    r"@group\.calendar\.google\.com$|@verein-fiktiv\.iam\.gserviceaccount\.com$|^vor\.?name@(?:gmail|googlemail)\.com$|"
     r"^pw@fcm\.googleapis\.com$|^team@latofonts\.com$",
     re.I,
 )

@@ -2667,9 +2667,9 @@ import clubforge_api as cf
 def lesen() -> list[dict]:
     """Alle Mitglieder aus eurem Programm. Bei einem Fehler abbrechen, nie eine halbe Liste zurückgeben."""
     export = [  # fiktiv; bei dir aus der Schnittstelle oder einem Export
-        {"nr": 1001, "vorname": "Erika", "name": "Beispiel", "mail": "erika@example.org", "sparten": ["Laufen"]},
-        {"nr": 1002, "vorname": "Max", "name": "Muster", "mail": "max@example.org", "sparten": ["Laufen", "Rad"]},
-        {"nr": 1003, "vorname": "Toni", "name": "Probe", "mail": "", "sparten": [], "austritt": "2026-06-30"},
+        {"nr": 1001, "vorname": "Ada", "name": "Beispiel", "mail": "ada@example.org", "sparten": ["Laufen"]},
+        {"nr": 1002, "vorname": "Otto", "name": "Beispiel", "mail": "otto@example.org", "sparten": ["Laufen", "Rad"]},
+        {"nr": 1003, "vorname": "Mia", "name": "Beispiel", "mail": "", "sparten": [], "austritt": "2026-06-30"},
     ]
     return [{
         "external_id": str(m["nr"]),
@@ -4556,7 +4556,7 @@ immer die **ganze** Liste: Wer fehlt, gilt als ausgetreten.
 ```json
 {
   "members": [
-    { "external_id": "1001", "first_name": "Erika", "last_name": "Beispiel", "active": true, "joined_year": 2019, "emails": ["erika@example.org"], "groups": ["Laufen"] }
+    { "external_id": "1001", "first_name": "Ada", "last_name": "Beispiel", "active": true, "joined_year": 2019, "emails": ["ada@example.org"], "groups": ["Laufen"] }
   ]
 }
 ```

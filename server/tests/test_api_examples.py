@@ -350,9 +350,9 @@ def test_integration_api(rec, club, owner, client, service):
     # Mitgliederliste: ausgewählt, aber nicht eingeschaltet, also nur ein Probelauf
     aid, sync = integration.account(client, ["members:sync"], name="Mitgliederabgleich")
     people = {"members": [
-        {"external_id": "1001", "first_name": "Erika", "last_name": "Beispiel", "joined_year": 2019,
-         "emails": ["erika@example.org"], "groups": ["Laufen"]},
-        {"external_id": "1002", "first_name": "Max", "last_name": "Muster", "active": False}]}
+        {"external_id": "1001", "first_name": "Ada", "last_name": "Beispiel", "joined_year": 2019,
+         "emails": ["ada@example.org"], "groups": ["Laufen"]},
+        {"external_id": "1002", "first_name": "Otto", "last_name": "Beispiel", "active": False}]}
     source = q(owner, """SELECT kind, enabled, config::text AS config, config_changed_at, now() AS now
                          FROM member_source""")[0]
     try:

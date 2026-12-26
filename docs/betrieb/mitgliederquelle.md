@@ -71,8 +71,8 @@ Neue Konflikte und abgebrochene oder fehlgeschlagene Läufe melden sich bei den 
 ### E-Mail-Adressen
 
 **Gmail:** `gmail.com` und `googlemail.com` sind dasselbe Postfach, Punkte vor dem @ und alles ab einem `+` zählen bei Google
-nicht. clubforge behandelt solche Schreibweisen als gleich: Steht in der Quelle `erika.beispiel@googlemail.com`, klappt die
-Anmeldung auch mit `erikabeispiel@gmail.com`. Eine genau passende Adresse hat immer Vorrang.
+nicht. clubforge behandelt solche Schreibweisen als gleich: Steht in der Quelle `vor.name@googlemail.com`, klappt die
+Anmeldung auch mit `vorname@gmail.com`. Eine genau passende Adresse hat immer Vorrang.
 
 Alle Adressen eines Mitglieds zählen für die Anmeldung, nicht nur die erste. Sie werden vereinheitlicht: Leerzeichen und
 unsichtbare Zeichen entfernt, Kleinschreibung, Unicode in Normalform NFC. Ungültige Adressen erscheinen im Bericht als

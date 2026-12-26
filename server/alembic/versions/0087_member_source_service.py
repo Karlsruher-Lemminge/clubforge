@@ -1,8 +1,8 @@
 """Mitgliederquelle 0.8.9: Gmail-Schreibweisen, Quelle aus einem Dienst, Felder der Quelle ermitteln.
 
-- `cf_mail_key`: dieselbe Person tippt `max.muster@googlemail.com`, Google meldet `maxmuster@gmail.com`. Google stellt
-  beides in dasselbe Postfach zu, deshalb darf die Anmeldung beides gleich behandeln. Gespeichert und angezeigt wird
-  weiter die Adresse der Quelle; eine genau passende geht immer vor.
+- `cf_mail_key`: Der Verein kennt eine Adresse mit googlemail.com und Punkten, Google meldet sie mit gmail.com ohne. Google
+  stellt beides in dasselbe Postfach zu, deshalb darf die Anmeldung beides gleich behandeln. Gespeichert und angezeigt
+  wird weiter die Adresse der Quelle; eine genau passende geht immer vor.
 - Quelle `service`: ein Dienstkonto (meist von einem Plugin) liefert die ganze Liste. Es schreibt nie selbst an
   Mitgliedern, sondern legt nur einen Lauf an (`cf_integration_deliver_members`); Vorschau, Löschschutz und Konflikte
   gelten wie bei den anderen Quellen. Ohne Freigabe durch einen Vereins-Admin bleibt es beim Probelauf.

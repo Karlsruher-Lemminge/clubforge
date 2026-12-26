@@ -68,8 +68,9 @@ def test_normalize_email():
         assert normalize_email(bad) is None, bad
 
 
-GMAIL = [("maxmuster@gmail.com", "max.muster@googlemail.com"), ("maxmuster@gmail.com", "m.a.x.muster+verein@gmail.com"),
-         ("max.muster@example.org", "max.muster@example.org"), ("gmail.com@example.org", "gmail.com@example.org")]
+G, GM = "gmail.com", "googlemail.com"
+GMAIL = [(f"vorname@{G}", f"vor.name@{GM}"), (f"vorname@{G}", f"v.o.r.name+verein@{G}"),
+         ("vor.name@example.org", "vor.name@example.org"), ("gmail.com@example.org", "gmail.com@example.org")]
 
 
 def test_mail_key_matches_the_database(owner):

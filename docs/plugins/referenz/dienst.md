@@ -302,7 +302,7 @@ immer die **ganze** Liste: Wer fehlt, gilt als ausgetreten.
 ```json
 {
   "members": [
-    { "external_id": "1001", "first_name": "Erika", "last_name": "Beispiel", "active": true, "joined_year": 2019, "emails": ["erika@example.org"], "groups": ["Laufen"] }
+    { "external_id": "1001", "first_name": "Ada", "last_name": "Beispiel", "active": true, "joined_year": 2019, "emails": ["ada@example.org"], "groups": ["Laufen"] }
   ]
 }
 ```

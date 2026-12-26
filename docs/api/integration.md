@@ -1721,11 +1721,11 @@ Content-Type: application/json
   "members": [
     {
       "external_id": "1001",
-      "first_name": "Erika",
+      "first_name": "Ada",
       "last_name": "Beispiel",
       "joined_year": 2019,
       "emails": [
-        "erika@example.org"
+        "ada@example.org"
       ],
       "groups": [
         "Laufen"
@@ -1733,8 +1733,8 @@ Content-Type: application/json
     },
     {
       "external_id": "1002",
-      "first_name": "Max",
-      "last_name": "Muster",
+      "first_name": "Otto",
+      "last_name": "Beispiel",
       "active": false
     }
   ]
@@ -1761,11 +1761,11 @@ Content-Type: application/json
   "members": [
     {
       "external_id": "1001",
-      "first_name": "Erika",
+      "first_name": "Ada",
       "last_name": "Beispiel",
       "joined_year": 2019,
       "emails": [
-        "erika@example.org"
+        "ada@example.org"
       ],
       "groups": [
         "Laufen"
@@ -1773,8 +1773,8 @@ Content-Type: application/json
     },
     {
       "external_id": "1002",
-      "first_name": "Max",
-      "last_name": "Muster",
+      "first_name": "Otto",
+      "last_name": "Beispiel",
       "active": false
     }
   ]
