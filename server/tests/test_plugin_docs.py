@@ -65,7 +65,7 @@ BASE = {"umfrage-auswertung": "formular", "nur-fuer-rollen": "formular", "liste-
         "namen-anzeigen": "web-app", "termine-anzeigen": "web-app", "daten-loeschen": "web-app",
         "kummerkasten": "dienst/paket", "karte-startseite": None, "auf-zusagen-reagieren": None,
         "benachrichtigung-senden": None, "anfragen-von-aussen": None, "formular-ohne-code": None,
-        "update-neue-rechte": None, "schema-aendern": None}
+        "update-neue-rechte": None, "mitglieder-liefern": None, "schema-aendern": None}
 
 
 def install(client, slug: str, files: dict[str, str], **body) -> dict:  # noqa: F811
@@ -531,6 +531,30 @@ def test_rezept_karte(client, owner, slug, service, monkeypatch):  # noqa: F811
     assert one(owner, "SELECT data FROM extension_record WHERE namespace = :s", s=slug).data["title"] == "Hallen heute"
     service.karte.loeschen()
     assert one(owner, "SELECT 1 FROM extension_record WHERE namespace = :s AND deleted_at IS NULL", s=slug) is None
+
+
+def test_rezept_mitglieder(client, owner, slug, service, monkeypatch):  # noqa: F811
+    """Ohne Auswahl abgelehnt, ausgewählt nur ein Probelauf: Am Testverein ändert sich nichts."""
+    done = install(client, slug, RECIPES["mitglieder-liefern"])
+    use(monkeypatch, service, done, slug)
+    account = api(client, done["token"], "GET", "/me").json()["id"]
+    before = one(owner, """SELECT kind, config::text AS config, enabled, config_changed_at, now() AS now
+                           FROM member_source""")
+    with pytest.raises(Exception, match="source_not_chosen|409"):
+        service.mitglieder.liefern()
+    try:
+        with owner.begin() as c:
+            c.execute(text("""UPDATE member_source SET kind = 'service', enabled = false,
+                              config = jsonb_build_object('service_account', CAST(:a AS text))"""), {"a": account})
+        state = service.mitglieder.liefern()
+        assert (state["status"], state["dry_run"], state["stats"]["records"]) == ("ok", True, 3)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("""UPDATE member_source SET kind = :kind, enabled = :enabled,
+                              config = CAST(:config AS jsonb),
+                              config_changed_at = :config_changed_at"""),
+                      dict(before._mapping))
+            c.execute(text("DELETE FROM sync_run WHERE created_at >= :now"), {"now": before.now})
 
 
 def test_rezept_zusagen(client, owner, slug, service, running, monkeypatch):  # noqa: F811

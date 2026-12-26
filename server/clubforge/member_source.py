@@ -15,14 +15,17 @@ import json
 import re
 import time
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+from .errors import say
 
 # Adressarten in Priorität (SPEC.md § 8.2 Schritt 3); `other` = weitere Adresse aus dem CSV, `manual` = Admin/CLI
 EMAIL_SOURCES = ("primary", "company", "company_invoice", "private", "workspace", "other", "manual")
@@ -32,14 +35,23 @@ _INVISIBLE = dict.fromkeys(map(ord, "​‌‍⁠﻿"))
 
 def normalize_email(value: str | None) -> str | None:
     """Wie sync-easyverein: Unicode-NFC, Leerzeichen (auch innen und geschützte) entfernen, Kleinschreibung, Syntax
-    prüfen; ungültig oder leer → None. Punkte in Gmail-Adressen bleiben (konservativ: eine anders geschriebene Adresse
-    ist eine andere)."""
+    prüfen; ungültig oder leer → None. Punkte in Gmail-Adressen bleiben gespeichert; die
+    Anmeldung vergleicht dort über `mail_key`."""
     if not value:
         return None
     v = "".join(unicodedata.normalize("NFC", value).translate(_INVISIBLE).split()).lower()
     if not v or len(v) > 320 or ".." in v or not _EMAIL.match(v):
         return None
     return v
+
+
+def mail_key(email: str) -> str:
+    """Vergleichsform für die Anmeldung, Spiegel von `cf_mail_key` (Migration 0087): gmail.com und googlemail.com,
+    Punkte und Zusätze mit `+` führen bei Google in dasselbe Postfach."""
+    local, _, domain = email.partition("@")
+    if domain not in ("gmail.com", "googlemail.com"):
+        return email
+    return local.partition("+")[0].replace(".", "") + "@gmail.com"
 
 
 @dataclass(frozen=True)
@@ -93,6 +105,12 @@ class SourceConfig(BaseModel):
     easyverein_url: str = "https://easyverein.com/api/v2.0"
     # Name des Zusatzfelds in easyVerein mit der Workspace-Adresse (SPEC.md § 8.2 Schritt 3); leer = keins
     workspace_field: str | None = Field(default=None, max_length=200)
+    # Kontaktfelder von easyVerein, deren Adresse nicht für die Anmeldung zählt
+    skip_fields: list[Literal["company", "company_invoice", "private"]] = Field(default_factory=list, max_length=3)
+    # CSV: Spalte je Angabe, wenn die Überschrift nicht von selbst erkannt wird (Angabe → Überschrift)
+    csv_columns: dict[str, str] = Field(default_factory=dict, max_length=20)
+    # Dienstkonto, das die Liste liefert (Quelle `service`)
+    service_account: UUID | None = None
     # weitere Zusatzfelder mit Adressen und Kennungen für die Anmeldung (SPEC-anmeldung § 3)
     email_fields: list[EmailField] = Field(default_factory=list, max_length=20)
     identity_fields: list[IdentityField] = Field(default_factory=list, max_length=10)
@@ -102,6 +120,14 @@ class SourceConfig(BaseModel):
     invite_new: bool = False
     # Takt des geplanten Abgleichs mit easyVerein in Stunden; Austritte wirken spätestens nach dieser Zeit
     interval_hours: Literal[1, 6, 24] = 24
+
+    @field_validator("csv_columns")
+    @classmethod
+    def _columns(cls, v: dict[str, str]) -> dict[str, str]:
+        if unknown := set(v) - set(CSV_COLUMNS):
+            raise ValueError(say("detail.csv_unknown_columns", "Unbekannte Angaben: {names}",
+                                 names=", ".join(sorted(unknown))))
+        return {k: h.strip().lower() for k, h in v.items()}  # leer = ausdrücklich keine Spalte
 
     @field_validator("easyverein_url")
     @classmethod
@@ -120,6 +146,18 @@ class SourceConfig(BaseModel):
 
 CSV_COLUMNS = ("externe_id", "vorname", "nachname", "status", "eintrittsjahr", "email", "email_2", "abteilungen")
 CSV_REQUIRED = ("externe_id", "vorname", "nachname", "email")
+# Überschriften anderer Programme, klein geschrieben; die eigene Bezeichnung gilt immer
+CSV_ALIASES: dict[str, tuple[str, ...]] = {
+    "externe_id": ("mitgliedsnummer", "mitglieds-nr", "mitglieds-nr.", "mitgliedsnr", "mitgliedsnr.", "mitglied-nr",
+                   "mitgliednummer", "nr", "nr.", "id", "member id", "membership number"),
+    "vorname": ("first name", "firstname", "rufname"),
+    "nachname": ("name", "familienname", "last name", "lastname", "surname"),
+    "status": ("mitgliedsstatus", "mitgliedstatus"),
+    "eintrittsjahr": ("eintritt", "eintrittsdatum", "mitglied seit", "joined"),
+    "email": ("e-mail", "mail", "e-mail-adresse", "email-adresse", "mailadresse", "e-mail 1", "email 1"),
+    "email_2": ("e-mail 2", "email 2", "zweite e-mail", "e-mail privat", "private e-mail", "weitere e-mail"),
+    "abteilungen": ("abteilung", "gruppe", "gruppen", "sparte", "sparten", "department", "groups"),
+}
 CSV_TEMPLATE = (
     "externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen\n"
     "1001;Erika;Beispiel;aktiv;2019;erika.beispiel@example.org;;Triathlon|Laufen\n"
@@ -138,22 +176,56 @@ class CsvResult:
     warnings: list[dict]
 
 
-def parse_csv(content: str) -> CsvResult:
-    """Liest das feste Spaltenformat (Kopfzeile Pflicht, Trenner `;` oder `,`, Abteilungen mit `|` getrennt)."""
+def _csv_reader(content: str):
+    text = content.lstrip("\ufeff")
+    first = text.split("\n", 1)[0]
+    delim = max(";,\t", key=first.count)  # bei Gleichstand das Semikolon
+    return csv.reader(io.StringIO(text), delimiter=delim)
+
+
+def csv_columns(header: list[str], chosen: dict[str, str] | None = None) -> dict[str, int]:
+    """Angabe → Spalte: gewählt, sonst gleicher Name, sonst eine bekannte Überschrift. Keine Spalte zählt doppelt; eine
+    leere Wahl heißt „keine Spalte“."""
+    chosen = {c: h.strip().lower() for c, h in (chosen or {}).items()}
+    out: dict[str, int] = {}
+    for names in (lambda c: (chosen.get(c),), lambda c: (c,), lambda c: CSV_ALIASES.get(c, ())):
+        for c in CSV_COLUMNS:
+            if c in out or chosen.get(c) == "":
+                continue
+            for n in names(c):
+                if n in header and header.index(n) not in out.values():
+                    out[c] = header.index(n)
+                    break
+    return out
+
+
+def csv_header(content: str, chosen: dict[str, str] | None = None) -> tuple[list[str], dict[str, str]]:
+    """Überschriften der Datei und die erkannte Zuordnung (Angabe → Überschrift)."""
+    header = [h.strip() for h in next(_csv_reader(content), [])]
+    found = csv_columns([h.lower() for h in header], chosen)
+    return [h for h in header if h], {c: header[i] for c, i in found.items()}
+
+
+def _joined(value: str) -> str:
+    """Jahr oder Datum (31.12.2019, 2019-12-31) → Jahr."""
+    if m := re.fullmatch(r"\d{1,2}\.\d{1,2}\.(\d{4})|(\d{4})-\d{2}-\d{2}", value):
+        return m[1] or m[2]
+    return value
+
+
+def parse_csv(content: str, chosen: dict[str, str] | None = None) -> CsvResult:
+    """Liest die Liste (Kopfzeile Pflicht, Trenner `;`, `,` oder Tabulator, Abteilungen mit `|` getrennt)."""
     errors: list[dict] = []
     warnings: list[dict] = []
-    text = content.lstrip("﻿")
-    first = text.split("\n", 1)[0]
-    delim = ";" if first.count(";") >= first.count(",") else ","
-    reader = csv.reader(io.StringIO(text), delimiter=delim)
+    reader = _csv_reader(content)
     header = [h.strip().lower() for h in next(reader, [])]
-    missing = [c for c in CSV_REQUIRED if c not in header]
+    col = csv_columns(header, chosen)
+    missing = [c for c in CSV_REQUIRED if c not in col]
     if missing:
         return CsvResult([], [{"line": 1, "error": "Spalten fehlen: " + ", ".join(missing)}], [])
-    unknown = [h for h in header if h and h not in CSV_COLUMNS]
+    unknown = [h for i, h in enumerate(header) if h and i not in col.values()]
     if unknown:
         warnings.append({"line": 1, "warning": "Unbekannte Spalten werden ignoriert: " + ", ".join(unknown)})
-    col = {name: header.index(name) for name in CSV_COLUMNS if name in header}
     records: list[SourceRecord] = []
     seen: dict[str, int] = {}
     for line, row in enumerate(reader, start=2):
@@ -178,7 +250,7 @@ def parse_csv(content: str) -> CsvResult:
         status = cell("status").lower()
         if status not in _ACTIVE | _INACTIVE:
             problems.append(f"Status „{cell('status')}“ unbekannt (aktiv oder ausgetreten)")
-        year = cell("eintrittsjahr")
+        year = _joined(cell("eintrittsjahr"))
         if year and not (year.isdigit() and 1850 <= int(year) <= 2100):
             problems.append(f"Eintrittsjahr „{year}“ ungültig")
         if problems:
@@ -193,6 +265,51 @@ def parse_csv(content: str) -> CsvResult:
         records.append(SourceRecord(ext, first_name[:100], last_name[:100], status not in _INACTIVE,
                                     int(year) if year else None, email_list(raw_mails), groups))
     return CsvResult(records, errors, warnings)
+
+
+# ---------------------------------------------------------------- Dienst (Plugin)
+
+
+class ServiceMember(BaseModel):
+    """Ein Mitglied in der Lieferung eines Dienstes (`PUT /api/v1/integration/member-source`)."""
+    model_config = ConfigDict(extra="forbid")
+    external_id: str = Field(min_length=1, max_length=100, description="Unveränderliche Kennung in der Quelle")
+    first_name: str = Field(max_length=100)
+    last_name: str = Field(max_length=100)
+    active: bool = Field(default=True, description="`false` = ausgetreten")
+    joined_year: int | None = Field(default=None, ge=1850, le=2100)
+    emails: list[Annotated[str, StringConstraints(max_length=320)]] = Field(
+        default_factory=list, max_length=10, description="Adressen für die Anmeldung, die wichtigste zuerst")
+    groups: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = Field(
+        default_factory=list, max_length=50, description="Gruppen der Quelle; ein Admin ordnet sie Abteilungen zu")
+
+
+class ServiceMembers(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    members: list[ServiceMember] = Field(min_length=1, max_length=CSV_MAX_ROWS,
+                                         description="Immer die ganze Liste: Wer fehlt, gilt als ausgetreten")
+
+    @field_validator("members")
+    @classmethod
+    def _unique(cls, v: list[ServiceMember]) -> list[ServiceMember]:
+        if len({m.external_id for m in v}) != len(v):
+            raise ValueError("external_id kommt mehrfach vor")
+        return v
+
+
+def parse_service(content: str) -> CsvResult:
+    warnings: list[dict] = []
+    records = []
+    for m in ServiceMembers.model_validate_json(content).members:
+        if not m.first_name.strip() and not m.last_name.strip():
+            warnings.append({"external_id": m.external_id, "warning": "ohne Namen"})
+        for raw in m.emails:
+            if normalize_email(raw) is None:
+                warnings.append({"external_id": m.external_id, "warning": f"Adresse „{raw}“ ungültig, übersprungen"})
+        records.append(SourceRecord(m.external_id, m.first_name.strip(), m.last_name.strip(), m.active, m.joined_year,
+                                    email_list([("primary" if i == 0 else "other", e) for i, e in enumerate(m.emails)]),
+                                    tuple(dict.fromkeys(m.groups))))
+    return CsvResult(records, [], warnings)
 
 
 # ---------------------------------------------------------------- easyVerein
@@ -308,6 +425,73 @@ class EasyVerein:
         return True
 
 
+EV_MAIL_FIELDS = {"primary": "primaryEmail", "company": "companyEmail", "company_invoice": "companyEmailInvoice",
+                  "private": "privateEmail"}
+# Zusatzfelder, in denen meist die Adresse einer anderen Person steht
+_OTHER_PERSON = re.compile(
+    r"notfall|kontaktperson|ansprech|eltern|erziehung|mutter|vater|partner|betreu|emergency|parent", re.IGNORECASE)
+
+
+def _custom(m: dict) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for row in m.get("customFields") or []:
+        cf = row.get("customField") if isinstance(row, dict) else None
+        if isinstance(cf, dict) and isinstance(cf.get("name"), str) and row.get("value") not in (None, ""):
+            out[cf["name"]] = str(row["value"]).strip()
+    return out
+
+
+def _group_names(m: dict) -> list[list[str]]:
+    """Je Gruppe ihre Bezeichnungen (Name, Kürzel)."""
+    out = []
+    for mg in m.get("memberGroups") or []:
+        g = mg.get("memberGroup") if isinstance(mg, dict) else None
+        if isinstance(g, dict) and (names := [str(v).strip() for v in (g.get("name"), g.get("short"))
+                                              if v and str(v).strip()]):
+            out.append(names)
+    return out
+
+
+def _counted(groups: Iterable[Iterable[str]]) -> list[dict]:
+    n = Counter(name for g in groups for name in set(g))
+    return [{"name": k, "count": c} for k, c in sorted(n.items(), key=lambda x: (-x[1], x[0]))]
+
+
+def inspect_records(records: list[SourceRecord]) -> dict:
+    """Was eine CSV-Datei oder ein Dienst liefert: nur Zahlen und Gruppennamen, keine Personen."""
+    active = [r for r in records if r.active]
+    return {"members": len(active), "groups": _counted(r.groups for r in active), "fields": []}
+
+
+def inspect_easyverein(raw: list[dict]) -> dict:
+    """Welche Felder Adressen enthalten und welche Gruppen es gibt; nur Zahlen und Feldnamen, keine Personen. `only`:
+    Mitglieder, bei denen „E-Mail“ leer ist. `suggested` ist aus, wenn ein Feld nach fremden Adressen aussieht: Name
+    des Felds, oder die Adresse gehört bei mindestens jedem fünften Eintrag schon jemand anderem."""
+    contacts = [m["contactDetails"] if isinstance(m.get("contactDetails"), dict) else {} for m in raw]
+    primary = [normalize_email(c.get("primaryEmail")) for c in contacts]
+    owner = {a: i for i, a in enumerate(primary) if a}
+    columns: list[tuple[str, str | None, list[str | None]]] = [
+        (k, None, [normalize_email(c.get(f)) for c in contacts]) for k, f in EV_MAIL_FIELDS.items()]
+    customs = [_custom(m) for m in raw]
+    for name in sorted({n for c in customs for n in c}):
+        values = [c.get(name) for c in customs]
+        mails = [normalize_email(v) if v and "@" in v else None for v in values]
+        if sum(a is not None for a in mails) * 2 >= sum(v is not None for v in values):
+            columns.append(("custom", name, mails))
+    fields = []
+    for key, name, mails in columns:
+        filled = sum(a is not None for a in mails)
+        if not filled and key != "primary":
+            continue
+        foreign = sum(a is not None and owner.get(a, i) != i for i, a in enumerate(mails))
+        other = key == "custom" and (bool(_OTHER_PERSON.search(name or "")) or foreign * 5 >= filled)
+        fields.append({"key": key, "field": name, "filled": filled, "suggested": not other,
+                       "only": sum(a is not None and primary[i] is None for i, a in enumerate(mails))})
+    # Kürzel zählen nicht als eigene Gruppe: zugeordnet wird über den Namen
+    return {"members": len(raw), "custom_fields": len({n for c in customs for n in c}), "fields": fields,
+            "groups": _counted([names[0] for names in _group_names(m)] for m in raw)}
+
+
 def _year(value: object) -> int | None:
     if isinstance(value, str) and len(value) >= 4 and value[:4].isdigit():
         return int(value[:4])
@@ -316,7 +500,8 @@ def _year(value: object) -> int | None:
 
 def easyverein_record(m: dict, today: date, workspace_field: str | None = None,
                       email_fields: Iterable[EmailField] = (),
-                      identity_fields: Iterable[IdentityField] = ()) -> SourceRecord | None:
+                      identity_fields: Iterable[IdentityField] = (),
+                      skip_fields: Iterable[str] = ()) -> SourceRecord | None:
     """Ein Mitglied der API als SourceRecord; ohne ID → None. Zusatzfelder nach Namen (Adressen und Kennungen)."""
     if m.get("id") is None:
         return None
@@ -325,21 +510,13 @@ def easyverein_record(m: dict, today: date, workspace_field: str | None = None,
     last = (c.get("familyName") or "").strip()[:100]
     resigned = m.get("resignationDate")
     active = not (isinstance(resigned, str) and resigned[:10] < today.isoformat())
-    custom: dict[str, str] = {}
-    for row in m.get("customFields") or []:
-        cf = row.get("customField") if isinstance(row, dict) else None
-        if isinstance(cf, dict) and isinstance(cf.get("name"), str) and row.get("value") not in (None, ""):
-            custom[cf["name"]] = str(row["value"]).strip()
-    emails = email_list([("primary", c.get("primaryEmail")), ("company", c.get("companyEmail")),
-                         ("company_invoice", c.get("companyEmailInvoice")), ("private", c.get("privateEmail")),
+    custom = _custom(m)
+    skip = set(skip_fields)
+    emails = email_list([*((k, c.get(f)) for k, f in EV_MAIL_FIELDS.items() if k not in skip),
                          ("workspace", custom.get(workspace_field) if workspace_field else None),
                          *((f.source, custom.get(f.field)) for f in email_fields)])
     identities = tuple(dict.fromkeys((f.provider, custom[f.field][:255]) for f in identity_fields
                                      if custom.get(f.field)))
-    groups: list[str] = []
-    for mg in m.get("memberGroups") or []:
-        g = mg.get("memberGroup") if isinstance(mg, dict) else None
-        if isinstance(g, dict):
-            groups += [str(v).strip() for v in (g.get("name"), g.get("short")) if v and str(v).strip()]
+    groups = [n for names in _group_names(m) for n in names]
     return SourceRecord(str(m["id"]), first, last, active, _year(m.get("joinDate")), emails,
                         tuple(dict.fromkeys(groups)), identities)

@@ -35,8 +35,11 @@ from clubforge.member_source import (
     SourceConfig,
     SourceError,
     SourceRecord,
+    csv_header,
     easyverein_record,
     email_list,
+    inspect_easyverein,
+    mail_key,
     normalize_email,
     parse_csv,
 )
@@ -63,6 +66,16 @@ def test_normalize_email():
     assert normalize_email("Vor.Name@gmail.com") == "vor.name@gmail.com"
     for bad in (None, "", "   ", "keine-adresse", "a@b", "a@@b.de", "a..b@example.org", "x@example.o"):
         assert normalize_email(bad) is None, bad
+
+
+GMAIL = [("maxmuster@gmail.com", "max.muster@googlemail.com"), ("maxmuster@gmail.com", "m.a.x.muster+verein@gmail.com"),
+         ("max.muster@example.org", "max.muster@example.org"), ("gmail.com@example.org", "gmail.com@example.org")]
+
+
+def test_mail_key_matches_the_database(owner):
+    with owner.connect() as c:
+        for key, address in GMAIL:
+            assert mail_key(address) == key == c.execute(text("SELECT cf_mail_key(:a)"), {"a": address}).scalar()
 
 
 def test_email_list_priority_and_duplicates():
@@ -99,6 +112,23 @@ def test_csv_errors_and_warnings():
     assert any("extra" in w["warning"] for w in res.warnings)
     assert any("keine-adresse" in w.get("warning", "") for w in res.warnings)
     assert parse_csv("vorname;nachname\nA;B\n").errors[0]["error"].startswith("Spalten fehlen")
+
+
+def test_csv_recognizes_other_headers_and_choices():
+    """Listen anderer Programme: bekannte Überschriften, Datum statt Jahr, Tabulator; eine Auswahl geht vor."""
+    res = parse_csv("Mitgliedsnummer\tVorname\tName\tEintritt\tE-Mail\tSparte\n"
+                    "7\tErika\tBeispiel\t31.12.2019\terika@example.org\tLaufen|Rad\n")
+    assert not res.errors
+    r = res.records[0]
+    assert (r.external_id, r.last_name, r.joined_year, r.groups) == ("7", "Beispiel", 2019, ("Laufen", "Rad"))
+    content = "id;vorname;name;email;dienstlich\n7;Erika;Beispiel;a@example.org;b@example.org\n"
+    assert parse_csv(content, {"email": "dienstlich"}).records[0].emails == (("primary", "b@example.org"),)
+    assert "Spalten fehlen" in parse_csv("vorname;name\nA;B\n").errors[0]["error"]
+    # Die Auswahl zeigt die Überschriften wie in der Datei; „keine Spalte“ gilt auch für eine bekannte
+    head = "Nr;Vorname;Name;E-Mail;Sparte\n"
+    header, found = csv_header(head, {"externe_id": "nr", "abteilungen": ""})
+    assert header == ["Nr", "Vorname", "Name", "E-Mail", "Sparte"]
+    assert found == {"externe_id": "Nr", "vorname": "Vorname", "nachname": "Name", "email": "E-Mail"}
 
 
 # ---------------------------------------------------------------- Fake-easyVerein (API v2.0)
@@ -201,6 +231,33 @@ def test_easyverein_extra_address_and_identity_fields():
     assert rec.emails == (("primary", "uta@example.org"), ("workspace", "uta.feld@verein.example.org"),
                           ("other", "uta@example.net"))
     assert rec.identities == (("google", "112233445566"),)
+
+
+def test_inspect_lists_fields_and_groups_without_people():
+    def with_field(m: dict, name: str, value: str) -> dict:
+        m["customFields"].append({"value": value, "customField": {"name": name}})
+        return m
+
+    members = [ev_member(1, "Erika", "Beispiel", primary="erika@example.org", groups=(("Laufen", "LA"),)),
+               ev_member(2, "Max", "Muster", private="max@example.net", groups=(("Laufen", "LA"), ("Rad", "RA"))),
+               ev_member(3, "Jo", "Test", primary="jo@example.org", workspace="jo@verein.example")]
+    with_field(members[0], "Notfallkontakt", "opa@example.com")
+    with_field(members[1], "Zweitkontakt", "jo@example.org")  # gehört schon Jo
+    with_field(members[2], "Schuhgröße", "43")
+    rep = inspect_easyverein(members)
+    fields = {f["field"] or f["key"]: f for f in rep["fields"]}
+    assert rep["members"] == 3 and set(fields) == {"primary", "private", "Workspace-Adresse", "Notfallkontakt",
+                                                   "Zweitkontakt"}
+    assert (fields["private"]["filled"], fields["private"]["only"]) == (1, 1)
+    assert fields["Workspace-Adresse"]["suggested"] and fields["Workspace-Adresse"]["only"] == 0
+    assert not fields["Notfallkontakt"]["suggested"] and not fields["Zweitkontakt"]["suggested"]
+    assert rep["groups"] == [{"name": "Laufen", "count": 2}, {"name": "Rad", "count": 1}]
+    assert "example" not in json.dumps(rep) and "Erika" not in json.dumps(rep)
+
+
+def test_skipped_contact_fields_do_not_count():
+    m = ev_member(1, "Erika", "Beispiel", primary="a@example.org", private="b@example.org")
+    assert easyverein_record(m, date.today(), skip_fields=["private"]).emails == (("primary", "a@example.org"),)
 
 
 def test_sync_identities_replaces_source_rows(owner):
@@ -667,6 +724,37 @@ def test_login_matches_any_source_address_and_records_rejections(owner, cleanup_
     assert row == ("member_conflict", 2, None)
 
 
+def test_gmail_spellings_are_the_same_mailbox(owner, cleanup_login):
+    """googlemail.com und Punkte: dieselbe Person. Die genaue Adresse geht vor; andere Anbieter bleiben streng."""
+    sub, name = f"pytest-{uuid.uuid4().hex}", f"pytest{uuid.uuid4().hex[:12]}"
+    cleanup_login.append(sub)
+    ids = [uuid7(), uuid7()]
+    with owner.begin() as c:
+        people = c.execute(text("""SELECT id FROM member m WHERE status = 'active' AND app_blocked_at IS NULL
+                                     AND NOT EXISTS (SELECT 1 FROM member_identity i WHERE i.member_id = m.id)
+                                   LIMIT 2""")).scalars().all()
+        c.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                          VALUES (:id, :m, :e, 'private', 9)"""),
+                  {"id": ids[0], "m": people[0], "e": f"vor.{name}@googlemail.com"})
+    login = "SELECT cf_email_login_member(:e, NULL)"
+    try:
+        assert match_member({"sub": sub, "email": f"Vor{name}@gmail.com", "email_verified": True}) == people[0]
+        with owner.begin() as c:
+            assert c.execute(text("SELECT confirmed_at IS NOT NULL FROM member_email WHERE id = :i"),
+                             {"i": ids[0]}).scalar()
+            assert c.execute(text(login), {"e": f"vor{name}@gmail.com"}).scalar() == people[0]
+            assert c.execute(text(login), {"e": f"vor{name}@example.org"}).scalar() is None
+            c.execute(text("""INSERT INTO member_email (id, member_id, email_normalized, source, priority)
+                              VALUES (:id, :m, :e, 'private', 9)"""),
+                      {"id": ids[1], "m": people[1], "e": f"vor{name}@gmail.com"})
+            assert c.execute(text(login), {"e": f"vor{name}@gmail.com"}).scalar() == people[1]
+            assert c.execute(text(login), {"e": f"vor.{name}@googlemail.com"}).scalar() == people[0]
+            assert c.execute(text(login), {"e": f"v.or{name}@gmail.com"}).scalar() is None  # zwei Personen
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DELETE FROM member_email WHERE id = ANY(:i)"), {"i": ids})
+
+
 def test_identity_override_wins(owner, cleanup_login):
     sub = f"pytest-{uuid.uuid4().hex}"
     cleanup_login.append(sub)
@@ -793,7 +881,9 @@ def wait_run(client, run_id: str, timeout: float = 60) -> dict:
 def test_rest_only_club_admins(client):
     for method, path, body in (("GET", "", None), ("PUT", "", {"kind": "csv"}), ("POST", "/enable", {"enabled": True}),
                                ("POST", "/runs", {"dry_run": True, "csv": CSV_TEMPLATE}), ("GET", "/conflicts", None),
-                               ("GET", "/csv-template", None),
+                               ("GET", "/csv-template", None), ("GET", "/without-address", None),
+                               ("POST", "/check-address", {"email": "ada.admin@example.org"}),
+                               ("POST", "/csv-columns", {"csv": CSV_TEMPLATE}),
                                ("POST", f"/conflicts/{uuid7()}/resolve", {"member_id": str(MIA), "reason": "abc"})):
         r = api(client, MIA, method, path, body)
         assert r.status_code == 403 and r.json()["code"] == "forbidden", (method, path)
@@ -820,6 +910,98 @@ def test_rest_csv_dry_run_then_deletion_guard(client, owner, restore_source):
     assert listing["runs"][0]["id"] == dry and listing["runs"][0]["can_apply"] is True
     applied = api(client, ADA, "POST", "/runs", {"dry_run": False, "from_run": dry}).json()["id"]
     run = wait_run(client, applied)
+    assert run["status"] == "aborted" and "Löschschutz" in run["error"]
+    with owner.connect() as c:
+        assert c.execute(text("SELECT count(*), max(updated_at) FROM member WHERE status = 'active'")).one() == before
+
+
+def test_rest_setup_helpers(client, restore_source):
+    """Spalten einer Datei, Felder der Quelle und wem eine Adresse gehört."""
+    assert api(client, ADA, "PUT", "", {"kind": "csv"}).status_code == 200
+    cols = api(client, ADA, "POST", "/csv-columns", {"csv": "Nr;Vorname;Name;Mail;Sonst\n"}).json()
+    assert cols["columns"] == {"externe_id": "nr", "vorname": "vorname", "nachname": "name", "email": "mail"}
+    assert cols["header"][-1] == "sonst"
+    r = api(client, ADA, "POST", "/runs", {"inspect": True, "csv": csv_rows("T-1;Ada;Admin;;;a@example.org;;Laufen")})
+    run = wait_run(client, r.json()["id"])
+    assert run["status"] == "ok" and run["report"]["groups"] == [{"name": "Laufen", "count": 1}]
+    state = api(client, ADA, "GET", "").json()
+    assert state["inspected"]["members"] == 1 and all(x["id"] != run["id"] for x in state["runs"])
+    # die Ermittlung ist kein Probelauf: übernehmen lässt sie sich nicht
+    r = api(client, ADA, "POST", "/runs", {"dry_run": False, "from_run": run["id"]})
+    assert r.status_code == 409 and r.json()["code"] == "dry_run_required"
+    assert state["access"]["active"] >= state["access"]["seen"] > 0
+    probe = api(client, ADA, "POST", "/check-address", {"email": " Ada.Admin@example.org"}).json()
+    assert probe["state"] == "ok" and probe["members"][0]["id"] == str(ADA)
+    for email, want in (("familie.beispiel@example.org", "shared"), ("niemand@example.org", "unknown")):
+        assert api(client, ADA, "POST", "/check-address", {"email": email}).json()["state"] == want
+    assert api(client, ADA, "POST", "/check-address", {"email": "kein"}).status_code == 422
+
+
+@pytest.fixture
+def service(owner):
+    """Dienstkonten mit und ohne das Recht, die Mitgliederliste zu liefern; Modul Integrationen an."""
+    from clubforge.integrations import new_token
+
+    with owner.begin() as c:
+        before = c.execute(text("SELECT value FROM club_setting WHERE key = 'modules'")).scalar()
+        c.execute(text("UPDATE club_setting SET value = value || '{\"integrations\": true}' WHERE key = 'modules'"))
+        out = []
+        for scopes in (["members:sync"], ["members:sync"], ["members:read"]):
+            aid, (raw, digest, prefix) = uuid7(), new_token()
+            c.execute(text("INSERT INTO service_account (id, name, scopes) VALUES (:id, :n, :s)"),
+                      {"id": aid, "n": f"pytest {aid.hex[-10:]}", "s": scopes})
+            c.execute(text("""INSERT INTO service_token (id, account_id, prefix, token_hash, expires_at)
+                              VALUES (:id, :a, :p, :h, now() + interval '1 day')"""),
+                      {"id": uuid7(), "a": aid, "p": prefix, "h": digest})
+            out.append((aid, raw))
+    time.sleep(5.5)  # club_config.cached() in der API
+    yield out
+    with owner.begin() as c:
+        c.execute(text("UPDATE club_setting SET value = CAST(:v AS jsonb) WHERE key = 'modules'"),
+                  {"v": json.dumps(before)})
+        c.execute(text("DELETE FROM service_account WHERE id = ANY(:i)"), {"i": [a for a, _ in out]})
+
+
+def test_service_delivers_the_member_list(client, owner, restore_source, service):
+    """Ein Dienst liefert, wirksam wird es erst mit Auswahl und Freigabe; Löschschutz wie bei jeder Quelle."""
+    (chosen, token), (_, other), (reader, weak) = service
+
+    def deliver(raw: str, members: list[dict]) -> httpx.Response:
+        return client.put("/api/v1/integration/member-source", json={"members": members},
+                          headers={"Authorization": f"Bearer {raw}"})
+
+    people = [{"external_id": "S-1", "first_name": "Ada", "last_name": "Admin", "emails": ["ada.admin@example.org"],
+               "groups": ["Laufen"]}]
+    assert deliver(token, people).json()["code"] == "source_not_chosen"
+    assert deliver(weak, people).json()["code"] == "missing_scope"
+    r = api(client, ADA, "PUT", "", {"kind": "service", "config": {"departments": {}, "service_account": str(reader)}})
+    assert r.status_code == 422 and r.json()["code"] == "service_missing"
+    cfg = {"departments": {}, "service_account": str(chosen)}
+    state = api(client, ADA, "PUT", "", {"kind": "service", "config": cfg}).json()
+    offered = {s["id"] for s in state["services"]}
+    assert str(chosen) in offered and str(reader) not in offered
+    assert api(client, ADA, "POST", "/runs", {"dry_run": True}).json()["code"] == "no_delivery"
+    assert deliver(other, people).json()["code"] == "source_not_chosen"
+    assert deliver(token, people * 2).status_code == 422  # Kennung doppelt
+    assert deliver(token, []).status_code == 422
+    with owner.connect() as c:
+        before = c.execute(text("SELECT count(*), max(updated_at) FROM member WHERE status = 'active'")).one()
+    first = deliver(token, people)
+    assert first.status_code == 202 and first.json()["dry_run"] is True
+    run = wait_run(client, first.json()["id"])
+    assert run["status"] == "ok" and run["stats"]["would_abort"] is True
+    assert run["report"]["unmapped_groups"] == ["Laufen"]
+    own = client.get(f"/api/v1/integration/member-source/{run['id']}", headers={"Authorization": f"Bearer {token}"})
+    assert own.json()["status"] == "ok" and own.json()["stats"]["records"] == 1 and "report" not in own.json()
+    assert client.get(f"/api/v1/integration/member-source/{run['id']}",
+                      headers={"Authorization": f"Bearer {other}"}).status_code == 404
+    # noch einmal über dieselbe Lieferung rechnen, dann einschalten: Die nächste Lieferung gleicht wirklich ab
+    again = wait_run(client, api(client, ADA, "POST", "/runs", {"dry_run": True}).json()["id"])
+    assert again["status"] == "ok" and again["stats"]["records"] == 1
+    assert api(client, ADA, "POST", "/enable", {"enabled": True}).json()["enabled"] is True
+    live = deliver(token, people)
+    assert live.json()["dry_run"] is False
+    run = wait_run(client, live.json()["id"])
     assert run["status"] == "aborted" and "Löschschutz" in run["error"]
     with owner.connect() as c:
         assert c.execute(text("SELECT count(*), max(updated_at) FROM member WHERE status = 'active'")).one() == before

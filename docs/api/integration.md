@@ -37,6 +37,8 @@ Basis ist `https://verein.example.org/api/v1/integration`. Die Beschreibung als 
 | [`GET /events`](#get-events) | `events:read` | Termine in einem Zeitraum |
 | [`GET /occurrences/{occurrence_id}`](#get-occurrencesoccurrence_id) | `events:read` | Ein einzelner Termin |
 | [`GET /members`](#get-members) | `members:read` | Mitglieder mit den Feldern für alle Mitglieder |
+| [`PUT /member-source`](#put-member-source) | `members:sync` | Ganze Mitgliederliste liefern |
+| [`GET /member-source/{run_id}`](#get-member-sourcerun_id) | `members:sync` | Stand einer eigenen Lieferung |
 | [`PUT /ext/{namespace}/{type}/{key}`](#put-extnamespacetypekey) | `ext:write:<namespace>` | Erweiterungsdaten anlegen oder ersetzen |
 | [`DELETE /ext/{namespace}/{type}/{key}`](#delete-extnamespacetypekey) | `ext:write:<namespace>` | Erweiterungsdaten löschen |
 | [`GET /ext/{namespace}`](#get-extnamespace) | `ext:write:<namespace>` | Eigene Erweiterungsdaten eines Namespace |
@@ -649,26 +651,26 @@ Eigenen Termin oder eigene Serie anlegen oder auf diesen Stand bringen. Recht: `
 | `location` | Text oder `null` |  | Ort. Höchstens 200 Zeichen |
 | `all_day` | `true`/`false` |  | Ganztägig |
 | `local_start` | Zeitpunkt | ja | Beginn in Ortszeit (Europe/Berlin), ohne Zeitzone |
-| `duration_min` | Zahl | ja | Dauer in Minuten. 1.0 bis 20160.0 |
+| `duration_min` | Zahl | ja | Dauer in Minuten. 1 bis 20160 |
 | `rrule` | Text oder `null` |  | Wiederholung nach RFC 5545; ohne: ein Termin. Höchstens 200 Zeichen |
 | `until_local` | Datum oder `null` |  | Letzter Tag der Serie; Pflicht, wenn `rrule` kein `COUNT` hat |
 | `visibility` | `club`, `rudel` | ja | `club`: ganzer Verein (`events:write:club`), `rudel`: die Gruppen in `rudel_ids` |
 | `rudel_ids` | Liste: UUID |  | Gruppen, genau bei `visibility: rudel`; keine privaten. Höchstens 20 Einträge |
 | `responsible_ids` | Liste: UUID |  | Dienstkonto: Mitglieds-IDs (members:read), Plugin: Kennungen. Höchstens 20 Einträge |
-| `capacity` | Zahl oder `null` |  | Höchstzahl der Personen, `null` ohne Grenze. 1.0 bis 10000.0 |
-| `min_participants` | Zahl oder `null` |  | Mindestzahl, nur als Hinweis am Termin. 1.0 bis 10000.0 |
-| `waitlist` | `true`/`false` |  | Warteliste, wenn voll. Standard `True` |
-| `allow_maybe` | `true`/`false` |  | Antwort „vielleicht“ erlaubt. Standard `True` |
-| `rsvp_deadline_min` | Zahl oder `null` |  | Anmeldeschluss in Minuten vor Beginn; `null`: wie im Verein. 0.0 bis 86400.0 |
+| `capacity` | Zahl oder `null` |  | Höchstzahl der Personen, `null` ohne Grenze. 1 bis 10000 |
+| `min_participants` | Zahl oder `null` |  | Mindestzahl, nur als Hinweis am Termin. 1 bis 10000 |
+| `waitlist` | `true`/`false` |  | Warteliste, wenn voll. Standard `true` |
+| `allow_maybe` | `true`/`false` |  | Antwort „vielleicht“ erlaubt. Standard `true` |
+| `rsvp_deadline_min` | Zahl oder `null` |  | Anmeldeschluss in Minuten vor Beginn; `null`: wie im Verein. 0 bis 86400 |
 | `rsvp_opens` | Objekt oder `null` |  | Zusagen erst ab: `minutes_before` oder `days_before` mit `time` |
-| `rsvp_opens.minutes_before` | Zahl oder `null` |  | Minuten vor Beginn. 1.0 bis 129600.0 |
-| `rsvp_opens.days_before` | Zahl oder `null` |  | Tage vor dem Termin. 0.0 bis 90.0 |
+| `rsvp_opens.minutes_before` | Zahl oder `null` |  | Minuten vor Beginn. 1 bis 129600 |
+| `rsvp_opens.days_before` | Zahl oder `null` |  | Tage vor dem Termin. 0 bis 90 |
 | `rsvp_opens.time` | Text oder `null` |  | Uhrzeit dazu, Ortszeit. Muster `^([01][0-9]\|2[0-3]):[0-5][0-9]$` |
-| `allow_decline_after_deadline` | `true`/`false` |  | Absagen auch nach Anmeldeschluss. Standard `True` |
+| `allow_decline_after_deadline` | `true`/`false` |  | Absagen auch nach Anmeldeschluss. Standard `true` |
 | `participants_visibility` | `all`, `responsible` |  | Wer die Teilnehmerliste sieht: `all` oder `responsible`. Standard `all` |
 | `color` | Text oder `null` |  | Farbe `#rrggbb`. Muster `^#[0-9a-fA-F]{6}$` |
 | `allow_guests` | `true`/`false` |  | Gäste erlaubt |
-| `max_guests` | Zahl |  | Gäste je Person. 1.0 bis 10.0. Standard `1` |
+| `max_guests` | Zahl |  | Gäste je Person. 1 bis 10. Standard `1` |
 | `quiet` | `true`/`false` |  | Nur beim Anlegen: keine Mitteilungen, für den ersten Import |
 
 **Antwort**
@@ -824,9 +826,9 @@ Einen Termin der eigenen Serie ändern oder absagen. Recht: `events:write`.
 | `title` | Text oder `null` |  | Titel. Höchstens 120 Zeichen |
 | `location` | Text oder `null` |  | Ort. Höchstens 200 Zeichen |
 | `description` | Text oder `null` |  | Beschreibung. Höchstens 10000 Zeichen |
-| `capacity` | Zahl oder `null` |  | Höchstzahl der Personen, `null` ohne Grenze. 1.0 bis 10000.0 |
+| `capacity` | Zahl oder `null` |  | Höchstzahl der Personen, `null` ohne Grenze. 1 bis 10000 |
 | `local_start` | Zeitpunkt oder `null` |  | Neuer Beginn in Ortszeit, ohne Zeitzone |
-| `duration_min` | Zahl oder `null` |  | Dauer in Minuten. 1.0 bis 20160.0 |
+| `duration_min` | Zahl oder `null` |  | Dauer in Minuten. 1 bis 20160 |
 | `responsible_ids` | Liste: UUID |  | Verantwortlich nur für diesen Termin. Höchstens 20 Einträge |
 | `cancelled` | `true`/`false` |  | Fällt aus |
 | `reason` | Text oder `null` |  | Grund der Absage, genau bei `cancelled: true`. Höchstens 200 Zeichen |
@@ -1685,6 +1687,167 @@ Antwort `200`:
 In der Glocke steht „Integration ‹Name›: ‹Titel›“. Push gibt es je nach Einstellung der Person. `202` heißt angenommen; bei einer
 Dublette kommt `200` mit der ID der ersten Nachricht. An den ganzen Verein (`audience: club`) darf nur ein Konto ohne Beschränkung.
 
+## Mitgliederliste liefern
+
+Für Vereine, die ihre Mitglieder in einem anderen Programm führen. Ein Admin wählt das Konto unter Verwaltung › Mitgliederquelle
+aus und schaltet es nach der Vorschau ein. Vorher ist jede Lieferung ein Probelauf (`dry_run: true`). Fertiges Skript:
+[Rezept Mitglieder liefern](../plugins/rezepte/mitglieder-liefern.md).
+
+### PUT /member-source
+
+<!-- erzeugt: endpunkt PUT /member-source -->
+
+Ganze Mitgliederliste liefern. Recht: `members:sync`.
+
+| Eingabe als JSON | Typ | Pflicht | Bedeutung |
+|---|---|---|---|
+| `members` | Liste: Objekt | ja | Immer die ganze Liste: Wer fehlt, gilt als ausgetreten. Höchstens 20000 Einträge |
+| `members[].external_id` | Text | ja | Unveränderliche Kennung in der Quelle. Höchstens 100 Zeichen |
+| `members[].first_name` | Text | ja | Vorname. Höchstens 100 Zeichen |
+| `members[].last_name` | Text | ja | Nachname. Höchstens 100 Zeichen |
+| `members[].active` | `true`/`false` |  | `false` = ausgetreten. Standard `true` |
+| `members[].joined_year` | Zahl oder `null` |  | Eintrittsjahr. 1850 bis 2100 |
+| `members[].emails` | Liste: Text |  | Adressen für die Anmeldung, die wichtigste zuerst. Höchstens 10 Einträge |
+| `members[].groups` | Liste: Text |  | Gruppen der Quelle; ein Admin ordnet sie Abteilungen zu. Höchstens 50 Einträge |
+
+**Vor der Freigabe: nur ein Probelauf**
+
+```http
+PUT /api/v1/integration/member-source
+Authorization: Bearer cfi_…
+Content-Type: application/json
+
+{
+  "members": [
+    {
+      "external_id": "1001",
+      "first_name": "Erika",
+      "last_name": "Beispiel",
+      "joined_year": 2019,
+      "emails": [
+        "erika@example.org"
+      ],
+      "groups": [
+        "Laufen"
+      ]
+    },
+    {
+      "external_id": "1002",
+      "first_name": "Max",
+      "last_name": "Muster",
+      "active": false
+    }
+  ]
+}
+```
+
+Antwort `202`:
+
+```json
+{
+  "id": "01a2b29c-82e5-7aed-b113-1883b4c224ac",
+  "dry_run": true
+}
+```
+
+**Fehler: Kein Admin hat das Konto ausgewählt**
+
+```http
+PUT /api/v1/integration/member-source
+Authorization: Bearer cfi_…
+Content-Type: application/json
+
+{
+  "members": [
+    {
+      "external_id": "1001",
+      "first_name": "Erika",
+      "last_name": "Beispiel",
+      "joined_year": 2019,
+      "emails": [
+        "erika@example.org"
+      ],
+      "groups": [
+        "Laufen"
+      ]
+    },
+    {
+      "external_id": "1002",
+      "first_name": "Max",
+      "last_name": "Muster",
+      "active": false
+    }
+  ]
+}
+```
+
+Antwort `409`:
+
+```json
+{
+  "type": "about:blank#source_not_chosen",
+  "title": "source_not_chosen",
+  "status": 409,
+  "code": "source_not_chosen",
+  "detail": "Dieses Konto ist nicht als Mitgliederquelle ausgewählt"
+}
+```
+
+<!-- Ende erzeugt -->
+
+Schick immer die ganze Liste. Wer fehlt, gilt als ausgetreten. Würden mehr als 5 % austreten, hält clubforge an (`aborted`) und
+fragt einen Admin.
+
+### GET /member-source/{run_id}
+
+<!-- erzeugt: endpunkt GET /member-source/{run_id} -->
+
+Stand einer eigenen Lieferung. Recht: `members:sync`.
+
+**Antwort**
+
+| Feld | Typ | Bedeutung |
+|---|---|---|
+| `id` | UUID | Kennung des Laufs, für die Abfrage des Stands |
+| `dry_run` | `true`/`false` | `true`: nur gerechnet, der Verein hat die Quelle noch nicht eingeschaltet |
+| `status` | `queued`, `running`, `ok`, `aborted`, `failed` | `aborted`: Es würden zu viele austreten, ein Admin entscheidet |
+| `stats` | Objekt | Zahlen des Laufs, sobald er fertig ist |
+| `error` | Text oder `null` | Warum der Lauf abbrach oder scheiterte |
+| `created_at` | Zeitpunkt | Eingang der Lieferung |
+| `finished_at` | Zeitpunkt oder `null` | Ende des Laufs, `null` solange er wartet oder läuft |
+
+**Beispiel**
+
+```http
+GET /api/v1/integration/member-source/01a2b29c-82e5-7aed-b113-1883b4c224ac
+Authorization: Bearer cfi_…
+```
+
+Antwort `200`:
+
+```json
+{
+  "id": "01a2b29c-82e5-7aed-b113-1883b4c224ac",
+  "dry_run": true,
+  "status": "ok",
+  "stats": {
+    "records": 2,
+    "new": 1,
+    "updated": 0,
+    "deactivated": 397,
+    "reactivated": 0,
+    "unchanged": 0,
+    "conflicts": 1,
+    "deactivate_limit": 19
+  },
+  "error": null,
+  "created_at": "2026-12-26T13:48:51.301288Z",
+  "finished_at": "2026-12-26T13:48:55.352906Z"
+}
+```
+
+<!-- Ende erzeugt -->
+
 ## Fehler
 
 | Status | `code` | Bedeutung |
@@ -1697,6 +1860,7 @@ Dublette kommt `200` mit der ID der ersten Nachricht. An den ganzen Verein (`aud
 | 404 | `not_found` | Das Modul **Integrationen** ist aus, oder unter diesem Schlüssel gibt es keinen Termin |
 | 409 | `removed_by_club` | Der Verein hat deinen Termin gelöscht oder übernommen; lass es dabei |
 | 409, 422 | `event_past` | Der Termin ist vorbei oder soll in der Vergangenheit beginnen |
+| 409 | `source_not_chosen`, `run_pending` | Mitgliederliste: Das Konto ist nicht als Quelle ausgewählt; es läuft schon ein Abgleich |
 | 410 | `cursor_expired` | [Änderungsliste](#get-changes): seit diesem Stand fehlt etwas; neu einlesen |
 | 422 | `invalid_input` | Ein Feld fehlt, ist unbekannt oder hat den falschen Typ; `issues` nennt die Stellen |
 | 422 | `invalid_cursor` | `cursor` stammt nicht aus `next_cursor` |

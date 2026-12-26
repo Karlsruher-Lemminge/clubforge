@@ -20,7 +20,15 @@ from .crypto import encrypt
 from .db import tx
 from .errors import Problem
 from .ids import uuid7
-from .member_source import CSV_TEMPLATE, SourceConfig
+from .member_source import (
+    CSV_COLUMNS,
+    CSV_REQUIRED,
+    CSV_TEMPLATE,
+    SourceConfig,
+    csv_header,
+    mail_key,
+    normalize_email,
+)
 from .member_sync import hash_input
 
 router = APIRouter(prefix="/api/v1/admin/member-source")
@@ -39,7 +47,8 @@ def _source(conn: Connection):
 def _dry_run_ok(conn: Connection, src, input_hash: str | None = None) -> bool:
     """Gibt es einen erfolgreichen Probelauf mit der aktuellen Konfiguration (bei CSV: mit genau dieser Datei)?"""
     return bool(conn.execute(text("""
-        SELECT 1 FROM sync_run WHERE source = :k AND dry_run AND status = 'ok' AND created_at >= :since
+        SELECT 1 FROM sync_run WHERE source = :k AND dry_run AND trigger <> 'inspect' AND status = 'ok'
+          AND created_at >= :since
           AND (CAST(:h AS text) IS NULL OR input_hash = :h) LIMIT 1"""),
         {"k": src.kind, "since": src.config_changed_at, "h": input_hash}).first())
 
@@ -60,35 +69,62 @@ def get_source(p: CurrentPrincipal) -> dict:
         src = _source(conn)
         runs = conn.execute(text("""SELECT id, source, dry_run, trigger, status, stats, error, created_at, started_at,
                                            finished_at, input_hash, input IS NOT NULL AS has_input
-                                    FROM sync_run ORDER BY created_at DESC LIMIT 10""")).all()
+                                    FROM sync_run WHERE trigger <> 'inspect'
+                                    ORDER BY created_at DESC LIMIT 10""")).all()
         open_conflicts = conn.execute(text("SELECT count(*) FROM sync_conflict WHERE resolved_at IS NULL")).scalar()
         departments = conn.execute(text("SELECT id, name FROM department ORDER BY sort, name")).all()
-        can_enable = src.kind == "easyverein" and _dry_run_ok(conn, src)
+        # Felder und Gruppen der Quelle, solange Zugang und Quelle dieselben sind
+        seen = conn.execute(text("""SELECT report FROM sync_run
+                                    WHERE trigger = 'inspect' AND status = 'ok' AND source = :k
+                                      AND created_at >= coalesce(CAST(:t AS timestamptz), '-infinity')
+                                    ORDER BY created_at DESC LIMIT 1"""),
+                            {"k": src.kind, "t": src.secret_set_at}).scalar()
+        accounts = conn.execute(text("""
+            SELECT id, name FROM service_account WHERE 'members:sync' = ANY (scopes) AND disabled_at IS NULL
+            ORDER BY lower(name)""")).all()
+        applied = conn.execute(text("""SELECT max(finished_at) FROM sync_run
+                                       WHERE NOT dry_run AND status = 'ok' AND source = :k"""),
+                               {"k": src.kind}).scalar()
+        delivered = conn.execute(text("""SELECT max(created_at) FROM sync_run WHERE trigger = 'service'
+                                         AND account_id::text = :a"""),
+                                 {"a": (src.config or {}).get("service_account")}).scalar()
+        access = conn.execute(text("""
+            SELECT count(*) AS active, count(*) FILTER (WHERE m.first_login_at IS NOT NULL) AS seen,
+                   count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM member_email e WHERE e.member_id = m.id))
+                     AS no_email
+            FROM member m WHERE m.status = 'active'""")).one()
+        can_enable = src.kind in ("easyverein", "service") and _dry_run_ok(conn, src)
         out_runs = []
         for r in runs:
             o = _run_out(r)
             # CSV übernehmen: der neueste erfolgreiche Probelauf mit Inhalt, nach der letzten Änderung der Konfiguration
-            o["can_apply"] = (r.source == "csv" == src.kind and r.dry_run and r.status == "ok" and r.has_input
-                              and r.created_at >= src.config_changed_at)
+            o["can_apply"] = (r.source == src.kind and src.kind in ("csv", "service") and r.dry_run and r.status == "ok"
+                              and r.has_input and r.created_at >= src.config_changed_at)
             out_runs.append(o)
     return {"kind": src.kind, "enabled": src.enabled, "config": src.config, "has_token": src.secret_enc is not None,
             "token_set_at": _iso(src.secret_set_at), "token_refreshed_at": _iso(src.secret_refreshed_at),
             "config_changed_at": _iso(src.config_changed_at), "can_enable": can_enable, "runs": out_runs,
-            "open_conflicts": open_conflicts,
+            "open_conflicts": open_conflicts, "inspected": seen,
+            "services": [{"id": str(a.id), "name": a.name} for a in accounts], "delivered_at": _iso(delivered),
+            "applied_at": _iso(applied),
+            "access": {"active": access.active, "seen": access.seen, "no_email": access.no_email},
             "departments": [{"id": str(d.id), "name": d.name} for d in departments]}
 
 
 class SourceIn(BaseModel):
-    kind: Literal["none", "csv", "easyverein"]
+    kind: Literal["none", "csv", "easyverein", "service"]
     config: SourceConfig = Field(default_factory=SourceConfig)
     # nur zum Setzen oder Ersetzen; fehlt es, bleibt das gespeicherte
     token: str | None = Field(default=None, min_length=20, max_length=4000)
 
 
+def _normal(config: dict | None) -> dict:
+    return SourceConfig.model_validate(config or {}).model_dump(mode="json")
+
+
 def _without_interval(config: dict | None) -> dict:
     # über das Modell normalisiert: fehlt ein Schlüssel in der gespeicherten Konfiguration, gilt sein Standard
-    return {k: v for k, v in SourceConfig.model_validate(config or {}).model_dump(mode="json").items()
-            if k != "interval_hours"}
+    return {k: v for k, v in _normal(config).items() if k != "interval_hours"}
 
 
 @router.put("")
@@ -97,12 +133,18 @@ def put_source(body: SourceIn, p: CurrentPrincipal) -> dict:
         _admin(conn, p)
         src = _source(conn)
         cfg = body.config.model_dump(mode="json")
-        changed = src.kind != body.kind or src.config != cfg or body.token is not None
+        # verglichen wird die ergänzte Fassung: Ein Schlüssel, den es beim Speichern noch nicht gab, ist keine Änderung
+        old = _normal(src.config)
+        changed = src.kind != body.kind or old != cfg or body.token is not None
         # nur der Takt geändert: ändert kein Ergebnis, also weder Probelauf noch Abschalten nötig
-        only_interval = (src.kind == body.kind and body.token is None and src.config != cfg
+        only_interval = (src.kind == body.kind and body.token is None and old != cfg
                          and _without_interval(src.config) == _without_interval(cfg))
         # das Token gilt für genau diese easyVerein-Adresse: neue Adresse ohne neues Token heißt kein Token (M3)
-        drop_token = body.token is None and (src.config or {}).get("easyverein_url") != cfg.get("easyverein_url")
+        drop_token = body.token is None and old["easyverein_url"] != cfg["easyverein_url"]
+        if body.kind == "service" and (body.config.service_account is None or not conn.execute(
+                text("""SELECT 1 FROM service_account WHERE id = :a AND disabled_at IS NULL
+                          AND 'members:sync' = ANY (scopes)"""), {"a": body.config.service_account}).first()):
+            raise Problem(422, "service_missing", "Dieser Dienst darf keine Mitglieder liefern")
         if only_interval:
             conn.execute(text("""UPDATE member_source SET config = CAST(:c AS jsonb), updated_by = :m,
                                    updated_at = now() WHERE id = 1"""),
@@ -140,9 +182,9 @@ def enable(body: EnableIn, p: CurrentPrincipal) -> dict:
         _admin(conn, p)
         src = _source(conn)
         if body.enabled:
-            if src.kind != "easyverein":
+            if src.kind not in ("easyverein", "service"):
                 raise Problem(409, "not_scheduled",
-                              "Nur easyVerein gleicht regelmäßig ab; CSV wird je Datei übernommen")
+                              "Eine CSV-Datei gleicht nicht regelmäßig ab; sie wird je Datei übernommen")
             if not _dry_run_ok(conn, src):
                 raise Problem(409, "dry_run_required",
                               "Vor dem Einschalten ist ein erfolgreicher Probelauf mit dieser Konfiguration nötig")
@@ -156,6 +198,8 @@ def enable(body: EnableIn, p: CurrentPrincipal) -> dict:
 
 class RunIn(BaseModel):
     dry_run: bool = True
+    # nur Felder und Gruppen der Quelle ermitteln (Einrichtung)
+    inspect: bool = False
     # CSV-Inhalt für einen Probelauf; zum Übernehmen die ID des Probelaufs
     csv: str | None = Field(default=None, max_length=CSV_MAX_CHARS)
     from_run: UUID | None = None
@@ -165,6 +209,8 @@ class RunIn(BaseModel):
 
 @router.post("/runs")
 def start_run(body: RunIn, p: CurrentPrincipal) -> dict:
+    if body.inspect:
+        body.dry_run = True
     with tx(p.member_id) as conn:
         _admin(conn, p)
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('cf_member_sync_queue'))"))
@@ -174,17 +220,25 @@ def start_run(body: RunIn, p: CurrentPrincipal) -> dict:
         if conn.execute(text("SELECT 1 FROM sync_run WHERE status IN ('queued', 'running') LIMIT 1")).first():
             raise Problem(409, "run_pending", "Es läuft schon ein Abgleich")
         content = None
-        if src.kind == "csv":
+        if src.kind == "service" and body.dry_run:
+            # noch einmal über die letzte Lieferung rechnen, z. B. nach einer neuen Zuordnung der Gruppen
+            content = conn.execute(text("""SELECT input FROM sync_run WHERE trigger = 'service' AND input IS NOT NULL
+                                             AND account_id::text = :a ORDER BY created_at DESC LIMIT 1"""),
+                                   {"a": (src.config or {}).get("service_account")}).scalar()
+            if content is None:
+                raise Problem(409, "no_delivery", "Der Dienst hat in den letzten sieben Tagen keine Liste geliefert")
+        elif src.kind in ("csv", "service"):
             if body.dry_run:
                 if not body.csv or not body.csv.strip():
                     raise Problem(422, "csv_missing", "Bitte eine CSV-Datei wählen")
                 content = body.csv
             else:
                 base = conn.execute(text("""SELECT input, input_hash, created_at FROM sync_run
-                                            WHERE id = :id AND source = 'csv' AND dry_run AND status = 'ok'"""),
-                                    {"id": body.from_run}).one_or_none()
+                                            WHERE id = :id AND source = :k AND dry_run AND status = 'ok'
+                                              AND trigger <> 'inspect'"""),
+                                    {"id": body.from_run, "k": src.kind}).one_or_none()
                 if base is None or base.input is None or base.created_at < src.config_changed_at:
-                    raise Problem(409, "dry_run_required", "Übernommen wird nur ein CSV, das vorher als Probelauf lief")
+                    raise Problem(409, "dry_run_required", "Übernommen wird nur, was vorher als Probelauf lief")
                 content = base.input
         elif not body.dry_run:
             if src.secret_enc is None:
@@ -196,8 +250,9 @@ def start_run(body: RunIn, p: CurrentPrincipal) -> dict:
         rid = uuid7()
         conn.execute(text("""INSERT INTO sync_run (id, source, dry_run, trigger, requested_by, input, input_hash,
                                                    confirm_deactivations)
-                             VALUES (:id, :s, :d, 'manual', :m, :i, :h, :c)"""),
-                     {"id": rid, "s": src.kind, "d": body.dry_run, "m": p.member_id, "i": content,
+                             VALUES (:id, :s, :d, :t, :m, :i, :h, :c)"""),
+                     {"id": rid, "s": src.kind, "t": "inspect" if body.inspect else "manual", "d": body.dry_run,
+                      "m": p.member_id, "i": content,
                       "h": hash_input(content) if content is not None else None, "c": body.confirm_deactivations})
         if not body.dry_run:
             audit.write(conn, p.member_id, "member_source.run", "sync_run", rid,
@@ -293,6 +348,64 @@ def resolve(conflict_id: UUID, body: ResolveIn, p: CurrentPrincipal) -> dict:
                     before={"provider": provider, "subject": subject, "member_id": before},
                     after={"provider": provider, "subject": subject, "member_id": m.id}, note=body.reason)
     return {"ok": True}
+
+
+class CsvIn(BaseModel):
+    csv: str = Field(min_length=1, max_length=CSV_MAX_CHARS)
+
+
+@router.post("/csv-columns")
+def read_csv_columns(body: CsvIn, p: CurrentPrincipal) -> dict:
+    """Überschriften einer Datei und was davon erkannt ist; gespeichert wird nichts."""
+    with tx(p.member_id) as conn:
+        _admin(conn, p)
+        chosen = SourceConfig.model_validate(_source(conn).config or {}).csv_columns
+    header, columns = csv_header(body.csv, chosen)
+    return {"header": header, "columns": columns, "fields": list(CSV_COLUMNS), "required": list(CSV_REQUIRED)}
+
+
+@router.get("/without-address")
+def without_address(p: CurrentPrincipal) -> dict:
+    """Aktive Mitglieder, die sich mangels Adresse nicht anmelden können."""
+    with tx(p.member_id) as conn:
+        _admin(conn, p)
+        rows = conn.execute(text("""SELECT m.id, m.display_name FROM member m WHERE m.status = 'active'
+                                      AND NOT EXISTS (SELECT 1 FROM member_email e WHERE e.member_id = m.id)
+                                    ORDER BY m.display_name LIMIT 1000""")).all()
+    return {"members": [{"id": str(r.id), "name": r.display_name} for r in rows]}
+
+
+class ProbeIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+@router.post("/check-address")
+def check_address(body: ProbeIn, p: CurrentPrincipal) -> dict:
+    """Wem eine Adresse gehört, mit denselben Regeln wie die Anmeldung (`cf_match_identity`): genau vor ähnlich."""
+    email = normalize_email(body.email)
+    if email is None:
+        raise Problem(422, "invalid_email", "Bitte gib eine E-Mail-Adresse ein")
+    with tx(p.member_id) as conn:
+        _admin(conn, p)
+        rows = conn.execute(text("""SELECT m.id, m.display_name, m.status, m.app_blocked_at IS NOT NULL AS blocked,
+                                           e.email_normalized AS email
+                                    FROM member_email e JOIN member m ON m.id = e.member_id
+                                    WHERE cf_mail_key(e.email_normalized) = :k ORDER BY m.display_name"""),
+                            {"k": mail_key(email)}).all()
+    active = [r for r in rows if r.status == "active"]
+    exact = [r for r in active if r.email == email]
+    hits = {r.id: r for r in (exact or active)}
+    if not rows:
+        state = "unknown"
+    elif not hits:
+        state = "inactive"
+    elif len(hits) > 1:
+        state = "shared"
+    else:
+        state = "blocked" if next(iter(hits.values())).blocked else "ok"
+    shown = hits or {r.id: r for r in rows}
+    return {"state": state, "email": email,
+            "members": [{"id": str(r.id), "name": r.display_name, "email": r.email} for r in shown.values()]}
 
 
 @router.get("/csv-template")

@@ -200,7 +200,7 @@ class Schema:
         low, high = s.get("minimum"), s.get("maximum")
         out = []
         if low is not None and high is not None:
-            out.append(f"{low} bis {high}")
+            out.append(f"{low:g} bis {high:g}" if max(low, high) < 1e6 else f"{low:.0f} bis {high:.0f}")
         if (n := s.get("maxLength")) is not None:
             few = s.get("minLength", 0)
             out.append(f"{few} bis {n} Zeichen" if few > 1 else f"Höchstens {n} Zeichen")
@@ -209,7 +209,8 @@ class Schema:
         if pattern := s.get("pattern") or items.get("pattern"):
             out.append(f"Muster `{pattern}`")
         if p.get("default") not in (None, "", [], False):
-            out.append(f"Standard `{p['default']}`")
+            d = p["default"]
+            out.append(f"Standard `{d if isinstance(d, str) else json.dumps(d)}`")
         return out
 
 
@@ -416,6 +417,7 @@ SCOPES = {
     "events:write": "Eigene Termine in nicht privaten Gruppen anlegen und pflegen; Verantwortliche nur zusammen mit "
                     "`members:read`",
     "events:write:club": "Eigene Termine auch an den ganzen Verein richten; braucht `events:write`",
+    "members:sync": "Die ganze Mitgliederliste liefern; wirkt erst, wenn das Konto als Mitgliederquelle ausgewählt ist",
 }
 
 

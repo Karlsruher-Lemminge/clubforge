@@ -37,7 +37,10 @@ from .member_source import (
     SourceError,
     SourceRecord,
     easyverein_record,
+    inspect_easyverein,
+    inspect_records,
     parse_csv,
+    parse_service,
 )
 from .outbox import emit
 
@@ -93,6 +96,9 @@ class Plan:
     missing: list[UUID] = field(default_factory=list)
     present: list[UUID] = field(default_factory=list)
     expired: list[UUID] = field(default_factory=list)
+    # aktive Mitglieder nach dem Lauf und wie viele davon eine eigene Adresse haben
+    active_after: int = 0
+    can_login: int = 0
 
     def count(self, op: str) -> int:
         return sum(1 for c in self.changes if c.op == op)
@@ -114,7 +120,7 @@ class Plan:
                 "reactivated": self.count("reactivate"), "unchanged": self.unchanged, "conflicts": len(self.conflicts),
                 "skipped_inactive": self.skipped_inactive, "active_before": self.active_before,
                 "suppressed": self.suppressed, "held_back": self.held_back, "blocks_expired": len(self.expired),
-                "deactivate_limit": self.limit,
+                "active_after": self.active_after, "can_login": self.can_login, "deactivate_limit": self.limit,
                 "would_abort": self.blocked()}
 
 
@@ -297,7 +303,8 @@ def plan(current: dict[UUID, Current], records: list[SourceRecord], mapping: dic
     expired = [b.id for b in gone if b.missing_days is not None and b.missing_days >= BLOCK_EXPIRES_AFTER_DAYS]
     missing = [b.id for b in gone if b.id not in expired]
     return Plan(changes, conflicts, sorted(unmapped), skipped_inactive, active_before, unchanged, suppressed, held_back,
-                learned, returning, missing, sorted(present), expired)
+                learned, returning, missing, sorted(present), expired, len(final),
+                sum(any(len(holders[a]) == 1 for _, a in emails) for _, emails, _ in final.values()))
 
 
 # ---------------------------------------------------------------- Ausführen
@@ -527,7 +534,10 @@ def easyverein_client(src, transport=None) -> EasyVerein:
 def fetch_records(src, run, transport=None) -> tuple[list[SourceRecord], list[dict], list[dict]]:
     """Datensätze der Quelle (außerhalb jeder Transaktion: easyVerein kann dauern)."""
     if run.source == "csv":
-        res = parse_csv(run.input or "")
+        res = parse_csv(run.input or "", SourceConfig.model_validate(src.config).csv_columns)
+        return res.records, res.errors, res.warnings
+    if run.source == "service":
+        res = parse_service(run.input or "")
         return res.records, res.errors, res.warnings
     cfg = SourceConfig.model_validate(src.config)
     client = easyverein_client(src, transport)
@@ -536,13 +546,25 @@ def fetch_records(src, run, transport=None) -> tuple[list[SourceRecord], list[di
     client.refresh_if_needed()
     records, warnings = [], []
     for m in raw:
-        rec = easyverein_record(m, today, cfg.workspace_field, cfg.email_fields, cfg.identity_fields)
+        rec = easyverein_record(m, today, cfg.workspace_field, cfg.email_fields, cfg.identity_fields,
+                                cfg.skip_fields)
         if rec is None:
             continue
         if not rec.first_name and not rec.last_name:
             warnings.append({"external_id": rec.external_id, "warning": "ohne Namen"})
         records.append(rec)
     return records, [], warnings
+
+
+def inspect(src, run, transport=None) -> dict:
+    """Felder und Gruppen der Quelle, damit die Verwaltung sie zur Auswahl stellt (keine Personen im Bericht)."""
+    if run.source == "easyverein":
+        client = easyverein_client(src, transport)
+        raw = client.members(datetime.now(ZoneInfo(settings.tz)).date())
+        client.refresh_if_needed()
+        return inspect_easyverein(raw)
+    records, errors, _ = fetch_records(src, run)
+    return inspect_records(records) | {"errors": errors[:50]}
 
 
 def execute(run_id: UUID, transport=None) -> str:
@@ -554,6 +576,8 @@ def execute(run_id: UUID, transport=None) -> str:
             return "skipped"
         src = _source_row(conn)
     try:
+        if run.trigger == "inspect":
+            return _finish(run, "ok", {}, inspect(src, run, transport), None)
         records, errors, warnings = fetch_records(src, run, transport)
     except SourceError as e:
         return _finish(run, "failed", {}, {"errors": [{"error": str(e)}]}, str(e))

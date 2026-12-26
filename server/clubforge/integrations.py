@@ -60,6 +60,7 @@ from .config import settings
 from .db import engine, tx
 from .errors import INVALID, Problem, issues, problem_handler, readable, say, say_group
 from .ids import stable, uuid7
+from .member_source import ServiceMembers
 from .outbox import emit
 from .plugins import consent, notices, records, registry
 from .plugins import files as plugin_files
@@ -74,7 +75,7 @@ TOKEN_PREFIX = "cfi_"
 NAMESPACE = r"^[a-z][a-z0-9-]{1,39}$"
 TYPE = r"^[a-z][a-z0-9_.-]{0,39}$"
 FIXED_SCOPES = ("events:read", "members:read", "groups:read", "news:read", "news:read:text", "notify:send",
-                "events:write", "events:write:club")
+                "events:write", "events:write:club", "members:sync")
 # Mit Platzhaltern für den Begriff des Vereins (terms.fmt), eingesetzt in der Übersicht
 SCOPE_LABEL = {
     "events:read": "Termine lesen (an den Verein und an nicht private {other}; keine privaten Termine und {other})",
@@ -88,6 +89,8 @@ SCOPE_LABEL = {
                     "mit „Mitglieder lesen“ auch Verantwortliche eintragen, die den Termin bearbeiten dürfen und "
                     "Teilnehmende sehen",
     "events:write:club": "Eigene Termine auch für den ganzen Verein anlegen",
+    "members:sync": "Mitgliederliste liefern (Name, Status, Mailadressen, Abteilungen); wirkt erst, wenn ihr das "
+                    "Konto als Mitgliederquelle auswählt",
 }
 MAX_PER_OWNER = 50  # Zeilen je Namespace und Besitzer
 NS_MAX_ROWS = 5000  # Zeilen je Namespace
@@ -526,6 +529,51 @@ def members(i: CurrentIntegration) -> dict[str, list[MemberOut]]:
     with itx(i) as conn:
         rows = conn.execute(text("SELECT * FROM cf_integration_members()")).mappings()
         return {"members": [MemberOut.model_validate({**r, "fields": r["fields"] or {}}) for r in rows]}
+
+
+class DeliveryOut(BaseModel):
+    id: UUID = Field(description="Kennung des Laufs, für die Abfrage des Stands")
+    dry_run: bool = Field(description="`true`: nur gerechnet, der Verein hat die Quelle noch nicht eingeschaltet")
+
+
+class DeliveryStateOut(DeliveryOut):
+    status: Literal["queued", "running", "ok", "aborted", "failed"] = Field(
+        description="`aborted`: Es würden zu viele austreten, ein Admin entscheidet")
+    stats: dict[str, int] = Field(description="Zahlen des Laufs, sobald er fertig ist")
+    error: str | None = Field(description="Warum der Lauf abbrach oder scheiterte")
+    created_at: datetime = Field(description="Eingang der Lieferung")
+    finished_at: datetime | None = Field(description="Ende des Laufs, `null` solange er wartet oder läuft")
+
+
+DELIVERY_STATS = ("records", "new", "updated", "deactivated", "reactivated", "unchanged", "conflicts",
+                  "deactivate_limit")
+
+
+@api.put("/member-source", summary="Ganze Mitgliederliste liefern (members:sync)", status_code=202)
+def deliver_members(body: ServiceMembers, i: CurrentIntegration) -> DeliveryOut:
+    """Legt einen Abgleich an; ohne Freigabe in der Verwaltung nur als Probelauf."""
+    i.need("members:sync")
+    content = body.model_dump_json()
+    rid = uuid7()
+    with itx(i) as conn:
+        row = conn.execute(text("SELECT * FROM cf_integration_deliver_members(:id, :i, :h)"),
+                           {"id": rid, "i": content, "h": hashlib.sha256(content.encode()).hexdigest()}).one()
+        if row.state == "not_chosen":
+            raise Problem(409, "source_not_chosen", "Dieses Konto ist nicht als Mitgliederquelle ausgewählt")
+        if row.state == "pending":
+            raise Problem(409, "run_pending", "Es läuft schon ein Abgleich")
+    return DeliveryOut(id=rid, dry_run=row.dry_run)
+
+
+@api.get("/member-source/{run_id}", summary="Stand einer eigenen Lieferung (members:sync)")
+def delivery(run_id: UUID, i: CurrentIntegration) -> DeliveryStateOut:
+    i.need("members:sync")
+    with itx(i) as conn:
+        r = conn.execute(text("SELECT * FROM cf_integration_member_run(:id)"), {"id": run_id}).one_or_none()
+    if r is None:
+        raise Problem(404, "not_found", "Lieferung nicht gefunden")
+    return DeliveryStateOut(id=r.id, dry_run=r.dry_run, status=r.status, error=r.error, created_at=r.created_at,
+                            finished_at=r.finished_at, stats={k: r.stats[k] for k in DELIVERY_STATS if k in r.stats})
 
 
 class RecordIn(BaseModel):

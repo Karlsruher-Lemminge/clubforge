@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -345,6 +346,32 @@ def test_integration_api(rec, club, owner, client, service):
             "rudel_ids": [str(club.open)], "url": "/rudel"}
     run("POST /notify", "/notify", status=202, body=note)
     run("POST /notify", "/notify", "Dieselbe Nachricht noch einmal binnen einer Stunde", tag="dublette", body=note)
+
+    # Mitgliederliste: ausgewählt, aber nicht eingeschaltet, also nur ein Probelauf
+    aid, sync = integration.account(client, ["members:sync"], name="Mitgliederabgleich")
+    people = {"members": [
+        {"external_id": "1001", "first_name": "Erika", "last_name": "Beispiel", "joined_year": 2019,
+         "emails": ["erika@example.org"], "groups": ["Laufen"]},
+        {"external_id": "1002", "first_name": "Max", "last_name": "Muster", "active": False}]}
+    source = q(owner, """SELECT kind, enabled, config::text AS config, config_changed_at, now() AS now
+                         FROM member_source""")[0]
+    try:
+        update(owner, """UPDATE member_source SET kind = 'service', enabled = false,
+                         config = jsonb_build_object('service_account', CAST(:a AS text))""", a=str(aid))
+        sent = run("PUT /member-source", "/member-source", "Vor der Freigabe: nur ein Probelauf", 202, body=people,
+                   raw=sync)
+        for _ in range(60):
+            if q(owner, "SELECT finished_at FROM sync_run WHERE id = :i", i=sent["id"])[0][0]:
+                break
+            time.sleep(0.5)
+        run("GET /member-source/{run_id}", f"/member-source/{sent['id']}", raw=sync)
+    finally:
+        update(owner, """UPDATE member_source SET kind = :kind, enabled = :enabled, config = CAST(:config AS jsonb),
+                         config_changed_at = :config_changed_at""",
+               **{k: v for k, v in source._mapping.items() if k != "now"})
+        update(owner, "DELETE FROM sync_run WHERE created_at >= :t", t=source.now)
+    run("PUT /member-source", "/member-source", "Fehler: Kein Admin hat das Konto ausgewählt", 409, tag="fehler",
+        body=people, raw=sync)
     same_as_recorded(rec, "integration")
 
 

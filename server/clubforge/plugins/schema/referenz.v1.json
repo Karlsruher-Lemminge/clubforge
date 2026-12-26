@@ -1063,6 +1063,7 @@
         "texts": [
           "Integrationen sind nicht eingeschaltet",
           "Termin nicht gefunden",
+          "Lieferung nicht gefunden",
           "Gruppe nicht gefunden",
           "Datensatz nicht gefunden",
           "Datei nicht gefunden",
@@ -1103,6 +1104,20 @@
         "code": "removed_by_club",
         "texts": [
           "Der Verein hat diesen Termin gelöscht oder übernommen"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "run_pending",
+        "texts": [
+          "Es läuft schon ein Abgleich"
+        ]
+      },
+      {
+        "status": 409,
+        "code": "source_not_chosen",
+        "texts": [
+          "Dieses Konto ist nicht als Mitgliederquelle ausgewählt"
         ]
       },
       {
@@ -1713,6 +1728,18 @@
       "method": "GET",
       "path": "/me",
       "summary": "Eigenes Dienstkonto",
+      "query": []
+    },
+    {
+      "method": "PUT",
+      "path": "/member-source",
+      "summary": "Ganze Mitgliederliste liefern (members:sync)",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/member-source/{run_id}",
+      "summary": "Stand einer eigenen Lieferung (members:sync)",
       "query": []
     },
     {

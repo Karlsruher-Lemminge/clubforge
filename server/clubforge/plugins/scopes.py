@@ -178,6 +178,17 @@ _TABLE = (
           Label("Nur Nachrichten mit @Name oder Antworten auf das Plugin, nicht den übrigen Verlauf.",
                 "Only messages with @name or replies to the plugin, not the rest of the conversation."),
           requires=("chat:write",), service=True, groups=True),
+    Scope("members:sync", "write",
+          Label("Mitgliederliste liefern", "Provide the member list"),
+          Label("Name, Status, Mailadressen und Abteilungen aller Mitglieder aus einer anderen Vereinsverwaltung. "
+                "Wirkt erst, wenn ihr das Plugin unter Mitgliederquelle auswählt; gelesen wird damit nichts.",
+                "Name, status, email addresses and departments of all members from another membership system. Only "
+                "takes effect once you choose the plugin as the member source; it cannot read anything."),
+          service=True,
+          warning=Label("Wer die Liste liefert, bestimmt, wer Mitglied ist und mit welchen Adressen man sich anmelden "
+                        "kann, auch bei Vereins-Admins.",
+                        "Whoever provides the list decides who is a member and which addresses can sign in, including "
+                        "those of club admins.")),
     Scope("identity:name", "identity",
           Label("Den Namen der Person erfahren", "Know the person's name"),
           Label("Der Anzeigename der Person, die das Plugin öffnet.",

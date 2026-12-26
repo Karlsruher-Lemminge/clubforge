@@ -741,5 +741,107 @@
       "id": "01a2b10e-4b17-7395-be21-d11dea793087",
       "duplicate": true
     }
+  },
+  "PUT /member-source": {
+    "title": "Vor der Freigabe: nur ein Probelauf",
+    "method": "PUT",
+    "path": "/api/v1/integration/member-source",
+    "headers": {
+      "Authorization": "Bearer cfi_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "members": [
+        {
+          "external_id": "1001",
+          "first_name": "Erika",
+          "last_name": "Beispiel",
+          "joined_year": 2019,
+          "emails": [
+            "erika@example.org"
+          ],
+          "groups": [
+            "Laufen"
+          ]
+        },
+        {
+          "external_id": "1002",
+          "first_name": "Max",
+          "last_name": "Muster",
+          "active": false
+        }
+      ]
+    },
+    "status": 202,
+    "response": {
+      "id": "01a2b29c-82e5-7aed-b113-1883b4c224ac",
+      "dry_run": true
+    }
+  },
+  "GET /member-source/{run_id}": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/integration/member-source/01a2b29c-82e5-7aed-b113-1883b4c224ac",
+    "headers": {
+      "Authorization": "Bearer cfi_…"
+    },
+    "status": 200,
+    "response": {
+      "id": "01a2b29c-82e5-7aed-b113-1883b4c224ac",
+      "dry_run": true,
+      "status": "ok",
+      "stats": {
+        "records": 2,
+        "new": 1,
+        "updated": 0,
+        "deactivated": 397,
+        "reactivated": 0,
+        "unchanged": 0,
+        "conflicts": 1,
+        "deactivate_limit": 19
+      },
+      "error": null,
+      "created_at": "2026-12-26T13:48:51.301288Z",
+      "finished_at": "2026-12-26T13:48:55.352906Z"
+    }
+  },
+  "PUT /member-source#fehler": {
+    "title": "Fehler: Kein Admin hat das Konto ausgewählt",
+    "method": "PUT",
+    "path": "/api/v1/integration/member-source",
+    "headers": {
+      "Authorization": "Bearer cfi_…",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "members": [
+        {
+          "external_id": "1001",
+          "first_name": "Erika",
+          "last_name": "Beispiel",
+          "joined_year": 2019,
+          "emails": [
+            "erika@example.org"
+          ],
+          "groups": [
+            "Laufen"
+          ]
+        },
+        {
+          "external_id": "1002",
+          "first_name": "Max",
+          "last_name": "Muster",
+          "active": false
+        }
+      ]
+    },
+    "status": 409,
+    "response": {
+      "type": "about:blank#source_not_chosen",
+      "title": "source_not_chosen",
+      "status": 409,
+      "code": "source_not_chosen",
+      "detail": "Dieses Konto ist nicht als Mitgliederquelle ausgewählt"
+    }
   }
 }

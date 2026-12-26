@@ -105,5 +105,6 @@
   "plugin_form_restricted": "A public form only works if the plugin is not limited to {other}",
   "own_text": "{label}: 1 to {max} characters",
   "own_select": "{label}: please choose one of the options",
-  "own_date": "{label}: not a valid date"
+  "own_date": "{label}: not a valid date",
+  "csv_unknown_columns": "Unknown fields: {names}"
 }

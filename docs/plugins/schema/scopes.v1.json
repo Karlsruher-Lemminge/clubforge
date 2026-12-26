@@ -358,6 +358,29 @@
       "in_manifest": true
     },
     {
+      "key": "members:sync",
+      "kind": "write",
+      "label": {
+        "de": "Mitgliederliste liefern",
+        "en": "Provide the member list"
+      },
+      "allows": {
+        "de": "Name, Status, Mailadressen und Abteilungen aller Mitglieder aus einer anderen Vereinsverwaltung. Wirkt erst, wenn ihr das Plugin unter Mitgliederquelle auswählt; gelesen wird damit nichts.",
+        "en": "Name, status, email addresses and departments of all members from another membership system. Only takes effect once you choose the plugin as the member source; it cannot read anything."
+      },
+      "requires": [],
+      "excludes": [],
+      "identity": false,
+      "service": true,
+      "module": null,
+      "groups": false,
+      "warning": {
+        "de": "Wer die Liste liefert, bestimmt, wer Mitglied ist und mit welchen Adressen man sich anmelden kann, auch bei Vereins-Admins.",
+        "en": "Whoever provides the list decides who is a member and which addresses can sign in, including those of club admins."
+      },
+      "in_manifest": true
+    },
+    {
       "key": "identity:name",
       "kind": "identity",
       "label": {

@@ -104,6 +104,7 @@ Integrationen** an: Name, Rechte und auf Wunsch die Beschränkung auf eine Grupp
 | `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden |
 | `events:write` | Eigene Termine in nicht privaten Gruppen anlegen und pflegen; Verantwortliche nur zusammen mit `members:read` |
 | `events:write:club` | Eigene Termine auch an den ganzen Verein richten; braucht `events:write` |
+| `members:sync` | Die ganze Mitgliederliste liefern; wirkt erst, wenn das Konto als Mitgliederquelle ausgewählt ist |
 | `ext:write:<namespace>` | Erweiterungsdaten im eigenen Namespace schreiben, lesen und löschen |
 
 <!-- Ende erzeugt -->

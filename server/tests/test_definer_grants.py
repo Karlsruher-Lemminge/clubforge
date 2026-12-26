@@ -93,6 +93,7 @@ API_MAY_EXECUTE = {
     "cf_drop_attachments(text,uuid[],interval)", "cf_export_file(uuid)", "cf_ext_delete_namespace(text)",
     "cf_ext_namespaces()", "cf_has_capability(uuid,uuid,text)", "cf_i_am_club_admin()", "cf_integration_login(text)",
     "cf_integration_may_write(text)", "cf_integration_members()",
+    "cf_integration_deliver_members(uuid,text,text)", "cf_integration_member_run(uuid)",
     "cf_integration_notices(timestamp with time zone)",
     "cf_integration_occurrences(timestamp with time zone,timestamp with time zone)",
     "cf_integration_owner_ok(text,uuid)", "cf_is_club_admin()", "cf_is_rudel_member(uuid,uuid)",

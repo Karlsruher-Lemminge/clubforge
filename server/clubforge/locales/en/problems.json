@@ -180,7 +180,6 @@
   "Nur die Person selbst und Vereins-Admins sehen den Nachweis": "Only the person and club admins can see the proof",
   "Nur die verfassende Person kann die Neuigkeit bearbeiten": "Only the author can edit the news post",
   "Nur die verfassende Person kann die Neuigkeit veröffentlichen": "Only the author can publish the news post",
-  "Nur easyVerein gleicht regelmäßig ab; CSV wird je Datei übernommen": "Only easyVerein syncs regularly; CSV is imported per file",
   "Nur für Vereins-Admins": "Club admins only",
   "Nur wer die Umfrage angelegt hat, kann daraus einen Termin anlegen": "Only the person who created the poll can turn it into an event",
   "Nur wer die Umfrage angelegt hat, kann sie beenden oder wieder öffnen": "Only the person who created the poll can close or reopen it",
@@ -230,7 +229,6 @@
   "publish_at braucht eine Zeitzone": "publish_at needs a time zone",
   "publish_at mit Zeitzone fehlt": "publish_at with a time zone is missing",
   "Über Meldungen gegen dich entscheiden andere": "Other people decide reports about you",
-  "Übernommen wird nur ein CSV, das vorher als Probelauf lief": "Only a CSV that already ran as a dry run is imported",
   "„Vielleicht“ ist für diesen Termin abgeschaltet": "“Maybe” is turned off for this event",
   "„Wichtig“ dürfen nur bestimmte Vereinsrollen verschicken": "Only certain club roles can send “Important”",
   "„Wichtig“ lässt sich nach dem Veröffentlichen nicht mehr ändern": "“Important” cannot be changed after publishing",
@@ -651,5 +649,12 @@
   "Diese Statistik sehen nur bestimmte Rollen des Plugins": "Only certain roles of the plugin can see these statistics",
   "Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen": "Too many series for one call, please shorten the period",
   "Diese Gruppe gibt es nicht": "This group does not exist",
-  "Die Zustimmung zum Anlegen von Treffen fehlt": "The consent to create meetings is missing"
+  "Die Zustimmung zum Anlegen von Treffen fehlt": "The consent to create meetings is missing",
+  "Eine CSV-Datei gleicht nicht regelmäßig ab; sie wird je Datei übernommen": "A CSV file does not sync regularly; each file is applied by hand",
+  "Übernommen wird nur, was vorher als Probelauf lief": "Only what ran as a trial run before can be applied",
+  "Der Dienst hat in den letzten sieben Tagen keine Liste geliefert": "The service has not delivered a list in the last seven days",
+  "Dieser Dienst darf keine Mitglieder liefern": "This service may not provide members",
+  "Dieses Konto ist nicht als Mitgliederquelle ausgewählt": "This account is not chosen as the member source",
+  "Lieferung nicht gefunden": "Delivery not found",
+  "external_id kommt mehrfach vor": "external_id occurs more than once"
 }
