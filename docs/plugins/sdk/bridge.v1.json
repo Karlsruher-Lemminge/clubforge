@@ -1896,7 +1896,7 @@
             "type": "string",
             "maxLength": 200,
             "minLength": 1,
-            "pattern": "^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$"
+            "pattern": "^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$)|[Jj][Oo][Ii][Nn](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$"
           }
         },
         "required": [

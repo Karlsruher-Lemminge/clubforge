@@ -144,11 +144,14 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
 - Web Push (`push.py`): VAPID-Schlüssel liegt im Schlüsselverzeichnis (`keys.vapid_key`), Abos in `push_subscription`
   (nur über `cf_push_subscribe` anlegbar, nicht im Sync). **Endpunkte sind Eingaben von Clients:** nur bekannte
   Push-Dienste per https, keine Weiterleitungen (`push.endpoint_allowed`); eigene Ziele nur in Tests über
-  `CF_PUSH_EXTRA_HOSTS`. Den Service Worker liefert `apps/mobile/public/sw.js` aus.
+  `CF_PUSH_EXTRA_HOSTS`. Alles, was der Server an fremde Adressen schickt, geht über `netguard` (geprüfte IP, Gesamtfrist). Den Service Worker liefert `apps/mobile/public/sw.js` aus.
 - Mail (`mail.py`): SMTP über `CF_SMTP_*`, ohne Host wird nichts versendet. Im Testsystem ist das der Mailpit-Container
   (`docker compose --profile tools up -d mailpit`, `CF_SMTP_HOST=mailpit` in `deploy/.env`), nie ein echter Relay.
   Jede Mail trägt `List-Unsubscribe` mit signiertem Token pro Person, Mailtyp und Versandtag (POST ohne Login, gilt
   13 Monate und nur für aktive Mitglieder).
+- Grenzen je Anschluss: `login_email.over_limit` mit `_client_ip` (IPv6 als /64). Interne Adressen bekommen das Zehnfache,
+  weil dahinter alle stehen; die echte Adresse liefert Caddy hinter einem Proxy aus `CF_TRUSTED_PROXIES`. Grenzen je
+  Mailadresse zählen `mail_key`, nie die Schreibweise.
 - Tests: `test_delivery.py` legt Aufträge eine Stunde in der Zukunft an und lässt den Job mit vorgegebener Uhr laufen;
   der Worker des Stacks fasst sie so nicht an. pytest und E2E nie gleichzeitig laufen lassen: beide ändern die
   Einstellungen derselben Testpersonen.
@@ -733,6 +736,8 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   (`new Date().toISOString()`, `timestamp_max_precision: milliseconds` in der Sync-Konfiguration), damit sie
   lokal als Text vergleichbar bleiben. Keine Sekundenpräzision, keine Offsets.
 - Termine speichern lokale Startzeit plus `tzid`; Anzeige in `Europe/Berlin` über `packages/core/src/format.ts`.
+- Eine vom Client gewählte ID darf nie eine berechnete sein (`chats._own_id`: UUIDv7), sonst belegt jemand vorab die ID
+  einer fremden Einzelunterhaltung. Nur wo Gerät und Server dieselbe ID errechnen, prüft der Server genau diesen Wert.
 - PowerSync-Tabellen sind lokal Views: kein `INSERT OR REPLACE`, erst prüfen, dann `INSERT` oder `UPDATE`.
 
 ### Abhängigkeiten

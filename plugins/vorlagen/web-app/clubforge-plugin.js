@@ -317,7 +317,7 @@ const method = (params, result, opts = {}) => ({
     ...opts,
 });
 const none = s.object({});
-export const APP_PATH = '^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$';
+export const APP_PATH = '^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$)|[Jj][Oo][Ii][Nn](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$';
 export const METHODS = {
     'context.get': method(none, context, { anonymous: true }),
     'identity.token': method(none, s.object({ token: s.string(4000), expires_at: iso }), { interactive: true }),

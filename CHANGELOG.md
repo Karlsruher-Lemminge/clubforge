@@ -23,6 +23,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - **Tastatur auf Android:** Das Eingabefeld im Chat und der Senden-Knopf bleiben über der Tastatur, ebenso die Felder in
   Formularen und Dialogen (Termin anlegen, Mitfahrt, Melden, Anmeldung …). Bisher verdeckte sie die Tastatur.
+- **Geplante Neuigkeiten** erscheinen nicht mehr, wenn die Person inzwischen gesperrt ist oder nicht schreiben darf.
+- **Backup:** Daten eines Plugin-Dienstes, die sich nicht lesen lassen, verhindern das Backup des Vereins nicht mehr. Je Dienst sichert
+  es bis 2 GB (`BACKUP_PLUGIN_MAX_MB`); fehlt etwas, meldet es `check.sh`.
+
+### Sicherheit
+
+Ergebnis einer Prüfung des gesamten Quelltexts. Wir empfehlen das Update allen, die clubforge betreiben.
+
+- Eine präparierte Push-Adresse, Strecke (GPX) oder ein präpariertes JPEG eines Mitglieds konnte Mitteilungen oder Uploads für alle aufhalten.
+- Eine Gruppenunterhaltung ließ sich so anlegen, dass man bei einer späteren Einzelunterhaltung anderer mitlesen konnte.
+- Einen Anmeldeweg verknüpft nur noch die Sitzung, die das angefangen hat. In der App geht das erst mit Version 0.8.9.
+- Die Grenzen für Anmelde-Mails und Codes gelten je Postfach, nicht je Schreibweise einer Gmail-Adresse.
+- In der App für mehrere Vereine konnte ein bösartiger Server auf die lokale Datei eines anderen Vereins zielen.
+- Private Gruppen, an die ein Termin oder eine Neuigkeit auch geht, nennt der Server nur noch ihren Mitgliedern.
+- Auf eine Gruppe beschränkte Dienstkonten beschriften keine Vereinstermine mehr und liefern keine Mitgliederliste.
+- **Für Betreiber:** Steht ein eigener Reverse-Proxy vor Caddy, tragt dessen Adresse als `CF_TRUSTED_PROXIES` ein
+  ([Anleitung](docs/betrieb/fehlerbehebung.md#eigener-reverse-proxy-vor-caddy)). `CONSOLE_ALLOW` prüft dann die echte Adresse. Das Push-Gateway nimmt nur noch kleine Anfragen an.
 
 ## [0.8.8] - 2026-12-26
 

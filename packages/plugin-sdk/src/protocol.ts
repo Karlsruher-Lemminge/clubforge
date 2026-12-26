@@ -231,10 +231,10 @@ const method = <P, R>(params: Schema<P>, result: Schema<R>, opts: Partial<Pick<M
 
 const none = s.object({});
 
-/** Pfad in der App: kein leerer Teil (`//host`), keiner mit Punkt am Anfang (`/.//host`), nichts unter `/plugins` und
- * `/api`, auch nicht groß geschrieben. Dieselbe Regel gilt für `url` bei `POST /notify`. */
+/** Pfad in der App: kein leerer Teil (`//host`), keiner mit Punkt am Anfang (`/.//host`), nichts unter `/plugins`,
+ * `/api` und `/join` (verbindet mit einem anderen Verein), auch nicht groß geschrieben. Dieselbe Regel gilt für `url` bei `POST /notify`. */
 export const APP_PATH =
-  '^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$';
+  '^/(?![Pp][Ll][Uu][Gg][Ii][Nn][Ss](?:[/?]|$)|[Aa][Pp][Ii](?:[/?]|$)|[Jj][Oo][Ii][Nn](?:[/?]|$))(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?)?(?:\\?[A-Za-z0-9_=&.-]*)?$';
 
 export const METHODS = {
   'context.get': method(none, context, { anonymous: true }),
