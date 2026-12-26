@@ -86,7 +86,8 @@ def my_keys(p: CurrentPrincipal) -> KeysOut:
                                  "ORDER BY created_at DESC, id DESC"), {"m": p.member_id}).mappings()
         linked = conn.execute(text(f"""SELECT c.id, c.client_name AS name, {HOST} AS host, c.rights, c.created_at,
                                               c.last_used_at FROM oauth_connection c
-                                       WHERE c.member_id = :m AND {ACTIVE} ORDER BY c.created_at DESC, c.id DESC"""),
+                                       WHERE c.member_id = :m AND c.app_id IS NULL AND {ACTIVE}
+                                       ORDER BY c.created_at DESC, c.id DESC"""),
                               {"m": p.member_id}).mappings()
         cfg = club_config.load(conn)
         age = login_age(conn, p.session_id)
@@ -204,7 +205,8 @@ def overview(p: CurrentPrincipal) -> AdminOut:
                                               c.redirect_host AS back, c.redirect_host = ANY(:l) AS local,
                                               m.display_name AS member, c.last_used_at
                                        FROM oauth_connection c JOIN member m ON m.id = c.member_id
-                                       WHERE {ACTIVE} ORDER BY m.display_name, c.client_name, c.id"""),
+                                       WHERE c.app_id IS NULL AND {ACTIVE}
+                                       ORDER BY m.display_name, c.client_name, c.id"""),
                               {"l": list(oauth.LOCAL_HOSTS)}).mappings()
         return AdminOut(enabled=club_config.modules(club_config.load(conn))[MODULE],
                         connections=[AdminConnection(**r) for r in linked],

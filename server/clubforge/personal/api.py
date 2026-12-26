@@ -21,7 +21,7 @@ def _add(op: Operation) -> None:
     router.add_api_route(f"/{op.name}", endpoint, methods=["POST" if op.writes else "GET"],
                          name=op.name, operation_id=f"personal_{op.name}",
                          summary=op.text.de, response_model=op.output,
-                         responses={401: {"description": "Key fehlt, abgelaufen oder widerrufen"},
+                         responses={401: {"description": "Key oder Token fehlt, ist abgelaufen oder widerrufen"},
                                     403: {"description": f"Recht `{op.right}` oder Modul fehlt"},
                                     429: {"description": "Zu viele Anfragen, mit Retry-After"}})
 

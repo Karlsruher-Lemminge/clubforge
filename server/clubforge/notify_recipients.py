@@ -1216,11 +1216,20 @@ def identity_changed(ctx: Ctx) -> Iterable[Notice]:
 
 def assistant_connected(ctx: Ctx) -> Iterable[Notice]:
     """An die Person selbst: Wer an ihrem offenen Gerät zugestimmt hat, bleibt so nicht unbemerkt."""
-    c = ctx.conn.execute(text("SELECT member_id, client_name FROM oauth_connection WHERE id = :c"),
+    c = ctx.conn.execute(text("SELECT member_id, client_name, app_id FROM oauth_connection WHERE id = :c"),
                          {"c": ctx.aggregate_id}).one_or_none()
     if c is None:
         return
     loc = _loc(ctx, c.member_id)
+    if c.app_id is not None:  # eine App des Vereins (oidc/api.py)
+        yield Notice(c.member_id,
+                     _L(loc, "notify.assistant", "„{name}“ ist mit deinem Konto verbunden", name=c.client_name),
+                     _L(loc, "notify.app_acts_body",
+                        "„{name}“ darf jetzt in deinem Namen auf den Verein zugreifen, bis du dich abmeldest. Warst du "
+                        "das nicht? Dann beende den Zugriff unter Ich › Apps und sag dem Verein Bescheid.",
+                        name=c.client_name),
+                     "/profil/apps")
+        return
     yield Notice(c.member_id,
                  _L(loc, "notify.assistant", "„{name}“ ist mit deinem Konto verbunden", name=c.client_name),
                  _L(loc, "notify.assistant_body",

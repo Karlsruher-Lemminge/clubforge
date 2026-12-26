@@ -1,5 +1,5 @@
 /** Apps, bei denen man sich mit clubforge anmeldet (Server `clubforge/oidc`). Geprüft wird nur auf dem Server. */
-import type { Access } from './access';
+import type { Access, PersonalRight } from './access';
 
 /** Was eine App über die Person erfahren kann, je einzeln vom Admin zugeschaltet; Texte unter `apps.claim`. */
 export const APP_CLAIMS = ['name', 'email', 'roles', 'groups', 'external_id'] as const;
@@ -18,6 +18,8 @@ export interface MyApp {
   /** schon einmal angemeldet */
   known: boolean;
   last_login: string | null;
+  /** was die Person ihr erlaubt hat, in ihrem Namen zu tun */
+  api_rights: PersonalRight[];
 }
 
 /** Was der Admin eingibt */
@@ -32,6 +34,8 @@ export interface AppInput {
   require_pkce: boolean;
   claims: AppClaim[];
   unconfirmed_email: boolean;
+  /** höchstens das darf sie im Namen der Person; ohne deren Zustimmung nichts */
+  api_rights: PersonalRight[];
   enabled: boolean;
 }
 
@@ -59,6 +63,7 @@ export const NEW_APP: AppInput = {
   require_pkce: true,
   claims: [],
   unconfirmed_email: false,
+  api_rights: [],
   enabled: true,
 };
 

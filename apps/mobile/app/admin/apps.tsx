@@ -2,12 +2,12 @@
  * Verwaltung › Apps: eigene Apps des Vereins, die sich über clubforge anmelden (Server `clubforge/oidc/clients.py`). Je App
  * Adressen, Angaben, Freigabe und Rollen; das Geheimnis zeigt der Server genau einmal. Nur online.
  */
-import { type Access, type AdminApp, APP_CLAIMS, APP_ICONS, APP_ROLE_KEY, type AppInput, appInput, NEW_APP, uriLines } from '@clubforge/core';
+import { type Access, type AdminApp, APP_CLAIMS, APP_ICONS, APP_ROLE_KEY, type AppInput, appInput, NEW_APP, PERSONAL_RIGHTS, uriLines } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { useTerms } from '../../src/clubs/branding';
+import { useAllTerms } from '../../src/club-config';
 import { useIsClubAdmin } from '../../src/data';
 import { useErrorText, useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
@@ -24,6 +24,7 @@ import { useTheme } from '../../src/ui/theme';
 interface Overview {
   enabled: boolean;
   issuer: string;
+  api_enabled: boolean;
   apps: AdminApp[];
   forgotten: { app: string; subject: string; at: string }[];
 }
@@ -97,7 +98,7 @@ export default function AppsAdmin() {
           )}
           {adding ? (
             <Section title={tr('apps.admin.addTitle')} testID="app-new">
-              <AppForm stored={NEW_APP} busy={a.busy} label={tr('apps.admin.create')} onSave={create} onCancel={() => setAdding(false)} />
+              <AppForm acts={data.api_enabled} stored={NEW_APP} busy={a.busy} label={tr('apps.admin.create')} onSave={create} onCancel={() => setAdding(false)} />
             </Section>
           ) : null}
           {data.apps.length || adding ? null : <EmptyState testID="apps-admin-none">{tr('apps.admin.none')}</EmptyState>}
@@ -106,6 +107,7 @@ export default function AppsAdmin() {
               key={x.id}
               app={x}
               issuer={data.issuer}
+              acts={data.api_enabled}
               a={a}
               open={open === x.id}
               onToggle={() => setOpen(open === x.id ? null : x.id)}
@@ -133,6 +135,7 @@ export default function AppsAdmin() {
 function AppPanel({
   app,
   issuer,
+  acts,
   a,
   open,
   onToggle,
@@ -142,6 +145,8 @@ function AppPanel({
 }: {
   app: AdminApp;
   issuer: string;
+  /** Modul „Zugriff für Programme“ an */
+  acts: boolean;
   a: AdminAction;
   open: boolean;
   onToggle: () => void;
@@ -194,7 +199,7 @@ function AppPanel({
           <Section title={tr('apps.admin.access')}>
             <Grant testID={`${id}-access`} name={app.name} stored={app.access} busy={a.busy} onSave={(v) => act('PUT', '/access', tr('apps.admin.accessSaved'), v)} />
           </Section>
-          <AppForm stored={appInput(app)} busy={a.busy} label={tr('apps.admin.save')} onSave={(v) => act('PUT', '', tr('apps.admin.saved'), v)} />
+          <AppForm acts={acts} stored={appInput(app)} busy={a.busy} label={tr('apps.admin.save')} onSave={(v) => act('PUT', '', tr('apps.admin.saved'), v)} />
           <Section title={tr('apps.admin.roles')} testID={`${id}-roles`}>
             <Hint>{tr('apps.admin.rolesHelp')}</Hint>
             {app.roles.map((r) => (
@@ -273,10 +278,11 @@ function NewRole({ taken, busy, onSave }: { taken: string[]; busy: boolean; onSa
 }
 
 /** Angaben einer App. Ob eine Adresse geht, sagt der Server: Seine Regeln stehen nur dort. */
-function AppForm({ stored, busy, label, onSave, onCancel }: { stored: AppInput; busy: boolean; label: string; onSave: (v: AppInput) => Promise<unknown>; onCancel?: () => void }) {
+function AppForm({ stored, acts, busy, label, onSave, onCancel }: { stored: AppInput; acts: boolean; busy: boolean; label: string; onSave: (v: AppInput) => Promise<unknown>; onCancel?: () => void }) {
   const t = useTheme();
   const { t: tr } = useI18n();
-  const groups = useTerms().other;
+  const terms = useAllTerms();
+  const [groups, events] = [terms.group.other, terms.event.other];
   const [d, setD] = useState(stored);
   const [back, setBack] = useState(stored.redirect_uris.join('\n'));
   const [bye, setBye] = useState(stored.post_logout_redirect_uris.join('\n'));
@@ -315,6 +321,20 @@ function AppForm({ stored, busy, label, onSave, onCancel }: { stored: AppInput; 
         {d.claims.includes('email') ? (
           <SwitchRow testID="app-unconfirmed" label={tr('apps.admin.unconfirmed')} help={tr('apps.admin.unconfirmedHelp')} value={d.unconfirmed_email} onChange={(unconfirmed_email) => set({ unconfirmed_email })} />
         ) : null}
+      </Section>
+      <Section title={tr('apps.admin.rights')}>
+        <Hint>{tr('apps.admin.rightsHelp')}</Hint>
+        {acts || !d.api_rights.length ? null : <Warning>{tr('apps.admin.rightsOff')}</Warning>}
+        {PERSONAL_RIGHTS.map((r) => (
+          <SwitchRow
+            key={r}
+            testID={`app-right-${r}`}
+            label={tr(`personal.right.${r}`)}
+            help={tr(`personal.rightHelp.${r}`, { events, groups })}
+            value={d.api_rights.includes(r)}
+            onChange={(on) => set({ api_rights: PERSONAL_RIGHTS.filter((x) => (x === r ? on : d.api_rights.includes(x))) })}
+          />
+        ))}
       </Section>
       <SwitchRow testID="app-pkce" label={tr('apps.admin.pkce')} help={tr('apps.admin.pkceHelp')} value={d.require_pkce} onChange={(require_pkce) => set({ require_pkce })} />
       <SwitchRow testID="app-enabled" label={tr('apps.admin.enabled')} help={tr('apps.admin.enabledHelp')} value={d.enabled} onChange={(enabled) => set({ enabled })} />

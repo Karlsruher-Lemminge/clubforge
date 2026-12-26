@@ -137,7 +137,7 @@ RULES: list[Rule] = [
     Rule("identity_changed", "Anmeldeweg verknüpft oder entfernt", "Verein", ("IdentityLinked", "IdentityUnlinked"),
          mail=True, bell=True, mail_forced=True, to_actor=True,
          hint="Die Mail kommt immer, auch wenn Mails abgeschaltet sind", recipients=r.identity_changed),
-    Rule("assistant_connected", "Neuer Assistent mit Zugriff", "Verein", ("AssistantConnected",),
+    Rule("assistant_connected", "Neuer Assistent oder neue App mit Zugriff", "Verein", ("AssistantConnected",),
          mail=True, bell=True, mail_forced=True, to_actor=True,
          hint="Die Mail kommt immer, auch wenn Mails abgeschaltet sind", recipients=r.assistant_connected),
 ]

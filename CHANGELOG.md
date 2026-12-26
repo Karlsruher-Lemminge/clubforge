@@ -32,6 +32,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   je Plugin ein ([docs/mcp](docs/mcp/werkzeuge.md#werkzeuge-aus-plugins)).
 - **Updates für Plugins:** Nennt ein Plugin im Manifest eine Adresse (`update_url`), sucht clubforge dort auf Wunsch täglich nach einer neuen
   Fassung. Vereins-Admins holen sie auf Knopfdruck, geprüft gegen die Prüfsumme ([docs/plugins](docs/plugins/betrieb.md#aktualisieren)).
+- **Apps handeln im Namen der Person:** Apps mit clubforge-Anmeldung können für die angemeldete Person Termine lesen, zusagen und mehr. Der
+  Verein legt je App fest, was sie höchstens darf (Standard: nichts), jede Person stimmt selbst zu und beendet den Zugriff unter
+  Ich › Apps. Er endet mit der Anmeldung, spätestens nach 30 Tagen ([docs/apps](docs/apps/README.md#im-namen-der-person-handeln)).
 - **Zeitplan für Plugins:** clubforge weckt den Dienst eines Plugins stündlich, täglich, wöchentlich oder monatlich, etwa für einen
   Abgleich am Morgen. Einen eigenen Zeitgeber braucht er nicht ([docs/plugins](docs/plugins/referenz/webhooks.md#pluginscheduled)).
 - **Änderungen abholen statt empfangen:** `GET /changes` liefert dieselben Meldungen wie die Webhooks, für Programme ohne öffentliche

@@ -176,5 +176,5 @@
   "identity_changed": "Anmeldeweg verknüpft oder entfernt",
   "service_events_blocked": "Programm hat zu viele Termine geändert (Vereins-Admins)",
   "plugin_token_expiring": "Zugang eines Plugins läuft ab (Vereins-Admins)",
-  "assistant_connected": "Neuer Assistent mit Zugriff"
+  "assistant_connected": "Neuer Assistent oder neue App mit Zugriff"
 }

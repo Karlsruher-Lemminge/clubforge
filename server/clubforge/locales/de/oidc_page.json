@@ -20,7 +20,15 @@
     "no_email": "keine: Du hast noch keine Adresse bestätigt, die nur dir gehört",
     "no_roles": "keine",
     "no_groups": "keine",
-    "no_external_id": "keine hinterlegt"
+    "no_external_id": "keine hinterlegt",
+    "intro_known": "Du meldest dich bei „{name}“ an.",
+    "subject_api": "Dazu eine zufällige Kennung, die nur „{name}“ kennt.",
+    "subject_bare_api": "Zur Anmeldung bekommt die App nur eine zufällige Kennung, die nur „{name}“ kennt.",
+    "wants": "„{name}“ möchte in deinem Namen handeln",
+    "stop": "Dabei gelten deine eigenen Rechte, Privates bleibt außen vor. Der Zugriff endet, wenn du dich abmeldest, spätestens nach 30 Tagen. Beenden kannst du ihn jederzeit unter Ich › Apps.",
+    "allow": "Erlauben und anmelden",
+    "only": "Nur anmelden",
+    "too_fast": "Das ging sehr schnell. Lies kurz nach, was du erlaubst, und bestätige dann noch einmal."
   },
   "logout": {
     "title": "Abgemeldet",

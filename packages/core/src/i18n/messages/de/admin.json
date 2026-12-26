@@ -688,6 +688,9 @@
       "app_role_create": "Rolle einer App angelegt",
       "app_role_update": "Rolle einer App umbenannt",
       "app_role_delete": "Rolle einer App gelöscht",
+      "app_api_allow": "Eine App darf im Namen der Person handeln",
+      "app_api_end": "Zugriff einer App beendet",
+      "app_api_reuse": "Token einer App doppelt benutzt, Zugriff beendet",
       "app_code_reuse": "Anmeldecode einer App doppelt benutzt"
     },
     "field": {
@@ -738,6 +741,7 @@
       "require_pkce": "PKCE verlangt",
       "claims": "Angaben an die App",
       "unconfirmed_email": "auch unbestätigte Adressen",
+      "api_rights": "darf im Namen der Person",
       "enabled": "eingeschaltet",
       "key": "Schlüssel",
       "label": "Bezeichnung"

@@ -5,8 +5,9 @@
 - `clients.py`: Verwaltung › Apps und das Menü „Apps“.
 - `logout.py`: Worker. Wer den Zugang verliert, fliegt auch aus der App (Back-Channel Logout).
 
-Eine App bekommt keinen Zugriff auf clubforge, nur die Auskunft, wer da ist. Ihr Zugangstoken gilt allein an
-`userinfo`."""
+Eine App bekommt von sich aus keinen Zugriff auf clubforge, nur die Auskunft, wer da ist. Darf sie laut Verwaltung mehr
+(`api_rights`) und stimmt die Person zu, handelt sie an der persönlichen API in deren Namen, solange die Anmeldung an
+der App besteht (`api.py`, Migration 0077)."""
 
 from ..config import settings
 

@@ -513,8 +513,8 @@ def admin_members(p: CurrentPrincipal, q: str = "", limit: int = 50, offset: int
                               AND s.expires_at > now()) AS sessions,
                            (SELECT count(*) FROM personal_key k WHERE k.member_id = m.id AND k.revoked_at IS NULL
                               AND k.expires_at > now()) AS keys,
-                           (SELECT count(*) FROM oauth_connection o WHERE o.member_id = m.id AND o.revoked_at IS NULL
-                              AND o.expires_at > now()) AS assistants,
+                           (SELECT count(*) FROM oauth_connection o WHERE o.member_id = m.id AND o.app_id IS NULL
+                              AND o.revoked_at IS NULL AND o.expires_at > now()) AS assistants,
                            coalesce((SELECT jsonb_agg(jsonb_build_object('label', a.label, 'created_at', i.created_at)
                                                       ORDER BY i.created_at)
                                      FROM member_identity i JOIN auth_provider a ON a.id = i.provider

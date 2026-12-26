@@ -517,7 +517,8 @@ def test_client_authentication(client, new_app, paula):
         "Authorization": "Basic " + base64.b64encode(f"{a.client}:{a.secret}".encode()).decode()},
         content=urlencode({"grant_type": "authorization_code", "code": code, "client_secret": a.secret}))
     assert error(both) == (400, "invalid_request")
-    assert error(b.token(a, grant_type="refresh_token", refresh_token="x")) == (400, "unsupported_grant_type")
+    assert error(b.token(a, grant_type="refresh_token", refresh_token="x")) == (400, "invalid_grant")
+    assert error(b.token(a, grant_type="password", username="x", password="x")) == (400, "unsupported_grant_type")
     # ein neues Geheimnis löst das alte sofort ab
     new = call(client, ADA, "POST", f"{ADMIN}/{a.id}/secret").json()["client_secret"]
     assert error(b.redeem(a, code)) == (401, "invalid_client")

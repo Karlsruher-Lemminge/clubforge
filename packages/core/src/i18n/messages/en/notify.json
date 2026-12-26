@@ -176,5 +176,5 @@
   "identity_changed": "Sign-in method linked or removed",
   "service_events_blocked": "A program changed too many events (club admins)",
   "plugin_token_expiring": "Plugin access is about to expire (club admins)",
-  "assistant_connected": "New assistant with access"
+  "assistant_connected": "New assistant or app with access"
 }

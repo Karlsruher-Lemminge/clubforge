@@ -161,5 +161,6 @@
   "identity_unlinked_body": "“{label}” no longer belongs to your account. Was this not you? Then tell the club.",
   "assistant": "“{name}” is connected to your account",
   "assistant_body": "From now on the assistant can access the club in your name. Was this not you? Then disconnect it under Me › Access for programs and tell the club.",
-  "identity_unlinked_admin_body": "The club administration signed you out everywhere and removed “{label}” from your account. You can link it again under Me › Sign-in methods."
+  "identity_unlinked_admin_body": "The club administration signed you out everywhere and removed “{label}” from your account. You can link it again under Me › Sign-in methods.",
+  "app_acts_body": "“{name}” can now access the club in your name until you sign out. Was this not you? Then end its access under Me › Apps and tell the club."
 }

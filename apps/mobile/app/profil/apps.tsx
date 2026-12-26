@@ -14,7 +14,7 @@ import { openLink } from '../../src/ui/club-links';
 import { FS } from '../../src/ui/fonts';
 import { AppWindow } from '../../src/ui/icons';
 import { whenText } from '../../src/ui/integrations-admin';
-import { Button, DetailScreen, EmptyState, Loading, Text } from '../../src/ui/kit';
+import { Button, ConfirmButton, DetailScreen, EmptyState, Loading, Text } from '../../src/ui/kit';
 import { IconTile, Panel } from '../../src/ui/profile-kit';
 import { useTheme } from '../../src/ui/theme';
 
@@ -26,6 +26,7 @@ export default function Apps() {
   const { auth } = useSession();
   const [apps, setApps] = useState<MyApp[] | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try {
       setApps(await auth.apiGet<MyApp[]>('/api/v1/me/apps'));
@@ -34,6 +35,17 @@ export default function Apps() {
       setError(e);
     }
   }, [auth]);
+  const end = async (id: string) => {
+    setBusy(true);
+    try {
+      await auth.apiSend('DELETE', `/api/v1/me/apps/${id}/api`);
+      await load();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
   useEffect(() => {
     void load();
   }, [load]);
@@ -67,6 +79,14 @@ export default function Apps() {
             <Text testID={`app-${a.id}-learns`} style={muted}>
               {a.claims.length ? tr('apps.learns', { claims: a.claims.map((c) => tr(`apps.claim.${c}`, { groups })).join(', ') }) : tr('apps.learnsNothing')}
             </Text>
+            {a.api_rights.length ? (
+              <View style={{ gap: 8, alignItems: 'flex-start' }}>
+                <Text testID={`app-${a.id}-may`} style={muted}>
+                  {tr('apps.may', { rights: a.api_rights.map((r) => tr(`personal.right.${r}`)).join(', ') })}
+                </Text>
+                <ConfirmButton testID={`app-${a.id}-end`} label={tr('apps.mayEnd')} confirm={tr('apps.mayEndConfirm')} disabled={busy} onPress={() => void end(a.id)} />
+              </View>
+            ) : null}
             <Text style={muted}>{a.last_login ? tr('apps.last', { when: whenText(a.last_login, tr, locale) }) : a.known ? null : tr('apps.first')}</Text>
           </Panel>
         ))}

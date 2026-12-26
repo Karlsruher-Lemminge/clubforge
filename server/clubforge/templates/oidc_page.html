@@ -2,6 +2,7 @@
 {% block style %}
   dl { margin: 0 0 16px; border-top: 1px solid var(--line); }
   dl div { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  h2 { font-size: 1.05rem; margin: 20px 0 8px; }
   dt { color: var(--muted); font-size: 0.9rem; }
   dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
   .actions { display: flex; flex-direction: column; gap: 10px; }
@@ -17,13 +18,28 @@
 {% endfor %}
 </dl>
 {% endif %}
+{% if rights %}
+<h2 id="oidc-wants">{{ wants }}</h2>
+<dl id="oidc-rights">
+{% for name, help in rights %}
+<div><dt>{{ help }}</dt><dd>{{ name }}</dd></div>
+{% endfor %}
+</dl>
+<p>{{ stop }}</p>
+{% endif %}
+{% if hint %}<p role="alert" id="oidc-hint">{{ hint }}</p>{% endif %}
 <p id="oidc-subject">{{ subject }}</p>
 <p>{{ target }}</p>
 <p class="hint" id="oidc-member">{{ signed_in }}</p>
 <form method="post" action="{{ action }}">
   <input type="hidden" name="request" value="{{ sealed }}">
   <div class="actions">
+  {% if rights %}
+  <button class="button" type="submit" name="decision" value="allow" id="oidc-allow">{{ allow }}</button>
+  <button class="button plain" type="submit" name="decision" value="continue" id="oidc-continue">{{ only }}</button>
+  {% else %}
   <button class="button" type="submit" name="decision" value="continue" id="oidc-continue">{{ texts.button }}</button>
+  {% endif %}
   <button class="button plain" type="submit" name="decision" value="cancel" id="oidc-cancel">{{ cancel }}</button>
   </div>
 </form>

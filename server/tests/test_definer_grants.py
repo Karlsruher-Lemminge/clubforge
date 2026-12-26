@@ -143,7 +143,8 @@ API_MAY_EXECUTE = {
     # Persönliche Keys (0057)
     "cf_hold_account(uuid)",
     "cf_personal_login(text)", "cf_oauth_login(text,text)", "cf_oauth_take_code(text)", "cf_oauth_end(uuid)",
-    "cf_oauth_end_unlisted(text[],boolean)",
+    "cf_oauth_end_unlisted(text[],boolean)", "cf_oidc_api_rights(uuid)", "cf_oidc_api_end(uuid)",
+    "cf_oidc_api_connect(uuid,uuid,text,text,text,interval)",
     "cf_oauth_connect(uuid,uuid,text,text,interval,interval,integer)", "cf_oauth_room(uuid,text[],integer)",
     "cf_oauth_refresh(text,text,text,text,text,interval,interval)",
 }

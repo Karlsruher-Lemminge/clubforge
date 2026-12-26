@@ -12,10 +12,11 @@ Am Anfang erkennst du die Art. Keine gilt an der Stelle einer anderen.
 |---|---|---|---|
 | Persönlicher Key | `cfk_` | `/api/v1/personal/…` und `/mcp` | jedes Mitglied für sich, wenn der Verein es freigibt |
 | Token eines Assistenten | `cfo_` | nur `/mcp` | die Anmeldeseite, siehe [Protokoll](../mcp/protokoll.md) |
+| Token einer App | `cfa_` | `/api/v1/personal/…`, wenn die Person es erlaubt hat | die Anmeldung bei der App, siehe [Apps](../apps/README.md#im-namen-der-person-handeln) |
 | Token eines Dienstkontos | `cfi_` | `/api/v1/integration/…` | Vereins-Admins |
 | Webhook-Geheimnis | `whsec_` | zum Prüfen der [Signatur](webhooks.md#signatur-prüfen), nicht zum Anmelden | Vereins-Admins |
 
-Das Cookie der Web-App zählt an keiner dieser Schnittstellen. Behandle alle vier wie ein Passwort: nicht in Quelltext,
+Das Cookie der Web-App zählt an keiner dieser Schnittstellen. Behandle alle wie ein Passwort: nicht in Quelltext,
 Chats, Bildschirmfotos oder Adressen, sondern in einer Umgebungsvariable oder einem Geheimnisspeicher. clubforge speichert
 Keys und Token nur als Hash. Verlorene kann niemand wieder anzeigen, nur widerrufen und neu anlegen.
 

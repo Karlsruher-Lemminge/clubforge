@@ -25,7 +25,8 @@ from ..db import tx
 from ..errors import Problem
 from ..ids import uuid7
 from ..integrations import admin_tx, no_store, token_hash
-from . import CLAIMS, MODULE, issuer
+from ..personal import RIGHTS, Right
+from . import CLAIMS, MODULE, api, issuer
 
 router = APIRouter(prefix="/api/v1/admin/apps", dependencies=[Depends(no_store)])
 me_router = APIRouter(prefix="/api/v1/me/apps")
@@ -35,7 +36,7 @@ SECRET_PREFIX = "cfs_"
 Claim = Literal["name", "email", "roles", "groups", "external_id"]
 Icon = Literal["app", "calendar", "wallet", "folder", "book", "message", "chart", "globe", "dumbbell", "camera"]
 COLUMNS = """id, client_id, name, description, icon, start_url, redirect_uris, post_logout_redirect_uris,
-             backchannel_logout_uri, require_pkce, claims, unconfirmed_email, enabled, created_at"""
+             backchannel_logout_uri, require_pkce, claims, unconfirmed_email, api_rights, enabled, created_at"""
 
 # ASCII ohne Leerraum, Anführungszeichen, Backslash, Fragment und Platzhalter: Alles andere lesen Browser, Python und
 # die App womöglich verschieden
@@ -72,6 +73,7 @@ class AppIn(BaseModel):
     require_pkce: bool = True
     claims: list[Claim] = Field(default_factory=list, max_length=5)
     unconfirmed_email: bool = False
+    api_rights: list[Right] = Field(default_factory=list, max_length=4)  # höchstens das darf sie im Namen der Person
     enabled: bool = True
 
     @field_validator("start_url", "backchannel_logout_uri")
@@ -88,6 +90,11 @@ class AppIn(BaseModel):
     @classmethod
     def _claims(cls, v: list[str]) -> list[str]:
         return [c for c in CLAIMS if c in v]
+
+    @field_validator("api_rights")
+    @classmethod
+    def _rights(cls, v: list[str]) -> list[str]:
+        return [r for r in RIGHTS if r in v]
 
     @model_validator(mode="after")
     def _reachable(self) -> "AppIn":
@@ -137,6 +144,7 @@ class AppOut(BaseModel):
     require_pkce: bool
     claims: list[Claim]
     unconfirmed_email: bool
+    api_rights: list[Right]
     enabled: bool
     created_at: datetime
     local: bool  # eine Adresse zeigt auf den eigenen Rechner: nur zum Entwickeln
@@ -155,6 +163,7 @@ class Forgotten(BaseModel):
 class AppsOut(BaseModel):
     enabled: bool  # Modul an
     issuer: str
+    api_enabled: bool  # Modul „Zugriff für Programme“ an: Nur dann wirkt `api_rights`
     apps: list[AppOut]
     forgotten: list[Forgotten]  # Kennungen anonymisierter Personen: Die App löscht nicht von selbst
 
@@ -204,7 +213,8 @@ def overview(p: CurrentPrincipal) -> AppsOut:
                                     JOIN oidc_app a ON a.id = f.app_id WHERE a.deleted_at IS NULL
                                     ORDER BY f.at DESC, f.subject LIMIT 200""")).mappings()
         return AppsOut(enabled=club_config.modules(club_config.load(conn))[MODULE], issuer=issuer(),
-                       apps=[_out(conn, r) for r in rows], forgotten=[Forgotten(**r) for r in gone])
+                       api_enabled=api.on(conn), apps=[_out(conn, r) for r in rows],
+                       forgotten=[Forgotten(**r) for r in gone])
 
 
 # ---------------------------------------------------------------- Schreiben
@@ -223,10 +233,10 @@ def create(body: AppIn, p: CurrentPrincipal) -> SecretOut:
             raise Problem(409, "too_many_apps", "Mehr als 50 Apps gehen nicht")
         conn.execute(text("""INSERT INTO oidc_app (id, client_id, secret_hash, name, description, icon, start_url,
                                                    redirect_uris, post_logout_redirect_uris, backchannel_logout_uri,
-                                                   require_pkce, claims, unconfirmed_email, enabled)
+                                                   require_pkce, claims, unconfirmed_email, api_rights, enabled)
                              VALUES (:id, :client_id, :secret, :name, :description, :icon, :start_url, :redirect_uris,
                                      :post_logout_redirect_uris, :backchannel_logout_uri, :require_pkce, :claims,
-                                     :unconfirmed_email, :enabled)"""),
+                                     :unconfirmed_email, :api_rights, :enabled)"""),
                      {**body.model_dump(), "id": app, "client_id": f"app-{secrets.token_hex(8)}",
                       "secret": token_hash(raw)})
         out = _get(conn, app)
@@ -242,7 +252,8 @@ def update(app: UUID, body: AppIn, p: CurrentPrincipal) -> AppOut:
                                start_url = :start_url, redirect_uris = :redirect_uris,
                                post_logout_redirect_uris = :post_logout_redirect_uris,
                                backchannel_logout_uri = :backchannel_logout_uri, require_pkce = :require_pkce,
-                               claims = :claims, unconfirmed_email = :unconfirmed_email, enabled = :enabled,
+                               claims = :claims, unconfirmed_email = :unconfirmed_email, api_rights = :api_rights,
+                               enabled = :enabled,
                                updated_at = now() WHERE id = :id"""), {**body.model_dump(), "id": app})
         after = _get(conn, app)
         if _audited(before) != _audited(after):
@@ -350,6 +361,7 @@ class MyApp(BaseModel):
     claims: list[Claim]  # was sie erfährt, sobald man sich dort anmeldet
     known: bool  # schon einmal angemeldet
     last_login: datetime | None
+    api_rights: list[Right]  # was die Person ihr erlaubt hat
 
 
 @me_router.get("")
@@ -359,5 +371,18 @@ def my_apps(p: CurrentPrincipal) -> list[MyApp]:
         if not club_config.modules(club_config.load(conn))[MODULE]:
             return []
         rows = conn.execute(text("SELECT * FROM cf_my_apps()")).mappings().all()
-        return [MyApp(**{k: r[k] for k in ("id", "name", "description", "icon", "start_url", "claims", "last_login")},
-                      known=r["seen_claims"] is not None) for r in rows]
+        agreed = dict(conn.execute(text("SELECT app_id, api_rights FROM oidc_subject WHERE member_id = :m"),
+                                   {"m": p.member_id}).tuples().all())
+        same = ("id", "name", "description", "icon", "start_url", "claims", "last_login")
+        return [MyApp(**{k: r[k] for k in same}, known=r["seen_claims"] is not None,
+                      api_rights=[x for x in RIGHTS if x in agreed.get(r["id"], [])]) for r in rows]
+
+
+@me_router.delete("/{app}/api", status_code=204)
+def end_api(app: UUID, p: CurrentPrincipal) -> None:
+    """Die App darf nicht mehr im Namen der Person handeln. Angemeldet bleibt sie dort, das entscheidet die App."""
+    with tx(p.member_id) as conn:
+        had = conn.execute(text("SELECT api_rights FROM oidc_subject WHERE app_id = :a AND member_id = :m"),
+                           {"a": app, "m": p.member_id}).scalar() or []
+        if conn.execute(text("SELECT cf_oidc_api_end(:a)"), {"a": app}).scalar_one() or had:
+            audit.write(conn, p.member_id, "app.api_end", "oidc_app", app, before={"rights": had})

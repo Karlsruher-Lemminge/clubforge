@@ -31,6 +31,20 @@ Freigegebene Apps finden Mitglieder unter **Ich › Apps** und am Computer in de
 Handy aus meldet man sich dort beim ersten Mal noch einmal an, denn der Browser kennt die Sitzung der App nicht. Beim
 ersten Öffnen sieht jede Person, was hinausgeht, und erneut, wenn eine Angabe dazukommt.
 
+## Apps, die für Mitglieder handeln
+
+Manche Apps sollen mehr können als anmelden, etwa im Trainingsplan die eigenen Termine zeigen oder zusagen. Unter **Was sie im
+Namen der Person darf** legt ihr fest, was höchstens geht. Am Anfang ist nichts eingeschaltet.
+
+- Gebraucht wird auch das Modul „Zugriff für Programme“. Schaltet ihr es aus, ruht der Zugriff aller Apps. Die Freigaben dort
+  gelten für Keys und Assistenten, nicht für Apps: Bei Apps zählt, wer die App nutzen darf.
+- Jede Person stimmt bei der Anmeldung selbst zu und bekommt dazu eine Mail. Beenden kann sie den Zugriff unter Ich › Apps.
+- Die App kann nie mehr als die Person selbst und sieht nichts aus privaten Bereichen. „Mitglieder und Teilnehmende“ gibt ihr
+  Namen anderer: Schaltet das nur ein, wenn sie es braucht.
+- Nehmt ihr ein Recht weg, endet der Zugriff aller, die es erlaubt hatten, sofort. Schaltet ihr es später wieder ein, fragt
+  clubforge jede Person neu.
+- Wer was erlaubt oder beendet hat, steht im Protokoll.
+
 ## Wer den Zugang verliert
 
 | Ereignis | Folge |

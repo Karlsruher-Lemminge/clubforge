@@ -688,6 +688,9 @@
       "app_role_create": "App role created",
       "app_role_update": "App role renamed",
       "app_role_delete": "App role deleted",
+      "app_api_allow": "App allowed to act for the person",
+      "app_api_end": "App access ended",
+      "app_api_reuse": "App token used twice, access ended",
       "app_code_reuse": "App sign-in code used twice"
     },
     "field": {
@@ -738,6 +741,7 @@
       "require_pkce": "PKCE required",
       "claims": "Details for the app",
       "unconfirmed_email": "unconfirmed addresses too",
+      "api_rights": "may do in the person’s name",
       "enabled": "switched on",
       "key": "Key",
       "label": "Label"

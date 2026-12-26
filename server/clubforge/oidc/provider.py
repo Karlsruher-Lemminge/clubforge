@@ -16,7 +16,7 @@ import json
 import re
 import secrets
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, quote, unquote_plus, urlencode, urlsplit
@@ -39,13 +39,15 @@ from ..i18n import t as tr
 from ..ids import uuid7
 from ..integrations import token_hash
 from ..login_email import _client_ip, over_limit, page
-from . import BASE, CLAIMS, MODULE, SCOPE_OF, issuer
+from ..personal import RIGHT_LABEL
+from . import BASE, CLAIMS, MODULE, SCOPE_OF, api, issuer
 
 AUTHORIZE, CONFIRM = f"{BASE}/authorize", f"{BASE}/authorize/confirm"
 LOGOUT, LOGOUT_CONFIRM = f"{BASE}/logout", f"{BASE}/logout/confirm"
 ACCESS_PREFIX = "cfa_"
 CODE_TTL, ACCESS_TTL, ID_TOKEN_TTL_S = timedelta(seconds=60), timedelta(minutes=5), 600
 NOTICE_TTL_S, WAIT_TTL_S = 600, 900
+CONSENT_WAIT_S = 1.0  # so lange muss eine Zustimmung mindestens zu sehen sein
 MAX_QUERY = 2500  # wartet verschlüsselt in einem Cookie, und mehr als 4 KB nimmt kein Browser
 MAX_LOGOUT = 8000
 WAITING = "__Host-cf_oidc_wait"  # Anfrage, die auf die Anmeldung wartet, mit ihrem Beginn
@@ -69,15 +71,18 @@ def _on() -> bool:
 
 @router.get(f"{BASE}/.well-known/openid-configuration")
 def discovery() -> JSONResponse:
-    if not _on():
-        raise Problem(404, "not_found", "Dieser Verein ist kein Anmeldedienst für Apps")
+    with tx() as conn:
+        if not available(conn):
+            raise Problem(404, "not_found", "Dieser Verein ist kein Anmeldedienst für Apps")
+        acts = api.on(conn)  # Apps dürfen im Namen der Person handeln
     base = issuer()
     return JSONResponse({
         "issuer": base, "authorization_endpoint": f"{base}/authorize", "token_endpoint": f"{base}/token",
         "userinfo_endpoint": f"{base}/userinfo", "jwks_uri": f"{base}/jwks.json",
-        "end_session_endpoint": f"{base}/logout", "scopes_supported": list(SCOPES),
+        "end_session_endpoint": f"{base}/logout", "scopes_supported": [*SCOPES, *(api.SCOPES if acts else ())],
         "response_types_supported": ["code"], "response_modes_supported": ["query"],
-        "grant_types_supported": ["authorization_code"], "subject_types_supported": ["pairwise"],
+        "grant_types_supported": ["authorization_code", *(["refresh_token"] if acts else [])],
+        "subject_types_supported": ["pairwise"],
         "id_token_signing_alg_values_supported": ["RS256"], "code_challenge_methods_supported": ["S256"],
         "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post"],
         "claims_supported": ["iss", "sub", "aud", "exp", "iat", "auth_time", "nonce", "sid", "name", "email",
@@ -108,6 +113,7 @@ class Asked:
     nonce: str | None
     challenge: str | None
     scope: str
+    api: tuple[str, ...] = ()  # Rechte an der persönlichen API, um die es geht (`api.wanted`)
 
 
 class Back(Exception):
@@ -159,12 +165,13 @@ def _open(purpose: str, raw: str, ttl: int) -> dict | None:
         return None
 
 
-def _to_login(query: str, started: float | None, *, again: bool) -> Response:
+def _to_login(query: str, started: float | None, *, again: bool, consent: bool = False) -> Response:
     """Zur Anmeldung und danach zurück. Die Anfrage wartet im Cookie. `again`: Die App verlangt eine neue Anmeldung; das
-    steht auch in der Adresse, damit die Seite den Anbieter gleich darum bittet. Entscheiden tut `_signed_in`."""
+    steht auch in der Adresse, damit die Seite den Anbieter gleich darum bittet. Entscheiden tut `_signed_in`.
+    `consent`: clubforge selbst verlangt sie, weil die Person der App etwas erlauben soll (`auth.login_age`)."""
     path = urlencode({"next": AUTHORIZE, **({"neu": "1"} if again else {})}, quote_via=quote, safe="/")
     r = RedirectResponse(f"/anmelden?{path}", status_code=303, headers={"Cache-Control": "no-store"})
-    waiting = json.dumps({"q": query, "at": started or time.time(), "again": again})
+    waiting = json.dumps({"q": query, "at": started or time.time(), "again": again, "consent": consent})
     r.set_cookie(WAITING, _box("wait").encrypt(waiting.encode()).decode(), max_age=WAIT_TTL_S, httponly=True,
                  secure=True, samesite="lax", path="/")
     return r
@@ -222,7 +229,7 @@ def _check(a: dict[str, str], app: Any) -> tuple[Asked, Fresh, set[str]]:
     if not re.fullmatch(r"\d{1,9}", a.get("max_age", "0")):
         raise Back("invalid_request", "max_age must be a number")
     asked = Asked(a["client_id"], a["redirect_uri"], a.get("state", ""), a.get("nonce"), challenge,
-                  " ".join(s for s in SCOPES if s in wanted))
+                  " ".join(s for s in SCOPES if s in wanted), tuple(s for s in api.SCOPES if s in wanted))
     # clubforge kennt keine Auswahl zwischen Konten: Wer sie verlangt, bekommt die Anmeldung
     return asked, Fresh(bool(prompt & {"login", "select_account"}), int(a["max_age"]) if "max_age" in a else None), \
         prompt
@@ -271,7 +278,9 @@ def _continue(request: Request, app: Any, asked: Asked, want: Fresh, prompt: set
             return _to_login(query, started, again=True)
         limited = over_limit(conn, "oidc_authorize", str(p.member_id))
         allowed = access.may_use(conn, access.APP, p.member_id, app.id)
-        s = conn.execute(text("""SELECT subject, seen_claims, ask_again FROM oidc_subject
+        rights = api.wanted(conn, app.id, " ".join(asked.api))
+        recent = auth.fresh_login(conn, p.session_id)
+        s = conn.execute(text("""SELECT subject, seen_claims, ask_again, api_rights FROM oidc_subject
                                  WHERE app_id = :a AND member_id = :m"""),
                          {"a": app.id, "m": p.member_id}).one_or_none()
     if limited:
@@ -282,10 +291,19 @@ def _continue(request: Request, app: Any, asked: Asked, want: Fresh, prompt: set
         known = _hinted(hint)
         if known is None or known["aud"] != asked.client_id or s is None or known["sub"] != s.subject:
             raise Back("login_required")  # gemeint ist jemand anderes
-    if s is None or s.ask_again or not set(app.claims) <= set(s.seen_claims) or "consent" in prompt:
+    # Ohne PKCE nimmt niemand Rechte mit, auch wenn die Verwaltung es der App sonst erlässt
+    if rights and asked.challenge is None:
+        raise Back("invalid_request", "PKCE with S256 is required for api scopes")
+    asked = replace(asked, api=tuple(rights))
+    # An einer neuen Adresse zählt auch die alte Erlaubnis nicht
+    agreed = set() if s is None or s.ask_again or "consent" in prompt else set(s.api_rights)
+    ask = tuple(r for r in rights if r not in agreed)
+    if s is None or s.ask_again or not set(app.claims) <= set(s.seen_claims) or "consent" in prompt or ask:
         if silent:
             raise Back("consent_required")
-        return _notice(request, p, app, asked, first=s is None, moved=s is not None and s.ask_again)
+        if ask and not recent:
+            return _to_login(query, started, again=True, consent=True)
+        return _notice(request, p, app, asked, first=s is None, moved=s is not None and s.ask_again, ask=ask)
     return _issue(p, app.id, asked)
 
 
@@ -330,6 +348,8 @@ def pending(request: Request, p: auth.CurrentPrincipal) -> PendingOut:
         return PendingOut(fresh=True, provider_stale=False)  # den Fehler zeigt die Seite des Servers
     with tx() as conn:
         ok = _signed_in(conn, p.session_id, want, waiting["at"])
+        if ok and waiting.get("consent"):
+            ok = auth.fresh_login(conn, p.session_id)
         # eben erst hier angemeldet, und trotzdem nicht neu: Dann hat der Anbieter nicht neu gefragt
         at = conn.execute(text("SELECT created_at FROM session WHERE id = :s"), {"s": p.session_id}).scalar_one()
     return PendingOut(fresh=ok, provider_stale=not ok and at.timestamp() >= waiting["at"])
@@ -353,13 +373,24 @@ def _facts(conn: Connection, loc: str, app: Any) -> list[tuple[str, str]]:
             for c in CLAIMS if c in app.claims]
 
 
-def _notice(request: Request, p: auth.Principal, app: Any, asked: Asked, *, first: bool, moved: bool) -> Response:
+def _seen(p: auth.Principal, app: UUID) -> set[str]:
+    with tx(p.member_id) as conn:
+        return set(conn.execute(text("SELECT seen_claims FROM oidc_subject WHERE app_id = :a AND member_id = :m"),
+                                {"a": app, "m": p.member_id}).scalar() or [])
+
+
+def _notice(request: Request, p: auth.Principal, app: Any, asked: Asked, *, first: bool, moved: bool,
+            ask: tuple[str, ...] = (), at: float | None = None) -> Response:
+    """`ask`: Rechte an der API, die die Person noch erlauben muss; dafür hat die Seite einen eigenen Knopf. `at`: Sie
+    kommt noch einmal, weil es zu schnell ging."""
     loc = request_locale(request)
     with tx(p.member_id) as conn:
         facts = _facts(conn, loc, app)
+        cfg = club_config.load(conn)
         member = conn.execute(text("SELECT display_name FROM member WHERE id = :m"), {"m": p.member_id}).scalar_one()
     sealed = _box("notice").encrypt(json.dumps({"m": str(p.member_id), "s": str(p.session_id), "q": asdict(asked),
-                                                "claims": list(app.claims)}).encode()).decode()
+                                                "claims": list(app.claims), "ask": ask, "first": first, "moved": moved,
+                                                "at": at or time.time()}).encode()).decode()
     u = urlsplit(asked.redirect_uri)
     # Chrome prüft auch die Weiterleitung nach dem Absenden gegen form-action; eine IPv6-Adresse kennt die CSP nicht
     target = "http:" if u.hostname == "::1" else f"{u.scheme}://{u.netloc}"
@@ -369,11 +400,18 @@ def _notice(request: Request, p: auth.Principal, app: Any, asked: Asked, *, firs
     def word(key: str, **values: str) -> str:
         return tr(loc, f"oidc_page.notice.{key}", "", **values)
 
-    intro = "intro_moved" if moved else "intro_more" if not first else "intro" if facts else "intro_bare"
+    terms = {"events": club_config.term("event", cfg, locale=loc).other,
+             "groups": club_config.term("group", cfg, locale=loc).other}
+    more = set(app.claims) - _seen(p, app.id)
+    intro = "intro_moved" if moved else "intro_more" if more and not first else "intro_known" if not first \
+        else "intro" if facts else "intro_bare"
     r = page(request, "notice", template="oidc_page", csp=csp, action=CONFIRM, sealed=sealed,
              intro=word(intro, name=app.name), facts=facts,
              signed_in=word("signed_in", member=member), target=word("target", host=u.netloc), cancel=word("cancel"),
-             subject=word("subject" if facts else "subject_bare", name=app.name))
+             subject=word(f"subject{'' if facts else '_bare'}{'_api' if asked.api else ''}", name=app.name),
+             rights=[(getattr(RIGHT_LABEL[r], loc), tr(loc, f"oauth_page.consent.help_{r}", "", **terms)) for r in ask],
+             wants=word("wants", name=app.name), stop=word("stop", name=app.name), allow=word("allow"),
+             only=word("only"), hint=word("too_fast") if at else "")
     r.headers["Referrer-Policy"] = "same-origin"  # sonst nennt das Formular `Origin: null`
     return r
 
@@ -400,17 +438,38 @@ def _confirm(request: Request, body: str) -> Response:
     app = _app(asked.client_id)
     if asked.redirect_uri not in app.redirect_uris:  # inzwischen ausgetragen
         raise Refused("redirect", name=app.name)
-    if form.get("decision") != ["continue"]:
+    decision, ask = form.get("decision"), set(sealed["ask"])
+    if decision != ["continue"] and not (ask and decision == ["allow"]):
         return _go(asked.redirect_uri, error="access_denied", state=asked.state)
+    allowed = ask and decision == ["allow"]
+    if allowed and time.time() - sealed["at"] < CONSENT_WAIT_S:  # untergeschobener Doppelklick
+        return _notice(request, p, app, asked, first=sealed["first"], moved=sealed["moved"], ask=tuple(sealed["ask"]),
+                       at=sealed["at"])
+    # „Nur anmelden“ lässt weg, was noch fehlt; was die Person früher erlaubt hat, bleibt
+    asked = replace(asked, api=tuple(asked.api) if allowed else tuple(r for r in asked.api if r not in ask))
     with tx(p.member_id) as conn:
         if not access.may_use(conn, access.APP, p.member_id, app.id):
             raise Refused("not_granted", 403, name=app.name)
+        # wie beim Öffnen der Seite: Wer an ein offenes Gerät kommt, soll nichts erlauben können
+        if allowed and not auth.fresh_login(conn, p.session_id):
+            raise Refused("expired", 403)
         conn.execute(text("""INSERT INTO oidc_subject AS s (app_id, member_id, subject, seen_claims)
                              VALUES (:a, :m, :s, CAST(:c AS text[]))
                              ON CONFLICT (app_id, member_id) DO UPDATE SET seen_at = now(), ask_again = false,
                                seen_claims = ARRAY(SELECT unnest(s.seen_claims)
                                                    UNION SELECT unnest(excluded.seen_claims) ORDER BY 1)"""),
                      {"a": app.id, "m": p.member_id, "s": secrets.token_urlsafe(18), "c": sorted(sealed["claims"])})
+        if allowed or sealed["moved"]:
+            most = api.wanted(conn, app.id, " ".join(api.PREFIX + r for r in asked.api)) if allowed else []
+            kept = [] if sealed["moved"] else conn.execute(
+                text("SELECT api_rights FROM oidc_subject WHERE app_id = :a AND member_id = :m"),
+                {"a": app.id, "m": p.member_id}).scalar_one()
+            conn.execute(text("""UPDATE oidc_subject SET api_rights = :r, api_told = false
+                                 WHERE app_id = :a AND member_id = :m"""),
+                         {"r": sorted({*kept, *most}), "a": app.id, "m": p.member_id})
+            if allowed:
+                audit.write(conn, p.member_id, "app.api_allow", "oidc_app", app.id, note=app.name,
+                            after={"rights": most})
     return _issue(p, app.id, asked)
 
 
@@ -422,10 +481,11 @@ def _issue(p: auth.Principal, app: UUID, asked: Asked) -> Response:
         except Problem:  # eben abgemeldet, gesperrt oder ausgetreten
             raise Refused("expired", 403) from None
         conn.execute(text("""INSERT INTO oidc_code (id, code_hash, app_id, member_id, session_id, redirect_uri,
-                                                    challenge, nonce, scope, auth_time, expires_at)
-                             VALUES (:i, :h, :a, :m, :s, :r, :c, :n, :sc, :at, now() + :ttl)"""),
+                                                    challenge, nonce, scope, api_rights, auth_time, expires_at)
+                             VALUES (:i, :h, :a, :m, :s, :r, :c, :n, :sc, :api, :at, now() + :ttl)"""),
                      {"i": uuid7(), "h": token_hash(code), "a": app, "m": p.member_id, "s": p.session_id,
                       "r": asked.redirect_uri, "c": asked.challenge, "n": asked.nonce, "sc": asked.scope,
+                      "api": list(asked.api),
                       "at": _auth_time(conn, p.session_id), "ttl": CODE_TTL})
     return _go(asked.redirect_uri, code=code, state=asked.state)
 
@@ -507,7 +567,23 @@ def _client(header: str | None, f: dict[str, str]) -> App:
     return App(app, client_id)
 
 
+def _renew(app: App, f: dict[str, str]) -> dict:
+    with tx() as conn:
+        if not api.on(conn):  # ruht nur
+            raise TokenError("temporarily_unavailable", 503, known=True)
+        state, connection, answer = api.renew(conn, app.id, app.client_id, f.get("refresh_token", ""),
+                                              ACCESS_PREFIX + secrets.token_urlsafe(32))
+        # wirft und nimmt das Erneuern zurück: Das alte Token gilt weiter
+        if state == "ok" and over_limit(conn, "oauth_refresh", str(connection)):
+            raise TokenError("temporarily_unavailable", 429, known=True)
+    if state != "ok":
+        raise TokenError("invalid_grant", known=True)
+    return answer
+
+
 def _exchange(app: App, f: dict[str, str]) -> dict:
+    if f.get("grant_type") == "refresh_token":
+        return _renew(app, f)
     if f.get("grant_type") != "authorization_code":
         raise TokenError("unsupported_grant_type" if f.get("grant_type") else "invalid_request", known=True)
     # Eigene Transaktion: Verbraucht ist der Code auch dann, wenn danach etwas nicht stimmt
@@ -526,6 +602,7 @@ def _exchange(app: App, f: dict[str, str]) -> dict:
     with tx() as conn:
         made = conn.execute(text("SELECT * FROM cf_oidc_connect(:c, :l, :t, :ttl)"),
                             {"c": c.code_id, "l": login, "t": token_hash(raw), "ttl": ACCESS_TTL}).one_or_none()
+        acts = api.connect(conn, login, raw) if made is not None else None
     if made is None:
         raise TokenError("invalid_grant", known=True)
     now = int(time.time())
@@ -536,7 +613,8 @@ def _exchange(app: App, f: dict[str, str]) -> dict:
               **({"nonce": made.nonce} if made.nonce is not None else {})}
     key = keys.oidc_signing_key()
     return {"access_token": raw, "token_type": "Bearer", "expires_in": int(ACCESS_TTL.total_seconds()),
-            "scope": made.scope, "id_token": jwt.encode(claims, key.key, algorithm="RS256", headers={"kid": key.kid})}
+            **(acts or {}), "scope": " ".join(filter(None, (made.scope, acts and acts["scope"]))),
+            "id_token": jwt.encode(claims, key.key, algorithm="RS256", headers={"kid": key.kid})}
 
 
 def released(claims: dict, scope: str) -> dict:

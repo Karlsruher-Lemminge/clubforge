@@ -43,5 +43,5 @@
   "plugin_token_expiring": "Plugin access is about to expire (club admins)",
   "personal_key_created": "New key for access by programs",
   "identity_changed": "Sign-in method linked or removed",
-  "assistant_connected": "New assistant with access"
+  "assistant_connected": "New assistant or app with access"
 }

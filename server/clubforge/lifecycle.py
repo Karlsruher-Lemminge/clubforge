@@ -668,7 +668,7 @@ def build_export(conn: Connection, member_id: UUID) -> dict[str, object]:
     # Apps des Vereins, an denen sie sich über clubforge anmeldet; was die App selbst speichert, weiß nur die App
     files["apps.json"] = {
         "bekannt": _rows(conn, """SELECT a.name AS app, s.subject AS kennung, s.seen_claims AS angaben,
-                                         s.seen_at AS stand
+                                         s.api_rights AS darf, s.seen_at AS stand
                                   FROM oidc_subject s JOIN oidc_app a ON a.id = s.app_id
                                   WHERE s.member_id = :member_id ORDER BY 1""", **m),
         "anmeldungen": _rows(conn, """SELECT a.name AS app, l.roles AS rollen, l.created_at, l.ended_at,

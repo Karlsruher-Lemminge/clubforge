@@ -25,7 +25,7 @@ from clubforge.ids import uuid7
 from clubforge.integrations import current_integration, token_hash
 from clubforge.personal import RIGHTS, keys
 from clubforge.personal.oauth import current_assistant
-from clubforge.personal.principal import current_personal
+from clubforge.personal.principal import current_caller, current_personal
 from clubforge.plugins.session import current_plugin_user
 
 from . import test_content
@@ -457,7 +457,8 @@ def test_a_key_works_on_no_other_route(client):
     assert login(key).rights == set(RIGHTS)  # sonst sagte die Ablehnung nichts
     for path, route in _routes(main.app.routes):
         calls, mcp = _calls(route.dependant), path == "/mcp" and "POST" in route.methods
-        assert (current_personal in calls, current_assistant in calls) == (path.startswith(PERSONAL + "/"), mcp), path
+        assert (current_caller in calls, current_assistant in calls) == (path.startswith(PERSONAL + "/"), mcp), path
+        assert current_personal not in calls, path  # nur über die beiden davor
     refused_elsewhere(client, key, but=lambda p: p.startswith(PERSONAL + "/") or p == "/mcp")
 
 

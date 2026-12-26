@@ -20,7 +20,15 @@
     "no_email": "none: you have not yet confirmed an address that belongs only to you",
     "no_roles": "none",
     "no_groups": "none",
-    "no_external_id": "none on file"
+    "no_external_id": "none on file",
+    "intro_known": "You are signing in to “{name}”.",
+    "subject_api": "It also gets a random ID that only “{name}” knows.",
+    "subject_bare_api": "For the sign-in, the app only receives a random identifier that only “{name}” knows.",
+    "wants": "“{name}” would like to act in your name",
+    "stop": "Your own permissions apply, and private content stays out. Access ends when you sign out, after 30 days at the latest. You can end it at any time under Me › Apps.",
+    "allow": "Allow and sign in",
+    "only": "Just sign in",
+    "too_fast": "That was very quick. Take a moment to read what you are allowing, then confirm again."
   },
   "logout": {
     "title": "Signed out",
