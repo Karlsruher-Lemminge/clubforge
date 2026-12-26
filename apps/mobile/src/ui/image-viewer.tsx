@@ -7,6 +7,7 @@
 import { dateLocale, fmtDayLong, fmtTime } from '@clubforge/core';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, Image, Modal, PanResponder, Platform, Pressable, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFileUrl, useGetFileUrl } from '../attachment-context';
 import type { AttachmentRow } from '../attachments';
@@ -163,13 +164,14 @@ export function ImageViewer({ att: first, list, onClose }: { att: AttachmentRow;
     return () => window.removeEventListener('keydown', onKey);
   }, [step, reporting, video]);
 
+  const insets = useSafeAreaInsets();
   const dl = dateLocale(locale);
   let detail: string | null = null;
   if (from) detail = `${fmtDayLong(from.at, dl, 'other')}, ${fmtTime(from.at, dl)}`;
   else if (index >= 0 && images.length > 1) detail = tr('attachments.viewer.count', { n: index + 1, count: images.length });
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} visible>
-      <View testID={video ? 'video-viewer' : 'image-viewer'} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12, gap: 6 }}>
+      <View testID={video ? 'video-viewer' : 'image-viewer'} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', padding: 12, paddingTop: 12 + insets.top, paddingBottom: 12 + insets.bottom, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {/* Beim Blättern sagt der Screenreader das neue Bild an */}
           <View testID="image-viewer-title" accessibilityLiveRegion="polite" style={{ flex: 1 }}>
