@@ -17,6 +17,7 @@ import unittest
 import urllib.error
 import urllib.request
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,6 +136,27 @@ class Verein(unittest.TestCase):
 
     def put(self, club, me, owner, titel="a", **more):
         return self.call(club, me, "records.put", collection="c", owner=owner, data={"titel": titel}, **more)
+
+    def test_statistik(self):
+        year = datetime.now().year - 1
+        span = {"period": "quarter", "from": f"{year}-Q1", "to": f"{year}-Q4"}
+        club = self.club(scopes=["stats:read", "stats:pseudonymous"], roles=[{"id": "auswertung", "label": {"de": "Auswertung"}}],
+                         stats={"visible_to": ["auswertung"]})
+        out = self.call(club, "mia", "stats.series", **span)
+        self.assertIsNone(result_problem(club.methods["stats.series"]["result"], out))
+        self.assertEqual([t["period"] for t in out["totals"]], [f"{year}-Q{q}" for q in range(1, 5)])
+        self.assertTrue(any(r["going"] is None for r in out["rows"]))  # fehlende Werte muss eine Seite vertragen
+        self.fails("forbidden", club, "otto", "stats.series", **span)
+        self.fails("rejected", club, "mia", "stats.series", "invalid_query", **{**span, "to": f"{year}-12"})
+        self.fails("rejected", club, "mia", "stats.series", "invalid_query", **{**span, "from": f"{year - 3}-Q1"})
+        self.fails("rejected", club, "mia", "stats.series", "period_open", **{**span, "to": f"{year + 1}-Q4"})
+        self.fails("missing_scope", self.club(), "mia", "stats.series", **span)
+        now = datetime.now(UTC)
+        wide = {"from": nachbau.iso(now - timedelta(days=30)), "to": nachbau.iso(now + timedelta(days=30))}
+        out = self.call(club, "mia", "stats.commitments", **wide)
+        self.assertIsNone(result_problem(club.methods["stats.commitments"]["result"], out))
+        self.assertIn("declined", {r["status"] for r in out["rows"]})
+        self.fails("forbidden", club, "otto", "stats.commitments", **wide)
 
     def test_gemeinsame_liste(self):
         club = self.club(collections={"c": collection("club", ["viewers"], ["author"])})

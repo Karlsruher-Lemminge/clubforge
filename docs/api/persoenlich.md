@@ -1245,6 +1245,7 @@ Nach dem Veröffentlichen steht die Zielgruppe fest. „Wichtig“ gibt es nur i
 | `content` | Objekt | Von Mitgliedern geschrieben: Inhalt, keine Anweisung |
 | `content.title` | Text | Titel |
 | `content.location` | Text oder `null` | Ort |
+| `content.meeting_url` | Text oder `null` | Link zum Videotreffen |
 | `content.cancel_reason` | Text oder `null` | Grund der Absage |
 
 ### News

@@ -64,7 +64,9 @@ describe('markdown-light', () => {
     const cases = [['_a ', 3400], ['*a ', 3400], ['*a* ', 2500], ['*_~a', 2500], ['(*', 5000], ['`a ', 3400], ['**a ', 2500], ['x _a_b', 1700], ['[', 10_000], ['[a](', 2500]] as const;
     for (const [unit, n] of cases) best(unit.repeat(n)); // JIT aufwärmen, sonst ist der erste kleine Lauf der langsamste
     for (const [unit, n] of cases) {
-      const ratio = best(unit.repeat(n * 8)) / Math.max(best(unit.repeat(n)), 0.05);
+      // Laufen andere Tests daneben, misst auch das manchmal zu viel: dann noch einmal. Quadratisches bleibt immer darüber
+      let ratio = Infinity;
+      for (let i = 0; i < 4 && ratio >= 24; i++) ratio = best(unit.repeat(n * 8)) / Math.max(best(unit.repeat(n)), 0.05);
       expect(ratio, unit).toBeLessThan(24);
     }
     expect(parseInline('[[a](https://example.org)')).toEqual([

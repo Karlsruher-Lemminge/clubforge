@@ -811,6 +811,82 @@ class Club:
         return {"occurrences": page,
                 "next_cursor": f"{page[-1]['start_at']}|{page[-1]['id']}" if len(rows) > EVENTS_PAGE else None}
 
+    def stats_role(self, me: str) -> None:
+        if not self.plugin_roles(me) & set(self.m.get("stats", {}).get("visible_to", [])):
+            raise Fail("forbidden", hint="Diese Statistik sehen nur die Rollen unter stats.visible_to")
+
+    def stats_series(self, me: str, p: dict) -> dict:
+        """Erfundene, aber je Serie und Zeitraum feste Zahlen; nur Form, Rechte und Zeitraum sind wie bei clubforge"""
+        self.stats_role(me)
+        months = {"month": 1, "quarter": 3, "year": 12}[p["period"]]
+        forms = {"month": r"(\d{4})-(0[1-9]|1[0-2])", "quarter": r"(\d{4})-Q([1-4])", "year": r"(\d{4})()"}
+
+        def index(value: str) -> int:
+            if not (m := re.fullmatch(forms[p["period"]], value)):
+                raise rejected("invalid_query", "from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026")
+            return int(m[1]) * 12 + (int(m[2] or 1) - 1) * months
+
+        a, b = index(p["from"]), index(p["to"]) + months
+        if not a < b <= a + 36:
+            raise rejected("invalid_query", "Der Zeitraum darf höchstens 36 Monate lang sein")
+        today = datetime.now().astimezone().date()
+        if b > today.year * 12 + today.month - 1:
+            raise rejected("period_open", "Statistik gibt es nur für abgeschlossene Zeiträume")
+        if p.get("rudel_id") not in (None, *GROUPS):
+            raise rejected("invalid_query", "Diese Gruppe gibt es nicht")
+        series = {e["event_id"]: e for e in self.events if p.get("rudel_id") in (None, *e["rudel_ids"])}
+        rows, totals = [], []
+        for first in range(a, b, months):
+            y, m = divmod(first, 12)
+            name = {"month": f"{y}-{m + 1:02}", "quarter": f"{y}-Q{m // 3 + 1}", "year": str(y)}[p["period"]]
+            here = []
+            for n, e in enumerate(sorted(series.values(), key=lambda x: (x["title"], x["event_id"]))):
+                k = (first + 5 * n) % 7
+                few = n % 4 == 3  # unter fünf Personen: Die Werte fehlen, damit muss eine Seite umgehen
+                held = 4 * months
+                here.append({"event_id": e["event_id"], "title": e["title"][:200], "rudel_ids": e["rudel_ids"],
+                             "period": name, "occurrences": held, "cancelled": k % 2,
+                             "going": None if few else held * (6 + k), "people": None if few else 10 + k // 3 * 5,
+                             "declined_late": None if few or k < 3 else 5 + k,
+                             "attended": None,
+                             "occupancy": 60 + k // 2 * 10 if e["capacity"] and not few else None,
+                             "decline_rate": None if few else 10 + k // 3 * 10, "attendance_rate": None,
+                             "lead_going": None if few else 3 + k, "lead_declined": None if few else 1})
+            shown = [r for r in here if r["going"] is not None]
+            rows += here
+            if here:
+                late = [r["declined_late"] for r in shown if r["declined_late"] is not None]
+                totals.append({"period": name, "occurrences": sum(r["occurrences"] for r in here),
+                               "cancelled": sum(r["cancelled"] for r in here),
+                               "going": sum(r["going"] for r in shown) or None, "people": 25 if shown else None,
+                               "declined_late": sum(late) if late else None, "attended": None,
+                               "occupancy": 70 if any(r["occupancy"] for r in shown) else None,
+                               "decline_rate": 20 if shown else None, "attendance_rate": None,
+                               "lead_going": 5 if shown else None, "lead_declined": 1 if shown else None,
+                               "omitted": sum(r["occurrences"] for r in here if r["going"] is None)})
+        return {"members": 64, "attendance": False, "rows": rows, "totals": totals}
+
+    def stats_commitments(self, me: str, p: dict) -> dict:
+        self.stats_role(me)
+        start, end = (datetime.fromisoformat(re.sub("Z$", "+00:00", p[k])) for k in ("from", "to"))
+        if not timedelta(0) < end - start <= timedelta(days=400):
+            raise rejected("invalid_query", "Zeitraum zwischen 0 und 400 Tagen")
+        if "cursor" in p:
+            raise rejected("invalid_query", "Diese Fortsetzung gibt es nicht")
+        rows = []
+        for e in self.events:
+            begin = datetime.fromisoformat(e["start_at"].replace("Z", "+00:00"))
+            if not start <= begin < end:
+                continue
+            for i in range(min(e["going"], 50)):
+                first = {"person": fixed(f"statistik/{i}"), "occurrence_id": e["id"], "event_id": e["event_id"],
+                         "status": "going", "previous": None, "at": iso(begin - timedelta(days=5 + i % 3, hours=i))}
+                rows.append(first)
+                if i % 5 == 4:  # sagt am Vortag wieder ab
+                    rows.append({**first, "status": "declined", "previous": "going",
+                                 "at": iso(begin - timedelta(hours=20))})
+        return {"rows": sorted(rows, key=lambda r: (r["at"], r["person"]))[:2000], "next_cursor": None, "restricted": 0}
+
     def notify_send(self, me: str, p: dict) -> dict:
         """Verschickt nichts; im Protokoll steht, wer was bekäme. Schreibsperre und die Grenze je Tag kennt der
         Nachbau nicht"""
