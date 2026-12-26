@@ -236,6 +236,10 @@ def check(base: str, proxy: bool) -> int:
     expect("/anzeige", (status, seen(h)), (200, {"path": "/anzeige/abc", "cookie": None}))
     expect("CSP /anzeige", "form-action 'none'" in dict(h)["Content-Security-Policy"], True)
 
+    # Safari synchronisiert über WebSocket und lässt ihn nur zu, wenn die CSP `wss://` nennt; `https://` genügt dort nicht
+    connect = next(d for d in dict(ask(base, "/")[1])["Content-Security-Policy"].split("; ") if d.startswith("connect-src")).split()
+    expect("CSP connect-src", [any(c.startswith(f"{s}://") and "sync.example.org" in c for c in connect) for s in ("https", "wss")], [True, True])
+
     # MCP: jede Methode erreicht die API, ohne Cookie; benachbarte Pfade bleiben bei der App
     for method in ("POST", "GET", "DELETE"):
         status, h = ask(base, "/mcp", method, {"Cookie": "cf_session=geheim", "Authorization": "Bearer cfk_x"}, b"{}")

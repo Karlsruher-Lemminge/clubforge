@@ -577,10 +577,8 @@ services:
       APP_PORT: ${APP_PORT}
       SYNC_PORT: ${SYNC_PORT}
       LOGIN_PORT: ${LOGIN_PORT}
-      # Sync-Dienst für connect-src der Web-App (Testmodus-Caddyfile); WebSocket-Variante nur für den Standardfall,
-      # sonst deckt https:// sie ab (CSP 3)
+      # Sync-Dienst für connect-src der Web-App (Testmodus-Caddyfile, leitet daraus auch die WebSocket-Adresse ab)
       CSP_SYNC: ${SYNC_ORIGIN:-https://${PUBLIC_HOST}:${SYNC_PORT}}
-      CSP_SYNC_WS: wss://${PUBLIC_HOST}:${SYNC_PORT}
       # Wer die Zitadel-Verwaltung erreichen darf (CIDR-Liste); Testmodus: alle, compose.public.yaml setzt denselben Standard
       CONSOLE_ALLOW: ${CONSOLE_ALLOW:-0.0.0.0/0 ::/0}
       # Eigener Reverse-Proxy vor Caddy (CIDR, durch Leerzeichen getrennt); Standard: keiner

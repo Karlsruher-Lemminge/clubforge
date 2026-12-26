@@ -37,10 +37,15 @@ import /etc/caddy/dienste.caddy
 	}
 }
 
-# Content-Security-Policy der Web-App, Begründung siehe Caddyfile.public. CSP_SYNC und CSP_SYNC_WS setzt compose.yaml
-# aus SYNC_ORIGIN (Standard: https://PUBLIC_HOST:SYNC_PORT).
+# Content-Security-Policy der Web-App, Begründung siehe Caddyfile.public. CSP_SYNC setzt compose.yaml
+# aus SYNC_ORIGIN (Standard: https://PUBLIC_HOST:SYNC_PORT). Dieselbe Adresse mit wss://: Safari lässt WebSocket bei
+# `https://` nicht zu und synchronisiert darüber.
 (csp_app) {
-	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' {$CSP_SYNC} {$CSP_SYNC_WS} blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob: data: https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	map "{$CSP_SYNC}" {csp_sync_ws} {
+		~^https://(.*)$ "wss://${1}"
+		default ""
+	}
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' {$CSP_SYNC} {csp_sync_ws} blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob: data: https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 }
 
 # App (Expo-Web-Export) und API
