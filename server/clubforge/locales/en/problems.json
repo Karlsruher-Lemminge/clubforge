@@ -581,5 +581,9 @@
   "Diese Rolle gibt es in der App schon": "This app already has that role",
   "Adressen beginnen mit https://, haben einen Pfad (mindestens „/“) und weder * noch #": "Addresses start with https://, have a path (at least “/”) and contain neither * nor #",
   "Die Startadresse fehlt": "The start address is missing",
-  "Die Abmeldeadresse muss im Internet über https auf Port 443 erreichbar sein": "The sign-out address must be reachable on the internet via https on port 443"
+  "Die Abmeldeadresse muss im Internet über https auf Port 443 erreichbar sein": "The sign-out address must be reachable on the internet via https on port 443",
+  "Der Webhook ist abgeschaltet. Schalte ihn zuerst wieder ein": "The webhook is turned off. Turn it on again first",
+  "Die vorige Probemeldung ist noch unterwegs": "The previous test message is still on its way",
+  "Zustellung nicht gefunden": "Delivery not found",
+  "Diese Zustellung läuft noch": "This delivery is still in progress"
 }

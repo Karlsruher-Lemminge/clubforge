@@ -581,6 +581,54 @@ def go(receiver, *ids: UUID, now: datetime = LATER) -> int:
     return webhooks.deliver_due(now, only=list(ids), extra_hosts=frozenset({f"127.0.0.1:{receiver.port}"}))
 
 
+def test_webhook_test_and_retry(client, owner, receiver):
+    aid, sid, _ = subscription(owner, client, receiver, 200, ["CommitmentChanged"], ["events:read"])
+
+    def hold(did: UUID) -> None:
+        """Dem Worker des Stacks wegnehmen; kam er zuvor, scheiterte er am Ziel im Testnetz"""
+        with owner.begin() as c:
+            c.execute(text("""UPDATE webhook_delivery SET not_before = now() + interval '1 hour', status = 'pending',
+                                reason = NULL, attempts = 0 WHERE id = :d"""), {"d": did})
+
+    with owner.begin() as c:
+        c.execute(text("UPDATE webhook_subscription SET disabled_at = now() WHERE id = :s"), {"s": sid})
+    assert admin(client, "POST", f"/webhooks/{sid}/test").json()["code"] == "webhook_disabled"
+    with owner.begin() as c:
+        c.execute(text("UPDATE webhook_subscription SET disabled_at = NULL WHERE id = :s"), {"s": sid})
+        occ = c.execute(text("""SELECT o.id FROM occurrence o JOIN event e ON e.id = o.event_id
+                                WHERE e.visibility = 'club' AND e.deleted_at IS NULL LIMIT 1""")).scalar_one()
+    assert admin(client, "POST", f"/webhooks/{sid}/test", MIA).status_code == 403
+    ev = stored_event(owner, "CommitmentChanged", occ, {"member_id": str(MIA), "status": "going", "guests": 0})
+    enqueue(owner, ev)
+    d = deliveries(owner, sid)[0]
+    again = f"/deliveries/{d.id}/retry"
+    assert admin(client, "POST", again).json()["code"] == "delivery_pending"
+    go(receiver, d.id)
+    assert deliveries(owner, sid)[0].status == "sent"
+    assert admin(client, "POST", again, MIA).status_code == 403
+    assert admin(client, "POST", again).status_code == 202
+    hold(d.id)
+    go(receiver, d.id)
+    row = deliveries(owner, sid)[0]
+    assert (row.id, row.status, row.attempts, row.again) == (d.id, "sent", 1, True)
+    with owner.begin() as c:  # inzwischen darf das Konto den Termin nicht mehr sehen: das Ereignis ist weg
+        c.execute(text("DELETE FROM domain_event WHERE id = :e"), {"e": ev.id})
+    assert admin(client, "POST", again).status_code == 202
+    hold(d.id)
+    go(receiver, d.id)
+    row = deliveries(owner, sid)[0]
+    assert (row.status, row.reason) == ("cancelled", "no_longer_allowed")
+    assert admin(client, "POST", f"/deliveries/{uuid7()}/retry").status_code == 404
+    # Die Probe trägt keine Daten und braucht kein Recht
+    with owner.begin() as c:
+        c.execute(text("UPDATE service_account SET scopes = '{}' WHERE id = :a"), {"a": aid})
+    did = UUID(admin(client, "POST", f"/webhooks/{sid}/test").json()["delivery_id"])
+    hold(did)
+    go(receiver, did)
+    probe = next(x for x in deliveries(owner, sid) if x.id == did)
+    assert probe.status == "sent" and probe.payload["type"] == "WebhookTest" and probe.payload["data"] == {}
+
+
 def test_catalog_filters_and_signs(client, owner, receiver):
     aid, sid, secret = subscription(owner, client, receiver, 200, ["CommitmentChanged", "EventDeleted"],
                                     ["events:read"])

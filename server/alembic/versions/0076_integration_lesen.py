@@ -8,6 +8,8 @@
   Person; ging sie auch an private Gruppen, steht nur das übrige Ziel da.
 - `cf_integration_attendance`: wer beim Termin war, nur für Plugins und nur Personen, die genau dem zugestimmt haben
   (`attendance:read`). Wer in Frage kommt, sagt `cf_integration_agreed`, dieselbe Regel wie für die Zusagen (0066).
+- `webhook_delivery.again`: Ein Admin hat die Zustellung erneut angestoßen. Dann baut der Worker die Nutzdaten neu, denn
+  seit damals kann das Konto den Termin verloren haben.
 
 Revision ID: 0076
 """
@@ -101,6 +103,7 @@ API = ["cf_integration_attendance(timestamptz, timestamptz)", "cf_integration_oc
 
 
 def upgrade() -> None:
+    op.execute("ALTER TABLE webhook_delivery ADD COLUMN again boolean NOT NULL DEFAULT false")
     op.execute(FUNCTIONS)
     op.execute(AGREED)
     op.execute(commitments("SELECT cf_integration_agreed('commitments:read') AS id"))
@@ -113,3 +116,4 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute(commitments(OLD_WHO.format(scope="'commitments:read'")))
     op.execute("DROP FUNCTION " + ", ".join([*API, INTERNAL]))
+    op.execute("ALTER TABLE webhook_delivery DROP COLUMN again")

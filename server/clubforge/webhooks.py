@@ -53,6 +53,7 @@ LEASE = timedelta(minutes=5)
 BACKOFF = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=30), timedelta(hours=2), timedelta(hours=6),
            timedelta(hours=12))
 MAX_ATTEMPTS = 7
+TEST = "WebhookTest"  # von Hand ausgelöst, ohne Ereignis und ohne Recht; steht deshalb nicht im Katalog
 # Ohne diese beiden bliebe beim Dienst stehen, was er löschen muss: rund sieben Tage lang versuchen (danach täglich)
 DELETIONS = ("MemberAnonymized", "ConsentRevoked")
 LONG_BACKOFF = (*BACKOFF, *[timedelta(days=1)] * 6)
@@ -421,18 +422,20 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
     always = sub is not None and sub.plugin_id is not None and d.event_type in ALWAYS_SENT
     if sub is None or (not always and (sub.disabled_at is not None or sub.account_disabled is not None)):
         return _finish(d, "cancelled", now, reason="disabled")
-    if not always and d.event_type not in sub.event_types:
+    test = d.event_type == TEST
+    if not always and not test and d.event_type not in sub.event_types:
         return _finish(d, "cancelled", now, reason="unsubscribed")
     entry = CATALOG.get(d.event_type)
     if entry is None and sub.plugin_id is not None:
         entry = PLUGIN_CATALOG.get(d.event_type)
-    if entry is None or (entry.scope is not None and entry.scope not in sub.scopes):
+    if not test and (entry is None or (entry.scope is not None and entry.scope not in sub.scopes)):
         return _finish(d, "cancelled", now, reason="missing_scope")
     reason = url_problem(sub.url, extra)
     if reason:
         return _finish(d, "failed", now, reason="url_blocked", error=reason)
     payload = d.payload
-    if sub.plugin_id is not None and "person" in payload["data"] and d.event_type not in FAREWELLS:
+    if entry is not None and (d.again or (sub.plugin_id is not None and "person" in payload["data"]
+                                          and d.event_type not in FAREWELLS)):
         payload = _rebuild(d, entry, Account(sub.account_id, list(sub.scopes), sub.rudel_id, sub.plugin_id))
         if payload is None:
             return _finish(d, "cancelled", now, reason="no_longer_allowed")

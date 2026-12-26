@@ -1303,6 +1303,53 @@ def delete_webhook(sid: UUID, p: CurrentPrincipal) -> dict:
     return {"id": str(sid), "deleted": True}
 
 
+@router.post("/webhooks/{sid}/test", status_code=202)
+def test_webhook(sid: UUID, p: CurrentPrincipal) -> dict:
+    """Probemeldung `WebhookTest` ohne Inhalt; das Ergebnis steht im Zustell-Log."""
+    with admin_tx(p) as conn:
+        s = conn.execute(text("SELECT account_id, disabled_at FROM webhook_subscription WHERE id = :s FOR UPDATE"),
+                         {"s": sid}).one_or_none()
+        if s is None:
+            raise Problem(404, "not_found", "Webhook nicht gefunden")
+        if s.disabled_at is not None:
+            raise Problem(409, "webhook_disabled", "Der Webhook ist abgeschaltet. Schalte ihn zuerst wieder ein")
+        if conn.execute(text("""SELECT 1 FROM webhook_delivery WHERE subscription_id = :s AND event_type = :t
+                                AND status = 'pending'"""), {"s": sid, "t": webhooks.TEST}).first():
+            raise Problem(409, "test_pending", "Die vorige Probemeldung ist noch unterwegs")
+        did, eid = uuid7(), uuid7()
+        conn.execute(text("""INSERT INTO webhook_delivery
+                               (id, subscription_id, account_id, event_id, event_type, payload)
+                             VALUES (:i, :s, :a, :e, :t, CAST(:p AS jsonb))"""),
+                     {"i": did, "s": sid, "a": s.account_id, "e": eid, "t": webhooks.TEST,
+                      "p": webhooks.dumps({"id": str(eid), "type": webhooks.TEST, "data": {},
+                                           "occurred_at": datetime.now(UTC).isoformat(timespec="milliseconds")})})
+        audit.write(conn, p.member_id, "integration.webhook.test", "service_account", s.account_id,
+                    after={"webhook_id": sid})
+    return {"delivery_id": str(did)}
+
+
+@router.post("/deliveries/{did}/retry", status_code=202)
+def retry_delivery(did: UUID, p: CurrentPrincipal) -> dict:
+    """Eine erledigte Zustellung noch einmal, mit derselben ID. Was das Konto heute nicht mehr sehen darf, geht nicht
+    hinaus (`webhooks._rebuild`)."""
+    with admin_tx(p) as conn:
+        d = conn.execute(text("""SELECT d.account_id, d.status, d.event_type, s.disabled_at FROM webhook_delivery d
+                                 JOIN webhook_subscription s ON s.id = d.subscription_id
+                                 WHERE d.id = :d FOR UPDATE OF d"""), {"d": did}).one_or_none()
+        if d is None:
+            raise Problem(404, "not_found", "Zustellung nicht gefunden")
+        if d.disabled_at is not None:
+            raise Problem(409, "webhook_disabled", "Der Webhook ist abgeschaltet. Schalte ihn zuerst wieder ein")
+        if d.status == "pending":
+            raise Problem(409, "delivery_pending", "Diese Zustellung läuft noch")
+        conn.execute(text("""UPDATE webhook_delivery SET status = 'pending', reason = NULL, attempts = 0, again = true,
+                               not_before = now(), last_status = NULL, last_error = NULL, sent_at = NULL,
+                               updated_at = now() WHERE id = :d"""), {"d": did})
+        audit.write(conn, p.member_id, "integration.webhook.retry", "service_account", d.account_id,
+                    after={"delivery_id": did, "event_type": d.event_type})
+    return {"delivery_id": str(did)}
+
+
 @router.get("/deliveries")
 def deliveries(p: CurrentPrincipal, account_id: UUID | None = None,
                limit: int = Query(default=100, ge=1, le=500)) -> dict:

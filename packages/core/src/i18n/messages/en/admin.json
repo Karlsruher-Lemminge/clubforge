@@ -637,6 +637,8 @@
       "integration_token_revoke": "Token revoked",
       "integration_webhook_create": "Webhook created",
       "integration_webhook_update": "Webhook changed",
+      "integration_webhook_test": "Webhook tested",
+      "integration_webhook_retry": "Delivery sent again",
       "integration_webhook_delete": "Webhook deleted",
       "integration_ext_put": "Extension data written",
       "integration_ext_delete": "Extension data deleted",
@@ -992,6 +994,8 @@
     "intro": "External tools use a token to call the integration API and receive events by webhook. What a service account may do is set by its permissions; limited to {scope}, it only reads and writes there. Docs: /api/v1/integration/docs",
     "none": "No service account yet.",
     "log": "Delivery log",
+    "test": "Send test",
+    "again": "Send again",
     "noDelivery": "No webhook delivery yet.",
     "attempts": {
       "one": "{count} attempt",

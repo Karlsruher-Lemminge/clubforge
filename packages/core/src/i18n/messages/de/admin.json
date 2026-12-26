@@ -637,6 +637,8 @@
       "integration_token_revoke": "Token widerrufen",
       "integration_webhook_create": "Webhook angelegt",
       "integration_webhook_update": "Webhook geändert",
+      "integration_webhook_test": "Webhook erprobt",
+      "integration_webhook_retry": "Zustellung erneut angestoßen",
       "integration_webhook_delete": "Webhook gelöscht",
       "integration_ext_put": "Erweiterungsdaten geschrieben",
       "integration_ext_delete": "Erweiterungsdaten gelöscht",
@@ -992,6 +994,8 @@
     "intro": "Externe Werkzeuge greifen mit einem Token über die Integrations-API zu und bekommen Ereignisse per Webhook. Was ein Dienstkonto darf, legen seine Rechte fest; auf {scope} beschränkt, sieht und schreibt es nur dort. Doku: /api/v1/integration/docs",
     "none": "Noch kein Dienstkonto.",
     "log": "Zustell-Log",
+    "test": "Probe senden",
+    "again": "Erneut senden",
     "noDelivery": "Noch keine Webhook-Zustellung.",
     "attempts": {
       "one": "{count} Versuch",

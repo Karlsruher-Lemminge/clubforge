@@ -131,20 +131,21 @@ function DeliveryMark({ status }: { status: Delivery['status'] }) {
 }
 
 /** Zustell-Log als Tabelle; am Handy waagerecht scrollbar (Entwurf „Startblock“). */
-function DeliveryLog({ log }: { log: Delivery[] }) {
+function DeliveryLog({ log, busy, onAgain }: { log: Delivery[]; busy: boolean; onAgain: (id: string) => void }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const head = { fontSize: FS.sm, color: t.muted };
   return (
     <View style={[styles.table, { borderColor: t.divider }]}>
       <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ minWidth: '100%' }}>
-        <View style={{ minWidth: 680, flexGrow: 1 }}>
+        <View style={{ minWidth: 840, flexGrow: 1 }}>
           <View style={styles.tr}>
             <Text style={[head, styles.colMain]}>{tr('admin.integrations.colEvent')}</Text>
             <Text style={[head, styles.colWhen]}>{tr('admin.integrations.colTime')}</Text>
             <Text style={[head, styles.colNum]}>{tr('admin.integrations.colAttempts')}</Text>
             <Text style={[head, styles.colAnswer]}>{tr('admin.integrations.colAnswer')}</Text>
             <Text style={[head, styles.colState]}>{tr('admin.integrations.colStatus')}</Text>
+            <View style={styles.colAgain} />
           </View>
           {log.map((d) => {
             const answer = [d.last_status ? `HTTP ${d.last_status}` : null, d.last_error, d.reason].filter(Boolean).join(' · ') || '–';
@@ -164,6 +165,9 @@ function DeliveryLog({ log }: { log: Delivery[] }) {
                 <Text style={[styles.colAnswer, { fontSize: FS.sm + 1, color: t.muted }]}>{answer}</Text>
                 <View style={styles.colState}>
                   <DeliveryMark status={d.status} />
+                </View>
+                <View style={styles.colAgain}>
+                  {d.status === 'pending' ? null : <Button testID={`delivery-again-${d.id}`} kind="secondary" label={tr('admin.integrations.again')} disabled={busy} onPress={() => onAgain(d.id)} />}
                 </View>
               </View>
             );
@@ -278,7 +282,7 @@ export function IntegrationsPanel() {
       <NewAccount scopes={data.scopes} rudel={rudel} busy={busy} onCreate={(body) => send<{ id: string }>('POST', '/accounts', body)} />
 
       <Section title={tr('admin.integrations.log')} testID="integration-deliveries">
-        {log.length === 0 ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.noDelivery')}</Text> : <DeliveryLog log={log} />}
+        {log.length === 0 ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.integrations.noDelivery')}</Text> : <DeliveryLog log={log} busy={busy} onAgain={(id) => void send('POST', `/deliveries/${id}/retry`)} />}
       </Section>
 
       <Section title={tr('admin.integrations.data')} testID="integration-namespaces">
@@ -522,6 +526,7 @@ function AccountCard({
                   {w.disabled_reason ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{w.disabled_reason}</Text> : null}
                 </View>
                 <View style={[styles.row, { gap: 6 }]}>
+                  {w.disabled_at ? null : <Button testID={`webhook-test-${w.id}`} kind="secondary" label={tr('admin.integrations.test')} disabled={busy} onPress={() => void send('POST', `/webhooks/${w.id}/test`)} />}
                   <Button
                     kind="secondary"
                     label={w.disabled_at ? tr('admin.enable') : tr('admin.pause')}
@@ -600,4 +605,5 @@ const styles = StyleSheet.create({
   colNum: { width: 72 },
   colAnswer: { flex: 2, minWidth: 0 },
   colState: { width: 130 },
+  colAgain: { width: 150 },
 });
