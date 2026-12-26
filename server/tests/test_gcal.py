@@ -466,6 +466,67 @@ def test_unavailable_google_tries_only_once(owner, google):
     assert google.token_requests - before == 1  # erster Fehler bricht den Durchlauf ab
 
 
+def _sync_with(owner, google, occ: UUID, upsert) -> None:
+    """Ein Durchlauf, bei dem `upsert(senden)` um den Aufruf bei Google herum etwas tut."""
+
+    class Between(gcal.Client):
+        def upsert(self, *a, **kw):
+            upsert(lambda: gcal.Client.upsert(self, *a, **kw))
+
+    with owner.begin() as conn:
+        gcal.enqueue(conn, [occ])
+    client = Between(gcal.parse_service_account(json.dumps(SA)), token_url=google.url + "/token",
+                     api_base=google.url)
+    try:
+        gcal.gcal_once(client=client, cfg=cfg(), only=[occ])
+    finally:
+        client.close()
+
+
+def _make_private(owner, occ: UUID) -> None:
+    with owner.begin() as conn:
+        conn.execute(text("UPDATE event SET visibility = 'private' WHERE id = "
+                          "(SELECT event_id FROM occurrence WHERE id = :o)"), {"o": occ})
+        gcal.enqueue(conn, [occ])
+
+
+def _again(google, occ: UUID) -> None:
+    client = google.client()
+    try:
+        gcal.gcal_once(now=datetime.now(UTC) + timedelta(days=1), client=client, cfg=cfg(), only=[occ])
+    finally:
+        client.close()
+
+
+def test_withdrawal_during_the_transfer_is_not_lost(owner, google):
+    occ = event(owner, None, visibility="club", title="Pytest-Kalender Rücknahme")
+
+    def upsert(send):
+        send()
+        _make_private(owner, occ)
+
+    _sync_with(owner, google, occ, upsert)
+    store = google.events["verein@group.calendar.google.com"]
+    assert occ.hex in store
+    _again(google, occ)
+    assert occ.hex not in store and mappings(owner, occ) == {}
+
+
+def test_lost_answer_leaves_no_orphan_in_google(owner, google):
+    occ = event(owner, None, visibility="club", title="Pytest-Kalender Antwort verloren")
+
+    def upsert(send):
+        send()
+        raise gcal.GcalUnavailable("Antwort verloren")
+
+    _sync_with(owner, google, occ, upsert)
+    store = google.events["verein@group.calendar.google.com"]
+    assert occ.hex in store
+    _make_private(owner, occ)
+    _again(google, occ)
+    assert occ.hex not in store and mappings(owner, occ) == {}
+
+
 def test_no_database_transaction_during_http(owner, google):
     seen: list[int] = []
 

@@ -60,7 +60,8 @@ class SearchOut(BaseModel):
 
 
 def _terms(q: str) -> str:
-    return " ".join(re.findall(r"[\wäöüß]+", q.lower()))[:200]
+    """Höchstens zehn verschiedene Wörter: Jedes wird zu einer eigenen Bedingung über alle Spalten."""
+    return " ".join(list(dict.fromkeys(re.findall(r"[\wäöüß]+", q.lower())))[:10])[:200]
 
 
 def matcher(groups: list[list[str]], fuzzy: bool = False) -> tuple[Callable[..., str], dict[str, str]]:

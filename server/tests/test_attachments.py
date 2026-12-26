@@ -436,6 +436,31 @@ def test_jpeg_with_endless_scans_is_rejected():
     assert expect(files.process, 422, raw[:-2] + last * 200 + b"\xff\xd9", "a.jpg", "attachment").code == "invalid_file"
 
 
+def test_scans_behind_a_bogus_marker_are_counted():
+    """`FF 02` hat keine Länge; wer eine liest, überspringt die Durchgänge dahinter, die libjpeg trotzdem rechnet."""
+    b = io.BytesIO()
+    Image.new("RGB", (400, 300), "red").save(b, "JPEG", progressive=True)
+    raw = b.getvalue()
+    last = raw[raw.rindex(b"\xff\xda"):-2]
+    assert files.endless_scans(raw[:-2] + b"\xff\x02\xfe\xfe" + last * 200 + b"\xff\xd9")
+
+
+def test_route_name_needs_the_right_of_today(client, owner, rudel):
+    """Auch wer die Strecke selbst angehängt hat, benennt sie nur um, solange er den Termin bearbeiten darf."""
+    eid, occ = make_event(owner, rudel, DAY + timedelta(days=9), "Pytest-Streckenname", created_by=ADA)
+    fid = fake_file(owner, MIA, "gpx", route={"status": "ok", "name": "Runde"})
+    rid = uuid7()
+    with owner.begin() as c:
+        aid = uuid7()
+        c.execute(text("""INSERT INTO attachment (id, file_id, owner_type, owner_id, kind, mime, name, size, created_by)
+                          SELECT :a, id, 'occurrence', :o, kind, mime, name, size, :m FROM file WHERE id = :f"""),
+                  {"a": aid, "o": occ, "m": MIA, "f": fid})
+        c.execute(text("""INSERT INTO route (id, attachment_id, owner_type, owner_id, status, name)
+                          VALUES (:r, :a, 'occurrence', :o, 'ok', 'Runde')"""), {"r": rid, "a": aid, "o": occ})
+    assert cmd(client, MIA, "route.update", {"route_id": str(rid), "name": "Werbung"}).status_code == 403
+    assert route_events(owner, occ, "RouteChanged") == 0
+
+
 def test_bytes_after_the_picture_are_no_scans():
     """Handys hängen kurze Videos an; die Bytes eines Durchgangs kommen darin zufällig vor."""
     b = io.BytesIO()

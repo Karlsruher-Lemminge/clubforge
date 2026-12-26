@@ -472,8 +472,8 @@ def _run(name: str, actor: UUID, payload: dict, idempotency_key: UUID, via: Via 
 @router.post("/{name}")
 def command(name: str, p: CurrentPrincipal, idempotency_key: Annotated[UUID, Header()],
             payload: Annotated[dict, Body()]) -> JSONResponse:
-    if name == "message.send":
-        app_limits.check("message", p.member_id)
+    if kind := app_limits.COMMANDS.get(name):
+        app_limits.check(kind, p.member_id)
     status, result = run(name, p.member_id, payload, idempotency_key)
     if status == 202:
         return JSONResponse({"ok": True, "result": result}, status_code=202)

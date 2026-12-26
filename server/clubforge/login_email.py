@@ -239,6 +239,10 @@ def email_link_page(request: Request, t: str = "") -> Response:
 
 @router.post("/email/link", include_in_schema=False)
 async def email_link_post(request: Request) -> Response:
+    # Eine fremde Seite darf niemanden in ein anderes Konto anmelden. Nicht über Origin: Die Seite sendet wegen
+    # `no-referrer` selbst „null“. Der Link bleibt dabei gültig.
+    if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+        return await run_in_threadpool(page, request, "expired", 403)
     # Formular selbst lesen (kein python-multipart nötig); nur das eine Feld, klein
     body = (await request.body())[:1000].decode("ascii", "replace")
     token = (parse_qs(body).get("t") or [""])[0][:200]

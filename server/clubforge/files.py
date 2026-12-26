@@ -53,7 +53,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, text
 from starlette.concurrency import run_in_threadpool
 
-from . import authz, club_config, gpx, pdfrender
+from . import authz, club_config, gpx, pdfrender, wordfilter
 from . import events as event_cmds
 from .auth import CurrentPrincipal
 from .chats import _check_can_post, _conversation, _is_moderator
@@ -163,7 +163,8 @@ def _webp(im: Image.Image, box: int) -> bytes:
     return out.getvalue()
 
 
-_MARKER = re.compile(rb"\xff[^\x00\x01\xd0-\xd7\xff]")
+# Unter C0 gibt es keine Abschnitte: libjpeg sucht dort nach der nächsten Marke weiter, dahinter zählen Durchgänge also
+_MARKER = re.compile(rb"\xff[^\x00-\xbf\xd0-\xd7\xff]")
 
 
 def endless_scans(data: bytes) -> bool:
@@ -587,7 +588,7 @@ def _url_key() -> bytes:
 
 
 def _url_sig(fid: UUID, variant: str, download: bool, exp: int, name: str, held: bool = False) -> str:
-    msg = f"{fid}|{variant}|{int(download)}|{exp}|{name}{'|h' if held else ''}".encode()
+    msg = f"{fid}|{variant}|{int(download)}|{exp}|{int(held)}|{name}".encode()
     return hmac.new(_url_key(), msg, hashlib.sha256).hexdigest()
 
 
@@ -864,8 +865,12 @@ def route_update(conn: Connection, actor: UUID, cmd: RouteUpdate) -> dict:
                              FOR UPDATE OF r"""), {"r": cmd.route_id}).one_or_none()
     if r is None:
         raise Problem(404, "not_found", "Strecke nicht gefunden")
-    if r.created_by != actor:
+    # Der Name ist Text, den andere lesen: auch an der eigenen Strecke nur mit dem Recht von heute. Start und Ziel darf
+    # die Person dagegen immer ausblenden.
+    if r.created_by != actor or cmd.name is not None:
         _owner_check(conn, actor, r.owner_type, r.owner_id, adding=True)
+    if cmd.name is not None:
+        wordfilter.check(conn, cmd.name)
     changed = False
     if cmd.name is not None and cmd.name.strip() != r.name:
         conn.execute(text("UPDATE route SET name = :n, updated_at = now() WHERE id = :r"),

@@ -160,7 +160,8 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
     # Push fragt sonst nicht nach dem Lesestand; hat ein Gerät sie schon, kann sie dort gelesen sein
     check_read = d.only_if_unread or d.sent_at is not None
     if d.message_id is not None:
-        msg = conn.execute(text("""SELECT created_at, deleted_at, moderation_state, author_id, conversation_id
+        msg = conn.execute(text("""SELECT created_at, deleted_at, moderation_state, author_id, conversation_id,
+                                          participant_ids
                                    FROM message WHERE id = :m"""), {"m": d.message_id}).one_or_none()
         if msg is None:
             return "message_expired"  # selbstlöschend: Nachricht und damit der Anlass sind weg
@@ -170,10 +171,12 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
             return "under_review" if msg.moderation_state == "under_review" else "message_removed"
         # Lesbar zum Zeitpunkt des Versands, nicht nur beim Anlegen: Ruhezeit und „nur wenn ungelesen“ verzögern um
         # Stunden, inzwischen kann die Person ausgetreten sein (wie `_chat` in notify_recipients)
-        if d.member_id != msg.author_id and not conn.execute(
-                text("SELECT :m IN (SELECT cf_conversation_readers(:c))"),
-                {"m": d.member_id, "c": msg.conversation_id}).scalar():
-            return "not_visible"
+        if d.member_id != msg.author_id or d.rule_key == "reaction":
+            if msg.participant_ids and str(d.member_id) not in {str(m) for m in msg.participant_ids}:
+                return "not_visible"
+            if not conn.execute(text("SELECT :m IN (SELECT cf_conversation_readers(:c))"),
+                                {"m": d.member_id, "c": msg.conversation_id}).scalar():
+                return "not_visible"
         if conn.execute(text("SELECT 1 FROM member_block WHERE member_id = :m AND blocked_member_id = :a"),
                         {"m": d.member_id, "a": msg.author_id}).first():
             return "blocked"

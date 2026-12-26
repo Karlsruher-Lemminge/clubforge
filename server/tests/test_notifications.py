@@ -475,6 +475,36 @@ def test_direct_message_rules(owner):
     clear(owner, url)
 
 
+def test_dm_members_of_the_message_and_of_today(owner):
+    """Wer nach der Nachricht dazukam, bekommt sie nicht gemeldet; wer gegangen ist, keine Reaktionen mehr."""
+    cid = uuid7()
+    DMS.append(cid)
+    url = f"/chats/{cid}"
+
+    def people(*who_: UUID) -> None:
+        with owner.begin() as c:
+            c.execute(text("UPDATE conversation SET participant_ids = CAST(:p AS jsonb) WHERE id = :c"),
+                      {"c": cid, "p": json.dumps([str(m) for m in who_])})
+
+    with owner.begin() as c:
+        c.execute(text("""INSERT INTO conversation (id, kind, created_by, participant_ids)
+                          VALUES (:i, 'dm', :a, CAST(:p AS jsonb))"""),
+                  {"i": cid, "a": ADA, "p": json.dumps([str(m) for m in (ADA, MIA, TOM)])})
+    mid = post(owner, cid, ADA, "Vor Ole")
+    people(ADA, MIA, TOM, OLE)
+    run(owner, "MessagePosted", cid, {"message_id": str(mid)}, ADA)
+    assert who(owner, url) == {MIA, TOM}
+    clear(owner, url)
+    old = post(owner, cid, TOM, "Tom geht gleich")
+    people(ADA, MIA, OLE)
+    with owner.begin() as c:
+        c.execute(text("INSERT INTO message_reaction (id, message_id, member_id, emoji) VALUES (:i, :m, :w, '👍')"),
+                  {"i": uuid7(), "m": old, "w": MIA})
+    run(owner, "ReactionAdded", old, {"emoji": "👍"}, MIA)
+    assert bells(owner, url) == {}
+    clear(owner, url)
+
+
 def test_ttl_conversation_has_no_preview_in_push(owner):
     cid = uuid7()
     DMS.append(cid)

@@ -323,6 +323,14 @@ def sync_occurrence(client: Client, cfg: Config, occurrence_id: UUID, force: boo
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM gcal_mapping WHERE id = :i"), {"i": mid})
     for cal, gid, exists in p.upsert:
+        if not exists:
+            # Vor dem Senden: Geht die Antwort verloren und wird der Termin dann privat, muss er sich löschen lassen
+            with engine.begin() as conn:
+                conn.execute(text("""
+                    INSERT INTO gcal_mapping (id, occurrence_id, event_id, calendar_id, google_event_id)
+                    VALUES (:id, :o, :e, :c, :g) ON CONFLICT (occurrence_id, calendar_id) DO NOTHING"""),
+                    {"id": stable("gcal_mapping", p.occurrence_id, cal), "o": p.occurrence_id, "e": p.event_id,
+                     "c": cal, "g": gid})
         client.upsert(cal, gid, p.body, exists=exists)
         with engine.begin() as conn:
             conn.execute(text("""
@@ -414,8 +422,10 @@ def gcal_once(now: datetime | None = None, *, client: Client | None = None, cfg:
             nb = now + BACKOFF[min(r.attempts - 1, len(BACKOFF) - 1)]
             try:
                 sync_occurrence(client, cfg, r.id)
+                # `enqueue` setzt attempts auf 0: Was während der Übertragung neu vorgemerkt wurde, bleibt stehen
                 with engine.begin() as conn:
-                    conn.execute(text("DELETE FROM gcal_queue WHERE id = :i"), {"i": r.id})
+                    conn.execute(text("DELETE FROM gcal_queue WHERE id = :i AND attempts = :a"),
+                                 {"i": r.id, "a": r.attempts})
             except GcalUnavailable as e:  # Google oder Zugang gestört: abbrechen, die ganze Warteschlange wartet
                 error = f"{type(e).__name__}: {e}"[:300]
                 log.warning("Google-Kalender nicht erreichbar, Pause bis %s: %s", nb, error)
@@ -424,7 +434,8 @@ def gcal_once(now: datetime | None = None, *, client: Client | None = None, cfg:
                     conn.execute(text("""UPDATE gcal_queue SET not_before = greatest(not_before, :nb),
                                            updated_at = now(),
                                            last_error = CASE WHEN id = :i THEN :e ELSE last_error END,
-                                           attempts = CASE WHEN id = ANY(:rest) THEN attempts - 1 ELSE attempts END"""),
+                                           attempts = CASE WHEN id = ANY(:rest) THEN greatest(attempts - 1, 0)
+                                                           ELSE attempts END"""),
                                  {"nb": nb, "e": error, "i": r.id, "rest": rest})
                 break
             except Exception as e:  # ein kaputter Termin hält die anderen nicht auf
@@ -432,7 +443,8 @@ def gcal_once(now: datetime | None = None, *, client: Client | None = None, cfg:
                 log.warning("Google-Kalender, Termin %s: %s", r.id, error)
                 with engine.begin() as conn:
                     conn.execute(text("UPDATE gcal_queue SET not_before = :nb, last_error = :e, updated_at = now() "
-                                      "WHERE id = :i"), {"nb": nb, "e": error, "i": r.id})
+                                      "WHERE id = :i AND attempts = :a"),
+                                 {"nb": nb, "e": error, "i": r.id, "a": r.attempts})
     finally:
         if own:
             client.close()

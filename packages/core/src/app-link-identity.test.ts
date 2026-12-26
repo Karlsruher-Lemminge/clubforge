@@ -8,12 +8,13 @@ vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../../../apps/mobile/src/config', () => ({ APP_VERSION: '0.0.0', SAME_ORIGIN: false, MULTI_CLUB: true }));
 
 interface Broker {
+  login(method: { id: string }): Promise<unknown>;
   linkIdentity(provider: string, bearer: string): Promise<boolean>;
 }
 
 const SENTENCE = 'Melde dich dafür neu an. Klappt es danach nicht, melde dich mit dem Link per Mail an oder aktualisiere die App.';
 
-async function setup(res: { status: number; body: unknown }, back = '') {
+async function setup(res: { status: number; body: unknown }, back = '', host = 'verein.example.org') {
   const sent: [string, unknown][] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     sent.push([new URL(url).pathname, JSON.parse(String(init.body))]);
@@ -38,7 +39,7 @@ async function setup(res: { status: number; body: unknown }, back = '') {
     },
     openAndWait: async (url: string) => {
       opened.push(url);
-      return `org.clubforge.app:/oauth/verein.example.org?${back}&state=${state}`;
+      return `org.clubforge.app:/oauth/${host}?${back}&state=${state}`;
     },
     store: async () => ({}),
   });
@@ -69,5 +70,16 @@ describe('Anmeldeweg verknüpfen', () => {
     const { b, sent } = await setup({ status: 200, body: { url: 'https://verein.example.org/start' } }, 'linked=google');
     expect(await b.linkIdentity('google', 't')).toBe(false);
     expect(sent).toHaveLength(1);
+  });
+
+  it('gibt den Code eines anderen Vereins nicht an diesen Server', async () => {
+    const other = await setup({ status: 200, body: { url: 'https://verein.example.org/start' } }, 'code=abc&link_code=abc', 'andere.example.org');
+    expect(await other.b.login({ id: 'google' })).toBeNull();
+    expect(other.sent).toEqual([]);
+    expect(await other.b.linkIdentity('google', 't')).toBe(false);
+    expect(other.sent).toHaveLength(1); // nur der Start, kein Einlösen
+    const own = await setup({ status: 200, body: {} }, 'code=def');
+    await own.b.login({ id: 'google' });
+    expect(own.sent.map(([path]) => path)).toEqual(['/api/v1/auth/native/redeem']);
   });
 });

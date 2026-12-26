@@ -91,6 +91,23 @@ def test_link_get_does_not_consume_and_post_logs_in(client, person, target):
     assert again.status_code == 410 and 'data-kind="expired"' in again.text
 
 
+def test_link_is_not_accepted_from_another_site(client, person):
+    """Sonst meldet eine fremde Seite jemanden unbemerkt im Konto einer anderen Person an."""
+    _, addr = person
+    start(client, addr)
+    token, _ = link_and_code(addr)
+
+    def send(site: str):
+        return client.post("/api/v1/auth/email/link", content=f"t={token}", follow_redirects=False,
+                           headers={"Content-Type": "application/x-www-form-urlencoded", "Sec-Fetch-Site": site})
+
+    for site in ("cross-site", "same-site"):
+        r = send(site)
+        assert r.status_code == 403 and "set-cookie" not in r.headers
+    r = send("same-origin")  # der Link ist noch gültig
+    assert r.status_code == 303 and r.headers["set-cookie"].startswith("__Host-cf_session=")
+
+
 def test_code_logs_in_once_on_any_device(client, person):
     mid, addr = person
     start(client, addr)

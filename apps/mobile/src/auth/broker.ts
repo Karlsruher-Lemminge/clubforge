@@ -4,7 +4,7 @@
  * Rückleitung einen Einmal-Code, den sie mit ihrem PKCE-Prüfwert einlöst (`/auth/native/redeem`). Die Plattform
  * liefert Zufall, SHA-256, den sicheren Speicher und das Warten auf die Rückleitung.
  */
-import { type AccessToken, type AuthMethod, base64Url, diag, oidcStartUrl, parseAuthReturn } from '@clubforge/core';
+import { type AccessToken, type AuthMethod, base64Url, diag, nativeRedirectMatches, oidcStartUrl, parseAuthReturn } from '@clubforge/core';
 
 import { clientInfo } from './client-info';
 import { loginErrorText } from './messages';
@@ -75,6 +75,8 @@ export function broker(p: BrokerPlatform) {
 
   /** Rückleitung auswerten; `null`, wenn sie nicht zu einer laufenden Anmeldung gehört. */
   const complete = async (url: string): Promise<AccessToken | null> => {
+    // iOS vergleicht nur das Schema: Ein Server darf nicht den Code eines anderen Vereins bekommen
+    if (!nativeRedirectMatches(url, p.redirectUri)) return null;
     const r = parseAuthReturn(url);
     const mine = await pending();
     if (!mine || !r.state || r.state !== mine.state) return null; // fremde oder alte Rückleitung
@@ -136,7 +138,7 @@ export function broker(p: BrokerPlatform) {
       const back = await p.openAndWait(url);
       const mine = await pending();
       await p.setPending(null);
-      if (!back) return false;
+      if (!back || !nativeRedirectMatches(back, p.redirectUri)) return false;
       const r = parseAuthReturn(back);
       if (!mine || r.state !== state || mine.state !== state) return false;
       if (r.error) throw new Error(loginErrorText(r.error));

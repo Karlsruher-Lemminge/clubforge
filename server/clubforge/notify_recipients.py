@@ -495,6 +495,8 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     blocked = {r[0] for r in conn.execute(
         text("SELECT member_id FROM member_block WHERE blocked_member_id = :a"), {"a": msg.author_id})}
     readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": msg.conv})}
+    if msg.participant_ids:  # wer erst nach der Nachricht dazukam, sieht sie nicht (wie die RLS)
+        readers &= {UUID(str(m)) for m in msg.participant_ids}
     readers -= {msg.author_id} | blocked
     if msg.source_plugin_id is not None:
         readers -= set(conn.execute(text("SELECT member_id FROM plugin_mute WHERE plugin_id = :p"),
@@ -595,6 +597,10 @@ def reaction(ctx: Ctx) -> Iterable[Notice]:
                 FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.id = :m"""),
         {"m": ctx.aggregate_id}).one_or_none()
     if msg is None or msg.deleted_at is not None or msg.author_id is None:
+        return
+    # Wer dort nicht mehr mitliest, erfährt auch nicht, wer heute dabei ist
+    if not ctx.conn.execute(text("SELECT :a IN (SELECT cf_conversation_readers(:c))"),
+                            {"a": msg.author_id, "c": msg.conversation_id}).scalar():
         return
     names = ctx.conn.execute(
         text("""SELECT m.display_name FROM message_reaction r JOIN member m ON m.id = r.member_id

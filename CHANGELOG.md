@@ -14,7 +14,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Sicherheit
 
 - **Grenze je Person:** höchstens 600 Anfragen, 120 Suchen und 60 Nachrichten pro Minute (`CF_APP_RATE_LIMIT`). Das bremst Skripte und gekaperte
-  Konten. Was offline entstand, sendet die App nach einer kurzen Pause weiter.
+  Konten. Was offline entstand, sendet die App nach einer kurzen Pause weiter. Umfragen zählen als Nachrichten, neue Termine sind auf 20 begrenzt.
+- **Anmeldung am iPhone mit mehreren Vereinen:** Die App nimmt nur die Rückleitung des eigenen Vereins an. Ein bösartiger Vereinsserver hätte
+  sonst die Anmeldung bei einem anderen Verein abfangen können.
+- **Anmeldelink:** Eine fremde Seite kann niemanden mehr unbemerkt in ein anderes Konto anmelden.
+- **Bilder mit versteckten Durchgängen:** Die Grenze aus 0.8.9 ließ sich umgehen, sie zählt jetzt alle.
+- **Mitteilungen:** Wer eine Gruppe oder Unterhaltung verlassen hat, erfährt nicht mehr, wer dort reagiert. Wer neu dazukommt, bekommt keine
+  Mitteilung über ältere Nachrichten.
+- **Google-Kalender:** Wird ein Termin während der Übertragung privat, verschwindet er sicher wieder aus Google.
+- **Strecken:** Umbenennen darf nur, wer den Termin bearbeiten oder im Chat schreiben darf, auch bei der eigenen Datei.
 
 ### Geändert
 
