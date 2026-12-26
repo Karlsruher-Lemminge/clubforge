@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
-from . import audit, authz, chats, conduct, default_rules
+from . import audit, authz, chats, club_config, conduct, default_rules
 from .auth import CurrentPrincipal, end_login_tickets
 from .config import settings
 from .db import engine, tx
@@ -124,8 +124,8 @@ class MessageTarget:
 
 class ProfileTarget:
     """Profile (AK1: Foto und freie Profiltexte). Gemeldet wird, was die meldende Person sieht (Projektionen für alle
-    Mitglieder und für gemeinsame Rudel, beide unter ihrer RLS); entfernt werden der freie Text „Über mich“ und das
-    Profilbild. Zuständig sind die Vereins-Admins."""
+    Mitglieder und für gemeinsame Rudel, beide unter ihrer RLS); entfernt werden „Über mich“, freie eigene
+    Felder des Vereins und das Profilbild. Zuständig sind die Vereins-Admins."""
 
     def resolve(self, conn: Connection, actor: UUID, target_id: UUID) -> Resolved:
         p = conn.execute(text("SELECT display_name, fields FROM sync_member_public WHERE id = :t"),
@@ -137,7 +137,19 @@ class ProfileTarget:
             about = conn.execute(text("""SELECT fields -> 'about' FROM sync_member_rudel_field
                                          WHERE member_id = :t AND fields -> 'about' IS NOT NULL LIMIT 1"""),
                                  {"t": target_id}).scalar()
-        return Resolved(target_id, "club", None, None, {"author_name": p.display_name, "about": about})
+        return Resolved(target_id, "club", None, None,
+                        {"author_name": p.display_name,
+                         "about": self._with_own(conn, target_id, p.fields or {}, about)})
+
+    def _with_own(self, conn: Connection, member: UUID, public: dict, about: str | None) -> str | None:
+        """Freie eigene Felder des Vereins stehen mit ihrem Namen unter „Über mich“: So zeigt sie auch eine ältere
+        App."""
+        shared = conn.execute(text("SELECT fields FROM sync_member_rudel_field WHERE member_id = :t LIMIT 1"),
+                              {"t": member}).scalar() or {}
+        seen = {**shared, **public}
+        own = [f"{f['label']}: {seen[k]}" for k, f in club_config.own_fields(club_config.load(conn)).items()
+               if f["kind"] == "text" and k in seen]
+        return "\n".join([*([about] if about else []), *own]) or None
 
     def remove(self, conn: Connection, report: UUID) -> bool:
         return bool(conn.execute(text("SELECT cf_moderate_profile(:r)"), {"r": report}).scalar_one())

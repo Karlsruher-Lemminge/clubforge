@@ -577,7 +577,8 @@ Antwort `403`:
 
 <!-- Ende erzeugt -->
 
-`fields` enthält nur Profilfelder, die die Person für alle Mitglieder freigegeben hat. Dazu kann wie im
+`fields` enthält nur Profilfelder, die die Person für alle Mitglieder freigegeben hat. Eigene Felder des Vereins heißen `own.<id>`, ihr
+Wert ist Text, ein Datum `YYYY-MM-DD`. Dazu kann wie im
 Beispiel eine Kontaktadresse gehören. Die Adresse, mit der sich jemand anmeldet, steht dort nie. Wer für die App gesperrt oder ausgetreten ist, fehlt.
 
 ## Eigene Termine pflegen

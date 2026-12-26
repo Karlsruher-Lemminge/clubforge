@@ -2,7 +2,7 @@
  * Profil einer Person (F-MEM-02): immer sichtbare Angaben, freigegebene Felder, Gruppen und „Nachricht“.
  * Aufbau nach dem Entwurf „Startblock“ (A-Person): Kopf mit großem Avatar und Namen, darunter Chat, Gruppen, Angaben.
  */
-import { type DisciplineOption, disciplinesOf, formatBirthday, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
+import { dateLocale, type DisciplineOption, disciplinesOf, fmtDateValue, formatBirthday, ownFieldsOf, ownKey, ownText, PROFILE_FIELDS, type ProfileField, type ProfileValues, startDirect, unblockMember } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -66,12 +66,13 @@ export default function MemberProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const calm = useCalm();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
   const db = usePowerSync();
   const me = useMe();
-  const disciplines = disciplinesOf(useClubConfig());
+  const cfg = useClubConfig();
+  const disciplines = disciplinesOf(cfg);
   const dm = useModule('direct_messages');
   const { row, isLoading, fields, rudel } = useProfile(id);
   const mine = useMyRudel();
@@ -103,6 +104,9 @@ export default function MemberProfile() {
     );
 
   const shown = PROFILE_FIELDS.filter((f) => fieldText(f, fields, disciplines));
+  const ownShown = ownFieldsOf(cfg)
+    .map((f) => ({ key: ownKey(f), label: f.label, text: ownText(f, fields[ownKey(f)], (d) => fmtDateValue(d, dateLocale(locale))) }))
+    .filter((f) => f.text);
   const myRudel = new Set(mine.data.map((r) => r.id));
   const accent = accentText(t);
   const message = async () => {
@@ -170,7 +174,7 @@ export default function MemberProfile() {
 
           <View style={{ gap: 8 }}>
             <Label>{tr('directory.more')}</Label>
-            {shown.length === 0 ? (
+            {shown.length + ownShown.length === 0 ? (
               <Text testID="profile-no-fields" style={{ fontSize: FS.md, color: t.muted }}>{tr('directory.noFields', { name: row.display_name })}</Text>
             ) : (
               <Group>
@@ -195,6 +199,15 @@ export default function MemberProfile() {
                     />
                   );
                 })}
+                {ownShown.map((f) => (
+                  <ListRow
+                    key={f.key}
+                    testID={`profile-field-${f.key}`}
+                    chevron={false}
+                    title={<Text style={{ fontSize: FS.sm, color: t.muted }}>{f.label}</Text>}
+                    subtitle={<Text testID={`profile-field-${f.key}-value`} style={{ fontSize: 17, fontWeight: '700', color: t.text }}>{f.text}</Text>}
+                  />
+                ))}
               </Group>
             )}
             <Text style={{ fontSize: FS.sm, lineHeight: 20, color: t.muted }}>{tr('directory.fieldsHint', { name: row.display_name, members: terms.member.other })}</Text>

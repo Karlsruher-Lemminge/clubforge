@@ -624,5 +624,8 @@
   "Ein öffentliches Formular nennt keine Mitglieder": "A public form cannot name members",
   "Diese Rolle darf in der Sammlung nicht schreiben": "This role may not write in the collection",
   "Dieses Formular gibt es im Plugin nicht": "The plugin doesn't have this form",
-  "Diese Einsendung gibt es nicht mehr": "This submission no longer exists"
+  "Diese Einsendung gibt es nicht mehr": "This submission no longer exists",
+  "Eigene Felder: Möglichkeiten gehören genau zu einer Auswahl": "Custom fields: options belong exactly to a choice",
+  "Eigene Felder: jede Möglichkeit nur einmal": "Custom fields: each option only once",
+  "Eigene Felder: jede ID nur einmal": "Custom fields: each ID only once"
 }

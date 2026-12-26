@@ -65,7 +65,7 @@ import {
   type PollAnswer,
   type PollKind,
   type PrefRow,
-  type ProfileField,
+  type AnyProfileField,
   type ProfileValues,
   type ProfileVisibility,
   type RideSummary,
@@ -642,7 +642,7 @@ export interface ProfileRudelRow {
 }
 
 export interface MyFieldRow {
-  field: ProfileField;
+  field: AnyProfileField;
   value: string;
   visibility: ProfileVisibility;
   updated_at: string | null;

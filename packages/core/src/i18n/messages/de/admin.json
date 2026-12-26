@@ -287,7 +287,22 @@
     "sportN": "Sportart {n}",
     "new": "Neue Sportart",
     "placeholder": "z. B. Rudern",
-    "keepSport": "Gespeicherte Angaben der {members} bleiben erhalten, wenn du eine Sportart umbenennst."
+    "keepSport": "Gespeicherte Angaben der {members} bleiben erhalten, wenn du eine Sportart umbenennst.",
+    "own": "Eigene Felder",
+    "ownNew": "Neues Feld",
+    "ownPlaceholder": "z. B. Schwimmabzeichen",
+    "ownN": "Feld {n}",
+    "ownKind": "Art",
+    "ownKinds": {
+      "text": "Text",
+      "select": "Auswahl",
+      "date": "Datum"
+    },
+    "ownOptions": "Möglichkeiten, mit Komma getrennt",
+    "ownOptionsPlaceholder": "z. B. Bronze, Silber, Gold",
+    "ownHint": "Jede Person trägt die Angabe selbst ein und entscheidet, wer sie sieht. Geprüft wird sie nicht.",
+    "ownRemove": "Entfernst du ein Feld und speicherst, löscht clubforge alle Angaben dazu innerhalb einer Stunde.",
+    "ownNeedsOptions": "Eine Auswahl braucht mindestens eine Möglichkeit, jede nur einmal."
   },
   "profileField": {
     "phone": "Telefon",

@@ -1,7 +1,15 @@
 /** Eigenes Profil (F-MEM-02…05): Anzeigename, Felder mit Freigabe pro Feld, Daten aus der Mitgliederverwaltung. */
 import {
   ABOUT_MAX,
+  type AnyProfileField,
+  isOwn,
   type Msg,
+  OWN_MAX,
+  type OwnField,
+  ownFieldsOf,
+  ownKey,
+  ownText,
+  validateOwn,
   type Birthday,
   clearProfileField,
   dateLocale,
@@ -16,6 +24,7 @@ import {
   setProfileField,
   setProfileVisibility,
   validateField,
+  fmtDateValue,
   fmtDay,
   fmtTerms,
   fmtTime,
@@ -33,6 +42,7 @@ import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import type { IconType } from '../../src/ui/icons';
+import { DateField } from '../../src/ui/date-field';
 import { Button, Chip, DetailScreen, Loading, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
 import { ProfilePhoto } from '../../src/ui/profile-photo';
 import { ChoiceGrid, Panel } from '../../src/ui/profile-kit';
@@ -45,7 +55,7 @@ const VIS_ORDER: ProfileVisibility[] = ['nobody', 'my_rudel', 'members'];
 
 type Tr = ReturnType<typeof useI18n>['t'];
 
-const PLACEHOLDER: Partial<Record<ProfileField, string>> = {
+const PLACEHOLDER: Partial<Record<AnyProfileField, string>> = {
   phone: '+49 170 1234567',
   contact_email: 'name@example.org',
   strava: 'strava.com/athletes/…',
@@ -53,7 +63,7 @@ const PLACEHOLDER: Partial<Record<ProfileField, string>> = {
 };
 
 /** Passende Tastatur je Feld; Großschreibung und Autokorrektur nur, wo sie helfen */
-const KEYBOARD: Partial<Record<ProfileField, TextInputProps>> = {
+const KEYBOARD: Partial<Record<AnyProfileField, TextInputProps>> = {
   phone: { keyboardType: 'phone-pad', inputMode: 'tel', autoComplete: 'tel', autoCapitalize: 'none', autoCorrect: false },
   contact_email: { keyboardType: 'email-address', inputMode: 'email', autoComplete: 'email', autoCapitalize: 'none', autoCorrect: false },
   city: { autoCapitalize: 'words' },
@@ -63,7 +73,8 @@ const KEYBOARD: Partial<Record<ProfileField, TextInputProps>> = {
 
 const emptyBirthday = { day: '', month: '', year: '', onlyDayMonth: true };
 
-function fieldLabel(tr: Tr, field: string): string {
+function fieldLabel(tr: Tr, field: string, own: readonly OwnField[]): string {
+  if (isOwn(field)) return own.find((f) => ownKey(f) === field)?.label ?? tr('profile.edit.removedField');
   return tr(`profile.field.${field}`, undefined, field);
 }
 
@@ -71,12 +82,12 @@ function visibilityLabel(tr: Tr, visibility: string, g: GroupTerms): string {
   return fmtTerms(tr(`profile.visibility.${visibility}`, undefined, visibility), g);
 }
 
-function placeholderFor(tr: Tr, field: ProfileField): string | undefined {
+function placeholderFor(tr: Tr, field: AnyProfileField): string | undefined {
   if (field === 'city') return tr('profile.field.cityPlaceholder');
   return PLACEHOLDER[field];
 }
 
-function savedInput(field: ProfileField, row: MyFieldRow | undefined): FieldInput {
+function savedInput(field: AnyProfileField, row: MyFieldRow | undefined): FieldInput {
   if (!row) return field === 'disciplines' ? [] : '';
   const v = JSON.parse(row.value);
   if (field === 'instagram') return `@${v}`;
@@ -84,9 +95,9 @@ function savedInput(field: ProfileField, row: MyFieldRow | undefined): FieldInpu
 }
 
 /** Ein Feld mit Eingabe, Speichern/Entfernen und dem Schalter für die Freigabe. */
-function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | undefined; me: string }) {
+function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnField; row: MyFieldRow | undefined; me: string }) {
   const t = useTheme();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const g = useTerms();
   const db = usePowerSync();
   const disciplines = disciplinesOf(useClubConfig());
@@ -133,7 +144,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
 
   const save = async () => {
     const value = current();
-    const problem = validateField(field, value, disciplines);
+    const problem = own ? validateOwn(own, text) : isOwn(field) ? null : validateField(field, value, disciplines);
     setDone(false);
     if (problem) return setError(problem);
     setError(null);
@@ -150,7 +161,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
   const numeric = { keyboardType: 'number-pad', inputMode: 'numeric' } as const;
   // Eingaben liegen auf der Fläche der Karte, deshalb im Seitenhintergrund (Entwurf)
   const onCard = { backgroundColor: t.bg };
-  const label = fieldLabel(tr, field);
+  const label = own?.label ?? fieldLabel(tr, field, []);
   return (
     <Panel testID={`pf-${field}`} style={{ paddingTop: 12, paddingBottom: 14, paddingHorizontal: 14, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
@@ -159,7 +170,19 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
           {fmtTerms(tr(`profile.visibilityShort.${visibility}`), g)}
         </Text>
       </View>
-      {field === 'disciplines' ? (
+      {own?.kind === 'select' ? (
+        <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {/* eine umbenannte Möglichkeit bleibt stehen, bis die Person neu wählt */}
+          {[...new Set([...(own.options ?? []), ...(row && text ? [text] : [])])].map((o) => (
+            <Chip key={o} testID={`pf-${field}-${o}`} selected={text === o} label={o} onPress={() => edit(setText)(o)} />
+          ))}
+        </View>
+      ) : own?.kind === 'date' ? (
+        <View style={{ gap: 6 }}>
+          <DateField testID={`pf-${field}-input`} label={label} value={text} onChange={edit(setText)} />
+          {row ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.savedValue', { value: ownText(own, JSON.parse(row.value), (d) => fmtDateValue(d, dateLocale(locale))) })}</Text> : null}
+        </View>
+      ) : field === 'disciplines' ? (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {disciplines.map((d) => (
@@ -199,7 +222,7 @@ function FieldCard({ field, row, me }: { field: ProfileField; row: MyFieldRow | 
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             multiline={field === 'about'}
-            maxLength={field === 'about' ? ABOUT_MAX : 200}
+            maxLength={field === 'about' ? ABOUT_MAX : OWN_MAX}
             placeholder={placeholderFor(tr, field)}
             placeholderTextColor={t.faint}
             {...KEYBOARD[field]}
@@ -263,7 +286,9 @@ export default function EditProfile() {
   const fields = useMyProfileFields();
   const log = useMyConsentLog();
   // angebotene Felder des Vereins; ohne Sportarten keine „Disziplinen“ (Vereinskonfiguration)
-  const offered = profileFieldsOf(useClubConfig(), PROFILE_FIELDS);
+  const cfg = useClubConfig();
+  const offered = profileFieldsOf(cfg, PROFILE_FIELDS);
+  const own = ownFieldsOf(cfg);
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState(false);
   const dl = dateLocale(locale);
@@ -321,6 +346,7 @@ export default function EditProfile() {
 
         {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
         {fields.isLoading ? <Loading /> : offered.map((f) => <FieldCard key={f} field={f} me={me} row={fields.data.find((r) => r.field === f)} />)}
+        {fields.isLoading ? null : own.map((f) => <FieldCard key={`${ownKey(f)}-${f.kind}`} field={ownKey(f)} own={f} me={me} row={fields.data.find((r) => r.field === ownKey(f))} />)}
 
         <View testID="consent-log" style={{ gap: 6, borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 12 }}>
           <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>
@@ -331,7 +357,7 @@ export default function EditProfile() {
           {log.data.slice(0, 10).map((e) => (
             <View key={e.id} testID="consent-entry" style={{ paddingVertical: 4 }}>
               <Text style={{ fontSize: FS.sm, color: t.text }}>
-                {`${fieldLabel(tr, e.field)}: ${visibilityLabel(tr, e.old_visibility, g)} → ${visibilityLabel(tr, e.new_visibility, g)}`}
+                {`${fieldLabel(tr, e.field, own)}: ${visibilityLabel(tr, e.old_visibility, g)} → ${visibilityLabel(tr, e.new_visibility, g)}`}
               </Text>
               <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('profile.edit.stamp', { day: fmtDay(e.at, dl), time: fmtTime(e.at, dl) })}</Text>
             </View>

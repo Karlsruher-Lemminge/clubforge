@@ -80,7 +80,9 @@
     "disciplines": "Bitte mindestens eine Disziplin wählen.",
     "birthday": "Bitte Tag und Monat eingeben.",
     "date": "Das ist kein gültiges Datum.",
-    "year": "Das Jahr ist ungültig."
+    "year": "Das Jahr ist ungültig.",
+    "own": "Bitte einen Text mit höchstens {max} Zeichen eingeben.",
+    "choose": "Bitte eine der Möglichkeiten wählen."
   },
   "edit": {
     "title": "Mein Profil",
@@ -103,7 +105,9 @@
     "consentEmpty": "Noch keine Änderungen.",
     "stamp": "{day}, {time} Uhr",
     "nameHelp": "2 bis 40 Zeichen, so erscheinst du in Chats und Listen.",
-    "share": "Was teilst du?"
+    "share": "Was teilst du?",
+    "removedField": "Entferntes Feld",
+    "noChoice": "Noch nichts ausgewählt"
   },
   "photo": {
     "title": "Profilbild",

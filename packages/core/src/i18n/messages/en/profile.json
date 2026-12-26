@@ -80,7 +80,9 @@
     "disciplines": "Please choose at least one discipline.",
     "birthday": "Please enter the day and month.",
     "date": "That is not a valid date.",
-    "year": "The year is not valid."
+    "year": "The year is not valid.",
+    "own": "Please enter up to {max} characters.",
+    "choose": "Please choose one of the options."
   },
   "edit": {
     "title": "My profile",
@@ -103,7 +105,9 @@
     "consentEmpty": "No changes yet.",
     "stamp": "{day}, {time}",
     "nameHelp": "2 to 40 characters; this is how you appear in chats and lists.",
-    "share": "What do you share?"
+    "share": "What do you share?",
+    "removedField": "Removed field",
+    "noChoice": "Nothing selected yet"
   },
   "photo": {
     "title": "Profile photo",

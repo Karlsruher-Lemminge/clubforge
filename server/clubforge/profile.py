@@ -24,13 +24,16 @@ from sqlalchemy import Connection, text
 from . import authz, conduct, wordfilter
 from .auth import CurrentPrincipal
 from .db import tx
-from .errors import Problem
+from .errors import Problem, say
 from .ids import stable
 from .outbox import emit
 
 router = APIRouter(prefix="/api/v1")
 
-FieldName = Literal["phone", "contact_email", "birthday", "city", "strava", "instagram", "about", "disciplines"]
+# feste Felder oder ein eigenes des Vereins (`own.<id>`, club_config.OwnField)
+FieldName = (Literal["phone", "contact_email", "birthday", "city", "strava", "instagram", "about", "disciplines"]
+             | Annotated[str, Field(pattern=r"^own\.[a-z0-9][a-z0-9_-]{0,39}$")])
+OWN_MAX = 200
 Visibility = Literal["nobody", "members", "my_rudel"]
 ABOUT_MAX = 500
 TEXT_FIELDS = ("about",)  # freier Text, den andere lesen (F-CHAT-08 AK10)
@@ -141,7 +144,7 @@ class SetField(BaseModel):
     def _check(self) -> "SetField":
         if self.value is None and self.visibility is None:
             raise ValueError("Wert oder Freigabe angeben")
-        if self.value is not None:
+        if self.value is not None and self.field in NORMALIZE:  # eigene Felder prüft der Command mit ihrer Definition
             self.value = NORMALIZE[self.field](self.value)
         return self
 
@@ -161,6 +164,23 @@ class SetDisplayName(BaseModel):
         return self
 
 
+def _own(f: dict, v: Any) -> str:
+    v = v.strip() if isinstance(v, str) else ""
+    bad = not v or len(v) > OWN_MAX or CONTROL.search(v) or (f["kind"] == "select" and v not in f["options"])
+    if f["kind"] == "date" and not bad:
+        try:
+            v = date.fromisoformat(v).isoformat()
+        except ValueError:
+            bad = True
+    if bad:
+        raise Problem(422, "field_invalid", {
+            "text": lambda: say("detail.own_text", "{label}: 1 bis {max} Zeichen", label=f["label"], max=OWN_MAX),
+            "select": lambda: say("detail.own_select", "{label}: Bitte eine der Möglichkeiten wählen",
+                                  label=f["label"]),
+            "date": lambda: say("detail.own_date", "{label}: kein gültiges Datum", label=f["label"])}[f["kind"]]())
+    return v
+
+
 def field_id(member_id: UUID, field: str) -> UUID:
     """Gerät und Server erzeugen dieselbe Zeile (packages/core: stableId('profile_field', …))."""
     return stable("profile_field", member_id, field)
@@ -169,11 +189,16 @@ def field_id(member_id: UUID, field: str) -> UUID:
 def profile_set_field(conn: Connection, actor: UUID, cmd: SetField) -> dict:
     from . import club_config
 
-    if cmd.value is not None and cmd.field not in club_config.profile_fields(club_config.load(conn)):
+    cfg = club_config.load(conn)
+    own = club_config.own_fields(cfg).get(cmd.field)
+    if cmd.value is not None and own is None and cmd.field not in club_config.profile_fields(cfg):
         raise Problem(422, "field_disabled", "Dieses Profilfeld bietet der Verein nicht an")
-    if cmd.value is not None and cmd.field in TEXT_FIELDS:
+    if cmd.value is not None and own is not None:
+        cmd.value = _own(own, cmd.value)
+    free = own is not None and own["kind"] == "text"
+    if cmd.value is not None and (free or cmd.field in TEXT_FIELDS):
         conduct.check_can_write(conn, actor, None)  # Freitext für andere: Schreibsperre, Verhaltensregeln
-    if cmd.field in FILTERED_FIELDS and isinstance(cmd.value, str):
+    if (free or cmd.field in FILTERED_FIELDS) and isinstance(cmd.value, str):
         wordfilter.check(conn, cmd.value)
     fid = field_id(actor, cmd.field)
     # Eigene Zeile, sichtbar unter RLS: ON CONFLICT ist hier unbedenklich (AGENTS.md, Falle bei fremd sichtbaren Zeilen)

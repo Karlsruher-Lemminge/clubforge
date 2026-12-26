@@ -100,5 +100,8 @@
   "notify_role_limit": "At most {n} notifications per role and hour",
   "notify_person_limit": "At most {n} notified people per hour",
   "query_days": "Period between 0 and {n} days",
-  "plugin_form_restricted": "A public form only works if the plugin is not limited to {other}"
+  "plugin_form_restricted": "A public form only works if the plugin is not limited to {other}",
+  "own_text": "{label}: 1 to {max} characters",
+  "own_select": "{label}: please choose one of the options",
+  "own_date": "{label}: not a valid date"
 }

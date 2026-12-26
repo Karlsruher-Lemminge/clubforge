@@ -287,7 +287,22 @@
     "sportN": "Sport {n}",
     "new": "New sport",
     "placeholder": "for example rowing",
-    "keepSport": "Saved details of the {members} stay when you rename a sport."
+    "keepSport": "Saved details of the {members} stay when you rename a sport.",
+    "own": "Custom fields",
+    "ownNew": "New field",
+    "ownPlaceholder": "e.g. swimming badge",
+    "ownN": "Field {n}",
+    "ownKind": "Type",
+    "ownKinds": {
+      "text": "Text",
+      "select": "Choice",
+      "date": "Date"
+    },
+    "ownOptions": "Options, separated by commas",
+    "ownOptionsPlaceholder": "e.g. bronze, silver, gold",
+    "ownHint": "Each person enters this themselves and decides who sees it. It isn't verified.",
+    "ownRemove": "If you remove a field and save, clubforge deletes all entries for it within an hour.",
+    "ownNeedsOptions": "A choice needs at least one option, each only once."
   },
   "profileField": {
     "phone": "Phone",

@@ -10,7 +10,7 @@ import { applyVote, parseCounts, pollVoteId, type PollAnswer, type PollKind, typ
 import { reportId, type ReportReason, type ReportTargetType, rulesAcceptanceId } from './moderation';
 import { type ChannelPref, levelChanges, type NotificationLevel } from './notification-levels';
 import type { MatrixRow, PrefRow } from './notification-matrix';
-import type { FieldInput, ProfileField, ProfileVisibility } from './profile';
+import type { AnyProfileField, FieldInput, ProfileVisibility } from './profile';
 import { type FormValues, type PluginOwnerType, readPluginDraft, writePluginDraft } from './plugin-blocks';
 
 /** Erlaubte Fristen für selbstlöschende Nachrichten in Tagen (F-CHAT-09 AK1) */
@@ -92,8 +92,8 @@ export interface CommandPayloads {
   'rudel.set_role': { rudel_id: string; member_id: string; role: RudelRole };
   'rudel.set_capabilities': { rudel_id: string; capability: Capability; subjects: CapabilitySubject[] };
   /** Ohne `value` ändert der Command nur die Freigabe eines vorhandenen Feldes; letzte Änderung gewinnt */
-  'profile.set_field': { field: ProfileField; value?: unknown; visibility?: ProfileVisibility };
-  'profile.clear_field': { field: ProfileField };
+  'profile.set_field': { field: AnyProfileField; value?: unknown; visibility?: ProfileVisibility };
+  'profile.clear_field': { field: AnyProfileField };
   'profile.set_display_name': { display_name: string };
   /** Je Kanal true/false oder null = Standard der Regel-Matrix; alles null löscht die Abweichung */
   'notification_pref.set': { event_type: string; push: boolean | null; mail: boolean | null; bell: boolean | null };
@@ -839,7 +839,7 @@ export const setRudelCapabilities = (db: AbstractPowerSyncDatabase, rudelId: str
 // ---------------------------------------------------------------- Profil (F-MEM)
 
 /** Wert in der Form, in der er gespeichert wird (Text getrimmt, Instagram ohne @, Link ohne Parameter). */
-export function profileValue(field: ProfileField, input: FieldInput): unknown {
+export function profileValue(field: AnyProfileField, input: FieldInput): unknown {
   if (typeof input !== 'string') return input;
   const text = input.trim();
   if (field === 'strava') {
@@ -857,7 +857,7 @@ export function profileValue(field: ProfileField, input: FieldInput): unknown {
 export async function setProfileField(
   db: AbstractPowerSyncDatabase,
   me: string,
-  field: ProfileField,
+  field: AnyProfileField,
   input: FieldInput,
   visibility?: ProfileVisibility,
 ) {
@@ -883,7 +883,7 @@ export async function setProfileField(
 }
 
 /** Nur die Freigabe eines vorhandenen Feldes ändern. */
-export async function setProfileVisibility(db: AbstractPowerSyncDatabase, me: string, field: ProfileField, visibility: ProfileVisibility) {
+export async function setProfileVisibility(db: AbstractPowerSyncDatabase, me: string, field: AnyProfileField, visibility: ProfileVisibility) {
   await db.writeTransaction(async (tx) => {
     const id = stableId('profile_field', me, field);
     await tx.execute('UPDATE member_profile_field SET visibility = ?, updated_at = ? WHERE id = ?', [visibility, nowIso(), id]);
@@ -891,7 +891,7 @@ export async function setProfileVisibility(db: AbstractPowerSyncDatabase, me: st
   });
 }
 
-export async function clearProfileField(db: AbstractPowerSyncDatabase, me: string, field: ProfileField) {
+export async function clearProfileField(db: AbstractPowerSyncDatabase, me: string, field: AnyProfileField) {
   await db.writeTransaction(async (tx) => {
     const id = stableId('profile_field', me, field);
     await tx.execute('DELETE FROM member_profile_field WHERE id = ?', [id]);

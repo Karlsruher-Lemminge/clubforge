@@ -28,7 +28,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from . import account_block, attendance, audit
+from . import account_block, attendance, audit, club_config
 from .commands import COMMITMENT_RETENTION, _promote_waitlist, _recount
 from .config import settings
 from .db import engine
@@ -441,6 +441,10 @@ def retention(conn: Connection, now: datetime | None = None) -> dict:
     # Anwesenheit (0051) mit derselben Frist: Die Zahl bleibt in `attendance_total`, das nicht in den Sync geht
     out["attendance"] = attendance.freeze(conn, before=cut)
     attendance.forget_withdrawals(conn, now)
+    # Eigene Profilfelder, die der Verein gestrichen hat: Ohne Definition sieht sie auch die Person selbst nicht mehr
+    out["profile_fields"] = conn.execute(
+        text("DELETE FROM member_profile_field WHERE field LIKE 'own.%' AND NOT field = ANY(:keep)"),
+        {"keep": list(club_config.own_fields(club_config.load(conn)))}).rowcount
     # Anmeldung (SPEC-anmeldung § 6): Links, Codes und Zählungen der Grenzen höchstens einen Tag
     out["login_tickets"] = conn.execute(text("DELETE FROM login_ticket WHERE expires_at < :t"),
                                         {"t": now - timedelta(days=1)}).rowcount
