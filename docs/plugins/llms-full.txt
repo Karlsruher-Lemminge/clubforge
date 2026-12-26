@@ -5434,6 +5434,9 @@ Beispiel: Kommt ein Feld für das Geburtsdatum dazu, soll das niemand übersehen
 Dazu kommen ein unsichtbares Feld für Programme und eine Mindestzeit von drei Sekunden. Ein Rätsel zum Lösen gibt es nicht, und auch kein Skript und kein
 Cookie. Ist eine Grenze erreicht, sagt die Seite das; die Eingaben bleiben stehen.
 
+Die Grenze je Formular gilt für alle zusammen: Wer von mehreren Anschlüssen aus Unsinn schickt, kann es bis zu eine Stunde lang blockieren. Schließ
+es dann in der Verwaltung und öffne es später wieder; was schon wartet, bleibt.
+
 **Prüfe trotzdem jede Einsendung.** Name und Mailadresse sind Angaben, keine Nachweise. Öffne Links aus Einsendungen nur mit Vorsicht.
 
 ## Datenschutz
