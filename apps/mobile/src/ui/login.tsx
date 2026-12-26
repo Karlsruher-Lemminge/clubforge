@@ -1,6 +1,6 @@
 import { fmtTerms, type Msg } from '@clubforge/core';
 import { useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { loginError } from '../auth/messages';
 import { serverNext } from '../auth/server-next';
@@ -12,7 +12,7 @@ import { Logo } from './brand';
 import { FS } from './fonts';
 import { ClubSwitcher } from './club-switcher';
 import { TriangleAlert } from './icons';
-import { Button, Text } from './kit';
+import { Button, KEYBOARD_SCROLL, Text } from './kit';
 import { LoginMethods, useLoginMethods } from './login-methods';
 import { accentText, CARD_RADIUS, FONT, headerBg, useTheme } from './theme';
 
@@ -45,7 +45,7 @@ export function LoginScreen({ reason, lost }: { reason?: Msg; lost?: boolean }) 
   const muted = t.dark ? t.muted : t.mutedOnNavy;
   const alertBox = [styles.problem, { borderColor: t.signal, backgroundColor: t.dark ? t.surface : 'transparent' }];
   return (
-    <View style={[styles.fill, { backgroundColor: headerBg(t) }]}>
+    <ScrollView style={{ flex: 1, backgroundColor: headerBg(t) }} contentContainerStyle={styles.fill} {...KEYBOARD_SCROLL}>
       <View style={styles.top}>
         <Logo size={200} />
         {/* Mit Logo steht der Name schon darin (Wortmarke): nur für Screenreader */}
@@ -103,12 +103,12 @@ export function LoginScreen({ reason, lost }: { reason?: Msg; lost?: boolean }) 
           </Text>
         ) : null}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, paddingHorizontal: 24 },
+  fill: { flexGrow: 1, paddingHorizontal: 24 },
   top: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 18, paddingTop: 24 },
   bottom: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: 12, paddingBottom: 20 },
   brand: { fontSize: FS.xxxl, lineHeight: 44, textAlign: 'center' },

@@ -36,7 +36,7 @@ import { useMe } from '../session';
 import { TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Car, MessageCircle, Plus, X } from './icons';
-import { Avatar, Body, Button, Chip, IconButton, KEYBOARD_SCROLL, SwitchRow, Tag, Text, TextField } from './kit';
+import { Avatar, Body, Button, Chip, IconButton, KeyboardRoom, KEYBOARD_SCROLL, SwitchRow, Tag, Text, TextField } from './kit';
 import { FoldRow } from './occurrence/rows';
 import { PlaceMap } from './route-map';
 import { FONT, onFill, RADIUS, useTheme } from './theme';
@@ -309,121 +309,123 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
   const surface = { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1, borderRadius: RADIUS };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
-      <View testID="ride-sheet" style={[styles.sheet, { backgroundColor: t.bg, paddingBottom: Math.max(insets.bottom, 12) }]}>
-        <View style={styles.sheetHead}>
-          <IconButton icon={X} label={tr('common.close')} onPress={onClose} />
-          <Text accessibilityRole="header" numberOfLines={1} style={[FONT.title, { flex: 1, fontSize: 26, lineHeight: 30, color: t.text }]}>
-            {title}
-          </Text>
-        </View>
-        <View style={[surface, { marginHorizontal: 16, paddingVertical: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
-          <View style={{ width: 56, alignItems: 'center' }}>
-            <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{fmtDay(o.start_at, dl)}</Text>
-            <Text style={{ fontFamily: FAMILY.display, fontSize: 26, lineHeight: 28, color: t.text, fontVariant: ['tabular-nums'] }}>{fmtTime(o.start_at, dl)}</Text>
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
-              {o.title}
+      <KeyboardRoom>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
+        <View testID="ride-sheet" style={[styles.sheet, { backgroundColor: t.bg, paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <View style={styles.sheetHead}>
+            <IconButton icon={X} label={tr('common.close')} onPress={onClose} />
+            <Text accessibilityRole="header" numberOfLines={1} style={[FONT.title, { flex: 1, fontSize: 26, lineHeight: 30, color: t.text }]}>
+              {title}
             </Text>
-            {o.location || o.place_name ? (
-              <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
-                {o.location || o.place_name}
+          </View>
+          <View style={[surface, { marginHorizontal: 16, paddingVertical: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+            <View style={{ width: 56, alignItems: 'center' }}>
+              <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{fmtDay(o.start_at, dl)}</Text>
+              <Text style={{ fontFamily: FAMILY.display, fontSize: 26, lineHeight: 28, color: t.text, fontVariant: ['tabular-nums'] }}>{fmtTime(o.start_at, dl)}</Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
+                {o.title}
               </Text>
-            ) : null}
+              {o.location || o.place_name ? (
+                <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.muted }}>
+                  {o.location || o.place_name}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} {...KEYBOARD_SCROLL}>
+            {sheet.mode === 'cancel' ? (
+              <>
+                <Body>{tr('rides.cancelBody')}</Body>
+                <TextField testID="ride-cancel-reason" label={tr('rides.reason')} value={reason} onChangeText={setReason} maxLength={200} />
+              </>
+            ) : (
+              <>
+                {sheet.mode === 'offer' ? (
+                  <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text }}>{tr('rides.offerHeading')}</Text>
+                ) : null}
+                <TimeField testID="ride-time" label={tr('rides.depart')} help={tr('rides.onDay', { date: fmtDateValue(times.departDay, dl) })} value={time} onChange={setTime} />
+                <TextField testID="ride-point" label={tr('rides.point')} value={point} onChangeText={setPoint} maxLength={200} placeholder={tr('rides.pointPlaceholder')} />
+                {places.length ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -8 }}>
+                    {places.map((p) => (
+                      <Chip
+                        key={p.id}
+                        testID={`ride-place-${p.id}`}
+                        label={p.name}
+                        selected={placeId === p.id}
+                        onPress={() => {
+                          const on = placeId !== p.id;
+                          setPlaceId(on ? p.id : null);
+                          if (on && !point.trim()) setPoint(p.name);
+                        }}
+                      />
+                    ))}
+                  </View>
+                ) : null}
+                <View style={[surface, { paddingVertical: 12, paddingHorizontal: 14, gap: 4 }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <Text style={{ flex: 1, fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{tr('rides.seats')}</Text>
+                    <Button
+                      testID="ride-seats-minus"
+                      kind="secondary"
+                      label="−"
+                      a11yLabel={tr('rides.seatLess')}
+                      disabled={seats <= minSeats}
+                      onPress={() => setSeats(Math.max(minSeats, seats - 1))}
+                      style={styles.stepper}
+                    />
+                    <Text testID="ride-seats" style={{ fontFamily: FAMILY.display, fontSize: 28, lineHeight: 32, color: t.text, minWidth: 40, textAlign: 'center' }}>
+                      {seats}
+                    </Text>
+                    <Button
+                      testID="ride-seats-plus"
+                      kind="secondary"
+                      label="+"
+                      a11yLabel={tr('rides.seatMore')}
+                      disabled={seats >= 8}
+                      onPress={() => setSeats(Math.min(8, seats + 1))}
+                      style={styles.stepper}
+                    />
+                  </View>
+                  {ride && ride.taken > 1 ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rides.already', { count: ride.taken })}</Text> : null}
+                </View>
+                <TextField testID="ride-note" label={tr('rides.note')} value={note} onChangeText={setNote} maxLength={300} multiline placeholder={tr('rides.notePlaceholder')} />
+                <View style={surface}>
+                  <SwitchRow testID="ride-return" label={tr('rides.return')} help={tr('rides.returnHelp')} value={back} onChange={setBack} />
+                </View>
+                {back ? (
+                  <TimeField
+                    testID="ride-return-time"
+                    label={tr('rides.returnAround')}
+                    help={tr('rides.onDay', { date: fmtDateValue(times.returnDay, dl) })}
+                    value={backTime}
+                    onChange={setBackTime}
+                    error={backEarly ? tr('rides.returnEarly') : null}
+                  />
+                ) : null}
+                {sheet.mode === 'offer' && o.my_status !== 'going' ? (
+                  <View style={surface}>
+                    <SwitchRow testID="ride-commit" label={tr('rides.commit')} help={tr('rides.commitHelp')} value={commit} onChange={setCommit} />
+                  </View>
+                ) : null}
+                {sheet.mode === 'offer' ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rides.offerHint')}</Text> : null}
+              </>
+            )}
+          </ScrollView>
+          <View style={[styles.footer, { borderTopColor: t.divider }]}>
+            <Button
+              testID="ride-submit"
+              kind={sheet.mode === 'cancel' ? 'danger' : 'primary'}
+              disabled={sheet.mode !== 'cancel' && !valid}
+              label={submitLabel}
+              onPress={submit}
+              style={{ alignSelf: 'stretch', minHeight: 52 }}
+            />
           </View>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} {...KEYBOARD_SCROLL}>
-          {sheet.mode === 'cancel' ? (
-            <>
-              <Body>{tr('rides.cancelBody')}</Body>
-              <TextField testID="ride-cancel-reason" label={tr('rides.reason')} value={reason} onChangeText={setReason} maxLength={200} />
-            </>
-          ) : (
-            <>
-              {sheet.mode === 'offer' ? (
-                <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text }}>{tr('rides.offerHeading')}</Text>
-              ) : null}
-              <TimeField testID="ride-time" label={tr('rides.depart')} help={tr('rides.onDay', { date: fmtDateValue(times.departDay, dl) })} value={time} onChange={setTime} />
-              <TextField testID="ride-point" label={tr('rides.point')} value={point} onChangeText={setPoint} maxLength={200} placeholder={tr('rides.pointPlaceholder')} />
-              {places.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -8 }}>
-                  {places.map((p) => (
-                    <Chip
-                      key={p.id}
-                      testID={`ride-place-${p.id}`}
-                      label={p.name}
-                      selected={placeId === p.id}
-                      onPress={() => {
-                        const on = placeId !== p.id;
-                        setPlaceId(on ? p.id : null);
-                        if (on && !point.trim()) setPoint(p.name);
-                      }}
-                    />
-                  ))}
-                </View>
-              ) : null}
-              <View style={[surface, { paddingVertical: 12, paddingHorizontal: 14, gap: 4 }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <Text style={{ flex: 1, fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{tr('rides.seats')}</Text>
-                  <Button
-                    testID="ride-seats-minus"
-                    kind="secondary"
-                    label="−"
-                    a11yLabel={tr('rides.seatLess')}
-                    disabled={seats <= minSeats}
-                    onPress={() => setSeats(Math.max(minSeats, seats - 1))}
-                    style={styles.stepper}
-                  />
-                  <Text testID="ride-seats" style={{ fontFamily: FAMILY.display, fontSize: 28, lineHeight: 32, color: t.text, minWidth: 40, textAlign: 'center' }}>
-                    {seats}
-                  </Text>
-                  <Button
-                    testID="ride-seats-plus"
-                    kind="secondary"
-                    label="+"
-                    a11yLabel={tr('rides.seatMore')}
-                    disabled={seats >= 8}
-                    onPress={() => setSeats(Math.min(8, seats + 1))}
-                    style={styles.stepper}
-                  />
-                </View>
-                {ride && ride.taken > 1 ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rides.already', { count: ride.taken })}</Text> : null}
-              </View>
-              <TextField testID="ride-note" label={tr('rides.note')} value={note} onChangeText={setNote} maxLength={300} multiline placeholder={tr('rides.notePlaceholder')} />
-              <View style={surface}>
-                <SwitchRow testID="ride-return" label={tr('rides.return')} help={tr('rides.returnHelp')} value={back} onChange={setBack} />
-              </View>
-              {back ? (
-                <TimeField
-                  testID="ride-return-time"
-                  label={tr('rides.returnAround')}
-                  help={tr('rides.onDay', { date: fmtDateValue(times.returnDay, dl) })}
-                  value={backTime}
-                  onChange={setBackTime}
-                  error={backEarly ? tr('rides.returnEarly') : null}
-                />
-              ) : null}
-              {sheet.mode === 'offer' && o.my_status !== 'going' ? (
-                <View style={surface}>
-                  <SwitchRow testID="ride-commit" label={tr('rides.commit')} help={tr('rides.commitHelp')} value={commit} onChange={setCommit} />
-                </View>
-              ) : null}
-              {sheet.mode === 'offer' ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rides.offerHint')}</Text> : null}
-            </>
-          )}
-        </ScrollView>
-        <View style={[styles.footer, { borderTopColor: t.divider }]}>
-          <Button
-            testID="ride-submit"
-            kind={sheet.mode === 'cancel' ? 'danger' : 'primary'}
-            disabled={sheet.mode !== 'cancel' && !valid}
-            label={submitLabel}
-            onPress={submit}
-            style={{ alignSelf: 'stretch', minHeight: 52 }}
-          />
-        </View>
-      </View>
+      </KeyboardRoom>
     </Modal>
   );
 }

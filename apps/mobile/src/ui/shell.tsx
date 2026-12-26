@@ -30,7 +30,7 @@ import { NoticeBanners, useMaintenance } from './banners';
 import { Bell, Building, CalendarDays, ChevronDown, Contact, House, type IconType, Info, LogOut, MessageCircle, Search, Settings, User, Users, WifiOff } from './icons';
 import { SidebarApps } from './extensions';
 import { FAMILY, FS } from './fonts';
-import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, IconButton, Text } from './kit';
+import { Badge, CHROME_TEXT_MAX, HeaderBrand, HeaderExtras, HeaderSearch, IconButton, KeyboardRoom, Text } from './kit';
 import { LogoutGuard } from './logout-guard';
 import { useClaimedResults } from './report';
 import { QuickSearchButton } from './quick-search';
@@ -143,7 +143,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </Pressable>
           </View>
         </View>
-        <View style={styles.fill}>
+        <KeyboardRoom>
           <UpdateBanner />
           <ReloadBanner />
           <OfflineBanner />
@@ -153,7 +153,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <ResultToasts />
           <AnswerKeeper />
           <LogoutGuard />
-        </View>
+        </KeyboardRoom>
       </View>
     );
   }
@@ -173,7 +173,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <HeaderExtras.Provider value={<MobileHeaderActions t={t} path={path} bell={bell} onNavy={ownHeader} />}>
     <View style={[styles.fill, { backgroundColor: top, paddingTop: insets.top }]}>
       <StatusBar style={lightTop ? 'dark' : 'light'} />
-      <View style={[styles.fill, { backgroundColor: t.bg }]}>
+      <KeyboardRoom style={{ backgroundColor: t.bg }}>
         <UpdateBanner />
         <ReloadBanner />
         <OfflineBanner />
@@ -182,7 +182,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <ResultToasts />
         <AnswerKeeper />
         <LogoutGuard />
-      </View>
+      </KeyboardRoom>
       <View
         style={[styles.tabbar, { backgroundColor: navBg(n), borderTopColor: t.dark || calm ? n.divider : navBg(n), paddingBottom: Math.max(insets.bottom, 6) }]}
         accessibilityRole="tablist"
