@@ -140,6 +140,6 @@ export function ShareOccurrence({ o, onNavy }: { o: IcsOccurrence; onNavy?: bool
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, width: '100%', maxWidth: 560, alignSelf: 'center', padding: 16, gap: 12 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 'auto', padding: 16, gap: 12 },
 });

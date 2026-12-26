@@ -64,7 +64,7 @@ export function BlockDialog({ request, onClose }: { request: BlockRequest; onClo
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
-  sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, borderTopWidth: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 12, gap: 14 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.6)' },
+  sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, borderTopWidth: 1, width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 'auto', paddingHorizontal: 16, paddingTop: 12, gap: 14 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

@@ -341,8 +341,8 @@ export function RulesPrompt() {
 
 const styles = {
   ...StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
-    sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, borderTopWidth: 1, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '92%' },
+    backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.6)' },
+    sheet: { borderTopLeftRadius: RADIUS, borderTopRightRadius: RADIUS, borderTopWidth: 1, width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 'auto', maxHeight: '92%' },
     handleWrap: { alignItems: 'center', paddingTop: 8 },
     handle: { width: 40, height: 4, borderRadius: 2 },
     head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16, paddingRight: 8, paddingVertical: 4 },

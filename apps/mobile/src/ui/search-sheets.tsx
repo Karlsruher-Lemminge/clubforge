@@ -229,8 +229,8 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', minHeight: 44, maxWidth: '100%', flexShrink: 1 },
   chipMain: { gap: 5, paddingLeft: 10, paddingRight: 10, borderRadius: 17, flexShrink: 1 },
   chipClear: { width: 30, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -6 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', maxHeight: '90%' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { borderTopLeftRadius: RADIUS * 2, borderTopRightRadius: RADIUS * 2, width: '100%', maxWidth: 560, alignSelf: 'center', marginTop: 'auto', maxHeight: '90%' },
   // Feste Zeilen statt Umbruch mit 100/7 %: nativ gerundet passte der Sonntag nicht mehr hinein, alle Tage verrutschten
   week: { flexDirection: 'row' },
   cell: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },

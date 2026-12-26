@@ -38,6 +38,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 - **Pfeile im Kalender:** Nach dem Klick bleibt kein halber Rahmen mehr stehen.
 - **Mac-App:** Änderungen anderer, neue Nachrichten und abgelehnte Zusagen erscheinen sofort. Bisher konnten sie bis zu 20 Sekunden liegen bleiben.
   Ein eigener Reverse Proxy vor der Sync-Adresse muss dafür WebSocket durchlassen.
+- **Auswahl von unten auf breiten Bildschirmen:** Der Hintergrund ist ganz abgedunkelt, auch neben der Auswahl, und ein Klick daneben schließt sie.
 - **Vereinsfarben im Dunkeln:** Die Leiste mit den Reitern und die Zähler folgen den Farben des Vereins. Bisher waren sie braun und orange,
   wenn ein Verein seine Farben in der Verwaltung eingestellt hatte.
 - **iPhone, Tastatur:** Sie verdeckt beim Verbinden, Anmelden, Melden und bei Mitfahrten keine Felder und Knöpfe mehr. Der Code aus der Mail
