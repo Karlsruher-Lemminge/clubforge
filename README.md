@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.webp" alt="clubforge: Eure App. Euer Server. Euer Verein." width="100%">
+  <img src="docs/assets/banner.webp" alt="clubforge: Die App für euren Verein, auf eurem Server. Dieselbe App in den Farben dreier Vereine" width="100%">
 </p>
 
 # clubforge
@@ -25,7 +25,7 @@ available offline, in German and English. Each club runs its own server. It is i
 | **ein Plugin schreiben oder ein Programm anbinden** | [Plugins](docs/plugins/README.md), [Schnittstellen](docs/api/README.md), [Assistenten (MCP)](docs/mcp/README.md) |
 
 <p align="center">
-  <img src="docs/assets/screens.webp" alt="Die Web-App mit dem Kalender in der Wochenansicht, davor drei Handys: Startseite „Heute“, ein Termin mit Zusage und die Chats" width="100%">
+  <img src="docs/assets/screens.webp" alt="Die Web-App mit dem Kalender in der Wochenansicht, davor drei Handys: Startseite „Heute“, ein Termin mit Radstrecke und eine Umfrage im Chat" width="100%">
 </p>
 
 *Beispieldaten eines erfundenen Vereins.*

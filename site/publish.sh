@@ -37,8 +37,7 @@ printf '{"version":"%s"}\n' "$(tr -d '[:space:]' <"$SRC/../VERSION")" >"$WORK/re
 rsync -a "${EXCLUDES[@]}" "$SRC"/ "$WORK/repo"/
 touch "$WORK/repo/.nojekyll"
 
-# Installationsskript samt Prüfsumme: der einzige Weg zum Skript, der keinen Zugriff auf das (private) Code-Repository
-# braucht. Gleiche Dateien hängen am GitHub-Release (release.yml).
+# Installationsskript samt Prüfsumme: kurze, feste Adresse für die Anleitungen. Gleiche Dateien hängen am GitHub-Release (release.yml).
 cp "$SRC/../deploy/install.sh" "$WORK/repo/install.sh"
 # Vorlage für cloud-init: der Einrichtungs-Assistent (einrichten/) füllt sie im Browser aus
 cp "$SRC/../deploy/cloud-init.yaml" "$WORK/repo/cloud-init.yaml"
