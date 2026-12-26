@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+## [0.8.9] - 2026-12-26
+
 ### Neu
 
 - **Mitglieder aus jedem Verwaltungsprogramm:** Ein Plugin oder Skript kann die Mitgliederliste liefern (Recht `members:sync`). Ein Admin
@@ -1306,7 +1308,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.8...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.9...HEAD
+[0.8.9]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.8...v0.8.9
 [0.8.8]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
 [0.8.7]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
 [0.8.6]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
