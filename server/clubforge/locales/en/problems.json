@@ -627,5 +627,8 @@
   "Diese Einsendung gibt es nicht mehr": "This submission no longer exists",
   "Eigene Felder: Möglichkeiten gehören genau zu einer Auswahl": "Custom fields: options belong exactly to a choice",
   "Eigene Felder: jede Möglichkeit nur einmal": "Custom fields: each option only once",
-  "Eigene Felder: jede ID nur einmal": "Custom fields: each ID only once"
+  "Eigene Felder: jede ID nur einmal": "Custom fields: each ID only once",
+  "Diesen Bildschirm gibt es nicht mehr": "This screen no longer exists",
+  "Ein Bildschirm zeigt nur Gruppen, die nicht privat oder archiviert sind": "A screen only shows groups that aren't private or archived",
+  "Mehr als 20 Bildschirme gehen nicht": "You can't have more than 20 screens"
 }

@@ -107,7 +107,9 @@
       "other": "{count} offene Konflikte"
     },
     "auth": "Anmeldung",
-    "authSub": "Link per Mail, Google, Microsoft und andere Anmeldedienste"
+    "authSub": "Link per Mail, Google, Microsoft und andere Anmeldedienste",
+    "screens": "Bildschirme",
+    "screensSub": "{events} im Vereinsheim anzeigen, ohne Konto"
   },
   "modules": {
     "stateOn": "An",
@@ -585,7 +587,8 @@
       "personal": "Programme",
       "personal_key": "Keys für Programme",
       "assistant": "Assistenten",
-      "app": "Apps"
+      "app": "Apps",
+      "screen": "Bildschirme"
     },
     "action": {
       "image_approve": "Bild oder Video freigegeben",
@@ -709,7 +712,11 @@
       "app_api_allow": "Eine App darf im Namen der Person handeln",
       "app_api_end": "Zugriff einer App beendet",
       "app_api_reuse": "Token einer App doppelt benutzt, Zugriff beendet",
-      "app_code_reuse": "Anmeldecode einer App doppelt benutzt"
+      "app_code_reuse": "Anmeldecode einer App doppelt benutzt",
+      "screen_create": "Bildschirm angelegt",
+      "screen_update": "Bildschirm geändert",
+      "screen_link": "Neuer Link für Bildschirm",
+      "screen_delete": "Bildschirm entfernt"
     },
     "field": {
       "name": "Name",
@@ -1538,5 +1545,32 @@
     "people": "Person suchen",
     "groupsHidden": "Weitere ausgewählte sind inzwischen privat oder archiviert: {count}. Sie zählen nicht mehr.",
     "summary": "Nutzen dürfen es: {names}"
+  },
+  "screens": {
+    "intro": "Ein Bildschirm zeigt kommende {events} auf einem Fernseher oder Tablet, zum Beispiel im Vereinsheim. Du öffnest dort nur den Link, eine Anmeldung braucht es nicht.",
+    "who": "Jede Person mit dem Link sieht {events} des ganzen Vereins mit Titel, Zeit und Ort. Namen, Zusagen und Beschreibungen stehen nie dort.",
+    "none": "Noch kein Bildschirm.",
+    "new": "Neuer Bildschirm",
+    "edit": "Bildschirm bearbeiten",
+    "name": "Name",
+    "namePh": "z. B. Vereinsheim",
+    "days": "Zeitraum",
+    "daysN": {
+      "one": "Heute",
+      "other": "{count} Tage"
+    },
+    "groups": "Auch {events} dieser {groups}",
+    "groupsHelp": "Private {groups} stehen nicht zur Wahl.",
+    "location": "Orte zeigen",
+    "news": "Überschriften der letzten Neuigkeiten zeigen",
+    "create": "Link erstellen",
+    "created": "Bildschirm angelegt",
+    "linkBody": "Er steht nur jetzt hier. Öffne ihn auf dem Gerät, das ihn zeigen soll.",
+    "newLink": "Neuer Link",
+    "newLinkConfirm": "Alter Link gilt dann nicht mehr. Erstellen?",
+    "removed": "Bildschirm entfernt",
+    "removeConfirm": "Wirklich entfernen?",
+    "seen": "Zuletzt geöffnet: {when}",
+    "never": "Noch nicht geöffnet"
   }
 }

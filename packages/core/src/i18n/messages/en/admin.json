@@ -107,7 +107,9 @@
       "other": "{count} open conflicts"
     },
     "auth": "Sign-in",
-    "authSub": "Link by email, Google, Microsoft and other identity services"
+    "authSub": "Link by email, Google, Microsoft and other identity services",
+    "screens": "Screens",
+    "screensSub": "Show {events} at the clubhouse, no account needed"
   },
   "modules": {
     "stateOn": "On",
@@ -585,7 +587,8 @@
       "personal": "Programs",
       "personal_key": "Keys for programs",
       "assistant": "Assistants",
-      "app": "Apps"
+      "app": "Apps",
+      "screen": "Screens"
     },
     "action": {
       "image_approve": "Image or video approved",
@@ -709,7 +712,11 @@
       "app_api_allow": "App allowed to act for the person",
       "app_api_end": "App access ended",
       "app_api_reuse": "App token used twice, access ended",
-      "app_code_reuse": "App sign-in code used twice"
+      "app_code_reuse": "App sign-in code used twice",
+      "screen_create": "Screen created",
+      "screen_update": "Screen changed",
+      "screen_link": "New link for screen",
+      "screen_delete": "Screen removed"
     },
     "field": {
       "name": "Name",
@@ -1538,5 +1545,32 @@
     "people": "Search for a person",
     "groupsHidden": "Others you selected are now private or archived: {count}. They no longer count.",
     "summary": "Who can use it: {names}"
+  },
+  "screens": {
+    "intro": "A screen shows upcoming {events} on a TV or tablet, for example at the clubhouse. You only open the link there, no sign-in needed.",
+    "who": "Anyone with the link sees {events} for the whole club with title, time and place. Names, replies and descriptions never appear.",
+    "none": "No screen yet.",
+    "new": "New screen",
+    "edit": "Edit screen",
+    "name": "Name",
+    "namePh": "e.g. clubhouse",
+    "days": "Period",
+    "daysN": {
+      "one": "Today",
+      "other": "{count} days"
+    },
+    "groups": "Also {events} of these {groups}",
+    "groupsHelp": "Private {groups} can't be chosen.",
+    "location": "Show places",
+    "news": "Show headlines of the latest news",
+    "create": "Create link",
+    "created": "Screen created",
+    "linkBody": "It is shown only now. Open it on the device that should show it.",
+    "newLink": "New link",
+    "newLinkConfirm": "The old link will stop working. Create?",
+    "removed": "Screen removed",
+    "removeConfirm": "Really remove?",
+    "seen": "Last opened: {when}",
+    "never": "Not opened yet"
   }
 }

@@ -40,6 +40,7 @@ export const SmilePlus = i(L.SmilePlus);
 export const MoreHorizontal = i(L.Ellipsis);
 export const ChevronDown = i(L.ChevronDown);
 export const ChevronUp = i(L.ChevronUp);
+export const Monitor = i(L.Monitor);
 export const Wrench = i(L.Wrench);
 export const TriangleAlert = i(L.TriangleAlert);
 export const ListChecks = i(L.ListChecks);

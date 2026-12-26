@@ -694,6 +694,9 @@ immer `cf_occurrence_has_deps`, sonst löschte der Abgleich beantwortete Termine
   `/auth/token` prüft nicht), App und Desktop vergleichen selbst (`ownHeaders`). Wer aus lokalen Daten sendet, ruft `auth.headers(me)`, nie ohne Person.
 - Suche und Schnellsuche teilen `src/search.ts` und `foldedHit` (core): Texte blockierter Personen und selbst gemeldete
   Nachrichten bleiben dort wie im Chat zugeklappt; neue Trefferarten dort eintragen.
+- Bildschirm im Vereinsheim (Migration `0081`, `screens.py`): `/anzeige/<token>` ohne Anmeldung. Die Daten wählt allein `cf_screen`
+  (DEFINER, Prüfsumme des Links): Vereinstermine und die ausgesuchter, nicht privater Gruppen, nie Personen oder Texte. Ein neues
+  Feld dort steht öffentlich an der Wand; `test_screens.py` hält die Liste fest. Verwaltet nur über REST, nie als Command.
 - Google-Kalender (`gcal.py`, Migration `0029`): Tabellen `gcal_*` nur für Vereins-Admins (RLS), nicht im Sync. Der Consumer
   `gcal` stellt Einzeltermine in `gcal_queue`, `gcal_once` überträgt sie (Google-ID = Einzeltermin-ID in Hex, idempotent
   über `gcal_mapping`). Die API sieht unter RLS nicht alle Termine; Änderungen an der Konfiguration setzen deshalb

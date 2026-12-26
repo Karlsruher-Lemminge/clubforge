@@ -14,6 +14,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   ein und bekommen einen Link; jede Einsendung wartet, bis jemand sie übernimmt ([docs/plugins](docs/plugins/referenz/oeffentlich.md)).
 - **Eigene Profilfelder:** Der Verein ergänzt Felder wie „Schwimmabzeichen“ oder „Lizenz gültig bis“ als Text, Auswahl oder Datum
   (Verwaltung › Profil und Sportarten). Jede Person füllt sie selbst aus und entscheidet, wer sie sieht.
+- **Bildschirm im Vereinsheim:** Ein Link zeigt die kommenden Termine auf einem Fernseher oder Tablet, ohne Konto und ohne Namen
+  (Verwaltung › Bildschirme, [docs/betrieb](docs/betrieb/bildschirm.md)).
 
 ## [0.8.5] - 2026-12-26
 

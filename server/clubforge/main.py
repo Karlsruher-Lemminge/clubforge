@@ -38,6 +38,7 @@ from . import (
     profile,
     push,
     push_gateway,
+    screens,
     search,
     service_events,
     version,
@@ -72,10 +73,11 @@ from .plugins.notices import Limited as NotifyLimited
 class RedactTokens(logging.Filter):
     """Zugriffslog ohne Geheimnisse aus der URL: Export-Link (`token=`), Abmelde-Link (`t=`), signierte Datei-Links
     (`sig=`), OIDC-Rückkehr (`code=`, `state=`), Abmelden aus Apps
-    (`id_token_hint=`), Anmelden an Apps (`login_hint=`, oft die Mailadresse), Kalender-Abo (`/ical/<token>`)."""
+    (`id_token_hint=`), Anmelden an Apps (`login_hint=`, oft die Mailadresse), Kalender-Abo (`/ical/<token>`),
+    Bildschirm (`/anzeige/<token>`)."""
 
     PATTERNS = ((re.compile(r"([?&](?:t|token|sig|code|state|id_token_hint|login_hint)=)[^&#]*"), r"\1***"),
-                (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"),
+                (re.compile(r"(/ical/)[^/?#]+"), r"\1***.ics"), (re.compile(r"(/anzeige/)[^/?#]+"), r"\1***"),
                 # Key oder Token, die nur in die Kopfzeile gehören und trotzdem in der URL stehen
                 (re.compile(r"(cf[akors]_)[\w-]+"), r"\1***"))
 
@@ -153,6 +155,8 @@ app.include_router(auth_providers.router)
 app.include_router(auth_providers.me_router)
 app.include_router(commands.router)
 app.include_router(search.router)
+app.include_router(screens.router)
+app.include_router(screens.page_router)
 app.include_router(ical.router, dependencies=[club_config.module_gate("ical")])
 app.include_router(events.router)
 app.include_router(archive.router)

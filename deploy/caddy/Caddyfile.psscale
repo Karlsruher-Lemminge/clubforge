@@ -144,6 +144,12 @@ https://:{$APP_PORT} {
 		header ?Content-Security-Policy "default-src 'none'; form-action 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000
 	}
+	# Bildschirm im Vereinsheim (screens.py): vom Server gerendert, seine CSP lässt nur das eigene Skript zu
+	handle /anzeige/* {
+		request_header -Cookie
+		header ?Content-Security-Policy "default-src 'none'; form-action 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
 	# Logos und Schrift des Vereins: lokal in deploy/branding (nicht im Image), Dateinamen aus CLUB_LOGO/CLUB_FAVICON.
 	# Auch direkt aufgerufen (SVG) ohne Skripte, Nachladen und Formulare
 	handle_path /branding/* {

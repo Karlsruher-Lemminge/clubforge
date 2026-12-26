@@ -1,7 +1,7 @@
 /** Eigene Profilfelder (Migration 0080): Ada legt sie an, Mia füllt sie aus und gibt eins frei, Tom sieht genau das. */
 import { expect, test } from '@playwright/test';
 
-import { expectLayout, openApp } from './helpers';
+import { expectLayout, openApp, ownerSql, PERSONAS } from './helpers';
 
 test('Eigene Profilfelder: anlegen, ausfüllen, freigeben, streichen', async ({ browser }) => {
   const ada = await openApp(browser, 'ada');
@@ -33,8 +33,9 @@ test('Eigene Profilfelder: anlegen, ausfüllen, freigeben, streichen', async ({ 
   await expect(track.getByTestId('pf-own.lieblingsstrecke-vis-tag')).toHaveText('Nur du');
   await expectLayout(mia.page, 'Eigene Profilfelder ausfüllen');
 
+  const [{ id }] = await ownerSql<{ id: string }>('SELECT id FROM member WHERE email = $1', [PERSONAS.mia]);
   const tom = await openApp(browser, 'tom');
-  await tom.page.goto(`/verzeichnis/${mia.id}`);
+  await tom.page.goto(`/verzeichnis/${id}`);
   await expect(tom.page.getByTestId('profile-field-own.schwimmabzeichen-value')).toHaveText('Silber', { timeout: 60_000 });
   await expect(tom.page.getByText('Am See entlang')).toHaveCount(0);
 

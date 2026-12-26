@@ -111,7 +111,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'app_not_found', 'app_role_exists', 'app_role_not_found', 'key_not_found', 'login_required', 'right_not_granted', 'too_many_roles', 'too_many_apps', 'too_many_keys',
   // Plugins
   'access_required', 'app_required', 'clubforge_too_old', 'collection_not_found', 'consent_required', 'foreign_context', 'identity_none',
-  'identity_required', 'invalid_cursor', 'field_invalid', 'invalid_form', 'form_restricted', 'submission_not_found', 'invalid_import', 'invalid_restriction', 'invalid_role', 'invalid_scope', 'invalid_setting', 'limit_reached', 'namespace_taken',
+  'identity_required', 'invalid_cursor', 'field_invalid', 'invalid_form', 'invalid_group', 'form_restricted', 'submission_not_found', 'invalid_import', 'invalid_restriction', 'invalid_role', 'invalid_scope', 'invalid_setting', 'limit_reached', 'namespace_taken',
   'no_files', 'no_previous', 'no_service', 'no_update_url', 'update_mismatch', 'update_unreachable', 'no_subject', 'not_approved', 'nothing_to_approve', 'online_only', 'own_host', 'package_required',
   'page_not_found', 'plugin_account', 'plugin_disabled', 'plugin_forbidden', 'plugin_not_found', 'public_restricted', 'quota_exceeded', 'record_id_taken', 'record_key_used', 'restriction_choice',
   'restriction_required', 'scope_conflict', 'scope_required', 'service_url_choice', 'service_url_required', 'setting_required', 'stale',
@@ -122,7 +122,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
 export const ROUTES: ReadonlySet<string> = new Set([
   '/', '/admin', '/admin/anmeldung', '/admin/datenschutz', '/admin/fehlerberichte', '/admin/google-kalender', '/admin/inhalte',
   '/admin/integrationen', '/admin/loeschanfragen', '/admin/meldungen', '/admin/mitglieder', '/admin/mitgliederquelle', '/admin/module',
-  '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/apps', '/admin/programme', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system',
+  '/admin/bildschirme', '/admin/orte', '/admin/plugins', '/admin/profil', '/admin/apps', '/admin/programme', '/admin/protokoll', '/admin/standards', '/admin/struktur', '/admin/suche', '/admin/system',
   '/admin/verein', '/admin/wartung', '/anmelden', '/chats', '/chats/[id]', '/chats/neu', '/chats/umfrage', '/einsendungen/[slug]', '/erweiterung/[slug]/[seite]', '/glocke', '/info/[id]',
   '/join', '/kalender', '/meldungen/[id]', '/neuigkeiten', '/neuigkeiten/[id]', '/neuigkeiten/bearbeiten/[id]', '/neuigkeiten/neu', '/profil',
   '/profil/anmeldewege', '/profil/bearbeiten', '/profil/benachrichtigungen', '/profil/darstellung', '/profil/daten',

@@ -115,6 +115,11 @@ def check(base: str) -> int:
         expect(f"/formular {method}", (status, seen(h)), (200, {"path": "/formular/a/b", "cookie": None}))
         expect("CSP /formular", "form-action 'none'" in dict(h)["Content-Security-Policy"], True)
 
+    # Bildschirm im Vereinsheim: ebenso; benachbarte Pfade bleiben bei der App
+    status, h = ask(base, "/anzeige/abc", headers={"Cookie": "cf_session=geheim"})
+    expect("/anzeige", (status, seen(h)), (200, {"path": "/anzeige/abc", "cookie": None}))
+    expect("CSP /anzeige", "form-action 'none'" in dict(h)["Content-Security-Policy"], True)
+
     # MCP: jede Methode erreicht die API, ohne Cookie; benachbarte Pfade bleiben bei der App
     for method in ("POST", "GET", "DELETE"):
         status, h = ask(base, "/mcp", method, {"Cookie": "cf_session=geheim", "Authorization": "Bearer cfk_x"}, b"{}")

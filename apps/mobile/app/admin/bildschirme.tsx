@@ -1,0 +1,140 @@
+/**
+ * Verwaltung › Bildschirme (Server `screens.py`): Links, die kommende Termine ohne Konto zeigen, etwa auf dem Fernseher im
+ * Vereinsheim. Den Link nennt der Server nur einmal; geht er verloren, gibt es einen neuen.
+ */
+import { useQuery } from '@powersync/react';
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import { useAllTerms } from '../../src/club-config';
+import { useI18n } from '../../src/i18n';
+import { useSession } from '../../src/session';
+import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
+import { FS } from '../../src/ui/fonts';
+import { SecretBox, whenText } from '../../src/ui/integrations-admin';
+import { Button, Card, Chip, ConfirmButton, Group, Loading, Section, Segmented, SwitchRow, Text, TextField } from '../../src/ui/kit';
+import { useTheme } from '../../src/ui/theme';
+
+interface ScreenForm {
+  name: string;
+  rudel_ids: string[];
+  days: number;
+  show_location: boolean;
+  show_news: boolean;
+}
+interface ClubScreen extends ScreenForm {
+  id: string;
+  last_seen_at: string | null;
+}
+
+const BASE = '/api/v1/admin/screens';
+const EMPTY: ScreenForm = { name: '', rudel_ids: [], days: 7, show_location: true, show_news: false };
+const DAYS = [1, 3, 7, 14];
+const Q_GROUPS = "SELECT id, name FROM rudel WHERE kind <> 'all_members' AND archived_at IS NULL AND visibility <> 'private' ORDER BY name";
+
+export default function ScreensAdmin() {
+  const t = useTheme();
+  const { t: tr, locale } = useI18n();
+  const terms = useAllTerms();
+  const { auth } = useSession();
+  const a = useAdminAction();
+  const { data: groups } = useQuery<{ id: string; name: string }>(Q_GROUPS);
+  const [list, setList] = useState<ClubScreen[] | null>(null);
+  const [form, setForm] = useState<ScreenForm>(EMPTY);
+  const [editing, setEditing] = useState<string | null>(null);
+  // wo der Link entstand, steht er auch: am Bildschirm oder unter dem Formular
+  const [link, setLink] = useState<{ at: string; url: string } | null>(null);
+  const words = { events: terms.event.other, groups: terms.group.other };
+  const { wrap } = a;
+
+  const load = useCallback(async () => setList(await wrap(() => auth.apiGet<ClubScreen[]>(BASE))), [auth, wrap]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const act = async (at: string, p: () => Promise<{ url?: string } | null | undefined>, ok: string) => {
+    let url: string | undefined;
+    if ((await wrap(async () => ((url = (await p())?.url), true), ok)) === null) return;
+    setLink(url ? { at, url } : null);
+    setForm(EMPTY);
+    setEditing(null);
+    setList(await auth.apiGet<ClubScreen[]>(BASE).catch(() => list));
+  };
+  const body = { ...form, name: form.name.trim() };
+  const submit = () =>
+    editing ? act('form', async () => (await auth.apiSend('PUT', `${BASE}/${editing}`, body), null), tr('admin.saved')) : act('form', () => auth.apiSend<{ url: string }>('POST', BASE, body), tr('admin.screens.created'));
+  const set = (change: Partial<ScreenForm>) => setForm({ ...form, ...change });
+  const edit = (s: ClubScreen) => {
+    setEditing(s.id);
+    setLink(null);
+    // eine inzwischen private Gruppe steht nicht mehr zur Wahl und darf das Speichern nicht verhindern
+    setForm({ name: s.name, rudel_ids: s.rudel_ids.filter((id) => groups.some((g) => g.id === id)), days: s.days, show_location: s.show_location, show_news: s.show_news });
+  };
+  const days = DAYS.includes(form.days) ? DAYS : [...DAYS, form.days].sort((x, y) => x - y);
+
+  const shown = (at: string) => (link?.at === at ? <SecretBox s={{ kind: 'token', value: link.url }} body={tr('admin.screens.linkBody')} onDone={() => setLink(null)} /> : null);
+
+  return (
+    <AdminPage testID="admin-screens" title={tr('admin.home.screens')} subtitle={tr('admin.home.screensSub', words)} action={a}>
+      <View style={{ gap: 24, maxWidth: 760 }}>
+        <View style={{ gap: 8 }}>
+          <Hint>{tr('admin.screens.intro', words)}</Hint>
+          <Hint>{tr('admin.screens.who', words)}</Hint>
+        </View>
+
+        {!list ? (
+          a.error ? <Button kind="secondary" label={tr('plugins.page.reload')} onPress={() => void load()} /> : <Loading />
+        ) : !list.length ? (
+          <Text testID="screens-empty" style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.screens.none')}</Text>
+        ) : (
+          <View style={{ gap: 12 }}>
+            {list.map((s) => (
+              <Card key={s.id} testID={`screen-${s.id}`}>
+                <View style={{ gap: 10 }}>
+                  <View style={{ gap: 2 }}>
+                    <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{s.name}</Text>
+                    <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{s.last_seen_at ? tr('admin.screens.seen', { when: whenText(s.last_seen_at, tr, locale) }) : tr('admin.screens.never')}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <Button testID={`screen-edit-${s.id}`} kind="secondary" label={tr('admin.structure.edit')} disabled={a.busy} onPress={() => edit(s)} />
+                    <ConfirmButton testID={`screen-link-${s.id}`} label={tr('admin.screens.newLink')} confirm={tr('admin.screens.newLinkConfirm')} disabled={a.busy} onPress={() => void act(s.id, () => auth.apiSend<{ url: string }>('POST', `${BASE}/${s.id}/link`, {}), tr('admin.saved'))} />
+                    <ConfirmButton testID={`screen-remove-${s.id}`} label={tr('admin.remove')} confirm={tr('admin.screens.removeConfirm')} disabled={a.busy} onPress={() => void act(s.id, async () => (await auth.apiSend('DELETE', `${BASE}/${s.id}`), null), tr('admin.screens.removed'))} />
+                  </View>
+                  {shown(s.id)}
+                </View>
+              </Card>
+            ))}
+          </View>
+        )}
+
+        <Section title={editing ? tr('admin.screens.edit') : tr('admin.screens.new')} testID="screen-form">
+          <View style={{ gap: 14 }}>
+            <TextField testID="screen-name" label={tr('admin.screens.name')} value={form.name} onChangeText={(name) => set({ name })} maxLength={80} placeholder={tr('admin.screens.namePh')} />
+            <Segmented radio label={tr('admin.screens.days')} value={String(form.days)} onChange={(d) => set({ days: Number(d) })} options={days.map((d) => ({ key: String(d), label: tr('admin.screens.daysN', { count: d }), testID: `screen-days-${d}` }))} />
+            {groups.length ? (
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.text }}>{tr('admin.screens.groups', words)}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {groups.map((g) => {
+                    const on = form.rudel_ids.includes(g.id);
+                    return <Chip key={g.id} testID={`screen-group-${g.id}`} label={g.name} selected={on} onPress={() => set({ rudel_ids: on ? form.rudel_ids.filter((x) => x !== g.id) : [...form.rudel_ids, g.id] })} />;
+                  })}
+                </View>
+                <Hint>{tr('admin.screens.groupsHelp', words)}</Hint>
+              </View>
+            ) : null}
+            <Group>
+              <SwitchRow testID="screen-location" label={tr('admin.screens.location')} value={form.show_location} onChange={(show_location) => set({ show_location })} />
+              <SwitchRow testID="screen-news" label={tr('admin.screens.news')} value={form.show_news} onChange={(show_news) => set({ show_news })} />
+            </Group>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <Button testID="screen-save" label={editing ? tr('common.save') : tr('admin.screens.create')} disabled={a.busy || !body.name} onPress={() => void submit()} />
+              {editing ? <Button kind="ghost" label={tr('common.cancel')} onPress={() => (setEditing(null), setForm(EMPTY))} /> : null}
+            </View>
+            {shown('form')}
+          </View>
+        </Section>
+      </View>
+    </AdminPage>
+  );
+}
