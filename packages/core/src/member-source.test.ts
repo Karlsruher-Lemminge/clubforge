@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { emailFieldsFromText, fmtReportValue, identityFieldsFromText, runSummary, sourceStatus, type SyncRun } from './member-source';
+import { chosenFields, emailFieldsFromText, fieldConfig, fmtReportValue, groupMapping, identityFieldsFromText, runSummary, sourceFields, type SourceInspection, sourceStatus, type SyncRun } from './member-source';
 
 describe('Mitgliederquelle', () => {
   it('fasst einen Lauf kurz zusammen', () => {
@@ -44,5 +44,39 @@ describe('Mitgliederquelle', () => {
       { field: 'X', source: 'other' },
     ]);
     expect(identityFieldsFromText('Google Workspace ID = google\nOhne Weg\nA=b=c = Böse')).toEqual([{ field: 'Google Workspace ID', provider: 'google' }]);
+  });
+
+  const seen: SourceInspection = {
+    members: 10,
+    fields: [
+      { key: 'primary', field: null, filled: 9, only: 0, suggested: true },
+      { key: 'private', field: null, filled: 3, only: 1, suggested: true },
+      { key: 'custom', field: 'Workspace E-Mail', filled: 4, only: 0, suggested: true },
+      { key: 'custom', field: 'Notfallkontakt', filled: 4, only: 0, suggested: false },
+    ],
+    groups: [{ name: 'Laufen', count: 5 }, { name: 'Passive', count: 2 }],
+  };
+
+  it('schlägt vor der ersten Übernahme Felder vor und behält danach die Auswahl', () => {
+    expect([...chosenFields({}, sourceFields({}, seen), true)]).toEqual(['primary', 'private', 'custom:Workspace E-Mail']);
+    const config = { workspace_field: 'Leeres Feld', email_fields: [{ field: 'Notfallkontakt', source: 'private' as const }], skip_fields: ['private' as const, 'company' as const] };
+    const fields = sourceFields(config, seen);
+    expect(fields.at(-1)).toMatchObject({ field: 'Leeres Feld', filled: 0 });
+    const chosen = chosenFields(config, fields, false);
+    expect([...chosen]).toEqual(['primary', 'custom:Notfallkontakt', 'custom:Leeres Feld']);
+    // unverändert gespeichert bleibt alles, auch die Einstellung zu einem Feld, das gerade leer ist
+    expect(fieldConfig(config, fields, chosen)).toEqual({ ...config, skip_fields: ['company', 'private'] });
+    expect(fieldConfig({}, sourceFields({}, seen), new Set(['primary', 'custom:Workspace E-Mail']))).toEqual({
+      workspace_field: null, email_fields: [{ field: 'Workspace E-Mail', source: 'workspace' }], skip_fields: ['private'],
+    });
+  });
+
+  it('ordnet gleichnamige Gruppen zu und zeigt alte Zuordnungen', () => {
+    const departments = [{ id: 'd1', name: 'laufen' }, { id: 'd2', name: 'Rad' }];
+    expect(groupMapping({ departments: { RA: 'd2' } }, seen, departments)).toEqual([
+      { name: 'Laufen', count: 5, department: 'd1' },
+      { name: 'Passive', count: 2, department: null },
+      { name: 'RA', count: null, department: 'd2' },
+    ]);
   });
 });

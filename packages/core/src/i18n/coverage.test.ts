@@ -14,7 +14,7 @@ import { APP_CLAIMS, APP_ICONS } from '../apps';
 import { BELL_BUNDLES } from '../bell';
 import { AUTH_EMAIL_SOURCES, AUTH_PROVIDER_REASONS, AUTH_TEMPLATES } from '../auth-flow';
 import { MODULES, TERM_KEYS } from '../club-config';
-import { CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, RUN_STATUSES } from '../member-source';
+import { ADDRESS_STATES, CHANGE_FIELDS, CHANGE_OPS, CONFLICT_KINDS, CONTACT_FIELDS, CSV_FIELDS, RUN_STATUSES } from '../member-source';
 import { REPORT_REASONS } from '../moderation';
 import { RANGE_PRESETS } from '../search-filters';
 import { NOTIFICATION_LEVELS } from '../notification-levels';
@@ -98,6 +98,10 @@ describe('Katalog deckt den Code ab', () => {
       ...CHANGE_OPS.map((s) => `admin.ms.op.${s}`),
       ...CONFLICT_KINDS.map((s) => `admin.ms.kindLabel.${s}`),
       ...CHANGE_FIELDS.map((s) => `admin.ms.field.${s}`),
+      ...CSV_FIELDS.map((s) => `admin.ms.column.${s}`),
+      ...['primary', ...CONTACT_FIELDS].map((s) => `admin.ms.fieldName.${s}`),
+      ...ADDRESS_STATES.map((s) => `admin.ms.probeState.${s}`),
+      ...['source', 'fields', 'columns', 'groups', 'preview'].map((s) => `admin.ms.step.${s}`),
       ...['going', 'maybe', 'declined', 'waitlist'].map((s) => `calendar.status.${s}`),
       ...RANGE_PRESETS.map((p) => `search.preset.${p}`),
       ...QUICK_PAGES.flatMap((p) => [p.label, p.hint]).filter((k) => k !== undefined),

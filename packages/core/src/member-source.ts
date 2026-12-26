@@ -5,7 +5,7 @@
 import { dateLocale, fmtDay, fmtTime } from './format';
 import { type Locale, translate } from './i18n';
 
-export type SourceKind = 'none' | 'csv' | 'easyverein';
+export type SourceKind = 'none' | 'csv' | 'easyverein' | 'service';
 export const RUN_STATUSES = ['queued', 'running', 'ok', 'aborted', 'failed'] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 export const CHANGE_OPS = ['new', 'update', 'deactivate', 'reactivate'] as const;
@@ -45,6 +45,12 @@ export interface SourceConfig {
   departments: Record<string, string>;
   easyverein_url?: string;
   workspace_field?: string | null;
+  /** Kontaktfelder von easyVerein, die nicht für die Anmeldung zählen */
+  skip_fields?: ContactField[];
+  /** CSV: Angabe → Überschrift der Datei, leer = keine Spalte */
+  csv_columns?: Record<string, string>;
+  /** Dienstkonto, das die Liste liefert (Quelle `service`) */
+  service_account?: string | null;
   /** Zusatzfelder mit weiteren Adressen (SPEC-anmeldung § 3) */
   email_fields?: { field: string; source: EmailFieldSource }[];
   /** Zusatzfelder mit der Kennung eines Anmeldewegs (Wert = `sub` beim Anbieter) */
@@ -55,7 +61,105 @@ export interface SourceConfig {
   interval_hours?: 1 | 6 | 24;
 }
 
+export const CONTACT_FIELDS = ['company', 'company_invoice', 'private'] as const;
+export type ContactField = (typeof CONTACT_FIELDS)[number];
+export const CSV_FIELDS = ['externe_id', 'vorname', 'nachname', 'status', 'eintrittsjahr', 'email', 'email_2', 'abteilungen'] as const;
+
+/** Ein Feld der Quelle, in dem Mailadressen stehen. `only`: Mitglieder ohne Eintrag unter „E-Mail“. */
+export interface SourceField {
+  key: 'primary' | ContactField | 'custom';
+  field: string | null;
+  filled: number;
+  only: number;
+  suggested: boolean;
+}
+
+/** Was die Quelle enthält (Lauf mit `inspect`), ohne Personen. */
+export interface SourceInspection {
+  members: number;
+  custom_fields?: number;
+  fields: SourceField[];
+  groups: { name: string; count: number }[];
+  errors?: { line?: number; error: string }[];
+}
+
+export interface CsvColumns {
+  header: string[];
+  columns: Record<string, string>;
+  required: string[];
+}
+
+export interface AddressCheck {
+  state: 'ok' | 'shared' | 'inactive' | 'blocked' | 'unknown';
+  email: string;
+  members: { id: string; name: string; email: string }[];
+}
+export const ADDRESS_STATES = ['ok', 'shared', 'inactive', 'blocked', 'unknown'] as const;
+
+export const sourceFieldId = (f: Pick<SourceField, 'key' | 'field'>): string => (f.key === 'custom' ? `custom:${f.field}` : f.key);
+
+/** Felder zur Auswahl: was die Quelle enthält, dazu eingestellte Zusatzfelder, die gerade leer sind. */
+export function sourceFields(config: Partial<SourceConfig>, seen: SourceInspection | null): SourceField[] {
+  const out = [...(seen?.fields ?? [])];
+  for (const name of customFields(config)) {
+    if (!out.some((f) => f.key === 'custom' && f.field === name)) out.push({ key: 'custom', field: name, filled: 0, only: 0, suggested: false });
+  }
+  return out;
+}
+
+function customFields(config: Partial<SourceConfig>): string[] {
+  return [...(config.workspace_field ? [config.workspace_field] : []), ...(config.email_fields ?? []).map((f) => f.field)];
+}
+
+/** Angehakte Felder: die gespeicherte Auswahl, vor der ersten Übernahme zusätzlich die Vorschläge des Servers. */
+export function chosenFields(config: Partial<SourceConfig>, fields: SourceField[], first: boolean): Set<string> {
+  const custom = customFields(config);
+  const skip = config.skip_fields ?? [];
+  return new Set(
+    fields
+      .filter((f) => (f.key === 'custom' ? custom.includes(f.field ?? '') || (first && f.suggested) : f.key === 'primary' || !skip.includes(f.key)))
+      .map(sourceFieldId),
+  );
+}
+
+/** Auswahl → Konfiguration. Die Art eines schon eingestellten Zusatzfelds bleibt, denn „Link per Mail“ lässt Arten zu. */
+export function fieldConfig(config: Partial<SourceConfig>, fields: SourceField[], chosen: ReadonlySet<string>): Pick<SourceConfig, 'workspace_field' | 'email_fields' | 'skip_fields'> {
+  const known = new Map((config.email_fields ?? []).map((f) => [f.field, f.source]));
+  const custom = fields.filter((f) => f.key === 'custom' && chosen.has(sourceFieldId(f)));
+  const workspace = config.workspace_field && custom.some((f) => f.field === config.workspace_field) ? config.workspace_field : null;
+  return {
+    workspace_field: workspace,
+    email_fields: custom
+      .filter((f) => f.field !== workspace)
+      .map((f) => ({ field: f.field ?? '', source: known.get(f.field ?? '') ?? (/workspace/i.test(f.field ?? '') ? 'workspace' : 'other') })),
+    // Ein Feld, das gerade niemand ausgefüllt hat, steht nicht zur Wahl: seine Einstellung bleibt
+    skip_fields: CONTACT_FIELDS.filter((k) => (fields.some((f) => f.key === k) ? !chosen.has(k) : (config.skip_fields ?? []).includes(k))),
+  };
+}
+
+/** Gruppen der Quelle mit ihrer Abteilung: gespeichert, sonst bei gleichem Namen vorgeschlagen. Zuordnungen zu Kürzeln
+ * oder früheren Gruppen bleiben sichtbar (`count` null), sonst wirkten sie unbemerkt weiter. */
+export function groupMapping(
+  config: Partial<SourceConfig>,
+  seen: SourceInspection | null,
+  departments: { id: string; name: string }[],
+): { name: string; count: number | null; department: string | null }[] {
+  const saved = new Map(Object.entries(config.departments ?? {}).map(([k, v]) => [k.trim().toLowerCase(), v]));
+  const byName = new Map(departments.map((d) => [d.name.trim().toLowerCase(), d.id]));
+  const groups = seen?.groups ?? [];
+  const names = new Set(groups.map((g) => g.name.toLowerCase()));
+  return [
+    ...groups.map((g) => ({ name: g.name, count: g.count, department: saved.get(g.name.toLowerCase()) ?? byName.get(g.name.toLowerCase()) ?? null })),
+    ...Object.entries(config.departments ?? {})
+      .filter(([k]) => !names.has(k.trim().toLowerCase()))
+      .map(([k, v]) => ({ name: k, count: null, department: v })),
+  ];
+}
+
 export interface SyncStats {
+  /** Aktive Mitglieder nach dem Lauf, davon mit eigener Adresse */
+  active_after?: number;
+  can_login?: number;
   records?: number;
   new?: number;
   updated?: number;
@@ -95,9 +199,9 @@ export interface SyncReport {
 
 export interface SyncRun {
   id: string;
-  source: 'csv' | 'easyverein';
+  source: 'csv' | 'easyverein' | 'service';
   dry_run: boolean;
-  trigger: 'schedule' | 'manual';
+  trigger: 'schedule' | 'manual' | 'service' | 'inspect';
   status: RunStatus;
   stats: SyncStats;
   error: string | null;
@@ -119,6 +223,12 @@ export interface SourceState {
   can_enable: boolean;
   runs: SyncRun[];
   open_conflicts: number;
+  /** Ergebnis der letzten Ermittlung zu Quelle und Zugang */
+  inspected: SourceInspection | null;
+  services: { id: string; name: string }[];
+  delivered_at: string | null;
+  applied_at: string | null;
+  access: { active: number; seen: number; no_email: number };
   departments: { id: string; name: string }[];
 }
 
@@ -158,11 +268,13 @@ export function runSummary(s: SyncStats, locale: Locale = 'de'): string {
 }
 
 /** Kurzstand für die Admin-Übersicht: Quelle, letzter übernommener Abgleich (Probeläufe zählen nicht), offene Konflikte. */
-export function sourceStatus(s: Pick<SourceState, 'kind' | 'enabled' | 'config' | 'runs' | 'open_conflicts'>, locale: Locale = 'de'): string {
+export function sourceStatus(s: Pick<SourceState, 'kind' | 'enabled' | 'config' | 'runs' | 'open_conflicts'> & Partial<Pick<SourceState, 'services'>>, locale: Locale = 'de'): string {
   if (s.kind === 'none') return translate(locale, 'admin.home.sourceNone');
   // Ohne Angabe gilt der Standard des Servers (`SourceConfig.interval_hours`)
   const interval = translate(locale, `admin.ms.interval${s.config.interval_hours ?? 24}`);
-  const parts = [translate(locale, s.kind === 'csv' ? 'admin.home.sourceCsv' : s.enabled ? 'admin.home.sourceEasyOn' : 'admin.home.sourceEasyOff', { interval })];
+  const parts = [s.kind === 'service'
+    ? translate(locale, s.enabled ? 'admin.home.sourceServiceOn' : 'admin.home.sourceServiceOff', { name: s.services?.find((x) => x.id === s.config.service_account)?.name ?? translate(locale, 'admin.ms.service') })
+    : translate(locale, s.kind === 'csv' ? 'admin.home.sourceCsv' : s.enabled ? 'admin.home.sourceEasyOn' : 'admin.home.sourceEasyOff', { interval })];
   const last = s.runs.find((r) => !r.dry_run && r.status !== 'queued' && r.status !== 'running');
   const at = last && (last.finished_at ?? last.created_at);
   if (!last || !at) parts.push(translate(locale, 'admin.home.sourceNoRun'));
