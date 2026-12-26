@@ -215,6 +215,15 @@ export function withPending(synced: ClubConfig, pending: PendingConfig): ClubCon
   return out as ClubConfig;
 }
 
+/**
+ * Inhaltlich gleiche Werte behalten ihr Objekt. Formulare der Verwaltung laden ihren Entwurf neu, sobald sich der Wert
+ * ihres Schlüssels ändert; sonst verwürfe jede Änderung an irgendeiner Einstellung Ungespeichertes.
+ */
+export function keepUnchanged(before: ClubConfig, now: ClubConfig): ClubConfig {
+  const old = before as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(now).map(([k, v]) => [k, sameJson(old[k], v) ? old[k] : v])) as ClubConfig;
+}
+
 const asGender = (v: string | undefined): Gender | undefined => (v === 'm' || v === 'f' || v === 'n' ? v : undefined);
 
 /**

@@ -8,7 +8,7 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { fetchJson } from '../auth/types';
-import { useAllTerms, useMarkConfigSent, useModule } from '../club-config';
+import { useAllTerms, useConfigLoaded, useMarkConfigSent, useModule } from '../club-config';
 import { useIsClubAdmin } from '../data';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
@@ -235,6 +235,7 @@ export function AdminPage({
   const t = useTheme();
   const { t: tr } = useI18n();
   const admin = useIsClubAdmin();
+  const loaded = useConfigLoaded();
   const wide = useWindowDimensions().width >= NAV_MIN_WIDTH;
   const body = (
     <View style={{ flex: 1, minWidth: 0, gap: 24 }}>
@@ -244,7 +245,8 @@ export function AdminPage({
           {action.done ? <Text testID="admin-done" style={{ fontSize: FS.sm, color: t.text }}>{action.done}</Text> : null}
         </View>
       ) : null}
-      {children}
+      {/* Erst mit dem gespeicherten Stand: Wer vorher tippt, verlöre die Eingabe, sobald er da ist */}
+      {loaded ? children : null}
     </View>
   );
   return (

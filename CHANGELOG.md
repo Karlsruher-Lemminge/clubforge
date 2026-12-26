@@ -32,6 +32,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ### Behoben
 
+- **Verwaltung:** Ungespeicherte Eingaben bleiben stehen, wenn gleichzeitig eine andere Einstellung ankommt. Kurz nach dem Öffnen von
+  „Info-Seiten und Links“ konnte ein neuer Link verschwinden und seine Adresse bei einem anderen landen.
 - **Plugins im Chat:** Ein Schlüssel, der älter als ein Tag ist, gilt weiter als Wiederholung, statt einen Serverfehler auszulösen.
 - **Plugin-Daten in der App:** Sichern und Einlesen steht in den Apps für iOS und Android nicht mehr als Knopf da, der nichts tut, sondern
   mit dem Hinweis auf den Browser.

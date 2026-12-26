@@ -22,6 +22,7 @@ import {
   isBrandFont,
   isColorScheme,
   isSchemeDefault,
+  keepUnchanged,
   type ModuleKey,
   type Modules,
   modulesOf,
@@ -32,7 +33,7 @@ import {
   withPending,
 } from '@clubforge/core';
 import { useQuery } from '@powersync/react';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type Branding, BrandingContext, useBranding } from './clubs/branding';
 import { useClubs } from './clubs/context';
@@ -42,18 +43,20 @@ interface ClubConfigValue {
   config: ClubConfig;
   terms: AllTerms;
   modules: Modules;
+  /** Der gespeicherte Stand ist gelesen; vorher sähe die Verwaltung leere Formulare. */
+  loaded: boolean;
   /** Gesendeten Wert sofort wirken lassen (`undefined` = zurückgesetzt), bis der Sync `updatedAt` erreicht. */
   markSent: (key: ConfigKey, value: object | undefined, updatedAt?: string) => void;
 }
 
-const ClubConfigContext = createContext<ClubConfigValue>({ config: {}, terms: allTermsOf(null), modules: modulesOf(null), markSent: () => undefined });
+const ClubConfigContext = createContext<ClubConfigValue>({ config: {}, terms: allTermsOf(null), modules: modulesOf(null), loaded: true, markSent: () => undefined });
 
 export function ClubConfigProvider({ children }: { children: ReactNode }) {
   const { active } = useClubs();
   const manifest = active?.manifest ?? null;
   const outer = useBranding();
   const { locale } = useI18n();
-  const { data } = useQuery<{ key: string; value: string; updated_at: string }>('SELECT key, value, updated_at FROM club_setting');
+  const { data, isLoading } = useQuery<{ key: string; value: string; updated_at: string }>('SELECT key, value, updated_at FROM club_setting');
   const synced = useMemo(() => parseClubConfig(data), [data]);
   const syncedAt = useMemo(() => configUpdatedAt(data), [data]);
   const [pending, setPending] = useState<PendingConfig>({});
@@ -68,8 +71,9 @@ export function ClubConfigProvider({ children }: { children: ReactNode }) {
     const h = setTimeout(() => setPending((p) => settlePending(synced, syncedAt, p, Date.now())), PENDING_CONFIG_MS + 100);
     return () => clearTimeout(h);
   }, [synced, syncedAt, pending]);
+  const last = useRef<ClubConfig>({});
   const value = useMemo<ClubConfigValue>(() => {
-    const config = withPending(synced, pending);
+    const config = (last.current = keepUnchanged(last.current, withPending(synced, pending)));
     return {
       config,
       terms: allTermsOf(
@@ -79,9 +83,10 @@ export function ClubConfigProvider({ children }: { children: ReactNode }) {
         locale,
       ),
       modules: modulesOf(manifest, config),
+      loaded: !isLoading,
       markSent,
     };
-  }, [synced, pending, manifest, outer, markSent, locale]);
+  }, [synced, pending, manifest, outer, markSent, locale, isLoading]);
   const branding = useMemo<Branding>(() => {
     const b = value.config.brand ?? {};
     const asset = (sha?: string) => (sha && manifest ? `${apiBase(manifest)}/api/v1/branding/${sha}` : undefined);
@@ -107,6 +112,7 @@ export function ClubConfigProvider({ children }: { children: ReactNode }) {
 export const useClubConfig = () => useContext(ClubConfigContext).config;
 /** Alle Begriffe des Vereins (Gruppe, Abteilung, Mitglied, Termin, Kanal, Thema) samt Artikeln und Fällen. */
 export const useAllTerms = () => useContext(ClubConfigContext).terms;
+export const useConfigLoaded = () => useContext(ClubConfigContext).loaded;
 export const useModules = () => useContext(ClubConfigContext).modules;
 export const useModule = (key: ModuleKey) => useContext(ClubConfigContext).modules[key];
 /** Für die Verwaltung: nach einem erfolgreichen `config.set`/`config.unset` den Wert sofort wirken lassen. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_GROUP, forAll } from './terms';
 import {
+  keepUnchanged,
   assistants,
   allTermsOf,
   cleanLegal,
@@ -218,6 +219,24 @@ describe('Konfiguration lesen', () => {
     const r = rows.find((x) => x.key === 'event_created')!;
     expect([r.push, r.mail, r.bell]).toEqual([true, false, false]);
     expect(rows.find((x) => x.key === 'mention')).toEqual(NOTIFICATION_MATRIX.find((x) => x.key === 'mention'));
+  });
+});
+
+describe('Unverändertes behält sein Objekt', () => {
+  const rows = (links: string, terms: string) => [{ key: 'menu_links', value: links }, { key: 'terms', value: terms }];
+  const LINK = '{"links":[{"title":"Satzung","url":"https://example.org/s"}]}';
+  const before = parseClubConfig(rows(LINK, '{}'));
+
+  it('auch wenn eine andere Einstellung ankommt oder die Schlüssel anders geordnet sind', () => {
+    const now = keepUnchanged(before, parseClubConfig(rows('{"links":[{"url":"https://example.org/s","title":"Satzung"}]}', '{"x":1}')));
+    expect(now.menu_links).toBe(before.menu_links);
+    expect(now.terms).toEqual({ x: 1 });
+  });
+
+  it('Geändertes, Kürzeres und Entferntes kommt an', () => {
+    expect(keepUnchanged(before, parseClubConfig(rows('{"links":[]}', '{}'))).menu_links).toEqual({ links: [] });
+    expect(keepUnchanged(before, parseClubConfig(rows(LINK.replace('Satzung', 'Neu'), '{}'))).menu_links?.links?.[0]?.title).toBe('Neu');
+    expect(keepUnchanged(before, {})).toEqual({});
   });
 });
 
