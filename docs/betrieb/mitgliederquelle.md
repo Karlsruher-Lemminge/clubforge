@@ -1,8 +1,13 @@
-# Mitgliederquelle: easyVerein oder CSV
+# Mitgliederquelle: easyVerein, Dienst oder CSV
 
-Wer in clubforge Mitglied ist, bestimmt die **Mitgliederquelle** des Vereins (SPEC.md § 8.2): easyVerein, eine CSV-Datei
-oder keine (dann legen Admins Personen einzeln mit `deploy/admin.sh` an). Eingerichtet wird sie in der Web-App unter
+Wer in clubforge Mitglied ist, bestimmt die **Mitgliederquelle** des Vereins (SPEC.md § 8.2): easyVerein, ein Plugin
+oder Dienst für ein anderes Verwaltungsprogramm, eine CSV-Datei oder keine (dann legen Admins Personen einzeln mit `deploy/admin.sh` an). Eingerichtet wird sie in der Web-App unter
 **Verwaltung › Mitgliederquelle** (nur Vereins-Admins, nur online).
+
+Die Einrichtung führt in Schritten: **Quelle**, **Adressen** (bei CSV **Spalten**), **Gruppen**, **Vorschau**. Felder und
+Gruppen liest clubforge aus der Quelle, du wählst nur aus. Übernommen wird erst am Ende der Vorschau. Danach zeigt die
+Seite den Alltag: Stand, was zu tun ist, wer hineinkommt und die letzten Läufe. Unter „Prüfen, ob eine Adresse
+funktioniert“ siehst du sofort, ob sich jemand mit einer Adresse anmelden kann und wenn nicht, warum.
 
 Die Quelle liefert Name, Eintrittsjahr, Status (aktiv oder ausgetreten), E-Mail-Adressen und Abteilungen. Diese Felder
 lassen sich in der App nicht ändern. Anzeigename, Bild und Profilfelder gehören weiter der App. Unabhängig vom Status
@@ -10,7 +15,7 @@ der Quelle kann ein Admin den App-Zugang einer Person sperren.
 
 ## Ablauf eines Abgleichs
 
-1. Die Quelle wird gelesen (easyVerein über die API, CSV aus der hochgeladenen Datei).
+1. Die Quelle wird gelesen (easyVerein über die API, CSV aus der hochgeladenen Datei, ein Dienst liefert sie selbst).
 2. Die Datensätze werden über die **externe ID** zugeordnet (easyVerein: Mitglieds-ID, CSV: Spalte `externe_id`).
    Mitglieder, die schon vorher angelegt waren und noch keine externe ID haben, werden einmalig über eine eindeutige
    E-Mail-Adresse verknüpft.
@@ -22,15 +27,18 @@ der Quelle kann ein Admin den App-Zugang einer Person sperren.
 7. Die Admin-Seite zeigt einen Bericht mit allen Änderungen und Konflikten.
 
 Mit easyVerein läuft der Abgleich im Worker im eingestellten Takt (**täglich**, wahlweise alle 6 Stunden oder
-stündlich), zusätzlich auf Knopfdruck („Jetzt abgleichen“). Eine CSV wird nur auf Knopfdruck übernommen.
+stündlich), zusätzlich auf Knopfdruck („Jetzt abgleichen“). Eine CSV wird nur auf Knopfdruck übernommen. Liefert ein
+Dienst die Liste, bestimmt er den Takt.
 
 ### Probelauf
 
 Ein **Probelauf** rechnet alles durch und ändert nichts. Er zeigt, wer neu ist, wer sich ändert und wer deaktiviert
 würde. Ein Probelauf ist Pflicht:
 
-- bevor easyVerein zum ersten Mal oder nach einer Änderung der Einstellungen eingeschaltet wird,
-- bevor eine CSV übernommen wird. „Probelauf vom … übernehmen“ verarbeitet genau die geprüfte Datei.
+- bevor easyVerein oder ein Dienst zum ersten Mal oder nach einer Änderung der Einstellungen eingeschaltet wird,
+- bevor eine CSV übernommen wird. Übernommen wird genau die geprüfte Datei.
+
+In der Einrichtung ist das der Schritt **Vorschau**.
 
 ### Löschschutz
 
@@ -62,6 +70,10 @@ Neue Konflikte und abgebrochene oder fehlgeschlagene Läufe melden sich bei den 
 
 ### E-Mail-Adressen
 
+**Gmail:** `gmail.com` und `googlemail.com` sind dasselbe Postfach, Punkte vor dem @ und alles ab einem `+` zählen bei Google
+nicht. clubforge behandelt solche Schreibweisen als gleich: Steht in der Quelle `erika.beispiel@googlemail.com`, klappt die
+Anmeldung auch mit `erikabeispiel@gmail.com`. Eine genau passende Adresse hat immer Vorrang.
+
 Alle Adressen eines Mitglieds zählen für die Anmeldung, nicht nur die erste. Sie werden vereinheitlicht: Leerzeichen und
 unsichtbare Zeichen entfernt, Kleinschreibung, Unicode in Normalform NFC. Ungültige Adressen erscheinen im Bericht als
 Warnung. Die Reihenfolge ist die Priorität: Die erste gültige Adresse ist die Login-Adresse in Zitadel (falls Zitadel
@@ -79,16 +91,18 @@ Ich › Anmeldewege und kann selbst verknüpfte dort lösen.
 ## easyVerein
 
 1. In easyVerein unter Einstellungen › API einen **API-Schlüssel** mit Lesezugriff auf Mitglieder erzeugen.
-2. Auf der Admin-Seite „easyVerein“ wählen, den Schlüssel einfügen und die **Abteilungen** zuordnen: Gruppe in
-   easyVerein (Name oder Kürzel) → Abteilung in clubforge. Gruppen ohne Zuordnung nennt der Bericht.
-3. Optional: das Feld eines Google-Workspace-Kontos (Name des individuellen Felds in easyVerein). Dessen Adresse zählt
-   dann ebenfalls für die Anmeldung. Weitere individuelle Felder mit Adressen unter „Weitere Adressfelder“, eine Zeile je
-   Feld: `Feldname = workspace|private|company|other` (die Quelle, nach der der Link per Mail filtern kann).
-4. Optional: „Kennungen für Anmeldewege“, eine Zeile je Feld: `Feldname = <Anmeldeweg>`, z. B.
+2. In clubforge „easyVerein“ wählen, den Schlüssel einfügen, **Verbindung testen**, dann „Weiter“.
+3. **Adressen:** clubforge zeigt alle Felder, in denen Mailadressen stehen, auch Zusatzfelder, mit der Zahl der Mitglieder.
+   Jedes angehakte Feld zählt für die Anmeldung, per Link und über Google, Microsoft und andere Anbieter. Felder mit
+   Adressen anderer Personen (etwa ein Notfallkontakt) schlägt clubforge nicht vor. Ein neues Zusatzfeld gilt erst, wenn
+   du es hier anhakst.
+4. **Gruppen:** Gruppe in easyVerein → Abteilung in clubforge. Gleiche Namen sind schon zugeordnet. Gruppen ohne Zuordnung
+   werden nicht übernommen, der Bericht nennt sie.
+5. Optional unter „Weitere Einstellungen“: „Kennungen für Anmeldewege“, eine Zeile je Feld: `Feldname = <Anmeldeweg>`, z. B.
    `Google Workspace ID = google`. Der Wert muss genau die Kennung sein, die der Anbieter bei der Anmeldung liefert
    (bei Google das `sub` des ID-Tokens, nicht die Adresse); dann erkennt clubforge die Person auch ohne passende Adresse.
    Nur Wege, die es in Verwaltung › Anmeldung gibt; der Abgleich ersetzt diese Zuordnungen bei jedem Lauf.
-5. Speichern, **Probelauf**, Bericht prüfen, dann „Abgleich einschalten“.
+6. **Vorschau** prüfen, Takt wählen, „Übernehmen und einschalten“.
 
 Gelesen werden nur Mitglieder (keine Anträge), die nicht oder erst in der Zukunft ausgetreten sind. Adressen in dieser
 Reihenfolge: Haupt-E-Mail, dienstliche, dienstliche für Rechnungen, private, Workspace.
@@ -100,16 +114,33 @@ kein Abgleich läuft. Schlägt das fehl (Schlüssel abgelaufen oder widerrufen),
 fehlgeschlagen; dann einen neuen Schlüssel eintragen. Der Schlüssel ist Teil des Datenbank-Backups; ohne `CF_SECRET_KEY`
 lässt er sich nicht entschlüsseln.
 
+## Anderes Verwaltungsprogramm: Plugin oder Dienst
+
+Für jedes andere Programm kann ein Plugin oder ein Skript die Liste liefern. Es braucht das Recht „Mitgliederliste liefern“
+(`members:sync`) und schickt immer die **ganze** Liste, zum Beispiel jede Nacht. Eine Anleitung mit fertigem Skript steht im
+[Rezept](../plugins/rezepte/mitglieder-liefern.md).
+
+1. Modul **Integrationen** einschalten und das Plugin installieren oder unter Verwaltung › Integrationen ein Dienstkonto mit
+   dem Recht anlegen.
+2. In der Mitgliederquelle erscheint es als eigene Kachel. Auswählen, speichern und eine erste Lieferung anstoßen.
+3. Gruppen zuordnen, Vorschau prüfen, „Übernehmen und einschalten“.
+
+Bis dahin rechnet clubforge jede Lieferung nur als Probelauf. Danach wirkt jede Lieferung, mit demselben Löschschutz. Hält er
+eine Lieferung an, bestätigst du die Zahl auf der Admin-Seite. Das Konto erfährt nur Zahlen, keine Namen aus clubforge. Es
+liefert auch die Anmeldeadressen: Wer die Quelle steuert, bestimmt, wer hineinkommt. Gib das Recht nur einem Dienst, dem ihr
+eure Mitgliederverwaltung anvertraut.
+
 ## CSV
 
-Für Vereine ohne easyVerein. Die Vorlage gibt es auf der Admin-Seite („Vorlage herunterladen“):
+Für jedes Programm, das eine Tabelle ausgeben kann. clubforge erkennt übliche Überschriften wie „Mitgliedsnummer“, „Vorname“
+oder „E-Mail“; im Schritt **Spalten** änderst du die Zuordnung. Die Vorlage gibt es auf der Admin-Seite („Vorlage herunterladen“):
 
 ```
 externe_id;vorname;nachname;status;eintrittsjahr;email;email_2;abteilungen
 1001;Erika;Beispiel;aktiv;2019;erika.beispiel@example.org;;Triathlon|Radsport
 ```
 
-- Trennzeichen `;` oder `,` (wird erkannt), UTF-8, die erste Zeile sind die Spaltennamen.
+- Trennzeichen `;`, `,` oder Tabulator (wird erkannt), UTF-8, die erste Zeile sind die Spaltennamen.
 - Pflicht: `externe_id`, `vorname`, `nachname`, `email`. `status` leer zählt als aktiv; sonst `aktiv` oder `ausgetreten`.
 - `abteilungen` mit `|` getrennt, Namen wie in der Zuordnung auf der Admin-Seite.
 - **Die Datei ist immer der vollständige Bestand.** Wer fehlt, wird deaktiviert (mit Löschschutz).

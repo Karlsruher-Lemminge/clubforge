@@ -6,6 +6,19 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Mitglieder aus jedem Verwaltungsprogramm:** Ein Plugin oder Skript kann die Mitgliederliste liefern (Recht `members:sync`). Ein Admin
+  wählt es als Quelle aus, prüft die Vorschau und schaltet es ein.
+- **Prüfen, ob eine Adresse funktioniert:** Die Verwaltung zeigt, ob sich jemand mit einer Adresse anmelden kann und warum nicht.
+
+### Geändert
+
+- **Mitgliederquelle einrichten in vier Schritten:** clubforge liest Adressfelder und Gruppen aus easyVerein und schlägt sie vor, statt dass
+  man Feldnamen abtippt. Die Vorschau zeigt, wie viele sich danach anmelden können.
+- **CSV mit eigenen Überschriften:** übliche Spaltennamen erkennt clubforge, den Rest ordnest du zu.
+- **Gmail:** `gmail.com` und `googlemail.com` gelten bei der Anmeldung als dasselbe Postfach, mit und ohne Punkte.
+
 ## [0.8.8] - 2026-12-27
 
 ### Geändert

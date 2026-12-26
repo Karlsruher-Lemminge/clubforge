@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 350.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 360.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -1016,6 +1016,7 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](referenz/R
 | [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md) | nein |
 | [Karte in der App](rezepte/karte-startseite.md) | ein Skript genügt |
 | [Benachrichtigung senden](rezepte/benachrichtigung-senden.md) | ein Skript genügt |
+| [Mitglieder aus einem anderen Programm liefern](rezepte/mitglieder-liefern.md) | ein Skript genügt |
 | [Der Dienst reagiert auf Zusagen](rezepte/auf-zusagen-reagieren.md) | ja, öffentlich erreichbar |
 | [Anonymer Kummerkasten](rezepte/kummerkasten.md) | ja, öffentlich erreichbar |
 | [Daten bei Widerruf und Austritt löschen](rezepte/daten-loeschen.md) | je nachdem |
@@ -2626,6 +2627,104 @@ run(async () => {
 
 ---
 
+Datei: docs/plugins/rezepte/mitglieder-liefern.md
+
+# Mitglieder aus einem anderen Programm liefern
+
+**Ergebnis:** Eure Mitgliederverwaltung bleibt führend. Ein Skript schickt jede Nacht die ganze Liste, clubforge legt Neue an, ändert
+Namen, Adressen und Abteilungen und sperrt Ausgetretene.
+
+Für easyVerein brauchst du das nicht, das kann clubforge selbst. Reicht dir ein Abgleich von Hand, nimm eine
+[CSV-Datei](../betrieb/mitgliederquelle.md#csv).
+
+**Grundlage:** [Vorlage `dienst`](../../plugins/vorlagen/dienst). Du brauchst daraus `clubforge_api.py` und `ed25519.py`.
+
+Datei `clubforge-plugin.json`. Das Plugin hat keine eigenen Seiten, du lädst diese Datei ohne ZIP hoch:
+
+```json clubforge-plugin.json
+{
+  "manifest": 1,
+  "id": "mitgliederabgleich",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.9",
+  "name": { "de": "Mitgliederabgleich" },
+  "description": { "de": "Überträgt die Mitglieder aus unserer Mitgliederverwaltung." },
+  "publisher": { "name": "Beispielverein" },
+  "scopes": ["members:sync"],
+  "service": { "mode": "external" }
+}
+```
+
+Datei `mitglieder.py`, im selben Ordner wie `clubforge_api.py`. Nur `lesen()` passt du an euer Programm an:
+
+```python mitglieder.py
+import sys
+import time
+
+import clubforge_api as cf
+
+
+def lesen() -> list[dict]:
+    """Alle Mitglieder aus eurem Programm. Bei einem Fehler abbrechen, nie eine halbe Liste zurückgeben."""
+    export = [  # fiktiv; bei dir aus der Schnittstelle oder einem Export
+        {"nr": 1001, "vorname": "Erika", "name": "Beispiel", "mail": "erika@example.org", "sparten": ["Laufen"]},
+        {"nr": 1002, "vorname": "Max", "name": "Muster", "mail": "max@example.org", "sparten": ["Laufen", "Rad"]},
+        {"nr": 1003, "vorname": "Toni", "name": "Probe", "mail": "", "sparten": [], "austritt": "2026-06-30"},
+    ]
+    return [{
+        "external_id": str(m["nr"]),
+        "first_name": m["vorname"],
+        "last_name": m["name"],
+        "active": not m.get("austritt"),
+        "emails": [m["mail"]] if m["mail"] else [],
+        "groups": m["sparten"],
+    } for m in export]
+
+
+def liefern() -> dict:
+    lauf = cf.api("PUT", "/member-source", {"members": lesen()})
+    for _ in range(120):
+        stand = cf.api("GET", f"/member-source/{lauf['id']}")
+        if stand["status"] not in ("queued", "running"):
+            return stand
+        time.sleep(2)
+    raise TimeoutError("Der Abgleich ist nach vier Minuten nicht fertig")
+
+
+if __name__ == "__main__":
+    stand = liefern()
+    print("Probelauf" if stand["dry_run"] else "Abgleich", stand["status"], stand["stats"], stand["error"] or "")
+    sys.exit(stand["status"] != "ok")
+```
+
+## Einrichten
+
+1. Plugin hochladen und freigeben. Beim Recht „Mitgliederliste liefern“ steht eine Warnung: Wer die Liste liefert, bestimmt, wer sich
+   anmelden kann.
+2. Unter **Verwaltung › Mitgliederquelle** das Plugin auswählen und speichern.
+3. Das Skript einmal starten. clubforge rechnet nur, geändert wird nichts:
+
+   ```sh
+   export CLUBFORGE_URL=https://app.example.org CLUBFORGE_TOKEN=cfi_…
+   python3 mitglieder.py
+   ```
+
+4. In clubforge auf „Weiter“: Gruppen den Abteilungen zuordnen, Vorschau prüfen, „Übernehmen und einschalten“.
+5. Das Skript jede Nacht starten, zum Beispiel mit cron. Ab jetzt wirkt jede Lieferung.
+
+## Was schiefgehen kann
+
+| Antwort | Bedeutung |
+|---|---|
+| `409 source_not_chosen` | Das Plugin ist nicht als Mitgliederquelle ausgewählt |
+| `409 run_pending` | Es läuft schon ein Abgleich; später noch einmal |
+| `status` ist `aborted` | Mehr als 5 % würden austreten. Ein Admin bestätigt die Zahl unter Verwaltung › Mitgliederquelle, oder die Liste war unvollständig |
+| `422` | Die Liste ist leer, eine Kennung kommt doppelt vor oder ein Feld fehlt |
+
+Alle Felder und Regeln: [Referenz](referenz/dienst.md#mitgliederliste-liefern).
+
+---
+
 Datei: docs/plugins/rezepte/namen-anzeigen.md
 
 # Namen anzeigen
@@ -4192,6 +4291,8 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
 | GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
 | GET | `/me` | Eigenes Dienstkonto | – |
+| PUT | `/member-source` | Ganze Mitgliederliste liefern (`members:sync`) | – |
+| GET | `/member-source/{run_id}` | Stand einer eigenen Lieferung (`members:sync`) | – |
 | GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
 | GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
 | POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
@@ -4447,6 +4548,30 @@ das Modul Anwesenheit nutzen, sonst kommt `403 module_disabled`.
 
 `GET /events` nennt sie unter `responsibles`, aber nur mit `members:read`; sonst ist das Feld `null`. `id` ist die Mitglieds-ID wie in `GET /members`, `person` die Kennung für dein Plugin und `null`, solange die Person nicht zugestimmt hat. App-gesperrte Personen fehlen.
 
+## Mitgliederliste liefern
+
+Mit dem Recht `members:sync` liefert der Dienst die Mitglieder aus einem anderen Verwaltungsprogramm. `PUT /member-source` nimmt
+immer die **ganze** Liste: Wer fehlt, gilt als ausgetreten.
+
+```json
+{
+  "members": [
+    { "external_id": "1001", "first_name": "Erika", "last_name": "Beispiel", "active": true, "joined_year": 2019, "emails": ["erika@example.org"], "groups": ["Laufen"] }
+  ]
+}
+```
+
+- `external_id` darf sich nie ändern. Daran erkennt clubforge die Person wieder.
+- `emails` sind die Adressen für die Anmeldung, die wichtigste zuerst. Gehört eine Adresse mehreren Personen, kann sich niemand damit anmelden.
+- `groups` ordnet ein Admin den Abteilungen in clubforge zu.
+- Die Antwort ist `202` mit `id` und `dry_run`. Den Stand liefert `GET /member-source/{id}`, mit Zahlen und ohne Namen.
+- **Es wirkt erst nach der Freigabe.** Ein Admin wählt den Dienst unter Verwaltung › Mitgliederquelle aus (vorher `409 source_not_chosen`), prüft die Vorschau und schaltet ein. Bis dahin ist jede Lieferung ein Probelauf.
+- Würden mehr als 5 % austreten, endet der Lauf mit `aborted`, und ein Admin entscheidet. Schick dieselbe Liste dann nicht in einer Schleife noch einmal.
+- Läuft noch ein Abgleich, kommt `409 run_pending`.
+- Scheitert das Lesen aus deinem Programm, liefere nichts. Eine halbe Liste ist schlimmer als eine von gestern.
+
+Fertiges Skript: [Rezept Mitglieder liefern](rezepte/mitglieder-liefern.md).
+
 ## Plugin-Token prüfen
 
 Die Seite holt mit [`identity.token`](referenz/bruecke.md#identitytoken) ein Token und schickt es deinem Dienst. Es ist ein JWT, unterschrieben mit EdDSA (Ed25519). Prüfe bei **jeder** Anfrage:
@@ -4625,12 +4750,14 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 404 | `channel_not_found` | „Diesen Kanal oder die Nachricht, auf die du antwortest, gibt es für das Plugin nicht“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
 | 404 | `message_not_found` | „Nachricht nicht gefunden“ |
-| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“, „Datei nicht gefunden“, „Unterhaltung nicht gefunden“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Lieferung nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“, „Datei nicht gefunden“, „Unterhaltung nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | 409 | `event_past` | „Der Termin ist schon vorbei und lässt sich nicht mehr ändern“ |
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | 409 | `removed_by_club` | „Der Verein hat diesen Termin gelöscht oder übernommen“ |
+| 409 | `run_pending` | „Es läuft schon ein Abgleich“ |
+| 409 | `source_not_chosen` | „Dieses Konto ist nicht als Mitgliederquelle ausgewählt“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | 410 | `cursor_expired` | „Seit diesem Stand fehlen Änderungen. Lies alles neu und beginne ohne cursor“ |
 | 422 | `empty_role` | „Diese Rolle hat gerade niemand“ |
@@ -5312,6 +5439,7 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `events:write:club` | Eigene Termine für den ganzen Verein | Auch Termine an alle Mitglieder statt nur an freigegebene Gruppen. | `events:write`, Dienst |
 | `chat:write` | In Kanälen schreiben | Unter dem Namen des Plugins, nur in Kanälen freigegebener Gruppen, nie in Direktnachrichten. | Dienst |
 | `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen | Nur Nachrichten mit @Name oder Antworten auf das Plugin, nicht den übrigen Verlauf. | `chat:write`, Dienst |
+| `members:sync` | Mitgliederliste liefern | Name, Status, Mailadressen und Abteilungen aller Mitglieder aus einer anderen Vereinsverwaltung. Wirkt erst, wenn ihr das Plugin unter Mitgliederquelle auswählt; gelesen wird damit nichts. | Dienst |
 | `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
 | `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
 | `stats:read` | Zusammengefasste Statistik lesen | Zählungen je Terminserie und Zeitraum; Werte aus weniger als fünf Personen fehlen. Keine Namen. | – |

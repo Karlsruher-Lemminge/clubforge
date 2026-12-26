@@ -36,6 +36,8 @@ Alle Pfade liegen unter `/api/v1/integration`. Inhalt ist JSON, Fehler haben das
 | GET | `/groups` | Nicht private Gruppen (`groups:read`) | – |
 | GET | `/groups/{rudel_id}/members` | Mitglieder einer nicht privaten Gruppe, dazu groups:read (`members:read`) | – |
 | GET | `/me` | Eigenes Dienstkonto | – |
+| PUT | `/member-source` | Ganze Mitgliederliste liefern (`members:sync`) | – |
+| GET | `/member-source/{run_id}` | Stand einer eigenen Lieferung (`members:sync`) | – |
 | GET | `/members` | Mitglieder mit den Feldern für alle Mitglieder (`members:read`) | – |
 | GET | `/news` | Veröffentlichte Neuigkeiten mit Text, die neueste zuerst (news:read:text) | `limit`, `cursor` |
 | POST | `/notify` | Benachrichtigung an Mitglieder (`notify:send`) | – |
@@ -291,6 +293,30 @@ das Modul Anwesenheit nutzen, sonst kommt `403 module_disabled`.
 ## Verantwortliche eines Termins
 
 `GET /events` nennt sie unter `responsibles`, aber nur mit `members:read`; sonst ist das Feld `null`. `id` ist die Mitglieds-ID wie in `GET /members`, `person` die Kennung für dein Plugin und `null`, solange die Person nicht zugestimmt hat. App-gesperrte Personen fehlen.
+
+## Mitgliederliste liefern
+
+Mit dem Recht `members:sync` liefert der Dienst die Mitglieder aus einem anderen Verwaltungsprogramm. `PUT /member-source` nimmt
+immer die **ganze** Liste: Wer fehlt, gilt als ausgetreten.
+
+```json
+{
+  "members": [
+    { "external_id": "1001", "first_name": "Erika", "last_name": "Beispiel", "active": true, "joined_year": 2019, "emails": ["erika@example.org"], "groups": ["Laufen"] }
+  ]
+}
+```
+
+- `external_id` darf sich nie ändern. Daran erkennt clubforge die Person wieder.
+- `emails` sind die Adressen für die Anmeldung, die wichtigste zuerst. Gehört eine Adresse mehreren Personen, kann sich niemand damit anmelden.
+- `groups` ordnet ein Admin den Abteilungen in clubforge zu.
+- Die Antwort ist `202` mit `id` und `dry_run`. Den Stand liefert `GET /member-source/{id}`, mit Zahlen und ohne Namen.
+- **Es wirkt erst nach der Freigabe.** Ein Admin wählt den Dienst unter Verwaltung › Mitgliederquelle aus (vorher `409 source_not_chosen`), prüft die Vorschau und schaltet ein. Bis dahin ist jede Lieferung ein Probelauf.
+- Würden mehr als 5 % austreten, endet der Lauf mit `aborted`, und ein Admin entscheidet. Schick dieselbe Liste dann nicht in einer Schleife noch einmal.
+- Läuft noch ein Abgleich, kommt `409 run_pending`.
+- Scheitert das Lesen aus deinem Programm, liefere nichts. Eine halbe Liste ist schlimmer als eine von gestern.
+
+Fertiges Skript: [Rezept Mitglieder liefern](../rezepte/mitglieder-liefern.md).
 
 ## Plugin-Token prüfen
 

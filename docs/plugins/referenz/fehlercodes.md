@@ -123,12 +123,14 @@ Antworten mit Fehler haben den Typ `application/problem+json`:
 | 404 | `channel_not_found` | „Diesen Kanal oder die Nachricht, auf die du antwortest, gibt es für das Plugin nicht“ |
 | 404 | `collection_not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
 | 404 | `message_not_found` | „Nachricht nicht gefunden“ |
-| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“, „Datei nicht gefunden“, „Unterhaltung nicht gefunden“ |
+| 404 | `not_found` | „Integrationen sind nicht eingeschaltet“, „Termin nicht gefunden“, „Lieferung nicht gefunden“, „Gruppe nicht gefunden“, „Datensatz nicht gefunden“, „Datei nicht gefunden“, „Unterhaltung nicht gefunden“ |
 | 404 | `plugin_not_found` | „Dieses Dienstkonto gehört zu keinem Plugin“, „Dieses Plugin gibt es nicht oder es ist abgeschaltet“ |
 | 409 | `event_past` | „Der Termin ist schon vorbei und lässt sich nicht mehr ändern“ |
 | 409 | `limit_reached` | „Hier ist nichts mehr frei oder es gibt den Eintrag schon“ |
 | 409 | `record_id_taken` | „Unter dieser Kennung gibt es schon einen anderen Datensatz“ |
 | 409 | `removed_by_club` | „Der Verein hat diesen Termin gelöscht oder übernommen“ |
+| 409 | `run_pending` | „Es läuft schon ein Abgleich“ |
+| 409 | `source_not_chosen` | „Dieses Konto ist nicht als Mitgliederquelle ausgewählt“ |
 | 409 | `version_conflict` | „Der Datensatz wurde inzwischen geändert“ |
 | 410 | `cursor_expired` | „Seit diesem Stand fehlen Änderungen. Lies alles neu und beginne ohne cursor“ |
 | 422 | `empty_role` | „Diese Rolle hat gerade niemand“ |

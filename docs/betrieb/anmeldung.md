@@ -92,6 +92,21 @@ liefert, nicht der Adresse.
 
 Das Client-Geheimnis liegt verschlüsselt in der Datenbank (mit `CF_SECRET_KEY`) und ist Teil des Datenbank-Backups.
 
+
+## Google mit privaten Konten (gmail.com)
+
+Sollen sich Mitglieder mit ihrem eigenen Google-Konto anmelden, gelten dieselben Schritte wie oben mit drei Unterschieden:
+
+1. In der Google Cloud Console unter **Google Auth Platform › Zielgruppe** den Nutzertyp auf **Extern** stellen und die App
+   **veröffentlichen** (Status „In Produktion“). Im Status „Test“ kommen nur eingetragene Testpersonen hinein. Für `openid`,
+   `email` und `profile` verlangt Google keine Prüfung.
+2. In clubforge beim Anmeldeweg **kein** `hd` eintragen, weder unter „Verlangte Angaben im Token“ noch unter „Weitere Parameter“,
+   und die erlaubten Domains leer lassen.
+3. „Über die Adresse zuordnen“ eingeschaltet lassen.
+
+Hinein kommt trotzdem nur, wessen Adresse in der [Mitgliederquelle](mitgliederquelle.md#e-mail-adressen) steht, egal in welchem
+der angehakten Felder. `gmail.com` und `googlemail.com` gelten als dasselbe Postfach.
+
 ## Microsoft, Authentik, Keycloak, andere
 
 Gleicher Ablauf: beim Anbieter einen vertraulichen Client (Authorization Code) mit der angezeigten Rückleitungs-Adresse

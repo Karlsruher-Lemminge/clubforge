@@ -34,6 +34,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 - [Karte in der App](rezepte/karte-startseite.md): Unter Verein › Apps steht eine Karte des Plugins, auf allen Geräten und auch offline.
 - [Anonymer Kummerkasten](rezepte/kummerkasten.md): Mitglieder schicken eine Nachricht an das Vertrauensteam.
 - [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md): Alle sehen eine Materialliste.
+- [Mitglieder aus einem anderen Programm liefern](rezepte/mitglieder-liefern.md): Eure Mitgliederverwaltung bleibt führend.
 - [Namen anzeigen](rezepte/namen-anzeigen.md): In einer Liste steht bei jedem Eintrag, von wem er ist, etwa wer welchen Kuchen mitbringt.
 - [Nur für bestimmte Vereinsrollen](rezepte/nur-fuer-rollen.md): Es gibt drei Stufen.
 - [Sammlungsschema ändern](rezepte/schema-aendern.md): Eine Sammlung bekommt neue Felder, und die alten Einträge funktionieren weiter.

@@ -30,6 +30,7 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](../referen
 | [Nur für bestimmte Vereinsrollen](nur-fuer-rollen.md) | nein |
 | [Karte in der App](karte-startseite.md) | ein Skript genügt |
 | [Benachrichtigung senden](benachrichtigung-senden.md) | ein Skript genügt |
+| [Mitglieder aus einem anderen Programm liefern](mitglieder-liefern.md) | ein Skript genügt |
 | [Der Dienst reagiert auf Zusagen](auf-zusagen-reagieren.md) | ja, öffentlich erreichbar |
 | [Anonymer Kummerkasten](kummerkasten.md) | ja, öffentlich erreichbar |
 | [Daten bei Widerruf und Austritt löschen](daten-loeschen.md) | je nachdem |

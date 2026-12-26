@@ -340,6 +340,11 @@ CF_SEED_THEME=triathlon docker compose -f deploy/compose.yaml --profile tools ru
   Abgleich zurückzunehmen.
 - `member_source`, `sync_run`, `sync_conflict` liest und schreibt nur ein Vereins-Admin (Policy
   `cf_is_club_admin()`); `member_email` schreibt nur der Worker. Endpunkte unter `/api/v1/admin/member-source`, nur online, nicht im Sync.
+- Quellen: `easyverein`, `csv`, `service` (Migration `0087`: Dienstkonto mit `members:sync` liefert über
+  `PUT /api/v1/integration/member-source`, wirksam erst nach Auswahl und Freigabe). Ein Lauf mit `trigger = 'inspect'`
+  ermittelt nur Felder und Gruppen, sein Bericht enthält nie Personen. Gmail-Schreibweisen gleicht `cf_mail_key` (SQL) und
+  `member_source.mail_key` (Python) an, beide gemeinsam ändern; eine genau passende Adresse geht immer vor. Die Seite liegt in
+  `apps/mobile/src/member-source/`, die Auswahlregeln in `packages/core/src/member-source.ts`.
 - Tests, die den Abgleich laufen lassen, nutzen eine **Wegwerf-Datenbank** (`CREATE DATABASE`, `alembic upgrade head`,
   Unterprozess mit `CF_DB_NAME`), weil der Abgleich gegen den Testverein fast alle deaktivieren würde. Die Zitadel-Tests
   laufen gegen das lokale Zitadel (Volume `zitadel-bootstrap` im Test-Container) und löschen ihre Nutzer wieder.
