@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { gotoCalendar, openApp } from './helpers';
+import { gotoCalendar, gotoHome, openApp } from './helpers';
 
 /** Erster (frühester) Termin mit diesem Titel im Kalender: liefert die Occurrence-ID. */
 async function firstOccurrence(page: Page, title: string): Promise<string> {
@@ -141,6 +141,7 @@ test('Termine: Videotreffen aus einer eingefügten Einladung, teilnehmen vom Ter
   await expect(t.getByTestId('calendar')).toBeVisible();
 
   const m = mia.page;
+  await gotoHome(m);
   const join = m.locator('[data-testid^="home-occ-"]', { hasText: title }).locator('[data-testid^="home-join-"]');
   await expect(join).toBeVisible({ timeout: 60_000 });
   const [tab] = await Promise.all([mia.ctx.waitForEvent('page'), join.click()]);
