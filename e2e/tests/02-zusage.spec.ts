@@ -41,17 +41,22 @@ test('Die Antwort bleibt am unteren Rand stehen, im Querformat scrollt sie mit',
   await expect(page.getByTestId('rsvp-going')).toBeInViewport({ ratio: 1 });
   const spot = async () => (await page.getByTestId('occ-answer').boundingBox())!;
   const before = await spot();
-  await page.getByTestId('event-notify').scrollIntoViewIfNeeded();
+  // Nichts liegt hinter der Leiste: Der letzte Abschnitt endet darüber. Anhänge und Zusagen darüber laden nach und schieben
+  // ihn nach dem Scrollen noch weg: dann erneut
+  await expect(async () => {
+    await page.getByTestId('event-notify').scrollIntoViewIfNeeded();
+    const last = (await page.getByTestId('event-notify').boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(before.y);
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByTestId('rsvp-declined')).toBeInViewport({ ratio: 1 });
   expect(await spot()).toEqual(before);
-  // Nichts liegt hinter der Leiste: Der letzte Abschnitt endet darüber
-  const last = (await page.getByTestId('event-notify').boundingBox())!;
-  expect(last.y + last.height).toBeLessThanOrEqual(before.y);
 
   // Quer: im Inhalt, also vor dem Treffpunkt und mit ihm weg, wenn man nach unten scrollt
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.getByTestId('event-notify').scrollIntoViewIfNeeded();
-  await expect(page.getByTestId('occ-answer')).not.toBeInViewport();
+  await expect(async () => {
+    await page.getByTestId('event-notify').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('occ-answer')).not.toBeInViewport({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   await page.getByTestId('rsvp-going').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('rsvp-going')).toBeInViewport({ ratio: 1 });
   await ctx.close();

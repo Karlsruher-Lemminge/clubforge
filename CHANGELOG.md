@@ -26,6 +26,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [0.8.7] - 2026-12-27
 
+Nicht einzeln veröffentlicht, enthalten in 0.8.8.
+
 ### Neu
 
 - **Plugins ohne Programmieren:** Formulare und Tabellen aus dem Manifest eines Plugins erscheinen jetzt in der App, am Termin, in der Gruppe, im
@@ -47,6 +49,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [0.8.6] - 2026-12-26
 
+Nicht einzeln veröffentlicht, enthalten in 0.8.8.
+
 ### Neu
 
 - **Dateien in Plugins:** Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau,
@@ -59,6 +63,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (Verwaltung › Bildschirme, [docs/betrieb](docs/betrieb/bildschirm.md)).
 
 ## [0.8.5] - 2026-12-26
+
+Nicht einzeln veröffentlicht, enthalten in 0.8.8.
 
 ### Neu
 
@@ -1266,10 +1272,10 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
 [Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.8...HEAD
-[0.8.8]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.7...v0.8.8
-[0.8.7]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.6...v0.8.7
-[0.8.6]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.5...v0.8.6
-[0.8.5]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.5
+[0.8.8]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
+[0.8.7]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
+[0.8.6]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
+[0.8.5]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.4...v0.8.8
 [0.8.4]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.1...v0.8.2

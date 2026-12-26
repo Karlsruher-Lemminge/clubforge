@@ -33,7 +33,8 @@
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.7</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.7"/>
     <updated>2026-12-27T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+    <content type="html">&lt;p&gt;Nicht einzeln veröffentlicht, enthalten in 0.8.8.&lt;/p&gt;
+&lt;h2&gt;Neu&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Plugins ohne Programmieren:&lt;/strong&gt; Formulare und Tabellen aus dem Manifest eines Plugins erscheinen jetzt in der App, am Termin, in der Gruppe, im eigenen Profil, unter „Verein“ und auf eigenen Seiten, auf allen Geräten und auf Wunsch auch ohne Netz (Rezept).&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Geheime Wahl:&lt;/strong&gt; Eine Umfrage kann geheim sein. Dann steht auch auf dem Server nicht, wer was gewählt hat; jede Person hat eine endgültige Stimme, und das Ergebnis erscheint am Ende, ab drei Stimmen (Grenzen).&lt;/li&gt;
@@ -49,7 +50,8 @@
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.6</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.6"/>
     <updated>2026-12-26T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+    <content type="html">&lt;p&gt;Nicht einzeln veröffentlicht, enthalten in 0.8.8.&lt;/p&gt;
+&lt;h2&gt;Neu&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Dateien in Plugins:&lt;/strong&gt; Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau, wer den Eintrag liest; Bilder verlieren Aufnahmeort und Kameradaten (docs/plugins).&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Formulare für Leute ohne Konto:&lt;/strong&gt; Ein Plugin kann ein öffentliches Formular mitbringen, etwa für ein Probetraining. Vereins-Admins schalten es ein und bekommen einen Link; jede Einsendung wartet, bis jemand sie übernimmt (docs/plugins).&lt;/li&gt;
@@ -62,7 +64,8 @@
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.5</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.5"/>
     <updated>2026-12-26T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+    <content type="html">&lt;p&gt;Nicht einzeln veröffentlicht, enthalten in 0.8.8.&lt;/p&gt;
+&lt;h2&gt;Neu&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;strong&gt;Dienste lesen mehr:&lt;/strong&gt; ein einzelner Termin, die Mitglieder einer nicht privaten Gruppe und, mit eigenem Recht, veröffentlichte Neuigkeiten mit Text. Auch einfache Dienstkonten bekommen dafür das Recht, Gruppen zu lesen (docs/api).&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Daten der Plugins sichern und einlesen:&lt;/strong&gt; Vereins-Admins laden unter „Plugins“ jede Sammlung als CSV oder JSON herunter und lesen Dateien wieder ein, erst zur Probe, dann alles oder nichts (docs/plugins).&lt;/li&gt;
