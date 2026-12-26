@@ -495,7 +495,7 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     blocked = {r[0] for r in conn.execute(
         text("SELECT member_id FROM member_block WHERE blocked_member_id = :a"), {"a": msg.author_id})}
     readers = {r[0] for r in conn.execute(text("SELECT cf_conversation_readers(:c)"), {"c": msg.conv})}
-    if msg.participant_ids:  # wer erst nach der Nachricht dazukam, sieht sie nicht (wie die RLS)
+    if msg.kind in ("dm", "ride"):  # wer erst nach der Nachricht dazukam, sieht sie nicht (wie die RLS)
         readers &= {UUID(str(m)) for m in msg.participant_ids}
     readers -= {msg.author_id} | blocked
     if msg.source_plugin_id is not None:

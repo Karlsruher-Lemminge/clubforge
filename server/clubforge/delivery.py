@@ -160,9 +160,10 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
     # Push fragt sonst nicht nach dem Lesestand; hat ein Gerät sie schon, kann sie dort gelesen sein
     check_read = d.only_if_unread or d.sent_at is not None
     if d.message_id is not None:
-        msg = conn.execute(text("""SELECT created_at, deleted_at, moderation_state, author_id, conversation_id,
-                                          participant_ids
-                                   FROM message WHERE id = :m"""), {"m": d.message_id}).one_or_none()
+        msg = conn.execute(text("""SELECT m.created_at, m.deleted_at, m.moderation_state, m.author_id,
+                                          m.conversation_id, m.participant_ids, c.kind
+                                   FROM message m JOIN conversation c ON c.id = m.conversation_id WHERE m.id = :m"""),
+                           {"m": d.message_id}).one_or_none()
         if msg is None:
             return "message_expired"  # selbstlöschend: Nachricht und damit der Anlass sind weg
         if msg.deleted_at is not None:
@@ -172,7 +173,7 @@ def _precheck(conn: Connection, d, now: datetime) -> str | None:
         # Lesbar zum Zeitpunkt des Versands, nicht nur beim Anlegen: Ruhezeit und „nur wenn ungelesen“ verzögern um
         # Stunden, inzwischen kann die Person ausgetreten sein (wie `_chat` in notify_recipients)
         if d.member_id != msg.author_id or d.rule_key == "reaction":
-            if msg.participant_ids and str(d.member_id) not in {str(m) for m in msg.participant_ids}:
+            if msg.kind in ("dm", "ride") and str(d.member_id) not in {str(m) for m in msg.participant_ids}:
                 return "not_visible"
             if not conn.execute(text("SELECT :m IN (SELECT cf_conversation_readers(:c))"),
                                 {"m": d.member_id, "c": msg.conversation_id}).scalar():

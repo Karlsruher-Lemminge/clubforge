@@ -527,6 +527,19 @@ def test_lost_answer_leaves_no_orphan_in_google(owner, google):
     assert occ.hex not in store and mappings(owner, occ) == {}
 
 
+def test_refused_calendar_leaves_no_mapping(owner, google):
+    """Sonst scheiterte nach einem Kalenderwechsel zuerst das Löschen im alten, und der neue bliebe leer."""
+    occ = event(owner, None, visibility="club", title="Pytest-Kalender Abgelehnt")
+    google.fail["nurlesen@group.calendar.google.com"] = 403
+    try:
+        run(owner, google, cfg(default="nurlesen@group.calendar.google.com"), occ)
+        assert mappings(owner, occ) == {}
+        run(owner, google, cfg(), occ)
+        assert mappings(owner, occ) == {"verein@group.calendar.google.com": occ.hex}
+    finally:
+        google.fail.clear()
+
+
 def test_no_database_transaction_during_http(owner, google):
     seen: list[int] = []
 

@@ -46,6 +46,13 @@ def test_limited_commands_exist():
     assert set(app_limits.COMMANDS.values()) <= AppLimits(60).kinds.keys()
 
 
+def test_only_one_route_at_a_time():
+    with app_limits.one_route(), pytest.raises(RateLimited), app_limits.one_route():
+        pass
+    with app_limits.one_route():
+        pass
+
+
 def test_search_words_are_limited():
     assert search._terms("Rad rad RAD fahren") == "rad fahren"
     assert len(search._terms(" ".join(f"w{i}" for i in range(100))).split()) == 10

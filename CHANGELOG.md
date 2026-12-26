@@ -14,7 +14,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 ### Sicherheit
 
 - **Grenze je Person:** höchstens 600 Anfragen, 120 Suchen und 60 Nachrichten pro Minute (`CF_APP_RATE_LIMIT`). Das bremst Skripte und gekaperte
-  Konten. Was offline entstand, sendet die App nach einer kurzen Pause weiter. Umfragen zählen als Nachrichten, neue Termine sind auf 20 begrenzt.
+  Konten. Was offline entstand, sendet die App nach einer kurzen Pause weiter. Umfragen zählen als Nachrichten, neue und geänderte Termine sind auf zusammen 20 begrenzt.
 - **Anmeldung am iPhone mit mehreren Vereinen:** Die App nimmt nur die Rückleitung des eigenen Vereins an. Ein bösartiger Vereinsserver hätte
   sonst die Anmeldung bei einem anderen Verein abfangen können.
 - **Anmeldelink:** Eine fremde Seite kann niemanden mehr unbemerkt in ein anderes Konto anmelden.

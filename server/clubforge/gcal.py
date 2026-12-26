@@ -331,7 +331,16 @@ def sync_occurrence(client: Client, cfg: Config, occurrence_id: UUID, force: boo
                     VALUES (:id, :o, :e, :c, :g) ON CONFLICT (occurrence_id, calendar_id) DO NOTHING"""),
                     {"id": stable("gcal_mapping", p.occurrence_id, cal), "o": p.occurrence_id, "e": p.event_id,
                      "c": cal, "g": gid})
-        client.upsert(cal, gid, p.body, exists=exists)
+        try:
+            client.upsert(cal, gid, p.body, exists=exists)
+        except GcalUnavailable:
+            raise  # vielleicht angekommen: Zuordnung behalten
+        except GcalError:
+            if not exists:  # abgelehnt, dort steht nichts: sonst hinge ein Kalenderwechsel am Löschen im alten Kalender
+                with engine.begin() as conn:
+                    conn.execute(text("DELETE FROM gcal_mapping WHERE id = :i AND synced_at IS NULL"),
+                                 {"i": stable("gcal_mapping", p.occurrence_id, cal)})
+            raise
         with engine.begin() as conn:
             conn.execute(text("""
                 INSERT INTO gcal_mapping (id, occurrence_id, event_id, calendar_id, google_event_id, content_hash,
@@ -568,7 +577,8 @@ def status(p: CurrentPrincipal) -> dict:
             FROM gcal_target t LEFT JOIN rudel r ON r.id = t.rudel_id LEFT JOIN department d ON d.id = t.department_id
             ORDER BY t.department_id IS NULL, name""")).all()
         counts = conn.execute(text("SELECT (SELECT count(*) FROM gcal_queue) AS queue, "
-                                   "(SELECT count(*) FROM gcal_mapping) AS mapped")).one()
+                                   "(SELECT count(*) FROM gcal_mapping WHERE synced_at IS NOT NULL) "
+                                   "AS mapped")).one()
         departments = conn.execute(text("SELECT id, name FROM department ORDER BY sort, name")).all()
         rudel = conn.execute(text("""SELECT id, name FROM rudel WHERE visibility = 'open' AND kind = 'normal'
                                      AND archived_at IS NULL ORDER BY name""")).all()

@@ -474,7 +474,11 @@ def command(name: str, p: CurrentPrincipal, idempotency_key: Annotated[UUID, Hea
             payload: Annotated[dict, Body()]) -> JSONResponse:
     if kind := app_limits.COMMANDS.get(name):
         app_limits.check(kind, p.member_id)
-    status, result = run(name, p.member_id, payload, idempotency_key)
+    if name == "route.update":
+        with app_limits.one_route():
+            status, result = run(name, p.member_id, payload, idempotency_key)
+    else:
+        status, result = run(name, p.member_id, payload, idempotency_key)
     if status == 202:
         return JSONResponse({"ok": True, "result": result}, status_code=202)
     return JSONResponse(result, status_code=status, media_type="application/problem+json")
