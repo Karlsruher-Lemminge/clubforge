@@ -369,7 +369,7 @@ export function NewsReactions({ newsId, raw, disabled }: { newsId: string; raw: 
 const styles = StyleSheet.create({
   card: { gap: 8, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1 },
   marks: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  mark: { height: 24, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, borderRadius: RADIUS, maxWidth: '100%' },
+  mark: { minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, borderRadius: RADIUS, maxWidth: '100%' },
   square: { width: 8, height: 8, borderRadius: 2 },
   image: { width: '100%', height: 120, borderRadius: RADIUS },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 14 },
