@@ -1,12 +1,13 @@
 /**
  * Datum und Uhrzeit auf dem Handy: ein Feld zeigt den Wert lesbar, ein Tippen öffnet die Auswahl des Systems
- * (Android als Dialog, iOS unter dem Feld mit „Fertig“). Umgerechnet wird über die lokalen Teile des `Date`, nie über
+ * (Android als Dialog, iOS als Blatt von unten mit „Fertig“). Umgerechnet wird über die lokalen Teile des `Date`, nie über
  * UTC: der Wert ist Wandzeit des Vereins und darf sich auf einem Gerät in anderer Zeitzone nicht verschieben.
  */
 import { dateLocale, fmtDateValue, fmtTimeValue } from '@clubforge/core';
 import DateTimePicker, { DateTimePickerAndroid, type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '../i18n';
 import { type DateFieldProps, FieldFrame, type TimeFieldProps } from './date-field-frame';
@@ -35,14 +36,16 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
   const limits = { minimumDate: min ? toDate('date', min) : undefined, maximumDate: max ? toDate('date', max) : undefined };
   const pick = (e: DateTimePickerEvent, d?: Date) => {
     if (e.type === 'set' && d) p.onChange(fromDate(mode, d));
   };
   const press = () => {
     if (Platform.OS === 'android') DateTimePickerAndroid.open({ value: toDate(mode, p.value), mode, is24Hour: true, onChange: pick, ...limits });
-    else setOpen(!open);
+    else setOpen(true);
   };
+  const close = () => setOpen(false);
   return (
     <View style={{ gap: 8 }}>
       <Pressable
@@ -57,20 +60,30 @@ function Picker({ mode, p, min, max, shown, describedBy }: { mode: 'date' | 'tim
         <Text style={[{ fontSize: FS.md, color: shown ? t.text : t.muted }, mode === 'time' && shown ? { fontFamily: FAMILY.display, fontSize: FS.xl, fontVariant: ['tabular-nums'] } : null]}>{shown || (mode === 'date' ? tr('calendar.chooseDate') : tr('calendar.chooseTime'))}</Text>
       </Pressable>
       {open && Platform.OS === 'ios' ? (
-        <View style={{ gap: 8 }}>
-          <DateTimePicker
-            value={toDate(mode, p.value)}
-            mode={mode}
-            display={mode === 'date' ? 'inline' : 'spinner'}
-            locale={dateLocale(locale)}
-            themeVariant={t.dark ? 'dark' : 'light'}
-            onChange={(_, d) => d && p.onChange(fromDate(mode, d))}
-            {...limits}
-          />
-          <View style={{ alignSelf: 'flex-end' }}>
-            <Button testID={`${p.testID}-done`} kind="secondary" label={tr('common.done')} onPress={() => setOpen(false)} />
+        // Eigene Fläche statt unter dem Feld: Rad und Monatsblatt sind mindestens 320 pt breit, neben einem zweiten Feld
+        // standen die Minuten außerhalb des Bildschirms
+        <Modal visible transparent animationType="fade" onRequestClose={close}>
+          <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center' }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('common.close')} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
+            <View style={{ width: '100%', maxWidth: 480, gap: 8, padding: 16, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: t.surface, borderTopLeftRadius: 18, borderTopRightRadius: 18 }}>
+              <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
+                {p.label}
+              </Text>
+              <DateTimePicker
+                value={toDate(mode, p.value)}
+                mode={mode}
+                display={mode === 'date' ? 'inline' : 'spinner'}
+                locale={dateLocale(locale)}
+                accentColor={markInk(t)}
+                themeVariant={t.dark ? 'dark' : 'light'}
+                onChange={(_, d) => d && p.onChange(fromDate(mode, d))}
+                style={{ alignSelf: 'center' }}
+                {...limits}
+              />
+              <Button testID={`${p.testID}-done`} label={tr('common.done')} onPress={close} />
+            </View>
           </View>
-        </View>
+        </Modal>
       ) : null}
     </View>
   );
