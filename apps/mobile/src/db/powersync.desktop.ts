@@ -1,5 +1,5 @@
-import { AppSchema } from '@clubforge/core';
-import { PowerSyncDatabase } from '@powersync/web';
+import { AppSchema, isWebKit } from '@clubforge/core';
+import { PowerSyncDatabase, SyncStreamConnectionMethod } from '@powersync/web';
 
 /**
  * Desktop-App: wie im Web, aber ohne Mehr-Tab-Modus. Unter `tauri://` darf ein SharedWorker kein IndexedDB öffnen
@@ -13,3 +13,8 @@ export function openDatabase(dbFilename: string) {
     sync: { worker: '/@powersync/worker.js' },
   });
 }
+
+/** Auf dem Mac über WebSocket statt HTTP-Stream (`isWebKit`), sonst kämen Änderungen bis zu 20 s zu spät an. */
+export const connectOptions: { connectionMethod?: SyncStreamConnectionMethod } = isWebKit(navigator.userAgent)
+  ? { connectionMethod: SyncStreamConnectionMethod.WEB_SOCKET }
+  : {};

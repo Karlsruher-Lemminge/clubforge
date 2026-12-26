@@ -63,6 +63,10 @@ Läuft der Proxy auf demselben Server, ist das die Gateway-Adresse des Docker-Ne
 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Danach `docker compose up -d caddy`. Nur Adressen eintragen,
 die euch gehören: Ihnen glaubt Caddy, woher eine Anfrage stammt.
 
+Die Mac-App synchronisiert über WebSocket. Der Proxy muss das auf der Sync-Adresse durchlassen, bei nginx mit
+`proxy_http_version 1.1;`, `proxy_set_header Upgrade $http_upgrade;` und `proxy_set_header Connection "upgrade";`. Sonst
+bleibt die Mac-App auf dem letzten Stand stehen, während Web und Handy weiter synchronisieren.
+
 ## Hostnamen nachträglich ändern
 
 Zitadel übernimmt einen neuen `LOGIN_HOST` beim nächsten Start (Setup-Schritt in `start-from-setup`). Danach gleicht

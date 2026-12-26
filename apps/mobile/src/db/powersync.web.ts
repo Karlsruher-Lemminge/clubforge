@@ -9,3 +9,6 @@ export function openDatabase(dbFilename: string) {
     sync: { worker: '/@powersync/worker.js' },
   });
 }
+
+/** Verbindungsart des Sync: Standard des SDK (nur die Mac-App weicht ab, powersync.desktop.ts). */
+export const connectOptions = {};

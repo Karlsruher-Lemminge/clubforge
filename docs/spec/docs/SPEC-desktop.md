@@ -64,6 +64,8 @@ server/clubforge/pushgw/      Push-Gateway (eigener Dienst im selben Image, eige
      Datenbank deshalb mit `enableMultiTabs: false` (dedizierter Worker; Sync im Fenster). Die App hat ohnehin nur ein Fenster.
   3. Sync (HTTP-Streaming und WebSocket) zum Sync-Host, Manifest, `/api/v1/version` und der Token-Endpunkt von Zitadel
      funktionieren ohne Änderung (CORS dort schon offen).
+  4. WebKit hält Teile des HTTP-Streams zurück, bis der nächste Block kommt (beim Sync bis zu 20 s, Messung 2026-12-26).
+     Auf dem Mac läuft der Sync deshalb über WebSocket (`connectOptions` in `powersync.desktop.ts`), unter Windows nicht.
 - Deep Links und Mitteilungen funktionieren unter macOS nur aus einer **installierten** App (bei LaunchServices
   registriert, z. B. in `/Applications` oder `~/Applications`), nicht aus `target/` oder `/tmp`.
 
