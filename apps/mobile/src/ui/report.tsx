@@ -135,8 +135,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardRoom sheet>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
+      <KeyboardRoom sheet backdrop={<Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />}>
         <View testID="report-sheet" accessibilityViewIsModal style={[styles.sheet, { backgroundColor: t.bg, borderColor: t.border, paddingBottom: Math.max(insets.bottom, 0) }]}>
           <View style={styles.handleWrap}>
             <View style={[styles.handle, { backgroundColor: t.border }]} />

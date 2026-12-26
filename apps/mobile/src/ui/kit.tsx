@@ -310,9 +310,10 @@ export function KeyboardSafe({ children, style, testID }: { children: ReactNode;
  * Fenster reicht dort bis zum Bildschirmrand (edge-to-edge) und wird deshalb nicht mehr vom System verkleinert.
  * Scrollflächen holen das aktive Feld selbst ins Bild. Ein `Modal` hat ein eigenes Fenster und braucht einen eigenen Rahmen;
  * mit `sheet` gilt er auch unter iOS, sonst liegt der Knopf im Fuß des Blatts unter der Tastatur. Das Blatt bleibt dann
- * unter der Statusleiste, sein Inhalt gehört in `SheetScroll`.
+ * unter der Statusleiste, sein Inhalt gehört in `SheetScroll`. Die dunkle Fläche dahinter ist `backdrop`: Als Kind bliebe
+ * sie im Padding und ließe Statusleiste und Rand der Tastatur hell.
  */
-export function KeyboardRoom({ children, style, sheet }: { children: ReactNode; style?: StyleProp<ViewStyle>; sheet?: boolean }) {
+export function KeyboardRoom({ children, style, sheet, backdrop }: { children: ReactNode; style?: StyleProp<ViewStyle>; sheet?: boolean; backdrop?: ReactNode }) {
   const ref = useRef<View>(null);
   const insets = useSafeAreaInsets();
   const ios = Platform.OS === 'ios' && !!sheet;
@@ -321,8 +322,11 @@ export function KeyboardRoom({ children, style, sheet }: { children: ReactNode; 
   const pad = ios ? Math.max(0, overlap - insets.bottom) : overlap;
   return (
     <View ref={ref} collapsable={false} style={[styles.fill, style, ios ? { paddingTop: insets.top } : null, pad ? { paddingBottom: pad } : null]}>
+      {backdrop}
       {/* Eigene Ebene: absolut platzierte Hinweise (Toasts) beachten das Padding sonst nicht */}
-      <View style={styles.fill}>{children}</View>
+      <View style={styles.fill} pointerEvents={backdrop ? 'box-none' : undefined}>
+        {children}
+      </View>
     </View>
   );
 }

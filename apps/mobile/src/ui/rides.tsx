@@ -305,8 +305,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
   const surface = { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1, borderRadius: RADIUS };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardRoom sheet>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
+      <KeyboardRoom sheet backdrop={<Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />}>
         <View testID="ride-sheet" style={[styles.sheet, { backgroundColor: t.bg, paddingBottom: Math.max(insets.bottom, 12) }]}>
           <View style={styles.sheetHead}>
             <IconButton icon={X} label={tr('common.close')} onPress={onClose} />
