@@ -265,6 +265,13 @@ def webhook_extra_hosts() -> frozenset[str]:
     return frozenset(h.strip().lower() for h in os.environ.get("CF_WEBHOOK_EXTRA_HOSTS", "").split(",") if h.strip())
 
 
+def plugin_internal_hosts() -> frozenset[str]:
+    """Dienste von Plugins, die als Container neben clubforge laufen (`host:port`), aus `CF_PLUGIN_INTERNAL_HOSTS` (IDs
+    mit Komma). Schreibt nur deploy/plugin.sh; in der Verwaltung lässt sich das nicht ändern."""
+    ids = (x.strip() for x in os.environ.get("CF_PLUGIN_INTERNAL_HOSTS", "").split(","))
+    return frozenset(f"plugin-{x}:8080" for x in ids if x)
+
+
 def link_preview_extra_hosts() -> frozenset[str]:
     """Wie `webhook_extra_hosts` für die Linkvorschau: `host:port`, auch per http. Nur für Tests, nie in Produktion."""
     return frozenset(h.strip().lower() for h in os.environ.get("CF_LINK_PREVIEW_EXTRA_HOSTS", "").split(",")

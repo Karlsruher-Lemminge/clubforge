@@ -48,6 +48,8 @@ x-notify-env: &notify-env
   CF_VAPID_SUBJECT: ${CF_VAPID_SUBJECT:-}
   # Push-Gateway der Desktop-App (SPEC-desktop § 2.3); leer = keine Mitteilungen in der Desktop-App
   CF_PUSH_GATEWAY: ${CF_PUSH_GATEWAY:-}
+  # Plugins, deren Dienst als Container neben clubforge läuft (IDs mit Komma, schreibt deploy/plugin.sh)
+  CF_PLUGIN_INTERNAL_HOSTS: ${CF_PLUGIN_INTERNAL_HOSTS:-}
 
 # Semantische Suche (F-SRCH-02): Embedding-Dienst im eigenen Netz (Dienst `embeddings`, Profil embeddings, eingerichtet
 # von deploy/embeddings.sh). Ohne CF_EMBEDDINGS_URL sucht die App nur im Volltext.
@@ -578,12 +580,15 @@ services:
       CSP_SYNC_WS: wss://${PUBLIC_HOST}:${SYNC_PORT}
       # Wer die Zitadel-Verwaltung erreichen darf (CIDR-Liste); Testmodus: alle, compose.public.yaml setzt denselben Standard
       CONSOLE_ALLOW: ${CONSOLE_ALLOW:-0.0.0.0/0 ::/0}
+      # Woher Webhooks an Dienste von Plugins kommen dürfen (caddy/dienste.caddy)
+      CF_SUBNET: ${CF_SUBNET:-172.18.0.0/16}
     ports:
       - ${BIND_IP}:${APP_PORT}:${APP_PORT}
       - ${BIND_IP}:${SYNC_PORT}:${SYNC_PORT}
       - ${BIND_IP}:${LOGIN_PORT}:${LOGIN_PORT}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/dienste.caddy:/etc/caddy/dienste.caddy:ro
       - ./caddy/extra:/etc/caddy/extra:ro
       - ${TLS_CERT:-/dev/null}:/certs/cert.pem:ro
       - ${TLS_KEY:-/dev/null}:/certs/key.pem:ro

@@ -1,0 +1,74 @@
+# Dienst eines Plugins als Container neben clubforge (ADR 0004). Ein eigenes Compose-Projekt je Plugin, gestartet nur von
+# deploy/plugin.sh; die Werte stehen in plugins/<id>/compose.env, der Zugang des Dienstes in plugins/<id>/dienst.env.
+#
+# Das Netz gehört zu clubforge (compose.plugins.yaml), ist `internal` und ohne Adresse des Servers: Darin sind nur der
+# Dienst, Caddy und, wenn Ziele freigegeben sind, der Ausgangs-Proxy.
+
+name: ${PROJEKT:?nur über deploy/plugin.sh}
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  dienst:
+    <<: *hardening
+    image: ${DIENST_IMAGE:?}
+    pull_policy: missing
+    user: "10010:10010"
+    mem_limit: ${DIENST_MEM:-256m}
+    cpus: 1
+    cpu_shares: 256
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=64m
+    env_file:
+      - path: ./plugins/${PLUGIN:?}/dienst.env
+        format: raw
+    environment:
+      # Adresse, unter der Mitglieder clubforge öffnen (für Links und zum Prüfen der Token)
+      CLUBFORGE_URL: ${CLUBFORGE_URL:?}
+      # Adresse für Aufrufe; von hier aus die einzige, die der Dienst erreicht
+      CLUBFORGE_API: http://clubforge:8080
+      HOST: 0.0.0.0
+      PORT: "8080"
+      DATA_DIR: /data
+      HTTPS_PROXY: ${AUSGANG:-}
+      https_proxy: ${AUSGANG:-}
+      NO_PROXY: clubforge
+      no_proxy: clubforge
+    volumes:
+      - daten:/data
+    networks:
+      plugin:
+        aliases: ["dienst-${PLUGIN}"]
+
+  # Nur mit freigegebenen Zielen: leitet verschlüsselte Verbindungen dorthin weiter (clubforge/plugins/egress.py)
+  ausgang:
+    <<: *hardening
+    profiles: [ausgang]
+    image: ${CLUBFORGE_IMAGE:?}
+    pull_policy: missing
+    command: python -m clubforge.plugins.egress ${DIENST_HOSTS:-}
+    user: "10011:10011"
+    mem_limit: 128m
+    pids_limit: 32
+    networks:
+      plugin:
+        aliases: [ausgang]
+      aussen:
+
+volumes:
+  daten:
+
+networks:
+  plugin:
+    external: true
+    name: ${NETZ:?}
+  # Weg nach draußen, nur für den Proxy; je Plugin ein eigener
+  aussen:

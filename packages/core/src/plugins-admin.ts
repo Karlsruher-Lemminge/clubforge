@@ -71,6 +71,8 @@ export interface AdminPlugin {
   effective_scopes?: string[];
   connect_hosts: string[];
   service_url: string | null;
+  /** Dienst neben clubforge: `missing`, bis ihn der Betrieb mit deploy/plugin.sh eingerichtet hat; sonst `null` */
+  container?: 'ready' | 'missing' | null;
   public: boolean;
   /** Menüeinträge und Karten aus `slots` zeigen; ältere Server kennen das nicht und zeigen keine */
   show_entries?: boolean;

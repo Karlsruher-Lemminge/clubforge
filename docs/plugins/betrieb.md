@@ -31,7 +31,7 @@ Bis du es freigibst, läuft nichts.
 | **Nur für ausgewählte Gruppen** oder **Im ganzen Verein** | siehe unten. Ohne Wahl bleibt der Knopf gesperrt |
 | **Verbindungen der Plugin-Seiten** | fremde Server, die die Seiten ansprechen möchten |
 | **Rollen** | wer im Plugin welche Aufgabe hat, etwa „Auswertung“. Ohne Zuordnung sieht diese Daten oft niemand |
-| **Adresse des Dienstes** | nur bei einem Dienst außerhalb; nennt dir der Herausgeber |
+| **Adresse des Dienstes** | nur bei einem Dienst außerhalb; nennt dir der Herausgeber. Ein Dienst neben clubforge braucht keine, ihn richtet ein, wer den Server betreibt ([unten](#dienst-neben-clubforge)) |
 
 **Freigeben und aktivieren** schaltet es ein. Bei einem Dienst erscheinen dann einmalig **Neues Token des Dienstes** und **Neues Geheimnis für Webhooks**. Gib
 beides dem Betreiber auf sicherem Weg, nicht per Chat oder Mail.
@@ -225,3 +225,81 @@ systemctl status merkzettel
 - **Sicherungen** der eigenen Datenbank löschen gelöschte Personen nicht mit. Halte sie kurz und schreibe die Dauer in eure Datenschutzhinweise.
 - **Umzug auf einen anderen Host:** Der Vereins-Admin ändert die **Adresse des Dienstes** und bekommt dabei neues Token und Geheimnis. Der alte Server erfährt nichts davon, dort löschst du
   selbst.
+
+## Dienst neben clubforge
+
+Mit `"service": { "mode": "proxied" }` im Manifest läuft der Dienst als Container auf dem Server von clubforge. Er braucht keinen eigenen Namen, kein
+Zertifikat und keinen offenen Port. Einrichten kann ihn nur, wer sich auf dem Server anmeldet; in der Verwaltung geht das mit Absicht nicht.
+
+**Voraussetzungen:** Docker ab Version 28 und ein Image des Dienstes, aus einer Registry oder auf dem Server gebaut.
+
+### Einrichten
+
+1. Plugin in **Verwaltung › Plugins** hochladen und freigeben. Token und Geheimnis erscheinen einmalig. Unter **Dienst** steht, dass er auf dem Server noch fehlt.
+2. Auf dem Server, im Verzeichnis der Installation:
+
+   ```sh
+   deploy/plugin.sh add merkzettel --image registry.example.org/merkzettel:1.0.0
+   ```
+
+   Das Skript fragt Token und Geheimnis ab, ohne sie anzuzeigen, und startet den Dienst.
+   **Erwartet:** „Der Dienst von 'merkzettel' läuft.“ Bricht er ab, zeigt das Skript seine letzten Zeilen.
+3. Seite neu laden: Unter **Dienst** steht „Läuft als eigener Dienst neben clubforge auf diesem Server.“
+
+| Befehl | Wirkung |
+|---|---|
+| `deploy/plugin.sh list` | alle Dienste mit Zustand, Image und freigegebenen Zielen |
+| `deploy/plugin.sh update <id> --image …:1.1.0` | neue Fassung |
+| `deploy/plugin.sh update <id> --token` | nach **Neues Token** oder **Neues Geheimnis**: beide neu eingeben |
+| `deploy/plugin.sh update <id> --memory 512m` | mehr Speicher, Standard sind 256 MB |
+| `deploy/plugin.sh remove <id>` | anhalten und abmelden; die Daten bleiben, mit `--delete-data` sind sie weg |
+
+### Ziele außerhalb freigeben
+
+Der Dienst erreicht von sich aus nur clubforge, weder das Internet noch euer Netz. Braucht er eine fremde Schnittstelle, nennt das Manifest sie unter
+`egress_hosts`, und ihr entscheidet:
+
+```sh
+deploy/plugin.sh update merkzettel --allow-host api.example.org
+```
+
+Es gilt genau dieser Name, nur `https` auf Port 443. `--allow-host` ersetzt die bisherigen Ziele, `--no-hosts` nimmt alle zurück. Die Verbindungen laufen über einen kleinen
+Proxy, der Ziel und Menge ins Log schreibt; was übertragen wird, sieht er nicht. **Ein freigegebenes Ziel kann alles bekommen, was der Dienst weiß.** Verschicken Dienste an
+große Anbieter, unter deren Namen auch Fremde Daten ablegen können, schützt die Liste kaum.
+
+### Was der Container vorfindet
+
+| | |
+|---|---|
+| Lauschen | auf `HOST`:`PORT`, immer `0.0.0.0:8080` |
+| `CLUBFORGE_API` | Adresse für Aufrufe von `/api/v1/integration/…` und `/api/v1/auth/jwks.json`; mehr von clubforge erreicht der Dienst nicht |
+| `CLUBFORGE_URL` | Adresse, unter der Mitglieder clubforge öffnen: für Links und als erwarteter Aussteller (`iss`) der Token |
+| `CLUBFORGE_TOKEN`, `CLUBFORGE_SECRET` | Zugang und Geheimnis für Webhooks |
+| `DATA_DIR` | `/data`, bleibt bei Updates erhalten und ist im Backup von clubforge |
+| `HTTPS_PROXY` | Weg nach draußen, leer ohne freigegebene Ziele. Die meisten Bibliotheken beachten die Variable von selbst, `fetch` in Node erst ab Version 24 mit `NODE_USE_ENV_PROXY=1` |
+
+Der Container läuft als Benutzer 10010 ohne besondere Rechte. Schreiben kann er nur in `/data` und `/tmp`. Weitere Einstellungen trägst du als Zeilen `NAME=Wert` in
+`deploy/plugins/<id>/dienst.env` ein, danach `deploy/plugin.sh update <id>`.
+
+### Seite und Dienst
+
+Die Seite des Plugins ruft den Dienst unter der Adresse von clubforge auf. In einer Datei neben `index.html`:
+
+```js
+const service = new URL('../api', import.meta.url).href; // …/plugins/merkzettel/api
+await fetch(`${service}/zettel`, { headers: { Authorization: `Bearer ${token}` } });
+```
+
+- Beim Dienst kommt das als `/api/zettel` an. Webhooks kommen wie sonst als `POST /webhook`; von außen ist dieser Weg nicht erreichbar.
+- **Wer fragt, sagt nur das [Token](referenz/dienst.md).** Cookie, IP-Adresse und Browser der Person bekommt der Dienst nicht zu sehen.
+- Von den Kopfzeilen der Antwort kommen `Content-Type`, `Content-Disposition` und `Retry-After` durch, alle anderen verwirft clubforge. Antworten werden nie zwischengespeichert.
+- Weiterleitungen (3xx) werden zu `502`, WebSockets gehen nicht. Anfragen sind höchstens 5 MB groß, nach 30 Sekunden ohne Antwort ist Schluss.
+- Als eigene Seite im Browser lässt sich nichts davon öffnen (`403`).
+
+Die Vorlage `plugins/vorlagen/dienst` läuft auch so: Im Manifest `"mode": "proxied"` eintragen, die Einstellung `dienst` streichen, in `app.js` `service` wie oben setzen und das Image mit dem
+beiliegenden `Dockerfile` bauen.
+
+### Updates und Backup
+
+`deploy/update.sh` lässt die Dienste in Ruhe, sie laufen weiter. `deploy/backup.sh` sichert Einrichtung, Zugang und `/data` mit, `deploy/restore.sh` spielt sie zurück und startet sie. Eine Datenbank in
+`/data` sichert es im laufenden Betrieb; wer sicher gehen will, legt dort selbst regelmäßig eine fertige Kopie ab.

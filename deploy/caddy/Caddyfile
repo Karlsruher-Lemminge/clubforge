@@ -6,6 +6,9 @@
 	admin off
 }
 
+# Dienste der Plugins: Baustein (plugin_dienst) und der Eingang innerhalb der Docker-Netze
+import /etc/caddy/dienste.caddy
+
 (tls_host) {
 	tls /certs/cert.pem /certs/key.pem
 }
@@ -72,12 +75,15 @@ https://:{$APP_PORT} {
 	}
 	# Dateien der Plugin-Pakete (ADR 0004): öffentlich, Kopfzeilen setzt die API. Das Sitzungs-Cookie kommt nie so weit
 	handle /plugins/* {
-		request_body {
-			max_size 1MB
+		import plugin_dienst
+		handle {
+			request_body {
+				max_size 1MB
+			}
+			request_header -Cookie
+			header ?Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'"
+			reverse_proxy api:8000
 		}
-		request_header -Cookie
-		header ?Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'"
-		reverse_proxy api:8000
 	}
 	handle /api/* {
 		request_body {

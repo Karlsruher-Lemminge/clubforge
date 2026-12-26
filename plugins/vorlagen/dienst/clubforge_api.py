@@ -19,6 +19,7 @@ import urllib.request
 import ed25519
 
 URL = os.environ.get("CLUBFORGE_URL", "").rstrip("/")  # Adresse, unter der Mitglieder clubforge öffnen
+API = os.environ.get("CLUBFORGE_API", URL).rstrip("/")  # Adresse für Aufrufe; als Container neben clubforge eine eigene
 TOKEN = os.environ.get("CLUBFORGE_TOKEN", "")
 SECRET = os.environ.get("CLUBFORGE_SECRET", "")
 WAIT = 60  # Sekunden zwischen zwei Abrufen der Schlüssel, höchstens
@@ -36,7 +37,7 @@ class ApiError(Exception):
 
 def fetch(path: str, method: str = "GET", body: dict | None = None, token: str | None = None) -> dict:
     headers = {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {token}"} if token else {})
-    req = urllib.request.Request(URL + path, method=method, headers=headers,
+    req = urllib.request.Request(API + path, method=method, headers=headers,
                                  data=None if body is None else json.dumps(body).encode())
     try:
         with urllib.request.urlopen(req, timeout=10) as r:

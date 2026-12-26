@@ -112,7 +112,7 @@ MANIFEST = {
     "Slot.icon": "Symbol am Menüeintrag, siehe [Symbole](stellen-und-bloecke.md#symbole); andere Namen zeigen das allgemeine",
     "Slot.visible_to": "Nur für diese Rollen zeigen",
     "Stats.visible_to": "Rollen, die Statistik im Web-Paket sehen",
-    "Service.mode": f"`external`: eigener Server. `proxied`: {NO}",
+    "Service.mode": "`external`: eigener Server. `proxied`: [Container neben clubforge](../betrieb.md#dienst-neben-clubforge)",
     "Service.url": "Vorschlag für die Adresse; der Admin darf eine andere eintragen",
 }
 

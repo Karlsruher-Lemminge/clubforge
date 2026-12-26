@@ -41,7 +41,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import Connection, text
 
 from . import netguard
-from .config import settings, webhook_extra_hosts
+from .config import plugin_internal_hosts, settings, webhook_extra_hosts
 from .db import engine
 from .ids import stable
 from .netguard import Blocked
@@ -106,12 +106,14 @@ def url_problem(url: str, extra: frozenset[str] | None = None) -> str | None:
 
 
 def proxied_url(slug: str) -> str:
-    """Basisadresse eines Plugin-Containers neben clubforge (Schnittstellen § 1). Zustellen darf sie erst 2d frei."""
+    """Basisadresse eines Plugin-Containers neben clubforge (Schnittstellen § 1). Zugestellt wird nur, wenn
+    deploy/plugin.sh ihn eingerichtet hat, und nur für das Abo des Plugins selbst (`_process`)."""
     return f"http://plugin-{slug}:8080"
 
 
 def client(extra: frozenset[str] | None = None) -> httpx.Client:
-    return netguard.client("clubforge-webhooks/1", TIMEOUT, webhook_extra_hosts() if extra is None else extra,
+    return netguard.client("clubforge-webhooks/1", TIMEOUT,
+                           (webhook_extra_hosts() if extra is None else extra) | plugin_internal_hosts(),
                            max_connections=POOL * 2)
 
 
@@ -492,7 +494,9 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
         entry = PLUGIN_CATALOG.get(d.event_type)
     if not test and (entry is None or (entry.scope is not None and entry.scope not in sub.scopes)):
         return _finish(d, "cancelled", now, reason="missing_scope")
-    reason = url_problem(sub.url, extra)
+    # Nur das Abo eines Plugins darf zu seinem Container; ein Abo von Hand (integrations.create_webhook) nie
+    inside = plugin_internal_hosts() if sub.plugin_id is not None else frozenset()
+    reason = url_problem(sub.url, extra | inside)
     if reason:
         return _finish(d, "failed", now, reason="url_blocked", error=reason)
     payload = d.payload

@@ -1,0 +1,131 @@
+# Dienste von Plugins, die als Container neben clubforge laufen (ADR 0004, eingerichtet von deploy/plugin.sh). Alle
+# Caddyfiles binden diese Datei ein; geprüft mit scripts/check-caddy.sh.
+#
+# Jeder Dienst heißt im Netz seines Plugins `dienst-<id>`. In diesem Netz hängt sonst nur Caddy. Gibt es den Dienst nicht,
+# scheitert die Namensauflösung, und die Antwort ist 502.
+
+# Weg der Seite zu ihrem Dienst: /plugins/<id>/api/… kommt dort als /api/… an. Steht in `handle /plugins/*`
+(plugin_dienst) {
+	@dienst path_regexp dienst ^/plugins/([a-z][a-z0-9-]{1,39})/api/
+	handle @dienst {
+		request_body {
+			max_size 5MB
+		}
+		# Nichts davon darf je als Seite unter der Adresse des Vereins erscheinen. Der Rahmen eines Plugins hat keinen
+		# Ursprung, deshalb `*`; angemeldet wird mit dem Token des Plugins, nie mit dem Cookie
+		header {
+			Access-Control-Allow-Origin "*"
+			Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "no-referrer"
+			Cache-Control "no-store"
+		}
+		@seite header Sec-Fetch-Mode navigate
+		handle @seite {
+			respond 403
+		}
+		@vorab method OPTIONS
+		handle @vorab {
+			header Access-Control-Allow-Headers "authorization, content-type"
+			header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE"
+			header Access-Control-Max-Age "600"
+			respond 204
+		}
+		# Ein Wechsel des Protokolls liefe an den Regeln für Antworten vorbei
+		@wechsel header Upgrade *
+		handle @wechsel {
+			respond 400
+		}
+		handle {
+			uri strip_prefix /plugins/{re.dienst.1}
+			reverse_proxy dienst-{re.dienst.1}:8080 {
+				# Der Dienst erfährt nur, was die Seite ihm sagt, nicht wer oder womit
+				header_up Host "plugin-{re.dienst.1}"
+				header_up -Cookie
+				header_up -Forwarded
+				header_up -X-Forwarded-*
+				header_up -X-Real-Ip
+				header_up User-Agent clubforge
+				header_up Accept-Encoding identity
+				header_up -Accept-Language
+				header_up -Referer
+				header_up -Origin
+				header_up -Sec-*
+				transport http {
+					dial_timeout 5s
+					response_header_timeout 30s
+				}
+				# Weiterleiten hieße, die Seite an eine fremde Adresse zu schicken
+				@umleitung status 3xx
+				handle_response @umleitung {
+					respond 502
+				}
+				# Von den Kopfzeilen des Dienstes kommen nur Inhaltstyp, Dateiname und Wartezeit durch. `copy_response`
+				# übernimmt alle; `defer` wirkt erst beim Senden, von innen nach außen: erst alles löschen, dann setzen
+				handle_response {
+					route {
+						header {
+							Content-Type {rp.header.Content-Type}
+							Access-Control-Allow-Origin "*"
+							Content-Security-Policy "default-src 'none'; sandbox; frame-ancestors 'none'"
+							X-Content-Type-Options "nosniff"
+							Referrer-Policy "no-referrer"
+							Cache-Control "no-store"
+							defer
+						}
+						@datei vars_regexp {rp.header.Content-Disposition} .
+						header @datei {
+							Content-Disposition {rp.header.Content-Disposition}
+							defer
+						}
+						@warten vars_regexp {rp.header.Retry-After} .
+						header @warten {
+							Retry-After {rp.header.Retry-After}
+							defer
+						}
+						header {
+							-*
+							defer
+						}
+						copy_response
+					}
+				}
+			}
+		}
+	}
+}
+
+# Nur innerhalb der Docker-Netze, nie veröffentlicht
+http://:8080 {
+	# clubforge → Dienst: Der Worker schickt Webhooks an http://plugin-<id>:8080/webhook. Der Name zeigt im Netz von
+	# clubforge auf Caddy (compose.plugins.yaml). Aus den Netzen der Plugins geht das nicht, sonst erreichte eines das andere
+	@webhook {
+		remote_ip {$CF_SUBNET:172.18.0.0/16}
+		header_regexp ziel Host ^plugin-([a-z][a-z0-9-]{1,39}):8080$
+		method POST
+		path /webhook
+	}
+	handle @webhook {
+		reverse_proxy dienst-{re.ziel.1}:8080 {
+			header_up -X-Forwarded-*
+			transport http {
+				dial_timeout 5s
+			}
+		}
+	}
+	# Dienst → clubforge: nur die Schnittstelle für Dienste und die Schlüssel, mit denen er Token prüft
+	@schnittstelle {
+		host clubforge
+		path /api/v1/integration/* /api/v1/auth/jwks.json
+	}
+	handle @schnittstelle {
+		request_body {
+			max_size 5MB
+		}
+		request_header -Cookie
+		reverse_proxy api:8000
+	}
+	handle {
+		respond 404
+	}
+}

@@ -27,7 +27,7 @@ from starlette.concurrency import run_in_threadpool
 from .. import access, audit, club_config, service_events, webhooks
 from ..access import Access
 from ..auth import CurrentPrincipal
-from ..config import SERVER_VERSION, settings
+from ..config import SERVER_VERSION, plugin_internal_hosts, settings
 from ..errors import Problem, current_locale, phrase, say, say_group
 from ..ids import uuid7
 from ..integrations import admin_tx, new_token, no_store
@@ -905,6 +905,14 @@ def overview(p: CurrentPrincipal) -> dict:
             "own_hosts": sorted(own_hosts(settings.public_url, settings.sync_url))}
 
 
+def _container(slug: str, m: Manifest | None) -> str | None:
+    """Dienst neben clubforge: eingerichtet (`ready`) wird er auf dem Server mit deploy/plugin.sh, nie von hier aus. Das
+    hieße Docker-Zugriff für die API."""
+    if m is None or m.service is None or m.service.mode != "proxied":
+        return None
+    return "ready" if f"plugin-{slug}:8080" in plugin_internal_hosts() else "missing"
+
+
 def _out(conn: Connection, r, roles: dict) -> dict:
     active = _manifest(conn, r.active_version) if r.active_version else None
     pending = _manifest(conn, r.pending_version) if r.pending_version else None
@@ -919,7 +927,8 @@ def _out(conn: Connection, r, roles: dict) -> dict:
                     "widened": widened(active, pending) if active else []} if pending else None,
         "scopes": r.scopes, "effective_scopes": sorted(effective_scopes(r.scopes, active)) if active else [],
         "connect_hosts": sorted(effective_hosts(r.connect_hosts, active)) if active else [],
-        "service_url": r.service_url, "public": r.public, "show_entries": r.show_entries,
+        "service_url": r.service_url, "container": _container(r.slug, active or pending),
+        "public": r.public, "show_entries": r.show_entries,
         "assistant": r.assistant,
         "public_forms": [f.id for f in active.public_forms if public_form.is_open(active, f, r.public_forms)]
         if active else [],

@@ -1421,6 +1421,8 @@
     "settingPage": "Auch für alle sichtbar, die das Plugin öffnen.",
     "settingNone": "Keine Angabe",
     "service": "Dienst",
+    "containerMissing": "Der Dienst ist auf dem Server noch nicht eingerichtet. Das macht, wer den Server betreibt, mit diesem Befehl; Token und Geheimnis fragt er ab.",
+    "containerReady": "Läuft als eigener Dienst neben clubforge auf diesem Server.",
     "tokenTitle": "Neues Token des Dienstes",
     "secretTitle": "Neues Geheimnis für Webhooks",
     "secretBody": "{title}: nur jetzt sichtbar. Trage es beim Dienst ein.",

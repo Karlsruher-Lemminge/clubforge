@@ -753,7 +753,9 @@ function ServiceBox({ p, busy, send, keep }: { p: AdminPlugin; busy: boolean; se
   return (
     <View testID={`plugin-service-${p.slug}`} style={{ gap: 8 }}>
       <SubHead>{tr('admin.plugins.service')}</SubHead>
-      {p.service_url ? <Text selectable style={{ fontSize: FS.sm + 1, color: t.text }}>{p.service_url}</Text> : null}
+      {p.container ? <Text testID={`plugin-container-${p.slug}`} style={p.container === 'missing' ? signal : { fontSize: FS.sm + 1, color: t.text }}>{tr(p.container === 'missing' ? 'admin.plugins.containerMissing' : 'admin.plugins.containerReady')}</Text> : null}
+      {p.container === 'missing' ? <Text selectable style={{ fontSize: FS.sm + 1, color: t.text, fontFamily: 'monospace' }}>{`deploy/plugin.sh add ${p.slug} --image …`}</Text> : null}
+      {p.service_url && !p.container ? <Text selectable style={{ fontSize: FS.sm + 1, color: t.text }}>{p.service_url}</Text> : null}
       <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>
         {tok.expires_at ? tr('admin.plugins.tokenUntil', { until: fmtDayLong(tok.expires_at, dateLocale(locale), 'always'), used: whenText(tok.last_used_at, tr, locale) }) : tr('admin.plugins.tokenNone')}
       </Text>

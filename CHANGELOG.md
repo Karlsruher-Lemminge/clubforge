@@ -29,6 +29,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   (Verwaltung › Videotreffen, [docs/betrieb](docs/betrieb/videotreffen.md)).
 - **Statistik in Plugins:** Ein Plugin wertet mit Recht des Admins Zu- und Absagen je Terminserie, Monat, Quartal oder Jahr aus, nur für
   ausgewählte Rollen. Werte aus weniger als fünf Personen fehlen ([docs/plugins](docs/plugins/referenz/bruecke.md#statsseries)).
+- **Dienste neben clubforge:** Der Dienst eines Plugins kann als Container auf dem Server von clubforge laufen, ohne eigene Adresse und Zertifikat.
+  Er erreicht nur die Schnittstelle für Dienste und Ziele, die der Betrieb freigibt (`deploy/plugin.sh`, braucht Docker ab 28,
+  [docs/plugins](docs/plugins/betrieb.md#dienst-neben-clubforge)).
 
 ## [0.8.5] - 2026-12-26
 

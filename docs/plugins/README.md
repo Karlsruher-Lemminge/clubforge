@@ -62,7 +62,6 @@ Tabellen aus dem Manifest gibt es ab clubforge 0.8.7: [Rezept ohne Programmieren
 
 - **Seiten direkt in den Apps für iOS, Android und Desktop:** Dort öffnet ein Knopf die Seite im [Browser des Geräts](#am-handy).
 - **Seiten mit `kind: external_app`.**
-- **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
 - **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
   [öffentlichen Formularen](referenz/oeffentlich.md).
 - **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat.

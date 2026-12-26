@@ -15,6 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from clubforge import netguard, webhooks, worker
+from clubforge.config import plugin_internal_hosts
 from clubforge.ids import stable, uuid7
 from clubforge.integrations import MAX_PER_OWNER, new_token, record_id, token_hash
 
@@ -1125,6 +1126,18 @@ def test_webhooks_ignore_push_test_hosts(monkeypatch):
     assert webhooks.url_problem("http://hooks.test:8080/x") is not None
     monkeypatch.setenv("CF_WEBHOOK_EXTRA_HOSTS", "hooks.test:8080")
     assert webhooks.url_problem("http://hooks.test:8080/x") is None
+
+
+def test_webhook_von_hand_erreicht_keinen_plugin_container(monkeypatch):
+    """`CF_PLUGIN_INTERNAL_HOSTS` gilt nur für das Abo des Plugins selbst (`webhooks._process`)."""
+    monkeypatch.setenv("CF_PLUGIN_INTERNAL_HOSTS", "kasse, zettel")
+    url = webhooks.proxied_url("kasse") + "/webhook"
+    assert webhooks.url_problem(url) is not None
+    inside = plugin_internal_hosts()
+    assert inside == {"plugin-kasse:8080", "plugin-zettel:8080"}
+    assert webhooks.url_problem(url, inside) is None
+    assert webhooks.url_problem("http://plugin-kasse:9000/webhook", inside) is not None
+    assert webhooks.url_problem("http://plugin-andere:8080/webhook", inside) is not None
 
 
 class Dripper:

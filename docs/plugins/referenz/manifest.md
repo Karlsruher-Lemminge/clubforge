@@ -203,7 +203,7 @@ Für `settings` und Formularfelder mit Auswahl.
 <!-- erzeugt: manifest Service -->
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
-| `mode` | ja | `external` \| `proxied` | `external`: eigener Server. `proxied`: noch nicht verfügbar |
+| `mode` | ja | `external` \| `proxied` | `external`: eigener Server. `proxied`: [Container neben clubforge](../betrieb.md#dienst-neben-clubforge) |
 | `url` | nein | Text, höchstens 500 Zeichen | Vorschlag für die Adresse; der Admin darf eine andere eintragen |
 | `egress_hosts` | nein | Liste aus Hostname, höchstens 10 | nur bei `proxied`: Hosts, die der Container per https erreichen möchte; der Betrieb gibt sie frei |
 <!-- Ende erzeugt -->
