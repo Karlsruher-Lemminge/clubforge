@@ -44,6 +44,7 @@ from .auth import (
     hold_account,
     issue_access_token,
     oidc,
+    page_principal,
     require_fresh_login,
     set_session_cookie,
 )
@@ -60,6 +61,7 @@ log = logging.getLogger(__name__)
 AUTH_MIN_APP_VERSION = "0.7.0"  # erste App mit diesem Ablauf; das Manifest meldet mindestens diese Version
 GRANT_TTL = timedelta(minutes=2)
 LINK_TTL = timedelta(minutes=10)
+LINK_CODE_TTL_S = 120
 FLOW_TTL_S = 600
 # Bei `fresh`: So alt darf die Anmeldung beim Anbieter höchstens sein, ohne dass er neu fragt. Deutlich unter
 # auth.FRESH_LOGIN, damit danach Zeit bleibt; nicht 0, das manche Anbieter wie „keine Angabe“ behandeln.
@@ -559,7 +561,7 @@ def oidc_callback(request: Request, pid: str | None, code: str, state: str, erro
             raise Problem(401, "token_exchange_failed", "kein ID-Token")
         claims = verify_id_token(p, id_token, flow["n"])
         if flow.get("l"):
-            return _finish_link(p, claims, flow["l"], client)
+            return _finish_link(request, p, claims, flow["l"], client)
         member_id = resolve_member(p, claims)
         at = auth_time(claims)
         if at is None and not flow.get("f"):
@@ -624,17 +626,59 @@ def create_link_ticket(member_id: UUID, pid: str, session_id: UUID) -> str:
     return raw
 
 
-def _finish_link(p: ProviderCfg, claims: dict, raw: str, client: Client) -> Response:
+def _finish_link(request: Request, p: ProviderCfg, claims: dict, raw: str, client: Client) -> Response:
+    """Die Start-Adresse lässt sich weitergeben. Verknüpft wird deshalb nur für die Sitzung, die sie angefordert hat: im
+    Web am Cookie dieses Browsers, in App und Desktop erst beim Einlösen (`redeem_link`), denn ihr System-Browser
+    kennt keine Sitzung. Sonst hinge das Konto einer anderen Person beim Anbieter an diesem Mitglied."""
     check_rules(p, claims)
     sub = str(claims["sub"])
     email = normalize_email(claims.get("email"))
+    if client.kind == "native":
+        with tx() as conn:
+            require_fresh_login(conn, _link_ticket(conn, raw, p.id).session_id)
+        code = _link_fernet().encrypt(json.dumps(
+            {"t": raw, "p": p.id, "s": sub, "e": email, "c": client.challenge}).encode()).decode()
+        return RedirectResponse(_with_query(client.redirect_uri or settings.native_redirect_uri,
+                                            {"link_code": code, "state": client.state}), status_code=303)
+    here = page_principal(request)
+    _link(p, sub, email, raw, here.session_id if here else None)
+    resp = RedirectResponse(client.next, status_code=303)
+    resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
+    return resp
+
+
+def _link_fernet() -> Fernet:
+    return Fernet(keys.derived_fernet_key("link-code"))
+
+
+def _link_ticket(conn: Connection, raw: str, pid: str) -> Any:
+    t = conn.execute(text("""SELECT id, member_id, session_id FROM login_ticket
+                             WHERE token_hash = :h AND kind = 'link' AND provider = :p AND used_at IS NULL
+                               AND expires_at > now()"""), {"h": _hash(raw), "p": pid}).one_or_none()
+    if t is None:
+        raise Problem(400, "link_expired", "Verknüpfen abgelaufen")
+    return t
+
+
+def redeem_link(p: Principal, code: str, verifier: str) -> str:
+    """App und Desktop: Verknüpfen mit dem Code der Rückleitung, dem PKCE-Prüfwert und der eigenen Sitzung."""
+    try:
+        c = json.loads(_link_fernet().decrypt(code.encode(), ttl=LINK_CODE_TTL_S))
+    except (InvalidToken, ValueError):
+        raise Problem(400, "link_expired", "Verknüpfen abgelaufen") from None
+    if not secrets.compare_digest(_b64(hashlib.sha256(verifier.encode()).digest()).encode(), (c["c"] or "").encode()):
+        raise Problem(400, "link_expired", "Verknüpfen abgelaufen")
+    provider = usable(c["p"], "oidc")
+    _link(provider, c["s"], c["e"], c["t"], p.session_id)
+    return provider.id
+
+
+def _link(p: ProviderCfg, sub: str, email: str | None, raw: str, session_id: UUID | None) -> None:
     with tx() as conn:
-        t = conn.execute(text("""SELECT id, member_id, session_id FROM login_ticket
-                                 WHERE token_hash = :h AND kind = 'link' AND provider = :p AND used_at IS NULL
-                                   AND expires_at > now()"""), {"h": _hash(raw), "p": p.id}).one_or_none()
-        if t is None:
-            raise Problem(400, "link_expired", "Verknüpfen abgelaufen")
+        t = _link_ticket(conn, raw, p.id)
         require_fresh_login(conn, t.session_id)
+        if t.session_id != session_id:
+            raise Problem(400, "link_expired", "Verknüpfen abgelaufen")
         conn.execute(text("SELECT set_config('app.member_id', :m, true)"), {"m": str(t.member_id)})
         hold_account(conn, t.session_id)  # „Alle Sitzungen beenden“ löst auch den Weg, der gerade dazukommt
         if not use_ticket(conn, t.id):
@@ -649,12 +693,6 @@ def _finish_link(p: ProviderCfg, claims: dict, raw: str, client: Client) -> Resp
             audit.write(conn, t.member_id, "member_identity.link", "member", t.member_id, after={"provider": p.id})
             # Glocke und Mail: Wer das nicht selbst war, muss es erfahren
             emit(conn, "IdentityLinked", "member", t.member_id, t.member_id, {"provider": p.id, "label": p.label})
-    if client.kind == "native":
-        return RedirectResponse(_with_query(client.redirect_uri or settings.native_redirect_uri,
-                                            {"linked": p.id, "state": client.state}), status_code=303)
-    resp = RedirectResponse(client.next, status_code=303)
-    resp.delete_cookie(OIDC_COOKIE, path="/api/v1/auth")
-    return resp
 
 
 # ---------------------------------------------------------------- Einlösen (App und Desktop)

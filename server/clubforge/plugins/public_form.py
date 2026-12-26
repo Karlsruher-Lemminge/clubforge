@@ -12,7 +12,6 @@ Der einzige Weg, auf dem jemand ohne Anmeldung etwas in den Verein schreibt. Des
 
 import hashlib
 import hmac
-import ipaddress
 import json
 import math
 import time
@@ -134,16 +133,6 @@ def _not_offered(form: PublicForm, given: dict[str, list[str]]) -> list[Issue]:
             and v not in {o.value for o in f.options}]
 
 
-def _source(request: Request) -> str:
-    """Anschluss für die Grenze; bei IPv6 das /64, sonst hätte jeder Anschluss beliebig viele"""
-    raw = request.client.host if request.client else "unknown"
-    try:
-        ip = ipaddress.ip_address(raw)
-    except ValueError:
-        return raw
-    return str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 else raw
-
-
 # ---------------------------------------------------------------- Seite
 
 
@@ -228,8 +217,9 @@ def accept_form(request: Request, slug: str, form: str, given: dict[str, list[st
     if issues := [*_not_offered(f, given), *validate(schema, data)]:
         return _form(request, p, f, 422, given=given, issues=issues)
     with tx() as conn:  # eigene Transaktion: Der Versuch zählt, auch wenn danach etwas scheitert
-        hit = login_email.over_limit(conn, "form_ip", _source(request))
-        hit = login_email.over_limit(conn, "form", f"{p.id}|{f.id}") or hit
+        # was der Anschluss schon überzieht, zählt nicht für das Formular: sonst sperrte es einer für alle
+        hit = (login_email.over_limit(conn, "form_ip", login_email._client_ip(request))
+               or login_email.over_limit(conn, "form", f"{p.id}|{f.id}"))
     if hit:
         return _form(request, p, f, 429, note="limit", given=given)
     with tx() as conn:

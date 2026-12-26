@@ -59,6 +59,8 @@ const raw = () => ({
   modules: ['events', 'chat'],
 });
 
+const ME = '0192f0c1-0000-7000-8000-000000000001';
+
 describe('normalizeHost', () => {
   it.each([
     ['bau.example.org', 'bau.example.org'],
@@ -442,13 +444,13 @@ describe('Übernahme aus der Einzel-Installation', () => {
     expect(l.seeded).toBe(true);
     expect(l.clubs).toHaveLength(1);
     expect(l.clubs[0]).toMatchObject({ host: 'bau.example.org', manifest: null, member_id: null, legacy_db: true, last_used: 50 });
-    expect(clubDbFilename(l.clubs[0], 'm1')).toBe('cf-m1.db');
+    expect(clubDbFilename(l.clubs[0], ME)).toBe(`cf-${ME}.db`);
   });
 
   it('ohne gespeichertes Token: vorbelegt, aber mit neuem Datenbanknamen', () => {
     const l = seedFromBuild(emptyClubList(), { apiUrl: 'https://bau.example.org/', hasLegacyToken: false }, 50);
     expect(l.clubs[0].legacy_db).toBe(false);
-    expect(clubDbFilename(l.clubs[0], 'm1')).toBe('cf-bau.example.org-m1.db');
+    expect(clubDbFilename(l.clubs[0], ME)).toBe(`cf-bau.example.org-${ME}.db`);
   });
 
   it('läuft nur einmal: ein entfernter Verein kommt nicht zurück', () => {
@@ -480,8 +482,14 @@ describe('Dateinamen und Rückleitung', () => {
   it('trennt die Datenbanken nach Verein und Mitglied', () => {
     const a = { host: 'a.example.org', legacy_db: false };
     const b = { host: 'b.example.org:8443', legacy_db: false };
-    expect(clubDbFilename(a, 'm1')).not.toBe(clubDbFilename(b, 'm1'));
-    expect(clubDbFilename(b, 'm1')).toBe('cf-b.example.org_8443-m1.db');
+    expect(clubDbFilename(a, ME)).not.toBe(clubDbFilename(b, ME));
+    expect(clubDbFilename(b, ME)).toBe(`cf-b.example.org_8443-${ME}.db`);
+  });
+
+  it('nimmt nur Kennungen, die kein Pfad sein können', () => {
+    for (const bad of ['../x', '..', '', 'm1', `${ME}/../y`]) {
+      expect(() => clubDbFilename({ host: 'a.example.org', legacy_db: false }, bad)).toThrow('invalid_manifest');
+    }
   });
 
   it('nutzt die Rückleitung des Servers, sonst die Form mit Host', () => {

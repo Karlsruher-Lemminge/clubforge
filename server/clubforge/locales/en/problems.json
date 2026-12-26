@@ -656,5 +656,8 @@
   "Dieser Dienst darf keine Mitglieder liefern": "This service may not provide members",
   "Dieses Konto ist nicht als Mitgliederquelle ausgewählt": "This account is not chosen as the member source",
   "Lieferung nicht gefunden": "Delivery not found",
-  "external_id kommt mehrfach vor": "external_id occurs more than once"
+  "external_id kommt mehrfach vor": "external_id occurs more than once",
+  "Steuerzeichen sind nicht erlaubt": "Control characters are not allowed",
+  "Ungültige ID": "Invalid ID",
+  "Bitte aktualisiere die App, um einen Anmeldeweg zu verknüpfen": "Please update the app to link a sign-in method"
 }

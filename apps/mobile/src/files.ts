@@ -20,8 +20,8 @@ export { checkOriginal, IMAGE_SOURCE_BYTES } from './image-prepare';
 
 const SAFETY_MS = 20_000;
 const REUSE_MS = 5 * 60_000;
-const cache = new Map<string, { url: string; until: number }>();
-const inflight = new Map<string, Promise<string>>();
+// Je Anmeldung: Zwei Vereine können dieselbe Kennung nennen, und die URL des einen gehört nicht in den anderen
+let urls = new WeakMap<AuthClient, { cache: Map<string, { url: string; until: number }>; inflight: Map<string, Promise<string>> }>();
 
 /** Abruf-URL eines Anhangs; `download` liefert eine URL mit Dateiname zum Herunterladen (wird nicht zwischengespeichert). */
 export function fileUrl(auth: AuthClient, attachmentId: string, variant: FileVariant, download = false): Promise<string> {
@@ -34,6 +34,9 @@ export const linkImageUrl = (auth: AuthClient, messageId: string, image: string)
 
 function signedUrl(auth: AuthClient, what: string, path: string, download = false): Promise<string> {
   const key = `${what}/${download ? 1 : 0}`;
+  let own = urls.get(auth);
+  if (!own) urls.set(auth, (own = { cache: new Map(), inflight: new Map() }));
+  const { cache, inflight } = own;
   const hit = cache.get(key);
   if (hit && hit.until > Date.now()) return Promise.resolve(hit.url);
   const running = inflight.get(key);
@@ -50,8 +53,8 @@ function signedUrl(auth: AuthClient, what: string, path: string, download = fals
   return p;
 }
 
-/** Nur für Tests und Vereinswechsel */
-export const clearFileUrlCache = () => cache.clear();
+/** Nur für Tests */
+export const clearFileUrlCache = () => void (urls = new WeakMap());
 
 /** Gewählte Datei: im Web das `File` des Browsers, nativ eine lokale URI (Kamera, Mediathek oder Dateien). */
 export interface PickedFile {

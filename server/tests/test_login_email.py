@@ -114,6 +114,32 @@ def test_wrong_codes_are_limited_per_address(client, person):
     assert r.status_code == 429 and r.json()["code"] == "rate_limited"
 
 
+def test_limits_see_through_spellings_of_one_mailbox(client, person):
+    """Gmail kennt Punkte und `+…` nicht: Alle Schreibweisen sind ein Postfach, also eine Grenze."""
+    name = f"login{secrets.token_hex(4)}"
+    spellings = [f"{local}@{host}" for local, host in (
+        (name, "gmail.com"), (f"{name}+a", "gmail.com"), (f"{name[:3]}.{name[3:]}", "googlemail.com"),
+        (f"{name}+b", "gmail.com"))]
+    assert [start(client, a).status_code for a in spellings] == [202, 202, 202, 429]
+    codes = [client.post("/api/v1/auth/email/verify", json={"email": f"{name}+{i}@gmail.com", "code": "000000"})
+             for i in range(6)]
+    assert [r.status_code for r in codes] == [400] * 5 + [429]
+
+
+@pytest.mark.parametrize("ip,most", [("1.1.1.1", 30), ("172.18.0.1", 300), ("2001:db8::/64", 300),
+                                     ("2600:1f00::/64", 30)])
+def test_shared_addresses_have_more_room(person, owner, ip, most):
+    """Hinter einer internen Adresse stehen alle (eigener Proxy, Docker): Eine Person sperrte sonst die Anmeldung."""
+    from clubforge.login_email import _key, over_limit
+
+    with owner.connect() as c:
+        for n, hit in ((most - 1, False), (1, True)):
+            c.execute(text("INSERT INTO login_attempt (kind, key_hash) SELECT 'ip', :k FROM generate_series(1, :n)"),
+                      {"k": _key(ip), "n": n})
+            assert over_limit(c, "ip", ip, record=False) is hit
+        c.rollback()
+
+
 def test_rate_limit_counts_unknown_addresses_too(client, person):
     unknown = f"niemand-{secrets.token_hex(4)}@example.org"
     for _ in range(3):

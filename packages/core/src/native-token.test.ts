@@ -21,18 +21,20 @@ interface Auth {
   headers(): Promise<Record<string, string>>;
 }
 
+const ME = '0192f0c1-0000-7000-8000-000000000001';
+
 describe.each(['native', 'desktop'])('Token (%s)', (platform) => {
   let deleteAt: string | null;
   let shown: string | null;
   let auth: Auth;
   const calls: string[] = [];
   beforeEach(async () => {
-    [deleteAt, shown] = [null, 'A'];
+    [deleteAt, shown] = [null, ME];
     calls.length = 0;
     vi.stubGlobal('fetch', async (url: string) => {
       calls.push(url.replace(/^.*\/api\/v1/, ''));
       const body = url.endsWith('/auth/refresh')
-        ? { token: 't', refresh_token: 'r', expires_at: Date.now() / 1000 + 300, member_id: 'A', endpoint: 'x', account_delete_at: deleteAt }
+        ? { token: 't', refresh_token: 'r', expires_at: Date.now() / 1000 + 300, member_id: ME, endpoint: 'x', account_delete_at: deleteAt }
         : {};
       return new Response(JSON.stringify(body), { status: 200 });
     });

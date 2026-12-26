@@ -14,7 +14,7 @@ describe('Anmeldung über den Server', () => {
       code: 'abc',
       state: 's1',
       error: null,
-      linked: null,
+      linkCode: null,
     });
     expect(parseAuthReturn('org.clubforge.app:/oauth/x?error=not_member&state=s2#f').error).toBe('not_member');
     expect(parseAuthReturn('org.clubforge.app:/oauth/x').code).toBeNull();

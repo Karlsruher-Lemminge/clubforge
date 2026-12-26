@@ -13,7 +13,8 @@
     },
     "android": {
       "package": "org.clubforge.app",
-      "versionCode": 809
+      "versionCode": 809,
+      "allowBackup": false
     },
     "web": {
       "bundler": "metro",

@@ -526,8 +526,12 @@ export function seedFromBuild(list: ClubList, build: { apiUrl: string | undefine
   return { ...added, clubs, active: list.active ?? host };
 }
 
+const isUuid = (v: string) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
+
 /** Name der lokalen Datenbank: eine Datei je Verein und Mitglied (geteiltes Gerät, mehrere Vereine). */
 export function clubDbFilename(club: Pick<ClubEntry, 'host' | 'legacy_db'>, member: string): string {
+  // Die Kennung nennt der Server des Vereins: `../…` träfe die Datei eines anderen
+  if (!isUuid(member)) throw new ClubError('invalid_manifest');
   return club.legacy_db ? `cf-${member}.db` : `cf-${hostKey(club.host)}-${member}.db`;
 }
 

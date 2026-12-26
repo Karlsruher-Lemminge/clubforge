@@ -29,6 +29,7 @@ from .login_broker import (
     load_providers,
     mail_required,
     methods,
+    redeem_link,
     redirect_uri,
     usable,
 )
@@ -348,12 +349,15 @@ class LinkIn(BaseModel):
     challenge: str | None = Field(default=None, max_length=128)
     state: str | None = Field(default=None, max_length=256)
     redirect_uri: str | None = Field(default=None, max_length=300)
+    redeem: bool = False  # App und Desktop ab 0.8.9 lösen den `link_code` selbst ein
 
 
 @me_router.post("/link")
 def link_identity(body: LinkIn, p: CurrentPrincipal) -> dict:
     """Start-Adresse zum Verknüpfen eines Wegs mit dem eigenen Konto (System-Browser bzw. dieselbe Seite)."""
     usable(body.provider, "oidc")
+    if body.client == "native" and not body.redeem:  # sonst endete es nach der Anmeldung beim Anbieter ohne Meldung
+        raise Problem(409, "app_too_old", "Bitte aktualisiere die App, um einen Anmeldeweg zu verknüpfen")
     raw = create_link_ticket(p.member_id, body.provider, p.session_id)
     from urllib.parse import urlencode
 
@@ -361,6 +365,17 @@ def link_identity(body: LinkIn, p: CurrentPrincipal) -> dict:
          "state": body.state, "redirect_uri": body.redirect_uri}
     return {"url": f"{settings.public_url}/api/v1/auth/oidc/{body.provider}/start?"
                    f"{urlencode({k: v for k, v in q.items() if v is not None})}"}
+
+
+class LinkRedeemIn(BaseModel):
+    code: str = Field(max_length=2000)
+    code_verifier: str = Field(min_length=43, max_length=128)
+
+
+@me_router.post("/link/redeem")
+def link_redeem(body: LinkRedeemIn, p: CurrentPrincipal) -> dict:
+    """Verknüpfen abschließen (App und Desktop): mit dem `link_code` der Rückleitung und dem PKCE-Prüfwert."""
+    return {"linked": redeem_link(p, body.code, body.code_verifier)}
 
 
 @me_router.delete("/{identity_id}", status_code=204)

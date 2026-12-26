@@ -114,6 +114,9 @@ Alle Wege enden in `login_broker.finish(member_id, method, client, ...)`:
   Kennung schon jemand anderem: `identity_taken`. Start und Rückweg verlangen eine frische Anmeldung derselben Sitzung
   (`auth.require_fresh_login`, sonst `login_required`). Verknüpfen und Lösen stehen im Audit-Log und kommen als Glocke und
   Pflichtmail. Fehler führen im Web zurück auf die Seite (`?fehler=<code>`).
+  Die Start-Adresse lässt sich weitergeben, deshalb zählt nur die Sitzung, die sie angefordert hat: im Web das Cookie
+  desselben Browsers; App und Desktop bekommen `link_code` (2 min) an ihre Rückleitung und lösen ihn mit
+  `POST /api/v1/me/identities/link/redeem {code, code_verifier}` und ihrer Sitzung ein. Sonst `link_expired`.
 - **Lösen:** `DELETE /api/v1/me/identities/{id}` bzw. für Vereins-Admins `member.end_sessions` mit `unlink_identities`
   (nur `origin = login`). Beides nur, wenn die Person danach noch hineinkommt (`auth_providers.keeps_login`), sonst
   `last_method`: über eine andere Zuordnung mit nutzbarem Weg oder den Link per Mail an eine Adresse nur dieser Person.

@@ -4,7 +4,7 @@
  * Schlüsselbund (expo-secure-store). Rotation ist strikt single-flight: Eine doppelt benutzte Rotation gilt als
  * Diebstahl und beendet die Sitzung (Reuse-Detection).
  */
-import { type AccessToken, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders } from '@clubforge/core';
+import { type AccessToken, clubDbFilename, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders } from '@clubforge/core';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
@@ -115,6 +115,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void, sho
   let inflight: Promise<AccessToken | null> | null = null;
 
   const store = async (s: NativeSession) => {
+    clubDbFilename({ host: target.host, legacy_db: false }, s.member_id); // unbrauchbare Kennung: gar nicht erst merken
     await SecureStore.setItemAsync(REFRESH_KEY, s.refresh_token, {
       keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
     });

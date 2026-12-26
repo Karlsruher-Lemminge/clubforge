@@ -28,6 +28,7 @@ from clubforge import login_broker as lb
 from clubforge import login_email as le
 from clubforge.auth import (
     IDP_AUTH_UNKNOWN,
+    SESSION_COOKIE,
     Principal,
     create_session,
     fresh_login,
@@ -236,13 +237,47 @@ def newest(owner, member: UUID) -> tuple[UUID, datetime | None]:
     return q(owner, "SELECT id, idp_auth_at FROM session WHERE member_id = :m ORDER BY id DESC LIMIT 1", m=member)[0]
 
 
+COOKIES: dict[UUID, str] = {}
+
+
+def own_session(member: UUID) -> UUID:
+    """Sitzung im Browser; `finish_link` schickt ihr Cookie mit."""
+    sid, raw = create_session(member, "web")
+    COOKIES[sid] = raw
+    return sid
+
+
 def link(http, member: UUID, sid: UUID, **body):
-    return http.post("/api/v1/me/identities/link", json={"provider": PID, **body}, headers=bearer(member, sid))
+    r = http.post("/api/v1/me/identities/link", json={"provider": PID, **body}, headers=bearer(member, sid))
+    r.sid = sid
+    return r
 
 
-def finish_link(http, idp, r):
+def finish_link(http, idp, r, sid: UUID | None = None):
+    """Schließt im Browser der Sitzung `sid` ab, ohne Angabe in dem, der angefangen hat."""
     assert r.status_code == 200, r.text
+    http.cookies.clear()
+    if raw := COOKIES.get(sid or r.sid):
+        http.cookies.set(SESSION_COOKIE, raw)
     return flow(http, idp, **{k: v[0] for k, v in parse_qs(urlsplit(r.json()["url"]).query).items()})
+
+
+def link_native(http, idp, member: UUID, sid: UUID, *, by: tuple[UUID, UUID] | None = None, wrong: bool = False):
+    """App und Desktop: Der System-Browser kennt keine Sitzung, eingelöst wird mit dem Token der App (`by`)."""
+    verifier, challenge = pkce()
+    r = finish_link(http, idp, link(http, member, sid, client="native", challenge=challenge, state="s",
+                                    redirect_uri=settings.native_redirect_uri, redeem=True))
+    back = parse_qs(urlsplit(r.headers["location"]).query)
+    assert back["state"] == ["s"], back
+    return http.post("/api/v1/me/identities/link/redeem", headers=bearer(*(by or (member, sid))),
+                     json={"code": back["link_code"][0], "code_verifier": pkce()[0] if wrong else verifier})
+
+
+def test_older_apps_are_told_to_update(http, idp, paula):
+    """Sie kennen den `link_code` nicht und stünden nach der Anmeldung beim Anbieter ohne Meldung da."""
+    r = link(http, paula, own_session(paula), client="native", challenge=pkce()[1], state="s",
+             redirect_uri=settings.native_redirect_uri)
+    assert (r.status_code, r.json()["code"]) == (409, "app_too_old")
 
 
 def linked(owner, member: UUID) -> list[str]:
@@ -311,11 +346,15 @@ def test_one_fresh_login_is_enough_without_auth_time(http, idp, owner, kind):
     r = link(http, MIA, sid)
     assert (r.status_code, r.json()["code"]) == (403, "login_required") and "Anbieter" not in r.json()["detail"]
     sid, _ = sign_in(http, idp, owner, kind, fresh="1")
-    assert finish_link(http, idp, link(http, MIA, sid)).headers["location"] == "/profil/anmeldewege"
+    if kind == "web":
+        COOKIES[sid] = http.cookies[SESSION_COOKIE]
+        assert finish_link(http, idp, link(http, MIA, sid)).headers["location"] == "/profil/anmeldewege"
+    else:
+        assert link_native(http, idp, MIA, sid).json() == {"linked": PID}
 
 
 def test_linking_needs_a_fresh_login_at_the_start(http, idp, owner, paula):
-    sid = create_session(paula, "native")[0]
+    sid = own_session(paula)
     assert link(http, paula, sid).status_code == 200
     for change in ("created_at = now() - interval '11 minutes'",
                    "created_at = now(), idp_auth_at = now() - interval '11 minutes'"):
@@ -332,10 +371,11 @@ def test_linking_needs_a_fresh_login_at_the_start(http, idp, owner, paula):
                                     "revoked_at = now(), revoked_reason = 'logout'"])
 def test_linking_needs_a_fresh_login_at_the_end(http, idp, owner, paula, change):
     _, challenge = pkce()
-    native = {"client": "native", "challenge": challenge, "state": "s", "redirect_uri": settings.native_redirect_uri}
+    native = {"client": "native", "challenge": challenge, "state": "s", "redirect_uri": settings.native_redirect_uri,
+              "redeem": True}
     for body, target in (({}, "/profil/anmeldewege?fehler=login_required"),
                          (native, f"{settings.native_redirect_uri}?error=login_required&state=s")):
-        sid = create_session(paula, "native")[0]
+        sid = own_session(paula)
         started = link(http, paula, sid, **body)
         with owner.begin() as c:
             c.execute(text(f"UPDATE session SET {change} WHERE id = :s"), {"s": sid})
@@ -345,7 +385,7 @@ def test_linking_needs_a_fresh_login_at_the_end(http, idp, owner, paula, change)
 
 def test_ending_all_sessions_also_unlinks_what_is_being_linked(http, idp, owner, paula, monkeypatch):
     """Der Weg ist verknüpft, aber noch nicht festgeschrieben: „Alle Sitzungen beenden“ sähe ihn sonst nicht."""
-    started = link(http, paula, create_session(paula, "native")[0])
+    started = link(http, paula, own_session(paula))
     made, go_on = threading.Event(), threading.Event()
     emit = lb.emit
 
@@ -380,7 +420,7 @@ def begun(http, idp, paula: UUID, kind: str):
     verifier, challenge = pkce()
     native = lb.Client(kind="native", challenge=challenge, state="s", redirect_uri=settings.native_redirect_uri)
     if kind == "link":
-        started = link(http, paula, create_session(paula, "native")[0])
+        started = link(http, paula, own_session(paula))
         return lambda: finish_link(http, idp, started)
     with db.tx() as c:
         if kind == "grant":
@@ -490,7 +530,7 @@ def test_a_login_finishing_second_is_refused(http, idp, owner, paula, monkeypatc
 @pytest.mark.parametrize("kind", ["web", "native"])
 def test_no_login_through_a_method_unlinked_meanwhile(http, idp, owner, paula, monkeypatch, kind):
     """Der Anbieter hat bestätigt, der Weg ist zugeordnet, die Sitzung fehlt noch: Da wird der Weg gelöst."""
-    assert finish_link(http, idp, link(http, paula, create_session(paula, "native")[0])).status_code == 303
+    assert finish_link(http, idp, link(http, paula, own_session(paula))).status_code == 303
     real = lb.resolve_member
 
     def then_unlinked(*a) -> UUID:
@@ -507,7 +547,7 @@ def test_no_login_through_a_method_unlinked_meanwhile(http, idp, owner, paula, m
 
 
 def test_link_identity_from_profile(http, idp, owner, paula):
-    sid = create_session(paula, "native")[0]
+    sid = own_session(paula)
     started = link(http, paula, sid)
     assert finish_link(http, idp, started).headers["location"] == "/profil/anmeldewege"
     assert linked(owner, paula) == [idp.sub]
@@ -515,9 +555,26 @@ def test_link_identity_from_profile(http, idp, owner, paula):
     back = "/profil/anmeldewege?fehler="
     assert finish_link(http, idp, started).headers["location"] == f"{back}link_expired"
     other = make_member(owner, "zweite")
-    taken = link(http, other, create_session(other, "native")[0])
+    taken = link(http, other, own_session(other))
     assert finish_link(http, idp, taken).headers["location"] == f"{back}identity_taken"
     assert linked(owner, other) == []
+
+
+def test_only_the_session_that_asked_gets_linked(http, idp, owner, paula):
+    """Die Start-Adresse einer anderen Person untergeschoben: Deren Konto beim Anbieter darf nicht hier landen."""
+    other = make_member(owner, "fremd")
+    started = link(http, paula, own_session(paula))
+    back = finish_link(http, idp, started, own_session(other))
+    assert back.headers["location"] == "/profil/anmeldewege?fehler=link_expired"
+    COOKIES.pop(started.sid)
+    assert finish_link(http, idp, started).headers["location"] == "/profil/anmeldewege?fehler=link_expired"
+    sid = create_session(paula, "native")[0]
+    theirs = (other, create_session(other, "native")[0])
+    for bad in ({"by": theirs}, {"wrong": True}):
+        r = link_native(http, idp, paula, sid, **bad)
+        assert (r.status_code, r.json()["code"]) == (400, "link_expired")
+    assert linked(owner, paula) == linked(owner, other) == []
+    assert link_native(http, idp, paula, sid).json() == {"linked": PID} and linked(owner, paula) == [idp.sub]
 
 
 def test_every_change_of_sign_in_methods_is_told(http, idp, owner, paula):
@@ -526,7 +583,7 @@ def test_every_change_of_sign_in_methods_is_told(http, idp, owner, paula):
     with owner.begin() as c:
         c.execute(text("INSERT INTO notification_pref (id, member_id, event_type, mail) "
                        "VALUES (:i, :m, 'identity_changed', false)"), {"i": uuid7(), "m": paula})
-    sid = create_session(paula, "native")[0]
+    sid = own_session(paula)
 
     def told(title: str) -> None:
         wait_dispatched(owner, paula)

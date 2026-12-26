@@ -6,7 +6,8 @@ const SERVICE: &str = "org.clubforge.desktop";
 
 /// Schlüssel wie `cf.refresh.<host>` oder `cf.pushgw.<hash>`; die Oberfläche darf nicht beliebige Einträge benennen.
 pub fn valid_key(key: &str) -> bool {
-    (1..=120).contains(&key.len())
+    ["cf.refresh.", "cf.pending.", "cf.pushgw."].iter().any(|p| key.starts_with(p))
+        && key.len() <= 120
         && key
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
@@ -88,7 +89,9 @@ mod tests {
         assert!(!valid_key("cf/../x"));
         assert!(!valid_key("cf refresh"));
         assert!(!valid_key("ä"));
-        assert!(!valid_key(&"a".repeat(121)));
-        assert!(valid_key(&"a".repeat(120)));
+        assert!(!valid_key("andere.app"));
+        assert!(!valid_key("cf.anderes"));
+        assert!(!valid_key(&format!("cf.refresh.{}", "a".repeat(110))));
+        assert!(valid_key(&format!("cf.refresh.{}", "a".repeat(109))));
     }
 }

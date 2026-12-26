@@ -10,6 +10,7 @@
 
 import hashlib
 import hmac
+import ipaddress
 import logging
 import secrets
 from collections.abc import Callable
@@ -48,7 +49,7 @@ from .login_broker import (
     use_ticket,
     web_session_response,
 )
-from .member_source import normalize_email
+from .member_source import mail_key, normalize_email
 
 router = APIRouter(prefix="/api/v1/auth")
 log = logging.getLogger(__name__)
@@ -71,6 +72,9 @@ LIMITS = {
     "form_ip": [(timedelta(hours=1), 10), (timedelta(days=1), 30)],
     "form": [(timedelta(hours=1), 60), (timedelta(days=1), 200)],
 }
+# Eine interne Adresse gehört dem eigenen Proxy (CF_TRUSTED_PROXIES fehlt) oder Docker (IPv6): Dahinter stehen alle
+IP_KINDS = {"ip", "oauth_denied", "oidc_denied", "form_ip"}
+SHARED_FACTOR = 10
 PAGE_CSP = ("default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; "
             "form-action 'self'; frame-ancestors 'none'")
 
@@ -83,6 +87,23 @@ def _code_hash(ticket_id: UUID, code: str) -> str:
     return hmac.new(settings.secret_key.encode(), f"{ticket_id}|{code}".encode(), hashlib.sha256).hexdigest()
 
 
+_warned: list[str] = []  # einmal je Prozess
+
+
+def _shared(ip: str) -> bool:
+    try:
+        if ipaddress.ip_network(ip).is_global:
+            return False
+    except ValueError:
+        return False
+    if not _warned:
+        _warned.append(ip)
+        log.warning("Anfragen kommen von der internen Adresse %s. Steht ein Reverse-Proxy vor Caddy, gehört "
+                    "seine Adresse als CF_TRUSTED_PROXIES in deploy/.env, sonst teilen sich alle die Grenzen je "
+                    "Anschluss", ip)
+    return True
+
+
 def over_limit(conn: Connection, kind: str, value: str, *, record: bool = True) -> bool:
     """Zählt (mit `record`) einen Versuch und meldet, ob eine Grenze überschritten ist. Die Sperre je Schlüssel
     hält gleichzeitige Anfragen auseinander."""
@@ -90,18 +111,25 @@ def over_limit(conn: Connection, kind: str, value: str, *, record: bool = True) 
     conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"login:{kind}:{k}"})
     now = datetime.now(UTC)
     hit = False
+    factor = SHARED_FACTOR if kind in IP_KINDS and _shared(value) else 1
     for window, most in LIMITS[kind]:
         n = conn.execute(text("""SELECT count(*) FROM login_attempt
                                  WHERE kind = :kind AND key_hash = :k AND created_at > :t"""),
                          {"kind": kind, "k": k, "t": now - window}).scalar()
-        hit = hit or n >= most
+        hit = hit or n >= most * factor
     if record:
         conn.execute(text("INSERT INTO login_attempt (kind, key_hash) VALUES (:kind, :k)"), {"kind": kind, "k": k})
     return hit
 
 
 def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    """Anschluss für die Grenzen; bei IPv6 das /64, sonst hätte jeder Anschluss beliebig viele"""
+    raw = request.client.host if request.client else "unknown"
+    try:
+        ip = ipaddress.ip_address(raw)
+    except ValueError:
+        return raw
+    return str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 else raw
 
 
 def email_sources(p: ProviderCfg) -> list[str] | None:
@@ -152,7 +180,8 @@ def email_start(body: EmailStartIn, request: Request, background: BackgroundTask
         raise Problem(422, "invalid_email", "Bitte gib eine E-Mail-Adresse ein")
     with tx() as conn:
         limited = over_limit(conn, "ip", _client_ip(request))
-        limited = over_limit(conn, "email", email) or limited
+        # je Postfach, nicht je Schreibweise: Die Zuordnung kennt auch die anderen (`cf_mail_key`)
+        limited = limited or over_limit(conn, "email", mail_key(email))
     if limited:
         raise Problem(429, "rate_limited", "Zu viele Anfragen. Bitte warte ein paar Minuten.")
     with tx() as conn:
@@ -251,13 +280,24 @@ class NativeEmailIn(EmailCodeIn):
     os_major: Any = None
 
 
+def _forget_attempt(conn: Connection, value: str) -> None:
+    """Der richtige Code war kein Fehlversuch"""
+    conn.execute(text("""DELETE FROM login_attempt WHERE ctid = (
+                           SELECT ctid FROM login_attempt WHERE kind = 'code' AND key_hash = :k
+                           ORDER BY created_at DESC LIMIT 1)"""), {"k": _key(value)})
+
+
 def redeem_code[T](email_raw: str, code: str, done: Callable[[Connection, UUID], T]) -> T:
     """`done` legt die Sitzung an, in derselben Transaktion, die den Code verbraucht."""
     usable("email", "email")
     email = normalize_email(email_raw) or ""
+    with tx() as conn:  # vor dem Vergleich gezählt und festgeschrieben: sonst kämen gleichzeitige Versuche durch
+        limited = over_limit(conn, "code", mail_key(email), record=False)
+        if not limited:
+            over_limit(conn, "code", mail_key(email))
+    if limited:
+        raise Problem(429, "rate_limited", "Zu viele Versuche. Bitte warte ein paar Minuten.")
     with tx() as conn:
-        if over_limit(conn, "code", email, record=False):
-            raise Problem(429, "rate_limited", "Zu viele Versuche. Bitte warte ein paar Minuten.")
         rows = conn.execute(text("""SELECT id, code_hash, member_id FROM login_ticket
                                     WHERE email = :e AND kind = 'email' AND used_at IS NULL AND expires_at > now()"""),
                             {"e": email}).all()
@@ -269,9 +309,8 @@ def redeem_code[T](email_raw: str, code: str, done: Callable[[Connection, UUID],
             check_member_may_login(conn, hit.member_id)
             if use_ticket(conn, hit.id):
                 confirm_email(conn, hit.member_id, email)
+                _forget_attempt(conn, mail_key(email))
                 return done(conn, hit.member_id)
-    with tx() as conn:  # Fehlversuch in eigener Transaktion, damit er auch bei der Ablehnung zählt
-        over_limit(conn, "code", email)
     raise Problem(400, "invalid_code", "Der Code stimmt nicht oder ist abgelaufen")
 
 

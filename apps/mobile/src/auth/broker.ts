@@ -131,15 +131,20 @@ export function broker(p: BrokerPlatform) {
       const { url } = await fetchJson<{ url: string }>(`${p.apiUrl}/api/v1/me/identities/link`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
-        body: JSON.stringify({ provider, client: 'native', challenge, state, redirect_uri: p.redirectUri }),
+        body: JSON.stringify({ provider, client: 'native', challenge, state, redirect_uri: p.redirectUri, redeem: true }),
       });
       const back = await p.openAndWait(url);
+      const mine = await pending();
       await p.setPending(null);
       if (!back) return false;
       const r = parseAuthReturn(back);
-      if (r.state !== state) return false;
+      if (!mine || r.state !== state || mine.state !== state) return false;
       if (r.error) throw new Error(loginErrorText(r.error));
-      return !!r.linked;
+      if (!r.linkCode) return false;
+      // Verknüpft wird erst hier, mit der eigenen Sitzung: Die Adresse oben könnte auch jemand anderes geöffnet haben
+      const res = await post<{ linked?: string }>(p.apiUrl, '/api/v1/me/identities/link/redeem', { code: r.linkCode, code_verifier: mine.verifier }, bearer);
+      if (res.status !== 200) throw failure(res.status, res.body);
+      return !!res.body.linked;
     },
   };
 }

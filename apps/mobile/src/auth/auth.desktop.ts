@@ -4,7 +4,7 @@
  * PKCE-Prüfwert einlöst. Das Refresh-Token liegt im Schlüsselbund des Systems. Rotation strikt single-flight wie nativ
  * (Reuse-Detection beendet sonst die Sitzung).
  */
-import { type AccessToken, base64Url, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders } from '@clubforge/core';
+import { type AccessToken, base64Url, clubDbFilename, diag, nativeRedirectMatches, nativeRedirectUri, ownHeaders } from '@clubforge/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
@@ -83,6 +83,7 @@ export function createAuth(target: AuthTarget, onSessionRevoked: () => void, sho
   let inflight: Promise<AccessToken | null> | null = null;
 
   const store = async (s: NativeSession) => {
+    clubDbFilename({ host: target.host, legacy_db: false }, s.member_id); // unbrauchbare Kennung: gar nicht erst merken
     await secrets.set(REFRESH_KEY, s.refresh_token);
     current = { token: s.token, expires_at: s.expires_at, member_id: s.member_id, endpoint: s.endpoint, account_delete_at: s.account_delete_at, account_blocked: s.account_blocked };
     return current;

@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
-from clubforge import integrations
+from clubforge import integrations, login_email
 from clubforge.ids import uuid7
 from clubforge.plugins import jobs, public_form
 from clubforge.plugins.manifest import ManifestError, parse_manifest
@@ -284,12 +284,13 @@ def test_formular_token(client, owner, slug, plugin):  # noqa: F811
 def test_grenzen(client, owner, slug, plugin):  # noqa: F811
     pid = plugin[0]
     opened(client, slug)
-    codes = [send(client, slug, pid).status_code for _ in range(11)]
-    assert codes == [200] * 10 + [429] and len(waiting(owner, pid)) == 10
+    # Tests kommen aus dem Docker-Netz, dort gilt je Anschluss das Zehnfache und die Grenze des Formulars greift zuerst
+    codes = [send(client, slug, pid).status_code for _ in range(61)]
+    assert codes == [200] * 60 + [429] and len(waiting(owner, pid)) == 60
     forget(owner)
     execute(owner, """INSERT INTO plugin_submission (id, plugin_id, form, data, expires_at)
                       SELECT gen_random_uuid(), :p, 'probe', '{}', now() + interval '1 day'
-                      FROM generate_series(1, 190)""", p=pid)
+                      FROM generate_series(1, 140)""", p=pid)
     assert send(client, slug, pid).status_code == 503 and len(waiting(owner, pid)) == 200
     big = client.post(f"/formular/{slug}/probe", content="f.text=" + "x" * 300_000)
     assert big.status_code == 413
@@ -300,8 +301,8 @@ def test_ipv6_zaehlt_das_netz():
         def __init__(self, host: str) -> None:
             self.client = type("C", (), {"host": host})
 
-    a, b, c = (public_form._source(Req(h)) for h in ("2001:db8::1", "2001:db8::ffff:2", "2001:db8:0:1::1"))
-    assert a == b != c and public_form._source(Req("192.0.2.7")) == "192.0.2.7"
+    a, b, c = (login_email._client_ip(Req(h)) for h in ("2001:db8::1", "2001:db8::ffff:2", "2001:db8:0:1::1"))
+    assert a == b != c and login_email._client_ip(Req("192.0.2.7")) == "192.0.2.7"
 
 
 def test_frist(client, owner, slug, plugin):  # noqa: F811
@@ -343,3 +344,17 @@ def test_die_api_schreibt_nicht_selbst(owner, ctx, slug, plugin):  # noqa: F811
                 "UPDATE plugin_submission SET data = '{}' WHERE plugin_id = :p"):
         with pytest.raises(ProgrammingError):
             ctx({"app.member_id": str(TOM)}).execute(text(sql), {"p": plugin[0]})
+
+
+def test_ein_anschluss_sperrt_das_formular_nicht_fuer_alle(client, owner, slug, plugin):  # noqa: F811
+    """Was an der Grenze je Anschluss scheitert, zählt nicht für das Formular"""
+    opened(client, slug)
+    ok_ = send(client, slug, plugin[0])
+    assert ok_.status_code == 200, ok_.text
+    with owner.begin() as c:  # Der Anschluss dieser Anfrage hat danach seine Grenze erreicht
+        c.execute(text("""INSERT INTO login_attempt (kind, key_hash)
+                          SELECT 'form_ip', key_hash FROM login_attempt, generate_series(1, 400)
+                          WHERE kind = 'form_ip'"""))
+    assert [send(client, slug, plugin[0]).status_code for _ in range(3)] == [429] * 3
+    with owner.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM login_attempt WHERE kind = 'form'")).scalar() == 1

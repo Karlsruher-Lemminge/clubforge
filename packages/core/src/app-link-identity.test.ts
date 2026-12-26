@@ -14,8 +14,13 @@ interface Broker {
 const SENTENCE = 'Melde dich dafür neu an. Klappt es danach nicht, melde dich mit dem Link per Mail an oder aktualisiere die App.';
 
 async function setup(res: { status: number; body: unknown }, back = '') {
-  vi.stubGlobal('fetch', async () => new Response(JSON.stringify(res.body), { status: res.status }));
+  const sent: [string, unknown][] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    sent.push([new URL(url).pathname, JSON.parse(String(init.body))]);
+    return new Response(JSON.stringify(url.endsWith('/redeem') ? { linked: 'google' } : res.body), { status: res.status });
+  });
   let state = '';
+  let pending: string | null = null;
   const opened: string[] = [];
   // Pfad als Wert: Der Typecheck von core soll die App nicht einlesen
   const path = new URL('../../../apps/mobile/src/auth/broker.ts', import.meta.url).pathname;
@@ -26,8 +31,9 @@ async function setup(res: { status: number; body: unknown }, back = '') {
     platform: 'ios',
     randomBytes: (n: number) => new Uint8Array(n),
     sha256: async () => 'x',
-    getPending: async () => null,
+    getPending: async () => pending,
     setPending: async (v: string | null) => {
+      pending = v;
       if (v) state = (JSON.parse(v) as { state: string }).state;
     },
     openAndWait: async (url: string) => {
@@ -36,7 +42,7 @@ async function setup(res: { status: number; body: unknown }, back = '') {
     },
     store: async () => ({}),
   });
-  return { b, opened };
+  return { b, opened, sent };
 }
 
 describe('Anmeldeweg verknüpfen', () => {
@@ -51,5 +57,17 @@ describe('Anmeldeweg verknüpfen', () => {
   it('kennt login_required auch aus der Rückleitung', async () => {
     const { b } = await setup({ status: 200, body: { url: 'https://verein.example.org/start' } }, 'error=login_required');
     await expect(b.linkIdentity('google', 't')).rejects.toThrow('Deine Anmeldung ist dafür zu alt.');
+  });
+
+  it('verknüpft erst mit dem Code der Rückleitung, dem Prüfwert und der eigenen Sitzung', async () => {
+    const { b, sent } = await setup({ status: 200, body: { url: 'https://verein.example.org/start' } }, 'link_code=abc');
+    expect(await b.linkIdentity('google', 't')).toBe(true);
+    expect(sent[1]).toEqual(['/api/v1/me/identities/link/redeem', { code: 'abc', code_verifier: expect.any(String) }]);
+  });
+
+  it('nimmt eine Rückleitung ohne Code nicht als verknüpft', async () => {
+    const { b, sent } = await setup({ status: 200, body: { url: 'https://verein.example.org/start' } }, 'linked=google');
+    expect(await b.linkIdentity('google', 't')).toBe(false);
+    expect(sent).toHaveLength(1);
   });
 });
