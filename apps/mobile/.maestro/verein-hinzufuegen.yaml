@@ -1,69 +1,26 @@
-# Zweiten Verein (CLUB_B) per Adresse verbinden. Voraussetzung: App mit EXPO_PUBLIC_MULTI_CLUB=1 oder ohne feste
-# API-Adresse, erster Verein (CLUB_A) verbunden und angemeldet, CLUB_B erreichbar.
-#   maestro test -e CLUB_A=<host> -e CLUB_B=<host> -e CLUB_B_USER=<anmeldename> -e CLUB_B_PASSWORD=<passwort> \
+# Zweiten Verein (CLUB_B) per Adresse verbinden und mit dem Code aus der Mail anmelden. Voraussetzung: App mit
+# EXPO_PUBLIC_MULTI_CLUB=1 oder ohne feste API-Adresse, erster Verein (CLUB_A) verbunden und
+# angemeldet (kern.yaml), CLUB_B erreichbar.
+#   maestro test -e CLUB_A=<host> -e CLUB_B=<host> -e CLUB_B_MAIL=<adresse> -e CLUB_B_MAILPIT=<url> \
 #     apps/mobile/.maestro/verein-hinzufuegen.yaml
-# Der Login läuft im System-Browser (Zitadel); die Texte dort hängen von iOS und der Anmeldeseite ab und sind
-# deshalb mit „optional“ abgesichert.
 appId: org.clubforge.app
 env:
   # Hosts der beiden Vereine; echte Adressen nur beim Aufruf (-e CLUB_A=… -e CLUB_B=…), nie im Repo
-  CLUB_A: verein-a.example.org
-  CLUB_B: verein-b.example.org
+  CLUB_A: ${CLUB_A || "verein-a.example.org"}
+  CLUB_B: ${CLUB_B || "verein-b.example.org"}
 ---
 - launchApp
 - extendedWaitUntil:
-    visible:
-      id: club-switcher
-    timeout: 15000
-- tapOn:
-    id: club-switcher
-- assertVisible:
-    id: club-add
-- tapOn:
-    id: club-add
-- tapOn:
-    id: club-host-input
-- inputText: ${CLUB_B}
-- tapOn:
-    id: club-check
-- extendedWaitUntil:
-    visible:
-      id: club-preview
-    timeout: 15000
-- assertVisible:
-    id: club-preview-name
-- tapOn:
-    id: club-connect
-# iOS fragt evtl. vor dem Anmeldedialog nach Erlaubnis
-- tapOn:
-    text: "Fortfahren|Continue"
-    optional: true
-# Zitadel-Anmeldeseite (Login V2): Loginname, Enter, Passwort, Enter. „Weiter“ nicht antippen: auf frischen
-# Simulatoren zeigt iOS zuerst einen Tastatur-Hinweis mit einem eigenen „Weiter“.
-- extendedWaitUntil:
-    visible: "Loginname"
-    timeout: 20000
-- tapOn:
-    point: "50%,53%"
-- inputText: ${CLUB_B_USER}
-- pressKey: Enter
-- extendedWaitUntil:
-    visible: ".*Passwort.*"
-    timeout: 20000
-- inputText: ${CLUB_B_PASSWORD}
-- pressKey: Enter
-# iOS bietet an, das Passwort zu sichern
-- tapOn:
-    text: "Später|Not Now"
-    optional: true
-# Zurück in der App: Erst-Sync, dann der Kalender des neuen Vereins
-- extendedWaitUntil:
-    visible:
-      id: nav-heute
+    visible: {id: club-switcher}
     timeout: 60000
-- tapOn:
-    id: club-switcher
-- assertVisible:
-    id: club-item-${CLUB_B}
-- assertVisible:
-    id: club-item-${CLUB_A}
+- tapOn: {id: club-switcher}
+- tapOn: {id: club-add}
+- runFlow:
+    file: bausteine/anmelden.yaml
+    env:
+      HOST: ${CLUB_B}
+      MAIL: ${CLUB_B_MAIL}
+      MAILPIT: ${CLUB_B_MAILPIT}
+- tapOn: {id: club-switcher}
+- assertVisible: {id: "club-item-${CLUB_B}"}
+- assertVisible: {id: "club-item-${CLUB_A}"}

@@ -207,8 +207,8 @@ Die Stand-Zeilen geben den Stand ihres Datums wieder. Wo sich ein „Offen“ se
   Anmeldung unter Android, abgeschnittene Uhrzeiten, Eingabefelder über der Tastatur). Es fehlen:
   - EAS-Builds für Geräte, TestFlight und der interne Test in Google Play (S14, P12); `eas.json` baut für iOS nur den
     Simulator.
-  - Maestro-Flows für die Scheiben und in der CI (F1). Es gibt nur drei Flows zur Vereinswahl
-    (`apps/mobile/.maestro/verein-*.yaml`), außerhalb der CI.
+  - Maestro-Flows für die Scheiben und in der CI (F1). Es gibt den Kernablauf und drei Flows zur Vereinswahl
+    (`apps/mobile/.maestro/`, [Anleitung](../../app-tests.md)), außerhalb der CI.
   - Nativer Push über das Push-Gateway (S8, F9, F10). `push.py` kann nur Web Push, es gibt kein `services/push-gateway`
     und kein `expo-notifications`; die Mitteilungs-Erlaubnis fragt nur das Web ab.
   - Eine Prüfung auf Geräten für Karten (MapLibre Native), Anhänge (Kamera, Mediathek, Dateien, HEIC-Umwandlung) und
