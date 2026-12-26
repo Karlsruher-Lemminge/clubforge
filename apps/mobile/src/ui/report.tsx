@@ -132,11 +132,12 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
 
   const reasonText = reason ? tr(`moderation.reason.${reason}`) : '';
   const blockable = !!target.authorId && target.authorId !== me;
+  const footer = !already && phase === 'form';
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardRoom sheet backdrop={<Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />}>
-        <View testID="report-sheet" accessibilityViewIsModal style={[styles.sheet, { backgroundColor: t.bg, borderColor: t.border, paddingBottom: Math.max(insets.bottom, 0) }]}>
+        <View testID="report-sheet" accessibilityViewIsModal style={[styles.sheet, { backgroundColor: t.bg, borderColor: t.border, paddingBottom: footer ? 0 : insets.bottom }]}>
           <View style={styles.handleWrap}>
             <View style={[styles.handle, { backgroundColor: t.border }]} />
           </View>
@@ -260,8 +261,8 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
               </>
             )}
           </SheetScroll>
-          {!already && phase === 'form' ? (
-            <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.surface }]}>
+          {footer ? (
+            <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.surface, paddingBottom: insets.bottom + 12 }]}>
               <Button testID="report-submit" label={block && blockable ? tr('moderation.reportAndBlock') : tr('moderation.report')} disabled={!reason} onPress={submit} style={{ minHeight: 52 }} />
               <Button kind="ghost" label={tr('common.cancel')} onPress={onClose} />
             </View>
@@ -349,7 +350,7 @@ const styles = {
     reason: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: CARD_RADIUS, borderWidth: 1 },
     radio: { width: 20, height: 20, borderRadius: 10 },
     blockCard: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
-    footer: { gap: 4, borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
+    footer: { gap: 4, borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 12 },
     okBox: { width: 64, height: 64, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
     prompt: { gap: 12, maxWidth: 720, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1 },
   }),
