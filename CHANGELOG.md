@@ -6,6 +6,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Ungesendetes in einem anderen Verein:** Die Vereinsliste der App zeigt „1 wartet auf Versand“, wenn in einem gerade nicht offenen Verein noch
+  etwas liegt. Gesendet wird es, sobald du den Verein öffnest.
+
+### Behoben
+
+- **Anmeldung in der App:** Kommt sie von einem anderen Server zurück als dem deines Vereins, steht das jetzt da, statt dass nichts passiert.
+
 ## [0.8.10] - 2026-12-27
 
 ### Neu
@@ -64,9 +73,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Terminformular, die Datums- und Zeitfelder und die Ruhezeit zeigen Uhrzeiten mit AM/PM wie der Rest der App.
 - **Kalender und Chats beim ersten Öffnen:** Solange die Daten noch kommen, stehen graue Zeilen da statt einer leeren Seite oder „keine Termine“.
 - **Große Schrift:** Kacheln unter „Verein“ stehen untereinander und Überschriften über ihrer Aktion, statt Wörter mitten im Wort umzubrechen.
-- **Ungesendetes in einem anderen Verein:** Die Vereinsliste der App zeigt „1 wartet auf Versand“, wenn in einem gerade nicht offenen Verein noch
-  etwas liegt. Gesendet wird es, sobald du den Verein öffnest.
-- **Anmeldung in der App:** Kommt sie von einem anderen Server zurück als dem deines Vereins, steht das jetzt da, statt dass nichts passiert.
 - **Direktnachrichten:** Liste und Kopf zeigen die Farbe, die die Person gewählt hat, wie im Verlauf. Beim Einschalten selbstlöschender
   Nachrichten rückt die Bestätigung ins Bild, bisher lag sie am Handy unter dem Rand.
 - **Plugins:** Heißt eine Seite wie ihr Plugin, steht der Name nur noch einmal da.
