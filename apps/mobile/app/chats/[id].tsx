@@ -21,7 +21,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useContext, useEffect, useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
@@ -78,6 +78,11 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
   const { conversation: c } = useConversation(id);
   const { rudel } = useRudel(c?.rudel_id ?? '');
   const [menu, setMenu] = useState(false);
+  const toggleMenu = () => {
+    // Mit offener Tastatur bleibt am Handy kein Platz: Details und Eingabe lägen übereinander
+    if (Platform.OS !== 'web') Keyboard.dismiss();
+    setMenu(!menu);
+  };
   // Aufgeklappte Abschnitte im Elternteil: verschwindet die Zeile kurz beim Sync, bleiben sie offen
   const [folds, setFolds] = useState<Folds>({ ttl: false, people: false, leave: false });
   const people = ids(c?.participant_ids ?? null);
@@ -139,7 +144,7 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
   const identity = (
     <Pressable
       testID="conversation-head"
-      onPress={c ? () => setMenu(!menu) : undefined}
+      onPress={c ? toggleMenu : undefined}
       disabled={!c}
       accessibilityRole={c ? 'button' : undefined}
       accessibilityLabel={c ? tr('chat.details.open') : undefined}
@@ -166,7 +171,7 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
   );
   // Ohne eigene Adresse gibt es kein Zurück: links steht die Liste
   const backButton = resting !== undefined ? <View style={{ width: 8 }} /> : <IconButton testID="back" icon={ChevronLeft} label={tr('common.back')} onPress={back} onNavy size={24} />;
-  const menuButton = c ? <IconButton testID="chat-menu" icon={MoreHorizontal} label={tr('chat.menu.more')} onNavy active={menu} onPress={() => setMenu(!menu)} /> : null;
+  const menuButton = c ? <IconButton testID="chat-menu" icon={MoreHorizontal} label={tr('chat.menu.more')} onNavy active={menu} onPress={toggleMenu} /> : null;
 
   return (
     <View testID="conversation-page" style={{ flex: 1, backgroundColor: t.bg }}>
