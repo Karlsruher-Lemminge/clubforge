@@ -28,11 +28,11 @@ Wettkämpfe und Texte (seed_data.py, docs/betrieb/testdaten.md).
 
 import io
 import json
-import math
 import os
 import random
 import sys
 from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -1347,14 +1347,11 @@ def _seed_pdf(title: str) -> bytes:
     return bytes(out)
 
 
-def _seed_gpx(name: str, lat0: float, lon0: float, n: int = 800) -> bytes:
-    """Rundkurs (Ellipse, gut 20 km) mit welligem Höhenprofil; Koordinaten fiktiv."""
-    pts = []
-    for i in range(n):
-        t = 2 * math.pi * i / (n - 1)
-        lat, lon = lat0 + 0.03 * math.sin(t), lon0 + 0.05 * (1 - math.cos(t))
-        ele = 120 + 70 * math.sin(1.5 * t) ** 2 + 8 * math.sin(11 * t)
-        pts.append(f'<trkpt lat="{lat:.6f}" lon="{lon:.6f}"><ele>{ele:.1f}</ele></trkpt>')
+def _seed_gpx(name: str, route: str) -> bytes:
+    """Runde auf echten Wegen (seed_routes.json, © OpenStreetMap-Mitwirkende, im Kartenausschnitt der Entwicklung):
+    `wald` hügelig, `fluss` flach."""
+    points = json.loads((Path(__file__).parent / "seed_routes.json").read_text("utf-8"))[route]
+    pts = [f'<trkpt lat="{lat}" lon="{lon}"><ele>{ele}</ele></trkpt>' for lat, lon, ele in points]
     return (f'<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="seed" '
             f'xmlns="http://www.topografix.com/GPX/1/1"><trk><name>{name}</name><trkseg>{"".join(pts)}'
             f"</trkseg></trk></gpx>").encode()
@@ -1444,7 +1441,7 @@ def attachments_fixture() -> None:
         attach("entwurf-bild", "news_post", "news_post", stable("news", "entwurf"), tom, "Trainingslager.jpg",
                _seed_image(4, 1400, 900, warm))
         attach("koppel-strecke", "event", "event", stable("event", "koppeltraining"), tom, "Waldrunde.gpx",
-               _seed_gpx(TEXT["route_name"], 49.0, 8.4))
+               _seed_gpx(TEXT["route_name"], "wald"))
         attach("vereinsabend-pdf", "event", "event", stable("event", "vereinsabend"), ada, "Speiseplan.pdf",
                _seed_pdf("Speiseplan Vereinsabend (fiktiv)"))
         attach("ueberraschung-plan", "occurrence", "occurrence", next_occurrence("ueberraschung"), ada,

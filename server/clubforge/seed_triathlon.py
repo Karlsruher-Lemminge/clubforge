@@ -1192,7 +1192,7 @@ def attachment_plan(conn) -> list[tuple]:
                      ("pdf", f"Ausschreibung {title}")))
     for eid, by in conn.execute("""SELECT id, created_by FROM event WHERE deleted_at IS NULL AND title = %s
                                    ORDER BY local_start""", ("Sonntagsausfahrt",)).fetchall():
-        plan.append((f"tri-flussrunde-{eid}", "event", eid, by, "Flussrunde.gpx", ("gpx", "Flussrunde", 49.01, 8.36)))
+        plan.append((f"tri-flussrunde-{eid}", "event", eid, by, "Flussrunde.gpx", ("gpx", "Flussrunde", "fluss")))
     for i, (nid, by) in enumerate(conn.execute("""SELECT id, author_id FROM news_post WHERE title LIKE 'Rückblick%%'
                                                   AND published ORDER BY published_at""").fetchall()):
         plan.append((f"tri-rueckblick-{nid}", "news_post", nid, by, "Foto.jpg", ("image", 20 + i, 1600, 1066)))
