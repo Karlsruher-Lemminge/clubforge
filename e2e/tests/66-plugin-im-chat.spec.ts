@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { chatRow, openApp, openChannel, openChats } from './helpers';
 
-const GROUP = 'Schwimmen Frühgruppe';
+const GROUP = 'Triathlon Wettkampf'; // Ada muss den Kanal selbst sehen
 
 /** Ein Plugin schreibt im Kanal: mit Zeichen, als Vorschlag beim `@`, ohne „Blockieren“; es liest nur, was es anspricht. */
 test('Plugin im Gruppenkanal: schreibt unter seinem Namen und antwortet auf @Name', async ({ browser }) => {
