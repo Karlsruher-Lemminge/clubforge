@@ -1073,8 +1073,8 @@ PREFIX = "wettkampf-"  # eigene Schlüssel erkennen, falls dasselbe Konto noch a
 def wettkaempfe() -> list[dict]:
     """In echt käme das aus dem Kalender des Verbands. Ändert sich dort eine `id`, entsteht ein neuer Termin."""
     tag = date.today() + timedelta(days=30)
-    return [{"id": "4711", "name": "Seelauf Musterstadt", "tag": tag, "ort": "Seepark"},
-            {"id": "4712", "name": "Stadtlauf Beispielheim", "tag": tag + timedelta(days=14), "ort": "Marktplatz"}]
+    return [{"id": "4711", "titel": "Seelauf Musterstadt", "tag": tag, "ort": "Seepark"},
+            {"id": "4712", "titel": "Stadtlauf Beispielheim", "tag": tag + timedelta(days=14), "ort": "Marktplatz"}]
 
 
 def api(method: str, path: str, body: dict | None = None) -> dict:
@@ -1117,10 +1117,10 @@ def main() -> None:
         sys.exit("Keine Wettkämpfe bekommen. Abbruch, damit ein Fehler der Quelle nicht alles absagt.")
     for key, w in neu.items():
         r = api("PUT", f"/events/{quote(key, safe='')}{dry}", {
-            "title": w["name"], "location": w["ort"], "local_start": f"{w['tag']}T09:00:00", "duration_min": 240,
+            "title": w["titel"], "location": w["ort"], "local_start": f"{w['tag']}T09:00:00", "duration_min": 240,
             "visibility": "rudel", "rudel_ids": [os.environ["GRUPPE"]], "quiet": leise})
-        print(f"{w['name']}: {r['result']}", *(["bleibt, wie der Verein es geändert hat:", *r["skipped_fields"]]
-                                                if r.get("skipped_fields") else []))
+        print(f"{w['titel']}: {r['result']}", *(["bleibt, wie der Verein es geändert hat:", *r["skipped_fields"]]
+                                                 if r.get("skipped_fields") else []))
     for key in vorher.keys() - neu.keys():
         r = api("DELETE", f"/events/{quote(key, safe='')}{dry}")
         print(f"{vorher[key]['title']}: {r['result']}")

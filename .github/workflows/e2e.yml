@@ -36,7 +36,10 @@ jobs:
 
       - name: Logs bei Fehler
         if: failure()
-        run: $COMPOSE logs --tail=200
+        # Worker und Umwandler ganz: Was früh im Lauf scheiterte, fehlt sonst in den letzten 200 Zeilen
+        run: |
+          $COMPOSE logs --tail=200
+          $COMPOSE logs --no-color worker video pdfrender | grep -v 'Ereignisse verteilt'
 
       - name: Berichte hochladen
         if: always()
