@@ -132,7 +132,8 @@ export function LoginMethods({
   }
 
   const input = (props: { value: string; onChange: (v: string) => void; testID: string; label: string; code?: boolean; onSubmit: () => void }) => (
-    <View style={{ gap: 6 }}>
+    // key: sonst übernimmt das Codefeld das Mailfeld samt offener Buchstabentastatur
+    <View key={props.testID} style={{ gap: 6 }}>
       <Text style={{ fontSize: FS.sm + 1, color: muted }}>{props.label}</Text>
       <TextInput
         testID={props.testID}
@@ -142,7 +143,7 @@ export function LoginMethods({
         onSubmitEditing={props.onSubmit}
         autoCapitalize="none"
         autoCorrect={false}
-        autoFocus={Platform.OS === 'web'}
+        autoFocus={Platform.OS === 'web' || props.code}
         placeholder={props.code ? '123456' : tr('auth.login.emailPlaceholder')}
         placeholderTextColor={t.faint}
         keyboardType={props.code ? 'number-pad' : 'email-address'}
