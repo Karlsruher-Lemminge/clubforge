@@ -1,15 +1,18 @@
 """Plugins im Gruppenkanal (Migration 0086, `plugins/chat.py`): schreiben nur in freigegebenen Kanälen, lesen nur, was
 sie anspricht, und für Personen erkennbar, meldbar und löschbar wie jede Nachricht."""
 
+import os
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.pool import NullPool
 
 from clubforge import integrations, webhooks
+from clubforge.config import settings
 from clubforge.ids import uuid7
 from clubforge.notify_recipients import Ctx, _chat
 from clubforge.plugins import chat
@@ -54,9 +57,11 @@ def mentions(owner, mid: UUID) -> list:
                                  WHERE type = 'BotMentioned' AND aggregate_id = :m"""), {"m": mid}).all()
 
 
-def build(owner, bot, ev) -> dict | None:
-    with owner.connect() as c:
-        c.execute(text("SET LOCAL ROLE cf_worker"))  # mit den Rechten des Workers, der es im Betrieb baut
+def build(bot, ev) -> dict | None:
+    """Mit den Rechten des Workers, der die Meldung im Betrieb baut"""
+    e = create_engine(settings.db_url.replace(f"{settings.db_user}:", "cf_worker:", 1).replace(
+        settings.db_password, os.environ["CF_WORKER_DB_PASSWORD"], 1), poolclass=NullPool)
+    with e.connect() as c:
         return webhooks.PLUGIN_CATALOG["BotMentioned"].build(c, ev, webhooks.Account(bot.account, SCOPES, None, bot.id))
 
 
@@ -114,7 +119,7 @@ def test_nur_wer_es_anspricht_wird_gelesen(client, owner, bot, body, hit):
     assert got.status_code == (200 if hit else 404), got.text
     if hit:
         assert (got.json()["text"], got.json()["reply_to_id"]) == (body, None)
-        data = build(owner, bot, evs[0])
+        data = build(bot, evs[0])
         assert {k: str(v) for k, v in data.items() if k != "person"} == {
             "message_id": str(mid), "conversation_id": str(bot.channel), "rudel_id": got.json()["rudel_id"]}
         assert data["person"] != ADA  # Kennung je Plugin, nie die Mitglieds-ID
@@ -167,7 +172,7 @@ def test_geloeschte_frage_ist_weg(client, owner, bot):
     ok(r)
     ok(cmd(client, ADA, "message.delete", {"id": str(mid)}))
     assert bot.call("GET", f"/messages/{mid}").status_code == 404
-    assert build(owner, bot, mentions(owner, mid)[0]) is None
+    assert build(bot, mentions(owner, mid)[0]) is None
 
 
 def test_melden_entfernen_und_selbst_loeschen(client, owner, bot):
