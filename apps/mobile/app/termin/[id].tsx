@@ -34,7 +34,7 @@ import { occurrenceColor } from '../../src/ui/calm';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
-import { Badge, Button, GroupChips, IconButton, Loading, NavyHeader, Screen, Segmented, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
+import { Badge, Button, GroupChips, IconButton, Loading, NavyHeader, Screen, StatusPill, SwitchRow, Text } from '../../src/ui/kit';
 import { Markdown } from '../../src/ui/markdown';
 import { SelectLine } from '../../src/ui/select-line';
 import { AttendanceSection, MyAttendance } from '../../src/ui/attendance';
@@ -281,20 +281,9 @@ function EventChat({ o }: { o: OccurrenceRow }) {
   );
 }
 
-function SubHeading({ children }: { children: ReactNode }) {
-  const t = useTheme();
-  return (
-    <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '500', color: t.muted }}>
-      {children}
-    </Text>
-  );
-}
-
 /** Erinnerung (F-NOT-04) und, bei Serien, neue Termine verfolgen. */
 function Reminders({ o }: { o: OccurrenceRow }) {
   const { t: tr } = useI18n();
-  // „Minimalistisch“: Erinnerung als eine Zeile „…: 2 Std. ▾“
-  const calm = useCalm();
   const db = usePowerSync();
   const me = useMe();
   const E = useAllTerms().event;
@@ -312,14 +301,7 @@ function Reminders({ o }: { o: OccurrenceRow }) {
   };
   return (
     <View testID="event-notify" style={{ gap: 8 }}>
-      {calm ? (
-        <SelectLine testID="event-reminder" label={label} value={value} onChange={change} options={options} />
-      ) : (
-        <>
-          <SubHeading>{label}</SubHeading>
-          <Segmented label={label} value={value} onChange={change} options={options} />
-        </>
-      )}
+      <SelectLine testID="event-reminder" label={label} value={value} onChange={change} options={options} />
       {o.rrule ? (
         <SwitchRow
           testID="event-notify-new"

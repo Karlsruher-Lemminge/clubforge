@@ -18,6 +18,7 @@ import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { Flag, MessageCircle } from '../../src/ui/icons';
 import { Avatar, Button, EmptyState, Group, ListRow, Loading, NavyHeader, Screen, Tag, Text } from '../../src/ui/kit';
+import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { BlockDialog } from '../../src/ui/block';
 import { ReportDialog } from '../../src/ui/report';
 import { accentText, FONT, useTheme } from '../../src/ui/theme';
@@ -62,8 +63,19 @@ function Label({ children }: { children: string }) {
 }
 
 export default function MemberProfile() {
-  const tone = useGroupTone();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const me = useMe();
+  // Beim nächsten Öffnen der Mitglieder steht die Person am Rechner wieder rechts
+  const [, setOpened] = useStored<string>(LAST_OPENED['/verzeichnis']);
+  useEffect(() => {
+    if (id !== me) setOpened(id);
+  }, [id, me, setOpened]);
+  return <ProfileView id={id} />;
+}
+
+/** Profil als Seite. `resting`: steht nur neben der Liste, weil nichts gewählt ist (ohne Zurück). */
+export function ProfileView({ id, resting }: { id: string; resting?: boolean }) {
+  const tone = useGroupTone();
   const t = useTheme();
   const calm = useCalm();
   const { t: tr, locale } = useI18n();
@@ -87,7 +99,7 @@ export default function MemberProfile() {
     if (own) router.replace('/profil/bearbeiten');
   }, [own]);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/verzeichnis'));
+  const back = resting ? undefined : () => (router.canGoBack() ? router.back() : router.replace('/verzeichnis'));
   if (own || isLoading)
     return (
       <View style={{ flex: 1, backgroundColor: t.bg }}>

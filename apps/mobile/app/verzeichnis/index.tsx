@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { ProfileView } from './[id]';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
@@ -16,7 +17,7 @@ import { useI18n } from '../../src/i18n';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
 import { Avatar, Button, EmptyState, Group, HScroll, ListRow, Screen, ScreenHeader, ScreenScroll, Tag, Text, TextInput } from '../../src/ui/kit';
-import { SplitEmpty, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
+import { RestingPane, useInListPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { CARD_RADIUS, choiceLook, focusRing, INPUT_RADIUS, markInk, useTheme } from '../../src/ui/theme';
 
 interface Option {
@@ -79,12 +80,17 @@ function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }:
   );
 }
 
-/** Übersicht `/verzeichnis`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann nur ein Hinweis. */
+/** Übersicht `/verzeichnis`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann die zuletzt geöffnete Person. */
 export default function DirectoryIndex() {
   const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
-  if (useInSplit()) return <SplitEmpty>{fmtTerms(tr('nav.split.directory'), g, terms)}</SplitEmpty>;
+  if (useInSplit())
+    return (
+      <RestingPane section="/verzeichnis" empty={fmtTerms(tr('nav.split.directory'), g, terms)}>
+        {(id) => <ProfileView key={id} id={id} resting />}
+      </RestingPane>
+    );
   return <Directory />;
 }
 

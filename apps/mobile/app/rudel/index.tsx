@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { RudelView } from './[id]';
 import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
@@ -18,7 +19,7 @@ import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
 import { Avatar, Button, EmptyState, Group, ListRow, PrimaryAction, Screen, ScreenHeader, Segmented, Tag, Text } from '../../src/ui/kit';
 import { VISIBILITY } from '../../src/ui/rudel-meta';
-import { SplitEmpty, useInSplit, useSelectedId } from '../../src/ui/split';
+import { RestingPane, useInSplit, useSelectedId } from '../../src/ui/split';
 import { focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
 /** Schlüssel für Gruppen ohne Abteilung; angezeigt als „Für alle Abteilungen“ */
@@ -112,11 +113,16 @@ function DiscoverRow({ r, action, selected }: { r: RudelRow; action: ReactNode; 
   );
 }
 
-/** Übersicht `/rudel`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann nur ein Hinweis. */
+/** Übersicht `/rudel`: am Handy die Liste; zweispaltig steht sie schon links (Layout), rechts dann die zuletzt geöffnete. */
 export default function RudelIndex() {
   const { t: tr } = useI18n();
   const g = useTerms();
-  if (useInSplit()) return <SplitEmpty>{fmtTerms(tr('nav.split.rudel'), g)}</SplitEmpty>;
+  if (useInSplit())
+    return (
+      <RestingPane section="/rudel" empty={fmtTerms(tr('nav.split.rudel'), g)}>
+        {(id, resting) => <RudelView key={id} id={id} resting={resting} />}
+      </RestingPane>
+    );
   return <RudelList />;
 }
 

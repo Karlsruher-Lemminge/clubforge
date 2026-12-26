@@ -30,7 +30,7 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { useGroupTone } from '../../src/group-tones';
@@ -58,6 +58,7 @@ import { Avatar, Badge, Button, Chip, ConfirmButton, EmptyState, Group, KEYBOARD
 import { ChannelNews, RudelNews } from '../../src/ui/news';
 import { GroupPlugins } from '../../src/ui/extensions';
 import { ImageApprovals } from '../../src/ui/image-approvals';
+import { LAST_OPENED, useStored } from '../../src/ui/remember';
 import { ReportQueue } from '../../src/ui/report-queue';
 import { RudelForm } from '../../src/ui/rudel-form';
 import { CAPABILITY_LABEL, iconEmoji, PALETTE, VISIBILITY } from '../../src/ui/rudel-meta';
@@ -70,8 +71,16 @@ const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8,
 const isHex = (c: string | null | undefined): c is string => /^#[0-9a-f]{6}$/i.test(c ?? '');
 
 export default function RudelPage() {
-  const tone = useGroupTone();
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Beim nächsten Öffnen der Übersicht steht sie am Rechner wieder rechts
+  const [, setOpened] = useStored<string>(LAST_OPENED['/rudel']);
+  useEffect(() => setOpened(id), [id, setOpened]);
+  return <RudelView id={id} />;
+}
+
+/** Die Seite einer Gruppe. `resting`: steht nur neben der Liste, weil nichts gewählt ist (ohne Zurück; true: nichts gilt als gelesen). */
+export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
+  const tone = useGroupTone();
   const t = useTheme();
   const { t: tr } = useI18n();
   const g = useTerms();
@@ -80,7 +89,7 @@ export default function RudelPage() {
   const { rudel, isLoading } = useRudel(id);
   const isClubAdmin = useIsClubAdmin();
   const [tab, setTab] = useState<Tab | null>(null);
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/rudel'));
+  const back = resting !== undefined ? undefined : () => (router.canGoBack() ? router.back() : router.replace('/rudel'));
   const calm = useCalm();
 
   if (isLoading || !rudel)
@@ -115,7 +124,7 @@ export default function RudelPage() {
       <TabBar value={active} onChange={setTab} options={tabs} />
 
       {active === 'kanal' && member ? <ChannelNews rudelId={rudel.id} /> : null}
-      {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} /> : null}
+      {active === 'kanal' && member ? <Chat conversationId={rudel.conversation_id} resting={resting} /> : null}
       {active === 'themen' && member ? <TopicsTab rudel={rudel} archived={archived} /> : null}
       {active === 'mitglieder' ? <MembersTab rudel={rudel} member={member} canManage={canManage && !archived} /> : null}
       {active === 'info' ? <InfoTab rudel={rudel} member={member} canManage={canManage && !archived} isClubAdmin={isClubAdmin} /> : null}
