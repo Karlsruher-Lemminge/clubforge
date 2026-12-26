@@ -42,7 +42,7 @@ from psycopg.types.json import Jsonb
 
 from .chats import dm_id, event_chat_id, news_chat_id, ride_chat_id
 from .config import settings
-from .ids import stable
+from .ids import seed_group_dm_id, stable
 from .moderation import ESCALATE_AFTER
 from .recurrence import expand
 
@@ -744,13 +744,13 @@ def chats_fixture() -> None:
         if create(d, "dm", tom, people=[tom, ada]):
             say(d, "1", tom, "Kannst du die Hallenmiete bis Freitag anweisen?", 500)
             say(d, "2", ada, "Wird erledigt.", 480)
-        g = stable("dm-group", "fahrgemeinschaft")
+        g = seed_group_dm_id("fahrgemeinschaft")
         if create(g, "dm", mia, subject=TEXT["dm_fahrt"], people=[mia, ole, tom]):
             say(g, "1", mia, "Ich kann drei Personen mitnehmen.", 700)
             say(g, "2", tom, "Ich fahre selbst, danke.", 650)
             say(g, "3", ole, "Ich komme mit dir, Mia.", 640)
             read_until(g, mia, stable("chat-message", g, "3"))
-        g = stable("dm-group", "vorstand-intern")
+        g = seed_group_dm_id("vorstand-intern")
         if create(g, "dm", ada, subject="Vorstand intern", people=[ada, pia, tom]):
             say(g, "1", ada, "Tagesordnung für die Sitzung steht im Ordner.", 900)
 
@@ -1217,7 +1217,7 @@ def polls_fixture() -> None:
         poll("wahl", stable("topic", "trainingslager"), tom, "Wer spricht für das Trainingslager?",
              ["Vorschlag A", "Vorschlag B"], {mia: 0, ole: 0, tom: 1}, 2900, anonymous=True, visibility="after_close",
              closed_at=now - timedelta(days=1), secret=True)
-        poll("abfahrt", stable("dm-group", "fahrgemeinschaft"), mia, "Wann fahren wir los?", ["7:30 Uhr", "8:00 Uhr"],
+        poll("abfahrt", seed_group_dm_id("fahrgemeinschaft"), mia, "Wann fahren wir los?", ["7:30 Uhr", "8:00 Uhr"],
              {mia: 0, ole: 0, tom: 1}, 600)
         poll("pullbuoys", event_chat("schwimmtraining"), tom, "Wer bringt Pullbuoys mit?", ["Ich", "Ich nicht"],
              {mia: 0}, 100)
@@ -1427,7 +1427,7 @@ def attachments_fixture() -> None:
                      Jsonb(route.get("bbox")), Jsonb(route.get("line")), Jsonb(route.get("profile")),
                      *[route.get(c) for c in cols]))
 
-        lager, gruppe = stable("topic", "trainingslager"), stable("dm-group", "vorstand-intern")
+        lager, gruppe = stable("topic", "trainingslager"), seed_group_dm_id("vorstand-intern")
         attach("lager-foto", "message", "message", stable("chat-message", lager, "4"), tom, "Jugendherberge.jpg",
                _seed_image(1, 1600, 1066, blue))
         attach("dm-foto", "message", "message", stable("chat-message", dm_id(mia, ole), "3"), ole,

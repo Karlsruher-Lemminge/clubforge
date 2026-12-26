@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, text
 from clubforge.auth import Principal, create_session, issue_access_token
 from clubforge.chats import dm_id
 from clubforge.config import settings
-from clubforge.ids import stable
+from clubforge.ids import seed_group_dm_id, stable
 
 from .replication import wait_replicated
 
@@ -31,8 +31,8 @@ PERSONAS = {k: member_id(f"{k}.{v}@example.org") for k, v in
 # Direktnachrichten aus `seed chats` mit fester ID. Tests legen keine davon an und räumen keine auf: E2E und der
 # Contract-Test brauchen sie (z. B. E2E 12 die Unterhaltung Mia–Ole); `without_seed` schützt das Aufräumen
 SEED_DMS = frozenset({dm_id(PERSONAS["mia"], PERSONAS["ole"]), dm_id(PERSONAS["tom"], PERSONAS["ada"]),
-                      dm_id(PERSONAS["pia"], PERSONAS["ole"]), stable("dm-group", "fahrgemeinschaft"),
-                      stable("dm-group", "vorstand-intern")})
+                      dm_id(PERSONAS["pia"], PERSONAS["ole"]), seed_group_dm_id("fahrgemeinschaft"),
+                      seed_group_dm_id("vorstand-intern")})
 
 
 def without_seed(ids: list[UUID]) -> list[UUID]:

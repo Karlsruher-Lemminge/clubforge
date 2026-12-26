@@ -18,3 +18,10 @@ def uuid7() -> uuid.UUID:
 def stable(*parts: object) -> uuid.UUID:
     """Deterministische ID aus mehreren Teilen, z. B. für Reaktionen oder Benachrichtigungen."""
     return uuid.uuid5(NAMESPACE, "/".join(str(p) for p in parts))
+
+
+def seed_group_dm_id(name: str) -> uuid.UUID:
+    """Feste ID einer Gruppen-DM der Testdaten, in der Form zufälliger IDs: Berechnete (UUIDv5) lehnt der Chat bei
+    Gruppen ab (`chats._own_id`)."""
+    low = stable("dm-group", name).int & ((1 << 76) - 1)
+    return uuid.UUID(int=1_767_225_600_000 << 80 | 0x7 << 76 | low)

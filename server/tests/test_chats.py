@@ -320,6 +320,11 @@ def test_cleanup_spares_seed_dms(owner):
         found = set(c.execute(text("SELECT id FROM conversation WHERE kind = 'dm' AND id = ANY(:i)"),
                               {"i": list(SEED_DMS)}).scalars())
     assert found == SEED_DMS, SEED_DMS - found
+    # in jeder darf man schreiben: Gruppen mit berechneter ID lehnt `_check_can_post` ab
+    with owner.connect() as c:
+        assert c.execute(text("""SELECT count(*) FROM conversation WHERE kind = 'dm' AND id = ANY(:i)
+                                 AND substr(id::text, 15, 1) = '5' AND jsonb_array_length(participant_ids) > 2"""),
+                         {"i": list(SEED_DMS)}).scalar_one() == 0
     with pytest.raises(AssertionError, match="Seed"):
         new_dm(None, MIA, [OLE])
     other = uuid7()
