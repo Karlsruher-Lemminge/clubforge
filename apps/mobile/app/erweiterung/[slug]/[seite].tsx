@@ -75,7 +75,7 @@ export default function PluginPageScreen() {
 
   return (
     <View testID="plugin-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader title={title || tr('plugins.title')} subtitle={name} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <NavyHeader title={title || tr('plugins.title')} subtitle={name === title ? undefined : name} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       {body}
     </View>
   );

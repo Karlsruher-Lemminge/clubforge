@@ -322,7 +322,7 @@ export function useHasApps(): boolean {
 interface MenuItem {
   key: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   icon: IconType;
   open: () => void;
 }
@@ -340,7 +340,9 @@ export function useMenuItems(): { items: MenuItem[]; isLoading: boolean } {
     return [
       ...entries.map((e) => {
         const name = manifestText(e.name, locale);
-        return { key: `${e.slug}-${e.submissions ? 'einsendungen' : e.page}`, title: manifestText(e.title, locale), subtitle: e.url ? link(name, e.url) : name, icon: (e.icon && ICONS[e.icon]) || Plug, open: () => openEntry(e) };
+        const title = manifestText(e.title, locale);
+        // Heißt die Seite wie das Plugin, stünde sonst zweimal dasselbe da
+        return { key: `${e.slug}-${e.submissions ? 'einsendungen' : e.page}`, title, subtitle: e.url ? link(name, e.url) : name === title ? undefined : name, icon: (e.icon && ICONS[e.icon]) || Plug, open: () => openEntry(e) };
       }),
       ...extMenus(data).map((m) => ({ key: m.id, title: m.title, subtitle: link(m.source, m.url), icon: Plug, open: () => void Linking.openURL(m.url) })),
     ];
