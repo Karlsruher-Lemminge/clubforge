@@ -478,7 +478,7 @@ def _chat(ctx: Ctx) -> dict[str, list[Notice]]:
     conn = ctx.conn
     msg = conn.execute(
         text("""SELECT m.id, m.body, m.mention_ids, m.deleted_at, m.reply_to_id, m.author_id, m.system_type,
-                       c.id AS conv, c.kind, c.subject, c.created_by, o.id AS occurrence_id,
+                       m.participant_ids, c.id AS conv, c.kind, c.subject, c.created_by, o.id AS occurrence_id,
                        c.message_ttl IS NOT NULL AS ttl, coalesce(a.display_name, m.source_name) AS author,
                        m.source_plugin_id, r.name AS rudel_name, coalesce(o.title_override, e.title) AS event_title,
                        c.news_post_id, np.title AS news_title, np.author_id AS news_author
