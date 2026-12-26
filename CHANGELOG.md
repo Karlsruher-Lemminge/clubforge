@@ -6,6 +6,21 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **„Heute“ nach Tagen:** Termine stehen unter „Heute“, „Morgen“ und dem Wochentag statt in einer langen Liste.
+- **Unterseiten mit einer hellen Kopfzeile:** Zurück und Titel, mehr Platz für den Inhalt. Suche und Glocke stehen am Handy auf den Hauptseiten.
+- **Gruppen in zwei Reitern:** „Meine“ und „Entdecken“, jeweils mit Anzahl.
+- **Mitglieder nach Buchstaben:** Die Liste ist vollständig, am Rand springt eine Leiste zum Anfangsbuchstaben.
+- **Verein übersichtlicher:** Bereiche als Kacheln, Karten von Plugins als Zeilen, die aufklappen.
+- **Neuigkeit schreiben:** Zuerst steht, an wen sie geht und wie viele Personen das sind. Eine Leiste setzt fett, kursiv, Überschrift, Liste und Link,
+  auch in Chats. „Veröffentlichen“ bleibt immer sichtbar.
+- **Profil bearbeiten:** je Angabe eine Zeile mit Wert und Freigabe, die beim Antippen aufklappt.
+- **Suche vor dem Tippen:** zuletzt Gesuchtes (nur auf dem Gerät), Termine dieser Woche, Erwähnungen und Dateien.
+- **Fehler melden kürzer:** Was gesendet wird, steht in einem Satz und klappt auf Wunsch ganz auf.
+- **Protokoll und Meldungen** in der Verwaltung stehen nach Tagen und als Zeilen, die Erinnerung am Termin ist eine Zeile.
+- **Am Rechner** steht neben der Liste der Gruppen und Mitglieder wieder, was zuletzt offen war. Der Kalender zeigt beim Laden Platzhalter.
+
 ## [0.8.7] - 2026-12-27
 
 ### Neu
