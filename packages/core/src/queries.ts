@@ -342,6 +342,8 @@ export const Q_CHATS = `
          coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start,
          (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
             JOIN member mm ON mm.id = j.value WHERE j.value <> ?1 AND c.kind = 'dm') AS dm_names,
+         (SELECT CASE WHEN count(*) = 1 THEN max(mm.avatar_color) END FROM json_each(c.participant_ids) j
+            JOIN member mm ON mm.id = j.value WHERE j.value <> ?1 AND c.kind = 'dm') AS dm_color,
          coalesce(p.notify_level = 'muted', 0) AS muted, p.notify_level AS notify_level, coalesce(p.archived, 0) AS archived, p.last_read_at,
          (SELECT count(*) FROM message m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.author_id IS NOT ?1
             AND ${LIVE('m', '?3')} AND m.created_at > coalesce(p.last_read_at, '')) AS unread,
@@ -411,6 +413,8 @@ export const Q_CONVERSATION = `
          coalesce(o.title_override, ev.title) AS event_title, o.start_at AS event_start,
          (SELECT group_concat(mm.display_name, ', ') FROM json_each(c.participant_ids) j
             JOIN member mm ON mm.id = j.value WHERE j.value <> ?2) AS dm_names,
+         (SELECT CASE WHEN count(*) = 1 THEN max(mm.avatar_color) END FROM json_each(c.participant_ids) j
+            JOIN member mm ON mm.id = j.value WHERE j.value <> ?2 AND c.kind = 'dm') AS dm_color,
          (SELECT count(*) FROM json_each(c.participant_ids)) AS participant_count,
          -- Hinweis für die Frist-Einstellung (F-CHAT-09 AK2); verbindlich entscheidet der Server
          CASE c.kind

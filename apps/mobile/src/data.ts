@@ -369,6 +369,8 @@ export interface ChatRow {
   event_title: string | null;
   event_start: string | null;
   dm_names: string | null;
+  /** gewählte Farbe der anderen Person einer Direktnachricht */
+  dm_color: string | null;
   muted: number;
   notify_level: 'all' | 'mentions' | 'muted' | null;
   archived: number;
@@ -417,6 +419,7 @@ export interface ConversationRow {
   event_title: string | null;
   event_start: string | null;
   dm_names: string | null;
+  dm_color: string | null;
   channel_post: number;
   mention_all: number;
   muted: number;

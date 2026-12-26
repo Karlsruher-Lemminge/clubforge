@@ -51,3 +51,18 @@ describe('Q_CHATS: wer mich erwähnt', () => {
     expect(row().mention_blocked).toBe(1);
   });
 });
+
+describe('Q_CHATS: Farbe der Direktnachricht', () => {
+  const chat = (people: string[]) => {
+    const { add, row } = setup();
+    add('member', { id: 'ole', display_name: 'Ole', avatar_color: '#123456' });
+    add('conversation', { id: 'd', kind: 'dm', participant_ids: JSON.stringify(people), created_at: '2026-12-01T00:00:00.000Z', last_message_at: '2026-12-25T11:00:00.000Z' });
+    add('conversation_participant', { id: 'pd', conversation_id: 'd', member_id: ME });
+    return row();
+  };
+
+  it('ist die gewählte der anderen Person, bei mehreren keine', () => {
+    expect(chat([ME, 'ole'])).toMatchObject({ dm_names: 'Ole', dm_color: '#123456' });
+    expect(chat([ME, 'ole', 'tom']).dm_color).toBeNull();
+  });
+});

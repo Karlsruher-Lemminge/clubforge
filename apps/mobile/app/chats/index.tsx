@@ -238,7 +238,7 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
       <Avatar icon={Users} size={size} round />
     ) : (
       // Personen rund (mit Profilbild und ihrer Farbe), Gruppen eckig
-      <Avatar id={otherOf(c.participant_ids, me)} name={c.dm_names ?? title} size={size} round />
+      <Avatar id={otherOf(c.participant_ids, me)} color={c.dm_color} name={c.dm_names ?? title} size={size} round />
     );
   return (
     <Pressable
