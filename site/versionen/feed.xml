@@ -33,6 +33,9 @@
 &lt;/ul&gt;
 &lt;h2&gt;Behoben&lt;/h2&gt;
 &lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;iPad mit Fenstern (ab iPadOS 26):&lt;/strong&gt; Schließen, Minimieren und Vergrößern liegen nicht mehr über Vereinslogo und „Zurück“.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Schriftgröße im Betrieb geändert (iPhone, iPad):&lt;/strong&gt; Texte werden sofort neu gesetzt, statt bis zum Neustart abgeschnitten zu bleiben.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Größte Schriftstufe am iPhone:&lt;/strong&gt; Die Antwort auf einen Termin ist wieder erreichbar, der Kopf füllte vorher den ganzen Bildschirm. Tage im Monat sind nicht mehr abgeschnitten, und auf Start, Kalender und Profil stehen Titel und Antwort untereinander. „Anlegen“ steht dann am Ende des Formulars. Knöpfe, Köpfe und Zeilentitel wachsen höchstens auf das Doppelte.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Verwaltung:&lt;/strong&gt; Ungespeicherte Eingaben bleiben stehen, wenn gleichzeitig eine andere Einstellung ankommt. Kurz nach dem Öffnen von „Info-Seiten und Links“ konnte ein neuer Link verschwinden und seine Adresse bei einem anderen landen.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Plugins im Chat:&lt;/strong&gt; Ein Schlüssel, der älter als ein Tag ist, gilt weiter als Wiederholung, statt einen Serverfehler auszulösen.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Plugin-Daten in der App:&lt;/strong&gt; Sichern und Einlesen steht in den Apps für iOS und Android nicht mehr als Knopf da, der nichts tut, sondern mit dem Hinweis auf den Browser.&lt;/li&gt;
