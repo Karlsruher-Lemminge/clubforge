@@ -801,12 +801,21 @@ class NotifyIn(BaseModel):
         return self
 
 
+class GroupOut(BaseModel):
+    id: UUID
+    name: str
+
+
+class GroupsOut(BaseModel):
+    groups: list[GroupOut]
+
+
 @api.get("/groups", summary="Nicht private Gruppen (groups:read)")
-def groups(i: CurrentIntegration) -> dict:
+def groups(i: CurrentIntegration) -> GroupsOut:
     i.need("groups:read")
     with itx(i) as conn:
         rows = conn.execute(text("SELECT id, name FROM cf_integration_groups()")).all()
-    return {"groups": [{"id": str(r.id), "name": r.name} for r in rows]}
+    return GroupsOut(groups=[GroupOut(id=r.id, name=r.name) for r in rows])
 
 
 class GroupMembers(BaseModel):

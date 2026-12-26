@@ -594,7 +594,7 @@ def test_other_claims(client, owner, club, service):
         assert (r.status_code, r.json()["code"]) == (404, "not_found")
     finally:
         integration.set_modules(owner, modules)
-    r = integration.api(client, token, "GET", "/groups")
+    r = integration.api(client, token, "GET", "/events/own")
     assert (r.status_code, r.json()["code"]) == (403, "missing_scope")
     # Kein Zugang gilt an der Stelle eines anderen, und keiner an der internen API
     key = club.made[club.paula][1]

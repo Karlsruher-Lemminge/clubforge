@@ -97,7 +97,9 @@ Integrationen** an: Name, Rechte und auf Wunsch die Beschränkung auf eine Grupp
 |---|---|
 | `events:read` | Termine an den Verein und an nicht private Gruppen lesen; Webhooks zu Terminen und Zusagen |
 | `members:read` | Mitglieder lesen, nur Felder mit Freigabe „alle Mitglieder“, ohne App-gesperrte Personen; Webhooks zu Gruppen-Mitgliedschaften |
+| `groups:read` | Namen und IDs der nicht privaten Gruppen; mit `members:read` auch, wer dazugehört |
 | `news:read` | Webhook, dass eine Neuigkeit veröffentlicht wurde, ohne ihren Text |
+| `news:read:text` | Veröffentlichte Neuigkeiten an den Verein und an nicht private Gruppen mit Text lesen |
 | `notify:send` | Benachrichtigungen an den Verein oder an Gruppen senden |
 | `events:write` | Eigene Termine in nicht privaten Gruppen anlegen und pflegen; Verantwortliche nur zusammen mit `members:read` |
 | `events:write:club` | Eigene Termine auch an den ganzen Verein richten; braucht `events:write` |

@@ -8,13 +8,15 @@
     },
     "status": 200,
     "response": {
-      "id": "01a2af48-554c-7462-ab62-6f1d45ef13e2",
+      "id": "01a2afd2-197b-7d4b-9adc-27d6999beaac",
       "name": "Hallenplan",
       "scopes": [
         "events:read",
         "ext:write:hallenplan",
+        "groups:read",
         "members:read",
         "news:read",
+        "news:read:text",
         "notify:send"
       ],
       "rudel_id": null
@@ -39,7 +41,7 @@
   "GET /events": {
     "title": "Beispiel, gekürzt",
     "method": "GET",
-    "path": "/api/v1/integration/events?from=2027-01-03T16%3A59%3A00%2B00%3A00&to=2027-01-03T17%3A01%3A00%2B00%3A00",
+    "path": "/api/v1/integration/events?from=2027-01-04T16%3A59%3A00%2B00%3A00&to=2027-01-04T17%3A01%3A00%2B00%3A00",
     "headers": {
       "Authorization": "Bearer cfi_…"
     },
@@ -47,22 +49,22 @@
     "response": {
       "occurrences": [
         {
-          "id": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
-          "event_id": "01a2af48-5568-711a-84f2-797a6cb3f5ca",
+          "id": "cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
+          "event_id": "01a2afd2-19c3-77d5-8511-2beb78873e80",
           "title": "Tempotraining",
-          "start_at": "2027-01-03T17:00:00Z",
-          "end_at": "2027-01-03T18:00:00Z",
+          "start_at": "2027-01-04T17:00:00Z",
+          "end_at": "2027-01-04T18:00:00Z",
           "all_day": false,
           "location": "Seerundweg, Parkplatz Nord",
           "cancelled_at": null,
           "rudel_ids": [
-            "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+            "01a2afd2-1445-7121-8b76-ed7d75646fec"
           ],
           "capacity": null,
           "going": 0,
           "maybe": 0,
           "waitlist": 0,
-          "updated_at": "2026-12-25T22:18:03.018604Z",
+          "updated_at": "2026-12-26T00:48:31.793935Z",
           "cancel_reason": null,
           "responsibles": []
         }
@@ -96,7 +98,7 @@
     "response": {
       "members": [
         {
-          "id": "01a2af48-52bc-771f-8b2f-029fba9f8e90",
+          "id": "01a2afd2-1439-792e-a196-c873e08763d2",
           "display_name": "Otto Beispiel",
           "first_name": "Otto",
           "last_name": "Beispiel",
@@ -122,6 +124,93 @@
       ]
     }
   },
+  "GET /occurrences/{occurrence_id}": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/integration/occurrences/cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
+    "headers": {
+      "Authorization": "Bearer cfi_…"
+    },
+    "status": 200,
+    "response": {
+      "id": "cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
+      "event_id": "01a2afd2-19c3-77d5-8511-2beb78873e80",
+      "title": "Tempotraining",
+      "start_at": "2027-01-04T17:00:00Z",
+      "end_at": "2027-01-04T18:00:00Z",
+      "all_day": false,
+      "location": "Seerundweg, Parkplatz Nord",
+      "cancelled_at": null,
+      "rudel_ids": [
+        "01a2afd2-1445-7121-8b76-ed7d75646fec"
+      ],
+      "capacity": null,
+      "going": 0,
+      "maybe": 0,
+      "waitlist": 0,
+      "updated_at": "2026-12-26T00:48:31.793935Z",
+      "cancel_reason": null,
+      "responsibles": []
+    }
+  },
+  "GET /groups": {
+    "title": "Beispiel, gekürzt",
+    "method": "GET",
+    "path": "/api/v1/integration/groups",
+    "headers": {
+      "Authorization": "Bearer cfi_…"
+    },
+    "status": 200,
+    "response": {
+      "groups": [
+        {
+          "id": "01a2afd2-1445-7121-8b76-ed7d75646fec",
+          "name": "Lauftreff am See"
+        }
+      ]
+    }
+  },
+  "GET /groups/{rudel_id}/members": {
+    "title": "Beispiel, gekürzt",
+    "method": "GET",
+    "path": "/api/v1/integration/groups/01a2afd2-1445-7121-8b76-ed7d75646fec/members",
+    "headers": {
+      "Authorization": "Bearer cfi_…"
+    },
+    "status": 200,
+    "response": {
+      "member_ids": [
+        "01a2afd2-1428-7f28-80fd-7a9b116cb0cc",
+        "01a2afd2-1439-792e-a196-c873e08763d2"
+      ]
+    }
+  },
+  "GET /news": {
+    "title": "Beispiel",
+    "method": "GET",
+    "path": "/api/v1/integration/news?limit=1",
+    "headers": {
+      "Authorization": "Bearer cfi_…"
+    },
+    "status": 200,
+    "response": {
+      "news": [
+        {
+          "id": "01a2afd2-1871-74aa-85a5-63fe763474f2",
+          "title": "Neue Startzeit",
+          "body": "Ab **März** starten wir um 18:30 Uhr.",
+          "audience": "rudel",
+          "rudel_ids": [
+            "01a2afd2-1445-7121-8b76-ed7d75646fec"
+          ],
+          "important": false,
+          "published_at": "2026-12-26T00:48:31.469450Z",
+          "edited_at": null
+        }
+      ],
+      "next_cursor": "WyIyMDI2LTEyLTI2VDAwOjQ4OjMxLjQ2OTQ1MCswMDowMCIsICIwMWEyYWZkMi0xODcxLTc0YWEtODVhNS02M2ZlNzYzNDc0ZjIiXQ=="
+    }
+  },
   "PUT /events/{key}": {
     "title": "Neuer Termin",
     "method": "PUT",
@@ -137,12 +226,12 @@
       "duration_min": 240,
       "visibility": "rudel",
       "rudel_ids": [
-        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+        "01a2afd2-1445-7121-8b76-ed7d75646fec"
       ]
     },
     "status": 200,
     "response": {
-      "event_id": "01a2af48-55d8-727b-ab61-3f787052895d",
+      "event_id": "01a2afd2-1b41-78e8-b316-d2e1918b6d18",
       "result": "created",
       "skipped_fields": [],
       "unknown_people": [],
@@ -172,12 +261,12 @@
       "duration_min": 240,
       "visibility": "rudel",
       "rudel_ids": [
-        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+        "01a2afd2-1445-7121-8b76-ed7d75646fec"
       ]
     },
     "status": 200,
     "response": {
-      "event_id": "01a2af48-55d8-727b-ab61-3f787052895d",
+      "event_id": "01a2afd2-1b41-78e8-b316-d2e1918b6d18",
       "result": "unchanged",
       "skipped_fields": [],
       "unknown_people": [],
@@ -207,17 +296,17 @@
       "duration_min": 90,
       "visibility": "rudel",
       "rudel_ids": [
-        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+        "01a2afd2-1445-7121-8b76-ed7d75646fec"
       ],
       "rrule": "FREQ=WEEKLY;BYDAY=TU",
       "until_local": "2027-03-02",
       "responsible_ids": [
-        "01a2af48-52bc-771f-8b2f-029fba9f8e90"
+        "01a2afd2-1439-792e-a196-c873e08763d2"
       ]
     },
     "status": 200,
     "response": {
-      "event_id": "01a2af48-5608-7d59-add0-ccf9cfd3cb64",
+      "event_id": "01a2afd2-1ba4-78fc-b96c-e098256870ed",
       "result": "created",
       "skipped_fields": [],
       "unknown_people": [],
@@ -247,8 +336,8 @@
     },
     "status": 200,
     "response": {
-      "event_id": "01a2af48-5608-7d59-add0-ccf9cfd3cb64",
-      "occurrence_id": "6a55b50a-b729-5793-9092-3ea1b6f5001f",
+      "event_id": "01a2afd2-1ba4-78fc-b96c-e098256870ed",
+      "occurrence_id": "538ee469-464e-5404-992d-36e5c4bd55ad",
       "result": "updated",
       "skipped_fields": [],
       "unknown_people": []
@@ -268,8 +357,8 @@
     },
     "status": 200,
     "response": {
-      "event_id": "01a2af48-5608-7d59-add0-ccf9cfd3cb64",
-      "occurrence_id": "9d7aa772-bb1a-5a9f-9332-7753d407cf16",
+      "event_id": "01a2afd2-1ba4-78fc-b96c-e098256870ed",
+      "occurrence_id": "ce1b74a4-6af3-57f6-8918-0991d9e059d0",
       "result": "updated",
       "skipped_fields": [],
       "unknown_people": []
@@ -287,7 +376,7 @@
       "events": [
         {
           "key": "verband-4711",
-          "event_id": "01a2af48-55d8-727b-ab61-3f787052895d",
+          "event_id": "01a2afd2-1b41-78e8-b316-d2e1918b6d18",
           "from_date": null,
           "title": "Seelauf Musterstadt",
           "state": "active",
@@ -297,7 +386,7 @@
         },
         {
           "key": "training-dienstag",
-          "event_id": "01a2af48-5608-7d59-add0-ccf9cfd3cb64",
+          "event_id": "01a2afd2-1ba4-78fc-b96c-e098256870ed",
           "from_date": null,
           "title": "Schwimmtraining",
           "state": "active",
@@ -318,7 +407,7 @@
     },
     "status": 200,
     "response": {
-      "event_id": "01a2af48-55d8-727b-ab61-3f787052895d",
+      "event_id": "01a2afd2-1b41-78e8-b316-d2e1918b6d18",
       "result": "deleted",
       "skipped_fields": [],
       "unknown_people": [],
@@ -437,20 +526,20 @@
           }
         ]
       },
-      "updated_at": "2026-12-25T22:18:03.360297Z"
+      "updated_at": "2026-12-26T00:48:32.531000Z"
     }
   },
   "PUT /ext/{namespace}/{type}/{key}#eigene": {
     "title": "Eigene Daten an einem Einzeltermin",
     "method": "PUT",
-    "path": "/api/v1/integration/ext/hallenplan/belegung/73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
+    "path": "/api/v1/integration/ext/hallenplan/belegung/cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
     "headers": {
       "Authorization": "Bearer cfi_…",
       "Content-Type": "application/json"
     },
     "body": {
       "owner_type": "occurrence",
-      "owner_id": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
+      "owner_id": "cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
       "data": {
         "halle": 1,
         "schluessel": "Kasten"
@@ -458,17 +547,17 @@
     },
     "status": 200,
     "response": {
-      "id": "c65e659d-981e-58bd-bec1-8f4af8448032",
+      "id": "f449e997-5d67-5570-bb8b-47d4fe399c9f",
       "namespace": "hallenplan",
       "type": "belegung",
-      "key": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
+      "key": "cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
       "owner_type": "occurrence",
-      "owner_id": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
+      "owner_id": "cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
       "data": {
         "halle": 1,
         "schluessel": "Kasten"
       },
-      "updated_at": "2026-12-25T22:18:03.390168Z"
+      "updated_at": "2026-12-26T00:48:32.562339Z"
     }
   },
   "PUT /ext/{namespace}/{type}/{key}#fehler": {
@@ -537,17 +626,17 @@
     "response": {
       "records": [
         {
-          "id": "c65e659d-981e-58bd-bec1-8f4af8448032",
+          "id": "f449e997-5d67-5570-bb8b-47d4fe399c9f",
           "namespace": "hallenplan",
           "type": "belegung",
-          "key": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
+          "key": "cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
           "owner_type": "occurrence",
-          "owner_id": "73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
+          "owner_id": "cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
           "data": {
             "halle": 1,
             "schluessel": "Kasten"
           },
-          "updated_at": "2026-12-25T22:18:03.390168Z"
+          "updated_at": "2026-12-26T00:48:32.562339Z"
         }
       ],
       "next_cursor": null
@@ -556,13 +645,13 @@
   "DELETE /ext/{namespace}/{type}/{key}": {
     "title": "Beispiel",
     "method": "DELETE",
-    "path": "/api/v1/integration/ext/hallenplan/belegung/73388a73-23a6-5a1d-a951-24dfb8b7e9a4",
+    "path": "/api/v1/integration/ext/hallenplan/belegung/cf7e2b02-d2a7-5995-9b1c-5b704084e01c",
     "headers": {
       "Authorization": "Bearer cfi_…"
     },
     "status": 200,
     "response": {
-      "id": "c65e659d-981e-58bd-bec1-8f4af8448032",
+      "id": "f449e997-5d67-5570-bb8b-47d4fe399c9f",
       "deleted": true
     }
   },
@@ -579,13 +668,13 @@
       "body": "Wasserschaden, Training in Halle 2",
       "audience": "rudel",
       "rudel_ids": [
-        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+        "01a2afd2-1445-7121-8b76-ed7d75646fec"
       ],
       "url": "/rudel"
     },
     "status": 202,
     "response": {
-      "id": "01a2af48-572c-7d6d-aae6-58e73ab0bf7d"
+      "id": "01a2afd2-1d94-7109-baa8-395310c420b4"
     }
   },
   "POST /notify#dublette": {
@@ -601,13 +690,13 @@
       "body": "Wasserschaden, Training in Halle 2",
       "audience": "rudel",
       "rudel_ids": [
-        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+        "01a2afd2-1445-7121-8b76-ed7d75646fec"
       ],
       "url": "/rudel"
     },
     "status": 200,
     "response": {
-      "id": "01a2af48-572c-7d6d-aae6-58e73ab0bf7d",
+      "id": "01a2afd2-1d94-7109-baa8-395310c420b4",
       "duplicate": true
     }
   }
