@@ -1,5 +1,5 @@
 # Aktiven Verein entfernen (Profil > Verein entfernen); danach ist der andere Verein aktiv.
-appId: org.clubforge.app
+appId: ${APP_ID || "org.clubforge.app"}
 ---
 - launchApp
 - extendedWaitUntil:

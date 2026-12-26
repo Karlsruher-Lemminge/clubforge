@@ -70,15 +70,18 @@ Screenshots und Protokolle liegen in `reports/app/`. Alle Optionen: `scripts/app
 bleibt gleich. Container-Adressen sind dort vom Rechner aus nicht erreichbar, der Port von Mailpit muss deshalb
 veröffentlicht sein.
 
-**iPhone-Simulator:** Die Abläufe sind dieselben, `app-test.sh` kann nur Android. Die CA dort mit
-`xcrun simctl keychain booted add-root-cert rootCA.pem` eintragen und Maestro direkt aufrufen, Beispiel am Anfang von
-`kern.yaml`. Das ist noch nicht erprobt.
+**iPhone und iPad im Simulator:** Die Abläufe sind dieselben, `app-test.sh` kann nur Android. Aufruf, Zertifikat und
+bekannte Fallen stehen in [apps/mobile/.maestro/README.md](../apps/mobile/.maestro/README.md). Push, Kamera und
+Hintergrund prüft nur ein echtes Gerät.
 
 ## Abläufe
 
 | Datei | Inhalt |
 |---|---|
 | `kern.yaml` | Verein verbinden, anmelden, absagen und zusagen, App neu starten, Chat-Nachricht senden |
+| `termin-anlegen.yaml` | Termin mit Uhrzeit, Ort, Gruppe und Gästen anlegen, zusagen, Gast eintragen |
+| `abmelden.yaml` | abmelden, falscher Code, wieder anmelden |
+| `rundgang.yaml` | Bilder der Hauptseiten hochkant und quer, zum Ansehen |
 | `verein-hinzufuegen.yaml` | zweiten Verein verbinden, nach `kern` |
 | `verein-wechseln.yaml` | zwischen beiden wechseln, Deep Links |
 | `verein-entfernen.yaml` | aktiven Verein vom Gerät entfernen |

@@ -3,7 +3,7 @@
 # angemeldet (kern.yaml), CLUB_B erreichbar.
 #   maestro test -e CLUB_A=<host> -e CLUB_B=<host> -e CLUB_B_MAIL=<adresse> -e CLUB_B_MAILPIT=<url> \
 #     apps/mobile/.maestro/verein-hinzufuegen.yaml
-appId: org.clubforge.app
+appId: ${APP_ID || "org.clubforge.app"}
 env:
   # Hosts der beiden Vereine; echte Adressen nur beim Aufruf (-e CLUB_A=… -e CLUB_B=…), nie im Repo
   CLUB_A: ${CLUB_A || "verein-a.example.org"}

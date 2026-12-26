@@ -1,7 +1,7 @@
 # Kernablauf: Verein verbinden, mit dem Code aus der Mail anmelden, absagen und zusagen, App neu starten,
 # Chat-Nachricht. Beginnt mit einer leeren App. Aufruf über scripts/app-test.sh (docs/app-tests.md) oder direkt:
 #   maestro test -e HOST=<host[:port]> -e MAIL=<adresse> -e MAILPIT=<url> apps/mobile/.maestro/kern.yaml
-appId: org.clubforge.app
+appId: ${APP_ID || "org.clubforge.app"}
 # Vorgaben: Ohne „||“ gewänne der Wert hier gegen den beim Aufruf mit -e
 env:
   MAIL: ${MAIL || "mia.mitglied@example.org"}
@@ -10,6 +10,7 @@ env:
 ---
 - launchApp:
     clearState: true
+    clearKeychain: true # iOS: Verein und Anmeldung liegen im Schlüsselbund und überleben sonst
 - runFlow: bausteine/anmelden.yaml
 - takeScreenshot: heute
 
@@ -57,6 +58,6 @@ env:
 # Senden bei offener Tastatur: Sie darf den Knopf nicht verdecken
 - tapOn: {id: send}
 - extendedWaitUntil:
-    visible: {text: "${output.text}"}
+    visible: {text: ".*${output.text}.*"}
     timeout: 20000
 - takeScreenshot: chat

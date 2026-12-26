@@ -1,0 +1,40 @@
+# Abmelden, ein falscher Code, dann mit dem richtigen wieder hinein. Nach kern.yaml, gleiche Variablen MAIL und MAILPIT.
+# Höchstens dreimal in der Stunde je Adresse: Der Server begrenzt Anmelde-Mails.
+appId: ${APP_ID || "org.clubforge.app"}
+env:
+  MAIL: ${MAIL || "mia.mitglied@example.org"}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: {id: nav-profil}
+    timeout: 60000
+- tapOn: {id: nav-profil}
+- scrollUntilVisible: {element: {id: profile-logout}, centerElement: true, timeout: 40000}
+- tapOn: {id: profile-logout}
+- extendedWaitUntil:
+    visible: {id: "login-email|login-email-input"}
+    timeout: 30000
+- runFlow:
+    when: {visible: {id: login-email}}
+    commands: [{tapOn: {id: login-email}}]
+- tapOn: {id: login-email-input}
+- inputText: ${MAIL}
+- evalScript: ${output.seit = Date.now()}
+- tapOn: {id: login-email-send}
+# Das Codefeld hat schon den Cursor
+- extendedWaitUntil:
+    visible: {id: login-code-input}
+    timeout: 30000
+- inputText: "000000"
+- tapOn: {id: login-code-submit}
+- extendedWaitUntil:
+    visible: {text: "Der Code stimmt nicht.*|.*code is wrong.*|.*code.*(incorrect|expired).*"}
+    timeout: 15000
+- takeScreenshot: falscher-code
+- eraseText: 6
+- runScript: bausteine/mailcode.js
+- inputText: ${output.code}
+- tapOn: {id: login-code-submit}
+- extendedWaitUntil:
+    visible: {id: nav-heute}
+    timeout: 60000

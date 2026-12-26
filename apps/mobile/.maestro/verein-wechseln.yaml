@@ -1,6 +1,6 @@
 # Zwischen zwei verbundenen Vereinen wechseln und zurück (Voraussetzung: verein-hinzufuegen.yaml lief).
 # Ziel: Die Daten stehen aus der lokalen Datenbank in unter einer Sekunde da.
-appId: org.clubforge.app
+appId: ${APP_ID || "org.clubforge.app"}
 env:
   # Hosts der beiden Vereine; echte Adressen nur beim Aufruf (-e CLUB_A=… -e CLUB_B=…), nie im Repo
   CLUB_A: ${CLUB_A || "verein-a.example.org"}

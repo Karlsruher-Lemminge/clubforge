@@ -1,0 +1,29 @@
+# Hauptseiten hochkant und quer öffnen und je ein Bild ablegen, zum Ansehen: Ränder, Tastatur, abgeschnittene Zeilen.
+# Nach kern.yaml. Dunkel, große Schrift und Tablet mit demselben Ablauf, umgestellt wird am Gerät.
+appId: ${APP_ID || "org.clubforge.app"}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: {id: nav-heute}
+    timeout: 60000
+- evalScript: ${output.seiten = ['', 'kalender', 'chats', 'verein', 'profil', 'neuigkeiten', 'suche', 'glocke', 'termin/neu', 'profil/darstellung']}
+- evalScript: ${output.lage = 'hoch'}
+- evalScript: ${output.i = 0}
+- repeat:
+    while: {true: "${output.i < output.seiten.length}"}
+    commands:
+      - runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://${output.seiten[output.i]}"}}
+      - waitForAnimationToEnd: {timeout: 4000}
+      - takeScreenshot: ${output.lage + '-' + (output.seiten[output.i].replace('/', '-') || 'heute')}
+      - evalScript: ${output.i = output.i + 1}
+- setOrientation: LANDSCAPE_LEFT
+- evalScript: ${output.lage = 'quer'}
+- evalScript: ${output.i = 0}
+- repeat:
+    while: {true: "${output.i < output.seiten.length}"}
+    commands:
+      - runFlow: {file: bausteine/oeffnen.yaml, env: {LINK: "org.clubforge.app://${output.seiten[output.i]}"}}
+      - waitForAnimationToEnd: {timeout: 4000}
+      - takeScreenshot: ${output.lage + '-' + (output.seiten[output.i].replace('/', '-') || 'heute')}
+      - evalScript: ${output.i = output.i + 1}
+- setOrientation: PORTRAIT

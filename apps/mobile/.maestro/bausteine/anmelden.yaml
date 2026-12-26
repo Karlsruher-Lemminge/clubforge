@@ -1,6 +1,6 @@
 # Verein HOST verbinden und mit dem Code aus der Mail anmelden, ganz in der App. Beginnt bei „Verein verbinden“ und
 # endet in der App des Vereins. Die Tastatur bleibt absichtlich offen: Kein Feld und kein Knopf darf darunter liegen.
-appId: org.clubforge.app
+appId: ${APP_ID || "org.clubforge.app"}
 ---
 - extendedWaitUntil:
     visible: {id: club-host-input}
