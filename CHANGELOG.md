@@ -46,6 +46,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   Warteliste, Mitfahrten, Umfragen und Nachrichten.
 - **Glocke bei jeder abgelehnten Zusage:** Auch wenn ein Termin inzwischen gelöscht ist, „Vielleicht“ nicht mehr geht oder deine Gäste nicht mehr
   passen, steht das in der Glocke, und ein Push kommt, falls du den Hinweis nicht gesehen hast.
+- **Wochenansicht in schmalen Fenstern:** Jede Woche steht dort in zwei Reihen. Bisher brachen Titel mitten im Wort, „Antworten“ ragte aus der Karte.
 - **Pfeile im Kalender:** Nach dem Klick bleibt kein halber Rahmen mehr stehen.
 - **Vereinswechsel in den Apps:** Schnelles Hin- und Herwechseln meldet nicht mehr ab. Bisher konnte die Sitzung enden, und noch nicht Gesendetes ging verloren.
 - **Safari, iPhone im Browser und Mac-App:** Änderungen anderer, neue Nachrichten und abgelehnte Zusagen erscheinen sofort. Bisher

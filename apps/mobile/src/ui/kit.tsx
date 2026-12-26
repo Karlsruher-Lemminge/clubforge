@@ -15,7 +15,7 @@
  * Überschriften stehen in Textfarbe.
  * Farben, Schrift und hell/dunkel kommen aus der Marke des Vereins, nie aus diesem Code.
  */
-import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, ensureContrast, mixHex, statusLabel, textScaleFromRootPx } from '@clubforge/core';
+import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, ensureContrast, GRID_MAX, mixHex, statusLabel, textScaleFromRootPx } from '@clubforge/core';
 import { router } from 'expo-router';
 import { Children, createContext, Fragment, isValidElement, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -416,7 +416,7 @@ export function Screen({ children, scroll = true, testID, wide, remember }: { ch
       () => undefined,
     );
   }, []);
-  const inner = <View style={[styles.inner, wide && { maxWidth: 1320 }]}>{children}</View>;
+  const inner = <View style={[styles.inner, wide && { maxWidth: GRID_MAX }]}>{children}</View>;
   return scroll ? (
     <ScrollView ref={ref} testID={testID} style={{ backgroundColor: t.bg }} contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL} {...remembering}>
       <ScreenScroll.Provider value={scrollTo}>{inner}</ScreenScroll.Provider>

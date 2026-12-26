@@ -22,6 +22,12 @@ export const FORM_COLUMNS_MIN = 720;
 /** Ab dieser Breite neben der Seitenleiste hat die Wochenansicht links Platz für Monatsblatt und Legende. */
 export const WEEK_SIDE_MIN = 1000;
 
+/** Darunter passt „Antworten“ nicht mehr in die Karte eines Tages, Titel brechen mitten im Wort. */
+export const WEEK_COLUMN_MIN = 96;
+/** Höchstbreite der Raster im Kalender und Abstand der Tagesspalten. */
+export const GRID_MAX = 1320;
+export const WEEK_GAP = 10;
+
 export type WidthClass = 'phone' | 'tablet' | 'desktop';
 
 export const widthClass = (width: number): WidthClass => (width >= DESKTOP_MIN ? 'desktop' : width >= TABLET_MIN ? 'tablet' : 'phone');
@@ -40,6 +46,10 @@ export const listPaneWidth = (width: number): number => Math.min(380, Math.max(3
 export const formColumns = (width: number): boolean => contentWidth(width) >= FORM_COLUMNS_MIN;
 
 export const weekSide = (width: number): boolean => mainWidth(width) >= WEEK_SIDE_MIN;
+
+/** Die Woche in zwei Reihen (vier und drei Tage), wenn sieben Spalten zu schmal würden. `textScale` wie bei `answerSticks`. */
+export const weekInTwoRows = (width: number, textScale: number): boolean =>
+  (Math.min(GRID_MAX, mainWidth(width)) - 2 * CONTENT_PAD - 6 * WEEK_GAP) / 7 < WEEK_COLUMN_MIN * Math.max(1, textScale);
 
 /**
  * Textgröße aus der Basis-Schriftgröße des Browsers (Einstellung „Schriftgröße“, Standard 16 px). Die App rechnet in px;

@@ -1,8 +1,8 @@
 /** Wochenansicht ab Tablet-Breite (F-EVT-01 AK2, Entwurf 0.8.3). */
-import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, localDate, placeLabel, weekBlocks, weekRange } from '@clubforge/core';
+import { addDays, dateLocale, dayEntries, fmtDateValue, fmtTime, isoWeek, localDate, placeLabel, WEEK_GAP, weekBlocks, weekInTwoRows, weekRange } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useMemo, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useCalendarRange } from '../../archive';
 import { eventGroups, occurrenceColors, type UpcomingRow, useCanCreateEvent, useNowIso } from '../../data';
@@ -12,7 +12,7 @@ import { dayParts, daysBetween } from '../dates';
 import { type PreviewRow, usePreviews } from '../event-preview';
 import { FAMILY, FS } from '../fonts';
 import { Plus } from '../icons';
-import { IconButton, Text } from '../kit';
+import { IconButton, Text, useTextScale } from '../kit';
 import { CARD_RADIUS, RADIUS, useTheme } from '../theme';
 import { dayStartIso, Legend, MiniMonth, StepNav, useSlide, useWeekKeys, type WeekBounds, weekMonday, WeekPanel } from '../week-nav';
 import { ArchiveNote, MyStatus, type OccurrenceFilter, pressed } from './parts';
@@ -28,7 +28,7 @@ export function useWeekSub(monday: string, offset: number): string {
 /**
  * Zwei Wochen untereinander über die ganze Breite: die gewählte und die danach. Der Zeitraum steht im Seitentitel, er klappt
  * Monatsblatt und Gruppenfarben auf (`WeekPanel`). ← → und T, Wischen mit zwei Fingern; geblättert wird wochenweise, die
- * Spalten gleiten in die Richtung. Karten tragen die Farbe der Gruppe und die eigene Antwort in Worten.
+ * Spalten gleiten in die Richtung. In schmalen Fenstern steht jede Woche in zwei Reihen (`weekInTwoRows`). Karten tragen die Farbe der Gruppe und die eigene Antwort in Worten.
  */
 export function WeekView({
   todayKey,
@@ -61,6 +61,7 @@ export function WeekView({
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const now = useNowIso(60_000);
+  const twoRows = weekInTwoRows(useWindowDimensions().width, useTextScale());
   const monday = weekMonday(todayKey, offset);
   const blocks = useMemo(() => weekBlocks(monday, 2), [monday]);
   const from = useMemo(() => dayStartIso(monday), [monday]);
@@ -120,19 +121,23 @@ export function WeekView({
                   {weekRange(days[0], fmtLocale)}
                 </Text>
               ) : null}
-              <View style={styles.week}>
-                {days.map((key) => (
-                  <DayColumn
-                    key={key}
-                    day={key}
-                    todayKey={todayKey}
-                    now={now}
-                    items={data.filter((o) => localDate(o.start_at) === key)}
-                    previews={others.filter((o) => localDate(o.start_at) === key)}
-                    focused={key === focus}
-                  />
-                ))}
-              </View>
+              {(twoRows ? [days.slice(0, 4), days.slice(4)] : [days]).map((row) => (
+                <View key={row[0]} style={styles.week}>
+                  {row.map((key) => (
+                    <DayColumn
+                      key={key}
+                      day={key}
+                      todayKey={todayKey}
+                      now={now}
+                      items={data.filter((o) => localDate(o.start_at) === key)}
+                      previews={others.filter((o) => localDate(o.start_at) === key)}
+                      focused={key === focus}
+                    />
+                  ))}
+                  {/* Hält die Spalten der zweiten Reihe so breit wie die der ersten */}
+                  {twoRows && row.length < 4 ? <View style={{ flex: 1 }} /> : null}
+                </View>
+              ))}
             </View>
           ))}
         </Animated.View>
@@ -223,7 +228,7 @@ function PreviewTile({ p }: { p: PreviewRow }) {
 }
 
 const styles = StyleSheet.create({
-  week: { flexDirection: 'row', gap: 10 },
+  week: { flexDirection: 'row', gap: WEEK_GAP },
   // Über dem, was auf der Seite folgt: das Monatsblatt liegt darüber
   weekWrap: { flexDirection: 'row', gap: 16, alignItems: 'flex-start', zIndex: 1 },
   weekSide: { width: 212, gap: 18, paddingTop: 4 },

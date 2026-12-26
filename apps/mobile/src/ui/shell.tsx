@@ -108,13 +108,12 @@ export function Shell({ children }: { children: ReactNode }) {
     return (
       // Tablet und großes Handy quer: Statusleiste auf einem Streifen in der Farbe der Seitenleiste, seitlich Platz für die Aussparung
       <View style={[styles.fill, { flexDirection: 'row', backgroundColor: navBg(t), paddingTop: insets.top, paddingLeft: insets.left }]}>
-        {/* Scrollt, wenn das Fenster niedriger ist als die Einträge (Handy quer) */}
-        <ScrollView style={styles.sidebar} contentContainerStyle={[styles.sidebarInner, { paddingBottom: Math.max(insets.bottom, 16) }]} alwaysBounceVertical={false}>
+        <View style={[styles.sidebar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.sideBrand}>
             <Brand t={t} size={44} />
           </View>
-          {/* In niedrigen Fenstern scrollt die Mitte; Verein, Abgleich und „Abmelden“ bleiben erreichbar */}
-          <ScrollView testID="nav-scroll" style={{ flex: 1 }} contentContainerStyle={{ gap: 8 }}>
+          {/* In niedrigen Fenstern (auch Handy quer) scrollt nur die Mitte; Verein, Abgleich und „Abmelden“ bleiben erreichbar */}
+          <ScrollView testID="nav-scroll" style={{ flex: 1 }} contentContainerStyle={{ gap: 8 }} alwaysBounceVertical={false}>
             <View accessibilityRole="menu" style={{ gap: 2, paddingHorizontal: 12 }}>
               {main.map(side)}
               {modules.integrations ? <SidebarApps /> : null}
@@ -135,7 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <Text style={{ color: t.mutedOnNavy, fontSize: FS.md, fontWeight: '700' }}>{tr('nav.logout')}</Text>
             </Pressable>
           </View>
-        </ScrollView>
+        </View>
         <KeyboardRoom style={{ backgroundColor: t.bg, paddingRight: insets.right, paddingBottom: insets.bottom }}>
           <UpdateBanner />
           <ReloadBanner />
@@ -576,8 +575,7 @@ function ResultToasts() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sidebar: { flexGrow: 0, flexShrink: 0, width: 276 },
-  sidebarInner: { flexGrow: 1, gap: 8 },
+  sidebar: { flexShrink: 0, width: 276, gap: 8 },
   sideBrand: { padding: 20, paddingBottom: 12 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   sideItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 44, borderRadius: INPUT_RADIUS },

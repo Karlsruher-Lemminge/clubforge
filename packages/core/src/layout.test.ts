@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerSticks, contentWidth, formColumns, listPaneWidth, mainWidth, splitAvailable, textScaleFromRootPx, weekSide, widthClass } from './layout';
+import { answerSticks, contentWidth, formColumns, listPaneWidth, mainWidth, splitAvailable, textScaleFromRootPx, weekInTwoRows, weekSide, widthClass } from './layout';
 
 describe('Breitenstufen', () => {
   it('Handy, Tablet und Desktop nach der Fensterbreite', () => {
@@ -34,6 +34,12 @@ describe('Breitenstufen', () => {
     expect(formColumns(768)).toBe(true);
     expect(formColumns(900)).toBe(false);
     expect(formColumns(1180)).toBe(true);
+  });
+
+  it('Woche in zwei Reihen, wenn sieben Spalten zu schmal würden', () => {
+    expect([700, 760, 900, 1024].map((w) => weekInTwoRows(w, 1))).toEqual([true, true, true, true]);
+    expect([768, 899, 1040, 1280].map((w) => weekInTwoRows(w, 1))).toEqual([false, false, false, false]);
+    expect(weekInTwoRows(1280, 2)).toBe(true);
   });
 
   it('Monatsblatt neben der Woche nur mit viel Platz', () => {

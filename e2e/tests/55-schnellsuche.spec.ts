@@ -278,5 +278,12 @@ test('Niedriges Fenster: Die Seitenleiste scrollt, „Abmelden“ bleibt sichtba
   const nav = page.getByTestId('nav-scroll');
   expect(await nav.evaluate((e) => e.scrollHeight > e.clientHeight && getComputedStyle(e).overflowY)).toBe('auto');
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+  // Die Woche steht hier in zwei Reihen, sonst ragte „Antworten“ aus den Karten
+  await page.getByTestId('nav-kalender').click();
+  await page.getByTestId('mode-week').click();
+  await expect(page.locator('[data-testid^="week-item-"]').first()).toBeVisible();
+  const cols = page.locator('[data-testid^="week-col-"]');
+  expect((await cols.nth(4).boundingBox())!.y).toBeGreaterThan((await cols.nth(3).boundingBox())!.y);
+  expect(await page.locator('[data-testid^="week-item-"]').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).length)).toBe(0);
   await ctx.close();
 });
