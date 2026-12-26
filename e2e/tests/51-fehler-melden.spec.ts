@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import fs from 'node:fs';
 
-import { authFile, fixtureId, gotoCalendar, openApp, openOccurrence, ownerSql, PERSONAS, swapSession, synced } from './helpers';
+import { authFile, fixtureId, gotoCalendar, holdToken, openApp, openOccurrence, ownerSql, PERSONAS, swapSession, synced } from './helpers';
 
 test.describe.configure({ timeout: 180_000 });
 test.use({ actionTimeout: 30_000 });
@@ -166,9 +166,13 @@ for (const senden of [true, false])
       await page.goto('/profil/fehler-melden');
       await expectFrom(page, 'Mia');
       await page.getByTestId('report-note').fill(NOTE);
+      // Sonst lädt der Tab manchmal schon vor dem Klick neu, und der Klick schickt Toms leeren Bericht ab
+      const release = senden ? await holdToken(page) : null;
       await swapSession(ctx, 'tom');
-      if (senden) await page.getByTestId('report-send').click();
-      else await page.unroute(COMMANDS);
+      if (release) {
+        await page.getByTestId('report-send').click();
+        release();
+      } else await page.unroute(COMMANDS);
       await expectFrom(page, 'Tom');
       await expect(page.getByTestId('report-note')).toHaveValue('');
       await expect(page.getByTestId('report-restarted')).toBeVisible();
