@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 330.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 340.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -75,7 +75,7 @@ Tabellen aus dem Manifest gibt es ab clubforge 0.8.7: [Rezept ohne Programmieren
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
 - **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
   [öffentlichen Formularen](referenz/oeffentlich.md).
-- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat, Statistik.
+- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat.
 - **Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:
@@ -85,8 +85,6 @@ Rechte ohne Funktion:
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
 | `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
-| `stats:read` | Zusammengefasste Statistik lesen |
-| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |
@@ -100,8 +98,6 @@ Methoden der Brücke, die mit `unavailable` antworten:
 
 | Methode | Recht |
 | --- | --- |
-| `stats.series` | `stats:read` |
-| `stats.commitments` | `stats:pseudonymous` |
 | `act.run` | `act:<command>` |
 
 Webhooks, die nie kommen:
@@ -606,7 +602,8 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 | Feste Karte an `group.section` oder `profile.section` | nur `home.card` und `event.section` werden angezeigt |
 | `records.put` mit `owner: { type: 'member', id: null }` beim Anlegen | `owner: { type: 'member' }` |
 | `rejected` mit `record_id_taken` als Fehler zeigen | Der Datensatz ist angelegt |
-| `act.run` oder `stats.series` benutzen | antworten mit `unavailable` |
+| `act.run` benutzen | antworten mit `unavailable` |
+| `null` in `stats.series` als 0 zeigen | „zu wenige Personen“ |
 | `/api/v1/…` mit `fetch` aus der Seite aufrufen | nur über die Brücke |
 | Namen aus der Brücke erwarten | Name nur über `members.search` oder im Token mit `identity:name` |
 
@@ -3399,6 +3396,8 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
 | [`notify.send`](#notifysend) | – | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
+| [`stats.series`](#statsseries) | `stats:read` | nein | nein |
+| [`stats.commitments`](#statscommitments) | `stats:pseudonymous` | nein | nein |
 | [`ui.toast`](#uitoast) | – | ja | nein |
 | [`ui.resize`](#uiresize) | – | ja | nein |
 | [`ui.navigate`](#uinavigate) | – | ja | nein |
@@ -3408,8 +3407,6 @@ Diese kennt das SDK schon, der Host antwortet aber mit `unavailable` (noch nicht
 
 | Methode | Recht |
 | --- | --- |
-| `stats.series` | `stats:read` |
-| `stats.commitments` | `stats:pseudonymous` |
 | `act.run` | `act:<command>` |
 
 ## `context.get`
@@ -3906,6 +3903,120 @@ Besondere Fehler: `missing_scope`.
 ```js
 const { groups } = await bridge.call('groups.list', {});
 console.log(groups.map((g) => g.name));
+```
+
+## `stats.series`
+
+Zählt Zu- und Absagen je Terminserie und Zeitraum, ab clubforge 0.8.7. Nur für Rollen aus [`stats.visible_to`](referenz/manifest.md#stats).
+
+Recht: `stats:read`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `period` | ja | `month` \| `quarter` \| `year` | Länge der Zeiträume |
+| `from` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Erster Zeitraum: `2026-10`, `2026-Q4` oder `2026`, passend zu `period` |
+| `to` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Letzter Zeitraum, eingeschlossen; muss vorbei sein |
+| `rudel_id` | nein | UUID | Nur Serien dieser nicht privaten Gruppe |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `members` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Heutige Zahl der Mitglieder im Verein oder in `rudel_id` |
+| `attendance` | ja | `true` \| `false` | Der Verein hakt Anwesenheit ab (Modul „Anwesenheit“) |
+| `rows` | ja | Liste, höchstens 5.000 | Eine Zeile je Serie und Zeitraum |
+| `rows[].event_id` | ja | UUID | Termin oder Serie, zu der er gehört |
+| `rows[].title` | ja | Text, höchstens 200 Zeichen | Titel |
+| `rows[].rudel_ids` | ja | Liste aus UUID, höchstens 100 | Nicht private Gruppen des Termins |
+| `rows[].period` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Zeitraum, in der Form von `from` |
+| `rows[].occurrences` | ja | Ganzzahl, höchstens 1.000.000 | Termine, die stattfanden |
+| `rows[].cancelled` | ja | Ganzzahl, höchstens 1.000.000 | Abgesagte Termine |
+| `rows[].going` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen |
+| `rows[].people` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Verschiedene Personen mit Zusage, auf Fünfer abgerundet |
+| `rows[].declined_late` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen, die in den letzten 24 Stunden vor Beginn zurückgenommen wurden |
+| `rows[].attended` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Als anwesend abgehakt |
+| `rows[].occupancy` | ja | Ganzzahl, höchstens 100 oder `null` | Zusagen je Platz in Prozent, nur über Termine mit Platzgrenze, ohne Gäste |
+| `rows[].decline_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Absagen an allen Zu- und Absagen, in Prozent |
+| `rows[].attendance_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Anwesende an allen abgehakten, in Prozent |
+| `rows[].lead_going` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Zusage und Beginn |
+| `rows[].lead_declined` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Absage und Beginn |
+| `totals` | ja | Liste, höchstens 500 | Alle Serien eines Zeitraums zusammen |
+| `totals[].period` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Zeitraum, in der Form von `from` |
+| `totals[].occurrences` | ja | Ganzzahl, höchstens 1.000.000 | Termine, die stattfanden |
+| `totals[].cancelled` | ja | Ganzzahl, höchstens 1.000.000 | Abgesagte Termine |
+| `totals[].going` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen |
+| `totals[].people` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Verschiedene Personen mit Zusage, auf Fünfer abgerundet |
+| `totals[].declined_late` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen, die in den letzten 24 Stunden vor Beginn zurückgenommen wurden |
+| `totals[].attended` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Als anwesend abgehakt |
+| `totals[].occupancy` | ja | Ganzzahl, höchstens 100 oder `null` | Zusagen je Platz in Prozent, nur über Termine mit Platzgrenze, ohne Gäste |
+| `totals[].decline_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Absagen an allen Zu- und Absagen, in Prozent |
+| `totals[].attendance_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Anwesende an allen abgehakten, in Prozent |
+| `totals[].lead_going` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Zusage und Beginn |
+| `totals[].lead_declined` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Absage und Beginn |
+| `totals[].omitted` | ja | Ganzzahl, höchstens 1.000.000 | Termine, deren Zahlen wegen der Fünf-Personen-Grenze fehlen |
+
+Aus den Zahlen lässt sich niemand ablesen, auch nicht durch Vergleichen zweier Abfragen:
+
+- **Nur abgeschlossene Zeiträume** in der Zeitzone des Vereins, höchstens 36 Monate je Aufruf. Der laufende Monat fehlt; sag das auf deiner Seite.
+- **`null` heißt „zu wenige Personen“, nicht 0.** Ein Wert erscheint, wenn in einem Monat mindestens fünf verschiedene Personen einer Serie dahinter
+  stehen. Quartale, Jahre und `totals` enthalten nur die Monate, die auch einzeln zu sehen sind, und können deshalb zu klein sein.
+- **Gerundet:** `people` auf Fünfer nach unten, Quoten auf Zehner. `people` lässt sich nicht addieren, nimm dafür `totals`.
+- Quoten fehlen auch, wenn auf der Gegenseite weniger als fünf Personen stehen, etwa bei drei Absagen.
+- Termine, die nur an private Gruppen gehen, kommen nirgends vor. Zusagen gibt es 24 Monate lang, den Verlauf (`lead_…`, `declined_late`)
+  13 Monate; davor bleiben die Zahlen `null`.
+
+Besondere Fehler: `missing_scope`; `forbidden` ohne passende Rolle; `rejected` mit
+`period_open`, solange der Zeitraum läuft; `rejected` mit `invalid_query` bei einem zu langen oder falsch geschriebenen.
+
+```js
+const { rows, attendance } = await bridge.call('stats.series', { period: 'month', from: '2026-09', to: '2026-10' });
+for (const r of rows) console.log(r.title, r.period, r.going ?? 'zu wenige Personen');
+```
+
+## `stats.commitments`
+
+Liest den Verlauf der einzelnen Zu- und Absagen ohne Namen, ab clubforge 0.8.7. Nur für Rollen aus [`stats.visible_to`](referenz/manifest.md#stats).
+
+Recht: `stats:pseudonymous`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `from` | ja | Zeitpunkt mit Zeitzone | Beginn der Termine, eingeschlossen |
+| `to` | ja | Zeitpunkt mit Zeitzone | Beginn der Termine, ausgeschlossen; höchstens 400 Tage nach `from` |
+| `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `rows` | ja | Liste, höchstens 5.000 | Älteste Antwort zuerst |
+| `rows[].person` | ja | UUID | Kennung nur für die Statistik, nie die aus dem Token |
+| `rows[].occurrence_id` | ja | UUID | Einzeltermin |
+| `rows[].event_id` | ja | UUID | Termin oder Serie, zu der er gehört |
+| `rows[].status` | ja | `going` \| `maybe` \| `declined` \| `waitlist` \| `removed` | Neuer Stand; `removed`: Antwort entfernt, etwa beim Austritt |
+| `rows[].previous` | ja | Text, höchstens 20 Zeichen oder `null` | Stand davor; `null` bei der ersten Antwort |
+| `rows[].at` | ja | Zeitpunkt mit Zeitzone | Zeitpunkt der Antwort |
+| `rows[].name` | nein | Text, höchstens 200 Zeichen | Vorgesehen; fehlt heute immer |
+| `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
+| `restricted` | ja | Ganzzahl, höchstens 1.000.000 | Termine im Zeitraum, die fehlen, weil nur Verantwortliche ihre Teilnehmerliste sehen |
+
+Die Kennung in `person` bleibt bei jedem Aufruf gleich, gilt aber nur hier: Mit `identity.token` oder einem Datensatz lässt sie sich nicht verbinden.
+Darum gibt es dieses Recht nie zusammen mit `commitments:read`. Wer den Verein kennt, erkennt an Uhrzeit und Termin trotzdem manche Person;
+nimm `stats.series`, wenn Zahlen reichen. Anonymisierte Personen fehlen, der Verlauf reicht 13 Monate zurück.
+
+Besondere Fehler: `missing_scope`; `forbidden` ohne passende Rolle.
+
+```js
+let cursor;
+do {
+  const page = await bridge.call('stats.commitments', { from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', ...(cursor ? { cursor } : {}) });
+  console.log(page.rows.length, 'Antworten,', page.restricted, 'Termine ohne Verlauf');
+  cursor = page.next_cursor;
+} while (cursor);
 ```
 
 ## `notify.send`
@@ -4413,6 +4524,7 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `open_to_everyone` | 403 | `rejected` mit `details.problem` | „Dieses Plugin ist für alle freigegeben. Termine des ganzen Vereins zeigt es nur, wenn die Freigabe auf eine Auswahl beschränkt ist“ |
 | `plugin_forbidden` | 403 | `forbidden` | „Dieses Plugin ist für dich nicht freigegeben“ |
 | `rules_not_accepted` | 403 | `rejected` mit `details.problem` | „Bitte bestätige zuerst die Verhaltensregeln“ |
+| `stats_forbidden` | 403 | `forbidden` | „Diese Statistik sehen nur bestimmte Rollen des Plugins“ |
 | `collection_not_found` | 404 | `not_found` | „Diese Sammlung gibt es im Plugin nicht“ |
 | `not_found` | 404 | `not_found` | „Datensatz nicht gefunden“, „Datei nicht gefunden“ |
 | `notice_not_found` | 404 | `not_found` | „Diese Vorlage gibt es im Plugin nicht“ |
@@ -4433,10 +4545,11 @@ Lehnt der Server ab, übersetzt die App dessen Code. Nur bei `rejected` erfährt
 | `invalid_cursor` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gilt hier nicht“ |
 | `invalid_file` | 422 | `rejected` mit `details.problem` | „Die Datei ist leer“, „Das Bild lässt sich nicht lesen“ |
 | `invalid_owner` | 422 | `rejected` mit `details.problem` | „Dieser Besitzer ist unbekannt oder hier nicht erlaubt“ |
-| `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“ |
+| `invalid_query` | 422 | `rejected` mit `details.problem` | „Diese Fortsetzung gibt es nicht“, „from und to brauchen eine Zeitzone“, „Zeitraum zwischen 0 und 400 Tagen“, „Mindestens zwei Zeichen“, „from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026“, „Der Zeitraum darf höchstens 36 Monate lang sein“, „Diese Gruppe gibt es nicht“, „Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen“ |
 | `invalid_record` | 422 | `rejected` mit `details.problem` | „Der Datensatz passt nicht zur Sammlung“ |
 | `invalid_target` | 422 | `rejected` mit `details.problem` | „Ein Ziel braucht eine Vorlage mit page“ |
 | `no_files` | 422 | `rejected` mit `details.problem` | „Diese Sammlung nimmt keine Dateien an“ |
+| `period_open` | 422 | `rejected` mit `details.problem` | „Statistik gibt es nur für abgeschlossene Zeiträume“ |
 | `quota_exceeded` | 422 | `quota_exceeded` | [Grenze](referenz/grenzwerte.md) des Plugins, der Person, des Besitzers oder der Seiten ohne Zustimmung |
 | `unknown_file` | 422 | `rejected` mit `details.problem` | „Eine Datei gibt es nicht mehr, oder jemand anders hat sie hochgeladen“ |
 | `unknown_person` | 422 | `rejected` mit `details.problem` | „Eine genannte Person gibt es nicht“ |
@@ -4655,6 +4768,8 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Benachrichtigungen an eine Rolle | 6 je Stunde und Rolle |
 | Zeitraum bei `GET /events` | 400 Tage |
 | Termine je Seite in der Brücke | 500 |
+| Zeitraum bei `stats.series` | 36 Monate |
+| Antworten je Seite bei `stats.commitments` | 2.000 |
 | Knopfdrücke je Person und Karte | 10 je Minute |
 
 ### Benachrichtigungen von einer Seite
@@ -4745,7 +4860,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
 | `public_forms` | nein | Liste aus [PublicForm](referenz/manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](referenz/oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](referenz/manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](referenz/bruecke.md#notifysend) auslösen darf |
-| `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
+| `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](referenz/manifest.md#service) | Eigener Dienst: [Dienst](referenz/dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](referenz/webhooks.md) |
@@ -4980,7 +5095,8 @@ Eine Vorlage für [`notify.send`](referenz/bruecke.md#notifysend).
 
 ## Stats
 
-Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
+Wer [`stats.series`](referenz/bruecke.md#statsseries) und [`stats.commitments`](referenz/bruecke.md#statscommitments) aufrufen darf. Die Zahlen gehören keiner Person,
+deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-Admins sehen sie nur mit einer davon, etwa `club_admin`.
 
 | Feld | Pflicht | Wert | Bedeutung |
 | --- | --- | --- | --- |
@@ -5151,6 +5267,8 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `events:write:club` | Eigene Termine für den ganzen Verein | Auch Termine an alle Mitglieder statt nur an freigegebene Gruppen. | `events:write`, Dienst |
 | `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
 | `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
+| `stats:read` | Zusammengefasste Statistik lesen | Zählungen je Terminserie und Zeitraum; Werte aus weniger als fünf Personen fehlen. Keine Namen. | – |
+| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen | Zeitpunkt und Art jeder Zu- und Absage mit einer eigenen Kennung nur für die Statistik statt des Namens. Ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | – |
 
 „Dienst“ heißt: Das Recht nützt nur mit `service`. Rechte ohne diesen Vermerk gelten für Seite und Dienst gemeinsam.
 
@@ -5192,8 +5310,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
 | `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
-| `stats:read` | Zusammengefasste Statistik lesen |
-| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |
@@ -6344,7 +6460,9 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `quota_exceeded` | Plugin, Person oder Besitzer hat zu viele Einträge | Altes löschen; ein Eintrag statt vieler kleiner |
 | `rate_limited`, `busy` | zu viele Aufrufe; schon ein Dialog offen | langsamer; Aufrufe nacheinander |
 | `invalid_params` | Parameter falsch, etwa Zeit ohne Zeitzone | `toISOString()`; Typen in [`clubforge-plugin.d.ts`](sdk/clubforge-plugin.d.ts) |
-| `unavailable` | Methode ist noch nicht eingebaut (`act.run`, `stats.*`) | weglassen |
+| `unavailable` | Methode ist noch nicht eingebaut (`act.run`) | weglassen |
+| `rejected` mit `period_open` | `stats.series` mit einem Zeitraum, der noch läuft | nur [abgeschlossene Zeiträume](referenz/bruecke.md#statsseries) abfragen |
+| Statistik meldet `forbidden` | die Person hat keine Rolle aus `stats.visible_to`; auch Vereins-Admins brauchen eine, oder `club_admin` steht in der Liste | Rolle zuordnen |
 | `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | beim Anlegen mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) wiederholen; sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
 | `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
 | Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |

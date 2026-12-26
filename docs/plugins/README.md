@@ -65,7 +65,7 @@ Tabellen aus dem Manifest gibt es ab clubforge 0.8.7: [Rezept ohne Programmieren
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
 - **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
   [öffentlichen Formularen](referenz/oeffentlich.md).
-- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat, Statistik.
+- **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat.
 - **Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:
@@ -76,8 +76,6 @@ Rechte ohne Funktion:
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
 | `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
-| `stats:read` | Zusammengefasste Statistik lesen |
-| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |
@@ -93,8 +91,6 @@ Methoden der Brücke, die mit `unavailable` antworten:
 <!-- erzeugt: methoden-ohne-funktion -->
 | Methode | Recht |
 | --- | --- |
-| `stats.series` | `stats:read` |
-| `stats.commitments` | `stats:pseudonymous` |
 | `act.run` | `act:<command>` |
 <!-- Ende erzeugt -->
 

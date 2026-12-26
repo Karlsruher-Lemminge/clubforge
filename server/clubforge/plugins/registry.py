@@ -121,23 +121,14 @@ def by_account(conn: Connection, account_id: UUID) -> Plugin | None:
     return next(iter(_select(conn, account_id=account_id)), None)
 
 
-def _id(conn: Connection, plugin: UUID, member: UUID, stats: bool) -> UUID:
-    v = conn.execute(text("SELECT cf_plugin_subject(:p, :m, :s)"), {"p": plugin, "m": member, "s": stats}).scalar()
+def subject(conn: Connection, plugin: UUID, member: UUID) -> UUID:
+    """Kennung der Person für dieses Plugin; angelegt beim ersten Mal. Nicht für Plugins ohne Identität und nicht neu
+    für Anonymisierte (`409 no_subject`). Die Statistik hat eine eigene (`stats.person_id`)."""
+    v = conn.execute(text("SELECT cf_plugin_subject(:p, :m, false)"), {"p": plugin, "m": member}).scalar()
     if v is None:
         # ohne IDs im Text: Der Fehler kann beim Plugin ankommen
         raise Problem(409, "no_subject", "Für diese Person gibt es bei diesem Plugin keine Kennung")
     return v
-
-
-def subject(conn: Connection, plugin: UUID, member: UUID) -> UUID:
-    """Kennung der Person für dieses Plugin; legt beide Kennungen beim ersten Mal an. Nicht für Plugins ohne Identität
-    und nicht neu für Anonymisierte (`409 no_subject`)."""
-    return _id(conn, plugin, member, False)
-
-
-def stats_subject(conn: Connection, plugin: UUID, member: UUID) -> UUID:
-    """Kennung nur für die Statistik. Nie in derselben Antwort wie `subject`."""
-    return _id(conn, plugin, member, True)
 
 
 def member_of(conn: Connection, plugin: UUID, subject: UUID) -> UUID | None:

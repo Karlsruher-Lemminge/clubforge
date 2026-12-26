@@ -7,12 +7,13 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import jwt
 import pytest
-from conftest import PERSONAS, token_for
 from sqlalchemy import text
 
 from clubforge import meet
 from clubforge.db import tx
 from clubforge.errors import Problem
+
+from .conftest import PERSONAS, token_for
 
 ADA, TOM, MIA = PERSONAS["ada"], PERSONAS["tom"], PERSONAS["mia"]
 LINK = "https://meet.google.com/abc-defg-hij"

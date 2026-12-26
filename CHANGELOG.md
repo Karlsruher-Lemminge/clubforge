@@ -27,6 +27,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   stehen, erkennt die App von selbst ([wer den Link sieht](docs/betrieb/datenschutz.md#videotreffen)).
 - **Google Meet erstellen:** Verbindet der Verein ein Konto seines Google Workspace, legt ein Knopf im Formular das Treffen an
   (Verwaltung › Videotreffen, [docs/betrieb](docs/betrieb/videotreffen.md)).
+- **Statistik in Plugins:** Ein Plugin wertet mit Recht des Admins Zu- und Absagen je Terminserie, Monat, Quartal oder Jahr aus, nur für
+  ausgewählte Rollen. Werte aus weniger als fünf Personen fehlen ([docs/plugins](docs/plugins/referenz/bruecke.md#statsseries)).
 
 ## [0.8.5] - 2026-12-26
 

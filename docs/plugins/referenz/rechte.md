@@ -32,6 +32,8 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 | `events:write:club` | Eigene Termine für den ganzen Verein | Auch Termine an alle Mitglieder statt nur an freigegebene Gruppen. | `events:write`, Dienst |
 | `identity:name` | Den Namen der Person erfahren | Der Anzeigename der Person, die das Plugin öffnet. | `identity: required` |
 | `identity:roles` | Rollen und Gruppen der Person erfahren | Rollen, die der Admin im Plugin zugeordnet hat, und die nicht privaten Gruppen der Person. | `identity: required` |
+| `stats:read` | Zusammengefasste Statistik lesen | Zählungen je Terminserie und Zeitraum; Werte aus weniger als fünf Personen fehlen. Keine Namen. | – |
+| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen | Zeitpunkt und Art jeder Zu- und Absage mit einer eigenen Kennung nur für die Statistik statt des Namens. Ohne Termine, deren Teilnehmerliste nur Verantwortliche sehen. | – |
 <!-- Ende erzeugt -->
 
 „Dienst“ heißt: Das Recht nützt nur mit `service`. Rechte ohne diesen Vermerk gelten für Seite und Dienst gemeinsam.
@@ -75,8 +77,6 @@ Der Prüfer nimmt diese Rechte an, aber nichts reagiert darauf. Verlange sie nic
 | `news:write` | Eigene Neuigkeiten veröffentlichen |
 | `chat:write` | In Kanälen schreiben |
 | `chat:mentions` | Nachrichten lesen, die das Plugin ansprechen |
-| `stats:read` | Zusammengefasste Statistik lesen |
-| `stats:pseudonymous` | Einzelne Zu- und Absagen ohne Namen lesen |
 | `act:commitment.set` | Im Namen der Person zu- oder absagen |
 | `act:event.create` | Im Namen der Person Termine anlegen |
 | `act:event.update` | Im Namen der Person Termine ändern |

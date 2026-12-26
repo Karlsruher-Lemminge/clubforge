@@ -311,6 +311,20 @@ describe('Ein Plugin kann an den Adressen der Datensätze nichts ändern', () =>
   });
 });
 
+describe('Statistik', () => {
+  it('reicht Zeitraum, Gruppe und Fortsetzung weiter', async () => {
+    const { h, ui, calls } = setup();
+    const rudel_id = '0192f0c1-0000-7000-8000-000000000005';
+    await code(h['stats.series']!({ period: 'quarter', from: '2026-Q1', to: '2026-Q2', rudel_id }, ui));
+    await code(h['stats.commitments']!({ from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z', cursor: 'abc' }, ui));
+    const [a, b] = calls.slice(-2).map((c) => new URL(c.split(' ')[1]!, 'https://example.org'));
+    expect(a!.pathname).toMatch(/\/stats\/series$/);
+    expect(Object.fromEntries(a!.searchParams)).toEqual({ period: 'quarter', from: '2026-Q1', to: '2026-Q2', rudel_id });
+    expect(b!.pathname).toMatch(/\/stats\/commitments$/);
+    expect(b!.searchParams.get('cursor')).toBe('abc');
+  });
+});
+
 describe('Oberfläche', () => {
   it('ein abgelehnter Link nach außen ist ein Abbruch', async () => {
     const { h, ui, host } = setup();
@@ -328,6 +342,8 @@ describe('Fehler der API', () => {
     [401, 'session_revoked', 'forbidden'],
     [403, 'missing_scope', 'missing_scope'],
     [403, 'irgendwas', 'forbidden'],
+    [403, 'stats_forbidden', 'forbidden'],
+    [422, 'period_open', 'rejected'],
     [403, 'consent_required', 'consent_required'],
     [404, 'plugin_not_found', 'unavailable'],
     [404, 'not_found', 'not_found'],

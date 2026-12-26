@@ -115,7 +115,7 @@ export const ERROR_CODES: ReadonlySet<string> = new Set([
   'identity_required', 'invalid_cursor', 'field_invalid', 'invalid_form', 'invalid_group', 'form_restricted', 'submission_not_found', 'invalid_import', 'invalid_restriction', 'invalid_role', 'invalid_scope', 'invalid_setting', 'limit_reached', 'namespace_taken',
   'no_files', 'no_previous', 'no_service', 'no_update_url', 'update_mismatch', 'update_unreachable', 'no_subject', 'not_approved', 'nothing_to_approve', 'online_only', 'own_host', 'package_required',
   'page_not_found', 'plugin_account', 'plugin_disabled', 'plugin_forbidden', 'plugin_not_found', 'public_restricted', 'quota_exceeded', 'record_id_taken', 'record_key_used', 'restriction_choice',
-  'restriction_required', 'scope_conflict', 'scope_required', 'service_url_choice', 'service_url_required', 'setting_required', 'stale',
+  'restriction_required', 'scope_conflict', 'scope_required', 'service_url_choice', 'service_url_required', 'setting_required', 'stale', 'stats_forbidden', 'period_open',
   'sync_fixed', 'unknown_file', 'unknown_person', 'use_records', 'version_changed', 'version_conflict', 'version_exists',
 ]);
 

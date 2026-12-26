@@ -47,7 +47,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
 | `public_forms` | nein | Liste aus [PublicForm](manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](bruecke.md#notifysend) auslösen darf |
-| `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
+| `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
 | `service` | nein | [Service](manifest.md#service) | Eigener Dienst: [Dienst](dienst.md) |
 | `webhooks` | nein | Liste aus Text, höchstens 60 Zeichen, höchstens 40 | Ereignisse, die der Dienst bekommt: [Webhooks](webhooks.md) |
@@ -315,7 +315,8 @@ Eine Vorlage für [`notify.send`](bruecke.md#notifysend).
 
 ## Stats
 
-Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
+Wer [`stats.series`](bruecke.md#statsseries) und [`stats.commitments`](bruecke.md#statscommitments) aufrufen darf. Die Zahlen gehören keiner Person,
+deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-Admins sehen sie nur mit einer davon, etwa `club_admin`.
 
 <!-- erzeugt: manifest Stats -->
 | Feld | Pflicht | Wert | Bedeutung |

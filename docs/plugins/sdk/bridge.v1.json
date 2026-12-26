@@ -1375,7 +1375,9 @@
     },
     {
       "name": "stats.series",
-      "identities": [],
+      "identities": [
+        "required"
+      ],
       "scope": "stats:read",
       "interactive": false,
       "params": {
@@ -1653,7 +1655,9 @@
     },
     {
       "name": "stats.commitments",
-      "identities": [],
+      "identities": [
+        "required"
+      ],
       "scope": "stats:pseudonymous",
       "interactive": false,
       "params": {
@@ -2012,6 +2016,11 @@
       "code": "rejected"
     },
     {
+      "status": 403,
+      "problem": "stats_forbidden",
+      "code": "forbidden"
+    },
+    {
       "status": 404,
       "problem": "collection_not_found",
       "code": "not_found"
@@ -2129,6 +2138,11 @@
     {
       "status": 422,
       "problem": "no_files",
+      "code": "rejected"
+    },
+    {
+      "status": 422,
+      "problem": "period_open",
       "code": "rejected"
     },
     {

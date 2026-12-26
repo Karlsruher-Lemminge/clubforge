@@ -643,5 +643,11 @@
   "Google antwortet gerade nicht. Bitte noch einmal versuchen oder einen Link einfügen.": "Google is not responding right now. Please try again or paste a link.",
   "Die Verbindung zu Google gilt nicht mehr. Ein Vereins-Admin kann sie erneuern; bis dahin kannst du einen Link einfügen.": "The connection to Google is no longer valid. A club admin can renew it; until then you can paste a link.",
   "Google hat das Treffen abgelehnt. Den Grund sehen Vereins-Admins unter „Videotreffen“; bis dahin kannst du einen Link einfügen.": "Google rejected the meeting. Club admins see the reason under “Video meetings”; until then you can paste a link.",
-  "Das ist kein gültiger Link für ein Videotreffen (https://…)": "This is not a valid link to a video meeting (https://…)"
+  "Das ist kein gültiger Link für ein Videotreffen (https://…)": "This is not a valid link to a video meeting (https://…)",
+  "from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026": "from and to must match the period: 2026-10, 2026-Q4 or 2026",
+  "Der Zeitraum darf höchstens 36 Monate lang sein": "The period may be at most 36 months long",
+  "Statistik gibt es nur für abgeschlossene Zeiträume": "Statistics are only available for completed periods",
+  "Diese Statistik sehen nur bestimmte Rollen des Plugins": "Only certain roles of the plugin can see these statistics",
+  "Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen": "Too many series for one call, please shorten the period",
+  "Diese Gruppe gibt es nicht": "This group does not exist"
 }

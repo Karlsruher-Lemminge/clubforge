@@ -219,6 +219,17 @@ erfährt clubforge nicht.
 Mit [verbundenem Google-Konto](videotreffen.md) legt der Server Treffen bei Google an. Dabei geht nichts über den Termin oder die Person an
 Google. Wer wann eines angelegt hat, merkt sich der Server zwei Tage lang, für das Tageslimit.
 
+## Statistik in Plugins
+
+Nur mit den Rechten `stats:…`, die ein Vereins-Admin dem Plugin erteilt, und nur für Personen mit einer der Rollen, die das Plugin dafür nennt.
+
+- **Zusammengefasst** (`stats:read`): Zahlen je Terminserie und abgeschlossenem Monat. Werte aus weniger als fünf Personen fehlen, auch in Quartalen, Jahren
+  und Summen. Keine Namen.
+- **Einzelne Antworten ohne Namen** (`stats:pseudonymous`): Termin, Uhrzeit und eine Kennung statt des Namens. Das sind weiter personenbezogene Daten, denn wer
+  den Verein kennt, erkennt manche Person. Erteilt das Recht nur, wenn die Zahlen nicht reichen.
+
+Termine privater Gruppen kommen in beiden nicht vor. Gespeichert wird dafür nichts zusätzlich.
+
 ## Geheime Wahl
 
 Bei einer anonymen Umfrage sehen andere nur Zahlen, in der Datenbank steht die Stimme aber mit der Person. Bei einer **geheimen

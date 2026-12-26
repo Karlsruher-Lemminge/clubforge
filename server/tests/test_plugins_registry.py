@@ -21,7 +21,7 @@ from sqlalchemy.exc import DBAPIError
 from clubforge.config import settings
 from clubforge.errors import Problem
 from clubforge.ids import stable, uuid7
-from clubforge.plugins import registry
+from clubforge.plugins import registry, stats
 from clubforge.plugins.manifest import parse_manifest
 
 from .conftest import PERSONAS
@@ -197,11 +197,11 @@ def test_kennungen_sind_getrennt_und_je_plugin_verschieden(owner, ctx, slug):
     pid, _ = insert(owner, example("auslagen", slug), [])
     other, _ = insert(owner, example("auslagen", f"{slug}-b"), [])
     c = ctx("keiner")
-    s, stats = registry.subject(c, pid, MIA), registry.stats_subject(c, pid, MIA)
+    s, person = registry.subject(c, pid, MIA), stats.person_id(pid, MIA)
     foreign = registry.subject(c, other, MIA)
-    assert len({s, stats, foreign, MIA}) == 4
-    assert s == registry.subject(c, pid, MIA) and stats == registry.stats_subject(c, pid, MIA)
-    assert registry.member_of(c, pid, stats) is None  # der Verlauf lässt sich nicht benennen
+    assert len({s, person, foreign, MIA, stats.person_id(other, MIA)}) == 5
+    assert s == registry.subject(c, pid, MIA) and person == stats.person_id(pid, MIA)
+    assert registry.member_of(c, pid, person) is None  # der Verlauf lässt sich nicht benennen
     assert registry.member_of(c, pid, foreign) is None and registry.member_of(c, pid, uuid7()) is None
 
 
@@ -228,10 +228,9 @@ def test_ohne_identitaet_und_fuer_anonymisierte_keine_kennung(owner, ctx, slug):
                   {"i": gone})
     try:
         for pid, member in ((anonymous, MIA), (known, gone), (known, uuid7()), (uuid7(), MIA)):
-            for fn in (registry.subject, registry.stats_subject):
-                with pytest.raises(Problem) as e:
-                    fn(ctx("keiner"), pid, member)
-                assert e.value.code == "no_subject" and str(member) not in json.dumps(e.value.body())
+            with pytest.raises(Problem) as e:
+                registry.subject(ctx("keiner"), pid, member)
+            assert e.value.code == "no_subject" and str(member) not in json.dumps(e.value.body())
         with owner.begin() as o:  # wer schon eine hat, behält sie, bis der Dienst Bescheid weiß; zurück führt sie nicht
             s = o.execute(text("INSERT INTO plugin_subject (plugin_id, member_id) VALUES (:p, :m) RETURNING subject"),
                           {"p": known, "m": gone}).scalar()

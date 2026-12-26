@@ -84,7 +84,8 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 | Feste Karte an `group.section` oder `profile.section` | nur `home.card` und `event.section` werden angezeigt |
 | `records.put` mit `owner: { type: 'member', id: null }` beim Anlegen | `owner: { type: 'member' }` |
 | `rejected` mit `record_id_taken` als Fehler zeigen | Der Datensatz ist angelegt |
-| `act.run` oder `stats.series` benutzen | antworten mit `unavailable` |
+| `act.run` benutzen | antworten mit `unavailable` |
+| `null` in `stats.series` als 0 zeigen | „zu wenige Personen“ |
 | `/api/v1/…` mit `fetch` aus der Seite aufrufen | nur über die Brücke |
 | Namen aus der Brücke erwarten | Name nur über `members.search` oder im Token mit `identity:name` |
 

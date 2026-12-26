@@ -67,6 +67,7 @@ from .plugins import handoff as plugin_handoff
 from .plugins import public_form as plugin_public_form
 from .plugins import records as plugin_records
 from .plugins import serve as plugin_serve
+from .plugins import stats as plugin_stats
 from .plugins import transfer as plugin_transfer
 from .plugins.notices import Limited as NotifyLimited
 
@@ -195,6 +196,7 @@ app.include_router(members_admin.router)
 app.include_router(privacy.router)
 # Plugin-System (ADR 0004): Brücke, Profil › Plugins, Dateien der Pakete
 app.include_router(plugin_bridge.router)
+app.include_router(plugin_stats.router)
 app.include_router(plugin_bridge.me_router)
 app.include_router(plugin_public_form.router)
 app.include_router(plugin_public_form.page_router)

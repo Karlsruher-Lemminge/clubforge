@@ -4,8 +4,6 @@
     "news:write",
     "chat:write",
     "chat:mentions",
-    "stats:read",
-    "stats:pseudonymous",
     "act:commitment.set",
     "act:event.create",
     "act:event.update",
@@ -594,6 +592,14 @@
         "500"
       ],
       [
+        "Zeitraum bei `stats.series`",
+        "36 Monate"
+      ],
+      [
+        "Antworten je Seite bei `stats.commitments`",
+        "2.000"
+      ],
+      [
         "Knopfdrücke je Person und Karte",
         "10 je Minute"
       ]
@@ -696,6 +702,13 @@
         "code": "rules_not_accepted",
         "texts": [
           "Bitte bestätige zuerst die Verhaltensregeln"
+        ]
+      },
+      {
+        "status": 403,
+        "code": "stats_forbidden",
+        "texts": [
+          "Diese Statistik sehen nur bestimmte Rollen des Plugins"
         ]
       },
       {
@@ -851,7 +864,11 @@
           "Diese Fortsetzung gibt es nicht",
           "from und to brauchen eine Zeitzone",
           "Zeitraum zwischen 0 und 400 Tagen",
-          "Mindestens zwei Zeichen"
+          "Mindestens zwei Zeichen",
+          "from und to müssen zum Zeitraum passen: 2026-10, 2026-Q4 oder 2026",
+          "Der Zeitraum darf höchstens 36 Monate lang sein",
+          "Diese Gruppe gibt es nicht",
+          "Zu viele Serien für einen Aufruf, bitte den Zeitraum verkürzen"
         ]
       },
       {
@@ -873,6 +890,13 @@
         "code": "no_files",
         "texts": [
           "Diese Sammlung nimmt keine Dateien an"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "period_open",
+        "texts": [
+          "Statistik gibt es nur für abgeschlossene Zeiträume"
         ]
       },
       {

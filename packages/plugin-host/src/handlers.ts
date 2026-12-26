@@ -201,6 +201,8 @@ export function pluginHandlers(slug: string, identity: 'required' | 'none', api:
     'events.list': (p) => get(`/events${query(p)}`),
     'members.search': (p) => get(`/members${query(p)}`),
     'groups.list': () => get('/groups'),
+    'stats.series': (p) => get(`/stats/series${query(p)}`),
+    'stats.commitments': (p) => get(`/stats/commitments${query(p)}`),
     'notify.send': async ({ notice, target }) => {
       await call(api.send('POST', `${base}/notify`, { notice, target }));
       return {};

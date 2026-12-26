@@ -5,16 +5,17 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-from conftest import PERSONAS, token_for
 from sqlalchemy import text
-from test_events import BERLIN, cmd, create, fields, generation, next_weekday, occurrences
-from test_events import _own_series as _own_series
-from test_ical import _feed_path, _uids
-from test_screens import _clean as _clean
-from test_screens import add_event, make, page
 
 from clubforge import gcal, meeting
 from clubforge.ids import uuid7
+
+from .conftest import PERSONAS, token_for
+from .test_events import BERLIN, cmd, create, fields, generation, next_weekday, occurrences
+from .test_events import _own_series as _own_series
+from .test_ical import _feed_path, _uids
+from .test_screens import _clean as _clean
+from .test_screens import add_event, make, page
 
 MEET = {"url": "https://meet.google.com/abc-defg-hij", "phone": "+49 30 555 0100", "pin": "555 010#"}
 MIA = PERSONAS["mia"]
@@ -105,7 +106,7 @@ def test_umzug_aus_dem_ort_meldet_keinen_neuen_ort(client, owner, schwimmen):
 
     def moved():
         with owner.connect() as c:
-            return c.execute(text("""SELECT count(*) FROM event_outbox WHERE aggregate_id = :e
+            return c.execute(text("""SELECT count(*) FROM domain_event WHERE aggregate_id = :e
                                      AND type = 'EventLocationChanged'"""), {"e": eid}).scalar_one()
 
     new = fields(schwimmen, next_weekday(2), location=None, meeting=MEET)

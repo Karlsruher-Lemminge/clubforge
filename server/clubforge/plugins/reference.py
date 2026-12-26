@@ -9,12 +9,25 @@ from pathlib import Path
 
 from .. import integrations, notify_recipients, webhooks
 from ..terms import Group, fmt
-from . import admin, anonymous, bridge, files, manifest, notices, package, record_schema, records, scopes, tokens
+from . import (
+    admin,
+    anonymous,
+    bridge,
+    files,
+    manifest,
+    notices,
+    package,
+    record_schema,
+    records,
+    scopes,
+    stats,
+    tokens,
+)
 
 # Im Manifest erlaubt, aber ohne Endpunkt dahinter. `test_plugin_reference.py` schlägt an, sobald eines geprüft wird
 UNWIRED_SCOPES = frozenset({
     "news:write", "chat:write", "chat:mentions",
-    "stats:read", "stats:pseudonymous", *(f"act:{c}" for c in scopes.ACT_COMMANDS)})
+    *(f"act:{c}" for c in scopes.ACT_COMMANDS)})
 
 # Felder in `data` eines Webhooks an ein Plugin
 WEBHOOK_DATA = {
@@ -38,7 +51,7 @@ GROUP = Group("Gruppe", "Gruppen", "f")  # nicht der Begriff der Instanz, auf de
 # Wer die Antwort bekommt → wo die Fehler entstehen
 _SURFACES = {
     "seite": ("bridge.py", "records.py", "session.py", "registry.py", "consent.py", "tokens.py", "notices.py",
-              "files.py", "../files.py", "../conduct.py"),
+              "stats.py", "files.py", "../files.py", "../conduct.py"),
     "dienst": ("../integrations.py", "../service_events.py", "records.py", "registry.py", "notices.py",
                "files.py"),
     "verwaltung": ("admin.py",),
@@ -180,6 +193,8 @@ def limits() -> dict[str, list[list[str]]]:
              "Anfrage"],
             ["Benachrichtigungen an eine Rolle", f"{n.ROLE_PER_HOUR} je Stunde und Rolle"],
             ["Zeitraum bei `GET /events`", "400 Tage"], ["Termine je Seite in der Brücke", str(bridge.EVENTS_LIMIT)],
+            ["Zeitraum bei `stats.series`", f"{stats.MAX_MONTHS} Monate"],
+            ["Antworten je Seite bei `stats.commitments`", _n(stats.PAGE)],
             ["Knopfdrücke je Person und Karte", f"{i.ACTION_PER_MINUTE} je Minute"]],
         "Benachrichtigungen von einer Seite": [
             ["Je Person, die die Seite benutzt", f"{n.PAGE_PER_HOUR} je Stunde, {n.PAGE_PER_DAY} am Tag"],

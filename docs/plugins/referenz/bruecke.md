@@ -108,6 +108,8 @@ abgeschaltet), `closed` und `internal`. Unten stehen nur die besonderen.
 | [`members.search`](#memberssearch) | `members:read` | nein | nein |
 | [`notify.send`](#notifysend) | – | nein | nein |
 | [`groups.list`](#groupslist) | `groups:read` | nein | nein |
+| [`stats.series`](#statsseries) | `stats:read` | nein | nein |
+| [`stats.commitments`](#statscommitments) | `stats:pseudonymous` | nein | nein |
 | [`ui.toast`](#uitoast) | – | ja | nein |
 | [`ui.resize`](#uiresize) | – | ja | nein |
 | [`ui.navigate`](#uinavigate) | – | ja | nein |
@@ -119,8 +121,6 @@ Diese kennt das SDK schon, der Host antwortet aber mit `unavailable` (noch nicht
 <!-- erzeugt: methoden-ohne-funktion -->
 | Methode | Recht |
 | --- | --- |
-| `stats.series` | `stats:read` |
-| `stats.commitments` | `stats:pseudonymous` |
 | `act.run` | `act:<command>` |
 <!-- Ende erzeugt -->
 
@@ -642,6 +642,124 @@ Besondere Fehler: `missing_scope`.
 ```js
 const { groups } = await bridge.call('groups.list', {});
 console.log(groups.map((g) => g.name));
+```
+
+## `stats.series`
+
+Zählt Zu- und Absagen je Terminserie und Zeitraum, ab clubforge 0.8.7. Nur für Rollen aus [`stats.visible_to`](manifest.md#stats).
+
+<!-- erzeugt: methode stats.series -->
+Recht: `stats:read`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `period` | ja | `month` \| `quarter` \| `year` | Länge der Zeiträume |
+| `from` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Erster Zeitraum: `2026-10`, `2026-Q4` oder `2026`, passend zu `period` |
+| `to` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Letzter Zeitraum, eingeschlossen; muss vorbei sein |
+| `rudel_id` | nein | UUID | Nur Serien dieser nicht privaten Gruppe |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `members` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Heutige Zahl der Mitglieder im Verein oder in `rudel_id` |
+| `attendance` | ja | `true` \| `false` | Der Verein hakt Anwesenheit ab (Modul „Anwesenheit“) |
+| `rows` | ja | Liste, höchstens 5.000 | Eine Zeile je Serie und Zeitraum |
+| `rows[].event_id` | ja | UUID | Termin oder Serie, zu der er gehört |
+| `rows[].title` | ja | Text, höchstens 200 Zeichen | Titel |
+| `rows[].rudel_ids` | ja | Liste aus UUID, höchstens 100 | Nicht private Gruppen des Termins |
+| `rows[].period` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Zeitraum, in der Form von `from` |
+| `rows[].occurrences` | ja | Ganzzahl, höchstens 1.000.000 | Termine, die stattfanden |
+| `rows[].cancelled` | ja | Ganzzahl, höchstens 1.000.000 | Abgesagte Termine |
+| `rows[].going` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen |
+| `rows[].people` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Verschiedene Personen mit Zusage, auf Fünfer abgerundet |
+| `rows[].declined_late` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen, die in den letzten 24 Stunden vor Beginn zurückgenommen wurden |
+| `rows[].attended` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Als anwesend abgehakt |
+| `rows[].occupancy` | ja | Ganzzahl, höchstens 100 oder `null` | Zusagen je Platz in Prozent, nur über Termine mit Platzgrenze, ohne Gäste |
+| `rows[].decline_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Absagen an allen Zu- und Absagen, in Prozent |
+| `rows[].attendance_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Anwesende an allen abgehakten, in Prozent |
+| `rows[].lead_going` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Zusage und Beginn |
+| `rows[].lead_declined` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Absage und Beginn |
+| `totals` | ja | Liste, höchstens 500 | Alle Serien eines Zeitraums zusammen |
+| `totals[].period` | ja | Text, 4 bis 7 Zeichen, Muster `^\d{4}(-(0[1-9]\|1[0-2])\|-Q[1-4])?$` | Zeitraum, in der Form von `from` |
+| `totals[].occurrences` | ja | Ganzzahl, höchstens 1.000.000 | Termine, die stattfanden |
+| `totals[].cancelled` | ja | Ganzzahl, höchstens 1.000.000 | Abgesagte Termine |
+| `totals[].going` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen |
+| `totals[].people` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Verschiedene Personen mit Zusage, auf Fünfer abgerundet |
+| `totals[].declined_late` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Zusagen, die in den letzten 24 Stunden vor Beginn zurückgenommen wurden |
+| `totals[].attended` | ja | Ganzzahl, höchstens 100.000.000 oder `null` | Als anwesend abgehakt |
+| `totals[].occupancy` | ja | Ganzzahl, höchstens 100 oder `null` | Zusagen je Platz in Prozent, nur über Termine mit Platzgrenze, ohne Gäste |
+| `totals[].decline_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Absagen an allen Zu- und Absagen, in Prozent |
+| `totals[].attendance_rate` | ja | Ganzzahl, höchstens 100 oder `null` | Anwesende an allen abgehakten, in Prozent |
+| `totals[].lead_going` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Zusage und Beginn |
+| `totals[].lead_declined` | ja | Ganzzahl, höchstens 3.650 oder `null` | Median der ganzen Tage zwischen Absage und Beginn |
+| `totals[].omitted` | ja | Ganzzahl, höchstens 1.000.000 | Termine, deren Zahlen wegen der Fünf-Personen-Grenze fehlen |
+<!-- Ende erzeugt -->
+
+Aus den Zahlen lässt sich niemand ablesen, auch nicht durch Vergleichen zweier Abfragen:
+
+- **Nur abgeschlossene Zeiträume** in der Zeitzone des Vereins, höchstens 36 Monate je Aufruf. Der laufende Monat fehlt; sag das auf deiner Seite.
+- **`null` heißt „zu wenige Personen“, nicht 0.** Ein Wert erscheint, wenn in einem Monat mindestens fünf verschiedene Personen einer Serie dahinter
+  stehen. Quartale, Jahre und `totals` enthalten nur die Monate, die auch einzeln zu sehen sind, und können deshalb zu klein sein.
+- **Gerundet:** `people` auf Fünfer nach unten, Quoten auf Zehner. `people` lässt sich nicht addieren, nimm dafür `totals`.
+- Quoten fehlen auch, wenn auf der Gegenseite weniger als fünf Personen stehen, etwa bei drei Absagen.
+- Termine, die nur an private Gruppen gehen, kommen nirgends vor. Zusagen gibt es 24 Monate lang, den Verlauf (`lead_…`, `declined_late`)
+  13 Monate; davor bleiben die Zahlen `null`.
+
+Besondere Fehler: `missing_scope`; `forbidden` ohne passende Rolle; `rejected` mit
+`period_open`, solange der Zeitraum läuft; `rejected` mit `invalid_query` bei einem zu langen oder falsch geschriebenen.
+
+```js
+const { rows, attendance } = await bridge.call('stats.series', { period: 'month', from: '2026-09', to: '2026-10' });
+for (const r of rows) console.log(r.title, r.period, r.going ?? 'zu wenige Personen');
+```
+
+## `stats.commitments`
+
+Liest den Verlauf der einzelnen Zu- und Absagen ohne Namen, ab clubforge 0.8.7. Nur für Rollen aus [`stats.visible_to`](manifest.md#stats).
+
+<!-- erzeugt: methode stats.commitments -->
+Recht: `stats:pseudonymous`. Bei `identity: none`: nein. Dialog der App: nein.
+
+**Parameter**:
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `from` | ja | Zeitpunkt mit Zeitzone | Beginn der Termine, eingeschlossen |
+| `to` | ja | Zeitpunkt mit Zeitzone | Beginn der Termine, ausgeschlossen; höchstens 400 Tage nach `from` |
+| `cursor` | nein | Text, 1 bis 500 Zeichen | `next_cursor` der vorigen Antwort |
+
+**Ergebnis**:
+
+| Feld | Immer da | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `rows` | ja | Liste, höchstens 5.000 | Älteste Antwort zuerst |
+| `rows[].person` | ja | UUID | Kennung nur für die Statistik, nie die aus dem Token |
+| `rows[].occurrence_id` | ja | UUID | Einzeltermin |
+| `rows[].event_id` | ja | UUID | Termin oder Serie, zu der er gehört |
+| `rows[].status` | ja | `going` \| `maybe` \| `declined` \| `waitlist` \| `removed` | Neuer Stand; `removed`: Antwort entfernt, etwa beim Austritt |
+| `rows[].previous` | ja | Text, höchstens 20 Zeichen oder `null` | Stand davor; `null` bei der ersten Antwort |
+| `rows[].at` | ja | Zeitpunkt mit Zeitzone | Zeitpunkt der Antwort |
+| `rows[].name` | nein | Text, höchstens 200 Zeichen | Vorgesehen; fehlt heute immer |
+| `next_cursor` | ja | Text, 1 bis 500 Zeichen oder `null` | Für die nächste Seite; `null` am Ende |
+| `restricted` | ja | Ganzzahl, höchstens 1.000.000 | Termine im Zeitraum, die fehlen, weil nur Verantwortliche ihre Teilnehmerliste sehen |
+<!-- Ende erzeugt -->
+
+Die Kennung in `person` bleibt bei jedem Aufruf gleich, gilt aber nur hier: Mit `identity.token` oder einem Datensatz lässt sie sich nicht verbinden.
+Darum gibt es dieses Recht nie zusammen mit `commitments:read`. Wer den Verein kennt, erkennt an Uhrzeit und Termin trotzdem manche Person;
+nimm `stats.series`, wenn Zahlen reichen. Anonymisierte Personen fehlen, der Verlauf reicht 13 Monate zurück.
+
+Besondere Fehler: `missing_scope`; `forbidden` ohne passende Rolle.
+
+```js
+let cursor;
+do {
+  const page = await bridge.call('stats.commitments', { from: '2026-09-01T00:00:00Z', to: '2026-10-01T00:00:00Z', ...(cursor ? { cursor } : {}) });
+  console.log(page.rows.length, 'Antworten,', page.restricted, 'Termine ohne Verlauf');
+  cursor = page.next_cursor;
+} while (cursor);
 ```
 
 ## `notify.send`

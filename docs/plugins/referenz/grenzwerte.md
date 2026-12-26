@@ -85,6 +85,8 @@ füllen; danach legt dort niemand mehr etwas an. Große Bestände gehören in Sa
 | Benachrichtigungen an eine Rolle | 6 je Stunde und Rolle |
 | Zeitraum bei `GET /events` | 400 Tage |
 | Termine je Seite in der Brücke | 500 |
+| Zeitraum bei `stats.series` | 36 Monate |
+| Antworten je Seite bei `stats.commitments` | 2.000 |
 | Knopfdrücke je Person und Karte | 10 je Minute |
 
 ### Benachrichtigungen von einer Seite
