@@ -292,15 +292,18 @@ def commitment_rejected(ctx: Ctx) -> Iterable[Notice]:
     (`command.seen`), ist die Glocke gleich gelesen; Push und Mail verwirft der Zustell-Job (`_precheck`)."""
     p = ctx.payload
     member, outcome = _uuid(p["member_id"]), p.get("outcome")
-    occ = occurrence_info(ctx.conn, ctx.aggregate_id)
+    # `not_found`: Der Worker sieht den Termin womöglich noch, die Person nicht mehr; Titel und Zeit bleiben deshalb weg
+    occ = occurrence_info(ctx.conn, ctx.aggregate_id) if outcome != "not_found" else None
     loc = _loc(ctx, member)
     head = f"{occ.title}, {_when(occ.start_at, loc)}" if occ else _event_fallback(loc)
     title = _L(loc, "notify.rejected", "Zusage hat nicht geklappt")
     if outcome == "capacity_full":
-        body = _L(loc, "notify.rejected_full", "{head}: Der Termin ist leider voll.", head=head)
+        body = _L(loc, "notify.rejected_full",
+                  "{head}: Der Termin ist inzwischen voll. Deine Zusage kam zu spät, du bist nicht dabei.", head=head)
     elif outcome == "rsvp_closed":
         body = _L(loc, "notify.rejected_closed",
-                  "{head}: Die Anmeldefrist ist abgelaufen, deine Antwort wurde nicht übernommen.", head=head)
+                  "{head}: Die Anmeldefrist ist abgelaufen. Deine Antwort kam zu spät und wurde nicht übernommen.",
+                  head=head)
     elif outcome == "rsvp_not_open":
         if occ is None or occ.rsvp_opens_at is None:
             return
@@ -310,6 +313,18 @@ def commitment_rejected(ctx: Ctx) -> Iterable[Notice]:
     elif outcome == "occurrence_cancelled":
         body = _L(loc, "notify.rejected_cancelled",
                   "{head}: Der Termin ist abgesagt, deine Antwort wurde nicht übernommen.", head=head)
+    elif outcome == "not_found":
+        body = _L(loc, "notify.rejected_gone", "Ein Termin, auf den du geantwortet hast, ist gelöscht oder für dich "
+                  "nicht mehr sichtbar. Deine Antwort wurde nicht übernommen.")
+    elif outcome == "guests_full":
+        body = _L(loc, "notify.rejected_guests_full", "{head}: Für weitere Gäste ist kein Platz mehr frei. Du bist "
+                  "weiter dabei, die neuen Gäste nicht.", head=head)
+    elif outcome == "guests_not_allowed":
+        body = _L(loc, "notify.rejected_guests_limit",
+                  "{head}: Deine neuen Gäste wurden nicht übernommen, es sind mehr als erlaubt.", head=head)
+    elif outcome == "maybe_not_allowed":
+        body = _L(loc, "notify.rejected_maybe",
+                  "{head}: „Vielleicht“ ist hier nicht mehr möglich, deine Antwort wurde nicht übernommen.", head=head)
     elif outcome == "waitlist":
         title = _L(loc, "notify.rejected_waitlist", "Auf der Warteliste")
         body = _L(loc, "notify.rejected_waitlist_body",

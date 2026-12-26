@@ -164,6 +164,9 @@ def test_more_guests_when_full_is_rejected(owner, client, members):
     r = rsvp(client, a, oid, "going", ["Robin"])
     assert r.status_code == 409 and code(r) == "guests_full"
     assert state(owner, oid)[a] == ("going", None, 0)  # der eigene Platz bleibt
+    with owner.connect() as c:  # davon erfährt die Person auch, wenn sie beim Senden nicht hinschaut
+        assert c.execute(text("""SELECT payload ->> 'outcome' FROM domain_event WHERE aggregate_id = :o
+                                 AND type = 'CommitmentRejected'"""), {"o": oid}).scalars().all() == ["guests_full"]
 
 
 def test_withdrawal_drops_guests(owner, client, members):

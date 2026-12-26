@@ -839,10 +839,15 @@ def test_commitment_rejected_goes_to_the_actor_with_delay(owner, rudel):
     assert (push.status, push.priority, push.command_id) == ("pending", "normal", key)
     assert abs((push.not_before - (DAY + SEEN_GRACE)).total_seconds()) < 1
     assert push.title == "Zusage hat nicht geklappt"
-    assert push.body.startswith("Lauftreff, ") and push.body.endswith(": Der Termin ist leider voll.")
+    assert push.body.startswith("Lauftreff, ") and push.body.endswith(
+        ": Der Termin ist inzwischen voll. Deine Zusage kam zu spät, du bist nicht dabei.")
     assert one(owner, "SELECT read_at FROM notification WHERE target_url = :u", u=url).read_at is None
     clear(owner, url)
-    for outcome, end in (("rsvp_closed", "Die Anmeldefrist ist abgelaufen, deine Antwort wurde nicht übernommen."),
+    for outcome, end in (("rsvp_closed", "Die Anmeldefrist ist abgelaufen. Deine Antwort kam zu spät und wurde nicht "
+                                         "übernommen."),
+                         ("guests_full", "Du bist weiter dabei, die neuen Gäste nicht."),
+                         ("guests_not_allowed", "nicht übernommen, es sind mehr als erlaubt."),
+                         ("maybe_not_allowed", "nicht mehr möglich, deine Antwort wurde nicht übernommen."),
                          ("occurrence_cancelled", "Der Termin ist abgesagt, deine Antwort wurde nicht übernommen.")):
         rejected(owner, far, outcome)
         assert deliveries(owner, url)[(MIA, "push")].body.endswith(end), outcome
@@ -867,8 +872,21 @@ def test_commitment_rejected_goes_to_the_actor_with_delay(owner, rudel):
     run(owner, "CommitmentRejected", near, payload, MIA)  # selbst ein zweites Ereignis ergibt keine zweite Glocke
     assert bells(owner, url) == {MIA: ["commitment_rejected"]}
     clear(owner, url)
-    rejected(owner, near, "guests_full")
+    rejected(owner, near, "forbidden")
     assert not bells(owner, url) and not deliveries(owner, url)
+
+
+def test_commitment_rejected_event_gone_names_nothing(owner, rudel):
+    """Gelöscht oder nicht mehr sichtbar: Die Glocke kommt trotzdem, verrät aber weder Titel noch Zeit, denn der Worker
+    sieht den Termin womöglich noch, die Person nicht mehr. Ohne Beginn auch keine Mail."""
+    _, near = make_event(owner, rudel, DAY + timedelta(hours=30), title="Lauftreff")
+    url = f"/termin/{near}"
+    rejected(owner, near, "not_found")
+    assert bells(owner, url) == {MIA: ["commitment_rejected"]}
+    d = deliveries(owner, url)
+    assert set(d) == {(MIA, "push")}
+    assert "Lauftreff" not in d[(MIA, "push")].body and "nicht mehr sichtbar" in d[(MIA, "push")].body
+    clear(owner, url)
 
 
 def test_commitment_rejected_quiet_hours_like_cancellations(owner, rudel):
@@ -1342,8 +1360,18 @@ def test_rejected_commitment_emits_event_after_rollback(client, owner, rudel):
     assert code(cmd(client, MIA, "commitment.set", {**payload, "status": "declined"})) == "occurrence_cancelled"
     assert len(rejections(owner, oid)) == 2
     assert code(cmd(client, MIA, "commitment.set", payload)) == "occurrence_cancelled"
-    assert [e.payload["outcome"] for e in rejections(owner, oid)] == ["capacity_full", "rsvp_closed",
-                                                                       "occurrence_cancelled"]
+    # „Vielleicht“ inzwischen abgeschaltet, mehr Gäste als erlaubt; zuletzt gelöscht: „Nicht dabei“ meldet sich nicht
+    with owner.begin() as c:
+        c.execute(text("UPDATE occurrence SET cancelled_at = NULL WHERE id = :o"), {"o": oid})
+        c.execute(text("UPDATE event SET allow_maybe = false WHERE id = :e"), {"e": eid})
+    assert code(cmd(client, MIA, "commitment.set", {**payload, "status": "maybe"})) == "maybe_not_allowed"
+    assert code(cmd(client, MIA, "commitment.set", {**payload, "guests": [{"name": "Otto"}]})) == "guests_not_allowed"
+    with owner.begin() as c:
+        c.execute(text("UPDATE event SET deleted_at = now() WHERE id = :e"), {"e": eid})
+    assert code(cmd(client, MIA, "commitment.set", {**payload, "status": "declined"})) == "not_found"
+    assert code(cmd(client, MIA, "commitment.set", payload)) == "not_found"
+    assert [e.payload["outcome"] for e in rejections(owner, oid)] == [
+        "capacity_full", "rsvp_closed", "occurrence_cancelled", "maybe_not_allowed", "guests_not_allowed", "not_found"]
     wait_dispatched(owner, oid)
     clear(owner, f"/termin/{oid}")
 

@@ -240,13 +240,15 @@ def commitment_set(conn: Connection, actor: UUID, cmd: CommitmentSet) -> dict:
 
 
 # Ablehnungen, von denen die Person auch erfährt, wenn sie beim Senden nicht hinschaut (Issue #7, SPEC.md § 5)
-REJECTION_NOTICE = ("capacity_full", "rsvp_closed", "rsvp_not_open", "occurrence_cancelled")
+REJECTION_NOTICE = ("capacity_full", "rsvp_closed", "rsvp_not_open", "occurrence_cancelled", "not_found", "guests_full",
+                    "guests_not_allowed", "maybe_not_allowed")
 
 
 def commitment_outcome(conn: Connection, actor: UUID, cmd: CommitmentSet, key: UUID, result: dict | None,
                        problem: Problem | None) -> None:
     """Folge von `commitment.set`, wenn die eigene Zusage nicht wie gewünscht ankommt: abgelehnt (voll, Frist
-    abgelaufen, Termin abgesagt) oder Warteliste statt „Dabei“. Läuft in `run` nach der Entscheidung in derselben
+    abgelaufen, Termin abgesagt oder weg, Gäste passen nicht) oder Warteliste statt „Dabei“.
+    Läuft in `run` nach der Entscheidung in derselben
     Transaktion wie `command_log`, auch nach einer Ablehnung, deren Änderungen schon zurückgerollt sind: Eine
     Wiederholung mit demselben Schlüssel trifft das Protokoll und erzeugt kein zweites Ereignis. Für andere gesetzte
     Zusagen nicht (die verantwortliche Person sieht die Antwort selbst). `command_id` verbindet die Meldung mit dem
@@ -254,8 +256,8 @@ def commitment_outcome(conn: Connection, actor: UUID, cmd: CommitmentSet, key: U
     if cmd.member_id is not None and cmd.member_id != actor:
         return
     if problem is not None:
-        # „Nicht dabei“ zu einem abgesagten Termin: nichts verpasst
-        if problem.code not in REJECTION_NOTICE or (problem.code == "occurrence_cancelled"
+        # „Nicht dabei“ zu einem Termin, der abgesagt oder weg ist: nichts verpasst
+        if problem.code not in REJECTION_NOTICE or (problem.code in ("occurrence_cancelled", "not_found")
                                                     and cmd.status == "declined"):
             return
         outcome, pos = problem.code, None

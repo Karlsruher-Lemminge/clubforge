@@ -798,7 +798,7 @@ Legende: **P** = Push, **M** = Mail sofort, **D** = im Digest, **G** = Glocke. D
 | Mindestteilnehmer nicht erreicht (24 h vorher) | Verantwortliche | ✓ | – | – | ✓ | normal |
 | Zusage entfernt (Mitglied ausgetreten, § 10.4) | Verantwortliche | ✓ | – | – | ✓ | normal |
 | Zusage für mich gesetzt (durch andere) | Betroffene:r | ✓ | – | – | ✓ | normal |
-| Zusage hat nicht geklappt (voll, Frist abgelaufen, Termin abgesagt oder Warteliste statt „Dabei“), auch offline gesendet | Person selbst (nur eigene Zusage) | ✓ nach 2 min, wenn auf dem Gerät nicht gesehen | ✓ wenn < 48 h (ebenso nach 2 min, wenn nicht gesehen) | – | ✓ | hoch wenn < 12 h |
+| Zusage hat nicht geklappt (voll, Frist abgelaufen, Termin abgesagt oder weg, Gäste passen nicht oder Warteliste statt „Dabei“), auch offline gesendet | Person selbst (nur eigene Zusage) | ✓ nach 2 min, wenn auf dem Gerät nicht gesehen | ✓ wenn < 48 h (ebenso nach 2 min, wenn nicht gesehen) | – | ✓ | hoch wenn < 12 h |
 | Als Verantwortliche:r eingetragen | Betroffene:r | ✓ | ✓ | – | ✓ | normal |
 | Neue Mitfahrt zu meinem Termin | Zusage dabei ohne eigene Fahrt | – | – | ✓ | ✓ | normal |
 | Jemand fährt bei mir mit / steigt aus | Fahrer | ✓ | – | – | ✓ | normal |
