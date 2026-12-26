@@ -277,6 +277,7 @@ function DateTile({ iso }: { iso: string }) {
 function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; words: string[]; nowIso: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
+  const tone = useGroupTone();
   const dl = dateLocale(locale);
   const s = useTextStyles();
   // Nicht auf dem Gerät (älter als das Sync-Fenster): Datum aus dem Treffer des Servers
@@ -298,7 +299,8 @@ function EventHit({ h, o, words, nowIso }: { h: Hit; o?: SearchOccurrenceRow; wo
     );
   const past = o.end_at < nowIso;
   const groups = eventGroups(o);
-  const square = groups[0]?.color && HEX.test(groups[0].color) ? groups[0].color : HEX.test(o.color ?? '') ? (o.color as string) : null;
+  const own = groups[0] ? tone(groups[0].id, groups[0].color) : null;
+  const square = [own, tone(null, o.color)].find((c) => HEX.test(c ?? '')) ?? null;
   const where = groups.length ? groups.map((g) => g.name).join(', ') : (placeLabel(o, tr('calendar.video.name')) ?? '');
   const meta = past ? [tr('search.past'), attendance(tr, o)] : [where, fmtTime(o.start_at, dl)];
   return (

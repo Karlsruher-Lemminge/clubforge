@@ -306,9 +306,9 @@ test('Vorlage dienst: Seite spricht mit dem Dienst; Token, Einstellungen', async
     await expect(frame.getByLabel('Mein Merkzettel')).toHaveValue('Badekappe einpacken');
     // „Heute“ zeigt nur drei Karten, und der Testverein hat schon welche; unter „Verein“ stehen alle
     await s.page.goto('/verein');
-    const shown = s.page.locator('[data-testid^="ext-card-"]', { hasText: 'Mein Merkzettel' }).first();
+    const shown = s.page.locator('[data-testid^="ext-card-"]', { hasText: 'Nächste Termine' }).first();
     await unfoldCard(shown);
-    await expect(shown).toContainText('Nächste Termine', { timeout: 60_000 });
+    await expect(shown).toContainText('Mein Merkzettel');
     await shown.screenshot({ path: 'reports/vorlage-karte.png' });
   } finally {
     service.child.kill();
