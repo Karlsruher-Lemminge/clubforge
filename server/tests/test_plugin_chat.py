@@ -78,7 +78,8 @@ def test_nur_freigegebene_kanaele(client, owner, bot, rudel):  # noqa: F811
     assert [c["conversation_id"] for c in bot.call("GET", "/channels").json()] == [str(bot.channel)]
     other = one(owner, "SELECT id FROM conversation WHERE kind = 'channel' AND rudel_id <> :r LIMIT 1", r=rudel).id
     topic = uuid7()
-    ok(cmd(client, ADA, "topic.create", {"id": str(topic), "rudel_id": str(rudel), "subject": "Nur Personen"}))
+    ok(cmd(client, ADA, "conversation.create_topic",
+           {"id": str(topic), "rudel_id": str(rudel), "subject": "Nur Personen"}))
     dm = one(owner, "SELECT id FROM conversation WHERE kind = 'dm' LIMIT 1").id
     for conv in (other, topic, dm, uuid7()):
         r = bot.write(conv)
@@ -172,9 +173,8 @@ def test_melden_entfernen_und_selbst_loeschen(client, owner, bot):
     mid = bot.write(bot.channel, "Unsinn").json()["id"]
     assert cmd(client, MIA, "message.edit", {"id": mid, "body": "x"}).status_code == 403
     assert cmd(client, MIA, "message.delete", {"id": mid}).status_code == 403
-    rid = uuid7()
-    ok(cmd(client, MIA, "report.create", {"id": str(rid), "target_type": "message", "target_id": mid,
-                                          "reason": "spam"}))
+    r = ok(cmd(client, MIA, "report.create", {"target_type": "message", "target_id": mid, "reason": "spam"}))
+    rid = UUID(r["id"])
     rep = one(owner, "SELECT target_author_id, snapshot FROM report WHERE id = :r", r=rid)
     assert rep.target_author_id is None and rep.snapshot["author_name"] == NAME
     assert client.get(f"/api/v1/reports/{rid}", headers=auth(ADA)).status_code == 200
@@ -189,12 +189,15 @@ def test_melden_entfernen_und_selbst_loeschen(client, owner, bot):
     wait_dispatched(owner, bot.channel)
 
 
-def test_mengen(monkeypatch, bot):
-    monkeypatch.setattr(chat, "CHANNEL_PER_HOUR", 2)
-    for i in range(2):
-        assert bot.write(bot.channel, key=str(i)).status_code == 201
+def test_mengen(owner, bot):
+    """Die Nachrichten stehen schon in der Datenbank: Die API läuft im eigenen Container mit ihrer echten Grenze."""
+    execute(owner, """INSERT INTO message (id, conversation_id, source_plugin_id, source_name, body, created_at)
+                      SELECT gen_random_uuid(), :c, :p, :n, 'x', now() - interval '1 minute'
+                      FROM generate_series(1, :count)""",
+            c=bot.channel, p=bot.id, n=NAME, count=chat.CHANNEL_PER_HOUR - 1)
+    assert bot.write(bot.channel, key="0").status_code == 201
     r = bot.write(bot.channel, key="mehr")
-    assert (r.status_code, code(r)) == (429, "chat_limit") and 3500 < int(r.headers["retry-after"]) <= 3601
+    assert (r.status_code, code(r)) == (429, "chat_limit") and 3400 < int(r.headers["retry-after"]) <= 3601
     assert bot.write(bot.channel, key="0").status_code == 200  # Wiederholung zählt nicht
 
 
