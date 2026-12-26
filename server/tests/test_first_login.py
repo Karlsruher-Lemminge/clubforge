@@ -11,7 +11,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
-from clubforge import club_config, delivery, digest
+from clubforge import club_config, delivery, digest, webhooks
 from clubforge.auth import create_session
 from clubforge.authz import Dataset, Visibility
 from clubforge.chats import dm_id
@@ -88,6 +88,41 @@ def test_listed_follows_setting_and_first_login(owner):
     create_session(mid, "web")
     with owner.connect() as c:  # nur der erste Zeitpunkt zählt
         assert c.execute(text("SELECT first_login_at FROM member WHERE id = :m"), {"m": mid}).scalar_one() == first
+
+
+def test_webhooks_name_nobody_before_the_first_login(owner):
+    """`MemberListed` erst, wenn auch die Mitgliederliste die Person zeigt; beschränkte Konten nur ihre Gruppe"""
+    def events(mid: UUID) -> list:
+        with owner.connect() as c:
+            return c.execute(text("""SELECT id, type, aggregate_id, payload FROM domain_event WHERE aggregate_id = :m
+                                       AND type IN ('MemberListed', 'MemberUnlisted') ORDER BY seq"""),
+                             {"m": mid}).all()
+
+    def data(ev, rudel: UUID | None = None):
+        with owner.connect() as c:
+            acc = webhooks.Account(uuid7(), ["members:read"], rudel)
+            return webhooks.ACCOUNT_CATALOG[ev.type].build(c, ev, acc)
+
+    set_members(owner, hidden_until_login=True)
+    mid = newcomer(owner, "hook")
+    assert events(mid) == []
+    create_session(mid, "web")
+    create_session(mid, "web")
+    (listed,) = events(mid)
+    assert listed.type == "MemberListed" and listed.id.version == 7
+    age = datetime.now(UTC).timestamp() - (listed.id.int >> 80) / 1000
+    assert -5 < age < 60  # die Aufbewahrung liest die Zeit aus der ID
+    assert data(listed) == data(listed, SCHWIMMEN) == {"member_id": mid}
+    with owner.connect() as c:
+        other = c.execute(text("""SELECT id FROM rudel r WHERE visibility <> 'private' AND NOT EXISTS (
+                                    SELECT 1 FROM rudel_membership WHERE rudel_id = r.id AND member_id = :m)
+                                  LIMIT 1"""), {"m": mid}).scalar_one()
+    assert data(listed, other) is None
+    with owner.begin() as c:
+        c.execute(text("UPDATE member SET status = 'inactive' WHERE id = :m"), {"m": mid})
+    assert [e.type for e in events(mid)] == ["MemberListed", "MemberUnlisted"]
+    assert data(listed) is None  # inzwischen ausgetreten
+    assert data(events(mid)[1]) == {"member_id": mid}
 
 
 def test_new_membership_of_hidden_member_does_not_count(owner):

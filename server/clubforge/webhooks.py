@@ -250,6 +250,16 @@ def _action(conn: Connection, ev, acc: Account) -> dict | None:
             **_who(conn, acc, p["member_id"], acted=ev)}
 
 
+def _member_listed(conn: Connection, ev, acc: Account) -> dict | None:
+    """Wie `cf_integration_members`: Ein auf eine Gruppe beschränktes Konto erfährt nur von deren Mitgliedern."""
+    ok = conn.execute(
+        text("""SELECT 1 FROM member m WHERE m.id = :m AND (m.listed OR :gone) AND (CAST(:r AS uuid) IS NULL OR EXISTS (
+                  SELECT 1 FROM rudel_membership rm JOIN rudel r ON r.id = rm.rudel_id
+                  WHERE rm.member_id = m.id AND r.id = :r AND r.visibility <> 'private'))"""),
+        {"m": ev.aggregate_id, "r": acc.rudel_id, "gone": ev.type == "MemberUnlisted"}).first()
+    return {"member_id": ev.aggregate_id} if ok else None
+
+
 CATALOG: dict[str, Entry] = {
     "EventCreated": Entry("events:read", "Termin angelegt", _event),
     "EventUpdated": Entry("events:read", "Termin geändert", _event),
@@ -265,6 +275,13 @@ CATALOG: dict[str, Entry] = {
     "RudelMemberAdded": Entry("members:read", "Mitglied zu {a.dat} hinzugefügt", _rudel_member),
     "RudelMemberLeft": Entry("members:read", "Mitglied hat {a.acc} verlassen", _rudel_member),
     "ExtensionAction": Entry(None, "Knopf in einem eigenen Anzeige-Baustein gedrückt", _action),
+}
+# Was ein Dienstkonto abonniert. Die Mitgliederliste nicht für Plugins: Sie kennen Personen erst mit deren Zustimmung,
+# und vom Austritt erfahren sie über `MemberDeactivated`
+ACCOUNT_CATALOG: dict[str, Entry] = {
+    **CATALOG,
+    "MemberListed": Entry("members:read", "Mitglied neu in der Mitgliederliste", _member_listed),
+    "MemberUnlisted": Entry("members:read", "Mitglied nicht mehr in der Mitgliederliste", _member_listed),
 }
 
 
@@ -327,7 +344,7 @@ def consume(conn: Connection, ev) -> None:
     """Consumer `webhooks`: Aufträge für passende Abos anlegen (im Transaktionsrahmen des Verteilers). `ALWAYS_SENT`
     erreicht den Dienst eines Plugins auch, wenn es, sein Abo oder das Modul abgeschaltet ist: Er behält sonst Daten von
     Ausgetretenen."""
-    entry, always = CATALOG.get(ev.type) or PLUGIN_CATALOG.get(ev.type), ev.type in ALWAYS_SENT
+    entry, always = ACCOUNT_CATALOG.get(ev.type) or PLUGIN_CATALOG.get(ev.type), ev.type in ALWAYS_SENT
     if entry is None or not (always or integrations_on(conn)):
         return
     subs = conn.execute(
@@ -425,7 +442,7 @@ def _process(http: httpx.Client, d, now: datetime, extra: frozenset[str]) -> Non
     test = d.event_type == TEST
     if not always and not test and d.event_type not in sub.event_types:
         return _finish(d, "cancelled", now, reason="unsubscribed")
-    entry = CATALOG.get(d.event_type)
+    entry = ACCOUNT_CATALOG.get(d.event_type)
     if entry is None and sub.plugin_id is not None:
         entry = PLUGIN_CATALOG.get(d.event_type)
     if not test and (entry is None or (entry.scope is not None and entry.scope not in sub.scopes)):

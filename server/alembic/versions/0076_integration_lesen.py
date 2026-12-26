@@ -8,8 +8,12 @@
   Person; ging sie auch an private Gruppen, steht nur das übrige Ziel da.
 - `cf_integration_attendance`: wer beim Termin war, nur für Plugins und nur Personen, die genau dem zugestimmt haben
   (`attendance:read`). Wer in Frage kommt, sagt `cf_integration_agreed`, dieselbe Regel wie für die Zusagen (0066).
-- `webhook_delivery.again`: Ein Admin hat die Zustellung erneut angestoßen. Dann baut der Worker die Nutzdaten neu, denn
-  seit damals kann das Konto den Termin verloren haben.
+- `webhook_delivery.again`: Ein Admin hat die Zustellung erneut angestoßen. Dann baut der Worker die Nutzdaten neu,
+  denn seit damals kann das Konto den Termin verloren haben.
+- Ereignisse `MemberListed` und `MemberUnlisted`: jemand erscheint in der Mitgliederliste (`member.listed`) oder
+  verschwindet daraus. Ein Trigger schreibt sie, weil der Abgleich, die erste Anmeldung, das gelöschte App-Konto und die
+  Einstellung `members.hidden_until_login` die Spalte ändern. `MemberProvisioned` taugt dafür nicht: Es verriete, wer
+  sich noch nie angemeldet hat.
 
 Revision ID: 0076
 """
@@ -97,13 +101,57 @@ $$;
 """
 
 
+# `id` ist UUIDv7 wie in outbox.emit: die Aufbewahrung (lifecycle.retention) rechnet mit der Zeit darin
+LISTED = """
+CREATE FUNCTION cf_trg_member_listed_event() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  INSERT INTO domain_event (id, type, aggregate_type, aggregate_id, payload)
+  VALUES (encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid())
+            PLACING substring(int8send((extract(epoch FROM clock_timestamp()) * 1000)::bigint) FROM 3) FROM 1 FOR 6),
+            52, 1), 53, 1), 'hex')::uuid,
+          CASE WHEN NEW.listed THEN 'MemberListed' ELSE 'MemberUnlisted' END, 'member', NEW.id, '{}');
+  PERFORM pg_notify('cf_outbox', '');
+  RETURN NULL;
+END
+$$;
+REVOKE ALL ON FUNCTION cf_trg_member_listed_event() FROM PUBLIC, cf_api, cf_worker;
+CREATE TRIGGER member_listed_event_new AFTER INSERT ON member
+  FOR EACH ROW WHEN (NEW.listed) EXECUTE FUNCTION cf_trg_member_listed_event();
+CREATE TRIGGER member_listed_event AFTER UPDATE ON member
+  FOR EACH ROW WHEN (OLD.listed IS DISTINCT FROM NEW.listed) EXECUTE FUNCTION cf_trg_member_listed_event();
+"""
+
+# Stand 0054: Rechte, mit denen ein Plugin nur in freigegebenen Gruppen arbeitet; neu `attendance:read`
+GROUP_SCOPES = ("commitments:read", "events:write", "news:write", "chat:write", "chat:mentions")
+
+
+def groups_bound(scopes: tuple[str, ...]) -> str:
+    return f"""
+CREATE OR REPLACE FUNCTION cf_trg_plugin_groups_bound() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS
+$$
+BEGIN
+  NEW.groups_bound := NEW.groups_bound OR EXISTS (SELECT 1 FROM plugin_group WHERE plugin_id = NEW.id) OR EXISTS (
+    SELECT 1 FROM plugin_version v, unnest(NEW.scopes) s
+    WHERE v.id = NEW.active_version AND s = ANY (ARRAY{list(scopes)})
+      AND (v.manifest->'scopes' ? s OR v.manifest->'optional_scopes' ? s));
+  RETURN NEW;
+END
+$$;
+"""
+
+
 INTERNAL = "cf_integration_agreed(text)"
-API = ["cf_integration_attendance(timestamptz, timestamptz)", "cf_integration_occurrence_start(uuid)", 
+API = ["cf_integration_attendance(timestamptz, timestamptz)", "cf_integration_occurrence_start(uuid)",
        "cf_integration_group_members(uuid)", "cf_integration_news(timestamptz, uuid, integer)"]
 
 
 def upgrade() -> None:
     op.execute("ALTER TABLE webhook_delivery ADD COLUMN again boolean NOT NULL DEFAULT false")
+    op.execute(LISTED)
+    op.execute(groups_bound((*GROUP_SCOPES, "attendance:read")))
     op.execute(FUNCTIONS)
     op.execute(AGREED)
     op.execute(commitments("SELECT cf_integration_agreed('commitments:read') AS id"))
@@ -114,6 +162,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(groups_bound(GROUP_SCOPES))
+    op.execute("""DROP TRIGGER member_listed_event ON member; DROP TRIGGER member_listed_event_new ON member;
+                  DROP FUNCTION cf_trg_member_listed_event();""")
     op.execute(commitments(OLD_WHO.format(scope="'commitments:read'")))
     op.execute("DROP FUNCTION " + ", ".join([*API, INTERNAL]))
     op.execute("ALTER TABLE webhook_delivery DROP COLUMN again")

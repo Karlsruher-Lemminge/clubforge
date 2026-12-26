@@ -398,12 +398,17 @@ def test_webhook_payloads(rec, club, owner, client, service, receiver):
     card = integration.record_id(NS, "ui.card", "heute")
     club.cmd(club.otto, "ext.action", record_id=card, action="kommt")
     expect("ExtensionAction", "Otto drückt den Knopf in der Karte", card)
-    assert {t for _, _, t, _ in wanted} == set(webhooks.CATALOG)
+    for status in ("inactive", "active"):  # wie beim Austritt und Wiedereintritt über die Mitgliederquelle
+        update(owner, "UPDATE member SET status = :s WHERE id = :m", s=status, m=club.kim)
+    expect("MemberUnlisted", "Kim steht nicht mehr in der Mitgliederliste", club.kim)
+    expect("MemberListed", "Kim steht in der Mitgliederliste", club.kim)
+    assert {t for _, _, t, _ in wanted} == set(webhooks.ACCOUNT_CATALOG)
 
     # Abo erst danach: Der Worker des Stacks soll nicht selbst an den Empfänger zustellen
     for _, _, _, aggregate in wanted:
         integration.wait_webhooks_consumed(owner, aggregate)
-    _, sid, _ = integration.subscription(owner, client, receiver, 200, sorted(webhooks.CATALOG), [], account_id=aid)
+    _, sid, _ = integration.subscription(owner, client, receiver, 200, sorted(webhooks.ACCOUNT_CATALOG), [],
+                                          account_id=aid)
     update(owner, "UPDATE webhook_subscription SET secret_enc = :s WHERE id = :i", s=webhooks.encrypt(SECRET), i=sid)
     for name, label, type_, aggregate in wanted:
         ev = q(owner, """SELECT id, type, aggregate_type, aggregate_id, actor_id, payload, occurred_at

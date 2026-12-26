@@ -39,7 +39,7 @@ def test_nothing_is_missing():
     assert used["funktion"] == used["werkzeug"] == set(OPERATIONS)
     assert used["endpunkt"] == {n for n in api_docs.endpoints() if not api_docs.only_plugins(n)}
     assert used["baustein"] | {"ui.section"} == set(integrations.UI_SCHEMAS)
-    assert {n.split("#")[0] for n in RECORDED["webhooks"]} == set(webhooks.CATALOG)
+    assert {n.split("#")[0] for n in RECORDED["webhooks"]} == set(webhooks.ACCOUNT_CATALOG)
     assert {"funktionen", "objekte", "rechte-persoenlich", "rechte-dienstkonto", "werkzeuge", "endpunkte",
             "ereignisse", "nutzdaten", "zustellung", "grenzen"} <= set(used)
 
@@ -59,7 +59,8 @@ RAISED = re.compile(r"""(?:Problem\(\s*\d{3},\s*f?|(?:RateLimited|NotifyLimited)
                             super\(\)\.__init__\(\s*\d{3},\s*)"([a-z_{}.]+)\"""", re.X)
 # Nur Sitzung der App oder Verwaltung: Programme sehen diese Codes nie
 NOT_FOR_PROGRAMS = {"right_not_granted", "too_many_keys", "key_not_found", "connection_not_found", "name_taken",
-                    "plugin_account", "invalid_event_type", "invalid_url", "plugin_disabled"}
+                    "plugin_account", "invalid_event_type", "invalid_url", "plugin_disabled", "webhook_disabled",
+                    "test_pending", "delivery_pending"}
 STATES = {"key_{k.state}": ("key_expired", "key_revoked"), "token_{c.state}": ("token_expired", "token_revoked"),
           "token_{row.state}": ("token_expired", "token_revoked")}
 

@@ -444,7 +444,7 @@ def _event_label(e: webhooks.Entry) -> str:
 
 def events(rec: Recordings, _: str) -> str:
     rows = []
-    for t, e in webhooks.CATALOG.items():
+    for t, e in webhooks.ACCOUNT_CATALOG.items():
         data = rec.file("webhooks").get(t, {}).get("body", {}).get("data")
         if data is None:
             raise Stale(f"Aufnahme {t} fehlt in webhooks.json")
@@ -456,7 +456,7 @@ def events(rec: Recordings, _: str) -> str:
 def payloads(rec: Recordings, _: str) -> str:
     out = []
     for name, r in rec.file("webhooks").items():
-        if name.split("#")[0] not in webhooks.CATALOG:
+        if name.split("#")[0] not in webhooks.ACCOUNT_CATALOG:
             raise Stale(f"Aufnahme {name} steht nicht im Katalog")
         out += [f"**{r['title']}**", "```json\n" + json.dumps(r["body"], ensure_ascii=False, indent=2) + "\n```"]
     return "\n\n".join(out)

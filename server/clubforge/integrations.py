@@ -1109,7 +1109,8 @@ def overview(p: CurrentPrincipal) -> dict:
         "namespaces": [{"namespace": s["namespace"], "records": s["records"], "updated_at": _iso(s["updated_at"])}
                        for s in spaces],
         "scopes": [{"scope": s, "label": fmt(SCOPE_LABEL[s], g)} for s in FIXED_SCOPES],
-        "events": [{"type": t, "scope": e.scope, "label": fmt(e.label, g)} for t, e in webhooks.CATALOG.items()],
+        "events": [{"type": t, "scope": e.scope, "label": fmt(e.label, g)}
+                   for t, e in webhooks.ACCOUNT_CATALOG.items()],
     }
 
 
@@ -1246,14 +1247,14 @@ def revoke_token(tid: UUID, p: CurrentPrincipal) -> dict:
 class WebhookIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
-    event_types: list[str] = Field(min_length=1, max_length=len(webhooks.CATALOG))
+    event_types: list[str] = Field(min_length=1, max_length=len(webhooks.ACCOUNT_CATALOG))
 
 
 @router.post("/accounts/{aid}/webhooks", status_code=201)
 def create_webhook(aid: UUID, body: WebhookIn, p: CurrentPrincipal) -> dict:
     """Webhook-Abo. Ziel nur https auf Port 443, kein privates Netz (`webhooks.url_allowed`); das Geheimnis für die
     Signatur steht nur in dieser Antwort."""
-    unknown = sorted(set(body.event_types) - set(webhooks.CATALOG))
+    unknown = sorted(set(body.event_types) - set(webhooks.ACCOUNT_CATALOG))
     if unknown:
         raise Problem(422, "invalid_event_type",
                       say("detail.unknown_event_types", "Unbekannte Ereignisarten: {types}", types=", ".join(unknown)))
@@ -1264,7 +1265,7 @@ def create_webhook(aid: UUID, body: WebhookIn, p: CurrentPrincipal) -> dict:
     sid = uuid7()
     with admin_tx(p) as conn:
         a = _account(conn, aid)
-        missing = sorted({webhooks.CATALOG[t].scope for t in body.event_types} - {None, *a.scopes})
+        missing = sorted({webhooks.ACCOUNT_CATALOG[t].scope for t in body.event_types} - {None, *a.scopes})
         if missing:
             raise Problem(422, "missing_scope",
                           say("detail.missing_scopes", "Dem Dienstkonto fehlen die Rechte {scopes}",

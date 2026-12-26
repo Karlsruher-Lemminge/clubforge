@@ -10,7 +10,7 @@
     "response": {
       "groups": [
         {
-          "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
+          "id": "01a2b00d-0997-7891-a5c1-42ab5dcacd39",
           "name": "Lauftreff am See",
           "members": 2,
           "mine": true,
@@ -42,7 +42,7 @@
     },
     "body": {
       "group_ids": [
-        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+        "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
       ],
       "title": "Tempotraining",
       "start_at": "2027-01-05T18:30:00",
@@ -64,8 +64,8 @@
           "text": null
         }
       },
-      "confirm": "l8klspF7GJt2mpVQ",
-      "confirm_until": "2026-12-25T23:23:02.443726+01:00",
+      "confirm": "irxbN7Y8_t44d7eU",
+      "confirm_until": "2026-12-26T02:57:54.365750+01:00",
       "id": null,
       "event_id": null
     }
@@ -79,9 +79,9 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "confirm": "l8klspF7GJt2mpVQ",
+      "confirm": "irxbN7Y8_t44d7eU",
       "group_ids": [
-        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+        "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
       ],
       "title": "Tempotraining",
       "start_at": "2027-01-05T18:30:00",
@@ -96,7 +96,7 @@
       "confirm": null,
       "confirm_until": null,
       "id": null,
-      "event_id": "01a2af48-532d-78e2-8717-dafd8f8a29e2"
+      "event_id": "01a2b00d-09d5-7f0b-8c00-d9e41aa594b7"
     }
   },
   "create_event#fehler": {
@@ -109,7 +109,7 @@
     },
     "body": {
       "group_ids": [
-        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+        "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
       ],
       "title": "Eigener Lauf",
       "start_at": "2027-01-05T18:30:00",
@@ -127,7 +127,7 @@
   "list_events": {
     "title": "Beispiel",
     "method": "GET",
-    "path": "/api/v1/personal/list_events?start=2027-01-05&end=2027-01-05&group_id=01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
+    "path": "/api/v1/personal/list_events?start=2027-01-05&end=2027-01-05&group_id=01a2b00d-0997-7891-a5c1-42ab5dcacd39",
     "headers": {
       "Authorization": "Bearer cfk_…"
     },
@@ -137,8 +137,8 @@
       "end": "2027-01-05",
       "events": [
         {
-          "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
-          "event_id": "01a2af48-532d-78e2-8717-dafd8f8a29e2",
+          "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
+          "event_id": "01a2b00d-09d5-7f0b-8c00-d9e41aa594b7",
           "start_at": "2027-01-05T18:30:00+01:00",
           "end_at": "2027-01-05T20:00:00+01:00",
           "all_day": false,
@@ -147,7 +147,7 @@
           "audience": "groups",
           "groups": [
             {
-              "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
+              "id": "01a2b00d-0997-7891-a5c1-42ab5dcacd39",
               "name": "Lauftreff am See"
             }
           ],
@@ -179,7 +179,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
       "answer": "going",
       "request_id": "lauf-am-dienstag"
     },
@@ -198,7 +198,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
       "answer": "declined",
       "request_id": "lauf-am-dienstag"
     },
@@ -214,14 +214,14 @@
   "get_event": {
     "title": "Beispiel",
     "method": "GET",
-    "path": "/api/v1/personal/get_event?id=f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+    "path": "/api/v1/personal/get_event?id=754cd431-0c29-5fa5-9d3e-ee88e79caa42",
     "headers": {
       "Authorization": "Bearer cfk_…"
     },
     "status": 200,
     "response": {
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
-      "event_id": "01a2af48-532d-78e2-8717-dafd8f8a29e2",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
+      "event_id": "01a2b00d-09d5-7f0b-8c00-d9e41aa594b7",
       "start_at": "2027-01-05T18:30:00+01:00",
       "end_at": "2027-01-05T20:00:00+01:00",
       "all_day": false,
@@ -230,7 +230,7 @@
       "audience": "groups",
       "groups": [
         {
-          "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
+          "id": "01a2b00d-0997-7891-a5c1-42ab5dcacd39",
           "name": "Lauftreff am See"
         }
       ],
@@ -276,11 +276,11 @@
     },
     "status": 200,
     "response": {
-      "until": "2027-01-08",
+      "until": "2027-01-09",
       "events": [
         {
-          "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
-          "event_id": "01a2af48-532d-78e2-8717-dafd8f8a29e2",
+          "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
+          "event_id": "01a2b00d-09d5-7f0b-8c00-d9e41aa594b7",
           "start_at": "2027-01-05T18:30:00+01:00",
           "end_at": "2027-01-05T20:00:00+01:00",
           "all_day": false,
@@ -289,7 +289,7 @@
           "audience": "groups",
           "groups": [
             {
-              "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
+              "id": "01a2b00d-0997-7891-a5c1-42ab5dcacd39",
               "name": "Lauftreff am See"
             }
           ],
@@ -332,7 +332,7 @@
   "list_participants": {
     "title": "Beispiel",
     "method": "GET",
-    "path": "/api/v1/personal/list_participants?id=f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+    "path": "/api/v1/personal/list_participants?id=754cd431-0c29-5fa5-9d3e-ee88e79caa42",
     "headers": {
       "Authorization": "Bearer cfk_…"
     },
@@ -377,7 +377,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
       "location": "Seerundweg, Parkplatz Süd",
       "duration_min": 75
     },
@@ -398,8 +398,8 @@
           "text": null
         }
       },
-      "confirm": "MKprdS5rL54KzHOP",
-      "confirm_until": "2026-12-25T23:23:02.634036+01:00",
+      "confirm": "z45XXzKCyb3vsKCl",
+      "confirm_until": "2026-12-26T02:57:54.889642+01:00",
       "id": null,
       "event_id": null
     }
@@ -413,8 +413,8 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "confirm": "MKprdS5rL54KzHOP",
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "confirm": "z45XXzKCyb3vsKCl",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
       "location": "Seerundweg, Parkplatz Süd",
       "duration_min": 75
     },
@@ -424,14 +424,14 @@
       "preview": null,
       "confirm": null,
       "confirm_until": null,
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
       "event_id": null
     }
   },
   "list_participants#fehler": {
     "title": "Fehler: Diese Liste sehen nur Verantwortliche",
     "method": "GET",
-    "path": "/api/v1/personal/list_participants?id=f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+    "path": "/api/v1/personal/list_participants?id=754cd431-0c29-5fa5-9d3e-ee88e79caa42",
     "headers": {
       "Authorization": "Bearer cfk_…"
     },
@@ -453,7 +453,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
       "reason": "Weg gesperrt"
     },
     "status": 200,
@@ -470,8 +470,8 @@
           "text": null
         }
       },
-      "confirm": "LEjMn4TlVj2GKLXa",
-      "confirm_until": "2026-12-25T23:23:02.731095+01:00",
+      "confirm": "ukkpMhH-05zhX749",
+      "confirm_until": "2026-12-26T02:57:55.156221+01:00",
       "id": null,
       "event_id": null
     }
@@ -485,8 +485,8 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "confirm": "LEjMn4TlVj2GKLXa",
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "confirm": "ukkpMhH-05zhX749",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
       "reason": "Weg gesperrt"
     },
     "status": 200,
@@ -495,7 +495,7 @@
       "preview": null,
       "confirm": null,
       "confirm_until": null,
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
       "event_id": null
     }
   },
@@ -508,7 +508,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "id": "f2ecb78e-d847-5afd-babe-81c7f2bccbb2",
+      "id": "754cd431-0c29-5fa5-9d3e-ee88e79caa42",
       "reason": "Weg gesperrt"
     },
     "status": 409,
@@ -529,7 +529,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "id": "c02c90b1-83e9-5747-9ccd-c9be0d96204d",
+      "id": "f65ce841-f054-5b5e-b53d-cce1af78b32f",
       "scope": "all",
       "start_at": "2027-01-12T19:30:00"
     },
@@ -552,7 +552,7 @@
     },
     "body": {
       "group_ids": [
-        "01a2af48-52c7-73d7-8e3b-7e03a3c229bb"
+        "01a2b00d-0997-7891-a5c1-42ab5dcacd39"
       ],
       "title": "Neue Startzeit",
       "request_id": "news-startzeit",
@@ -560,7 +560,7 @@
     },
     "status": 200,
     "response": {
-      "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4"
+      "id": "01a2b00d-0f67-742d-b8dc-d014d1604068"
     }
   },
   "publish_news": {
@@ -572,7 +572,7 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4"
+      "id": "01a2b00d-0f67-742d-b8dc-d014d1604068"
     },
     "status": 200,
     "response": {
@@ -588,8 +588,8 @@
           "text": "Ab **März** starten wir um 18:30 Uhr."
         }
       },
-      "confirm": "tNyzsUgvrslz0OcY",
-      "confirm_until": "2026-12-25T23:23:02.896895+01:00",
+      "confirm": "W-Toz8Oz09uhx6jv",
+      "confirm_until": "2026-12-26T02:57:55.674092+01:00",
       "id": null,
       "event_id": null
     }
@@ -603,8 +603,8 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "confirm": "tNyzsUgvrslz0OcY",
-      "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4"
+      "confirm": "W-Toz8Oz09uhx6jv",
+      "id": "01a2b00d-0f67-742d-b8dc-d014d1604068"
     },
     "status": 200,
     "response": {
@@ -612,7 +612,7 @@
       "preview": null,
       "confirm": null,
       "confirm_until": null,
-      "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4",
+      "id": "01a2b00d-0f67-742d-b8dc-d014d1604068",
       "event_id": null
     }
   },
@@ -625,8 +625,8 @@
       "Content-Type": "application/json"
     },
     "body": {
-      "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4",
-      "confirm": "tNyzsUgvrslz0OcY"
+      "id": "01a2b00d-0f67-742d-b8dc-d014d1604068",
+      "confirm": "W-Toz8Oz09uhx6jv"
     },
     "status": 409,
     "response": {
@@ -648,13 +648,13 @@
     "response": {
       "news": [
         {
-          "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4",
-          "published_at": "2026-12-25T23:18:02.909295+01:00",
+          "id": "01a2b00d-0f67-742d-b8dc-d014d1604068",
+          "published_at": "2026-12-26T02:52:55.682420+01:00",
           "important": false,
           "audience": "groups",
           "groups": [
             {
-              "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
+              "id": "01a2b00d-0997-7891-a5c1-42ab5dcacd39",
               "name": "Lauftreff am See"
             }
           ],
@@ -671,19 +671,19 @@
   "get_news": {
     "title": "Beispiel",
     "method": "GET",
-    "path": "/api/v1/personal/get_news?id=01a2af48-54f6-71b5-a5b5-38798d6565c4",
+    "path": "/api/v1/personal/get_news?id=01a2b00d-0f67-742d-b8dc-d014d1604068",
     "headers": {
       "Authorization": "Bearer cfk_…"
     },
     "status": 200,
     "response": {
-      "id": "01a2af48-54f6-71b5-a5b5-38798d6565c4",
-      "published_at": "2026-12-25T23:18:02.909295+01:00",
+      "id": "01a2b00d-0f67-742d-b8dc-d014d1604068",
+      "published_at": "2026-12-26T02:52:55.682420+01:00",
       "important": false,
       "audience": "groups",
       "groups": [
         {
-          "id": "01a2af48-52c7-73d7-8e3b-7e03a3c229bb",
+          "id": "01a2b00d-0997-7891-a5c1-42ab5dcacd39",
           "name": "Lauftreff am See"
         }
       ],

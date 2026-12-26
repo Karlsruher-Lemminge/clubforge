@@ -1222,7 +1222,11 @@ def test_ohne_dienst_kommen_offene_loeschhinweise_noch_an(client, owner, slug, r
     assert go(receiver, *[d.id for d in rows]) == 2
     assert [json.loads(b)["type"] for path, _, b in receiver.got if path.endswith(slug)] == ["MemberAnonymized"]
     wait_dispatched(owner, one(owner, "SELECT id FROM plugin WHERE slug = :s", s=slug)[0])
-    assert left() == 0
+    gone = left() == 0
+    assert gone, ([(d.event_type, d.status, d.reason) for d in deliveries(owner, sid)],
+                  one(owner, """SELECT array_agg(e.type || ' ' || e.aggregate_id) FROM domain_event e
+                                JOIN event_consumer_offset o ON o.consumer = 'webhooks'
+                                WHERE (e.txid, e.seq) > (o.last_txid, o.last_seq)"""))
 
 
 def test_abo_endet_erst_wenn_der_verteiler_so_weit_ist(client, owner, slug):
