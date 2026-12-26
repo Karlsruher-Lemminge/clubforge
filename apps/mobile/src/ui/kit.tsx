@@ -208,7 +208,7 @@ export function CompactFace({ style }: { style: StyleProp<ViewStyle> }) {
 }
 
 export const KEYBOARD_SCROLL =
-  Platform.OS === 'ios' ? ({ keyboardShouldPersistTaps: 'handled', automaticallyAdjustKeyboardInsets: true } as const) : ({ keyboardShouldPersistTaps: 'handled' } as const);
+  Platform.OS === 'ios' ? ({ keyboardShouldPersistTaps: 'handled', automaticallyAdjustKeyboardInsets: true, keyboardDismissMode: 'on-drag' } as const) : ({ keyboardShouldPersistTaps: 'handled' } as const);
 
 /**
  * Wie viel die Tastatur von dieser Fläche verdeckt. Gemessen in Bildschirmkoordinaten; `KeyboardAvoidingView` rechnet
@@ -308,15 +308,54 @@ export function KeyboardSafe({ children, style, testID }: { children: ReactNode;
 /**
  * Rahmen um ganze Seiten und um den Inhalt von Dialogen mit Eingabefeldern: endet unter Android über der Tastatur. Das
  * Fenster reicht dort bis zum Bildschirmrand (edge-to-edge) und wird deshalb nicht mehr vom System verkleinert.
- * Scrollflächen holen das aktive Feld selbst ins Bild. Ein `Modal` hat ein eigenes Fenster und braucht einen eigenen Rahmen.
+ * Scrollflächen holen das aktive Feld selbst ins Bild. Ein `Modal` hat ein eigenes Fenster und braucht einen eigenen Rahmen;
+ * mit `sheet` gilt er auch unter iOS, sonst liegt der Knopf im Fuß des Blatts unter der Tastatur. Das Blatt bleibt dann
+ * unter der Statusleiste, sein Inhalt gehört in `SheetScroll`.
  */
-export function KeyboardRoom({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function KeyboardRoom({ children, style, sheet }: { children: ReactNode; style?: StyleProp<ViewStyle>; sheet?: boolean }) {
   const ref = useRef<View>(null);
-  const pad = useKeyboardOverlap(ref, Platform.OS === 'android');
+  const insets = useSafeAreaInsets();
+  const ios = Platform.OS === 'ios' && !!sheet;
+  const overlap = useKeyboardOverlap(ref, Platform.OS === 'android' || ios);
+  // Das Blatt hält unten schon den Abstand zum Home-Balken, der liegt jetzt unter der Tastatur
+  const pad = ios ? Math.max(0, overlap - insets.bottom) : overlap;
   return (
-    <View ref={ref} collapsable={false} style={[styles.fill, style, pad ? { paddingBottom: pad } : null]}>
+    <View ref={ref} collapsable={false} style={[styles.fill, style, ios ? { paddingTop: insets.top } : null, pad ? { paddingBottom: pad } : null]}>
       {/* Eigene Ebene: absolut platzierte Hinweise (Toasts) beachten das Padding sonst nicht */}
       <View style={styles.fill}>{children}</View>
+    </View>
+  );
+}
+
+/**
+ * Inhalt eines Blatts in `KeyboardRoom sheet`. Das Blatt wird mit der Tastatur kleiner; der automatische Einzug von iOS
+ * rechnet mit der alten Höhe und ließe das aktive Feld hinter dem Fuß stehen. Deshalb holt es diese Fläche selbst ins Bild.
+ */
+export function SheetScroll({ children, ...props }: ScrollViewProps) {
+  const scroll = useRef<ScrollView>(null);
+  const frame = useRef<View>(null);
+  const offset = useRef(0);
+  const reveal = () => {
+    const input = RNTextInput.State.currentlyFocusedInput();
+    if (Platform.OS !== 'ios' || !input) return;
+    frame.current?.measureInWindow((_x, top, _w, height) =>
+      input.measureInWindow((_ix, y, _iw, h) => {
+        // Bei hohen Feldern zählt der Anfang
+        const move = Math.min(y + h + 12 - (top + height), y - 12 - top);
+        if (move > 0) scroll.current?.scrollTo({ y: offset.current + move, animated: true });
+      }),
+    );
+  };
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardDidShow', reveal);
+    return () => show.remove();
+  }, []);
+  return (
+    <View ref={frame} collapsable={false} onLayout={reveal} style={{ flexShrink: 1 }}>
+      <ScrollView ref={scroll} scrollEventThrottle={16} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'} {...props}>
+        {children}
+      </ScrollView>
     </View>
   );
 }

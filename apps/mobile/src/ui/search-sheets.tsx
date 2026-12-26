@@ -4,7 +4,7 @@
  */
 import { addMonths, dateLocale, fmtMonth, monthGrid, presetRange, RANGE_PRESETS, type SearchFilters, todayValue } from '@clubforge/core';
 import { type ReactNode, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useGroupTone } from '../group-tones';
@@ -13,7 +13,7 @@ import { useDirectory, useMyRudel } from '../data';
 import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { ChevronLeft, ChevronRight, type IconType, X } from './icons';
-import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, KeyboardRoom, ListRow, Text, TextInput } from './kit';
+import { Avatar, Button, Chip, COMPACT_TARGET, CompactFace, Group, IconButton, KeyboardRoom, SheetScroll, ListRow, Text, TextInput } from './kit';
 import { focusRing, FONT, INPUT_RADIUS, RADIUS, useTheme } from './theme';
 
 /** Ein Filter in der Leiste; `value` gesetzt = gefüllt, mit eigenem Knopf zum Entfernen. */
@@ -59,10 +59,10 @@ function Sheet({ title, testID, onClose, children, footer }: { title: string; te
   const insets = useSafeAreaInsets();
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardRoom>
+      <KeyboardRoom sheet>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
         <View testID={testID} accessibilityViewIsModal style={[styles.sheet, { backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <SheetScroll contentContainerStyle={{ padding: 20, gap: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Text accessibilityRole="header" style={[FONT.heading, { flex: 1, fontSize: FS.xl, color: t.text }]}>
                 {title}
@@ -70,7 +70,7 @@ function Sheet({ title, testID, onClose, children, footer }: { title: string; te
               <IconButton testID={`${testID}-close`} icon={X} label={tr('common.close')} onPress={onClose} />
             </View>
             {children}
-          </ScrollView>
+          </SheetScroll>
           {footer ? <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>{footer}</View> : null}
         </View>
       </KeyboardRoom>

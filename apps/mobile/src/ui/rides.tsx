@@ -26,7 +26,7 @@ import {
 import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAllTerms } from '../club-config';
@@ -36,7 +36,7 @@ import { useMe } from '../session';
 import { TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
 import { Car, MessageCircle, Plus, X } from './icons';
-import { Avatar, Body, Button, Chip, IconButton, KeyboardRoom, KEYBOARD_SCROLL, SwitchRow, Tag, Text, TextField } from './kit';
+import { Avatar, Body, Button, Chip, IconButton, KeyboardRoom, SheetScroll, SwitchRow, Tag, Text, TextField } from './kit';
 import { FoldRow } from './occurrence/rows';
 import { PlaceMap } from './route-map';
 import { FONT, onFill, RADIUS, useTheme } from './theme';
@@ -305,7 +305,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
   const surface = { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1, borderRadius: RADIUS };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardRoom>
+      <KeyboardRoom sheet>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
         <View testID="ride-sheet" style={[styles.sheet, { backgroundColor: t.bg, paddingBottom: Math.max(insets.bottom, 12) }]}>
           <View style={styles.sheetHead}>
@@ -330,7 +330,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
               ) : null}
             </View>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }} {...KEYBOARD_SCROLL}>
+          <SheetScroll contentContainerStyle={{ padding: 16, gap: 16 }}>
             {sheet.mode === 'cancel' ? (
               <>
                 <Body>{tr('rides.cancelBody')}</Body>
@@ -409,7 +409,7 @@ function RideSheet({ o, sheet, onClose }: { o: OccurrenceRow; sheet: Sheet; onCl
                 {sheet.mode === 'offer' ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('rides.offerHint')}</Text> : null}
               </>
             )}
-          </ScrollView>
+          </SheetScroll>
           <View style={[styles.footer, { borderTopColor: t.divider }]}>
             <Button
               testID="ride-submit"

@@ -21,7 +21,7 @@ import {
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useClubConfig } from '../club-config';
@@ -30,7 +30,7 @@ import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FAMILY, FS } from './fonts';
 import { Check, Flag, Shield, X } from './icons';
-import { Button, IconButton, KeyboardRoom, KEYBOARD_SCROLL, SwitchRow, Text, TextField } from './kit';
+import { Button, IconButton, KeyboardRoom, SheetScroll, SwitchRow, Text, TextField } from './kit';
 import { CARD_RADIUS, focusRing, FONT, RADIUS, statusFill, type Theme, useTheme } from './theme';
 
 export interface ReportTarget {
@@ -135,7 +135,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardRoom>
+      <KeyboardRoom sheet>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={tr('common.close')} accessibilityRole="button" />
         <View testID="report-sheet" accessibilityViewIsModal style={[styles.sheet, { backgroundColor: t.bg, borderColor: t.border, paddingBottom: Math.max(insets.bottom, 0) }]}>
           <View style={styles.handleWrap}>
@@ -147,7 +147,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
             </Text>
             <IconButton testID="report-close" icon={X} label={tr('common.close')} onPress={onClose} />
           </View>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 16 }} {...KEYBOARD_SCROLL}>
+          <SheetScroll contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 16 }}>
             {already ? (
               <Finish onClose={onClose}>
                 <Text testID="report-duplicate" style={styles.lead(t)}>
@@ -260,7 +260,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
                 ) : null}
               </>
             )}
-          </ScrollView>
+          </SheetScroll>
           {!already && phase === 'form' ? (
             <View style={[styles.footer, { borderTopColor: t.divider, backgroundColor: t.surface }]}>
               <Button testID="report-submit" label={block && blockable ? tr('moderation.reportAndBlock') : tr('moderation.report')} disabled={!reason} onPress={submit} style={{ minHeight: 52 }} />
