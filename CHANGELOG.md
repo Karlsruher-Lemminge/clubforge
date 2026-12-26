@@ -22,6 +22,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   einzelne Personen frei, legen Rollen in der App fest und bestimmen, was die App erfährt. Mitglieder finden sie unter
   Ich › Apps und sehen beim ersten Öffnen, was hinausgeht. Wer austritt oder die Freigabe verliert, wird auch in der App
   abgemeldet. Anleitung mit Beispielen: [docs/apps](docs/apps/README.md).
+- **Einmalige Termine ganz bearbeiten:** Unter „Weitere Angaben“ lassen sich auch nach dem Anlegen Ort, Gruppen, Plätze,
+  Anmeldeschluss und Beginn der Zusagen ändern. Bisher ging das nur bei Serien.
+
+## [0.8.3] - 2026-12-26
+
+### Neu
 - **Plugins benachrichtigen Personen und Rollen:** Ein Plugin kann einzelne Personen benachrichtigen, die ihm zugestimmt haben,
   und alle mit einer seiner Rollen, etwa „Neuer Beleg“ an die Kasse. Es steht immer als Absender davor. Aus einer Seite
   heraus geht das nur mit festem Text aus dem Plugin. Wer von einem Plugin nichts hören will,
@@ -1179,7 +1185,8 @@ Erste Fassung für den Pilotbetrieb. Funktionen und Schnittstellen können sich 
 - Der Installer ist bisher nur im Trockenlauf und lokal getestet, noch nicht auf einem frischen Cloud-Server.
 - Native Push-Nachrichten (APNs/FCM) und Store-Builds fehlen noch; Push gibt es im Browser.
 
-[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.2...HEAD
+[Unveröffentlicht]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Karlsruher-Lemminge/clubforge/compare/v0.7.0...v0.8.0
