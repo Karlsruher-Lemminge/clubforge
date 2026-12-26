@@ -65,7 +65,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 
 - Schreibe `read` so eng wie möglich. Vereins-Admins lesen nur mit `role:club_admin`.
 - `visible_to` und ausgeblendete Knöpfe schützen nichts. Schutz ist allein `read` und `write`.
-- Verwende `sync: false`.
+- Verwende `sync: false`. Ausnahme: Formulare und Tabellen im Manifest, die ohne Netz gehen sollen und die alle lesen dürfen.
 - Neue Felder sind freiwillig, denn alte Datensätze haben sie nicht.
 
 **Dienst**
@@ -81,7 +81,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 |---|---|
 | Für ein einfaches Formular eine eigene Seite bauen | `ui.form` und `ui.table` im Manifest (`min_clubforge` ab `0.8.7`): laufen in allen Apps, auch offline |
 | Seite ohne Weg dorthin | `"slots": [{ "slot": "nav.more", "page": "start" }]` ergibt einen Menüeintrag |
-| Feste Karte an `group.section` oder `profile.section` | nur `home.card` und `event.section` werden angezeigt |
+| `min_clubforge` aus einem Beispiel übernehmen | [Tabelle der Versionen](referenz/manifest.md#min_clubforge): Rechte und Felder brauchen je eine Mindestversion |
 | `records.put` mit `owner: { type: 'member', id: null }` beim Anlegen | `owner: { type: 'member' }` |
 | `rejected` mit `record_id_taken` als Fehler zeigen | Der Datensatz ist angelegt |
 | `act.run` benutzen | antworten mit `unavailable` |

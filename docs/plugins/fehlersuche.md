@@ -21,6 +21,8 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `too_large` | mehr als 12 MB | Bilder verkleinern, nicht Benötigtes weglassen |
 | `namespace_taken` | die `id` gehört schon einem anderen Dienstkonto, oder es liegen noch alte Daten darunter | andere `id` |
 | `sync_fixed` | eine Sammlung mit `"sync": true` sollte nur noch online sein | neue Sammlung anlegen |
+| `update_unreachable` | die Adresse für Updates antwortet nicht, oder die JSON-Datei dort ist ungültig | Adresse im Browser öffnen, [Aufbau](referenz/manifest.md#neue-fassungen-melden) prüfen |
+| `update_mismatch` | Prüfsumme falsch, oder dort liegt ein anderes Plugin | der Herausgeber lädt erst das Paket hoch und ändert dann die JSON-Datei |
 | ZIP vom Mac oder aus Windows wird abgelehnt | zusätzliche Dateien, oder das Manifest liegt in einem Unterordner | mit `scripts/plugin.py pack` packen |
 
 ## Freigeben
@@ -29,10 +31,11 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 |---|---|---|
 | **Freigeben und aktivieren** lässt sich nicht drücken | Adresse des Dienstes fehlt, oder es ist nicht gewählt, wo das Plugin schreiben darf | Adresse eintragen; **Im ganzen Verein** oder **Nur für ausgewählte Gruppen** wählen (`restriction_choice`) |
 | `invalid_url` | Adresse ohne `https`, mit anderem Port oder nicht öffentlich | öffentliche `https`-Adresse auf Port 443 |
-| `own_host` | der Dienst soll unter der Adresse von clubforge laufen | eigene Adresse nehmen, etwa `dienst.example.org` |
+| `own_host` | der Dienst soll unter der Adresse von clubforge laufen | eigene Adresse nehmen, etwa `dienst.example.org`, oder `"mode": "proxied"` für einen [Container daneben](betrieb.md#dienst-neben-clubforge) |
 | `scope_required` | ein Pflichtrecht ist abgewählt | erteilen oder das Plugin nicht nutzen |
 | `scope_conflict` | zwei Rechte dürfen nicht zusammen erteilt werden | eines weglassen |
 | `restriction_required` | ein erteiltes Recht gibt es nur mit Auswahl von Gruppen | **Nur für ausgewählte Gruppen** |
+| `form_restricted` | öffentliches Formular an einem Plugin, das nur für Gruppen gilt | **Im ganzen Verein** wählen |
 | `stale`, `version_changed` | jemand hat das Plugin inzwischen geändert | Seite neu laden |
 | Token nicht notiert | clubforge zeigt es nur einmal | am Plugin **Dienst › Neues Token** |
 
@@ -79,7 +82,6 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | beim Anlegen mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) wiederholen; sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
 | `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
 | Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |
-
 | Termine einer Gruppe fehlen in `events.list` | die Person ist nicht in der Gruppe; eine Rolle im Plugin hilft nicht, `club: true` schon | [welche Termine kommen](referenz/bruecke.md#eventslist) |
 | nur ein Teil der Termine oder Einträge | `next_cursor` nicht beachtet | [blättern](rezepte/termine-anzeigen.md) |
 | Konsole: „focus-without-user-activation“ | Fokus beim Laden der Seite gesetzt | erst nach einer Bedienung, siehe [Abschottung](konzepte.md#abschottung) |
@@ -102,11 +104,15 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `422 invalid_record` | Baustein passt nicht zum festen Schema | Felder und Längen prüfen; `link.url` braucht `https` |
 | `429 rate_limited` | mehr als 120 Anfragen je Minute | `Retry-After` abwarten, Aufrufe zusammenfassen |
 | `429 notify_limit` | Kontingent für Mitteilungen erschöpft | [Grenzen](rezepte/benachrichtigung-senden.md#grenzen) |
+| `429 chat_limit` | mehr als 30 Nachrichten je Kanal und Stunde oder 300 am Tag | `Retry-After` abwarten, Meldungen zusammenfassen |
+| `404 channel_not_found` | Gruppe nicht freigegeben, Kanal unbekannt, oder die Nachricht unter `reply_to_id` spricht das Plugin nicht an | `GET /plugin/channels` nennt die erlaubten Kanäle |
+| `429 bulk_change` | zu viele Termine in einer Stunde abgesagt, verlegt oder gelöscht | ein Vereins-Admin prüft und wählt am Plugin **Wieder freigeben** |
+| `409 source_not_chosen` | der Dienst ist nicht als Mitgliederquelle ausgewählt | **Verwaltung › Mitgliederquelle** |
 | `CERTIFICATE_VERIFY_FAILED` | selbst signiertes Zertifikat im Testverein | `SSL_CERT_FILE` auf dessen Stammzertifikat setzen |
 
 ## Ereignisse kommen nicht an
 
-1. Ist die **Adresse des Dienstes** öffentlich? clubforge hängt `/webhook` an.
+1. Ist die **Adresse des Dienstes** öffentlich? clubforge hängt `/webhook` an. Läuft er als Container neben clubforge, zeigt `deploy/plugin.sh list` auf dem Server, ob er läuft; Schritt 2 entfällt dann.
 2. Antwortet der Dienst? `curl -i -X POST https://dienst.example.org/webhook` muss mit `401` antworten, nicht mit einem Fehler des Webservers.
 3. Steht am Plugin „Nach vielen Fehlversuchen bekommt der Dienst keine Ereignisse mehr.“? Erst reparieren, dann **Ereignisse wieder senden**.
 4. Nennt das Manifest das Ereignis unter `webhooks`, und ist das Recht dazu erteilt?

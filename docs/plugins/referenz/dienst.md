@@ -6,7 +6,7 @@ Ein Dienst ist ein eigener Server, der zum Plugin gehört. Du brauchst ihn für 
 "service": { "mode": "external", "url": "https://dienst.example.org" }
 ```
 
-Die Adresse ist ein Vorschlag, der Admin darf eine andere eintragen. Bei der Freigabe erscheinen **einmalig** ein Token (`cfi_…`) und ein Geheimnis für Webhooks (`whsec_…`). Beide gehören in die Umgebung des Dienstes, nie ins Paket.
+Die Adresse ist ein Vorschlag, der Admin darf eine andere eintragen. Mit `"mode": "proxied"` läuft der Dienst stattdessen als [Container neben clubforge](../betrieb.md#dienst-neben-clubforge), ohne eigene Adresse. Bei der Freigabe erscheinen **einmalig** ein Token (`cfi_…`) und ein Geheimnis für Webhooks (`whsec_…`). Beide gehören in die Umgebung des Dienstes, nie ins Paket.
 
 Den Weg bis zum laufenden Dienst zeigt der [Schnellstart](../schnellstart/dienst.md). Diese Seite beschreibt, was für Plugins gilt; Anfragen, Antworten und Grenzen der gemeinsamen Schnittstelle stehen in der
 [Integrations-API](../../api/integration.md).
@@ -60,6 +60,7 @@ In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
 - **Private Gruppen** kommen nirgends vor. `GET /groups` antwortet mit `{ "groups": [{ "id": "…", "name": "Laufen" }] }`.
 - **`GET /events` nennt auch Termine einzelner Gruppen.** Sie stehen in `rudel_ids`; ist es leer, ist der Termin für alle. Was der ganze Verein liest, darf nur Termine
   mit leerem `rudel_ids` nennen ([warum](../datenschutz.md#nicht-mehr-zeigen-als-die-app)).
+- **`GET /changes` ist für Dienstkonten ohne Plugin.** Ein Plugin bekommt dort `403 plugin_account`; nimm [Webhooks](webhooks.md).
 - Ist das Plugin abgeschaltet, antwortet jeder Aufruf mit `token_revoked`.
 
 ## Eigenes Plugin
@@ -222,7 +223,7 @@ Themen und Termin-Chats gibt es für Plugins nicht.
 }
 ```
 
-- `key` ist dein eigener Schlüssel. Dieselbe Anfrage noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`.
+- `key` ist dein eigener Schlüssel. Dieselbe Anfrage binnen 24 Stunden noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`. Nimm für jede neue Nachricht einen neuen Schlüssel, auch nach Tagen: Ein alter führt dann zu einem Fehler.
 - `text` hat höchstens 4000 Zeichen und kennt dieselbe Auszeichnung wie der Chat. Der Wortfilter des Vereins gilt auch hier (`blocked_word`).
 - Höchstens 30 Nachrichten je Kanal und Stunde und 300 am Tag, danach `429 chat_limit` mit `Retry-After`.
 - `DELETE /plugin/messages/{id}` löscht eine eigene Nachricht. Melden und entfernen können Mitglieder und Admins sie wie jede andere.

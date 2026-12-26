@@ -197,9 +197,10 @@ Weitet ein Update nichts aus, ist es nach dem Hochladen sofort aktiv. Sonst wart
 
 - neue Rechte, auch ein bisher freiwilliges, das Pflicht wird, und neue Webhooks,
 - `identity` von `none` auf `required`, ein neuer Name oder Herausgeber,
-- das erste Web-Paket, ein neuer, geänderter oder entfernter Dienst, neue `connect_hosts`,
+- das erste Web-Paket, ein neuer, geänderter oder entfernter Dienst, neue `connect_hosts` oder `egress_hosts`,
 - neue Sammlungen, ein anderer Besitzer, größere Lese- oder Schreibkreise, `sync` von `false` auf `true`,
-- neue Einstellungen mit `page: true` und neue Rollen in `stats.visible_to`.
+- neue Einstellungen mit `page: true` und neue Rollen in `stats.visible_to`,
+- neue oder geänderte Werkzeuge für Assistenten (`tools`), auch wenn sich nur die Beschreibung ändert.
 
 clubforge behält die aktive, die vorige und die wartende Fassung. Mit **Zurück zu …** dreht der Admin ein Update zurück; Daten ändert das nicht. Darf die vorige mehr als die aktive, braucht auch das eine Freigabe. Eine schon offene Seite
 arbeitet bis zum Neuladen mit dem alten Code weiter.

@@ -3,7 +3,7 @@
 Für Vereins-Admins: Plugins hochladen, prüfen, freigeben, aktualisieren und entfernen. Am Ende steht, was du brauchst, wenn du selbst den Dienst eines
 Plugins betreibst.
 
-Alles hier findest du im Browser unter **Verwaltung › Plugins**. Ein installiertes Plugin ist dort eine Zeile; tippe darauf, dann klappen seine Einstellungen und Knöpfe auf. In der Handy-App lassen sich Plugins ansehen, aber nicht hochladen. Fehlt der Punkt, schalte
+Alles hier findest du im Browser unter **Verwaltung › Plugins**. Ein installiertes Plugin ist dort eine Zeile; tippe darauf, dann klappen seine Einstellungen und Knöpfe auf. Hochladen sowie Daten sichern und einlesen gehen nur dort, alles andere auch in der Handy-App. Fehlt der Punkt, schalte
 unter **Verwaltung › Module** das Modul **Integrationen** ein.
 
 ## Vor dem Hochladen
@@ -58,6 +58,11 @@ Hand ändert, bleibt. Trägt es Verantwortliche ein, dürfen diese den Termin be
   es allen Vereins-Admins. Prüft erst, was geschah, dann **Wieder freigeben** (für eine Stunde).
 - **Entfernen:** Ihr wählt, ob die Termine stehen bleiben oder die künftigen entfallen. Installiert ihr dasselbe Plugin später wieder, bietet clubforge
   an, die früheren Termine zu übernehmen. Ohne das legt es sie ein zweites Mal an.
+
+### Plugins im Chat
+
+Mit dem Recht „In Kanälen schreiben“ schreibt ein Plugin unter seinem Namen in die Kanäle der Gruppen, die ihr auswählt, nie in Direktnachrichten. Darf es auch Nachrichten lesen, die es ansprechen,
+antwortet es auf `@Name`. Den übrigen Verlauf sieht es nicht. Seine Nachrichten lassen sich melden und entfernen wie alle anderen.
 
 ### Wer darf es nutzen?
 
@@ -158,6 +163,11 @@ Der Dienst bekommt die Nachricht, dass er seine Daten löschen soll. Ob er es tu
 
 Steht am Plugin „… Löschhinweis kam nicht an und wird nicht mehr zugestellt“, weiß der Dienst nicht, dass er Daten einer Person löschen muss. Schreibe den Betreiber direkt an.
 
+## Assistenten
+
+Bietet ein Plugin Werkzeuge an, steht dort der Schalter **Assistenten dürfen lesen**, zunächst aus. Ist er an, kann der [Assistent](../mcp/README.md), den ein Mitglied verbunden hat, Einträge des Plugins lesen, nie ändern:
+was alle lesen dürfen, sonst nur, was das Mitglied selbst angelegt hat. Die Daten gehen damit an den Anbieter des Assistenten. Lies vorher, welche Sammlungen das Plugin freigibt.
+
 ## Öffentlich
 
 Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **Lass ihn aus,** wenn nur Mitglieder das Plugin nutzen sollen. Ist er an, öffnet
@@ -250,7 +260,7 @@ Zertifikat und keinen offenen Port. Einrichten kann ihn nur, wer sich auf dem Se
 |---|---|
 | `deploy/plugin.sh list` | alle Dienste mit Zustand, Image und freigegebenen Zielen |
 | `deploy/plugin.sh update <id> --image …:1.1.0` | neue Fassung |
-| `deploy/plugin.sh update <id> --token` | nach **Neues Token** oder **Neues Geheimnis**: beide neu eingeben |
+| `deploy/plugin.sh update <id> --token` | nach **Neues Token** oder **Neues Webhook-Geheimnis**: beide neu eingeben |
 | `deploy/plugin.sh update <id> --memory 512m` | mehr Speicher, Standard sind 256 MB |
 | `deploy/plugin.sh remove <id>` | anhalten und abmelden; die Daten bleiben, mit `--delete-data` sind sie weg |
 

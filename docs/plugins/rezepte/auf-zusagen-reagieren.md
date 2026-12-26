@@ -3,7 +3,7 @@
 **Ergebnis:** Sagt jemand zu oder ab, steht kurz danach im Termin, wie viele Plätze noch frei sind.
 
 **Grundlage:** [Vorlage `dienst`](../../../plugins/vorlagen/dienst). Du brauchst `clubforge_api.py`, `ed25519.py` und `dienst.py`, dazu eine
-[öffentliche https-Adresse](../schnellstart/dienst.md#mit-öffentlicher-adresse).
+[öffentliche https-Adresse](../schnellstart/dienst.md#mit-öffentlicher-adresse) oder den Dienst als [Container neben clubforge](../betrieb.md#dienst-neben-clubforge).
 
 Datei `clubforge-plugin.json`, ohne ZIP hochladen:
 

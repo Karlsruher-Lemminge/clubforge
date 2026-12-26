@@ -36,7 +36,7 @@ MANIFEST = {
     "Manifest.settings": "Einstellungen für die Verwaltung",
     "Manifest.roles": "Eigene Rollen des Plugins",
     "Manifest.collections": "Name der Sammlung → ihr Aufbau: [Sammlungen](sammlungen.md)",
-    "Manifest.blocks": "Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten",
+    "Manifest.blocks": "Formulare, Tabellen und feste Karten ohne eigenes HTML",
     "Manifest.pages": "Seiten des Plugins",
     "Manifest.slots": "Wo Seiten und feste Karten in der App erscheinen: "
     "[Stellen und Blöcke](stellen-und-bloecke.md)",
@@ -52,7 +52,7 @@ MANIFEST = {
     "Setting.key": "Name, unter dem Seite und Dienst den Wert lesen",
     "Setting.type": "Art; `secret` sieht nur der Dienst",
     "Setting.help": "Hinweis unter dem Feld",
-    "Setting.required": "Ohne Wert lässt sich das Plugin nicht freigeben",
+    "Setting.required": "Fehlt der Wert, mahnt die Verwaltung „Pflichtangaben fehlen“; das Plugin läuft trotzdem",
     "Setting.label": "Beschriftung",
     "NoticeTemplate.to": "`self`: die Person, die die Seite benutzt; `role:<id>`: alle mit dieser Rolle des Plugins",
     "NoticeTemplate.title": "Überschrift; davor setzt clubforge den Namen des Plugins",

@@ -228,7 +228,7 @@ Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfähr
 - **Neue oder strengere Regel:** Vorhandene Einträge bleiben, auch wenn sie sie schon verletzen. Neue kommen erst dazu, wenn wieder Platz ist.
 - **Wiederholen** mit demselben [`key`](bruecke.md#anlegen-ohne-doppel) meldet nie `limit_reached`, solange es den Eintrag gibt: Er kommt zurück, ohne Leserecht `record_id_taken`.
 - **Mit `sync: true`** gelten Grenzen auch, aber erst, wenn der Eintrag beim Server ankommt. Wer offline speichert, erfährt also später, dass nichts mehr frei war. Für knappe Plätze nimm `sync: false`.
-- **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` passend.
+- **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` auf `0.8.3`.
 
 ## Dateien
 
@@ -328,7 +328,7 @@ Kennung ein gewöhnlicher Text.
 
 ## `sync`
 
-Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer sehen. Noch zeigt sie dort kein Baustein an, deshalb lohnt es sich heute nicht. Beachte außerdem:
+Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer sehen. [Formulare und Tabellen](stellen-und-bloecke.md#blöcke-im-manifest) gehen damit auch ohne Netz. Eigene Seiten lesen über die Brücke immer vom Server, für sie lohnt es sich nicht. Beachte außerdem:
 
 - `read` muss genau `["viewers"]` sein, denn die Datensätze gehen an alle, die den Besitzer sehen, und an niemanden sonst. `plugin` darf dort nicht stehen: Der Dienst liest solche Sammlungen nie, eigene Datensätze kann er ersetzen und löschen. Soll er lesen, nimm `sync: false` und schreibe `plugin` in `read`.
 - Wer einen Datensatz angelegt hat, erfahren andere Mitglieder nicht (`author` ist `null`).

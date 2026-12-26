@@ -26,7 +26,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 |---|---|---|
 | eigene Seiten, in den Apps über den Browser des Geräts | ja | [Web-Paket](#bauarten) |
 | Menüeintrag, der eine Seite öffnet, auf allen Geräten | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
-| feste Karte unter „Verein“ oder am Termin, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
+| feste Karte unter „Verein“, am Termin, in einer Gruppe oder im eigenen Profil, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
+| Formular und Liste ohne Programmieren, auf allen Geräten | ja | [Blöcke](rezepte/formular-ohne-code.md) |
 | Eingaben speichern und wieder anzeigen, mit Rechten je Rolle | ja | [Sammlungen](referenz/sammlungen.md) |
 | Termine, Gruppen und Mitglieder lesen | ja | [Brücke](referenz/bruecke.md) oder [Dienst](referenz/dienst.md) |
 | eine Karte mit eigenem, veränderlichem Inhalt, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
@@ -39,6 +40,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | Statistik über Zu- und Absagen zeigen | ja, ohne Namen | [`stats.series`](referenz/bruecke.md#statsseries) |
 | Assistenten wie Claude Fragen zu den Daten des Plugins beantworten | ja, nur lesend | [`AssistantTool`](referenz/manifest.md#assistanttool) |
 | die Mitgliederliste aus einer anderen Verwaltung liefern | ja, mit Dienst | [Mitgliederliste](referenz/dienst.md#mitgliederliste-liefern) |
+| Daten des Plugins sichern oder aus einer Tabelle einlesen | ja, als Vereins-Admin | [Daten sichern und einlesen](betrieb.md#daten-sichern-und-einlesen) |
+| neue Fassungen anbieten, die der Verein auf Knopfdruck holt | ja | [`update_url`](referenz/manifest.md#neue-fassungen-melden) |
 | den Dienst direkt neben clubforge laufen lassen | ja, als Container | [Dienst neben clubforge](betrieb.md#dienst-neben-clubforge) |
 | lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
 | lesen, wer beim Termin war | ja, mit Dienst und nur mit Zustimmung | [`GET /attendance`](referenz/dienst.md#anwesenheit-lesen) |

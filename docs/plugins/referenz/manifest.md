@@ -42,7 +42,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `settings` | nein | Liste aus [Setting](manifest.md#setting), höchstens 40 | Einstellungen für die Verwaltung |
 | `roles` | nein | Liste aus [Role](manifest.md#role), höchstens 20 | Eigene Rollen des Plugins |
 | `collections` | nein | Objekt: Name → [Collection](manifest.md#collection), höchstens 20 | Name der Sammlung → ihr Aufbau: [Sammlungen](sammlungen.md) |
-| `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten |
+| `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und feste Karten ohne eigenes HTML |
 | `pages` | nein | Liste aus [AppPage](manifest.md#apppage) oder [BlocksPage](manifest.md#blockspage) oder [ExternalPage](manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
 | `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
 | `public_forms` | nein | Liste aus [PublicForm](manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](oeffentlich.md) |
@@ -55,6 +55,20 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `update_url` | nein | Text, höchstens 500 Zeichen | JSON-Datei mit der neuesten Fassung; clubforge sucht dort nur, wenn der Admin will |
 | `schedule` | nein | Liste aus [Schedule](manifest.md#schedule), höchstens 10 | feste Zeiten, zu denen clubforge den Dienst weckt |
 <!-- Ende erzeugt -->
+
+## `min_clubforge`
+
+Nimm die höchste Version aus dieser Tabelle, die du brauchst. Ältere Server lehnen das Manifest ab, oder sie nehmen es an und das Neue tut nichts.
+
+| Ab | Was dazukam |
+|---|---|
+| `0.8.2` | `key` bei `records.put` und alles, was unten nicht steht |
+| `0.8.3` | Menüeinträge und feste Karten, `limits`, `notices` und `notify.send`, `notify:member`, `notify:roles`, `commitments:read`, `events:read:club`, Verantwortliche |
+| `0.8.4` | `events:write`, `events:write:club` |
+| `0.8.5` | `schedule`, `tools`, `update_url`, `attendance:read`, `news:read:text`, `GET /groups/{id}/members` |
+| `0.8.6` | Dateien (`files`), `public_forms` |
+| `0.8.7` | Formulare und Tabellen in der App, `stats:read`, `stats:pseudonymous`, `chat:write`, `mode: proxied` |
+| `0.8.9` | `members:sync`; `chat:mentions`, denn vorher kam `BotMentioned` nie an |
 
 ## Text
 
@@ -98,7 +112,7 @@ Der Admin füllt die Felder in der Verwaltung. Die Seite liest Werte mit `page: 
 | `type` | ja | `text` \| `number` \| `boolean` \| `select` \| `secret` | Art; `secret` sieht nur der Dienst |
 | `label` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Beschriftung |
 | `help` | nein | [Text](manifest.md#text), höchstens 1.000 Zeichen | Hinweis unter dem Feld |
-| `required` | nein, sonst `false` | `true` \| `false` | Ohne Wert lässt sich das Plugin nicht freigeben |
+| `required` | nein, sonst `false` | `true` \| `false` | Fehlt der Wert, mahnt die Verwaltung „Pflichtangaben fehlen“; das Plugin läuft trotzdem |
 | `options` | nein | Liste aus [Option](manifest.md#option), 1 bis 50 | nur bei `select` |
 | `page` | nein, sonst `false` | `true` \| `false` | auch das Web-Paket bekommt den Wert, also jeder, der es öffnet |
 <!-- Ende erzeugt -->
@@ -343,8 +357,9 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 - Setzt ein Recht ein anderes voraus, stehen beide im Manifest.
 - Rechte, die eine Kennung oder einen Dienst brauchen, verlangen `identity: required` beziehungsweise `service`. Welche das sind, steht unter [Rechte](rechte.md).
 - `ext:write:<id>` für den eigenen Namespace gehört automatisch dazu. Trage kein `ext:write:…` ein.
-
 - `notify:member` und `notify:roles` brauchen einen Dienst oder eine Vorlage unter `notices`.
+- `stats:pseudonymous` geht nicht zusammen mit `commitments:read`, `attendance:read` oder `act:commitment.set`.
+- Ein Recht `stats:…` in einem Plugin mit Web-Paket braucht `stats`.
 
 **Benachrichtigungen**
 
@@ -353,7 +368,7 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 
 **`identity: none`**
 
-- Nicht zusammen mit `collections`, mit Rechten auf Personen oder Statistik und mit den Ereignissen `ExtensionAction`, `ExtensionSubmitted` und `ExtensionDeleted`.
+- Nicht zusammen mit `collections`, `notices`, `stats` und `tools`, mit Rechten auf Personen oder Statistik und mit den Ereignissen `ExtensionAction`, `ExtensionSubmitted` und `ExtensionDeleted`.
 
 **Einstellungen**
 
@@ -365,7 +380,12 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 - `role:<id>` nennt eine Rolle aus `roles` oder `role:club_admin`.
 - `editors` gibt es nur bei `owner` `rudel`, `event` und `occurrence`.
 - `plugin` in `read` oder `write` braucht einen Dienst.
-- `sync: true` geht nur mit genau `"read": ["viewers"]`.
+- `sync: true` geht nur mit genau `"read": ["viewers"]` und ohne Dateien.
+- Felder in `limits` sind Pflichtfelder mit einem einzelnen Wert: [Grenzen](sammlungen.md#grenzen).
+
+**Werkzeuge**
+
+- `collection` steht unter `collections`, und jedes Feld aus `fields` steht in deren Schema.
 
 **Öffentliche Formulare**
 
@@ -374,7 +394,7 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 
 **Dienst und Hosts**
 
-- `webhooks` braucht einen Dienst und das Recht zum Ereignis.
+- `webhooks` braucht einen Dienst und das Recht zum Ereignis, `schedule` braucht einen Dienst.
 - `connect_hosts` braucht ein Web-Paket, also eine Seite mit `kind: app`.
 - `url` gibt es nur bei `mode: external`, `egress_hosts` nur bei `proxied`.
 

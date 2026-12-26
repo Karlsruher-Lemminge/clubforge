@@ -159,6 +159,6 @@ def genuine(secret: str, header: str, body: bytes) -> bool:
 - Sonst wiederholt clubforge, die [Abstände](grenzwerte.md#webhooks) wachsen. Weiterleitungen gelten als Fehler.
 - Nachrichten können **doppelt und in anderer Reihenfolge** ankommen. Merke dir `id` und übergehe Bekanntes, oder lies den aktuellen Stand über die API, statt dich auf die Reihenfolge zu verlassen.
 - Nach 20 Fehlversuchen in Folge schaltet clubforge die Ereignisse ab. Löschhinweise gehen weiter hinaus. Der Admin sieht das unter **Verwaltung › Plugins** und schaltet dort wieder ein.
-- Der Dienst muss unter einer öffentlichen Adresse mit `https` auf Port 443 erreichbar sein.
+- Der Dienst muss unter einer öffentlichen Adresse mit `https` auf Port 443 erreichbar sein. Ein [Container neben clubforge](../betrieb.md#dienst-neben-clubforge) braucht das nicht.
 
 Die Zustellung ist dieselbe wie bei Dienstkonten ohne Plugin: [Webhooks der Integrations-API](../../api/webhooks.md).

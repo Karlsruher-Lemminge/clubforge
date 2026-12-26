@@ -6,7 +6,8 @@ Mit `"identity": "none"` bekommt das Plugin nie eine Kennung. Dafür gibt es fü
 Nachricht nimmt ein **eigener Dienst** an und leitet sie per Mail weiter. Damit nur Mitglieder schreiben, schickt die Seite einen
 Zugang ohne Person mit (`access.token`). Er ist für alle gleich, die ihn in derselben Stunde holen.
 
-**Du brauchst** eine öffentliche https-Adresse für den Dienst und einen Mailserver.
+**Du brauchst** eine öffentliche https-Adresse für den Dienst und einen Mailserver. Als [Container neben clubforge](../betrieb.md#dienst-neben-clubforge) geht
+es nicht: Der erreicht nach außen nur `https`, keinen Mailserver.
 
 **Grundlage:** [Vorlage `dienst`](../../../plugins/vorlagen/dienst). Diese drei Dateien ersetzen die gleichnamigen in `paket/`.
 

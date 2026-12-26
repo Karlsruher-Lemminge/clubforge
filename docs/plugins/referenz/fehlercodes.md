@@ -162,6 +162,8 @@ Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt 
 { "status": 422, "code": "invalid_record", "detail": "Der Baustein passt nicht zu seinem Schema", "issues": [{ "path": "/title", "message": "Dieses Feld ist Pflicht" }] }
 ```
 
+Im [Chat](dienst.md#im-kanal-einer-gruppe-schreiben) kommt außerdem `429 chat_limit`, wenn das Kontingent erschöpft ist.
+
 Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
 
 ## Knöpfe in Karten
@@ -179,7 +181,7 @@ Drückt jemand den Knopf einer [Karte](stellen-und-bloecke.md#anzeige-bausteine-
 
 ## Verwaltung
 
-Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
+Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen. Beim Holen eines Updates kommen `502 update_unreachable` (Adresse nicht erreichbar oder Angaben dort ungültig) und `502 update_mismatch` (Prüfsumme oder Plugin passt nicht) dazu.
 
 <!-- erzeugt: fehler verwaltung -->
 | Status | Code | Text |

@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 360.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 370.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -36,7 +36,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 |---|---|---|
 | eigene Seiten, in den Apps über den Browser des Geräts | ja | [Web-Paket](#bauarten) |
 | Menüeintrag, der eine Seite öffnet, auf allen Geräten | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
-| feste Karte unter „Verein“ oder am Termin, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
+| feste Karte unter „Verein“, am Termin, in einer Gruppe oder im eigenen Profil, mit Link zur Seite | ja | [`slots`](referenz/stellen-und-bloecke.md#stellen) |
+| Formular und Liste ohne Programmieren, auf allen Geräten | ja | [Blöcke](rezepte/formular-ohne-code.md) |
 | Eingaben speichern und wieder anzeigen, mit Rechten je Rolle | ja | [Sammlungen](referenz/sammlungen.md) |
 | Termine, Gruppen und Mitglieder lesen | ja | [Brücke](referenz/bruecke.md) oder [Dienst](referenz/dienst.md) |
 | eine Karte mit eigenem, veränderlichem Inhalt, auf allen Geräten | ja, mit Dienst | [Anzeige-Bausteine](referenz/stellen-und-bloecke.md#anzeige-bausteine-des-dienstes) |
@@ -49,6 +50,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | Statistik über Zu- und Absagen zeigen | ja, ohne Namen | [`stats.series`](referenz/bruecke.md#statsseries) |
 | Assistenten wie Claude Fragen zu den Daten des Plugins beantworten | ja, nur lesend | [`AssistantTool`](referenz/manifest.md#assistanttool) |
 | die Mitgliederliste aus einer anderen Verwaltung liefern | ja, mit Dienst | [Mitgliederliste](referenz/dienst.md#mitgliederliste-liefern) |
+| Daten des Plugins sichern oder aus einer Tabelle einlesen | ja, als Vereins-Admin | [Daten sichern und einlesen](betrieb.md#daten-sichern-und-einlesen) |
+| neue Fassungen anbieten, die der Verein auf Knopfdruck holt | ja | [`update_url`](referenz/manifest.md#neue-fassungen-melden) |
 | den Dienst direkt neben clubforge laufen lassen | ja, als Container | [Dienst neben clubforge](betrieb.md#dienst-neben-clubforge) |
 | lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
 | lesen, wer beim Termin war | ja, mit Dienst und nur mit Zustimmung | [`GET /attendance`](referenz/dienst.md#anwesenheit-lesen) |
@@ -479,9 +482,10 @@ Weitet ein Update nichts aus, ist es nach dem Hochladen sofort aktiv. Sonst wart
 
 - neue Rechte, auch ein bisher freiwilliges, das Pflicht wird, und neue Webhooks,
 - `identity` von `none` auf `required`, ein neuer Name oder Herausgeber,
-- das erste Web-Paket, ein neuer, geänderter oder entfernter Dienst, neue `connect_hosts`,
+- das erste Web-Paket, ein neuer, geänderter oder entfernter Dienst, neue `connect_hosts` oder `egress_hosts`,
 - neue Sammlungen, ein anderer Besitzer, größere Lese- oder Schreibkreise, `sync` von `false` auf `true`,
-- neue Einstellungen mit `page: true` und neue Rollen in `stats.visible_to`.
+- neue Einstellungen mit `page: true` und neue Rollen in `stats.visible_to`,
+- neue oder geänderte Werkzeuge für Assistenten (`tools`), auch wenn sich nur die Beschreibung ändert.
 
 clubforge behält die aktive, die vorige und die wartende Fassung. Mit **Zurück zu …** dreht der Admin ein Update zurück; Daten ändert das nicht. Darf die vorige mehr als die aktive, braucht auch das eine Freigabe. Eine schon offene Seite
 arbeitet bis zum Neuladen mit dem alten Code weiter.
@@ -587,7 +591,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 
 - Schreibe `read` so eng wie möglich. Vereins-Admins lesen nur mit `role:club_admin`.
 - `visible_to` und ausgeblendete Knöpfe schützen nichts. Schutz ist allein `read` und `write`.
-- Verwende `sync: false`.
+- Verwende `sync: false`. Ausnahme: Formulare und Tabellen im Manifest, die ohne Netz gehen sollen und die alle lesen dürfen.
 - Neue Felder sind freiwillig, denn alte Datensätze haben sie nicht.
 
 **Dienst**
@@ -603,7 +607,7 @@ Fehlt das Image, nennt `check` den Befehl zum Laden. Ein anderes wählst du mit 
 |---|---|
 | Für ein einfaches Formular eine eigene Seite bauen | `ui.form` und `ui.table` im Manifest (`min_clubforge` ab `0.8.7`): laufen in allen Apps, auch offline |
 | Seite ohne Weg dorthin | `"slots": [{ "slot": "nav.more", "page": "start" }]` ergibt einen Menüeintrag |
-| Feste Karte an `group.section` oder `profile.section` | nur `home.card` und `event.section` werden angezeigt |
+| `min_clubforge` aus einem Beispiel übernehmen | [Tabelle der Versionen](referenz/manifest.md#min_clubforge): Rechte und Felder brauchen je eine Mindestversion |
 | `records.put` mit `owner: { type: 'member', id: null }` beim Anlegen | `owner: { type: 'member' }` |
 | `rejected` mit `record_id_taken` als Fehler zeigen | Der Datensatz ist angelegt |
 | `act.run` benutzen | antworten mit `unavailable` |
@@ -1299,7 +1303,7 @@ Datei: docs/plugins/rezepte/auf-zusagen-reagieren.md
 **Ergebnis:** Sagt jemand zu oder ab, steht kurz danach im Termin, wie viele Plätze noch frei sind.
 
 **Grundlage:** [Vorlage `dienst`](../../plugins/vorlagen/dienst). Du brauchst `clubforge_api.py`, `ed25519.py` und `dienst.py`, dazu eine
-[öffentliche https-Adresse](schnellstart/dienst.md#mit-öffentlicher-adresse).
+[öffentliche https-Adresse](schnellstart/dienst.md#mit-öffentlicher-adresse) oder den Dienst als [Container neben clubforge](betrieb.md#dienst-neben-clubforge).
 
 Datei `clubforge-plugin.json`, ohne ZIP hochladen:
 
@@ -2309,7 +2313,8 @@ Mit `"identity": "none"` bekommt das Plugin nie eine Kennung. Dafür gibt es fü
 Nachricht nimmt ein **eigener Dienst** an und leitet sie per Mail weiter. Damit nur Mitglieder schreiben, schickt die Seite einen
 Zugang ohne Person mit (`access.token`). Er ist für alle gleich, die ihn in derselben Stunde holen.
 
-**Du brauchst** eine öffentliche https-Adresse für den Dienst und einen Mailserver.
+**Du brauchst** eine öffentliche https-Adresse für den Dienst und einen Mailserver. Als [Container neben clubforge](betrieb.md#dienst-neben-clubforge) geht
+es nicht: Der erreicht nach außen nur `https`, keinen Mailserver.
 
 **Grundlage:** [Vorlage `dienst`](../../plugins/vorlagen/dienst). Diese drei Dateien ersetzen die gleichnamigen in `paket/`.
 
@@ -3340,8 +3345,9 @@ Fassung 1.1.0 möchte zusätzlich Mitteilungen senden:
 4. **Freigeben und aktivieren** stellt um. **Nicht übernehmen** verwirft die neue Fassung.
 
 Ohne Rückfrage sofort aktiv wird eine Fassung, die nichts ausweitet, etwa eine reine Fehlerbehebung in deinen Dateien. Was als Ausweitung zählt:
-neue Rechte oder Ereignisse, ein größerer Kreis in `read` oder `write`, eine neue Sammlung, neue Hosts, ein neuer oder verlegter Dienst, ein
-anderer Name oder Herausgeber, die ersten eigenen Seiten, eine Einstellung, die neu mit `page: true` an die Seite geht.
+neue Rechte oder Ereignisse, ein größerer Kreis in `read` oder `write`, eine neue Sammlung, neue Hosts, ein neuer, verlegter oder entfernter Dienst, ein
+anderer Name oder Herausgeber, die ersten eigenen Seiten, ein neues oder geändertes Werkzeug für Assistenten. Alle Fälle:
+[Fassungen und Updates](konzepte.md#fassungen-und-updates).
 
 ## Was du beachten musst
 
@@ -3349,7 +3355,7 @@ anderer Name oder Herausgeber, die ersten eigenen Seiten, eine Einstellung, die 
   `optional_scopes` darf er ablehnen. Dein Dienst muss dann damit leben: `GET /plugin` nennt unter `scopes`, was gilt; ein Aufruf ohne Recht
   antwortet mit `403 missing_scope`.
 - **Dein Dienst bedient eine Weile beide Fassungen.** Du weißt nicht, wann der Verein zustimmt. `GET /plugin` nennt unter `version` die aktive.
-- **Verlangt die neue Fassung mehr über die Person** (`identity:name`, `identity:roles`, `members:read`), kann clubforge beim nächsten
+- **Verlangt die neue Fassung mehr über die Person** (`identity:name`, `identity:roles`, `members:read`, `members:external_id`), kann clubforge beim nächsten
   `identity.token` die Mitglieder erneut fragen.
 - Zurück geht es mit **Zurück zu 1.0.0**. Darf die alte Fassung mehr als die aktive, wartet auch sie erst auf eine Freigabe.
 
@@ -4156,7 +4162,7 @@ await bridge.call('notify.send', { notice: 'eingereicht', target: beleg });
 - **Recht:** `notify:member` für Vorlagen an `self`, `notify:roles` für Vorlagen an eine Rolle. Eine Zustimmung der Person ist nicht nötig.
 - **Wer etwas bekommt, erfährt die Seite nicht.** Bei einer Rolle bekommt die Person, die die Seite benutzt, selbst nichts, auch wenn sie die Rolle hat.
 - **Wiederholen ist gefahrlos:** Dieselbe Vorlage mit demselben `target` geht binnen einer Stunde nur einmal hinaus, die Antwort ist trotzdem `{}`.
-- Ältere clubforge kennen die Methode nicht (`unknown_method`) und lehnen ein Manifest mit `notices` ab. Setze `min_clubforge` entsprechend.
+- Ältere clubforge kennen die Methode nicht (`unknown_method`) und lehnen ein Manifest mit `notices` ab. Setze `min_clubforge` auf `0.8.3`.
 - Schreib nichts Vertrauliches in `title` und `body`: Eine Push-Nachricht steht auch auf dem Sperrbildschirm.
 
 Besondere Fehler: `not_found`, wenn es die Vorlage nicht gibt; `missing_scope`; `rate_limited` über den [Grenzen](referenz/grenzwerte.md#benachrichtigungen-von-einer-seite); `rejected` mit `empty_role`, wenn niemand die Rolle hat, und mit `invalid_target`, wenn die Vorlage kein `page` hat.
@@ -4270,7 +4276,7 @@ Ein Dienst ist ein eigener Server, der zum Plugin gehört. Du brauchst ihn für 
 "service": { "mode": "external", "url": "https://dienst.example.org" }
 ```
 
-Die Adresse ist ein Vorschlag, der Admin darf eine andere eintragen. Bei der Freigabe erscheinen **einmalig** ein Token (`cfi_…`) und ein Geheimnis für Webhooks (`whsec_…`). Beide gehören in die Umgebung des Dienstes, nie ins Paket.
+Die Adresse ist ein Vorschlag, der Admin darf eine andere eintragen. Mit `"mode": "proxied"` läuft der Dienst stattdessen als [Container neben clubforge](betrieb.md#dienst-neben-clubforge), ohne eigene Adresse. Bei der Freigabe erscheinen **einmalig** ein Token (`cfi_…`) und ein Geheimnis für Webhooks (`whsec_…`). Beide gehören in die Umgebung des Dienstes, nie ins Paket.
 
 Den Weg bis zum laufenden Dienst zeigt der [Schnellstart](schnellstart/dienst.md). Diese Seite beschreibt, was für Plugins gilt; Anfragen, Antworten und Grenzen der gemeinsamen Schnittstelle stehen in der
 [Integrations-API](../api/integration.md).
@@ -4322,6 +4328,7 @@ In Klammern steht das nötige Recht. Für Plugins gilt außerdem:
 - **Private Gruppen** kommen nirgends vor. `GET /groups` antwortet mit `{ "groups": [{ "id": "…", "name": "Laufen" }] }`.
 - **`GET /events` nennt auch Termine einzelner Gruppen.** Sie stehen in `rudel_ids`; ist es leer, ist der Termin für alle. Was der ganze Verein liest, darf nur Termine
   mit leerem `rudel_ids` nennen ([warum](datenschutz.md#nicht-mehr-zeigen-als-die-app)).
+- **`GET /changes` ist für Dienstkonten ohne Plugin.** Ein Plugin bekommt dort `403 plugin_account`; nimm [Webhooks](referenz/webhooks.md).
 - Ist das Plugin abgeschaltet, antwortet jeder Aufruf mit `token_revoked`.
 
 ## Eigenes Plugin
@@ -4484,7 +4491,7 @@ Themen und Termin-Chats gibt es für Plugins nicht.
 }
 ```
 
-- `key` ist dein eigener Schlüssel. Dieselbe Anfrage noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`.
+- `key` ist dein eigener Schlüssel. Dieselbe Anfrage binnen 24 Stunden noch einmal schreibt nichts Neues und antwortet mit `200` und `"duplicate": true`. Nimm für jede neue Nachricht einen neuen Schlüssel, auch nach Tagen: Ein alter führt dann zu einem Fehler.
 - `text` hat höchstens 4000 Zeichen und kennt dieselbe Auszeichnung wie der Chat. Der Wortfilter des Vereins gilt auch hier (`blocked_word`).
 - Höchstens 30 Nachrichten je Kanal und Stunde und 300 am Tag, danach `429 chat_limit` mit `Retry-After`.
 - `DELETE /plugin/messages/{id}` löscht eine eigene Nachricht. Melden und entfernen können Mitglieder und Admins sie wie jede andere.
@@ -4796,6 +4803,8 @@ Passt eine Anfrage schon in der Form nicht, etwa bei einer kaputten UUID, kommt 
 { "status": 422, "code": "invalid_record", "detail": "Der Baustein passt nicht zu seinem Schema", "issues": [{ "path": "/title", "message": "Dieses Feld ist Pflicht" }] }
 ```
 
+Im [Chat](referenz/dienst.md#im-kanal-einer-gruppe-schreiben) kommt außerdem `429 chat_limit`, wenn das Kontingent erschöpft ist.
+
 Wiederhole nur bei `429` (nach `Retry-After`) und bei `5xx`; alles andere scheitert beim nächsten Mal genauso.
 
 ## Knöpfe in Karten
@@ -4813,7 +4822,7 @@ Drückt jemand den Knopf einer [Karte](referenz/stellen-und-bloecke.md#anzeige-b
 
 ## Verwaltung
 
-Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
+Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen. Beim Holen eines Updates kommen `502 update_unreachable` (Adresse nicht erreichbar oder Angaben dort ungültig) und `502 update_mismatch` (Prüfsumme oder Plugin passt nicht) dazu.
 
 | Status | Code | Text |
 | --- | --- | --- |
@@ -5035,7 +5044,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `settings` | nein | Liste aus [Setting](referenz/manifest.md#setting), höchstens 40 | Einstellungen für die Verwaltung |
 | `roles` | nein | Liste aus [Role](referenz/manifest.md#role), höchstens 20 | Eigene Rollen des Plugins |
 | `collections` | nein | Objekt: Name → [Collection](referenz/manifest.md#collection), höchstens 20 | Name der Sammlung → ihr Aufbau: [Sammlungen](referenz/sammlungen.md) |
-| `blocks` | nein | Liste aus [FormBlock](referenz/stellen-und-bloecke.md#formular-uiform) oder [TableBlock](referenz/stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten |
+| `blocks` | nein | Liste aus [FormBlock](referenz/stellen-und-bloecke.md#formular-uiform) oder [TableBlock](referenz/stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und feste Karten ohne eigenes HTML |
 | `pages` | nein | Liste aus [AppPage](referenz/manifest.md#apppage) oder [BlocksPage](referenz/manifest.md#blockspage) oder [ExternalPage](referenz/manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
 | `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
 | `public_forms` | nein | Liste aus [PublicForm](referenz/manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](referenz/oeffentlich.md) |
@@ -5047,6 +5056,20 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `tools` | nein | Liste aus [AssistantTool](referenz/manifest.md#assistanttool), höchstens 10 | Sammlungen, die ein Assistent (MCP) lesen darf, sobald der Admin es einschaltet |
 | `update_url` | nein | Text, höchstens 500 Zeichen | JSON-Datei mit der neuesten Fassung; clubforge sucht dort nur, wenn der Admin will |
 | `schedule` | nein | Liste aus [Schedule](referenz/manifest.md#schedule), höchstens 10 | feste Zeiten, zu denen clubforge den Dienst weckt |
+
+## `min_clubforge`
+
+Nimm die höchste Version aus dieser Tabelle, die du brauchst. Ältere Server lehnen das Manifest ab, oder sie nehmen es an und das Neue tut nichts.
+
+| Ab | Was dazukam |
+|---|---|
+| `0.8.2` | `key` bei `records.put` und alles, was unten nicht steht |
+| `0.8.3` | Menüeinträge und feste Karten, `limits`, `notices` und `notify.send`, `notify:member`, `notify:roles`, `commitments:read`, `events:read:club`, Verantwortliche |
+| `0.8.4` | `events:write`, `events:write:club` |
+| `0.8.5` | `schedule`, `tools`, `update_url`, `attendance:read`, `news:read:text`, `GET /groups/{id}/members` |
+| `0.8.6` | Dateien (`files`), `public_forms` |
+| `0.8.7` | Formulare und Tabellen in der App, `stats:read`, `stats:pseudonymous`, `chat:write`, `mode: proxied` |
+| `0.8.9` | `members:sync`; `chat:mentions`, denn vorher kam `BotMentioned` nie an |
 
 ## Text
 
@@ -5083,7 +5106,7 @@ Der Admin füllt die Felder in der Verwaltung. Die Seite liest Werte mit `page: 
 | `type` | ja | `text` \| `number` \| `boolean` \| `select` \| `secret` | Art; `secret` sieht nur der Dienst |
 | `label` | ja | [Text](referenz/manifest.md#text), höchstens 80 Zeichen | Beschriftung |
 | `help` | nein | [Text](referenz/manifest.md#text), höchstens 1.000 Zeichen | Hinweis unter dem Feld |
-| `required` | nein, sonst `false` | `true` \| `false` | Ohne Wert lässt sich das Plugin nicht freigeben |
+| `required` | nein, sonst `false` | `true` \| `false` | Fehlt der Wert, mahnt die Verwaltung „Pflichtangaben fehlen“; das Plugin läuft trotzdem |
 | `options` | nein | Liste aus [Option](referenz/manifest.md#option), 1 bis 50 | nur bei `select` |
 | `page` | nein, sonst `false` | `true` \| `false` | auch das Web-Paket bekommt den Wert, also jeder, der es öffnet |
 
@@ -5299,8 +5322,9 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 - Setzt ein Recht ein anderes voraus, stehen beide im Manifest.
 - Rechte, die eine Kennung oder einen Dienst brauchen, verlangen `identity: required` beziehungsweise `service`. Welche das sind, steht unter [Rechte](referenz/rechte.md).
 - `ext:write:<id>` für den eigenen Namespace gehört automatisch dazu. Trage kein `ext:write:…` ein.
-
 - `notify:member` und `notify:roles` brauchen einen Dienst oder eine Vorlage unter `notices`.
+- `stats:pseudonymous` geht nicht zusammen mit `commitments:read`, `attendance:read` oder `act:commitment.set`.
+- Ein Recht `stats:…` in einem Plugin mit Web-Paket braucht `stats`.
 
 **Benachrichtigungen**
 
@@ -5309,7 +5333,7 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 
 **`identity: none`**
 
-- Nicht zusammen mit `collections`, mit Rechten auf Personen oder Statistik und mit den Ereignissen `ExtensionAction`, `ExtensionSubmitted` und `ExtensionDeleted`.
+- Nicht zusammen mit `collections`, `notices`, `stats` und `tools`, mit Rechten auf Personen oder Statistik und mit den Ereignissen `ExtensionAction`, `ExtensionSubmitted` und `ExtensionDeleted`.
 
 **Einstellungen**
 
@@ -5321,7 +5345,12 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 - `role:<id>` nennt eine Rolle aus `roles` oder `role:club_admin`.
 - `editors` gibt es nur bei `owner` `rudel`, `event` und `occurrence`.
 - `plugin` in `read` oder `write` braucht einen Dienst.
-- `sync: true` geht nur mit genau `"read": ["viewers"]`.
+- `sync: true` geht nur mit genau `"read": ["viewers"]` und ohne Dateien.
+- Felder in `limits` sind Pflichtfelder mit einem einzelnen Wert: [Grenzen](referenz/sammlungen.md#grenzen).
+
+**Werkzeuge**
+
+- `collection` steht unter `collections`, und jedes Feld aus `fields` steht in deren Schema.
 
 **Öffentliche Formulare**
 
@@ -5330,7 +5359,7 @@ deren Rechte sonst gälten; deshalb nennt das Manifest die Rollen. Auch Vereins-
 
 **Dienst und Hosts**
 
-- `webhooks` braucht einen Dienst und das Recht zum Ereignis.
+- `webhooks` braucht einen Dienst und das Recht zum Ereignis, `schedule` braucht einen Dienst.
 - `connect_hosts` braucht ein Web-Paket, also eine Seite mit `kind: app`.
 - `url` gibt es nur bei `mode: external`, `egress_hosts` nur bei `proxied`.
 
@@ -5397,7 +5426,7 @@ Beispiel: Kommt ein Feld für das Geburtsdatum dazu, soll das niemand übersehen
 | Einsendungen von einem Anschluss | 10 je Stunde, 30 am Tag |
 | Einsendungen je Formular | 60 je Stunde, 200 am Tag |
 | Einsendungen, die je Formular warten | 200 |
-| Größe einer Einsendung | 200 KB, der Datensatz wie sonst 64 KB |
+| Größe einer Einsendung | 200 KB, der Datensatz wie sonst 64 KiB |
 
 Dazu kommen ein unsichtbares Feld für Programme und eine Mindestzeit von drei Sekunden. Ein Rätsel zum Lösen gibt es nicht, und auch kein Skript und kein
 Cookie. Ist eine Grenze erreicht, sagt die Seite das; die Eingaben bleiben stehen.
@@ -5461,20 +5490,33 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 |---|---|---|---|
 | `events:read` | [`events.list`](referenz/bruecke.md#eventslist) | `GET /events`, Webhooks zu Terminen und Zusagen | – |
 | `events:read:club` | [`events.list`](referenz/bruecke.md#eventslist) mit `club: true` | – | – |
+| `events:write` | – | [`PUT /events/{key}`](referenz/dienst.md#eigene-termine) | – |
+| `events:write:club` | – | dasselbe mit Terminen an alle | – |
 | `commitments:read` | – | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) | – |
+| `attendance:read` | – | [`GET /attendance`](referenz/dienst.md#anwesenheit-lesen) | – |
 | `members:read` | [`members.search`](referenz/bruecke.md#memberssearch), Verantwortliche in [`events.list`](referenz/bruecke.md#eventslist) | `GET /members`, Verantwortliche in `GET /events`, Webhooks zu Gruppen | `member_id` |
 | `members:external_id` | – | – | `external_id` |
-| `groups:read` | [`groups.list`](referenz/bruecke.md#groupslist) | `GET /groups` | – |
+| `members:sync` | – | [`PUT /member-source`](referenz/dienst.md#mitgliederliste-liefern) | – |
+| `groups:read` | [`groups.list`](referenz/bruecke.md#groupslist) | `GET /groups`, mit `members:read` auch `GET /groups/{id}/members` | – |
 | `news:read` | – | Webhook `NewsPublished` | – |
+| `news:read:text` | – | `GET /news` | – |
+| `chat:write` | – | [`POST /plugin/messages`](referenz/dienst.md#im-kanal-einer-gruppe-schreiben) | – |
+| `chat:mentions` | – | Webhook `BotMentioned`, `GET /plugin/messages/{id}` | – |
 | `notify:send` | – | `POST /notify` | – |
 | `notify:member` | [`notify.send`](referenz/bruecke.md#notifysend) an die Person selbst | `POST /notify` mit `to.persons` | – |
 | `notify:roles` | [`notify.send`](referenz/bruecke.md#notifysend) an eine Rolle | `POST /notify` mit `to.role` | – |
+| `stats:read` | [`stats.series`](referenz/bruecke.md#statsseries) | – | – |
+| `stats:pseudonymous` | [`stats.commitments`](referenz/bruecke.md#statscommitments) | – | – |
 | `identity:name` | – | – | `name` |
 | `identity:roles` | – | – | `roles`, `groups` |
 
 Wie eine Seite Namen zeigt, steht im Rezept [Namen anzeigen](rezepte/namen-anzeigen.md).
 
 Was ins Plugin-Token kommt, erfährt nur dein Dienst sicher: Die Seite kann das Token lesen, aber nur der Dienst prüft die Unterschrift. Jede dieser Angaben nennt der Dialog, dem die Person zustimmt.
+
+`stats:pseudonymous` geht nicht zusammen mit `commitments:read` und `attendance:read`, auch nicht nacheinander: Hat das Plugin eines davon je bekommen, lehnt die Freigabe das andere mit `scope_conflict` ab. Sonst ließen sich die Einträge Personen zuordnen.
+
+Mit `commitments:read`, `attendance:read`, `events:write`, `chat:write` und `chat:mentions` muss der Admin das Plugin auf Gruppen beschränken (`restriction_required`).
 
 `members:read` hebt den Schutz durch die Kennung auf, denn der Dienst bekommt damit Mitglieds-IDs und Namen. Verlange es nur, wenn das Plugin ohne Namensliste nicht funktioniert.
 
@@ -5724,7 +5766,7 @@ Wer den Platz hat, steht nicht in der Antwort. **Dass** er vergeben ist, erfähr
 - **Neue oder strengere Regel:** Vorhandene Einträge bleiben, auch wenn sie sie schon verletzen. Neue kommen erst dazu, wenn wieder Platz ist.
 - **Wiederholen** mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) meldet nie `limit_reached`, solange es den Eintrag gibt: Er kommt zurück, ohne Leserecht `record_id_taken`.
 - **Mit `sync: true`** gelten Grenzen auch, aber erst, wenn der Eintrag beim Server ankommt. Wer offline speichert, erfährt also später, dass nichts mehr frei war. Für knappe Plätze nimm `sync: false`.
-- **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` passend.
+- **Ältere clubforge** kennen `limits` nicht und lehnen das Manifest ab. Setze `min_clubforge` auf `0.8.3`.
 
 ## Dateien
 
@@ -5820,7 +5862,7 @@ Kennung ein gewöhnlicher Text.
 
 ## `sync`
 
-Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer sehen. Noch zeigt sie dort kein Baustein an, deshalb lohnt es sich heute nicht. Beachte außerdem:
+Mit `sync: true` liegen die Datensätze auf den Geräten aller, die den Besitzer sehen. [Formulare und Tabellen](referenz/stellen-und-bloecke.md#blöcke-im-manifest) gehen damit auch ohne Netz. Eigene Seiten lesen über die Brücke immer vom Server, für sie lohnt es sich nicht. Beachte außerdem:
 
 - `read` muss genau `["viewers"]` sein, denn die Datensätze gehen an alle, die den Besitzer sehen, und an niemanden sonst. `plugin` darf dort nicht stehen: Der Dienst liest solche Sammlungen nie, eigene Datensätze kann er ersetzen und löschen. Soll er lesen, nimm `sync: false` und schreibe `plugin` in `read`.
 - Wer einen Datensatz angelegt hat, erfahren andere Mitglieder nicht (`author` ist `null`).
@@ -6198,7 +6240,7 @@ def genuine(secret: str, header: str, body: bytes) -> bool:
 - Sonst wiederholt clubforge, die [Abstände](referenz/grenzwerte.md#webhooks) wachsen. Weiterleitungen gelten als Fehler.
 - Nachrichten können **doppelt und in anderer Reihenfolge** ankommen. Merke dir `id` und übergehe Bekanntes, oder lies den aktuellen Stand über die API, statt dich auf die Reihenfolge zu verlassen.
 - Nach 20 Fehlversuchen in Folge schaltet clubforge die Ereignisse ab. Löschhinweise gehen weiter hinaus. Der Admin sieht das unter **Verwaltung › Plugins** und schaltet dort wieder ein.
-- Der Dienst muss unter einer öffentlichen Adresse mit `https` auf Port 443 erreichbar sein.
+- Der Dienst muss unter einer öffentlichen Adresse mit `https` auf Port 443 erreichbar sein. Ein [Container neben clubforge](betrieb.md#dienst-neben-clubforge) braucht das nicht.
 
 Die Zustellung ist dieselbe wie bei Dienstkonten ohne Plugin: [Webhooks der Integrations-API](../api/webhooks.md).
 
@@ -6211,7 +6253,7 @@ Datei: docs/plugins/betrieb.md
 Für Vereins-Admins: Plugins hochladen, prüfen, freigeben, aktualisieren und entfernen. Am Ende steht, was du brauchst, wenn du selbst den Dienst eines
 Plugins betreibst.
 
-Alles hier findest du im Browser unter **Verwaltung › Plugins**. Ein installiertes Plugin ist dort eine Zeile; tippe darauf, dann klappen seine Einstellungen und Knöpfe auf. In der Handy-App lassen sich Plugins ansehen, aber nicht hochladen. Fehlt der Punkt, schalte
+Alles hier findest du im Browser unter **Verwaltung › Plugins**. Ein installiertes Plugin ist dort eine Zeile; tippe darauf, dann klappen seine Einstellungen und Knöpfe auf. Hochladen sowie Daten sichern und einlesen gehen nur dort, alles andere auch in der Handy-App. Fehlt der Punkt, schalte
 unter **Verwaltung › Module** das Modul **Integrationen** ein.
 
 ## Vor dem Hochladen
@@ -6266,6 +6308,11 @@ Hand ändert, bleibt. Trägt es Verantwortliche ein, dürfen diese den Termin be
   es allen Vereins-Admins. Prüft erst, was geschah, dann **Wieder freigeben** (für eine Stunde).
 - **Entfernen:** Ihr wählt, ob die Termine stehen bleiben oder die künftigen entfallen. Installiert ihr dasselbe Plugin später wieder, bietet clubforge
   an, die früheren Termine zu übernehmen. Ohne das legt es sie ein zweites Mal an.
+
+### Plugins im Chat
+
+Mit dem Recht „In Kanälen schreiben“ schreibt ein Plugin unter seinem Namen in die Kanäle der Gruppen, die ihr auswählt, nie in Direktnachrichten. Darf es auch Nachrichten lesen, die es ansprechen,
+antwortet es auf `@Name`. Den übrigen Verlauf sieht es nicht. Seine Nachrichten lassen sich melden und entfernen wie alle anderen.
 
 ### Wer darf es nutzen?
 
@@ -6366,6 +6413,11 @@ Der Dienst bekommt die Nachricht, dass er seine Daten löschen soll. Ob er es tu
 
 Steht am Plugin „… Löschhinweis kam nicht an und wird nicht mehr zugestellt“, weiß der Dienst nicht, dass er Daten einer Person löschen muss. Schreibe den Betreiber direkt an.
 
+## Assistenten
+
+Bietet ein Plugin Werkzeuge an, steht dort der Schalter **Assistenten dürfen lesen**, zunächst aus. Ist er an, kann der [Assistent](../mcp/README.md), den ein Mitglied verbunden hat, Einträge des Plugins lesen, nie ändern:
+was alle lesen dürfen, sonst nur, was das Mitglied selbst angelegt hat. Die Daten gehen damit an den Anbieter des Assistenten. Lies vorher, welche Sammlungen das Plugin freigibt.
+
 ## Öffentlich
 
 Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **Lass ihn aus,** wenn nur Mitglieder das Plugin nutzen sollen. Ist er an, öffnet
@@ -6458,7 +6510,7 @@ Zertifikat und keinen offenen Port. Einrichten kann ihn nur, wer sich auf dem Se
 |---|---|
 | `deploy/plugin.sh list` | alle Dienste mit Zustand, Image und freigegebenen Zielen |
 | `deploy/plugin.sh update <id> --image …:1.1.0` | neue Fassung |
-| `deploy/plugin.sh update <id> --token` | nach **Neues Token** oder **Neues Geheimnis**: beide neu eingeben |
+| `deploy/plugin.sh update <id> --token` | nach **Neues Token** oder **Neues Webhook-Geheimnis**: beide neu eingeben |
 | `deploy/plugin.sh update <id> --memory 512m` | mehr Speicher, Standard sind 256 MB |
 | `deploy/plugin.sh remove <id>` | anhalten und abmelden; die Daten bleiben, mit `--delete-data` sind sie weg |
 
@@ -6548,6 +6600,11 @@ Löschwünsche beantwortet und wer das übernimmt, wenn jemand aufhört.
 | Nummer aus der Mitgliederverwaltung | Recht `members:external_id` und Zustimmung |
 | wer zu- oder absagt | Recht `commitments:read`, eine freigegebene Gruppe und eine eigene Zustimmung der Person, die höchstens ein Jahr gilt. Nur der Dienst; nie bei Terminen, deren Teilnehmerliste nur Verantwortliche sehen oder die auch an eine private Gruppe gehen |
 | wer beim Termin war | Recht `attendance:read` und eine eigene Zustimmung; sonst wie bei den Zusagen. In der App sehen das nur die Person selbst, Verantwortliche und Vereins-Admins |
+| Zeitpunkt und Art jeder Zu- und Absage, ohne Namen | Recht `stats:pseudonymous`, **ohne** Zustimmung der Personen. Sehen können es die Rollen, die das Manifest nennt; die Kennung gilt nur für die Statistik |
+
+Mit `members:sync` **liefert** ein Dienst die Mitgliederliste, gelesen wird damit nichts. Er kennt Namen und Adressen dann aus der anderen Verwaltung.
+
+**Assistenten:** Erlaubt der Verein es am Plugin, kann ein Assistent, den ein Mitglied verbunden hat, Einträge des Plugins lesen: was alle sehen, sonst nur Eigenes. Damit gehen sie an dessen Anbieter. Der Dienst erfährt nichts davon.
 
 **Benachrichtigungen:** Einzelne Personen erreicht ein Plugin nur nach ihrer Zustimmung, eine Rolle auch ohne. Wer etwas bekommen hat, erfährt es nicht. Jede Person kann ein
 Plugin unter „Ich › Plugins“ stummschalten; auch das erfährt es nicht. Wen ein Plugin benachrichtigt hat, merkt sich clubforge zwei Tage lang, um die Grenzen zu zählen.
@@ -6669,6 +6726,8 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `too_large` | mehr als 12 MB | Bilder verkleinern, nicht Benötigtes weglassen |
 | `namespace_taken` | die `id` gehört schon einem anderen Dienstkonto, oder es liegen noch alte Daten darunter | andere `id` |
 | `sync_fixed` | eine Sammlung mit `"sync": true` sollte nur noch online sein | neue Sammlung anlegen |
+| `update_unreachable` | die Adresse für Updates antwortet nicht, oder die JSON-Datei dort ist ungültig | Adresse im Browser öffnen, [Aufbau](referenz/manifest.md#neue-fassungen-melden) prüfen |
+| `update_mismatch` | Prüfsumme falsch, oder dort liegt ein anderes Plugin | der Herausgeber lädt erst das Paket hoch und ändert dann die JSON-Datei |
 | ZIP vom Mac oder aus Windows wird abgelehnt | zusätzliche Dateien, oder das Manifest liegt in einem Unterordner | mit `scripts/plugin.py pack` packen |
 
 ## Freigeben
@@ -6677,10 +6736,11 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 |---|---|---|
 | **Freigeben und aktivieren** lässt sich nicht drücken | Adresse des Dienstes fehlt, oder es ist nicht gewählt, wo das Plugin schreiben darf | Adresse eintragen; **Im ganzen Verein** oder **Nur für ausgewählte Gruppen** wählen (`restriction_choice`) |
 | `invalid_url` | Adresse ohne `https`, mit anderem Port oder nicht öffentlich | öffentliche `https`-Adresse auf Port 443 |
-| `own_host` | der Dienst soll unter der Adresse von clubforge laufen | eigene Adresse nehmen, etwa `dienst.example.org` |
+| `own_host` | der Dienst soll unter der Adresse von clubforge laufen | eigene Adresse nehmen, etwa `dienst.example.org`, oder `"mode": "proxied"` für einen [Container daneben](betrieb.md#dienst-neben-clubforge) |
 | `scope_required` | ein Pflichtrecht ist abgewählt | erteilen oder das Plugin nicht nutzen |
 | `scope_conflict` | zwei Rechte dürfen nicht zusammen erteilt werden | eines weglassen |
 | `restriction_required` | ein erteiltes Recht gibt es nur mit Auswahl von Gruppen | **Nur für ausgewählte Gruppen** |
+| `form_restricted` | öffentliches Formular an einem Plugin, das nur für Gruppen gilt | **Im ganzen Verein** wählen |
 | `stale`, `version_changed` | jemand hat das Plugin inzwischen geändert | Seite neu laden |
 | Token nicht notiert | clubforge zeigt es nur einmal | am Plugin **Dienst › Neues Token** |
 
@@ -6727,7 +6787,6 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `offline`, `timeout` beim Speichern | keine Verbindung oder keine Antwort; der Datensatz kann trotzdem da sein | beim Anlegen mit demselben [`key`](referenz/bruecke.md#anlegen-ohne-doppel) wiederholen; sonst siehe [Fehler behandeln](referenz/bruecke.md#fehler-behandeln) |
 | `record_key_used` | derselbe `key` mit anderem Inhalt, oder der Datensatz ist gelöscht | neu lesen und mit `id` ändern; für einen neuen Eintrag einen neuen `key` nehmen |
 | Einträge doppelt | nach `offline` oder `timeout` ohne `key` wiederholt, oder doppelt geklickt | [`key`](referenz/bruecke.md#anlegen-ohne-doppel) mitgeben; Knopf sperren, solange der Aufruf läuft |
-
 | Termine einer Gruppe fehlen in `events.list` | die Person ist nicht in der Gruppe; eine Rolle im Plugin hilft nicht, `club: true` schon | [welche Termine kommen](referenz/bruecke.md#eventslist) |
 | nur ein Teil der Termine oder Einträge | `next_cursor` nicht beachtet | [blättern](rezepte/termine-anzeigen.md) |
 | Konsole: „focus-without-user-activation“ | Fokus beim Laden der Seite gesetzt | erst nach einer Bedienung, siehe [Abschottung](konzepte.md#abschottung) |
@@ -6750,11 +6809,15 @@ Alle Codes ohne Erklärung nach Symptom: [Referenz Fehlercodes](referenz/fehlerc
 | `422 invalid_record` | Baustein passt nicht zum festen Schema | Felder und Längen prüfen; `link.url` braucht `https` |
 | `429 rate_limited` | mehr als 120 Anfragen je Minute | `Retry-After` abwarten, Aufrufe zusammenfassen |
 | `429 notify_limit` | Kontingent für Mitteilungen erschöpft | [Grenzen](rezepte/benachrichtigung-senden.md#grenzen) |
+| `429 chat_limit` | mehr als 30 Nachrichten je Kanal und Stunde oder 300 am Tag | `Retry-After` abwarten, Meldungen zusammenfassen |
+| `404 channel_not_found` | Gruppe nicht freigegeben, Kanal unbekannt, oder die Nachricht unter `reply_to_id` spricht das Plugin nicht an | `GET /plugin/channels` nennt die erlaubten Kanäle |
+| `429 bulk_change` | zu viele Termine in einer Stunde abgesagt, verlegt oder gelöscht | ein Vereins-Admin prüft und wählt am Plugin **Wieder freigeben** |
+| `409 source_not_chosen` | der Dienst ist nicht als Mitgliederquelle ausgewählt | **Verwaltung › Mitgliederquelle** |
 | `CERTIFICATE_VERIFY_FAILED` | selbst signiertes Zertifikat im Testverein | `SSL_CERT_FILE` auf dessen Stammzertifikat setzen |
 
 ## Ereignisse kommen nicht an
 
-1. Ist die **Adresse des Dienstes** öffentlich? clubforge hängt `/webhook` an.
+1. Ist die **Adresse des Dienstes** öffentlich? clubforge hängt `/webhook` an. Läuft er als Container neben clubforge, zeigt `deploy/plugin.sh list` auf dem Server, ob er läuft; Schritt 2 entfällt dann.
 2. Antwortet der Dienst? `curl -i -X POST https://dienst.example.org/webhook` muss mit `401` antworten, nicht mit einem Fehler des Webservers.
 3. Steht am Plugin „Nach vielen Fehlversuchen bekommt der Dienst keine Ereignisse mehr.“? Erst reparieren, dann **Ereignisse wieder senden**.
 4. Nennt das Manifest das Ereignis unter `webhooks`, und ist das Recht dazu erteilt?

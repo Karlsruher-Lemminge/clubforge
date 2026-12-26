@@ -47,20 +47,33 @@ merkt es an `missing_scope`, der Dienst an `scopes` in `GET /plugin`.
 |---|---|---|---|
 | `events:read` | [`events.list`](bruecke.md#eventslist) | `GET /events`, Webhooks zu Terminen und Zusagen | – |
 | `events:read:club` | [`events.list`](bruecke.md#eventslist) mit `club: true` | – | – |
+| `events:write` | – | [`PUT /events/{key}`](dienst.md#eigene-termine) | – |
+| `events:write:club` | – | dasselbe mit Terminen an alle | – |
 | `commitments:read` | – | [`GET /commitments`](dienst.md#zusagen-lesen) | – |
+| `attendance:read` | – | [`GET /attendance`](dienst.md#anwesenheit-lesen) | – |
 | `members:read` | [`members.search`](bruecke.md#memberssearch), Verantwortliche in [`events.list`](bruecke.md#eventslist) | `GET /members`, Verantwortliche in `GET /events`, Webhooks zu Gruppen | `member_id` |
 | `members:external_id` | – | – | `external_id` |
-| `groups:read` | [`groups.list`](bruecke.md#groupslist) | `GET /groups` | – |
+| `members:sync` | – | [`PUT /member-source`](dienst.md#mitgliederliste-liefern) | – |
+| `groups:read` | [`groups.list`](bruecke.md#groupslist) | `GET /groups`, mit `members:read` auch `GET /groups/{id}/members` | – |
 | `news:read` | – | Webhook `NewsPublished` | – |
+| `news:read:text` | – | `GET /news` | – |
+| `chat:write` | – | [`POST /plugin/messages`](dienst.md#im-kanal-einer-gruppe-schreiben) | – |
+| `chat:mentions` | – | Webhook `BotMentioned`, `GET /plugin/messages/{id}` | – |
 | `notify:send` | – | `POST /notify` | – |
 | `notify:member` | [`notify.send`](bruecke.md#notifysend) an die Person selbst | `POST /notify` mit `to.persons` | – |
 | `notify:roles` | [`notify.send`](bruecke.md#notifysend) an eine Rolle | `POST /notify` mit `to.role` | – |
+| `stats:read` | [`stats.series`](bruecke.md#statsseries) | – | – |
+| `stats:pseudonymous` | [`stats.commitments`](bruecke.md#statscommitments) | – | – |
 | `identity:name` | – | – | `name` |
 | `identity:roles` | – | – | `roles`, `groups` |
 
 Wie eine Seite Namen zeigt, steht im Rezept [Namen anzeigen](../rezepte/namen-anzeigen.md).
 
 Was ins Plugin-Token kommt, erfährt nur dein Dienst sicher: Die Seite kann das Token lesen, aber nur der Dienst prüft die Unterschrift. Jede dieser Angaben nennt der Dialog, dem die Person zustimmt.
+
+`stats:pseudonymous` geht nicht zusammen mit `commitments:read` und `attendance:read`, auch nicht nacheinander: Hat das Plugin eines davon je bekommen, lehnt die Freigabe das andere mit `scope_conflict` ab. Sonst ließen sich die Einträge Personen zuordnen.
+
+Mit `commitments:read`, `attendance:read`, `events:write`, `chat:write` und `chat:mentions` muss der Admin das Plugin auf Gruppen beschränken (`restriction_required`).
 
 `members:read` hebt den Schutz durch die Kennung auf, denn der Dienst bekommt damit Mitglieds-IDs und Namen. Verlange es nur, wenn das Plugin ohne Namensliste nicht funktioniert.
 
