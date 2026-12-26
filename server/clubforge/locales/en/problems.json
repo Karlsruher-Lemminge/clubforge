@@ -619,5 +619,10 @@
   "Der Datensatz nennt zu viele Dateien": "The record names too many files",
   "Bilder": "Images",
   "PDF": "PDF",
-  "Office-Dateien": "Office files"
+  "Office-Dateien": "Office files",
+  "Ein öffentliches Formular schreibt nur in eine Sammlung des Vereins": "A public form can only write to a collection owned by the club",
+  "Ein öffentliches Formular nennt keine Mitglieder": "A public form cannot name members",
+  "Diese Rolle darf in der Sammlung nicht schreiben": "This role may not write in the collection",
+  "Dieses Formular gibt es im Plugin nicht": "The plugin doesn't have this form",
+  "Diese Einsendung gibt es nicht mehr": "This submission no longer exists"
 }

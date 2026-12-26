@@ -210,11 +210,12 @@ def test_nur_ueber_den_datensatz(client, owner, slug, plugin):  # noqa: F811
     r = ok(put(client, MIA, slug, [f]), 201)
     head = {"Authorization": f"Bearer {token_for(MIA)}"}
     if settings.s3.enabled:
-        chat = one(owner, """SELECT c.id FROM conversation c JOIN rudel_membership m ON m.rudel_id = c.rudel_id
-                             WHERE m.member_id = :m AND c.kind = 'channel' LIMIT 1""", m=MIA)[0]
+        chat = one(owner, """SELECT id FROM conversation WHERE kind = 'dm' AND participant_ids ? :m
+                             ORDER BY created_at LIMIT 1""", m=str(MIA))[0]
         plain = client.post("/api/v1/files", params={"name": "a.png"}, content=png(), headers=head).json()["file_id"]
         for file_id, status in ((plain, 202), (f, 404)):  # Gegenprobe: derselbe Aufruf geht mit einem Anhang
-            sent = client.post("/api/v1/commands/message.send", headers={**head, "Idempotency-Key": str(uuid7())}, json={
+            keyed = {**head, "Idempotency-Key": str(uuid7())}
+            sent = client.post("/api/v1/commands/message.send", headers=keyed, json={
                 "id": str(uuid7()), "conversation_id": str(chat), "body": "Bild",
                 "attachments": [{"id": str(uuid7()), "file_id": file_id}]})
             assert sent.status_code == status, sent.text
@@ -282,5 +283,6 @@ def test_auskunft_und_anonymisierung(client, owner, slug, plugin):  # noqa: F811
         {(kept, "plugin_record", r["id"], slug), (loose, None, None, slug)}
     with owner.begin() as c:
         lifecycle.anonymize_member(c, m)
-    assert due(owner, loose) is True and due(owner, kept) is None
+    # die nie angehängte geht nach ihrer Frist von selbst (ein Tag), die andere gehört dem Datensatz
+    assert due(owner, loose) is False and due(owner, kept) is None
     assert [f["id"] for f in ok(call(client, MIA, "GET", slug, f"wand/{r['id']}"))["files"]] == [kept]

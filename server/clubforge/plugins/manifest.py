@@ -266,6 +266,23 @@ class FormBlock(_Strict):
     submit: Text | None = None
 
 
+class PublicForm(_Strict):
+    """Formular auf einer eigenen Seite, ohne Anmeldung. Es ist zu, bis ein Vereins-Admin es öffnet; jede Einsendung
+    wartet, bis eine Person mit einer der Rollen sie übernimmt."""
+
+    id: Id
+    title: Text
+    text: LongText | None = None
+    collection: Id = Field(description="mit `owner: \"club\"`")
+    fields: list[FormField] = Field(min_length=1, max_length=30, description="ohne `kind: member` und ohne Dateien")
+    submit: Text | None = Field(default=None, description="Beschriftung des Knopfs")
+    done: LongText | None = Field(default=None, description="steht nach dem Absenden da")
+    review: Annotated[list[RoleRef], AfterValidator(_unique)] = Field(
+        min_length=1, max_length=10,
+        description="wer Einsendungen prüft; jede Rolle muss auch unter `write` der Sammlung stehen (`role:<rolle>`)")
+    keep_days: int = Field(default=30, ge=1, le=90, description="Tage, nach denen eine ungeprüfte Einsendung verfällt")
+
+
 class Column(_Strict):
     field: Field_
     label: Text
@@ -434,6 +451,8 @@ class Manifest(_Strict):
     blocks: list[Block] = Field(default_factory=list, max_length=40)
     pages: list[Page] = Field(default_factory=list, max_length=20)
     slots: list[Slot] = Field(default_factory=list, max_length=40)
+    public_forms: list[PublicForm] = Field(default_factory=list, max_length=10,
+                                           description="Formulare für Leute ohne Konto")
     notices: list[NoticeTemplate] = Field(
         default_factory=list, max_length=20,
         description="Benachrichtigungen, die eine Seite auslösen darf; braucht `notify:member` oder `notify:roles`")
@@ -516,6 +535,7 @@ def _cross(m: Manifest) -> list[Issue]:
 
     for part, ids in (("settings", [s.key for s in m.settings]), ("roles", [r.id for r in m.roles]),
                       ("blocks", [b.id for b in m.blocks]), ("pages", [p.id for p in m.pages]),
+                      ("public_forms", [f.id for f in m.public_forms]),
                       ("notices", [n.id for n in m.notices]), ("tools", [t.id for t in m.tools])):
         if len(set(ids)) != len(ids):
             bad(f"/{part}", "Eine ID kommt mehrfach vor")
@@ -656,6 +676,24 @@ def _cross(m: Manifest) -> list[Issue]:
         else:
             _block_fields(b, m.collections[b.collection], path, bad)
 
+    # Öffentliche Formulare
+    for i, f in enumerate(m.public_forms):
+        path, c = f"/public_forms/{i}", m.collections.get(f.collection)
+        if c is None:
+            bad(f"{path}/collection", "Diese Sammlung gibt es im Manifest nicht")
+            continue
+        if c.owner != "club":
+            bad(f"{path}/collection", "Ein öffentliches Formular schreibt nur in eine Sammlung des Vereins")
+        _block_fields(f, c, path, bad)
+        for j, x in enumerate(f.fields):
+            if x.kind == "member":
+                bad(f"{path}/fields/{j}/kind", "Ein öffentliches Formular nennt keine Mitglieder")
+        for j, r in enumerate(f.review):
+            if r not in roles:
+                bad(f"{path}/review/{j}", "Diese Rolle gibt es im Manifest nicht")
+            elif f"role:{r}" not in c.write:
+                bad(f"{path}/review/{j}", "Diese Rolle darf in der Sammlung nicht schreiben")
+
     # Seiten und Stellen
     for i, p in enumerate(m.pages):
         for j, ref in enumerate(p.blocks if isinstance(p, BlocksPage) else []):
@@ -691,7 +729,7 @@ _KINDS = {"text": ("string",), "multiline": ("string",), "date": ("string",), "m
 _FORMAT = {"date": "date", "member": "uuid"}
 
 
-def _block_fields(b: FormBlock | TableBlock, c: Collection, path: str, bad) -> None:
+def _block_fields(b: FormBlock | TableBlock | PublicForm, c: Collection, path: str, bad) -> None:
     """Felder eines Formulars oder einer Tabelle gegen das Schema der Sammlung. Ein Formular, das nie einen gültigen
     Datensatz liefern kann, fällt so bei der Installation auf und nicht erst beim Absenden."""
     props = c.schema_.get("properties")

@@ -36,6 +36,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
 | lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
 | lesen, wer beim Termin war | ja, mit Dienst und nur mit Zustimmung | [`GET /attendance`](referenz/dienst.md#anwesenheit-lesen) |
+| Fotos und PDFs annehmen | ja | [Dateien](referenz/sammlungen.md#dateien) |
+| ein Formular für Leute ohne Konto | ja, mit Prüfung jeder Einsendung | [Öffentliche Formulare](referenz/oeffentlich.md) |
 | anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
 
 ## Noch nicht verfügbar
@@ -65,9 +67,10 @@ Was davon in welcher App ankommt:
 - **Formulare und Tabellen aus dem Manifest** (`ui.form`, `ui.table`) und Seiten mit `kind: blocks` oder
   `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
-- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich).
+- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
+  [öffentlichen Formularen](referenz/oeffentlich.md).
 - **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat, Statistik.
-- **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
+- **Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:
 

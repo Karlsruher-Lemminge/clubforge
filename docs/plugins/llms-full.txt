@@ -2,7 +2,7 @@
 
 > Plugins erweitern die Vereins-App clubforge um eigene Seiten, Daten und Dienste: ein Manifest, auf Wunsch ein Web-Paket und ein eigener Server.
 
-Diese Datei enthält alle Seiten, rund 320.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
+Diese Datei enthält alle Seiten, rund 330.000 Zeichen. Suchst du nur etwas Bestimmtes, genügt [llms.txt](llms.txt): das Verzeichnis mit einem Satz je Seite. Die JSON-Schemas stehen nicht hier, sondern sind am Ende verlinkt.
 
 ---
 
@@ -46,6 +46,8 @@ clubforge begrenzt, was ein Plugin darf, prüft aber weder seinen Code noch, was
 | einzelne Personen oder eine Rolle benachrichtigen | ja, von einer Seite nur mit festem Text | [`notify.send`](referenz/bruecke.md#notifysend), [`POST /notify`](referenz/dienst.md#an-personen-oder-eine-rolle) |
 | lesen, wer zu- oder absagt | ja, mit Dienst und nur mit Zustimmung | [`GET /commitments`](referenz/dienst.md#zusagen-lesen) |
 | lesen, wer beim Termin war | ja, mit Dienst und nur mit Zustimmung | [`GET /attendance`](referenz/dienst.md#anwesenheit-lesen) |
+| Fotos und PDFs annehmen | ja | [Dateien](referenz/sammlungen.md#dateien) |
+| ein Formular für Leute ohne Konto | ja, mit Prüfung jeder Einsendung | [Öffentliche Formulare](referenz/oeffentlich.md) |
 | anonyme Rückmeldungen | ja, mit Dienst | `identity: none`, siehe [Identitätsarten](konzepte.md#identitätsarten) |
 
 ## Noch nicht verfügbar
@@ -75,9 +77,10 @@ Was davon in welcher App ankommt:
 - **Formulare und Tabellen aus dem Manifest** (`ui.form`, `ui.table`) und Seiten mit `kind: blocks` oder
   `kind: external_app`. Formulare und Tabellen baust du deshalb im Web-Paket.
 - **Dienst als Container neben clubforge** (`service.mode: proxied`, `egress_hosts`).
-- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich).
+- **Plugin-Seiten für Menschen ohne Konto** im Verein, außer bei [öffentlichen Plugins ohne Identität](betrieb.md#öffentlich) und
+  [öffentlichen Formularen](referenz/oeffentlich.md).
 - **Handeln im Namen einer Person**, eigene Neuigkeiten, Chat, Statistik.
-- **Dateien speichern und Mails senden.** Dafür gibt es keine Schnittstelle.
+- **Mails senden.** Dafür gibt es keine Schnittstelle.
 
 Rechte ohne Funktion:
 
@@ -1014,6 +1017,7 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](referenz/R
 | [Umfrage mit Auswertung für ausgewählte Rollen](rezepte/umfrage-auswertung.md) | nein |
 | [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md) | nein |
 | [Belege mit Foto einreichen](rezepte/belege-mit-foto.md) | nein |
+| [Anfragen von außen, ohne Konto](rezepte/anfragen-von-aussen.md) | nein |
 | [Buchen mit Belegung](rezepte/buchen-mit-belegung.md) | nein |
 | [Namen anzeigen](rezepte/namen-anzeigen.md) | nein |
 | [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md) | nein |
@@ -1200,6 +1204,91 @@ Die Vorschläge trägst du nach der Freigabe ein: unter **Verwaltung › Plugins
 - **Eine Frist** setzt der Server nicht durch. Zum Ende schaltest du das Plugin nicht ab, sondern lädst eine neue Fassung hoch, in der
   `write` nur noch `["role:wahlleitung"]` enthält. Sie wartet auf deine Freigabe, weil jetzt die
   Wahlleitung schreiben darf. Löschen kann jede Person ihre eigene Stimme danach immer noch.
+
+---
+
+Datei: docs/plugins/rezepte/anfragen-von-aussen.md
+
+# Anfragen von außen
+
+**Ergebnis:** Ein Link für die Website des Vereins. Wer zum Probetraining kommen möchte, füllt dort ein Formular aus, ganz ohne Konto. Die
+Rolle „Empfang“ sieht die Anfragen in der App und übernimmt sie oder lehnt sie ab.
+
+**Grundlage:** keine Vorlage. Das Plugin besteht nur aus dem Manifest, du lädst die Datei ohne ZIP hoch.
+
+Datei `clubforge-plugin.json`:
+
+```json clubforge-plugin.json
+{
+  "manifest": 1,
+  "id": "probetraining",
+  "version": "1.0.0",
+  "min_clubforge": "0.8.6",
+  "name": { "de": "Probetraining" },
+  "description": { "de": "Anfragen für ein Probetraining über einen öffentlichen Link. Der Empfang prüft jede Anfrage." },
+  "publisher": { "name": "Beispielverein" },
+  "roles": [
+    { "id": "empfang", "label": { "de": "Empfang" } }
+  ],
+  "collections": {
+    "anfragen": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "mail", "sparte"],
+        "properties": {
+          "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+          "mail": { "type": "string", "minLength": 5, "maxLength": 200 },
+          "sparte": { "type": "string", "enum": ["schwimmen", "rad", "laufen"] },
+          "nachricht": { "type": "string", "maxLength": 1000 }
+        }
+      },
+      "owner": "club",
+      "read": ["role:empfang"],
+      "write": ["role:empfang"]
+    }
+  },
+  "public_forms": [
+    {
+      "id": "anfrage",
+      "title": { "de": "Probetraining anfragen" },
+      "text": { "de": "Wir melden uns per Mail mit einem Termin. Deine Angaben nutzen wir nur dafür." },
+      "collection": "anfragen",
+      "fields": [
+        { "field": "name", "label": { "de": "Dein Name" }, "kind": "text" },
+        { "field": "mail", "label": { "de": "Mailadresse" }, "kind": "text" },
+        {
+          "field": "sparte",
+          "label": { "de": "Was interessiert dich?" },
+          "kind": "select",
+          "options": [
+            { "value": "schwimmen", "label": { "de": "Schwimmen" } },
+            { "value": "rad", "label": { "de": "Rad" } },
+            { "value": "laufen", "label": { "de": "Laufen" } }
+          ]
+        },
+        { "field": "nachricht", "label": { "de": "Möchtest du uns noch etwas sagen?" }, "kind": "multiline" }
+      ],
+      "submit": { "de": "Anfrage senden" },
+      "done": { "de": "Danke! Wir melden uns in den nächsten Tagen." },
+      "review": ["empfang"],
+      "keep_days": 30
+    }
+  ]
+}
+```
+
+## Einrichten
+
+1. Lade die Datei unter **Verwaltung › Plugins** hoch und gib das Plugin frei.
+2. Gib mindestens einer Person die Rolle **Empfang**, sonst prüft niemand die Anfragen.
+3. Schalte am Plugin unter **Formulare für Leute ohne Konto** das Formular ein, bestätige mit **Formular öffnen** und kopiere den Link auf die Website.
+4. Kommt eine Anfrage, bekommt der Empfang eine Benachrichtigung. Er findet sie auch im Menü unter **Einsendungen prüfen**.
+
+Übernommene Anfragen zeigt das Plugin noch nirgends an. Dafür nimmst du eine Seite dazu, wie in [Liste mit Bearbeiten](rezepte/liste-bearbeiten.md), oder die
+Verwaltung lädt die Sammlung als CSV herunter.
+
+Regeln, Grenzen und Datenschutz: [Öffentliche Formulare](referenz/oeffentlich.md).
 
 ---
 
@@ -3082,6 +3171,7 @@ zusammenhängen, steht in den [Konzepten](konzepte.md).
 | [Stellen und Blöcke](referenz/stellen-und-bloecke.md) | wo etwas erscheint, Formulare und Tabellen, Karten des Dienstes |
 | [Brücke](referenz/bruecke.md) | jede Methode für deine Seiten mit Parametern, Ergebnis, Fehlern und Beispiel |
 | [Sammlungen](referenz/sammlungen.md) | Schema, Besitzer, Lese- und Schreibkreise |
+| [Öffentliche Formulare](referenz/oeffentlich.md) | Formulare für Leute ohne Konto: Weg, Regeln, Grenzen |
 | [Dienst](referenz/dienst.md) | REST-API für deinen Server, Token prüfen |
 | [Webhooks](referenz/webhooks.md) | Ereignisse, Inhalt, Signatur, Wiederholung |
 | [Fehlercodes](referenz/fehlercodes.md) | alle Codes von Brücke, REST-API und Verwaltung |
@@ -3540,7 +3630,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 `data` ist der Inhalt als `ArrayBuffer`, nicht als `File`, `Blob` oder Text. Der Aufruf hat fünf Minuten Zeit statt der üblichen Frist.
 
 ```js
-const [file] = document.querySelector('input[type=file]').files;
+const [file] = document.querySelector('input').files; // <input type="file">
 await bridge.call('identity.token', {}); // fragt nach der Zustimmung, falls sie fehlt
 const { id } = await bridge.call('files.upload', { collection: 'belege', name: file.name, data: await file.arrayBuffer() });
 await bridge.call('records.put', { collection: 'belege', owner: { type: 'club' }, data: { zweck: 'Bälle', dateien: [id] } });
@@ -3583,7 +3673,8 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 | `mime` | ja | Text, höchstens 100 Zeichen | Typ, für `new Blob([data], { type: mime })` |
 
 ```js
-const { data, mime } = await bridge.call('files.read', { collection: 'belege', record: r.id, id: r.files[0].id, variant: 'preview' });
+const { records: [record] } = await bridge.call('records.list', { collection: 'belege', limit: 1 });
+const { data, mime } = await bridge.call('files.read', { collection: 'belege', record: record.id, id: record.files[0].id, variant: 'preview' });
 const url = URL.createObjectURL(new Blob([data], { type: mime }));
 image.src = url;
 image.onload = () => URL.revokeObjectURL(url);
@@ -4352,7 +4443,9 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
 | 413 | `too_large` | „Die Datei ist zu groß“ |
 | 415 | `unsupported_type` | „Bitte das Manifest als JSON-Datei oder das Paket als ZIP hochladen“ |
 | 422 | `clubforge_too_old` | „Dieses Plugin braucht clubforge … oder neuer“ |
+| 422 | `form_restricted` | „Ein öffentliches Formular geht nur, wenn das Plugin nicht auf Gruppen beschränkt ist“ |
 | 422 | `identity_required` | „Öffentlich geht nur ein Plugin, das niemanden erkennt“ |
+| 422 | `invalid_form` | „Dieses Formular gibt es im Plugin nicht“ |
 | 422 | `invalid_host` | „Das Manifest nennt diesen Host nicht“ |
 | 422 | `invalid_manifest` | „Das Manifest ist ungültig“ |
 | 422 | `invalid_restriction` | „Eine Auswahl gibt es nur mit Beschränkung“ |
@@ -4553,6 +4646,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `blocks` | nein | Liste aus [FormBlock](referenz/stellen-und-bloecke.md#formular-uiform) oder [TableBlock](referenz/stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](referenz/stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten |
 | `pages` | nein | Liste aus [AppPage](referenz/manifest.md#apppage) oder [BlocksPage](referenz/manifest.md#blockspage) oder [ExternalPage](referenz/manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
 | `slots` | nein | Liste aus [Slot](referenz/manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](referenz/stellen-und-bloecke.md) |
+| `public_forms` | nein | Liste aus [PublicForm](referenz/manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](referenz/oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](referenz/manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](referenz/bruecke.md#notifysend) auslösen darf |
 | `stats` | nein | [Stats](referenz/manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
@@ -4759,6 +4853,22 @@ Feste Zeiten in der Ortszeit des Vereins. Der Dienst bekommt dann den Webhook [`
 | `weekday` | nein | Ganzzahl, 1 bis 7 | genau bei `week`: 1 ist Montag, 7 ist Sonntag |
 | `day` | nein | Ganzzahl, 1 bis 28 | genau bei `month`: Tag des Monats, höchstens 28, damit es ihn immer gibt |
 
+## PublicForm
+
+Formular für Leute ohne Konto. Weg, Regeln und Grenzen: [Öffentliche Formulare](referenz/oeffentlich.md).
+
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name des Formulars, steht im Link |
+| `title` | ja | [Text](referenz/manifest.md#text), höchstens 80 Zeichen | Überschrift |
+| `text` | nein | [Text](referenz/manifest.md#text), höchstens 1.000 Zeichen | Text unter der Überschrift |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung aus `collections` mit `owner: "club"` |
+| `fields` | ja | Liste aus [FormField](referenz/stellen-und-bloecke.md#formfield), 1 bis 30 | Felder in der Reihenfolge der Anzeige, ohne `kind: member` und ohne Dateien |
+| `submit` | nein | [Text](referenz/manifest.md#text), höchstens 80 Zeichen | Beschriftung des Knopfs |
+| `done` | nein | [Text](referenz/manifest.md#text), höchstens 1.000 Zeichen | Text nach dem Absenden |
+| `review` | ja | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 10 | Rollen, die Einsendungen prüfen; jede steht auch unter `write` der Sammlung |
+| `keep_days` | nein, sonst `30` | Ganzzahl, 1 bis 90 | Tage, nach denen eine ungeprüfte Einsendung verfällt |
+
 ## NoticeTemplate
 
 Eine Vorlage für [`notify.send`](referenz/bruecke.md#notifysend).
@@ -4820,6 +4930,11 @@ Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
 - `plugin` in `read` oder `write` braucht einen Dienst.
 - `sync: true` geht nur mit genau `"read": ["viewers"]`.
 
+**Öffentliche Formulare**
+
+- `collection` hat `owner: "club"`, und das Formular nennt alle Pflichtfelder. `kind: member` und Felder mit `format: file` gehen nicht.
+- Jede Rolle aus `review` steht in `roles` (oder ist `club_admin`) und als `role:<id>` unter `write` der Sammlung.
+
 **Dienst und Hosts**
 
 - `webhooks` braucht einen Dienst und das Recht zum Ereignis.
@@ -4848,6 +4963,59 @@ danach öffentlich lesbar. `pack` listet diese Dateien auf; sieh die Liste vor d
 Webhook-Geheimnis (`whsec_…`) oder einen privaten Schlüssel, bricht es ab, ebenso `check`. Andere Passwörter erkennt es nicht.
 
 Ein Plugin ohne Seite mit `kind: app` lädst du auch als einzelne JSON-Datei hoch.
+
+---
+
+Datei: docs/plugins/referenz/oeffentlich.md
+
+# Öffentliche Formulare
+
+Ein Formular für Leute ohne Konto: Probetraining anfragen, Halle mieten, Helfer für das Vereinsfest melden. clubforge baut die Seite aus dem
+Manifest, du schreibst dafür kein HTML und brauchst keinen Dienst.
+
+Vollständiges Beispiel: [Anfragen von außen](rezepte/anfragen-von-aussen.md). Die Felder stehen unter [`PublicForm`](referenz/manifest.md#publicform).
+
+## Der Weg einer Einsendung
+
+1. Ein Vereins-Admin öffnet das Formular am Plugin und bekommt den Link, `https://<verein>/formular/<plugin>/<formular>`.
+2. Jemand füllt es aus. clubforge prüft die Angaben gegen das Schema der Sammlung.
+3. Die Einsendung **wartet**. Sie steht noch nicht in der Sammlung: Weder deine Seiten noch dein Dienst, Webhooks, Assistenten oder die Ausfuhr sehen sie.
+4. Wer eine Rolle aus `review` hat, bekommt eine Benachrichtigung ohne Inhalt und findet sie in der App im Menü unter **Einsendungen prüfen**, solange welche warten.
+5. **Übernehmen** legt einen Datensatz an. Er gehört der Person, die übernimmt, mit allen Prüfungen wie bei einem eigenen Eintrag. **Ablehnen** löscht
+   die Einsendung sofort.
+
+Was niemand prüft, verschwindet nach `keep_days` Tagen von selbst. Das steht auch auf der Seite.
+
+## Was gilt
+
+- `owner` der Sammlung ist `club`. Jede Rolle aus `review` steht dort auch unter `write`, als `role:<id>`.
+- Das Formular nennt alle Pflichtfelder der Sammlung.
+- `kind: member` und Dateien gehen nicht: Von außen soll niemand Mitglieder nennen oder etwas hochladen.
+- Übernommen wird als Mitglied: `author` in `read` meint danach die Person, die übernommen hat, nicht die, die geschrieben hat.
+- Bei Plugins, die der Verein auf einzelne Gruppen beschränkt hat, lässt sich kein Formular öffnen. Sie dürfen am ganzen Verein nichts anlegen.
+
+**Ändert sich das Formular oder seine Sammlung in einer neuen Fassung, ist es wieder zu.** Der Admin öffnet eine bestimmte Fassung und entscheidet dann neu.
+Beispiel: Kommt ein Feld für das Geburtsdatum dazu, soll das niemand übersehen.
+
+## Schutz vor Missbrauch
+
+| Grenze | Wert |
+|---|---|
+| Einsendungen von einem Anschluss | 10 je Stunde, 30 am Tag |
+| Einsendungen je Formular | 60 je Stunde, 200 am Tag |
+| Einsendungen, die je Formular warten | 200 |
+| Größe einer Einsendung | 200 KB, der Datensatz wie sonst 64 KB |
+
+Dazu kommen ein unsichtbares Feld für Programme und eine Mindestzeit von drei Sekunden. Ein Rätsel zum Lösen gibt es nicht, und auch kein Skript und kein
+Cookie. Ist eine Grenze erreicht, sagt die Seite das; die Eingaben bleiben stehen.
+
+**Prüfe trotzdem jede Einsendung.** Name und Mailadresse sind Angaben, keine Nachweise. Öffne Links aus Einsendungen nur mit Vorsicht.
+
+## Datenschutz
+
+Frag nur, was ihr wirklich braucht, und sag im `text`, wofür. Bei Kindern fragt ihr die Eltern. Der Link zur Datenschutzerklärung des Vereins steht auf der Seite.
+Eine Anfrage von jemandem ohne Konto taucht in keiner Auskunft und in keinem Austritt auf. **Löscht übernommene Einträge deshalb selbst,** sobald
+ihr sie nicht mehr braucht. Mehr: [Datenschutz](datenschutz.md#anfragen-von-außen).
 
 ---
 
@@ -5808,6 +5976,17 @@ Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **
 jede Person mit dem Link die Seite ohne Anmeldung und kann dem Dienst schreiben, auch wer kein Mitglied ist. Den Link zum Weitergeben zeigt clubforge unter dem Schalter.
 Hat das Plugin keine eigene Seite, steht dort ein Hinweis: Der Schalter öffnet dann nur die Schnittstelle.
 
+## Öffentliche Formulare
+
+Bringt ein Plugin [Formulare für Leute ohne Konto](referenz/oeffentlich.md) mit, stehen sie am Plugin unter **Formulare für Leute ohne Konto**. Alle sind zu, bis du sie
+einschaltest. Vorher:
+
+- Schau an, welche Angaben das Formular verlangt, und ob ihr sie wirklich braucht.
+- Gib mindestens einer Person eine der Rollen, die prüfen. Ohne sie liest niemand die Einsendungen, und sie verfallen.
+
+Den Link kopierst du unter dem Schalter. Ausschalten wirkt sofort; was schon wartet, bleibt zum Prüfen da. Ändert eine neue Fassung das Formular oder seine
+Sammlung, ist es wieder zu und du entscheidest neu.
+
 ---
 
 ## Dienst betreiben
@@ -5924,6 +6103,14 @@ Dasselbe gilt für Neuigkeiten aus `NewsPublished` und für alles, was der Diens
 Steht im Manifest `"identity": "none"`, erfährt das Plugin nie, wer es benutzt. Das gilt gegenüber dem Plugin, **nicht** gegenüber dem Betrieb: Protokolle der Webserver können zeigen, welche
 IP-Adresse wann zugegriffen hat. Und dürfen nur wenige das Plugin nutzen, lässt sich leicht raten. Versprich deshalb nicht mehr als: „Das Vertrauensteam erfährt nicht, wer geschrieben hat.“
 
+## Anfragen von außen
+
+Über ein [öffentliches Formular](referenz/oeffentlich.md) schreiben Leute, die kein Konto haben. clubforge speichert ihre Angaben, bis jemand prüft, höchstens die
+Tage aus `keep_days`. Zum Schutz vor Missbrauch zählt es Einsendungen je Anschluss und merkt sich dafür die IP-Adresse nur als Prüfwert.
+
+Übernommene Einträge hängen an der Person, die übernommen hat. Will jemand von außen Auskunft oder Löschung, sucht ihr den Eintrag selbst.
+Legt fest, wer das tut und wann alte Anfragen weg sind.
+
 ## Was Autorinnen und Autoren tun
 
 - **So wenig Rechte wie möglich.** Rechte für Zusatzfunktionen unter `optional_scopes`.
@@ -5961,6 +6148,7 @@ Unter **Ich › Plugins** sieht jede Person, was sie freigegeben hat, und kann
 | Alles widerrufen | Einträge bleiben, das Plugin sieht keine Kennung mehr dazu | Hinweis `ConsentRevoked`, er muss löschen |
 | Austritt | 30 Tage später mit der Anonymisierung: Einträge von der Person und zu ihr | Hinweis `MemberAnonymized`, er muss löschen |
 | Datei gestrichen oder ihr Eintrag gelöscht | die Datei sofort, aus dem Objektspeicher binnen einer Stunde | je nach Plugin |
+| Einsendung abgelehnt oder nicht geprüft | sofort, sonst nach `keep_days` Tagen | erfährt nichts davon |
 | Termin oder Gruppe gelöscht | Einträge, die daran hängen | je nach Plugin |
 | Plugin entfernt | alles sofort | Hinweis `PluginUninstalled`, er muss löschen |
 

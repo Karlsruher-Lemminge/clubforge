@@ -7,7 +7,7 @@ from sqlalchemy import Connection, text
 
 from ..auth import CurrentPrincipal
 from ..db import tx
-from . import consent, registry
+from . import consent, public_form, registry
 from .manifest import Manifest
 
 router = APIRouter(prefix="/api/v1/plugins")
@@ -65,6 +65,8 @@ def installed(p: CurrentPrincipal) -> list[dict]:
                           if shown and (i.visible_to is None or roles & set(i.visible_to))],
                 "collections": _collections(m, roles), "group_ids": _group_ids(conn, x),
                 "consent": consent.valid(conn, x.id),
+                # Wartende Einsendungen aus öffentlichen Formularen; null, wenn die Person hier nichts prüft
+                "submissions": public_form.waiting(conn, x, roles),
                 "settings": registry.page_settings(conn, x.id)})
     return out
 

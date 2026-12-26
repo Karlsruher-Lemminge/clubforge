@@ -164,6 +164,17 @@ Den Schalter **Öffentlich** gibt es nur bei Plugins, die niemanden erkennen. **
 jede Person mit dem Link die Seite ohne Anmeldung und kann dem Dienst schreiben, auch wer kein Mitglied ist. Den Link zum Weitergeben zeigt clubforge unter dem Schalter.
 Hat das Plugin keine eigene Seite, steht dort ein Hinweis: Der Schalter öffnet dann nur die Schnittstelle.
 
+## Öffentliche Formulare
+
+Bringt ein Plugin [Formulare für Leute ohne Konto](referenz/oeffentlich.md) mit, stehen sie am Plugin unter **Formulare für Leute ohne Konto**. Alle sind zu, bis du sie
+einschaltest. Vorher:
+
+- Schau an, welche Angaben das Formular verlangt, und ob ihr sie wirklich braucht.
+- Gib mindestens einer Person eine der Rollen, die prüfen. Ohne sie liest niemand die Einsendungen, und sie verfallen.
+
+Den Link kopierst du unter dem Schalter. Ausschalten wirkt sofort; was schon wartet, bleibt zum Prüfen da. Ändert eine neue Fassung das Formular oder seine
+Sammlung, ist es wieder zu und du entscheidest neu.
+
 ---
 
 ## Dienst betreiben

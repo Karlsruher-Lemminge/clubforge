@@ -9,6 +9,7 @@ als `pending_version`, auch beim Zurückdrehen. Was aus der aktiven Fassung folg
 Webhook-Abo, `public`), schreibt allein `_sync` in derselben Transaktion."""
 
 import hashlib
+import json
 import secrets
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -33,7 +34,7 @@ from ..integrations import admin_tx, new_token, no_store
 from ..keys import derived_fernet_key
 from ..outbox import emit
 from ..terms import fmt
-from . import updates
+from . import public_form, updates
 from .changes import conflicts, effective_hosts, effective_scopes, widened
 from .headers import own_hosts
 from .manifest import MAX_BYTES, Manifest, ManifestError, Setting, parse_manifest
@@ -408,6 +409,7 @@ class PatchIn(BaseModel):
     show_entries: bool | None = None
     update_check: bool | None = None
     assistant: bool | None = None
+    public_forms: list[Key] | None = Field(default=None, max_length=10)  # alle, die offen sein sollen
     access: Access | None = None
 
 
@@ -526,6 +528,19 @@ def _set_bound(conn: Connection, plugin: UUID, body: ApproveIn | PatchIn, scopes
         conn.execute(text("UPDATE plugin SET groups_bound = :b WHERE id = :p"), {"b": body.groups_bound, "p": plugin})
 
 
+def _open_forms(conn: Connection, plugin: UUID, m: Manifest, wanted: set[str]) -> None:
+    """Öffentliche Formulare öffnen und schließen. Gemerkt wird, welche Fassung der Admin geöffnet hat."""
+    forms = {f.id: f for f in m.public_forms}
+    if wanted - set(forms):
+        raise Problem(422, "invalid_form", "Dieses Formular gibt es im Plugin nicht")
+    if wanted and conn.execute(text("SELECT groups_bound FROM plugin WHERE id = :p"), {"p": plugin}).scalar_one():
+        raise Problem(422, "form_restricted", say_group(
+            "detail.plugin_form_restricted",
+            "Ein öffentliches Formular geht nur, wenn das Plugin nicht auf {other} beschränkt ist"))
+    conn.execute(text("UPDATE plugin SET public_forms = CAST(:f AS jsonb) WHERE id = :p"),
+                 {"f": json.dumps({i: public_form.fingerprint(m, forms[i]) for i in sorted(wanted)}), "p": plugin})
+
+
 def _set_access(conn: Connection, actor: UUID, plugin: UUID, wanted: Access | None, m: Manifest) -> None:
     """Freigabe setzen, mit eigenem Eintrag im Audit-Log. Öffentlich heißt ohne Anmeldung: Daran ginge jede Auswahl
     vorbei. Geprüft wird der Stand nach allen Änderungen, `public` steht also schon in der Zeile."""
@@ -551,6 +566,7 @@ def _snapshot(conn: Connection, plugin: UUID) -> dict:
     """Stand fürs Audit-Log: alles, was der Admin entscheidet, keine Geheimnisse"""
     r = conn.execute(text("""SELECT p.status, p.scopes, p.connect_hosts, p.service_url, p.public, p.groups_bound,
                                p.show_entries, p.update_check, p.assistant,
+                               ARRAY(SELECT jsonb_object_keys(p.public_forms) ORDER BY 1) AS public_forms,
                                ARRAY(SELECT rudel_id FROM plugin_group g WHERE g.plugin_id = p.id ORDER BY 1)
                                  AS group_ids
                              FROM plugin p WHERE p.id = :p"""), {"p": plugin}).mappings().one()
@@ -661,6 +677,8 @@ def change(slug: str, body: PatchIn, p: CurrentPrincipal) -> dict:
                          {"v": body.update_check, "p": row.id})
         if body.assistant is not None:
             conn.execute(text("UPDATE plugin SET assistant = :v WHERE id = :p"), {"v": body.assistant, "p": row.id})
+        if body.public_forms is not None:
+            _open_forms(conn, row.id, m, set(body.public_forms))
         if body.status is not None and body.status != row.status:
             conn.execute(text("UPDATE plugin SET status = :s WHERE id = :p"), {"s": body.status, "p": row.id})
             audit.write(conn, p.member_id, f"plugin.{'enable' if body.status == 'enabled' else 'disable'}", "plugin",
@@ -903,6 +921,8 @@ def _out(conn: Connection, r, roles: dict) -> dict:
         "connect_hosts": sorted(effective_hosts(r.connect_hosts, active)) if active else [],
         "service_url": r.service_url, "public": r.public, "show_entries": r.show_entries,
         "assistant": r.assistant,
+        "public_forms": [f.id for f in active.public_forms if public_form.is_open(active, f, r.public_forms)]
+        if active else [],
         "updates": {"check": r.update_check, "checked_at": _iso(r.update_checked_at), "found": r.update_found,
                     "error": r.update_error and phrase(r.update_error)}
         if active and active.update_url else None,

@@ -1,0 +1,71 @@
+{% extends "login_page.html" %}
+{% block title %}{{ form_title|default(texts.title) }}{% endblock %}
+{% block heading %}{% if kind == 'form' %}{{ form_title }}{% else %}{{ texts.title }}{% endif %}{% endblock %}
+{% block style %}
+  main { max-width: 34rem; }
+  h1, p, label, legend { overflow-wrap: anywhere; }
+  .field { margin: 0 0 20px; }
+  .field > label { display: block; font-weight: 700; margin: 0 0 4px; }
+  .field small { display: block; color: var(--muted); font-size: 0.9rem; margin: 0 0 6px; }
+  .field span { color: var(--muted); font-weight: 400; }
+  input:not([type=checkbox]), select, textarea { width: 100%; box-sizing: border-box; min-height: 48px; padding: 10px 12px;
+    border: 1px solid var(--muted); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+  textarea { min-height: 8rem; resize: vertical; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; }
+  .check { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; }
+  .check input { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--primary); }
+  .error { color: #a4262c; font-weight: 700; margin: 6px 0 0; font-size: 0.95rem; }
+  .wrong input, .wrong select, .wrong textarea { border: 2px solid #a4262c; }
+  .note { border-left: 4px solid #c2410c; padding-left: 12px; }
+  .trap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  a { color: inherit; }
+  @media (prefers-color-scheme: dark) { .error { color: #ff9c9c; } .wrong input, .wrong select, .wrong textarea { border-color: #ff9c9c; } }
+{% endblock %}
+{% block content %}
+{% if kind == 'form' %}
+{% if form_text %}<p>{{ form_text }}</p>{% endif %}
+{% if note %}<p class="note" role="alert" id="form-note">{{ note }}</p>{% endif %}
+<form method="post" novalidate>
+  <input type="hidden" name="token" value="{{ token }}">
+  <div class="trap" aria-hidden="true"><label>{{ labels.trap }}<input name="{{ trap }}" tabindex="-1" autocomplete="off"></label></div>
+{% for f in fields %}
+{% set id = 'feld-' ~ loop.index %}
+{% set described = [id ~ '-hilfe' if f.help else '', id ~ '-fehler' if f.error else '']|join(' ')|trim %}
+  <div class="field{% if f.error %} wrong{% endif %}">
+{% macro attrs() %}id="{{ id }}" name="{{ f.name }}"{% if described %} aria-describedby="{{ described }}"{% endif %}{% if f.error %} aria-invalid="true"{% endif %}{% if f.required %} required{% endif %}{% endmacro %}
+{% if f.kind == 'boolean' %}
+    <label class="check" for="{{ id }}"><input type="checkbox" value="1" {{ attrs() }}{% if f.value %} checked{% endif %}>{{ f.label }}</label>
+{% else %}
+    <label for="{{ id }}">{{ f.label }}{% if not f.required %} <span>{{ labels.optional }}</span>{% endif %}</label>
+{% endif %}
+{% if f.help %}    <small id="{{ id }}-hilfe">{{ f.help }}</small>
+{% endif %}
+{% if f.kind == 'multiline' %}
+    <textarea rows="5" {{ attrs() }}{% if f.max %} maxlength="{{ f.max }}"{% endif %}>{{ '\n' ~ f.value }}</textarea>
+{% elif f.kind == 'select' %}
+    <select {{ attrs() }}>
+      <option value="">{{ labels.choose }}</option>
+{% for o in f.options %}
+      <option value="{{ o.value }}"{% if o.value == f.value %} selected{% endif %}>{{ o.label }}</option>
+{% endfor %}
+    </select>
+{% elif f.kind == 'date' %}
+    <input type="date" value="{{ f.value }}" {{ attrs() }}>
+{% elif f.kind == 'number' %}
+    <input type="text" inputmode="decimal" value="{{ f.value }}" {{ attrs() }}>
+{% elif f.kind == 'text' %}
+    <input type="text" value="{{ f.value }}" {{ attrs() }}{% if f.max %} maxlength="{{ f.max }}"{% endif %}>
+{% endif %}
+{% if f.error %}    <p class="error" id="{{ id }}-fehler">{{ f.error }}</p>
+{% endif %}
+  </div>
+{% endfor %}
+  <p class="hint">{{ keep }} <a href="{{ privacy_url }}">{{ labels.privacy }}</a></p>
+  <button class="button" type="submit" id="form-send">{{ submit or texts.button }}</button>
+</form>
+{% elif kind == 'done' %}
+<p id="form-done">{{ done or texts.body }}</p>
+{% else %}
+<p>{{ texts.body }}</p>
+{% endif %}
+{% endblock %}

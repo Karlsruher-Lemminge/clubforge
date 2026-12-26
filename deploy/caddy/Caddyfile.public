@@ -133,6 +133,16 @@
 		header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000
 	}
+	# Öffentliche Formulare der Plugins (plugins/public_form.py): vom Server gerendert, ohne Skript. Das Sitzungs-Cookie
+	# kommt nie so weit; die Seite soll nicht wissen, ob jemand angemeldet ist
+	handle /formular/* {
+		request_body {
+			max_size 1MB
+		}
+		request_header -Cookie
+		header ?Content-Security-Policy "default-src 'none'; form-action 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8000
+	}
 	# Logos und Schrift des Vereins: lokal in deploy/branding (nicht im Image), Dateinamen aus CLUB_LOGO/CLUB_FAVICON.
 	# Auch direkt aufgerufen (SVG) ohne Skripte, Nachladen und Formulare
 	handle_path /branding/* {

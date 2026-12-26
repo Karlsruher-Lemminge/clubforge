@@ -79,6 +79,11 @@ describe('Einträge eines Plugins', () => {
     expect(all(`SELECT id FROM server_answer WHERE id = '${PLUGINS_ANSWER}'`, [])).toHaveLength(1);
   });
 
+  it('Einsendungen: ein Eintrag im Menü, solange welche warten', () => {
+    const sent = (submissions: unknown) => pluginEntries([plugin({ slots: [], submissions })]).entries;
+    expect(sent(2)).toEqual([{ slug: 'auslagen', name: { de: 'Auslagen', en: 'Expenses' }, page: '', title: { de: 'Einsendungen prüfen', en: expect.any(String) }, icon: 'mail', url: null, submissions: true }]);
+    for (const none of [0, null, undefined, '3']) expect(sent(none)).toEqual([]);
+  });
   it('Verwaltung: auszublenden gibt es nur, was die App zeigt', () => {
     const m = (slots: unknown[]) => ({ ...plugin(), id: 'auslagen', slots }) as unknown as PluginManifest;
     expect(hasPluginEntries(m([{ slot: 'nav.more', page: 'start' }]))).toBe(true);

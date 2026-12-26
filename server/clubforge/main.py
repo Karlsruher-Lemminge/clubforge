@@ -62,6 +62,7 @@ from .plugins import api as plugin_api
 from .plugins import bridge as plugin_bridge
 from .plugins import files as plugin_files
 from .plugins import handoff as plugin_handoff
+from .plugins import public_form as plugin_public_form
 from .plugins import records as plugin_records
 from .plugins import serve as plugin_serve
 from .plugins import transfer as plugin_transfer
@@ -189,6 +190,8 @@ app.include_router(privacy.router)
 # Plugin-System (ADR 0004): Brücke, Profil › Plugins, Dateien der Pakete
 app.include_router(plugin_bridge.router)
 app.include_router(plugin_bridge.me_router)
+app.include_router(plugin_public_form.router)
+app.include_router(plugin_public_form.page_router)
 app.include_router(plugin_handoff.router)  # vor plugin_serve, das unter /plugins/ alles übrige beantwortet
 app.include_router(plugin_serve.router)
 app.include_router(app_account.router)

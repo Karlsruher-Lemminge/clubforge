@@ -8,6 +8,7 @@
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 
 import { extHttpsUrl, PLUGINS_OFF, storeAnswer } from './extensions';
+import { translate } from './i18n';
 import type { ManifestText, PluginManifest } from './plugins-admin';
 
 /** Schlüssel der gemerkten Antwort in `server_answer` */
@@ -25,6 +26,8 @@ export interface PluginEntry {
   icon: PluginIcon | null;
   /** Bei einer Seite `kind: link`: öffnet außerhalb der App */
   url: string | null;
+  /** Führt zu den Einsendungen aus öffentlichen Formularen, `page` ist dann leer */
+  submissions?: true;
 }
 export interface PluginCard {
   slug: string;
@@ -44,6 +47,7 @@ export interface PluginEntries {
   cards: PluginCard[];
 }
 
+const SUBMISSIONS: ManifestText = { de: translate('de', 'plugins.submissions.title'), en: translate('en', 'plugins.submissions.title') };
 const MENU = ['nav.sidebar', 'nav.more', 'admin.page'];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObj) : []);
@@ -66,6 +70,7 @@ export function pluginEntries(answer: unknown): PluginEntries {
       const [page, title, url] = [id(x.id), text(x.title), extHttpsUrl(x.url)];
       if (page && title && (x.kind === 'app' || (x.kind === 'link' && url))) pages.set(page, { title, url: x.kind === 'link' ? url : null });
     }
+    if (typeof p.submissions === 'number' && p.submissions > 0) out.entries.push({ slug, name, page: '', title: SUBMISSIONS, icon: 'mail', url: null, submissions: true });
     const placed = new Set<string>();
     for (const s of list(p.slots)) {
       const page = id(s.page);

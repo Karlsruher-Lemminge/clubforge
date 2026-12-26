@@ -45,6 +45,7 @@ Für Hilfe im Editor verweist `"$schema"` auf eine Kopie von [`manifest.v1.json`
 | `blocks` | nein | Liste aus [FormBlock](stellen-und-bloecke.md#formular-uiform) oder [TableBlock](stellen-und-bloecke.md#tabelle-uitable) oder [CardBlock](stellen-und-bloecke.md#feste-karte-uicard-und-uisection), höchstens 40 | Formulare, Tabellen und Karten ohne eigenes HTML; die App zeigt davon nur feste Karten |
 | `pages` | nein | Liste aus [AppPage](manifest.md#apppage) oder [BlocksPage](manifest.md#blockspage) oder [ExternalPage](manifest.md#externalpage), höchstens 20 | Seiten des Plugins |
 | `slots` | nein | Liste aus [Slot](manifest.md#slot), höchstens 40 | Wo Seiten und feste Karten in der App erscheinen: [Stellen und Blöcke](stellen-und-bloecke.md) |
+| `public_forms` | nein | Liste aus [PublicForm](manifest.md#publicform), höchstens 10 | Formulare für Leute ohne Konto: [Öffentliche Formulare](oeffentlich.md) |
 | `notices` | nein | Liste aus [NoticeTemplate](manifest.md#noticetemplate), höchstens 20 | Benachrichtigungen, die eine Seite mit [`notify.send`](bruecke.md#notifysend) auslösen darf |
 | `stats` | nein | [Stats](manifest.md#stats) | Pflicht, wenn ein Web-Paket ein Recht `stats:…` nennt; diese Rechte sind noch nicht verfügbar |
 | `connect_hosts` | nein | Liste aus Hostname, höchstens 10 | Fremde Hosts, die das Web-Paket mit `fetch` erreichen darf; der Admin bestätigt jeden |
@@ -280,6 +281,24 @@ Feste Zeiten in der Ortszeit des Vereins. Der Dienst bekommt dann den Webhook [`
 | `day` | nein | Ganzzahl, 1 bis 28 | genau bei `month`: Tag des Monats, höchstens 28, damit es ihn immer gibt |
 <!-- Ende erzeugt -->
 
+## PublicForm
+
+Formular für Leute ohne Konto. Weg, Regeln und Grenzen: [Öffentliche Formulare](oeffentlich.md).
+
+<!-- erzeugt: manifest PublicForm -->
+| Feld | Pflicht | Wert | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Name des Formulars, steht im Link |
+| `title` | ja | [Text](manifest.md#text), höchstens 80 Zeichen | Überschrift |
+| `text` | nein | [Text](manifest.md#text), höchstens 1.000 Zeichen | Text unter der Überschrift |
+| `collection` | ja | Text, Muster `^[a-z][a-z0-9_-]{0,39}$` | Sammlung aus `collections` mit `owner: "club"` |
+| `fields` | ja | Liste aus [FormField](stellen-und-bloecke.md#formfield), 1 bis 30 | Felder in der Reihenfolge der Anzeige, ohne `kind: member` und ohne Dateien |
+| `submit` | nein | [Text](manifest.md#text), höchstens 80 Zeichen | Beschriftung des Knopfs |
+| `done` | nein | [Text](manifest.md#text), höchstens 1.000 Zeichen | Text nach dem Absenden |
+| `review` | ja | Liste aus Text, Muster `^[a-z][a-z0-9_-]{0,39}$`, 1 bis 10 | Rollen, die Einsendungen prüfen; jede steht auch unter `write` der Sammlung |
+| `keep_days` | nein, sonst `30` | Ganzzahl, 1 bis 90 | Tage, nach denen eine ungeprüfte Einsendung verfällt |
+<!-- Ende erzeugt -->
+
 ## NoticeTemplate
 
 Eine Vorlage für [`notify.send`](bruecke.md#notifysend).
@@ -346,6 +365,11 @@ Noch ohne Funktion, weil es die Rechte `stats:…` noch nicht gibt.
 - `editors` gibt es nur bei `owner` `rudel`, `event` und `occurrence`.
 - `plugin` in `read` oder `write` braucht einen Dienst.
 - `sync: true` geht nur mit genau `"read": ["viewers"]`.
+
+**Öffentliche Formulare**
+
+- `collection` hat `owner: "club"`, und das Formular nennt alle Pflichtfelder. `kind: member` und Felder mit `format: file` gehen nicht.
+- Jede Rolle aus `review` steht in `roles` (oder ist `club_admin`) und als `role:<id>` unter `write` der Sammlung.
 
 **Dienst und Hosts**
 

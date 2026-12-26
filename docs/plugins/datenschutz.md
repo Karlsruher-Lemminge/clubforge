@@ -59,6 +59,14 @@ Dasselbe gilt für Neuigkeiten aus `NewsPublished` und für alles, was der Diens
 Steht im Manifest `"identity": "none"`, erfährt das Plugin nie, wer es benutzt. Das gilt gegenüber dem Plugin, **nicht** gegenüber dem Betrieb: Protokolle der Webserver können zeigen, welche
 IP-Adresse wann zugegriffen hat. Und dürfen nur wenige das Plugin nutzen, lässt sich leicht raten. Versprich deshalb nicht mehr als: „Das Vertrauensteam erfährt nicht, wer geschrieben hat.“
 
+## Anfragen von außen
+
+Über ein [öffentliches Formular](referenz/oeffentlich.md) schreiben Leute, die kein Konto haben. clubforge speichert ihre Angaben, bis jemand prüft, höchstens die
+Tage aus `keep_days`. Zum Schutz vor Missbrauch zählt es Einsendungen je Anschluss und merkt sich dafür die IP-Adresse nur als Prüfwert.
+
+Übernommene Einträge hängen an der Person, die übernommen hat. Will jemand von außen Auskunft oder Löschung, sucht ihr den Eintrag selbst.
+Legt fest, wer das tut und wann alte Anfragen weg sind.
+
 ## Was Autorinnen und Autoren tun
 
 - **So wenig Rechte wie möglich.** Rechte für Zusatzfunktionen unter `optional_scopes`.
@@ -96,6 +104,7 @@ Unter **Ich › Plugins** sieht jede Person, was sie freigegeben hat, und kann
 | Alles widerrufen | Einträge bleiben, das Plugin sieht keine Kennung mehr dazu | Hinweis `ConsentRevoked`, er muss löschen |
 | Austritt | 30 Tage später mit der Anonymisierung: Einträge von der Person und zu ihr | Hinweis `MemberAnonymized`, er muss löschen |
 | Datei gestrichen oder ihr Eintrag gelöscht | die Datei sofort, aus dem Objektspeicher binnen einer Stunde | je nach Plugin |
+| Einsendung abgelehnt oder nicht geprüft | sofort, sonst nach `keep_days` Tagen | erfährt nichts davon |
 | Termin oder Gruppe gelöscht | Einträge, die daran hängen | je nach Plugin |
 | Plugin entfernt | alles sofort | Hinweis `PluginUninstalled`, er muss löschen |
 

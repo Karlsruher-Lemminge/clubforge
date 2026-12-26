@@ -95,5 +95,18 @@
     "anonymousAs": "Ohne Namen",
     "revocable": "Du kannst das jederzeit in der App unter Ich › Plugins widerrufen. Lehnst du ab, fragt das Plugin erst wieder, wenn du es neu öffnest.",
     "appOnly": "Das gibt es nur in der App."
+  },
+  "submissions": {
+    "title": "Einsendungen prüfen",
+    "intro": "Von Leuten ohne Konto, über ein öffentliches Formular. Wer sie sind, ist nicht geprüft.",
+    "empty": "Gerade wartet nichts.",
+    "none": "Hier gibt es für dich nichts zu prüfen.",
+    "at": "Eingegangen {when}, wird am {until} gelöscht",
+    "accept": "Übernehmen",
+    "reject": "Ablehnen",
+    "rejectConfirm": "Endgültig löschen",
+    "accepted": "Übernommen",
+    "rejected": "Abgelehnt und gelöscht",
+    "empty_value": "Keine Angabe"
   }
 }

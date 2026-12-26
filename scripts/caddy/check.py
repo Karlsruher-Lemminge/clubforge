@@ -109,6 +109,12 @@ def check(base: str) -> int:
         expect(f"X-Frame-Options {path}", h.get("X-Frame-Options"), "DENY")
         expect(f"Referrer-Policy {path}", h.get("Referrer-Policy"), "strict-origin")
 
+    # Öffentliche Formulare: von der API, ohne Cookie
+    for method in ("GET", "POST"):
+        status, h = ask(base, "/formular/a/b", method, {"Cookie": "cf_session=geheim"}, b"x=1")
+        expect(f"/formular {method}", (status, seen(h)), (200, {"path": "/formular/a/b", "cookie": None}))
+        expect("CSP /formular", "form-action 'none'" in dict(h)["Content-Security-Policy"], True)
+
     # MCP: jede Methode erreicht die API, ohne Cookie; benachbarte Pfade bleiben bei der App
     for method in ("POST", "GET", "DELETE"):
         status, h = ask(base, "/mcp", method, {"Cookie": "cf_session=geheim", "Authorization": "Bearer cfk_x"}, b"{}")

@@ -95,5 +95,18 @@
     "anonymousAs": "Without a name",
     "revocable": "You can withdraw this at any time in the app under Me › Plugins. If you decline, the plugin asks again only when you reopen it.",
     "appOnly": "This is only available in the app."
+  },
+  "submissions": {
+    "title": "Review submissions",
+    "intro": "From people without an account, through a public form. Who they are has not been verified.",
+    "empty": "Nothing is waiting right now.",
+    "none": "There is nothing for you to review here.",
+    "at": "Received {when}, will be deleted on {until}",
+    "accept": "Accept",
+    "reject": "Reject",
+    "rejectConfirm": "Delete for good",
+    "accepted": "Accepted",
+    "rejected": "Rejected and deleted",
+    "empty_value": "Not given"
   }
 }

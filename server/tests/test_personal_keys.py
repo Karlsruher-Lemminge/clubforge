@@ -434,6 +434,8 @@ PUBLIC = {
     "GET /api/v1/webapp/manifest.webmanifest", "GET /api/v1/webapp/{file}", "GET /datenschutz",
     "GET /konto-loeschen", "GET /plugins/{path:path}", "GET /plugins/open", "GET /plugins/open.js",
     "GET /mcp", "DELETE /mcp",  # immer 405
+    # öffentliche Formulare der Plugins: kennen keine Anmeldung, nur ein geöffnetes Formular
+    "GET /formular/{slug}/{form}", "POST /formular/{slug}/{form}",
     # Anmeldeseite für Assistenten: Sitzung nur aus dem Cookie, Token nur gegen Code oder Erneuerungstoken
     "GET /.well-known/oauth-authorization-server", "GET /.well-known/oauth-protected-resource",
     "GET /.well-known/oauth-protected-resource/mcp", "GET /api/v1/oauth/authorize", "POST /api/v1/oauth/authorize",

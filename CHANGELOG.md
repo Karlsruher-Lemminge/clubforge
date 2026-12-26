@@ -10,6 +10,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 - **Dateien in Plugins:** Seiten eines Plugins nehmen Fotos, PDFs und Office-Dateien an, etwa Belege zur Abrechnung. Lesen kann sie genau,
   wer den Eintrag liest; Bilder verlieren Aufnahmeort und Kameradaten ([docs/plugins](docs/plugins/referenz/sammlungen.md#dateien)).
+- **Formulare für Leute ohne Konto:** Ein Plugin kann ein öffentliches Formular mitbringen, etwa für ein Probetraining. Vereins-Admins schalten es
+  ein und bekommen einen Link; jede Einsendung wartet, bis jemand sie übernimmt ([docs/plugins](docs/plugins/referenz/oeffentlich.md)).
 
 ## [0.8.5] - 2026-12-26
 

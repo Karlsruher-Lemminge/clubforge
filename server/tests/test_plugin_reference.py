@@ -85,6 +85,7 @@ def test_json_beispiele(page):
             "description": {"de": "Ein Beispiel."}, "publisher": {"name": "Beispielverein"}}
     need = {"visible_to": {"roles": [{"id": "kasse", "label": {"de": "Kasse"}}], "pages": [
         {"id": "auswertung", "title": {"de": "Auswertung"}, "kind": "app", "path": "auswertung.html"}]},
+        "role:kasse": {"roles": [{"id": "kasse", "label": {"de": "Kasse"}}]},
         "role:leitung": {"roles": [{"id": "leitung", "label": {"de": "Leitung"}}]},
         '"secret"': {"service": {"mode": "external"}}}
     for source in blocks(page, "json"):

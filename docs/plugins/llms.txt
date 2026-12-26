@@ -24,6 +24,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 
 - [Rezepte](rezepte/README.md): Kurze Lösungen für häufige Aufgaben.
 - [Abstimmung „Mitglied des Jahres“](rezepte/abstimmung.md): Jede Person hat genau eine Stimme und kann sie ändern.
+- [Anfragen von außen](rezepte/anfragen-von-aussen.md): Ein Link für die Website des Vereins.
 - [Der Dienst reagiert auf Zusagen](rezepte/auf-zusagen-reagieren.md): Sagt jemand zu oder ab, steht kurz danach im Termin, wie viele Plätze noch frei sind.
 - [Belege mit Foto einreichen](rezepte/belege-mit-foto.md): Mitglieder reichen einen Beleg ein, als Foto vom Handy oder als PDF.
 - [Benachrichtigung senden](rezepte/benachrichtigung-senden.md): Mitglieder bekommen eine Mitteilung unter der Glocke und als Push, mit dem Namen des Plugins als Absender.
@@ -47,6 +48,7 @@ Alles in einer Datei: [llms-full.txt](llms-full.txt). Regeln für Coding-Agenten
 - [Fehlercodes](referenz/fehlercodes.md): Werte im Programm immer `code` aus, nie den Text.
 - [Grenzwerte](referenz/grenzwerte.md): Was darüber liegt, lehnt clubforge ab; den Code nennen die Fehlercodes.
 - [Manifest](referenz/manifest.md): `clubforge-plugin.json` beschreibt das Plugin: UTF-8, höchstens 256 KiB.
+- [Öffentliche Formulare](referenz/oeffentlich.md): Ein Formular für Leute ohne Konto: Probetraining anfragen, Halle mieten, Helfer für das Vereinsfest melden.
 - [Rechte](referenz/rechte.md): Rechte stehen im Manifest unter `scopes` (ohne sie läuft das Plugin nicht) oder `optional_scopes` (der Admin darf sie ablehnen).
 - [Sammlungen](referenz/sammlungen.md): Eine Sammlung speichert gleichartige Datensätze deines Plugins bei clubforge: Antworten einer Umfrage, Einträge einer Liste, Buchungen.
 - [Stellen und Blöcke](referenz/stellen-und-bloecke.md): Es gibt zwei Arten von Bausteinen, die leicht zu verwechseln sind

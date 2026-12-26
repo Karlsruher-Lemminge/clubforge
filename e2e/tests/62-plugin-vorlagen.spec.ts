@@ -19,11 +19,11 @@ const template = (name: string): Files =>
   Object.fromEntries(readdirSync(`plugins/vorlagen/${name}`, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => [f.name, readFileSync(`plugins/vorlagen/${name}/${f.name}`, 'utf8')]));
 
 /** Vorlage, in der die Dateien aus dem Rezept die gleichnamigen ersetzen */
-function recipe(name: string, base: string): Files {
+function recipe(name: string, base?: string): Files {
   const source = readFileSync(`docs/plugins/rezepte/${name}.md`, 'utf8');
   const blocks = [...source.matchAll(/^```\w+ (\S+)\n(.*?)^```$/gms)].map((m) => [m[1], m[2]]);
-  expect(blocks.length).toBeGreaterThan(1);
-  return { ...template(base), ...Object.fromEntries(blocks) };
+  expect(blocks.length).toBeGreaterThan(base ? 1 : 0);
+  return { ...(base ? template(base) : {}), ...Object.fromEntries(blocks) };
 }
 
 /** ZIP ohne Kompression, wie `scripts/plugin.py pack` */
@@ -419,6 +419,49 @@ test('Rezept Belege: Foto und PDF einreichen, die Kasse öffnet sie', async ({ b
   await expect(mia.frame.getByText('Bälle')).toHaveCount(0);
   for (const s of [mia, tom, ole]) await s.close();
   await ada.page.context().close();
+});
+
+test('Rezept Anfragen von außen: ohne Konto ausfüllen, der Empfang übernimmt', async ({ browser }) => {
+  const ada = await openApp(browser, 'ada');
+  const { slug, card } = await install(ada.page, recipe('anfragen-von-aussen'), { role: ['Empfang', 'Tom'] });
+  await card.getByRole('switch', { name: /Probetraining anfragen/ }).click();
+  await card.getByRole('button', { name: 'Formular öffnen' }).click();
+  const link = (await card.getByText(/^Link zum Weitergeben: /).innerText()).replace(/^.*?: /, '');
+  expect(new URL(link).pathname).toBe(`/formular/${slug}/anfrage`);
+
+  // Jemand ohne Konto, dazu ohne JavaScript
+  const outside = await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false, locale: 'de-DE' });
+  const page = await outside.newPage();
+  await page.goto(link);
+  await expect(page.getByRole('heading', { name: 'Probetraining anfragen' })).toBeVisible();
+  await page.getByLabel('Dein Name').fill('Kim Beispiel');
+  await page.getByLabel('Mailadresse').fill('kim');
+  await page.getByLabel('Was interessiert dich?').selectOption('Rad');
+  await page.waitForTimeout(3_500); // schneller füllt niemand ein Formular aus
+  await page.getByRole('button', { name: 'Anfrage senden' }).click();
+  await expect(page.getByLabel('Mailadresse')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Dein Name')).toHaveValue('Kim Beispiel');
+  await page.getByLabel('Mailadresse').fill('kim@example.org');
+  await page.waitForTimeout(3_500);
+  await page.getByRole('button', { name: 'Anfrage senden' }).click();
+  await expect(page.getByText('Danke! Wir melden uns in den nächsten Tagen.')).toBeVisible();
+  expect(await outside.cookies()).toEqual([]);
+  await outside.close();
+
+  const tom = await openApp(browser, 'tom');
+  await tom.page.goto(`/einsendungen/${slug}`);
+  await expect(tom.page.getByText('kim@example.org')).toBeVisible({ timeout: 60_000 });
+  await expect(tom.page.getByText('Rad', { exact: true })).toBeVisible();
+  await expectLayout(tom.page, 'Einsendungen');
+  await tom.page.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(tom.page.getByText('Übernommen', { exact: true })).toBeVisible();
+  await expect(tom.page.getByText('Gerade wartet nichts.')).toBeVisible();
+
+  // Wer nicht prüft, sieht nichts davon
+  const mia = await openApp(browser, 'mia');
+  await mia.page.goto(`/einsendungen/${slug}`);
+  await expect(mia.page.getByText('Hier gibt es für dich nichts zu prüfen.')).toBeVisible({ timeout: 60_000 });
+  for (const s of [ada, tom, mia]) await s.page.context().close();
 });
 
 test('Rezept Abstimmung: eine Stimme je Person', async ({ browser }) => {

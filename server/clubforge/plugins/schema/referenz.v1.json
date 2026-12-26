@@ -1337,9 +1337,23 @@
       },
       {
         "status": 422,
+        "code": "form_restricted",
+        "texts": [
+          "Ein öffentliches Formular geht nur, wenn das Plugin nicht auf Gruppen beschränkt ist"
+        ]
+      },
+      {
+        "status": 422,
         "code": "identity_required",
         "texts": [
           "Öffentlich geht nur ein Plugin, das niemanden erkennt"
+        ]
+      },
+      {
+        "status": 422,
+        "code": "invalid_form",
+        "texts": [
+          "Dieses Formular gibt es im Plugin nicht"
         ]
       },
       {

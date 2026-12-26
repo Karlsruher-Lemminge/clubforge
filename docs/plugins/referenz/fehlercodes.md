@@ -193,7 +193,9 @@ Diese Fehler sieht der Admin beim Hochladen, Freigeben und Einstellen.
 | 413 | `too_large` | „Die Datei ist zu groß“ |
 | 415 | `unsupported_type` | „Bitte das Manifest als JSON-Datei oder das Paket als ZIP hochladen“ |
 | 422 | `clubforge_too_old` | „Dieses Plugin braucht clubforge … oder neuer“ |
+| 422 | `form_restricted` | „Ein öffentliches Formular geht nur, wenn das Plugin nicht auf Gruppen beschränkt ist“ |
 | 422 | `identity_required` | „Öffentlich geht nur ein Plugin, das niemanden erkennt“ |
+| 422 | `invalid_form` | „Dieses Formular gibt es im Plugin nicht“ |
 | 422 | `invalid_host` | „Das Manifest nennt diesen Host nicht“ |
 | 422 | `invalid_manifest` | „Das Manifest ist ungültig“ |
 | 422 | `invalid_restriction` | „Eine Auswahl gibt es nur mit Beschränkung“ |

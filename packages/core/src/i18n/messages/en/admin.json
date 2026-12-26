@@ -564,6 +564,7 @@
       "auth_provider": "Sign-in methods",
       "member_identity": "Linked accounts",
       "plugin": "Plugins",
+      "plugin_submission": "Submissions",
       "app_account": "App accounts",
       "access": "Access",
       "personal": "Programs",
@@ -659,6 +660,8 @@
       "plugin_upload": "Plugin uploaded",
       "plugin_approve": "Plugin approved",
       "plugin_reject": "Plugin version declined",
+      "plugin_submission_accept": "Submission accepted",
+      "plugin_submission_reject": "Submission rejected",
       "plugin_activate": "Plugin version activated",
       "plugin_update": "Plugin changed",
       "plugin_public": "Plugin made public or not public",
@@ -1368,8 +1371,14 @@
     "dataHelp": "You only get entries you may also read in the app. Keep the files safe, they can contain personal details.",
     "dataRemoveHelp": "Removing the plugin deletes all its data. First save what you still need under “Data”.",
     "dataImport": "Import",
-    "dataSaved": {"one": "{count} entry saved", "other": "{count} entries saved"},
-    "dataHidden": {"one": "{count} entry is missing because you may not read it.", "other": "{count} entries are missing because you may not read them."},
+    "dataSaved": {
+      "one": "{count} entry saved",
+      "other": "{count} entries saved"
+    },
+    "dataHidden": {
+      "one": "{count} entry is missing because you may not read it.",
+      "other": "{count} entries are missing because you may not read them."
+    },
     "dataPreview": "New: {created}, changed: {updated}, unchanged: {unchanged}. New entries are created under your name.",
     "dataConfirm": "Import now",
     "dataImported": "Imported. New: {created}, changed: {updated}",
@@ -1485,7 +1494,19 @@
     "entries": "Show entries in the app",
     "entriesHelp": "Menu entries and fixed cards of this plugin. When hidden, its pages can still be reached by their address.",
     "publicNoPage": "This plugin has no page of its own, so “Public” has no effect in clubforge.",
-    "publicLink": "Link to share: {url}"
+    "publicLink": "Link to share: {url}",
+    "forms": "Forms for people without an account",
+    "formsHelp": "Anyone with the link can fill them in. Submissions wait until someone from the club reviews them.",
+    "formOpen": "“{title}” is open",
+    "formConfirm": "Anyone with the link can fill in this form. Open it?",
+    "formConfirmYes": "Open form",
+    "formLink": "Link to share: {url}",
+    "formNobody": "Nobody reviews the submissions. Assign one of these roles first: {roles}.",
+    "formKeep": {
+      "one": "Anything not reviewed is deleted after one day.",
+      "other": "Anything not reviewed is deleted after {count} days."
+    },
+    "formBound": "As long as the plugin is limited to {other}, no form can be opened."
   },
   "access": {
     "target": {

@@ -64,7 +64,8 @@ BASE = {"umfrage-auswertung": "formular", "nur-fuer-rollen": "formular", "liste-
         "abstimmung": "web-app", "buchen-mit-belegung": "web-app", "belege-mit-foto": "web-app",
         "namen-anzeigen": "web-app", "termine-anzeigen": "web-app", "daten-loeschen": "web-app",
         "kummerkasten": "dienst/paket", "karte-startseite": None, "auf-zusagen-reagieren": None,
-        "benachrichtigung-senden": None, "update-neue-rechte": None, "schema-aendern": None}
+        "benachrichtigung-senden": None, "anfragen-von-aussen": None,
+        "update-neue-rechte": None, "schema-aendern": None}
 
 
 def install(client, slug: str, files: dict[str, str], **body) -> dict:  # noqa: F811

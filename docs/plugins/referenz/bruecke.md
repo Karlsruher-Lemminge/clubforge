@@ -455,7 +455,7 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 `data` ist der Inhalt als `ArrayBuffer`, nicht als `File`, `Blob` oder Text. Der Aufruf hat fünf Minuten Zeit statt der üblichen Frist.
 
 ```js
-const [file] = document.querySelector('input[type=file]').files;
+const [file] = document.querySelector('input').files; // <input type="file">
 await bridge.call('identity.token', {}); // fragt nach der Zustimmung, falls sie fehlt
 const { id } = await bridge.call('files.upload', { collection: 'belege', name: file.name, data: await file.arrayBuffer() });
 await bridge.call('records.put', { collection: 'belege', owner: { type: 'club' }, data: { zweck: 'Bälle', dateien: [id] } });
@@ -500,7 +500,8 @@ Recht: keines. Bei `identity: none`: nein. Dialog der App: nein.
 <!-- Ende erzeugt -->
 
 ```js
-const { data, mime } = await bridge.call('files.read', { collection: 'belege', record: r.id, id: r.files[0].id, variant: 'preview' });
+const { records: [record] } = await bridge.call('records.list', { collection: 'belege', limit: 1 });
+const { data, mime } = await bridge.call('files.read', { collection: 'belege', record: record.id, id: record.files[0].id, variant: 'preview' });
 const url = URL.createObjectURL(new Blob([data], { type: mime }));
 image.src = url;
 image.onload = () => URL.revokeObjectURL(url);

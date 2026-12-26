@@ -153,6 +153,8 @@
   "preview_files": "📎 {count} Anhänge",
   "plugin_token": "Zugang des Plugins {name} läuft ab",
   "plugin_token_body": "Bitte bis {when} in der Verwaltung ein neues Token erzeugen.",
+  "plugin_submission": "Neue Einsendung: {form}",
+  "plugin_submission_body": "Sie wartet darauf, dass du sie prüfst.",
   "personal_key": "Neuer Key „{name}“",
   "personal_key_body": "Ein Programm kann damit bis {day} in deinem Namen auf den Verein zugreifen. Warst du das nicht? Dann widerrufe ihn unter Ich › Zugriff für Programme und sag dem Verein Bescheid.",
   "identity_linked": "Neuer Anmeldeweg verknüpft",

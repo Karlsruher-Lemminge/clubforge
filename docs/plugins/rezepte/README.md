@@ -21,6 +21,7 @@ Jedes Feld, jede Methode und jede Grenze zum Nachschlagen: [Referenz](../referen
 | [Umfrage mit Auswertung für ausgewählte Rollen](umfrage-auswertung.md) | nein |
 | [Liste mit Bearbeiten](liste-bearbeiten.md) | nein |
 | [Belege mit Foto einreichen](belege-mit-foto.md) | nein |
+| [Anfragen von außen, ohne Konto](anfragen-von-aussen.md) | nein |
 | [Buchen mit Belegung](buchen-mit-belegung.md) | nein |
 | [Namen anzeigen](namen-anzeigen.md) | nein |
 | [Abstimmung „Mitglied des Jahres“](abstimmung.md) | nein |

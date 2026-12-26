@@ -564,6 +564,7 @@
       "auth_provider": "Anmeldewege",
       "member_identity": "Verknüpfte Konten",
       "plugin": "Plugins",
+      "plugin_submission": "Einsendungen",
       "app_account": "App-Konten",
       "access": "Freigaben",
       "personal": "Programme",
@@ -659,6 +660,8 @@
       "plugin_upload": "Plugin hochgeladen",
       "plugin_approve": "Plugin freigegeben",
       "plugin_reject": "Plugin-Fassung nicht übernommen",
+      "plugin_submission_accept": "Einsendung übernommen",
+      "plugin_submission_reject": "Einsendung abgelehnt",
       "plugin_activate": "Plugin-Fassung aktiviert",
       "plugin_update": "Plugin geändert",
       "plugin_public": "Plugin öffentlich oder nicht öffentlich geschaltet",
@@ -1368,8 +1371,14 @@
     "dataHelp": "Du bekommst nur Einträge, die du auch in der App lesen darfst. Bewahre die Dateien sorgfältig auf, sie können persönliche Angaben enthalten.",
     "dataRemoveHelp": "Beim Entfernen gehen alle Daten verloren. Sichere vorher unter „Daten“, was ihr noch braucht.",
     "dataImport": "Einlesen",
-    "dataSaved": {"one": "{count} Eintrag gesichert", "other": "{count} Einträge gesichert"},
-    "dataHidden": {"one": "{count} Eintrag fehlt, weil du ihn nicht lesen darfst.", "other": "{count} Einträge fehlen, weil du sie nicht lesen darfst."},
+    "dataSaved": {
+      "one": "{count} Eintrag gesichert",
+      "other": "{count} Einträge gesichert"
+    },
+    "dataHidden": {
+      "one": "{count} Eintrag fehlt, weil du ihn nicht lesen darfst.",
+      "other": "{count} Einträge fehlen, weil du sie nicht lesen darfst."
+    },
     "dataPreview": "Neu: {created}, geändert: {updated}, unverändert: {unchanged}. Neue Einträge stehen unter deinem Namen.",
     "dataConfirm": "Jetzt einlesen",
     "dataImported": "Eingelesen. Neu: {created}, geändert: {updated}",
@@ -1485,7 +1494,19 @@
     "entries": "Einträge in der App zeigen",
     "entriesHelp": "Menüeinträge und feste Karten dieses Plugins. Ausgeblendet bleiben seine Seiten über ihre Adresse erreichbar.",
     "publicNoPage": "Dieses Plugin hat keine eigene Seite. „Öffentlich“ bewirkt deshalb in clubforge nichts.",
-    "publicLink": "Link zum Weitergeben: {url}"
+    "publicLink": "Link zum Weitergeben: {url}",
+    "forms": "Formulare für Leute ohne Konto",
+    "formsHelp": "Jede Person mit dem Link kann sie ausfüllen. Einsendungen warten, bis jemand aus dem Verein sie prüft.",
+    "formOpen": "„{title}“ ist offen",
+    "formConfirm": "Jede Person mit dem Link kann dieses Formular ausfüllen. Öffnen?",
+    "formConfirmYes": "Formular öffnen",
+    "formLink": "Link zum Weitergeben: {url}",
+    "formNobody": "Niemand prüft die Einsendungen. Vergib zuerst eine der Rollen: {roles}.",
+    "formKeep": {
+      "one": "Ungeprüftes wird nach einem Tag gelöscht.",
+      "other": "Ungeprüftes wird nach {count} Tagen gelöscht."
+    },
+    "formBound": "Solange das Plugin auf {other} beschränkt ist, lässt sich kein Formular öffnen."
   },
   "access": {
     "target": {

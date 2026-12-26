@@ -41,7 +41,7 @@ function usePluginEntries() {
   return useMemo(() => ({ ...readPluginEntries(data), isLoading }), [data, isLoading]);
 }
 
-const openEntry = (e: PluginEntry) => (e.url ? void Linking.openURL(e.url) : router.push(pluginPagePath(e.slug, e.page) as never));
+const openEntry = (e: PluginEntry) => (e.url ? void Linking.openURL(e.url) : router.push((e.submissions ? `/einsendungen/${e.slug}` : pluginPagePath(e.slug, e.page)) as never));
 
 /** `target`: Termin, an dem die Karte steht */
 function fixedCard(c: PluginCard, locale: Locale, target?: string): Shown {
@@ -272,7 +272,7 @@ export function useMenuItems(): { items: MenuItem[]; isLoading: boolean } {
     return [
       ...entries.map((e) => {
         const name = manifestText(e.name, locale);
-        return { key: `${e.slug}-${e.page}`, title: manifestText(e.title, locale), subtitle: e.url ? link(name, e.url) : name, icon: (e.icon && ICONS[e.icon]) || Plug, open: () => openEntry(e) };
+        return { key: `${e.slug}-${e.submissions ? 'einsendungen' : e.page}`, title: manifestText(e.title, locale), subtitle: e.url ? link(name, e.url) : name, icon: (e.icon && ICONS[e.icon]) || Plug, open: () => openEntry(e) };
       }),
       ...extMenus(data).map((m) => ({ key: m.id, title: m.title, subtitle: link(m.source, m.url), icon: Plug, open: () => void Linking.openURL(m.url) })),
     ];

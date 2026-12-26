@@ -60,6 +60,7 @@ export const NOTIFICATION_MATRIX: MatrixRow[] = [
   row('integration_notice', 'club', 'PG', true),
   row('plugin_message', 'club', 'PG', true),
   row('plugin_token_expiring', 'club', 'G'),
+  row('plugin_submission', 'club', 'PG'),
   row('service_events_blocked', 'club', 'PMG'),
   row('poll_new', 'polls', 'PG'),
   row('poll_reminder', 'polls', 'PG'),

@@ -124,6 +124,7 @@
     "maintenance_announced": "Only if admins choose “notify everyone” when creating it",
     "integration_notice": "Sender “Integration …”; only if the club has set up an integration",
     "plugin_message": "Turn off for a single plugin: Me › Plugins",
+    "plugin_submission": "Only the first one while no other is waiting",
     "report_new": "Only for admins who review reports",
     "report_escalated": "Only for club admins",
     "image_pending": "Only if the club shows images and videos after approval",
@@ -176,5 +177,6 @@
   "identity_changed": "Sign-in method linked or removed",
   "service_events_blocked": "A program changed too many events (club admins)",
   "plugin_token_expiring": "Plugin access is about to expire (club admins)",
+  "plugin_submission": "Submission from a public form that I should review",
   "assistant_connected": "New assistant or app with access"
 }

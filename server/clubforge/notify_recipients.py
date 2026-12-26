@@ -1125,6 +1125,26 @@ def plugin_token_expiring(ctx: Ctx) -> Iterable[Notice]:
                         when=_when(datetime.fromisoformat(p["expires_at"]), loc)), "/admin/plugins")
 
 
+def plugin_submission(ctx: Ctx) -> Iterable[Notice]:
+    """Einsendung aus einem öffentlichen Formular (plugins/public_form.py): an alle, die sie prüfen. Der Text nennt nur
+    das Plugin, nie den Inhalt: Den schreibt irgendwer aus dem Netz."""
+    p = ctx.payload
+    r = ctx.conn.execute(text("""SELECT p.slug, v.manifest
+                                 FROM plugin p JOIN plugin_version v ON v.id = p.active_version
+                                 WHERE p.id = :p AND p.status = 'enabled'"""), {"p": ctx.aggregate_id}).one_or_none()
+    form = next((f for f in r.manifest.get("public_forms", []) if f["id"] == p["form"]), None) if r else None
+    if form is None:
+        return
+    for m in ctx.conn.execute(text("""SELECT id FROM member
+                                      WHERE status = 'active' AND cf_plugin_member_roles(:p, id) && CAST(:r AS text[])
+                                      ORDER BY id"""), {"p": ctx.aggregate_id, "r": form["review"]}).scalars():
+        loc = _loc(ctx, m)
+        title = (form["title"].get("en") if loc == "en" else None) or form["title"]["de"]
+        yield Notice(m, _L(loc, "notify.plugin_submission", "Neue Einsendung: {form}", form=title),
+                     _L(loc, "notify.plugin_submission_body", "Sie wartet darauf, dass du sie prüfst."),
+                     f"/einsendungen/{r.slug}")
+
+
 def service_events_blocked(ctx: Ctx) -> Iterable[Notice]:
     """Notbremse für `events:write` gezogen: an alle aktiven Vereins-Admins."""
     p = ctx.payload
