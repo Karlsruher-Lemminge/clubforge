@@ -29,7 +29,12 @@ export default function NewsFeed() {
       testID="news-feed"
       title={tr('news.title')}
       back="/"
-      actions={canWrite ? <PrimaryAction testID="news-new-btn" label={tr('news.writeShort')} onPress={() => router.push(writeHref)} /> : undefined}
+      actions={canWrite ? (
+          // Der Kopf rückt Symbolknöpfe an den Rand; ein gefüllter Knopf endet mit dem Inhalt
+          <View style={{ marginRight: 12 }}>
+            <PrimaryAction testID="news-new-btn" label={tr('news.writeShort')} onPress={() => router.push(writeHref)} />
+          </View>
+        ) : undefined}
     >
       <NewsColorsProvider>
       <View style={{ gap: 10, maxWidth: 720 }}>

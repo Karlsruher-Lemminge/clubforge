@@ -213,7 +213,7 @@ function Brand({ t, size, compact }: { t: Theme; size: number; compact?: boolean
   // Lange Namen: kleiner und zweizeilig statt mit „…“ gekürzt (auch bei 390 px bis etwa 22 Zeichen ganz sichtbar)
   const long = brand.name.length > 14;
   const content = compact ? (
-    <View style={styles.brand}>
+    <View style={[styles.brand, { gap: 4 }]}>
       {brand.logo ? (
         <LogoTile size={size} />
       ) : (

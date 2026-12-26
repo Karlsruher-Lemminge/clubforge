@@ -400,10 +400,11 @@ export function ScreenHeader({ title, subtitle, actions, testID }: { title: stri
   const narrow = useWindowDimensions().width < 600 || pane;
   const size = narrow && title.length > 14 ? FS.xl - 2 : narrow && title.length > 10 ? FS.xl + 2 : FS.xxl;
   return (
-    <View style={styles.screenHeader}>
+    <View style={[styles.screenHeader, narrow && { columnGap: 8 }]}>
       {brand}
-      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 100 }}>
-        <Text accessibilityRole="header" testID={testID} numberOfLines={1} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: size, lineHeight: 34, color: t.text }]}>
+      {/* Schmal genug, dass am Handy auch mit Vereinswechsel und vier Knöpfen (Kalender) alles in einer Zeile bleibt */}
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: narrow ? 88 : 120, minWidth: narrow ? 88 : 100 }}>
+        <Text accessibilityRole="header" testID={testID} numberOfLines={1} {...(Platform.OS === 'web' ? null : { adjustsFontSizeToFit: true, minimumFontScale: 0.7 })} maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, { fontSize: size, lineHeight: 34, color: t.text }]}>
           {title}
         </Text>
         {subtitle ? <Text style={{ fontSize: FS.sm, color: t.muted, marginTop: 2 }}>{subtitle}</Text> : null}
