@@ -688,12 +688,14 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
         setReply(m);
         setEditing(null);
         setPicker(null);
+        composer.current?.focus();
       },
       edit: (m) => {
         setEditing(m);
         setReply(null);
         setDraft(m.body);
         setPicker(null);
+        composer.current?.focus();
       },
       remove: (m) =>
         arm(`${m.id}:delete`, () => {
