@@ -8,6 +8,25 @@
   <updated>2026-12-26T12:00:00Z</updated>
   <author><name>clubforge</name></author>
   <entry>
+    <title>clubforge 0.8.5</title>
+    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.5</id>
+    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.5"/>
+    <updated>2026-12-26T12:00:00Z</updated>
+    <content type="html">&lt;h2&gt;Neu&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Dienste lesen mehr:&lt;/strong&gt; ein einzelner Termin, die Mitglieder einer nicht privaten Gruppe und, mit eigenem Recht, veröffentlichte Neuigkeiten mit Text. Auch einfache Dienstkonten bekommen dafür das Recht, Gruppen zu lesen (docs/api).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Daten der Plugins sichern und einlesen:&lt;/strong&gt; Vereins-Admins laden unter „Plugins“ jede Sammlung als CSV oder JSON herunter und lesen Dateien wieder ein, erst zur Probe, dann alles oder nichts (docs/plugins).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Plugins für Assistenten:&lt;/strong&gt; Ein Plugin kann Sammlungen als Werkzeug für Assistenten (MCP) anbieten, nur zum Lesen. Vereins-Admins schalten es je Plugin ein (docs/mcp).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Updates für Plugins:&lt;/strong&gt; Nennt ein Plugin im Manifest eine Adresse (&lt;code&gt;update_url&lt;/code&gt;), sucht clubforge dort auf Wunsch täglich nach einer neuen Fassung. Vereins-Admins holen sie auf Knopfdruck, geprüft gegen die Prüfsumme (docs/plugins).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Apps handeln im Namen der Person:&lt;/strong&gt; Apps mit clubforge-Anmeldung können für die angemeldete Person Termine lesen, zusagen und mehr. Der Verein legt je App fest, was sie höchstens darf (Standard: nichts), jede Person stimmt selbst zu und beendet den Zugriff unter Ich › Apps. Er endet mit der Anmeldung, spätestens nach 30 Tagen (docs/apps).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Zeitplan für Plugins:&lt;/strong&gt; clubforge weckt den Dienst eines Plugins stündlich, täglich, wöchentlich oder monatlich, etwa für einen Abgleich am Morgen. Einen eigenen Zeitgeber braucht er nicht (docs/plugins).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Änderungen abholen statt empfangen:&lt;/strong&gt; &lt;code&gt;GET /changes&lt;/code&gt; liefert dieselben Meldungen wie die Webhooks, für Programme ohne öffentliche Adresse (docs/api).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Webhooks zur Mitgliederliste:&lt;/strong&gt; Dienstkonten erfahren, wenn jemand in der Mitgliederliste erscheint oder daraus verschwindet (&lt;code&gt;MemberListed&lt;/code&gt;, &lt;code&gt;MemberUnlisted&lt;/code&gt;), etwa für einen Mailverteiler.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Webhooks ausprobieren und nachholen:&lt;/strong&gt; Vereins-Admins schicken eine Probemeldung und senden im Zustell-Log einzelne Meldungen noch einmal (docs/api).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Plugins lesen Anwesenheit&lt;/strong&gt;, etwa für eine Aufwandsentschädigung: nur von Mitgliedern freigegebener Gruppen, die genau dem zugestimmt haben.&lt;/li&gt;
+&lt;/ul&gt;</content>
+  </entry>
+  <entry>
     <title>clubforge 0.8.4</title>
     <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.4</id>
     <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.8.4"/>
@@ -261,24 +280,6 @@
 &lt;li&gt;&lt;strong&gt;„Minimalistisch“: Auswahl ohne Knopfreihen.&lt;/strong&gt; Gründe der Meldungen, Bereiche im Protokoll und die Erinnerung am Termin stehen als eine Zeile „Grund: alle ▾“, die eine Liste aufklappt; kurze Auswahlen (Freigaben, Hell/Dunkel, Zusammenfassung, Wiederholung, Anmeldeschluss, Umfrage-Einstellungen) als Wörter mit Unterstrich. Gleiche Einträge der Glocke („5 × Neue Meldung“) und aufeinanderfolgende Hinweise im Chat sind zusammengefasst und lassen sich aufklappen.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Monat im Kalender überarbeitet.&lt;/strong&gt; Am Handy heißt die Umschaltung „Liste | Kalender“ und steht mit dem Filter über den Tagen. Der Monat ist kompakter; ein Tipp auf einen Tag klappt ihn auf dessen Woche zu, darunter stehen gleich die Termine der Woche, die Pfeile blättern dann Wochen. „Termin anlegen“ ist dort ein runder Knopf und verdeckt keine Tage mehr. Am Desktop steht links die Kalenderwoche; ein Klick in einen Tag oder auf die KW öffnet die Woche mit diesem Tag statt nur eine Auswahl zu zeigen. In Woche und Monat steht der Kalender oben, Neuigkeiten (bis auf eine wichtige), Umfragen und Hinweise darunter.&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;Termin anlegen kürzer.&lt;/strong&gt; Das Formular zeigt oben Titel, Vorlagen und die Zeilen „Wann“, „Wo“ und „Für wen“ mit ihrem Wert; Wiederholung, Zusagen, Verantwortliche, Beschreibung und weitere Einstellungen stehen zugeklappt darunter und zeigen, was gilt. Tag, Beginn und Dauer werden nur noch über die Schnellwahl gesetzt; die Datums- und Zeitfelder erscheinen über „Anderer Tag“, „Andere Zeit“ oder „Ende wählen“. Plätze sind eine Auswahl statt eines Zählers. „Anlegen“ steht am Handy fest unten und ist grau mit Grund, solange etwas fehlt.&lt;/li&gt;
-&lt;/ul&gt;</content>
-  </entry>
-  <entry>
-    <title>clubforge 0.5.1</title>
-    <id>https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.1</id>
-    <link rel="alternate" type="text/html" href="https://karlsruher-lemminge.github.io/clubforge-site/versionen/#v0.5.1"/>
-    <updated>2026-10-26T12:00:00Z</updated>
-    <content type="html">&lt;h2&gt;Geändert&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Ansicht „Ruhig“ heißt jetzt „Minimalistisch“ und ist weiter reduziert&lt;/strong&gt; (auch „Minimalistisch und gut lesbar“): Die Vereinsfarbe füllt nur noch die Hauptaktion einer Seite (Termin anlegen, Speichern, Schreiben, Senden). Gewählte Knöpfe (Kanäle der Benachrichtigungen, Mail-Zusammenfassung, Tage und Uhrzeiten im Terminformular, „Deine Antwort“, Filter) sind hell mit dunklem Rahmen und Haken, Umschalter stehen als Reiter mit Unterstrich, Zähler sind dunkel. Neuigkeiten und Glocke stehen als flache Zeilen mit kleinem Vorschaubild statt als Karten. Eigene Nachrichten im Chat sind hell statt orange, die Chat-Liste zeigt Ungelesenes nur fett. Auf der Startseite stehen sofort die Termine; Integrationen folgen darunter unter „Vom Verein“ als aufklappbare Zeilen, der Hinweis zu den Gruppen als leise Textzeile.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;„Minimalistisch“ am Desktop:&lt;/strong&gt; Der Kalender startet auch am Desktop in der Liste. Die Woche zeigt Termine als Flächen in der Gruppenfarbe ohne Kästen und ohne „+“ je Tag, daneben nur das Monatsblatt; der Monat zeigt kleine Farbbalken statt Kästen. Offene Umfragen stehen als eine aufklappbare Zeile unter den Tagen. Symbole, Kennzahlen, gewählte Menüpunkte und Karten in der Verwaltung, der Suche und im Profil sind dunkel statt in der Vereinsfarbe, Marken wie „Admin“ leiser Text; Protokoll und Meldungen stehen als flache Zeilen, Teilnehmende zeigen nur Abweichungen von „Dabei“.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;„Minimalistisch“, letzte Farbreste:&lt;/strong&gt; Fokusrahmen, Textknöpfe und Auswahl in Umfragen sind dunkel, die Reiter einer Gruppe ebenso; Senden ohne Text ist grau. Im Formular „Neuer Termin“ sind die Überschriften kleiner und frühere Termine flache Zeilen, die Übersicht der Verwaltung zeigt Zeilen statt Kacheln. Neben „Deine Antwort“ steht der Status nur noch bei der Warteliste.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;„Minimalistisch“ mit weniger Kästen und Erklärtext:&lt;/strong&gt; Fokusrahmen nur noch bei Bedienung mit der Tastatur; „Gast mitbringen“, „Beschreibung hinzufügen“, „Ältere Nachrichten laden“ und ähnliche Nebenaktionen als Textknöpfe; Umfrage-Optionen, Entwürfe und Module als schlichte Zeilen; Erklärsätze, die schon ein Knopf sagt, entfallen.&lt;/li&gt;
-&lt;/ul&gt;
-&lt;h2&gt;Behoben&lt;/h2&gt;
-&lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;Schalter im Browser:&lt;/strong&gt; Eingeschaltete Schalter (auch unter Verwaltung › Module) hatten im Browser einen türkisen Knopf statt eines weißen.&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;Kanal einer Gruppe bei wenig Höhe:&lt;/strong&gt; Am Handy quer und bei 200 % Zoom verdeckte die Karte der neuesten Neuigkeit den ganzen Chat; bei wenig Höhe entfällt sie, die Neuigkeit steht weiter unter „Neuigkeiten“ der Gruppe.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
 </feed>
