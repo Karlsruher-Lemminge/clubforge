@@ -30,10 +30,7 @@ import {
   sendMessage,
   setReaction,
   systemMessageText,
-  type TextEdit,
   showsAttachments,
-  toggleLines,
-  toggleMark,
   unblockMember,
   videoSeconds,
 } from '@clubforge/core';
@@ -53,7 +50,8 @@ import { useMentionPlugins } from '../mention-plugins';
 import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { BoldIcon, type IconType, ItalicIcon, LettersIcon, ListChecks, ListIcon, Paperclip, Plug, QuoteIcon, SendHorizontal, StrikeIcon, X } from './icons';
+import { type IconType, LettersIcon, ListChecks, Paperclip, Plug, SendHorizontal, X } from './icons';
+import { CHAT_FORMATS, type Format, FormatBar, KEEP_FOCUS, typeText } from './format';
 import { ImageList, ImageListContext } from './image-viewer';
 import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
 import { AttachmentBlock, StagedList } from './attachments';
@@ -80,14 +78,6 @@ type OlderMsg = Msg & { attachments?: AttachmentRow[] };
 /** Text einer Nachricht ohne Formatzeichen, für Zitate. */
 const plainText = (body: string) => markdownToPlain(body, { chat: true });
 
-type Format = (text: string, start: number, end: number) => TextEdit;
-const FORMATS: { id: string; label: string; icon: IconType; apply: Format }[] = [
-  { id: 'bold', label: 'chat.format.bold', icon: BoldIcon, apply: (x, s, e) => toggleMark(x, s, e, '*') },
-  { id: 'italic', label: 'chat.format.italic', icon: ItalicIcon, apply: (x, s, e) => toggleMark(x, s, e, '_') },
-  { id: 'strike', label: 'chat.format.strike', icon: StrikeIcon, apply: (x, s, e) => toggleMark(x, s, e, '~') },
-  { id: 'list', label: 'chat.format.list', icon: ListIcon, apply: (x, s, e) => toggleLines(x, s, e, '- ') },
-  { id: 'quote', label: 'chat.format.quote', icon: QuoteIcon, apply: (x, s, e) => toggleLines(x, s, e, '> ') },
-];
 /** Unter dieser Breite der Eingabezeile teilen sich Umfrage und „Aa“ einen Platz, sonst bliebe am Handy kaum Feld übrig. */
 const COMPOSER_WIDE = 480;
 
@@ -494,7 +484,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
     const k = e.nativeEvent as unknown as KeyboardEvent;
     const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
     if ((mac ? k.metaKey && !k.ctrlKey : k.ctrlKey && !k.metaKey) && !k.altKey && !k.shiftKey && !k.isComposing) {
-      const shortcut = { b: FORMATS[0], i: FORMATS[1] }[k.key.toLowerCase()];
+      const shortcut = { b: CHAT_FORMATS[0], i: CHAT_FORMATS[1] }[k.key.toLowerCase()];
       if (shortcut) {
         e.preventDefault();
         format(shortcut.apply);
@@ -901,21 +891,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
             </View>
           ) : null}
           {formatting ? (
-            <View testID="format-bar" accessibilityRole="toolbar" accessibilityLabel={tr('chat.format.open')} style={styles.formatBar}>
-              {FORMATS.map((f) => (
-                <Pressable
-                  key={f.id}
-                  testID={`format-${f.id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={tr(f.label)}
-                  {...KEEP_FOCUS}
-                  onPress={() => format(f.apply)}
-                  style={({ pressed, ...st }) => [styles.squareBtn, (st as { focused?: boolean }).focused && focusRing(t), pressed && { backgroundColor: t.surface2 }]}
-                >
-                  <f.icon size={20} color={t.text} strokeWidth={2} />
-                </Pressable>
-              ))}
-            </View>
+            <FormatBar formats={CHAT_FORMATS} onFormat={format} style={styles.formatBar} />
           ) : null}
           <View style={styles.composer} onLayout={(e) => setWide(e.nativeEvent.layout.width >= COMPOSER_WIDE)}>
             {!editing && attachOn && uploads.canPick ? (
@@ -1030,23 +1006,6 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
 
 /** Web: Eine leere <textarea> hat sonst zwei Zeilen; `rows` kennt nur react-native-web. */
 const ONE_ROW = Platform.OS === 'web' ? { rows: 1 } : {};
-
-/** Web: Der Klick auf einen Format-Knopf nimmt dem Feld nicht den Fokus, sonst klappte am Handy die Tastatur weg. */
-const KEEP_FOCUS = (Platform.OS === 'web' ? { onMouseDown: (e: MouseEvent) => e.preventDefault() } : {}) as object;
-
-/** Web: setzt den Text wie getippt ein, damit Strg+Z ihn zurücknimmt (ein neuer `value` leert den Verlauf des Felds).
- * `false`, wenn der Browser das nicht kann. */
-function typeText(el: HTMLTextAreaElement, text: string): boolean {
-  const old = el.value;
-  let from = 0;
-  while (from < old.length && old[from] === text[from]) from++;
-  let tail = 0;
-  while (tail < Math.min(old.length, text.length) - from && old[old.length - 1 - tail] === text[text.length - 1 - tail]) tail++;
-  el.focus();
-  el.setSelectionRange(from, old.length - tail);
-  const typed = text.slice(from, text.length - tail);
-  return document.execCommand(typed ? 'insertText' : 'delete', false, typed);
-}
 
 /** Web: Eine <textarea> wächst nicht mit dem Text (nativ schon); ab `maxHeight` scrollt sie. */
 function fitHeight(input: RNTextInput | null) {

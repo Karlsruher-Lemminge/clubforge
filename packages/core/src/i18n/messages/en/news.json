@@ -47,7 +47,6 @@
   "form": {
     "title": "Title",
     "body": "Text",
-    "markdownHelp": "*bold*, _italic_, ~strikethrough~, [link](https://…), “- ” for lists, “> ” for quotes, “# ” for headings · {count}",
     "preview": "Preview",
     "previewEmpty": "_No text yet._",
     "attachments": "Images and attachments",
@@ -57,7 +56,14 @@
     "audience": "Who gets this news?",
     "wholeClub": "Whole club",
     "cannotWrite": "You cannot write news here yet.",
-    "options": "Options",
+    "more": "More details",
+    "commentsOn": "Comments allowed",
+    "commentsOff": "No comments",
+    "pinnedTo": "pinned until {day}",
+    "reach": {
+      "one": "Goes to 1 person.",
+      "other": "Goes to {count} people."
+    },
     "pinUntil": "Pin to the top until",
     "notPinned": "Not pinned",
     "dontPin": "Do not pin",

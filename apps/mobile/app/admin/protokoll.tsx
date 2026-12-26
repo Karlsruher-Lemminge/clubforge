@@ -3,18 +3,17 @@
  * Server (nicht im Sync); Filter nach Bereich und Zeitraum, neueste zuerst. Einträge bleiben 2 Jahre. Beschriftungen stehen
  * im Katalog (`admin.audit.action|area|field|value`); was dort fehlt, erscheint mit seinem Schlüssel.
  */
-import { dateLocale, fmtDay, fmtTime, type Locale } from '@clubforge/core';
-import { useCallback, useEffect, useState } from 'react';
+import { dateLocale, fmtDayLong, fmtTime, type Locale, localDate } from '@clubforge/core';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTerms } from '../../src/clubs/branding';
-import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
 import { ChevronDown } from '../../src/ui/icons';
-import { Button, Chip, Segmented, Tag, Text } from '../../src/ui/kit';
+import { Button, Text } from '../../src/ui/kit';
 import { SelectLine } from '../../src/ui/select-line';
 import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -83,8 +82,8 @@ function actionLabel(action: string, tr: Tr): string {
 
 export default function AdminAudit() {
   const t = useTheme();
-  const calm = useCalm();
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
+  const dl = dateLocale(locale);
   const { auth } = useSession();
   const a = useAdminAction();
   const [area, setArea] = useState('');
@@ -107,36 +106,31 @@ export default function AdminAudit() {
   useEffect(() => load(0), [load]);
 
   const areas = [...new Set((page?.actions ?? []).map((x) => x.split('.')[0]))];
+  const days = useMemo(() => {
+    const m = new Map<string, Entry[]>();
+    for (const e of page?.entries ?? []) {
+      const k = localDate(e.at);
+      m.set(k, [...(m.get(k) ?? []), e]);
+    }
+    return [...m];
+  }, [page]);
   return (
     <AdminPage testID="admin-audit" title={tr('admin.home.audit')} subtitle={tr('admin.audit.subtitle')} action={a}>
-      <View style={{ gap: 12 }}>
-        <Segmented
-          options={[
-            { key: 'd7', label: tr('admin.audit.span.d7') },
-            { key: 'd30', label: tr('admin.audit.span.d30') },
-            { key: 'y1', label: tr('admin.audit.span.y1') },
-            { key: 'all', label: tr('admin.audit.span.all') },
-          ]}
+      <View style={styles.filters}>
+        <SelectLine
+          testID="audit-span"
+          label={tr('admin.audit.spanLabel')}
           value={span}
           onChange={setSpan}
+          options={(Object.keys(SPANS) as Span[]).map((k) => ({ key: k, label: tr(`admin.audit.span.${k}`), testID: `audit-span-${k}` }))}
         />
-        {calm ? (
-          // „Minimalistisch“: eine Zeile „Bereich: alle ▾“ statt einer Wand aus Chips
-          <SelectLine
-            testID="audit-area"
-            label={tr('admin.audit.areaLabel')}
-            value={area}
-            onChange={setArea}
-            options={[{ key: '', label: tr('admin.audit.areaAll'), testID: 'audit-area-all' }, ...areas.map((x) => ({ key: x, label: tr(`admin.audit.area.${x}`, undefined, x), testID: `audit-area-${x}` }))]}
-          />
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            <Chip testID="audit-area-all" label={tr('admin.audit.allAreas')} selected={!area} onPress={() => setArea('')} />
-            {areas.map((x) => (
-              <Chip key={x} testID={`audit-area-${x}`} label={tr(`admin.audit.area.${x}`, undefined, x)} selected={area === x} onPress={() => setArea(area === x ? '' : x)} />
-            ))}
-          </View>
-        )}
+        <SelectLine
+          testID="audit-area"
+          label={tr('admin.audit.areaLabel')}
+          value={area}
+          onChange={setArea}
+          options={[{ key: '', label: tr('admin.audit.areaAll'), testID: 'audit-area-all' }, ...areas.map((x) => ({ key: x, label: tr(`admin.audit.area.${x}`, undefined, x), testID: `audit-area-${x}` }))]}
+        />
       </View>
       {page ? <Hint testID="audit-count">{tr('admin.audit.count', { count: page.total })}</Hint> : null}
       {page && page.entries.length === 0 ? (
@@ -144,11 +138,16 @@ export default function AdminAudit() {
           <Text style={{ fontSize: FS.md, color: t.muted }}>{tr('admin.audit.empty')}</Text>
         </View>
       ) : null}
-      <View style={calm ? { borderTopWidth: 1, borderColor: t.divider } : { gap: 6 }}>
-        {page?.entries.map((e) => (
-          <AuditRow key={e.id} e={e} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)} />
-        ))}
-      </View>
+      {days.map(([day, list]) => (
+        <View key={day} testID={`audit-day-${day}`}>
+          <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text, paddingBottom: 6, borderBottomWidth: 1, borderColor: t.divider }}>
+            {fmtDayLong(list[0]!.at, dl)}
+          </Text>
+          {list.map((e) => (
+            <AuditRow key={e.id} e={e} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)} />
+          ))}
+        </View>
+      ))}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
         {page && page.entries.length < page.total ? (
           <Button testID="audit-more" kind="secondary" label={tr('admin.audit.more')} disabled={a.busy} onPress={() => load(page.entries.length)} />
@@ -159,11 +158,9 @@ export default function AdminAudit() {
   );
 }
 
-/** Ein Eintrag: Zeitpunkt, Aktion, Bereich und Person; aufgeklappt die Felder vorher und nachher (Entwurf „Startblock“). */
+/** Ein Eintrag als Zeile: Uhrzeit, Aktion, Bereich und Person; aufgeklappt die Felder vorher und nachher. */
 function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: () => void }) {
   const t = useTheme();
-  // „Minimalistisch“: flache Zeilen mit Trenner statt Karten, die neuen Werte in Textfarbe
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const groups = useTerms().other;
   const dl = dateLocale(locale);
@@ -171,31 +168,25 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
   const actor = e.actor_name ?? (e.actor_id ? tr('admin.unknown') : tr('admin.system'));
   const list = open ? changes(e.before, e.after, tr, locale, groups) : [];
   return (
-    <View testID={`audit-${e.id}`} style={calm ? { borderBottomWidth: 1, borderColor: t.divider } : [styles.entry, { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 }]}>
+    <View testID={`audit-${e.id}`} style={{ borderBottomWidth: 1, borderColor: t.divider }}>
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }} aria-expanded={open}
-        style={({ pressed }) => [styles.head, calm && { paddingHorizontal: 0 }, pressed && { backgroundColor: t.surface2 }]}
+        style={({ pressed }) => [styles.head, pressed && { backgroundColor: t.surface2 }]}
       >
-        <View style={{ width: 96, flexShrink: 0 }}>
-          <Text style={{ fontSize: FS.sm + 1, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>{fmtDay(e.at, dl)}</Text>
-          <Text style={{ fontSize: FS.sm, color: t.muted, fontVariant: ['tabular-nums'] }}>{tr('admin.audit.time', { time: fmtTime(e.at, dl) })}</Text>
-        </View>
-        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0, gap: 2 }}>
-          <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{actionLabel(e.action, tr)}</Text>
+        <Text style={{ width: 48, flexShrink: 0, fontSize: FS.sm + 1, lineHeight: 22, color: t.muted, fontVariant: ['tabular-nums'] }}>{fmtTime(e.at, dl)}</Text>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={{ fontSize: FS.md, lineHeight: 22, fontWeight: '700', color: t.text }}>{actionLabel(e.action, tr)}</Text>
           {e.note ? <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{e.note}</Text> : null}
+          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{tr('admin.audit.byIn', { name: actor, area: tr(`admin.audit.area.${area}`, undefined, area) })}</Text>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
-          <Tag label={tr(`admin.audit.area.${area}`, undefined, area)} tone="muted" />
-          <Text numberOfLines={1} style={{ fontSize: FS.sm + 1, color: t.text, maxWidth: 160 }}>{actor}</Text>
-          <View style={open ? { transform: [{ rotate: '180deg' }] } : undefined}>
-            <ChevronDown size={18} color={t.muted} strokeWidth={2.2} />
-          </View>
+        <View style={open ? { transform: [{ rotate: '180deg' }] } : undefined}>
+          <ChevronDown size={18} color={t.muted} strokeWidth={2.2} />
         </View>
       </Pressable>
       {open ? (
-        <View style={{ paddingHorizontal: calm ? 0 : 14, paddingBottom: 14 }}>
+        <View style={{ paddingLeft: 60, paddingBottom: 14 }}>
           {list.length ? (
             <View>
               <View style={styles.diffRow}>
@@ -207,7 +198,7 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
                 <View key={c.key} testID={`audit-change-${c.key}`} style={[styles.diffRow, { borderTopWidth: 1, borderTopColor: t.divider }]}>
                   <Text style={[styles.field, { color: t.muted, fontSize: FS.sm + 1 }]}>{c.label}</Text>
                   <Text style={[styles.value, { color: t.muted, fontSize: FS.sm + 1, textDecorationLine: c.from === '–' ? 'none' : 'line-through' }]}>{c.from}</Text>
-                  <Text style={[styles.value, { color: calm ? t.text : t.text, fontSize: FS.sm + 1, fontWeight: '700' }]}>{c.to}</Text>
+                  <Text style={[styles.value, { color: t.text, fontSize: FS.sm + 1, fontWeight: '700' }]}>{c.to}</Text>
                 </View>
               ))}
             </View>
@@ -221,8 +212,8 @@ function AuditRow({ e, open, onToggle }: { e: Entry; open: boolean; onToggle: ()
 }
 
 const styles = StyleSheet.create({
-  entry: { borderRadius: CARD_RADIUS, overflow: 'hidden' },
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, paddingVertical: 12, paddingHorizontal: 14, minHeight: 56 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 24 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10, minHeight: 48 },
   diffRow: { flexDirection: 'row', gap: 10, paddingVertical: 8 },
   field: { width: '30%', flexShrink: 0 },
   value: { flex: 1, minWidth: 0 },

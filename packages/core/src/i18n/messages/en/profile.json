@@ -85,6 +85,7 @@
     "choose": "Please choose one of the options."
   },
   "edit": {
+    "add": "Add",
     "title": "My profile",
     "subtitle": "Other people see your display name, name, {department.other}, and roles. You only share anything else if you choose to. The default is “Nobody”.",
     "fromSource": "From the membership records",

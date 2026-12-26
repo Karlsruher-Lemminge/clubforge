@@ -4,7 +4,7 @@
  * innen und je Zeile für sich.
  */
 export type TextMark = '*' | '_' | '~';
-export type LineMark = '- ' | '> ';
+export type LineMark = '- ' | '> ' | '# ';
 
 export interface TextEdit {
   text: string;
@@ -83,9 +83,9 @@ export function toggleMark(text: string, start: number, end: number, mark: TextM
   return { text: out + text.slice(done), start: first, end: last };
 }
 
-/** Aufzählung oder Zitat für alle Zeilen der Auswahl umschalten. Nummern bleiben („- 3. Januar“), sie sind Inhalt. */
+/** Aufzählung, Zitat oder Überschrift für alle Zeilen der Auswahl umschalten. Nummern bleiben („- 3. Januar“), sie sind Inhalt. */
 export function toggleLines(text: string, start: number, end: number, mark: LineMark): TextEdit {
-  const has = mark === '- ' ? /^\s*[-*]\s+/ : /^>\s+/;
+  const has = { '- ': /^\s*[-*]\s+/, '> ': /^>\s+/, '# ': /^#{1,3}\s+/ }[mark];
   const from = text.lastIndexOf('\n', start - 1) + 1;
   const nl = text.indexOf('\n', end > start ? end - 1 : end);
   const to = nl < 0 ? text.length : nl;
@@ -95,9 +95,19 @@ export function toggleLines(text: string, start: number, end: number, mark: Line
   const next = lines.map((l) => {
     if (remove) return l.replace(has, '');
     if (has.test(l) || (!l.trim() && filled.length > 0)) return l;
-    return mark + l.replace(/^\s*[-*>]\s+/, '');
+    return mark + l.replace(/^\s*(?:[-*>]|#{1,3})\s+/, '');
   });
   const body = next.join('\n');
   const first = Math.max(from, start + next[0].length - lines[0].length);
   return { text: text.slice(0, from) + body + text.slice(to), start: first, end: Math.max(first, end + body.length - (to - from)) };
+}
+
+/** Link in langen Texten: Die Auswahl wird zum Linktext, der Cursor steht dort, wo noch etwas fehlt. Eine ausgewählte Adresse wird zum Ziel. */
+export function insertLink(text: string, start: number, end: number): TextEdit {
+  const picked = text.slice(start, end).trim().replace(/[[\]\n]/g, ' ');
+  const url = /^https?:\/\/[^\s()]+$/i.test(picked);
+  const label = url ? '' : picked;
+  const href = url ? picked : 'https://';
+  const at = start + (label ? label.length + 3 + href.length : 1);
+  return { text: `${text.slice(0, start)}[${label}](${href})${text.slice(end)}`, start: at, end: at };
 }

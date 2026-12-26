@@ -32,8 +32,8 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import * as L from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { type TextInputProps, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Pressable, type TextInputProps, View } from 'react-native';
 
 import { useAllTerms, useClubConfig } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
@@ -41,12 +41,12 @@ import { type MyFieldRow, useMyConsentLog, useMyProfileFields, useProfile } from
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
-import type { IconType } from '../../src/ui/icons';
+import { ChevronUp, type IconType, Pencil } from '../../src/ui/icons';
 import { DateField } from '../../src/ui/date-field';
 import { Button, Chip, DetailScreen, Loading, SwitchRow, Text, TextField, TextInput } from '../../src/ui/kit';
 import { ProfilePhoto } from '../../src/ui/profile-photo';
 import { ChoiceGrid, Panel } from '../../src/ui/profile-kit';
-import { focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
+import { accentText, focusRing, INPUT_RADIUS, useTheme } from '../../src/ui/theme';
 
 const Lock = L.Lock as unknown as IconType;
 
@@ -94,7 +94,74 @@ function savedInput(field: AnyProfileField, row: MyFieldRow | undefined): FieldI
   return v;
 }
 
-/** Ein Feld mit Eingabe, Speichern/Entfernen und dem Schalter für die Freigabe. */
+/** Der gespeicherte Wert, wie ihn die Zeile zeigt; leer, wenn nichts eingetragen ist. */
+function rowValue(field: AnyProfileField, row: MyFieldRow | undefined, own: OwnField | undefined, disciplines: { id: string; label: string }[], dl: string): string {
+  if (!row) return '';
+  if (own) return ownText(own, JSON.parse(row.value), (d) => fmtDateValue(d, dl));
+  if (field === 'birthday') return formatBirthday(JSON.parse(row.value));
+  const v = savedInput(field, row);
+  return Array.isArray(v) ? v.map((id) => disciplines.find((d) => d.id === id)?.label ?? id).join(', ') : String(v);
+}
+
+/** Zeile mit Bezeichnung, Wert und Freigabe; ein Tipp klappt die Eingabe darunter auf. Zugeklappt bleibt Getipptes stehen. */
+function EditRow({ testID, label, value, note, children }: { testID: string; label: string; value: string; note?: string; children: ReactNode }) {
+  const t = useTheme();
+  const { t: tr } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [used, setUsed] = useState(false);
+  return (
+    <View testID={testID} style={{ borderBottomWidth: 1, borderBottomColor: t.divider }}>
+      <Pressable
+        testID={`${testID}-open`}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
+        onPress={() => {
+          setUsed(true);
+          setOpen((o) => !o);
+        }}
+        style={(s) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
+      >
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={{ fontSize: FS.sm + 1, color: t.muted }}>{label}</Text>
+          {value ? (
+            <Text testID={`${testID}-value`} numberOfLines={open ? undefined : 2} style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
+              {value}
+            </Text>
+          ) : (
+            <Text style={{ fontSize: FS.md, fontWeight: '700', color: accentText(t) }}>{tr('profile.edit.add')}</Text>
+          )}
+          {note ? (
+            <Text testID={`${testID}-vis-tag`} style={{ fontSize: FS.sm, color: t.muted }}>
+              {note}
+            </Text>
+          ) : null}
+        </View>
+        {open ? <ChevronUp size={20} color={t.muted} strokeWidth={2} /> : <Pencil size={18} color={t.muted} strokeWidth={2} />}
+      </Pressable>
+      {used ? <View style={[{ gap: 10, paddingBottom: 16 }, !open && { display: 'none' }]}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** Ein Feld als Zeile, mit eigenem Zustand der Eingabe erst nach dem Öffnen. */
+function FieldRow({ field, own, row, me }: { field: AnyProfileField; own?: OwnField; row: MyFieldRow | undefined; me: string }) {
+  const { t: tr, locale } = useI18n();
+  const g = useTerms();
+  const disciplines = disciplinesOf(useClubConfig());
+  return (
+    <EditRow
+      testID={`pf-${field}`}
+      label={own?.label ?? fieldLabel(tr, field, [])}
+      value={rowValue(field, row, own, disciplines, dateLocale(locale))}
+      note={row ? fmtTerms(tr(`profile.visibilityShort.${row.visibility}`), g) : undefined}
+    >
+      <FieldCard field={field} own={own} row={row} me={me} />
+    </EditRow>
+  );
+}
+
+/** Eingabe, Freigabe, Speichern und Entfernen eines Feldes. */
 function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnField; row: MyFieldRow | undefined; me: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
@@ -159,17 +226,9 @@ function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnF
   };
 
   const numeric = { keyboardType: 'number-pad', inputMode: 'numeric' } as const;
-  // Eingaben liegen auf der Fläche der Karte, deshalb im Seitenhintergrund (Entwurf)
-  const onCard = { backgroundColor: t.bg };
   const label = own?.label ?? fieldLabel(tr, field, []);
   return (
-    <Panel testID={`pf-${field}`} style={{ paddingTop: 12, paddingBottom: 14, paddingHorizontal: 14, gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-        <Text style={{ flex: 1, fontSize: FS.md - 1, color: t.muted }}>{label}</Text>
-        <Text testID={`pf-${field}-vis-tag`} style={{ fontSize: FS.sm - 1, fontWeight: '700', color: visibility === 'nobody' ? t.muted : t.text }}>
-          {fmtTerms(tr(`profile.visibilityShort.${visibility}`), g)}
-        </Text>
-      </View>
+    <>
       {own?.kind === 'select' ? (
         <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {/* eine umbenannte Möglichkeit bleibt stehen, bis die Person neu wählt */}
@@ -200,13 +259,13 @@ function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnF
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ width: 80 }}>
-              <TextField testID="pf-birthday-day" label={tr('profile.edit.day')} value={bday.day} onChangeText={(v) => edit(setBday)({ ...bday, day: v.replace(/\D/g, '') })} {...numeric} maxLength={2} style={onCard} />
+              <TextField testID="pf-birthday-day" label={tr('profile.edit.day')} value={bday.day} onChangeText={(v) => edit(setBday)({ ...bday, day: v.replace(/\D/g, '') })} {...numeric} maxLength={2} />
             </View>
             <View style={{ width: 80 }}>
-              <TextField testID="pf-birthday-month" label={tr('profile.edit.month')} value={bday.month} onChangeText={(v) => edit(setBday)({ ...bday, month: v.replace(/\D/g, '') })} {...numeric} maxLength={2} style={onCard} />
+              <TextField testID="pf-birthday-month" label={tr('profile.edit.month')} value={bday.month} onChangeText={(v) => edit(setBday)({ ...bday, month: v.replace(/\D/g, '') })} {...numeric} maxLength={2} />
             </View>
             <View style={{ width: 130 }}>
-              <TextField testID="pf-birthday-year" label={tr('profile.edit.year')} help={tr('profile.edit.optional')} value={bday.year} onChangeText={(v) => edit(setBday)({ ...bday, year: v.replace(/\D/g, '') })} {...numeric} maxLength={4} style={onCard} />
+              <TextField testID="pf-birthday-year" label={tr('profile.edit.year')} help={tr('profile.edit.optional')} value={bday.year} onChangeText={(v) => edit(setBday)({ ...bday, year: v.replace(/\D/g, '') })} {...numeric} maxLength={4} />
             </View>
           </View>
           <SwitchRow testID="pf-birthday-dayonly" label={tr('profile.edit.dayMonthOnly')} value={bday.onlyDayMonth || !bday.year} onChange={() => edit(setBday)({ ...bday, onlyDayMonth: !bday.onlyDayMonth })} />
@@ -232,7 +291,7 @@ function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnF
                 borderRadius: INPUT_RADIUS,
                 borderWidth: 1,
                 borderColor: error ? t.danger : focused ? t.text : t.border,
-                backgroundColor: t.bg,
+                backgroundColor: t.surface,
                 color: t.text,
                 paddingHorizontal: 12,
                 fontSize: FS.lg - 1,
@@ -271,7 +330,7 @@ function FieldCard({ field, own, row, me }: { field: AnyProfileField; own?: OwnF
         ) : null}
         {done ? <Text testID={`pf-${field}-saved`} style={{ fontSize: FS.sm, color: t.going }}>{tr('profile.saved')}</Text> : null}
       </View>
-    </Panel>
+    </>
   );
 }
 
@@ -310,7 +369,7 @@ export default function EditProfile() {
 
         <ProfilePhoto name={row?.display_name} color={row?.avatar_color} />
 
-        <View testID="pf-display-name" style={{ gap: 8 }}>
+        <EditRow testID="pf-display-name" label={tr('profile.edit.displayName')} value={row?.display_name ?? ''}>
           <TextField
             testID="pf-display-name-input"
             label={tr('profile.edit.displayName')}
@@ -320,11 +379,20 @@ export default function EditProfile() {
             maxLength={40}
             error={nameError ? tr('profile.edit.nameError') : null}
             errorTestID="pf-display-name-error"
-            style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700', borderColor: nameError ? t.danger : t.border }}
           />
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button testID="pf-display-name-save" label={tr('common.save')} onPress={() => void saveName()} />
+            <Button testID="pf-display-name-save" kind="secondary" label={tr('common.save')} onPress={() => void saveName()} />
           </View>
+        </EditRow>
+
+        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text, marginTop: 4 }}>
+          {tr('profile.edit.share')}
+        </Text>
+
+        <View>
+        {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
+        {fields.isLoading ? <Loading /> : offered.map((f) => <FieldRow key={f} field={f} me={me} row={fields.data.find((r) => r.field === f)} />)}
+        {fields.isLoading ? null : own.map((f) => <FieldRow key={`${ownKey(f)}-${f.kind}`} field={ownKey(f)} own={f} me={me} row={fields.data.find((r) => r.field === ownKey(f))} />)}
         </View>
 
         <Panel dashed testID="profile-easyverein" style={{ padding: 14, gap: 6 }}>
@@ -339,14 +407,6 @@ export default function EditProfile() {
           {row?.joined_year ? <Text style={{ fontSize: FS.md - 1, color: t.text }}>{fmtTerms(tr('profile.edit.memberSince', { year: row.joined_year }), g, terms)}</Text> : null}
           <Text testID="profile-ev-hint" style={{ fontSize: FS.sm, color: t.muted }}>{tr('profile.edit.sourceHint')}</Text>
         </Panel>
-
-        <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 32, color: t.text, marginTop: 4 }}>
-          {tr('profile.edit.share')}
-        </Text>
-
-        {/* erst nach dem ersten Lesen der gespeicherten Felder, sonst überschreiben sie die Eingabe */}
-        {fields.isLoading ? <Loading /> : offered.map((f) => <FieldCard key={f} field={f} me={me} row={fields.data.find((r) => r.field === f)} />)}
-        {fields.isLoading ? null : own.map((f) => <FieldCard key={`${ownKey(f)}-${f.kind}`} field={ownKey(f)} own={f} me={me} row={fields.data.find((r) => r.field === ownKey(f))} />)}
 
         <View testID="consent-log" style={{ gap: 6, borderTopWidth: 1, borderTopColor: t.divider, paddingTop: 12 }}>
           <Text accessibilityRole="header" style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>

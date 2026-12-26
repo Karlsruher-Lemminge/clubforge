@@ -188,6 +188,8 @@
     "overLimit": "Die Nachricht ist zu lang zum Senden (höchstens {max} Zeichen)."
   },
   "format": {
+    "heading": "Überschrift",
+    "link": "Link",
     "open": "Text formatieren",
     "bold": "Fett",
     "italic": "Kursiv",

@@ -7,7 +7,7 @@
  * App fragt mit der neuen Zahl erneut.
  */
 import { ACCEPT_FILES, ACCEPT_IMAGES, ATTACH_LIMITS, berlinToIso, dateLocale, fmtDateValue, fmtTerms, fmtTime, isDateValue, localDate, looksLikeImage, NEWS_IMPORTANT_DAYS, type NewsInput, nextFullHour, type NewsPublishMode, todayValue, translate, type UploadResult } from '@clubforge/core';
-import { useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useGroupTone } from '../group-tones';
@@ -23,9 +23,12 @@ import { useSession } from '../session';
 import { AttachButton, AttachmentBlock, StagedList } from './attachments';
 import { DateField, TimeField } from './date-field';
 import { FAMILY, FS } from './fonts';
-import { Button, Chip, Group, Segmented, SwitchRow, Text, TextField } from './kit';
+import { FormattedField } from './format';
+import { SlidersHorizontal } from './icons';
+import { Button, Chip, Group, ScreenFooter, Segmented, SwitchRow, Text, TextField } from './kit';
 import { useFormColumns } from './layout';
 import { Markdown } from './markdown';
+import { FoldRow } from './occurrence/rows';
 import { CARD_RADIUS, type Theme, useTheme } from './theme';
 
 export interface NewsValues {
@@ -178,6 +181,25 @@ export function NewsForm({
     }
   };
 
+  // Wie viele Personen es bekommen, steht schon bei der Wahl der Zielgruppe; ohne Netz fehlt nur die Zahl
+  const [reach, setReach] = useState<number | null>(null);
+  const audienceKey = published || (v.audience === 'rudel' && !v.rudel_ids.length) ? '' : JSON.stringify({ audience: v.audience, rudel_ids: v.audience === 'rudel' ? v.rudel_ids : [] });
+  useEffect(() => {
+    setReach(null);
+    if (!audienceKey) return;
+    let stale = false;
+    const id = setTimeout(() => {
+      auth.apiSend<{ recipients: number }>('POST', '/api/v1/news/recipients', JSON.parse(audienceKey)).then(
+        (x) => !stale && setReach(x.recipients),
+        () => undefined,
+      );
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(id);
+    };
+  }, [auth, audienceKey]);
+
   const onSubmit = () => (needsConfirm ? void ask() : void run(null));
   const importantHelp = published ? tr('news.form.importantLocked') : tr('news.form.importantHelp');
 
@@ -194,76 +216,40 @@ export function NewsForm({
           : mode === 'now'
             ? tr('news.form.summaryNow')
             : null;
+  const moreText = [tr(v.comments_enabled ? 'news.form.commentsOn' : 'news.form.commentsOff'), v.pinned ? tr('news.form.pinnedTo', { day: fmtDateValue(v.pinned, dateLocale(locale)) }) : tr('news.form.notPinned')].join(', ');
+  const footerText = summary ? `${summary}${v.important && mode !== 'draft' && !noAudience ? ` ${tr('news.form.importantMail')}` : ''}` : null;
+  const blocked = !valid || busy || uploads.busy || (confirm !== null && needsConfirm);
+  const buttonText = submitLabel(v.publish);
+  // Der Fuß wird nur bei neuen Werten gesetzt; die Aufrufe gehen über den Ref, sonst gälte ein alter Stand
+  const onSubmitRef = useRef(onSubmit);
+  onSubmitRef.current = onSubmit;
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+  const footer = (
+    <>
+      {footerText ? (
+        <Text testID="news-summary" style={{ fontSize: FS.md - 1, color: t.muted }}>
+          {footerText}
+        </Text>
+      ) : null}
+      <View style={wrap}>
+        <Button kind="ghost" label={tr('common.cancel')} onPress={() => onCancelRef.current()} style={{ minHeight: 48 }} />
+        <Button testID="news-submit" label={buttonText} disabled={blocked} onPress={() => onSubmitRef.current()} style={{ minHeight: 48, flexGrow: 1 }} />
+      </View>
+    </>
+  );
+  const setFooter = useContext(ScreenFooter);
+  useEffect(() => {
+    if (setFooter) setFooter(footer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- der Fuß hängt nur an diesen Werten
+  }, [setFooter, footerText, blocked, buttonText, t]);
+  useEffect(() => (setFooter ? () => setFooter(null) : undefined), [setFooter]);
   const label = (text: string) => <Text style={styles.label(t)}>{text}</Text>;
 
   return (
     <View testID="news-form" style={[{ gap: 20 }, cols ? null : { maxWidth: 720 }]}>
       {/* Ab Tablet-Breite links Text und Anhänge, rechts Zielgruppe und Optionen; Abschluss darunter */}
       <View style={cols ? { flexDirection: 'row', alignItems: 'flex-start', gap: 32 } : { gap: 20 }}>
-        <View style={column}>
-          <TextField
-            testID="news-title"
-            label={tr('news.form.title')}
-            value={v.title}
-            onChangeText={(x) => set('title', x)}
-            maxLength={TITLE_MAX}
-            help={`${v.title.length}/${TITLE_MAX}`}
-            style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700' }}
-          />
-          <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              {/* Beim Schreiben trägt das Feld selbst die Beschriftung */}
-              {preview ? label(tr('news.form.body')) : <View style={{ flex: 1 }} />}
-              <Segmented
-                value={preview ? 'preview' : 'edit'}
-                onChange={(k) => setPreview(k === 'preview')}
-                options={[
-                  { key: 'edit', label: tr('news.form.write'), testID: 'news-write-tab' },
-                  { key: 'preview', label: tr('news.form.preview'), testID: 'news-preview-toggle' },
-                ]}
-              />
-            </View>
-            {preview ? (
-              <View testID="news-preview" style={[styles.preview, { borderColor: t.border }]}>
-                <Markdown source={v.body || tr('news.form.previewEmpty')} />
-              </View>
-            ) : (
-              <TextField
-                testID="news-body"
-                label={tr('news.form.body')}
-                value={v.body}
-                onChangeText={(x) => set('body', x)}
-                multiline
-                maxLength={BODY_MAX}
-                style={{ minHeight: 180, lineHeight: 23 }}
-                help={tr('news.form.markdownHelp', { count: `${v.body.length}/${BODY_MAX}` })}
-              />
-            )}
-          </View>
-
-          {attachEnabled || existing.length ? (
-            <View testID="news-attachments" style={{ gap: 8 }}>
-              {label(tr('news.form.attachments'))}
-              {existing.length ? <AttachmentBlock rows={existing} canEdit testIDs={{ image: 'news-image', file: 'news-file' }} imageSize={96} /> : null}
-              <View style={wrap}>
-                <AttachButton
-                  testID="news-attach-image"
-                  label={tr('news.form.addImage')}
-                  disabled={imageCount >= ATTACH_LIMITS.newsImages}
-                  onPress={() => void uploads.pick({ accept: ACCEPT_IMAGES, slots: ATTACH_LIMITS.newsImages - imageCount })}
-                />
-                <AttachButton
-                  testID="news-attach-file"
-                  label={tr('news.form.addFile')}
-                  disabled={fileCount >= ATTACH_LIMITS.newsFiles}
-                  onPress={() => void uploads.pick({ accept: ACCEPT_FILES, slots: ATTACH_LIMITS.newsFiles - fileCount })}
-                />
-              </View>
-              <StagedList uploads={uploads} testID="news-staged" original />
-              {uploads.items.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.attachmentsSaved')}</Text> : null}
-            </View>
-          ) : null}
-        </View>
         <View style={column}>
           {published ? null : (
             <View style={{ gap: 8 }}>
@@ -295,9 +281,77 @@ export function NewsForm({
                   <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.cannotWrite')}</Text>
                 )
               ) : null}
+              {reach !== null ? (
+                <Text testID="news-reach" style={{ fontSize: FS.md - 1, color: t.muted }}>
+                  {tr('news.form.reach', { count: reach })}
+                </Text>
+              ) : null}
             </View>
           )}
 
+          <TextField
+            testID="news-title"
+            label={tr('news.form.title')}
+            value={v.title}
+            onChangeText={(x) => set('title', x)}
+            maxLength={TITLE_MAX}
+            help={`${v.title.length}/${TITLE_MAX}`}
+            style={{ minHeight: 52, fontSize: FS.lg + 1, fontWeight: '700' }}
+          />
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              {/* Beim Schreiben trägt das Feld selbst die Beschriftung */}
+              {preview ? label(tr('news.form.body')) : <View style={{ flex: 1 }} />}
+              <Segmented
+                value={preview ? 'preview' : 'edit'}
+                onChange={(k) => setPreview(k === 'preview')}
+                options={[
+                  { key: 'edit', label: tr('news.form.write'), testID: 'news-write-tab' },
+                  { key: 'preview', label: tr('news.form.preview'), testID: 'news-preview-toggle' },
+                ]}
+              />
+            </View>
+            {preview ? (
+              <View testID="news-preview" style={[styles.preview, { borderColor: t.border }]}>
+                <Markdown source={v.body || tr('news.form.previewEmpty')} />
+              </View>
+            ) : (
+              <FormattedField
+                testID="news-body"
+                label={tr('news.form.body')}
+                value={v.body}
+                onChangeText={(x) => set('body', x)}
+                maxLength={BODY_MAX}
+                minHeight={180}
+                help={v.body.length > BODY_MAX * 0.9 ? `${v.body.length}/${BODY_MAX}` : undefined}
+              />
+            )}
+          </View>
+
+          {attachEnabled || existing.length ? (
+            <View testID="news-attachments" style={{ gap: 8 }}>
+              {label(tr('news.form.attachments'))}
+              {existing.length ? <AttachmentBlock rows={existing} canEdit testIDs={{ image: 'news-image', file: 'news-file' }} imageSize={96} /> : null}
+              <View style={wrap}>
+                <AttachButton
+                  testID="news-attach-image"
+                  label={tr('news.form.addImage')}
+                  disabled={imageCount >= ATTACH_LIMITS.newsImages}
+                  onPress={() => void uploads.pick({ accept: ACCEPT_IMAGES, slots: ATTACH_LIMITS.newsImages - imageCount })}
+                />
+                <AttachButton
+                  testID="news-attach-file"
+                  label={tr('news.form.addFile')}
+                  disabled={fileCount >= ATTACH_LIMITS.newsFiles}
+                  onPress={() => void uploads.pick({ accept: ACCEPT_FILES, slots: ATTACH_LIMITS.newsFiles - fileCount })}
+                />
+              </View>
+              <StagedList uploads={uploads} testID="news-staged" original />
+              {uploads.items.length ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('news.form.attachmentsSaved')}</Text> : null}
+            </View>
+          ) : null}
+        </View>
+        <View style={column}>
           {mayImportant || v.important ? (
             <View testID="news-important-card" style={[styles.box, v.important ? { backgroundColor: t.surface2, borderColor: t.signal } : { backgroundColor: t.surface, borderColor: 'transparent' }]}>
               <SwitchRow
@@ -324,15 +378,14 @@ export function NewsForm({
             </View>
           ) : null}
 
-          <View style={{ gap: 8 }}>
-            {label(tr('news.form.options'))}
+          <FoldRow testID="news-more" icon={SlidersHorizontal} title={tr('news.form.more')} subtitle={moreText} startOpen={!!v.pinned || !v.comments_enabled}>
             <Group>
               <SwitchRow testID="news-comments" label={tr('news.form.commentsAllowed')} value={v.comments_enabled} onChange={(x) => set('comments_enabled', x)} />
               <View style={{ padding: 12 }}>
                 <DateField testID="news-pinned" label={tr('news.form.pinUntil')} emptyText={tr('news.form.notPinned')} clearLabel={tr('news.form.dontPin')} min={todayValue()} value={v.pinned} onChange={(x) => set('pinned', x)} />
               </View>
             </Group>
-          </View>
+          </FoldRow>
 
           {!published ? (
             <View style={{ gap: 8 }}>
@@ -380,18 +433,7 @@ export function NewsForm({
           <Button kind="secondary" label={tr('news.form.keepEditing')} onPress={() => setConfirm(null)} style={{ minHeight: 52 }} />
         </View>
       ) : null}
-      <View style={[styles.footer, { borderTopColor: t.divider }]}>
-        {summary ? (
-          <Text testID="news-summary" style={{ fontSize: FS.md - 1, color: t.muted }}>
-            {summary}
-            {v.important && mode !== 'draft' && !noAudience ? ` ${tr('news.form.importantMail')}` : ''}
-          </Text>
-        ) : null}
-        <Button testID="news-submit" label={submitLabel(v.publish)} disabled={!valid || busy || uploads.busy || (confirm !== null && needsConfirm)} onPress={onSubmit} style={{ minHeight: 52 }} />
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button kind="ghost" label={tr('common.cancel')} onPress={onCancel} />
-        </View>
-      </View>
+      {setFooter ? null : <View style={[styles.footer, { borderTopColor: t.divider }]}>{footer}</View>}
     </View>
   );
 }

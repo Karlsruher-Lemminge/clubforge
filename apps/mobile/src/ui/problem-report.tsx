@@ -4,8 +4,8 @@
  */
 import { type AccessToken, diag, finishReport, identify, type ProblemReport, REPORT_NOTE_MAX, reportLabelKey, reportRef, type ReportRow, reportRows, reportText, uuid7 } from '@clubforge/core';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
-import { useEffect, useMemo, useState } from 'react';
-import { Platform, Share, StyleSheet, View } from 'react-native';
+import { Fragment, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { ApiError, type AuthClient } from '../auth/types';
 import { collectReport } from '../diagnostics';
@@ -13,8 +13,9 @@ import { useErrorText, useI18n } from '../i18n';
 import type { ClubEntry } from '@clubforge/core';
 import { forgetReportDropped, reportDropped, setReportDraft } from '../lost';
 import { FAMILY, FS } from './fonts';
+import { ChevronDown, ChevronUp } from './icons';
 import { Button, Loading, SwitchRow, Text, TextField } from './kit';
-import { RADIUS, useTheme } from './theme';
+import { focusRing, RADIUS, useTheme } from './theme';
 
 const MONO = Platform.select({ web: 'ui-monospace, Menlo, monospace', ios: 'Menlo', default: 'monospace' });
 
@@ -72,6 +73,7 @@ function Form({ session, onRestart }: { session?: ReportSession; onRestart: () =
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
   const db = session?.db;
   const me = session?.me;
   const club = session?.club;
@@ -110,6 +112,7 @@ function Form({ session, onRestart }: { session?: ReportSession; onRestart: () =
 
   const final = useMemo(() => (base ? identify(finishReport(base, note, withLog), tried.reports, tried.fresh) : null), [base, note, withLog, tried]);
   if (!final) return <Loading label={tr('common.loading')} />;
+  const rows = reportRows(final);
   const clubName = club ? (club.manifest?.club.name ?? club.host) : '';
 
   const send = async () => {
@@ -167,7 +170,6 @@ function Form({ session, onRestart }: { session?: ReportSession; onRestart: () =
   const handOver = !session || offline;
   return (
     <View testID="problem-report" style={{ gap: 18, alignSelf: 'stretch' }}>
-      <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{session ? tr('diag.intro', { club: clubName }) : tr('diag.intro_share')}</Text>
       <TextField
         testID="report-note"
         label={tr('diag.note')}
@@ -180,19 +182,37 @@ function Form({ session, onRestart }: { session?: ReportSession; onRestart: () =
         editable={state === 'edit'}
       />
       <SwitchRow testID="report-with-log" label={tr('diag.with_log')} help={tr('diag.with_log_hint')} value={withLog} onChange={setWithLog} />
-      <View testID="report-contents" style={{ gap: 6 }}>
-        <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>
-          {session ? tr('diag.contents') : tr('diag.contents_share')}
-        </Text>
-        <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('diag.contents_hint')}</Text>
-        {session ? (
-          <>
-            <Line testID="report-from" label={tr('diag.from')} value={name ?? '–'} />
-            <Line testID="report-to" label={tr('diag.to')} value={tr('diag.to_admins', { club: clubName })} />
-          </>
+      <View>
+        <Pressable
+          testID="report-contents-toggle"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          aria-expanded={open}
+          onPress={() => setOpen((o) => !o)}
+          style={(st) => [styles.fold, { borderColor: t.divider }, (st as { focused?: boolean }).focused && focusRing(t), st.pressed && { opacity: 0.8 }]}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={{ fontSize: FS.md, fontWeight: '700', color: t.text }}>{session ? tr('diag.contents') : tr('diag.contents_share')}</Text>
+            <Text testID="report-contents-short" style={{ fontSize: FS.sm + 1, color: t.muted }}>
+              {tr('diag.contents_short', { version: final.app.version, os: final.app.os ?? final.app.platform, count: rows.length })}
+            </Text>
+          </View>
+          {open ? <ChevronUp size={18} color={t.muted} strokeWidth={2.2} /> : <ChevronDown size={18} color={t.muted} strokeWidth={2.2} />}
+        </Pressable>
+        {open ? (
+          <View testID="report-contents" style={{ gap: 6, paddingTop: 10 }}>
+            <Text style={{ fontSize: FS.sm, color: t.muted }}>{tr('diag.contents_hint')}</Text>
+            {session ? (
+              <>
+                <Line testID="report-from" label={tr('diag.from')} value={name ?? '–'} />
+                <Line testID="report-to" label={tr('diag.to')} value={tr('diag.to_admins', { club: clubName })} />
+              </>
+            ) : null}
+            <ReportRows rows={rows} />
+          </View>
         ) : null}
-        <ReportRows rows={reportRows(final)} />
       </View>
+      <Text style={{ fontSize: FS.md, color: t.muted, lineHeight: 23 }}>{session ? tr('diag.intro', { club: clubName }) : tr('diag.intro_share')}</Text>
       {error ? (
         <Text testID="report-error" accessibilityRole="alert" style={{ fontSize: FS.md, color: t.danger }}>
           {error}
@@ -214,7 +234,7 @@ function Form({ session, onRestart }: { session?: ReportSession; onRestart: () =
   );
 }
 
-function Line({ label, value, testID }: { label: string; value: string; testID?: string }) {
+function Line({ label, value, testID }: { label: string; value: ReactNode; testID?: string }) {
   const t = useTheme();
   return (
     <View style={[styles.line, { borderBottomColor: t.divider }]}>
@@ -236,6 +256,25 @@ export function ReportRows({ rows }: { rows: ReportRow[] }) {
       {rows.map((r, i) => {
         const value = typeof r.value === 'boolean' ? tr(r.value ? 'diag.yes' : 'diag.no') : r.path === 'sync.pending' && r.value === 'unknown' ? tr('diag.unknown') : String(r.value);
         const label = tr(reportLabelKey(r.path), undefined, r.path);
+        // Module in einer Zeile statt einer je Modul
+        const listed = (path?: string) => !!path && /^server\.modules\.\d+$/.test(path);
+        if (listed(r.path)) {
+          if (listed(rows[i - 1]?.path)) return null;
+          return (
+            <Line
+              key={r.path}
+              label={label}
+              value={rows
+                .filter((x) => listed(x.path))
+                .map((x, n) => (
+                  <Fragment key={x.path}>
+                    {n ? ', ' : ''}
+                    <Text testID={`report-row-${x.path}`}>{String(x.value)}</Text>
+                  </Fragment>
+                ))}
+            />
+          );
+        }
         if (!mono(r.path)) return <Line key={r.path} testID={`report-row-${r.path}`} label={label} value={value} />;
         return (
           <View key={r.path} style={{ gap: 6 }}>
@@ -253,5 +292,6 @@ export function ReportRows({ rows }: { rows: ReportRow[] }) {
 }
 
 const styles = StyleSheet.create({
+  fold: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 8, borderTopWidth: 1, borderBottomWidth: 1 },
   line: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2, paddingVertical: 8, borderBottomWidth: 1 },
 });

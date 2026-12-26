@@ -553,7 +553,8 @@
       "y1": "1 year",
       "all": "Everything"
     },
-    "allAreas": "All areas",
+    "spanLabel": "Period",
+    "byIn": "{name}, {area}",
     "areaLabel": "Area",
     "areaAll": "all",
     "more": "Load more",

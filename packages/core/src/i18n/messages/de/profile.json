@@ -85,6 +85,7 @@
     "choose": "Bitte eine der Möglichkeiten wählen."
   },
   "edit": {
+    "add": "Ergänzen",
     "title": "Mein Profil",
     "subtitle": "Andere sehen Anzeigenamen, Namen, {department.other} und Rollen. Alles Weitere teilst du nur, wenn du es freigibst. Standard ist „Niemand“.",
     "fromSource": "Aus der Mitgliederverwaltung",

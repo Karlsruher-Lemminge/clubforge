@@ -47,7 +47,6 @@
   "form": {
     "title": "Titel",
     "body": "Text",
-    "markdownHelp": "*fett*, _kursiv_, ~durchgestrichen~, [Link](https://…), „- “ für Listen, „> “ für Zitate, „# “ für Überschriften · {count}",
     "preview": "Vorschau",
     "previewEmpty": "_Noch kein Text._",
     "attachments": "Bilder und Anhänge",
@@ -57,7 +56,14 @@
     "audience": "Wer bekommt die Neuigkeit?",
     "wholeClub": "Ganzer Verein",
     "cannotWrite": "Du darfst hier noch keine Neuigkeiten schreiben.",
-    "options": "Optionen",
+    "more": "Weitere Angaben",
+    "commentsOn": "Kommentare erlaubt",
+    "commentsOff": "Ohne Kommentare",
+    "pinnedTo": "angeheftet bis {day}",
+    "reach": {
+      "one": "Geht an 1 Person.",
+      "other": "Geht an {count} Personen."
+    },
     "pinUntil": "Oben anheften bis",
     "notPinned": "Nicht angeheftet",
     "dontPin": "Nicht anheften",
