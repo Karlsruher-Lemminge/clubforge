@@ -29,6 +29,7 @@ import {
   Pressable,
   type PressableProps,
   ScrollView,
+  type ScrollViewProps,
   StyleSheet,
   Text as RNText,
   TextInput as RNTextInput,
@@ -241,6 +242,56 @@ function useKeyboardOverlap(ref: RefObject<View | null>, on: boolean) {
     };
   }, [ref, on]);
   return pad;
+}
+
+/**
+ * Kurze Formulare mit einem Knopf unter dem Feld (Verein verbinden, Anmeldung). iOS holt nur das aktive Feld ins Bild, der
+ * Knopf bliebe unter der Tastatur; beim Code aus der Mail hat der Ziffernblock nicht einmal eine Eingabetaste. Deshalb
+ * scrollt die Seite so weit, dass auch der Knopf aus `KeyboardAction` darüber steht.
+ */
+const KeyboardActionRef = createContext<RefObject<View | null> | null>(null);
+
+export function KeyboardFormScroll({ children, ...props }: ScrollViewProps) {
+  const scroll = useRef<ScrollView>(null);
+  const action = useRef<View>(null);
+  const offset = useRef(0);
+  const keyboardTop = useRef<number | null>(null);
+  const reveal = () => {
+    const top = keyboardTop.current;
+    if (top === null) return;
+    action.current?.measureInWindow((_x, y, _w, h) => {
+      const hidden = y + h + 12 - top;
+      if (hidden > 0) scroll.current?.scrollTo({ y: offset.current + hidden, animated: true });
+    });
+  };
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      keyboardTop.current = e.endCoordinates.screenY;
+      reveal();
+    });
+    const hide = Keyboard.addListener('keyboardWillHide', () => (keyboardTop.current = null));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return (
+    <KeyboardActionRef.Provider value={action}>
+      <ScrollView ref={scroll} scrollEventThrottle={16} onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)} onContentSizeChange={reveal} {...KEYBOARD_SCROLL} {...props}>
+        {children}
+      </ScrollView>
+    </KeyboardActionRef.Provider>
+  );
+}
+
+/** Der Knopf, der bei offener Tastatur sichtbar bleiben soll; außerhalb von `KeyboardFormScroll` ohne Wirkung. */
+export function KeyboardAction({ children }: { children: ReactNode }) {
+  return (
+    <View ref={useContext(KeyboardActionRef)} collapsable={false}>
+      {children}
+    </View>
+  );
 }
 
 /** Seiten mit festem Bereich unten (Eingabe im Chat, Knopf „Chat öffnen“): bleibt unter iOS über der Tastatur. */

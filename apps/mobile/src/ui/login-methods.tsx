@@ -11,7 +11,7 @@ import { useI18n } from '../i18n';
 import { FS } from './fonts';
 import { TermsConsent, useTermsConsent } from './publisher';
 import { type IconType, KeyRound, Mail } from './icons';
-import { Button, Text } from './kit';
+import { Button, KeyboardAction, Text } from './kit';
 import { INPUT_RADIUS, useTheme } from './theme';
 
 /** Wege aus dem Manifest, gleich danach frisch vom Server (gespeicherte Manifeste sind alt oder kennen keine Wege). */
@@ -166,15 +166,17 @@ export function LoginMethods({
       <View style={styles.list}>
         {consent}
         {input({ value: email, onChange: setEmail, testID: 'login-email-input', label: tr('auth.login.emailLabel'), onSubmit: send })}
-        <Button
-          testID="login-email-send"
-          label={busy ? tr('auth.login.emailSending') : tr('auth.login.emailSend')}
-          icon={Mail}
-          color={accent}
-          disabled={locked || !email.includes('@')}
-          style={{ minHeight: 52 }}
-          onPress={send}
-        />
+        <KeyboardAction>
+          <Button
+            testID="login-email-send"
+            label={busy ? tr('auth.login.emailSending') : tr('auth.login.emailSend')}
+            icon={Mail}
+            color={accent}
+            disabled={locked || !email.includes('@')}
+            style={{ minHeight: 52 }}
+            onPress={send}
+          />
+        </KeyboardAction>
         {onlyEmail ? null : (
           <Text accessibilityRole="button" testID="login-back" style={linkStyle} onPress={() => setPhase('choose')}>
             {tr('auth.login.back')}
@@ -198,7 +200,9 @@ export function LoginMethods({
         </Text>
       </View>
       {input({ value: code, onChange: (v) => setCode(v.replace(/\D/g, '')), testID: 'login-code-input', label: tr('auth.login.codeLabel'), code: true, onSubmit: verify })}
-      <Button testID="login-code-submit" label={tr('auth.login.codeSubmit')} color={accent} disabled={busy || code.length !== 6} style={{ minHeight: 52 }} onPress={verify} />
+      <KeyboardAction>
+        <Button testID="login-code-submit" label={tr('auth.login.codeSubmit')} color={accent} disabled={busy || code.length !== 6} style={{ minHeight: 52 }} onPress={verify} />
+      </KeyboardAction>
       <Text accessibilityRole="button" testID="login-other-address" style={linkStyle} onPress={() => setPhase('email')}>
         {tr('auth.login.otherAddress')}
       </Text>

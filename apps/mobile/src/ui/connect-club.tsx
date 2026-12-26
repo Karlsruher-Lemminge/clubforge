@@ -4,7 +4,8 @@
  */
 import { type AccessToken, apiBase, type ClubErrorCode, type ClubManifest, ClubError, diag, findClub, normalizeHost, readableOn } from '@clubforge/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { createAuth } from '../auth/auth';
 import { useBrandingOf } from '../clubs/branding';
@@ -14,7 +15,7 @@ import { DEMO_HOST } from '../config';
 import { useI18n } from '../i18n';
 import { ClubforgeMark, LogoImage } from './brand';
 import { FAMILY, FS, SERIF } from './fonts';
-import { Button, KEYBOARD_SCROLL, Text, TextInput } from './kit';
+import { Button, KeyboardAction, KeyboardFormScroll, Text, TextInput } from './kit';
 import { LoginMethods, useLoginMethods } from './login-methods';
 import { ProblemReportForm } from './problem-report';
 import { PublisherLinks } from './publisher';
@@ -26,6 +27,7 @@ type ConnectProblem = { code: ClubErrorCode } | { text: string };
 
 export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { t: tr } = useI18n();
   const { list, switchTo, connect, cancelAdd } = useClubs();
   const [focused, setFocused] = useState(false);
@@ -89,8 +91,8 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
   const busy = phase === 'checking';
   const showPreview = (phase === 'preview' || phase === 'connecting') && preview && manifest;
   return (
-    <View style={[styles.fill, { backgroundColor: t.bg }]}>
-      <ScrollView contentContainerStyle={styles.scroll} {...KEYBOARD_SCROLL}>
+    <View style={[styles.fill, { backgroundColor: t.bg, paddingTop: insets.top }]}>
+      <KeyboardFormScroll contentContainerStyle={styles.scroll}>
         <View style={styles.box}>
           <View style={styles.hero}>
             <ClubforgeMark size={showPreview ? 56 : 84} />
@@ -154,7 +156,9 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
             {showPreview && auth ? (
               <ConnectMethods auth={auth} manifest={manifest} accent={preview.colors.light.primary} onToken={done} onError={(m) => setProblem(m ? { text: m } : null)} />
             ) : (
-              <Button testID="club-check" label={phase === 'checking' ? tr('auth.connect.checking') : tr('common.next')} disabled={busy} style={{ minHeight: 52 }} onPress={() => void check(input)} />
+              <KeyboardAction>
+                <Button testID="club-check" label={phase === 'checking' ? tr('auth.connect.checking') : tr('common.next')} disabled={busy} style={{ minHeight: 52 }} onPress={() => void check(input)} />
+              </KeyboardAction>
             )}
             {DEMO_HOST && !showPreview ? (
               <Button
@@ -176,7 +180,7 @@ export function ConnectClubScreen({ initialHost }: { initialHost?: string }) {
           {reporting ? <ProblemReportForm /> : null}
           <PublisherLinks />
         </View>
-      </ScrollView>
+      </KeyboardFormScroll>
     </View>
   );
 }
