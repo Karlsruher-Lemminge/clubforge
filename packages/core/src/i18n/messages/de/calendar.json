@@ -457,15 +457,6 @@
     "note": "Aus dem Archiv, nur zum Nachlesen.",
     "detailOffline": "Ältere {events} lassen sich nur mit Verbindung nachlesen."
   },
-  "calm": {
-    "tomorrow": "Morgen",
-    "nextWeek": "Nächste Woche",
-    "short": "{weekday} {day}.",
-    "range": "{from} bis {to}",
-    "news": "Neu",
-    "allNews": "Alle",
-    "fromClub": "Vom Verein"
-  },
   "video": {
     "name": "Videotreffen",
     "join": "Teilnehmen",

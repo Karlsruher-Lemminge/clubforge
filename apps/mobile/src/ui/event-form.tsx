@@ -16,7 +16,6 @@ import { Pressable, View, type ViewStyle } from 'react-native';
 import { useGroupTone } from '../group-tones';
 import { useTerms } from '../clubs/branding';
 import { useMyRudel, usePlaces } from '../data';
-import { useCalm } from '../display';
 import { type EventTemplate, jsonIds, useMyEventTemplates } from '../event-templates';
 import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
@@ -27,7 +26,6 @@ import { ChevronDown, ChevronUp } from './icons';
 import { Button, CHROME_TEXT_MAX, Chip, Group, HScroll, ScreenFooter, SwitchRow, Text, TextField, TextInput } from './kit';
 import { useFormColumns } from './layout';
 import { Field, NUMERIC } from './rudel-form';
-import { ChoiceLine } from './select-line';
 import { CARD_RADIUS, choiceLook, focusRing, RADIUS, type Theme, useChoiceLook, useTheme } from './theme';
 
 export type Visibility = 'club' | 'rudel' | 'private';
@@ -241,10 +239,8 @@ export function VideoField({ value, onChange, testID }: { value: string; onChang
 /** Überschrift eines Abschnitts („Was steht an?“): Titel-Schrift, groß, nicht in Großbuchstaben. */
 export function StepHeading({ children }: { children: string }) {
   const t = useTheme();
-  // „Minimalistisch“: kleiner, damit der Seitentitel („Neuer Termin“) die einzige große Überschrift bleibt
-  const calm = useCalm();
   return (
-    <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: calm ? FS.xl : 34, lineHeight: calm ? 28 : 38, color: t.text }}>
+    <Text accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: 34, lineHeight: 38, color: t.text }}>
       {children}
     </Text>
   );
@@ -257,8 +253,7 @@ export function SubLabel({ children }: { children: ReactNode }) {
 }
 
 /**
- * Große Auswahl-Kachel des Entwurfs: gewählt getönt mit Rahmen in Textfarbe (in der Ansicht „Minimalistisch“ hell mit dunklem Rahmen,
- * `choiceLook`), sonst mit Rahmen. `cols` verteilt sie im Raster.
+ * Große Auswahl-Kachel des Entwurfs: gewählt getönt mit Rahmen in Textfarbe (`choiceLook`), sonst mit Rahmen. `cols` verteilt sie im Raster.
  */
 export function Pick({
   label,
@@ -283,8 +278,7 @@ export function Pick({
   children?: ReactNode;
 }) {
   const t = useTheme();
-  const calm = useCalm();
-  const look = choiceLook(t, selected, calm);
+  const look = choiceLook(t, selected);
   return (
     <Pressable
       testID={testID}
@@ -296,7 +290,7 @@ export function Pick({
         {
           minHeight: 44,
           maxWidth: '100%',
-          borderRadius: calm ? RADIUS : 10,
+          borderRadius: 10,
           borderWidth: 1,
           paddingHorizontal: 10,
           flexDirection: 'row',
@@ -305,8 +299,6 @@ export function Pick({
           gap: 8,
         },
         look.box,
-        // „Minimalistisch“: Gruppen (mit Farbmarke) ohne Kasten, solange nicht gewählt
-        calm && square && !selected ? { borderColor: 'transparent', paddingHorizontal: 4 } : null,
         cols ? { flexGrow: 1, flexBasis: `${Math.floor(100 / cols) - 3}%` as `${number}%`, paddingHorizontal: 4 } : null,
         (s as { pressed?: boolean }).pressed && { opacity: 0.8 },
         (s as { focused?: boolean }).focused ? focusRing(t) : null,
@@ -325,8 +317,6 @@ export function Pick({
 }
 
 export function Choice<T extends string>({ value, options, onChange, testID, cols }: { value: T; options: [T, string][]; onChange: (v: T) => void; testID: string; cols?: number }) {
-  // „Minimalistisch“: Wörter mit Unterstrich statt gerahmter Kacheln
-  if (useCalm()) return <ChoiceLine value={value} onChange={onChange} options={options.map(([k, label]) => ({ key: k, label, testID: `${testID}-${k}` }))} />;
   return (
     <View style={wrap}>
       {options.map(([k, label]) => (
@@ -347,10 +337,7 @@ export function RadioCard({
   stripe,
   radio = true,
   trailing,
-  flat,
 }: {
-  /** Flache Zeile mit Trennlinie statt Karte (Vorlagen in „Minimalistisch“) */
-  flat?: boolean;
   title: string;
   help?: string;
   extra?: string;
@@ -362,8 +349,6 @@ export function RadioCard({
   trailing?: ReactNode;
 }) {
   const t = useTheme();
-  // „Minimalistisch“: gewählt mit dunklem, kräftigerem Rahmen statt in der Vereinsfarbe
-  const calm = useCalm();
   const on = ring(t);
   const dot = (
     <View
@@ -396,13 +381,11 @@ export function RadioCard({
           backgroundColor: selected ? t.surface2 : t.surface,
           borderColor: selected ? on : t.dark ? 'transparent' : t.divider,
         },
-        calm && selected ? { borderWidth: 2, margin: -1 } : null,
-        flat ? { backgroundColor: selected ? t.surface2 : 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: t.divider, borderRadius: 0, margin: 0, paddingHorizontal: 8 } : null,
         (s as { pressed?: boolean }).pressed && { opacity: 0.85 },
         (s as { focused?: boolean }).focused ? focusRing(t) : null,
       ]}
     >
-      {stripe ? <View style={{ width: flat ? 4 : 12, height: flat ? 36 : 40, borderRadius: flat ? 2 : 3, flexShrink: 0, backgroundColor: stripe }} /> : radio && !trailing ? dot : null}
+      {stripe ? <View style={{ width: 12, height: 40, borderRadius: 3, flexShrink: 0, backgroundColor: stripe }} /> : radio && !trailing ? dot : null}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>{title}</Text>
         {help ? <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text> : null}
@@ -541,7 +524,6 @@ function nextMatchingDate(from: string, time: string, days: string[]): string {
 /** Frühere eigene Termine als Leiste kompakter Kacheln (Titel, Wochentag und Zeit, Ort); ein Tipp übernimmt sie. */
 function TemplateList({ selected, onPick }: { selected: string | null; onPick: (tp: EventTemplate) => void }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const templates = useMyEventTemplates();
   const { data: myRudel } = useMyRudel();
@@ -571,9 +553,7 @@ function TemplateList({ selected, onPick }: { selected: string | null; onPick: (
               onPress={() => onPick(tp)}
               style={(s) => [
                 { minHeight: 48, maxWidth: 240, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 10, borderRadius: CARD_RADIUS, borderWidth: 1, borderLeftWidth: 4, borderLeftColor: stripe },
-                calm
-                  ? { borderColor: 'transparent', borderLeftColor: stripe, borderRadius: 0, backgroundColor: on ? t.surface2 : 'transparent' }
-                  : { borderColor: on ? ring(t) : t.border, borderLeftColor: stripe, backgroundColor: on ? t.surface2 : t.surface },
+                { borderColor: on ? ring(t) : t.border, borderLeftColor: stripe, backgroundColor: on ? t.surface2 : t.surface },
                 (s as { focused?: boolean }).focused ? focusRing(t) : null,
                 (s as { pressed?: boolean }).pressed && { opacity: 0.85 },
               ]}
@@ -734,7 +714,6 @@ export function EventForm({
   };
 
   const t = useTheme();
-  const calm = useCalm();
   const choice = useChoiceLook();
   const cols = useFormColumns();
   const dayStrip = Array.from({ length: DAYS_AHEAD }, (_, i) => shiftWall(today, '12:00', i * 1440).date);
@@ -817,7 +796,7 @@ export function EventForm({
         </View>
       )}
       <View style={[wrap, { gap: 8 }]}>
-        <Button kind={calm ? 'ghost' : 'secondary'} label={tr('common.cancel')} onPress={() => cancelRef.current()} style={{ minHeight: 48, paddingHorizontal: 18 }} />
+        <Button kind="secondary" label={tr('common.cancel')} onPress={() => cancelRef.current()} style={{ minHeight: 48, paddingHorizontal: 18 }} />
         <Button testID="ev-submit" label={submitLabel} disabled={!valid} grey onPress={() => submitRef.current(vRef.current)} style={{ minHeight: 48, flexGrow: 1 }} />
       </View>
     </>
@@ -826,7 +805,7 @@ export function EventForm({
   useEffect(() => {
     if (setFooter) setFooter(footer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- der Fuß hängt nur an diesen Werten, Aufrufe gehen über Refs
-  }, [setFooter, blockReason, endError, untilError, opensError, valid, titleText, summaryText, summaryColor, submitLabel, calm, t]);
+  }, [setFooter, blockReason, endError, untilError, opensError, valid, titleText, summaryText, summaryColor, submitLabel, t]);
   useEffect(() => (setFooter ? () => setFooter(null) : undefined), [setFooter]);
 
   const titleBlock = (
@@ -1047,15 +1026,11 @@ export function EventForm({
         </View>
         <View style={sub}>
           <SubLabel>{tr('calendar.form.opens')}</SubLabel>
-          {calm ? (
-            <ChoiceLine value={opens.kind} onChange={(k) => setOpens({ kind: k as OpensChoice['kind'] })} options={opensOptions.map((x) => ({ ...x, testID: `ev-opens-${x.key}` }))} />
-          ) : (
-            <View style={wrap}>
+          <View style={wrap}>
               {opensOptions.map((x) => (
                 <Pick key={x.key} testID={`ev-opens-${x.key}`} label={x.label} selected={opens.kind === x.key} onPress={() => setOpens({ kind: x.key })} />
               ))}
             </View>
-          )}
           {opens.kind === 'day' ? (
             <View style={[wrap, { alignItems: 'flex-start', gap: 12 }]}>
               <View style={{ flex: 1, minWidth: 120 }}>
@@ -1090,23 +1065,12 @@ export function EventForm({
         </View>
         <View style={sub}>
           <SubLabel>{tr('calendar.form.deadline')}</SubLabel>
-          {calm ? (
-            <ChoiceLine
-              value={customDeadline ? 'custom' : String(deadline)}
-              onChange={(k) => (k === 'custom' ? setCustomDeadline(true) : (setCustomDeadline(false), set('rsvp_deadline_min', Number(k))))}
-              options={[
-                ...DEADLINE_CHIPS.map((m) => ({ key: String(m), label: deadlineLabel[m], testID: `ev-deadline-${m}` })),
-                { key: 'custom', label: tr('calendar.form.deadlineCustom'), testID: 'ev-deadline-custom' },
-              ]}
-            />
-          ) : (
-            <View style={wrap}>
+          <View style={wrap}>
               {DEADLINE_CHIPS.map((m) => (
                 <Pick key={m} testID={`ev-deadline-${m}`} label={deadlineLabel[m]} selected={!customDeadline && deadline === m} onPress={() => (setCustomDeadline(false), set('rsvp_deadline_min', m))} />
               ))}
               <Pick testID="ev-deadline-custom" label={tr('calendar.form.deadlineCustom')} selected={customDeadline} onPress={() => setCustomDeadline(true)} />
             </View>
-          )}
           {customDeadline ? (
             <TextField
               testID="ev-deadline-hours"
@@ -1208,10 +1172,9 @@ function FormRow({ id, label, value, quiet, open, onToggle, last, children }: { 
   );
 }
 
-/** Weitere Wahl hinter der Schnellwahl („Andere Zeit“): gestrichelt, in „Minimalistisch“ unterstrichener Text. */
+/** Weitere Wahl hinter der Schnellwahl („Andere Zeit“): gestrichelt. */
 function MoreChip({ label, onPress, testID }: { label: string; onPress: () => void; testID: string }) {
   const t = useTheme();
-  const calm = useCalm();
   return (
     <Pressable
       testID={testID}
@@ -1219,12 +1182,11 @@ function MoreChip({ label, onPress, testID }: { label: string; onPress: () => vo
       onPress={onPress}
       style={(s) => [
         { minHeight: 44, minWidth: 44, alignSelf: 'flex-start', paddingHorizontal: 12, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border, alignItems: 'center', justifyContent: 'center' },
-        calm && { borderColor: 'transparent', paddingHorizontal: 2 },
         (s as { focused?: boolean }).focused ? focusRing(t) : null,
         (s as { pressed?: boolean }).pressed && { opacity: 0.8 },
       ]}
     >
-      <Text style={{ fontSize: FS.sm + 1, color: calm ? t.text : t.muted, textDecorationLine: calm ? 'underline' : 'none' }}>{label}</Text>
+      <Text style={{ fontSize: FS.sm + 1, color: t.muted, textDecorationLine: 'none' }}>{label}</Text>
     </Pressable>
   );
 }

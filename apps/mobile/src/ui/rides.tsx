@@ -27,7 +27,6 @@ import { usePowerSync } from '@powersync/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useCalm } from '../display';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAllTerms } from '../club-config';
@@ -67,8 +66,6 @@ const SHOWN = 3;
 /** „Mitfahren“ am Termin: eine Zeile mit der eigenen Fahrt oder den freien Plätzen, aufgeklappt alle Fahrten mit ihren Knöpfen. */
 export function RidesSection({ o, open: startOpen }: { o: OccurrenceRow; open: boolean }) {
   const t = useTheme();
-  // „Minimalistisch“: ohne Erklärsatz bei leerer Liste, „Mitfahrt anbieten“ so breit wie der Text
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const me = useMe();
   const db = usePowerSync();
@@ -100,9 +97,7 @@ export function RidesSection({ o, open: startOpen }: { o: OccurrenceRow; open: b
           <Button testID="rides-all" kind="ghost" label={all ? tr('rides.seeLess') : tr('rides.seeAll')} onPress={() => setAll(!all)} />
         </View>
       ) : null}
-      {isLoading ? null : rides.length === 0 ? (
-        calm ? null : <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('rides.empty')}</Text>
-      ) : (
+      {isLoading ? null : rides.length === 0 ? <Text style={{ fontSize: FS.md - 1, color: t.muted }}>{tr('rides.empty')}</Text> : (
         <View testID="ride-list">
           {shown.map((r, i) => (
             <View key={r.id} style={i > 0 ? { borderTopWidth: 1, borderTopColor: t.divider, marginTop: 8, paddingTop: 8 } : undefined}>
@@ -122,7 +117,7 @@ export function RidesSection({ o, open: startOpen }: { o: OccurrenceRow; open: b
         </View>
       )}
       {open && !isLoading && !drivingId && !ridingId ? (
-        <Button testID="ride-offer" kind="secondary" icon={Plus} label={tr('rides.offer')} onPress={() => setSheet({ mode: 'offer' })} style={{ alignSelf: calm ? 'flex-start' : 'stretch' }} />
+        <Button testID="ride-offer" kind="secondary" icon={Plus} label={tr('rides.offer')} onPress={() => setSheet({ mode: 'offer' })} style={{ alignSelf: 'stretch' }} />
       ) : null}
       {sheet ? <RideSheet o={o} sheet={sheet} onClose={() => setSheet(null)} /> : null}
     </FoldRow>

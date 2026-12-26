@@ -1,5 +1,5 @@
-/** Terminliste nach Tagen (F-EVT-01, Entwurf 0.8.3): Tagesüberschrift, Zeile eines Termins; „Minimalistisch“ zeigt `CalmDays`. */
-import { addDays, seats, type CalendarDay, dateLocale, type DayEntry, fmtDayLong, fmtTime, listDays, localDate, placeLabel } from '@clubforge/core';
+/** Terminliste nach Tagen (F-EVT-01, Entwurf 0.8.3): Tagesüberschrift, Zeile eines Termins. */
+import { seats, dateLocale, type DayEntry, fmtDayLong, fmtTime, listDays, localDate, placeLabel } from '@clubforge/core';
 import { router } from 'expo-router';
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { type DimensionValue, Pressable, StyleSheet, View } from 'react-native';
@@ -18,7 +18,6 @@ import { RouteBadge } from '../occurrence-attachments';
 import { RideHint } from '../rides';
 import { currentRow, useCompactPane, useSelectedOccurrence } from '../split';
 import { useTheme } from '../theme';
-import { CalmDays } from './calm-list';
 import { type CalendarOnly, MyStatus, pressed } from './parts';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -31,20 +30,15 @@ export function ListView({
   data,
   previews,
   isLoading,
-  week,
   focus,
   only,
-  calm,
   onShowAll,
 }: {
   data: UpcomingRow[];
   previews: PreviewRow[];
   isLoading: boolean;
-  /** Tage der gewählten Woche: „Minimalistisch“ fasst die leeren davon zusammen */
-  week: { from: string; to: string };
   focus: { key: string; n: number } | null;
   only: CalendarOnly;
-  calm: boolean;
   onShowAll: () => void;
 }) {
   const { t: tr } = useI18n();
@@ -73,7 +67,6 @@ export function ListView({
     ) : (
       <EmptyState>{tr('calendar.emptyRange', { none: terms.event.none.nom })}</EmptyState>
     );
-  if (calm) return <CalmDays days={calmDays(days, week)} />;
   return (
     <View style={{ maxWidth: 720, width: '100%' }}>
       {days.map((d) => (
@@ -121,15 +114,6 @@ function Placeholders() {
       ))}
     </View>
   );
-}
-
-/** Für „Minimalistisch“: dieselben Tage, dazu die leeren der gewählten Woche. */
-function calmDays(days: CalendarDay<UpcomingRow, PreviewRow>[], week: { from: string; to: string }): [string, { items: UpcomingRow[]; previews: PreviewRow[] }][] {
-  const map = new Map<string, { items: UpcomingRow[]; previews: PreviewRow[] }>();
-  for (let k = week.from; days.length && k <= week.to; k = addDays(k, 1)) map.set(k, { items: [], previews: [] });
-  for (const d of days)
-    map.set(d.key, { items: d.entries.flatMap((e) => (e.kind === 'occurrence' ? [e.row] : [])), previews: d.entries.flatMap((e) => (e.kind === 'preview' ? [e.row] : [])) });
-  return [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 /** Tagesüberschrift gedämpft und halbfett („Heute, Freitag, 23. Oktober“), darunter Termine und Vorschauen nach der Uhrzeit. */

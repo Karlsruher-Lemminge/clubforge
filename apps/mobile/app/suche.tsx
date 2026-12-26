@@ -66,7 +66,6 @@ import {
   useSearchContext,
   useNotYetOpen,
 } from '../src/data';
-import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { type Browse, deviceHits, type Hit, hitTarget, SERVER_MAX, SERVER_PAGE, useBrowse, useServerSearch } from '../src/search';
 import { useMe } from '../src/session';
@@ -84,7 +83,6 @@ import { PlayBadge } from '../src/ui/video';
 
 type Kind = 'event' | 'message' | 'news' | 'ride' | 'file' | 'person' | 'rudel';
 const ORDER: Kind[] = ['event', 'ride', 'message', 'news', 'file', 'person', 'rudel'];
-const SERVER: Kind[] = ['event', 'message', 'news', 'ride', 'file'];
 /** So viele Treffer je Art stehen unter „Alle“; „Alle N“ öffnet die Art. */
 const PREVIEW = 3;
 /** Grenzen der Suche auf dem Gerät (`Q_LOCAL_SEARCH_*`): wer sie erreicht, hat vielleicht mehr (Personen: 20 gezeigt). */
@@ -156,10 +154,9 @@ function HitRow({ testID, to, children, dim }: { testID: string; to: string | nu
 
 function IconBox({ icon: Icon }: { icon: IconType }) {
   const t = useTheme();
-  const calm = useCalm();
   return (
     <View style={[styles.iconBox, { backgroundColor: t.surface }]}>
-      <Icon size={20} color={calm ? t.muted : t.text} strokeWidth={2} />
+      <Icon size={20} color={t.text} strokeWidth={2} />
     </View>
   );
 }
@@ -675,7 +672,6 @@ function SearchStart({ onPick, nowIso }: { onPick: (term: string) => void; nowIs
 
 export default function Search() {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const terms = useAllTerms();
   const status = useStatus();
@@ -1117,7 +1113,6 @@ export default function Search() {
         {suggestionList ? <View style={{ maxWidth: 720, marginLeft: active || chips ? 256 : 0 }}>{suggestionList}</View> : null}
         <View style={styles.columns}>
           <View testID="search-aside" style={[styles.aside, !active && !chips && { display: 'none' }]}>
-            {/* „Minimalistisch“: Arten erst mit Treffern, Zeitraum ohne doppelte Überschrift */}
             {!active ? null : (
               <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
                 {tr('search.kinds')}
@@ -1134,15 +1129,14 @@ export default function Search() {
                     accessibilityState={{ selected: on }}
                     aria-selected={on}
                     onPress={() => setTab(o.key)}
-                    style={(s) => [styles.asideRow, on && { backgroundColor: calm ? t.surface2 : t.chip }, (s as { focused?: boolean }).focused && focusRing(t)]}
+                    style={(s) => [styles.asideRow, on && { backgroundColor: t.chip }, (s as { focused?: boolean }).focused && focusRing(t)]}
                   >
-                    {/* „Minimalistisch“: gewählte Art dunkel und kräftig wie in der Seitenleiste der Verwaltung */}
-                    <Text style={{ fontSize: FS.md, fontWeight: on ? (calm ? '900' : '700') : '500', color: on && !calm ? t.onChip : t.text }}>{o.label}</Text>
+                    <Text style={{ fontSize: FS.md, fontWeight: on ? '700' : '500', color: on ? t.onChip : t.text }}>{o.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
-            {calm || !showFilters ? null : (
+            {!showFilters ? null : (
               <Text accessibilityRole="header" style={[styles.asideHead, { color: t.muted }]}>
                 {tr('search.filter.range')}
               </Text>

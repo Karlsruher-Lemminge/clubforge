@@ -14,7 +14,7 @@ import {
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useAllTerms, useClubConfig, useModules } from '../../src/club-config';
@@ -27,10 +27,7 @@ import {
   useMemberNames,
   useOccurrence,
 } from '../../src/data';
-import { useCalm } from '../../src/display';
-import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
-import { occurrenceColor } from '../../src/ui/calm';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
 import { MessageCircle, Pencil, Repeat } from '../../src/ui/icons';
@@ -54,7 +51,6 @@ import { focusRing, useSectionSurface, useTheme } from '../../src/ui/theme';
 const back = () => (router.canGoBack() ? router.back() : router.replace('/kalender'));
 
 export default function OccurrenceScreen() {
-  const tone = useGroupTone();
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const { t: tr } = useI18n();
@@ -62,8 +58,6 @@ export default function OccurrenceScreen() {
   const { occurrence: o, isLoading } = useOccurrence(id);
   // Sehr schmal (oder „Gut lesbar“ am kleinen Handy): Bearbeiten nur als Symbol, damit der Kopf in eine Zeile passt
   const narrow = useDetailWidth() < 380;
-  // Ansicht „Minimalistisch“: Gruppe, Titel und Zeit im Kopf in der kräftigen Farbe des Termins (F-DAR-04)
-  const calm = useCalm();
 
   if (isLoading || !o)
     return (
@@ -81,7 +75,6 @@ export default function OccurrenceScreen() {
         dark
         onBack={back}
         backLabel={tr('common.back')}
-        tint={calm ? occurrenceColor(o, tone) : undefined}
         actions={
           <>
             {canEdit && narrow ? (
@@ -184,10 +177,8 @@ function Detail({ o, canEdit }: { o: OccurrenceRow; canEdit: boolean }) {
 /** Gruppen, „Teil einer Terminserie“ und eine Absage samt Grund. */
 function Meta({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
-  // In der Ansicht „Minimalistisch“ stehen die Gruppen im Kopf
-  const calm = useCalm();
   const { t: tr } = useI18n();
-  const groups = calm ? [] : eventGroups(o);
+  const groups = eventGroups(o);
   if (!groups.length && !o.rrule && !o.cancelled_at) return null;
   return (
     <View style={{ gap: 8 }}>

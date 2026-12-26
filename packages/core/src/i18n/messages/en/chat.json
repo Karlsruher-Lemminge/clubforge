@@ -1,8 +1,4 @@
 {
-  "systemMore": {
-    "one": "Show 1 earlier notice",
-    "other": "Show {count} earlier notices"
-  },
   "newMessage": "New message",
   "filters": {
     "all": "All",
@@ -54,7 +50,6 @@
     "locked": "locked",
     "adminsOnly": "only admins can write",
     "channelOf": "{^channel.one} of {the.nom}",
-    "withDay": "{label}, {day}",
     "groupWith": "With {names}",
     "members": {
       "one": "1 {member.one}",

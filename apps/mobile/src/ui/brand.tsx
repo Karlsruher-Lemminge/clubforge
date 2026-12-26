@@ -30,7 +30,7 @@ export function Logo({ size }: { size: number }) {
 
 /** Das Logo auf dem Seitenhintergrund: im Hellen auf dunkler Kachel, weil es für dunklen Grund gedacht (oft weiß) ist. */
 export function LogoTile({ size }: { size: number }) {
-  const { logo, colors } = useBranding(); // nicht `t.navy`: „Minimalistisch“ setzt es auf den Seitenhintergrund
+  const { logo, colors } = useBranding(); // nicht `t.navy`: ein Kopf auf dem Papier setzt es auf den Seitenhintergrund (`usePaperPatch`)
   const t = useTheme();
   if (!logo || t.dark) return <Logo size={size} />;
   return (

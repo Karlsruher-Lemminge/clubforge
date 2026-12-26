@@ -11,7 +11,7 @@ Drei Ebenen, sauber getrennt:
    steht keine Vereinsfarbe und keine Vereinsschrift.
 2. **Vereinsmarke** (Verwaltung › Verein › Marke) bestimmt das **Aussehen**: Logo, Farben, Schriftpaar und Farbschema.
 3. **Person** bestimmt auf ihrem Gerät, **wie sie liest**: hell oder dunkel (sofern der Verein es nicht festlegt),
-   „Gut lesbar“ und die Ansicht „Minimalistisch“ (§ 3.1).
+   „Gut lesbar“ (§ 3.1).
 
 Es gibt weiterhin nur eine App und ein Server-Image.
 
@@ -21,10 +21,10 @@ Es gibt weiterhin nur eine App und ein Server-Image.
 
 | Thema | Entscheidung |
 |---|---|
-| Aufbau | Standard für alle: Entwurf „Startblock“. Dazu genau eine Alternative, die Ansicht „Minimalistisch“ (§ 3.1, Entscheidung vom 2026-10-26: Rückmeldung, der Kalender wirke überladen, Tage und Termine seien schlecht getrennt). Weiterhin keine Voreinstellungen und keine Achsen für Kopf, Dichte oder Kalender-Startansicht (v0.2 § 1–3 entfallen, Entscheidung vom 2026-10-23). |
+| Aufbau | Ein Aufbau für alle: Entwurf „Startblock“. Keine Voreinstellungen und keine Achsen für Kopf, Dichte oder Kalender-Startansicht (v0.2 § 1–3 entfallen, Entscheidung vom 2026-10-23). Die zweite Ansicht „Minimalistisch“ (0.5.0 bis 0.8.9) ist entfallen: Der Standard ist seit 0.8.3 selbst ruhig, zwei Fassungen jedes Bildschirms lohnen nicht (Entscheidung vom 2026-12-26). |
 | Was der Verein festlegt | Logo, Farben (hell und dunkel), Begriffe, Module (wie bisher), **Schriftpaar** und **Farbschema** |
 | Farbschema | `choice` (Standard): jede Person wählt hell, dunkel oder wie System; der Verein gibt den Start für alle vor, die nichts gewählt haben (wie System, hell oder dunkel). `dark` bzw. `light`: für alle festgelegt, die App blendet die Umschaltung aus und sagt „Vom Verein festgelegt“. |
-| Was jede Person festlegt | hell/dunkel (nur bei `choice`), „Gut lesbar“ und die Ansicht „Minimalistisch“ (auch zusammen); die Wahl fällt beim ersten Start auf dem Gerät (F-DAR-04) |
+| Was jede Person festlegt | hell/dunkel (nur bei `choice`), „Gut lesbar“; die Wahl fällt beim ersten Start auf dem Gerät (F-DAR-04) |
 | „Gut lesbar“ | immer wählbar, kein Verein kann es sperren: Atkinson Hyperlegible, Text etwa 18 % größer, mehr Kontrast, höhere Zusage-Knöpfe. Die Textgröße des Betriebssystems wirkt zusätzlich. |
 | Speicherort der persönlichen Einstellungen | **Nur auf dem Gerät** (Browser bzw. Schlüsselbund), für alle Vereine auf dem Gerät gemeinsam. Der Server erfährt nichts davon. |
 | Standard des Produkts | Ohne eigene Marke: clubforge-Farben (Tinte `#1b1714`, Ember `#d9540c`/`#f26a1b`), Fjalla One und Lato, Farbschema `choice`. Vereinsfarben sind nie Standard des Produkts. |
@@ -91,7 +91,7 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   Personen, Gruppen, Termine, Apps, Nachrichten und Neuigkeiten, für Vereins-Admins auch die Verwaltung, offline vom Gerät.
 - **Kalender:** ab Tablet die Wochenansicht als Standard (SPEC.md F-EVT-01 AK2), Liste und Monat als weitere Ansichten.
   Die Woche nutzt die ganze Breite und zeigt die nächste Woche gleich darunter; Monatsblatt, Legende und Tastenhinweis
-  klappen über den Pfeil neben dem Titel auf. „Minimalistisch“ behält eine Woche, das Monatsblatt steht dort ab 1000 px links daneben.
+  klappen über den Pfeil neben dem Titel auf.
 - **Kalender ohne fremde Blöcke:** Nächster Start, Neuigkeiten, offene Umfragen und Integrationen stehen auf „Heute“
   (SPEC.md F-HOME); im Kalender bleibt unter den Tagen der Hinweis zu den Gruppen. „Heute“ und „Verein“ sind
   einspaltig, höchstens 720 px breit; ab 1200 px Fensterbreite hat „Heute“ zwei Spalten.
@@ -126,7 +126,6 @@ Werte und Regeln stehen an einer Stelle (`packages/core/src/layout.ts`, Hooks in
   Warteliste nur mit Grenze. Wiederholung zuerst „Einmalig, Wöchentlich, Täglich“, die übrigen über „Mehr …“.
 - **Fester Fuß:** Zusammenfassung (oder der Grund, warum noch nicht angelegt werden kann) und „Anlegen“ bleiben beim
   Scrollen stehen; gesperrt ist „Anlegen“ grau, auch im Standard.
-- „Minimalistisch“: Auswahl wie sonst ohne Vereinsfarbe, „Andere Zeit“ usw. als unterstrichener Text.
 
 ### 1.4 Bedienelemente
 
@@ -140,7 +139,6 @@ Jede Art von Bedienung hat ihre eigene Form, in allen Ansichten dieselbe (`apps/
 - **Gruppenfarben:** Liegen die Farben zweier Gruppen zu nah beieinander, zeigt die App abgeleitete Töne (`groupTones`). Die gespeicherte Farbe
   bleibt; gerechnet wird aus den Gruppen auf dem Gerät, bei privaten Gruppen kann ein Ton deshalb je Person abweichen.
 - **Silbentrennung** im Web, in der Desktop-App und auf Android; iOS bietet React Native keine an.
-- „Minimalistisch“ behält seine eigenen Formen (§ 3.1).
 
 ## 2. Vereinsseite (Verwaltung › Verein › Marke)
 
@@ -187,96 +185,20 @@ Verein selbst; ihre Dateien liegen nur auf dessen Server, nie im Repo oder im ge
   nur bei Farbschema `choice`.
 - AK4: Abschnitt „Vom Verein“ mit Logo, Farben und Schriftpaar und dem Satz, dass der Verein sie festlegt.
 - AK5: Hinweis „Gilt nur auf diesem Gerät“. Kein Server-Feld, kein Eintrag im Datenschutz-Verzeichnis.
-- AK6: Vier Wahlen: „Standard“, „Gut lesbar“, „Minimalistisch“, „Minimalistisch und gut lesbar“ (F-DAR-04); die Vorschau zeigt sie.
 
-### 3.1 Ansicht „Minimalistisch“ (bis 0.5.0 „Ruhig“)
+### 3.1 Wahl beim ersten Start
 
-**F-DAR-04: Ansicht wählen**
+**F-DAR-04: Darstellung wählen**
 
 - AK1: Erster Start: Ist auf dem Gerät keine Darstellung gespeichert, steht nach der Anmeldung und vor der App einmal die
-  Wahl zwischen „Standard“, „Gut lesbar“, „Minimalistisch“ und „Minimalistisch und gut lesbar“, jede mit einem Beispiel in ihrer
-  Darstellung (ab Tablet zwei mal zwei). „Standard“ ist
-  vorgewählt; „Weiter“ speichert die Wahl (auch „Standard“). Geräte mit gespeicherter Darstellung (hell/dunkel oder
-  „Gut lesbar“ aus früheren Versionen) fragt die App nicht. Unabhängig vom Onboarding (das gilt je Person, die Wahl je
-  Gerät).
-- AK2: „Standard“ bleibt die Vorgabe des Produkts. Aufbau (`view`: Standard oder Minimalistisch) und „Gut lesbar“ (`readable`) sind
-  getrennt gespeichert; die vier Wahlen sind ihre Kombinationen. „Minimalistisch und gut lesbar“: Schrift und Kontrast wie „Gut
-  lesbar“, weiße Schrift auf den kräftigen Flächen mit 7:1 statt 4,5:1.
-- AK3: Kalender in der Ansicht „Minimalistisch“ (Liste):
-  - Tage als Hauptgliederung: Ziffer groß in der Titel-Schrift, daneben „Heute“, „Morgen“ bzw. der Wochentag; heute in
-    der Primärfarbe. Ab Tablet steht der Tageskopf links neben den Terminen.
-  - Jeder Termin eine Zeile in der **kräftigen** Farbe des Termins bzw. seiner Gruppe mit weißer Schrift: Uhrzeit,
-    Titel, darunter nur, was zutrifft (bald beginnend wie „in 3 Std.“, Ort, Belegung bei Limit oder Warteliste), rechts
-    die eigene Antwort als Marke (Haken, „?“, Platz auf der Warteliste, sonst Text). Die Fläche ist die Gruppenfarbe, so
-    weit abgedunkelt, dass Weiß AA erreicht (`strongFill` in core, Test in `color.test.ts`).
-  - Abgesagte Termine und „Nicht dabei“: nur ein Rahmen in der Gruppenfarbe, gedämpfte Schrift. Vorschauen anderer
-    Gruppen gestrichelt ohne Farbe.
-  - Aufeinanderfolgende Tage ohne Termin derselben Woche als eine leise Zeile, ein neuer Wochenbeginn als Trennzeile.
-  - Ohne Wochenleiste.
-    Die Liste ist auch ab Tablet die Vorgabe; Woche und Monat siehe AK10, Filter wie im Standard.
-- AK4: Alle Funktionen bleiben erreichbar; die Ansicht ändert nur, was auf den ersten Blick steht. Die Navigation (Reiter,
-  Seitenleiste, Suche und Glocke im Kopf) bleibt wie im Standard.
-- AK5: Alle übrigen Bildschirme (über die gemeinsamen Bausteine, `ThemePatch`/`useCalmPatch` in `ui/theme.ts`):
-  - Kopfzeilen der Reiter- und Detailseiten, Reiterleiste und Seitenleiste liegen auf dem Seitenhintergrund statt in der
-    Kopffarbe; Titel in der Titel-Schrift ohne Großbuchstaben.
-  - Termin, Gruppe: Kopf in der kräftigen Farbe des Termins bzw. der Gruppe mit weißer Schrift; beim Termin stehen dort
-    Gruppen, Titel, Tag und Uhrzeit.
-  - Abschnitte („Deine Antwort“, Mitfahrten, Chat zum Termin, Profil-Karte) ohne Kartenfläche, nur mit einer Linie oben
-    (`useSectionSurface`); die Kit-Bausteine `Group` (Zeilen ohne Fläche, nur mit Linien) und `Section` (Überschrift
-    klein und kräftig). Eigene Flächen einzelner Seiten bleiben (z. B. Kennzahlen in der Verwaltung, Umfragen im Chat,
-    Eingabefelder).
-  - Logo-Kacheln (Profil, Darstellung) bleiben in der Kopffarbe; in der Seitenleiste steht das Logo wie im Kopf am Handy
-    auf dem Seitenhintergrund. Anmeldung und „Verein verbinden“ (vor der Anmeldung) bleiben im Vereinsdesign.
-- AK6: Vereinsfarbe nur für die Hauptaktion: Gewählte Wahl-Knöpfe (Kanäle, Mail-Zusammenfassung, Tage und Uhrzeiten im
-  Terminformular, „Deine Antwort“, Filter, Umfrage-Einstellungen) sind hell mit dunklem Rahmen und Haken, nicht gewählte
-  leise (`choiceLook` in `ui/theme.ts`); Umschalter wie Ansicht und Filter stehen als Reiter mit Unterstrich, Schalter
-  sind an in Textfarbe, Zähler (Chats, Glocke, Ungelesenes) dunkel. In der Vereinsfarbe gefüllt bleiben nur die
-  Hauptaktion einer Seite (Termin anlegen, Speichern, Schreiben, Senden) und der kurze Balken über dem aktiven Reiter.
-- AK7: Neuigkeiten und Glocke als flache Zeilen mit Trennlinie statt Karten: „Wichtig“, „Angeheftet“ und die Zielgruppe
-  als leise Zeile über dem Titel, das Bild der Neuigkeit nur als kleines Vorschaubild rechts (groß auf der Detailseite);
-  Ungelesenes in der Glocke fett mit dunklem Punkt.
-- AK8: Chats: eigene Nachrichten als hell getönte Blase mit dunkler Schrift, Namen anderer in Textfarbe (Erwähnungen
-  weiter im Akzent); in der Liste Art der Unterhaltung grau, Ungelesenes fett mit dunklem Zähler, Datumskästchen ohne
-  Vereinsfarbe; Anhang und Umfrage im Eingabefeld ohne Rahmen.
-- AK9: „Heute“: die Tage mit zugesagten und offenen Terminen ohne Fläche und Vereinsfarbe. Integrations-Karten sind je eine
-  Zeile mit Titel und dem Wichtigsten (erste Textzeile, Kennzahlen); ein Tipp klappt Inhalt und Knöpfe auf. Im Kalender
-  ist der Hinweis zu den Gruppen eine leise Textzeile mit Link am Ende.
-- AK10: Woche und Monat (vor allem am Desktop): Die Woche hat keine Kästen und kein „+“ je Tag (angelegt wird über
-  „Termin anlegen“); über jedem Tag eine Linie, heute dunkel, Ziffer und Wochentag von heute in der Primärfarbe ohne
-  Fläche. Termine sind Flächen in der kräftigen Gruppenfarbe wie in der Liste (AK3), gestapelt: Uhrzeit mit Marke
-  (Haken, „?“, Platz auf der Warteliste), Titel, Ort; „Nicht dabei“ und Absage als Rahmen, ausgeschrieben im
-  Screenreader-Text. Links steht nur das Monatsblatt ohne Punkte, ohne Legende und Tastenhinweis (die Tasten
-  bleiben). Der Monat hat keine Kästen, nur eine Linie über jedem Tag; Termine stehen mit einem kleinen Balken in der
-  Gruppenfarbe vor Uhrzeit und Titel, schmal als kurze Balken statt Punkten. Offene Umfragen stehen als eine
-  aufklappbare Zeile („3 offene Umfragen“) unter den Tagen, der Schalter für Vorschauen ohne Erklärung.
-- AK11: Weitere Stellen ohne Vereinsfarbe: Symbole in Menüzeilen (Profil, Verwaltung, Suche) gedämpft bzw. in
-  Textfarbe, Kennzahlen der Verwaltung und der Meldungen in Textfarbe, der gewählte Bereich in der Seitenleiste der
-  Verwaltung und die gewählte Art in der Suche dunkel und kräftig, gewählte Karten mit Radio („Für wen?“, Voreinstellung)
-  mit dunklem, kräftigerem Rahmen. Marken ohne Bedeutung als Warnung („Admin“, „Dabei“, Bereich im Protokoll) sind leiser
-  Text ohne Fläche, Status-Marken ein kleines Farbquadrat vor dem Wort. Wiederholte Knöpfe („Beitreten“ unter
-  „Entdecken“) mit Rahmen statt Fläche; „Profil bearbeiten“ und „Zum Chat mit …“ so breit wie ihr Text. Unter
-  Teilnehmenden eines Termins stehen nur Abweichungen von „Dabei“. Protokoll und Meldungen der Verwaltung als flache
-  Zeilen mit Trennlinie.
-- AK12: Fokusring, Textknöpfe („Option hinzufügen“, „Datei anhängen“, „Alle anzeigen“) und Auswahl-Marken (Umfrage,
-  Radio im Formular) in Textfarbe (`markInk` in `ui/theme.ts`); Reiter der Gruppe dunkel mit Unterstrich. Senden ohne
-  Text grau statt blass in der Vereinsfarbe. Termin: neben „Deine Antwort“ nur die Warteliste als Marke, der Rest steht
-  im gewählten Knopf. Neuer Termin: Abschnittsüberschriften klein unter dem Seitentitel, frühere Termine als flache
-  Zeilen, nicht gewählte Gruppen ohne Kasten. Verwaltungs-Übersicht: Kennzahlen, Mitgliederquelle und Bereiche als
-  flache Zeilen mit Pfeil statt Kacheln.
-- AK13: Weniger Kästen und Erklärtext: Fokusring im Browser nur bei Tastaturbedienung (`:focus-visible`). Gestrichelte
-  „Hinzufügen“-Kästen (Gast, Beschreibung) und Nebenaktionen (Ältere Nachrichten, Umfrage beenden, Alle gelesen) als
-  Textknöpfe; Umfrage-Optionen ohne Rahmen; Entwürfe der Neuigkeiten als flache Zeilen; Module als Zeilen ohne „An/Aus“.
-  Ohne Erklärsätze, die Knöpfe oder Seitenleiste schon sagen (leere Mitfahrten und Anhänge, „Offen/Auf Anfrage“,
-  Hinweise unter „Profil bearbeiten“ und zur Verwaltung, Untertitel der Verwaltung am Desktop, „Alle Bereiche“ neben der
-  Seitenleiste). Kennzahlen der Meldungen als eine Zeile; zweite große Überschrift einer Seite klein; Suche zeigt die
-  Arten erst mit Treffern.
-- AK14: Auswahl ohne Knopfreihen: Viele Werte (Gründe der Meldungen, Bereiche im Protokoll, Erinnerung am Termin) als
-  eine Zeile „Bezeichnung: Wert ▾“, die eine Liste aufklappt (`SelectLine` in `ui/select-line.tsx`); wenige Werte
-  (Freigaben, Hell/Dunkel, Zusammenfassung, Wiederholung, Anmeldeschluss, Sichtbarkeit und Frist einer Umfrage) als
-  Wörter mit Unterstrich unter dem gewählten (`ChoiceLine`). Kennungen bleiben die der Knöpfe. Neue Termine einer Serie
-  verfolgen ist ein Schalter. Glocke: aufeinanderfolgende Einträge gleicher Art und gleichen Titels als eine Zeile
-  „5 × Neue Meldung“, die aufklappt. Chat: aufeinanderfolgende Systemzeilen eines Tages als eine Zeile mit dem neuesten
-  Stand und „+n“ zum Aufklappen.
+  Wahl zwischen „Standard“ und „Gut lesbar“, beide mit einem Beispiel in ihrer Darstellung. „Standard“ ist vorgewählt;
+  „Weiter“ speichert die Wahl (auch „Standard“). Geräte mit gespeicherter Darstellung fragt die App nicht. Unabhängig vom
+  Onboarding (das gilt je Person, die Wahl je Gerät).
+- AK2: Geräte, auf denen „Minimalistisch“ gewählt war (bis 0.8.9), zeigen den Standard ohne erneute Frage; „Gut lesbar“ und
+  hell/dunkel bleiben, wie sie waren.
+- AK3: In der Teilnehmerliste trägt nur eine Marke, wer nicht einfach dabei ist (Vielleicht, Warteliste).
+- AK4: Im Browser erscheint der Fokusring nur bei Bedienung mit der Tastatur, nicht nach einem Mausklick.
+  In Behältern, die bis zum Rand aus Knöpfen bestehen, liegt er innen (`ringInside`), damit er nicht abgeschnitten wird.
 
 ## 4. Technik
 
@@ -284,8 +206,8 @@ Verein selbst; ihre Dateien liegen nur auf dessen Server, nie im Repo oder im ge
   in der App auf den Standard zurück.
 - core: `FONT_SETS`, `COLOR_SCHEMES`, `buildTheme` mit den Tokens `chip`, `onChip`, `faint`, `withMoreContrast` für
   „Gut lesbar“; Kontrastpaare in `themePairs`, geprüft für mehrere Marken hell, dunkel und gut lesbar.
-- App: `src/display.tsx` (Gerätewerte, `useIsDark`, `useCalm`, `DisplayPreview` für Beispiele ohne Wahl),
-  `src/ui/display-choice.tsx` (Wahl beim ersten Start), `src/ui/calm.tsx` (Bausteine der Ansicht „Minimalistisch“), `src/ui/fonts.ts` (logische Familien, Laden je Paar),
+- App: `src/display.tsx` (Gerätewerte, `useIsDark`, `DisplayPreview` für Beispiele ohne Wahl),
+  `src/ui/display-choice.tsx` (Wahl beim ersten Start), `src/ui/fonts.ts` (logische Familien, Laden je Paar),
   `Text`/`TextInput` im kit lösen Familie und Größe auf. Bildschirme nennen nur Tokens und logische Familien.
 - Große Schrift: nativ wirkt die Textgröße des Systems, im Web die Schriftgröße des Browsers (Basis-Schriftgröße, 16 px =
   100 %, gelesen beim Start). Text in Flächen fester Größe (Reiterleiste, Zähler, Wochenleiste, Initialen) und ohnehin
@@ -318,3 +240,4 @@ Verein selbst; ihre Dateien liegen nur auf dessen Server, nie im Repo oder im ge
 | 1.2 | 2026-10-26 | Termin anlegen (§ 1.3): eine Seite mit Zeilen und Werten, Schnellwahl statt doppelter Felder, Optionales zugeklappt, fester Fuß mit „Anlegen“ |
 | 1.3 | 2026-12-22 | Startseite „Heute“, Reiter „Verein“, Kalender ohne fremde Blöcke, Filter „Ohne Antwort“ (SPEC.md F-HOME) |
 | 1.4 | 2026-12-26 | Unterseiten mit heller Kopfzeile, Listen nach Tag und Buchstabe, Gruppen in zwei Reitern, Neuigkeit mit Zielgruppe zuerst, Suche vor dem Tippen |
+| 1.5 | 2026-12-26 | Ansicht „Minimalistisch“ entfällt (§ 3.1), „Gut lesbar“ bleibt |

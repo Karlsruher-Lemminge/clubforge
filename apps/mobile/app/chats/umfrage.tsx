@@ -25,9 +25,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useConversation } from '../../src/data';
-import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
-import { ChoiceLine } from '../../src/ui/select-line';
 import { useMe } from '../../src/session';
 import { conversationTitle } from '../../src/ui/chat';
 import { DateField, TimeField } from '../../src/ui/date-field';
@@ -63,8 +61,6 @@ function toOption(o: DateOption) {
 export default function PollNew() {
   const t = useTheme();
   const choice = useChoiceLook();
-  // „Minimalistisch“: Sichtbarkeit und Frist als Wörter mit Unterstrich
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -253,9 +249,7 @@ export default function PollNew() {
             ) : null}
 
             {!secret ? <Head t={t}>{tr('polls.resultsVisible')}</Head> : null}
-            {secret ? null : calm ? (
-              <ChoiceLine value={visibility} onChange={setVisibility} options={VISIBILITIES.map((k) => ({ key: k, label: tr(`polls.visibility.${k}`), testID: `poll-new-vis-${k}` }))} />
-            ) : (
+            {secret ? null : (
               <View accessibilityRole="radiogroup" style={styles.grid}>
                 {VISIBILITIES.map((k) => (
                   <Choice key={k} t={t} testID={`poll-new-vis-${k}`} on={visibility === k} onPress={() => setVisibility(k)} style={styles.third}>
@@ -268,9 +262,6 @@ export default function PollNew() {
             )}
 
             <Head t={t}>{tr('polls.deadlineHead')}</Head>
-            {calm ? (
-              <ChoiceLine value={deadlineMode} onChange={pickDeadline} options={deadlineOptions.map(([k, label]) => ({ key: k, label, testID: `poll-new-deadline-${k}` }))} />
-            ) : (
             <View accessibilityRole="radiogroup" style={styles.grid}>
               {deadlineOptions.map(([k, label]) => (
                 <Choice key={k} t={t} testID={`poll-new-deadline-${k}`} on={deadlineMode === k} onPress={() => pickDeadline(k)} style={styles.half}>
@@ -280,7 +271,6 @@ export default function PollNew() {
                 </Choice>
               ))}
             </View>
-            )}
             {deadlineMode === 'custom' ? (
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
                 <View style={{ flex: 2, minWidth: 170 }}>
@@ -323,7 +313,7 @@ function Head({ t, children }: { t: Theme; children: ReactNode }) {
   );
 }
 
-/** Wahlknopf des Entwurfs: gewählt gefüllt in der Primärfarbe (in „Minimalistisch“ hell mit dunklem Rahmen), sonst mit Rahmen. */
+/** Wahlknopf des Entwurfs: gewählt gefüllt in der Primärfarbe, sonst mit Rahmen. */
 function Choice({ t, on, onPress, testID, role = 'radio', style, children }: { t: Theme; on: boolean; onPress: () => void; testID: string; role?: 'radio' | 'tab'; style?: object; children: ReactNode }) {
   const look = useChoiceLook()(on);
   return (

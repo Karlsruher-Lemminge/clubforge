@@ -874,15 +874,6 @@
       "other": "eskaliert"
     },
     "statOldest": "wartet die älteste",
-    "statPendingLine": {
-      "one": "{count} offen",
-      "other": "{count} offen"
-    },
-    "statEscalatedLine": {
-      "one": "{count} eskaliert",
-      "other": "{count} eskaliert"
-    },
-    "statOldestLine": "älteste seit {age}",
     "willBump": "Geänderter Text wird Version {version}. Alle Mitglieder bestätigen dann die neue Fassung."
   },
   "deletion": {

@@ -3,13 +3,11 @@
  * denselben Farben und Schriften, darum ändert er sich mit der Darstellung. In `DisplayPreview` zeigt er eine
  * Darstellung, ohne dass sie gewählt ist (Auswahl beim ersten Start).
  */
-import { dateLocale, statusLabel } from '@clubforge/core';
+import { statusLabel } from '@clubforge/core';
 import { Pressable, View } from 'react-native';
 
-import { useCalm, useDisplay } from '../display';
+import { useDisplay } from '../display';
 import { useI18n } from '../i18n';
-import { CalmDayHead, CalmLine, CalmMark } from './calm';
-import { dayParts } from './dates';
 import { FAMILY, FS } from './fonts';
 import { Text } from './kit';
 import { accentText, ACTION_RADIUS, CARD_RADIUS, focusRing, FONT, useTheme } from './theme';
@@ -18,28 +16,8 @@ export function DisplaySample({ testID }: { testID?: string }) {
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const { readable } = useDisplay().prefs;
-  const calm = useCalm();
   const going = statusLabel('going', locale);
   const declined = statusLabel('declined', locale);
-  if (calm) {
-    const { day, weekday } = dayParts(new Date().toISOString(), dateLocale(locale));
-    return (
-      <View testID={testID} style={{ gap: 10, padding: 14, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider, backgroundColor: t.bg }}>
-        <CalmDayHead day={day} line1={tr('calendar.today')} line2={weekday} today />
-        <View style={{ gap: 6 }}>
-          {/* Zwei beliebige Gruppenfarben: Gruppen haben eigene Farben, unabhängig von der Marke */}
-          <CalmLine
-            color="#2a7fc1"
-            time="06:30"
-            title={tr('profile.display.previewTitle')}
-            sub={tr('profile.display.previewMeta')}
-            mark={(ink, fill) => <CalmMark status="going" ink={ink} fill={fill} />}
-          />
-          <CalmLine color="#3a9a5b" time="18:00" title={tr('profile.display.previewTitle2')} mark={(ink, fill) => <CalmMark status="maybe" ink={ink} fill={fill} />} />
-        </View>
-      </View>
-    );
-  }
   return (
     <View testID={testID} style={{ borderRadius: CARD_RADIUS, overflow: 'hidden', borderWidth: 1, borderColor: t.divider, backgroundColor: t.bg }}>
       <View style={{ paddingVertical: 8, paddingHorizontal: 14, borderTopWidth: 4, borderTopColor: accentText(t), borderBottomWidth: 1, borderBottomColor: t.divider }}>
@@ -78,8 +56,6 @@ export function DisplaySample({ testID }: { testID?: string }) {
 /** Wahl als Karte mit Radio-Kreis, Titel und Beschreibung (Entwurf: Voreinstellung). */
 export function OptionCard({ label, desc, selected, onPress, testID }: { label: string; desc: string; selected: boolean; onPress: () => void; testID: string }) {
   const t = useTheme();
-  // „Minimalistisch“: gewählt mit dunklem, kräftigerem Rahmen statt in der Vereinsfarbe
-  const calm = useCalm();
   const ring = t.text;
   return (
     <Pressable
@@ -104,7 +80,6 @@ export function OptionCard({ label, desc, selected, onPress, testID }: { label: 
             backgroundColor: selected ? t.surface2 : t.surface,
             borderColor: selected ? ring : t.dark ? 'transparent' : t.divider,
           },
-          calm && selected ? { borderWidth: 2, margin: -1 } : null,
           st.focused ? focusRing(t) : null,
           { opacity: st.pressed ? 0.8 : 1 },
         ];

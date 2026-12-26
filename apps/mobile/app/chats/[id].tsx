@@ -36,7 +36,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Newspaper, Plus
 import { BlockDialog } from '../../src/ui/block';
 import { Avatar, Body, Button, HeaderSync, IconButton, KEYBOARD_SCROLL, Muted, Row, Segmented, Text, TextField, TextInput } from '../../src/ui/kit';
 import { CHAT_OPENED, useStored } from '../../src/ui/remember';
-import { focusRing, FONT, headerBg, PatchTheme, RADIUS, useCalmPatch, useChoiceLook, useTheme } from '../../src/ui/theme';
+import { focusRing, FONT, headerBg, PatchTheme, RADIUS, usePaperPatch, useChoiceLook, useTheme } from '../../src/ui/theme';
 
 const ids = (raw: string | null): string[] => {
   try {
@@ -115,8 +115,8 @@ export function ConversationPage({ id, occ, ride, news, m, resting }: Conversati
                 : '';
   const meta = [kindText, c?.locked ? tr('chat.meta.locked') : '', c?.admins_only_post ? tr('chat.meta.adminsOnly') : ''].filter(Boolean).join(', ');
 
-  // Kopf auf dem Seitenhintergrund wie jede Unterseite (NavyHeader, `useCalmPatch`)
-  const paper = useCalmPatch(undefined, true);
+  // Kopf auf dem Seitenhintergrund wie jede Unterseite (NavyHeader, `usePaperPatch`)
+  const paper = usePaperPatch();
   const h = paper ? ({ ...t, ...paper } as typeof t) : t;
   // Quadrat links im Kopf wie in der Chat-Liste: Gruppe in ihrer Farbe, Termin als Datum, Personen mit Bild
   let mark: ReactNode = null;

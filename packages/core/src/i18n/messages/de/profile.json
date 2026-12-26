@@ -300,7 +300,7 @@
     "previewMeta": "Frühgruppe, Treffpunkt am Eingang",
     "modeTitle": "Ansicht",
     "standard": "Standard",
-    "standardDesc": "Der bisherige Aufbau: nächster Start, Wochenleiste und alles auf einen Blick",
+    "standardDesc": "Nächster Termin, Wochenleiste und alles auf einen Blick",
     "readable": "Gut lesbar",
     "readableDesc": "Größere, klare Schrift (Atkinson Hyperlegible), mehr Kontrast, deutliche Zusage-Knöpfe",
     "schemeTitle": "Hell oder dunkel",
@@ -327,15 +327,10 @@
     "fontOne": "Schrift: {name}",
     "clubBody": "Logo, Farben und Schrift legt der Verein fest. „Gut lesbar“ ersetzt auf diesem Gerät die Schrift und darf die Farben für die Lesbarkeit anpassen.",
     "deviceOnly": "Gilt nur auf diesem Gerät.",
-    "calm": "Minimalistisch",
-    "calmDesc": "Tage deutlich getrennt, Termine als farbige Zeilen, Listen statt Karten, die Vereinsfarbe nur für die Hauptaktion. Alle Funktionen bleiben.",
-    "previewTitle2": "Lauftreff am Abend",
     "choiceTitle": "Wie soll die App aussehen?",
-    "choiceBody": "Vier Darstellungen stehen zur Wahl. Die Wahl gilt nur auf diesem Gerät.",
+    "choiceBody": "Zwei Darstellungen stehen zur Wahl. Die Wahl gilt nur auf diesem Gerät.",
     "choiceConfirm": "Weiter",
-    "choiceLater": "Ändern kannst du das jederzeit unter Ich › Darstellung.",
-    "calmReadable": "Minimalistisch und gut lesbar",
-    "calmReadableDesc": "Der minimalistische Aufbau mit größerer, klarer Schrift und mehr Kontrast."
+    "choiceLater": "Ändern kannst du das jederzeit unter Ich › Darstellung."
   },
   "visibilityShort": {
     "nobody": "Nur du",

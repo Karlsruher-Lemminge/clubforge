@@ -457,15 +457,6 @@
     "note": "From the archive, read only.",
     "detailOffline": "Older {events} can only be viewed online."
   },
-  "calm": {
-    "tomorrow": "Tomorrow",
-    "nextWeek": "Next week",
-    "short": "{weekday} {day}",
-    "range": "{from} to {to}",
-    "news": "New",
-    "allNews": "All",
-    "fromClub": "From your club"
-  },
   "video": {
     "name": "Video meeting",
     "join": "Join",

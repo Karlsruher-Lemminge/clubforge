@@ -874,15 +874,6 @@
       "other": "escalated"
     },
     "statOldest": "the oldest has been waiting",
-    "statPendingLine": {
-      "one": "{count} open",
-      "other": "{count} open"
-    },
-    "statEscalatedLine": {
-      "one": "{count} escalated",
-      "other": "{count} escalated"
-    },
-    "statOldestLine": "oldest waiting {age}",
     "willBump": "Changed text becomes version {version}. All members then confirm the new text."
   },
   "deletion": {

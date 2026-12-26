@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_COLORS, type ThemeColors } from './clubs';
 import { deriveDarkSurfaces } from './color';
 import { contrast } from './color';
-import { buildClubforgeTheme, buildTheme, themePairs, withMoreContrast } from './theme';
+import { brandColors, buildClubforgeTheme, buildTheme, headerDark, themePairs, withMoreContrast } from './theme';
 
 // Fiktive blaue Vereinsmarke (Werte wie im Entwurf „Startblock“), nur als Testfall
 const BLAU = {
@@ -92,5 +92,23 @@ describe('Entwurf „Startblock“', () => {
     expect(t.onPrimary).toBe('#021934');
     // Etiketten in Textfarbe, die Vereinsfarbe bleibt den Aktionen (Umbau 0.8.3)
     expect(t.onChip).toBe(t.text);
+  });
+});
+
+describe('brandColors', () => {
+  const blue = { primary: '#1f5fbf', dark: '#0c2340', accent: '#4aa3ff', signal: '#1f5fbf' };
+  it('Leisten und Signal im Dunkeln folgen den Farben des Vereins, nicht der clubforge-Marke', () => {
+    const c = brandColors(DEFAULT_COLORS, blue);
+    expect(c.dark).toEqual({ primary: '#4aa3ff', navy: headerDark('#0c2340'), accent: '#4aa3ff', signal: '#1f5fbf', background: '#0c2340' });
+    expect(headerDark('#0c2340')).toBe('#08172a'); // gleicher Wert wie auf dem Server (test_manifest.py)
+    const t = buildTheme(c, true);
+    for (const [name, fg, bg, min] of themePairs(t)) expect(contrast(fg, bg), name).toBeGreaterThanOrEqual(min);
+    expect(contrast(t.signal, t.surface)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('eigene Angaben gelten, ohne Marke und bei ungültigen Werten bleibt die Vorgabe', () => {
+    const c = brandColors(DEFAULT_COLORS, { ...blue, header_dark: '#010203', signal_dark: '#ff8a4c', primary_dark: '#abcdef' });
+    expect([c.dark.navy, c.dark.signal, c.dark.primary]).toEqual(['#010203', '#ff8a4c', '#abcdef']);
+    expect(brandColors(DEFAULT_COLORS, {})).toEqual(DEFAULT_COLORS);
+    expect(brandColors(DEFAULT_COLORS, { dark: 'blau' })).toEqual(DEFAULT_COLORS);
   });
 });

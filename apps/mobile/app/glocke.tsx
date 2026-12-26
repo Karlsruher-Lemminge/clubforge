@@ -11,7 +11,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAllTerms } from '../src/club-config';
 import { useIsClubAdmin, useNotifications, useUnreadNotifications } from '../src/data';
-import { useCalm } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMe } from '../src/session';
 import { FS } from '../src/ui/fonts';
@@ -101,7 +100,6 @@ export default function Bell() {
  */
 function Bundle({ bundle: b, waiting }: { bundle: BellBundle<BellRow>; waiting?: boolean }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const db = usePowerSync();
   const terms = useAllTerms();
@@ -122,7 +120,7 @@ function Bundle({ bundle: b, waiting }: { bundle: BellBundle<BellRow>; waiting?:
   const chevron = <Chevron size={18} color={t.muted} strokeWidth={2} />;
   const text = many ? tr('notify.bell.latest', { time, text: b.latest.body || b.latest.title }) : b.latest.body;
   const press = (s: PressState) => [s.focused && focusRing(t), s.pressed && { opacity: 0.8 }];
-  const card = waiting && !calm;
+  const card = waiting;
   return (
     <View
       testID={many ? 'notification-group' : undefined}
@@ -137,11 +135,11 @@ function Bundle({ bundle: b, waiting }: { bundle: BellBundle<BellRow>; waiting?:
           onPress={expands ? toggle : go}
           style={(s) => [styles.row, press(s as PressState)]}
         >
-          <View style={[styles.iconBox, calm ? styles.iconCalm : { backgroundColor: waiting ? t.tint : t.surface2 }, !calm && signal && !waiting && { borderWidth: 1, borderColor: t.signal }]}>
-            <Icon size={18} color={calm ? (signal ? t.signal : t.muted) : waiting ? t.onTint : signal ? t.signal : t.text} strokeWidth={2} />
+          <View style={[styles.iconBox, { backgroundColor: waiting ? t.tint : t.surface2 }, signal && !waiting && { borderWidth: 1, borderColor: t.signal }]}>
+            <Icon size={18} color={waiting ? t.onTint : signal ? t.signal : t.text} strokeWidth={2} />
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: b.unread ? (calm ? '900' : '700') : '500', color: t.text }}>
+            <Text style={{ fontSize: FS.lg - 1, lineHeight: 21, fontWeight: b.unread ? '700' : '500', color: t.text }}>
               {b.title ? fmtTerms(tr(b.title.key, b.title.vars), terms.group, terms) : b.latest.title}
             </Text>
             {text ? <Text style={{ fontSize: FS.md - 1, lineHeight: 20, color: t.muted }}>{text}</Text> : null}
@@ -189,6 +187,5 @@ const styles = StyleSheet.create({
   toggle: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS, marginRight: -10 },
   inner: { paddingLeft: 24, borderTopWidth: 1 },
   iconBox: { width: 36, height: 36, borderRadius: RADIUS + 3, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  iconCalm: { width: 24, height: 24 },
   dot: { width: 10, height: 10, borderRadius: 2, flexShrink: 0 },
 });

@@ -8,15 +8,14 @@
 import { dateLocale, fmtDay, fmtTime, needsSettings, type PluginOverview, sourceStatus, type SourceState } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useModule } from '../../src/club-config';
-import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useSession } from '../../src/session';
-import { AdminPage, BigNumber, NAV_MIN_WIDTH, SingleAdminWarning, useAdminAreas } from '../../src/ui/admin';
-import { FAMILY, FS } from '../../src/ui/fonts';
-import { ChevronRight, Repeat } from '../../src/ui/icons';
+import { AdminPage, BigNumber, SingleAdminWarning, useAdminAreas } from '../../src/ui/admin';
+import { FS } from '../../src/ui/fonts';
+import { Repeat } from '../../src/ui/icons';
 import { Button, Section, Text } from '../../src/ui/kit';
 import { ACTION_RADIUS, CARD_RADIUS, focusRing, RADIUS, useTheme } from '../../src/ui/theme';
 
@@ -29,10 +28,7 @@ interface AuditEntry {
 
 export default function AdminHome() {
   const t = useTheme();
-  // „Minimalistisch“: Zahlen und Symbole in Textfarbe, die Vereinsfarbe bleibt der Hauptaktion
-  const calm = useCalm();
-  const icon = calm ? t.muted : t.text;
-  const wide = useWindowDimensions().width >= NAV_MIN_WIDTH;
+  const icon = t.text;
   const { t: tr, locale } = useI18n();
   const go = (path: string) => () => router.push(path as never);
   const { auth } = useSession();
@@ -93,7 +89,7 @@ export default function AdminHome() {
 
       {stats.length ? (
         <Section title={tr('admin.home.waiting')} testID="admin-waiting">
-          <View style={calm ? { borderTopWidth: 1, borderTopColor: t.divider } : { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
             {stats.map((s) => (
               <Pressable
                 key={s.key}
@@ -102,27 +98,13 @@ export default function AdminHome() {
                 accessibilityRole="button"
                 accessibilityLabel={`${s.n} ${s.label}`}
                 style={(st) => [
-                  calm
-                    ? styles.calmRow
-                    : { flexGrow: 1, flexBasis: 180, gap: 4, padding: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: t.divider },
-                  calm && { borderBottomColor: t.divider },
+                  { flexGrow: 1, flexBasis: 180, gap: 4, padding: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, borderWidth: 1, borderColor: t.divider },
                   { opacity: st.pressed ? 0.8 : 1 },
                   (st as { focused?: boolean }).focused ? focusRing(t) : null,
                 ]}
               >
-                {calm ? (
-                  // „Minimalistisch“: Zahl und Text in einer Zeile wie im Profil-Menü
-                  <>
-                    <Text style={{ minWidth: 44, fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 34, color: s.n === 0 ? t.muted : t.text, fontVariant: ['tabular-nums'] }}>{s.n}</Text>
-                    <Text style={{ flex: 1, fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{s.label}</Text>
-                    <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />
-                  </>
-                ) : (
-                  <>
-                    <BigNumber value={s.n} color={s.n === 0 ? t.muted : s.signal ? t.signal : t.text} />
-                    <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{s.label}</Text>
-                  </>
-                )}
+                <BigNumber value={s.n} color={s.n === 0 ? t.muted : s.signal ? t.signal : t.text} />
+                <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{s.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -135,26 +117,23 @@ export default function AdminHome() {
         accessibilityRole="button"
         style={(st) => [
           { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, paddingVertical: 16, paddingHorizontal: 18, borderRadius: CARD_RADIUS, backgroundColor: t.surface, opacity: st.pressed ? 0.8 : 1 },
-          calm && { backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.divider },
           (st as { focused?: boolean }).focused ? focusRing(t) : null,
         ]}
       >
-        <View style={{ width: calm ? 24 : 44, height: 44, borderRadius: RADIUS, backgroundColor: calm ? 'transparent' : t.chip, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 44, height: 44, borderRadius: RADIUS, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
           <Repeat size={22} color={icon} strokeWidth={2} />
         </View>
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 260, gap: 2 }}>
           <Text style={{ fontSize: FS.lg, fontWeight: '700', color: t.text }}>{tr('admin.home.source')}</Text>
           <Text style={{ fontSize: FS.md, color: t.muted }}>{source ? sourceStatus(source, locale) : tr('admin.home.sourceSub')}</Text>
         </View>
-        <View style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: ACTION_RADIUS, justifyContent: 'center', backgroundColor: source?.open_conflicts && !calm ? t.primary : 'transparent', borderWidth: 1, borderColor: source?.open_conflicts && !calm ? t.primary : t.border }}>
-          <Text style={{ fontSize: FS.md, fontWeight: '700', color: source?.open_conflicts && !calm ? t.onPrimary : t.text }}>
+        <View style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: ACTION_RADIUS, justifyContent: 'center', backgroundColor: source?.open_conflicts ? t.primary : 'transparent', borderWidth: 1, borderColor: source?.open_conflicts ? t.primary : t.border }}>
+          <Text style={{ fontSize: FS.md, fontWeight: '700', color: source?.open_conflicts ? t.onPrimary : t.text }}>
             {source?.open_conflicts ? tr('admin.home.sourceConflictsOpen') : tr('admin.home.sourceOpen')}
           </Text>
         </View>
       </Pressable>
 
-      {/* „Minimalistisch“ mit Seitenleiste: die Bereiche stehen dort schon, hier nur, was wartet */}
-      {calm && wide ? null : (
       <Section title={tr('admin.home.all')} testID="admin-areas">
         <View style={{ gap: 18 }}>
           {areas.map((g) => (
@@ -162,7 +141,7 @@ export default function AdminHome() {
               <Text accessibilityRole="header" style={{ fontSize: FS.md - 1, fontWeight: '700', color: t.muted }}>
                 {g.title}
               </Text>
-              <View style={calm ? { borderTopWidth: 1, borderTopColor: t.divider } : { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                 {g.items.map((i) => (
                   <Pressable
                     key={i.testID}
@@ -170,9 +149,7 @@ export default function AdminHome() {
                     onPress={go(i.href)}
                     accessibilityRole="button"
                     style={(st) => [
-                      calm
-                        ? [styles.calmRow, { alignItems: 'flex-start', borderBottomColor: t.divider }]
-                        : { flexGrow: 1, flexBasis: 260, minHeight: 72, flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider },
+                      { flexGrow: 1, flexBasis: 260, minHeight: 72, flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, borderWidth: 1, borderColor: t.divider },
                       { opacity: st.pressed ? 0.8 : 1 },
                       (st as { focused?: boolean }).focused ? focusRing(t) : null,
                     ]}
@@ -182,11 +159,6 @@ export default function AdminHome() {
                       <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{i.label}</Text>
                       <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{i.help}</Text>
                     </View>
-                    {calm ? (
-                      <View style={{ alignSelf: 'center' }}>
-                        <ChevronRight size={18} color={t.muted} strokeWidth={2.2} />
-                      </View>
-                    ) : null}
                   </Pressable>
                 ))}
               </View>
@@ -194,7 +166,6 @@ export default function AdminHome() {
           ))}
         </View>
       </Section>
-      )}
 
       {log?.length ? (
         <Section
@@ -221,6 +192,3 @@ export default function AdminHome() {
   );
 }
 
-const styles = StyleSheet.create({
-  calmRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 12, borderBottomWidth: 1 },
-});

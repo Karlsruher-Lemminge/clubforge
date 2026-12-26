@@ -9,12 +9,11 @@ import { CALENDAR_PREVIEWS_OFF, cap, dateLocale, dismissBanner, fmtDayLong, fmtT
 import { usePowerSync, useQuery, useStatus } from '@powersync/react';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useGroupTone } from '../group-tones';
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
-import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { type EventGroup, eventGroups, useDismissed } from '../data';
 import { useMe } from '../session';
@@ -22,8 +21,7 @@ import { NotVisibleEvent } from './calendar-groups';
 import { FAMILY, FS } from './fonts';
 import { Info } from './icons';
 import { Avatar, Button, GroupChips, Loading, NavyHeader, Screen, SwitchRow, Tag, Text } from './kit';
-import { currentRow } from './split';
-import { focusRing, RADIUS, statusFill, useTheme } from './theme';
+import { RADIUS, statusFill, useTheme } from './theme';
 
 export interface PreviewRow {
   id: string;
@@ -59,14 +57,12 @@ export function PreviewToggle({ shown, onChange }: { shown: boolean; onChange: (
   const { t: tr } = useI18n();
   const g = useTerms();
   const E = useAllTerms().event;
-  // „Minimalistisch“: nur die Zeile mit dem Schalter, die Erklärung steht auf der Vorschau selbst
-  const calm = useCalm();
   return (
     <View testID="calendar-previews" style={{ maxWidth: 720 }}>
       <SwitchRow
         testID="calendar-previews-toggle"
         label={tr('calendar.showOtherEvents', { events: E.other, groups: g.other })}
-        help={calm ? undefined : tr('calendar.previewHelp')}
+        help={tr('calendar.previewHelp')}
         value={shown}
         onChange={onChange}
       />
@@ -192,9 +188,7 @@ export function PreviewScreen({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderStyle: 'dashed', borderRadius: RADIUS, paddingVertical: 10, paddingHorizontal: 12, minHeight: 52 },
   // Mindestbreite statt fester Breite: die Uhrzeit bricht sonst je nach Schriftpaar und „Gut lesbar“ um
-  time: { minWidth: 68, flexShrink: 0 },
   hero: { padding: 16, borderRadius: RADIUS, borderWidth: 1, borderStyle: 'dashed', gap: 8 },
   locked: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, paddingVertical: 6, paddingHorizontal: 12, borderRadius: RADIUS, marginTop: 8 },
   group: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: RADIUS },

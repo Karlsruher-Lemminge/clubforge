@@ -27,7 +27,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import text
 
 from . import club_config
-from .config import settings
+from .config import CLUBFORGE_INK, settings
 from .errors import Problem
 from .manifest import club_names
 
@@ -38,7 +38,6 @@ router = APIRouter(prefix="/api/v1/webapp")
 BRAND_PREFIX = "/branding/"
 BRAND_DIR = "/branding"
 FALLBACK = Path(__file__).parent / "brand" / "icon.png"
-INK = "#1b1714"  # Tinte der clubforge-Marke (CLUBFORGE_COLORS in packages/core/src/theme.ts)
 RASTER = {"image/png", "image/jpeg", "image/webp", "image/x-icon"}
 BY_EXT = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "ico": "image/x-icon"}
 FORMATS = {"PNG", "JPEG", "WEBP", "ICO"}
@@ -71,7 +70,7 @@ def _brand(cfg: dict) -> dict:
 
 def theme_color(cfg: dict) -> str:
     """Dunkle Vereinsfarbe wie `theme.light.navy` im Instanz-Manifest (die App setzt sie auch als theme-color)."""
-    return _brand(cfg).get("dark") or settings.club.dark or INK
+    return _brand(cfg).get("dark") or settings.club.dark or CLUBFORGE_INK
 
 
 def candidates(cfg: dict) -> list[Source]:
@@ -138,7 +137,7 @@ def _rgb(color: str) -> tuple[int, int, int]:
     try:
         return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
     except (ValueError, IndexError):
-        return _rgb(INK)
+        return _rgb(CLUBFORGE_INK)
 
 
 def plate(im: Image.Image, dark: str) -> tuple[int, int, int]:
@@ -198,7 +197,7 @@ def _cached(src: Source, purpose: str, size: int, dark: str) -> bytes | None:
 def _fallback_png(size: int) -> bytes:
     """Letzter Ausweg ohne Bilddatei (z. B. außerhalb des Images): eine Fläche in Tinte."""
     buf = io.BytesIO()
-    Image.new("RGB", (size, size), _rgb(INK)).save(buf, "PNG")
+    Image.new("RGB", (size, size), _rgb(CLUBFORGE_INK)).save(buf, "PNG")
     return buf.getvalue()
 
 

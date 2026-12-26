@@ -6,18 +6,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
 import { dayColors, occurrenceColors, type UpcomingRow, useNowIso } from '../../data';
-import { useCalm, useDisplay } from '../../display';
 import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
-import { calmFill, occurrenceColor } from '../calm';
 import { dayParts } from '../dates';
 import { type PreviewRow, usePreviews } from '../event-preview';
-import { FAMILY, FS } from '../fonts';
+import { FS } from '../fonts';
 import { ScreenScroll, Text } from '../kit';
 import { useRemembered } from '../remember';
-import { accentText, RADIUS, useTheme } from '../theme';
+import { RADIUS, useTheme } from '../theme';
 import { calendarStart, StepNav, weekMonday } from '../week-nav';
-import { CalmDays } from './calm-list';
 import { DaySection } from './list';
 import { ArchiveNote, DAY, type OccurrenceFilter, pressed } from './parts';
 
@@ -53,8 +50,6 @@ export function MonthView({
   filter: ReactNode;
 }) {
   const t = useTheme();
-  const calm = useCalm();
-  const readable = useDisplay().prefs.readable;
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const terms = useAllTerms();
@@ -131,7 +126,7 @@ export function MonthView({
     let label = tr('calendar.home.dayA11y', { weekday: p.weekday, day: p.day, month: p.month });
     if (today) label = tr('calendar.home.dayA11yToday', { label });
     if (items.length) label = `${label}, ${tr('calendar.home.dayCount', { count: items.length, one: E.one, other: E.other })}`;
-    const fg = today ? (calm ? t.primary : t.bg) : inMonth ? t.text : t.faint;
+    const fg = today ? t.bg : inMonth ? t.text : t.faint;
     return (
       <Pressable
         key={key}
@@ -147,36 +142,27 @@ export function MonthView({
         style={(s) => [
           styles.monthDay,
           wide ? { minHeight: 96 } : styles.monthDayPhone,
-          // „Minimalistisch“: keine Kästen, nur eine Linie über dem Tag; der gewählte Tag leise hinterlegt
-          calm
-            ? [styles.monthDayCalm, wide && { alignItems: 'flex-start' }, { borderTopColor: t.divider, backgroundColor: active ? t.surface2 : 'transparent' }]
-            : { borderColor: active ? t.text : t.divider, backgroundColor: active ? t.surface2 : inMonth ? t.surface : 'transparent' },
+          { borderColor: active ? t.text : t.divider, backgroundColor: active ? t.surface2 : inMonth ? t.surface : 'transparent' },
           ...pressed(t)(s as never),
         ]}
       >
-        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && !calm && { backgroundColor: t.text }]}>
-          <Text style={{ fontSize: FS.sm, fontWeight: today && calm ? '900' : '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
+        <View style={[styles.monthNum, !wide && styles.monthNumPhone, today && { backgroundColor: t.text }]}>
+          <Text style={{ fontSize: FS.sm, fontWeight: '700', color: fg, fontVariant: ['tabular-nums'] }}>{p.day}</Text>
         </View>
         {wide ? (
           <View style={{ alignSelf: 'stretch' }}>
             {/* Die Titel sind kein eigenes Ziel (als 44 px hohe Knöpfe wäre der Monat höher als das Fenster): ein Klick in den
                 Tag öffnet die Woche, dort steht jeder Termin als Knopf */}
             {items.slice(0, 3).map((o) => {
-              const mark = calm ? calmFill(t, occurrenceColor(o, tone), readable).fill : (occurrenceColors(o, tone)[0] ?? t.muted);
+              const mark = occurrenceColors(o, tone)[0] ?? t.muted;
               return (
                 <Text key={o.id} numberOfLines={1} style={{ fontSize: FS.xs, lineHeight: 19, paddingHorizontal: 3, color: inMonth ? t.text : t.muted }}>
-                  <Text style={{ fontWeight: '700', color: mark }}>{calm ? '▎' : '■'} </Text>
+                  <Text style={{ fontWeight: '700', color: mark }}>■ </Text>
                   {`${fmtTime(o.start_at, fmtLocale)} ${o.title}`}
                 </Text>
               );
             })}
             {count > 3 ? <Text style={{ fontSize: FS.xs, color: t.muted, paddingHorizontal: 3 }}>{tr('calendar.moreCount', { count: count - Math.min(3, items.length) })}</Text> : null}
-          </View>
-        ) : calm ? (
-          <View style={styles.bars}>
-            {dayColors(items, tone, t.muted, 4).map((c) => (
-              <View key={c} style={[styles.bar, { backgroundColor: c }]} />
-            ))}
           </View>
         ) : (
           <View style={styles.dots}>
@@ -243,7 +229,7 @@ export function MonthView({
               onPress={() => onWeek(r[0])}
               style={(s) => [styles.kw, styles.kwCell, (s as { hovered?: boolean }).hovered && { backgroundColor: t.surface2 }, ...pressed(t)(s as never)]}
             >
-              <Text style={{ fontSize: FS.xs, color: calm ? t.faint : t.muted, fontVariant: ['tabular-nums'] }}>{isoWeek(r[0]).week}</Text>
+              <Text style={{ fontSize: FS.xs, color: t.muted, fontVariant: ['tabular-nums'] }}>{isoWeek(r[0]).week}</Text>
             </Pressable>
           ) : null}
           {r.map(cell)}
@@ -260,17 +246,13 @@ export function MonthView({
             onPress={() => setFolded(!fold)}
             style={(s) => [styles.grab, ...pressed(t)(s as never)]}
           >
-            <View style={[styles.grabBar, { backgroundColor: calm ? t.divider : t.border }]} />
+            <View style={[styles.grabBar, { backgroundColor: t.border }]} />
             <Text style={{ fontSize: FS.xs, fontWeight: '700', color: t.muted }}>{fold ? tr('calendar.month') : tr('calendar.week')}</Text>
           </Pressable>
           <View testID="month-day-list" style={{ maxWidth: 720, width: '100%' }}>
-            {calm ? (
-              <CalmDays days={Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => [k, byDay.get(k) ?? { items: [], previews: [] }])} />
-            ) : (
-              Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => (
-                <DaySection key={k} dayKey={k} entries={dayEntries(byDay.get(k)?.items ?? [], byDay.get(k)?.previews ?? [])} now={now} selected={k === sel} />
-              ))
-            )}
+            {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((k) => (
+              <DaySection key={k} dayKey={k} entries={dayEntries(byDay.get(k)?.items ?? [], byDay.get(k)?.previews ?? [])} now={now} selected={k === sel} />
+            ))}
           </View>
         </>
       )}
@@ -284,9 +266,6 @@ const styles = StyleSheet.create({
   // Abstand 3: bei 360 px Breite bleibt jeder Tag mindestens 44 px breit
   monthRow: { flexDirection: 'row', gap: 3 },
   monthDay: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: RADIUS, padding: 4, gap: 4, alignItems: 'center' },
-  monthDayCalm: { borderWidth: 0, borderTopWidth: 1, borderRadius: 0, paddingTop: 6 },
-  bars: { gap: 2, alignItems: 'center' },
-  bar: { width: 14, height: 3, borderRadius: 1.5 },
   monthNum: { minWidth: 26, height: 26, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center' },
   // Handy: 44 hoch statt fast quadratisch, damit unter fünf Wochen noch Termine stehen
   monthDayPhone: { minHeight: 44, paddingVertical: 3, gap: 3, justifyContent: 'center' },

@@ -597,12 +597,10 @@ test('„Alle offenen“ frisch geladen aus der Ansicht „Woche“: Liste ab he
   }
 });
 
-test('„Ohne Antwort“ über die Adresse, zweispaltig in der Ansicht „Minimalistisch“', async ({ browser }) => {
+test('„Ohne Antwort“ über die Adresse, zweispaltig am Rechner', async ({ browser }) => {
   const f = await makeEvent();
   const { ctx, page } = await openApp(browser, 'mia', { width: 1280, height: 800 });
   try {
-    // „Minimalistisch“ beginnt mit der Liste: Der Kalender steht dann von Anfang an neben der Route
-    await page.evaluate(() => localStorage.setItem('cf-display', JSON.stringify({ scheme: 'club', readable: false, view: 'calm' })));
     await page.goto('/kalender?filter=offen');
     await expect(page.getByTestId('calendar-split')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('filter-open')).toHaveAttribute('aria-selected', 'true');

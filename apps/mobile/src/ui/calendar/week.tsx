@@ -6,19 +6,15 @@ import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { useCalendarRange } from '../../archive';
 import { eventGroups, occurrenceColors, type UpcomingRow, useCanCreateEvent, useNowIso } from '../../data';
-import { useCalm } from '../../display';
 import { useGroupTone } from '../../group-tones';
 import { useI18n } from '../../i18n';
-import { CalmTile } from '../calm';
 import { dayParts, daysBetween } from '../dates';
 import { type PreviewRow, usePreviews } from '../event-preview';
 import { FAMILY, FS } from '../fonts';
 import { Plus } from '../icons';
 import { IconButton, Text } from '../kit';
-import { useWeekSide } from '../layout';
 import { CARD_RADIUS, RADIUS, useTheme } from '../theme';
 import { dayStartIso, Legend, MiniMonth, StepNav, useSlide, useWeekKeys, type WeekBounds, weekMonday, WeekPanel } from '../week-nav';
-import { CalmWeekItem } from './calm-list';
 import { ArchiveNote, MyStatus, type OccurrenceFilter, pressed } from './parts';
 
 /** Unterzeile der Woche: „KW 43, 2026, diese Woche“. */
@@ -33,7 +29,6 @@ export function useWeekSub(monday: string, offset: number): string {
  * Zwei Wochen untereinander über die ganze Breite: die gewählte und die danach. Der Zeitraum steht im Seitentitel, er klappt
  * Monatsblatt und Gruppenfarben auf (`WeekPanel`). ← → und T, Wischen mit zwei Fingern; geblättert wird wochenweise, die
  * Spalten gleiten in die Richtung. Karten tragen die Farbe der Gruppe und die eigene Antwort in Worten.
- * „Minimalistisch“ behält eine Woche mit dem Monatsblatt links und eigener Titelzeile.
  */
 export function WeekView({
   todayKey,
@@ -63,12 +58,11 @@ export function WeekView({
   onPanel: (open: boolean) => void;
 }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const now = useNowIso(60_000);
   const monday = weekMonday(todayKey, offset);
-  const blocks = useMemo(() => weekBlocks(monday, calm ? 1 : 2), [monday, calm]);
+  const blocks = useMemo(() => weekBlocks(monday, 2), [monday]);
   const from = useMemo(() => dayStartIso(monday), [monday]);
   const to = useMemo(() => dayStartIso(addDays(monday, blocks.length * 7)), [monday, blocks.length]);
   const week = useCalendarRange(from, to);
@@ -86,8 +80,6 @@ export function WeekView({
     for (const o of data) for (const g of eventGroups(o)) seen.set(g.id, g);
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [data]);
-  const side = useWeekSide() && calm;
-  const sub = useWeekSub(monday, offset);
   const pickWeek = (m: string) => {
     onPanel(false);
     go(daysBetween(weekMonday(todayKey, 0), m) / 7);
@@ -104,8 +96,7 @@ export function WeekView({
   );
   return (
     <View testID="week-view" style={styles.weekWrap}>
-      {side ? <View style={styles.weekSide}>{month}</View> : null}
-      {panel && !calm ? (
+      {panel ? (
         <WeekPanel onClose={() => onPanel(false)}>
           <View style={styles.weekSide}>{month}</View>
           <View style={{ width: 200, flexShrink: 1, gap: 14 }}>
@@ -115,24 +106,10 @@ export function WeekView({
         </WeekPanel>
       ) : null}
       <View ref={area} style={{ flex: 1, minWidth: 0, gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: calm ? 'flex-end' : 'center', flexWrap: 'wrap', gap: 12 }}>
-          {calm ? (
-            <View style={{ flex: 1, minWidth: 220 }}>
-              <Text testID="week-title" accessibilityRole="header" style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 36, color: t.text }}>
-                {weekRange(monday, fmtLocale)}
-              </Text>
-              <Text testID="week-sub" style={{ fontSize: FS.sm, color: t.muted }}>
-                {sub}
-              </Text>
-            </View>
-          ) : (
-            <>
-              {steps}
-              <View style={{ flex: 1 }} />
-            </>
-          )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          {steps}
+          <View style={{ flex: 1 }} />
           {filter}
-          {calm ? steps : null}
         </View>
         <ArchiveNote state={week.archive} />
         <Animated.View style={[{ gap: 12 }, slide.style]}>
@@ -143,7 +120,7 @@ export function WeekView({
                   {weekRange(days[0], fmtLocale)}
                 </Text>
               ) : null}
-              <View style={[styles.week, calm && { gap: 14 }]}>
+              <View style={styles.week}>
                 {days.map((key) => (
                   <DayColumn
                     key={key}
@@ -166,7 +143,6 @@ export function WeekView({
 
 function DayColumn({ day, todayKey, now, items, previews, focused }: { day: string; todayKey: string; now: string; items: UpcomingRow[]; previews: PreviewRow[]; focused: boolean }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const canCreate = useCanCreateEvent();
@@ -177,50 +153,26 @@ function DayColumn({ day, todayKey, now, items, previews, focused }: { day: stri
     <View
       testID={`week-col-${day}`}
       style={[
-        calm ? [styles.dayCalm, { borderTopColor: today ? t.text : t.divider }] : [styles.day, { backgroundColor: t.surface, borderColor: t.divider }],
+        [styles.day, { backgroundColor: t.surface, borderColor: t.divider }],
         // Heute mit kräftigem Rahmen; der Tag, über den man aus dem Monat kam, in Textfarbe
-        today && !calm && styles.dayMarked,
-        today && !calm && { borderColor: t.primary },
-        focused && (calm ? { backgroundColor: t.surface2 } : [styles.dayMarked, { borderColor: t.text }]),
+        today && styles.dayMarked,
+        today && { borderColor: t.primary },
+        focused && [styles.dayMarked, { borderColor: t.text }],
         past && { opacity: 0.62 },
       ]}
     >
       {/* Sehr schmale Spalten (große Schrift): „+“ rutscht unter den Tag statt über den Rand */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', minHeight: 44, marginRight: calm ? 0 : -8 }}>
-        {calm ? (
-          // Heute ohne Fläche: Ziffer und Wochentag in der Vereinsfarbe wie im Kopf der Liste
-          <View style={styles.weekHeadCalm}>
-            <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xxl, lineHeight: 34, color: today ? t.primary : t.text }}>{p.day}</Text>
-            <Text style={{ fontSize: FS.sm, fontWeight: today ? '700' : '500', color: today ? t.primary : t.muted }}>{p.weekdayShort}</Text>
-          </View>
-        ) : (
-          <View style={styles.weekHead}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', minHeight: 44, marginRight: -8 }}>
+        <View style={styles.weekHead}>
             <Text style={{ fontSize: FS.sm, fontWeight: today ? '700' : '400', color: today ? t.text : t.muted }}>{p.weekdayShort}</Text>
             <Text style={{ fontFamily: FAMILY.display, fontSize: FS.xl, lineHeight: 26, color: t.text }}>{p.day}</Text>
           </View>
-        )}
         <View style={{ flexGrow: 1 }} />
-        {/* „Minimalistisch“: angelegt wird über „Termin anlegen“, nicht an jedem Tag */}
-        {canCreate && !past && !calm ? (
+        {canCreate && !past ? (
           <IconButton testID={`week-new-${day}`} icon={Plus} size={18} label={tr('calendar.createOnDate', { date: fmtDateValue(day, fmtLocale) })} onPress={() => router.push(`/termin/neu?date=${day}` as never)} />
         ) : null}
       </View>
-      {calm ? items.map((o) => <CalmWeekItem key={o.id} o={o} />) : null}
-      {calm
-        ? previews.map((o) => (
-            <CalmTile
-              key={o.id}
-              testID={`week-preview-${o.id}`}
-              kind="preview"
-              color={null}
-              accessibilityLabel={tr('calendar.previewTitle', { title: o.title })}
-              time={fmtTime(o.start_at, fmtLocale)}
-              title={o.title}
-              struck={!!o.cancelled_at}
-              onPress={() => router.push(`/vorschau/${o.id}`)}
-            />
-          ))
-        : dayEntries(items, previews).map((e) => (e.kind === 'occurrence' ? <Tile key={e.row.id} o={e.row} now={now} /> : <PreviewTile key={e.row.id} p={e.row} />))}
+      {dayEntries(items, previews).map((e) => (e.kind === 'occurrence' ? <Tile key={e.row.id} o={e.row} now={now} /> : <PreviewTile key={e.row.id} p={e.row} />))}
     </View>
   );
 }
@@ -279,8 +231,6 @@ const styles = StyleSheet.create({
   // Der dickere Rahmen nimmt sich den Platz vom Abstand, sonst wären die Kacheln des Tages schmaler
   dayMarked: { borderWidth: 2, padding: 7 },
   weekHead: { flexDirection: 'row', alignItems: 'baseline', gap: 5, paddingLeft: 2 },
-  dayCalm: { flex: 1, minHeight: 320, borderTopWidth: 2, paddingTop: 8, gap: 6 },
-  weekHeadCalm: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minHeight: 36 },
   weekItem: { minHeight: 44, borderRadius: RADIUS, borderLeftWidth: 5, padding: 8, gap: 3 },
   weekPreview: { borderLeftWidth: 1, borderWidth: 1, borderStyle: 'dashed' },
 });

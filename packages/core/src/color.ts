@@ -126,16 +126,3 @@ export function deriveDarkSurfaces(background: string): DarkSurfaces {
   const faint = ensureContrast(fromHsl([hs, Math.min(0.24, s * 0.256), 0.594]), [bg, surface], 4.5);
   return { bg, surface, surface2, border, divider, chip, text, muted, faint };
 }
-
-/** Schrift auf kräftigen Flächen (Ansicht „Ruhig“, SPEC-darstellung F-DAR-04). */
-export const ON_STRONG = '#ffffff';
-
-/**
- * Fläche einer Termin-Zeile in der Ansicht „Ruhig“: die Farbe der Gruppe bzw. des Termins, so weit abgedunkelt, dass
- * weiße Schrift AA erreicht (`min`, bei „Gut lesbar“ 7). Gruppenfarben wählt die Verwaltung frei (auch Hellblau oder
- * Gelb); ohne gültige Farbe gilt `fallback` (die Primärfarbe des Vereins).
- */
-export function strongFill(color: string | null | undefined, fallback: string, min = 4.5): string {
-  const base = color && /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
-  return ensureContrast(base, ON_STRONG, min, -1);
-}

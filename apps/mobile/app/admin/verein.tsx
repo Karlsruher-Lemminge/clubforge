@@ -5,6 +5,7 @@
  * des Produkts, deshalb wird der Standard nicht gesetzt, sondern entfernt.
  */
 import {
+  brandColors,
   type Brand,
   type BrandFont,
   buildTheme,
@@ -53,15 +54,6 @@ const FONT_IDS = Object.keys(FONT_SETS) as FontSetId[];
 const WHITE = '#ffffff';
 
 type Tr = ReturnType<typeof useI18n>['t'];
-
-/** Farben der Marke wie in `club-config.tsx` auf die Theme-Farben gelegt, hier aus dem Entwurf der Seite. */
-function draftColors(base: { light: ThemeColors; dark: ThemeColors }, b: Brand): { light: ThemeColors; dark: ThemeColors } {
-  const set = (o: Record<string, string | undefined>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v && isColor(v)));
-  return {
-    light: { ...base.light, ...set({ primary: b.primary, navy: b.dark, accent: b.accent, signal: b.signal }) },
-    dark: { ...base.dark, ...set({ primary: b.primary_dark ?? b.accent, navy: b.header_dark, accent: b.accent, signal: b.signal_dark, background: b.dark }) },
-  };
-}
 
 function ratioText(r: number, tr: Tr, locale: string): string {
   const n = locale === 'en' ? r.toFixed(1) : r.toFixed(1).replace('.', ',');
@@ -123,7 +115,7 @@ export default function AdminClub() {
     signal: contrast(shownColor('signal'), WHITE),
   };
   const [dark, light] = useMemo(() => {
-    const c = draftColors(branding.colors, brand);
+    const c = brandColors(branding.colors, brand);
     return [buildTheme(c, true), buildTheme(c, false)];
   }, [branding.colors, brand]);
 

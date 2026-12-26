@@ -12,11 +12,10 @@ import { Pressable, View } from 'react-native';
 import { useAllTerms, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type ChatRow, useChats } from '../../src/data';
-import { useCalm } from '../../src/display';
 import { useGroupTone } from '../../src/group-tones';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
-import { conversationTitle, DateSquare } from '../../src/ui/chat';
+import { conversationTitle } from '../../src/ui/chat';
 import { FS } from '../../src/ui/fonts';
 import { CalendarDays, Car, Hash, Newspaper, Plus, Users } from '../../src/ui/icons';
 import { Avatar, Badge, EmptyState, IconButton, Screen, ScreenHeader, Segmented, Text } from '../../src/ui/kit';
@@ -186,8 +185,6 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
   const g = useTerms();
   const terms = useAllTerms();
   const me = useMe();
-  // „Minimalistisch“ (F-DAR-04 AK8): behält Datumsfeld und die graue Zeile mit der Art der Unterhaltung, Zähler dunkel
-  const calm = useCalm();
   const dl = dateLocale(locale);
   const unread = c.unread > 0;
   const dated = (c.kind === 'event' || c.kind === 'ride') && !!c.event_start;
@@ -220,11 +217,9 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
         ? tr('content.blockedMessage')
         : author === null ? lastText : `${author}: ${lastText}`;
   const mention = c.mentioned > 0 && !c.mention_blocked;
-  const size = calm ? 48 : 44;
+  const size = 44;
   const leading =
-    dated && calm ? (
-      <DateSquare iso={c.event_start!} size={size} />
-    ) : c.kind === 'event' ? (
+    c.kind === 'event' ? (
       <Avatar icon={CalendarDays} size={size} />
     ) : c.kind === 'ride' ? (
       <Avatar icon={Car} size={size} />
@@ -249,7 +244,7 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
       accessibilityState={on ? { selected: true } : undefined}
       {...(on ? ({ 'aria-current': 'true' } as object) : null)}
       style={({ pressed, ...st }) => [
-        { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: calm ? 12 : 10, borderBottomWidth: 1, borderBottomColor: t.divider, minHeight: 64 },
+        { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.divider, minHeight: 64 },
         // Gewählt (zweispaltig): Fläche bis an den Rand der Liste
         on && { backgroundColor: t.surface2, marginHorizontal: -16, paddingHorizontal: 16 },
         (st as { focused?: boolean }).focused && focusRing(t),
@@ -265,20 +260,15 @@ function ChatLine({ c, on }: { c: ChatRow; on: boolean }) {
             <Text testID="chat-title" numberOfLines={1} style={{ color: t.text, fontSize: FS.lg - 1, fontWeight: unread ? '900' : '700', flexShrink: 1 }}>
               {title}
             </Text>
-            {dated && !calm ? <Text style={{ color: t.muted, fontSize: FS.sm, flexShrink: 0 }}>{day}</Text> : null}
+            {dated ? <Text style={{ color: t.muted, fontSize: FS.sm, flexShrink: 0 }}>{day}</Text> : null}
           </View>
-          <Text style={{ color: unread && calm ? t.text : t.muted, fontSize: FS.xs + 1, fontWeight: unread && calm ? '900' : '400', fontVariant: ['tabular-nums'] }}>{when(c.last_at ?? c.last_message_at, locale)}</Text>
+          <Text style={{ color: t.muted, fontSize: FS.xs + 1, fontWeight: '400', fontVariant: ['tabular-nums'] }}>{when(c.last_at ?? c.last_message_at, locale)}</Text>
         </View>
-        {calm ? (
-          <Text numberOfLines={1} style={{ color: t.muted, fontSize: FS.xs + 1 }}>
-            {dated && day ? tr('chat.meta.withDay', { label: kind, day }) : kind}
-          </Text>
-        ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text numberOfLines={1} testID="chat-preview" style={{ color: unread ? t.text : t.muted, fontSize: FS.md - 1, flex: 1 }}>
             {mention ? (
               <>
-                <Text testID="chat-mention" style={{ fontWeight: '700', color: calm ? t.text : accentText(t) }}>
+                <Text testID="chat-mention" style={{ fontWeight: '700', color: accentText(t) }}>
                   {tr('chat.preview.mention', { name: c.mention_author ?? tr('calendar.formerMember') })}
                 </Text>{' '}
                 {plain(c.mention_body ?? '')}

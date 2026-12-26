@@ -10,7 +10,6 @@ import { View } from 'react-native';
 
 import { useClubConfig, useModules } from '../../src/club-config';
 import { useClubs } from '../../src/clubs/context';
-import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { AdminPage, Hint, useAdminAction } from '../../src/ui/admin';
 import { FS } from '../../src/ui/fonts';
@@ -19,8 +18,6 @@ import { CARD_RADIUS, useTheme } from '../../src/ui/theme';
 
 export default function AdminModules() {
   const t = useTheme();
-  // „Minimalistisch“: flache Zeilen statt Karten, „An“/„Aus“ zeigt der Schalter selbst
-  const calm = useCalm();
   const { t: tr } = useI18n();
   const cfg = useClubConfig();
   const on = useModules();
@@ -35,7 +32,7 @@ export default function AdminModules() {
   return (
     <AdminPage testID="admin-modules" title={tr('admin.home.modules')} subtitle={tr('admin.modules.subtitle')} action={a}>
       <Hint testID="modules-keep-data">{tr('admin.modules.keep')}</Hint>
-      <View style={calm ? { borderTopWidth: 1, borderTopColor: t.divider } : { gap: 10 }}>
+      <View style={{ gap: 10 }}>
         {MODULES.map((m) => {
           const label = tr(`admin.modules.item.${m.key}.label`);
           const help = tr(`admin.modules.item.${m.key}.help`);
@@ -43,17 +40,15 @@ export default function AdminModules() {
           const value = !off && on[m.key];
           const waits = !off && m.key === 'videos' && !on.attachments; // ohne Anhänge wirkt der Schalter nicht
           return (
-            <View key={m.key} testID={`module-row-${m.key}`} style={[{ paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, gap: 10, opacity: off ? 0.85 : 1 }, calm && { backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: t.divider }]}>
+            <View key={m.key} testID={`module-row-${m.key}`} style={[{ paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, backgroundColor: t.surface, gap: 10, opacity: off ? 0.85 : 1 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={{ fontSize: FS.md + 1, fontWeight: '700', color: t.text }}>{label}</Text>
                   <Text style={{ fontSize: FS.sm, color: t.muted }}>{help}</Text>
                 </View>
-                {calm && !off ? null : (
-                  <Text style={{ fontSize: FS.sm, fontWeight: '700', color: value ? t.text : t.muted }}>
+                <Text style={{ fontSize: FS.sm, fontWeight: '700', color: value ? t.text : t.muted }}>
                     {off ? tr('admin.modules.stateUnavailable') : value ? tr('admin.modules.stateOn') : tr('admin.modules.stateOff')}
                   </Text>
-                )}
                 <Switch testID={`module-${m.key}`} label={label} value={value} disabled={off || waits} onChange={(v) => (off || waits || a.busy ? undefined : toggle(m.key, v))} />
               </View>
               {off ? (

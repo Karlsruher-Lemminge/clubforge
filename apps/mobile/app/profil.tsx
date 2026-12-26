@@ -15,7 +15,7 @@ import { useBranding, useTerms } from '../src/clubs/branding';
 import { useClubs } from '../src/clubs/context';
 import { SAME_ORIGIN } from '../src/config';
 import { useProfile } from '../src/data';
-import { lookOf, useCalm, useDisplay } from '../src/display';
+import { lookOf, useDisplay } from '../src/display';
 import { useI18n } from '../src/i18n';
 import { useMyPlugins } from '../src/plugins/data';
 import { pushSupport } from '../src/push';
@@ -65,7 +65,6 @@ interface MemberRow {
 function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<typeof useProfile> }) {
   const tone = useGroupTone();
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -91,17 +90,17 @@ function MeCard({ member, profile }: { member?: MemberRow; profile: ReturnType<t
       {mine.length ? (
         <View testID="profile-my-rudel" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {mine.map((r) => (
-            <View key={r.id} style={{ minHeight: 30, paddingHorizontal: calm ? 0 : 10, marginRight: calm ? 8 : 0, borderRadius: RADIUS, backgroundColor: calm ? 'transparent' : t.chip, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View key={r.id} style={{ minHeight: 30, paddingHorizontal: 10, borderRadius: RADIUS, backgroundColor: t.chip, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: tone(r.id, r.color) ?? t.muted }} />
-              <Text numberOfLines={1} style={{ fontSize: FS.sm, color: calm ? t.text : t.onChip }}>
+              <Text numberOfLines={1} style={{ fontSize: FS.sm, color: t.onChip }}>
                 {r.name}
               </Text>
             </View>
           ))}
         </View>
       ) : null}
-      <Button testID="profile-edit-open" icon={Pencil} label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} style={{ minHeight: 48, ...(calm ? { alignSelf: 'flex-start' } : null) }} />
-      {calm ? null : <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.editOpenHint')}</Text>}
+      <Button testID="profile-edit-open" icon={Pencil} label={tr('profile.editOpen')} onPress={() => router.push('/profil/bearbeiten')} style={{ minHeight: 48 }} />
+      <Text style={{ fontSize: FS.sm, color: t.muted, lineHeight: 19 }}>{tr('profile.editOpenHint')}</Text>
     </Panel>
   );
 }

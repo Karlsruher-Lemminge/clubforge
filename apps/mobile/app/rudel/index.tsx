@@ -13,7 +13,6 @@ import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { type RudelRow, useDiscoverRudel, useIsClubAdmin, useMyRudel } from '../../src/data';
-import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FAMILY, FS } from '../../src/ui/fonts';
@@ -129,7 +128,6 @@ export default function RudelIndex() {
 export function RudelList() {
   const tone = useGroupTone();
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const selected = useSelectedId('/rudel', ['neu']);
@@ -214,8 +212,7 @@ export function RudelList() {
       </View> : null}
 
       {tab === 'discover' ? <View testID="discover-list" style={{ gap: 12 }}>
-        {/* „Minimalistisch“: die Knöpfe „Beitreten“/„Anfragen“ sagen es schon */}
-        {calm ? null : <DiscoverHint />}
+        <DiscoverHint />
         {!discover.isLoading && discover.data.length === 0 ? <EmptyState>{tr('rudel.emptyDiscover', { other: g.other })}</EmptyState> : null}
         <Groups
           rows={discover.data}

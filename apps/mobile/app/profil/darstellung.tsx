@@ -1,9 +1,9 @@
 /**
- * Profil › Darstellung (SPEC-darstellung § 3, F-DAR-03/04): „Standard“, „Gut lesbar“ oder „Minimalistisch“ und, wenn die Marke es
+ * Profil › Darstellung (SPEC-darstellung § 3, F-DAR-03/04): „Standard“ oder „Gut lesbar“ und, wenn die Marke es
  * nicht festlegt, hell oder dunkel. Gilt nur auf diesem Gerät (`useDisplay`), der Server erfährt nichts. Die Vorschau oben ist
  * ein gewöhnlicher Ausschnitt der App: Sie nutzt dieselben Farben und Schriften und ändert sich deshalb sofort mit.
- * Die früheren Varianten (Voreinstellungen, Kopf, Dichte, Textgröße einzeln, Startansicht) gibt es bewusst nicht; die
- * Ansicht „Minimalistisch“ ist die eine Alternative zum Aufbau „Startblock“.
+ * Die früheren Varianten (Voreinstellungen, Kopf, Dichte, Textgröße einzeln, Startansicht) und die Ansicht
+ * „Minimalistisch“ (bis 0.8.9) gibt es bewusst nicht.
  */
 import { fontNames } from '@clubforge/core';
 import * as L from 'lucide-react-native';
@@ -22,7 +22,7 @@ import { RADIUS, useTheme } from '../../src/ui/theme';
 
 const Lock = L.Lock as unknown as IconType;
 
-/** Beispiel-Termin wie im Kalender; bei „Gut lesbar“ mit den deutlichen Zusage-Knöpfen, bei „Minimalistisch“ als farbige Zeile. */
+/** Beispiel-Termin wie im Kalender; bei „Gut lesbar“ mit den deutlichen Zusage-Knöpfen. */
 function Preview() {
   const t = useTheme();
   const { t: tr } = useI18n();

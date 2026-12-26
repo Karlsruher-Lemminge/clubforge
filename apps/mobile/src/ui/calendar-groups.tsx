@@ -14,7 +14,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAllTerms } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useDiscoverRudel, useMyRudel } from '../data';
-import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
@@ -68,7 +67,6 @@ export function CalendarGroupsHint({ state, upcoming, previews = 0 }: { state: G
   const E = useAllTerms().event;
   const db = usePowerSync();
   const me = useMe();
-  const calm = useCalm();
   const [open, setOpen] = useState(false);
   const kind = state.loading ? 'none' : calendarGroupsHint({ ...state, upcoming });
   if (kind === 'none') return null;
@@ -85,22 +83,6 @@ export function CalendarGroupsHint({ state, upcoming, previews = 0 }: { state: G
     else text = base;
   }
   const discover = state.myGroups === 0 ? tr('calendar.discover', { groups: g.other }) : tr('calendar.discoverMore', { groups: g.other });
-  // „Minimalistisch“ (F-DAR-04 AK9): leise Textzeile unter den Tagen statt Kasten über dem Kalender
-  if (calm)
-    return (
-      <>
-        <View testID="calendar-groups-hint" accessibilityRole="summary" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4, maxWidth: 720 }}>
-          <Text testID="calendar-groups-text" style={{ flex: 1, color: t.muted, fontSize: FS.sm, lineHeight: 20, paddingVertical: 12 }}>
-            {text}{' '}
-            <Text testID="calendar-groups-discover" accessibilityRole="link" onPress={() => setOpen(true)} style={{ color: t.text, fontWeight: '700', textDecorationLine: 'underline' }}>
-              {discover}
-            </Text>
-          </Text>
-          {kind === 'hint' ? <IconButton testID="calendar-groups-dismiss" icon={X} size={16} label={tr('calendar.hideHint')} onPress={dismiss} /> : null}
-        </View>
-        {open ? <JoinGroupsSheet onClose={() => setOpen(false)} /> : null}
-      </>
-    );
   return (
     <>
       <View

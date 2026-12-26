@@ -12,7 +12,6 @@ import { ProfileView } from './[id]';
 import { useAllTerms } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useDepartments, useDirectory, useDirectoryRudel, useProfileRoles } from '../../src/data';
-import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { FS } from '../../src/ui/fonts';
 import { Check, ChevronDown, Search } from '../../src/ui/icons';
@@ -57,10 +56,9 @@ function SearchField({ value, onChange, label, placeholder }: { value: string; o
 function FilterPicker({ id, label, options, value, emptyLabel, open, onToggle }: { id: string; label: string; options: Option[]; value: string; emptyLabel: string; open: boolean; onToggle: () => void }) {
   const t = useTheme();
   const current = options.find((o) => o.id === value);
-  const calm = useCalm();
   const on = !!value;
-  const look = choiceLook(t, on, calm);
-  const fg = calm && !on ? t.text : look.ink;
+  const look = choiceLook(t, on);
+  const fg = look.ink;
   return (
     <Pressable
       testID={`dir-filter-${id}`}

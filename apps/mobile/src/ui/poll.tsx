@@ -30,7 +30,6 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { useCalm } from '../display';
 import { ApiError } from '../auth/types';
 import { useAllTerms } from '../club-config';
 import { type OpenPollRow, type PollOptionRow, type PollRow, type PollVoteRow, useOpenPolls, usePoll, usePollOptions, usePollVotes } from '../data';
@@ -57,7 +56,6 @@ function countVotes(votes: PollVoteRow[]): PollCounts {
 /** `readOnly`: Abstimmen nicht (mehr) möglich, z. B. nach dem Aussteigen aus der Fahrt (der Server entscheidet). */
 export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnly?: boolean }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const db = usePowerSync();
@@ -206,7 +204,7 @@ export function PollCard({ pollId, readOnly = false }: { pollId: string; readOnl
         </Muted>
         {/* „Wieder öffnen“ erst, wenn der Server beendet hat (closed_at) */}
         {creator && phase !== 'closing' && !(secret && closed) ? (
-          <Button testID={phase === 'closed' ? 'poll-reopen' : 'poll-close'} kind={calm ? 'ghost' : 'secondary'} label={phase === 'closed' ? tr('polls.reopen') : tr('polls.close')} disabled={busy} onPress={() => void toggleClosed()} />
+          <Button testID={phase === 'closed' ? 'poll-reopen' : 'poll-close'} kind="secondary" label={phase === 'closed' ? tr('polls.reopen') : tr('polls.close')} disabled={busy} onPress={() => void toggleClosed()} />
         ) : null}
       </Row>
       {error ? <Muted testID="poll-error" style={{ color: t.danger }}>{error}</Muted> : null}
@@ -239,8 +237,6 @@ function ChoiceOption({
   who: PollVoteRow[];
   onPick: (id: string) => void;
 }) {
-  // „Minimalistisch“: Optionen als Zeilen ohne Rahmen, gewählt leise hinterlegt
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const pct = shown && voters > 0 ? Math.round((100 * count) / voters) : 0;
   const votesLabel = shown ? tr('polls.optionVotes', { label: optionLabel(o, locale), count }) : optionLabel(o, locale);
@@ -255,7 +251,6 @@ function ChoiceOption({
       style={({ pressed, ...st }) => [
         styles.option,
         { borderColor: selected ? ring(t) : t.border, backgroundColor: selected ? t.surface2 : 'transparent' },
-        calm && { borderColor: 'transparent' },
         (st as { focused?: boolean }).focused && focusRing(t),
         pressed && { opacity: 0.8 },
       ]}
@@ -318,7 +313,6 @@ function SchedulingOption({
   creator: boolean;
 }) {
   const c = counts[o.id] ?? { yes: 0, maybe: 0, no: 0 };
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const E = useAllTerms().event;
   const createEvent = () => {
@@ -352,8 +346,8 @@ function SchedulingOption({
         <Text style={{ flex: 1, color: t.text, fontSize: FS.md - 1, fontWeight: '700' }}>{optionLabel(o, locale)}</Text>
         {best ? <Tag testID="poll-best" label={tr('polls.best')} tone="chip" /> : null}
       </Row>
-      {/* Gleiche Form wie die Antwort am Termin (`AnswerBar`); „Minimalistisch“ behält die gerahmten Knöpfe */}
-      <Row style={calm ? { gap: 6 } : { gap: 2, padding: 4, borderRadius: RAIL_RADIUS, backgroundColor: t.rail }}>
+      {/* Gleiche Form wie die Antwort am Termin (`AnswerBar`) */}
+      <Row style={{ gap: 2, padding: 4, borderRadius: RAIL_RADIUS, backgroundColor: t.rail }}>
         {ANSWERS.map((a) => {
           const on = mine === a;
           const color = statusColor(t, ANSWER_STATUS[a]);
@@ -367,7 +361,7 @@ function SchedulingOption({
               onPress={() => onAnswer(o.id, a)}
               style={({ pressed, ...st }) => [
                 styles.answer,
-                calm ? { borderColor: t.border } : { borderColor: 'transparent', borderRadius: RAIL_RADIUS - 3, backgroundColor: t.thumb },
+                { borderColor: 'transparent', borderRadius: RAIL_RADIUS - 3, backgroundColor: t.thumb },
                 on && { borderColor: color, backgroundColor: color },
                 (st as { focused?: boolean }).focused && focusRing(t),
                 pressed && { opacity: 0.8 },
@@ -529,7 +523,6 @@ export function OpenPolls({ line }: { line?: boolean }) {
       ))}
     </Group>
   );
-  // „Minimalistisch“: eine aufklappbare Zeile unter den Tagen statt eines Abschnitts über dem Kalender
   if (line)
     return (
       <View testID="open-polls" style={{ maxWidth: 720, gap: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.divider, paddingBottom: open ? 12 : 0 }}>

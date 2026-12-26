@@ -10,8 +10,8 @@ export type SplitSection = (typeof SPLIT_SECTIONS)[number];
 
 export type CalendarMode = 'list' | 'week' | 'month';
 
-/** Ansicht, solange die Person in dieser Sitzung keine gewählt hat (F-EVT-01 AK2, F-DAR-04). */
-export const defaultCalendarMode = (width: number, calm: boolean): CalendarMode => (width >= TABLET_MIN && !calm ? 'week' : 'list');
+/** Ansicht, solange die Person in dieser Sitzung keine gewählt hat (F-EVT-01 AK2). */
+export const defaultCalendarMode = (width: number): CalendarMode => (width >= TABLET_MIN ? 'week' : 'list');
 
 /** Geöffneter Termin bzw. geöffnete Vorschau (beide stehen in der Kalenderliste); Anlegen und Bearbeiten sind ganze Seiten. */
 export function calendarDetailId(path: string): string | null {

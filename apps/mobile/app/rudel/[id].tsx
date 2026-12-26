@@ -25,8 +25,6 @@ import {
   setRudelPreview,
   setRudelRole,
   updateRudel,
-  ON_STRONG,
-  strongFill,
 } from '@clubforge/core';
 import { usePowerSync } from '@powersync/react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -49,7 +47,6 @@ import {
   useRudelSubscribeNewTopics,
   useTopics,
 } from '../../src/data';
-import { useCalm, useDisplay } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { Chat } from '../../src/ui/chat';
@@ -90,7 +87,6 @@ export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
   const isClubAdmin = useIsClubAdmin();
   const [tab, setTab] = useState<Tab | null>(null);
   const back = resting !== undefined ? undefined : () => (router.canGoBack() ? router.back() : router.replace('/rudel'));
-  const calm = useCalm();
 
   if (isLoading || !rudel)
     return (
@@ -117,9 +113,8 @@ export function RudelView({ id, resting }: { id: string; resting?: boolean }) {
 
   return (
     <View testID="rudel-page" style={{ flex: 1, backgroundColor: t.bg }}>
-      {/* Leiste mit Zurück sowie (Handy) Sync, Suche und Glocke vom Rahmen; darunter der Kopf in der Gruppenfarbe
-          („Minimalistisch“: beides eine Fläche in der kräftigen Gruppenfarbe) */}
-      <NavyHeader onBack={back} tint={calm ? (isHex(rudel.color) ? tone(rudel.id, rudel.color) : null) : undefined} />
+      {/* Leiste mit Zurück sowie (Handy) Sync, Suche und Glocke vom Rahmen; darunter der Kopf in der Gruppenfarbe */}
+      <NavyHeader onBack={back} />
       <GroupBand rudel={{ ...rudel, color: tone(rudel.id, rudel.color) }} archived={archived} member={member} />
       <TabBar value={active} onChange={setTab} options={tabs} />
 
@@ -143,11 +138,8 @@ function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boo
   const M = useAllTerms().member;
   const db = usePowerSync();
   const me = useMe();
-  // Ansicht „Minimalistisch“: kräftige Gruppenfarbe mit weißer Schrift wie der Kopf darüber
-  const calm = useCalm();
-  const readable = useDisplay().prefs.readable;
-  const bg = calm ? strongFill(isHex(rudel.color) ? rudel.color : null, t.primary, readable ? 7 : 4.5) : isHex(rudel.color) ? rudel.color : t.surface2;
-  const fg = calm ? ON_STRONG : isHex(rudel.color) ? readableOn(rudel.color, t) : t.text;
+  const bg = isHex(rudel.color) ? rudel.color : t.surface2;
+  const fg = isHex(rudel.color) ? readableOn(rudel.color, t) : t.text;
   const joinLabel = rudel.visibility === 'open' ? tr('rudel.join') : tr('rudel.requestJoin');
   return (
     <View style={{ backgroundColor: bg }}>
@@ -187,9 +179,7 @@ function GroupBand({ rudel, archived, member }: { rudel: RudelRow; archived: boo
 /** Reiter mit Unterstrich in der Akzentfarbe (Entwurf: „Kanal · Termine · Mitglieder · Infos“). */
 function TabBar({ value, onChange, options }: { value: Tab; onChange: (k: Tab) => void; options: { key: Tab; label: string; testID: string }[] }) {
   const t = useTheme();
-  // „Minimalistisch“: gewählter Reiter dunkel mit Unterstrich in Textfarbe wie die übrigen Reiter
-  const calm = useCalm();
-  const accent = calm ? t.text : accentText(t);
+  const accent = accentText(t);
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: t.divider, backgroundColor: t.bg }}>
       <View accessibilityRole="tablist" style={{ width: '100%', maxWidth: 960, alignSelf: 'center', flexDirection: 'row', paddingHorizontal: 8 }}>
@@ -208,7 +198,7 @@ function TabBar({ value, onChange, options }: { value: Tab; onChange: (k: Tab) =
                 s.pressed && { opacity: 0.8 },
               ]}
             >
-              <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: on && calm ? '900' : '700', color: on ? accent : t.muted }}>
+              <Text numberOfLines={1} style={{ fontSize: FS.md, fontWeight: '700', color: on ? accent : t.muted }}>
                 {o.label}
               </Text>
             </Pressable>

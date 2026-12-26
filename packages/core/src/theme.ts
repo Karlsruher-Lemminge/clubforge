@@ -3,6 +3,7 @@
  * Kontrastregeln in Tests geprüft werden können.
  */
 import { deriveDarkSurfaces, ensureContrast, mixHex, readableOn } from './color';
+import type { Brand } from './club-config';
 import type { ThemeColors } from './clubs';
 
 export interface Theme {
@@ -143,6 +144,8 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
   const { bg } = d;
   const grounds = [bg, d.surface, d.surface2];
   const primary = ensureContrast(c.primary, grounds, 4.5);
+  // Oft die Signalfarbe des Hellen (`brandColors`): im Dunkeln so weit aufgehellt, dass sie auch als Text trägt
+  const signal = ensureContrast(c.signal, grounds, 4.5);
   const navy = c.navy;
   const onNavy = readableOn(navy);
   return withControls({
@@ -163,8 +166,8 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
     navy,
     onNavy,
     mutedOnNavy: onNavy === '#ffffff' ? ensureContrast('#c9dceb', navy, 4.5) : ensureContrast('#3d4b59', navy, 4.5, -1),
-    signal: c.signal,
-    onSignal: readableOn(c.signal, '#ffffff', '#0b0f14'),
+    signal,
+    onSignal: readableOn(signal, '#ffffff', '#0b0f14'),
     going: '#48bb78',
     maybe: '#ecc94b',
     declined: '#8ca0b3',
@@ -174,6 +177,25 @@ export function buildTheme(colors: { light: ThemeColors; dark: ThemeColors }, is
     danger: ensureContrast('#fc8181', grounds, 4.5),
     shadow: {},
   });
+}
+
+/** Leisten im Dunkeln, wenn der Verein nur „Dunkle Flächen“ festlegt: dieselbe Farbe, etwas tiefer (Server: `manifest.header_dark`). */
+export const headerDark = (dark: string) => mixHex(dark, '#000000', 0.35);
+
+/**
+ * Farben der Marke auf die Theme-Farben gelegt. Was der Verein im Dunkeln nicht eigens festlegt (die Verwaltung fragt es
+ * nicht ab), folgt seinen übrigen Farben, nicht der clubforge-Marke. Ungültige Werte zählen als nicht gesetzt.
+ */
+export function brandColors(base: { light: ThemeColors; dark: ThemeColors }, b: Brand): { light: ThemeColors; dark: ThemeColors } {
+  const ok = (v: string | undefined) => (v && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
+  const dark = ok(b.dark);
+  const accent = ok(b.accent);
+  const signal = ok(b.signal);
+  const set = (c: ThemeColors, o: Partial<ThemeColors>): ThemeColors => ({ ...c, ...Object.fromEntries(Object.entries(o).filter(([, v]) => v)) });
+  return {
+    light: set(base.light, { primary: ok(b.primary), navy: dark, accent, signal }),
+    dark: set(base.dark, { primary: ok(b.primary_dark) ?? accent, navy: ok(b.header_dark) ?? (dark && headerDark(dark)), accent, signal: ok(b.signal_dark) ?? signal, background: dark }),
+  };
 }
 
 /**

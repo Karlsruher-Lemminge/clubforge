@@ -12,7 +12,7 @@
  * Jede Art hat ihre eigene Form (Umbau 0.8.3): Aktion (`Button`) gefüllt oder getönt in der Vereinsfarbe, Auswahl
  * (`Segmented`) als gemeinsame Schiene, Antwort (`AnswerBar`) in Statusfarben, Ein/Aus (`Switch`), Mehrfachauswahl (`Chip`)
  * als runde Marke mit Haken. Die Vereinsfarbe heißt „hier tippen“ oder „hier fehlt etwas“; Uhrzeiten, Etiketten und
- * Überschriften stehen in Textfarbe. „Minimalistisch“ behält überall ihr eigenes Aussehen (`calm`).
+ * Überschriften stehen in Textfarbe.
  * Farben, Schrift und hell/dunkel kommen aus der Marke des Vereins, nie aus diesem Code.
  */
 import { avatarColor, type CommitmentStatus, contrast, DESKTOP_MIN, ensureContrast, mixHex, statusLabel, textScaleFromRootPx } from '@clubforge/core';
@@ -44,12 +44,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFileUrl, useMemberPhoto } from '../attachment-context';
 import { useBranding } from '../clubs/branding';
-import { READABLE_SCALE, useCalm, useDisplay } from '../display';
+import { READABLE_SCALE, useDisplay } from '../display';
 import { useGroupTone } from '../group-tones';
 import { useI18n } from '../i18n';
 import { FAMILY, FS, resolveFont, useFaces } from './fonts';
 import { Check, ChevronLeft, ChevronRight, type IconType, Plus, X } from './icons';
-import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, INPUT_RADIUS, markInk, onFill, PatchTheme, RADIUS, RAIL_RADIUS, statusColor, type Theme, useCalmPatch, useTheme } from './theme';
+import { ACTION_RADIUS, CARD_RADIUS, choiceLook, focusRing, FONT, headerBg, INPUT_RADIUS, markInk, onFill, PatchTheme, RADIUS, RAIL_RADIUS, ringInside, statusColor, type Theme, usePaperPatch, useTheme } from './theme';
 import { scrollMemory } from './remember';
 
 // ------------------------------------------------------------------------------------------------- Schrift
@@ -152,13 +152,12 @@ function usePressStyle(t: Theme, onNavy = false) {
   });
 }
 
-/** Knöpfe geben beim Drücken leicht nach; bei reduzierter Bewegung und in „Minimalistisch“ werden sie nur blasser. */
+/** Knöpfe geben beim Drücken leicht nach; bei reduzierter Bewegung werden sie nur blasser. */
 function usePressFeel(t: Theme, onNavy = false) {
   const still = useReduceMotion();
-  const calm = useCalm();
   const press = usePressStyle(t, onNavy);
   return (state: { pressed: boolean; focused?: boolean }) =>
-    still || calm ? press(state) : { ...press(state), opacity: state.pressed ? 0.92 : 1, transform: [{ scale: state.pressed ? 0.97 : 1 }] };
+    still ? press(state) : { ...press(state), opacity: state.pressed ? 0.92 : 1, transform: [{ scale: state.pressed ? 0.97 : 1 }] };
 }
 
 // Eine Anmeldung für alle Knöpfe statt einer je Knopf
@@ -374,23 +373,17 @@ interface NavyHeaderProps {
   /** Kurzform: Titel in der Titel-Schrift und optionaler Untertitel. */
   title?: string;
   subtitle?: string;
-  /**
-   * Ansicht „Minimalistisch“: Farbe des Termins bzw. der Gruppe; der Kopf steht dann in deren kräftiger Farbe mit weißer Schrift
-   * (`null`: Primärfarbe). Ohne Angabe liegt der Kopf dort auf dem Seitenhintergrund.
-   */
-  tint?: string | null;
   /** Kopffarbe des Vereins mit Titel darunter: nur am Termin, dort trägt der Kopf Titel und Uhrzeit */
   dark?: boolean;
 }
 
 /**
  * Kopf der Detailseiten: Zurück, Titel und Aktionen in einer Zeile auf dem Seitenhintergrund, wie der Kopf der Hauptseiten.
- * Am Termin (`dark`) im Hellen in der Kopffarbe des Vereins (`headerBg`), der Inhalt darunter; Schrift immer in `onNavy`. In
- * der Ansicht „Minimalistisch“ auf dem Seitenhintergrund bzw. in der Farbe aus `tint` (`useCalmPatch`).
+ * Am Termin (`dark`) im Hellen in der Kopffarbe des Vereins (`headerBg`), der Inhalt darunter; Schrift immer in `onNavy`.
  * Die Statusleiste oben deckt der Rahmen (Shell) ab.
  */
 export function NavyHeader(props: NavyHeaderProps) {
-  const patch = useCalmPatch(props.tint, !props.dark);
+  const patch = usePaperPatch(props.dark);
   return (
     <PatchTheme patch={patch}>
       <NavyHeaderInner {...props} />
@@ -405,7 +398,8 @@ function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, 
   const sync = useContext(HeaderSync);
   const extras = dark ? full : sync;
   const pane = useContext(NarrowPane);
-  const narrow = useWindowDimensions().width < 600 || pane;
+  const { width } = useWindowDimensions();
+  const narrow = width < 600 || pane;
   const size = narrow && (title?.length ?? 0) > 18 ? FS.xl - 2 : narrow ? FS.xl + 2 : FS.xxl;
   const heading = title ? (
     <Text accessibilityRole="header" maxFontSizeMultiplier={CHROME_TEXT_MAX} style={[FONT.title, dark ? { fontSize: FS.xxl, lineHeight: 32 } : { fontSize: size, lineHeight: size + 5 }, { color: t.onNavy }]}>
@@ -416,7 +410,8 @@ function NavyHeaderInner({ onBack, backLabel, actions, children, testID, title, 
   const backText = backLabel ?? tr('common.back');
   return (
     <View testID={testID} style={{ backgroundColor: headerBg(t) }}>
-      <View style={styles.navyInner}>
+      {/* Am Rechner liegt keine Statusleiste darüber: Luft zum Fensterrand */}
+      <View style={[styles.navyInner, width >= DESKTOP_MIN && { paddingTop: 12 }]}>
         <View style={styles.navyBar}>
           {onBack ? <IconButton icon={ChevronLeft} label={backText} onPress={onBack} onNavy testID="back" size={24} /> : <View style={{ width: 8 }} />}
           {!dark && (heading || sub) ? (
@@ -458,7 +453,6 @@ export function DetailScreen({
   headerChildren,
   testID,
   children,
-  tint,
 }: {
   title: string;
   subtitle?: string;
@@ -467,13 +461,12 @@ export function DetailScreen({
   headerChildren?: ReactNode;
   testID?: string;
   children: ReactNode;
-  tint?: string | null;
 }) {
   const t = useTheme();
   const [footer, setFooter] = useState<ReactNode>(null);
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: t.bg }}>
-      <NavyHeader tint={tint} title={title} subtitle={subtitle} actions={actions} onBack={() => (router.canGoBack() ? router.back() : router.replace(back as never))}>
+      <NavyHeader title={title} subtitle={subtitle} actions={actions} onBack={() => (router.canGoBack() ? router.back() : router.replace(back as never))}>
         {headerChildren}
       </NavyHeader>
       <ScreenFooter.Provider value={setFooter}>
@@ -491,14 +484,12 @@ export function DetailScreen({
 /** Abschnitt: Überschrift in der Textschrift, halbfett (Entwurf: „Deine Antwort“, „Mit wem?“). */
 export function Section({ title, action, children, testID }: { title?: string; action?: ReactNode; children: ReactNode; testID?: string }) {
   const t = useTheme();
-  // Ansicht „Minimalistisch“: kleine, kräftige Überschrift, mehr Luft zum Inhalt davor (Entwurf „Ruhige Ansicht“)
-  const calm = useCalm();
   return (
-    <View testID={testID} style={{ gap: 8, marginTop: calm ? 6 : 0 }}>
+    <View testID={testID} style={{ gap: 8 }}>
       {title || action ? (
         <View style={styles.sectionHead}>
           {title ? (
-            <Text accessibilityRole="header" style={{ fontSize: calm ? FS.md : FS.lg, fontWeight: calm ? '900' : '700', color: t.text, flexGrow: 1, flexShrink: 1 }}>
+            <Text accessibilityRole="header" style={{ fontSize: FS.lg, fontWeight: '700', color: t.text, flexGrow: 1, flexShrink: 1 }}>
               {title}
             </Text>
           ) : (
@@ -512,10 +503,9 @@ export function Section({ title, action, children, testID }: { title?: string; a
   );
 }
 
-/** Zusammengehörige Zeilen in einer Fläche mit Trennern innen; in der Ansicht „Minimalistisch“ ohne Fläche, nur mit Linien. */
+/** Zusammengehörige Zeilen in einer Fläche mit Trennern innen. */
 export function Group({ children, style, testID }: { children: ReactNode; style?: ViewStyle; testID?: string }) {
   const t = useTheme();
-  const calm = useCalm();
   const items: ReactNode[] = [];
   const walk = (nodes: ReactNode) =>
     Children.forEach(nodes, (c) => {
@@ -527,11 +517,10 @@ export function Group({ children, style, testID }: { children: ReactNode; style?
   return (
     <View
       testID={testID}
+      {...ringInside}
       style={[
         styles.group,
-        calm
-          ? { borderRadius: 0, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.divider }
-          : { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 },
+        { backgroundColor: t.surface, borderColor: t.divider, borderWidth: t.dark ? 0 : 1 },
         style,
       ]}
     >
@@ -574,13 +563,12 @@ export function ListRow({
   selected?: boolean;
 }) {
   const t = useTheme();
-  const calm = useCalm();
   const press = usePressStyle(t);
   const body = (
     <>
       {stripe ? <View style={[styles.stripe, { backgroundColor: stripe }]} /> : null}
-      {/* Symbole ohne Vereinsfarbe, die bleibt den Aktionen; in „Minimalistisch“ leise */}
-      {leading ?? (Icon ? <Icon size={20} color={calm ? t.muted : t.text} strokeWidth={2} /> : null)}
+      {/* Symbole ohne Vereinsfarbe, die bleibt den Aktionen */}
+      {leading ?? (Icon ? <Icon size={20} color={t.text} strokeWidth={2} /> : null)}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         {typeof title === 'string' ? (
           <Text style={[{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }, titleStyle]}>{title}</Text>
@@ -614,8 +602,8 @@ type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'danger' | 'toggle';
 
 /**
  * Aktion: `primary` gefüllt in der Primärfarbe (eine je Bereich), `secondary` in deren heller Tönung ohne Rahmen, `ghost`
- * als Textknopf, `danger` gefüllt rot. Gesperrt grau; den Grund nennt die Umgebung. „Minimalistisch“: `secondary` mit
- * Rahmen in Textfarbe. `toggle` gibt es nur noch für ältere Aufrufe, es sieht aus wie `Chip` (Neues: `Switch`,
+ * als Textknopf, `danger` gefüllt rot. Gesperrt grau; den Grund nennt die Umgebung.
+ * `toggle` gibt es nur noch für ältere Aufrufe, es sieht aus wie `Chip` (Neues: `Switch`,
  * `Segmented` oder `Chip`).
  */
 export function Button({
@@ -650,11 +638,10 @@ export function Button({
   grey?: boolean;
 }) {
   const t = useTheme();
-  const calm = useCalm();
   const press = usePressFeel(t, onNavy);
   const toggle = kind === 'toggle';
-  const chip = toggle ? chipLook(t, !!active, calm) : null;
-  const look = chip ? { bg: undefined, fg: chip.ink } : actionLook(t, { kind, calm, disabled, color, onNavy });
+  const chip = toggle ? chipLook(t, !!active) : null;
+  const look = chip ? { bg: undefined, fg: chip.ink } : actionLook(t, { kind, disabled, color, onNavy });
   const ButtonIcon = chip && active && !Icon ? Check : Icon;
   return (
     <Pressable
@@ -668,7 +655,6 @@ export function Button({
       style={(s) => [
         styles.button,
         kind === 'ghost' && styles.ghost,
-        calm && { borderRadius: RADIUS },
         chip ? chip.box : { backgroundColor: look.bg, borderColor: 'line' in look ? look.line : look.bg },
         press(s as never),
         chip && disabled && { opacity: 0.5 },
@@ -682,7 +668,7 @@ export function Button({
 }
 
 /** Fläche, Rand und Schrift einer Aktion. */
-function actionLook(t: Theme, o: { kind: ButtonKind; calm: boolean; disabled?: boolean; color?: string; onNavy?: boolean }): { bg: string; line: string; fg: string } {
+function actionLook(t: Theme, o: { kind: ButtonKind; disabled?: boolean; color?: string; onNavy?: boolean }): { bg: string; line: string; fg: string } {
   const none = 'transparent';
   const base = o.kind === 'danger' ? t.danger : (o.color ?? t.primary);
   if (o.kind === 'ghost') {
@@ -690,12 +676,10 @@ function actionLook(t: Theme, o: { kind: ButtonKind; calm: boolean; disabled?: b
     return { bg: none, line: none, fg };
   }
   if (o.onNavy && o.kind === 'secondary') {
-    const bg = o.calm ? none : 'rgba(255,255,255,0.14)';
-    return { bg, line: o.calm ? 'rgba(255,255,255,0.4)' : none, fg: o.disabled ? t.mutedOnNavy : t.onNavy };
+    return { bg: 'rgba(255,255,255,0.14)', line: none, fg: o.disabled ? t.mutedOnNavy : t.onNavy };
   }
   if (o.disabled) return { bg: t.rail, line: t.rail, fg: t.onRail };
   if (o.kind !== 'secondary') return { bg: base, line: base, fg: readableOn(base, t) };
-  if (o.calm) return { bg: none, line: o.color ?? t.border, fg: o.color ?? t.text };
   if (!o.color) return { bg: t.tint, line: none, fg: t.onTint };
   const bg = mixHex(t.surface, o.color, t.dark ? 0.2 : 0.11);
   return { bg, line: none, fg: ensureContrast(o.color, bg, 4.5, t.dark ? 1 : -1) };
@@ -773,12 +757,11 @@ export function IconButton({
   );
 }
 
-/** Zähler in Signalfarbe (nur für Ungelesenes) oder Text-Marke; in der Ansicht „Minimalistisch“ dunkel in Textfarbe. */
+/** Zähler in Signalfarbe (nur für Ungelesenes) oder Text-Marke. */
 export function Badge({ count, label, testID, style, muted }: { count?: number; label?: string; testID?: string; style?: ViewStyle; muted?: boolean }) {
   const t = useTheme();
-  const calm = useCalm();
   const text = label ?? (count && count > 99 ? '99+' : String(count ?? ''));
-  const [bg, fg] = muted ? [t.surface2, t.muted] : calm ? [t.text, t.bg] : [t.signal, t.onSignal];
+  const [bg, fg] = muted ? [t.surface2, t.muted] : [t.signal, t.onSignal];
   return (
     <View testID={testID} style={[styles.badge, { backgroundColor: bg }, style]}>
       <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ color: fg, fontSize: 12, lineHeight: 15, fontWeight: '900' }}>{text}</Text>
@@ -788,11 +771,10 @@ export function Badge({ count, label, testID, style, muted }: { count?: number; 
 
 /**
  * Runde Marke mit Haken; gewählt mit Rahmen in Textfarbe. Ohne Vereinsfarbe, damit sie nicht wie eine Aktion wirkt.
- * „Minimalistisch“: wie alle Wahl-Knöpfe dort (`choiceLook`).
  */
-function chipLook(t: Theme, on: boolean, calm: boolean) {
-  const look = choiceLook(t, on, calm);
-  return calm ? look : { ...look, box: { ...look.box, borderRadius: 22, borderWidth: 1 } };
+function chipLook(t: Theme, on: boolean) {
+  const look = choiceLook(t, on);
+  return { ...look, box: { ...look.box, borderRadius: 22, borderWidth: 1 } };
 }
 
 /** Mehrfachauswahl (Gruppen, Tage, Rechte): jede Marke für sich an oder aus. Eine von mehreren: `Segmented`. */
@@ -812,9 +794,8 @@ export function Chip({
   disabled?: boolean;
 }) {
   const t = useTheme();
-  const calm = useCalm();
   const press = usePressStyle(t);
-  const look = chipLook(t, !!selected, calm);
+  const look = chipLook(t, !!selected);
   return (
     <Pressable
       testID={testID}
@@ -825,10 +806,9 @@ export function Chip({
       aria-pressed={!!selected}
       style={(s) => [styles.chip, look.box, press(s as never), disabled && { opacity: 0.5 }]}
     >
-      {selected && !calm ? <Check size={15} color={look.ink} strokeWidth={2.8} /> : null}
+      {selected ? <Check size={15} color={look.ink} strokeWidth={2.8} /> : null}
       {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
       <Text style={{ fontSize: FS.md - 1, fontWeight: selected ? look.weight : '400', color: look.ink, flexShrink: 1 }}>{label}</Text>
-      {selected && calm ? <Check size={14} color={look.ink} strokeWidth={2.6} /> : null}
     </Pressable>
   );
 }
@@ -836,8 +816,7 @@ export function Chip({
 /**
  * Eine Auswahl aus mehreren (Filter, Ansichten): gemeinsame Schiene, das Gewählte hell mit leichtem Schatten. Ist sie zu
  * breit, scrollt sie und holt das Gewählte ins Bild. `compact`: kleinere Schrift über Listen, die Tippfläche bleibt 44 px.
- * `stretch`: gleich breite Teile über die ganze Breite (zwei oder drei kurze Wörter). „Minimalistisch“: Reiter mit
- * Unterstrich.
+ * `stretch`: gleich breite Teile über die ganze Breite (zwei oder drei kurze Wörter).
  */
 export function Segmented<K extends string>({
   options,
@@ -861,7 +840,6 @@ export function Segmented<K extends string>({
   const t = useTheme();
   const role = radio ? ('radio' as const) : ('tab' as const);
   const chosen = (on: boolean) => (radio ? { accessibilityState: { checked: on }, 'aria-checked': on } : { accessibilityState: { selected: on }, 'aria-selected': on });
-  const calm = useCalm();
   const scroller = useRef<ScrollView>(null);
   const width = useRef(0);
   const spots = useRef(new Map<K, { x: number; width: number }>());
@@ -872,26 +850,6 @@ export function Segmented<K extends string>({
   }, []);
   const still = useReduceMotion();
   useEffect(() => reveal(value, !still), [value, still, reveal]);
-  if (calm)
-    return (
-      <View accessibilityRole={radio ? 'radiogroup' : 'tablist'} accessibilityLabel={label} style={[styles.tabsCalm, { borderColor: t.divider }]}>
-        {options.map((o) => {
-          const on = o.key === value;
-          return (
-            <Pressable
-              key={o.key}
-              testID={o.testID}
-              onPress={() => onChange(o.key)}
-              accessibilityRole={role}
-              {...chosen(on)}
-              style={(s) => [styles.tabCalm, { borderBottomColor: on ? t.text : 'transparent' }, (s as { focused?: boolean }).focused && focusRing(t), (s as { pressed?: boolean }).pressed && { opacity: 0.7 }]}
-            >
-              <Text style={{ fontSize: compact ? FS.sm + 1 : FS.md - 1, fontWeight: on ? '900' : '400', color: on ? t.text : t.muted }}>{o.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    );
   return (
     <ScrollView
       ref={scroller}
@@ -989,7 +947,6 @@ export function AnswerBar({
   const t = useTheme();
   const { t: tr, locale } = useI18n();
   const readable = useDisplay().prefs.readable;
-  const calm = useCalm();
   const press = usePressStyle(t);
   const scale = useTextScale();
   const small = size === 'small';
@@ -1000,7 +957,8 @@ export function AnswerBar({
       testID={testID}
       role="group"
       aria-label={label ?? tr('calendar.yourAnswer')}
-      style={calm ? styles.answerCalm : [styles.answer, { backgroundColor: t.rail }, small && styles.answerSmall, stack && { flexDirection: 'column' }]}
+      {...(small ? ringInside : null)}
+      style={[styles.answer, { backgroundColor: t.rail }, small && styles.answerSmall, stack && { flexDirection: 'column' }]}
     >
       {options.map((s, i) => {
         const on = value === s || (s === 'going' && value === 'waitlist');
@@ -1008,10 +966,9 @@ export function AnswerBar({
         const waiting = s === 'waitlist' || (s === 'going' && (value === 'waitlist' || (!!full && value !== 'going')));
         const text = labels?.[s] ?? statusLabel(waiting ? 'waitlist' : s, locale);
         const fill = statusColor(t, waiting ? 'waitlist' : s);
-        const look = calm ? choiceLook(t, on, true) : null;
-        const ink = look ? look.ink : on ? t.onStatus : off ? t.onRail : t.text;
+        const ink = on ? t.onStatus : off ? t.onRail : t.text;
         // „Dabei“ trägt immer den Haken, das Kreuz nur, wenn Platz ist (zwei Teile, kleine Fassung)
-        const Icon = calm && !small ? (on ? Check : null) : s === 'going' || s === 'waitlist' ? Check : s === 'declined' && (small || options.length === 2) ? X : null;
+        const Icon = s === 'going' || s === 'waitlist' ? Check : s === 'declined' && (small || options.length === 2) ? X : null;
         return (
           <Pressable
             key={s}
@@ -1023,21 +980,19 @@ export function AnswerBar({
             accessibilityState={{ selected: on, disabled: !!off }}
             aria-pressed={on}
             style={(st) => [
-              calm ? styles.answerPartCalm : styles.answerPart,
-              look?.box,
-              !calm && !small && !(off && !on) && { backgroundColor: t.thumb },
-              !calm && small && i > 0 && { borderLeftWidth: 1, borderLeftColor: t.border },
-              !calm && on && { backgroundColor: fill },
+              styles.answerPart,
+              !small && !(off && !on) && { backgroundColor: t.thumb },
+              small && i > 0 && { borderLeftWidth: 1, borderLeftColor: t.border },
+              on && { backgroundColor: fill },
               readable && !small && { minHeight: 60 },
               stack && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
               small && styles.answerPartSmall,
               press(st as never),
-              calm && off && { opacity: 0.45 },
             ]}
           >
             {Icon ? <Icon size={small ? 20 : 18} color={ink} strokeWidth={2.6} /> : null}
             {!small ? (
-              <Text style={{ fontSize: FS.md, fontWeight: look?.weight ?? '700', color: ink, textAlign: 'center', flexShrink: 1 }}>{text}</Text>
+              <Text style={{ fontSize: FS.md, fontWeight: '700', color: ink, textAlign: 'center', flexShrink: 1 }}>{text}</Text>
             ) : s === 'maybe' ? (
               <Text maxFontSizeMultiplier={CHROME_TEXT_MAX} style={{ fontSize: FS.lg, fontWeight: '700', color: ink }}>?</Text>
             ) : null}
@@ -1085,8 +1040,7 @@ export function AnswerMark({ status, waitlistPos, ask, size = FS.sm, testID }: {
 }
 
 /**
- * Der eine Schalter für Ein und Aus. Gezeichnet statt des Bauteils des Systems, damit er überall gleich aussieht; an grün,
- * in „Minimalistisch“ in Textfarbe. Neben einem Text lieber `SwitchRow`, dort ist die ganze Zeile antippbar.
+ * Der eine Schalter für Ein und Aus. Gezeichnet statt des Bauteils des Systems, damit er überall gleich aussieht; an grün. Neben einem Text lieber `SwitchRow`, dort ist die ganze Zeile antippbar.
  */
 export function Switch({ value, onChange, label, disabled, testID }: { value: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; testID?: string }) {
   const toggle = () => onChange(!value);
@@ -1201,14 +1155,6 @@ export function EmptyState({ children, action, testID }: { children: ReactNode; 
 /** Statusmarke in Vollfarbe (Text mit AA-Kontrast). */
 export function StatusPill({ label, color, testID }: { label: string; color: string; testID?: string }) {
   const t = useTheme();
-  // „Minimalistisch“: keine Fläche, die Farbe nur als kleine Marke vor dem Wort
-  if (useCalm())
-    return (
-      <View testID={testID} style={[styles.pill, styles.pillCalm]}>
-        <View style={[styles.pillDot, { backgroundColor: color }]} />
-        <Text numberOfLines={1} style={{ color: t.text, fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
-      </View>
-    );
   return (
     <View testID={testID} style={[styles.pill, { backgroundColor: color }]}>
       <Text numberOfLines={1} style={{ color: readableOn(color, t), fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
@@ -1223,15 +1169,6 @@ export const Pill = StatusPill;
  */
 export function Tag({ label, tone = 'chip', testID }: { label: string; tone?: 'chip' | 'muted' | 'signal' | 'outline' | 'dashed'; testID?: string }) {
   const t = useTheme();
-  const calm = useCalm();
-  // „Minimalistisch“: Marken („Admin“, „Dabei“, „Eskaliert“) als Text ohne Fläche und Rahmen, Signal in der
-  // Signalfarbe; gestrichelt (Warteliste) und neutral gerahmt bleiben, der Rahmen trägt dort die Bedeutung
-  if (calm && (tone === 'chip' || tone === 'muted' || tone === 'signal'))
-    return (
-      <View testID={testID} style={[styles.pill, styles.pillCalm]}>
-        <Text numberOfLines={1} style={{ color: tone === 'signal' ? t.signal : t.muted, fontSize: FS.sm - 1, fontWeight: '700' }}>{label}</Text>
-      </View>
-    );
   const look: ViewStyle =
     tone === 'chip'
       ? { backgroundColor: t.chip }
@@ -1406,7 +1343,7 @@ const styles = StyleSheet.create({
   extras: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },
   navyInner: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 4, paddingBottom: 12 },
   navyBar: { flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 4 },
-  navyTitle: { flex: 1, minWidth: 0, paddingVertical: 6 },
+  navyTitle: { flex: 1, minWidth: 0, paddingVertical: 10 },
   navyActions: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 4 },
   navyBody: { paddingHorizontal: 12, gap: 8, marginTop: 2 },
   sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, minHeight: 32 },
@@ -1424,14 +1361,10 @@ const styles = StyleSheet.create({
   rail: { flexGrow: 0, flexShrink: 1, maxWidth: '100%', alignSelf: 'flex-start', borderRadius: RAIL_RADIUS },
   segment: { minHeight: 44, minWidth: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   segmentFace: { position: 'absolute', top: 3, bottom: 3, left: 3, right: 3, borderRadius: RAIL_RADIUS - 3 },
-  tabsCalm: { flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, columnGap: 18, borderBottomWidth: 1 },
-  tabCalm: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, borderBottomWidth: 3, marginBottom: -1 },
   answer: { flexDirection: 'row', gap: 2, padding: 4, borderRadius: RAIL_RADIUS },
   answerSmall: { padding: 0, gap: 0, alignSelf: 'flex-start', overflow: 'hidden', borderRadius: ACTION_RADIUS },
   answerPart: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', minHeight: 46, borderRadius: RAIL_RADIUS - 3, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   answerPartSmall: { flexGrow: 0, flexBasis: 'auto', width: 45, minHeight: 44, borderRadius: 0, paddingHorizontal: 0 },
-  answerCalm: { flexDirection: 'row', gap: 6 },
-  answerPartCalm: { flex: 1, flexDirection: 'row', minHeight: 48, borderRadius: RADIUS, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   switch: { width: 52, height: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   switchTrack: { width: 46, height: 27, borderRadius: 14 },
   switchThumb: { position: 'absolute', top: 3, width: 21, height: 21, borderRadius: 11 },
@@ -1439,7 +1372,5 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 48, paddingHorizontal: 24 },
   card: { borderRadius: CARD_RADIUS, padding: 14, gap: 8 },
   pill: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 9, borderRadius: RADIUS, alignSelf: 'flex-start' },
-  pillCalm: { paddingHorizontal: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  pillDot: { width: 8, height: 8, borderRadius: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
 });

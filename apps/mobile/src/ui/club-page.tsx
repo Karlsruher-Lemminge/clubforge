@@ -13,7 +13,6 @@ import { useGroupTone } from '../group-tones';
 import { useAllTerms, useModules } from '../club-config';
 import { useTerms } from '../clubs/branding';
 import { useClubCounts, useIsClubAdmin, useMyRudel, useNowIso, useRudelNext } from '../data';
-import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { ClubLinks } from './club-links';
 import { ExtCards, ExtMenu, HomeBlocks, useHasApps } from './extensions';
@@ -25,12 +24,11 @@ import { CARD_RADIUS, focusRing, useTheme } from './theme';
 
 /** Bereiche, die nur aus einer Zeile bestehen; benachbarte teilen sich eine Fläche. */
 const ROWS: ClubBlock[] = ['members', 'news', 'admin'];
-/** Davon Kacheln nebeneinander, außer in „Minimalistisch“ */
+/** Davon Kacheln nebeneinander */
 const TILES: ClubBlock[] = ['members', 'news'];
 
 export function ClubPage() {
   const { t: tr, locale } = useI18n();
-  const calm = useCalm();
   const counts = useClubCounts();
   const g = useTerms();
   const terms = useAllTerms();
@@ -42,7 +40,6 @@ export function ClubPage() {
   // Am Desktop trägt die Seitenleiste die Kennungen `nav-*`
   const side = useWidthClass() === 'desktop';
   const nav = (id: string) => (side ? undefined : id);
-  const Entry = calm ? ListRow : Tile;
   const news = counts?.unread_news
     ? tr('home.club.unread', { count: counts.unread_news })
     : counts?.last_news
@@ -51,10 +48,10 @@ export function ClubPage() {
   const blocks: Record<ClubBlock, ReactNode> = {
     groups: <MyGroups navId={nav('nav-rudel')} />,
     members: modules.directory ? (
-      <Entry testID={nav('nav-verzeichnis')} icon={Contact} title={terms.member.other} subtitle={counts ? tr('home.club.people', { count: counts.members }) : ' '} onPress={() => router.navigate('/verzeichnis')} />
+      <Tile testID={nav('nav-verzeichnis')} icon={Contact} title={terms.member.other} subtitle={counts ? tr('home.club.people', { count: counts.members }) : ' '} onPress={() => router.navigate('/verzeichnis')} />
     ) : null,
     news: modules.news ? (
-      <Entry testID="club-news" icon={Newspaper} title={tr('home.club.news')} subtitle={counts ? news : ' '} onPress={() => router.navigate('/neuigkeiten')} />
+      <Tile testID="club-news" icon={Newspaper} title={tr('home.club.news')} subtitle={counts ? news : ' '} onPress={() => router.navigate('/neuigkeiten')} />
     ) : null,
     apps:
       modules.integrations && apps ? (
@@ -69,7 +66,7 @@ export function ClubPage() {
       <ListRow testID="club-admin" icon={Settings} title={tr('nav.admin')} subtitle={fmtTerms(tr('profile.adminHint'), g, terms)} onPress={() => router.navigate('/admin' as never)} />
     ) : null,
   };
-  const tile = (id: ClubBlock) => !calm && TILES.includes(id);
+  const tile = (id: ClubBlock) => TILES.includes(id);
   const sections: ClubBlock[][] = [];
   for (const id of layoutBlocks(CLUB_BLOCKS).filter((x) => blocks[x])) {
     const last = sections[sections.length - 1];

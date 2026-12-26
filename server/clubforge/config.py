@@ -47,6 +47,9 @@ def _choice(value: str | None, allowed: tuple[str, ...], default: str) -> str:
     return value if value in allowed else default
 
 
+CLUBFORGE_INK = "#1b1714"  # Tinte der clubforge-Marke (CLUBFORGE_COLORS in packages/core/src/theme.ts)
+
+
 @dataclass(frozen=True)
 class Club:
     """Vereinsmarke fürs Instanz-Manifest (SPEC-plattform § 5.1). Ohne Angaben gilt die clubforge-Marke (Tinte, Ember;
@@ -60,12 +63,14 @@ class Club:
     logo_light: str = field(default_factory=lambda: os.environ.get("CLUB_LOGO_LIGHT") or "")
     favicon: str = field(default_factory=lambda: os.environ.get("CLUB_FAVICON") or "")
     primary: str = field(default_factory=lambda: os.environ.get("CLUB_PRIMARY") or "#d9540c")
-    dark: str = field(default_factory=lambda: os.environ.get("CLUB_DARK") or "#1b1714")
+    dark: str = field(default_factory=lambda: os.environ.get("CLUB_DARK") or CLUBFORGE_INK)
     accent: str = field(default_factory=lambda: os.environ.get("CLUB_ACCENT") or "#f26a1b")
     signal: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL") or "#d9540c")
     primary_dark: str = field(default_factory=lambda: os.environ.get("CLUB_PRIMARY_DARK") or "")
-    header_dark: str = field(default_factory=lambda: os.environ.get("CLUB_HEADER_DARK") or "#1b1714")
-    signal_dark: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL_DARK") or "#f26a1b")
+    # Leer: `manifest.header_dark` leitet sie aus `dark` ab
+    header_dark: str = field(default_factory=lambda: os.environ.get("CLUB_HEADER_DARK") or "")
+    signal_dark: str = field(default_factory=lambda: os.environ.get("CLUB_SIGNAL_DARK")
+                             or os.environ.get("CLUB_SIGNAL") or "#f26a1b")
     # Schriftpaar und Farbschema (Startwerte, der Admin-Bereich überschreibt sie); unbekannte Werte gelten als Standard
     font: str = field(default_factory=lambda: _choice(os.environ.get("CLUB_FONT"), (*FONT_SET_IDS, CUSTOM_FONT),
                                                       DEFAULT_FONT))

@@ -1,8 +1,4 @@
 {
-  "systemMore": {
-    "one": "1 früheren Hinweis zeigen",
-    "other": "{count} frühere Hinweise zeigen"
-  },
   "newMessage": "Neue Nachricht",
   "filters": {
     "all": "Alle",
@@ -54,7 +50,6 @@
     "locked": "gesperrt",
     "adminsOnly": "nur Admins schreiben",
     "channelOf": "{^channel.one} {the.gen}",
-    "withDay": "{label}, {day}",
     "groupWith": "Mit {names}",
     "members": {
       "one": "1 {member.one}",

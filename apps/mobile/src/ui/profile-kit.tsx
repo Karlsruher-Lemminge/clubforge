@@ -6,22 +6,18 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { useCalm } from '../display';
 import { FS } from './fonts';
 import { ChevronRight, type IconType } from './icons';
 import { Segmented, Text } from './kit';
-import { ChoiceLine } from './select-line';
-import { CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useChoiceLook, useSectionSurface, useTheme } from './theme';
+import { CARD_RADIUS, focusRing, INPUT_RADIUS, RADIUS, useSectionSurface, useTheme } from './theme';
 
 type PressState = { pressed: boolean; focused?: boolean };
 
 /** Quadrat mit Symbol in Textfarbe (Entwurf: 36 px auf der Fläche). */
 export function IconTile({ icon: Icon, size = 36, filled }: { icon: IconType; size?: number; filled?: boolean }) {
   const t = useTheme();
-  // „Minimalistisch“: Symbole in Textfarbe, die Vereinsfarbe bleibt der Hauptaktion
-  const calm = useCalm();
-  const bg = filled ? (calm ? t.text : t.primary) : t.surface;
-  const ink = filled ? (calm ? t.bg : t.onPrimary) : t.text;
+  const bg = filled ? t.primary : t.surface;
+  const ink = filled ? t.onPrimary : t.text;
   return (
     <View style={[styles.tile, { width: size, height: size, backgroundColor: bg }]}>
       <Icon size={Math.round(size * 0.55)} color={ink} strokeWidth={2} />
@@ -94,7 +90,6 @@ export function MenuRow({
 export function Panel({ children, testID, style, dashed }: { children: ReactNode; testID?: string; style?: ViewStyle; dashed?: boolean }) {
   const t = useTheme();
   const surface = useSectionSurface();
-  // Ansicht „Minimalistisch“: ohne Fläche (`useSectionSurface`), die Abstände innen bleiben
   const look: ViewStyle = dashed ? { borderWidth: 1, borderStyle: 'dashed', borderColor: t.border } : { ...surface, padding: undefined, paddingTop: surface.paddingTop };
   return (
     <View testID={testID} style={[styles.panel, look, style]}>
@@ -127,10 +122,6 @@ export function ChoiceGrid<K extends string>({
   /** Niedriger und kleinere Schrift (z. B. drei Freigaben nebeneinander). */
   compact?: boolean;
 }) {
-  const t = useTheme();
-  const choice = useChoiceLook();
-  // „Minimalistisch“: Wörter mit Unterstrich statt gerahmter Knöpfe
-  if (useCalm()) return <ChoiceLine value={value} options={options} onChange={onChange} label={label} />;
   return <Segmented radio stretch compact={compact} label={label} options={options} value={value ?? ('' as K)} onChange={onChange} />;
 }
 
@@ -138,7 +129,6 @@ const styles = StyleSheet.create({
   tile: { borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1 },
   panel: { borderRadius: CARD_RADIUS, padding: 16, gap: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   choice: {
     flexGrow: 1,
     flexBasis: 0,

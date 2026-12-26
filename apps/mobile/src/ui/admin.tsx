@@ -10,7 +10,6 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { fetchJson } from '../auth/types';
 import { useAllTerms, useMarkConfigSent, useModule } from '../club-config';
 import { useIsClubAdmin } from '../data';
-import { useCalm } from '../display';
 import { useErrorText, useI18n } from '../i18n';
 import { runOnline } from '../online';
 import { useSession } from '../session';
@@ -180,8 +179,6 @@ export const NAV_MIN_WIDTH = 1180;
 /** Seitenleiste der Verwaltung am Desktop (Entwurf: Bereiche in Gruppen, der aktuelle hervorgehoben). */
 function AdminNav() {
   const t = useTheme();
-  // „Minimalistisch“: der aktuelle Bereich dunkel und kräftig statt in der Vereinsfarbe
-  const calm = useCalm();
   const { t: tr } = useI18n();
   const path = usePathname();
   const groups = useAdminAreas();
@@ -199,7 +196,7 @@ function AdminNav() {
           (s as { focused?: boolean }).focused ? focusRing(t) : null,
         ]}
       >
-        <Text numberOfLines={2} style={{ fontSize: FS.md, fontWeight: cur ? (calm ? '900' : '700') : '400', color: cur && !calm ? accentText(t) : t.text }}>
+        <Text numberOfLines={2} style={{ fontSize: FS.md, fontWeight: cur ? '700' : '400', color: cur ? accentText(t) : t.text }}>
           {label}
         </Text>
       </Pressable>
@@ -239,8 +236,6 @@ export function AdminPage({
   const { t: tr } = useI18n();
   const admin = useIsClubAdmin();
   const wide = useWindowDimensions().width >= NAV_MIN_WIDTH;
-  // „Minimalistisch“ mit Seitenleiste: kein Untertitel, die Leiste nennt den Bereich schon
-  const calm = useCalm();
   const body = (
     <View style={{ flex: 1, minWidth: 0, gap: 24 }}>
       {action?.error || action?.done ? (
@@ -253,7 +248,7 @@ export function AdminPage({
     </View>
   );
   return (
-    <DetailScreen testID={testID} title={title} subtitle={calm && wide ? undefined : subtitle} back="/admin" actions={admin ? actions : undefined}>
+    <DetailScreen testID={testID} title={title} subtitle={subtitle} back="/admin" actions={admin ? actions : undefined}>
       {!admin ? (
         <EmptyState>{tr('admin.adminsOnly')}</EmptyState>
       ) : wide ? (

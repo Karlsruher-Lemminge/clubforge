@@ -10,6 +10,7 @@
  * (`settlePending` über `updated_at`); sonst sähe ein Schalter bis zum Sync noch den alten Stand.
  */
 import {
+  brandColors,
   type AllTerms,
   allTermsOf,
   apiBase,
@@ -84,7 +85,6 @@ export function ClubConfigProvider({ children }: { children: ReactNode }) {
   const branding = useMemo<Branding>(() => {
     const b = value.config.brand ?? {};
     const asset = (sha?: string) => (sha && manifest ? `${apiBase(manifest)}/api/v1/branding/${sha}` : undefined);
-    const set = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'string')) as Partial<T>;
     return {
       ...outer,
       name: b.name ?? outer.name,
@@ -94,13 +94,7 @@ export function ClubConfigProvider({ children }: { children: ReactNode }) {
       font: isBrandFont(b.font) && (b.font !== CUSTOM_FONT || outer.customFont) ? b.font : outer.font,
       scheme: isColorScheme(b.scheme) ? b.scheme : outer.scheme,
       schemeDefault: isSchemeDefault(b.scheme_default) ? b.scheme_default : outer.schemeDefault,
-      colors: {
-        light: { ...outer.colors.light, ...set({ primary: b.primary, navy: b.dark, accent: b.accent, signal: b.signal }) },
-        dark: {
-          ...outer.colors.dark,
-          ...set({ primary: b.primary_dark ?? b.accent, navy: b.header_dark, accent: b.accent, signal: b.signal_dark, background: b.dark }),
-        },
-      },
+      colors: brandColors(outer.colors, b),
     };
   }, [outer, value, manifest]);
   return (

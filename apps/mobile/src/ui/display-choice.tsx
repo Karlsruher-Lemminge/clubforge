@@ -1,6 +1,6 @@
 /**
  * Darstellung beim ersten Start wählen (SPEC-darstellung F-DAR-04 AK1): Auf einem Gerät ohne gespeicherte Darstellung
- * steht vor der App einmal die Wahl zwischen „Standard“, „Gut lesbar“, „Minimalistisch“ und „Minimalistisch und gut lesbar“, jede mit einem
+ * steht vor der App einmal die Wahl zwischen „Standard“ und „Gut lesbar“, beide mit einem
  * Beispiel in ihrer Darstellung. „Standard“ ist vorgewählt; „Weiter“ speichert die Wahl auf dem Gerät (auch „Standard“), danach erscheint
  * die Seite nicht mehr. Ändern lässt es sich unter Profil › Darstellung.
  */
@@ -51,7 +51,6 @@ function DisplayChoice() {
         </View>
         <View accessibilityRole="radiogroup" accessibilityLabel={tr('profile.display.choiceTitle')} style={[{ gap: 16 }, columns && { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch' }]}>
           {LOOKS.map((l) => (
-            // Ab Tablet zwei mal zwei: vier Spalten wären für Beschreibung und Beispiel zu schmal
             <View key={l} style={[{ gap: 8 }, columns && { flexBasis: '48%', flexGrow: 1, minWidth: 0 }]}>
               <OptionCard
                 testID={`display-choice-${l}`}

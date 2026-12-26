@@ -34,10 +34,9 @@ describe('Bereich mit Liste links', () => {
 
 describe('Ansicht ohne Wahl der Person', () => {
   it('Woche ab Tablet, sonst und in „Minimalistisch“ die Liste', () => {
-    expect(defaultCalendarMode(1280, false)).toBe('week');
-    expect(defaultCalendarMode(700, false)).toBe('week');
-    expect(defaultCalendarMode(699, false)).toBe('list');
-    expect(defaultCalendarMode(1280, true)).toBe('list');
+    expect(defaultCalendarMode(1280)).toBe('week');
+    expect(defaultCalendarMode(700)).toBe('week');
+    expect(defaultCalendarMode(699)).toBe('list');
   });
 });
 

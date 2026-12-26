@@ -64,6 +64,20 @@ def test_defaults_are_todays_branding(cfg):
     assert re.fullmatch(r"\d+\.\d+\.\d+", m["server_version"])
 
 
+def test_dark_bar_and_signal_follow_the_club(monkeypatch, cfg):
+    """Setzt ein Verein nur seine vier Farben, bleiben Leisten und Zähler im Dunkeln nicht in der clubforge-Marke."""
+    dark = manifest.build_manifest(cfg, OIDC, {"brand": {"dark": "#0c2340", "signal": "#1f5fbf"}})["theme"]["dark"]
+    assert (dark["navy"], dark["signal"]) == ("#08172a", "#1f5fbf")  # gleicher Wert wie in core (theme.test.ts)
+    own = {"brand": {"dark": "#0c2340", "header_dark": "#010203", "signal": "#1f5fbf", "signal_dark": "#ff8a4c"}}
+    dark = manifest.build_manifest(cfg, OIDC, own)["theme"]["dark"]
+    assert (dark["navy"], dark["signal"]) == ("#010203", "#ff8a4c")
+    monkeypatch.setenv("CLUB_DARK", "#0c2340")
+    monkeypatch.setenv("CLUB_SIGNAL", "#1f5fbf")
+    env = dataclasses.replace(cfg, club=Club())
+    dark = manifest.build_manifest(env, OIDC)["theme"]["dark"]
+    assert (dark["navy"], dark["signal"]) == ("#08172a", "#1f5fbf")
+
+
 def test_values_from_environment(monkeypatch, cfg):
     monkeypatch.setenv("CLUB_NAME", "Radtreff Beispiel")
     monkeypatch.setenv("CLUB_SHORT_NAME", "Radtreff")

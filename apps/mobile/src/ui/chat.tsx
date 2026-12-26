@@ -44,13 +44,12 @@ import { useTerms } from '../clubs/branding';
 import { useAttachmentsEnabled } from '../attachment-context';
 import { ApiError } from '../auth/types';
 import { type AttachmentRow, useConversationAttachments, useUploads } from '../attachments';
-import { useCalm } from '../display';
 import { type MessageRow, useCanCreatePoll, useConversation, useMentionCandidates, useMessages, useMyBlocks, useMySanctions, useReportedTargets, useRules } from '../data';
 import { useMentionPlugins } from '../mention-plugins';
 import { useI18n } from '../i18n';
 import { useSession, useMe } from '../session';
 import { FAMILY, FS } from './fonts';
-import { type IconType, LettersIcon, ListChecks, Paperclip, Plug, SendHorizontal, X } from './icons';
+import { LettersIcon, ListChecks, Paperclip, Plug, SendHorizontal, X } from './icons';
 import { CHAT_FORMATS, type Format, FormatBar, KEEP_FOCUS, typeText } from './format';
 import { ImageList, ImageListContext } from './image-viewer';
 import { Avatar, Button, EmptyState, KeyboardSafe, Loading, Muted, Row, Text, TextInput } from './kit';
@@ -159,10 +158,8 @@ export function DateSquare({ iso, size = 48, onNavy }: { iso: string; size?: num
   const dl = dateLocale(locale);
   const d = new Date(iso);
   const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dl, { ...o, timeZone: 'Europe/Berlin' }).format(d).replace(/\.$/, '');
-  const calm = useCalm();
   const light = onNavy && !t.dark;
-  // „Minimalistisch“: Tag in Textfarbe, Wochentag leise statt in der Vereinsfarbe
-  const color = light ? t.onNavy : calm ? t.text : accentText(t);
+  const color = light ? t.onNavy : accentText(t);
   return (
     <View
       accessibilityElementsHidden
@@ -170,7 +167,7 @@ export function DateSquare({ iso, size = 48, onNavy }: { iso: string; size?: num
       style={{ width: size, height: size, borderRadius: RADIUS, borderWidth: 1, borderColor: light ? t.mutedOnNavy : t.border, alignItems: 'center', justifyContent: 'center' }}
     >
       {/* Wächst mit dem Quadrat, nicht mit der Systemschrift */}
-      <Text maxFontSizeMultiplier={1} style={{ color: calm && !light ? t.muted : color, fontSize: Math.round(size * 0.23), lineHeight: Math.round(size * 0.27), fontWeight: '700' }}>{part({ weekday: 'short' })}</Text>
+      <Text maxFontSizeMultiplier={1} style={{ color, fontSize: Math.round(size * 0.23), lineHeight: Math.round(size * 0.27), fontWeight: '700' }}>{part({ weekday: 'short' })}</Text>
       <Text maxFontSizeMultiplier={1} style={{ color, fontFamily: FAMILY.display, fontSize: Math.round(size * 0.46), lineHeight: Math.round(size * 0.5) }}>{part({ day: 'numeric' })}</Text>
     </View>
   );
@@ -201,7 +198,6 @@ const JUMP_PAGES = 6;
 
 function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: linkedId, resting }: { conversationId: string; occurrenceId?: string; rideId?: string; newsPostId?: string; focusId?: string; resting?: boolean }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -225,8 +221,6 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
   const [editing, setEditing] = useState<Msg | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [shown, setShown] = useState<Record<string, boolean>>({});
-  // „Minimalistisch“: aufgeklappte Folgen von Systemzeilen (Schlüssel: neueste Zeile der Folge)
-  const [systemOpen, setSystemOpen] = useState<Record<string, boolean>>({});
   const [older, setOlder] = useState<OlderMsg[]>([]);
   const [noMoreOlder, setNoMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -743,21 +737,8 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
       const sameDay = !!prev && localDate(prev.created_at) === localDate(m.created_at);
       // Aufeinanderfolgende Nachrichten derselben Person laufen zusammen (nur die erste zeigt Namen und Avatar)
       const grouped = sameDay && prev.author_id === m.author_id && prev.source_name === m.source_name && !prev.system_type && !m.system_type && !firstUnread;
-      // „Minimalistisch“: aufeinanderfolgende Systemzeilen eines Tages („selbstlöschend auf 1 Tag“, „ausgeschaltet“) als
-      // eine Zeile mit dem neuesten Stand; die älteren klappt „+ n“ auf. Die Liste ist umgedreht: index − 1 ist neuer.
-      let systemMore = 0;
-      if (calm && m.system_type) {
-        const sys = (k: number) => !!visible[k]?.system_type && localDate(visible[k].created_at) === localDate(m.created_at);
-        let head = index;
-        while (head > 0 && sys(head - 1)) head--;
-        const key = visible[head].id;
-        if (head !== index && !systemOpen[key]) return null;
-        if (head === index && !systemOpen[key]) while (sys(index + systemMore + 1)) systemMore++;
-      }
       return (
         <MessageItem
-          systemMore={systemMore}
-          onSystemMore={systemMore ? () => setSystemOpen((o) => ({ ...o, [m.id]: true })) : undefined}
           m={m}
           mine={mine}
           grouped={grouped}
@@ -772,7 +753,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
         />
       );
     },
-    [visible, me, picker, armed, shown, ctx, attachmentsOf, focused, calm, systemOpen],
+    [visible, me, picker, armed, shown, ctx, attachmentsOf, focused],
   );
 
   return (
@@ -825,7 +806,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
           ListFooterComponent={
             showOlderButton ? (
               <View style={{ alignItems: 'center', padding: 8 }}>
-                <Button testID="load-older" kind={calm ? 'ghost' : 'secondary'} label={loadingOlder ? tr('common.loading') : tr('chat.older.load')} onPress={() => void loadOlder()} disabled={loadingOlder} />
+                <Button testID="load-older" kind="secondary" label={loadingOlder ? tr('common.loading') : tr('chat.older.load')} onPress={() => void loadOlder()} disabled={loadingOlder} />
                 {olderFailed ? <Muted style={{ marginTop: 4 }}>{tr('chat.older.offline')}</Muted> : null}
               </View>
             ) : null
@@ -904,15 +885,14 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
                 onPress={() => void uploads.pick({ slots: ATTACH_LIMITS.message - uploads.items.length })}
                 style={({ pressed, ...st }) => [
                   styles.squareBtn,
-                  // „Minimalistisch“: Anhang und Umfrage ohne Rahmen und leise, Senden bleibt die Hauptaktion
-                  !calm && styles.framed,
+                  styles.framed,
                   { borderColor: t.border },
                   (st as { focused?: boolean }).focused && focusRing(t),
                   pressed && { opacity: 0.7 },
                   uploads.items.length >= ATTACH_LIMITS.message && { opacity: 0.4 },
                 ]}
               >
-                <Paperclip size={20} color={calm ? t.muted : t.text} strokeWidth={2} />
+                <Paperclip size={20} color={t.text} strokeWidth={2} />
               </Pressable>
             ) : null}
             {pollButton ? (
@@ -921,9 +901,9 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
                 accessibilityRole="button"
                 accessibilityLabel={tr('chat.composer.poll')}
                 onPress={() => router.push(`/chats/umfrage?conv=${conversationId}${!conv && occurrenceId ? `&occ=${occurrenceId}` : ''}${!conv && rideChat ? `&ride=${rideChat}` : ''}` as never)}
-                style={({ pressed, ...st }) => [styles.squareBtn, !calm && styles.framed, { borderColor: t.border }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
+                style={({ pressed, ...st }) => [styles.squareBtn, styles.framed, { borderColor: t.border }, (st as { focused?: boolean }).focused && focusRing(t), pressed && { opacity: 0.7 }]}
               >
-                <ListChecks size={20} color={calm ? t.muted : t.text} strokeWidth={2} />
+                <ListChecks size={20} color={t.text} strokeWidth={2} />
               </Pressable>
             ) : null}
             {wide || !pollButton ? (
@@ -937,14 +917,14 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
                 onPress={() => setFormatting(!formatting)}
                 style={({ pressed, ...st }) => [
                   styles.squareBtn,
-                  !calm && styles.framed,
+                  styles.framed,
                   { borderColor: t.border },
                   formatting && { backgroundColor: t.surface2 },
                   (st as { focused?: boolean }).focused && focusRing(t),
                   pressed && { opacity: 0.7 },
                 ]}
               >
-                <LettersIcon size={22} color={calm ? t.muted : t.text} strokeWidth={2} />
+                <LettersIcon size={22} color={t.text} strokeWidth={2} />
               </Pressable>
             ) : null}
             <TextInput
@@ -973,7 +953,7 @@ function ChatView({ conversationId, occurrenceId, rideId, newsPostId, focusId: l
               style={({ pressed, ...st }) => [
                 styles.squareBtn,
                 // Ohne Text grau wie jeder gesperrte Knopf, die Vereinsfarbe kommt erst mit der Aktion
-                !canSend ? { backgroundColor: calm ? t.divider : t.rail } : { backgroundColor: t.primary, opacity: pressed ? 0.8 : 1 },
+                !canSend ? { backgroundColor: t.rail } : { backgroundColor: t.primary, opacity: pressed ? 0.8 : 1 },
                 (st as { focused?: boolean }).focused && focusRing(t),
               ]}
             >
@@ -1054,9 +1034,6 @@ interface ItemProps {
   /** angesprungen aus der Suche: kurz hervorgehoben */
   focused: boolean;
   ctx: ItemCtx;
-  /** Systemzeile mit weiteren, eingeklappten Systemzeilen davor („Minimalistisch“) */
-  systemMore?: number;
-  onSystemMore?: () => void;
 }
 
 const WATCHED: (keyof Msg)[] = [
@@ -1070,12 +1047,10 @@ const WATCHED: (keyof Msg)[] = [
  * nur, was sich im Inhalt geändert hat (gemessen: das Neuzeichnen aller Zeilen war der größte Teil der Latenz im Chat).
  */
 const MessageItem = memo(
-  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, focused, ctx, systemMore, onSystemMore }: ItemProps) {
+  function MessageItem({ m, mine, grouped, dayBreak, firstUnread, open, armed, revealed, atts, focused, ctx }: ItemProps) {
     const { t, me, actions: a } = ctx;
     const { t: tr, locale } = useI18n();
-    // „Minimalistisch“ (F-DAR-04 AK8): eigene Nachrichten hell getönt mit dunkler Schrift statt in der Vereinsfarbe
-    const calm = useCalm();
-    const onMine = mine && !calm;
+    const onMine = mine;
     const dl = dateLocale(locale);
     const counts = useMemo(() => {
       const out = new Map<string, { n: number; mine: boolean }>();
@@ -1091,11 +1066,6 @@ const MessageItem = memo(
         <View testID="system-message" style={styles.divider}>
           <View style={[styles.line, { backgroundColor: t.border }]} />
           <Text style={{ color: t.muted, fontSize: FS.xs, flexShrink: 1, textAlign: 'center' }}>{systemMessageText(m.system_type, m.body, m.author_id === me ? 'Du' : m.display_name, locale)}</Text>
-          {systemMore && onSystemMore ? (
-            <Pressable testID="system-more" accessibilityRole="button" accessibilityLabel={tr('chat.systemMore', { count: systemMore })} onPress={onSystemMore} hitSlop={12} style={{ minHeight: 24, justifyContent: 'center' }}>
-              <Text style={{ color: t.muted, fontSize: FS.xs, fontWeight: '700', textDecorationLine: 'underline' }}>{`+${systemMore}`}</Text>
-            </Pressable>
-          ) : null}
           <View style={[styles.line, { backgroundColor: t.border }]} />
         </View>
       );
@@ -1158,7 +1128,7 @@ const MessageItem = memo(
     }
     const alreadyBlocked = !!m.author_id && ctx.blockedIds.has(m.author_id);
     const poll = !!m.poll_kind && !m.deleted_at && m.moderation_state !== 'removed' && m.moderation_state !== 'hidden';
-    const bubbleBg = mine ? (calm ? t.chip : t.primary) : t.surface;
+    const bubbleBg = mine ? t.primary : t.surface;
     // Erwähnt mich (oder @alle): Rahmen im Akzent und Hinweis am Namen (Entwurf Gruppenchat)
     const mentionsMe = !mine && !m.deleted_at && parseIds(m.mention_ids).some((x) => x === me || x === '*');
     // Ecke zur Person hin kleiner (Entwurf: 6 6 6 2 bzw. 6 6 2 6)
@@ -1297,7 +1267,7 @@ const MessageItem = memo(
   },
   (p, n) =>
     p.ctx === n.ctx && p.mine === n.mine && p.grouped === n.grouped && p.dayBreak === n.dayBreak && p.firstUnread === n.firstUnread && p.open === n.open && p.armed === n.armed &&
-    p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && p.systemMore === n.systemMore && WATCHED.every((k) => p.m[k] === n.m[k]),
+    p.revealed === n.revealed && p.atts === n.atts && p.focused === n.focused && WATCHED.every((k) => p.m[k] === n.m[k]),
 );
 
 const styles = StyleSheet.create({

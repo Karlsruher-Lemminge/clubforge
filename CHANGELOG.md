@@ -6,6 +6,18 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Eine Ansicht statt zwei:** „Minimalistisch“ entfällt, weil der Standard inzwischen selbst ruhig ist. Wer sie gewählt hatte, sieht den
+  Standard; „Gut lesbar“ und hell oder dunkel bleiben eingestellt.
+- **Teilnehmerliste:** Markiert ist nur noch, wer nicht einfach dabei ist, also Vielleicht und Warteliste.
+
+### Behoben
+
+- **Pfeile im Kalender:** Nach dem Klick bleibt kein halber Rahmen mehr stehen.
+- **Vereinsfarben im Dunkeln:** Die Leiste mit den Reitern und die Zähler folgen den Farben des Vereins. Bisher waren sie braun und orange,
+  wenn ein Verein seine Farben in der Verwaltung eingestellt hatte.
+
 ## [0.8.9] - 2026-12-26
 
 ### Neu

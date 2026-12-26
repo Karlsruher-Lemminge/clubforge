@@ -12,7 +12,6 @@ import { useGroupTone } from '../../src/group-tones';
 import { useAllTerms, useClubConfig, useModule } from '../../src/club-config';
 import { useTerms } from '../../src/clubs/branding';
 import { useMyBlocks, useMyRudel, useProfile, useReportedTargets } from '../../src/data';
-import { useCalm } from '../../src/display';
 import { useI18n } from '../../src/i18n';
 import { useMe } from '../../src/session';
 import { FS } from '../../src/ui/fonts';
@@ -77,7 +76,6 @@ export default function MemberProfile() {
 export function ProfileView({ id, resting }: { id: string; resting?: boolean }) {
   const tone = useGroupTone();
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const g = useTerms();
   const terms = useAllTerms();
@@ -155,8 +153,7 @@ export function ProfileView({ id, resting }: { id: string; resting?: boolean }) 
             </View>
           ) : null}
 
-          {/* „Minimalistisch“: so breit wie der Text, nicht über die ganze Spalte */}
-          {dm ? <Button testID="profile-message" icon={MessageCircle} label={tr('directory.chatWith', { name: row.display_name })} onPress={() => void message()} style={calm ? { alignSelf: 'flex-start' } : undefined} /> : null}
+          {dm ? <Button testID="profile-message" icon={MessageCircle} label={tr('directory.chatWith', { name: row.display_name })} onPress={() => void message()} /> : null}
 
           {rudel.length > 0 ? (
             <View testID="profile-rudel" style={{ gap: 8 }}>

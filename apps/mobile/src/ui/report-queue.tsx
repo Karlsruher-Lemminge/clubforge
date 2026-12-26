@@ -2,16 +2,15 @@
 import { type Locale, REPORT_REASONS, type ReportTargetType, translate } from '@clubforge/core';
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { useCalm } from '../display';
 import { useErrorText, useI18n } from '../i18n';
 import { useSession } from '../session';
 import { FAMILY, FS } from './fonts';
 import { ImageIcon, type IconType, MessageCircle, Newspaper, User } from './icons';
 import { Card, EmptyState, Segmented, StatusPill, Tag, Text } from './kit';
 import { SelectLine } from './select-line';
-import { CARD_RADIUS, focusRing, RADIUS, useTheme } from './theme';
+import { CARD_RADIUS, RADIUS, useTheme } from './theme';
 
 export interface ReportGroup {
   id: string;
@@ -126,7 +125,6 @@ function Stat({ value, label, color, testID }: { value: string; label: string; c
 /** Kennzahlen über allem, was auf eine Entscheidung wartet, unabhängig vom gewählten Filter. */
 function Summary({ rudelId }: { rudelId?: string }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr } = useI18n();
   const { auth } = useSession();
   const [pending, setPending] = useState<ReportGroup[] | null>(null);
@@ -146,52 +144,26 @@ function Summary({ rudelId }: { rudelId?: string }) {
     .map((r) => r.waiting_since)
     .filter((x): x is string => !!x)
     .sort()[0];
-  // „Minimalistisch“: eine leise Zeile statt drei Kacheln
-  if (calm)
-    return (
-      <Text testID="report-summary" style={{ fontSize: FS.md, color: t.text }}>
-        {[
-          tr('admin.reports.statPendingLine', { count: pending.length }),
-          tr('admin.reports.statEscalatedLine', { count: escalated }),
-          oldest ? tr('admin.reports.statOldestLine', { age: ageShort(oldest, tr) }) : null,
-        ]
-          .filter(Boolean)
-          .join(', ')}
-      </Text>
-    );
   return (
     <View testID="report-summary" style={styles.stats}>
-      <Stat testID="report-summary-pending" value={String(pending.length)} label={tr('admin.reports.statPending', { count: pending.length })} color={calm ? t.text : t.text} />
-      <Stat testID="report-summary-escalated" value={String(escalated)} label={tr('admin.reports.statEscalated', { count: escalated })} color={escalated && !calm ? t.signal : t.text} />
+      <Stat testID="report-summary-pending" value={String(pending.length)} label={tr('admin.reports.statPending', { count: pending.length })} color={t.text} />
+      <Stat testID="report-summary-escalated" value={String(escalated)} label={tr('admin.reports.statEscalated', { count: escalated })} color={escalated ? t.signal : t.text} />
       <Stat testID="report-summary-oldest" value={oldest ? ageShort(oldest, tr) : '–'} label={tr('admin.reports.statOldest')} color={t.text} />
     </View>
   );
 }
 
-/** Eintrag der Warteschlange: Karte, in „Minimalistisch“ eine flache Zeile mit Trenner. */
+/** Eintrag der Warteschlange */
 function Item({ testID, onPress, children }: { testID: string; onPress: () => void; children: ReactNode }) {
-  const t = useTheme();
-  if (!useCalm())
-    return (
-      <Card testID={testID} onPress={onPress} style={styles.item}>
-        {children}
-      </Card>
-    );
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      style={(s) => [styles.item, styles.itemCalm, { borderColor: t.divider }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.8 }]}
-    >
+    <Card testID={testID} onPress={onPress} style={styles.item}>
       {children}
-    </Pressable>
+    </Card>
   );
 }
 
 export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennzahlen oben (Seite Verwaltung › Meldungen) */ summary?: boolean }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const errorText = useErrorText();
   const { auth } = useSession();
@@ -252,7 +224,7 @@ export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennza
           <EmptyState testID="report-queue-empty">{status === 'pending' ? tr('moderation.emptyOpen') : tr('moderation.empty')}</EmptyState>
         </View>
       ) : (
-        <View style={calm ? { borderTopWidth: 1, borderColor: t.divider } : { gap: 8 }}>
+        <View style={{ gap: 8 }}>
           {groups.map((r) => {
             const open = r.status === 'open' || r.status === 'escalated';
             const Icon = targetIcon(r.target_type);
@@ -260,8 +232,8 @@ export function ReportQueue({ rudelId, summary }: { rudelId?: string; /** Kennza
             const when = open && r.waiting_since ? waitingText(r.waiting_since, Date.now(), locale) : null;
             return (
               <Item key={r.id} testID={`report-item-${r.target_id}`} onPress={() => router.push(`/meldungen/${r.id}` as never)}>
-                <View style={[styles.icon, calm ? styles.iconCalm : { backgroundColor: t.divider }]}>
-                  <Icon size={22} color={calm ? t.muted : t.text} strokeWidth={2} />
+                <View style={[styles.icon, { backgroundColor: t.divider }]}>
+                  <Icon size={22} color={t.text} strokeWidth={2} />
                 </View>
                 <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0, gap: 4 }}>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 }}>
@@ -295,8 +267,6 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   stat: { flexGrow: 1, flexShrink: 1, flexBasis: 150, paddingVertical: 14, paddingHorizontal: 16, borderRadius: CARD_RADIUS, gap: 2 },
   item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 14, paddingVertical: 14, paddingHorizontal: 16 },
-  itemCalm: { paddingHorizontal: 0, borderBottomWidth: 1 },
-  iconCalm: { width: 28, alignItems: 'flex-start' },
   icon: { width: 44, height: 44, borderRadius: RADIUS, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: CARD_RADIUS },
 });

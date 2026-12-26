@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { type OccurrenceRow, useParticipants } from '../../data';
-import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
 import { useMe } from '../../session';
 import { ExportParticipants } from '../export';
@@ -36,8 +35,6 @@ export function responsibleIds(o: Pick<OccurrenceRow, 'responsible_ids'>): strin
 
 export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) {
   const t = useTheme();
-  // „Minimalistisch“: nur Abweichungen von „Dabei“ markieren, die Liste besteht meist aus Zusagen
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const me = useMe();
   const { data: people } = useParticipants(o.id);
@@ -104,7 +101,8 @@ export function PeopleSection({ o, open }: { o: OccurrenceRow; open: boolean }) 
                 avatar={<Avatar id={p.member_id} name={p.display_name} color={p.avatar_color} size={36} />}
                 name={p.member_id === me ? tr('calendar.detail.you', { name: label(p) }) : label(p)}
                 note={[responsible.has(p.member_id) ? tr('calendar.detail.isResponsible') : null, p.comment].filter(Boolean).join(', ') || null}
-                trailing={calm && p.status === 'going' ? undefined : <Tag tone={statusTone(p.status)} label={p.status === 'waitlist' ? tr('calendar.waitlistPos', { pos: p.waitlist_pos ?? '' }) : statusLabel(p.status, locale)} />}
+                // Markiert ist nur, wer nicht einfach dabei ist: Vielleicht und Warteliste fallen so auf
+                trailing={p.status === 'going' ? undefined : <Tag tone={statusTone(p.status)} label={p.status === 'waitlist' ? tr('calendar.waitlistPos', { pos: p.waitlist_pos ?? '' }) : statusLabel(p.status, locale)} />}
               />
             ))}
           </View>

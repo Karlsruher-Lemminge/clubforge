@@ -10,7 +10,6 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { type AttendanceRow, type OccurrenceRow, useAttendance, useAttendanceCandidates, useIsClubAdmin, useMyAttendance, useNowIso } from '../data';
-import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { useMe } from '../session';
 import { FS } from './fonts';
@@ -28,7 +27,6 @@ export function AttendanceSection({ o }: { o: OccurrenceRow }) {
 
 function AttendanceList({ o, open }: { o: OccurrenceRow; open: boolean }) {
   const t = useTheme();
-  const calm = useCalm();
   const surface = useSectionSurface();
   const { t: tr, locale } = useI18n();
   const db = usePowerSync();
@@ -39,7 +37,7 @@ function AttendanceList({ o, open }: { o: OccurrenceRow; open: boolean }) {
   const mark = (memberId: string, present: boolean | null) => void setAttendance(db, me, o.id, memberId, present);
   return (
     <View testID="attendance" style={[surface, { gap: 8 }]}>
-      <Text accessibilityRole="header" style={{ fontSize: calm ? FS.md : FS.lg - 1, fontWeight: calm ? '900' : '700', color: t.text }}>
+      <Text accessibilityRole="header" style={{ fontSize: FS.lg - 1, fontWeight: '700', color: t.text }}>
         {tr('attendance.title')}
       </Text>
       <Text testID="attendance-summary" accessibilityLiveRegion="polite" style={{ fontSize: FS.md, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>
@@ -86,7 +84,7 @@ function AttendanceLine({ r, open, onMark }: { r: AttendanceRow; open: boolean; 
 /** 56 × 52: mit dem Daumen zu treffen, auch mit nassen Händen. „Da“ sitzt außen am Rand. */
 function MarkButton({ icon: Icon, label, selected, onPress, testID }: { icon: IconType; label: string; selected: boolean; onPress: () => void; testID: string }) {
   const t = useTheme();
-  const look = choiceLook(t, selected, useCalm());
+  const look = choiceLook(t, selected);
   return (
     <Pressable
       testID={testID}

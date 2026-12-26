@@ -12,7 +12,6 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
-import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { PluginForm, PluginTable } from '../plugin-data';
 import { usePluginsOff } from '../plugins-off';
@@ -128,16 +127,14 @@ function blockSummary(b: Shown): string {
 }
 
 /**
- * Baustein als Zeile mit Titel und dem Wichtigsten, ein Tipp klappt den ganzen Inhalt mit Knöpfen auf: unter „Verein“ und
- * überall in der Ansicht „Minimalistisch“ (SPEC-darstellung F-DAR-04 AK9).
+ * Baustein als Zeile mit Titel und dem Wichtigsten, ein Tipp klappt den ganzen Inhalt mit Knöpfen auf (unter „Verein“).
  */
 function FoldedBlock({ b, testID }: { b: Shown; testID: string }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
-  const calm = useCalm();
   const summary = blockSummary(b);
   return (
-    <View testID={testID} style={[{ paddingBottom: open ? 14 : 0, gap: 8 }, calm ? { borderBottomWidth: 1, borderColor: t.divider } : { paddingHorizontal: 14 }]}>
+    <View testID={testID} style={[{ paddingBottom: open ? 14 : 0, gap: 8 }, { paddingHorizontal: 14 }]}>
       <Pressable
         testID={`${testID}-toggle`}
         accessibilityRole="button"
@@ -174,8 +171,6 @@ export function ExtCards({ limit, title, now }: { limit?: number; title?: string
   // Feste Karten aus einem Manifest bitten um nichts und stehen deshalb nur unter „Verein“
   const wanted = useMemo(() => (now ? extCardsNow(data) : all), [now, data, all]);
   const cards = limit ? wanted.slice(0, limit) : wanted;
-  const calm = useCalm();
-  const t = useTheme();
   if (!cards.length) return null;
   const more =
     all.length > cards.length ? (
@@ -183,17 +178,6 @@ export function ExtCards({ limit, title, now }: { limit?: number; title?: string
         <Button testID="ext-cards-more" kind="ghost" label={tr('home.apps.more', { count: all.length })} onPress={() => router.push('/verein')} />
       </View>
     ) : null;
-  if (calm)
-    return (
-      <Section testID="ext-cards" title={title}>
-        <View style={{ borderTopWidth: 1, borderColor: t.divider }}>
-          {cards.map((b) => (
-            <FoldedBlock key={b.id} b={b} testID={`ext-card-${b.id}`} />
-          ))}
-        </View>
-        {more}
-      </Section>
-    );
   if (!now)
     return (
       <Section testID="ext-cards" title={title}>

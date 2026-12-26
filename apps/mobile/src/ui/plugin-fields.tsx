@@ -6,7 +6,6 @@ import { type FormKind, type PluginFormField, pluginText } from '@clubforge/core
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { AccessibilityInfo, type KeyboardTypeOptions, Platform, Pressable, View } from 'react-native';
 
-import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { DateField } from './date-field';
 import { FAMILY, FS } from './fonts';
@@ -33,18 +32,17 @@ export function focusWithin(node: View | null, scroll?: (n: View | null) => void
   (el.querySelector<HTMLElement>('input, textarea, [tabindex="0"], button') ?? el).focus({ preventScroll: true });
 }
 
-/** Fläche eines Bausteins mit Titel: Karte im Standard, in „Minimalistisch“ nur eine Linie. */
+/** Fläche eines Bausteins mit Titel. */
 export function PluginFrame({ title, children, testID, maxWidth }: { title: string; children: ReactNode; testID?: string; maxWidth?: number }) {
   const t = useTheme();
-  const calm = useCalm();
   const surface = useSectionSurface();
   return (
     <View testID={testID} style={[surface, { gap: 16 }]}>
-      <Text accessibilityRole="header" {...({ 'aria-level': 2 } as object)} style={calm ? { fontSize: FS.md, fontWeight: '900', color: t.text } : { fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
+      <Text accessibilityRole="header" {...({ 'aria-level': 2 } as object)} style={{ fontFamily: FAMILY.display, fontSize: FS.xl, color: t.text }}>
         {title}
       </Text>
       {/* Felder zeichnen dunkel nur ihre Fläche (`surface`), auf der gleichfarbigen Karte wären sie unsichtbar */}
-      <PatchTheme patch={t.dark && !calm ? { surface: t.bg } : null}>
+      <PatchTheme patch={t.dark ? { surface: t.bg } : null}>
         <View style={{ gap: 16, maxWidth }}>{children}</View>
       </PatchTheme>
     </View>
@@ -135,7 +133,6 @@ function ChoiceField({
   testID: string;
 }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr } = useI18n();
   const [open, setOpen] = useState(false);
   const collapsed = options.length > OPEN_CHOICES;
@@ -174,7 +171,7 @@ function ChoiceField({
       {shown.map((o, i) => {
         const on = o.value === value;
         // „Keine Angabe“ ist keine Antwort und bekommt nicht die Vereinsfarbe
-        const look = choiceLook(t, on, calm || !o.value);
+        const look = choiceLook(t, on, o.value ? undefined : t.muted);
         const ink = collapsed ? t.text : look.ink;
         return (
           <Pressable

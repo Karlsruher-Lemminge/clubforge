@@ -1,9 +1,8 @@
-/** Kopf der Terminseite: Titel und Zeit, in „Minimalistisch“ dazu die Gruppen auf der Farbe des Termins. */
+/** Kopf der Terminseite: Titel und Zeit. */
 import { dateLocale, fmtDay, fmtDayLong, fmtTime, lastDayOf, localDate } from '@clubforge/core';
 import { View } from 'react-native';
 
-import { eventGroups, type OccurrenceRow, useNowIso } from '../../data';
-import { useCalm } from '../../display';
+import { type OccurrenceRow, useNowIso } from '../../data';
 import { useI18n } from '../../i18n';
 import { daysBetween } from '../dates';
 import { FAMILY, FS } from '../fonts';
@@ -12,7 +11,6 @@ import { useTheme } from '../theme';
 
 export function OccurrenceHero({ o }: { o: OccurrenceRow }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
   const now = useNowIso(60_000);
@@ -23,25 +21,17 @@ export function OccurrenceHero({ o }: { o: OccurrenceRow }) {
   const date = fmtDayLong(o.start_at, dl, 'always');
   // Unter „Heute“ und „Morgen“ das volle Datum, sonst, wie lange es noch hin ist
   const second = near ? [date, state].filter(Boolean).join(', ') : (state ?? tr('calendar.detail.inDays', { count: days }));
-  const groups = eventGroups(o)
-    .map((g) => g.name)
-    .join(', ');
   const struck = o.cancelled_at ? 'line-through' : 'none';
   return (
     <View testID="occ-hero" style={{ gap: 4, paddingBottom: 4 }}>
-      {calm && groups ? (
-        <Text testID="occ-groups" style={{ fontSize: FS.sm, fontWeight: '700', color: t.mutedOnNavy }}>
-          {groups}
-        </Text>
-      ) : null}
       <Text
         accessibilityRole="header"
-        style={{ fontFamily: FAMILY.display, fontSize: calm ? FS.xxxl : 29, lineHeight: calm ? 40 : 34, color: t.onNavy, textDecorationLine: struck }}
+        style={{ fontFamily: FAMILY.display, fontSize: 29, lineHeight: 34, color: t.onNavy, textDecorationLine: struck }}
       >
         {o.title}
       </Text>
       <Text testID="occ-when" style={{ fontSize: FS.lg, color: t.onNavy, fontVariant: ['tabular-nums'], textDecorationLine: struck }}>
-        <Text style={{ fontWeight: calm ? '900' : '700', color: t.onNavy }}>{`${near ?? date}, ${fmtTime(o.start_at, dl)}`}</Text>
+        <Text style={{ fontWeight: '700', color: t.onNavy }}>{`${near ?? date}, ${fmtTime(o.start_at, dl)}`}</Text>
         {` ${until}`}
       </Text>
       <Text style={{ fontSize: FS.md - 1, color: t.mutedOnNavy }}>{second}</Text>

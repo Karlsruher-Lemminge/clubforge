@@ -17,7 +17,6 @@ import { useGroupTone } from '../group-tones';
 import { useNewsThumb } from '../attachment-context';
 import { useTerms } from '../clubs/branding';
 import { useDismissed, useMyRudel } from '../data';
-import { useCalm } from '../display';
 import { useI18n } from '../i18n';
 import { activeLocale } from '../locale-active';
 import { type NewsRow, useNewsFeed, useNewsHome, useNewsTargets } from '../news';
@@ -120,7 +119,6 @@ export function BlockedNews({ onShow, testID }: { onShow: () => void; testID?: s
 
 export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const preview = useMemo(() => markdownToPlain(n.body), [n.body]);
   const thumb = useNewsThumb(n.id);
@@ -146,56 +144,6 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
       ) : null}
     </>
   );
-  // „Minimalistisch“ (SPEC-darstellung F-DAR-04 AK7): Zeile mit Trennlinie statt Karte; Wichtig, Angeheftet und Zielgruppe als
-  // leise Zeile über dem Titel, das Bild nur als kleines Vorschaubild rechts
-  if (calm)
-    return (
-      <Pressable
-        testID={testID ?? `news-${n.id}`}
-        accessibilityRole="button"
-        onPress={() => router.push(`/neuigkeiten/${n.id}`)}
-        style={(s) => [styles.row, { borderColor: t.divider }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
-      >
-        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          {important || n.pinned || where ? (
-            <View style={styles.rowMarks}>
-              {important ? (
-                <Text testID="news-important" style={{ fontSize: FS.sm - 1, fontWeight: '900', color: t.signal }}>
-                  {tr('news.important')}
-                </Text>
-              ) : null}
-              {n.pinned ? (
-                <View testID="news-pinned" style={styles.count}>
-                  <Pin size={12} color={t.muted} strokeWidth={2.2} />
-                  <Text style={{ fontSize: FS.sm - 1, color: t.muted }}>{tr('news.pinned')}</Text>
-                </View>
-              ) : null}
-              {where ? (
-                <View style={[styles.count, { flexShrink: 1 }]}>
-                  <View style={[styles.square, { backgroundColor: whereColor }]} />
-                  <Text numberOfLines={1} style={{ fontSize: FS.sm - 1, color: t.muted, flexShrink: 1 }}>
-                    {where}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-          <Text style={{ fontSize: FS.lg, lineHeight: 22, fontWeight: '900', color: t.text }}>{n.title}</Text>
-          {preview ? (
-            <Text numberOfLines={2} style={{ fontSize: FS.md - 1, lineHeight: 20, color: t.muted }}>
-              {preview}
-            </Text>
-          ) : null}
-          <View style={[styles.foot, { gap: 12 }]}>
-            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: FS.sm, color: t.muted }}>
-              {newsByline(n, locale)}
-            </Text>
-            {counts}
-          </View>
-        </View>
-        {thumb ? <Photo att={{ id: thumb, name: '', kind: 'image' }} variant="preview" style={styles.thumb} /> : null}
-      </Pressable>
-    );
   return (
     <Pressable
       testID={testID ?? `news-${n.id}`}
@@ -233,7 +181,6 @@ export function NewsCard({ n, testID }: { n: NewsRow; testID?: string }) {
 /** Eigener Entwurf oder geplante Neuigkeit: schmale Zeile mit gestricheltem Rahmen (Entwurf „Deine Entwürfe“). */
 export function NewsDraftRow({ n }: { n: NewsRow }) {
   const t = useTheme();
-  const calm = useCalm();
   const { t: tr, locale } = useI18n();
   const moderated = !!n.moderated_at;
   const label = moderated ? tr('news.removed') : n.publish_at ? tr('news.scheduled') : tr('news.draft');
@@ -242,8 +189,7 @@ export function NewsDraftRow({ n }: { n: NewsRow }) {
       testID={`news-${n.id}`}
       accessibilityRole="button"
       onPress={() => router.push(`/neuigkeiten/${n.id}`)}
-      // „Minimalistisch“: flache Zeile mit Trennlinie statt gestricheltem Kasten
-      style={(s) => [styles.draft, { borderColor: t.border }, calm && { borderWidth: 0, borderBottomWidth: 1, borderColor: t.divider, borderRadius: 0, paddingHorizontal: 0 }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
+      style={(s) => [styles.draft, { borderColor: t.border }, (s as { focused?: boolean }).focused && focusRing(t), s.pressed && { opacity: 0.85 }]}
     >
       <Mark label={label} tone={n.publish_at && !moderated ? 'chip' : moderated ? 'muted' : 'outline'} />
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -426,9 +372,6 @@ const styles = StyleSheet.create({
   mark: { height: 24, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, borderRadius: RADIUS, maxWidth: '100%' },
   square: { width: 8, height: 8, borderRadius: 2 },
   image: { width: '100%', height: 120, borderRadius: RADIUS },
-  row: { flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1 },
-  rowMarks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 },
-  thumb: { width: 68, height: 68, borderRadius: 8 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   draft: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: CARD_RADIUS, borderWidth: 1, borderStyle: 'dashed' },

@@ -8,7 +8,6 @@ import { useRef } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { type OccurrenceRow, useNotYetOpen, useNowIso } from '../../data';
-import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
 import { useMe } from '../../session';
 import { FS } from '../fonts';
@@ -30,7 +29,6 @@ export function useStickyAnswer(o: OccurrenceRow): boolean {
 
 export function OccurrenceAnswer({ o, sticky }: { o: OccurrenceRow; sticky: boolean }) {
   const t = useTheme();
-  const calm = useCalm();
   const surface = useSectionSurface();
   const { t: tr, locale } = useI18n();
   const dl = dateLocale(locale);
@@ -58,7 +56,7 @@ export function OccurrenceAnswer({ o, sticky }: { o: OccurrenceRow; sticky: bool
             : o.my_status
               ? tr('calendar.detail.changeUntil', when)
               : tr('calendar.signupUntil', when);
-  const strong = { fontSize: FS.md, fontWeight: calm ? '900' : '700', color: t.text } as const;
+  const strong = { fontSize: FS.md, fontWeight: '700', color: t.text } as const;
   const head = (
     <View style={[styles.head, wide && sticky && { flex: 1 }]}>
       <View style={styles.title}>
@@ -96,7 +94,7 @@ export function OccurrenceAnswer({ o, sticky }: { o: OccurrenceRow; sticky: bool
       </View>
     );
   return (
-    <View testID="occ-answer" onLayout={reserve} style={{ backgroundColor: calm ? t.bg : t.surface, borderTopWidth: 1, borderTopColor: t.border }}>
+    <View testID="occ-answer" onLayout={reserve} style={{ backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border }}>
       <View style={[styles.sticky, wide && { flexDirection: 'row', alignItems: 'center', gap: 24 }]}>
         {head}
         {wide ? <View style={{ flex: 1, maxWidth: 480 }}>{bar}</View> : bar}

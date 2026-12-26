@@ -4,7 +4,7 @@
  * zur Wahl, die Woche als Standard. Hinweis und Schalter zu Terminen anderer Gruppen stehen immer unter den Terminen.
  * Was als Nächstes ansteht, Neuigkeiten, Umfragen und Karten zeigt „Heute“ (`ui/home`).
  */
-import { addDays, CALENDAR_MINE, CALENDAR_TITLE_HINT, type CalendarMode, canAnswer, dateLocale, dismissBanner, fmtMonth, isMyOccurrence, isoWeek, localDate, weekRange } from '@clubforge/core';
+import { CALENDAR_MINE, CALENDAR_TITLE_HINT, type CalendarMode, canAnswer, dateLocale, dismissBanner, fmtMonth, isMyOccurrence, isoWeek, localDate, weekRange } from '@clubforge/core';
 import { usePowerSync, useQuery } from '@powersync/react';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { type ComponentProps, useCallback, useEffect, useMemo, useState } from 'react';
@@ -13,7 +13,6 @@ import { Pressable, View } from 'react-native';
 import { useArchiveCut, useCalendarRange, useEarliestDay } from '../../archive';
 import { useAllTerms } from '../../club-config';
 import { useCanCreateEvent, useDismissed, useNowIso, useUpcoming } from '../../data';
-import { useCalm } from '../../display';
 import { useI18n } from '../../i18n';
 import { CalendarGroupsHint, useGroupsHint } from '../calendar-groups';
 import { dayParts, daysBetween } from '../dates';
@@ -71,9 +70,6 @@ export function CalendarScreen() {
   const { t: tr, locale } = useI18n();
   const fmtLocale = dateLocale(locale);
   const t = useTheme();
-  // Ansicht „Minimalistisch“ (F-DAR-04): ohne Wochenleiste, Liste nach Tagen
-  const calm = useCalm();
-  // Ab Tablet-Breite Liste, Woche und Monat zur Wahl, die Woche als Standard (F-EVT-01 AK2); am Handy Liste und Monat
   const size = useWidthClass();
   const wide = size !== 'phone';
   // Ansicht, Woche und Monat bleiben, wenn man aus einem Termin zurückkommt (remember.ts)
@@ -229,13 +225,13 @@ export function CalendarScreen() {
       }
     : month
       ? { title: fmtMonth(months.ym, fmtLocale), testID: 'month-title' }
-      : week && !calm
+      : week
         ? { title: weekRange(weekStart, fmtLocale), testID: 'week-title', subtitle: weekSub }
         : { title: tr('nav.calendar') };
   // Neben dem Titel: am Handy der ganze Monat, in der Woche das Monatsblatt
   const unfold = !wide ? (
     <Unfold testID={month ? 'mode-list' : 'mode-month'} label={tr(month ? 'calendar.weekNav.showList' : 'calendar.showMonth')} open={month} onPress={toggleMonth} />
-  ) : week && !calm ? (
+  ) : week ? (
     <Unfold testID="week-month" label={tr('calendar.weekNav.jump')} open={panel} onPress={() => setPanel((p) => !p)} />
   ) : null;
   return (
@@ -257,7 +253,7 @@ export function CalendarScreen() {
         />
         <OnboardingGate redirect={!opened}>
           {compact ? <View style={{ flexDirection: 'row' }}>{modes}</View> : null}
-          {grid || calm ? (
+          {grid ? (
             // Am Handy steht der Filter sonst mit den Pfeilen unter der Leiste, ab Tablet in der Zeile der Pfeile
             wide ? null : <View style={{ flexDirection: 'row', maxWidth: 720 }}>{filter}</View>
           ) : (
@@ -315,10 +311,8 @@ export function CalendarScreen() {
                   data={rows}
                   previews={listPreviews}
                   isLoading={source.isLoading}
-                  week={{ from: offset === 0 ? range.today : monday, to: addDays(monday, 6) }}
                   focus={focus}
                   only={only}
-                  calm={calm}
                   onShowAll={() => setOnly('all')}
                 />
               ) : null}

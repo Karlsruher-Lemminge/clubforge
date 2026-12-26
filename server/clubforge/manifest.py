@@ -10,7 +10,7 @@ import json
 from fastapi import APIRouter, Request, Response
 
 from . import club_config, club_font, login_broker, push_gateway
-from .config import SERVER_VERSION, Club, Settings, settings
+from .config import CLUBFORGE_INK, SERVER_VERSION, Club, Settings, settings
 from .login_broker import AUTH_MIN_APP_VERSION
 
 router = APIRouter()
@@ -48,6 +48,19 @@ def _version_max(a: str, b: str) -> str:
     def key(v: str) -> tuple[int, ...]:
         return tuple(int(x) for x in v.split(".") if x.isdigit())
     return a if key(a) >= key(b) else b
+
+
+def header_dark(brand: dict, club: Club) -> str:
+    """Leisten im Dunkeln. Ohne eigene Angabe die dunkle Farbe des Vereins, etwas tiefer (core: `headerDark`), nicht
+    die Tinte von clubforge. Eine Farbe aus der Verwaltung gilt vor den Werten der Umgebung."""
+    if brand.get("header_dark"):
+        return brand["header_dark"]
+    if club.header_dark and not brand.get("dark"):
+        return club.header_dark
+    dark = brand.get("dark") or club.dark
+    if dark == CLUBFORGE_INK:
+        return dark
+    return "#" + "".join(f"{int(int(dark[i:i + 2], 16) * 0.65 + 0.5):02x}" for i in (1, 3, 5))
 
 
 def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None,
@@ -89,8 +102,9 @@ def build_manifest(s: Settings, methods: list[dict], cfg: dict | None = None,
             "light": {"primary": color("primary", c.primary), "navy": color("dark", c.dark),
                       "accent": color("accent", c.accent), "signal": color("signal", c.signal)},
             "dark": {"primary": color("primary_dark", c.primary_dark) or color("accent", c.accent),
-                     "navy": color("header_dark", c.header_dark), "accent": color("accent", c.accent),
-                     "signal": color("signal_dark", c.signal_dark), "background": color("dark", c.dark)},
+                     "navy": header_dark(b, c), "accent": color("accent", c.accent),
+                     "signal": b.get("signal_dark") or b.get("signal") or c.signal_dark,
+                     "background": color("dark", c.dark)},
             # Ältere Apps kennen `custom` nicht und zeigen das Standardpaar
             "fonts": {"set": font, **(FONT_SETS.get(font) or {"heading": custom["name"], "body": custom["name"]})},
             # Schrift der Instanz (club_font.py), auch wenn ein anderes Paar gilt: Die Verwaltung bietet sie damit an

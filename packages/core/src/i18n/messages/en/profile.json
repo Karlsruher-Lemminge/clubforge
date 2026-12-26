@@ -300,7 +300,7 @@
     "previewMeta": "Early group, meet at the entrance",
     "modeTitle": "View",
     "standard": "Standard",
-    "standardDesc": "The usual layout: next start, week strip and everything at a glance",
+    "standardDesc": "Next event, week bar and everything at a glance",
     "readable": "Easy to read",
     "readableDesc": "Larger, clear font (Atkinson Hyperlegible), more contrast, clear RSVP buttons",
     "schemeTitle": "Light or dark",
@@ -327,15 +327,10 @@
     "fontOne": "Font: {name}",
     "clubBody": "The club sets the logo, colors, and fonts. “Easy to read” replaces the font on this device and may adjust colors for legibility.",
     "deviceOnly": "Applies to this device only.",
-    "calm": "Minimal",
-    "calmDesc": "Days clearly separated, events as colored rows, lists instead of cards, the club color only for the main action. Every function stays.",
-    "previewTitle2": "Evening run",
     "choiceTitle": "How should the app look?",
-    "choiceBody": "There are four looks to choose from. Your choice only applies on this device.",
+    "choiceBody": "There are two looks to choose from. Your choice only applies to this device.",
     "choiceConfirm": "Continue",
-    "choiceLater": "You can change this any time under Me › Display.",
-    "calmReadable": "Minimal and easy to read",
-    "calmReadableDesc": "The minimal layout with a larger, clear font and more contrast."
+    "choiceLater": "You can change this any time under Me › Display."
   },
   "visibilityShort": {
     "nobody": "Only you",
