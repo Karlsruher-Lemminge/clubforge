@@ -4,6 +4,7 @@
  * ohne Verbindung oder bei einem Fehler der Karte: Linie ohne Hintergrund wie bisher.
  */
 import { boundsOf, boundsWithPlace, type LonLat, lineCumulative, parseLine, parseProfile, positionAtDistance, projectLine, routePlanUrl } from '@clubforge/core';
+import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -150,6 +151,8 @@ export function RouteMap({ line: raw, profile, trimmed, title, cursorM, height =
       <MapIconButton testID="route-map-fullscreen" label={tr('maps.fullscreen')} icon={Maximize} onPress={() => setFull(true)} />
       <Modal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
         <View testID="route-map-full" style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+          {/* Die Karte reicht bis an die helle Uhrzeit des Kopfs: Statusleiste passend zum Thema der Karte */}
+          <StatusBar style={t.dark ? 'light' : 'dark'} />
           {canvas(true)}
           <View style={{ position: 'absolute', right: 0, bottom: insets.bottom, left: 0, height: 24 }} pointerEvents="box-none">
             <Attribution text={maps.attribution} url={maps.attribution_url} />
@@ -205,6 +208,8 @@ export function PlaceMap({ name, lat, lon, testID = 'place-map', plan = true }: 
           <MapIconButton testID="place-map-fullscreen" label={tr('maps.fullscreen')} icon={Maximize} onPress={() => setFull(true)} />
           <Modal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
             <View testID="place-map-full" style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+              {/* Die Karte reicht bis an die helle Uhrzeit des Kopfs: Statusleiste passend zum Thema der Karte */}
+              <StatusBar style={t.dark ? 'light' : 'dark'} />
               <MapCanvas
                 maps={maps}
                 dark={t.dark}
