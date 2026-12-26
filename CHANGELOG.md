@@ -37,8 +37,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionier
   mit dem Hinweis auf den Browser.
 - **Pfeile im Kalender:** Nach dem Klick bleibt kein halber Rahmen mehr stehen.
 - **Vereinswechsel in den Apps:** Schnelles Hin- und Herwechseln meldet nicht mehr ab. Bisher konnte die Sitzung enden, und noch nicht Gesendetes ging verloren.
-- **Mac-App:** Änderungen anderer, neue Nachrichten und abgelehnte Zusagen erscheinen sofort. Bisher konnten sie bis zu 20 Sekunden liegen bleiben.
-  Ein eigener Reverse Proxy vor der Sync-Adresse muss dafür WebSocket durchlassen.
+- **Safari, iPhone im Browser und Mac-App:** Änderungen anderer, neue Nachrichten und abgelehnte Zusagen erscheinen sofort. Bisher
+  konnten sie bis zu 20 Sekunden liegen bleiben, auch in der Web-App auf dem Home-Bildschirm. Ein eigener Reverse Proxy vor der
+  Sync-Adresse sollte dafür WebSocket durchlassen (docs/betrieb/fehlerbehebung.md); ohne bleibt es bei der Verzögerung.
 - **Seitenleiste in niedrigen Fenstern:** Sie lässt sich scrollen; Links des Vereins und „Abmelden“ sind immer erreichbar.
 - **Auswahl von unten auf breiten Bildschirmen:** Der Hintergrund ist ganz abgedunkelt, auch neben der Auswahl, und ein Klick daneben schließt sie.
 - **Vereinsfarben im Dunkeln:** Die Leiste mit den Reitern und die Zähler folgen den Farben des Vereins. Bisher waren sie braun und orange,

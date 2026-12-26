@@ -65,7 +65,9 @@ server/clubforge/pushgw/      Push-Gateway (eigener Dienst im selben Image, eige
   3. Sync (HTTP-Streaming und WebSocket) zum Sync-Host, Manifest, `/api/v1/version` und der Token-Endpunkt von Zitadel
      funktionieren ohne Änderung (CORS dort schon offen).
   4. WebKit hält Teile des HTTP-Streams zurück, bis der nächste Block kommt (beim Sync bis zu 20 s, Messung 2026-12-26).
-     Auf dem Mac läuft der Sync deshalb über WebSocket (`connectOptions` in `powersync.desktop.ts`), unter Windows nicht.
+     Auf dem Mac und in Safari läuft der Sync deshalb über WebSocket, unter Windows nicht; scheitert WebSocket, geht es
+     über HTTP weiter (core `sync-transport.ts`, App `db/transport.ts`). Das WebKit von Playwright zeigt den Fehler nicht,
+     nur das des Systems.
 - Deep Links und Mitteilungen funktionieren unter macOS nur aus einer **installierten** App (bei LaunchServices
   registriert, z. B. in `/Applications` oder `~/Applications`), nicht aus `target/` oder `/tmp`.
 

@@ -10,5 +10,4 @@ export function openDatabase(dbFilename: string) {
   });
 }
 
-/** Verbindungsart des Sync: Standard des SDK (nur die Mac-App weicht ab, powersync.desktop.ts). */
-export const connectOptions = {};
+export { connectOptions, watchTransport } from './transport';

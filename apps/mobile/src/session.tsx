@@ -14,7 +14,7 @@ import { type AuthClient, listenWrongMember } from './auth/types';
 import { useClubs } from './clubs/context';
 import { reopenAs } from './clubs/store';
 import { SAME_ORIGIN } from './config';
-import { connectOptions, openDatabase } from './db/powersync';
+import { connectOptions, openDatabase, watchTransport } from './db/powersync';
 import { wipes } from './db/wipes';
 import { watchSync } from './diagnostics';
 import { forgetLost, noteLost, noteReportDropped, wasLost } from './lost';
@@ -230,13 +230,24 @@ export function SessionProvider({ club, children }: { club: ClubEntry; children:
     // `connect` ersetzt eine bestehende Verbindung, auch die gemeinsame mehrerer Tabs; `disconnect` träfe auch die anderen
     const connect = async () => {
       await renewConfirmation(db);
-      if (dbRef.current === db) await db.connect(connector, { crudUploadThrottleMs: 0, ...connectOptions });
+      if (dbRef.current === db) await db.connect(connector, { crudUploadThrottleMs: 0, ...connectOptions() });
     };
     void connect();
-    unwatchRef.current = watchConfirmation(db, () => {
-      diag.log('sync.renewed');
-      void connect();
-    });
+    const unwatch = [
+      watchConfirmation(db, () => {
+        diag.log('sync.renewed');
+        void connect();
+      }),
+      watchTransport(
+        db,
+        async () => (await auth.getToken())?.endpoint,
+        () => {
+          diag.log('sync.fallback_http');
+          void connect();
+        },
+      ),
+    ];
+    unwatchRef.current = () => unwatch.forEach((stop) => stop());
     setConfirmed(true);
   }, [auth]);
 

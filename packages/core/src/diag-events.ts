@@ -207,6 +207,7 @@ export const EVENTS = {
   'sync.connected': e(),
   'sync.disconnected': e(),
   'sync.download_error': e('error'),
+  'sync.fallback_http': e(),
   'sync.first_done': e(),
   'sync.renewed': e(),
   'sync.upload_error': e('error'),
