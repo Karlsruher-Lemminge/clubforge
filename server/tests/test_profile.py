@@ -4,13 +4,14 @@ Eigene Testmitglieder A (Eigentümerin der Felder), B (gemeinsames privates Rude
 die Datenbank ist geteilt, deshalb räumt das Modul alles wieder auf.
 """
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from uuid import UUID
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from clubforge.ids import uuid7
 
@@ -52,25 +53,32 @@ def world(owner):
                               ON CONFLICT DO NOTHING"""),
                       {"id": uuid7(), "r": rid, "m": TEST_MEMBERS[who]})
     yield
-    ids = list(TEST_MEMBERS.values())
-    with owner.begin() as c:
-        p = {"ids": ids, "rudel": list(RUDEL.values())}
-        for sql in (
-            "DELETE FROM member_profile_field WHERE member_id = ANY(:ids)",
-            "DELETE FROM consent_log WHERE member_id = ANY(:ids)",
-            "DELETE FROM rules_acceptance WHERE member_id = ANY(:ids)",
-            "DELETE FROM rudel_membership WHERE member_id = ANY(:ids)",
-            "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:ids) OR rudel_id = ANY(:rudel)",
-            "DELETE FROM sync_member_public WHERE id = ANY(:ids)",
-            "DELETE FROM session WHERE member_id = ANY(:ids)",
-            "DELETE FROM notification_delivery WHERE member_id = ANY(:ids)",
-            "DELETE FROM notification WHERE member_id = ANY(:ids)",
-            "DELETE FROM command_log WHERE member_id = ANY(:ids)",
-            "DELETE FROM domain_event WHERE actor_id = ANY(:ids)",
-            "DELETE FROM rudel WHERE id = ANY(:rudel)",
-            "DELETE FROM member WHERE id = ANY(:ids)",
-        ):
-            c.execute(text(sql), p)
+    p = {"ids": list(TEST_MEMBERS.values()), "rudel": list(RUDEL.values())}
+    cleanup = (
+        "DELETE FROM member_profile_field WHERE member_id = ANY(:ids)",
+        "DELETE FROM consent_log WHERE member_id = ANY(:ids)",
+        "DELETE FROM rules_acceptance WHERE member_id = ANY(:ids)",
+        "DELETE FROM rudel_membership WHERE member_id = ANY(:ids)",
+        "DELETE FROM sync_member_rudel_field WHERE member_id = ANY(:ids) OR rudel_id = ANY(:rudel)",
+        "DELETE FROM sync_member_public WHERE id = ANY(:ids)",
+        "DELETE FROM session WHERE member_id = ANY(:ids)",
+        "DELETE FROM notification_delivery WHERE member_id = ANY(:ids)",
+        "DELETE FROM notification WHERE member_id = ANY(:ids)",
+        "DELETE FROM command_log WHERE member_id = ANY(:ids)",
+        "DELETE FROM domain_event WHERE actor_id = ANY(:ids)",
+        "DELETE FROM rudel WHERE id = ANY(:rudel)",
+        "DELETE FROM member WHERE id = ANY(:ids)",
+    )
+    for left in reversed(range(20)):
+        try:
+            with owner.begin() as c:
+                for sql in cleanup:
+                    c.execute(text(sql), p)
+            break
+        except IntegrityError:  # der Worker hat währenddessen noch eine Benachrichtigung geschrieben
+            if not left:
+                raise
+            time.sleep(0.5)
 
 
 @pytest.fixture(autouse=True)
